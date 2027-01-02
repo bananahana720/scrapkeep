@@ -74,7 +74,7 @@ const SEATS := {
 		},
 	},
 	"tarn": {
-		"rush": Vector3(0.34, -0.24, 0.10), "balance": Vector3(0.42, 1.36, -0.13),
+		"rush": Vector3(0.34, -0.24, 0.10), "balance": Vector3(-0.42, 1.36, 0.10),
 		"dodge": Vector3(-0.09, -1.69, -0.16), "victory": Vector3(0.02, -2.67, -0.12), "tow": Vector2(0.26, 0.26),
 		"breath_hz": 0.32, "ear_gain": 0.85, "crest_gain": 0.40, "goggles_gain": 0.65, "tail_gain": 0.80, "head_snap": 0.85,
 		"left_paw": true, "roar": 0.26, "tempo": 0.84, "backlight": Color(0.95, 0.85, 0.77),
@@ -97,7 +97,7 @@ const SEATS := {
 		},
 	},
 	"tally": {
-		"rush": Vector3(0.23, -0.11, -0.28), "balance": Vector3(0.65, 1.50, 0.44),
+		"rush": Vector3(0.23, -0.11, -0.28), "balance": Vector3(-0.28, 1.40, -0.15),
 		"dodge": Vector3(0.16, -2.05, -0.30), "victory": Vector3(0.08, -2.96, 0.33), "tow": Vector2(0.44, 0.34),
 		"breath_hz": 0.40, "ear_gain": 1.10, "crest_gain": 0.50, "goggles_gain": 0.85, "tail_gain": 0.95, "head_snap": 1.15,
 		"left_paw": true, "tempo": 1.2, "backlight": Color(0.96, 0.87, 0.81),

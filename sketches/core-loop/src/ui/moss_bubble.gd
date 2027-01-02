@@ -782,6 +782,31 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
+# While water carries the ball out of a park nobody fights and there is nothing to steer: a pilot may tell something.
+func open_on_the_way() -> bool:
+	@warning_ignore("unsafe_cast")
+	var busy := _busy() as ScreenBusy
+	@warning_ignore("unsafe_method_access")
+	return busy != null and busy.showing() == "" and _game.flow.ride_carrying() and not get_tree().paused and not _close_up() \
+		and not _reading() and not visible and _exchange.is_empty() and not _intro_showing
+
+
+func tell_on_the_way(speaker: String, words: String) -> void:
+	@warning_ignore("unsafe_cast")
+	var busy := _busy() as ScreenBusy
+	if busy != null and busy.tell(SLOT):
+		say_line(speaker, words, false, false, true)
+		_on_air.on_the_way = true
+
+
+# The next park or its boss has the screen from its first moment.
+func end_of_the_way() -> void:
+	if _call_up() and _on_air.has("on_the_way"):
+		_on_air = {}
+		_clear_line()
+		var _free := _holds_card()
+
+
 func _order_up() -> bool:
 	@warning_ignore("unsafe_method_access")
 	var hud: Object = _game.get("hud")

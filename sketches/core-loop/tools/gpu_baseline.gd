@@ -6,12 +6,14 @@ const CampHub := preload("res://src/world/camp_hub.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Game := preload("res://src/game.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const Director := preload("res://src/world/director.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
 const DrawKinds := preload("res://tools/draw_kinds.gd")
+const FrameCost := preload("res://tools/frame_cost.gd")
 # What the driver has compiled so far. The first two after the canvas grow when something new enters the world, the
 # fourth when a picture had to wait for it, and the last one in the background.
 const PIPELINES := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,
@@ -63,6 +65,11 @@ var sampling := false
 var spied := {}
 var compiled: Array = []
 var news: Array[Dictionary] = []
+# With "ride" in the target file the picture is the player's own: the game's camera behind the ball, at stops along
+# the park. The fullest of those pictures is timed, and then taken apart into what each group of things costs.
+var ride := false
+var cost: FrameCost
+var surveyed := false
 
 
 func _initialize() -> void:
@@ -73,6 +80,7 @@ func _initialize() -> void:
 	# Without a picture nothing is timed; a set number of steps then does the same work every time.
 	SimClock.ticks = DisplayServer.get_name() == "headless"
 	fight = String(spec.get("fight", fight))
+	ride = bool(spec.get("ride", false))
 	_setup.call_deferred()
 
 
@@ -89,9 +97,17 @@ func _setup() -> void:
 	process_frame.connect(_physics_end)
 	seed(1)
 	game = Game.new()
+	game.table = String(spec.get("table", "park" if spec.get("counts_only", false) else ""))
+	var counts: bool = spec.get("counts_only", false)
+	# The warm-up and the camp behind the menu need more memory than a computer without a card has.
+	if counts:
+		var played: Game = game
+		played.skip_bake_warm()
+	game.test_mode = counts
 	root.add_child(game)
 	await process_frame
-	game.run_menu_modules()
+	if not counts:
+		game.run_menu_modules()
 	if spec.id == "camp":
 		game.screens.toggle_camp()
 		_look(CampHub.HUB_ORIGIN + Vector3(26, 16, 44), CampHub.HUB_ORIGIN + Vector3(-12, 5, -24))
@@ -102,7 +118,7 @@ func _setup() -> void:
 		game.flow.choose_class(0)
 		if stage != 1:
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
-		if spec.has("packs"):
+		if spec.has("packs") or ride:
 			game.world.director.paused = true
 		var tree = game.player.tree
 		while tree != null and tree.pending():
@@ -156,6 +172,8 @@ func _setup() -> void:
 			break
 		view.look_at_from_position(view.global_position + Vector3.UP * 40, focus)
 		await physics_frame
+	if ride:
+		_ride_along()
 	if not _check_view() or not _active():
 		_fail("scene setup failed")
 		return
@@ -173,7 +191,7 @@ func _setup() -> void:
 		return
 	warm_start = Time.get_ticks_usec()
 	warm_until = warm_start + ceili(spec.warmup_s * 1000000.0)
-	if stage > 0:
+	if stage > 0 and not spec.get("counts_only", false):
 		warmer = game.get_node_or_null("BakeWarm")
 		if warmer == null:
 			_fail("missing BakeWarm")
@@ -240,6 +258,28 @@ func _park_view(terrain) -> void:
 		_look(eye, eye.lerp(vista, 0.85))
 
 
+# From here on the picture is the one the player has.
+func _ride_along() -> void:
+	view.queue_free()
+	view = game.camera.cam
+	view.make_current()
+	cost = FrameCost.new(self, game, stage, int(spec.get("census_frames", 30)))
+
+
+func _survey() -> void:
+	var terrain: Terrain = game.ctx.terrain
+	var spawn := terrain.spawn_point(stage)
+	var beacon := terrain.beacon_point(stage)
+	var back := Vector3(spawn.x - beacon.x, 0, spawn.z - beacon.z).normalized()
+	var stops := {"start": spawn, "way": spawn.lerp(beacon, OVERLOOK_SHARE.get(spec.map, 0.5)), "goal": beacon + back * 22}
+	for stop: String in stops:
+		stops[stop] = _ground(stops[stop])
+	await cost.survey(stops, -back)
+	surveyed = true
+	last = 0
+	var _error := RenderingServer.frame_post_draw.connect(_sample)
+
+
 func _ray(target: Vector3) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(view.global_position, target, 1)
 	return view.get_world_3d().direct_space_state.intersect_ray(query)
@@ -253,7 +293,7 @@ func _check_view() -> bool:
 				points.append(piece.global_position)
 		_count_props(points)
 		return coverage.props_in_frustum >= 20
-	var park := spec.has("map") and slots.is_empty()
+	var park := spec.has("map") and slots.is_empty() and not ride
 	var arena: bool = spec.get("boss") in ["waking", "mind"]
 	if not park and not arena:
 		return true
@@ -325,6 +365,8 @@ func _ground(at: Vector3) -> Vector3:
 
 
 func _physics_process(delta: float) -> bool:
+	if cost != null and paused:
+		return false
 	physics_ticks += 1
 	if physics_start == 0:
 		physics_start = Time.get_ticks_usec()
@@ -378,8 +420,11 @@ func _active() -> bool:
 		var row: Dictionary = game.flow.boss_row(game.run.world)
 		return game.flow.boss_active and game.ctx.boss.active() and row.kind == spec.boss and game.ctx.boss.get_script().resource_path == row.script
 	var props = game.presentation.park_props
+	# The last two parks have no file of props, so only the ground knows which park it is.
+	var terrain: Terrain = game.ctx.terrain
+	var ground: Dictionary = terrain.map_for(stage).get("park")
 	return game.flow.state_name() in ["stage", "beacon"] and props.is_built() and props.is_visible_in_tree() \
-			and props.map_id == spec.map and LoadSlot.living(slots) == int(spec.get("mobs", 0)) \
+			and ground.get("map") == spec.map and (props.map_id == spec.map or spec.get("table") == "beyond") and LoadSlot.living(slots) == int(spec.get("mobs", 0)) \
 			and (slots.is_empty() or get_node_count_in_group("enemy") >= int(spec.mobs))
 
 
@@ -444,17 +489,21 @@ func _sample() -> void:
 	if first == 0:
 		if spec.get("spy", false) and warmer != null:
 			spied.merge(DrawKinds.of_tree(warmer))
-		if now > warm_until + WARMUP_GRACE_US:
+		if now > warm_until + WARMUP_GRACE_US * int(spec.get("patience", 1)):
 			_fail("stage warmup timed out")
 			return
 		if warmer != null and not _stage_ready(now, calls, ticks):
 			return
 		if now < warm_until:
 			return
+		if ride and slots.is_empty() and not surveyed:
+			RenderingServer.frame_post_draw.disconnect(_sample)
+			_survey.call_deferred()
+			return
 		if Engine.get_frames_drawn() <= 0 or calls <= 0 or not _active():
 			_fail("no drawn scene after warmup")
 			return
-		if stage > 0:
+		if warmer != null:
 			bake_warm.merge({"uncovered_draws": uncovered_draws - 1, "settled_draws": settled_draws,
 				"elapsed_ms": (now - warm_start) / 1000.0, "warm_ticks": warm_ticks,
 				"warmed": warmer.is_warmed(), "processing": warmer.is_processing(),
@@ -490,16 +539,23 @@ func _sample() -> void:
 		_fail("scene lost during sample")
 		return
 	print("crowd kept to the end: ", kept, ", living ", LoadSlot.living(slots), ", game seconds ", game.combat.sim_clock() - sim_start, " in ", (now - first) / 1000000.0)
+	var drawn_frames := Engine.get_frames_drawn() - drawn
+	if ride:
+		await cost.take_apart()
 	var file := FileAccess.open(output, FileAccess.WRITE)
 	if file == null:
 		_fail("cannot write " + output)
 		return
-	var receipt := {"id": spec.id, "drawn_frames": Engine.get_frames_drawn() - drawn,
+	var receipt := {"id": spec.id, "drawn_frames": drawn_frames,
 		"adapter": RenderingServer.get_video_adapter_name(), "driver": RenderingServer.get_current_rendering_driver_name(),
 		"engine": Engine.get_version_info().string, "vsync": DisplayServer.window_get_vsync_mode(),
 		"max_fps": Engine.max_fps, "size": [root.size.x, root.size.y], "profile": game.tuning.option("profile"),
 		"preset": Preset.current, "scene": game.flow.state_name(),
+		"texture_mb": Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
+		"video_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		"view": str(view.global_transform), "frames": frames}
+	if ride:
+		receipt["cost"] = cost.report
 	if spec.get("spy", false):
 		receipt["spy"] = news
 	receipt.merge(_workload())

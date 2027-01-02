@@ -140,6 +140,7 @@ var _phase_windups := {}
 var _windups_shown := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
+const SURPLUS_CARD := "surplus:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
 const CREW_HEARD_M := 55.0
@@ -721,6 +722,7 @@ func wire_optional() -> void:
 	if events.has_signal("synergy_discovered") and not events.is_connected("synergy_discovered", _on_synergy):
 		events.connect("synergy_discovered", _on_synergy)
 	SignalWire.listen_part_shown(events, _on_part)
+	SignalWire.listen(events, "part_surplus", _on_part_surplus)
 	var build = ctx.get("build")
 	if build != null and build.has_signal("set_completed") and not build.set_completed.is_connected(_on_set_completed):
 		build.set_completed.connect(_on_set_completed)
@@ -796,6 +798,18 @@ func _on_part(part_id: String, source: String) -> void:
 		return
 	var words := part_card(part_id)
 	banner.show_discovery(words["title"], "part", words["detail"], "Found", RewardCeremony.FIND_CARD + part_id, "part_gained")
+
+
+# One more than the ball can hold went for cogs. Said each time, or the piece would seem to be lost.
+func _on_part_surplus(part_id: String, paid: int) -> void:
+	if auto_banner and paid > 0:
+		var words := surplus_card(part_id, paid)
+		var card: CodexBanner = banner
+		card.show_discovery(words["title"], "part", words["detail"], "One too many", SURPLUS_CARD + part_id, "part_gained", null, true)
+
+
+static func surplus_card(part_id: String, paid: int) -> Dictionary:
+	return {"title": Parts.display_name(part_id), "detail": "You hold all it can give. It paid %d cogs." % paid}
 
 
 static func part_card(part_id: String) -> Dictionary:
