@@ -115,7 +115,7 @@ const ROWS := {
 	"ore_bin_row": {"family": "workings", "budget": "landform"},
 	"timber_portal": {"family": "workings", "budget": "detail"},
 	"lava_wash": {"family": "tunnels", "budget": "park_large", "trough": [4.0, 26.0]},
-	"lava_wash_short": {"family": "tunnels", "budget": "park_large"},
+	"lava_wash_short": {"family": "tunnels", "budget": "park_large", "trough": [4.0, 26.0]},
 	"gallery_wash": {"family": "caverns", "budget": "park_large", "trough": [4.0, 26.0]},
 	"drift_wash": {"family": "tunnels", "budget": "park_large", "trough": [4.0, 24.0]},
 	"skylight_lip": {"family": "tunnels", "budget": "park_large", "hull": true, "lies": true},
@@ -899,7 +899,8 @@ static func drape_jobs(node: Node3D, row: Dictionary, at_origin: Transform3D, gr
 	var jobs: Array[Drape] = []
 	# What the piece was modelled in, deep and wide. The trough of its row may be flatter and wider: taken off with the
 	# row's own shape, the piece's steep sides would stand as a false floor over the road.
-	var trough: Array = ROWS.get(String(row["recipe"]), {}).get("trough", [row["size"][1], row["size"][2]])
+	var made: Dictionary = ROWS.get(String(row["recipe"]), {})
+	var trough: Array = made.get("trough", [row["size"][1], row["size"][2]])
 	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
 		# The stamped ground carries the hot seam across overlapping troughs.
 		# Drawing their coplanar skins on top makes the seam flicker.

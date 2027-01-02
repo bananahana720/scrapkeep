@@ -32,6 +32,8 @@ const FIXTURE := "park_test"
 const DENSITY_M := 80.0    # PARK.md:529, "no open play cell lies more than 80 m from a park row's footprint (start)"
 const CANVAS_ELEMENT := "ground"
 const ELLIPSE_SAMPLES := 256
+# The park whose middle has crates and caches where no park row stands.
+const WITH_THINGS := "park_flume"
 const HIT_TABLES: Array[String] = ["contraption_rows", "activity_rows", "destructible_rows"]
 # Each `rect` is [west, north, width, depth] in the map's metres.
 const LEFT_ALONE := {
@@ -77,7 +79,11 @@ func _run() -> void:
 		t.check("%s has open nodes" % map_id, r["open"] > 0, "%d" % r["open"])
 		t.check("%s every open node within %.0f m of something to ride, hit or aim for" % [map_id, DENSITY_M], r["worst"] <= DENSITY_M,
 			"worst %.1f m, %d nodes over" % [r["worst"], r["over"]])
+		if map_id == WITH_THINGS:
+			@warning_ignore("return_value_discarded")
+			t.check("planted: %s without the things to hit has an empty stretch" % map_id, measure(graph, rows, PackedVector2Array(), left)["over"] > r["over"])
 		for i in left.size():
+			@warning_ignore("return_value_discarded")
 			t.check("%s left alone: %s: still empty" % [map_id, left[i]["why"]], r["alone"][i] > 0)
 		if map_id == FIXTURE:
 			var half := rows.slice(0, rows.size() / 2)
@@ -133,9 +139,7 @@ static func hit_points(park: Dictionary) -> PackedVector2Array:
 # {open, left_out, alone, worst, node, at, nearest, over} over the graph's open play cells. `alone` counts the empty nodes
 # of each place in `left`; they are not in `worst` and `over`.
 static func measure(graph, rows: Array, things := PackedVector2Array(), left: Array = []) -> Dictionary:
-	var r := {"open": 0, "left_out": 0, "worst": 0.0, "node": -1, "at": Vector3.ZERO, "nearest": "", "over": 0, "alone": []}
-	r["alone"].resize(left.size())
-	r["alone"].fill(0)
+	var r := {"open": 0, "left_out": 0, "worst": 0.0, "node": -1, "at": Vector3.ZERO, "nearest": "", "over": 0, "alone": left.map(func(_l: Dictionary) -> int: return 0)}
 	var places := left.map(func(l: Dictionary) -> Rect2: return Rect2(l["rect"][0], l["rect"][1], l["rect"][2], l["rect"][3]))
 	for n in graph.node_count():
 		if graph.flags(n) & ParkGraph.OPEN == 0:
