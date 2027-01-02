@@ -1280,10 +1280,10 @@ func landing_light(enemy: Node3D) -> void:
 func beat_light(enemy: Node3D, tint := Palette.LEDGER_CREAM, at := Vector3.INF) -> void:
 	if hit_light == null:
 		return
-	if enemy == null or (enemy.has_method("is_dead") and enemy.is_dead()):
-		hit_light.flare(enemy, tint, _govern_fx("enemy_struck").x, at)
-	elif not DullHit.futile(ctx, enemy):
-		hit_light.flare(enemy, tint, _govern_fx("enemy_struck").x)
+	@warning_ignore("unsafe_method_access")
+	var wrecked: bool = enemy == null or (enemy.has_method("is_dead") and enemy.is_dead())
+	if wrecked or not DullHit.futile(ctx, enemy):
+		var _shown := hit_light.flare(enemy, tint, _govern_fx("enemy_struck").x, at if wrecked else Vector3.INF)
 
 
 func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:

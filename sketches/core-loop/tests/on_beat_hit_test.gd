@@ -163,6 +163,7 @@ func _who_gets_the_beats_light(audio, fx) -> void:
 	fx.on_beat_hit(doomed, "ram")
 	await _wait(0.12)
 	t.eq("a kill on the beat is the best blow there is: it gets the beat's light", fx.spawned.get("beat_burst", 0) - beats, 1)
+	@warning_ignore("unsafe_method_access", "return_value_discarded")
 	t.check("and it is the strongest", vfx.hit_light.rank() == strongest, "light %d" % vfx.hit_light.rank())
 	await _next_beat()
 	vfx.hit_light.clear()

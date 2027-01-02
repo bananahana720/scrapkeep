@@ -218,6 +218,7 @@ func _crane_warns(game) -> void:
 
 
 # --- the ball's own blows --------------------------------------------------------------------
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument", "untyped_declaration", "inferred_declaration")
 func _blows(game) -> void:
 	game.ctx.calm = true
 	var audio = game.presentation.audio
@@ -244,6 +245,7 @@ func _blows(game) -> void:
 		if is_instance_valid(enemy):
 			enemy.queue_free()
 	audio.beat_offset_hook = Callable()
+@warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument", "untyped_declaration", "inferred_declaration")
 
 
 # --- the yard's wave whistle --------------------------------------------------------------
