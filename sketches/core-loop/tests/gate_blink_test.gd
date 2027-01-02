@@ -100,12 +100,15 @@ func _brindle() -> void:
 	var gates: RewardGates = null
 	for i in 8 * Engine.physics_ticks_per_second:
 		await physics_frame
-		gates = boss.arena.get_node_or_null("BrindleCobaltGates") as RewardGates
+		var arena: Node = boss.arena
+		gates = arena.get_node_or_null("BrindleCobaltGates") as RewardGates
 		if gates != null:
 			break
 	var events: GameEvents = _game.events
 	var _hears := _t.check("Brindle's gates hear of a blink", gates != null and events.blink_used.get_connections().any(
-		func(link: Dictionary) -> bool: return (link["callable"] as Callable).get_object() == gates), "gates %s" % gates)
+		func(link: Dictionary) -> bool:
+			var heard: Callable = link["callable"]
+			return heard.get_object() == gates), "gates %s" % gates)
 
 
 func _on_blink(from: Vector3, to: Vector3) -> void:
@@ -146,7 +149,9 @@ func _blink(label: String, hz: int, kind: int, hold: Dictionary, in_tick := -1) 
 	# The gate at the end of the row.
 	var gate := 0
 	for i in row:
-		if ((_gates.offers[i]["at"] - _gates.offers[gate]["at"]) as Vector3).dot(across) > 0.0:
+		var one: Vector3 = _gates.offers[i]["at"]
+		var other: Vector3 = _gates.offers[gate]["at"]
+		if (one - other).dot(across) > 0.0:
 			gate = i
 	var at: Vector3 = _gates.offers[gate]["at"]
 	at += Vector3.UP * LIFT_M + across * (RewardGates.REACH + PAST_ROW_M if kind == BESIDE else 0.0)
