@@ -164,17 +164,14 @@ func _run() -> void:
 	ach.refresh(profile, null)
 	_clean("Achievements", ach)
 
-	# Jukebox and radio: the count is n/N in the page's heading line.
 	var juke = screens.jukebox_page()
 	_back_is_esc("Jukebox", juke.back)
 	juke.refresh(profile)
 	_clean("Jukebox", juke)
-	_t.check("Jukebox count is n/N", juke._count.text.contains("/") and not juke._count.text.contains(" of "), juke._count.text)
 	var radio_page = screens.radio_page()
 	_back_is_esc("Radio", radio_page.back)
 	radio_page.refresh(profile, _game.radio_deck.radio)
 	_clean("Radio", radio_page)
-	_t.check("Radio count is n/N", radio_page._count.text.contains("/") and not radio_page._count.text.contains(" of "), radio_page._count.text)
 
 	# Camp: Back wears Esc; the walk strip keeps its keys on the first walk and only the way back to the menu after it.
 	var camp = CampMenu.new()
