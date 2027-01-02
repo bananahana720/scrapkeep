@@ -1,4 +1,5 @@
 # smoke: solo fixed-fps=90 timeout=300s
+# slow: its parts play one after another in the whole game
 extends "res://tests/warden_fall_clear_test.gd"
 # guards: src/world/events/perch_relay.gd _take_place stand_won
 # guards: src/world/events/perch_rig.gd hold let_go raise_posts
@@ -6,13 +7,20 @@ extends "res://tests/warden_fall_clear_test.gd"
 
 # What stands on the Crown before, between and after its fights, in the whole game. The Warden sits in a cup before the
 # fight begins. The stone of the opened spire and of its road never closes round a ball. A new try finds the spire
-# whole, and a run continued after the win finds it open, with its road. `-- part=cups` runs one part alone.
+# whole, and a run continued after the win finds it open, with its road. Each file plays some of the parts, and
+# `-- part=left` runs one part alone.
 # `--plant-in-the-gates` lets the road rise wherever the ball is, and the part `gates` has to see it.
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Shares := preload("res://tests/support/shares.gd")
+const SHARES := {
+	"crown_spire_left_test": ["left", "leg", "fast", "gates"],
+	"crown_spire_cups_test": ["cups", "rim", "tops"],
+	"crown_spire_again_test": ["again"],
+}
 const PARTS := ["cups", "rim", "tops", "left", "leg", "fast", "gates", "again"]
 # A ball at rest that nothing pushes stays this near to where it was put.
 const STILL_M := 0.3
@@ -48,12 +56,14 @@ var _drive := Intent.Scripted.new()
 
 
 func _run() -> void:
-	_t = T.new("crown_spire_left_test")
-	var wanted := PARTS
+	var suite := Shares.suite(self)
+	_t = T.new(suite)
+	Shares.check_whole(_t, SHARES, PARTS)
+	var wanted: Array = SHARES[suite]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("part="):
 			wanted = [arg.trim_prefix("part=")]
-	_c = Continued.new(self, "crown_spire_left_test")
+	_c = Continued.new(self, suite)
 	await _c.start(CROWN)
 	_take(_c.game)
 	var ended := 0

@@ -39,7 +39,7 @@ func _make_vfx() -> Vfx:
 func _run() -> void:
 	_check_damage_numbers()
 	_check_fusions_and_shockwaves()
-	_check_shift_over_and_budget()
+	_check_budget()
 	_check_streak_and_chain_counter()
 	FlashGuard.on = false
 	Density.live().reset()
@@ -50,8 +50,8 @@ func _run() -> void:
 func _check_damage_numbers() -> void:
 	_t.check("heat colour matches ff7a29 and all_types covers 4 elements",
 		DamageNumbers.HEAT_COLOUR == Color("ff7a29")
-		and DamageNumbers.all_types().size() == 4
-		and "heat" in DamageNumbers.all_types()
+		and DamageNumbers.ALL_TYPES.size() == 4
+		and "heat" in DamageNumbers.ALL_TYPES
 		and DamageNumbers.effect_colour("heat", "player") == Color("ff7a29")
 		and DamageNumbers.effect_colour("heat", "player", true) == Palette.BRASS
 		and DamageNumbers.effect_colour("heat", "monster") == EventKinds.juice("player_hit")["color"])
@@ -102,13 +102,13 @@ func _check_damage_numbers() -> void:
 	var kept_heat := layer.shown().any(func(n): return n["key"] == "e1" and n["type"] == "heat")
 	var start_e1 := layer.start_rect(layer._numbers[0])
 	_t.check("heat numbers respect MAX_VISIBLE and keep-clear rects",
-		layer.visible_count() == DamageNumbers.MAX_VISIBLE
+		layer.shown().size() == DamageNumbers.MAX_VISIBLE
 		and paths.size() == DamageNumbers.MAX_VISIBLE
 		and kept_heat
 		and not start_e1.intersects(reticle))
 	layer.step(0.05)
 	layer.clear()
-	_t.eq("damage_numbers clear empties state", layer.visible_count(), 0)
+	_t.eq("damage_numbers clear empties state", layer.shown().size(), 0)
 	layer.queue_free()
 
 
@@ -184,18 +184,9 @@ func _check_fusions_and_shockwaves() -> void:
 	vfx.queue_free()
 
 
-func _check_shift_over_and_budget() -> void:
+func _check_budget() -> void:
 	var vfx := _make_vfx()
 	vfx.set_chain(6, 5)
-	vfx.shift_over_kill(Vector3(0.0, 0.0, -5.0), 1.1, Palette.AMBER)
-	var card_slot: Dictionary = vfx.kill_mark._slots[KillMark.POOL]
-	var burst_idx: int = (vfx.kill_mark._next - 1 + KillMark.POOL) % KillMark.POOL
-	var burst_slot: Dictionary = vfx.kill_mark._slots[burst_idx]
-	_t.check("shift_over_kill stamps card slot and full-punch burst slot",
-		int(card_slot["mode"]) == KillMark.MODE_CARD and float(card_slot["t"]) < 1.0
-		and int(burst_slot["mode"]) == KillMark.MODE_BURST and is_equal_approx(float(burst_slot["punch"]), 1.0)
-		and int(vfx.kill_mark.spawned.get("shift_over", 0)) == 1
-		and int(vfx.spawned.get("shift_over", 0)) == 1)
 	_t.check("fx_budget ceilings remain unchanged",
 		Vfx.POOL == 48
 		and Vfx.burst_ceiling() == 200

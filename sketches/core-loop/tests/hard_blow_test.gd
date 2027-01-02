@@ -6,6 +6,7 @@ extends SceneTree
 # that begins after it turns it down, and no blow ever turns a warning down. Being hurt never turns it down, before it
 # or after. What it breaks answers after it with one sound, what was already sounding steps back, and the notes of an
 # opened guard give way to it.
+const Audio := preload("res://src/presentation/audio.gd")
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -71,6 +72,7 @@ func _process(_delta: float) -> bool:
 	_game.ctx.events.pressure_changed.emit(0.5)
 	_t.check("the pressure makes it a fight", _audio.mix_state() in MixRows.FIGHT_STATES, _audio.mix_state())
 	_pitch()
+	_thrown(_audio)
 	_level()
 	_hurt()
 	_order()
@@ -93,17 +95,33 @@ func _process(_delta: float) -> bool:
 
 
 # The cue rows of one hit of the ball, long after the last.
-func _hit(force: float, guard := 0.0, after_s := 10.0) -> Array:
+func _hit(force: float, guard := 0.0, after_s := 10.0, kind := "ram") -> Array:
 	_audio.clock += after_s
 	_audio.clear_sound_gap()
 	_audio.cue_log.clear()
 	_enemy.guard = guard
-	_game.ctx.events.enemy_struck.emit(_enemy, "ram", force)
+	_game.ctx.events.enemy_struck.emit(_enemy, kind, force)
 	return _audio.cue_log.filter(func(c): return c[0] == "enemy_struck" and c[1] == "ball_blow" and c[2] == "now")
 
 
 func _pitches(force: float) -> Array:
 	return [0.0, 30.0, 55.0, 95.0].map(func(guard): return snappedf(_hit(force, guard)[0][4], 0.001))
+
+
+# A machine thrown hard lands like the ball, in a big crowd too, whose two sounds a tick are gone already. A whole row that
+# it goes through is not a row of thuds.
+func _thrown(audio: Audio) -> void:
+	for crowd: bool in [false, true]:
+		audio.clear_crowd_for_tests(crowd)
+		var said := " in a big crowd" if crowd else ""
+		audio.music_dsp.step_moments(10.0)
+		var _ok := _t.eq("a machine thrown hard is one thud%s" % said, _hit(HARD * 2.0, 0.0, 10.0, "pin").size(), 1)
+		_ok = _t.check("with room in the music%s" % said, float(audio.music_dsp.snapshot()["kick_db"]) < 0.0)
+		_ok = _t.eq("the next one right behind it is none%s" % said, _hit(HARD * 2.0, 0.0, 0.1, "pin").size(), 0)
+		_ok = _t.eq("a ram right behind it is one%s" % said, _hit(HARD * 2.0, 0.0, 0.1).size(), 1)
+		_ok = _t.eq("a soft throw is none%s" % said, _hit(HARD - 1.0, 0.0, 10.0, "pin").size(), 0)
+		_ok = _t.eq("and hushes nothing%s" % said, audio.blow_hush_db(), 0.0)
+	audio.clear_crowd_for_tests()
 
 
 func _pitch() -> void:

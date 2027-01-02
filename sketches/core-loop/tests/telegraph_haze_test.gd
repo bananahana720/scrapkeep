@@ -6,7 +6,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 # The telegraph row and the painter agree (every look but classic draws the haze fill). A repeated --telegraph flag resolves to its last
 # value in both (checked in child processes, which see real command-line args); the row
-# takes effect at the next retry, as the panel says; Threat.set_haze() still overrides
+# takes effect at the next retry, as the panel says; Threat.set_look() still overrides
 # for tests and tools.
 
 var _failures := 0
@@ -50,7 +50,7 @@ func _row() -> void:
 	game.flow.choose_class(1)
 	for i in 10:
 		await physics_frame
-	Threat.set_haze(false)
+	Threat.set_look("classic")
 	game.tuning.set_option("telegraph", "haze")
 	_check("not live", not Threat.haze(), "a panel edit does not change the painter mid-stage")
 	game.flow.retry_stage()
@@ -62,9 +62,9 @@ func _row() -> void:
 	for i in 3:
 		await physics_frame
 	_check("row back", not Threat.haze(), "and the classic row")
-	Threat.set_haze(true)
-	_check("override", Threat.haze(), "set_haze(true) still overrides between stage entries")
-	Threat.set_haze(false)
+	Threat.set_look("haze")
+	_check("override", Threat.haze(), "set_look still overrides between stage entries")
+	Threat.set_look("classic")
 	game.free()
 	print("telegraph_haze_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)

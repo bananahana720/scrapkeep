@@ -122,6 +122,7 @@ export const N10_EMPTY_CATCH_BASELINE = Object.freeze({
   "scripts/gate/display-run.mjs": 1,
   "scripts/gate/stand-ins-receipt.mjs": 1,
   "scripts/gauntlet/page.mjs": 1,
+  "scripts/gpu-baseline-4080.mjs": 1,
   "scripts/hooks/install.mjs": 1,
   "scripts/lib/play-movie.mjs": 1,
   "scripts/lib/queue.mjs": 1,

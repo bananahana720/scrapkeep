@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "modifier-curse-s4102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/modifier-curse-s4102.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/modifier_curse.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/modifier-curse-s4102.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/modifier_curse.wav",
    "bpm_before": 100.55,
    "bpm_after": 100.55,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/modifier_curse/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/modifier_curse/drums.wav",
      "sha256": "79078c30ccf32990c23074ec28b8e994f448f8bc95802f70dcba5e7d152f5c99"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/modifier_curse/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/modifier_curse/bass.wav",
      "sha256": "048f33d6cbd0567b2337cef96ed238dd099d67eaccf7e826437b614475a8639f"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/modifier_curse/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/modifier_curse/other.wav",
      "sha256": "3990e2016e068b774373296172c422d93fba2941467e96bbe9df344e6775d0a3"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/modifier_curse/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/modifier_curse/vocals.wav",
      "sha256": "3817a774368bf5099dd3b8207d1e4110f4c61e59cc2c746c18115714b8a49af8"
     }
    },

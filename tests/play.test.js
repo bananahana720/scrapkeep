@@ -107,8 +107,8 @@ test("shotOutputPath defaults under artifacts/local/shots/, never /tmp (audit A8
   const named = shotOutputPath(root, entry, "custom.png");
   assert.equal(named.out, path.join(named.shotsDir, "custom.png"));
 
-  const absolute = shotOutputPath(root, entry, "/home/andrew/shots/explicit.png");
-  assert.equal(absolute.out, "/home/andrew/shots/explicit.png");
+  const absolute = shotOutputPath(root, entry, "/home/someone/shots/explicit.png");
+  assert.equal(absolute.out, "/home/someone/shots/explicit.png");
 });
 
 test("shotOutputPath refuses an explicit output path under /tmp (N6)", () => {

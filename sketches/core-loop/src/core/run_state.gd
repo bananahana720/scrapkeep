@@ -9,6 +9,7 @@ const StartPicks := preload("res://src/core/start_picks.gd")
 const Profile := preload("res://src/core/profile.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const Parts := preload("res://src/build/parts.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
@@ -259,7 +260,7 @@ func begin(chosen_class: Resource) -> void:
 	hunts_hit.clear()
 	run_tier = 0
 	event_core_grants = 0
-	_parts_ref = load("res://src/build/parts.gd")
+	_parts_ref = Parts
 	_parts_ref.bind_run(self)
 	_stage_entered = false
 	var pick_class := String(chosen_class.get("id")) if chosen_class != null and chosen_class.get("id") != null else ""
@@ -321,10 +322,6 @@ func class_id() -> String:
 func active_overrides() -> Array:
 	var raw = extra.get("overrides", [])
 	return raw if raw is Array else []
-
-
-func has_override(code_id: String) -> bool:
-	return code_id in active_overrides()
 
 
 func override_on(effect_key: String) -> bool:
@@ -606,8 +603,17 @@ func spend_scrap(amount: int) -> bool:
 	return true
 
 
+# One more than a part can hold (Parts.stacked_out) never goes on the ball: it pays what it is worth in cogs, and says so.
+# A saved run that holds more keeps them.
 func add_part(part_id: String, source: String) -> void:
 	if RunTier.is_variant_id(part_id):
+		return
+	if Parts.stacked_out(part_id, parts):
+		var paid := Fabricators.surplus_price(part_id, stage) if alive() else 0
+		add_cogs(paid)
+		if paid > 0:
+			Signal(events, "cogs_collected").emit(paid, cogs)
+		Signal(events, "part_surplus").emit(part_id, paid)
 		return
 	parts.append(part_id)
 	events.part_gained.emit(part_id, source)
@@ -1438,7 +1444,7 @@ func restore() -> void:
 	start_pick = _start_pick_from(_snapshot.get("start_pick", {}))
 	run_tier = int(_snapshot.get("run_tier", 0))
 	event_core_grants = int(_snapshot.get("event_core_grants", 0))
-	_parts_ref = load("res://src/build/parts.gd")
+	_parts_ref = Parts
 	_parts_ref.bind_run(self)
 	stage_time = 0.0
 	since_damage = 99.0
@@ -1913,7 +1919,7 @@ func from_entrance_doc(doc) -> bool:
 	start_pick = _start_pick_from(doc.get("start_pick", {}))
 	run_tier = int(doc.get("run_tier", 0))
 	event_core_grants = int(doc.get("event_core_grants", 0))
-	_parts_ref = load("res://src/build/parts.gd")
+	_parts_ref = Parts
 	_parts_ref.bind_run(self)
 	extra = {}
 	for key in doc:

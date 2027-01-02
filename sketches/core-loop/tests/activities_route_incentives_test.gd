@@ -2,6 +2,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Player := preload("res://src/movement/player_ball.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
 var t := preload("res://tests/support/t.gd").new("activities_route_incentives_test")
 
@@ -82,12 +84,33 @@ func _run() -> void:
 		t.eq("surge lead bonus", run.cogs - before, 260 if fast else 160)
 		game.player.reset_to(Vector3.ZERO)
 		acts.clear()
-	var overtime := preload("res://src/world/overtime.gd").new()
-	var gains := []
-	for rings in 4:
-		overtime.rings = rings
-		gains.append(overtime.next_reward())
-	t.eq("increment at each bell", gains, ["+PANEL", "+RARE", "+RARE +CORE", ""])
-	overtime.free()
+	_late_prize(acts, game.run, game.player, paid, "", "rare")
+	# Nothing else of this one's rarity can be had: what comes is of a rarity that the altar pays.
+	_late_prize(acts, game.run, game.player, paid, "spare_frame", "")
 	game.free()
 	quit(t.verdict())
+
+
+# The altar's prize lies there, and the ball fills up on it before it is picked up with its curse.
+func _late_prize(acts: Fixture, run: RunState, ball: Player, paid: Array, first: String, rarity: String) -> void:
+	if first == "":
+		first = str(Parts.offer_pool(run.class_id(), [rarity]).filter(func(id: String) -> bool: return Parts.stacked_out(id, [id]))[0])
+	var site := acts.spawn("ambush_altar")
+	var at := Vector3(100, 10, 100)
+	acts.complete(site, at)
+	site.pickup_part = first
+	site.pickup_parts = [first]
+	run.parts.append(first)
+	ball.reset_to(Vector3.ZERO)
+	acts.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
+	paid.clear()
+	var wallet: int = run.cogs
+	ball.reset_to(at)
+	acts.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
+	var got: Array = paid[0] if not paid.is_empty() else ["", ""]
+	var gave: bool = Parts.stacked_out(first, run.parts) and got[0] not in ["", first] and (rarity == "" or Parts.rarity_of(str(got[0])) == rarity)
+	var _gave := t.check("a prize that became one too many gives way to another", gave, "%s, paid %s" % [first, paid])
+	var pay: Dictionary = site.rule["pay"]
+	var due: int = pay["cogs"]
+	var _paid := t.eq("and pays no cogs for a part too many", run.cogs - wallet, due)
+	acts.clear()

@@ -5,6 +5,7 @@ extends Node3D
 # piece, near it, at any speed. The run's gift is free and is taken with the same key, from farther off on the way to it.
 # Nothing here has a body, so a rack never stops or turns the ball. Every price comes from ring_rows.gd.
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -632,7 +633,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 	_raise_near(ball)
 	var lens := get_viewport().get_camera_3d()
 	var eye := lens.global_position if lens != null else Vector3.INF
-	var from := ball if _last == Vector3.INF or _last.distance_to(ball) > SWEEP_MAX_M else _last
+	var from := _last if BallStep.rolled(_last, ball, SWEEP_MAX_M) else ball
 	_last = ball
 	for rack: Rack in racks.duplicate():
 		if rack.global_position.distance_squared_to(ball) > BUILD_M * BUILD_M:
@@ -1018,7 +1019,7 @@ func _read_out(hook: Hook) -> void:
 		return
 	hook.old = _in_its_place(hook.row["id"])
 	hook.health = _health_change(hook.row["id"], hook.old)
-	hook.poorer = hook.row["kind"] == PART and _poorer(hook.row["id"], hook.old)
+	hook.poorer = hook.row["kind"] == PART and _poorer(hook.row["id"], hook.old) or _full(hook.row["id"], hook.old)
 	var signs: Array[Node3D] = []
 	if hook.old != "":
 		signs.append(_show_piece(hook.old, SIGN_M))
@@ -1101,6 +1102,14 @@ func _poorer(id: String, old: String) -> bool:
 		return false
 	var step := Fabricators.tier_of(id) - Fabricators.tier_of(old)
 	return step < 0 or (step == 0 and _health_change(id, old) < 0.0 and Parts.grapple_mutation_id_of(id) == Parts.grapple_mutation_id_of(old))
+
+
+# Found elsewhere since it was hung here, as often as the ball can hold it: one more would do nothing.
+func _full(id: String, old: String) -> bool:
+	var held: Array = []
+	held.append_array(ctx.run.parts)
+	held.erase(old)
+	return Parts.stacked_out(id, held)
 
 
 func _disc(radius: float, depth: float, sides: int) -> MeshInstance3D:

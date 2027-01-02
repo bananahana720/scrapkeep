@@ -1,5 +1,6 @@
 extends RigidBody3D
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -192,6 +193,14 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 		linear_velocity = new_velocity
 	_placed_at = Engine.get_physics_frames()
 	reset_physics_interpolation.call_deferred()
+
+
+# The probe for the ground does not know whom the ball goes through.
+func look_past(body: RID, past: bool) -> void:
+	if past:
+		_probe.add_exception_rid(body)
+	else:
+		_probe.remove_exception_rid(body)
 
 
 func has_floor_contact(min_normal_y: float) -> bool:
@@ -579,6 +588,8 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 			if fact[0] == "blink_used":
 				# On the far side, the old approach would score a hit as we leave.
 				_incoming = Vector3.INF
+				var ends: Array = fact[1]
+				BallStep.blinked(ends[0], ends[1])
 			kit_fact.emit(fact[0], fact[1])
 
 

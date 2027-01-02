@@ -9,7 +9,7 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 
 # Every telegraph and hazard is created with an explicit attack type: the source names
 # one at each creation site, no factory defaults it, and the live game tags each attack
@@ -35,7 +35,7 @@ const AUDIT := {
 	# 2026-11-24 W47-E3: mag_trapper adds Polarity Repulse Ring (INSTANT) alongside its primary pit ring.
 	"res://src/combat/mag_trapper.gd": ["INSTANT", "INSTANT"],
 	"res://src/combat/netcaster.gd": ["INSTANT"],
-	"res://src/combat/plated_brute.gd": ["INSTANT", "LANE", "INSTANT", "LANE", "INSTANT", "INSTANT", "INSTANT", "LANE", "INSTANT"],  # 2026-10-15 (w13 close): SG6's stamp, rail and rear-blast sites; W52 E-3: arc_fence (LANE) and slag_wake (INSTANT); biome affixes (INSTANT, INSTANT, LANE); then the slam.
+	"res://src/combat/plated_brute.gd": ["INSTANT", "LANE", "INSTANT", "LANE", "LANE", "INSTANT"],  # every ring of a trick is laid at one site, the rear blast at its own; rail, fence and brace are lanes; then the slam
 	"res://src/combat/gyro_jammer.gd": ["INSTANT"],
 	"res://src/combat/swatter.gd": ["INSTANT"],
 	"res://src/combat/ramp_flipper.gd": ["INSTANT"],
@@ -214,7 +214,7 @@ func _check_sounds() -> void:
 	for type in Threat.KINDS.size():
 		var id: String = Threat.row(type).get("sound", "")
 		var wav := SfxBank.stream(id)
-		if not SfxBank.has_recipe(id) or Synth.wav_peak(wav) < 0.1:
+		if not SfxBank.has_recipe(id) or WavPeak.of(wav) < 0.1:
 			bad.append(id)
 	_report("warn sounds", bad.is_empty(), "each type's warn sound has its own non-silent recipe; failing %s" % [bad])
 

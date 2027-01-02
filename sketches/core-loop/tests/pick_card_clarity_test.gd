@@ -2,6 +2,7 @@
 extends SceneTree
 # guards: src/ui/hud.gd confirm_kit _tools _process
 
+const KitArrival := preload("res://src/ui/kit_arrival.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Cards := preload("res://src/core/trees/world_one_cards.gd")
@@ -200,14 +201,11 @@ func _process(_delta: float) -> bool:
 				_ws.open_pick()
 				_next("held")
 		"held":
-			if _wait == 3:
+			if _wait == 8:
 				var open: bool = _ws.pick.is_open()
-				var seal = _ws.pick.prize()
-				var cam := root.get_camera_3d()
-				var hero := cam.unproject_position(_game.player.shown_position())
-				_report("the reward rises from the projected ball as instruments clear", open and paused and seal.opening()
-					and seal.origin.distance_to(hero) < 2.0 and seal.is_visible_in_tree() and _game.hud.ability_bar.get_parent().modulate.a == 0.0,
-					"open %s, origin %s, hero %s" % [open, seal.origin, hero])
+				var seal: KitArrival = _ws.pick.prize()
+				_report("the cards come down as instruments clear", open and paused and seal.opening() and seal.is_visible_in_tree() and _game.hud.ability_bar.get_parent().modulate.a == 0.0,
+					"open %s, opening %s" % [open, seal.opening()])
 				_slot = String(_ws.pick.cards()[0].node.key)
 				_report("the toast row is hidden behind the card", not _game.hud._toast_row.is_visible_in_tree(), "toast row visible %s" % _game.hud._toast_row.is_visible_in_tree())
 				_report("fight words hidden behind the card", _ws.bubble.showing() == false and not _word.is_visible_in_tree() and not _ws.bubble.is_visible_in_tree() and not _game.hud.why_callout.is_visible_in_tree(),

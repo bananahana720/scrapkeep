@@ -13,10 +13,10 @@
 		"ring_line",
 		{"id": "field_mid", "at": [-110, -290]},
 		"weir_surge",
-		{"id": "field_low", "at": [-90, -190]},
 		"trestle_cache",
 		{"id": "west_grade", "at": [-160, -120]},
-		{"id": "east_grade", "at": [-10, -130]}
+		{"id": "gorge_dip", "at": [22, 141]},
+		{"id": "forecourt_brow", "at": [195, 380]}
 	],
 	"park_pit": [
 		{"id": "fall_foot", "at": [0, 112]},
@@ -33,7 +33,8 @@
 		{"id": "west_shoulder_foot", "at": [-101, -20]},
 		{"id": "east_shoulder_foot", "at": [108, -4]},
 		{"id": "lower_tube", "at": [-32, 19]},
-		"sealed_crosscut"
+		"sealed_crosscut",
+		{"id": "gallery_brow", "at": [-88, -178]}
 	],
 	"park_islands": [
 		{"id": "loom_frames", "at": [0, 0]},
@@ -51,6 +52,26 @@
 		{"id": "raft_line", "at": [-240, -135]},
 		{"id": "drum_run", "at": [0, 110]},
 		"drum_raft_ramp",
-		{"id": "storm_chute", "at": [118, -60]}
+		{"id": "storm_chute", "at": [118, -60]},
+		{"id": "drum_brow", "at": [30, 216]}
+	],
+	"park_kilns": [
+		"dragon_road",
+		"glass_hall_floor",
+		{"id": "blue_run", "at": [230, -22]},
+		{"id": "ring_lane", "at": [0, -214]},
+		"west_pan_10",
+		"box_yard",
+		{"id": "ash_road", "at": [-240, 190]}
+	],
+	"park_track": [
+		"seesaw",
+		{"id": "casting_lane", "at": [178, 0]},
+		"runner_corner",
+		{"id": "north_lane", "at": [22, 260]},
+		"star_hill",
+		"hill_road",
+		"bell_stair",
+		"back_road"
 	]
 }

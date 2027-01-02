@@ -1,5 +1,6 @@
 extends Node3D
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
@@ -295,7 +296,7 @@ func ball_put_down() -> void:
 
 
 # The player sent the ball off with a dash. That is a press like one of the stick, also with the hand off it.
-func ball_dashed(_direction := Vector3.ZERO) -> void:
+func ball_dashed(_way := Vector3.ZERO, _to := Vector3.ZERO) -> void:
 	_meant_ago = 0.0
 	_new_press = true
 	_thrown_s = 0.0
@@ -311,14 +312,17 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 	_ball = ball
 	# The ball's speed since the last step, counted in physics ticks the game ran; several steps in one tick count no time.
 	var tick := _run_ticks
-	var dt := float(tick - _step_tick) / Engine.physics_ticks_per_second if _step_tick >= 0 else 0.0
+	var gap := tick - _step_tick if _step_tick >= 0 else 0
+	var dt := float(gap) / Engine.physics_ticks_per_second
 	var speed := ball.distance_to(_step_at) / dt if dt > 0.0 else INF
 	if dt > 0.0 or _step_tick < 0:
 		_step_tick = tick
 		_step_at = ball
-	var leaps := _last_at.is_finite() and ball.distance_to(_last_at) > LEAP_M
+	var leaps := _last_at.is_finite() and not BallStep.rolled(_last_at, ball, LEAP_M)
+	# A blink says nothing about how fast the ball rolls.
+	var rolls := dt > 0.0 and not BallStep.blinked_in(gap)
 	var from := _last_at if _last_at.is_finite() and not leaps else ball
-	if dt > 0.0 and _last_at.is_finite() and not leaps:
+	if rolls and _last_at.is_finite() and not leaps:
 		_read_drift((ball - from).dot(offers[0]["facing"]) / dt, dt)
 		_read_hand(ball, (ball - from) / dt, dt)
 	for i in offers.size():
@@ -350,8 +354,9 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 		_in_front[i] = along < 0.0 and (_in_front[i] or not in_mouth(ball - offers[i]["at"], offers[i]["facing"]))
 		if _in_front[i] and _kept == i:
 			_kept = -1
-	_give_late(ball, dt)
-	if dt > 0.0 and not offers.is_empty():
+	if not BallStep.blinked_in(gap):
+		_give_late(ball, dt)
+	if rolls and not offers.is_empty():
 		var ahead := _gate_ahead(ball, (ball - from) / dt)
 		_ahead_s = _ahead_s + dt if ahead == _ahead else 0.0
 		_ahead = ahead
@@ -1675,12 +1680,16 @@ static func _lower_y(e: Dictionary, entries: Array, space: Rect2) -> float:
 	return maxf(maxf(float(e["col"].y) + NAME_DROP, space.position.y) + tallest + LOWER_GAP, under)
 
 
-# The width a sign has before it meets the next one at its own height.
+# The width a sign has before it meets the next one at its own height. Two gates share the way between them evenly. What is
+# for sale beside them shows little more than its name, so a gate gets all the way that this name leaves.
 static func _side_room(e: Dictionary, entries: Array, space: Rect2) -> float:
 	var room := space.size.x
 	for other: Dictionary in entries:
 		if other != e and bool(other.get("lowered", false)) == bool(e.get("lowered", false)):
-			room = minf(room, absf(float(other["col"].x) - float(e["col"].x)) - NAME_GAP)
+			var way := absf(float(other["col"].x) - float(e["col"].x)) - NAME_GAP
+			if other.get("over", false) and not e.get("over", false):
+				way = maxf(way, 2.0 * way - float(other["w1"]))
+			room = minf(room, way)
 	return room
 
 

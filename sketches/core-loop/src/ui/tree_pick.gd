@@ -266,7 +266,8 @@ func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: C
 		child.queue_free()
 	_swap = null
 	for i in nodes.size():
-		var card := TreeCard.new(nodes[i], "key_%d" % (i + 1), color, pick_depth, _world_one(), _shell(), TreeCard.WorldOneCards.SET_PIECE_LINES, class_id, offer_kind)
+		var card := TreeCard.new(nodes[i], "key_%d" % (i + 1), color, pick_depth, _world_one(), _shell(), TreeCard.WorldOneCards.SET_PIECE_LINES, class_id, offer_kind,
+			TreeCard.UpgradeTree.ended_by(class_id, String(nodes[i]["id"]), path))
 		var tool := CraftTurns.tool(card.node_id())
 		if tool != "" and _hud() != null:
 			card.tool_sign = _hud().tool_sign(tool)
@@ -467,9 +468,8 @@ func _play_in(list: Array) -> void:
 	if _tween != null:
 		_tween.kill()
 	_transfer.hide()
-	var host := get_parent()
 	_dealing = list
-	_arrival.launch(host.game.player if host != null and host.get("game") != null else null)
+	_arrival.launch()
 	_line.modulate.a = 1.0
 	set_process_input(_arrival.opening())
 	_deal(0.0)
@@ -509,6 +509,7 @@ func _let_down(t: float) -> void:
 		set_process_input(false)
 
 
+# Where the ball is seen, INF while it is out of the picture.
 func _ball_screen() -> Vector2:
 	var host := get_parent()
 	if host != null and host.get("game") != null:
@@ -521,7 +522,7 @@ func _ball_screen() -> Vector2:
 				var point := camera.unproject_position(ball)
 				if view.get_visible_rect().has_point(point):
 					return point
-	return _arrival.origin
+	return Vector2.INF
 
 
 func _send_to_bar(card: TreeCard) -> void:
@@ -529,8 +530,10 @@ func _send_to_bar(card: TreeCard) -> void:
 	var destination := Rect2()
 	if hud != null and hud.ability_bar != null:
 		destination = hud.ability_bar.socket_on_screen(String(card.node.get("key", "")))
-	var duration := _transfer.launch(card, card.emblem(), destination, _ball_screen())
-	_tween.tween_method(_transfer.advance, 0.0, 1.0, duration)
+	_transfer.launch(card, card.emblem(), destination, _ball_screen())
+	_tween.tween_method(func(progress: float) -> void:
+		_transfer.follow(_ball_screen())
+		_transfer.advance(progress), 0.0, 1.0, KitTransfer.DURATION)
 
 
 func _play_out(chosen_index: int) -> void:
@@ -550,7 +553,7 @@ func _play_out(chosen_index: int) -> void:
 			_tween.tween_method(card.tear, 0.0, 1.0, FADE_OUT * 1.45)
 		else:
 			_tween.tween_property(card, "hang", Vector3(0.0, -card.size.y - 260.0, 0.10), FADE_OUT * 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT * 1.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT * 1.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(_line, "modulate:a", 0.0, FADE_OUT * 1.45).set_ease(Tween.EASE_IN)
 	for quiet: Control in [_arrival, _foot, _ahead]:
 		_tween.tween_property(quiet, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)

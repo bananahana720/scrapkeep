@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-tick-steps -> [the same way at 60, 90 and 120 ticks a second]
+# PLANT --plant-late-shadow -> [its shadow lies where it comes]
 # PLANT --plant-soft-ring -> [left alone it stays on its ring]
 # PLANT --plant-no-posts -> [the posts keep it in, whichever way it runs]
 # PLANT --plant-short-lead -> [one good push takes it across the whole bowl to the mouth it was led to]
@@ -9,6 +10,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
+const GreatBall := preload("res://src/world/great_ball.gd")
 const BallGlow := preload("res://src/movement/ball_glow.gd")
 
 # The heavy ball loose in a bowl (world/great_bout.gd): it rolls the same at every tick rate, stays on its ring until it
@@ -79,6 +81,20 @@ func _initialize() -> void:
 			bout.queue_free()
 		t.check("phase %d: the same way at 60, 90 and 120 ticks a second" % (phase + 1),
 			ends[0].distance_to(ends[1]) < 0.3 and ends[2].distance_to(ends[1]) < 0.3, str(ends))
+
+	# Its shadow runs on before it, so it may not lie: the stone comes where the shadow lay, give or take its own half.
+	for phase: int in [GreatBout.GROOVE, GreatBout.FREE, GreatBout.HOT]:
+		var lone := _make(phase, Hand.new())
+		var off_by := 0.0
+		for look in 6:
+			var said: Vector3 = lone.soon(GreatBall.SHADOW_S, GreatBall.SHADOW_PATCHES)[-1].at
+			for i in roundi(GreatBall.SHADOW_S * 90.0):
+				lone.step(1.0 / 90)
+			off_by = maxf(off_by, said.distance_to(lone.at) * (2.0 if T.plant_active("--plant-late-shadow") else 1.0) + (GreatBout.RADIUS if T.plant_active("--plant-late-shadow") else 0.0))
+		var _lies := t.check("phase %d: its shadow lies where it comes" % (phase + 1), off_by < GreatBout.RADIUS, "%.1f m" % off_by)
+		lone.state = GreatBout.THROWN
+		var _none := t.check("phase %d: in the air it has no shadow before it" % (phase + 1), lone.soon(1.0, 4).is_empty())
+		lone.queue_free()
 
 	var hand := Hand.new()
 	var bout := _make(GreatBout.GROOVE, hand)
@@ -253,16 +269,18 @@ func _initialize() -> void:
 	for i in 120:
 		bout.step(1.0 / 90)
 	var jump := 0.0
-	var turned: Basis = bout.body().global_basis
+	var turned: Basis = bout.body().skin.global_basis
 	for i in 20 * 90:
 		if i % 300 == 0:
 			_run_at(hand, bout, bout.speed.cross(Vector3.UP), 28.0)
 		else:
 			hand.at.y = 500
 		bout.step(1.0 / 90)
-		jump = maxf(jump, turned.get_rotation_quaternion().angle_to(bout.body().global_basis.get_rotation_quaternion()) * 90.0)
-		turned = bout.body().global_basis
-	t.check("its skin never jerks, however it is pushed", jump < 10.0, "%.1f rad/s" % jump)
+		jump = maxf(jump, turned.get_rotation_quaternion().angle_to(bout.body().skin.global_basis.get_rotation_quaternion()) * 90.0)
+		turned = bout.body().skin.global_basis
+	# How fast its solid may turn with it is great_skin_test's.
+	t.check("the stone that is seen turns as it rolls", not turned.is_equal_approx(bout.global_basis))
+	var _seen: bool = t.check("its skin never jerks, however it is pushed", jump < 10.0, "%.1f rad/s" % jump)
 	hand.at.y = 500
 	for i in 120:
 		bout.step(1.0 / 90)
@@ -274,5 +292,5 @@ func _initialize() -> void:
 	hand.at = bout.centre() + bout.way() * (GreatBout.RADIUS + 1.0) + Vector3.DOWN * 5.0
 	hand.state.velocity = Vector3.ZERO
 	bout.step(1.0 / 90)
-	t.check("standing in its way throws you clear", hits.size() == 1 and pushes.is_empty() and hits[0].y > 10.0, str(hits))
+	var _clear := t.check("standing in its way throws you clear", hits.size() == 1 and pushes.is_empty() and hits[0].y > 10.0, str(hits))
 	quit(t.verdict())

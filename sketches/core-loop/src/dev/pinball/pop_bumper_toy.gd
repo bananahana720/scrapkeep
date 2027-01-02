@@ -5,6 +5,7 @@ extends KineticToyBase
 ## or weapon shot hit. Preserves player momentum (pressing slow balls harder) while
 ## accelerating chained enemy pinball rebounds.
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const PopBumperConfigScript := preload("res://src/dev/pinball/pop_bumper_config.gd")
 const PinMath := preload("res://src/dev/pinball/pinball_math.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -220,7 +221,7 @@ func _step_player(player: Node3D, enemies: Array) -> void:
 	if not ball.is_finite():
 		return
 	var vel := _player_velocity(player)
-	var from := ball if _player_prev == Vector3.INF or _player_prev.distance_to(ball) > PinMath.SWEEP_MAX_M else _player_prev
+	var from := _player_prev if BallStep.rolled(_player_prev, ball, PinMath.SWEEP_MAX_M) else ball
 	_player_prev = ball
 
 	var center := global_position

@@ -34,6 +34,8 @@ const ELECTRIC_AURA_KICK := 4.0
 const CRACKLE_RATE := 5.0
 const CRACKLE_RATE_GAIN := 15.0
 const CRACKLE_SHAKE := 0.08
+# Its mast turns in its shoe this fast, in radians per second, so that whoever it warns sees both arms.
+const MAST_TURN := 2.4
 
 
 class ElectricAura extends Node3D:
@@ -121,9 +123,11 @@ var _mat_slack: StandardMaterial3D
 var _crackling := false
 var _shock_attack := false
 var _shock_extra: Dictionary = {}
+var _shocked_below := false
 var _batten: MeshInstance3D
 var _batten_rest := Vector3.ZERO
 var _pose_clock := 0.0
+var _mast_yaw := 0.0
 static var _shared: Array = []
 
 
@@ -148,6 +152,11 @@ func _build_tool() -> void:
 	_mat_slack = Palette.unshaded(Color(Palette.CHARCOAL.lerp(Palette.SLATE, 0.40), 0.65))
 	_mat_slack.vertex_color_use_as_albedo = true
 	Palette.surface_grain(_mat_slack)
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -211,7 +220,8 @@ func _string() -> void:
 				_hang(Vector3(at.x, top, at.z), dir, top - NET_BELOW, top + NET_ABOVE)
 			_build_post_b()
 			return
-	var facing := -global_transform.basis.z
+	# On level ground it stands in the way between its post and the ball.
+	var facing := _flat_to_ball() if target != null else -global_transform.basis.z
 	facing.y = 0.0
 	facing = facing.normalized() if facing.length() > 0.01 else Vector3.FORWARD
 	var center := global_position + facing * 3.0
@@ -241,22 +251,24 @@ func _hang(center: Vector3, normal: Vector3, low: float, high: float) -> void:
 				Vector3(-NET_WIDTH * 0.5 + span_box.size.x * i - span_box.position.x, -span_box.position.y * stretch, 0.0))
 			mesh.add_child(piece)
 	var crown := Vector3(center.x, high, center.z)
-	_stay(mesh, global_position + Vector3.UP * (POST_HEIGHT - CREW_HALF) * body_size, crown)
+	var stay := _stay(mesh, global_position + Vector3.UP * (POST_HEIGHT - CREW_HALF) * body_size, crown)
 	if gap_length > 0.0:
-		_stay(mesh, post_b + Vector3.UP * POST_HEIGHT, crown)
+		var _far := _stay(mesh, post_b + Vector3.UP * POST_HEIGHT, crown)
 	nets.append({"center": center, "normal": normal, "side": side, "low": low, "high": high, "live": true,
-		"last": 0.0, "mesh": mesh, "origin": mesh.global_position})
+		"last": 0.0, "mesh": mesh, "origin": mesh.global_position,
+		"stay": stay, "crown": crown, "long": stay.mesh.get_aabb().size.y})
 	_tint(mesh, _mat_slack)
 	for piece in mesh.get_children():
 		piece.set_meta(NearLens.WHOLE, true)
 
 
-func _stay(host: Node3D, foot: Vector3, crown: Vector3) -> void:
+func _stay(host: Node3D, foot: Vector3, crown: Vector3) -> MeshInstance3D:
 	var stay := MeshInstance3D.new()
 	stay.name = "BattenStay"
 	stay.mesh = preload("res://src/core/craft_prop_meshes.gd").beam_cylinder_shell(0.065, foot.distance_to(crown), 8)
 	host.add_child(stay)
 	stay.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, foot.direction_to(crown))), foot.lerp(crown, 0.5))
+	return stay
 
 
 func _flat_net(height: float) -> Mesh:
@@ -339,6 +351,7 @@ func _clear_shock_layer() -> void:
 
 func _go_live() -> void:
 	_track_sides()
+	_shocked_below = false
 	_paint(true)
 
 
@@ -347,6 +360,7 @@ func _live(_delta: float) -> bool:
 	if player == null:
 		return false
 	var ball := _real_ball()
+	_shock_below(player, ball)
 	for net in nets:
 		if not net["live"]:
 			continue
@@ -376,6 +390,18 @@ func _live(_delta: float) -> bool:
 		if fleet != null:
 			fleet.discover("gap_sling", ball)
 	return _live_nets() > 0
+
+
+# A net on level ground hangs into the way of a ball that rolls. One that is slow gets a shock on the mark, once for each
+# charge, and keeps its speed; one that cruises is through before it bites.
+func _shock_below(player: Variant, ball: Vector3) -> void:
+	var mark := telegraph() as Telegraph
+	@warning_ignore("unsafe_method_access")
+	if _shocked_below or gap_length > 0.0 or mark == null or not player.state.grounded \
+			or player.speed_tier() >= SpeedTier.CRUISE or not mark.contains(ball):
+		return
+	_shocked_below = true
+	hit_player.emit(SHOCK_DAMAGE, Vector3.ZERO)
 
 
 func _grant_electric_aura(player, net: Dictionary) -> void:
@@ -414,7 +440,29 @@ func _on_end() -> void:
 	_paint(false)
 
 
+# The mast shows its arms to the ball, but not while they hold the net. Its stays hang from the mast head, and go up with it.
+func _work_mast() -> void:
+	if machine == null or is_dead():
+		return
+	var body: EnemyClips.MachineBody = machine
+	if phase != Phase.LIVE:
+		var way := body.global_basis.inverse() * (_ball() - global_position)
+		if Vector2(way.x, way.z).length() > 0.5:
+			# The two arms are alike, so half a turn is as good as none.
+			var left := wrapf(atan2(way.x, way.z) - _mast_yaw, -PI * 0.5, PI * 0.5)
+			_mast_yaw += clampf(left, -MAST_TURN * get_physics_process_delta_time(), MAST_TURN * get_physics_process_delta_time())
+	body.stir("NetMast", Quaternion(Vector3.UP, _mast_yaw))
+	var head := body.socket_at("Muzzle")
+	for net: Dictionary in nets:
+		if not is_instance_valid(net["stay"]):
+			continue
+		var stay: MeshInstance3D = net["stay"]
+		var crown: Vector3 = net["crown"]
+		stay.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, head.direction_to(crown))).scaled_local(Vector3(1.0, head.distance_to(crown) / float(net["long"]), 1.0)), head.lerp(crown, 0.5))
+
+
 func _pose() -> void:
+	_work_mast()
 	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
 	if motion > 0.0:
 		_pose_clock += get_physics_process_delta_time()

@@ -56,6 +56,7 @@ func show_rest(reading: Reading, delta: float) -> void:
 
 func alone(reading: Reading, up: float) -> void:
 	_ball.take_off()
+	_dash.modulate.a = 1.0
 	_dash.alone(reading, up)
 
 

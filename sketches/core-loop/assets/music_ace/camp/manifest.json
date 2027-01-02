@@ -19,7 +19,7 @@
  "sources": {
   "calm": {
    "take": "camp-light",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/camp-light.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/camp-light.wav",
    "render_sha256": "e0e4b9cba9f9dc5b40b2606979278c838bdd3286b90a3cdddd491b7246a44246",
    "tempo_read": 129.03,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -27,19 +27,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/drums.wav",
       "sha256": "6a3e8020c232d1839624c1a841a1b167a968281ddd487656052f16ee966300f3"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/bass.wav",
       "sha256": "789657ffc8301863fcd63eeefe0b5d5a96cd6fa8a44a16b2b7038183b286cd79"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/other.wav",
       "sha256": "e7f45f294e9402630d18a60c0e57a767115022fc7c15bb86dc07b0b6cc9a9cbb"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/vocals.wav",
       "sha256": "bbd2c4b7ee97e613a23dd270c58a6cd21ab63a214c065ab6fe2afe841fa7b8ad"
      }
     }
@@ -47,7 +47,7 @@
   },
   "travel": {
    "take": "camp-light",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/camp-light.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/camp-light.wav",
    "render_sha256": "e0e4b9cba9f9dc5b40b2606979278c838bdd3286b90a3cdddd491b7246a44246",
    "tempo_read": 129.03,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -55,19 +55,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/drums.wav",
       "sha256": "6a3e8020c232d1839624c1a841a1b167a968281ddd487656052f16ee966300f3"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/bass.wav",
       "sha256": "789657ffc8301863fcd63eeefe0b5d5a96cd6fa8a44a16b2b7038183b286cd79"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/other.wav",
       "sha256": "e7f45f294e9402630d18a60c0e57a767115022fc7c15bb86dc07b0b6cc9a9cbb"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/vocals.wav",
       "sha256": "bbd2c4b7ee97e613a23dd270c58a6cd21ab63a214c065ab6fe2afe841fa7b8ad"
      }
     }
@@ -75,7 +75,7 @@
   },
   "cadence": {
    "take": "camp-light",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/camp-light.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/camp-light.wav",
    "render_sha256": "e0e4b9cba9f9dc5b40b2606979278c838bdd3286b90a3cdddd491b7246a44246",
    "tempo_read": 129.03,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -83,19 +83,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/drums.wav",
       "sha256": "6a3e8020c232d1839624c1a841a1b167a968281ddd487656052f16ee966300f3"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/bass.wav",
       "sha256": "789657ffc8301863fcd63eeefe0b5d5a96cd6fa8a44a16b2b7038183b286cd79"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/other.wav",
       "sha256": "e7f45f294e9402630d18a60c0e57a767115022fc7c15bb86dc07b0b6cc9a9cbb"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/camp-light/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/camp-light/vocals.wav",
       "sha256": "bbd2c4b7ee97e613a23dd270c58a6cd21ab63a214c065ab6fe2afe841fa7b8ad"
      }
     }
