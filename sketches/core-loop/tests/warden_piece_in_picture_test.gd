@@ -1,11 +1,21 @@
 extends SceneTree
 # smoke: solo timeout=120s fixed-fps=90
+# guards: src/presentation/hero_assets.gd _dress_warden_body _loose_arcs _fly_piece
+# guards: src/presentation/won_piece.gd cut _plate fly
+
+# PLANT --plant-no-twins -> [the iron Warden too has a hidden twin of each piece in the stage before the blow]
+# PLANT --plant-no-piece -> [iron, 60 Hz, view along the flight, 3 left: a sign of it is in the picture beside the ball]
+# PLANT --plant-stays -> [iron, 60 Hz, view along the flight, 3 left: it is gone afterwards]
+# PLANT --plant-iron-in-zinc -> [the plate of each of the iron Warden's pieces is of iron]
+# PLANT --plant-zinc-in-iron -> [the plate of each of the Lamp Warden's pieces is of zinc]
 
 # When a piece of a Warden breaks, the player gets a sign that is in the picture. In one fight the ball only brushes him in
 # flight: it loses no speed, and he is mostly out of the picture. So whatever the game draws anew at the break is judged as
 # the player gets it: in the picture, big enough and beside the ball, for a moment on end, with the view along the flight and
 # turned the other way. The ball flies and the camera aims as they do with nothing drawn, and nothing is left behind.
 # The ball, the camera, the Warden, his fight's rule for a brush and his dress are the game's. Only the floor is made up.
+# The Lamp Warden of zinc makes every flight, the iron Warden of the headframe one at each step rate.
+# Evidence limit: nobody drives the iron Warden here, so his hoist and his cage are not in the picture.
 # Plants in every run: a Warden that wears no dress breaks without a sign, and a sign over the ball is no sign beside it.
 const T := preload("res://tests/support/t.gd")
 const Ball := preload("res://src/movement/player_ball.gd")
@@ -17,6 +27,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const WardenIron := preload("res://src/presentation/warden_iron.gd")
+const WonPieces := preload("res://src/presentation/won_piece.gd")
 
 const RATES := [60, 90, 120]
 const VIEWS := {"along the flight": Vector3.FORWARD, "turned round": Vector3.BACK}
@@ -34,6 +46,8 @@ const GONE_S := 2.0
 const LEAST_SHARE := 0.03
 # Of his four: the last one is his end, and that has its own picture.
 const PIECES := 3
+const ZINC := {"family": "swarm", "variant": "brood", "stage": 4, "harpoon_anchor": true, "mount_driver": null}
+const IRON := {"family": "swarm", "stage": 3, "mounting": "headframe", "harpoon_anchor": true, "mount_driver": null}
 
 var t := T.new("warden_piece_in_picture_test")
 var world := Node3D.new()
@@ -51,6 +65,16 @@ class Floor:
 
 	func drop_point(x: float, z: float, over: float) -> Vector3:
 		return Vector3(x, over, z)
+
+
+# The game's dress, with the planted faults in it.
+class Dress extends HeroAssets:
+	func _fly_piece(warden: Warden, lost: Dictionary) -> void:
+		if T.plant_active("--plant-no-piece") and WardenIron.worn_by(warden):
+			return
+		super(warden, lost)
+		if T.plant_active("--plant-stays") and WardenIron.worn_by(warden):
+			add_child(WonPieces.view_of(lost.mesh))
 
 
 # Looks at every picture once all in it have taken their places.
@@ -156,9 +180,11 @@ func _run() -> void:
 	var _heard := node_added.connect(watch.added)
 	# The dress is put on whoever comes after it.
 	var bare: Array[Warden] = [_warden(), _warden()]
-	var hook := HeroAssets.new()
+	var bare_iron := _warden(IRON)
+	var hook := Dress.new()
 	world.add_child(hook)
 	var dressed: Array[Warden] = [_warden(), _warden()]
+	var iron := _warden(IRON)
 	await process_frame
 	await process_frame
 	var _ok := t.check("one kind of Warden wears his dress and one does not", dressed.all(func(w: Warden) -> bool: return w.has_node("HeroWarden"))
@@ -170,12 +196,20 @@ func _run() -> void:
 		for i in mesh.get_surface_count():
 			all += 1
 			ready += int(LoosePaint.of(mesh.surface_get_material(i)) == mesh.surface_get_material(i))
-	var standing: Array[Node] = dressed[0].find_children("*", "MeshInstance3D", true, false)
-	var twins := 0
-	for one: Dictionary in hook.warden_of(dressed[0]).pieces:
-		twins += int(standing.any(func(view: MeshInstance3D) -> bool: return view.mesh == one.mesh and not view.visible))
+	var twins := _twins(hook, dressed[0])
 	_ok = t.check("a hidden twin of each piece stands in the stage, so the driver has it ready before the blow", twins == 4, "%d of 4" % twins)
 	_ok = t.check("every paint of all his pieces, the last one's too, is mixed before the blow", all > 0 and ready == all, "%d of %d" % [ready, all])
+	_ok = t.check("the iron Warden wears his dress, and the one before the dress does not", WardenIron.worn_by(iron)
+		and iron.has_node("HeroWarden") and not bare_iron.has_node("HeroWarden"))
+	if T.plant_active("--plant-no-twins"):
+		for twin: Node in iron.find_children("LooseTwin*", "MeshInstance3D", true, false):
+			twin.free()
+	twins = _twins(hook, iron)
+	_ok = t.check("the iron Warden too has a hidden twin of each piece in the stage before the blow", twins == 4, "%d of 4" % twins)
+	_plates("the plate of each of the iron Warden's pieces is of iron",
+		_pieces(hook, dressed[0] if T.plant_active("--plant-iron-in-zinc") else iron), WardenIron.PLATE, WardenIron.STEEL)
+	_plates("the plate of each of the Lamp Warden's pieces is of zinc",
+		_pieces(hook, iron if T.plant_active("--plant-zinc-in-iron") else dressed[0]), WardenIron.ZINC_PLATE, WardenIron.ZINC_STEEL)
 	var rate := Engine.physics_ticks_per_second
 	var flight := 0
 	for hz: int in RATES:
@@ -187,6 +221,12 @@ func _run() -> void:
 			var run := await _throw(dressed[who], VIEWS[view])
 			_check("%d Hz, view %s, %d left" % [hz, view, run.left], run, plain)
 			flight += 1
+	for i in PIECES:
+		Engine.physics_ticks_per_second = RATES[i]
+		var view: String = VIEWS.keys()[i % VIEWS.size()]
+		var plain := await _throw(bare_iron, VIEWS[view])
+		var run := await _throw(iron, VIEWS[view])
+		_check("iron, %d Hz, view %s, %d left" % [RATES[i], view, run.left], run, plain)
 	Engine.physics_ticks_per_second = rate
 	await _lamps(hook, dressed[1])
 	node_added.disconnect(watch.added)
@@ -194,6 +234,44 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	quit(t.verdict())
+
+
+# None for a Warden who loses his rings without a sign.
+func _pieces(hook: HeroAssets, warden: Warden) -> Array:
+	return hook.warden_of(warden).get("pieces", [])
+
+
+func _twins(hook: HeroAssets, warden: Warden) -> int:
+	var standing: Array[Node] = warden.find_children("*", "MeshInstance3D", true, false)
+	var twins := 0
+	for one: Dictionary in _pieces(hook, warden):
+		twins += int(standing.any(func(view: MeshInstance3D) -> bool: return view.mesh == one.mesh and not view.visible))
+	return twins
+
+
+# The plate is the last surface of a piece. It wears its two paints and no other.
+func _plates(label: String, pieces: Array, plate: Color, steel: Color) -> void:
+	var right := 0
+	var wrong := ""
+	for one: Dictionary in pieces:
+		var mesh: ArrayMesh = one.mesh
+		var paints: PackedColorArray = mesh.surface_get_arrays(mesh.get_surface_count() - 1)[Mesh.ARRAY_COLOR]
+		var flats := 0
+		var edges := 0
+		for paint in paints:
+			if _near(paint, plate):
+				flats += 1
+			elif _near(paint, steel):
+				edges += 1
+			else:
+				wrong = str(paint)
+		right += int(flats > 0 and edges > 0 and flats + edges == paints.size())
+	var _ok := t.check(label, pieces.size() == 4 and right == 4, "%d of %d, other paint: %s" % [right, pieces.size(), wrong])
+
+
+# A mesh keeps a colour in eight bits.
+func _near(one: Color, other: Color) -> bool:
+	return maxf(maxf(absf(one.r - other.r), absf(one.g - other.g)), absf(one.b - other.b)) < 0.01
 
 
 # Only his last piece has lamps on it. They shine as his own do in every picture while it flies.
@@ -312,11 +390,11 @@ func _beside(warden: Warden) -> Vector3:
 
 
 # He strikes at nobody here, so what is drawn anew at the break is the break's.
-func _warden() -> Warden:
+func _warden(spec := ZINC) -> Warden:
 	var warden := Warden.new()
 	world.add_child(warden)
 	warden.setup(player, Floor.new(), world, func() -> bool: return fighting, 1.0,
-		{"family": "swarm", "variant": "brood", "stage": 4, "harpoon_anchor": true, "mount_driver": null})
+		spec.duplicate())
 	warden.global_position = AWAY
 	return warden
 

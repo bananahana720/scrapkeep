@@ -3408,8 +3408,9 @@ func _dress_warden_body(warden) -> void:
 		_ask_lens_paint(body, rec.materials.ancient_enamel, wreck)
 		if rec.zinc:
 			rec.wreck = WardenWreck.new(body, rec.skeleton)
-			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel)
 			WardenIron.edge_light(_edge_light(), body)
+		if rec.zinc or rec.iron:
+			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel, rec.zinc)
 			for piece: Dictionary in rec.pieces:
 				WonPieces.stand_ready(piece.mesh, warden)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
@@ -3790,7 +3791,7 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 
 
 # Of every ring he can lose, the cells that fly on with the ball. Cut while he hangs there, so no blow waits for it.
-func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictionary]:
+func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D, zinc: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var view: MeshInstance3D = null
 	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
@@ -3810,7 +3811,7 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictiona
 			faces += spots[-1].slide(Vector3.UP)
 			for part in skel.get_bone_children(cell):
 				bones.append(skel.get_bone_name(part))
-		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat)
+		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat, zinc)
 		var lamps := {}
 		for i in mesh.get_surface_count():
 			var lamp := mesh.surface_get_material(i) as StandardMaterial3D
