@@ -15,11 +15,11 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const FloodCycle := preload("res://src/world/flood_cycle.gd")
-const BashToyDefs := preload("res://src/boss/bash_toy_defs.gd")
+const Lockhouse := preload("res://src/boss/lockhouse_bash_toy.gd")
+const Yard := preload("res://src/dev/yard.gd")
 const GameContext := preload("res://src/core/context.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
-const BossTarget := preload("res://src/boss/boss_target.gd")
 
 const RING_MIN := 9.0
 const RING_STEP := 2.2
@@ -380,7 +380,7 @@ func register_extra(commands) -> void:
 	commands.add("yard", "[state | go | win | look | ring | cash | sluice]", "drive the stage crew and its Overtime bell, pot and sluice", _cmd_yard)
 	var registry: DevCommands = commands
 	registry.add("pinball", "", "leave the run for the pinball bowl", _cmd_pinball)
-	registry.add("bash_toy", "[list | spawn [id|w1..w4] | next | state <name|next> | hit [part] [kind] | reset | info]", "spawn or inspect any of the 4 world bash toy centerpieces", _cmd_bash_toy)
+	registry.add("bash_toy", "[spawn | state <name|next> | hit [part] [kind] | reset | info]", "stand the breakable vault before the ball, or try it out", _cmd_bash_toy)
 
 
 func held_actions() -> Array:
@@ -1059,49 +1059,23 @@ func _cmd_flood(args: Array[String]) -> Variant:
 		"data": {"phase": phase_name, "elapsed": float(f.cycle.elapsed), "surface_y": sy if is_finite(sy) else null, "visible": bool(f.visible)}}
 
 
-func _find_bash_toy() -> Node3D:
+func _find_bash_toy() -> Lockhouse:
 	var c: GameContext = ctx()
-	if c == null or c.root == null:
-		return null
-	for child: Node in c.root.get_children():
-		if child is Node3D and child.has_method("bash_toy_id"):
-			return child as Node3D
+	for child in c.root.get_children():
+		if child is Lockhouse and not child.is_queued_for_deletion():
+			return child
 	return null
 
 
-func _spawn_bash_toy_in_scene(id_or_alias: String, existing: Node3D) -> Dictionary:
+func _spawn_bash_toy() -> Lockhouse:
 	var c: GameContext = ctx()
-	var def := BashToyDefs.row(id_or_alias)
-	if def.is_empty():
-		return {"ok": false, "text": "!unknown bash toy '%s'; try: %s" % [id_or_alias, ", ".join(BashToyDefs.all_ids())]}
-	var pos := Vector3.ZERO
-	var yaw := 0.0
-	if is_instance_valid(existing):
-		pos = existing.global_position
-		yaw = existing.rotation.y
-		existing.queue_free()
-	else:
-		var player: PlayerBall = game.player
-		var camera: ChaseCamera = game.camera
-		var ball: Vector3 = player.shown_position()
-		var ahead: Vector3 = camera.aim_forward() if camera != null else Vector3.BACK
-		var flat := Vector3(ahead.x, 0.0, ahead.z)
-		flat = flat.normalized() if flat.length_squared() > 0.01 else Vector3.BACK
-		var spot := ball + flat * 32.0
-		pos = c.terrain.call("drop_point", spot.x, spot.z, 0.0)
-		yaw = atan2(-flat.x, -flat.z)
-	var toy := BashToyDefs.spawn(String(def["id"]))
-	c.root.add_child(toy)
-	toy.global_position = pos
-	toy.rotation.y = yaw
-	var combat: Combat = game.combat
-	var fx: Variant = combat.effects if combat != null else null
-	var host: Node = game
-	toy.call("setup", {}, c, host.call("audio"), fx)
-	if combat != null and combat.spatial_hash != null:
-		for target: BossTarget in toy.call("all_targets"):
-			target.track_movement(combat.spatial_hash)
-	return {"ok": true, "text": "W%d %s (%s) spawned at %s" % [int(def["world"]), String(def["id"]), String(def["name"]), str(toy.global_position.round())], "data": toy.call("snapshot")}
+	var player: PlayerBall = game.player
+	var camera: ChaseCamera = game.camera
+	var ahead := camera.aim_forward().slide(Vector3.UP)
+	ahead = ahead.normalized() if ahead.length_squared() > 0.01 else Vector3.BACK
+	var spot := player.shown_position() + ahead * 32.0
+	var foot: Vector3 = c.terrain.call("drop_point", spot.x, spot.z, 0.0)
+	return Yard.stand_bash_toy(game, foot, atan2(-ahead.x, -ahead.z), {})
 
 
 func _cmd_bash_toy(args: Array[String]) -> Variant:
@@ -1109,45 +1083,31 @@ func _cmd_bash_toy(args: Array[String]) -> Variant:
 	if c == null or c.root == null or c.terrain == null:
 		return "!bash_toy needs a live stage or yard"
 	var action := DevCommands.word(args, 0, "info").to_lower()
-	if action == "list":
-		var rows: Array = []
-		var labels: PackedStringArray = []
-		for r: Dictionary in BashToyDefs.ROWS:
-			rows.append({"id": r["id"], "world": r["world"], "world_name": r["world_name"], "name": r["name"], "yard_row": r["yard_row"]})
-			var _more := labels.append("W%d %s (%s)" % [int(r["world"]), String(r["id"]), String(r["name"])])
-		return {"ok": true, "text": "bash toys: " + ", ".join(labels), "data": {"toys": rows}}
 	var toy := _find_bash_toy()
 	if action == "spawn":
-		var wanted_id := DevCommands.word(args, 1, "lockhouse")
-		return _spawn_bash_toy_in_scene(wanted_id, toy)
-	if action == "next":
-		var current_id: String = toy.call("bash_toy_id") if is_instance_valid(toy) else ""
-		return _spawn_bash_toy_in_scene(BashToyDefs.next_id(current_id), toy)
-	if not is_instance_valid(toy):
-		return "!no bash toy in scene; run 'bash_toy spawn <lockhouse|hoist_maw|gale_loom|kiln_heart>' or --yard=bash_showcase"
-	var toy_id: String = toy.call("bash_toy_id")
-	if action == "info":
-		var snap: Dictionary = toy.call("snapshot")
-		return {"ok": true, "text": "W%d %s %s (clip=%s, ramp=%.1f deg, chunks=%d)" % [int(snap["world"]), toy_id, snap["state"], snap["clip"], float(snap["ramp_deg"]), int(snap["chunks_left"])], "data": snap}
-	if action == "reset":
-		toy.call("reset_state")
-		return {"ok": true, "text": "%s reset to idle" % toy_id, "data": toy.call("snapshot")}
-	if action == "state":
-		var wanted := DevCommands.word(args, 1, "next").to_lower()
-		if wanted == "next":
-			var now_state: String = toy.call("advance_preview_state")
-			return {"ok": true, "text": "%s -> %s" % [toy_id, now_state], "data": toy.call("snapshot")}
-		if not toy.call("force_state", wanted):
-			return "!unknown state '%s'; try idle, damaged, core_exposed, jackpot_meltdown, rearm, collapsed" % wanted
-		return {"ok": true, "text": "%s -> %s" % [toy_id, wanted], "data": toy.call("snapshot")}
-	if action == "hit":
-		var def := BashToyDefs.row(toy_id)
-		var part := DevCommands.word(args, 1, String(def.get("default_hit_part", "hull")))
-		var kind := DevCommands.word(args, 2, "ram")
-		toy.call("queue_hit", part, kind, 140.0, kind == "slam", 2, kind == "harpoon")
-		toy.call("flush_hits")
-		return {"ok": true, "text": "%s hit %s (%s) -> %s" % [toy_id, part, kind, toy.call("state_name")], "data": toy.call("snapshot")}
-	return "!bash_toy [list | spawn [id|w1..w4] | next | state <name|next> | hit [part] [kind] | reset | info]"
+		if toy != null:
+			toy.queue_free()
+		toy = _spawn_bash_toy()
+	elif toy == null:
+		return "!no bash toy in scene; run 'bash_toy spawn' or --yard=lockhouse_bash"
+	match action:
+		"spawn", "info":
+			pass
+		"reset":
+			toy.reset_state()
+		"state":
+			var wanted := DevCommands.word(args, 1, "next").to_lower()
+			if wanted == "next":
+				var _now := toy.advance_preview_state()
+			elif not toy.force_state(wanted):
+				return "!unknown state '%s'; try idle, damaged, core_exposed, jackpot_meltdown, rearm, collapsed" % wanted
+		"hit":
+			var kind := DevCommands.word(args, 2, "ram")
+			toy.queue_hit(DevCommands.word(args, 1, "lock_l"), kind, 140.0, kind == "slam", 2, kind == "harpoon")
+			toy.flush_hits()
+		_:
+			return "!bash_toy [spawn | state <name|next> | hit [part] [kind] | reset | info]"
+	return {"ok": true, "text": "lockhouse %s" % toy.state_name(), "data": toy.snapshot()}
 
 
 static func _resolve_id(raw: String, pool: Array) -> String:

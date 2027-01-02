@@ -62,6 +62,7 @@ import {
 } from "./symbol-integrity-check.mjs";
 import {
   lintColourMeanings,
+  lintCopiedFunctions,
   lintIdentityValue,
   lintNewWorldCost,
   lintEventRows,
@@ -129,6 +130,7 @@ const COUNT_BASELINED_RULES = [
   "L71",
   "L72",
   "L73",
+  "L83",
   ...Object.values(COLOUR_KEEPS_RULES),
 ];
 const MAX_QUARANTINE = 0;
@@ -1774,9 +1776,7 @@ export const L15_HZ_BASELINE = {
   "tests/camera_aim_rest_test.gd": 1,
   "tests/camera_glance_test.gd": 1,
   "tests/camera_tight_test.gd": 1,
-  "tests/camp_ring_test.gd": 1,
   "tests/camp_skee_test.gd": 1,
-  "tests/camp_trial_test.gd": 1,
   "tests/cannon_ultimate_test.gd": 1,
   "tests/cast_motion_test.gd": 1,
   "tests/challenge_dials_brindle_test.gd": 2,
@@ -3826,6 +3826,7 @@ function lintPromises(directory, relative) {
     findings.push(...lintL72(file.path, file.rel, file.text));
   }
   findings.push(...lintL15SrcBaseline(seenSrcRels, relative));
+  findings.push(...lintCopiedFunctions(srcFiles));
   const metaState = collectMetaSymmetryState({ srcFiles, toolFiles });
   const prodDeadState = collectProdDeadState({ srcFiles, toolFiles, sceneFiles });
   const sums = {

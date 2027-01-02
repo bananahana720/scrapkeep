@@ -1,13 +1,11 @@
 extends SceneTree
 
-# A real ball at every open bash toy. The toy's own tests move it by hand and could not see that the ball stopped dead in
+# A real ball at the open bash toy. The toy's own tests move it by hand and could not see that the ball stopped dead in
 # the doorway. Here the ball rolls: it goes in at the front, comes out at the back and has lost no speed.
 
 const Yard := preload("res://src/dev/yard.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const BashToyDefs := preload("res://src/boss/bash_toy_defs.gd")
 const ThroughLane := preload("res://src/boss/through_lane.gd")
-const ToyBase := preload("res://src/boss/bash_toy_base.gd")
 const T := preload("res://tests/support/t.gd")
 const GameContext := preload("res://src/core/context.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -17,7 +15,7 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 class YardGame:
 	extends "res://src/game.gd"
 	static func yard_row() -> String:
-		return "bash_showcase"
+		return "lockhouse_bash"
 
 
 const KEEPS := 0.95
@@ -47,31 +45,26 @@ func _run() -> void:
 			break
 		await physics_frame
 	_game.player.source = _src
-	for id: String in BashToyDefs.all_ids():
-		_yard.arrive_bash_toy(id)
-		await physics_frame
-		await _pass(id, 36.0, 0.0, 2)
-		await _pass(id, 16.0, 0.0, 1)
-		await _pass(id, 36.0, 2.4, 1)
-		await _pass(id, 30.0, 3.7, 1)
-		await _stays(id)
-		if id == "lockhouse":
-			await _stays(id, 9.0)  # under its gate
+	await _pass(36.0, 0.0, 2)
+	await _pass(16.0, 0.0, 1)
+	await _pass(36.0, 2.4, 1)
+	await _pass(30.0, 3.7, 1)
+	await _stays(-2.0)
+	await _stays(9.0)  # under its gate
 	quit(_t.verdict())
 
 
 func _test_rule() -> void:
 	var core := Vector3(0.0, 5.0, 3.0)
 	var at := Vector3(0.0, 4.0, 6.0)
-	_held = _t.eq("fast down the middle takes two", ThroughLane.judge(at, Vector3(0, 0, -30), core)["plates"], 2)
-	_held = _t.eq("slow takes one", ThroughLane.judge(at, Vector3(0, 0, -20), core)["plates"], 1)
-	_held = _t.eq("fast beside the middle takes one", ThroughLane.judge(at + Vector3(2.4, 0, 0), Vector3(0, 0, -30), core)["plates"], 1)
+	_held = _t.eq("fast down the middle is a clean pass", ThroughLane.clean_pass(at, Vector3(0, 0, -30), core), true)
+	_held = _t.eq("slow is not", ThroughLane.clean_pass(at, Vector3(0, 0, -20), core), false)
+	_held = _t.eq("fast beside the middle is not", ThroughLane.clean_pass(at + Vector3(2.4, 0, 0), Vector3(0, 0, -30), core), false)
 	_held = _t.eq("a push never passes the top", ThroughLane.push_for(Vector3(0, 0, -50)), Vector3.ZERO)
-	_held = _t.eq("wind round a toy never bends a rolling ball", ToyBase.hurried(Vector3(0, 0, -20), Vector3.RIGHT), Vector3(0, 0, -1))
 	_held = _t.check("a push goes the ball's own way", ThroughLane.push_for(Vector3(0, 0, -30)).is_equal_approx(Vector3(0, 0, -6)))
 
 
-func _pass(id: String, speed: float, beside: float, plates: int) -> void:
+func _pass(speed: float, beside: float, plates: int) -> void:
 	var toy: Node3D = _yard.bash_toy
 	toy.call("reset_state")
 	toy.call("force_state", "core_exposed")
@@ -103,13 +96,13 @@ func _pass(id: String, speed: float, beside: float, plates: int) -> void:
 			out = pace
 			break
 	toy.disconnect("jackpot_triggered", note)
-	var name := "%s at %.0f m/s, %.1f m beside" % [id, speed, beside]
+	var name := "%.0f m/s, %.1f m beside" % [speed, beside]
 	_held = _t.eq("%s takes" % name, took[0], plates)
 	_held = _t.check("%s comes out as fast as it went in" % name, at_door > 0.0 and out >= at_door * KEEPS, "%.1f in, %.1f out" % [at_door, out])
 
 
 # A ball that stops inside is never shut in: the toy waits, and the ball can still roll out at the back.
-func _stays(id: String, at_z := -2.0) -> void:
+func _stays(at_z: float) -> void:
 	var toy: Node3D = _yard.bash_toy
 	toy.call("reset_state")
 	toy.call("force_state", "core_exposed")
@@ -123,9 +116,9 @@ func _stays(id: String, at_z := -2.0) -> void:
 			player.reset_to(toy.to_global(Vector3(0.0, 4.4, at_z)), way)
 		await physics_frame
 	var here: Vector3 = toy.to_local(player.ball_position())
-	_held = _t.check("%s holds up the ball that stays inside at %.0f m" % [id, at_z], here.y > 3.2, str(here))
+	_held = _t.check("it holds up the ball that stays inside at %.0f m" % at_z, here.y > 3.2, str(here))
 	_src.hold = {"move": Vector2(0.0, 1.0)}
 	for i in Engine.physics_ticks_per_second * 5:
 		await physics_frame
 	here = toy.to_local(player.ball_position())
-	_held = _t.check("%s lets it out at the back from %.0f m" % [id, at_z], here.z < -11.0, "%s %s" % [here, toy.call("state_name")])
+	_held = _t.check("it lets it out at the back from %.0f m" % at_z, here.z < -11.0, "%s %s" % [here, toy.call("state_name")])

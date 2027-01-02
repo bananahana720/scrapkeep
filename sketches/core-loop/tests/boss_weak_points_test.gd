@@ -175,8 +175,8 @@ func _go_table() -> void:
 	_t.check("go: novice never", not BotDriver.weak_point_go("novice", 9.0, 0.0), "")
 
 
-# An opened point stays open at least OPEN_MIN, whatever closes it: the window running out or a crew fit.
-# From a break until the next open the body stands bare: a re-seal by time or by the crew does not cover it.
+# An opened point stays open at least OPEN_MIN, whatever the window says.
+# From a break until the next open the body stands bare: a re-seal by time does not cover it.
 func _bare() -> void:
 	var rule := WeakPoints.new([{"id": "a", "seal_hp": 10.0, "removes": "x"}, {"id": "b", "seal_hp": 10.0, "removes": "y"}])
 	_t.near("bare: before any break the body pays the chip", rule.judge({"punch": 5.0})["gain_scale"], WeakPoints.CHIP)
@@ -202,13 +202,6 @@ func _open_min() -> void:
 	_t.check("a window shorter than OPEN_MIN still holds the point until OPEN_MIN", window.state("a") == WeakPoints.OPEN, "")
 	window.step(10.0 + WeakPoints.OPEN_MIN + 0.01)
 	_t.check("and then lets it re-seal", window.state("a") == WeakPoints.SHUT, "")
-	var fit := WeakPoints.new(parts, {"fit_seconds": 0.1, "fit_min": 1})
-	fit.begin_fit("a", 20.0)
-	fit.open("a", 20.0)
-	fit.step(20.3)
-	_t.check("a fit that completes inside OPEN_MIN waits for it", fit.state("a") == WeakPoints.OPEN, "")
-	fit.step(20.0 + WeakPoints.OPEN_MIN + 0.01)
-	_t.check("and seals when it has passed", fit.state("a") == WeakPoints.SHUT, "")
 	var hit := WeakPoints.new(parts, {"open_seconds": 0.1})
 	hit.open("a", 30.0)
 	hit.apply({"point": "a", "gain_scale": 1.0, "damage": 1.0, "broke": false}, 30.4)

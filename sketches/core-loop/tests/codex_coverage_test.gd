@@ -40,8 +40,6 @@ const BOSS_SUMMONS := {
 }
 
 const FIRED_BY_ATTACK := ["mind_lane"]  # boss/mind.gd: a dodged attack fires "mind_" and its family
-# Pieces a boss makes that have no roster row but do have a codex page.
-const BOSS_PIECES := {"waking": ["crew_fitter"]}  # boss/waking.gd: spawn_enemy("crew_fitter", ...)
 
 # Roster kinds no table, site or summon reaches today. Each keeps its script and gets no
 # new entry (ST4 ruling 1); the test fails if one becomes reachable, so its entry is written then.
@@ -178,8 +176,8 @@ func _met_in_parks() -> Dictionary:
 		for boss in Worlds.ROWS:
 			if int(boss["id"]) == world:
 				kinds.append_array(BOSS_SUMMONS.get(String(boss["boss"]), []))
-				for piece in BOSS_PIECES.get(String(boss["boss"]), []):
-					met[piece] = true
+				# A page about a boss itself.
+				met[String(boss["boss"])] = true
 		for kind in kinds:
 			met[PackMuster.stand_in(String(kind), world, stage)] = true
 		met["warden"] = true
