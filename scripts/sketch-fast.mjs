@@ -133,6 +133,7 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --base-check       also run a red test at the base; --no-base-check never does
   --receipt <name>   name of the result file (default fast)
   --ci-godot-only    leave the Node stages to CI
+  --joined           a batch of finished pull requests: a slow new test is named, not red
   --owe <file>       write the tests that still need a full run into this file; only for a caller that plays it next
   --full <file>      play the tests of that file alone and to their end; exit 1 or 124 if one does not pass,
                      but a test that fails the same checks at the base is named and not counted
@@ -330,6 +331,7 @@ export function parseArgs(argv) {
     shuffle: false,
     seed: null,
     ciGodotOnly: false,
+    joined: false,
     shard: null,
     pre: [],
     tests: [],
@@ -354,6 +356,7 @@ export function parseArgs(argv) {
     else if (arg === "--no-batch") options.batch = false;
     else if (arg === "--shuffle") options.shuffle = true;
     else if (arg === "--ci-godot-only") options.ciGodotOnly = true;
+    else if (arg === "--joined") options.joined = true;
     else if (arg === "--shard") {
       if (i + 1 >= argv.length) throw new Error("--shard requires INDEX/TOTAL");
       const raw = argv[++i];
@@ -1322,6 +1325,15 @@ export function slowNewTests(results, isNew, sourceOfTest, options) {
     .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > limitMs)
     .filter(({ test }) => !/^# slow: \S+/m.test(sourceOfTest(test)))
     .map(({ test, ms }) => `${test} took ${Math.round(ms / 1000)} s`);
+}
+
+// The pull request that brought the test had to answer for it, on a machine of another speed. Red again in the batch,
+// it costs everybody in the batch a whole new run.
+export function slowTestsVerdict(slow, { joined, ciGodotOnly }) {
+  if (slow.length === 0) return { ok: true };
+  const limitS = Math.round(newTestLimitMs({ ciGodotOnly }) / 1000);
+  const ask = `${slow.join(", ")}; ${limitS} s is the limit, or say why near its top: # slow: <why>`;
+  return joined ? { ok: true, note: `only reported in a batch: ${ask}` } : { ok: false, note: ask };
 }
 
 export function guardFindings(index, known, changes, { touched, isNew }) {
@@ -3390,11 +3402,8 @@ async function runMain(registerCleanup) {
   }
   if (!namedMode && results.some(({ test }) => newTests.has(test))) {
     const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test), options);
-    stage("new tests are quick", slow.length === 0, {
-      note: slow.length
-        ? `${slow.join(", ")}; ${Math.round(newTestLimitMs(options) / 1000)} s is the limit, or say why near its top: # slow: <why>`
-        : undefined,
-    });
+    const { ok, note } = slowTestsVerdict(slow, options);
+    stage("new tests are quick", ok, { note });
   }
   if (prRed) {
     log(prRed.tail);
