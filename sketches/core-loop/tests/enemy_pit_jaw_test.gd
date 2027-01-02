@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
 const PitJaw := preload("res://src/combat/pit_jaw.gd")
 const Grip := preload("res://src/movement/grip.gd")
@@ -182,13 +183,14 @@ func _rolled_over(speed: float) -> void:
 	game.presentation.audio.cue_log.clear()
 	t.check("%s a rolling ball keeps its speed and line over the jaw" % at, fast.x > speed * 0.92 and absf(fast.z) < 0.2, str(fast))
 	t.eq("%s and is not bitten" % at, unit.bitten, 0)
-	await _frames(roundi(rate * 0.3))
+	# It holds its blow for 0.16 s and needs 0.22 s from there into the crooked pose.
+	await _frames(roundi(rate * 0.45))
 	t.check("%s the jaw is stuck" % at, unit.is_stuck() and unit.stuck == 1, "")
 	var lips := _lips(unit)
 	@warning_ignore("return_value_discarded")
 	t.check("%s shut on nothing, one lip over the other and one side torn up" % at, unit.machine.clip == "spent" and lips.x > 75.0
 		and lips.y > 45.0 and lips.x - lips.y > 10.0 and _bed(unit).basis.y.angle_to(Vector3.UP) > 0.1, "%s, %s" % [unit.machine.clip, lips])
-	var stuck_for := 0.3
+	var stuck_for := 0.45
 	while _flat(game.player.ball_position() - unit.global_position) < PitJaw.CLEAR + 0.5 and stuck_for < 1.0:
 		await physics_frame
 		stuck_for += 1.0 / rate
@@ -456,7 +458,11 @@ func _snap(rate: int) -> void:
 		await physics_frame
 	t.check("%d Hz full warning" % rate, absf(unit.last_warn - 1.0) <= 1.01 / rate, str(unit.last_warn))
 	@warning_ignore("return_value_discarded")
-	t.check("%d Hz the lips meet in the tick of the blow" % rate, minf(_lips(unit).x, _lips(unit).y) > 58.0, str(_lips(unit)))
+	# They stand at 38 degrees and meet at 73. The bed sets off first, so they are about half there in the tick itself.
+	t.check("%d Hz the lips snap in the tick of the blow" % rate, minf(_lips(unit).x, _lips(unit).y) > 50.0, str(_lips(unit)))
+	await _frames(ceili(MachineBody.REACH.strike * rate) + 1)
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz and meet before anyone sees them late" % rate, minf(_lips(unit).x, _lips(unit).y) > 70.0, str(_lips(unit)))
 	var seated := _bed(unit).origin
 	await _frames(roundi(rate * 0.1))
 	@warning_ignore("return_value_discarded")

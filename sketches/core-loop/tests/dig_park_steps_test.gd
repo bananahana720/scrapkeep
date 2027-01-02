@@ -69,10 +69,12 @@ func _run() -> void:
 		and stepped.find_children("*", "MultiMeshInstance3D", true, false).is_empty())
 	flow.quiet = true
 	var frames := 0
-	while is_instance_valid(step) and not step.is_queued_for_deletion() and frames < 2000:
+	# A worker does its part in real time, so no number of frames is enough on a fast computer: a pass that never ends runs
+	# into the time limit of the test.
+	while is_instance_valid(step) and not step.is_queued_for_deletion():
 		await process_frame
 		frames += 1
-	t.check("the stepped pass takes more than one frame and ends", frames > 1 and frames < 2000, "%d frames" % frames)
+	t.check("the stepped pass takes more than one frame and ends", frames > 1, "%d frames" % frames)
 	var a := _views(whole)
 	var b := _views(stepped)
 	t.check("the stepped pass builds the same batches in the same order", a.keys() == b.keys(), "%d vs %d batches" % [a.size(), b.size()])

@@ -1,8 +1,20 @@
 extends SceneTree
+# guards: src/dev/dev_turntable.gd build_catalog _enumerate_ui_screens
 
 const Game := preload("res://src/game.gd")
 const DevConsole := preload("res://src/dev/dev_console.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const Roster := preload("res://src/combat/roster.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const Worlds := preload("res://src/core/worlds.gd")
+const Rogue := preload("res://src/combat/rogue.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+const Screens := preload("res://src/ui/screens.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
+const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
+const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("dev_turntable_test")
@@ -10,6 +22,53 @@ var _t := T.new("dev_turntable_test")
 
 func _initialize() -> void:
 	_run.call_deferred()
+
+
+# The catalogue holds each row of the game's own lists once, and nothing else. What was added to the game yesterday is in it
+# today, so no number stands here.
+func _check_rows(cat: Dictionary, counts: Dictionary) -> void:
+	var boss_ids: Array = Worlds.ROWS.map(func(row: Dictionary) -> String: return String(row["boss"]))
+	var want := {
+		"pilots": ClassDef.all().map(func(def: ClassDef) -> String: return String(def.id)),
+		"enemies": Roster.ROWS.keys() + Rogue.ROWS.keys(),
+		"affixes": EliteAffixes.ROWS.keys(),
+		"actives": ActiveDefs.ROWS.keys(),
+	}
+	for kind: String in want:
+		var ids := _ids(cat, kind)
+		var rows_of: Array = want[kind]
+		var listed: Array = rows_of.map(func(id: Variant) -> String: return String(id))
+		ids.sort()
+		listed.sort()
+		var _c1: bool = _t.eq("catalog %s are the game's own" % kind, ids, listed)
+	var parks: Array = ParkDefs.PARKS.map(func(row: Dictionary) -> String: return String(row["map"]))
+	var spaces := _ids(cat, "spaces")
+	var _c2: bool = _t.check("catalog spaces hold every park, each world's arena, the camp and the crater",
+		parks.all(func(id: String) -> bool: return id in spaces) and "camp" in spaces and "meteor_crater" in spaces
+		and spaces.size() == parks.size() + boss_ids.size() + 2, str(spaces))
+	for def: Dictionary in ParkDefs.DEFS:
+		var rows: Array = cat["wardens"]
+		var _c3: bool = _t.check("catalog has the Warden of %s" % def["map"], rows.any(func(row: Dictionary) -> bool:
+			return row["family"] == def.get("warden_family", "") and row["variant"] == def.get("warden_variant", "")))
+	# The last phase of each boss. One that names no list of its own has three.
+	var last := {"brindle": BossRules.PHASE_NAMES.size() + 1, "waking": WakingAttacks.PIT_PHASE, "mind": MindAttacks.phase_cap()}
+	for boss: String in boss_ids:
+		var phases := _ids(cat, "bosses").filter(func(id: String) -> bool: return id.begins_with(boss + ":"))
+		var want_phases: Array = range(1, int(last.get(boss, 3)) + 1).map(func(n: int) -> String: return "%s:p%d" % [boss, n])
+		var _c4: bool = _t.eq("catalog has every phase of %s" % boss, phases, want_phases)
+	var screens := _ids(cat, "ui_screens")
+	var _c5: bool = _t.check("catalog has every screen of the menu", Screens.MENU_STATES.all(func(id: String) -> bool: return id in screens), str(screens))
+	for kind: String in counts:
+		var ids := _ids(cat, kind)
+		var once := {}
+		for id: String in ids:
+			once[id] = true
+		var _c6: bool = _t.check("catalog counts its %s, none of them twice" % kind, int(counts[kind]) == ids.size() and once.size() == ids.size() and not ids.is_empty(), str(ids))
+
+
+func _ids(cat: Dictionary, kind: String) -> Array:
+	var rows: Array = cat[kind]
+	return rows.map(func(row: Dictionary) -> String: return String(row["id"]))
 
 
 func _run() -> void:
@@ -28,14 +87,7 @@ func _run() -> void:
 	_t.check("catalog succeeds", bool(cat_res.get("ok", false)), String(cat_res.get("text", "")))
 	var cat: Dictionary = cat_res.get("data", {})
 	var counts: Dictionary = cat.get("counts", {})
-	_t.eq("catalog spaces = 11", int(counts.get("spaces", 0)), 11)
-	_t.eq("catalog pilots = 7", int(counts.get("pilots", 0)), 7)
-	_t.eq("catalog enemies = 39", int(counts.get("enemies", 0)), 39)
-	_t.eq("catalog affixes = 12", int(counts.get("affixes", 0)), 12)
-	_t.eq("catalog wardens = 6", int(counts.get("wardens", 0)), 6)
-	_t.eq("catalog bosses = 12", int(counts.get("bosses", 0)), 12)
-	_t.eq("catalog actives = 8", int(counts.get("actives", 0)), 8)
-	_t.eq("catalog ui_screens = 20", int(counts.get("ui_screens", 0)), 20)
+	_check_rows(cat, counts)
 
 	var bad_cat: Dictionary = cmds.run_one_detailed("catalog nonsense")
 	_t.check("unknown catalog kind fails", not bool(bad_cat.get("ok", true)), "")
@@ -134,6 +186,15 @@ func _run() -> void:
 
 	var ui_bad: Dictionary = cmds.run_one_detailed("ui does_not_exist")
 	_t.check("ui unknown rejects", not bool(ui_bad.get("ok", true)), "")
+
+	var _run_on: Variant = cmds.run_one("run 1")
+	await process_frame
+	for id: String in _ids(cat, "enemies"):
+		var _cleared: Variant = cmds.run_one("clear hard")
+		await process_frame
+		var shown: Dictionary = cmds.run_one_detailed("spawn %s 1" % id)
+		var standing: Array = console.fight.living()
+		var _shown: bool = _t.check("the machine %s can be shown" % id, bool(shown.get("ok", false)) and not standing.is_empty(), String(shown.get("text", "")))
 
 	game.queue_free()
 	await process_frame

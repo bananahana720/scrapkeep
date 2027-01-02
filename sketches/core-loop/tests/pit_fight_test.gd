@@ -476,6 +476,16 @@ func _shot_from_afar() -> void:
 	var _falls := t.check("shot from farther off than he calls, he wakes, says the job and drops ore",
 		asleep and awake and loads > 0 and fight.job(warden) == "slam_skip",
 		"asleep before %s, awake %s, %d loads, job %s" % [asleep, awake, loads, fight.job(warden)])
+	# Every run-up starts out here. One step as long as the quiet has to bring the next ore.
+	var dry: Array[float] = []
+	for metres: float in [85.0, 105.0, 125.0]:
+		ore.clear()
+		ball.reset_to(_stood(fight.rig.global_position + fight.rig.bearings[0] * metres))
+		fight.step(warden, Ore.GAP[Hoist.Phase.SKIP])
+		if ore.falls.is_empty():
+			dry.append(metres)
+	ore.clear()
+	var _runs_on := t.eq("once the fight is on, ore falls for a ball out on its run-up too", dry, [])
 
 
 # Low on a skip with the camera behind, its usual place is inside the ramp.
@@ -951,10 +961,16 @@ func _ore_marks() -> void:
 				"phase %d, %.0f m/s" % [phase, run.length()])
 			ore.clear()
 			if not leading:
+				# A load hangs alone in this quiet and is down before the next ore, so the quiet passes tick by tick.
 				player.reset_to(from, run)
-				ore.step(Ore.GAP[phase], true, phase)
-				t.check("the next ore of the first phase lands where the ball is going",
-					ore.falls.any(func(fall): return fall.ring.contains(aim)), "%.0f m/s" % speed)
+				var ticks := roundi(Ore.GAP[phase] * Engine.physics_ticks_per_second)
+				var hung := false
+				for i in ticks + 1:
+					ore.step(1.0 / Engine.physics_ticks_per_second, true, phase)
+					hung = hung or not ore.hanging().is_empty()
+				t.check("the next ore of the first phase comes on time and lands where the ball is going",
+					hung and ore.falls.any(func(fall): return not fall["hung"] and fall.ring.contains(aim)),
+					"%.0f m/s, a load hung alone: %s" % [speed, hung])
 				ore.clear()
 
 

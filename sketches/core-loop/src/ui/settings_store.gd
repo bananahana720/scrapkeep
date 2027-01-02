@@ -24,12 +24,6 @@ const DEFAULTS := {
 		PUNCH: PUNCH_DEFAULT,
 	},
 }
-const HELPERS := {
-	FRAME_SMOOTHING: "Smoother motion, about 11 ms added input lag",
-	WIDE_PICTURE: "Fills ultrawide screens; off keeps black bars",
-	COLOUR_HELP: "Danger turns violet, for red and green sight",
-	TEXT_SIZE: "A page grows as far as it fits the screen",
-}
 const STICK_SENSITIVITY := "stick_sensitivity"
 const INVERT_Y := "invert_y"
 const MOUSE_INVERT_Y := "mouse_invert_y"

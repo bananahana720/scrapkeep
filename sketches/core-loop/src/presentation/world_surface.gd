@@ -154,7 +154,7 @@ static func rock_material(id: String) -> ShaderMaterial:
 static func files(id: String) -> Array[String]:
 	if not ParkDefs.SURFACES.has(id):
 		return []
-	return [STACK % [ParkDefs.SURFACES[id].stack, "ah"], STACK % [ParkDefs.SURFACES[id].stack, "nr"]]
+	return [STACK % [ParkDefs.SURFACES[id].stack, "ah"], STACK % [ParkDefs.SURFACES[id].stack, "nr"]]  # gone-name-ok
 
 
 # On the main thread, before load_park runs on a pool thread. A file that a pool thread loads for itself can be read
@@ -183,7 +183,7 @@ func receive() -> void:
 # `tracks` are lines of [x, z] that a ball left.
 func load_park(id: String, rows: Array, tracks: Array = []) -> void:
 	_row = ParkDefs.SURFACES.get(id, {})
-	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
+	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):  # gone-name-ok
 		return
 	for path in files(id):
 		if not _scans.has(path):

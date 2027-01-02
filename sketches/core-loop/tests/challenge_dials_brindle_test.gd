@@ -8,6 +8,7 @@ extends SceneTree
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -17,6 +18,8 @@ const T := preload("res://tests/support/t.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 # How hard Brindle's row says his marked blows land (core/worlds.gd).
 const HIS_ROW := 1.5
+# These marks are not his big blow.
+const ORDINARY := 0.74
 
 # The difficulty dials on the real Brindle (boss.gd) and on combat's enemy-hit door. Each wire
 # point is read at its use site, so removing one turns a check here red: the hazard damage of the
@@ -59,7 +62,7 @@ func _run() -> void:
 	_game.ctx.events.player_hit.connect(func(amount: float, source: String): _hits.append([source, amount]))
 	_t.check("Brindle is the active boss", _boss != null and _boss.active())
 	var ball: Vector3 = _game.player.ball_position()
-	var fake := Node.new()
+	var fake := Hazard.new()
 
 	# Damage: the slag and charge hits, by phase.
 	_boss.phase = 2
@@ -69,13 +72,13 @@ func _run() -> void:
 		_game.run.advance(1.0)  # each is its own strike
 		_boss.clock += DamageRule.BOSS_SPARES_S
 		_boss._slag_hit(fake, ball)
-		_t.near("slag hit x%.0f in phase 2" % mult, _last("brindle_slag"), DamageRule.marked(mult * 1.5 * HIS_ROW))
+		_t.near("slag hit x%.0f in phase 2" % mult, _last("brindle_slag"), DamageRule.marked(mult * 1.5 * HIS_ROW) * ORDINARY)
 	_boss.phase = 3
 	_hits.clear()
 	_game.run.advance(1.0)
 	_boss.clock += DamageRule.BOSS_SPARES_S
 	_boss._charge_hit(fake, ball)
-	_t.near("charge hit in phase 3 (damage_mult 2)", _last("brindle_charge"), DamageRule.marked(2.0 * HIS_ROW))
+	_t.near("charge hit in phase 3 (damage_mult 2)", _last("brindle_charge"), DamageRule.marked(2.0 * HIS_ROW) * ORDINARY)
 	fake.free()
 
 	# Tell: the committed hazards never drop under Hazard.MIN_WARN at tell_mult 0.1, and the slag's
