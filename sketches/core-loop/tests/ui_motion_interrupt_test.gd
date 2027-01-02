@@ -208,8 +208,10 @@ func _emblem() -> void:
 				for move: Tween in _page_moves():
 					move.custom_step(1.0 / hz)
 				if flight.visible:
-					var falls_to: Variant = flight.get("ball")
-					var gap := camera.unproject_position(ball.at) - (falls_to as Vector2) if falls_to is Vector2 else Vector2.INF
+					var falls_to := Vector2.INF
+					if "ball" in flight:
+						falls_to = flight.get("ball")
+					var gap := camera.unproject_position(ball.at) - falls_to
 					off = maxf(off, gap.length())
 			_t.check("calm %s, %d Hz: the picture falls to the ball and the pick ends" % [calm, hz], off <= PX and not pick.visible and not flight.visible,
 				"%.1f px beside it, %d ticks" % [off, ticks])
