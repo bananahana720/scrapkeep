@@ -71,6 +71,7 @@ import {
   idleWork,
   lanePool,
   nodeTestsFor,
+  reportNodeStage,
   selectStage1NodeTests,
   normalizeTestPattern,
   noVerdictRun,
@@ -535,6 +536,36 @@ test("node tests: changed tests plus tests importing a changed module by file na
     nodeTestsFor(["tests/c.test.js", "scripts/b.mjs"], all, (file) => texts[file]),
     ["tests/b.test.js", "tests/c.test.js"],
   );
+  assert.deepEqual(
+    nodeTestsFor(["scripts/deleted.test.mjs", "scripts/a.mjs"], all, (file) => texts[file]),
+    ["scripts/a.test.mjs"],
+  );
+});
+
+test("reportNodeStage preserves indented YAML error block lines on TAP failures", () => {
+  const logged = [];
+  const tap = [
+    "TAP version 13",
+    "not ok 1 - baseline proof",
+    "  ---",
+    "  location: '/repo/scripts/alpha.test.mjs:14:1'",
+    "  error: |-",
+    "    no-input baseline must have 0 false passes",
+    "",
+    "    1 !== 0",
+    "  code: 'ERR_ASSERTION'",
+    "  ...",
+  ].join("\n");
+  const ok = reportNodeStage({ status: 1, stdout: tap }, ["scripts/alpha.test.mjs"], {
+    stage: (_name, passed) => passed,
+    log: (line) => logged.push(line),
+  });
+  assert.equal(ok, false);
+  const out = logged.join("\n");
+  assert.match(out, /not ok 1 - baseline proof/);
+  assert.match(out, /no-input baseline must have 0 false passes/);
+  assert.match(out, /1 !== 0/);
+  assert.doesNotMatch(out, /ERR_ASSERTION/);
 });
 
 test("placeholder increase is per kind and place, so a fix elsewhere cannot hide a new one", () => {

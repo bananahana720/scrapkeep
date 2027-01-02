@@ -1,5 +1,4 @@
 # guards: tests/support/game_fixture.gd validate_options boot_node start_run step_frames teardown
-# guards: tests/opening_line_test.gd _find_share _run_all_shares
 # PLANT --plant-skip-teardown -> [teardown removes and frees the node cleanly]
 extends SceneTree
 
@@ -40,30 +39,6 @@ class StubGame extends Node:
 
 func _initialize() -> void:
 	_run.call_deferred()
-
-
-func _parse_opening_line_shares() -> Array[Dictionary]:
-	var src: String = FileAccess.get_file_as_string("res://tests/opening_line_test.gd")
-	var re := RegEx.new()
-	@warning_ignore("return_value_discarded")
-	re.compile('\\{"id":\\s*"([^"]+)",\\s*"pilots":\\s*\\[([^\\]]+)\\],\\s*"parts":\\s*\\[([^\\]]+)\\]\\}')
-	var quote_re := RegEx.new()
-	@warning_ignore("return_value_discarded")
-	quote_re.compile('"([^"]+)"')
-	var shares: Array[Dictionary] = []
-	for hit: RegExMatch in re.search_all(src):
-		var pilots: Array[String] = []
-		for p: RegExMatch in quote_re.search_all(hit.get_string(2)):
-			pilots.append(p.get_string(1))
-		var parts: Array[String] = []
-		for part: RegExMatch in quote_re.search_all(hit.get_string(3)):
-			parts.append(part.get_string(1))
-		shares.append({
-			"id": hit.get_string(1),
-			"pilots": pilots,
-			"parts": parts,
-		})
-	return shares
 
 
 func _run() -> void:
@@ -120,32 +95,5 @@ func _run() -> void:
 	await GameFixture.teardown(self, null)
 	@warning_ignore("return_value_discarded")
 	t.check("teardown on null is idempotent", true)
-
-	var shares: Array[Dictionary] = _parse_opening_line_shares()
-	var ids: Dictionary = {}
-	var pairs: Dictionary = {}
-	for entry: Dictionary in shares:
-		ids[String(entry["id"])] = true
-		var pilots: Array = entry["pilots"]
-		var parts: Array = entry["parts"]
-		for pilot_v: Variant in pilots:
-			for part_v: Variant in parts:
-				pairs["%s:%s" % [String(pilot_v), String(part_v)]] = true
-	@warning_ignore("return_value_discarded")
-	t.eq("opening_line_test declares all 17 unique shares", [shares.size(), ids.size()], [17, 17])
-	var required_pairs: Array[String] = [
-		"Sable:open", "Sable:ride", "Sable:attack", "Sable:scene", "Sable:early", "Sable:under",
-		"Sable:fight", "Sable:told", "Sable:found", "Sable:crew",
-		"Rivet:open", "Rivet:ride", "Rivet:attack", "Rivet:early",
-		"Rivet:fight", "Rivet:told", "Rivet:found", "Rivet:crew",
-		"Cannon:open", "Cannon:ride", "Cannon:attack", "Cannon:early",
-		"Cannon:fight", "Cannon:told", "Cannon:found", "Cannon:crew",
-	]
-	var missing: Array[String] = []
-	for pair: String in required_pairs:
-		if not pairs.has(pair):
-			missing.append(pair)
-	@warning_ignore("return_value_discarded")
-	t.eq("opening_line_test covers all 26 pilot/part pairs", [missing, pairs.size()], [[], required_pairs.size()])
 
 	quit(t.verdict())

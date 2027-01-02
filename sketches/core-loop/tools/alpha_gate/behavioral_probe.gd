@@ -6,6 +6,7 @@ const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Combat := preload("res://src/combat/combat.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BehavioralMutations := preload("res://tools/alpha_gate/behavioral_mutations.gd")
 const BehavioralEncounters := preload("res://tools/alpha_gate/behavioral_encounters.gd")
@@ -104,25 +105,17 @@ static func reset_trial_arena(
 	if game.ctx.buffs != null and game.ctx.buffs.has_method("clear"):
 		game.ctx.buffs.clear()
 	if game.combat != null:
-		if game.combat.bolts != null and game.combat.bolts.has_method("clear"):
-			game.combat.bolts.clear()
-		if game.combat.sticky != null and game.combat.sticky.has_method("clear"):
-			game.combat.sticky.clear()
+		if game.combat is Combat:
+			var combat_mod: Combat = game.combat
+			combat_mod.reset_trial()
 		if game.combat.actives != null and game.combat.actives.has_method("reset"):
 			game.combat.actives.reset()
-		if game.combat.ally_husks != null and game.combat.ally_husks.has_method("reset"):
-			game.combat.ally_husks.reset()
-		if game.combat.relic_swaps != null and game.combat.relic_swaps.has_method("reset"):
-			game.combat.relic_swaps.reset()
 		if game.combat.churn != null and game.combat.churn.has_method("reset"):
 			game.combat.churn.reset()
 		if game.combat.boils != null and game.combat.boils.has_method("reset"):
 			game.combat.boils.reset()
 		game.combat.tally.reset()
-		game.combat.weapon_driver.reset()
 		if game.combat.orbitals != null:
-			# Its count of shots goes too, so that every trial has its own opening shot.
-			game.combat.orbitals.reset_attempt()
 			game.combat.orbitals.clear_telemetry()
 		if "last_grapple_mut" in game.combat:
 			game.combat.last_grapple_mut = {}

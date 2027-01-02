@@ -7626,6 +7626,16 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	_reset_cards()
 
 
+func reset_trial() -> void:
+	_start_attempt()
+	_line_load = {}
+	_escape = {}
+	escape_lane = {}
+	var ball: PlayerBall = ctx.player if ctx != null and ctx.player is PlayerBall else null
+	if ball != null:
+		ball.kit.cloaked = false
+
+
 func _start_attempt() -> void:
 	AttackBudget.reset_tree(get_tree())
 	last_player_hit = {}

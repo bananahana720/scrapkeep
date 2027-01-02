@@ -1099,6 +1099,31 @@ export function nodeSkipLines(tap) {
   return skips.length ? [`  notes for node tests: ${skips.length} skipped`, ...skips] : [];
 }
 
+function tapFailureLines(tap) {
+  const out = [];
+  let inError = false;
+  let errorIndent = 0;
+  for (const line of String(tap ?? "").split("\n")) {
+    const trimmed = line.trim();
+    if (inError) {
+      const indent = line.length - line.trimStart().length;
+      if (!trimmed || indent > errorIndent) {
+        if (trimmed) out.push(line);
+        continue;
+      }
+      inError = false;
+    }
+    if (/^not ok|error:|location:/.test(trimmed)) {
+      out.push(line);
+      if (/^error:\s*\|/.test(trimmed)) {
+        inError = true;
+        errorIndent = line.length - line.trimStart().length;
+      }
+    }
+  }
+  return out.slice(0, 40).join("\n");
+}
+
 export function reportNodeStage(node, nodeTests, { stage, log }) {
   const skipped = nodeSkipLines(node.stdout);
   const ok = stage("node tests", node.status === 0, {
@@ -1107,14 +1132,7 @@ export function reportNodeStage(node, nodeTests, { stage, log }) {
     skipped: skipped.slice(1).map((line) => line.trim()),
   });
   for (const line of skipped) log(line);
-  if (!ok)
-    log(
-      (node.stdout || "")
-        .split("\n")
-        .filter((line) => /^not ok|error:|location:/.test(line.trim()))
-        .slice(0, 40)
-        .join("\n"),
-    );
+  if (!ok) log(tapFailureLines(node.stdout));
   return ok;
 }
 
@@ -1266,8 +1284,10 @@ export function isAncestorWithFetch(sha, { cwd = root, run = spawnSync } = {}) {
 }
 
 export function nodeTestsFor(changedNode, allNodeTests, readText) {
+  const existing = new Set(allNodeTests);
   const picked = new Set();
-  for (const file of changedNode) if (/\.test\.(mjs|js|ts)$/.test(file)) picked.add(file);
+  for (const file of changedNode)
+    if (existing.has(file) && /\.test\.(mjs|js|ts)$/.test(file)) picked.add(file);
   const modules = changedNode
     .filter((file) => !/\.test\.(mjs|js|ts)$/.test(file))
     .map((file) => path.posix.basename(file));
