@@ -28,9 +28,11 @@ const T := preload("res://tests/support/t.gd")
 
 # As much of the game as the parts under test ask for: it is its own player, run, ground and so on.
 class Park extends Object:
+	@warning_ignore_start("unused_signal")
 	signal world_fact(fact: String, at: Vector3)
 	signal verb_failed(verb: String, why: String, at: Vector3)
 	signal bet_resolved(id: String, won: bool, stake: int, at: Vector3)
+	@warning_ignore_restore("unused_signal")
 	var root := Node3D.new()
 	var player: Park = self
 	var events := self
@@ -82,12 +84,19 @@ class Caches extends Activities:
 	func lay_part() -> void:
 		if sites[2].pickup == null:
 			sites[2].pickup_taken = false
-			_lay_pickup(sites[2], sites[2].to_global(Vector3(0.0, 1.0, -PEDESTAL_BACK)))
+			var open: Node3D = sites[2]
+			_lay_pickup(open, open.to_global(Vector3(0.0, 1.0, -PEDESTAL_BACK)))
+
+	func lock_of() -> BoostLock:
+		var first: Node3D = sites[0]
+		return first.get(&"lock")
 
 	func look(delta: float) -> Array:
 		_physics_process(delta)
-		var s: Node3D = sites[0]
-		return [opened, int(s.lock.swinging()), int(sites[2].pickup == null), s.lock.armed(), s.lock.counts(), s.gate_down, s.gate_layers.size()]
+		var first: Node3D = sites[0]
+		var lock := lock_of()
+		var walls: Dictionary = first.get(&"gate_layers")
+		return [opened, int(lock.swinging()), int(sites[2].pickup == null), lock.armed(), lock.counts(), first.get(&"gate_down"), walls.size()]
 
 	func _far_from_cache(s: Node3D, ball: Vector3) -> bool:
 		var far := skips and super(s, ball)
@@ -140,6 +149,7 @@ func _caches(park: Park) -> void:
 		root.add_child(one)
 		one.stand(park)
 	both[0].skips = true
+	# A planted fault loads the script again, so its own types are not named here.
 	var site: Node3D = both[0].sites[0]
 	var wrong := []
 	var seen := [0, 0, 0]
@@ -168,12 +178,12 @@ func _caches(park: Park) -> void:
 				seen[k] = maxi(seen[k], full[k])
 			if tick == boost_at:
 				for one in both:
-					one.sites[0].lock.boost()
-				unheard += int(both[0].sites[0].lock.asks(park.ball, park.velocity) and not both[0].sites[0].lock.armed())
+					one.lock_of().boost()
+				unheard += int(both[0].lock_of().asks(park.ball, park.velocity) and not both[0].lock_of().armed())
 			park.ball += park.velocity * _dt
-	_t.check("a cache that skips far balls answers as one that looks at every ball", wrong.is_empty(), "%d wrong, first %s" % [wrong.size(), wrong.slice(0, 1)])
-	_t.check("balls were skipped, walls opened, locks rattled, parts taken", both[0].skipped > 1000 and seen.min() > 0, "%d skipped, %s" % [both[0].skipped, seen])
-	_t.check("a boost counts wherever the lock asks for it", unheard == 0, "%d did not" % unheard)
+	var _ok1 := _t.check("a cache that skips far balls answers as one that looks at every ball", wrong.is_empty(), "%d wrong, first %s" % [wrong.size(), wrong.slice(0, 1)])
+	var _ok2 := _t.check("balls were skipped, walls opened, locks rattled, parts taken", both[0].skipped > 1000 and seen.min() > 0, "%d skipped, %s" % [both[0].skipped, seen])
+	var _ok3 := _t.check("a boost counts wherever the lock asks for it", unheard == 0, "%d did not" % unheard)
 	# Asked and boosted, seen on the other side, far off for a while, then in one step behind the front.
 	park.sprinting = true
 	for row: Array in [[-12.0, 60.0, 1, "before the front to behind it opens the cache"], [10.0, -60.0, 0, "behind the cache to inside it opens nothing"]]:
@@ -183,16 +193,16 @@ func _caches(park: Park) -> void:
 			park.velocity = -site.global_basis.z * 5.0
 			before = both[0].opened
 			var _seen := both[0].look(_dt)
-			both[0].sites[0].lock.boost()
-		_t.check("a blink from far %s" % row[3], both[0].sites[0].lock.armed() and both[0].opened - before == row[2], "opened %d" % (both[0].opened - before))
+			both[0].lock_of().boost()
+		var _ok4 := _t.check("a blink from far %s" % row[3], both[0].lock_of().armed() and both[0].opened - before == row[2], "opened %d" % (both[0].opened - before))
 	# Out of reach behind it in the one step after it stood before the front.
 	var through: int = both[0].opened
 	for z: float in [12.0, 3.0, -60.0]:
 		park.ball = site.to_global(Vector3(0.0, 1.0, z))
 		through = both[0].opened
 		var _seen := both[0].look(_dt)
-		both[0].sites[0].lock.boost()
-	_t.check("a jump right through to far behind it opens the cache", both[0].opened - through == 1, "opened %d" % (both[0].opened - through))
+		both[0].lock_of().boost()
+	var _ok5 := _t.check("a jump right through to far behind it opens the cache", both[0].opened - through == 1, "opened %d" % (both[0].opened - through))
 	for one in both:
 		one.free()
 
@@ -210,13 +220,13 @@ func _shoves() -> void:
 		var ball := foot + off - velocity * _dt
 		var local := off.rotated(Vector3.UP, -turn)
 		var gap := INF
-		for block in BetCrate.BLOCKS.slice(int(thing.over_lid(ball))):
+		for block: Dictionary in BetCrate.BLOCKS.slice(int(thing.over_lid(ball))):
 			var half: Vector2 = block["half"]
 			gap = minf(gap, local.distance_to(local.clamp(Vector3(-half.x, block["low"], -half.y), Vector3(half.x, block["high"], half.y))))
 		touches += int(gap < 1.0)
 		if absf(gap - 1.0) > 0.001 and (thing.step(_dt, ball, velocity) > 0.0) != (gap < 1.0):
 			wrong.append("%s off, %.3f m from a block" % [off, gap])
-	_t.check("no touch is missed", wrong.is_empty() and touches > 1000, "%d wrong, %d touches, first %s" % [wrong.size(), touches, wrong.slice(0, 1)])
+	var _ok6 := _t.check("no touch is missed", wrong.is_empty() and touches > 1000, "%d wrong, %d touches, first %s" % [wrong.size(), touches, wrong.slice(0, 1)])
 
 
 func _lantern(park: Park) -> void:
@@ -233,7 +243,7 @@ func _lantern(park: Park) -> void:
 	var wrong := []
 	var seen := {}
 	var calm := MotionPrefs.reduced_motion
-	for round in 12:
+	for _turn in 12:
 		crate.spent = false
 		for step in 130:
 			park.bonus_cores = int(step % 20 >= 10)
@@ -248,7 +258,7 @@ func _lantern(park: Park) -> void:
 			if step % 2 == 1 and (now[0] != looks[shown][0] or looks[shown][1] not in [null, now[1]] or not is_equal_approx(now[2], looks[shown][2])):
 				wrong.append("%s: %s" % [shown, now])
 	MotionPrefs.reduced_motion = calm
-	_t.check("the lantern shows each state", wrong.is_empty() and seen.size() == looks.size(), "%d wrong, first %s, seen %s" % [wrong.size(), wrong.slice(0, 1), seen.keys()])
+	var _ok7 := _t.check("the lantern shows each state", wrong.is_empty() and seen.size() == looks.size(), "%d wrong, first %s, seen %s" % [wrong.size(), wrong.slice(0, 1), seen.keys()])
 	crate.free()
 
 
@@ -261,6 +271,8 @@ func _lift() -> void:
 	works.setup(map, func(x: float, z: float, _up: float) -> Vector3: return Vector3(x, 0.0, z), 14.0, 26.0)
 	var lift: Dictionary = works.lifts[0]
 	var cycle: SteamCycle = lift["cycle"]
+	var body: Node3D = lift["body"]
+	var needle: Node3D = lift["needle"]
 	var marks: Array = lift["closers"]
 	var wrong := []
 	var ends := []
@@ -268,17 +280,17 @@ func _lift() -> void:
 		var shut := 0
 		var most := 0
 		for i in int(6.0 / _dt):
-			var ball := Vector3(0.0, (lift["body"] as Node3D).position.y + 1.5, 0.0) if i * _dt < rests_s else Vector3(40.0, 1.0, 0.0)
+			var ball := Vector3(0.0, body.position.y + 1.5, 0.0) if i * _dt < rests_s else Vector3(40.0, 1.0, 0.0)
 			var _facts := works.step(_dt, ball, Vector3.ZERO, null, false)
 			var hold := cycle.gauge()
 			if cycle.phase in [SteamCycle.CHARGING, SteamCycle.READY]:
 				hold = clampf(float(lift["rested"]) / float(lift["weigh"]["rest_s"]), 0.0, 1.0)
 			shut = marks.filter(func(mark: Node3D) -> bool: return mark.visible).size()
 			most = maxi(most, shut)
-			var points: float = (lift["needle"] as Node3D).rotation.z
+			var points: float = needle.rotation.z
 			if shut != int(hold * marks.size() + 0.001) or not is_equal_approx(points, lerpf(2.1, -2.1, hold)):
 				wrong.append("%.2f s: %d marks, needle %.2f for %.2f" % [i * _dt, shut, points, hold])
 		ends.append([most, shut])
-	_t.check("the lift's rim and needle follow up and down", wrong.is_empty() and ends[0][0] in range(1, marks.size()) and ends[1] == [marks.size(), 0] and ends[2] == ends[1],
+	var _ok8 := _t.check("the lift's rim and needle follow up and down", wrong.is_empty() and ends[0][0] in range(1, marks.size()) and ends[1] == [marks.size(), 0] and ends[2] == ends[1],
 		"%d wrong, first %s, most and last %s" % [wrong.size(), wrong.slice(0, 1), ends])
 	works.free()

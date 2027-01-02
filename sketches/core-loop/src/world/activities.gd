@@ -2188,7 +2188,8 @@ func _physics_process(delta: float) -> void:
 			continue
 		# The step that takes the ball out of reach still gets the full look, so a jump right through is seen.
 		var far := _far_from_cache(s, ball)
-		if far and s.far_ball.is_finite():
+		var far_ball: Vector3 = s.far_ball
+		if far and far_ball.is_finite():
 			_pass_cache_by(s, delta, ball)
 			continue
 		if s.lock != null:
