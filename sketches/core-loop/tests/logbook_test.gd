@@ -111,12 +111,12 @@ func _check_page(codex, profile) -> void:
 	_t.check("SR12 viewed marker round-trips", reload.load_profile() and reload.is_seen(id) and codex.status(id, reload) == "available")
 	var shown: LogbookPage = page
 	var next: String = entries[1]["id"]
-	var _met: bool = codex.mark_discovered(next)
+	var book: Codex = codex
+	var _met := book.mark_discovered(next)
 	shown.refresh(codex, profile)
 	var reached := _reach(shown)
 	_t.eq("SR12 page contains every registered entry", reached.size(), entries.size())
 	var _held := _t.eq("SR12 every press keeps the focus in the list", _lost, [])
-	var book: Codex = codex
 	var _all := _t.eq("SR12 every entry can be read", entries.filter(func(entry: Dictionary) -> bool: return reached.get(entry["id"]) != [entry["name"], book.entry_detail(entry["id"], profile)]), [])
 	var _seen := _t.check("SR12 a find that was read by moving onto it is no longer new", book.status(next, profile) == "available")
 	page.free()
