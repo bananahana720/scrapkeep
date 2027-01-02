@@ -10,6 +10,8 @@ extends SceneTree
 #   --out=<file>         the list, tab separated
 #   --first=0            the save has one run with this pilot behind it already
 #   --seed=<n>           another bot run
+#   --save=<folder>      plays on that save and leaves it there for the next run of the evening
+#   --crew=all           everybody is home, so lines about the others can play
 #   --minutes=<n>        stop after this much game time
 #   --turn=bot           do not place the knocked wall where the bot misses it
 #   --table=<name>       another stage table; refused, since its list would not be a player's
@@ -19,6 +21,7 @@ const BotDriver := preload("res://tools/bot_driver.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 
 const STUCK_S := 200.0
+const PROFILE := "profile.json"
 const TURN_AFTER_S := 45.0
 const TURN_PLACE := "park_sinkhole"
 const HEAL_UNDER := 0.2
@@ -36,6 +39,7 @@ var _since := 0.0
 var _turn_placed := false
 var _turn_said := ""
 var _traces := 0
+var _ended_before := 0.0
 
 
 func _initialize() -> void:
@@ -49,7 +53,19 @@ func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = String(_args.get("table", Game.LAUNCH_TABLE))
+	if _args.has("save") and FileAccess.file_exists(_kept()):
+		var folder := "user://test-%d" % OS.get_process_id()
+		DirAccess.make_dir_recursive_absolute(folder)
+		DirAccess.copy_absolute(_kept(), folder.path_join(PROFILE))
 	root.add_child(_game)
+
+
+func _kept() -> String:
+	return String(_args.save).path_join(PROFILE)
+
+
+func _runs_ended() -> float:
+	return _game.ctx.profile.stat("deaths") + _game.ctx.profile.stat("runs_won")
 
 
 func _clock() -> float:
@@ -80,6 +96,12 @@ func _start() -> void:
 		var short: String = PilotStory.SHORT_TOKENS.get(String(_args.pilot), "")
 		_game.ctx.profile.add_stat("deaths", 1)
 		_game.ctx.profile.set_memory({"runs": 1, "pilot_runs": {short: 1}})
+	if _args.get("crew", "") == "all":
+		for def in _game.flow.classes:
+			if not def.starter:
+				_game.ctx.profile.unlock_pilot(String(def.id))
+	_ended_before = _runs_ended()
+	_game.run.run_seed_override = int(_args.seed)
 	_driver.start()
 
 
@@ -164,6 +186,13 @@ func _push_on(state: String) -> bool:
 func _finish() -> void:
 	if _traces == 0:
 		_row("", "", "", "no trace sent a moment in this run, so no trace line could play")
+	if _args.has("save"):
+		# A run the clock stopped was still one of the player's.
+		if _runs_ended() == _ended_before:
+			_game.ctx.profile.add_stat("deaths", 1)
+		_game.ctx.profile.save()
+		DirAccess.make_dir_recursive_absolute(String(_args.save))
+		DirAccess.copy_absolute(_game.storage_dir.path_join(PROFILE), _kept())
 	var out := FileAccess.open(String(_args.out), FileAccess.WRITE)
 	out.store_line("\t".join(["time_s", "place", "speed_mps", "moment", "speaker", "line_id", "silence_s", "said_or_dropped"]))
 	for row in _rows:
