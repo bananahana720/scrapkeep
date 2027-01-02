@@ -1,7 +1,4 @@
 {
-  "src/boss/weak_points.gd": [
-    "fit_progress"
-  ],
   "src/build/shop.gd": [
     "BREW_PRICES",
     "brew_offer",

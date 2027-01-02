@@ -46,7 +46,7 @@ function enumValues(text) {
 
 // quirk: the engine's own containers and nodes answer to these, so a script's member of the same name says nothing.
 const ENGINE = new Set(
-  "add append clear color connect count duplicate emit erase find free get has hide keys length modulate name new play position rotation scale set show size start stop text value values visible x y z".split(
+  "add append assign clear color connect count duplicate emit erase find free get has hide keys length modulate name new play position rotation scale set show size start stop text value values visible x y z".split(
     " ",
   ),
 );

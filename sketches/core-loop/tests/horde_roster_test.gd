@@ -87,7 +87,7 @@ func _assembled_warden() -> void:
 
 
 func _roster() -> void:
-	var leaders := ["linker", "foreman", "dispatcher", "warden", "miniboss", "crew_fitter"]
+	var leaders := ["linker", "foreman", "dispatcher", "warden", "miniboss"]
 	var kinds := Roster.ROWS.keys() + Rogue.ROWS.keys()
 	for id in Fleet.SCRIPTS:
 		if id not in kinds:

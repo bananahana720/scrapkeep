@@ -3493,9 +3493,9 @@ func _dress_bake() -> void:
 
 
 func _refresh_priority() -> void:
-	# Vaults and site rogues use their fitted distance models. Only crew
-	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
+	# Vaults and site rogues use their fitted distance models. Only
+	# active boss rigs and elite emblems need full-time animation.
+	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 	# The roster says anew how far off it is. Until then it takes every step, or nobody would step it.

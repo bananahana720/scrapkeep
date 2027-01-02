@@ -7,7 +7,6 @@ const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Nemesis := preload("res://src/combat/nemesis.gd")
 const Foreman := preload("res://src/combat/foreman.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
-const CrewFitter := preload("res://src/combat/crew_fitter.gd")
 const Counter := preload("res://src/combat/counter.gd")
 const Vault := preload("res://src/combat/vault.gd")
 const CatchTrap := preload("res://src/combat/catch_trap.gd")
@@ -20,7 +19,6 @@ const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.g
 const OWNED_FILES := [
 	"res://src/combat/foreman.gd",
 	"res://src/combat/sector_carver.gd",
-	"res://src/combat/crew_fitter.gd",
 	"res://src/combat/counter.gd",
 	"res://src/combat/vault.gd",
 	"res://src/combat/catch_trap.gd",
@@ -106,7 +104,6 @@ func _test_sector_carver_analytic_faces() -> void:
 func _test_crafted_meshes() -> void:
 	t.check("foreman horn bell is ArrayMesh", Foreman._build_horn_bell_mesh() is ArrayMesh and Foreman._build_horn_bell_mesh().get_surface_count() > 0)
 	t.check("foreman mend bead is ArrayMesh", Foreman._build_mend_bead_mesh() is ArrayMesh and Foreman._build_mend_bead_mesh().get_surface_count() > 0)
-	t.check("crew fitter weld spark is ArrayMesh", CrewFitter._weld_spark_mesh() is ArrayMesh and CrewFitter._weld_spark_mesh().get_surface_count() > 0)
 	t.check("counter head is ArrayMesh", Counter._head_mesh() is ArrayMesh and Counter._head_mesh().get_surface_count() > 0)
 	t.check("counter ear is ArrayMesh", Counter._ear_mesh() is ArrayMesh and Counter._ear_mesh().get_surface_count() > 0)
 	t.check("vault beacon is ArrayMesh", Vault._beacon_mesh() is ArrayMesh and Vault._beacon_mesh().get_surface_count() > 0)
@@ -214,7 +211,6 @@ func _reset_all_caches() -> void:
 	EliteAffixes.reset_for_tests()
 	Nemesis.reset_for_tests()
 	Foreman.reset_for_tests()
-	CrewFitter.reset_for_tests()
 	Counter.reset_for_tests()
 	Vault.reset_for_tests()
 	CatchTrap.reset_for_tests()
