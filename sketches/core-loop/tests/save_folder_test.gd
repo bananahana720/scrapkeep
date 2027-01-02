@@ -3,8 +3,8 @@ extends SceneTree
 @warning_ignore_start("return_value_discarded")
 
 # A start with a developer's flag, or with one nobody has listed, never plays on the player's own save
-# (src/core/save_folder.gd). The player's own ways to start do: no flag, and the installed launcher's.
-#   words     the rule by itself, for single flags and for every flag of the launcher, read from its script;
+# (src/core/save_folder.gd). The player's own ways to start do: no flag, and an older installed launcher's.
+#   words     the rule by itself, for single flags and for every flag of that launcher;
 #   launched  the real game started on a folder with a save in it: --dev and an unknown flag leave each of its files as
 #             it was, byte for byte, and write beside it. Planted: the launcher's start does change it.
 # Evidence limit: the launched games stand on the title until they quit; no run is played.
@@ -14,7 +14,8 @@ const RunTelemetry := preload("res://src/dev/run_telemetry.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 
-const LAUNCHER := "res://../../scripts/sketch-appimage.mjs"
+# What the menu entry of an older AppImage passes; a newer one passes nothing.
+const LAUNCHER := ["--heat=on", "--overtime=on", "--marked-hull=on", "--carry-core=on"]
 const FRAMES := 900
 const PROFILE := '{"version": 1, "planted": true}'
 const SETTINGS := '{"volumes": {"music": 0.31}}'
@@ -36,25 +37,13 @@ func _words() -> void:
 	_t.eq("a start with no flag plays on the real save", SaveFolder.odd_flag(PackedStringArray()), "")
 	_t.eq("so does the start scene's own path", SaveFolder.odd_flag(PackedStringArray(["res://main.tscn"])), "")
 	_t.eq("so does npm run play", SaveFolder.odd_flag(PackedStringArray(["--music=ace", "--telemetry", RunTelemetry.DIR_FLAG + "/x", RunTelemetry.BUILD_FLAG + "abc"])), "")
-	var launcher := _launcher_flags()
-	_t.check("the launcher's flags are read from its script", launcher.size() >= 3, str(launcher))
-	_t.eq("so does the installed launcher", SaveFolder.odd_flag(launcher), "")
-
-
-func _launcher_flags() -> PackedStringArray:
-	var out := PackedStringArray()
-	var source := FileAccess.get_file_as_string(ProjectSettings.globalize_path(LAUNCHER))
-	var list := source.get_slice("export const SITTING_LOOP_FLAGS = [", 1).get_slice("]", 0)
-	for word in list.split("\"", false):
-		if word.begins_with("--"):
-			out.append(word)
-	return out
+	_t.eq("so does an older installed launcher", SaveFolder.odd_flag(PackedStringArray(LAUNCHER)), "")
 
 
 func _launched() -> void:
 	var base := ProjectSettings.globalize_path("user://").path_join("save-folder-%d" % OS.get_process_id())
 	var games := []
-	for row: Array in [["dev", ["--dev"]], ["unlisted", ["--a-flag-nobody-listed"]], ["launcher", Array(_launcher_flags())]]:
+	for row: Array in [["dev", ["--dev"]], ["unlisted", ["--a-flag-nobody-listed"]], ["launcher", LAUNCHER]]:
 		games.append(_start(base.path_join(row[0]), row[1]).merged({"name": row[0]}))
 	for game: Dictionary in games:
 		var name: String = game["name"]

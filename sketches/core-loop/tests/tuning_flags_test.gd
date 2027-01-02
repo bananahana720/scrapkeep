@@ -50,7 +50,7 @@ const EXPECTED := {
 const DEFAULTS := {"scrap_mode": "armor", "wear": "on", "music": "ace", "warden_form": "form", "discovery": "cards", "telegraph": "lamp", "fight_mix": "room",
 	"world_one_builds": "on", "hotwire_shell": "on", "hotwire_tread": "on", "grip": "on", "steer_at_speed": "on",
 	"heat": "on", "posts": "on", "overtime": "on", "approach": "on", "set_director": "on",
-	"called_shot": "off", "marked_hull": "off"}
+	"called_shot": "off", "marked_hull": "on"}
 
 var _failures := 0
 
@@ -103,7 +103,7 @@ func _initialize() -> void:
 	plain.apply_args(PackedStringArray(["--heat=watch"]))
 	_check("sitting set", sit_on and sit_w1.final_world() == 1 and plain.option("overtime") == "on" and plain.option("heat") == "watch" \
 		and plain.final_world() == 0,
-		"--profile=sitting turns on %s (full-alpha final_world 0 unless --final-world=1)" % [Tuning.SITTING_SET])
+		"--profile=sitting plays by the rules every start has (full-alpha final_world 0 unless --final-world=1)")
 	var earned := Tuning.new()
 	earned.apply_args(PackedStringArray(["--profile=sitting-earned"]))
 	_check("earned sitting set (W1-78)", earned.sitting_earned() and not earned.sitting() and earned.option("heat") == "on" \

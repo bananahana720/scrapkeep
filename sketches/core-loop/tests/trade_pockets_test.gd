@@ -2,6 +2,7 @@ extends SceneTree
 # smoke: solo timeout=360s
 
 const CrewSign := preload("res://src/world/crew_sign.gd")
+const HullMark := preload("res://src/world/hull_mark.gd")
 const T := preload("res://tests/support/t.gd")
 const MODEL := "res://src/world/trade_pockets.gd"
 var t := T.new("trade_pockets_test")
@@ -261,7 +262,8 @@ func _runtime(model) -> void:
 				var device = s.trade_devices[1]
 				game.run.cogs = 10000
 				var hp: float = game.run.hp
-				var max_hp: float = game.run.max_hp
+				# A hull price marks the hull as well, so the room a won part adds is counted without the mark.
+				var max_hp: float = game.run.max_hp + HullMark.held(game.run)
 				var cogs: int = game.run.cogs
 				var taken: Array = []
 				var heard := func(kind: String, _where: Vector3): taken.append(kind)
@@ -271,7 +273,7 @@ func _runtime(model) -> void:
 				acts._watch_trade(s, at)
 				game.events.trade_taken.disconnect(heard)
 				t.eq(entry.id + " a taken trade is published once, by its kind", taken, [s.id])
-				t.check(entry.id + " consent buys the shown price", device.spent and (is_equal_approx(hp - game.run.hp + game.run.max_hp - max_hp, device.offer.cost) if device.offer.cost_kind == "hp" else cogs - game.run.cogs == device.offer.cost))
+				t.check(entry.id + " consent buys the shown price", device.spent and (is_equal_approx(hp - game.run.hp + game.run.max_hp + HullMark.held(game.run) - max_hp, device.offer.cost) if device.offer.cost_kind == "hp" else cogs - game.run.cogs == device.offer.cost))
 				t.eq(entry.id + " risk memory follows successful purchase", game.run.trade_memory.risk_taken, spec.trade.family == "risk")
 				var settled: Dictionary = game.run.trade_memory.duplicate(true)
 				var after_hp: float = game.run.hp

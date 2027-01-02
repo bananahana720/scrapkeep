@@ -98,9 +98,9 @@ func _judge(t, full: Dictionary, spare: Dictionary, controls: Dictionary) -> voi
 	for loop: String in RIDDEN:
 		fired[loop] = fired[loop] or spare_fired[loop]
 	var expected := ["called_shot"]
-	for flag: String in Tuning.SITTING_SET:
-		t.eq("%s is enabled in the sitting launch" % flag, Tuning.SITTING_SET[flag], "on")
-		expected.append(flag.replace("-", "_"))
+	for loop: String in ["heat", "overtime", "marked_hull"]:
+		t.eq("%s is on in every start" % loop, Tuning.new().option(loop), "on")
+		expected.append(loop)
 	expected.sort()
 	var checked := []
 	var fired_count := 0
