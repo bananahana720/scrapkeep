@@ -153,6 +153,40 @@ describe("which names count", () => {
       ["a", "b", "c", "Probe", "d", "e", "F"],
     );
   });
+
+  it("counts the members of an enum on one line, on several and without a name", () => {
+    assert.deepEqual(
+      memberNames(
+        [
+          "enum State { FORMING, LOCKED = 3 }",
+          "enum {",
+          "\tLEFT,  # not RIGHT, a comment",
+          "\tUP,",
+          "}",
+          "class Probe:",
+          "\tenum Kind { DEEP }",
+        ].join("\n"),
+      ).toSorted(),
+      ["DEEP", "FORMING", "LEFT", "LOCKED", "Probe", "State", "UP"],
+    );
+  });
+
+  it("leaves an enum member that shares its name with a removed const", () => {
+    repo(({ dir, commit }) => {
+      const swarm = [
+        "extends Node",
+        "enum State { FORMING, LOCKED }",
+        "func f(s):",
+        "\treturn s.State.LOCKED",
+      ];
+      commit("base", {
+        "src/build.gd": ["extends Node", 'const LOCKED := "locked"'],
+        "src/swarm.gd": swarm,
+      });
+      commit("the shop goes", { "src/build.gd": ["extends Node"] });
+      assert.deepEqual(goneNames(dir, { base: "HEAD~1" }), []);
+    });
+  });
 });
 
 describe("a script that was deleted whole", () => {

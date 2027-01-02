@@ -98,7 +98,7 @@ func _on_a_deck(game: Game, hz: int) -> void:
 	for i in int(WATCH_S * hz):
 		game.player.reset_to(ball)
 		# A rack whose attack broke off rests, and flies high while it does.
-		rack.state = Swarm.State.LOCKED  # gone-name-ok
+		rack.state = Swarm.State.LOCKED
 		rack.break_off()
 		await physics_frame
 		for drone: Remnant in drones:
@@ -142,7 +142,7 @@ func _under_a_ceiling(game: Game, hz: int) -> void:
 		drone.hp = 99999.0
 	for i in hz * 2:
 		game.player.reset_to(ball)
-		rack.state = Swarm.State.LOCKED  # gone-name-ok
+		rack.state = Swarm.State.LOCKED
 		rack.break_off()
 		await physics_frame
 	var rose := 0.0
@@ -154,8 +154,8 @@ func _under_a_ceiling(game: Game, hz: int) -> void:
 			break
 		game.player.reset_to(ball)
 		await physics_frame
-	var called := rack.state == Swarm.State.LOCKED  # gone-name-ok
-	while rack.state == Swarm.State.LOCKED:  # gone-name-ok
+	var called := rack.state == Swarm.State.LOCKED
+	while rack.state == Swarm.State.LOCKED:
 		game.player.reset_to(ball)
 		await physics_frame
 	var highest := 0.0

@@ -189,6 +189,6 @@ static func state_facts(enemy: Object) -> Array[Dictionary]:
 			facts.append({"row": attack, "phase": TelegraphRecord.PHASE_STARTUP, "progress": TelegraphRecord.phase_progress(float(enemy.charge_fraction()), 1.0), "at": enemy.global_position})
 	elif kind == "swarm_remnant":
 		var swarm = enemy.get("swarm")
-		if swarm != null and swarm.state == swarm.State.LOCKED and swarm.lane() == enemy.telegraph():  # gone-name-ok
+		if swarm != null and swarm.state == swarm.State.LOCKED and swarm.lane() == enemy.telegraph():
 			facts.append({"row": "E17", "phase": TelegraphRecord.PHASE_STARTUP, "progress": TelegraphRecord.phase_progress(float(swarm.t), float(swarm.LOCK_WARN)), "at": enemy.global_position})
 	return facts

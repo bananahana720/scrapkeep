@@ -21,9 +21,20 @@ const DECLARES =
 const INNER =
   /^\t(?:@\w+(?:\([^)\n]*\))?[ \t]+)*(?:static[ \t]+)?(?:func|var|const|signal)[ \t]+(\w+)/;
 
+const ENUM = /^\t?enum\b[^{\n]*\{([^}]*)\}/gm;
+
+function enumMembers(text) {
+  return [...text.matchAll(ENUM)].flatMap(([, body]) =>
+    body
+      .replace(/#.*$/gm, "")
+      .split(",")
+      .flatMap((member) => /^\s*(\w+)/.exec(member)?.[1] ?? []),
+  );
+}
+
 // quirk: a tab deep var is a member inside an inner class and a local anywhere else.
 export function memberNames(text) {
-  const names = [];
+  const names = enumMembers(text);
   let inClass = false;
   for (const line of text.split("\n")) {
     if (/^[^\s#]/.test(line)) inClass = /^class\s/.test(line);
