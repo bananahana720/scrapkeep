@@ -358,7 +358,7 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 	if not is_instance_valid(_room):
 		_room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP)
 	var room = _room
-	var crowd_hit := bool(ctx.root.get_meta("horde_active", false)) and text in WORDS.values()
+	var crowd_hit := bool(ctx.root.get_meta("crowd_paced", false)) and text in WORDS.values()
 	if room != null:
 		var gate_ok: bool = room.word_gate_open(force) if room.has_method("word_gate_open") else (force or (room.candy_room() and Density.live().band()["max"] <= 0.7))
 		if not gate_ok:

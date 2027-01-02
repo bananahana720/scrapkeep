@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Enemy := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -93,8 +94,8 @@ func _hand_over() -> void:
 	var first: Variant = lead()
 	if first == null or not AttackBudget.clocked_out(first):
 		return
-	for drone: Variant in alive():
-		if drone.lod_tier == drone.LodTier.NEAR and not AttackBudget.clocked_out(drone):
+	for drone: Enemy in alive():
+		if drone.drawn_near() and not AttackBudget.clocked_out(drone):
 			AttackBudget.withdraw(first)
 			_spokesman = drone
 			return
@@ -106,6 +107,19 @@ func following() -> bool:
 
 func recovering() -> bool:
 	return recover_left > 0.0
+
+
+## From the lock to the end of the dive every drone of the rack shows the attack, not only the one that holds the mark.
+func striking() -> bool:
+	return state == State.LOCKED or state == State.DIVING
+
+
+func _row_of(index: int) -> int:
+	var row := 0
+	while row < rows.size() - 1 and index >= int(rows[row]):
+		index -= int(rows[row])
+		row += 1
+	return row
 
 
 func flying_high() -> bool:
@@ -139,6 +153,14 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 	if frame == _frame:
 		return
 	_frame = frame
+	var yaw := atan2(facing.x, facing.z)
+	for i in drones.size():
+		if is_instance_valid(drones[i]):
+			@warning_ignore("unsafe_method_access")
+			drones[i].strike_pose(delta, _row_of(i))
+			if state == State.FORMING or state == State.LOCKED:
+				@warning_ignore("unsafe_method_access")
+				drones[i].look_along(yaw)
 	if recovering():
 		recover_left = maxf(0.0, recover_left - delta)
 		_rest = maxf(0.0, _rest - delta)
@@ -159,8 +181,8 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 			centre = centre.move_toward(Vector3(want.x, centre.y, want.z), FORM_SPEED * delta)
 			if _rest <= 0.0 and to_ball.length() < STANDOFF * 1.8 and (t >= FORM_MAX or _in_slots()):
 				_hand_over()
-				var first = lead()
-				if first != null and first.lod_tier == first.LodTier.NEAR \
+				var first: Enemy = lead()
+				if first != null and first.drawn_near() \
 						and AttackBudget.ask_if_slow(first, LOCK_WARN + maxf(0.0, to_ball.length() - STANDOFF * 0.5) / DIVE_SPEED):
 					_lock(ball)
 		State.LOCKED:

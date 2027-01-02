@@ -1693,9 +1693,23 @@ func yard_cleared(at: Vector3) -> void:
 	Companion.on_yard_cleared(ctx.run, ctx.spawner, at)
 
 
-func job_paid(at: Vector3) -> void:
+# Without a name the piece is a surprise.
+func job_paid(at: Vector3, panel := "") -> void:
 	if not scrapless():
-		scrap.drop_panel(at, Panels.draw(panel_rng, _class_id()))
+		scrap.drop_panel(at, panel if panel != "" else Panels.draw(panel_rng, _class_id()))
+
+
+# What the gates of the park's table show until its next peak: no two alike, and a run that is continued shows the same.
+func table_pieces(count: int, peaks_paid: int) -> Array[String]:
+	var out: Array[String] = []
+	if scrapless():
+		return out
+	var rng: RandomNumberGenerator = _offer_rng("park_table_pieces_%d" % peaks_paid)
+	while out.size() < mini(count, Panels.ROWS.size()):
+		var id := Panels.draw(rng, _class_id())
+		if not id in out:
+			out.append(id)
+	return out
 
 
 # Every shot of the park's table was made once: the way out hangs one part more.

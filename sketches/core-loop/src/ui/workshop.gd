@@ -415,7 +415,7 @@ func _process(_delta: float) -> void:
 		open_pick()
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
-	if root != null and bool(root.get_meta("horde_active", false)) and not armed:
+	if root != null and bool(root.get_meta("crowd_paced", false)) and not armed:
 		_ws_accum += _delta
 		if _ws_accum < 0.08:
 			return

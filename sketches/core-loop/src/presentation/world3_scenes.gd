@@ -673,6 +673,8 @@ render_mode cull_disabled, diffuse_burley;
 
 uniform vec3 wind_dir = vec3(-0.9929, 0.0, -0.1191);
 
+global uniform float cloth_sway;
+
 varying float v_u;
 varying float v_torn;
 
@@ -682,7 +684,7 @@ void vertex() {
 	v_u = u;
 	v_torn = COLOR.g;
 	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), wind_dir));
-	float amp = pow(u, 1.35);
+	float amp = pow(u, 1.35) * cloth_sway;
 	float wave = sin(TIME * 5.2 - u * 4.8 + phase) * 0.24
 		+ sin(TIME * 9.1 - u * 8.4 + phase * 1.7) * 0.07;
 	float lift = sin(TIME * 3.8 - u * 3.2 + phase * 0.9) * 0.09;

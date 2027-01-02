@@ -199,6 +199,10 @@ water_flow_scale={
 "type": "float",
 "value": 1.0
 }
+cloth_sway={
+"type": "float",
+"value": 1.0
+}
 water_waves={
 "type": "sampler2D",
 "value": "res://assets/textures/water/water_waves.png"

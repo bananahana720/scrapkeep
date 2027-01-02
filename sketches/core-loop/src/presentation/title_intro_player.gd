@@ -37,8 +37,10 @@ const WORLDS := {
 const BOSS_MODELS := {
 	"brindle": "res://assets/models/bosses/boss_brindle.glb",
 	"waking": "res://assets/models/bosses/boss_waking_base.glb",
-	"mind": "res://assets/models/warden_mind.glb",
+	"mind": "res://assets/models/bosses/boss_mind_base.glb",
 }
+# What stands on the machine's own foot and is a model of its own: the Mind's lens, guns and collar.
+const BOSS_KITS := {"res://assets/models/bosses/boss_mind_base.glb": "res://assets/models/bosses/boss_mind_kit.glb"}
 const SCOOTER := "res://assets/models/world_one/fd_scooter.glb"
 # Where he stands on what he drives, and what he does there. The machine and the scooter are turned around, so ahead is -Z.
 const BRINDLE_ON_DECK := {"at": Vector3(0.0, 3.05, -3.6), "scale": 1.0, "move": "scale_watch"}
@@ -428,6 +430,11 @@ func _model(path: String, label: String, fit: float) -> Node3D:
 	holder.name = label
 	_set.add_child(holder)
 	holder.add_child(model)
+	if BOSS_KITS.has(path):
+		@warning_ignore("unsafe_method_access")
+		var kit: Node3D = host.visual_scene(BOSS_KITS[path])
+		if kit != null:
+			model.add_child(kit)
 	host.freeze_visual(model)
 	dress(model, path)
 	var box := _bounds(model)

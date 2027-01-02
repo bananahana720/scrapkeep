@@ -313,15 +313,19 @@ func _contact(hz: int) -> void:
 	var origin: Vector3 = target.global_position
 	var seam := origin + Vector3.FORWARD * 0.7
 	var vfx = _game.presentation.juice.vfx
-	var horde = _game.get_meta("horde_active", false)
+	var holder: Node = _game
+	var horde: bool = holder.get_meta("horde_active", false)
+	var paced: bool = holder.get_meta("crowd_paced", false)
 	var governor := Density.live()
 	var level := governor.value
 	var forced := governor.hold
 	governor.force(1.0)
-	_game.set_meta("horde_active", true)
+	holder.set_meta("horde_active", true)
+	holder.set_meta("crowd_paced", true)
 	vfx.hit_light.clear()
 	_game.combat.strike(target, "ram", 30.0, "", "weapon", "", 0.2, seam)
-	_game.set_meta("horde_active", horde)
+	holder.set_meta("horde_active", horde)
+	holder.set_meta("crowd_paced", paced)
 	governor.force(level)
 	governor.hold = forced
 	var weld: MeshInstance3D
