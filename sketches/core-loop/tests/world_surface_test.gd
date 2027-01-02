@@ -7,6 +7,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const ROCK := preload("res://assets/shaders/world_rock.gdshader")
 const SHARED := ["world_surface.gdshaderinc", "world_concrete.gdshaderinc", "highdraft_", "crown_gran", "crown_glass"]
+const SCANS := "res://assets/textures/surfaces/surfaces.json"
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 
@@ -89,8 +90,24 @@ func _initialize() -> void:
 	t.near("round its bend neither", ruts_gone.call(16, 16), 1.0, 0.01)
 	t.check("they come back bit by bit", ruts_gone.call(12, -20) > 0.2 and ruts_gone.call(12, -20) < 0.8)
 	t.eq("and further off they are all there", ruts_gone.call(-18, -20), 0.0)
+	_check_scan_sizes()
 	t.eq("every shader on the shared rock code compiles", _broken_shaders(), [])
 	quit(t.verdict())
+
+
+# Read from the first 30 bytes of each WebP (VP8X: width and height less one, 24 bits each), so no scan is loaded.
+func _check_scan_sizes() -> void:
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SCANS))
+	t.check("surfaces.json has stacks", not table.stacks.is_empty())
+	for stack: String in table.stacks:
+		for kind: String in ["_ah.webp", "_nr.webp"]:
+			var path := SCANS.get_base_dir().path_join(stack + kind)
+			var head := FileAccess.open(path, FileAccess.READ).get_buffer(30)
+			var sheet := Vector2(head.decode_u32(23) >> 8, head.decode_u32(26) >> 8) + Vector2.ONE
+			var slices := ConfigFile.new()
+			slices.load(path + ".import")
+			var grid := Vector2(slices.get_value("params", "slices/horizontal"), slices.get_value("params", "slices/vertical"))
+			t.eq("%s has layers of the size surfaces.json gives it" % path.get_file(), sheet / grid, Vector2.ONE * table.sizes.get(stack, table.size))
 
 
 # A shader that fails to compile has no uniforms, so one is added to each to ask for.
