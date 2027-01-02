@@ -135,3 +135,25 @@ test("registry.json is what the fragments of this checkout say", () => {
   const checked = spawnSync("python3", [script, "--check"], { encoding: "utf8" });
   assert.equal(checked.status, 0, checked.stderr);
 });
+
+test("refuses ids and plans of an account before writing, and keeps the licence", () => {
+  withFixture((f) => {
+    f.model("new");
+    const note = (text) => f.fragment("a.json", [{ ...row("new"), provenance: { note: text } }]);
+    const before = readFileSync(f.registry, "utf8");
+    for (const text of [
+      "Workspace id 01234567-89ab-4cde-8f01-23456789abcd",
+      "made on a paid Pro account",
+      "on a paid plan",
+      "one of four, 120 Studio credits",
+    ]) {
+      note(text);
+      const told = f.run();
+      assert.equal(told.status, 1, text);
+      assert.match(told.stderr, /new tells of an account/);
+      assert.equal(readFileSync(f.registry, "utf8"), before);
+    }
+    note("Made under the tool's paid terms (5.2: the outputs belong to whoever made them)");
+    assert.equal(f.run().status, 0);
+  });
+});

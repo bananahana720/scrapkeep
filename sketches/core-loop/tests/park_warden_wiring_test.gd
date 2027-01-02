@@ -44,7 +44,7 @@ const UNCHANGED := [
       "family": "reactor",
       "hp": 800.0,
       "plating": 110.0,
-      "hit_scale": 1.63,
+      "hit_scale": 1.0,
       "posture": {
         "curve": 2.0,
         "ram_shatters": false

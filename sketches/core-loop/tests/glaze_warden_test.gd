@@ -7,6 +7,9 @@ extends SceneTree
 # PLANT --plant-skates -> [a foot that stands does not slide]
 # PLANT --plant-snaps -> [no joint jumps]
 # PLANT --plant-no-out -> [every mark can be left in time]
+# PLANT --plant-wheel-hurts-outside -> [past the ends of its lane the wheel throws and does not hurt]
+# PLANT --plant-brakes -> [roll: it takes no speed from a ball, from any side], [cross: it takes no speed from a ball, from any side], [thrown: it takes no speed from a ball, from any side]
+# PLANT --plant-untold -> [fan: it is told while it stands, under one id, to whoever is in it], [fan: the recorder of the runs calls its blow announced]
 
 # The glazed Warden of the open yard (combat/warden_glaze.gd, glaze_phrase.gd): the same phrase for the same plates left, a
 # second's warning and a way out for every blow, and only the other heat takes a plate. Then two robots fight it on the same
@@ -20,6 +23,8 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const View := preload("res://src/presentation/glaze_view.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Works := preload("res://src/world/heat_works.gd")
+const BotFairness := preload("res://tools/bot_fairness.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const RATES := [60, 90, 120]
 const MIDDLE := Vector3(0, 0, 440)
@@ -41,6 +46,10 @@ const SLIDES_M := 0.012
 const STEP_S := 1.0 / 30.0
 const WAYS := 16
 const LONGEST_S := 300.0
+# How fast a ball comes that it throws, from how many sides, and how fast it falls.
+const COMES_MPS := [10.0, 30.0, 45.0]
+const SIDES := 8
+const FALLS_MPS := [0.0, 12.0]
 # So many marked blows break a ball with a full hull.
 const HOLDS := roundi(1.0 / DamageRule.BIG_HIT_SHARE)
 
@@ -97,13 +106,72 @@ class Ball extends Node3D:
 		state.velocity = v
 
 
+# A wheel that does not ask its mark.
+class Loose extends Glaze:
+	func _blow(w: Warden, id: String, once: int) -> void:
+		if id != "roll" and id != "cross":
+			super(w, id, once)
+			return
+		if _hurt == once:
+			return
+		_hurt = once
+		struck[id] += 1
+		var _landed: bool = w.deal_big_hit(Vector3.ZERO)
+
+
+# One that sends the ball off at its own speed, however fast it came.
+class Brakes extends Glaze:
+	func _send(w: Warden, velocity: Vector3, cause: String) -> void:
+		var ball: Ball = w.target
+		ball.set_velocity_now(velocity, cause)
+
+
+class Untold extends Glaze:
+	func telegraphs(_warden: Warden, _ball: Vector3) -> Array[Dictionary]:
+		return []
+
+
+# What the recorder of the runs asks of a game. The marks hang elsewhere, so it has them from the Warden alone.
+class Flow:
+	func in_stage() -> bool:
+		return true
+
+	func state_name() -> String:
+		return "stage"
+
+
+class Run:
+	var stage := 7
+
+	func alive() -> bool:
+		return true
+
+
+class Hand:
+	var ball: Ball
+	var tuning := Tuning.new()
+
+	func ball_position() -> Vector3:
+		return ball.at
+
+	func planar_velocity() -> Vector3:
+		var v: Vector3 = ball.state.velocity
+		return v.slide(Vector3.UP)
+
+
+class Recorded extends Node:
+	var flow := Flow.new()
+	var run := Run.new()
+	var player := Hand.new()
+
+
 # One yard with everything in it.
 class Yard:
 	var world := Node3D.new()
 	var ball := Ball.new()
 	var works := Works.new()
 	var warden := Warden.new()
-	var fight := Glaze.new()
+	var fight := _new_fight()
 	var hurts := 0
 	var states: Array[StringName] = []
 
@@ -121,6 +189,13 @@ class Yard:
 		warden.set_physics_process(false)
 		var _b := warden.hit_player.connect(func(_amount: float, _shove: Vector3) -> void: hurts += 1)
 		var _c := fight.phrase.began.connect(func(state: StringName) -> void: states.append(state))
+
+	static func _new_fight() -> Glaze:
+		if T.plant_active("--plant-wheel-hurts-outside"):
+			return Loose.new()
+		if T.plant_active("--plant-brakes"):
+			return Brakes.new()
+		return Untold.new() if T.plant_active("--plant-untold") else Glaze.new()
 
 	func step(delta: float) -> void:
 		ball.roll(delta)
@@ -159,6 +234,10 @@ func _run() -> void:
 	_choke()
 	_quiet()
 	_signs()
+	_wheel()
+	_keeps_speed()
+	_steam_lifts()
+	_told()
 	_overlap()
 	_body()
 	_robots()
@@ -360,6 +439,200 @@ func _signs() -> void:
 	var next: Dictionary = yard.fight.coming_blow()
 	var _next := _t.check("its next blow says where it comes from and how near it is", next.has("at") and next.share > 0.3 and next.share < 0.95, str(next))
 	yard.free_all()
+
+
+# The wheel reaches past both ends of a lane. A ball rests along each roll: in the lane, just past its ends, and in the lane
+# while its mark is not on.
+func _wheel() -> void:
+	var outside: Array[String] = []
+	var inside: Array[String] = []
+	var early: Array[String] = []
+	for id: String in ["roll", "cross"]:
+		var plates := 4 if id == "roll" else 2
+		for past: float in [-2.5, 2.5]:
+			var end := _run_at(id, plates, past, true)
+			if end != Vector2i(1, 0):
+				outside.append("%s %+.1f: %s" % [id, past, end])
+		var in_it := _run_at(id, plates, 0.0, true)
+		if in_it != Vector2i(1, 1):
+			inside.append("%s: %s" % [id, in_it])
+		var unlit := _run_at(id, plates, 0.0, false)
+		if unlit != Vector2i(1, 0):
+			early.append("%s: %s" % [id, unlit])
+	var _past := _t.check("past the ends of its lane the wheel throws and does not hurt", outside.is_empty(), "(thrown, hurts) %s" % ", ".join(outside))
+	var _in := _t.check("in its lane it throws and hurts once", inside.is_empty(), "(thrown, hurts) %s" % ", ".join(inside))
+	var _early := _t.check("while its mark is not on it only throws", early.is_empty(), "(thrown, hurts) %s" % ", ".join(early))
+
+
+# Whether the wheel threw a ball that rested there (1 or 0), and how often it hurt. `past` is in metres behind the start when
+# under 0, beyond the end when over, and half way along when 0.
+func _run_at(id: String, plates: int, past: float, lit: bool) -> Vector2i:
+	var yard := Yard.new(root)
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	yard.ball.at = MIDDLE + Vector3(40, 1, 0)
+	yard.step(delta)
+	yard.fight.phrase.wake()
+	yard.fight.phrase.plates = plates
+	yard.until(StringName(id), delta)
+	var thrown := 0
+	var before := yard.hurts
+	for mark: Dictionary in yard.fight.phrase.marks:
+		if mark.id != id:
+			continue
+		var from: Vector3 = mark.from
+		var way: Vector3 = mark.dir
+		var reach: float = mark.reach
+		var along := reach * 0.5 if past == 0.0 else (past if past < 0.0 else reach + past)
+		yard.ball.at = from + way * along + Vector3.UP
+		yard.ball.state.velocity = Vector3.ZERO
+		if not lit:
+			mark.on = false
+			mark.left = 1000.0
+			mark.wait = 1000.0
+		while yard.fight.phrase.state == StringName(id):
+			yard.step(delta)
+			var v: Vector3 = yard.ball.state.velocity
+			if Vector2(v.x, v.z).length() > Phrase.ROLL_MPS * 0.8:
+				thrown = 1
+		break
+	var out := Vector2i(thrown, yard.hurts - before)
+	yard.free_all()
+	return out
+
+
+# It turns a ball and may add to its speed, and takes none: the wheel in both its rolls, its flank and the steam.
+func _keeps_speed() -> void:
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	for state: StringName in [&"roll", &"cross", &"open", &"thrown"]:
+		var yard := Yard.new(root)
+		yard.ball.at = MIDDLE + Vector3(40, 1, 0)
+		yard.step(delta)
+		var phrase := yard.fight.phrase
+		phrase.wake()
+		phrase.plates = {&"roll": 4, &"cross": 2, &"open": 4, &"thrown": 1}[state]
+		yard.until(&"soak" if state == &"thrown" else state, delta, 0.5)
+		# Its own heat, so that the flank takes no plate.
+		yard.works.glow.value = 1.0
+		var slower: Array[String] = []
+		var turned := 0
+		for comes: float in COMES_MPS:
+			for falls: float in FALLS_MPS:
+				for side in SIDES:
+					var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU * side / SIDES)
+					var before := dir * comes + Vector3.DOWN * falls
+					yard.ball.state.velocity = before
+					if state == &"thrown":
+						# Once more the last moment before the steam, with the ball in the pool, off the body.
+						phrase.state = &"soak"
+						phrase.from = POOL
+						phrase.long = Phrase.LONG[&"soak"]
+						phrase.t = phrase.long - delta * 0.5
+						yard.ball.at = POOL - dir * 11.0 + Vector3.UP
+					else:
+						yard.ball.at = _against(yard.fight, dir)
+					yard.warden._physics_process(delta)
+					var after: Vector3 = yard.ball.state.velocity
+					turned += int(not after.is_equal_approx(before))
+					if after.slide(Vector3.UP).length() < comes - 0.01 or absf(after.y) < falls - 0.01:
+						slower.append("%s to %s" % [before.round(), after.round()])
+		yard.free_all()
+		var _meets := _t.check("%s: it does throw the ball" % state, turned * 2 >= COMES_MPS.size() * FALLS_MPS.size() * SIDES, "%d of %d" % [turned, COMES_MPS.size() * FALLS_MPS.size() * SIDES])
+		var _kept := _t.check("%s: it takes no speed from a ball, from any side" % state, slower.is_empty(), "%d slower: %s" % [slower.size(), ", ".join(slower.slice(0, 4))])
+
+
+# The steam throws a ball up that rolls into the body at that very moment too, whether it was falling or not.
+func _steam_lifts() -> void:
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	var left: Array[String] = []
+	var up := 0
+	for rises: float in [0.0, -0.2, -3.0]:
+		var yard := Yard.new(root)
+		yard.ball.at = MIDDLE + Vector3(40, 1, 0)
+		yard.step(delta)
+		var phrase := yard.fight.phrase
+		phrase.wake()
+		phrase.plates = 1
+		yard.until(&"soak", delta, 0.5)
+		phrase.t = phrase.long - delta * 0.5
+		yard.ball.at = _against(yard.fight, Vector3.LEFT)
+		yard.ball.state.velocity = Vector3(-10.0, rises, 0.0)
+		yard.warden._physics_process(delta)
+		var after: Vector3 = yard.ball.state.velocity
+		up += int(phrase.state == &"thrown" and after.y > Glaze.STEAM_UP - 0.01)
+		left.append("%.1f to %.2f" % [rises, after.y])
+		yard.free_all()
+	var _lifts := _t.check("thrown: a ball that touches the body goes up with the steam, in the same step", up == 3, "m/s up: %s" % ", ".join(left))
+
+
+# Where a ball that comes along `dir` is when it touches the body.
+func _against(fight: Glaze, dir: Vector3) -> Vector3:
+	var at: Vector3 = fight.phrase.place().at - dir * 14.0 + Vector3.UP
+	while fight.nearest(at).distance_to(at) > 0.7:
+		at += dir * 0.1
+	return at
+
+
+# Every mark is told to the recorder of the runs for as long as it stands, and its blow counts as announced.
+func _told() -> void:
+	for id: String in ["fan", "roll", "cross", "tail", "land"]:
+		var yard := Yard.new(root)
+		var delta := 1.0 / Engine.physics_ticks_per_second
+		var game := Recorded.new()
+		root.add_child(game)
+		game.player.ball = yard.ball
+		var fair := BotFairness.new()
+		fair.setup(game, Callable())
+		var _hears := yard.warden.hit_player.connect(func(_amount: float, _shove: Vector3) -> void: fair.hit(yard.warden.kind, 10.0))
+		var phrase := yard.fight.phrase
+		yard.ball.at = MIDDLE + Vector3(-20, 1, 60)
+		yard.step(delta)
+		phrase.wake()
+		phrase.plates = {"fan": 4, "roll": 4, "cross": 2, "tail": 4, "land": 1}[id]
+		var mark := {}
+		for i in roundi(60.0 / delta):
+			if not mark.is_empty():
+				break
+			if id == "tail" and phrase.state == &"look" and phrase.paid == 0:
+				phrase.hit_again()
+			fair.tick(delta)
+			yard.step(delta)
+			for row in phrase.marks:
+				if row.id == id:
+					mark = row
+		var _none := fair.take_told()
+		yard.hurts = 0
+		var in_it := _inside(mark)
+		var ids := {}
+		var wrong := 0
+		var looks := 0
+		while phrase.marks.has(mark):
+			var at := phrase.marks.find(mark)
+			var near: Array = yard.fight.call(&"telegraphs", yard.warden, in_it)
+			var far: Array = yard.fight.call(&"telegraphs", yard.warden, in_it + Vector3(300, 0, 0))
+			looks += 1
+			if near.size() != phrase.marks.size() or far.size() != near.size() or not near[at].covers or far[at].covers:
+				wrong += 1
+			else:
+				ids[near[at].id] = true
+			yard.ball.at = in_it
+			yard.ball.state.velocity = Vector3.ZERO
+			fair.tick(delta)
+			yard.warden._physics_process(delta)
+		var told := fair.take_told()
+		var gone: Array = yard.fight.call(&"telegraphs", yard.warden, in_it)
+		var _stands := _t.check("%s: it is told while it stands, under one id, to whoever is in it" % id, looks > 60 and wrong == 0 and ids.size() == 1, "%d of %d looks wrong, %d ids" % [wrong, looks, ids.size()])
+		var _spent := _t.check("%s: once spent it is told no more" % id, gone.size() == phrase.marks.size() and not gone.any(func(row: Dictionary) -> bool: return ids.has(row.id)))
+		var _counts := _t.check("%s: the recorder of the runs calls its blow announced" % id, yard.hurts == 1 and told == ["telegraphed"], "%d blows, %s" % [yard.hurts, told])
+		game.free()
+		yard.free_all()
+
+
+# A place well inside a mark, beside the body and not in it.
+func _inside(mark: Dictionary) -> Vector3:
+	var from: Vector3 = mark.from
+	var way: Vector3 = mark.dir
+	var reach: float = mark.reach
+	return from + (way * reach * 0.5 if mark.shape != "ring" else Vector3(reach * 0.7, 0, 0)) + Vector3.UP
 
 
 # --- all dangers at once --------------------------------------------------------------------------

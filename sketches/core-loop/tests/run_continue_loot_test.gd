@@ -3,21 +3,55 @@ extends SceneTree
 const Continued := preload("res://tests/support/continued_run.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Game := preload("res://src/game.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
 const Panels := preload("res://src/build/panels.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What lies about in a park, stands to be smashed or hangs on a rack: after Continue none of it pays twice, and the
 # luck of the next drop is the one that was coming.
+# This file plays the first park; run_continue_loot_parks_test.gd plays the others, for together they take too long for one test.
+# The ball is healed every step: one that dies in the middle would fail every later check for no fault of Continue.
+# PLANT --plant-killed -> [the ball lives to the end]
 
-var _t := T.new("run_continue_loot_test")
+var _t := T.new(_own_name())
 var _c: Continued
+var _died := PackedStringArray()
+
+
+func _own_name() -> String:
+	return "run_continue_loot_test"
 
 
 func _initialize() -> void:
-	_c = Continued.new(self, "run_continue_loot_test")
+	_c = Continued.new(self, _own_name())
+	var _booted := _c.booted.connect(_watch)
+	var _stepped := physics_frame.connect(_heal)
 	_run.call_deferred()
+
+
+func _watch(game: Game) -> void:
+	var events: GameEvents = game.ctx.events
+	var _heard := events.player_died.connect(func() -> void: var _full := _died.append("in park %d" % game.run.stage))
+
+
+func _heal() -> void:
+	var game: Game = _c.game
+	if game != null and not T.plant_active("--plant-killed"):
+		game.run.hp = game.run.max_hp
+
+
+func _kill(game: Game) -> void:
+	var run: RunState = game.run
+	run.damage(1.0e6, "plant")
+
+
+func _finish() -> void:
+	var _lives := _t.check("the ball lives to the end", _died.is_empty(), ", ".join(_died))
+	_c.close()
+	quit(_t.verdict())
 
 
 func _streams(build) -> Array:
@@ -133,12 +167,9 @@ func _run() -> void:
 	_t.eq("the same find pays nothing", game.run.parts.size(), parts)
 	if active != "":
 		_t.eq("the tool is in its slot", game.combat.actives.active_id, active)
-	for stage in [1, 2, 3, 5]:
-		await _laid_once(stage)
-		if stage == 1:
-			await _hidden_elsewhere(stage)
-	_c.close()
-	quit(_t.verdict())
+	await _laid_once(1)
+	await _hidden_elsewhere(1)
+	_finish()
 
 
 # The spots of all pieces on the field, to the tenth of a metre.
@@ -184,14 +215,16 @@ func _hidden_elsewhere(stage: int) -> void:
 		flow.keep_now()
 
 
-# What a park lays out pays once, in both parks with a trail of scrap and one park of each later world: Continue twice in
-# a row, and what was picked up and what still lies there stay the same.
+# What a park lays out pays once, in both parks of the first world and one park of each of the next two: Continue twice
+# in a row, and what was picked up and what still lies there stay the same.
 func _laid_once(stage: int) -> void:
 	var game = _c.game
 	game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
 	await _c.built()
+	if T.plant_active("--plant-killed"):
+		_kill(game)
 	var trail: Array = game.build.scrap.trail_points()
-	_t.eq("%d: only the first world lays a trail, and nothing is laid by luck" % stage, [not trail.is_empty(), game.ctx.terrain.scrap_lines(stage)], [stage <= 2, []])
+	_t.eq("%d: the first two worlds lay a trail, and nothing is laid by luck" % stage, [not trail.is_empty(), game.ctx.terrain.scrap_lines(stage)], [stage <= 4, []])
 	await _c.ticks(90)
 	var caches: Array = game.build.scrap.caches()
 	_t.check("%d: caches lie at the ribs" % stage, not caches.is_empty(), "%d" % caches.size())

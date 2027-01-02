@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-sinkhole-cumbia-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-sinkhole-cumbia-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_sinkhole_cumbia.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-sinkhole-cumbia-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_sinkhole_cumbia.wav",
    "bpm_before": 95.95,
    "bpm_after": 96.02,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_cumbia/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_cumbia/drums.wav",
      "sha256": "5ace538f1cf4219a61c541d468367b24e0ecf48c890c777d3beb3c4fc3b31f5e"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_cumbia/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_cumbia/bass.wav",
      "sha256": "a00a50a477efd74114f5086ac61ff6f8634df8ea48f817436b9d0d2790e76639"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_cumbia/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_cumbia/other.wav",
      "sha256": "a1e0a90489713dcdd28e6230e954c398480c9da424030d5f2f6bd3c5bd14d83c"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_cumbia/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_cumbia/vocals.wav",
      "sha256": "c2bd6505f4f8233ecbd16771f8b3dc966271ba077ccc2b79ebdc0ff132630f85"
     }
    },

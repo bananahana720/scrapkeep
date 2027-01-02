@@ -250,7 +250,6 @@ func step(w: Warden, delta: float) -> void:
 	if _over:
 		return
 	var at: Vector3 = _ball_at(w)
-	var v := _ball_speed(w)
 	if _works == null:
 		_works = _heat(w)
 		_find_beds()
@@ -267,9 +266,10 @@ func step(w: Warden, delta: float) -> void:
 	_since_wrong += delta
 	_idle += delta
 	phrase.step(delta, at)
-	_step_signs(w, at, v)
+	_step_signs(w)
 	_step_embers(delta)
-	_touch(w, at, v)
+	# The steam may have thrown the ball in this very step.
+	_touch(w, at, _ball_speed(w))
 	_loaded(w, at)
 	_say(w)
 
@@ -383,9 +383,14 @@ func _glance(w: Warden, out: Vector3, v: Vector3) -> void:
 	_send(w, way * flat.length() + Vector3.UP * v.y, "glanced")
 
 
-# The one door for a throw: off its flank, off its wheel, up on its steam. It never slows the ball.
+# The one door for a throw: off its flank, off its wheel, up on its steam. It turns the ball and may add to its speed. It takes
+# none away, over the ground or up and down: a fast ball leaves as fast as it came.
 func _send(w: Warden, velocity: Vector3, cause: String) -> void:
 	var ball: Object = w.target
+	var had := _ball_speed(w)
+	var level := velocity.slide(Vector3.UP)
+	level = level.normalized() * maxf(level.length(), _flat(had))
+	velocity = level + Vector3.UP * (velocity.y if absf(velocity.y) >= absf(had.y) else absf(had.y) * (signf(velocity.y) if velocity.y != 0.0 else 1.0))
 	var _sent: Variant = ball.call(&"set_velocity_now", velocity, cause)
 
 
@@ -398,7 +403,7 @@ func _run_over(w: Warden, out: Vector3, v: Vector3) -> void:
 	if v.dot(way) < Phrase.ROLL_MPS * 0.8:
 		_send(w, way * Phrase.ROLL_MPS + ahead * 4.0 + Vector3.UP * 6.0, "run_over")
 	for serial: int in _signs:
-		if _signs[serial].mark.id == id:
+		if _signs[serial].mark.id == id and _signs[serial].mark.on:
 			_blow(w, id, serial)
 			return
 
@@ -482,7 +487,7 @@ func _on_state(state: StringName) -> void:
 			dusty.emit(_foot(), 40)
 
 
-# The steam throws both. A ball in the pool comes down where the beast lies by then.
+# The steam throws both. A ball in the pool comes down where the beast lies by then, and a very fast one beyond it.
 func _throw_ball() -> void:
 	var w: Warden = _w.get_ref()
 	if w == null:
@@ -516,7 +521,7 @@ func _on_mark(mark: Dictionary) -> void:
 		_sound("warn_tether", 0.9 if mark.id == "cross" else 1.2, 3.0, from)
 
 
-func _step_signs(w: Warden, at: Vector3, _v: Vector3) -> void:
+func _step_signs(w: Warden) -> void:
 	for serial: int in _signs.keys():
 		var row: Dictionary = _signs[serial]
 		var mark: Dictionary = row.mark
@@ -527,7 +532,7 @@ func _step_signs(w: Warden, at: Vector3, _v: Vector3) -> void:
 		node.set_progress(1.0)
 		if mark.shape == "lane":
 			node.run_body(_flat(phrase.place().at - mark.from), Phrase.WHEEL_M)
-		elif node.contains(at):
+		else:
 			_blow(w, mark.id, serial)
 
 
@@ -538,8 +543,7 @@ func _on_struck_time(mark: Dictionary) -> void:
 		return
 	var node: Telegraph = _signs[mark.serial].node
 	node.set_progress(1.0)
-	if node.contains(_ball_at(w)):
-		_blow(w, mark.id, mark.serial)
+	_blow(w, mark.id, mark.serial)
 
 
 func _on_spent(mark: Dictionary) -> void:
@@ -555,9 +559,11 @@ func _drop_sign(serial: int) -> void:
 	var _gone := _signs.erase(serial)
 
 
-# Each blow hurts once, however long it lasts.
+# Each blow hurts once, however long it lasts, and only in its mark. The wheel reaches past both ends of its lane, and there
+# it only throws.
 func _blow(w: Warden, id: String, once: int) -> void:
-	if _hurt == once:
+	var node: Telegraph = _signs[once].node
+	if _hurt == once or not node.contains(_ball_at(w)):
 		return
 	_hurt = once
 	struck[id] += 1
@@ -652,6 +658,15 @@ func coming_blow() -> Dictionary:
 	var place := Phrase.nearest_of(mark, at)
 	place.y = _land(w, place)
 	return {"at": place, "share": 1.0 - maxf(0.0, mark.left) / float(mark.wait), "id": ATTACK_IDS[mark.id]}
+
+
+# Its own signs, for the recorder of the runs: what is announced just now, and whether it would fall on this ball.
+func telegraphs(_warden: Warden, ball: Vector3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for row: Dictionary in _signs.values():
+		var node: Telegraph = row.node
+		out.append({"id": node.get_instance_id(), "covers": node.contains(ball)})
+	return out
 
 
 func threats() -> int:

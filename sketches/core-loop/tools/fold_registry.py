@@ -5,8 +5,16 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
+
+# The registry is public. A row names the tool, the prompt and the licence, never the account behind them.
+ACCOUNT = re.compile(
+    r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+    r"|\b(?:free|paid|pro|premium)\b(?: \w+)? (?:account|plan|subscription)\b"
+    r"|\b(?:workspace|task|account)[ _]?id\b|\b\d+ (?:\w+ )?credits\b",
+    re.IGNORECASE)
 
 
 def asset_id(row):
@@ -54,6 +62,9 @@ def fold(root, check=False):
             raise ValueError(f"duplicate path: {resource} ({owner})")
         if check_glb and resource.lower().endswith(".glb") and not asset.is_file():
             raise ValueError(f"{owner}: GLB does not exist: {resource}")
+        private = ACCOUNT.search(json.dumps(row, ensure_ascii=False))
+        if private:
+            raise ValueError(f"{owner}: {identity} tells of an account: {private.group()}")
         rows[identity] = row
         paths.add(resource)
 

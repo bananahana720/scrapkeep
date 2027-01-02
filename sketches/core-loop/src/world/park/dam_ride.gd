@@ -28,6 +28,10 @@ var _idle := 0.0
 var _collecting := false
 # No key for the idle pickup's time, whether the ball lay still or rolled, and none since.
 var _picked_up := false
+# Whether the ball rolls on a throw, or rolled before the water took hold. If not, all its motion is the water's own, and the
+# water holds it on a bank.
+var _thrown := false
+var _was_v := Vector3.ZERO
 var _climbed := false
 var _entered := false
 var _run_up := false
@@ -82,6 +86,22 @@ const SHUT_S := 0.06
 const STAYS_SHUT_S := 0.12
 const OPENS_S := 0.46
 const SLOW_MPS := 5.0
+# How the water fetches a ball in either park: its speed, and its hardest push.
+const FETCH_MPS := 14.0
+const FETCH_ACCEL := 16.0
+# It runs slower over this last stretch before its goal.
+const EASE_M := 6.5
+# To the side it pulls a thrown ball as a slower and weaker water: its speed for each metre to the goal, its speed, and its
+# hardest push. The faster the ball, the less it turns.
+const TURN_PULL := 1.5
+const TURN_MPS := 10.0
+const TURN_ACCEL := 9.0
+# A ball thrown the other way is left alone until it is slower than this.
+const LETS_ROLL_MPS := 1.5
+# A change of speed this big in one step is a throw or a hit on something solid. The water and a slope take many steps. What
+# is solid gives back no more than this share of the speed it takes.
+const JOLT_MPS := 4.0
+const BOUNCE := 0.35
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -208,7 +228,10 @@ func step(delta: float, player, offers: Array, chosen: bool, shops := false) -> 
 	var gravity: float = player.tuning.f("gravity")
 	if is_instance_valid(_rig):
 		_rig.reflect_surge(foot + pos, v)
-	if player.intent.move.length_squared() >= 0.02 or player.intent.brake_held:
+	_thrown = Vector2(v.x, v.z).length() >= LETS_ROLL_MPS and (_thrown or not _collecting or is_throw(_was_v, v))
+	_was_v = v
+	# A harpoon speeds the ball up too slowly to count as a throw, so its keys end the pickup as the stick does.
+	if player.intent.move.length_squared() >= 0.02 or player.intent.brake_held or player.intent.harpoon_held or player.intent.winch_held:
 		_idle = 0.0
 		_collecting = false
 		_picked_up = false
@@ -237,8 +260,7 @@ func step(delta: float, player, offers: Array, chosen: bool, shops := false) -> 
 			var to: Vector3 = gate.at - foot - pos
 			to.y = 0.0
 			if profile == "channel":
-				var drift := (to * 1.5).limit_length(14.0) - Vector3(v.x, 0.0, v.z)
-				player.add_external_accel(drift.limit_length(16.0))
+				_push_toward(player, to)
 				return false
 			# Come around to the yard side, then cross toward the spillway.
 			var ahead := to.dot(gate.facing)
@@ -247,7 +269,7 @@ func step(delta: float, player, offers: Array, chosen: bool, shops := false) -> 
 				_run_up = true
 			elif ahead < -1.0:
 				_run_up = false
-			_push_toward(player, to + gate.facing * (4.0 if _run_up else -10.0), v)
+			_push_toward(player, to + gate.facing * (4.0 if _run_up else -10.0))
 		return false
 	if profile == "channel":
 		return _step_channel(pos, v, player)
@@ -257,7 +279,7 @@ func step(delta: float, player, offers: Array, chosen: bool, shops := false) -> 
 		if _dry_s <= 0.0 and veil <= 0.0:
 			_cover(player, 0.0)
 		if _collecting:
-			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
+			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0))
 		return false
 	_collecting = false
 	_carrying = _entered or pos.z >= 0.0
@@ -395,12 +417,12 @@ func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 	if absf(side) > half_width_at(along) or along < -100.0:
 		if _collecting:
 			var aim := Vector3(12.0 - along, 0.0, -side) if axis == "x" else Vector3(-side, 0.0, 12.0 - along)
-			_push_toward(player, aim, v)
+			_push_toward(player, aim)
 		return false
 	if along < 0.0:
 		if _collecting:
 			var push_in := Vector3(2.0 - along, 0.0, -side) if axis == "x" else Vector3(-side, 0.0, 2.0 - along)
-			_push_toward(player, push_in, v)
+			_push_toward(player, push_in)
 		return false
 	_collecting = false
 	_carrying = true
@@ -418,9 +440,41 @@ func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 	return false
 
 
-func _push_toward(player, to: Vector3, v: Vector3) -> void:
-	var drift := (to * 1.5).limit_length(10.0) - Vector3(v.x, 0.0, v.z)
-	player.add_external_accel(drift.limit_length(9.0))
+# Pushes along the ground, so the water never lifts a ball off a bank.
+func _push_toward(player, to: Vector3) -> void:
+	var n: Vector3 = player.state.contact_normal
+	if not player.state.grounded or n.y < 0.25:
+		return
+	var push := fetch(to, player.state.velocity, _thrown)
+	push.y = -(push.x * n.x + push.z * n.z) / n.y
+	player.add_external_accel(push.limit_length(FETCH_ACCEL))
+
+
+# Whether the ball was thrown in the step that turned `was` into `v`, and did not just hit something.
+static func is_throw(was: Vector3, v: Vector3) -> bool:
+	var jolt := v - was
+	return jolt.length() > JOLT_MPS and v.dot(jolt) > -BOUNCE * was.dot(jolt)
+
+
+# The push on a ball that rolls at `v` and has `to` ahead of it as its goal. It never slows a ball that was thrown or is
+# faster than the water: it only turns it, and lets it roll if it goes the other way.
+static func fetch(to: Vector3, v: Vector3, thrown: bool) -> Vector3:
+	var flat := Vector3(v.x, 0.0, v.z)
+	var speed := flat.length()
+	var way := Vector3(to.x, 0.0, to.z)
+	var runs := minf(1.0, way.length() / EASE_M) * FETCH_MPS
+	way = way.normalized()
+	var away := flat.dot(way) < 0.0
+	if speed < LETS_ROLL_MPS or away and not thrown and speed <= FETCH_MPS:
+		return (way * runs - flat).limit_length(FETCH_ACCEL)
+	if away:
+		return Vector3.ZERO
+	var on := flat / speed
+	var drift := way * maxf(runs, speed) - flat
+	var turn := drift
+	if thrown:
+		turn = ((Vector3(to.x, 0.0, to.z) * TURN_PULL).limit_length(TURN_MPS) - flat).limit_length(TURN_ACCEL)
+	return (turn.slide(on) + on * maxf(0.0, drift.dot(on))).limit_length(FETCH_ACCEL)
 
 
 func current(p: Vector3, v: Vector3, gravity: float) -> Vector3:

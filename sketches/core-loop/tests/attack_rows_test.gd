@@ -7,7 +7,9 @@
 # ROWS hash 2004200126 -> 3928251352; overflow_cashed has a sound of its own; every older row as it was.
 # ROWS hash 3928251352 -> 1997578310; one new row, machine_thrown; every older row as it was.
 # ROWS hash 1997578310 -> 334390783; new rows for the park table: a shot, its phase, the end of a chain; every older row as it was.
-# ROWS hash 2364756559 -> 1315979718; one new row, sidings_laid; every older row as it was.
+# ROWS hash 334390783 -> 3837578064; one new row, part_surplus; every older row as it was.
+# ROWS hash 3837578064 -> 1162706298; one new row, table_move; every older row as it was.
+# ROWS hash 1162706298 -> 3930617505; two new rows, sidings_laid and bells_hung; every older row as it was.
 # PLANT --plant-unused-warden -> [voices by reference]
 extends SceneTree
 # guards: src/presentation/arena_waking_machine.gd warm_models
@@ -43,7 +45,7 @@ const DOC := "res://design-v3/research/attack-reads/ATTACK-READS.md"
 const THREAT_ROWS_HASH := 3044848514
 const FIELDS_HASH := 4081964357
 # ROWS again for the crews and the bells of a stage (crews_laid, bells_hung).
-const ROWS_HASH := 1315979718
+const ROWS_HASH := 3930617505
 # E04 is the one enemy row whose committed lane differs from its roster row's telegraph
 # (the roster names the miniboss's leap, INSTANT).
 const ROSTER_TELEGRAPH_EXEMPT := ["E04"]

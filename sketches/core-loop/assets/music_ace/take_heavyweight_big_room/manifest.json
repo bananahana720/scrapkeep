@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "master.wav",
-   "source": "/home/andrew/scratch/w17/qp/remake/workB/cands/take-heavyweight-big-room/s6303/master.wav",
-   "stretched": "/home/andrew/scratch/w17/qp/remake/workB/pack/stretched/take_heavyweight_big_room.wav",
+   "source": "local/scratch/w17/qp/remake/workB/cands/take-heavyweight-big-room/s6303/master.wav",
+   "stretched": "local/scratch/w17/qp/remake/workB/pack/stretched/take_heavyweight_big_room.wav",
    "bpm_before": 132,
    "bpm_after": 132,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_heavyweight_big_room/drums.wav",
+     "path": "local/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_heavyweight_big_room/drums.wav",
      "sha256": "ec0d66320e1a7531065e1e5d45da3f402b38a84de2200a94a0dcdd2089b0496e"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_heavyweight_big_room/bass.wav",
+     "path": "local/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_heavyweight_big_room/bass.wav",
      "sha256": "0c449eee2ef382b9e937dc59f76a1eb213f03df0d10b5dc28d7bc41d8dd09e08"
     },
     "other": {
-     "path": "/home/andrew/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_heavyweight_big_room/other.wav",
+     "path": "local/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_heavyweight_big_room/other.wav",
      "sha256": "4fc806b1727715e00e5665b91a516cfc7792ee582e259137336755a677b0c028"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_heavyweight_big_room/vocals.wav",
+     "path": "local/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_heavyweight_big_room/vocals.wav",
      "sha256": "f2855f0fbbdb8165e9aab80df93f3537826b33d2f0866429cb9ddf1a27541279"
     }
    },

@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-course-drumline-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-course-drumline-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_course_drumline.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-course-drumline-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_course_drumline.wav",
    "bpm_before": 171.41,
    "bpm_after": 171.41,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_course_drumline/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_course_drumline/drums.wav",
      "sha256": "a647ba5bccc5a0c8c46b33e6b86767926784de1a637eb3034b0bd825635486e9"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_course_drumline/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_course_drumline/bass.wav",
      "sha256": "d99fd555e5e25aa0553d2ab4fc1ea7816a9c06ce81cb8f793b0c7ed474f2f09b"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_course_drumline/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_course_drumline/other.wav",
      "sha256": "564d580fc72748a264ebfa97d632a7fb974a132ade4fbea26ffe706bf543be7d"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_course_drumline/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_course_drumline/vocals.wav",
      "sha256": "0b8768ea593e1f099415b0f29c1287f81fca740bd284d63002771ae963b70e03"
     }
    },

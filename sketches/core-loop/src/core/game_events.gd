@@ -21,6 +21,9 @@ signal part_gained(part_id: String, source: String)
 # Set while part_gained is told of a part still flying to the ball: what shows or sounds at the ball waits this long
 # (SignalWire.listen_part_shown). The part itself works at once.
 var part_on_its_way_s := 0.0
+# One more than the part can hold: it went for cogs instead.
+@warning_ignore("unused_signal")
+signal part_surplus(part_id: String, cogs: int)
 signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
 # A hunted pair (build/hunts.gd): one half is held, its guard is behind, both halves are held.
@@ -94,6 +97,9 @@ signal table_shot(id: String, at: Vector3, mult: int)
 signal table_phase(phase: String)
 @warning_ignore("unused_signal")
 signal table_chain_ended(mult: int, pay: float)
+# The ball made a move of this kind and the chain has so many steps, or "" when a poor landing or a hit took its moves.
+@warning_ignore("unused_signal")
+signal table_move(kind: String, steps: int)
 signal pressure_changed(pressure: float)
 signal threat_rose(tier: int)
 

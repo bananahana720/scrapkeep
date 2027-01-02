@@ -1,19 +1,16 @@
 extends SceneTree
 
-# PLANT --plant-slippery -> [stokers at work: nothing slides that stands on the ground]
+# PLANT --plant-slippery -> [sweepers at work: nothing slides that stands on the ground]
 # PLANT --plant-stiff -> [sweepers at work: both hands of all three are on the brush]
 
 const T := preload("res://tests/support/t.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 const GreatPath := preload("res://src/world/great_path.gd")
-const HeatWorks := preload("res://src/world/heat_works.gd")
-const Stokers := preload("res://src/world/stokers.gd")
-const StokerView := preload("res://src/presentation/stoker_view.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
 const SweeperView := preload("res://src/presentation/sweeper_view.gd")
 
-# How the two crews of the kilns move, measured on what is drawn, picture by picture: what stands on the ground stays where it
-# is, no limb jumps or comes off, both hands are on the brush or the shovel, and a throw is seen before it comes.
+# How the brush crew of the kilns moves, measured on what is drawn, picture by picture: what stands on the ground stays where
+# it is, no limb jumps or comes off, and both hands are on the brush. The cart crew has no legs (stoker-models.test.mjs).
 
 const DT := 1.0 / 60.0
 # As near to the ground as this in two pictures running, it stands.
@@ -28,8 +25,6 @@ const HOLDS_M := 0.22
 const LIMBS := [["Thigh", "Shin"], ["Shin", "Foot"], ["Upper", "Fore"], ["Fore", "Hand"]]
 # So far from the end of the shin the middle of a boot is, and from the end of the forearm the middle of a hand.
 const LAST_M := {"Foot": 0.24, "Hand": 0.20}
-# Seconds a load burns in their hands before it flies.
-const SEEN_S := 0.55
 
 
 class Rows:
@@ -87,7 +82,6 @@ class Body:
 	var pieces: Dictionary[String, Piece] = {}
 	var soles: Dictionary[String, PackedVector3Array] = {}
 	var was: Dictionary[String, Transform3D] = {}
-	var skips := 0
 
 
 var _t := T.new("crew_motion_test")
@@ -103,7 +97,6 @@ var _bends_back := 0
 
 func _initialize() -> void:
 	await process_frame
-	await _check_stokers()
 	await _check_sweepers()
 	quit(_t.verdict())
 
@@ -177,7 +170,7 @@ func _measure(body: Body, stands: bool) -> void:
 		if body.was.has(part):
 			var before := body.was[part]
 			var turn := before.basis.get_rotation_quaternion().angle_to(now.basis.get_rotation_quaternion())
-			if turn > _turned and part != "Load":
+			if turn > _turned:
 				_turned = turn
 				_turned_who = part
 			for corner in body.soles[part] if stands else PackedVector3Array():
@@ -215,90 +208,6 @@ func _tell(what: String) -> void:
 func _tell_joints(what: String) -> void:
 	var _snaps := _t.check(what + ": nothing jumps from one picture to the next", _turned < TURNS_RAD, "%.2f rad, %s" % [_turned, _turned_who])
 	var _whole := _t.check(what + ": every limb hangs together", _apart < APART_M and _bends_back == 0, "%.3f m apart, %d knees the wrong way" % [_apart, _bends_back])
-
-
-# --- the cart crew ---
-
-func _check_stokers() -> void:
-	var works := HeatWorks.new()
-	root.add_child(works)
-	works.setup(_ball, [])
-	works.set_physics_process(false)
-	var crew := Stokers.new()
-	root.add_child(crew)
-	crew.setup(_ball, works, CrewDefs.crew_at("top_yard"), _flat, Vector3(0, 0, -60), Vector3(0, 0, 60), 3)
-	var view := StokerView.new()
-	view.show_crew(crew, func(_at: Vector3, _db: float, _pitch: float, _sound: String) -> void: pass, 3)
-	view.set_process(false)
-	var folk := _bodies(view, "Stoker")
-	var _all := _t.eq("every stoker is drawn", folk.size(), crew.folk.size())
-	for i in 3:
-		await process_frame
-	_begin()
-	for i in 900:
-		_step_stokers(crew, view, folk)
-	_tell("stokers at work")
-
-	# A ball goes round them, so that they throw.
-	_begin()
-	var lit := PackedFloat32Array()
-	var _sized := lit.resize(folk.size())
-	var seen := PackedFloat32Array()
-	var _thrown := crew.thrown.connect(func(who: int, _at: Vector3, _to: Vector3, _s: float) -> void: var _one := seen.append(lit[who]))
-	var _threw := {"held": 0, "counted": 0}
-	for i in 1500:
-		var a := i * DT * 0.8
-		_ball.at = crew.cart_at + Vector3(17.0 * cos(a), 1.0, 17.0 * sin(a))
-		_ball.state.velocity = Vector3(-14.0 * sin(a), 0.0, 14.0 * cos(a))
-		_step_stokers(crew, view, folk)
-		for k in folk.size():
-			var coal: Piece = folk[k].pieces.get("Load")
-			lit[k] = lit[k] + DT if coal != null and coal.shown() else 0.0
-		_count_grips(folk[crew.row.shovel.who], _threw)
-	_tell("stokers who throw")
-	var least := INF
-	for one in seen:
-		least = minf(least, one)
-	var _r1 := _t.check("a throw is seen before it comes", seen.size() > 2 and least > SEEN_S, "%d throws, a load burnt %.2f s at least" % [seen.size(), least])
-	var _r2 := _t.check("both hands are on the shovel all the time", _threw.counted > 0 and _threw.held == _threw.counted, "%d of %d pictures" % [_threw.held, _threw.counted])
-
-	# One of them is run into. It flies, rolls and gets up again.
-	_begin()
-	_ball.at = crew.folk[3].at + Vector3(5.5, 1.0, 0.9)
-	_ball.state.velocity = Vector3(-22, 0, 0)
-	var fell := false
-	for i in 300:
-		_ball.at += _ball.state.velocity * DT
-		_step_stokers(crew, view, folk)
-		fell = fell or crew.folk[3].down > 0.0
-	var _r3 := _t.check("somebody is knocked over", fell)
-	_tell_joints("stokers who are struck")
-	crew.queue_free()
-	works.queue_free()
-	await process_frame
-
-
-func _step_stokers(crew: Stokers, view: StokerView, folk: Array[Body]) -> void:
-	crew.step(DT)
-	view._process(DT)
-	if T.plant_active("--plant-slippery"):
-		view.position.x += 0.05
-	for i in folk.size():
-		# Whoever lies on the ground rolls.
-		folk[i].skips = 20 if crew.folk[i].down > 0.0 else maxi(0, folk[i].skips - 1)
-		_measure(folk[i], folk[i].skips == 0)
-
-
-func _count_grips(body: Body, into: Dictionary) -> void:
-	into.counted += 1
-	var shovel: Piece = body.pieces.get("Shovel")
-	if shovel == null or not (body.pieces.has("HandL") and body.pieces.has("HandR")):
-		return
-	var on := 0
-	for hand: String in ["HandL", "HandR"]:
-		var at := shovel.now().affine_inverse() * body.pieces[hand].now().origin
-		on += int(Vector2(at.x, at.y).length() < 0.05 and at.z < 0.05 and at.z > -1.0)
-	into.held += int(on == 2)
 
 
 # --- the brush crew ---
@@ -351,6 +260,8 @@ func _check_sweepers() -> void:
 func _step_sweepers(crew: Sweepers, view: SweeperView, folk: Array[Body], clock: float) -> void:
 	crew.step(DT, clock)
 	view._process(DT)
+	if T.plant_active("--plant-slippery"):
+		view.position.x += 0.05
 	for body in folk:
 		_measure(body, true)
 

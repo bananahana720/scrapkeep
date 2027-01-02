@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // quirk: tells whether GitHub's gate is green for exactly this commit. `npm run ci:state -- <pull request or full SHA>`, HEAD without one.
+// quirk: a red part is told in the words it wrote for GitHub (scripts/lib/say-red.mjs), also while the rest still runs.
 // quirk: exit 0: green. 1: red, running, or never started. 2: GitHub did not answer.
 
 import { spawnSync } from "node:child_process";
@@ -7,6 +8,7 @@ import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 
 const REPO = "bananahana720/scrapkeep";
 const GATE = "CI gate";
+export const FULL_RUNS = "Play stopped tests to their end";
 const FINE = new Set(["success", "skipped", "neutral"]);
 
 // quirk: only a pull request's run plays the affected game tests; the gate of a bare push is green without them, and a
@@ -21,8 +23,14 @@ export function judgeRuns(runs) {
   const looked = [pull, newest.get("push")].filter(Boolean);
   const jobs = looked.flatMap((run) => run.jobs);
   const ended = jobs.filter((job) => job.status === "completed");
-  const red = ended.filter((job) => !FINE.has(job.conclusion)).map((job) => job.name);
-  if (red.length) return { state: "red", names: red };
+  const red = ended.filter((job) => !FINE.has(job.conclusion));
+  if (red.length)
+    return {
+      state: "red",
+      names: red.map((job) => job.name),
+      red: red.filter((job) => job.conclusion === "failure").map(({ id, name }) => ({ id, name })),
+      isOpen: red.some((job) => job.failedSteps?.includes(FULL_RUNS)),
+    };
   const open = jobs.filter((job) => job.status !== "completed").map((job) => job.name);
   if (open.length || looked.some((run) => run.status !== "completed"))
     return { state: "running", names: open };
@@ -30,7 +38,7 @@ export function judgeRuns(runs) {
   return { state: gate?.conclusion === "success" ? "green" : "missing", names: [] };
 }
 
-export function saySha(sha, { state, names }) {
+export function saySha(sha, { state, names, isOpen }) {
   const list = names.length ? ` (${[...new Set(names)].slice(0, 6).join(", ")})` : "";
   const words = {
     green: "the gate is green",
@@ -39,7 +47,10 @@ export function saySha(sha, { state, names }) {
     missing:
       "no pull request ran the game tests on it: a draft or a conflict with the trunk starts none",
   };
-  return `ci:state: ${sha.slice(0, 10)}: ${words[state]}`;
+  const open = isOpen
+    ? `. A test that was stopped for time did not pass its full run either (step "${FULL_RUNS}"): a fault may hide there`
+    : "";
+  return `ci:state: ${sha.slice(0, 10)}: ${words[state]}${open}`;
 }
 
 function askGitHub(route, filter, { spawn = spawnSync } = {}) {
@@ -68,10 +79,23 @@ export function readRuns(sha, options) {
     ...run,
     jobs: readAll(
       `repos/${REPO}/actions/runs/${run.id}/jobs?`,
-      "[.jobs[] | {name, status, conclusion}]",
+      '[.jobs[] | {id, name, status, conclusion, failedSteps: [.steps[]? | select(.conclusion == "failure") | .name]}]',
       options,
     ),
   }));
+}
+
+export function sayReds(red, options) {
+  return red.flatMap(({ id, name }) => {
+    const said = JSON.parse(
+      askGitHub(
+        `repos/${REPO}/check-runs/${id}/annotations?per_page=50`,
+        '[.[] | select(.annotation_level == "failure" and .title != "") | .title + ": " + .message]',
+        options,
+      ),
+    );
+    return said.map((text) => `  ${name}: ${text}`);
+  });
 }
 
 function shaOf(word) {
@@ -95,6 +119,7 @@ if (isMain(import.meta.url)) {
     const found = judgeRuns(readRuns(sha));
     console.log(saySha(sha, found));
     process.exitCode = exitOf(found);
+    for (const line of sayReds(found.red ?? [])) console.log(line);
   } catch (error) {
     console.error(`ci:state: ${error.message}`);
     process.exitCode = 2;

@@ -48,6 +48,12 @@ const WAKE_CLOSE_MOST := 9.0
 const WAKE_FROM := 6.0
 # And nobody it has thrown, until it is so far away: after the one push the ball is theirs.
 const WAKE_AGAIN_M := 70.0
+# Its shadow runs this many seconds before it, long drawn and round in front, made of patches one behind the other.
+const SHADOW_S := 2.8
+const SHADOW_PATCHES := 10
+const SHADOW_WIDE_M := 25.0
+const SHADOW_HIGH_M := 16.0
+const CAUSE := "great_ball"
 
 var path := GreatPath.new()
 var clock := 0.0
@@ -79,6 +85,7 @@ func put(ball_ref: Object, start_s := 0.0) -> void:
 	_gone = now.gone
 	_body = GreatBody.new()
 	add_child(_body)
+	add_to_group("world_telegraphs")
 	_place()
 
 
@@ -88,6 +95,42 @@ func body() -> GreatBody:
 
 func centre() -> Vector3:
 	return _body.global_position
+
+
+# Where it will be, its "at", "way" and "speed", at even steps up to SHADOW_S from now.
+func soon() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in SHADOW_PATCHES:
+		out.append(path.where(clock + SHADOW_S * (i + 1.0) / SHADOW_PATCHES))
+	return out
+
+
+# A warning is under way only for a spot in its shadow, and none while it stands.
+func telegraphs(spot: Vector3) -> Array:
+	return warns(self, to_local(spot), soon()) if pace > 0.0 else []
+
+
+static func warns(stone: Node3D, spot: Vector3, ahead: Array[Dictionary]) -> Array:
+	return [{"id": stone.get_instance_id(), "cause": CAUSE, "covers": true}] if in_shadow(spot, ahead) else []
+
+
+# Whether `spot` is in the shadow before a stone that comes fast enough to throw. `ahead` as soon() gives it.
+static func in_shadow(spot: Vector3, ahead: Array[Dictionary]) -> bool:
+	for i in ahead.size():
+		var off: Vector3 = shadow_lies(ahead[i]).affine_inverse() * spot
+		if ahead[i].speed > THROW_FROM and AABB(shadow_size(i, ahead[i].speed) * -0.5, shadow_size(i, ahead[i].speed)).has_point(off):
+			return true
+	return false
+
+
+static func shadow_lies(there: Dictionary) -> Transform3D:
+	var along := Vector3(there.way.x, 0.0, there.way.z).normalized()
+	return Transform3D(Basis(along.cross(Vector3.UP), Vector3.UP, -along), there.at)
+
+
+static func shadow_size(patch: int, speed: float) -> Vector3:
+	var far := (patch + 1.0) / SHADOW_PATCHES
+	return Vector3(SHADOW_WIDE_M * sqrt(maxf(0.06, 1.0 - far * far)), SHADOW_HIGH_M, maxf(speed * SHADOW_S / SHADOW_PATCHES * 2.0, 4.0))
 
 
 # How far it is turned past the middle of its flat side, -PI to PI.

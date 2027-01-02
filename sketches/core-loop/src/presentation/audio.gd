@@ -4028,13 +4028,18 @@ func _warn_threat(node) -> void:
 		sounded = play(kind, db, 1.0, "SFX", row["sound"], main_prio)
 	var hum_handle: Variant = voice["handle"] if sounded and not voice.get("handle", {}).is_empty() else null
 	if _live_sfx_voices() < 12:
+		var added: Array[Dictionary] = []
 		for layer in [threat.get("owner_voice"), threat.get("mechanic_tag")]:
 			# In a fight one warning is one sound; only a layer that warns of something itself stays.
 			if layer is String and layer != "" and (layer in DANGER_SOUNDS or not _in_fight()):
 				if has_pos:
-					play_at(kind, at_pos, base_db, 1.0, "SFX", layer, layer_prio)
+					if play_at(kind, at_pos, base_db, 1.0, "SFX", layer, layer_prio) and not _last_spatial_handle.is_empty():
+						added.append(_last_spatial_handle.duplicate())
 				else:
 					play(kind, db, 1.0, "SFX", layer, layer_prio)
+		if not added.is_empty() and threat.has_method("seconds_until_hit"):
+			@warning_ignore("return_value_discarded")
+			threat.tree_exiting.connect(_hush_layers.bind(threat, added, clock), CONNECT_ONE_SHOT)
 	if main_prio >= 2 and fight_mix().has("event_duck"):
 		engine.duck.callv(fight_mix()["event_duck"])
 	if holds:
@@ -4046,6 +4051,16 @@ func _warn_threat(node) -> void:
 				lane_hums[threat.get_instance_id()] = voices.back() if not voices.is_empty() else -1
 		threat.went_live.connect(_release_threat.bind(threat, kind), CONNECT_ONE_SHOT)
 		threat.tree_exiting.connect(_end_hum.bind(threat.get_instance_id()), CONNECT_ONE_SHOT)
+
+
+# What a machine adds to the warning of its mark goes with a mark that is called off, like the warning itself.
+func _hush_layers(threat: Node, added: Array[Dictionary], heard: float) -> void:
+	@warning_ignore("unsafe_method_access")
+	if threat.seconds_until_hit(clock - heard) <= WarningQueue.CALLED_OFF_S:
+		return
+	for handle in added:
+		if _spatial_voice(handle) != null:
+			_stop_held_voice(handle, CALLED_OFF_S)
 
 
 # The named warning of an attack, heard from its attacker. `tele` is its mark on the floor, when it has one: the general
@@ -4396,6 +4411,7 @@ func _connect_all(events) -> void:
 	var bus: GameEvents = events
 	var _table := bus.table_shot.connect(_on_table_shot)
 	_table = bus.table_phase.connect(_on_table_phase)
+	_table = bus.table_move.connect(_on_table_move)
 	_table = bus.table_chain_ended.connect(_on_table_chain_ended)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
@@ -8171,6 +8187,12 @@ func cannon_family(family: String, onbeat := false, kind := "cannon_live") -> vo
 # One note more of the phrase for every shot of a park's table in one chain, the whole phrase at its top.
 func _on_table_shot(_id: String, _at: Vector3, mult: int) -> void:
 	cannon_line(mult)
+
+
+# A move of the ball climbs the same phrase as a shot. Losing the moves falls silent.
+func _on_table_move(kind: String, steps: int) -> void:
+	if kind != "":
+		cannon_line(steps)
 
 
 # The mode answers with the whole phrase on the next beat, its peak with the same an octave up.
