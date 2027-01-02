@@ -20,6 +20,7 @@ const WARM_LIMIT_S := 300.0
 const MENU_LIMIT_S := 60.0
 const PRESS_GAP_S := 0.5
 const ROCKET_FRAMES := 8
+const SETTLE_FRAMES := 30
 const PARK_FRAMES := 60
 
 var game: Node
@@ -95,17 +96,21 @@ func _route() -> void:
 				return
 			await get_tree().process_frame
 		print("CROSSING_WARM n=%d" % _frames)
-		await _draw_frames(30)
+		await _draw_frames(SETTLE_FRAMES)
 	var rack = game.build.active_rack()
 	while rack.active_id == "":
 		await get_tree().process_frame
 	rack.rack(ActiveDefs.STARTER)
 	var before := _seen
-	print("CROSSING_ROCKET fired=%s" % rack.press())
+	print("CROSSING_ROCKET refused='%s'" % rack.press())
 	while rack.winding > 0.0:
 		await get_tree().process_frame
 	await _draw_frames(ROCKET_FRAMES)
 	var rocket := _seen - before
+	# A player rides on with the weight that the beaten Warden gave. Coming only at the entry, it changes the ball, and
+	# everything that was built ahead in flight is thrown away.
+	game.run.lift_weight(game.ctx.spawner.weight_after_warden(game.run.stage))
+	await _draw_frames(SETTLE_FRAMES)
 	before = _seen
 	game.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 		if stage == 2 and not _entered:
