@@ -581,7 +581,12 @@ func _sample() -> void:
 		await physics_frame
 		await process_frame
 		cost.report.standing = _standing()
-		await cost.take_apart()
+		if spec.get("looks", false):
+			await cost.compare()
+			if spec.get("films", false):
+				await cost.films(output.get_base_dir())
+		else:
+			await cost.take_apart()
 	var file := FileAccess.open(output, FileAccess.WRITE)
 	if file == null:
 		_fail("cannot write " + output)
