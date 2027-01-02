@@ -67,7 +67,7 @@ const HOME_NAME = /(?<!\w)-(?:home|Users)-([A-Za-z][A-Za-z0-9]*)-/g;
 // Every tracked text file, as it stands: a diff only shows what is new.
 export function homesInTree(root) {
   const ran = gitRun(
-    ["grep", "-I", "-n", "-E", "([/\\\\-]|%2F)(home|Users)([/\\\\-]|%2F)+[A-Za-z]"],
+    ["grep", "-I", "-n", "-E", "([/\\\\-]|%2[Ff])(home|Users)([/\\\\-]|%2[Ff])+[A-Za-z]"],
     {
       cwd: root,
       maxBuffer: 1 << 29,

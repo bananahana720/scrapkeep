@@ -48,7 +48,7 @@ test("a home folder is found in any text file, in each way of writing it, and a 
     writeFileSync(path.join(root, "d.mjs"), `/${home("zorble", "\\/")}/.test(name);\n`);
     writeFileSync(
       path.join(root, "e.txt"),
-      "C:\\Users\\zorble\\take.wav\n%2Fhome%2Fzorble%2Ftake.wav\n",
+      `C:${home("zorble", "\\")}\n${home("zorble", "%2f")}\n`,
     );
     gitExec(["add", "."], { cwd: root });
     assert.deepEqual(homesInTree(root), ["a.json:2", "b.sh:1", "d.mjs:1", "e.txt:1", "e.txt:2"]);
