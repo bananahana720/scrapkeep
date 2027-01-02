@@ -34,6 +34,8 @@ const BEAT_HITS := 2.5
 const LIFT_MPS := 2.0
 const ASIDE_MPS := 14.0
 const ASIDE_AHEAD := 0.6
+# For as long as this a fast ball that is about to pass it rolls through it.
+const ASIDE_S := 0.5
 # A wreck stays this many seconds in the air once it is thrown.
 const FLIES_S := 1.1
 # It goes for the machine nearest the line of sight, if one stands within this angle of it, or straight on.
@@ -134,6 +136,8 @@ var looks: Callable
 var player: PlayerBall
 var ringing: Ring
 var _flying := {}
+# Machines that fall beside the ball's way, by id, and until when the ball rolls through each.
+var _aside := {}
 # The thrown wrecks that still fly.
 var sent: Array[Dictionary] = []
 var _clock := 0.0
@@ -161,6 +165,7 @@ func flown(delta: float) -> Array[PackedVector3Array]:
 
 func clear() -> void:
 	_let_go()
+	_past_aside(true)
 	_thrown_at = -INF
 	_flying.clear()
 	# Combat moves no wreck now, so none may hang in the air.
@@ -223,7 +228,10 @@ func _let_go() -> void:
 	if ringing == null:
 		return
 	if ringing.held:
-		_set_down(ringing)
+		if is_instance_valid(ringing.enemy):
+			ringing.enemy.clear_field_velocity()
+			_aside[ringing.id] = _clock + ASIDE_S
+			player.roll_past(ringing.enemy)
 		_make_way(ringing)
 	if is_instance_valid(ringing.enemy):
 		ringing.enemy.keeps_body = false
@@ -236,6 +244,7 @@ func _let_go() -> void:
 
 func step(delta: float) -> void:
 	_clock += delta
+	_past_aside()
 	if not sent.is_empty():
 		sent = sent.filter(func(hulk: Dictionary) -> bool: return hulk.has("whole"))
 	for id: int in _flying.keys():
@@ -290,6 +299,15 @@ func _make_way(held: Ring) -> void:
 	held.enemy.redirect_knock((side if off.dot(side) >= 0.0 else -side) + rolls * ASIDE_AHEAD, ASIDE_MPS, LIFT_MPS)
 
 
+# What fell aside is solid again once the ball is past it.
+func _past_aside(all := false) -> void:
+	for id: int in _aside.keys():
+		var enemy := instance_from_id(id) as EnemyBase if is_instance_id_valid(id) else null
+		if all or enemy == null or _clock >= _aside[id] or not _before(enemy.global_position):
+			var _gone: bool = _aside.erase(id)
+			player.put_down(enemy)
+
+
 func _set_down(held: Ring) -> void:
 	if is_instance_valid(held.enemy):
 		held.enemy.clear_field_velocity()
@@ -303,6 +321,7 @@ func _ride_alive(delta: float, sight: Vector3) -> void:
 		if enemy.knocked_speed() > player.state.velocity.length() or enemy.is_big_body() or not _ahead():
 			return
 		ringing.held = true
+		var _rides_again: bool = _aside.erase(ringing.id)
 		enemy.end_throw()
 		# What it was about to do is off.
 		enemy.knockdown(ringing.left, Vector3.UP, 0.01)
