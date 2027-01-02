@@ -1,0 +1,237 @@
+# smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
+# guards: src/world/table_rules.gd bank
+# guards: src/world/table_rules.gd banks
+# guards: src/world/table_rules.gd lose
+# guards: src/world/park_table.gd _bank
+# guards: src/world/park_table.gd _on_blow
+# guards: src/world/park_table.gd _show_cog
+extends SceneTree
+
+# Bank it or risk it in the chain of a park's table (docs/DESIGN.md, "The park as a table"). The rules alone: a made shot
+# banks the pot and the chain starts again with one step, the mode or peak and the moves stay, a small pot can't be
+# banked, a blow takes pot and waits. In the park: only a fast ball banks, a thrown machine does not, a blow that hurts
+# takes the pot, one that armour stops takes nothing, and cogs hang over the made shots only while there is a pot to bank.
+# Evidence limit: whether a player sees the cogs and weighs them is for a drawn run and a player.
+
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const ParkTable := preload("res://src/world/park_table.gd")
+const RunState := preload("res://src/core/run_state.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+const T := preload("res://tests/support/t.gd")
+const TableRules := preload("res://src/world/table_rules.gd")
+
+const STAGE := 1
+const FAST := 30.0
+const SLOW := 14.0
+
+var t := T.new("table_bank_test")
+var g: Game
+# Every chain end or bank the game told: [steps reached, pay, cogs there were right then].
+var told: Array = []
+# What got past armour of every blow.
+var blows: Array[float] = []
+var _ok := true
+
+
+func _initialize() -> void:
+	SimClock.ticks = true
+	_run.call_deferred()
+
+
+func _run() -> void:
+	seed(5)
+	_rules()
+	await _in_park()
+	quit(t.verdict())
+
+
+func _rules() -> void:
+	var r := TableRules.new(["a", "b", "c", "d", "e"])
+	_ok = r.shoot("a")
+	r.wreck(10.0)
+	_ok = t.check("a small pot can't be banked", r.pot > 0.0 and not r.banks("a") and r.bank("a") == 0.0)
+	_ok = t.check("and stays as it was", is_equal_approx(r.pot, TableRules.SHOT_PAY) and r.mult == 1 and r.chain == ["a"])
+	r.pot = TableRules.BANK_LEAST - 0.01
+	_ok = t.check("just under the least is still too small", not r.banks("a"))
+	_ok = r.shoot("b")
+	r.pot = TableRules.BANK_LEAST * 2.0 - 0.01
+	_ok = t.check("two steps ask for twice as much", not r.banks("a"))
+	r.lose()
+	r.end()
+	_ok = r.shoot("a")
+	r.pot = TableRules.BANK_LEAST
+	_ok = t.check("the least can be banked", r.banks("a"))
+	_ok = r.shoot("b") and r.shoot("c") and r.move("air")
+	r.wreck(40.0)
+	_ok = t.check("only a made shot banks", r.banks("b") and not r.banks("d") and r.bank("d") == 0.0)
+	var owed := r.pot
+	var phase_left := r.phase_left_s
+	var wrecks := r.wrecks
+	r.left_s = 2.0
+	var paid := r.bank("b")
+	_ok = t.check("a made shot banks the whole pot", owed > TableRules.BANK_LEAST and is_equal_approx(paid, owed) and r.pot == 0.0, "%s of %s" % [paid, owed])
+	_ok = t.check("the chain starts again from there with one step", r.mult == 1 and r.chain == ["b"] and r.lit("a") and r.lit("c") and not r.lit("b"))
+	_ok = t.check("with its whole time", is_equal_approx(r.left_s, TableRules.LINK_S))
+	_ok = t.check("the mode runs on as it was", r.phase == TableRules.MODE and r.phase_left_s == phase_left and r.wrecks == wrecks and r.closed_by == "c")
+	_ok = t.check("the moves stay", r.moves == ["air"] and r.steps() == 2)
+	_ok = t.check("the same pot is not paid twice", r.bank("b") == 0.0)
+	r.wreck(40.0)
+	_ok = t.check("the next machine fills the pot by the steps left", is_equal_approx(r.pot, 40.0 * TableRules.STEP_PAY), str(r.pot))
+
+	for _i in TableRules.PEAK_WRECKS:
+		r.wreck(10.0)
+	phase_left = r.phase_left_s
+	_ok = t.check("a bank leaves the peak too", r.phase == TableRules.PEAK and r.bank("b") > 0.0 and r.phase == TableRules.PEAK and r.phase_left_s == phase_left)
+
+	r.wreck(40.0)
+	_ok = r.shoot("d")
+	var at_risk := r.pot + r.waits
+	var steps := r.steps()
+	var chain := r.chain.duplicate()
+	_ok = t.check("there is a pot and a wait to lose", r.pot > 0.0 and r.waits > 0.0)
+	var lost := r.lose()
+	_ok = t.check("a blow takes pot and waits", is_equal_approx(lost, at_risk) and r.pot == 0.0 and r.waits == 0.0, "%s of %s" % [lost, at_risk])
+	_ok = t.check("and leaves steps, shots, moves and phase", r.steps() == steps and r.chain == chain and r.moves == ["air"] and r.phase == TableRules.PEAK)
+	_ok = t.check("nothing is left to bank or to pay", not r.banks("b") and r.end() == 0.0)
+
+
+func _in_park() -> void:
+	g = Game.new()
+	g.test_mode = true
+	g.table = "park"
+	root.add_child(g)
+	g.ctx.calm = true
+	g.player.source = Intent.Scripted.new()
+	var _a: Variant = g.flow.call(&"press_start")
+	_a = g.flow.call(&"choose_class", 0)
+	await physics_frame
+	var _in: Variant = g.flow.call(&"enter_stage", STAGE, Vector3.ZERO, true)
+	for _i in 5:
+		await physics_frame
+	var table := _table()
+	if not t.check("the park has a table", table != null):
+		g.free()
+		return
+	var _e: Variant = g.events.table_chain_ended.connect(func(reached: int, pay: float) -> void: told.append([reached, pay, _cogs_had()]))
+	var _b: Variant = g.events.player_blow.connect(func(blow: Dictionary) -> void: blows.append(float(blow.lost)))
+	var shot := table.shots()[3]
+	var other := table.shots()[4]
+	var rules := table.rules
+
+	await _roll(shot.at, FAST)
+	_ok = t.check("a fast ball makes the shot", rules.chain == [shot.id], str(rules.chain))
+	rules.wreck(10.0)
+	await _wait(30)
+	_ok = t.check("no cog hangs over a pot too small to bank", rules.pot > 0.0 and _hanging(table).is_empty(), str(_hanging(table)))
+	await _roll(shot.at, FAST)
+	_ok = t.check("nor does a pass bank it", told.is_empty() and rules.mult == 1 and rules.pot > 0.0, str(told))
+
+	_ok = rules.shoot(other.id)
+	rules.wreck(20.0)
+	await _wait(30)
+	var pot := rules.pot
+	_ok = t.check("a cog hangs over the made shots and no other", pot >= TableRules.BANK_LEAST and _hanging(table) == [shot.id, other.id], "%s with a pot of %s" % [_hanging(table), pot])
+	await _roll(shot.at, SLOW, ParkTable.REACH_M + 1.0)
+	var cream := shot.cog.material_override
+	rules.pot = TableRules.BANK_LEAST * 1.5
+	await _wait(2)
+	_ok = t.check("too little for two steps hangs there in another metal", _hanging(table).size() == 2 and shot.cog.material_override != cream)
+	rules.pot = pot
+	_ok = t.check("a slow ball banks nothing", told.is_empty() and rules.pot == pot, str(told))
+	var high: Vector3 = shot.at + Vector3.UP * 3.0
+	var before := _cogs_had()
+	table.thrown(high + Vector3.LEFT * 10.0, high + Vector3.RIGHT * 10.0)
+	_ok = t.check("a thrown machine through a made shot banks nothing", told.is_empty() and rules.pot == pot and rules.mult == 2 and _cogs_had() == before, str(told))
+
+	before = _cogs_had()
+	await _roll(shot.at, FAST)
+	var due := int(round(pot * float((g.flow.call(&"stage_def") as Dictionary).get("kill_scrap", 1.0))))
+	if t.check("a fast ball through it banks, once", told.size() == 1, str(told)):
+		_ok = t.check("for the steps reached and the whole pot", told[0][0] == 2 and is_equal_approx(told[0][1], pot), "%s for %s" % [told, pot])
+		_ok = t.eq("and that many cogs come out", int(told[0][2]) - before, due)
+	_ok = t.check("the chain goes on from that shot", rules.mult == 1 and rules.chain == [shot.id] and rules.pot == 0.0)
+	await _wait(30)
+	_ok = t.check("the cogs go with the pot", _hanging(table).is_empty(), str(_hanging(table)))
+
+	# A blow that armour stops.
+	_ok = rules.shoot(other.id)
+	rules.wreck(20.0)
+	await _wait(30)
+	pot = rules.pot
+	var run: RunState = g.ctx.run
+	var armoured: bool = run.armor_mode
+	var deflect: Callable = run.deflect_hook
+	run.armor_mode = true
+	run.deflect_hook = func(_source: String) -> bool: return true
+	run.damage(5.0, "test")
+	run.armor_mode = armoured
+	run.deflect_hook = deflect
+	await _wait(30)
+	_ok = t.eq("armour stops the blow whole", blows, [0.0])
+	_ok = t.check("so it takes nothing, and the cogs hang on", rules.pot == pot and rules.mult == 2 and _hanging(table).size() == 2, "pot %s of %s, %s" % [rules.pot, pot, _hanging(table)])
+
+	# A blow that hurts.
+	_ok = rules.shoot(table.shots()[0].id)
+	var phase := rules.phase
+	var left := rules.phase_left_s
+	var chain := rules.chain.duplicate()
+	blows.clear()
+	run.damage(5.0, "test")
+	_ok = t.check("the next blow hurts", blows.size() == 1 and blows[0] > 0.0, str(blows))
+	_ok = t.check("it takes the pot and what waits", rules.pot == 0.0 and rules.waits == 0.0, "%s and %s" % [rules.pot, rules.waits])
+	_ok = t.check("and leaves the steps and the mode", rules.mult == 3 and rules.chain == chain and phase == TableRules.MODE and rules.phase == phase and rules.phase_left_s == left)
+	# The cogs take a moment to fall: a whole second is more than enough at any tick rate.
+	await _wait(Engine.physics_ticks_per_second)
+	_ok = t.check("the cogs have fallen", _hanging(table).is_empty(), str(_hanging(table)))
+	rules.wreck(20.0)
+	await _wait(30)
+	_ok = t.check("a new pot hangs them up again", _hanging(table).size() == 3, "%s with a pot of %s" % [_hanging(table), rules.pot])
+
+	# Most parks count no moves. A blow takes the pot there too.
+	ChallengeDials.set_overrides({"park.moves": 0.0})
+	_in = g.flow.call(&"enter_stage", STAGE, Vector3.ZERO, true)
+	for _i in 5:
+		await physics_frame
+	rules = _table().rules
+	_ok = rules.shoot(shot.id) and rules.shoot(other.id)
+	rules.wreck(20.0)
+	pot = rules.pot
+	run.damage(5.0, "test")
+	_ok = t.check("a blow takes the pot where no moves count", pot > 0.0 and rules.pot == 0.0, str(rules.pot))
+	g.free()
+
+
+# Rolls the ball from the left across the middle of a shot.
+func _roll(at: Vector3, mps: float, back := 13.0) -> void:
+	var from := at + Vector3.LEFT * back
+	from.y = float(g.world.get(&"terrain").call(&"height", from.x, from.z)) + 1.2
+	g.player.reset_to(from, Vector3.RIGHT * mps)
+	await _wait(50)
+
+
+func _wait(frames: int) -> void:
+	for _i in frames:
+		await physics_frame
+
+
+func _hanging(table: ParkTable) -> Array:
+	return table.shots().filter(func(s: ParkTable.Shot) -> bool: return s.cog != null and s.cog.visible).map(func(s: ParkTable.Shot) -> String: return s.id)
+
+
+# Cogs taken and cogs lying.
+func _cogs_had() -> int:
+	var field: Object = g.ctx.build.get(&"scrap")
+	var lying: Dictionary = field.get(&"_cogs")
+	var out: int = g.ctx.run.get(&"cogs")
+	for item: Variant in lying:
+		out += int(lying[item])
+	return out
+
+
+func _table() -> ParkTable:
+	for child: Node in g.world.get_children():
+		if child is ParkTable and not child.is_queued_for_deletion():
+			return child
+	return null

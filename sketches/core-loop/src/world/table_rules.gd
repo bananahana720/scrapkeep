@@ -23,6 +23,9 @@ const STEP_PAY := 0.5
 const SHOT_PAY := 0.75
 # A machine thrown through makes the shot worth so many times more, and at once: a throw reaches 24 m, a ball any distance.
 const THROWN_PAY := 2.0
+# A pot below this for each step of its shots can't be banked: a ball that crosses a made shot by chance would lose its
+# steps for little.
+const BANK_LEAST := 3.0
 # Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
 const PIECES := 2
 # A landing is good when the ball keeps this much of its level speed, and poor below the second.
@@ -76,6 +79,34 @@ func shoot(id: String, thrown := false) -> bool:
 		wrecks = 0.0
 		closed_by = id
 	return true
+
+
+# The ball went through a shot that is made: the pot is safe, and the chain starts again from there. Its moves stay.
+func bank(id: String) -> float:
+	if not banks(id):
+		return 0.0
+	var pay := pot
+	pot = 0.0
+	mult = 1
+	chain = [id]
+	left_s = LINK_S
+	return pay
+
+
+func banks(id: String) -> bool:
+	return full_enough() and id in chain
+
+
+func full_enough() -> bool:
+	return mult > 0 and pot >= BANK_LEAST * mult
+
+
+# A blow that hurts takes what is not banked yet. The shots stay, and so does a mode or peak.
+func lose() -> float:
+	var lost := pot + waits
+	pot = 0.0
+	waits = 0.0
+	return lost
 
 
 # The ball did something with skill. Moves carry and shots pay: without a shot they bring no pay, and they start no mode.
