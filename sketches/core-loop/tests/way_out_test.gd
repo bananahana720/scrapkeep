@@ -1,7 +1,7 @@
 # smoke: solo timeout=1800s fixed-fps=90
 # A new place: add its name to SHARES and its row to PLACES (stage, how it is won, the middle of its way out and which way that leads); a hall
 # whose boss falls by its own rules says won: "fight", one that ends with its last bolt says "bolt". Run it alone with
-# --place=NAME and --rate=60 or 90, look at it with --trace, ride it with other dice with --seed=N.
+# --place=NAME (all: every place) and --rate=60 or 90, look at it with --trace, ride it with other dice with --seed=N.
 extends SceneTree
 # guards: src/core/flow.gd physics_step
 # After the win every ball at the way out gets out, whatever the player does with the stick: forward, nothing, left or
@@ -14,7 +14,7 @@ extends SceneTree
 # is ridden on purpose: a card from every park won before (CARDS). And every park and hall is won twice in one game.
 # AGAIN: a red ride is ridden AGAIN times more, each from up to half a metre beside its start, and tells how many got out.
 # That never makes it green.
-# Planted: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
+# Planted, with --place=all for every place at once: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
 # own clock after the win, so there the four sticks only show that nothing holds that clock up. A hall whose gates wait
 # for a pick holds its clock while they wait, up to the boss's CHOICE_LIMIT_S: there the sticks ride that long and
 # LEAVE_S more, and a ball that took a gate during the hold must be out within LEAVE_S. The fault stops that clock.
@@ -45,7 +45,8 @@ const Shares := preload("res://tests/support/shares.gd")
 const SHARES := {
 	"way_out_test": ["dam 60", "dam 90"],
 	"way_out_flume_test": ["flume 60", "flume 90"],
-	"way_out_halls_test": ["brindle 60", "brindle 90", "waking 60", "waking 90", "mind 60", "mind 90"],
+	"way_out_halls_test": ["brindle 60", "waking 60", "mind 60"],
+	"way_out_halls_90_test": ["brindle 90", "waking 90", "mind 90"],
 	"way_out_sky_test": ["islands 60", "islands 90", "crown 60", "crown 90"],
 	"way_out_pit_test": ["pit 60"],
 	"way_out_pit_90_test": ["pit 90"],
@@ -148,11 +149,12 @@ func _run() -> void:
 		elif arg.begins_with("--plant-"):
 			planted = true
 	if only != "":
-		mine = all.filter(func(part: String) -> bool: return part.get_slice(" ", 0) == only)
+		mine = all.filter(func(part: String) -> bool: return only == "all" or part.get_slice(" ", 0) == only)
 		var _known := t.check(only + " has a row", not mine.is_empty())
+	if rate != "":
+		mine = mine.filter(func(part: String) -> bool: return part.get_slice(" ", 1) == rate)
+		var _rides := t.check("something is ridden at %s steps a second" % rate, not mine.is_empty())
 	for part: String in mine:
-		if rate != "" and part.get_slice(" ", 1) != rate:
-			continue
 		var place := part.get_slice(" ", 0)
 		var hz := int(part.get_slice(" ", 1))
 		var row: Dictionary = PLACES[place]
