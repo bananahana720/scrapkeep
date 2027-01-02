@@ -141,7 +141,7 @@ var _windups_shown := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const SURPLUS_CARD := "surplus:"
-const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
+const PILOT_IMPULSE_EVENTS := ["player_hit", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
 const CREW_HEARD_M := 55.0
 const CREW_FAINTER_M := 45.0
@@ -733,6 +733,7 @@ func wire_optional() -> void:
 			events.connect(signal_name, _dismiss_banner.unbind(argc) if argc > 0 else _dismiss_banner)
 	if not events.is_connected("flow_changed", _on_flow_changed):
 		events.connect("flow_changed", _on_flow_changed)
+	SignalWire.listen(events, "shot_fired", hero_assets.pilot_shot)
 	for signal_name in PILOT_IMPULSE_EVENTS:
 		if events.has_signal(signal_name) and not _impulse_wired.has(signal_name):
 			_impulse_wired[signal_name] = true
