@@ -157,6 +157,7 @@ static func _build_chunk_material() -> StandardMaterial3D:
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE * 3.0
 	mat.vertex_color_use_as_albedo = true
+	BodyPixels.mark(mat)
 	return mat
 
 
