@@ -1438,7 +1438,8 @@ function readTimings() {
 export function timingsFromReceipt(receipt) {
   const tests = {};
   for (const row of receipt.results ?? []) {
-    if (!row.ok) continue;
+    // quirk: beside other games a solo test takes up to twice its time.
+    if (!row.ok || row.beside) continue;
     const text = String(row.test ?? row.label ?? "");
     const match = /(?:^|res:\/\/)(tests\/[^ ]+\.gd)$/.exec(text);
     const name = match ? match[1] : /^[a-z0-9_]+$/.test(text) ? `tests/${text}.gd` : null;
@@ -2085,11 +2086,11 @@ export function idleWork(jobs, { inLane, shouldStop, run }) {
 
 // quirk: a solo test used to hold a whole machine, for 40 % of the time a batch spent on its tests. Beside other games
 // quirk: only its pass counts. Whatever else comes out is thrown away, and the test plays alone afterwards.
-// quirk: three solo tests measured on GitHub took 1.5 to 1.8 times as long beside three others, on the same work. So a
-// quirk: test that would outlast its limit alone outlasts this one too, and no slowdown hides here.
+// quirk: measured on GitHub, they took 1.5 to 2.2 times as long beside three others, on the same work. So a test that
+// quirk: would outlast its limit alone outlasts this one too. The extra time is only for a test that had company.
 export const BESIDE_LIMIT = 1.5;
 
-export function soloBeside(rows, { inLane, shouldStop, run, passed, log }) {
+export function soloBeside(rows, { inLane, shouldStop, run, passed, log, doubt = () => null }) {
   const done = new Set();
   const longestFirst = [...rows].sort((a, b) => b.ms - a.ms);
   const { work } = idleWork(longestFirst, {
@@ -2097,13 +2098,12 @@ export function soloBeside(rows, { inLane, shouldStop, run, passed, log }) {
     shouldStop,
     run: async (row) => {
       const result = await run(row);
-      if (result.ok) {
+      const why = result.ok ? doubt(row, result) : result.reason;
+      if (!why) {
         done.add(row);
-        await passed(result);
+        await passed({ ...result, beside: true });
       } else if (!result.killed)
-        log(
-          `  ${row.test} did not pass beside other games (${result.reason}); it plays alone next`,
-        );
+        log(`  ${row.test} did not pass beside other games (${why}); it plays alone next`);
     },
   });
   return { work, left: () => rows.filter((row) => !done.has(row)) };
@@ -3348,6 +3348,7 @@ async function runMain(registerCleanup) {
       signal: result.signal ?? null,
       failing: (result.checks ?? []).length,
       ms: result.ms,
+      ...(result.beside ? { beside: true } : {}),
       reason: cut ? "lane stopped" : result.reason,
       stopped: cut,
       quarantined,
@@ -3490,7 +3491,19 @@ async function runMain(registerCleanup) {
   const beside = soloBeside(options.ciGodotOnly ? lanePlan.solo : [], {
     inLane,
     shouldStop,
-    run: (row) => runGodot(sketchDir, row.test, limitFor(row.test) * BESIDE_LIMIT),
+    run: (row) =>
+      runGodot(sketchDir, row.test, limitFor(row.test) * BESIDE_LIMIT).then(keepRed("beside")),
+    // quirk: games only get fewer here, so company at the end means company all along.
+    doubt: (row, { ms }) => {
+      if (ms > limitFor(row.test) && running.size === 0) return "over its limit, without company";
+      const slow = slowNewTests(
+        [{ test: row.test, ok: true, ms }],
+        newTests,
+        (test) => sourceOf(sketchDir, test),
+        options,
+      );
+      return slow.length > 0 ? "long for a new test, and only its time alone counts" : null;
+    },
     passed: handle,
     log,
   });
@@ -3528,7 +3541,7 @@ async function runMain(registerCleanup) {
     await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
   // quirk: a planted fault that ran out of time beside other games has shown nothing yet, so it plays once more, alone.
-  await plants.again((row) => row.stopped === true);
+  if (options.ciGodotOnly) await plants.again((row) => row.stopped === true);
   receipt.results = results;
   receipt.quarantined = results
     .filter((row) => row.quarantined)

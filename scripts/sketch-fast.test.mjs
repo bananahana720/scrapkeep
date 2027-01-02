@@ -1264,6 +1264,18 @@ test("solo tests play beside others, and only a pass counts there: every other o
   );
   assert.equal(said.length, 3);
 
+  const alone = soloBeside(rows.slice(0, 1), {
+    inLane: lanePool(1),
+    shouldStop: () => false,
+    run: async (row) => ({ test: row.test, ok: true, ms: 130 }),
+    doubt: (_, { ms }) => (ms > 100 ? "too long" : null),
+    passed: async () => assert.fail("a doubted pass is no pass"),
+    log: (line) => said.push(line),
+  });
+  await alone.work();
+  assert.equal(alone.left().length, 1);
+  assert.match(said.at(-1), /too long/);
+
   const stopped = soloBeside(rows, { inLane: lanePool(1), shouldStop: () => true });
   await stopped.work();
   assert.deepEqual(stopped.left(), rows, "a run that was stopped claims no pass");
@@ -4113,4 +4125,18 @@ test("a changed test that also fits the change best is still a changed one, so i
   const out = plan({ picked, timings: {}, budgetMs: 1e9, width: 4, tooLong: () => true });
   assert.deepEqual(out.deferred, []);
   assert.equal(out.parallel[0].test, "tests/long_test.gd");
+});
+
+test("a time beside other games is never taken for the time of a test", () => {
+  const results = [
+    { test: "tests/a_test.gd", ok: true, ms: 200, beside: true },
+    { test: "tests/b_test.gd", ok: true, ms: 100 },
+  ];
+  assert.deepEqual(timingsFromReceipt({ results }), { "tests/b_test.gd": 100 });
+});
+
+test("over its limit without company, or long for a new test: a solo test plays again alone", () => {
+  const runner = readFileSync(new URL("./sketch-fast.mjs", import.meta.url), "utf8");
+  assert.match(runner, /ms > limitFor\(row\.test\) && running\.size === 0/);
+  assert.match(runner, /doubt: \(row, \{ ms \}\)[\s\S]{0,300}slowNewTests\(/);
 });
