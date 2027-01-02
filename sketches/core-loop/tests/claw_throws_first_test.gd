@@ -1,4 +1,5 @@
 extends SceneTree
+@warning_ignore_start("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_call_argument", "unsafe_cast")
 # guards: src/combat/machine_throw.gd step
 # guards: src/combat/combat.gd _wire_throw
 
@@ -7,6 +8,8 @@ extends SceneTree
 # for what the ball rams again.
 
 const Game := preload("res://src/game.gd")
+const Flow := preload("res://src/core/flow.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const TarnClaw := preload("res://src/combat/tarn_claw.gd")
@@ -37,11 +40,12 @@ func _run() -> void:
 		await physics_frame
 	_game.ctx.calm = true
 	_game.player.source = _source
-	_game.flow.press_start()
-	for i in _game.flow.classes.size():
-		if String(_game.flow.classes[i].get("id")) == "tarn":
-			_game.flow.choose_class(i)
-	_t.eq("Tarn is picked in the menu", String(_game.run.class_def.get("id")), "tarn")
+	var flow: Flow = _game.flow
+	flow.press_start()
+	for i: int in flow.classes.size():
+		if (flow.classes[i] as ClassDef).id == "tarn":
+			flow.choose_class(i)
+	_t.eq("Tarn is picked in the menu", (_game.run.class_def as ClassDef).id, "tarn")
 	_claw = (_game.combat as Combat).get_node("TarnClaw") as TarnClaw
 	_game.events.machine_thrown.connect(_on_thrown)
 	_game.events.enemy_struck.connect(_on_struck)
