@@ -1,3 +1,4 @@
+@warning_ignore_start("return_value_discarded")
 extends SceneTree
 # guards: tools/frame_cost.gd compare _wear _settle
 
