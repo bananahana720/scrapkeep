@@ -89,10 +89,9 @@ test("only the three no-reply forms are nobody's mailbox", () => {
 });
 
 test("a commit with a mailbox or a computer's address is refused without printing it", () => {
-  repo(({ cwd, env, git, commit }) => {
+  repo(({ cwd, env, git }) => {
     const run = (extra) =>
       spawnSync(process.execPath, [HOOK], { cwd, env: { ...env, ...extra }, encoding: "utf8" });
-    commit("owners", "1+bananahana720@users.noreply.github.com");
     git("config", "user.name", "w");
     let fix;
     for (const address of [ORDINARY, LOCAL]) {
@@ -106,6 +105,13 @@ test("a commit with a mailbox or a computer's address is refused without printin
     assert.equal(spawnSync("sh", ["-c", fix], { cwd, env }).status, 0);
     assert.equal(run().status, 0, "the command in the message does not cure it");
     assert.equal(run({ GIT_AUTHOR_EMAIL: ORDINARY }).status, 1);
+    const older = { GIT_AUTHOR_EMAIL: ORDINARY, GIT_AUTHOR_DATE: OLDER };
+    assert.equal(
+      run(older).status,
+      0,
+      "the author of an older commit was refused when it is picked",
+    );
+    assert.equal(run({ ...older, GIT_AUTHOR_EMAIL: LOCAL }).status, 1);
     assert.equal(run({ GIT_COMMITTER_EMAIL: "w@buildbox" }).status, 1);
   });
 });

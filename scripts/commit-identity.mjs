@@ -2,7 +2,8 @@
 import { isMain } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 
-const FIX = `  git config user.email "$(git log --all -1 --format=%ae -F --author=+bananahana720@users.noreply.github.com)"`;
+// quirk: the owner's public address at GitHub, which every commit here carries; a shallow clone may hold none to read it from.
+const FIX = "  git config user.email 215390099+bananahana720@users.noreply.github.com";
 // quirk: older commits with another address may still wait on a machine; what was made before this moment goes through.
 const ASKED_SINCE_S = Date.parse("2027-01-02T06:00:00Z") / 1000;
 
@@ -12,10 +13,15 @@ export const namesThisComputer = (address) =>
 export const isNobodysMailbox = (address) =>
   /^[^@]+@users\.noreply\.github\.com$|^noreply@(?:github|anthropic)\.com$/i.test(address);
 
+// quirk: a picked or amended commit keeps its first author and date, so each address is judged by its own date.
+const isWrong = (address = "", madeAt = "") =>
+  Number(madeAt) < ASKED_SINCE_S ? namesThisComputer(address) : !isNobodysMailbox(address);
+
 export function localIdentities({ cwd = process.cwd() } = {}) {
   return ["AUTHOR", "COMMITTER"].filter((role) => {
     const ident = gitOptional(["var", `GIT_${role}_IDENT`], { cwd }) ?? "";
-    return !isNobodysMailbox(/<([^>]*)>/.exec(ident)?.[1] ?? "");
+    const [, address, madeAt = Infinity] = /<([^>]*)>(?: (\d+))?/.exec(ident) ?? [];
+    return isWrong(address, madeAt);
   });
 }
 
@@ -33,9 +39,6 @@ export function localCommits(revisions, { cwd } = {}) {
   const unpushed = revisions.includes("--remotes")
     ? revisions
     : [...revisions, "--not", "--remotes"];
-  const isWrong = (address = "", madeAt = "") =>
-    Number(madeAt) < ASKED_SINCE_S ? namesThisComputer(address) : !isNobodysMailbox(address);
-  // quirk: a picked commit keeps its first author and date, so each address is judged by its own date.
   return gitLines(["log", "--format=%h%x09%ae%x09%at%x09%ce%x09%ct", ...unpushed], { cwd })
     .map((line) => line.split("\t"))
     .filter(([, author, writtenAt, committer, madeAt]) =>
