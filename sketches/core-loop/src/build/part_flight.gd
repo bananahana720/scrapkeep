@@ -27,7 +27,7 @@ const STEPS := 32
 # A ball that runs into something turns otherwise from then on, and the place on it is suddenly elsewhere: the part goes
 # there no faster than this, and has this much longer for it. It lands from no farther off than LANDS_FROM_M, if it can.
 const FASTEST_M_S := 29.0
-const LATE_S := 0.1
+const LATE_S := 0.16
 const LANDS_FROM_M := 0.28
 const LANDS_TURNED := deg_to_rad(40.0)
 # So near it comes in the picture before, where pictures are long.

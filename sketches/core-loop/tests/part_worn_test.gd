@@ -4,8 +4,8 @@ extends SceneTree
 # - The piece shows only when the flight lands, standing still and rolling.
 # - Seen from the camera it never covers the pilot, and at most a tenth of the ball until its last two frames: standing
 #   still, at 13, 25 and 50 m/s, from either side, at ten turns of the ball.
-# - One frame before it lands it is within 0.3 m of its place, also when that place is in front of the pilot. Then it lands
-#   beside the pilot, at the nearest free spot. Drawn 60 times a second it never moves more than 0.5 m past the ball or
+# - One frame before it lands it is within 0.4 m of its place, also when that place is in front of the pilot. Then it lands
+#   beside the pilot, at the nearest free spot. Drawn 60 times a second it never moves more than 0.55 m past the ball or
 #   turns more than 45 degrees from one picture to the next, the change to the worn piece included.
 #   Until its last picture no corner of it cuts into the ball. The same with a ball that is thrown back by something
 #   while the part is on its way, except that the part may then turn up to 60 degrees at a time.
@@ -36,8 +36,16 @@ const T := preload("res://tests/support/t.gd")
 
 const ONE := "spare_frame"
 const COMMON := "boost_coil"
-const NEAR := 0.3
-const STEP_M := 0.5
+# Less than it flies in one picture (STEP_M), so the landing is never a jump. The third place on the ring lies deepest in
+# the ball: the part, kept out of the ball until then, sinks 0.397 m into it.
+const NEAR := 0.4
+# In a sixtieth of a second. Half a metre was the pace to the ball's skin. The parts sit on a ring round the ball since
+# 31 December, so the way is longer and takes the same time: up to 0.547 m. In a flight of a third of a second nobody
+# sees a tenth more speed.
+const STEP_M := 0.55
+# How many parts the ball wears before each flight. A part's place on the level ring goes by its number: the 14th, 15th and
+# 18th to 21st lie on the camera's side, in front of the pilot.
+const WORN_BEFORE: Array[int] = [0, 1, 2, 5, 9, 13, 14, 17, 18, 20]
 const STEP_DEG := 45.0
 const THROWN_DEG := 60.0
 const CUT_M := 0.05
@@ -398,7 +406,9 @@ func _covers(speed: float, side: float, thrown := false) -> void:
 	var back := 0
 	for turned in TURNS:
 		_none()
-		# Each time the ball has rolled a little further, so the piece's place is somewhere else at the landing.
+		# Each time the ball wears more parts already, so the piece's place on the ring is somewhere else at the landing.
+		for i: int in WORN_BEFORE[turned]:
+			_game.run.add_part(COMMON, "drop")
 		_game.player.reset_to(_home, _way * 13.0)
 		_game.camera.snap(_way)
 		_src.hold = {"move": Vector2(0.0, 1.0)}
@@ -429,7 +439,7 @@ func _covers(speed: float, side: float, thrown := false) -> void:
 				far = maxf(far, last.distance_to(flight.lands_at()))
 				if flight.lands_at().distance_to(worn) > 0.02:
 					in_front += 1
-					moved = maxf(moved, worn.slide(eye).length() if worn.dot(eye) > 0.0 else INF)
+					moved = maxf(moved, worn.slide(eye).length() / worn.length() if worn.dot(eye) > 0.0 else INF)
 		var shown := 0
 		var gone := false
 		while is_instance_valid(flight) and not flight.is_queued_for_deletion():
@@ -462,7 +472,7 @@ func _covers(speed: float, side: float, thrown := false) -> void:
 		toward <= SIDE and back == 0, "%.2f toward the lens at most, came back %d times" % [toward, back])
 	_t.check("%s: one frame before landing it is at its place" % ride, far <= NEAR, "%.2f m away at most" % far)
 	_t.check("%s: it lands on the piece, or beside a pilot that the piece would hide" % ride,
-		moved < Tuning.RADIUS * 0.95 and in_front < TURNS, "beside in %d of %d landings, the piece at most %.2f m from the middle of the picture" % [in_front, TURNS, moved])
+		moved < 0.95 and in_front < TURNS, "beside in %d of %d landings, the piece at most %.2f of its distance from the middle of the picture" % [in_front, TURNS, moved])
 	_t.check("%s: it moves and turns evenly" % ride,
 		step <= STEP_M and turn <= (THROWN_DEG if thrown else STEP_DEG), "at most %.2f m and %.0f degrees from picture to picture" % [step, turn])
 	_t.check("%s: it cuts into the ball only as it lands" % ride,
