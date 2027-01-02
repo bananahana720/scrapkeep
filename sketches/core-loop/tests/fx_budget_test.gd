@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/fx_budget.gd ceiling ceilings worst_case
 
 # One effect budget (BACKLOG.md FX-21): fx_budget.gd reads every effect ceiling from its owner and
 # sums a world's worst case. This test pins that the ceilings are the ones tuned today (the table
