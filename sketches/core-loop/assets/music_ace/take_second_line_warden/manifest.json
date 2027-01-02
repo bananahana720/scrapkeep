@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-second-line-warden-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-second-line-warden-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_second_line_warden.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-second-line-warden-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_second_line_warden.wav",
    "bpm_before": 118.01,
    "bpm_after": 118.01,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_second_line_warden/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_second_line_warden/drums.wav",
      "sha256": "d79d6be26b4ba3851656d46106d6abb4f0ac7c27ef5cc41cd045c4e8bd644a80"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_second_line_warden/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_second_line_warden/bass.wav",
      "sha256": "cbcb9857747215b8fa397a4c4eb16b856b6669362aea5cde44577d6939d9f650"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_second_line_warden/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_second_line_warden/other.wav",
      "sha256": "8e7c2d11520f599fa9cabee36076fdfa1634de5e55e5fbe4596344e3072e0d36"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_second_line_warden/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_second_line_warden/vocals.wav",
      "sha256": "b9d9631e6a0f6a5b94d8652f16493248875267081b6316917dccd49b60d97113"
     }
    },

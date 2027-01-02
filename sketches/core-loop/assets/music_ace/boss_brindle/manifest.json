@@ -19,7 +19,7 @@
  "sources": {
   "calm": {
    "take": "boss-brindle-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-brindle-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-brindle-current.wav",
    "render_sha256": "d90d8913b642803d91cb3f5dbfe84292b798f399fc990d3b5a78e8d6f63f3033",
    "tempo_read": 128.99,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -27,19 +27,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/drums.wav",
       "sha256": "7d2ae8becfc1d60b80bdf703e6f604e291ad716fd4d5f976c0df9d95b54ab931"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/bass.wav",
       "sha256": "3170095c0481203f84f565d7ded5f213747b94f9c05fe87f3e082612b6e1fdf7"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/other.wav",
       "sha256": "57314d6e8926089d6848208ecd77f271c6c555f05915d0dba7f0f720dc21e870"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/vocals.wav",
       "sha256": "262e3c00b295722f1972e4d8b4f483c2ebaa64427dc3f077d00d17e26e9f2b4f"
      }
     }
@@ -47,7 +47,7 @@
   },
   "travel": {
    "take": "boss-brindle-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-brindle-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-brindle-current.wav",
    "render_sha256": "d90d8913b642803d91cb3f5dbfe84292b798f399fc990d3b5a78e8d6f63f3033",
    "tempo_read": 128.99,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -55,19 +55,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/drums.wav",
       "sha256": "7d2ae8becfc1d60b80bdf703e6f604e291ad716fd4d5f976c0df9d95b54ab931"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/bass.wav",
       "sha256": "3170095c0481203f84f565d7ded5f213747b94f9c05fe87f3e082612b6e1fdf7"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/other.wav",
       "sha256": "57314d6e8926089d6848208ecd77f271c6c555f05915d0dba7f0f720dc21e870"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/vocals.wav",
       "sha256": "262e3c00b295722f1972e4d8b4f483c2ebaa64427dc3f077d00d17e26e9f2b4f"
      }
     }
@@ -75,7 +75,7 @@
   },
   "pivot": {
    "take": "boss-brindle-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-brindle-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-brindle-spiced.wav",
    "render_sha256": "e88c2d576876c0f461a20e91faf8d5b478f802169651a03b094b2737647dc76d",
    "tempo_read": 128.99,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -83,19 +83,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/drums.wav",
       "sha256": "87452cbdeccb2b461bdf91c868fbf02618828bbd3991450135980df3ff25636c"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/bass.wav",
       "sha256": "69e77be4d4a89a028882ab81afd5f1355c6080a76c074c28010b62bd95299c70"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/other.wav",
       "sha256": "f3b18fdc05feef7fdd3a93f3c5d679fc081e683b6f08d118518bcdddad85dcea"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/vocals.wav",
       "sha256": "fb00e64a6d8194519c49a9ea99aec7b01ed75eed4ff5b51082f7d290e2ee2435"
      }
     }
@@ -103,7 +103,7 @@
   },
   "build": {
    "take": "boss-brindle-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-brindle-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-brindle-spiced.wav",
    "render_sha256": "e88c2d576876c0f461a20e91faf8d5b478f802169651a03b094b2737647dc76d",
    "tempo_read": 128.99,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -111,19 +111,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/drums.wav",
       "sha256": "87452cbdeccb2b461bdf91c868fbf02618828bbd3991450135980df3ff25636c"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/bass.wav",
       "sha256": "69e77be4d4a89a028882ab81afd5f1355c6080a76c074c28010b62bd95299c70"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/other.wav",
       "sha256": "f3b18fdc05feef7fdd3a93f3c5d679fc081e683b6f08d118518bcdddad85dcea"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/vocals.wav",
       "sha256": "fb00e64a6d8194519c49a9ea99aec7b01ed75eed4ff5b51082f7d290e2ee2435"
      }
     }
@@ -131,7 +131,7 @@
   },
   "telegraph": {
    "take": "boss-brindle-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-brindle-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-brindle-spiced.wav",
    "render_sha256": "e88c2d576876c0f461a20e91faf8d5b478f802169651a03b094b2737647dc76d",
    "tempo_read": 128.99,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -139,19 +139,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/drums.wav",
       "sha256": "87452cbdeccb2b461bdf91c868fbf02618828bbd3991450135980df3ff25636c"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/bass.wav",
       "sha256": "69e77be4d4a89a028882ab81afd5f1355c6080a76c074c28010b62bd95299c70"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/other.wav",
       "sha256": "f3b18fdc05feef7fdd3a93f3c5d679fc081e683b6f08d118518bcdddad85dcea"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/vocals.wav",
       "sha256": "fb00e64a6d8194519c49a9ea99aec7b01ed75eed4ff5b51082f7d290e2ee2435"
      }
     }
@@ -159,7 +159,7 @@
   },
   "open": {
    "take": "boss-brindle-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-brindle-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-brindle-spiced.wav",
    "render_sha256": "e88c2d576876c0f461a20e91faf8d5b478f802169651a03b094b2737647dc76d",
    "tempo_read": 128.99,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -167,19 +167,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/drums.wav",
       "sha256": "87452cbdeccb2b461bdf91c868fbf02618828bbd3991450135980df3ff25636c"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/bass.wav",
       "sha256": "69e77be4d4a89a028882ab81afd5f1355c6080a76c074c28010b62bd95299c70"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/other.wav",
       "sha256": "f3b18fdc05feef7fdd3a93f3c5d679fc081e683b6f08d118518bcdddad85dcea"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/vocals.wav",
       "sha256": "fb00e64a6d8194519c49a9ea99aec7b01ed75eed4ff5b51082f7d290e2ee2435"
      }
     }
@@ -187,7 +187,7 @@
   },
   "drop": {
    "take": "boss-brindle-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-brindle-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-brindle-spiced.wav",
    "render_sha256": "e88c2d576876c0f461a20e91faf8d5b478f802169651a03b094b2737647dc76d",
    "tempo_read": 128.99,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -195,19 +195,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/drums.wav",
       "sha256": "87452cbdeccb2b461bdf91c868fbf02618828bbd3991450135980df3ff25636c"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/bass.wav",
       "sha256": "69e77be4d4a89a028882ab81afd5f1355c6080a76c074c28010b62bd95299c70"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/other.wav",
       "sha256": "f3b18fdc05feef7fdd3a93f3c5d679fc081e683b6f08d118518bcdddad85dcea"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-spiced/vocals.wav",
       "sha256": "fb00e64a6d8194519c49a9ea99aec7b01ed75eed4ff5b51082f7d290e2ee2435"
      }
     }
@@ -215,7 +215,7 @@
   },
   "cadence": {
    "take": "boss-brindle-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-brindle-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-brindle-current.wav",
    "render_sha256": "d90d8913b642803d91cb3f5dbfe84292b798f399fc990d3b5a78e8d6f63f3033",
    "tempo_read": 128.99,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -223,19 +223,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/drums.wav",
       "sha256": "7d2ae8becfc1d60b80bdf703e6f604e291ad716fd4d5f976c0df9d95b54ab931"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/bass.wav",
       "sha256": "3170095c0481203f84f565d7ded5f213747b94f9c05fe87f3e082612b6e1fdf7"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/other.wav",
       "sha256": "57314d6e8926089d6848208ecd77f271c6c555f05915d0dba7f0f720dc21e870"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-brindle-current/vocals.wav",
       "sha256": "262e3c00b295722f1972e4d8b4f483c2ebaa64427dc3f077d00d17e26e9f2b4f"
      }
     }

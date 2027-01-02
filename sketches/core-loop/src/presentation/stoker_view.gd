@@ -38,6 +38,7 @@ const NEAR_M := Vector2(9.0, 15.0)
 const LAMP := Color(0.93, 1.0, 0.80)
 const LAMP_HALO_M := 2.6
 const LAMP_HALO_FROM_M := Vector2(8.0, 45.0)
+const WHEEL_M := 0.45
 const BLADE := Color(0.80, 0.86, 0.88)
 const BELLS := [0.9, 1.0, 1.15, 1.3]
 
@@ -52,6 +53,8 @@ var crew: Stokers
 var hear: Callable
 var _folk: Array[Dictionary] = []
 var _cart: Node3D
+var _turning: Array[Node3D] = []
+var _cart_was := Vector3.ZERO
 var _marks: Array[Node3D] = []
 var _pots: Array[Node3D] = []
 var burning: Array[Node3D] = []
@@ -175,7 +178,10 @@ func _dress() -> void:
 		add_child(root)
 		_folk.append({"root": root, "body": body, "arm": arm, "shovel": shovel, "pot": pot, "phase": _rng.randf_range(0.0, TAU), "at_rest": i * 1.9, "over": Vector3.FORWARD, "fell": 0.0, "minds": 0.0})
 	_cart = Node3D.new()
-	_cart.add_child(COAL_CART_SCENE.instantiate())
+	var cart: Node3D = COAL_CART_SCENE.instantiate()
+	_cart.add_child(cart)
+	_turning.assign(cart.find_children("CoalCart_W?L", "Node3D", true, false))
+	_cart_was = crew.cart_at
 	add_child(_cart)
 	_smoke = thin(HeatView.cloud(150, 2.6, Vector2(3.6, 3.6), SMOKE, Color(SMOKE.darkened(0.4), 0.0)))
 	_embers = _bright(HeatView.cloud(90, 2.0, Vector2(0.34, 0.34), EMBER, Color(COAL, 0.0)))
@@ -259,6 +265,10 @@ func _process(delta: float) -> void:
 	var ahead := _grounded(crew.cart_at + crew.cart_way * 1.5) - _grounded(crew.cart_at - crew.cart_way * 1.5)
 	var frame := Basis.looking_at(ahead.normalized(), Vector3.UP)
 	_cart.transform = Transform3D(frame * Basis(Vector3.BACK, -PI * 0.5 * crew.tip_side * ease(crew.tip, 2.0)), crew.cart_at + Vector3.UP * 0.9 * crew.tip)
+	var rolled := (crew.cart_at - _cart_was).dot(crew.cart_way) if crew.state != Stokers.TIPPED else 6.0 * delta * (1.0 - crew.tip)
+	_cart_was = crew.cart_at
+	for wheel in _turning:
+		wheel.rotation.x -= rolled / WHEEL_M
 	for i in _folk.size():
 		_step_one(_folk[i], crew.folk[i], delta)
 	_step_smoke()
@@ -272,6 +282,10 @@ func _process(delta: float) -> void:
 
 func _grounded(at: Vector3) -> Vector3:
 	return Vector3(at.x, crew.ground.call(at.x, at.z), at.z)
+
+
+static func face_of(way: Vector3) -> float:
+	return atan2(-way.x, -way.z)
 
 
 func _step_one(view: Dictionary, one: Dictionary, delta: float) -> void:

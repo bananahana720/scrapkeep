@@ -1,7 +1,9 @@
+# PLANT --plant-old-body -> [the machine is the body]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Kite := preload("res://src/combat/kite_drone.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_three/enemy_kite_drone.glb"
 var t := T.new("enemy_kite_drone_asset_test")
@@ -213,7 +215,27 @@ func _flight() -> void:
 	world.free()
 
 
+# What stands in the parks: the crew machine, with the same collider as the body it replaced.
+func _met_by_the_player() -> void:
+	MachineBody.enabled = not T.plant_active("--plant-old-body")
+	var world := Node3D.new()
+	root.add_child(world)
+	var unit := Kite.new()
+	world.add_child(unit)
+	unit.setup(null, null, world, Callable(), 1.0, {"kind": "kite_drone"})
+	unit.set_physics_process(false)
+	var is_machine := t.check("the machine is the body", unit.machine != null)
+	if is_machine:
+		var hull := (unit.find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D).shape as CapsuleShape3D
+		@warning_ignore("return_value_discarded")
+		t.check("it keeps its collider", hull != null and is_equal_approx(hull.radius, 0.8) and is_equal_approx(hull.height, 2.2))
+	world.free()
+
+
 func _run() -> void:
+	_met_by_the_player()
+	# The crew from the GLB still stands behind the "machines off" switch. The rest is about that one.
+	MachineBody.enabled = false
 	var packed := load(GLB) as PackedScene if ResourceLoader.exists(GLB) else null
 	t.check("GLB loads", packed != null)
 	if packed == null:

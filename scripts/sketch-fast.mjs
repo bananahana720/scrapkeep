@@ -53,6 +53,7 @@ import {
   batchTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
+import { sayRed } from "./lib/say-red.mjs";
 import { isNamed, judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { findLedgerXpasses, readLedger, xpassLines } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
@@ -68,7 +69,7 @@ import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
-import { CORES, enterQueue } from "./lib/queue.mjs";
+import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { CONTRACT_PACKS, matchContractPacks, normalizeContractPath } from "./ci/contract-packs.mjs";
 import {
   changedParts,
@@ -108,6 +109,19 @@ export const COVER_PLANT_MS = 90_000;
 
 export const GITHUB_SLOWNESS = 1.68;
 
+const NO_ENGINE = "starts no engine";
+const VALUED = ["--base", "--budget", "--receipt", "--width", "--seed", "--pre"];
+const QUICK = ["--dry-run", "--list", "--guards-only"];
+
+// quirk: a run with no change to the game and no test starts no engine, and one with nothing committed is refused (2).
+// quirk: Both used to wait their turn for minutes to say so. The look fetches for --pre, so that one just waits.
+export function needsPlace(argv, look) {
+  if (argv.some((arg) => QUICK.includes(arg))) return false;
+  if (argv.includes("--pre")) return true;
+  const { status, stdout } = look(["--dry-run", ...argv]);
+  return !(status === 2 || (status === 0 && String(stdout).split("\n").includes(NO_ENGINE)));
+}
+
 // quirk: the recorded times are the PC's, so a pull request's budget in GitHub's seconds holds fewer of them.
 export const budgetMsOf = ({ budgetS, ciGodotOnly }) =>
   (budgetS * 1000) / (ciGodotOnly ? GITHUB_SLOWNESS : 1);
@@ -134,6 +148,7 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --base-check       also run a red test at the base; --no-base-check never does
   --receipt <name>   name of the result file (default fast)
   --ci-godot-only    leave the Node stages to CI
+  --joined           a batch of finished pull requests: a slow new test is named, not red
   --owe <file>       write the tests that still need a full run into this file; only for a caller that plays it next
   --full <file>      play the tests of that file alone and to their end; exit 1 or 124 if one does not pass,
                      but a test that fails the same checks at the base is named and not counted
@@ -336,6 +351,7 @@ export function parseArgs(argv) {
     shuffle: false,
     seed: null,
     ciGodotOnly: false,
+    joined: false,
     shard: null,
     pre: [],
     tests: [],
@@ -345,6 +361,8 @@ export function parseArgs(argv) {
   let explicitBaseCheck = null;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+    if (VALUED.includes(arg) && (argv[i + 1] ?? "--").startsWith("--"))
+      throw new Error(`${arg} requires a value`);
     if (arg === "--base" && argv[i + 1]) options.base = argv[++i];
     else if (arg === "--budget" && argv[i + 1]) options.budgetS = Number(argv[++i]);
     else if (arg === "--dry-run") options.dryRun = true;
@@ -360,6 +378,7 @@ export function parseArgs(argv) {
     else if (arg === "--no-batch") options.batch = false;
     else if (arg === "--shuffle") options.shuffle = true;
     else if (arg === "--ci-godot-only") options.ciGodotOnly = true;
+    else if (arg === "--joined") options.joined = true;
     else if (arg === "--shard") {
       if (i + 1 >= argv.length) throw new Error("--shard requires INDEX/TOTAL");
       const raw = argv[++i];
@@ -397,6 +416,8 @@ export function parseArgs(argv) {
   if (options.width !== null && (!Number.isSafeInteger(options.width) || options.width < 1))
     throw new Error("--width must be a positive integer");
   if (options.pre.some((pr) => !/^\d+$/.test(pr))) throw new Error("--pre takes PR numbers");
+  if (options.guardsOnly && (options.tests.length > 0 || options.shard || options.full))
+    throw new Error("--guards-only plays no game, so it takes no --test, --shard or --full");
   return options;
 }
 
@@ -1021,15 +1042,23 @@ function labelOf(lines, at) {
   return lines[at].replace(/->\s*FAIL.*$/, "").trim();
 }
 
+// quirk: Godot names an unnamed node by a counter ("@Node3D@8317") that differs in every run; a second one is counted.
 export function failingChecks(output) {
-  return [
-    ...new Set(
-      output
-        .replace(/\r/g, "")
-        .split("\n")
-        .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
-    ),
-  ].sort();
+  const labels = new Set(
+    output
+      .replace(/\r/g, "")
+      .split("\n")
+      .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
+  );
+  const seen = new Map();
+  return [...labels]
+    .map((label) => {
+      const name = label.replace(/(@\w+@)\d+/g, "$1");
+      if (name === label) return label;
+      seen.set(name, (seen.get(name) ?? 0) + 1);
+      return seen.get(name) === 1 ? name : `${name} (${seen.get(name)})`;
+    })
+    .sort();
 }
 
 const TOLD_REDS = 12;
@@ -1359,6 +1388,14 @@ export function slowNewTests(results, isNew, sourceOfTest, options) {
     .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > limitMs)
     .filter(({ test }) => !/^# slow: \S+/m.test(sourceOfTest(test)))
     .map(({ test, ms }) => `${test} took ${Math.round(ms / 1000)} s`);
+}
+
+// quirk: GitHub's machines differ in speed; red over this in a batch costs everybody in it a whole new run.
+export function slowTestsVerdict(slow, { joined, ciGodotOnly }) {
+  if (slow.length === 0) return { ok: true };
+  const limitS = Math.round(newTestLimitMs({ ciGodotOnly }) / 1000);
+  const ask = `${slow.join(", ")}; ${limitS} s is the limit, or say why near its top: # slow: <why>`;
+  return joined ? { ok: true, note: `only reported in a batch: ${ask}` } : { ok: false, note: ask };
 }
 
 export function guardFindings(index, known, changes, { touched, isNew }) {
@@ -2441,6 +2478,10 @@ export function unseenWork(loose, committed) {
   return { stop: true, text: `${text}\nNothing would be tested. Commit first, or name --test.` };
 }
 
+// quirk: a change also names the tests it deletes, and those have no text left to read.
+export const standingTests = (changed, exists) =>
+  changed.filter((rel) => isTopLevelTest(rel) && exists(rel));
+
 function sourceOf(sketchDir, test) {
   return readFileSync(path.join(sketchDir, test), "utf8");
 }
@@ -2496,7 +2537,10 @@ async function runMain(registerCleanup) {
     receipt.stages.push({ name, ok, ms: Date.now() - started, ...detail });
     const word = ok ? "PASS" : detail.no_verdict ? "NO VERDICT" : "FAIL";
     log(`${word} ${name}${detail.note ? ` (${detail.note})` : ""}`);
-    if (!ok) receipt.ok = false;
+    if (!ok) {
+      receipt.ok = false;
+      sayRed(name, detail.note ?? "");
+    }
     return ok;
   };
   let baseTree = null;
@@ -2541,7 +2585,7 @@ async function runMain(registerCleanup) {
   if (unseen) console.error(unseen.text);
   if (unseen?.stop) process.exit(2);
   const changed = classify(changedPaths);
-  const touchedTests = changed.godot.filter(isTopLevelTest);
+  const touchedTests = standingTests(changed.godot, (rel) => existsSync(path.join(sketchDir, rel)));
   const newTests = new Set(
     touchedTests.length > 0
       ? git(["diff", "--name-only", "--diff-filter=A", diffBase, "HEAD", "--", `${SKETCH}/tests`])
@@ -2828,7 +2872,7 @@ async function runMain(registerCleanup) {
           lost.push(
             `${test}: nothing ever runs ${flag}; add "# PLANT ${flag} -> [the check it turns red]"`,
           );
-      for (const line of lost) log(`  ${line}`);
+      for (const line of lost) log(`  to say: ${line}`);
       stage("tests say what they guard and what turns them red", lost.length === 0, {
         note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
@@ -2914,26 +2958,9 @@ async function runMain(registerCleanup) {
     log(
       `no test names: ${selection.unmapped.slice(0, 8).join(", ")}${selection.unmapped.length > 8 ? ", ..." : ""}`,
     );
-  if (options.dryRun) {
-    for (const row of [...lanePlan.parallel, ...lanePlan.solo])
-      log(
-        `  ${(row.ms / 1000).toFixed(1)}s t${row.tier}${row.required ? " [required]" : ""} ${row.test} (${row.why})`,
-      );
-    for (const row of lanePlan.deferred) log(`  deferred t${row.tier} ${row.test}`);
-    for (const test of receipt.selection.bot_shards)
-      log(
-        `  bot shard ${test}${selection.shards.has(test) ? ` (${selection.shards.get(test)})` : ""}`,
-      );
-    process.exit(0);
-  }
-
-  let lint = null;
-  let placeholderPair = null;
-  let docs = null;
-  let node = null;
+  const isPrimaryShard = !options.shard || options.shard.index === 1;
   let nodeTests = [];
   if (!namedMode) {
-    const isPrimaryShard = !options.shard || options.shard.index === 1;
     const pathNodeTests = nodeTestsForPaths(changed.godot);
     if (changed.node.length > 0 || pathNodeTests.length > 0) {
       const all = git(["ls-files", "*.test.mjs", "*.test.js"])
@@ -2953,6 +2980,31 @@ async function runMain(registerCleanup) {
         isPrimaryShard,
       });
     }
+  }
+  const noGame =
+    !namedMode &&
+    lanePlan.parallel.length + lanePlan.solo.length === 0 &&
+    changed.godot.length === 0;
+  if (options.dryRun) {
+    for (const row of [...lanePlan.parallel, ...lanePlan.solo])
+      log(
+        `  ${(row.ms / 1000).toFixed(1)}s t${row.tier}${row.required ? " [required]" : ""} ${row.test} (${row.why})`,
+      );
+    for (const row of lanePlan.deferred) log(`  deferred t${row.tier} ${row.test}`);
+    for (const test of receipt.selection.bot_shards)
+      log(
+        `  bot shard ${test}${selection.shards.has(test) ? ` (${selection.shards.get(test)})` : ""}`,
+      );
+    if (noGame && !options.full && !nodeTests.some((file) => ENGINE_TESTS.includes(file)))
+      log(NO_ENGINE);
+    process.exit(0);
+  }
+
+  let lint = null;
+  let placeholderPair = null;
+  let docs = null;
+  let node = null;
+  if (!namedMode) {
     const checkPlaceholders = changed.godot.length > 0 && (!options.ciGodotOnly || isPrimaryShard);
     [lint, placeholderPair, docs, node] = await Promise.all([
       options.ciGodotOnly
@@ -3006,11 +3058,7 @@ async function runMain(registerCleanup) {
     }
   }
   if (node && !reportNodeStage(node, nodeTests, { stage, log })) finish();
-  if (
-    !namedMode &&
-    lanePlan.parallel.length + lanePlan.solo.length === 0 &&
-    changed.godot.length === 0
-  ) {
+  if (noGame) {
     stage("godot", true, { note: "no sketch change" });
     finish();
   }
@@ -3486,11 +3534,8 @@ async function runMain(registerCleanup) {
   }
   if (!namedMode && results.some(({ test }) => newTests.has(test))) {
     const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test), options);
-    stage("new tests are quick", slow.length === 0, {
-      note: slow.length
-        ? `${slow.join(", ")}; ${Math.round(newTestLimitMs(options) / 1000)} s is the limit, or say why near its top: # slow: <why>`
-        : undefined,
-    });
+    const { ok, note } = slowTestsVerdict(slow, options);
+    stage("new tests are quick", ok, { note });
   }
   if (prRed) {
     log(prRed.tail);
@@ -3596,9 +3641,14 @@ if (isMain(import.meta.url)) {
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
   } else {
-    if (!process.argv.some((arg) => arg === "--dry-run" || arg === "--list")) {
-      await enterQueue({ cores: CORES.fast, kind: "headless", label: "fast" });
-    }
+    // quirk: a wrong word is said now and not after the wait.
+    parseArgs(process.argv.slice(2));
+    const job = { cores: CORES.fast, kind: "headless", label: "fast" };
+    const look = (args) =>
+      spawnSync(process.execPath, [...process.execArgv, process.argv[1], ...args], {
+        encoding: "utf8",
+      });
+    if (queueTicket(job) && needsPlace(process.argv.slice(2), look)) await enterQueue(job);
     main();
   }
 }

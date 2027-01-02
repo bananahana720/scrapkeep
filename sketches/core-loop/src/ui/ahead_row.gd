@@ -10,6 +10,8 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const THEN := "Then"
 const OR := "or"
+# A turn of the craft comes first and decides which two.
+const TWO_OF := "Then two of"
 
 var said: Array[String] = []
 
@@ -38,10 +40,16 @@ func tell(pairs: Array, wide: Array) -> void:
 		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(under)
 		var words := PackedStringArray()
-		for node: Dictionary in pairs[i]:
-			for word: String in [OR if words.size() > 0 else THEN, str(node["name"])]:
-				under.add_child(_label(word, UiTokens.quiet(Palette.SAND) if word in [THEN, OR] else Palette.LEDGER_CREAM))
-				words.append(word)
+		var pair: Array = pairs[i]
+		var two := pair.size() <= 2
+		for n: int in pair.size():
+			var link := "" if n > 0 and not two else OR if n > 0 else THEN if two else TWO_OF
+			if link != "":
+				under.add_child(_label(link, UiTokens.quiet(Palette.SAND)))
+				words.append(link)
+			var title := str(pair[n]["name"]) + ("," if not two and n < pair.size() - 1 else "")
+			under.add_child(_label(title, Palette.LEDGER_CREAM))
+			words.append(title)
 		said.append(" ".join(words))
 
 

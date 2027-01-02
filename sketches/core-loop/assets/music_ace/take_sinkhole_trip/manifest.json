@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-sinkhole-trip-s5102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-sinkhole-trip-s5102.wav",
-   "stretched": "/home/andrew/scratch/w17/radio-pack-fix/stretched/take_sinkhole_trip.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-sinkhole-trip-s5102.wav",
+   "stretched": "local/scratch/w17/radio-pack-fix/stretched/take_sinkhole_trip.wav",
    "bpm_before": 92.0,
    "bpm_after": 92.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w17/radio-pack-fix/stems/htdemucs/take_sinkhole_trip/drums.wav",
+     "path": "local/scratch/w17/radio-pack-fix/stems/htdemucs/take_sinkhole_trip/drums.wav",
      "sha256": "4e34684dfe6028e4562f4d61105d440bdac2bee4e41c3c5c5f0c39f197cfc69b"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w17/radio-pack-fix/stems/htdemucs/take_sinkhole_trip/bass.wav",
+     "path": "local/scratch/w17/radio-pack-fix/stems/htdemucs/take_sinkhole_trip/bass.wav",
      "sha256": "c93cd5a178a0c6ed22d4f44b44e4dd2004685e837a4a5b129ebfb29286dc86bb"
     },
     "other": {
-     "path": "/home/andrew/scratch/w17/radio-pack-fix/stems/htdemucs/take_sinkhole_trip/other.wav",
+     "path": "local/scratch/w17/radio-pack-fix/stems/htdemucs/take_sinkhole_trip/other.wav",
      "sha256": "9aee781e35f231c073bf229f6901ce9c1e2b7a06dc734d228f013c05f0a29f50"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w17/radio-pack-fix/stems/htdemucs/take_sinkhole_trip/vocals.wav",
+     "path": "local/scratch/w17/radio-pack-fix/stems/htdemucs/take_sinkhole_trip/vocals.wav",
      "sha256": "810bf4a94c187f7225878d82ebce2a2413b197449b124d1f576dab11d408209c"
     }
    },

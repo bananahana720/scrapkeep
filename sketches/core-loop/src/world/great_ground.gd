@@ -9,6 +9,7 @@ const TILE := 80
 const TILE_M := TILE * STEP
 
 var land := PackedFloat32Array()
+var _views: Array[MeshInstance3D] = []
 
 
 func height(x: float, z: float) -> float:
@@ -84,6 +85,7 @@ func lay(made: Dictionary) -> void:
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
 	view.material_override = _clay()
+	_views.append(view)
 	add_child(view)
 	var shape := HeightMapShape3D.new()
 	shape.map_width = TILE + 1
@@ -96,6 +98,12 @@ func lay(made: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	body.add_child(holder)
 	add_child(body)
+
+
+# A place dresses its own ground. Without that it is bare clay.
+func dress(look: Material) -> void:
+	for view in _views:
+		view.material_override = look
 
 
 static func _corners() -> PackedInt32Array:

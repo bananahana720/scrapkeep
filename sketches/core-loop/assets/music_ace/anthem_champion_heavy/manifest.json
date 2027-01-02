@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "anthem-champion-p2-s4403.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/anthem-champion-p2-s4403.wav",
-   "stretched": "/home/andrew/scratch/w18/anthem-pack3/stretched/anthem_champion_heavy.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/anthem-champion-p2-s4403.wav",
+   "stretched": "local/scratch/w18/anthem-pack3/stretched/anthem_champion_heavy.wav",
    "bpm_before": 149.96,
    "bpm_after": 155.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_champion_heavy/drums.wav",
+     "path": "local/scratch/w18/anthem-pack3/stems/htdemucs/anthem_champion_heavy/drums.wav",
      "sha256": "f6969be9c4b78b09d4a92c71b5a6de7821456133feba8b583cf5a9c76d87ce1e"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_champion_heavy/bass.wav",
+     "path": "local/scratch/w18/anthem-pack3/stems/htdemucs/anthem_champion_heavy/bass.wav",
      "sha256": "1736a853b6047554f420bffb54081c775ca22be30c779489e47f857768059d76"
     },
     "other": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_champion_heavy/other.wav",
+     "path": "local/scratch/w18/anthem-pack3/stems/htdemucs/anthem_champion_heavy/other.wav",
      "sha256": "8d2876a94622bc941efbc17e121432d0b6998c36ae04c06cefbdf2a4d9ad587e"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_champion_heavy/vocals.wav",
+     "path": "local/scratch/w18/anthem-pack3/stems/htdemucs/anthem_champion_heavy/vocals.wav",
      "sha256": "2d2b156adbb70d69345078d2d85aa07f1442904f9b43de0ded8f5defd39a267d"
     }
    },

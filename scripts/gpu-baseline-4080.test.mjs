@@ -443,6 +443,34 @@ test("one failed view does not throw the measured ones away", () =>
         () => viewOutcome(dir, spec, result),
         (error) => error.view && said.test(error.message) && error.sample.id === "park_dam",
       );
+    const fence = "ERROR: timeout waiting for fence\n   at: wait (metal3.cpp:54)\n";
+    const mac = { ...spec, any_card: true };
+    const loaded = "SCRAPKEEP_MENU_READY ms=1\n";
+    const see = (log) => viewOutcome(dir, mac, { code: 0, log, timedOut: false });
+    assert.equal(see(loaded + fence + fence).fence_timeouts, 2);
+    assert.throws(() => see(fence + loaded), /suspect, the engine waited/);
+    for (const [share, good] of [
+      [0.02, true],
+      [0.75, false],
+    ]) {
+      writeFileSync(path.join(dir, "frames.json"), JSON.stringify({ ...kept, black_share: share }));
+      if (good) assert.equal(see(loaded).black_share, share);
+      else
+        assert.throws(
+          () => see(loaded),
+          (error) =>
+            /75 % of the picture is black/.test(error.message) &&
+            error.sample.black_share === share,
+        );
+    }
+    assert.throws(
+      () => viewOutcome(dir, spec, { code: 0, log: fence + late, timedOut: false }),
+      /unpair geometries/,
+    );
+    assert.throws(
+      () => see(`${loaded}${late}\n`),
+      /\(suspect, 75 % of the picture is black, .*; exit 0, ERROR: indexing/,
+    );
     rmSync(path.join(dir, "frames.json"));
     assert.throws(
       () => viewOutcome(dir, spec, { code: 0, log: "", timedOut: false }),
@@ -598,6 +626,11 @@ test("the cost page gives times only for a real card", () => {
   assert.doesNotMatch(timed, /counts only/);
   assert.match(timed, /hold 80 % of the draws and 80 % of the triangles/);
   const mac = page("Apple M1", 0);
+  assert.doesNotMatch(mac, /Don't trust/);
+  picture.eye = "(1.0, 2.0, 3.0)";
+  picture.looks = "(0.00, -0.30, -0.95)";
+  assert.match(page("Apple M1", 0), /Camera at \(1\.0, 2\.0, 3\.0\), looking along/);
+  delete picture.eye;
   assert.match(mac, /\| Shadow triangles \| Frame ms \|\n/);
   assert.match(mac, /\| glow \| 1\.50 \|/);
   assert.doesNotMatch(mac, /GPU ms/);

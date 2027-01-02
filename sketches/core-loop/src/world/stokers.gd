@@ -390,7 +390,7 @@ func _cold(at: Vector3, margin := COLD_M) -> bool:
 	var there := Vector2(at.x, at.z)
 	var cold: Array = row.get("cold", [])
 	var doors: Array = row.get("doors", [])
-	return cold.any(func(spot: Dictionary) -> bool: return there.distance_to(spot.at) < spot.radius_m + margin) \
+	return cold.any(func(spot: Dictionary) -> bool: return there.distance_to(spot.at) < spot["radius_m"] + margin) \
 		or doors.any(func(door: Dictionary) -> bool: return CrewDefs.off_the_door(door, there) < margin + CORNER_M)
 
 
