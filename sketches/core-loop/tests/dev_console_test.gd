@@ -12,6 +12,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const World := preload("res://src/world/world.gd")
 const T := preload("res://tests/support/t.gd")
+const GOAL_BACK_FRAMES := 300
 
 var _t := T.new("dev_console_test")
 
@@ -432,10 +433,15 @@ func _test_visual_probes_and_camp(game, console) -> void:
 	if game.hud.launch_card != null:
 		game.hud.launch_card.visible = true
 		game.hud.launch_card.visible = false
-	for i in 4:
+	# The notice of a new part has the goal line step aside (hud.gd _sync_objective), and comes again for the next one.
+	# What is measured is the picture in which the line stands.
+	for i in GOAL_BACK_FRAMES:
 		await process_frame
-	game.hud._process(0.016)
-	game.hud.layout(Vector2(1280.0, 720.0))
+		game.hud._process(0.016)
+		game.hud.layout(Vector2(1280.0, 720.0))
+		var goal: Rect2 = game.hud.objective_rect()
+		if goal.has_area():
+			break
 	var hb_boss: Dictionary = console.commands.run_one_detailed("inspect hud-bounds 1280x720")
 	_t.check("inspect hud-bounds passes in boss arena at 1280x720 with objective clear of sightline",
 		hb_boss.ok and hb_boss.data is Dictionary and bool(hb_boss.data.ok)

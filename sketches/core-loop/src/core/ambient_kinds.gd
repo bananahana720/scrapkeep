@@ -227,7 +227,7 @@ const KINDS := {
 	},
 	"dawn_swift": {
 		"world": 4, "role": "critter",
-		"model": MODEL_DIR + "dam_swift.glb", "height_m": 0.22, "tris": [900, 4000],
+		"model": MODEL_DIR + "dam_swift.glb", "height_m": 0.1, "tris": [900, 4000],
 		"palette": {
 			"body": Color("75858e"), "body_shade": Color("63737e"), "wing": Color("8c8073"),
 			"wing_dark": Color("6e6256"), "belly": Color("bfb39e"),
