@@ -197,7 +197,8 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 func _check_build(list: Array, kit: Dictionary) -> void:
 	ParkProps.release_shared()
 	# The fixture's big props are 2 m high, where only the nearest distances count: one stands here as large as a crane.
-	var crane: Dictionary = list.filter(func(inst: Dictionary) -> bool: return inst["class"] == ParkProps.HERO)[0].duplicate()
+	var big: Dictionary = list.filter(func(inst: Dictionary) -> bool: return inst["class"] == ParkProps.HERO)[0]
+	var crane := big.duplicate()
 	crane.merge({"pos": crane["pos"] + Vector3(40, 0, 0), "radius": 6.0, "height": 18.0}, true)
 	list = list + [crane]
 	var built := ParkProps.build_nodes(list, kit)
