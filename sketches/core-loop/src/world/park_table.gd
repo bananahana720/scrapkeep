@@ -57,7 +57,7 @@ const BEAT_S := 0.5
 # A called horde comes from where the ball rolls to, so that it is met and not left behind.
 const AHEAD_M := 400.0
 # Over every made shot hangs what the next pass through it would bank, as a cog: wider with the pot, up to COG_MOST_M
-# across at COG_FULL. A blow that hurts lets it fall.
+# across at COG_FULL. It is dark iron until the pot is full enough for the steps. A blow that hurts lets it fall.
 const COG_LEAST_M := 2.0
 const COG_MOST_M := 5.0
 const COG_FULL := 100.0
@@ -411,7 +411,7 @@ func _cog() -> MeshInstance3D:
 
 
 func _show_pot(delta: float) -> void:
-	var hangs := rules.full_enough() and _pays()
+	var hangs := rules.pot >= TableRules.BANK_LEAST and _pays()
 	if _fallen > 0.0 and hangs:
 		_fallen = 0.0
 		_cog_m = 0.0
@@ -431,6 +431,7 @@ func _show_cog(shot: Shot) -> void:
 	shot.cog.visible = shot.cog.mesh != null and _cog_m > 0.0 and not rules.lit(shot.id)
 	if not shot.cog.visible:
 		return
+	shot.cog.material_override = _piece if rules.full_enough() else _iron
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var up := (COG_OVER_M + _cog_m * 0.5) * (1.0 - _fallen * _fallen)
 	var box := shot.cog.mesh.get_aabb()

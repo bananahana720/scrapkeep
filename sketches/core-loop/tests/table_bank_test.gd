@@ -134,6 +134,11 @@ func _in_park() -> void:
 	var pot := rules.pot
 	_ok = t.check("a cog hangs over the made shots and no other", pot >= TableRules.BANK_LEAST and _hanging(table) == [shot.id, other.id], "%s with a pot of %s" % [_hanging(table), pot])
 	await _roll(shot.at, SLOW, ParkTable.REACH_M + 1.0)
+	_ok = t.check("and a pot full enough makes it cream", shot.cog.material_override != table._iron)
+	rules.pot = TableRules.BANK_LEAST * 1.5
+	await _wait(2)
+	_ok = t.check("too little for two steps hangs in dark iron", _hanging(table).size() == 2 and shot.cog.material_override == table._iron)
+	rules.pot = pot
 	_ok = t.check("a slow ball banks nothing", told.is_empty() and rules.pot == pot, str(told))
 	var high: Vector3 = shot.at + Vector3.UP * 3.0
 	var before := _cogs_had()
