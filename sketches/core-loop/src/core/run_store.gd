@@ -33,8 +33,7 @@ var _generation := 0
 var _slot := ""
 var _ended_id := ""
 var _legacy_bytes := PackedByteArray()
-var _backup_path := ""
-var _backup_bytes := PackedByteArray()
+var _backup := TypedJsonStore.VersionBackup.new()
 var _end_owed := false
 var _clear_retry := ""
 
@@ -91,8 +90,7 @@ func load() -> Dictionary:
 		_refusal_why = read["why"]
 		last_error = read["why"]
 		return {}
-	_backup_path = ""
-	_backup_bytes = PackedByteArray()
+	_backup.clear()
 	if state == "missing":
 		_bind("empty", 0)
 		if set_aside:
@@ -125,8 +123,7 @@ func load() -> Dictionary:
 	else:
 		_generation = disk_gen
 	if int(read["from_version"]) < SCHEMA:
-		_backup_path = "%s.v%d" % [path, read["from_version"]]
-		_backup_bytes = read["bytes"]
+		_backup.stage(path, int(read["from_version"]), read["bytes"] as PackedByteArray)
 	var run_copy := run.duplicate(true)
 	_bind("run", _generation, run_copy, "", read["bytes"])
 	return run_copy.duplicate(true)
@@ -134,7 +131,7 @@ func load() -> Dictionary:
 
 # The copy also remembers that a run has ended, so damage never brings one back.
 func _from_copy(damaged: Dictionary) -> Dictionary:
-	var copy: Dictionary = get_script().new(path + SafeStore.COPY_SUFFIX)._read()
+	var copy: Dictionary = get_script().new(TypedJsonStore.copy_path(path))._read()
 	var state: String = copy["state"]
 	if state != "ok" and state != "tombstone":
 		return damaged
@@ -335,7 +332,7 @@ func clear() -> bool:
 			tomb["ended_id"] = own_id
 		# Without its copy first: a run that is over must not come back from there.
 		_drop_copy()
-		var wrote := SafeStore.write_kept(path, JSON.stringify(tomb, "  ", true, true))
+		var wrote := TypedJsonStore.write_document(path, tomb, "  ", true, true, true)
 		if wrote != OK:
 			last_error = "could not write %s: %s" % [path, error_string(wrote)]
 			_clear_retry = REFUSED_WRITE
@@ -359,31 +356,30 @@ func clear() -> bool:
 		_bind("empty", 0)
 	refusal = ""
 	last_error = ""
-	_backup_path = ""
-	_backup_bytes = PackedByteArray()
+	_backup.clear()
 	return true
 
 
 func _drop_copy() -> void:
-	if FileAccess.file_exists(path + SafeStore.COPY_SUFFIX):
-		DirAccess.remove_absolute(path + SafeStore.COPY_SUFFIX)
+	TypedJsonStore.drop_copy(path)
 
 
 func _keep_version_backup(read: Dictionary, use_held: bool) -> bool:
-	var backup_path := _backup_path if use_held else ""
-	var backup_bytes := _backup_bytes if use_held else PackedByteArray()
-	if String(read["state"]) == "ok" and backup_path.is_empty() and int(read["from_version"]) < SCHEMA:
-		backup_path = "%s.v%d" % [path, read["from_version"]]
-		backup_bytes = read["bytes"]
-	if backup_path.is_empty():
+	var backup := TypedJsonStore.VersionBackup.new()
+	if use_held and _backup.has_pending():
+		backup.backup_path = _backup.backup_path
+		backup.backup_bytes = _backup.backup_bytes
+	if String(read["state"]) == "ok" and not backup.has_pending() and int(read["from_version"]) < SCHEMA:
+		backup.stage(path, int(read["from_version"]), read["bytes"] as PackedByteArray)
+	if not backup.has_pending():
 		return true
-	var kept := SafeStore.keep_backup(backup_path, backup_bytes)
+	var backup_target := backup.backup_path
+	var kept := TypedJsonStore.flush_version_backup(backup)
 	if kept != OK:
-		last_error = "could not keep the old run as %s: %s" % [backup_path, error_string(kept)]
+		last_error = "could not keep the old run as %s: %s" % [backup_target, error_string(kept)]
 		return false
 	if use_held:
-		_backup_path = ""
-		_backup_bytes = PackedByteArray()
+		_backup.clear()
 	return true
 
 
@@ -411,11 +407,10 @@ func _bind(slot: String, gen: int, doc := {}, ended_id := "", bytes := PackedByt
 func _bind_live(generation: int, run: Dictionary, encoded: String) -> void:
 	var bytes := encoded.to_utf8_buffer()
 	# An older copy may hold another run.
-	if SafeStore.write_bytes_atomic(path + SafeStore.COPY_SUFFIX, bytes) != OK:
+	if SafeStore.write_bytes_atomic(TypedJsonStore.copy_path(path), bytes) != OK:
 		_drop_copy()
 	_bind("run", generation, run.duplicate(true), "", bytes)
-	_backup_path = ""
-	_backup_bytes = PackedByteArray()
+	_backup.clear()
 	refusal = ""
 
 
@@ -508,23 +503,20 @@ func _refuse(cause: String, why: String) -> Dictionary:
 
 
 func _read() -> Dictionary:
-	var raw := SafeStore.read_json(path)
-	var raw_state: String = raw["state"]
-	if raw_state == "missing":
+	var raw := TypedJsonStore.read_versioned(path, SCHEMA)
+	if raw.is_missing():
 		return {"state": "missing"}
-	if raw_state == "io_error":
-		return {"state": "io_error", "error": raw["error"], "why": "could not read %s: %s" % [path, error_string(int(raw["error"]))]}
-	if raw_state != "ok":
-		return {"state": "unreadable", "why": "unreadable %s" % path}
-	var bytes: PackedByteArray = raw["bytes"]
-	var parsed: Dictionary = raw["doc"]
-	var version := 0
-	if parsed.has("schema"):
-		if not SafeStore.is_count(parsed["schema"]):
-			return {"state": "unreadable", "why": "%s has a schema that is not a whole number" % path}
-		version = int(parsed["schema"])
-	if version > SCHEMA:
-		return {"state": "newer", "why": "%s is schema %d, written by a newer build; this build reads up to %d" % [path, version, SCHEMA]}
+	if raw.is_io_error():
+		return {"state": "io_error", "error": int(raw.error_code), "why": raw.why}
+	if raw.status == TypedJsonStore.ReadResult.Status.BAD_SCHEMA:
+		return {"state": "unreadable", "why": "%s has a schema that is not a whole number" % path}
+	if raw.is_newer():
+		return {"state": "newer", "why": raw.why}
+	if not raw.is_ok():
+		return {"state": "unreadable", "why": raw.why}
+	var bytes: PackedByteArray = raw.bytes
+	var parsed: Dictionary = raw.doc
+	var version := raw.from_version
 	if parsed.has("generation") and not SafeStore.is_count(parsed["generation"]):
 		return {"state": "unreadable", "why": "%s has a generation that is not a whole number" % path}
 	if parsed.has("ended") and not (parsed["ended"] is bool):

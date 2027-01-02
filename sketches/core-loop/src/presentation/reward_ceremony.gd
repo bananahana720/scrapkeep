@@ -846,13 +846,14 @@ func _load_seen() -> void:
 
 
 func _merge_seen(loading := false) -> bool:
-	var read := SafeStore.load_or_quarantine(_seen_path, SafeStore.STRINGS)
-	_retry_load = (loading or _retry_load) and read.get("retryable", false)
-	_save_blocked = read.state == "blocked" and not read.get("retryable", false)
-	last_error = read.get("why", "")
-	for id in read.get("doc", []):
-		_seen[String(id)] = true
-	return read.state != "blocked"
+	var read := TypedJsonStore.load_or_recover_unversioned(_seen_path, SafeStore.STRINGS)
+	_retry_load = (loading or _retry_load) and read.retryable
+	_save_blocked = read.is_hard_blocked()
+	last_error = read.why
+	if read.is_ok():
+		for id in read.doc:
+			_seen[String(id)] = true
+	return not read.is_blocked()
 
 
 func _mark_seen(part_id: String) -> void:
@@ -869,7 +870,7 @@ func flush_pending() -> void:
 		return
 	if not _merge_seen() or not _pending_seen:
 		return
-	var err := SafeStore.write_kept(_seen_path, JSON.stringify(_seen.keys()))
+	var err := TypedJsonStore.write_document(_seen_path, _seen.keys(), "", false, false, true)
 	_pending_seen = err != OK
 	last_error = "" if err == OK else "cannot save %s: %s" % [_seen_path, error_string(err)]
 

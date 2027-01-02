@@ -73,20 +73,21 @@ func mark_discovered(discovery_id: String) -> void:
 
 
 func _merge_disk(loading := false) -> bool:
-	var read := SafeStore.load_or_quarantine(path, SHAPE)
-	last_error = read.get("why", "")
+	var read := TypedJsonStore.load_or_recover_unversioned(path, SHAPE)
+	last_error = read.why
 	var first_read := loading or _retry_load
-	_retry_load = first_read and read.get("retryable", false)
-	_save_blocked = read.state == "blocked" and not read.get("retryable", false)
-	if read.state != "ok":
-		return read.state != "blocked"
-	for id in read.doc.get("callouts_seen", []):
+	_retry_load = first_read and read.retryable
+	_save_blocked = read.is_hard_blocked()
+	if not read.is_ok():
+		return not read.is_blocked()
+	var parsed: Dictionary = read.doc
+	for id in parsed.get("callouts_seen", []):
 		if not String(id) in callouts_seen:
 			callouts_seen.append(String(id))
-	for id in read.doc.get("discoveries_seen", []):
+	for id in parsed.get("discoveries_seen", []):
 		if not String(id) in discoveries_seen:
 			discoveries_seen.append(String(id))
-	var uses: Dictionary = read.doc.get("glyph_uses", {})
+	var uses: Dictionary = parsed.get("glyph_uses", {})
 	for action in uses:
 		# Until the first successful read, local counts contain only new uses.
 		var local := int(glyph_uses.get(action, 0))
@@ -112,6 +113,6 @@ func flush_pending() -> void:
 		return
 	if not _merge_disk() or not _pending_save:
 		return
-	var err := SafeStore.write_kept(path, JSON.stringify({"glyph_uses": glyph_uses, "callouts_seen": callouts_seen, "discoveries_seen": discoveries_seen}, "  "))
+	var err := TypedJsonStore.write_document(path, {"glyph_uses": glyph_uses, "callouts_seen": callouts_seen, "discoveries_seen": discoveries_seen}, "  ", false, false, true)
 	_pending_save = err != OK
 	last_error = error_string(err) if _pending_save else ""
