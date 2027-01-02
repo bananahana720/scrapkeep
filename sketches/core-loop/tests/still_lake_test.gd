@@ -10,6 +10,7 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 
 const GENTLE := 0.077
+const WAIT_MS := 20000
 const SHORE := Rect2(-82, 134, 176, 68)
 
 var t := T.new("still_lake_test")
@@ -267,10 +268,10 @@ func _edge() -> void:
 	var ball := Ball.new()
 	ball.shown = Vector3(0, level + 0.9, 165)
 	var lake := _lake(ball)
-	for i in 500:
+	# A worker draws the line in real time, so the wait is in seconds: a fast computer draws thousands of frames meanwhile.
+	var until := Time.get_ticks_msec() + WAIT_MS
+	while not lake.has_node("Edge") and Time.get_ticks_msec() < until:
 		lake._process(0.01)
-		if lake.has_node("Edge"):
-			break
 		await process_frame
 	t.check("the shore has its strip", lake.has_node("Edge"))
 	if lake.has_node("Edge"):
@@ -408,10 +409,9 @@ func _cave() -> void:
 	eye.current = true
 	lake.mirror_cave(cave)
 	await process_frame
-	for i in 500:
+	var until := Time.get_ticks_msec() + WAIT_MS
+	while not lake.has_node("Mirror/Roof/Cave") and Time.get_ticks_msec() < until:
 		lake._process(0.01)
-		if lake.has_node("Mirror/Roof/Cave"):
-			break
 		await process_frame
 	var twins := lake.get_node("Mirror/Roof").get_children().filter(func(rock: Node) -> bool: return rock.name != "Banks")
 	t.check("a shaft of light stands in the mirror", lake.get_node("Mirror/Still").has(cave.get_node("SkylightShaft_3").get_instance_id()))

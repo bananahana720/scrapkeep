@@ -14,6 +14,7 @@ const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 
+const WAIT_MS := 20000
 const TABLE := {"DEFS": [{"stage": 1, "world": 2, "map": "park_sinkhole"}]}
 
 var t := T.new("dig_park_steps_test")
@@ -69,10 +70,13 @@ func _run() -> void:
 		and stepped.find_children("*", "MultiMeshInstance3D", true, false).is_empty())
 	flow.quiet = true
 	var frames := 0
-	while is_instance_valid(step) and not step.is_queued_for_deletion() and frames < 2000:
+	# A worker does its part in real time, so the wait is in seconds: a fast computer draws thousands of frames meanwhile.
+	# The pass ends within half a second here; WAIT_MS leaves room for a busy one.
+	var until := Time.get_ticks_msec() + WAIT_MS
+	while is_instance_valid(step) and not step.is_queued_for_deletion() and Time.get_ticks_msec() < until:
 		await process_frame
 		frames += 1
-	t.check("the stepped pass takes more than one frame and ends", frames > 1 and frames < 2000, "%d frames" % frames)
+	t.check("the stepped pass takes more than one frame and ends", frames > 1 and (not is_instance_valid(step) or step.is_queued_for_deletion()), "%d frames" % frames)
 	var a := _views(whole)
 	var b := _views(stepped)
 	t.check("the stepped pass builds the same batches in the same order", a.keys() == b.keys(), "%d vs %d batches" % [a.size(), b.size()])
