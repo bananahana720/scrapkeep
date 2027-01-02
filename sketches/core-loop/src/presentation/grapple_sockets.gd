@@ -215,19 +215,15 @@ func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
 			if mount == null or not mount.has_meta("anchor_posts"):
 				continue
 			for child in mount.get_children():
-				var view := child as MultiMeshInstance3D
-				if view != null and (view.name == &"Posts" or view.name.begins_with("Posts_")):
-					# With no screen the renderer keeps neither a batch's box nor its places: every post reads as the first.
-					var box := view.get_aabb() if view.get_aabb().has_volume() else view.multimesh.mesh.get_aabb()
-					_batches[view.get_instance_id()] = (view.global_transform * box).grow(SIGNAL_HIDE)
-				elif child is Flora:
-					var tops: PackedVector3Array = child.crowns()
-					if tops.is_empty():
-						continue
-					var box := AABB(tops[0], Vector3.ZERO)
-					for top in tops:
-						box = box.expand(top)
-					_batches[child.get_instance_id()] = box.grow(SIGNAL_HIDE)
+				if child is not Flora and child.name != &"Posts" and not child.name.begins_with("Posts_"):
+					continue
+				var tops := _tops(child)
+				if tops.is_empty():
+					continue
+				var box := AABB(tops[0], Vector3.ZERO)
+				for top in tops:
+					box = box.expand(top)
+				_batches[child.get_instance_id()] = box.grow(SIGNAL_HIDE)
 		_pending.clear()
 		_scan_left = 0.0
 	_scan_left -= delta
@@ -283,14 +279,11 @@ func _scan_crowns(ball: Vector3) -> void:
 func _tops(view: Node3D) -> PackedVector3Array:
 	if view is Flora:
 		return view.crowns()
-	var batch := view as MultiMeshInstance3D
-	var posts := batch.multimesh
-	var bounds := posts.mesh.get_aabb()
+	var bounds := (view as MultiMeshInstance3D).multimesh.mesh.get_aabb()
 	var peak := bounds.get_center() + Vector3.UP * bounds.size.y * 0.5
-	var placement := batch.global_transform
 	var tops := PackedVector3Array()
-	for index in posts.instance_count:
-		tops.append(placement * (posts.get_instance_transform(index) * peak))
+	for place: Transform3D in view.get_meta("post_places"):
+		tops.append(view.global_transform * (place * peak))
 	return tops
 
 

@@ -8,6 +8,7 @@ extends Node
 # So does a thing as broad as a big wheel, by what it fills: a few upright drums round its middle.
 # What thins wears its own paint, lit as ever, and keeps its shadow: at the change nothing but what lies behind it shows.
 
+const PaintCopy := preload("res://src/core/paint_copy.gd")
 const EvenFade := preload("res://src/core/even_fade.gd")
 const LensWatch := preload("res://src/world/lens_watch.gd")
 const DEPTH_SHADER := preload("res://src/world/hoop_fade_depth.gdshader")
@@ -225,7 +226,7 @@ func _fade_material_for(src: Material) -> Material:
 		return twin
 	var key := src.get_instance_id()
 	if not _fade_mats.has(key) or not is_instance_valid(_fade_mats[key]):
-		var thin := src.duplicate() as ShaderMaterial
+		var thin := PaintCopy.of(src) as ShaderMaterial
 		thin.render_priority = COLOUR_TURN
 		thin.shader = THIN_SHADERS[thin.shader.resource_path]
 		_fade_mats[key] = thin

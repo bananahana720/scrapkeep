@@ -45,10 +45,10 @@ static var _box: BoxMesh
 static var _drum: CylinderMesh
 static var _material: ShaderMaterial
 
-# What `_shape` works out, for a second light on the same zone to take over.
-const SHAPE_PARAMETERS := [&"middle", &"floor_near", &"floor_far", &"origin", &"extent", &"slope", &"ceiling"]
-
 var _key := []
+# What `_shape` worked out, by shader parameter. Reading one back from the node would wait for the drawing.
+var _laid: Dictionary[StringName, Variant] = {}
+var _fill := Vector4.ZERO
 var _reach := Reach.new()
 # Lowest and highest metres from the tilted ground plane that take the light.
 var _span := Vector2.ZERO
@@ -139,9 +139,7 @@ static func strike(parent: Node, d: Dictionary, ground := Callable(), warned: Me
 	full["live"] = true
 	light.show_zone(full, ground)
 	if d.has("ground_strike"):
-		var ends: Vector4 = light.get_instance_shader_parameter("extent")
-		ends.x = maxf(ends.x, ends.y - Threat.GROUND_STRIKE_RIM)
-		light.set_instance_shader_parameter("extent", ends)
+		light.call(&"_start_at_rim")
 	return light
 
 
@@ -154,9 +152,16 @@ func _process(delta: float) -> void:
 	if _out >= OUT_S:
 		queue_free()
 		return
-	var share: Vector4 = get_instance_shader_parameter("fill")
-	share.w = strength * (1.0 - _out / OUT_S)
-	set_instance_shader_parameter("fill", share)
+	_fill.w = strength * (1.0 - _out / OUT_S)
+	set_instance_shader_parameter("fill", _fill)
+
+
+# The inner edge of a ring, or where a street begins.
+func _start_at(metres: float) -> void:
+	var ends: Vector4 = _laid[&"extent"]
+	ends.x = metres
+	_laid[&"extent"] = ends
+	set_instance_shader_parameter("extent", ends)
 
 
 # The ground changed under the mark.
@@ -207,9 +212,7 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 		_key = key
 		_shape(d, ground)
 	if from_m > 0.0 and lane:
-		var ends: Vector4 = get_instance_shader_parameter("extent")
-		ends.x = -from_m
-		set_instance_shader_parameter("extent", ends)
+		_start_at(-from_m)
 
 	var live: bool = d.get("live", false)
 	var share := 1.0 if live else clampf(float(d.get("progress", 0.0)), 0.0, 1.0)
@@ -242,7 +245,8 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 		tone = Palette.LEDGER_CREAM
 	set_instance_shader_parameter("band", Vector4(_span.x, _span.y if low_m < 0.0 else minf(_span.y, low_m), front, EDGE_M))
 	set_instance_shader_parameter("tone", tone)
-	set_instance_shader_parameter("fill", Vector4(share, kind, front_half, strength))
+	_fill = Vector4(share, kind, front_half, strength)
+	set_instance_shader_parameter("fill", _fill)
 	var bits := Vector2i.ZERO
 	var open: Array = d.get("open", [])
 	for i in open.size():
@@ -254,6 +258,11 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 	set_instance_shader_parameter("open_bits", bits)
 
 
+func _start_at_rim() -> void:
+	var ends: Vector4 = _laid[&"extent"]
+	_start_at(maxf(ends.x, ends.y - Threat.GROUND_STRIKE_RIM))
+
+
 func _take_shape(other: MeshInstance3D) -> void:
 	_key = other._key
 	_reach = other._reach
@@ -261,8 +270,14 @@ func _take_shape(other: MeshInstance3D) -> void:
 	_lit = other._lit
 	mesh = other.mesh
 	transform = other.transform
-	for parameter: StringName in SHAPE_PARAMETERS:
-		set_instance_shader_parameter(parameter, other.get_instance_shader_parameter(parameter))
+	var laid: Dictionary[StringName, Variant] = other.get(&"_laid")
+	_lay(laid.duplicate())
+
+
+func _lay(laid: Dictionary[StringName, Variant]) -> void:
+	_laid = laid
+	for parameter: StringName in _laid:
+		set_instance_shader_parameter(parameter, _laid[parameter])
 
 
 # The volume the shader runs in: hugging the zone's outline, tilted with the ground under it.
@@ -345,13 +360,11 @@ func _shape(d: Dictionary, ground: Callable) -> void:
 		if not d.get("tall", false):
 			_span.y = maxf(_span.y, under + Reach.CLIMB_M + 0.2 - plane)
 	var floor_posts := _reach.posts
-	set_instance_shader_parameter("middle", Vector4(_reach.from.x - c.x, _reach.from.z - c.z, _reach.to.x - c.x, _reach.to.z - c.z))
-	set_instance_shader_parameter("floor_near", Vector4(floor_posts[0], floor_posts[1], floor_posts[2], floor_posts[3]))
-	set_instance_shader_parameter("floor_far", Vector4(floor_posts[4], floor_posts[5], floor_posts[6], floor_posts[7]))
-	set_instance_shader_parameter("origin", origin)
-	set_instance_shader_parameter("extent", extent)
-	set_instance_shader_parameter("slope", slope)
-	set_instance_shader_parameter("ceiling", _reach.ceiling)
+	_lay({
+		&"middle": Vector4(_reach.from.x - c.x, _reach.from.z - c.z, _reach.to.x - c.x, _reach.to.z - c.z),
+		&"floor_near": Vector4(floor_posts[0], floor_posts[1], floor_posts[2], floor_posts[3]),
+		&"floor_far": Vector4(floor_posts[4], floor_posts[5], floor_posts[6], floor_posts[7]),
+		&"origin": origin, &"extent": extent, &"slope": slope, &"ceiling": _reach.ceiling})
 
 	# The rim's dark line lies just outside the zone.
 	half += Vector2(0.3, 0.3)

@@ -4,6 +4,7 @@ extends Node3D
 # springs give and come back, the stamps drop, the tipple tips over. Each kind has an outline of its own.
 # Only a picture: the solids are throw_line.gd's, and no piece here is one.
 
+const PartBox := preload("res://src/core/part_box.gd")
 const ThrowLook := preload("res://src/world/throw_look.gd")
 
 const BEAM_TONE := Color(0.8, 0.8, 0.8)
@@ -155,6 +156,10 @@ func _belt() -> void:
 	_rollers.transform_format = MultiMesh.TRANSFORM_3D
 	_rollers.mesh = roller.mesh()
 	_rollers.instance_count = _spots.size()
+	var places: Array[Transform3D] = []
+	for spot in _spots:
+		places.append(Transform3D(Basis.IDENTITY, spot))
+	_rollers.custom_aabb = PartBox.round_all(_rollers.mesh, places)
 	var view := MultiMeshInstance3D.new()
 	view.name = "Rollers"
 	view.multimesh = _rollers

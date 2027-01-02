@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PartBox := preload("res://src/core/part_box.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 var _vertices := PackedVector3Array()
@@ -80,7 +81,7 @@ func _capture_tools(part: MultiMeshInstance3D, xf: Transform3D) -> void:
 		return
 	var count := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
 	for i in count:
-		var pose := xf * mm.get_instance_transform(i)
+		var pose := xf * PartBox.place_of(part, i)
 		if is_zero_approx(pose.basis.determinant()):
 			continue
 		var tint := mm.get_instance_color(i) if mm.use_colors else Color.WHITE

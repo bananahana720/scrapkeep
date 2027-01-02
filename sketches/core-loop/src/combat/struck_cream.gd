@@ -4,6 +4,7 @@ extends RefCounted
 # Each plate under it is drawn a second time, and a Warden has some two hundred: only those the struck place reaches
 # are laid with it, for on any other it would not be seen.
 
+const PartBox := preload("res://src/core/part_box.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
 const _SHADER := """
@@ -151,5 +152,5 @@ static func _reaches(part: MeshInstance3D, spot: Vector3, reach: float) -> bool:
 		return false
 	if part.skin != null:
 		return true
-	var box := part.global_transform * part.get_aabb()
+	var box := part.global_transform * PartBox.of(part)
 	return spot.distance_squared_to(spot.clamp(box.position, box.end)) <= reach * reach

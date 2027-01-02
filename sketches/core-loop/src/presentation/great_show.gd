@@ -304,8 +304,9 @@ func _part_band(whole: MeshInstance3D) -> void:
 		var part := _seen(chip)
 		part.position = piece[1]
 		PictureLayers.put(part, whole.layers)
-		for how: StringName in [&"heat", &"loose"]:
-			part.set_instance_shader_parameter(how, whole.get_instance_shader_parameter(how))
+		var shown: Dictionary = whole.get_meta(&"shown", {})
+		for how: StringName in shown:
+			part.set_instance_shader_parameter(how, shown[how])
 		whole.add_child(part)
 	PictureLayers.put(whole, 0)
 

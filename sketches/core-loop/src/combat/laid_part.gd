@@ -2,6 +2,7 @@ extends RefCounted
 # A plate or a jaw that a machine lays down at the ball. While it stands between the lens and the ball its face goes
 # thin, so that the ball and the danger ring behind it can be read.
 
+const PartBox := preload("res://src/core/part_box.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SHADER := preload("res://assets/shaders/laid_part.gdshader")
 const THIN := 0.2
@@ -62,7 +63,7 @@ func _hides(part: MeshInstance3D, eye: Vector3, ball: Vector3, thin: bool) -> bo
 		return true
 	var home := part.global_transform.affine_inverse()
 	var margin := (BESIDE.y if thin else BESIDE.x) / maxf(part.global_basis.y.length(), 0.01)
-	return part.get_aabb().grow(margin).intersects_segment(home * ball, home * eye) != null
+	return PartBox.of(part).grow(margin).intersects_segment(home * ball, home * eye) != null
 
 
 # The same paint as before in a shader that can go thin.

@@ -32,6 +32,11 @@ const COL_IDENT_RE = /^([A-Za-z_][\w.]*)$/;
 
 const HOLD_FILE = "src/movement/exception_hold.gd";
 const BALL_EXCEPTION_RE = /\b(?:\w*ball|body\(\))\.(?:add|remove)_collision_exception_with\s*\(/g;
+const CARD_RE =
+  /\.(?:texture_get_rd_texture|texture_get_format|texture_get_data|texture_get_data_async)\s*\(/g;
+// quirk: what only tools and tests look at may wait for the drawing.
+const READ_BACK_RE = /\.get_instance_shader_parameter\s*\(/g;
+const MAY_READ_BACK = /^src\/(?:dev\/|combat\/threat_grammar\.gd$)/;
 const HAS_NULL_RE = /\.(?:has|find|count)\s*\(\s*null\s*\)/g;
 
 function stripComment(line) {
@@ -400,6 +405,27 @@ export function lintFailedLoads(file, text, view = makeLazyLines(text)) {
   );
 }
 
+// quirk: with --render-thread separate the engine refuses these calls anywhere but on the drawing thread, and the picture stays empty.
+function lintCardReads(file, text, view) {
+  const findings = [];
+  for (const hit of text.matchAll(CARD_RE)) {
+    const i = view.locate(hit.index);
+    view.ensure();
+    if (!view.codeAt(i).includes(hit[0])) continue;
+    let head = i;
+    while (head > 0 && !FUNC_HEAD_RE.test(view.codeAt(head))) head--;
+    const name = /func\s+(\w+)/.exec(view.codeAt(head))?.[1];
+    if (name && new RegExp(`call_on_render_thread\\s*\\(\\s*${name}\\b`).test(text)) continue;
+    findings.push({
+      rule: "L71",
+      path: file,
+      line: i + 1,
+      message: `only the drawing thread may ask the graphics card; move this into a static function and start it with RenderingServer.call_on_render_thread()`,
+    });
+  }
+  return findings;
+}
+
 export function lintL71(file, rel, text) {
   const hasException =
     text.includes("_collision_exception_with") && rel.startsWith("src/") && rel !== HOLD_FILE;
@@ -409,7 +435,21 @@ export function lintL71(file, rel, text) {
     text.includes("queue_free") &&
     (text.includes("take_off") || text.includes("is_inside_tree") || text.includes("remove_child"));
   const hasNull = text.includes("null)");
-  if (!hasSurface && !hasDisable && !hasQueueFree && !hasException && !hasNull) return [];
+  const hasCard = rel.startsWith("src/") && text.includes(".texture_get_");
+  const hasReadBack =
+    text.includes(".get_instance_shader_parameter") &&
+    rel.startsWith("src/") &&
+    !MAY_READ_BACK.test(rel);
+  if (
+    !hasReadBack &&
+    !hasCard &&
+    !hasSurface &&
+    !hasDisable &&
+    !hasQueueFree &&
+    !hasException &&
+    !hasNull
+  )
+    return [];
   const view = makeLazyLines(text);
   const out = [];
   if (hasException)
@@ -422,6 +462,17 @@ export function lintL71(file, rel, text) {
         "the ball would remember this body after it is freed; use the ball's exceptions.hold(body) and .let_go(body) instead",
       ),
     );
+  if (hasReadBack)
+    out.push(
+      ...lintCalls(
+        file,
+        text,
+        view,
+        READ_BACK_RE,
+        "this makes the game wait for the drawing; keep the value where it is set, in a field or with set_meta()",
+      ),
+    );
+  if (hasCard) out.push(...lintCardReads(file, text, view));
   if (hasNull) out.push(...lintFailedLoads(file, text, view));
   if (hasSurface) out.push(...lintImmediateMesh(file, text, view));
   if (hasDisable) out.push(...lintProcessModeDisabled(file, rel, text, view));

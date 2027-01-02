@@ -1,0 +1,252 @@
+diff --git a/core/templates/command_queue_mt.h b/core/templates/command_queue_mt.h
+index 80566ce..b69d25a 100644
+--- a/core/templates/command_queue_mt.h
++++ b/core/templates/command_queue_mt.h
+@@ -112,6 +112,8 @@ class CommandQueueMT {
+ 	BinaryMutex mutex;
+ 	LocalVector<uint8_t> command_mem;
+ 	ConditionVariable sync_cond_var;
++	ConditionVariable command_cond_var;
++	bool waiting_for_commands_enabled = false;
+ 	uint32_t sync_head = 0;
+ 	uint32_t sync_tail = 0;
+ 	uint32_t sync_awaiters = 0;
+@@ -142,6 +144,10 @@ class CommandQueueMT {
+ 			WorkerThreadPool::get_singleton()->notify_yield_over(pump_task_id);
+ 		}
+ 
++		if (waiting_for_commands_enabled) {
++			command_cond_var.notify_one();
++		}
++
+ 		if constexpr (NeedsSync) {
+ 			sync_tail++;
+ 			_wait_for_sync(mlock);
+@@ -270,6 +276,20 @@ public:
+ 		_flush();
+ 	}
+ 
++	void wait_for_commands() {
++		MutexLock lock(mutex);
++		DEV_ASSERT(waiting_for_commands_enabled);
++
++		while (!pending.load()) {
++			command_cond_var.wait(lock);
++		}
++	}
++
++	void enable_waiting_for_commands() {
++		MutexLock lock(mutex);
++		waiting_for_commands_enabled = true;
++	}
++
+ 	void set_pump_task_id(WorkerThreadPool::TaskID p_task_id) {
+ 		MutexLock lock(mutex);
+ 		pump_task_id = p_task_id;
+diff --git a/scene/3d/gpu_particles_3d.cpp b/scene/3d/gpu_particles_3d.cpp
+index 1dfcfe5..8f376f9 100644
+--- a/scene/3d/gpu_particles_3d.cpp
++++ b/scene/3d/gpu_particles_3d.cpp
+@@ -609,7 +609,7 @@ void GPUParticles3D::_notification(int p_what) {
+ 
+ 		case NOTIFICATION_VISIBILITY_CHANGED: {
+ 			// Make sure particles are updated before rendering occurs if they were active before.
+-			if (is_visible_in_tree() && !RS::get_singleton()->particles_is_inactive(particles)) {
++			if (active && is_visible_in_tree()) {
+ 				RS::get_singleton()->particles_request_process(particles);
+ 			}
+ 		} break;
+diff --git a/servers/rendering/renderer_rd/storage_rd/material_storage.cpp b/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
+index d4906c9..b2574c0 100644
+--- a/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
++++ b/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
+@@ -2475,6 +2475,11 @@ void MaterialStorage::material_free(RID p_rid) {
+ 	material_set_shader(p_rid, RID()); //clean up shader
+ 	material->dependency.deleted_notify(p_rid);
+ 
++	{
++		MutexLock lock(material_update_list_mutex);
++		material->update_element.remove_from_list();
++	}
++
+ 	material_owner.free(p_rid);
+ }
+ 
+diff --git a/servers/rendering/rendering_server_default.cpp b/servers/rendering/rendering_server_default.cpp
+index 49b80b1..8e94b1e 100644
+--- a/servers/rendering/rendering_server_default.cpp
++++ b/servers/rendering/rendering_server_default.cpp
+@@ -31,6 +31,7 @@
+ #include "rendering_server_default.h"
+ 
+ #include "core/object/callable_mp.h"
++#include "core/object/script_language.h"
+ #include "core/os/os.h"
+ #include "core/profiling/profiling.h"
+ #include "servers/display/display_server.h"
+@@ -277,11 +278,9 @@ void RenderingServerDefault::init() {
+ 	if (create_thread) {
+ 		print_verbose("RenderingServerWrapMT: Starting render thread");
+ 		DisplayServer::get_singleton()->release_rendering_thread();
+-		WorkerThreadPool::TaskID tid = WorkerThreadPool::get_singleton()->add_task(callable_mp(this, &RenderingServerDefault::_thread_loop), true, "Rendering Server pump task", true);
+-		command_queue.set_pump_task_id(tid);
+-		command_queue.push(this, &RenderingServerDefault::_assign_mt_ids, tid);
++		command_queue.enable_waiting_for_commands();
++		render_thread.start(_thread_loop, this);
+ 		command_queue.push_and_sync(this, &RenderingServerDefault::_init);
+-		DEV_ASSERT(server_task_id == tid);
+ 	} else {
+ 		server_thread = Thread::MAIN_ID;
+ 		_init();
+@@ -292,11 +291,14 @@ void RenderingServerDefault::finish() {
+ 	if (create_thread) {
+ 		command_queue.push(this, &RenderingServerDefault::_finish);
+ 		command_queue.push(this, &RenderingServerDefault::_thread_exit);
+-		if (server_task_id != WorkerThreadPool::INVALID_TASK_ID) {
+-			WorkerThreadPool::get_singleton()->wait_for_task_completion(server_task_id);
+-			server_task_id = WorkerThreadPool::INVALID_TASK_ID;
+-		}
++		render_thread.wait_to_finish();
+ 		server_thread = Thread::MAIN_ID;
++
++		// The render thread has ended (see the wait above), so the main thread takes over the rendering device.
++		RenderingDevice *rd = RenderingDevice::get_singleton();
++		if (rd) {
++			rd->make_current();
++		}
+ 	} else {
+ 		_finish();
+ 	}
+@@ -397,32 +399,38 @@ Size2i RenderingServerDefault::get_maximum_viewport_size() const {
+ 	}
+ }
+ 
+-void RenderingServerDefault::_assign_mt_ids(WorkerThreadPool::TaskID p_pump_task_id) {
++void RenderingServerDefault::_thread_exit() {
++	exit = true;
++}
++
++void RenderingServerDefault::_thread_loop() {
++	Thread::set_name("Render Thread");
++
+ 	server_thread = Thread::get_caller_id();
+-	server_task_id = p_pump_task_id;
+ 
++#ifdef RD_ENABLED
+ 	RenderingDevice *rd = RenderingDevice::get_singleton();
+ 	if (rd) {
+ 		// This is needed because the main RD is created on the main thread.
+ 		rd->make_current();
+ 	}
+-}
++#endif // RD_ENABLED
+ 
+-void RenderingServerDefault::_thread_exit() {
+-	exit = true;
+-}
+-
+-void RenderingServerDefault::_thread_loop() {
+ 	DisplayServer::get_singleton()->gl_window_make_current(DisplayServerEnums::MAIN_WINDOW_ID); // Move GL to this thread.
+ 
+ 	while (!exit) {
+-		WorkerThreadPool::get_singleton()->yield();
++		command_queue.wait_for_commands();
++		ScriptServer::thread_enter();
+ 		command_queue.flush_all();
+ 	}
+ 
+ 	DisplayServer::get_singleton()->release_rendering_thread();
+ }
+ 
++void RenderingServerDefault::_thread_loop(void *p_user) {
++	((RenderingServerDefault *)p_user)->_thread_loop();
++}
++
+ /* INTERPOLATION */
+ 
+ void RenderingServerDefault::set_physics_interpolation_enabled(bool p_enabled) {
+@@ -453,11 +461,27 @@ void RenderingServerDefault::draw(bool p_present, double frame_step) {
+ }
+ 
+ void RenderingServerDefault::tick() {
++	if (Thread::get_caller_id() != server_thread) {
++		command_queue.push(this, &RenderingServerDefault::_tick);
++	} else {
++		_tick();
++	}
++}
++
++void RenderingServerDefault::_tick() {
+ 	RSG::canvas->tick();
+ 	RSG::scene->tick();
+ }
+ 
+ void RenderingServerDefault::pre_draw(bool p_will_draw) {
++	if (Thread::get_caller_id() != server_thread) {
++		command_queue.push(this, &RenderingServerDefault::_pre_draw, p_will_draw);
++	} else {
++		_pre_draw(p_will_draw);
++	}
++}
++
++void RenderingServerDefault::_pre_draw(bool p_will_draw) {
+ 	RSG::scene->pre_draw(p_will_draw);
+ }
+ 
+diff --git a/servers/rendering/rendering_server_default.h b/servers/rendering/rendering_server_default.h
+index 30d52d8..f2f8152 100644
+--- a/servers/rendering/rendering_server_default.h
++++ b/servers/rendering/rendering_server_default.h
+@@ -30,7 +30,7 @@
+ 
+ #pragma once
+ 
+-#include "core/object/worker_thread_pool.h"
++#include "core/os/thread.h"
+ #include "core/os/thread.h"
+ #include "core/templates/command_queue_mt.h"
+ #include "core/templates/hash_map.h"
+@@ -80,15 +80,17 @@ class RenderingServerDefault : public RenderingServer {
+ 	mutable CommandQueueMT command_queue;
+ 
+ 	Thread::ID server_thread = Thread::MAIN_ID;
+-	WorkerThreadPool::TaskID server_task_id = WorkerThreadPool::INVALID_TASK_ID;
++	Thread render_thread;
+ 	bool exit = false;
+ 	bool create_thread = false;
+ 
+-	void _assign_mt_ids(WorkerThreadPool::TaskID p_pump_task_id);
+ 	void _thread_exit();
+ 	void _thread_loop();
++	static void _thread_loop(void *p_user);
+ 
+ 	void _draw(bool p_swap_buffers, double frame_step);
++	void _tick();
++	void _pre_draw(bool p_will_draw);
+ 	void _run_post_draw_steps();
+ 	void _init();
+ 	void _finish();
+@@ -224,7 +226,22 @@ public:
+ 	}
+ 
+ 	//these go through command queue if they are in another thread
+-	FUNC3(texture_2d_update, RID, const Ref<Image> &, int)
++	// The caller may go on with its image before the render thread gets here, as a font does with its letters.
++	// A copy shares the pixels until one side writes.
++	virtual void texture_2d_update(RID p_texture, const Ref<Image> &p_image, int p_layer) override {
++		WRITE_ACTION
++		if (ASYNC_COND_PUSH) {
++			Ref<Image> image;
++			if (p_image.is_valid()) {
++				image.instantiate();
++				image->copy_internals_from(p_image);
++			}
++			command_queue.push(RSG::texture_storage, &RendererTextureStorage::texture_2d_update, p_texture, image, p_layer);
++		} else {
++			command_queue.flush_if_pending();
++			RSG::texture_storage->texture_2d_update(p_texture, p_image, p_layer);
++		}
++	}
+ 	FUNC2(texture_3d_update, RID, const Vector<Ref<Image>> &)
+ 	FUNC4(texture_external_update, RID, int, int, uint64_t)
+ 	FUNC2(texture_proxy_update, RID, RID)

@@ -1,6 +1,8 @@
 extends RefCounted
 
 const HULL_GROUP := &"view_hull"
+const PaintCopy := preload("res://src/core/paint_copy.gd")
+const PartBox := preload("res://src/core/part_box.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
@@ -22,19 +24,23 @@ var _part := 0
 # layout and each line drawn after it, an unseen view wears it once:
 # [the picture it was made in, the view, its paint, what it draws, the part it was made for].
 const ASKED_A_PICTURE := 4
+const LAYOUTS := &"layouts"
 static var _ready_for := {}
 static var _ahead: Array[Array] = []
+# Parts that were to get a coat before the drawing had told the layout of their mesh.
+static var _waiting: Dictionary[int, bool] = {}
 
 
 static func reset_for_tests() -> void:
 	_ready_for.clear()
+	_waiting.clear()
 	_let_go(INF)
 	_ahead.clear()
 
 
 # Would this view be opened without a stop?
 static func is_ready(part: GeometryInstance3D) -> bool:
-	return _missing(part).is_empty()
+	return _missing(part).is_empty() and not _unanswered(part)
 
 
 # For what may stand between the lens and the ball later on.
@@ -49,6 +55,8 @@ static func ready_coats(root: Node3D) -> void:
 
 static func _ready_coat(part: GeometryInstance3D) -> void:
 	var missing := _missing(part)
+	if _unanswered(part):
+		_waiting[part.get_instance_id()] = true
 	if missing.is_empty():
 		return
 	var drawn: Resource
@@ -74,7 +82,7 @@ static func _missing(part: GeometryInstance3D) -> Array[Array]:
 	var out: Array[Array] = []
 	var many := part as MultiMeshInstance3D
 	var one := part as MeshInstance3D
-	var mesh: Mesh = many.multimesh.mesh if many != null and many.multimesh != null else (one.mesh if one != null else null)
+	var mesh := _mesh_of(part)
 	if mesh == null:
 		return out
 	var how := 0 if many == null else 1 + int(many.multimesh.use_colors) + 2 * int(many.multimesh.use_custom_data)
@@ -84,7 +92,10 @@ static func _missing(part: GeometryInstance3D) -> Array[Array]:
 			own = one.get_active_material(i) if one != null else mesh.surface_get_material(i)
 		if not _takes_coat(own):
 			continue
-		var kind := [how, _layout(mesh, i)]
+		var layout: Variant = _layout(mesh, i)
+		if layout == null:
+			continue
+		var kind := [how, layout]
 		var after := own.next_pass
 		while after is ShaderMaterial and after.shader != null:
 			kind.append(after.shader.get_instance_id())
@@ -94,14 +105,56 @@ static func _missing(part: GeometryInstance3D) -> Array[Array]:
 	return out
 
 
-# Meshes made by hand do not tell their layout themselves, and to ask the server copies the whole mesh.
+# Meshes made by hand do not tell their layout themselves. Only the drawing knows it, and each mesh is asked about once.
+# Where the drawing has a thread of its own the answer comes later, and the parts that wait for it get their coat then.
 static func _layout(mesh: Mesh, surface: int) -> Variant:
 	if mesh is ArrayMesh:
 		return Vector2i(mesh.surface_get_primitive_type(surface), mesh.surface_get_format(surface) & 0x7fffffff)
 	if mesh is PrimitiveMesh:
 		return "shape"
-	var row := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
+	var known: Dictionary = mesh.get_meta(LAYOUTS, {})
+	if not known.has(surface):
+		known[surface] = null
+		mesh.set_meta(LAYOUTS, known)
+		if RenderingServer.is_on_render_thread():
+			known[surface] = _read_layout(mesh.get_rid(), surface)
+		else:
+			RenderingServer.call_on_render_thread(_ask_layout.bind(mesh.get_rid(), surface, _know.bind(known, surface)))
+	return known[surface]
+
+
+static func _read_layout(mesh: RID, surface: int) -> Vector2i:
+	var row := RenderingServer.mesh_get_surface(mesh, surface)
 	return Vector2i(row.primitive, int(row.format) & 0x7fffffff)
+
+
+static func _ask_layout(mesh: RID, surface: int, done: Callable) -> void:
+	done.call_deferred(_read_layout(mesh, surface))
+
+
+static func _know(layout: Vector2i, known: Dictionary, surface: int) -> void:
+	known[surface] = layout
+	var waited := _waiting
+	_waiting = {}
+	for id in waited:
+		var part := instance_from_id(id) as GeometryInstance3D
+		if part != null and part.is_inside_tree():
+			_ready_coat(part)
+
+
+static func _mesh_of(part: GeometryInstance3D) -> Mesh:
+	var many := part as MultiMeshInstance3D
+	if many != null:
+		return many.multimesh.mesh if many.multimesh != null else null
+	return (part as MeshInstance3D).mesh if part is MeshInstance3D else null
+
+
+static func _unanswered(part: GeometryInstance3D) -> bool:
+	var mesh := _mesh_of(part)
+	if mesh == null:
+		return false
+	var known: Dictionary = mesh.get_meta(LAYOUTS, {})
+	return known.values().any(func(layout: Variant) -> bool: return layout == null)
 
 
 static func _let_go(before: float) -> void:
@@ -205,7 +258,7 @@ func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Ve
 		return
 	if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 		return
-	var box := part.global_transform * part.get_aabb()
+	var box := part.global_transform * PartBox.of(part)
 	if not always and not (at_lens > 0.0 and box.grow(at_lens).has_point(eye)) and not _crosses(part, box, eye, ball, toward, distance, radius):
 		return
 	if _paint(part):
@@ -258,7 +311,7 @@ static func _takes_coat(source: Material) -> bool:
 
 
 static func _new_coat() -> ShaderMaterial:
-	return ModelKit.shared_archetype_material("foreground").duplicate()
+	return PaintCopy.of(ModelKit.shared_archetype_material("foreground"))
 
 
 func _coat(source: Material) -> RID:

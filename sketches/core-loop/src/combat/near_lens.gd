@@ -4,6 +4,7 @@ extends RefCounted
 # stays, the dark patch under its feet shrinks away with it, and one line round all of it while the picture holds it, so the player knows that something stands there. The
 # line of the two that strike first is red and wider, and their lamps stay lit; rings are drawn apart from the machine. Only the drawing changes: it moves, strikes and is hit as ever.
 
+const PartBox := preload("res://src/core/part_box.gd")
 const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -255,7 +256,7 @@ static func _measure(parts: Array, eye: Vector3, ahead: Vector3, ball: Vector3, 
 		# What it laid down at the ball has a rule of its own.
 		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or _apart_from_rule(part) or left_to_itself(part) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 			continue
-		var box: AABB = part.global_transform * part.get_aabb()
+		var box: AABB = part.global_transform * PartBox.of(part)
 		if box.size.length() > PART_LONGEST:
 			continue
 		near = minf(near, eye.clamp(box.position, box.end).distance_to(eye))
@@ -292,7 +293,7 @@ static func _carries(parts: Array, ball: Vector3) -> bool:
 	var box := AABB()
 	for part: Variant in parts:
 		if is_instance_valid(part) and part.is_visible_in_tree():
-			var own: AABB = part.global_transform * part.get_aabb()
+			var own: AABB = part.global_transform * PartBox.of(part)
 			box = own if not box.has_surface() else box.merge(own)
 	var under := ball.y > box.get_center().y and ball.x > box.position.x and ball.x < box.end.x and ball.z > box.position.z and ball.z < box.end.z
 	return under or box.size.length() > STAND_LONGEST
@@ -399,7 +400,7 @@ func _line(body: Enemy, state: State, view: Camera3D, delta: float) -> void:
 	if state.shown.x < 1.0:
 		for part: GeometryInstance3D in body.whole_body():
 			if is_instance_valid(part) and _has_line(part, state.apart):
-				var own: AABB = part.global_transform * part.get_aabb()
+				var own: AABB = part.global_transform * PartBox.of(part)
 				box = own if parts.is_empty() else box.merge(own)
 				parts.append(part)
 	if not parts.is_empty():
@@ -464,7 +465,7 @@ static func _has_line(part: GeometryInstance3D, apart: Node3D) -> bool:
 		return false
 	if part is MeshInstance3D and (part.mesh == null or part.mesh is ImmediateMesh) or part is MultiMeshInstance3D and part.multimesh == null:
 		return false
-	return part.get_base().is_valid() and (part.global_transform * part.get_aabb()).size.length() <= PART_LONGEST
+	return part.get_base().is_valid() and (part.global_transform * PartBox.of(part)).size.length() <= PART_LONGEST
 
 
 func _new_line(part: GeometryInstance3D, paint: ShaderMaterial) -> RID:

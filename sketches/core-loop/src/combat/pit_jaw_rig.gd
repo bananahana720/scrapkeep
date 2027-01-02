@@ -22,8 +22,7 @@ func _init(pivot: Node3D, lips: Array[Node3D]) -> void:
 	_anchor.mesh = Kit.cached_mesh("jaw_anvil", _anvil)
 	_anchor.material_override = metal
 	pivot.add_child(_anchor)
-	_anchor.set_instance_shader_parameter(&"inst_emit_color", Color("ff8c1a").srgb_to_linear())
-	_anchor.set_instance_shader_parameter(&"inst_emit_energy", 1.35)
+	Kit.glow_at_rest(_anchor, Color("ff8c1a").srgb_to_linear(), 1.35)
 	_chips = _batch(_anchor, "StrikeChips", CHIPS, Kit.cached_mesh("jaw_chip", _chip), metal)
 	_chips.set_instance_shader_parameter(&"inst_emit_color", Color("ff9e24").srgb_to_linear())
 	_chips.set_instance_shader_parameter(&"inst_emit_energy", 5.5)

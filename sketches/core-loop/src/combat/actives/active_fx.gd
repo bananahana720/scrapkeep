@@ -79,10 +79,9 @@ static func dress_model(inst: Node3D, old_works := false) -> Node3D:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mi.mesh == null:
 			continue
-		var mesh_copy: Mesh = mi.mesh.duplicate()
-		for i in mesh_copy.get_surface_count():
-			var orig := mesh_copy.surface_get_material(i)
-			var sname := (mesh_copy as ArrayMesh).surface_get_name(i) if mesh_copy is ArrayMesh else ""
+		for i in mi.mesh.get_surface_count():
+			var orig := mi.mesh.surface_get_material(i)
+			var sname := (mi.mesh as ArrayMesh).surface_get_name(i) if mi.mesh is ArrayMesh else ""
 			var mat: StandardMaterial3D
 			if orig is StandardMaterial3D:
 				mat = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -111,8 +110,7 @@ static func dress_model(inst: Node3D, old_works := false) -> Node3D:
 					mat.rim_enabled = true
 					mat.rim = 0.35
 					mat.rim_tint = 0.25
-			mesh_copy.surface_set_material(i, mat)
-		mi.mesh = mesh_copy
+			mi.set_surface_override_material(i, mat)
 	return inst
 
 

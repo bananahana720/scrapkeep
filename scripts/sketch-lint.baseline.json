@@ -1235,7 +1235,7 @@
     "sketches/core-loop/src/combat/drill_crew.gd": 3,
     "sketches/core-loop/src/combat/edge_rail.gd": 5,
     "sketches/core-loop/src/combat/enemy_footprint.gd": 1,
-    "sketches/core-loop/src/combat/enemy.gd": 30,
+    "sketches/core-loop/src/combat/enemy.gd": 28,
     "sketches/core-loop/src/combat/fight_phases.gd": 4,
     "sketches/core-loop/src/combat/flail.gd": 16,
     "sketches/core-loop/src/combat/fleet.gd": 9,

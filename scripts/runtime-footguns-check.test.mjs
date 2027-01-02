@@ -269,3 +269,22 @@ test("L71e: a failed load in a list is not looked for with null", () => {
     [["L71", 2]],
   );
 });
+
+test("L71f: only a function handed to the drawing thread asks the graphics card for a picture", () => {
+  const lines = (rel, text) => lintL71(rel, rel, text).map((f) => f.line);
+  const ask = "\tvar format := card.texture_get_format(held)\n";
+  const handed =
+    "func grab():\n\tRenderingServer.call_on_render_thread(_read.bind(rid))\n\nstatic func _read(rid):\n";
+  assert.deepEqual(lines("src/a.gd", `func grab():\n${ask}`), [2]);
+  assert.deepEqual(lines("src/a.gd", handed + ask), []);
+  assert.deepEqual(lines("src/a.gd", `${handed}\tpass\n\nfunc other():\n${ask}`), [8]);
+  assert.deepEqual(lines("src/a.gd", "func grab():\n\t# card.texture_get_format(held)\n"), []);
+});
+
+test("L71g: play does not read back what it gave the drawing", () => {
+  const lines = (rel, text) => lintL71(rel, rel, text).map((f) => f.line);
+  const ask = 'func step():\n\tvar lit = lamp.get_instance_shader_parameter("lit")\n';
+  assert.deepEqual(lines("src/world/a.gd", ask), [2]);
+  assert.deepEqual(lines("src/dev/a.gd", ask), []);
+  assert.deepEqual(lines("tests/a.gd", ask), []);
+});

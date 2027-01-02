@@ -75,9 +75,9 @@ var _origin := Vector3.ZERO
 var _side := 1.0
 var _pops_live := 0
 var _boom: Node3D
-var _floats: MultiMeshInstance3D
+var _floats: Forge.Assembly
 var _reel: Node3D
-var _lamps: MultiMeshInstance3D
+var _lamps: Forge.Assembly
 var _buoy_rest_xform := Transform3D.IDENTITY
 var _thrown_buoy: MeshInstance3D
 var _buoy_throw := false
@@ -159,14 +159,14 @@ func hull_reach() -> float:
 func _lay_boom(mesh: Mesh, at: Vector3, turn: Basis) -> void:
 	_floats = _multimesh("BoomFloats", mesh, FLOAT_OUT.size() + 1, false)
 	for i in FLOAT_OUT.size():
-		_floats.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(at.x, at.y, -float(FLOAT_OUT[i]))))
+		_floats.place(i, Transform3D(turn, Vector3(at.x, at.y, -float(FLOAT_OUT[i]))))
 	_buoy_rest_xform = Transform3D(turn.scaled(Vector3.ONE * BUOY_SCALE), Vector3(at.x, at.y, -BUOY_OUT))
-	_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), _buoy_rest_xform)
+	_floats.place(FLOAT_OUT.size(), _buoy_rest_xform)
 	var lamp := EnemyModelKit.cached_mesh("boom_tender_lamp", _crafted_lamp_mesh)
 	_lamps = _multimesh("BoomLamps", lamp, FLOAT_OUT.size(), true)
 	_lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in FLOAT_OUT.size():
-		_lamps.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(at.x, at.y + 0.34, -float(FLOAT_OUT[i]))))
+		_lamps.place(i, Transform3D(Basis.IDENTITY, Vector3(at.x, at.y + 0.34, -float(FLOAT_OUT[i]))))
 	_lamp(-1)
 
 
@@ -209,15 +209,14 @@ static func _crafted_lamp_mesh() -> ArrayMesh:
 	return built
 
 
-func _multimesh(node_name: String, mesh: Mesh, count: int, colours: bool) -> MultiMeshInstance3D:
+func _multimesh(node_name: String, mesh: Mesh, count: int, colours: bool) -> Forge.Assembly:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = colours
 	mm.mesh = mesh
 	mm.instance_count = count
-	var node := MultiMeshInstance3D.new()
+	var node := Forge.Assembly.new(mm)
 	node.name = node_name
-	node.multimesh = mm
 	_boom.add_child(node)
 	return node
 
@@ -228,11 +227,9 @@ func _pop_float(i: int) -> void:
 		if loose != null:
 			loose.free()
 		return
-	for node in [_floats, _lamps]:
+	for node: Forge.Assembly in [_floats, _lamps]:
 		if node != null:
-			var mm: MultiMesh = (node as MultiMeshInstance3D).multimesh
-			var xf := mm.get_instance_transform(i)
-			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), xf.origin))
+			node.place(i, Transform3D(Basis().scaled(Vector3.ZERO), node.pose(i).origin))
 
 
 static func _parts() -> Array:
@@ -450,7 +447,7 @@ func _place_buoy_visual(world_at: Vector3, spin: float) -> void:
 		return
 	var local_at := _boom.to_local(world_at)
 	var rot := Basis(Vector3.RIGHT, spin * EnemyMotion.motion_scale) * Basis.from_scale(Vector3.ONE * (BUOY_SCALE * BUOY_THROW_SCALE))
-	_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), Transform3D(rot, local_at))
+	_floats.place(FLOAT_OUT.size(), Transform3D(rot, local_at))
 
 
 func _roll_machine_buoy(world_at: Vector3, spin: float) -> void:
@@ -546,7 +543,7 @@ func _on_end() -> void:
 		_thrown_buoy = null
 		machine.show_load(1.0)
 	if _floats != null:
-		_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), _buoy_rest_xform)
+		_floats.place(FLOAT_OUT.size(), _buoy_rest_xform)
 
 
 func _reset_tool_for_pool() -> void:

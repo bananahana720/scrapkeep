@@ -11,6 +11,7 @@ var _jaws: Array[MeshInstance3D] = []
 var _grates: Array[MeshInstance3D] = []
 var _spray: Shower
 var _side := 1.0
+var _works: Works
 var _st: SurfaceTool
 
 
@@ -26,6 +27,7 @@ static func mount(works: Works, spent: bool) -> void:
 		boot.rotation.y = -0.58 + i * 0.52
 	if spent:
 		return
+	crew._works = works
 	for key in ["PressureJaw", "ReturnJaw"]:
 		var jaw := works.get_node(key) as MeshInstance3D
 		crew._jaws.append(jaw)
@@ -52,7 +54,7 @@ func _physics_process(_delta: float) -> void:
 # Use the crosshead travel as the clock, so pausing the lock also holds its spray.
 func sync_opening() -> void:
 	var travel := _jaws[0].position.x / Works.TRAVEL_M
-	var heat: float = _jaws[0].get_instance_shader_parameter("lit")
+	var heat := _works.glow
 	var swing := smoothstep(0.04, 0.60, travel) * _side * 1.18
 	for i in 2:
 		_jaws[i].rotation.y = swing if i == 0 else -swing

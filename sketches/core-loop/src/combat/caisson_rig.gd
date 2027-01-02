@@ -1,6 +1,7 @@
 extends Node3D
 
 # The lamps count from the gallery down to the last shift on the floor.
+const PartBox := preload("res://src/core/part_box.gd")
 const PictureLayers := preload("res://src/core/picture_layers.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const ReliefValve := preload("res://src/combat/relief_valve.gd")
@@ -682,7 +683,7 @@ func clear_view(body: Node3D, ball: Vector3) -> void:
 		var gone := part.has_meta("clear_layers")
 		var opens := part.is_in_group(HordeCover.HULL_GROUP)
 		var reach := (0.0 if opens else LINE_M) + (LINE_SLACK_M if gone else 0.0)
-		var box := (part.global_transform * part.get_aabb()).grow(reach)
+		var box := (part.global_transform * PartBox.of(part)).grow(reach)
 		var hides := box.has_point(lens) or (not opens and box.intersects_segment(lens, end) != null)
 		if hides and not gone:
 			part.set_meta("clear_layers", part.layers)

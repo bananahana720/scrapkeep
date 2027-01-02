@@ -1093,6 +1093,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	slot["pop"] = pop
 	var fx_mode := "std" if mark or _ring_mat == null else _sign_of(silhouette)
 	slot["fx_mode"] = fx_mode
+	node.set_meta(&"sign", fx_mode)
 	if fx_mode == "ring":
 		node.material_override = _ring_mat
 		node.set_instance_shader_parameter(&"tint", Color(color.r, color.g, color.b, 1.0))
