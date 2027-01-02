@@ -293,7 +293,6 @@ jobs:
             /sketches/core-loop/src/presentation/spillway_scenery.gd
             /sketches/core-loop/src/presentation/dig_scenery.gd
             /sketches/core-loop/src/world/enemy_camp_bodies.gd
-            /sketches/core-loop/src/presentation/crew_body.gd
             /sketches/core-loop/src/presentation/stoker_view.gd
             /sketches/core-loop/src/presentation/crew_body.gd
             /sketches/core-loop/src/world/crew_defs.gd
