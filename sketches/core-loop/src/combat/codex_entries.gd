@@ -70,7 +70,7 @@ const ENTRIES := [
 		"id": "burrow_lane", "name": "Off the Floor",
 		"hint": "The floor gives away what is coming through it.",
 		"clue": "a burrower's swelling ring + a wall or a jump",
-		"text": "Hunts a slow ball on the floor and bursts up under it; carve the wall or take the air, or slam its marker from above.",
+		"text": "Hunts a ball on the floor. Under a slow one it bursts up, for a fast one it digs ahead to where that will be. Steer round the ring, jump it, or slam the mound from above.",
 	},
 	{
 		"id": "bore_breach", "name": "Stop the Bore",

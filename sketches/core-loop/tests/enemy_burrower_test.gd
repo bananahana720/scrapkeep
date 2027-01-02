@@ -236,7 +236,8 @@ func _off_floor() -> void:
 	state.contact_normal = Vector3.UP
 	state.tier = SpeedTier.CRUISE
 	var tier: int = game.player.speed_tier()
-	t.check("leaves a ball on the floor at cruise or faster alone", tier == SpeedTier.CRUISE and not unit._wants_attack(unit._flat_to_ball()), "tier %d" % tier)
+	# How it heads one off is in burrower_head_off_test.gd.
+	t.check("wants a ball on the floor at cruise too, to head it off", tier == SpeedTier.CRUISE and unit._wants_attack(unit._flat_to_ball()), "tier %d" % tier)
 	unit.free()
 
 

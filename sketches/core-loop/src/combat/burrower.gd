@@ -20,6 +20,15 @@ const WARN := 1.0
 const BURST_REACH := 18.0
 const PRIMARY_LIVE := 1.2
 
+# A ball at cruise or faster is gone before it gets there. So it goes where that ball will be, and its ring stands there
+# for so long first: whoever reads the ground steers round it, jumps it or slams it.
+const HEAD_OFF_WARN := 1.2
+const HEAD_OFF_REACH := 30.0
+# The spot must lie on the ball's own floor, no more than this over or under it.
+const HEAD_OFF_STEP := 4.0
+# One of them at a time heads a ball off, and the next only once that one may strike again.
+const HEADING_OFF := &"burrowers_heading_off"
+
 const WALL_SKIM_WARN := 0.9
 const WALL_SKIM_LIVE := 1.1
 const WALL_SKIM_LENGTH := 16.0
@@ -71,6 +80,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_spoil = Spoil.new(self)
 		if machine != null:
 			_spoil.use_earth_clods(_earth_material())
+	remove_from_group(HEADING_OFF)
 	_surfaced = false
 	_dived = false
 	_pose_clock = 0.0
@@ -370,12 +380,38 @@ func _stand_solid() -> void:
 		set_collision_layer_value(3, true)
 
 
-# It only goes for a ball it can reach: on the floor and under cruise.
+# It only goes for a ball on the floor.
 func _wants_attack(to_ball: Vector3) -> bool:
+	remove_from_group(HEADING_OFF)
 	var player = _player()
-	if player == null or not FloorRule.on_floor(player.state) or player.speed_tier() >= SpeedTier.CRUISE:
+	if player == null or not FloorRule.on_floor(player.state):
 		return false
+	if _is_fast():
+		return not get_tree().get_nodes_in_group(HEADING_OFF).any(func(other: Node) -> bool: return other.call(&"has_the_turn")) and _reaches(_crossing())
 	return to_ball.length() <= attack_range
+
+
+# One that is held or hauls something may strike again and does not ask: it keeps nobody waiting.
+func has_the_turn() -> bool:
+	return phase != Phase.ROAM or _rest > 0.0
+
+
+func _is_fast() -> bool:
+	return _player() != null and _player().speed_tier() >= SpeedTier.CRUISE
+
+
+# Where a ball that keeps its speed and its turn will be when the ring is full.
+func _crossing() -> Vector3:
+	return _floor_point(PackPressure.predict(target, HEAD_OFF_WARN))
+
+
+func _reaches(spot: Vector3) -> bool:
+	var ball := _floor_point(_real_ball())
+	return Vector2(spot.x - global_position.x, spot.z - global_position.z).length() <= HEAD_OFF_REACH and absf(spot.y - ball.y) <= HEAD_OFF_STEP
+
+
+func attack_lead(to_ball: Vector3) -> float:
+	return HEAD_OFF_WARN if _is_fast() else super(to_ball)
 
 
 func _use_wall_skim() -> bool:
@@ -387,6 +423,8 @@ func _use_wall_skim() -> bool:
 
 
 func _commit(to_ball: Vector3) -> Node3D:
+	if _is_fast():
+		return _head_off()
 	var is_skim := _use_wall_skim()
 	_wall_skim = is_skim
 	next_attack = ""
@@ -410,6 +448,20 @@ func _commit(to_ball: Vector3) -> Node3D:
 	_facing(aim - global_position)
 	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(BURST_RADIUS), 2.0, Palette.HAZARD, true))
 	_ring_had_ball = ring != null and ring.contains(_real_ball())
+	return ring
+
+
+func _head_off() -> Node3D:
+	_wall_skim = false
+	next_attack = ""
+	warn_seconds = HEAD_OFF_WARN
+	live_seconds = PRIMARY_LIVE
+	_tunnel_from = global_position
+	var spot := _crossing()
+	_facing(spot - global_position)
+	add_to_group(HEADING_OFF)
+	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, spot, grown(BURST_RADIUS), 2.0, Palette.HAZARD, true))
+	_ring_had_ball = false
 	return ring
 
 
@@ -443,8 +495,15 @@ func _go_live() -> void:
 		out.y = 0.0
 		var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
 		hit_player.emit(BURST_DAMAGE, dir * SHOVE + Vector3.UP * POP)
-	elif _ring_had_ball and fleet != null and player != null and not FloorRule.on_floor(player.state):
+	elif (_ring_had_ball or _is_over(ring, ball)) and fleet != null and player != null and not FloorRule.on_floor(player.state):
 		fleet.discover("burrow_lane", ball)
+
+
+# A ball that jumps the ring has read it too.
+func _is_over(ring: Node3D, ball: Vector3) -> bool:
+	var at: Vector3 = ring.get("center")
+	var wide: float = ring.get("radius")
+	return Vector2(ball.x - at.x, ball.z - at.z).length() <= wide
 
 
 func _live(_delta: float) -> bool:

@@ -17,7 +17,7 @@ const ROWS := {
 	"burrower": {"faction": "fleet", "role": "punisher", "mechanic": "burrow_lane", "telegraph": Threat.Type.INSTANT, "holds": false,
 		"breaks": ["speed", "smash"], "tag": "", "tests": "speed", "script": "res://src/combat/burrower.gd", "world": 2,
 		"secondary": "wall_skim", "secondary_counter": "slam_airborne_pin",
-		"line": "Hunts a slow ball on the floor and bursts up under it; carve the wall or take the air, or slam its marker from above."},
+		"line": "Hunts a ball on the floor. Under a slow one it bursts up, for a fast one it digs ahead to where that will be. Steer round the ring, jump it, or slam the mound from above."},
 	"drill_crew": {"stays": true, "faction": "fleet", "role": "punisher", "mechanic": "bore_breach", "telegraph": Threat.Type.INSTANT, "holds": false,
 		"breaks": ["smash"], "tag": "", "tests": "heft", "script": "res://src/combat/drill_crew.gd", "world": 2,
 		"secondary": "core_jet", "secondary_counter": "bait_rubble_shortcut",
