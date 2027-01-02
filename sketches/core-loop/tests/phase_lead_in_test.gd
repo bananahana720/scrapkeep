@@ -5,6 +5,7 @@ const Audio := preload("res://src/presentation/audio.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
+const Flow := preload("res://src/core/flow.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const LeadIn := preload("res://tests/support/lead_in_packs.gd")
@@ -126,16 +127,18 @@ func _starts_at(audio) -> int:
 # band down for the whole line, over the frame the drop would have had.
 func _left_in_its_build() -> void:
 	for leaves: bool in [false, true]:
-		var game := await _game()
+		var game: Game = await _game()
 		var audio: Audio = _audio
-		game.flow.enter_boss(Vector3.ZERO)
+		var flow: Flow = game.flow
+		flow.enter_boss(Vector3.ZERO)
 		audio.advance_music(0)
-		game.boss.set_physics_process(false)
-		var drop := _starts_at(audio) + LEADS[OPENING] * LeadIn.BAR
+		var boss: Node = game.boss
+		boss.set_physics_process(false)
+		var drop := _starts_at(audio) + int(LEADS[OPENING]) * LeadIn.BAR
 		if leaves:
-			game.flow.enter_stage(2, Vector3.ZERO, false)
+			flow.enter_stage(2, Vector3.ZERO, false)
 			audio.advance_music(0)
-		audio.advance_music(maxi(0, drop - 2 * LeadIn.BAR / 4 - audio.engine.clock))
+		audio.advance_music(maxi(0, drop - 2 * audio.grid_unit(1) - audio.engine.clock))
 		var said := audio.call_in("call_in", "kest", "Pump two is up. Mind the green seams, keeper.")
 		audio.advance_music(maxi(0, drop - audio.engine.clock))
 		var pressed := audio.engine.duck_targets()[0] < 1.0
