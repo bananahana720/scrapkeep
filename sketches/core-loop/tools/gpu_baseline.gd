@@ -542,6 +542,7 @@ func _sample() -> void:
 		return
 	print("crowd kept to the end: ", kept, ", living ", LoadSlot.living(slots), ", game seconds ", game.combat.sim_clock() - sim_start, " in ", (now - first) / 1000000.0)
 	var drawn_frames := Engine.get_frames_drawn() - drawn
+	var black := _black_share() if ride and not spec.get("counts_only", false) else 0.0
 	if ride:
 		await cost.take_apart()
 	var file := FileAccess.open(output, FileAccess.WRITE)
@@ -558,6 +559,7 @@ func _sample() -> void:
 		"view": str(view.global_transform), "frames": frames}
 	if ride:
 		receipt["cost"] = cost.report
+		receipt["black_share"] = black
 	if spec.get("spy", false):
 		receipt["spy"] = news
 	receipt.merge(_workload())
@@ -566,6 +568,20 @@ func _sample() -> void:
 	file.store_string(JSON.stringify(receipt))
 	file.close()
 	quit()
+
+
+# Keeps the picture beside the numbers. How much of it is black tells a picture that was never drawn right.
+func _black_share() -> float:
+	var picture := root.get_texture().get_image()
+	if picture.save_png(output.get_base_dir().path_join("picture.png")) != OK:
+		push_warning("gpu_baseline: the picture was not kept")
+	picture.resize(160, 90, Image.INTERPOLATE_NEAREST)
+	var black := 0
+	for y in picture.get_height():
+		for x in picture.get_width():
+			if picture.get_pixel(x, y).get_luminance() < 0.02:
+				black += 1
+	return black / float(picture.get_width() * picture.get_height())
 
 
 func _fail(reason: String) -> void:

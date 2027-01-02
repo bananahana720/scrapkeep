@@ -506,11 +506,6 @@ export function costMarkdown({ passes }) {
       ? `${Math.round(1000 / sample.p50_ms)} FPS, middle ${sample.p50_ms.toFixed(1)} ms, slowest 1 % from ${sample.p99_ms.toFixed(1)} ms, ${sample.physics_step_ms.toFixed(2)} ms of calculation per step.`
       : "Drawn without a card: counts only, no times.";
     rows.push("", `## ${id}`, "", `${speed} Textures ${Math.round(sample.texture_mb)} MB.`);
-    if (sample.fence_timeouts)
-      rows.push(
-        "",
-        `Note: the engine waited too long for a picture ${sample.fence_timeouts} times, as it does out of sight on a Mac. Don't trust the frame times.`,
-      );
     for (const picture of sample.cost.pictures) rows.push(...pictureMarkdown(picture, times));
   }
   return rows;
@@ -563,6 +558,13 @@ export function markdown({ passes, summary, wallpaper_paused, failures = [] }) {
         " |",
     );
   }
+  for (const { pass, results } of passes)
+    for (const [id, { fence_timeouts: waits }] of Object.entries(results))
+      if (waits)
+        rows.push(
+          "",
+          `Note: in pass ${pass} of ${id} the engine waited too long for a picture ${waits} times, as it does out of sight on a Mac. Don't trust its frame times.`,
+        );
   rows.push(...costMarkdown({ passes }));
   if (failures.length)
     rows.push(
@@ -647,8 +649,21 @@ async function capture(dir, spec, signal) {
   }
 }
 
-// quirk: out of sight on a Mac the system holds pictures back, and the engine reports the wait. Counts stay true.
-const HIDDEN_MAC = /timeout waiting for fence/i;
+// quirk: out of sight on a Mac the system holds pictures back, and the engine reports the wait. Counts stay true. Some
+// quirk: starts that had it while the game still loaded were drawn mostly black, so those do not count unseen.
+const HIDDEN_MAC = /^ERROR: timeout waiting for fence/i;
+const LOADED = "SCRAPKEEP_MENU_READY";
+const BLACK_SHARE = 0.4;
+
+function suspicion(spec, sample, log) {
+  if (!spec.any_card || spec.counts_only || !sample) return null;
+  const start = log.includes(LOADED) ? log.slice(0, log.indexOf(LOADED)) : log;
+  if (sample.black_share > BLACK_SHARE)
+    return `suspect, ${Math.round(sample.black_share * 100)} % of the picture is black, look at picture.png`;
+  return start.split("\n").some((line) => HIDDEN_MAC.test(line))
+    ? "suspect, the engine waited for a picture while the game loaded, look at picture.png"
+    : null;
+}
 // quirk: Godot can print an ERROR only as it shuts down, after the frames are written.
 export function viewOutcome(dir, spec, { code, log, timedOut }) {
   let sample;
@@ -663,7 +678,7 @@ export function viewOutcome(dir, spec, { code, log, timedOut }) {
     : code !== 0 || error
       ? `exit ${code}${error ? `, ${error}` : ""}`
       : sample
-        ? null
+        ? suspicion(spec, sample, log)
         : "no frames were written";
   if (sample && late) sample.fence_timeouts = late;
   if (!wrong) return sample;

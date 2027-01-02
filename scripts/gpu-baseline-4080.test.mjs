@@ -443,9 +443,26 @@ test("one failed view does not throw the measured ones away", () =>
         () => viewOutcome(dir, spec, result),
         (error) => error.view && said.test(error.message) && error.sample.id === "park_dam",
       );
-    const fence = "ERROR: Timeout waiting for fence\n";
-    const hidden = viewOutcome(dir, spec, { code: 0, log: fence + fence, timedOut: false });
-    assert.equal(hidden.fence_timeouts, 2);
+    const fence = "ERROR: timeout waiting for fence\n   at: wait (metal3.cpp:54)\n";
+    const mac = { ...spec, any_card: true };
+    const loaded = "SCRAPKEEP_MENU_READY ms=1\n";
+    const see = (log) => viewOutcome(dir, mac, { code: 0, log, timedOut: false });
+    assert.equal(see(loaded + fence + fence).fence_timeouts, 2);
+    assert.throws(() => see(fence + loaded), /suspect, the engine waited/);
+    for (const [share, good] of [
+      [0.02, true],
+      [0.75, false],
+    ]) {
+      writeFileSync(path.join(dir, "frames.json"), JSON.stringify({ ...kept, black_share: share }));
+      if (good) assert.equal(see(loaded).black_share, share);
+      else
+        assert.throws(
+          () => see(loaded),
+          (error) =>
+            /75 % of the picture is black/.test(error.message) &&
+            error.sample.black_share === share,
+        );
+    }
     assert.throws(
       () => viewOutcome(dir, spec, { code: 0, log: fence + late, timedOut: false }),
       /unpair geometries/,
