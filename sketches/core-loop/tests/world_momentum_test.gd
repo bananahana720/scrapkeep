@@ -337,6 +337,11 @@ class WorldDouble extends Node:
 	var ctx
 
 
+class InStage extends RefCounted:
+	func in_stage() -> bool:
+		return true
+
+
 # What the churned ground reads: a stage it churns on, no terrain under it.
 class ChurnContext extends RefCounted:
 	var player
@@ -344,10 +349,7 @@ class ChurnContext extends RefCounted:
 	var tuning
 	var terrain = null
 	var run := {"stage": 1}
-	var flow = self
-
-	func in_stage() -> bool:
-		return true
+	var flow := InStage.new()
 
 
 # What a machine that hangs needs around it, and a machine that dies when told to.
@@ -722,6 +724,7 @@ func _smash_hung(reeled: bool, delta: float) -> void:
 	kit.anchor_body = was[1]
 	kit.smash_left = was[2]
 	around.body.free()
+	around.spawner = null
 
 
 # The throw off a smashed machine is the reward for reeling in: along the ball's way, never slower, and nothing to throw
