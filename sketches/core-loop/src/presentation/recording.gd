@@ -42,3 +42,7 @@ static func film_starts() -> void:
 	if missing != "":
 		music_off = true
 		printerr("this film has no music: the song file %s is missing" % missing)
+
+
+static func reset_for_tests() -> void:
+	music_off = false

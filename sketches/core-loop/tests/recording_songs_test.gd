@@ -22,7 +22,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_refusal()
 	await _silence()
-	Recording.music_off = false
+	Recording.reset_for_tests()
 	_game.free()
 	quit(_t.verdict())
 
@@ -46,7 +46,7 @@ func _silence() -> void:
 	Recording.music_off = false
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "slice"
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null or _game.presentation == null:
 		await physics_frame
@@ -54,7 +54,7 @@ func _silence() -> void:
 	for off: bool in [false, true]:
 		Recording.music_off = off and not "--plant=band" in OS.get_cmdline_user_args()
 		var audio: Audio = _game.presentation.audio
-		audio.call("_apply_volumes")
+		audio.set_muted(false)
 		mute[off] = AudioServer.is_bus_mute(AudioServer.get_bus_index("Music"))
 	var _ok1 := _t.eq("a recording without music holds no band", mute, {false: false, true: true})
 	var _ok2 := _t.check("its hits still sound", not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")))
