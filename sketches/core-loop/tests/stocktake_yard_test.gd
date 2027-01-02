@@ -323,7 +323,10 @@ func _rows(map) -> void:
 	_game.run.run_seed = kept
 	var rows: Array = drawn.keys()
 	rows.sort()
-	var laid: Array = map.survival_sites.filter(func(site: Dictionary) -> bool: return site["form"] == "yard").map(func(site: Dictionary) -> String: return site["row"])
+	var laid: Array = []
+	for site: Dictionary in map.survival_sites:
+		if site["form"] == "yard":
+			laid.append(site["row"])
 	laid.sort()
 	_t.check("every yard row of the map is drawn across run seeds, the same row for the same seed", steady and not laid.is_empty() and rows == laid, str(rows))
 	# A yard is open ground: no grapple anchor of the map's own fields stands in any yard row's ring, and the ring
