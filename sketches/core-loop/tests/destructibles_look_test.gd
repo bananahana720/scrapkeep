@@ -515,7 +515,7 @@ func _mean_ms(ticks: int, call: Callable) -> float:
 # make a tick wait, never make it quicker, and a tick that costs too much costs it every time.
 func _quickest_mean_ms(count: int, from_start: Callable, tick: Callable) -> float:
 	var quickest := PackedFloat64Array()
-	quickest.resize(count)
+	var _resized := quickest.resize(count)
 	quickest.fill(INF)
 	for _round in QUIET_ROUNDS:
 		from_start.call()
@@ -532,8 +532,8 @@ func _quickest_mean_ms(count: int, from_start: Callable, tick: Callable) -> floa
 func _tick_cost() -> void:
 	# Twenty intact pieces on the Mac Studio, a ball weaving through them at a speed under every bar, so
 	# each tick scans and the cue-bump path runs: the worst a tick costs with nothing breaking.
-	var x := [-6.0]
-	var field := [_make(_rows(20, func(i: int) -> int: return (i % 4) + 2))]
+	var x: Array[float] = [-6.0]
+	var field: Array[Destructibles] = [_make(_rows(20, func(i: int) -> int: return (i % 4) + 2))]
 	var ball_tick := func(i: int) -> void:
 		x[0] += 6.0 * DT
 		field[0].on_ball(Vector3(x[0], 1.0, 3.0 + sin(float(i) * 0.1) * 2.0), Vector3(6.0, 0.0, 0.0), 1, DT)
@@ -575,7 +575,7 @@ func _break_frame() -> void:
 	var slow := 0.0
 	for ms: float in _quickest_breaks(400):
 		slow += ms / 20.0
-	t.check("F control: a break that costs 0.4 ms more fails the mean", slow > TICK_CAP_MS, "%.4f ms" % slow)
+	var _noticed := t.check("F control: a break that costs 0.4 ms more fails the mean", slow > TICK_CAP_MS, "%.4f ms" % slow)
 
 
 # The quickest time of each piece that broke in every round. `extra_usec` is a cost each break gets on top.
