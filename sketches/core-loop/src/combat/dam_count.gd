@@ -42,8 +42,9 @@ const TIMBER_WIDTH := 16.0
 const TIMBER_REACH := 2.0
 const TIMBER_ENDS := 5.0
 const TIMBER_HEIGHT := 4.5
-# The ground it rolls over beyond the breaking wave, up to where it stops.
-const TIMBER_ROLLS_M := SPLASH_FROM - SPLASH_M + TIMBER_ENDS + TIMBER_REACH
+# It rolls down the ride high over the ground. From here on it is low enough to strike, until it stops.
+const TIMBER_FROM := 20.0
+const TIMBER_ROLLS_M := TIMBER_FROM + TIMBER_ENDS + TIMBER_REACH
 
 var phase := 1
 var lane := 0
@@ -240,7 +241,7 @@ static func lift(distance: float, height: float, velocity: Vector3, gravity: flo
 	return Vector3.UP * clampf(up, 0.0, 110.0)
 
 
-# When it comes out of the wave onto the open yard, on the clock of the gate.
+# When it is low enough to strike, on the clock of the gate.
 static func timber_lands() -> float:
-	var way := RUN - (SPLASH_FROM - SPLASH_M) - TIMBER_REACH
+	var way := RUN - TIMBER_FROM - TIMBER_REACH
 	return COUNT + TIMBER_TIME * way / (RUN + TIMBER_ENDS)

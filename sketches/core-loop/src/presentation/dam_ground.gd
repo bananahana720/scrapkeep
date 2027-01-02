@@ -147,19 +147,22 @@ func _warn_splash(w, count, base: Vector3) -> void:
 	_splash.set_progress(count.time / Count.COUNT)
 
 
-# The timber rolls on where the wave ends. Its mark fills until it is there, and goes with it.
+# The timber comes down with the wave and rolls on where that ends. Its mark fills until it strikes, then shows where it is.
 func _warn_timber(w, driver, base: Vector3) -> void:
 	var time: float = driver.count.time
 	if not driver.timber or time < 0.0 or time >= Count.COUNT + Count.TIMBER_TIME:
 		_drop(_timber)
 		_timber = null
 		return
-	var from := to_global(base + Vector3.BACK * (Count.SPLASH_FROM - Count.SPLASH_M))
+	var from := to_global(base + Vector3.BACK * Count.TIMBER_FROM)
 	if _timber == null or _timber.center.x != from.x or _timber.center.z != from.z:
 		_drop(_timber)
 		_timber = Telegraph.lane(self, w.terrain, Threat.Type.LANE, from, Vector3.FORWARD, Count.TIMBER_ROLLS_M, Count.TIMBER_WIDTH, Count.TIMBER_HEIGHT)
 		_timber.struck_by = "warden"
 	_timber.set_progress(time / Count.timber_lands())
+	if time >= Count.timber_lands():
+		var log_at: Vector3 = driver.log_position(w)
+		_timber.run_body(from.z - log_at.z, Count.TIMBER_REACH)
 
 
 func _land(mark: Node3D) -> Node3D:
