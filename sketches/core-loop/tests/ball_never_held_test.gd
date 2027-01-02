@@ -63,7 +63,8 @@ func _kinds() -> Array:
 
 
 func _in_second_half(kind: String) -> bool:
-	return KINDS[kind].get("cable", false) or kind in NOWHERE
+	var row: Dictionary = KINDS[kind]
+	return row.has("cable") or kind in NOWHERE
 
 
 func _initialize() -> void:
@@ -156,7 +157,7 @@ func _roll(kind: String, speed: float, high := 0.0) -> Dictionary:
 	if kind != "nobody":
 		if unit == null:
 			return {}
-		lead = unit.attack_lead(game.player.ball_position() - unit.global_position)
+		lead = unit.call(&"attack_lead", game.player.ball_position() - unit.global_position)
 	var ticks := 0
 	while ticks < roundi((lead - RUN_UP_S) * hz):
 		await physics_frame
@@ -182,7 +183,7 @@ func _roll(kind: String, speed: float, high := 0.0) -> Dictionary:
 	out["line"] = line_after
 	out["hurt"] = hurt
 	if unit != null and is_instance_valid(unit):
-		out["caught"] = unit.caught
+		out["caught"] = unit.get(&"caught")
 	return out
 
 
