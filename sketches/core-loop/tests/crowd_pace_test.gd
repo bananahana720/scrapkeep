@@ -27,7 +27,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	_flags()
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -50,30 +49,12 @@ func _run() -> void:
 	_t.check("with fewer the instruments follow every picture", small == PICTURES, "%d of %d" % [small, PICTURES])
 	var most := floori(PICTURES / ceilf(READ_WAIT_S / PICTURE_S)) + 1
 	_t.check("but the tools are read no more often than in a crowd", _reads >= most / 2 and _reads <= most, "%d of %d, at most %d" % [_reads, PICTURES, most])
-	# The park sends some of its own in every step, so that eight are nine to the fight: one is left, and they come to it.
-	for enemy: Node in _game.combat.spatial_hash.all().slice(1):
-		_game.combat.spatial_hash.remove(enemy)
-		enemy.queue_free()
-	for i in 5:
-		await physics_frame
-	var few: int = _game.combat.spatial_hash.size()
-	_t.check("such a fight calms what is read and not what moves", few <= CrowdPace.FROM
-		and root.get_meta("reads_paced", false) and not root.get_meta("crowd_paced", true), "%d about" % few)
 	_fill(home, CrowdPace.FROM + 1)
 	var more := await _refreshes(CrowdPace.HORDE_FROM)
 	_t.check("with %d they wait for every second picture at least" % (CrowdPace.FROM + 1), more > 0 and more * 2 <= PICTURES, "%d of %d" % [more, PICTURES])
 	_t.check("the rules of a horde do not begin there", not _game.combat.horde_active() and not root.get_meta("horde_active", true))
 	_game.free()
 	quit(_t.verdict())
-
-
-func _flags() -> void:
-	var holder := Node.new()
-	CrowdPace.tell(holder, 1)
-	_t.check("one machine calms the readings alone", holder.get_meta("reads_paced", false) and not holder.get_meta("crowd_paced", true))
-	CrowdPace.forget(holder)
-	_t.check("after the fight neither is left", not holder.has_meta("reads_paced") and not holder.has_meta("crowd_paced"))
-	holder.free()
 
 
 func _fill(home: Vector3, count: int) -> void:

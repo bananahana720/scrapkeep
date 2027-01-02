@@ -184,7 +184,7 @@ func _process(_delta: float) -> void:
 		_cable_accum = 0.0
 		return
 	var tree := get_tree() if is_inside_tree() else null
-	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("reads_paced", false))
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("crowd_paced", false))
 	if horde_on and _delta > 0.0:
 		_cable_accum += _delta
 		if _cable_accum < 0.10:

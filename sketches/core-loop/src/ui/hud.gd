@@ -2720,11 +2720,11 @@ func _process(delta: float) -> void:
 	var flow_arena: bool = flow.in_arena
 	var state_changed := flow_state != _hud_last_state or flow_arena != _hud_last_arena
 	# With few about all that moves moves in every picture. The words and the tools are read as often as in a crowd.
-	_hud_read_accum += step_dt
+	_hud_read_accum += step_dt / maxf(Engine.time_scale, 0.01)
 	var hud_read := not playing or horde_on or delta <= 0.0 or _hud_poll_tick == 0 or state_changed or _hud_read_accum >= HUD_FAST_WAIT_S
 	if hud_read:
 		_hud_read_accum = 0.0
-	_step_toast(step_dt, hud_read)
+	_step_toast(step_dt)
 	damage_numbers.step(step_dt)
 	if reticle != null:
 		reticle.horde_active = horde_on
@@ -3198,12 +3198,11 @@ func _drop_owed() -> void:
 		_held_toast = {}
 
 
-func _step_toast(delta: float, cards := true) -> void:
+func _step_toast(delta: float) -> void:
 	if launch_card == null or _toast_row == null:
 		return
 	_step_first_words(delta)
-	if cards:
-		_step_cards()
+	_step_cards()
 	if not launch_card.showing() and not _held_toast.is_empty():
 		if not needed_more(_toast, _held_toast):
 			_show_toast(_held_toast)

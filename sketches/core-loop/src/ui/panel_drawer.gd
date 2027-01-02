@@ -75,7 +75,7 @@ var _drawer_accum := 0.0
 func _process(_delta: float) -> void:
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
-	var horde_on := root != null and bool(root.get_meta("reads_paced", false))
+	var horde_on := root != null and bool(root.get_meta("crowd_paced", false))
 	if horde_on and _delta > 0.0:
 		_drawer_accum += _delta
 		if _drawer_accum < 0.08:

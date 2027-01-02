@@ -258,7 +258,7 @@ func _process(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
-	var horde_on := root != null and bool(root.get_meta("reads_paced", false))
+	var horde_on := root != null and bool(root.get_meta("crowd_paced", false))
 	if horde_on and not visible and delta > 0.0:
 		_dial_poll_accum += delta
 		if _dial_poll_accum < 0.064:
