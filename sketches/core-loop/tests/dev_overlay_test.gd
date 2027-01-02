@@ -177,22 +177,24 @@ func _perf_table(overlay: DevOverlay) -> void:
 
 
 # Headless draws no frames, so only an overlay's first look at the counter samples one: take a new overlay.
-func _perf_strip(game, console) -> void:
+func _perf_strip(game: Game, console: DevConsole) -> void:
 	var fresh := DevOverlay.new()
 	game.add_child(fresh)
 	fresh.setup(game, console)
-	fresh.set_perf_mode("on")
+	var _said := fresh.set_perf_mode("on")
 	await process_frame
 	await process_frame
-	var text: String = fresh.find_children("*", "Label", true, false)[0].text
-	for word in ["triangles", "textures", "step", "slowest 1 %"]:
-		_t.check("the strip names %s" % word, word in text, text)
+	var label: Label = fresh.find_children("*", "Label", true, false)[0]
+	var text := label.text
+	for word: String in ["triangles", "textures", "step", "slowest 1 %"]:
+		var _named := _t.check("the strip names %s" % word, word in text, text)
 	fresh.free()
 	var times := PackedFloat32Array(range(100, 0, -1))
-	_t.eq("the slowest one in a hundred", DevOverlay.slowest_share(times, 0.01), 100.0)
-	_t.eq("the slowest ten in a hundred", DevOverlay.slowest_share(times, 0.1), 91.0)
-	_t.eq("the middle one", DevOverlay.slowest_share(times, 0.5), 51.0)
-	_t.eq("no pictures, no time", DevOverlay.slowest_share(PackedFloat32Array(), 0.01), 0.0)
+	for row: Array in [["the slowest one in a hundred", times, 0.01, 100.0], ["the slowest ten in a hundred", times, 0.1, 91.0],
+			["the middle one", times, 0.5, 51.0], ["no pictures, no time", PackedFloat32Array(), 0.01, 0.0]]:
+		var seen_times: PackedFloat32Array = row[1]
+		var share: float = row[2]
+		var _same := _t.eq(row[0], DevOverlay.slowest_share(seen_times, share), row[3])
 
 
 func _telegraphs(game, overlay: DevOverlay) -> void:

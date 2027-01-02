@@ -6,6 +6,7 @@ const CampHub := preload("res://src/world/camp_hub.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Game := preload("res://src/game.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const Director := preload("res://src/world/director.gd")
@@ -100,7 +101,8 @@ func _setup() -> void:
 	var counts: bool = spec.get("counts_only", false)
 	# The warm-up and the camp behind the menu need more memory than a computer without a card has.
 	if counts:
-		game.skip_bake_warm()
+		var played: Game = game
+		played.skip_bake_warm()
 	game.test_mode = counts
 	root.add_child(game)
 	await process_frame
@@ -265,9 +267,9 @@ func _ride_along() -> void:
 
 
 func _survey() -> void:
-	var terrain = game.ctx.terrain
-	var spawn: Vector3 = terrain.spawn_point(stage)
-	var beacon: Vector3 = terrain.beacon_point(stage)
+	var terrain: Terrain = game.ctx.terrain
+	var spawn := terrain.spawn_point(stage)
+	var beacon := terrain.beacon_point(stage)
 	var back := Vector3(spawn.x - beacon.x, 0, spawn.z - beacon.z).normalized()
 	var stops := {"start": spawn, "way": spawn.lerp(beacon, OVERLOOK_SHARE.get(spec.map, 0.5)), "goal": beacon + back * 22}
 	for stop: String in stops:
@@ -275,7 +277,7 @@ func _survey() -> void:
 	await cost.survey(stops, -back)
 	surveyed = true
 	last = 0
-	RenderingServer.frame_post_draw.connect(_sample)
+	var _error := RenderingServer.frame_post_draw.connect(_sample)
 
 
 func _ray(target: Vector3) -> Dictionary:
@@ -493,7 +495,7 @@ func _sample() -> void:
 			return
 		if ride and slots.is_empty() and not surveyed:
 			RenderingServer.frame_post_draw.disconnect(_sample)
-			_survey()
+			_survey.call_deferred()
 			return
 		if Engine.get_frames_drawn() <= 0 or calls <= 0 or not _active():
 			_fail("no drawn scene after warmup")

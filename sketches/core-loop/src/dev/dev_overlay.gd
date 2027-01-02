@@ -633,7 +633,7 @@ func _sample_frame() -> void:
 	var tele := get_tree().get_nodes_in_group("telegraph").size()
 	var foes := get_tree().get_nodes_in_group("enemy").size()
 	var view := get_viewport().get_viewport_rid()
-	_perf_text.text = "%d fps | %.1f ms, worst %.1f, slowest 1 %% %.1f | %d/%d\n%d draws | %.2f M triangles | graphics %.1f ms | step %.1f ms | textures %d MB" % [
+	_perf_text.text = "%d fps | %.1f ms, worst %.1f, slowest 1 %% %.1f | %d/%d\n%d draws | %.2f M triangles | graphics %.1f ms | worst step %.1f ms | textures %d MB" % [
 		Engine.get_frames_per_second(), slowest_share(_tail_ms, 0.5), worst, slowest_share(_tail_ms, 0.01), foes, tele,
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0,
@@ -645,7 +645,7 @@ func _sample_frame() -> void:
 
 func _keep_tail(took: float) -> void:
 	if _tail_ms.size() < TAIL_FRAMES:
-		_tail_ms.append(took)
+		var _full := _tail_ms.append(took)
 		return
 	_tail_ms[_tail_at] = took
 	_tail_at = (_tail_at + 1) % TAIL_FRAMES

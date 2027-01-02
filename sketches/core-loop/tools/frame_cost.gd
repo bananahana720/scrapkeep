@@ -1,5 +1,10 @@
 extends RefCounted
 
+const Game := preload("res://src/game.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+
 # What each group of things adds to one picture. The picture stands still, one group at a time is left out of it, and
 # what the engine then counts less is that group's cost: draw calls and triangles after culling and far levels, apart
 # for the picture itself and for its shadows. Only the drawing is switched, no node changes and no game code runs.
@@ -24,14 +29,14 @@ const KEYS := ["draws", "triangles", "shadow_draws", "shadow_triangles", "canvas
 
 var report := {}
 var _tree: SceneTree
-var _game
+var _game: Game
 var _stage: int
 var _frames: int
 var _viewport: RID
 var _dearest: Array[Dictionary] = []
 
 
-func _init(tree: SceneTree, game, stage: int, frames: int) -> void:
+func _init(tree: SceneTree, game: Game, stage: int, frames: int) -> void:
 	_tree = tree
 	_game = game
 	_stage = stage
@@ -48,7 +53,7 @@ func survey(stops: Dictionary, ahead: Vector3) -> void:
 			var heading := ahead.rotated(Vector3.UP, TAU * turn / HEADINGS)
 			await _stand(stops[stop], heading)
 			var row := await _count(1)
-			row.merge({"stop": stop, "turn": 360 / HEADINGS * turn, "at": stops[stop], "heading": heading})
+			row.merge({"stop": stop, "turn": roundi(360.0 / HEADINGS * turn), "at": stops[stop], "heading": heading})
 			views.append(row)
 	_dearest = [_most(views, "draws"), _most(views, "triangles")]
 	if _dearest[0] == _dearest[1]:
@@ -58,16 +63,17 @@ func survey(stops: Dictionary, ahead: Vector3) -> void:
 
 
 func take_apart() -> void:
-	report.pictures = []
+	var pictures: Array[Dictionary] = []
 	if _dearest.is_empty():
-		report.pictures.append(await _picture())
+		pictures.append(await _picture())
 	for i in _dearest.size():
 		if i > 0:
 			_tree.paused = false
 			await _stand(_dearest[i].at, _dearest[i].heading)
 		var row := await _picture()
 		row.merge({"stop": _dearest[i].stop, "turn": _dearest[i].turn})
-		report.pictures.append(row)
+		pictures.append(row)
+	report.pictures = pictures
 
 
 func _picture() -> Dictionary:
@@ -81,10 +87,12 @@ func _picture() -> Dictionary:
 		# Some things live on while the game is held. Each part is held against a picture taken shortly before it.
 		if rows.size() % 8 == 7:
 			whole = await _count(maxi(_frames, COUNTED))
-		_show(parts[key], false)
-		rows[key] = _less(whole, await _count(maxi(_frames, COUNTED)))
-		rows[key].things = parts[key].size()
-		_show(parts[key], true)
+		var views: Array = parts[key]
+		_show(views, false)
+		var row := _less(whole, await _count(maxi(_frames, COUNTED)))
+		row.things = views.size()
+		rows[key] = row
+		_show(views, true)
 	var passes := {"shadows of the sun": await _without(_suns(), "shadow_enabled", false, whole),
 		"shadows of lamps": await _without([_tree.root], "positional_shadow_atlas_size", 0, whole)}
 	if _frames > 1:
@@ -112,13 +120,16 @@ func _without(holders: Array, property: String, off: Variant, whole: Dictionary)
 		holder.set(property, off)
 	var row := _less(whole, await _count(maxi(_frames, COUNTED)))
 	for i in holders.size():
-		holders[i].set(property, before[i])
+		var holder: Object = holders[i]
+		holder.set(property, before[i])
 	return row
 
 
 func _stand(at: Vector3, heading: Vector3) -> void:
-	_game.player.reset_to(at)
-	_game.camera.snap(heading)
+	var ball: PlayerBall = _game.player
+	var camera: ChaseCamera = _game.camera
+	ball.reset_to(at)
+	camera.snap(heading)
 	for tick in EASE_TICKS:
 		await _tree.physics_frame
 
@@ -132,16 +143,13 @@ static func _most(views: Array[Dictionary], what: String) -> Dictionary:
 
 
 static func _plain(row: Dictionary) -> Dictionary:
-	var copy := row.duplicate()
-	copy.erase("at")
-	copy.erase("heading")
-	return copy
+	return {"stop": row.stop, "turn": row.turn}.merged(_less(row, {}))
 
 
 static func _less(whole: Dictionary, without: Dictionary) -> Dictionary:
 	var row := {}
 	for key: String in KEYS:
-		row[key] = whole[key] - without[key]
+		row[key] = whole[key] - without.get(key, 0)
 	return row
 
 
@@ -164,11 +172,13 @@ func _count(frames: int) -> Dictionary:
 		before = Time.get_ticks_usec()
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(_viewport))
 		cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(_viewport))
-	gpu.sort()
-	cpu.sort()
-	all.sort()
-	return fewest.merged({"blinking_triangles": most - fewest.shadow_triangles, "gpu_ms": gpu[gpu.size() / 2],
-		"render_cpu_ms": cpu[cpu.size() / 2], "frame_ms": all[all.size() / 2]})
+	return fewest.merged({"blinking_triangles": most - fewest.shadow_triangles, "gpu_ms": _middle(gpu),
+		"render_cpu_ms": _middle(cpu), "frame_ms": _middle(all)})
+
+
+static func _middle(times: Array[float]) -> float:
+	times.sort()
+	return times[times.size() >> 1]
 
 
 func _drawn() -> Dictionary:
@@ -185,7 +195,7 @@ func _info(type: int, what: int) -> int:
 
 static func _show(views: Array, on: bool) -> void:
 	# Something may leave the game meanwhile.
-	for view in views.filter(is_instance_valid):
+	for view: GeometryInstance3D in views.filter(is_instance_valid):
 		RenderingServer.instance_set_visible(view.get_instance(), on)
 
 
@@ -195,9 +205,7 @@ func _parts() -> Dictionary:
 		if not view.is_visible_in_tree():
 			continue
 		var key := _part_of(view)
-		if not parts.has(key):
-			parts[key] = []
-		parts[key].append(view)
+		parts[key] = parts.get(key, []) + [view]
 	return parts
 
 
@@ -212,13 +220,14 @@ func _part_of(view: Node) -> String:
 		return "effects/danger marks"
 	if view is GPUParticles3D or view is CPUParticles3D:
 		return "effects/particles"
-	var ground: Node = _game.ctx.terrain.park_ground(_stage)
+	var terrain: Terrain = _game.ctx.terrain
+	var ground: Node = terrain.park_ground(_stage)
 	if ground in line:
 		return "terrain/%s" % _name_of(line[mini(line.find(ground) + 1, line.size() - 1)])
 	var branch := line[0]
 	if branch == _game.player or branch == _game.camera:
 		return "ball and pilot/ball"
-	if branch in [_game.presentation, _game.world, _game.ctx.terrain.geometry_root(_stage)] and line.size() > 1:
+	if branch in [_game.presentation, _game.world, terrain.geometry_root(_stage)] and line.size() > 1:
 		branch = line[1]
 	var part := _name_of(branch)
 	return "%s/%s" % [GROUPS.get(part, "props"), part]
