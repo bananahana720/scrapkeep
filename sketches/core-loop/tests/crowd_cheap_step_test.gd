@@ -66,6 +66,7 @@ func _run() -> void:
 		for kind: String in HOLDERS:
 			await _a_far_one_lets_the_ball_out(kind, hz)
 		await _none_is_shared_near_the_ball(hz)
+		await _a_far_heavy_one_knows_its_floor(hz)
 	_game.free()
 	quit(_t.verdict())
 
@@ -162,4 +163,15 @@ func _none_is_shared_near_the_ball(hz: int) -> void:
 				nearest = minf(nearest, enemy.global_position.distance_to(ball))
 	_t.check("a part of the full crowd is in the outer ranks (%d Hz)" % hz, outer > 0, "%d machine steps" % outer)
 	_t.check("no machine is there within the ball's reach (%d Hz)" % hz, nearest > CLEAR_M, "the nearest was %.1f m away" % nearest)
+	_clear()
+
+
+# No sweep has told it of a floor. Were that its only word, it would not know that it went over an edge.
+func _a_far_heavy_one_knows_its_floor(hz: int) -> void:
+	var heavy = _stand("ballast_heavy", Vector3.ZERO)
+	for i in CROWD:
+		_stand("mag_trapper", Vector3(25.0 + 4.0 * i, 0.0, -30.0))
+	await _frames(hz / 2, _flat + FAR_BALL)
+	_t.check("the heavy one is in an outer rank (%d Hz)" % hz, heavy.lod_tier != Enemy.LodTier.NEAR)
+	_t.check("and has marked where it stands (%d Hz)" % hz, heavy.perch_y != INF)
 	_clear()
