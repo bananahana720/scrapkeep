@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "secret-lost-tape-s4102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/secret-lost-tape-s4102.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/secret_lost_tape.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/secret-lost-tape-s4102.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/secret_lost_tape.wav",
    "bpm_before": 90.05,
    "bpm_after": 89.96,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_lost_tape/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_lost_tape/drums.wav",
      "sha256": "2560aa5f1499ed17621b4f874a0ce8dda9835f5a107e7c1c117983dd170e2676"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_lost_tape/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_lost_tape/bass.wav",
      "sha256": "8f8aa05fc17412aceb2cd6ef3ce723ee474d7b233e7943d7e1c61933630b12c2"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_lost_tape/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_lost_tape/other.wav",
      "sha256": "8ee2a256d4b5b2f50746205832a024556eab4b363a7ea66b1221a62f6a85eff5"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_lost_tape/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_lost_tape/vocals.wav",
      "sha256": "997fc284bc9ae85692a94d67140395e2b9293c426f811836790ace7f662050da"
     }
    },

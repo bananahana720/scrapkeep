@@ -90,13 +90,25 @@ signal event_ended(event_id: String, outcome: String)
 signal event_progress(event_id: String, fraction: float)
 signal launched(velocity: Vector3)
 # A park that plays as a table (world/park_table.gd): a lit shot was made and the chain stands at `mult`; the mode or the
-# peak has begun ("mode", "peak") or is over (""); the chain ended and paid.
+# peak has begun ("mode", "peak") or is over (""); the chain ended and paid, or its pot was banked and it starts again.
 @warning_ignore("unused_signal")
 signal table_shot(id: String, at: Vector3, mult: int)
 @warning_ignore("unused_signal")
 signal table_phase(phase: String)
+# A machine beaten in the mode brought its peak this near, from 0 to 1.
+@warning_ignore("unused_signal")
+signal table_rises(share: float)
 @warning_ignore("unused_signal")
 signal table_chain_ended(mult: int, pay: float)
+# A machine thrown through an open shot paid at once. The chain runs on.
+@warning_ignore("unused_signal")
+signal table_throw_paid(pay: float)
+# The piece of the running peak was fetched.
+@warning_ignore("unused_signal")
+signal table_piece_paid()
+# The ball made a move of this kind and the chain has so many steps, or "" when a poor landing or a hit took its moves or its pot.
+@warning_ignore("unused_signal")
+signal table_move(kind: String, steps: int)
 signal pressure_changed(pressure: float)
 signal threat_rose(tier: int)
 
@@ -217,10 +229,22 @@ signal crews_laid(crews: Node3D)
 signal great_ball_rolls(ball: Node3D)
 # Prizes hang in the open of a stage. `prizes` is a HungPrizes and goes with the stage.
 signal prizes_hung(prizes: Node3D)
+# The bells of a stage hang in their gates. `bells` is a world/track_bells.gd and goes with the stage.
+signal bells_hung(bells: Node3D)
+# The great ball's sidings, with their points and walls. `sidings` is a world/great_sidings.gd and goes with the great ball.
+signal sidings_laid(sidings: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal
 var lunch_eaten: Signal
+
+
+func hang_bells(bells: Node3D) -> void:
+	bells_hung.emit(bells)
+
+
+func lay_sidings(sidings: Node3D) -> void:
+	sidings_laid.emit(sidings)
 
 
 func lay_crews(crews: Node3D) -> void:

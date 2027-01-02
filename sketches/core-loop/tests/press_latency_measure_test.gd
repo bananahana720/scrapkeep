@@ -83,7 +83,7 @@ func _initialize() -> void:
 	_t.eq("a misspelt case is caught", Capture.unknown_cases(["pilot_back", "roll"]), ["pilot_back"])
 
 	_t.check("a user folder under artifacts/local is scratch", Capture.scratch_user_dir("/r/artifacts/local/ua08/home/Library/x", "/r"))
-	_t.check("the real saves folder is not", not Capture.scratch_user_dir("/Users/a/Library/Application Support/Godot/app_userdata/core-loop", "/r"))
+	_t.check("the real saves folder is not", not Capture.scratch_user_dir("/Users/someone/Library/Application Support/Godot/app_userdata/core-loop", "/r"))
 	_t.check("a sibling folder named like it is not", not Capture.scratch_user_dir("/r/artifacts/local-other/x", "/r"))
 	_check_symlink_guard()
 

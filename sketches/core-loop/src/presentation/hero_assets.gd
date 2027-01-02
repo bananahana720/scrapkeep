@@ -11,6 +11,7 @@ const Palette := preload("res://src/core/palette.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
+const GlazeView := preload("res://src/presentation/glaze_view.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const WARDEN_BASE := "res://assets/models/warden_clamp_base.glb"
 const WARDEN_KITS := {"reactor": "reactor", "swarm": "hive", "mind": "mind"}
@@ -38,6 +39,9 @@ const WARDEN_BODIES := {
 		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"]},
 	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint"},
 }
+const PoseEase := preload("res://src/presentation/pose_ease.gd")
+const WARDEN_AGAIN_S := 0.2
+const WARDEN_STEADY := ["idle", "active", "glide"]
 const WARDEN_BODY_BLENDS := {
 	"reactor": {"idle": 1.0, "pulse_warn": 0.5, "pulse": 0.1, "active": 0.5, "chunk_lost": 0.8, "chunk_lost_1": 0.8,
 		"chunk_lost_2": 0.8, "chunk_lost_3": 0.8, "shrug": 0.2, "gates_open": 0.3, "pour": 0.3, "final_quiet": 2.0},
@@ -65,6 +69,8 @@ const HIVE_TEARS_MOST := 9
 const LOOSE_CELLS := 5
 # About the longest side of such a piece.
 const LOOSE_M := 6.0
+# No further from his body than this the ball broke it off itself.
+const BROKEN_BY_BALL_M := 8.0
 const HIVE_SOCKET := Vector3(0.94, 0.45, 0.94)
 const HIVE_LAMPS_OUT_S := 1.5
 # The drones round him drop once his clip has stopped, and are gone within this time.
@@ -3165,6 +3171,9 @@ func _dress_warden(warden) -> void:
 			warden.mount_driver.bind_winch(winch)
 			winch.build(warden)
 		return
+	var bare: Node = warden
+	if GlazeView.dressed(bare):
+		return
 	if not is_inside_tree() or not is_instance_valid(warden) or not warden.is_inside_tree() or _wardens.has(warden.get_instance_id()):
 		return
 	if not warden.has_method("look_node") or not warden.has_method("kit_node"):
@@ -3408,8 +3417,9 @@ func _dress_warden_body(warden) -> void:
 		_ask_lens_paint(body, rec.materials.ancient_enamel, wreck)
 		if rec.zinc:
 			rec.wreck = WardenWreck.new(body, rec.skeleton)
-			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel)
 			WardenIron.edge_light(_edge_light(), body)
+		if rec.zinc or rec.iron:
+			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel, rec.zinc)
 			for piece: Dictionary in rec.pieces:
 				WonPieces.stand_ready(piece.mesh, warden)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
@@ -3550,10 +3560,10 @@ func _set_bone_pose(skel: Skeleton3D, bone: int, entry: Dictionary) -> void:
 
 func _play_body(rec: Dictionary, clips: Array, backwards := false) -> void:
 	rec.queue = clips.slice(1)
-	_start_body_clip(rec, String(clips[0]), backwards)
+	start_body_clip(rec, String(clips[0]), backwards)
 
 
-func _start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
+func start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
 	var blend: float = WARDEN_BODY_BLENDS[rec.body_kind].get(clip, -1.0)
 	for p in rec.players:
 		var player := p as AnimationPlayer
@@ -3562,8 +3572,12 @@ func _start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void
 			continue
 		if backwards:
 			player.play_backwards(clip, blend)
-		else:
-			player.play(clip, blend)
+			continue
+		# Told twice while it runs, Godot plays on: the second hit would show nothing. How he stands and works may go on.
+		if player.is_playing() and player.current_animation == clip and not clip in WARDEN_STEADY:
+			PoseEase.again(player, clip, WARDEN_AGAIN_S)
+			continue
+		player.play(clip, blend)
 
 
 func _body_clip_finished(clip: StringName, id: int) -> void:
@@ -3571,14 +3585,14 @@ func _body_clip_finished(clip: StringName, id: int) -> void:
 	if rec.is_empty():
 		return
 	if not rec.queue.is_empty():
-		_start_body_clip(rec, String(rec.queue.pop_front()))
+		start_body_clip(rec, String(rec.queue.pop_front()))
 		return
 	if _fallen_wardens.has(id):
 		rec.over = true
 		return
 	if rec.final or (String(clip) == "grip_falter" and rec.warden.staggered()):
 		return
-	_start_body_clip(rec, "idle")
+	start_body_clip(rec, "idle")
 
 
 func _update_warden_body(rec: Dictionary) -> void:
@@ -3767,7 +3781,7 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 			clip = "chunk_shed"
 			_filter_shed(rec.players[0], ring)
 			entry = {"bone": rec.skeleton.find_bone(ring) if rec.skeleton != null else -1}
-			if rec.has("pieces"):
+			if rec.has("pieces") and (rec.zinc or _at_ball(rec.warden)):
 				_fly_piece(rec.warden, rec.pieces[n - 1])
 		"mind":
 			var finger: Dictionary = MIND_CHUNK_FINGERS[n - 1]
@@ -3790,7 +3804,7 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 
 
 # Of every ring he can lose, the cells that fly on with the ball. Cut while he hangs there, so no blow waits for it.
-func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictionary]:
+func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D, zinc: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var view: MeshInstance3D = null
 	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
@@ -3810,7 +3824,7 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictiona
 			faces += spots[-1].slide(Vector3.UP)
 			for part in skel.get_bone_children(cell):
 				bones.append(skel.get_bone_name(part))
-		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat)
+		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat, zinc)
 		var lamps := {}
 		for i in mesh.get_surface_count():
 			var lamp := mesh.surface_get_material(i) as StandardMaterial3D
@@ -3823,6 +3837,16 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictiona
 			lamps[lamp] = worn[lamp]
 		out.append({"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps})
 	return out
+
+
+# Whether the ball is at him. The pit's Warden can lose a piece to the hook or to his own fall, far from the ball: nothing
+# may come out of the air beside it then.
+func _at_ball(warden: Warden) -> bool:
+	if not warden.target is WonPieces.Ball:
+		return false
+	var ball: WonPieces.Ball = warden.target
+	var at := ball.shown_position()
+	return warden.nearest_point(at).distance_to(at) <= BROKEN_BY_BALL_M
 
 
 func _fly_piece(warden: Warden, lost: Dictionary) -> void:

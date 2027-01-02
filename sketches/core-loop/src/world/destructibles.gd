@@ -803,10 +803,6 @@ func live_dust_clouds() -> int:
 	return _live_of(_dust_clouds)
 
 
-func live_sparks() -> int:
-	return _spray_calls
-
-
 func spray_calls() -> int:
 	return _spray_calls
 

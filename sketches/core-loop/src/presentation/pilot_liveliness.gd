@@ -24,7 +24,8 @@ const MAX_RECOIL_RAD := deg_to_rad(18.0)
 const GFORCE_MULT := 1.22
 const STEP_SMOOTH := 0.0
 const STEP_30 := 30.0
-const STEP_HZ := STEP_30
+# Pilots move smoothly, ears and tails too. The machines keep their steps.
+const STEP_HZ := STEP_SMOOTH
 const FIXED_SUBSTEP := 1.0 / 360.0
 const DOME_CLEARANCE_RADIUS_M := 0.94
 const VERLET_CHAINS := {
@@ -37,6 +38,15 @@ const VERLET_CHAINS := {
 	"curl.R": {"stiffness": 64.0, "damping": 7.2, "drive": 1.12, "max_rad": 0.38, "tip_m": 0.18},
 	"goggles": {"stiffness": 135.0, "damping": 13.5, "drive": 0.45, "max_rad": 0.08, "tip_m": 0.09},
 }
+
+# How much of its parent's turn a loose part leaves behind before its spring brings it after.
+const HANGS_BACK := {"tail.01": 0.55, "tail.02": 0.50, "ear.L": 0.60, "ear.R": 0.60, "crest": 0.45}
+# A turn reaches the loose parts over this time, so that no frame rate gives them a harder tug.
+const TUG_S := 0.012
+# A new clip may move the head far in one picture. That is a cut, not a whip.
+const MAX_TUG_RAD := 0.30
+# A reaction moves ears and tail itself. The springs go on beneath it at this share.
+const IN_REACTION := 0.75
 
 var gforce_mult := GFORCE_MULT
 var pilot_class := "pylon_engineer"
@@ -72,6 +82,8 @@ var _has_held := false
 
 var _verlet_pos := {}
 var _verlet_prev := {}
+var _tug: Dictionary[String, Vector2] = {}
+var _parent_was: Dictionary[String, Quaternion] = {}
 var _last_dome_radius_m := 0.0
 var _spring_sim: Node = null
 
@@ -200,6 +212,8 @@ func reset_state() -> void:
 	_held_verlet.clear()
 	_verlet_pos.clear()
 	_verlet_prev.clear()
+	_tug.clear()
+	_parent_was.clear()
 	_last_dome_radius_m = 0.0
 	if _spring_sim != null and is_instance_valid(_spring_sim) and _spring_sim.has_method("reset"):
 		_spring_sim.call("reset")
@@ -418,6 +432,14 @@ func _step_verlet_chains(h: float, prof: Dictionary) -> void:
 			"goggles":
 				target = Vector2(clampf((_bounce * 0.22 - _recoil * 0.16) * gog_g, -deg_to_rad(2.5), deg_to_rad(2.5)), 0.0)
 
+		var tug: Vector2 = _tug.get(chain_name, Vector2.ZERO)
+		if tug != Vector2.ZERO:
+			# The part stays where it was while its parent turns on: both places shift, its own speed does not.
+			var share := tug * (1.0 - exp(-h / TUG_S))
+			_tug[chain_name] = tug - share
+			pos -= share
+			prev -= share
+
 		var vel := (pos - prev) / h
 		var k := float(spec.stiffness)
 		var d := float(spec.damping)
@@ -428,6 +450,27 @@ func _step_verlet_chains(h: float, prof: Dictionary) -> void:
 			next = next.normalized() * max_r
 		_verlet_prev[chain_name] = pos
 		_verlet_pos[chain_name] = next
+
+
+# Reads how far a clip, a gesture or a vault has turned each parent since the last picture. Steering and recoil come after
+# this: the springs know them already, and exactly so at every frame rate.
+func _feel_parents(skel: Skeleton3D) -> void:
+	for chain_name: String in HANGS_BACK:
+		var bone := skel.find_bone(chain_name)
+		var parent := skel.get_bone_parent(bone) if bone >= 0 else -1
+		if parent < 0:
+			continue
+		var now := skel.get_bone_global_pose(parent).basis.get_rotation_quaternion()
+		if _parent_was.has(chain_name):
+			var turn := now * _parent_was[chain_name].inverse()
+			if turn.w < 0.0:
+				turn = -turn
+			var way := Vector3(turn.x, turn.y, turn.z) * 2.0
+			var side := way.y if chain_name.begins_with("tail") else way.z
+			var left: Vector2 = _tug.get(chain_name, Vector2.ZERO)
+			var hang: float = HANGS_BACK[chain_name]
+			_tug[chain_name] = (left + Vector2(way.x, side) * hang).limit_length(MAX_TUG_RAD)
+		_parent_was[chain_name] = now
 
 
 func observe_frame(still: bool, _eye_world: Vector3, delta: float, glance_turn: float = 0.0) -> void:
@@ -676,8 +719,11 @@ func _couple_arm_to_grip(skel: Skeleton3D, upper_name: String, lower_name: Strin
 # Driving yields the upper body to a gesture. The flight poses join at
 # the lap bar, so neither end of that handoff goes through the yoke.
 func driving_weight() -> float:
-	if not is_instance_valid(_animator) or not _animator.is_playing():
+	if not is_instance_valid(_animator):
 		return 1.0
+	if not _animator.is_playing():
+		# Between the end of a clip and the next one he keeps the pose it ended on.
+		return 0.0 if _animator.assigned_animation in PilotReactions.ENDS_ON_RIDE else 1.0
 	var clip := _animator.current_animation
 	if clip == PilotReactions.BASES.idle.clip:
 		return 1.0
@@ -709,22 +755,7 @@ func _hold_handle(skel: Skeleton3D) -> void:
 		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", action.grip.global_position, hold)
 
 
-func _process_modification() -> void:
-	var skel := get_skeleton()
-	if skel == null or liveliness_weight <= 0.001:
-		return
-	_hold_handle(skel)
-	if is_reduced_motion():
-		return
-	var w := liveliness_weight * driving_weight()
-	var grip := Vector2.ONE
-	if _vault != null:
-		var cheering := is_instance_valid(_animator) and _animator.current_animation == "big_cheer"
-		grip = _vault.pose(skel, liveliness_weight if cheering else w, cheering)
-		if is_instance_valid(_animator) and _animator.current_animation != PilotReactions.BASES.idle.clip:
-			PilotGestures.pose(skel, _animator, profile(), liveliness_weight, _cable_side)
-	if w <= 0.001:
-		return
+func _pose_driving(skel: Skeleton3D, w: float, grip: Vector2) -> void:
 	var breath := _breath_signal() * w
 	var sway := sin(_phase * 0.5 + 0.9) * deg_to_rad(1.6) * w
 
@@ -762,10 +793,33 @@ func _process_modification() -> void:
 		_apply_world_axis_rotation(skel, "upper_arm.L", Vector3.RIGHT, (-_recoil * 0.35) * w)
 		_apply_world_axis_rotation(skel, "upper_arm.R", Vector3.RIGHT, (-_recoil * 0.35) * w)
 
+
+func _process_modification() -> void:
+	var skel := get_skeleton()
+	if skel == null or liveliness_weight <= 0.001:
+		return
+	_hold_handle(skel)
+	if is_reduced_motion():
+		_tug.clear()
+		_parent_was.clear()
+		return
+	var w := liveliness_weight * driving_weight()
+	var grip := Vector2.ONE
+	if _vault != null:
+		var cheering := is_instance_valid(_animator) and _animator.current_animation == "big_cheer"
+		grip = _vault.pose(skel, liveliness_weight if cheering else w, cheering)
+		if is_instance_valid(_animator) and _animator.current_animation != PilotReactions.BASES.idle.clip:
+			PilotGestures.pose(skel, _animator, profile(), liveliness_weight, _cable_side)
+	_feel_parents(skel)
+	if w > 0.001:
+		_pose_driving(skel, w, grip)
+
 	if secondary_mode == "spring_bone":
 		max_secondary_dome_radius(skel)
 		return
 
+	# Fingers hold what the clip gives them, and the glasses sit tight: those two wait for the drive.
+	var loose := liveliness_weight * lerpf(IN_REACTION, 1.0, driving_weight())
 	var v_tail1: Vector2 = _held_verlet.get("tail.01", _verlet_pos.get("tail.01", Vector2.ZERO)) if _has_held else _verlet_pos.get("tail.01", Vector2.ZERO)
 	var v_tail2: Vector2 = _held_verlet.get("tail.02", _verlet_pos.get("tail.02", Vector2.ZERO)) if _has_held else _verlet_pos.get("tail.02", Vector2.ZERO)
 	var v_ear_l: Vector2 = _held_verlet.get("ear.L", _verlet_pos.get("ear.L", Vector2.ZERO)) if _has_held else _verlet_pos.get("ear.L", Vector2.ZERO)
@@ -775,15 +829,15 @@ func _process_modification() -> void:
 	var v_curl_r: Vector2 = _held_verlet.get("curl.R", _verlet_pos.get("curl.R", Vector2.ZERO)) if _has_held else _verlet_pos.get("curl.R", Vector2.ZERO)
 	var v_gog: Vector2 = _held_verlet.get("goggles", _verlet_pos.get("goggles", Vector2.ZERO)) if _has_held else _verlet_pos.get("goggles", Vector2.ZERO)
 
-	_apply_dome_cleared_chain(skel, "ear.L", v_ear_l.x, v_ear_l.y, w, true)
-	_apply_dome_cleared_chain(skel, "ear.R", v_ear_r.x, v_ear_r.y, w, true)
-	_apply_dome_cleared_chain(skel, "crest", v_crest.x, v_crest.y, w, true)
+	_apply_dome_cleared_chain(skel, "ear.L", v_ear_l.x, v_ear_l.y, loose, true)
+	_apply_dome_cleared_chain(skel, "ear.R", v_ear_r.x, v_ear_r.y, loose, true)
+	_apply_dome_cleared_chain(skel, "crest", v_crest.x, v_crest.y, loose, true)
 	_apply_dome_cleared_chain(skel, "curl.L", v_curl_l.x, v_curl_l.y, w, true)
 	_apply_dome_cleared_chain(skel, "curl.R", v_curl_r.x, v_curl_r.y, w, true)
 	_apply_dome_cleared_chain(skel, "goggles", v_gog.x, v_gog.y, w, false)
 	# The fur can extend well past the last joint. Limit only the
 	# outward arc of each curl, after spring overshoot.
 	var yaw: Vector2 = profile().get("yaw_limit", Vector2(-PI, PI))
-	_apply_dome_cleared_chain(skel, "tail.01", v_tail1.x, clampf(v_tail1.y, yaw.x, yaw.y), w, false)
-	_apply_dome_cleared_chain(skel, "tail.02", v_tail2.x, clampf(v_tail2.y, yaw.x, yaw.y), w, false)
+	_apply_dome_cleared_chain(skel, "tail.01", v_tail1.x, clampf(v_tail1.y, yaw.x, yaw.y), loose, false)
+	_apply_dome_cleared_chain(skel, "tail.02", v_tail2.x, clampf(v_tail2.y, yaw.x, yaw.y), loose, false)
 	max_secondary_dome_radius(skel)

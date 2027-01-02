@@ -48,6 +48,22 @@
         }
       ]
     },
+    "cart crew": {
+      "_": "Read by sketches/core-loop/tests/crew_motion_test.gd: the game moves these, the file holds no clip. Angles and arms as a person's. Legs of 0.55 m instead of 0.9 m turn that much faster for the same run: a sprinter's 950 (hip) and 1200 (knee) times 1.65.",
+      "has": ["Stoker_Body", "UpperL", "ForeL", "ThighL", "ShinL"],
+      "joints": {
+        "Fore": { "bend": [0, 150], "speed": 1400 },
+        "Upper": { "speed": 1000 },
+        "Shin": { "bend": [0, 150], "speed": 2000 },
+        "Thigh": { "speed": 1600 }
+      },
+      "names": {
+        "elbow": "Fore:bend",
+        "shoulder": "Upper:speed",
+        "knee": "Shin:bend",
+        "hip": "Thigh:speed"
+      }
+    },
     "four legs": {
       "has": ["leg_fl", "leg_fr", "leg_bl", "leg_br"],
       "joints": { "head": { "speed": 800 } },
@@ -55,6 +71,156 @@
     }
   },
   "models": {
+    "pilot_sable_craft": {
+      "holds": {
+        "hand.L": {
+          "at": [-0.32, 0.05, -0.4], "most_m": 0.012,
+          "clips": {
+            "big_cheer": [[0, 0], [2.79, 2.79]],
+            "brace": [[0, 0], [0.42, 0.58]],
+            "cast_line": "all",
+            "cast_special": "all",
+            "class_up": [[0, 0.04], [0.79, 1]],
+            "drop_land": [[0, 0.12], [0.67, 2.17]],
+            "heave": [[0, 0], [0.71, 0.79]],
+            "idle_loop": "all",
+            "phew": [[0, 0], [0.79, 0.79]],
+            "slump": [[0, 0], [1.5, 1.5]],
+            "smash": "all",
+            "ult_ready": "all",
+            "ult_recover": [[0.37, 0.58]],
+            "ult_ride_loop": [],
+            "ult_strike": [],
+            "ult_windup": [[0, 0]],
+            "unlock": [[0, 0.04], [1.79, 2.37]],
+            "wince": [[0, 0], [0.5, 0.5]]
+          }
+        },
+        "hand.R": {
+          "at": [0.32, 0.05, -0.4], "most_m": 0.012,
+          "clips": {
+            "big_cheer": [[0, 0], [2.79, 2.79]],
+            "brace": [[0, 0], [0.42, 0.58]],
+            "cast_line": [[0, 0], [0.5, 0.5]],
+            "cast_special": [[0, 0]],
+            "class_up": [[0, 0.04], [1, 1]],
+            "drop_land": [[0, 0.12], [1.42, 2.17]],
+            "heave": [[0, 0], [0.75, 0.79]],
+            "idle_loop": "all",
+            "phew": [[0, 0.08], [0.25, 0.33], [0.79, 0.79]],
+            "slump": [[0, 0], [1.5, 1.5]],
+            "smash": [[0, 0], [0.25, 0.58]],
+            "ult_ready": "all",
+            "ult_recover": [[0.37, 0.58]],
+            "ult_ride_loop": [],
+            "ult_strike": [],
+            "ult_windup": [[0, 0]],
+            "unlock": [[0, 0.04], [1.87, 2.37]],
+            "wince": [[0, 0], [0.5, 0.5]]
+          }
+        }
+      }
+    },
+    "pilot_rivet_craft": {
+      "holds": {
+        "hand.L": {
+          "at": [-0.32, 0.05, -0.4], "most_m": 0.012,
+          "clips": {
+            "big_cheer": [[0, 0], [2.79, 2.79]],
+            "brace": "all",
+            "cast_line": "all",
+            "cast_special": "all",
+            "class_up": "all",
+            "drop_land": [[0, 0.33], [1.29, 2.17]],
+            "heave": [[0, 0], [0.71, 0.79]],
+            "idle_loop": "all",
+            "phew": [[0, 0.08], [0.25, 0.33], [0.79, 0.79]],
+            "slump": [[0, 0], [1.5, 1.5]],
+            "smash": "all",
+            "ult_ready": "all",
+            "ult_recover": [[0.21, 0.67]],
+            "ult_ride_loop": [],
+            "ult_strike": [],
+            "ult_windup": [[0, 0]],
+            "unlock": "all",
+            "wince": [[0, 0], [0.5, 0.5]]
+          }
+        },
+        "hand.R": {
+          "at": [0.32, 0.05, -0.4], "most_m": 0.012,
+          "clips": {
+            "big_cheer": [[0, 0], [2.79, 2.79]],
+            "brace": "all",
+            "cast_line": [[0, 0], [0.5, 0.5]],
+            "cast_special": [[0, 0], [0.58, 0.58]],
+            "class_up": "all",
+            "drop_land": [[0, 0.33], [2.08, 2.17]],
+            "heave": [[0, 0], [0.75, 0.79]],
+            "idle_loop": [[0, 2.33], [3.46, 4.17]],
+            "phew": [[0, 0], [0.79, 0.79]],
+            "slump": [[0, 0], [1.5, 1.5]],
+            "smash": "all",
+            "ult_ready": [[0, 0], [0.75, 0.79]],
+            "ult_recover": [[0.5, 0.67]],
+            "ult_ride_loop": [],
+            "ult_strike": [],
+            "ult_windup": [[0, 0]],
+            "unlock": [[0, 0.42], [2.17, 2.37]],
+            "wince": [[0, 0], [0.5, 0.5]]
+          }
+        }
+      }
+    },
+    "pilot_cannon_craft": {
+      "holds": {
+        "hand.L": {
+          "at": [-0.32, 0.05, -0.4], "most_m": 0.012,
+          "clips": {
+            "big_cheer": [[0, 0], [2.79, 2.79]],
+            "brace": "all",
+            "cast_line": "all",
+            "cast_special": "all",
+            "class_up": "all",
+            "drop_land": "all",
+            "heave": "all",
+            "idle_loop": "all",
+            "phew": [[0, 0], [0.79, 0.79]],
+            "slump": [[0, 0], [1.5, 1.5]],
+            "smash": "all",
+            "ult_ready": "all",
+            "ult_recover": [[0.37, 0.58]],
+            "ult_ride_loop": [],
+            "ult_strike": [],
+            "ult_windup": [[0, 0]],
+            "unlock": "all",
+            "wince": [[0, 0], [0.42, 0.5]]
+          }
+        },
+        "hand.R": {
+          "at": [0.32, 0.05, -0.4], "most_m": 0.012,
+          "clips": {
+            "big_cheer": [[0, 0], [2.79, 2.79]],
+            "brace": "all",
+            "cast_line": [[0, 0], [0.46, 0.46]],
+            "cast_special": [[0, 0], [0.58, 0.58]],
+            "class_up": [[0, 0.04], [0.87, 0.87]],
+            "drop_land": "all",
+            "heave": [[0, 0], [0.79, 0.79]],
+            "idle_loop": [[0, 0.37], [1.21, 2.79]],
+            "phew": "all",
+            "slump": [[0, 0], [1.5, 1.5]],
+            "smash": [[0, 0], [0.5, 0.54]],
+            "ult_ready": [[0, 0.08], [0.37, 0.79]],
+            "ult_recover": [[0.37, 0.58]],
+            "ult_ride_loop": [],
+            "ult_strike": [],
+            "ult_windup": [[0, 0]],
+            "unlock": [[0, 0.12], [2.42, 2.79]],
+            "wince": [[0, 0], [0.42, 0.5]]
+          }
+        }
+      }
+    },
     "pilot_kest_craft": {
       "holds": {
         "hand.L": {

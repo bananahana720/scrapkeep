@@ -47,7 +47,10 @@ const W1_DRUMS := {"pack": "boss_brindle", "clip": "build", "stem": "drums", "vo
 const W1_TUNE := {"pack": "roam_spillway", "clip": "calm", "stem": "other", "volume_db": 6.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
 const W2_DRUMS := {"pack": "boss_waking", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "late_ms": -8.0, "swell": [-14.0, 0.0, 0.0, 4.0]}
 const W2_TUNE := {"pack": "roam_dig", "clip": "calm", "stem": "other", "volume_db": 5.0, "lowpass_hz": null, "start_bar": 8.0, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
-const W3_DRUMS := {"pack": "boss_mind", "clip": "build", "stem": "drums", "volume_db": -2.0, "lowpass_hz": null, "swell": [-14.0, 0.0, 0.0, 4.0]}
+# World 3's two bands are cut from one take, so each is the other's second drummer and both keep one beat. For
+# the crown it starts at bar 5: the four bars before are the crown's own.
+const W3_DRUMS := {"pack": "highdraft_crown", "clip": "build", "stem": "drums", "volume_db": -2.0, "lowpass_hz": null, "swell": [-14.0, 0.0, 0.0, 4.0]}
+const CROWN_DRUMS := {"pack": "highdraft", "clip": "build", "stem": "drums", "volume_db": -2.0, "lowpass_hz": null, "start_bar": 4.0, "swell": [-14.0, 0.0, 0.0, 4.0]}
 const W3_TUNE := {"pack": "roam_highdraft", "clip": "calm", "stem": "other", "volume_db": 6.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
 # After the fall the same tune lies under the relief, 4 to 5 dB under the level the park is rolled at, over four even
 # bars. Each lifts its quiet end, World 2's most, so the bed never sinks into a hole before the tune is back.
@@ -57,6 +60,11 @@ const W3_BED := {"pack": "roam_highdraft", "clip": "travel", "stem": "other", "v
 const DROP_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 6.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
 # The flume's own drop is written without a bass, so the bass of its bars before the drop plays on through it.
 const FLUME_BASS := {"pack": "cable_reach", "clip": "open", "stem": "bass", "volume_db": 4.0, "lowpass_hz": null}
+# The second act's drums over the first's sparse ones, both cut from one take. They strike 5.7 ms after them.
+const UPPER_DRUMS := {"pack": "dig_deep", "clip": "drop", "stem": "drums", "volume_db": -3.0, "lowpass_hz": null, "late_ms": -5.7}
+# A hardstyle kick the game makes itself (deck_fx.gd), under drops that are written without a low end: one a beat,
+# its tail on midi, the note both bands stand on.
+const KICKS := {"pack": "made", "clip": "kick", "stem": "drums", "midi": 31, "volume_db": -9.0, "lowpass_hz": null}
 # Outside the dam a drop brings drums only: no tune from another key.
 const W1 := {
 	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": SILENT_DB, "other": 1.0}},
@@ -74,14 +82,24 @@ const W3 := {
 	"own": {"pivot": FAR_TUNE, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": 0.0, "other": 2.0}},
 	"swells": {"pivot": DARK, "build": WAKE_TUNE, "home": HOME},
 	"ring": RING,
-	"guests": {"telegraph": [W3_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
+	"guests": {"telegraph": [W3_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, KICKS]},
 }
 const ROWS := {
 	"cable_reach": W1,
-	"dig_upper": W2,
+	"dig_upper": {
+		"own": W2["own"],
+		"swells": W2["swells"],
+		"ring": RING,
+		"guests": {"telegraph": [W2_DRUMS], "open": [W2_TUNE, HIT], "break": [W2_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, UPPER_DRUMS]},
+	},
 	"dig_deep": W2,
 	"highdraft": W3,
-	"highdraft_crown": W3,
+	"highdraft_crown": {
+		"own": W3["own"],
+		"swells": W3["swells"],
+		"ring": RING,
+		"guests": {"telegraph": [CROWN_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_BED, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, KICKS]},
+	},
 	"spillway": {
 		"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": 4.0, "other": 1.0}},
 		"swells": {"build": WAKE, "home": HOME},

@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-shift-bell-holler-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-shift-bell-holler-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_shift_bell_holler.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-shift-bell-holler-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_shift_bell_holler.wav",
    "bpm_before": 103.99,
    "bpm_after": 104.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_shift_bell_holler/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_shift_bell_holler/drums.wav",
      "sha256": "1cbb080a11aa86ab70827de31b1b171d42e3a8527b77fd3072f5760a6ac8fce5"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_shift_bell_holler/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_shift_bell_holler/bass.wav",
      "sha256": "a37735e737c0350e00635a131b8ad8ccd4a7b8ae4f1b1e2d259b4dd44edeee15"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_shift_bell_holler/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_shift_bell_holler/other.wav",
      "sha256": "29e6a230910919e579a1540b50065e001640e854ad9552e29297db08ca2529af"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_shift_bell_holler/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_shift_bell_holler/vocals.wav",
      "sha256": "b484b27f3505209f8586272175c3f44e9131d2fd43a8df656cf07e1a545508fb"
     }
    },

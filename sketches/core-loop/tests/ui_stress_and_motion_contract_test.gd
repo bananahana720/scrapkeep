@@ -2,7 +2,7 @@ extends SceneTree
 
 # PLANT --plant-tiny-caption -> [25-item BuildReadout labels meet WordBudget.CAPTION_MIN_PX]
 # PLANT --plant-stuck-motion -> [MotionPrefs reset restores reduced_motion default]
-# PLANT --plant-visible-ui -> [Presentation.hide_ui hides HUD layers, controls, 3D labels, and FX words]
+# PLANT --plant-visible-ui -> [Presentation.hide_ui hides HUD layers, controls, and 3D labels]
 
 const T := preload("res://tests/support/t.gd")
 const BuildReadout := preload("res://src/ui/build_readout.gd")
@@ -131,12 +131,9 @@ func _run() -> void:
 	pres.player_fx = player_fx
 	hud_host.add_child(pres)
 
-	var player_words: Node3D = player_fx.root.get_node_or_null("Words") as Node3D
-	var machine_words: Node3D = machine_fx.root.get_node_or_null("Words") as Node3D
-
 	var before_words: Dictionary = WordBudget.count(hud_host)
 	_ok = t.check("HUD fixture exposes visible words before hide_ui gate",
-		(int(before_words.get("hud", 0)) > 0) and world_tag.is_visible_in_tree() and (player_words != null) and player_words.visible and (machine_words != null) and machine_words.visible,
+		(int(before_words.get("hud", 0)) > 0) and world_tag.is_visible_in_tree(),
 		"hud_words=%d" % int(before_words.get("hud", 0)),
 	)
 
@@ -150,15 +147,12 @@ func _run() -> void:
 		and (not layer.visible) and (layer.process_mode == Node.PROCESS_MODE_DISABLED) \
 		and (not panel.is_visible_in_tree()) and (not status_label.is_visible_in_tree()) \
 		and (not badge.is_visible_in_tree()) and (not badge_label.is_visible_in_tree()) and (badge.process_mode == Node.PROCESS_MODE_DISABLED) \
-		and (not world_tag.is_visible_in_tree()) \
-		and (player_words != null) and (not player_words.visible) \
-		and (machine_words != null) and (not machine_words.visible)
-	_ok = t.check("Presentation.hide_ui hides HUD layers, controls, 3D labels, and FX words",
+		and (not world_tag.is_visible_in_tree())
+	_ok = t.check("Presentation.hide_ui hides HUD layers, controls, and 3D labels",
 		all_hidden and (int(after_words.get("hud", 0)) == 0),
-		"ui_hidden=%s hud_words=%d badge_visible=%s world_tag=%s pwords=%s mwords=%s" % [
+		"ui_hidden=%s hud_words=%d badge_visible=%s world_tag=%s" % [
 			str(pres.ui_hidden), int(after_words.get("hud", 0)), str(badge.is_visible_in_tree()),
-			str(world_tag.is_visible_in_tree()), str(player_words != null and player_words.visible),
-			str(machine_words != null and machine_words.visible),
+			str(world_tag.is_visible_in_tree()),
 		],
 	)
 

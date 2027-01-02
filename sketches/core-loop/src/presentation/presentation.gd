@@ -3,11 +3,15 @@ extends Node
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
+const SidingsView := preload("res://src/presentation/sidings_view.gd")
+const GreatRound := preload("res://src/world/great_round.gd")
 const PrizeView := preload("res://src/presentation/prize_view.gd")
 const HeatSounds := preload("res://src/presentation/heat_sounds.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const StokerView := preload("res://src/presentation/stoker_view.gd")
 const SweeperView := preload("res://src/presentation/sweeper_view.gd")
+const BellView := preload("res://src/presentation/bell_view.gd")
+const GrooveView := preload("res://src/presentation/groove_view.gd")
 const GreatView := preload("res://src/presentation/great_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const RamReady := preload("res://src/presentation/ram_ready.gd")
@@ -88,6 +92,9 @@ const BeatShake := preload("res://src/presentation/beat_shake.gd")
 const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
 
 
+# How long the lens has to see the ball over whole rock before things behind rock are left out again.
+const COVER_RESTS_S := 0.3
+var _cover_rests := COVER_RESTS_S
 var _cliff_cut := Vector4.ZERO
 var _cliff_bank := Vector3.ZERO
 var _cliff_ground: Texture2D
@@ -145,6 +152,7 @@ const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
 const CREW_HEARD_M := 55.0
 const CREW_FAINTER_M := 45.0
+const SHAKE_FELT_M := 170.0
 const CRATER_SCENERY := "res://src/presentation/crater_scenery.gd"
 
 
@@ -172,6 +180,16 @@ func _hear_crew(at: Vector3, db: float, pitch: float, sound: String) -> void:
 	var far := maxf(0.0, at.distance_to(here) - CREW_HEARD_M)
 	var sounds: Object = audio
 	sounds.call("play_at", "boss_phase_changed", here + (at - here).limit_length(CREW_HEARD_M), db - far / CREW_FAINTER_M, pitch, "SFX", sound)
+
+
+# Something heavy far away is hardly felt.
+func _shake_from(much: float, seconds: float, at: Vector3) -> void:
+	var player: Object = ctx.player
+	var camera: Object = ctx.camera
+	var here: Vector3 = player.call("shown_position")
+	var near := clampf(1.0 - at.distance_to(here) / SHAKE_FELT_M, 0.0, 1.0)
+	if near > 0.0:
+		camera.call("shake", much * near * near, seconds)
 
 
 func setup(ctx_ref, staged := false) -> void:
@@ -227,7 +245,7 @@ func setup(ctx_ref, staged := false) -> void:
 			drop_raised.call_deferred())
 		var heat_view := HeatView.new()
 		add_child(heat_view)
-		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
+		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works, Callable(ctx.terrain, "height")))
 		var heat_sounds := HeatSounds.new()
 		add_child(heat_sounds)
 		@warning_ignore("unsafe_method_access")
@@ -246,12 +264,25 @@ func setup(ctx_ref, staged := false) -> void:
 				view.show_signs(one.stone, _hear_crew, ctx.player.shown_position, Callable(ctx.terrain, "height"))
 				view.show_ball(ctx.camera.shake, one.roads)
 				SweeperView.new().show_crew(one.crew, _hear_crew, ctx.camera.shake, i + 1))
-		ctx.events.great_ball_rolls.connect(func(ball: Node3D) -> void:
+		ctx.events.great_ball_rolls.connect(func(ball: GreatRound) -> void:
 			var show := GreatShow.new()
 			ball.add_child(show)
 			show.setup(ctx.player, ctx.camera, audio)
 			show.follow(ball)
-			ball.flattened.connect(show.flattened))
+			var _flat := ball.flattened.connect(show.flattened)
+			var groove := GrooveView.new()
+			ball.add_child(groove)
+			groove.lay(ball.path, Callable(ctx.terrain, "height"))
+			# Its shadow runs before it, the grit hops and it rumbles, on the round and on every siding.
+			GreatView.new().show_signs(ball, _hear_crew, Callable(ctx.player, "shown_position"), Callable(ctx.terrain, "height")))
+		SignalLifetime.listen(self, ctx.events.sidings_laid, func(sidings: Node3D) -> void:
+			var points := SidingsView.new()
+			points.show_sidings(sidings, _hear_crew, _shake_from, Callable(ctx.terrain, "height"))
+			_points = points)
+		SignalLifetime.listen(self, ctx.events.bells_hung, func(bells: Node3D) -> void:
+			BellView.new().show_bells(bells, _hear_crew)
+			if is_instance_valid(_points):
+				_points.mark_bells(bells))
 		ctx.events.prizes_hung.connect(func(prizes: Node3D) -> void:
 			var show := PrizeView.new()
 			prizes.add_child(show)
@@ -456,10 +487,21 @@ func _process(_delta: float) -> void:
 		RenderingServer.global_shader_parameter_set(&"rib_pass", rib)
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
+	_leave_out_behind_rock(_delta, passes > 0.0 or rib > 0.0)
 	var bank := _bank_ahead() if _cliff_cut.w > 0.0 else Vector3.ZERO
 	if bank != _cliff_bank:
 		_cliff_bank = bank
 		RenderingServer.global_shader_parameter_set(&"cliff_bank", bank)
+
+
+# Rock that opens lets the player see what is behind it, so then all of it has to be drawn.
+func _leave_out_behind_rock(delta: float, opens: bool) -> void:
+	@warning_ignore("unsafe_method_access")
+	var whole: bool = _last_eye.is_finite() and not opens and _cliff_cut.w <= 0.0 and ctx.camera.sees_ball()
+	_cover_rests = maxf(_cover_rests - delta, 0.0) if whole else COVER_RESTS_S
+	var view := get_viewport()
+	if view != null and view.use_occlusion_culling != (_cover_rests <= 0.0):
+		view.use_occlusion_culling = _cover_rests <= 0.0
 
 
 # What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
@@ -491,6 +533,8 @@ func _bank_ahead() -> Vector3:
 
 func _exit_tree() -> void:
 	_indoors.show_all()
+	if get_viewport() != null:
+		get_viewport().use_occlusion_culling = false
 	if _ground_pass > 0.0:
 		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
 	if _rib_pass > 0.0:
@@ -548,6 +592,7 @@ func drop_raised() -> void:
 
 
 var _boils_wired := false
+var _points: SidingsView
 var _boil_marker := {}
 var _boil_marker_at := Vector3.ZERO
 
@@ -905,9 +950,6 @@ func hide_ui() -> void:
 		node.process_mode = Node.PROCESS_MODE_DISABLED
 	for node in scope.find_children("*", "Label3D", true, false):
 		node.visible = false
-	# A word shows its own label again when the next hit lands.
-	player_fx.hide_words()
-	machine_fx.hide_words()
 
 
 func _sync_dressing() -> void:

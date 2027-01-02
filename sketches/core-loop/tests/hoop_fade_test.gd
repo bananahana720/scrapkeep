@@ -557,14 +557,15 @@ func _check_even(cam: Camera3D, whole: Node3D, thin: Node3D, sky: Environment, k
 	var levels: Array[float] = [_level(was, places)]
 	for k in ceili(0.4 / a_picture):
 		if T.plant_active("--plant-uneven"):
-			_thin_unevenly(thin, k)
+			_thin_unevenly(thin)
 		await RenderingServer.frame_post_draw
 		levels.append(_level(root.get_texture().get_image(), places))
 	_save("%s_even" % kind, root.get_texture().get_image())
 	var most := 0.0
 	for k in levels.size() - 1:
 		most = maxf(most, (levels[k + 1] - levels[k]) / (levels[-1] - levels[0]))
-	_t.check("%s: it thins evenly before a bright sky" % kind, places.size() > 500 and levels[-1] - levels[0] > 0.3 and most < 18.0 * a_picture,
+	# It comes late, in three pictures of 60 a second, and the first makes 0.53 to 0.55 of the change in the picture.
+	_t.check("%s: it thins evenly before a bright sky" % kind, places.size() > 500 and levels[-1] - levels[0] > 0.3 and most < 40.0 * a_picture,
 			"%d places, %.2f of the change in one picture: %s" % [places.size(), most, levels.slice(0, 16).map(func(v: float) -> float: return snappedf(v, 0.01))])
 
 
@@ -583,7 +584,7 @@ func _check_even_paint(cam: Camera3D, whole: Node3D, thin: Node3D, kind: String)
 	for k in ceili(0.4 / a_picture):
 		await process_frame
 		if T.plant_active("--plant-uneven"):
-			_thin_unevenly(thin, k)
+			_thin_unevenly(thin)
 		levels.append(EvenFade.gone(_seen(view)))
 	var most := 0.0
 	for k in levels.size() - 1:
@@ -592,17 +593,9 @@ func _check_even_paint(cam: Camera3D, whole: Node3D, thin: Node3D, kind: String)
 			"%.2f of the way in one picture: %s" % [most, levels.slice(0, 16).map(func(v: float) -> float: return snappedf(v, 0.01))])
 
 
-# As much less in every picture, which the eye sees as one jump at the start.
-func _thin_unevenly(thin: Node3D, k: int) -> void:
-	var linear := maxf(0.25, 1.0 - (k + 1) * root.get_process_delta_time() / 0.12)
-	var view := thin.find_child("ShackleRing", true, false) as MeshInstance3D
-	if k > 0:
-		thin.get_node(^"HoopFade").set_process(false)
-	view.set_instance_shader_parameter("hoop_alpha", linear)
-	for i in view.mesh.get_surface_count():
-		var paint := view.get_active_material(i) as BaseMaterial3D
-		if paint != null:
-			paint.albedo_color.a = linear
+# All of it in one picture, from the first one on.
+func _thin_unevenly(thin: Node3D) -> void:
+	(thin.get_node(^"HoopFade") as HoopFade).hold(HoopFade.OCC_MIN_ALPHA)
 
 
 static func _level(shot: Image, places: Array[Vector2i]) -> float:

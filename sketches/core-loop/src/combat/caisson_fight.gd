@@ -176,7 +176,7 @@ func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	_meet = centre + Vector3.UP * 10.0
 	_warden = warden
 	cage = Cage.new()
-	cage.build(warden)
+	cage.build(warden, rig)
 	warden.spec["is_shut"] = shut
 	# Beaten, he stays beside the plate until the player leaves by a gate.
 	warden.spec["lies_s"] = INF
@@ -190,6 +190,14 @@ func shut() -> bool:
 
 func warning() -> bool:
 	return not rig.falls.is_empty()
+
+
+# Where a side of his cage that flew to `at` lies: on the floor of the bowl and off its bank.
+func _bars_lie(at: Vector3) -> Vector3:
+	var lies := centre + ((at - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 9.0)
+	var ground: Object = _warden.terrain
+	lies.y = ground.call("height", lies.x, lies.z)
+	return lies
 
 
 # The held keys keep their meaning round a bore: how far the travel of a ball in one has been turned,
@@ -747,8 +755,13 @@ func lose(left: int) -> void:
 	if is_instance_valid(cage):
 		if left == 0:
 			cage.fall_away()
-		else:
+		elif left >= 4:
 			cage.stand()
+		else:
+			var rider: Object = _warden.target
+			var ball: Node3D = rider.call("body")
+			var going: Vector3 = ball.get("linear_velocity")
+			cage.tear(4 - left, going, _warden.global_position - ball.global_position, _bars_lie)
 	if left == 1:
 		_clear_bank()
 	# The guards he called are part of his fight: they and their marks go with him.

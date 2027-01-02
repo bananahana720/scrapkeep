@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "master.wav",
-   "source": "/home/andrew/scratch/w17/qp/remake/work/cands/take-mind-overclock/s6205/master.wav",
-   "stretched": "/home/andrew/scratch/w17/qp/remake/work/pack/stretched/take_mind_overclock.wav",
+   "source": "local/scratch/w17/qp/remake/work/cands/take-mind-overclock/s6205/master.wav",
+   "stretched": "local/scratch/w17/qp/remake/work/pack/stretched/take_mind_overclock.wav",
    "bpm_before": 150,
    "bpm_after": 150,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_mind_overclock/drums.wav",
+     "path": "local/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_mind_overclock/drums.wav",
      "sha256": "6e257282183749e63f8b74dca5403f33231556c544960d35a2e8ec03aa67fda2"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_mind_overclock/bass.wav",
+     "path": "local/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_mind_overclock/bass.wav",
      "sha256": "e9b99ff4c18372a3c9ab99396e041f5a75bfd54dcaf8f8a13fbdb85f0661f8f8"
     },
     "other": {
-     "path": "/home/andrew/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_mind_overclock/other.wav",
+     "path": "local/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_mind_overclock/other.wav",
      "sha256": "a6042f336dc5189f4dc3a723a3765743382a990d89cd24f0b8937907fd6596df"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_mind_overclock/vocals.wav",
+     "path": "local/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_mind_overclock/vocals.wav",
      "sha256": "b09c4a76991c4b7d84d48799a18f6e68315d4b0283f2521ade59eec08955370a"
     }
    },

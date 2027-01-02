@@ -3,6 +3,7 @@ render_mode cull_back;
 
 #include "res://assets/park/cliff_lens.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
+#include "res://assets/park/calm_rock.gdshaderinc"
 
 varying vec3 v_world;
 
@@ -20,7 +21,18 @@ void fragment() {
 	vec4 paint = paint_in_range(COLOR);
 	float cover = 0.85 * smoothstep(0.02, 0.38, 1.0 - paint.r + 0.45 * drift);
 	vec3 face = normalize((INV_VIEW_MATRIX * vec4(lie, 0.0)).xyz);
-	Surface rock = world_rock(v_world, face, cover, 0.0);
+	float calm = calm_share(-VERTEX.z);
+	vec3 across = dFdx(v_world);
+	vec3 upward = dFdy(v_world);
+	Surface rock = Surface(vec3(0.2), face, 0.95, 1.0);
+	// Where nothing of the near rock is left, it is not worked out either.
+	if (calm < 1.0) {
+		rock = world_rock(v_world, face, cover, 0.0);
+	}
+	if (calm > 0.0) {
+		vec3 flows = calm_layers(v_world, max(length(across), length(upward)), vec3(0.285, 0.255, 0.245), vec3(0.135, 0.125, 0.135));
+		rock = Surface(mix(rock.albedo, flows, calm), normalize(mix(rock.normal, face, calm)), mix(rock.roughness, 0.95, calm), mix(rock.occlusion, 1.0, calm));
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
 	// Where a panel came off the rock is young, paler and has no dark varnish yet.
 	vec3 young = mix(rock.albedo, vec3(0.46, 0.29, 0.20), 0.55);
@@ -31,14 +43,12 @@ void fragment() {
 	vec2 dx = dFdx(v_world.xz);
 	vec2 dy = dFdy(v_world.xz);
 	// The mine's scans are cut for walls of twenty metres. Up close a block at a bench's edge needs stone of its own size.
-	vec3 ax = dFdx(v_world);
-	vec3 ay = dFdy(v_world);
-	float close = 1.0 - smoothstep(0.008, 0.020, max(length(ax), length(ay)));
+	float close = 1.0 - smoothstep(0.008, 0.020, max(length(across), length(upward)));
 	if (world_excavation.z > 0.0 && close > 0.0) {
 		vec3 facet = world_facet(v_world, face);
 		bool east = abs(facet.x) > abs(facet.z);
 		vec2 at = vec2(east ? v_world.z : v_world.x, -v_world.y) / 1.7;
-		WorldScan chip = world_plane(world_beds.z, at, vec2(east ? ax.z : ax.x, -ax.y) / 1.7, vec2(east ? ay.z : ay.x, -ay.y) / 1.7,
+		WorldScan chip = world_plane(world_beds.z, at, vec2(east ? across.z : across.x, -across.y) / 1.7, vec2(east ? upward.z : upward.x, -upward.y) / 1.7,
 				east ? WORLD_Z : WORLD_X, -WORLD_Y);
 		float grain = clamp(dot(chip.ah.rgb, vec3(0.23, 0.68, 0.09)) / 0.19, 0.40, 1.60);
 		rock.albedo *= mix(1.0, grain, 0.80 * close);

@@ -79,7 +79,7 @@ var ground_on := Callable()
 var _felt_at := Vector3.INF
 # The shown way, level.
 var _out := Vector3.ZERO
-# The edges looked at for walls and drops, as [which way it faces, whether one stands there].
+# The edges looked at for walls and drops, as [which way it faces, the push towards it, whether one stands there].
 var _looked: Array[Array] = []
 # The ground looked at, as [the push, where it leaves, whether a ball that strays counts, the metres].
 var _grounds: Array[Array] = []
@@ -500,12 +500,13 @@ func _ends_at_wall(way: Dictionary, at: Vector3, middle: Vector3, rolls: Callabl
 	if not rolls.is_valid():
 		return false
 	for known in _looked:
-		if known[0].angle_to(way["over"]) < PI / FAN:
-			return known[1]
+		# Another push reaches the same edge metres further on, and a wall may stand there alone.
+		if known[0].angle_to(way["over"]) < PI / FAN and known[1].angle_to(way["out"]) < PI / FAN:
+			return known[2]
 	if not _may_look():
 		return true
 	var walled: bool = not rolls.call(at, middle + way["spot"] + way["over"] * Tuning.RADIUS)
-	_looked.append([way["over"], walled])
+	_looked.append([way["over"], way["out"], walled])
 	return walled
 
 

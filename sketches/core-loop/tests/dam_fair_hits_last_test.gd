@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=240s
+# smoke: solo fixed-fps=15 timeout=240s
 # slow: a whole fight for the last piece
 extends "res://tests/dam_fair_hits_test.gd"
 

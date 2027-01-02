@@ -83,7 +83,7 @@ func _build_tool() -> void:
 		_base_color = Color.WHITE
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
-		Palette.surface_grain(_material)
+		Palette.machine_grain(_material)
 		var body: MeshInstance3D
 		for part in parts:
 			var mi := MeshInstance3D.new()

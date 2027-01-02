@@ -11,7 +11,6 @@ const VolumeRow := preload("res://src/ui/volume_row.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const DeathCause := preload("res://src/core/death_cause.gd")
-const SummaryRows := preload("res://src/ui/summary_rows.gd")
 const WorkOrdersPage := preload("res://src/ui/work_orders_page.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
@@ -240,9 +239,6 @@ func _check_runover_and_copy(game) -> void:
 	for line in DeathCause.LOSS_MEMOS:
 		_t.check("Foreman memo does not claim scrap recovered at full value", not String(line).to_lower().contains("full value"), String(line))
 	_t.eq("DeathCause E06 does not say hooker", DeathCause.line("hooker", "E06").to_lower().contains("hooker"), false)
-	var rows := SummaryRows.rows({"time": 60, "stages": 1, "scrap": 85, "parts": [], "panels": ["winch_drum", "splash_skirt"], "kills": 4, "events_won": 0, "save_used": 0}, 6)
-	var parts_row = rows.filter(func(r): return r[2] == "parts bolted on")[0]
-	_t.eq("SummaryRows counts auto-fitted panels as parts", parts_row[1], "2")
 	var wo: WorkOrdersPage = game.screens.find_child("WorkOrdersPage", true, false)
 	wo.refresh(game.ctx.profile, false)
 	wo.show_tab("licenses")

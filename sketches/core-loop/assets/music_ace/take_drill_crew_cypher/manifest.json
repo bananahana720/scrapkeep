@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-drill-crew-cypher-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-drill-crew-cypher-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_drill_crew_cypher.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-drill-crew-cypher-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_drill_crew_cypher.wav",
    "bpm_before": 97.98,
    "bpm_after": 97.98,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_drill_crew_cypher/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_drill_crew_cypher/drums.wav",
      "sha256": "314af3e4f7c9d4ea26cbbb25036c8bc633a260791605adf614261b92766d8994"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_drill_crew_cypher/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_drill_crew_cypher/bass.wav",
      "sha256": "682b0ddacc4f01b59f476b2bf5e2849c8f6cf10648c37e8dffeb59850477fb48"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_drill_crew_cypher/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_drill_crew_cypher/other.wav",
      "sha256": "655c6c3b494358bd637d81d7bac0931cae977d7b179150988fd79b31f4721f95"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_drill_crew_cypher/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_drill_crew_cypher/vocals.wav",
      "sha256": "a764dcf2dafe72d8677fc49c4cbc39e599b5513a55841979009b9ce18a3dfa9d"
     }
    },

@@ -31,7 +31,7 @@ func _run() -> void:
 	var racks := HookRacks.new()
 	root.add_child(racks)
 	racks.setup(Ctx.new())
-	var parts: Array = (ParkDefs.PARTS + ParkDefs.BURDEN_PARTS + ParkDefs.EARNED_PARTS).filter(ParkDefs.part_in_play)
+	var parts: Array = (ParkDefs.PARTS + ParkDefs.BURDEN_PARTS + ParkDefs.EARNED_PARTS + ParkDefs.RULE_PARTS).filter(ParkDefs.part_in_play)
 	var unlike: Array[String] = []
 	var shared: Array[String] = []
 	var copied: Array[String] = []
