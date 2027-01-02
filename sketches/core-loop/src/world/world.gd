@@ -2777,6 +2777,11 @@ func on_cable() -> bool:
 	return is_instance_valid(ride) and ride.mode == RideRail.LINE
 
 
+# Whether a geyser or another launcher of the park has thrown the ball and it still flies.
+func is_thrown() -> bool:
+	return is_instance_valid(ride) and ride.mode == RideRail.ARC
+
+
 # Who jumps off a cable, or rides along one in another way, is not caught again by its ring or by the next wheel's.
 func shun_cables(id := "") -> void:
 	var stage: int = ctx.flow.stage()
