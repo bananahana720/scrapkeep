@@ -19,6 +19,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const Profile := preload("res://src/core/profile.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 
 const STUCK_S := 200.0
 const PROFILE := "profile.json"
@@ -55,17 +57,25 @@ func _initialize() -> void:
 	_game.table = String(_args.get("table", Game.LAUNCH_TABLE))
 	if _args.has("save") and FileAccess.file_exists(_kept()):
 		var folder := "user://test-%d" % OS.get_process_id()
-		DirAccess.make_dir_recursive_absolute(folder)
-		DirAccess.copy_absolute(_kept(), folder.path_join(PROFILE))
+		_copy(_kept(), folder.path_join(PROFILE))
 	root.add_child(_game)
+
+
+func _copy(from: String, to: String) -> void:
+	if DirAccess.make_dir_recursive_absolute(to.get_base_dir()) != OK or DirAccess.copy_absolute(from, to) != OK:
+		printerr("lines_run: %s was not copied to %s" % [from, to])
 
 
 func _kept() -> String:
 	return String(_args.save).path_join(PROFILE)
 
 
+func _profile() -> Profile:
+	return _game.ctx.profile
+
+
 func _runs_ended() -> float:
-	return _game.ctx.profile.stat("deaths") + _game.ctx.profile.stat("runs_won")
+	return _profile().stat("deaths") + _profile().stat("runs_won")
 
 
 func _clock() -> float:
@@ -97,9 +107,9 @@ func _start() -> void:
 		_game.ctx.profile.add_stat("deaths", 1)
 		_game.ctx.profile.set_memory({"runs": 1, "pilot_runs": {short: 1}})
 	if _args.get("crew", "") == "all":
-		for def in _game.flow.classes:
+		for def: ClassDef in _game.flow.classes:
 			if not def.starter:
-				_game.ctx.profile.unlock_pilot(String(def.id))
+				_profile().unlock_pilot(String(def.id))
 	_ended_before = _runs_ended()
 	_game.run.run_seed_override = int(_args.seed)
 	_driver.start()
@@ -189,10 +199,10 @@ func _finish() -> void:
 	if _args.has("save"):
 		# A run the clock stopped was still one of the player's.
 		if _runs_ended() == _ended_before:
-			_game.ctx.profile.add_stat("deaths", 1)
-		_game.ctx.profile.save()
-		DirAccess.make_dir_recursive_absolute(String(_args.save))
-		DirAccess.copy_absolute(_game.storage_dir.path_join(PROFILE), _kept())
+			_profile().add_stat("deaths", 1)
+		if not _profile().save():
+			printerr("lines_run: the save was not written")
+		_copy(String(_game.storage_dir).path_join(PROFILE), _kept())
 	var out := FileAccess.open(String(_args.out), FileAccess.WRITE)
 	out.store_line("\t".join(["time_s", "place", "speed_mps", "moment", "speaker", "line_id", "silence_s", "said_or_dropped"]))
 	for row in _rows:

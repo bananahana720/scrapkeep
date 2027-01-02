@@ -14,6 +14,8 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const WAYS_OUT := ["park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 # The longest line that can be read on a throw.
 const THROW_WORDS := 9
+# One throw is over in about three seconds.
+const SHORT_THROW_WORDS := {"park_islands": 5}
 const AGAIN_WORDS := 12
 const RUNS := 3
 
@@ -40,7 +42,7 @@ func _silent_ways(pilot: String) -> Array[String]:
 			continue
 		director.enter_place()
 		director.notice("own_story")
-		var row := director.step(0.1, {"leaving": true, "free_ride": true, "aloft": true, "ride_words": THROW_WORDS,
+		var row := director.step(0.1, {"leaving": true, "free_ride": true, "aloft": true, "ride_words": int(SHORT_THROW_WORDS.get(place, THROW_WORDS)),
 			"act": ParkDefs.world_of(stage), "pilot": pilot, "pilot_runs": 1, "place": place,
 			"facts": {"runs": 0, "pilot_runs": 0, "joined": [], "place": place.trim_prefix("park_")}})
 		if row.is_empty():

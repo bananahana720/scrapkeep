@@ -290,8 +290,12 @@ func _begin_exchange(stage: int, retry := false) -> void:
 # In how many earlier runs of this save the ball was in this park.
 func _visits(stage: int) -> int:
 	var lines := _lines()
-	var memory: Variant = lines.get("memory") if lines != null else null
-	return LineMemory.visits(memory as Dictionary, String(_game.ctx.stages.of(stage).get("map", ""))) if memory is Dictionary else 0
+	if lines == null or not lines.get("memory") is Dictionary:
+		return 0
+	var memory: Dictionary = lines.get("memory")
+	@warning_ignore("unsafe_method_access")
+	var park: Dictionary = _game.ctx.stages.of(stage)
+	return LineMemory.visits(memory, String(park.get("map", "")))
 
 
 func _zone_of(stage: int) -> String:

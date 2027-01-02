@@ -145,4 +145,6 @@ static func _is_spot(spot: Variant) -> bool:
 # In how many earlier runs the player got through `place` or ended there.
 static func visits(memory: Dictionary, place: String) -> int:
 	var before: Dictionary = memory.get("before", {})
-	return int((before.get("clears", {}) as Dictionary).get(place, 0)) + int((before.get("deaths", {}) as Dictionary).get(place, 0))
+	var clears: Dictionary = before.get("clears", {})
+	var deaths: Dictionary = before.get("deaths", {})
+	return int(clears.get(place, 0)) + int(deaths.get(place, 0))
