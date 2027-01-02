@@ -11,8 +11,10 @@ extends SceneTree
 # PLANT --plant-leftover -> [nodes stop rising after 2 runs]
 # PLANT --plant-loose -> [orphans stop rising after 2 runs]
 const Game := preload("res://src/game.gd")
+const InPieces := preload("res://src/core/in_pieces.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -82,7 +84,15 @@ func _run() -> void:
 # The title's scenery and deferred reapers finish a little with every frame drawn. Counted halfway, it is another number after every run.
 func _scenery_stands() -> void:
 	var waited := 0
-	while not _scenery_settled() and waited < SCENERY_TICKS:
+	var stable_nodes := -1
+	while waited < SCENERY_TICKS:
+		if _scenery_settled():
+			var now_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+			if now_nodes == stable_nodes:
+				break
+			stable_nodes = now_nodes
+		else:
+			stable_nodes = -1
 		await _step(10)
 		waited += 10
 	t.check("the title's scenery stands before anything is counted", _scenery_settled(), "after %d ticks" % waited)
@@ -90,7 +100,7 @@ func _scenery_stands() -> void:
 
 func _scenery_settled() -> bool:
 	var root_node: Node = game
-	if StageReaper.any_reaping(root_node):
+	if InPieces.is_open() or StageReaper.any_reaping(root_node) or _has_pending_tree_work(root):
 		return false
 	var pres: Object = root_node.get("presentation")
 	var world_node: Object = root_node.get("world")
@@ -106,12 +116,45 @@ func _scenery_settled() -> bool:
 		pres.get("work_machines") if pres != null else null,
 		world_node.get("neutral_works") if world_node != null else null,
 		world_node.get("activities") if world_node != null else null,
+		world_node.get("interact") if world_node != null else null,
+		world_node.get("rescue") if world_node != null else null,
 		ctx_obj.get("destructibles") if ctx_obj != null else null,
 	]
 	for builder: Node in builders:
 		if is_instance_valid(builder) and builder.has_method("is_built") and not bool(builder.call("is_built")):
 			return false
 	return true
+
+
+func _has_pending_tree_work(start: Node) -> bool:
+	var stack: Array[Node] = [start]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is StageReaper.Runner or node is Terrain.Reaper:
+			return true
+		if node.can_process() and _node_is_building(node):
+			return true
+		for child: Node in node.get_children(true):
+			stack.append(child)
+	return false
+
+
+func _node_is_building(node: Node) -> bool:
+	if node.name == &"ParkBuild":
+		return true
+	var script_obj: Script = node.get_script()
+	if script_obj == null:
+		return false
+	var path := script_obj.resource_path
+	if path.ends_with("/rubble.gd") or path.ends_with("/cliff_skin.gd") or path.ends_with("/park_terrain.gd"):
+		return not bool(node.call("is_ready"))
+	if path.ends_with("/flora.gd"):
+		return not bool(node.call("is_done"))
+	if path.ends_with("/far_land.gd"):
+		return bool(node.call("is_pending"))
+	if path.ends_with("/embers_scenery.gd") or path.ends_with("/contraptions.gd"):
+		return not bool(node.call("is_built"))
+	return false
 
 
 func _play(_i: int) -> void:
