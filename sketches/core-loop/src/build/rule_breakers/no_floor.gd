@@ -4,8 +4,6 @@ extends "res://src/build/rule_breakers/effect.gd"
 # machines around it with it. Slam again and those above the ring on the ground come down where the ball comes down.
 # Only a catch earns the next throw, three in a row at most. Without the jump a slam is the slam it always was.
 
-const Enemy := preload("res://src/combat/enemy.gd")
-
 # How fast a thrown machine comes down again, in m/s each second: more than the ball does.
 const MACHINE_FALL := 26.0
 const STANDS := 0.6
@@ -183,12 +181,7 @@ func _physics_process(delta: float) -> void:
 
 # What hovers or lives in the ground sets its own height in every step: it goes up with nobody and comes down for nobody.
 static func keeps_height(enemy: Node3D) -> bool:
-	var kind: Script = enemy.get_script()
-	while kind != null:
-		if kind.resource_path in Enemy.OFF_THE_GROUND:
-			return true
-		kind = kind.get_base_script()
-	return false
+	return enemy.has_method("keeps_height") and bool(enemy.call("keeps_height"))
 
 
 # Where the ball would come down if it slammed now.
