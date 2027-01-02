@@ -9,6 +9,8 @@ extends SceneTree
 # PLANT --plant-drawn -> [pylon_engineer: no body is drawn]
 # PLANT --plant-loose-coat -> [pylon_engineer: the coat is held inside the ball]
 # PLANT --plant-whole -> [pylon_engineer: each large body has lower steps of detail]
+# The coat each part wears in sight gets coarser from afar too, by whole layers, and never without the skin under it.
+# PLANT --plant-bald -> [pylon_engineer: fur thins out by whole layers and keeps its skin]
 # PLANT --plant-heavy -> [pylon_engineer: the shadow is cheap at play distance]
 
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
@@ -90,7 +92,92 @@ func _look(pilot: String, craft: CraftBall, figure: Node3D) -> void:
 				whole.append("%s %d" % [pair[0].name, i])
 	t.check("%s: each large body has lower steps of detail" % pilot, whole.is_empty(), ", ".join(whole))
 	t.check("%s: the shadow is cheap at play distance" % pilot, sum > 0 and sum <= MOST_TRIANGLES, "%d triangles at %.1f m, at most %d" % [sum, PLAY_M, MOST_TRIANGLES])
+	_look_at_steps(pilot, pairs)
 	_look_at_coats(pilot, pairs, figure)
+
+
+# The body wears the mesh as it was imported, so it tells what the fur of its part was grown from.
+func _look_at_steps(pilot: String, pairs: Array) -> void:
+	var wrong: Array[String] = []
+	var furs := 0
+	for pair: Array in pairs:
+		var part: MeshInstance3D = pair[0]
+		for i: int in part.mesh.get_surface_count():
+			var hair := part.get_surface_override_material(i) as ShaderMaterial
+			var furry := hair != null and hair.shader == Surface.FUR
+			furs += int(furry)
+			var why := _bald(part.mesh, pair[1].mesh, i) if furry else "" if _steps(part, i) == _steps(pair[1], i) else "lost its steps"
+			if why != "":
+				wrong.append("%s %d %s" % [part.name, i, why])
+	t.check("%s: fur thins out by whole layers and keeps its skin" % pilot, furs > 0 and wrong.is_empty(), "%d furs %s" % [furs, ", ".join(wrong)])
+
+
+# What is wrong with the steps of a grown fur, or "".
+static func _bald(grown: Mesh, skin: Mesh, surface: int) -> String:
+	var skins := _indices(skin, surface)
+	var count: int = RenderingServer.mesh_get_surface(skin.get_rid(), surface).vertex_count
+	var steps := _indices(grown, surface)
+	if T.plant_active("--plant-bald"):
+		var last: PackedInt32Array = steps[-1][1]
+		last.resize(last.size() - skins[-1][1].size())
+		steps[-1][1] = last
+	if steps.size() <= skins.size():
+		return "has no steps of fewer layers"
+	var before := 0
+	for step: Array in steps:
+		var error: float = step[0]
+		var index: PackedInt32Array = step[1]
+		# The plainest skin that is no further out of true than this step.
+		var under: PackedInt32Array = skins.filter(func(one: Array) -> bool: return one[0] <= error)[-1][1]
+		var layers := _layers(index, under, count)
+		if layers.is_empty() or layers[-1] != Surface.LAYERS:
+			return "at %.4f m: layers %s, not whole down to the skin" % [error, layers]
+		if before == 0 and layers != range(Surface.LAYERS + 1):
+			return "close up: layers %s" % [layers]
+		if before > 0 and index.size() >= before:
+			return "at %.4f m: no fewer triangles" % error
+		before = index.size()
+		for k in range(1, layers.size()):
+			var gap: float = (layers[k] - layers[k - 1]) * Surface.LONGEST / Surface.LAYERS
+			if gap <= 0.0 or (error > 0.0 and gap > error + 0.00001):
+				return "at %.4f m: layers %.4f m apart" % [error, gap]
+	return ""
+
+
+# Which copies of this skin the triangles are, in order. Empty if any is not whole.
+static func _layers(index: PackedInt32Array, skin: PackedInt32Array, count: int) -> Array:
+	var out := []
+	var size := skin.size()
+	if index.size() % size != 0:
+		return []
+	for from in range(0, index.size(), size):
+		var lift := index[from] - skin[0]
+		if lift % count != 0 or lift < 0 or lift > Surface.LAYERS * count:
+			return []
+		for i in size:
+			if index[from + i] != skin[i] + lift:
+				return []
+		out.append(lift / count)
+	return out
+
+
+# The surface whole and then each lower step: how far it is off, and its indices.
+static func _indices(mesh: Mesh, surface: int) -> Array:
+	var held := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
+	var out := [[0.0, _unpack(held.index_data, held.vertex_count)]]
+	for step: Dictionary in held.get("lods", []):
+		out.append([step.edge_length, _unpack(step.index_data, held.vertex_count)])
+	return out
+
+
+static func _unpack(data: PackedByteArray, vertices: int) -> PackedInt32Array:
+	if vertices > 65536:
+		return data.to_int32_array()
+	var out := PackedInt32Array()
+	out.resize(data.size() / 2)
+	for i in out.size():
+		out[i] = data.decode_u16(i * 2)
+	return out
 
 
 func _look_at_coats(pilot: String, pairs: Array, figure: Node3D) -> void:
