@@ -1,5 +1,6 @@
 extends Node
 
+const Tuning := preload("res://src/movement/tuning.gd")
 const Companion := preload("res://src/core/companion.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
@@ -967,14 +968,19 @@ func shell_air_factor() -> float:
 	return factor
 
 
-func _second_wind_r6() -> bool:
+# The cards of these upgrades name the sharper steering in every world (world_one_cards.gd), so it stays in every world.
+func _card_steers(upgrade: String) -> bool:
 	var tree = ctx.player.tree if ctx != null and ctx.player != null else null
-	return tree != null and tree.world_one and "r_second_wind" in tree.picks
+	var tuning: Tuning = ctx.tuning if ctx != null else null
+	return tree != null and tuning.world_one() and upgrade in tree.picks
+
+
+func _second_wind_r6() -> bool:
+	return _card_steers("r_second_wind")
 
 
 func _smoke_trail_k5() -> bool:
-	var tree = ctx.player.tree if ctx != null and ctx.player != null else null
-	return tree != null and tree.world_one and "k_smoke_trail" in tree.picks
+	return _card_steers("k_smoke_trail")
 
 
 func _gliding() -> bool:
@@ -986,8 +992,7 @@ func _sprinting() -> bool:
 
 
 func _face_runner_s4() -> bool:
-	var tree = ctx.player.tree if ctx != null and ctx.player != null else null
-	return tree != null and tree.world_one and "s_face_runner" in tree.picks
+	return _card_steers("s_face_runner")
 
 
 func _open_shell_window() -> void:
@@ -1342,7 +1347,7 @@ func _on_part_gained(part_id: String, source: String) -> void:
 	if d != null and d.effect.get("do", "") == "ballast":
 		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position(), 1.0)
 	if source not in ["duplicator_spool", "alt_loadout", "evolution"] and not Relics.is_relic(part_id) \
-			and not Parts.maxed(part_id, ctx.run.parts):
+			and not Parts.stacked_out(part_id, ctx.run.parts):
 		Consumables.try_clone_pickup(ctx, ctx.spawner, "part", part_id, ctx.player.ball_position())
 
 

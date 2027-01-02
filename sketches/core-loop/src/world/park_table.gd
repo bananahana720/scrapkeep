@@ -167,7 +167,7 @@ func _physics_process(delta: float) -> void:
 	var reached := rules.mult
 	# Taking the part at the way out ends the chain with its pay. Later is too late: a park has ways out that end it at once.
 	var leaves: String = _ctx.flow.call(&"state_name")
-	var pay := rules.end() if leaves == "launch" else rules.tick(delta)
+	var pay := rules.end() if leaves == "launch" else rules.tick(delta, _world().call(&"is_thrown"))
 	if reached > 0 and rules.mult == 0:
 		if pay > 0.0:
 			var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)

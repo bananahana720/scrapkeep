@@ -3,6 +3,7 @@ extends SceneTree
 # guards: src/combat/dispatcher.gd _build_tool
 # guards: src/combat/lobber.gd _step_attack proxy_transform setup
 # guards: src/combat/horde_skin.gd capture
+# guards: src/presentation/machine_body.gd built
 # The crew machines in assets/models/machines: what stands in the fight, that it changes nothing about
 # the fight, what a hit and a far view make of it, and that its parts come off and come back.
 
@@ -20,7 +21,7 @@ const T := preload("res://tests/support/t.gd")
 const Shares := preload("res://tests/support/shares.gd")
 
 # The kinds whose fight each file plays twice. This one plays everything else.
-const FIGHTS := {
+const SHARES := {
 	"machine_bodies_test": [],
 	"machine_bodies_fight_test": ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew"],
 	"machine_bodies_fight_late_test": ["burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car"],
@@ -128,9 +129,9 @@ func _until_windup(enemy, ticks: int) -> bool:
 func _run() -> void:
 	# Without this nothing plays headless, and every machine would stand at rest.
 	EnemyClips.headless = true
-	var fights: Array = FIGHTS.get(Shares.suite(self), [])
+	var fights: Array = SHARES.get(Shares.suite(self), [])
 	if fights.is_empty():
-		Shares.check_whole(_t, FIGHTS, MachineBody.BUILT)
+		Shares.check_whole(_t, SHARES, MachineBody.BUILT)
 		await _bodies()
 	for kind: String in fights:
 		await _same_fight(kind)
