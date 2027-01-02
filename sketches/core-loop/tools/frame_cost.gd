@@ -8,7 +8,9 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 # What each group of things adds to one picture. The picture stands still, one group at a time is left out of it, and
 # what the engine then counts less is that group's cost: draw calls and triangles after culling and far levels, apart
 # for the picture itself and for its shadows. Only the drawing is switched, no node changes and no game code runs.
-# Counts are true on every machine. Times mean something only on a graphics card.
+# Counts are true on every machine, but for one gap: of a batch whose mesh has far levels the engine counts one copy.
+# The counting driver sees them all: "card_triangles" is everything it was asked for in one picture, every pass.
+# Times mean something only on a graphics card.
 
 const VISIBLE := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE
 const SHADOW := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW
@@ -25,8 +27,8 @@ const SETTLE := 3
 # several pictures and the fewest count; what comes and goes stands in "blinking_triangles" of the whole.
 const COUNTED := 4
 const ATTEMPTS := 4
-const KEYS := ["draws", "triangles", "shadow_draws", "shadow_triangles", "canvas_draws", "gpu_ms", "render_cpu_ms",
-	"frame_ms"]
+const KEYS := ["card_draws", "card_triangles", "draws", "triangles", "shadow_draws", "shadow_triangles", "canvas_draws",
+	"gpu_ms", "render_cpu_ms", "frame_ms"]
 
 var report := {}
 # Keeps the camera's heading against everything that turns it.
@@ -155,14 +157,18 @@ func _stand(at: Vector3, heading: Vector3) -> void:
 static func _most(views: Array[Dictionary], what: String) -> Dictionary:
 	var most := views[0]
 	for row in views:
-		if row[what] + row["shadow_" + what] > most[what] + most["shadow_" + what]:
+		if _asks(row, what) > _asks(most, what):
 			most = row
 	return most
 
 
+static func _asks(row: Dictionary, what: String) -> int:
+	return row["card_" + what] if row["card_" + what] > 0 else row[what] + row["shadow_" + what]
+
+
 static func _agree(one: Dictionary, other: Dictionary) -> bool:
 	return one.draws == other.draws and one.triangles == other.triangles and one.shadow_draws == other.shadow_draws \
-			and one.shadow_triangles == other.shadow_triangles
+			and one.shadow_triangles == other.shadow_triangles and one.card_triangles == other.card_triangles
 
 
 static func _plain(row: Dictionary) -> Dictionary:
@@ -185,9 +191,14 @@ func _count(frames: int) -> Dictionary:
 	var fewest := {}
 	var most := 0
 	var before := Time.get_ticks_usec()
+	var asked := _asked()
 	for i in frames:
 		await RenderingServer.frame_post_draw
 		var seen := _drawn()
+		var now := _asked()
+		seen.card_draws = now[0] - asked[0]
+		seen.card_triangles = now[1] - asked[1]
+		asked = now
 		most = maxi(most, seen.shadow_triangles)
 		for key: String in seen:
 			fewest[key] = mini(seen[key], fewest.get(key, seen[key]))
@@ -210,6 +221,12 @@ func _drawn() -> Dictionary:
 		"shadow_draws": _info(SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		"shadow_triangles": _info(SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
 		"canvas_draws": _info(CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)}
+
+
+# Draws and triangles the counting driver was asked for since the start. Nothing without it.
+func _asked() -> PackedInt64Array:
+	var path := OS.get_environment("COUNT_DRAWN")
+	return PackedInt64Array([0, 0]) if path == "" else FileAccess.get_file_as_bytes(path).to_int64_array()
 
 
 func _info(type: int, what: int) -> int:
