@@ -194,7 +194,7 @@ export const wholeContext = (share = "0/1") =>
     : `Game tests, share ${share.replace("/", " of ")}`;
 
 // quirk: a green share says nothing about the others, so the status for every test speaks for all shares, never for one.
-// `rows` is the newest status of every kind on the commit.
+// quirk: `rows` is the newest status of every kind on the commit.
 export function sharesVerdict(rows, share) {
   const of = share.split("/")[1];
   const shares = rows.flatMap(({ context, state }) => {
