@@ -2982,7 +2982,7 @@
     "sketches/core-loop/src/dev/dev_console.gd": 1,
     "sketches/core-loop/src/dev/run_telemetry.gd": 23,
     "sketches/core-loop/src/dev/yard.gd": 15,
-    "sketches/core-loop/src/game.gd": 12,
+    "sketches/core-loop/src/game.gd": 6,
     "sketches/core-loop/src/movement/player_ball.gd": 17,
     "sketches/core-loop/src/presentation/active_fx.gd": 9,
     "sketches/core-loop/src/presentation/ambient_life.gd": 2,
