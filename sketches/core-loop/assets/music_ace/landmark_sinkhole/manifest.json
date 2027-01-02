@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "landmark-sinkhole-s4101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/landmark-sinkhole-s4101.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/landmark_sinkhole.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/landmark-sinkhole-s4101.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/landmark_sinkhole.wav",
    "bpm_before": 129.03,
    "bpm_after": 129.03,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_sinkhole/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_sinkhole/drums.wav",
      "sha256": "c3b70150caa89bebed6f37094064c0f427bb5da4e56e6839aa8eb64e781f76c5"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_sinkhole/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_sinkhole/bass.wav",
      "sha256": "7314dbc23d60b50a716a4434a5410df8525610789812ba2335d616d6e430268d"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_sinkhole/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_sinkhole/other.wav",
      "sha256": "4f6248711ac2f16b5a90962eb9c4d2f36bbdc27ffb40035b7d5fa225598cb88d"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_sinkhole/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_sinkhole/vocals.wav",
      "sha256": "5bd872bca5291aa4fc75bec26d32fe50a44c0066584726bfd5d2ec2b7ed294c1"
     }
    },

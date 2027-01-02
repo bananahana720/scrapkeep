@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-hanging-isle-liquid-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-hanging-isle-liquid-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_hanging_isle_liquid.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-hanging-isle-liquid-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_hanging_isle_liquid.wav",
    "bpm_before": 170.71,
    "bpm_after": 170.14,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_hanging_isle_liquid/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_hanging_isle_liquid/drums.wav",
      "sha256": "7cf7a102a0586e7c9461a8f2d885d440987a18831f7ffafd4b312d7406b91cab"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_hanging_isle_liquid/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_hanging_isle_liquid/bass.wav",
      "sha256": "9bf0bf6a06d50cd1e0f07c40c53f4f922eb9b32ec7d52ef7169e34956cfbe29d"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_hanging_isle_liquid/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_hanging_isle_liquid/other.wav",
      "sha256": "7006d8c5273591738a96911284f5f650c6ee6f92dcab77b21d788c68531d3248"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_hanging_isle_liquid/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_hanging_isle_liquid/vocals.wav",
      "sha256": "cb8a30589d80ad9a7757c4d3d126b4fe7b5d6cd7a1e31f2585eac37b6dd96114"
     }
    },

@@ -227,7 +227,7 @@ test("validateManifestInvariants catches home paths, LUFS drift, and accepts cle
   assert.deepEqual(validateManifestInvariants(updated, PACK_SPECS.euro_waking_final), []);
 
   const badHome = structuredClone(updated);
-  badHome.sources.main.source = "/home/andrew/leak.wav";
+  badHome.sources.main.source = "/home/someone/leak.wav";
   assert.ok(
     validateManifestInvariants(badHome, PACK_SPECS.euro_waking_final).some((e) =>
       /home path/.test(e),

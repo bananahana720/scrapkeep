@@ -18,7 +18,7 @@ Each asset is:
   - Optionally rendered to 4-angle turnaround contact sheets (--render DIR)
 
 Run headless on ahana:
-  /home/andrew/.local/bin/blender -b --factory-startup --python-exit-code 1 \
+  ~/.local/bin/blender -b --factory-startup --python-exit-code 1 \
     -P sketches/core-loop/tools/blender/tom3_world_props_finish.py -- \
     --mojulo-dir /tmp/tom3_mojulo_raw --out-models /tmp/tom3_out [--render /tmp/tom3_renders]
 """

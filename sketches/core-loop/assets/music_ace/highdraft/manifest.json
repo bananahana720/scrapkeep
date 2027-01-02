@@ -19,7 +19,7 @@
  "sources": {
   "calm": {
    "take": "roam-highdraft-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/roam-highdraft-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/roam-highdraft-current.wav",
    "render_sha256": "e1ce90f18436504c0b137ceb1ca45965c0afdd2ae6a59d93d8db7d1fd714f2ba",
    "tempo_read": 177.52,
    "timing": "real downbeat of the take (0.0451 s + whole bars at 177.52 BPM), read from its phrase map and the drums of the whole take",
@@ -27,19 +27,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/drums.wav",
       "sha256": "74b6589d02c5e6d1c2ea19a904194989d50caa6c278b9677e34daa10a74e92c3"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/bass.wav",
       "sha256": "b6cceca2a5fb98cbdbf5cdbcedfab25b4ac54cc748cdbbaaa0c56a5f32889665"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/other.wav",
       "sha256": "79d857e737676f64c0800e1c26ad64b3cd75e24ccd2f24459c28d7e1234cebc1"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/vocals.wav",
       "sha256": "11abae8213d5cd093749c285ddf68c1b778c39349c421b432c2d551edb930ab2"
      }
     }
@@ -65,7 +65,7 @@
   },
   "travel": {
    "take": "roam-highdraft-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/roam-highdraft-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/roam-highdraft-current.wav",
    "render_sha256": "e1ce90f18436504c0b137ceb1ca45965c0afdd2ae6a59d93d8db7d1fd714f2ba",
    "tempo_read": 177.52,
    "timing": "real downbeat of the take (0.0451 s + whole bars at 177.52 BPM), read from its phrase map and the drums of the whole take",
@@ -73,19 +73,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/drums.wav",
       "sha256": "74b6589d02c5e6d1c2ea19a904194989d50caa6c278b9677e34daa10a74e92c3"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/bass.wav",
       "sha256": "b6cceca2a5fb98cbdbf5cdbcedfab25b4ac54cc748cdbbaaa0c56a5f32889665"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/other.wav",
       "sha256": "79d857e737676f64c0800e1c26ad64b3cd75e24ccd2f24459c28d7e1234cebc1"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-highdraft-current/vocals.wav",
       "sha256": "11abae8213d5cd093749c285ddf68c1b778c39349c421b432c2d551edb930ab2"
      }
     }
@@ -103,7 +103,7 @@
   },
   "pivot": {
    "take": "highdraft-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-spiced.wav",
    "render_sha256": "dd8e0c21b50816043d4f6d5511e516deb489bcd13e278d00eeffb818ad546e70",
    "tempo_read": 129.01,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -111,19 +111,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/drums.wav",
       "sha256": "6462694d4d7bec03ed5cfd1e9ace5c00e66e24afa3b5304de3cfeafd0e5625da"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/bass.wav",
       "sha256": "e80c9b8714684d7d7d6b68c7f6ecdec356539dc3423ec469c4f6b27d87ae7253"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/other.wav",
       "sha256": "4f673ce4d653718a4cb2d34fef220ba902d4321107063c56be968f291d186188"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/vocals.wav",
       "sha256": "c355d5e574ce09e5f39f7322000597d6532ec6547bc66c233b70c523a701ea42"
      }
     }
@@ -131,7 +131,7 @@
   },
   "build": {
    "take": "highdraft-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-spiced.wav",
    "render_sha256": "dd8e0c21b50816043d4f6d5511e516deb489bcd13e278d00eeffb818ad546e70",
    "tempo_read": 129.01,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -139,19 +139,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/drums.wav",
       "sha256": "6462694d4d7bec03ed5cfd1e9ace5c00e66e24afa3b5304de3cfeafd0e5625da"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/bass.wav",
       "sha256": "e80c9b8714684d7d7d6b68c7f6ecdec356539dc3423ec469c4f6b27d87ae7253"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/other.wav",
       "sha256": "4f673ce4d653718a4cb2d34fef220ba902d4321107063c56be968f291d186188"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/vocals.wav",
       "sha256": "c355d5e574ce09e5f39f7322000597d6532ec6547bc66c233b70c523a701ea42"
      }
     }
@@ -159,7 +159,7 @@
   },
   "telegraph": {
    "take": "highdraft-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-spiced.wav",
    "render_sha256": "dd8e0c21b50816043d4f6d5511e516deb489bcd13e278d00eeffb818ad546e70",
    "tempo_read": 129.01,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -167,19 +167,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/drums.wav",
       "sha256": "6462694d4d7bec03ed5cfd1e9ace5c00e66e24afa3b5304de3cfeafd0e5625da"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/bass.wav",
       "sha256": "e80c9b8714684d7d7d6b68c7f6ecdec356539dc3423ec469c4f6b27d87ae7253"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/other.wav",
       "sha256": "4f673ce4d653718a4cb2d34fef220ba902d4321107063c56be968f291d186188"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/vocals.wav",
       "sha256": "c355d5e574ce09e5f39f7322000597d6532ec6547bc66c233b70c523a701ea42"
      }
     }
@@ -187,7 +187,7 @@
   },
   "open": {
    "take": "highdraft-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-spiced.wav",
    "render_sha256": "dd8e0c21b50816043d4f6d5511e516deb489bcd13e278d00eeffb818ad546e70",
    "tempo_read": 129.01,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -195,19 +195,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/drums.wav",
       "sha256": "6462694d4d7bec03ed5cfd1e9ace5c00e66e24afa3b5304de3cfeafd0e5625da"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/bass.wav",
       "sha256": "e80c9b8714684d7d7d6b68c7f6ecdec356539dc3423ec469c4f6b27d87ae7253"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/other.wav",
       "sha256": "4f673ce4d653718a4cb2d34fef220ba902d4321107063c56be968f291d186188"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/vocals.wav",
       "sha256": "c355d5e574ce09e5f39f7322000597d6532ec6547bc66c233b70c523a701ea42"
      }
     }
@@ -215,7 +215,7 @@
   },
   "drop": {
    "take": "highdraft-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-spiced.wav",
    "render_sha256": "dd8e0c21b50816043d4f6d5511e516deb489bcd13e278d00eeffb818ad546e70",
    "tempo_read": 129.01,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -223,19 +223,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/drums.wav",
       "sha256": "6462694d4d7bec03ed5cfd1e9ace5c00e66e24afa3b5304de3cfeafd0e5625da"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/bass.wav",
       "sha256": "e80c9b8714684d7d7d6b68c7f6ecdec356539dc3423ec469c4f6b27d87ae7253"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/other.wav",
       "sha256": "4f673ce4d653718a4cb2d34fef220ba902d4321107063c56be968f291d186188"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-spiced/vocals.wav",
       "sha256": "c355d5e574ce09e5f39f7322000597d6532ec6547bc66c233b70c523a701ea42"
      }
     }
@@ -243,7 +243,7 @@
   },
   "cadence": {
    "take": "highdraft-loop-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/highdraft-loop-current.wav",
    "render_sha256": "3b5d7cc0819810b27058048c2b6e0ac25563d4c7cb1df1d421dbc4e5734c9b9b",
    "tempo_read": 129.01,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -251,19 +251,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-current/drums.wav",
       "sha256": "2c4fef8dfa1bd5e8a1b71c86e7b81adc6d51a4c8ae16f26b29729864702547c8"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-current/bass.wav",
       "sha256": "18bf546c04eb03e089138dbc3308057e930275b8e3d39ed2c67c4276284dcd86"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-current/other.wav",
       "sha256": "7df358836ce272af2fefe9393fcdd0ead5957c07405088ba0065d102c0268c24"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/highdraft-loop-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/highdraft-loop-current/vocals.wav",
       "sha256": "ffee96d284ff9c99a12f5733ef01f3635dfde8f6c7b35dd79763c0ed8fab780e"
      }
     }

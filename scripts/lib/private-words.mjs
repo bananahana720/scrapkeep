@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { gitExec, gitOptional } from "./git.mjs";
+import { gitExec, gitOptional, gitRun } from "./git.mjs";
 
 export const WORDS_ENV = "SCRAPKEEP_PRIVATE_WORDS";
 export const WORDS_SETTING = "scrapkeep.privateWords";
@@ -10,7 +10,7 @@ const MAX_UNTRACKED_BYTES = 2 * 1024 * 1024;
 const HOME_PATH = /\/(?:home|Users)\/([A-Za-z][\w.-]*)/g;
 const PLACEHOLDER_USERS = new Set(
   (
-    "alice bob carol ci dev example me name person real realuser runner shared someone " +
+    "alice bob carol ci dev example library me name person real realuser runner shared someone " +
     "somebody test tester u user username x you"
   ).split(" "),
 );
@@ -59,6 +59,27 @@ export function wordHits(text, words) {
     hits.push(match[0]);
   }
   return hits;
+}
+
+// quirk: some tools write a folder's path as one name, with a dash for each slash.
+const HOME_NAME = /(?<!\w)-(?:home|Users)-([A-Za-z][A-Za-z0-9]*)-/g;
+
+// Every tracked text file, as it stands: a diff only shows what is new.
+export function homesInTree(root) {
+  const ran = gitRun(["grep", "-I", "-n", "-E", "[/-](home|Users)[/-][A-Za-z]"], {
+    cwd: root,
+    maxBuffer: 1 << 29,
+  });
+  // quirk: git grep says 1 when it finds nothing. Anything above is a search that never happened.
+  if (ran.error || ran.status > 1) throw new Error(`git grep failed: ${ran.error ?? ran.stderr}`);
+  return ran.stdout.split("\n").flatMap((line) => {
+    const [, where, text] = /^(.+?:\d+):(.*)$/.exec(line) ?? [];
+    if (!where) return [];
+    const named = [...text.matchAll(HOME_NAME)].filter(
+      (match) => !PLACEHOLDER_USERS.has(match[1].toLowerCase()),
+    );
+    return wordHits(text, []).length || named.length ? [where] : [];
+  });
 }
 
 export function parseDiff(text) {

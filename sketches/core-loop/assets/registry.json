@@ -159,7 +159,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -170,7 +170,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -181,7 +181,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -192,7 +192,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -203,7 +203,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -225,7 +225,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -236,7 +236,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -247,7 +247,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -295,7 +295,7 @@
    "loader": "atlas behind the cua_manifest .tres AtlasTextures; decal rows read the per-mask PNGs",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -306,7 +306,7 @@
    "loader": "used by res://assets/cosmetics/trails/*.glb",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -339,7 +339,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -350,7 +350,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -372,7 +372,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -383,7 +383,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -405,7 +405,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -427,7 +427,7 @@
    "loader": "src/core/cosmetics.gd",
    "provenance": {
     "recipe": "tools/blender/cosmetics/build_cua.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -3206,7 +3206,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/barge.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
     "notes": "assets/models/barge.PROVENANCE.txt"
    }
   },
@@ -3218,7 +3218,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/barge_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
     "notes": "assets/models/barge.PROVENANCE.txt"
    }
   },
@@ -3230,7 +3230,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/barge_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-barge/ref/barge_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-barge/ref/barge_pass2.png",
     "notes": "assets/models/barge.PROVENANCE.txt"
    }
   },
@@ -3242,7 +3242,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/barge.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
     "notes": "assets/models/barge.PROVENANCE.txt"
    }
   },
@@ -3342,7 +3342,7 @@
    "loader": "src/boss/requisition.gd",
    "provenance": {
     "recipe": "tools/blender/bosses/brindle_model.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
    },
    "budget_note": "Contains warden_base and warden_kit allocations, measured separately by dress_bri_assets_test; scooter shares the kit allowance.",
    "exception": {
@@ -3359,7 +3359,7 @@
    "loader": "src/boss/requisition.gd",
    "provenance": {
     "recipe": "tools/blender/bosses/brindle_model.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
    }
   },
   {
@@ -3370,7 +3370,7 @@
    "loader": "src/boss/mind_dress.gd",
    "provenance": {
     "recipe": "tools/blender/bosses/mind_body.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
    }
   },
   {
@@ -3381,7 +3381,7 @@
    "loader": "embedded in res://assets/models/bosses/boss_mind_base.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/bosses/mind_body.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
    }
   },
   {
@@ -3392,7 +3392,7 @@
    "loader": "src/boss/mind_dress.gd",
    "provenance": {
     "recipe": "tools/blender/bosses/mind_body.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
    }
   },
   {
@@ -3403,7 +3403,7 @@
    "loader": "embedded in res://assets/models/bosses/boss_mind_kit.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/bosses/mind_body.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
    }
   },
   {
@@ -3414,7 +3414,7 @@
    "loader": "src/boss/boss.gd:440",
    "provenance": {
     "recipe": "tools/blender/bosses/boss_pickup.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
     "note": "PSV design: artifacts/local/dress-preview/PSV/DESIGN.md; procedural bmesh, no external assets; D3 shared origin/material/budget rules."
    }
   },
@@ -3426,7 +3426,7 @@
    "loader": "src/boss/waking_dress.gd",
    "provenance": {
     "recipe": "tools/blender/bosses/waking.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
    }
   },
   {
@@ -3437,7 +3437,7 @@
    "loader": "src/boss/waking_dress.gd",
    "provenance": {
     "recipe": "tools/blender/bosses/waking.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
    }
   },
   {
@@ -3492,7 +3492,7 @@
    "loader": "src/combat/mind_hand.gd",
    "provenance": {
     "recipe": "tools/blender/bosses/mind_hand.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
    }
   },
   {
@@ -3503,7 +3503,7 @@
    "loader": "embedded in res://assets/models/bosses/mind_hand.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/bosses/mind_hand.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -3515,7 +3515,7 @@
    "loader": "embedded in res://assets/models/bosses/mind_hand.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/bosses/mind_hand.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -6940,7 +6940,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; enamel and steel; the cannon at its mouth point, beside the code's ring and dial)",
    "provenance": {
     "recipe": "tools/blender/cannon_launcher.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/cannon_launcher_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/cannon_launcher_202.png",
     "notes": "assets/models/cannon_launcher.PROVENANCE.txt"
    }
   },
@@ -6952,7 +6952,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; additive steel shell at the body's origin, visibility range end 50 m, margin 12 m)",
    "provenance": {
     "recipe": "tools/blender/cannon_launcher_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/cannon_launcher_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/cannon_launcher_202.png",
     "notes": "assets/models/cannon_launcher.PROVENANCE.txt"
    }
   },
@@ -6964,7 +6964,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; additive steel shell at the body's origin, visibility range end 26 m, margin 6 m)",
    "provenance": {
     "recipe": "tools/blender/cannon_launcher_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-cannon_launcher/ref/cannon_launcher_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-cannon_launcher/ref/cannon_launcher_pass2.png",
     "notes": "assets/models/cannon_launcher.PROVENANCE.txt"
    }
   },
@@ -6976,7 +6976,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; glass gauge face at the body's origin)",
    "provenance": {
     "recipe": "tools/blender/cannon_launcher.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/cannon_launcher_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/cannon_launcher_202.png",
     "notes": "assets/models/cannon_launcher.PROVENANCE.txt"
    }
   },
@@ -7010,7 +7010,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7021,7 +7021,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7032,7 +7032,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7043,7 +7043,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7054,7 +7054,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7065,7 +7065,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7076,7 +7076,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7087,7 +7087,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7098,7 +7098,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7109,7 +7109,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7120,7 +7120,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7131,7 +7131,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7142,7 +7142,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7153,7 +7153,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7164,7 +7164,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7175,7 +7175,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7186,7 +7186,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7197,7 +7197,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7208,7 +7208,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7219,7 +7219,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7230,7 +7230,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7241,7 +7241,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7252,7 +7252,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7263,7 +7263,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7274,7 +7274,7 @@
    "loader": "source piece for assets/models/companion/assembled/ pairs",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7285,7 +7285,7 @@
    "loader": "source piece for assets/models/companion/assembled/ pairs",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7296,7 +7296,7 @@
    "loader": "source piece for assets/models/companion/assembled/ pairs",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7307,7 +7307,7 @@
    "loader": "source piece for assets/models/companion/assembled/ pairs",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7318,7 +7318,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7329,7 +7329,7 @@
    "loader": "src/presentation/companion_body.gd",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7340,7 +7340,7 @@
    "loader": "src/presentation/companion_body.gd (load of this path)",
    "provenance": {
     "recipe": "tools/blender/companion/build_spil9.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D7/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7494,7 +7494,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/cottonwood.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/cottonwood_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/cottonwood_101.png",
     "notes": "assets/models/cottonwood.PROVENANCE.txt"
    }
   },
@@ -7506,7 +7506,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/cottonwood_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/cottonwood_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/cottonwood_101.png",
     "notes": "assets/models/cottonwood.PROVENANCE.txt"
    }
   },
@@ -7518,7 +7518,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/cottonwood_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-cottonwood/ref/cottonwood_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-cottonwood/ref/cottonwood_pass2.png",
     "notes": "assets/models/cottonwood.PROVENANCE.txt"
    }
   },
@@ -7530,7 +7530,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/cottonwood.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/cottonwood_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/cottonwood_101.png",
     "notes": "assets/models/cottonwood.PROVENANCE.txt"
    }
   },
@@ -7766,7 +7766,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_rim_sector.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7777,7 +7777,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_tab.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7788,7 +7788,7 @@
    "loader": "superseded by the _12x12 and _14x10 sized wedges",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_wedge_a.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7799,7 +7799,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_wedge_a_12x12.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7810,7 +7810,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_wedge_a_14x10.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7821,7 +7821,7 @@
    "loader": "superseded by the _12x12 and _14x10 sized wedges",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_wedge_b.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7832,7 +7832,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_wedge_b_12x12.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7843,7 +7843,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_wedge_b_14x10.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7854,7 +7854,7 @@
    "loader": "superseded by the _12x12 and _14x10 sized wedges",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_wedge_c.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7865,7 +7865,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_wedge_c_12x12.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7876,7 +7876,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/breach_wedge_c_14x10.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7887,7 +7887,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/cart_body.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7898,7 +7898,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/cart_wheel.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7920,7 +7920,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/impeller_hub.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7931,7 +7931,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/impeller_rim_sector.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7942,7 +7942,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/impeller_vane.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7953,7 +7953,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/impeller_vane_chipped.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7964,7 +7964,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/intake_petal.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7975,7 +7975,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/intake_spine_segment.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7986,7 +7986,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/intake_throat.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -7997,7 +7997,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/lamp_curve_module.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8008,7 +8008,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/lamp_straight_module.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8199,7 +8199,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/shell_crescent.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8210,7 +8210,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/shell_saddle.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8221,7 +8221,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/strut_bent.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8232,7 +8232,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/strut_tall.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8254,7 +8254,7 @@
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
     "recipe": "tools/blender/dig_stone/bed_cut.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8265,7 +8265,7 @@
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
     "recipe": "tools/blender/dig_stone/bed_floor.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8276,7 +8276,7 @@
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
     "recipe": "tools/blender/dig_stone/bed_recess.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8287,7 +8287,7 @@
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
     "recipe": "tools/blender/dig_stone/bed_rubble.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8298,7 +8298,7 @@
    "loader": "offline study, not fitted to the P-R6 12x12 / 14x10 breach rectangles",
    "provenance": {
     "recipe": "tools/blender/dig_stone/breach_socket.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8320,7 +8320,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_stone/cut_face_long.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8331,7 +8331,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_stone/cut_face_scoop.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8353,7 +8353,7 @@
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/dig_stone/rubble_cluster.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
   {
@@ -8507,7 +8507,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/fabricator_hoop.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/fabricator_hoop_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/fabricator_hoop_101.png",
     "notes": "assets/models/fabricator_hoop.PROVENANCE.txt"
    }
   },
@@ -8519,7 +8519,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/fabricator_hoop_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/fabricator_hoop_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/fabricator_hoop_101.png",
     "notes": "assets/models/fabricator_hoop.PROVENANCE.txt"
    }
   },
@@ -8531,7 +8531,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/fabricator_hoop_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-fabricator_hoop/ref/fabricator_hoop_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-fabricator_hoop/ref/fabricator_hoop_pass2.png",
     "notes": "assets/models/fabricator_hoop.PROVENANCE.txt"
    }
   },
@@ -8579,7 +8579,7 @@
    "loader": "none (route proof; foot origin with gauge_dial_stand)",
    "provenance": {
     "recipe": "tools/blender/gauge_dial.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
     "notes": "assets/models/gauge_dial.PROVENANCE.txt"
    }
   },
@@ -8591,7 +8591,7 @@
    "loader": "none (route proof; detail shell at the foot, visibility_range_end 32 m, margin 7 m, FADE_SELF)",
    "provenance": {
     "recipe": "tools/blender/gauge_dial_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
     "notes": "assets/models/gauge_dial.PROVENANCE.txt"
    }
   },
@@ -8603,7 +8603,7 @@
    "loader": "none (route proof; detail shell at the foot, visibility_range_end 18 m, margin 3 m, FADE_SELF)",
    "provenance": {
     "recipe": "tools/blender/gauge_dial_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
     "notes": "assets/models/gauge_dial.PROVENANCE.txt"
    }
   },
@@ -8615,7 +8615,7 @@
    "loader": "none (route proof; foot origin, faces +Z)",
    "provenance": {
     "recipe": "tools/blender/gauge_dial.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
     "notes": "assets/models/gauge_dial.PROVENANCE.txt"
    }
   },
@@ -8627,7 +8627,7 @@
    "loader": "none (route proof; origin at the pivot, pointer +Y, placed at socket_needle and turned by contraptions.gd _needle rotation.z)",
    "provenance": {
     "recipe": "tools/blender/gauge_dial.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
     "notes": "assets/models/gauge_dial.PROVENANCE.txt"
    }
   },
@@ -8639,7 +8639,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; today's dial stays code-built in src/world/contraptions.gd _dial until the owner swaps it); origin on the ground under the post, carries socket_needle (0, 3.4, 0.12)",
    "provenance": {
     "recipe": "tools/blender/gauge_dial.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/gauge_dial_101.png",
     "notes": "assets/models/gauge_dial.PROVENANCE.txt"
    }
   },
@@ -8651,7 +8651,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; additive steel shell at the base's origin, visibility range end 40 m)",
    "provenance": {
     "recipe": "tools/blender/geyser_launcher_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/geyser_launcher_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/geyser_launcher_101.png",
     "notes": "assets/models/geyser_launcher.PROVENANCE.txt"
    }
   },
@@ -8663,7 +8663,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; additive steel shell at the base's origin, visibility range end 24 m)",
    "provenance": {
     "recipe": "tools/blender/geyser_launcher_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-geyser_launcher/ref/geyser_launcher_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-geyser_launcher/ref/geyser_launcher_pass2.png",
     "notes": "assets/models/geyser_launcher.PROVENANCE.txt"
    }
   },
@@ -8675,7 +8675,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; stone slot, one of three GLBs at the geyser launcher's mouth point)",
    "provenance": {
     "recipe": "tools/blender/geyser_launcher.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/geyser_launcher_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/geyser_launcher_101.png",
     "notes": "assets/models/geyser_launcher.PROVENANCE.txt"
    }
   },
@@ -8687,7 +8687,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; enamel slot, one of three GLBs at the geyser launcher's mouth point)",
    "provenance": {
     "recipe": "tools/blender/geyser_launcher.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/geyser_launcher_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/geyser_launcher_101.png",
     "notes": "assets/models/geyser_launcher.PROVENANCE.txt"
    }
   },
@@ -8699,7 +8699,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; steel slot, one of three GLBs at the geyser launcher's mouth point)",
    "provenance": {
     "recipe": "tools/blender/geyser_launcher.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/geyser_launcher_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/geyser_launcher_101.png",
     "notes": "assets/models/geyser_launcher.PROVENANCE.txt"
    }
   },
@@ -9052,7 +9052,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/lift.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9063,7 +9063,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/lift.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9074,7 +9074,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/lift.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9085,7 +9085,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9096,7 +9096,7 @@
    "loader": "embedded in res://assets/models/highdraft/barge_skin.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -9108,7 +9108,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9119,7 +9119,7 @@
    "loader": "embedded in res://assets/models/highdraft/bridge_skin.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -9181,7 +9181,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9192,7 +9192,7 @@
    "loader": "embedded in res://assets/models/highdraft/island_large.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -9204,7 +9204,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9215,7 +9215,7 @@
    "loader": "embedded in res://assets/models/highdraft/island_medium.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -9227,7 +9227,7 @@
    "loader": "src/presentation/arena_mind_dress.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9238,7 +9238,7 @@
    "loader": "embedded in res://assets/models/highdraft/island_rib.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -9250,7 +9250,7 @@
    "loader": "src/presentation/arena_mind_dress.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9261,7 +9261,7 @@
    "loader": "embedded in res://assets/models/highdraft/island_rim.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -9273,7 +9273,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9284,7 +9284,7 @@
    "loader": "embedded in res://assets/models/highdraft/island_small.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -9296,7 +9296,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/lift.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9307,7 +9307,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/lift.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9318,7 +9318,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/lift.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9329,7 +9329,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9340,7 +9340,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9351,7 +9351,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9362,7 +9362,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9373,7 +9373,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9384,7 +9384,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9395,7 +9395,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9406,7 +9406,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9417,7 +9417,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9428,7 +9428,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9439,7 +9439,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/props.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9450,7 +9450,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9461,7 +9461,7 @@
    "loader": "embedded in res://assets/models/highdraft/return_ramp_skin.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/highdraft/islands.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -9473,7 +9473,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/sky.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9484,7 +9484,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/sky.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9495,7 +9495,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/sky.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9506,7 +9506,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/sky.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9517,7 +9517,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/sky.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9539,7 +9539,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/lift.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9550,7 +9550,7 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/highdraft/lift.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -9561,7 +9561,7 @@
    "loader": "cut by P-R9 for readability (decisions.tsv 2026-10-06T20:55)",
    "provenance": {
     "recipe": "tools/blender/highdraft/lift.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   },
   {
@@ -10422,7 +10422,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/kicker_wedge.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/kicker_wedge_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/kicker_wedge_101.png",
     "notes": "assets/models/kicker_wedge.PROVENANCE.txt"
    }
   },
@@ -10434,7 +10434,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/kicker_wedge_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/kicker_wedge_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/kicker_wedge_101.png",
     "notes": "assets/models/kicker_wedge.PROVENANCE.txt"
    }
   },
@@ -10446,7 +10446,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/kicker_wedge_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-kicker_wedge/ref/kicker_wedge_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-kicker_wedge/ref/kicker_wedge_pass2.png",
     "notes": "assets/models/kicker_wedge.PROVENANCE.txt"
    }
   },
@@ -10458,7 +10458,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/kicker_wedge.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/kicker_wedge_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/kicker_wedge_101.png",
     "notes": "assets/models/kicker_wedge.PROVENANCE.txt"
    }
   },
@@ -10470,7 +10470,7 @@
    "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 60 m with its margin; beacon.gd _lantern)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
     "notes": "assets/models/lantern_beacon.PROVENANCE.txt"
    },
    "bounds": {
@@ -10499,7 +10499,7 @@
    "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 35 m with its margin; beacon.gd _lantern)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/detail-beacon/ref/beacon_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/detail-beacon/ref/beacon_pass2.png",
     "notes": "assets/models/lantern_beacon.PROVENANCE.txt"
    },
    "bounds": {
@@ -10528,7 +10528,7 @@
    "loader": "none (route proof, wave 12 RECIPE-CART; today's beacon stays code-built in src/core/beacon.gd until the owner swaps it)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
     "notes": "assets/models/lantern_beacon.PROVENANCE.txt"
    },
    "bounds": {
@@ -10557,7 +10557,7 @@
    "loader": "none (route proof, wave 12 RECIPE-CART; placed at lantern_beacon_frame's socket_lens)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
     "notes": "assets/models/lantern_beacon.PROVENANCE.txt"
    },
    "bounds": {
@@ -10586,7 +10586,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; enamel and steel; the plate and column at the lift body's origin)",
    "provenance": {
     "recipe": "tools/blender/lift_platform.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/lift_platform_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/lift_platform_202.png",
     "notes": "assets/models/lift_platform.PROVENANCE.txt"
    }
   },
@@ -10598,7 +10598,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; additive steel shell at the pump's origin, visibility range end 50 m, margin 12 m)",
    "provenance": {
     "recipe": "tools/blender/lift_platform_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/lift_platform_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/lift_platform_202.png",
     "notes": "assets/models/lift_platform.PROVENANCE.txt"
    }
   },
@@ -10610,7 +10610,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; additive steel shell at the pump's origin, visibility range end 26 m, margin 6 m)",
    "provenance": {
     "recipe": "tools/blender/lift_platform_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-lift_platform/ref/lift_platform_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-lift_platform/ref/lift_platform_pass2.png",
     "notes": "assets/models/lift_platform.PROVENANCE.txt"
    }
   },
@@ -10622,7 +10622,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; glass gauge faces at the pump's origin)",
    "provenance": {
     "recipe": "tools/blender/lift_platform.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/lift_platform_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/lift_platform_202.png",
     "notes": "assets/models/lift_platform.PROVENANCE.txt"
    }
   },
@@ -10634,7 +10634,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; enamel and steel; the tank pump at the foot on -x beside the plate)",
    "provenance": {
     "recipe": "tools/blender/lift_platform.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/lift_platform_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/lift_platform_202.png",
     "notes": "assets/models/lift_platform.PROVENANCE.txt"
    }
   },
@@ -11762,7 +11762,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/moss_hover_barge.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png",
     "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"
    }
   },
@@ -11774,7 +11774,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/moss_hover_barge_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png",
     "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"
    }
   },
@@ -11786,7 +11786,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/moss_hover_barge_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-moss_hover_barge/ref/moss_hover_barge_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-moss_hover_barge/ref/moss_hover_barge_pass2.png",
     "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"
    }
   },
@@ -11798,7 +11798,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/moss_hover_barge.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png",
     "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"
    }
   },
@@ -11810,7 +11810,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/moss_jukebox.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/moss_jukebox_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/moss_jukebox_101.png",
     "notes": "assets/models/moss_jukebox.PROVENANCE.txt"
    }
   },
@@ -11822,7 +11822,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/moss_jukebox_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/moss_jukebox_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/moss_jukebox_101.png",
     "notes": "assets/models/moss_jukebox.PROVENANCE.txt"
    }
   },
@@ -11834,7 +11834,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/moss_jukebox_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-moss_jukebox/ref/moss_jukebox_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-moss_jukebox/ref/moss_jukebox_pass2.png",
     "notes": "assets/models/moss_jukebox.PROVENANCE.txt"
    }
   },
@@ -11846,7 +11846,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/moss_jukebox.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/moss_jukebox_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/moss_jukebox_101.png",
     "notes": "assets/models/moss_jukebox.PROVENANCE.txt"
    }
   },
@@ -11858,7 +11858,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/moss_jukebox.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/moss_jukebox_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/moss_jukebox_101.png",
     "notes": "assets/models/moss_jukebox.PROVENANCE.txt"
    }
   },
@@ -11888,7 +11888,7 @@
    "loader": "none (route proof, wave 12 RECIPE-CART; today's cart stays cart_body.glb until the owner swaps it)",
    "provenance": {
     "recipe": "tools/blender/ore_cart.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/cart_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/probes/gen2/ref/cart_101.png",
     "notes": "assets/models/ore_cart.PROVENANCE.txt"
    }
   },
@@ -11900,7 +11900,7 @@
    "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 40 m with its margin; Scenery._cart batch route)",
    "provenance": {
     "recipe": "tools/blender/ore_cart_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/cart_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/probes/gen2/ref/cart_101.png",
     "notes": "assets/models/ore_cart.PROVENANCE.txt"
    }
   },
@@ -11912,7 +11912,7 @@
    "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 15 m with its margin; Scenery._cart batch route)",
    "provenance": {
     "recipe": "tools/blender/ore_cart_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/detail-cart/ref/cart_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/detail-cart/ref/cart_pass2.png",
     "notes": "assets/models/ore_cart.PROVENANCE.txt"
    }
   },
@@ -11924,7 +11924,7 @@
    "loader": "none (route proof, wave 12 RECIPE-CART; placed at ore_cart_body's socket_wheel_* nodes)",
    "provenance": {
     "recipe": "tools/blender/ore_cart.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/cart_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/probes/gen2/ref/cart_101.png",
     "notes": "assets/models/ore_cart.PROVENANCE.txt"
    }
   },
@@ -50459,7 +50459,7 @@
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
     "recipe": "tools/blender/pilot_cannon.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
    }
   },
   {
@@ -50642,7 +50642,7 @@
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
     "recipe": "tools/blender/pilot_tally.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
    }
   },
   {
@@ -50681,7 +50681,7 @@
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
     "recipe": "tools/blender/pilot_tarn.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
    }
   },
   {
@@ -52705,7 +52705,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; steel; the throwing arm, origin at its pivot, placed at the frame's socket_arm and posed like contraptions.gd's arm)",
    "provenance": {
     "recipe": "tools/blender/trebuchet_launcher.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/trebuchet_launcher_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/trebuchet_launcher_202.png",
     "notes": "assets/models/trebuchet_launcher.PROVENANCE.txt"
    }
   },
@@ -52717,7 +52717,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; additive steel shell at the frame's origin, visibility range end 55 m, margin 12 m)",
    "provenance": {
     "recipe": "tools/blender/trebuchet_launcher_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/trebuchet_launcher_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/trebuchet_launcher_202.png",
     "notes": "assets/models/trebuchet_launcher.PROVENANCE.txt"
    }
   },
@@ -52729,7 +52729,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; additive steel shell at the frame's origin, visibility range end 30 m, margin 6 m)",
    "provenance": {
     "recipe": "tools/blender/trebuchet_launcher_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-trebuchet_launcher/ref/trebuchet_launcher_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-trebuchet_launcher/ref/trebuchet_launcher_pass2.png",
     "notes": "assets/models/trebuchet_launcher.PROVENANCE.txt"
    }
   },
@@ -52741,7 +52741,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; enamel and steel; the A-frame, axle, sphere fittings and control box at the mouth point, beside the code's ring and dial)",
    "provenance": {
     "recipe": "tools/blender/trebuchet_launcher.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/trebuchet_launcher_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/trebuchet_launcher_202.png",
     "notes": "assets/models/trebuchet_launcher.PROVENANCE.txt"
    }
   },
@@ -52753,7 +52753,7 @@
    "loader": "none (route proof, wave 12-D RECIPE-WAVE; glass; the sphere and the two gauge faces at the frame's origin)",
    "provenance": {
     "recipe": "tools/blender/trebuchet_launcher.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/trebuchet_launcher_202.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/trebuchet_launcher_202.png",
     "notes": "assets/models/trebuchet_launcher.PROVENANCE.txt"
    }
   },
@@ -52765,7 +52765,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -52777,7 +52777,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -52789,7 +52789,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -52801,7 +52801,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-valve_wheel/ref/valve_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-valve_wheel/ref/valve_pass2.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -52813,7 +52813,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -52825,7 +52825,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -52949,7 +52949,7 @@
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
     "recipe": "tools/blender/warden_mantle_brood.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md"
    }
   },
   {
@@ -52960,7 +52960,7 @@
    "loader": "embedded in res://assets/models/warden_mantle_brood.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/warden_mantle_brood.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -52972,7 +52972,7 @@
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
     "recipe": "tools/blender/warden_mantle_choir.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md"
    }
   },
   {
@@ -52983,7 +52983,7 @@
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
     "recipe": "tools/blender/warden_mantle_hand.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md"
    }
   },
   {
@@ -52994,7 +52994,7 @@
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
     "recipe": "tools/blender/warden_mantle_meltdown.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md"
    }
   },
   {
@@ -53005,7 +53005,7 @@
    "loader": "embedded in res://assets/models/warden_mantle_meltdown.glb; extracted by Godot import",
    "provenance": {
     "recipe": "tools/blender/warden_mantle_meltdown.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D5/out/BUILD-SPEC.md",
     "note": "Godot extracts this embedded image during GLB import; generated file is not a separate delivery."
    }
   },
@@ -56209,7 +56209,7 @@
    "loader": "src/combat/catch_trap.gd:65, src/combat/catch_trap.gd:67",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_catch_trap.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
     "note": "Ported world-one recipe; D3 supplies the shared enemy budget contract."
    }
   },
@@ -56275,7 +56275,7 @@
    "loader": "src/combat/gyro_jammer.gd:57",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_gyro_jammer.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
     "note": "Ported world-one recipe; D3 supplies the shared enemy budget contract."
    }
   },
@@ -56380,7 +56380,7 @@
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_miniboss.py",
     "design": "artifacts/local/dress-preview/PMB/DESIGN.md",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
     "note": "Original procedural scrap impact press. Shared enemy budget; existing miniboss dimensions, -Z facing and fight loop preserved."
    }
   },
@@ -56416,7 +56416,7 @@
    "loader": "src/combat/ramp_flipper.gd:63, src/combat/ramp_flipper.gd:65",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_ramp_flipper.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
     "note": "Ported world-one recipe; D3 supplies the shared enemy budget contract."
    }
   },
@@ -56428,7 +56428,7 @@
    "loader": "src/combat/reactor_relic.gd:115",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_reactor.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
     "note": "Ported world-one recipe; D3 supplies the shared enemy budget contract."
    }
   },
@@ -56462,7 +56462,7 @@
    "loader": "src/combat/swarm_remnant.gd:205",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_swarm_remnant.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
     "note": "PSV design: artifacts/local/dress-preview/PSV/DESIGN.md; procedural bmesh, no external assets; D3 shared origin/material/budget rules."
    }
   },
@@ -56474,7 +56474,7 @@
    "loader": "src/combat/swatter.gd:66",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_swatter.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
     "note": "Ported world-one recipe; D3 supplies the shared enemy budget contract."
    }
   },
@@ -56498,7 +56498,7 @@
    "loader": "src/combat/vault.gd:87",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_vault.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
     "note": "PSV design: artifacts/local/dress-preview/PSV/DESIGN.md; procedural bmesh, no external assets; D3 shared origin/material/budget rules."
    }
   },
@@ -60909,7 +60909,7 @@
    "loader": "src/combat/anchor_crew.gd:67",
    "provenance": {
     "recipe": "tools/blender/world_three/enemy_anchor_crew.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
    }
   },
   {
@@ -60953,7 +60953,7 @@
    "loader": "src/combat/kite_drone.gd:80",
    "provenance": {
     "recipe": "tools/blender/world_three/enemy_kite_drone.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
    }
   },
   {
@@ -60964,7 +60964,7 @@
    "loader": "src/combat/line_cutter.gd:69",
    "provenance": {
     "recipe": "tools/blender/world_three/enemy_line_cutter.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
    }
   },
   {
@@ -63544,7 +63544,7 @@
    "loader": "src/combat/burrower.gd:90",
    "provenance": {
     "recipe": "tools/blender/world_two/enemy_burrower.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
    }
   },
   {
@@ -63555,7 +63555,7 @@
    "loader": "src/combat/drill_crew.gd:75",
    "provenance": {
     "recipe": "tools/blender/world_two/enemy_drill_crew.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
    }
   },
   {
@@ -63566,7 +63566,7 @@
    "loader": "src/combat/lamp_swarm.gd:92",
    "provenance": {
     "recipe": "tools/blender/world_two/enemy_lamp_swarm.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
    }
   },
   {
