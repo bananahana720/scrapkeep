@@ -77,6 +77,11 @@ func anchor() -> Vector3:
 	return global_position + global_basis.orthonormalized() * anchor_at * body_size
 
 
+# Where its line is drawn from.
+func line_from() -> Vector3:
+	return anchor()
+
+
 # How much of the lane the head of the line has behind it.
 func flown() -> float:
 	return clampf(_t / BITE_S, 0.0, 1.0) if phase == Phase.LIVE else 1.0

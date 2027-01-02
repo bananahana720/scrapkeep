@@ -39,6 +39,9 @@ const SWOOP_WARN := 0.9
 const SWOOP_LIVE := 1.0
 const SWOOP_LENGTH := 26.0
 const SWOOP_WIDTH := 4.2
+# It dips from its hover to just over a ball on the ground, and meets one this far before and behind its middle.
+const SWOOP_DIP := 4.6
+const SWOOP_REACH := 2.6
 const SWOOP_DAMAGE := 7.0
 const SLIPSTREAM_DURATION := 3.0
 const SLIPSTREAM_LIFT := 14.0
@@ -257,7 +260,9 @@ func _commit(to_ball: Vector3) -> Node3D:
 		_swoop_from = global_position
 		_swoop_to = _swoop_from + _swoop_dir * SWOOP_LENGTH
 		_swoop_hit = false
-		return _commit_lane(Threat.Type.LANE, global_position, _swoop_dir, SWOOP_LENGTH, SWOOP_WIDTH, 4.0)
+		var lane := _commit_lane(Threat.Type.LANE, global_position, _swoop_dir, SWOOP_LENGTH, SWOOP_WIDTH, 4.0) as Telegraph
+		lane.run_body(0.0, SWOOP_REACH)
+		return lane
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	var landing: Vector3 = _ball() + target.planar_velocity() * (DIVE + warn_seconds)
@@ -312,13 +317,16 @@ func _live(delta: float) -> bool:
 	if _swoop:
 		var frac := clampf(_t / maxf(SWOOP_LIVE, 0.05), 0.0, 1.0)
 		var pos := _swoop_from.lerp(_swoop_to, frac)
-		pos.y -= sin(frac * PI) * 2.5
+		pos.y -= sin(frac * PI) * SWOOP_DIP
 		_fly_to(pos, delta)
+		var lane := ring as Telegraph
+		var along := (global_position - lane.center).dot(lane.dir)
+		lane.run_body(along, SWOOP_REACH)
 		var player = _player()
 		var ball := _real_ball()
 		if not _swoop_hit and player != null and player.state.grounded \
 				and player.speed_tier() < SpeedTier.CRUISE and ring.contains(ball) \
-				and ball.distance_to(global_position) <= 3.0 and _met(global_position, ball).is_empty():
+				and absf((ball - lane.center).dot(lane.dir) - along) <= SWOOP_REACH and absf(ball.y - global_position.y) <= 3.0 and _met(global_position, ball).is_empty():
 			_swoop_hit = true
 			hit_player.emit(SWOOP_DAMAGE, _swoop_dir * 4.0 + Vector3.UP * 5.0)
 		return _t < SWOOP_LIVE

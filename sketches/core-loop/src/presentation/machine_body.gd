@@ -1095,6 +1095,11 @@ func socket_at(socket_name: String) -> Vector3:
 	return (skeleton.get_node("On%s/%s" % [socket_name, socket_name]) as Node3D).global_position
 
 
+# Where a part of it turns now, in the world.
+func part_at(bone: String) -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
+
+
 func _wait(delta: float) -> void:
 	if not WAITS.has(kind):
 		return

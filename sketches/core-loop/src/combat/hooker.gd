@@ -189,6 +189,11 @@ func _pose() -> void:
 		_harpoon.rotation.y = lerp_angle(_harpoon.rotation.y, 0.0, 1.0 - exp(-10.0 * dt))
 
 
+# The machine carries its harpoon at the end of its arm.
+func line_from() -> Vector3:
+	return super() if machine == null else machine.part_at("HookerHarpoon")
+
+
 func _wants_behind_whip(to_ball: Vector3) -> bool:
 	if warned <= 0:
 		return false

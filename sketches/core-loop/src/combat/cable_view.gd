@@ -11,7 +11,7 @@ const THICK := 0.16
 const SAG_MAX := 1.4
 const FLY_BACK_S := 0.25
 # The head on its end, and by what share of its flight it is down from the machine to the height of a ball.
-const HEAD := Vector3(0.55, 0.55, 1.1)
+const HEAD := Vector3(0.38, 0.38, 1.3)
 const DOWN_BY := 0.4
 const FLIES_M := 1.0
 # Past an edge it flies on no deeper than this under the machine.
@@ -22,7 +22,7 @@ var _player
 var _pieces: MultiMesh
 var _end := Vector3.ZERO
 var _broken := -1.0
-var _way_out := Vector3.ZERO
+var _goal := Vector3.ZERO
 
 
 func _init(unit) -> void:
@@ -46,7 +46,7 @@ func _init(unit) -> void:
 
 # It leaves the machine for the end of its lane. How far it has come is the machine's to say: flown().
 func cast(way: Vector3, length: float) -> void:
-	_way_out = way * length
+	_goal = _unit.global_position + way * length
 	_player = null
 	_start()
 
@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 
 
 func _show(delta: float) -> void:
-	var from: Vector3 = _unit.anchor()
+	var from: Vector3 = _unit.line_from()
 	if _broken < 0.0:
 		_end = _player.shown_position() if _player != null else _head(from)
 	else:
@@ -105,7 +105,7 @@ func _show(delta: float) -> void:
 
 func _head(from: Vector3) -> Vector3:
 	var share: float = _unit.flown()
-	var at := from + _way_out * share
+	var at := from.lerp(_goal, share)
 	at.y = lerpf(from.y, _floor(at, from.y) + FLIES_M, minf(1.0, share / DOWN_BY))
 	return at
 
