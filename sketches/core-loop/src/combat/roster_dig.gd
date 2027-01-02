@@ -44,7 +44,7 @@ const ROWS := {
 		"secondary": "spring_spit", "secondary_counter": "slam_clenched_cannon",
 		# The ground round the Pit's headframe is its Warden's fight.
 		"clear_of_landmark": {"park_pit": 90.0}, "stand_in": "burrower",
-		"line": "Digs its way under you and spits a slow ball into the air. Roll on and it bites nothing and sticks: hook it out and swing it."},
+		"line": "Digs its way under you and spits a slow ball into the air. Roll on and it bites nothing and sticks, so hook it out and swing it."},
 }
 
 static var _drain_index := 0

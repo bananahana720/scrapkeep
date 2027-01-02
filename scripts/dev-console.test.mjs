@@ -703,6 +703,8 @@ describe("RECIPES, DEV_FLAGS, buildUserArgs, and parseArgs", () => {
       "--dev-out=/tmp/out",
       "--dev-file=/tmp/script.dev",
     ]);
+    assert.deepEqual(buildUserArgs({ table: "beyond" }), ["--dev", "--no-intro", "--table=beyond"]);
+    assert.equal(parseArgs(["run", "quit", "--table", "beyond"]).flags.table, "beyond");
     assert.throws(() => buildUserArgs({ table: "bogus" }), /Invalid --table/);
     assert.throws(() => buildUserArgs({ ballLook: "bogus" }), /Invalid --ball-look/);
     assert.throws(() => buildUserArgs({ models: "bogus" }), /Invalid --models/);
