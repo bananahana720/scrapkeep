@@ -4,11 +4,12 @@ extends SceneTree
 # shader, such as a note on a material, makes no new kind. A label counts by its switches.
 # PLANT --plant-stale -> [every effect's shader is shipped as the game builds it]
 # PLANT --plant-left -> [no effect's shader is shipped that the game no longer builds]
-# PLANT --plant-old-text -> [every shader written in the code is shipped as it is written]
+# PLANT --plant-old-text -> [every shader of the game is shipped as it is written]
 # PLANT --plant-old-ground -> [no ground is shipped that no park has any more]
 
 const T := preload("res://tests/support/t.gd")
 const Collector := preload("res://tools/code_materials.gd")
+const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 # Only the shaders of FxLibrary have it.
@@ -69,26 +70,27 @@ func _effects(file: Resource) -> void:
 	t.check("no effect's shader is shipped that the game no longer builds", left == 0, "%d left over" % left)
 
 
-# A changed line in a park's ground or in an effect leaves the old text in the file, and a first start translates the new one in play.
+# A new shader file, or a changed line in a ground or an effect, that the file does not have is translated in play.
 func _written(shipped: Array[Material]) -> void:
-	var texts := Collector.written_texts(root)
-	if T.plant_active("--plant-old-text"):
-		texts[texts.keys()[0] + "\n"] = "planted"
+	var now := Collector.written(root)
 	var listed := {}
+	var grounds := {}
 	for mat: Material in shipped:
-		var drawn := mat as ShaderMaterial
-		if drawn != null and drawn.shader != null:
-			listed[drawn.shader.code] = true
+		var kind := Collector.kind_of(mat)
+		listed[kind] = true
+		if Collector.is_ground(mat):
+			grounds[kind] = true
+	if T.plant_active("--plant-old-text"):
+		var _gone := listed.erase(now.keys()[0])
 	if T.plant_active("--plant-old-ground"):
-		listed[texts.keys()[0] + "\n"] = true
-	var missing := {}
-	for code: String in texts:
-		if not listed.has(code):
-			missing[texts[code]] = true
-	var old := listed.keys().filter(func(code: String) -> bool: return Collector.is_ground(code) and not texts.has(code)).size()
-	var cure := "godot --headless --path . --script res://tools/ship_shaders.gd"
-	var _all := t.check("every shader written in the code is shipped as it is written", texts.size() > 60 and missing.is_empty(), "%d texts, missing from %s; cure: %s" % [texts.size(), missing.keys(), cure])
-	var _none := t.check("no ground is shipped that no park has any more", old == 0, "%d left over; cure: %s" % [old, cure])
+		grounds["planted"] = true
+	var missing := now.keys().filter(func(kind: String) -> bool: return not listed.has(kind)).map(func(kind: String) -> String: return kind.left(90).c_escape())
+	var old := grounds.keys().filter(func(kind: String) -> bool: return not now.has(kind)).size()
+	var cure := "cure: godot --headless --path . --script res://tools/ship_shaders.gd"
+	var _all := t.check("every shader of the game is shipped as it is written", now.size() > 200 and missing.is_empty(), "%d kinds, %d missing %s; %s" % [now.size(), missing.size(), missing.slice(0, 5), cure])
+	var _none := t.check("no ground is shipped that no park has any more", old == 0, "%d left over; %s" % [old, cure])
+	var granite := "shader " + String(CliffSkin.PAINTS.granite)
+	var _stone := t.check("the granite, a file that uses the ground's includes, is shipped", listed.has(granite))
 
 
 func _show(node: Node3D) -> void:
