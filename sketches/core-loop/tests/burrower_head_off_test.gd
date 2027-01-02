@@ -2,7 +2,8 @@
 # slow: each ball rolls up to its ring in real steps, at 60, 90 and 120 Hz and five speeds
 extends SceneTree
 
-# guards: src/combat/burrower.gd _wants_attack has_the_turn _is_fast _crossing _reaches attack_lead _commit _head_off _follow_ring _go_live
+# guards: src/combat/burrower.gd _wants_attack attack_lead _commit _head_off _follow_ring _go_live
+# guards: src/combat/ground_striker.gd _may_head_off has_the_turn _is_fast _crossing _reaches
 # PLANT --plant-ignored -> [90 Hz, 16 m/s: a ring comes], [90 Hz, 30 m/s: a ring comes], [90 Hz, 45 m/s: a ring comes]
 # PLANT --plant-at-the-ball -> [90 Hz, 30 m/s: the ring lies ahead of the ball]
 # PLANT --plant-straight -> [90 Hz, 16 m/s in a bend: the ring lies where the bend leads]
@@ -27,6 +28,7 @@ const YardTable := preload("res://src/dev/yard_table.gd")
 
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument")
 const BURROWER := "res://src/combat/burrower.gd"
+const STRIKER := "res://src/combat/ground_striker.gd"
 # The design. Written down here, not read from the code.
 const WARNS_S := 1.2
 const SLOW_RING_S := 1.0
@@ -68,14 +70,14 @@ var pinned: Array[int] = []
 
 func _initialize() -> void:
 	PlantLines.lay({
-		"--plant-ignored": [BURROWER, " and _reaches(_crossing())\n", " and false\n"],
-		"--plant-at-the-ball": [BURROWER, "PackPressure.predict(target, HEAD_OFF_WARN)", "PackPressure.predict(target, 0.0)"],
-		"--plant-straight": [BURROWER, "PackPressure.predict(target, HEAD_OFF_WARN)", "target.ball_position() + target.planar_velocity() * HEAD_OFF_WARN"],
-		"--plant-short": [BURROWER, "const HEAD_OFF_WARN := 1.2\n", "const HEAD_OFF_WARN := 0.8\n"],
-		"--plant-all-at-once": [BURROWER, "func has_the_turn() -> bool:\n	return phase != Phase.ROAM or _rest > 0.0", "func has_the_turn() -> bool:\n	return false"],
+		"--plant-ignored": [STRIKER, " and _reaches(_crossing())\n", " and false\n"],
+		"--plant-at-the-ball": [STRIKER, "PackPressure.predict(target, HEAD_OFF_WARN)", "PackPressure.predict(target, 0.0)"],
+		"--plant-straight": [STRIKER, "PackPressure.predict(target, HEAD_OFF_WARN)", "target.ball_position() + target.planar_velocity() * HEAD_OFF_WARN"],
+		"--plant-short": [STRIKER, "const HEAD_OFF_WARN := 1.2\n", "const HEAD_OFF_WARN := 0.8\n"],
+		"--plant-all-at-once": [STRIKER, "func has_the_turn() -> bool:\n	return phase != Phase.ROAM or _rest > 0.0", "func has_the_turn() -> bool:\n	return false"],
 		"--plant-keeps-its-turn": [BURROWER, "-> bool:\n	remove_from_group(HEADING_OFF)\n", "-> bool:\n"],
-		"--plant-any-height": [BURROWER, " and absf(spot.y - ball.y) <= HEAD_OFF_STEP", ""],
-		"--plant-any-way": [BURROWER, ".length() <= HEAD_OFF_REACH", ".length() <= INF"],
+		"--plant-any-height": [STRIKER, " and absf(spot.y - ball.y) <= HEAD_OFF_STEP", ""],
+		"--plant-any-way": [STRIKER, ".length() <= HEAD_OFF_REACH", ".length() <= INF"],
 	})
 	_run.call_deferred()
 

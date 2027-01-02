@@ -1,7 +1,5 @@
-extends "res://src/combat/creature_counter.gd"
+extends "res://src/combat/ground_striker.gd"
 
-const FloorRule := preload("res://src/combat/floor_rule.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const DrillRig := preload("res://src/combat/drill_crew_rig.gd")
 
 const PLATING := 22.0
@@ -264,6 +262,14 @@ func _on_end() -> void:
 		_plate.position = _plate_rest
 
 
+# The cave-in also meets a fast ball, from farther off. The jet keeps to its own length.
+func _wants_attack(to_ball: Vector3) -> bool:
+	remove_from_group(HEADING_OFF)
+	if not _is_fast():
+		return super(to_ball)
+	return _on_its_feet() and _may_head_off() or _use_core_jet() and super(to_ball)
+
+
 func _use_core_jet() -> bool:
 	if next_attack == "core_jet":
 		return true
@@ -274,7 +280,7 @@ func _use_core_jet() -> bool:
 
 func _commit(to_ball: Vector3) -> Node3D:
 	_spin_start = _auger_spin
-	var is_jet := _use_core_jet()
+	var is_jet := _use_core_jet() and (not _is_fast() or to_ball.length() <= attack_range)
 	_core_jet = is_jet
 	next_attack = ""
 	if is_jet:
@@ -289,6 +295,9 @@ func _commit(to_ball: Vector3) -> Node3D:
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
+	if _is_fast():
+		aim = _crossing()
+		add_to_group(HEADING_OFF)
 	_facing(aim - global_position)
 	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(BORE_RADIUS), 2.0, Palette.HAZARD, true))
 
