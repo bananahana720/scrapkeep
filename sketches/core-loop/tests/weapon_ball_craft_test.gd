@@ -303,7 +303,7 @@ func _check_weapon_rig_and_driver() -> void:
 	var spin0: float = rig.spin_angle()
 	rig.step(1.0 / 60.0, {"fire_seq": 1, "last_shot_kind": "charged", "charge": 0.6, "reloading": false}, false)
 	var kick1: float = rig.recoil_offset()
-	var heat1: float = rig.heat
+	var heat1: float = rig.get("heat")
 	var rate1: float = rig.spin_rate()
 	var max_deg_per_frame := 0.0
 	var max_lat_drift := 0.0
@@ -544,7 +544,7 @@ func _check_single_source_shot_kick() -> void:
 	var recoil_right_after_signal: float = rig.recoil_offset()
 	hero._step_weapon_rig(rec, 1.0 / 60.0)
 	var single_recoil: float = rig.recoil_offset()
-	var single_heat: float = rig.heat
+	var single_heat: float = rig.get("heat")
 	var single_spin: float = rig.spin_rate()
 	_t.check("live shot with both shot_fired signal and WeaponDriver.fire_seq kicks WeaponRigFx once (no double-kick)",
 		not shots.is_empty() and is_equal_approx(recoil_right_after_signal, 0.0)
