@@ -6995,6 +6995,24 @@ func _is_futile(enemy: Node3D) -> bool:
 	return ctx != null and DullHit.futile(ctx, enemy)
 
 
+# What the hits of this picture have said. Many land in one, and the ear hears each kind of them once: a second start of the
+# same sound within its shortest gap is never let through. So the others of its kind are not worked out at all.
+var _said_hits := {}
+var _said_at := -1.0
+
+
+func _hit_is_said(enemy: Node3D, kind: String, force: float) -> bool:
+	if _said_at != clock:
+		_said_at = clock
+		_said_hits.clear()
+	var own: StringName = &"vault" if is_instance_valid(enemy) and enemy.get(&"kind") == "vault" else &""
+	var saying := [kind, force >= MixRows.HARD_BLOW_FORCE, own]
+	if _said_hits.has(saying):
+		return true
+	_said_hits[saying] = true
+	return false
+
+
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var shot := not kind in MixRows.BALL_STRIKES
 	_struck_by_shot = shot
@@ -7006,6 +7024,8 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		if force >= MixRows.HARD_BLOW_FORCE:
 			_land_hard_blow()
 	_answer_armour(enemy, shot)
+	if _hit_is_said(enemy, kind, force):
+		return
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
 			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
@@ -7014,11 +7034,10 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
 		return
-	if not _admit_horde_event("enemy_struck", 1):
-		if kind in ["stomp", "ram", "slam"]:
-			_pay_beat(enemy, kind)
-		return
 	var contact := kind in ["stomp", "ram", "slam"]
+	# A horde lets few small sounds into one picture. The ball's own blow is never the one left out.
+	if not contact and not _admit_horde_event("enemy_struck", 1):
+		return
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0 + (Thunder.gun_db() if shot else 0.0)
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)

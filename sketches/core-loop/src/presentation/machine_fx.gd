@@ -625,6 +625,8 @@ func _on_phase(facts: Dictionary, enemy: Node3D, family: String) -> void:
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
+	if _clock - _hits_clock < 0.1 and _hits_window >= HITS_PER_TENTH:
+		return
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or kind == "synergy" or DullHit.futile(ctx, enemy):
 		return
 	var id := enemy.get_instance_id()
@@ -633,8 +635,6 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if _clock - _hits_clock >= 0.1:
 		_hits_clock = _clock
 		_hits_window = 0
-	if _hits_window >= HITS_PER_TENTH:
-		return
 	_hits_window += 1
 	_last_hit[id] = _clock
 	var raw_fac = enemy.get("faction")
