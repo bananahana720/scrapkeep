@@ -56,7 +56,6 @@ func _same_at_every_rate() -> void:
 	var ends: Array[float] = []
 	for hz: int in [60, 90, 120]:
 		var rig := _rig("snap")
-		rig._shake_rng.seed = 7
 		rig.shake(0.5)
 		var way := 0.0
 		var was := rig.cam.position
