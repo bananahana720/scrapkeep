@@ -2403,6 +2403,9 @@ func _settle_in_iron(from: Vector3, before: Vector3) -> void:
 	var ball := _reaction_ball() if is_instance_valid(target) else Vector3.INF
 	iron_exit.settle(self, from, before.length(), ball, _fresh_near)
 	_fresh_near = false
+	# What it began among the outer ranks it ends: a warning that stood still until it is out would strike late.
+	if iron_exit.waits and is_telegraphing():
+		iron_exit.waits = false
 	if iron_exit.inside != was_inside:
 		soa_dirty = true
 
