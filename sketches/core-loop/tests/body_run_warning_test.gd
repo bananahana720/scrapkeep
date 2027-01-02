@@ -247,6 +247,7 @@ func _reach_pin(kind: String, enemy) -> void:
 	enemy._clear_telegraph()
 	if kind == "chaser":
 		# The lane at a stopped ball ends just past it, so the ball is said to be farther off than the probes.
+		@warning_ignore("unsafe_method_access")
 		enemy.begin_lunge(Vector3.FORWARD * 8.0)
 	else:
 		# Since MG-11 the charge aims where a still ball is, not along the heading it is handed, so the ball
