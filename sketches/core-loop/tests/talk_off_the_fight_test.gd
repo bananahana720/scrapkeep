@@ -84,6 +84,7 @@ func _run() -> void:
 			lens.global_transform = Transform3D(chase.global_basis, ball + offset.normalized() * arm)
 			lens.make_current()
 			_case(machine, lens, ball, ahead, "%d by %d, arm %.1f m" % [picture.x, picture.y, arm])
+	await _narrower()
 	machine.free()
 	lens.free()
 	_game.free()
@@ -123,3 +124,19 @@ func _case(machine: Machine, lens: Camera3D, ball: Vector3, ahead: Vector3, wher
 			and home.get_center().x < screen.get_center().x and moved.get_center().x > screen.get_center().x
 			and screen.encloses(moved) and not moved.intersects(high) and not moved.intersects(ball_box),
 			"machine %s, words before %s, after %s" % [high, home, moved])
+
+
+# The machine of the last F4 still stands high at the left; bigger text then narrows the picture.
+func _narrower() -> void:
+	var factor := root.content_scale_factor
+	var before := _say()
+	var wide := root.get_visible_rect()
+	root.content_scale_factor = factor * 1.3
+	for i in 2:
+		await process_frame
+	var screen := root.get_visible_rect()
+	var after := Rect2(_bubble.position, Vector2(_bubble.size.x, _bubble._body.y))
+	_t.check("F5 a picture that narrows under a line on the right keeps its words on it", before.get_center().x > wide.get_center().x
+			and screen.size.x < wide.size.x and _bubble.visible and screen.encloses(after) and after.get_center().x > screen.get_center().x,
+			"picture %s to %s, words %s to %s" % [wide, screen, before, after])
+	root.content_scale_factor = factor

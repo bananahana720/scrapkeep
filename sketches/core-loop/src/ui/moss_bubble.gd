@@ -165,6 +165,7 @@ func _init() -> void:
 func _ready() -> void:
 	_game = get_parent().game
 	add_to_group(ScreenCards.GROUP)
+	get_viewport().size_changed.connect(_keep_side)
 	_install_exchange_input.call_deferred()
 	_game.events.run_started.connect(_on_run_started)
 	_game.events.stage_entered.connect(_on_stage_entered)
@@ -1270,6 +1271,12 @@ func _free_seat() -> Vector2:
 	var taken := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
 	var spot := KeyRoom.pick(places, 0, taken)
 	return places[spot if spot >= 0 else KeyRoom.least(places, taken, [ScreenRegions.ball_box(cam, ball)])].position
+
+
+# The picture changed its shape or its text size under a standing line: the line stays at its own edge.
+func _keep_side() -> void:
+	if visible:
+		position = seats(get_viewport().get_visible_rect().size, Vector2(size.x, _body.y))[int(position.x > EDGE_PAD_X)].position
 
 
 func _seat(delta: float) -> void:
