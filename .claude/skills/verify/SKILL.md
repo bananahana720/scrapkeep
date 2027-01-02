@@ -52,6 +52,8 @@ node scripts/agent-play.mjs stop --session look1
 
 For a whole fight and its screens there is `npm run dev:console -- recipe combat-visual-check`; for one machine's attack `node scripts/attack-film.mjs hooker` (both on a PC; in the cloud play `--yard one_hooker`, or see the machine from the front at a quarter of the speed with `node scripts/attack-film.mjs hooker --front`); for stills along a park's road `node scripts/look-walk.mjs` (on a PC).
 
+Tools in `sketches/core-loop/tools/` that film one subject, started by hand with Godot's `--script`: `smash_film`, `shot_force_film`, `throw_film`, `ram_capture` (hits), `pilot_liveliness_capture`, `seam_strip_capture`, `posture_sweep`, `warden_states_capture` (movement), `ui_screens_capture`, `ui_capture`, `press_latency_capture` (screens), `flash_capture` (flashes). Look there before you write a new one.
+
 ## 5. Something is wrong
 
 Fix it, then do steps 2 to 4 again from the start; the old pictures prove nothing about the new code. After three tries that do not hold, build the piece a different way.
