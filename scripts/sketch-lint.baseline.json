@@ -237,7 +237,7 @@
     "sketches/core-loop/tools/phase_read_capture.gd": 1,
     "sketches/core-loop/tools/plate_lesson_still.gd": 2,
     "sketches/core-loop/tools/plate_stills.gd": 2,
-    "sketches/core-loop/tools/player_fx_capture.gd": 9,
+    "sketches/core-loop/tools/player_fx_capture.gd": 7,
     "sketches/core-loop/tools/posture_sweep.gd": 1,
     "sketches/core-loop/tools/power_read.gd": 7,
     "sketches/core-loop/tools/priority_proof.gd": 5,
