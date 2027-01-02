@@ -1206,7 +1206,10 @@ test("planted faults run in the lanes the tests leave free, and stop with them",
 });
 
 test("solo tests play beside others, and only a pass counts there: every other one is left to play alone", async () => {
-  const rows = ["passes", "red", "slow", "script error"].map((test, at) => ({ test, ms: at }));
+  const rows = ["passes", "red", "slow", "script error"].map((name, at) => ({
+    test: name,
+    ms: at,
+  }));
   const results = {
     passes: { ok: true },
     red: { ok: false, reason: "1 check red" },
