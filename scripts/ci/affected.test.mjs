@@ -197,3 +197,25 @@ test("a large batch gets 8 machines and 1800 s of tests, an ordinary pull reques
   );
   assert.deepEqual(budgets, ["260", "520", "1040", "1800"]);
 });
+
+test("only a batch branch asks for a slow new test to be named and not counted", () => {
+  const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const [lines] = workflow.match(/^ +shard_args=\(\)\n[\s\S]*?shard_args\+=\(--joined\); fi$/m);
+  assert.match(workflow, /--owe "[^"]+" "\$\{shard_args\[@\]\}"/);
+  const args = (GITHUB_HEAD_REF, GODOT_SHARDS = "1") => {
+    const env = { ...process.env, GITHUB_HEAD_REF, GODOT_SHARDS, MATRIX_SHARD: "2" };
+    if (GITHUB_HEAD_REF === undefined) delete env.GITHUB_HEAD_REF;
+    const script = `set -euo pipefail\n${lines}\necho "\${shard_args[@]}"`;
+    const ran = spawnSync("bash", ["-c", script], { env, encoding: "utf8" });
+    assert.equal(ran.status, 0, ran.stderr);
+    return ran.stdout.trim();
+  };
+  for (const ref of ["claude/join-batch-26", "claude/batch-27", "claude/batch-28-six"]) {
+    assert.equal(args(ref), "--joined", ref);
+    assert.equal(args(ref, "8"), "--shard 2/8 --joined", ref);
+  }
+  for (const ref of ["claude/batchless", "claude/project-thread-x-batch-2", "", undefined]) {
+    assert.equal(args(ref), "", String(ref));
+    assert.equal(args(ref, "8"), "--shard 2/8", String(ref));
+  }
+});

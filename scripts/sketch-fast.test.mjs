@@ -46,6 +46,7 @@ import {
   pullTimeoutMs,
   guardsOnly,
   slowNewTests,
+  slowTestsVerdict,
   bridgeFindings,
   uncommittedCode,
   unseenWork,
@@ -655,6 +656,7 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shuffle: false,
     seed: null,
     ciGodotOnly: false,
+    joined: false,
     shard: null,
     pre: [],
     tests: [],
@@ -668,6 +670,7 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
   assert.equal(parseArgs(["--base", "stage/alpha-w17", "--budget", "600"]).budgetS, 600);
   assert.throws(() => parseArgs(["--budget", "0"]));
   assert.equal(parseArgs(["--ci-godot-only"]).ciGodotOnly, true);
+  assert.equal(parseArgs(["--joined"]).joined, true);
   assert.deepEqual(parseArgs(["--shard", "1/2"]).shard, { index: 1, total: 2 });
   assert.deepEqual(parseArgs(["--shard", "2/2", "--ci-godot-only", "--width", "4"]), {
     base: "origin/t3/trunk",
@@ -681,6 +684,7 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shuffle: false,
     seed: null,
     ciGodotOnly: true,
+    joined: false,
     shard: { index: 2, total: 2 },
     pre: [],
     tests: [],
@@ -704,6 +708,7 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shuffle: false,
     seed: null,
     ciGodotOnly: false,
+    joined: false,
     shard: null,
     pre: [],
     tests: ["a_test", "b_*"],
@@ -3838,6 +3843,18 @@ test("a new test has a minute, a slower one says why, an old one is left alone",
   assert.deepEqual(slowAt(false), ["new took 70 s"]);
   assert.deepEqual(slowAt(true), [], "GitHub takes 1.68 times as long over the same test");
   assert.deepEqual(slowAt(true, [{ test: "new", ok: true, ms: 110_000 }]), ["new took 110 s"]);
+});
+
+test("a slow new test turns its own pull request red and is only named in a batch", () => {
+  const verdict = (slow, joined) => slowTestsVerdict(slow, { joined, ciGodotOnly: true });
+  const alone = verdict(["new took 110 s"], false);
+  assert.equal(alone.ok, false);
+  assert.match(alone.note, /^new took 110 s; \d+ s is the limit/);
+  assert.deepEqual(verdict(["new took 110 s"], true), {
+    ok: true,
+    note: `only reported in a batch: ${alone.note}`,
+  });
+  for (const joined of [false, true]) assert.deepEqual(verdict([], joined), { ok: true });
 });
 
 test("the plant line tells the dead ones of the trunk from the caught ones", () => {
