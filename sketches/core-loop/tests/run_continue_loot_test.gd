@@ -10,13 +10,18 @@ const T := preload("res://tests/support/t.gd")
 
 # What lies about in a park, stands to be smashed or hangs on a rack: after Continue none of it pays twice, and the
 # luck of the next drop is the one that was coming.
+# This file plays the first park; run_continue_loot_parks_test.gd plays the others, for together they take too long for one test.
 
-var _t := T.new("run_continue_loot_test")
+var _t := T.new(_own_name())
 var _c: Continued
 
 
+func _own_name() -> String:
+	return "run_continue_loot_test"
+
+
 func _initialize() -> void:
-	_c = Continued.new(self, "run_continue_loot_test")
+	_c = Continued.new(self, _own_name())
 	_run.call_deferred()
 
 
@@ -133,10 +138,8 @@ func _run() -> void:
 	_t.eq("the same find pays nothing", game.run.parts.size(), parts)
 	if active != "":
 		_t.eq("the tool is in its slot", game.combat.actives.active_id, active)
-	for stage in [1, 2, 3, 5]:
-		await _laid_once(stage)
-		if stage == 1:
-			await _hidden_elsewhere(stage)
+	await _laid_once(1)
+	await _hidden_elsewhere(1)
 	_c.close()
 	quit(_t.verdict())
 
@@ -184,14 +187,14 @@ func _hidden_elsewhere(stage: int) -> void:
 		flow.keep_now()
 
 
-# What a park lays out pays once, in both parks with a trail of scrap and one park of each later world: Continue twice in
-# a row, and what was picked up and what still lies there stay the same.
+# What a park lays out pays once, in both parks of the first world and one park of each of the next two: Continue twice
+# in a row, and what was picked up and what still lies there stay the same.
 func _laid_once(stage: int) -> void:
 	var game = _c.game
 	game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
 	await _c.built()
 	var trail: Array = game.build.scrap.trail_points()
-	_t.eq("%d: only the first world lays a trail, and nothing is laid by luck" % stage, [not trail.is_empty(), game.ctx.terrain.scrap_lines(stage)], [stage <= 2, []])
+	_t.eq("%d: the first two worlds lay a trail, and nothing is laid by luck" % stage, [not trail.is_empty(), game.ctx.terrain.scrap_lines(stage)], [stage <= 4, []])
 	await _c.ticks(90)
 	var caches: Array = game.build.scrap.caches()
 	_t.check("%d: caches lie at the ribs" % stage, not caches.is_empty(), "%d" % caches.size())

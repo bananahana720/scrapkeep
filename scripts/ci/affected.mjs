@@ -22,7 +22,7 @@ const DOCS_PATTERN =
 const READY_PATTERN = /^scripts\/(?:ready(?:-warnings)?\.|lib\/ready-state\.|load-check\.)/;
 const WORKFLOW_PATTERN = /^(\.github\/(?:workflows|actions)\/|scripts\/ci\/)/;
 const MODELS_PATTERN =
-  /^(?:sketches\/core-loop\/assets\/(?:models|cosmetics)\/|sketches\/core-loop\/assets\/registry\.json$|sketches\/core-loop\/src\/(?:presentation\/(?:spillway_scenery|dig_scenery)|world\/enemy_camp_bodies)\.gd$|scripts\/model-check(?:\.baseline\.json|\.mjs)$|scripts\/(?:lib\/)?(?:motion-[a-z]+|glb-motion)(?:\.test)?\.(?:mjs|json)$)/;
+  /^(?:sketches\/core-loop\/assets\/(?:models|cosmetics)\/|sketches\/core-loop\/assets\/registry\.json$|sketches\/core-loop\/src\/(?:presentation\/(?:spillway_scenery|dig_scenery|stoker_view)|world\/(?:enemy_camp_bodies|crew_defs))\.gd$|scripts\/model-check(?:\.baseline\.json|\.mjs)$|scripts\/(?:lib\/)?(?:motion-[a-z]+|glb-motion|stoker-models)(?:\.test)?\.(?:mjs|json)$)/;
 
 export function classifyAffected(changedFiles, { full = false } = {}) {
   const files = [...new Set(changedFiles.filter(Boolean))];

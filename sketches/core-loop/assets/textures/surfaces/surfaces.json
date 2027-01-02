@@ -1,6 +1,6 @@
 {
 	"size": 2048,
-	"sizes": {"worn": 1024},
+	"sizes": {"worn": 1024, "world_one": 1024},
 	"grid": [4, 2],
 	"quality": {"world_three": [70, 64]},
 	"stacks": {
