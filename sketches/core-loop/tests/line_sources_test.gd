@@ -49,26 +49,23 @@ const SILENT := {
 		"mind.beat_felt.1", "mind.gave_away.1", "mind.quiet_long.1", "mind.quiet_long.2", "mind.quiet_long.4",
 		"waking.quiet_long.2",
 	],
-	"its pilot cannot be chosen yet": [
-		"kest.trace_seen.104", "kest.turn.1", "tally.trace_seen.103",
-	],
-	"no park names the neighbour for its cage": [
-		"dam_judge.freed.1", "dam_judge.freed.2", "dam_judge.freed.3", "pit_diner.freed.1", "pit_diner.freed.2",
-		"pit_diner.freed.3", "rope_hand.freed.1", "rope_hand.freed.2", "rope_hand.freed.3",
+	"the Pit's cage hangs from a rig that seats only its pilot": [
+		"pit_diner.freed.1", "pit_diner.freed.2", "pit_diner.freed.3",
 	],
 	"no trace or mark reports the thing": [
-		"kest.trace_seen.110", "sable.trace_seen.4", "tally.back_again.102", "tarn.trace_seen.19",
+		"kest.trace_seen.104", "kest.trace_seen.110", "kest.turn.1", "tally.trace_seen.103",
+		"sable.trace_seen.4", "tally.back_again.102", "tarn.trace_seen.19",
 	],
 	"nothing notes the fact": [
-		"cannon.gave_away.1", "cannon.gave_away.2",
-		"cannon.gave_away.5", "cannon.quiet_long.29", "kest.gave_away.101",
-		"kest.gave_away.102", "kest.gave_away.103", "mind.quiet_long.5", "moss.first_words.20", "moss.first_words.21",
+		"cannon.gave_away.2",
+		"cannon.gave_away.5", "cannon.quiet_long.29",
+		"kest.gave_away.102", "kest.gave_away.103", "mind.quiet_long.5",
 		"moss.first_words.23", "moss.first_words.30", "moss.gave_away.1", "moss.gave_away.11", "moss.gave_away.12",
-		"moss.gave_away.17", "moss.gave_away.18", "moss.gave_away.19", "moss.gave_away.3", "moss.gave_away.7",
+		"moss.gave_away.18", "moss.gave_away.19",
 		"moss.gave_away.8", "moss.gave_away.9", "patch.gave_away.2", "rivet.gave_away.2",
 		"sable.back_again.20", "sable.back_again.7", "sable.gave_away.18",
-		"sable.gave_away.3", "sable.gave_away.4", "sable.gave_away.5", "tally.gave_away.101", "tally.gave_away.103",
-		"tally.gave_away.2", "tarn.gave_away.2", "tarn.gave_away.4", "tarn.gave_away.6",
+		"sable.gave_away.3", "sable.gave_away.4", "sable.gave_away.5", "tally.gave_away.103",
+		"tally.gave_away.2", "tarn.gave_away.2", "tarn.gave_away.6",
 	],
 	"nothing sends the moment": [
 		"brindle.gave_away.8", "brindle.gave_away.9", "cannon.present_used.tally",
@@ -77,17 +74,8 @@ const SILENT := {
 		"rivet.present_used.rivet", "rivet.present_used.tally", "sable.present_used.rivet", "tally.present_used.kest",
 		"tally.present_used.tally",
 	],
-	"only the first step of the trick is ever sent": [
-		"fleet.chaser.trick_repeated.4", "fleet.chaser.trick_repeated.7", "fleet.hooker.trick_repeated.4",
-		"fleet.lobber.trick_repeated.3", "fleet.lobber.trick_repeated.4", "fleet.mag_trapper.trick_repeated.3",
-		"fleet.plated_brute.trick_repeated.3", "fleet.plated_brute.trick_repeated.7",
-		"fleet.ramp_flipper.trick_repeated.7", "fleet.ramp_flipper.trick_repeated.8",
-	],
-	"only the meeting and the wound of a rival are noted": [
-		"moss.first_words.31", "moss.gave_away.13", "patch.gave_away.5", "tarn.gave_away.1",
-	],
-	"the game has a signal for the moment that no line hears": [
-		"fleet.chaser.pack_offshift.2", "fleet.hooker.pack_offshift.2",
+	"only the first rival can be let go": [
+		"moss.gave_away.13",
 	],
 	"the thing stands in no park": [
 		"kest.trace_seen.101", "kest.trace_seen.102", "patch.trace_seen.9", "tally.trace_seen.105",
@@ -234,6 +222,10 @@ func _read_facts() -> void:
 	var stems: Array = Watch.BOSSES.values()
 	for hit in RegEx.create_from_string("\"fact\": \"(\\w+)\"").search_all(_code.get("combat/rogue.gd", "")):
 		stems.append(hit.get_string(1))
+	# Only a rival with a script of its own can give up. The others go home and are met again.
+	var let_go: Array = []
+	for hit in RegEx.create_from_string("\"fact\": \"(\\w+)\", \"script\"").search_all(_code.get("combat/rogue.gd", "")):
+		let_go.append(hit.get_string(1))
 	for path: String in _code:
 		if path == "core/run_facts.gd":
 			continue
@@ -254,6 +246,8 @@ func _read_facts() -> void:
 				names = [name.trim_prefix("\"").trim_suffix("\"")]
 			elif constants.has(name):
 				names = [constants[name]]
+			elif name.ends_with(".fact)"):
+				names = let_go
 			elif name.contains("+ \""):
 				var suffix := name.get_slice("+ \"", 1).trim_suffix("\"")
 				names = stems.map(func(stem): return String(stem) + suffix)
@@ -377,8 +371,11 @@ func _details(moment: String, context: Dictionary, pilot: String, pilots: Array)
 				var who := String(MomentRows.RESCUES.get(cage.quest, cage.quest))
 				if who in pilots:
 					freed.append({"by": who})
+			# The last wire room frees its pilot in any park that has one.
+			if "patch" in pilots and str(_code.get("world/activities.gd", "")).contains('"let_out_in_room"'):
+				freed.append({"by": "patch"})
 			if not context.guest.is_empty():
-				freed.append({"by": context.guest.get("kind", "")})
+				freed.append({"by": context.guest.get("who", "")})
 			return freed if not freed.is_empty() else [{"none": "cage"}]
 		"flight_stupid":
 			return (_detail_words.get("into", []) as Array).map(func(word): return {"into": word})

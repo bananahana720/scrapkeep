@@ -30,9 +30,9 @@ const BRINDLE := [["anthem-brindle", "anthem-brindle-heavy", "anthem-brindle-hea
 ]]
 # A miniboss arrives mid-stage, on whatever beat the stage's band has reached, so Gate Crane's
 # cues count frames from the engine's next bar at the spawn and at the phase change.
-const GATE_CRANE := [["anthem-gate-crane", "anthem-gate-crane-heavy"], [
+const GATE_CRANE := [["anthem-gate-crane", "anthem-gate-crane-dancehall"], [
 	["tune_moment", "anthem-gate-crane", "bar", 0, 1.0],
-	["tune_moment", "anthem-gate-crane-heavy", "bar", 0, 1.0],
+	["tune_moment", "anthem-gate-crane-dancehall", "bar", 0, 1.0],
 ]]
 
 var t := T.new("phase_music_cue_pin_test")

@@ -22,6 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { formatLedgerAudit, runLedgerAudit } from "./ledger-audit.mjs";
+import { withoutTeardownNoise } from "./lib/exit-noise.mjs";
 import { configuredGodotBin, isolatedXdgStateEnv } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import { ensureStems } from "./stems-sync.mjs";
@@ -46,7 +47,7 @@ export const DEV_FLAGS = [
   "no-intro",
 ];
 
-export const VALID_TABLES = new Set(["park", "alpha", "slice", "default"]);
+export const VALID_TABLES = new Set(["park", "alpha", "slice", "default", "beyond"]);
 export const VALID_BALL_LOOKS = new Set(["today", "gyro", "bell", "cutaway", "forged"]);
 export const VALID_MODELS = new Set(["authored", "tripo", "tripo-all"]);
 
@@ -147,9 +148,6 @@ export const RECIPES = {
       "seed 7; calm on; god on; run 1; wait 90; pick 1; wait 90; kit auto on; spawn chaser 3; spawn lobber 1; spawn jolt_layer 1; wait 20; inspect shaders; inspect hud-bounds; access reduce_flashes off; wait 4; inspect flash-guard; shot combat_flash_off; access reduce_flashes on; wait 4; inspect flash-guard; shot combat_flash_on; qa_pack combat_qa_pack; access reduce_flashes off; boss; wait 120; inspect shaders; inspect hud-bounds; shot boss_phase1; inspect perf 15; assert finite; quit",
   },
 };
-
-const TEARDOWN_NOISE =
-  /^ERROR: \d+ (?:RID allocations of type '\w*RendererDummy\w*' were leaked|resources still in use) at exit\b.*\r?\n?/gm;
 
 export function makeRunId(prefix = "run") {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -545,7 +543,7 @@ export function analyzeOutput({
   requireReceipt = true,
 } = {}) {
   const rawCombined = `${stdout}\n${stderr}`;
-  const combined = platform === "darwin" ? rawCombined.replace(TEARDOWN_NOISE, "") : rawCombined;
+  const combined = withoutTeardownNoise(rawCombined, platform);
 
   const lines = combined.split(/\r?\n/);
   const scriptErrors = lines.filter((line) => /\bSCRIPT ERROR\b/.test(line));

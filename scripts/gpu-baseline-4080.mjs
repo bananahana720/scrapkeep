@@ -54,7 +54,7 @@ const FIGHTS = {
 
 export function options(argv) {
   const { values: v } = parseCliArgs(argv, {
-    flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only"],
+    flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only", "looks", "films"],
     values: [
       "only",
       "passes",
@@ -68,6 +68,9 @@ export function options(argv) {
       "switch-only",
     ],
   });
+  if (v.films) v.looks = true;
+  if (v.looks && v["counts-only"]) throw new Error("Looks differ in time only: they need a card");
+  if (v.looks && !v.ride) throw new Error("Looks are timed on a ride: add --ride");
   const ride = v.ride || v["counts-only"];
   const known = ride ? rides : targets;
   const ids = v.only?.split(",") ?? known.map((t) => t.id);
@@ -84,6 +87,8 @@ export function options(argv) {
   const censusFrames = Number(v["census-frames"] ?? (v["counts-only"] ? 1 : 30));
   if (!Number.isSafeInteger(censusFrames) || censusFrames < 1)
     throw new Error("Invalid census frames");
+  // quirk: the times of a picture arrive up to three pictures late, so a few would still be the other look's.
+  if (v.looks && censusFrames < 10) throw new Error("Looks need 10 census frames or more");
   const passes = Number(v.passes ?? (ride ? 1 : 3)),
     warmup_s = Number(v["warmup-s"] ?? (v["counts-only"] ? 0 : 4)),
     sample_s = Number(v["sample-s"] ?? (v["counts-only"] ? 1 : 5)),
@@ -105,6 +110,8 @@ export function options(argv) {
         ? { switch_rounds: switchRounds, switch_only: v["switch-only"]?.split(";") ?? [] }
         : {}),
       ...(ride ? { census_frames: censusFrames } : {}),
+      ...(ride && v.looks ? { looks: true } : {}),
+      ...(ride && v.films ? { films: true } : {}),
       ...(anyCard ? { any_card: true } : {}),
       ...(v["counts-only"] ? { counts_only: true } : {}),
     })),
@@ -119,8 +126,8 @@ export function options(argv) {
 }
 
 // quirk: A computer without a card runs out of memory on the game's drawing programs. This driver stands before the software
-// quirk: one and draws nothing. The engine counts what it asks for, so its counts stay true.
-function countingDriver() {
+// quirk: one, draws nothing and counts every copy it is asked for, which the engine does not.
+function countingDriver(dir) {
   const folder = path.join(REPO_ROOT, "artifacts/local/count-driver");
   const library = path.join(folder, "count_driver.so");
   const source = path.join(REPO_ROOT, "tools/cloud/count_driver.c");
@@ -132,7 +139,7 @@ function countingDriver() {
     file_format_version: "1.0.1",
     ICD: { api_version: "1.4.354", library_arch: "64", library_path: library },
   });
-  return { VK_DRIVER_FILES: file };
+  return { VK_DRIVER_FILES: file, COUNT_DRAWN: path.join(dir, "drawn") };
 }
 
 // quirk: Without the PC's own screen program: out of sight on a Mac, on a made-up screen on a Linux machine without a card.
@@ -472,8 +479,28 @@ export async function measure(config, run, check = guardLoad) {
   return { passes, summary, failures };
 }
 
-const TIMES = { gpu_ms: "GPU ms", render_cpu_ms: "Render CPU ms", frame_ms: "Frame ms" };
-const COST_KEYS = ["draws", "triangles", "shadow_draws", "shadow_triangles", ...Object.keys(TIMES)];
+const TIMES = {
+  gpu_ms: "GPU ms",
+  render_cpu_ms: "Render CPU ms",
+  frame_ms: "Frame ms",
+};
+const COUNTS = {
+  draws: "Draw calls",
+  triangles: "Triangles",
+  shadow_draws: "Shadow draw calls",
+  shadow_triangles: "Shadow triangles",
+};
+// quirk: every pass and every copy, seen by the counting driver. The engine counts a batch whose mesh has far levels once.
+const CARD_COUNTS = {
+  card_draws: "Draw calls, all passes",
+  card_triangles: "Triangles, all passes",
+};
+const COST_KEYS = Object.keys({ ...COUNTS, ...CARD_COUNTS, ...TIMES });
+const seenIn = (whole) => (row) =>
+  whole.card_triangles
+    ? { draws: row.card_draws, triangles: row.card_triangles }
+    : { draws: row.draws + row.shadow_draws, triangles: row.triangles + row.shadow_triangles };
+const countsOf = (whole) => (whole.card_triangles ? { ...COUNTS, ...CARD_COUNTS } : COUNTS);
 const SOFTWARE = /llvmpipe|lavapipe|swiftshader/i;
 
 // quirk: without a clock for the graphics time, what the whole picture takes less has to do.
@@ -518,7 +545,7 @@ const byName = (tables, times) =>
 export function middlePictures(samples, times) {
   const places = new Map();
   for (const { cost } of samples)
-    for (const picture of cost.pictures) {
+    for (const picture of cost.pictures ?? []) {
       const place = `${picture.stop} ${picture.turn}`;
       places.set(place, [...(places.get(place) ?? []), picture]);
     }
@@ -562,11 +589,9 @@ const total = (row, times) => times.reduce((sum, key) => sum + row[key], 0);
 const drawn = (row) => row.draws + row.shadow_draws > 0;
 
 export function rankParts({ parts, whole }, times) {
-  const calls = whole.draws + whole.shadow_draws;
-  const triangles = whole.triangles + whole.shadow_triangles;
+  const seen = seenIn(whole);
   const share = (row) =>
-    ((row.draws + row.shadow_draws) / calls + (row.triangles + row.shadow_triangles) / triangles) /
-    2;
+    (seen(row).draws / seen(whole).draws + seen(row).triangles / seen(whole).triangles) / 2;
   const weight = times.length ? (row) => total(row, times) : share;
   return Object.entries(parts)
     .filter(([, row]) => drawn(row))
@@ -587,15 +612,15 @@ export function groupParts(parts) {
 
 const SPREAD = "Between the passes";
 
-function costTable(title, rows, times, several) {
+function costTable(title, rows, counts, times, several) {
   const line = (row) => [
     row.part,
     `${Math.round(row.share * 100)} %`,
-    ...COST_KEYS.slice(0, 4).map((key) => row[key]),
+    ...Object.keys(counts).map((key) => row[key]),
     ...times.map((key) => row[key].toFixed(2)),
     ...(several ? [spreadCell(row)] : []),
   ];
-  const head = [title, "Share", "Draw calls", "Triangles", "Shadow draw calls", "Shadow triangles"];
+  const head = [title, "Share", ...Object.values(counts)];
   head.push(...times.map((key) => TIMES[key]), ...(several ? [SPREAD] : []));
   return [
     "",
@@ -610,9 +635,9 @@ function pictureMarkdown(picture, times) {
   const several = times.length > 0 && picture.seen > 1;
   const from = picture.stop ? `From the ${picture.stop}, turned ${picture.turn}°` : "The fight";
   const moved = times.length ? ` and ${total(drift, times).toFixed(2)} ms` : "";
-  const sum = (what) =>
-    Object.values(picture.parts).reduce((all, row) => all + row[what] + row[`shadow_${what}`], 0);
-  const held = (sum("triangles") / (whole.triangles + whole.shadow_triangles)) * 100;
+  const seen = seenIn(whole);
+  const sum = (what) => Object.values(picture.parts).reduce((all, row) => all + seen(row)[what], 0);
+  const held = (sum("triangles") / seen(whole).triangles) * 100;
   const unsteady = Object.values(picture.parts).filter((row) => row.unsteady).length;
   const doubt =
     unsteady || held > 105
@@ -621,16 +646,24 @@ function pictureMarkdown(picture, times) {
   const blink = whole.blinking_triangles
     ? ` Some shadows are drawn again only now and then: up to ${whole.blinking_triangles} triangles more.`
     : "";
-  const named = (what) =>
-    `${Math.round((sum(what) / (whole[what] + whole[`shadow_${what}`])) * 100)} % of the ${what}`;
+  const card = whole.card_triangles
+    ? ` All passes together ask the card for ${whole.card_draws} draw calls and ${whole.card_triangles} triangles.`
+    : "";
+  const named = (what) => `${Math.round((sum(what) / seen(whole)[what]) * 100)} % of the ${what}`;
   const rows = [
     "",
     `### ${from}`,
     "",
     ...(picture.eye ? [`Camera at ${picture.eye}, looking along ${picture.looks}.`, ""] : []),
-    `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls, ${drift.triangles + drift.shadow_triangles} triangles${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}${doubt}`,
-    ...costTable("Group", rankParts({ parts: picture.groups, whole }, times), times, several),
-    ...costTable("Part", mainParts(rankParts(picture, times)), times, several),
+    `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more.${card} Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls, ${drift.triangles + drift.shadow_triangles} triangles${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}${doubt}`,
+    ...costTable(
+      "Group",
+      rankParts({ parts: picture.groups, whole }, times),
+      countsOf(whole),
+      times,
+      several,
+    ),
+    ...costTable("Part", mainParts(rankParts(picture, times)), countsOf(whole), times, several),
   ];
   if (!times.length) return rows;
   const head = ["Whole picture without", ...times.map((key) => `${TIMES[key]} less`)];
@@ -723,6 +756,20 @@ export function switchMarkdown(samples) {
   ];
 }
 
+const looksTable = (looks) => [
+  "",
+  "Each time is that of the graphics card and of handing it the work, added up. Both overlap in a picture.",
+  "",
+  "| Drawn another way | Today ms | So ms | Saved ms | Saved in most turns |",
+  "|---|---:|---:|---:|---:|",
+  ...Object.entries(looks).map(([name, row]) => {
+    const middle = (values) => median(values.toSorted((a, b) => a - b)).toFixed(2);
+    const range = `${row.saved_least_ms.toFixed(2)} to ${row.saved_most_ms.toFixed(2)}`;
+    const late = row.late ? ` (${row.late} blocks with unfinished programs)` : "";
+    return `| ${name}${late} | ${middle(row.old_ms)} | ${middle(row.new_ms)} | ${row.saved_ms.toFixed(2)} | ${range} |`;
+  }),
+];
+
 export function costMarkdown({ passes }) {
   const rows = [];
   const ids = new Set(passes.flatMap((pass) => Object.keys(pass.results)));
@@ -743,6 +790,8 @@ export function costMarkdown({ passes }) {
     rows.push("", `## ${id}`, "", speed + memory);
     if (fought.length) rows.push(...fightMarkdown(fought, times.length > 0));
     if (switched.length && times.length) rows.push(...switchMarkdown(switched));
+    const looked = taken.find((sample) => sample.cost.looks);
+    if (looked && times.length) rows.push(...looksTable(looked.cost.looks));
     const standing = taken.map((sample) => sample.cost.standing).filter(Boolean);
     if (fought.length && standing.length)
       rows.push("", `Taken apart with ${standing.join(", ")} machines standing.`);
@@ -857,7 +906,7 @@ export async function withLock(signal, job, file = lockPath) {
 const STATE_DIRS = ["home", "config", "state", "data"];
 
 // quirk: A ride takes the picture apart as well, and a computer without a card draws some pictures a second at most.
-const patience = (spec) => (spec.any_card ? 8 : spec.ride ? 2 : 1);
+const patience = (spec) => (spec.any_card ? 8 : spec.looks ? 5 : spec.ride ? 2 : 1);
 
 const SWITCH_ROUND_S = 150;
 const longest = (spec) =>
@@ -866,7 +915,7 @@ const longest = (spec) =>
 async function capture(dir, spec, signal) {
   signal.throwIfAborted();
   const { command, args, env } = launch(dir, spec);
-  if (spec.counts_only) Object.assign(env, countingDriver());
+  if (spec.counts_only) Object.assign(env, countingDriver(dir));
   mkdirSync(env.XDG_CACHE_HOME, { recursive: true });
   for (const key of STATE_DIRS) claimState(path.join(dir, key));
   writeJsonAtomic(path.join(dir, "target.json"), { ...spec, patience: patience(spec) });

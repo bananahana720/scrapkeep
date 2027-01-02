@@ -1,5 +1,6 @@
 extends SceneTree
 
+const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const Parts := preload("res://src/build/parts.gd")
 
 const Game := preload("res://src/game.gd")
@@ -105,7 +106,7 @@ func _hotwire() -> void:
 
 func _companion() -> void:
 	var ws = _game.get_node("Workshop")
-	var panel = ws.companion_panel
+	var panel: CompanionPanel = ws.companion_panel
 	var all: Array = []
 	for p in Companion.PIECES:
 		all.append(p["id"])
@@ -125,9 +126,7 @@ func _companion() -> void:
 	_t.eq("that icon is the piece's", icons[0], panel.PIECE_ICONS["primer_coil"])
 	panel.pick(1)
 	await _frames(2)
-	_t.eq("a second piece of the same kind is refused", panel.message, "One of each kind.")
-	_t.check("the refusal reads on screen without the word family", panel.screen_text().contains("One of each kind.") and not panel.screen_text().contains("family"), panel.screen_text())
-	_t.eq("the cap shows U on keys", panel.empty_cap(), "key_u")
+	_t.eq("the other piece of the same kind takes its place", panel.socket_icons(), [panel.PIECE_ICONS["primer_mesh"], ""] as Array[String])
 	Push.key(root, KEY_U)
 	await _frames(2)
 	_t.eq("U empties both sockets", panel.socket_icons(), ["", ""] as Array[String])

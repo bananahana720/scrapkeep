@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90 (the hands are called by hand, so the first 36 steps of the game must be whole ones)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")

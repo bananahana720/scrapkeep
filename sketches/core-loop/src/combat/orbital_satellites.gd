@@ -822,7 +822,7 @@ func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void
 				_deal_proc(e, quake_dmg, e.global_position - at, 5.5)
 			hits += 1
 	if ctx != null and ctx.has_method("break_props"):
-		ctx.break_props(at, GYRO_FOUNDRY_RADIUS, "gyro_foundry")
+		ctx.break_props(at, GYRO_FOUNDRY_RADIUS, "gyro_foundry", false)
 	_note_proc("gyro_foundry", {"at": at, "radius": GYRO_FOUNDRY_RADIUS, "hits": hits})
 
 
@@ -1199,7 +1199,8 @@ func strike_mult(_enemy: Node3D, _kind: String, cls: String) -> float:
 		var bonus := float(fx.pocket_aura_bonus(held_consumable)) if fx != null and fx.has_method("pocket_aura_bonus") else (0.18 if held_consumable else 0.0)
 		if bonus > 0.0:
 			mult *= 1.0 + bonus
-	if has_w50_cross_synergy("heavy_dividend"):
+	# It pays by the burden, so without one there is nothing to look up.
+	if _burden_count() > 0 and has_w50_cross_synergy("heavy_dividend"):
 		var row := Synergies.cross_system_row_read("heavy_dividend")
 		var per := float(row.get("per_burden", 0.12))
 		var cap := float(row.get("cap_bonus", 0.60))

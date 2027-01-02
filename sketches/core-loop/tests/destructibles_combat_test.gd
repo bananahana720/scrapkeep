@@ -71,7 +71,7 @@ func _row(id: String, tier: int, at: Vector3, size := Vector3(1.0, 2.0, 1.0)) ->
 func _host(rows: Array) -> Spy:
 	_drop_fixture()
 	var spy := Spy.new()
-	spy.build({"destructible_rows": rows}, {"ctx": _ctx, "root": _ctx.root, "no_visuals": true})
+	spy.build(rows, {"ctx": _ctx, "root": _ctx.root, "no_visuals": true})
 	spy.finish_build()
 	_ctx.destructibles = spy
 	_player.bind_destructibles(spy, Callable(_ctx.run, "heft_class"))

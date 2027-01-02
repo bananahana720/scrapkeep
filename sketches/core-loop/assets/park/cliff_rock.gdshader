@@ -1,9 +1,13 @@
 shader_type spatial;
 render_mode cull_back;
+#define ROCK_DEPTH
+// The bake puts this skin up to 0.3 m behind its solid. A third of the rock's 0.3 m keeps both within the 0.4 m of docs/DESIGN.md.
+#define DEPTH_MOVED 0.33
 
 #include "res://assets/park/cliff_lens.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/park/calm_rock.gdshaderinc"
+#include "res://assets/shaders/stone_light.gdshaderinc"
 
 varying vec3 v_world;
 
@@ -25,15 +29,15 @@ void fragment() {
 	vec3 across = dFdx(v_world);
 	vec3 upward = dFdy(v_world);
 	Surface rock = Surface(vec3(0.2), face, 0.95, 1.0);
+	vec2 shade = vec2(1.0);
 	// Where nothing of the near rock is left, it is not worked out either.
 	if (calm < 1.0) {
-		rock = world_rock(v_world, face, cover, 0.0);
+		rock = world_rock(v_world, face, cover, 0.0, v_world, IN_SHADOW_PASS ? vec3(0.0) : v_world - CAMERA_POSITION_WORLD, shade);
 	}
 	if (calm > 0.0) {
 		vec3 flows = calm_layers(v_world, max(length(across), length(upward)), vec3(0.285, 0.255, 0.245), vec3(0.135, 0.125, 0.135));
 		rock = Surface(mix(rock.albedo, flows, calm), normalize(mix(rock.normal, face, calm)), mix(rock.roughness, 0.95, calm), mix(rock.occlusion, 1.0, calm));
 	}
-	NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
 	// Where a panel came off the rock is young, paler and has no dark varnish yet.
 	vec3 young = mix(rock.albedo, vec3(0.46, 0.29, 0.20), 0.55);
 	rock.albedo = mix(rock.albedo, young, paint.g) * mix(0.5, 1.0, paint.r);
@@ -53,7 +57,6 @@ void fragment() {
 		float grain = clamp(dot(chip.ah.rgb, vec3(0.23, 0.68, 0.09)) / 0.19, 0.40, 1.60);
 		rock.albedo *= mix(1.0, grain, 0.80 * close);
 		rock.normal = normalize(rock.normal + 0.7 * close * (chip.slope - face * dot(face, chip.slope)));
-		NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
 	}
 	if (world_excavation.z > 0.0 && flat_up > 0.4) {
 		// One scan in the bench's own colour: the strip is a few metres wide, and the full ground costs ten times this.
@@ -65,10 +68,14 @@ void fragment() {
 		rock.normal = normalize(mix(rock.normal, normalize(face + dirt.slope * mix(0.22, 0.84, near)), lies));
 		rock.roughness = mix(rock.roughness, 0.92, lies);
 		rock.occlusion = mix(rock.occlusion, 0.72 + 0.28 * dirt.ah.a, lies);
-		NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
 	}
 	ALBEDO = rock.albedo;
 	AO = rock.occlusion;
-	ROUGHNESS = rock.roughness;
+	NORMAL = lie;
+	ROUGHNESS = mix(STONE_PLAIN_ROUGH, 0.32, water_marks(v_world).x);
+	stone_face = NORMAL;
+	stone_lean = (VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz - NORMAL;
+	stone_rougher = rock.roughness - ROUGHNESS;
 	SPECULAR = 0.3;
+	depth_shade(shade.x, shade.y, AO, AO_LIGHT_AFFECT);
 }

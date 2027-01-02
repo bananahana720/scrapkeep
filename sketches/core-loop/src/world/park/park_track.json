@@ -97,6 +97,11 @@
   "weather_rows": [
     {"id": "grey_still", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0, "live_s": 0, "gap_s": 0, "fog": {"density": 0.0004, "color": "#6f7f92"}, "sky": "clear", "sound": "canyon_dawn_bed", "event_odds": {}, "handling": "none"}
   ],
+  "hung_rows": [
+   {"id": "spine_line", "at": [-18, 34], "yaw_deg": -3.3, "span": 30, "kind": "line_cutter", "up_m": 1.9, "slides": 10, "beat": 0.0},
+   {"id": "climb_line_low", "at": [19, 335], "yaw_deg": -7, "span": 30, "kind": "line_cutter", "up_m": 1.9, "slides": 10, "beat": 0.8},
+   {"id": "climb_line_high", "at": [10, 368], "yaw_deg": -14, "span": 30, "kind": "line_cutter", "up_m": 9.0, "beat": 1.6}
+  ],
   "activity_rows": [
     {"id": "casting_cache", "activity": "cracked_cache", "site": "casting_floor", "at": [196, -34], "pack": [], "pay": {"rarities": ["rare"]}},
     {"id": "back_cache", "activity": "cracked_cache", "site": "back_road", "at": [-140, 262], "pack": [], "pay": {"rarities": ["rare"]}}
@@ -108,7 +113,17 @@
     {"id": "climb_stop", "kind": "stop", "at": [20, 427], "yaw_deg": -80}
   ],
   "wear_rows": [
-    {"id": "way_in_wear", "points": [[0, -650], [0, -470], [0, -300]], "width_m": 9}
+    {"id": "way_in_wear", "points": [[0, -650], [0, -470], [0, -300]], "width_m": 9},
+    {"id": "spine_tread", "points": [[0, -300], [0, -230], [-2, -160], [-8, -90], [-16, -10], [-20, 60]], "width_m": 13},
+    {"id": "east_tread", "points": [[60, -230], [130, -140], [165, -60]], "width_m": 13},
+    {"id": "camp_tread", "points": [[165, 70], [205, 160], [180, 240]], "width_m": 13},
+    {"id": "north_tread", "points": [[-14, 128], [24, 220], [20, 320], [0, 400]], "width_m": 13},
+    {"id": "bell_tread", "points": [[-8, -90], [-80, -40], [-170, 40]], "width_m": 13},
+    {"id": "back_tread", "points": [[-170, 80], [-150, 190], [-90, 300], [-30, 380]], "width_m": 13},
+    {"id": "yard_tread", "points": [[0, -322], [22, -280], [60, -230], [72, -214]], "width_m": 13},
+    {"id": "casting_tread", "points": [[155, -76], [165, -60], [186, -38], [186, -18], [178, 0], [177, 52], [165, 70], [171, 84]], "width_m": 13},
+    {"id": "star_tread", "points": [[-18, 44], [-20, 60], [-28, 95], [-14, 128], [-8, 142]], "width_m": 13},
+    {"id": "bell_yard_tread", "points": [[-156, 28], [-170, 40], [-176, 60], [-170, 80], [-168, 94]], "width_m": 13}
   ],
   "ring_rows": [],
   "survival_rows": [],

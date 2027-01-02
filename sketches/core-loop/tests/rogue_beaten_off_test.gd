@@ -2,6 +2,7 @@
 extends SceneTree
 
 const Continued := preload("res://tests/support/continued_run.gd")
+const RunFacts := preload("res://src/core/run_facts.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -15,10 +16,12 @@ const T := preload("res://tests/support/t.gd")
 const STAGE := 1
 const BESIDE_M := 22.0
 const LANDS_S := 3.0
+const GONE_S := 20.0
 
 var _t := T.new("rogue_beaten_off_test")
 var _c
 var _facts: Array[String] = []
+var _left := 0
 
 
 func _initialize() -> void:
@@ -53,6 +56,12 @@ func _run() -> void:
 		plate.bind(rogue)
 		rogue.go_home()
 		_t.check("sent home, because the Warden is next, it has no plate", not plate.active())
+		_c.game.run.extra[RunFacts.KEY] = {"rival_1": "spared", "rival_spared": true}
+		Signal(rogue, "died").emit(rogue.global_position, 0)
+		var _over: bool = _t.check("let go before and beaten now, it is beaten", RunFacts.value(_c.game.run, "rival_1", "") == "finished" and RunFacts.value(_c.game.run, "rival_spared", true) == false)
+		_c.game.run.extra[RunFacts.KEY] = {}
+		rogue.call("gone")
+		var _met_again: bool = _t.check("and it was not let go, it is met again", RunFacts.value(_c.game.run, "rival_spared", false) == false)
 		plate.free()
 	_c.close()
 	quit(_t.verdict())
@@ -60,6 +69,7 @@ func _run() -> void:
 
 func _beaten(rogue: Node3D, plate: BossPlate) -> void:
 	_c.game.events.world_fact.connect(func(fact: String, _at: Vector3) -> void: _facts.append(fact))
+	var _linked := Signal(_c.game.events, "moment_seen").connect(func(moment: String, _by: Dictionary) -> void: _left += int(moment == "rogue_left"))
 	var field = _c.game.ctx.build.scrap
 	var lay: int = field.count()
 	var had: int = _c.game.run.scrap
@@ -73,6 +83,12 @@ func _beaten(rogue: Node3D, plate: BossPlate) -> void:
 	await _c.ticks(roundi(LANDS_S * Engine.physics_ticks_per_second))
 	var got: int = field.count() - lay + _c.game.run.scrap - had
 	_t.check("its scrap lies on the ground", got >= pays, "%d pieces of %d" % [got, pays])
+	for i in roundi(GONE_S * Engine.physics_ticks_per_second):
+		if not is_instance_valid(rogue):
+			break
+		await physics_frame
+	var _let_go: bool = _t.check("once it is gone, it was let go", RunFacts.value(_c.game.run, "rival_1", "") == "spared")
+	var _told: bool = _t.check("and its leaving was told once", _left == 1, str(_left))
 	_c.game.flow.keep_now()
 
 

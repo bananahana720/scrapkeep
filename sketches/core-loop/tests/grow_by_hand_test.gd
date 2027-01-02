@@ -142,7 +142,7 @@ func _barrel(enemy: Node3D, source: String) -> void:
 	var at: Vector3 = enemy.global_position + Vector3(1.2, 0.0, 0.0)
 	enemy.hp = 0.5
 	var row := {"id": id, "kind": "crate", "family": "timber", "tier": 1, "at": at, "size": Vector3.ONE}
-	_t.check("the barrel stands", pieces.add_piece(row), str(pieces.refusals().slice(-1)))
+	_t.check("the barrel stands", pieces.add_piece(row))
 	pieces.hit_piece(id, "damage" if source == "item_proc" else "ram", 100.0, at, Vector3.LEFT, 20.0, true, source)
 
 

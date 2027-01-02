@@ -131,6 +131,8 @@ const TORN_RISE_M := 0.5
 const TORN_SLOPE := 1.1
 const STONE_MOST_M := 8.0
 const DRAPED := ["lava_channel", "lava_wash", "lava_wash_short", "gallery_wash", "drift_wash"]
+# How wide and deep each bed is drawn in its file. A row may ask for another size.
+const WASH_DRAWN := {"lava_wash": Vector2(26.0, 4.0), "lava_wash_short": Vector2(26.0, 4.0), "gallery_wash": Vector2(26.0, 4.0), "drift_wash": Vector2(24.0, 4.0)}
 const WASH_VARIANTS := ["lava_wash", "gallery_wash", "drift_wash"]
 # The channel's cooling lava marks the line, so its painted road edge stays off.
 # The spire's stains were made for a smooth shaft and would hang in the air before its rock.
@@ -916,8 +918,10 @@ static func drape_jobs(node: Node3D, row: Dictionary, at_origin: Transform3D, gr
 		view.transform = Transform3D.IDENTITY
 		job.frame = row_transform(row, ground)
 		job.back = at_origin.affine_inverse()
+		job.lies = at_origin
 		job.width = float(row["size"][2])
 		job.depth = float(row["size"][1])
+		job.drawn = WASH_DRAWN.get(String(row.get("recipe", "")), Vector2(job.width, job.depth))
 		job.stones = String(view.name).contains("_levee") or String(view.name).contains("_detail")
 		job.ground = ground
 		jobs.append(job)
@@ -947,14 +951,20 @@ class Drape:
 	var at: Transform3D
 	var frame: Transform3D
 	var back: Transform3D
+	var lies: Transform3D
 	var width := 0.0
 	var depth := 0.0
+	var drawn := Vector2.ONE
 	var stones := false
 	var shown := true
 	var ground: Callable
 
-	# Every corner goes down to the ground under it. Safe on a worker.
+	# Every corner goes down to the ground under it. A bed takes the width and the depth of its row; a stone beside it keeps
+	# its shape and only moves out with the edge. Safe on a worker.
 	func lay() -> void:
+		var stretch := width / drawn.x
+		var aside := (width - drawn.x) * 0.5
+		var crust := 1.0 if stones else depth / drawn.y
 		for arrays: Array in surfaces:
 			# Rows of one kind share what was read.
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -964,10 +974,14 @@ class Drape:
 			for k in verts.size():
 				var v := at * verts[k]
 				var p := back * v
+				var over := (p.y - Self.wash_profile(p.x, drawn.x, drawn.y)) * crust
+				if width != drawn.x:
+					p.x = p.x + signf(p.x) * aside if stones else p.x * stretch
+					v = lies * p
 				var w := frame * v
 				w.y = float(ground.call(w.x, w.z))
 				beds[k] = w
-				v.y = w.y - frame.origin.y + p.y - Self.wash_profile(p.x, width, depth)
+				v.y = w.y - frame.origin.y + over
 				verts[k] = v
 			arrays[Mesh.ARRAY_VERTEX] = verts
 			if arrays[Mesh.ARRAY_INDEX] != null:

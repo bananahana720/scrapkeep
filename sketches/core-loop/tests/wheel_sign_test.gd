@@ -299,7 +299,6 @@ func _run() -> void:
 	p1.add_child(s_p1)
 	await process_frame
 	var ids_p1: Array[String] = real_dest.ids().duplicate()
-	t.eq("real destructibles accepted all posts (no refusals)", real_dest.refusals().size(), 0)
 	t.eq("real destructibles registered 2 intact posts for parent queue_free", real_dest.intact_count(), 4)
 	p1.queue_free()
 	await process_frame

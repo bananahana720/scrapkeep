@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { createInterface } from "node:readline";
@@ -6,6 +7,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "no
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { REPO_ROOT } from "./lib/cli.mjs";
 import { configuredXdgDataHome } from "./lib/godot-runtime.mjs";
 import {
   costMarkdown,
@@ -574,10 +576,46 @@ const cost = (draws, triangles, gpu_ms, render_cpu_ms) => ({
   triangles,
   shadow_draws: draws,
   shadow_triangles: triangles,
+  card_draws: 0,
+  card_triangles: 0,
   gpu_ms,
   render_cpu_ms,
   frame_ms: gpu_ms * 2,
 });
+const noCompiler = () => {
+  try {
+    execFileSync("gcc", ["--version"], { stdio: "ignore" });
+    return process.platform !== "linux" && "the counting driver is for Linux only";
+  } catch {
+    return "no gcc here to build the counting driver";
+  }
+};
+
+test("the counting driver counts every copy of a draw", { skip: noCompiler() }, () =>
+  temporary((dir) => {
+    const driver = path.join(REPO_ROOT, "tools/cloud/count_driver.c");
+    const [source, program, drawn] = ["main.c", "main", "drawn"].map((name) =>
+      path.join(dir, name),
+    );
+    writeFileSync(
+      source,
+      `#include ${JSON.stringify(driver)}
+static void real(void) { exit(4); }
+int main(void) {
+  open_count();
+  ((void (*)(void *, uint32_t, uint32_t, uint32_t, uint32_t))replaced("vkCmdDraw", real))(0, 6, 5, 7, 9);
+  ((void (*)(void *, uint32_t, uint32_t, uint32_t, int32_t, uint32_t))replaced("vkCmdDrawIndexed", real))(0, 300, 40, 7, 8, 9);
+  return 0;
+}
+`,
+    );
+    execFileSync("gcc", ["-o", program, source, "-ldl"], { stdio: "pipe" });
+    execFileSync(program, { env: { ...process.env, COUNT_DRAWN: drawn } });
+    const counted = readFileSync(drawn);
+    assert.deepEqual([counted.readBigUInt64LE(0), counted.readBigUInt64LE(8)], [2n, 4010n]);
+  }),
+);
+
 const CLOCKS = ["gpu_ms", "render_cpu_ms"];
 const picture = {
   stop: "goal",
@@ -606,12 +644,48 @@ test("parts rank by time on a card and by share without one, and group by kind",
     "plants/Flora",
   ]);
   assert.equal(rankParts(picture, [])[0].share, 0.5);
+  const seen = (row, card_draws, card_triangles) => ({ ...row, card_draws, card_triangles });
+  const copies = {
+    whole: seen(picture.whole, 200, 10000),
+    parts: {
+      "props/Shed": seen(picture.parts["props/Shed"], 100, 1000),
+      "plants/Flora": seen(picture.parts["plants/Flora"], 20, 8000),
+    },
+  };
+  assert.deepEqual(
+    rankParts(copies, []).map((row) => [row.part, row.share.toFixed(2)]),
+    [
+      ["plants/Flora", "0.45"],
+      ["props/Shed", "0.30"],
+    ],
+  );
   const haze = { ...picture.parts, "effects/haze": cost(0, 0, 4, 0) };
   assert.ok(!names(haze, true).includes("effects/haze"));
   assert.ok(!("effects" in groupParts(haze)));
   const groups = groupParts(picture.parts);
   assert.deepEqual(groups, { props: picture.parts["props/Shed"], plants: cost(30, 300, 4, 0.75) });
   assert.deepEqual(names(groups, true), ["plants", "props"]);
+});
+
+test("looks are timed in turns with today's and only on a card", () => {
+  const looks = ["--ride", "--any-card", "--looks", "--only", "ride_fight_24"];
+  assert.equal(options(looks).targets[0].looks, true);
+  assert.equal(options(looks.toSpliced(2, 1)).targets[0].looks, undefined);
+  for (const flag of ["--looks", "--films"]) {
+    assert.throws(() => options(["--counts-only", flag]), /need a card/);
+    assert.throws(() => options([flag]), /add --ride/);
+  }
+  assert.throws(() => options([...looks, "--census-frames", "3"]), /10 census frames/);
+  const filmed = options(looks.with(2, "--films")).targets[0];
+  assert.deepEqual([filmed.looks, filmed.films], [true, true]);
+  const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
+  const row = { old_ms: [24, 90, 23], new_ms: [19, 20, 18], saved_ms: 5, saved_least_ms: 4 };
+  const timed = { looks: { "edges: off": { ...row, saved_most_ms: 6 } } };
+  const data = { ...sample(spec), adapter: "Apple M1", texture_mb: 512, cost: timed };
+  for (const frame of data.frames) Object.assign(frame, { physics_ms: 3, physics_ticks: 2 });
+  const results = { [spec.id]: summarizeSample(data, spec) };
+  const page = costMarkdown({ passes: [{ results }] }).join("\n");
+  assert.match(page, /\| edges: off \| 24\.00 \| 19\.00 \| 5\.00 \| 4\.00 to 6\.00 \|/);
 });
 
 test("the cost page gives times only for a real card", () => {
@@ -632,6 +706,16 @@ test("the cost page gives times only for a real card", () => {
   assert.match(counted, /counts only, no times/);
   assert.match(counted, /\| props\/Shed \| 50 % \| 50 \| 500 \| 50 \| 500 \|\n/);
   assert.doesNotMatch(counted, /FPS| ms\b/);
+  assert.doesNotMatch(counted, /all passes/i);
+  const shedRow = picture.parts["props/Shed"];
+  Object.assign(picture.whole, { card_draws: 200, card_triangles: 10000 });
+  Object.assign(shedRow, { card_draws: 100, card_triangles: 1000 });
+  const byCard = page("llvmpipe (LLVM 20.1)");
+  assert.match(byCard, /ask the card for 200 draw calls and 10000 triangles/);
+  assert.match(byCard, /\| Draw calls, all passes \| Triangles, all passes \|\n/);
+  assert.match(byCard, /\| props\/Shed \| 30 % \| 50 \| 500 \| 50 \| 500 \| 100 \| 1000 \|$/m);
+  for (const row of [picture.whole, shedRow])
+    Object.assign(row, { card_draws: 0, card_triangles: 0 });
   const timed = page("NVIDIA GeForce RTX 4080");
   assert.match(timed, /100 FPS, middle 10\.0 ms.* 1\.50 ms of calculation per step/);
   assert.match(timed, /\| Whole picture without .*\n.*\n\| glow \| 0\.75 \| 0\.25 \|/);

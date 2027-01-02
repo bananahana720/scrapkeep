@@ -36,7 +36,7 @@ const OVERRIDE_CODES := {
 	},
 	"code_single_docket": {
 		"name": "Single Docket",
-		"text": "Racks hang your pinned maker. Foreman kindness kiosks stay shut.",
+		"text": "Racks hang your order's maker. Foreman kindness kiosks stay shut.",
 		"upside": "maker_focused_shelves",
 		"downside": "kindness_sealed",
 		"downside_text": "Foreman kindness kiosks stay shut.",
@@ -141,7 +141,7 @@ const ALT_LOADOUTS := {
 	"alt_patch_return_wire": {
 		"pilot": "line_splicer", "slot": "line", "relic": "return_wire", "swap": "bank_arc",
 		"name": "Return Wire", "text": "Bank shots shock water at both ends.",
-		"unlock": {"earned": "brindle_mark_patch"},
+		"unlock": {"earned": "brindle_mark_patch", "or_earned": "ach_patch_full_yard"},
 	},
 }
 

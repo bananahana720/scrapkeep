@@ -2409,6 +2409,10 @@ class Painter:
 				instance.visible = a_val > 0.001 and instance.mesh != null
 			_driven_values[layer] = now
 
+	# Whether anything here is moved by drive(). Where light shows a mark on the floor, often nothing is.
+	func has_motion() -> bool:
+		return _layers.has("stripe_motion") or _layers.has("motion") or _layers.has("motion_under")
+
 	func has_layer(layer: String) -> bool:
 		return _layers.has(layer) or _batched.has(layer)
 

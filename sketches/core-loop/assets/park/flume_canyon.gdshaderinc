@@ -16,12 +16,18 @@ float pebbles = channel * (1.0 - silt) * (0.4 + 0.47 * bar + 0.23 * grain);
 masks.a = max(masks.a, silt);
 masks.g = max(masks.g, pebbles);
 float damp = (1.0 - smoothstep(0.37, 3.75, shore)) * (0.57 + 0.24 * bar) * (1.0 - masks.r);
-Surface floor_scan = world_ground(p, face, masks, damp);
+Surface floor_scan = world_unseen(face);
+if (world_soil_shows(facet.y, 0.48, 0.24)) {
+	floor_scan = world_ground(p, face, masks, damp);
+}
 // Follow the wash onto the wall where the ground in front of it flattens.
 // water_marks in the shared finish supplies the weir's wet line and lime.
 vec4 apron = world_deposit_at(p + vec3(face.x, 0.0, face.z) * 4.0);
 float toe = (1.0 - smoothstep(0.12, 0.56, apron.b)) * (1.0 - smoothstep(1.5, 6.0, apron.a));
-Surface wall_scan = world_rock(p, face, 0.67, toe * (0.36 + 0.27 * bar));
+Surface wall_scan = world_unseen(face);
+if (world_rock_shows(facet.y, 0.75, 0.24, floor_scan.occlusion)) {
+	wall_scan = world_rock(p, face, 0.67, toe * (0.36 + 0.27 * bar));
+}
 float bank = 1.0 - smoothstep(0.48, 0.75, facet.y + 0.24 * (floor_scan.occlusion - wall_scan.occlusion));
 vec3 dust = mix(vec3(1.04, 1.0, 0.95), vec3(1.34, 1.26, 1.18), wear);
 float paint = smoothstep(0.04, 0.28, max(color_map.g, color_map.b) - color_map.r);
@@ -34,3 +40,5 @@ ROUGHNESS = mix(floor_scan.roughness, wall_scan.roughness, bank);
 SPECULAR = 0.28;
 AO = mix(floor_scan.occlusion, wall_scan.occlusion, bank);
 AO_LIGHT_AFFECT = 0.38;
+// The damp shore shines a little under the sky, see GROUND_ONCE in park_terrain.gd.
+#define GROUND_MIRROR(n, roughness) roughness = mix(roughness, 0.32, damp)

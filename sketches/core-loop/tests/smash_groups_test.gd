@@ -9,6 +9,7 @@ extends SceneTree
 # At 60, 90 and 120 Hz.
 # PLANT --hz=90 --part=decks --plant-kerb -> [and keeps its speed, but for the climb]: a kerb of half a metre lies across the ramp
 
+const Destructibles := preload("res://src/world/destructibles.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -103,10 +104,26 @@ func _play() -> void:
 	quit(_t.verdict())
 
 
+func _rows() -> Array:
+	return SmashGroups.rows_of(_g.ctx.terrain.map())
+
+
+func _nothing_refused() -> void:
+	var missing: Array[String] = []
+	var pieces: Destructibles = _g.ctx.destructibles
+	for row: Dictionary in _rows():
+		var spots: Array = row["at"]
+		for i in spots.size():
+			var id := SmashGroups.piece_id(String(row["id"]), i)
+			if not pieces.has_piece(id):
+				missing.append(id)
+	_t.check("nothing was refused its place", missing.is_empty(), str(missing))
+
+
 func _loom() -> void:
 	var groups = _g.world.smash_groups
 	_t.check("all eight frames stand", groups.left_in(FRAMES) == 8)
-	_t.check("nothing was refused its place", _g.ctx.destructibles.refusals().is_empty(), str(_g.ctx.destructibles.refusals()))
+	_nothing_refused()
 	_lies_flush()
 
 	var over := await _roll(Vector2(6, 52), Vector2(1, 0), 40.0, 64.0)
@@ -181,7 +198,7 @@ func _rides_the_lid() -> void:
 
 func _decks() -> void:
 	var groups = _g.world.smash_groups
-	_t.check("nothing was refused its place", _g.ctx.destructibles.refusals().is_empty(), str(_g.ctx.destructibles.refusals()))
+	_nothing_refused()
 	_cloth_bounds()
 	var screens := await _roll(Vector2(0, -694), Vector2(0, 1), 30.0, 44.0)
 	_t.check("the wind takes all the screens once two are gone", groups.left_in(SCREENS) == 0, "%d left" % groups.left_in(SCREENS))
@@ -206,7 +223,7 @@ func _decks() -> void:
 				back = maxf(back, at.y)
 	_t.check("the net throws them back up", low < 40.0 and back > low + 25.0, "%.0f then %.0f" % [low, back])
 
-	for row: Dictionary in _g.ctx.terrain.map().park["smash_rows"]:
+	for row: Dictionary in _rows():
 		if row["id"] == CLOTHS:
 			for i in 3:
 				_t.check("the veil hangs while %d cloths are gone" % i, groups.veil_up(CLOTHS))
@@ -295,7 +312,7 @@ func _cage() -> void:
 
 func _ramp(groups) -> void:
 	var tip: Dictionary = {}
-	for row: Dictionary in _g.ctx.terrain.map().park["smash_rows"]:
+	for row: Dictionary in _rows():
 		if row["id"] == BASKETS:
 			tip = row["tips"]
 	var way := Vector2.from_angle(PI * 0.5 - deg_to_rad(float(tip["yaw_deg"])))
@@ -360,7 +377,7 @@ func _cloth_bounds() -> void:
 	var show := SmashShow.new()
 	show.setup(Color.WHITE, Callable(_g.ctx.terrain, "height"))
 	var row_count := 0
-	for row: Dictionary in _g.ctx.terrain.map().park["smash_rows"]:
+	for row: Dictionary in _rows():
 		if row["id"] == CLOTHS:
 			row_count = (row["at"] as Array).size()
 	var worst_y := INF

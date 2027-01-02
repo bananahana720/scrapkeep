@@ -168,7 +168,7 @@ func _check_rates() -> void:
 	for hz: float in [60.0, 90.0, 120.0]:
 		var pieces := Destructibles.new()
 		root.add_child(pieces)
-		pieces.build({"destructible_rows": []}, {"no_visuals": true})
+		pieces.build([], {"no_visuals": true})
 		var falls := PitProps.new()
 		root.add_child(falls)
 		var player := StubPlayer.new()

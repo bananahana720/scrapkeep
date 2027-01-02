@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { withoutTeardownNoise } from "../sketch-smoke.mjs";
+import { withoutTeardownNoise } from "../lib/exit-noise.mjs";
 import { parseSmokeLog } from "./shard.mjs";
 
 export const COMMIT = /^[0-9a-f]{7,40}$/;

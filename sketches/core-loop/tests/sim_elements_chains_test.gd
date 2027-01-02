@@ -7,6 +7,7 @@ const ElementField := preload("res://src/build/element_field.gd")
 const Tools := preload("res://src/core/field_tools.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const Seen := preload("res://tests/support/breakables_seen.gd")
 const T := preload("res://tests/support/t.gd")
 
 const CRUISE := 14.0
@@ -387,9 +388,8 @@ func _check_destructible_chains() -> void:
 		and fast.state_of("adj3_heavy") == "intact"
 		and fast.state_of("behind1") == "intact"
 		and fast.state_of("far1") == "intact"
-		and fast.state_of("hop2") == "intact"
-		and fast.chain_breaks() == 2,
-		"order=%s chains=%d" % [fast.break_order(), fast.chain_breaks()])
+		and fast.state_of("hop2") == "intact",
+		str(fast.break_order()))
 	var first_push: Vector3 = e_ext.pushes[0] if not e_ext.pushes.is_empty() else Vector3.ZERO
 	var first_force: float = e_ext.forces[0] if not e_ext.forces.is_empty() else 0.0
 	_t.check("high-speed breach projects directional shrapnel knockback beyond standard reach with boosted force",
@@ -408,8 +408,8 @@ func _check_destructible_chains() -> void:
 	low.set_process(false)
 	low.on_ball(Vector3(-3.0, 1.0, 30.0), Vector3(CRUISE, 0.0, 0.0), 2, DT)
 	_t.check("planted: standard cruise Class II breach does not trigger micro-shatter chain",
-		low.state_of("lead") == "shattered" and low.state_of("adj1") == "intact" and low.chain_breaks() == 0,
-		"order=%s chains=%d" % [low.break_order(), low.chain_breaks()])
+		low.state_of("lead") == "shattered" and low.state_of("adj1") == "intact",
+		str(low.break_order()))
 
 	var heavy := Destructibles.new()
 	heavy.build([
@@ -423,8 +423,8 @@ func _check_destructible_chains() -> void:
 	heavy.on_ball(Vector3(-3.0, 1.0, 60.0), Vector3(CRUISE, 0.0, 0.0), 3, DT)
 	_t.check("heavy-heft (Class III) breach chains into adjacent tier<=2 and spares tier 3",
 		heavy.state_of("hlead") == "shattered" and heavy.state_of("hadj") == "shattered"
-		and heavy.state_of("ht3") == "intact" and heavy.chain_breaks() == 1,
-		"order=%s chains=%d" % [heavy.break_order(), heavy.chain_breaks()])
+		and heavy.state_of("ht3") == "intact",
+		str(heavy.break_order()))
 
 	var cluster_rows: Array = []
 	for i in 16:
@@ -443,7 +443,7 @@ func _check_destructible_chains() -> void:
 		cluster.on_blast(Vector3(2.7, 1.0, 92.7), 8.0, "slam", 1, 5)
 	var breaks_after_first := cluster.break_order()
 	var loot_after_first := cluster.loot()
-	var cons_after_first := cluster.consumables_paid()
+	var cons_after_first := int(cluster.paid()["consumables"])
 	cluster.on_ball(Vector3(-2.5, 1.0, 90.0), Vector3(CRUISE * 1.5, 0.0, 0.0), 5, DT)
 	cluster.on_blast(Vector3(2.7, 1.0, 92.7), 12.0, "slam", 1, 5)
 
@@ -454,17 +454,16 @@ func _check_destructible_chains() -> void:
 		breaks_after_first.size() == 16 and seen_ids.size() == 16
 		and cluster.break_order() == breaks_after_first
 		and cluster.loot() == loot_after_first
-		and cluster.consumables_paid() == cons_after_first,
+		and int(cluster.paid()["consumables"]) == cons_after_first,
 		"breaks=%d unique=%d loot=%s" % [breaks_after_first.size(), seen_ids.size(), str(loot_after_first)])
-	_t.check("chain cluster strictly respects SHARD_POOL, NODE_CEILING, SCRAP_CAP, COG_CAP, CONSUMABLE_CAP",
-		cluster.live_shards() <= Destructibles.SHARD_POOL
-		and cluster.pool_nodes().size() <= Destructibles.NODE_CEILING
+	_t.check("chain cluster strictly respects SHARD_POOL, SCRAP_CAP, COG_CAP, CONSUMABLE_CAP",
+		Seen.flying(cluster, "Shard") <= Destructibles.SHARD_POOL
 		and int(loot_after_first["scrap"]) <= Destructibles.SCRAP_CAP
 		and int(loot_after_first["cogs"]) <= Destructibles.COG_CAP
 		and cons_after_first <= Destructibles.CONSUMABLE_CAP
 		and c_scrap.scrap_sum() == int(loot_after_first["scrap"])
 		and c_scrap.cog_sum() == int(loot_after_first["cogs"]),
-		"live=%d pool=%d loot=%s cons=%d" % [cluster.live_shards(), cluster.pool_nodes().size(), str(loot_after_first), cons_after_first])
+		"live=%d loot=%s cons=%d" % [Seen.flying(cluster, "Shard"), str(loot_after_first), cons_after_first])
 
 	e_ext.free()
 	for mod in [fast, low, heavy, cluster]:

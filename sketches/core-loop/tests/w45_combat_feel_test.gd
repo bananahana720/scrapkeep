@@ -263,8 +263,8 @@ func _shatter_module() -> void:
 	var mod: Node3D = Destructibles.new()
 	mod.build(_rows(5, func(i: int) -> int: return i + 1), {"root": root, "cruise": 14.0, "run_seed": 7, "run_id": "w45", "stage": 1,
 		"refused": func(_at: Vector3) -> void: pass, "events": bus,
-		"sfx": func(id: String, at: Vector3) -> void: sounds.append([id, at]),
-		"weight": func(tier: int, at: Vector3) -> void: weights.append([tier, at])})
+		"sfx": func(id: String, at: Vector3, _power: float) -> void: sounds.append([id, at]),
+		"weight": func(tier: int, at: Vector3, _by_gun: bool) -> void: weights.append([tier, at])})
 	mod.finish_build()
 	mod.set_process(false)
 	mod.on_blast(Vector3(12.0, 1.0, 0.0), 60.0, "test", 1, 5)
@@ -285,7 +285,7 @@ func _shatter_module() -> void:
 	var quiet_weights: Array = []
 	var quiet: Node3D = Destructibles.new()
 	quiet.build(_rows(3, func(i: int) -> int: return i + 3), {"root": root, "cruise": 14.0, "run_seed": 7, "run_id": "w45", "stage": 1, "no_visuals": true,
-		"refused": func(_at: Vector3) -> void: pass, "weight": func(tier: int, at: Vector3) -> void: quiet_weights.append([tier, at])})
+		"refused": func(_at: Vector3) -> void: pass, "weight": func(tier: int, at: Vector3, _by_gun: bool) -> void: quiet_weights.append([tier, at])})
 	quiet.finish_build()
 	quiet.set_process(false)
 	quiet.on_blast(Vector3(6.0, 1.0, 0.0), 60.0, "test", 1, 5)

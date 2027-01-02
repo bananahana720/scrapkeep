@@ -17,6 +17,10 @@ const PARK := 3
 var _t := T.new("pit_loose_ready_test")
 
 
+# Enough for every way that a load's stones turn to come up.
+const LOADS := 120
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -43,6 +47,12 @@ func _run() -> void:
 	var made := LoosePaint.made()
 	rig.puff(at)
 	rig.shatter_rock(rig.make_load(true))
+	rig.shatter_rock(rig.make_load(false))
+	# Its stones lie another way each time.
+	for i: int in LOADS:
+		rig.make_load(false).free()
+		if i % 14 == 0:
+			rig.make_rock(1.0).free()
 	rig.show_event({"kind": Hoist.CHIPPED, "left": Hoist.PROP_CHIPS - 1})
 	rig.break_deck()
 	var flying := get_nodes_in_group(LoosePaint.PIECES).filter(func(one: Node) -> bool: return rig.is_ancestor_of(one))

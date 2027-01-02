@@ -11,7 +11,7 @@ const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const Projectile := preload("res://src/combat/projectile.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 
 const SCRAP := 30
@@ -27,7 +27,7 @@ const SCALE_MAX := 1.25
 # The simpler motion far from the ball would undo a leap halfway.
 # "hits_by_parts": it never goes white as a whole. A hit that counts shows by what comes off.
 const ROWS := {
-	"rogue_crane": {"world": 1, "name": "Gate Crane No. 14", "crew": "14", "anthem": "anthem-gate-crane", "anthem_heavy": "anthem-gate-crane-heavy", "bpm": 140.0,
+	"rogue_crane": {"world": 1, "name": "Gate Crane No. 14", "crew": "14", "anthem": "anthem-gate-crane", "anthem_heavy": "anthem-gate-crane-dancehall", "anthem_again": "anthem-gate-crane-heavy", "bpm": 140.0,
 		"hp": 640.0, "radius": 2.4, "half_height": 3.6, "attacks": ["sweep", "drop"], "fact": "rival_1", "script": "res://src/combat/rogue_fisher.gd", "drawn_whole": true, "hits_by_parts": true},
 	"rogue_skip": {"world": 2, "name": "Haul Skip No. 31", "crew": "31", "anthem": "anthem-haul-skip", "anthem_heavy": "anthem-haul-skip-heavy", "bpm": 145.0,
 		"hp": 700.0, "radius": 2.6, "half_height": 2.4, "attacks": ["haul", "dump"], "fact": "rival_2"},
@@ -283,6 +283,12 @@ func take_up(kept: Dictionary) -> void:
 func _start_leaving() -> void:
 	_drop_attack()
 	_enter(State.STALK)
+	_tell("rogue_left")
+
+
+func _tell(moment: String) -> void:
+	if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("moment_seen"):
+		Signal(_reaction_bus, "moment_seen").emit(moment, {"by": kind})
 
 
 # It walks, and is let go once nobody sees it go.
@@ -729,7 +735,12 @@ func beat() -> float:
 
 
 func anthem() -> String:
-	return String(row.anthem_heavy if phase >= 2 else row.anthem)
+	return harder_anthem() if phase >= 2 else String(row.anthem)
+
+
+# The tune of the harder half of its fight.
+func harder_anthem() -> String:
+	return String(row.anthem_heavy)
 
 
 func state_name() -> String:
@@ -1262,7 +1273,7 @@ static func _box_mesh(size: Vector3) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bevel := minf(0.08, minf(size.x, minf(size.y, size.z)) * 0.18)
-	Projectile.add_bevel_box(st, Vector3.ZERO, size, bevel)
+	PropMeshes.bevel_box(st, Vector3.ZERO, size, bevel)
 	st.generate_tangents()
 	st.commit(mesh)
 	mesh.surface_set_name(0, "rogue_plate")
@@ -1274,11 +1285,11 @@ static func _cylinder_mesh(cylinder_radius: float, height: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bevel := minf(0.05, minf(cylinder_radius * 0.25, height * 0.20))
-	Projectile.add_bevel_cyl(st, Vector3.ZERO, cylinder_radius, cylinder_radius, height, 12, bevel)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, cylinder_radius, cylinder_radius, height, 12, bevel)
 	if height >= 0.4 and cylinder_radius >= 0.12:
 		var lip := minf(height * 0.16, 0.14)
-		Projectile.add_bevel_ring(st, Vector3(0.0, height * 0.34, 0.0), cylinder_radius * 0.84, cylinder_radius, lip, 12, bevel * 0.5)
-		Projectile.add_bevel_ring(st, Vector3(0.0, -height * 0.34, 0.0), cylinder_radius * 0.84, cylinder_radius, lip, 12, bevel * 0.5)
+		PropMeshes.bevel_ring(st, Vector3(0.0, height * 0.34, 0.0), cylinder_radius * 0.84, cylinder_radius, lip, 12, bevel * 0.5)
+		PropMeshes.bevel_ring(st, Vector3(0.0, -height * 0.34, 0.0), cylinder_radius * 0.84, cylinder_radius, lip, 12, bevel * 0.5)
 	st.generate_tangents()
 	st.commit(mesh)
 	mesh.surface_set_name(0, "rogue_drum")
@@ -1290,10 +1301,10 @@ static func _core_mesh(sphere_radius: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := sphere_radius
-	Projectile.add_bevel_cyl(st, Vector3.ZERO, r * 0.88, r * 0.88, r * 1.12, 10, r * 0.12)
-	Projectile.add_bevel_cyl(st, Vector3(0.0, r * 0.72, 0.0), r * 0.76, r * 0.42, r * 0.44, 10, r * 0.06)
-	Projectile.add_bevel_cyl(st, Vector3(0.0, -r * 0.72, 0.0), r * 0.42, r * 0.76, r * 0.44, 10, r * 0.06)
-	Projectile.add_bevel_ring(st, Vector3.ZERO, r * 0.78, r, r * 0.28, 10, r * 0.04)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, r * 0.88, r * 0.88, r * 1.12, 10, r * 0.12)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, r * 0.72, 0.0), r * 0.76, r * 0.42, r * 0.44, 10, r * 0.06)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, -r * 0.72, 0.0), r * 0.42, r * 0.76, r * 0.44, 10, r * 0.06)
+	PropMeshes.bevel_ring(st, Vector3.ZERO, r * 0.78, r, r * 0.28, 10, r * 0.04)
 	st.generate_tangents()
 	st.commit(mesh)
 	mesh.surface_set_name(0, "rogue_core")
@@ -1307,8 +1318,8 @@ static func _counterweight_mesh(weight_radius: float) -> ArrayMesh:
 	var st_band := SurfaceTool.new()
 	st_band.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := weight_radius
-	Projectile.add_bevel_cyl(st_body, Vector3.ZERO, r * 0.84, r * 0.84, r * 1.36, 8, r * 0.14)
-	Projectile.add_bevel_ring(st_band, Vector3.ZERO, r * 0.78, r, r * 0.42, 8, r * 0.06)
+	PropMeshes.bevel_cyl(st_body, Vector3.ZERO, r * 0.84, r * 0.84, r * 1.36, 8, r * 0.14)
+	PropMeshes.bevel_ring(st_band, Vector3.ZERO, r * 0.78, r, r * 0.42, 8, r * 0.06)
 	st_body.generate_tangents()
 	st_body.commit(mesh)
 	mesh.surface_set_name(0, "flyball_body")
@@ -1398,6 +1409,7 @@ var _wind: StandardMaterial3D
 func _wind_material(fill: float) -> StandardMaterial3D:
 	if _wind == null:
 		_wind = _dress_painted(Palette.solid(Palette.HAZARD, 0.8), 1.6)
+		BodyPixels.mark(_wind)
 	var tint := Palette.VERDIGRIS.lerp(Palette.HAZARD, clampf(fill, 0.3, 1.0))
 	_wind.albedo_color = tint
 	_wind.emission = tint
@@ -1408,6 +1420,7 @@ func _wind_material(fill: float) -> StandardMaterial3D:
 func _cue_material() -> StandardMaterial3D:
 	if _cue == null:
 		_cue = _dress_painted(Palette.solid(Palette.BRASS, 1.0), 1.6)
+		BodyPixels.mark(_cue)
 	_cue.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0)
 	return _cue
 
@@ -1419,5 +1432,6 @@ func cue_showing() -> bool:
 func _weak_material() -> StandardMaterial3D:
 	if _weak == null:
 		_weak = _dress_painted(Palette.solid(Palette.live(), 1.0), 1.6)
+		BodyPixels.mark(_weak)
 	_weak.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0)
 	return _weak

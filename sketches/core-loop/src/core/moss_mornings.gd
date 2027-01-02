@@ -64,6 +64,7 @@ const ROWS := {
 	"heat_cook_off": "Your own shell went off. Let it cool. Same as pie.",
 	"lightning": "Lightning, now. Keep off the mark it draws first.",
 	"cut_governor": "You stopped, and that thing on you bites. Keep rolling.",
+	"great_ball": "That big stone only knows its groove. Shove it off the line from the side.",
 }
 
 const BY_THREAT := {

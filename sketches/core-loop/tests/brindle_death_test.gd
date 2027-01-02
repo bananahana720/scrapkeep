@@ -84,7 +84,7 @@ func _die_to(how: String) -> void:
 	var ball: Vector3 = game.player.shown_position()
 	match how:
 		"slag", "charge":
-			var fake := Node.new()
+			var fake := Hazard.new()
 			if how == "slag":
 				boss._slag_hit(fake, ball)
 			else:

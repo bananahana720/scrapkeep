@@ -40,6 +40,11 @@ func rest() -> void:
 	_fresh = true
 
 
+# After the cards agreed on a picture height.
+func settle() -> void:
+	_lay_out()
+
+
 func seat(card: Control) -> void:
 	add_child(card)
 	if not card.focus_entered.is_connected(_choose):
@@ -83,4 +88,4 @@ func _lay_out() -> void:
 	for card in get_children():
 		var x := roundf(left[card.column])
 		card.position.x = x
-		card.set_width(roundf(left[card.column + 1] - _gap) - x)
+		var _placed: Variant = card.call("set_room", roundf(left[card.column + 1] - _gap) - x, _shares[card.column])

@@ -1554,7 +1554,7 @@
     "min": [
      -0.7961,
      0,
-     -0.5265
+     -0.5258
     ],
     "max": [
      0.7939,
@@ -1564,7 +1564,7 @@
     "size": [
      1.59,
      1.4685,
-     1.0558
+     1.0551
     ]
    }
   },
@@ -1582,7 +1582,7 @@
     "min": [
      -0.7975,
      0,
-     -0.5265
+     -0.5258
     ],
     "max": [
      0.7939,
@@ -1592,7 +1592,7 @@
     "size": [
      1.5914,
      1.4764,
-     1.0478
+     1.0471
     ]
    }
   },
@@ -1660,7 +1660,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant a LOD2 (291 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coat_hooks variant a LOD2 (366 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [

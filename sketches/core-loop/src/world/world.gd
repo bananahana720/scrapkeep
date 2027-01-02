@@ -6,6 +6,7 @@ signal lead_stood(stage: int)
 
 const InPieces := preload("res://src/core/in_pieces.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const CampWork := preload("res://src/combat/camp_work.gd")
@@ -82,6 +83,10 @@ const DominoRun := preload("res://src/world/domino_run.gd")
 const ThrowLine := preload("res://src/world/throw_line.gd")
 const FenderRows := preload("res://src/world/fender_rows.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
+const Context := preload("res://src/core/context.gd")
+const FlipperRun := preload("res://src/world/flipper_run.gd")
+const VaultRun := preload("res://src/world/vault_run.gd")
+const RiverFloats := preload("res://src/world/river_floats.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
@@ -212,6 +217,9 @@ var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
 var throw_lines: Array[ThrowLine] = []
 var fender_run: FenderRun
+var flipper_run: FlipperRun
+var vault_run: VaultRun
+var river_floats: RiverFloats
 var _set_pieces: Array[Node3D] = []
 var blasts: PitBlast
 ## The air in the stage's open shafts.
@@ -310,6 +318,8 @@ func setup(ctx_ref, staged := false) -> void:
 	launch.name = "Launch"
 	ctx.root.add_child(launch)
 	launch.setup()
+	if ctx.player != null:
+		SignalWire.listen(ctx.player, "put_elsewhere", let_ride_go)
 	_setup_gorge()
 	if staged:
 		await get_tree().process_frame
@@ -1056,7 +1066,7 @@ func _stand_destructibles(map, park_rows: Array, standing: Dictionary, rows: Arr
 	var look: Dictionary = preload("res://src/world/guide_marks.gd").WORLD_LOOKS.get(ctx.stages.world_of(ctx.run.stage), {})
 	pieces.plain_iron_tint = look.get("plain_iron", null)
 	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
-	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
+	pieces.build(plain, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds(),
 		"height": Callable(terrain, "height") if terrain != null else Callable()})
 	InPieces.then(func(): _join_destructibles(map, park_rows, standing, rows, pieces))
@@ -1115,7 +1125,7 @@ func _ensure_destructibles(map) -> Variant:
 		return existing
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
-	pieces.build({"destructible_rows": []}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
+	pieces.build([], {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
@@ -1555,6 +1565,26 @@ func _host_set_pieces(stage: int, map) -> void:
 			ctx.root.add_child(fender_run)
 			fender_run.setup(ctx, fenders, ground, dress)
 			_set_pieces.append(fender_run))
+	var pieces: Dictionary = Worlds.SET_PIECES.get(String(park.get("map", "")), {})
+	var here: Context = ctx
+	if pieces.has("flipper"):
+		InPieces.then(func() -> void:
+			flipper_run = FlipperRun.new()
+			here.root.add_child(flipper_run)
+			flipper_run.setup(here, pieces["flipper"], ground, dress)
+			_set_pieces.append(flipper_run))
+	if pieces.has("vault"):
+		InPieces.then(func() -> void:
+			vault_run = VaultRun.new()
+			here.root.add_child(vault_run)
+			vault_run.setup(here, pieces["vault"], ground, dress)
+			_set_pieces.append(vault_run))
+	if pieces.has("floats"):
+		InPieces.then(func() -> void:
+			river_floats = RiverFloats.new()
+			here.root.add_child(river_floats)
+			river_floats.setup(here, dress)
+			_set_pieces.append(river_floats))
 	# Only to look at, so a run without a picture leaves them out.
 	if ParkTerrain.draw_regions:
 		for row in SceneSet.rows_of(String(park.get("map", ""))):
@@ -1575,6 +1605,9 @@ func _release_set_pieces() -> void:
 	domino_runs.clear()
 	throw_lines.clear()
 	fender_run = null
+	flipper_run = null
+	vault_run = null
+	river_floats = null
 
 
 # The faces a player can blast. One that is down stays down until the stage is left for good.
@@ -1667,7 +1700,7 @@ func flatten_home(home_id: String, silent: bool) -> void:
 		if silent:
 			pieces.settle_broken(piece_id)
 		else:
-			pieces.hit_piece(piece_id, "slam", pieces.max_hp_of(piece_id) * 4.0, pieces.bounds_of(piece_id).get_center(), Vector3.DOWN, 20.0, true, "fall")
+			pieces.hit_piece(piece_id, "slam", INF, pieces.bounds_of(piece_id).get_center(), Vector3.DOWN, 20.0, true, "fall")
 			return
 	if director != null:
 		director.break_home(home_id)
@@ -2186,15 +2219,25 @@ func _on_rogue_beaten_off(at: Vector3, scrap: int) -> void:
 
 
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
+	var row: Dictionary = body.row
+	var sent_home: bool = body.sent_home
 	if wound != "":
-		RunFacts.note(ctx.run, String(body.row.fact) + "_mark", wound)
+		RunFacts.note(ctx.run, String(row.fact) + "_mark", wound)
+	# One that goes home for a Warden is met again. One that gave up was let go.
+	if not sent_home:
+		RunFacts.note(ctx.run, String(row.fact), "spared")
+		RunFacts.note(ctx.run, "rival_spared", true)
 	if rogue == body:
-		if body.sent_home:
+		if sent_home:
 			rogue_plan = _rogue_met.merged({"kept": body.keeps()}, true)
 		rogue = null
 
 
 func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
+	# It may have been let go in an earlier park. That is over now.
+	var beaten: Dictionary = body.get("row")
+	RunFacts.note(ctx.run, String(beaten.fact), "finished")
+	RunFacts.note(ctx.run, "rival_spared", false)
 	if rogue == body:
 		rogue = null
 		ctx.given.take(ROGUE)
@@ -2534,7 +2577,9 @@ func _step_camp_race(ball: Vector3) -> void:
 func _step_camp_posts(ball: Vector3) -> void:
 	if ctx.calm or ctx.spawner == null:
 		return
-	for row in _camp_rows(CampWork.Acts.POSTS, []):
+	var pieces: Dictionary = _camp_rows(Worlds.SET_PIECES, {})
+	var posts: Array = _camp_rows(CampWork.Acts.POSTS, [])
+	for row in posts + ([pieces["flipper"]["crew"]] if pieces.has("flipper") else []):
 		var away := Vector2(ball.x, ball.z).distance_to(row.at)
 		if _posts_up.has(row.id) or away > float(row.sets_up_m):
 			continue
@@ -2816,12 +2861,15 @@ func _on_reward_chosen(_part_id: String) -> void:
 		return
 	var player = ctx.player
 	launch.gravity = ctx.tuning.f("gravity")
-	var velocity := Launch.launch_velocity(player.state.velocity, ctx.flow.exit_speed(), ctx.heading())
-	var start := Launch.rail_start(player.state.velocity)
+	@warning_ignore("unsafe_method_access")
+	var throw_s: float = ctx.flow.begin_throw()
+	var lift := Launch.lift_for(throw_s, launch.gravity)
+	var velocity := Launch.launch_velocity(player.state.velocity, ctx.flow.exit_speed(), ctx.heading(), lift)
+	var start := Launch.rail_start(player.state.velocity, lift)
 	if Vector2(start.x, start.z).length() < 0.5:
 		start = velocity
 	player.set_velocity_now(start)
-	launch.fire(player.ball_position(), velocity, start)
+	launch.fire(player.ball_position(), velocity, start, ctx.flow.LAUNCH_FLIGHT if throw_s > 0.0 else INF)
 	ctx.events.launched.emit(velocity)
 
 

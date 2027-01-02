@@ -2,32 +2,30 @@ extends SceneTree
 # smoke: fixed-fps=30 timeout=120s
 
 # What blink_counts_test says of the first park, in the others: Kest's blink strikes a fender drum of the Flume, rings a bell of the
-# great track and does the job of a line to roll over (on the test park, in the place of stage 3), each exactly once, as a fast
-# roll does. So does one that grazes a pop bumper or a slingshot of the toy box: most of a bumper is solid and stops a blink,
-# but its rim is not. Beside them, and put down behind them by something else, the ball counts for nothing.
+# great track, robs the strongroom of the pit and does the job of a line to roll over (on the test park, in the place of
+# stage 3), each exactly once, as a fast roll does. Beside them, and put down behind them by something else, the ball
+# counts for nothing.
 
 const BlinkCross := preload("res://tests/support/blink_cross.gd")
-const ClassDef := preload("res://src/core/class_def.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
 const FenderView := preload("res://src/world/fender_view.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
+const CoreContext := preload("res://src/core/context.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Game := preload("res://src/game.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
-const PinMath := preload("res://src/world/pinball/pinball_math.gd")
-const PopBumper := preload("res://src/world/pinball/pop_bumper_toy.gd")
-const Slingshot := preload("res://src/world/pinball/slingshot_toy.gd")
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
-const Toybox := preload("res://src/dev/pinball_toybox.gd")
-const TOYBOX_SCENE := preload("res://src/dev/pinball_toybox.tscn")
 const TrackBells := preload("res://src/world/track_bells.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Worlds := preload("res://src/core/worlds.gd")
+const VaultRun := preload("res://src/world/vault_run.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
 const World := preload("res://src/world/world.gd")
 
 const HZ := 90
 const FLUME := 2
+const PIT := 3
 const TEST_PARK := 3
 const TRACK := 8
 const JOB := "channel"
@@ -38,12 +36,9 @@ const DRUM := 1
 # Hangs alone in a yard.
 const BELL := 9
 const HIGH_M := 1.3
+# Past the end of the strongroom's wall.
+const VAULT_BESIDE_M := 22.0
 const AWAY := Vector3(0.0, 30.0, 60.0)
-# Past the solid core of a bumper and still on its rim.
-const GRAZE_M := 2.9
-# Along the face of a slingshot and a little toward it, so that it is touched near its end.
-const SLING_SLOPE := 0.1
-const SLING_ALONG_M := 2.4
 
 # Every strike tells the drums' view, also one on a drum whose flag is up already.
 class Strikes extends FenderView:
@@ -77,13 +72,13 @@ func _run() -> void:
 	await _drum()
 	await _job()
 	await _bell()
+	await _robbery()
 	_cross = null
 	_world = null
 	_game = null
 	_c.close()
 	for i in 3:
 		await process_frame
-	await _toys()
 	quit(_t.verdict())
 
 
@@ -120,8 +115,10 @@ func _drum() -> void:
 
 func _job() -> void:
 	var terrain: Terrain = _world.terrain
+	var pit: ParkMap = terrain.maps[TEST_PARK - 1]
 	terrain.maps[TEST_PARK - 1] = ParkMap.new()
 	await _enter(TEST_PARK)
+	terrain.maps[TEST_PARK - 1] = pit
 	var found := _world.find_children("WardenRelease*", "", true, false)
 	if not _t.check("the test park has its jobs", found.size() == 1):
 		return
@@ -150,34 +147,22 @@ func _bell() -> void:
 	await _cross.all_ways(place, HZ)
 
 
-func _toys() -> void:
-	var box: Toybox = TOYBOX_SCENE.instantiate()
-	box.auto_spawn_squad = false
-	root.add_child(box)
-	for i in 5:
-		await physics_frame
-	box.player.fit_class(ClassDef.by_id("demolitions_caster"))
-	_cross = BlinkCross.new(self, _t, box.player, box.camera, box.events)
-	var bumper: PopBumper = box.get_node("Toys/BumperSouth")
-	var place := _place("the rim of a pop bumper", bumper.global_position + Vector3(GRAZE_M, HIGH_M, 0.0), Vector3.FORWARD)
-	place.roll_m = PinMath.SWEEP_MAX_M
-	place.beside_m = 2.0
-	place.away = Toybox.PLAYER_SPAWN
-	place.ready = bumper.reset_toy
-	place.count = func() -> int: return bumper.trigger_count
+# Through the open door, which pays once: each way finds a new one.
+func _robbery() -> void:
+	await _enter(PIT)
+	if not _t.check("the pit has its strongroom", _world.vault_run != null):
+		return
+	var ctx: CoreContext = _game.ctx
+	var stands := _world.vault_run.global_position
+	var place := _place("the strongroom's door", stands + Vector3.UP * HIGH_M, _world.vault_run.global_basis.z)
+	place.roll_m = VaultRun.SWEEP_MAX_M
+	place.beside_m = VAULT_BESIDE_M
+	place.ready = func() -> void:
+		_world.vault_run.free()
+		ctx.given.begin()
+		_world.vault_run = VaultRun.new()
+		root.add_child(_world.vault_run)
+		_world.vault_run.setup(ctx, Worlds.SET_PIECES["park_pit"]["vault"], func(_x: float, _z: float) -> float: return stands.y, Callable())
+		_world.vault_run.strike(_world.vault_run.bolts)
+		var _heard := _world.vault_run.robbed.connect(func(_cogs: int) -> void: _count += 1)
 	await _cross.all_ways(place, HZ)
-	var sling: Slingshot = box.get_node("Toys/SlingshotLeft")
-	var turn := sling.global_basis
-	var touch := Vector3(SLING_ALONG_M, HIGH_M, sling.config.get("trigger_depth_m") + PinMath.BALL_RADIUS)
-	place = _place("the face of a slingshot", sling.global_position + turn * touch, turn * Vector3(1.0, 0.0, -SLING_SLOPE))
-	place.roll_m = PinMath.SWEEP_MAX_M
-	place.before_m = 3.0
-	place.beside_m = 2.0
-	place.away = Toybox.PLAYER_SPAWN
-	place.ready = sling.reset_toy
-	place.count = func() -> int: return sling.trigger_count
-	await _cross.all_ways(place, HZ)
-	_cross = null
-	box.free()
-	for i in 3:
-		await process_frame

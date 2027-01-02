@@ -40,6 +40,8 @@ const LEAD_WHOLE := ["open", "drop"]
 const ARRIVAL_BARS := 8
 const PROTECTED := ["pivot", "drop", "break", "return", "home"]
 const SHELF_CLIPS := ["calm", "travel"]
+# What two songs never play at once: a second kick or bass under the first is mud, at any two tempos.
+const RHYTHM := ["drums", "bass"]
 # A park's table leads the band as a Warden's fight does: its mode builds, its peak drops, a paid peak ends on the cadence.
 const TABLE_BUILDS := "mode"
 const TABLE_DROPPED := "peak"
@@ -165,8 +167,8 @@ var voices: Array = []
 var fading: Array = []
 var _held: Array = []
 var _held_ramp := 0
-# What plays goes on until the next thing this same band is given begins.
-var plays_out := false
+# A beat of the song that is held.
+var _held_beat := 0
 var actions: Array = []
 var pending := {}
 var solo: Array = []
@@ -398,7 +400,7 @@ func sound_from() -> int:
 
 
 # A flat pack starts on its loop body, past its written build; with_build plays the build once
-# first.
+# first. What this band already plays goes on until the start, so a song begun again leaves no gap.
 func start_level(at: int, fight := false, with_build := false, back_in_fight := false, led := "") -> void:
 	resumed = back_in_fight or led == TABLE_DROPPED
 	table = "" if flat else led
@@ -408,15 +410,11 @@ func start_level(at: int, fight := false, with_build := false, back_in_fight := 
 	var earliest := clock
 	if faded:
 		earliest = clock + _ramp_frames(float(manifest.get("join_ms", 10.0)))
-	if plays_out:
+	if not voices.is_empty():
 		_held.append_array(voices)
 		fading.append_array(voices)
 		voices.clear()
-	if not voices.is_empty():
-		for v: Voice in voices:
-			_ramp_to(v, 0.0, STOP_RAMP)
-			fading.append(v)
-		voices.clear()
+		_held_ramp = STOP_RAMP
 		earliest = clock + _ramp_frames(float(manifest.get("join_ms", 10.0)))
 	section = ""
 	trims = {}
@@ -466,7 +464,8 @@ func is_heard() -> bool:
 
 
 # The pack playing before this one, with any voices it still held, keeps sounding until this
-# pack's first section begins, then fades out over at least ramp.
+# pack's first section begins. Its bass leaves in the last beat before that and its drums stop there,
+# so the new song lands on a bass and a kick of its own. The tune rings on over at least ramp.
 func take_over(from, ramp: int) -> void:
 	var held: Array = from._held.duplicate()
 	from._held.clear()
@@ -481,6 +480,7 @@ func take_over(from, ramp: int) -> void:
 			_held.append(v)
 			fading.append(v)
 	_held_ramp = ramp
+	_held_beat = from.grid_beat
 	_add({"at": clock, "type": "held"})
 
 
@@ -495,14 +495,22 @@ func song_end() -> int:
 
 # What is held stops as the next thing begins, and does not fade out under it.
 func let_go_at_start() -> void:
-	plays_out = false
 	_held_ramp = STOP_RAMP
 
 
 func _release_held(ramp: int) -> void:
 	for v: Voice in _held:
-		_ramp_to(v, 0.0, maxi(ramp, _held_ramp))
+		_ramp_to(v, 0.0, ramp if v.stem in RHYTHM else maxi(ramp, _held_ramp))
 	_held.clear()
+
+
+# A song that plays to its last note keeps its bass.
+func _drop_held_bass() -> void:
+	if _held_ramp <= STOP_RAMP:
+		return
+	for v: Voice in _held:
+		if v.stem == "bass":
+			_ramp_to(v, 0.0, maxi(roundi(_held_beat * 0.5), STOP_RAMP))
 
 
 func start_menu(at: int, won := true) -> void:
@@ -1555,6 +1563,8 @@ func _schedule(name: String, at: int, join_from_edge := false, past_build := fal
 	fresh.append_array(guests)
 	_serial += 1
 	pending = {"section": name, "at": at, "begin": begin, "ramp": ramp, "entry": entry, "voices": fresh, "serial": _serial}
+	if not _held.is_empty():
+		_add({"at": maxi(clock, begin - _held_beat), "type": "make_room", "serial": _serial})
 	_add({"at": begin, "type": "begin", "serial": _serial})
 	_add({"at": at, "type": "commit", "serial": _serial})
 
@@ -1860,6 +1870,8 @@ func _run(action: Dictionary) -> void:
 			_trim_all(stems, int(action.frames))
 		"stop":
 			stop(int(action["ramp"]))
+		"make_room":
+			_drop_held_bass()
 		"held":
 			# Starting this pack clears its actions; still here, it never started, so the held let go.
 			if pending.is_empty():

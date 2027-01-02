@@ -109,7 +109,6 @@ const SITES := [
 	["boss/requisition.gd", "FlashGuard.emit(maxf(0.0, 2.5 * glow))"],
 	["boss/boss_model.gd", "FlashGuard.emit(energy)"],
 	["presentation/hero_assets.gd", "FlashGuard.emit(lit * 2.0)"],
-	["combat/crew_fitter.gd", "FlashGuard.emit(energy)"],
 	["combat/enemy.gd", "half_height / body_size, FlashGuard.on, _EliteAffixes.mount_y_for("],
 	["combat/elite_affixes.gd", "_spike(0.7, rank_energy(t) * 0.8, flash_guarded)"],
 ]

@@ -33,9 +33,9 @@ if (hung > 0.0) {
 		drawn = mix(drawn, 0.34 + 0.10 * world_patch(hem_at * vec2(1.9, 0.5)) + 0.05 * world_patch(hem_at * 7.0), hem_side);
 		on = mix(on, hem_at, step(0.5, hem_side));
 	}
-	float damp = world_patch(on * 0.043 + 9.1) + 0.35 * (world_patch(on * 0.21 + 2.3) - 0.5);
+	float damp = high_canvas_damp(on);
 	float low = smoothstep(0.90, 0.995, face.y);
-	float water = smoothstep(0.975, 0.997, face.y) * smoothstep(0.40, 0.62, damp);
+	float water = high_canvas_water(face, damp);
 	vec3 linen = vec3(0.770, 0.716, 0.632) * clamp(drawn / 0.42, 0.10, 1.5) * mix(0.84, 1.14, damp) * mix(1.0, 0.84, low);
 	linen *= mix(1.0, 0.66, water);
 	// The hem is of the same tan canvas as the strips laced along the rim.
@@ -67,3 +67,5 @@ if (hung < 1.0) {
 	AO = mix(top.occlusion, AO, hung);
 	AO_LIGHT_AFFECT = 0.38;
 }
+// Water on the canvas mirrors the sky by the plain roughness, see GROUND_ONCE in park_terrain.gd.
+#define GROUND_MIRROR(n, roughness) roughness = high_canvas_gloss(p, n, hung, roughness)

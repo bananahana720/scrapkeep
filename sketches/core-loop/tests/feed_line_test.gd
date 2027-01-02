@@ -188,7 +188,7 @@ func _stand(rake: Rake, row: Dictionary, draw := false) -> Stood:
 
 func _tick(made: Stood, delta: float) -> void:
 	made.ctx.player.at += made.ctx.player.state.velocity * delta
-	made.pieces.advance_clock(delta)
+	made.pieces.on_ball(Vector3.UP * 1000.0, Vector3.ZERO, 1, delta)
 	made.rake._physics_process(delta)
 	made.rake._process(delta)
 

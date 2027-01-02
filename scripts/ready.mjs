@@ -21,7 +21,7 @@ import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtim
 import { enterQueue } from "./lib/queue.mjs";
 import { quietFile, quietUntil } from "./lib/quiet.mjs";
 import { gitOptional } from "./lib/git.mjs";
-import { withoutTeardownNoise } from "./sketch-smoke.mjs";
+import { withoutTeardownNoise } from "./lib/exit-noise.mjs";
 import {
   keyNow,
   keyOf,

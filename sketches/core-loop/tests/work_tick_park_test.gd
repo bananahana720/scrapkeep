@@ -6,6 +6,8 @@ extends SceneTree
 # PLANT --plant-early-needle -> [needles strike on the tick at 60 Hz]: needles pick their moment without asking
 # PLANT --plant-deaf -> [the tick gives way within two frames]: the tick is not told of the beat
 # PLANT --plant-blind -> [no late tick comes in the seconds before it]: a ball that stands near a beat's place does not put a late tick off
+const Seen := preload("res://tests/support/breakables_seen.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -181,11 +183,11 @@ func _standing_beat() -> void:
 # The moving parts of every machine at work, by its id.
 func _parts() -> Dictionary:
 	var out := {}
-	var pieces = g.ctx.destructibles
+	var pieces: Destructibles = g.ctx.destructibles
 	for home in g.world.director.homes:
 		var id := "camp_" + String(home.id)
 		if pieces.has_piece(id):
-			out[id] = pieces.parts_at_work(id)
+			out[id] = Seen.picture(pieces, id).find_children("*", "Node3D", true, false)
 	return out
 
 
@@ -216,6 +218,7 @@ func _machines(place: String) -> void:
 	t.check(place + " have their machines at work", parts.size() >= 5 and parts.values().all(func(nodes): return nodes.size() >= 2),
 		str(parts.keys().map(func(id): return "%s:%d" % [id, parts[id].size()])))
 	var moved := {}
+	var movers: Dictionary[String, Dictionary] = {}
 	var ticked := [0]
 	var on_tick := func(_turn: int, _late: bool): ticked[0] += 1
 	tick.struck.connect(on_tick)
@@ -227,7 +230,13 @@ func _machines(place: String) -> void:
 		var after := _poses(parts)
 		for id in parts:
 			moved[id] = int(moved.get(id, 0)) + int(before[id] != after[id])
+			var was: Array = before[id]
+			for part in was.size():
+				if was[part] != after[id][part]:
+					var own: Dictionary = movers.get_or_add(id, {})
+					own[part] = true
 	t.check(place + ": every machine moves with the tick", ticked[0] >= 4 and moved.values().all(func(n): return n > 60), str(moved))
+	var _two := t.check(place + ": with two parts or more", movers.size() == parts.size() and movers.values().all(func(own: Dictionary) -> bool: return own.size() >= 2), str(movers))
 	var far := _poses(parts)
 	eye.global_position = Vector3(0.0, 5000.0, 0.0)
 	tick.step(0.1)

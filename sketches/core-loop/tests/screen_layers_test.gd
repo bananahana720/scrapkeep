@@ -9,12 +9,14 @@ extends SceneTree
 #   - Nothing with words is on the screen that the register (support/screen_boxes.gd) does not know.
 #   - The red marks go wherever the danger is and are drawn over all the rest of the HUD.
 #   - What waited for a gate's name comes once the gates are gone, a message too, and stays long enough to be read.
+#   - A line of talk that is up, or fading, where a gate's name comes leaves the place within a blink.
 #   - A gate's name stands above the corner of the gauges, and a key above whatever lies in its place.
 # The picture is one 1600x900 canvas that is scaled to the window, so 1280x720 and 1920x1080 show these same boxes.
 # PLANT --plant-no-wait -> [no words lie on others]
 # PLANT --plant-unknown -> [every box with words is known]
 # PLANT --plant-never-back -> [park 1: what waited comes once the gates are gone]
 # PLANT --plant-old-news -> [park 1: the message that waited is read once the gates are gone]
+# PLANT --plant-slow-talk -> [a line leaves the place of a gate's name at once]
 # PLANT --plant-on-gauges -> [a gate's name stands above the gauges]
 
 const Game := preload("res://src/game.gd")
@@ -23,6 +25,7 @@ const Parts := preload("res://src/build/parts.gd")
 const Panels := preload("res://src/build/panels.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const Hud := preload("res://src/ui/hud.gd")
+const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
@@ -55,6 +58,7 @@ const SPOILED := {
 	"--plant-no-wait": [ScreenBusy, "	if not ScreenCards.over_choice(", "	if true or not ScreenCards.over_choice("],
 	"--plant-never-back": [ScreenBusy, "	if not ScreenCards.over_choice(", "	if not _aside.has(key) and not ScreenCards.over_choice("],
 	"--plant-old-news": [Hud, "			_toast[\"owed\"] = true", "			pass"],
+	"--plant-slow-talk": [MossBubble, "absf(want - position.y) / YIELD_S", "0.0"],
 	"--plant-on-gauges": [RewardGates, "			if rect.intersects(gauges):", "			if false:"],
 }
 
@@ -66,6 +70,8 @@ var _covered := {}
 var _strange := {}
 var _seen := {}
 var _finds := 0
+# How often a gate's name came up where a line of talk stood.
+var _met := 0
 var _message_s := 0.0
 
 
@@ -109,11 +115,14 @@ func _run() -> void:
 		var stranger := Label.new()
 		stranger.text = "Nobody knows me"
 		_game.hud.add_child(stranger)
-	# A planted fault shows in the first park.
-	for stage: int in _parks().slice(0, 1) if _planted() else _parks():
+	# A planted fault shows in the first park, but for the talk: only in the second a gate's name comes where a line stands.
+	for stage: int in _parks().slice(0, 1) if _planted() and not T.plant_active("--plant-slow-talk") else _parks():
 		await _park(stage)
 	_t.check("no words lie on others", _covered.is_empty(), str(_covered))
 	_t.check("every box with words is known", _strange.is_empty(), str(_strange.keys()))
+	if first:
+		@warning_ignore("return_value_discarded")
+		_t.check("a gate's name came up where a line stood", _met > 0)
 	for name in ["health", "tools", "count", "job line", "stage card", "lesson key", "gate name", "side card", "message", "find card",
 			"pickup names", "radio chip", "symbol card", "story card"] if first else []:
 		_t.check("the %s was on the screen" % name, _seen.has(name), str(_seen))
@@ -146,6 +155,8 @@ func _park(stage: int) -> void:
 	await _watch("before the win in park %d" % stage, 0.2)
 	_game.flow.unseal()
 	await _watch("the win in park %d" % stage, 5.0)
+	for fading: bool in [false, true]:
+		await _names_over_talk(stage, fading)
 	for away: float in RAISED:
 		_place(slot, away)
 		for kind: String in KINDS if stage == 1 and away == NEAR else RAISED[away]:
@@ -176,6 +187,35 @@ func _park(stage: int) -> void:
 	_t.check("park %d: the message gives way to a gate's name" % stage, message_early == 0.0, "%.2f s" % message_early)
 	_t.check("park %d: the message that waited is read once the gates are gone" % stage, _message_s >= READ_S, "%.2f s of %d s" % [_message_s, seconds])
 	ClearScreen.hold_ball(_game, false)
+
+
+# The names are held back until a line stands in its own seat, and then come all at once.
+func _names_over_talk(stage: int, fading: bool) -> void:
+	var game: Node = _game
+	var bubble: MossBubble = game.get_node("Workshop").get("bubble")
+	var gates: RewardGates = _game.build.gates
+	_clear()
+	var playing := gates.playing
+	gates.playing = func() -> bool: return false
+	bubble.say_line("flume_crew", "A line that is up when the names come, long enough for a second row")
+	await _watch("a line before the names in park %d" % stage, 0.5)
+	var stood := ScreenBoxes.box(bubble)
+	@warning_ignore("return_value_discarded")
+	_t.check("park %d: the line is up before the names come" % stage, bubble.showing())
+	if fading:
+		bubble.hush()
+	var before := _covered.duplicate()
+	_covered.clear()
+	gates.playing = playing
+	var moment := "the names come where a %s line stands in park %d" % ["fading" if fading else "new", stage]
+	await _watch(moment, 0.1)
+	_met += int(gates.keep_clear_rects().any(func(name: Rect2) -> bool: return name.intersects(stood)))
+	await _watch(moment, 0.4)
+	@warning_ignore("return_value_discarded")
+	_t.check("a line leaves the place of a gate's name at once", _covered.is_empty(), str(_covered))
+	_covered.merge(before)
+	bubble.hush()
+	await _watch("the line leaves in park %d" % stage, 0.5)
 
 
 func _up(name: String) -> bool:

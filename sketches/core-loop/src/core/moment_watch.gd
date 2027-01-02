@@ -90,6 +90,8 @@ var _fight_was := false
 var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
+# How often this run each move has become a habit: the machines notice, which no line says yet, then get it wrong, then stop.
+var _habit_times := {}
 var _opening_ready := 0
 # The crew's hello went up while the pilot's first words are owed, and has been neither read nor given up.
 var _hello_open := false
@@ -147,6 +149,8 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	# A crew at its trade, overheard from the ball: the machine whose trade it is has the word.
 	events.pack_idle.connect(func(kind: String, _at: Vector3): notice("pack_idle", {"by": kind}))
 	events.pack_work.connect(func(kind: String, _at: Vector3): notice("pack_work", {"by": kind}))
+	var _facts_heard: int = Signal(events, "world_fact").connect(_on_world_fact)
+	var _offshift_heard: int = Signal(events, "pack_offshift").connect(_on_pack_offshift)
 	events.bumped.connect(_on_bumped)
 	# A rescue is named by its quest; a line knows the pilot it lets out.
 	events.rescue_completed.connect(func(quest: String):
@@ -191,7 +195,7 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if moment == "trace_seen":
 		detail = detail.merged({"things": [detail.get("by", ""), detail.get("beside", ""), detail.get("id", "")]})
 	# What may be said in a fight does not wait for a greeting to be read.
-	if moment in _fight_words:
+	if _may_say_in_fight(moment):
 		@warning_ignore("unsafe_method_access")
 		_drawer.dismiss_exchange()
 	director.notice(moment, detail)
@@ -238,7 +242,12 @@ func claim_words(id: String, needed: bool) -> bool:
 
 # Something that may be said in a fight waits to be said.
 func danger_due() -> bool:
-	return _fight_words.any(director.is_waiting)
+	return _fight_words.any(func(moment: String) -> bool: return director.is_waiting(moment) and _may_say_in_fight(moment))
+
+
+# Nothing gives way to a warning that had all its words in this world.
+func _may_say_in_fight(moment: String) -> bool:
+	return moment in _fight_words and not director.used_up(moment, _world())
 
 
 # For whoever plays a sound without words: false while somebody speaks or one has just been heard.
@@ -346,12 +355,17 @@ func _air_and_voices() -> Dictionary:
 	}
 
 
+# The longest line, in words, that can be read before a throw out of the park is over.
+func _ride_words() -> int:
+	@warning_ignore("unsafe_method_access")
+	var left: float = _game.flow.on_the_way_for() if _leaving and _game.flow.has_method("on_the_way_for") else INF
+	return floori((left - READ_S) / READ_WORD_S) if is_finite(left) else Director.WORDS
+
+
 func _scene() -> Dictionary:
 	@warning_ignore("unsafe_method_access")
 	var free_ride: bool = _leaving and _drawer.open_on_the_way()
-	var run = _run()
-	var stages = _game.ctx.stages
-	var world: int = stages.world_of(run.stage)
+	var world := _world()
 	var pilot := _pilot()
 	var place := _place()
 	return _air_and_voices().merged({
@@ -360,6 +374,7 @@ func _scene() -> Dictionary:
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
 		"free_ride": free_ride,
+		"ride_words": _ride_words(),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
 		"act": world,
@@ -528,13 +543,16 @@ func _watch_quiet(delta: float) -> void:
 			_pair(PAIR_TRIGGERS.get(_pilot(), ""))
 
 
-# Water carries the ball out of the park: whoever drives may go on with their story until it lets go. A launch is over
-# in less than a second, too short to read in.
+# Water carries the ball out of the park, or the arches have thrown it high over it: whoever drives may go on with their
+# story until that is over. In the air a warning takes their words down. A plain launch takes less than a second, too short to read in.
 func _watch_leaving() -> void:
 	var was := _leaving
 	@warning_ignore("unsafe_method_access")
-	_leaving = _game.flow.has_method("ride_carrying") and _game.flow.ride_carrying()
+	_leaving = _game.flow.has_method("on_the_way") and _game.flow.on_the_way() and (_game.flow.ride_carrying() or not _drawer.warned())
 	if _leaving and not was:
+		# The park a greeting is about is behind, so what is left of it does not hold the pilot up.
+		@warning_ignore("unsafe_method_access")
+		_drawer.dismiss_exchange()
 		notice("own_story")
 	elif was and not _leaving:
 		@warning_ignore("unsafe_method_access")
@@ -562,7 +580,9 @@ func _watch_fights() -> void:
 			_habit = _finisher
 		_finisher = ""
 	elif fighting and not _fight_was and _habit != "":
-		notice("trick_repeated", {"move": _habit, "step": "notice"})
+		var times: int = _habit_times.get(_habit, 0)
+		_habit_times[_habit] = times + 1
+		notice("trick_repeated", {"move": _habit}.merged([{"step": "notice"}, {"step": "wrong"}, {"step": "stopped"}][mini(times, 2)]))
 		_habit = ""
 	_fight_was = fighting
 
@@ -684,6 +704,7 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		_pair_done.clear()
 		_finishers.clear()
 		_habit = ""
+		_habit_times.clear()
 		_opening_ready = 0
 		_on_air = {}
 		if new_run:
@@ -700,6 +721,18 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		if CHOICES.any(func(choice): return facts.has(choice)):
 			director.notice("gave_away")
 	_keep(false)
+
+
+func _on_pack_offshift(kind: String, _at: Vector3) -> void:
+	notice("pack_offshift", {"by": kind})
+
+
+# A bell rung stays rung for the run; one the ball rolled past counts only where none was rung.
+func _on_world_fact(fact: String, _at: Vector3) -> void:
+	if fact == "bell_rung":
+		RunFacts.note(_run(), "bell_rung", true, _place())
+	elif fact == "bell_passed" and not RunFacts.happened(_run(), "bell_rung"):
+		RunFacts.note(_run(), "bell_rung", false, _place())
 
 
 func _note_warden() -> void:

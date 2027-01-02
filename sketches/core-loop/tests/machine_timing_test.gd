@@ -1,7 +1,8 @@
 # smoke: solo timeout=120s fixed-fps=120
 extends SceneTree
 # PLANT --plant-at-once -> [chaser: each part is fastest after what carries it]
-# guards: src/presentation/machine_body.gd _aim _blow _keep_time _lateness _landing
+# guards: src/presentation/machine_bones.gd aim _blow
+# guards: src/presentation/machine_body.gd _keep_time _lateness _landing
 
 # A machine is heavy, so a blow runs out from its foot to its tool and never moves all of it at once.
 #   order    a part that hangs on a moving part is fastest later than that one
@@ -14,8 +15,8 @@ extends SceneTree
 #   spent    when its blow is spent nothing of it is buried, and the lamp stand stands on two of its three feet or more
 # Planted fault, which must turn it red: --plant-at-once moves all parts together.
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const MachineBones := preload("res://src/presentation/machine_bones.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
-const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HZ := 120
@@ -29,9 +30,11 @@ const STEP_M := 0.08
 const BURIED_M := 0.07
 # These go deeper today. They may not go deeper still.
 const BURIED_TODAY: Dictionary[String, float] = {"lobber": 0.10, "ramp_flipper": 0.21, "burrower": 0.13, "prop_crew": 0.29}
+# The trap stands on three pegs half a metre long, and those belong in the ground.
+const PEGS_M: Dictionary[String, float] = {"pit_jaw": 0.50}
 
-# How high over the ground the fight holds one that hangs on the wind at the end of its blow.
-const FLIES_M: Dictionary[String, float] = {"kite_drone": KiteDrone.LANDS_UP_M}
+# The stand-in here stays on the ground, where these never are when their blow is spent. kite_dive_ground_test watches them.
+const FLIES: Array[String] = ["kite_drone"]
 
 
 class Crew extends CharacterBody3D:
@@ -142,13 +145,15 @@ func _from_crouch(kind: String) -> void:
 
 
 func _strike(kind: String) -> void:
-	var machine := _stand(kind)
-	var body: Crew = machine.enemy
 	var row: Dictionary = MachineBody.stock(kind)
+	# The library takes the lateness of a kind once, as the first of it stands.
 	if T.plant_active("--plant-at-once"):
 		var together: PackedFloat32Array = row.get("late", PackedFloat32Array())
 		together.fill(1.0)
 		row.late = together
+		var _packed := row.erase("packed")
+	var machine := _stand(kind)
+	var body: Crew = machine.enemy
 	var poses_of: Dictionary = row.poses
 	var throws := poses_of.has("release")
 	var bones: Skeleton3D = machine.skeleton
@@ -201,7 +206,7 @@ func _strike(kind: String) -> void:
 		var early := _apart(poses[drawn][tool], poses[hit - 1][tool])
 		var there := range(hit, hit + HZ).filter(func(tick: int) -> bool: return _apart(poses[tick][tool], poses[done][tool]) < 0.1 * way)
 		# A machine that strikes with its whole frame trembles with it as it holds.
-		var trembles: float = 2.0 * MachineBody.TREMBLE if tool == row.root else 0.0
+		var trembles: float = 2.0 * MachineBones.TREMBLE if tool == row.root else 0.0
 		var _still := _t.check("%s: its tool stays drawn back until the hit" % kind, early < 0.02 * way + trembles, "%.3f of %.3f" % [early, way])
 		var _there := _t.check("%s: its tool is there in time" % kind, (there[0] - hit) / float(HZ) <= MachineBody.REACH.strike + 1.5 / HZ, "%.0f ms after the hit" % ((there[0] - hit) * 1000.0 / HZ))
 	var allowed := minf(lows[drawn], lows[-1])
@@ -217,8 +222,10 @@ func _strike(kind: String) -> void:
 
 
 func _check_spent(machine: MachineBody) -> void:
-	var low: float = _lowest(machine) + FLIES_M.get(machine.kind, 0.0)
-	var limit: float = BURIED_TODAY.get(machine.kind, BURIED_M)
+	if machine.kind in FLIES:
+		return
+	var low := _lowest(machine)
+	var limit: float = BURIED_TODAY.get(machine.kind, BURIED_M) + PEGS_M.get(machine.kind, 0.0)
 	var _buried := _t.check("%s: spent, no part of it is buried" % machine.kind, machine.clip == "spent" and low >= -limit, "%.3f m in %s" % [low, machine.clip])
 	if machine.kind != "lamp_swarm":
 		return

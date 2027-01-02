@@ -619,8 +619,8 @@ func _check_fault_ice_and_props() -> void:
 	var scale: float = field.shatter_scale
 	var heft_class: int = _game.run.heft_class()
 	var spy := Destructibles.new()
-	spy.build({"destructible_rows": [_piece("near_tier", heft_class + 1, at + Vector3.FORWARD * 4.0),
-		_piece("heavy_tier", heft_class + 2, at + Vector3.BACK * 6.0 + Vector3.RIGHT * 4.0)]},
+	spy.build([_piece("near_tier", heft_class + 1, at + Vector3.FORWARD * 4.0),
+		_piece("heavy_tier", heft_class + 2, at + Vector3.BACK * 6.0 + Vector3.RIGHT * 4.0)],
 		{"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": true})
 	spy.finish_build()
 	_game.ctx.destructibles = spy
