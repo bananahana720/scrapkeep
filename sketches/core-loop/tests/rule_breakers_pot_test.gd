@@ -4,6 +4,8 @@ extends "res://tests/support/rule_breakers_yard.gd"
 # The Pot keeps its promises: the ball rolls on through its boulder, the scrap in it is paid, and the other rule-breaking
 # items throw it about. Taken off, they leave the game as it was.
 
+const Flow := preload("res://src/core/flow.gd")
+
 # A wide level place, with nothing for the boulder to bank off.
 const LEVEL := Vector2(14.0, -385.0)
 
@@ -61,7 +63,10 @@ func _pot() -> void:
 	_t.eq("pot: with no hoop left it bursts on what it hits", it.worth, 0)
 	_t.check("pot: and the burst hurts more than one", pack.filter(func(enemy: Node3D) -> bool: return enemy.hp < 9999.0).size() >= 2, "")
 	_clear(pack)
-	# A slam beside a full one pays half as much again.
+	# A slam beside a full one pays half as much again. What the logbook pays for a discovery in between is not the pot's.
+	var found := [0]
+	var count_find := func(_id: String, _category: String, _first: bool) -> void: found[0] += Flow.BURST_PER_STAGE * _game.run.stage
+	_game.events.synergy_discovered.connect(count_find)
 	for full: bool in [true, false]:
 		it.take(_base + Vector3(3, 0, 0), 500 if full else 60)
 		var had: int = it.worth
@@ -69,9 +74,11 @@ func _pot() -> void:
 		_game.events.slammed.emit(it.global_position + Vector3(2, 0, 0), 1.0, 1.0)
 		_t.eq("pot: a slam beside it bursts it", it.worth, 0)
 		var purse: int = _game.run.scrap
+		found[0] = 0
 		await _seconds(0.2)
-		var paid: int = _lying() + _game.run.scrap - purse
+		var paid: int = _lying() + _game.run.scrap - purse - int(found[0])
 		_t.check("pot: a %s one pays what it says" % ("full" if full else "small"), absi(paid - roundi(had * (it.p("full_bonus") if full else 1.0))) <= 2, "%d for %d" % [paid, had])
+	_game.events.synergy_discovered.disconnect(count_find)
 	it.take(_base + Vector3(0, 0, 25), 60)
 	_game.events.slammed.emit(_base, 1.0, 1.0)
 	_t.eq("pot: a slam far off leaves it alone", it.worth, 60)
