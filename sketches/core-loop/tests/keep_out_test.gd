@@ -14,6 +14,7 @@ extends SceneTree
 # PLANT --plant-files-past -> [the ball has a way out one and a half times as wide as it is, but for a moment]
 # PLANT --plant-stays -> [90 Hz: what ambles is soon out of the lane before the door, and stays out]
 # PLANT --plant-shoves -> [90 Hz: and steps aside at a walk]
+# PLANT --plant-wedges -> [90 Hz: what stands in the door gets out past its frame and clear of the lane, all of it]
 # PLANT --plant-spares-none -> [90 Hz: whoever is not in the way, or must not be moved, is left alone there]
 # PLANT --plant-stops -> [90 Hz: a guest that stops in the door is led on inside], [90 Hz: and the next one goes in after it, not before]
 # PLANT --plant-sent-off -> [90 Hz: a guest at a ball in the door is left there]
@@ -50,6 +51,11 @@ const AMBLE_MPS := 1.9
 const ASIDE_MPS := 3.0
 const ASIDE_S := 5.0
 const LANE_M := 9.0
+# Half the width of the box around what stands wide, its "radius" and how much larger than made it is. The slab of a leading
+# brute goes through the door with a hand's breadth to spare.
+const WIDE := {"plated_brute": [3.29, 1.68, 2.1], "pit_jaw": [2.4, 1.4, 1.4], "hooker": [1.2, 1.0, 1.6]}
+const DEEP_M := 1.0
+const WALKS_MPS := 3.2
 # A way out is looked for in steps of this.
 const GRID_M := 0.5
 # Whoever waits runs past the door from one side to the other at 10 m/s, and is in the way for 0.12 s. Who is slower than
@@ -128,6 +134,33 @@ class Ambler:
 		global_position += velocity * delta
 
 
+# Walks at the ball and is stopped by what stands there.
+class Walker:
+	extends Ambler
+	var wide := 0.0
+
+	func walk(delta: float) -> void:
+		var way := -off().normalized()
+		velocity = Vector3(way.x, 0.0, way.y) * WALKS_MPS
+		var hit := move_and_collide(velocity * delta)
+		if hit != null:
+			var _stopped := move_and_collide(hit.get_remainder().slide(hit.get_normal()))
+
+
+# Steps out and aside at once, by what a machine gives as its radius.
+class Wedges:
+	extends KeepOut
+
+	func _clear_lane(unit: Node3D, off: Vector2, to: Dictionary, delta: float) -> void:
+		var way: Vector2 = to.way
+		var wide: float = unit.get("radius")
+		var across := way.rotated(side_of(off, to) * PI * 0.5)
+		var in_it: float = to.half_m + PAST_M + wide - off.dot(across)
+		var sill: float = to.wall_m + wide - off.dot(way)
+		if sill < wide + IN_M and sill > -LANE_OUT_M and in_it > 0.0:
+			_step_out(unit, (way + across).normalized() if sill > 0.0 else across, maxf(sill, in_it), ASIDE_MPS, delta)
+
+
 # Walks only when it is told to.
 class Stopper:
 	extends Runner
@@ -154,6 +187,7 @@ func _run() -> void:
 		_opens(rate)
 		_door(rate)
 		_lane(rate)
+		await _frame(rate)
 		_spares(rate)
 		_guest_stops(rate)
 	await _kilns()
@@ -186,7 +220,7 @@ func _wall(at: Vector3, size: Vector3) -> StaticBody3D:
 
 
 func _keeper(hand: Hand, places: Array) -> KeepOut:
-	var keeper := KeepOut.new()
+	var keeper: KeepOut = Wedges.new() if T.plant_active("--plant-wedges") else KeepOut.new()
 	root.add_child(keeper)
 	keeper.set_physics_process(false)
 	keeper.setup(places, hand)
@@ -381,6 +415,60 @@ func _lane(rate: int) -> void:
 				node.free()
 	var _r20 := t.check("%d Hz: what ambles is soon out of the lane before the door, and stays out" % rate, late.is_empty(), "%d: %s" % [late.size(), ", ".join(late.slice(0, 6))])
 	var _r21 := t.check("%d Hz: and steps aside at a walk" % rate, fastest < AMBLE_MPS + ASIDE_MPS + 0.05, "%.2f m/s" % fastest)
+
+
+# The wall on both sides of a door, from its two jambs on, and in the door machines with a box far wider than their radius.
+func _frame(rate: int) -> void:
+	var half := WALL_M * sin(DOOR_HALF)
+	var caught: Array[String] = []
+	for way: Vector2 in [Vector2(0.0, -1.0), Vector2(-0.6, 0.8)]:
+		var across := way.orthogonal()
+		var keeper := _opened(way, rate)
+		var walls: Array[Node3D] = []
+		for side: float in [-1.0, 1.0]:
+			for k in 8:
+				var from := way.rotated(side * (DOOR_HALF + k * PI / 20.0)) * WALL_M
+				var to := way.rotated(side * (DOOR_HALF + (k + 1) * PI / 20.0)) * WALL_M
+				var wall := _wall(MIDDLE + Vector3((from.x + to.x) * 0.5, 0.0, (from.y + to.y) * 0.5), Vector3(from.distance_to(to), 8.0, 0.1))
+				wall.rotation.y = -(to - from).angle()
+				walls.append(wall)
+		var units: Array[Walker] = []
+		for kind: String in WIDE:
+			for out: float in [WALL_M - 2.5, WALL_M - 1.0, WALL_M + 0.5, WALL_M + 2.0]:
+				for side: float in [-1.0, 1.0]:
+					var unit := Walker.new()
+					unit.kind = kind
+					unit.wide = WIDE[kind][0]
+					unit.radius = WIDE[kind][1]
+					unit.collision_layer = 0
+					var size: float = WIDE[kind][2]
+					var box := BoxShape3D.new()
+					box.size = Vector3(unit.wide, 1.0, DEEP_M) * 2.0 / size
+					var shape := CollisionShape3D.new()
+					shape.shape = box
+					unit.add_child(shape)
+					root.add_child(unit)
+					unit.scale = Vector3.ONE * size
+					unit.rotation.y = -across.angle()
+					var at := way * out + across * side * (half - unit.wide - 0.06)
+					unit.global_position = MIDDLE + Vector3(at.x, 0.0, at.y)
+					unit.add_to_group("enemy")
+					unit.set_meta("from", "%s from %.1f, %+.2f" % [kind, out, side * (half - unit.wide - 0.06)])
+					units.append(unit)
+		await physics_frame
+		for i in roundi((ASIDE_S + 1.0) * rate):
+			for unit in units:
+				unit.walk(1.0 / rate)
+			keeper._physics_process(1.0 / rate)
+			if i >= ASIDE_S * rate:
+				for unit in units:
+					var off := unit.off()
+					if (absf(off.dot(across)) < half + unit.wide or off.length() < WALL_M) and off.dot(way) < WALL_M + LANE_M + DEEP_M and not unit.has_meta("told"):
+						unit.set_meta("told", true)
+						caught.append("%s at %s" % [unit.get_meta("from"), Vector2(off.dot(way), off.dot(across)).snappedf(0.1)])
+		for node: Node in [keeper] + walls + units:
+			node.free()
+	var _r26 := t.check("%d Hz: what stands in the door gets out past its frame and clear of the lane, all of it" % rate, caught.is_empty(), "%d of %d: %s" % [caught.size(), WIDE.size() * 16, ", ".join(caught.slice(0, 6))])
 
 
 func _spares(rate: int) -> void:

@@ -29,9 +29,11 @@ const BY_DOOR_M := 5.0
 const LED_MPS := 10.0
 # So far before the wall goes the lane that what ambles is kept out of, and at this pace it steps aside.
 const LANE_OUT_M := 9.0
+const FAR_M := 40.0
 # It leaves so much room beside the lane that a machine on its way to where it waits gets past it.
 const PAST_M := 3.0
 const ASIDE_MPS := 3.0
+const SILL_M := 0.3
 const GUESTS := 2
 # A machine's middle goes in this far from the jamb. This much nearer to it a machine would catch on it and goes back out to
 # the mouth of its lane first, this much further off it is in its lane still.
@@ -42,6 +44,7 @@ const LANE_M := 1.2
 const WAIT_RAD := PI * 2.0 / 9.0
 const NEXT_RAD := PI / 15.0
 const AT_WALL_M := 1.2
+const OFF_WALL_M := 0.6
 # Whoever is no guest is stopped this far before the wall, more than a lunge goes in one step: a wait turns into a lunge at the ball.
 const STOPS_M := 0.6
 # Behind the back, this far round from the door, all go round on the side of the first, so that they don't meet head on.
@@ -133,7 +136,7 @@ func _lead(row: Dictionary, delta: float) -> void:
 	if to.is_empty() or Vector2(at.x, at.z).distance_to(row.at) >= to.wall_m:
 		return
 	for unit: Node3D in get_tree().get_nodes_in_group("enemy"):
-		if unit.global_position.y > row.y[0] and unit.global_position.y < row.y[1] and _ambles(unit):
+		if unit.global_position.y > row.y[0] and unit.global_position.y < row.y[1]:
 			_clear_lane(unit, _off(unit, row), to, delta)
 	var there := get_tree().get_nodes_in_group("enemy").filter(func(unit: Node3D) -> bool:
 		return unit.global_position.y > row.y[0] and unit.global_position.y < row.y[1] and _walks(unit) and _off(unit, row).length() <= to.wall_m + LED_M)
@@ -169,20 +172,47 @@ func _lead(row: Dictionary, delta: float) -> void:
 		else:
 			var n: int = waiting[int(side > 0.0)]
 			waiting[int(side > 0.0)] = n + 1
-			_send(unit, row, _round(off, way.rotated(side * (WAIT_RAD + n * NEXT_RAD)), side, to, stands_m))
+			# Not so near that it runs into the wall: it would look for a way along it, across the door.
+			_send(unit, row, _round(off, way.rotated(side * (WAIT_RAD + n * NEXT_RAD)), side, to, maxf(stands_m, _radius(unit) + OFF_WALL_M)))
 
 
 # To the nearer side of the lane, and off the sill on the way.
 func _clear_lane(unit: Node3D, off: Vector2, to: Dictionary, delta: float) -> void:
 	var way: Vector2 = to.way
-	var wide: float = unit.get("radius")
+	# Most are nowhere near, and that is the cheapest to see.
+	if off.length_squared() > FAR_M * FAR_M or off.dot(way) < to.wall_m - IN_M or not _ambles(unit):
+		return
+	var wide := _wide(unit)
 	var across := way.rotated(side_of(off, to) * PI * 0.5)
 	var out := off.dot(way)
 	var in_it: float = to.half_m + PAST_M + wide - off.dot(across)
-	if out < to.wall_m - IN_M or out > to.wall_m + LANE_OUT_M + wide or in_it <= 0.0:
+	if out > to.wall_m + LANE_OUT_M + wide or in_it <= 0.0:
 		return
 	var sill: float = to.wall_m + wide - out
-	_step_out(unit, (way + across).normalized() if sill > 0.0 else across, maxf(sill, in_it), ASIDE_MPS, delta)
+	# Straight out of the door, or it would wedge on the frame. One that keeps coming back onto the sill still goes aside.
+	if sill > 0.0:
+		_step_out(unit, way, sill, ASIDE_MPS, delta)
+	if sill < SILL_M:
+		_step_out(unit, across, in_it, ASIDE_MPS, delta)
+
+
+# Half as wide as what of it can touch a door. A slab or a jaw stands out far beyond its "radius".
+static func _wide(unit: Node3D) -> float:
+	var out := _radius(unit)
+	if unit is CollisionObject3D:
+		var body := (unit as CollisionObject3D).get_rid()
+		for i in PhysicsServer3D.body_get_shape_count(body):
+			var shape := PhysicsServer3D.body_get_shape(body, i)
+			if PhysicsServer3D.shape_get_type(shape) == PhysicsServer3D.SHAPE_BOX:
+				var half: Vector3 = PhysicsServer3D.shape_get_data(shape)
+				var at := PhysicsServer3D.body_get_shape_transform(body, i).origin
+				out = maxf(out, maxf(half.x + absf(at.x), half.z + absf(at.z)) * unit.scale.x)
+	return out
+
+
+static func _radius(unit: Node3D) -> float:
+	var radius: Variant = unit.get("radius")
+	return float(radius) if radius != null else 1.0
 
 
 func _send(unit: Node3D, row: Dictionary, next: Vector2) -> void:
