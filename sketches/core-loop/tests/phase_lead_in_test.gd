@@ -5,19 +5,20 @@ const Audio := preload("res://src/presentation/audio.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
+const Flow := preload("res://src/core/flow.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const LeadIn := preload("res://tests/support/lead_in_packs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A fight pack's written build plays once a fight attempt, when the fight arrives and when a harder
-# phase does, and then the pack drops into its loop: a boss arena entered for the first time, a
+# phase does, and then the pack drops into its loop: a boss arena entered, for the first time or on a retry, a
 # miniboss's tune at its spawn, a Champion joining, and each harder phase. A build that plays starts
 # on the playing band's next bar, and the band's bar and beat lines, the on-beat reading among them,
 # sit on the music's own through the build and after it loops. The last phase plays no canned riser
 # over a pack that brings its own build, and the phase-change hit stays on the bar the pack starts,
 # not the drop. The cue log names the frame the loop body starts on. Every other start comes in on
-# the loop body: a retried arena, a retried stage's miniboss and Champion, a radio let go, a phase
+# the loop body: a retried stage's miniboss and Champion, a radio let go, a phase
 # that names the pack already playing, a pause, a miniboss moment coming back after another, and a
 # phase whose pack already played its build this attempt (phase 4 after a cannon ultimate stopped
 # the band in phase 3). A miniboss's harder pack is read ahead when the miniboss arrives, so its
@@ -74,6 +75,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_plans()
+	await _left_in_its_build()
 	for hz in [60, 90, 120]:
 		await _brindle(hz)
 		await _crane(hz)
@@ -121,6 +123,31 @@ func _starts_at(audio) -> int:
 	return int(audio.ace.pending.get("at", -1)) if audio.ace != null else -1
 
 
+# A caller makes room for a drop only while its song plays: in a stage entered during the boss's build it presses the
+# band down for the whole line, over the frame the drop would have had.
+func _left_in_its_build() -> void:
+	for leaves: bool in [false, true]:
+		var game: Game = await _game()
+		var audio: Audio = _audio
+		var flow: Flow = game.flow
+		flow.enter_boss(Vector3.ZERO)
+		audio.advance_music(0)
+		var boss: Node = game.boss
+		boss.set_physics_process(false)
+		var drop := _starts_at(audio) + int(LEADS[OPENING]) * LeadIn.BAR
+		if leaves:
+			flow.enter_stage(2, Vector3.ZERO, false)
+			audio.advance_music(0)
+		audio.advance_music(maxi(0, drop - 2 * audio.grid_unit(1) - audio.engine.clock))
+		var said := audio.call_in("call_in", "kest", "Pump two is up. Mind the green seams, keeper.")
+		audio.advance_music(maxi(0, drop - audio.engine.clock))
+		var pressed := audio.engine.duck_targets()[0] < 1.0
+		var _ok := t.check("a caller %s" % ("in a stage entered during a boss's build talks over its band" if leaves else "before a boss's drop lets the band go for it"),
+			said > 2.0 and pressed == leaves, "%.2f s, pressed %s, pack %s" % [said, pressed, audio.music_state()["pack"]])
+		game.queue_free()
+		await process_frame
+
+
 func _brindle(hz: int) -> void:
 	var game := await _game()
 	var frame := int(44100.0 / hz)
@@ -166,10 +193,13 @@ func _brindle(hz: int) -> void:
 	_on_loop_body("%d Hz: phase 4 after a cannon ultimate stopped the band comes in on the finale's loop body, with no riser" % hz, FINAL, heard,
 		stopped and cues.filter(func(c): return c[1] == "hype_drop").is_empty())
 
+	var director: Audio = _audio
+	mark = director.cue_log_total
 	game.flow.retry_stage()
-	_audio.advance_music(0)
-	heard = _listen(frame, _pass_s(OPENING))
-	_on_loop_body("%d Hz: a retried arena starts the opening pack on its loop body" % hz, OPENING, heard)
+	director.advance_music(0)
+	cues = director.cues_since(mark)
+	heard = _listen(frame, _arrival_s(OPENING))
+	_arrives("%d Hz: a retried arena" % hz, OPENING, cues, -1, heard, "boss_arena_entered")
 	next = _next_bar()
 	mark = _audio.cue_log_total
 	game.boss.jump_to_phase(2)

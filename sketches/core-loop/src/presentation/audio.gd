@@ -347,6 +347,12 @@ const PILOT_QUOTE_BARS := 8
 const CALL_ROLL_MPS := 6.0
 const CALL_LEAD_S := 0.3
 const CALL_DUCK := 0.6
+# The beats after a drop in which no caller presses the band down.
+const DROP_BEATS := 16
+# Where the last written build leads up to, in the band's frames, and the pack it belongs to.
+const NO_DROP := -(1 << 40)
+var _build_drops_at := NO_DROP
+var _build_of := ""
 var _calling := ""
 var _streak_landed_ms := -100000
 var _summary_due := -1
@@ -1125,6 +1131,8 @@ func tend_fight_mix() -> void:
 var _fight_room := 0.0
 # The same for the small effects, which also step back on the open road while the ball's own weapon fires.
 var _rest_room := 0.0
+# 1 while the fight has a tune of its own.
+var _own_tune := 0.0
 var _shot_at := -100.0
 var _room_wanted := false
 # A test measures in one mix for as long as it likes: 1 holds that of a fight, 0 the one outside it, below 0 the game decides.
@@ -1143,7 +1151,9 @@ func tend_fight_room(state: String, delta: float) -> void:
 		return
 	var fight := _room_after(_fight_room, _room_wanted, rest, delta)
 	var small := _room_after(_rest_room, _room_wanted or (state == "roam" and clock - _shot_at <= float(rest["gun_s"])), rest, delta)
-	if fight != _fight_room or small != _rest_room:
+	var own := _room_after(_own_tune, state in MixRows.OWN_TUNE, rest, delta)
+	if fight != _fight_room or small != _rest_room or own != _own_tune:
+		_own_tune = own
 		_fight_room = fight
 		_rest_room = small
 		_open_fight_room()
@@ -1159,7 +1169,10 @@ func _open_fight_room() -> void:
 		var lows: AudioEffectFilter = MixRows.effect_of(MixRows.LANES[lane]["bus"], "AudioEffectLowShelfFilter")
 		lows.cutoff_hz = float(row["hz"])
 		lows.gain = MusicDsp.shelf_gain(float(row["db"]) * _fight_room)
-	music_dsp.set_gap(fight_mix().get("music_gap", {}), _fight_room)
+	var gap: Dictionary = fight_mix().get("music_gap", {})
+	if not gap.is_empty():
+		gap = gap.merged({"db": lerpf(float(gap["db"]), float(gap["own_db"]), _own_tune)}, true)
+	music_dsp.set_gap(gap, _fight_room)
 	var rest: Dictionary = fight_mix().get("rest", {})
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
 	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _rest_room + (blow_hush_db() if _hushed else 0.0))
@@ -2492,13 +2505,13 @@ func _band_bar() -> int:
 
 
 # Starts the loaded pack at at through begin(at, with_build). An opening or a harder phase arriving
-# plays the pack's written build once a fight attempt (never a retried attempt's opening), on the
+# plays the pack's written build once a fight attempt (a retried attempt's opening only in a boss arena), on the
 # playing band's next bar (band_bar) when it leads. A record put on is no fight attempt: its build
 # plays every time, at at. Returns {at, loop_at}: the frame the build really starts on (later than
 # asked when the band needs its join) and the frame the loop body starts on; {} when no build plays.
 func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictionary:
 	var build := ace.build_frames
-	if start == _START_OTHER or (start == _START_OPENING and _retry_attempt) or (start != _START_RECORD and _builds_played.has(_ace_from)):
+	if start == _START_OTHER or (start == _START_OPENING and _retry_attempt and not _in_boss_arena()) or (start != _START_RECORD and _builds_played.has(_ace_from)):
 		build = 0
 	if build <= 0:
 		begin.call(at, false)
@@ -2509,7 +2522,14 @@ func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictio
 			at = band_bar
 	begin.call(at, true)
 	var took := int(ace.pending.get("at", at))
+	expect_drop(took + build)
 	return {"at": took, "loop_at": took + build}
+
+
+# A written build of the band leads up to a drop on this frame.
+func expect_drop(at: int) -> void:
+	_build_drops_at = at
+	_build_of = _ace_from
 
 
 # A fight attempt starts: a stage entered or retried, a boss arena entered or retried.
@@ -3013,6 +3033,7 @@ func _ace_end(ramp := AceSequencer.STOP_RAMP) -> void:
 	engine.grid = null
 	_ace_flight = false
 	_handover_at = -1
+	_build_drops_at = NO_DROP
 	if ace != null and ace.mode != "off":
 		ace.stop(ramp)
 	_unmute_band()
@@ -3459,6 +3480,8 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		return false
 	if telegraph:
 		_focus()
+		if EventKinds.THREAT_ROWS.has(kind) and not _warns_far:
+			music_dsp.warn_gap()
 	if bus == "SFX":
 		_live_sfx += 1
 		_live_ranks[MixRows.rank_of(sound, telegraph)] += 1
@@ -3472,6 +3495,9 @@ const HEARD_NEAR_M := 10.0
 const HEARD_FAR_M := 45.0
 const HEARD_FAR_DB := -12.0
 const DANGER_FAR_DB := 4.0
+# An attack is warned of this much softer, and DANGER_FAR_DB more from afar, never less. It is what the engine's fade and
+# its dulling took from a sound at the ball, 9 m from the ordinary camera: a hard blow stays louder than any of them.
+const ATTACK_CAMERA_DB := 3.0
 const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
@@ -3597,14 +3623,18 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		use_pitch *= Harmony.ratio(live_key())
 	var dist_adj := 0.0
 	# Without rolloff a player still fades in a line from the camera to its `max_distance`, and dulls with its level. So a
-	# warning loses up to DANGER_FAR_DB by its distance from the ball, and that fade on top. One that keeps its level
-	# loses neither. All of them keep their side.
+	# danger loses up to DANGER_FAR_DB by its distance from the ball, and that fade on top. The warning of an attack has no
+	# such fade: 110 m away it was 13 dB softer, and lost in the band. One that keeps its level loses neither. All of
+	# them keep their side.
 	var keeps := MixRows.keeps_level(sound)
-	chosen.max_distance = 0.0 if keeps else SPATIAL_MAX_M
-	chosen.attenuation_filter_db = 0.0 if keeps else SPATIAL_DULL_DB
+	var unfaded := keeps or (is_danger and EventKinds.THREAT_ROWS.has(kind))
+	chosen.max_distance = 0.0 if unfaded else SPATIAL_MAX_M
+	chosen.attenuation_filter_db = 0.0 if unfaded else SPATIAL_DULL_DB
 	if is_danger:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 		dist_adj = _warning_distance_db(sound, at)
+		if unfaded and not keeps:
+			dist_adj -= ATTACK_CAMERA_DB
 	else:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		chosen.unit_size = SPATIAL_UNIT_M
@@ -3634,6 +3664,8 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		_log_gain(kind, sound, "duck", engine.clock, room)
 	if telegraph:
 		_focus()
+		if EventKinds.THREAT_ROWS.has(kind) and not _warns_far:
+			music_dsp.warn_gap()
 	if MixRows.MAKE_ROOM.has(sound):
 		_make_room(kind, sound)
 	_duck_for_sound(sound, priority)
@@ -3822,9 +3854,20 @@ func call_in(kind: String, speaker: String, text: String) -> float:
 	var seconds := float(at - engine.clock) / Harmony.RATE + SfxBank.say_seconds(speaker, text, step, rolling)
 	_gates["call_in"] = clock + seconds
 	_calling = id
-	_duck(CALL_DUCK, seconds)
+	var presses := _before_the_drop(seconds)
+	if presses > 0.0:
+		_duck(CALL_DUCK, presses)
 	_log_cue([kind, "babble", "call", at, 1.0])
 	return seconds
+
+
+# How long a caller may press the band down: to the end of the line, or to a beat before the drop that a written build
+# leads up to while its song plays. The drop's first bars belong to the band, and the voice goes on over them.
+func _before_the_drop(seconds: float) -> float:
+	var now := engine.clock
+	if _ace_from != _build_of or now >= _build_drops_at + DROP_BEATS * grid_unit(1) or now + int(seconds * Harmony.RATE) < _build_drops_at - grid_unit(1):
+		return seconds
+	return maxf(0.0, float(_build_drops_at - grid_unit(1) - now) / Harmony.RATE)
 
 
 func call_end() -> void:
@@ -4033,6 +4076,10 @@ func _warn_threat(node) -> void:
 	one["chief"] = Roster.is_warden_or_boss(_struck_by(threat))
 	if MixRows.COUNTDOWNS.has(row["sound"]):
 		one["lands"] = clock + LandingTimes.lands_in(threat)
+	# The mark of a blow alone knows where it lands and whether it still comes, so the last call goes by it, whoever
+	# has warned of the blow.
+	if has_pos and threat.has_method("seconds_until_hit"):
+		_warnings.expect(one)
 	var named := has_pos and _warnings.spoken_for(threat, at_pos, clock)
 	var attack_id := String(threat.get("attack_id")) if threat.get("attack_id") is String else ""
 	var warn_cue := EventKinds.attack_warn_cue(attack_id) if attack_id != "" else EventKinds.NONE
@@ -4138,7 +4185,10 @@ func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority:
 	voice = _warnings.open(sound, at, one, clock, under)
 	_order_warnings()
 	voice["db"] = _warning_level(voice)
-	if not play_at(kind, at, db + float(voice["db"]), pitch, "SFX", sound, priority):
+	_warns_far = MixRows.warning_far_db(float(voice["gap"]), sound) < float(MixRows.WARNING_FAR["db"]) * 0.5
+	var sounds := play_at(kind, at, db + float(voice["db"]), pitch, "SFX", sound, priority)
+	_warns_far = false
+	if not sounds:
 		_warnings.close(voice)
 		return {}
 	voice["handle"] = _last_spatial_handle.duplicate()
@@ -4163,15 +4213,42 @@ func _warning_level(voice: Dictionary) -> float:
 	var grown := 0.0
 	if float(voice["lands"]) > 0.0:
 		grown = MixRows.countdown_db(voice["sound"], clock - float(voice["started"]), float(voice["lands"]) - float(voice["started"]))
-	return grown + MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"], voice["chief"], _fight_room)
+	var place := MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"], voice["chief"], _fight_room)
+	var far := MixRows.warning_far_db(float(voice["gap"]), voice["sound"])
+	if voice["chief"]:
+		far = maxf(far, float(MixRows.WARNINGS["chief_back_db"]))
+	return grown + maxf(place, 0.0) + minf(minf(place, 0.0), far)
 
 
 func warning_voices() -> Array[Dictionary]:
 	return _warnings.voices()
 
 
+var _last_call_at := -100.0
+# Set while the warning of an attack that lands far off starts: the music makes no room for that one.
+var _warns_far := false
+
+
+# The last word before a blow: see MixRows.LAST_CALL.
+func _call_strikes() -> void:
+	if ctx == null or not is_instance_valid(ctx.player):
+		return
+	var ball: Node3D = ctx.player
+	if not ball.has_method("shown_position"):
+		return
+	var where: Vector3 = ball.call("shown_position")
+	var velocity: Vector3 = ball.call("planar_velocity")
+	for at in _warnings.strikes(clock, where, velocity):
+		if clock - _last_call_at < float(MixRows.LAST_CALL["apart_s"]):
+			continue
+		const KIND := "threat_projectile"
+		if play_at(KIND, at, 0.0, 1.0, "SFX", MixRows.LAST_CALL["sound"], int(EventKinds.THREAT_ROWS[KIND]["priority"])):
+			_last_call_at = clock
+
+
 func advance_warnings(delta: float) -> void:
 	_step_releases(delta)
+	_call_strikes()
 	if _warnings.voices().is_empty():
 		return
 	_order_warnings()

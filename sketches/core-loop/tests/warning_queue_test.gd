@@ -7,9 +7,11 @@ extends SceneTree
 # and it lasts until the last of its attacks has struck. An attack that is called off falls quiet with its mark.
 # A Warden's or a boss's attack near the ball is in full from its start however many small ones land before it, the small
 # one that lands first is in full beside it, and one far off waits no lower than 9 dB.
+const Audio := preload("res://src/presentation/audio.gd")
 const Game := preload("res://src/game.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const MusicDsp := preload("res://src/presentation/music_dsp.gd")
 const Queue := preload("res://src/presentation/warning_queue.gd")
 const T := preload("res://tests/support/t.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -33,6 +35,7 @@ class Mark extends Node3D:
 	var at := Vector3.ZERO
 	var left := 1.0
 	var warn_seconds := 1.0
+	var wide := 0.0
 	var struck := false
 	var struck_by := ""
 
@@ -41,6 +44,9 @@ class Mark extends Node3D:
 		at = where
 		left = seconds
 		add_to_group("threat")
+
+	func threat_reach() -> float:
+		return wide
 
 	func threat_kind() -> String:
 		return kind
@@ -91,6 +97,8 @@ func _process(_delta: float) -> bool:
 	_two_chiefs()
 	_chief_far_off()
 	_together()
+	_far_steps_back()
+	_last_call()
 	_hum_for_many()
 	_turns()
 	_called_off()
@@ -459,6 +467,100 @@ func _together() -> void:
 	left.free()
 
 
+# What lands far from the ball's way stands back though nothing else warns, and the music makes no room for it.
+func _far_steps_back() -> void:
+	var audio: Audio = _audio
+	var dsp: MusicDsp = audio.music_dsp
+	var levels := {}
+	var gaps := {}
+	for off: float in [8.0, 70.0]:
+		_fresh()
+		dsp.reset()
+		var mark := _mark("threat_instant", Vector3(off, 0.0, 0.0), 1.0)
+		audio.warn_threat_now(mark)
+		var voices: Array = audio.warning_voices()
+		levels[off] = float(voices.back()["db"])
+		dsp.set_gap(MixRows.FIGHT_MIXES["room"]["music_gap"], 1.0)
+		var at_rest: Array = dsp.snapshot()["gap_db"]
+		dsp.step_moments(0.1)
+		gaps[off] = float(dsp.snapshot()["gap_db"][0]) < float(at_rest[0]) - 1.0
+		mark.free()
+	var _ok1 := _t.near("an attack that lands close by warns in full", levels[8.0], 0.0, 0.01)
+	var _ok2 := _t.near("one that lands 70 m away is 12 dB further back", levels[70.0], MixRows.WARNING_FAR["db"], 0.01)
+	var _ok3 := _t.eq("the music makes room for the close one alone", [gaps[8.0], gaps[70.0]], [true, false])
+
+
+# The last word before a blow: once for each blow on the ball or beside it, just before it lands, for no other.
+func _last_call() -> void:
+	var audio: Audio = _audio
+	var call_id: String = MixRows.LAST_CALL["sound"]
+	var lead := float(MixRows.LAST_CALL["lead_s"])
+	var told := func(where: Vector3, off: bool) -> Array:
+		_fresh()
+		var mark := _mark("threat_instant", where, 1.0)
+		var began: float = audio.clock
+		audio.warn_threat_now(mark)
+		var at := []
+		for i in 66:
+			audio.clock += 1.0 / 60.0
+			if off and i == 20:
+				mark.free()
+			elif is_instance_valid(mark):
+				mark.struck = mark.seconds_until_hit(audio.clock - began) <= 0.0
+			var before := _starts().count(call_id)
+			audio.advance_warnings(1.0 / 60.0)
+			if _starts().count(call_id) > before:
+				at.append(1.0 - (audio.clock - began))
+		if is_instance_valid(mark):
+			mark.free()
+		return at
+	var near: Array = told.call(Vector3(1.0, 0.0, 0.0), false)
+	var _ok1 := _t.eq("a blow on the ball has one last call", near.size(), 1)
+	var _ok2 := _t.near("just before it lands", near[0] if near.size() == 1 else 0.0, lead, 0.02)
+	var _ok3 := _t.eq("one that lands 12 m off has none", told.call(Vector3(12.0, 0.0, 0.0), false), [])
+	var _ok4 := _t.eq("one that is called off has none", told.call(Vector3(1.0, 0.0, 0.0), true), [])
+	_fresh()
+	var marks := [_mark("threat_instant", Vector3(1.0, 0.0, 0.0), lead), _mark("threat_lane", Vector3(-1.0, 0.0, 0.0), lead + 0.05)]
+	for mark: Mark in marks:
+		audio.warn_threat_now(mark)
+	for i in 12:
+		audio.clock += 1.0 / 60.0
+		audio.advance_warnings(1.0 / 60.0)
+	var _ok5 := _t.eq("two that land together share one", _starts().count(call_id), 1)
+	for mark: Mark in marks:
+		mark.free()
+
+	# An engine sounds for a hit whose mark is out too, and stops before it. Its hit has one last call, and none once it
+	# is called off.
+	for off: bool in [false, true]:
+		_fresh()
+		var booked := _mark("threat_instant", Vector3(1.0, 0.0, 0.0), 1.5)
+		audio.warn_threat_now(booked)
+		audio.rev_start(7, _ball + Vector3(9.0, 0.0, 0.0), 1.3)
+		for i in 90:
+			audio.clock += 1.0 / 60.0
+			if off and i == 30:
+				audio.rev_stop(7)
+				booked.free()
+			audio.advance_warnings(1.0 / 60.0)
+		audio.rev_stop(7)
+		if is_instance_valid(booked):
+			booked.free()
+		var _ok6 := _t.check("a booked hit that %s" % ["is called off has no last call" if off else "has an engine has one last call"],
+			_starts().count(call_id) == (0 if off else 1), str(_starts()))
+	# A whistle that knows only the middle of a wide blow has spoken for its ring. The ring's edge calls all the same.
+	_fresh()
+	var _whistle := audio.attack_warning("sluice_valve_warning", _ball + Vector3(4.5, 0.0, 0.0), 1.0)
+	var ring := _mark("threat_instant", Vector3(4.5, 0.0, 0.0), 1.0)
+	ring.wide = 5.0
+	audio.warn_threat_now(ring)
+	for i in 66:
+		audio.clock += 1.0 / 60.0
+		audio.advance_warnings(1.0 / 60.0)
+	var _ok7 := _t.check("a wide blow with a whistle has one last call at its edge", _starts().count(call_id) == 1, str(_starts()))
+	ring.free()
+
+
 func _hum_for_many() -> void:
 	_fresh()
 	var lanes := [_mark("threat_lane", Vector3(8.0, 0.0, 0.0), 1.0), _mark("threat_lane", Vector3(9.0, 0.0, 6.0), 1.0)]
@@ -552,6 +654,6 @@ func _never_silent() -> void:
 			# What counts down to its hit has levels of its own, held by leave_spot_test.
 			if slot["playing"] and slot["sound"] == row["sound"] and not MixRows.COUNTDOWNS.has(row["sound"]):
 				var level: float = slot["base_db"] - _audio.SfxBank.trim_db(row["sound"])
-				_t.check("%s is never more than its distance and one step down" % kind, level >= FULL + BACK - 4.0 - 0.01, "%.1f dB" % level)
+				_t.check("%s is never more than its distance and one step down" % kind, level >= FULL + BACK - 4.0 - _audio.ATTACK_CAMERA_DB - 0.01, "%.1f dB" % level)
 		for mark in marks:
 			mark.free()
