@@ -43,6 +43,10 @@ const QUICK_MS = 17_000;
 const QUICK_FIRST = 9;
 export const MAX_TRIES = 20 + QUICK_FIRST;
 export const MAX_TOTAL_MS = 300_000;
+// quirk: GitHub's job has 45 minutes, its tests come first, and a job that runs over is cancelled without a word.
+export const MAX_STEP_MS = 25 * 60_000;
+// quirk: kept aside for the planted faults, or a check that is red for a name alone would pass because the time was gone.
+export const PLANTS_MS = 5 * 60_000;
 const TIMINGS = "scripts/sketch-fast.timings.json";
 
 export const isGameTest = (file) => /^sketches\/core-loop\/tests\/[^/]+_test\.gd$/.test(file);
@@ -179,7 +183,14 @@ export function planProof(
   // quirk: one that notices is enough, and a batch names dozens in no order, some of them nine minutes long and played twice.
   // quirk: so a few quick ones go first: few enough that the time for the next one is still there when none notices.
   const quickOnes = named.filter((name) => ms(name) <= QUICK_MS).slice(0, QUICK_FIRST);
-  return { state: "own", code, bare, why, tries: [...new Set([...quickOnes, ...named, ...tries])] };
+  return {
+    state: "own",
+    code,
+    bare,
+    why,
+    quick: quickOnes,
+    tries: [...new Set([...quickOnes, ...named, ...tries])],
+  };
 }
 
 const few = (files) => {
@@ -258,11 +269,20 @@ function changedFiles(root, base) {
   }));
 }
 
-export async function prove(tries, { runOne, takeOutChange, log, limitMs = MAX_TOTAL_MS }) {
+// quirk: one play never lasts past the end of the step.
+export const playMs = (ownMs, until, now = Date.now()) =>
+  Math.max(1000, Math.min(ownMs, until - now));
+
+export async function prove(
+  tries,
+  { runOne, takeOutChange, log, quick = [], limitMs = MAX_TOTAL_MS, isLate = () => false },
+) {
   const seen = [];
   let spent = 0;
+  let spentQuick = 0;
   for (const name of tries.slice(0, MAX_TRIES)) {
-    if (spent > limitMs) break;
+    // quirk: the quick ones have time of their own, or they would take the turn of a slow one that notices.
+    if (spent - spentQuick > limitMs || isLate()) break;
     const putBack = takeOutChange();
     let without;
     try {
@@ -271,6 +291,7 @@ export async function prove(tries, { runOne, takeOutChange, log, limitMs = MAX_T
       putBack();
     }
     spent += without.ms;
+    if (quick.includes(name)) spentQuick += without.ms;
     const verdict = judgeRun(without);
     const red = without.checks?.length ? `: ${without.checks.slice(0, 2).join("; ")}` : "";
     if (verdict === "green" || verdict === "slow") {
@@ -282,8 +303,13 @@ export async function prove(tries, { runOne, takeOutChange, log, limitMs = MAX_T
     }
     const withIt = await runOne(name);
     spent += withIt.ms;
+    if (quick.includes(name)) spentQuick += withIt.ms;
     if (!withIt.ok) {
-      log(`  ${name} is red with the change too, so it proves nothing`);
+      log(
+        withIt.timedOut
+          ? `  ${name} ran out of time with the change, so it proves nothing`
+          : `  ${name} is red with the change too, so it proves nothing`,
+      );
       seen.push({ name, proven: false });
       continue;
     }
@@ -389,6 +415,7 @@ async function proveCode(values, { root, base, files, commits }) {
   const { pullTimeoutMs, runGodot } = tries.some(isGameTest)
     ? await import("./sketch-fast.mjs")
     : {};
+  let until = Date.now() + MAX_STEP_MS - PLANTS_MS;
   const runOne = (name) => {
     if (name === "sketch:lint")
       return runNode(
@@ -398,13 +425,20 @@ async function proveCode(values, { root, base, files, commits }) {
       );
     if (!isGameTest(name)) return runNode(root, ["--test", "--test-reporter=tap", name], 60_000);
     const source = readFileSync(path.join(root, name), "utf8");
-    return runGodot(path.join(root, SKETCH), name.slice(SKETCH.length + 1), pullTimeoutMs(source));
+    return runGodot(
+      path.join(root, SKETCH),
+      name.slice(SKETCH.length + 1),
+      playMs(pullTimeoutMs(source), until),
+    );
   };
   const { isProven, isWeak, seen, spent } = await prove(tries, {
     runOne,
     takeOutChange: () => (putBack = takeOut(root, base, plan.code)),
     log: console.log,
+    quick: plan.quick,
+    isLate: () => Date.now() > until,
   });
+  until += PLANTS_MS;
   const seconds = Math.round(spent / 1000);
   if (isProven) {
     const { name } = seen.find((row) => row.proven);
@@ -433,7 +467,7 @@ async function proveCode(values, { root, base, files, commits }) {
           return (putBack = () => writeFileSync(whole, text));
         },
         log: console.log,
-        limitMs: MAX_TOTAL_MS - spent,
+        limitMs: until - Date.now(),
       })
     : "none";
   if (answer === "red") {

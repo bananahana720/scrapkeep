@@ -721,6 +721,7 @@ export function plan({
   bots: knownBots = () => false,
   allowBots = false,
   tooLong = () => false,
+  apart = () => false,
 }) {
   const bots = (row) =>
     row.required !== true &&
@@ -734,8 +735,12 @@ export function plan({
   const longRows = rows.filter(
     (row) => !bots(row) && !row.required && row.why !== "changed" && tooLong(row.test),
   );
+  // quirk: a changed test is never left out; one that outlasts this run is handed to a machine of its own.
+  const aloneRows = rows.filter(
+    (row) => !bots(row) && !row.required && row.why === "changed" && apart(row.test),
+  );
   const runnable = rows
-    .filter((row) => !bots(row) && !longRows.includes(row))
+    .filter((row) => !bots(row) && !longRows.includes(row) && !aloneRows.includes(row))
     .sort(
       (a, b) =>
         priorityRank(a) - priorityRank(b) ||
@@ -767,6 +772,7 @@ export function plan({
     parallel: kept.filter((row) => !solo(row.test)).sort(parallelOrder),
     solo: kept.filter((row) => solo(row.test)).sort(soloOrder),
     deferred,
+    alone: aloneRows.map((row) => row.test).sort(),
     bots: botRows.map((row) => row.test).sort(),
     estimateMs: Math.round(spent),
   };
@@ -2650,7 +2656,11 @@ async function runMain(registerCleanup) {
     writeJsonAtomic(file, receipt);
     log(`receipt ${file}`);
     if (options.owe)
-      writeJsonAtomic(path.resolve(options.owe), { head: headSha, tests: receipt.owed ?? [] });
+      writeJsonAtomic(path.resolve(options.owe), {
+        head: headSha,
+        tests: receipt.owed ?? [],
+        alone: receipt.owed_alone ?? [],
+      });
     const onlyUnjudged = !receipt.ok && receipt.stages.every((row) => row.ok || row.no_verdict);
     log(
       `sketch:fast ${onlyUnjudged ? "NO VERDICT" : receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.`,
@@ -2889,6 +2899,9 @@ async function runMain(registerCleanup) {
       solo: (test) => isSolo(sourceOf(sketchDir, test)),
       bots: (test) => isBot(sourceOf(sketchDir, test)),
       tooLong,
+      apart: (test) =>
+        options.owe !== null &&
+        outlastsPull(sourceOf(sketchDir, test), timings[test], PULL_LIMIT_MS),
     });
     const shares = shareFiles(known.rows.map(({ test, text }) => [test, text]));
     const all = guardedButUnplayed({
@@ -2899,8 +2912,12 @@ async function runMain(registerCleanup) {
         !isBot(sourceOf(sketchDir, test)) &&
         (shares.has(test) || timings[test] > FIT_MAX_MS || tooLong(test)),
     });
-    const { index: part, total } = options.shard ?? { index: 1, total: 1 };
-    receipt.owed = all.filter((_, at) => at % total === part - 1);
+    // quirk: every shard sees the same list here, and the workflow gives each of these tests a machine of its own.
+    receipt.owed_alone = [...new Set([...lanePlan.alone, ...all])];
+    if (lanePlan.alone.length)
+      log(
+        `they changed and are too long for this run, so each gets its own: ${lanePlan.alone.join(", ")}`,
+      );
     if (all.length)
       log(
         `they guard what changed and are not in this run, so each is owed one to its end: ${all.join(", ")}`,
@@ -3527,8 +3544,13 @@ async function runMain(registerCleanup) {
       xpasses: receipt.ledger_xpasses,
     });
   }
-  if (!namedMode && results.some(({ test }) => newTests.has(test))) {
-    const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test), options);
+  // quirk: a new test that is played elsewhere for its length has to say why it is slow as well.
+  const judged = [
+    ...results,
+    ...(lanePlan.alone ?? []).map((test) => ({ test, ok: true, ms: PULL_LIMIT_MS })),
+  ];
+  if (!namedMode && judged.some(({ test }) => newTests.has(test))) {
+    const slow = slowNewTests(judged, newTests, (test) => sourceOf(sketchDir, test), options);
     const { ok, note } = slowTestsVerdict(slow, options);
     stage("new tests are quick", ok, { note });
   }

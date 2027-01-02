@@ -549,7 +549,7 @@ func _break_frame() -> void:
 		mod.on_ball(at, Vector3(15.0, 0.0, 0.0), 5, DT)
 		mod._process(DT)
 		if T.plant_active("--plant-slow-break"):
-			OS.delay_usec(400)
+			OS.delay_usec(400)  # waits: the planted slow break has to cost 0.4 ms
 		var ms := float(Time.get_ticks_usec() - start) / 1000.0
 		if mod.state_of(id) == "shattered":
 			broke += 1

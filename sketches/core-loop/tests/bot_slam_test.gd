@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: tools/bot_slam.gd step _dry _crowd_at _at_warden
+# guards: tools/bot_driver.gd air_is_taken
 # smoke: fixed-fps=90 timeout=120s
 
 # Rule: the test robots slam in an ordinary fight (tools/bot_slam.gd). The robot drives the real ball over the flat yard
