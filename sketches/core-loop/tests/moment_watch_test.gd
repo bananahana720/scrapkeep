@@ -45,10 +45,14 @@ class Player extends RefCounted:
 class Flow extends RefCounted:
 	var boss := false
 	var warden: Node3D
-	var going := false
+	var launching := false
+	var carried := false
 
 	func leaving() -> bool:
-		return going
+		return launching or carried
+
+	func ride_carrying() -> bool:
+		return carried
 
 	func engaged() -> bool:
 		return true
@@ -117,6 +121,9 @@ class Drawer extends RefCounted:
 
 	func tell_on_the_way(speaker: String, words: String) -> void:
 		say_line(speaker, words)
+
+	func end_of_the_way() -> void:
+		up = 0.0
 
 	func still_up(words: String) -> bool:
 		return up > 0.0 and not lines.is_empty() and lines.back() == words
@@ -300,26 +307,33 @@ func _farewells() -> void:
 	_t.eq("a fallen boss's last word is heard in the next park", rig[2].lines, ["bye"])
 
 
-# Each way to the next park that begins brings one line of the pilot's story.
+# Each ride the water gives brings one line of the pilot's story, which goes down with the ride.
 func _rides() -> void:
 	var rig := _game(_profile("ride"))
 	_settle(rig)
-	for stage: int in [1, 4]:
-		rig[0].ctx.run.stage = stage
-		@warning_ignore("unsafe_method_access")
-		rig[0].events.stage_entered.emit(stage, false)
-		_settle(rig)
-		rig[0].flow.going = true
-		_play(rig, 30.0, 0.1)
-		@warning_ignore("return_value_discarded")
-		_t.eq("a ride from stage %d brings one line of the story" % stage, rig[2].lines, ["own_story"])
-		# The act may turn while still on the way; that is no new ride.
-		rig[0].ctx.run.stage = 7
-		_play(rig, 30.0, 0.1)
-		@warning_ignore("return_value_discarded")
-		_t.eq("and no second one before the ride from stage %d ends" % stage, rig[2].lines, ["own_story"])
-		rig[0].flow.going = false
-		_play(rig, 1.0, 0.1)
+	rig[0].flow.launching = true
+	_play(rig, 10.0, 0.1)
+	@warning_ignore("return_value_discarded")
+	_t.eq("a launch brings no line of the story", rig[2].lines, [])
+	rig[0].flow.launching = false
+	_play(rig, 1.0, 0.1)
+	rig[0].flow.carried = true
+	_play(rig, 0.2, 0.1)
+	rig[0].flow.carried = false
+	_play(rig, 0.1, 0.1)
+	@warning_ignore("return_value_discarded")
+	_t.check("the end of the ride takes the line down", rig[2].lines == ["own_story"] and rig[2].up == 0.0, str(rig[2].up))
+	var heard: Dictionary = rig[1].director.heard
+	@warning_ignore("return_value_discarded")
+	_t.check("a line whose ride ended before it could be read is unsaid",
+		not heard.keys().any(func(id: String) -> bool: return id.begins_with("own.")), str(heard.keys()))
+	var said: Array = rig[2].lines
+	said.clear()
+	_play(rig, 60.0, 0.1)
+	rig[0].flow.carried = true
+	_play(rig, 30.0, 0.1)
+	@warning_ignore("return_value_discarded")
+	_t.eq("and one comes on the next ride, once", rig[2].lines, ["own_story"])
 
 
 # A fast ball is on a Warden's ground in short visits, and a retry gives the Warden a new body.

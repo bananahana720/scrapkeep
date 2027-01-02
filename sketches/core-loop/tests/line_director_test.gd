@@ -1085,7 +1085,7 @@ func _changed_for_good() -> void:
 
 # A pilot's story is told on the way to the next park, and nowhere else.
 func _on_the_ride() -> void:
-	var rows := [_row("story", "own_story", "sable"), _row("more", "own_story", "sable")]
+	var rows := [_row("story", "own_story", "sable"), _row("more", "own_story", "sable"), _row("last", "own_story", "sable")]
 	var ride := _scene({"leaving": true, "free_ride": true, "fighting": true, "aloft": true})
 	var director := _director(rows)
 	director.spoke()
@@ -1097,25 +1097,29 @@ func _on_the_ride() -> void:
 	_t.eq("on a ride it is said right after a line, in a fight and aloft", said.size(), 1)
 	director.notice("own_story")
 	@warning_ignore("return_value_discarded")
-	_t.eq("one step of the story an act", _play(director, 3.0, ride), [])
+	_t.eq("a second ride of the act brings a second step", _play(director, 3.0, ride).size(), 1)
+	director.notice("own_story")
+	@warning_ignore("return_value_discarded")
+	_t.eq("and no third", _play(director, 3.0, ride), [])
 
 	director = _director(rows)
 	director.notice("own_story")
 	@warning_ignore("return_value_discarded")
 	_t.eq("off a ride the story is never said", _play(director, 60.0), [])
 
-	director = _director([rows[0]])
+	director = _director(rows.slice(0, 2))
 	director.notice("own_story")
-	@warning_ignore("return_value_discarded")
-	_play(director, 0.1, ride)
+	var first := _play(director, 0.1, ride)
+	director.notice("own_story")
+	var second := _play(director, 0.1, ride)
 	director.cut()
 	@warning_ignore("return_value_discarded")
-	_t.check("a story cut off unread is unsaid", not director.heard.has("story"))
+	_t.check("a story cut off unread is unsaid", director.heard.has(first[0]) and not director.heard.has(second[0]))
 	@warning_ignore("return_value_discarded")
 	_t.eq("and does not come back in a quiet moment", _play(director, 120.0), [])
 	director.notice("own_story")
 	@warning_ignore("return_value_discarded")
-	_t.eq("it comes on the next ride of the same act", _play(director, 0.1, ride), ["story"])
+	_t.eq("it comes on the next ride of the same act", _play(director, 0.1, ride), second)
 
 	director = _director([rows[0], _row("pair", "pair_setup", "sable")])
 	director.notice("pair_setup")
