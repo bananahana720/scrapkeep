@@ -1201,7 +1201,7 @@
     "sketches/core-loop/src/boss/waking.gd": 9,
     "sketches/core-loop/src/build/accretion.gd": 2,
     "sketches/core-loop/src/build/build_sheet.gd": 4,
-    "sketches/core-loop/src/build/build.gd": 64,
+    "sketches/core-loop/src/build/build.gd": 62,
     "sketches/core-loop/src/build/called_shot.gd": 3,
     "sketches/core-loop/src/build/consumables.gd": 20,
     "sketches/core-loop/src/build/element_field.gd": 14,

@@ -1,5 +1,6 @@
 extends Node
 
+const Tuning := preload("res://src/movement/tuning.gd")
 const Companion := preload("res://src/core/companion.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
@@ -970,7 +971,8 @@ func shell_air_factor() -> float:
 # The cards of these upgrades name the sharper steering in every world (world_one_cards.gd), so it stays in every world.
 func _card_steers(upgrade: String) -> bool:
 	var tree = ctx.player.tree if ctx != null and ctx.player != null else null
-	return tree != null and ctx.tuning.world_one() and upgrade in tree.picks
+	var tuning: Tuning = ctx.tuning if ctx != null else null
+	return tree != null and tuning.world_one() and upgrade in tree.picks
 
 
 func _second_wind_r6() -> bool:

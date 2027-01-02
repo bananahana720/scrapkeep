@@ -1,5 +1,7 @@
 extends SceneTree
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
+
 # guards: src/build/build.gd shell_air_factor _card_steers
 
 # An upgrade does in every world what its card says: the sharper air steering of Face Runner, Smoke Trail and Second Wind
@@ -36,6 +38,7 @@ func _run() -> void:
 	_no_effect_asks_the_tree()
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
@@ -83,7 +86,6 @@ func _factor(pilot: String, picks: Array, condition: String, first_world: bool, 
 	kit.gliding = false
 	kit.sprinting = false
 	build.recompute()
-	build._shell_window = 0.0
 	match condition:
 		"vault":
 			_game.events.vault_kicked.emit(_game.player.ball_position(), 20.0)
@@ -94,7 +96,6 @@ func _factor(pilot: String, picks: Array, condition: String, first_world: bool, 
 	var factor: float = build.shell_air_factor()
 	kit.gliding = false
 	kit.sprinting = false
-	build._shell_window = 0.0
 	return factor
 
 
