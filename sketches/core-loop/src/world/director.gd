@@ -850,7 +850,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	if quiet:
 		rhythm.rest_here()
 	# While groups of it are still to come a horde is not left behind, however fast the ball rolls on.
-	var more := _to_come >= HORDE_PACK.x and horde_strikes()
+	var more := to_come() >= HORDE_PACK.x and horde_strikes()
 	if _pack_fights or strike_near or light_near or more or not arrivals.is_empty():
 		rhythm.clear_s = 0.0
 	elif not _rhythm_held():
@@ -901,6 +901,11 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	_to_come = HORDE_COUNT - (arrivals.size() - before)
 	if groups > 0:
 		rhythm.left_over(groups, groups == asked)
+
+
+# How many machines of the called horde have not been sent yet.
+func to_come() -> int:
+	return _to_come
 
 
 # One more group of the horde that is on, ahead of the ball, unless the park is full.

@@ -487,7 +487,7 @@ func _drive(far: float, what := "", from_s := 0.0, to_s := 0.0, hard := false, h
 		var due := director.advance(1.0 / 60.0, 0)
 		var phase := director.rhythm.phase
 		if is_inf(out.rest):
-			out.to_come = director.get("_to_come")
+			out.to_come = director.to_come()
 			if not director.arrivals.is_empty() or not due.is_empty() or director.strike_near or director.light_near:
 				out.last_near = t
 			if phase == Rhythm.Phase.REST:
@@ -527,9 +527,10 @@ func _road() -> void:
 	for what: String in ["strike", "light"]:
 		var held := _drive(70.0, what, 0.0, 38.0)
 		told = _t.check("%s: holds the fade, and the rest counts from its end" % what, held.rest >= 38.0 and absf(held.build - held.last_near - Rhythm.REST_S.x) <= 0.1, "rest at %.1f s, quiet %.1f s" % [held.rest, held.build - held.last_near])
-	# 30 s of another's rule, begun when the waves are in, are no part of the rest.
+	# 30 s of another's rule, begun when the whole horde is in, are no part of the rest.
+	var all_in: float = left.last_near + 1.0
 	for what: String in ["crew", "gate"]:
-		var held := _drive(70.0, what, 31.0, 61.0)
+		var held := _drive(70.0, what, all_in, all_in + 30.0)
 		told = _t.near("%s: time held is no rest" % what, held.build - held.last_near - 30.0, Rhythm.REST_S.x, 0.2)
 	var hurt := _drive(70.0, "", 0.0, 0.0, false, true)
 	told = _t.check("a badly hurt ball that left its horde does not wait the longest fade", hurt.rest <= 15.0 and hurt.build - hurt.rest >= 1.0, "rest after %.1f s, then %.1f s of it" % [hurt.rest, hurt.build - hurt.rest])

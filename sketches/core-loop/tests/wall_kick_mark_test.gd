@@ -1,5 +1,6 @@
 extends SceneTree
 
+# PLANT --plant-early -> [no arrow in the air before the push]
 # A push off a wall answers with the ball's own arrow (player_ball.gd show_kick): in the pilot's colour, from outside
 # the ball and its tools along the flight, soon gone, and no ring stays behind. It is the same for the three pilots
 # who can push and for both ways to do it: Space beside a wall in the air, and Space on a wall the ball holds on to. The
