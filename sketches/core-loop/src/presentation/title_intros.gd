@@ -16,7 +16,7 @@ const ROWS := [
 	{"id": "sable", "kind": "pilot", "pilot": "pylon_engineer", "world": 1, "theme": "A",
 		"portrait": {"yaw": -0.55, "cant": -0.15, "print": "res://assets/ui/rivet_dawn.svg"},
 		"card": ["SABLE", "Fox, pylon engineer", "Top speed", "yes", "Brakes", "rumoured", "Leaves", "faster than she arrived"],
-		"lines": ["Spillway Works. Dawn. Shift bell still stuck.", "This is the sad part.", "Moss packed a spare."],
+		"lines": ["Spillway Works. Dawn. The gate's not open yet.", "This is the sad part.", "Moss packed a spare."],
 		"sfx": ["VRRRM", "FWOOSH", "KLANG"], "cameo": "brindle", "inset": "Someone out there remembers her. (Later.)",
 		"postcard": {
 			"at": Vector3(0.0, 0.0, -950.0),
@@ -49,7 +49,7 @@ const ROWS := [
 	{"id": "kest", "kind": "pilot", "pilot": "demolitions_caster", "world": 2, "theme": "A",
 		"portrait": {"yaw": -0.39, "cant": -0.16},
 		"card": ["KEST", "Kestrel, demolitions caster", "Measures", "every load", "Commits", "eventually", "Then", "BOOM"],
-		"lines": ["The Dig. Somewhere under it, knocking.", "She was about to decide. It went off.", "Moss packed a longer fuse."],
+		"lines": ["The Dig. Somewhere under it, knocking.", "Ready since breakfast. She'd like one more look.", "Moss packed a longer fuse."],
 		"sfx": ["FSSSS", "WHUMP", "BOOM"]},
 	{"id": "waking", "kind": "boss", "boss": "waking", "world": 2, "theme": "B",
 		"card": ["THE WAKING", "Ancient, under the Dig", "Asleep", "no longer", "Knocks", "twice", "Mood", "woken"],

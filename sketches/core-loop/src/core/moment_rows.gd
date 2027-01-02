@@ -97,7 +97,7 @@ const ROWS := {
 	"quiet_long": {"rank": 10, "wait": 2.0, "quiet": true},
 }
 
-# Machines and neighbours that have words, and the name a caption gives each. The game
+# Machines and neighbours that have words, and the name each has in the record of what was said. The game
 # makes their voices (sfx_bank.gd). A moment names the one it is about with "by".
 const VOICES := {
 	"fleet_chaser": "Chaser", "fleet_lobber": "Lobber", "fleet_hooker": "Hooker",
