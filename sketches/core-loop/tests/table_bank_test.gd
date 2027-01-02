@@ -308,8 +308,6 @@ func _hanging(table: ParkTable) -> Array:
 	return table.shots().filter(func(s: ParkTable.Shot) -> bool: return s.cog != null and s.cog.visible).map(func(s: ParkTable.Shot) -> String: return s.id)
 
 
-# Cogs taken, cogs lying and cogs still to come out: the field lets only so many fall in one step.
-
 # The colour of the plate behind the cog of a shot.
 func _rim_of(shot: ParkTable.Shot) -> Color:
 	return ((shot.cog.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
@@ -364,7 +362,7 @@ func _heard(audio: Node, kind: String) -> Dictionary:
 	return rows.back() if not rows.is_empty() else {}
 
 
-# Cogs taken and cogs lying.
+# Cogs taken, cogs lying and cogs still to come out: the field lets only so many fall in one step.
 func _cogs_had() -> int:
 	var field: Object = g.ctx.build.get(&"scrap")
 	var lying: Dictionary = field.get(&"_cogs")
