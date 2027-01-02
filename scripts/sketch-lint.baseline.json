@@ -4365,7 +4365,7 @@
     "sketches/core-loop/src/ui/ui_tokens.gd": 1,
     "sketches/core-loop/src/ui/volume_row.gd": 1,
     "sketches/core-loop/src/ui/wordmark.gd": 7,
-    "sketches/core-loop/src/ui/work_orders_page.gd": 11,
+    "sketches/core-loop/src/ui/work_orders_page.gd": 6,
     "sketches/core-loop/src/world/activities.gd": 1,
     "sketches/core-loop/src/world/ambush_altar.gd": 3,
     "sketches/core-loop/src/world/arrival_gates.gd": 1,
