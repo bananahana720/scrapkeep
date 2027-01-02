@@ -696,11 +696,11 @@ export function switchMarkdown(samples) {
   const clear = named.filter(({ saved }) => enough && saved[0] > slack);
   const scripts = Object.keys(samples[0].outside_steps.scripts_ms)
     .map((name) => {
-      const ms = samples.map(({ outside_steps: outside }) => outside.scripts_ms[name] ?? 0);
-      return { name, ms: median(ms.sort((a, b) => a - b)) };
+      const taken = samples.map(({ outside_steps: outside }) => outside.scripts_ms[name] ?? 0);
+      return { name, each: median(taken.sort((a, b) => a - b)) };
     })
-    .sort((a, b) => b.ms - a.ms);
-  const sum = scripts.reduce((total, { ms }) => total + ms, 0);
+    .sort((a, b) => b.each - a.each);
+  const sum = scripts.reduce((before, { each }) => before + each, 0);
   const TOP = 15;
   return [
     "",
@@ -719,7 +719,7 @@ export function switchMarkdown(samples) {
     "",
     "| Script | ms a picture |",
     "|---|---:|",
-    ...scripts.slice(0, TOP).map(({ name, ms }) => `| ${name} | ${ms.toFixed(2)} |`),
+    ...scripts.slice(0, TOP).map(({ name, each }) => `| ${name} | ${each.toFixed(2)} |`),
   ];
 }
 
