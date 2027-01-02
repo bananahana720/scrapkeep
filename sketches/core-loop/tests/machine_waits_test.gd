@@ -50,6 +50,12 @@ class Crew extends CharacterBody3D:
 	func state_name() -> String:
 		return ""
 
+	func on_its_feet() -> bool:
+		return is_on_floor()
+
+	func pose_ticks() -> int:
+		return 1
+
 
 var _t := T.new("machine_waits_test")
 

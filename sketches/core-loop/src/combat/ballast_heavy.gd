@@ -202,7 +202,7 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 
 
 func _watch_footing() -> void:
-	if is_on_floor() and _knocked_speed() < 1.0:
+	if _on_its_feet() and _knocked_speed() < 1.0:
 		perch_y = global_position.y
 		perch_at = global_position
 	elif perch_y != INF and global_position.y < perch_y - RING_DROP:
@@ -302,7 +302,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
-	if not is_on_floor():
+	if not _on_its_feet():
 		return false
 	if next_attack == "counter_tug" and not beached:
 		return to_ball.length() <= TUG_LENGTH

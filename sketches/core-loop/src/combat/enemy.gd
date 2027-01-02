@@ -10,6 +10,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const _TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const _AttackBudget := preload("res://src/combat/attack_budget.gd")
+const _LandingBook := preload("res://src/combat/landing_book.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const _Chase := preload("res://src/movement/chase_camera.gd")
 const Contact := preload("res://src/movement/contact.gd")
@@ -63,6 +64,14 @@ const SOA_FLAG_HAS_MOVE_IDX := 1 << 24
 const SOA_FLAG_CUSTOM_MID := 1 << 25
 const SOA_FLAG_HOVER_FAR := 1 << 26
 const ARRIVAL_RAY_INTERVAL_TICKS := 6
+# At most so much time counts between two looks, as one far off goes without a step for that long.
+const ARRIVAL_STEP_S := 0.3
+const STAND_LOOK_TICKS := 6
+# From so far from the ball on, a pose lasts so long in a crowd.
+const POSE_M := 12.0
+const POSE_S := 0.0223
+const POSE_FAR_M := 30.0
+const POSE_FAR_S := 0.0334
 const OUTLINE_CULL_DIST_M := 70.0
 
 const GRAVITY := 26.0
@@ -182,6 +191,8 @@ const OFF_THE_GROUND := [
 	"res://src/combat/swarm_remnant.gd", "res://src/combat/winch_drone.gd",
 ]
 static var _attack_serial := 0
+# More machines stand here than crowd_pace.gd counts as a few. Told by combat.gd with every step.
+static var crowded := false
 static var _variables_by_script := {}
 static var _facts_row_cache := {}
 static var _crack_mat: StandardMaterial3D = null
@@ -433,6 +444,7 @@ var _work: CampWork
 var _turns_back := false
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
+var _arrival_tick := 0.0
 var _arrival_was_visible := false
 var _unseen_s := 0.0
 var _called_left := -1.0
@@ -969,6 +981,7 @@ func _arrival_calm() -> bool:
 
 func _init_arrival_gate() -> void:
 	_arrival_seen_s = 0.0
+	_arrival_tick = _LandingBook.now()
 	_arrival_was_visible = false
 	_unseen_s = 0.0
 	_called_left = -1.0
@@ -983,9 +996,14 @@ func _init_arrival_gate() -> void:
 	set_meta("arrival_state", "entering")
 
 
-func _step_arrival(dt: float) -> void:
+# Its clock is its own, whoever asks: one that changes rank between two looks loses none of its time. It stands still
+# while the game is paused, and runs slowly in slow motion.
+func _step_arrival() -> void:
 	if _arrival_ready or _dead:
 		return
+	var now := _LandingBook.now()
+	var dt := clampf(_LandingBook.seconds(now - _arrival_tick), 0.0, ARRIVAL_STEP_S)
+	_arrival_tick = now
 	if kind in ["warden", "vault"] or _arrival_calm():
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
@@ -1005,12 +1023,24 @@ func _step_arrival(dt: float) -> void:
 	set_meta("arrival_state", "entering")
 
 
+# In the crowd's rank a decision spans many steps. One that is still on its way in is asked here between them, as often as
+# a near one looks.
+func watch_arrival(tick: int) -> void:
+	if (tick + _unit_serial) % ARRIVAL_RAY_INTERVAL_TICKS == 0:
+		_step_arrival()
+
+
+func is_arriving() -> bool:
+	return not _arrival_ready and not _dead
+
+
 # True once the player has heard this one, from its side, and had time to turn.
 func _heard(dt: float) -> bool:
 	if _called_left >= 0.0:
 		_called_left -= dt
 		return _called_left < 0.0
-	if _arrival_was_visible or not _in_play() or not is_instance_valid(target) or global_position.distance_to(_ball()) > CALL_NEAR_M:
+	# One that still comes out of iron counts too: it may not strike yet, and it can be heard.
+	if _arrival_was_visible or not _blows_live() or not is_instance_valid(target) or global_position.distance_to(_ball()) > CALL_NEAR_M:
 		return false
 	_unseen_s += dt
 	if _unseen_s < CALL_AFTER_S:
@@ -2027,7 +2057,11 @@ func in_play() -> bool:
 
 # Nothing begins to fight out of the iron it stands in.
 func _in_play() -> bool:
-	return not iron_exit.waits and (not live.is_valid() or live.call())
+	return not iron_exit.waits and _blows_live()
+
+
+func _blows_live() -> bool:
+	return not live.is_valid() or live.call()
 
 
 func _ball() -> Vector3:
@@ -2327,7 +2361,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		return
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
-	var stationary_on_floor := not _fresh_near and not iron_exit.inside and _lod_horde_active and horizontal == Vector3.ZERO and _knock.length_squared() < 0.0025 and velocity.y <= 0.0 and is_on_floor()
+	var stationary_on_floor := not _fresh_near and not iron_exit.inside and (_lod_horde_active or _stands_in_crowd()) and horizontal == Vector3.ZERO and _knock.length_squared() < 0.0025 and velocity.y <= 0.0 and is_on_floor()
 	if stationary_on_floor:
 		_knock = Vector3.ZERO
 		return
@@ -2348,6 +2382,11 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	if _rings_out(grounded):
 		return
 	_rescue()
+
+
+# In a crowd one that stands still asks for its floor only now and then. On a floor that moves it rides with every step.
+func _stands_in_crowd() -> bool:
+	return crowded and (Engine.get_physics_frames() + _unit_serial) % STAND_LOOK_TICKS != 0 and get_platform_velocity() == Vector3.ZERO
 
 
 # Only the near tier sweeps a collision shape. Overriding the sweep
@@ -2381,6 +2420,9 @@ func _settle_in_iron(from: Vector3, before: Vector3) -> void:
 	var ball := _reaction_ball() if is_instance_valid(target) else Vector3.INF
 	iron_exit.settle(self, from, before.length(), ball, _fresh_near)
 	_fresh_near = false
+	# What it began among the outer ranks it ends: a warning that stood still until it is out would strike late.
+	if iron_exit.waits and is_telegraphing():
+		iron_exit.waits = false
 	if iron_exit.inside != was_inside:
 		soa_dirty = true
 
@@ -2394,6 +2436,20 @@ func _footing_normal() -> Vector3:
 # The outer ranks are moved without a sweep, so is_on_floor() still tells what the last sweep found, or nothing at all.
 func _on_its_feet() -> bool:
 	return is_on_floor() if lod_tier == LodTier.NEAR else is_zero_approx(velocity.y) and not _falls
+
+
+func on_its_feet() -> bool:
+	return _on_its_feet()
+
+
+# How many steps one pose of its body may last. Only in a crowd more than one, and never in an attack, near the ball or
+# in the air: one that falls is a hand deeper with every step.
+func pose_ticks() -> int:
+	if not crowded or _is_priority or is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _knocked_speed() >= 1.0 or not _on_its_feet() or not is_instance_valid(target):
+		return 1
+	var far := global_position.distance_squared_to(_ball())
+	var lasts := POSE_FAR_S if far > POSE_FAR_M * POSE_FAR_M else (POSE_S if far > POSE_M * POSE_M else 0.0)
+	return maxi(1, floori(lasts * Engine.physics_ticks_per_second + 0.001))
 
 
 # The sweep only sees the world, and the solver gives a body that moves itself unlimited force: a ball between it and
@@ -3389,7 +3445,7 @@ func _lod_base_step(dt: float, shown := 0.0) -> void:
 			rotation = Vector3.ZERO
 	if lod_tier == LodTier.FAR:
 		return
-	_step_arrival(dt)
+	_step_arrival()
 	if lod_tier == LodTier.MID and not _whole:
 		if is_telegraphing() or kind == "lobber":
 			_facts_poll()
@@ -3689,7 +3745,7 @@ func stay_whole(on: bool) -> void:
 # What the middle rank leaves out and nobody near the ball may lack: a wall, a tube, a throw, a fall, an attack,
 # its own way in.
 func needs_whole_step() -> bool:
-	return is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _needs_active_physics() or is_big_body() or not _arrival_ready or hangs or _falls or _knocked_speed() >= 1.0 or _in_tube() or _off_the_ground() or _wall_ahead()
+	return is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _needs_active_physics() or is_big_body() or (not _arrival_ready and _arrival_was_visible) or hangs or _falls or _knocked_speed() >= 1.0 or _in_tube() or _off_the_ground() or _wall_ahead()
 
 
 func _in_tube() -> bool:
@@ -4003,7 +4059,13 @@ func _spaced_approach(desired: Vector3, tick: int) -> Vector3:
 
 # The crowd's bulk step knows the ground by its height alone. Near open sky and in a tube a machine takes its own steps.
 func _floor_is_height() -> bool:
-	return _standard_far_move and (_sky_line == -INF or on_firm_ground()) and not _in_tube()
+	return not _moves_own_way() and (_sky_line == -INF or on_firm_ground()) and not _in_tube()
+
+
+# Whether right now it moves as only its own script knows. One whose own way is a dive or a tow walks like all others in
+# between. Who begins one in the middle of its walk marks itself with soa_dirty.
+func _moves_own_way() -> bool:
+	return not _standard_far_move
 
 
 # In a park over open sky: far enough from every edge that its step cannot reach one. The bulk step asks again whenever
@@ -4025,7 +4087,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 		f |= SOA_FLAG_ALIVE
 	if _is_priority:
 		f |= SOA_FLAG_PRIORITY
-	if _standard_far_move:
+	if not _moves_own_way():
 		f |= SOA_FLAG_STD_FAR
 	if kind == "chaser":
 		var st_var: Variant = get("state")
@@ -4076,7 +4138,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 		f |= SOA_FLAG_FLOW_LIVE
 	if _movement_index != null:
 		f |= SOA_FLAG_HAS_MOVE_IDX
-	if _has_custom_mid_stride:
+	if _has_custom_mid_stride and gathers_pace():
 		f |= SOA_FLAG_CUSTOM_MID
 	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
 			and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and kind == "winch_drone" \
@@ -4258,6 +4320,11 @@ func soa_swarm_flight() -> Vector3:
 
 func soa_apply_swarm_flight(_flight_v: Vector3, _ws: int) -> void:
 	pass
+
+
+# Whether its stride still changes between two decisions. One at full pace goes straight on, and the bulk step knows that.
+func gathers_pace() -> bool:
+	return false
 
 
 func soa_step_mid_stride(move_dt: float) -> Vector3:
@@ -5326,6 +5393,7 @@ static func reset_for_tests() -> void:
 	_target_chevron_mesh_cache = null
 	_heat_wisp_mesh_cache = null
 	_attack_serial = 0
+	crowded = false
 	_variables_by_script.clear()
 	_facts_row_cache.clear()
 	soa_syncing = false
