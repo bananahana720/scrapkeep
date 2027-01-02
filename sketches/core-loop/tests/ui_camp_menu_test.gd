@@ -296,7 +296,7 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 	fault = _column_fault(screens)
-	_t.check("a title with Companion and Camp keeps every button inside the room, apart",
+	_t.check("a title with Camp keeps every button inside the room, apart",
 		screens.button_for("camp") != null
 		and screens.button_for("breath") == null and fault == "", "%s %s" % [fault, _row_dump(screens)])
 	DirAccess.make_dir_recursive_absolute(STORE_DIR)
