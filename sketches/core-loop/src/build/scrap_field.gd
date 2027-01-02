@@ -1166,11 +1166,6 @@ func pieces_out() -> int:
 	return _items.size()
 
 
-# How many are still to come out.
-func pieces_waiting() -> int:
-	return _to_fall.size() + _to_burst.size() + _to_lay.size()
-
-
 func panel_count() -> int:
 	return _panels.size()
 

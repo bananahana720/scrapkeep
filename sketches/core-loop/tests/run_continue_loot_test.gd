@@ -144,11 +144,12 @@ func _run() -> void:
 	var active: String = game.combat.actives.active_id if game.combat.get("actives") != null else ""
 	# And a crowd bursts in the very moment of the save: most of it has not come out yet.
 	var full: int = _scrap_lying(game)
+	var out: int = game.build.scrap.pieces_out()
 	for i in BURSTS:
 		game.build.scrap.drop(aside + Vector3(i * 6.0, 0.0, 12.0), BURST_PIECES, game.build.scrap_rng, true)
 	_t.eq("all that a crowd drops is saved", _scrap_lying(game) - full, BURSTS * BURST_PIECES)
 	game.flow.keep_now()
-	_t.check("and the save does not bring it out at once", game.build.scrap.pieces_waiting() * 2 >= BURSTS * BURST_PIECES, "%d wait" % game.build.scrap.pieces_waiting())
+	_t.eq("and the save does not bring it out at once", game.build.scrap.pieces_out(), out)
 	var streams := _streams(game.build)
 	var lying := _lying(game)
 	_t.check("things lie about", lying.size() >= 11, str(lying))
