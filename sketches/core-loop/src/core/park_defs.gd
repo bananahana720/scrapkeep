@@ -3,6 +3,7 @@ extends "res://src/core/stage_table.gd"
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 
+const THROW_S := 5.0
 const MINIBOSSES := {1: "miniboss", 2: "rogue_skip", 3: "rogue_tender"}
 const BOSS := AlphaDefs.BOSS
 const SYNERGIES := AlphaDefs.SYNERGIES
@@ -328,13 +329,15 @@ const PACKS_KILNS := [
 	{"id": "kilns_pour", "kinds": ["pourer", "chaser", "chaser"]},
 ]
 
+# throw_s: the arches throw the ball high over the park for so many seconds before the picture closes, where no water
+# carries it out. It is the calm between two parks: a pilot goes on with their story then, and a slam ends it.
 const PARKS := [
 	{"map": "park_dam", "readiness_ring": false},
 	{"map": "park_flume", "name": "The Flume"},
-	{"map": "park_pit", "packs": PACKS_DIG_BASE, "readiness_ring": false},
-	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE},
-	{"map": "park_islands", "packs": PACKS_DRAFT_BASE},
-	{"map": "park_crown", "packs": PACKS_CROWN_BASE, "readiness_ring": false},
+	{"map": "park_pit", "packs": PACKS_DIG_BASE, "throw_s": THROW_S, "readiness_ring": false},
+	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE, "throw_s": THROW_S},
+	{"map": "park_islands", "packs": PACKS_DRAFT_BASE, "throw_s": THROW_S},
+	{"map": "park_crown", "packs": PACKS_CROWN_BASE, "throw_s": THROW_S, "readiness_ring": false},
 ]
 
 # Stages that are being built. `in_run` keeps a row out of every run, of the title and of all that loads for them: only

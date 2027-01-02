@@ -46,10 +46,14 @@ class Flow extends RefCounted:
 	var boss := false
 	var warden: Node3D
 	var launching := false
+	var thrown := false
 	var carried := false
 
 	func leaving() -> bool:
-		return launching or carried
+		return launching or thrown or carried
+
+	func on_the_way() -> bool:
+		return thrown or carried
 
 	func ride_carrying() -> bool:
 		return carried
@@ -334,6 +338,22 @@ func _rides() -> void:
 	_play(rig, 30.0, 0.1)
 	@warning_ignore("return_value_discarded")
 	_t.eq("and one comes on the next ride, once", rig[2].lines, ["own_story"])
+	_throws()
+
+
+# So does a high throw out of a park, which is no ride: the line comes as it begins.
+func _throws() -> void:
+	for hz: float in HZ:
+		var rig := _game(_profile("throw%d" % int(hz)))
+		_settle(rig)
+		rig[0].flow.thrown = true
+		_play(rig, 0.2, 1.0 / hz)
+		var at_once: bool = rig[2].lines == ["own_story"] and rig[2].up > 0.0
+		rig[0].flow.thrown = false
+		_play(rig, 0.1, 1.0 / hz)
+		@warning_ignore("return_value_discarded")
+		_t.check("%d Hz: a high throw brings a line at once, and its end takes it down" % int(hz),
+			at_once and rig[2].up == 0.0, "%s, up %.2f s" % [rig[2].lines, rig[2].up])
 
 
 # A fast ball is on a Warden's ground in short visits, and a retry gives the Warden a new body.

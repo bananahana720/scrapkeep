@@ -422,6 +422,11 @@ func reading() -> bool:
 	return flourish != null and flourish.reading()
 
 
+# As reading, but only while the words are really on the screen.
+func speaking() -> bool:
+	return flourish != null and flourish.speaking()
+
+
 func close_up() -> bool:
 	return flourish != null and flourish.close_up()
 

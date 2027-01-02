@@ -1635,6 +1635,16 @@ func _keep_slam(pressed: bool) -> void:
 		kit.slam_buffer = FeelTuning.live().slam_buffer_s
 
 
+## The slam key that hurried the ball out of a park is no new press in the next one while it stays down.
+func slam_key_used() -> void:
+	_brake_was_held = intent.brake_held
+
+
+## A slam pressed while something carried the ball is still owed.
+func slam_waits() -> bool:
+	return _slam_waits
+
+
 func slam_key_busy() -> bool:
 	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 

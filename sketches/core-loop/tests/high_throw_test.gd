@@ -1,0 +1,99 @@
+# smoke: solo fixed-fps=60 timeout=180s
+extends "res://tests/support/high_throw_rig.gd"
+
+const ParkDefs := preload("res://src/core/park_defs.gd")
+
+# The arches at the end of a park with throw_s (park_defs.gd) throw the ball high for five seconds. What ends it sooner:
+# high_throw_end_test.gd. A launch without such a throw is timed in launch_take_seam_test.gd.
+#
+# guards: src/core/flow.gd begin_throw
+# guards: src/core/flow.gd _way_in
+# guards: src/core/flow.gd on_the_way
+# guards: src/world/launch.gd lift_for
+
+const THROWN := [3, 4, 5, 6]
+# The picture starts to close a little sooner when the ball would end under the height it began at.
+const WHOLE_S := 5.0
+const SOONER_S := 0.2
+# The pilot's words begin this soon after the launch.
+const TELLS_S := 0.5
+# A ball may end this far under the height it began at.
+const UNDER_M := 2.0
+const FAST := 40.0
+const ROLLS_MPS := 5.0
+# The air takes far less than this from the speed along the ground, in m/s in a second.
+const BRAKES_MPS2 := 50.0
+
+
+func _suite() -> String:
+	return "high_throw_test"
+
+
+# Forwards first: a run that has been further on cannot be taken up again in an earlier park.
+func _parts() -> Dictionary:
+	return {
+		"rows": _rows,
+		"park3": _by_itself.bind(3, true),
+		"park4": _by_itself.bind(4),
+		"continue": _continues.bind(5),
+		"park6": _by_itself.bind(6),
+		"park5": _by_itself.bind(5),
+		"edge": _stays_in,
+	}
+
+
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "return_value_discarded")
+func _rows() -> void:
+	var with: Array = []
+	for i in ParkDefs.COUNT:
+		if ParkDefs.of(i + 1).has("throw_s"):
+			with.append(i + 1)
+	_t.check("the parks that throw are the ones without water on the way out", with == THROWN, str(with))
+
+
+func _by_itself(stage: int, speaks := false) -> void:
+	if not await _throw(stage):
+		return
+	var label := "park %d, nothing pressed" % stage
+	var from: float = _game.player.ball_position().y
+	var kept := _saved()
+	_t.check(label + ": the run saved at the throw rises as after a short launch", is_equal_approx(kept.y, UP), "%.2v" % kept)
+	var out := await _until_out(stage)
+	_t.check(label + ": it takes five seconds", out.s > WHOLE_S - SOONER_S and out.s < WHOLE_S + SLACK_S, "%.2f s" % out.s)
+	_t.check(label + ": the ball is not under the height it began at", out.low > from - UNDER_M, "%.1f m under it" % (from - out.low))
+	_t.check(label + ": the ball is on the way all along", out.always)
+	_t.check(label + ": time runs as ever", out.scale)
+	_t.check(label + ": and no longer once it is out", not _game.flow.on_the_way())
+	_enters_well(label, stage, out.flat)
+	if speaks:
+		# The lines look around every LOOK_S.
+		await _ticks(ceili(0.1 * _hz) + 1)
+		_t.check(label + ": the pilot speaks as the throw begins", out.told < TELLS_S, "%.2f s" % out.told)
+		_t.check(label + ": and the words go with it", not _pilot_speaks())
+
+
+# Park 5 ends not far behind its arches. A fast ball is out of it before the end of the land stops it in the air.
+func _stays_in() -> void:
+	if not await _throw(5, FAST):
+		return
+	var out := await _until_out(5)
+	_t.check("a fast ball never stops in the air", out.slowest > ROLLS_MPS, "%.1f m/s at the least" % out.slowest)
+	_t.check("and nothing brakes it there", out.brakes < BRAKES_MPS2, "%.0f m/s2" % out.brakes)
+	_t.check("and never leaves the land", out.inside)
+	_enters_well("a fast ball", 5, out.flat)
+
+
+# The run is left in the air and taken up again.
+func _continues(stage: int) -> void:
+	if not await _throw(stage):
+		return
+	await _ticks(_hz)
+	_game.flow.show_title()
+	_nothing_left("the title in the air")
+	_t.check("the run is there to go on with", _game.flow.resume_run())
+	await _ticks(3)
+	_nothing_left("a run taken up again")
+	var entered: Vector3 = _game.run.snapshot_value("entry_velocity")
+	_t.check("it goes on in the next park, entered as after a short launch", _game.run.stage == stage + 1 and is_equal_approx(entered.y, UP),
+		"park %d, %.2v" % [_game.run.stage, entered])
+@warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "return_value_discarded")
