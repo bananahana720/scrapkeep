@@ -110,7 +110,7 @@ func _run() -> void:
 			print("unseen_census: %s" % JSON.stringify(pose))
 	var rows := parts.values()
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.unseen_tris > b.unseen_tris)
-	_write_json(out.path_join("census.json"), {"stage": stage, "poses": poses, "parts": rows})
+	_write_json(out.path_join("census.json"), {"stage": stage, "drawn_by": DrawnBy.words(), "poses": poses, "parts": rows})
 	print("look_walk: %d stops, %s" % [poses.size(), out])
 	if stay > 0.0:
 		await _serve(game.ctx.terrain)

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -55,9 +55,10 @@ Start accepts --beyond for every stage; --beyond --ground track is the great tra
 Start accepts --stage 7 to begin a new run in that stage, also in one behind the sixth.
 Use --at=x,z,heading,speed on act to set the ball down at a place first, facing that way (degrees; 0 is +z, 90 is -x)
 and rolling at that speed. It is for looking at one place and is no proof that a player gets there.
-Without a graphics card (xvfb-run on Linux) a start takes one or two minutes. The game then uses the low
+Without a graphics card (xvfb-run on Linux) a processor draws with the game's own renderer: a
+park stands after about six minutes, and a second of play there takes about a minute and a half. The game then uses the low
 graphics setting, a coarser world and five new pictures per second of play; the last picture of an act is always new.
-Start --sharp draws every picture in full there, which takes many times as long: for a short look at one place.
+Start --sharp draws every picture in full there, except for smooth edges, which takes many times as long: for a short look at one place.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -95,7 +96,7 @@ async function main() {
   const cursor = path.join(out, "cursor.json");
   const record = (kind, doc) =>
     appendFileSync(path.join(out, kind + ".jsonl"), JSON.stringify(doc) + "\n");
-  const timeoutMs = 300000;
+  const timeoutMs = 900000;
   // quirk: the first start on a computer without a graphics card builds every shader by processor.
   const startMs = 1500000;
   if (cmd === "start") {
@@ -107,11 +108,17 @@ async function main() {
     mkdirSync(out);
     if (src) copySave(src, userDir(out));
     for (const file of ["inputs", "notes"]) writeFileSync(path.join(out, file + ".jsonl"), "");
-    const child = launch(out, {
-      size: values.size,
-      engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", values.fps],
-      game: agentPlayFlags(out, values),
-    });
+    let child;
+    try {
+      child = launch(out, {
+        size: values.size,
+        engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", values.fps],
+        game: agentPlayFlags(out, values),
+      });
+    } catch (e) {
+      rmSync(out, { recursive: true, force: true });
+      throw e;
+    }
     child.unref();
     const leave = () => {
       process.kill(-child.pid, "SIGTERM");
@@ -119,13 +126,17 @@ async function main() {
     };
     process.on("SIGTERM", leave).on("SIGINT", leave).on("SIGHUP", leave);
     try {
-      await waitForReady(out, { timeoutMs: startMs, pid: child.pid });
+      const ready = await waitForReady(out, { timeoutMs: startMs, pid: child.pid });
       const first = await pictures(out, { size: values.size, fps: +values.fps });
       writeFileSync(cursor, JSON.stringify(first));
       console.log(first.final);
+      console.log("drawn by", ready.drawn_by);
     } catch (e) {
       if (isPidAlive(child.pid)) process.kill(-child.pid, "SIGTERM");
-      throw e;
+      const refused = /^agent-play: (No picture.*)$/m.exec(
+        readFileSync(path.join(out, "play.log")),
+      );
+      throw refused ? new Error(refused[1]) : e;
     }
     return;
   }
@@ -168,7 +179,7 @@ async function main() {
   );
   // quirk: The game has advanced even if the AVI writer is still buffering a picture.
   prev.played = played + duration;
-  record("inputs", { at, end: prev.played / rate, input });
+  record("inputs", { at, end: prev.played / rate, input, drawn_by: response.drawn_by });
   writeFileSync(cursor, JSON.stringify(prev));
   try {
     const result = await pictures(out, prev);

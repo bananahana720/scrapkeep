@@ -25,7 +25,7 @@ describe("redteam/eye parseEyeArgs", () => {
 });
 
 describe("redteam/eye buildEyeLaunchSpec", () => {
-  it("uses xvfb-run with opengl3 when xvfb-run is installed on Linux", () => {
+  it("uses xvfb-run and the software Vulkan driver when xvfb-run is installed on Linux", () => {
     const spec = buildEyeLaunchSpec({
       godotBin: "/usr/bin/godot",
       sketchDir: "/repo/sketches/core-loop",
@@ -33,12 +33,13 @@ describe("redteam/eye buildEyeLaunchSpec", () => {
       platform: "linux",
       baseEnv: { PATH: "/usr/bin" },
       findTool: (name) => (name === "xvfb-run" ? "/usr/bin/xvfb-run" : null),
+      driver: (env) => ({ ...env, VK_DRIVER_FILES: "/soft.json" }),
     });
     assert.equal(spec.wrapper, "xvfb-run");
     assert.equal(spec.command, "/usr/bin/xvfb-run");
     assert.deepEqual(spec.args.slice(0, 3), ["-a", "-s", "-screen 0 1280x720x24"]);
-    assert.ok(spec.args.includes("--rendering-driver"));
-    assert.ok(spec.args.includes("opengl3"));
+    assert.ok(!spec.args.includes("opengl3"));
+    assert.equal(spec.env.VK_DRIVER_FILES, "/soft.json");
   });
 
   it("falls back automatically to hardened gamescope headless on Linux when xvfb-run is absent", () => {
@@ -117,7 +118,7 @@ describe("redteam/eye buildEyeLaunchSpec", () => {
     });
     assert.equal(noXvfb.wrapper, "none");
     assert.equal(noXvfb.command, "/usr/bin/godot");
-    assert.ok(noXvfb.args.includes("opengl3"));
+    assert.ok(!noXvfb.args.includes("opengl3"));
   });
 
   it("throws clear diagnostics when neither xvfb-run nor gamescope exists on Linux", () => {

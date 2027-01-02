@@ -12,6 +12,9 @@ const SHIFTS := [Vector2.ZERO, Vector2(0.25, 0.1), Vector2(0.5, 0.2), Vector2(0.
 	Vector2(0.1, 0.25), Vector2(0.2, 0.5), Vector2(0.3, 0.75), Vector2(0.0, 1.0)]
 
 const ROLL_SPEED := 18.0
+const LOAD_MS := 900000
+# Pictures before the one that is kept, without a graphics card: the air of a park needs some to gather.
+const SOFT_DRAWS := 8
 
 var stage := 1
 var every := 90.0
@@ -62,15 +65,25 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+# Frames that draw nothing pass in no time, so the limit is a clock.
+func _until(done: Callable) -> bool:
+	var from := Time.get_ticks_msec()
+	while not done.call():
+		if Time.get_ticks_msec() - from > LOAD_MS:
+			return false
+		await process_frame
+	return true
+
+
 # The game on its feet in `stage`, everything built, nobody at the controls and nothing that attacks.
 func _start() -> bool:
+	_drawing(false)
 	seed(1)
 	game = Game.new()
 	root.add_child(game)
-	for i in WAIT_TICKS:
-		await process_frame
-		if game.flow != null and game.gameplay_ready():
-			break
+	if not await _until(func() -> bool: return game.flow != null and game.gameplay_ready()):
+		_fail("the game never got ready")
+		return false
 	game.run_menu_modules()
 	game.ctx.rng.seed = 1
 	game.run.run_seed_override = 1
@@ -79,11 +92,7 @@ func _start() -> bool:
 	if stage != 1:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 	var terrain = game.ctx.terrain
-	for i in WAIT_TICKS:
-		if terrain.is_ready(stage) and terrain.rows_ready(stage):
-			break
-		await process_frame
-	if not terrain.rows_ready(stage):
+	if not await _until(func() -> bool: return terrain.is_ready(stage) and terrain.rows_ready(stage)):
 		_fail("the park never finished loading")
 		return false
 	terrain.finish_scatter(stage)
@@ -113,7 +122,7 @@ func _run() -> void:
 	var map: String = Parks.of(stage).map
 	for spot in _spots(map, terrain):
 		await _stop(spot, terrain)
-	_write_json(out.path_join("stops.json"), {"stage": stage, "map": map, "size": [root.size.x, root.size.y], "stops": stops})
+	_write_json(out.path_join("stops.json"), {"stage": stage, "map": map, "drawn_by": DrawnBy.words(), "size": [root.size.x, root.size.y], "stops": stops})
 	print("look_walk: %d stops, %s" % [stops.size(), out])
 	for line in later:
 		print("look_walk: ", await _obey(line.strip_edges().split(" ", false), terrain))
@@ -163,6 +172,13 @@ func _stop(spot: Vector3, terrain) -> void:
 	await _draw_stop(stops.size() - 1, terrain)
 
 
+# With the loop off the engine still draws every view while it has something to upload, so the view rests too.
+func _drawing(on: bool) -> void:
+	on = on or not DrawnBy.by_processor()
+	RenderingServer.render_loop_enabled = on
+	RenderingServer.viewport_set_active(root.get_viewport_rid(), on)
+
+
 # The workshop's card for a new part stops the game until somebody picks, and nobody does here.
 func _go_on() -> void:
 	paused = false
@@ -174,10 +190,12 @@ func _draw_stop(index: int, terrain) -> void:
 	var point := Vector3(spot.x, terrain.height(spot.x, spot.z) + 0.95, spot.z)
 	for turn in turns.size():
 		var heading := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(spot.y + turns[turn]))
+		_drawing(false)
 		await _place(point, heading, SETTLE, -0.2)
 		if not hud:
 			_hide_overlay()
-		for i in 2:
+		_drawing(true)
+		for i in SOFT_DRAWS if DrawnBy.by_processor() else 2:
 			await RenderingServer.frame_post_draw
 		var id := "%02d%s%s" % [index, String.chr(97 + turn), "" if take == 1 else "-t%d" % take]
 		root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
@@ -521,7 +539,7 @@ func _roll(row: PackedStringArray, terrain) -> String:
 		lenses.append([frame, snappedf(eye.x, 0.01), snappedf(eye.y, 0.01), snappedf(eye.z, 0.01),
 			snappedf(eye.y - terrain.floor_height(eye.x, eye.z), 0.01), snappedf(eye.distance_to(game.player.shown_position()), 0.01),
 			snappedf(game.presentation.cliff_cut().w, 0.01)])
-	_write_json(folder.path_join("lenses.json"), {"lenses": lenses})
+	_write_json(folder.path_join("lenses.json"), {"drawn_by": DrawnBy.words(), "lenses": lenses})
 	return folder
 
 

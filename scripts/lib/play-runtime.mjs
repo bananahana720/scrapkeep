@@ -11,7 +11,12 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { buildGodotLaunchSpec, hardenGamescopeLaunch } from "../dev-console.mjs";
+import {
+  buildGodotLaunchSpec,
+  hardenGamescopeLaunch,
+  pictureEnv,
+  VULKAN_NAMES,
+} from "../dev-console.mjs";
 import { buildGodotStateEnv, ensureGodotStateDirs, requireGodotBinary } from "./godot-runtime.mjs";
 import { claimState } from "./run-state.mjs";
 
@@ -99,6 +104,7 @@ export function launch(
   mkdirSync(out, { recursive: true });
   claimState(path.join(out, "state"));
   const env = buildGodotStateEnv(path.join(out, "state"));
+  for (const name of VULKAN_NAMES) if (process.env[name]) env[name] = process.env[name];
   ensureGodotStateDirs(env);
   if (!headless) shareShaders(out, env, shaders);
   const sketchDir = path.join(checkout, "sketches/core-loop");
@@ -112,9 +118,6 @@ export function launch(
   });
   // quirk: an exported program holds its own project and takes no other.
   if (program) spec.args.splice(spec.args.indexOf(sketchDir) - 1, 2);
-  // quirk: with Vulkan a processor needs more than 16 GB for the shaders of a whole park, and ten times as long for a picture. OpenGL needs 5 GB.
-  if (spec.wrapper === "xvfb-run")
-    spec.args.splice(spec.args.indexOf("--audio-driver"), 0, "--rendering-driver", "opengl3");
   if (sink) {
     if (spec.wrapper !== "gamescope") throw new Error("Live recording requires Linux gamescope");
     env.PULSE_SINK = sink;
@@ -131,7 +134,8 @@ export function launch(
       String(fps),
     );
   }
-  const cmd = hardenGamescopeLaunch(spec, env);
+  if (spec.wrapper === "xvfb-run") spec.args.push("--second-start");
+  const cmd = hardenGamescopeLaunch(spec, spec.wrapper === "xvfb-run" ? pictureEnv(env) : env);
   const log = openSync(path.join(out, "play.log"), "w");
   try {
     return spawn(cmd.command, cmd.args, {

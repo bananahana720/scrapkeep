@@ -29,6 +29,7 @@ import {
   formatCensusSummaryLine,
   formatPerfSummaryLine,
   hardenGamescopeLaunch,
+  pictureEnv,
   softwareVulkanEnv,
   parseArgs,
   RECIPES,
@@ -305,6 +306,21 @@ describe("buildGodotLaunchSpec", () => {
     assert.deepEqual(softwareVulkanEnv({}, at(["nvidia.json"])), {});
     const chosen = { VK_ICD_FILENAMES: "/mine.json" };
     assert.deepEqual(softwareVulkanEnv(chosen, at([])), chosen);
+  });
+
+  it("gives a picture tool a Vulkan driver or stops it", () => {
+    const icd = "/soft.json";
+    const at = (files, soft = false) => ({
+      icd,
+      exists: (p) => (soft && p === icd) || p === "/etc/vulkan/icd.d",
+      list: () => files,
+    });
+    assert.throws(() => pictureEnv({ A: "1" }, at([])), /Vulkan/);
+    assert.throws(() => pictureEnv({}, at(["readme.txt"])), /Vulkan/);
+    assert.deepEqual(pictureEnv({ A: "1" }, at([], true)), { A: "1", VK_DRIVER_FILES: icd });
+    assert.deepEqual(pictureEnv({}, at(["card.json"])), {});
+    const chosen = { VK_ICD_FILENAMES: "/mine.json" };
+    assert.deepEqual(pictureEnv(chosen, at([])), chosen);
   });
 
   it("falls back to xvfb-run on linux --drawn when gamescope is absent", () => {

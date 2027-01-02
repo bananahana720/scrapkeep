@@ -1,5 +1,7 @@
 extends RefCounted
 
+const DrawnBy := preload("res://src/dev/drawn_by.gd")
+
 
 const SETTLE_S := 0.5
 const LATE_S := 2.5
@@ -41,7 +43,10 @@ var _shot_at := -1.0
 
 func setup(game, dir: String, every: float, live := false, world_scale := 1.0) -> bool:
 	if DisplayServer.get_name() == "headless":
-		push_error("eye-film: no picture under --headless; run with a display (xvfb and --rendering-driver opengl3)")
+		push_error("eye-film: no picture under --headless; run with a display (xvfb)")
+		return false
+	if DrawnBy.stands_in():
+		push_error("eye-film: " + DrawnBy.REFUSED)
 		return false
 	if DirAccess.make_dir_recursive_absolute(dir) != OK:
 		push_error("eye-film: cannot make %s" % dir)
@@ -217,7 +222,7 @@ func _save(picture: Image, why: String, truth: Dictionary, extra: Dictionary, at
 	var file := "%04d-%s.jpg" % [frames, why]
 	if picture.save_jpg(_dir.path_join(file), QUALITY) != OK:
 		return
-	var row := {"t": snappedf(at, 0.01), "file": file, "why": why}
+	var row := {"t": snappedf(at, 0.01), "file": file, "why": why, "drawn_by": DrawnBy.words()}
 	row.merge(truth)
 	row.merge(extra)
 	_rows.store_line(JSON.stringify(row))
