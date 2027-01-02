@@ -267,7 +267,7 @@ func context() -> Dictionary:
 	var moment: bool = _audio != null and _audio.has_method("moment_live") and _audio.moment_live()
 	var finale: bool = _audio != null and bool(_audio.get("radio_finale"))
 	return {"found": game.ctx.profile.tune_ids(), "world": world, "boss": boss, "fresh": fresh, "moment": moment, "finale": finale,
-		"rival": _audio != null and _audio.has_method("miniboss_plays") and _audio.miniboss_plays(),
+		"rival": moment and bool(_audio.get("miniboss_plays")),
 		"song_left": _audio.radio_song_left() if _audio != null and _audio.has_method("radio_song_left") else 0.0}
 
 

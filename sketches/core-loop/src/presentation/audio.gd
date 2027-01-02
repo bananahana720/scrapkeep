@@ -2825,8 +2825,8 @@ func moment_live() -> bool:
 
 
 # A miniboss's own tune is on: a record found in its fight waits for its turn.
-func miniboss_plays() -> bool:
-	return _moments.any(func(m: Dictionary) -> bool: return m.kind == "miniboss" and tune_available.call(String(m.id)))
+var miniboss_plays: bool:
+	get: return _moments.any(func(m: Dictionary) -> bool: return m.kind == "miniboss" and tune_available.call(String(m.id)))
 
 
 func tune_unheard(id: String) -> bool:
