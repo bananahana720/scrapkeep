@@ -363,7 +363,7 @@ func _run() -> void:
 	page.sleeve("boss-mind").grab_focus()
 	_game.screen_key(KEY_SPACE)
 	_t.eq("Space on a blank sleeve lifts the needle", audio.spinning, "")
-	page.sleeve("roam-1-1").grab_focus()
+	heard.grab_focus()
 	heard.pressed.emit()
 	_t.eq("a click on a record plays it", audio.spinning, "roam-1-1")
 	_t.eq("and keeps focus on the sleeve", page.focused_id(), "roam-1-1")
