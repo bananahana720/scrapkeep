@@ -28,6 +28,7 @@ const ROWS := {
 		"grown": "Circles over the gaps instead, and the kill drops you toward the next island.",
 		"line": "Circles high in a thermal and dives on the spot it marks; ride the same thermal up and ram it in the air to kill it outright."},
 	"ballast_heavy": {"stays": true, "faction": "fleet", "role": "punisher", "mechanic": "ring_out", "telegraph": Threat.Type.INSTANT, "holds": false,
+		"work": {"act": "stack", "sound": "cave_in_debris", "alert": 34.0},
 		"breaks": ["speed"], "tag": "", "tests": "contact", "script": "res://src/combat/ballast_heavy.gd", "world": 3,
 		"chassis": "heavy", "move_class": "ground", "threat_feature": "Ballast slab hoisted overhead in the brace",
 		"secondary": "counter_tug", "secondary_counter": "roll_stake_catapult_heavy",
