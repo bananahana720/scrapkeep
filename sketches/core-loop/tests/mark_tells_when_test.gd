@@ -277,7 +277,7 @@ func _meets(hz: int) -> void:
 		if soon.is_empty() != told.is_empty() or soon.get("left") != told.get("left") or soon.get("source") != told.get("source") or soon.get("run") != told.get("run"):
 			apart.append([i, soon, told])
 	_t.eq("%d Hz, a throw 55 m ahead: ticks in which it is not known" % hz, gaps, 0)
-	_t.check("%d Hz, a throw 55 m ahead: the told at the ball says the same" % hz, both > hz / 2 and apart.is_empty(), "%d ticks alike, apart %s" % [both, apart.slice(0, 1)])
+	_t.check("%d Hz, a throw 55 m ahead: the sign at the ball says the same" % hz, both > hz / 2 and apart.is_empty(), "%d ticks alike, apart %s" % [both, apart.slice(0, 1)])
 	mark.free()
 	ball.at = BALL
 	for row: Array in [["8 m beside the way", Vector3(55.0, 0.0, 8.0)], ["that the ball will be past", Vector3(25.0, 0.0, 0.0)]]:
