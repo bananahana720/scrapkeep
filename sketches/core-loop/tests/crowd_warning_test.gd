@@ -1,5 +1,6 @@
 extends SceneTree
 # smoke: timeout=300s fixed-fps=60
+# slow: seven kinds of machine warn twice each, alone and in a crowd, in one game at 60 and 120 Hz
 # In a crowd only the machines nearest to the ball take every step; the others think once in many. Each machine behind the
 # first eight still warns for as long as one that stands there alone, from the first sign to the blow.
 # The mortar crew's warning was up to 0.37 s short there: its clock had run on before its first sign.
