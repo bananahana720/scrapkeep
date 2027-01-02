@@ -6,6 +6,7 @@ extends SceneTree
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 const WardenMusic := preload("res://src/presentation/warden_music.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
@@ -105,6 +106,7 @@ func _run() -> void:
 	await _no_gap_after_a_warden()
 	await _the_parks_own_record()
 	await _no_gap_after_the_parks_own_record()
+	await _one_long_loop()
 	quit(t.verdict())
 
 
@@ -578,6 +580,26 @@ func _no_gap_after_the_parks_own_record() -> void:
 	audio.radio_release()
 	_eq("no silence after the park's own Warden record", [_silence(audio, 4.0), audio.ace.mode], [0, "level"])
 	await _close(game)
+
+
+# A park whose tune is one long loop keeps it through a mode and a peak. Only the parks beyond the last stage have one.
+func _one_long_loop() -> void:
+	ParkDefs.reset(ParkDefs.PARKS, true)
+	var game := _boot()
+	var audio := game.audio
+	game.flow.enter_stage(7, Vector3.ZERO, false)
+	_play(audio, 4.0)
+	var from := audio.ace.clock
+	var table := Table.new(game.events)
+	table.mode()
+	var silent := _silence(audio, 3.0)
+	table.beat(TableRules.PEAK_WRECKS)
+	silent += _silence(audio, 3.0)
+	table.time_out()
+	silent += _silence(audio, 4.0)
+	_eq("a park of one long loop plays on through the table's mode", [audio.ace.flat, silent, _came(audio.ace, from)], [true, 0, []])
+	await _close(game)
+	ParkDefs.reset()
 
 
 # Steps of 1024 frames in which the band can't be heard.

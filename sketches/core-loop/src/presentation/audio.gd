@@ -8258,6 +8258,9 @@ func _plays_parks_band() -> bool:
 func _band_to_table() -> void:
 	if not sound_ready or not ace_wanted() or _warden_release != null or not _table_leads():
 		return
+	# A park whose tune is one long loop has no build to go to: it plays on under the mode.
+	if ace_playing() and ace.flat and _ace_from == String(_music_row(_stage_now)["ace_manifest"]):
+		return
 	# The drop of an ultimate is heard out; the band that comes in after it is the table's.
 	if _ace_arrival_stage > 0 and _ace_arrival_at >= 0:
 		return
