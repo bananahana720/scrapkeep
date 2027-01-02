@@ -1,0 +1,228 @@
+extends "res://tools/table_robot.gd"
+
+# The fighting robot, and what its throws strike. It leaps where nothing is near, and on the beat it throws the machine that
+# rings at the thickest group in reach. It measures what the moves of the ball are worth; no test judges by it.
+# With moves in hand it waits for two machines in reach; SAVES=0 throws always. CLOCK=180 begins at the third minute of the park.
+#   LEADS=0 aims at where a machine is, not where it will be. ALONE=0 lets the gun go off with a throw. DIAL=0 takes the moves out. AIM=near throws at the nearest one instead. LEAPS=0 leaves the leaps out.
+# More settings by environment: see table_robot.gd. Start it the same way, with PLAN=fight.
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument")
+const MusicBeat := preload("res://src/core/music_beat.gd")
+const BEAT_S := 0.465
+# How long after a throw a hit still is its doing, the reach of a throw, and how close machines stand in one group.
+const STRIKES_S := 1.6
+const REACH_M := 34.0
+const GROUP_M := 12.0
+# It takes so long to turn before it presses: a machine rings for 1.2 s.
+const RINGS_S := 1.0
+const LEAPS_FROM_MPS := 17.0
+const CLEAR_M := 30.0
+const SECOND_LEAP := 24
+
+
+# One throw on the beat.
+class Throw:
+	var at_s := 0.0
+	var moves := 0
+	var in_reach := 0
+	var struck := {}
+	# The machine it aimed at: how many degrees off the throw left, how far and how much higher it stood.
+	var way := Vector3.ZERO
+	var aimed: Node3D
+	var off := -1.0
+	var far := 0.0
+	var up := 0.0
+	# How close it came to that one, and how far that one had moved by then.
+	var least := INF
+	var moved := 0.0
+	var stood := Vector3.ZERO
+	var from := Vector3.ZERO
+	var id := 0
+	# What ended it, and how far it came.
+	var ends := ""
+	var flew := 0.0
+	# When the machine it was meant for was beaten, and whether by this throw.
+	var aimed_id := 0
+	var gone_s := -1.0
+	var last := Vector3.ZERO
+	var vel := Vector3.ZERO
+	var left := 0.0
+
+
+var throws: Array[Throw] = []
+var kinds := {}
+var lost := 0
+var _moves_now := 0
+var _best: Node3D
+var _rang := 0
+var _ticks := 0.0
+var _alive_sum := 0.0
+var _lines := 0
+var _since_leap := 0
+
+
+func _enter() -> void:
+	ChallengeDials.set_overrides({"park.moves": float(setting("DIAL", "1")), "beat.throw_alone": float(setting("ALONE", "1")), "beat.leads": float(setting("LEADS", "1"))}, true)
+	super()
+	ctx.root.get(&"world").director.set_clock(float(setting("CLOCK", "180")))
+	MusicBeat.heard = func() -> Vector2: return Vector2(fposmod(clock, BEAT_S), BEAT_S)
+	ctx.events.table_move.connect(func(kind: String, _steps: int) -> void:
+		if kind == "":
+			lost += 1
+		else:
+			_lines += int(ctx.spawner.machine_throw.sends_next() == 1)
+			kinds[kind] = int(kinds.get(kind, 0)) + 1)
+	ctx.events.machine_thrown.connect(_on_thrown)
+	ctx.events.enemy_pinned.connect(func(victim: Node3D, _damage: float) -> void:
+		if not throws.is_empty() and clock - throws.back().at_s <= STRIKES_S:
+			throws.back().struck[victim.get_instance_id()] = true)
+
+
+func _on_thrown(enemy: Node3D, from: Vector3, way: Vector3, on_beat: bool) -> void:
+	if not on_beat:
+		return
+	var one := Throw.new()
+	one.at_s = clock
+	one.moves = _moves_now
+	one.in_reach = _others().size()
+	one.way = way
+	one.aimed = _best
+	if is_instance_valid(_best):
+		one.off = rad_to_deg(way.slide(Vector3.UP).angle_to((_best.global_position - from).slide(Vector3.UP)))
+		one.far = _best.global_position.distance_to(from)
+		one.up = _best.global_position.y - from.y
+		one.aimed_id = _best.get_instance_id()
+		one.stood = _best.global_position
+	one.from = from
+	one.id = enemy.get_instance_id() if enemy != null else _rang
+	throws.append(one)
+
+
+# The machines in reach of a throw and in sight, without the one that rings.
+func _others() -> Array[Node3D]:
+	var rings: Object = ctx.spawner.machine_throw.ringing
+	var out: Array[Node3D] = []
+	for foe: Node3D in get_nodes_in_group("enemy"):
+		if not foe.is_dead() and (rings == null or foe.get_instance_id() != rings.id) and foe.global_position.distance_to(ball.ball_position()) <= REACH_M and in_sight(ball.ball_position(), foe.global_position):
+			out.append(foe)
+	return out
+
+
+func _physics_process(delta: float) -> bool:
+	var out := super(delta)
+	if not ready or out:
+		return out
+	_ticks += 1.0
+	_alive_sum += get_nodes_in_group("enemy").size()
+	_watch()
+	var throwing: Object = ctx.spawner.machine_throw
+	_moves_now = throwing.sends_next()
+	if throwing.ringing != null:
+		_rang = throwing.ringing.id
+	if throwing.ringing != null:
+		for key: String in ["fire_held", "fire_pressed", "boost_pressed"]:
+			src.hold.erase(key)
+			src.press.erase(key)
+		# It turns as soon as one rings, as a player does, and presses on the beat.
+		_look()
+		if throwing.ringing.left < RINGS_S and MusicBeat.on_time() and (_moves_now == 0 or setting("SAVES", "1") == "0" or _others().size() >= 2):
+			src.press["fire_pressed"] = true
+	elif setting("LEAPS", "1") == "1":
+		_leap()
+	return out
+
+
+# How the throw goes on: how close it comes to the machine it was meant for, and what ends it.
+func _watch() -> void:
+	if throws.is_empty() or throws.back().ends != "":
+		return
+	var one: Throw = throws.back()
+	if clock - one.at_s > STRIKES_S:
+		one.ends = "its time"
+		return
+	var hulk := _hulk_of(one.id)
+	var at := Vector3.INF
+	if not hulk.is_empty():
+		at = hulk["at"]
+		one.last = at
+		one.vel = hulk["vel"]
+		one.left = hulk["left"]
+	elif is_instance_id_valid(one.id) and not instance_from_id(one.id).is_dead():
+		at = instance_from_id(one.id).global_position
+		one.left = 0.0
+	elif one.left > 0.05:
+		one.ends = _ended_by(one)
+		return
+	elif one.last != Vector3.ZERO:
+		one.ends = "its time"
+		return
+	one.flew = one.from.distance_to(at)
+	if one.gone_s < 0.0 and one.aimed_id != 0 and (not is_instance_id_valid(one.aimed_id) or instance_from_id(one.aimed_id).is_dead()):
+		one.gone_s = clock - one.at_s
+	if is_instance_valid(one.aimed) and not one.aimed.is_dead() and at.distance_to(one.aimed.global_position) < one.least:
+		one.least = at.distance_to(one.aimed.global_position)
+		one.moved = one.aimed.global_position.distance_to(one.stood)
+
+
+func _hulk_of(id: int) -> Dictionary:
+	for hulk: Dictionary in ctx.spawner.machine_throw.sent:
+		if hulk.get("of") == id and float(hulk["left"]) > 0.0 and hulk.has("thrown") and hulk.has("whole"):
+			return hulk
+	return {}
+
+
+func _ended_by(one: Throw) -> String:
+	var ray := PhysicsRayQueryParameters3D.create(one.last, one.last + one.vel * 0.05, 1)
+	var wall := root.world_3d.direct_space_state.intersect_ray(ray)
+	if wall.is_empty():
+		return "no wall"
+	return "the ground" if wall["normal"].y > 0.7 else "a wall"
+
+
+func _look() -> void:
+	var best: Node3D = null
+	var most := -INF
+	var others := _others()
+	for foe in others:
+		var far := foe.global_position.distance_to(ball.ball_position())
+		var worth := -far / REACH_M
+		if setting("AIM", "group") == "group":
+			worth += others.filter(func(other: Node3D) -> bool: return other.global_position.distance_to(foe.global_position) <= GROUP_M).size()
+		if worth > most:
+			most = worth
+			best = foe
+	_best = best
+	if best != null:
+		var to := best.global_position - ball.ball_position()
+		camera.yaw = atan2(-to.x, -to.z)
+
+
+func _leap() -> void:
+	_since_leap += 1
+	var foe := _foe(ball.ball_position())
+	if ball.state.grounded and ball.planar_velocity().length() > LEAPS_FROM_MPS and (foe == null or foe.global_position.distance_to(ball.ball_position()) > CLEAR_M):
+		src.press["jump_pressed"] = true
+		_since_leap = 0
+	elif _since_leap == SECOND_LEAP and not ball.state.grounded:
+		src.press["jump_pressed"] = true
+
+
+func _report() -> void:
+	super()
+	MusicBeat.heard = Callable()
+	for with_moves: bool in [false, true]:
+		var some := throws.filter(func(one: Throw) -> bool: return (one.moves > 0) == with_moves)
+		var two := some.filter(func(one: Throw) -> bool: return one.struck.size() >= 2).size()
+		var group := some.filter(func(one: Throw) -> bool: return one.in_reach >= 2).size()
+		var struck: int = some.reduce(func(sum: int, one: Throw) -> int: return sum + one.struck.size(), 0)
+		print("THROWS %s moves: %d, two or more in reach %d, struck two or more %d, struck in all %d" % ["with" if with_moves else "without", some.size(), group, two, struck])
+	var meant := throws.filter(func(one: Throw) -> bool: return one.aimed_id != 0)
+	print("THROWS aimed at a machine: %d, struck that one %d, struck any %d" % [meant.size(), meant.filter(func(one: Throw) -> bool: return one.struck.has(one.aimed_id)).size(), meant.filter(func(one: Throw) -> bool: return not one.struck.is_empty()).size()])
+	if setting("TRACE", "") != "":
+		for one in throws:
+			print("THROW %.1f s, %d moves, %d in reach, %.0f degrees off, %.0f m, %.1f up, %.0f m/s, struck %d, passed at %.1f m when that had moved %.1f m, flew %.0f m, ended by %s, its mark was gone after %.2f s, %s" % [one.at_s, one.moves, one.in_reach, one.off, one.far, one.up, one.way.length(), one.struck.size(), one.least, one.moved, one.flew, one.ends, one.gone_s, "struck by it" if one.struck.has(one.aimed_id) else "not struck by it"])
+	var ends := {}
+	for one in throws:
+		ends[one.ends] = int(ends.get(one.ends, 0)) + 1
+	print("ALIVE on average %.1f, lines called %d" % [_alive_sum / maxf(1.0, _ticks), _lines])
+	print("THROWS end by %s" % ends)
+	print("MOVES %s, lost %d, beaten %d" % [kinds, lost, beaten])
