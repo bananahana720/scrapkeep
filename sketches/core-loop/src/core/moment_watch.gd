@@ -191,7 +191,7 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if moment == "trace_seen":
 		detail = detail.merged({"things": [detail.get("by", ""), detail.get("beside", ""), detail.get("id", "")]})
 	# What may be said in a fight does not wait for a greeting to be read.
-	if moment in _fight_words:
+	if _may_say_in_fight(moment):
 		@warning_ignore("unsafe_method_access")
 		_drawer.dismiss_exchange()
 	director.notice(moment, detail)
@@ -238,7 +238,12 @@ func claim_words(id: String, needed: bool) -> bool:
 
 # Something that may be said in a fight waits to be said.
 func danger_due() -> bool:
-	return _fight_words.any(director.is_waiting)
+	return _fight_words.any(func(moment: String) -> bool: return director.is_waiting(moment) and _may_say_in_fight(moment))
+
+
+# Nothing gives way to a warning that had all its words in this world.
+func _may_say_in_fight(moment: String) -> bool:
+	return moment in _fight_words and not director.used_up(moment, _world())
 
 
 # For whoever plays a sound without words: false while somebody speaks or one has just been heard.
@@ -349,9 +354,7 @@ func _air_and_voices() -> Dictionary:
 func _scene() -> Dictionary:
 	@warning_ignore("unsafe_method_access")
 	var free_ride: bool = _leaving and _drawer.open_on_the_way()
-	var run = _run()
-	var stages = _game.ctx.stages
-	var world: int = stages.world_of(run.stage)
+	var world := _world()
 	var pilot := _pilot()
 	var place := _place()
 	return _air_and_voices().merged({

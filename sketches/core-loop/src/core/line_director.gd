@@ -653,7 +653,13 @@ func _spent(moment: String, rule: Dictionary, scene: Dictionary) -> bool:
 		return true
 	if rule.get("boss", false) and _since_boss < BOSS_APART:
 		return true
-	return rule.has("per_act") and int(_used_in_act.get("%s/%d" % [moment, int(scene.get("act", 1))], 0)) >= int(rule.per_act)
+	return used_up(moment, int(scene.get("act", 1)))
+
+
+# Whether a moment has had all its words in this act.
+func used_up(moment: String, act: int) -> bool:
+	var rule: Dictionary = MOMENTS[moment]
+	return rule.has("per_act") and int(_used_in_act.get("%s/%d" % [moment, act], 0)) >= int(rule.per_act)
 
 
 func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictionary) -> bool:
