@@ -1584,7 +1584,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/work_machines.gd:_rows",
   "src/presentation/work_machines.gd:_scenes",
   "src/presentation/world_fx/world_fx.gd:preferred",
-  "src/presentation/world_fx/world_fx_cable.gd:_shader",
   "src/presentation/world_fx/world_fx_word.gd:_hushed",
   "src/presentation/world_fx/world_fx_word.gd:_live",
   "src/ui/ability_bar.gd:reduced_motion",

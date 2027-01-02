@@ -262,8 +262,6 @@ const DISTRICT_GRADES := {
 const SAND_BOUNCE := Color("ffdfba")
 const DISTRICT_EVERY_S := 0.25
 const DISTRICT_BLEND_S := 1.5
-const CONSUMED_HOLDS_HUE := true
-const CONSUMED_GLOW := {"color": Color("d936b0"), "energy": 1.0, "albedo_scale": 0.6}
 
 const W2_PROTO_VARIANTS := {
 	"dome_rim": {
@@ -340,18 +338,6 @@ const W2_DISTRICT_GRADES := {
 		"exposure_add": -0.05, "saturation_add": -0.02},
 }
 static var w2_proto_variant := ""
-
-
-static func consumed_material(albedo: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = albedo
-	if CONSUMED_HOLDS_HUE:
-		var k: float = CONSUMED_GLOW.albedo_scale
-		material.albedo_color = Color(albedo.r * k, albedo.g * k, albedo.b * k, albedo.a)
-		material.emission_enabled = true
-		material.emission = CONSUMED_GLOW.color
-		material.emission_energy_multiplier = FlashGuard.emit(CONSUMED_GLOW.energy)
-	return material
 
 
 static func reset_for_tests() -> void:
