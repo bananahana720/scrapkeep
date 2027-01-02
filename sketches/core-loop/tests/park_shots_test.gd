@@ -13,6 +13,7 @@ const Horde := preload("res://src/world/horde.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkTable := preload("res://src/world/park_table.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 const TableRows := preload("res://src/world/table_rows.gd")
@@ -247,6 +248,9 @@ func _thrower(table: ParkTable) -> void:
 		flew += 1
 	_ok = t.check("it flies for two seconds or more", flew >= 2 * Engine.physics_ticks_per_second, "%d steps" % flew)
 	_ok = t.check("the chain's time stood still meanwhile", table.rules.left_s > TableRules.LINK_S - 1.0, "%.1f s left" % table.rules.left_s)
+	_world().set(&"ride", RideRail.line("cable", Vector3.ZERO, Vector3.RIGHT * 10.0, 10.0, 10.0))
+	_ok = t.check("a cable's pull is no throw", not bool(_world().call(&"is_thrown")))
+	_world().set(&"ride", null)
 
 
 # The mode runs: the first shot started it. Beating the machines must drop what it showed (last: they may drop some of their own), and then every shot holds another.
