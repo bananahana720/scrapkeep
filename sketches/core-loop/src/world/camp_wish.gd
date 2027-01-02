@@ -202,8 +202,15 @@ func _spin(_id: String) -> void:
 	_whirl = WHIRL
 
 
+# Where a thing lets its steam off: at its own top, which hangs clear of the post.
+func mouth(id: String) -> Vector3:
+	var post: Node3D = _posts[id]
+	var thing := post.get_node_or_null("Thing") as Node3D
+	return post.transform * (thing.position if thing != null else Vector3.UP * float(post.get_meta("pole")))
+
+
 func _whistle(id: String) -> void:
-	hub.puff(_posts[id].transform * (Vector3.UP * (float(_posts[id].get_meta("pole")) - WishThing.DROP_M)), PUFFS)
+	hub.puff(mouth(id), PUFFS)
 	var audio = hub.game.audio()
 	if audio != null:
 		audio.play_at("bay_bell", _posts[id].global_position, 0.0, pitch(Wishes.mornings(hub.camp_store, id)), "SFX", "steam_whistle_rise")
@@ -213,7 +220,7 @@ func _ring_wish(id: String, db: float, rate: float, cue: String, puffs := 0) -> 
 	var post: Node3D = _posts[id]
 	var hub_obj: Object = hub
 	if puffs > 0:
-		hub_obj.call("puff", post.transform * (Vector3.UP * (float(post.get_meta("pole")) - WishThing.DROP_M)), puffs)
+		hub_obj.call("puff", mouth(id), puffs)
 	var game_obj: Object = hub_obj.get("game")
 	var audio_obj: Object = game_obj.call("audio") if game_obj != null else null
 	if audio_obj != null:
