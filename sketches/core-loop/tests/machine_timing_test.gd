@@ -15,7 +15,6 @@ extends SceneTree
 # Planted fault, which must turn it red: --plant-at-once moves all parts together.
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
-const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HZ := 120
@@ -30,8 +29,8 @@ const BURIED_M := 0.07
 # These go deeper today. They may not go deeper still.
 const BURIED_TODAY: Dictionary[String, float] = {"lobber": 0.10, "ramp_flipper": 0.21, "burrower": 0.13, "prop_crew": 0.29}
 
-# How high over the ground the fight holds one that hangs on the wind at the end of its blow.
-const FLIES_M: Dictionary[String, float] = {"kite_drone": KiteDrone.LANDS_UP_M}
+# The stand-in here stays on the ground, where these never are when their blow is spent. kite_dive_ground_test watches them.
+const FLIES: Array[String] = ["kite_drone"]
 
 
 class Crew extends CharacterBody3D:
@@ -217,7 +216,9 @@ func _strike(kind: String) -> void:
 
 
 func _check_spent(machine: MachineBody) -> void:
-	var low: float = _lowest(machine) + FLIES_M.get(machine.kind, 0.0)
+	if machine.kind in FLIES:
+		return
+	var low := _lowest(machine)
 	var limit: float = BURIED_TODAY.get(machine.kind, BURIED_M)
 	var _buried := _t.check("%s: spent, no part of it is buried" % machine.kind, machine.clip == "spent" and low >= -limit, "%.3f m in %s" % [low, machine.clip])
 	if machine.kind != "lamp_swarm":
