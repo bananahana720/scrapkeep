@@ -62,6 +62,8 @@ var _profile
 var _sitting := false
 var _group := ""
 var _open_folds: Array[String] = []
+# What was new when its kind was opened. It stays first until the kind is shut, so that no row moves once it is read.
+var _first: Array[String] = []
 var _start: Control
 var _pages: Array = []
 var _focus_ring: Array[Control] = []
@@ -223,6 +225,7 @@ func focus_first() -> void:
 func open_group(id: String) -> void:
 	_group = "" if active_tab == "arcs" and _group == id else id
 	_open_folds.clear()
+	_first.clear()
 	_rebuild()
 	if groups.has(id):
 		_hold(groups[id])
@@ -317,6 +320,7 @@ func _read(heading: String, words: String) -> void:
 func _close_all() -> void:
 	_group = ""
 	_open_folds.clear()
+	_first.clear()
 
 
 func _rebuild() -> void:
@@ -377,9 +381,13 @@ func _build_entries() -> void:
 		_mark_new(groups[kind], kind != _group and _has_new(listed))
 		if kind != _group:
 			continue
-		var fresh := found.filter(func(entry: Dictionary) -> bool: return entry.status == "new")
+		if _first.is_empty():
+			for entry: Dictionary in found:
+				if entry.status == "new":
+					_first.append(entry.id)
+		var fresh := found.filter(func(entry: Dictionary) -> bool: return entry.id in _first)
 		var unmet := listed.filter(func(entry: Dictionary) -> bool: return not entry.known)
-		_add_entries(fresh + found.filter(func(entry: Dictionary) -> bool: return entry.status != "new"))
+		_add_entries(fresh + found.filter(func(entry: Dictionary) -> bool: return entry.id not in _first))
 		if found.is_empty():
 			_add_entries(unmet)
 		elif "unmet" in _open_folds:
@@ -400,9 +408,7 @@ func _add_entries(listed: Array, most := HANDFUL) -> void:
 			var _read_it := row.focus_exited.connect(_see_entry.bind(id))
 		if not entry.known:
 			row.add_theme_color_override("font_color", UiTokens.quiet())
-	_fold_rest(listed, shown)
-	if folds.has("more"):
-		_mark_new(folds["more"], _has_new(listed.slice(shown.size())))
+	_fold_rest(listed, shown, _has_new(listed.slice(shown.size())))
 
 
 static func _has_new(listed: Array) -> bool:
@@ -587,9 +593,10 @@ func _handful(listed: Array, most := HANDFUL) -> Array:
 	return listed if "more" in _open_folds or listed.size() <= most + 1 else listed.slice(0, most)
 
 
-func _fold_rest(listed: Array, shown: Array) -> void:
+func _fold_rest(listed: Array, shown: Array, has_new := false) -> void:
 	if shown.size() < listed.size():
 		_add_fold("more", "%d more" % (listed.size() - shown.size()))
+		_mark_new(folds["more"], has_new)
 
 
 func _add_group(id: String, words: String, on_focus := Callable()) -> Button:

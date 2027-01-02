@@ -14,7 +14,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const LogbookPage := preload("res://src/ui/logbook_page.gd")
 const PAGE := "res://src/ui/logbook_page.gd"
 const KEYS := Profile.RUN_TALLY_KEYS
-const EXPECTED_CHECKS := 97
+const EXPECTED_CHECKS := 99
 
 # A full three-stage flow, as spine_run_log_test uses, with combat and boss doubles.
 class ScriptedGame extends Game:
@@ -72,6 +72,7 @@ func _run() -> void:
 	_check_run(spawner, run, profile)
 	_check_tally_merge()
 	_check_real_input(codex)
+	_check_rows_stay()
 	_game.free()
 	await _check_quit_reload()
 	_t.eq("SR12 expected check count", _t.checks + 1, EXPECTED_CHECKS)
@@ -392,6 +393,62 @@ func _check_tally_merge() -> void:
 	new_totals["kills"] = 2
 	_t.check("SR12 new run adds onto compacted base", stale.record_run_tallies("merge_c", new_totals) and stale.save() and stale.stat("kills") == 17.0)
 	_t.check("SR12 later terminal run preserves compacted totals", stale.settle_run_tallies("merge_c") and stale.save() and stale.stat("kills") == 17.0 and _has_no_run_tallies(stale))
+
+
+# One kind with nine new finds and three unmet, its first handful open.
+func _nine_new(named: String) -> Array:
+	var dir: String = _game.storage_dir.path_join(named)
+	var _made := DirAccess.make_dir_recursive_absolute(dir)
+	var book := Codex.new()
+	book.storage_dir = dir
+	for i in 12:
+		var id := "build%d" % i
+		book.declare({"id": id, "category": "build", "name": id, "hint": "h", "text": "t"})
+		if i < 9:
+			var _met := book.mark_known(id)
+	var far := Profile.new(dir.path_join("profile.json"))
+	var _fresh := far.load_profile()
+	var page := LogbookPage.new()
+	root.add_child(page)
+	page.refresh(book, far)
+	page.focus_first()
+	return [page, book]
+
+
+func _check_rows_stay() -> void:
+	var made := _nine_new("walked")
+	var page: LogbookPage = made[0]
+	var book: Codex = made[1]
+	var shown: Array = page.rows.keys()
+	for i in shown.size():
+		_send(page, book, _key(KEY_DOWN))
+	var read := shown.all(func(id: String) -> bool:
+		var row: Button = page.rows[id]
+		return row.icon == null)
+	var walked: bool = shown.size() == 5 and read and root.gui_get_focus_owner() == page.folds.get("more")
+	_send(page, book, _key(KEY_ENTER))
+	var now: Array = page.rows.keys()
+	var came_out: String = now[shown.size()] if now.size() > shown.size() else ""
+	var held := root.gui_get_focus_owner() as Button
+	var _stayed := _t.check("logbook opening more moves no read row and stands on the first that came out",
+		walked and now.slice(0, shown.size()) == shown and came_out != "" and held == page.rows[came_out] and held.icon != null,
+		"walked %s, shown %s, now %s, focus %s" % [walked, shown, now, held.text if held != null else "none"])
+	page.free()
+	book.free()
+	made = _nine_new("unmet")
+	page = made[0]
+	book = made[1]
+	var more: Button = page.folds["more"]
+	var marked := more.icon != null
+	var unmet: Button = page.folds["unmet"]
+	unmet.grab_focus()
+	_send(page, book, _key(KEY_ENTER))
+	var opened := page.rows.has("build9")
+	more = page.folds.get("more")
+	var _kept := _t.check("logbook more keeps its new mark when the unmet open",
+		marked and opened and more != null and more.icon != null, "marked %s, opened %s" % [marked, opened])
+	page.free()
+	book.free()
 
 
 # A far profile, walked with nothing but keys and pad through the root viewport.
