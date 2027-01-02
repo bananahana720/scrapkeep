@@ -11,6 +11,8 @@ extends SceneTree
 #    old way (every enemy), none does until the threat tier raises the cap at 45 s.
 # 3. Elites: asked to, director_held sends an elite pack past LEAVE_M away too, and counts it no more. One inside it and
 #    a yard crew past it stay. The real World, with stand-ins for the game, the ball and the park's errands.
+# 4. Far off: director_held tells the director how many living pack machines are past LEFT_M. One at a post is none of them.
+# PLANT --plant-untold -> [the machines of a pack past LEFT_M are told as far off]: the world keeps the count to itself
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
@@ -37,6 +39,12 @@ var t := T.new("director_hold_test")
 
 
 func _initialize() -> void:
+	if T.plant_active("--plant-untold"):
+		var code: GDScript = World
+		var line := "	crowd.far_off = far_off\n"
+		t.check("the fault is planted", code.source_code.contains(line))
+		code.source_code = code.source_code.replace(line, "")
+		code.reload()
 	_rule()
 	_dam_opening()
 	_run.call_deferred()
@@ -45,10 +53,11 @@ func _initialize() -> void:
 # The groups of the tree answer only once it runs.
 func _run() -> void:
 	_elites_left_behind()
+	_far_off()
 	quit(t.verdict())
 
 
-func _elites_left_behind() -> void:
+func _world() -> World:
 	var world := World.new()
 	root.add_child(world)
 	world.set_process(false)
@@ -56,6 +65,30 @@ func _elites_left_behind() -> void:
 	world.ctx = Ctx.new()
 	world.director = Director.new(3)
 	world.activities = Errands.new()
+	return world
+
+
+func _far_off() -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.remove_from_group("enemy")
+	var world := _world()
+	# As [metres from the ball, of a pack].
+	for row: Array in [[World.LEFT_M - 1.0, true], [World.LEFT_M + 1.0, true], [Director.HOLD_M + 1.0, true], [World.LEFT_M + 1.0, false]]:
+		var enemy := Node3D.new()
+		enemy.position = Vector3(row[0], 0.0, 0.0)
+		if row[1]:
+			enemy.set_meta("pack_seq", 1)
+		enemy.add_to_group("enemy")
+		root.add_child(enemy)
+	var _held := world.director_held()
+	# By name: a director that is not told must turn red here, not at a script error.
+	var told: Variant = world.director.get("far_off")
+	var _told := t.eq("the machines of a pack past LEFT_M are told as far off", told, 2)
+	var _all := t.eq("and all four are counted as living", world.director.alive_in_all, 4)
+
+
+func _elites_left_behind() -> void:
+	var world := _world()
 	var machine := func(away_m: float, mark: String) -> Node3D:
 		var enemy := Node3D.new()
 		enemy.position = Vector3(away_m, 0.0, 0.0)

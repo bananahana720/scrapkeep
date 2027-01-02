@@ -2702,6 +2702,7 @@ func _step_director(delta: float) -> void:
 		var gone := _make_room()
 		_director_alive_cached -= gone
 		pack_mind.alive_in_all -= gone
+		pack_mind.far_off -= gone
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
 	_step_camp_race(ball)
