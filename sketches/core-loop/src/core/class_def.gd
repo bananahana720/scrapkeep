@@ -87,7 +87,7 @@ static func unlock_open(unlock: Dictionary, earned: Callable) -> bool:
 static func all() -> Array[Resource]:
 	var list: Array[Resource] = [
 		make({"id": "pylon_engineer", "body_ready": true, "display_name": "Sable", "role": "Pylon engineer", "species": "fox",
-			"pitch": "Plant a beachhead, then launch off it like a cannonball. Grapple, vault off steep faces, mount a pylon and turret.",
+			"pitch": "Plant a beachhead, then launch off it like a cannonball. Harpoon, vault off steep faces, mount a pylon and turret.",
 			"weapon_id": "arc_caster", "movement_id": "grapple", "special_id": "detonation_gauge", "smash_id": "arc_slam", "line_id": "bank_shot", "ultimate_id": "cable_run",
 			"base_hp": 100.0, "hp_growth": 10.0,
 			"color": SABLE_COLOR, "shape": "ring", "motif": "sable", "sound": "pylon_plant",

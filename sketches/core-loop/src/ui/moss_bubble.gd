@@ -855,7 +855,7 @@ func say_line(speaker: String, words: String, urgent := false, through_fight := 
 	_on_air = {"when": "low_hull"} if urgent else ({"through_fight": true} if through_fight else {})
 	if to_end:
 		_on_air.to_end = true
-	_present(speaker, words, 0.0 if MomentRows.VOICES.has(speaker) else _voice(speaker, words))
+	_present(speaker, words, _voice(speaker, words))
 
 
 func in_combat() -> bool:
@@ -1188,7 +1188,7 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 
 
 func _seat_caller(who: String, line: String, voice_s: float) -> String:
-	var shown := String(LoreRows.SPEAKERS.get(who, ""))
+	var shown := String(LoreRows.SPEAKERS.get(who, MomentRows.VOICES.get(who, "")))
 	CallerTile.reduced_motion = reduced_motion
 	if _game != null and _game.flow != null:
 		_tile.pilots = _game.flow.classes
@@ -1197,7 +1197,10 @@ func _seat_caller(who: String, line: String, voice_s: float) -> String:
 		_tile.clear()
 	_lead = PLATE_LEAD if named else 0.0
 	_head = PLATE_HEAD if named else 0.0
-	return LoreRows.spoken({"text": line}) if named else line
+	if not named:
+		return line
+	var stripped := LoreRows.spoken({"text": line})
+	return stripped.trim_prefix(shown + ": ") if stripped.begins_with(shown + ": ") else stripped
 
 
 func caller() -> String:

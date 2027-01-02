@@ -131,6 +131,15 @@ func _run() -> void:
 	_t.check("B4 a pilot's call wears the pilot's colour", sable != null and _bubble.caller() == "sable" and tile.hands() == "keeper"
 			and tile.tint() == ClassDef.screen_color(sable.color) and tile.tint() != sable.color and label.text == "Three at once. Show-off.", "caller '%s', label '%s'" % [_bubble.caller(), label.text])
 
+	var bubble_node: MossBubble = _bubble
+	var tile_node: CallerTile = tile
+	bubble_node.say_line("dam_judge", "Clean jump.")
+	var judge_ok: bool = bubble_node.caller() == "dam_judge" and tile_node.visible and tile_node.hands() == "keeper" and label.text == "Clean jump." and bubble_node.text == "Railing hand: Clean jump."
+	bubble_node.say_line("fleet_chaser", "Lane clear.")
+	var chaser_ok: bool = bubble_node.caller() == "fleet_chaser" and tile_node.visible and tile_node.hands() == "fleet" and label.text == "Lane clear." and bubble_node.text == "Chaser: Lane clear."
+	var _b14: bool = _t.check("B14 neighbour and fleet machine voices raise their plates and strip duplicate names", judge_ok and chaser_ok,
+		"judge (%s), chaser '%s' (%s)" % [judge_ok, label.text, chaser_ok])
+
 	_bubble._present("nobody_drew_this", "Hello.", 0.0)
 	_t.check("B5 a speaker nobody drew keeps the plain bubble", _bubble.caller() == "" and not tile.visible and label.text == "nobody_drew_this: Hello."
 			and is_zero_approx(_bubble._lead), "caller '%s', label '%s', lead %.0f" % [_bubble.caller(), label.text, _bubble._lead])

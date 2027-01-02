@@ -312,9 +312,18 @@ const CALLERS := {
 	"caisson_crew": {"root": 57, "voice": "mallet", "bend": -1.1, "second": 3, "mouth": 1.1, "pace": 1.16, "db": 5.0},
 	"roost_crew": {"root": 69, "voice": "bell", "bend": 1.4, "second": -4, "mouth": 1.36, "pace": 0.82, "db": 3.0},
 	"crown_watch": {"root": 72, "voice": "chime", "bend": 0.45, "second": -5, "mouth": 1.2, "loose": 0.04, "db": 2.0},
+	"dam_judge": {"root": 65, "voice": "clav", "bend": 1.1, "pace": 0.92, "mouth": 1.18, "db": 3.5},
+	"pit_diner": {"root": 58, "voice": "tom", "bend": -1.3, "pace": 1.22, "mouth": 1.02, "db": 4.0},
+	"rope_hand": {"root": 71, "voice": "bell", "bend": 1.6, "pace": 0.86, "mouth": 1.32, "db": 3.0},
 	"waking": {"root": 48, "voice": "bell", "bend": -2.0, "pace": 1.38, "loose": 0.04, "db": 1.0},
 	"brindle": {"motif": "fleet", "lift": 12, "pace": 1.7, "lean": true, "mouth": 0.95, "db": 3.5},
 	"mind": {"root": 74, "voice": PURE, "grid": true, "db": -2.5},
+	"fleet_chaser": {"root": 63, "voice": "clav", "bend": 1.8, "pace": 0.72, "run": true, "db": 1.5},
+	"fleet_lobber": {"root": 56, "voice": "tom", "bend": -1.4, "pace": 1.18, "stop": 1.4, "db": 2.5},
+	"fleet_hooker": {"root": 66, "voice": "chime", "bend": 2.4, "pace": 0.96, "db": 1.0},
+	"fleet_plated_brute": {"root": 45, "voice": "fbass", "bend": -0.9, "pace": 1.48, "stop": 1.5, "db": 3.0},
+	"fleet_mag_trapper": {"root": 70, "voice": "keys", "bend": 0.3, "pace": 0.88, "loose": 0.02, "db": 0.5},
+	"fleet_ramp_flipper": {"root": 61, "voice": "brass", "bend": 1.2, "pace": 1.04, "lean": true, "db": 2.0},
 }
 const CHIRP_NOTE_S := 0.12
 const CHIRP_GAIN := 0.6
