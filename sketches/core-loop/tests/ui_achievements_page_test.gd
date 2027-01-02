@@ -206,12 +206,13 @@ func _words_of(read: Dictionary) -> int:
 
 
 # What the page says once this mark is chosen.
-func _said(page, id: String) -> Array:
-	page.rows[id].focus_entered.emit()
+func _said(page: AchievementsPage, id: String) -> Array:
+	var mark: Control = page.rows[id]
+	mark.focus_entered.emit()
 	return Array(page.said())
 
 
-func _reach_rows(page) -> void:
+func _reach_rows(page: AchievementsPage) -> void:
 	var original := root.size
 	var original_scale := root.content_scale_size
 	await _settle(0.6)
@@ -225,7 +226,8 @@ func _reach_rows(page) -> void:
 		_t.check("the wall sits inside the view at %s" % resolution, view.encloses(wall), "view %s wall %s" % [view, wall])
 		_t.check("the wall is centred at %s" % resolution, absf(wall.get_center().x - view.get_center().x) <= 2.0, "view %s wall %s" % [view, wall])
 		_t.check("Back is in view at %s" % resolution, view.encloses(page.back.get_global_rect()), str(page.back.get_global_rect()))
-		var marks: Array = page.rows.values()
+		var marks: Array[Control] = []
+		marks.assign(page.rows.values())
 		for pad: bool in [false, true]:
 			# Along each line of marks and down to the next, to and fro, as a hand goes over the wall.
 			marks[0].grab_focus()

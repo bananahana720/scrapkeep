@@ -93,6 +93,7 @@ func _check_riveted_margins(game) -> void:
 		root.size = res
 		root.content_scale_size = res
 		await _frames(2)
+		@warning_ignore("unsafe_method_access")
 		screens.toggle_work_orders()
 		await _frames(2)
 		var wo = screens.find_child("WorkOrdersPage", true, false)

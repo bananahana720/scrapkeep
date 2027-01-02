@@ -156,7 +156,8 @@ func _input(event: InputEvent) -> void:
 
 func _focus_first() -> void:
 	if is_visible_in_tree() and rows.has(_first):
-		(rows[_first] as Control).grab_focus()
+		var mark: Control = rows[_first]
+		mark.grab_focus()
 
 
 static func reading(id: String, profile, progress) -> Dictionary:
