@@ -240,7 +240,7 @@ class PromptAndToolingTests(unittest.TestCase):
         self.assertEqual(errors, [])
 
         cmd = build_reference_pack._build_cli_command(
-            "/home/andrew/.local/bin/gemini-api",
+            str(Path.home() / ".local/bin/gemini-api"),
             "hello",
             "gemini-nano-banana-3",
             "4:3",

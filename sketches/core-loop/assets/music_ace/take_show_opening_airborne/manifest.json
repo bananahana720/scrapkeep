@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-show-opening-airborne-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-show-opening-airborne-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_show_opening_airborne.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-show-opening-airborne-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_show_opening_airborne.wav",
    "bpm_before": 172.0,
    "bpm_after": 172.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_show_opening_airborne/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_show_opening_airborne/drums.wav",
      "sha256": "33ac882bf19d9a08a23c347a82dbd46ec5adb8b4ffd6f604c85563f17a0be9a7"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_show_opening_airborne/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_show_opening_airborne/bass.wav",
      "sha256": "449197108b64f4c80111f235730ee87963b302b901732a5504ff5ec7e314a940"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_show_opening_airborne/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_show_opening_airborne/other.wav",
      "sha256": "af21552ba2dbf0af4f74e52b17465a1e77e4630ee62ef5459b4c477d1d564937"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_show_opening_airborne/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_show_opening_airborne/vocals.wav",
      "sha256": "8317bd6e37ee6a003ef969ff5224c34ca3cb9dc367a4e9795fe43f495cccf685"
     }
    },

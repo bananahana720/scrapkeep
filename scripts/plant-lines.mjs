@@ -130,7 +130,8 @@ export function stalePlants(test, files) {
 }
 
 // quirk: a check that runs per park or tick rate fails as "120 Hz: <the check>" or "<the check> at 60 Hz"; the line names the check.
-const isNamed = (check, name) => name === check || (check.includes(" ") && name.includes(check));
+export const isNamed = (check, name) =>
+  name === check || (check.includes(" ") && name.includes(check));
 
 export function judgePlantRun(run, checks = []) {
   const not = (reason) => ({ caught: false, reason: `uncaught plant: ${reason}` });
@@ -173,7 +174,7 @@ async function runPlants(names, jobs) {
         console.log(`UNREAD ${test}:${line} ${problem}`);
         continue;
       }
-      const run = await runGodot(sketchDir, test, limit, undefined, undefined, args);
+      const run = await runGodot(sketchDir, test, limit, undefined, undefined, args, checks);
       const verdict = args.length
         ? judgePlantRun(run, checks)
         : {

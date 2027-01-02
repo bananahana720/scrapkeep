@@ -205,6 +205,18 @@
    }
   },
   {
+   "id": "part_shape_cushion_rail.glb",
+   "path": "res://assets/models/part_shapes/cushion_rail.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
    "id": "part_shape_deflect_plate.glb",
    "path": "res://assets/models/part_shapes/deflect_plate.glb",
    "class": "prop",
@@ -629,6 +641,22 @@
    }
   },
   {
+   "id": "part_shape_no_floor.glb",
+   "path": "res://assets/models/part_shapes/no_floor.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2900
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
    "id": "part_shape_orbital_flywheel.glb",
    "path": "res://assets/models/part_shapes/orbital_flywheel.glb",
    "class": "prop",
@@ -751,6 +779,22 @@
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
    }
+  },
+  {
+   "id": "part_shape_ramrod.glb",
+   "path": "res://assets/models/part_shapes/ramrod.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 3000
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_re_rack.glb",
@@ -1025,6 +1069,22 @@
    "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
+   "id": "part_shape_the_pot.glb",
+   "path": "res://assets/models/part_shapes/the_pot.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 3000
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
    "id": "part_shape_thin_pickings.glb",
    "path": "res://assets/models/part_shapes/thin_pickings.glb",
    "class": "prop",
@@ -1071,6 +1131,34 @@
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
    }
+  },
+  {
+   "id": "part_shape_wrong_way_down.glb",
+   "path": "res://assets/models/part_shapes/wrong_way_down.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_yo_yo_reel.glb",
+   "path": "res://assets/models/part_shapes/yo_yo_reel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   }
  ]
 }

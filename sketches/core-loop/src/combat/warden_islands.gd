@@ -888,6 +888,19 @@ func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 	_facts.emit(STONE_SHOT, stone)
 
 
+# His marks, for the recorder of the runs, and whether the ball stands in them.
+func telegraphs(_w: Variant, ball: Vector3) -> Array[Dictionary]:
+	return rows_of(_hazards, ball)
+
+
+static func rows_of(hazards: Array[Dictionary], ball: Vector3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for row: Dictionary in hazards:
+		var mark: Telegraph = row.mark
+		out.append({"id": mark.get_instance_id(), "covers": mark.contains(ball)})
+	return out
+
+
 # The next blow that falls on the ball if it rolls on, and how far its mark has filled. Empty while none does.
 func coming_blow() -> Dictionary:
 	var next := {}

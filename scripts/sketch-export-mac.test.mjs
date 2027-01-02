@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -18,6 +19,7 @@ import {
   macBuildStamp,
   macPresetDrift,
   metalCacheCount,
+  musicToShip,
   isUniversal,
   parseArgs,
   templatesDir,
@@ -151,12 +153,12 @@ test("BUILD.txt names the stems, the self-play pack and what was not checked", (
     dirty: false,
     stamp: "s",
     godot: "4.7.2",
-    stems: "not copied: none",
+    stems: "3 from /s",
     selfPlay: true,
     boot: "exit 0",
   });
   assert.match(text, /^commit: abc\n/);
-  assert.match(text, /stems: not copied: none/);
+  assert.match(text, /stems: 3 from \/s/);
   assert.match(text, /self-play pack/);
   assert.match(text, /not checked: .*win proof/);
   assert.doesNotMatch(
@@ -282,6 +284,28 @@ test("the macOS export puts NOTICE and the licences in the app's Resources befor
   const copy = 'await copyNotices(path.join(app, "Contents/Resources"));';
   assert.ok(source.includes(copy), "the macOS export never copies NOTICE and the licences");
   assert.ok(source.indexOf(copy) < source.indexOf('run("codesign", ['));
+});
+
+test("the Mac export refuses music that lacks one file or holds another one", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "mac-music-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const files = { drums: "drop.drums.ogg", bass: "drop.bass.ogg" };
+  const packs = path.join(dir, "packs");
+  const from = path.join(dir, "from");
+  for (const at of [packs, from]) mkdirSync(path.join(at, "park"), { recursive: true });
+  const manifest = { stems: Object.keys(files), clips: { drop: { files } } };
+  writeFileSync(path.join(packs, "park/manifest.json"), JSON.stringify(manifest));
+  const lines = Object.values(files).map(
+    (file) => `${createHash("sha256").update(file).digest("hex")}  park/${file}`,
+  );
+  writeFileSync(path.join(packs, "STEMS.sha256"), lines.join("\n") + "\n");
+  for (const file of Object.values(files)) writeFileSync(path.join(from, "park", file), file);
+
+  assert.deepEqual(musicToShip(packs, from).tracks, ["park"]);
+  writeFileSync(path.join(from, "park", files.bass), "an older cut");
+  assert.throws(() => musicToShip(packs, from), /1 music file.* do not match[^]*drop\.bass\.ogg/);
+  rmSync(path.join(from, "park", files.bass));
+  assert.throws(() => musicToShip(packs, from), /1 music file.* missing[^]*park\/drop\.bass\.ogg/);
 });
 
 test("swapFilesProblem refuses to start when a swapped file differs from git", () => {

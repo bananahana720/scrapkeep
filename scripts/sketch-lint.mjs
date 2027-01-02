@@ -40,6 +40,7 @@ import { lintSignalRed } from "./signal-red.mjs";
 import { COLOUR_KEEPS_RULES, lintColourKeeps } from "./colour-keeps.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { lintBallHarm } from "./ball-harm.mjs";
 import { lintPlaceBus } from "./place-bus.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
 import { lintGrain, lintLensOrder } from "./near-lens-paint.mjs";
@@ -1811,7 +1812,6 @@ export const L15_HZ_BASELINE = {
   "tests/enemy_tenacity_test.gd": 1,
   "tests/entrance_closeup_test.gd": 1,
   "tests/exp04_grapple_sling_test.gd": 1,
-  "tests/experimental_live_game_test.gd": 1,
   "tests/fight_phases_test.gd": 1,
   "tests/flume_side_spots_test.gd": 3,
   "tests/grapple_muts_test.gd": 1,
@@ -2455,10 +2455,6 @@ export const CONTACT_OWNERS = {
     sites: 1,
     why: "one site only asks whether there is any contact",
   },
-  "src/experimental/dynamic_setpieces.gd": {
-    sites: 1,
-    why: "legacy experimental pad overlap loop; sort bodies deterministically before promoting out of experimental",
-  },
   "src/movement/ball_rules.gd": {
     sites: 1,
     why: "contacts reduced with deterministic _faced_first tie-break",
@@ -3038,6 +3034,9 @@ const velocitySites = new Map(
     "src/combat/ultimate.gd:_begin_flight": ["Ultimate takes off"],
     "src/combat/ultimate.gd:_fly": ["Ultimate steers in flight"],
     "src/combat/ultimate.gd:_land": ["Ultimate releases into a roll"],
+    "src/combat/warden_glaze.gd:_send": [
+      "The glazed Warden's flank, its wheel and its steam send the ball on, never slower",
+    ],
     "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
     "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
     "src/presentation/great_fight.gd:_throw": [
@@ -3885,6 +3884,7 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
     ...lintColourKeeps(godotFiles, read),
     ...lintOldLook(godotFiles, read),
     ...lintPlaceBus(godotFiles, read),
+    ...lintBallHarm(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
     ...lintLayeredTextures({
       imports: imports.map(inside),

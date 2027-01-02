@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-crown-footwork-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-crown-footwork-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_crown_footwork.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-crown-footwork-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_crown_footwork.wav",
    "bpm_before": 163.64,
    "bpm_after": 163.64,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_footwork/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_footwork/drums.wav",
      "sha256": "c4d7078a61543f3d5710c16f95021ca0d107670c607b1181c2e2eaaefa593862"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_footwork/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_footwork/bass.wav",
      "sha256": "cf184c53c235c87d1d079ee7b4f111d1238aeed58064e15d1506303d605ff501"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_footwork/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_footwork/other.wav",
      "sha256": "bd6fb7bf51aefe543770835aeaf79301eb354459604b4ca40021859f3fe2e968"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_footwork/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_footwork/vocals.wav",
      "sha256": "1219d93396e3284122627c72e06b9e4adbf03816d55759674115d10e0f706e31"
     }
    },
