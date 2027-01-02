@@ -90,10 +90,13 @@ const ASIDE_WAYS: Array[float] = [PI * 0.5, -PI * 0.5, 0.0, PI * 0.25, -PI * 0.2
 # From this speed on the way out lies ahead of the ball, or as near to its roll as one is open: it can't turn back in time.
 const ROLLS_MPS := 2.0
 const ROLL_WAYS: Array[float] = [0.0, PI * 0.25, -PI * 0.25, PI * 0.5, -PI * 0.5, PI * 0.75, -PI * 0.75, PI]
+# A way out that rises by more than this for each metre is a climb: from its brakes a ball is not up it in time.
+const CLIMB := 0.05
 # So long it takes to see a mark.
 const SEEN_S := 0.35
 # A way that ends nearer than this to the middle of the machine leads into its body.
 const BODY_M := 3.0
+const BALL_M := 1.0
 const NORMAL_MIN_STAGE := 2
 const NORMAL_MIN_TIME := 45.0
 const ROWS := {
@@ -172,11 +175,12 @@ static func row(id: String) -> Dictionary:
 # carrier draws a bigger ring. A fence has half its width for a radius and runs `along`, across the way out. Its `at` is
 # where it begins.
 # `room` tells how many metres of ground more than it needs to stop on a ball has behind a mark's edge. One that stands
-# gets a way with no drop in reach, else the one with the most room: the arrow over the ball chooses like that too, and it
-# would lead across a mark that leaves another way. One that rolls at a drop can't turn in time: it is over the edge before
-# its pilot has seen the mark, and only has to stop.
+# gets a level or falling way before a climb (`ground` is the height at a place), and of those one with no drop in reach,
+# else the one with the most room: the arrow over the ball looks for that too, and it would lead across a mark that leaves
+# another way. One that rolls at a drop can't turn in time: it is over the edge before its pilot has seen the mark, and only
+# has to stop.
 static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float, rolls := Callable(), roll := Vector3.ZERO,
-		room := Callable()) -> Dictionary:
+		room := Callable(), ground := Callable()) -> Dictionary:
 	var back := ((ball - machine) * Vector3(1.0, 0.0, 1.0)).normalized()
 	if back == Vector3.ZERO:
 		back = Vector3.FORWARD
@@ -197,6 +201,14 @@ static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float,
 		if rolling and Vector2(end.x - machine.x, end.z - machine.z).length() < BODY_M or not rolls.call(ball, end):
 			continue
 		var metres: float = room.call({"form": "radial", "centre": ball - way * share * drawn_m, "r_out": drawn_m}, way) if room.is_valid() else INF
+		if not rolling:
+			# A climb is worse than any way with ground to stop on, the more the steeper it is, and better than one that ends at
+			# a drop. A way that brings the ball up against the machine is worse than any climb.
+			var climbs: float = (ground.call(end) - ground.call(ball)) / (to_go + CLEAR_M) if ground.is_valid() else 0.0
+			if climbs > CLIMB:
+				metres = minf(metres, -climbs)
+			if Vector2(end.x - machine.x, end.z - machine.z).length() < BODY_M + BALL_M:
+				metres = minf(metres, -1.0)
 		if metres > most:
 			most = metres
 			out = way
