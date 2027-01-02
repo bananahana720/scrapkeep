@@ -579,6 +579,7 @@ static func _material(id: String) -> ShaderMaterial:
 	if not _shaders.has(key):
 		var thins := look_material(look(id), s["blend"], true).duplicate() as ShaderMaterial
 		var drawn: Vector2 = (look_mesh(look(id), s["size"], s["blend"]) as QuadMesh).size
+		thins.set_meta(LoosePaint.BLENDS, true)
 		LoosePaint.own(thins, LoosePaint.clearance(maxf(drawn.x, drawn.y) * float(s.get("scale", SCALE)[1])), true)
 		if look(id) != "streak":
 			thins.set_shader_parameter("near_scale", NEAR_SHARE / maxf(drawn.x, drawn.y))

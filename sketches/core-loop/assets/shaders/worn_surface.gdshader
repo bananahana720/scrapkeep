@@ -38,6 +38,8 @@ instance uniform vec4 inst_dent : instance_index(11) = vec4(0.0);
 instance uniform vec4 inst_dent_way : instance_index(12) = vec4(0.0);
 // The one part that has it, so a wheel or an arm that turns past stays as it is. Below 0: a loose piece, all of it.
 instance uniform int inst_dent_part : instance_index(13) = -1;
+// 0 while it lives, 1 once it is wreckage: dull, and of the ground it lies on. The older bodies have the same dial.
+instance uniform float inst_dim : hint_range(0.0, 1.0), instance_index(14) = 0.0;
 
 // Rows of MATERIALS in kit.py.
 const int PAINTED = 0;
@@ -249,7 +251,7 @@ void fragment() {
 		bump_depth = 0.0;
 		// Glass with the first paint is a lamp, any other is a window.
 		if (paint == 0) {
-			EMISSION = lamp_warm;
+			EMISSION = lamp_warm * (1.0 - inst_dim);
 		}
 	}
 
@@ -312,6 +314,15 @@ void fragment() {
 		col = mix(col * mix(1.0, 0.6, inside * smoothstep(0.9, 0.1, face.x)), bright, bare);
 		metal = mix(metal, 0.7, bare);
 		rough = mix(rough, 0.38, bare);
+	}
+
+	// Dark and light stay apart, so it is still a wreck to look at, but nothing on it is red, white or shiny any more.
+	if (inst_dim > 0.0) {
+		float light = grey(col);
+		vec3 dull = (0.08 + 0.22 * light / (light + 0.2)) * mix(vec3(1.0), dust_color / max(grey(dust_color), 0.001), 0.25);
+		col = mix(col, dull, inst_dim);
+		rough = mix(rough, 0.92, inst_dim);
+		metal *= 1.0 - inst_dim;
 	}
 
 	// A batch has no instance uniforms of its own: there the colour's alpha says how much is left.

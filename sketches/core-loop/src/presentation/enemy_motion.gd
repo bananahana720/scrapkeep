@@ -42,6 +42,7 @@ var _power := 1.0
 var _finish := {}
 var ground := Callable()
 var rest := 0.0
+var _dull := 0.0
 const BOUNCE := 0.3
 const HEAVY_BOUNCE := 0.46
 const HEAVY_CONTACT := 4.0
@@ -53,6 +54,9 @@ const LAND_REST := 0.9
 const SINK_REST := 3.4
 const SINK_S := 0.7
 const SPIN_STILL := 0.01
+# Wreckage must not look like a machine that lives: from the first figure to the second, in seconds after the break, its
+# paint goes dull (inst_dim). The blow itself is still seen in full colour.
+const DULL_S := Vector2(0.08, 0.4)
 const TIP_PULL := 26.0
 const FALLS_FROM := 0.6
 # A part this much longer than it is thin does not stay standing on its end.
@@ -1105,8 +1109,19 @@ func life() -> float:
 	return seconds + rest
 
 
+func _go_dull() -> void:
+	var now := clampf((t - DULL_S.x) / (DULL_S.y - DULL_S.x), 0.0, 1.0)
+	if now == _dull:
+		return
+	_dull = now
+	for view: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if not view is ShellBurst:
+			view.set_instance_shader_parameter(&"inst_dim", now)
+
+
 func _physics_process(delta: float) -> void:
 	t += delta
+	_go_dull()
 	var left := clampf((1.0 - t / life()) / SHRINK, SPECK, 1.0) if rest == 0.0 \
 		else clampf((life() - t) / (seconds * SHRINK), SPECK, 1.0)
 	var spin_mult := 3.0 if style == "spin_down" else 1.0

@@ -12,6 +12,8 @@ const MAX_SCATTER_SHARDS := 80
 const INITIAL_BATCH_SIZE := 128
 
 const SCATTER_GRAVITY := 18.0
+# As EnemyMotion.DULL_S: wreckage must not look like a machine that lives.
+const SCATTER_DULL_S := Vector2(0.08, 0.4)
 const SCATTER_SHRINK := 0.75
 const SCATTER_SPECK := 0.01
 const SCATTER_BOUNCE := 0.3
@@ -200,6 +202,13 @@ func spawn_death_scatter(at: Vector3, direction: Vector3, count: int, seconds: f
 var _scatter_accum := 0.0
 
 
+# A splinter's paint so long after the break: dark and light stay apart, red and blue go. The shader reads it as linear.
+static func dulled(paint: Color, t: float) -> Color:
+	var light := paint.get_luminance()
+	var ash := 0.08 + 0.22 * light / (light + 0.2)
+	return paint.lerp(Color(ash, ash, ash), smoothstep(SCATTER_DULL_S.x, SCATTER_DULL_S.y, t))
+
+
 func step_scatter(delta: float) -> void:
 	if _scatter_mm == null:
 		return
@@ -258,8 +267,9 @@ func step_scatter(delta: float) -> void:
 			shard.pos = pos
 			shard.vel = v
 		_scatter_mm.set_instance_transform(write, Transform3D(turn * size, shard.pos))
+		if shard.slot != write or t - delta < SCATTER_DULL_S.y:
+			_scatter_mm.set_instance_color(write, dulled(shard.color, t))
 		if shard.slot != write:
-			_scatter_mm.set_instance_color(write, shard.color)
 			_scatter_mm.reset_instance_physics_interpolation(write)
 			shard.slot = write
 		if i != write:

@@ -142,6 +142,7 @@ func _run() -> void:
 		_t.check("%s: never more than a quarter of the picture" % way, seen.most <= (QUARTER if seen.size <= LoosePaint.LARGEST_M else BUILDING), "%.0f %%, longest %.1f m" % [seen.most * 100.0, seen.size])
 	_left_behind()
 	_arrivals()
+	await _goes_dull()
 	_t.check("every paint a loose piece wears can thin", LoosePaint.refused().is_empty(), str(LoosePaint.refused()).left(400))
 	_t.check("planted: nothing thrown is no piece", _way("none", func() -> Array: return [], false).pieces == 0)
 	_all_game()
@@ -183,6 +184,8 @@ func _rule() -> void:
 		var paint := LoosePaint.of(plain, LoosePaint.clearance(size)) as StandardMaterial3D
 		_look(INF)
 		_t.check("%.1f m: gone nearer than its own size" % size, paint.distance_fade_min_distance >= minf(size, LoosePaint.LARGEST_M), str(paint.distance_fade_min_distance))
+		@warning_ignore("return_value_discarded")
+		_t.check("%.1f m: no zone of dots" % size, paint.distance_fade_max_distance - paint.distance_fade_min_distance <= 0.1, str(paint.distance_fade_max_distance - paint.distance_fade_min_distance))
 		for arm: float in ARMS:
 			_look(arm)
 			_t.check("%.1f m, ball at %.1f m: whole 1.5 m before it" % [size, arm], paint.distance_fade_max_distance <= arm - LoosePaint.BEFORE_BALL_M + 0.001 and paint.distance_fade_max_distance > paint.distance_fade_min_distance, str(paint.distance_fade_max_distance))
@@ -298,9 +301,10 @@ func _ask(piece: Node3D, views: Array, out: Dictionary) -> void:
 	for arm: float in ARMS:
 		_look(arm)
 		var whole := arm - LoosePaint.BEFORE_BALL_M
-		var gone := minf(minf(size, LoosePaint.LARGEST_M), whole - LoosePaint.BAND_M - LoosePaint.LENS_STEP_M)
 		for view: GeometryInstance3D in views:
 			for paint in _paints(view):
+				var band: float = LoosePaint.SOFT_M if LoosePaint.see_through(paint) else LoosePaint.BAND_M
+				var gone := minf(minf(size, LoosePaint.LARGEST_M), whole - band - LoosePaint.LENS_STEP_M)
 				if gone > 0.0 and Cover.kept(view, paint, gone * 0.98, eye) > 0.0:
 					out.near = "%s drawn %.1f m from the lens, ball at %.1f m, it is %.1f m long" % [view.name, gone, arm, size]
 				if Cover.kept(view, paint, whole, eye) < (Cover.kept(view, paint, FAR_M, eye) if _see_through(paint) else 1.0):
@@ -382,6 +386,30 @@ func _left_behind() -> void:
 			return Cover.kept(view, paint, LoosePaint.LENS_FADE.x, Vector3.ZERO) == 0.0 and Cover.kept(view, paint, LoosePaint.LENS_FADE.y, Vector3.ZERO) == 1.0))
 		_t.check("what a break leaves of %s thins as a machine does" % kind, not views.is_empty() and thins, "%d views" % views.size())
 	_yard.free()
+
+
+# Broken off, a machine's parts go dull. One that lives does not.
+@warning_ignore_start("return_value_discarded")
+func _goes_dull() -> void:
+	_yard = Node3D.new()
+	root.add_child(_yard)
+	var kind: String = MachineBody.BUILT.filter(func(one: String) -> bool: return MachineBody.parts_scene(one) != null)[0]
+	MachineBody.stand(kind, _yard, 0.0)
+	var living := _yard.find_children("*", "MeshInstance3D", true, false)
+	var parts := _crew_pieces(kind)
+	for i in ceili(0.5 * Engine.physics_ticks_per_second):
+		await physics_frame
+	var dim := func(view: MeshInstance3D) -> bool: return view.get_instance_shader_parameter(&"inst_dim") == 1.0
+	_t.check("broken-off parts are dull within half a second", not parts.is_empty() and parts.all(dim), "%d parts" % parts.size())
+	_t.check("a living machine is not dulled", not living.is_empty() and living.all(func(view: MeshInstance3D) -> bool: return view.get_instance_shader_parameter(&"inst_dim") in [null, 0.0]))
+	# Without a screen a batch keeps no colours, so the rule itself is asked.
+	var fresh := HordePool.dulled(Color.RED, 0.0)
+	var old := HordePool.dulled(Color.RED, 0.5)
+	_t.check("a crowd's splinters start in their paint and lose it", fresh == Color.RED and old.s < 0.01 and old.get_luminance() > 0.1 and old.get_luminance() < fresh.get_luminance(), "%s, then %s" % [fresh, old])
+	var code := FileAccess.get_file_as_string("res://assets/shaders/worn_surface.gdshader")
+	_t.check("the worn paint declares inst_dim and mixes by it", code.contains("instance uniform float inst_dim") and code.contains("mix(col, dull, inst_dim)"))
+	_yard.free()
+@warning_ignore_restore("return_value_discarded")
 
 
 # Five ancient machines arrive 0.9 to 2.7 m from the eye, and once more from 5 m on. Without a screen no particle flies, so
@@ -554,7 +582,7 @@ func _crowd() -> Array:
 	var pool := HordePool.new()
 	pool.setup(_yard)
 	pool.spawn_death_scatter(Vector3.ZERO, Vector3.FORWARD, 6, 1.0, "pop", Callable())
-	pool.step_scatter(1.0 / 60.0)
+	pool.step_scatter(1.0 / Engine.physics_ticks_per_second)
 	return _yard.find_children("PooledDeathScatter", "", true, false)
 
 
@@ -609,7 +637,7 @@ func _fence() -> Array:
 	var fence := CampFence.new()
 	_yard.add_child(fence)
 	fence.setup(Transform3D.IDENTITY, _ground, null)
-	fence.step(1.0 / 60.0, fence.spot(0) + Vector3.BACK * 0.5, Vector3.FORWARD * 20.0)
+	fence.step(1.0 / Engine.physics_ticks_per_second, fence.spot(0) + Vector3.BACK * 0.5, Vector3.FORWARD * 20.0)
 	return _worn()
 
 
@@ -788,7 +816,7 @@ func _crate(broken: bool) -> Array:
 	var crate: Node3D = _worn()[0]
 	if not broken:
 		return [crate]
-	toss.step(1.0 / 60.0)
+	toss.step(1.0 / Engine.physics_ticks_per_second)
 	return _worn().filter(func(one: Node3D) -> bool: return one != crate)
 
 
