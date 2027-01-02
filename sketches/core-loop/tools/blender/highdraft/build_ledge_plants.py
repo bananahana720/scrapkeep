@@ -24,7 +24,7 @@ from mathutils import Euler, Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKETCH_ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 OUT_DIR = os.path.join(SKETCH_ROOT, "assets", "models", "highdraft")
-RAW_DIR = "/home/andrew/Projects/scrapkeep/artifacts/local/quarry/raw/model"
+RAW_DIR = os.path.expanduser("~/Projects/scrapkeep/artifacts/local/quarry/raw/model")
 
 
 def reset_scene():

@@ -16,14 +16,20 @@ import { test } from "node:test";
 import {
   CONTEXT,
   PARTS,
+  PICK,
   WHOLE_CONTEXT,
+  keptRuns,
+  myParts,
   nextPart,
   nodeFolder,
   partResult,
   pickPull,
+  pickRun,
   sandboxProfile,
+  sharesVerdict,
   testCommand,
   verdictOf,
+  wholeContext,
   wholeVerdict,
 } from "./branch-tester.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
@@ -67,7 +73,7 @@ test("finished before draft, then the newest; judged and put-off ones wait", () 
   ];
   assert.equal(pickPull(rows, { repo, now }).number, 3);
   assert.equal(pickPull(rows, { repo, now, done: { [sha(3)]: 2 } }).number, 2);
-  const putOff = { 2: now + 1, 3: now + 1 };
+  const putOff = { [sha(2)]: now + 1, [sha(3)]: now + 1 };
   assert.equal(pickPull(rows, { repo, now, putOff }).number, 1);
 });
 
@@ -107,11 +113,90 @@ test("a red game test is told beside another red stage, but not after a failed i
     assert.equal(judge(receipt([{ name, ok: false }, tests])), null, name);
 });
 
-test("two computers that share the pull requests never take the same one", () => {
-  for (const number of [4, 5]) {
-    const takers = [0, 1].filter((k) => pickPull([pull(number)], { repo, now, share: [k, 2] }));
-    assert.deepEqual(takers, [number % 2]);
-  }
+test("computers that share a commit play every part once, and each names its own share", () => {
+  const big = myParts("0,1/3");
+  const small = myParts("2/3");
+  assert.deepEqual([...big, ...small].sort(), [...PARTS].sort());
+  assert.notEqual(wholeContext("0/2"), wholeContext("1/2"));
+  assert.equal(wholeContext(), WHOLE_CONTEXT);
+  for (const text of ["3/3", "1", "/3", "0/0", "40/50"])
+    assert.throws(() => myParts(text), /--parts/, text);
+});
+
+test("all parts together hold every test once, and bots stay with the bots", () =>
+  inWorkshop((dir) => {
+    const names = Array.from({ length: 200 }, (_, i) => `made_up_${i}_test`);
+    for (const [i, name] of names.entries())
+      writeFileSync(
+        path.join(dir, `${name}.gd`),
+        i % 9 ? "" : "extends SceneTree\n# smoke: bots\n",
+      );
+    const played = PARTS.flatMap((part) => {
+      const said = execFileSync(process.execPath, ["-e", PICK, dir, part], { encoding: "utf8" });
+      const found = said.trim().split(",").filter(Boolean);
+      for (const name of found)
+        assert.equal(part.startsWith("bots"), names.indexOf(name) % 9 === 0, `${name} in ${part}`);
+      return found;
+    });
+    assert.deepEqual(played.sort(), [...names].sort());
+  }));
+
+test("the status for every game test is green only when every share is", () => {
+  const row = (share, state) => ({ context: wholeContext(share), state });
+  const say = (...rows) => sharesVerdict(rows, "0,1/3");
+  const half = row("0,1/3", "success");
+  assert.deepEqual(say(half), { state: "pending", description: "Still open: share 2 of 3" });
+  assert.equal(say(half, row("2/3", "pending")).state, "pending");
+  assert.equal(say(half, row("2/3", "error")).state, "error");
+  assert.equal(say(half, row("2/3", "success")).state, "success");
+  assert.equal(
+    say(half, row("2/4", "success"), { context: WHOLE_CONTEXT, state: "success" }).state,
+    "pending",
+  );
+  const red = say(row("0,1/3", "failure"));
+  assert.equal(red.state, "failure");
+  assert.match(red.description, /Still open: share 2 of 3/);
+  assert.ok(!half.context.startsWith(WHOLE_CONTEXT), "a share is named like the whole");
+});
+
+test("an unfinished run that does not say its share is begun anew", () => {
+  const runs = { a: { parts: {} }, b: { parts: {}, share: "0/1" }, c: { done: true } };
+  assert.deepEqual(Object.keys(keptRuns(runs)), ["b", "c"]);
+});
+
+test("shares are refused where every computer would post to one status", () => {
+  const argv = [
+    "scripts/branch-tester.mjs",
+    "--repo",
+    "o/r",
+    "--dir",
+    "/nowhere",
+    "--godot",
+    "/none",
+  ];
+  const said = spawnSync(process.execPath, [...argv, "--parts", "0/2"], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+  });
+  assert.notEqual(said.status, 0);
+  assert.match(said.stderr, /--parts needs --whole/);
+});
+
+test("a begun batch is finished first, then the newest batch, then the rest", () => {
+  const batch = (number, hour) =>
+    pull(number, { title: `Batch ${number}`, updated_at: `2026-01-01T${hour}:00:00Z` });
+  const single = pull(5, { title: "A door", updated_at: "2026-01-01T23:00:00Z" });
+  const pulls = [single, batch(6, 10), batch(7, 11)];
+  const pick = (runs, putOff = {}) => pickRun(pulls, { repo, now, runs, putOff })?.number;
+  const begun = (number, title) => ({ [sha(number)]: { number, title, parts: {} } });
+  assert.equal(pick({}), 7);
+  assert.equal(pick(begun(6, "Batch 6")), 6);
+  assert.equal(pick(begun(1, "Batch of a closed pull request")), 1);
+  assert.equal(pick(begun(1, "A wall")), 7);
+  assert.equal(pick(begun(6, "Batch 6"), { [sha(6)]: now + 1 }), 7);
+  const done = { [sha(6)]: { done: true }, [sha(7)]: { done: true } };
+  assert.equal(pick(done), 5);
+  assert.equal(pick({ ...done, ...begun(1, "A wall") }), 1);
 });
 
 test("a whole run leaves drafts alone", () => {
@@ -149,6 +234,18 @@ test("a whole run looks twice at what is not green, and then at the trunk below"
   const base = nextPart(wholeRun({ ...open, again }));
   assert.deepEqual([base.at, base.names], ["base", ["a_test"]]);
   assert.equal(nextPart(wholeRun({ ...open, again }, { onTrunk: true })), null);
+});
+
+test("a share of a run ends with its own parts and counts only those", () => {
+  const mine = myParts("2/3");
+  const share = "2/3";
+  const run = {
+    share,
+    parts: Object.fromEntries(mine.map((name) => [name, part({ green: ["a"] })])),
+  };
+  assert.equal(nextPart(run), null);
+  assert.equal(nextPart({ share, parts: {} }).part, mine[0]);
+  assert.match(wholeVerdict(run).description, new RegExp(`in ${mine.length} game tests`));
 });
 
 test("a whole run blames a branch only for what its trunk passes, and never hides a missing answer", () => {
@@ -289,25 +386,22 @@ test("a run fetches GitHub's merge, posts the result once and a stale merge is n
         },
       }).trim();
     sh("origin", "git init -q --bare -b t3/trunk .");
-    for (const name of ["scripts/ci", "sketches/core-loop/tests"])
+    for (const name of ["sketches/core-loop/tests"])
       mkdirSync(path.join(dir, "src", name), { recursive: true });
     for (const name of ["old_red_test", "new_red_test"])
       writeFileSync(path.join(dir, "src/sketches/core-loop/tests", `${name}.gd`), "");
     writeFileSync(path.join(dir, "src/sketches/core-loop/tests/bot_test.gd"), "# smoke: bots\n");
-    writeFileSync(
-      path.join(dir, "src/scripts/ci/shard-plan.mjs"),
-      'console.log(process.argv[3].startsWith("1/") ? "old_red_test,new_red_test" : "");',
-    );
     // quirk: a stand-in that is red for the old test always, and for the new one where the branch's file "new" lies.
     writeFileSync(
       path.join(dir, "src/scripts/sketch-smoke.mjs"),
-      `import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+      `import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const names = process.argv.filter((word) => word.endsWith("_test"));
 const ok = (name) => process.env.SMOKE_LONG_LIMITS === "1" &&
   (name === "bot_test" || (name === "new_red_test" && !existsSync("new")));
 const label = process.argv[process.argv.indexOf("--receipt") + 1];
+appendFileSync("../../solo", process.env.SMOKE_SOLO_JOBS + " " + names.join() + "\\n");
 mkdirSync("artifacts/local/receipts", { recursive: true });
 writeFileSync("artifacts/local/receipts/" + label + "-x.json", JSON.stringify({ head,
   results: names.map((name) => ({ label: "core-loop res://tests/" + name + ".gd", ok: ok(name) })) }));
@@ -351,7 +445,26 @@ process.exit(1);
     const answer = (row) => writeFileSync(path.join(dir, "pulls.json"), JSON.stringify([row]));
     tool(
       "gh",
-      `#!/bin/sh\ncase "$*" in *statuses*) echo "$*" >> ${dir}/posted; echo '{}';; *) cat ${dir}/pulls.json;; esac\n`,
+      `#!${process.execPath}
+const fs = require("fs"), words = process.argv.slice(2), posted = "${dir}/posted";
+if (words.includes("POST")) {
+  fs.appendFileSync(posted, words.join(" ") + "\\n");
+  // quirk: the other computer ends between this one's look at the shares and its sum.
+  const late = "${dir}/late";
+  const ended = / state=(?!pending)\\w+ -f context=Game/.test(fs.readFileSync(posted, "utf8"));
+  if (ended && words.includes("context=${WHOLE_CONTEXT}") && fs.existsSync(late)) {
+    fs.appendFileSync(posted, fs.readFileSync(late, "utf8"));
+    fs.rmSync(late);
+  }
+  console.log("{}");
+} else if (words.some((word) => word.includes("/status?"))) {
+  const newest = new Map(fs.readFileSync(posted, "utf8").trim().split("\\n").map((line) => {
+    const [, state, context] = /state=(\\w+) -f context=(.*) -f description=/.exec(line);
+    return [context, { state, context }];
+  }));
+  console.log(JSON.stringify({ statuses: [...newest.values()] }));
+} else console.log(fs.readFileSync("${dir}/pulls.json", "utf8"));
+`,
     );
     tool("npm", "#!/bin/sh\nexit 0\n");
     tool("queue", '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n');
@@ -407,6 +520,50 @@ process.exit(1);
     const said = readFileSync(path.join(dir, "posted"), "utf8");
     assert.ok(said.includes(WHOLE_CONTEXT) && said.includes("state=failure"), said);
     assert.match(said, /1 of 3 new red: new_red_test/);
+    const widths = readFileSync(path.join(dir, "solo"), "utf8").trim().split("\n").sort();
+    assert.deepEqual(
+      widths,
+      [
+        "1 bot_test",
+        "1 new_red_test,old_red_test",
+        "1 new_red_test,old_red_test",
+        "4 new_red_test",
+        "4 old_red_test",
+      ],
+      "only a first look crowds the solo tests, and never the bots",
+    );
+
+    const wholeSaid = (text) =>
+      text
+        .trim()
+        .split("\n")
+        .filter((line) => line.includes(`context=${WHOLE_CONTEXT} -f`))
+        .map((line) => /state=(\w+)/.exec(line)[1]);
+    rmSync(path.join(dir, "posted"));
+    const counts = ["0/2", "1/2"].map((share) => {
+      rmSync(path.join(dir, "whole.json"));
+      assert.equal(run("--whole", "--parts", share).status, 0);
+      const lines = readFileSync(path.join(dir, "posted"), "utf8").trim().split("\n");
+      const line = lines.filter((row) => row.includes(`context=${wholeContext(share)} -f`)).at(-1);
+      return Number(/(?:\d+ of|in) (\d+) |$/.exec(line.split("description=")[1])[1] ?? 0);
+    });
+    const shared = readFileSync(path.join(dir, "posted"), "utf8");
+    const halves = wholeSaid(shared);
+    const [first, second] = shared.split("\n");
+    assert.ok(first.includes(`state=pending -f context=${wholeContext("0/2")} -f`), first);
+    assert.ok(second.includes(`state=pending -f context=${WHOLE_CONTEXT} -f`), second);
+    assert.ok(!halves.includes("success"), halves.join());
+    assert.equal(halves.at(-1), "failure");
+    assert.equal(counts[0] + counts[1], 3, "the two shares leave a test out or play it twice");
+
+    rmSync(path.join(dir, "posted"));
+    rmSync(path.join(dir, "whole.json"));
+    const other = `x state=success -f context=${wholeContext("1/2")} -f description=x\n`;
+    writeFileSync(path.join(dir, "late"), other);
+    assert.equal(run("--whole", "--parts", "0/2").status, 0);
+    assert.ok(!existsSync(path.join(dir, "late")));
+    const late = wholeSaid(readFileSync(path.join(dir, "posted"), "utf8")).at(-1);
+    assert.notEqual(late, "pending", "a sum made before the other share ended was left standing");
 
     // quirk: a run that never starts leaves the receipt of the part before it, on the same commit.
     rmSync(path.join(dir, "posted"));

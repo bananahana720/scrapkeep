@@ -74,7 +74,7 @@ const CHAPTERS := [
 		"title": "First Launch",
 		"accepts": ["ach_d7_salt_skip", "warden_broken"],
 		"work_order": "wo_sable_1", "alt_loadout": "", "hidden": false,
-		"note": "Sable punched her own card on the way over the camp fence. The dam apron still wears two pylon scorch marks from her first landing.",
+		"note": "Moss opened the gate for her. Sable went over the fence, landed on the woodpile, then came back to shut the gate.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -82,7 +82,7 @@ const CHAPTERS := [
 		"title": "Sable's Mark",
 		"accepts": ["brindle_mark_sable"],
 		"work_order": "", "alt_loadout": "alt_sable_crater", "hidden": false,
-		"note": "Brindle entered Sable's speed as two foxes on the requisition ledger. She took the spare crater valve home as interest.",
+		"note": "Brindle booked her speed as two foxes and billed both. Sable paid for one and took his spare crater valve as change.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.sable_ch2_ramp"],
 	},
 	{
@@ -90,7 +90,7 @@ const CHAPTERS := [
 		"title": "Arch Acrobat",
 		"accepts": ["dig_mark_sable", "order:wo_sable_2"],
 		"work_order": "wo_sable_2", "alt_loadout": "", "hidden": false,
-		"note": "The Dig headframe had no ramp, so Sable treated the hoist crossbeams as a launch rail. Pit crew stopped filing safety slips after lap three.",
+		"note": "One morning on the shift board has been rubbed out. From the side you can still read it. It says Sable.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -98,7 +98,7 @@ const CHAPTERS := [
 		"title": "Sky Slingshot",
 		"accepts": ["ach_sable_cable_runs", "order:wo_sable_3"],
 		"work_order": "wo_sable_3", "alt_loadout": "", "hidden": false,
-		"note": "Every cable run across the Highdraft leaves three fresh anchors humming in the wind. Roost weavers now tie laundry lines to hers.",
+		"note": "Sable left three anchors up in the wind. The Roost dries its socks on them and holds up numbers when she flies past. Mostly fours.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -106,7 +106,7 @@ const CHAPTERS := [
 		"title": "Off the Clock",
 		"accepts": ["crown_mark_sable"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "Sable crossed the Crown at full speed and filled in her own return time on the card. She was halfway back to the dam before the ink dried.",
+		"note": "Her card for the last shift is blank but for one line. Where it asks who she rode with, she has drawn a very small boot.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -114,7 +114,7 @@ const CHAPTERS := [
 		"title": "Never Clocked Out",
 		"accepts": ["rivet_rescued"],
 		"work_order": "wo_rivet_1", "alt_loadout": "", "hidden": false,
-		"note": "Rivet stepped out of the Spillway cage already checking rail clearance by ear. Nobody admitted locking the latch from the inside.",
+		"note": "The cage at the Spillway was latched from the inside. Rivet handed Moss the key, said nothing, and went back for his oil can.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -122,7 +122,7 @@ const CHAPTERS := [
 		"title": "Rivet's Mark",
 		"accepts": ["brindle_mark_rivet"],
 		"work_order": "", "alt_loadout": "alt_rivet_point_blank", "hidden": false,
-		"note": "Brindle audited a record with zero misses and lost his furnace floor in the process. Rivet kept the calibration lens for close work.",
+		"note": "Brindle's audit of Rivet runs to nine pages. Under remarks by the accused it says no. Rivet kept the furnace lens for close work.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -130,7 +130,7 @@ const CHAPTERS := [
 		"title": "True Seam",
 		"accepts": ["dig_mark_rivet", "order:wo_rivet_2"],
 		"work_order": "wo_rivet_2", "alt_loadout": "", "hidden": false,
-		"note": "Down in the Dig dark, Rivet steered purely by the ring of copper benches under his shell. Every cut landed dead centre on the seam.",
+		"note": "Rivet found the seam in the dark by knocking on it. The Dig knocked back, to be friendly. He stood there a good while after.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.rivet_ch3_seam"],
 	},
 	{
@@ -138,7 +138,7 @@ const CHAPTERS := [
 		"title": "Rail Over Wind",
 		"accepts": ["ach_rivet_line_true", "order:wo_rivet_3"],
 		"work_order": "wo_rivet_3", "alt_loadout": "", "hidden": false,
-		"note": "Highdraft crosswinds bend every cable except the one Rivet drives straight down the line. He still claims the storm sounded slightly flat.",
+		"note": "Rivet told the Roost their longest cable was flat. They tuned it all afternoon. He listened to the whole thing and said thanks, out loud.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -146,7 +146,7 @@ const CHAPTERS := [
 		"title": "Visor Up",
 		"accepts": ["crown_mark_rivet"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "The Mind asked to see who listened so closely. Rivet flipped the visor up for three seconds, nodded once, and rolled down for supper.",
+		"note": "Moss has put a bell by Rivet's place at supper, in case he wants to say something. Last night he rang it for the salt.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -154,7 +154,7 @@ const CHAPTERS := [
 		"title": "Knocking Back",
 		"accepts": ["dig_rescued"],
 		"work_order": "wo_kest_1", "alt_loadout": "", "hidden": false,
-		"note": "Kest came out of the buried gallery with chalk on her feathers and six measured charge weights written along her sleeve.",
+		"note": "Kest came out of the gallery with chalk on her feathers. Moss asked if she wanted tea. She is still thinking about it.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -162,7 +162,7 @@ const CHAPTERS := [
 		"title": "Kest's Mark",
 		"accepts": ["brindle_mark_kest"],
 		"work_order": "", "alt_loadout": "alt_kest_sticky_rain", "hidden": false,
-		"note": "Brindle billed her by the hour while she hovered above the Slag Bowl. She settled the invoice in three simultaneous charges.",
+		"note": "Brindle billed her by the hour while she hovered. She checked his sums. He owed her eleven minutes.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -170,7 +170,7 @@ const CHAPTERS := [
 		"title": "Bench Clearance",
 		"accepts": ["dig_mark_kest", "order:wo_kest_2"],
 		"work_order": "wo_kest_2", "alt_loadout": "", "hidden": false,
-		"note": "The Waking knocked back beneath the benches. Kest stopped counting twice, planted one clean line across the seam, and committed on the beat.",
+		"note": "The Waking knocked under the benches. Kest had her ruler out before the second knock. Then she put it down and knocked back.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -178,7 +178,7 @@ const CHAPTERS := [
 		"title": "Homecoming",
 		"accepts": ["ach_kest_homecoming", "order:wo_kest_3"],
 		"work_order": "wo_kest_3", "alt_loadout": "", "hidden": false,
-		"note": "Highdraft thermals still lift off the Anvil at golden hour. Kest circled her old roost once, checked the bolts, and kept flying higher.",
+		"note": "She flew up to her old bed in the clouds. It was damp. She brought the blanket home and said it was for somebody else.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.kest_ch4_roost"],
 	},
 	{
@@ -186,7 +186,7 @@ const CHAPTERS := [
 		"title": "Committed",
 		"accepts": ["crown_mark_kest"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "The Mind offered to hold the sky steady forever. Kest dropped her smoke blink without measuring once and took the updraft home.",
+		"note": "The Mind offered her a sky that never moves. She said no in under a second. Then she had to sit down.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -274,7 +274,7 @@ const CHAPTERS := [
 		"title": "Remembered",
 		"accepts": ["mind_quieted"],
 		"work_order": "wo_cannon_1", "alt_loadout": "", "hidden": false,
-		"note": "One rim gun stopped firing during the Crown storm and rolled down to camp alone. It arrived oiled, apologetic, and humming Sable's riff.",
+		"note": "It came down the hill alone, oiled and very polite. Moss asked what it wanted. It had written a list. The list said sorry.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -282,7 +282,7 @@ const CHAPTERS := [
 		"title": "Cannon's Mark",
 		"accepts": ["brindle_mark_cannon"],
 		"work_order": "", "alt_loadout": "alt_cannon_lane_walk", "hidden": false,
-		"note": "Brindle filed the Cannon as reclaimed artillery before seeing it call a lane on the off-beat. The ledger page tore straight down the middle.",
+		"note": "Brindle stamped the Cannon as surplus. The Cannon held still for it, to be helpful. Then it sat on the stamp.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -290,7 +290,7 @@ const CHAPTERS := [
 		"title": "Old Acquaintance",
 		"accepts": ["dig_mark_cannon", "order:wo_cannon_2"],
 		"work_order": "wo_cannon_2", "alt_loadout": "alt_cannon_rush_wake", "hidden": false,
-		"note": "The Waking recognised the Cannon's ring cadence from before the handover. Both machines paused a full measure before the floor dropped.",
+		"note": "The Waking knew its voice. The Cannon said good evening. Nobody had ever said that to the Waking, and it needed a minute.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -298,7 +298,7 @@ const CHAPTERS := [
 		"title": "Four Families",
 		"accepts": ["ach_cannon_recital", "order:wo_cannon_3"],
 		"work_order": "wo_cannon_3", "alt_loadout": "", "hidden": false,
-		"note": "Lane, split, rush, and plate landed in order without a metronome in sight. The gun stopped correcting its own pitch after bar four.",
+		"note": "Four songs and no clock. It got one note wrong and looked round to see who was cross. Everybody was tapping along.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.cannon_ch4_recital"],
 	},
 	{
@@ -306,7 +306,7 @@ const CHAPTERS := [
 		"title": "Old Tune",
 		"accepts": ["ach_cannon_old_tune", "crown_mark_cannon"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "The Mind played the crew's song one note wrong for years. Its own gun climbed the spire and played the melody right back.",
+		"note": "The Mind had the crew's song one note wrong for years. The Cannon went up and played it properly. Then it asked if that was too loud.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{

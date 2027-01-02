@@ -62,8 +62,9 @@ var _travel := Vector3.ZERO
 
 
 # The part of a body that hangs on `bones`, as a mesh of its own about its middle. With `cells`, the places of what it was
-# made of round the body's axis, a torn plate holds them together. `coat` is worn in place of the paint `over`.
-static func cut(view: MeshInstance3D, skel: Skeleton3D, bones: Array, cells := PackedVector3Array(), over: Material = null, coat: Material = null) -> ArrayMesh:
+# made of round the body's axis, a torn plate holds them together. `coat` is worn in place of the paint `over`. The plate
+# is of zinc or of iron, as his.
+static func cut(view: MeshInstance3D, skel: Skeleton3D, bones: Array, cells := PackedVector3Array(), over: Material = null, coat: Material = null, zinc := true) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	var source := view.mesh as ArrayMesh
 	var held := {}
@@ -102,7 +103,7 @@ static func cut(view: MeshInstance3D, skel: Skeleton3D, bones: Array, cells := P
 		var paint := view.get_active_material(surface)
 		found.append([arrays, coat if paint == over and coat != null else paint, format])
 	if cells.size() > 1:
-		var plate := _plate(cells)
+		var plate := _plate(cells, WardenIron.ZINC_PLATE if zinc else WardenIron.PLATE, WardenIron.ZINC_STEEL if zinc else WardenIron.STEEL)
 		for point: Vector3 in plate[Mesh.ARRAY_VERTEX]:
 			box = box.expand(point)
 		found.append([plate, coat if coat != null else over, 0])
@@ -146,8 +147,8 @@ static func _picked(list: Variant, order: PackedInt32Array, count: int) -> Varia
 	return type_convert(out, typeof(list))
 
 
-# A bent plate through the cells, torn at both ends.
-static func _plate(cells: PackedVector3Array) -> Array:
+# A bent plate through the cells, torn at both ends. Its faces wear `plate` and its torn edges `steel`.
+static func _plate(cells: PackedVector3Array, plate: Color, steel: Color) -> Array:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var first := cells[0]
@@ -170,13 +171,13 @@ static func _plate(cells: PackedVector3Array) -> Array:
 	var rows := PLATE_ENDS.size() - 1
 	for row in rows:
 		for step in PLATE_STEPS:
-			_patch(tool, [spot.call(row, step, false), spot.call(row, step + 1, false), spot.call(row + 1, step + 1, false), spot.call(row + 1, step, false)], WardenIron.ZINC_PLATE)
-			_patch(tool, [spot.call(row, step + 1, true), spot.call(row, step, true), spot.call(row + 1, step, true), spot.call(row + 1, step + 1, true)], WardenIron.ZINC_PLATE)
-		_patch(tool, [spot.call(row, 0, true), spot.call(row, 0, false), spot.call(row + 1, 0, false), spot.call(row + 1, 0, true)], WardenIron.ZINC_STEEL)
-		_patch(tool, [spot.call(row, PLATE_STEPS, false), spot.call(row, PLATE_STEPS, true), spot.call(row + 1, PLATE_STEPS, true), spot.call(row + 1, PLATE_STEPS, false)], WardenIron.ZINC_STEEL)
+			_patch(tool, [spot.call(row, step, false), spot.call(row, step + 1, false), spot.call(row + 1, step + 1, false), spot.call(row + 1, step, false)], plate)
+			_patch(tool, [spot.call(row, step + 1, true), spot.call(row, step, true), spot.call(row + 1, step, true), spot.call(row + 1, step + 1, true)], plate)
+		_patch(tool, [spot.call(row, 0, true), spot.call(row, 0, false), spot.call(row + 1, 0, false), spot.call(row + 1, 0, true)], steel)
+		_patch(tool, [spot.call(row, PLATE_STEPS, false), spot.call(row, PLATE_STEPS, true), spot.call(row + 1, PLATE_STEPS, true), spot.call(row + 1, PLATE_STEPS, false)], steel)
 	for step in PLATE_STEPS:
-		_patch(tool, [spot.call(0, step, true), spot.call(0, step + 1, true), spot.call(0, step + 1, false), spot.call(0, step, false)], WardenIron.ZINC_STEEL)
-		_patch(tool, [spot.call(rows, step, false), spot.call(rows, step + 1, false), spot.call(rows, step + 1, true), spot.call(rows, step, true)], WardenIron.ZINC_STEEL)
+		_patch(tool, [spot.call(0, step, true), spot.call(0, step + 1, true), spot.call(0, step + 1, false), spot.call(0, step, false)], steel)
+		_patch(tool, [spot.call(rows, step, false), spot.call(rows, step + 1, false), spot.call(rows, step + 1, true), spot.call(rows, step, true)], steel)
 	tool.index()
 	tool.generate_tangents()
 	return tool.commit_to_arrays()

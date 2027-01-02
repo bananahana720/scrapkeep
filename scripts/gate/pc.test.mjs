@@ -616,7 +616,7 @@ test("a step's environment keeps its data home and slot pool under the gate root
   );
   assert.equal(env.SCRAPKEEP_LOCK_DIR, "/g/locks/tests-1-350");
   assert.deepEqual([env.SMOKE_SLOTS, env.SMOKE_FULL, env.GODOT_BIN], ["4", "1", "/bin/godot"]);
-  assert.throws(() => stepEnv({ root: "/g", id: "../../home/andrew", godot: "g" }), /outside \/g/);
+  assert.throws(() => stepEnv({ root: "/g", id: "../../home/someone", godot: "g" }), /outside \/g/);
   assert.throws(() => stepEnv({ root: "/g", id: "", godot: "g" }), /outside/);
   assert.notEqual(
     stepEnv({ root: "/g", id: "a", godot: "g" }).SCRAPKEEP_LOCK_DIR,

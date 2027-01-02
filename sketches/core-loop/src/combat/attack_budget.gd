@@ -12,6 +12,9 @@ const PER_HEFT_CLASS := 1
 const PER_WORLD := 2
 const LATE := 12
 const MIN_GAP := 0.2
+# Of these kinds no more than so many attack at once: a cutter's mark lies for two seconds, and four of them would never
+# leave the floor clear.
+const KIND_AT_ONCE := {"line_cutter": 2}
 const MAX_VOLLEY_JOIN := 2
 # With more machines than this in line, blows also fall between two beats.
 const BEAT_LINE := 2
@@ -162,6 +165,15 @@ static func _fight_room(unit: Node, tree: SceneTree) -> bool:
 	return busy.has(unit.get_instance_id()) or busy.size() < cap
 
 
+static func _kind_has_room(unit: Node, tree: SceneTree) -> bool:
+	var kind := str(unit.get("kind"))
+	if not KIND_AT_ONCE.has(kind):
+		return true
+	return at_the_ball(tree).keys().filter(func(id: int) -> bool:
+		var other := instance_from_id(id)
+		return other != unit and is_instance_valid(other) and str(other.get("kind")) == kind).size() < KIND_AT_ONCE[kind]
+
+
 # Whether a machine may leave the waiting ring to get near the ball: one that cuts ahead of it, or has
 # to be close to strike. Ask each step while it wants to. Beside an awake Warden or boss no more are out
 # at once than there are turns free, so the others do not all run at the same spot behind them.
@@ -224,6 +236,9 @@ static func ask(unit: Node, lead := 0.0, hurts := true, strike := -1.0) -> bool:
 	if unit.has_method("waits_to_part") and unit.waits_to_part():
 		return false
 	var tree := unit.get_tree()
+	if not _kind_has_room(unit, tree):
+		withdraw(unit)
+		return false
 	if LandingBook.slow() and hurts:
 		return _ask_slow(unit, tree, lead)
 	_drop_reservation(unit)

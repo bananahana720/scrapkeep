@@ -12,6 +12,7 @@ import {
   checkTrunkGate,
   evaluateHookOutcome,
   executeHookPlan,
+  guardsBase,
   isHighLoad,
   onlyCloudTrials,
   parseHookArgs,
@@ -327,6 +328,76 @@ test("a load check that a measurement kept from starting holds the push back", (
     { cwd: "/repo", spawn: () => ({ status: MEASURING, stdout: "" }) },
   );
   assert.equal(result.ok, false);
+});
+
+test("the guards are read only for a push of the checked out commit, with the trunk at hand", () => {
+  const cwd = mkdtempSync(path.join(os.tmpdir(), "pre-push-guards-"));
+  try {
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+        cwd,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    const commit = (text) => {
+      git("-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", text);
+      return git("rev-parse", "HEAD");
+    };
+    git("init", "-q");
+    const other = commit("other");
+    const head = commit("head");
+    const pushed = (tip) => guardsBase([tip, "--not", "--remotes"], { cwd });
+    assert.equal(pushed(head), null);
+    git("update-ref", "refs/remotes/origin/t3/trunk", other);
+    assert.equal(pushed(head), "origin/t3/trunk");
+    assert.equal(pushed(other), null);
+    assert.equal(guardsBase([], { cwd }), null);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("a push that wrote a script is told which guards are missing and is not held back", () => {
+  const ran = [];
+  const told = [];
+  const read = (stdout) =>
+    executeHookPlan(
+      { jsFiles: [], guardsSince: "origin/t3/trunk" },
+      {
+        cwd: "/repo",
+        errLog: (line) => told.push(line),
+        spawn: (cmd, args) => {
+          ran.push([cmd, ...args]);
+          return { status: 1, stdout };
+        },
+      },
+    );
+  const red = read(
+    "  carries a branch\nPASS carried branches current\n  a removed check\n  to say: tests/a_test.gd: says nothing\n" +
+      "FAIL tests say what they guard and what turns them red (1 to say)\n",
+  );
+  assert.equal(red.ok, true);
+  assert.match(red.ranLabels[0], /^test-guards\(1 to say/);
+  assert.deepEqual(told, ["pre-push[test-guards]: tests/a_test.gd: says nothing"]);
+  assert.deepEqual(ran, [
+    [
+      process.execPath,
+      path.join("/repo", "scripts/sketch-fast.mjs"),
+      "--guards-only",
+      "--base",
+      "origin/t3/trunk",
+    ],
+  ]);
+  const stale = "  carries a branch (stale)\nFAIL carried branches current (1 stale)\n";
+  assert.deepEqual(read(stale).ranLabels, ["test-guards(not read)"]);
+  assert.deepEqual(read("  a notice\nPASS tests say what they guard\n").ranLabels, ["test-guards"]);
+  assert.deepEqual(read(undefined).ranLabels, ["test-guards(not read)"]);
+  assert.equal(told.length, 1);
+  const runner = readFileSync(new URL("../sketch-fast.mjs", import.meta.url), "utf8");
+  assert.ok(runner.includes('stage("tests say what they guard'), "the runner still says it so");
+  assert.ok(runner.includes("log(`  to say: ${line}`)"), "the runner still marks what is to say");
+  const body = readFileSync(HOOK, "utf8").split("if (isMain(import.meta.url))")[1];
+  assert.match(body, /if \(plan\.scripts\.length\) plan\.guardsSince = guardsBase\(unpublished\);/);
 });
 
 test("a merged trunk is not loaded again, but what the merge itself changed is", () => {
