@@ -22,6 +22,7 @@ const TOUCH_M := 0.05
 # As in wreck_pose_test.gd: how far its middle may be from over what it lies on.
 const CARRIED_M := 0.15
 const BRICK := Vector3(0.8, 1.2, 0.5)
+const LEVEL_BOX := [[-1.5, 1.0, -0.9], [1.5, 1.0, -0.9], [1.5, -1.0, -0.9], [-1.5, -1.0, -0.9], [-1.5, -1.0, 0.9], [-1.5, 1.0, 0.9], [1.5, -1.0, 0.9], [1.5, 1.0, 0.9]]
 const SLOPE := deg_to_rad(20.0)
 
 var t := T.new("wreck_rest_test")
@@ -29,8 +30,10 @@ var t := T.new("wreck_rest_test")
 
 func _initialize() -> void:
 	_lies_safely("struck in any step it lies safely", Vector3.DOWN)
-	_lies_safely("and so it does on a slope", Vector3.DOWN.rotated(Vector3.RIGHT, SLOPE))
+	for way in 8:
+		_lies_safely("and so it does on a slope, %d degrees round" % (way * 45), Vector3.DOWN.rotated(Vector3.RIGHT.rotated(Vector3.UP, TAU * way / 8.0), SLOPE))
 	_brick()
+	_level_corners()
 	quit(t.verdict())
 
 
@@ -66,6 +69,27 @@ func _brick() -> void:
 	var down := _turned(rest).inverse() * Vector3.DOWN
 	var flat := maxf(absf(down.x), maxf(absf(down.y), absf(down.z)))
 	var _ok := t.check("a brick comes to lie flat", flat > 0.9999 and absf(down.y) < 0.01, str(down))
+
+
+# Two corners exactly level with each other: whichever comes first, none of the box ends up in the ground.
+func _level_corners() -> void:
+	var points := PackedVector3Array()
+	for at: Array in LEVEL_BOX:
+		var _full := points.append(Vector3(at[0], at[1], at[2]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var deepest := 0.0
+	for n in TRIES:
+		for falls: float in [-1.0, 1.0]:
+			var rest := _fall(points, Vector3.ZERO, falls, Vector3.DOWN)
+			for at in points:
+				deepest = maxf(deepest, -(_turned(rest) * at).y - rest.high)
+		for i in points.size():
+			var other := rng.randi_range(i, points.size() - 1)
+			var kept := points[i]
+			points[i] = points[other]
+			points[other] = kept
+	var _ok := t.check("no corner is left in the ground", deepest < TOUCH_M, "%.2f m deep" % deepest)
 
 
 func _fall(points: PackedVector3Array, middle: Vector3, falls: float, weight: Vector3) -> RestingPose.Rest:

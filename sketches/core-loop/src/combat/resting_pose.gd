@@ -23,6 +23,7 @@ class Rest:
 	var pitch := 0.0
 	var high := 0.0
 	var turns := 0
+	var safe := false
 
 
 # middle: where its weight is. top: the way its top pointed when it was struck. falls: -1 onto its back, 1 onto its face.
@@ -33,11 +34,11 @@ static func find(points: PackedVector3Array, middle: Vector3, top: Vector3, fall
 	var near_side := signf(middle.x) if middle.x != 0.0 else 1.0
 	for roll: float in [0.0, near_side * ONTO_A_SIDE, -near_side * ONTO_A_SIDE]:
 		var back := (Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, falls * THROWN)).inverse()
-		var rest := _roll_over(points, middle, back * Vector3.DOWN, back * weight, falls)
+		var rest := _roll_over(points, middle, back * Vector3.DOWN, weight, falls)
 		var lies := top.angle_to(Basis(Vector3.BACK, rest.roll) * Basis(Vector3.RIGHT, rest.pitch) * top) >= LIES_FROM
-		if lies and rest.high <= LIES_BELOW_M:
+		if rest.safe and lies and rest.high <= LIES_BELOW_M:
 			return rest
-		var costs := rest.high + (0.0 if lies else 100.0)
+		var costs := rest.high + (0.0 if lies else 100.0) + (0.0 if rest.safe else 1000.0)
 		if costs < lowest:
 			lowest = costs
 			best = rest
@@ -78,14 +79,17 @@ static func _roll_over(points: PackedVector3Array, middle: Vector3, down: Vector
 	var edge := Vector3.ZERO
 	var rest := Rest.new()
 	while rest.turns < MOST_TURNS:
+		_turn_to(rest, down)
+		var pull := (Basis(Vector3.BACK, rest.roll) * Basis(Vector3.RIGHT, rest.pitch)).inverse() * weight
 		var ground := down.dot(pivot)
-		var hangs := middle + weight * ((ground - down.dot(middle)) / maxf(weight.dot(down), 0.1))
+		var hangs := middle + pull * ((ground - down.dot(middle)) / maxf(pull.dot(down), 0.1))
 		var way := (hangs - pivot).slide(down)
 		if edge != Vector3.ZERO:
 			way = way.slide(edge.slide(down).normalized())
 		if rest.turns >= 2:
 			var side := _open_side(points, down, ground, hangs)
 			if side.is_empty():
+				rest.safe = true
 				break
 			pivot = side[0]
 			way = side[1]
@@ -95,32 +99,35 @@ static func _roll_over(points: PackedVector3Array, middle: Vector3, down: Vector
 		ground = down.dot(pivot)
 		# The point that takes the smallest turn to come down: of two angles the smaller has the smaller y for the same x.
 		var from := way.dot(pivot)
-		var ahead := -1.0
+		var ahead := 0.0
 		var up := 0.0
 		var next := pivot
 		for at in points:
 			var x := way.dot(at) - from
-			var y := ground - down.dot(at)
-			if y * ahead < up * x and (x > 0.001 or y > TOUCH_M):
+			var y := maxf(ground - down.dot(at), 0.0)
+			if (next == pivot or y * ahead < up * x) and (x > 0.001 or y > TOUCH_M):
 				ahead = x
-				up = maxf(y, 0.0)
+				up = y
 				next = at
 		if next == pivot:
 			break
 		var turn := atan2(up, ahead)
-		var after := (down * cos(turn) + way * sin(turn)).normalized()
-		weight = Quaternion(down, after) * weight
-		down = after
+		down = (down * cos(turn) + way * sin(turn)).normalized()
 		edge = next - pivot
 		rest.turns += 1
 	rest.high = down.dot(pivot)
+	_turn_to(rest, down)
+	return rest
+
+
+# The roll and the pitch that bring this way to the ground.
+static func _turn_to(rest: Rest, down: Vector3) -> void:
 	rest.roll = asin(clampf(-down.x, -1.0, 1.0))
 	rest.pitch = atan2(down.z, -down.y)
 	# The same pose the other way round, for what lies on its side: less to turn until it is there.
 	if absf(rest.pitch) + absf(rest.roll) > PI:
 		rest.pitch -= signf(rest.pitch) * PI
 		rest.roll = (PI if rest.roll >= 0.0 else -PI) - rest.roll
-	return rest
 
 
 # Where it goes over next: a point on the edge of what touches the ground that its middle hangs over the most, and the way

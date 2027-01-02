@@ -247,7 +247,7 @@ func _lies_on_the_ground(kind: String) -> void:
 	var half: float = body.get(&"half_height")
 	var middle := up.dot(tilt.global_position - at)
 	var flat: bool = broad.y - broad.x > stood.y - stood.x
-	t.check("%s is much lower than it stood" % kind, lies.y < (stood.y - stood.x) * 0.9 or (flat and middle < half * 0.8),
+	t.check("%s is much lower than it stood" % kind, middle < half * (0.95 if flat else 0.8) and (flat or lies.y < (stood.y - stood.x) * 0.8),
 		"%.2f of %.2f m, its middle %.2f of %.2f m" % [lies.y, stood.y - stood.x, middle, half])
 	var over := tilt.basis.y.angle_to(under.normal)
 	t.check("%s has the slope of the ground" % kind, absf(over - body.rests_at()) < 0.05 and over > 1.3, "%.0f degrees" % rad_to_deg(over))

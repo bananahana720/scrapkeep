@@ -513,14 +513,14 @@ func _pose(delta: float) -> void:
 	_rocked += delta
 	if _fall == 0.0 or _row.has("struck_over"):
 		_sat += delta
+	if _row.falls and _falls == 0.0 and _sat > 0.0:
+		_find_rest()
 	if not _measured and _sat > 0.0 and _age >= SLACK_FROM_S:
 		_measured = true
 		_slack_from = _age
 		_measure_slack()
 		_measure_blot()
 	_reseat_left = maxf(0.0, _reseat_left - delta)
-	if _row.falls and _falls == 0.0 and _sat > 0.0:
-		_find_rest()
 	_lie(_gone_over(), delta)
 	_swing_slack()
 	_darken_ground()
@@ -583,6 +583,7 @@ func _weigh() -> void:
 
 # Away from the blow: onto its face if it was struck from behind.
 func _find_rest() -> void:
+	_forget_what_came_off()
 	_falls = 1.0 if _tipped or _rock_axis.cross(Vector3.UP).dot(_own.z) > 0.0 else -1.0
 	_falls_on = _normal
 	var own := Transform3D(_own, Vector3.ZERO)
@@ -835,15 +836,19 @@ func _about_its_pin(part: Dictionary, pin: Vector3) -> Vector3:
 	return into * (rig.get_bone_global_pose(over).basis.orthonormalized() if over >= 0 else Basis.IDENTITY) * pin
 
 
+# A plate or a tool may have been taken off it since it was struck.
+func _forget_what_came_off() -> void:
+	_skin.assign(_skin.filter(is_instance_valid))
+	_slack.assign(_slack.filter(_still_on))
+
+
 func _still_on(part: Dictionary) -> bool:
 	return is_instance_valid(part.rig if part.has("rig") else part.node)
 
 
 # Once, when it is down: how far each slack part can fall before it lies on the ground.
 func _measure_slack() -> void:
-	# A plate or a tool may have been taken off it since it was struck.
-	_skin.assign(_skin.filter(is_instance_valid))
-	_slack.assign(_slack.filter(_still_on))
+	_forget_what_came_off()
 	# Its last pose is not the one it was struck in.
 	var gone := _gone_over()
 	_lie(gone)
@@ -995,8 +1000,10 @@ func slack() -> Array[Dictionary]:
 # How wide the body lies, once it is down.
 func _measure_blot() -> void:
 	var span := Rect2()
-	for i in _feet.size():
-		var foot := _tilt.basis * _feet[i]
+	# What falls flat keeps only the few points it comes down on.
+	var outline := _body_points() if _row.falls else _feet
+	for i in outline.size():
+		var foot := _tilt.basis * outline[i]
 		span = Rect2(Vector2(foot.x, foot.z), Vector2.ZERO) if i == 0 else span.expand(Vector2(foot.x, foot.z))
 	if span.has_area():
 		_blot_size = span.size * 1.12
