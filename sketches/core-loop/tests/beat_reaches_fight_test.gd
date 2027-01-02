@@ -6,6 +6,8 @@ extends SceneTree
 # Every other beat test hands MusicBeat a clock of its own, so none of them notices when the band is not connected.
 # This one starts the game as a player does, not in test mode, and touches nothing between the band and the fight.
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access")
+const Audio := preload("res://src/presentation/audio.gd")
 const Game := preload("res://src/game.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
 const T := preload("res://tests/support/t.gd")
@@ -26,7 +28,7 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	await physics_frame
-	var audio: Object = game.presentation.audio
+	var audio: Audio = game.presentation.audio
 	audio.bake_now()
 	for i in 120:
 		await physics_frame

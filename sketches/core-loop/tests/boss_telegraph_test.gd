@@ -116,8 +116,10 @@ func _expose() -> void:
 			_cued["slag" if h.attack_id.begins_with("slag") else "charge"] += 1
 			if h.warn_seconds < FightPhases.CUED_WARN - 1e-6:
 				_short_cued += 1
+		@warning_ignore("unsafe_method_access")
 		if not _seen.has(h.get_instance_id()):
-			h.went_live.connect(_went_live.bind(h.get_instance_id(), _boss.clock))
+			var mark: Hazard = h
+			var _linked := mark.went_live.connect(_went_live.bind(mark.get_instance_id(), _boss.clock))
 		_seen[h.get_instance_id()] = h.attack_id
 		if newest == null or h.age < newest.age:
 			newest = h
@@ -160,6 +162,7 @@ func _record(source: String) -> void:
 	for h in _boss.active_hazards():
 		if h.attack_id.begins_with(family) and h.is_live() and h.contains(ball):
 			# It is first seen on the tick after it was laid, and steps once more before it strikes.
+			@warning_ignore("unsafe_method_access")
 			drawn = maxf(drawn, float(_warned.get(h.get_instance_id(), -1.0)) + 2.0 * DT + (FightPhases.CUE_LEAD if h.cued else 0.0))
 	_hits[family].append(drawn)
 

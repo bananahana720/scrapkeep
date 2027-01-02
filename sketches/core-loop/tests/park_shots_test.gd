@@ -10,6 +10,7 @@ extends SceneTree
 # Evidence limit: whether the lights can be read and whether it is fun is for a drawn run and a player.
 
 const Game := preload("res://src/game.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Director := preload("res://src/world/director.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Horde := preload("res://src/world/horde.gd")
@@ -266,8 +267,10 @@ func _throws_a_live_one(table: ParkTable) -> void:
 	var from := shot.at + Vector3.LEFT * (ParkTable.REACH_M + 8.0)
 	from.y = float(_ground().call(&"height", from.x, from.z)) + 1.2
 	var hands: Intent.Scripted = g.player.source
-	g.player.reset_to(from, Vector3.RIGHT * 4.0)
-	g.camera.snap(Vector3.RIGHT)
+	var ball: PlayerBall = g.player
+	ball.reset_to(from, Vector3.RIGHT * 4.0)
+	var camera: ChaseCamera = g.camera
+	camera.snap(Vector3.RIGHT)
 	var machine: Node3D = combat.call(&"spawn_enemy", "chaser", from + Vector3.RIGHT * 3.0)
 	machine.set(&"max_hp", 1000.0)
 	machine.set(&"hp", 1000.0)

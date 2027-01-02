@@ -81,6 +81,7 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	_measured = true
 	_real_game()
+	@warning_ignore("missing_await")
 	_real_shot()
 	return false
 
@@ -274,9 +275,10 @@ func _real_game() -> void:
 	_t.check("b5 the reticle follows the shot through parallax", centre.distance_to(pixel) < 0.1, "ring %s shot %s" % [centre, pixel])
 
 
+@warning_ignore_start("unsafe_method_access", "return_value_discarded")
 # The player's own press, with the picture kicked and shaken on the very tick the gun goes off.
 func _real_shot() -> void:
-	var cam = _game.camera
+	var cam: ChaseCamera = _game.camera
 	var source := Intent.Scripted.new()
 	_game.player.source = source
 	_game.events.shot_fired.connect(_on_shot)
@@ -296,13 +298,14 @@ func _real_shot() -> void:
 
 func _on_shot(_weapon: String, _from: Vector3, _to: Vector3) -> void:
 	var point: Vector3 = _game.combat.last_shot["point"]
-	var cam = _game.camera
+	var cam: ChaseCamera = _game.camera
 	_shots.append({"rest": _off_line(point, _rest(cam), _game.ctx.aim_forward()),
 		"lens": _off_line(point, cam.cam.global_position, -cam.cam.global_basis.z)})
 
 
 func _off_line(point: Vector3, from: Vector3, way: Vector3) -> float:
 	return (point - from).cross(way.normalized()).length()
+@warning_ignore_restore("unsafe_method_access", "return_value_discarded")
 
 
 func _mounted_picture() -> void:

@@ -169,7 +169,7 @@ func _holders_stand_nowhere() -> void:
 	for kind: String in Roster.ROWS:
 		var row: Dictionary = Roster.ROWS[kind]
 		if row.get("holds", false):
-			t.check("%s can hold a ball, so no world has it" % kind, int(row["world"]) == 0, "world %s" % row["world"])
+			var _ok := t.check("%s can hold a ball, so no world has it" % kind, int(row["world"]) == 0, "world %s" % row["world"])
 
 
 func _through_the_middle() -> void:
