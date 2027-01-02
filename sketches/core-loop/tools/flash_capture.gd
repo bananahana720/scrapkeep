@@ -47,6 +47,9 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--") and "=" in arg:
 			settings[arg.substr(2, arg.find("=") - 2)] = arg.substr(arg.find("=") + 1)
+	if settings.has("frames"):
+		quit(_score_film(settings["frames"], float(settings.get("fps", "60"))))
+		return
 	if DisplayServer.get_name() == "headless" or not settings.has("out"):
 		printerr("flash_capture: needs a rendered display and -- --out=<absolute dir>")
 		quit(2)
@@ -277,6 +280,25 @@ func _clip_finish() -> void:
 		file.close()
 	print("flash_capture clip: plant=%s frames=%d fps=%.1f floor=%.1f/s busy worst=%.1f/s in region %d line=%.1f -> %s" % [_plant, _times.size(), fps, floor_worst, worst, worst_region, FLASH_LINE, info["verdict"]])
 	quit(0 if pass_clip else 1)
+
+
+# A fight as it was filmed, every effect at once: the numbered pictures smash_film.gd and throw_film.gd leave in a
+# folder, by the same measure as the clip. Needs no display.
+func _score_film(dir: String, fps: float) -> int:
+	var names := Array(DirAccess.get_files_at(dir)).filter(func(n: String): return n.get_extension() in ["jpg", "png"] and n.get_basename().is_valid_int())
+	names.sort()
+	for n: String in names:
+		_times.append(_times.size() / fps)
+		_series.append(region_means(Image.load_from_file(dir.path_join(n)), GRID, SAMPLE_STEP, _lin))
+	var rows := _score(0.0, INF)
+	var worst := -1.0
+	for row in rows:
+		worst = maxf(worst, row["flashes_per_second"])
+	var passed := _times.size() >= 60 and worst <= FLASH_LINE
+	print("flash_capture film: %d pictures, worst %.1f flashes a second, line %.1f -> %s" % [_times.size(), worst, FLASH_LINE, "pass" if passed else "fail"])
+	for row in rows:
+		print("  part %d of the screen: %.0f/s, light %.3f to %.3f" % [row["region"], row["flashes_per_second"], row["luminance_min"], row["luminance_max"]])
+	return 0 if passed else 1
 
 
 func _score(from: float, to: float) -> Array:

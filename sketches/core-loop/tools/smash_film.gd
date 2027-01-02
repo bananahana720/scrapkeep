@@ -4,12 +4,18 @@ extends SceneTree
 # one ram for each of --kinds at --speed, --brake seconds later the brakes.
 # --dozen=1 puts twelve of each kind in the way and beats them all at the first touch.
 # --back=1.6 looks back that long after the hit, for a second and a half.
+# --size=800x450 --looks=low: for a computer without a graphics card.
+# --yard=1 films in the plain test yard, which such a computer can draw in minutes.
 # Numbered pictures (60 for each second) and notes.txt go to --out.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const Yard := preload("res://src/dev/yard.gd")
+const YardTable := preload("res://src/dev/yard_table.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
-const SIZE := Vector2i(1600, 900)
+var _size := Vector2i(1600, 900)
+var _looks := "high"
+var _yard := false
 var _stage := 1
 var _kinds: Array = ["chaser"]
 var _lead := false
@@ -29,6 +35,11 @@ var _lines := []
 var _game
 var _src
 
+class YardGame extends Game:
+	func _chosen_table() -> Script:
+		return YardTable
+
+
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		var v := arg.get_slice("=", 1)
@@ -41,11 +52,14 @@ func _initialize() -> void:
 			"--brake": _brake_after = float(v)
 			"--back": _back = float(v)
 			"--after": _after = float(v)
+			"--size": _size = Vector2i(int(v.get_slice("x", 0)), int(v.get_slice("x", 1)))
+			"--yard": _yard = v == "1"
+			"--looks": _looks = v
 			"--out": _dir = v
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_log = _dir.path_join("notes.txt")
-	root.size = SIZE
-	root.content_scale_size = SIZE
+	root.size = _size
+	root.content_scale_size = _size
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	_main.call_deferred()
 
@@ -61,13 +75,20 @@ func _snap() -> void:
 
 func _main() -> void:
 	RenderingServer.frame_post_draw.connect(_snap)
+	# Nothing is drawn until the film starts: without a graphics card that is most of the wait. Needs --fixed-fps.
+	RenderingServer.render_loop_enabled = false
 	seed(7)
-	GraphicsPreset.apply("high")
-	_game = Game.new()
+	GraphicsPreset.apply(_looks)
+	if _looks == "low":
+		root.scaling_3d_scale = 0.6
+	_game = YardGame.new() if _yard else Game.new()
 	_game.test_mode = true
-	_game.table = "park"
+	if not _yard: _game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null: await process_frame
+	if _yard:
+		await _in_the_yard()
+		return
 	_game.run.run_seed_override = 1
 	_game.ctx.calm = true
 	_src = Intent.Scripted.new()
@@ -85,7 +106,24 @@ func _main() -> void:
 		print("NO SPOT")
 		quit(1)
 		return
-	await _smashes(spot[0], spot[1])
+	await _film(spot[0], spot[1])
+
+
+func _in_the_yard() -> void:
+	var yard: Node = Yard.hook(_game, "one_hooker")
+	while yard.pack.is_empty(): await process_frame
+	yard.set_physics_process(false)
+	_game.ctx.calm = true
+	_src = Intent.Scripted.new()
+	_game.player.source = _src
+	_game.run.set_max_hp(999999.0)
+	for enemy in get_nodes_in_group("enemy"): enemy.queue_free()
+	var at: Vector3 = _game.player.shown_position()
+	await _film(Vector2(at.x, at.z), Vector2(0.0, -1.0))
+
+
+func _film(base: Vector2, d: Vector2) -> void:
+	await _smashes(base, d)
 	var f := FileAccess.open(_log, FileAccess.WRITE)
 	f.store_string("\n".join(_lines))
 	f.close()
@@ -106,7 +144,9 @@ func _smashes(base: Vector2, d: Vector2) -> void:
 		for i in 40:
 			await process_frame
 			if i % 8 == 0 and is_instance_valid(e): print("%s y %.1f ground %.1f hp %.0f" % [kind, e.global_position.y, _game.ctx.terrain.height(e.global_position.x, e.global_position.z), e.hp])
+		if _looks == "low": root.msaa_3d = Viewport.MSAA_DISABLED
 		_rec = true
+		RenderingServer.render_loop_enabled = true
 		for i in 10: await process_frame
 		if not is_instance_valid(e): note("%s lost early" % kind); continue
 		e.hp = 1.0
@@ -154,6 +194,7 @@ func _smashes(base: Vector2, d: Vector2) -> void:
 			note("%s MISSED" % kind)
 			if is_instance_valid(e): e.queue_free()
 		_rec = false
+		RenderingServer.render_loop_enabled = false
 		_src.hold = {}
 		n += 1
 
