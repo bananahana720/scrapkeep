@@ -43,10 +43,6 @@ var reduced_motion := false
 var _numbers: Array = []
 
 
-static func all_types() -> Array:
-	return ALL_TYPES.duplicate()
-
-
 static func type_of_kind(kind: String) -> String:
 	return ImpactLook.type_of_kind(kind)
 
@@ -236,10 +232,6 @@ func path_rects(except: Dictionary = {}) -> Array[Rect2]:
 
 func _text_width(number: Dictionary, size: int) -> float:
 	return UiFonts.mono().get_string_size(str(maxi(1, roundi(number["value"]))), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-
-
-func visible_count() -> int:
-	return _numbers.size()
 
 
 func shown() -> Array:

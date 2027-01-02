@@ -1,8 +1,8 @@
 # Scrapkeep
 
-3D physics-rolling roguelite in Godot 4.7.2 + Jolt (`sketches/core-loop/`). Paid services and deployments need the owner's yes.
+3D roguelite in Godot 4.7.2 + Jolt (`sketches/core-loop/`). Paid services and deployments need the owner's yes.
 
-Every model call re-reads the conversation: put independent reads and checks into one. Run checks in the foreground (600000 ms limit); queued jobs go to the background (7200000 ms), then end the turn until they report.
+Every model call re-reads the conversation: batch independent reads and checks. Run checks in the foreground (600000 ms limit), queued jobs in the background (7200000 ms); then end the turn.
 
 ## Read before you change
 
@@ -14,8 +14,8 @@ Every model call re-reads the conversation: put independent reads and checks int
 ## Domain judgment
 
 - **Momentum is sacred:** never stop or hijack a rolling ball or the player's aim.
-- **Deep modules & data-driven scope:** Put new state and behaviour behind narrow public methods on the owning module (no cross-module `_`, no upward imports). Encode stage, world, and pilot rules as data-row fields (`park_defs.gd`, `alpha_defs.gd`, `shift_board.gd`), never `if map_id ==` switches in shared systems.
-- **Determinism & verification:** Read ball position via `PlayerBall.shown_position()` (place via `reset_to()`); keep save schemas backwards-compatible with legacy JSON; reset static/global state in `_reset()` for `--shuffle` runs; test at 60, 90, 120 Hz; sort same-tick Jolt contacts deterministically; prove new guards with planted faults.
+- **Deep modules:** Put new state and behaviour behind narrow public methods on the owning module (no cross-module `_`, no upward imports). Encode stage, world, and pilot rules as data-row fields (`park_defs.gd`, `alpha_defs.gd`), never `if map_id ==` switches in shared systems.
+- **Determinism:** Read ball position via `PlayerBall.shown_position()` (place via `reset_to()`); keep old JSON saves loading; reset static state in `_reset()` for `--shuffle`; test at 60, 90, 120 Hz; sort same-tick Jolt contacts; prove new guards with planted faults.
 - **Honest results:** A PASS with a `SCRIPT ERROR` line is not a pass. Call a red "known" only after comparing its log with the trunk's. Never weaken a check to get a pass; name every changed check in the pull request. Without `--table=park` a test may play an old map.
 - **The player's saves:** never open, list or change the player's real `app_userdata/core-loop` folder. Every engine start gets its own absolute save folder under `artifacts/local/` (`XDG_DATA_HOME`, on a Mac `HOME`).
 
@@ -23,19 +23,21 @@ Every model call re-reads the conversation: put independent reads and checks int
 
 A second small agent writes the quickest check (type or lint rule before test, 60 s at most) and shows it red without the change. Commit line `Check: <test>` if one exists, `No-check: <why>` if nothing can turn red. `npm run prove:check` proves it.
 
-A draft skips affected Godot tests: push finished pieces, mark it ready, join on a green `CI gate` (`npm run ci:state`).
+## Hand work over
+
+- `git fetch origin t3/trunk`, then branch from it. `gh pr create --draft --base t3/trunk`, which stays a draft: the Build thread joins drafts in batches, which play the affected tests. Tools and tests go first.
+- Before: the tests you changed pass (Node: `node --test <file>`), for the game also `npm run sketch:ready -- --full`; `gh pr checks <number>` is green; a reader who did not build it says yes to the full final SHA. A later commit needs a new yes.
+- Put SHA and yes in the pull request; tell Build or whoever asked you.
+- A game test says `# guards: <file> <function>` (`npm run sketch:fast -- --guards-only --base origin/t3/trunk`), a new one over 60 s `# slow: <why>`.
+- Address refused: `git config user.email 215390099+bananahana720@users.noreply.github.com`.
+- Join the trunk again only for something you need or a conflict. Once yours is in an open batch, later work goes into a new pull request.
 
 ## Verification map
 
-- `npm run preflight` (10 s) — run first.
-- `npm run states:clear` — lists old run folders; `-- --yes` removes.
-- `npm run worktree:deps` — `node_modules` in a new worktree; new clone: `npm ci` (`node scripts/import-stamp.mjs import` for Godot imports).
-- `npm run sketch:ready` — **required before you call work on the game done**, also in the cloud: scripts and warnings, scene files. It plays nothing: after a change to what happens in play, run `-- --full` too. The stop hook and a cloud push ask for a pass for exactly your files; trunk and pull request need `-- --full`. Not finished? `-- --unfinished "<why>"`. Exit 3: the check is broken, not the game.
-- `npm run sketch:lint` — GDScript, layer and word-budget lint.
-- `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts and their users compile, no line uses a removed name (30 s, no import).
-- `npm run park:bake` — after a layout or bake tool change (`sketch:lint` fails while a map is stale).
-- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs. A test its code does not lead to says `# guards: <file> <function>`.
-- `npm run dev:console -- recipe combat-visual-check` — combat, HUD, FlashGuard.
-- PC: `~/.local/bin/cpuq` gives every job its turn at the graphics card. Frame times count only alone: `npm run sketch:frametime`, or `cpuq --cores 4 --kind timing --limit <minutes> --name <name> -- <command>`.
-- `npm run gauntlet:eyes` — drawn gauntlet.
-- `npm run sketch:ui-audit` — UI finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).
+- First `npm run worktree:deps` (a clone: `npm ci`), then `npm run preflight`. Godot imports: `node scripts/import-stamp.mjs import`.
+- `npm run sketch:ready` — **required before work on the game is done**: scripts, warnings, scenes. It plays nothing; `-- --full` does. The stop hook and a cloud push ask for a pass for exactly your files. Not finished: `-- --unfinished "<why>"`. Exit 3: a broken check.
+- `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts compile.
+- `npm run sketch:lint` — scripts, layers, words. Stale map: `npm run park:bake`.
+- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — tests, lint and docs for what you committed.
+- PC: `~/.local/bin/cpuq` gives heavy jobs their turn. Frame times count only alone: `npm run sketch:frametime` or `cpuq --cores 4 --kind timing --limit <min> --name <name> -- <command>`.
+- `npm test` (Node), `npm run check:docs`, `npm run sketch:ui-audit`.

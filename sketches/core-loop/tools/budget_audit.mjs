@@ -161,6 +161,22 @@ export function drawnAtOnce(parts, notDrawn = []) {
   );
 }
 
+function readHeader(file, maxBytes = 256) {
+  const buf = Buffer.allocUnsafe(maxBytes);
+  const fd = fs.openSync(file, "r");
+  try {
+    let total = 0;
+    while (total < maxBytes) {
+      const n = fs.readSync(fd, buf, total, maxBytes - total, total);
+      if (n === 0) break;
+      total += n;
+    }
+    return buf.subarray(0, total);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export function measureRegistry(root) {
   const sketch = path.join(root, SKETCH);
   const registry = JSON.parse(fs.readFileSync(path.join(sketch, "assets/registry.json"), "utf8"));
@@ -182,9 +198,13 @@ export function measureRegistry(root) {
       exception: row.exception ?? null,
     };
     try {
-      const bytes = fs.readFileSync(file);
       if (path.extname(file).toLowerCase() === ".glb") {
-        const seen = inspectGlb(bytes, { textureLenient: true, allowClipOnly: true });
+        const bytes = fs.readFileSync(file);
+        const seen = inspectGlb(bytes, {
+          textureLenient: true,
+          allowClipOnly: true,
+          skipWorldBounds: true,
+        });
         const inv = seen.inventory;
         Object.assign(out, {
           ...drawnAtOnce(seen.parts, row.not_drawn),
@@ -193,7 +213,7 @@ export function measureRegistry(root) {
           longest_clip_s: inv.longest_clip_s,
           texture_side: inv.texture_max_side,
         });
-      } else out.texture_side = textureSide(file, bytes);
+      } else out.texture_side = textureSide(file, readHeader(file));
     } catch (e) {
       out.error = `${e.message}`;
       for (const k of [

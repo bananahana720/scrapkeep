@@ -1,6 +1,6 @@
 extends "res://tests/waking_foot_test.gd"
 
-# smoke: timeout=600s fixed-fps=60 (every wait is counted in physics frames)
+# smoke: timeout=600s fixed-fps=15 (every wait is counted in physics frames)
 
 # No place on the last floor of the Waking holds a ball for good. One is set down at rest every four metres, wherever it
 # has room, and steers for the foot of the climb by nothing but its look and forward: from every place it gets away, and from

@@ -21,7 +21,6 @@ const Tokens := preload("res://src/ui/ui_tokens.gd")
 const Card := preload("res://src/ui/class_card.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Comic := preload("res://src/ui/comic_page.gd")
-const Chase := preload("res://src/ui/chase_plate.gd")
 const Ending := preload("res://src/ui/ending_sequence.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const Ink := preload("res://src/presentation/ink_outline.gd")
@@ -418,16 +417,10 @@ func _ui(game) -> void:
 		{"old_headers": mixed, "rows": orders.order_rows.size(), "thin": thin})
 	orders.free()
 	game.events.flow_changed.emit("dead")
-	var ledger = game.screens.find_child("RunLedger", true, false)
-	var paper := _panel_center(ledger)
-	var chase := Chase.new(Chase.reading(game.ctx.profile, 1, func(_id): return false))
-	var margin := chase.get_theme_stylebox("panel").get_margin(SIDE_TOP)
-	chase.free()
 	var box := Rect2(0, 0, 320, 100)
 	var ratio := Comic.caption_rect(box, "The last shift is over", 1.0).size.y / box.size.y
-	_record("UI-02", "ui_summary_manifest", {"dark_manifest": _dark_panel(paper),
-		"clear_header": margin >= 18, "compact": ratio <= 0.35},
-		{"luminance": paper.get_luminance(), "margin": margin, "ratio": ratio})
+	_record("UI-02", "ui_summary_manifest", {"no_manifest": game.screens.find_child("RunLedger", true, false) == null,
+		"compact": ratio <= 0.35}, {"ratio": ratio})
 	game.events.flow_changed.emit(game.flow.state_name())
 	var book := _source("ui/logbook_page.gd")
 	_record("UI-06", "ui_logbook_detail", {"header": _has(book, "stamp|schematic") and _has(book, "progress"),
@@ -577,7 +570,7 @@ func _routes(game) -> void:
 	var overtime := _source("world/overtime.gd")
 	var prompt := _source("ui/world_prompt.gd")
 	_record("SYS-09", "activities_differentiated_pay", {"mass": preserved, "distinct": pays.size() == 5,
-		"merger": merged.size() >= 2, "preview": _has(prompt, "reward_kind|maker_policy|stakes|cogs") and _has(overtime, "pot_for[(]rings *[+] *1|next_reward")},
+		"merger": merged.size() >= 2, "preview": _has(prompt, "reward_kind|maker_policy|stakes|cogs") and _has(overtime, "POT_GROWS")},
 		{"policies": pays.size(), "live": merged.size(), "sites": site_ids})
 	var enabled := []
 	var defaults := Tuning.new()

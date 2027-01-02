@@ -1584,7 +1584,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/work_machines.gd:_rows",
   "src/presentation/work_machines.gd:_scenes",
   "src/presentation/world_fx/world_fx.gd:preferred",
-  "src/presentation/world_fx/world_fx_cable.gd:_shader",
   "src/presentation/world_fx/world_fx_word.gd:_hushed",
   "src/presentation/world_fx/world_fx_word.gd:_live",
   "src/ui/ability_bar.gd:reduced_motion",
@@ -1812,7 +1811,6 @@ export const L15_HZ_BASELINE = {
   "tests/enemy_tenacity_test.gd": 1,
   "tests/entrance_closeup_test.gd": 1,
   "tests/exp04_grapple_sling_test.gd": 1,
-  "tests/experimental_live_game_test.gd": 1,
   "tests/fight_phases_test.gd": 1,
   "tests/flume_side_spots_test.gd": 3,
   "tests/grapple_muts_test.gd": 1,
@@ -2455,10 +2453,6 @@ export const CONTACT_OWNERS = {
   "src/boss/waking.gd": {
     sites: 1,
     why: "one site only asks whether there is any contact",
-  },
-  "src/experimental/dynamic_setpieces.gd": {
-    sites: 1,
-    why: "legacy experimental pad overlap loop; sort bodies deterministically before promoting out of experimental",
   },
   "src/movement/ball_rules.gd": {
     sites: 1,

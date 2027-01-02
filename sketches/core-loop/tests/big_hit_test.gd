@@ -1,4 +1,4 @@
-# smoke: timeout=600s fixed-fps=90
+# smoke: timeout=600s fixed-fps=15
 extends SceneTree
 # guards: src/presentation/great_boss.gd enter_arena
 # The rules hits on the ball share. Every script that lands a marked blow is

@@ -242,7 +242,7 @@ func _audit(graph, map, specs: Array, trade: Dictionary, from_line: PackedFloat3
 				t.check("world 1 pocket clear of the rescue cage", Vector2(clampf(cage.x, box.position.x, box.end.x), clampf(cage.y, box.position.y, box.end.y)).distance_to(cage) > Rules.RING_M)
 			for site in RogueDirector.read_sites(map.park.map).get("miniboss_sites", []):
 				var rogue := Vector2(site.at[0], site.at[1])
-				t.check("world 1 pocket outside the rogue site's disc", Vector2(clampf(rogue.x, box.position.x, box.end.x), clampf(rogue.y, box.position.y, box.end.y)).distance_to(rogue) > float(site.radius_m))
+				t.check("world 1 pocket outside the rogue site's disc", Vector2(clampf(rogue.x, box.position.x, box.end.x), clampf(rogue.y, box.position.y, box.end.y)).distance_to(rogue) > float(site.radius_m))  # gone-name-ok
 			# Read from the secrets' own rows, not the draw's list of them.
 			var hidden := []
 			for find in Secrets.FINDS.values():

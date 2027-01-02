@@ -2,7 +2,6 @@ extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ElementField := preload("res://src/build/element_field.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Density := preload("res://src/presentation/density.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
@@ -33,7 +32,6 @@ func setup(ctx_ref, vfx_ref) -> void:
 	ctx = ctx_ref
 	vfx = vfx_ref
 	name = "StatusMarks"
-	add_to_group(PlayerFx.MARKS_GROUP)
 	if ctx.events.has_signal("enemy_spawned") and not ctx.events.is_connected("enemy_spawned", _on_spawned):
 		ctx.events.connect("enemy_spawned", _on_spawned)
 	if ctx.events.has_signal("stage_content_cleared") and not ctx.events.is_connected("stage_content_cleared", _on_cleared):
@@ -94,13 +92,6 @@ func _refresh_ctx_refs() -> void:
 	var build = ctx.get("build") if ctx != null else null
 	_cached_field = build.get("field") if build != null else null
 	_cached_combat = ctx.get("spawner") if ctx != null else null
-
-
-func marked(enemy: Node3D) -> bool:
-	var id := enemy.get_instance_id()
-	if _persistent.has(id) and not (_persistent[id] as Dictionary).is_empty():
-		return true
-	return _last.has(id) and _clock - float(_last[id]) < SHOWN_SECONDS
 
 
 func active_statuses(enemy: Node3D) -> Dictionary:

@@ -128,10 +128,10 @@ static func circle_rows(on_round: GreatWays, circle: Dictionary, ground: Callabl
 	var from: Vector3 = on_round.points[0]
 	var way := from.direction_to(on_round.points[1])
 	way = Vector3(way.x, 0.0, way.z).normalized()
-	var out := way.cross(Vector3.UP) * signf(circle.radius_m)
+	var out := way.cross(Vector3.UP) * signf(circle.radius_m)  # gone-name-ok
 	var points := PackedVector3Array()
 	for k in CIRCLE_BITS + 1:
-		var spot := _on_circle(float(k) / CIRCLE_BITS, absf(circle.radius_m), float(circle.on_m))
+		var spot := _on_circle(float(k) / CIRCLE_BITS, absf(circle.radius_m), float(circle.on_m))  # gone-name-ok
 		var at := from + way * spot.x + out * spot.y
 		if k % CIRCLE_BITS != 0:
 			at.y = ground.call(at.x, at.z)

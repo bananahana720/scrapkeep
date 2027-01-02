@@ -1,7 +1,6 @@
 # smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 # guards: src/world/park_table.gd _judge
 # guards: src/world/park_table.gd _hear_moves
-# PLANT --plant-left-behind -> [a throw asks no table that is gone]
 extends SceneTree
 
 # The ball's own moves in the chain of a park's table (docs/DESIGN.md, "The park as a table"). The rules alone: each kind
@@ -19,15 +18,6 @@ const T := preload("res://tests/support/t.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 
 const MPS := 24.0
-
-
-# Leaves a lambda behind when it goes.
-class Lambda extends Node:
-	var moves: Array[String] = []
-
-	func asks() -> Callable:
-		return func() -> int: return moves.size()
-
 
 var t := T.new("table_moves_test")
 var g: Game
@@ -80,20 +70,19 @@ func _in_park() -> void:
 	var with_moves := await _flights()
 	told.clear()
 	await _put_back()
-	var throws: MachineThrow = g.combat.machine_throw
-	var asked := throws.sends_next()
+	_ok = t.check("in the first park a throw asks the table", _asks_table())
+	# The engine can take a lambda of a node that is gone for a live one. Only a method knows that its owner is gone.
+	var throws: MachineThrow = g.ctx.spawner.get(&"machine_throw")
+	_ok = t.check("by methods, not by lambdas", not throws.fly_on.is_custom() and not throws.take_fly_on.is_custom())
 	ChallengeDials.set_overrides({"park.moves": 0.0})
 	told.clear()
 	var without := await _fly(18.0)
-	if T.plant_active("--plant-left-behind"):
-		var gone := Lambda.new()
-		throws.fly_on = gone.asks()
-		gone.free()
-	# A lambda of a node that is gone reads freed memory, so whether it still counts as valid is luck. A method of the node never does.
-	var plain := throws.fly_on.is_standard() and throws.take_fly_on.is_standard()
-	_ok = t.check("a throw asks no table that is gone", asked == 1 and plain and not throws.fly_on.is_valid() and throws.sends_next() == 0,
-		"%d before, %s" % [asked, "a method" if plain else "a lambda"])
 	_ok = t.eq("with the dial at 0 nothing counts", told, [])
+	ChallengeDials.set_overrides({"park.moves": 1.0})
+	var _in: Variant = g.flow.call(&"enter_stage", 2, Vector3.ZERO, true)
+	for _i in 5:
+		await physics_frame
+	_ok = t.check("in the next park it asks no table that is gone", not _asks_table())
 	_ok = t.check("the ball rolls as it does without them", with_moves.is_equal_approx(without), "%s against %s" % [with_moves, without])
 	g.free()
 
@@ -104,7 +93,7 @@ func _flights() -> Vector3:
 	g.events.near_miss.emit("test", Vector3.ZERO)
 	_ok = t.eq("a near miss at speed adds to it", told.back(), ["miss", 2])
 	_ok = t.check("the chain can be read from 0 to 1", is_equal_approx(_table().line_share(), 0.4))
-	g.events.player_hit.emit(1.0, "test")
+	g.ctx.run.damage(1.0, "test")
 	_ok = t.eq("a hit takes the moves", told.back(), ["", 0])
 	told.clear()
 	var _jump := await _fly(13.0)
@@ -143,6 +132,11 @@ func _fly(up: float, steps := 150) -> Vector3:
 	for _i in steps:
 		await physics_frame
 	return g.player.state.velocity
+
+
+func _asks_table() -> bool:
+	var throws: MachineThrow = g.ctx.spawner.get(&"machine_throw")
+	return throws.fly_on.is_valid()
 
 
 func _table() -> ParkTable:

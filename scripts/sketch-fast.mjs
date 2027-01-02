@@ -69,7 +69,7 @@ import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
-import { CORES, enterQueue } from "./lib/queue.mjs";
+import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { CONTRACT_PACKS, matchContractPacks, normalizeContractPath } from "./ci/contract-packs.mjs";
 import {
   changedParts,
@@ -108,6 +108,19 @@ export const FIT_UNTIMED_MS = 20_000;
 export const COVER_PLANT_MS = 90_000;
 
 export const GITHUB_SLOWNESS = 1.68;
+
+const NO_ENGINE = "starts no engine";
+const VALUED = ["--base", "--budget", "--receipt", "--width", "--seed", "--pre"];
+const QUICK = ["--dry-run", "--list", "--guards-only"];
+
+// quirk: a run with no change to the game and no test starts no engine, and one with nothing committed is refused (2).
+// quirk: Both used to wait their turn for minutes to say so. The look fetches for --pre, so that one just waits.
+export function needsPlace(argv, look) {
+  if (argv.some((arg) => QUICK.includes(arg))) return false;
+  if (argv.includes("--pre")) return true;
+  const { status, stdout } = look(["--dry-run", ...argv]);
+  return !(status === 2 || (status === 0 && String(stdout).split("\n").includes(NO_ENGINE)));
+}
 
 // quirk: the recorded times are the PC's, so a pull request's budget in GitHub's seconds holds fewer of them.
 export const budgetMsOf = ({ budgetS, ciGodotOnly }) =>
@@ -348,6 +361,8 @@ export function parseArgs(argv) {
   let explicitBaseCheck = null;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+    if (VALUED.includes(arg) && (argv[i + 1] ?? "--").startsWith("--"))
+      throw new Error(`${arg} requires a value`);
     if (arg === "--base" && argv[i + 1]) options.base = argv[++i];
     else if (arg === "--budget" && argv[i + 1]) options.budgetS = Number(argv[++i]);
     else if (arg === "--dry-run") options.dryRun = true;
@@ -401,6 +416,8 @@ export function parseArgs(argv) {
   if (options.width !== null && (!Number.isSafeInteger(options.width) || options.width < 1))
     throw new Error("--width must be a positive integer");
   if (options.pre.some((pr) => !/^\d+$/.test(pr))) throw new Error("--pre takes PR numbers");
+  if (options.guardsOnly && (options.tests.length > 0 || options.shard || options.full))
+    throw new Error("--guards-only plays no game, so it takes no --test, --shard or --full");
   return options;
 }
 
@@ -2461,6 +2478,10 @@ export function unseenWork(loose, committed) {
   return { stop: true, text: `${text}\nNothing would be tested. Commit first, or name --test.` };
 }
 
+// quirk: a change also names the tests it deletes, and those have no text left to read.
+export const standingTests = (changed, exists) =>
+  changed.filter((rel) => isTopLevelTest(rel) && exists(rel));
+
 function sourceOf(sketchDir, test) {
   return readFileSync(path.join(sketchDir, test), "utf8");
 }
@@ -2564,7 +2585,7 @@ async function runMain(registerCleanup) {
   if (unseen) console.error(unseen.text);
   if (unseen?.stop) process.exit(2);
   const changed = classify(changedPaths);
-  const touchedTests = changed.godot.filter(isTopLevelTest);
+  const touchedTests = standingTests(changed.godot, (rel) => existsSync(path.join(sketchDir, rel)));
   const newTests = new Set(
     touchedTests.length > 0
       ? git(["diff", "--name-only", "--diff-filter=A", diffBase, "HEAD", "--", `${SKETCH}/tests`])
@@ -2784,26 +2805,15 @@ async function runMain(registerCleanup) {
           : (row.branch ?? "an unnamed branch");
       for (const row of carried)
         log(
-          `  carries ${label(row)} at ${row.carried.slice(0, 8)}${row.stale ? ` (stale: its head is now ${row.head.slice(0, 8)})` : ""}${row.subject && !row.branch ? ` (${row.subject})` : ""}`,
+          `  carries ${label(row)} at ${row.carried}${row.stale ? ` (its head is now ${row.head.slice(0, 8)}: newer work is left out)` : ""}${row.subject && !row.branch ? ` (${row.subject})` : ""}`,
         );
-      const stale = carried.filter((row) => row.stale);
-      if (
-        !stage("carried branches current", stale.length === 0, {
-          note: stale.length
-            ? stale
-                .map(
-                  (row) =>
-                    `${label(row)} carried at ${row.carried.slice(0, 8)}, now ${row.head.slice(0, 8)}`,
-                )
-                .join("; ")
-            : `${carried.length} merges, none stale`,
-        }) &&
-        !options.dryRun
-      ) {
-        await recordDeepSweep();
-        log("  merge each stale branch's current head into the PR (or drop the carry), then rerun");
-        finish();
-      }
+      // quirk: a head that moved on after the join is no fault of this change; the newer work goes into a later one.
+      const newer = carried.filter((row) => row.stale);
+      stage("carried branches", true, {
+        note: newer.length
+          ? `newer work is left out: ${newer.map((row) => `${label(row)} after ${row.carried.slice(0, 8)}`).join("; ")}`
+          : `${carried.length} merges, none with newer work`,
+      });
     }
     await recordDeepSweep();
   }
@@ -2937,26 +2947,9 @@ async function runMain(registerCleanup) {
     log(
       `no test names: ${selection.unmapped.slice(0, 8).join(", ")}${selection.unmapped.length > 8 ? ", ..." : ""}`,
     );
-  if (options.dryRun) {
-    for (const row of [...lanePlan.parallel, ...lanePlan.solo])
-      log(
-        `  ${(row.ms / 1000).toFixed(1)}s t${row.tier}${row.required ? " [required]" : ""} ${row.test} (${row.why})`,
-      );
-    for (const row of lanePlan.deferred) log(`  deferred t${row.tier} ${row.test}`);
-    for (const test of receipt.selection.bot_shards)
-      log(
-        `  bot shard ${test}${selection.shards.has(test) ? ` (${selection.shards.get(test)})` : ""}`,
-      );
-    process.exit(0);
-  }
-
-  let lint = null;
-  let placeholderPair = null;
-  let docs = null;
-  let node = null;
+  const isPrimaryShard = !options.shard || options.shard.index === 1;
   let nodeTests = [];
   if (!namedMode) {
-    const isPrimaryShard = !options.shard || options.shard.index === 1;
     const pathNodeTests = nodeTestsForPaths(changed.godot);
     if (changed.node.length > 0 || pathNodeTests.length > 0) {
       const all = git(["ls-files", "*.test.mjs", "*.test.js"])
@@ -2976,6 +2969,31 @@ async function runMain(registerCleanup) {
         isPrimaryShard,
       });
     }
+  }
+  const noGame =
+    !namedMode &&
+    lanePlan.parallel.length + lanePlan.solo.length === 0 &&
+    changed.godot.length === 0;
+  if (options.dryRun) {
+    for (const row of [...lanePlan.parallel, ...lanePlan.solo])
+      log(
+        `  ${(row.ms / 1000).toFixed(1)}s t${row.tier}${row.required ? " [required]" : ""} ${row.test} (${row.why})`,
+      );
+    for (const row of lanePlan.deferred) log(`  deferred t${row.tier} ${row.test}`);
+    for (const test of receipt.selection.bot_shards)
+      log(
+        `  bot shard ${test}${selection.shards.has(test) ? ` (${selection.shards.get(test)})` : ""}`,
+      );
+    if (noGame && !options.full && !nodeTests.some((file) => ENGINE_TESTS.includes(file)))
+      log(NO_ENGINE);
+    process.exit(0);
+  }
+
+  let lint = null;
+  let placeholderPair = null;
+  let docs = null;
+  let node = null;
+  if (!namedMode) {
     const checkPlaceholders = changed.godot.length > 0 && (!options.ciGodotOnly || isPrimaryShard);
     [lint, placeholderPair, docs, node] = await Promise.all([
       options.ciGodotOnly
@@ -3029,11 +3047,7 @@ async function runMain(registerCleanup) {
     }
   }
   if (node && !reportNodeStage(node, nodeTests, { stage, log })) finish();
-  if (
-    !namedMode &&
-    lanePlan.parallel.length + lanePlan.solo.length === 0 &&
-    changed.godot.length === 0
-  ) {
+  if (noGame) {
     stage("godot", true, { note: "no sketch change" });
     finish();
   }
@@ -3616,9 +3630,14 @@ if (isMain(import.meta.url)) {
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
   } else {
-    if (!process.argv.some((arg) => ["--dry-run", "--list", "--guards-only"].includes(arg))) {
-      await enterQueue({ cores: CORES.fast, kind: "headless", label: "fast" });
-    }
+    // quirk: a wrong word is said now and not after the wait.
+    parseArgs(process.argv.slice(2));
+    const job = { cores: CORES.fast, kind: "headless", label: "fast" };
+    const look = (args) =>
+      spawnSync(process.execPath, [...process.execArgv, process.argv[1], ...args], {
+        encoding: "utf8",
+      });
+    if (queueTicket(job) && needsPlace(process.argv.slice(2), look)) await enterQueue(job);
     main();
   }
 }

@@ -9,7 +9,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
 # Every fact on the bus has a sound. Each event kind's `sound` id bakes to a non-silent
@@ -63,7 +63,7 @@ func _initialize() -> void:
 		if wav == null:
 			silent.append(id)
 			continue
-		var peak := Synth.wav_peak(wav)
+		var peak := WavPeak.of(wav)
 		var seconds := wav.get_length()
 		if peak < 0.1 or seconds < 0.02 or wav.format != AudioStreamWAV.FORMAT_16_BITS:
 			silent.append("%s (peak %.2f, %.2fs)" % [id, peak, seconds])
