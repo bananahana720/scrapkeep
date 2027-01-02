@@ -3,6 +3,7 @@ extends Node3D
 # The three workers and their pipe, drawn: what they do is in pipe_crew.gd. The plates are far bigger than anybody would
 # make them, so that a ball at full speed can read them, and each carries its number a second time in dots.
 
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const PaintedNumber := preload("res://src/presentation/painted_number.gd")
 const PipeCrew := preload("res://src/presentation/pipe_crew.gd")
 const PipeWedges := preload("res://src/presentation/pipe_wedges.gd")
@@ -88,8 +89,8 @@ func setup(bodies: Array, row: Dictionary, seed_number: int, floor_at: Callable)
 		hand.feet = -span.x * SIZE
 		hand.tall = (span.y - span.x) * SIZE
 		_pipe.add_child(hand.body)
-		if hand.animator != null and hand.animator.has_animation("idle_loop"):
-			hand.animator.play("idle_loop")
+		if hand.animator != null and hand.animator.has_animation(AmbientKinds.LOOPS.idle):
+			hand.animator.play(AmbientKinds.LOOPS.idle)
 			hand.animator.seek(i * 0.7)
 		hand.plate = _plate(IRON, RIM)
 		hand.paint = PaintedNumber.view("1", CREAM)

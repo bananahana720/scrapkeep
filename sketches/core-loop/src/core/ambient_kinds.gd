@@ -245,6 +245,19 @@ const KINDS := {
 static var _by_park := {}
 
 
+# The same skin with its far steps of detail (tools/bake_body_detail.gd), for a body that wears pictures. "" for the others.
+static func steps_file(id: String) -> String:
+	var file := String(KINDS[id].model).get_basename() if KINDS.has(id) else ""
+	return file + "_steps.res" if ResourceLoader.exists(file + "_t_color.jpg") else ""
+
+
+static func skin_of(id: String) -> Mesh:
+	var body := (load(KINDS[id].model) as PackedScene).instantiate()
+	var mesh: Mesh = (body.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	body.free()
+	return mesh
+
+
 static func reset_for_tests() -> void:
 	_by_park.clear()
 
