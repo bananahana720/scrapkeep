@@ -1,4 +1,5 @@
-# guards: src/combat/off_shift.gd _comes_to_rest _leaning
+# guards: src/combat/off_shift.gd _find_rest _folds
+# guards: src/combat/resting_pose.gd find under
 # slow: each machine is struck in the real park and lies still before it is measured
 # What falls flat lies as well on its face as on its back, and on a slope. The checks are in wreck_pose_test.gd.
 extends "res://tests/wreck_pose_test.gd"

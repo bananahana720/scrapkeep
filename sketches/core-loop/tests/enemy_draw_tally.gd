@@ -79,7 +79,7 @@ func _run() -> void:
 	await physics_frame
 	var had_rig: bool = chaser.status_rig() != null
 	var tags := {"yard_crew": true, "pack_seq": 987, "elite_pack": true, "hazard_struck": true,
-		"armour_read": "cracked", "panel_reel_at": 0.5, "sandbox_slot": true}
+		"armour_read": "cracked", "panel_reel_at": 0.5}
 	for key in tags:
 		chaser.set_meta(key, tags[key])
 	chaser.take_damage(chaser.hp + 10.0)

@@ -143,7 +143,7 @@ func _stepped_facts(park: Dictionary) -> void:
 		"starts=%s missing=%s disconnected=%s" % [started.keys(), missing, bad])
 
 
-# Only a park no run reaches yet may stand without events.
+# Only a park behind the first six may stand without events.
 func _may_be_quiet(map: String) -> bool:
 	return ParkDefs.ALL.any(func(def: Dictionary) -> bool: return def.map == map and not def.get("in_run", true))
 

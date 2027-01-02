@@ -4,14 +4,10 @@ enum { SHUT, OPEN, BROKEN }
 
 const CHIP := 0.3
 const OPEN_SECONDS := 6.0
-const FIT_SECONDS := 3.5
-const FIT_MIN := 2
 const OPEN_MIN := 0.6
 
 var chip := CHIP
 var open_seconds := OPEN_SECONDS
-var fit_seconds := FIT_SECONDS
-var fit_min := FIT_MIN
 var enabled := true
 
 var _parts := {}
@@ -21,13 +17,11 @@ var _bare := false
 func _init(parts := [], numbers := {}, on := true) -> void:
 	chip = float(numbers.get("chip", CHIP))
 	open_seconds = float(numbers.get("open_seconds", OPEN_SECONDS))
-	fit_seconds = float(numbers.get("fit_seconds", FIT_SECONDS))
-	fit_min = int(numbers.get("fit_min", FIT_MIN))
 	enabled = on
 	for part in parts:
 		var hp := float(part.get("seal_hp", 0.0))
 		_parts[String(part["id"])] = {"seal_hp": hp, "max_hp": hp, "removes": String(part.get("removes", "")),
-				"state": SHUT, "opened_at": 0.0, "first_open": 0.0, "fit_since": -1.0, "fitters": 0, "fit_seals": 0}
+				"state": SHUT, "opened_at": 0.0, "first_open": 0.0}
 
 
 static func off() -> RefCounted:
@@ -70,7 +64,6 @@ func apply(answer: Dictionary, now: float) -> void:
 	if bool(answer.get("broke", false)):
 		part["seal_hp"] = 0.0
 		part["state"] = BROKEN
-		part["fit_since"] = -1.0
 		_bare = true
 
 
@@ -82,30 +75,7 @@ func open(id: String, now: float) -> bool:
 	part["opened_at"] = now
 	part["first_open"] = now
 	_bare = false
-	part["fit_since"] = now if int(part["fitters"]) >= fit_min else -1.0
 	return true
-
-
-func begin_fit(id: String, now: float) -> void:
-	if not active() or not _parts.has(id):
-		return
-	var part: Dictionary = _parts[id]
-	part["fitters"] = int(part["fitters"]) + 1
-	if int(part["fitters"]) >= fit_min and float(part["fit_since"]) < 0.0 and int(part["state"]) == OPEN:
-		part["fit_since"] = now
-
-
-func knock_fit(id: String) -> void:
-	if not active() or not _parts.has(id):
-		return
-	var part: Dictionary = _parts[id]
-	part["fitters"] = maxi(0, int(part["fitters"]) - 1)
-	if int(part["fitters"]) < fit_min:
-		part["fit_since"] = -1.0
-
-
-func fitters(id: String) -> int:
-	return int(_parts[id]["fitters"]) if _parts.has(id) else 0
 
 
 func step(now: float) -> void:
@@ -117,22 +87,8 @@ func step(now: float) -> void:
 			continue
 		if now - float(part["first_open"]) < OPEN_MIN:
 			continue
-		var fitted: bool = float(part["fit_since"]) >= 0.0 and now - float(part["fit_since"]) >= fit_seconds
-		if fitted or now - float(part["opened_at"]) >= open_seconds:
+		if now - float(part["opened_at"]) >= open_seconds:
 			part["state"] = SHUT
-			part["fit_since"] = -1.0
-			if fitted:
-				part["fit_seals"] = int(part["fit_seals"]) + 1
-
-
-func fit_seals(id: String) -> int:
-	return int(_parts[id]["fit_seals"]) if _parts.has(id) else 0
-
-
-func fit_progress(id: String, now: float) -> float:
-	if not _parts.has(id) or float(_parts[id]["fit_since"]) < 0.0 or fit_seconds <= 0.0:
-		return 0.0
-	return clampf((now - float(_parts[id]["fit_since"])) / fit_seconds, 0.0, 1.0)
 
 
 func bare() -> bool:

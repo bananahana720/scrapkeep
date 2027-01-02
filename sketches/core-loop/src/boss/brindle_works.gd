@@ -13,6 +13,7 @@ const SCOOTER := preload("res://assets/models/world_one/fd_scooter.glb")
 const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Toss := preload("res://src/boss/crate_toss.gd")
 const Lamp := preload("res://src/combat/warning_lamp.gd")
@@ -21,7 +22,7 @@ const EJECT_MARK_LIVE := 0.3
 const BANK_LIVE := 2.5
 const BANK_RUNOFF := 2.25
 const RESIDUAL_HEAT := 2.2
-const BANK_GAP := 5.6
+const BANK_GAP := 4.0
 const BANK_LEAD := 1.5
 const CUT_STEP_S := 0.05
 const CUT_MAX_S := 5.0
@@ -949,10 +950,11 @@ static func heat_bank(mark, arena, ball: Vector3, velocity: Vector3, abandoned :
 	var ahead := angle + BANK_LEAD * speed / radius
 	var side := -1.0 if speed < 0.0 else 1.0
 	# A stationary ball has no leading side. Centre the pour over it.
-	var start := ahead - side * BANK_SPAN * 0.5 * (1.0 - smoothstep(0.0, 8.0, absf(speed)))
+	var span: float = BANK_SPAN * BigBlow.wider(mark.big)
+	var start := ahead - side * span * 0.5 * (1.0 - smoothstep(0.0, 8.0, absf(speed)))
 	mark.commit_sector("slag_ring_bank", mark.Threat.Type.INSTANT, arena.global_position,
-		Vector2(arena.FLOOR_R - BANK_RUNOFF, arena.BANK_R - 3.0), start, start + side * BANK_SPAN,
-		Rules.SLAG_REACH, Rules.SLAG_WARN, RESIDUAL_HEAT if abandoned else BANK_LIVE)
+		Vector2(arena.FLOOR_R - BANK_RUNOFF, arena.BANK_R - 3.0), start, start + side * span,
+		Rules.SLAG_REACH, Rules.SLAG_WARN + BigBlow.longer(mark.big), RESIDUAL_HEAT if abandoned else BANK_LIVE)
 
 
 # Cut across the run to the other hook. Aim once, before painting

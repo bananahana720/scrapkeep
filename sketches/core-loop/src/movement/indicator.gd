@@ -238,7 +238,7 @@ func _process(delta: float) -> void:
 	var drawn := [[], []]
 	for layer in shapes:
 		if draws(shapes[layer]):
-			if shapes[layer].get("solid", false):
+			if shapes[layer].get("brief", false):
 				if not _head_clear(shapes[layer], TOOLS if was_out else TOOLS + HEAD_CLEAR):
 					continue
 				_head_out = true
@@ -322,9 +322,6 @@ func _draw(shape: Dictionary, now: float) -> void:
 			var length: float = shape["length"]
 			var clear_of := float(shape.get("clear", 0.0))
 			if is_aim(shape):
-				if not shape.get("solid", false):
-					_arrow(apex + dir * maxf(clear_of, TOOLS), apex + dir * length, edge)
-					return
 				_solid_arrow(apex, dir, clear_of, length, edge)
 				return
 			for tip in cone_tips(shape):
@@ -379,17 +376,6 @@ func _cap(at: Vector3, radius: float, color: Color) -> void:
 		_triangle(at, at + _around(a) * radius, at + _around(b) * radius, color)
 
 
-# A dashed line with a head on it. The dashes are laid from the head back, so one always touches it, and the head
-# stands in two planes, so it reads from the side as well as from above.
-func _arrow(from: Vector3, tip: Vector3, color: Color) -> void:
-	var dir := from.direction_to(tip)
-	var neck := tip - dir * minf(HEAD.x, from.distance_to(tip))
-	_dashed(neck, from, EDGE, color)
-	var side := _cone_side(dir)
-	for out in [side, side.cross(dir)]:
-		_triangle(tip, neck + out * HEAD.y, neck - out * HEAD.y, color)
-
-
 # One line with a head on it and a dark edge round both, turned to the lens, so it is as wide from every side.
 func _solid_arrow(apex: Vector3, dir: Vector3, near: float, far: float, color: Color) -> void:
 	var from := apex + dir * near
@@ -410,6 +396,7 @@ func _lens_side(at: Vector3, dir: Vector3) -> Vector3:
 	return side.normalized() if side.length_squared() > 0.0001 else _cone_side(dir)
 
 
+# An arrow that only shows for a moment is left out where its head would be cut; an aim you hold stays, cut or not.
 # No part of the head lies within `room` of the ball or behind it, where own_mark.gdshader would cut it.
 func _head_clear(shape: Dictionary, room: float) -> bool:
 	var camera := get_viewport().get_camera_3d()

@@ -6,6 +6,7 @@ extends "res://tools/bot_run.gd"
 # the player sees it: the same seed plays the same run.
 # --places=<ids of cables and throwers> sets the ball before one after the other, so the run needs no luck to get there.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
@@ -54,7 +55,7 @@ func _next() -> void:
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.albedo_color = KEY
 	_key.material_override = paint
-	_key.layers = KEY_LAYER
+	PictureLayers.put(_key, KEY_LAYER)
 	_key.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_key.visible = _shot == 0
 	root.add_child(_key)
@@ -119,7 +120,7 @@ func _look() -> void:
 		_plain_light(lens)
 		for view: VisualInstance3D in player.visual_root().find_children("*", "VisualInstance3D", true, false):
 			if view.layers & 1:
-				view.layers = (view.layers & ~1) | BALL_LAYER
+				PictureLayers.put(view, (view.layers & ~1) | BALL_LAYER)
 	if lens == camera.cam and flow.in_play():
 		_at = {"ball": ball, "view": lens.global_transform, "fov": lens.fov}
 

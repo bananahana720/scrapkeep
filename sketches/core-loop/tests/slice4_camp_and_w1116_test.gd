@@ -4,8 +4,6 @@ const Game := preload("res://src/game.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
-const Practice := preload("res://tools/support/camp_practice.gd")
-const Trial := preload("res://src/world/camp_trial.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SAMPLES := 1440
@@ -89,11 +87,7 @@ func _audit_mesh(mesh: ArrayMesh) -> Dictionary:
 
 func _verify_craft_topology() -> void:
 	var catalog := {
-		"ring_post": CampCraftMeshes.ring_post_mesh(2.2),
-		"signal_lantern": CampCraftMeshes.signal_lantern_mesh(0.34),
-		"trial_lantern": CampCraftMeshes.signal_lantern_mesh(0.4),
-		"ghost_sphere": CampCraftMeshes.ghost_sphere_mesh(1.0),
-		"guide_pip": CampCraftMeshes.guide_pip_mesh(0.16),
+		"turntable": CampCraftMeshes.turntable_pedestal_mesh(1.5, 1.6, 0.3),
 	}
 	for name in catalog:
 		var mesh: ArrayMesh = catalog[name]
@@ -106,10 +100,6 @@ func _verify_craft_topology() -> void:
 				stats["open"], stats["non_manifold"], stats["degenerate"], stats["volume"], stats["tris"], stats["uv"], stats["tan"], stats["col"]
 			],
 		)
-	var lantern_stats := _audit_mesh(catalog["trial_lantern"])
-	_t.check("trial lantern tris << 4224 default sphere", lantern_stats["tris"] < 600, "%d tris" % lantern_stats["tris"])
-	var ghost_stats := _audit_mesh(catalog["ghost_sphere"])
-	_t.check("ghost sphere tris << 4224 default sphere", ghost_stats["tris"] < 600, "%d tris" % ghost_stats["tris"])
 
 
 func _verify_camp_scene_graph() -> void:
@@ -136,23 +126,6 @@ func _verify_camp_scene_graph() -> void:
 		if mmi.multimesh != null and mmi.multimesh.mesh is PrimitiveMesh and not mmi.multimesh.mesh.surface_get_material(0) is ShaderMaterial:
 			prim_nodes.append(str(hub.root.get_path_to(mmi)))
 	_t.check("Camp holds no bare primitive (the fire and falling leaves are shaders of their own)", prim_nodes.is_empty(), str(prim_nodes))
-	# The time trial and the ring are off the map; their lamps keep their make.
-	Practice.stand(hub)
-	Practice.stand_trial(hub)
-	for medal in ["bronze", "silver", "gold"]:
-		var bulb := hub.root.get_node_or_null("Bulb_" + medal) as MeshInstance3D
-		_t.check(
-			"Bulb_%s uses sculpted 2-surface lantern with iron cage" % medal,
-			bulb != null and bulb.mesh is ArrayMesh and bulb.mesh.get_surface_count() == 2 and bulb.get_surface_override_material(0) is ShaderMaterial,
-			str(bulb),
-		)
-	var ring_post := hub.root.get_node_or_null("RingPost") as Node3D
-	var ring_lantern := ring_post.get_node_or_null("RingLantern") as MeshInstance3D if ring_post != null else null
-	_t.check(
-		"RingLantern uses sculpted 2-surface lantern with iron cage",
-		ring_lantern != null and ring_lantern.mesh is ArrayMesh and ring_lantern.mesh.get_surface_count() == 2 and ring_lantern.get_surface_override_material(0) is ShaderMaterial,
-		str(ring_lantern),
-	)
 	game.queue_free()
 	await process_frame
 

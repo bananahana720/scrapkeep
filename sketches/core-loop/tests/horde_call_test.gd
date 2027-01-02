@@ -99,11 +99,17 @@ func _called() -> void:
 	told = _t.near("and its sign takes the full three seconds", _until(Rhythm.Phase.HORDE) * STEP, Rhythm.SIGN_S, 0.1)
 	_go(1)
 	_horde.count_fallen(900)
-	var _fight := _until(Rhythm.Phase.REST)
+	# The rest counts from the last of the fight: here that is the last landing.
+	var steps := 0
+	var quiet := 0
+	while _director.rhythm.phase != Rhythm.Phase.REST and steps < 60 * 60:
+		quiet = 0 if not _director.arrivals.is_empty() else quiet + 1
+		_go(1)
+		steps += 1
 	_go(1)
 	told = _t.eq("everybody hears it begin and end", _heard, [["called", true], ["begun", true], ["ended", true, 900, false]])
-	var rest := _until(Rhythm.Phase.BUILD) * STEP
-	told = _t.check("the rest is as long as after any horde", rest >= Rhythm.REST_S.x - 0.1, "%.1f s" % rest)
+	var rest := (quiet + 1 + _until(Rhythm.Phase.BUILD)) * STEP
+	told = _t.near("the quiet after it is as long as after any horde", rest, Rhythm.REST_S.x, 0.1)
 	_go(1)
 	told = _t.check("after it the next one can be called", _horde.horde_open(), "")
 

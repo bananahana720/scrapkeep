@@ -241,7 +241,15 @@ func _lies_on_the_ground(kind: String) -> void:
 	var stood := _reach(tilt, Transform3D.IDENTITY)
 	print("%s falls %s: lowest part %.2f m over the ground, %.2f m high instead of %.2f, slope %.1f degrees" % [kind, "on its face" if body.fell_on_face() else "on its back", lies.x, lies.y - lies.x, stood.y - stood.x, rad_to_deg(Vector3.UP.angle_to(under.normal))])
 	t.check("%s lies on the ground" % kind, lies.x < 0.02 and lies.x > -0.25, "%.2f m" % lies.x)
-	t.check("%s is much lower than it stood" % kind, lies.y < (stood.y - stood.x) * 0.8, "%.2f of %.2f m" % [lies.y, stood.y - stood.x])
+	# A flat one is wider than it is high and reaches up no less once it has gone over, but its own middle goes down.
+	var broad := _reach(tilt, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3.ZERO))
+	var up: Vector3 = under.normal
+	var at: Vector3 = under.position
+	var half: float = body.get(&"half_height")
+	var middle := up.dot(tilt.global_position - at)
+	var flat: bool = broad.y - broad.x > stood.y - stood.x
+	t.check("%s is much lower than it stood" % kind, middle < half * (0.95 if flat else 0.8) and (flat or lies.y < (stood.y - stood.x) * 0.8),
+		"%.2f of %.2f m, its middle %.2f of %.2f m" % [lies.y, stood.y - stood.x, middle, half])
 	var over := tilt.basis.y.angle_to(under.normal)
 	t.check("%s has the slope of the ground" % kind, absf(over - body.rests_at()) < 0.05 and over > 1.3, "%.0f degrees" % rad_to_deg(over))
 	var views := tilt.get_child(0).find_children("*", "GeometryInstance3D", true, false).filter(func(view) -> bool: return view.is_visible_in_tree())
@@ -267,8 +275,15 @@ func _reach(tilt: Node3D, seen: Transform3D) -> Vector2:
 		var mesh: Mesh = view.mesh if view is MeshInstance3D else null
 		if view is MultiMeshInstance3D:
 			mesh = view.multimesh.mesh
-			places = range(view.multimesh.instance_count).map(func(i): return view.multimesh.get_instance_transform(i))
+			# An assembly knows its own poses: without drawing the batch forgets them.
+			places = range(view.multimesh.instance_count).map(func(i): return view.call(&"pose", i) if view.has_method(&"pose") else view.multimesh.get_instance_transform(i))
 		if mesh == null:
+			continue
+		# And a rig bends its skin: the mesh alone is the machine as it was built, standing.
+		var bent := view as MeshInstance3D
+		if bent != null and not bent.skeleton.is_empty():
+			for point: Vector3 in to * bent.global_transform * OffShift.bent_points(bent):
+				reach = Vector2(minf(reach.x, point.y), maxf(reach.y, point.y))
 			continue
 		for place: Transform3D in places:
 			for point in to * view.global_transform * place * mesh.get_faces():

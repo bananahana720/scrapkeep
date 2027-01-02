@@ -16,6 +16,9 @@ const BLOW_LANES := [0.0, 2.5, 4.0]
 const BLOW_RISES := [0.0, 5.0]
 const BLOW_FROM := 14.0
 const BLOW_SECONDS := 2.0
+# A ball rams every machine from up to this much air away (player_ball.gd BOW_REACH), him too. The fight's own look at the
+# way counts only nearer than that, so a piece that falls with more air than this fell too early.
+const AT_HIM := 1.0
 # Past the open Warden: metres of air at the nearest point, and whether that is a blow.
 const PASSES := [[-0.5, true], [0.3, true], [0.8, true], [1.4, true], [1.7, false], [3.0, false]]
 const PASS_SPEED := 45.0
@@ -356,7 +359,7 @@ func _blows() -> void:
 					if body == "drum":
 						plain[id] = run
 						continue
-					if run.took < INF and run.gap > Fight.TOUCH:
+					if run.took < INF and run.gap > AT_HIM:
 						early.append("%s: %.2f m" % [id, run.gap])
 					if plain[id].took < INF and run.took == INF:
 						lost.append("%s: hits %s, %.1f m of air" % [id, run.hits, run.air])
