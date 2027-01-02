@@ -184,14 +184,14 @@ func _hidden_elsewhere(stage: int) -> void:
 		flow.keep_now()
 
 
-# What a park lays out pays once, in both parks with a trail of scrap and one park of each later world: Continue twice in
-# a row, and what was picked up and what still lies there stay the same.
+# What a park lays out pays once, in both parks of the first world and one park of each of the next two: Continue twice
+# in a row, and what was picked up and what still lies there stay the same.
 func _laid_once(stage: int) -> void:
 	var game = _c.game
 	game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
 	await _c.built()
 	var trail: Array = game.build.scrap.trail_points()
-	_t.eq("%d: only the first world lays a trail, and nothing is laid by luck" % stage, [not trail.is_empty(), game.ctx.terrain.scrap_lines(stage)], [stage <= 2, []])
+	_t.eq("%d: the first two worlds lay a trail, and nothing is laid by luck" % stage, [not trail.is_empty(), game.ctx.terrain.scrap_lines(stage)], [stage <= 4, []])
 	await _c.ticks(90)
 	var caches: Array = game.build.scrap.caches()
 	_t.check("%d: caches lie at the ribs" % stage, not caches.is_empty(), "%d" % caches.size())
