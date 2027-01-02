@@ -1312,7 +1312,9 @@ func _posts_by(spots: Array[Vector3], half: float) -> Array[AABB]:
 		# A mesh that is drawn anew each frame is a cable or a trail.
 		if drawn == null or drawn.mesh == null or drawn.mesh is ImmediateMesh or _props.is_ancestor_of(drawn):
 			continue
-		var box := drawn.global_transform * (drawn.custom_aabb if drawn.custom_aabb.has_volume() else drawn.mesh.get_aabb())
+		# A puff of steam has a roomy box of its own round a small mesh, so the mesh counts first.
+		var own := drawn.mesh.get_aabb()
+		var box := drawn.global_transform * (own if own.has_volume() else drawn.custom_aabb)
 		if box.size.y >= POST_TALL_M and maxf(box.size.x, box.size.z) <= POST_WIDE_M and not _walks(drawn):
 			posts.append(box)
 	return posts
