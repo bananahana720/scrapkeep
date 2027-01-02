@@ -94,6 +94,7 @@ const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
+const LooseWheels := preload("res://src/combat/patterns/wheels/loose_wheels.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -292,6 +293,8 @@ var rocket_cooldown_scale := 1.0
 var _pinned := {}
 var _hulks: Array = []
 var machine_throw := MachineThrow.new()
+# Dodging design 2, or null while the dial patterns.system stands elsewhere.
+var loose_wheels: LooseWheels
 var pins := 0
 var _proc_ready := {}
 var _echo := {}
@@ -743,6 +746,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
 	_wire_throw()
+	loose_wheels = LooseWheels.make(ctx, self, ground)
 	ctx.events.enemy_struck.connect(func(_enemy: Node3D, kind: String, _force: float):
 		if _by_hand:
 			_end_arrival()
@@ -2327,6 +2331,8 @@ func _physics_process(delta: float) -> void:
 	var p: Resource = _patterns.get(weapon)
 	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
 	# Before any tool goes off, or the same press would wreck the machine that it is to throw.
+	if loose_wheels != null:
+		loose_wheels.step(delta)
 	machine_throw.step(delta)
 	machine_throw.quiet_the_gun()
 	if intent.fire_pressed and ctx.player.gun_silent():
@@ -3625,6 +3631,8 @@ func _on_bolt_flight(bolt: Dictionary, from: Vector3, to: Vector3) -> bool:
 	if told.is_valid() and String(bolt.get("source", "")) == "weapon":
 		told.call(from, to)
 	_shoot_crowd(bolt, from, to)
+	if loose_wheels != null and loose_wheels.shot(from, to, float(bolt["radius"])) and int(bolt.get("pierce", 0)) <= 0:
+		bolt["max_dist"] = bolt["travelled"]
 	if not bool(bolt.get("hoar", false)) or String(bolt.get("source", "")) != "weapon":
 		return false
 	var field = _field()
