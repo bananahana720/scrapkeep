@@ -18,7 +18,7 @@ const WEAVE := Vector2i(8, 5)
 const PRIMARY_WARN := 1.2
 const PRIMARY_LIVE := 2.6
 const CAMP_THRESHOLD := 1.5
-const DROP_WARN := 0.80
+const DROP_WARN := 1.0
 const DROP_LIVE := 1.4
 const DROP_HEIGHT := 3.5
 const DROP_HOLD := 1.2
@@ -239,7 +239,8 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	live_seconds = DROP_LIVE if is_drop else PRIMARY_LIVE
 	var aim: Vector3 = (_drop_at if _drop_at != Vector3.ZERO else _ball()) if is_drop else (_ball() + target.planar_velocity() * LEAD)
 	_facing(aim - global_position)
-	var ring := _commit_ring(Threat.Type.INSTANT, aim, FIELD_RADIUS, DROP_HEIGHT if is_drop else FIELD_TOP)
+	# What drops is the one net, as wide for a leader as for its crew.
+	var ring := _commit_ring(Threat.Type.INSTANT, aim, FIELD_RADIUS / mark_size if is_drop else FIELD_RADIUS, DROP_HEIGHT if is_drop else FIELD_TOP)
 	ring.air_only = not is_drop
 	if world_root != null and is_inside_tree():
 		var top := _net.global_position + Vector3.UP * 0.8 if is_instance_valid(_net) else global_position + Vector3(0.0, MAST_HEIGHT - 0.5, -0.3)

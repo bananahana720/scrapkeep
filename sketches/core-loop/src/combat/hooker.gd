@@ -15,10 +15,11 @@ const HP := 55.0
 const PRIMARY_WARN := 1.0
 const WHIP_WARN := 0.9
 const WHIP_LIVE := 0.25
-const WHIP_HALF_DEG := 75.0
-const WHIP_BEHIND_RANGE := 14.0
+# No larger, or a ball in the middle of the sweep can't roll out in time (scripts/dodge-clock.mjs).
+const WHIP_HALF_DEG := 55.0
+const WHIP_BEHIND_RANGE := 10.0
 const WHIP_BEHIND_DOT := -0.25
-const WHIP_RADIUS := 14.0
+const WHIP_RADIUS := 10.0
 const WHIP_REACH := 4.0
 const WHIP_DAMAGE := 14.0
 const WHIP_SHOVE := 12.0

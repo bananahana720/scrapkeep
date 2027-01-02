@@ -34,8 +34,9 @@ const FRONT_SPACING := 2.45
 const FAR_RANK_TICKS := 16
 const LUNGE_RANGE := 10.0
 const WINDUP := 0.6
-# A ball this slow gets a longer warning: whoever answers half a second late still steers or jumps clear.
-const PATIENT_BELOW := 12.0
+# A ball this slow gets a longer warning: whoever answers half a second late still steers or jumps clear. At cruise an
+# ordinary blow glances off, so only a ball that it can't hurt gets the short one.
+const PATIENT_BELOW := 14.0
 const PATIENT_WINDUP := 0.9
 const LUNGE_TIME := 0.34
 const LUNGE_LENGTH := 11.0

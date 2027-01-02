@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { dodges, dodgeTable } from "./dodge-clock.mjs";
 import { stripGdLineComment } from "./sketch-lint-arch.mjs";
 import { sketchSources } from "./source-names.mjs";
 
@@ -49,7 +50,9 @@ export const BALL_HARM = {
   }),
   "src/combat/chaser.gd _step_vault": mark("VAULT_WINDUP"),
   "src/combat/chaser.gd _check_hit": mark("WINDUP"),
-  "src/combat/dispatcher.gd _go_live": mark(["WARN", "FLUSH_WARN"], { hits: 2 }),
+  "src/combat/dispatcher.gd _go_live": mark(["WARN", "FLUSH_WARN"], {
+    hits: 2,
+  }),
   "src/combat/drill_crew.gd _go_live": mark("PRIMARY_WARN"),
   "src/combat/drill_crew.gd _jet_hit_check": mark("JET_WARN"),
   "src/combat/enemy.gd deal_big_hit": door(),
@@ -59,8 +62,12 @@ export const BALL_HARM = {
   "src/combat/gap_net.gd _shock_below": mark(["PRIMARY_WARN", "SHOCK_WARN"]),
   "src/combat/hooker.gd _strike_whip": mark("WHIP_WARN"),
   "src/combat/jolt_layer.gd _live_whip": mark("WHIP_WARN"),
-  "src/combat/kite_drone.gd _live": mark(["PRIMARY_WARN", "SWOOP_WARN"], { hits: 2 }),
-  "src/combat/lamp_swarm.gd _live": mark(["PRIMARY_WARN", "BEAM_WARN"], { hits: 2 }),
+  "src/combat/kite_drone.gd _live": mark(["PRIMARY_WARN", "SWOOP_WARN"], {
+    hits: 2,
+  }),
+  "src/combat/lamp_swarm.gd _live": mark(["PRIMARY_WARN", "BEAM_WARN"], {
+    hits: 2,
+  }),
   "src/combat/line_cutter.gd _live": mark("PRIMARY_WARN", { hits: 2 }),
   "src/combat/line_cutter.gd _live_boomerang": mark("BOOMERANG_WARN"),
   "src/combat/mag_trapper.gd _live": mark("REPULSE_WARN"),
@@ -178,7 +185,9 @@ export const BALL_HARM = {
     { boss: ["brindle_charge"] },
   ),
   "src/boss/waking.gd _hurt": door(),
-  "src/boss/waking.gd _catch": mark("FAIR_WARN", { boss: ["waking_bite", "waking_fall"] }),
+  "src/boss/waking.gd _catch": mark("FAIR_WARN", {
+    boss: ["waking_bite", "waking_fall"],
+  }),
   "src/boss/waking.gd _cue": sign(
     [["src/boss/waking_floors.gd", "BROOM_LEAD"]],
     "the strip it sweeps next is hatched ahead of it",
@@ -440,7 +449,13 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
             line,
             `${name}: ${source || "this blow"} has no row in bossAttacks of scripts/challenge/fairness.json, so a run it ends reads "unknown"`,
           );
-    list.push({ rel, name, line, seconds, how: row.sign ?? "a mark on the ground" });
+    list.push({
+      rel,
+      name,
+      line,
+      seconds,
+      how: row.sign ?? "a mark on the ground",
+    });
   }
 
   function shortest(rel, s) {
@@ -452,17 +467,47 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
   }
 }
 
-export const lintBallHarm = (rels, read) => ballHarm(rels, read).findings;
+// quirk: the line of the blow in its own file, for a finding about its clock.
+const fits = (read) => {
+  const { list, findings } = dodges(read, secondsOf, BALL_HARM);
+  return {
+    list,
+    findings: findings.map(({ key, message }) => {
+      const [rel, name] = key.split(" ");
+      const line =
+        1 +
+        read(rel)
+          .split("\n")
+          .findIndex((one) => one.startsWith(`func ${name}(`));
+      return {
+        rule: "L81",
+        rel,
+        line: Math.max(1, line),
+        message: `${name}: ${message}`,
+      };
+    }),
+  };
+};
+
+export const lintBallHarm = (rels, read) => [
+  ...ballHarm(rels, read).findings,
+  // quirk: a part of the sources, as in a test of one rule, has no whole game to reckon with.
+  ...(Object.keys(BALL_HARM).every((key) => rels.includes(key.split(" ")[0]))
+    ? fits(read).findings
+    : []),
+];
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const game = path.join(path.dirname(fileURLToPath(import.meta.url)), "../sketches/core-loop");
-  const { findings, list } = ballHarm(sketchSources(game), (rel) =>
-    readFileSync(path.join(game, rel), "utf8"),
-  );
+  const read = (rel) => readFileSync(path.join(game, rel), "utf8");
+  const { findings, list } = ballHarm(sketchSources(game), read);
+  const clock = fits(read);
+  findings.push(...clock.findings);
   for (const { rel, name, line, seconds, how } of list)
     console.log(
       `${seconds === null ? "  safe" : `${seconds.toFixed(2)} s`.padStart(6)}  ${rel}:${line} ${name}: ${how}`,
     );
+  console.log(`\n${dodgeTable(clock.list)}\n`);
   for (const { rel, line, message } of findings) console.log(`L81 ${rel}:${line} ${message}`);
   console.log(`${list.length} places hurt the ball, ${findings.length} without a fair warning`);
   process.exitCode = findings.length ? 1 : 0;
