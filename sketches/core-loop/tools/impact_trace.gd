@@ -3,13 +3,14 @@ extends SceneTree
 # What every channel does for one blow, on one clock: for each kind of blow, comfort level and physics rate one
 # TRACE line of JSON with how long the machine is held, how far the lens is kicked and
 # how often, what the pad got, which light burns and which sounds began on the blow's own tick. Runs without a display.
-#   godot --headless --path sketches/core-loop --fixed-fps 60 --script res://tools/impact_trace.gd -- [--hz=90] [--comfort=0,0.25,0.5,1]
+#   godot --headless --path sketches/core-loop --fixed-fps 60 --script res://tools/impact_trace.gd -- [--hz=90] [--comfort=0,0.25,0.5,1] [--pictures]
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument", "untyped_declaration")
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 const CountingCamera := preload("res://tools/support/counting_camera.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
 const KINDS := ["light_shot", "power_shot", "ram_knock", "ram_wreck", "on_beat_ram", "on_beat_wreck", "crowd_broken", "posture_break", "player_hit"]
@@ -32,6 +33,8 @@ func _initialize() -> void:
 	SimClock.ticks = true
 	for arg in OS.get_cmdline_user_args():
 		match arg.get_slice("=", 0):
+			# Seats the pictures of the machines as well, so that their wait can be read. Much slower.
+			"--pictures": EnemyClips.headless = true
 			"--hz": _hz = int(arg.get_slice("=", 1))
 			"--comfort": _levels = Array(arg.get_slice("=", 1).split(",")).map(func(v): return float(v))
 	_run.call_deferred()

@@ -91,6 +91,19 @@ func _pictures() -> void:
 		body.hold_contact(0.08)
 		t.near("hit-stop %d%%: an old machine's picture waits that share" % roundi(level * 100.0), clips.contact_held_s(), 0.08 * level, 0.0001)
 		t.near("hit-stop %d%%: a new machine's picture waits that share" % roundi(level * 100.0), body.contact_held_s(), 0.08 * level, 0.0001)
+	# The last second of a wreck waits by the same slider.
+	EnemyClips.headless = true
+	var waits: Array[float] = []
+	for level: float in [1.0, 0.5, 0.0]:
+		_juice.set_comfort("hitstop", level)
+		var last := EnemyClips.last_second(enemy)
+		if last != null:
+			last.die(Vector3.FORWARD)
+			waits.append(last.contact_held_s())
+			last.free()
+	EnemyClips.reset_for_tests()
+	t.check("a wreck's picture waits by the slider as well", waits.size() == 3 and waits[0] > 0.01
+		and absf(waits[1] - waits[0] * 0.5) < 0.0001 and waits[2] == 0.0, str(waits))
 	body.free()
 	enemy.queue_free()
 
@@ -149,7 +162,7 @@ func _gun_rumble() -> void:
 		var profile: Resource = Registry.profile_for(weapon)
 		_juice.rumble_log.clear()
 		await _shot(weapon, 1.0)
-		var ticks: Array = _juice.rumble_log.filter(func(row: Array) -> bool: return row[0] == "shot_fired")
+		var ticks: Array = _juice.rumble_log.filter(func(row: Array) -> bool: return row[0] == "shot_fired" and row[4])
 		if not t.check("%s: the pad ticks" % weapon, ticks.size() == 1, str(_juice.rumble_log)):
 			continue
 		var felt: Array = ticks[0]

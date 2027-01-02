@@ -1246,7 +1246,7 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 			var recoil_amt := float(profile.ball_squash_recoil) * float(preset["shot_recoil"]) * (1.25 if is_power else 1.0)
 			if not _reduced_motion and recoil_amt > absf(_squash):
 				squash(recoil_amt, aim)
-			_gun_rumble(float(preset["shot_rumble"]), Vector2(profile.rumble_weak, profile.rumble_strong))
+			rumble("shot_fired", float(preset["shot_rumble"]), Vector2(profile.rumble_weak, profile.rumble_strong))
 		if weapon_eject != null:
 			weapon_eject.spawn_for_shot(profile, from, aim, is_power)
 		return
@@ -1259,7 +1259,10 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 			_camera("kick", "shot_fired", -aim, kick_amt)
 		if not _reduced_motion and recoil_amt > absf(_squash):
 			squash(recoil_amt, aim)
-		_gun_rumble(float(preset["shot_rumble"]) if not Thunder.on else 1.0)
+		if not Thunder.on:
+			rumble("shot_fired", float(preset["shot_rumble"]))
+		elif SimClock.display_msec() >= _rumble_until:
+			rumble("shot_fired", Thunder.GUN_TICK)
 	if weapon_id == "sticky_charge" and audio != null:
 		var throw: Dictionary = row["throw"]
 		audio.play("shot_fired", float(throw["db"]), float(throw["pitch"]), "SFX", String(throw["sound"]))
@@ -1343,14 +1346,6 @@ func _camera(hook: String, fact: String, direction: Vector3, amount: float, time
 			camera.punch_fov(amount, time)
 		"kick":
 			camera.kick(direction, amount)
-
-
-# A gun only ticks, and only while nothing else is felt. `motors` is the gun's own weight on the light and the heavy motor.
-func _gun_rumble(share: float, motors := Vector2(-1.0, -1.0)) -> void:
-	if not Thunder.on:
-		rumble("shot_fired", share, motors)
-	elif SimClock.display_msec() >= _rumble_until:
-		rumble("shot_fired", share * Thunder.GUN_TICK, motors)
 
 
 # `motors` (light, heavy) stands in for the strengths of the fact's own row.
