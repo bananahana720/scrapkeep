@@ -5,6 +5,7 @@ extends Node3D
 #
 # `rows` are great_rows.gd "bells".
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -80,7 +81,7 @@ func _physics_process(delta: float) -> void:
 func step(delta: float) -> void:
 	var now: Vector3 = _ball.ball_position()
 	# A fast ball goes over a metre between two ticks. One that was put somewhere else came from nowhere.
-	var from := _was if _was.is_finite() and _was.distance_to(now) < Tuning.RADIUS * 4.0 else now
+	var from := _was if BallStep.rolled(_was, now, Tuning.RADIUS * 4.0) else now
 	_was = now
 	for i in bells.size():
 		var bell := bells[i]

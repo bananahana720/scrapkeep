@@ -2,6 +2,9 @@ extends Node
 
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
+const Profile := preload("res://src/core/profile.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const TarnArrival := preload("res://src/presentation/tarn_arrival.gd")
 
 
 const HOLD_CAP := 2.0
@@ -29,6 +32,9 @@ var _taken_left := 0.0
 var _playing := {}
 var _world := []
 var _slow := {}
+# The scene that brings Tarn, built during the fight for the win that may need it.
+var _arrival: TarnArrival
+var _arrival_files := {}
 
 
 func setup(ctx_ref, player_ref) -> void:
@@ -73,11 +79,36 @@ func _boss_id() -> String:
 
 func _on_arena_entered() -> void:
 	_earned_in_fight.clear()
+	_drop_arrival()
+	var save: Profile = ctx.profile
+	if matching("sign_on", _boss_id()).has("tarn_sign_on") and save != null and not save.earned(String(FlourishRows.row("tarn_sign_on").earned)):
+		for path in TarnArrival.files():
+			BackgroundLoads.claim(_arrival_files, path)
 	for id in matching("arrival", _boss_id()):
 		if _played_this_run.has(id):
 			continue
 		_played_this_run[id] = true
 		_play(id)
+
+
+func _ready_arrival() -> TarnArrival:
+	if _arrival == null:
+		# Held until the figure wears them.
+		var _read := _arrival_files.keys().map(func(path: String) -> Resource: return BackgroundLoads.take_claimed(_arrival_files, path))
+		_arrival = TarnArrival.new()
+		_arrival.build(ctx)
+	return _arrival
+
+
+func _drop_arrival() -> void:
+	BackgroundLoads.drop_claims(_arrival_files)
+	if _arrival != null and _arrival.get_parent() == null:
+		_arrival.free()
+	_arrival = null
+
+
+func _exit_tree() -> void:
+	_drop_arrival()
 
 
 func names_boss() -> bool:
@@ -86,6 +117,9 @@ func names_boss() -> bool:
 
 func _on_phase(phase: int, _name: String) -> void:
 	BrindleFall.seat_admiral(_anchors().get("scooter"))
+	if _arrival == null and not _arrival_files.is_empty() and _arrival_files.keys().all(func(path: String) -> bool:
+			return BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+		var _built := _ready_arrival()
 	for id in matching("phase", _boss_id()):
 		if phase in FlourishRows.row(id).get("phases", []):
 			_play(id)
@@ -352,6 +386,7 @@ func _rest() -> void:
 
 func _on_flow_changed(state: String) -> void:
 	if state in ["title", "class_select", "summary", "dead"]:
+		_drop_arrival()
 		_taken_left = 0.0
 		_after_fight.clear()
 		_earned_in_fight.clear()
@@ -407,6 +442,13 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 				else:
 					fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
 					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)
+				if _chain.has("tarn_sign_on"):
+					var arrival := _ready_arrival()
+					_arrival = null
+					var bowl: Node = anchors.arena
+					bowl.add_child(arrival)
+					_world.append(arrival)
+					arrival.begin(fall.resting_place(), still)
 
 
 func _hands_on() -> bool:

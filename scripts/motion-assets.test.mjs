@@ -47,6 +47,20 @@ test(
   },
 );
 
+test("a pilot's head has the same size at the start of every clip", { skip }, () => {
+  const wrong = [];
+  for (const file of files.filter((f) => /pilot_\w+_(anim|craft)\.glb$/.test(f))) {
+    const rig = readGlb(path.join(ASSETS, file));
+    const head = rig.node("head");
+    const size = (clip) => rig.local(clip, 0)[head].s[0];
+    const usual = size(rig.clips.get("idle_loop"));
+    for (const clip of rig.clips.values())
+      if (Math.abs(size(clip) / usual - 1) > 0.05)
+        wrong.push(`${file} ${clip.name}: ${size(clip).toFixed(2)}, idle_loop ${usual.toFixed(2)}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
 function glbJson(file) {
   const bytes = readFileSync(file);
   return JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString("utf8"));

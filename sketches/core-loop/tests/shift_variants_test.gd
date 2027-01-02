@@ -15,7 +15,7 @@ extends SceneTree
 #   - overtime: wakes Wardens early (ahead of the ring) and pays one extra panel per run, banked once.
 #   - crew_short: adds a cracked cache on the apron clear of surplus.
 # - No lasting stat buff across runs.
-# - Shift Board UI (AchievementsPage) lists each built variant under the rung that opens it
+# - the shift board lists each built variant under the rung that opens it
 #   and never shows flume_backwash.
 
 const Game := preload("res://src/game.gd")
@@ -26,7 +26,6 @@ const RunStore := preload("res://src/core/run_store.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
-const AchievementsPage := preload("res://src/ui/achievements_page.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const Panels := preload("res://src/build/panels.gd")
@@ -176,7 +175,6 @@ func _check_unlocks_and_draws() -> void:
 
 func _check_board_ui() -> void:
 	var fresh := _fresh_profile("ui_fresh")
-	_t.eq("board_lines still returns 3 lines", AchievementsPage.board_lines(fresh).size(), 3)
 	var entries := ShiftVariants.board_entries(fresh)
 	_t.eq("board shows 3 built variants", entries.size(), 3)
 	var ids := entries.map(func(e): return e["id"])
@@ -189,20 +187,11 @@ func _check_board_ui() -> void:
 	_t.eq("crew_short sits under Sable's Mark", by_id[ShiftVariants.CREW_SHORT]["rung_name"], "Sable's Mark")
 	_t.check("fresh board variants start locked", not bool(by_id[ShiftVariants.OVERTIME]["open"]) and not bool(by_id[ShiftVariants.DAM_NIGHT_SHIFT]["open"]) and not bool(by_id[ShiftVariants.CREW_SHORT]["open"]))
 
-	var page := AchievementsPage.new()
-	root.add_child(page)
-	page.refresh(fresh, null)
-	_t.eq("fresh AchievementsPage builds 3 variant cards", page.variant_cards.size(), 3)
-	_t.check("fresh AchievementsPage has no flume_backwash card", not page.variant_cards.has("flume_backwash"))
-
 	fresh.earn("warden_broken", 1000)
 	fresh.earn("brindle_routed", 1001)
 	fresh.earn("brindle_mark_sable", 1002)
-	page.refresh(fresh, null)
 	var open_entries := ShiftVariants.board_entries(fresh)
 	_t.check("stamped rungs mark all 3 board variants open", open_entries.all(func(e): return bool(e["open"])))
-	root.remove_child(page)
-	page.free()
 
 
 func _start_run(variants: Array, seed_value := 404) -> void:
