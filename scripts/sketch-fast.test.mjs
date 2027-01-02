@@ -4063,3 +4063,44 @@ test("a run waits for a place in the queue unless a look says that no engine sta
     ),
   );
 });
+
+test("a red from the test engine is settled on the engine that players have", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "two-engines-"));
+  try {
+    const engine = (name, body) => {
+      const file = path.join(dir, name);
+      writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      return file;
+    };
+    const stock = engine("stock", 'echo "[it works] 1 -> PASS"');
+    const crashing = engine("crashing", "kill -SEGV $$");
+    mkdirSync(path.join(dir, "tests"));
+    writeFileSync(path.join(dir, "tests/one_test.gd"), "extends SceneTree\n");
+    const script = `const { onStock, runGodot } = await import(process.argv[2]);
+      const runs = [];
+      for (const play of [runGodot, onStock]) runs.push(await play(process.argv[1], "tests/one_test.gd", 20000));
+      console.log(JSON.stringify(runs.map((run) => [run.signal, run.passes])));
+      process.exit(0);`;
+    const module = fileURLToPath(new URL("./sketch-fast.mjs", import.meta.url));
+    const told = execFileSync(
+      process.execPath,
+      ["--input-type=module", "-e", script, dir, module],
+      {
+        encoding: "utf8",
+        env: { ...process.env, GODOT_BIN: stock, SCRAPKEEP_TEST_GODOT: crashing },
+      },
+    );
+    assert.deepEqual(JSON.parse(told.trim().split("\n").at(-1)), [
+      ["SIGSEGV", 0],
+      [null, 1],
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const source = readFileSync(new URL("./sketch-fast.mjs", import.meta.url), "utf8");
+  const part = (from, to) => source.slice(source.indexOf(from), source.indexOf(to));
+  const settles = `${part("async function onBase(", "async function confirm(")}${part("async function confirm(", "const notesByTest")}`;
+  const plays = settles.match(/\bgodot\([^)]*\)/g);
+  assert.equal(plays.length, 3);
+  for (const play of plays) assert.match(play, /, onStock\)$/);
+});

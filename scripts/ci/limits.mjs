@@ -9,7 +9,7 @@ const HELP = `node scripts/ci/limits.mjs --base <ref>
 Red when a change gives a check more time, or lets a test wait for the clock.
 A higher limit is Andrew's to give: the row in scripts/ci/limits-raised.tsv names the message with their yes.`;
 
-export const WORKFLOWS = ["ci", "let-go", "batch-first", "nothing"].map(
+export const WORKFLOWS = ["ci", "let-go", "batch-first", "nothing", "test-engine"].map(
   (name) => `.github/workflows/${name}.yml`,
 );
 const RAISED = "scripts/ci/limits-raised.tsv";

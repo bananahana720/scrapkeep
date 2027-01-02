@@ -364,6 +364,52 @@ test("every job that holds a machine for long waits for a place in the line, and
     );
 });
 
+test("only the affected tests play on the test engine, and every other game job on the one players have", () => {
+  const takes = Object.entries(readJobs(workflow))
+    .filter(([, block]) => /SCRAPKEEP_TEST_GODOT|test-godot/.test(block))
+    .map(([name]) => name);
+  assert.deepEqual(takes, ["godot-affected"]);
+  const setup = read(".github/actions/setup-godot/action.yml");
+  const builder = read(".github/workflows/test-engine.yml");
+  const key = /key: (.*-test-engine-.*)/;
+  assert.equal(
+    key.exec(setup)[1],
+    key.exec(builder)[1],
+    "one key, or the built engine is never found",
+  );
+  const { build, play } = readJobs(builder);
+  const keeps = (text) => text.split(/\n {6}- /).filter((step) => /cache\/save@/.test(step));
+  assert.ok(keeps(build).every((step) => /-untried-engine-/.test(step)));
+  assert.equal(keeps(play).length, 1);
+  assert.match(keeps(play)[0], /\n {8}if: github\.event_name == 'push'\n/);
+  assert.ok(
+    play.indexOf("compare.mjs") > 0 && play.indexOf("compare.mjs") < play.indexOf("cache/save@"),
+    "an engine is kept only after it has played",
+  );
+  const tests = /\n {2}TESTS: >-\n((?: {4}.*\n)+)/.exec(builder)[1].trim().split(/\s+/);
+  assert.ok(tests.length >= 12);
+  for (const name of tests) assert.ok(read(`sketches/core-loop/tests/${name}.gd`), name);
+  assert.match(builder, /\n {2}push:\n {4}branches: \[t3\/trunk\]\n/);
+  assert.doesNotMatch(
+    setup,
+    /actions\/cache@[^\n]*\n[^-]*test-engine/,
+    "a pull request only reads it",
+  );
+});
+
+test("the test engine is built from the Godot that players have", () => {
+  const pins = (text) => [...text.matchAll(/^ {2}(?:NODE|GODOT)_\w+: .*$/gm)].map(([line]) => line);
+  assert.equal(pins(workflow).length, 4);
+  assert.deepEqual(pins(read(".github/workflows/test-engine.yml")), pins(workflow));
+  const version = /GODOT_VERSION: '([^']+)'/.exec(workflow)[1];
+  assert.equal(/ tag=(\S+)/.exec(read("scripts/test-engine/build.sh"))[1], version);
+  // quirk: an engine of another version or another source is not used, also when the cache still holds one.
+  assert.match(
+    read(".github/actions/setup-godot/action.yml"),
+    /if \[\[ "\$\{built\/custom_build\/official\}" == "\$stock" \]\]; then path="\$engine"; else path=stock; fi/,
+  );
+});
+
 test("whether it is a draft is asked of GitHub when the run starts, and no answer is red", () => {
   const step = readJobs(workflow)
     .changes.split(/\n {6}- /)

@@ -1835,6 +1835,21 @@ export function stopWhenCaught(child, checks) {
   return () => stopped;
 }
 
+// quirk: A red is settled on the engine that players have. Settled on the test engine, a crash of that engine would look
+// quirk: like a test that was red before the change, and pass.
+const settlingEngine = { binary, env: {} };
+export const onStock = (dir, test, timeoutMs, plant = {}) =>
+  runGodot(
+    dir,
+    test,
+    timeoutMs,
+    undefined,
+    null,
+    plant.args ?? [],
+    plant.checks ?? [],
+    settlingEngine,
+  );
+
 export function runGodot(
   sketchDir,
   test,
@@ -1843,6 +1858,7 @@ export function runGodot(
   fixedFps = null,
   userArgs = [],
   named = [],
+  engine = testEngine,
 ) {
   return new Promise((resolve) => {
     const started = Date.now();
@@ -1851,10 +1867,10 @@ export function runGodot(
     const fpsArgs = fps ? ["--fixed-fps", String(fps)] : [];
     const extra = userArgs.length > 0 ? ["--", ...userArgs] : [];
     const child = spawn(
-      testEngine.binary,
+      engine.binary,
       ["--headless", ...fpsArgs, "--path", sketchDir, "--script", "res://" + test, ...extra],
       {
-        env: { ...process.env, ...testEngine.env, ...userDataEnv(dataHome) },
+        env: { ...process.env, ...engine.env, ...userDataEnv(dataHome) },
       },
     );
     running.add(child);
@@ -3211,13 +3227,11 @@ async function runMain(registerCleanup) {
       timings[test],
       options.full ? { SMOKE_LONG_LIMITS: "1" } : process.env,
     );
-  const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
+  const godot = (dir, test, timeoutMs, play = runGodot) =>
     inLane(() =>
-      shouldStop() || skip()
+      shouldStop()
         ? stopped(test)
-        : runGodot(dir, test, timeoutMs, onChild).then(
-            keepRed(dir === sketchDir ? "head" : "base"),
-          ),
+        : play(dir, test, timeoutMs).then(keepRed(dir === sketchDir ? "head" : "base")),
     );
 
   const baseTreeId = git(["rev-parse", `${diffBase}^{tree}`]);
@@ -3226,7 +3240,7 @@ async function runMain(registerCleanup) {
     "sketch-fast",
     `base-runs-v2-${baseTreeId}.json`,
   );
-  const runner = testEngine.binary;
+  const runner = settlingEngine.binary;
   const binaryStat = existsSync(runner) ? statSync(runner) : null;
   const binaryId = `${runner} ${binaryStat?.size ?? 0} ${binaryStat?.mtimeMs ?? 0}`;
   const readBaseCache = () => {
@@ -3275,7 +3289,7 @@ async function runMain(registerCleanup) {
     if (!existsSync(path.join(baseSketch, test))) return null;
     if (shouldStop()) return null;
     log(`  running ${test} on the merge base`);
-    const run = await godot(baseSketch, test, timeoutMs);
+    const run = await godot(baseSketch, test, timeoutMs, onStock);
     if (cacheableBaseRun(run)) {
       const disk = readBaseCache();
       baseCache[test] = settleBaseEntry(disk[test] ?? baseCache[test], run);
@@ -3299,7 +3313,7 @@ async function runMain(registerCleanup) {
       stoppedIsFinal: oneStopIsFinal(options),
       rerunHead: () => {
         log(`  rerunning ${first.test}${solo ? " alone" : ""} (${first.reason})`);
-        return godot(sketchDir, first.test, timeoutMs);
+        return godot(sketchDir, first.test, timeoutMs, onStock);
       },
       runOnBase: () => onBase(first.test, timeoutMs),
       isLedgerFlake: flakeRows.has(path.posix.basename(first.test, ".gd")),
@@ -3307,7 +3321,7 @@ async function runMain(registerCleanup) {
         log(
           `  ${first.test} has a flake row in the known-failing ledger: head run ${attempt} of up to ${LEDGER_FLAKE_RUNS} more`,
         );
-        return godot(sketchDir, first.test, timeoutMs);
+        return godot(sketchDir, first.test, timeoutMs, onStock);
       },
     });
   }
@@ -3355,6 +3369,8 @@ async function runMain(registerCleanup) {
     log(
       `  ${result.test}: ${kind}${ledger ? " (a known-failing ledger flake: green on a later head run)" : ""}${newChecks.length ? ` (new failing checks: ${newChecks.join("; ")})` : ""}`,
     );
+    if (kind === "flaky" && testEngine.binary !== binary)
+      log(`  ${result.test}: red on the test engine and green on stock, so look at both logs`);
     if (kind === "stopped") return;
     if (kind === "no-verdict") noVerdict.push(result.test);
     else if (kind === "flaky") {
@@ -3594,15 +3610,7 @@ async function runMain(registerCleanup) {
         const baseSketch = await ensureBaseReady();
         if (!baseSketch) break;
         const job = plantWork.jobs.find((one) => one.test === row.test && one.flag === row.flag);
-        const run = await runGodot(
-          baseSketch,
-          job.test,
-          limitFor(job.test),
-          undefined,
-          null,
-          job.args,
-          job.checks,
-        );
+        const run = await onStock(baseSketch, job.test, limitFor(job.test), job);
         row.was_dead = !judgePlantRun(run, job.checks).caught;
         log(
           `  plant ${row.test} ${row.flag} on the merge base: ${row.was_dead ? "not caught there either, so not this change" : "caught"}`,
