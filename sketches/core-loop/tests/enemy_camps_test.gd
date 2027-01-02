@@ -24,8 +24,11 @@ const T := preload("res://tests/support/t.gd")
 # 5. Ball speed retention >= 85% on break, and bounce (never stops dead) on non-breaking hit.
 # 6. Crew knockdown: breaking a camp knocks down living crew tagged with home_id for ~3 s.
 # 7. Reinforce rhythm & pressure: camp reinforce arrivals emit from the camp door, respect max_alive,
-#    and total enemies/pressure in the same seed do not exceed the no-reinforce baseline.
+#    never fill a park past its limit, and bring no more in the same seed than the no-reinforce baseline.
 # 8. Retry/stage re-entry resets camps intact and dormant camps back to dormant.
+
+# So late in a park a camp sends two at once.
+const FULL_PARK_S := 300.0
 
 var _t := T.new("enemy_camps_test")
 var _game
@@ -380,12 +383,11 @@ func _test_reinforce_and_pressure() -> void:
 	var seeds := [101, 202, 303]
 	var base_total := 0
 	var new_total := 0
-	var door_spawns := 0
-	var max_p_base := 0.0
-	var max_p_new := 0.0
+	var door_packs := {}
 	var map_id := "park_dam"
 	var def: Dictionary = ParkDefs.of(1)
-	var pos := Vector2(128.0, -149.0) # up the canal from the chasers' camp (in HOME_WINDOW)
+	# In the canal with the chasers' ground ahead (HOME_WINDOW) and their door 40 m off. Within 25 m of it none come out.
+	var pos := Vector2(128.0, -100.0)
 	var fwd := Vector2(0.0, 1.0)
 	for s in seeds:
 		var d_base := Director.new(s)
@@ -401,7 +403,6 @@ func _test_reinforce_and_pressure() -> void:
 		for _t_i in 600:
 			var due := d_base.advance(0.1, 2, pos, fwd * 14.0, fwd)
 			b_count += due.size()
-			max_p_base = maxf(max_p_base, d_base.pressure(2 + d_base.arrivals.size()))
 		base_total += b_count
 
 		var d_new := Director.new(s)
@@ -418,26 +419,53 @@ func _test_reinforce_and_pressure() -> void:
 		for _t_i in 600:
 			var due := d_new.advance(0.1, 2, pos, fwd * 14.0, fwd, {"culvert_chasers": 0})
 			n_count += due.size()
-			for sp in due:
-				if sp.has("home") and sp["home"] == "culvert_chasers":
-					door_spawns += 1
-			max_p_new = maxf(max_p_new, d_new.pressure(2 + d_new.arrivals.size()))
+			# Other packs of this camp's kind wait at its door too. Only the camp's own ones are marked so.
+			for a: Dictionary in d_new.arrivals:
+				if a.get("home", "") == "culvert_chasers" and a.get("vignette", "") == "camp_door" and Vector2(door_at.x, door_at.z).distance_to(a["at"]) < Director.PACK_SPREAD:
+					door_packs["%d/%d" % [s, a["pack"]]] = true
 		new_total += n_count
-	print("[pressure] seeds=%s base_spawns=%d new_spawns=%d door_spawns=%d max_p_base=%.3f max_p_new=%.3f" % [
-		str(seeds), base_total, new_total, door_spawns, max_p_base, max_p_new])
-	_t.check("camp reinforce emits from camp door", door_spawns > 0, str(door_spawns))
+	print("[pressure] seeds=%s base_spawns=%d new_spawns=%d door_packs=%d" % [
+		str(seeds), base_total, new_total, door_packs.size()])
+	_t.check("camp reinforce emits from camp door", door_packs.size() >= seeds.size(), str(door_packs.size()))
 	_t.check("total spawns do not exceed baseline on same seeds", new_total <= base_total, "%d vs %d" % [new_total, base_total])
-	_t.check("max pressure does not exceed baseline on same seeds", max_p_new <= max_p_base + 0.001, "%.3f vs %.3f" % [max_p_new, max_p_base])
+
+	# The door shifts when the packs come, so the peaks of two runs say nothing. What counts is the last free place: the
+	# camp sends two when it can, and only one when the park has room for one.
+	var d_room := Director.new(77)
+	d_room.author(def, ParkDefs)
+	d_room.use_row(def)
+	var ground: Rect2 = _game.ctx.terrain.map().play_rect
+	d_room.play_rect = ground
+	d_room.terrain = _game.ctx.terrain
+	d_room.stage_time = FULL_PARK_S
+	for free: int in [0, 1, 4]:
+		d_room.arrivals.clear()
+		d_room.set_home_timer("culvert_chasers", 0.0)
+		var _sent := d_room.home_reinforce_now(free, pos, fwd, {"culvert_chasers": 0})
+		var _free := _t.eq("with %d free places the camp sends" % free, d_room.arrivals.size(), mini(free, 2))
+	# The same through the park's own clock: one place stays free all the time, and the camp is always ready.
+	var most_over := -999
+	var camp_sent := 0
+	for _t_i in 300:
+		d_room.arrivals.clear()
+		d_room.set_home_timer("culvert_chasers", 0.0)
+		var _out := d_room.advance(0.1, d_room.cap() - 1, pos, fwd * 14.0, fwd, {"culvert_chasers": 0})
+		most_over = maxi(most_over, d_room.arrivals.size() - 1)
+		camp_sent += d_room.arrivals.filter(func(a: Dictionary) -> bool: return a.get("vignette", "") == "camp_door").size()
+	print("[full] cap=%d camp_sent=%d most_over=%d" % [d_room.cap(), camp_sent, most_over])
+	var _sends := _t.check("the camp sends into a park with one free place", camp_sent > 0, str(camp_sent))
+	var _limit := _t.check("the camp never fills a park past its limit", most_over <= 0, "%d over" % most_over)
 
 	# max_alive respected
 	var d_cap := Director.new(77)
 	d_cap.use_row(def)
-	d_cap.play_rect = _game.ctx.terrain.map().play_rect
+	d_cap.play_rect = ground
 	d_cap.terrain = _game.ctx.terrain
 	d_cap.stage_time = 60.0
 	d_cap.set_home_timer("culvert_chasers", 0.0)
 	var placed := d_cap.home_reinforce_now(4, pos, fwd, {"culvert_chasers": 5})
 	_t.check("camp reinforce respects max_alive", not placed)
+	var _fewer := _t.check("with fewer alive the same camp does send", d_cap.home_reinforce_now(4, pos, fwd, {"culvert_chasers": 4}) and d_cap.arrivals.size() == 1, str(d_cap.arrivals.size()))
 
 
 func _test_retry_resets_camps() -> void:

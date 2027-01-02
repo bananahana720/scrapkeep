@@ -239,6 +239,7 @@ func _process(delta: float) -> bool:
 				_game.presentation.audio.engine = SilentBand.new()
 			if _off.has("no-stills") and _game.run_moments != null:
 				_game.run_moments.stills = false
+			BotDriver.wall_clock = true
 			_driver = BotDriver.new(_game, "skipper", RIVET_SEED)
 			if _pilot != "":
 				var index: int = BotDriver.class_index_for(RIVET_SEED, _pilot)
