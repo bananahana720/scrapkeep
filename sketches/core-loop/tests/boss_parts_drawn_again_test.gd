@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -75,7 +76,7 @@ func _into(part: MeshInstance3D) -> void:
 func _box() -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = BoxMesh.new()
-	view.layers = 5
+	PictureLayers.put(view, 5)
 	root.add_child(view)
 	return view
 
@@ -86,7 +87,7 @@ func _owners() -> void:
 	root.add_child(holder)
 	var ours := _box()
 	var hidden_before := _box()
-	hidden_before.layers = 0
+	PictureLayers.put(hidden_before, 0)
 	var hidden_since := _box()
 	var set_since := _box()
 	var under := _box()
@@ -97,7 +98,7 @@ func _owners() -> void:
 	_t.check("the rule takes what the lens is in", all.all(func(view): return view.layers == 0))
 	hidden_since.visible = false
 	holder.visible = false
-	set_since.layers = 2
+	PictureLayers.put(set_since, 2)
 	gone.free()
 	BossModel.give_back(all)
 	_t.eq("a part comes back on its own layers", ours.layers, 5)
@@ -105,15 +106,15 @@ func _owners() -> void:
 	_t.check("a part that somebody hid since stays hidden", not hidden_since.visible and not _shows(hidden_since))
 	_t.check("and so does one under a hidden parent", not holder.visible and not _shows(under))
 	_t.eq("layers set since stay", set_since.layers, 2)
-	ours.layers = 0
+	PictureLayers.put(ours, 0)
 	BossModel.give_back([ours])
 	BossModel.clear_around([ours], far)
 	_t.eq("what was given back once is not given back again", ours.layers, 0)
-	ours.layers = 5
+	PictureLayers.put(ours, 5)
 	BossModel.clear_around([ours], Vector3.ZERO)
 	BossModel.clear_around([ours], far)
 	_t.eq("a lens that leaves gives it back", ours.layers, 5)
-	ours.layers = 0
+	PictureLayers.put(ours, 0)
 	BossModel.clear_around([ours], far)
 	_t.eq("and a part hidden after that stays hidden", ours.layers, 0)
 	holder.free()
