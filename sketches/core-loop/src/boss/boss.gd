@@ -2509,7 +2509,7 @@ func rescue_point(near = null) -> Vector3:
 	var middle := bowl.global_position
 	var him: Node3D = ship if is_instance_valid(ship) else bowl
 	return SafeReturn.place(bowl.get_world_3d().direct_space_state, bowl.point_at(bowl.angle_of(from), Arena.RESCUE_R, 2.0), middle, may_set_down,
-		him.global_position)
+		him.global_position, active_hazards())
 
 
 # On along the bowl's round, the way it was going.
@@ -2523,7 +2523,7 @@ func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
 	# Where it lands, which may be far round the bowl, its old heading can point the other way round.
 	var turning := -1.0 if level.dot(Arena.tangent(bowl.angle_of(left))) < 0.0 else 1.0
 	return SafeReturn.way(bowl.get_world_3d().direct_space_state, landing, Arena.tangent(bowl.angle_of(landing)) * level.length() * turning,
-		bowl.global_position)
+		bowl.global_position, active_hazards())
 
 
 # Whether a ball may come down at this point of the bowl now: clear of him, of every mark, his lane and the pour among them,
