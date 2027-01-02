@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-penstock-low-pressure-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-penstock-low-pressure-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_penstock_low_pressure.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-penstock-low-pressure-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_penstock_low_pressure.wav",
    "bpm_before": 96.0,
    "bpm_after": 96.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_penstock_low_pressure/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_penstock_low_pressure/drums.wav",
      "sha256": "8dcf85054d7e94eca2f4179c00bc2a7e9e6d2dd74d320d26b04fd71f367036a3"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_penstock_low_pressure/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_penstock_low_pressure/bass.wav",
      "sha256": "49ef40775015f8cb6adb121d82de04e1a3a01fffa9e21cb6b0627d77f7d5f27e"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_penstock_low_pressure/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_penstock_low_pressure/other.wav",
      "sha256": "8c148e8fe4e19eee00d395ae01d0af099673c961682323640e42d469883c3c39"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_penstock_low_pressure/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_penstock_low_pressure/vocals.wav",
      "sha256": "b79850edc4a35f6b0cfd711f12f341b9a264610f040a036ce11887844ad388a4"
     }
    },

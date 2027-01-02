@@ -2040,6 +2040,15 @@ func _flat_to_ball() -> Vector3:
 	return to
 
 
+# Where the mark of an elite's trick is laid. Ask once for each mark: it looks for walls round the ball.
+func _trick_laid(row: Dictionary, drawn_m: float) -> Dictionary:
+	@warning_ignore("unsafe_method_access")
+	return _EliteAffixes.laid(row, global_position, _ball(), drawn_m, target.can_roll if target.has_method("can_roll") else Callable(),
+		target.planar_velocity() if target.has_method("planar_velocity") else Vector3.ZERO,
+		target.room_past if target.has_method("room_past") else Callable(),
+		(func(at: Vector3) -> float: return Telegraph.ground_under(terrain, at)) if terrain != null else Callable())
+
+
 # Something a pack does at its nest until one of them notices the ball. The
 # scene moves the body; nothing here does while it lasts.
 func can_work() -> bool:
@@ -3415,6 +3424,10 @@ func elite_warning() -> bool:
 	return is_instance_valid(_elite_warn)
 
 
+func elite_mark() -> Node3D:
+	return _elite_warn if elite_warning() else null
+
+
 func _clear_elite_warning() -> void:
 	if is_instance_valid(_elite_warn):
 		_elite_warn.queue_free()
@@ -3435,20 +3448,18 @@ func _step_elite_attack(dt: float) -> void:
 		return
 	_elite_rest -= dt
 	var heading := _flat_to_ball()
-	if _elite_rest > 0.0 or heading.length_squared() > 324.0 or not _AttackBudget.ask_elite(self, float(row.warn_seconds)):
+	if _elite_rest > 0.0 or heading.length() > _EliteAffixes.range_of(row) or not _AttackBudget.ask_elite(self, float(row.warn_seconds)):
 		return
 	heading = heading.normalized() if heading.length_squared() > 0.01 else -global_basis.z
 	var at := global_position
 	if row.telegraph == Threat.Type.LANE:
 		if row.behaviour == "arc_fence":
-			heading = Vector3(-heading.z, 0.0, heading.x)
-			at = _ball() - heading * float(row.length) * 0.5
+			var fence := _trick_laid(row, float(row.width) * 0.5)
+			heading = fence.along
+			at = fence.at
 		_elite_warn = Telegraph.lane(world_root, terrain, row.telegraph, at, heading, row.length, row.width, row.reach)
 	else:
-		if row.behaviour in ["target_stamp", "burrow_ambush", "line_snare"]:
-			at = _ball()
-		elif row.has("offset"):
-			at -= heading * float(row.offset)
+		at = at - heading * float(row.offset) if row.has("offset") else _trick_laid(row, row.radius).at
 		_elite_warn = Telegraph.ring(world_root, terrain, row.telegraph, at, row.radius, row.reach)
 	_elite_warn.mechanic_tag = row.mechanic_tag
 	_elite_warn.warn_seconds = row.warn_seconds
@@ -4444,6 +4455,11 @@ static func _is_custom_mid_script(script: Script) -> bool:
 ## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
 static func is_standard_far_script(script: Script) -> bool:
 	return not _is_one_of(script, OWN_FAR_MOVES)
+
+
+# It hovers or lives in the ground, so it sets its own height in every step.
+func keeps_height() -> bool:
+	return _is_one_of(get_script(), OFF_THE_GROUND)
 
 
 static func _is_one_of(script: Script, paths: Array) -> bool:

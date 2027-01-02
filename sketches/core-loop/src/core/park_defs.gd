@@ -16,6 +16,8 @@ const LATER_PARTS := ["boomerang_spool", "orbital_flywheel", "prism_splitter", "
 # Finished parts that the parks do not offer on purpose: each only moves a number, or pays for what happens anyway.
 const LEFT_OUT := ["crush_guard", "quick_spool", "fast_hands", "scrap_armor", "par_chip", "synergy_lens",
 	"patch_tether", "debt_collector"]
+# Items that break one rule of the game: src/build/rule_breakers.
+const RULE_PARTS := ["wrong_way_down", "no_floor", "the_pot", "ramrod"]
 # What rock a park is cut from, a row of cliff_shape.gd ROCKS. The rest are sandstone. Bake its walls anew after a change.
 const ROCK_OF := {"park_pit": "bench", "park_sinkhole": "basalt", "park_islands": "granite", "park_crown": "granite"}
 const PACKS := AlphaDefs.PACKS
@@ -122,6 +124,8 @@ const FLOOR_PATCHES := {
 		"scour": Color(0.68, 0.65, 0.72), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
 	"park_kilns": {"ground": KILNS_GROUND, "banks": preload("res://assets/park/kilns_floor.gdshaderinc"),
 		"scour": Color(0.70, 0.68, 0.68), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
+	"park_track": {"ground": KILNS_GROUND, "banks": preload("res://assets/park/track_floor.gdshaderinc"),
+		"scour": Color(0.70, 0.68, 0.68), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
 }
 
 # Layer indices in assets/textures/surfaces/surfaces.json.
@@ -159,6 +163,7 @@ const SURFACES := {
 		"burnt": "crown_bowl_rim",
 	},
 	"park_kilns": {"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 5)},
+	"park_track": {"stack": "world_two", "beds": Vector4(9, 5, 2, 5), "floor": Vector4(4, 4, 3, 4)},
 	# The very old hole. It has no baked ground maps: its own shader says where the gravel lies.
 	"hole": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY, "deposits": false},
 }
@@ -344,7 +349,7 @@ const BEYOND_BASE := {"world": 4, "threat": 1.4, "big_hit": 1.6, "in_run": false
 	"beacon_seconds": 25.0, "beacon_radius": 30.0, "warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
 	"warden_hint": "Break its guard, then smash the core.", "packs": PACKS_CROWN_BASE, "elite": ELITE_HIGHDRAFT, "warden_variant": "choir"}
 const BEYOND := [
-	{"stage": 7, "name": "The Kilns", "map": "park_kilns", "music": {"ace": "secret_highdraft_rain"}, "warden_family": "", "warden_variant": "",
+	{"stage": 7, "name": "The Kilns", "map": "park_kilns", "music": {"ace": "secret_highdraft_rain"}, "warden_family": "glaze", "warden_variant": "",
 		"ancient": "", "packs": PACKS_KILNS, "elite": DIG_ELITE, "beacon_seconds": 12.0},
 	{"stage": 8, "name": "The Great Track", "map": "park_track", "music": {"theme": 2, "ace": "secret_highdraft_rain"}},
 ]
@@ -434,7 +439,7 @@ static func synergy_in_play(synergy_id: String) -> bool:
 
 
 static func part_in_play(part_id: String) -> bool:
-	return not part_id in LEFT_OUT and _in_lists(part_id, [PARTS, BURDEN_PARTS, EARNED_PARTS, LATER_PARTS])
+	return not part_id in LEFT_OUT and _in_lists(part_id, [PARTS, BURDEN_PARTS, EARNED_PARTS, LATER_PARTS, RULE_PARTS])
 
 
 static func packs() -> Array:

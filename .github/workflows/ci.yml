@@ -183,6 +183,7 @@ jobs:
             node scripts/ci/check-budget.mjs --label asked-names --budget 5 -- node scripts/asked-names.mjs --base "$PR_BASE_SHA"
             node scripts/ci/check-budget.mjs --label gone-names --budget 5 -- node scripts/gone-names.mjs --base "$PR_BASE_SHA" --pr
             node scripts/ci/check-budget.mjs --label limits --budget 5 -- node scripts/ci/limits.mjs --base "$PR_BASE_SHA"
+            node scripts/ci/check-budget.mjs --label size-limits --budget 20 -- node scripts/ci/size-limits.mjs --base "$PR_BASE_SHA"
             node scripts/ci/check-budget.mjs --label test-guards --budget 15 -- node scripts/sketch-fast.mjs --guards-only --base "$PR_BASE_SHA"
           fi
           # One lint in two calls, each with the 5 s of its own: the first only reads, the second judges both halves.
@@ -269,6 +270,7 @@ jobs:
             /scripts/lib/motion-against.mjs
             /scripts/lib/motion-measure.mjs
             /scripts/lib/motion-rigs.mjs
+            /scripts/lib/say-red.mjs
             /scripts/ci/check-budget.mjs
             /sketches/core-loop/assets/registry.json
             /sketches/core-loop/assets/models/
@@ -357,6 +359,18 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+
+      # The size limits read scripts with oxlint, and their test does too.
+      - name: Restore node_modules cache
+        id: nm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
+
+      - name: Install locked dependencies on cache miss
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund --prefer-offline
 
       - name: Detect Ubuntu release for apt cache key
         if: matrix.shard == 1
@@ -776,7 +790,7 @@ jobs:
 
   ci-gate:
     # Into main the name stays the one that the branch rule asks for.
-    name: ${{ needs.changes.outputs.draft == 'true' && github.base_ref != 'main' && 'CI gate for a draft (mark it ready to run the affected Godot tests)' || 'CI gate' }}
+    name: ${{ needs.changes.outputs.draft == 'true' && github.base_ref != 'main' && 'CI gate for a draft (the batch that joins it plays the affected Godot tests)' || 'CI gate' }}
     needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-full]
     # A newer push cancels this run. With always() the gate still waited for a free machine then, up to 21 minutes, and
     # the newer run waited behind it. Into main it stays: there the gate is a required check, and a skipped one passes.

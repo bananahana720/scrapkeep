@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-highdraft-fugue-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-highdraft-fugue-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_highdraft_fugue.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-highdraft-fugue-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_highdraft_fugue.wav",
    "bpm_before": 125.93,
    "bpm_after": 125.93,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_highdraft_fugue/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_highdraft_fugue/drums.wav",
      "sha256": "8495ba52bea4d6b666dfe7393dc1c715a057177862aabdc3592c7c3c22f0ed0a"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_highdraft_fugue/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_highdraft_fugue/bass.wav",
      "sha256": "96f0b148d6155c5d5fd7a884a2e6be580c04daf1ac2028c9229d6d78b306f082"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_highdraft_fugue/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_highdraft_fugue/other.wav",
      "sha256": "fd86020b0da6b11e9bf99825fcdf9f34cf0ce2ede28b3d7b53da181dbaa0a5b8"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_highdraft_fugue/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_highdraft_fugue/vocals.wav",
      "sha256": "398a78e06de876d415df1810aa627de15d13d82fcb2925591f0d9172a0a208bd"
     }
    },

@@ -18,7 +18,7 @@
  "sources": {
   "calm": {
    "take": "roam-spillway-current",
-   "render": "/home/andrew/scratch/w33facts/roam174/fitted/a-roam174-s6107-172.wav",
+   "render": "local/scratch/w33facts/roam174/fitted/a-roam174-s6107-172.wav",
    "render_sha256": "455d48bc26a9c1905ab6c66c724cc5e3079597ab5099925cab29c289a624ff98",
    "tempo_read": 172.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -26,19 +26,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/drums.wav",
+      "path": "local/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/drums.wav",
       "sha256": "d250b52ea469f36ba9bbfd21ca6f611c29f2715e3b71a2714bc63624be0cfaf2"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/bass.wav",
+      "path": "local/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/bass.wav",
       "sha256": "34a6f8963a76535adb7a3d6ed251ce760db86785563cbe0c6fddf7099aa260b8"
      },
      "other": {
-      "path": "/home/andrew/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/other.wav",
+      "path": "local/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/other.wav",
       "sha256": "627fcb2e71746150773586acad6d8461cf0832e9eca0919766877fa5b19447bb"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/vocals.wav",
+      "path": "local/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/vocals.wav",
       "sha256": "2ee9b8596e8ccde385a2d15b1a223ceb45cd083d74907057933080f9492c8ddb"
      }
     }
@@ -46,7 +46,7 @@
   },
   "travel": {
    "take": "roam-spillway-current",
-   "render": "/home/andrew/scratch/w33facts/roam174/fitted/a-roam174-s6107-172.wav",
+   "render": "local/scratch/w33facts/roam174/fitted/a-roam174-s6107-172.wav",
    "render_sha256": "455d48bc26a9c1905ab6c66c724cc5e3079597ab5099925cab29c289a624ff98",
    "tempo_read": 172.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -54,19 +54,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/drums.wav",
+      "path": "local/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/drums.wav",
       "sha256": "d250b52ea469f36ba9bbfd21ca6f611c29f2715e3b71a2714bc63624be0cfaf2"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/bass.wav",
+      "path": "local/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/bass.wav",
       "sha256": "34a6f8963a76535adb7a3d6ed251ce760db86785563cbe0c6fddf7099aa260b8"
      },
      "other": {
-      "path": "/home/andrew/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/other.wav",
+      "path": "local/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/other.wav",
       "sha256": "627fcb2e71746150773586acad6d8461cf0832e9eca0919766877fa5b19447bb"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/vocals.wav",
+      "path": "local/scratch/w33facts/roam6107/work/tw/stems/htdemucs/roam-spillway-current/vocals.wav",
       "sha256": "2ee9b8596e8ccde385a2d15b1a223ceb45cd083d74907057933080f9492c8ddb"
      }
     }
@@ -74,7 +74,7 @@
   },
   "pivot": {
    "take": "spillway-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/spillway-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/spillway-loop-spiced.wav",
    "render_sha256": "ead8159911476537dddcdd1425c006425b18defa33a1daf70655fc0cc8ee537f",
    "tempo_read": 129.02,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -82,19 +82,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/drums.wav",
       "sha256": "d294c8d4d47ed797cf65d9f2d88df7308b3cdc62fdc080d4f3eee60a382290d0"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/bass.wav",
       "sha256": "3ad6482ef38d615400d080a78f4cadc4d0df45a2d20e31bd81723bd9f46097fd"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/other.wav",
       "sha256": "a8a972b6fb0eeb69642fb0f9996b1ec92b0d21ff354e91a0d4779b570ec33484"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/vocals.wav",
       "sha256": "c7fd1fc506b5ea3cc17fa125c6d5ad56d1594c55f66e3bf0e121712d8bbd163b"
      }
     }
@@ -102,7 +102,7 @@
   },
   "build": {
    "take": "spillway-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/spillway-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/spillway-loop-spiced.wav",
    "render_sha256": "ead8159911476537dddcdd1425c006425b18defa33a1daf70655fc0cc8ee537f",
    "tempo_read": 129.02,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -110,19 +110,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/drums.wav",
       "sha256": "d294c8d4d47ed797cf65d9f2d88df7308b3cdc62fdc080d4f3eee60a382290d0"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/bass.wav",
       "sha256": "3ad6482ef38d615400d080a78f4cadc4d0df45a2d20e31bd81723bd9f46097fd"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/other.wav",
       "sha256": "a8a972b6fb0eeb69642fb0f9996b1ec92b0d21ff354e91a0d4779b570ec33484"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/vocals.wav",
       "sha256": "c7fd1fc506b5ea3cc17fa125c6d5ad56d1594c55f66e3bf0e121712d8bbd163b"
      }
     }
@@ -130,7 +130,7 @@
   },
   "telegraph": {
    "take": "spillway-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/spillway-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/spillway-loop-spiced.wav",
    "render_sha256": "ead8159911476537dddcdd1425c006425b18defa33a1daf70655fc0cc8ee537f",
    "tempo_read": 129.02,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -138,19 +138,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/drums.wav",
       "sha256": "d294c8d4d47ed797cf65d9f2d88df7308b3cdc62fdc080d4f3eee60a382290d0"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/bass.wav",
       "sha256": "3ad6482ef38d615400d080a78f4cadc4d0df45a2d20e31bd81723bd9f46097fd"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/other.wav",
       "sha256": "a8a972b6fb0eeb69642fb0f9996b1ec92b0d21ff354e91a0d4779b570ec33484"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/vocals.wav",
       "sha256": "c7fd1fc506b5ea3cc17fa125c6d5ad56d1594c55f66e3bf0e121712d8bbd163b"
      }
     }
@@ -158,7 +158,7 @@
   },
   "open": {
    "take": "spillway-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/spillway-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/spillway-loop-spiced.wav",
    "render_sha256": "ead8159911476537dddcdd1425c006425b18defa33a1daf70655fc0cc8ee537f",
    "tempo_read": 129.02,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -166,19 +166,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/drums.wav",
       "sha256": "d294c8d4d47ed797cf65d9f2d88df7308b3cdc62fdc080d4f3eee60a382290d0"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/bass.wav",
       "sha256": "3ad6482ef38d615400d080a78f4cadc4d0df45a2d20e31bd81723bd9f46097fd"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/other.wav",
       "sha256": "a8a972b6fb0eeb69642fb0f9996b1ec92b0d21ff354e91a0d4779b570ec33484"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/vocals.wav",
       "sha256": "c7fd1fc506b5ea3cc17fa125c6d5ad56d1594c55f66e3bf0e121712d8bbd163b"
      }
     }
@@ -186,7 +186,7 @@
   },
   "drop": {
    "take": "spillway-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/spillway-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/spillway-loop-spiced.wav",
    "render_sha256": "ead8159911476537dddcdd1425c006425b18defa33a1daf70655fc0cc8ee537f",
    "tempo_read": 129.02,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -194,19 +194,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/drums.wav",
       "sha256": "d294c8d4d47ed797cf65d9f2d88df7308b3cdc62fdc080d4f3eee60a382290d0"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/bass.wav",
       "sha256": "3ad6482ef38d615400d080a78f4cadc4d0df45a2d20e31bd81723bd9f46097fd"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/other.wav",
       "sha256": "a8a972b6fb0eeb69642fb0f9996b1ec92b0d21ff354e91a0d4779b570ec33484"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-spiced/vocals.wav",
       "sha256": "c7fd1fc506b5ea3cc17fa125c6d5ad56d1594c55f66e3bf0e121712d8bbd163b"
      }
     }
@@ -214,7 +214,7 @@
   },
   "cadence": {
    "take": "spillway-loop-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/spillway-loop-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/spillway-loop-current.wav",
    "render_sha256": "224c4286e006a3cec4c485d2ac47708c67756fc9e3dfc84cec37d65f47f41a82",
    "tempo_read": 129.02,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -222,19 +222,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-current/drums.wav",
       "sha256": "639cc9e10e868d27dc1d8305e7dadec34b0fc8b9ebe63063aaf097f5d497daf2"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-current/bass.wav",
       "sha256": "3eafcd8f71d54c285853c4811bbffb3e88fe5dd7a3c927e4e8cda8b4020418b1"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-current/other.wav",
       "sha256": "6951548b61f8c508ec7ad58872aa7e5a7b4cb830e75e91728b6c8da286d26f36"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/spillway-loop-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/spillway-loop-current/vocals.wav",
       "sha256": "70460b8202184cc6ea009ecc409ba3fa8a8c2299a428f5e0edd362db12c60acf"
      }
     }
