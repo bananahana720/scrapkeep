@@ -189,9 +189,9 @@ func _run() -> void:
 	for open_case in [true, false]:
 		# Shred the whole plate away (punch 0 then meets plating 0: amber), or leave it whole (slate).
 		if open_case:
-			combat._shred[brute.get_instance_id()] = {"amount": 1.0e9, "cap": 1.0e9, "idle": 0.0}
+			combat.enemy_ledger.add_shred(brute.get_instance_id(), 1.0e9, 1.0e9, 1.0)
 		else:
-			combat._shred.erase(brute.get_instance_id())
+			combat.enemy_ledger.erase_shred(brute.get_instance_id())
 		_look_again(combat)
 		var expect: String = "amber" if combat.punch_now() >= combat.plating_of(brute) else "slate"
 		_check(brute.tint_state == expect, "combat _tint writes tint_state (%s, expected %s)" % [brute.tint_state, expect])

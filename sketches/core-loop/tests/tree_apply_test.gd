@@ -330,7 +330,7 @@ func _sticky_rain_and_items() -> void:
 			% [after_stockpile, after_swap, why if why != "" else "picked"])
 	var before: int = _combat.sticky.charges.size()
 	var landing: Vector3 = _player.ball_position() + Vector3(0.0, -0.5, -8.0)
-	_combat._throw_sticky(landing)
+	_combat.ultimate.throw_sticky(landing)
 	var thrown: int = _combat.sticky.charges.size() - before
 	_report("sticky rain", abilities.id_of(AbilityState.WEAPON) == "sticky_rain" and thrown == 3,
 		"LMB plays %s; one throw left %d charges" % [abilities.id_of(AbilityState.WEAPON), thrown])

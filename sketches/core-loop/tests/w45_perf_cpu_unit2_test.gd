@@ -248,9 +248,9 @@ func _verb_items() -> void:
 
 func _shred() -> void:
 	var combat = _game.combat
-	combat._shred.clear()
+	combat.enemy_ledger.clear_all()
 	combat._decay_shred(0.1)
-	_t.check("no shred stays none", combat._shred.is_empty())
+	_t.check("no shred stays none", not combat.enemy_ledger.has_any_shred())
 	var enemy = _spawn("lobber")
 	enemy.set_physics_process(false)
 	enemy.plating = 20.0
@@ -264,7 +264,9 @@ func _shred() -> void:
 	var dead_id: int = dead.get_instance_id()
 	dead.free()
 	combat._decay_shred(0.1)
-	_t.check("a freed body's shred goes", not combat._shred.has(dead_id) and combat._shred.has(enemy.get_instance_id()))
+	var dead_s = combat.enemy_ledger.state_of(dead_id)
+	var live_s = combat.enemy_ledger.state_of(enemy.get_instance_id())
+	_t.check("a freed body's shred goes", (dead_s == null or not dead_s.has_shred) and live_s != null and live_s.has_shred)
 	enemy.free()
 	combat._decay_shred(0.1)
-	_t.check("all shred gone with its bodies", combat._shred.is_empty())
+	_t.check("all shred gone with its bodies", not combat.enemy_ledger.has_any_shred())

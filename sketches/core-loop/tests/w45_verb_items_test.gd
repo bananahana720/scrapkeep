@@ -397,7 +397,7 @@ func _check_barbed_reel() -> void:
 	var arcs: Array = _combat.effects._arcs
 	_t.check("a short arc is drawn in the pilot's colour", not arcs.is_empty() and arcs[arcs.size() - 1]["color"] == _player.class_color(), "")
 	_t.eq("the jump emits no harpoon_smashed of its own", _smashed, 1)
-	_t.check("the jump's strike is never a reel impact, so nothing is pending", _combat._reel_hits.is_empty(), str(_combat._reel_hits))
+	_t.check("the jump's strike is never a reel impact, so nothing is pending", not _combat.enemy_ledger.has_any_reel_hits(), str(_combat.enemy_ledger.has_any_reel_hits()))
 	_t.check("planted control: SYNERGY is no reel impact while a ram on the landing is",
 		not _combat.is_reel_impact(Combat.SYNERGY, true) and _combat.is_reel_impact("ram", true), "")
 	# A second harpoon_smashed with no new reel-in impact jumps nothing.

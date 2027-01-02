@@ -490,7 +490,7 @@ func _test_combat_cleanup_p0_3() -> void:
 
 	# (c) Both _start_attempt() AND run_started clear _guards, _cast_pending, _bite_pending, _pike_count, _pike_last, verb items.
 	for mode in ["attempt", "run_started"]:
-		combat._guards[12345] = combat
+		combat.enemy_ledger.set_guard(12345, combat)
 		combat._cast_pending = {"slot": "special", "id": "x", "fire": Callable()}
 		combat._bite_pending = true
 		combat._pike_count = 4
@@ -502,7 +502,7 @@ func _test_combat_cleanup_p0_3() -> void:
 		else:
 			game.events.run_started.emit("pylon_engineer")
 		_t.check("P0 #3c (%s): clears _guards, _cast_pending, _bite_pending, pike, verb items" % mode,
-			combat._guards.is_empty() and combat._cast_pending.is_empty() and not combat._bite_pending
+			not combat.enemy_ledger.has_any_guards() and combat._cast_pending.is_empty() and not combat._bite_pending
 			and combat._pike_count == 0 and combat._pike_last == -INF
 			and combat._strips.is_empty() and combat._bells.is_empty())
 
@@ -519,11 +519,13 @@ func _test_combat_door_caps_mark_free_p0_4() -> void:
 	combat._cannon_expose(enemy, 0.5, "plate")
 	var id := enemy.get_instance_id()
 	var mark: Node = enemy.get_node_or_null("CannonExposure")
-	_t.check("P0 #4 precondition: CannonExposure attached and tracked", mark != null and combat._exposed.has(id))
+	var st: Variant = combat.enemy_ledger.state_of(id)
+	_t.check("P0 #4 precondition: CannonExposure attached and tracked", mark != null and st != null and st.has_exposed)
 	# Expire exposure on clock without stepping _step_cannon_exposure, then hit with contact so _door_caps prunes it.
 	combat._clock += 1.0
 	combat.strike(enemy, "ram", 5.0)
-	_t.check("P0 #4: _door_caps erased _exposed entry", not combat._exposed.has(id))
+	var after_st: Variant = combat.enemy_ledger.state_of(id)
+	_t.check("P0 #4: _door_caps erased _exposed entry", after_st == null or not after_st.has_exposed)
 	_t.check("P0 #4: _door_caps detached and queued mark for deletion",
 		enemy.get_node_or_null("CannonExposure") == null and mark.is_queued_for_deletion())
 	await process_frame

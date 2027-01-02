@@ -70,12 +70,12 @@ func _cases() -> void:
 	for i in ceili(_ult._beat_len / DT):
 		_combat._clock += DT
 		_combat._step_cannon(DT)
-	_t.check("Mortar plate exposes its target", _combat._exposed.has(foe.get_instance_id()))
+	_t.check("Mortar plate exposes its target", _combat.enemy_ledger.is_exposed(foe.get_instance_id(), _combat._clock))
 	_ult._leg = 1
 	var hp: float = foe.hp
 	_ult._cannon_landing(HOME, 1.0, 1.0)
 	var exposed: float = hp - foe.hp
-	_combat._exposed.clear()
+	_combat.enemy_ledger.clear_exposure()
 	hp = foe.hp
 	_ult._cannon_landing(HOME, 1.0, 1.0)
 	_t.near("Mortar slam cashes exposure at 1.4x", exposed / maxf(0.001, hp - foe.hp), 1.4, 0.001)

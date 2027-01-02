@@ -214,10 +214,10 @@ func _check_death_prune() -> void:
 	var e := _spawn(Vector3(4, 0, 0))
 	var id := e.get_instance_id()
 	_hit(e, "runner", "weapon")
-	_t.check("death: primed before the kill", _spawner()._primed.has(id))
+	_t.check("death: primed before the kill", _spawner().enemy_ledger.state_of(id) != null and _spawner().enemy_ledger.state_of(id).has_primed)
 	_spawner().strike(e, "runner", 100000.0, "", "weapon")
 	_t.check("death: the weapon strike killed it", e.is_dead())
-	_t.check("death: the kill erases the prime", not _spawner()._primed.has(id))
+	_t.check("death: the kill erases the prime", _spawner().enemy_ledger.state_of(id) == null or not _spawner().enemy_ledger.state_of(id).has_primed)
 	_clear()
 
 
@@ -227,5 +227,5 @@ func _check_attempt_reset() -> void:
 	_hit(e, "runner", "weapon")
 	_t.check("attempt: primed before the attempt", _spawner().primed(e))
 	_spawner()._start_attempt()
-	_t.check("attempt: a new attempt clears the prime", not _spawner().primed(e) and _spawner()._primed.is_empty())
+	_t.check("attempt: a new attempt clears the prime", not _spawner().primed(e) and _spawner().enemy_ledger.entries.is_empty())
 	_clear()

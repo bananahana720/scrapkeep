@@ -122,7 +122,7 @@ func _throw(mass: float) -> Dictionary:
 	_game.run.mass = mass
 	_combat.sticky.clear()
 	_combat.cloak_left = 0.0
-	_combat._throw_sticky(LANDING)
+	_combat.ultimate.throw_sticky(LANDING)
 	return _combat.sticky.live()[0]
 
 

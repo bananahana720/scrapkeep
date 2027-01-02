@@ -25,16 +25,10 @@ const POOLABLE_KINDS := {
 	"swarm_remnant": true,
 	"lobber": true,
 	"mag_trapper": true,
-	"bola_thrower": true,
 	"hooker": true,
 	"plated_brute": true,
-	"netcaster": true,
-	"deflector": true,
 	"winch_drone": true,
-	"gyro_jammer": true,
-	"swatter": true,
 	"ramp_flipper": true,
-	"catch_trap": true,
 }
 
 class Shard:

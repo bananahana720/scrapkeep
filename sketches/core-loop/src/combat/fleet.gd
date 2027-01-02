@@ -14,19 +14,21 @@ const Terrain := preload("res://src/world/terrain.gd")
 const SCRIPTS := {
 	"mag_trapper": preload("res://src/combat/mag_trapper.gd"),
 	"hooker": preload("res://src/combat/hooker.gd"),
-	"netcaster": preload("res://src/combat/netcaster.gd"),
-	"bola_thrower": preload("res://src/combat/bola_thrower.gd"),
 	"plated_brute": preload("res://src/combat/plated_brute.gd"),
-	"deflector": preload("res://src/combat/deflector.gd"),
 	"winch_drone": preload("res://src/combat/winch_drone.gd"),
-	"gyro_jammer": preload("res://src/combat/gyro_jammer.gd"),
-	"swatter": preload("res://src/combat/swatter.gd"),
 	"ramp_flipper": preload("res://src/combat/ramp_flipper.gd"),
-	"catch_trap": preload("res://src/combat/catch_trap.gd"),
 	"reactor_relic": preload("res://src/combat/reactor_relic.gd"),
 	"swarm_remnant": preload("res://src/combat/swarm_remnant.gd"),
 	"mind_hand": preload("res://src/combat/mind_hand.gd"),
 	"crew_fitter": preload("res://src/combat/crew_fitter.gd"),
+}
+const LAZY_SCRIPTS := {
+	"netcaster": "res://src/combat/netcaster.gd",
+	"bola_thrower": "res://src/combat/bola_thrower.gd",
+	"deflector": "res://src/combat/deflector.gd",
+	"gyro_jammer": "res://src/combat/gyro_jammer.gd",
+	"swatter": "res://src/combat/swatter.gd",
+	"catch_trap": "res://src/combat/catch_trap.gd",
 }
 const PLATING_SCALE := {"plated_brute": 0.6, "mind_hand": 0.5}
 const PIN_WINDOW_FRAMES := 60
@@ -86,8 +88,12 @@ func reset_run() -> void:
 	last_pack = {}
 
 
+static func has_script(kind: String) -> bool:
+	return SCRIPTS.has(kind) or LAZY_SCRIPTS.has(kind) or (Roster.row(kind).has("script") and Roster.built(kind))
+
+
 func makes(kind: String) -> bool:
-	return SCRIPTS.has(kind) or (Roster.row(kind).has("script") and Roster.built(kind))
+	return has_script(kind)
 
 
 func make(kind: String) -> Node3D:
@@ -96,7 +102,7 @@ func make(kind: String) -> Node3D:
 	if not makes(kind):
 		return null
 	if not _loaded.has(kind):
-		var path := String(Roster.row(kind)["script"])
+		var path := String(LAZY_SCRIPTS.get(kind, Roster.row(kind).get("script", "")))
 		var script: Resource = BackgroundLoads.take(path) if _requested.erase(path) else null
 		_loaded[kind] = script if script != null else load(path)
 	return _loaded[kind].new()
@@ -107,9 +113,12 @@ func _warm_scripts() -> void:
 	if SimClock.ticks and not Terrain.threaded_in_bot_runs:
 		return
 	for kind in Roster.ROWS.keys():
-		if _loaded.has(kind) or SCRIPTS.has(kind) or not Roster.row(kind).has("script") or not Roster.built(kind):
+		var row := Roster.row(kind)
+		if _loaded.has(kind) or SCRIPTS.has(kind) or not row.has("script") or not Roster.built(kind):
 			continue
-		var path := String(Roster.row(kind)["script"])
+		if row.has("world") and int(row["world"]) == 0:
+			continue
+		var path := String(row["script"])
 		if not _requested.has(path) and not ResourceLoader.has_cached(path):
 			BackgroundLoads.request(path)
 			_requested[path] = true

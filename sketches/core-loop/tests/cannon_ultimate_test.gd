@@ -75,7 +75,7 @@ func _run() -> void:
 func _reset(id := "cannon_fire_mission") -> void:
 	_ult._abort("stage")
 	_combat._free_cannon()
-	_combat._exposed.clear()
+	_combat.enemy_ledger.clear_exposure()
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.remove_from_group("enemy")
 		enemy.queue_free()
@@ -257,10 +257,10 @@ func _cases() -> void:
 	_t.check("exposure has a visible mark", foe.has_node("CannonExposure"))
 	_combat._clock += 2.499
 	_combat._step_cannon_exposure()
-	_t.check("mark lasts the full exposure window", _combat._exposed.has(foe.get_instance_id()))
+	_t.check("mark lasts the full exposure window", _combat.enemy_ledger.is_exposed(foe.get_instance_id(), _combat._clock))
 	_combat._clock += 0.0011
 	_combat._step_cannon_exposure()
-	_t.check("mark ends at the window", not _combat._exposed.has(foe.get_instance_id()))
+	_t.check("mark ends at the window", not _combat.enemy_ledger.is_exposed(foe.get_instance_id(), _combat._clock))
 	await _reset()
 	foe = _enemy(target + Vector3.UP)
 	Callable(_ult, "start").call(p.duplicate(true))
@@ -270,7 +270,7 @@ func _cases() -> void:
 	# Its landing alone takes 60, so its families hit too. They play no note of the Recital by themselves.
 	_t.eq("Recital starts at lane, also after a set piece", [_combat._recital_index, float(str(foe.get("hp"))) < 100000.0 - 90.0], [0, true])
 	for family in MindAttacks.FAMILIES:
-		_combat._cannon_recital(family, target)
+		_combat.cannon.recital(family, target)
 	_t.check("ordered family hits discover Recital", _combat.discovered.has("cannon_recital"))
 	_t.eq("Recital resets after its completion", _combat._recital_index, 0)
 	var node_ids: Array = UpgradeTree.nodes("remembered_cannon").map(func(node): return node["id"])

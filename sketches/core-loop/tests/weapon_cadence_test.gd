@@ -1408,7 +1408,7 @@ func _run_live() -> void:
 	clamp_dummy.set_physics_process(false)
 	clamp_dummy.hp = 500.0
 	clamp_dummy.max_hp = 500.0
-	combat._clamped[clamp_dummy.get_instance_id()] = 10.0
+	combat.enemy_ledger.set_clamped(clamp_dummy.get_instance_id(), 10.0)
 	_game.player.set_velocity_now(Vector3.ZERO)
 	_game.player.intent.clear()
 	_game.player.intent.fire_pressed = true

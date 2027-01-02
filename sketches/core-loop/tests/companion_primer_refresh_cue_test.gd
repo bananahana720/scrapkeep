@@ -31,7 +31,7 @@ func _run() -> void:
 	combat._clock = 2.0
 	combat._primer_hit(enemy, "runner", "weapon", result)
 	body._beats()
-	_t.eq("refresh commits a five-second combat deadline", combat._primed[enemy.get_instance_id()], 5.0)
+	_t.eq("refresh commits a five-second combat deadline", combat.enemy_ledger.state_of(enemy.get_instance_id()).primed_until, 5.0)
 	# Reproduce the old first-prime wall-clock age without waiting in real time.
 	if "_primed_at" in body:
 		body._primed_at = -3.1
@@ -45,7 +45,7 @@ func _run() -> void:
 	combat._clock = 9.0
 	body._beats()
 	_t.eq("combat deadline expiry plays expire", String(body._anim.current_animation), "primer_expire")
-	_t.eq("presentation leaves expired combat state untouched", combat._primed[enemy.get_instance_id()], 9.0)
+	_t.eq("presentation leaves expired combat state untouched", combat.enemy_ledger.state_of(enemy.get_instance_id()).primed_until, 9.0)
 	var other = combat.spawn_enemy("chaser", Vector3(110, 20, 100))
 	other.set_physics_process(false)
 	combat._clock = 10.0

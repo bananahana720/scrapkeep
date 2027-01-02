@@ -367,9 +367,9 @@ func _check_attempt_and_death_cleanup() -> void:
 	_t.check("cleanup_had_pin", not _combat._thermobaric_pins.is_empty(), "pins=%d" % _combat._thermobaric_pins.size())
 	_combat._on_player_died()
 	_t.check("death_clears_pins", _combat._thermobaric_pins.is_empty(), "pins=%d" % _combat._thermobaric_pins.size())
-	_combat._pendulum_zapped[123] = true
-	_combat._pulled_recent[123] = _combat._clock
+	_combat.enemy_ledger.mark_pendulum_zapped(123)
+	_combat.enemy_ledger.record_pulled(123, _combat._clock)
 	_combat._start_attempt()
 	_t.check("attempt_clears_cross_state",
-		_combat._pendulum_zapped.is_empty() and _combat._pulled_recent.is_empty(),
-		"zapped=%d pulled=%d" % [_combat._pendulum_zapped.size(), _combat._pulled_recent.size()])
+		not _combat.enemy_ledger.has_any_pendulum_zapped() and not _combat.enemy_ledger.has_any_pulled(),
+		"zapped=%s pulled=%s" % [str(_combat.enemy_ledger.has_any_pendulum_zapped()), str(_combat.enemy_ledger.has_any_pulled())])

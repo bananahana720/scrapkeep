@@ -113,7 +113,7 @@ func _switch_pilot(class_id: String, at: Vector3) -> void:
 	_combat._free_cannon()
 	_combat.bolts.clear()
 	_combat.sticky.clear()
-	_combat._clamped.clear()
+	_combat.enemy_ledger.clear_all()
 	var def: Resource = ClassDef.by_id(class_id)
 	_game.run.class_def = def
 	_game.run.mass = 0.0
@@ -433,7 +433,7 @@ func _test_cannon() -> void:
 
 	# Latch piton to world anchor -> Stake mode.
 	_player.grapple_to(piton_pt, Vector3.BACK, null)
-	_t.eq("World grapple arms Cannon Explosive Piton Stake", _combat.cannon_piton_staked(), true)
+	_t.eq("World grapple arms Cannon Explosive Piton Stake", _combat.cannon.piton_staked(), true)
 	# Firing cannon_recoil while staked cancels recoil velocity kick!
 	_player.state.velocity = Vector3(0.0, 4.0, -25.0)
 	_combat._on_cannon_dashed(Vector3.FORWARD)
@@ -536,7 +536,7 @@ func _test_hygiene_and_resets() -> void:
 	_combat._reset_w47_h2_state()
 	_t.check("W47-H2 state resets cleanly with zero residue",
 		not _combat.cannon_recoil_airborne()
-		and _combat.cannon_piton_state().is_empty()
+		and _combat.cannon.piton.is_empty()
 		and _combat.last_cannon_piton.is_empty()
 		and _combat.last_cannon_recoil_reset.is_empty()
 		and _claw.seized.is_empty()

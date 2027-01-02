@@ -407,13 +407,13 @@ func _check_wake_lane() -> void:
 	var velocity: Vector3 = _player.state.velocity
 	var start: Vector3 = _player.ball_position()
 	_player.kit.slamming = true
-	_combat._track_wake()
+	_combat.cannon.track_wake()
 	_t.check("the slam's start is recorded", not _combat._wake.is_empty() and _combat._wake["from"] == start, str(_combat._wake))
 	var landing: Vector3 = _combat._floor_at(start + Vector3(9.0, 0.0, 0.0) + Vector3.UP)
 	_player.body().global_position = landing + Vector3.UP
 	_combat._clock += 0.5
 	_player.kit.slamming = false
-	_combat._track_wake()
+	_combat.cannon.track_wake()
 	_combat._on_cannon_slammed(landing, 1.0, 1.0)
 	_t.eq("a landing commits the rush and one lane", _combat._cannon.map(func(e): return e["family"]), ["rush", "lane"])
 	var rush: Dictionary = _combat._cannon[0]
@@ -438,7 +438,7 @@ func _check_wake_lane() -> void:
 	var enemy: Node3D = _combat.spawn_enemy("chaser", _flat(landing) + travel * 4.0 + Vector3.UP * (landing.y + 1.0))
 	enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	var before: int = _combat._cannon_count
-	_combat._cannon_strike(wake, h, [enemy])
+	_combat.cannon.strike(wake, h, [enemy])
 	_t.check("the wake's strike lays no further lane", _combat._cannon.size() == count and _combat._cannon_count == before
 		and _combat._walk.is_empty() and _combat._wake.is_empty(), "%d entries, was %d" % [_combat._cannon.size(), count])
 	_t.check("the strike is an item_proc hit", wake["struck"].size() == 1, "%d struck" % wake["struck"].size())
@@ -459,9 +459,9 @@ func _check_wake_edges() -> void:
 	# A straight drop: the lane goes back along the aim.
 	_combat._free_cannon()
 	_player.kit.slamming = true
-	_combat._track_wake()
+	_combat.cannon.track_wake()
 	_player.kit.slamming = false
-	_combat._track_wake()
+	_combat.cannon.track_wake()
 	_t.check("a slam that ended is held for the grace", float(_combat._wake["until"]) == _combat._clock + Combat.WAKE_GRACE, str(_combat._wake))
 	_combat._on_cannon_slammed(_combat._floor_at(_player.ball_position() + Vector3.UP), 1.0, 1.0)
 	var lanes := _lanes("item_proc")
@@ -470,13 +470,13 @@ func _check_wake_edges() -> void:
 	# A later slam overwrites a slam that never landed.
 	_combat._free_cannon()
 	_player.kit.slamming = true
-	_combat._track_wake()
+	_combat.cannon.track_wake()
 	var first: Vector3 = _combat._wake["from"]
 	_player.kit.slamming = false
-	_combat._track_wake()
+	_combat.cannon.track_wake()
 	_player.body().global_position += Vector3(5.0, 0.0, 0.0)
 	_player.kit.slamming = true
-	_combat._track_wake()
+	_combat.cannon.track_wake()
 	_t.check("a new slam replaces one that never landed", _flat(_combat._wake["from"]).distance_to(_flat(first)) > 4.0, "%s vs %s" % [_combat._wake["from"], first])
 	_player.kit.slamming = false
 	# Planted control: the landing event of a depth-2 chain would lay a second lane; the guard stops it.
@@ -495,7 +495,7 @@ func _check_wake_plain() -> void:
 	_t.eq("an unswapped cannon smash is cannon_rush", _player.abilities.id_of(AbilityState.SMASH), "cannon_rush")
 	var start: Vector3 = _player.ball_position()
 	_player.kit.slamming = true
-	_combat._track_wake()
+	_combat.cannon.track_wake()
 	_t.check("the plain rush records no start", _combat._wake.is_empty(), str(_combat._wake))
 	var landing: Vector3 = _combat._floor_at(start + Vector3(9.0, 0.0, 0.0) + Vector3.UP)
 	_player.kit.slamming = false

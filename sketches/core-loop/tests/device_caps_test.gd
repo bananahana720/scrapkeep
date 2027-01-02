@@ -302,7 +302,7 @@ func _check_live_thrown() -> void:
 	var over := 0
 	var mismatch := 0
 	for i in 10:
-		_combat._throw_sticky(landing + Vector3(0.0, 0.0, float(i) * 0.4))
+		_combat.ultimate.throw_sticky(landing + Vector3(0.0, 0.0, float(i) * 0.4))
 		if _combat.sticky.live().size() > _devices().cap("sticky"):
 			over += 1
 		if _devices().count("sticky") != _combat.sticky.live().size():
