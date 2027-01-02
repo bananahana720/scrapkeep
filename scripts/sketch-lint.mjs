@@ -62,6 +62,7 @@ import {
 } from "./symbol-integrity-check.mjs";
 import {
   lintColourMeanings,
+  lintCopiedFunctions,
   lintIdentityValue,
   lintNewWorldCost,
   lintEventRows,
@@ -129,6 +130,7 @@ const COUNT_BASELINED_RULES = [
   "L71",
   "L72",
   "L73",
+  "L83",
   ...Object.values(COLOUR_KEEPS_RULES),
 ];
 const MAX_QUARANTINE = 0;
@@ -3927,6 +3929,7 @@ function lintPromises(directory, relative) {
   }
   findings.push(...lintL15SrcBaseline(seenSrcRels, relative));
   findings.push(...lintL82(srcFiles));
+  findings.push(...lintCopiedFunctions(srcFiles));
   const metaState = collectMetaSymmetryState({ srcFiles, toolFiles });
   const prodDeadState = collectProdDeadState({ srcFiles, toolFiles, sceneFiles });
   const sums = {

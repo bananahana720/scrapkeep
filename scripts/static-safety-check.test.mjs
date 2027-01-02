@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   lintColourMeanings,
+  lintCopiedFunctions,
   lintIdentityValue,
   lintNewWorldCost,
   lintEventRows,
@@ -257,4 +258,22 @@ test("L80: every signal of the game has its event row, and every row its signal"
   const lent = kinds('\t"hit": {},\n');
   lent.text += 'const LINE_SIGNALS := {"thrown": "hit"}\n';
   assert.deepEqual(lintEventRows(events, lent), []);
+});
+
+test("L83: a function copied word for word is refused on all but the first file", () => {
+  const body = (tabs) =>
+    Array.from({ length: 10 }, (_, n) => `${tabs}var v${n} := ${n}\n`).join("");
+  const plain = `func a(x) -> void:\n${body("\t")}`;
+  const inner = `class In:\n\tstatic func b(\n\t\t\ty,\n\t) -> void:\n\t\t# note\n\n${body("\t\t")}`;
+  const at = (...texts) =>
+    lintCopiedFunctions(texts.map((text, n) => ({ path: `${"ba"[n]}.gd`, text }))).map((f) => [
+      f.rule,
+      f.path,
+      f.line,
+      f.message,
+    ]);
+  const found = ["L83", "b.gd", 1, "the same function stands in a.gd:2; share it"];
+  assert.deepEqual(at(plain, inner), [found]);
+  assert.deepEqual(at(plain, plain.replace("v9 := 9", "v9 := 8")), []);
+  assert.deepEqual(at(plain.replace(/.*v9.*\n/, ""), inner.replace(/.*v9.*\n/, "")), []);
 });

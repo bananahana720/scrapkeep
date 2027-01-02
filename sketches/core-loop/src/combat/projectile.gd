@@ -1,5 +1,6 @@
 extends Node3D
 
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -462,19 +463,19 @@ static func _build_mortar_mesh() -> ArrayMesh:
 	var st_band := SurfaceTool.new()
 	st_band.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := SHELL_RADIUS
-	add_bevel_cyl(st_body, Vector3(0.0, -0.04, 0.0), r * 0.58, r * 0.60, r * 0.76, 10, 0.04)
-	add_bevel_cyl(st_body, Vector3(0.0, r * 0.52, 0.0), r * 0.56, r * 0.22, r * 0.42, 10, 0.03)
-	add_bevel_cyl(st_body, Vector3(0.0, -r * 0.54, 0.0), r * 0.34, r * 0.54, r * 0.34, 10, 0.03)
-	add_bolt_ring(st_body, Vector3(0.0, r * 0.34, 0.0), r * 0.50, 6, 0.035, 0.035)
+	PropMeshes.bevel_cyl(st_body, Vector3(0.0, -0.04, 0.0), r * 0.58, r * 0.60, r * 0.76, 10, 0.04)
+	PropMeshes.bevel_cyl(st_body, Vector3(0.0, r * 0.52, 0.0), r * 0.56, r * 0.22, r * 0.42, 10, 0.03)
+	PropMeshes.bevel_cyl(st_body, Vector3(0.0, -r * 0.54, 0.0), r * 0.34, r * 0.54, r * 0.34, 10, 0.03)
+	PropMeshes.bolt_ring(st_body, Vector3(0.0, r * 0.34, 0.0), r * 0.50, 6, 0.035, 0.035, Transform3D.IDENTITY, 0.86, 0.5)
 	for i in 4:
 		var a := PI * 0.25 + PI * 0.5 * float(i)
 		var xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.56, -r * 0.34, sin(a) * r * 0.56))
-		add_bevel_box(st_body, Vector3.ZERO, Vector3(r * 0.48, r * 0.40, 0.075), 0.018, xf)
+		PropMeshes.bevel_box(st_body, Vector3.ZERO, Vector3(r * 0.48, r * 0.40, 0.075), 0.018, 0.5, xf)
 		var tip_xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.76, -r * 0.34, sin(a) * r * 0.76))
-		add_bevel_box(st_band, Vector3.ZERO, Vector3(r * 0.14, r * 0.36, 0.085), 0.015, tip_xf)
-	add_bevel_ring(st_band, Vector3(0.0, r * 0.18, 0.0), r * 0.52, r * 0.72, r * 0.22, 10, 0.025)
-	add_bevel_cyl(st_band, Vector3(0.0, r * 0.78, 0.0), r * 0.20, r * 0.08, r * 0.20, 10, 0.02)
-	add_bevel_ring(st_band, Vector3(0.0, -r * 0.68, 0.0), r * 0.18, r * 0.32, 0.08, 10, 0.015)
+		PropMeshes.bevel_box(st_band, Vector3.ZERO, Vector3(r * 0.14, r * 0.36, 0.085), 0.015, 0.5, tip_xf)
+	PropMeshes.bevel_ring(st_band, Vector3(0.0, r * 0.18, 0.0), r * 0.52, r * 0.72, r * 0.22, 10, 0.025)
+	PropMeshes.bevel_cyl(st_band, Vector3(0.0, r * 0.78, 0.0), r * 0.20, r * 0.08, r * 0.20, 10, 0.02)
+	PropMeshes.bevel_ring(st_band, Vector3(0.0, -r * 0.68, 0.0), r * 0.18, r * 0.32, 0.08, 10, 0.015)
 	st_body.generate_tangents()
 	st_body.commit(mesh)
 	mesh.surface_set_name(0, "mortar_casing")
@@ -520,141 +521,3 @@ static func _build_trail_mesh() -> ArrayMesh:
 	st.commit(mesh)
 	mesh.surface_set_name(0, "velocity_trail")
 	return mesh
-
-
-static func _uv_for(p: Vector3, n: Vector3) -> Vector2:
-	var an := Vector3(absf(n.x), absf(n.y), absf(n.z))
-	if an.y >= an.x and an.y >= an.z:
-		return Vector2(p.x, p.z) * 0.5
-	if an.x >= an.z:
-		return Vector2(p.z, p.y) * 0.5
-	return Vector2(p.x, p.y) * 0.5
-
-
-static func add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
-	var nn := n.normalized()
-	if nn.length_squared() < 0.0001:
-		return
-	var p1 := b
-	var p2 := c
-	if (p1 - a).cross(p2 - a).length_squared() < 1e-12:
-		return
-	if (p1 - a).cross(p2 - a).dot(nn) > 0.0:
-		var tmp := p1
-		p1 = p2
-		p2 = tmp
-	st.set_normal(nn)
-	st.set_uv(_uv_for(a, nn))
-	st.add_vertex(a)
-	st.set_normal(nn)
-	st.set_uv(_uv_for(p1, nn))
-	st.add_vertex(p1)
-	st.set_normal(nn)
-	st.set_uv(_uv_for(p2, nn))
-	st.add_vertex(p2)
-
-
-static func add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
-	add_tri(st, a, b, c, n)
-	add_tri(st, a, c, d, n)
-
-
-static func add_bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel := 0.04, xf := Transform3D.IDENTITY) -> void:
-	var h := size * 0.5
-	var b := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.42)
-	var xi := h.x - b
-	var yi := h.y - b
-	var zi := h.z - b
-	var pt := func(x: float, y: float, z: float) -> Vector3:
-		return xf * (center + Vector3(x, y, z))
-	var nrm := func(v: Vector3) -> Vector3:
-		return (xf.basis * v).normalized()
-	add_quad(st, pt.call(-xi, -yi, h.z), pt.call(xi, -yi, h.z), pt.call(xi, yi, h.z), pt.call(-xi, yi, h.z), nrm.call(Vector3.BACK))
-	add_quad(st, pt.call(xi, -yi, -h.z), pt.call(-xi, -yi, -h.z), pt.call(-xi, yi, -h.z), pt.call(xi, yi, -h.z), nrm.call(Vector3.FORWARD))
-	add_quad(st, pt.call(h.x, -yi, zi), pt.call(h.x, -yi, -zi), pt.call(h.x, yi, -zi), pt.call(h.x, yi, zi), nrm.call(Vector3.RIGHT))
-	add_quad(st, pt.call(-h.x, -yi, -zi), pt.call(-h.x, -yi, zi), pt.call(-h.x, yi, zi), pt.call(-h.x, yi, -zi), nrm.call(Vector3.LEFT))
-	add_quad(st, pt.call(-xi, h.y, zi), pt.call(xi, h.y, zi), pt.call(xi, h.y, -zi), pt.call(-xi, h.y, -zi), nrm.call(Vector3.UP))
-	add_quad(st, pt.call(-xi, -h.y, -zi), pt.call(xi, -h.y, -zi), pt.call(xi, -h.y, zi), pt.call(-xi, -h.y, zi), nrm.call(Vector3.DOWN))
-	if b <= 0.0001:
-		return
-	for sy in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var n: Vector3 = (xf.basis * Vector3(0.0, sy, sz)).normalized()
-			add_quad(st, pt.call(-xi, sy * h.y, sz * zi), pt.call(xi, sy * h.y, sz * zi), pt.call(xi, sy * yi, sz * h.z), pt.call(-xi, sy * yi, sz * h.z), n)
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			var n: Vector3 = (xf.basis * Vector3(sx, sy, 0.0)).normalized()
-			add_quad(st, pt.call(sx * xi, sy * h.y, -zi), pt.call(sx * xi, sy * h.y, zi), pt.call(sx * h.x, sy * yi, zi), pt.call(sx * h.x, sy * yi, -zi), n)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var n: Vector3 = (xf.basis * Vector3(sx, 0.0, sz)).normalized()
-			add_quad(st, pt.call(sx * h.x, -yi, sz * zi), pt.call(sx * h.x, yi, sz * zi), pt.call(sx * xi, yi, sz * h.z), pt.call(sx * xi, -yi, sz * h.z), n)
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:
-				var n: Vector3 = (xf.basis * Vector3(sx, sy, sz)).normalized()
-				add_tri(st, pt.call(sx * h.x, sy * yi, sz * zi), pt.call(sx * xi, sy * h.y, sz * zi), pt.call(sx * xi, sy * yi, sz * h.z), n)
-
-
-static func add_bevel_cyl(st: SurfaceTool, center: Vector3, r_bot: float, r_top: float, height: float, segs := 10, bevel := 0.03, xf := Transform3D.IDENTITY) -> void:
-	var hh := height * 0.5
-	var b := minf(bevel, minf(hh * 0.4, minf(r_bot, r_top) * 0.35))
-	var rings := [[-hh, maxf(0.002, r_bot - b)], [-hh + b, r_bot], [hh - b, r_top], [hh, maxf(0.002, r_top - b)]]
-	if b <= 0.0001:
-		rings = [[-hh, r_bot], [hh, r_top]]
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var c0 := cos(a0)
-		var s0 := sin(a0)
-		var c1 := cos(a1)
-		var s1 := sin(a1)
-		var mid := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
-		for r_idx in rings.size() - 1:
-			var y0: float = rings[r_idx][0]
-			var rad0: float = rings[r_idx][1]
-			var y1: float = rings[r_idx + 1][0]
-			var rad1: float = rings[r_idx + 1][1]
-			var p00: Vector3 = xf * (center + Vector3(c0 * rad0, y0, s0 * rad0))
-			var p10: Vector3 = xf * (center + Vector3(c1 * rad0, y0, s1 * rad0))
-			var p11: Vector3 = xf * (center + Vector3(c1 * rad1, y1, s1 * rad1))
-			var p01: Vector3 = xf * (center + Vector3(c0 * rad1, y1, s0 * rad1))
-			var fn: Vector3 = (xf.basis * (mid * (y1 - y0) + Vector3.UP * (rad0 - rad1))).normalized()
-			add_quad(st, p00, p10, p11, p01, fn)
-		var top_r: float = rings[-1][1]
-		var top_y: float = rings[-1][0]
-		add_tri(st, xf * (center + Vector3(0.0, top_y, 0.0)), xf * (center + Vector3(c0 * top_r, top_y, s0 * top_r)), xf * (center + Vector3(c1 * top_r, top_y, s1 * top_r)), (xf.basis * Vector3.UP).normalized())
-		var bot_r: float = rings[0][1]
-		var bot_y: float = rings[0][0]
-		add_tri(st, xf * (center + Vector3(0.0, bot_y, 0.0)), xf * (center + Vector3(c1 * bot_r, bot_y, s1 * bot_r)), xf * (center + Vector3(c0 * bot_r, bot_y, s0 * bot_r)), (xf.basis * Vector3.DOWN).normalized())
-
-
-static func add_bevel_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs := 14, bevel := 0.02, xf := Transform3D.IDENTITY) -> void:
-	var hh := height * 0.5
-	var b := minf(bevel, minf(hh * 0.42, (r_out - r_in) * 0.25))
-	var prof := [
-		Vector2(r_in + b, hh), Vector2(r_out - b, hh), Vector2(r_out, hh - b), Vector2(r_out, -hh + b),
-		Vector2(r_out - b, -hh), Vector2(r_in + b, -hh), Vector2(r_in, -hh + b), Vector2(r_in, hh - b),
-	]
-	if b <= 0.0001:
-		prof = [Vector2(r_in, hh), Vector2(r_out, hh), Vector2(r_out, -hh), Vector2(r_in, -hh)]
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var c0 := cos(a0)
-		var s0 := sin(a0)
-		var c1 := cos(a1)
-		var s1 := sin(a1)
-		var radial := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
-		for k in prof.size():
-			var p0: Vector2 = prof[k]
-			var p1: Vector2 = prof[(k + 1) % prof.size()]
-			var fn: Vector3 = (xf.basis * (radial * -(p1.y - p0.y) + Vector3.UP * (p1.x - p0.x))).normalized()
-			add_quad(st, xf * (center + Vector3(c0 * p0.x, p0.y, s0 * p0.x)), xf * (center + Vector3(c1 * p0.x, p0.y, s1 * p0.x)), xf * (center + Vector3(c1 * p1.x, p1.y, s1 * p1.x)), xf * (center + Vector3(c0 * p1.x, p1.y, s0 * p1.x)), fn)
-
-
-static func add_bolt_ring(st: SurfaceTool, center: Vector3, ring_r: float, count: int, bolt_r: float, bolt_h: float, xf := Transform3D.IDENTITY) -> void:
-	for i in count:
-		var a := TAU * float(i) / float(count)
-		var pos := center + Vector3(cos(a) * ring_r, 0.0, sin(a) * ring_r)
-		add_bevel_cyl(st, pos, bolt_r, bolt_r * 0.86, bolt_h, 6, bolt_r * 0.2, xf)
