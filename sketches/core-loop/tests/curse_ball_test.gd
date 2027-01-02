@@ -33,7 +33,6 @@ func _initialize() -> void:
 	_what_a_meeting_is()
 	_its_shape_says_it()
 	_it_climbs_as_it_nears()
-	_it_keeps_aside()
 	_it_is_seen_in_time()
 	_in_the_game.call_deferred()
 
@@ -115,16 +114,6 @@ func _it_climbs_as_it_nears() -> void:
 		_ok = _t.check("%s is no enemy's warning" % sound, sound not in SfxBank.DANGER_SOUNDS)
 
 
-# Who stands on its line is not stood in, on a floor or a wall, and what is far enough is left where it is.
-func _it_keeps_aside() -> void:
-	for head: Vector3 in [Vector3.UP, Vector3.LEFT, Vector3.DOWN]:
-		for off: Vector3 in [Vector3.ZERO, Vector3(0.3, 0.2, 1.1)]:
-			var at := Look.kept_off(off, Vector3.ZERO, head, Vector3.BACK)
-			var _ok := _t.check("nearer than it may be, it moves aside", at.length() >= Look.SPACE_M - 0.01)
-			_ok = _t.near("and stays on what it rolls on", at.dot(head), off.dot(head), 0.01)
-	var _far := _t.near("further off, it stays", Look.kept_off(Vector3.BACK * 5.0, Vector3.ZERO, Vector3.UP, Vector3.RIGHT).z, 5.0, 0.001)
-
-
 # Two that roll at each other meet no sooner than WARN_S after the first mark, and the line is long enough for it.
 func _it_is_seen_in_time() -> void:
 	var way := Vector3.FORWARD * 22.0
@@ -201,9 +190,79 @@ func _in_the_game() -> void:
 		_roll(Vector3.FORWARD, TICK)
 		least = minf(least, _curse.stands().basis.y.normalized().dot(_wall))
 	_ok = _t.check("and where the ball left it for a moment as well", least > 0.95, "%.2f" % least)
+	_wall = Vector3.UP
+	_it_finds_a_place_to_wait()
+	await _it_stays_out_of_walls()
 	_run.hp = 0.0
 	_ok = _t.check("and not after who is dead", not _curse.hunts())
 	quit(_t.verdict())
+
+
+# A tight loop that ends where it began, by way of a jump: the nearest place on its own line, on ground, and not in the ball.
+func _it_finds_a_place_to_wait() -> void:
+	for jumps: bool in [false, true]:
+		_curse.reset()
+		_roll(Vector3.FORWARD, CurseBall.REST_S + CurseBall.LAG_S + 1.0)
+		var middle := _player.ball_position() + Vector3.RIGHT * 8.0
+		var steps := roundi(CurseBall.LAG_S / TICK)
+		for i in steps:
+			_floats = jumps and (i < 12 or i > steps - 12)
+			var to := middle + Vector3.LEFT.rotated(Vector3.UP, TAU * (i + 1) / steps) * 8.0
+			_go(to + Vector3.UP * (5.0 if _floats else 0.0), (to - _player.ball_position()) / TICK)
+		_floats = false
+		var ball := middle + Vector3.LEFT * 8.0
+		_go(ball, Vector3.ZERO)
+		_stand(0.5)
+		var left := _curse.where(CurseBall.LAG_S)
+		var _ok := _t.check("the loop left it in the air or in the ball", left.y > ball.y + 1.0 if jumps else left.distance_to(ball) < Look.SPACE_M - 1.0)
+		var place := _curse.stands(_curse.rests_back(ball, Look.SPACE_M)).origin
+		_ok = _t.check("it waits off the ball", place.distance_to(ball) >= Look.SPACE_M - 0.7, "%.1f m" % place.distance_to(ball))
+		_ok = _t.near("and on the ground", place.y, ball.y, 0.01)
+
+
+# Under a roof and before a wall, in flight: as large as it is drawn from afar, it is in neither.
+func _it_stays_out_of_walls() -> void:
+	var middle := Vector3(0.0, 400.0, 0.0)
+	for normal: Vector3 in [Vector3.DOWN, Vector3.LEFT]:
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3.ONE * 20.0
+		shape.shape = box
+		body.add_child(shape)
+		root.add_child(body)
+		body.global_position = middle - normal * 11.05
+	# A tube of triangles, as the game's are, 5 m round and seen from inside.
+	var tube_at := Vector3(0.0, 500.0, 0.0)
+	var faces := PackedVector3Array()
+	for i in 24:
+		var a := Vector3.UP.rotated(Vector3.BACK, TAU * i / 24.0) * 5.0
+		var b := Vector3.UP.rotated(Vector3.BACK, TAU * (i + 1) / 24.0) * 5.0
+		var long := Vector3.BACK * 20.0
+		faces.append_array([a - long, a + long, b - long, b - long, a + long, b + long])
+	var tube := StaticBody3D.new()
+	var skin := CollisionShape3D.new()
+	var net := ConcavePolygonShape3D.new()
+	net.backface_collision = true
+	net.set_faces(faces)
+	skin.shape = net
+	tube.add_child(skin)
+	root.add_child(tube)
+	tube.global_position = tube_at
+	for i in 3:
+		await physics_frame
+	var look := Look.new()
+	root.add_child(look)
+	var at: Vector3 = look.clear_of_walls(middle, Look.LARGEST)
+	for normal: Vector3 in [Vector3.DOWN, Vector3.LEFT]:
+		var off := (at - middle).dot(normal) + 1.05
+		var _ok := _t.check("drawn large it is clear of a wall it was never on", off >= Look.LARGEST - 0.05, "%.2f m" % off)
+	for turn: float in [0.0, 1.0, 2.5, 4.0]:
+		var near := tube_at + Vector3.UP.rotated(Vector3.BACK, turn) * 3.9
+		var kept := look.clear_of_walls(near, Look.LARGEST)
+		var _in := _t.check("and clear of the roof of a tube", kept.distance_to(tube_at) <= 5.0 - Look.LARGEST + 0.05 and kept.distance_to(near) < 0.7,
+			"%.2f m from its middle" % kept.distance_to(tube_at))
+	look.queue_free()
 
 
 func _put_back(stacks: int, key: String) -> void:

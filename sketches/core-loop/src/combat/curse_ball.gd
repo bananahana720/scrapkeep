@@ -38,6 +38,8 @@ const CATCH := Tuning.RADIUS * 2.0 + 1.6
 const STILL := 1.5
 # A ball that lost its wall or its floor for less than this still counts as on it.
 const LIFTS_S := 0.3
+# So much of its line behind it is kept as well: there it finds a place to wait.
+const KEPT_S := 4.0
 # Slower than this it sleeps, and so does the ball: nobody who stands is hurt, and nobody breaks it from a stand.
 const ROLLS := 6.0
 # Who meets it this far round from straight ahead of it meets its front, as a cosine.
@@ -56,6 +58,8 @@ var _ctx: Object
 var _way := PackedVector3Array()
 # What was up at each of these places: away from the floor, the wall or the tube it was rolled on.
 var _ups := PackedVector3Array()
+# 1 where it was rolled on ground that carries a ball: not in flight, and not on a wall.
+var _firm := PackedByteArray()
 var _before := Vector3.INF
 var _pace := 1.0
 var _away := Vector3.UP
@@ -83,6 +87,7 @@ func setup(ctx: Object) -> void:
 func reset() -> void:
 	_way.clear()
 	_ups.clear()
+	_firm.clear()
 	_before = Vector3.INF
 	_pace = 1.0
 	_away = Vector3.UP
@@ -123,9 +128,9 @@ func rolls() -> bool:
 
 
 # Where it is drawn, between two ticks as well: turned the way it rolls, its head away from what it rolls on, and as
-# large as it has grown.
-func stands() -> Transform3D:
-	var ago := LAG_S + _pace * (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second
+# large as it has grown. `back` is how many seconds further back on its line.
+func stands(back := 0.0) -> Transform3D:
+	var ago := LAG_S + back + _pace * (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second
 	var way := _way_at(ago)
 	if way.length() > 0.5:
 		_turned = _along(way, up(ago))
@@ -147,7 +152,7 @@ func step(delta: float) -> void:
 		_away = player.state.contact_normal
 	elif _off_s >= LIFTS_S:
 		_away = Vector3.UP
-	_record(ball, _away, delta)
+	_record(ball, _away, player.state.grounded and _away.y > 0.5, delta)
 	if _way.size() < roundi(LAG_S / STEP_S):
 		return
 	_age += delta
@@ -158,6 +163,25 @@ func step(delta: float) -> void:
 	_place()
 	if live():
 		_meet(at, way, ball, player.state.velocity)
+
+
+# How many seconds further back on its line (or further on, below zero) it finds the nearest place to wait: on ground, and
+# `space` metres from the ball. The ball was there itself, so there is room. Without one it takes the furthest.
+func rests_back(ball: Vector3, space: float) -> float:
+	var here := roundi(_way.size() - 1 - (LAG_S - _into) / STEP_S)
+	var best := here
+	var furthest := -1.0
+	for k in _way.size():
+		for i: int in [here - k, here + k]:
+			if i < 0 or i >= _way.size() or _firm[i] == 0:
+				continue
+			var off := _way[i].distance_to(ball)
+			if off >= space:
+				return (here - i) * STEP_S
+			if off > furthest:
+				furthest = off
+				best = i
+	return (here - best) * STEP_S
 
 
 # Where the ball was so many seconds ago.
@@ -200,7 +224,7 @@ static func meeting(to_ball: Vector3, way: Vector3, ball_way: Vector3) -> String
 	return "break" if closes + way.dot(aside) >= BREAKS_AT else ""
 
 
-func _record(ball: Vector3, away: Vector3, delta: float) -> void:
+func _record(ball: Vector3, away: Vector3, firm: bool, delta: float) -> void:
 	_pace = clampf(ball.distance_to(_before) / (STILL * delta), 0.0, 1.0) if _before.is_finite() else 1.0
 	_before = ball
 	_into += delta * _pace
@@ -208,9 +232,11 @@ func _record(ball: Vector3, away: Vector3, delta: float) -> void:
 		_into -= STEP_S
 		var _full := _way.push_back(ball)
 		_full = _ups.push_back(away)
-	while _way.size() > ceili(LAG_S / STEP_S) + 3:
+		_full = _firm.push_back(1 if firm else 0)
+	while _way.size() > ceili((LAG_S + KEPT_S) / STEP_S) + 3:
 		_way.remove_at(0)
 		_ups.remove_at(0)
+		_firm.remove_at(0)
 
 
 func _meet(at: Vector3, way: Vector3, ball: Vector3, ball_way: Vector3) -> void:

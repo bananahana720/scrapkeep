@@ -21,9 +21,12 @@ const LOUD_DB := [-6.0, 0.0]
 const NEAREST_M := 6.0
 # What the bank and its rank take off it.
 const TAKEN_DB := 12.0
-# While it waits it keeps so far from the ball, middle to middle: who stands on its line is not stood in.
+# While it waits it keeps so far from the ball, middle to middle, and rolls back on its own line for that, so many seconds
+# of it in one, or all of it in BACK_S.
 const SPACE_M := 3.4
-const ASIDE_S := 0.3
+const BACK_PACE := 3.0
+const BACK_S := 0.4
+const WORLD_MASK := 1
 # Nearer than this it beats twice as fast.
 const QUICK_M := 16.0
 # Steps of the key it climbs as it comes near, one for each of these distances.
@@ -59,7 +62,11 @@ var _since_beat := 0.0
 var _last := Vector3.INF
 var _was_off := INF
 var _heard_now := false
-var _aside := 0.0
+var _back := 0.0
+var _rests := 0.0
+var _waited := false
+var _room := PhysicsShapeQueryParameters3D.new()
+var _room_ball := SphereShape3D.new()
 # After a bite or a break it plays to its end by itself, for so long already.
 var _ends := ""
 var _ended := 0.0
@@ -71,6 +78,8 @@ var _fly: Array[Vector3] = []
 func _init() -> void:
 	# Ahead of play: the shapes take some milliseconds.
 	_build()
+	_room.shape = _room_ball
+	_room.collision_mask = WORLD_MASK
 	visible = false
 
 
@@ -106,15 +115,6 @@ static func taken_by(to_camera: float) -> float:
 	return linear_to_db(fades * GameAudio.SPATIAL_UNIT_M / maxf(to_camera, 1.0))
 
 
-# Moved aside from a ball that is nearer than SPACE_M, along what it stands on.
-static func kept_off(at: Vector3, ball: Vector3, head: Vector3, side: Vector3) -> Vector3:
-	var off := at - ball
-	if off.length() >= SPACE_M:
-		return at
-	var flat := off.slide(head)
-	return ball + off.project(head) + (flat.normalized() if flat.length() > 0.05 else side) * SPACE_M
-
-
 static func drawn_size(metres: float) -> float:
 	return clampf(pow(metres / TRUE_M, 0.35), 1.0, LARGEST)
 
@@ -129,18 +129,46 @@ func _process(delta: float) -> void:
 	if not visible:
 		_last = Vector3.INF
 		_was_off = INF
+		_back = 0.0
+		_waited = false
 		return
-	var stands := _curse.stands()
-	_aside = move_toward(_aside, 1.0 if _curse.waits() else 0.0, delta / ASIDE_S)
-	var turned := stands.basis.orthonormalized()
-	stands.origin = stands.origin.lerp(kept_off(stands.origin, _player.shown_position(), turned.y, turned.x), _aside)
+	var stands := _curse.stands(_rolls_back(delta))
 	var to_ball := _player.shown_position() - stands.origin
 	var size := drawn_size(to_ball.length())
-	global_transform = Transform3D(stands.basis * size, stands.origin + stands.basis.y.normalized() * (size - 1.0))
+	global_transform = Transform3D(stands.basis * size, clear_of_walls(stands.origin, size))
 	var behind := to_ball.normalized().dot(global_basis.z.normalized())
 	var near := clampf(1.0 - to_ball.length() / SPREADS_M, 0.0, 1.0)
 	_pose(delta, near * smoothstep(-0.2, 0.3, behind))
 	_beat(to_ball.length(), delta)
+
+
+# How far back on its line it is drawn: not at all while it is after somebody.
+func _rolls_back(delta: float) -> float:
+	var waits := _curse.waits()
+	var ball := _player.shown_position()
+	if waits and (not _waited or _curse.where(CurseBall.LAG_S + _rests).distance_to(ball) < SPACE_M - 0.8):
+		_rests = _curse.rests_back(ball, SPACE_M)
+	_waited = waits
+	_back = move_toward(_back, _rests if waits else 0.0, maxf(BACK_PACE, absf(_rests) / BACK_S) * delta)
+	return _back
+
+
+# Drawn larger than it is, it would stand in the floor, the wall or the roof of a tube: it is moved off what it touches.
+func clear_of_walls(at: Vector3, size: float) -> Vector3:
+	if size <= 1.01:
+		return at
+	_room_ball.radius = size
+	var space := get_world_3d().direct_space_state
+	# Twice, for a corner.
+	for i in 2:
+		_room.transform = Transform3D(Basis.IDENTITY, at)
+		var rest := space.get_rest_info(_room)
+		if rest.is_empty():
+			break
+		var point: Vector3 = rest["point"]
+		var normal: Vector3 = rest["normal"]
+		at += normal * clampf(size - (at - point).dot(normal), 0.0, size - 1.0)
+	return at
 
 
 func _pose(delta: float, opens: float) -> void:
