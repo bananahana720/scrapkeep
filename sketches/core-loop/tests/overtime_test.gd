@@ -109,13 +109,13 @@ func _on() -> void:
 	var at: Vector3 = ot.prop_at("bell")
 	var ball: PlayerBall = game.player
 	var yard_at: Vector3 = ball.ball_position()
-	ball.reset_to(at + Vector3.UP * 80.0, Vector3.ZERO)
+	ball.reset_to(at + Vector3.UP * 15.0, Vector3.ZERO)
 	await _sim(0.1)
-	var _near: bool = _t.eq("a ball at the bell has not rolled past", _count("overtime_passed"), 0)
+	var _near: bool = _t.eq("a ball at the bell has not rolled past", _count("bell_passed"), 0)
 	for visit: int in 2:
 		ball.reset_to(at + Vector3(Overtime.PASS_FAR_M + 5.0, 80.0, 0.0), Vector3.ZERO)
 		await _sim(0.1)
-	var _passed: bool = _t.eq("one that leaves it unrung has, once", _count("overtime_passed"), 1)
+	var _passed: bool = _t.eq("one that leaves it unrung has, once", _count("bell_passed"), 1)
 	ball.reset_to(yard_at, Vector3.ZERO)
 	await _sim(0.1)
 
@@ -127,6 +127,7 @@ func _on() -> void:
 	game.player.reset_to(at + Vector3(-1.0, 0.5, 0.0), Vector3(speed, 0.0, 0.0))
 	await _sim(0.1)
 	_t.eq("a ram rings it", ot.rings, 1)
+	var _told: bool = _t.eq("and the lines hear of it", _count("bell_rung"), 1)
 	var last: Array = LockRows.row("park_dam")["lock"]["waves"].back()
 	var crew: Array = ot.crew_alive()
 	_t.eq("one ring lands the last wave and a brute", crew.size(), last.size() + 1)

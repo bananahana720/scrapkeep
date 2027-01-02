@@ -5,6 +5,5 @@
     "pit_burro",
     "prospector"
   ],
-  "pipe_crew": {"at": [14, -42], "yaw_deg": 0, "road": 1, "near_m": 20, "room": [12, -45, 18, 18], "keep_m": 8},
-  "cage_guest": {"kind": "prospector", "who": "pit_diner"}
+  "pipe_crew": {"at": [14, -42], "yaw_deg": 0, "road": 1, "near_m": 20, "room": [12, -45, 18, 18], "keep_m": 8}
 }

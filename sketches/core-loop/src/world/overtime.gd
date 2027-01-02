@@ -282,6 +282,7 @@ func ring() -> bool:
 	_bell_swing_t = 0.0
 	LoopTally.note(ctx.run, "overtime")
 	ctx.events.world_fact.emit("overtime_rung", _bell.global_position)
+	_tell("bell_rung")
 	_dress_pot()
 	changed.emit(state, rings)
 	return true
@@ -419,17 +420,22 @@ func _physics_process(delta: float) -> void:
 	_animate_props(delta)
 
 
+# What the lines remember of the bell. "overtime_rung" will not do: the places a ball stays at send that one too.
+func _tell(fact: String) -> void:
+	var happenings: Object = ctx.events
+	Signal(happenings, "world_fact").emit(fact, _bell.global_position)
+
+
 func _step_touches() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var bell_off := _flat(ball, _bell.global_position)
 	if bell_off > BELL_CLEAR_M:
 		_bell_clear = true
 	if state == "offered" and rings == 0:
-		_was_near = _was_near or bell_off < PASS_NEAR_M
+		_was_near = _was_near or ball.distance_to(_bell.global_position) < PASS_NEAR_M
 		if _was_near and bell_off > PASS_FAR_M:
 			_was_near = false
-			var happenings: Object = ctx.events
-			var _told: Error = happenings.emit_signal("world_fact", "overtime_passed", _bell.global_position)
+			_tell("bell_passed")
 	var speed: float = ctx.player.planar_velocity().length()
 	if speed < Activities.RAM_MIN_PER_CRUISE * float(ctx.player.tuning.tier_cruise()):
 		return

@@ -52,6 +52,9 @@ const SILENT := {
 	"its pilot cannot be chosen yet": [
 		"kest.trace_seen.104", "kest.turn.1", "tally.trace_seen.103",
 	],
+	"the Pit's cage hangs from a rig that seats only its pilot": [
+		"pit_diner.freed.1", "pit_diner.freed.2", "pit_diner.freed.3",
+	],
 	"no trace or mark reports the thing": [
 		"kest.trace_seen.110", "sable.trace_seen.4", "tally.back_again.102", "tarn.trace_seen.19",
 	],

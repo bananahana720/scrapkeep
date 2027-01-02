@@ -90,8 +90,9 @@ var _fight_was := false
 var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
-# How often this run each move has become a habit: the machines notice, then get it wrong, then stop.
+# How often this run the machines have spoken of each move: they notice, then get it wrong, then stop.
 var _habit_times := {}
+var _habit_asked := ""
 var _opening_ready := 0
 # The crew's hello went up while the pilot's first words are owed, and has been neither read nor given up.
 var _hello_open := false
@@ -149,6 +150,7 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	# A crew at its trade, overheard from the ball: the machine whose trade it is has the word.
 	events.pack_idle.connect(func(kind: String, _at: Vector3): notice("pack_idle", {"by": kind}))
 	events.pack_work.connect(func(kind: String, _at: Vector3): notice("pack_work", {"by": kind}))
+	var _picks_heard: int = Signal(director, "picked").connect(_on_picked)
 	var _facts_heard: int = Signal(events, "world_fact").connect(_on_world_fact)
 	var _offshift_heard: int = Signal(events, "pack_offshift").connect(_on_pack_offshift)
 	events.bumped.connect(_on_bumped)
@@ -567,7 +569,7 @@ func _watch_fights() -> void:
 		_finisher = ""
 	elif fighting and not _fight_was and _habit != "":
 		var times: int = _habit_times.get(_habit, 0)
-		_habit_times[_habit] = times + 1
+		_habit_asked = _habit
 		notice("trick_repeated", {"move": _habit}.merged([{"step": "notice"}, {"step": "wrong"}, {"step": "stopped"}][mini(times, 2)]))
 		_habit = ""
 	_fight_was = fighting
@@ -709,15 +711,20 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 	_keep(false)
 
 
+func _on_picked(_id: String, moment: String) -> void:
+	if moment == "trick_repeated":
+		_habit_times[_habit_asked] = int(_habit_times.get(_habit_asked, 0)) + 1
+
+
 func _on_pack_offshift(kind: String, _at: Vector3) -> void:
 	notice("pack_offshift", {"by": kind})
 
 
 # A bell rung stays rung for the run; one the ball rolled past counts only where none was rung.
 func _on_world_fact(fact: String, _at: Vector3) -> void:
-	if fact == "overtime_rung":
+	if fact == "bell_rung":
 		RunFacts.note(_run(), "bell_rung", true, _place())
-	elif fact == "overtime_passed" and not RunFacts.happened(_run(), "bell_rung"):
+	elif fact == "bell_passed" and not RunFacts.happened(_run(), "bell_rung"):
 		RunFacts.note(_run(), "bell_rung", false, _place())
 
 
