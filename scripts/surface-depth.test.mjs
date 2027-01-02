@@ -169,3 +169,24 @@ test("each texture of a look into rock or concrete takes one sample", { skip }, 
     "a surface that moves less, or fades out, must take fewer steps",
   );
 });
+
+test("the run before the picture does not work out the stone", { skip }, () => {
+  // weir_apron lies flat and draws sand over its concrete: it still pays twice.
+  for (const wall of WALLS.filter((name) => name !== "weir_apron")) {
+    const code = shader(`assets/park/${wall}.gdshader`);
+    has(code, /stone_light\.gdshaderinc/, `${wall} must light its stone in light()`);
+    has(code, /\bstone_normal = [\s\S]*\bstone_rough = /, `${wall} must hand its stone to light()`);
+    for (const [, name, value] of code.matchAll(/\b(NORMAL|ROUGHNESS) = ([^;]*);/g)) {
+      assert.ok(
+        !/\b(rock|stone|s)\.normal\b|\b(rock|stone)\.roughness\b/.test(value),
+        `${wall} gives ${name} what the stone's scans say, so the card works out the stone twice`,
+      );
+      if (/\bs\.roughness\b/.test(value))
+        has(
+          code,
+          /s\.roughness = STONE_PLAIN_ROUGH;[\s\S]*s\.along = [^;]*world/,
+          `${wall} gives ROUGHNESS what the stone's scans say`,
+        );
+    }
+  }
+});
