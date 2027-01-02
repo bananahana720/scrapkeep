@@ -136,6 +136,11 @@ func _hold(enemy: Node3D) -> void:
 	var drop := _release.bind(enemy)
 	if not enemy.tree_exiting.is_connected(drop):
 		enemy.tree_exiting.connect(drop, CONNECT_ONE_SHOT)
+	# The body of a dead machine in a horde never leaves the tree: it is made ready again in the same step.
+	var dies := drop.unbind(2)
+	var machine := enemy as EnemyBase
+	if machine != null and not machine.died.is_connected(dies):
+		var _told := machine.died.connect(dies, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 # What the big move carries flies faster than a solid may meet the ball.
@@ -806,7 +811,7 @@ func _step_clamp_hurl(delta: float) -> void:
 	if not seized.is_empty():
 		var held = seized.get("enemy")
 		if not _alive(held):
-			seized = {}
+			_put_down()
 		elif carrying():
 			_step_carry(held, delta)
 		else:

@@ -55,6 +55,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _ram_and_throw(hz)
 		await _takes_the_next_throw(hz)
+		await _dies_in_the_claw(hz)
 	_game.free()
 	quit(_t.verdict())
 
@@ -172,3 +173,21 @@ func _takes_the_next_throw(hz: int) -> void:
 	_source.press = {"fire_pressed": true, "fire_held": true}
 	await _wait(0.05)
 	_t.check("%d Hz, and the press throws it from the claw" % hz, _claw.clamp_hurls.size() == 1 and _claw.clamp_hurls[0]["enemy"] == ridden and _threw.is_empty(), str(_threw))
+
+
+# A horde makes the body of a dead machine ready again in the same step. The claw must not keep it, nor may it stay one that
+# the ball passes through.
+func _dies_in_the_claw(hz: int) -> void:
+	await _rolls()
+	for i in 26:
+		_ahead(-60.0 - 2.0 * i)
+	var held := _ahead(20.0)
+	_source.press = {"special_pressed": true, "special_held": true}
+	_source.hold = {"special_held": true, "move": Vector2(0.0, 1.0)}
+	await _wait(1.0)
+	var was: bool = _claw.holds(held) and _game.player.exceptions.holding(held)
+	held.take_damage(1000000.0)
+	await _wait(0.1)
+	_t.check("%d Hz, a machine that dies in the clamp is used again by the horde" % hz, was and is_instance_valid(held), "held before: %s" % was)
+	_t.check("%d Hz, and neither the clamp keeps it nor does the ball pass through it" % hz,
+		is_instance_valid(held) and not _claw.holds(held) and not _game.player.exceptions.holding(held), "")
