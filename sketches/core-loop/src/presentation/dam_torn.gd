@@ -6,6 +6,9 @@ extends Node3D
 # A picture only: nothing here is solid, takes health or touches the ball. How hard the blow was changes only its look.
 
 const Torn := preload("res://assets/models/world_one/dw_eye_drum_torn.glb")
+const Broken := preload("res://assets/textures/pbr/nb3_w1_dam_concrete_albedo.png")
+const BrokenNormal := preload("res://assets/textures/pbr/nb3_w1_dam_concrete_normal.png")
+const BrokenRough := preload("res://assets/textures/pbr/nb3_w1_dam_concrete_roughness.png")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
@@ -21,6 +24,12 @@ const SIDE: Dictionary[int, float] = {1: 28.0, 2: 130.0}
 # sloping wall behind the gates, beside them in the picture of every run-up.
 const STICKS: Dictionary[int, Vector3] = {1: Vector3(46.0, 21.8, 47.6), 2: Vector3(-46.0, 21.8, 47.6)}
 const FACES: Dictionary[int, Vector3] = {1: Vector3(-0.35, 0.5, -0.79), 2: Vector3(0.35, 0.5, -0.79)}
+# The wall's own slope, and how deep behind its face the axle lies.
+const WALL := Vector3(0.0, 0.64, -0.768)
+const DEEP_M := 3.4
+# The broken place it sticks in: its points reach out this far, short and long ones in turn.
+const SCAR_M := Vector2(4.6, 8.2)
+const SCAR_POINTS := 22
 const FLIES_S := Vector2(1.0, 0.75)
 const TURNS := 1
 const ARC := 5.0
@@ -48,6 +57,8 @@ const NOSE_UP := 0.8
 const RUST := Color("a8562f")
 const SPARK := Color("ffc078")
 const STONE := Color("b9b4a6")
+const HOLE := Color("1d1915")
+const CHIPPED := Color("9a8d79")
 
 var lost := 0
 var _core: Node3D
@@ -56,6 +67,7 @@ var _whole: Array[Node3D] = []
 # By blow: what stands in for the whole drum after it, and the piece that flew.
 var _left: Dictionary[int, Array] = {}
 var _pieces: Dictionary[int, Node3D] = {}
+var _scars: Dictionary[int, MeshInstance3D] = {}
 var _flying := 0
 var _flown := 0.0
 var _force := 0.0
@@ -99,6 +111,44 @@ func build(core: Node3D, whole: Array[Node3D], coat: BaseMaterial3D, face: BaseM
 			part.material_override = open_coat if kind == "Cheek" else open_face
 		piece.visible = false
 		_pieces[n] = piece
+		_scars[n] = _scar(n)
+
+
+# A dark star of broken stone flat on the wall, so that the piece sits in the dam and does not hang before it.
+func _scar(n: int) -> MeshInstance3D:
+	var right := Vector3.UP.cross(WALL).normalized()
+	var up := WALL.cross(right)
+	var star := SurfaceTool.new()
+	star.begin(Mesh.PRIMITIVE_TRIANGLES)
+	star.set_normal(WALL)
+	var rim: Array[Vector3] = []
+	for i in SCAR_POINTS:
+		var far := SCAR_M.x if i % 2 == 0 else lerpf(SCAR_M.x, SCAR_M.y, 0.5 + 0.5 * sin(i * 2.7 + n))
+		var at := TAU * i / SCAR_POINTS
+		rim.append((right * cos(at) + up * sin(at)) * far)
+	for i in SCAR_POINTS:
+		for corner: Vector3 in [Vector3.ZERO, rim[(i + 1) % SCAR_POINTS], rim[i]]:
+			star.set_color(HOLE if corner == Vector3.ZERO else CHIPPED)
+			star.add_vertex(corner)
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.albedo_texture = Broken
+	paint.normal_enabled = true
+	paint.normal_texture = BrokenNormal
+	paint.normal_scale = 2.0
+	paint.roughness_texture = BrokenRough
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3.ONE * 0.3
+	var scar := MeshInstance3D.new()
+	scar.name = "Scar_%d" % n
+	scar.mesh = star.commit()
+	scar.material_override = paint
+	scar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scar.position = STICKS[n] + WALL * (DEEP_M + 0.15)
+	scar.visible = false
+	add_child(scar)
+	return scar
 
 
 static func _both_sides(paint: BaseMaterial3D) -> BaseMaterial3D:
@@ -219,6 +269,7 @@ func _land() -> void:
 	var n := _flying
 	_flying = 0
 	_pieces[n].global_transform = _rest(n)
+	_scars[n].visible = true
 	var at: Vector3 = get_parent_node_3d().global_transform * (STICKS[n] + FACES[n] * 4.5)
 	_play.call("slam_boom", at, 0.8, 4.0 + 4.0 * _force)
 	_play.call("clank", at, 0.5, 6.0)

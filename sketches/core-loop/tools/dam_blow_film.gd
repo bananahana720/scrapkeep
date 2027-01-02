@@ -4,11 +4,13 @@ extends "res://tools/capture_rig.gd"
 # The three blows that beat the first park's Warden, each ridden up the water as a player does, as pictures at set times
 # after the blow: what the player's own camera shows, and the same moment from the side. Then the Warden from the run-up.
 # A drawn run:
-#   godot --path sketches/core-loop --script res://tools/dam_blow_film.gd -- --out=<absolute dir> [--blows=1,2,3] [--push=<m/s>]
+#   godot --path sketches/core-loop --script res://tools/dam_blow_film.gd -- --out=<absolute dir> [--blows=1,2,3] [--times=0.4,0.85]
+#     [--push=<m/s>]
+# The OpenGL renderer can lose lit parts after its first picture of a blow, the gates and the drum among them, while the
+# game still has them. If a part is missing, film that one time in a run of its own before you believe the picture.
 const Count := preload("res://src/combat/dam_count.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 
-const AFTER: Array[float] = [0.0, 0.07, 0.14, 0.25, 0.4, 0.6, 0.85, 1.15, 1.6]
 # The side lens is slow without a graphics card, so it draws only these.
 const SIDE_AFTER: Array[float] = [0.07, 0.4, 0.85]
 const SIDE_EYE := Vector3(-34.0, 15.0, -34.0)
@@ -16,6 +18,7 @@ const SIDE_LOOK := Vector3(6.0, 16.0, 6.0)
 const SIDE_FOV := 62.0
 
 var _blows: Array[int] = [1, 2, 3]
+var _times: Array[float] = [0.0, 0.07, 0.14, 0.25, 0.4, 0.6, 0.85, 1.15, 1.6]
 # Speed a ball starts its run-up with. 0: from rest.
 var _push := 0.0
 var _ball: Object
@@ -35,6 +38,8 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--blows="):
 			_blows.assign(Array(arg.trim_prefix("--blows=").split(",")).map(func(n: String) -> int: return int(n)))
+		elif arg.begins_with("--times="):
+			_times.assign(Array(arg.trim_prefix("--times=").split(",")).map(func(n: String) -> float: return float(n)))
 		elif arg.begins_with("--push="):
 			_push = float(arg.trim_prefix("--push="))
 	if not _require_out_dir():
@@ -114,7 +119,7 @@ func _ride(blow: int, drawn: bool) -> void:
 			break
 	print("BLOW %d left %d" % [blow, _left()])
 	var t := 0.0
-	for at in AFTER if drawn else ([] as Array[float]):
+	for at in _times if drawn else ([] as Array[float]):
 		while t < at - 0.001:
 			await physics_frame
 			t += 1.0 / hz
