@@ -132,8 +132,6 @@ func _stream(emitters: Array, velocity: Vector3) -> void:
 func _reset() -> void:
 	fx.pose = {}
 	fx.clear()
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
 	fx._last_boon = -1.0e9
 
 
