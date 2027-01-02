@@ -2375,5 +2375,5 @@
     "seed": 5
   },
   "pin": 2022212158,
-  "notes": "ground_rows are the flat decks and the slope row each one sits on (park_islands.json); the open sky between them takes no props."
+  "notes": "ground_rows are the flat decks and the slope row each one sits on (park_islands.json); the open sky between them takes no props. The road breaks off south of the landing strip (z -77 to -59), so props near it stand on loom_deck, 8 m or more from its edge."
 }
