@@ -471,21 +471,27 @@ func _on_pinned(victim: Node3D, _damage: float) -> void:
 
 func on_beat_hit(enemy: Node3D, kind: String) -> void:
 	# Judged now, while the blow is told of, so one that costs nothing does not use up the gap between bursts.
-	if not DullHit.futile(ctx, enemy):
-		_beat_burst.call_deferred(enemy, kind)
+	# The place as well: a blow that kills may leave no machine to ask by the time the light goes up.
+	if DullHit.futile(ctx, enemy):
+		return
+	var at := Vector3.INF
+	if is_instance_valid(enemy) and enemy.is_inside_tree() and not rout_owns_hit(enemy):
+		at = enemy.global_position
+	_beat_burst.call_deferred(enemy, kind, at)
 
 
 # Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
-func _beat_burst(enemy, kind: String) -> void:
+func _beat_burst(enemy, kind: String, at: Vector3) -> void:
 	spawned["on_beat"] = spawned.get("on_beat", 0) + 1
-	# The strongest light means the ball hit in time: a tool or a blast keeps its plain light, and a kill its stamp.
-	if (not is_instance_valid(enemy) or not enemy.is_inside_tree() or not kind in CONTACT_KINDS or rout_owns_hit(enemy)
-			or (enemy.has_method("is_dead") and enemy.is_dead()) or _clock - _last_beat < BEAT_GAP_S):
+	# The strongest light means the ball hit in time, also where that blow wrecked the machine: a tool or a blast
+	# keeps its plain light.
+	var there: bool = is_instance_valid(enemy) and enemy.is_inside_tree()
+	if not at.is_finite() or not kind in CONTACT_KINDS or (there and rout_owns_hit(enemy)) or _clock - _last_beat < BEAT_GAP_S:
 		return
 	_last_beat = _clock
 	spawned["beat_burst"] = spawned.get("beat_burst", 0) + 1
 	if vfx != null:
-		vfx.beat_light(enemy)
+		vfx.beat_light(enemy if there else null, Palette.LEDGER_CREAM, at)
 
 
 func clear() -> void:

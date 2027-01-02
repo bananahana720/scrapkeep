@@ -1275,11 +1275,15 @@ func landing_light(enemy: Node3D) -> void:
 	hit_light.show_on(enemy, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, _govern_fx("enemy_struck").x)
 
 
-## The strongest light: the ball's own blow on the beat, or a pin streak.
-func beat_light(enemy: Node3D, tint := Palette.LEDGER_CREAM) -> void:
-	if hit_light == null or DullHit.futile(ctx, enemy):
+## The strongest light: the ball's own blow on the beat, or a pin streak. `at` is where the machine stood when it was
+## struck, for a blow that left nothing of it.
+func beat_light(enemy: Node3D, tint := Palette.LEDGER_CREAM, at := Vector3.INF) -> void:
+	if hit_light == null:
 		return
-	hit_light.flare(enemy, tint, _govern_fx("enemy_struck").x)
+	if enemy == null or (enemy.has_method("is_dead") and enemy.is_dead()):
+		hit_light.flare(enemy, tint, _govern_fx("enemy_struck").x, at)
+	elif not DullHit.futile(ctx, enemy):
+		hit_light.flare(enemy, tint, _govern_fx("enemy_struck").x)
 
 
 func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
