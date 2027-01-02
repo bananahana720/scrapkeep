@@ -256,7 +256,16 @@ export function blobs(root, specs) {
   return texts;
 }
 
+// quirk: git grep takes 7 s for a thousand names and reading every script takes under one. A file too many is harmless.
+const READ_ALL_FROM = 100;
+
 function filesNaming(root, sketch, names, target = "") {
+  if (names.length >= READ_ALL_FROM) {
+    const listed = target ? ["ls-tree", "-r", "--name-only", target] : ["ls-files"];
+    return gitLines([...listed, "--", target ? sketch : `${sketch}/*.gd`], { cwd: root }).filter(
+      (file) => file.endsWith(".gd") && !(target && file.startsWith(`${sketch}/${ADDONS}`)),
+    );
+  }
   const patterns = names.flatMap((name) => ["-e", name]);
   if (target) {
     const found = gitOptional(
@@ -519,6 +528,11 @@ export function stillAsked(
       .flatMap(([, set]) => [...set]),
   );
   const addons = `${sketch}/${ADDONS}`;
+  // quirk: one pass over the words of each file; a removal of many names asks hundreds of thousands of pairs.
+  const wanted = new Set(taken.map(({ name }) => name));
+  const naming = new Map([...wanted].map((name) => [name, new Set()]));
+  for (const [file, text] of texts)
+    for (const [word] of text.matchAll(/\w+/g)) naming.get(word)?.add(file);
   const found = [];
   for (const { name, file, after, klass, only } of taken) {
     if (inherited(file, after, name)) continue;
@@ -528,10 +542,9 @@ export function stillAsked(
     // quirk: a test's names reach only a script that loads that test, so the same word anywhere else is a different thing.
     const fromTest = file.startsWith(`${sketch}/${TESTS}`);
     const loadedBy = fromTest ? path.posix.basename(file) : name;
-    for (const asker of only ?? texts.keys()) {
+    for (const asker of only ?? naming.get(name)) {
       const text = texts.get(asker);
-      // quirk: the plain searches come first; a removal of many names asks this hundreds of thousands of times.
-      if (!text?.includes(loadedBy) || !text.includes(name)) continue;
+      if (!naming.get(name).has(asker) || !text.includes(loadedBy)) continue;
       // quirk: a bought-in plugin cannot ask for a name of ours; the same word there is its own, often compiled, method.
       if (asker.startsWith(addons) && !file.startsWith(addons)) continue;
       if (asker === file || declaring.get(asker).has(name) || !ask.test(text)) continue;
