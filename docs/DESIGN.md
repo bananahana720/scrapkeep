@@ -135,6 +135,7 @@ How to run each one is in the skill `verify-3d`. A check names where to look; it
 - Sounds that repeat may vary. Warnings, rewards and tuned sounds never do, because their exact sound is the message.
 - The music keeps its room. The chosen tracks stand.
 - Each world has its own musical character, not a variation of the first world's. World by world the stakes and the intensity rise. The common ground is jazzy electro you could dance to.
+- One song hands over to the next as a DJ mixes: never two kicks or two basses at once, and never a gap. The old bass leaves in the last beat, the new song lands on its own, and the old tune rings out over it.
 - Every harder phase of a boss answers in the music: a build, a drop you feel, then more energy than before. A hollow, thin or missing drop is a fault.
 - Fit a take to the tempo by resampling. Time-stretching and stereo widening were tried and rejected by ear: both made it hollow.
 - Numbers find faults in music, they do not choose it. The owner picks by ear, from takes without names.

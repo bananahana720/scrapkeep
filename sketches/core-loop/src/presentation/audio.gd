@@ -2448,7 +2448,7 @@ func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER, back
 	var led := _table_phase if not fight and _table_leads() else ""
 	_moment_playing = "" if fight or led != "" else TuneMoments.top(_moments, tune_available)
 	if led != "" and at >= 0 and stage == _stage_now and _plays_parks_band() and (ace.mode == "level" or ace.table != ""):
-		# The same pack goes on: a new start would silence it up to its first bar.
+		# The same pack goes on: a new start would go back to its first bar.
 		ace.start_table(led, _table_share)
 		return {}
 	var tune := level_tune(stage, fight or led != "")
@@ -2697,7 +2697,7 @@ func radio_play(id: String, record: String, pinned := false, after_song := false
 		row = parent.duplicate()
 		row["source"] = source
 		play_id = id
-	var at := _hold_to_song_end() if after_song else -1
+	var at := _song_end() if after_song else -1
 	var spun := spin(play_id, true, row, at)
 	if at >= 0:
 		ace.let_go_at_start()
@@ -2729,12 +2729,9 @@ func radio_song_left() -> float:
 	return float(end - ace.clock) / Harmony.RATE if end >= 0 else INF
 
 
-# Lets the playing song sound until its end under whatever is started next. Returns that frame, or -1 without one.
-func _hold_to_song_end() -> int:
-	var end := ace.song_end() if ace_playing() else -1
-	if end >= 0:
-		ace.plays_out = true
-	return end
+# The frame on which the playing song ends, or -1 without one.
+func _song_end() -> int:
+	return ace.song_end() if ace_playing() else -1
 
 
 # after_song: the score waits for the last note of the song that plays. Without it, it is back on the next bar.
@@ -2769,13 +2766,9 @@ func radio_release(after_song := false) -> void:
 	else:
 		engine.force_track("level", _stage_theme(_stage_now))
 	_moment_playing = ""
-	var at := _hold_to_song_end() if after_song else -1
-	# A record of the park's own band sounds until the score is there: started anew, that band is silent up to its bar.
-	var own := at < 0 and _plays_parks_band()
-	if own:
-		ace.plays_out = true
+	var at := _song_end() if after_song else -1
 	_ace_return(_stage_now, at if at >= 0 else engine.next_bar())
-	if own or at >= 0:
+	if at >= 0:
 		ace.let_go_at_start()
 	_log_cue(["radio", "score", "bar", at if at >= 0 else engine.next_bar(), 1.0])
 
