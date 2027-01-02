@@ -9,7 +9,8 @@ extends SceneTree
 
 # Rule: what the player's hits do is heard without the picture. A ram, a hook that catches, a machine that leaves and a
 # machine that lands differ more from each other than the takes of any one of them do. A hard ram is heavier than a soft
-# one. No blow sounds twice in a row, and every one of them leaves the height of the warnings free.
+# one. No blow sounds twice in a row. The height of the warnings stays mostly free: only a hard ram reaches
+# into it, and only for a moment.
 # It compares spectra. Whether it sounds like steel is for an ear to say.
 const Ctx := preload("res://src/core/context.gd")
 const Flow := preload("res://src/core/flow.gd")
@@ -27,7 +28,7 @@ const KINDS := {"ram": "ball_blow_hard", "hook": "line_bite", "throw": "throw_pl
 const BANDS: Array[float] = [25.0, 65.0, 90.0, 130.0, 300.0, 700.0, 1500.0, 5000.0, 12000.0]
 const WARNINGS_BAND := 6
 # Of its whole energy, in dB.
-const WARNINGS_MOST := {"ram": -6.0, "hook": -12.0, "throw": -6.0, "smash": -12.0}
+const WARNINGS_MOST := {"ram": -6.0, "hook": -12.0, "throw": -10.0, "smash": -12.0}
 const BRIEF_S := 0.08
 const BRIEF_LEFT_DB := -30.0
 const WEIGHT_LEAST := -7.0

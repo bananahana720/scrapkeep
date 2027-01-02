@@ -53,11 +53,14 @@ static func answer(motif: String, links: int) -> Array:
 	return out
 
 
-# Every note a link can ask for, so that none is made in the moment it is due. The answer is made while the slam sounds.
+# Every note a link or the answer can ask for, so that all are made before one is due.
 static func notes(motif: String, most := 12) -> Array[int]:
 	var out: Array[int] = []
 	for links in range(FIRST, most + 1):
 		var midi := note(motif, links)
 		if midi >= 0 and midi not in out:
 			out.append(midi)
+		for cell: Array in answer(motif, links):
+			if int(cell[1]) not in out:
+				out.append(int(cell[1]))
 	return out

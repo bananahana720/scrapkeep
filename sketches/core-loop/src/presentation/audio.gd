@@ -620,10 +620,6 @@ static func _sound_ids() -> Array:
 				ids.append(SfxBank.grid_note_id(whip[0], midi))
 	for midi in [DUNK_STORED_MIDI, DUNK_SPENT_MIDI]:
 		ids.append(SfxBank.grid_note_id(DUNK_VOICE, midi))
-	for class_id: String in Harmony.CLASS_MOTIFS:
-		for midi in ChainTune.notes(class_id):
-			if not SfxBank.grid_note_id(ChainTune.SOLO, midi) in ids:
-				ids.append(SfxBank.grid_note_id(ChainTune.SOLO, midi))
 	for midi in DEATH_FALL:
 		ids.append(SfxBank.grid_note_id(DEATH_FALL_VOICE, midi))
 	return ids
@@ -6607,6 +6603,8 @@ func _warm_grid_key() -> void:
 	if row.has("band") and not row["cells"].is_empty():
 		var last: Array = row["cells"][row["cells"].size() - 1]
 		ids.append(SfxBank.grid_note_id(String(row["band"]), int(last[1]) + int(row.get("band_octave", 0))))
+	for midi in ChainTune.notes(motif):
+		ids.append(SfxBank.grid_note_id(ChainTune.SOLO, midi))
 	if _horde_on_cached:
 		_warm_grid_pending = ids
 		return
@@ -7089,6 +7087,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 # How many hits of the ball follow each other.
 var ball_chain := 0
 var _ball_chain_at := -100.0
+var _chain_note_due := -1
 
 
 func _pilot_tune() -> String:
@@ -7107,7 +7106,9 @@ func _chain_ball_hit() -> void:
 	var midi := ChainTune.note(_pilot_tune(), ball_chain)
 	if midi >= 0:
 		var under := Thunder.TUNE_WARNED_DB if clock - _warned_at < Thunder.ANSWER_CLEAR_S else 0.0
-		_note_at("enemy_struck", ChainTune.SOLO, midi, next_grid(4, engine.clock + int(Thunder.TUNE_AFTER_S * Harmony.RATE)), Thunder.TUNE_DB + under)
+		# Two hits inside one sixteenth are two notes in a row, never both at once.
+		_chain_note_due = next_grid(4, maxi(engine.clock + int(Thunder.TUNE_AFTER_S * Harmony.RATE), _chain_note_due + 1))
+		_note_at("enemy_struck", ChainTune.SOLO, midi, _chain_note_due, Thunder.TUNE_DB + under)
 
 
 # The notes of the band's answer that may still be due.

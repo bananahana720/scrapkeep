@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ChainTune := preload("res://src/presentation/chain_tune.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const VoiceBank := preload("res://src/presentation/voice_bank.gd")
 const Steel := preload("res://src/presentation/steel.gd")
@@ -440,7 +441,7 @@ static func break_midis(variant := 0) -> Array:
 
 # A melody made from notes while the game runs. It has no finished copy.
 static func is_melody(id: String) -> bool:
-	return id.begins_with(PILOT_QUOTE) or id.begins_with(SET_ANSWER)
+	return id.begins_with(PILOT_QUOTE) or id.begins_with(SET_ANSWER) or id.begins_with(GRID_NOTE + ChainTune.SOLO)
 
 
 # Lets go of the made melodies of one family but these. One that is sounding keeps its own hold on its samples.
