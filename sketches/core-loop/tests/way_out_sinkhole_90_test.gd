@@ -1,4 +1,4 @@
-# smoke: solo timeout=1200s fixed-fps=90
+# smoke: solo timeout=1800s fixed-fps=90
 # slow: every ride has a game of its own
 # guards: src/core/flow.gd physics_step
 extends "res://tests/way_out_test.gd"

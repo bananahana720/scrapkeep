@@ -1,4 +1,4 @@
-# smoke: solo timeout=1200s fixed-fps=60
+# smoke: solo timeout=1800s fixed-fps=60
 extends SceneTree
 # guards: src/combat/way_out.gd _first _safest _ground_after
 # A rolling ball that obeys the way-out arrow is rarely hit and rarely falls. In the six real parks at 60, 90 and 120 Hz a

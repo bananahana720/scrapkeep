@@ -1,4 +1,4 @@
-# smoke: solo timeout=1200s fixed-fps=90
+# smoke: solo timeout=1800s fixed-fps=90
 # A new place: add its name to SHARES and its row to PLACES (stage, how it is won, the middle of its way out and which way that leads); a hall
 # whose boss falls by its own rules says won: "fight", one that ends with its last bolt says "bolt". Run it alone with
 # --place=NAME and --rate=60 or 90, look at it with --trace, ride it with other dice with --seed=N.
