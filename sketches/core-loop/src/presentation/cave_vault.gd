@@ -81,6 +81,9 @@ const THROAT_TOP := 1.24
 const THROAT_CLEAR_M := 1.5
 ## Where along its first step the wall is held over the roof.
 const THROAT_SHARES: Array[float] = [0.25, 0.5, 0.75]
+# What stands for good in the roof's own shadow is drawn on this layer. The sun leaves the layer out of its shadow
+# map; every other light and the ball's own lamp go on as before.
+const ROOFED := 1 << 13
 const ROADS := ["tunnel", "half_pipe", "kicker"]
 
 var _row: Dictionary
@@ -239,6 +242,40 @@ func ceiling(x: float, z: float) -> float:
 			top = minf(top, float(_height.call(Vector2(x, z) + step)))
 		y = lerpf(y, minf(y, top - TUCK_UNDER_M), smoothstep(TUCK_FROM_M, TUCK_TO_M, into))
 	return y
+
+
+## Whether the sun can never reach any of `box`: all of it is under the roof, and no line from it to the sun comes near
+## a hole. Such a thing stands in the shadow of the roof and its walls, so one of its own is drawn for nobody.
+func shades(box: AABB) -> bool:
+	if _task >= 0 or _roof.is_empty() or _way.y > -0.1:
+		return false
+	var mid := box.get_center()
+	var reach := Vector2(box.size.x, box.size.z).length() * 0.5
+	var roof := _read(_roof, mid.x, mid.z, CELL_M)
+	var land := roof + LID_LIFT_M + float(_row["top"]) - float(_row["low"])
+	var area: Rect2 = _row["box"]
+	if box.end.y > roof or not area.grow(-reach - CHUNK).has_point(Vector2(mid.x, mid.z)):
+		return false
+	# From the thing's foot to the top of the land the line to the sun runs over this stretch of ground.
+	var lean := Vector2(_way.x, _way.z) / _way.y
+	var from := Vector2(mid.x, mid.z)
+	var to := from + lean * (land - box.position.y)
+	for hole: Dictionary in _holes:
+		var near := Geometry2D.get_closest_point_to_segment(hole["at"], from, to)
+		if near.distance_to(hole["at"]) < float(hole["r"]) * THROAT_TOP + reach + COARSE_M:
+			return false
+	return true
+
+
+## Moves what the roof shades for good to the layer the sun casts no shadow for. Hand it only what stands still, and
+## never the ground or the roof, which are what does the shading.
+func shade(views: Array[Node]) -> void:
+	for found in views:
+		var view := found as GeometryInstance3D
+		if view != null and is_instance_valid(view) and view.layers == 1 \
+				and view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON \
+				and shades(view.global_transform * view.get_aabb()):
+			view.layers = ROOFED
 
 
 ## A smooth height under the drawn roof, cheap enough for every frame, for whoever has to stay below it.
