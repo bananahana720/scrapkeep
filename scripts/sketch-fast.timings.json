@@ -1164,6 +1164,7 @@
     "tests/music_dsp_test.gd": 1310,
     "tests/music_native_handover_test.gd": 74940,
     "tests/music_native_stall_catch_up_test.gd": 53185,
+    "tests/music_pages_fit_test.gd": 3555,
     "tests/music_params_ace_game_test.gd": 19000,
     "tests/music_params_retry_game_test.gd": 13600,
     "tests/music_params_test.gd": 135800,

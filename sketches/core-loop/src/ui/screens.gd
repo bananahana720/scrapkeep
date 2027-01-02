@@ -513,7 +513,6 @@ func _ensure_jukebox() -> Variant:
 		_jukebox_node = (load(JUKEBOX_PAGE_PATH) as Script).new()
 		_jukebox_node.visible = false
 		_jukebox_node.sleeve_chosen.connect(_spin_toggle)
-		_jukebox_node.play_button.pressed.connect(_spin_focused)
 		for i in 3:
 			_jukebox_node.detent_button(i).pressed.connect(_press.bind("key_%d" % (i + 1)))
 		_jukebox_node.back.pressed.connect(_press.bind("key_j"))
@@ -1307,7 +1306,7 @@ func toggle_jukebox() -> void:
 	_hide_page(_camp_node)
 	_jukebox.visible = true
 	_refresh_jukebox()
-	_show("MOSS'S JUKEBOX", Palette.AMBER, "")
+	_show("", Palette.AMBER, "")
 	_jukebox.focus_first()
 	_sync_walk()
 	_fade(true)

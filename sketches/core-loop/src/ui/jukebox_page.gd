@@ -13,16 +13,14 @@ const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
 const SHELF_COLORS := [Palette.AMBER, Palette.COPPER, Palette.SANDSTONE, Palette.LEDGER]
 const DETENTS := ["Idle", "Cruise", "Full tilt"]
 const SLEEVE_SIZE := Vector2(232.0, 44.0)
-const DECK := 300.0
-const CRATE_H := 360.0
+const DECK := 248.0
+const CRATE_H := 480.0
 
 signal sleeve_chosen(id: String)
 
-var play_button: Button
 var deck: Turntable
 var credit_line: MusicCreditLine
 
-var _count: Label
 var _note: Label
 var _shelves: HBoxContainer
 var _detents: Array[Button] = []
@@ -35,28 +33,37 @@ var _suppress_focus_audio := false
 func _init() -> void:
 	name = "JukeboxPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER
-	add_theme_constant_override("separation", 16)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_count = UiDraw.label(UiTokens.LABEL, Palette.AMBER)
-	add_child(_count)
+	var frame := VBoxContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	frame.add_theme_constant_override("separation", UiTokens.GAP_L)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(frame)
 	var body := HBoxContainer.new()
 	body.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.add_theme_constant_override("separation", 24)
+	body.add_theme_constant_override("separation", UiTokens.GAP_XL)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(body)
+	frame.add_child(body)
+	var player := VBoxContainer.new()
+	player.alignment = BoxContainer.ALIGNMENT_CENTER
+	player.add_theme_constant_override("separation", UiTokens.GAP_S)
+	player.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(player)
 	deck = Turntable.new()
 	deck.custom_minimum_size = Vector2(DECK, DECK)
-	deck.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	body.add_child(deck)
-	var crate_frame := PanelContainer.new()
-	crate_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(crate_frame, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M)
-	body.add_child(crate_frame)
+	player.add_child(deck)
+	for i in DETENTS.size():
+		var detent := ChoiceButton.new("detent_%d" % i, "key_%d" % (i + 1), DETENTS[i])
+		detent.toggle_mode = true
+		detent.focus_mode = Control.FOCUS_NONE
+		detent.pressed.connect(func(): _play_ui("menu_move"))
+		player.add_child(detent)
+		_detents.append(detent)
 	var crate := ScrollContainer.new()
 	crate.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	crate.follow_focus = true
 	crate.custom_minimum_size = Vector2(0.0, CRATE_H)
-	crate_frame.add_child(crate)
+	body.add_child(crate)
 	_shelves = HBoxContainer.new()
 	_shelves.add_theme_constant_override("separation", 12)
 	_shelves.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,41 +73,32 @@ func _init() -> void:
 		column.add_theme_constant_override("separation", 4)
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_shelves.add_child(column)
-		column.add_child(UiDraw.label(UiTokens.BODY, SHELF_COLORS[shelf], TuneRows.SHELVES[shelf].to_upper()))
 		for row in TuneRows.on_shelf(shelf):
 			var sleeve := Sleeve.new(row, SHELF_COLORS[shelf])
 			sleeve.pressed.connect(_on_sleeve.bind(String(row["id"])))
 			sleeve.focus_entered.connect(_on_sleeve_focus.bind(String(row["id"])))
 			column.add_child(sleeve)
 			_sleeves[row["id"]] = sleeve
-	_note = UiDraw.label(UiTokens.BODY, Palette.SAND)
-	_note.custom_minimum_size = Vector2(0.0, 30.0)
-	add_child(_note)
-	credit_line = MusicCreditLine.new()
-	add_child(credit_line)
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 12)
-	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(buttons)
-	play_button = ChoiceButton.new("play", "key_space", "Play")
-	play_button.focus_mode = Control.FOCUS_NONE
-	play_button.pressed.connect(func(): _play_ui("menu_confirm"))
-	buttons.add_child(play_button)
-	for i in DETENTS.size():
-		var detent := ChoiceButton.new("detent_%d" % i, "key_%d" % (i + 1), DETENTS[i])
-		detent.toggle_mode = true
-		detent.focus_mode = Control.FOCUS_NONE
-		detent.pressed.connect(func(): _play_ui("menu_move"))
-		buttons.add_child(detent)
-		_detents.append(detent)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", UiTokens.GAP_L)
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(foot)
 	back = ChoiceButton.new("back", "key_esc", "Back")
 	back.pressed.connect(func(): _play_ui("menu_back"))
-	buttons.add_child(back)
+	foot.add_child(back)
+	_note = UiDraw.label(UiTokens.BODY, UiTokens.quiet())
+	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	foot.add_child(_note)
+	credit_line = MusicCreditLine.new()
+	foot.add_child(credit_line)
 
 
 func _ready() -> void:
 	PageShell.hush_radio_toasts(self)
+	# The two stand at the ends of one row, too far apart for a stick to find the way.
+	back.focus_neighbor_right = back.get_path_to(credit_line.link)
+	credit_line.link.focus_neighbor_left = credit_line.link.get_path_to(back)
 
 
 static func reading(profile, playing := "", detent := 2, sitting := false) -> Dictionary:
@@ -112,8 +110,7 @@ static func reading(profile, playing := "", detent := 2, sitting := false) -> Di
 			found.append(id)
 		if has or not TuneRows.shut(id, profile, sitting):
 			shown.append(id)
-	return {"found": found, "shown": shown, "total": shown.size(), "playing": playing, "detent": detent,
-		"count": "%d / %d" % [found.size(), shown.size()]}
+	return {"found": found, "shown": shown, "playing": playing, "detent": detent}
 
 
 func refresh(profile, playing := "", detent := 2, sitting := false) -> void:
@@ -122,13 +119,11 @@ func refresh(profile, playing := "", detent := 2, sitting := false) -> void:
 	for id in read["found"]:
 		_found[id] = true
 	_playing = playing
-	_count.text = read["count"]
 	for id in _sleeves:
 		_sleeves[id].visible = id in read["shown"]
 		_sleeves[id].set_state(_found.has(id), id == playing)
 	for i in _detents.size():
 		_detents[i].set_pressed_no_signal(i == detent)
-	play_button.text = "Stop" if playing != "" else "Play"
 	deck.set_record(TuneRows.row(playing), SHELF_COLORS[int(TuneRows.row(playing).get("shelf", 0))] if playing != "" else Palette.SLATE)
 	var focused := focused_id()
 	_show_note(focused if focused != "" else playing)
@@ -184,18 +179,10 @@ func _on_sleeve_focus(id: String) -> void:
 		_play_ui("menu_move")
 
 
+# A blank record says where to hear it. A found one has its name on its sleeve.
 func _show_note(id: String) -> void:
 	_show_credit(id)
-	var row := TuneRows.row(id)
-	if row.is_empty():
-		_note.text = ""
-		return
-	if _found.has(id):
-		_note.text = "%s. %s" % [row["name"], row["sleeve"]]
-		_note.add_theme_color_override("font_color", Palette.SAND)
-	else:
-		_note.text = "Not heard yet. %s" % row["where"]
-		_note.add_theme_color_override("font_color", UiTokens.quiet())
+	_note.text = "" if id == "" or _found.has(id) else String(TuneRows.row(id)["where"])
 
 
 # A found record from a credited pack shows its credit while focused; a credited record on the
@@ -231,7 +218,7 @@ class Sleeve extends Button:
 	func set_state(is_found: bool, is_playing: bool) -> void:
 		found = is_found
 		playing = is_playing
-		text = String(row["name"]) if found else "???"
+		text = String(row["name"]) if found else ""
 		PageShell.dress_inset_row(self, playing, UiTokens.GAP_XS, 48)
 		var words: Color = Palette.AMBER if playing else (Palette.SAND if found else UiTokens.quiet())
 		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -250,21 +237,16 @@ class Sleeve extends Button:
 
 class Turntable extends Control:
 	const RPM := 33.333
-	const STAMP := 0.6
-	const WORD := "KA-CHUNK"
 	var record := {}
 	var label_color := Palette.SLATE
 	var turn := 0.0
 	var arm := 0.0
-	var stamp_left := 0.0
 	var _plinth_box: StyleBoxTexture
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func set_record(row: Dictionary, color: Color) -> void:
-		if not row.is_empty() and row.get("id", "") != record.get("id", ""):
-			stamp_left = STAMP
 		record = row
 		label_color = color
 		queue_redraw()
@@ -277,20 +259,17 @@ class Turntable extends Control:
 			return
 		if UiTokens.reduced_motion:
 			var target_arm := 1.0 if playing() else 0.0
-			var changed := not is_equal_approx(arm, target_arm) or stamp_left > 0.0
+			var changed := not is_equal_approx(arm, target_arm)
 			arm = target_arm
-			stamp_left = maxf(0.0, stamp_left - delta)
 			if changed:
 				queue_redraw()
 			return
 		var prev_arm := arm
 		var prev_turn := turn
-		var prev_stamp := stamp_left
 		arm = move_toward(arm, 1.0 if playing() else 0.0, delta * 3.0)
 		if playing() and arm >= 1.0:
 			turn = fmod(turn + delta * TAU * RPM / 60.0, TAU)
-		stamp_left = maxf(0.0, stamp_left - delta)
-		if not is_equal_approx(arm, prev_arm) or not is_equal_approx(turn, prev_turn) or not is_equal_approx(stamp_left, prev_stamp):
+		if not is_equal_approx(arm, prev_arm) or not is_equal_approx(turn, prev_turn):
 			queue_redraw()
 
 	func _draw() -> void:
@@ -327,12 +306,3 @@ class Turntable extends Control:
 		var knob := Vector2(s.x * 0.88, s.y * 0.86)
 		draw_circle(knob, 14.0, Palette.CABLE)
 		draw_circle(knob, 10.0, Palette.ARC)
-		if stamp_left > 0.0:
-			var a := clampf(stamp_left / STAMP * 1.6, 0.0, 1.0)
-			var at := Vector2(s.x * 0.08, s.y * 0.14)
-			var rot := 0.0 if UiTokens.reduced_motion else -0.12
-			var scl := Vector2.ONE if UiTokens.reduced_motion else Vector2.ONE * lerpf(1.0, 1.25, a)
-			draw_set_transform(at, rot, scl)
-			draw_string(UiFonts.bold(), Vector2(2, 2), WORD, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.HEADING, Color(Palette.CHARCOAL, a))
-			draw_string(UiFonts.bold(), Vector2.ZERO, WORD, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.HEADING, Color(Palette.AMBER, a))
-			draw_set_transform(Vector2.ZERO)
