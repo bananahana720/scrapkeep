@@ -71,6 +71,9 @@ func _in_park() -> void:
 	told.clear()
 	await _put_back()
 	_ok = t.check("in the first park a throw asks the table", _asks_table())
+	# The engine can take a lambda of a node that is gone for a live one. Only a method knows that its owner is gone.
+	var throws: MachineThrow = g.ctx.spawner.get(&"machine_throw")
+	_ok = t.check("by methods, not by lambdas", not throws.fly_on.is_custom() and not throws.take_fly_on.is_custom())
 	ChallengeDials.set_overrides({"park.moves": 0.0})
 	told.clear()
 	var without := await _fly(18.0)
