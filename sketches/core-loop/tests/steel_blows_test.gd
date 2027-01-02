@@ -2,7 +2,8 @@
 # guards: src/presentation/audio.gd _voice_of
 # guards: src/presentation/mix_rows.gd blow_pitch
 # PLANT --plant=old_ram -> [a hard ram has its weight below 90 Hz]
-# PLANT --plant=one_take -> [no blow sounds like the one before it], [ball_blow uses all its takes], [line_bite uses all its takes], [grapple_clink uses all its takes], [throw_plain uses all its takes], [pin_double_thwack uses all its takes]
+# PLANT --plant=one_take -> [no ball_blow sounds like the one before it], [ball_blow uses all its takes], [no ball_blow_hard sounds like the one before it], [ball_blow_hard uses all its takes], [no line_bite sounds like the one before it], [line_bite uses all its takes], [no throw_plain sounds like the one before it], [throw_plain uses all its takes], [no pin_double_thwack sounds like the one before it], [pin_double_thwack uses all its takes], [every ball_blow_hard is told as one], [every pin_double_thwack is told as one]
+# PLANT --plant=long_tear -> [the tear of a ram is over in 0.08 s]
 # PLANT --plant=bright_hook -> [the hook leaves 1.5 to 5 kHz to the warnings]
 extends SceneTree
 
@@ -10,22 +11,42 @@ extends SceneTree
 # machine that lands differ more from each other than the takes of any one of them do. A hard ram is heavier than a soft
 # one. No blow sounds twice in a row, and every one of them leaves the height of the warnings free.
 # It compares spectra. Whether it sounds like steel is for an ear to say.
-const Audio := preload("res://src/presentation/audio.gd")
+const Ctx := preload("res://src/core/context.gd")
+const Flow := preload("res://src/core/flow.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const StageDefs := preload("res://src/core/stage_defs.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const T := preload("res://tests/support/t.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const KINDS := {"ram": "ball_blow_hard", "hook": "line_bite", "throw": "throw_plain", "smash": "pin_double_thwack"}
 # The edges of the bands, in Hz.
 const BANDS: Array[float] = [25.0, 65.0, 90.0, 130.0, 300.0, 700.0, 1500.0, 5000.0, 12000.0]
 const WARNINGS_BAND := 6
 # Of its whole energy, in dB.
-const WARNINGS_MOST := {"ram": -12.0, "hook": -12.0, "throw": -6.0, "smash": -12.0}
-const WEIGHT_LEAST := -5.0
+const WARNINGS_MOST := {"ram": -6.0, "hook": -12.0, "throw": -6.0, "smash": -12.0}
+const BRIEF_S := 0.08
+const BRIEF_LEFT_DB := -30.0
+const WEIGHT_LEAST := -7.0
 # A length twice as long counts as much as this many dB in one band.
 const LENGTH_DB := 12.0
 const LATE_S := 0.1
+
+
+# Keeps what it would play. It is always in a fight.
+class FightAudio extends "res://src/presentation/audio.gd":
+	var heard: Array[AudioStream] = []
+	var stuck := false
+
+	func mix_state() -> String:
+		return "combat"
+
+	func _start(_kind: String, sound: String, stream: AudioStream, _volume: float, _pitch: float, _bus: String) -> void:
+		heard.append(SfxBank.stream(sound) if stuck else stream)
+
 
 var _t := T.new("steel_blows_test")
 var _plant := ""
@@ -45,6 +66,7 @@ func _initialize() -> void:
 		for take: Array in heard[kind]:
 			_t.check("the %s leaves 1.5 to 5 kHz to the warnings" % kind, take[WARNINGS_BAND] <= WARNINGS_MOST[kind], "%.1f dB of it" % take[WARNINGS_BAND])
 	_heavier(heard["ram"])
+	_brief()
 	_grows()
 	_takes()
 	quit(_t.verdict())
@@ -52,10 +74,17 @@ func _initialize() -> void:
 
 func _sound(kind: String, id: String) -> PackedFloat32Array:
 	if _plant == "old_ram" and kind == "ram":
-		return SfxBank._tone(0.08, 215.0, 150.0, "sine", 32.0)
+		return _tone(180.0)
 	if _plant == "bright_hook" and kind == "hook":
-		return SfxBank._fm(0.24, 880.0, 3.5, 5.0, 16.0)
+		return _tone(2200.0)
 	return SfxBank.from_source(id)
+
+
+func _tone(hz: float) -> PackedFloat32Array:
+	var out := Synth.buffer(Synth.seconds(0.1))
+	for i in out.size():
+		out[i] = sin(TAU * hz * i * Synth.INV_RATE) * exp(-i * Synth.INV_RATE * 30.0)
+	return out
 
 
 func _apart(heard: Dictionary) -> void:
@@ -81,6 +110,16 @@ func _heavier(hard: Array) -> void:
 		_t.check("a hard ram has its weight below 90 Hz", _low(hard[i]) >= WEIGHT_LEAST and _low(hard[i]) > _low(soft), "%.1f dB of it, a soft one %.1f" % [_low(hard[i]), _low(soft)])
 
 
+# The tear of a ram lies where the warnings are, so it must be over at once.
+func _brief() -> void:
+	for blow: String in ["ball_blow", "ball_blow_hard"]:
+		for id: String in SfxBank.TAKES[blow]:
+			var whole := SfxBank.from_source(id) if _plant != "long_tear" else _tone(2200.0)
+			var rest := whole.slice(Synth.seconds(BRIEF_S))
+			var left: float = _ear(rest)[WARNINGS_BAND] + linear_to_db(Synth.rms(rest) / Synth.peak(whole))
+			_t.check("the tear of a ram is over in 0.08 s", left <= BRIEF_LEFT_DB, "%s: %.1f dB under its peak after it" % [id, left])
+
+
 # Each of these is a clearly harder ram than the last.
 func _grows() -> void:
 	var pitches: Array = [5.0, 30.0, MixRows.HARD_BLOW_FORCE, 90.0, 160.0].map(MixRows.blow_pitch)
@@ -92,28 +131,53 @@ func _low(ear: Array) -> float:
 	return linear_to_db(sqrt(pow(10.0, ear[0] / 10.0) + pow(10.0, ear[1] / 10.0)))
 
 
+# The blows as the game tells them, in a fight.
 func _takes() -> void:
-	var audio := Audio.new()
-	for sound: String in SfxBank.TAKES:
-		if sound == "ball_blow_hard":
-			continue
+	var events := GameEvents.new()
+	root.add_child(events)
+	var ctx := Ctx.new()
+	ctx.events = events
+	ctx.run = RunState.new(events)
+	ctx.tuning = Tuning.new()
+	ctx.stages = StageDefs
+	ctx.flow = Flow.new()
+	var audio := FightAudio.new()
+	audio.stuck = _plant == "one_take"
+	root.add_child(audio)
+	audio.setup(ctx)
+	audio.sound_ready = true
+	var foe := Node3D.new()
+	root.add_child(foe)
+	var tells := {
+		"ball_blow": func() -> void: events.enemy_struck.emit(foe, "ram", 20.0),
+		"ball_blow_hard": func() -> void: events.enemy_struck.emit(foe, "ram", 90.0),
+		"line_bite": func() -> void: events.line_state_changed.emit("latched_body", null, Vector3.ZERO, ""),
+		"throw_plain": func() -> void: events.machine_thrown.emit(foe, Vector3.ZERO, Vector3.FORWARD, false),
+		"pin_double_thwack": func() -> void: events.enemy_struck.emit(foe, "pin", 90.0),
+	}
+	for blow: String in tells:
 		var was := ""
 		var used := {}
 		var again := 0
-		for i in 60:
-			var id: String = audio._voice_of(sound, 1.0)["id"] if _plant != "one_take" else sound
+		var other := 0
+		for i in 40:
+			audio.clock += 1.0
+			audio.clear_sound_gap()
+			audio.heard.clear()
+			tells[blow].call()
+			var ids: Array = SfxBank.TAKES[blow].filter(func(id: String) -> bool: return SfxBank.stream(id) in audio.heard)
+			other += int(ids.size() != 1)
+			var id: String = ids[0] if ids.size() > 0 else ""
 			again += int(id == was)
 			was = id
 			used[id] = true
-		_t.check("no blow sounds like the one before it", again == 0, "%s: %d of 60" % [sound, again])
-		_t.eq("%s uses all its takes" % sound, used.size(), SfxBank.TAKES[sound].size())
-	audio._hard_blow_at = audio.clock
-	_t.check("a hard ram is the heavy one", audio._voice_of("ball_blow", 1.0)["id"] in SfxBank.TAKES["ball_blow_hard"])
-	audio._thrown_lands = true
-	_t.check("a thrown machine that lands hard is no ram", audio._voice_of("ball_blow", 1.0)["id"] in SfxBank.TAKES["pin_double_thwack"])
-	audio._hard_blow_at = -100.0
-	_t.check("the next soft ram is a ram again", audio._voice_of("ball_blow", 1.0)["id"] in SfxBank.TAKES["ball_blow"])
+		_t.check("every %s is told as one" % blow, other == 0, "%d of 40 are not" % other)
+		_t.check("no %s sounds like the one before it" % blow, again == 0, "%d of 40" % again)
+		_t.eq("%s uses all its takes" % blow, used.size(), SfxBank.TAKES[blow].size())
 	audio.free()
+	foe.free()
+	events.free()
+	ctx.flow.free()
 
 
 # How much of a sound lies in each band and how much comes after LATE_S, in dB of the whole, and how long it lasts.

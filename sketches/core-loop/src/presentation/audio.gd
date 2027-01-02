@@ -7107,8 +7107,7 @@ func _chain_ball_hit() -> void:
 	var midi := ChainTune.note(_pilot_tune(), ball_chain)
 	if midi >= 0:
 		var under := Thunder.TUNE_WARNED_DB if clock - _warned_at < Thunder.ANSWER_CLEAR_S else 0.0
-		@warning_ignore("return_value_discarded")
-		play("enemy_struck", Thunder.TUNE_DB + under, Harmony.ratio(live_key()), "SFX", SfxBank.grid_note_id(ChainTune.SOLO, midi))
+		_note_at("enemy_struck", ChainTune.SOLO, midi, next_grid(4, engine.clock + int(Thunder.TUNE_AFTER_S * Harmony.RATE)), Thunder.TUNE_DB + under)
 
 
 # The notes of the band's answer that may still be due.

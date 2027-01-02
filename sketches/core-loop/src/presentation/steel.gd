@@ -3,9 +3,9 @@ extends RefCounted
 # Heavy machines meet, made from nothing but struck metal: plates that ring at the uneven heights of a real plate and
 # go quiet from the top down, a short weight under them, and the pieces that come loose.
 # Four blows that a listener tells apart without the picture:
-#   ram     a weight and a crunch of plates, all of it in a sixth of a second
+#   ram     a weight, a crunch of plates and a tear, all of it in a sixth of a second
 #   hook    a clamp that shuts: two dry clacks, no weight
-#   throw   a clack that lets go, three links of chain, and the air the machine leaves in
+#   throw   a low clack that lets go, links of chain, and a heave of low air
 #   smash   the thrown machine lands: the deepest weight, one bounce that clangs, then pieces that rattle to rest
 # Every one has TAKES takes, so a row of hits is no machine gun. A take is the same each time it is made.
 const Synth := preload("res://src/presentation/synth.gd")
@@ -22,29 +22,40 @@ const HOOK_TOP := 1500.0
 static func ram(take: int, hard: bool) -> PackedFloat32Array:
 	var dice := _dice(11 if hard else 23, take)
 	var buf := Synth.buffer(Synth.seconds(0.34))
-	_weight(buf, 0.0, 96.0, 50.0, 0.05 if hard else 0.032, 1.25 if hard else 0.8)
+	_weight(buf, 0.0, 96.0, 50.0, 0.05 if hard else 0.032, 1.1 if hard else 0.65)
 	_dust(buf, 0.0, 620.0, 0.024, 0.9, dice)
 	_dust(buf, 0.0, 3200.0, 0.0035, 0.5, dice)
 	# The plates give way one after the other, faster than an ear can count.
 	var low := 205.0 if hard else 290.0
 	var at := 0.0
 	for i in 6:
-		_plate(buf, at, low * dice.randf_range(0.94, 1.45), 0.042 if hard else 0.03, 0.55 * pow(0.82, i), dice)
+		_plate(buf, at, low * dice.randf_range(0.94, 1.45), 0.042 if hard else 0.03, 0.75 * pow(0.82, i), dice)
 		at += dice.randf_range(0.007, 0.019)
 	for i in 4:
 		_plate(buf, dice.randf_range(0.09, 0.2), dice.randf_range(640.0, 980.0), 0.016, 0.09, dice)
-	return _done(buf, 2.0)
+	buf = Synth.normalize(buf, 1.0)
+	_crunch(buf, 0.06 if hard else 0.03, 2.0 if hard else 0.7, dice)
+	return _done(buf, 2.8)
+
+
+# Steel that tears: short bursts of rough noise, each weaker than the last. It is over before a warning could need the room.
+static func _crunch(buf: PackedFloat32Array, length: float, gain: float, dice: RandomNumberGenerator) -> void:
+	var at := 0.0
+	while at < length:
+		var left := 1.0 - at / length
+		_dust(buf, at, dice.randf_range(1400.0, 2500.0), 0.005, gain * left * dice.randf_range(0.8, 1.0), dice, 0.6)
+		at += dice.randf_range(0.004, 0.009)
 
 
 static func hook(take: int) -> PackedFloat32Array:
 	var dice := _dice(37, take)
 	var buf := Synth.buffer(Synth.seconds(0.17))
 	var high := dice.randf_range(0.96, 1.05)
-	_plate(buf, 0.0, 690.0 * high, 0.013, 0.75, dice, HOOK_TOP)
+	_plate(buf, 0.0, 590.0 * high, 0.013, 0.75, dice, HOOK_TOP)
 	_dust(buf, 0.0, 1100.0, 0.003, 0.5, dice)
 	var shut := dice.randf_range(0.036, 0.044)
-	_plate(buf, shut, 930.0 * high, 0.026, 1.0, dice, HOOK_TOP)
-	_plate(buf, shut, 560.0 * high, 0.022, 0.8, dice, HOOK_TOP)
+	_plate(buf, shut, 790.0 * high, 0.024, 1.0, dice, HOOK_TOP)
+	_plate(buf, shut, 460.0 * high, 0.024, 0.9, dice, HOOK_TOP)
 	_dust(buf, shut, 1000.0, 0.004, 0.6, dice)
 	return _done(buf, 1.7)
 
@@ -52,13 +63,16 @@ static func hook(take: int) -> PackedFloat32Array:
 static func throw_off(take: int) -> PackedFloat32Array:
 	var dice := _dice(53, take)
 	var buf := Synth.buffer(Synth.seconds(0.21))
-	_plate(buf, 0.0, 430.0 * dice.randf_range(0.95, 1.06), 0.02, 0.75, dice)
-	var at := 0.018
-	for i in 3:
-		_plate(buf, at, 1080.0 * dice.randf_range(0.94, 1.1), 0.008, 0.34 - 0.06 * i, dice)
-		at += dice.randf_range(0.02, 0.032)
-	_air(buf, 0.02, 0.19, 380.0, 1050.0, 1.5, dice)
-	return _done(buf, 2.2)
+	# It is heavy, so it heaves: the low air swells behind the clack.
+	_plate(buf, 0.0, 255.0 * dice.randf_range(0.95, 1.06), 0.026, 0.9, dice)
+	_dust(buf, 0.0, 900.0, 0.006, 0.6, dice)
+	var at := 0.016
+	for i in 4:
+		_plate(buf, at, dice.randf_range(560.0, 760.0), 0.007, 0.34 - 0.06 * i, dice)
+		at += dice.randf_range(0.014, 0.03)
+	_air(buf, 0.01, 0.2, 150.0, 330.0, 1.9, dice)
+	_air(buf, 0.03, 0.17, 700.0, 1100.0, 0.7, dice)
+	return _done(buf, 2.0)
 
 
 static func smash(take: int) -> PackedFloat32Array:
@@ -134,18 +148,19 @@ static func _weight(buf: PackedFloat32Array, at: float, from_hz: float, to_hz: f
 
 
 # What is ground between the plates: noise around one height.
-static func _dust(buf: PackedFloat32Array, at: float, hz: float, fade: float, gain: float, dice: RandomNumberGenerator) -> void:
+static func _dust(buf: PackedFloat32Array, at: float, hz: float, fade: float, gain: float, dice: RandomNumberGenerator, wide := 0.9) -> void:
 	var start := Synth.seconds(at)
 	var g := 2.0 * sin(PI * hz * Synth.INV_RATE)
 	var low := 0.0
 	var band := 0.0
 	for i in range(start, mini(buf.size(), start + int(fade * FADES / Synth.INV_RATE))):
 		low += g * band
-		band += g * (dice.randf_range(-1.0, 1.0) - low - 0.9 * band)
+		band += g * (dice.randf_range(-1.0, 1.0) - low - wide * band)
 		buf[i] += gain * band * exp(-(i - start) * Synth.INV_RATE / fade)
 
 
-# Air that a heavy body pushes aside: it swells fast and leaves slowly, rising as it goes.
+# Air that a heavy body pushes aside: it swells fast and leaves slowly, rising as it goes. The band is wide, because a narrow
+# one that glides is a vowel.
 static func _air(buf: PackedFloat32Array, at: float, length: float, from_hz: float, to_hz: float, gain: float, dice: RandomNumberGenerator) -> void:
 	var start := Synth.seconds(at)
 	var n := Synth.seconds(length)
@@ -155,5 +170,5 @@ static func _air(buf: PackedFloat32Array, at: float, length: float, from_hz: flo
 		var x := float(i) / n
 		var g := 2.0 * sin(PI * from_hz * pow(to_hz / from_hz, x) * Synth.INV_RATE)
 		low += g * band
-		band += g * (dice.randf_range(-1.0, 1.0) - low - 0.5 * band)
+		band += g * (dice.randf_range(-1.0, 1.0) - low - 1.6 * band)
 		buf[start + i] += gain * band * smoothstep(0.0, 0.3, x) * (1.0 - smoothstep(0.35, 1.0, x))

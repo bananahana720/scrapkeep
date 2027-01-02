@@ -46,9 +46,11 @@ const CHAIN_S := 2.5
 const CHAIN_GAP_S := 0.09
 # From this many hits on the band plays the rest of the tune when the chain ends.
 const ANSWER_FROM := 4
-const TUNE_DB := 6.0
+# The steel is heard first. The note answers it: on the next sixteenth at least this long after, and behind it.
+const TUNE_AFTER_S := 0.06
+const TUNE_DB := -3.0
 const TUNE_WARNED_DB := -8.0
-const ANSWER_DB := 4.0
+const ANSWER_DB := -1.0
 # This long after a warning a note is softer and the answer is left out.
 const ANSWER_CLEAR_S := 1.5
 
