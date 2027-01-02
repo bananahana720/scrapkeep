@@ -61,7 +61,7 @@ const SLACK := {
 	"drill_crew": [{"name": "DrillBit", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.6, 0.9)}],
 	"prop_crew": [{"name": "PropShore", "turn": Vector3(0.0, 0.0, 0.5), "at": Vector3(0.5, 1.0, 0.5)}],
 	"pit_jaw": [{"name": "PitJawA", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.2, 0.9)}, {"name": "PitJawB", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.2, 0.9)}],
-	"anchor_crew": [{"name": "AnchorChain", "turn": Vector3(-1.1, 0.0, 0.0)}],
+	"anchor_crew": [{"name": "AnchorChain", "turn": Vector3(-0.8, 0.0, 0.0)}],
 	"ballast_heavy": [{"name": "BallastBrakes", "turn": Vector3(-0.4, 0.0, 0.0), "at": Vector3(0.5, 1.0, 0.5)}],
 	"gap_net": [{"name": "GapNetBatten", "turn": Vector3(0.0, 0.0, 0.9), "at": Vector3(0.0, 0.5, 0.5)}],
 }
