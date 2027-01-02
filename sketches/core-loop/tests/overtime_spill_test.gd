@@ -1,15 +1,24 @@
 # smoke: fixed-fps=60 timeout=60s
 extends SceneTree
-# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches
+# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye
+# guards: src/presentation/audio.gd _set_world_fact
 
 # The bell's stake, on flat ground with stand-ins for the ball and the machines:
 #   (a) a ring fills nothing, an elite's fall fills the pot by one, and the pot stays shut while an elite stands;
 #   (b) the bell takes another ring only while an elite stands, and by ramming only once the ball has been away;
-#   (c) one ring is safe; from the second on a hit that lands spills it all, until the last elite has fallen.
+#   (c) one ring is safe; from the second on a hit that lands spills it all, until the last elite has fallen
+#       or left. The ball's own harm spills nothing;
+#   (d) a hoop that a hit can cost is red and tipped, a safe one brass and level;
+#   (e) the music counts the rings, and a spill ends its count.
 
+const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
+const Audio := preload("res://src/presentation/audio.gd")
+const Context := preload("res://src/core/context.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Overtime := preload("res://src/world/overtime.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -118,7 +127,10 @@ func _run() -> void:
 	_one_ring()
 	_spill()
 	_last_fall()
+	await _all_gone()
+	await _hoops()
 	await _ram()
+	_music()
 	quit(_t.verdict())
 
 
@@ -130,8 +142,9 @@ func _offer() -> void:
 	_bell.offer(Vector3.ZERO, 0.0, LOCK)
 
 
-func _hit(lost: float) -> void:
-	_ctx.events.player_blow.emit({"amount": 5.0, "lost": lost})
+func _hit(lost: float, source := "ram") -> void:
+	_ctx.events.player_blow.emit({"amount": 5.0, "lost": lost, "hull": lost, "armoured": 0.0, "source": source, "from": FAR, "side": FAR,
+		"attack": "", "by": null, "marked": false, "shove": Vector3.ZERO, "frame": Engine.get_physics_frames()})
 
 
 func _pot() -> Array:
@@ -157,6 +170,9 @@ func _spill() -> void:
 	_t.check("(a) the pot is shut while an elite stands", not _bell.cash() and _ctx.build.paid.is_empty(), str(_pot()))
 	_hit(0.0)
 	_t.eq("(c) a deflected hit spills nothing", _pot(), ["offered", 2, 1])
+	for source: String in DamageRule.ITS_OWN:
+		_hit(5.0, source)
+		_t.eq("(c) the ball's own %s spills nothing" % source, _pot(), ["offered", 2, 1])
 	_hit(5.0)
 	_t.eq("(c) a hit from the second ring on spills it all", [_bell.state, _bell.filled], ["spent", 0])
 	_hit(5.0)
@@ -173,6 +189,64 @@ func _last_fall() -> void:
 	_hit(5.0)
 	_t.eq("(c) after the last fall a hit spills nothing", _pot(), ["offered", 3, 3])
 	_t.check("(a) and the pot pays all three", _bell.cash() and _ctx.build.paid == [3], str(_ctx.build.paid))
+
+
+func _all_gone() -> void:
+	_offer()
+	_t.check("two rings before both elites leave", _bell.ring() and _bell.ring())
+	for elite in _ctx.spawner.elites:
+		elite.free()
+	_ctx.spawner.elites.clear()
+	await _ticks(2)
+	_t.eq("elites that left give their rings back", _pot(), ["offered", 0, 0])
+	_t.check("and the bell takes a ring again", _bell.ring())
+	_hit(5.0)
+	_t.eq("(c) a hit after that single ring spills nothing", _pot(), ["offered", 1, 0])
+
+
+func _hoops() -> void:
+	_offer()
+	await _ticks(2)
+	_t.eq("(d) before a ring every hoop is safe", _looks(), ["safe", "safe", "safe"])
+	_bell.ring()
+	await _ticks(10)
+	_t.eq("(d) after one ring those on the bell are at stake", _looks(), ["at stake", "at stake", "safe"])
+	_bell.ring()
+	await _ticks(10)
+	_t.eq("(d) after two every hoop is", _looks(), ["at stake", "at stake", "at stake"])
+	for elite in _ctx.spawner.elites:
+		elite.fall()
+	await _ticks(10)
+	_t.eq("(d) round a pot that pays they are safe", _looks().slice(1), ["safe", "safe"])
+
+
+func _looks() -> Array[String]:
+	var looks: Array[String] = []
+	for node in _bell.find_children("OvertimeHoop*", "MeshInstance3D", true, false):
+		var hoop := node as MeshInstance3D
+		var mat := hoop.material_override as StandardMaterial3D
+		var tipped := not is_zero_approx(hoop.rotation.x)
+		if mat.albedo_color.is_equal_approx(Palette.HAZARD) and tipped:
+			looks.append("at stake")
+		elif mat.albedo_color.is_equal_approx(Palette.BRASS) and not tipped:
+			looks.append("safe")
+		else:
+			looks.append("%s, turned %s" % [mat.albedo_color, hoop.rotation])
+	return looks
+
+
+func _music() -> void:
+	var ctx := Context.new()
+	ctx.events = _ctx.events
+	var audio := Audio.new()
+	root.add_child(audio)
+	audio.setup(ctx)
+	audio.ace = AceSequencer.new("")
+	_offer()
+	_t.check("two rings for the music", _bell.ring() and _bell.ring())
+	_t.eq("(e) the music counts the rings", audio.set_room(0)["overtime_ring"], 2)
+	_hit(5.0)
+	_t.eq("(e) a spill ends its count", audio.set_room(0)["overtime_ring"], 0)
 
 
 func _ram() -> void:
@@ -193,5 +267,9 @@ func _ram() -> void:
 # The ball is there for longer than the bell's own pause between two touches.
 func _roll(to: Vector3) -> void:
 	_ctx.player.at = to
-	for i in ceili((Overtime.TOUCH_GAP_S + 0.1) * Engine.physics_ticks_per_second):
+	await _ticks(ceili((Overtime.TOUCH_GAP_S + 0.1) * Engine.physics_ticks_per_second))
+
+
+func _ticks(count: int) -> void:
+	for i in count:
 		await physics_frame

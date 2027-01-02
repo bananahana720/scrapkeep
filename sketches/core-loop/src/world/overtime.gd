@@ -6,11 +6,12 @@ extends Node3D
 # everything is at stake until the last elite falls: one hit that lands spills the whole pot and ends the bell.
 # One brass hoop is one ring. It hangs on the bell, rides over the elite it sent, and flies round the pot when that one
 # falls. The hoops still on the bell are gone as soon as it takes no more. A steel lid shuts the pot, and the line on the
-# ground leads to it only while it pays. A red hoop is one that a hit can cost: those left on the bell after the first
+# ground leads to it only while it pays. A red, tipped hoop is one that a hit can cost: those left on the bell after the first
 # ring, and every hoop from the second on. A spill drops them all to the ground.
 
 const Activities := preload("res://src/world/activities.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
@@ -74,6 +75,9 @@ const HOOP_ON_ELITE := 2.0
 const HOOP_OVER_M := 0.9
 const HOOP_ON_POT := 2.1
 const HOOP_RATE := 9.0
+# A hoop that a hit can cost is tipped and sways; a safe one lies level.
+const HOOP_TIPS := 0.5
+const HOOP_SWAYS := 4.0
 const POT_GROWS := 0.42
 const LID_UP_M := 4.25
 const LID_RADIUS_M := 1.1
@@ -110,7 +114,7 @@ var _row := {}
 var _facing := 0.0
 var _touched := {}
 var _bell_clear := true
-# True from the second ring on, also when an elite gives its ring back.
+# True from the second ring on, also when an elite gives its ring back, until none is left.
 var _staked := false
 var _clock := 0.0
 var _knock_wait := 0.0
@@ -228,11 +232,6 @@ func clear() -> void:
 	set_physics_process(false)
 
 
-static func pot_for(count: int) -> Dictionary:
-	return {"panels": 1 if count >= 1 else 0, "rares": (1 if count >= 2 else 0) + (1 if count >= 3 else 0),
-		"cores": 1 if count >= 3 else 0}
-
-
 func takes_rings() -> bool:
 	return state == "offered" and rings < MAX_RINGS and (rings == 0 or not _elites.is_empty())
 
@@ -289,7 +288,7 @@ func _elite_fell(body: Node3D) -> void:
 
 
 func _on_player_blow(blow: Dictionary) -> void:
-	if at_stake() and float(blow.get("lost", 0.0)) > 0.0:
+	if at_stake() and float(blow.get("lost", 0.0)) > 0.0 and blow.get("source", "") not in DamageRule.ITS_OWN:
 		_spill()
 
 
@@ -319,6 +318,7 @@ func _step_elites() -> void:
 		_bell_hoops.append(_elites[i].hoop)
 		_elites.remove_at(i)
 		rings -= 1
+		_staked = _staked and rings > 0
 		_dress_pot()
 		changed.emit(state, rings)
 
@@ -949,6 +949,7 @@ func _drop_hoop(hoop: MeshInstance3D, delta: float) -> void:
 	var ground := _ground(at)
 	if at.y <= ground + SPILL_REST_M:
 		hoop.global_position.y = ground + SPILL_REST_M
+		hoop.rotation = Vector3.ZERO
 		return
 	_spilled[hoop].y -= SPILL_FALL * delta
 	hoop.global_position = at + _spilled[hoop] * delta
@@ -957,6 +958,7 @@ func _drop_hoop(hoop: MeshInstance3D, delta: float) -> void:
 func _dye(hoop: MeshInstance3D, risky: bool) -> void:
 	# danger: a hit that lands on the ball now costs this hoop
 	_tint(hoop, Palette.HAZARD if risky else Palette.BRASS)
+	hoop.rotation.x = HOOP_TIPS if risky else 0.0
 
 
 func _tint(hoop: MeshInstance3D, color: Color) -> void:
@@ -969,6 +971,8 @@ func _move_hoop(hoop: MeshInstance3D, to: Vector3, size: float, delta: float) ->
 	var share := 1.0 if MotionPrefs.reduced_motion else 1.0 - exp(-HOOP_RATE * delta)
 	hoop.global_position = hoop.global_position.lerp(to, share)
 	hoop.scale = hoop.scale.lerp(Vector3.ONE * size, share)
+	if not MotionPrefs.reduced_motion:
+		hoop.rotation.y = _clock * HOOP_SWAYS
 
 
 func _dress_pot() -> void:

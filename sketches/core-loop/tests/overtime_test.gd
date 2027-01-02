@@ -65,9 +65,6 @@ func _rows() -> void:
 	for kind in ["overtime_offered", "overtime_rung", "overtime_filled", "overtime_spilled", "overtime_paid", "sluice_warning", "sluice_open"]:
 		_t.check("%s has a WORLD_ROWS row" % kind, not EventKinds.world_row(kind).is_empty())
 	_t.check("the dam's lock names a flow", (LockRows.row("park_dam")["lock"]["overtime"]["flow"] as Array).size() == 3)
-	_t.eq("the pot by fallen elites", [Overtime.pot_for(0), Overtime.pot_for(1), Overtime.pot_for(2), Overtime.pot_for(3)], [
-		{"panels": 0, "rares": 0, "cores": 0}, {"panels": 1, "rares": 0, "cores": 0},
-		{"panels": 1, "rares": 1, "cores": 0}, {"panels": 1, "rares": 2, "cores": 1}])
 
 
 # Stop on the apron below the incline and clear each wave as it lands.
