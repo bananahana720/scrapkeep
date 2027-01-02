@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/build/scrap_field.gd lying laid_gone _waiting _lay _come_out
+# guards: src/build/scrap_field.gd lying laid_gone _waiting _waiting_row _lay _come_out
 
 # The hundreds of pieces and gears a Warden drops come out over several steps, never all in one picture. Nothing of them is
 # lost on the way: whoever asks for what lies there, saves it or pulls it in has all of it, and a new park has none.
@@ -12,6 +12,8 @@ const COGS := 150
 const BURSTS := 6
 const BURST_PIECES := 30
 const BURST_COGS := 5
+# The middle of the highest piece is this far over what it lies on.
+const GAP_M := 0.27
 const AT_ONCE := 60
 const FAR := Vector3(900.0, 0.0, 900.0)
 const LAID_LINES := 9
@@ -53,19 +55,19 @@ func _run() -> void:
 	_t.eq("and the save brings none of it out", _drawn(field), out)
 	field.free()
 
-	# The same for a crowd beaten in one step. What is saved lies where it then falls.
-	field = _field()
-	for i: int in BURSTS:
-		field.drop(Vector3(i * 9.0, 0.0, 0.0), BURST_PIECES, _luck(), true)
-		field.drop_cogs(Vector3(i * 9.0, 0.0, 0.0), BURST_COGS, true)
+	# The same for a crowd beaten in one step, so close that their loot falls in one heap: a save moves none of it.
+	await _slope()
+	var unsaved := _crowd_drop()
+	_step_on(unsaved)
+	field = _crowd_drop()
 	out = _drawn(field)
-	var saved := _places(field)
 	_t.eq("a crowd's drop is saved whole", _held(field), {"scrap": BURSTS * BURST_PIECES, "cogs": BURSTS * BURST_COGS})
 	_t.eq("and the save brings none of that out", _drawn(field), out)
-	for _i: int in 60:
-		field.step(FAR, 0.0, STEP_S)
-	_t.eq("then all of it comes out", _drawn(field), BURSTS * (BURST_PIECES + BURST_COGS))
-	_t.eq("and lies where it was saved", _places(field), saved)
+	var gaps := field.lying().map(func(row: Array) -> float: return _gap(row))
+	_t.check("every piece is saved on its ground", gaps.min() > 0.0 and gaps.max() < GAP_M, "%.2f to %.2f m over it" % [gaps.min(), gaps.max()])
+	_step_on(field)
+	_t.eq("and the save moves none of them", _places(field), _places(unsaved))
+	unsaved.free()
 	field.free()
 
 	# Laid pieces are folded into the new ones where there are too many. A save must not count such a piece twice.
@@ -150,8 +152,42 @@ func _drawn(field: ScrapField) -> int:
 	return total
 
 
+func _slope() -> void:
+	var ground := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(80.0, 1.0, 80.0)
+	shape.shape = box
+	ground.add_child(shape)
+	ground.position = Vector3(0.0, -4.0, 0.0)
+	ground.rotation.z = 0.2
+	root.add_child(ground)
+	for _i: int in 2:
+		await physics_frame
+
+
+# How far the middle of what lies there is over the slope.
+func _gap(row: Array) -> float:
+	var from := Vector3(float(row[1]), 50.0, float(row[3]))
+	var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 100.0))
+	return float(row[2]) - (hit["position"] as Vector3).y
+
+
+func _crowd_drop() -> ScrapField:
+	var field := _field()
+	for i: int in BURSTS:
+		field.drop(Vector3(i * 0.8, 0.0, 0.0), BURST_PIECES, _luck(), true)
+		field.drop_cogs(Vector3(i * 0.8, 0.0, 0.0), BURST_COGS, true)
+	return field
+
+
+func _step_on(field: ScrapField) -> void:
+	for _i: int in 60:
+		field.step(FAR, 0.0, STEP_S)
+
+
 func _places(field: ScrapField) -> Array:
-	var spots := field.lying().map(func(row: Array) -> Array: return [row[0], row[1], row[2], row[3], row[4]])
+	var spots := field.lying().map(func(row: Array) -> String: return "%s %.2f %.2f %.2f %d" % row)
 	spots.sort()
 	return spots
 

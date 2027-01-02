@@ -71,9 +71,9 @@ func _lying(game) -> Array:
 	return out
 
 
-func _scrap_lying(game) -> int:
+func _scrap_lying(field: ScrapField) -> int:
 	var total := 0
-	for row in game.build.scrap.lying():
+	for row: Array in field.lying():
 		total += int(row[4]) if row[0] == "scrap" else 0
 	return total
 
@@ -143,13 +143,15 @@ func _run() -> void:
 	game.build.dropper.dry = 9
 	var active: String = game.combat.actives.active_id if game.combat.get("actives") != null else ""
 	# And a crowd bursts in the very moment of the save: most of it has not come out yet.
-	var full: int = _scrap_lying(game)
-	var out: int = game.build.scrap.pieces_out()
+	var field: ScrapField = game.build.scrap
+	var luck: RandomNumberGenerator = game.build.scrap_rng
+	var full := _scrap_lying(field)
+	var out := field.pieces_out()
 	for i in BURSTS:
-		game.build.scrap.drop(aside + Vector3(i * 6.0, 0.0, 12.0), BURST_PIECES, game.build.scrap_rng, true)
-	_t.eq("all that a crowd drops is saved", _scrap_lying(game) - full, BURSTS * BURST_PIECES)
+		field.drop(aside + Vector3(i * 6.0, 0.0, 12.0), BURST_PIECES, luck, true)
+	var _whole := _t.eq("all that a crowd drops is saved", _scrap_lying(field) - full, BURSTS * BURST_PIECES)
 	game.flow.keep_now()
-	_t.eq("and the save does not bring it out at once", game.build.scrap.pieces_out(), out)
+	var _still := _t.eq("and the save does not bring it out at once", field.pieces_out(), out)
 	var streams := _streams(game.build)
 	var lying := _lying(game)
 	_t.check("things lie about", lying.size() >= 11, str(lying))
