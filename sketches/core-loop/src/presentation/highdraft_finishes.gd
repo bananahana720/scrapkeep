@@ -41,200 +41,9 @@ const TEX_BRAIDED_NET_NORMAL := "res://assets/textures/pbr/nb3_w3_braided_net_no
 const TEX_BRAIDED_NET_ROUGHNESS := "res://assets/textures/pbr/nb3_w3_braided_net_roughness.png"
 const TEX_WIND_RIBBON_MASK := "res://assets/textures/pbr/nb3_w3_wind_ribbon_mask.png"
 
-const ISLAND_SHADER_CODE := """shader_type spatial;
-render_mode cull_back, diffuse_burley, specular_schlick_ggx;
-
-#include "res://assets/shaders/env_weathering.gdshaderinc"
-
-uniform sampler2D stone_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D stone_roughness : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-uniform float uv_scale = 0.095;
-uniform float detail_strength = 0.82;
-uniform float normal_depth = 1.05;
-
-varying vec3 world_pos;
-varying vec3 world_nrm;
-
-vec3 tri_sample(sampler2D tex, vec3 p, vec3 w) {
-	vec3 sx = texture(tex, p.zy).rgb;
-	vec3 sy = texture(tex, p.xz).rgb;
-	vec3 sz = texture(tex, p.xy).rgb;
-	return sx * w.x + sy * w.y + sz * w.z;
-}
-
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-}
-
-void fragment() {
-	vec3 wn = normalize(world_nrm);
-	vec3 w = pow(abs(wn), vec3(5.0));
-	w /= max(w.x + w.y + w.z, 0.0001);
-	vec3 p = world_pos * uv_scale;
-
-	float fade = env_footprint_fade(world_pos, uv_scale, 0.25, 1.15);
-	vec3 tex_col = tri_sample(stone_albedo, p, w);
-	float rough_val = tri_sample(stone_roughness, p, w).r;
-	vec3 nrm_sample = tri_sample(stone_normal, p, w);
-
-	// Shift warm clay vertex tints toward NB3's weathered pale cream-limestone.
-	float luma = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114));
-	vec3 limestone_cap = vec3(0.92, 0.90, 0.84) * mix(0.74, 1.14, smoothstep(0.12, 0.78, luma));
-	vec3 fluted_wall = vec3(0.77, 0.36, 0.19) * mix(0.48, 1.04, smoothstep(0.08, 0.72, luma));
-	vec3 base_stone = mix(fluted_wall, limestone_cap, smoothstep(0.38, 0.78, wn.y));
-	vec3 albedo = mix(COLOR.rgb, base_stone, 0.64);
-	albedo *= mix(vec3(1.0), clamp(tex_col * 1.16, vec3(0.38), vec3(1.22)), detail_strength * fade);
-
-	float low = smoothstep(0.02, 0.35, 0.72 - env_luma(tex_col)) * fade;
-	albedo = env_top_dust(albedo, wn.y, 0.60 * low);
-
-	ALBEDO = albedo;
-	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), nrm_sample, fade);
-	NORMAL_MAP_DEPTH = normal_depth * fade;
-	ROUGHNESS = clamp(mix(0.92, mix(0.76, 0.97, rough_val), fade), 0.72, 0.98);
-	METALLIC = 0.0;
-	SPECULAR = 0.18;
-}
-"""
-
-const CATCH_FLOOR_SHADER_CODE := """shader_type spatial;
-render_mode cull_back, diffuse_burley, specular_schlick_ggx;
-
-#include "res://assets/shaders/env_weathering.gdshaderinc"
-
-uniform sampler2D floor_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-uniform sampler2D stone_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D stone_roughness : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-uniform sampler2D deck_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-uniform vec4 stone_tint : source_color = vec4(0.84, 0.82, 0.75, 1.0);
-uniform vec4 cord_tint : source_color = vec4(0.82, 0.77, 0.65, 1.0);
-uniform vec4 deck_tint : source_color = vec4(0.24, 0.34, 0.42, 1.0);
-uniform float net_height = 10.0;
-uniform float net_pitch = 4.0;
-uniform float uv_scale = 0.092;
-
-varying vec3 local_at;
-varying vec3 local_normal;
-varying vec3 world_pos;
-varying vec3 world_nrm;
-
-vec3 tri_sample(sampler2D tex, vec3 p, vec3 w) {
-	vec3 sx = texture(tex, p.zy).rgb;
-	vec3 sy = texture(tex, p.xz).rgb;
-	vec3 sz = texture(tex, p.xy).rgb;
-	return sx * w.x + sy * w.y + sz * w.z;
-}
-
-void vertex() {
-	local_at = VERTEX;
-	local_normal = NORMAL;
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-}
-
-void fragment() {
-	vec3 wn = normalize(world_nrm);
-	vec3 w = pow(abs(wn), vec3(5.0));
-	w /= max(w.x + w.y + w.z, 0.0001);
-	vec3 p = world_pos * uv_scale;
-
-	float stone_fade = env_footprint_fade(world_pos, uv_scale, 0.25, 1.15);
-	vec3 stone_tex = tri_sample(stone_albedo, p, w);
-	vec3 stone_nrm = tri_sample(stone_normal, p, w);
-	float stone_rgh = tri_sample(stone_roughness, p, w).r;
-
-	// Bolt-free pale cream limestone.
-	vec3 cliff_base = mix(vec3(0.76, 0.80, 0.81), vec3(0.93, 0.90, 0.83), smoothstep(0.35, 0.82, wn.y));
-	vec3 stone = mix(stone_tint.rgb, cliff_base, 0.66) * mix(vec3(1.0), clamp(stone_tex * 1.18, vec3(0.38), vec3(1.24)), 0.84 * stone_fade);
-	float low = smoothstep(0.02, 0.35, 0.72 - env_luma(stone_tex)) * stone_fade;
-	stone = env_top_dust(stone, wn.y, 0.60 * low);
-
-	vec2 cell = local_at.xz / net_pitch;
-	vec2 width = max(fwidth(cell), vec2(0.0001));
-	vec2 edge = abs(fract(cell + 0.5) - 0.5);
-	float resolved = 1.0 - smoothstep(0.16, 0.48, max(width.x, width.y));
-	float catch_floor = (1.0 - smoothstep(net_height + 0.01, net_height + 0.10, local_at.y)) * smoothstep(0.9, 0.99, local_normal.y);
-	float rope = min(edge.x, edge.y);
-	if (catch_floor > 0.5 && rope * resolved > 0.12) { discard; }
-	float over = mod(floor(cell.x + 0.5) + floor(cell.y + 0.5), 2.0);
-	float strand = mix(cell.x, cell.y, step(edge.x, edge.y));
-	float braid = sin(31.416 * (strand + rope * 0.52)) * resolved;
-	float weave = 1.0 - smoothstep(0.02, 0.12, rope);
-	float crossing = mix(edge.x, edge.y, over);
-	vec3 steel = mix(deck_tint.rgb, cord_tint.rgb, 0.35 + 0.45 * weave + 0.1 * braid);
-	vec3 net = steel * mix(0.75, 1.0, smoothstep(0.0, 0.19, crossing));
-	ALBEDO = mix(stone, net, catch_floor);
-	NORMAL_MAP = mix(mix(vec3(0.5, 0.5, 1.0), stone_nrm, stone_fade), vec3(0.5, 0.5, 1.0), catch_floor);
-	NORMAL_MAP_DEPTH = mix(1.05 * stone_fade, 0.0, catch_floor);
-	ROUGHNESS = mix(clamp(mix(0.92, mix(0.76, 0.97, stone_rgh), stone_fade), 0.72, 0.98), mix(0.58, 0.32, weave), catch_floor);
-	METALLIC = mix(0.0, 0.72, catch_floor);
-	SPECULAR = mix(0.18, 0.28, catch_floor);
-}
-"""
-
-const THERMAL_AIR_SHADER_CODE := """shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
-
-uniform sampler2D wind_ribbon_map : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform vec3 ivory_tint : source_color = vec3(1.0, 0.985, 0.93);
-uniform vec3 sky_tint : source_color = vec3(0.74, 0.90, 0.98);
-uniform float swirl_speed = 0.44;
-uniform float column_height = 40.0;
-// Tiring air (src/world/rising_air.gd): thinner, and this many seconds behind.
-instance uniform float shown = 1.0;
-instance uniform float lag_s = 0.0;
-
-varying vec3 local_pos;
-varying float rise_t;
-
-void vertex() {
-	float now = TIME - lag_s;
-	float h = clamp(VERTEX.y / max(column_height, 0.01), 0.0, 1.0);
-	// Gentle breathing helical flare so the vortex widens gracefully aloft without clipping bounds.
-	float flare = mix(0.68, 1.04, pow(h, 0.72));
-	float sway = sin(h * 6.283185 - now * 1.65) * 0.28 * h;
-	vec3 v = VERTEX;
-	v.x = v.x * flare + sway;
-	v.z = v.z * flare + cos(h * 5.0 - now * 1.4) * 0.22 * h;
-	VERTEX = v;
-	local_pos = v;
-	rise_t = h;
-}
-
-void fragment() {
-	float now = TIME - lag_s;
-	float ang = atan(local_pos.z, local_pos.x) / 6.2831853 + 0.5;
-	float h = clamp(rise_t, 0.0, 1.0);
-
-	// Three counter-phased sweeping calligraphic helical wind-ribbon streams matching NB3's painterly updraft plumes.
-	float helix1 = fract(ang * 2.0 - h * 2.55 + now * swirl_speed);
-	float band1 = smoothstep(0.12, 0.34, helix1) * (1.0 - smoothstep(0.46, 0.72, helix1));
-	float brush1 = texture(wind_ribbon_map, vec2(ang * 2.0 - h * 1.6 + now * 0.22, h * 2.4 - now * 0.55)).r;
-	float rib1 = band1 * smoothstep(0.08, 0.62, brush1);
-
-	float helix2 = fract(ang * 3.0 - h * 3.85 + now * (swirl_speed * 1.38) + 0.37);
-	float band2 = smoothstep(0.18, 0.38, helix2) * (1.0 - smoothstep(0.48, 0.68, helix2));
-	float brush2 = texture(wind_ribbon_map, vec2(ang * 3.0 - h * 2.2 + now * 0.30 + 0.5, h * 3.1 - now * 0.72)).r;
-	float rib2 = band2 * smoothstep(0.14, 0.68, brush2) * 0.82;
-
-	float helix3 = fract(ang * 1.0 - h * 1.35 + now * (swirl_speed * 0.65) + 0.15);
-	float band3 = smoothstep(0.05, 0.36, helix3) * (1.0 - smoothstep(0.54, 0.88, helix3));
-	float veil = band3 * 0.22;
-
-	// Swirling base mist collar lifting off the steel vent + grazing Fresnel curl silhouette.
-	float base_mist = smoothstep(0.0, 0.04, h) * (1.0 - smoothstep(0.08, 0.26, h)) * (0.34 + 0.30 * brush1);
-	float fresnel = mix(0.42, 1.0, pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 1.15));
-	float v_fade = smoothstep(0.0, 0.035, h) * (1.0 - smoothstep(0.76, 1.0, h));
-
-	float stroke = clamp((rib1 * 0.92 + rib2 * 0.75 + veil + base_mist) * fresnel, 0.0, 1.0);
-	vec3 col = mix(sky_tint, ivory_tint, clamp(0.52 + rib1 * 0.45 + base_mist * 0.35, 0.0, 1.0));
-	ALBEDO = col * mix(0.95, 1.18, clamp(rib1 + rib2 * 0.5, 0.0, 1.0));
-	ALPHA = clamp(stroke * 0.78 * v_fade * shown, 0.0, 0.80);
-}
-"""
+const ISLAND_SHADER: Shader = preload("res://assets/shaders/highdraft_island_stone.gdshader")
+const CATCH_FLOOR_SHADER: Shader = preload("res://assets/shaders/highdraft_catch_floor.gdshader")
+const THERMAL_AIR_SHADER: Shader = preload("res://assets/shaders/highdraft_thermal_air.gdshader")
 
 static var _pieces := {}
 static var _warned_aerial := false
@@ -257,13 +66,8 @@ static func _tex(path: String) -> Texture2D:
 static func island_material() -> ShaderMaterial:
 	if _pieces.has("__island_mat"):
 		return _pieces["__island_mat"] as ShaderMaterial
-	var shader: Shader = _pieces.get("__island_shader") as Shader
-	if shader == null:
-		shader = Shader.new()
-		shader.code = ISLAND_SHADER_CODE
-		_pieces["__island_shader"] = shader
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	mat.shader = ISLAND_SHADER
 	var alb := _tex(TEX_CLOUD_STONE_ALBEDO)
 	var nrm := _tex(TEX_CLOUD_STONE_NORMAL)
 	var rgh := _tex(TEX_CLOUD_STONE_ROUGHNESS)
@@ -281,13 +85,8 @@ static func catch_floor_material(net_height: float = 10.0, net_pitch: float = 4.
 	var key := "__catch_mat:%.2f:%.2f" % [net_height, net_pitch]
 	if _pieces.has(key):
 		return _pieces[key] as ShaderMaterial
-	var shader: Shader = _pieces.get("__catch_shader") as Shader
-	if shader == null:
-		shader = Shader.new()
-		shader.code = CATCH_FLOOR_SHADER_CODE
-		_pieces["__catch_shader"] = shader
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	mat.shader = CATCH_FLOOR_SHADER
 	var alb := _tex(TEX_CLOUD_STONE_ALBEDO)
 	var nrm := _tex(TEX_CLOUD_STONE_NORMAL)
 	var rgh := _tex(TEX_CLOUD_STONE_ROUGHNESS)
@@ -313,13 +112,8 @@ static func catch_floor_material(net_height: float = 10.0, net_pitch: float = 4.
 static func thermal_air_material() -> ShaderMaterial:
 	if _pieces.has("__thermal_air_mat"):
 		return _pieces["__thermal_air_mat"] as ShaderMaterial
-	var shader: Shader = _pieces.get("__thermal_air_shader") as Shader
-	if shader == null:
-		shader = Shader.new()
-		shader.code = THERMAL_AIR_SHADER_CODE
-		_pieces["__thermal_air_shader"] = shader
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	mat.shader = THERMAL_AIR_SHADER
 	var mask := _tex(TEX_WIND_RIBBON_MASK)
 	if mask != null:
 		mat.set_shader_parameter("wind_ribbon_map", mask)
