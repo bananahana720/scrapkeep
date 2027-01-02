@@ -29,8 +29,8 @@ const SmashKits := preload("res://src/world/smash_kits.gd")
 # - every other path that can bring an enemy into a park (outposts, altars, relays, pockets,
 #   yards, wards, haulers, yard locks, overtime, rising threat, waking machines) is handed
 #   strangers and an oversized pack, and still sends locals, six at most, one leader.
-# The seventh and eighth park borrow most of their machines. MACHINES_FROM names the worlds these may come from, and their packs
-# and placed machines are held to it just as strictly.
+# The seventh and eighth park borrow machines. MACHINES_FROM names the worlds theirs may come from, and their packs and held
+# machines are held to it just as strictly.
 # A path that spawns on its own instead of asking the muster fails here by name.
 # A machine that somebody holds (a crew at its work, on a rake, a cable or a launcher's roof) is part of the place. It has to
 # live there like any other, but it counts among the arrivals only once it is let go.
@@ -43,7 +43,7 @@ const SmashKits := preload("res://src/world/smash_kits.gd")
 const STRANGERS := ["deflector", "splitter", "jolt_layer", "chaser", "burrower", "kite_drone", "linker", "lobber"]
 const DOOR_RULES := {"pocket": "enemy_camp", "ring": "ambush_altar", "relay": "hold_the_relay",
 	"outpost": "enemy_camp", "stocktake": "stocktake_yard", "hauler": "hauler_bounty"}
-const MACHINES_FROM := {"park_kilns": [4, 1, 2], "park_track": [4, 3]}
+const MACHINES_FROM := {"park_kilns": [4, 1, 2], "park_track": [3]}
 const SEEDS := 12
 const DIRECTOR_S := 240
 const LANDED_TICKS := 30
@@ -109,11 +109,11 @@ func _rows() -> void:
 		_placed(i + 1, row)
 	for map: String in MACHINES_FROM:
 		var lent := ParkDefs.ALL.filter(func(row: Dictionary) -> bool: return row.map == map)
-		_t.eq("%s is a park of the game" % map, lent.size(), 1)
+		var _found := _t.eq("%s is a park of the game" % map, lent.size(), 1)
 		for row: Dictionary in lent:
 			for pack: Dictionary in row.packs + [row.elite]:
 				_pack("%s %s" % [map, pack.id], pack.kinds, int(row.world), int(row.stage), 3, MACHINES_FROM[map])
-				_t.check("%s %s has a price" % [map, pack.id], is_finite(Cards.cost(pack.kinds)), str(pack.kinds))
+				var _priced := _t.check("%s %s has a price" % [map, pack.id], is_finite(Cards.cost(pack.kinds)), str(pack.kinds))
 			_placed(int(row.stage), row, MACHINES_FROM[map])
 	for drop: Dictionary in Dispatcher.ESCALATION:
 		_t.check("the dispatcher calls its own %s" % drop.kind, PackMuster.lives(drop.kind, int(Roster.row("dispatcher").world)), drop.kind)
