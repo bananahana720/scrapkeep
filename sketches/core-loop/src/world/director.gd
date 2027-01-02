@@ -815,8 +815,8 @@ func horde_spent() -> bool:
 ## A horde waits for room: machines it left far behind may go. Before its peak it asks for both packs' places.
 func horde_wants_room() -> bool:
 	var waits := rhythm != null and rhythm.waits_for_room() and not _rhythm_held()
-	var packs := 1 if waits or _limited else _shape.room_for()
-	return (waits or _to_come > 0 and horde_strikes()) and HORDE_ROOM - alive_in_all - arrivals.size() < HORDE_PACK.x * packs
+	var due := 1 if waits or _limited else _shape.room_for()
+	return (waits or _to_come > 0 and horde_strikes()) and HORDE_ROOM - alive_in_all - arrivals.size() < HORDE_PACK.x * due
 
 
 # How many more may live in all. Between hordes those far off take none of the clock's places: some never find a way to
