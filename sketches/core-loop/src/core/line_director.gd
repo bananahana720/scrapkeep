@@ -383,7 +383,7 @@ func _held_back(moment: String, scene: Dictionary) -> bool:
 
 # The quiet that follows a pilot's first words.
 func _first_words_hold(moment: String) -> bool:
-	return MOMENTS[moment].has("patient") and _since_said < _quiet_after_last()
+	return _row_of(moment).has("patient") and _since_said < _quiet_after_last()
 
 
 # What stands in the way of any line at all, or "".

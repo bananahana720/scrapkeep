@@ -259,7 +259,7 @@ class SpentPatience extends Director:
 
 	func _held_back(moment: String, scene: Dictionary) -> bool:
 		return super(moment, scene) or _since_said < _quiet_after_last() \
-			and float(_waiting[moment].held) < float(MOMENTS[moment].get("patient", 0.0))
+			and float(_waiting[moment].held) < float(_row_of(moment).get("patient", 0.0))
 
 
 func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Director:
