@@ -3,6 +3,7 @@ extends RefCounted
 # The Pit hoist's arithmetic with no scene: the skip and the cage move against each other, weight and speed both
 # count, a guarded skip barely gives, the machine walks its phases, and every tick rate gives the same fight.
 
+const T := preload("res://tests/support/t.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Mark := preload("res://src/combat/pit_mark.gd")
@@ -297,7 +298,7 @@ func _sign(t) -> void:
 		"%.1f to %.1f m" % [paint.distance_fade_min_distance, paint.distance_fade_max_distance])
 
 
-func _far_stones(t) -> void:
+func _far_stones(t: T) -> void:
 	for turn in Look.STONES.size():
 		var mesh := Look.stone(turn)
 		var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -312,7 +313,7 @@ func _far_stones(t) -> void:
 				continue
 			var far := _corners(points, found[0]["index_data"])
 			var most := 8 * int(pow(4, splits))
-			t.check(name + " has few triangles", far.size() >= 12 and far.size() <= most * 3, "%d of %d at most" % [far.size() / 3, most])
+			t.check(name + " has few triangles", far.size() >= 12 and far.size() <= most * 3, "%d corners of %d at most" % [far.size(), most * 3])
 			t.check(name + " is closed and faces outward", _open_edges(far) == 0 and _volume(far) > 0.0, "%d edges do not meet, volume %.2f" % [_open_edges(far), _volume(far)])
 			var off := _outline_gap(points, far) * WIDEST_STONE
 			t.check(name + " keeps its outline", off <= allowed, "%.3f m off, %.2f m allowed" % [off, allowed])
@@ -322,7 +323,7 @@ func _corners(points: PackedVector3Array, indices: PackedByteArray) -> PackedVec
 	var wide := 2 if points.size() <= 65536 else 4
 	var out := PackedVector3Array()
 	for at in range(0, indices.size(), wide):
-		out.append(points[indices.decode_u16(at) if wide == 2 else indices.decode_u32(at)])
+		out.append_array([points[indices.decode_u16(at) if wide == 2 else indices.decode_u32(at)]])
 	return out
 
 
