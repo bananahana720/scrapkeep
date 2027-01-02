@@ -17,9 +17,10 @@ signal broke(at: Vector3)
 const SOURCE := "curse_ball"
 const LAG_S := 4.0
 # Its way is marked on the ground so long before the two would meet, and it does nothing before the player could see that
-# for so long. Who rolls at it eats up the marks as well, so they then reach further: so many times as far at most.
+# for so long. Who rolls at it eats up the marks as well, so they then reach further: so many times as far at most, as
+# its line is no longer. Who comes at it faster than 1.7 times its own speed has less time, and has chosen that.
 const WARN_S := 1.4
-const FURTHER := 2.5
+const FURTHER := 2.7
 # The marks grow to another length so many seconds in a second.
 const STRETCH := 5.0
 const MARKS := 18
@@ -88,6 +89,12 @@ func shown() -> bool:
 	return _shown
 
 
+# It is after the player: not once the run is over or while something else has the screen.
+func hunts() -> bool:
+	var flow: Object = _ctx.get("flow")
+	return _player_lives() and flow.call(&"in_play") == true
+
+
 # Fast enough to bite.
 func rolls() -> bool:
 	return _way_at(LAG_S).length() >= ROLLS
@@ -133,7 +140,7 @@ func where(ago: float) -> Vector3:
 	return _way[low].lerp(_way[mini(low + 1, _way.size() - 1)], i - low)
 
 
-# How many seconds of its own way are marked, so that the two meet no sooner than WARN_S after the first mark.
+# How many seconds of its own way are marked, so that the two meet no sooner than WARN_S after the first mark (FURTHER).
 static func warns_ahead(way: Vector3, ball_way: Vector3) -> float:
 	var comes := maxf(0.0, -ball_way.dot(way.normalized()))
 	return WARN_S * clampf(1.0 + comes / maxf(way.length(), 0.1), 1.0, FURTHER)

@@ -625,7 +625,6 @@ func _on_boil_quelled(_at: Vector3) -> void:
 	audio.stop("boil_rumble")
 
 
-# Each turn of the dark ball is heard from where it is, so a player who looks elsewhere knows it comes.
 func _on_windup_phase(facts: Dictionary, enemy: Node) -> void:
 	if facts.is_empty():
 		return

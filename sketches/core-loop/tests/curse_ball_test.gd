@@ -77,6 +77,12 @@ func _its_shape_says_it() -> void:
 	var _ok := _t.check("no tooth stands outside of what bites", widest <= bites + 0.06, "%.2f of %.2f" % [widest, bites])
 	_ok = _t.check("and they reach nearly to its edge", widest >= bites - 0.15, "%.2f of %.2f" % [widest, bites])
 	_ok = _t.check("none points from its back", aside <= 0.0)
+	# Seen from outside, faces run clockwise, and the volume they close comes out negative.
+	var faces := Look.teeth().get_faces()
+	var volume := 0.0
+	for i in range(0, faces.size(), 3):
+		volume += faces[i].dot(faces[i + 1].cross(faces[i + 2])) / 6.0
+	_ok = _t.check("the teeth are solid from outside", volume < 0.0, "%.2f" % volume)
 
 
 func _it_climbs_as_it_nears() -> void:
@@ -143,6 +149,9 @@ func _in_the_game() -> void:
 	_catch_its_back()
 	_ok = _t.eq("its back was hit: one curse less", _run.curse_stacks(), 1)
 	_ok = _t.eq("without a bite", _bites, 1)
+	_ok = _t.check("it is after who is in play", _curse.hunts())
+	_run.hp = 0.0
+	_ok = _t.check("and not after who is dead", not _curse.hunts())
 	quit(_t.verdict())
 
 

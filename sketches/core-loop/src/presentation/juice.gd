@@ -364,7 +364,6 @@ func on_prop_kicked(at: Vector3, mode: String, speed: float, stuff: String) -> v
 		vfx.burst("dust", at - Vector3.UP * 0.4, EventKinds.color("landed"), int(row["dust"]))
 
 
-# A bell swings, a log rolls, a needle whirls or washing flaps.
 # A curse breaks: as much as the ball's heaviest ram, and a ring as wide as what it knocks over.
 func on_curse_broke(at: Vector3) -> void:
 	_thump(at, 0.8, 14, "enemy_struck")
@@ -380,6 +379,7 @@ func on_curse_broke(at: Vector3) -> void:
 		voice.call(&"play_at", "world_fact", at, 0.0, 1.0, "SFX", "curse_ball_break")
 
 
+# A bell swings, a log rolls, a needle whirls or washing flaps.
 func on_scene_struck(at: Vector3, kind: String, speed: float, pitch: float) -> void:
 	var row: Dictionary = EventKinds.juice("scene_struck")[kind]
 	if audio != null:

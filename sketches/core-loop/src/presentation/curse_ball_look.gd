@@ -47,6 +47,8 @@ var _last := Vector3.INF
 # After a bite or a break it plays to its end by itself, for so long already.
 var _ends := ""
 var _ended := 0.0
+# The last bite of a run: it stays where it is seen.
+var _stays := false
 var _fly: Array[Vector3] = []
 
 
@@ -112,7 +114,7 @@ func _pose(delta: float, opens: float) -> void:
 
 # Its heart beats on the music, twice as fast when it is near. Only what is seen and heard waits for the beat.
 func _beat(metres: float, delta: float) -> void:
-	if metres > HEARD_M or not _curse.rolls():
+	if metres > HEARD_M or not _curse.hunts() or not _curse.rolls():
 		return
 	var parts := 2 if metres < QUICK_M else 1
 	var due := _since_beat >= ALONE_S / parts
@@ -129,6 +131,7 @@ func _beat(metres: float, delta: float) -> void:
 func _end(_at: Vector3, how: String) -> void:
 	_ends = how
 	_ended = 0.0
+	_stays = how == "bite" and not _curse.hunts()
 	visible = true
 	_fly.clear()
 	for scale_node in _scales:
@@ -154,7 +157,7 @@ func _snap(part: float) -> void:
 	_drill.position.z = -LUNGE_M * out * (1.0 - part)
 	_drill.rotate_z(0.5 * (1.0 - part))
 	_lift_scales(0.12 * out)
-	var left := 1.0 - smoothstep(0.55, 1.0, part)
+	var left := 1.0 if _stays else 1.0 - smoothstep(0.55, 1.0, part)
 	_drill.scale = Vector3.ONE * maxf(0.01, left)
 	_cup.scale = _drill.scale
 
@@ -308,13 +311,7 @@ static func _tooth(tool: SurfaceTool, off: float, turned: float, wide: float, lo
 	for k in 4:
 		for c in 6:
 			var next := (c + 1) % 6
-			_quad(tool, [rings[k][c], rings[k][next], rings[k + 1][next], rings[k + 1][c]], _faces_out(rings[k], c))
-
-
-static func _faces_out(ring: PackedVector3Array, c: int) -> bool:
-	var middle := (ring[0] + ring[3]) * 0.5
-	var along := (ring[1] - ring[0]).cross(ring[2] - ring[0])
-	return along.dot((ring[c] - middle).cross(ring[(c + 1) % 6] - middle)) > 0.0
+			_quad(tool, [rings[k][c], rings[k][next], rings[k + 1][next], rings[k + 1][c]], false)
 
 
 # A scale in the place of the first one: its hinge in the origin, its point behind it and a little off the shell.
