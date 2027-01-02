@@ -27,7 +27,6 @@ var _crate: VBoxContainer
 var _tape: VBoxContainer
 var _rows := {}
 var _tape_rows := {}
-var _tape_buttons: Array[Button] = []
 var _on_air := ""
 var _suppress_focus_audio := false
 
@@ -105,7 +104,6 @@ func refresh(profile, radio) -> void:
 	var read := reading(profile, radio)
 	# Out of the row at once: for a frame with both sets the page would be too wide for the player's text size.
 	PageShell.clear_children(_tapes)
-	_tape_buttons.clear()
 	for i in radio.mixtapes.size():
 		var b := ChoiceButton.new("tape_%d" % i, "key_%d" % (i + 1), String(radio.mixtapes[i]["name"]))
 		b.toggle_mode = true
@@ -115,7 +113,6 @@ func refresh(profile, radio) -> void:
 			_play_ui("menu_confirm")
 			tape_chosen.emit(i))
 		_tapes.add_child(b)
-		_tape_buttons.append(b)
 	new_button.disabled = radio.mixtapes.size() >= Radio.MAX_MIXTAPES
 	var tape_live: bool = radio.station == Radio.MIXTAPE
 	var active_track: String = String(radio.track) if tape_live else ""

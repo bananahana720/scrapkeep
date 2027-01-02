@@ -63,10 +63,9 @@ func _sleeve_names() -> void:
 	var jukebox := JukeboxPage.new()
 	root.add_child(jukebox)
 	jukebox.refresh(fresh)
-	var sleeves: Dictionary = jukebox.get("_sleeves")
 	var told := PackedStringArray()
 	for id: String in TuneRows.ids():
-		var sleeve: Button = sleeves[id]
+		var sleeve: Button = jukebox.sleeve(id)
 		var real: String = TuneRows.row(id)["name"]
 		if sleeve.accessibility_name.contains(real):
 			told.append(real)
@@ -75,7 +74,7 @@ func _sleeve_names() -> void:
 	var heard: String = TuneRows.ids()[0]
 	fresh.hear_tune(heard)
 	jukebox.refresh(fresh)
-	var named: Button = sleeves[heard]
+	var named: Button = jukebox.sleeve(heard)
 	_t.eq("a heard sleeve gives its name", named.accessibility_name, String(TuneRows.row(heard)["name"]))
 	jukebox.free()
 	await process_frame
