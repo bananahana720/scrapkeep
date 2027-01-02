@@ -26,6 +26,10 @@ var _t := T.new("evening_lines_test")
 func _initialize() -> void:
 	for pilot: String in Director.PILOTS:
 		_t.eq("on a first run %s has words on every throw out of a park" % pilot, _silent_ways(pilot), [])
+	for place: String in SHORT_THROW_WORDS:
+		var long := LineRows.ROWS.filter(func(row: Dictionary) -> bool:
+			return row["moment"] == "own_story" and row.get("place", "") == place and int(row["words"]) > int(SHORT_THROW_WORDS[place]))
+		_t.eq("what is told on the short throw out of %s fits into it" % place, long.map(func(row: Dictionary) -> String: return row["id"]), [])
 	_greetings()
 	print("evening_lines_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 	quit(_t.verdict())
