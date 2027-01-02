@@ -425,7 +425,7 @@ func _run() -> void:
 		_t.check("a fresh profile has the B-side shut", TuneRows.shut(b_side, fresh))
 		_t.check("the sitting opens it", not TuneRows.shut(b_side, fresh, true))
 		_t.check("nothing else is shut", TuneRows.ids().all(func(id): return id == b_side or not TuneRows.shut(id, fresh)))
-		var shut_read: Dictionary = page.reading(fresh)
+		var shut_read: Dictionary = JukeboxPage.reading(fresh)
 		var left: Array = shut_read["shown"]
 		_t.eq("shut, the B-side alone leaves the crate", [b_side in left, left.size()], [false, TuneRows.ROWS.size() - 1])
 		var saved = _game.ctx.profile

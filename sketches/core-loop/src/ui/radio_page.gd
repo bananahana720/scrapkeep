@@ -30,7 +30,7 @@ var heads: Dictionary[String, Button] = {}
 var _tapes: HBoxContainer
 var _crate: VBoxContainer
 var _tape: VBoxContainer
-var _rows := {}
+var _rows: Dictionary[String, TrackRow] = {}
 var _tape_rows: Dictionary[String, TrackRow] = {}
 var _on_air := ""
 var _station := ""
