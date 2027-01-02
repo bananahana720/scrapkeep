@@ -1399,7 +1399,10 @@ func _horde_pack(kinds: Array, most: int) -> Array:
 	var out := kinds.duplicate() if _next_pack == elite else kinds.filter(_may_come)
 	var own_many := out.size()
 	var pool := _with_comers(authored)
-	if not pool.any(func(p: Dictionary) -> bool: return (p["kinds"] as Array).any(_may_come)):
+	var can_fill := func(p: Dictionary) -> bool:
+		var row: Array = p["kinds"]
+		return row.any(_may_come)
+	if not pool.any(can_fill):
 		return kinds
 	while out.size() < HORDE_PACK.x:
 		var row: Array = pool[_rng.randi_range(0, pool.size() - 1)]["kinds"]
