@@ -594,7 +594,7 @@ func _lay_shovel(view: Dictionary, one: Dictionary, body: CrewBody, delta: float
 	var flung: Dictionary = one.flung
 	var lands: Vector3 = flung.to
 	var left := pow(1.0 - minf(1.0, float(view.lies) / ROLLS_S), 2.0)
-	var spot: Vector3 = _grounded(lands - beside * 0.35 * float(view.side) + over * 0.75) + Vector3.UP * 0.10
+	var spot: Vector3 = _grounded(lands - beside * 0.35 * float(view.side) + over * 1.25) + Vector3.UP * 0.10
 	var flat := Transform3D(Basis(Vector3.UP, atan2(beside.x, beside.z) + 2.5 * left), spot)
 	var drop: Transform3D = view.drop
 	var at := drop.interpolate_with(flat, 1.0 - left)

@@ -28,6 +28,8 @@ signal knocked_over(who: int, velocity: Vector3)
 enum { WORK, BRACE, TIPPED, RUNAWAY, WATCH }
 
 const HERE_M := 0.5
+# Each of those who are hit comes down so much farther off than the one before, so that they do not lie in each other.
+const APART_M := 1.7
 # A fire burns no nearer to a spot that stays cold, and so far ahead a cart that has got away tips before it.
 const COLD_M := 3.5
 const TIPS_BEFORE_M := 9.0
@@ -555,7 +557,7 @@ func _bowl(i: int, here: Vector3, velocity: Vector3) -> void:
 		return
 	one.down = row.down_s + row.up_s
 	one.winds = 0.0
-	one.flung = _off_the_line(one.at, here, velocity, row.flung.body_m, 1 if i % 2 == 0 else -1)
+	one.flung = _off_the_line(one.at, here, velocity, row.flung.body_m + i * APART_M, 1 if i % 2 == 0 else -1)
 	knocked_over.emit(i, velocity)
 	if state != TIPPED and state != RUNAWAY and _from_above(here, velocity):
 		_let_go()

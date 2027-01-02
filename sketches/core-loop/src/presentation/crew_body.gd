@@ -92,6 +92,8 @@ var _delta := 0.0
 # Put down somewhere: in the next picture it is as it is wanted at once.
 var _fresh := true
 var _in_air: Array[bool] = [false, false]
+# Where each foot was in the last picture.
+var _went: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 # How each part of a limb was turned against the part before it.
 var _turned: Dictionary[String, Quaternion] = {}
 # Where each part is, in the root's metres, and what shows it there: a bone, or a piece of its own.
@@ -180,7 +182,11 @@ func stand_at(at: Vector3, face: float, ground: Callable) -> void:
 	_was = at
 	_speed = Vector3.ZERO
 	_fresh = true
+	_in_air = [false, false]
+	_lamp_tilt = Vector2.ZERO
+	_lamp_swing = Vector2.ZERO
 	feet.place(at, face, size.rests, ground)
+	_went = [feet.spot[0], feet.spot[1]]
 
 
 # Notes how fast `at` moves. Steps of the rules and pictures do not fall together, so it is smoothed. Whoever was put down
@@ -302,10 +308,24 @@ func _ankle(i: int) -> Vector3:
 
 func _leg(i: int) -> void:
 	var foot := _foot(i)
-	var lands: bool = feet.down[i] and _in_air[i] and loose <= 0.0
-	var hangs: bool = lands or loose > 0.0 or not feet.down[i]
-	_in_air[i] = hangs and not lands
-	var wanted := foot.origin
+	if loose <= 0.0 and feet.down[i]:
+		if _in_air[i]:
+			# It stands where the leg has come to, and is not pulled to where it was wanted.
+			var off := root.basis * (_swing_leg(i, foot, true) * ANKLE - foot * ANKLE)
+			feet.spot[i] += Vector3(off.x, 0.0, off.z)
+			foot = _foot(i)
+		_in_air[i] = false
+		foot = _swing_leg(i, foot, false)
+	else:
+		_in_air[i] = true
+		foot = _swing_leg(i, foot, true)
+	_went[i] = feet.spot[i]
+	lay("Foot" + SIDES[i], foot)
+
+
+# Lays thigh and shin for a foot that is wanted there, and gives where the foot is then. `free` when nothing holds it.
+func _swing_leg(i: int, foot: Transform3D, free: bool) -> Transform3D:
+	var wanted := foot
 	var from := hips * _hip(i)
 	var to := foot * ANKLE
 	var near: float = FOLDS * (size.thigh + size.shin)
@@ -321,24 +341,29 @@ func _leg(i: int) -> void:
 	var shin := bone(knee, to, pin)
 	var bent := thigh.basis.inverse() * shin.basis
 	var tread := shin.basis.inverse() * foot.basis
-	thigh.basis = _joint("Thigh" + SIDES[i], hips.basis, hips.basis.inverse() * thigh.basis, LEG_RATE, hangs)
+	thigh.basis = _joint("Thigh" + SIDES[i], hips.basis, hips.basis.inverse() * thigh.basis, LEG_RATE, free)
 	shin.origin = thigh * Vector3(0.0, -size.thigh, 0.0)
-	shin.basis = _joint("Shin" + SIDES[i], thigh.basis, bent, KNEE_RATE, hangs)
-	foot.basis = _joint("Foot" + SIDES[i], shin.basis, tread, END_RATE, hangs)
+	shin.basis = _joint("Shin" + SIDES[i], thigh.basis, bent, KNEE_RATE, free)
+	foot.basis = _joint("Foot" + SIDES[i], shin.basis, tread, END_RATE, free)
 	lay("Thigh" + SIDES[i], thigh)
 	lay("Shin" + SIDES[i], shin)
 	# A foot in the air goes with the leg, and so does one that is farther off than the leg is long.
-	if hangs or shin.origin.distance_to(to) > size.shin:
+	if free or shin.origin.distance_to(to) > size.shin:
 		foot.origin = shin * Vector3(0.0, -size.shin, 0.0) - foot.basis * ANKLE
 		if loose <= 0.0:
-			# One that comes late is not dragged along the ground.
-			var late := Vector2(foot.origin.x - wanted.x, foot.origin.z - wanted.z).length()
-			foot.origin.y = maxf(foot.origin.y, wanted.y + minf(late, LATE_M))
-	lay("Foot" + SIDES[i], foot)
-	if lands:
-		# It stands where the leg has come to, and is not pulled to where it was wanted.
-		var off := root.basis * (foot * ANKLE - to)
-		feet.spot[i] += Vector3(off.x, 0.0, off.z)
+			# One that comes late is not dragged along the ground, by the toe or by the heel.
+			var late := Vector2(foot.origin.x - wanted.origin.x, foot.origin.z - wanted.origin.z).length()
+			# Nor is one that steps round under a body that turns on the spot.
+			if not feet.walking:
+				var goes := feet.spot[i] - _went[i]
+				late = maxf(late, Vector2(goes.x, goes.z).length())
+			foot.origin.y += maxf(0.0, _sole(wanted) + minf(late, LATE_M) - _sole(foot))
+	return foot
+
+
+# How high the lower end of a boot is.
+static func _sole(foot: Transform3D) -> float:
+	return minf((foot * Vector3(0.0, 0.0, -TOE_M)).y, (foot * Vector3(0.0, 0.0, HEEL_M)).y)
 
 
 # How a part of a limb is turned, `to` against the part `before` it. While nothing holds the limb, its joint turns no faster than

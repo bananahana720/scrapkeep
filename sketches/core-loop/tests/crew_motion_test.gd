@@ -1,11 +1,12 @@
 extends SceneTree
 
-# PLANT --plant-slippery -> [stokers at work: nothing slides that stands on the ground]
-# PLANT --plant-heavy -> [stokers at work: no belly touches the ground]
-# PLANT --plant-folded -> [stokers at work: elbows and knees bend as far as they can, and no further]
-# PLANT --plant-jerky -> [stokers at work: no limb turns faster than muscles take it]
-# PLANT --plant-sunk -> [stokers at work: no free arm sinks into the belly]
-# PLANT --plant-stiff -> [sweepers at work: both hands of all three are on the brush]
+# PLANT --plant-slippery -> [60 Hz: stokers at work: nothing slides that stands on the ground]
+# PLANT --plant-slips -> [60 Hz: sweepers at work: nothing slides that stands on the ground]
+# PLANT --plant-heavy -> [60 Hz: stokers at work: no belly touches the ground]
+# PLANT --plant-folded -> [60 Hz: stokers at work: elbows and knees bend as far as they can, and no further]
+# PLANT --plant-jerky -> [60 Hz: stokers at work: no limb turns faster than muscles take it]
+# PLANT --plant-sunk -> [60 Hz: stokers at work: no free arm sinks into the belly]
+# PLANT --plant-stiff -> [60 Hz: sweepers at work: both hands of all three are on the brush]
 
 const T := preload("res://tests/support/t.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
@@ -19,7 +20,7 @@ const SweeperView := preload("res://src/presentation/sweeper_view.gd")
 # How the two crews of the kilns move, measured on what is drawn, picture by picture: what stands on the ground stays where it
 # is, no limb jumps or comes off, both hands are on the brush or the shovel, and a throw is seen before it comes.
 
-const DT := 1.0 / 60.0
+const RATES := [60, 90, 120]
 # As near to the ground as this in two pictures running, it stands.
 const STANDS_M := 0.004
 # What a boot that stands may move in one picture. At work they go 0.13 to 0.17 m in that time.
@@ -45,10 +46,10 @@ const WAIST := Vector2(0.98, 1.30)
 const LIMITS := "res://../../scripts/motion-limits.json"
 # Each joint: what is before it, what turns in it.
 const JOINTS := {"shoulder": ["Chest", "Upper"], "elbow": ["Upper", "Fore"], "hip": ["Hips", "Thigh"], "knee": ["Thigh", "Shin"]}
-# Speeds are taken over so many pictures, 1/20 s: as far apart as the keys motion-check.mjs reads them from.
-const SPEED_OVER := 3
+# Speeds are taken over so long: as far apart as the keys motion-check.mjs reads them from.
+const SPEED_OVER_S := 0.05
 # In their first pictures they get from the pose they were built in to the one they are wanted in.
-const SETTLES := 30
+const SETTLES_S := 0.5
 # Seconds a load burns in their hands before it flies.
 const SEEN_S := 0.55
 
@@ -119,6 +120,9 @@ class Body:
 
 var _t := T.new("crew_motion_test")
 var _ball := Ball.new()
+var _hz := ""
+var _dt := 1.0 / 60.0
+var _over := 3
 # Worst of what is measured in one run.
 var _slid := 0.0
 var _stood := 0
@@ -136,8 +140,12 @@ var _limits := {}
 
 func _initialize() -> void:
 	await process_frame
-	await _check_stokers()
-	await _check_sweepers()
+	for rate: int in RATES:
+		_hz = "%d Hz: " % rate
+		_dt = 1.0 / rate
+		_over = roundi(SPEED_OVER_S * rate)
+		await _check_stokers()
+		await _check_sweepers()
 	quit(_t.verdict())
 
 
@@ -245,13 +253,13 @@ func _measure_joints(body: Body, side: String) -> void:
 
 
 func _tell(what: String) -> void:
-	var _moves := _t.check(what + ": nothing slides that stands on the ground", _stood > 0 and _slid < SLIDES_M, "%.3f m in one picture, %d corners stood" % [_slid, _stood])
+	var _moves := _t.check(_hz + what + ": nothing slides that stands on the ground", _stood > 0 and _slid < SLIDES_M, "%.3f m in one picture, %d corners stood" % [_slid, _stood])
 	_tell_joints(what)
 
 
 func _tell_joints(what: String) -> void:
-	var _snaps := _t.check(what + ": nothing jumps from one picture to the next", _turned < TURNS_RAD, "%.2f rad, %s" % [_turned, _turned_who])
-	var _whole := _t.check(what + ": every limb hangs together", _apart < APART_M and _bends_back == 0, "%.3f m apart, %d knees the wrong way" % [_apart, _bends_back])
+	var _snaps := _t.check(_hz + what + ": nothing jumps from one picture to the next", _turned < TURNS_RAD, "%.2f rad, %s" % [_turned, _turned_who])
+	var _whole := _t.check(_hz + what + ": every limb hangs together", _apart < APART_M and _bends_back == 0, "%.3f m apart, %d knees the wrong way" % [_apart, _bends_back])
 
 
 # --- the cart crew ---
@@ -317,9 +325,9 @@ func _measure_turn(body: Body, joint: String, side: String) -> void:
 	var turn := (first.inverse() * second).get_rotation_quaternion()
 	var turns: Array = body.turns.get_or_add(limb + side, [])
 	turns.append(turn)
-	if turns.size() > SPEED_OVER:
+	if turns.size() > _over:
 		var was: Quaternion = turns.pop_front()
-		_fastest[joint] = maxf(_fastest.get(joint, 0.0), rad_to_deg(was.angle_to(turn)) / (SPEED_OVER * DT))
+		_fastest[joint] = maxf(_fastest.get(joint, 0.0), rad_to_deg(was.angle_to(turn)) / (_over * _dt))
 
 
 # How deep a place is in the belly: the shortest way out of it to the side, up or down. The place is taken back to where it
@@ -351,7 +359,7 @@ func _tell_bends(what: String) -> void:
 		var most: Array = _limits[JOINTS[joint][1]].bend
 		ok = ok and _bent[joint].x >= float(most[0]) and _bent[joint].y <= float(most[1])
 		var _more := seen.append("%s %.0f to %.0f of %.0f degrees" % [joint, _bent[joint].x, _bent[joint].y, most[1]])
-	var _bends := _t.check(what + ": elbows and knees bend as far as they can, and no further", ok, ", ".join(seen))
+	var _bends := _t.check(_hz + what + ": elbows and knees bend as far as they can, and no further", ok, ", ".join(seen))
 
 
 func _tell_stokers(what: String) -> void:
@@ -363,13 +371,13 @@ func _tell_stokers(what: String) -> void:
 		var most: float = _limits[JOINTS[joint][1]].speed
 		ok = ok and _fastest[joint] <= most
 		var _more := seen.append("%s %.0f of %.0f" % [joint, _fastest[joint], most])
-	var _turns := _t.check(what + ": no limb turns faster than muscles take it", ok, ", ".join(seen) + " degrees a second")
-	var _off := _t.check(what + ": no belly touches the ground", _clear > TOUCHES_M and _clear < INF, "%.3f m over it at least" % _clear)
+	var _turns := _t.check(_hz + what + ": no limb turns faster than muscles take it", ok, ", ".join(seen) + " degrees a second")
+	var _off := _t.check(_hz + what + ": no belly touches the ground", _clear > TOUCHES_M and _clear < INF, "%.3f m over it at least" % _clear)
 	_tell_arms(what)
 
 
 func _tell_arms(what: String) -> void:
-	var _arms := _t.check(what + ": no free arm sinks into the belly", _sunk < SINKS_M, "%.3f m deep" % _sunk)
+	var _arms := _t.check(_hz + what + ": no free arm sinks into the belly", _sunk < SINKS_M, "%.3f m deep" % _sunk)
 
 
 # What a plant does to the bones, after the view has set them.
@@ -398,13 +406,13 @@ func _check_stokers() -> void:
 	view.show_crew(crew, func(_at: Vector3, _db: float, _pitch: float, _sound: String) -> void: pass, 3)
 	view.set_process(false)
 	var folk := _bodies(view, "Stoker")
-	var _all := _t.eq("every stoker is drawn", folk.size(), crew.folk.size())
+	var _all := _t.eq(_hz + "every stoker is drawn", folk.size(), crew.folk.size())
 	for i in 3:
 		await process_frame
 	_ready_bodies(folk, crew.row.shovel.who)
 	_begin()
-	for i in 900:
-		_step_stokers(crew, view, folk, i >= SETTLES)
+	for i in roundi(15.0 / _dt):
+		_step_stokers(crew, view, folk, i * _dt >= SETTLES_S)
 	_tell_stokers("stokers at work")
 
 	# A ball goes round them, so that they throw.
@@ -414,32 +422,32 @@ func _check_stokers() -> void:
 	var seen := PackedFloat32Array()
 	var _thrown := crew.thrown.connect(func(who: int, _at: Vector3, _to: Vector3, _s: float) -> void: var _one := seen.append(lit[who]))
 	var _threw := {"held": 0, "counted": 0}
-	for i in 1500:
-		var a := i * DT * 0.8
+	for i in roundi(25.0 / _dt):
+		var a := i * _dt * 0.8
 		_ball.at = crew.cart_at + Vector3(17.0 * cos(a), 1.0, 17.0 * sin(a))
 		_ball.state.velocity = Vector3(-14.0 * sin(a), 0.0, 14.0 * cos(a))
 		_step_stokers(crew, view, folk)
 		for k in folk.size():
 			var coal: Piece = folk[k].pieces.get("Load")
-			lit[k] = lit[k] + DT if coal != null and coal.shown() else 0.0
+			lit[k] = lit[k] + _dt if coal != null and coal.shown() else 0.0
 		_count_grips(folk[crew.row.shovel.who], _threw)
 	_tell_stokers("stokers who throw")
 	var least := INF
 	for one in seen:
 		least = minf(least, one)
-	var _r1 := _t.check("a throw is seen before it comes", seen.size() > 2 and least > SEEN_S, "%d throws, a load burnt %.2f s at least" % [seen.size(), least])
-	var _r2 := _t.check("both hands are on the shovel all the time", _threw.counted > 0 and _threw.held == _threw.counted, "%d of %d pictures" % [_threw.held, _threw.counted])
+	var _r1 := _t.check(_hz + "a throw is seen before it comes", seen.size() > 2 and least > SEEN_S, "%d throws, a load burnt %.2f s at least" % [seen.size(), least])
+	var _r2 := _t.check(_hz + "both hands are on the shovel all the time", _threw.counted > 0 and _threw.held == _threw.counted, "%d of %d pictures" % [_threw.held, _threw.counted])
 
 	# A fight near by: they get down behind the cart.
 	_begin()
 	_ball.at = crew.cart_at + Vector3(0, 1, 300)
 	_ball.state.velocity = Vector3.ZERO
 	var ducked := 0
-	for i in 300:
+	for i in roundi(5.0 / _dt):
 		crew.mind(crew.cart_at + Vector3(0, 0, 30))
 		_step_stokers(crew, view, folk)
 		ducked += int(crew.state == Stokers.WATCH)
-	var _r4 := _t.check("they get down behind the cart", ducked > 200, "%d pictures" % ducked)
+	var _r4 := _t.check(_hz + "they get down behind the cart", ducked * _dt > 3.3, "%d pictures" % ducked)
 	_tell_stokers("stokers who duck")
 
 	# One of them is run into. It flies, rolls and gets up again.
@@ -447,11 +455,11 @@ func _check_stokers() -> void:
 	_ball.at = crew.folk[3].at + Vector3(5.5, 1.0, 0.9)
 	_ball.state.velocity = Vector3(-22, 0, 0)
 	var fell := false
-	for i in 300:
-		_ball.at += _ball.state.velocity * DT
+	for i in roundi(5.0 / _dt):
+		_ball.at += _ball.state.velocity * _dt
 		_step_stokers(crew, view, folk)
 		fell = fell or crew.folk[3].down > 0.0
-	var _r3 := _t.check("somebody is knocked over", fell)
+	var _r3 := _t.check(_hz + "somebody is knocked over", fell)
 	_tell_joints("stokers who are struck")
 	_tell_bends("stokers who are struck")
 	_tell_arms("stokers who are struck")
@@ -461,14 +469,14 @@ func _check_stokers() -> void:
 
 
 func _step_stokers(crew: Stokers, view: StokerView, folk: Array[Body], settled := true) -> void:
-	crew.step(DT)
-	view._process(DT)
+	crew.step(_dt)
+	view._process(_dt)
 	if T.plant_active("--plant-slippery"):
 		view.position.x += 0.05
 	for i in folk.size():
 		# Whoever lies on the ground rolls.
-		folk[i].skips = 20 if crew.folk[i].down > 0.0 else maxi(0, folk[i].skips - 1)
-		_spoil(folk[i], roundi(crew.clock / DT))
+		folk[i].skips = roundi(0.33 / _dt) if crew.folk[i].down > 0.0 else maxi(0, folk[i].skips - 1)
+		_spoil(folk[i], roundi(crew.clock / _dt))
 		_measure(folk[i], folk[i].skips == 0)
 		if settled:
 			_measure_stoker(folk[i], folk[i].skips == 0)
@@ -504,7 +512,7 @@ func _check_sweepers() -> void:
 	var frame: MeshInstance3D = view.find_children("Brush_Frame", "MeshInstance3D", true, false)[0]
 	for i in 3:
 		await process_frame
-	var _all := _t.eq("every sweeper is drawn", folk.size(), 3)
+	var _all := _t.eq(_hz + "every sweeper is drawn", folk.size(), 3)
 
 	var off := {"at": 0.0}
 	var _off := crew.stepped_off.connect(func() -> void: off.at = crew.clock)
@@ -513,29 +521,31 @@ func _check_sweepers() -> void:
 	var pictures := 0
 	var clock := 0.0
 	while off.at == 0.0 and clock < path.lap_s():
-		clock += DT
+		clock += _dt
 		_step_sweepers(crew, view, folk, clock)
 		pictures += 1
 		held += int(_hands_on(folk, frame) == 6)
 	_tell("sweepers at work")
-	var _r1 := _t.check("sweepers at work: both hands of all three are on the brush", pictures > 0 and held == pictures, "%d of %d pictures" % [held, pictures])
+	var _r1 := _t.check(_hz + "sweepers at work: both hands of all three are on the brush", pictures > 0 and held == pictures, "%d of %d pictures" % [held, pictures])
 	# Off with the brush, and back when the great ball has gone by.
 	_begin()
 	var least := 6
-	for i in 300:
-		clock += DT
+	for i in roundi(5.0 / _dt):
+		clock += _dt
 		_step_sweepers(crew, view, folk, clock)
 		least = mini(least, _hands_on(folk, frame))
 	_tell("sweepers who step off")
 	# They change from the bar to the rail one hand after the other.
-	var _r2 := _t.check("sweepers who step off: one hand of each is always on the brush", least >= 3, "%d of 6 hands at least" % least)
+	var _r2 := _t.check(_hz + "sweepers who step off: one hand of each is always on the brush", least >= 3, "%d of 6 hands at least" % least)
 	crew.queue_free()
 	await process_frame
 
 
 func _step_sweepers(crew: Sweepers, view: SweeperView, folk: Array[Body], clock: float) -> void:
-	crew.step(DT, clock)
-	view._process(DT)
+	crew.step(_dt, clock)
+	view._process(_dt)
+	if T.plant_active("--plant-slips"):
+		view.position.x += 0.05
 	for body in folk:
 		_measure(body, true)
 
