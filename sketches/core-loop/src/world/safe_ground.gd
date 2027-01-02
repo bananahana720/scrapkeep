@@ -121,7 +121,7 @@ static func _sound(graph, inside: Rect2, node: int, at: Vector2, by_rock: bool) 
 	return _leads_on_inside(graph, inside, node)
 
 
-static func _leads_on_inside(graph, inside: Rect2, from: int) -> bool:
+static func _leads_on_inside(graph: ParkGraph, inside: Rect2, from: int) -> bool:
 	var node := from
 	for hop in HOME_HOPS:
 		node = _nearer(graph, node, true)
@@ -133,7 +133,7 @@ static func _leads_on_inside(graph, inside: Rect2, from: int) -> bool:
 
 
 # The next node towards the landmark, -1 when none is nearer. Without `flights` only ground that a ball rolls over counts.
-static func _nearer(graph, node: int, flights: bool) -> int:
+static func _nearer(graph: ParkGraph, node: int, flights: bool) -> int:
 	var next := -1
 	var best: float = graph.d_land[node]
 	for e: int in range(graph.off[node], graph.off[node + 1]):

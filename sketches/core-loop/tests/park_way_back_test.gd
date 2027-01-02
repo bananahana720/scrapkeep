@@ -22,6 +22,7 @@ const Game := preload("res://src/game.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Secrets := preload("res://src/core/secrets.gd")
@@ -109,12 +110,14 @@ func _park(id: String) -> void:
 		await physics_frame
 	terrain.finish_scatter(1)
 	var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % id)
-	var good := range(graph.node_count()).filter(func(n: int) -> bool: return n < graph.SIDE * graph.SIDE and SafeGround.good(graph, terrain.map().play_rect, n))
+	var inside: Rect2 = terrain.map().play_rect
+	var good := range(graph.node_count()).filter(func(n: int) -> bool: return n < graph.SIDE * graph.SIDE and SafeGround.good(graph, inside, n))
 	_t.check("%s has places a ball can come back to" % id, good.size() > 100, str(good.size()))
 	_t.check("%s: planted, the park's own corner is none" % id, not SafeGround.good(graph, terrain.map().play_rect, 0))
 	if LEADS_OUT.has(id):
 		var at: Vector2 = LEADS_OUT[id]
-		_t.check("%s: ground whose road leads out of the park is none" % id, not SafeGround.good(graph, terrain.map().play_rect, graph.lattice_index(at.x, at.y)))
+		@warning_ignore("return_value_discarded")
+		_t.check("%s: ground whose road leads out of the park is none" % id, not SafeGround.good(graph, inside, ParkGraph.lattice_index(at.x, at.y)))
 	if LIPS.has(id):
 		_lip(id, terrain, graph)
 	var named := BackPlaces.of(id)
