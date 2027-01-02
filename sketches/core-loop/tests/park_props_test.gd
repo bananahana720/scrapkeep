@@ -4,7 +4,7 @@ extends SceneTree
 # has a vignette file (src/world/park/props/park_<park>.json) keeps its schema, names only kinds and variants its kit has,
 # has a kit of at least MIN_KINDS kinds with at least two variants each, expands to instances that pass every placement
 # rule (line_clear, route_lane, keepout, home_clear, play_rect, slope, seat), expands the same twice, and builds views that
-# carry a visibility range, cast no shadow but a hero's LOD0, and collide with nothing. Until a park has a file, the
+# carry a visibility range, cast no shadow but a hero's LOD0 and LOD1, and collide with nothing. Until a park has a file, the
 # fixture (tests/fixtures/park_props: a manifest over existing GLBs and four spots on park_dam) stands in for the whole
 # check, so the pass is never empty, and a park without a file is not counted. Planted controls that must fail: an
 # instance on a line, one inside a keepout, one beside a home, tier edges at the line and a kicker run-out.
@@ -196,6 +196,11 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 
 func _check_build(list: Array, kit: Dictionary) -> void:
 	ParkProps.release_shared()
+	# The fixture's big props are 2 m high, where only the nearest distances count: one stands here as large as a crane.
+	var big: Dictionary = list.filter(func(inst: Dictionary) -> bool: return inst["class"] == ParkProps.HERO)[0]
+	var crane := big.duplicate()
+	crane.merge({"pos": crane["pos"] + Vector3(40, 0, 0), "radius": 6.0, "height": 18.0}, true)
+	list = list + [crane]
 	var built := ParkProps.build_nodes(list, kit)
 	root.add_child(built)
 	var views := built.find_children("*", "GeometryInstance3D", true, false)
@@ -213,20 +218,19 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 		litter_views += 1 if litter else 0
 		if view.visibility_range_end <= 0.0:
 			bad_range.append(view.name)
-		var table: Array = ParkProps.HERO_RANGES if klass == ParkProps.HERO else ParkProps.PROP_RANGES
 		if lod < 0 or lod > 2:
 			bad_meta.append(view.name)
 			continue
 		if litter:
 			if lod != 1 or view.visibility_range_begin != 0.0 or view.visibility_range_end < ParkProps.LITTER_RANGE[1]:
 				bad_range.append(String(view.name) + " litter range")
-		elif view.visibility_range_begin != table[lod][0] or view.visibility_range_end != table[lod][1]:
-			bad_range.append(String(view.name) + " contract range")
-		if not litter and lod > 0 and (view.visibility_range_begin_margin <= 0.0 or view.visibility_range_begin + view.visibility_range_begin_margin != table[lod - 1][1] - view.visibility_range_begin_margin):
+		elif lod < 2 and absf(_past_its_size(view, list)) > 0.01:
+			bad_range.append("%s ends %.1f m past its size on the screen" % [view.name, _past_its_size(view, list)])
+		if not litter and lod > 0 and not _taken_over(view, views, lod):
 			bad_range.append(String(view.name) + " handover")
 		if view.visibility_range_fade_mode != GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF:
 			bad_range.append(String(view.name) + " fade")
-		var want_shadow := klass == ParkProps.HERO and lod == 0
+		var want_shadow := klass == ParkProps.HERO and lod < 2
 		if (view.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) != want_shadow:
 			bad_shadow.append(view.name)
 		if not view.is_in_group(ParkProps.GROUP) or not view.has_meta("dress_kind"):
@@ -242,8 +246,8 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 		var shown: Mesh = (view as MultiMeshInstance3D).multimesh.mesh if view is MultiMeshInstance3D else (view as MeshInstance3D).mesh
 		colourless.append_array(ParkProps.colour_errors(shown, String(view.name), view))
 	_t.eq("every built MultiMesh and hero mesh surface has ARRAY_COLOR and a vertex-colour material", colourless.slice(0, 3), [])
-	_t.eq("every view has a visibility range end and the contract's ranges", bad_range, [])
-	_t.eq("shadows are off but a hero's LOD0", bad_shadow, [])
+	_t.eq("every view ends by its size on the screen, and the next one takes over in the same stretch", bad_range, [])
+	_t.eq("only a hero casts a shadow, until its far version", bad_shadow, [])
 	_t.eq("every view is grouped and tagged", bad_meta, [])
 	_t.check("the fixture builds hero views (3 LODs each) and batched props", heroes > 0 and heroes % 3 == 0 and multis > 0, "%d hero, %d multimesh, %d litter" % [heroes, multis, litter_views])
 	_t.check("no collision objects under the props", built.find_children("*", "CollisionObject3D", true, false).is_empty() and built.find_children("*", "CollisionShape3D", true, false).is_empty())
@@ -292,9 +296,41 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 	var low := ParkProps.build_nodes(list, kit, true)
 	var low_litter := low.get_node_or_null("Litter")
 	var lod0 := low.find_children("*_L0", "MultiMeshInstance3D", true, false)
+	var low_members: Array = lod0[0].get_meta("dress_members") if not lod0.is_empty() else []
+	var want_low := ParkProps.changes_at(low_members, (lod0[0] as MultiMeshInstance3D).multimesh.custom_aabb.get_center(), 0, true)
 	_t.check("the lowest preset drops litter and halves prop LOD0 and LOD1", low_litter == null and not lod0.is_empty() \
-		and is_equal_approx((lod0[0] as GeometryInstance3D).visibility_range_end, ParkProps.PROP_RANGES[0][1] * ParkProps.LOW_RANGE_SCALE))
+		and is_equal_approx((lod0[0] as GeometryInstance3D).visibility_range_end, want_low))
 	low.free()
+
+
+# How many metres `view` goes on after the last of its props has become small: below zero a large one changes in plain view,
+# above zero triangles are drawn that nobody can see. All props of a holder take their far version together.
+func _past_its_size(view: GeometryInstance3D, list: Array) -> float:
+	var lod: int = view.get_meta("dress_lod")
+	var centre := view.position
+	var nearest: float = [10.0, 30.0][lod]
+	var members: Array = view.get_meta("dress_members", [])
+	if view is MultiMeshInstance3D:
+		centre = (view as MultiMeshInstance3D).multimesh.custom_aabb.get_center()
+		if lod == 1:
+			members = []
+			for other in view.get_parent().get_children():
+				members.append_array(other.get_meta("dress_members", []))
+	else:
+		members = list.filter(func(inst: Dictionary) -> bool: return inst["class"] == ParkProps.HERO and centre.is_equal_approx(inst["pos"]))
+		nearest = maxf(nearest, 3.0 * ParkProps.HERO_MARGIN_M if lod == 0 else 0.0)
+	var most := -INF
+	for inst: Dictionary in members:
+		var size := maxf(float(inst["radius"]) * 2.0, float(inst["height"]))
+		most = maxf(most, maxf(nearest, [3.4, 10.0][lod] * size) + centre.distance_to(inst["pos"]))
+	return view.visibility_range_end - most
+
+
+# Something of the same holder ends where this begins, and both fade over the same stretch.
+func _taken_over(view: GeometryInstance3D, views: Array, lod: int) -> bool:
+	var margin := view.visibility_range_begin_margin
+	return margin > 0.0 and views.any(func(other: GeometryInstance3D) -> bool:
+		return other.get_parent() == view.get_parent() and int(other.get_meta("dress_lod", -1)) == lod - 1 and is_equal_approx(other.visibility_range_end - 2.0 * margin, view.visibility_range_begin))
 
 
 const FLOORS := {ParkProps.HERO: [6000, 20000], ParkProps.PROP: [300, 3000]}

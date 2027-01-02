@@ -305,6 +305,7 @@ jobs:
             /scripts/motion-check.mjs
             /scripts/motion-known.json
             /scripts/motion-limits.json
+            /scripts/prop-stuff.test.mjs
             /scripts/stoker-models.test.mjs
             /scripts/lib/cli.mjs
             /scripts/lib/fs-walk.mjs
@@ -317,6 +318,8 @@ jobs:
             /sketches/core-loop/assets/registry.json
             /sketches/core-loop/assets/models/
             /sketches/core-loop/assets/cosmetics/
+            /sketches/core-loop/assets/shaders/park_prop.gdshader
+            /sketches/core-loop/tools/blender/park/props/kit.py
             /sketches/core-loop/src/presentation/spillway_scenery.gd
             /sketches/core-loop/src/presentation/dig_scenery.gd
             /sketches/core-loop/src/world/enemy_camp_bodies.gd
@@ -341,6 +344,9 @@ jobs:
 
       - name: The cart crew's models fit the code that moves them (budget 10s)
         run: node scripts/ci/check-budget.mjs --label stoker-models --budget 10 -- node --test scripts/stoker-models.test.mjs
+
+      - name: Every park prop names its material (budget 10s)
+        run: node scripts/ci/check-budget.mjs --label prop-stuff --budget 10 -- node --test scripts/prop-stuff.test.mjs
 
   node-tests:
     name: Node unit tests (${{ matrix.shard }}/2)

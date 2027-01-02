@@ -8,6 +8,8 @@ import { parseGlb } from "./model-check.mjs";
 
 const sketch = path.join(REPO_ROOT, "sketches", "core-loop");
 const skip = !existsSync(sketch);
+const elsewhere = process.env.MODELS_IN_OTHER_JOB;
+const noModels = elsewhere ? `no models in this checkout (MODELS_IN_OTHER_JOB=${elsewhere})` : skip;
 const KIT = "tools/blender/park/props/kit.py";
 const SHADER = "assets/shaders/park_prop.gdshader";
 const PROPS = "assets/models/park/props";
@@ -106,7 +108,7 @@ function guesses(text) {
   return found;
 }
 
-test("every face of every park prop names its material", { skip }, () => {
+test("every face of every park prop names its material", { skip: noModels }, () => {
   const table = kitTable(read(KIT));
   assert.ok(Object.keys(table.codes).length > 0, `no STUFFS in ${KIT}`);
   const files = walkFiles(path.join(sketch, PROPS));
