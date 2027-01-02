@@ -654,7 +654,8 @@ func follow_hulk(hulk: Dictionary) -> void:
 	# Combat owns the path that can still hit other enemies. Only the detached art rolls.
 	_hulk = hulk
 	# One that waited its turn has begun to fall. It turns over along its way over the ground.
-	var velocity := (hulk["vel"] as Vector3).slide(Vector3.UP)
+	var velocity: Vector3 = hulk["vel"]
+	velocity.y = 0.0
 	_death_direction = velocity.normalized()
 	_launch_height = clampf(velocity.length() * 0.11, 0.75, 3.2)
 	_launch_from = _holder.global_position
