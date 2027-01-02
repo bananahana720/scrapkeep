@@ -58,6 +58,9 @@ class Crew extends CharacterBody3D:
 	func pose_ticks() -> int:
 		return 1
 
+	func state_name() -> String:
+		return ""
+
 
 var _t := T.new("machine_timing_test")
 
