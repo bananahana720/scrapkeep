@@ -20,6 +20,7 @@ const MindHands := preload("res://src/boss/mind_hands.gd")
 const MindBells := preload("res://src/boss/mind_bells.gd")
 const BigBlow := preload("res://src/boss/big_blow.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const NextBlow := preload("res://src/boss/next_blow.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
@@ -1111,7 +1112,8 @@ func _dress_mark(h: Hazard, family: String) -> void:
 
 # For the mark at the edge of the picture (edge_markers.gd).
 func coming_blow() -> Dictionary:
-	return NextBlow.on(active_hazards(), _ball(), ctx.player.planar_velocity())
+	var ball: PlayerBall = ctx.player
+	return NextBlow.on(active_hazards(), _ball(), ball.planar_velocity())
 
 
 func _step_attacks() -> void:

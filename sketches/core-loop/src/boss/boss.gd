@@ -2521,7 +2521,8 @@ func active_hazards() -> Array:
 
 # For the mark at the edge of the picture (edge_markers.gd).
 func coming_blow() -> Dictionary:
-	return NextBlow.on(active_hazards(), ctx.player.shown_position(), ctx.player.planar_velocity())
+	var ball: PlayerBall = ctx.player
+	return NextBlow.on(active_hazards(), ball.shown_position(), ball.planar_velocity())
 
 
 func _step_hazards(delta: float, ball: Vector3) -> void:

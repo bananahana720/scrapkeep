@@ -17,6 +17,8 @@ extends "res://tests/boss_big_blow_test.gd"
 # Evidence limit: as in boss_big_blow_test, each boss is stepped by hand, 30 times a second. While the marks are timed no
 # blow may land, or the boss would take the next ones back. Told is what coming_blow() says, not the picture.
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument")
+
 # The rule's own number, not read from the game.
 const AWAY_LEAST_S := 0.85
 const KINDS := {1: ["crane"], 2: ["ring"], 3: ["bank", "charge"], 4: ["rush"]}
