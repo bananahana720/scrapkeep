@@ -1,6 +1,6 @@
 @warning_ignore_start("return_value_discarded")
 extends SceneTree
-# guards: src/core/machine_shadow.gd stand_in turn _dress _cast _join
+# guards: src/core/machine_shadow.gd stand_in turn
 # guards: src/presentation/machine_body.gd stand stock
 # guards: src/combat/enemy.gd apply_shadow_lod
 # guards: src/combat/off_shift.gd _settle_in _cast
@@ -11,7 +11,6 @@ extends SceneTree
 # PLANT --plant-bodiless -> [prop_crew: one body casts for the skin]
 # PLANT --plant-cast -> [prop_crew: the skin does not cast]
 # PLANT --plant-drawn -> [prop_crew: no second drawn part]
-# PLANT --plant-dark -> [prop_crew: casts from the first picture on]
 # PLANT --plant-small -> [prop_crew: the shadow is as large as the skin]
 # PLANT --plant-bones -> [prop_crew: each bone carries as much of the shadow]
 # PLANT --plant-whole -> [prop_crew: the shadow is cheap from afar]
@@ -75,13 +74,7 @@ func _run() -> void:
 
 func _look(kind: String, machine: MachineBody, enemy: Enemy, yard: Node3D) -> void:
 	var skin := machine.skin
-	var shape: MachineShadow.Shape = MachineBody.stock(kind).shadow
-	if kind == PLANTED and T.plant_active("--plant-dark"):
-		skin.cast_shadow = OFF
-	t.check("%s: casts from the first picture on" % kind, MachineShadow.shades(skin) and (skin.cast_shadow != OFF) != _bodies(skin)[0].get_base().is_valid())
-	while shape.mesh() == null or not _bodies(skin)[0].get_base().is_valid():
-		await process_frame
-	var mesh := shape.mesh()
+	var mesh: ArrayMesh = MachineBody.stock(kind).shadow
 	_plant(kind, skin, mesh)
 	var bodies := _bodies(skin)
 	var one := t.check("%s: one body casts for the skin" % kind, bodies.size() == 1 and (bodies[0] as VisualInstance3D).get_base() == mesh.get_rid() and (bodies[0] as Node3D).is_visible_in_tree(), "%d bodies" % bodies.size())
@@ -170,7 +163,7 @@ func _planted_mesh(kind: String, mesh: ArrayMesh) -> ArrayMesh:
 		return out
 	var steps := ImporterMesh.new()
 	steps.add_surface(Mesh.PRIMITIVE_TRIANGLES, made)
-	steps.generate_lods(MachineShadow.SPLIT_DEG, 0.0, [])
+	steps.generate_lods(60.0, 0.0, [])
 	return steps.get_mesh()
 
 

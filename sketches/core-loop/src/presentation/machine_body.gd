@@ -15,6 +15,7 @@ const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
+const SHADOW := "_shadow.res"
 const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
@@ -438,7 +439,7 @@ static func stock(kind_name: String) -> Dictionary:
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
-	row["shadow"] = MachineShadow.Shape.new((built_scene.find_child("Machine*", true, false) as MeshInstance3D).mesh)
+	row["shadow"] = load(DIR + kind_name + SHADOW)
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
 	if parts_file != null:
