@@ -59,7 +59,6 @@ RECORD = SKETCH / "src" / "core" / "ambient_kinds.gd"
 MODEL_ROOT = SKETCH / "assets" / "models" / "ambient"
 SLOT = "critter"
 ROUGH = 0.7
-GLOBAL_TRIS = (800, 6000)
 HEIGHT_TOL = 0.15
 FPS = kfr.FPS
 CLIPS = ("idle", "move", "react")
@@ -155,6 +154,9 @@ def _m(loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
 
 class Critter:
     def __init__(self, kind_id, detail=1):
+        self.worn = False
+        # What the body does when no clip plays: {bone: pose}. Empty: the pose the skin was bound in.
+        self.stand = {}
         self.k = read_constants()
         self.row = read_kind(kind_id)
         self.id = kind_id
@@ -437,6 +439,28 @@ class Critter:
         self.rig_ = kfr.Rig(self.root, self.id + "_rig", bones)
         self.rig_._attach(mesh)
 
+    def wear(self, path, bones):
+        """Instead of pieces: a finished skin from a file, with its pictures and with a share of every bone at each corner.
+        The groups in the file carry the names of `bones`. tests/ambient_palette_test.gd reads the law off the picture."""
+        bpy.ops.import_scene.gltf(filepath=str(path))
+        came = list(bpy.context.selected_objects)
+        mesh = next(o for o in came if o.type == "MESH" and o.vertex_groups)
+        mesh.parent = self.root
+        mesh.matrix_world = Matrix.Identity(4)
+        mesh.modifiers.clear()
+        for o in came:
+            if o is not mesh:
+                bpy.data.objects.remove(o)
+        for action in list(bpy.data.actions):
+            bpy.data.actions.remove(action)
+        mesh.name = mesh.data.name = self.id
+        mesh.data.materials[0].name = SLOT
+        assert {g.name for g in mesh.vertex_groups} <= {b[0] for b in bones}, [g.name for g in mesh.vertex_groups]
+        self.mesh = mesh
+        self.worn = True
+        self.rig_ = kfr.Rig(self.root, self.id + "_rig", bones)
+        self.rig_._attach(mesh)
+
     def _closed(self, seconds, tracks):
         out = {}
         for bone, keys in tracks.items():
@@ -476,6 +500,8 @@ class Critter:
 
     def check_life(self):
         """The life law on the built mesh: vertex colours are record colours, band or accent; neutrals <= 30% of verts."""
+        if self.worn:
+            return 0.0
         attr = self.mesh.data.color_attributes["Color"]
         counts = {}
         total = 0
@@ -496,6 +522,8 @@ class Critter:
     def export(self, path):
         rig = self.rig_
         rig.stop()
+        for bone, values in self.stand.items():
+            rig.pose(bone, **values)
         scene = bpy.context.scene
         scene.render.fps = FPS
         scene.frame_start, scene.frame_end = 1, kfr.frame(max(self.clips.values()))
@@ -511,7 +539,7 @@ class Critter:
             bpy.ops.export_scene.gltf(filepath=packed, export_format="GLB", use_selection=True,
                 export_animations=True, export_animation_mode="ACTIONS", export_anim_slide_to_zero=True,
                 export_frame_range=False, export_force_sampling=True, export_def_bones=False,
-                export_skins=True, export_yup=True, export_materials="EXPORT",
+                export_skins=True, export_rest_position_armature=not self.stand, export_yup=True, export_materials="EXPORT",
                 export_vertex_color="ACTIVE", export_extras=False, export_cameras=False, export_lights=False)
             common.canonical_indices(packed, vertices=True)
             data = open(packed, "rb").read()
@@ -530,7 +558,7 @@ class Critter:
         }
         lo, hi = self.row["tris"]
         assert lo <= stats["tris"] <= hi, ("tris outside the row band", stats, self.row["tris"])
-        assert GLOBAL_TRIS[0] <= stats["tris"] <= GLOBAL_TRIS[1], ("tris outside the ambient class", stats)
+        assert self.k["tris"][0] <= stats["tris"] <= self.k["tris"][1], ("tris outside the ambient class", stats)
         assert stats["draws"] == 1 and stats["materials"] == 1, stats
         assert stats["clips"] == sorted(CLIPS), stats
         assert all("JOINTS_0" in p["attributes"] for p in prims), "skinned"

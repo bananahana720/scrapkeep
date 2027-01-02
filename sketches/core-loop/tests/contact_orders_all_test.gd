@@ -214,7 +214,7 @@ func _label(value) -> String:
 	return "freed"
 
 
-# A machine used as a key goes by its name in the set: its number and address are new in every game.
+# A machine used as a key, or known by its number as in run._wound_by, goes by its name in the set: its number and address are new in every game.
 func _key(key: Variant) -> Variant:
 	if typeof(key) == TYPE_INT:
 		return _tags.get(key, key)
@@ -223,6 +223,8 @@ func _key(key: Variant) -> Variant:
 
 func _plain(value):
 	match typeof(value):
+		TYPE_INT:
+			return _tags.get(value, value)
 		TYPE_FLOAT:
 			return snappedf(value, 0.0001)
 		TYPE_VECTOR3:

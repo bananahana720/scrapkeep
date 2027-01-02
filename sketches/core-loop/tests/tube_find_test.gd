@@ -35,7 +35,8 @@ const GEM_HALF := 0.35
 const LANES := 19
 const CLIMB_SPEEDS := [20.0, 24.0, 28.0, 32.0, 36.0, 40.0]
 const FIRST_PLACE := 30.0
-# A climb never gets slower than this, and a ball that comes in slow keeps this share of its speed.
+# A climb never gets slower than this, and a ball that comes in slow keeps this share of its speed at the mouth. The 80 m
+# of ground before the tube give slow balls speed and take it from fast ones, so what each started with says little.
 const ROLLS_ON := 20.0
 const KEEPS := 0.8
 
@@ -53,6 +54,7 @@ class Rider extends Node:
 	var seen_first := false
 	var takes := 0
 	var slowest := INF
+	var came := 0.0
 
 	func _process(delta: float) -> void:
 		var at := ball.shown_position()
@@ -82,6 +84,8 @@ class Rider extends Node:
 			takes += 1
 			seen_first = seen_s > 0.0
 		if s > 0.0 and s < tube.course.total:
+			if slowest == INF:
+				came = ball.state.velocity.length()
 			slowest = minf(slowest, ball.state.velocity.length())
 
 	func _framed() -> bool:
@@ -133,7 +137,7 @@ func _run() -> void:
 	for speed: float in CLIMB_SPEEDS:
 		var rides := await _ride(tube, range(LANES).map(func(k: int) -> Array: return [k - 9.0, speed]), true)
 		climbs.append_array(rides)
-		slowed.append_array(rides.filter(func(r): return r.slowest <= minf(ROLLS_ON, speed * KEEPS)))
+		slowed.append_array(rides.filter(func(r): return r.slowest <= minf(ROLLS_ON, r.came * KEEPS)))
 	var took := climbs.filter(func(r): return r.takes > 0)
 	t.check("half the balls that only hold two keys reach it", took.size() * 2 >= climbs.size(), "%d of %d" % [took.size(), climbs.size()])
 	t.check("they see it first", took.all(func(r): return r.seen_first and r.seen_s >= SEEN_S), str(climbs.map(_line)))
@@ -211,4 +215,4 @@ func _ride(tube: WaterTube, starts: Array, climbs: bool, helped := true) -> Arra
 
 
 func _line(r: Rider) -> String:
-	return "seen %.3f s (%.2f drawn, %.2f bare), taken %d, slowest %.0f" % [r.seen_s, r.drawn_s, r.bare_s, r.takes, r.slowest]
+	return "seen %.3f s (%.2f drawn, %.2f bare), taken %d, slowest %.2f, came in with %.1f" % [r.seen_s, r.drawn_s, r.bare_s, r.takes, r.slowest, r.came]

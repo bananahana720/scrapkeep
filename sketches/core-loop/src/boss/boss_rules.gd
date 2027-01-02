@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const QUIET_HITS := preload("res://src/core/hit_marks.gd").QUIET
 
 const POSTURE := {"curve": 2.0, "ram_shatters": false, "mult_max": 1.5}
@@ -47,7 +48,7 @@ const OPEN_PLATING := 0.01
 const SCOOTER_LANDING := 3.5
 const ABOVE := 1.2
 
-const CRANE_PERIOD := 3.4
+const CRANE_PERIOD := 2.7
 const CRANE_WARN := 1.4
 # From the moment one lane is clear until the other bar strikes.
 const CRANE_BREATH := 1.5
@@ -65,7 +66,7 @@ const SPILL_PILES := 6
 const SPILL_AHEAD := 9.0
 const SPILL_SIDE := 4.5
 # With no sweep to answer for this long he shakes a hanging load loose and sweeps with the free crane.
-const SHAKE_AFTER := 6.0
+const SHAKE_AFTER := 3.5
 const SHAKE_TELL := 1.0
 const CIRCLE_SPEED := 4.0
 const CIRCLE_RADIUS := 16.0
@@ -73,7 +74,7 @@ const CIRCLE_RADIUS := 16.0
 const FURNACE_CLOSE_BAND := Vector2(5.5, 16.0)
 const SLAG_WARN := 2.5
 const SLAG_LIVE := 3.0
-const SLAG_GAP := 1.5
+const SLAG_GAP := 0.5
 const SLAG_REACH := 1.8
 const SLAG_BOUNCE_UP := 14.0
 const SLAG_BOUNCE_OUT := 10.0
@@ -129,6 +130,8 @@ const RUSH_SEEK := 24.0
 const RUSH_PAST := 6.0
 const RUSH_REACH := 3.4
 const RUSH_HALF_WIDTH := 2.5
+# Over the scooter's deck by a ball. A ball whose middle is higher has jumped it, though its rider is drawn taller.
+const RUSH_HIGH := 3.0
 const RUSH_MIN_LANE := 14.0
 const RUSH_END_R := 56.0
 const RUSH_RETURN := 5.0
@@ -139,5 +142,8 @@ const BREAK_PICKUPS := 16
 const BREAK_RADIUS := 10.0
 
 
-static func aim_of(warn: float) -> float:
-	return clampf(warn - FAST_SEES, 0.0, AIM_SECONDS)
+# How long he aims at the head of a warning. The big blow's extra second is all aim, and what is left after it is
+# never shorter than after an ordinary one.
+static func aim_of(warn: float, big := false) -> float:
+	var longer := BigBlow.longer(big)
+	return clampf(warn - longer - FAST_SEES, 0.0, AIM_SECONDS) + longer
