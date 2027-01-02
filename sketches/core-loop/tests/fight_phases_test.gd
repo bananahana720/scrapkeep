@@ -110,7 +110,7 @@ func _run() -> void:
 				and absf(cued_drawn - cue_at - FightPhases.CUE_LEAD) <= DT * 2.0, "cue %.2f draw %.2f" % [cue_at, cued_drawn])
 		if T.plant_active("--plant-short-brindle-tell"):
 			cued_warn = 0.6
-		_t.check("phase %d: Brindle marks a follow-up for at least 0.9 seconds" % p, cued_warn >= 0.9, str(cued_warn))
+		_t.check("phase %d: Brindle marks a follow-up for at least a second" % p, cued_warn >= 1.0, str(cued_warn))
 	ChallengeDials.set_overrides({"brindle.follow_ups_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	boss.jump_to_phase(2)
 	var quiet := 0

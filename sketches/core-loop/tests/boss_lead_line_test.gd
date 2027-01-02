@@ -285,7 +285,7 @@ func _judge(v: Dictionary, shares: Dictionary, tells: Array, moved: int, outside
 			"%d of %d hit with lead_plant none (the check must fall under %d%%)" % [roundi(shares["straight_none"] * TRIALS), TRIALS, roundi(STRAIGHT_SHARE * 100)])
 		_report(name + " with a full lead for a turning ball hits it (plant)", shares["arc_full"] > 0.0,
 			"%d of %d hit with lead_plant full (the turning check must fail)" % [roundi(shares["arc_full"] * TRIALS), TRIALS])
-	elif tell <= PackPressure.LEAD_TELL_NONE + 0.0001:
+	elif tell <= PackPressure.LEAD_TELL_NONE + 0.0001 or v.get("cued", false):
 		_report(name + " lays every mark on the ball (no lead on a cued tell)", unled == TRIALS,
 			"%d of %d straight-line marks drawn on the ball; %d of %d hit" % [unled, TRIALS, roundi(shares["straight"] * TRIALS), TRIALS])
 	else:
@@ -700,7 +700,7 @@ func _brindle() -> void:
 	for v in [
 		{"name": "Brindle's charge", "lane": true, "hold": boss.CHARGE_REST, "led": true, "swerves": BOSS_SWERVES,
 			"tell": ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN) - Rules.aim_of(Rules.CHARGE_WARN)},
-		{"name": "Brindle's hook turn", "lane": true, "hold": boss.CHARGE_HOOK, "led": true, "swerves": BOSS_SWERVES, "tell": maxf(0.9, FightPhases.CUED_WARN)},
+		{"name": "Brindle's hook turn", "lane": true, "hold": boss.CHARGE_HOOK, "led": true, "swerves": BOSS_SWERVES, "tell": maxf(Rules.CUED_WARN, FightPhases.CUED_WARN)},
 	]:
 		var tell: float = v["tell"]
 		_cases(v, func(case: String, line: Dictionary) -> Dictionary: return _brindle_trial(boss, v, case, line),

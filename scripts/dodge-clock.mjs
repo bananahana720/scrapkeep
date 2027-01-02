@@ -11,6 +11,7 @@ const GLAZE = "src/combat/glaze_phrase.gd";
 const BOSS = "src/boss/boss_rules.gd";
 const MIND = "src/boss/mind_attacks.gd";
 const WAKING = "src/boss/waking_floors.gd";
+const DIALS = "src/core/challenge_dials.gd";
 const NEUTRAL = "src/world/neutral_works.gd";
 
 // quirk: `warn` is the time from the last aim to the blow, `out` the metres from the worst spot to the edge, `reach` how high it hurts.
@@ -31,6 +32,10 @@ const pace = (warn, share, reach) => ({
   reach,
   shown: "the arrow",
 });
+// quirk: Brindle's empty mark slides after the ball for the head of its warning (boss_rules.gd aim_of). What is left counts.
+const aimed = (m, warn) =>
+  warn - Math.min(Math.max(warn - m("FAST_SEES", BOSS), 0), m("AIM_SECONDS", BOSS));
+const half = ([from, to]) => (to - from) / 2;
 const other = (answer, shown) => ({ answer, shown });
 
 // quirk: the same keys as BALL_HARM, `file function`, and one row for each attack that strikes there. `m` reads a constant of that file, or of another one. `lead` is how much a pack leader of that kind grows its marks, `body` how near its middle a ball can come.
@@ -206,21 +211,33 @@ export const DODGES = {
   "src/combat/toller.gd _live": ({ m }) => ({
     toll: jump(m("WARN"), m("WAVE_REACH"), "a front that runs over the ground"),
   }),
-  "src/combat/rogue.gd _land": ({ m }) => ({
-    // quirk: its wind-up is counted in beats: three quarters of four beats at 110 a minute or faster.
-    "widest ring": roll(1.6, 9 * m("SCALE_MAX"), 3.5),
-  }),
+  "src/combat/rogue.gd _land": ({ m, all }) => {
+    // quirk: counted in beats: three quarters of the wind-up in its second phase, then the strike, at its own beat.
+    const [wind, strike, radius] = all("whip");
+    const beat = 60 / Math.max(...all("bpm"));
+    return {
+      "widest ring": roll(
+        (wind * m("PHASE_TWO_WIND") + strike) * beat,
+        radius * m("SCALE_MAX"),
+        3.5,
+      ),
+    };
+  },
   "src/combat/warden.gd _step_slag": ({ m }) => ({
     slag: roll(m("SLAG_WARN"), m("SLAG_WIDTH") / 2, 3.5),
   }),
-  "src/combat/warden.gd _step_counter": ({ m, body }) => ({
-    counter: roll(m("COUNTER_WARN"), m("CORE_RADIUS") - body(m("RADIUS"), null), 3.5),
-    "counter, widest": roll(
-      m("COUNTER_WARN") + m("COUNTER_WARN_PER_M") * 3.5,
-      m("CORE_RADIUS") + 3.5 - body(m("RADIUS"), null),
-      3.5,
-    ),
-  }),
+  "src/combat/warden.gd _step_counter": ({ m, body, all }) => {
+    const warn = Math.min(...all("warden.counter_telegraph_by_stage", DIALS));
+    const grows = m("COUNTER_GROWS_M") * 2 + Math.max(...all("COUNTER_BONUS_M"));
+    return {
+      counter: roll(warn, m("CORE_RADIUS") - body(m("RADIUS"), null), 3.5),
+      "counter, widest": roll(
+        warn + m("COUNTER_WARN_PER_M") * grows,
+        m("CORE_RADIUS") + grows - body(m("RADIUS"), null),
+        3.5,
+      ),
+    };
+  },
   "src/combat/warden.gd _pulse": ({ m, body }) => ({
     pulse: roll(m("PULSE_TELEGRAPH"), m("CORE_RADIUS") - body(m("RADIUS"), null), 3.5),
   }),
@@ -270,20 +287,29 @@ export const DODGES = {
       2.5,
     ),
   }),
-  "src/boss/boss.gd _step_crane": ({ m }) => ({
-    crane: roll(m("CRANE_WARN", BOSS), 8.5, m("CRANE_REACH", BOSS)),
+  "src/boss/boss.gd _step_crane": ({ m, all }) => ({
+    // quirk: the ball is in the middle of what the boom sweeps, and the boom starts at one end of it.
+    crane: roll(
+      aimed(m, m("CRANE_WARN", BOSS)) + m("CRANE_SWEEP", BOSS) / 2,
+      half(all("CRANE_BAND", BOSS)),
+      m("CRANE_REACH", BOSS),
+    ),
   }),
   "src/boss/boss.gd _crate_hit": ({ m }) => ({
-    crate: roll(m("WARN", "src/boss/crate_toss.gd"), m("RADIUS", "src/boss/crate_toss.gd"), 3.4),
+    crate: roll(
+      aimed(m, m("WARN", "src/boss/crate_toss.gd")),
+      m("RADIUS", "src/boss/crate_toss.gd"),
+      3.4,
+    ),
   }),
-  "src/boss/boss.gd _slag_hit": ({ m }) => ({
-    slag: roll(m("CUED_WARN", BOSS), 5.25, m("SLAG_REACH", BOSS)),
+  "src/boss/boss.gd _slag_hit": ({ m, all }) => ({
+    slag: roll(m("CUED_WARN", BOSS), half(all("FURNACE_CLOSE_BAND", BOSS)), m("SLAG_REACH", BOSS)),
   }),
-  "src/boss/boss.gd _charge_hit": ({ m }) => ({
-    charge: roll(m("CUED_WARN", BOSS), 5.5, 3.5),
+  "src/boss/boss.gd _charge_hit": ({ m, all }) => ({
+    charge: roll(m("CUED_WARN", BOSS), all("HULL", "src/boss/requisition.gd")[0] / 2 + 1, 3.5),
   }),
   "src/boss/boss.gd _step_rush": ({ m }) => ({
-    rush: roll(m("RUSH_WARN", BOSS), m("RUSH_HALF_WIDTH", BOSS), m("RUSH_REACH", BOSS)),
+    rush: roll(aimed(m, m("RUSH_WARN", BOSS)), m("RUSH_HALF_WIDTH", BOSS), m("RUSH_REACH", BOSS)),
   }),
   "src/boss/waking.gd _catch": ({ m }) => ({
     bite: roll(m("BITE_WARN", WAKING), m("BITE_REACH", WAKING), 3.5),
@@ -296,7 +322,7 @@ export const DODGES = {
   }),
   "src/boss/mind.gd _step_attacks": ({ m }) => ({
     // quirk: later phases warn shorter, down to this floor.
-    lane: roll(m("WARN_FLOOR", MIND), 3, 3.5),
+    lane: roll(m("WARN_FLOOR", MIND), m("HAND_HALF", MIND), 3.5),
     rush: roll(m("WARN_FLOOR", MIND), m("RUSH_HALF_BAND", MIND), 3.5),
     plate: roll(m("WARN_FLOOR", MIND), m("PLATE_HALF_BAND", MIND), 3.5),
     "loose hand": roll(m("LOOSE_WARN"), m("SLAP_HALF", MIND), 3.5),
@@ -359,7 +385,8 @@ export const DODGES = {
 // quirk: what an elite adds to its machine. A ring that leans lies to one side of the ball and leaves the short way out open.
 function tricksOf(text, size, perSize) {
   const out = {};
-  for (const [, name, body] of text.matchAll(/^\t"(\w+)": \{"name":([\s\S]*?)\},?$/gm)) {
+  for (const [, name, body] of text.matchAll(/^\t"(\w+)": \{([\s\S]*?)\},?$/gm)) {
+    if (!body.includes('"warn_seconds"')) continue;
     const of = (field) => Number(new RegExp(`"${field}": ([\\d.]+)`).exec(body)?.[1] ?? NaN);
     const radius = of("radius") * (1 - (of("lean") || of("aside") || 0));
     out[name] = roll(
@@ -368,7 +395,24 @@ function tricksOf(text, size, perSize) {
       of("reach"),
     );
   }
+  // quirk: a trick that this does not know how to read is no proof.
+  if (Object.keys(out).length !== [...text.matchAll(/"warn_seconds":/g)].length)
+    out["a trick"] = roll(NaN, NaN, NaN);
   return out;
+}
+
+// quirk: every number that stands in the value of a constant or a row: a Vector, a list, or a table.
+function numbersOf(text, name) {
+  const key = name.replaceAll(".", "\\.");
+  const found = text.matchAll(
+    new RegExp(`^(?:const ${key}\\b[^=]*=|\\s*"${key}":|.*[{,]\\s*"${key}":)\\s*(.*)$`, "gm"),
+  );
+  return [...found].flatMap(([, value]) => {
+    const own = /^[\w ]*[([{]/.test(value)
+      ? /^[\w ]*([([{].*?[)\]}])/.exec(value)?.[1].replace(/"\w+":/g, "")
+      : /^-?[\d.]+/.exec(value)?.[0];
+    return [...(own ?? "").matchAll(/-?\d+(?:\.\d+)?/g)].map(Number);
+  });
 }
 
 // quirk: the metres to the nearest edge from the worst spot in a wedge that points at the ball, no nearer its tip than `nearest`.
@@ -454,18 +498,20 @@ export function dodges(read, secondsOf, harm, rows = DODGES) {
     }
     const file = key.split(" ")[0];
     const m = (name, from = file) => secondsOf(read(from), name);
+    const all = (name, from = file) => numbersOf(read(from), name);
+    // quirk: a kind that is named here has its own size. The rest share one.
     const size = (kind) =>
       kind === null
         ? 1
         : Number(
             new RegExp(`"${kind}": \\{.*"lead_size": ([\\d.]+)`).exec(read(ROSTER))?.[1] ??
-              m("LEAD_SIZE", MUSTER),
+              (kind === undefined ? m("LEAD_SIZE", MUSTER) : NaN),
           );
     const growth = m("MARK_GROWTH", "src/combat/enemy.gd");
     const lead = (kind) => 1 + (size(kind) - 1) * growth;
     const body = (radius, kind) => radius * size(kind) + 1;
     const tricks = (grows, perSize) => tricksOf(read(AFFIXES), grows("plated_brute"), perSize);
-    for (const [name, row] of Object.entries(attacks({ m, lead, body, tricks }))) {
+    for (const [name, row] of Object.entries(attacks({ m, all, lead, body, tricks }))) {
       const times = row.warn === undefined ? null : clock(ball, row);
       list.push({ key, name, ...row, times });
       if (!row.answer || (row.answer !== "roll" && !row.shown))
