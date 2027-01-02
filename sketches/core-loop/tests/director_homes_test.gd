@@ -90,12 +90,13 @@ func _physics_process(_delta: float) -> bool:
 		if _ticks < 3:
 			d._timer = 0.0
 			return false
-		_check("unavailable elite retains its arrival slot", d.arrivals.is_empty() and d.packs.is_empty()
-			and d._arrivals_made == _held.arrivals_made and d._pack_seq == _held.pack_seq
-			and d._last_pack_id == _held.last_pack_id and d._last_was_elite == _held.last_was_elite
-			and d._next_pack == d.elite,
+		_check("while nobody of the elite may come another group does, and the elite stays owed", not d.arrivals.is_empty()
+			and d.packs.size() == 1 and d.packs[0].id != "elite" and d._arrivals_made == _held.arrivals_made + 1
+			and not d._last_was_elite and d._elite_owed,
 			"queued=%d packs=%d arrivals_made=%d seq=%d next=%s" % [d.arrivals.size(), d.packs.size(), d._arrivals_made, d._pack_seq, d._next_pack])
 		d._stopped_kinds.clear()
+		d.arrivals.clear()
+		d.packs.clear()
 		_ball = _game.ctx.terrain.map().beacon
 		_place_ball()
 		d._rng.seed = 913
@@ -108,11 +109,11 @@ func _physics_process(_delta: float) -> bool:
 		for arrival in d.arrivals:
 			queued_kinds.append(Director.KIND_NAMES[arrival.kind])
 			_check_corridor(arrival.at)
-		_check("retained elite schedules on corridor-safe ring fallback",
+		_check("owed elite schedules on corridor-safe ring fallback",
 			queued_kinds == ["plated_brute", "hooker", "boom_tender"] and d.packs.size() == 1
-			and d.packs[0].id == "elite" and d._arrivals_made == _held.arrivals_made + 1
-			and d._pack_seq == _held.pack_seq + 1 and d._next_pack.is_empty()
-			and d._last_was_elite and d._last_pack_id == _held.last_pack_id, str(queued_kinds))
+			and d.packs[0].id == "elite" and d._arrivals_made == _held.arrivals_made + 2
+			and d._pack_seq == _held.pack_seq + 2 and d._next_pack.is_empty()
+			and d._last_was_elite and not d._elite_owed, str(queued_kinds))
 		_game.flow.enter_stage(1, Vector3.ZERO, false)
 		d = _game.world.director
 		d.stage_time = 90.0
