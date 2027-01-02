@@ -1,4 +1,7 @@
 # smoke: solo fixed-fps=60 timeout=360s
+# guards: src/core/park_first.gd leading
+# guards: src/world/park_lead.gd leading
+# guards: src/core/flow.gd goal_stop
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
