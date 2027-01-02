@@ -243,11 +243,7 @@ func danger_due() -> bool:
 
 # Nothing gives way to a warning that had all its words in this world.
 func _may_say_in_fight(moment: String) -> bool:
-	return moment in _fight_words and not director.used_up(moment, _world_no())
-
-
-func _world_no() -> int:
-	return _game.ctx.stages.world_of(_run().stage)
+	return moment in _fight_words and not director.used_up(moment, _world())
 
 
 # For whoever plays a sound without words: false while somebody speaks or one has just been heard.
@@ -358,7 +354,7 @@ func _air_and_voices() -> Dictionary:
 func _scene() -> Dictionary:
 	@warning_ignore("unsafe_method_access")
 	var free_ride: bool = _leaving and _drawer.open_on_the_way()
-	var world := _world_no()
+	var world := _world()
 	var pilot := _pilot()
 	var place := _place()
 	return _air_and_voices().merged({
