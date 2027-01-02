@@ -131,7 +131,7 @@ const TRIM_DB := {
 	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_keg": -11.5, "warn_stay": -9.5, "warn_pour": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
 	"warn_cut": -11.7, "warn_winch": -12.9, "warn_dive": -7.2,
 	"warn_tether": -6.8, "warn_flap": -12.6, "warn_reel": -7.4, "warn_leaf": -9.5, "warn_lunge": -13.3,
-	"warn_jaw": -6.9, "warn_disc": -8.5, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.1, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
+	"warn_jaw": -6.9, "warn_disc": -8.5, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.5, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
 	"flank_call": -6.0, "boil_rumble": -10.4,
 	"breach_crack": -4.0,
 	"sable_arpeggio": -3.0, "rivet_hihat_roll": -3.0, "kest_low_thump": -2.0, "tarn_latch_tear": -3.0, "tally_balance_due": -3.0, "cannon_recall": -3.0, "patch_splice_snap": -3.0,
