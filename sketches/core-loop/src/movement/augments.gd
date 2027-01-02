@@ -195,8 +195,8 @@ static func apply(kit, state, tuning, intent, aim: Basis, body_state, keys: Vari
 		return
 	_sprint(kit, state, tuning, intent, aim, body_state, step)
 	var aside: Sidestep = kit.aside
-	var steps: bool = kit.call("on", SIDESTEP)
-	if steps and aside.apply(not kit.hooked, state, intent, aim if keys == null else keys, body_state, step):
+	var enabled: Dictionary = kit.enabled
+	if enabled.get(SIDESTEP, false) and aside.apply(not kit.hooked, state, intent, aim if keys == null else keys, body_state, step):
 		var facts: Array = kit.facts
 		facts.append(["dashed", [aside.way]])
 	_vault(kit, state, tuning, aim, body_state)
