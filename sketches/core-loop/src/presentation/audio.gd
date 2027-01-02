@@ -5651,7 +5651,7 @@ func _on_player_hit(amount: float, source: String) -> void:
 			elif not goes_on and not shed:
 				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
-	var bad := DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT  # gone-name-ok
+	var bad := DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT
 	# A harm that lasts is one hurt, not one with every tick.
 	if bad or not goes_on:
 		hurt_dull.start(bad, _low_health_now() and music_dsp.closes_when_low())

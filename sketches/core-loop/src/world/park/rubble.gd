@@ -5,15 +5,13 @@ extends Node3D
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
-const DetailChain := preload("res://src/core/detail_chain.gd")
 const KIT := "res://assets/models/rubble/%s.glb"
-# The same models one metre long and with their steps of detail, made by tools/bake_detail.gd.
-const CHAINED := "res://assets/models/rubble/levels/%s.res"
 const PAINT := "res://assets/park/rubble.gdshader"
 const STEP_M := 0.0256
 const DEEP_M := 300.0
-# The baked files are cut this way too. No batch may be larger than DetailChain.BATCH_M.
 const CHUNK_M := 80.0
+# Stones seen from afar are drawn in larger lots: this many chunks a side.
+const LOT := 2
 # What tools/park_rubble.gd picks from, by number: four blocks, four stones, three heaps.
 const MODELS := {
 	"w1": [
@@ -77,8 +75,8 @@ func start(map_id: String, threaded: bool, with_stands := false) -> void:
 			_next += 1
 		return
 	for model: String in MODELS[_world] + SMALL + (SHELF_MODELS.values() if with_stands else []):
-		if not _waiting.has(CHAINED % model):
-			_waiting.append(CHAINED % model)
+		if not _waiting.has(KIT % model):
+			_waiting.append(KIT % model)
 			BackgroundLoads.request(_waiting[-1])
 	_task = WorkerThreadPool.add_task(_read.bind(_path, _chunks), false, "park rubble")
 
@@ -98,7 +96,7 @@ func _process(_delta: float) -> void:
 			# Held until _model has loaded it again from the cache.
 			var held := BackgroundLoads.take(path)
 			if held != null:
-				_model(path.get_file().get_basename())
+				_model(path)
 		_waiting.clear()
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -148,9 +146,10 @@ static func _read(path: String, chunks: Array[Dictionary]) -> void:
 		var x: float = stone.x
 		var z: float = stone.z
 		var little := size < SMALL_M
-		var key := Vector3i(int((x + 800.0) / CHUNK_M), int((z + 800.0) / CHUNK_M), int(little))
+		var wide := CHUNK_M if little else CHUNK_M * LOT
+		var key := Vector3i(int((x + 800.0) / wide), int((z + 800.0) / wide), int(little))
 		if not by_key.has(key):
-			by_key[key] = {"at": Vector3((key.x + 0.5) * CHUNK_M - 800.0, 0.0, (key.y + 0.5) * CHUNK_M - 800.0), "sets": {}}
+			by_key[key] = {"at": Vector3((key.x + 0.5) * wide - 800.0, 0.0, (key.y + 0.5) * wide - 800.0), "sets": {}}
 			chunks.append(by_key[key])
 		var chunk: Dictionary = by_key[key]
 		var sets: Dictionary = chunk.sets
@@ -175,7 +174,7 @@ func _hang(chunk: Dictionary) -> void:
 		var small := set_id.y == 1
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = _post() if set_id.x == POST else _model(SMALL[set_id.x % 4] if small else _name_of(_world, set_id.x))
+		many.mesh = _post() if set_id.x == POST else _model(KIT % (SMALL[set_id.x % 4] if small else _name_of(_world, set_id.x)))
 		many.instance_count = buffer.size() / 12
 		many.buffer = buffer
 		var view := MultiMeshInstance3D.new()
@@ -184,27 +183,9 @@ func _hang(chunk: Dictionary) -> void:
 		view.position = chunk.at
 		view.visibility_range_end = SMALL_SEEN_M if small else SEEN_M
 		view.visibility_range_end_margin = 10.0
-		DetailChain.hold_for(view, _largest(buffer))
 		if small:
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(view)
-
-
-# The largest of the stones in a buffer, in metres.
-static func _largest(buffer: PackedFloat32Array) -> float:
-	var most := 0.0
-	for at in range(0, buffer.size(), 12):
-		for side in 3:
-			most = maxf(most, Vector3(buffer[at + side], buffer[at + side + 4], buffer[at + side + 8]).length())
-	return most
-
-
-static func every_model() -> Array[String]:
-	var out: Array[String] = []
-	for model: String in MODELS.w1 + MODELS.w2 + MODELS.w3 + SMALL:
-		if not out.has(model):
-			out.append(model)
-	return out
 
 
 static func _name_of(world: String, kind: int) -> String:
@@ -214,7 +195,7 @@ static func _name_of(world: String, kind: int) -> String:
 # How high the underside of a slab one metre long is at a place seen from its middle, INF where there is no slab.
 static func underside(kind: int, at: Vector2) -> float:
 	var low := INF
-	var faces := _model(SHELF_MODELS[kind]).get_faces()
+	var faces := _model(KIT % SHELF_MODELS[kind]).get_faces()
 	for k in range(0, faces.size(), 3):
 		var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(at.x, -1.0, at.y), Vector3.UP, faces[k], faces[k + 1], faces[k + 2])
 		if hit != null:
@@ -224,26 +205,22 @@ static func underside(kind: int, at: Vector2) -> float:
 
 # How far a block lying on level floor can stand out of it, for every metre of its length.
 static func rise_of(map_id: String, kind: int) -> float:
-	return _model(MODELS[ParkDefs.RUBBLE.get(map_id, "w1")][kind]).get_aabb().end.y + 0.015
+	return _model(KIT % MODELS[ParkDefs.RUBBLE.get(map_id, "w1")][kind]).get_aabb().end.y + 0.015
 
 
 static var _models := {}
 
 
-static func _model(model: String) -> Mesh:
-	if not _models.has(model):
-		_models[model] = load(CHAINED % model)
-	return _models[model]
-
-
 # The model shrunk or grown so that its longest side is one metre.
-static func one_metre(path: String) -> Mesh:
-	var scene: Node = load(path).instantiate()
-	var view: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
-	var kit := SurfaceTool.new()
-	kit.append_from(view.mesh, 0, Transform3D(Basis.from_scale(Vector3.ONE / view.mesh.get_aabb().get_longest_axis_size()), Vector3.ZERO))
-	scene.free()
-	return kit.commit()
+static func _model(path: String) -> Mesh:
+	if not _models.has(path):
+		var scene: Node = load(path).instantiate()
+		var view: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+		var kit := SurfaceTool.new()
+		kit.append_from(view.mesh, 0, Transform3D(Basis.from_scale(Vector3.ONE / view.mesh.get_aabb().get_longest_axis_size()), Vector3.ZERO))
+		_models[path] = kit.commit()
+		scene.free()
+	return _models[path]
 
 
 # A square post one metre high with a board on its head and a sill under its foot.

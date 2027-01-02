@@ -71,7 +71,7 @@ func _heaviest() -> void:
 	scrape.strike(Vector3.LEFT, 2.5, false, DamageRule.Hurt.LITTLE)
 	_t.check("a little blow's scrape is shorter", is_equal_approx(scrape.span(), HitScrape.SPAN * HitScrape.LITTLE_SPAN), str(scrape.span()))
 	_t.check("an unpaid one does not take its place", not scrape.strike(Vector3.RIGHT, 0.0, false, DamageRule.Hurt.NONE))
-	_t.check("a lot does, however little it took", scrape.strike(Vector3.RIGHT, 2.0, false, DamageRule.Hurt.LOT))  # gone-name-ok
+	_t.check("a lot does, however little it took", scrape.strike(Vector3.RIGHT, 2.0, false, DamageRule.Hurt.LOT))
 	scrape.step(HitScrape.SECONDS + 0.02, cam, Vector3.ZERO)
 	scrape.strike(Vector3.LEFT, 2.5, false, DamageRule.Hurt.LITTLE)
 	scrape.step(HitScrape.seconds_of(DamageRule.Hurt.LITTLE) - 0.02, cam, Vector3.ZERO)

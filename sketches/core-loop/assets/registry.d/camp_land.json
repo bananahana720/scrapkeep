@@ -16,7 +16,7 @@
     "verts": 92000,
     "draws": 1
    },
-   "exception_why": "All of Camp's ground in one draw; the ball rolls on a height map of its own (assets/park/camp/solid.bin). It keeps more than the 30,000 triangles of other models and has no lower steps: the camera always stands on it, so one step for all of it would coarsen the ground at its feet."
+   "exception_why": "All of Camp's ground in one draw; the ball rolls on a height map of its own (assets/park/camp/solid.bin)."
   },
   {
    "id": "camp_marks.png",

@@ -53,11 +53,11 @@ func _steps() -> void:
 		run.hp = 1000.0
 		var ordinary := DamageRule.ordinary(LandingBook.hit_share(stage))
 		_t.eq("stage %d: 0.44 of an ordinary hit is a little" % stage, told.call(ordinary * 0.44), DamageRule.Hurt.LITTLE)
-		_t.eq("stage %d: 0.46 is a lot" % stage, told.call(ordinary * 0.46), DamageRule.Hurt.LOT)  # gone-name-ok
+		_t.eq("stage %d: 0.46 is a lot" % stage, told.call(ordinary * 0.46), DamageRule.Hurt.LOT)
 		run.armor_mode = true
 		run.mass = 100.0 * run.scrap_per_hp
 		run.armour_share = DamageRule.ARMOUR_SHARE
-		_t.eq("stage %d: an ordinary hit behind armour is a lot" % stage, told.call(ordinary), DamageRule.Hurt.LOT)  # gone-name-ok
+		_t.eq("stage %d: an ordinary hit behind armour is a lot" % stage, told.call(ordinary), DamageRule.Hurt.LOT)
 		run.armour_share = 1.0
 		_t.eq("stage %d: one the armour pays alone is nothing" % stage, told.call(ordinary), DamageRule.Hurt.NONE)
 		run.armor_mode = false
@@ -65,10 +65,10 @@ func _steps() -> void:
 	run.hp = 500.0
 	run.death_save_hook = func(): return 30.0
 	run.hp = 2.0
-	_t.eq("a blow a death save catches is a lot, though 2 health were left", told.call(least + 2.0), DamageRule.Hurt.LOT)  # gone-name-ok
+	_t.eq("a blow a death save catches is a lot, though 2 health were left", told.call(least + 2.0), DamageRule.Hurt.LOT)
 	_t.eq("and the next little one is little again", told.call(least), DamageRule.Hurt.LITTLE)
 	run.hp = 2.0
-	_t.eq("the blow that ends the run is a lot, though 2 health were left", told.call(least + 2.0), DamageRule.Hurt.LOT)  # gone-name-ok
+	_t.eq("the blow that ends the run is a lot, though 2 health were left", told.call(least + 2.0), DamageRule.Hurt.LOT)
 
 
 func _initialize() -> void:
