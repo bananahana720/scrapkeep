@@ -546,6 +546,8 @@ func _sample() -> void:
 	if ride:
 		if spec.get("looks", false):
 			await cost.compare()
+			if spec.get("films", false):
+				await cost.films(output.get_base_dir())
 		else:
 			await cost.take_apart()
 	var file := FileAccess.open(output, FileAccess.WRITE)

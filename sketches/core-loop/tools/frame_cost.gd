@@ -44,6 +44,18 @@ const LOOKS := {
 	"sun shadows: no blend": {"blend": false},
 }
 const ROUNDS := 7
+# What films() draws. "true" has more samples and four times the pixels: the picture every look tries to reach.
+const FILMED := {
+	"today": [],
+	"true": [],
+	"smaa": ["edges: SMAA alone"],
+	"fxaa": ["edges: FXAA alone"],
+	"lowsun": ["sun shadows: low edge"],
+	"nocorner": ["corner shade: off"],
+	"all": ["edges: SMAA alone", "sun shadows: low edge", "corner shade: off"],
+}
+const FILM_PICTURES := 8
+const FILM_SPEED := 25.0
 const KEYS := ["draws", "triangles", "shadow_draws", "shadow_triangles", "canvas_draws", "gpu_ms", "render_cpu_ms",
 	"frame_ms"]
 
@@ -128,6 +140,34 @@ func compare() -> void:
 		_wear({})
 		rows[look] = {"old_ms": old.duplicate(), "new_ms": new.duplicate(), "saved_ms": _middle(saved), "saved_least_ms": saved[1], "saved_most_ms": saved[-2]}
 	report.looks = rows
+
+
+# The world stands still and the camera rolls past it at the speed of play, four ways, the same way for each look.
+func films(folder: String) -> void:
+	_tree.paused = true
+	var eye := _tree.root.get_camera_3d()
+	eye.top_level = true
+	var home := eye.global_transform
+	for look: String in FILMED:
+		var worn := {}
+		for part: String in FILMED[look]:
+			worn.merge(LOOKS[part])
+		_wear(worn)
+		_tree.root.scaling_3d_scale = 2.0 if look == "true" else 1.0
+		for way in HEADINGS:
+			var turned := home.rotated_local(home.basis.inverse() * Vector3.UP, TAU * way / HEADINGS)
+			var ahead := (-turned.basis.z * Vector3(1, 0, 1)).normalized() * FILM_SPEED / 60.0
+			for picture in FILM_PICTURES:
+				eye.global_transform = turned.translated(ahead * picture)
+				for i in SETTLE if picture == 0 else 1:
+					await RenderingServer.frame_post_draw
+				var file := folder.path_join("film-%s-%d-%d.jpg" % [look, way, picture])
+				if _tree.root.get_texture().get_image().save_jpg(file, 0.97) != OK:
+					push_warning("frame_cost: %s was not kept" % file)
+	_wear({})
+	_tree.root.scaling_3d_scale = 1.0
+	print("films are in %s, the camera rolled %.1f m each way" % [folder, eye.global_position.distance_to(home.origin)])
+	eye.global_transform = home
 
 
 # Without a clock for the graphics card the whole picture's time has to do.

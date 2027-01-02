@@ -607,6 +607,8 @@ test("looks are timed in turns with today's and only on a card", () => {
   assert.equal(options(looks).targets[0].looks, true);
   assert.equal(options(looks.toSpliced(2, 1)).targets[0].looks, undefined);
   assert.throws(() => options(["--counts-only", "--looks"]), /need a card/);
+  const filmed = options(looks.with(2, "--films")).targets[0];
+  assert.deepEqual([filmed.looks, filmed.films], [true, true]);
   const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
   const row = { old_ms: [24, 90, 23], new_ms: [19, 20, 18], saved_ms: 5, saved_least_ms: 4 };
   const timed = { looks: { "edges: off": { ...row, saved_most_ms: 6 } } };

@@ -48,10 +48,11 @@ const rides = [
 
 export function options(argv) {
   const { values: v } = parseCliArgs(argv, {
-    flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only", "looks"],
+    flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only", "looks", "films"],
     values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load", "census-frames"],
   });
   if (v.looks && v["counts-only"]) throw new Error("Looks differ in time only: they need a card");
+  if (v.films) v.looks = true;
   const ride = v.ride || v["counts-only"];
   const known = ride ? rides : targets;
   const ids = v.only?.split(",") ?? known.map((t) => t.id);
@@ -80,6 +81,7 @@ export function options(argv) {
       ...t,
       ...(ride ? { census_frames: censusFrames } : {}),
       ...(ride && v.looks ? { looks: true } : {}),
+      ...(ride && v.films ? { films: true } : {}),
       ...(anyCard ? { any_card: true } : {}),
       ...(v["counts-only"] ? { counts_only: true } : {}),
     })),
