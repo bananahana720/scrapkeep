@@ -146,7 +146,15 @@ test("an unfinished run that does not say its share is begun anew", () => {
 });
 
 test("shares are refused where every computer would post to one status", () => {
-  const argv = ["scripts/branch-tester.mjs", "--repo", "o/r", "--dir", "/nowhere", "--godot", "/none"];
+  const argv = [
+    "scripts/branch-tester.mjs",
+    "--repo",
+    "o/r",
+    "--dir",
+    "/nowhere",
+    "--godot",
+    "/none",
+  ];
   const said = spawnSync(process.execPath, [...argv, "--parts", "0/2"], {
     cwd: REPO_ROOT,
     encoding: "utf8",
