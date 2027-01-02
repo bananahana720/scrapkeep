@@ -401,7 +401,8 @@ test("failing checks are named by their bracket label, so measured values do not
 });
 
 test("a node Godot named by its counter is the same failing check in every run, and one more is new", () => {
-  const fails = (...ids) => failingChecks(ids.map((id) => `[park @Node3D@${id} is open] 1 m -> FAIL\n`).join(""));
+  const fails = (...ids) =>
+    failingChecks(ids.map((id) => `[park @Node3D@${id} is open] 1 m -> FAIL\n`).join(""));
   assert.deepEqual(fails(8317), fails(8255));
   assert.deepEqual(fails(8317, 9000), ["park @Node3D@ is open", "park @Node3D@ is open (2)"]);
 });
