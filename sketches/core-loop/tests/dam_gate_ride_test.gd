@@ -1,4 +1,5 @@
 # smoke: solo fixed-fps=90 timeout=300s
+# guards: src/combat/warden_dam.gd sheet_live
 extends SceneTree
 
 const Game := preload("res://src/game.gd")

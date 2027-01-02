@@ -1,5 +1,6 @@
 extends SceneTree
 # smoke: timeout=120s
+# guards: src/movement/fast_solids.gd _physics_process
 
 # A crowd at the foot of a cliff goes for a ball on top of it. A machine at mid distance does not sweep: it is set on the
 # ground, and the ground there rises 48 m within a few steps. So some of them come up at hundreds of metres a second.

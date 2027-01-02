@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/director.gd _whose_turn
+# guards: src/combat/pack_muster.gd cast
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
