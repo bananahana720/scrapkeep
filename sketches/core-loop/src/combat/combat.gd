@@ -6854,7 +6854,8 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			var drop := -to.y
 			to.y = 0.0
 			var reach := _hull(carrier) + _hull(victim) + Weapons.PIN_RADIUS
-			if drop > maxf(reach, Weapons.PIN_HEIGHT) or to.length_squared() > reach * reach:
+			var over := drop > maxf(reach, Weapons.PIN_HEIGHT) and not machine_throw.is_thrown(carrier)
+			if over or to.length_squared() > reach * reach:
 				continue
 			if to.normalized().dot(heading) < 0.5:
 				continue
