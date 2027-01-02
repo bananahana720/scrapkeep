@@ -21,6 +21,8 @@ const STEP_PAY := 0.5
 # more of it. At four times this, a round of all shots paid twice as much as a fight. It waits for the next machine beaten in the chain, so that circling
 # an empty park pays nothing.
 const SHOT_PAY := 0.75
+# A machine thrown through makes the shot worth so many times more, and at once: a throw reaches 24 m, a ball any distance.
+const THROWN_PAY := 2.0
 # Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
 const PIECES := 2
 
@@ -31,6 +33,8 @@ const PEAK := "peak"
 var ids: Array = []
 # The shots of the running chain, in the order they were made. They are dark until it ends.
 var chain: Array[String] = []
+# The shot that started the mode: what it shows is what the peak drops.
+var closed_by := ""
 # Every shot made in this park so far.
 var made := {}
 var mult := 0
@@ -48,8 +52,8 @@ func _init(shot_ids: Array) -> void:
 	ids = shot_ids
 
 
-# A ball went through a shot at speed. False when it is no new one in this chain.
-func shoot(id: String) -> bool:
+# A ball went through a shot at speed, or a thrown machine did. False when it is no new one in this chain.
+func shoot(id: String, thrown := false) -> bool:
 	if not id in ids or id in chain:
 		return false
 	chain.append(id)
@@ -58,13 +62,30 @@ func shoot(id: String) -> bool:
 		chain = [id]
 	made[id] = true
 	mult = mini(mult + 1, MOST)
-	waits += SHOT_PAY * mult
+	if not thrown:
+		waits += SHOT_PAY * mult
 	left_s = LINK_S
 	if phase == NONE and mult >= MODE_SHOTS:
 		phase = MODE
 		phase_left_s = MODE_S
 		wrecks = 0.0
+		closed_by = id
 	return true
+
+
+# What the shot made last pays at once when a machine was thrown through it.
+func thrown_pay() -> float:
+	return SHOT_PAY * mult * THROWN_PAY
+
+
+# The next shot decides what the peak drops.
+func decides(id: String) -> bool:
+	return phase == NONE and mult == MODE_SHOTS - 1 and lit(id)
+
+
+# Whether what a shot shows can still be won: any open one before the mode, the one that started it until the peak.
+func offers(id: String) -> bool:
+	return id == closed_by if phase != NONE else lit(id)
 
 
 # `machines` is below 1 for the light ones of a horde.
@@ -82,13 +103,14 @@ func wreck(worth: float, machines := 1.0) -> void:
 
 
 # What the chain that ended just now pays, else 0. A mode that ends lets the next one wait for three new shots.
-func tick(delta: float) -> float:
+# A ball the park has thrown can aim at nothing, so its flight takes no time from a chain.
+func tick(delta: float, in_flight := false) -> float:
 	if phase != NONE:
 		phase_left_s -= delta
 		if phase_left_s <= 0.0:
 			return end()
 	# While the mode or its peak runs the chain holds: the player may fight.
-	if mult == 0 or phase != NONE:
+	if mult == 0 or phase != NONE or in_flight:
 		return 0.0
 	left_s -= delta
 	return end() if left_s <= 0.0 else 0.0
@@ -117,5 +139,6 @@ func end() -> float:
 	waits = 0.0
 	mult = 0
 	left_s = 0.0
+	closed_by = ""
 	chain.clear()
 	return pay

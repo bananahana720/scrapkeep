@@ -37,7 +37,7 @@ So the game itself is a small target. The real exposure is around it: a **public
 **CI**
 - Jobs for pull requests stay read-only and without secrets. Do not switch to `pull_request_target` or give these jobs a secret.
 - They run on GitHub's machines unless the repository variables `CI_RUNNER` or `CI_RUNNER_LARGE` say otherwise. Never point those at one of our machines, and never register one as a runner for this repository: a stranger's branch can edit the workflow and ask for it.
-- One of our machines may test pull requests by fetching them itself, with `scripts/branch-tester.mjs`. It takes only branches of this repository, never a fork's, and runs them in a sandbox without a network, logins or the account's files. Its result is a commit status for early news; the `CI gate` still decides.
+- One of our machines may test pull requests by fetching them itself, with `scripts/branch-tester.mjs`. It takes only branches of this repository, never a fork's, and runs them in a sandbox without a network, logins or the account's files. Its result is a commit status for early news, or with `--whole` one for every game test; the `CI gate` still decides.
 
 **Third-party assets and tools**
 - Record source and licence, and ship the notice (see [NOTICE](../sketches/core-loop/NOTICE)).

@@ -1,3 +1,4 @@
+# smoke: solo
 extends SceneTree
 # guards: src/core/flow.gd physics_step
 # A ball that goes over the edge after the last blow comes back, as it does in the fight. The win used to
@@ -12,6 +13,18 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
+# One run of all of it takes eight minutes. The names of the files, and who each of them beats at which tick rate.
+const SHARES := {
+	"boss_win_fall_test": ["Brindle 60"],
+	"boss_win_fall_90_test": ["Brindle 90"],
+	"boss_win_fall_120_test": ["Brindle 120", "the ending 120"],
+	"boss_win_fall_waking_test": ["the Waking 60", "the Waking 90", "the Waking 120"],
+	"boss_win_fall_mind_test": ["the Mind 60", "the Mind 90", "the Mind 120"],
+	"boss_win_fall_ending_test": ["the ending 60", "the ending 90"],
+}
+const ENDING := "the ending"
+const RATES: Array[int] = [60, 90, 120]
 
 # How far out of the middle the ball goes over: past the bowl's wall, off the pad, between the hall's wall and its limit.
 const OUT := {1: 70.0, 2: 40.0, 3: 48.0}
@@ -20,7 +33,7 @@ const NAMES := {1: "Brindle", 2: "the Waking", 3: "the Mind"}
 const SLACK := 3.0
 const LIMIT := 20.0
 
-var _t := T.new("boss_win_fall_test")
+var _t := T.new(Shares.suite(self))
 
 
 func _initialize() -> void:
@@ -28,11 +41,21 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for hz in [60, 90, 120]:
+	var file := Shares.suite(self)
+	if file == "boss_win_fall_test":
+		var parts := []
+		for who: String in NAMES.values() + [ENDING]:
+			for hz in RATES:
+				parts.append("%s %d" % [who, hz])
+		Shares.check_whole(_t, SHARES, parts)
+	for part: String in SHARES[file]:
+		var hz := int(part.get_slice(" ", part.get_slice_count(" ") - 1))
+		var who := part.trim_suffix(" %d" % hz)
 		Engine.physics_ticks_per_second = hz
-		for world: int in OUT:
-			await _go_over(world, hz)
-		await _ending(hz)
+		if who == ENDING:
+			await _ending(hz)
+		else:
+			await _go_over(NAMES.find_key(who), hz)
 	quit(_t.verdict())
 
 

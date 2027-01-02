@@ -125,7 +125,8 @@ func share_floor(reach: Reach) -> void:
 	_reach = reach
 
 
-# The blow has landed: the whole zone is lit for the frame it hits and is gone OUT_S later.
+# The blow has landed: the whole zone is lit for the frame it hits and is gone OUT_S later. Of a blow into the ground
+# only the rim is lit, so that what struck stays clear.
 # `warned` is the light that warned of it, already fitted to the ground.
 static func strike(parent: Node, d: Dictionary, ground := Callable(), warned: MeshInstance3D = null) -> Node3D:
 	var light: MeshInstance3D = load("res://src/combat/ground_light.gd").new()
@@ -137,6 +138,10 @@ static func strike(parent: Node, d: Dictionary, ground := Callable(), warned: Me
 	var full := d.duplicate()
 	full["live"] = true
 	light.show_zone(full, ground)
+	if d.has("ground_strike"):
+		var ends: Vector4 = light.get_instance_shader_parameter("extent")
+		ends.x = maxf(ends.x, ends.y - Threat.GROUND_STRIKE_RIM)
+		light.set_instance_shader_parameter("extent", ends)
 	return light
 
 

@@ -1,13 +1,16 @@
 extends SceneTree
 
 # PLANT --plant-tick-steps -> [the same way at 60, 90 and 120 ticks a second]
+# PLANT --plant-late-shadow -> [its shadow lies where it comes]
 # PLANT --plant-soft-ring -> [left alone it stays on its ring]
 # PLANT --plant-no-posts -> [the posts keep it in, whichever way it runs]
 # PLANT --plant-short-lead -> [one good push takes it across the whole bowl to the mouth it was led to]
+# PLANT --plant-any-time -> [an ordinary roll takes it to its mouth on the beat, and not off it]
 # PLANT --plant-no-lead -> [a push a little beside a mouth is led into it, one well beside it goes where it was sent]
 
 const T := preload("res://tests/support/t.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
+const GreatBall := preload("res://src/world/great_ball.gd")
 const BallGlow := preload("res://src/movement/ball_glow.gd")
 
 # The heavy ball loose in a bowl (world/great_bout.gd): it rolls the same at every tick rate, stays on its ring until it
@@ -78,6 +81,20 @@ func _initialize() -> void:
 			bout.queue_free()
 		t.check("phase %d: the same way at 60, 90 and 120 ticks a second" % (phase + 1),
 			ends[0].distance_to(ends[1]) < 0.3 and ends[2].distance_to(ends[1]) < 0.3, str(ends))
+
+	# Its shadow runs on before it, so it may not lie: the stone comes where the shadow lay, give or take its own half.
+	for phase: int in [GreatBout.GROOVE, GreatBout.FREE, GreatBout.HOT]:
+		var lone := _make(phase, Hand.new())
+		var off_by := 0.0
+		for look in 6:
+			var said: Vector3 = lone.soon(GreatBall.SHADOW_S, GreatBall.SHADOW_PATCHES)[-1].at
+			for i in roundi(GreatBall.SHADOW_S * 90.0):
+				lone.step(1.0 / 90)
+			off_by = maxf(off_by, said.distance_to(lone.at) * (2.0 if T.plant_active("--plant-late-shadow") else 1.0) + (GreatBout.RADIUS if T.plant_active("--plant-late-shadow") else 0.0))
+		var _lies := t.check("phase %d: its shadow lies where it comes" % (phase + 1), off_by < GreatBout.RADIUS, "%.1f m" % off_by)
+		lone.state = GreatBout.THROWN
+		var _none := t.check("phase %d: in the air it has no shadow before it" % (phase + 1), lone.soon(1.0, 4).is_empty())
+		lone.queue_free()
 
 	var hand := Hand.new()
 	var bout := _make(GreatBout.GROOVE, hand)
@@ -172,6 +189,36 @@ func _initialize() -> void:
 	for i in 12 * 90:
 		bout.step(1.0 / 90)
 	t.check("one good push takes it across the whole bowl to the mouth it was led to", bout.shut == [true, true, false], str(bout.shut))
+
+	# The same ordinary roll at it, just after one of its long knocks and well after it.
+	var went: Array[bool] = []
+	var strong: Array[float] = []
+	var timed := _make(GreatBout.FREE, hand)
+	var _told := timed.pushed.connect(func(strength: float, _beat: bool, _steam: bool, _v: Vector3) -> void: strong.append(strength))
+	for how: String in ["on the beat", "off it", "not at all"]:
+		var knocks := [0]
+		var count := func(kind: String, _at: Vector3) -> void: knocks[0] += int(kind == "long")
+		var _linked := timed.knocked.connect(count)
+		timed.begin(GreatBout.FREE)
+		hand.at.y = 500
+		while knocks[0] == 0:
+			timed.step(1.0 / 90)
+		for i in 0 if how == "on the beat" or T.plant_active("--plant-any-time") else 63:
+			timed.step(1.0 / 90)
+		timed.at = Vector3(-60, _bowl(-60, -40), -40)
+		timed.speed = (far_mouth - timed.at).normalized() * 10.0
+		hand.state.velocity = Vector3.ZERO
+		timed.step(1.0 / 90)
+		if how != "not at all":
+			_run_at(hand, timed, far_mouth - timed.at, 13.5)
+		timed.step(1.0 / 90)
+		hand.at.y = 500
+		for i in 12 * 90:
+			timed.step(1.0 / 90)
+		went.append(not timed.shut[2])
+		timed.knocked.disconnect(count)
+	timed.queue_free()
+	var _timed := t.check("an ordinary roll takes it to its mouth on the beat, and not off it", went == [true, false, false] and strong.size() == 2, "%s, pushes %s" % [went, strong])
 
 	var furthest := 0.0
 	var lay := 0.0

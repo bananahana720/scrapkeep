@@ -210,7 +210,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 	if spent:
 		_husk_age += delta
 	super(delta, tick_dt)
-	if not _dead and lod_tier == LodTier.NEAR:
+	if not _dead and drawn_near():
 		if _landing_age >= 0.0:
 			_landing_age += delta
 			if _landing_age >= 0.4:

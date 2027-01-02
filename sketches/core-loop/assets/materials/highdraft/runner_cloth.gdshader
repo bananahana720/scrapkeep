@@ -14,6 +14,9 @@ uniform float mark_step = 9.0;
 // 0 chevrons, 1 diamonds, 2 bars.
 uniform int mark = 0;
 
+// 0 with "Less motion" on: the cloth hangs still (game.gd).
+global uniform float cloth_sway;
+
 varying float loose;
 
 float hash(vec2 p) {
@@ -29,7 +32,7 @@ float soft(vec2 p) {
 void vertex() {
 	loose = COLOR.r;
 	float sway = sin(TIME * 1.3 + UV.y * 0.6 + VERTEX.z * 0.1) + 0.5 * sin(TIME * 2.7 + UV.y * 1.1);
-	VERTEX += NORMAL * loose * loose * sway * 0.6 + tick_whip(NORMAL, loose);
+	VERTEX += NORMAL * loose * loose * sway * 0.6 * cloth_sway + tick_whip(NORMAL, loose);
 }
 
 void fragment() {

@@ -525,7 +525,7 @@ var _busy_accum := 0.0
 func _process(delta: float) -> void:
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
-	var horde_on := root != null and bool(root.get_meta("horde_active", false))
+	var horde_on := root != null and bool(root.get_meta("crowd_paced", false))
 	if horde_on and delta > 0.0:
 		_busy_accum += delta
 		if _busy_accum < 0.048:

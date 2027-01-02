@@ -28,7 +28,7 @@ EYE = outfit.Eye((0.071, 0.112, 0.214), 0.046, rot(z=-15) @ rot(x=1), ((14, 27, 
 GRIP, GRIP_WAY = v3((-0.492, -0.170, 0.170)), v3((-0.10, 0.10, 1.0)) / np.linalg.norm((-0.10, 0.10, 1.0))
 LINE = [(-0.020, -0.130, -0.300), (-0.150, -0.225, -0.310), (-0.300, -0.275, -0.260), (-0.425, -0.260, -0.150), (-0.480, -0.225, -0.020)]
 JOINTS = {"head": (0, 0.015, 0.170), "crest": (0, -0.030, 0.315), "ear.R": (0.112, -0.020, 0.285), "ear.L": (-0.112, -0.020, 0.285), "jaw": (0, 0.060, 0.120), "snout": (0, 0.264, 0.140),
-          "goggles": (0, 0.080, 0.300), "tail.01": LINE[0], "tail.02": LINE[2]}
+          "goggles": (0, 0.036, 0.256), "tail.01": LINE[0], "tail.02": LINE[2]}
 EXTRA = [("tail.03", "tail.02", LINE[4])]
 
 
@@ -220,11 +220,22 @@ for dx in (-0.011, 0.011):
     q, n = FIG.on_jacket((-0.092 + dx, 0.15, -0.330), 0.020)
     FIG.keep("gear", body.tube("handle", [q + v3((0, 0, 0.012)), q + v3((dx * 0.7, 0, 0.048)), q + v3((dx * 0.5, 0, 0.082))], [0.0065, 0.0082, 0.0070], 8), HIPS, TRIM)
 
-# ---------------------------------------------------------------- the visor, pushed up on the brow
+# ---------------------------------------------------------------- the visor, flipped up over the brow
+# Shaped where it is worn, before the eyes and with a notch for the muzzle, then turned up about the two knobs at the temples.
+# patch_moves.VISOR_DOWN turns it back down by as much. The band stays on the head.
 
-GOG, TILT, TOP = {"goggles": 1.0}, rot(x=30), v3((0, 0.012, 0.289))
-arc = lambda a, h, off: TOP + TILT @ v3(((0.118 + off) * math.sin(a), 0.010 + (0.106 + off) * math.cos(a), h * (1 - 0.32 * abs(math.sin(a)) ** 3) + 0.010 * math.cos(a)))
-WIDE, TALL = math.radians(66), 0.030
+GOG, HINGE, LIFT = {"goggles": 1.0}, v3(JOINTS["goggles"]), rot(x=patch_moves.VISOR_DOWN)
+EYES_Z, WIDE, TALL = 0.234, math.radians(78), 0.042
+
+
+def worn(a, h, off):
+    """Before the eyes: a is the turn to the side, h the height over its middle line, off the distance from the glass."""
+    x, side = (0.155 + off) * math.sin(a), abs(math.sin(a))
+    notch = 0.050 * math.exp(-(x / 0.045) ** 2) * max(0.0, -h / TALL)
+    return v3((x, 0.010 + (0.202 + off) * math.cos(a), EYES_Z + 0.036 * side ** 4 + h * (1 - 0.5 * side ** 3) + notch))
+
+
+arc = lambda a, h, off: HINGE + LIFT @ (worn(a, h, off) - HINGE)
 
 
 def sheet_of(name, off, bulge, cols=19, rows=5):
@@ -245,8 +256,8 @@ for s in (1, -1):
     c = arc(WIDE * 1.06 * s, 0, 0.002)
     way = c - arc(WIDE * 1.06 * s, 0, -0.05)
     FIG.lathe(c - way / np.linalg.norm(way) * 0.010, way, [(0.0, 0.0), (0.0200, 0.0), (0.0215, 0.004), (0.0215, 0.014), (0.0170, 0.018), (0.0, 0.019)], GOG, STEEL, 16)
-ends = [arc(WIDE * 1.10 * s, 0, -0.002) for s in (1, -1)]
-round_ = body.curve([ends[0], (0.146, -0.040, 0.268), (0.100, -0.145, 0.240), (0.0, -0.178, 0.232), (-0.100, -0.145, 0.240), (-0.146, -0.040, 0.268), ends[1]], 5)
+ends = [worn(WIDE * 1.06 * s, 0, -0.004) for s in (1, -1)]
+round_ = body.curve([ends[0], (0.150, -0.040, 0.258), (0.100, -0.145, 0.240), (0.0, -0.178, 0.232), (-0.100, -0.145, 0.240), (-0.150, -0.040, 0.258), ends[1]], 5)
 inner = np.array(round_[3:-3], F)
 for _ in range(6):
     off, slope = HEAD.grad(inner)
@@ -261,7 +272,7 @@ face_ -= ways * np.einsum("ij,ij->i", face_, ways)[:, None]
 face_ /= length(face_)[:, None]
 wide = np.cross(face_, ways)
 rows = np.stack([line + wide * a * 0.0155 + face_ * h for a, h in ((-1, -0.007), (-1, 0.004), (-0.84, 0.007), (0.84, 0.007), (1, 0.004), (1, -0.007))], 1).reshape(-1, 3)
-FIG.keep("gear", body.outward(body.obj("band", rows, body.net((len(line), 6), close_u=True) + [tuple(range(6))[::-1], tuple((len(line) - 1) * 6 + j for j in range(6))])), GOG, STRAP)
+FIG.keep("gear", body.outward(body.obj("band", rows, body.net((len(line), 6), close_u=True) + [tuple(range(6))[::-1], tuple((len(line) - 1) * 6 + j for j in range(6))])), {"head": 1.0, "goggles": 0.0}, STRAP)
 
 # ---------------------------------------------------------------- the tail and what it holds
 
@@ -364,7 +375,7 @@ if not FIG.grey:
         s.col[skin] = lay(s.col, srgb("c96f78"), ramp(p[:, 1], 0.440, 0.470) * 0.45)[skin]
         # the visor: pink glass with the light of the sky in its upper half
         glass = k == HORN
-        up = (p - TOP) @ np.asarray(TILT, F)[:, 2] / TALL
+        up = ((p - HINGE) @ np.asarray(LIFT, F)[:, 2] + HINGE[2] - EYES_Z) / TALL
         c = lay(lay(plain("c84a78"), srgb("ffa9bd"), ramp(up, -0.5, 0.9) * 0.75), srgb("fff0ee"), ramp(np.abs(p[:, 0] + 0.035 + up * 0.012), 0.015, 0.009) * 0.55 + ramp(np.abs(p[:, 0] + 0.008 + up * 0.012), 0.006, 0.002) * 0.45)
         s.col[glass], s.rough[glass] = c[glass], 0.10
         grip = (k == TRIM) & (length((p - GRIP) - (p - GRIP) @ GRIP_WAY[:, None] * GRIP_WAY) < 0.04)

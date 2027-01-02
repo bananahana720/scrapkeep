@@ -217,7 +217,9 @@ func _park_coverage() -> void:
 	# brings one, which puts up its own mast where no top is near. The full floor is back with the first pack that has one.
 	var islands_packs: Array = AlphaDefs.of(5)["packs"]
 	if not islands_packs.any(func(pack: Dictionary) -> bool: return "dispatcher" in pack["kinds"]):
-		floors["islands"] = [17, 9]
+		# Two more decks lengthened the ways the packs are drawn along, over the same 17 tops: 6 of 200 here, and over
+		# twenty seeds 5.1 on average where it was 6.3.
+		floors["islands"] = [17, 6]
 	for id: String in floors:
 		var park_map := ParkMap.new("res://src/world/park/park_%s.json" % id)
 		var ground := ParkGround.ground("park_%s" % id)

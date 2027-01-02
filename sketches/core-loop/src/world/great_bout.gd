@@ -45,9 +45,9 @@ const OFF_SPEED := 9.0
 const OFF_BACK := 0.12
 
 # Loose, it keeps this speed at the bottom of the bowl, too little to reach a mouth by itself. Slower it gathers,
-# faster it loses it.
-const FREE_SPEED := 17.0
-const HOT_SPEED := 21.0
+# faster it loses it. A player who only rolls has to get out of its way in time, and a run catches it up.
+const FREE_SPEED := 19.0
+const HOT_SPEED := 26.0
 const GATHER := 7.0
 # What a push gave it lasts this long. Then it falls back fast, so that whoever pushed can catch it up again.
 const PUSHED_S := 3.5
@@ -58,19 +58,20 @@ const LOSE_TO := 9.0
 const MOST := 46.0
 # Loose, it goes where it is pushed: how much of its way a light and a full push turn, and how fast it then is.
 const PUSH_TURN := Vector2(0.45, 1.0)
-const PUSH_SPEED := Vector2(23.0, 40.0)
+const PUSH_SPEED := Vector2(20.0, 40.0)
 # A push that points this near to where the ball belongs next goes there, and one up to twice as far off goes nearer:
-# the gullies lead. A push from LED_FROM on, an ordinary roll into it, is led all the way: it turns this fast, in
+# the gullies lead. A push from LED_FROM on is led all the way. On the beat an ordinary roll is enough for that, off the
+# beat it takes a run. It then turns this fast, in
 # radians a second, never gets slower than LED_LEAST and is let go after LED_S at the latest.
 const LEAD := deg_to_rad(35.0)
-const LED_FROM := 0.35
+const LED_FROM := 0.6
 const LED_TURN := 0.9
 const LED_LEAST := 22.0
 const LED_S := 12.0
 
 # A push counts from this speed, and in full from PUSH_FULL. Slower is a tap and does nothing.
 const PUSH_FROM := 3.0
-const PUSH_FULL := 32.0
+const PUSH_FULL := 36.0
 const PUSH_LEAST := 0.2
 # Rolling along beside it and leaning over is a push too: this much of the whole speed counts.
 const PUSH_ALONG := 0.4
@@ -141,6 +142,7 @@ func setup(ball_ref, plan: Dictionary, ground: Callable) -> void:
 	_ground = ground
 	_body = GreatBody.new()
 	add_child(_body)
+	add_to_group("world_telegraphs")
 	begin(GROOVE)
 
 
@@ -203,6 +205,33 @@ func goals() -> Array[Vector3]:
 		var place: Array = _plan.water if hot else _plan.fire
 		out.append(Vector3(place[0], 0.0, place[1]))
 	return out
+
+
+# Where it will be at `count` even steps up to `seconds` from now, if nobody pushes it. Empty while it does not roll here.
+func soon(seconds: float, count: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not visible or state == THROWN or state == DONE:
+		return out
+	var part := seconds / count
+	var there := at
+	var on := speed
+	for i in count:
+		if state == GROOVE:
+			var ring := float(_plan.ring) + off
+			var turn := _turn + RING_SPEED / ring * part * (i + 1.0)
+			var way_out := Vector3(sin(turn), 0.0, cos(turn))
+			there = _on_ground(way_out * ring)
+			on = Vector3.UP.cross(way_out) * RING_SPEED
+		else:
+			on -= _falls(there) * part
+			there = _on_ground(there + on * part)
+		out.append({"at": there, "way": on.normalized(), "speed": on.length()})
+	return out
+
+
+# The same warning as a stone on its round gives.
+func telegraphs(spot: Vector3) -> Array:
+	return GreatBall.warns(self, to_local(spot), soon(GreatBall.SHADOW_S, GreatBall.SHADOW_PATCHES))
 
 
 func _physics_process(delta: float) -> void:
@@ -271,8 +300,7 @@ func _roll_ring() -> void:
 
 
 func _roll_free() -> void:
-	var slope := Vector3(_height(at.x + SLOPE_M, at.z) - _height(at.x - SLOPE_M, at.z), 0.0, _height(at.x, at.z + SLOPE_M) - _height(at.x, at.z - SLOPE_M)) / (2.0 * SLOPE_M)
-	speed -= slope * gravity * ROLLS / (1.0 + slope.length_squared()) * STEP_S
+	speed -= _falls(at) * STEP_S
 	var full := HOT_SPEED if hot else FREE_SPEED
 	var want := sqrt(maxf(0.0, full * full - 2.0 * gravity * ROLLS * (at.y - _height(0.0, float(_plan.ring)))))
 	var now := speed.length()
@@ -296,6 +324,12 @@ func _roll_free() -> void:
 		_air = 0.0
 		_from = at
 		thrown.emit(at)
+
+
+# What the slope at `p` takes from its speed in a second.
+func _falls(p: Vector3) -> Vector3:
+	var slope := Vector3(_height(p.x + SLOPE_M, p.z) - _height(p.x - SLOPE_M, p.z), 0.0, _height(p.x, p.z + SLOPE_M) - _height(p.x, p.z - SLOPE_M)) / (2.0 * SLOPE_M)
+	return slope * gravity * ROLLS / (1.0 + slope.length_squared())
 
 
 func _follow_lead() -> void:

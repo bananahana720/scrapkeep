@@ -67,6 +67,7 @@ var _step_bucket := -1
 var _held_tilt := Transform3D.IDENTITY
 var _held_turn := Transform3D.IDENTITY
 var _has_held := false
+var _held_root := 0.0
 
 
 func aim(yaw: float) -> void:
@@ -218,8 +219,14 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 			_held_tilt = raw_tilt
 			_step_bucket = bucket
 			_has_held = true
+			_held_root = root_yaw
 		turn = _held_turn
 		tilt = _held_tilt
+		if not whole and root_yaw != _held_root:
+			# The pose is held in the world. Carried round by a body that turns under it, it would shudder.
+			var back := Basis(Vector3.UP, angle_difference(root_yaw, _held_root))
+			turn = Transform3D(back, Vector3.ZERO) * turn
+			tilt = Transform3D(back, Vector3.ZERO) * tilt * Transform3D(back.inverse(), Vector3.ZERO)
 
 
 func yaw() -> float:
