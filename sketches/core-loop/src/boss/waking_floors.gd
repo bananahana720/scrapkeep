@@ -40,7 +40,7 @@ const BROOM_ROUND := BROOM_HALF - Tuning.RADIUS
 const BROOM_START := 3.25
 # The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
 const BROOM_LEAD := 1.2
-const BITE_INTERVAL := 3.9
+const BITE_INTERVAL := 4.1
 # Teeth cross the whole deck. Their floor rests longer.
 const TEETH_INTERVAL := 4.6
 # Once a leaf is cracked the drum has something to guard.
@@ -74,7 +74,7 @@ const STRAY_READS := 3.0
 const STRAY_AFTER := 6.0
 const STRAY_AGAIN := 3.3
 # On the ground the broom sweeps, one comes only for a ball it has not passed for this long, and only where neither its
-# arm nor a lit strip of it gets within this time.
+# arm nor a lit strip of it gets within this time. A big one asks for as much more as it warns longer.
 const STRAY_SWEPT := 5.5
 const STRAY_BEFORE_ARM := 4.2
 # Only a real ride ends that count: this many metres up by its own rolling, or higher than a blow can throw it.
@@ -611,7 +611,8 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		var now := angle_difference(broom, atan2(ball.x, ball.z))
 		if swept_by and was * now < 0.0 and absf(now) < 0.5:
 			stray = minf(stray, 0.0)
-		var clear := not swept_by or _arm_reaches(ball + travel.limit_length(LEAD_SPEED) * warns.climb) > STRAY_BEFORE_ARM
+		var longer := BigBlow.longer(big_blow.due())
+		var clear := not swept_by or _arm_reaches(ball + travel.limit_length(LEAD_SPEED) * (warns.climb + longer)) > STRAY_BEFORE_ARM + longer
 		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, STRAY_SWEPT if swept_by else STRAY_AFTER)
 	if k == 2:
 		_roll_drum(dt, ball)
@@ -658,7 +659,8 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 			next_attack = age + warn + BLOW_GAP + 0.4
 		else:
 			_chained = 0
-			next_attack = age + _rest() * pace
+			# The rest counts from the mark. A longer warning takes nothing from it.
+			next_attack = age + _rest() * pace + BigBlow.longer(big)
 		bites += 1
 		bite_left = warn
 		if k == 2:
@@ -850,8 +852,8 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 		return _slab_on_climb(ball, travel)
 	if climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or _too_soon(warns.climb):
 		return ""
-	# The last slab of a ride has no planks left to land on a second later, so it is never the big one.
-	var heavy := big_blow.due() and climb_slabs < CLIMB_SLABS.size() - 1
+	# Only after the first slab of a ride are there planks enough for a fast ball to meet one a second later.
+	var heavy := big_blow.due() and climb_slabs == 0
 	_mark(warns.climb + BigBlow.longer(heavy), heavy)
 	stray = minf(stray, STRAY_AFTER - STRAY_AGAIN * pace)
 	climb_slabs += 1

@@ -35,7 +35,7 @@ const HUB := Vector3(-3.0, 0.0, 0.0)
 const MIND_R := 12.0
 # The rule's own numbers, not read from the game: a changed constant has to turn this red.
 const LEAST_BETWEEN := 3
-const COMMON := {"Brindle": 0.77, "Waking": 0.7, "Mind": 0.85}
+const COMMON := {"Brindle": 0.74, "Waking": 0.7, "Mind": 0.9}
 # How long before a mark strikes a ball that gets away has left it.
 const AWAY_S := 0.1
 

@@ -38,7 +38,7 @@ const OPEN_COUNTS := [3, 3, 3]
 # It answers a blow that counted: its foot is marked, and on the first count that is at least
 # this far off the gloves clap shut there. One blow and away. Nothing is marked before the blow, where a ball is asked to come.
 const CLAP_COUNTS := 1.5
-const CLAPS_FROM := 1
+const CLAPS_FROM := 2
 const SLAP_LANDS := 6
 const JAM_COUNTS := 8.0
 const WALK_OUT_COUNTS := 10.0
@@ -163,9 +163,9 @@ var _aim := Vector3.FORWARD
 var _loose_since := 0.0
 var _step_off := Vector3.FORWARD
 var _slap_rest := 0.0
-# The last strike landed, so the next one goes wide.
 var _big_blow := BigBlow.new()
 var _mark_at := MARK
+# The last strike landed, so the next one goes wide.
 var _hit_at := -INF
 var _opened_in := 0
 var _behind := false
@@ -709,11 +709,12 @@ func _on_count(count: int) -> void:
 				beat.drop()
 		_mark_at:
 			_commit_hand()
-			if _mark_at == MARK:
+			if _mark_at == MARK and _hand_marked():
 				bells.mark(_aim, MARK, BANG, _ball())
 		MARK:
 			# The big one's lane has followed the ball until now.
-			bells.mark(_aim, MARK, BANG, _ball())
+			if _hand_marked():
+				bells.mark(_aim, MARK, BANG, _ball())
 		BANG:
 			_open()
 		BANG + 1:
@@ -780,7 +781,17 @@ func _commit_hand() -> void:
 	var warn := (BANG - _mark_at) * beat.seconds
 	var out := _hand_way(warn)
 	_aim = out if out != Vector3.ZERO else hand.heading
-	_lay(MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn), ball, _mark_at, BANG, _swing_hand if _mark_at == BIG_MARK else Callable())
+	# A clap may have hit only just before. Then the hand comes down without a blow.
+	if not _may_strike(warn):
+		return
+	var lane := MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn)
+	lane["half"] = float(lane["half"]) * BigBlow.wider(_mark_at == BIG_MARK)
+	_lay(lane, ball, _mark_at, BANG, _swing_hand if _mark_at == BIG_MARK else Callable())
+
+
+# Whether the blow of the hand that is on its way still lies marked: a hit takes it back.
+func _hand_marked() -> bool:
+	return attacks.any(func(attack: Dictionary) -> bool: return attack["to"] == BANG and not attack["landed"])
 
 
 func _hand_way(warn: float) -> Vector3:
@@ -1053,8 +1064,6 @@ func _lay(d: Dictionary, ball: Vector3, from: int, to: int, follow := Callable()
 	var big := follow.is_valid()
 	attack_count += 1
 	_big_blow.marked(big)
-	if big:
-		d["half"] = float(d["half"]) * BigBlow.WIDER
 	var h: Hazard = MindAttacks.build(d)
 	h.big = big
 	h.struck_by = String(_row()["kind"])

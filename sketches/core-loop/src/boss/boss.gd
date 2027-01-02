@@ -1294,7 +1294,7 @@ func _step_furnace(delta: float) -> void:
 	# The first ring was announced as the phase began and comes at once.
 	if clock >= _next_attack and not _in_transition() and not (reeling() and _reel_plant == "stop") \
 			and (_slag_turn == 0 or not _way_out_due()):
-		var slot := _pick_slag_slot(Works.ahead(arena, ctx.player.shown_position(), ctx.player.planar_velocity(), Rules.SLAG_WARN), _slag_turn)
+		var slot := _pick_slag_slot(Works.ahead(arena, ctx.player.shown_position(), ctx.player.planar_velocity(), Rules.SLAG_WARN + BigBlow.longer(_ring_big())), _slag_turn)
 		if _crate_in_way(slot):
 			return
 		if reeling():
@@ -1330,7 +1330,7 @@ func _step_crates(delta: float) -> void:
 	works.toss.begin(arena, ctx.player.shown_position(), spot, _iron(Toss.WARN), works.cooled)
 	var h = _new_hazard()
 	_mark_crate(h, spot)
-	h.take_aim(Rules.aim_of(h.warn_seconds) + BigBlow.longer(h.big), _aim_crate)
+	h.take_aim(Rules.aim_of(h.warn_seconds), _aim_crate)
 	_aim_crate(h)
 	_add_hazard(h)
 	works.toss.throw(h, ship, CRATE_DECK, clock)
@@ -1467,11 +1467,16 @@ func _slag_warn(turn: int, cued: bool) -> float:
 	return ChallengeDials.tell("brindle", Rules.SLAG_WARN, Hazard.MIN_WARN)
 
 
+# His deck shows the first ring of the phase before it lies, and a reeling boss has no time for more, so neither is the big one.
+func _ring_big() -> bool:
+	return _slag_turn > 0 and not reeling() and _big_blow.due()
+
+
 func _commit_slag(turn: int, cued: bool, live_override := -1.0) -> float:
 	var band := _slag_band(turn)
 	var id := _slag_id(turn)
 	var h = _new_hazard()
-	h.big = not cued and not reeling() and _big_blow.due()
+	h.big = not cued and _ring_big()
 	var slag_warn := _slag_warn(turn, cued) + BigBlow.longer(h.big)
 	_outer_last = turn % 3 == OUTER_RING
 	var live := live_override if live_override > 0.0 else Rules.SLAG_LIVE
@@ -1568,7 +1573,7 @@ func _step_vents(ball: Vector3) -> void:
 # burn, keeps the bank cold.
 func _lane_due() -> bool:
 	return charge_coming() or _charge.get("state", "") == CHARGE_HOOK or (phase == 3 and reeling() \
-		and _last_commit_at >= 0.0 and clock + Rules.SLAG_WARN > _last_commit_at + Rules.REEL_MAX_GAP)
+		and _last_commit_at >= 0.0 and clock + Rules.SLAG_WARN + BigBlow.longer(_big_blow.due()) > _last_commit_at + Rules.REEL_MAX_GAP)
 
 
 func _slag_hit(h, ball: Vector3) -> void:

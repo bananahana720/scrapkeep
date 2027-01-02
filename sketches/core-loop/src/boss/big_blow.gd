@@ -7,12 +7,12 @@ extends RefCounted
 # What an ordinary blow of each boss costs, of his big one. A fight has to take as much health as it did when all his blows
 # cost the same, so the share follows from how many more of them he can fit in: many on the second boss's floors, few on
 # the third one's clock. Two ordinary blows of the first two never end a full ball.
-const COMMON := {"brindle": 0.77, "waking": 0.7, "mind": 0.85}
+const COMMON := {"brindle": 0.74, "waking": 0.7, "mind": 0.9}
 # A big one that sweeps goes this much further round, and a big lane on the third floor is this much wider.
 const WIDER := 1.4
 const BETWEEN := 3
-# How much longer it warns than the same blow without its weight. All that time its empty mark follows the ball. Then it
-# locks and fills as any other.
+# How much longer it warns than the same blow without its weight. The Mind counts, so its hand warns one count longer. All
+# that time the empty mark follows the ball, and a ring runs out from the furnace. Then it locks and fills as any other.
 const LONGER_S := 1.0
 const SOUND := "tele_big_blow"
 

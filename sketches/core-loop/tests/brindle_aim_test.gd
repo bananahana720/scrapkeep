@@ -11,6 +11,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const Toss := preload("res://src/boss/crate_toss.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -95,7 +96,7 @@ func _follow(h, ball: Vector3, dt: float) -> void:
 	var id: int = h.get_instance_id()
 	if not _marks.has(id):
 		_marks[id] = {"kind": h.attack_id, "began": ball, "slid": 0.0, "crept": 0.0, "early": 0.0, "full": -1.0, "caught": false,
-			"left": h.warn_seconds - h.aim_seconds, "room": 0.0, "last": _shape(h), "aimed": h.aim_seconds, "line": _line}
+			"left": h.warn_seconds - h.aim_seconds, "room": 0.0, "last": _shape(h), "aimed": h.aim_seconds - BigBlow.longer(h.big), "line": _line}
 	var m: Dictionary = _marks[id]
 	if h.is_live():
 		if m.full < 0.0:
