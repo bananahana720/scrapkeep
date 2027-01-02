@@ -146,7 +146,7 @@ func _level() -> void:
 	_hit(HARD, 0.0, 0.3)
 	_t.check("a hard blow into that room keeps its level, and its deep body too", body.has("ball_blow") and body.has("blow_weight") and blow.call().max() == 0.0 and blow.call().min() == 0.0, str(blow.call()))
 	_t.eq("what else starts then gives way", _audio.start_room_of("enemy_struck", "shatter"), blow_held)
-	_t.eq("and so does the same sound of anything else", _audio.start_room_of("slammed", "womp"), blow_held)
+	_t.eq("and so does the same sound of anything else", _audio.start_room_of("slammed", "blow_weight"), blow_held)
 	_t.eq("no warning is turned down", _audio.room_offset_of("threat_whistle"), 0.0)
 	_warn()
 	_hit(HARD - 1.0, 0.0, 0.3)

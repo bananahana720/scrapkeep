@@ -4,6 +4,7 @@
 # PLANT --plant=driven -> [no ram is pressed flat], [no throw is pressed flat], [no smash is pressed flat], [no hook is pressed flat]
 # PLANT --plant=one_take -> [no ball_blow sounds like the one before it], [ball_blow uses all its takes], [no ball_blow_hard sounds like the one before it], [ball_blow_hard uses all its takes], [no line_bite sounds like the one before it], [line_bite uses all its takes], [no throw_plain sounds like the one before it], [throw_plain uses all its takes], [no pin_double_thwack sounds like the one before it], [pin_double_thwack uses all its takes], [every ball_blow_hard is told as one], [every pin_double_thwack is told as one]
 # PLANT --plant=boom -> [what lies under a heavy hit is recorded metal too]
+# PLANT --plant=rings -> [a near warning is heard 0.1 s into every ball_blow_hard]
 # PLANT --plant=light_ram -> [a hard ram is heavier than a soft one]
 extends SceneTree
 
@@ -32,6 +33,15 @@ const SHARP_DB := 8.0
 const SHARP_S := 0.06
 # A length twice as long counts as much as this many dB in one band.
 const LENGTH_DB := 12.0
+# The low end of a blow, and how much more of it a hard ram has.
+const LOW_HZ := 90.0
+const LOW_S := 0.15
+const HEAVY_DB := 4.0
+# The middle of the band of near warnings. From `ROOM_S` on a blow is this far down there.
+const WARNED_HZ := 2740.0
+const WARNED_Q := 0.78
+const ROOM_S := 0.1
+const ROOM_DB := 12.0
 const LATE_S := 0.1
 # A machine that lands bounces about here.
 const AGAIN_S := 0.22
@@ -65,7 +75,8 @@ func _initialize() -> void:
 		for id: String in SfxBank.TAKES[KINDS[kind]]:
 			ears.append(_ear(_sound(kind, id)))
 	_apart(heard)
-	_heavier(heard["ram"])
+	_heavier()
+	_leaves_room()
 	_sharp()
 	_weights()
 	_grows()
@@ -107,11 +118,59 @@ func _apart(heard: Dictionary) -> void:
 			_t.check("a %s is no %s" % [kinds[i], kinds[j]], between > within, "%.1f dB apart, its own takes %.1f" % [between, within])
 
 
-func _heavier(hard: Array) -> void:
-	for i in hard.size():
-		var soft := _ear(SfxBank.from_source(SfxBank.TAKES["ball_blow"][i]))
-		var longer: float = hard[i][-1] - soft[-1]
-		_t.check("a hard ram is heavier than a soft one", longer >= LENGTH_DB * 0.75, "it lasts %.1f times as long" % pow(2.0, longer / LENGTH_DB))
+# A hard ram as the game tells it: the blow and the low end under it, at their levels.
+func _heavier() -> void:
+	for i in SfxBank.TAKES["ball_blow"].size():
+		var soft := _low_db("ball_blow", i)
+		var hard := _low_db("hit_tick" if _plant == "light_ram" else "ball_blow_hard", i)
+		if _plant != "light_ram":
+			hard = linear_to_db(db_to_linear(hard) + db_to_linear(_low_db("blow_weight", i)))
+		_t.check("a hard ram is heavier than a soft one", hard >= soft + HEAVY_DB, "%.1f dB more below %.0f Hz" % [hard - soft, LOW_HZ])
+
+
+func _low_db(blow: String, take: int) -> float:
+	var id: String = SfxBank.TAKES[blow][take] if SfxBank.TAKES.has(blow) else blow
+	var low := _passed(SfxBank.from_source(id), LOW_HZ, 0.7, false)
+	return linear_to_db(Synth.rms(low.slice(0, Synth.seconds(LOW_S)))) + SfxBank.trim_db(id)
+
+
+# Near warnings speak between 1.5 and 5 kHz. Metal is loud there as it is struck and has to leave at once.
+func _leaves_room() -> void:
+	for blow: String in SfxBank.TAKES:
+		for id: String in SfxBank.TAKES[blow]:
+			var whole := SfxBank.from_source(id)
+			var first := Synth.rms(whole.slice(0, Synth.seconds(0.05)))
+			if _plant == "rings" and id == "ball_blow_hard":
+				for i in whole.size():
+					whole[i] += 0.3 * sin(TAU * 2700.0 * i / SfxBank.RATE)
+			var there := _passed(whole, WARNED_HZ, WARNED_Q, true)
+			var worst := -INF
+			for at in range(Synth.seconds(ROOM_S), there.size() - Synth.seconds(0.05), Synth.seconds(0.05)):
+				worst = maxf(worst, linear_to_db(Synth.rms(there.slice(at, at + Synth.seconds(0.05))) / first))
+			_t.check("a near warning is heard %.1f s into every %s" % [ROOM_S, blow], worst <= -ROOM_DB, "%s: %.1f dB" % [id, worst])
+
+
+# A filter of the second order: what lies round `hz` (`near`), or below it.
+func _passed(wave: PackedFloat32Array, hz: float, q: float, near: bool) -> PackedFloat32Array:
+	var w := TAU * hz / SfxBank.RATE
+	var alpha := sin(w) / (2.0 * q)
+	var b0 := alpha if near else (1.0 - cos(w)) / 2.0
+	var b1 := 0.0 if near else 1.0 - cos(w)
+	var b2 := -alpha if near else b0
+	var out := PackedFloat32Array()
+	out.resize(wave.size())
+	var x1 := 0.0
+	var x2 := 0.0
+	var y1 := 0.0
+	var y2 := 0.0
+	for i in wave.size():
+		var y := (b0 * wave[i] + b1 * x1 + b2 * x2 + 2.0 * cos(w) * y1 - (1.0 - alpha) * y2) / (1.0 + alpha)
+		x2 = x1
+		x1 = wave[i]
+		y2 = y1
+		y1 = y
+		out[i] = y
+	return out
 
 
 func _sharp() -> void:

@@ -2,7 +2,7 @@ extends RefCounted
 
 # The ball owns the thunder: a gun, a turret or a spark moves neither camera nor pad and sounds softer,
 # and a bomb only shakes the camera a little. The ball's own hits come in three steps:
-# it knocks a machine, it wrecks one, it breaks a crowd. Each hit of a chain plays the next note of the pilot's tune.
+# it knocks a machine, it wrecks one, it breaks a crowd. No note lies on a hit: the band plays the pilot's tune when a long chain is over.
 # Danger, damage and the Warden's own moments are not touched. Every strength of it is a number in this file.
 # A start with FLAG, or F2 in a developer's start, brings back the old feel to compare.
 

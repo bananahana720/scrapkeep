@@ -93,7 +93,7 @@ const LANES := {
 		"slam_boom", "core_slam", "smash_crack", "womp", "land_thud", "hop", "ride_ledge_scuff",
 		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
 		"chunk_low", "kest_snare_crack",
-		"grown_crack", "grown_sub", "grown_tail", "grown_rattle", "line_bite", "line_hum",
+		"grown_crack", "grown_sub", "grown_tail", "grown_rattle", "line_bite", "line_hum", "grapple_clink", "throw_plain", "throw_beat",
 		"hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2", "spare_frame"]},
 }
 
