@@ -219,7 +219,8 @@ func _run() -> void:
 		_back_is_esc("Customize", custom.back)
 		custom.refresh()
 		_clean("Customize", custom)
-		_t.check("no two rows of the page read the same", custom.SLOT_WORDS.values().all(func(words): return custom.SLOT_WORDS.values().count(words) == 1))
+		var said: Array = Customize.SLOT_WORDS.values()
+		_t.check("no two rows of the page read the same", said.all(func(words: String) -> bool: return said.count(words) == 1))
 		_t.eq("no notice stands on the page", custom._hover.text, "")
 		_t.check("no row carries a how-to tooltip", custom.rows.values().all(func(r): return r.tooltip_text == ""))
 		var hidden := Customize.Card.new("x", "hidden", Color.WHITE, "Secret")
@@ -228,7 +229,7 @@ func _run() -> void:
 		var owned := Customize.Card.new("x", "owned", Color.WHITE, "Dusk")
 		_t.eq("an owned card writes its name", owned.caption(), "Dusk")
 		owned.named = false
-		_t.eq("a card that is its own color writes none", owned.caption(), "")
+		_t.check("a card that is its own color writes none", owned.caption() == "")
 		_t.eq("hover shows the name only", custom.hover_text(owned), "Dusk.")
 		owned.free()
 

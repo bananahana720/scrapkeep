@@ -729,7 +729,9 @@ func _build_cards() -> void:
 		var card := Card.new(id, state, r.get("tint", Palette.SAND), String(r.get("name", id)))
 		card.named = not slot in COLOR_SLOTS
 		if slot == "decal" and state != "hidden":
-			card.picture = resolver.resolve(id, assets).get("resource") as Texture2D
+			var art: Variant = resolver.resolve(id, assets).get("resource")
+			if art is Texture2D:
+				card.picture = art
 		cards.append(card)
 	for card in cards:
 		card.custom_minimum_size = _card_size

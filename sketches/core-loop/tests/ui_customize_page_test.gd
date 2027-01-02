@@ -1,10 +1,13 @@
 extends SceneTree
 
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration", "return_value_discarded", "unsafe_cast")
+
 const Game := preload("res://src/game.gd")
 const Customize := preload("res://src/ui/customize_page.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -161,6 +164,49 @@ func _fits(label: String, control: Control, screen: Vector2) -> void:
 	_t.check(label, rect.size.x > 0.0 and rect.position.x >= 0.0 and rect.position.y >= 0.0 and rect.end.x <= screen.x + 0.5 and rect.end.y <= screen.y + 0.5, str(rect))
 
 
+func _notice_clear(tag: String, page) -> void:
+	var panel: Control = _game.hud._ach_panel
+	if not panel.visible:
+		_game.hud.take_found("Night Shift", "Dune FM")
+	var waited := 0.0
+	while not panel.visible and waited < 8.0:
+		await process_frame
+		waited += root.get_process_delta_time()
+	await _frames(2)
+	var notice := panel.get_global_rect()
+	_t.check("%s a notice is up" % tag, panel.is_visible_in_tree() and notice.has_area(), str(notice))
+	var under: Array = []
+	for control in page.rows.values() + page._portraits.values() + page.cards:
+		var rect: Rect2 = control.get_global_rect()
+		if control in page.cards:
+			rect = rect.intersection(page._scroll.get_global_rect())
+		if control.is_visible_in_tree() and notice.intersects(rect):
+			under.append("%s %s" % ["Back" if control == page.back else String(control.name), rect])
+	_t.check("%s the notice covers no control" % tag, under.is_empty(), "notice %s over %s" % [notice, under])
+
+
+# The ball's sphere (radius 1 at the origin) as the preview camera shows it.
+func _ball_rect(page) -> Rect2:
+	var camera: Camera3D = page._camera
+	var box := Rect2(camera.unproject_position(Vector3.ZERO), Vector2.ZERO)
+	for axis: Vector3 in [camera.global_basis.x, camera.global_basis.y]:
+		box = box.expand(camera.unproject_position(axis)).expand(camera.unproject_position(-axis))
+	box.position += page._container.global_position
+	return box
+
+
+func _few_words(tag: String, page) -> void:
+	var labels: Array = page.find_children("*", "Label", true, false).filter(func(label): return label.is_visible_in_tree() and label.text != "")
+	_t.check("%s no words stand on the page at rest" % tag, labels.is_empty(), str(labels.map(func(label): return label.text)))
+	var words: Array = []
+	for row in page.rows.values():
+		if row.is_visible_in_tree():
+			words.append_array(row.text.split(" ", false))
+	_t.check("%s buttons say 12 words or fewer" % tag, words.size() <= 12, "%d %s" % [words.size(), words])
+	var named: Array = page.cards.slice(1).map(func(card): return card.caption()).filter(func(line): return line != "")
+	_t.check("%s only the first paint card is named" % tag, page.slot == "paint" and page.cards.size() > 1 and named.is_empty(), str(named))
+
+
 # CUSTOMIZE.md section 9 ACCEPTANCE, the page bullet.
 func _page_checks(page, profile, screens) -> void:
 	var finishes := Cosmetics.for_slot("paint", "pylon_engineer")
@@ -249,8 +295,15 @@ func _page_checks(page, profile, screens) -> void:
 	_t.check("the mark stays under 0.6 s", not profile.is_seen(fresh))
 	page._age_new_marks(0.4)
 	_t.check("the mark clears after 0.6 s on screen", profile.is_seen(fresh) and page.card_for(fresh).state == "owned" and not page.slot_has_new("paint"))
-	# Layout at both target sizes: every visible control inside the screen.
+	# Layout at both target sizes: every visible control inside the screen. Speech sits where a real line's box would.
+	var bubble = _game.workshop().bubble
+	bubble.say_line("moss", "That coat suits you. Roll it round once so I can see the back.")
+	var line_box: Vector2 = bubble.size
+	bubble.hush()
+	var base_scale := root.content_scale_size
 	for screen in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		# The HUD and speech place themselves by the real screen.
+		root.content_scale_size = Vector2i(screen)
 		page.layout(screen)
 		await _frames(3)
 		var tag := "%dx%d" % [int(screen.x), int(screen.y)]
@@ -263,6 +316,12 @@ func _page_checks(page, profile, screens) -> void:
 		_fits("%s card grid fits" % tag, page._scroll, screen)
 		_fits("%s hover line fits" % tag, page._hover, screen)
 		_t.check("%s preview takes 55%% of the width" % tag, absf(page._container.get_rect().end.x - screen.x * Customize.PREVIEW_SHARE) < 1.0, str(page._container.size))
+		await _notice_clear(tag, page)
+		var said: Rect2 = MossBubble.seats(screen, line_box)[0]
+		var ball := _ball_rect(page)
+		_t.check("%s a spoken line stands clear of the ball" % tag, said.has_area() and ball.has_area() and not said.intersects(ball), "line %s ball %s" % [said, ball])
+		_few_words(tag, page)
+	root.content_scale_size = base_scale
 	page.layout(screens._screen())
 	await _frames(2)
 	# A new shell shows every size once, and then rests at the first.
