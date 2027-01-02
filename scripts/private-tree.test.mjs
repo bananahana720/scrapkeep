@@ -30,7 +30,7 @@ test("no public file holds the id of a job or a workspace of an account", () => 
     { cwd: ROOT },
   );
   assert.ok(!ran.error && ran.status <= 1, ran.stderr);
-  const own = "scripts/fold-registry.test.mjs"; // It holds a made-up one.
+  const own = "scripts/fold-registry.test.mjs"; // quirk: it holds a made-up one.
   assert.deepEqual(
     ran.stdout.split("\n").filter((file) => file && file !== own),
     [],

@@ -64,7 +64,7 @@ export function wordHits(text, words) {
 // quirk: some tools write a folder's path as one name, with a dash for each slash.
 const HOME_NAME = /(?<!\w)-(?:home|Users)-([A-Za-z][A-Za-z0-9]*)-/g;
 
-// Every tracked text file, as it stands: a diff only shows what is new.
+// quirk: reads every tracked text file as it stands, because a diff only shows what is new.
 export function homesInTree(root) {
   const ran = gitRun(
     ["grep", "-I", "-n", "-E", "([/\\\\-]|%2[Ff])(home|Users)([/\\\\-]|%2[Ff])+[A-Za-z]"],
