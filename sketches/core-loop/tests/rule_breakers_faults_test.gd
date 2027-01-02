@@ -1,6 +1,7 @@
 extends "res://tests/support/rule_breakers_yard.gd"
 # guards: src/build/rule_breakers/effect.gd drop_beaten drop_all
 # guards: src/build/rule_breakers/rules.gd hold let_go forget
+# guards: src/movement/player_ball.gd roll_past rolled_past rolls_past
 # guards: src/movement/exception_hold.gd not_ground
 @warning_ignore_start("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_call_argument", "unsafe_cast")
 
@@ -257,6 +258,17 @@ func _given_back(wall: Node3D, enemy: Node3D) -> void:
 	_t.check("rammed: and is let go after that", not _let_through(enemy), "")
 
 
+# As one that the ball rammed, nobody threw and that falls out of its way: the wall's hold is the only one left then.
+func _fell_aside(wall: Node3D, enemy: Node3D) -> void:
+	_game.player.roll_past(enemy)
+	wall.turn_down(_base + Vector3(0, 1, 16.9), Vector3(0, 0, -1))
+	_game.player.rolled_past(enemy.get_instance_id())
+	_t.check("fell aside: the wall keeps what the ball is past", enemy in wall.falling() and _let_through(enemy), "")
+	wall.forget()
+	await _ticks(3)
+	_t.check("fell aside: and is let go after that", not _let_through(enemy), "")
+
+
 # As one that the ball carries ahead to throw it.
 func _somebody_elses() -> void:
 	var wall: Node3D = _hold("wrong_way_down")
@@ -271,6 +283,7 @@ func _somebody_elses() -> void:
 	_t.check("carried: who held it first still does", _let_through(pack[0]) and not _let_through(pack[1]), "")
 	_game.player.put_down(pack[0])
 	await _given_back(wall, pack[2])
+	await _fell_aside(wall, pack[1])
 	_clear(pack)
 	_drop("wrong_way_down")
 
