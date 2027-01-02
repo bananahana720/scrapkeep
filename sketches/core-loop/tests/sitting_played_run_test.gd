@@ -1,4 +1,4 @@
-# smoke: bots timeout=1800s (four real-tick played game children from the title to the win at Brindle)
+# smoke: bots timeout=1800s (five real-tick played game children from the title to the win at Brindle)
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -9,7 +9,7 @@ const Profile := preload("res://src/core/profile.gd")
 # The sitting launch, --profile=sitting-earned (loops on: heat, overtime, marked hull),
 # with the called shot switched on beside it, played by the self-play bot with real ticks to the win at Brindle
 # (final world 1). The run log's "loops" block (src/core/loop_tally.gd, the redline's counts for heat)
-# must show each loop fired at least once, and the profile the run saved in its own scratch folder must
+# must show each loop fired at least once (but see RIDDEN), and the profile the run saved in its own scratch folder must
 # hold what it earned and load again. The bot saves to user://self-play-<name> (src/game.gd takes that
 # branch before the sitting-earned one), so the real user://sitting-earned and profile are never touched.
 # The bot makes the choices in tools/bot_loops.gd that the skipper would otherwise skip. The
@@ -17,7 +17,7 @@ const Profile := preload("res://src/core/profile.gd")
 # shot and overtime by switching their hands off. Without the called_shot hand the bot skips aiming
 # and pressing Interact for the shot. Each must read that loop as not fired and every other loop as the
 # full run read it (but see RIDDEN), so a hand that does nothing, or a count that is always on, cannot pass.
-# Evidence limit: one seed, skipper policy, headless; a loop the bot never plays reads as not fired.
+# Evidence limit: two seeds, skipper policy, headless; a loop the bot never plays reads as not fired.
 
 const LOOPS := ["heat", "overtime", "called_shot", "marked_hull"]
 # Loops the bot cannot fire yet, so the run does not assert them. A loop here is not asserted as fired, and the
@@ -27,16 +27,19 @@ const OPEN := []
 # marked hull needs (trade_pockets.gd draws one by seed and stage). Of the seeds 1 to 12 only 4 and 5 had
 # all four loops in one run, so a change of play can turn it red: then count the loops on several seeds first.
 const SEED := 5
+# A second full ride, for the RIDDEN loops alone. The bell rings on it, so the bell's control rides it too.
+const SPARE_SEED := 4
 # Loops that hang on how the ride goes: heat takes near misses close together (redline.gd), and the bell rings only once the
 # yard's crew is beaten (stage_locks.gd). Another loop switched off sends the ball another way, so the other controls do
-# not say whether these fired. The full run must still fire them, and the other controls must still show the heat on and
-# fed, and the robot in the yard's fight.
+# not say whether these fired, and any change of play can move them from one seed to another. So one of the two full
+# rides must fire each of them, and the other controls must still show the heat on and fed, and the robot in the yard's
+# fight. Everything else is asked of the ride on SEED, which must be won.
 const RIDDEN := ["heat", "overtime"]
 # One control per row: the loop it shows as not fired, and the flag that switches it off.
 const CONTROLS := [
 	{"off": "heat", "flag": "--heat=off"},
 	{"off": "called_shot", "flag": "--self-play-hand-off=called_shot"},
-	{"off": "overtime", "flag": "--self-play-hand-off=overtime"},
+	{"off": "overtime", "flag": "--self-play-hand-off=overtime", "seed": SPARE_SEED},
 ]
 
 
@@ -49,8 +52,9 @@ var _done := false
 func _initialize() -> void:
 	var pid := OS.get_process_id()
 	_runs["full"] = _start("sitrun-%d" % pid, [])
+	_runs["spare"] = _start("sitrun-spare-%d" % pid, [], SPARE_SEED)
 	for control in CONTROLS:
-		_runs[control["off"]] = _start("sitrun-%s-%d" % [control["off"], pid], [control["flag"]])
+		_runs[control["off"]] = _start("sitrun-%s-%d" % [control["off"], pid], [control["flag"]], control.get("seed", SEED))
 
 
 func _process(_delta: float) -> bool:
@@ -71,18 +75,22 @@ func _process(_delta: float) -> bool:
 	var controls := {}
 	for control in CONTROLS:
 		controls[control["off"]] = _finish(_runs[control["off"]])
-	_judge(_t, full, controls)
+	_judge(_t, full, _finish(_runs["spare"]), controls)
 	quit(_t.verdict())
 	return true
 
 
-func _judge(t, full: Dictionary, controls: Dictionary) -> void:
+func _judge(t, full: Dictionary, spare: Dictionary, controls: Dictionary) -> void:
 	t.eq("the sitting run reaches the win and quits 0", full["code"], 0)
 	t.check("the bot says the run was won", full["text"].contains("self-play: run won at "), _tail(full["text"]))
 	var last: Dictionary = full["last"]
 	t.check("the run log has a closing line", not last.is_empty(), str(full["lines"]) + " lines")
 	t.eq("the run was won", last.get("outcome", ""), "won")
 	var fired := _fired(last)
+	t.check("the spare ride wrote a closing line", not spare["last"].is_empty(), _tail(spare["text"]))
+	var spare_fired := _fired(spare["last"])
+	for loop: String in RIDDEN:
+		fired[loop] = fired[loop] or spare_fired[loop]
 	var expected := ["called_shot"]
 	for flag: String in Tuning.SITTING_SET:
 		t.eq("%s is enabled in the sitting launch" % flag, Tuning.SITTING_SET[flag], "on")
@@ -92,7 +100,7 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 	var fired_count := 0
 	for loop in LOOPS:
 		checked.append(loop)
-		var detail := "count %s" % str(_counts(last).get(loop, 0))
+		var detail := "count %s, spare ride %s" % [_counts(last).get(loop, 0), _counts(spare["last"]).get(loop, 0)]
 		if loop in OPEN:
 			t.check("%s has no hand yet and did not fire (when it fires, take it off OPEN)" % loop, not fired.get(loop, false), detail)
 		else:
@@ -105,7 +113,7 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 	_holds(t, "the robot spent a full shell, so a cook-off alone does not pass", int(heat.get("detonations", 0)) > 0, str(heat))
 	t.eq("every loop that has a hand fired", fired_count, LOOPS.size() - OPEN.size())
 	_check_profile(t, full)
-	print("RECEIPT %s" % JSON.stringify({"seconds": snappedf(full["seconds"], 1.0), "loops": _counts(last), "fired": fired}))
+	print("RECEIPT %s" % JSON.stringify({"seconds": snappedf(full["seconds"], 1.0), "loops": _counts(last), "spare": _counts(spare["last"]), "fired": fired}))
 	for control in CONTROLS:
 		var off: String = control["off"]
 		var ran: Dictionary = controls[off]
@@ -114,9 +122,10 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 		t.check("the %s control wrote a closing line" % off, not ran["last"].is_empty(), _tail(text))
 		t.check("the %s control reads it as not fired" % off, not cfired.get(off, true) and cfired.has(off), str(_counts(ran["last"])))
 		t.check("the %s control switches a fired loop off" % off, fired.get(off, false))
+		var same_seed := spare_fired if control.get("seed", SEED) == SPARE_SEED else fired
 		for loop in expected:
 			if loop != off and loop not in RIDDEN:
-				t.eq("the %s control preserves %s" % [off, loop], cfired.get(loop), fired.get(loop))
+				t.eq("the %s control preserves %s" % [off, loop], cfired.get(loop), same_seed.get(loop))
 		if off != "heat":
 			var closing: Dictionary = ran["last"]
 			var fed: Dictionary = closing.get("redline", {})
@@ -178,7 +187,7 @@ func _tail(text: String) -> String:
 
 # One played child, started and left running: a fresh XDG tree, so its own app_userdata holds only
 # this run. sh keeps its output and, last, its exit code, so the test can poll without blocking.
-func _start(save: String, extra: Array) -> Dictionary:
+func _start(save: String, extra: Array, ride_seed := SEED) -> Dictionary:
 	var base := ProjectSettings.globalize_path("user://").path_join("sitrun-%d-%s" % [OS.get_process_id(), save])
 	for dir in ["data", "config", "cache"]:
 		DirAccess.make_dir_recursive_absolute(base.path_join(dir))
@@ -186,7 +195,7 @@ func _start(save: String, extra: Array) -> Dictionary:
 	var args: Array = ["-c", "out=$1; shift; \"$@\" > \"$out\" 2>&1; echo $? > \"$out.code\"", "sh", out, "env"]
 	args += ChildRuns.home_env(base) + [OS.get_executable_path(),
 		"--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"), "--",
-		"--self-play", "--self-play-until=win", "--self-play-hold=1", "--self-play-save=" + save, "--self-play-seed=%d" % SEED, "--profile=sitting-earned", "--called-shot=on", "--final-world=1"]
+		"--self-play", "--self-play-until=win", "--self-play-hold=1", "--self-play-save=" + save, "--self-play-seed=%d" % ride_seed, "--profile=sitting-earned", "--called-shot=on", "--final-world=1"]
 	args.append_array(extra)
 	var pid := OS.create_process("sh", args)
 	return {"base": base, "out": out, "save": save, "pid": pid}
