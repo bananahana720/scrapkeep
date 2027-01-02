@@ -73,6 +73,7 @@ const ROWS := {
 	"event_progress": {"group": "event", "color": Palette.VERDIGRIS, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"table_shot": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "chevron", "sound": "special_fire", "hud": "", "objective": "", "priority": 1},
 	"table_phase": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "special_fire", "hud": "", "objective": "", "priority": 1},
+	"table_rises": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"table_chain_ended": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ultimate_land", "hud": "", "objective": "", "priority": 0},
 	"table_move": {"group": "event", "color": Palette.ARC, "shape": "chevron", "sound": "special_fire", "hud": "", "objective": "", "priority": 0},
 	"launched": {"group": "flow", "color": Palette.AMBER, "shape": "arrow", "sound": "launch_roar", "hud": "", "objective": "Hold your line", "priority": 3},
@@ -514,6 +515,7 @@ const WEIGHT_EXEMPT := {
 	"table_shot": "World, interaction and activity rows own their contextual glyph and sound.",
 	"table_move": "World, interaction and activity rows own their contextual glyph and sound.",
 	"table_phase": "World, interaction and activity rows own their contextual glyph and sound.",
+	"table_rises": "The band tells it, so it has no impact and no cue of its own.",
 	"table_chain_ended": "Reward and economy ladders own the cue; rewards never stop time.",
 }
 

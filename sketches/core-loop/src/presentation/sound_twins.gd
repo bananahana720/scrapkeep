@@ -387,6 +387,8 @@ const NOT_ACT := [
 		"facts": ["ROWS:table_move"]},
 	{"why": "three shots start the table's mode, and machines beaten in it its peak: the lamps and the rail at every shot show it in the same step (park_table.gd _show_chain). The horde it calls has a sign of its own", "traced": true,
 		"facts": ["ROWS:table_phase"]},
+	{"why": "no sound of its own: the band's tune rises for each machine beaten in the table's mode, and the machine breaks in the same step (park_table.gd _on_killed, _on_mown)", "traced": true,
+		"facts": ["ROWS:table_rises"]},
 	{"why": "a reward: the chain of the park's table pays, at its end or as the ball banks it: every shot but the banked one lights up again in the same step (park_table.gd _show)", "traced": true,
 		"facts": ["ROWS:table_chain_ended"]},
 	{"why": "echo of the player's own ram: the struck hook swings and the struck drum's skin dents in the same call that plays it (hook_racks.gd _touch, fender_run.gd _strike)", "traced": true,

@@ -95,6 +95,9 @@ signal launched(velocity: Vector3)
 signal table_shot(id: String, at: Vector3, mult: int)
 @warning_ignore("unused_signal")
 signal table_phase(phase: String)
+# A machine beaten in the mode brought its peak this near, from 0 to 1.
+@warning_ignore("unused_signal")
+signal table_rises(share: float)
 @warning_ignore("unused_signal")
 signal table_chain_ended(mult: int, pay: float)
 # The ball made a move of this kind and the chain has so many steps, or "" when a poor landing or a hit took its moves or its pot.

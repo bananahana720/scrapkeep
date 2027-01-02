@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_dam()
 	_every_park()
 	_bass_in_the_drop()
+	_made_kicks()
 	_back_in_fight()
 	_fall()
 	_bed_after_the_fall()
@@ -247,6 +248,48 @@ func _bass_in_the_drop() -> void:
 			band.render(bar / 16)
 		var drop := _heard(band, bar)
 		t.check("%s has a bigger bass in its drop than in its fight" % park, band.section == "drop" and drop - fight >= 3.0, "%s fight %.1f drop %.1f" % [band.section, fight, drop])
+
+
+# The kicks the game makes for World 3's drops: one on every beat of the band, low, and gone with the drop.
+func _made_kicks() -> void:
+	WardenMusic.reset_for_tests()
+	for park: String in ["highdraft", "highdraft_crown"]:
+		var band := Ace.new("res://assets/music_ace/%s/manifest.json" % park)
+		band.start_level(0, true)
+		var beat := int(band.clips["drop"]["beat"])
+		var short := floori(beat / 20.0)
+		var hit_len := floori(beat / 5.0)
+		var tail_len := floori(beat / 2.5)
+		_run_on(band, beat * 24)
+		var _at := band.drop_now()
+		while band.section != "drop" and band.clock < beat * 48:
+			_run_on(band, 64)
+		for v: Ace.Voice in band.voices + band.fading:
+			if not v.guest.has("midi"):
+				v.gain = 0.0
+				v.target = 0.0
+		_run_on(band, posmod(band.origin - band.clock, beat) + beat - short)
+		var off := 0
+		var turns := 0
+		for i in 11:
+			var before := _heard(band, short)
+			var hit := _heard(band, hit_len)
+			_run_on(band, short)
+			var tail := band.render(tail_len)
+			for k in range(1, tail.size()):
+				turns += int((tail[k - 1].x < 0.0) != (tail[k].x < 0.0))
+			_run_on(band, beat - short * 2 - hit_len - tail_len)
+			off += int(before > -50.0 or hit < -25.0)
+		var hz := turns / 2.0 / (11.0 * (tail_len) / Ace.RATE)
+		var _low := t.check("%s's drop has a low kick on every beat" % park, band.section == "drop" and off == 0 and absf(hz - 49.0) < 2.0, "%s, %d of 11 off, tail at %.1f Hz" % [band.section, off, hz])
+		while band.section == "drop" and band.clock < beat * 96:
+			_run_on(band, beat)
+		_run_on(band, beat)
+		var _gone := t.eq(park + "'s kick goes with the drop", band.voices.filter(func(v: Ace.Voice) -> bool: return v.guest.has("midi")).size(), 0)
+
+
+func _run_on(band: Ace, frames: int) -> void:
+	var _sound := band.render(frames)
 
 
 func _heard(band: Ace, frames: int) -> float:
