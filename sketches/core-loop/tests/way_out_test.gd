@@ -167,7 +167,7 @@ func _run() -> void:
 		elif arg.begins_with("--rate="):
 			jobs = jobs.filter(func(job: Array) -> bool: return job[1] == int(arg.trim_prefix("--rate=")))
 		elif arg == "--sees":
-			jobs = jobs.filter(func(job: Array) -> bool: return job[2] == 0 and PLACES[job[0]].has("sees"))
+			jobs = jobs.filter(func(job: Array) -> bool: return job[2] == 0 and "sees" in PLACES[job[0]])
 		elif arg.begins_with("--seed="):
 			dice = int(arg.trim_prefix("--seed="))
 		elif arg.begins_with("--plant-"):
