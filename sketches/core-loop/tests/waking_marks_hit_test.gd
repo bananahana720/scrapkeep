@@ -9,6 +9,8 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
+
 # Red means danger. For every attack of the Waking: whoever stands in the mark when it falls loses
 # health on that very tick, whoever rolls in while it is still lit does too, whoever stands beside
 # it does not, and each mark hits once. The broom reaches no further than its strip,

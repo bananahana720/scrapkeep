@@ -3,6 +3,7 @@ extends "res://src/boss/colossal_boss.gd"
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const BigBlow := preload("res://src/boss/big_blow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Lens := preload("res://src/boss/waking_lens.gd")
@@ -685,7 +686,8 @@ func blow() -> Node3D:
 # Where the next marked blow lands and how far its mark has filled, 0 to 1. Empty while none is coming.
 func coming_blow() -> Dictionary:
 	if blow() == null or _blow.is_done():
-		var arm := floors.coming_arm(ctx.player.shown_position() - _center, ctx.player.planar_velocity()) if floors != null else {}
+		var ball: PlayerBall = ctx.player
+		var arm := floors.coming_arm(ball.shown_position() - _center, ball.planar_velocity()) if floors != null else {}
 		return {"at": _deck() + arm.at, "share": arm.share} if not arm.is_empty() else {}
 	var at: Vector3 = _blow.centre
 	if phase == 2 and _blow.attack_id == "waking_bite":
