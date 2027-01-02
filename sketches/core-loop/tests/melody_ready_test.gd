@@ -5,6 +5,7 @@ const AudioDirector := preload("res://src/presentation/audio.gd")
 const ChainTune := preload("res://src/presentation/chain_tune.gd")
 const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
+const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const SetDirector := preload("res://src/presentation/set_director.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
@@ -222,7 +223,7 @@ func _chain() -> void:
 		audio.warm_grid_key()
 		while audio.warm_next_note():
 			pass
-		engine.settle_stingers()
+		MusicEngine.settle_stingers()
 		_clear_logs()
 		var made: int = Synth.made_on_game_thread
 		_rams(5)

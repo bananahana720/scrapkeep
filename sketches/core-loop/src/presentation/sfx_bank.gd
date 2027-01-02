@@ -195,7 +195,7 @@ const TRIM_DB := {
 	"crater_crump_sub_boom": -3.0, "steam_whistle_percussion_drop": -3.0, "ancient_family_drop": -3.0,
 	"cracked_wall_crumble": -5.0, "kest_snare_crack": -5.0, "companion_chirp_escape": -9.0, "kest_blast_lift": -6.0,
 	"kest_falling_triad": -4.0, "kest_muffled_thump": -12.0, "line_load": -22.0, "motif_accumulate": -12.0,
-	"motif_line": -7.0, "motif_stinger": -4.0, "pin_double_thwack": 0.5, "rebound_spring_snap": -9.0,
+	"motif_line": -7.0, "motif_stinger": -4.0, "pin_double_thwack": -1.0, "rebound_spring_snap": -9.0,
 	"rivet_cymbal_choke": -4.0, "rivet_snare_flam": -4.0, "sable_root_fifth": -8.0,
 	"armor_shed_small": -6.0, "armor_shed": -5.0, "armor_shed_big": -4.0, "armor_reclaim": -7.0,
 	"armor_deflect": -10.0,

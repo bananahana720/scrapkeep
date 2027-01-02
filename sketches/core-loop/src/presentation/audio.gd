@@ -7049,7 +7049,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		_land_hard_blow()
 		_thrown_lands = kind == "pin"
 		# Its small landing has just begun in this same moment. The hard one takes its place.
-		if _thrown_lands and _in_fight():
+		if _thrown_lands:
 			stop("pin_double_thwack")
 	_answer_armour(enemy, shot)
 	if kind == "synergy" or (_horde_on_cached and not hard and kind in ["arc", "pin", "fusion", "item_proc"]):
@@ -7071,6 +7071,9 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)
 	var sound := "" if contact or not _in_fight() else MixRows.LIGHT_HIT
+	# The first ram of a fight lands before its mix is in. It is the same metal. On a Warden the steps of its guard are heard instead.
+	if contact and not _in_fight() and not _on_posture_fight(enemy):
+		sound = "ball_blow"
 	if hard and _in_fight() and MixRows.HARD_BLOW["own_pitch"]:
 		play("enemy_struck", db, MixRows.blow_pitch(force), "SFX", sound, -1, shot)
 	elif _on_posture_fight(enemy):
