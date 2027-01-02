@@ -36,7 +36,7 @@ const OVERRIDE_CODES := {
 	},
 	"code_single_docket": {
 		"name": "Single Docket",
-		"text": "Racks hang your pinned maker. Foreman kindness kiosks stay shut.",
+		"text": "Racks hang your order's maker. Foreman kindness kiosks stay shut.",
 		"upside": "maker_focused_shelves",
 		"downside": "kindness_sealed",
 		"downside_text": "Foreman kindness kiosks stay shut.",

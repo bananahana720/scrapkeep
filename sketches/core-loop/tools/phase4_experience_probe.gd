@@ -364,7 +364,7 @@ func _ui(game) -> void:
 	var orders := Orders.new()
 	root.add_child(orders)
 	orders.refresh(game.ctx.profile)
-	var header := orders.get_child(0) as PanelContainer
+	var header := orders.find_child("BodyPlate", true, false) as PanelContainer
 	var header_box := header.get_theme_stylebox("panel") if header != null else null
 	var thin := 0
 	for button in orders.order_rows.values():

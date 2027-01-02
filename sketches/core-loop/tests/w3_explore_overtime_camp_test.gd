@@ -1,5 +1,6 @@
 extends SceneTree
 
+const WorkOrdersPage := preload("res://src/ui/work_orders_page.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -311,19 +312,19 @@ func _live_game_stage_and_camp() -> void:
 		var storm := page.find_child("monsoon_haul", true, false) as Button
 		_t.check("three offers show who can sign", rush != null and storm != null and page.find_child("highdraft_eclipse", true, false) != null)
 		if rush != null and storm != null:
-			_t.check("the Dig job tells me what unlocks it", storm.disabled and "the Waking" in storm.text)
-			var left := rush.get_node("Action") as Label
-			var right := storm.get_node("Action") as Label
-			_t.check("Locked and available actions line up", left.text == "Sign" and right.text == "Locked"
+			_t.check("the Dig job tells me what unlocks it", storm.disabled and "the Waking" in _plate_of(page, storm))
+			var left := rush.get_node("Mark") as Control
+			var right := storm.get_node("Mark") as Control
+			_t.check("Locked and available actions line up", rush.accessibility_description == "Sign" and storm.accessibility_description == "Locked"
 				and is_equal_approx(left.get_global_rect().end.x, right.get_global_rect().end.x))
-			_t.check("The loan has to be earned", "Recover the Pump Striker" in rush.text)
+			_t.check("The loan has to be earned", "Recover the Pump Striker" in _plate_of(page, rush))
 			Push.click(root, storm)
 			_t.eq("clicking locked work cannot sign it", ShiftBoard.next_contract(game.ctx.profile), {})
 			rush.grab_focus()
 			Push.key(root, KEY_ENTER)
 			await process_frame
 			_t.eq("Enter signs the order for the next departure", ShiftBoard.next_contract(game.ctx.profile).get("id"), "overtime_rush")
-			_t.check("the signed order keeps focus and shows how to withdraw", rush.has_focus() and rush.get_node("Action").text == "Withdraw")
+			_t.check("the signed order keeps focus and shows how to withdraw", rush.has_focus() and rush.accessibility_description == "Withdraw")
 			Push.pad(root, JOY_BUTTON_A)
 			await process_frame
 			_t.eq("a pad can withdraw that order", ShiftBoard.next_contract(game.ctx.profile), {})
@@ -457,3 +458,9 @@ static func _prize_spacing_conflicts(prizes: Array, min_m := 8.0) -> Array:
 			if d < min_m:
 				out.append("%s <-> %s (%.2f m)" % [a["id"], b["id"], d])
 	return out
+
+
+# What the plate says of the row in hand.
+func _plate_of(page: WorkOrdersPage, row: Button) -> String:
+	row.grab_focus()
+	return page.detail.text

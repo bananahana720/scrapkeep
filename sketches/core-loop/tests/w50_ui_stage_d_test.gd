@@ -111,32 +111,35 @@ func _check_work_orders_licenses_overrides() -> void:
 	Push.key(root, KEY_E)
 	await _frames(1)
 	_t.eq("E switches Work Orders to licenses tab", page.active_tab, "licenses")
+	var sheet: WorkOrdersPage = page
+	sheet.open_fold()
 	_t.eq("all 7 Maker Licenses rendered", page.license_cards.size(), WorkOrders.LICENSES.size())
 
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	await _frames(1)
 	_t.eq("pad RB switches Work Orders to overrides tab", page.active_tab, "overrides")
 	_t.eq("every Foreman Override Code that can be opened rendered", page.override_rows.keys(), WorkOrders.listed_codes(profile))
-	_t.eq("all 4 Head Starts rendered", page.head_start_rows.size(), MetaOptions.ids().size())
+	(sheet.find_child("HeadStarts", true, false) as Button).grab_focus()
+	_t.check("all 4 Head Starts read", MetaOptions.ids().all(func(id: String) -> bool: return sheet.detail.text.contains(MetaOptions.row(id).name)), sheet.detail.text)
 	for cid in page.override_rows:
-		var row_text := String(page.override_rows[cid].text)
+		var row_text := _opens(sheet, cid)
 		_t.check("locked override %s shows readable unlock hint" % cid,
-			not row_text.ends_with("\nLocked.") and not row_text.contains("wo_") and not row_text.contains("waking_stilled") and not row_text.contains("mind_quieted") and not row_text.contains("Patch"),
+			not row_text.ends_with("Locked.") and not row_text.contains("wo_") and not row_text.contains("waking_stilled") and not row_text.contains("mind_quieted") and not row_text.contains("Patch"),
 			row_text)
-	_t.check("code_glass_rail unlock hint names order and achievement",
-		String(page.override_rows["code_glass_rail"].text).contains("Glass Rail order") and String(page.override_rows["code_glass_rail"].text).contains("Waking Stilled"),
-		String(page.override_rows["code_glass_rail"].text))
+	_t.check("code_glass_rail unlock hint names the order and the deed",
+		_opens(sheet, "code_glass_rail").contains("Glass Rail order") and _opens(sheet, "code_glass_rail").contains("till the Waking"),
+		_opens(sheet, "code_glass_rail"))
 	_t.check("code_single_docket unlock hint names No Favors order",
-		String(page.override_rows["code_single_docket"].text).contains("No Favors order"),
-		String(page.override_rows["code_single_docket"].text))
-	_t.check("code_double_shift unlock hint names West Signal and Mind Quieted",
-		String(page.override_rows["code_double_shift"].text).contains("West Signal order") and String(page.override_rows["code_double_shift"].text).contains("Mind Quieted"),
-		String(page.override_rows["code_double_shift"].text))
+		_opens(sheet, "code_single_docket").contains("No Favors order"),
+		_opens(sheet, "code_single_docket"))
+	_t.check("code_double_shift unlock hint names West Signal and the deed",
+		_opens(sheet, "code_double_shift").contains("West Signal order") and _opens(sheet, "code_double_shift").contains("uiet the Mind"),
+		_opens(sheet, "code_double_shift"))
 	# The orders behind these three belong to pilots who cannot be chosen yet, so each names a deed anybody can do.
 	for deed: Array in [["code_full_roster", "ach_w20_kill_first", "break three kill-first specials"],
-			["code_cut_governor", "highdraft_warden_broken", "break the Ballast Warden"], ["code_open_manifest", "ach_meta_shelf_preview", "crumble two cracked walls"]]:
-		var words := String(page.override_rows[deed[0]].text)
-		_t.check("%s says which deed opens it" % deed[0], words.contains(deed[2]), words)
+			["code_cut_governor", "highdraft_warden_broken", "break the ballast warden"], ["code_open_manifest", "ach_meta_shelf_preview", "crumble two cracked walls"]]:
+		var words := _opens(sheet, deed[0])
+		_t.check("%s says which deed opens it" % deed[0], words.to_lower().contains(deed[2]), words)
 		_t.check("%s stays shut until then" % deed[0], not MetaOptions.override_open(deed[0], profile))
 		var done := Profile.new()
 		done.earn(deed[1], 1.0)
@@ -154,6 +157,13 @@ func _check_work_orders_licenses_overrides() -> void:
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 	_t.check("Esc closes Work Orders back to title", not screens.work_orders_open() and _game.flow.state_name() == "title")
+
+
+# What the plate says of a run rule in hand.
+func _opens(page: WorkOrdersPage, code: String) -> String:
+	var row: Button = page.override_rows[code]
+	row.grab_focus()
+	return page.detail.text
 
 
 func _check_overlay_viewport_bounds() -> void:
@@ -393,7 +403,7 @@ func _check_settings_and_callers_and_slop_guards() -> void:
 	# and WorkOrdersPage resolves option payouts (e.g. wo_patch_1).
 	var wo_tmp := WorkOrdersPage.new()
 	_t.check("WorkOrdersPage _pay_words handles option payouts",
-		wo_tmp._pay_words({"option": "pocket_key"}).contains("Opens "))
+		WorkOrdersPage._pay_words({"option": "pocket_key"}).contains("Opens "))
 	wo_tmp.free()
 	for path in ["res://src/ui/work_orders_page.gd", "res://src/ui/logbook_page.gd"]:
 		var src := FileAccess.get_file_as_string(path)
