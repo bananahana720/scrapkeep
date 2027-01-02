@@ -4,7 +4,7 @@ extends SceneTree
 # has a vignette file (src/world/park/props/park_<park>.json) keeps its schema, names only kinds and variants its kit has,
 # has a kit of at least MIN_KINDS kinds with at least two variants each, expands to instances that pass every placement
 # rule (line_clear, route_lane, keepout, home_clear, play_rect, slope, seat), expands the same twice, and builds views that
-# carry a visibility range, cast no shadow but a hero's LOD0, and collide with nothing. Until a park has a file, the
+# carry a visibility range, cast no shadow but a hero's LOD0 and LOD1, and collide with nothing. Until a park has a file, the
 # fixture (tests/fixtures/park_props: a manifest over existing GLBs and four spots on park_dam) stands in for the whole
 # check, so the pass is never empty, and a park without a file is not counted. Planted controls that must fail: an
 # instance on a line, one inside a keepout, one beside a home, tier edges at the line and a kicker run-out.
