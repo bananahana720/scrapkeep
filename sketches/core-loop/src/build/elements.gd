@@ -14,11 +14,11 @@ const ROWS := {
 	"frost:water": {"behaviour": "create_surface", "surface": "ice",
 		"found": "Frost on water freezes into a road you can drive."},
 	"arc:water": {"behaviour": "electrify", "radius": 8.0, "seconds": 3.0, "interval": 0.25, "damage": 8.0,
-		"found": "Arc on water electrifies it: anything standing in it gets shocked."},
+		"found": "Arc on water electrifies it, shocking anything standing in it."},
 	"arc:ice": {"behaviour": "shatter", "radius": 6.5, "damage": 26.0,
 		"found": "Arc cracks ice into a burst of shards."},
 	"kinetic:ice": {"behaviour": "shatter", "radius": 5.0, "damage": 20.0,
-		"found": "Frost, then a heavy hit: slamming ice shatters it into shrapnel."},
+		"found": "Frost, then a heavy hit. Slamming ice shatters it into shrapnel."},
 }
 
 const ROWS_W50 := {
@@ -61,27 +61,27 @@ const BOSS_KINDS := ["miniboss", "warden", "vault", "rogue_crane", "rogue_skip",
 
 const FUSIONS := {
 	"arc+frost": {"behaviour": "lock", "kind": "control", "radius": 4.0, "seconds": 2.0, "damage": 10.0,
-		"found": "Arc meets frost: everything near locks in place.",
+		"found": "Arc meets frost, and everything near locks in place.",
 		"immunity": "Elites and bosses never lock."},
 	"arc+kinetic": {"behaviour": "overload", "kind": "burst", "radius": 5.0, "seconds": 0.0, "damage": 30.0,
-		"found": "Arc meets a heavy hit: the charge overloads in a burst.",
+		"found": "Arc meets a heavy hit, overloading the charge in a burst.",
 		"immunity": "Elites and bosses take the full burst."},
 	"frost+kinetic": {"behaviour": "grind", "kind": "sustained", "radius": 4.5, "seconds": 3.0, "interval": 0.5,
 		"damage": 6.0, "elite_share": 0.1,
-		"found": "Frost meets a heavy hit: the chill grinds everything near.",
+		"found": "Frost meets a heavy hit, and the chill grinds everything near.",
 		"immunity": "Elites and bosses take a tenth of the grind."},
 }
 
 const FUSIONS_W50 := {
 	"frost+heat": {"behaviour": "overload", "kind": "burst", "radius": 5.5, "seconds": 0.0, "damage": 36.0,
-		"found": "Heat meets frost: thermal shock bursts everything near.",
+		"found": "Heat meets frost, and thermal shock bursts everything near.",
 		"immunity": "Elites and bosses take the full burst."},
 	"arc+heat": {"behaviour": "grind", "kind": "sustained", "radius": 5.0, "seconds": 3.0, "interval": 0.5,
 		"damage": 7.5, "elite_share": 0.1,
-		"found": "Arc meets heat: superheated plasma burns on a beat.",
+		"found": "Arc meets heat, and superheated plasma burns on a beat.",
 		"immunity": "Elites and bosses take a tenth of the grind."},
 	"heat+kinetic": {"behaviour": "overload", "kind": "burst", "radius": 5.5, "seconds": 0.0, "damage": 38.0,
-		"found": "Heat meets a heavy hit: molten slag detonates across the yard.",
+		"found": "Heat meets a heavy hit, detonating molten slag across the yard.",
 		"immunity": "Elites and bosses take the full burst."},
 }
 

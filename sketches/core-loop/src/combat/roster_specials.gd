@@ -26,7 +26,7 @@ const ROWS := {
 	"foreman": {"stays": true, "faction": "fleet", "role": "kill_first", "mechanic": "shift_wipe", "telegraph": -1, "holds": false,
 		"breaks": [], "tag": "", "tests": "plating", "script": "res://src/combat/foreman.gd", "world": 1, "from_stage": 2,
 		"name": "Shift Boss", "job": "Was the shift horn that called the patch crews.",
-		"line": "Never attacks: it horns every 5 s and its crew's cracked plating closes up; kill it first and the crew clocks out."},
+		"line": "Never attacks. It horns every 5 s and its crew's cracked plating closes up; kill it first and the crew clocks out."},
 	"pourer": {"faction": "fleet", "role": "controller", "mechanic": "slag_spill", "telegraph": Threat.Type.LANE, "holds": false,
 		"breaks": ["ram"], "tag": "", "tests": "steer", "script": "res://src/combat/pourer.gd", "world": 4,
 		"job": "Carried slag from the furnace to the tip.",
@@ -37,5 +37,5 @@ const ROWS := {
 		"line": "Chases you and keeps budding fuse pods that run at you and blow up; kill it to stop them, by a smash from above or a shot from 15 m, or a ram pops it into three more."},
 	"splitter_pod": {"faction": "fleet", "role": "punisher", "mechanic": "fuse_pod", "telegraph": Threat.Type.INSTANT, "holds": false,
 		"breaks": ["smash"], "tag": "", "tests": "speed", "script": "res://src/combat/splitter_pod.gd", "world": 0, "priority": "spawned",
-		"line": "A torn-off Splitter pod: runs at you, lights a one-second fuse ring and blows up; roll out of the ring."},
+		"line": "A torn-off Splitter pod runs at you, lights a one-second fuse ring and blows up. Roll out of the ring."},
 }
