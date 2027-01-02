@@ -22,6 +22,7 @@ extends SceneTree
 const Bench := preload("res://tests/support/pattern_bench.gd")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const PatternField := preload("res://src/combat/patterns/pattern_field.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Wheels := preload("res://src/combat/patterns/wheels/system.gd")
 const WheelField := preload("res://src/combat/patterns/wheels/wheel_field.gd")
 const T := preload("res://tests/support/t.gd")
@@ -108,7 +109,7 @@ class Combat:
 		if at_first_blow.is_valid() and struck.size() == 1:
 			at_first_blow.call()
 
-	func machine(at: Vector3) -> Node3D:
+	func stand(at: Vector3) -> Node3D:
 		var one := Node3D.new()
 		add_child(one)
 		one.global_position = at
@@ -164,7 +165,7 @@ class One:
 	func wheel(from: Vector3, way: Vector3, speed: float, figure: int) -> WheelField.Wheel:
 		var path := PackedVector3Array()
 		for i in 33:
-			path.append(Vector3(ball.from.x, 0.0, ball.from.z) + from + way * WheelField.PITCH * i)
+			var _added := path.append(Vector3(ball.from.x, 0.0, ball.from.z) + from + way * WheelField.PITCH * i)
 		var one := wheels.field.add(path, Wheels.SMALL.x, Wheels.SMALL.y, speed, 0.0)
 		one.figure = figure
 		return one
@@ -231,8 +232,8 @@ func _open() -> void:
 	_target = _flat.wheel(Vector3(-10.0, 0.0, -20.0), Vector3.RIGHT, 10.0, 1)
 	# Beside the place where the wheel is when it is shot.
 	var falls := _target.path[0] + Vector3.RIGHT * 10.0 * SHOT_S
-	_near = _combat.machine(falls + Vector3(0.0, 1.0, -2.5))
-	_far = _combat.machine(falls + Vector3(0.0, 1.0, -10.0))
+	_near = _combat.stand(falls + Vector3(0.0, 1.0, -2.5))
+	_far = _combat.stand(falls + Vector3(0.0, 1.0, -10.0))
 	_open_cleared(falls - _flat.ball.from)
 	_gun.one = _on
 	root.add_child(_gun)
@@ -251,13 +252,13 @@ func _open_cleared(falls: Vector3) -> void:
 	# Two machines in one place, so the same step meets both.
 	_cleared[0].rams(ON_BEAT_S)
 	for up: float in [0.0, 0.5]:
-		var _met := _fights[0].machine(_cleared[0].ball.from + ahead + Vector3.UP * up)
-		var _beside := _fights[1].machine(_cleared[1].ball.from + falls + Vector3(0.0, up, -2.5))
+		var _met := _fights[0].stand(_cleared[0].ball.from + ahead + Vector3.UP * up)
+		var _beside := _fights[1].stand(_cleared[1].ball.from + falls + Vector3(0.0, up, -2.5))
 	_cleared[1].rammed = _cleared[1].wheel(Vector3(-10.0, 0.0, -20.0), Vector3.RIGHT, 10.0, 1)
 	# A wheel that all but stands, and a machine so close behind it that the thrown wheel meets both in one step.
 	_cleared[2].rams(ON_BEAT_S)
 	var _slow := _cleared[2].wheel(ahead, Vector3.BACK, 0.01, ROW_FIGURE)
-	var _behind := _fights[2].machine(_cleared[2].ball.from + ahead + Vector3.FORWARD * 0.1)
+	var _behind := _fights[2].stand(_cleared[2].ball.from + ahead + Vector3.FORWARD * 0.1)
 
 
 func _physics_process(delta: float) -> bool:
@@ -283,7 +284,8 @@ func _physics_process(delta: float) -> bool:
 
 func _shoot(one: One, at: WheelField.Wheel) -> void:
 	var hub := at.hub(one.wheels.field.clock)
-	one.ball.player.events.shot_fired.emit("cannon", hub + Vector3.BACK * 15.0, hub + Vector3.FORWARD)
+	var player: PlayerBall = one.ball.player
+	player.events.shot_fired.emit("cannon", hub + Vector3.BACK * 15.0, hub + Vector3.FORWARD)
 
 
 func _judge() -> void:

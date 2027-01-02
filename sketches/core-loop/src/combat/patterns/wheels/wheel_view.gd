@@ -153,8 +153,12 @@ func show_field(joined: Dictionary) -> void:
 			_draw_line(i, wheel, all or wheel.state != WheelField.ROLLS)
 	var axles := 0
 	if not joined.is_empty():
+		# The axle hangs between two wheels that roll, the second of which carries it.
+		var first: WheelField.Wheel = null
 		for wheel in field.wheels:
-			if wheel.state == WheelField.ROLLS and joined.has(wheel.id) and axles < _axles.instance_count:
+			var paired := first != null and first.id == wheel.id - 1 and first.state == WheelField.ROLLS
+			first = wheel
+			if paired and wheel.state == WheelField.ROLLS and joined.has(wheel.id) and axles < _axles.instance_count:
 				_axles.set_instance_transform(axles, _told(wheel))
 				axles += 1
 	_axles.visible_instance_count = axles

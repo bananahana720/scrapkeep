@@ -659,7 +659,7 @@ func _hidden(ball: Vector3, hub: Vector3) -> bool:
 func _lay(from: Vector3, way: Vector3, long: float, turns: bool) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var spot := Vector3(from.x, _height(from), from.z)
-	out.append(spot)
+	var _first := out.append(spot)
 	var space: PhysicsDirectSpaceState3D = view.get_world_3d().direct_space_state
 	var turned := not turns
 	while out.size() * WheelField.PITCH < long:
@@ -677,7 +677,7 @@ func _lay(from: Vector3, way: Vector3, long: float, turns: bool) -> PackedVector
 			turned = true
 			way = -way
 			continue
-		out.append(next)
+		var _next := out.append(next)
 		spot = next
 	return out
 
