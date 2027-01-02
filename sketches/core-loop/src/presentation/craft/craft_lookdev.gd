@@ -2,6 +2,7 @@ class_name CraftLookdev
 extends RefCounted
 
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const MASTER_SHADER_PATH := "res://assets/shaders/craft_master_weathering.gdshader"
@@ -204,6 +205,7 @@ static func sync_flash_guard(reduce_flashes: bool = FlashGuard.on) -> void:
 		var um := _unmasked_cache.get(id) as ShaderMaterial
 		if um != null:
 			_apply_flash_guard(um, reduce_flashes)
+	BodyPixels.sync_flashes(reduce_flashes)
 
 
 static func _choose_for_surface(mesh: Mesh, surface_idx: int, preset_id: String, shared: ShaderMaterial, auto_unmask: bool) -> ShaderMaterial:

@@ -2,6 +2,7 @@ extends MeshInstance3D
 
 # A piece torn off a rogue: it flies the way it was hit, bounces, and stays lying there.
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const DROP := 26.0
 const BOUNCE := 0.35
@@ -26,6 +27,8 @@ static func throw_off(root: Node, terrain, piece: Mesh, material: Material, from
 	root.add_child(made)
 	made.global_transform = from
 	LoosePaint.wear(made)
+	# The paint it thins in can be older than the number on the machine's own.
+	BodyPixels.mark_part(made)
 	return made
 
 

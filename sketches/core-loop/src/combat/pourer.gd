@@ -5,6 +5,7 @@ extends "res://src/combat/crew_machine.gd"
 
 const SlagTongue := preload("res://src/combat/slag_tongue.gd")
 
+const WALK := 4.0
 const HP := 84.0
 const WARN := 1.2
 const LENGTH := 11.0
@@ -49,7 +50,7 @@ func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 6
 	weight = 2.6
-	walk_speed = 4.0
+	walk_speed = WALK
 	keep_near = 6.5
 	keep_far = 10.0
 	attack_range = 12.0

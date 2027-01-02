@@ -5,6 +5,8 @@ extends RefCounted
 # same three arcs as the water in the isle's own model, whose tubes end in a point, and stands in for them.
 # It hangs on the isle, and tilts and comes down with it.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
+
 const FALLS := preload("res://assets/materials/highdraft/isle_falls.gdshader")
 # No picture of it at all: every corner of a triangle in one place.
 const GONE := preload("res://assets/materials/highdraft/not_drawn.gdshader")
@@ -81,7 +83,7 @@ static func replace(isle: Node3D, paint: ShaderMaterial) -> MeshInstance3D:
 				view.set_surface_override_material(s, gone)
 	# The drops at the end of the tubes would hang in the air by themselves. Their sound stays.
 	for drops: GeometryInstance3D in isle.find_children("*spill_falls*", "GeometryInstance3D", true, false):
-		drops.layers = 0
+		PictureLayers.put(drops, 0)
 	var falls := MeshInstance3D.new()
 	falls.name = NAME
 	falls.mesh = mesh()

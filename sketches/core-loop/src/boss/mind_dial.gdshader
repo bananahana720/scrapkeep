@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley;
+stencil_mode write, compare_always, 128;
 
 uniform sampler2D wear : source_color, repeat_enable;
 uniform vec3 pattern;

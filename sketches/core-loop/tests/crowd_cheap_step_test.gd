@@ -10,14 +10,15 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STAGE := 2
 const RATES := [60, 90, 120]
-# Kinds that walk in a way of their own, also far away.
-const OWN_WAY := ["anchor_crew", "ballast_heavy", "burrower", "dispatcher", "hooker", "kite_drone", "pit_jaw", "swarm_remnant", "winch_drone"]
+# Kinds that walk in a way of their own, also far away and between two attacks.
+const OWN_WAY := ["ballast_heavy", "dispatcher", "kite_drone", "swarm_remnant", "winch_drone"]
 const CROWD := 12
 const HOLDERS := ["mag_trapper", "ramp_flipper"]
 const APART := 1.8
@@ -66,6 +67,7 @@ func _run() -> void:
 		for kind: String in HOLDERS:
 			await _a_far_one_lets_the_ball_out(kind, hz)
 		await _none_is_shared_near_the_ball(hz)
+		await _a_far_heavy_one_knows_its_floor(hz)
 	_game.free()
 	quit(_t.verdict())
 
@@ -162,4 +164,15 @@ func _none_is_shared_near_the_ball(hz: int) -> void:
 				nearest = minf(nearest, enemy.global_position.distance_to(ball))
 	_t.check("a part of the full crowd is in the outer ranks (%d Hz)" % hz, outer > 0, "%d machine steps" % outer)
 	_t.check("no machine is there within the ball's reach (%d Hz)" % hz, nearest > CLEAR_M, "the nearest was %.1f m away" % nearest)
+	_clear()
+
+
+# No sweep has told it of a floor. Were that its only word, it would not know that it went over an edge.
+func _a_far_heavy_one_knows_its_floor(hz: int) -> void:
+	var heavy: BallastHeavy = _stand("ballast_heavy", Vector3.ZERO)
+	for i in CROWD:
+		var _filler: Node3D = _stand("mag_trapper", Vector3(25.0 + 4.0 * i, 0.0, -30.0))
+	await _frames(int(hz / 2.0), _flat + FAR_BALL)
+	var _outer: bool = _t.check("the heavy one is in an outer rank (%d Hz)" % hz, heavy.lod_tier != Enemy.LodTier.NEAR)
+	var _marked: bool = _t.check("and has marked where it stands (%d Hz)" % hz, heavy.perch_y != INF)
 	_clear()

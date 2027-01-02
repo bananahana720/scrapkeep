@@ -13,6 +13,7 @@ import {
   jobsWithoutLimit,
   raised,
   readRaised,
+  WORKFLOWS,
   workflowLimits,
 } from "./limits.mjs";
 
@@ -145,6 +146,14 @@ test("a job that never had a time limit is red in the whole check, and CI runs t
     yaml,
     /--label limits --budget \d+ -- node scripts\/ci\/limits\.mjs --base "\$PR_BASE_SHA"/,
   );
+});
+
+test("no job of any workflow is without a limit, and a call counts only when the called file is read too", () => {
+  for (const file of WORKFLOWS)
+    assert.deepEqual(jobsWithoutLimit(readFileSync(path.join(REPO_ROOT, file), "utf8")), [], file);
+  const calls = (file) => `jobs:\n  take:\n    uses: ./.github/workflows/${file}.yml\n`;
+  assert.deepEqual(jobsWithoutLimit(calls("nothing")), []);
+  assert.deepEqual(jobsWithoutLimit(calls("other")), ["take"]);
 });
 
 test("every limit the check reads is found in today's files", () => {

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+stencil_mode write, compare_always, 128;
 
 // character_gear for cloth that has been in a fire. The alpha of gear_orm says how early a spot burns.
 

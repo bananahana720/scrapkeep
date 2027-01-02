@@ -10,6 +10,7 @@ const StartPicks := preload("res://src/core/start_picks.gd")
 
 const NAME_WORDS := 2
 const WORDS := 5
+const POCKET := {"name": "Pocket Belt", "effect": "Carry two pocket tools", "icon": "cons_pocket_belt"}
 const REPAIR := {"name": "Repair", "effect": "Mends a third of you", "icon": "res_health"}
 # Parts whose own lines are all longer than five words.
 const SHORT := {
@@ -34,7 +35,7 @@ static func of(row: Dictionary) -> Dictionary:
 	var id := String(row["id"])
 	if Parts.has(id):
 		return {"name": _first(Parts.display_name(id), NAME_WORDS), "effect": effect_of(id), "mark": EquipmentMarks.for_id(id)}
-	var plain: Dictionary = REPAIR if id == "" else StartPicks.row(StartPicks.LISTS.keys()[0], id)
+	var plain: Dictionary = POCKET if row.get("kind", "") == "pocket" else REPAIR if id == "" else StartPicks.row(StartPicks.LISTS.keys()[0], id)
 	return {"name": plain["name"], "effect": plain["effect"], "mark": Icons.texture(plain["icon"])}
 
 

@@ -258,7 +258,7 @@ func _initialize() -> void:
 	world_one.late_offer = true
 	world_one.world_one = true
 	t.eq("3 world one never offers take_or_skip", world_one.offer_kind(4), "pair")
-	t.check("4 no reroll door on the tree", not probe.has_method("reroll") and not probe.has_method("reroll_offer"), "")
+	t.check("4 no reroll door on the tree", not probe.get_method_list().any(func(method: Dictionary) -> bool: return "reroll" in String(method["name"])), "")
 	var idle = _fresh("tarn", true, null)
 	t.check("5 nothing opens without a checkpoint (no elapsed-time offer)",
 		not idle.pending() and not idle.skip() and idle.picks.is_empty(), "pending %s" % idle.pending())

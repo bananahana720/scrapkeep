@@ -63,6 +63,12 @@ class Crew extends CharacterBody3D:
 	func windup_run() -> float:
 		return progress if phase == "windup" else -1.0
 
+	func on_its_feet() -> bool:
+		return is_on_floor()
+
+	func pose_ticks() -> int:
+		return 1
+
 
 var _t := T.new("machine_timing_test")
 

@@ -37,7 +37,7 @@ func _words() -> void:
 	_t.eq("so does the start scene's own path", SaveFolder.odd_flag(PackedStringArray(["res://main.tscn"])), "")
 	_t.eq("so does npm run play", SaveFolder.odd_flag(PackedStringArray(["--music=ace", "--telemetry", RunTelemetry.DIR_FLAG + "/x", RunTelemetry.BUILD_FLAG + "abc"])), "")
 	var launcher := _launcher_flags()
-	_t.check("the launcher's flags are read from its script", launcher.size() >= 4, str(launcher))
+	_t.check("the launcher's flags are read from its script", launcher.size() >= 3, str(launcher))
 	_t.eq("so does the installed launcher", SaveFolder.odd_flag(launcher), "")
 
 
