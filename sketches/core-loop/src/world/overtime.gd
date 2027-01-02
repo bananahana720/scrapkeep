@@ -298,7 +298,7 @@ func ring() -> bool:
 	if rings == 1:
 		var ctx_obj: Object = ctx
 		var run_obj: Object = ctx_obj.get("run") if ctx_obj != null else null
-		if run_obj != null:
+		if run_obj != null and "extra" in run_obj:
 			RunFacts.note(run_obj, "bell_rung", true, _map_id())
 		var ev_val: Variant = ctx_obj.get("events") if ctx_obj != null else null
 		if ev_val is GameEvents:
@@ -446,7 +446,7 @@ func _physics_process(delta: float) -> void:
 		elif _near_bell and dist > radius + 24.0:
 			_bell_passed = true
 			var run_obj: Object = ctx_obj.get("run")
-			if run_obj != null:
+			if run_obj != null and "extra" in run_obj:
 				RunFacts.note(run_obj, "bell_rung", false, _map_id())
 			var ev_val: Variant = ctx_obj.get("events")
 			if ev_val is GameEvents:

@@ -860,7 +860,7 @@ func _process(delta: float) -> void:
 		elif _near_cage.get(item.quest, false) and dist >= 44.0 and not _passed_cage.get(item.quest, false):
 			_passed_cage[item.quest] = true
 			var run_obj: Object = ctx_obj.get("run")
-			if run_obj != null:
+			if run_obj != null and "extra" in run_obj:
 				RunFacts.note(run_obj, "cage_closed", true, _cage_map_id())
 			var ev_val: Variant = ctx_obj.get("events")
 			if ev_val is GameEvents:
@@ -980,7 +980,7 @@ func complete(quest: String) -> void:
 	_done[quest] = true
 	var ctx_obj: Object = ctx
 	var run_obj: Object = ctx_obj.get("run") if ctx_obj != null else null
-	if run_obj != null:
+	if run_obj != null and "extra" in run_obj:
 		RunFacts.note(run_obj, "cage_closed", false, _cage_map_id())
 	if ctx.get("given") != null:
 		ctx.given.take("cage/" + quest)
