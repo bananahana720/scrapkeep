@@ -90,6 +90,11 @@ func _camp_records() -> void:
 		var records := CampRecords.new(profile)
 		var skee := records.skee_best()
 		_t.check("camp %s loads and reads without error" % [camp], ok and skee >= 0, "skee %d" % skee)
+	var merged: Dictionary = Profile._merge_camp({"ring": {"a": 4, "b": 2}, "skee_best": 90}, {"ring": {"a": 3, "b": 6, "c": 1}})
+	_t.eq("ring records of two saves merge to the higher count per pilot", merged, {"ring": {"a": 4, "b": 6, "c": 1}, "skee_best": 90})
+	var torn := {"camp": {"ring": {"a": "many"}, "skee_best": 90}}
+	Profile._sanitize_records(torn)
+	_t.eq("a malformed ring record is dropped, the rest kept", torn["camp"], {"skee_best": 90})
 
 
 func _radio_types() -> void:
