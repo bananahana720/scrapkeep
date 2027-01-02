@@ -5,7 +5,7 @@ extends MultiMeshInstance3D
 # vertices. So whatever this step can not show is never handed over: one draw, however large the park is.
 
 const FADE_M := 4.0		# as Flora's: the step before it goes across these
-const CROWN_M := 8.0		# how far a plant stands out from its foot
+const SWAY_M := 1.0		# how far the wind and a ball bend a plant out of its mesh
 # A share of its reach: the camera may go the first before the plants round it are gathered again, and they are kept in
 # squares of the second. Both are drawn beyond what the step shows, so they are small where the plants are dear.
 const MOVE_SHARE := 0.07
@@ -22,6 +22,8 @@ var _move_m: float
 var _rows: Dictionary[Vector2i, PackedFloat32Array] = {}
 var _boxes: Dictionary[Vector2i, AABB] = {}
 var _from := PackedVector3Array()
+var _mesh_m: float	# how far the mesh stands out from its foot
+var _crown_m := 0.0	# and the largest plant here
 
 
 func _init(mesh: Mesh, from_m: float, to_m: float) -> void:
@@ -29,6 +31,8 @@ func _init(mesh: Mesh, from_m: float, to_m: float) -> void:
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = mesh
 	_band = Vector2(from_m, to_m)
+	var size := mesh.get_aabb()
+	_mesh_m = size.position.abs().max(size.end.abs()).length()
 	_cell_m = to_m * CELL_SHARE
 	_move_m = to_m * MOVE_SHARE
 	# A place in the batch holds another plant after each gathering, so nothing may slide between two of them.
@@ -61,19 +65,26 @@ func put(foot: Transform3D) -> Vector3i:
 	var rows: PackedFloat32Array = _rows.get(key, PackedFloat32Array())
 	rows.append_array(_row(foot))
 	_rows[key] = rows
-	_boxes[key] = (_boxes.get(key, AABB(foot.origin, Vector3.ZERO)) as AABB).expand(foot.origin)
-	_from.clear()
+	if not _boxes.has(key):
+		_boxes[key] = AABB(foot.origin, Vector3.ZERO)
+	_hold_in_box(key, foot)
 	@warning_ignore("integer_division")
 	return Vector3i(key.x, key.y, rows.size() / STRIDE - 1)
 
 
-# How many plants it keeps, near or not.
-func plants() -> int:
-	var many := 0
+func _hold_in_box(key: Vector2i, foot: Transform3D) -> void:
+	_boxes[key] = _boxes[key].expand(foot.origin)
+	var size := foot.basis.get_scale()
+	_crown_m = maxf(_crown_m, _mesh_m * size[size.max_axis_index()])
+	_from.clear()
+
+
+# Every plant it keeps, near or not, STRIDE numbers each.
+func plants() -> PackedFloat32Array:
+	var all := PackedFloat32Array()
 	for rows: PackedFloat32Array in _rows.values():
-		@warning_ignore("integer_division")
-		many += rows.size() / STRIDE
-	return many
+		all.append_array(rows)
+	return all
 
 
 func move(place: Vector3i, to: Transform3D) -> void:
@@ -83,7 +94,7 @@ func move(place: Vector3i, to: Transform3D) -> void:
 	for i in STRIDE:
 		rows[place.z * STRIDE + i] = row[i]
 	_rows[key] = rows
-	_from.clear()
+	_hold_in_box(key, to)
 
 
 # Each step of detail holds this many times as far.
@@ -117,12 +128,13 @@ func look_from(eyes: PackedVector3Array) -> void:
 	@warning_ignore("integer_division")
 	var many := found.size() / STRIDE
 	if many > multimesh.instance_count:
+		@warning_ignore("integer_division")
 		multimesh.instance_count = many + many / 4
 	if many > 0:
 		var _size := found.resize(multimesh.instance_count * STRIDE)
 		multimesh.buffer = found
 	multimesh.visible_instance_count = many
-	custom_aabb = box.grow(CROWN_M)
+	custom_aabb = box.grow(_crown_m + SWAY_M)
 
 
 func _moved(eyes: PackedVector3Array) -> bool:

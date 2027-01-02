@@ -13,6 +13,7 @@ extends RefCounted
 ##   top     metres from the floor up to the land above
 ## A slab of roof that can fall brings its own low piece of roof and its own opening, see SLAB_*.
 
+const NearPlants := preload("res://src/world/near_plants.gd")
 const VaultSkin := preload("res://src/presentation/cave_vault.gdshader")
 const ShaftSkin := preload("res://src/presentation/cave_shaft.gdshader")
 
@@ -268,13 +269,13 @@ func shades(box: AABB) -> bool:
 
 
 ## Moves what the roof shades for good to the layer the sun casts no shadow for. Hand it only what stands still, and
-## never the ground or the roof, which are what does the shading.
+## never the ground or the roof, which are what does the shading. Plants gathered round the camera do not stand still.
 func shade(views: Array[Node]) -> void:
 	for i in views.size():
 		if not is_instance_valid(views[i]):
 			continue
 		var view := views[i] as GeometryInstance3D
-		if view != null and view.layers == 1 \
+		if view != null and view.layers == 1 and not view is NearPlants \
 				and view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON \
 				and shades(view.global_transform * view.get_aabb()):
 			view.layers = ROOFED

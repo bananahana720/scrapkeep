@@ -255,8 +255,9 @@ func _knock(plant: Dictionary, row: Dictionary, velocity: Vector3) -> void:
 
 func _pose(parts: Array, xf: Transform3D) -> void:
 	for part: Array in parts:
-		if part[0] is NearPlants:
-			(part[0] as NearPlants).move(part[1], xf)
+		var near := part[0] as NearPlants
+		if near != null:
+			near.move(part[1], xf)
 		else:
 			(part[0] as MultiMesh).set_instance_transform(part[1], xf)
 
@@ -532,11 +533,13 @@ func _batch_step(species: String, step: int, xfs: Array) -> void:
 
 func _put_cell(species: String, near: NearPlants, feet: Array) -> void:
 	var half := _half_of(species)
+	var row: Dictionary = Rows.SPECIES[species]
+	var limbs: bool = row.get("limb", false)
 	for foot: Transform3D in feet:
 		var place := near.put(foot)
 		if half > 0.0:
 			_shrub(species, foot, half, near, place)
-		elif Rows.SPECIES[species].get("limb", false):
+		elif limbs:
 			_limb(foot, near, place)
 
 

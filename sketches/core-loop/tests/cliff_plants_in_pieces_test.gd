@@ -6,6 +6,7 @@ extends SceneTree
 # the rock counts as hung only when the last of them is there. Whichever way they come, they are the plants that
 # hang when nobody can wait. Pieces are counted, not timed.
 
+const NearPlants := preload("res://src/world/near_plants.gd")
 const Flora := preload("res://src/world/flora.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const ParkBake := preload("res://tools/park_region_bake.gd")
@@ -136,6 +137,9 @@ func _drawn(plants: Flora) -> Dictionary:
 	var cells := {}
 	for child: Node in plants.get_children():
 		var view := child as MultiMeshInstance3D
+		if view is NearPlants:
+			cells[String(view.name)] = [hash((view as NearPlants).plants()), view.cast_shadow]
+			continue
 		cells[String(view.name)] = [view.multimesh.instance_count, view.get_meta("band"), view.visibility_range_begin,
 				view.visibility_range_end, view.cast_shadow]
 	return {"cells": cells, "crowns": plants.crowns()}

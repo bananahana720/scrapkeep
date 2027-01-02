@@ -111,7 +111,7 @@ func _walk(when: String) -> float:
 					first = ", first %s at stop %d" % [step.name, stop]
 			seen += found.seen
 			handed += step.multimesh.visible_instance_count
-			all += step.plants()
+			all += step.plants().size() / NearPlants.STRIDE
 		most = maxf(most, float(handed) / all)
 	for what: String in wrong:
 		_t.check("%s: no plant in reach is %s" % [when, what], wrong[what] == 0 and seen > 1000, "%d of %d%s" % [wrong[what], seen, first])
@@ -195,28 +195,25 @@ func _crush() -> void:
 		_t.check("a crushed %s lies flat at once" % kind, foot in broken and lies.is_equal_approx(_feet[kind][foot]), "%.2f high" % lies.basis.y.length())
 
 
-# No park's gathered plant stands out further than the box allows for.
+# The tallest that are gathered: pines on the cliffs, looked at from under each.
 func _crowns() -> void:
-	var over := []
-	var looked := 0
-	for park in DirAccess.get_directories_at(Parks):
-		var file := Parks + park + "/flora.json"
-		if not FileAccess.file_exists(file):
-			continue
-		var many := {}
-		var size := {}
-		for stand: Array in JSON.parse_string(FileAccess.get_file_as_string(file)):
-			many[stand[0]] = many.get(stand[0], 0) + 1
-			size[stand[0]] = maxf(size.get(stand[0], 0.0), stand[4])
-		for kind: String in many:
-			if many[kind] < Flora.NEAR_MANY or float(Flora.Rows.SPECIES[kind].reach[0]) > Flora.NEAR_STEP_M:
-				continue
-			looked += 1
-			var box := Flora.plant_mesh(kind, 0).get_aabb()
-			var out := maxf(box.end.y, maxf(-box.position.y, maxf(Vector2(box.position.x, box.position.z).length(), Vector2(box.end.x, box.end.z).length())))
-			if out * float(size[kind]) > NearPlants.CROWN_M:
-				over.append("%s %s %.1f m" % [park, kind, out * float(size[kind])])
-	_t.check("no park's plant stands out of its box", over.is_empty() and looked > 5, "%d looked at %s" % [looked, over])
+	var pack := load(Parks + "park_crown/cliffs.res") as Resource
+	var stood: Array = pack.get_meta(&"plants")["pine"]
+	var out := []
+	for step in 2:
+		var mesh := Flora.plant_mesh("pine", step)
+		var near := NearPlants.new(mesh, 0.0, 30.0)
+		root.add_child(near)
+		for foot: Transform3D in stood:
+			near.put(foot)
+		for i in range(0, stood.size(), 7):
+			var eye: Vector3 = (stood[i] as Transform3D).origin + Vector3.DOWN * 9.0
+			near.look_from(PackedVector3Array([eye]))
+			for foot: Transform3D in stood:
+				if foot.origin.distance_to(eye) < 30.0 and not near.custom_aabb.encloses(foot * mesh.get_aabb()):
+					out.append("pine_%d at %s" % [step, foot.origin])
+		near.free()
+	_t.check("no cliff pine stands out of its box", out.is_empty() and stood.size() > 100, "%d of %d looks: %s" % [out.size(), stood.size(), out.slice(0, 2)])
 
 
 func _tufts() -> void:
@@ -242,10 +239,10 @@ func _tufts() -> void:
 # Cells of one tuft, of two in far corners and of many, looked at from all round.
 func _dropped(id: String, steps: int) -> Array:
 	var out := []
-	for many in [1, 2, 12]:
+	for many: int in [1, 2, 12]:
 		var buffer := PackedFloat32Array()
 		var feet: Array[Vector3] = []
-		for i in many:
+		for i: int in many:
 			var foot := Vector3(_rng.randf(), 0.0, _rng.randf()) * LitterKits.TUFT_CELL_M
 			if many == 2:
 				foot = Vector3(i, 0.0, i) * LitterKits.TUFT_CELL_M

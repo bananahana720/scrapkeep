@@ -126,7 +126,8 @@ static func all_ids(world_id: int) -> Array[String]:
 
 
 static func steps_of(id: String) -> int:
-	return (TUFT_REACH[id] as Array).size() if TUFT_REACH.has(id) else 3 if SPECS.has(id) else 1
+	var reach: Array = TUFT_REACH.get(id, [])
+	return reach.size() if not reach.is_empty() else 3 if SPECS.has(id) else 1
 
 
 static func cell_m(id: String) -> float:
