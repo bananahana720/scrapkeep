@@ -1,5 +1,6 @@
 extends Node
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
@@ -1048,6 +1049,7 @@ func ensure_pickup_assets() -> void:
 		_pickup_materials["band_mesh"] = band_mesh
 	if not _pickup_materials.has("band_material"):
 		_pickup_materials["band_material"] = Palette.solid(Palette.SAND)
+		BodyPixels.mark(_pickup_materials["band_material"])
 
 
 func _warm_pickup_views() -> void:
@@ -1074,7 +1076,7 @@ func _warm_pickup_views() -> void:
 	var band := MeshInstance3D.new()
 	band.name = "BoneBand"
 	band.mesh = EnemyBossCraft.reward_canister_band(0.405, 0.12)
-	band.material_override = EnemyBossCraft.reward_bone_band_material()
+	band.material_override = _pickup_materials["band_material"]
 	band.position.y = 0.12
 	canister.add_child(band)
 	if ship != null and is_instance_valid(ship) and ship.has_method("flash_warm_materials"):

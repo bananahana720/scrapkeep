@@ -1,5 +1,6 @@
 extends SceneTree
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const Game := preload("res://src/game.gd")
 const Boss := preload("res://src/boss/boss.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
@@ -130,6 +131,9 @@ func _run() -> void:
 		and pickup.find_child("RewardCanister", false, false) is MeshInstance3D and live.primitive == 1,
 		"Brindle keeps a small GLB core inside a procedural canister")
 	_check(live.draws == 3, "core, canister and band use three live draws")
+	# Its other parts wear the paint that body_pixels_test asks.
+	var band := pickup.find_child("BoneBand", true, false) as MeshInstance3D
+	_check((band.material_override as StandardMaterial3D).stencil_reference == BodyPixels.NUMBER, "the band keeps its colour inside a danger mark")
 	_check(pickup.find_children("*", "CollisionObject3D", true, false).is_empty()
 		and pickup.find_children("*", "CollisionShape3D", true, false).is_empty(), "pickup has no collider")
 	_check(pickup.global_position.is_equal_approx(Vector3(at.x, at.y - 0.9, at.z))
