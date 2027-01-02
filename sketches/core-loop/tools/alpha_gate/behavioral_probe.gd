@@ -7,6 +7,8 @@ const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const Build := preload("res://src/build/build.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BehavioralMutations := preload("res://tools/alpha_gate/behavioral_mutations.gd")
 const BehavioralEncounters := preload("res://tools/alpha_gate/behavioral_encounters.gd")
@@ -100,8 +102,13 @@ static func reset_trial_arena(
 	game.run.hp = game.run.max_hp
 	if "shield" in game.run:
 		game.run.shield = 0.0
-	if game.build != null and game.build.field != null and game.build.field.has_method("clear"):
-		game.build.field.clear()
+	if game.build is Build:
+		var build_mod: Build = game.build
+		if build_mod.field != null and build_mod.field.has_method("clear"):
+			build_mod.field.clear()
+		if build_mod.torn_tools != null:
+			build_mod.torn_tools.clear()
+		build_mod.reset_queues()
 	if game.ctx.buffs != null and game.ctx.buffs.has_method("clear"):
 		game.ctx.buffs.clear()
 	if game.combat != null:
@@ -114,7 +121,6 @@ static func reset_trial_arena(
 			game.combat.churn.reset()
 		if game.combat.boils != null and game.combat.boils.has_method("reset"):
 			game.combat.boils.reset()
-		game.combat.tally.reset()
 		if game.combat.orbitals != null:
 			game.combat.orbitals.clear_telemetry()
 		if "last_grapple_mut" in game.combat:
@@ -129,14 +135,18 @@ static func reset_trial_arena(
 	AttackBudget.reset_tree(tree)
 	if game.flow != null and game.flow.get("start_card") != null:
 		game.flow.start_card.visible = false
-	if game.player.abilities != null and game.player.abilities.has_method("refill"):
-		game.player.abilities.refill()
-	game.player.state.boost_cooldown = 0.0
-	game.player.state.carving = false
-	game.player.state.air_actions = 1
-	if game.player.kit.hooked:
-		game.player.release_grapple()
-	game.player.reset_to(origin, velocity)
+	if game.player is PlayerBall:
+		var player_mod: PlayerBall = game.player
+		if player_mod.abilities != null and player_mod.abilities.has_method("refill"):
+			player_mod.abilities.refill()
+		player_mod.state.boost_cooldown = 0.0
+		player_mod.state.carving = false
+		player_mod.state.air_actions = 1
+		player_mod.redline.clear()
+		player_mod.dunk.clear("reset")
+		if player_mod.kit.hooked:
+			player_mod.release_grapple()
+		player_mod.reset_to(origin, velocity)
 	if game.ctx.camera != null and game.ctx.camera.has_method("snap"):
 		game.ctx.camera.snap(Vector3.FORWARD)
 	await Util.step_physics(tree, 1)

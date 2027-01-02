@@ -7631,6 +7631,16 @@ func reset_trial() -> void:
 	_line_load = {}
 	_escape = {}
 	escape_lane = {}
+	_reset_w52_state(true)
+	_pressure_chasers = 0
+	tally.reset()
+	rivet_turns.reset()
+	patch.reset()
+	sable.reset()
+	cannon_turns.reset()
+	if poles is StandingPoles:
+		var standing: StandingPoles = poles
+		standing.fold()
 	var ball: PlayerBall = ctx.player if ctx != null and ctx.player is PlayerBall else null
 	if ball != null:
 		ball.kit.cloaked = false
