@@ -54,10 +54,12 @@ var physics_usec := 0
 var physics_ticks := 0
 var vp: RID
 var waited := 0.0
-# How a crowd fights: "respawn" puts every fallen machine back at once, "undying" lets none fall,
-# "real" leaves the fallen down and lets the park's own director send whoever comes next.
-var fight := "respawn"
+# How a crowd fights: "real" leaves the fallen down and lets the park's own director send whoever comes next.
+# The other two are stress tests that never happen in play: "respawn" puts every fallen machine back at once, many in
+# a second, and "undying" lets none fall.
+var fight := "real"
 var fallen := 0
+var mobs_at_start := 0
 var struck := 0
 var sampling := false
 # With "spy" in the target file, every picture that made the driver compile names what was new in it. The search
@@ -347,6 +349,7 @@ func _begin_combat_sample() -> void:
 	peak_bolts = 0
 	fallen = 0
 	struck = 0
+	mobs_at_start = LoadSlot.living(slots)
 	sampling = true
 	if fight == "real":
 		game.world.director.stage_time = float(spec.get("stage_time", 180.0))
@@ -357,9 +360,13 @@ func _workload() -> Dictionary:
 	var data := coverage.duplicate()
 	data.merge({"mobs": LoadSlot.living(slots), "enemy_nodes": get_node_count_in_group("enemy"),
 		"combat_s": game.combat.sim_clock() - sim_start, "shots": shots, "peak_bolts": peak_bolts,
-		"fight": fight, "fallen": fallen, "struck": struck,
+		"fight": fight, "mobs_at_start": mobs_at_start, "standing": _standing(), "fallen": fallen, "struck": struck,
 		"active_bolts": game.combat.live_projectiles()})
 	return data
+
+
+func _standing() -> int:
+	return get_nodes_in_group("enemy").filter(func(enemy: Node) -> bool: return not enemy.call("is_dead")).size()
 
 
 func _ground(at: Vector3) -> Vector3:
@@ -531,7 +538,7 @@ func _sample() -> void:
 		"gpu_ms": RenderingServer.viewport_get_measured_render_time_gpu(vp),
 		"render_cpu_ms": RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
 		"physics_ms": elapsed / 1000.0, "physics_ticks": ticks, "core_wait_ms": core_wait,
-		"machines": get_node_count_in_group("enemy"), "bolts": game.combat.live_projectiles(), "fallen": fallen, "struck": struck})
+		"machines": get_node_count_in_group("enemy"), "standing": _standing(), "bolts": game.combat.live_projectiles(), "fallen": fallen, "struck": struck})
 	last = now
 	if now - first < spec.sample_s * 1000000.0:
 		return
@@ -543,7 +550,13 @@ func _sample() -> void:
 	print("crowd kept to the end: ", kept, ", living ", LoadSlot.living(slots), ", game seconds ", game.combat.sim_clock() - sim_start, " in ", (now - first) / 1000000.0)
 	var drawn_frames := Engine.get_frames_drawn() - drawn
 	var black := _black_share() if ride and not spec.get("counts_only", false) else 0.0
+	var work := _workload()
 	if ride:
+		# The picture to take apart is the full crowd's, so what fell in the timed part stands up again first.
+		sampling = false
+		game.world.director.paused = true
+		await physics_frame
+		await process_frame
 		await cost.take_apart()
 	var file := FileAccess.open(output, FileAccess.WRITE)
 	if file == null:
@@ -562,7 +575,7 @@ func _sample() -> void:
 		receipt["black_share"] = black
 	if spec.get("spy", false):
 		receipt["spy"] = news
-	receipt.merge(_workload())
+	receipt.merge(work)
 	if not bake_warm.is_empty():
 		receipt["bake_warm"] = bake_warm
 	file.store_string(JSON.stringify(receipt))

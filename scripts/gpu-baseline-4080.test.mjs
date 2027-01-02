@@ -229,7 +229,10 @@ function sample(spec, ms = 10) {
     vsync: 0,
     max_fps: 0,
     mobs: spec.mobs ?? 0,
+    mobs_at_start: spec.mobs ?? 0,
     enemy_nodes: spec.mobs ?? 0,
+    fight: spec.fight,
+    fallen: 2,
     peak_bolts: 3,
     shots: 6,
     combat_s: 1,
@@ -240,6 +243,9 @@ function sample(spec, ms = 10) {
       draw_calls: 700 + i,
       physics_ms: i / 10,
       physics_ticks: 1,
+      standing: spec.mobs ?? 0,
+      fallen: 0,
+      struck: 0,
       gpu_ms: 4,
       render_cpu_ms: 6,
     })),
@@ -387,9 +393,14 @@ test("missing work, wrong launch conditions and invalid counters fail closed", (
 });
 
 test("mailbox is uncapped and horde receipts need live enemies and weapon activity", () => {
-  const spec = { id: "s4_horde60", mobs: 60, sample_s: 1 };
+  const spec = { id: "s4_horde60", mobs: 60, sample_s: 1, fight: "respawn" };
   const data = { ...sample(spec), vsync: 3 };
   assert.equal(summarizeSample(data, spec).vsync, 3);
+  const thinned = { mobs: 2, enemy_nodes: 5, fight: "real" };
+  const real = { ...spec, fight: "real" };
+  assert.equal(summarizeSample({ ...data, ...thinned }, real).mobs, 2);
+  assert.throws(() => summarizeSample({ ...data, ...thinned, mobs_at_start: 59 }, real));
+  assert.throws(() => summarizeSample({ ...data, fight: "real" }, spec));
   for (const fault of [{ enemy_nodes: 98 }, { combat_s: 0 }, { shots: 0 }, { peak_bolts: 0 }])
     assert.throws(() => summarizeSample({ ...data, ...fault }, spec));
 });
@@ -595,8 +606,8 @@ test("parts rank by time on a card and by share without one, and group by kind",
   ]);
   assert.equal(rankParts(picture, [])[0].share, 0.5);
   const haze = { ...picture.parts, "effects/haze": cost(0, 0, 4, 0) };
-  assert.equal(names(haze, true)[0], "effects/haze");
-  assert.ok(!names(haze, false).includes("effects/haze"));
+  assert.ok(!names(haze, true).includes("effects/haze"));
+  assert.ok(!("effects" in groupParts(haze)));
   const groups = groupParts(picture.parts);
   assert.deepEqual(groups, { props: picture.parts["props/Shed"], plants: cost(30, 300, 4, 0.75) });
   assert.deepEqual(names(groups, true), ["plants", "props"]);
@@ -642,4 +653,80 @@ test("the cost page gives times only for a real card", () => {
   shed.shadow_triangles = 1500;
   assert.match(page("Apple M1", 0), /NOT RELIABLE: 0 parts.* hold 130 %/);
   shed.shadow_triangles = 500;
+});
+
+test("a stall in one pass neither leads the cost table nor hides", () => {
+  const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
+  const pass = (shed, flora) => {
+    const parts = {
+      "props/Shed": cost(50, 500, shed, 0),
+      "plants/Flora": cost(10, 100, flora, 0),
+      "props/Empty": cost(0, 0, 50, 0),
+    };
+    const passes = { glow: cost(0, 0, shed, 0) };
+    const data = {
+      ...sample(spec),
+      texture_mb: 1,
+      cost: { pictures: [{ ...picture, parts, passes }] },
+    };
+    return { results: { [spec.id]: summarizeSample(data, spec) } };
+  };
+  const page = costMarkdown({ passes: [pass(50, 2), pass(4, 2.2), pass(3, 1.9)] }).join("\n");
+  assert.match(page, /\| props\/Shed \|.* 4\.00 \| 0\.00 \| 3\.00 to 50\.00, .*NOT USABLE \|/);
+  assert.match(page, /\| plants\/Flora \|.* 2\.00 \| 0\.00 \| 1\.90 to 2\.20, 0\.00 to 0\.00 \|/);
+  assert.ok(page.indexOf("plants/Flora") < page.indexOf("props/Shed"));
+  assert.match(page, /\| glow \| 4\.00 .*NOT USABLE/);
+  assert.doesNotMatch(page, /Empty/);
+  assert.doesNotMatch(page, /taken apart once/);
+  const one = costMarkdown({ passes: [pass(50, 2)] }).join("\n");
+  assert.match(one, /taken apart once/);
+  assert.doesNotMatch(one, /NOT USABLE|Between the passes/);
+});
+
+test("the park's own fight is the standard, and every result says which fight it was", async () => {
+  const fights = (argv) => options(argv).targets.map((target) => target.fight);
+  assert.deepEqual(fights(["--only", "park_dam,s4_horde60"]), [undefined, "real"]);
+  assert.deepEqual(fights(["--ride", "--only", "ride_fight_24"]), ["real"]);
+  assert.deepEqual(fights(["--only", "s4_horde60", "--fight", "respawn"]), ["respawn"]);
+  assert.throws(() => options(["--fight", "toString"]), /real, respawn, undying/);
+  const page = async (fight) => {
+    const config = options([
+      "--only",
+      "s4_horde60",
+      "--passes",
+      "1",
+      "--sample-s",
+      "2",
+      "--fight",
+      fight,
+    ]);
+    const run = (spec) => {
+      const data = { ...sample(spec), combat_s: 2, fallen: 40, drawn_frames: 20 };
+      data.frames = Array.from({ length: 20 }, (_, i) => ({
+        ...data.frames[0],
+        frametime_ms: 100,
+        physics_ticks: 2,
+        physics_ms: i < 10 ? 20 : 6,
+        standing: i < 10 ? 58 : 20,
+        fallen: i < 10 ? 2 : 40,
+        struck: i * 10,
+      }));
+      return data;
+    };
+    const result = await measure(config, run, () => ({ loadavg: [1] }));
+    return markdown({ ...result, wallpaper_paused: true });
+  };
+  const real = await page("real");
+  assert.match(
+    real,
+    /fight "real", the park's own fight\. 60 machines at the start, 20 at the end, 20\.0 fall/,
+  );
+  assert.match(
+    real,
+    /\| 1 \| 58 \| 2 \| 90 \| 10 \| 100\.0 \| 10\.00 \|\n\| 2 \| 20 \| 38 \| 100 \| 10 \| 100\.0 \| 3\.00 \|/,
+  );
+  assert.match(
+    await page("respawn"),
+    /fight "respawn", STRESS TEST, every fallen machine is replaced/,
+  );
 });

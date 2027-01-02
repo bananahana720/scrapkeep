@@ -46,10 +46,16 @@ const rides = [
   })),
 ];
 
+const FIGHTS = {
+  real: "the park's own fight",
+  respawn: "STRESS TEST, every fallen machine is replaced at once",
+  undying: "STRESS TEST, no machine ever falls",
+};
+
 export function options(argv) {
   const { values: v } = parseCliArgs(argv, {
     flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only"],
-    values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load", "census-frames"],
+    values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load", "census-frames", "fight"],
   });
   const ride = v.ride || v["counts-only"];
   const known = ride ? rides : targets;
@@ -57,6 +63,9 @@ export function options(argv) {
   const selected = ids.map((id) => known.find((t) => t.id === id));
   if (selected.includes(undefined) || new Set(ids).size !== ids.length)
     throw new Error("Expected unique targets from " + known.map((t) => t.id).join(", "));
+  const fight = v.fight ?? "real";
+  if (!Object.hasOwn(FIGHTS, fight))
+    throw new Error("Expected a fight from " + Object.keys(FIGHTS).join(", "));
   const anyCard = v["any-card"] || v["counts-only"];
   const censusFrames = Number(v["census-frames"] ?? (v["counts-only"] ? 1 : 30));
   if (!Number.isSafeInteger(censusFrames) || censusFrames < 1)
@@ -77,6 +86,7 @@ export function options(argv) {
   return {
     targets: selected.map((t) => ({
       ...t,
+      ...(t.mobs ? { fight } : {}),
       ...(ride ? { census_frames: censusFrames } : {}),
       ...(anyCard ? { any_card: true } : {}),
       ...(v["counts-only"] ? { counts_only: true } : {}),
@@ -267,18 +277,51 @@ function sceneMatches(scene, spec) {
   return scene === "stage" || scene === "beacon";
 }
 
+function crowdIsRight(sample, spec) {
+  if (!spec.mobs) return sample.mobs === 0;
+  const alive = spec.fight === "real" ? sample.mobs_at_start : sample.mobs;
+  const fought = sample.combat_s > 0 && sample.shots > 0 && sample.peak_bolts > 0;
+  return (
+    sample.fight === spec.fight &&
+    alive === spec.mobs &&
+    (spec.fight === "real" || sample.enemy_nodes === spec.mobs) &&
+    (spec.counts_only || fought)
+  );
+}
+
+const sumOf = (rows, key) => rows.reduce((sum, row) => sum + row[key], 0);
+const stepOf = (rows) => sumOf(rows, "physics_ms") / Math.max(1, sumOf(rows, "physics_ticks"));
+
+export function eachSecond(frames) {
+  const seconds = [];
+  let clock = 0;
+  for (const row of frames) {
+    (seconds[Math.floor(clock / 1000)] ??= []).push(row);
+    clock += row.frametime_ms;
+  }
+  let fallen = 0;
+  let struck = 0;
+  return seconds.filter(Boolean).map((rows) => {
+    const last = rows.at(-1);
+    const row = {
+      pictures: rows.length,
+      p50_ms: median(rows.map((f) => f.frametime_ms).sort((a, b) => a - b)),
+      step_ms: stepOf(rows),
+      standing: last.standing,
+      fell: last.fallen - fallen,
+      hits: last.struck - struck,
+    };
+    ({ fallen, struck } = last);
+    return row;
+  });
+}
+
 export function summarizeSample(sample, spec) {
   const { frames, ...meta } = sample;
   if (
     sample.id !== spec.id ||
     !sceneMatches(sample.scene, spec) ||
-    (spec.mobs &&
-      (sample.enemy_nodes !== spec.mobs ||
-        !(
-          spec.counts_only ||
-          (sample.combat_s > 0 && sample.shots > 0 && sample.peak_bolts > 0)
-        ))) ||
-    sample.mobs !== (spec.mobs ?? 0) ||
+    !crowdIsRight(sample, spec) ||
     !(sample.drawn_frames > 0) ||
     sample.drawn_frames !== frames?.length ||
     !Array.isArray(frames) ||
@@ -329,12 +372,8 @@ export function summarizeSample(sample, spec) {
     gpu_ms: median(column("gpu_ms")),
     render_cpu_ms: median(column("render_cpu_ms")),
     physics_ms: physics.reduce((a, b) => a + b, 0) / frames.length,
-    physics_step_ms:
-      physics.reduce((a, b) => a + b, 0) /
-      Math.max(
-        1,
-        frames.reduce((sum, row) => sum + row.physics_ticks, 0),
-      ),
+    physics_step_ms: stepOf(frames),
+    ...(spec.mobs ? { each_second: eachSecond(frames) } : {}),
     p99_physics_ms: pct(physics, 0.99),
   };
 }
@@ -398,6 +437,7 @@ export async function measure(config, run, check = guardLoad) {
       }
       try {
         if (sample) results[target.id] = summarizeSample(sample, spec);
+        if (sample && target.mobs) console.log(`${target.id}: ${fightLine(results[target.id])}`);
       } catch (error) {
         reason ??= error.message;
       }
@@ -421,7 +461,79 @@ const SOFTWARE = /llvmpipe|lavapipe|swiftshader/i;
 // quirk: without a clock for the graphics time, what the whole picture takes less has to do.
 const timesOf = ({ adapter, gpu_ms: gpu }) =>
   SOFTWARE.test(adapter) ? [] : gpu > 0 ? ["gpu_ms", "render_cpu_ms"] : ["frame_ms"];
+// quirk: a stall falls into one pass and not into the next, so a time holds only where the passes agree.
+const APART_MS = 1;
+const APART_SHARE = 0.5;
+
+function middleOf(rows, times) {
+  const sorted = (key) => rows.map((row) => row[key]).sort((a, b) => a - b);
+  const out = { ...rows[0] };
+  for (const key of COST_KEYS) out[key] = median(sorted(key));
+  if (rows.length < 2 || !times.length) return out;
+  out.spread = times.map((key) => [sorted(key)[0], sorted(key).at(-1)]);
+  out.apart = times.some((key, i) => {
+    const [low, high] = out.spread[i];
+    return high - low > Math.max(APART_MS, Math.abs(out[key]) * APART_SHARE);
+  });
+  return out;
+}
+
+const byName = (tables, times) =>
+  Object.fromEntries(
+    [...new Set(tables.flatMap((table) => Object.keys(table)))].map((name) => [
+      name,
+      middleOf(tables.map((table) => table[name]).filter(Boolean), times),
+    ]),
+  );
+
+export function middlePictures(samples, times) {
+  const places = new Map();
+  for (const { cost } of samples)
+    for (const picture of cost.pictures) {
+      const place = `${picture.stop} ${picture.turn}`;
+      places.set(place, [...(places.get(place) ?? []), picture]);
+    }
+  return [...places.values()].map((same) => {
+    const unsteady = new Set(
+      same.flatMap(({ parts }) => Object.keys(parts).filter((name) => parts[name].unsteady)),
+    );
+    const parts = byName(
+      same.map((picture) => picture.parts),
+      times,
+    );
+    for (const [name, row] of Object.entries(parts)) row.unsteady = unsteady.has(name);
+    return {
+      ...same[0],
+      seen: same.length,
+      whole: middleOf(
+        same.map((picture) => picture.whole),
+        [],
+      ),
+      drift: middleOf(
+        same.map((picture) => picture.drift),
+        [],
+      ),
+      parts,
+      groups: byName(
+        same.map((picture) => groupParts(picture.parts)),
+        times,
+      ),
+      passes: byName(
+        same.map((picture) => picture.passes),
+        times,
+      ),
+    };
+  });
+}
+
+const spreadCell = (row) =>
+  (row.spread ?? []).map(([low, high]) => `${low.toFixed(2)} to ${high.toFixed(2)}`).join(", ") +
+  (row.apart ? ", NOT USABLE" : "");
+
 const total = (row, times) => times.reduce((sum, key) => sum + row[key], 0);
+
+// quirk: what draws nothing costs nothing, whatever a stall of the machine says at that moment.
+const drawn = (row) => row.draws + row.shadow_draws > 0;
 
 export function rankParts({ parts, whole }, times) {
   const calls = whole.draws + whole.shadow_draws;
@@ -431,29 +543,34 @@ export function rankParts({ parts, whole }, times) {
     2;
   const weight = times.length ? (row) => total(row, times) : share;
   return Object.entries(parts)
+    .filter(([, row]) => drawn(row))
     .map(([part, row]) => ({ part, ...row, share: share(row) }))
     .filter((row) => row.share > 0.001 || (times.length && weight(row) > 0.05))
-    .sort((a, b) => weight(b) - weight(a));
+    .sort((a, b) => Boolean(a.apart) - Boolean(b.apart) || weight(b) - weight(a));
 }
 
 export function groupParts(parts) {
   const groups = {};
   for (const [name, row] of Object.entries(parts)) {
+    if (!drawn(row)) continue;
     const group = (groups[name.split("/")[0]] ??= Object.fromEntries(COST_KEYS.map((k) => [k, 0])));
     for (const key of COST_KEYS) group[key] += row[key];
   }
   return groups;
 }
 
-function costTable(title, rows, times) {
+const SPREAD = "Between the passes";
+
+function costTable(title, rows, times, several) {
   const line = (row) => [
     row.part,
     `${Math.round(row.share * 100)} %`,
     ...COST_KEYS.slice(0, 4).map((key) => row[key]),
     ...times.map((key) => row[key].toFixed(2)),
+    ...(several ? [spreadCell(row)] : []),
   ];
   const head = [title, "Share", "Draw calls", "Triangles", "Shadow draw calls", "Shadow triangles"];
-  head.push(...times.map((key) => TIMES[key]));
+  head.push(...times.map((key) => TIMES[key]), ...(several ? [SPREAD] : []));
   return [
     "",
     `| ${head.join(" | ")} |`,
@@ -464,6 +581,7 @@ function costTable(title, rows, times) {
 
 function pictureMarkdown(picture, times) {
   const { whole, drift } = picture;
+  const several = times.length > 0 && picture.seen > 1;
   const from = picture.stop ? `From the ${picture.stop}, turned ${picture.turn}°` : "The fight";
   const moved = times.length ? ` and ${total(drift, times).toFixed(2)} ms` : "";
   const sum = (what) =>
@@ -485,28 +603,66 @@ function pictureMarkdown(picture, times) {
     "",
     ...(picture.eye ? [`Camera at ${picture.eye}, looking along ${picture.looks}.`, ""] : []),
     `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls, ${drift.triangles + drift.shadow_triangles} triangles${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}${doubt}`,
-    ...costTable("Group", rankParts({ parts: groupParts(picture.parts), whole }, times), times),
-    ...costTable("Part", rankParts(picture, times).slice(0, 12), times),
+    ...costTable("Group", rankParts({ parts: picture.groups, whole }, times), times, several),
+    ...costTable("Part", rankParts(picture, times).slice(0, 12), times, several),
   ];
   if (!times.length) return rows;
   const head = ["Whole picture without", ...times.map((key) => `${TIMES[key]} less`)];
-  rows.push("", `| ${head.join(" | ")} |`, `|---|${"---:|".repeat(times.length)}`);
-  for (const [name, row] of Object.entries(picture.passes))
-    rows.push(`| ${[name, ...times.map((key) => row[key].toFixed(2))].join(" | ")} |`);
+  if (several) head.push(SPREAD);
+  rows.push("", `| ${head.join(" | ")} |`, `|---|${"---:|".repeat(head.length - 1)}`);
+  for (const [name, row] of Object.entries(picture.passes)) {
+    const cells = [name, ...times.map((key) => row[key].toFixed(2))];
+    if (several) cells.push(spreadCell(row));
+    rows.push(`| ${cells.join(" | ")} |`);
+  }
+  if (!several)
+    rows.push("", "Each place was taken apart once, so nothing tells a stall from a cost here.");
   return rows;
+}
+
+const perSecond = (row) => (row.combat_s > 0 ? row.fallen / row.combat_s : 0).toFixed(1);
+
+export function fightLine(row) {
+  return `fight "${row.fight}", ${FIGHTS[row.fight]}. ${row.mobs_at_start} machines at the start, ${row.each_second.at(-1).standing} at the end, ${perSecond(row)} fall in a second of play.`;
+}
+
+function fightMarkdown(rows, timed) {
+  const out = ["", ...rows.map((row, i) => `- Pass ${i + 1}: ${fightLine(row)}`)];
+  if (!timed) return out;
+  out.push(
+    "",
+    "| Second | Machines standing | Fell | Hits | Pictures | Picture ms | Step ms |",
+    "|---|---:|---:|---:|---:|---:|---:|",
+  );
+  const longest = Math.max(...rows.map((row) => row.each_second.length));
+  for (let i = 0; i < longest; i++) {
+    const same = rows.map((row) => row.each_second[i]).filter(Boolean);
+    const middle = (key, digits = 0) =>
+      median(same.map((second) => second[key]).sort((a, b) => a - b)).toFixed(digits);
+    const cells = [i + 1, middle("standing"), middle("fell"), middle("hits"), middle("pictures")];
+    out.push(`| ${[...cells, middle("p50_ms", 1), middle("step_ms", 2)].join(" | ")} |`);
+  }
+  return out;
 }
 
 export function costMarkdown({ passes }) {
   const rows = [];
-  const samples = Object.assign({}, ...passes.map((pass) => pass.results).reverse());
-  for (const [id, sample] of Object.entries(samples)) {
-    if (!sample.cost) continue;
-    const times = timesOf(sample);
+  const ids = new Set(passes.flatMap((pass) => Object.keys(pass.results)));
+  for (const id of ids) {
+    const samples = passes.map((pass) => pass.results[id]).filter(Boolean);
+    const taken = samples.filter((sample) => sample.cost);
+    const fought = samples.filter((sample) => sample.each_second);
+    if (!taken.length && !fought.length) continue;
+    const times = timesOf(samples[0]);
+    const middle = (key) => median(samples.map((sample) => sample[key]).sort((a, b) => a - b));
     const speed = times.length
-      ? `${Math.round(1000 / sample.p50_ms)} FPS, middle ${sample.p50_ms.toFixed(1)} ms, slowest 1 % from ${sample.p99_ms.toFixed(1)} ms, ${sample.physics_step_ms.toFixed(2)} ms of calculation per step.`
+      ? `${Math.round(1000 / middle("p50_ms"))} FPS, middle ${middle("p50_ms").toFixed(1)} ms, slowest 1 % from ${middle("p99_ms").toFixed(1)} ms, ${middle("physics_step_ms").toFixed(2)} ms of calculation per step.`
       : "Drawn without a card: counts only, no times.";
-    rows.push("", `## ${id}`, "", `${speed} Textures ${Math.round(sample.texture_mb)} MB.`);
-    for (const picture of sample.cost.pictures) rows.push(...pictureMarkdown(picture, times));
+    const memory = taken.length ? ` Textures ${Math.round(taken[0].texture_mb)} MB.` : "";
+    rows.push("", `## ${id}`, "", speed + memory);
+    if (fought.length) rows.push(...fightMarkdown(fought, times.length > 0));
+    for (const picture of middlePictures(taken, times))
+      rows.push(...pictureMarkdown(picture, times));
   }
   return rows;
 }
