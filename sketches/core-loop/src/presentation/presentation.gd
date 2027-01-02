@@ -96,6 +96,7 @@ const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const BeatShake := preload("res://src/presentation/beat_shake.gd")
 const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 
 # How long the lens has to see the ball over whole rock before things behind rock are left out again.
@@ -668,6 +669,9 @@ func _on_windup_phase(facts: Dictionary, enemy: Node) -> void:
 	if facts.is_empty():
 		return
 	var key := "%d:%s" % [enemy.get_instance_id(), String(facts.get("row", ""))]
+	if facts.get("phase", "") == TelegraphRecord.PHASE_ACTIVE and float(facts.get("progress", 1.0)) < 1.0:
+		# It leaps or throws: the blow is still on its way, and so is the sound that announces it.
+		return
 	if facts.get("phase", "") != "windup":
 		_phase_windups.erase(key)
 		_end_windup(key, facts.phase == "cancelled")

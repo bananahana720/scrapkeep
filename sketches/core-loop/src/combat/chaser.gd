@@ -456,7 +456,8 @@ func _physics_process(delta: float) -> void:
 			var tele := telegraph()
 			var dur := VAULT_WINDUP if _vaulting else wind_s
 			if tele != null:
-				tele.set_progress(_clock / dur)
+				# A spring is announced until it comes down, a lunge until it starts.
+				tele.set_progress(_clock / (VAULT_WINDUP + VAULT_FLIGHT if _vaulting else dur))
 			if _knocked_speed() >= INTERRUPT or tele == null:
 				if _knocked_speed() >= INTERRUPT and tele != null:
 					_show_interrupted()
@@ -888,7 +889,7 @@ func _begin_vault() -> void:
 	var landing := Vector3(aim.x, land_y, aim.z)
 	_vault_launch = launch
 	_clear_telegraph()
-	_telegraph = Telegraph.secondary_ring(world_root, terrain, Threat.Type.PROJECTILE, landing, grown(VAULT_RADIUS), VAULT_WINDUP, VAULT_REACH)
+	_telegraph = Telegraph.secondary_ring(world_root, terrain, Threat.Type.PROJECTILE, landing, grown(VAULT_RADIUS), VAULT_WINDUP + VAULT_FLIGHT, VAULT_REACH)
 	_telegraph.owner_voice = "clank"
 	_telegraph.mechanic_tag = "vault_rise"
 	_telegraph.set_flight(_vault_from + Vector3.UP * 0.5, Threat.lob_bump(GRAVITY, VAULT_FLIGHT))
@@ -902,6 +903,7 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 	_sweep()
 	if _check_air_parry():
 		return
+	ring.set_progress((VAULT_WINDUP + _clock) / (VAULT_WINDUP + VAULT_FLIGHT))
 	if _clock >= VAULT_FLIGHT:
 		var real_ball := _real_ball()
 		if not _landed and ring.contains(real_ball):
