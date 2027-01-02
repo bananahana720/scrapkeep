@@ -47,6 +47,7 @@ const LAUNCH_FLIGHT := 0.6
 const LAUNCH_ENTRY_UP := 8.4
 # A high throw ends with at least this much land ahead: nearer to its end the net brakes a fast ball (catch_net.gd).
 const THROW_EDGE_M := 15.0
+const THROW_LOOK_S := 0.1
 # As long as the picture takes to close.
 const RIDE_FLIGHT := 0.24
 # So long it takes where the win ends with a word or with the way out: that end cannot be seen coming, so all of this is waited for.
@@ -1388,7 +1389,23 @@ func _throw_over() -> bool:
 	var then: Vector3 = ctx.player.ball_position() + velocity * LAUNCH_FLIGHT
 	then.y -= 0.5 * ctx.tuning.f("gravity") * LAUNCH_FLIGHT * LAUNCH_FLIGHT
 	return velocity.y < 0.0 and (ctx.player.state.grounded or then.y < _threw_from) \
-		or not ctx.terrain.contains(then + velocity.slide(Vector3.UP).normalized() * THROW_EDGE_M)
+		or _past_the_land(ctx.player.ball_position(), velocity * LAUNCH_FLIGHT)
+
+
+# For how many seconds more, should nobody end it sooner or turn the ball. The air slows a fast one, so near the end
+# of the land it may take a little longer. Nobody knows for the water.
+func on_the_way_for() -> float:
+	if not _threw or ride_carrying():
+		return INF
+	var left := 0.0
+	while left < _throw_left and not _past_the_land(ctx.player.ball_position(), ctx.player.state.velocity * (left + THROW_LOOK_S + LAUNCH_FLIGHT)):
+		left += THROW_LOOK_S
+	return minf(left, _throw_left) + LAUNCH_FLIGHT - _flight
+
+
+# Whether a ball that goes so far from here comes too near the end of the land.
+func _past_the_land(from: Vector3, way: Vector3) -> bool:
+	return not ctx.terrain.contains(from + way + way.slide(Vector3.UP).normalized() * THROW_EDGE_M)
 
 
 @warning_ignore_restore("unsafe_method_access")

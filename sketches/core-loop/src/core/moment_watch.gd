@@ -333,6 +333,13 @@ func _air_and_voices() -> Dictionary:
 	}
 
 
+# The longest line, in words, that can be read before a throw out of the park is over.
+func _ride_words() -> int:
+	@warning_ignore("unsafe_method_access")
+	var left: float = _game.flow.on_the_way_for() if _leaving and _game.flow.has_method("on_the_way_for") else INF
+	return floori((left - READ_S) / READ_WORD_S) if is_finite(left) else Director.WORDS
+
+
 func _scene() -> Dictionary:
 	@warning_ignore("unsafe_method_access")
 	var free_ride: bool = _leaving and _drawer.open_on_the_way()
@@ -347,6 +354,7 @@ func _scene() -> Dictionary:
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
 		"free_ride": free_ride,
+		"ride_words": _ride_words(),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
 		"act": world,
