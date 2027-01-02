@@ -7,7 +7,9 @@ extends Node
 # --reject-ahead changes the ball's health in flight, so what was built ahead of it is thrown away at entry.
 # --list names everything drawn for the first time from the ride on, to find what a failing count is made of.
 
+const Combat := preload("res://src/combat/combat.gd")
 const Flow := preload("res://src/core/flow.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 
 const KINDS := [
@@ -109,7 +111,9 @@ func _route() -> void:
 	var rocket := _seen - before
 	# A player rides on with the weight that the beaten Warden gave. Coming only at the entry, it changes the ball, and
 	# everything that was built ahead in flight is thrown away.
-	game.run.lift_weight(game.ctx.spawner.weight_after_warden(game.run.stage))
+	var run: RunState = game.get("run")
+	var combat: Combat = game.get("combat")
+	run.lift_weight(combat.weight_after_warden(run.stage))
 	await _draw_frames(SETTLE_FRAMES)
 	before = _seen
 	game.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
