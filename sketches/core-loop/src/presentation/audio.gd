@@ -3221,12 +3221,19 @@ func reset_room_for_tests() -> void:
 	_restore_roomed()
 
 
-# The headless audio driver starts no effect voices: a test hands in a real player, and null when it is done.
+# A crowd whose sounds of this tick are all taken.
+func set_horde_for_tests(on: bool) -> void:
+	_horde_tick_id = int(Engine.get_process_frames())
+	_horde_on_cached = on
+	_horde_sfx_count = HORDE_SFX_TICK_CAP if on else 0
+
+
 func clear_crowd_for_tests() -> void:
 	_live_sfx_voices()
 	_live_ranks.fill(0)
 
 
+# The headless audio driver starts no effect voices: a test hands in a real player, and null when it is done.
 func set_voices_for_tests(voices: AudioStreamPlaybackPolyphonic) -> void:
 	_sfx = voices
 
@@ -7024,7 +7031,8 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
 		return
-	if not _admit_horde_event("enemy_struck", 1):
+	# A hard blow has hushed the rest for itself, so the crowd never takes its place.
+	if not hard and not _admit_horde_event("enemy_struck", 1):
 		if kind in ["stomp", "ram", "slam"]:
 			_pay_beat(enemy, kind)
 		return
