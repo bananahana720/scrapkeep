@@ -103,7 +103,7 @@ func _parent() -> void:
 			by_kind[kind].announced += int(data.arrival_announced)
 			by_kind[kind].landed += int(data.arrival_landed)
 		_t.check("%s never publishes the Spillway's landing form" % label, not (data.forms as Array).has("fleet_inbound"), str(data.forms))
-		_t.eq("%s: no event stopped the ball" % label, int(data.ball_stops), 0)
+		var _stays := _t.eq("%s: no event stopped the ball" % label, int(data.ball_stops), 0)
 		if int(data.stage) <= 4:
 			caves += int(data.cave_ins)
 			drops += int(data.prop_drops)
