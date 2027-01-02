@@ -37,7 +37,8 @@ test("the engine proof passes only when the card was late and the mended engine 
   assert.equal(prove(stock, [LATE, lost(1, 0)]), 1, "a mesh from a loader thread is lost");
   assert.equal(prove(stock, [LATE, lost(0, 1)]), 1, "a mesh from the main thread is lost");
   assert.equal(prove(stock, [lost(0, 0)]), 1, "the card was never late");
-  assert.equal(prove(stock, [LATE]), 1, "the engine gave no answer");
+  assert.equal(prove(stock, [LATE]), 1, "the mended engine gave no answer");
+  assert.equal(prove(["crashed with signal 11"], [LATE, lost(0, 0)]), 1, "the other one crashed");
   const stopped = "ERROR: Metal command buffer failed (code 2): stopped";
   assert.equal(prove(stock, [LATE, stopped, lost(0, 0)]), 1, "the system stopped the work");
 });
