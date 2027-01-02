@@ -77,8 +77,8 @@ func _route() -> void:
 	while game.has_meta(&"intro_hold"):
 		await get_tree().process_frame
 	print("CROSSING_MENU n=%d" % _frames)
-	if not await _begin_run():
-		var flow: Flow = game.flow
+	var flow: Flow = game.flow
+	if not await _begin_run(flow):
 		print("CROSSING_FAIL no run had begun after %d s in the menu, which stands at %s" % [MENU_LIMIT_S, flow.state_name()])
 		get_tree().quit(1)
 		return
@@ -139,8 +139,7 @@ func _ride_out() -> void:
 
 
 # A menu can miss a key that comes while it is still opening, so each key is pressed until the menu has moved on.
-func _begin_run() -> bool:
-	var flow: Flow = game.flow
+func _begin_run(flow: Flow) -> bool:
 	var began := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - began < MENU_LIMIT_S * 1000.0:
 		var state := flow.state_name()
