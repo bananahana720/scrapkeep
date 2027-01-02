@@ -96,6 +96,18 @@ test("a test that goes away takes its names only from the scripts that load it",
   );
 });
 
+test("a plugin's own word is no ask, but a plugin that loads the script still breaks", () => {
+  const plugin =
+    'const Ours := preload("res://src/reactor.gd")\nfunc run(x):\n\tx.in_sheet()\n\tOurs.in_sheet()\n';
+  repo({ ...USERS, "addons/kit/ui.gd": plugin }, ({ write, asked }) => {
+    write({ "src/reactor.gd": "const KEPT := 1\n" });
+    const lines = asked()
+      .filter(({ file }) => file.includes("/addons/"))
+      .map(({ line }) => line);
+    assert.deepEqual(lines, [4]);
+  });
+});
+
 test("a script nobody ever loaded takes no name from anybody, and a loaded one still does", () => {
   const asker = {
     "src/other.gd": "func run(w, mesh):\n\tprint(w.SHEET, Color.CORAL)\n\tmesh.CORAL = 1\n",
