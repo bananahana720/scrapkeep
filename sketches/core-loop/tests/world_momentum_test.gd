@@ -65,7 +65,7 @@ const ROLLING := 6.0
 const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "combat/ultimate.gd",
 	"combat/tarn_claw.gd", "combat/kest_kit.gd", "combat/rivet_kit.gd", "combat/deflector.gd",
 	"combat/swatter.gd", "combat/consumables_runtime.gd", "combat/ramp_flipper.gd", "combat/pit_jaw.gd",
-	"dev/dev_fight.gd", "dev/heat_yard.gd", "presentation/reward_ceremony.gd", "world/victory_lap.gd", "world/camp_sandbox.gd",
+	"dev/dev_fight.gd", "dev/heat_yard.gd", "presentation/reward_ceremony.gd", "world/victory_lap.gd",
 	"world/world.gd:_on_stage_entered", "world/world.gd:_physics_process", "world/world.gd:_on_reward_chosen",
 	"world/world.gd:_hold_ride", "world/world.gd:_contraption_fact",
 	# An arena fence is a wall: the ball bounces off it.
@@ -77,9 +77,8 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 # A push that only adds speed along the ball's own way.
 # hook_rack_test drives the rack at 24 m/s and holds both its speed and its heading.
 const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_touch",
-	# bash_toy_through_test sends a real ball through each toy; world_bash_toys_test holds the wind.
-	"boss/bash_toy_base.gd:_trigger_core_jackpot", "boss/lockhouse_bash_toy.gd:_hit_core",
-	"boss/gale_loom_bash_toy.gd:_step_toy", "boss/kiln_heart_bash_toy.gd:_step_toy"]
+	# bash_toy_through_test sends a real ball through it.
+	"boss/lockhouse_bash_toy.gd:_hit_core"]
 
 # `carry` there is no push: it works out a path, takes a thing along or moves the great ball's own body.
 const OTHER_THINGS := ["combat/ball_sense.gd:sense", "world/wish_thing.gd:_take", "world/great_ball.gd:_place",
@@ -97,9 +96,6 @@ const HELD_ELSEWHERE := {
 	"world/world.gd:_set_crews_to_work": "crews_test",
 	"presentation/great_fight.gd:_throw": "great_bout_test",
 	"world/pinball/arena_flipper_toy.gd:_launch_player": "pinball_toybox_test",
-	"world/pinball/kickout_saucer_toy.gd:_kick_ball": "pinball_toybox_test",
-	"world/pinball/pop_bumper_toy.gd:_step_player": "pinball_toybox_test",
-	"world/pinball/slingshot_toy.gd:_step_player": "pinball_toybox_test",
 }
 
 # A throwing machine is a wall that gives speed: it turns the ball off its face, so it has rules of its own (`_machine_throws`).
@@ -170,7 +166,6 @@ const FORCES := {
 	"combat/ramp_flipper.gd:_fling": 1,
 	"combat/tarn_claw.gd:_step_pendulum_guard": 1,
 	"presentation/great_fight.gd:_physics_process": 1,
-	"world/camp_sandbox.gd:_on_hit": 1,
 	"world/domino_run.gd:_physics_process": 1,
 	"world/great_ball.gd:_step_ball": 1,
 	"world/great_bout.gd:_wake": 1,

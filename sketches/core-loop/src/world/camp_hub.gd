@@ -104,7 +104,6 @@ var _inside: Array[String] = []
 var _prompts: CanvasLayer
 var _prompt_box: VBoxContainer
 var _prompt_buttons := {}
-var _clock: Label
 var _pet: Node3D
 var _fetch: Fetch
 var _look_owner: Node3D
@@ -410,7 +409,6 @@ func leave_walk() -> void:
 		set_label("pet", "Throw ball")
 	_inside.clear()
 	_refresh_prompts()
-	set_clock("")
 	_end_quip(true)
 	_near_shop = false
 	_set_zones_monitoring(false)
@@ -905,33 +903,6 @@ func _build_prompts() -> void:
 	_prompt_box.offset_top = -190.0
 	_prompt_box.offset_bottom = -110.0
 	_prompts.add_child(_prompt_box)
-	_clock = Label.new()
-	_clock.name = "Clock"
-	_clock.visible = false
-	_clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_clock.anchor_left = 0.5
-	_clock.anchor_right = 0.5
-	_clock.offset_left = -140.0
-	_clock.offset_right = 140.0
-	_clock.offset_top = 18.0
-	_clock.add_theme_font_override("font", UiFonts.mono())
-	_clock.add_theme_font_size_override("font_size", 24)
-	_clock.add_theme_color_override("font_color", Palette.SAND)
-	_clock.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
-	_clock.add_theme_constant_override("outline_size", 6)
-	_prompts.add_child(_clock)
-
-
-func set_clock(text: String) -> void:
-	if _clock == null:
-		return
-	_clock.text = text
-	_clock.visible = text != ""
-
-
-func clock_text() -> String:
-	return _clock.text if _clock != null and _clock.visible else ""
 
 
 func _refresh_prompts() -> void:

@@ -92,6 +92,8 @@ func _check_contracts_and_words() -> void:
 			break
 	_held = _t.check("every Lockhouse sub-part conforms to BossContract.TARGET", all_conform, bad_target)
 
+	_held = _t.eq("Lockhouse lights nothing with a Light3D", toy.find_children("*", "Light3D", true, false), [])
+
 	var anim: AnimationPlayer = toy.keep_anim
 	_held = _t.check("KeepAnim exists in MANUAL callback mode",
 		anim != null and anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL,

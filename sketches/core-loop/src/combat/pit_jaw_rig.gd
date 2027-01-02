@@ -2,7 +2,7 @@ extends RefCounted
 
 const Forge := preload("res://src/combat/creature_forge.gd")
 const Kit := preload("res://src/combat/enemy_model_kit.gd")
-const Geo := preload("res://src/combat/projectile.gd")
+const Geo := preload("res://src/core/craft_prop_meshes.gd")
 const Paint := preload("res://src/core/palette.gd")
 const SNAP := 0.075
 const CHIPS := 16
@@ -66,19 +66,17 @@ static func _anvil() -> ArrayMesh:
 	for side in [-1.0, 1.0]:
 		var hub := Vector3(1.47 * side, 0.22, 0.0)
 		surface.set_color(Color(Paint.CHARCOAL.srgb_to_linear(), 0.0))
-		Geo.add_bevel_box(surface, hub - Vector3.UP * 0.18, Vector3(0.78, 0.24, 1.48), 0.08)
-		Geo.add_bevel_box(surface, Vector3(0.78 * side, 0.04, 1.18 * side), Vector3(0.68, 0.11, 1.02), 0.03,
-			Transform3D(Basis(Vector3.UP, -0.58), Vector3.ZERO))
-		Geo.add_bevel_box(surface, Vector3(0.78 * side, 0.04, -1.18 * side), Vector3(0.68, 0.11, 1.02), 0.03,
-			Transform3D(Basis(Vector3.UP, 0.58), Vector3.ZERO))
+		Geo.bevel_box(surface, hub - Vector3.UP * 0.18, Vector3(0.78, 0.24, 1.48), 0.08)
+		Geo.bevel_box(surface, Vector3(0.78 * side, 0.04, 1.18 * side), Vector3(0.68, 0.11, 1.02), 0.03, 0.5, Transform3D(Basis(Vector3.UP, -0.58), Vector3.ZERO))
+		Geo.bevel_box(surface, Vector3(0.78 * side, 0.04, -1.18 * side), Vector3(0.68, 0.11, 1.02), 0.03, 0.5, Transform3D(Basis(Vector3.UP, 0.58), Vector3.ZERO))
 		surface.set_color(Color(Color("687c8e").srgb_to_linear(), 0.0))
-		Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.36, 0.36, 0.62, 12, 0.05, Transform3D(axle, hub))
+		Geo.bevel_cyl(surface, Vector3.ZERO, 0.36, 0.36, 0.62, 12, 0.05, 0.5, Transform3D(axle, hub))
 		surface.set_color(Color(Color("8ea2b5").srgb_to_linear(), 0.0))
-		Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.29, 0.29, 0.68, 12, 0.03, Transform3D(axle, hub))
+		Geo.bevel_cyl(surface, Vector3.ZERO, 0.29, 0.29, 0.68, 12, 0.03, 0.5, Transform3D(axle, hub))
 		surface.set_color(Color(Color("ff921e").srgb_to_linear(), 0.72))
-		Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.17, 0.17, 0.79, 6, 0.025, Transform3D(axle, hub))
+		Geo.bevel_cyl(surface, Vector3.ZERO, 0.17, 0.17, 0.79, 6, 0.025, 0.5, Transform3D(axle, hub))
 		for end in [-0.54, 0.54]:
-			Geo.add_bevel_cyl(surface, hub + Vector3(0.12 * side, -0.035, end), 0.1, 0.1, 0.12, 6, 0.015)
+			Geo.bevel_cyl(surface, hub + Vector3(0.12 * side, -0.035, end), 0.1, 0.1, 0.12, 6, 0.015)
 	return surface.commit()
 
 
@@ -86,15 +84,15 @@ static func _tooth() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_color(Color(Paint.CHARCOAL.srgb_to_linear(), 0.0))
-	Geo.add_bevel_box(surface, Vector3.ZERO, Vector3(0.41, 0.19, 0.32))
+	Geo.bevel_box(surface, Vector3.ZERO, Vector3(0.41, 0.19, 0.32))
 	surface.set_color(Color(Color("ff7a18").srgb_to_linear(), 0.62))
-	Geo.add_bevel_box(surface, Vector3.UP * 0.12, Vector3(0.40, 0.08, 0.32), 0.012)
+	Geo.bevel_box(surface, Vector3.UP * 0.12, Vector3(0.40, 0.08, 0.32), 0.012)
 	surface.set_color(Color(Color("9cb0c2").srgb_to_linear(), 0.0))
-	Geo.add_bevel_cyl(surface, Vector3.UP * 0.34, 0.21, 0.09, 0.39, 4, 0.025)
+	Geo.bevel_cyl(surface, Vector3.UP * 0.34, 0.21, 0.09, 0.39, 4, 0.025)
 	surface.set_color(Color(Paint.CHARCOAL.srgb_to_linear(), 0.0))
-	Geo.add_bevel_box(surface, Vector3.UP * 0.36, Vector3(0.30, 0.065, 0.23), 0.01)
+	Geo.bevel_box(surface, Vector3.UP * 0.36, Vector3(0.30, 0.065, 0.23), 0.01)
 	surface.set_color(Color(Color("ff941e").srgb_to_linear(), 0.45))
-	Geo.add_bevel_cyl(surface, Vector3.UP * 0.57, 0.105, 0.028, 0.18, 4, 0.01)
+	Geo.bevel_cyl(surface, Vector3.UP * 0.57, 0.105, 0.028, 0.18, 4, 0.01)
 	return surface.commit()
 
 
@@ -102,9 +100,9 @@ static func _chip() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_color(Color("ff9e24").srgb_to_linear())
-	Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.045, 0.017, 0.34, 4, 0.0)
+	Geo.bevel_cyl(surface, Vector3.ZERO, 0.045, 0.017, 0.34, 4, 0.0)
 	surface.set_color(Color(Color("7d90a3").srgb_to_linear(), 0.0))
-	Geo.add_bevel_cyl(surface, Vector3(0.07, -0.16, 0.0), 0.085, 0.04, 0.12, 5, 0.0)
+	Geo.bevel_cyl(surface, Vector3(0.07, -0.16, 0.0), 0.085, 0.04, 0.12, 5, 0.0)
 	return surface.commit()
 
 

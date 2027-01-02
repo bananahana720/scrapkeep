@@ -1170,10 +1170,6 @@ func redirect_knock(direction: Vector3, speed: float, lift := 0.0) -> void:
 	_wake_struck()
 
 
-func is_field_capturable() -> bool:
-	return not _dead and not is_big_body() and not _Roster.is_boss_piece(kind) and weight < 50.0
-
-
 func apply_field_velocity(planar_vel: Vector3, lift_vel := 0.0, spin_rad_s := 0.0, hold_s := 0.12) -> void:
 	if _dead or not planar_vel.is_finite():
 		return
@@ -1804,7 +1800,7 @@ func _release_status_rig_to_pool() -> void:
 
 const LIFE_TAGS: Array[StringName] = [
 	&"elite_affix", &"elite_stat", &"elite_shove", &"elite_pack", &"affix_world", &"affix_biome", &"affix_shape_carrier", &"affix_caption_px",
-	&"yard_crew", &"pack_seq", &"home_id", &"sandbox_slot", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key", &"pack_lead",
+	&"yard_crew", &"pack_seq", &"home_id", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key", &"pack_lead",
 	&"called_by", &"dispatched_by", &"foreman", &"overtime_boosted", &"enemy_name", &"_syn_num_ms",
 ]
 
@@ -3493,9 +3489,9 @@ func _dress_bake() -> void:
 
 
 func _refresh_priority() -> void:
-	# Vaults and site rogues use their fitted distance models. Only crew
-	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
+	# Vaults and site rogues use their fitted distance models. Only
+	# active boss rigs and elite emblems need full-time animation.
+	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 	# The roster says anew how far off it is. Until then it takes every step, or nobody would step it.

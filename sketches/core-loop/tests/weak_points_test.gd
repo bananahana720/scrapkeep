@@ -4,7 +4,7 @@ const WeakPoints := preload("res://src/boss/weak_points.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The weak-point rule as pure logic: the off identity, the chip on everything but a reel impact on
-# an open point, the seal wearing and breaking, the re-seal clock, the crew's fit, and the numbers
+# an open point, the seal wearing and breaking, the re-seal clock and the numbers
 # override. Evidence limit: rule only, no boss scene is wired to it yet.
 
 var _t := T.new("weak_points_test")
@@ -38,11 +38,10 @@ func _run() -> void:
 		rule.open("vent", 1.0)
 		for i in 50:
 			_land(rule, _hit("vent", true, 99.0), 1.0 + i)
-			rule.begin_fit("vent", 1.0 + i)
 			rule.step(2.0 + i)
 		_t.eq("identity: every hit counts in full", scales, [1.0, 1.0, 1.0, 1.0])
 		_t.check("identity: no state moves", rule.open_points().is_empty() and rule.removed_families().is_empty()
-				and rule.state("vent") == WeakPoints.SHUT and rule.fitters("vent") == 0, "state %d" % rule.state("vent"))
+				and rule.state("vent") == WeakPoints.SHUT, "state %d" % rule.state("vent"))
 
 	# Chip: body, non-reel on an open point, any hit on a shut point.
 	var rule := WeakPoints.new(_parts())
@@ -94,35 +93,6 @@ func _run() -> void:
 	_t.check("re-seal: a reel hit at t=5 keeps it past t=6", rule.state("vent") == WeakPoints.OPEN and rule.state("eye") == WeakPoints.SHUT, "open %s" % [rule.open_points()])
 	rule.step(21.0)
 	_t.eq("re-seal: and it then runs out", rule.state("vent"), WeakPoints.SHUT)
-
-	# Fit.
-	rule = WeakPoints.new(_parts())
-	rule.open("vent", 0.0)
-	rule.begin_fit("vent", 0.0)
-	rule.begin_fit("vent", 0.0)
-	_t.eq("fit: two fitters counted", rule.fitters("vent"), 2)
-	rule.step(WeakPoints.FIT_SECONDS - 0.1)
-	var held: bool = rule.state("vent") == WeakPoints.OPEN
-	rule.step(WeakPoints.FIT_SECONDS)
-	_t.check("fit: two fitters held for fit_seconds seal it", held and rule.state("vent") == WeakPoints.SHUT, "state %d" % rule.state("vent"))
-	rule = WeakPoints.new(_parts())
-	rule.open("vent", 0.0)
-	rule.begin_fit("vent", 0.0)
-	rule.begin_fit("vent", 0.0)
-	rule.step(WeakPoints.FIT_SECONDS - 0.1)
-	rule.knock_fit("vent")
-	rule.step(WeakPoints.FIT_SECONDS + 0.5)
-	_t.check("fit: a knock at fit_seconds - 0.1 keeps it open", rule.fitters("vent") == 1 and rule.state("vent") == WeakPoints.OPEN, "state %d" % rule.state("vent"))
-	rule = WeakPoints.new(_parts(), {"open_seconds": 100.0})
-	rule.open("vent", 0.0)
-	rule.begin_fit("vent", 0.0)
-	rule.step(50.0)
-	_t.eq("fit: one fitter never seals", rule.state("vent"), WeakPoints.OPEN)
-	rule.begin_fit("vent", 50.0)
-	rule.step(53.4)
-	var late_held: bool = rule.state("vent") == WeakPoints.OPEN
-	rule.step(53.5)
-	_t.check("fit: the clock starts when the second fitter arrives", late_held and rule.state("vent") == WeakPoints.SHUT, "state %d" % rule.state("vent"))
 
 	# Numbers override.
 	rule = WeakPoints.new(_parts(), {"chip": 0.5})

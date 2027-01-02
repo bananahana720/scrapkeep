@@ -8,21 +8,16 @@ const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
-signal shot_triggered(bolt: Dictionary, at: Vector3, normal: Vector3)
-
 var _hinge_pivot: Node3D
 var _rotor: Node3D
 var _ring_mat: StandardMaterial3D
 var _kick_angle := 0.0
-var _ready_ratio := 1.0
 var _flash_t := 0.0
 
 
 func setup_target(radius_m := 1.15, height_m := 2.4, accent := Palette.ARC) -> void:
 	collision_layer = 1
 	collision_mask = 0
-	for child in get_children():
-		child.queue_free()
 
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
@@ -83,47 +78,37 @@ func setup_target(radius_m := 1.15, height_m := 2.4, accent := Palette.ARC) -> v
 		return st.commit())
 	_ring_mat = CraftPropMeshes.weathered_material(accent, 0.38, 0.25, 0.65, "shot_core").duplicate() as StandardMaterial3D
 	_ring_mat.emission_enabled = true
-	_ring_mat.emission = accent
-	KineticToyBase.drop(FlashGuard.set_emission(_ring_mat, 0.35, 0.65))
+	_glow(accent, 0.35, 0.65)
 	core_mi.material_override = _ring_mat
 	_rotor.add_child(core_mi)
 
 
-func on_bolt_hit(bolt: Dictionary, at: Vector3, normal: Vector3) -> bool:
+func kick() -> void:
 	_kick_angle = deg_to_rad(55.0)
 	_flash_t = 0.18
-	shot_triggered.emit(bolt, at, normal)
-	return true
-
-
-func set_ready_state(is_ready: bool, recovery_ratio: float) -> void:
-	_ready_ratio = 1.0 if is_ready else clampf(recovery_ratio, 0.0, 1.0)
 
 
 func reset_target() -> void:
 	_kick_angle = 0.0
-	_ready_ratio = 1.0
 	_flash_t = 0.0
-	if is_instance_valid(_hinge_pivot):
-		_hinge_pivot.rotation.x = 0.0
+	_hinge_pivot.rotation.x = 0.0
 
 
-func step_visual(delta: float) -> void:
+# `readiness` runs from 0, just fired, to 1, ready again.
+func step_visual(delta: float, readiness: float) -> void:
 	_flash_t = maxf(0.0, _flash_t - delta)
-	var rest_tilt := lerpf(deg_to_rad(40.0), 0.0, _ready_ratio)
-	_kick_angle = move_toward(_kick_angle, rest_tilt, delta * 4.5)
-	if is_instance_valid(_hinge_pivot):
-		_hinge_pivot.rotation.x = -_kick_angle
-	if is_instance_valid(_rotor) and not MotionPrefs.reduced_motion:
-		var spin_rps := 1.4 if _ready_ratio >= 1.0 else 0.0
-		_rotor.rotation.z = fposmod(_rotor.rotation.z + spin_rps * delta, TAU)
-	if _ring_mat != null:
-		if _flash_t > 0.0:
-			_ring_mat.emission = Palette.LEDGER_CREAM
-			KineticToyBase.drop(FlashGuard.set_emission(_ring_mat, 0.80, 2.40))
-		elif _ready_ratio >= 1.0:
-			_ring_mat.emission = Palette.ARC
-			KineticToyBase.drop(FlashGuard.set_emission(_ring_mat, 0.35, 0.65))
-		else:
-			_ring_mat.emission = Palette.SLATE
-			KineticToyBase.drop(FlashGuard.set_emission(_ring_mat, 0.08, 0.18))
+	_kick_angle = move_toward(_kick_angle, lerpf(deg_to_rad(40.0), 0.0, readiness), delta * 4.5)
+	_hinge_pivot.rotation.x = -_kick_angle
+	if readiness >= 1.0 and not MotionPrefs.reduced_motion:
+		_rotor.rotation.z = fposmod(_rotor.rotation.z + 1.4 * delta, TAU)
+	if _flash_t > 0.0:
+		_glow(Palette.LEDGER_CREAM, 0.80, 2.40)
+	elif readiness >= 1.0:
+		_glow(Palette.ARC, 0.35, 0.65)
+	else:
+		_glow(Palette.SLATE, 0.08, 0.18)
+
+
+func _glow(color: Color, guarded: float, full: float) -> void:
+	_ring_mat.emission = color
+	var _lit := FlashGuard.set_emission(_ring_mat, guarded, full)
