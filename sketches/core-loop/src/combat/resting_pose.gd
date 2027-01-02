@@ -80,7 +80,7 @@ static func _roll_over(points: PackedVector3Array, middle: Vector3, down: Vector
 	var rest := Rest.new()
 	while rest.turns < MOST_TURNS:
 		_turn_to(rest, down)
-		var pull := (Basis(Vector3.BACK, rest.roll) * Basis(Vector3.RIGHT, rest.pitch)).inverse() * weight
+		var pull := _pull(rest, weight)
 		var ground := down.dot(pivot)
 		var hangs := middle + pull * ((ground - down.dot(middle)) / maxf(pull.dot(down), 0.1))
 		var way := (hangs - pivot).slide(down)
@@ -112,12 +112,24 @@ static func _roll_over(points: PackedVector3Array, middle: Vector3, down: Vector
 		if next == pivot:
 			break
 		var turn := atan2(up, ahead)
-		down = (down * cos(turn) + way * sin(turn)).normalized()
+		var over := (down * cos(turn) + way * sin(turn)).normalized()
+		if rest.turns >= 2 and way.dot(hangs - pivot) < 0.0:
+			# Its middle is not over this edge yet. A push takes it there, but it only goes on if it comes to lie lower. Else it comes back.
+			_turn_to(rest, over)
+			if _pull(rest, weight).dot(middle - pivot) <= pull.dot(middle - pivot):
+				rest.safe = true
+				break
+		down = over
 		edge = next - pivot
 		rest.turns += 1
 	rest.high = down.dot(pivot)
 	_turn_to(rest, down)
 	return rest
+
+
+# The way it is pulled, seen from the body as it is turned now.
+static func _pull(rest: Rest, weight: Vector3) -> Vector3:
+	return (Basis(Vector3.BACK, rest.roll) * Basis(Vector3.RIGHT, rest.pitch)).inverse() * weight
 
 
 # The roll and the pitch that bring this way to the ground.
