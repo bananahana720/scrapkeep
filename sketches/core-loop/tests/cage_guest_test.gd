@@ -9,13 +9,16 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
+const PlayerCamera := preload("res://src/movement/chase_camera.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Game := preload("res://src/game.gd")
 const Ending := preload("res://src/ui/ending_sequence.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
+# greets: the park says hello once the ball has come off the cable it arrives on.
 const CAGES := [
 	{"stage": 1, "quest": "rivet", "pilot": "runner_gunner", "who": "dam_judge"},
-	{"stage": 5, "quest": "isles", "pilot": "tally", "who": "rope_hand"},
+	{"stage": 5, "quest": "isles", "pilot": "tally", "who": "rope_hand", "greets": true},
 ]
 const GUESTS := {
 	"park_dam": {"kind": "weir_keeper", "who": "dam_judge"},
@@ -23,12 +26,16 @@ const GUESTS := {
 }
 
 const GREETED_S := 25.0
+# So long nobody speaks after the greeting: it is over, and no other is on its way.
+const QUIET_S := 3.0
 
 var _t := preload("res://tests/support/t.gd").new("cage_guest_test")
 var _game
 var _rescued: Array = []
 # What the neighbours were heard to say.
 var _thanks: Array = []
+# Whether anybody spoke since the park was entered.
+var _greeted := false
 
 
 func _initialize() -> void:
@@ -45,6 +52,7 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.events.rescue_completed.connect(func(quest: String): _rescued.append(quest))
 	_game.ctx.lines.director.picked.connect(func(id: String, moment: String):
+		_greeted = true
 		if moment == "cage_thanks":
 			_thanks.append(id))
 	_game.flow.press_start()
@@ -90,17 +98,35 @@ func _one(row: Dictionary) -> void:
 	var cage = rescue.cage(quest)
 	var ahead: Vector3 = -_game.camera.yaw_basis().z
 	ahead = Vector3(ahead.x, 0.0, ahead.z).normalized()
-	var ball: Vector3 = cage.global_position - ahead * 5.0
-	_game.player.reset_to(_game.ctx.terrain.drop_point(ball.x, ball.z, 1.05), Vector3.ZERO)
-	for i in 10:
-		await physics_frame
+	# A cage that hangs out over a drop is opened from the land. On its other side the air carries the ball away.
+	var hang: Array = (cage.spec as Dictionary).get("hang", [])
+	if not hang.is_empty():
+		var turned: Basis = cage.global_transform.basis
+		ahead = (turned * Vector3(float(hang[0]), 0.0, float(hang[2]))).normalized()
+	var spot: Vector3 = cage.global_position - ahead * 5.0
+	spot = _game.ctx.terrain.drop_point(spot.x, spot.z, 1.05)
+	var ball: PlayerBall = _game.player
+	var camera: PlayerCamera = _game.camera
+	if row.has("greets"):
+		_game.world.ride = null
+		ball.reset_to(spot, Vector3.ZERO)
 	# A line about the way here may still be spoken, and thanks wait for its end.
+	var quiet := 0
 	for i in roundi(GREETED_S * Engine.physics_ticks_per_second):
-		if not _game.ctx.lines.speaking():
+		quiet = 0 if _game.ctx.lines.speaking() else quiet + 1
+		if quiet > 0 and not row.has("greets") or _greeted and quiet > QUIET_S * Engine.physics_ticks_per_second:
 			break
 		await physics_frame
+	# Left alone this long, a ball rolls away.
+	ball.reset_to(spot, Vector3.ZERO)
+	if not hang.is_empty():
+		camera.snap(ahead)
+	for i in 10:
+		await physics_frame
 	cage.fire()
-	cage.tick(RescueSites.BREAK_SECONDS + 0.1)
+	# In steps: a cage that hangs is pulled in to its ring while it opens.
+	for i in ceili((RescueSites.BREAK_SECONDS + 0.1) / 0.05):
+		cage.tick(0.05)
 	_t.check("%s: no other goal while they say thank you" % quest, rescue.thanking() and _calls() == 0, str(_calls()))
 	_t.check("%s: they are out of the cage" % quest, _game.presentation.neighbours.freed() != null and cage.find_child("CageGuest", true, false) == null)
 	_t.eq("%s: opening it for a neighbour still completes the rescue" % quest, _rescued, [quest])
@@ -142,6 +168,7 @@ func _enter(stage: int, def) -> void:
 	_game.ctx.run.class_def = def
 	_game.ctx.run.extra[RunState.FREED_KEY] = []
 	_game.events.run_started.emit(def.id)
+	_greeted = false
 	_game.flow.enter_stage(stage, Vector3.ZERO, false)
 	for i in 30:
 		await physics_frame
