@@ -152,6 +152,8 @@ class Wedges:
 	extends KeepOut
 
 	func _clear_lane(unit: Node3D, off: Vector2, to: Dictionary, delta: float) -> void:
+		if not _ambles(unit):
+			return
 		var way: Vector2 = to.way
 		var wide: float = unit.get("radius")
 		var across := way.rotated(side_of(off, to) * PI * 0.5)
