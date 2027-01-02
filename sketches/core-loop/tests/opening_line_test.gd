@@ -4,7 +4,7 @@ extends SceneTree
 
 # A pilot's first words, in a real start through the menu and the launch take, in the parks a player gets, with a
 # ball that never stops. Sable starts from an empty save. The others join later, so their save has one run in it.
-# This file plays the plain rides. opening_line_<pilot>_<share>_test.gd play the rest, a few minutes each, so that all end in time.
+# Bare invocation dispatches all 17 pilot/part shares in parallel via ChildRuns. Pass --share=<id>, --only=<pilot>, or --part=<list> to run one in-process.
 #   --only=sable   plays one of them
 #   --part=ride    plays only that part, or several: --part=told,crew. PARTS has them all: the plain ride below, the find's
 #                  card of a part that is told of or of one picked up (found), the crew's line behind it, a fight that begins
@@ -51,6 +51,8 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const GameFixture := preload("res://tests/support/game_fixture.gd")
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STEP := 1.0 / 30.0
@@ -58,6 +60,26 @@ const SLOW := 6.0
 const PUSH := 12.0
 const PILOTS := ["Sable", "Rivet", "Cannon"]
 const PARTS := ["open", "ride", "told", "found", "crew", "attack", "fight", "scene", "early", "under"]
+const CHILD_LIMIT_S := 300.0
+const SHARES := [
+	{"id": "plain", "pilots": ["Sable", "Rivet", "Cannon"], "parts": ["open", "ride"]},
+	{"id": "sable_words", "pilots": ["Sable"], "parts": ["attack"]},
+	{"id": "sable_again", "pilots": ["Sable"], "parts": ["scene", "early", "under"]},
+	{"id": "sable_fight", "pilots": ["Sable"], "parts": ["fight"]},
+	{"id": "sable_told", "pilots": ["Sable"], "parts": ["told"]},
+	{"id": "sable_found", "pilots": ["Sable"], "parts": ["found"]},
+	{"id": "sable_crew", "pilots": ["Sable"], "parts": ["crew"]},
+	{"id": "rivet_words", "pilots": ["Rivet"], "parts": ["attack", "early"]},
+	{"id": "rivet_fight", "pilots": ["Rivet"], "parts": ["fight"]},
+	{"id": "rivet_told", "pilots": ["Rivet"], "parts": ["told"]},
+	{"id": "rivet_found", "pilots": ["Rivet"], "parts": ["found"]},
+	{"id": "rivet_crew", "pilots": ["Rivet"], "parts": ["crew"]},
+	{"id": "cannon_words", "pilots": ["Cannon"], "parts": ["attack", "early"]},
+	{"id": "cannon_fight", "pilots": ["Cannon"], "parts": ["fight"]},
+	{"id": "cannon_told", "pilots": ["Cannon"], "parts": ["told"]},
+	{"id": "cannon_found", "pilots": ["Cannon"], "parts": ["found"]},
+	{"id": "cannon_crew", "pilots": ["Cannon"], "parts": ["crew"]},
+]
 const LOST_AFTER_S := 150.0
 const FIGHT_AFTER_S := 0.3
 const FIGHT_S := 75.0
@@ -124,14 +146,12 @@ func _initialize() -> void:
 
 # A new save, this pilot chosen with the keyboard, and the ball in the park.
 func _start(index: int) -> void:
-	_game = Game.new()
-	_game.test_mode = true
-	_game.table = Game.LAUNCH_TABLE
-	root.add_child(_game)
-	while _game.flow == null:
-		await process_frame
-	for i in 5:
-		await process_frame
+	_game = await GameFixture.spawn(self, {
+		"table": Game.LAUNCH_TABLE,
+		"settle_frames": 5,
+		"calm": true,
+		"bot_driven": false,
+	})
 	var def = _game.flow.classes[index]
 	if not def.starter:
 		var memory := LineMemory.blank()
@@ -140,8 +160,6 @@ func _start(index: int) -> void:
 		_game.ctx.profile.set_memory(memory)
 		_game.ctx.profile.add_stat("deaths", 1)
 		_game.ctx.profile.unlock_pilot(def.id)
-	_game.ctx.calm = true
-	_game.bot_driven = false
 	_game.launch_take.force_live = true
 	_bubble = _game.get_node("Workshop").bubble
 	_picked = []
@@ -178,9 +196,7 @@ func _launch(index: int) -> void:
 
 
 func _end() -> void:
-	_game.bot_driven = true
-	_game.free()
-	await process_frame
+	await GameFixture.teardown(self, _game)
 
 
 func _fight(on: bool) -> void:
@@ -263,26 +279,70 @@ func _stands(disturbed: bool) -> Array:
 	return [_clock - from, whole]
 
 
-# The parts this file plays, and with which pilots. The files opening_line_<pilot>_<share>_test.gd play the others.
-func _parts() -> Array:
-	return ["open", "ride"]
+func _find_share(share_id: String) -> Dictionary:
+	for entry in SHARES:
+		if String(entry["id"]) == share_id:
+			return entry
+	return {}
 
 
-func _pilots() -> Array:
-	return PILOTS
+func _run_all_shares() -> void:
+	var jobs := []
+	for entry in SHARES:
+		jobs.append({
+			"script": "res://tests/opening_line_test.gd",
+			"fps": 60,
+			"args": ["--share=" + String(entry["id"])],
+		})
+	var results := ChildRuns.run(jobs, CHILD_LIMIT_S, 0)
+	for i in SHARES.size():
+		var share_id := String(SHARES[i]["id"])
+		var res: Dictionary = results[i]
+		var info := ChildRuns.summary(res)
+		var passed: bool = int(res["code"]) == 0 and not bool(res["timed_out"]) and info["errors"].is_empty() and String(info["verdict"]).ends_with(": PASS")
+		var note := "code=%d timed_out=%s verdict=%s errors=%s" % [int(res["code"]), str(res["timed_out"]), String(info["verdict"]), str(info["errors"])]
+		@warning_ignore("return_value_discarded")
+		_t.check("share %s passes cleanly" % share_id, passed, note)
+		if not passed:
+			for line in info["checks"]:
+				if String(line).ends_with("FAIL"):
+					print("  %s: %s" % [share_id, line])
+	quit(_t.verdict())
 
 
 func _run() -> void:
-	var parts := _parts()
-	var who := _pilots()
+	var parts: Array = ["open", "ride"]
+	var who: Array = PILOTS
 	var words := ""
+	var share_id := ""
+	var filtered := false
 	for word in OS.get_cmdline_user_args():
-		if word.begins_with("--part="):
-			parts = word.trim_prefix("--part=").split(",")
-		if word.begins_with("--only="):
+		if word.begins_with("--share="):
+			share_id = word.trim_prefix("--share=")
+			filtered = true
+		elif word.begins_with("--part="):
+			parts = Array(word.trim_prefix("--part=").split(","))
+			filtered = true
+		elif word.begins_with("--only="):
 			who = [word.trim_prefix("--only=").capitalize()]
-		if word.begins_with("--words="):
+			filtered = true
+		elif word.begins_with("--words="):
 			words = word.trim_prefix("--words=")
+			filtered = true
+		elif word.begins_with("--plant"):
+			filtered = true
+	if not filtered:
+		_run_all_shares()
+		return
+	if share_id != "":
+		var share := _find_share(share_id)
+		@warning_ignore("return_value_discarded")
+		_t.check("fixture: known share", not share.is_empty(), share_id)
+		if share.is_empty():
+			quit(_t.verdict())
+			return
+		parts = Array(share["parts"])
+		who = Array(share["pilots"])
 	@warning_ignore("return_value_discarded")
 	_t.check("fixture: known parts", not parts.is_empty() and parts.all(func(part: String) -> bool: return part in PARTS), str(parts))
 	if "open" in parts:
@@ -321,12 +381,7 @@ func _play_part(part: String, index: int, who: String, words: String) -> void:
 
 
 func _before_any_ride() -> void:
-	_game = Game.new()
-	_game.test_mode = true
-	_game.table = "park"
-	root.add_child(_game)
-	while _game.flow == null:
-		await process_frame
+	_game = await GameFixture.spawn(self, {"table": "park", "settle_frames": 0})
 	var open: Array = []
 	for def in _game.flow.classes:
 		if _game.pilot_unlocked(def):
