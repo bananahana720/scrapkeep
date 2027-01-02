@@ -366,7 +366,7 @@ func _hover(delta: float, desired: Vector3) -> void:
 func _over_deck(at: Vector3) -> float:
 	if terrain == null:
 		return -INF
-	var low: float = terrain.height(at.x, at.z) + FLOOR_OVER_M
+	var low := _ground_below(at) + FLOOR_OVER_M
 	var down := PhysicsRayQueryParameters3D.create(Vector3(at.x, maxf(at.y, low) + FLOOR_LOOK_M, at.z), Vector3(at.x, low, at.z), 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(down)
 	return hit["position"].y if not hit.is_empty() else -INF
