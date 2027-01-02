@@ -521,12 +521,15 @@ const SQUARE_CUT_NEEDS := "uniform sampler2D drawn_squares : filter_nearest, rep
 const SQUARE_CUT := """	if (textureLod(drawn_squares, (v_vertex.xz + 800.0) / 1600.0, 0.0).r > 0.5) { discard; }
 """
 # With contact shadows on, the engine runs the ground twice for each pixel, first only for its face and roughness. That run
-# gets the plain ones, and the painted ones go to light(): see stone_light.gdshaderinc. Ground that mirrors the sky tells its
-# face and roughness by GROUND_MIRROR.
+# gets the plain ones, and the painted ones go to light(): see stone_light.gdshaderinc. The wet line at a weir's water keeps
+# its gloss, and other ground that mirrors the sky tells its face and roughness by GROUND_MIRROR.
 const GROUND_LIGHT := "#define STONE_BURLEY\n#define STONE_MIXED\n#include \"res://assets/shaders/stone_light.gdshaderinc\"\n"
 const GROUND_ONCE := """
 	vec3 plain_face = normalize(w_normal);
 	float plain_rough = STONE_PLAIN_ROUGH;
+#ifdef WORLD_WATER_MARKS
+	plain_rough = mix(plain_rough, 0.32, water_marks(v_vertex).x);
+#endif
 #ifdef GROUND_MIRROR
 	GROUND_MIRROR(plain_face, plain_rough);
 #endif
