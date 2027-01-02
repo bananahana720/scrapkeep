@@ -137,12 +137,12 @@ func _big_kind(phase: int, cover: String, hz: int) -> void:
 			if told["in"] > 0 or told["hit"] > 0:
 				bad.append([k, told["in"], told["hit"], told["where"]])
 		var name := "phase %d, cover '%s', %d Hz, %s" % [phase, cover, hz, place]
-		_t.check("%s: the big hand leaves the way in free" % name, bad.is_empty(), "%d of %d hit or in a mark, first %s" % [bad.size(), BIG_BEARINGS, bad.slice(0, 3)])
-		_t.check("%s: it is the big hand, and it aimed at the ball" % name, big == BIG_BEARINGS, "%d of %d" % [big, BIG_BEARINGS])
+		var _ok1: bool = _t.check("%s: the big hand leaves the way in free" % name, bad.is_empty(), "%d of %d hit or in a mark, first %s" % [bad.size(), BIG_BEARINGS, bad.slice(0, 3)])
+		var _ok2: bool = _t.check("%s: it is the big hand, and it aimed at the ball" % name, big == BIG_BEARINGS, "%d of %d" % [big, BIG_BEARINGS])
 		if place != AFAR:
 			# A hand that lies along a ramp lies over the way in at any width.
 			var least := 1 if cover == MindGuard.SIDES else BIG_BEARINGS
-			_t.check("%s: there is such a place" % name, beside >= least, "%d of %d" % [beside, BIG_BEARINGS])
+			var _ok3: bool = _t.check("%s: there is such a place" % name, beside >= least, "%d of %d" % [beside, BIG_BEARINGS])
 
 
 func _kind(phase: int, cover: String, hz: int) -> void:
@@ -179,8 +179,10 @@ func _opening(bearing: float, cover: String, big := false, place := AFAR) -> Dic
 	_mind.guard.gloves = 2 if _mind.phase == 2 else 1
 	# Which hand comes is settled as the round begins.
 	if big:
+		var due := BigBlow.new()
 		for blow in BigBlow.BETWEEN:
-			_mind.big_blow.marked(false)
+			due.marked(false)
+		_mind.big_blow = due
 	_mind.beat.position = Mind.MindBeat.CYCLE - 0.1 if big else Mind.MARK - 0.1
 	var hits: int = _mind.landings.size()
 	while _mind.attacks.is_empty():
@@ -240,12 +242,14 @@ func _beside(hand: Mind.Hazard, cover: String, further: bool) -> PackedVector2Ar
 	var way := Vector2(hand.heading.x, hand.heading.z)
 	var common := Mind.MindAttacks.HAND_HALF + float(_game.tuning.RADIUS)
 	var wide := hand.half_width + float(_game.tuning.RADIUS)
+	@warning_ignore("unsafe_method_access")
+	var ramps: Array[Vector2] = _mind.room.ramps()
 	for r: float in range(int(BESIDE_R.x), int(BESIDE_R.y)):
 		for turn in range(-60, 61):
 			var from := way.rotated(deg_to_rad(turn)) * r
 			if absf(from.dot(way.orthogonal())) < hand.half_width + OFF_EDGE:
 				continue
-			var ways := WrongWay.ways_in(cover, from, _mind.room.ramps())
+			var ways := WrongWay.ways_in(cover, from, ramps)
 			var least := INF
 			for line in ways:
 				least = minf(least, WrongWay.apart(line, way * WrongWay.FROM_R, way * hand.length))

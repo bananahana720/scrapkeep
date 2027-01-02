@@ -822,7 +822,7 @@ func _take_back() -> void:
 
 # The music may turn faster while a strike is on its way. If it would then land too soon after a hit, it is taken back too.
 func _take_back_early() -> void:
-	for attack in attacks.duplicate():
+	for attack: Dictionary in attacks.duplicate():
 		if not attack["landed"] and is_instance_valid(attack["hazards"][0]) and attack["hazards"][0].state == Hazard.WARN and not _may_strike(_lands_in(attack)):
 			_let_go(attack)
 

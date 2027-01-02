@@ -246,7 +246,7 @@ func _on_its_way(family: String, tempo: float) -> Dictionary:
 				told["blows"].clear()
 		await physics_frame
 		if mark == null:
-			for attack in _mod.attacks:
+			for attack: Dictionary in _mod.attacks:
 				if attack["family"] == family:
 					mark = weakref(attack["hazards"][0])
 					told["marked"] = _mod.clock - since[0]
