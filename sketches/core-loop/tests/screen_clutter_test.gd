@@ -6,18 +6,21 @@ const Intent := preload("res://src/movement/intent.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The title, the pause menu and the pages after a run stay bare: no helper text, badges, boxes in boxes or repeated
+# The title, the achievements, the pause menu and the pages after a run stay bare: no helper text, badges, boxes in
+# boxes or repeated
 # numbers creeping back. Each page has a cap on what a player has to look past (WordBudget.clutter),
 # and still holds its buttons and, after a loss, what broke the ball and what answers it.
 #
 # The caps sit a little above what the pages show today. A page that needs more has to earn it: raise
 # its cap in the same change, on purpose.
 #
-# PLANT --plant-stat-box -> [title: no more pieces than the page needs], [death: no more pieces than the page needs], [lost run: no more pieces than the page needs], [won run: no more pieces than the page needs], [pause: no more pieces than the page needs]
+# PLANT --plant-stat-box -> [title: no more pieces than the page needs], [achievements: no more pieces than the page needs], [death: no more pieces than the page needs], [lost run: no more pieces than the page needs], [won run: no more pieces than the page needs], [pause: no more pieces than the page needs]
 
 # Pieces and words a page may show.
 const CAPS := {
 	"title": {"total": 11, "words": 10},
+	# One mark for each achievement, and the words of one of them.
+	"achievements": {"total": 82, "words": 24},
 	"death": {"total": 9, "words": 55},
 	"lost run": {"total": 13, "words": 55},
 	"won run": {"total": 12, "words": 20},
@@ -135,6 +138,9 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	await _frames(3)
 	await _page("title", ["start", "camp", "settings", "help", "quit"])
+	_game.screens.toggle_achievements()
+	await _page("achievements", ["back"])
+	_game.screens.toggle_achievements()
 
 	await _start_run()
 	_game.run.damage(9999.0, "chaser")
