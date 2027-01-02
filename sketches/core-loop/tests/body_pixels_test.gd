@@ -19,6 +19,9 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const CharacterSurface := preload("res://src/presentation/character_surface.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const Parts := preload("res://src/build/parts.gd")
+const ActivityView := preload("res://src/world/activity_view.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
+const PICKUP := preload("res://assets/shaders/pickup.gdshader")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const SlagTongue := preload("res://src/combat/slag_tongue.gd")
@@ -94,6 +97,7 @@ func _run() -> void:
 	await _bosses()
 	_pilot()
 	_worn_parts()
+	_pickups()
 	_shipped()
 	_ground()
 	_world.queue_free()
@@ -178,6 +182,21 @@ func _worn_parts() -> void:
 		if not _bare(piece.find_children("*", "GeometryInstance3D", true, false)).is_empty():
 			bare += PackedStringArray([id])
 	_check("no part that the ball wears takes the light", Parts.ids().size() > 20 and bare.is_empty(), ", ".join(bare))
+
+
+# A pick-up is read in a fight, so it keeps its colour in a mark: loose scrap, cogs, a boss's pay, and the stake beside a won part.
+func _pickups() -> void:
+	var loose := ShaderMaterial.new()
+	loose.shader = PICKUP
+	_check("loose scrap, cogs and a boss's pay take no light", _leaves_out(loose), "")
+	var bare := PackedStringArray()
+	for id: String in EventKinds.ACTIVITY_ROWS:
+		var stake := ActivityView.gem(id)
+		_world.add_child(stake)
+		var parts := stake.find_children("*", "GeometryInstance3D", true, false)
+		if parts.is_empty() or not _bare(parts).is_empty():
+			bare += PackedStringArray(["%s:" % id] + Array(_bare(parts)))
+	_check("the stake beside a won part takes no light", bare.is_empty(), ", ".join(bare))
 
 
 # An export translates a shader that is not in this list on the player's machine, and the picture stands still for it.
