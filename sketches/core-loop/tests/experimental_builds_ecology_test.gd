@@ -6,7 +6,7 @@ const PartResource := preload("res://src/build/part_resource.gd")
 const JuryRig := preload("res://src/build/jury_rig_synergies.gd")
 const T := preload("res://tests/support/t.gd")
 
-var _t := T.new("jury_rig_test")
+var _t := T.new("experimental_builds_ecology_test")
 
 
 func _initialize() -> void:
@@ -276,21 +276,21 @@ func _test_batch2_parts_and_cross_world_synergies() -> void:
 	var rig_src := FileAccess.get_file_as_string("res://src/build/jury_rig_synergies.gd")
 	var pair_re := RegEx.new()
 	var hardcoded_pair_hits: Array[String] = []
-	for p in JuryRig.all_catalogue():
+	for p: PartResource in JuryRig.all_catalogue():
 		var pid_s := String(p.id)
-		pair_re.compile('(part\\.id\\s*==|has_part\\(|==\\s*)&"' + pid_s + '"')
+		var _ok := pair_re.compile('(part\\.id\\s*==|has_part\\(|==\\s*)&"' + pid_s + '"')
 		if pair_re.search(rig_src) != null:
 			hardcoded_pair_hits.append(pid_s)
 	_t.eq("zero hardcoded part-ID pairwise checks in jury_rig_synergies.gd", hardcoded_pair_hits, [])
 
 	var slot_counts := {0: 0, 1: 0, 2: 0}
-	for p in JuryRig.catalogue_batch2():
+	for p: PartResource in JuryRig.catalogue_batch2():
 		slot_counts[int(p.slot)] = int(slot_counts[int(p.slot)]) + 1
 	_t.eq("Batch 2 covers all 3 slots evenly (2 WEAPON, 2 DASH_LINE, 2 CORE_HUSK)", slot_counts, {0: 2, 1: 2, 2: 2})
 
 	var f_trade := EnvTags.new()
 	var r_trade := JuryRig.new(f_trade)
-	r_trade.equip_by_id(&"caustic_bore_auger")
+	_equip(r_trade, [&"caustic_bore_auger"])
 	var stall_fire := r_trade.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "ball_speed_mps": 3.0})
 	var fast_fire := r_trade.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "ball_speed_mps": 16.0})
 	_t.check("caustic_bore_auger penalizes stalled fire with extra overpressure heat",
@@ -300,18 +300,16 @@ func _test_batch2_parts_and_cross_world_synergies() -> void:
 	var f1 := EnvTags.new()
 	var r1 := JuryRig.new(f1)
 	var syn1: Array[Dictionary] = []
-	r1.synergy_emerged.connect(func(s: Dictionary) -> void: syn1.append(s))
-	r1.equip_by_id(&"cryo_slurry_manifold")
-	r1.equip_by_id(&"tremor_pile_driver")
-	r1.equip_by_id(&"caustic_bore_auger")
+	var _cr1 := r1.synergy_emerged.connect(func(s: Dictionary) -> void: syn1.append(s))
+	_equip(r1, [&"cryo_slurry_manifold", &"tremor_pile_driver", &"caustic_bore_auger"])
 	var targets := [
 		{"id": "t1", "pos": Vector3(1.0, 0.0, 0.0)},
 		{"id": "t2", "pos": Vector3(-1.5, 0.0, 1.0)},
 		{"id": "t3", "pos": Vector3(0.5, 0.0, -2.0)},
 	]
-	r1.dispatch(PartResource.TRIG_ON_PROP_RUPTURE, {"origin": Vector3.ZERO, "ball_speed_mps": 15.0})
-	r1.dispatch(PartResource.TRIG_ON_SLAM, {"origin": Vector3.ZERO, "ball_speed_mps": 16.0})
-	var auger_res := r1.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {
+	_run_trigger(r1, PartResource.TRIG_ON_PROP_RUPTURE, {"origin": Vector3.ZERO, "ball_speed_mps": 15.0})
+	_run_trigger(r1, PartResource.TRIG_ON_SLAM, {"origin": Vector3.ZERO, "ball_speed_mps": 16.0})
+	var auger_res: Dictionary = r1.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {
 		"origin": Vector3(0.0, 0.0, 4.0), "dir": Vector3.FORWARD, "target_pos": Vector3.ZERO,
 		"targets": targets, "ball_speed_mps": 16.0,
 	})
@@ -320,18 +318,16 @@ func _test_batch2_parts_and_cross_world_synergies() -> void:
 		return prods.has(&"cryo_slurry_manifold") and prods.has(&"tremor_pile_driver")
 	)
 	_t.check("Synergy 1 (Dig Corrosive-Cryo Bore Cascade) emerges via tags without pairwise checks",
-		has_dig_syn and auger_res["chain_hits"].size() >= 2,
-		"synergies=%d auger_hits=%d" % [syn1.size(), auger_res["chain_hits"].size()])
+		has_dig_syn and _rows(auger_res, "chain_hits").size() >= 2,
+		"synergies=%d auger_hits=%d" % [syn1.size(), _rows(auger_res, "chain_hits").size()])
 
 	var f2 := EnvTags.new()
 	var r2 := JuryRig.new(f2)
 	var syn2: Array[Dictionary] = []
-	r2.synergy_emerged.connect(func(s: Dictionary) -> void: syn2.append(s))
-	r2.equip_by_id(&"gale_shear_slipstream")
-	r2.equip_by_id(&"choir_arc_lance")
-	r2.equip_by_id(&"overclock_capacitor_shunt")
-	r2.dispatch(PartResource.TRIG_ON_DASH, {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "dash_length_m": 6.0, "ball_speed_mps": 17.0})
-	var lance_res := r2.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {
+	var _cr2 := r2.synergy_emerged.connect(func(s: Dictionary) -> void: syn2.append(s))
+	_equip(r2, [&"gale_shear_slipstream", &"choir_arc_lance", &"overclock_capacitor_shunt"])
+	_run_trigger(r2, PartResource.TRIG_ON_DASH, {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "dash_length_m": 6.0, "ball_speed_mps": 17.0})
+	var lance_res: Dictionary = r2.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {
 		"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "target_pos": Vector3(0.0, 0.0, -6.0),
 		"targets": [
 			{"id": "h1", "pos": Vector3(0.5, 0.0, -6.0)},
@@ -340,29 +336,27 @@ func _test_batch2_parts_and_cross_world_synergies() -> void:
 		],
 		"ball_speed_mps": 17.0,
 	})
-	var shunt_woke := (lance_res["fired"] as Array).any(func(fp: Dictionary) -> bool: return fp["part_id"] == &"overclock_capacitor_shunt")
+	var shunt_woke := _rows(lance_res, "fired").any(func(fp: Dictionary) -> bool: return fp["part_id"] == &"overclock_capacitor_shunt")
 	var has_hd_syn := syn2.any(func(s: Dictionary) -> bool:
 		var prods: Array = s["producers"]
 		return prods.has(&"choir_arc_lance") and (prods.has(&"gale_shear_slipstream") or prods.has(&"overclock_capacitor_shunt"))
 	)
 	_t.check("Synergy 2 (Highdraft Gale-Choir Railstorm) chains dash -> lance -> reactive shunt",
-		shunt_woke and has_hd_syn and lance_res["chain_hits"].size() >= 3,
-		"shunt_woke=%s synergies=%d hits=%d" % [str(shunt_woke), syn2.size(), lance_res["chain_hits"].size()])
+		shunt_woke and has_hd_syn and _rows(lance_res, "chain_hits").size() >= 3,
+		"shunt_woke=%s synergies=%d hits=%d" % [str(shunt_woke), syn2.size(), _rows(lance_res, "chain_hits").size()])
 
 	var f3 := EnvTags.new()
 	var r3 := JuryRig.new(f3)
 	var syn3: Array[Dictionary] = []
-	r3.synergy_emerged.connect(func(s: Dictionary) -> void: syn3.append(s))
-	r3.equip_by_id(&"slag_skid_crucible")
-	r3.equip_by_id(&"caustic_bore_auger")
-	r3.equip_by_id(&"overclock_capacitor_shunt")
-	r3.dispatch(PartResource.TRIG_ON_SLAM, {"origin": Vector3.ZERO, "ball_speed_mps": 16.0})
-	var press_res := r3.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {
+	var _cr3 := r3.synergy_emerged.connect(func(s: Dictionary) -> void: syn3.append(s))
+	_equip(r3, [&"slag_skid_crucible", &"caustic_bore_auger", &"overclock_capacitor_shunt"])
+	_run_trigger(r3, PartResource.TRIG_ON_SLAM, {"origin": Vector3.ZERO, "ball_speed_mps": 16.0})
+	var press_res: Dictionary = r3.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {
 		"origin": Vector3(0.0, 0.0, 4.0), "dir": Vector3.FORWARD, "target_pos": Vector3.ZERO,
 		"targets": targets, "ball_speed_mps": 16.0,
 	})
-	var saw_boiler_and_shunt := (press_res["reactions"] as Array).any(func(rx: Dictionary) -> bool: return rx["reaction_id"] == &"boiler_cloud") \
-		and (press_res["fired"] as Array).any(func(fp: Dictionary) -> bool: return fp["part_id"] == &"overclock_capacitor_shunt")
+	var saw_boiler_and_shunt := _rows(press_res, "reactions").any(func(rx: Dictionary) -> bool: return rx["reaction_id"] == &"boiler_cloud") \
+		and _rows(press_res, "fired").any(func(fp: Dictionary) -> bool: return fp["part_id"] == &"overclock_capacitor_shunt")
 	_t.check("Synergy 3 (Cross-World Quench-Discharge Press) mixes Batch 1 + Batch 2 seamlessly",
 		saw_boiler_and_shunt and syn3.size() >= 2,
 		"boiler_and_shunt=%s synergies=%d" % [str(saw_boiler_and_shunt), syn3.size()])
@@ -383,3 +377,16 @@ func _test_clean_reset_and_repeatability() -> void:
 
 static func _tags_at(field: EnvTags, point: Vector3, radius_m: float) -> Array:
 	return field.zones_at(point, radius_m).map(func(zone: Dictionary) -> StringName: return zone["tag"])
+
+
+static func _equip(rig: JuryRig, ids: Array[StringName]) -> void:
+	for id in ids:
+		var _worn: Dictionary = rig.equip_by_id(id)
+
+
+static func _run_trigger(rig: JuryRig, trigger: StringName, what: Dictionary) -> void:
+	var _out: Dictionary = rig.dispatch(trigger, what)
+
+
+static func _rows(result: Dictionary, key: String) -> Array:
+	return result[key]

@@ -271,17 +271,17 @@ func _run() -> void:
 	layer.clear()
 	layer.add("a", 5.0, at, "kinetic", "player")
 	layer.add("a", 6.0, at, "kinetic", "player")
-	t.check("f: the same key, type and team still merges into one number", layer.shown().size() == 1)
+	t.check("f: the same key, type and team still merges into one number", _count(layer) == 1)
 	layer.clear()
 	for i in 6:
 		layer.add("n%d" % i, 5.0, Vector2(100.0 + 300.0 * i, 200.0), "kinetic", "player")
-	t.check("f: at most 4 numbers show at once (%d)" % layer.shown().size(), layer.shown().size() == 4)
+	t.check("f: at most 4 numbers show at once (%d)" % _count(layer), _count(layer) == 4)
 	layer.clear()
 	layer.add("big", 90.0, Vector2(100.0, 300.0), "kinetic", "player")
 	for i in 4:
 		layer.add("small%d" % i, 2.0, Vector2(300.0 + 200.0 * i, 300.0), "kinetic", "player")
 	var kept: Array = layer.shown().map(func(n): return n["key"])
-	t.check("f: one big number and four small ones, the big one survives (%s)" % [kept], layer.shown().size() == 4 and "big" in kept)
+	t.check("f: one big number and four small ones, the big one survives (%s)" % [kept], _count(layer) == 4 and "big" in kept)
 	layer.clear()
 	# f6: the cap, a new number always shows; damage dealt and taken count apart
 	layer.set("keep_off", Callable())
@@ -291,12 +291,12 @@ func _run() -> void:
 	layer.add("tick", 1.0, Vector2(1200.0, 500.0), "kinetic", "player")
 	var keys: Array = layer.shown().map(func(n): return n["key"])
 	t.check("f: a small new dealt number shows over four large ones and the smallest old one goes (%s)" % [keys],
-		layer.shown().size() == 4 and "tick" in keys and not ("L0" in keys) and "L3" in keys)
+		_count(layer) == 4 and "tick" in keys and not ("L0" in keys) and "L3" in keys)
 	layer.clear()
 	for i in 4:
 		layer.add("D%d" % i, 50.0 + 10.0 * i, Vector2(100.0 + 300.0 * i, 300.0), "kinetic", "player")
 	layer.add("hurt", 1.0, Vector2(1200.0, 500.0), "kinetic", "monster")
-	t.check("f: four dealt numbers and a taken one all show (%d)" % layer.shown().size(), layer.shown().size() == 5)
+	t.check("f: four dealt numbers and a taken one all show (%d)" % _count(layer), _count(layer) == 5)
 	layer.clear()
 	# f7: a tag close on the reticle's right: three numbers on the centre, none ends inside the ring
 	var side_ball := Rect2(_reticle().end - Vector2(0.0, 40.0), Vector2(60.0, 120.0))
@@ -309,7 +309,7 @@ func _run() -> void:
 	for r in _starts(layer):
 		if r.intersects(_reticle()) or r.intersects(side_ball):
 			inside += 1
-	t.check("f: with a tag close on the reticle's right no number of three ends inside the ring or the ball (%d inside of %d)" % [inside, layer.shown().size()], layer.shown().size() == 3 and inside == 0)
+	t.check("f: with a tag close on the reticle's right no number of three ends inside the ring or the ball (%d inside of %d)" % [inside, _count(layer)], _count(layer) == 3 and inside == 0)
 	layer.clear()
 	# f8: through the HUD's own keep-off hook, a real reticle and a real ball
 	layer.set("keep_off", real_off)
@@ -427,3 +427,7 @@ func _run() -> void:
 		(not fl_dense or fw_dense.is_empty()),
 		"fl=%s fw=%d" % [fl_dense, fw_dense.size()])
 	quit(t.verdict())
+
+
+static func _count(layer: DamageNumbers) -> int:
+	return layer.shown().size()

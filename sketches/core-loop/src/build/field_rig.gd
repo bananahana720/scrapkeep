@@ -107,7 +107,7 @@ func _equip() -> void:
 
 # A world without recipes of its own carries the plain parts of its place in the run, two parks to a set.
 static func _plain_parts(stage: int) -> Array:
-	return LOADOUTS[clampi((stage - 1) / 2, 0, LOADOUTS.size() - 1)]
+	return LOADOUTS[clampi((stage - 1) >> 1, 0, LOADOUTS.size() - 1)]
 
 
 func step(delta: float, speed: float) -> void:
