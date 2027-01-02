@@ -259,7 +259,7 @@ func _make_room() -> void:
 # Rule: in the fight's mix only the player's own hard hit, and the few events that mark a moment, move the music.
 # The hit opens a hole in its lows alone, for less than a fifth of a second. The row "old" is the mix before it.
 func _fight_mix() -> void:
-	var audio = _game.presentation.audio
+	var audio: AudioDirector = _game.presentation.audio
 	var engine = audio.engine
 	var kick: Dictionary = MixRows.FIGHT_MIXES["room"]["kick"]
 	var none := func(): return engine.duck_targets() == [1.0, 1.0] and audio.music_dsp.snapshot()["kick_db"] == 0.0
@@ -277,14 +277,14 @@ func _fight_mix() -> void:
 		var started: bool = audio.play(sound[0], 0.0, 1.0, "SFX", sound[1], 3)
 		_check("%s starts and leaves the music alone" % sound[1], started and none.call(), str(engine.duck_targets()))
 	fresh.call("room")
-	audio.on_beat("threat_rose")
+	var _beat: int = audio.on_beat("threat_rose")
 	_check("a fanfare that marks no moment leaves the music alone", none.call())
-	audio.on_beat("boss_phase_changed")
+	_beat = audio.on_beat("boss_phase_changed")
 	_check("a boss's new phase pulls it down", engine.duck_targets()[0] < 1.0)
 	var pulls := func(kind: String, state: String) -> bool:
 		fresh.call("room")
 		audio.tend_fight_room(state, 0.0)
-		audio.on_beat(kind)
+		var _told: int = audio.on_beat(kind)
 		return not none.call()
 	for kind in ["reward_offered", "milestone_won", "event_announced", "event_started", "heft_class_changed", "synergy_discovered"]:
 		_check("%s pulls the music outside a fight alone" % kind, pulls.call(kind, "roam") and not ["combat", "miniboss", "boss_2"].any(func(state): return pulls.call(kind, state)))
@@ -378,7 +378,7 @@ func _fight_mix() -> void:
 	_beside_a_recorder(audio, fresh)
 	_beside_the_director(audio, fresh)
 	fresh.call("old")
-	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
+	var _said: bool = audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
 	_check("the old row ducks for every such sound", engine.duck_targets()[0] < 1.0 and is_equal_approx(engine.duck_targets()[1], 0.3))
 	audio.music_dsp.step_moments(10.0)
 	_game.ctx.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)

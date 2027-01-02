@@ -166,10 +166,11 @@ func _brindle(hz: int) -> void:
 	_on_loop_body("%d Hz: phase 4 after a cannon ultimate stopped the band comes in on the finale's loop body, with no riser" % hz, FINAL, heard,
 		stopped and cues.filter(func(c): return c[1] == "hype_drop").is_empty())
 
-	mark = _audio.cue_log_total
+	var director: Audio = _audio
+	mark = director.cue_log_total
 	game.flow.retry_stage()
-	_audio.advance_music(0)
-	cues = _audio.cues_since(mark)
+	director.advance_music(0)
+	cues = director.cues_since(mark)
 	heard = _listen(frame, _arrival_s(OPENING))
 	_arrives("%d Hz: a retried arena" % hz, OPENING, cues, -1, heard, "boss_arena_entered")
 	next = _next_bar()
