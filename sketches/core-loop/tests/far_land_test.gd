@@ -71,6 +71,16 @@ func _park(park: String) -> void:
 	bounce.name = "GroundBounce"
 	sun.add_child(bounce)
 	stage.add_child(sun)
+	# A lamp in a view of its own, later in the tree than the park's sun.
+	var yard := SubViewport.new()
+	yard.own_world_3d = true
+	var lamp := DirectionalLight3D.new()
+	lamp.light_color = Color(0.2, 0.3, 0.6)
+	lamp.light_energy = 0.1
+	lamp.rotation = Vector3(-0.5, 2.0, 0.0)
+	lamp.add_child(bounce.duplicate())
+	yard.add_child(lamp)
+	root.add_child(yard)
 	var air := Environment.new()
 	air.fog_enabled = true
 	air.fog_density = 0.0002
@@ -120,6 +130,8 @@ func _park(park: String) -> void:
 			t.check("%s %s knows the shape of the cloud sea" % [park, view.name], view.material_override.get_shader_parameter("sea_shape") is Texture2DArray)
 	t.check(park + " a dust storm in the park reaches all the land and sky beyond it", clear.is_empty(), ", ".join(clear))
 	_own_sky(park, land, views, air)
+	_own_sun(park, views, sun)
+	yard.free()
 	if row.has("sea"):
 		_pillars(park, land, views)
 	else:
@@ -133,6 +145,16 @@ func _park(park: String) -> void:
 	_inside(park, land, row)
 	_taken_apart(park, land, views)
 	stage.free()
+
+
+# The far land is lit by the park's own sun, or by what the park's row sets instead.
+func _own_sun(park: String, views: Array, sun: DirectionalLight3D) -> void:
+	var own: Dictionary = FarLand.ROWS[park].get("sun", {})
+	var way := Basis.from_euler(own.rotation * (PI / 180.0)).z if own.has("rotation") else sun.global_basis.z
+	var far: ShaderMaterial = views.filter(func(view: MeshInstance3D) -> bool: return view.name == "Sky")[0].material_override
+	var got := [far.get_shader_parameter("sun_colour"), far.get_shader_parameter("sun_energy"), far.get_shader_parameter("sun_way")]
+	t.check(park + " far land takes its light from the park's sun, not a lamp in another view",
+		got == [own.get("colour", sun.light_color), own.get("energy", sun.light_energy), way], str(got))
 
 
 # A look that brings its own sky darkens the scan, and the next ordinary day gives it back as it was.

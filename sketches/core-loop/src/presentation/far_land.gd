@@ -821,12 +821,13 @@ func _own_sky() -> Dictionary:
 
 
 # The search goes through the whole game, so lands that start in the same frame share one.
-static func _find_sun(tree: SceneTree) -> DirectionalLight3D:
-	if _searched_at != Engine.get_process_frames() or not is_instance_valid(_sun_found):
+# The title's yard is a viewport of its own and keeps its lamp through the run, so only a light of the land's own view counts.
+static func _find_sun(view: Viewport) -> DirectionalLight3D:
+	if _searched_at != Engine.get_process_frames() or not is_instance_valid(_sun_found) or _sun_found.get_viewport() != view:
 		_searched_at = Engine.get_process_frames()
 		_sun_found = null
-		for light: DirectionalLight3D in tree.root.find_children("*", "DirectionalLight3D", true, false):
-			if light.get_node_or_null("GroundBounce") != null:
+		for light: DirectionalLight3D in view.find_children("*", "DirectionalLight3D", true, false):
+			if light.get_viewport() == view and light.get_node_or_null("GroundBounce") != null:
 				_sun_found = light
 	return _sun_found
 
@@ -836,7 +837,7 @@ func follow_light() -> void:
 		return
 	var sun: DirectionalLight3D
 	if _seen.is_empty():
-		sun = _find_sun(get_tree())
+		sun = _find_sun(get_viewport())
 	else:
 		var known = _seen[0].get_ref()
 		if known != null and known.get_node_or_null("GroundBounce") != null:
