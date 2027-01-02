@@ -6,6 +6,12 @@ const Fabricators := preload("res://src/build/fabricators.gd")
 const PREFIX := "active:"
 const SHARE := {"gate": 0.3, "vault": 0.25}
 const ICON := "cat_damage"
+# The thing itself, as it hangs for show.
+const SHAPES := {
+	"scrap_rocket": "act_scrap_rocket_pod", "silo_battery": "act_silo_battery_missile", "cutting_torch": "act_cutting_torch_nozzle",
+	"lift_pulse": "act_lift_pulse_coil", "quake_knock": "act_quake_knock_hammer", "glass_lance": "act_glass_lance_spear",
+	"slag_mortar": "act_slag_mortar_pod", "magnet_sling": "act_magnet_sling_pod",
+}
 
 
 static func is_offer(id: String) -> bool:
@@ -18,6 +24,13 @@ static func active_of(id: String) -> String:
 
 static func offer_id(active_id: String) -> String:
 	return PREFIX + active_id
+
+
+static func shape_of(active_id: String) -> Mesh:
+	var model := (load("res://assets/models/actives/%s.glb" % SHAPES[active_id]) as PackedScene).instantiate()
+	var mesh := (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	model.free()
+	return mesh
 
 
 static func pool(rows: Dictionary, rarities: Array, held: Array) -> Array:
