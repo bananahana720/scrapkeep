@@ -223,25 +223,31 @@ func _logbook() -> void:
 	var page := LogbookPage.new()
 	root.add_child(page)
 	page.refresh(codex, fresh)
+	if page.folds.has("more"):
+		page.open_fold("more")
 	var listed: int = page.rows.size()
 	_t.check("the Logbook lists them all", listed == CombatCodex.ENTRIES.size() or page.rows.has("tally_eyeshade"), str(listed))
-	_t.check("and counts none", _text_under(page).contains("0 of %d field entries" % listed))
+	_t.check("and counts none", _text_under(page).contains("0 / %d" % listed))
 	codex.mark_known("tally_eyeshade")
 	page.refresh(codex, fresh)
-	_t.check("one that was found is counted", _text_under(page).contains("1 of %d field entries" % listed))
+	_t.check("one that was found is counted", _text_under(page).contains("1 / %d" % listed))
 	page.show_tab("arcs")
 	for def in _waiting:
 		var cast := "patch" if def.id == "line_splicer" else String(def.id)
 		page.open_arc(cast)
-		_t.check("no chapter asks to fly %s" % def.display_name, not page.detail.text.contains("flying %s" % def.display_name) and not page.detail.text.contains("Fly %s" % def.display_name), page.detail.text)
+		var leads: String = page.detail.text
+		page.open_arc(cast, true)
+		leads += "\n" + page.detail.text
+		_t.check("no chapter asks to fly %s" % def.display_name, not leads.contains("flying %s" % def.display_name) and not leads.contains("Fly %s" % def.display_name), leads)
 	for id: String in ["pylon_engineer", KEST, "tarn", "tally", "patch"]:
 		_t.eq("%s's card has all five chapters" % id, PilotStory.card_for(id, fresh)["total"], 5)
 	page.show_tab("pairs")
+	page.open_fold("more")
 	_t.check("a pairing has somebody who can ride", page.pair_rows.size() == 21 and page.pair_rows.has("patch_tally") and page.pair_rows.has("kest_sable"), str(page.pair_rows.keys()))
-	_t.check("and only those are counted", _text_under(page).contains("0 of 21 pilot pairings"))
+	_t.check("and none is finished", not _text_under(page).contains("●"))
 	codex.mark_known("pair.patch_tally.3")
 	page.show_tab("pairs")
-	_t.check("a finished one is counted", _text_under(page).contains("1 of 21 pilot pairings"))
+	_t.check("a finished one says so and stands first", page.pair_rows.keys()[0] == "patch_tally" and _text_under(page).count("●") == 3)
 	page.free()
 	codex.free()
 

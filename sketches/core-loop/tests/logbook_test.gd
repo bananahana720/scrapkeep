@@ -3,6 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const Codex := preload("res://src/core/codex.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RunLog := preload("res://src/core/run_log.gd")
@@ -10,9 +11,10 @@ const RunStore := preload("res://src/core/run_store.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const LogbookPage := preload("res://src/ui/logbook_page.gd")
 const PAGE := "res://src/ui/logbook_page.gd"
 const KEYS := Profile.RUN_TALLY_KEYS
-const EXPECTED_CHECKS := 91
+const EXPECTED_CHECKS := 99
 
 # A full three-stage flow, as spine_run_log_test uses, with combat and boss doubles.
 class ScriptedGame extends Game:
@@ -23,6 +25,9 @@ var _t := T.new("logbook_test")
 var _game
 var _expected := _zero_tallies()
 var _expected_wardens := {}
+var _lost: Array[String] = []
+var _faults: Array[String] = []
+var _inputs := 0
 
 
 func _initialize() -> void:
@@ -66,6 +71,8 @@ func _run() -> void:
 	_check_page(codex, profile)
 	_check_run(spawner, run, profile)
 	_check_tally_merge()
+	_check_real_input(codex)
+	_check_rows_stay()
 	_game.free()
 	await _check_quit_reload()
 	_t.eq("SR12 expected check count", _t.checks + 1, EXPECTED_CHECKS)
@@ -88,9 +95,8 @@ func _check_page(codex, profile) -> void:
 	var page = load(PAGE).new()
 	root.add_child(page)
 	page.refresh(codex, profile)
-	_t.eq("SR12 page contains every registered entry", page.rows.size(), entries.size())
 	_t.check("SR12 refresh does not mark entries viewed", not profile.is_seen(id))
-	_t.check("SR12 page shows status and marker", page.rows[id].text.contains("New") and page.rows[id].text.contains(entries[0]["name"]))
+	_t.check("SR12 page shows status and marker", page.rows[id].icon != null and page.rows[id].accessibility_description == "new" and page.rows[id].text.contains(entries[0]["name"]))
 	before = profile._doc.duplicate(true)
 	var scrap_before: int = _game.run.scrap
 	page.rows[id].pressed.emit()
@@ -99,12 +105,46 @@ func _check_page(codex, profile) -> void:
 	after["seen"] = before["seen"]
 	after["generation"] = before["generation"]
 	_t.check("SR12 opening grants nothing", after == before and _game.run.scrap == scrap_before)
-	_t.check("SR12 opened row clears its visible marker", page.rows[id].text.contains("Available") and not page.rows[id].text.contains("New"))
-	_t.check("SR12 opening displays the known entry text", page.detail.text.contains(entries[0]["name"]) and page.detail.text.contains(entries[0]["text"]))
+	_t.check("SR12 opened row clears its visible marker", page.rows[id].icon == null and page.rows[id].accessibility_description == "")
+	_t.check("SR12 opening displays the known entry text", page.title.text == entries[0]["name"] and page.detail.text.contains(entries[0]["text"]))
 	_t.check("SR12 repeat open is idempotent", not codex.open_entry(id, profile) and profile.seen_ids().count(id) == 1)
 	var reload := Profile.new(profile.path)
 	_t.check("SR12 viewed marker round-trips", reload.load_profile() and reload.is_seen(id) and codex.status(id, reload) == "available")
+	var shown: LogbookPage = page
+	var next: String = entries[1]["id"]
+	var book: Codex = codex
+	var _met := book.mark_discovered(next)
+	shown.refresh(codex, profile)
+	var reached := _reach(shown)
+	_t.eq("SR12 page contains every registered entry", reached.size(), entries.size())
+	var _held := _t.eq("SR12 every press keeps the focus in the list", _lost, [])
+	var _all := _t.eq("SR12 every entry can be read", entries.filter(func(entry: Dictionary) -> bool: return reached.get(entry["id"]) != [entry["name"], book.entry_detail(entry["id"], profile)]), [])
+	var _seen := _t.check("SR12 a find that was read by moving onto it is no longer new", book.status(next, profile) == "available")
 	page.free()
+
+
+# What a player reads who presses every kind, every fold and then walks the rows.
+func _reach(page: LogbookPage) -> Dictionary:
+	var read := {}
+	for kind: String in page.groups.keys():
+		_press(page, page.groups[kind])
+		for fold: String in ["more", "unmet"]:
+			if page.folds.has(fold):
+				_press(page, page.folds[fold])
+		for id: String in page.rows:
+			var row: Button = page.rows[id]
+			row.grab_focus()
+			read[id] = [page.title.text, page.detail.text]
+	return read
+
+
+func _press(page: LogbookPage, button: Button) -> void:
+	button.grab_focus()
+	var words := button.text
+	button.pressed.emit()
+	var held := root.gui_get_focus_owner()
+	if held == null or not held in page.groups.values() + page.folds.values() + page.rows.values():
+		_lost.append(words)
 
 
 func _check_run(spawner, run, profile) -> void:
@@ -353,3 +393,189 @@ func _check_tally_merge() -> void:
 	new_totals["kills"] = 2
 	_t.check("SR12 new run adds onto compacted base", stale.record_run_tallies("merge_c", new_totals) and stale.save() and stale.stat("kills") == 17.0)
 	_t.check("SR12 later terminal run preserves compacted totals", stale.settle_run_tallies("merge_c") and stale.save() and stale.stat("kills") == 17.0 and _has_no_run_tallies(stale))
+
+
+# One kind with nine new finds and three unmet, its first handful open.
+func _nine_new(named: String) -> Array:
+	var saves: String = _game.storage_dir
+	var dir := saves.path_join(named)
+	var _made := DirAccess.make_dir_recursive_absolute(dir)
+	var book := Codex.new()
+	book.storage_dir = dir
+	for i in 12:
+		var id := "build%d" % i
+		book.declare({"id": id, "category": "build", "name": id, "hint": "h", "text": "t"})
+		if i < 9:
+			var _met := book.mark_known(id)
+	var far := Profile.new(dir.path_join("profile.json"))
+	var _fresh := far.load_profile()
+	var page := LogbookPage.new()
+	root.add_child(page)
+	page.refresh(book, far)
+	page.focus_first()
+	return [page, book]
+
+
+func _check_rows_stay() -> void:
+	var made := _nine_new("walked")
+	var page: LogbookPage = made[0]
+	var book: Codex = made[1]
+	var shown: Array = page.rows.keys()
+	for i in shown.size():
+		_send(page, book, _key(KEY_DOWN))
+	var read := shown.all(func(id: String) -> bool:
+		var row: Button = page.rows[id]
+		return row.icon == null)
+	var walked: bool = shown.size() == 5 and read and root.gui_get_focus_owner() == page.folds.get("more")
+	_send(page, book, _key(KEY_ENTER))
+	var now: Array = page.rows.keys()
+	var came_out: String = now[shown.size()] if now.size() > shown.size() else ""
+	var held := root.gui_get_focus_owner() as Button
+	var _stayed := _t.check("logbook opening more moves no read row and stands on the first that came out",
+		walked and now.slice(0, shown.size()) == shown and came_out != "" and held == page.rows[came_out] and held.icon != null,
+		"walked %s, shown %s, now %s, focus %s" % [walked, shown, now, held.text if held != null else "none"])
+	page.free()
+	book.free()
+	made = _nine_new("unmet")
+	page = made[0]
+	book = made[1]
+	var more: Button = page.folds["more"]
+	var marked := more.icon != null
+	var unmet: Button = page.folds["unmet"]
+	unmet.grab_focus()
+	_send(page, book, _key(KEY_ENTER))
+	var opened := page.rows.has("build9")
+	more = page.folds.get("more")
+	var _kept := _t.check("logbook more keeps its new mark when the unmet open",
+		marked and opened and more != null and more.icon != null, "marked %s, opened %s" % [marked, opened])
+	page.free()
+	book.free()
+
+
+# A far profile, walked with nothing but keys and pad through the root viewport.
+func _check_real_input(codex: Codex) -> void:
+	var dir: String = _game.storage_dir
+	var far := Profile.new(dir.path_join("far.json"))
+	var _fresh := far.load_profile()
+	var every: Array = codex.entries()
+	for i in every.size():
+		var entry: Dictionary = every[i]
+		var id: String = entry["id"]
+		if i % 3 != 2:
+			var _met := codex.mark_known(id)
+	for chapter: Dictionary in PilotStory.CHAPTERS:
+		if int(chapter["num"]) <= 2:
+			var first: String = chapter["accepts"][0]
+			var _won := far.earn(first, 1.0)
+	far.set_stat("habit.runs_total", 9.0)
+	far.set_stat("habit.trade_risk", 4.0)
+	far.set_stat("habit.runs_cursed", 2.0)
+	var page := LogbookPage.new()
+	root.add_child(page)
+	page.refresh(codex, far)
+	page.focus_first()
+	var standing := page.groups.size() + page.folds.size() + page.rows.size()
+	var _seen1 := _t.check("logbook entries open with a handful of rows", standing <= 12, "%d rows before anything is opened" % standing)
+	var opened := {}
+	var ends := 0
+	var forward: Array[InputEvent] = [_key(KEY_E), _pad(JOY_BUTTON_RIGHT_SHOULDER)]
+	for i in LogbookPage.TABS.size():
+		if i > 0:
+			_send(page, codex, forward[i % 2])
+		if page.active_tab != LogbookPage.TABS[i]:
+			_faults.append("tab %s not reached, on %s" % [LogbookPage.TABS[i], page.active_tab])
+		ends += 1 if _walk(page, codex, opened) else 0
+	var around: Array[InputEvent] = [_key(KEY_Q), _pad(JOY_BUTTON_LEFT_SHOULDER), _key(KEY_E), _pad(JOY_BUTTON_RIGHT_SHOULDER)]
+	for step in around:
+		for i in LogbookPage.TABS.size():
+			_send(page, codex, step)
+	var _held := _t.eq("logbook real input keeps a visible focus and its own title", _faults.slice(0, 5), [])
+	var _seen2 := _t.check("logbook real input walks five tabs and opens every kind of row",
+		ends == LogbookPage.TABS.size() and opened.has_all(["group", "more", "unmet", "later"]), "%d ends, opened %s, %d inputs" % [ends, opened, _inputs])
+	page.free()
+
+
+# Down to Back, pressing whatever opens on the way, then a few steps up again.
+func _walk(page: LogbookPage, codex: Codex, opened: Dictionary) -> bool:
+	var downs: Array[InputEvent] = [_key(KEY_DOWN), _key(KEY_S), _pad(JOY_BUTTON_DPAD_DOWN)]
+	var ups: Array[InputEvent] = [_key(KEY_UP), _key(KEY_W), _pad(JOY_BUTTON_DPAD_UP)]
+	var action := InputEventAction.new()
+	action.action = "ui_accept"
+	var accepts: Array[InputEvent] = [_key(KEY_ENTER), action, _pad(JOY_BUTTON_A)]
+	var done := {}
+	for step in 400:
+		var held := root.gui_get_focus_owner()
+		if held == page.back:
+			for i in 6:
+				_send(page, codex, ups[i % 3])
+			return true
+		if held is Button:
+			var row: Button = held
+			var kind := ""
+			if page.folds.values().has(row):
+				kind = page.folds.find_key(row)
+			elif page.groups.values().has(row):
+				kind = "group"
+			elif row.text.ends_with(" later"):
+				kind = "later"
+			var place := "%s/%s/%s" % [kind, _group_over(page, row), row.text]
+			if kind != "" and not done.has(place):
+				done[place] = true
+				var tally: int = opened.get(kind, 0)
+				opened[kind] = tally + 1
+				_send(page, codex, accepts[tally % 3])
+				if kind in ["more", "unmet"] and root.gui_get_focus_owner() == row:
+					_faults.append("%s did not open on %s" % [kind, page.active_tab])
+				continue
+		_send(page, codex, downs[step % 3])
+	return false
+
+
+static func _group_over(page: LogbookPage, row: Button) -> String:
+	for i in range(row.get_index(), -1, -1):
+		var above := row.get_parent().get_child(i) as Button
+		if page.groups.values().has(above):
+			return above.text
+	return ""
+
+
+func _send(page: LogbookPage, codex: Codex, event: InputEvent) -> void:
+	_inputs += 1
+	var pressed := event.duplicate() as InputEvent
+	pressed.set("pressed", true)
+	root.push_input(pressed)
+	var released := event.duplicate() as InputEvent
+	released.set("pressed", false)
+	root.push_input(released)
+	var at := "input %d (%s) on %s" % [_inputs, event.as_text(), page.active_tab]
+	var held := root.gui_get_focus_owner()
+	if held == null or not page.is_ancestor_of(held) or not held.is_visible_in_tree():
+		_faults.append("%s: focus lost, owner %s" % [at, held])
+		return
+	var row := held as Button
+	if row == null or row == page.back or page.folds.values().has(row) or LogbookPage.TABS.any(func(tab: String) -> bool: return page.tab_buttons[tab] == row):
+		return
+	var heading := page.title.text
+	var own := heading != "" and row.text.begins_with(heading)
+	if page.active_tab == "entries":
+		if page.groups.values().has(row):
+			return
+		var id: String = page.rows.find_key(row)
+		own = heading == codex.name_of(id)
+	elif row.text.ends_with(" later"):
+		own = heading != "" and _group_over(page, row).begins_with(heading)
+	if not own:
+		_faults.append("%s: row '%s' shows title '%s'" % [at, row.text, heading])
+
+
+static func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	return event
+
+
+static func _pad(button: JoyButton) -> InputEventJoypadButton:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	return event
