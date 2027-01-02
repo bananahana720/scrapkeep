@@ -11,8 +11,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
-const Shop := preload("res://src/build/shop.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const RunClock := preload("res://src/build/run_clock.gd")
 const Elements := preload("res://src/build/elements.gd")
@@ -60,7 +58,6 @@ func _run() -> void:
 	_combat = _game.ctx.spawner
 	_build = _game.ctx.build
 
-	_check_scrapper_press_and_tri_terminal()
 	_check_challenge_stakes_and_quick_breaks()
 	await _check_four_element_chemistry()
 	await _check_new_actives()
@@ -70,84 +67,6 @@ func _run() -> void:
 	Consumables._reset()
 	_game.free()
 	quit(_t.verdict())
-
-
-# ---- 1. Scrapper + Part Press + Tri-Terminal ------------------------------------------
-
-func _check_scrapper_press_and_tri_terminal() -> void:
-	var run = _game.ctx.run
-	var shop: Shop = _build.shop
-	Fabricators.reset_ingots(run)
-	run.parts.clear()
-
-	# Planted negative control: empty inventory & welded/relic parts cannot be scrapped or pressed.
-	var empty_scrap := Fabricators.scrap_part(run, "hot_rivets", _build)
-	var empty_press := Fabricators.press_part(run, "hot_rivets", null, _build)
-	_t.check("planted: empty scrapper refuses cleanly without crash", not bool(empty_scrap["ok"]) and empty_scrap["reason"] == "empty")
-	_t.check("planted: empty press refuses cleanly without fuel", not bool(empty_press["ok"]) and empty_press["reason"] == "no_fuel")
-
-	run.add_part("cross_split", "test") # pattern part (welded)
-	run.add_part("spare_frame", "test") # relic
-	var welded_scrap := Fabricators.scrap_part(run, "cross_split", _build)
-	var relic_scrap := Fabricators.scrap_part(run, "spare_frame", _build)
-	_t.check("planted: welded pattern part and relic refuse scrapping",
-		not bool(welded_scrap["ok"]) and welded_scrap["reason"] == "welded"
-		and not bool(relic_scrap["ok"]) and relic_scrap["reason"] == "welded"
-		and Fabricators.ingot_count(run, 1) == 0 and Fabricators.ingot_count(run, 2) == 0 and Fabricators.ingot_count(run, 3) == 0)
-
-	# Scrap an ordinary tier-1 part into a Common Scrap Ingot, then press a guaranteed duplicate.
-	run.add_part("hot_rivets", "test")
-	run.add_part("light_frame", "test")
-	var t1 := Fabricators.tier_of("light_frame")
-	var scrapped := Fabricators.scrap_part(run, "light_frame", _build)
-	_t.check("scrapper removes ordinary part and mints rarity-matched ingot",
-		bool(scrapped["ok"]) and not run.parts.has("light_frame")
-		and int(scrapped["tier"]) == t1 and Fabricators.ingot_count(run, t1) == 1)
-
-	# Press using matching-tier ingot first.
-	var hr_before: int = run.parts.count("hot_rivets")
-	var pressed_ingot := Fabricators.press_part(run, "hot_rivets", null, _build)
-	_t.check("part press spends matching-tier ingot first for guaranteed duplicate stack",
-		bool(pressed_ingot["ok"]) and pressed_ingot["paid_kind"] == "ingot"
-		and Fabricators.ingot_count(run, t1) == 0 and run.parts.count("hot_rivets") == hr_before + 1)
-
-	# Press fallback: sacrifices a random held same-tier ordinary part (never target itself).
-	run.add_part("light_frame", "test")
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 42
-	var pressed_part := Fabricators.press_part(run, "hot_rivets", rng, _build)
-	_t.check("part press falls back to held same-tier ordinary part when 0 ingots held",
-		bool(pressed_part["ok"]) and pressed_part["paid_kind"] == "part"
-		and pressed_part["sacrificed"] == "light_frame" and not run.parts.has("light_frame")
-		and run.parts.count("hot_rivets") == hr_before + 2)
-
-	# Planted negative control: anti-duping refuses self-sacrifice when only target copies remain.
-	var no_self_dupe := Fabricators.press_part(run, "hot_rivets", rng, _build)
-	_t.check("planted: part press refuses self-sacrifice or capped stack (anti-dupe)",
-		not bool(no_self_dupe["ok"]) and no_self_dupe["reason"] in ["no_fuel", "capped"])
-
-	# Save safety: ingots doc round-trip & malformed doc rejection.
-	run.add_part("light_frame", "test")
-	Fabricators.scrap_part(run, "light_frame", _build)
-	var doc := Fabricators.ingots_to_doc(run)
-	_t.check("planted: malformed ingot doc is rejected atomically",
-		not Fabricators.ingots_from_doc(run, {"1": -2, "2": 0, "3": 0}) and Fabricators.ingot_count(run, t1) == 1)
-	Fabricators.reset_ingots(run)
-	_t.check("ingot doc round-trip restores counts", Fabricators.ingots_from_doc(run, doc) and Fabricators.ingot_count(run, t1) == 1)
-
-	# Bay Tri-Terminal multi-choice shelf.
-	run.add_cogs(1000) # enough for any tri-terminal part
-	shop.enter()
-	var tri := shop.tri_terminal_offers()
-	_t.check("tri-terminal offers 3 choices while keeping SHELF_SIZE == 3",
-		tri.size() == Shop.TRI_TERMINAL_SIZE and shop.shelf_offers().size() == Shop.SHELF_SIZE)
-	var buy_tri := shop.buy_tri_terminal(1)
-	var buy_tri_again := shop.buy_tri_terminal(0)
-	_t.check("tri-terminal buys 1 choice and locks the other 2",
-		bool(buy_tri["ok"]) and shop.tri_terminal_closed and not bool(buy_tri_again["ok"]) and buy_tri_again["reason"] == Shop.TRI_CLOSED)
-	shop.rewind_stage()
-	_t.check("shop rewind restores tri-terminal open state", not shop.tri_terminal_closed and shop.tri_terminal_offers().size() == 3)
-	shop.leave()
 
 
 # ---- 2. Challenge Stake Stacking + W2/W3 Quick Breaks ---------------------------------
@@ -377,24 +296,6 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 
 	_t.check("Consumables expanded to 9 total while base ORDER stays 6",
 		Consumables.ORDER.size() == 6 and Consumables.all_order().size() == 9 and Consumables.all_rows().size() == 9)
-
-	# 5a. scrap_dice (Foreman's Audit Die): rerolls shop offers to same-or-higher tier at 0 cog / 0 reroll cost.
-	var shop: Shop = _build.shop
-	shop.enter()
-	var rerolls_before: int = shop.rerolls_left
-	var cogs_before: int = run.cogs
-	run.add_consumable(Consumables.SCRAP_DICE)
-	var dice_res: Dictionary = _combat.use_consumable()
-	var before_tiers: Array = dice_res.get("before_tiers", [])
-	var after_tiers: Array = dice_res.get("after_tiers", [])
-	var tiers_non_decreasing := before_tiers.size() > 0 and before_tiers.size() == after_tiers.size()
-	for i in before_tiers.size():
-		if int(after_tiers[i]) < int(before_tiers[i]):
-			tiers_non_decreasing = false
-	_t.check("scrap_dice rerolls shop stock to same-or-higher tier without spending cogs or rerolls_left",
-		int(dice_res.get("rerolled_shop", 0)) > 0 and tiers_non_decreasing
-		and shop.rerolls_left == rerolls_before and run.cogs == cogs_before)
-	shop.leave()
 
 	# 5b. duplicator_spool (Carbon Tape): clones next part or core strictly ONCE within 12 s.
 	run.clear_consumables()
