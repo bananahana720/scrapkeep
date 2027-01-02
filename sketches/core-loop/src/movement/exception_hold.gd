@@ -4,10 +4,11 @@ extends RefCounted
 # server: get_collision_exceptions() errors once an excepted body has been freed.
 
 const Contact := preload("res://src/movement/contact.gd")
+const RigidBall := preload("res://src/movement/rigid_ball.gd")
 const MARGIN := 0.25
 const FALLBACK := 1.5
 
-var _ball: RigidBody3D
+var _ball: RigidBall
 var _radius: float
 # instance id -> {"body", "rid"}: the RID ends an exception whose body has been freed, which the
 # physics server would otherwise keep.
@@ -18,7 +19,7 @@ var _lent := {}
 var _query: PhysicsShapeQueryParameters3D
 
 
-func _init(ball: RigidBody3D, radius: float) -> void:
+func _init(ball: RigidBall, radius: float) -> void:
 	_ball = ball
 	_radius = radius
 
