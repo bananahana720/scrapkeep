@@ -113,20 +113,29 @@ func _check_timed_objective_expiry(hud) -> void:
 	_dismiss_launch_card(hud)
 	var acts = _game.world.activities
 	var at := Vector2(80.0, 80.0)
-	var site = acts._build("objective_limit", at, {"id": "objective_limit", "at": at})
+	var site = acts._build("stocktake_yard", at, {"id": "stocktake_yard", "at": at})
 	acts.sites.append(site)
+	site.view.near(site.global_position)
+	site.started = true
+	site.yard.begin(at, Vector2.RIGHT, func(_lap: PackedVector2Array) -> bool: return true)
+	site.yard_owed = [["chaser", 1.0]]
+	site.yard_wait = 999.0
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
-	for i in int(site.rule.limit_ticks) + 2:
-		acts.step_pocket(site, dt, site.global_position)
+	var outside: Vector3 = site.global_position + Vector3(float(site.rule["ring"]) + 20.0, 0.0, 0.0)
+	var steps := int(ceil(float(site.rule["out_s"]) / dt)) + 2
+	for i in steps:
+		acts.step_site(site, dt, outside)
+		if site.done:
+			break
 	await _frames(1)
-	_t.check("W1-112: timed pickup expiry emits lost outcome",
-		site.failed and _ended.has(["objective_limit", "lost"]),
-		"failed=%s ended=%s" % [site.failed, _ended])
-	_t.eq("W1-112: Objectives.lost_words names Pickup expired", Objectives.lost_words("objective_limit"), "Pickup expired")
-	_t.eq("W1-112: HUD done beat surfaces Pickup expired", hud._done.words, "Pickup expired")
+	_t.check("W1-112: timed yard forfeit emits lost outcome",
+		site.done and _ended.has(["stocktake_yard", "lost"]),
+		"done=%s ended=%s" % [site.done, _ended])
+	_t.eq("W1-112: Objectives.lost_words names Stocktake forfeit", Objectives.lost_words("stocktake_yard"), "Stocktake forfeit")
+	_t.eq("W1-112: HUD done beat surfaces Stocktake forfeit", hud._done.words, "Stocktake forfeit")
 	_t.check("planted W1-112 trap: lost_words differs from cleared done_words",
-		Objectives.lost_words("objective_limit") != Objectives.done_words("objective_limit"))
-	_t.check("W1-112: an expired site falls silent", not site.view.speaking)
+		Objectives.lost_words("stocktake_yard") != Objectives.done_words("stocktake_yard"))
+	_t.check("W1-112: a forfeited site falls silent", not site.view.speaking)
 	acts.clear()
 
 

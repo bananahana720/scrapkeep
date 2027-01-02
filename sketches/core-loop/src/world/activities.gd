@@ -63,6 +63,7 @@ const EventDirector := preload("res://src/world/event_director.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const WorldActivity := preload("res://src/world/world_activity.gd")
 
 signal sluice_opened(row_id: String)
 signal sluice_closed(row_id: String)
@@ -82,11 +83,6 @@ const RULES := {
 	"trade_safe": {"starts": "none", "ring": 6.0, "finishes": "trade", "pay": {"scrap": 0, "rarities": [], "source": "trade_safe", "where": "device"}, "cue": {"view": "cracked_cache"}},
 	"curse": {"starts": "none", "ring": 6.0, "finishes": "trade", "pay": {"scrap": 0, "rarities": [], "source": "curse", "where": "device"}, "cue": {"view": "cracked_cache"}},
 	"sacrifice": {"starts": "none", "ring": 6.0, "finishes": "trade", "pay": {"scrap": 0, "rarities": [], "source": "sacrifice", "where": "device"}, "cue": {"view": "cracked_cache"}},
-	"movement_course": {
-		"starts": "ring", "ring": 8.0, "finishes": "course", "bundle": ["course", "chest"],
-		"cue": {"view": "surge_run", "word": "Course", "telegraph": "event_announced", "clear": "event_ended", "pay": "reward_chosen"},
-		"pay": {"scrap": PAY_SCRAP, "rarities": ["common"], "tier": 1, "parts": 1, "source": "pocket_course", "where": "stand"},
-	},
 	"arena": {
 		"starts": "ring", "ring": 8.0, "finishes": "arena", "pack": ["chaser", "chaser", "lobber"], "bundle": ["spawners", "hazard", "heal", "chest"],
 		"cue": {"view": "enemy_camp", "word": "Arena", "telegraph": "event_announced", "clear": "event_ended", "pay": "reward_chosen"},
@@ -96,11 +92,6 @@ const RULES := {
 		"starts": "ring", "ring": 8.0, "finishes": "elite", "pack": ["chaser", "lobber", "miniboss"], "bundle": ["elite", "spawners", "hazard", "heal", "chest"],
 		"cue": {"view": "hauler_bounty", "word": "Elite arena", "telegraph": "event_announced", "clear": "event_ended", "pay": "reward_chosen"},
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["rare"], "tier": 3, "parts": 2, "source": "pocket_elite", "where": "stand"},
-	},
-	"objective_limit": {
-		"starts": "ring", "ring": 8.0, "finishes": "timed_pickup", "limit_ticks": 600, "bundle": ["timed_pickup", "chest"],
-		"cue": {"view": "cracked_cache", "word": "Pickup course", "telegraph": "event_announced", "clear": "event_ended", "pay": "reward_chosen"},
-		"pay": {"scrap": PAY_SCRAP, "rarities": ["rare"], "tier": 4, "parts": 3, "source": "pocket_objective", "where": "stand"},
 	},
 	"round_arena": {
 		"starts": "ring", "ring": 8.0, "finishes": "rounds", "rounds": 3, "base": 12.0, "step": 6.0, "difficulty_cap": 3.0, "enemy_credit": 6.0,
@@ -113,11 +104,6 @@ const RULES := {
 		"bundle": ["spawners", "hazard", "heal", "chest"],
 		"cue": {"view": "ambush_altar", "word": "Ambush", "telegraph": "event_announced", "clear": "event_ended", "pay": "reward_chosen"},
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["rare"], "tier": 2, "parts": 1, "source": "pocket_ambush", "where": "stand"},
-	},
-	"scattered_marks": {
-		"starts": "none", "ring": 8.0, "finishes": "marks", "bundle": ["marks", "chest"],
-		"cue": {"view": "cracked_cache", "word": "Scattered marks", "telegraph": "event_announced", "clear": "event_ended", "pay": "reward_chosen"},
-		"pay": {"scrap": PAY_SCRAP, "rarities": ["rare"], "tier": 2, "parts": 1, "source": "pocket_marks", "where": "stand"},
 	},
 	"enemy_camp": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "chaser"], "finishes": "pack_dead",
@@ -270,8 +256,8 @@ var _graph_map := ""
 var _draw_layout := {}
 var _draw_map := ""
 var stage_modifier := {}
-var _mark_pools := {}
 var _prep := {}
+var _activity_host: WorldActivity.ActivityHost = null
 static var _shared_graphs := {}
 var last_entry_usec := 0
 var last_entry_steps := PackedStringArray()
@@ -309,8 +295,6 @@ const POCKET_HEAL_SHARE := 0.15
 const POCKET_FOG_SIZE := Vector3(32, 8, 32)
 const POCKET_SAFE_M := 4.0
 const POCKET_DAMAGE_PER_S := 8.0
-const MARK_SPACING_M := 80.0
-const MARK_POOL_SIZE := 16
 const RELAY_SLEEP := 4.0
 const RELAY_PROGRESS_STEP := 0.01
 const SURGE_WORDS := {
@@ -324,6 +308,7 @@ class Site extends Node3D:
 	var id := ""
 	var row_id := ""
 	var rule := {}
+	var behavior: WorldActivity.Behavior
 	var view
 	var stakes: Label
 	var done := false
@@ -353,13 +338,7 @@ class Site extends Node3D:
 	var hazards: Array = []
 	var fog
 	var graph
-	var targets: Array = []
-	var target_views: Array = []
-	var taken := {}
-	var marks_taken := 0
 	var crew_left := false
-	var next_target := 0
-	var ticks := 0
 	var failed := false
 	var heal_paid := false
 	var difficulty := 1.0
@@ -688,18 +667,68 @@ func _end_entry(ahead: Dictionary, map) -> void:
 	InPieces.then(func(): _pending_stage = true)
 
 
+func _sync_host() -> WorldActivity.ActivityHost:
+	if _activity_host == null:
+		var h := WorldActivity.ActivityHost.new()
+		h.ring_height = RING_HEIGHT
+		h.outpost_warning = OUTPOST_WARNING
+		h.activity_music = _activity_music
+		h.cue = _cue
+		h.finish = _finish
+		h.watch_pickup = _watch_pickup
+		h.watch_round_pickups = _watch_round_pickups
+		h.lay_round_reward = _lay_round_reward
+		h.spawn_pocket_pack = func(s: Site, kinds: Array) -> void: _spawn_pocket_pack(s, kinds)
+		h.spawn_pack = _spawn_pack
+		h.release_crew = _release_crew
+		h.host_camp_machine = _host_camp_machine
+		h.is_camp_machine_broken = _is_camp_machine_broken
+		h.camp_destructibles = _camp_destructibles
+		h.mouth_clear = _mouth_clear
+		h.build_hazard = _build_hazard
+		h.begin_hazards = _begin_hazards
+		h.advance_hazards = _advance_hazards
+		h.show_reward = _show_reward
+		h.build_trade = _build_trade
+		h.watch_trade = _watch_trade
+		h.build_altar = _build_altar
+		h.build_cache = _build_cache
+		h.build_relay = _build_relay
+		h.watch_relay = func(s: Site, delta: float, ball: Vector3) -> void: _watch_relay(s, delta, ball)
+		h.build_surge = _build_surge
+		h.watch_surge = _watch_surge
+		h.watch_yard = _watch_yard
+		h.watch_gate = _watch_gate
+		h.watch_wall = _watch_wall
+		h.open_back_wall = _open_back_wall
+		h.let_rest = _let_rest
+		h.warden_first = _warden_first
+		h.alive = _alive
+		h.hurt = _hurt
+		h.planar = _planar
+		h.is_part = _is_part
+		h.pay_round = _pay_round
+		h.begin_round = _begin_round
+		h.next_wave = _next_wave
+		h.elite_clear = _elite_clear
+		h.remember = _remember
+		h.pay_piece = _pay_piece
+		h.sluice_closed_emit = func(row_name: String) -> void: sluice_closed.emit(row_name)
+		h.on_elite_arrival = func() -> void:
+			_elite_arrivals += 1
+			h.elite_arrivals = _elite_arrivals
+		_activity_host = h
+	_activity_host.ctx = ctx
+	_activity_host.graph = _graph
+	_activity_host.elite_arrivals = _elite_arrivals
+	return _activity_host
+
+
 # Prebuilding a site during flight must not register a body in the outgoing park.
 func _attach_stage_site(site: Site, entry: Dictionary) -> void:
 	sites.append(site)
 	site.given_id = site_given_id(entry)
-	if site.id == "enemy_camp":
-		if entry.spec.has("home"):
-			# This job pays for the existing machine. Its workers belong to the home.
-			site.camp_piece_id = "camp_" + String(entry.spec.home)
-			site.camp_enemy_kind = site.rule.pack[0]
-			site.started = true
-		else:
-			_host_camp_machine(site)
+	site.behavior.on_attach(_sync_host(), site, entry)
 	if entry.spec.get("runoff", false):
 		var runoff := MonsoonRunoff.new()
 		site.add_child(runoff)
@@ -746,19 +775,7 @@ func _under_way() -> Dictionary:
 	for s in sites:
 		if not is_instance_valid(s) or s.given_id == "":
 			continue
-		var left := {}
-		if s.id == "round_arena" and s.round_payments > 0:
-			left["rounds"] = s.round_payments
-		var waiting: Array = s.round_rewards.map(func(reward): return {"at": ParkGiven.spot(reward.pickup.global_position), "parts": reward.parts.duplicate()})
-		if not waiting.is_empty():
-			left["rewards"] = waiting
-		if not s.done and not s.failed:
-			if s.id == "scattered_marks" and s.marks_taken > 0:
-				left["marks"] = s.taken.keys().map(func(i): return ParkGiven.spot(s.targets[i]))
-			elif s.id == "objective_limit" and s.started:
-				left["ticks"] = s.ticks
-			elif s.yard != null and s.started:
-				left["left_yard"] = true
+		var left: Dictionary = s.behavior.save_under_way(s)
 		if s.failed and s.started:
 			left["failed"] = true
 		if not left.is_empty():
@@ -788,79 +805,31 @@ func stand_as_left(s: Site, id: String) -> bool:
 
 
 func _take_up_job(s: Site, left: Dictionary) -> void:
-	if s.id == "round_arena":
-		s.round_payments = clampi(int(left.get("rounds", 0)), 0, int(s.rule.rounds))
-		s.round = s.round_payments
-		s.round_elements = s.rule.elements.slice(0, s.round)
-	for reward in left.get("rewards", []):
-		_lay_round_reward(s, ParkGiven.at_spot(reward.get("at"), s.global_position), reward.get("parts", []).filter(_is_part), false)
-	for spot in left.get("marks", []):
-		var at := ParkGiven.at_spot(spot, Vector3.INF)
-		for i in s.targets.size():
-			if not s.taken.has(i) and s.targets[i].distance_to(at) < 0.5:
-				s.taken[i] = true
-				s.marks_taken += 1
-				s.target_views[i].visible = false
-	if left.has("ticks"):
-		s.started = true
-		s.ticks = int(left.ticks)
+	s.behavior.restore_under_way(_sync_host(), s, left)
 	if left.has("failed"):
 		s.failed = true
 		s.view.finish()
-		for marker in s.target_views:
-			marker.visible = false
-	# The ball no longer stands in the yard, so the yard is lost as if it had rolled away.
-	if left.has("left_yard"):
-		s.yard_owed = []
-		s.done = true
-		if s.yard_dress != null:
-			s.yard_dress.stand_down()
-		s.view.finish()
-		_remember(s, false, s.global_position)
 
 
 func _stand_over(s: Site, over: Dictionary) -> void:
 	s.done = true
 	s.started = true
 	s.double_cogs = bool(over.get("double", false))
-	if s.id == "elite_arena":
-		_elite_arrivals += 1
 	s.view.finish()
 	if s.cap != null:
 		s.cap.visible = false
-	for marker in s.target_views:
-		marker.visible = false
-	if s.wall != null:
-		s.wall.position += Vector3.DOWN * 400.0
-		s.wall.visible = false
-		_open_back_wall(s)
-		if s.lock != null:
-			s.lock.give()
-		if s.has_meta("front_state"):
-			SecretFronts.stand_open(s, s.get_meta("front_state"))
-	if s.stake_post != null:
-		s.stake_post.stand_spent()
-	if s.yard_dress != null:
-		s.yard_dress.stand_down()
+	s.behavior.on_stand_over(_sync_host(), s, over)
 	if s.stakes != null and bool(over.get("won", false)) and not s.rule.pay.has("curse"):
 		s.stakes.set_parts("")
-	if s.camp_piece_id.begins_with("activity_camp_"):
-		s.camp_broken = true
-		var pieces = _camp_destructibles()
-		if pieces != null:
-			pieces.settle_broken(s.camp_piece_id)
 	s.pickup_taken = true
 	if bool(over.get("paid", true)):
 		return
 	var parts: Array = over.get("parts", []).filter(_is_part) if over.get("parts") is Array else []
 	if parts.is_empty():
 		return
-	if s.yard != null:
-		s.global_position = ParkGiven.at_spot(over.get("ground"), s.global_position)
-		s.visible = true
 	s.pickup_taken = false
 	s.pickup_part = parts[0]
-	if s.rule.has("bundle") or s.yard != null or s.rule.pay.has("reward_kind"):
+	if s.behavior.uses_reward_parts_on_finish() or s.rule.pay.has("reward_kind"):
 		s.pickup_parts = parts
 	_lay_pickup(s, ParkGiven.at_spot(over.get("at"), s.global_position))
 
@@ -870,7 +839,7 @@ static func _is_part(id: Variant) -> bool:
 
 
 func _lay_pickup(s: Site, at: Vector3) -> void:
-	s.pickup = ActivityView.gem(String(s.rule.cue.view) if s.rule.has("bundle") or s.yard != null else s.id)
+	s.pickup = ActivityView.gem(String(s.rule.cue.view) if s.behavior.uses_pocket_view_for_pickup() else s.id)
 	s.add_child(s.pickup)
 	s.pickup.global_position = at
 
@@ -982,7 +951,6 @@ func _step_pending_guests(blocking: bool) -> void:
 func _use_map(map) -> Dictionary:
 	_graph = null
 	_graph_map = ""
-	_mark_pools.clear()
 	if "park" in map and not map.park.is_empty():
 		_graph_map = String(map.park.map)
 		var entry_data := _entry_data(map)
@@ -1229,13 +1197,12 @@ func _step_ahead() -> void:
 
 
 func _as_stage(stage: int, map, fn: Callable) -> void:
-	var saved := [ctx.run.stage, ctx.terrain.stage, ctx.terrain.overlays.duplicate(), _graph, _graph_map, _draw_layout, _draw_map, _mark_pools]
+	var saved := [ctx.run.stage, ctx.terrain.stage, ctx.terrain.overlays.duplicate(), _graph, _graph_map, _draw_layout, _draw_map]
 	ctx.run.stage = stage
 	ctx.terrain.stage = stage
 	ctx.terrain.overlays.clear()
 	if "start_overlays" in map:
 		ctx.terrain.overlays.append_array(map.start_overlays)
-	_mark_pools = {}
 	_graph_map = String(map.park.map)
 	_settle(_graph_map)
 	_graph = shared_graph(graph_path(_graph_map))
@@ -1247,7 +1214,6 @@ func _as_stage(stage: int, map, fn: Callable) -> void:
 	_graph_map = saved[4]
 	_draw_layout = saved[5]
 	_draw_map = saved[6]
-	_mark_pools = saved[7]
 
 
 func _adopt(ahead: Dictionary, i: int, entry: Dictionary) -> Site:
@@ -1381,10 +1347,7 @@ func on_offer() -> Array:
 # Whether the player has started on this place. An outpost's crew and a hauler wake for any ball that rolls by, so there
 # it takes one of them hurt, or the machine broken. Everything else starts only by the player's own doing.
 func is_begun(s: Site) -> bool:
-	if s.done or s.failed or not s.started:
-		return false
-	return s.id not in ["enemy_camp", "hauler_bounty"] or s.camp_broken or s.crew_left or _hurt(s.brute) \
-		or _alive(s.pack) < s.pack.size() or s.pack.any(_hurt)
+	return s.behavior.is_begun(_sync_host(), s)
 
 
 func _hurt(enemy: Variant) -> bool:
@@ -1449,11 +1412,12 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	s.id = id
 	s.row_id = String(spec.get("row", ""))
 	s.rule = RULES[id]
+	s.behavior = WorldActivity.create(id)
 	s.interior = spec.get("interior", {})
 	s.drawn = spec.get("drawn", false)
 	s.trade = spec.get("trade", {})
 	var spec_pay: Dictionary = spec.get("pay", {})
-	if id in ["enemy_camp", "hold_the_relay", "ambush_altar"] or id in SURVIVAL_KINDS or not spec_pay.is_empty() or spec.has("face") or spec.has("front") or s.rule.has("bundle") or not s.interior.is_empty():
+	if s.behavior.needs_rule_copy(spec) or not spec_pay.is_empty() or spec.has("face") or spec.has("front") or not s.interior.is_empty():
 		s.rule = s.rule.duplicate(true)
 	if not s.interior.is_empty():
 		s.footprint = spec.footprint
@@ -1461,14 +1425,9 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 		s.rule["ring"] = spec.ring
 		if not spec.pack.is_empty():
 			s.rule["pack"] = spec.pack.duplicate()
-			if id == "ambush":
-				s.rule["waves"] = [spec.pack.slice(0, 1), spec.pack.slice(0, ceili(spec.pack.size() * 0.5)), spec.pack.duplicate()]
 		if s.rule.has("cue") and not spec.get("tell", {}).is_empty():
 			s.rule.cue.word = spec.tell.word
-	if id == "enemy_camp":
-		s.rule["pack"] = spec.get("pack", s.rule["pack"])
-	elif id in ["hold_the_relay", "ambush_altar"] and not spec.get("pack", []).is_empty():
-		s.rule["pack"] = spec.pack.duplicate()
+	s.behavior.configure_rule(s, spec)
 	for key in ["rarities", "named", "cogs", "reward_kind", "maker_policy", "fallback_rarities", "speed_bonus", "curse"]:
 		if spec_pay.has(key):
 			s.rule["pay"][key] = spec_pay[key]
@@ -1502,32 +1461,10 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	var presentation: Node = ctx.root.get_node_or_null("Presentation")
 	var tell_audio = presentation.audio if presentation != null and not s.interior.is_empty() else null
 	s.view.build(String(s.rule.cue.view) if s.rule.has("cue") else id, float(s.rule["ring"]), spec.get("tell", {}), tell_audio)
-	if s.rule.has("bundle"):
-		_build_pocket(s, spec)
-	elif id == "enemy_camp" and not spec.has("home") and (spec.has("site") or not s.interior.is_empty()):
-		_build_hazard(s)
-	match id:
-		"hold_the_relay":
-			_build_relay(s)
-		"stocktake_yard", "stocktake_muster":
-			s.yard = SurvivalCount.new(ctx.stages.world_of(ctx.run.stage), String(s.rule["form"]))
-			s.view.say(String(s.rule.cue.word))
-			s.visible = not s.rule.has("siren_s")
-			var onward: Vector2 = ctx.terrain.map().beacon - Vector2(s.global_position.x, s.global_position.z)
-			if s.visible:
-				s.yard_dress = StocktakeDress.attach(s, float(s.rule["ring"]), onward, ctx.terrain.height)
-			else:
-				s.yard_mast = StocktakeDress.mast(s.get_parent(), Vector2(s.global_position.x, s.global_position.z), onward, ctx.terrain.height)
-		"surge_run":
-			_build_surge(s, spec)
-		"ambush_altar":
-			_build_altar(s)
-		"cracked_cache":
-			_build_cache(s)
+	s.behavior.build_visual(_sync_host(), s, spec)
 	if not s.interior.is_empty():
 		_build_interior(s)
-	if s.rule.finishes == "trade":
-		_build_trade(s)
+	s.behavior.after_interior(_sync_host(), s)
 	if s.rule.pay.has("reward_kind"):
 		s.stakes = StakeDevices.route_prompt(s, s.rule.pay)
 	s.view.ring.seat(ctx.terrain.height)
@@ -1697,7 +1634,7 @@ func _build_interior(s: Site) -> void:
 				post.material_override = _solid(EventKinds.activity_color(s.view.id))
 			else:
 				_mesh_box(root, Vector3(0.3, 2.0, 0.3), post_at, _solid(EventKinds.activity_color(s.view.id)))
-	if s.rule.finishes == "trade":
+	if s.behavior.is_trade():
 		var feet: Array[Vector2] = []
 		for block in s.interior.terrain:
 			feet.append(Vector2(block.at[0], block.at[1]))
@@ -2168,12 +2105,9 @@ func _physics_process(delta: float) -> void:
 		if (turn + s.get_index()) & 1 == 0:
 			s.view.near(ball, 2)
 			s.view.running(s.started)
-		if s.rule.finishes == "trade":
-			_watch_trade(s, ball)
-			continue
-		if s.rule.has("bundle"):
-			step_pocket(s, delta, ball)
-			_watch_pickup(s, ball)
+		var host := _sync_host()
+		if s.behavior.is_trade() or s.behavior.is_pocket():
+			s.behavior.step_site(host, s, delta, ball)
 			continue
 		if s.lock != null:
 			if not s.done and _rolls_through(s, ball, RATTLE_LEAD_S):
@@ -2182,23 +2116,7 @@ func _physics_process(delta: float) -> void:
 		if s.pending_drop != Vector3.INF:
 			_finish_on_surface(s, s.pending_drop)
 		elif not s.done:
-			match String(s.rule["finishes"]):
-				"relay":
-					_watch_relay(s, delta, ball)
-				"count":
-					_watch_yard(s, delta, ball)
-				"surge":
-					_watch_surge(s, delta, ball)
-				"pack_dead":
-					_watch_ambush(s, ball, delta)
-				"brute_dead":
-					if is_instance_valid(s.brute) and s.bounty_active != s.brute.bounty_woken:
-						s.bounty_active = s.brute.bounty_woken
-						_activity_music(s.id, "telegraph" if s.bounty_active else "end")
-				"wall_broken":
-					_watch_gate(s, ball, delta)
-					_watch_wall(s, ball)
-			_advance_hazards(s, delta, ball)
+			s.behavior.step_site(host, s, delta, ball)
 		_watch_pickup(s, ball)
 	for ward in wards:
 		_watch_ward(ward, delta, ball)
@@ -2224,138 +2142,19 @@ func at_hand(ball: Vector3, held: Site = null) -> Site:
 
 
 func _hand_metres(s: Site, ball: Vector3) -> float:
-	if not is_instance_valid(s) or s.done or s.failed or not s.started or s.has_meta("find") or s.rule.finishes == "trade":
+	if not is_instance_valid(s) or s.done or s.failed or not s.started or s.has_meta("find"):
 		return INF
-	if s.id == "hauler_bounty":
-		return _planar(ball, s.brute.global_position) if is_instance_valid(s.brute) and s.brute.bounty_met else INF
-	return 0.0 if s.surge_live else _planar(ball, s.global_position)
-
-
-func _build_pocket(s: Site, spec: Dictionary) -> void:
-	s.graph = spec.get("graph", _graph)
-	s.difficulty = clampf(float(spec.get("difficulty", 1.0)), 1.0, float(s.rule.get("difficulty_cap", 3.0)))
-	_show_reward(s)
-	if "hazard" in s.rule.bundle:
-		_build_hazard(s)
-	match s.id:
-		"movement_course":
-			for offset in [12.0, 24.0, 36.0]:
-				s.targets.append(ctx.terrain.drop_point(s.global_position.x + offset, s.global_position.z, 0.0))
-		"objective_limit":
-			s.targets.append(ctx.terrain.drop_point(s.global_position.x + 24.0, s.global_position.z, 0.0))
-		"scattered_marks":
-			if s.graph != null:
-				var graph_id: int = s.graph.get_instance_id()
-				if not _mark_pools.has(graph_id):
-					_mark_pools[graph_id] = mark_candidates(s.graph)
-				var pool: Array = _mark_pools[graph_id]
-				for n in draw_marks(s.graph, ctx.rng.seed, pool):
-					s.targets.append(s.graph.position(n))
-			if s.targets.size() < 3:
-				s.failed = true
-	for target in s.targets:
-		var marker := ActivityView.gem(String(s.rule.cue.view))
-		s.add_child(marker)
-		marker.global_position = target
-		s.target_views.append(marker)
+	return s.behavior.hand_metres(_sync_host(), s, ball)
 
 
 func _show_reward(s: Site) -> void:
-	var suffix := "round_%d" % maxi(1, s.round) if s.id == "round_arena" else "clear"
-	s.reward_parts = _reward_parts(s, suffix)
+	s.reward_parts = _reward_parts(s, s.behavior.reward_suffix(s))
 	var shown := stand_odds(s)
 	s.view.say("%s — Tier %d (%s)" % [s.rule.cue.word, shown.tier, shown.reward_text])
 
 
 func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
-	_watch_round_pickups(s, ball)
-	if s.done or s.failed:
-		return
-	if s.id == "scattered_marks":
-		for i in s.targets.size():
-			if not s.taken.has(i) and _touches(ball, s.targets[i]):
-				s.taken[i] = true
-				s.marks_taken += 1
-				s.target_views[i].visible = false
-				_cue(s, "telegraph")
-		if s.marks_taken == s.targets.size() and s.marks_taken >= 3:
-			_finish(s, s.global_position)
-		return
-	if not s.started:
-		if _planar(ball, s.global_position) > float(s.rule.ring) or absf(ball.y - s.global_position.y) > RING_HEIGHT or _warden_first():
-			return
-		if s.id in ["arena", "elite_arena", "round_arena", "ambush"] and (ctx.calm or ctx.spawner == null):
-			return
-		if s.id == "elite_arena" and _elite_arrivals >= 3:
-			return
-		s.started = true
-		_cue(s, "telegraph")
-		match s.id:
-			"arena", "elite_arena":
-				_spawn_pocket_pack(s, s.rule.pack)
-				if s.pack.is_empty():
-					_activity_music(s.id, "end")
-					s.started = false
-					return
-				_begin_hazards(s, 1)
-				if s.id == "elite_arena":
-					_elite_arrivals += 1
-					s.brute = s.pack.back()
-					s.brute.died.connect(func(_at, _scrap): _elite_clear(s))
-			"round_arena":
-				_begin_round(s)
-			"ambush":
-				_begin_hazards(s, 1)
-				_next_wave(s)
-	_advance_hazards(s, delta, ball)
-	match String(s.rule.finishes):
-		"course":
-			if s.next_target < s.targets.size() and _touches(ball, s.targets[s.next_target]):
-				s.target_views[s.next_target].visible = false
-				s.next_target += 1
-			if s.next_target == s.targets.size():
-				_finish(s, s.global_position)
-		"timed_pickup":
-			s.ticks += 1
-			if s.ticks > int(s.rule.limit_ticks):
-				s.failed = true
-				s.view.finish()
-				for marker in s.target_views:
-					marker.visible = false
-				ctx.events.event_ended.emit(s.id, "lost")
-			elif _touches(ball, s.targets[0]):
-				s.target_views[0].visible = false
-				_finish(s, s.global_position)
-		"arena":
-			if _alive(s.pack) == 0:
-				_finish(s, s.global_position)
-		"elite":
-			if is_instance_valid(s.brute) and s.brute.is_dead():
-				_elite_clear(s)
-		"waves":
-			if _alive(s.pack) == 0:
-				if s.wave == s.rule.waves.size():
-					_finish(s, s.global_position)
-				else:
-					_next_wave(s)
-		"rounds":
-			if s.awaiting_round:
-				if s.fog.active:
-					s.awaiting_round = false
-					var kinds := []
-					for i in maxi(s.round_elements.size(), floori(s.round_credits / float(s.rule.enemy_credit))):
-						kinds.append(s.round_elements[i % s.round_elements.size()])
-					if not s.interior.is_empty():
-						kinds.clear()
-						for i in maxi(s.rule.pack.size(), floori(s.round_credits / float(s.rule.enemy_credit))):
-							kinds.append(s.rule.pack[i % s.rule.pack.size()])
-					_spawn_pocket_pack(s, kinds)
-			elif _alive(s.pack) == 0:
-				_pay_round(s)
-				if s.round == int(s.rule.rounds):
-					_finish(s, s.global_position)
-				else:
-					_begin_round(s)
+	s.behavior.step_pocket(_sync_host(), s, delta, ball)
 
 
 func _touches(ball: Vector3, at: Vector3) -> bool:
@@ -2580,62 +2379,11 @@ func _watch_round_pickups(s: Site, ball: Vector3) -> void:
 			reward.inside = now
 
 
-static func mark_far_m(graph) -> float:
-	var farthest := 0.0
-	for n in graph.node_count():
-		if graph.flags(n) & ParkGraph.DOOR_OK != 0 and is_finite(graph.d_spawn_node(n)):
-			farthest = maxf(farthest, graph.d_spawn_node(n))
-	return farthest * 0.5
-
-
-static func mark_candidates(graph) -> Array:
-	var far := mark_far_m(graph)
-	var nodes := []
-	for n in graph.node_count():
-		if graph.flags(n) & ParkGraph.DOOR_OK != 0 and is_finite(graph.d_spawn_node(n)) and is_finite(graph.d_landmark_node(n)) and graph.d_spawn_node(n) >= far:
-			nodes.append(n)
-	nodes.sort_custom(func(a, b): return graph.d_spawn_node(a) < graph.d_spawn_node(b))
-	var pool := []
-	if nodes.is_empty():
-		return pool
-	var anchor := PackedInt32Array([nodes[0]])
-	var from_anchor: PackedByteArray = graph.reach(anchor)
-	var to_anchor: PackedFloat32Array = graph.search(anchor, true)
-	nodes = nodes.filter(func(n): return from_anchor[n] != 0 and is_finite(to_anchor[n]))
-	for i in mini(MARK_POOL_SIZE, nodes.size()):
-		pool.append(nodes[roundi(float(i) * (nodes.size() - 1) / (MARK_POOL_SIZE - 1))])
-	return pool
-
-
-static func draw_marks(graph, seed_value: int, pool: Array = []) -> Array:
-	if pool.is_empty():
-		pool = mark_candidates(graph)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	var count := rng.randi_range(3, 4)
-	var candidates := pool.duplicate()
-	for i in range(candidates.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var swap = candidates[i]
-		candidates[i] = candidates[j]
-		candidates[j] = swap
-	var marks := []
-	for n in candidates:
-		if marks.all(func(other): return absf(graph.d_spawn_node(n) - graph.d_spawn_node(other)) >= MARK_SPACING_M):
-			marks.append(n)
-			if marks.size() == count:
-				return marks
-	return marks
-
-
 func event_in_progress() -> bool:
 	for site in sites:
-		if not is_instance_valid(site) or site.done or site.failed or site.rule.finishes == "trade":
+		if not is_instance_valid(site) or site.done or site.failed:
 			continue
-		if site.rule.finishes == "brute_dead":
-			if site.bounty_active:
-				return true
-		elif site.started or site.warning_left >= 0.0:
+		if site.behavior.in_progress(site):
 			return true
 	return false
 
@@ -2649,6 +2397,7 @@ func _warden_first() -> bool:
 # out by itself, and a crew that is out can still be beaten.
 func _step_back() -> void:
 	_forfeit_yards()
+	var host := _sync_host()
 	for s in sites:
 		if not is_instance_valid(s) or s.done or s.failed:
 			continue
@@ -2657,14 +2406,7 @@ func _step_back() -> void:
 			_activity_music(s.id, "end")
 		if not s.started:
 			continue
-		if s.relay != null:
-			s.relay.call_off()
-			_let_rest(s)
-			ctx.events.event_ended.emit(s.id, "canceled")
-		elif s.course != null and not s.surge_live:
-			_let_rest(s)
-			if not s.surge_row.is_empty():
-				sluice_closed.emit(s.surge_row)
+		s.behavior.on_step_back(host, s)
 
 
 func _let_rest(s: Site) -> void:
@@ -2690,6 +2432,14 @@ func rebuild_stage_sites(retry := false) -> void:
 
 func step_camp_watch(s: Site, ball: Vector3, delta := 1.0 / 60.0) -> void:
 	_watch_ambush(s, ball, delta)
+
+
+func step_site(s: Site, delta: float, ball: Vector3) -> void:
+	s.behavior.step_site(_sync_host(), s, delta, ball)
+
+
+func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
+	step_site(s, delta, ball)
 
 
 # What holds the outposts' machines: they are hit and asked for by `camp_piece_id`.
@@ -2775,47 +2525,6 @@ func _is_camp_machine_broken(s: Site) -> bool:
 	if pieces == null or not is_instance_valid(pieces) or not pieces.has_piece(s.camp_piece_id):
 		return true
 	return String(pieces.state_of(s.camp_piece_id)) == "shattered"
-
-
-func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
-	if s.done:
-		return
-	var machine_dead := _is_camp_machine_broken(s)
-	if s.id == "enemy_camp" and machine_dead:
-		if _alive(s.pack) == 0:
-			_finish(s, s.global_position)
-		elif s.stakes != null and not s.crew_left:
-			# The post is down and its crew still holds it.
-			s.crew_left = true
-			s.stakes.set_stakes(s.rule.pay.merged({"held_do": "Smash its crew for a part"}, true))
-		return
-	if not s.started:
-		if ctx.calm or not ctx.can_spawn() or _warden_first():
-			return
-		if s.warning_left < 0.0:
-			if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
-				return
-			if s.id == "enemy_camp":
-				if not _mouth_clear(s, ball):
-					return
-				_camp_destructibles().open_piece_door(s.camp_piece_id)
-				s.warning_left = OUTPOST_WARNING
-				_activity_music(s.id, "telegraph")
-				return
-			_spawn_pack(s)
-			if s.started:
-				_activity_music(s.id, "telegraph")
-		else:
-			s.warning_left -= delta
-			if s.warning_left <= 0.0:
-				s.warning_left = -1.0
-				if _mouth_clear(s, ball):
-					_release_crew(s)
-		return
-	if _alive(s.pack) == 0 and machine_dead:
-		if s.id == "ambush_altar":
-			ctx.events.ambush_ended.emit(s.id, true, s.global_position)
-		_finish(s, s.global_position)
 
 
 # A player may roll into any of the final slots during the warning.
@@ -3762,28 +3471,22 @@ func _finish(s: Site, at: Vector3) -> void:
 	s.double_cogs = job_pays.is_valid() and job_pays.call(s.id)
 	for hazard in s.hazards:
 		hazard.stop()
-	if s.rule.has("bundle"):
+	if s.behavior.is_pocket():
 		_heal(s)
-		if s.id != "round_arena":
+		if not s.behavior.skip_finish_clear_cue():
 			_cue(s, "clear")
 	s.view.finish(true)
 	if s.cap != null:
 		s.cap.visible = false
-	if s.id == "round_arena":
-		_remember(s, true, at)
-		_pay_piece()
-		ctx.events.activity_done.emit(s.id, at)
+	if s.behavior.finish_early_return(_sync_host(), s, at):
 		return
 	var table := pay_table(s)
 	if table["named"] != "":
 		s.pickup_part = table["named"]
-		if s.rule.has("bundle"):
+		if s.behavior.is_pocket():
 			s.pickup_parts = [s.pickup_part]
 	else:
-		if s.rule.has("bundle"):
-			s.pickup_parts = s.reward_parts.duplicate()
-			s.pickup_part = String(s.pickup_parts[0]) if not s.pickup_parts.is_empty() else ""
-		elif s.yard != null:
+		if s.behavior.uses_reward_parts_on_finish():
 			s.pickup_parts = s.reward_parts.duplicate()
 			s.pickup_part = String(s.pickup_parts[0]) if not s.pickup_parts.is_empty() else ""
 		elif s.rule.pay.has("reward_kind"):
@@ -3809,7 +3512,7 @@ func _finish(s: Site, at: Vector3) -> void:
 
 # A camp's prize hangs over its wreck.
 func _pickup_lift(s: Site) -> float:
-	return EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5 if s.id == "enemy_camp" and s.camp_piece_id != "" else 0.0
+	return s.behavior.pickup_lift(s)
 
 
 func _pay_piece() -> void:

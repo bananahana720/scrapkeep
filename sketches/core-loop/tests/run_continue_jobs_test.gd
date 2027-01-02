@@ -6,7 +6,7 @@ const T := preload("res://tests/support/t.gd")
 # A job that is half done when the game is closed is half done after Continue: rounds that were paid, marks that were
 # taken, a limit that is running, and the jobs that a yard still asks for.
 
-const KINDS := ["scattered_marks", "objective_limit", "round_arena"]
+const KINDS := ["round_arena"]
 const STEP := 1.0 / 90.0
 # With this draw one of the parks asks for two jobs.
 const DRAW := 0
@@ -70,24 +70,17 @@ func _park(stage: int) -> void:
 
 func _half(game, s) -> void:
 	var jobs = game.world.activities
-	match s.id:
-		"scattered_marks":
-			jobs.step_pocket(s, STEP, s.targets[0])
-			_t.check("a mark was taken", s.marks_taken == 1)
-		"objective_limit":
+	if s.id == "round_arena":
+		for i in MOST_STEPS:
 			jobs.step_pocket(s, STEP, s.global_position)
-			_t.check("the limit runs", s.started)
-		"round_arena":
-			for i in MOST_STEPS:
-				jobs.step_pocket(s, STEP, s.global_position)
-				if s.round_payments == 1:
-					break
-				for enemy in s.pack:
-					if is_instance_valid(enemy) and not enemy.is_dead():
-						game.ctx.spawner.strike(enemy, "ram", 1000000.0)
-			_t.check("a round was paid", s.round_payments == 1 and not s.done)
+			if s.round_payments == 1:
+				break
+			for enemy in s.pack:
+				if is_instance_valid(enemy) and not enemy.is_dead():
+					game.ctx.spawner.strike(enemy, "ram", 1000000.0)
+		_t.check("a round was paid", s.round_payments == 1 and not s.done)
 
 
 func _state(s) -> Dictionary:
 	var at: Array = s.round_rewards.map(func(reward): return [Vector3i(reward.pickup.global_position.round()), reward.parts])
-	return {"done": s.done, "failed": s.failed, "marks": s.marks_taken, "taken": s.taken.size(), "rounds": s.round_payments, "rewards": at, "running": s.id == "objective_limit" and s.started}
+	return {"done": s.done, "failed": s.failed, "rounds": s.round_payments, "rewards": at}
