@@ -110,7 +110,7 @@ func _run() -> void:
 	model.assemble(["primer_coil", "escape_vent"])
 	game.run.companion = model.to_dict()
 	var panel: CompanionPanel = shop.companion_panel
-	_t.check("the companion panel opens", panel.open(), "")
+	var _ok := _t.check("the companion panel opens", panel.open(), "")
 	_t.eq("both pieces are drawn", panel.socket_icons(), ["cmp_primer_coil", "cmp_escape_vent"])
 	panel.pick(0)
 	panel.pick(1)
