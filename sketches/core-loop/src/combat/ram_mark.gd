@@ -1,14 +1,12 @@
 extends RefCounted
 
 # A timed shot marks the machine it hits. The next ram on it, or on one close by, sets the mark off: lightning leaps
-# to three machines around it, and each takes the same blow. So good timing with the gun is paid by rolling in, never by standing off.
+# to three machines around it, and each takes what the rammed one took. So good timing with the gun is paid by rolling in, never by standing off.
 # This holds the marks and draws them. Combat says when a shot hits, when a ram lands and what the lightning does.
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const SECONDS := 3.0
-# A timed shot has this long to land.
-const SHOT_S := 1.0
 # A ram this near sets a mark off as well, so nobody has to turn back for it.
 const REACH_M := 11.0
 const TIMED_JUMPS := 3
@@ -33,8 +31,6 @@ var home: Node
 
 var _marks := {}
 var _clock := 0.0
-var _loaded := 0
-var _loaded_until := -INF
 var _spare: Array[MeshInstance3D] = []
 
 
@@ -44,20 +40,35 @@ class Mark:
 	var born := 0.0
 	var wide := 1.0
 	var ring: MeshInstance3D
+	var on: Node3D
 
 
-func load_shot(jumps: int) -> void:
-	_loaded = jumps
-	_loaded_until = _clock + SHOT_S
+# One pull of the trigger. Everything it lets fly shares this, and the first machine hit spends it.
+class Shot:
+	var jumps := 0
 
 
-func shot_hit(enemy: Node3D, wide: float) -> bool:
-	if _loaded_until < _clock:
-		return false
-	_loaded_until = -INF
-	_put(enemy, _loaded, _clock + SECONDS, wide)
-	tell.call(enemy.global_position, false)
-	return true
+# What a shot carries that will mark its machine, or null for a plain one.
+func shot(jumps: int) -> Shot:
+	if jumps <= 0:
+		return null
+	var out := Shot.new()
+	out.jumps = jumps
+	return out
+
+
+# The machine may have died of this very hit. Then the nearest one takes the mark.
+func shot_hit(from: Shot, enemy: Node3D, wide_of: Callable) -> void:
+	if from.jumps <= 0:
+		return
+	var held := enemy
+	if DamageDoor.dead(enemy):
+		held = next_machine.call(enemy.global_position, [enemy])
+	if held == null:
+		return
+	_put(held, from.jumps, _clock + SECONDS, float(wide_of.call(held)))
+	from.jumps = 0
+	tell.call(held.global_position, false)
 
 
 func left(enemy: Node3D) -> float:
@@ -65,27 +76,33 @@ func left(enemy: Node3D) -> float:
 	return maxf(0.0, mark.until - _clock) if mark != null else 0.0
 
 
-# The jumps a ram on this machine sets free, 0 without a mark in reach.
-func take(enemy: Node3D) -> int:
-	if _marks.is_empty():
-		return 0
+# Takes the mark that a ram on this machine reaches, or null. The ram then spends it or lays it back.
+func lift(enemy: Node3D) -> Mark:
 	var at := enemy.global_position
-	var best := 0
-	var best_m := INF
+	var best: Mark = null
+	var best_m := REACH_M
 	for id: int in _marks:
-		var held := instance_from_id(id) as Node3D
-		if held == null or held != enemy and DamageDoor.dead(held):
+		var mark: Mark = _marks[id]
+		if not is_instance_valid(mark.on) or mark.on != enemy and DamageDoor.dead(mark.on):
 			continue
-		var far := 0.0 if held == enemy else held.global_position.distance_to(at)
-		if far < best_m and far < REACH_M:
+		var far := 0.0 if mark.on == enemy else mark.on.global_position.distance_to(at)
+		if far < best_m:
 			best_m = far
-			best = id
-	if best == 0:
-		return 0
-	var mark: Mark = _marks[best]
-	_drop(best)
+			best = mark
+	if best != null:
+		var _was := _marks.erase(best.on.get_instance_id())
+	return best
+
+
+func spend(mark: Mark, at: Vector3) -> void:
+	_put_away(mark)
 	tell.call(at, true)
-	return mark.jumps
+
+
+func lay_back(mark: Mark) -> void:
+	_put_away(mark)
+	if is_instance_valid(mark.on) and not DamageDoor.dead(mark.on):
+		_put(mark.on, mark.jumps, mark.until, mark.wide, mark.born)
 
 
 # A machine that dies hands its mark to the nearest one still standing.
@@ -113,23 +130,27 @@ func step(delta: float) -> void:
 func clear() -> void:
 	for id: int in _marks.keys():
 		_drop(id)
-	_loaded_until = -INF
 
 
-func _put(enemy: Node3D, jumps: int, until: float, wide: float) -> void:
+# Where two marks meet, the better of each counts: no weaker shot takes away what a better one earned.
+func _put(enemy: Node3D, jumps: int, until: float, wide: float, born := _clock) -> void:
 	var id := enemy.get_instance_id()
 	var mark: Mark = _marks.get(id)
 	if mark == null:
 		mark = Mark.new()
+		mark.on = enemy
 		mark.ring = _spare.pop_back() if not _spare.is_empty() else view()
 		if mark.ring.get_parent() == null:
 			home.add_child(mark.ring)
 		_marks[id] = mark
-	mark.jumps = jumps
-	mark.until = until
-	mark.born = _clock
+	mark.jumps = maxi(mark.jumps, jumps)
+	mark.until = maxf(mark.until, until)
+	mark.born = born
 	mark.wide = wide
 	_draw(mark, enemy)
+	# A ring that served before would glide over from where it last stood.
+	if not mark.ring.visible:
+		mark.ring.reset_physics_interpolation()
 	mark.ring.visible = true
 
 
@@ -146,8 +167,11 @@ func _draw(mark: Mark, held: Node3D) -> void:
 
 
 func _drop(id: int) -> void:
-	var mark: Mark = _marks[id]
+	_put_away(_marks[id])
 	var _was := _marks.erase(id)
+
+
+func _put_away(mark: Mark) -> void:
 	if is_instance_valid(mark.ring):
 		mark.ring.visible = false
 		_spare.append(mark.ring)

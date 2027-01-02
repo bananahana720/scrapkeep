@@ -143,7 +143,7 @@ const ARRIVAL_ROLLS_MPS := 1.0
 # What items and devices do by themselves. Every other strike is the player's own.
 const BY_ITSELF := ["item_proc", "persistent_actor"]
 # How long a timed shot has to land and still wins health back.
-const TIMED_SHOT_S := RamMark.SHOT_S
+const TIMED_SHOT_S := 1.0
 # Falls the ball causes without a strike before them.
 const BALL_FALLS := ["air_ram", "boomerang_bat", "tear"]
 const HAND_LINE := ["latched_body", "smash_committed", "fling", "tether_fling"]
@@ -289,6 +289,8 @@ var _pinned := {}
 var _hulks: Array = []
 var machine_throw := MachineThrow.new()
 var ram_mark := RamMark.new()
+# The shot whose hits land right now, or null. Each bolt and lane carries its own, so no other shot takes its mark.
+var _landing: RamMark.Shot
 var pins := 0
 var _proc_ready := {}
 var _echo := {}
@@ -1281,7 +1283,8 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 	_sync_tick_counters()
 	_tick_strikes += 1
 	var outer := _by_hand
-	var live_jumps := ram_mark.take(enemy) if is_contact_kind and source == "" and not _futile(enemy) else 0
+	# Lifted before the blow, which may kill the machine, and laid back if the blow did nothing.
+	var lifted: RamMark.Mark = ram_mark.lift(enemy) if is_contact_kind and source == "" else null
 	var struck_at := enemy.global_position
 	_by_hand = outer or not (source in BY_ITSELF or _classify_source(kind, source if source != "" else _forced_source) in BY_ITSELF)
 	if _by_hand and eb != null:
@@ -1296,8 +1299,13 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		if bool(result["full"]) and kind in CONTACT_KINDS and _good_blow(kind, String(hit["cls"]), force):
 			_give_time_back(struck_at)
 	_by_hand = outer
-	if live_jumps > 0:
-		_ram_the_live_mark(enemy, struck_at, _dealt_of(hit), live_jumps)
+	if lifted != null:
+		var dealt := _dealt_of(hit)
+		if dealt > 0.0 and _did_something(hit["result"]):
+			ram_mark.spend(lifted, struck_at)
+			_ram_the_live_mark(enemy, struck_at, dealt, lifted.jumps)
+		else:
+			ram_mark.lay_back(lifted)
 	_judged = hit["result"]
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
@@ -2264,7 +2272,8 @@ func _physics_process(delta: float) -> void:
 	seen.tell_camera(playing)
 	if not playing or ctx.run.class_def == null:
 		machine_throw.clear()
-		ram_mark.clear()
+		if not _sandbox_firing:
+			ram_mark.clear()
 	if not playing:
 		if _sandbox_firing and ctx.run.class_def != null:
 			_step_sandbox_weapons(delta)
@@ -2341,16 +2350,7 @@ func _physics_process(delta: float) -> void:
 	var fitted: Node = ctx.build
 	if fitted != null and not shots.is_empty() and fitted.has_method("on_shots"):
 		fitted.call("on_shots", shots)
-	if is_cards:
-		_step_cards(delta, shots)
-	elif is_lane:
-		for shot: Dictionary in shots:
-			_fire_cannon_lane(weapon, shot)
-	elif is_lob:
-		_step_sticky_weapon(intent, delta, shots)
-	else:
-		for shot: Dictionary in shots:
-			_fire(weapon, "weapon", shot)
+	send_shots(intent, delta, weapon, shots)
 	if is_lob:
 		var wsnap: Dictionary = weapon_driver.state_snapshot()
 		var snap_tok: int = int(wsnap.get("snap_token", 0))
@@ -2727,10 +2727,28 @@ func set_sandbox_firing(active: bool) -> void:
 		weapon_driver.reset()
 
 
+# Every pilot's gun fires through here, in the park and in the yard. What flies off carries the mark of its own shot.
+func send_shots(intent: Variant, delta: float, weapon: String, shots: Array) -> void:
+	var held: AbilityState = ctx.player.abilities
+	_landing = ram_mark.shot(_mark_jumps(shots))
+	if held.cap(AbilityState.WEAPON, "cards", null) != null:
+		_step_cards(delta, shots)
+	elif held.cap(AbilityState.WEAPON, "family", "") == "lane":
+		for shot: Dictionary in shots:
+			_fire_cannon_lane(weapon, shot)
+	elif held.cap(AbilityState.WEAPON, "lob", 0) > 0:
+		_step_sticky_weapon(intent, delta, shots)
+	else:
+		for shot: Dictionary in shots:
+			_fire(weapon, "weapon", shot)
+	_landing = null
+
+
 func _step_sandbox_weapons(delta: float) -> void:
 	var flying: Bolts = bolts
 	var charges: Sticky = sticky
 	_clock += delta
+	ram_mark.step(delta)
 	var intent: Variant = ctx.player.intent
 	var weapon := active_weapon()
 	if weapon == "" or not _patterns.has(weapon):
@@ -2745,17 +2763,10 @@ func _step_sandbox_weapons(delta: float) -> void:
 	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate,
 		_weapon_step_context(weapon, p, cadence_rate))
 	_handle_mech_events(weapon)
-	if is_cards:
-		_step_cards(delta, shots)
-	elif is_lane:
+	if is_lane:
 		_step_cannon_paint()
-		for shot: Dictionary in shots:
-			_fire_cannon_lane(weapon, shot)
-	elif is_lob:
-		_step_sticky_weapon(intent, delta, shots)
-	else:
-		for shot: Dictionary in shots:
-			_fire(weapon, "weapon", shot)
+	send_shots(intent, delta, weapon, shots)
+	_prev_window_state = String(weapon_driver.state_snapshot().get("window", WeaponDriver.WINDOW_IDLE))
 	if is_lob:
 		var wsnap: Dictionary = weapon_driver.state_snapshot()
 		var snap_tok: int = int(wsnap.get("snap_token", 0))
@@ -3582,6 +3593,8 @@ func _bolt_record(weapon: String, p: Resource, entry: Dictionary, muzzle: Vector
 	if source == "weapon":
 		record["ball_tier"] = _ball_tier()
 		record["width_scale"] = ROLL_SHOT_WIDTH[_ball_tier()]
+		if _landing != null:
+			record["ram_mark"] = _landing
 	_evolve_record(record, p)
 	if orbitals != null:
 		orbitals.stamp_bolt(record, p)
@@ -3827,7 +3840,7 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 	var face: Vector3 = (enemy as EnemyBase).armour_at(point, bolt["dir"]) if enemy is EnemyBase else point
 	bolt["face"] = face
 	var feels: bool = not (enemy is EnemyBase and (enemy as EnemyBase).hit_is_futile({}))
-	_judged = {}
+	_landing = bolt.get("ram_mark")
 	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, face, element)
 	var shred_bonus := float(bolt.get("pierce_plating_shred_bonus", 1.0))
 	if shred_bonus > 1.001 and bool(bolt.get("pierce_chip", false)) and is_instance_valid(enemy) and not _is_down(enemy) and plating_of(enemy) > 0.0:
@@ -3857,6 +3870,7 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 		_resolve_rivet_armor_ricochet(bolt, enemy, point, part)
 	if bolt["chain_jumps"] > 0:
 		_chain(enemy, from, bolt)
+	_landing = null
 	if orbitals != null:
 		orbitals.on_bolt_hit(bolt, enemy, point, part)
 
@@ -4284,10 +4298,10 @@ func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock:
 	elif enemy.has_method("react"):
 		enemy.react(String(imp["react"]), push, true)
 	enemy.flash()
-	# Before the blow, so that a machine it kills hands the mark on.
-	if source == "weapon" and not _futile(enemy):
-		var _set := ram_mark.shot_hit(enemy, _hull(enemy))
+	_judged = {}
 	strike(enemy, kind, damage, part, source, impact, chip, contact, element)
+	if _landing != null and source == "weapon" and _did_something(_judged):
+		ram_mark.shot_hit(_landing, enemy, _hull)
 	var id := enemy.get_instance_id()
 	if _marks.has(id) and enemy.is_dead():
 		var live: bool = _marks[id] > _clock
@@ -4823,7 +4837,8 @@ func _commit_cannon(family: String, target: Vector3, centre: Vector3, radius: fl
 	var phase := _cannon_phase()
 	var descriptors: Array = MindAttacks.commit(family, seed, target, centre, phase, radius)
 	var entry := {"family": family, "hazards": [], "damage": damage, "source": source, "struck": {}, "expose": expose,
-		"verb": "", "window": 0.0, "seed": seed, "target": target, "centre": centre, "radius": radius, "phase": phase, "options": overrides, "noted": false, "born": _clock}
+		"verb": "", "window": 0.0, "seed": seed, "target": target, "centre": centre, "radius": radius, "phase": phase, "options": overrides, "noted": false, "born": _clock,
+		"ram_mark": _landing}
 	for d in descriptors:
 		d["id"] = "cannon_%s_%d" % [String(d["id"]).trim_prefix("mind_"), _cannon_count]
 		for key in ["warn", "live", "from", "dir", "ahead", "half", "band"]:
@@ -4937,7 +4952,9 @@ func _cannon_strike(entry: Dictionary, h: Node3D, enemies: Array) -> void:
 		else:
 			var chip := Weapons.CANNON_AIR_RAIL_CHIP if bool(options.get("overpenetrate", false)) \
 				else (Weapons.PIERCE_CHIP if bool(options.get("pierce_chip", false)) else CHIP)
+			_landing = entry["ram_mark"]
 			_hit(enemy, "cannon", float(entry["damage"]) * row * _damage_mod(Weapons.CANNON_LANE), push, Weapons.CANNON_KNOCK, "", entry["source"], "", chip)
+			_landing = null
 		if not entry.get("recital_checked", false):
 			entry["recital_checked"] = true
 			if options.get("recoil", false):
@@ -5499,11 +5516,6 @@ func _on_charge_bounced(at: Vector3) -> void:
 
 
 # Nothing touches it now, so neither shot nor ram is used up on it.
-static func _futile(enemy: Node3D) -> bool:
-	var machine := enemy as EnemyBase
-	return machine != null and machine.hit_is_futile({})
-
-
 static func _is_down(body: Node) -> bool:
 	return bool(body.call("is_dead"))
 
@@ -5513,10 +5525,8 @@ static func _dealt_of(hit: Dictionary) -> float:
 	return float(result.get("dealt", 0.0))
 
 
-# Every machine the lightning leaps to takes the same blow as the rammed one, so a fast ram is what pays.
+# Every machine the lightning leaps to takes what the rammed one took, so a fast ram is what pays.
 func _ram_the_live_mark(enemy: Node3D, at: Vector3, dealt: float, jumps: int) -> void:
-	if dealt <= 0.0:
-		return
 	var sparks: Effects = effects
 	sparks.ring(at, 2.4, Palette.ARC)
 	var _last := _chain(enemy, at, {"damage": dealt, "chain_jumps": jumps, "chain_range": RamMark.REACH_M,
@@ -7919,12 +7929,25 @@ static func _timed(shot: Dictionary) -> bool:
 		WeaponDriver.SHOT_BEAT_3, WeaponDriver.SHOT_STAMP, WeaponDriver.SHOT_RAIL]
 
 
+# The jumps that the mark of this step's shot is worth, 0 for a plain one.
+func _mark_jumps(shots: Array) -> int:
+	if shots.is_empty():
+		return 0
+	if shots.any(_timed) or _window_just_hit():
+		return RamMark.TIMED_JUMPS
+	return RamMark.CHARGED_JUMPS if shots.any(_full_charge) else 0
+
+
+func _window_just_hit() -> bool:
+	return _prev_window_state != WeaponDriver.WINDOW_HIT \
+		and String(weapon_driver.state_snapshot().get("window", "")) == WeaponDriver.WINDOW_HIT
+
+
 # Whether one of this step's shots was timed. A timed shot, or one let go at full charge, loads a wound power hit.
 func note_shots(shots: Array, in_window := false) -> bool:
 	var timed: bool = in_window or shots.any(_timed)
 	if timed or shots.any(_full_charge):
 		_timed_until = _clock + TIMED_SHOT_S
-		ram_mark.load_shot(RamMark.TIMED_JUMPS if timed else RamMark.CHARGED_JUMPS)
 		var items: RefCounted = ctx.build.effects
 		if items.call("timed_shot"):
 			var drawn: Effects = effects
