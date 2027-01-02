@@ -15,6 +15,7 @@ extends SceneTree
 # PLANT --plant-stays -> [90 Hz: what ambles is soon out of the lane before the door, and stays out]
 # PLANT --plant-shoves -> [90 Hz: and steps aside at a walk]
 # PLANT --plant-wedges -> [90 Hz: what stands in the door gets out past its frame and clear of the lane, all of it]
+# PLANT --plant-sends-off -> [90 Hz: a drill with its long arm leaves the lane and stays where it reaches the ball]
 # PLANT --plant-spares-none -> [90 Hz: whoever is not in the way, or must not be moved, is left alone there]
 # PLANT --plant-stops -> [90 Hz: a guest that stops in the door is led on inside], [90 Hz: and the next one goes in after it, not before]
 # PLANT --plant-sent-off -> [90 Hz: a guest at a ball in the door is left there]
@@ -56,6 +57,14 @@ const LANE_M := 9.0
 const WIDE := {"plated_brute": [3.29, 1.68, 2.1], "pit_jaw": [2.4, 1.4, 1.4], "hooker": [1.2, 1.0, 1.6]}
 const DEEP_M := 1.0
 const WALKS_MPS := 3.2
+# A drill crew: half as wide as its hull, and how far its arm reaches, to one side only. It walks up to KEEPS_M from the ball
+# and bores no farther than 20 m.
+const DRILL_M := 2.16
+const ARM_M := 5.6
+const BACK_M := 1.7
+const DRILL_SIZE := 1.6
+const KEEPS_M := 18.0
+const REACHES_M := 19.0
 # A way out is looked for in steps of this.
 const GRID_M := 0.5
 # Whoever waits runs past the door from one side to the other at 10 m/s, and is in the way for 0.12 s. Who is slower than
@@ -163,6 +172,17 @@ class Wedges:
 			_step_out(unit, (way + across).normalized() if sill > 0.0 else across, maxf(sill, in_it), ASIDE_MPS, delta)
 
 
+# Sends off whatever it clears as far as its longest arm asks for.
+class SendsOff:
+	extends KeepOut
+
+	func _clear_lane(unit: Node3D, off: Vector2, to: Dictionary, delta: float) -> void:
+		var wider := to.duplicate()
+		wider.half_m += ARM_M
+		wider.wall_m += ARM_M
+		super(unit, off, wider, delta)
+
+
 # Walks only when it is told to.
 class Stopper:
 	extends Runner
@@ -190,6 +210,7 @@ func _run() -> void:
 		_door(rate)
 		_lane(rate)
 		await _frame(rate)
+		_drill(rate)
 		_spares(rate)
 		_guest_stops(rate)
 	await _kilns()
@@ -222,7 +243,7 @@ func _wall(at: Vector3, size: Vector3) -> StaticBody3D:
 
 
 func _keeper(hand: Hand, places: Array) -> KeepOut:
-	var keeper: KeepOut = Wedges.new() if T.plant_active("--plant-wedges") else KeepOut.new()
+	var keeper: KeepOut = Wedges.new() if T.plant_active("--plant-wedges") else SendsOff.new() if T.plant_active("--plant-sends-off") else KeepOut.new()
 	root.add_child(keeper)
 	keeper.set_physics_process(false)
 	keeper.setup(places, hand)
@@ -471,6 +492,46 @@ func _frame(rate: int) -> void:
 		for node: Node in [keeper] + walls + units:
 			node.free()
 	var _r26 := t.check("%d Hz: what stands in the door gets out past its frame and clear of the lane, all of it" % rate, caught.is_empty(), "%d of %d: %s" % [caught.size(), WIDE.size() * 16, ", ".join(caught.slice(0, 6))])
+
+
+# Its arm points at the ball, as it turns to it, and is no reason to send it out of its own reach.
+func _drill(rate: int) -> void:
+	var clear := WALL_M * sin(DOOR_HALF) + DRILL_M * DRILL_SIZE
+	var wrong: Array[String] = []
+	var farthest := 0.0
+	for way: Vector2 in [Vector2(0.0, -1.0), Vector2(-0.6, 0.8)]:
+		var across := way.orthogonal()
+		var keeper := _opened(way, rate)
+		var units: Array[Ambler] = []
+		for out: float in [WALL_M + 1.0, WALL_M + 4.0, WALL_M + 8.0]:
+			for beside: float in [-2.0, 0.0, 2.0]:
+				var unit := _ambler(way * out + across * beside, "drill_crew", 1.1 * DRILL_SIZE)
+				var box := BoxShape3D.new()
+				box.size = Vector3(DRILL_M * 2.0, 1.8, ARM_M + BACK_M)
+				var holder: CollisionShape3D = unit.get_child(0)
+				holder.shape = box
+				holder.position.z = (ARM_M - BACK_M) * 0.5
+				unit.scale = Vector3.ONE * DRILL_SIZE
+				unit.set_meta("from", "%.1f, %+.1f" % [out, beside])
+				units.append(unit)
+		for i in roundi((ASIDE_S + 1.0) * rate):
+			for unit in units:
+				var off := unit.off()
+				unit.rotation.y = atan2(-off.x, -off.y)
+				unit.on = -off.normalized() if off.length() > KEEPS_M else Vector2.ZERO
+				unit.amble(1.0 / rate)
+			keeper._physics_process(1.0 / rate)
+			if i < ASIDE_S * rate:
+				continue
+			for unit in units:
+				var off := unit.off()
+				farthest = maxf(farthest, off.length())
+				if (absf(off.dot(across)) < clear or off.length() > REACHES_M) and not unit.has_meta("told"):
+					unit.set_meta("told", true)
+					wrong.append("from %s at %s, %.1f m" % [unit.get_meta("from"), Vector2(off.dot(way), off.dot(across)).snappedf(0.1), off.length()])
+		for node: Node in [keeper] + units:
+			node.free()
+	var _r27 := t.check("%d Hz: a drill with its long arm leaves the lane and stays where it reaches the ball" % rate, wrong.is_empty(), "%.1f m off at most, %d of 18: %s" % [farthest, wrong.size(), "; ".join(wrong.slice(0, 6))])
 
 
 func _spares(rate: int) -> void:

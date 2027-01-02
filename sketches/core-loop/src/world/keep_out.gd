@@ -34,6 +34,8 @@ const FAR_M := 40.0
 const PAST_M := 3.0
 const ASIDE_MPS := 3.0
 const SILL_M := 0.3
+# Nobody counts as wider to each side: a drill's long arm would send it so far off that it could not reach the ball.
+const WIDE_MOST_M := 3.4
 const GUESTS := 2
 # A machine's middle goes in this far from the jamb. This much nearer to it a machine would catch on it and goes back out to
 # the mouth of its lane first, this much further off it is in its lane still.
@@ -207,7 +209,7 @@ static func _wide(unit: Node3D) -> float:
 				var half: Vector3 = PhysicsServer3D.shape_get_data(shape)
 				var at := PhysicsServer3D.body_get_shape_transform(body, i).origin
 				out = maxf(out, maxf(half.x + absf(at.x), half.z + absf(at.z)) * unit.scale.x)
-	return out
+	return minf(out, WIDE_MOST_M)
 
 
 static func _radius(unit: Node3D) -> float:
