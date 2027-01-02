@@ -10,6 +10,7 @@ on:
       # A pull request can only read caches of its base branch and of main, so the trunk keeps its own import here.
       # Without it every machine of every pull request imports the whole project again.
       - t3/trunk
+      - claude/project-thread-ih1i49-trial-base
       - 'stage/*'
   merge_group:
   workflow_dispatch:
@@ -658,7 +659,7 @@ jobs:
           clean-on-push-miss: ${{ github.event_name == 'push' }}
 
       - name: Save Godot import cache
-        if: github.event_name == 'push' && steps.import-cache.outputs.cache-hit != 'true'
+        if: false && github.event_name == 'push' && steps.import-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
@@ -666,11 +667,11 @@ jobs:
 
       # The same import once more, as a file that a pull request on any branch can read (scripts/ci/trunk-import.mjs).
       - name: Pack the import for pull requests on other branches
-        if: github.event_name == 'push' && github.ref == 'refs/heads/t3/trunk' && steps.import-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/claude/project-thread-ih1i49-trial-base' && steps.import-cache.outputs.cache-hit != 'true'
         run: tar --zstd -C sketches/core-loop -cf "$RUNNER_TEMP/import.tar.zst" .godot
 
       - name: Keep the import for pull requests on other branches
-        if: github.event_name == 'push' && github.ref == 'refs/heads/t3/trunk' && steps.import-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/claude/project-thread-ih1i49-trial-base' && steps.import-cache.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: godot-import-trunk

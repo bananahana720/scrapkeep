@@ -19,7 +19,7 @@ branch. GitHub lets such a run read the caches of that branch and of main only, 
 Without an answer .godot stays as it is, and Godot imports the rest itself.`;
 
 export const ARTIFACT = "godot-import-trunk";
-export const TRUNK = "t3/trunk";
+export const TRUNK = "claude/project-thread-ih1i49-trial-base";
 const STAMP = "scrapkeep-import.json";
 
 // quirk: anybody's pull request can upload a file under this name, so only one from the trunk of this repository counts.
