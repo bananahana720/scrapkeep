@@ -29,6 +29,8 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
+# The display reads the belt again after 28 ms, not in every picture.
+const SLOT_FRAMES := 4
 
 var _t := T.new("w50_ui_stage_d_test")
 var _game
@@ -360,11 +362,11 @@ func _check_hud_consumable_carousel() -> void:
 	# Armed state keeps slot showing after popping Carbon Tape even when belt empties.
 	run.clear_consumables()
 	Consumables.fire_w50(Consumables.DUPLICATOR_SPOOL, _game.ctx, _game.ctx.spawner, Vector3.ZERO)
-	await _frames(2)
+	await _frames(SLOT_FRAMES)
 	_t.check("ConsumableSlot shows Carbon Tape armed window when belt empty",
 		slot.showing() and float(slot.armed_state()["duplicator_left"]) > 0.0)
 	Consumables.clear_w50(run)
-	await _frames(2)
+	await _frames(SLOT_FRAMES)
 	_t.check("ConsumableSlot hides again once empty and disarmed", not slot.showing())
 
 	# 2. Progress -> HUD work_order_changed & story_chapter_punched listeners.
