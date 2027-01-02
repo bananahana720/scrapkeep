@@ -1,4 +1,5 @@
-# guards: src/combat/ballast_heavy.gd _read_rim src/combat/island_edge.gd nearest_break
+# guards: src/combat/ballast_heavy.gd _read_rim
+# guards: src/combat/island_edge.gd nearest_break look_for_breaks best_break
 # smoke: fixed-fps=60
 # PLANT --plant-whole-look -> [60 Hz: stranded, it looks in two directions a step at most]
 # PLANT --plant-lost-best -> [a look in parts finds the edge a whole one finds]
@@ -19,7 +20,7 @@ const EVERY := 360.0 / IslandEdge.DIRECTIONS
 var _t := T.new("heavy_edge_look_test")
 
 
-# Flat to the west. To the east it has holes, and it rises slowly.
+# Flat to the west. To the east it has holes, and banks a heavy machine cannot walk over.
 class Land extends RefCounted:
 	var from: Node3D
 	var looked := {}
@@ -32,7 +33,7 @@ class Land extends RefCounted:
 			farthest = maxf(farthest, way.length())
 		if x > 0.0 and sin(x * 0.05) * sin(z * 0.04) > 0.5:
 			return -20.0
-		return maxf(0.0, x * 0.02)
+		return 8.0 * maxf(0.0, sin(z * 0.07)) if x > 0.0 else 0.0
 
 	func drop_point(x: float, z: float, above: float) -> Vector3:
 		return Vector3(x, height(x, z) + above, z)
@@ -70,7 +71,7 @@ func _stranded(hz: int) -> void:
 	heavy.setup(ball, land, yard, func() -> bool: return true, 1.0)
 	for i in 3:
 		await physics_frame
-	var _stranded := _t.check("%d Hz: with no edge in reach it is stranded" % hz, heavy.beached)
+	var _is_stranded := _t.check("%d Hz: with no edge in reach it is stranded" % hz, heavy.beached)
 	var most := 0
 	var all := {}
 	land.farthest = 0.0
@@ -92,16 +93,18 @@ func _in_parts() -> void:
 	var edges := 0
 	var none := 0
 	var wrong := 0
+	var farther := 0
 	for x in range(-200, 200, 23):
 		for z in range(-150, 150, 31):
 			var at := Vector3(x, 0.0, z)
 			var whole := IslandEdge.nearest_break(land, at, BallastHeavy.SEEK, BallastHeavy.RIM_DROP)
 			var found := {}
 			for first in range(0, IslandEdge.DIRECTIONS, 2):
-				found = IslandEdge.nearest_break(land, at, BallastHeavy.SEEK, BallastHeavy.RIM_DROP, first, first + 2,
+				found = IslandEdge.look_for_breaks(land, at, BallastHeavy.SEEK, BallastHeavy.RIM_DROP, first, first + 2,
 					{} if T.plant_active("--plant-lost-best") else found)
 			edges += int(not whole.is_empty())
 			none += int(whole.is_empty())
-			wrong += int(found != whole)
-	var _same := _t.check("a look in parts finds the edge a whole one finds", wrong == 0 and edges > 20 and none > 20,
-		"%d wrong of %d with an edge and %d without" % [wrong, edges, none])
+			wrong += int(IslandEdge.best_break(found) != whole)
+			farther += int(found.has("level") and found.level != found.near)
+	var _same := _t.check("a look in parts finds the edge a whole one finds", wrong == 0 and edges > 20 and none > 20 and farther > 5,
+		"%d wrong of %d with an edge, %d of them past a nearer one up a bank, and %d without" % [wrong, edges, farther, none])
