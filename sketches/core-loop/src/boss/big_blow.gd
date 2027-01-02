@@ -6,7 +6,8 @@ extends RefCounted
 
 # What an ordinary blow of each boss costs, of his big one. A fight has to take as much health as it did when all his blows
 # cost the same, so the share follows from how many more of them he can fit in: many on the second boss's floors, few on
-# the third one's clock. The first boss's cranes, crates and rings come sooner than they did; his charges do not. Two ordinary blows of the first two never end a full ball.
+# the third one's clock. The first boss's cranes, crates and rings come sooner than they did; his charges do not. Two
+# ordinary blows of the first two never end a full ball.
 const COMMON := {"brindle": 0.74, "waking": 0.7, "mind": 0.9}
 # A big bank glows this much further round, and the lane of the Mind's hand is this much wider. An arm keeps its arc.
 const WIDER := 1.4

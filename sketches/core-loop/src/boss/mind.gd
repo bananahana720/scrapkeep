@@ -74,6 +74,12 @@ const BEND_SECONDS := 0.8
 const BLOCKED_R := 4.0
 # For this long after a hit no other strike lands.
 const SPARES_FOR := 3.0
+# The clock leans on the music. A strike that comes this much too soon waits for the end of that time. One that comes
+# sooner still goes out.
+const WAITS := 0.25
+const JUST_BEFORE := 0.001
+# A count falls between two ticks: a strike marked this much too soon is on time.
+const ON_TIME := 0.03
 const GUARD_PAD := 0.4
 const SOUNDS := ["cog_tick", "cog_tick", "cog_tick", "lock_tick", "arena_lock_slam", "dry_tick", "dry_tick", "dry_tick"]
 
@@ -785,7 +791,7 @@ func _commit_hand() -> void:
 	var out := _hand_way(warn)
 	_aim = out if out != Vector3.ZERO else hand.heading
 	# A clap may have hit only just before. Then the hand comes down without a blow.
-	if not _may_strike(MindBeat.soonest(warn)):
+	if not _may_strike(warn + ON_TIME):
 		return
 	var lane := MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn)
 	lane["half"] = float(lane["half"]) * BigBlow.wider(_mark_at == BIG_MARK)
@@ -823,7 +829,7 @@ func _take_back() -> void:
 # The music may turn faster while a strike is on its way. If it would then land too soon after a hit, it is taken back too.
 func _take_back_early() -> void:
 	for attack: Dictionary in attacks.duplicate():
-		if not attack["landed"] and is_instance_valid(attack["hazards"][0]) and attack["hazards"][0].state == Hazard.WARN and not _may_strike(_lands_in(attack)):
+		if not attack["landed"] and is_instance_valid(attack["hazards"][0]) and attack["hazards"][0].state == Hazard.WARN and not _may_strike(_lands_in(attack) + WAITS):
 			_let_go(attack)
 
 
@@ -871,11 +877,13 @@ func _open() -> void:
 	var center := _hub()
 	var from := _flat(ball - center)
 	var asked := WrongWay.ways_in(guard.cover, from, room.ramps())
-	for attack in attacks:
-		var h = attack["hazards"][0]
+	for attack: Dictionary in attacks:
+		var h: Hazard = attack["hazards"][0]
 		attack["brief"] = asked.any(func(line: PackedVector2Array) -> bool:
 			return WrongWay.apart(line, _flat(h.heading * WrongWay.MEETS_R), _flat(h.heading * h.length)) < h.half_width + float(ctx.tuning.RADIUS))
-	if phase >= 2 and guard.gloves > 0 and not holds and not _is_landing(ball) and _may_strike(MindBeat.soonest(warn)):
+		# If it has to wait, it still hits only who was under it now, and not who sets off on the free way.
+		attack["spares"] = attack["brief"] and not _may_strike(ON_TIME) and not h.contains(ball)
+	if phase >= 2 and guard.gloves > 0 and not holds and not _is_landing(ball) and _may_strike(warn + ON_TIME):
 		var there := ahead_of(ball, ctx.player.planar_velocity(), warn, center, _bend)
 		var strike := WrongWay.strike(guard.cover, from, _flat(there - center), room.ramps())
 		if not strike.is_empty():
@@ -1117,11 +1125,12 @@ func _step_attacks() -> void:
 	var delta := get_physics_process_delta_time()
 	var ball: Vector3 = ctx.player.ball_position()
 	_take_back_early()
-	for attack in attacks.duplicate():
+	for attack: Dictionary in attacks.duplicate():
 		var h = attack["hazards"][0]
 		if not is_instance_valid(h):
 			attacks.erase(attack)
 			continue
+		var mark: Hazard = h
 		if attack.get("over", false):
 			h.finish()
 		var gone := delta
@@ -1131,13 +1140,14 @@ func _step_attacks() -> void:
 		if attack["to"] >= 0 and h.state == h.WARN and beat.running:
 			var share := clampf((beat.position - attack["from"]) / float(attack["to"] - attack["from"]), 0.0, 1.0)
 			gone = h.warn_seconds * share - h.age
+		if h.state == h.WARN and not _may_strike(0.0):
+			gone = minf(gone, mark.seconds_until_live() - JUST_BEFORE)
 		h.step(maxf(0.0, gone))
-		var mark: Hazard = h
 		if attack["bare"] and not mark.aiming():
 			attack["bare"] = false
 			attack["aimed"] = mark.contains(ball)
 			_dress_mark(mark, attack["family"])
-		if h.is_live() and not attack["landed"] and h.contains(ball):
+		if h.is_live() and not attack["landed"] and not attack.get("spares", false) and mark.contains(ball):
 			attack["landed"] = true
 			hit_at = clock
 			landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})

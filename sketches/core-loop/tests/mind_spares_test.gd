@@ -1,6 +1,6 @@
 # smoke: fixed-fps=15
 extends SceneTree
-# guards: src/boss/mind.gd _is_landing _commit_hand enter_arena _may_strike _take_back_early _lands_in
+# guards: src/boss/mind.gd _is_landing _commit_hand enter_arena _may_strike _take_back_early _lands_in _step_attacks
 # PLANT --plant-forgets-clap -> [no blow hits within 3 s after a clap at the turn of a round]
 # PLANT --plant-forgets-tempo -> [the music turns faster and no blow comes within 3 s]
 
@@ -29,8 +29,14 @@ const LATE_COUNT := 6.55
 const FOOT_R := 5.0
 # The music turns this much faster while a strike is on its way, which would then land too soon.
 const FASTER := 0.7
-# The hit lies this much further back than it has to for the strike to be marked.
-const JUST_AFTER := 0.02
+# This much faster, it would land less than Mind.WAITS too soon, and waits.
+const A_LITTLE_FASTER := 0.9
+# A strike that lands as soon as it may is there by then.
+const SHARP := 0.05
+# Blows after these counts are answered by a clap on count 0, four counts before the next hand.
+const CLAP_ON_TIME: Array[float] = [5.6, 6.3]
+# The hit lies this much further back than it has to for the strike to be marked: a little more than one step at 90 Hz.
+const JUST_AFTER := 0.012
 
 
 # A clock that does not hear the band: its tempo is the one the check sets.
@@ -81,6 +87,8 @@ func _run() -> void:
 			_mod.beat = Deaf.new()
 			for family: String in ["lane", "plate"]:
 				await _faster_music(family)
+			for late: float in CLAP_ON_TIME:
+				await _clap_on_time(late)
 			_mod.beat = heard
 	_game.free()
 	quit(_t.verdict())
@@ -164,7 +172,30 @@ func _taken_back() -> void:
 # A late blow on the open machine, and a ball that stays at its foot: the clap hits as the next round begins, and that
 # round's hand would strike under three seconds later. It comes down without a blow, and the hand after it hits again.
 func _after_clap() -> void:
+	var seen := await _clapped(LATE_COUNT)
+	var blows: Array = seen["blows"]
+	var came_down: float = seen["came_down"]
+	var told := "%s, the hand came down %.2f s after the clap" % [blows, came_down]
+	_t.check("a clap hits at the turn of a round, and the hand comes down under 3 s later",
+		blows.size() > 1 and blows[0][0] == "mind_rush" and came_down < Mind.SPARES_FOR, told)
+	_t.check("no blow hits within 3 s after a clap at the turn of a round",
+		blows.size() > 1 and blows[1][1] - blows[0][1] >= Mind.SPARES_FOR, told)
+
+
+# At its own tempo four counts of this phase are the 3 s, so the hand after a clap on count 0 may strike and does.
+func _clap_on_time(late: float) -> void:
+	var seen := await _clapped(late)
+	var blows: Array = seen["blows"]
+	var apart: float = snappedf(blows[1][1] - blows[0][1], 0.001) if blows.size() > 1 else INF
+	_t.check("a clap on count 0 after a blow at %.2f: the next hand strikes, 3 s later" % late,
+		apart >= Mind.SPARES_FOR and apart <= Mind.SPARES_FOR + SHARP and blows[0][0] == "mind_rush" and blows[1][0] == "mind_lane", "%.3f s, %s" % [apart, blows])
+
+
+# A blow on the open machine after this count, and a ball that stays at its foot until it is hit twice. Each blow is
+# [what, when], `came_down` is how long after the clap the hand did.
+func _clapped(late: float) -> Dictionary:
 	_mod.jump_to_phase(2)
+	_mod.beat.arm()
 	var blows := []
 	var note := func(_amount: float, source: String) -> void: blows.append([source, _mod.clock])
 	_game.events.player_hit.connect(note)
@@ -179,7 +210,7 @@ func _after_clap() -> void:
 		await physics_frame
 		if not struck:
 			blows.clear()
-			if _mod.guard_open() and _mod.beat.position > LATE_COUNT:
+			if _mod.guard_open() and _mod.beat.position > late:
 				_mod.guard.uncover()
 				var _told: Dictionary = _mod.machine_blow({"crack": true, "dealt": 1.0}, "ram")
 				struck = _mod.just_struck()
@@ -195,20 +226,21 @@ func _after_clap() -> void:
 		if blows.size() > 1:
 			break
 	_game.events.player_hit.disconnect(note)
-	var told := "%s, the hand came down %.2f s after the clap" % [blows, came_down]
-	_t.check("a clap hits at the turn of a round, and the hand comes down under 3 s later",
-		blows.size() > 1 and blows[0][0] == "mind_rush" and came_down < Mind.SPARES_FOR, told)
-	_t.check("no blow hits within 3 s after a clap at the turn of a round",
-		blows.size() > 1 and blows[1][1] - blows[0][1] >= Mind.SPARES_FOR, told)
+	return {"blows": blows, "came_down": came_down}
 
 
-# A strike is marked that lands just after the 3 s. It does, unless the music turns faster on its way: then it is taken back.
+# A strike is marked that lands just after the 3 s. It does. If the music turns
+# a little faster on its way it waits for them, if much faster it is taken back.
 func _faster_music(family: String) -> void:
 	var what := "the hand" if family == "lane" else "the glove"
 	var same := await _on_its_way(family, 1.0)
 	var told := "marked %.2f s after the hit, blows %s s after it" % [same["marked"], same["blows"]]
 	_t.check("%s lands just after 3 s while the music keeps its time" % what,
-		not same["blows"].is_empty() and same["blows"][0] >= Mind.SPARES_FOR and same["blows"][0] < Mind.SPARES_FOR + 0.3, told)
+		not same["blows"].is_empty() and same["blows"][0] >= Mind.SPARES_FOR and same["blows"][0] <= Mind.SPARES_FOR + SHARP, told)
+	var bit := await _on_its_way(family, A_LITTLE_FASTER)
+	told = "marked %.2f s after the hit, blows %s s after it" % [bit["marked"], bit["blows"]]
+	_t.check("%s: the music turns a little faster and it waits for the 3 s" % what,
+		not bit["blows"].is_empty() and bit["blows"][0] >= Mind.SPARES_FOR and bit["blows"][0] <= Mind.SPARES_FOR + SHARP, told)
 	var fast := await _on_its_way(family, FASTER)
 	told = "marked %.2f s after the hit, blows %s s after it, mark gone after %d ticks" % [fast["marked"], fast["blows"], fast["gone"]]
 	_t.check("%s: the music turns faster and no blow comes within 3 s" % what,
@@ -225,9 +257,10 @@ func _on_its_way(family: String, tempo: float) -> Dictionary:
 	var lands: int = Mind.BANG if family == "lane" else Mind.SLAP_LANDS
 	var told := {"marked": INF, "blows": [], "gone": -1}
 	var since := [-INF]
-	var note := func(_amount: float, _source: String) -> void: told["blows"].append(snappedf(_mod.clock - since[0], 0.01))
+	var note := func(_amount: float, _source: String) -> void: told["blows"].append(snappedf(_mod.clock - since[0], 0.001))
 	var mark: RefCounted = null
 	var ticks := 0
+	var lies := Vector3.INF
 	_game.events.player_hit.connect(note)
 	for tick in 40 * Engine.physics_ticks_per_second:
 		var hub: Vector3 = _mod.warden.global_position
@@ -235,12 +268,16 @@ func _on_its_way(family: String, tempo: float) -> Dictionary:
 		var out: Vector3 = _mod.hand.heading.cross(Vector3.UP)
 		if mark != null and mark.get_ref() != null and (family == "lane" or _mod.attacks.size() == 1):
 			out = mark.get_ref().heading
-		_game.player.reset_to(_mod.drop_point(hub.x + out.x * BEFORE_R, hub.z + out.z * BEFORE_R, _game.tuning.RADIUS), Vector3.ZERO)
+			# Once there it stays: nothing is set down under a hand that has come down.
+			if lies == Vector3.INF:
+				lies = _mod.drop_point(hub.x + out.x * BEFORE_R, hub.z + out.z * BEFORE_R, _game.tuning.RADIUS)
+		var at: Vector3 = lies if lies != Vector3.INF else _mod.drop_point(hub.x + out.x * BEFORE_R, hub.z + out.z * BEFORE_R, _game.tuning.RADIUS)
+		_game.player.reset_to(at, Vector3.ZERO)
 		if mark == null:
 			_mod.big_blow = BigBlow.new()
 			# So soon after a hit the hand before the glove is taken back. The first opening of this phase has no glove.
 			if _mod.beat.running and _mod.beat.position < starts:
-				var earliest: float = (lands - starts) * _mod.beat.seconds / (1.0 + Mind.MindBeat.LEAN)
+				var earliest: float = (lands - starts) * _mod.beat.seconds
 				since[0] = _mod.clock + earliest - Mind.SPARES_FOR - JUST_AFTER
 				_mod.hit_at = since[0]
 				told["blows"].clear()
