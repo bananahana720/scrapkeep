@@ -20,6 +20,8 @@ const FRAME_USEC := 1500
 var _path := ""
 var _pack: Resource
 var _next := 0
+# What grows on the rock, once all of the rock hangs.
+var _plants: Flora
 var _paint := ShaderMaterial.new()
 
 
@@ -83,7 +85,7 @@ func set_solid(heights: Texture2D) -> void:
 
 
 func is_ready() -> bool:
-	return _path.is_empty() and _pack == null
+	return _path.is_empty() and _pack == null and (not is_instance_valid(_plants) or _plants.is_done())
 
 
 # Hangs all that is left at once. A park that is shown now cannot wait for more frames.
@@ -94,6 +96,8 @@ func finish() -> void:
 		_path = ""
 	if _pack != null:
 		_hang(-1)
+	if is_instance_valid(_plants):
+		_plants.finish()
 	set_process(false)
 	if late:
 		hung.emit()
@@ -105,7 +109,9 @@ func _process(_delta: float) -> void:
 			return
 		_pack = BackgroundLoads.take(_path)
 		_path = ""
-	_hang(Time.get_ticks_usec() + FRAME_USEC)
+	# The plants grow by themselves, each picture a few.
+	if not is_instance_valid(_plants):
+		_hang(Time.get_ticks_usec() + FRAME_USEC)
 	set_process(not is_ready())
 	if is_ready():
 		hung.emit()
@@ -135,5 +141,5 @@ func _hang(until: int) -> void:
 		if until >= 0 and Time.get_ticks_usec() > until:
 			return
 	if _pack.has_meta(&"plants"):
-		Flora.perch(self, _pack.get_meta(&"plants"))
+		_plants = Flora.perch(self, _pack.get_meta(&"plants"), until >= 0)
 	_pack = null
