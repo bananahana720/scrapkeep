@@ -147,7 +147,7 @@ func _opaque(mod: Destructibles) -> bool:
 			return false
 	for child in mod.get_children():
 		var mesh := child as MeshInstance3D
-		if mesh != null and not String(mesh.name).begins_with("CampDust") and mesh.material_override not in [mat, flying]:
+		if mesh != null and not Seen.KINDS.any(func(kind: String) -> bool: return String(mesh.name).begins_with(kind)) and mesh.material_override != mat:
 			return false
 	return true
 
@@ -250,6 +250,8 @@ func _blast_bonus() -> void:
 	told.append_array(kept.on_hurled_enemy(Vector3(-3, 1, 0), Vector3(3, 1, 0), 3))
 	told.append_array(kept.on_taut_swing(Vector3(-2, 1, 0), Vector3(20, 0, 0), 3, 1, 3.2, DT))
 	t.check("a piece that stands is not told as broken", kept.state_of("kept") == "intact" and told.is_empty(), str(told))
+	kept.build([], _ctx())
+	t.check("built again in the tree, the pieces move again", kept.is_processing())
 	_drop(kept)
 	var rows := [_row("a2", 2, Vector3(0, 1.5, 0)), _row("a3", 3, Vector3(0, 1.5, 10)), _row("far", 2, Vector3(0, 1.5, 100))]
 	var mod := _make(rows)
