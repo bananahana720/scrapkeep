@@ -126,10 +126,6 @@ func _run() -> void:
 	# Re-pinned 2026-10-10 (w13 B5, CUSTOMIZE.md section 7): mouse first. A click on a slot row
 	# shows its cards; a click on an owned card equips and saves. Every control fits at 1280 by
 	# 720 and 1920 by 1080, not only today's row list.
-	for i in 120:
-		if is_zero_approx(page.offset_transform_position_ratio.x):
-			break
-		await process_frame
 	page.focus("trail")
 	Push.click(root, page.rows["paint"])
 	await _frames()
