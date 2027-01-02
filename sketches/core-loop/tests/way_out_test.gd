@@ -84,16 +84,21 @@ const LOADED_STICKS := ["left", "right"]
 const STARTS := [[-16.0, 0.0, 21.0], [23.0, 0.0, 0.0]]
 const STICKS := {"forward": Vector2(0.0, 1.0), "nothing": Vector2.ZERO, "left": Vector2(-1.0, 0.0), "right": Vector2(1.0, 0.0)}
 const RATES: Array[int] = [60, 90]
-# All of it takes longer than a job on GitHub has, so each file plays its own places and rates side by side with the rest.
+# A ride takes most of a minute on GitHub's machines. The parks with the most rides are told in parts, each every n-th ride.
+const PARTS := {"flume": 2, "pit": 2, "sinkhole": 3}
+# All of it takes longer than a job on GitHub has, so each file plays its own places, rates and parts beside the rest.
 const SHARES := {
-	"way_out_test": [["dam", 60], ["brindle", 60], ["islands", 60], ["crown", 60], ["waking", 60], ["mind", 60]],
-	"way_out_90_test": [["dam", 90], ["brindle", 90], ["islands", 90], ["crown", 90], ["waking", 90], ["mind", 90]],
-	"way_out_flume_test": [["flume", 60]],
-	"way_out_flume_90_test": [["flume", 90]],
-	"way_out_pit_test": [["pit", 60]],
-	"way_out_pit_90_test": [["pit", 90]],
-	"way_out_sinkhole_test": [["sinkhole", 60]],
-	"way_out_sinkhole_90_test": [["sinkhole", 90]],
+	"way_out_test": [["dam", 60, 0]],
+	"way_out_90_test": [["dam", 90, 0]],
+	"way_out_brindle_test": [["brindle", 60, 0], ["brindle", 90, 0]],
+	"way_out_twice_test": [["islands", 60, 0], ["islands", 90, 0], ["crown", 60, 0], ["crown", 90, 0], ["waking", 60, 0], ["waking", 90, 0], ["mind", 60, 0], ["mind", 90, 0]],
+	"way_out_flume_test": [["flume", 60, 0], ["flume", 90, 0]],
+	"way_out_flume_2_test": [["flume", 60, 1], ["flume", 90, 1]],
+	"way_out_pit_test": [["pit", 60, 0], ["pit", 90, 0]],
+	"way_out_pit_2_test": [["pit", 60, 1], ["pit", 90, 1]],
+	"way_out_sinkhole_test": [["sinkhole", 60, 0], ["sinkhole", 90, 0]],
+	"way_out_sinkhole_2_test": [["sinkhole", 60, 1], ["sinkhole", 90, 1]],
+	"way_out_sinkhole_3_test": [["sinkhole", 60, 2], ["sinkhole", 90, 2]],
 }
 const LEAVE_S := 20.0
 const LAND_S := 15.0
@@ -163,9 +168,9 @@ func _run() -> void:
 			dice = int(arg.trim_prefix("--seed="))
 		elif arg.begins_with("--plant-"):
 			planted = true
-	t.check("there is a place to ride", not jobs.is_empty())
+	var _some := t.check("there is a place to ride", not jobs.is_empty())
 	for job: Array in jobs:
-		await _ride_all(job[0], job[1])
+		await _ride_part(job[0], job[1], job[2])
 	if is_instance_valid(game):
 		game.free()
 	print(file + ": %d of %d rides with forward held went past the arches without a card" % [missed, rides])
@@ -177,27 +182,37 @@ func _all() -> Array:
 	var all := []
 	for place: String in PLACES:
 		for hz in RATES:
-			all.append([place, hz])
+			for part in int(PARTS.get(place, 1)):
+				all.append([place, hz, part])
 	return all
 
 
-func _ride_all(place: String, hz: int) -> void:
+# Every ride of one place at one rate, in the order they are told.
+func _rides(place: String, hz: int) -> Array[Callable]:
 	var row: Dictionary = PLACES[place]
-	Engine.physics_ticks_per_second = hz
-	if row.has("sees") and not planted:
-		await _sees(place, hz)
-	if "--sees" in OS.get_cmdline_user_args():
-		return
+	var all: Array[Callable] = []
 	if not row.get("twice", false):
 		for start: Array in STARTS + row.get("also", []):
 			for stick: String in start[3] if start.size() > 3 else STICKS.keys():
-				await _ride(place, hz, start, stick, [])
+				all.append(_ride.bind(place, hz, start, stick, []))
 		var cards := CARDS.slice(0, int(row.stage) - 1)
 		if row.won == "warden" and not cards.is_empty():
 			for stick: String in LOADED_STICKS:
-				await _ride(place, hz, LOADED, stick, cards)
-	if not planted:
-		await _twice(place, hz)
+				all.append(_ride.bind(place, hz, LOADED, stick, cards))
+	if not planted or row.get("twice", false) and T.plant_active("--plant-hold"):
+		all.append(_twice.bind(place, hz))
+	return all
+
+
+func _ride_part(place: String, hz: int, part: int) -> void:
+	Engine.physics_ticks_per_second = hz
+	if part == 0 and PLACES[place].has("sees") and not planted:
+		await _sees(place, hz)
+	if "--sees" in OS.get_cmdline_user_args():
+		return
+	var all := _rides(place, hz)
+	for i in range(part, all.size(), int(PARTS.get(place, 1))):
+		await all[i].call()
 
 
 func _begin(with: int) -> void:
@@ -311,10 +326,7 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 	while not _is_out(row) and (ticks < leave_s * hz or thrown and ticks < (leave_s + LAND_S) * hz):
 		player.source.hold = {"move": STICKS[stick]} if STICKS[stick] != Vector2.ZERO else {}
 		if T.plant_active("--plant-hold"):
-			player.reset_to(_spot(row, middle + way * 23.0))
-			# A hall leaves on its own clock whatever the ball does, so there the clock is what stands still.
-			if row.won != "warden":
-				game.flow.play_out = 1.0
+			_nail(row, _spot(row, middle + way * 23.0))
 		if T.plant_active("--plant-marooned") and not thrown and lies == Vector3.INF:
 			player.reset_to(_mouth(row, way, 0.0 if ticks > (leave_s - 1.0) * hz else 12.0))
 		await physics_frame
@@ -374,6 +386,13 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 		", still in the air" if thrown else ", and no arch takes it from there" if open else ""]
 
 
+# Planted: nails the ball down. A hall leaves on its own clock whatever the ball does, so there the clock stands still.
+func _nail(row: Dictionary, at: Vector3) -> void:
+	game.player.reset_to(at)
+	if row.won != "warden":
+		game.flow.play_out = 1.0
+
+
 func _rests() -> bool:
 	return game.player.state.grounded and game.player.state.velocity.length() < REST_MS
 
@@ -400,6 +419,8 @@ func _twice(place: String, hz: int) -> void:
 					why = ""
 					break
 				game.player.source.hold = {"move": STICKS["forward"]}
+				if T.plant_active("--plant-hold"):
+					_nail(row, _spot(row, _middle(row) + way * 23.0))
 				await physics_frame
 		t.check("%s %d Hz, the %s time in one game, gets out" % [place, hz, ["first", "second"][visit]], why == "",
 			"%s: at %.0v, %s" % [why, game.player.shown_position(), game.flow.state_name()] if why != "" else "")
