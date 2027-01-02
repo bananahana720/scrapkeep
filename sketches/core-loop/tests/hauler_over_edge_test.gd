@@ -167,8 +167,11 @@ func _over_the_edge(land: String) -> void:
 		if T.plant_active("--plant-crate-falls"):
 			# It is kept twice: the carrier lets go of it on the ground, and what falls into open sky lands on a deck.
 			hauler.ringed_out = false
-			s.rule = s.rule.duplicate(true)
-			s.rule.pay.where = "planted"
+			var rule: Dictionary = s.rule
+			rule = rule.duplicate(true)
+			var pay: Dictionary = rule.pay
+			pay.where = "planted"
+			s.rule = rule
 	_game.events.enemy_ringed_out.connect(on_gone)
 	var hz := Engine.physics_ticks_per_second
 	var early := hz == EARLY_HZ
@@ -235,7 +238,7 @@ func _over_the_edge(land: String) -> void:
 	if not _t.check("%s: the crate stays on the ground it left" % land,
 			is_instance_valid(s.pickup) and (rim.at - s.pickup.global_position).dot(rim.dir) > 0.0
 			and absf(s.pickup.global_position.y - _game.ctx.terrain.height(s.pickup.global_position.x, s.pickup.global_position.z)) < GROUND_M,
-			("%s, %.2f m in from the rim" % [s.pickup.global_position, (rim.at - s.pickup.global_position).dot(rim.dir)]) if is_instance_valid(s.pickup) else "no crate"):
+			str(s.pickup.global_position) if is_instance_valid(s.pickup) else "no crate"):
 		return
 	var crate: Vector3 = s.pickup.global_position
 	var parts := [0]

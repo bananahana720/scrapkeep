@@ -157,7 +157,7 @@ func _numbered(when: String) -> void:
 			var view: Node = seen[kind]
 			late[String(view.get_path())] = kind
 	var any := seen.keys().any(func(kind: String) -> bool: return NUMBERED in kind)
-	t.check("nothing got its number only in the fight, %s" % when, any and late.is_empty(), "%s%s" % [late, "" if any else ", no paint has a number"])
+	var _ok := t.check("nothing got its number only in the fight, %s" % when, any and late.is_empty(), "%s%s" % [late, "" if any else ", no paint has a number"])
 
 
 static func _plain(kind: String) -> String:

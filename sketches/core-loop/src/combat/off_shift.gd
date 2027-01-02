@@ -40,7 +40,7 @@ const LEANS: Array[int] = [2, -2, 4, -4, 6, -6, 8, -8]
 const LEAN_BY := 2
 # Its middle this far from over what it lies on does not show.
 const OVER_M := 0.05
-# What it lies on is at least this wide.
+# What it lies on reaches at least this far from end to end.
 const LIES_ON_M := 1.0
 # With its own middle higher over the ground than this it does not lie, it stands on what it carries. Then it rolls on,
 # as far as its side and a little over.
@@ -54,7 +54,8 @@ const TOUCH_M := 0.05
 const WIDE_WORTH := 0.05
 # A metre by which its middle is not over what it lies on costs this much height: it would go on falling.
 const TOPPLES := 1.0
-const EDGE_LOOKS := 8
+const HALF_ROUND := 4
+const EDGE_LOOKS := HALF_ROUND * 2
 # What goes slack: a bone or a node by its name, whichever body the kind wears.
 # Never a tool or what hangs on one: a machine that stays has lost those by then.
 # turn: which way it falls and how far at most, about the body's own axes (front
@@ -706,8 +707,8 @@ func _plumb(middle: Vector3, low: float) -> Vector3:
 	return middle + down * ((middle.y - low) / maxf(-down.y, 0.1))
 
 
-# How far the middle is, seen from above, from being over what touches the ground, and how much is missing until that is
-# wide enough to lie on: over one corner it would not stay.
+# How far the middle is, seen from above, from being over what touches the ground, and how much is missing until that
+# reaches far enough to lie on: over one corner it would not stay.
 static func _over_the_edge(middle: Vector3, down: PackedVector3Array) -> float:
 	var most := 0.0
 	var wide := 0.0
@@ -719,8 +720,9 @@ static func _over_the_edge(middle: Vector3, down: PackedVector3Array) -> float:
 			reach = maxf(reach, way.dot(at))
 		most = maxf(most, way.dot(middle) - reach)
 		var _full := reaches.append(reach)
-		if look >= EDGE_LOOKS / 2:
-			wide = maxf(wide, reach + reaches[look - EDGE_LOOKS / 2])
+		# The look the other way was four looks ago.
+		if look >= HALF_ROUND:
+			wide = maxf(wide, reach + reaches[look - HALF_ROUND])
 	return most + maxf(0.0, LIES_ON_M - wide)
 
 
