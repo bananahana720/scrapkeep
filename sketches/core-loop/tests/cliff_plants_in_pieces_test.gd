@@ -42,6 +42,8 @@ func _run() -> void:
 		place.free()
 		# Each way a skin can end, in turn.
 		await _check_park(map_id, whole, seen % 2 == 1)
+		if seen == 1:
+			await _check_gap(map_id)
 	var _both := _t.check("parks with plants on their cliffs were found", seen >= 2, "%d" % seen)
 	quit(_t.verdict())
 
@@ -84,6 +86,25 @@ func _check_park(map_id: String, whole: Dictionary, hurried: bool) -> void:
 	var told: Dictionary = _told.get("cells", {})
 	_ok = _t.check("%s: when it says so, the plants are those that hang at once" % map_id, _told == whole,
 			"%d cells, %d hang at once" % [told.size(), cells])
+	skin.free()
+
+
+# The last plant is there, the skin has not looked yet, and the park opens: whoever waits for the rock still hears of it.
+func _check_gap(map_id: String) -> void:
+	var skin := CliffSkin.new()
+	root.add_child(skin)
+	_hung = 0
+	var _linked := skin.hung.connect(_on_hung.bind(skin))
+	skin.start(map_id, true)
+	skin.set_process(false)
+	while not skin.has_node(^"Flora") and not skin.is_ready():
+		await process_frame
+		skin._process(0.0)
+	(skin.get_node(^"Flora") as Flora).finish()
+	var _ok := _t.check("%s: ready is never said before it is told" % map_id, not skin.is_ready() and _hung == 0)
+	skin.finish()
+	skin.finish()
+	_ok = _t.check("%s: a park that opens just then is told once" % map_id, skin.is_ready() and _hung == 1, "told %d times" % _hung)
 	skin.free()
 
 

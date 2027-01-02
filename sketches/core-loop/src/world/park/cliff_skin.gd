@@ -22,6 +22,8 @@ var _pack: Resource
 var _next := 0
 # What grows on the rock, once all of the rock hangs.
 var _plants: Flora
+# Ready and `hung` come together: a finish() between the two would leave whoever waits for `hung` waiting for good.
+var _whole := true
 var _paint := ShaderMaterial.new()
 
 
@@ -72,6 +74,7 @@ func start(map_id: String, threaded: bool) -> void:
 	_path = "res://assets/park/%s/cliffs.res" % map_id
 	if threaded and ResourceLoader.exists(_path):
 		BackgroundLoads.request(_path)
+		_whole = false
 	else:
 		_pack = load(_path)
 		_path = ""
@@ -85,12 +88,12 @@ func set_solid(heights: Texture2D) -> void:
 
 
 func is_ready() -> bool:
-	return _path.is_empty() and _pack == null and (not is_instance_valid(_plants) or _plants.is_done())
+	return _whole
 
 
 # Hangs all that is left at once. A park that is shown now cannot wait for more frames.
 func finish() -> void:
-	var late := not is_ready()
+	var late := not _whole
 	if not _path.is_empty():
 		_pack = BackgroundLoads.take(_path)
 		_path = ""
@@ -99,6 +102,7 @@ func finish() -> void:
 	if is_instance_valid(_plants):
 		_plants.finish()
 	set_process(false)
+	_whole = true
 	if late:
 		hung.emit()
 
@@ -112,8 +116,9 @@ func _process(_delta: float) -> void:
 	# The plants grow by themselves, each picture a few.
 	if not is_instance_valid(_plants):
 		_hang(Time.get_ticks_usec() + FRAME_USEC)
-	set_process(not is_ready())
-	if is_ready():
+	if _pack == null and (not is_instance_valid(_plants) or _plants.is_done()):
+		_whole = true
+		set_process(false)
 		hung.emit()
 
 
