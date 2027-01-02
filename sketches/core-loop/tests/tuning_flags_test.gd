@@ -13,7 +13,6 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 # flag -> [tuning key, valid value, invalid value, when]. Numbers have no invalid option.
 const EXPECTED := {
 	"marked-hull": ["marked_hull", "on", "bogus", "launch"],
-	"carry-core": ["carry_core", "on", "bogus", "launch"],
 	"scrap": ["scrap_mode", "armor", "bogus", "start"],
 	"wear": ["wear", "on", "bogus", "start"],
 	"route-seed": ["route_seed", "7", "seven", "start"],
@@ -51,7 +50,7 @@ const EXPECTED := {
 const DEFAULTS := {"scrap_mode": "armor", "wear": "on", "music": "ace", "warden_form": "form", "discovery": "cards", "telegraph": "lamp", "fight_mix": "room",
 	"world_one_builds": "on", "hotwire_shell": "on", "hotwire_tread": "on", "grip": "on", "steer_at_speed": "on",
 	"heat": "on", "posts": "on", "overtime": "on", "approach": "on", "set_director": "on",
-	"called_shot": "off", "carry_core": "on", "marked_hull": "off"}
+	"called_shot": "off", "marked_hull": "off"}
 
 var _failures := 0
 
@@ -96,19 +95,19 @@ func _initialize() -> void:
 	var sit := Tuning.new()
 	sit.apply_args(PackedStringArray(["--profile=sitting"]))
 	var sit_on: bool = sit.sitting() and sit.option("heat") == "on" and sit.option("overtime") == "on" \
-		and sit.option("marked_hull") == "on" and sit.option("carry_core") == "on" and sit.option("called_shot") == "off" \
+		and sit.option("marked_hull") == "on" and sit.option("called_shot") == "off" \
 		and sit.final_world() == 0
 	var sit_w1 := Tuning.new()
 	sit_w1.apply_args(PackedStringArray(["--profile=sitting", "--final-world=1"]))
 	var plain := Tuning.new()
 	plain.apply_args(PackedStringArray(["--heat=watch"]))
 	_check("sitting set", sit_on and sit_w1.final_world() == 1 and plain.option("overtime") == "on" and plain.option("heat") == "watch" \
-		and plain.option("carry_core") == "on" and plain.final_world() == 0,
-		"--profile=sitting turns on %s (full-alpha final_world 0 unless --final-world=1); carry defaults on" % [Tuning.SITTING_SET])
+		and plain.final_world() == 0,
+		"--profile=sitting turns on %s (full-alpha final_world 0 unless --final-world=1)" % [Tuning.SITTING_SET])
 	var earned := Tuning.new()
 	earned.apply_args(PackedStringArray(["--profile=sitting-earned"]))
 	_check("earned sitting set (W1-78)", earned.sitting_earned() and not earned.sitting() and earned.option("heat") == "on" \
-		and earned.option("carry_core") == "on" and not sit.sitting_earned(),
+		and not sit.sitting_earned(),
 		"--profile=sitting-earned turns the sitting's loops on and opens nothing in advance")
 	var viking := Tuning.new()
 	var viking_applied := viking.apply_args(PackedStringArray(["--deck=viking"]))

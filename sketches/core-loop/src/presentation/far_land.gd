@@ -23,13 +23,14 @@ const LATE := {"rotation": Vector3(-4.0, 110.0, 0.0), "colour": Color("ff8f4e"),
 # and of what tint its haze is. haze_most: the brightest it gets before the sun.
 # home: where the middle of the place lies. sun: a sun of its own, where the place itself is already in shade.
 # Without land a park is closed all round, and only its openings show sky.
+# peak: where a peak stands straight ahead (looking to +z), and the first look, which keeps its sky clear of it.
 # beds: the rock is the country of src/core/rock_beds.gd. lake: height of the drowned valley's water on that land. sea: height of the cloud sea.
 const ROWS := {
 	"park_dam": {"land": "plateau", "sky": "dawn", "beds": true, "lake": 124.0},
 	"park_flume": {"land": "plateau", "sky": "morning", "turn": 1, "y": -92.0, "beds": true, "lake": 124.0},
 	"park_pit": {"land": "mine", "sky": "noon", "mined": true},
 	"park_sinkhole": {"sky": "afternoon"},
-	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00018, "haze": Color(1.05, 1.0, 0.94), "haze_most": 0.9, "signs": true},
+	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00018, "haze": Color(1.05, 1.0, 0.94), "haze_most": 0.9, "signs": true, "peak": {"ahead_from": Vector3(0, 52, 512), "clear_from": Vector3(0, 102, -704)}},
 	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -32.0, "y": 290.0, "air": 0.00022, "haze": Color(1.08, 1.02, 0.97), "towers": true},
 	"hole": {"land": "plateau", "sky": "golden", "y": -162.0, "beds": true, "lake": 124.0},
 	"camp": {"land": "plateau", "sky": "evening", "y": -150.0, "beds": true, "home": Vector3(3000.0, 0.0, 3000.0), "sun": LATE},
@@ -712,7 +713,9 @@ func show_slices(sides: Array) -> void:
 		var box := view.global_transform * view.mesh.get_aabb()
 		var seen := true
 		for side: Plane in sides:
-			seen = seen and not side.is_point_over(box.get_support(-side.normal))
+			if side.is_point_over(box.get_support(-side.normal)):
+				seen = false
+				break
 		view.visible = seen
 
 

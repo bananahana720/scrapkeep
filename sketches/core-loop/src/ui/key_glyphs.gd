@@ -1,6 +1,7 @@
 extends Control
 
 const AbilityState := preload("res://src/core/ability_state.gd")
+const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Bindings := preload("res://src/core/bindings.gd")
@@ -90,6 +91,9 @@ const SHOOT_TO := 70.0
 const SHOOT_CONE := 0.9
 const LOOK_PERIOD := 0.25
 const QUIET_LOOK_S := 0.033
+# With a crowd about, and with a horde.
+const CROWD_LOOK_S := 0.033
+const HORDE_LOOK_S := 0.064
 const READ_AS := {"interact": "mount", "go": "boost", "bite": "hook"}
 const ULTIMATE_WORD := "ULTIMATE"
 const MAX_PROMPTS := 1
@@ -1172,10 +1176,10 @@ func _physics_process(delta: float) -> void:
 		if phase in ULTIMATE_EXITS and profile.uses("ultimate") <= RETIRE_AFTER["ultimate"]:
 			shown.append(ULTIMATE_EXITS[phase])
 		return
-	var horde_on: bool = game.get("combat") != null and game.combat.spatial_hash.size() > 24
-	if horde_on:
+	var about: int = game.combat.spatial_hash.size() if game.get("combat") != null else 0
+	if about > CrowdPace.FROM:
 		_phys_accum += delta
-		if _phys_accum < 0.064:
+		if _phys_accum < (HORDE_LOOK_S if about > CrowdPace.HORDE_FROM else CROWD_LOOK_S):
 			return
 		delta = _phys_accum
 		_phys_accum = 0.0

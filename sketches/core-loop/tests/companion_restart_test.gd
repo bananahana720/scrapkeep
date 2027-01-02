@@ -102,7 +102,7 @@ func _run() -> void:
 	var again: Dictionary = _game.run.companion
 	_t.eq("the restarted run starts with the piece", again.get("owned", []), earned.get("owned", []))
 	# A second seat is earned in a run, so a new one begins with fewer; no free seat stays empty.
-	_t.eq("and every seat of the new run is taken", again.get("sockets", []).size(), mini(again.get("owned", []).size(), _game.run.companion_seats()))
+	_t.eq("and every seat of the new run is taken", again.get("sockets", []).size(), mini(again.get("owned", []).size(), Companion.SOCKETS))
 	var kept: Array = again.get("sockets", [])
 	_t.eq("each seat holds the piece it held before", kept, (earned.get("sockets", []) as Array).slice(0, kept.size()))
 	_game.queue_free()

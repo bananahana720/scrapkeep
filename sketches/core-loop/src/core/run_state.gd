@@ -70,7 +70,6 @@ var curses: Dictionary = {}
 var _parts_ref = null
 var companion_salvage: Dictionary = {}
 var consumable_state: Dictionary = {}
-var scrap_ingots: Dictionary = {}
 var loop_tally: Dictionary = {}
 var run_id := ""
 var parts: Array[String] = []
@@ -135,11 +134,6 @@ var run_tier := 0:
 		run_tier = value
 		ChallengeDials.set_rung(RunTier.run_dials(value))
 var event_core_grants := 0
-var carried_core := 0
-var brew := 0
-var brew_stage := 0
-var core_seat := ""
-var arrived_core := 0
 var cleared := false
 var pick_opened := false
 var landed := false
@@ -225,11 +219,6 @@ func begin(chosen_class: Resource) -> void:
 	scrap = 0
 	mass = 0.0
 	bonus_cores = 0
-	carried_core = 0
-	core_seat = ""
-	brew = 0
-	brew_stage = 0
-	arrived_core = 0
 	cleared = false
 	pick_opened = false
 	landed = false
@@ -274,7 +263,6 @@ func begin(chosen_class: Resource) -> void:
 	extra = {}
 	companion_salvage = {}
 	consumable_state = {}
-	scrap_ingots = {}
 	loop_tally = {}
 	if has_meta("w50_trade_contracts"):
 		remove_meta("w50_trade_contracts")
@@ -512,50 +500,6 @@ func add_event_core(at: Vector3) -> void:
 	var amount := floori(event_core_grants * multiplier) - before
 	for core in amount:
 		add_core("event", at)
-
-
-func can_stow_core() -> bool:
-	return carried_core == 0 and bonus_cores > arrived_core and not companion.is_empty()
-
-
-func stow_core() -> bool:
-	if not can_stow_core():
-		return false
-	bonus_cores -= 1
-	carried_core = 1
-	var out: Array = Companion.unseat(companion)
-	companion = out[0]
-	core_seat = out[1]
-	return true
-
-
-func stow_cost() -> String:
-	if carried_core > 0:
-		return ""
-	return String(Companion.unseat(companion)[1])
-
-
-func companion_seats() -> int:
-	return Companion.SOCKETS - carried_core
-
-
-func companion_whole() -> Dictionary:
-	return Companion.reseat(companion, core_seat)
-
-
-# As it is without a core on board; one that rides along takes its seat out of it.
-func fit_companion(sockets: Array) -> void:
-	companion["sockets"] = sockets.duplicate()
-	if carried_core > 0:
-		var out: Array = Companion.unseat(companion)
-		companion = out[0]
-		core_seat = out[1]
-
-
-func end_ride() -> void:
-	companion = companion_whole()
-	core_seat = ""
-	carried_core = 0
 
 
 func lose_core() -> bool:
@@ -1302,16 +1246,11 @@ func enter_stage(index: int) -> void:
 		for offer in trade_memory.seen:
 			if int(offer.stage) == stage and not trade_memory.decisions.has(str(stage)):
 				TradePockets.decide(trade_memory, offer, false)
-	if carried_core > 0:
-		arrived_core = carried_core
-		end_ride()
-	elif index != stage:
-		arrived_core = 0
 	stage = index
 	cleared = false
 	pick_opened = false
 	landed = false
-	bonus_cores = arrived_core
+	bonus_cores = 0
 	event_core_grants = 0
 	_stage_entered = true
 	_tier_closed = false
@@ -1338,15 +1277,10 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 		"heft_class": _heft_class,
 		"wear_accum": _wear_accum,
 		"bonus_cores": bonus_cores,
-		"carried_core": carried_core,
-		"core_seat": core_seat,
-		"brew": brew,
-		"brew_stage": brew_stage,
 		"parts": parts.duplicate(),
 		"panels": panels.duplicate(),
 		"consumables": consumables.duplicate(),
 		"consumable_slots": consumable_slots,
-		"scrap_ingots": Fabricators.ingots_to_doc(self),
 		"relics": relics.duplicate(),
 		"kills": kills,
 		"events_won": events_won.duplicate(),
@@ -1415,20 +1349,10 @@ func restore() -> void:
 	_restore_cogs(_snapshot)
 	mass = _snapshot["mass"]
 	bonus_cores = _snapshot["bonus_cores"]
-	if carried_core > int(_snapshot.get("carried_core", 0)):
-		end_ride()
-	carried_core = int(_snapshot.get("carried_core", 0))
-	core_seat = String(_snapshot.get("core_seat", ""))
-	brew = int(_snapshot.get("brew", 0))
-	brew_stage = int(_snapshot.get("brew_stage", 0))
 	parts.assign(_snapshot["parts"])
 	panels.assign(_snapshot.get("panels", []))
 	consumables.assign(_snapshot.get("consumables", []))
 	consumable_slots = clampi(int(_snapshot.get("consumable_slots", CONSUMABLE_SLOTS_DEFAULT)), CONSUMABLE_SLOTS_DEFAULT, CONSUMABLE_SLOTS_MAX)
-	if _snapshot.has("scrap_ingots"):
-		Fabricators.ingots_from_doc(self, _snapshot["scrap_ingots"])
-	else:
-		Fabricators.reset_ingots(self)
 	relics = (_snapshot.get("relics", {}) as Dictionary).duplicate()
 	kills = _snapshot["kills"]
 	sails_out = bool(_snapshot.get("sails_out", false))
@@ -1503,7 +1427,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "hunts_met": "strs", "hunts_hit": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool", "owed_picks": "dict", "ultimate_charge": "num"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "hunts_met": "strs", "hunts_hit": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool", "owed_picks": "dict", "ultimate_charge": "num"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
@@ -1586,11 +1510,6 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		doc["consumables"] = Array(consumables)
 	if consumable_slots > CONSUMABLE_SLOTS_DEFAULT:
 		doc["consumable_slots"] = consumable_slots
-	var ingot_doc: Dictionary = Fabricators.ingots_to_doc(self)
-	if int(ingot_doc.get("1", 0)) > 0 or int(ingot_doc.get("2", 0)) > 0 or int(ingot_doc.get("3", 0)) > 0:
-		doc["scrap_ingots"] = ingot_doc
-	if arrived_core > 0:
-		doc["arrived_core"] = arrived_core
 	if run_tier == 0:
 		doc.erase("run_tier")
 		doc.erase("event_core_grants")
@@ -1608,12 +1527,6 @@ func to_cleared_doc(tree, launch_velocity: Vector3) -> Dictionary:
 		doc["pick_opened"] = true
 	if landed:
 		doc["landed"] = true
-	if carried_core > 0:
-		doc["carried_core"] = carried_core
-		doc["core_seat"] = core_seat
-	if brew > 0:
-		doc["brew"] = brew
-		doc["brew_stage"] = brew_stage
 	return doc
 
 
@@ -1791,14 +1704,6 @@ static func validate_entrance_doc(doc) -> String:
 			return "unknown consumable: %s" % str(cons_id)
 	if doc.has("consumable_slots") and (int(doc["consumable_slots"]) < CONSUMABLE_SLOTS_DEFAULT or int(doc["consumable_slots"]) > CONSUMABLE_SLOTS_MAX):
 		return "consumable_slots %d is outside %d..%d" % [int(doc["consumable_slots"]), CONSUMABLE_SLOTS_DEFAULT, CONSUMABLE_SLOTS_MAX]
-	if doc.has("scrap_ingots"):
-		var ingots: Dictionary = doc["scrap_ingots"]
-		for k in ingots:
-			var ks := str(k)
-			if not ks in ["1", "2", "3"]:
-				return "invalid scrap_ingots tier: %s" % ks
-			if not _entrance_kind_ok(ingots[k], "int") or int(ingots[k]) < 0:
-				return "invalid scrap_ingots[%s]" % ks
 	for w in doc["retries_spent"]:
 		if not str(w).is_valid_int():
 			return "retries_spent key %s is not a world id" % str(w)
@@ -1838,11 +1743,7 @@ static func _entrance_range_error(doc: Dictionary) -> String:
 	for key in ["mass", "scrap", "kills", "retries", "bonus_cores", "class_rewarded", "tree_allowed", "run_time", "wear_accum"]:
 		if float(doc[key]) < 0.0:
 			return "%s %s is negative" % [key, doc[key]]
-	if doc.has("carried_core") and (int(doc["carried_core"]) < 0 or int(doc["carried_core"]) > 1):
-		return "carried_core %d is outside 0..1" % int(doc["carried_core"])
-	if doc.has("brew") and (int(doc["brew"]) < 0 or int(doc["brew"]) > 3):
-		return "brew %d is outside 0..3" % int(doc["brew"])
-	for key in ["pick_opened", "landed", "carried_core", "core_seat", "brew", "brew_stage"]:
+	for key in ["pick_opened", "landed"]:
 		if doc.has(key) and not bool(doc.get("cleared", false)):
 			return "%s belongs to a cleared stage" % key
 	if doc.has("cogs") and int(doc["cogs"]) < 0:
@@ -1877,10 +1778,6 @@ func from_entrance_doc(doc) -> bool:
 	panels.assign(doc.get("panels", []))
 	consumables.assign(doc.get("consumables", []))
 	consumable_slots = clampi(int(doc.get("consumable_slots", CONSUMABLE_SLOTS_DEFAULT)), CONSUMABLE_SLOTS_DEFAULT, CONSUMABLE_SLOTS_MAX)
-	if doc.has("scrap_ingots"):
-		Fabricators.ingots_from_doc(self, doc["scrap_ingots"])
-	else:
-		Fabricators.reset_ingots(self)
 	relics = (doc["relics"] as Dictionary).duplicate() if doc.has("relics") else {}
 	kills = int(doc["kills"])
 	events_won.assign(doc["events_won"])
@@ -1903,11 +1800,6 @@ func from_entrance_doc(doc) -> bool:
 		retries_spent[int(str(w))] = int(doc["retries_spent"][w])
 	_restore_cogs(doc)
 	companion = Companion.sanitize(doc["companion"])[0] if doc.has("companion") else {}
-	carried_core = int(doc.get("carried_core", 0))
-	core_seat = String(doc.get("core_seat", ""))
-	brew = int(doc.get("brew", 0))
-	brew_stage = int(doc.get("brew_stage", 0))
-	arrived_core = clampi(int(doc.get("arrived_core", 0)), 0, 1)
 	cleared = bool(doc.get("cleared", false))
 	pick_opened = bool(doc.get("pick_opened", false))
 	landed = bool(doc.get("landed", false))

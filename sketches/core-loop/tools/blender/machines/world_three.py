@@ -601,4 +601,152 @@ def gap_net():
     return m
 
 
-ALL = {f.__name__: f for f in (line_cutter, kite_drone, anchor_crew, gap_net)}
+def ballast_heavy():
+    """A tamper: a low iron barge on four rollers, loaded with ingots, and before them a gate with a slab of ballast in
+    it. It climbs the slab up the racks of its gate, far over its own head, and lets go. The slab falls back on the
+    machine's own nose and drives all of it into the ground. Then it lies slumped over the slab it cannot lift yet.
+
+    Numbers. Size: 3.2 m wide, 2.6 m deep, load to 1.45 m, gate 3.0 m, and 4.1 m when it is run out.
+      wind-up  1.1 s    slab 2.25 m up in five pulls, gate 1.05 m out behind it, claws down 0.24 m, nose up 4
+      strike   0.06 s   slab home, nose down 5; a free fall from there takes 0.42 s, so the gate shoots it down
+      slumped  1.4 s    nose down 8, gate hanging 7 forward
+      tug      0.9 s    it digs in its claws and rears back 14, slab down; the drum winds for 1.6 s
+    What it can never do: the slab runs in its racks and nowhere else."""
+    m = Machine("ballast_heavy")
+    b = m.part("BallastBarge", (0, 0.10, 0.45))
+    # The barge: a riveted pan with a fender round it.
+    b.box((2.92, 2.31, 0.34), (0, 0.05, 0.45), mat="painted", paint="petrol", ch=0.05)
+    b.box((3.16, 0.16, 0.20), (0, 1.20, 0.46), mat="timber", ch=0.03)
+    b.box((3.16, 0.16, 0.20), (0, -1.10, 0.46), mat="timber", ch=0.03)
+    for s in (-1, 1):
+        b.box((0.13, 2.18, 0.20), (s * 1.515, 0.05, 0.46), mat="timber", ch=0.03)
+        for y in (-1.10, 1.20):
+            b.box((0.24, 0.20, 0.26), (s * 1.48, y, 0.46), mat="cast", ch=0.03)
+    # The anvil the slab falls on, on four fat buffers.
+    b.box((2.36, 0.86, 0.10), (0, 0.79, 0.665), mat="steel", ch=0.02)
+    # Ingots behind it, in two stacks and crosswise, each stack under two straps.
+    for s in (-1, 1):
+        for k in range(3):
+            z = 0.62 + 0.27 * k + 0.13
+            if k % 2:
+                for y in (-0.87, -0.43, 0.01):
+                    b.box((0.98, 0.41, 0.25), (s * 0.98, y, z), mat="cast", ch=0.035)
+            else:
+                for x in (0.73, 1.23):
+                    b.box((0.47, 1.32, 0.25), (s * x, -0.43, z), mat="cast", ch=0.035)
+        for y in (-0.80, -0.06):
+            b.box((1.06, 0.09, 0.025), (s * 0.98, y, 1.438), mat="rust", ch=0.0)
+            for x in (0.455, 1.505):
+                b.box((0.025, 0.09, 0.84), (s * x, y, 1.03), mat="rust", ch=0.0)
+        b.box((0.06, 0.60, 0.52), (s * 1.495, -0.43, 1.02), mat="painted", paint="petrol", ch=0.0)
+        b.number((s * 1.53, -0.43, 1.02), (s, 0, 0), 0.42)
+    # The gate posts: a rack between two plates.
+    for s in (-1, 1):
+        b.box((0.24, 0.66, 0.78), (s * 1.40, 0.82, 1.00), mat="painted", paint="petrol", ch=0.04)
+        for y in (0.71, 0.93):
+            b.box((0.15, 0.06, 2.35), (s * 1.39, y, 1.80), mat="painted", paint="cream", ch=0.012)
+        b.box((0.10, 0.17, 2.30), (s * 1.42, 0.82, 1.78), mat="steel", ch=0.0)
+        for i in range(5):
+            b.box((0.19, 0.30, 0.07), (s * 1.39, 0.82, 1.48 + 0.36 * i), mat="cast", ch=0.0)
+        b.rod((s * 1.42, 0.50, 2.40), (s * 1.30, -0.55, 1.40), 0.05, 8, "steel")
+    b.lathe([(0, 0.085), (0.74, 0.085), (0.74, 0.135), (0.90, 0.135), (0.90, 0.07), (0.72, 0.06)], (0.98, -0.72, 1.44), None, 10, "rust")
+    m.socket("Exhaust", (0.98, -0.72, 2.36), "BallastBarge", (0, 0, 1))
+    for s in (-1, 1):
+        b.plate([(-0.98, 0.60), (-0.16, 0.60), (-0.34, 1.12), (-0.48, 1.24), (-0.66, 1.24), (-0.80, 1.12)], 0.07, Matrix(((0, 0, 1, s * 0.40), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))), "painted", "cream", 0.012, edge=0.03)
+    # The engine house between the stacks. An elite wears its crest on the roof.
+    b.box((0.84, 0.36, 1.02), (0, 0.04, 1.13), mat="painted", paint="petrol", ch=0.03)
+    b.box((0.92, 0.44, 0.07), (0, 0.04, 1.665), mat="painted", paint="cream", ch=0.015)
+    b.grease((0, -0.57, 1.06), 0.5)
+    for s in (-1, 1):
+        b.grease((s * 1.40, 0.82, 1.5), 0.4)
+
+    d = m.part("BallastDrum", (0, -0.57, 1.06), "BallastBarge")
+    d.rod((-0.48, -0.57, 1.06), (0.48, -0.57, 1.06), 0.06, 8, "steel")
+    wound = [(0, 0)]
+    for i in range(4):
+        wound += [(0.52 * i / 4, 0.24), (0.52 * (i + 0.5) / 4, 0.29)]
+    d.lathe(wound + [(0.52, 0.24), (0.52, 0)], (-0.26, -0.57, 1.06), (1, -0.57, 1.06), 14, "brass", smooth=70, wear=0.4)
+    for s in (-1, 1):
+        d.disc((s * 0.30, -0.57, 1.06), (1, 0, 0), 0.38, 0.05, 16, "cast")
+        for i in range(3):
+            g = math.tau * i / 3
+            d.box((0.03, 0.12, 0.12), (s * 0.335, -0.57 + 0.25 * math.cos(g), 1.06 + 0.25 * math.sin(g)), (math.degrees(g), 0, 0), "painted", "cream", ch=0.0)
+
+    for name, s, y in (("WheelFL", -1, 0.88), ("WheelFR", 1, 0.88), ("WheelBL", -1, -0.66), ("WheelBR", 1, -0.66)):
+        w = m.part(name, (s * 1.02, y, 0.32), "BallastBarge")
+        w.disc((s * 1.02, y, 0.32), (1, 0, 0), 0.32, 0.62, 14, "cast", ch=0.0)
+        for x in (0.70, 1.34):
+            w.disc((s * x, y, 0.32), (1, 0, 0), 0.22, 0.04, 10, "painted", "cream")
+        for i in range(4):
+            g = math.tau * i / 4
+            w.box((0.05, 0.09, 0.09), (s * 1.345, y + 0.15 * math.cos(g), 0.32 + 0.15 * math.sin(g)), mat="cast", ch=0.0)
+        m.roll(name, 0.32)
+
+    # Four claws on one frame: they come down before the slab goes up.
+    c = m.part("BallastClaws", (0, 0.10, 0.50), "BallastBarge")
+    for s in (-1, 1):
+        for y in (1.12, -0.92):
+            c.box((0.10, 0.26, 0.42), (s * 1.625, y, 0.52), mat="steel", ch=0.015)
+            for k in (-1, 0, 1):
+                tooth = [(k * 0.10 - 0.05, 0.34), (k * 0.10, 0.23), (k * 0.10 + 0.05, 0.34)]
+                c.plate(tooth, 0.14, Matrix(((0, 0, 1, s * 1.625), (1, 0, 0, y), (0, 1, 0, 0), (0, 0, 0, 1))), "steel", 0, 0.0, edge=0.03)
+            c.disc((s * 1.685, y, 0.60), (1, 0, 0), 0.07, 0.04, 8, "brass")
+
+    # The second length of the gate, with the head that stops the slab.
+    g2 = m.part("BallastGate", (0, 0.82, 0.90), "BallastBarge")
+    for s in (-1, 1):
+        g2.box((0.07, 0.11, 2.10), (s * 1.30, 0.82, 1.92), mat="steel", ch=0.0)
+    g2.box((3.02, 0.34, 0.24), (0, 0.82, 3.06), mat="painted", paint="petrol", ch=0.03)
+    g2.box((1.24, 0.04, 0.17), (0, 1.00, 3.06), mat="painted", paint="cream", ch=0.01)
+    for s in (-1, 1):
+        g2.disc((s * 1.05, 1.00, 3.06), (0, 1, 0), 0.10, 0.06, 8, "brass")
+        g2.box((0.30, 0.42, 0.34), (s * 1.40, 0.82, 3.06), mat="cast", ch=0.03)
+        g2.rod((s * 0.55, 0.82, 2.94), (s * 0.55, 0.82, 2.78), 0.10, 10, "rubber")
+
+    # The slab: cast iron with a cream face and eyes to lift it by. It fills the nose of the machine while it is down.
+    t = m.part("BallastSlab", (0, 0.82, 1.08), "BallastBarge")
+    t.box((2.34, 0.90, 0.66), (0, 0.80, 1.065), mat="cast", ch=0.07)
+    t.box((1.90, 0.06, 0.40), (0, 1.255, 1.065), mat="painted", paint="cream", ch=0.015)
+    t.number((0, 1.287, 1.065), (0, 1, 0), 0.36)
+    for s in (-1, 1):
+        t.box((0.16, 0.05, 0.34), (s * 0.66, 1.28, 1.065), (0, s * 30, 0), "cast", ch=0.0)
+        t.box((0.13, 0.96, 0.72), (s * 0.95, 0.80, 1.065), mat="steel", ch=0.02)
+        # A pinion on either side climbs the rack.
+        t.box((0.10, 0.34, 0.30), (s * 1.215, 0.82, 1.27), mat="cast", ch=0.02)
+        t.plate(_saw(8, 0.17, 0.12), 0.10, Matrix(((0, 0, 1, s * 1.27), (1, 0, 0, 1.03), (0, 1, 0, 1.30), (0, 0, 0, 1))), "brass", 0, 0.006, edge=0.01)
+        t.tube([(s * 0.45 - 0.12, 0.84, 1.38), (s * 0.45 - 0.10, 0.84, 1.53), (s * 0.45 + 0.10, 0.84, 1.53), (s * 0.45 + 0.12, 0.84, 1.38)], 0.04, 6, "steel", steps=2)
+
+    m.socket("Chest", (0, 1.41, 1.065), "BallastSlab", (0, 1, 0))
+    m.lamp("BallastBarge", (-0.72, 0.10, 2.02), (0, 1, -0.08), 1.5, (-0.80, -0.05, 1.40))
+
+    m.breaks = [["Part_Barge", "BallastBarge", 2.6], ["Part_Slab", "BallastSlab", 2.0], ["Part_Gate", "BallastGate", 0.8], ["Part_Drum", "BallastDrum", 0.6], ["Part_WheelFL", "WheelFL", 0.5],
+                ["Part_WheelFR", "WheelFR", 0.5]]
+    m.rolling, m.tools = ["Part_Drum", "Part_WheelFL", "Part_WheelFR"], ["Part_Slab"]
+
+    def stand(name, slab=0.0, gate=0.0, claws=0.0, barge=((0, 0, 0), (0, 0, 0)), drum=0, lean=0):
+        m.pose(name, BallastBarge=barge, BallastSlab=((0, 0, slab), (0, 0, 0)), BallastGate=((0, 0, gate), (lean, 0, 0)), BallastClaws=((0, 0, claws), (0, 0, 0)), BallastDrum=((0, 0, 0), (drum, 0, 0)))
+
+    stand("rest")
+    stand("notice", 0.16, 0.05, -0.05, drum=30)
+    stand("windup", 2.25, 1.05, -0.24, ((0, -0.05, 0.02), (4, 0, 0)), 170)
+    stand("strike", 0.0, 0.0, -0.24, ((0, 0.06, -0.04), (-5, 0, 0)))
+    stand("spent", 0.0, 0.10, -0.10, ((0, 0.06, -0.05), (-8, 3, 0)), lean=-3)
+    # The tug: it digs in and leans on its line.
+    stand("clench", 0.0, 0.0, -0.24, ((0, -0.10, 0.12), (10, 0, 0)), -120)
+    stand("fling", 0.0, 0.0, -0.24, ((0, -0.22, 0.17), (14, 0, 0)), 150)
+    stand("work", 0.35, 0.10, drum=60)
+    stand("off", 0.0, 0.0, 0.0, ((0, 0, 0), (-3, 5, 0)), lean=-5)
+    stand("crouch", 0.05, barge=((0.05, 0, 0), (0, 4, 0)))
+    stand("stumble", 0.22, 0.10, barge=((0, 0, 0), (-4, -7, 5)))
+    stand("wave", 0.5, 0.2, barge=((0, 0, 0), (0, 0, 5)))
+    stand("brace", 0.0, 0.0, -0.20, ((0, -0.06, 0), (3, 0, 0)))
+    stand("gather", 0.7, 0.3, -0.20)
+    stand("hang", 0.30, 0.15, barge=((0, 0, 0), (0, 0, -6)))
+    stand("lean", 0.05, barge=((0.10, 0, 0), (0, 8, 0)))
+    stand("hop", 0.28, 0.1, barge=((0, 0, 0.12), (3, 3, 0)))
+    stand("open", 0.15, 0.1, barge=((-0.04, 0, 0), (-3, -6, 5)))
+    stand("dragged")
+    return m
+
+
+ALL = {f.__name__: f for f in (line_cutter, kite_drone, anchor_crew, gap_net, ballast_heavy)}

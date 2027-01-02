@@ -84,6 +84,7 @@ class DuelDriver extends BotDriver:
 	func _init(game_ref, policy_name: String, seed_number: int) -> void:
 		super(game_ref, policy_name, seed_number)
 		chain_hand_enabled = false
+		slam_hand_enabled = false
 
 	func _threats() -> Array:
 		var out: Array = []

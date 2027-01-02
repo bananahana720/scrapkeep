@@ -12,10 +12,12 @@ const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew", "gap_net"]
+const SHADOW := "_shadow.res"
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew", "gap_net", "ballast_heavy"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -51,6 +53,8 @@ const MOVES := Vector2(0.01, 0.02)
 const IN_ONE := ["prop_crew"]
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
+# These lie there for as long as their fight says so.
+const SLUMPS := ["ballast_heavy"]
 const NOTICE_HOLD := 0.7
 # A wind-up goes up a ratchet: each tooth is a quick pull and a short stop.
 const TEETH := 5.0
@@ -84,6 +88,7 @@ const WAITS := {
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
 	"tail_loader": {"puffs": true, "parts": {"ClawL": [Vector3.RIGHT, 7.0, 2.6], "ClawR": [Vector3.RIGHT, -7.0, 2.6], "Spout": [Vector3.UP, 5.0, 3.9]}},
 	"anchor_crew": {"puffs": true, "parts": {"AnchorMast": [Vector3(0.9285, 0.0, -0.3714), 1.5, 5.6]}},
+	"ballast_heavy": {"puffs": true, "parts": {"BallastGate": [Vector3.UP, 2.4, 3.4]}},
 	"gap_net": {"puffs": true, "parts": {"NetArmL": [Vector3.UP, 3.0, 4.6], "NetArmR": [Vector3.UP, -3.0, 4.6]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
 	"drill_crew": {"puffs": true, "parts": {"DrillBit": [Vector3.UP, 2.5, 4.8]}},
@@ -183,6 +188,8 @@ const OUTLINE_WAYS := 32
 const OUTLINE_GRID := 0.08
 const UPRIGHT := 0.99999
 const BOWLED_OVER := 0.94
+# So little its own walk rocks it. Then the slope it stands on is ground enough, and nobody searches for more.
+const WALKS := 0.994
 # So far down it looks for the ground while it is tipped over.
 const GROUND_SEEK_M := 12.0
 # It feels the ground at four spots this far out, from this far over its middle. One ray would take the side of a stone
@@ -250,6 +257,10 @@ var _wheels := PackedFloat32Array()
 var _slides: Dictionary[int, Vector3] = {}
 var _strike_age := -1.0
 var _notice_left := 0.0
+# Time that has passed since it was last drawn anew.
+var _owed := 0.0
+# How many steps its last pose could have lasted.
+var _lasts := 1
 var _was_working := false
 var _answer := ""
 # The pose the wind-up starts climbing from.
@@ -376,9 +387,10 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	var scene := (row.scene as PackedScene).instantiate()
 	body.skeleton = scene.find_child("Skeleton3D", true, false)
 	body._seat = body.skeleton.position
-	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
+	var own_skin := scene.find_child("Machine*", true, false) as MeshInstance3D
+	body.skin = own_skin
 	body.add_child(scene)
-	_dress(body.skin)
+	_dress(own_skin)
 	body._wear_number(_crew_number(kind_name, parent))
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
@@ -386,6 +398,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body._give_bone = body.skeleton.find_bone(String(GIVES_WAY.get(kind_name, "")))
 	body._add_sockets()
 	parent.add_child(body)
+	MachineShadow.stand_in(own_skin, row.shadow)
 	body.settle()
 	return body
 
@@ -442,6 +455,7 @@ static func stock(kind_name: String) -> Dictionary:
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
+	row["shadow"] = load(DIR + kind_name + SHADOW)
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
 	if parts_file != null:
@@ -943,6 +957,11 @@ func _drawn_as(pose_name: String) -> Array:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(enemy):
 		return
+	_owed += delta
+	if _may_wait():
+		return
+	delta = _owed
+	_owed = 0.0
 	_clock += delta
 	_tick = delta
 	_stand_on_ground(delta)
@@ -993,6 +1012,18 @@ func _physics_process(delta: float) -> void:
 	_write()
 	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift(delta)
 	_hold_still(delta)
+
+
+# In a crowd one that only stands or drives, some way from the ball, is drawn anew every other step or so. The first
+# step back on its feet is always drawn: there it meets the ground.
+func _may_wait() -> bool:
+	var before := _lasts
+	_lasts = 1
+	if _pose != REST or _answer != "" or _held_age >= 0.0 or _strain > 0.0 or _lift > 0.0:
+		return false
+	_lasts = enemy.call(&"pose_ticks")
+	var every := mini(_lasts, before)
+	return every > 1 and (get_parent() as Node3D).basis.y.y > WALKS and (Engine.get_physics_frames() + number) % every != 0
 
 
 # What hangs from it goes round with the warning. While its chain is out it points along the mast. Otherwise it falls
@@ -1239,7 +1270,7 @@ func _choose(delta: float) -> String:
 			return "strike"
 		if _pose == "strike":
 			_strike_age = STRIKE_HOLD
-		if _strike_age < STRIKE_HOLD + SPENT_HOLD:
+		if _strike_age < STRIKE_HOLD + SPENT_HOLD or (kind in SLUMPS and enemy.call(&"strike_held")):
 			return "spent"
 		_strike_age = -1.0
 	if _answer != "":
@@ -1530,9 +1561,10 @@ func _rock_lift(delta: float) -> float:
 	# What it holds under the ground while it stands upright, a shovel that digs, is no reason to lift it. Bowled over it
 	# holds nothing there.
 	var digs := smoothstep(BOWLED_OVER, UPRIGHT, pivot.basis.y.y)
-	var stands: bool = enemy.is_on_floor()
+	# A machine in the crowd's ranks stands without having swept the floor.
+	var stands: bool = enemy.call(&"on_its_feet")
 	var goal := stands_on
-	if not (upright and stands):
+	if not (stands and pivot.basis.y.y > WALKS):
 		goal = _ground_below(stands_on if stands else Vector3(_rolls_on.x, -GROUND_SEEK_M / enemy.scale.y, _rolls_on.z))
 		if stands:
 			goal = goal.lerp(stands_on, digs)

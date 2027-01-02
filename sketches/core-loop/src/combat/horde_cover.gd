@@ -4,7 +4,7 @@ const HULL_GROUP := &"view_hull"
 const Palette := preload("res://src/core/palette.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
-const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
@@ -254,7 +254,7 @@ func _paint(part: GeometryInstance3D) -> bool:
 
 
 static func _takes_coat(source: Material) -> bool:
-	return source is BaseMaterial3D or (source is ShaderMaterial and source.shader == Weathered)
+	return source is BaseMaterial3D or (source is ShaderMaterial and BodyPixels.is_weathered(source.shader))
 
 
 static func _new_coat() -> ShaderMaterial:

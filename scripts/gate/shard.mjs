@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 
 import {
   LEDGER_FILE,
@@ -570,7 +571,11 @@ export function importOutcome(exit, output) {
   });
 }
 
-function runToFile(command, args, file, env, timeoutMs) {
+const TELLS_A_RED =
+  /^(?:FAIL \S+ (?:res:|import)|NO VERDICT \S+ res:|RED IN A SHARED START, |  >> )/;
+
+// quirk: the receipt comes after the last test, hours later. A run that is stopped before has told its reds only here.
+export function runToFile(command, args, file, env, timeoutMs) {
   return new Promise((resolve) => {
     const started = Date.now();
     const chunksOut = [];
@@ -578,6 +583,9 @@ function runToFile(command, args, file, env, timeoutMs) {
     const timer = timeoutMs ? setTimeout(() => child.kill("SIGKILL"), timeoutMs) : null;
     child.stdout.on("data", (data) => chunksOut.push(data));
     child.stderr.on("data", (data) => chunksOut.push(data));
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      if (TELLS_A_RED.test(line)) console.log(`${path.basename(file, ".log")}: ${line}`);
+    });
     child.on("close", (status, signal) => {
       if (timer) clearTimeout(timer);
       writeFileSync(file, Buffer.concat(chunksOut));

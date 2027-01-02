@@ -8,6 +8,7 @@ const Relics := preload("res://src/build/relics.gd")
 const RelicShapes := preload("res://src/build/relic_shapes.gd")
 const PartShapes := preload("res://src/build/part_shapes.gd")
 const Parts := preload("res://src/build/parts.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 const Util := preload("res://tools/alpha_gate/probe_util.gd")
 
@@ -21,6 +22,7 @@ const Util := preload("res://tools/alpha_gate/probe_util.gd")
 # "through" rolls through a piece the purse could pay for without touching a key: nothing is bought. In the other cases with a
 # price the use key goes down once under the hook, "early" 6 m before it, where the piece is not hit at all.
 # Also: price on the tag is the price paid, the second buy costs 1.6 times as much, too poor changes nothing,
+# the second pocket hangs in every other park until it is bought, and a run that is closed and opened keeps both sides of that,
 # rolling past or through costs nothing, a whole ball finds a charge cell where a hurt one finds the repair, a buy hands in ledger leaves,
 # the unlocks and orders that spoke of the old shelves act on the racks, a full place on the hook swaps, a free one beside it takes nothing away, a gift is free, waits for the use key like the rest and
 # shuts the other two, and a ball that only rolls through it leaves it hanging.
@@ -343,6 +345,7 @@ func _judge_tags() -> void:
 	_report("two rarer pieces of one kind are one shape from the road", _racks.alike("tread_plating", "boost_coil") and not _racks.alike("tread_plating", "ram_plow"), "")
 	run.hp = run.max_hp
 	var cells := 0
+	var pockets := [0, 0]
 	var twice: Array = []
 	var bare := 0
 	for seed_step in 60:
@@ -353,6 +356,7 @@ func _judge_tags() -> void:
 		pairs += 1
 		var pieces := shown.map(func(hook) -> String: return hook.row["id"])
 		cells += int(pieces[2].begins_with("cell_"))
+		pockets[0] += int(shown[2].row["kind"] == HookRacks.POCKET)
 		var looks := {}
 		for hook in shown:
 			looks[_look(hook.part)] = true
@@ -364,8 +368,10 @@ func _judge_tags() -> void:
 		if others.slice(0, 2).any(func(id: String) -> bool: return id in pieces):
 			twice.append([pieces, others])
 		bare += int(others.has(""))
+		pockets[1] += int(second[2].row["kind"] == HookRacks.POCKET)
 	_report("a second rack in the park sells other parts, and its third hook is not empty either", twice.is_empty() and bare == 0, "%d of 60 share a part, %d bare: %s" % [twice.size(), bare, str(twice.slice(0, 2))])
-	_report("two parts of one shape never hang side by side", stocks.size() > 30 and cells == 60 and twins.is_empty(), "%d racks, %d different, %d with a cell, alike: %s" % [pairs, stocks.size(), cells, str(twins)])
+	_report("only one rack in a park sells the pocket", pockets == [30, 0], str(pockets))
+	_report("two parts of one shape never hang side by side", stocks.size() > 30 and cells + pockets[0] == 60 and twins.is_empty(), "%d racks, %d different, %d with a cell, %d with the pocket, alike: %s" % [pairs, stocks.size(), cells, pockets[0], str(twins)])
 	_game.run.run_seed_override = null
 	_report("nothing worse hangs for a full place", not hung.is_empty() and hung.all(func(row: Array) -> bool: return row[1]), "%d swaps in 60 racks: %s" % [hung.size(), str(hung.slice(0, 4))])
 
@@ -472,6 +478,7 @@ func _judge_trade() -> void:
 	run.start_pick["taken"] = "cogs"
 	run.cogs = 100000
 	run.hp = run.max_hp
+	_judge_pocket(at, far)
 	_racks.clear()
 	var rack = _racks.hang_shop(at, Vector3.BACK, 1)
 	var last = rack.hooks[2]
@@ -521,6 +528,45 @@ func _judge_trade() -> void:
 	_report("Single Docket hangs the pinned maker", maker != "" and made == [maker, maker], "%s of %s" % [made, maker])
 	run.extra.erase("overrides")
 	_report("no dear piece before the last boss", RingRows.dear_price(6) == 0 and RingRows.part_price(1, 1, 1) == 480, "stage 6 %d, second buy %d" % [RingRows.dear_price(6), RingRows.part_price(1, 1, 1)])
+
+
+func _judge_pocket(at: Vector3, far: Vector3) -> void:
+	var run: RunState = _game.run
+	var stand: HookRacks = _racks
+	var others := 0
+	run.hp = run.max_hp
+	for stage: int in [1, 3, 5]:
+		others += int(stand.hang_shop(at, Vector3.BACK, stage).hooks[2].row["kind"] == HookRacks.POCKET)
+	var shop: HookRacks.Rack = stand.hang_shop(at, Vector3.BACK, 2)
+	var last: HookRacks.Hook = shop.hooks[2]
+	stand.step(far, Vector3.ZERO, 0.0)
+	_report("a whole ball finds the second pocket in every other park", others == 0 and last.row["kind"] == HookRacks.POCKET and last.open, "%d in between, then %s" % [others, last.row["kind"]])
+	run.hp = run.max_hp * 0.4
+	stand.step(far, Vector3.ZERO, 0.0)
+	var hurt: String = last.row["kind"]
+	run.hp = run.max_hp
+	stand.step(far, Vector3.ZERO, 0.0)
+	_report("a hurt ball finds the repair there first", hurt == HookRacks.REPAIR and last.row["kind"] == HookRacks.POCKET, "%s, then %s" % [hurt, last.row["kind"]])
+	stand.lay_out(OneSpot.new(at), 2)
+	var _hung := stand.hang_shop(at, Vector3.BACK, 2)
+	var left: Variant = JSON.parse_string(JSON.stringify(stand.as_it_stands()))
+	stand.lay_out(OneSpot.new(at), 2)
+	stand.stand_as_left(left)
+	_report("the pocket still hangs when the run goes on", stand.racks.size() == 1 and stand.racks[0].hooks[2].row["kind"] == HookRacks.POCKET, "%d racks" % stand.racks.size())
+	stand.lay_out(null, 1)
+	shop = stand.hang_shop(at, Vector3.BACK, 2)
+	last = shop.hooks[2]
+	stand.step(far, Vector3.ZERO, 0.0)
+	var price: int = shop.price(last.row)
+	var purse: int = run.cogs
+	var slots: int = run.consumable_capacity()
+	Util.ram_hook(_game, last)
+	_report("a buy gives the second pocket for its price", slots == 1 and run.consumable_capacity() == 2 and purse - run.cogs == price and price > 0, "%d to %d pockets for %d of %d" % [slots, run.consumable_capacity(), purse - run.cogs, price])
+	stand.step(far, Vector3.ZERO, 0.0)
+	var again: HookRacks.Rack = stand.hang_shop(at, Vector3.BACK, 4)
+	_report("no rack sells it a second time", again.hooks[2].row["kind"] != HookRacks.POCKET and not last.open, String(again.hooks[2].row["kind"]))
+	stand.lay_out(null, 1)
+	run.consumable_slots = 1
 
 
 func _judge() -> void:

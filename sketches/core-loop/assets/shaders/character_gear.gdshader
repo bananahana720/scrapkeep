@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 128;
 
 uniform sampler2D gear_colour : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D gear_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;

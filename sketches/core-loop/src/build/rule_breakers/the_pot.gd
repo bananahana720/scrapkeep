@@ -3,6 +3,8 @@ extends "res://src/build/rule_breakers/effect.gd"
 # Scrap from beaten machines clumps into one boulder that grows, and the ball rams it through the crowd like a second
 # wrecking ball. What the boulder beats pays double into it. Five hoops hold it: each hard ram breaks one, and after
 # the fifth it bursts on the next thing it hits. Slam beside it to burst it yourself; a full one then pays half as much again.
+# With Wrong Way Down it is squash: rammed at a wall it makes that wall the ground and flies back, to be met and sent again. A rally
+# played out to its last hoop pays half as much again too, however full it is.
 # It has no body, so it never slows the ball and never hurts the player. Left alone it pays what it holds.
 
 const ParkGiven := preload("res://src/core/park_given.gd")
@@ -17,12 +19,16 @@ const CHUNKS := 54
 const BALL_M := 1.0
 # Falling this fast it strikes what is under it, however slowly it rolls.
 const DROPS_AT := 14.0
-# While it stands between the eye and the ball only its hoops are drawn. So much further off it goes solid again.
+# While it stands between the eye and the ball only one hoop of it is drawn: five so near would be a cage. So much further off it goes solid again.
 const CLEAR_M := 0.3
 const CLEAR_MORE_M := 0.3
 # Room kept free right around the eye, where even a small plate fills the picture.
 const EYE_M := 2.0
 const LOOSE_S := 0.4
+# A loose one nearer to the eye than this is not drawn: it would ring the whole picture.
+const LOOSE_OFF_EYE := 6.0
+# It comes back from the wall in a low arc.
+const BACK_LIFT := 5.0
 # What a burst pays comes out over a few steps, so no single one has to make it all.
 const PIECES_A_STEP := 16
 
@@ -35,6 +41,11 @@ var _again := 0.0
 var _hits := 0
 var _struck := {}
 var _own_blow := false
+# Sent off by a ram and not banked yet: only then does a wall give it back.
+var _sent := false
+# In a game against a wall the last hoop goes off on that wall.
+var _rally := false
+var _smashing := false
 var _last_ground := Vector3.ZERO
 var _rock: Node3D
 var _band: MeshInstance3D
@@ -115,6 +126,9 @@ func _empty() -> void:
 	_loose_left = 0.0
 	speed = Vector3.ZERO
 	visible = false
+	_sent = false
+	_rally = false
+	_smashing = false
 	_struck.clear()
 
 
@@ -157,7 +171,7 @@ func _pay_at_once() -> void:
 	forget()
 
 
-# True while it stands between the eye and the ball and is drawn as hoops only.
+# True while it stands between the eye and the ball and is drawn as one hoop only.
 func seen_through() -> bool:
 	return _clear
 
@@ -173,9 +187,16 @@ func full() -> bool:
 # Another item throws it about. That breaks no hoop.
 func fling(to: Vector3) -> void:
 	speed = Vector3(to.x, maxf(to.y, speed.y) if to.y >= 0.0 else to.y, to.z)
+	_smashing = false
 	_idle = 0.0
 	_struck.clear()
 	_hits = 0
+
+
+# Driven into the ground from up there it goes off where it lands.
+func smash(to: Vector3) -> void:
+	fling(to)
+	_smashing = true
 
 
 # Called for each beaten machine: (where, its scrap) -> how much of it goes into the boulder.
@@ -227,13 +248,21 @@ func _physics_process(delta: float) -> void:
 	if worth <= 0:
 		return
 	_look()
-	if hoops <= 0 and (banked or struck or flat(speed).length() < p("bowl_speed")):
-		burst(1.0)
+	if _smashing and speed.y >= 0.0:
+		burst(p("full_bonus") if full() else 1.0)
+		return
+	if hoops <= 0 and (banked or struck and not _in_game() or flat(speed).length() < p("bowl_speed")):
+		burst(p("full_bonus") if banked and _in_game() else 1.0)
 	elif _idle >= p("idle_seconds"):
 		_pay(worth)
 	elif global_position.y < _last_ground.y - LOST_M:
 		global_position = _last_ground
 		_pay(worth)
+
+
+func _in_game() -> bool:
+	var wall := rules.item("wrong_way_down")
+	return _rally and wall != null and int(wall.call("volleys")) > 0
 
 
 # The ball gives it a punt and rolls on as if nothing had been there.
@@ -252,11 +281,16 @@ func _ram() -> void:
 			speed = on * (fast + NUDGE_OVER) + Vector3.UP * speed.y
 		return
 	_again = p("ram_gap")
+	_smashing = false
 	_idle = 0.0
 	_hits = 0
 	_struck.clear()
 	hoops -= 1
 	_snap(hoops)
+	_sent = true
+	var rod := rules.item("ramrod")
+	if rod != null:
+		rod.call("load_round", fast)
 	speed = (on + way * 0.35).normalized() * minf(p("most_speed"), fast * p("ram_gain")) + Vector3.UP * p("ram_lift")
 	sound("slam_boom", 0.0, 1.5 - 0.8 * _radius / p("full_radius"))
 	sound("shatter", -6.0, 0.8 + 0.12 * (int(p("hoops")) - hoops))
@@ -299,10 +333,15 @@ func _roll(delta: float) -> bool:
 				_struck.clear()
 				banked = true
 				sound("chain_crash", -2.0, 0.6)
+				var wall := rules.item("wrong_way_down")
+				_rally = wall != null and bool(wall.call("meet_boulder", struck_wall["position"], n, next.length(), _sent))
+				_sent = false
+				if _rally:
+					speed.y = maxf(speed.y, BACK_LIFT)
 	var floor_y := _floor(to)
 	if to.y < floor_y + _radius:
 		to.y = floor_y + _radius
-		speed.y = maxf(0.0, -speed.y * 0.25) if speed.y < -6.0 else 0.0
+		speed.y = -speed.y * 0.25 if speed.y < -6.0 else maxf(0.0, speed.y)
 		_last_ground = to
 	global_position = to
 	if next.length() > 0.1:
@@ -347,7 +386,8 @@ func _snap(which: int) -> void:
 
 func _whip(delta: float) -> void:
 	_loose_left = maxf(0.0, _loose_left - delta)
-	_flying.visible = _loose_left > 0.0
+	var lens := get_viewport().get_camera_3d()
+	_flying.visible = _loose_left > 0.0 and (lens == null or lens.global_position.distance_to(_loose.origin) > _radius + LOOSE_OFF_EYE)
 	if _flying.visible:
 		var gone := 1.0 - _loose_left / LOOSE_S
 		_flying.global_transform = Transform3D(_loose.basis.rotated(_loose_spin, gone * 4.0) * (1.0 + 0.9 * sqrt(gone)), _loose.origin + Vector3.UP * (5.0 * gone - 4.0 * gone * gone))
@@ -358,7 +398,7 @@ func _look() -> void:
 	var left := clampf(1.0 - _idle / p("idle_seconds"), 0.0, 1.0)
 	_hoop_root.basis = _rock.basis
 	for i in _hoop_views.size():
-		_hoop_views[i].visible = i < hoops
+		_hoop_views[i].visible = i < (mini(hoops, 1) if _clear else hoops)
 	_hoop_mat.emission_enabled = full()
 	_hoop_mat.emission = Palette.LEDGER_CREAM
 	_hoop_mat.emission_energy_multiplier = 0.5

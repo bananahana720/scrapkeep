@@ -11,6 +11,7 @@ Exit 0: green. 1: red, running, or never started. 2: no answer, from GitHub or f
 
 const REPO = "bananahana720/scrapkeep";
 const GATE = "CI gate";
+const CARRIED = /^CI gate for a part of batch (\d+)/;
 export const FULL_RUNS = "Play stopped tests to their end";
 const FINE = new Set(["success", "skipped", "neutral"]);
 
@@ -38,15 +39,18 @@ export function judgeRuns(runs) {
   if (open.length || looked.some((run) => run.status !== "completed"))
     return { state: "running", names: open };
   const gate = pull?.jobs.find((job) => job.name === GATE);
+  const batch = pull?.jobs.map((job) => CARRIED.exec(job.name)?.[1]).find(Boolean);
+  if (batch) return { state: "carried", names: [], batch };
   return { state: gate?.conclusion === "success" ? "green" : "missing", names: [] };
 }
 
-export function saySha(sha, { state, names, isOpen }) {
+export function saySha(sha, { state, names, isOpen, batch }) {
   const list = names.length ? ` (${[...new Set(names)].slice(0, 6).join(", ")})` : "";
   const words = {
     green: "the gate is green",
     red: `GitHub's tests are RED${list}`,
     running: `GitHub's tests are NOT DONE${list}`,
+    carried: `its own run played no test, because batch #${batch} carries it: ask for the batch`,
     missing:
       "no pull request ran the game tests on it: a draft or a conflict with the trunk starts none",
   };

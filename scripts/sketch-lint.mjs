@@ -41,6 +41,7 @@ import { COLOUR_KEEPS_RULES, lintColourKeeps } from "./colour-keeps.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
 import { lintBallHarm } from "./ball-harm.mjs";
+import { lintPictureLayers } from "./picture-layers.mjs";
 import { lintPlaceBus } from "./place-bus.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
 import { lintGrain, lintLensOrder } from "./near-lens-paint.mjs";
@@ -1441,6 +1442,106 @@ export function lintL13(file, rel, text) {
         "raw DisplayServer.get_name() read; call AppShell.headless() (src/core/app_shell.gd) instead",
       ),
     );
+}
+
+const CROWD_BASE = "src/combat/enemy.gd";
+const STEP_READ = String.raw`(?:[\w.]+\.)?get_physics_process_delta_time\(\)`;
+const ENGINE_STEPS = new Set(["_notification", "_physics_process"]);
+
+function crowdScripts(files) {
+  const byRel = new Map(files.map((file) => [file.rel, file]));
+  const reaches = (rel, seen) => {
+    if (rel === CROWD_BASE) return true;
+    const base = byRel.get(rel)?.text.match(/^extends\s+"res:\/\/([^"]+\.gd)"/m)?.[1];
+    return Boolean(base) && !seen.has(base) && reaches(base, seen.add(rel));
+  };
+  return files.filter((file) => file.rel.startsWith("src/combat/") && reaches(file.rel, new Set()));
+}
+
+function functionBodies(text) {
+  const bodies = new Map();
+  let body = null;
+  text.split("\n").forEach((raw, index) => {
+    const code = stripGdLineComment(raw).trimEnd();
+    const name = code.match(/^(?:static\s+)?func\s+(\w+)/)?.[1];
+    if (name) bodies.set(name, (body = []));
+    else if (/^\S/.test(code)) body = null;
+    else if (body && code) body.push({ code, number: index + 1 });
+  });
+  return bodies;
+}
+
+function drawingFunctions(bodies) {
+  const drawing = new Set([...bodies.keys()].filter((name) => name.startsWith("_pose")));
+  const callers = (name) => {
+    const use = new RegExp(String.raw`(?:(?<![\w.])|\bself\.)${name}\b`);
+    return [...bodies.keys()].filter(
+      (other) => other !== name && bodies.get(other).some((line) => use.test(line.code)),
+    );
+  };
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const name of bodies.keys()) {
+      if (drawing.has(name)) continue;
+      const from = callers(name);
+      if (from.length && from.every((other) => drawing.has(other))) {
+        drawing.add(name);
+        grew = true;
+      }
+    }
+  }
+  return drawing;
+}
+
+function countsByStep(code, locals) {
+  if (!/[+-]/.test(code)) return false;
+  const span = `(?:${[STEP_READ, ...[...locals].map((name) => String.raw`(?<![\w.])${name}\b`)].join("|")})`;
+  // quirk: Divided by the step, a push becomes the force of one step.
+  const line = code.replace(
+    new RegExp(String.raw`/\s*(?:maxf\(\s*)?${span}(?:\s*,[^()]*\))?`, "g"),
+    "/ 1",
+  );
+  const added = line.match(/(?<![\w.])[\w.]+\s*[+-]=(.*)$/);
+  if (added) return new RegExp(span).test(added[1]);
+  const set = line.match(/^\s*([\w.]+)\s*=(?!=)(.*)$/);
+  if (!set) return false;
+  const own = String.raw`(?<![\w.])${set[1].replaceAll(".", "\\.")}\b`;
+  const times = String.raw`(?:[\w.]+\s*\*\s*)?`;
+  return new RegExp(
+    String.raw`${own}\s*[+-]\s*${times}${span}|${span}(?:\s*\*\s*[\w.]+)?\s*\+\s*${own}`,
+  ).test(set[2]);
+}
+
+// quirk: A machine in a crowd decides only every few steps and gets the whole span as `delta`. A clock counted by
+// quirk: get_physics_process_delta_time() on that path takes the whole span for one step, and runs that much too slowly.
+export function lintL82(files) {
+  const local = new RegExp(
+    String.raw`^\s*(?:var\s+)?(\w+)\s*(?::\s*float\s*)?:?=\s*(?:(?:maxf|minf)\(\s*)?${STEP_READ}(?:\s*,.*\))?\s*$`,
+  );
+  return crowdScripts(files).flatMap((file) => {
+    if (!file.text.includes("get_physics_process_delta_time")) return [];
+    const bodies = functionBodies(file.text);
+    const drawing = drawingFunctions(bodies);
+    const found = [];
+    for (const [name, body] of bodies) {
+      if (drawing.has(name) || ENGINE_STEPS.has(name)) continue;
+      const locals = new Set();
+      for (const { code, number } of body) {
+        const read = code.match(local);
+        if (read) locals.add(read[1]);
+        else if (countsByStep(code, locals))
+          found.push(
+            finding(
+              "L82",
+              file.path,
+              number,
+              `${name}() counts time by one physics step, but in a crowd one decision spans many; count the delta the decision was given`,
+            ),
+          );
+      }
+    }
+    return found;
+  });
 }
 
 export const L14_STATIC_VAR_BASELINE = new Set([
@@ -3826,6 +3927,7 @@ function lintPromises(directory, relative) {
     findings.push(...lintL72(file.path, file.rel, file.text));
   }
   findings.push(...lintL15SrcBaseline(seenSrcRels, relative));
+  findings.push(...lintL82(srcFiles));
   const metaState = collectMetaSymmetryState({ srcFiles, toolFiles });
   const prodDeadState = collectProdDeadState({ srcFiles, toolFiles, sceneFiles });
   const sums = {
@@ -3883,6 +3985,7 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
     ...lintColourKeeps(godotFiles, read),
     ...lintOldLook(godotFiles, read),
     ...lintPlaceBus(godotFiles, read),
+    ...lintPictureLayers(godotFiles, read, maskGdStringsAndComments),
     ...lintBallHarm(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
     ...lintLayeredTextures({

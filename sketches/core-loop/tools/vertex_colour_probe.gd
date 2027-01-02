@@ -27,7 +27,7 @@ const MARK_TICKS := 4
 const MAT_LINE := ["", "vertex_color_use_as_albedo = true"]
 const MARK_SITES := [
 	{"mark": "bolts", "file": "res://src/combat/bolts.gd", "material": MAT_LINE,
-		"colour": ["func _process(", "_multimesh.set_instance_color(i, drawn_color(bolt, alpha))"], "source": "tint(): the first shot bit's colour, else the weapon's", "tone": Palette.ARC, "add": false},
+		"colour": ["func _process(", "_multimesh.set_instance_color(i, drawn_color(bolt, alpha, dress))"], "source": "tint(): the first shot bit's colour, else the weapon's", "tone": Palette.ARC, "add": false},
 	{"mark": "attack lines and rings", "file": "res://src/combat/effects.gd", "material": MAT_LINE,
 		"colour": ["func _draw_bolt(", "_mesh.surface_set_color(color)"], "source": "the caller's colour (bolts, bow waves, hoops); arcs, rings and sparks are drawn by effect_strokes.gdshader, which reads sRGB itself", "tone": Palette.VERDIGRIS, "add": false},
 	{"mark": "trail", "file": "res://src/presentation/vfx.gd", "material": MAT_LINE,

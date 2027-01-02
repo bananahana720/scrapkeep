@@ -120,6 +120,7 @@ func _build_marker() -> void:
 		_marker.material_override = _earth_material()
 		_marker.position.y = -half_height
 		_marker.top_level = false
+		_marker.set_meta(BodyPixels.GROUND, true)
 		add_child(_marker)
 		return
 	for part in _parts():
@@ -325,6 +326,11 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		_follow_ring(telegraph(), _warn_progress())
 		return
 	super(delta, desired)
+
+
+# Only its way to the ring is its own.
+func _moves_own_way() -> bool:
+	return phase != Phase.ROAM
 
 
 func _follow_ring(ring: Node3D, progress: float) -> void:
