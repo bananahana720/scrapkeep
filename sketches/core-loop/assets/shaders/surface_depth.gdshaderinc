@@ -67,7 +67,8 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	}
 	vec2 there = at + slant * ray;
 	float here = depth_below(there, site);
-	float reach = clamp(0.003 * length(eye), 0.012, 0.04);
+	// Heights come in 256 steps, packed in blocks of four: measured any closer, a smooth groove shows ribs.
+	float reach = clamp(0.003 * length(eye), max(0.012, 0.1 * deep), 0.04);
 	vec2 slope = vec2(depth_below(there + vec2(reach, 0.0), site), depth_below(there + vec2(0.0, reach), site)) - here;
 	slope = slope / reach * share;
 	float up = dot(surface_depth.xyz, n);
