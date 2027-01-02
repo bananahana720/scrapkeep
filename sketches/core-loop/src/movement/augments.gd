@@ -202,8 +202,9 @@ static func apply(kit, state, tuning, intent, aim: Basis, body_state, keys: Vari
 		return
 	var stoop: Stoop = kit.stoop
 	if stoop.on:
+		var dials: Tuning = tuning
 		stoop.step(intent.harpoon_held if stoop.own_button else intent.jump_held, not kit.hooked and not kit.slamming, intent.move.y < 0.0, state.grounded,
-			tuning.f("gravity"), -aim.z, body_state)
+			dials.f("gravity"), -aim.z, body_state)
 	# The hang takes the place of the sail on the same key, but not over open sky, where every ball needs one.
 	if stoop.hanging or stoop.diving or (stoop.on and not stoop.own_button and not kit.open_sky):
 		kit.gliding = false

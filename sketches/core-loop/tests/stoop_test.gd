@@ -59,6 +59,7 @@ const SAIL_S := 0.4
 const AFTER_SHARE := 0.95
 
 var t := T.new("stoop_test")
+var _told := false
 var _rate := -1
 var _tick := 0
 var _plays := {}
@@ -125,8 +126,9 @@ class Play:
 func _initialize() -> void:
 	var ground := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(SPACING * ROW * 3.0, 2.0, SPACING * ROW * 3.0)
+	var box := BoxShape3D.new()
+	shape.shape = box
+	box.size = Vector3(SPACING * ROW * 3.0, 2.0, SPACING * ROW * 3.0)
 	ground.add_child(shape)
 	root.add_child(ground)
 	ground.position.y = -1.0
@@ -153,7 +155,8 @@ func _play(name: String, speed: float, plan: Dictionary) -> void:
 	if T.plant_active("--plant-stays-at-wall"):
 		player.kit.stoop = Stubborn.new()
 	player.source = Intent.Scripted.new()
-	var look: Vector3 = plan.get("look", AHEAD).normalized()
+	var aimed: Vector3 = plan.get("look", AHEAD)
+	var look := aimed.normalized()
 	player.seen_basis = Basis.looking_at(look, Vector3.UP if absf(look.y) < 0.99 else Vector3.FORWARD)
 	player.look_for_aim = func() -> void: player.kit.stoop.see(player.ball_position() - look, look)
 	player.reset_to(from, Vector3(0.0, 0.0, -speed))
@@ -167,15 +170,16 @@ func _play(name: String, speed: float, plan: Dictionary) -> void:
 		play.machine = _machine(play.world, from + plan["machine"], plan.get("hull", 0.0), plan.has("mortal"))
 	if plan.has("crush"):
 		player.crush_check = func(_body: Node3D, _kind: String, _speed: float) -> bool: return true
-		player.struck.connect(func(body: Node3D, _kind: String, _force: float) -> void: (body as Machine).knock(Vector3.ZERO, 0.0))
+		var _heard := player.struck.connect(func(body: Node3D, _kind: String, _force: float) -> void: (body as Machine).knock(Vector3.ZERO, 0.0))
 	_plays[name] = play
 
 
 func _wall(world: Node3D, at: Vector3) -> void:
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(80.0, 60.0, 2.0)
+	var box := BoxShape3D.new()
+	shape.shape = box
+	box.size = Vector3(80.0, 60.0, 2.0)
 	wall.add_child(shape)
 	wall.position = at
 	world.add_child(wall)
@@ -187,8 +191,9 @@ func _machine(world: Node3D, at: Vector3, hull: float, mortal: bool) -> Machine:
 	machine.collision_layer = Augments.ENEMY_MASK if hull > 0.0 else 0
 	machine.collision_mask = 0
 	var shape := CollisionShape3D.new()
-	shape.shape = SphereShape3D.new()
-	shape.shape.radius = maxf(hull, 0.5)
+	var ball := SphereShape3D.new()
+	shape.shape = ball
+	ball.radius = maxf(hull, 0.5)
 	machine.add_child(shape)
 	machine.add_to_group("enemy")
 	machine.position = at
@@ -247,7 +252,8 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	_judge("%d Hz: " % RATES[_rate])
 	for name: String in _plays:
-		_plays[name].world.queue_free()
+		var over: Play = _plays[name]
+		over.world.queue_free()
 	_plays.clear()
 	return false
 
@@ -335,26 +341,26 @@ func _judge(at: String) -> void:
 		var with := at + "%d m/s, " % speed
 		for way: String in ["hang", "space hang"]:
 			var hang: Play = _plays["%s %d" % [way, speed]]
-			t.check("hanging costs no speed", hang.least >= hang.came - SLACK and hang.least < INF, with + "%s: came at %.2f, least %.2f" % [way, hang.came, hang.least])
-			t.check("the hang ends by itself while the key is held", hang.hung_to - hang.hung_from <= Stoop.HANG_S + 2.5 * step,
+			_told = t.check("hanging costs no speed", hang.least >= hang.came - SLACK and hang.least < INF, with + "%s: came at %.2f, least %.2f" % [way, hang.came, hang.least])
+			_told = t.check("the hang ends by itself while the key is held", hang.hung_to - hang.hung_from <= Stoop.HANG_S + 2.5 * step,
 				with + "%s: from %.2f s to %.2f s" % [way, hang.hung_from, hang.hung_to])
 		var miss: Play = _plays["miss %d" % speed]
-		t.check("a dive that misses leaves no slower than the ball came", miss.player.kit.stoop.misses == 1 and miss.out.length() >= speed - SLACK,
+		_told = t.check("a dive that misses leaves no slower than the ball came", miss.player.kit.stoop.misses == 1 and miss.out.length() >= speed - SLACK,
 			with + "left at %.2f" % miss.out.length())
 		var down: Play = _plays["down %d" % speed]
-		t.check("a dive straight down keeps its speed", down.out_at != NEVER and down.out.length() >= speed - SLACK, with + "left at %.2f" % down.out.length())
-		t.check("and its heading", down.out.normalized().dot(Vector3.FORWARD) > 0.99, with + "left along %s" % down.out)
+		_told = t.check("a dive straight down keeps its speed", down.out_at != NEVER and down.out.length() >= speed - SLACK, with + "left at %.2f" % down.out.length())
+		_told = t.check("and its heading", down.out.normalized().dot(Vector3.FORWARD) > 0.99, with + "left along %s" % down.out)
 		var hit: Play = _plays["hit %d" % speed]
-		t.check("a dive that hits leaves no slower than the ball came", hit.player.kit.stoop.hits >= 1 and hit.out.length() >= speed - SLACK,
+		_told = t.check("a dive that hits leaves no slower than the ball came", hit.player.kit.stoop.hits >= 1 and hit.out.length() >= speed - SLACK,
 			with + "%d hits, left at %.2f" % [hit.player.kit.stoop.hits, hit.out.length()])
 		var stands: Play = _plays["stands %d" % speed]
-		t.check("nor does a machine that stands take the speed", stands.player.kit.stoop.hits >= 1 and stands.after >= speed * AFTER_SHARE - SLACK,
+		_told = t.check("nor does a machine that stands take the speed", stands.player.kit.stoop.hits >= 1 and stands.after >= speed * AFTER_SHARE - SLACK,
 			with + "left at %.2f, least in the %.1f s after %.2f" % [stands.out.length(), AFTER_S, stands.after])
 		var wide: Play = _plays["wide %d" % speed]
-		t.check("nor a wide one, touched before its middle is near", wide.player.kit.stoop.hits >= 1 and wide.after >= speed * AFTER_SHARE - SLACK,
+		_told = t.check("nor a wide one, touched before its middle is near", wide.player.kit.stoop.hits >= 1 and wide.after >= speed * AFTER_SHARE - SLACK,
 			with + "left at %.2f, least in the %.1f s after %.2f" % [wide.out.length(), AFTER_S, wide.after])
 		var wall: Play = _plays["wall %d" % speed]
-		t.check("a dive into a wall is given up at once", wall.met_wall != NEVER and wall.out_at - wall.met_wall <= (WALL_STEPS + 0.5) * step,
+		_told = t.check("a dive into a wall is given up at once", wall.met_wall != NEVER and wall.out_at - wall.met_wall <= (WALL_STEPS + 0.5) * step,
 			with + "at the wall at %.3f s, given up %.3f s later" % [wall.met_wall, wall.out_at - wall.met_wall])
 	_judge_hang_back(at, step)
 	_judge_keys(at, step)
@@ -362,41 +368,41 @@ func _judge(at: String) -> void:
 
 func _judge_hang_back(at: String, step: float) -> void:
 	var quick: Play = _plays["quick"]
-	t.check("a quick hit gives the whole hang back", quick.left >= Stoop.HANG_S - 1.5 * step and quick.again <= quick.out_at + 2.5 * step,
+	_told = t.check("a quick hit gives the whole hang back", quick.left >= Stoop.HANG_S - 1.5 * step and quick.again <= quick.out_at + 2.5 * step,
 		at + "%.2f s of %.2f, hangs again after %.2f s" % [quick.left, Stoop.HANG_S, quick.again - quick.out_at])
 	for way: String in ["touch", "crush"]:
 		var touch: Play = _plays[way]
 		var beaten := not is_instance_valid(touch.machine)
-		t.check("also when the touch itself beat the machine" if way == "touch" else "or the ball crushed it in passing",
+		_told = t.check("also when the touch itself beat the machine" if way == "touch" else "or the ball crushed it in passing",
 			beaten and touch.left >= Stoop.HANG_S - 1.5 * step,
 			at + "beaten %s, %d hits, %d misses, %.2f s back" % [beaten, touch.player.kit.stoop.hits, touch.player.kit.stoop.misses, touch.left])
 	var slow: Play = _plays["slow"]
-	t.check("a slow hit gives some of it back", slow.left > slow.left_before + 0.1 and slow.left < Stoop.HANG_S - 0.1,
+	_told = t.check("a slow hit gives some of it back", slow.left > slow.left_before + 0.1 and slow.left < Stoop.HANG_S - 0.1,
 		at + "%.2f s before, %.2f s after" % [slow.left_before, slow.left])
 	var miss: Play = _plays["miss 2"]
-	t.check("a miss gives none until the ball has been down a while", miss.left <= 0.0 and miss.again - miss.out_at >= Stoop.MISS_S - 1.5 * step,
+	_told = t.check("a miss gives none until the ball has been down a while", miss.left <= 0.0 and miss.again - miss.out_at >= Stoop.MISS_S - 1.5 * step,
 		at + "%.2f s left, hangs again after %.2f s" % [miss.left, miss.again - miss.out_at])
-	t.check("then the hang is back", miss.again != NEVER, at + "hangs again at %.2f s" % miss.again)
+	_told = t.check("then the hang is back", miss.again != NEVER, at + "hangs again at %.2f s" % miss.again)
 
 
 func _judge_keys(at: String, step: float) -> void:
 	for button: int in [0, 1]:
 		var with := at + "button dial %d, " % button
 		var gone: Play = _plays["let go %d" % button]
-		t.check("letting go ends the hang at once and the ball falls", gone.hung_from < UP and gone.hung_to <= UP + 2.5 * step and gone.fall < -3.0,
+		_told = t.check("letting go ends the hang at once and the ball falls", gone.hung_from < UP and gone.hung_to <= UP + 2.5 * step and gone.fall < -3.0,
 			with + "let go at %.2f s, hung to %.3f s, then %.1f m/s up" % [UP, gone.hung_to, gone.fall])
 		var sky: Play = _plays["sky %d" % button]
-		t.check("over open sky the sail still carries once the hang is spent", sky.hung_to != NEVER and sky.sails_on and sky.sinks > -6.0,
+		_told = t.check("over open sky the sail still carries once the hang is spent", sky.hung_to != NEVER and sky.sails_on and sky.sinks > -6.0,
 			with + "hang spent at %.2f s, sailed %s, %.1f m/s up %.1f s later" % [sky.hung_to, sky.sails_on, sky.sinks, SAIL_S])
-		t.check("and is never open in the hang", sky.hung_from != NEVER and not sky.both, with + "both at once %s" % sky.both)
+		_told = t.check("and is never open in the hang", sky.hung_from != NEVER and not sky.both, with + "both at once %s" % sky.both)
 		var off: Play = _plays["off %d" % button]
 		var sail: Play = _plays["off sail %d" % button]
-		t.check("with the dial off nothing of it runs", not off.ran and not sail.ran and off.player.kit.stoop.left == Stoop.HANG_S, with + "ran %s" % off.ran)
-		t.check("with the dial off the sail opens and carries", sail.sailed and sail.fall > off.fall + 3.0,
+		_told = t.check("with the dial off nothing of it runs", not off.ran and not sail.ran and off.player.kit.stoop.left == Stoop.HANG_S, with + "ran %s" % off.ran)
+		_told = t.check("with the dial off the sail opens and carries", sail.sailed and sail.fall > off.fall + 3.0,
 			with + "sailed %s, %.1f m/s up, without a sail %.1f" % [sail.sailed, sail.fall, off.fall])
 		var hook: Play = _plays["off hook %d" % button]
-		t.check("with the dial off the hook takes, whatever the button dial says", hook.threw, with + "hooked %s" % hook.threw)
+		_told = t.check("with the dial off the hook takes, whatever the button dial says", hook.threw, with + "hooked %s" % hook.threw)
 	var own: Play = _plays["own hook"]
-	t.check("the hook never fires from the button of the hang", own.ran and own.hung_from != NEVER and not own.threw, at + "hung from %.2f s, threw %s" % [own.hung_from, own.threw])
+	_told = t.check("the hook never fires from the button of the hang", own.ran and own.hung_from != NEVER and not own.threw, at + "hung from %.2f s, threw %s" % [own.hung_from, own.threw])
 	var space: Play = _plays["space hook"]
-	t.check("with the hang on Space the hook still takes", space.ran and space.threw, at + "threw %s" % space.threw)
+	_told = t.check("with the hang on Space the hook still takes", space.ran and space.threw, at + "threw %s" % space.threw)

@@ -2062,7 +2062,8 @@ func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
 		get_tree().get_nodes_in_group("enemy"), from, forward, player.ball_position())
 	_grip_script.call("mark", player.kit.aim, player.heft(), tuning.pole_flail())
 	player.kit.view_aim = player.kit.aim
-	player.kit.stoop.see(from, forward)
+	var stoop: RefCounted = player.kit.stoop
+	stoop.call("see", from, forward)
 	return player.kit.aim
 
 

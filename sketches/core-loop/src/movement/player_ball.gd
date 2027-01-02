@@ -2990,15 +2990,16 @@ func _let_pass(enemy: Node3D) -> void:
 # Kest's hang and dive, movement/stoop.gd. Its own button hides the hook while it is that button.
 func _read_stoop() -> void:
 	var stoop: Stoop = kit.stoop
-	stoop.on = tuning.f("stoop") > 0.5 and kit.on(Augments.GLIDE) and not _frozen and not in_set_piece()
-	stoop.own_button = roundi(tuning.f("stoop_button")) == Stoop.OWN_BUTTON
+	var dials: Tuning = tuning
+	stoop.on = dials.f("stoop") > 0.5 and kit.on(Augments.GLIDE) and not _frozen and not in_set_piece()
+	stoop.own_button = roundi(dials.f("stoop_button")) == Stoop.OWN_BUTTON
 	if not stoop.on:
 		stoop.reset()
 		return
 	if stoop.diving:
 		_step_dive(stoop)
 	if stoop.hanging and intent.fire_pressed:
-		aim_now()
+		var _aim := aim_now()
 		stoop.target = stoop.mark(ball_position(), _enemies_near(ball_position(), Stoop.LOCK_M))
 		stoop.wants_dive = true
 	if stoop.hanging or stoop.diving:

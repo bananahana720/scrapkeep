@@ -151,7 +151,8 @@ func step(held: bool, free: bool, pulls_back: bool, grounded: bool, gravity: flo
 static func height(body_state: PhysicsDirectBodyState3D) -> float:
 	var from := body_state.transform.origin
 	var hit := body_state.get_space_state().intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 60.0, 1))
-	return from.y - (hit["position"] as Vector3).y if not hit.is_empty() else HANG_M
+	var floor_at: Vector3 = hit.get("position", from + Vector3.DOWN * HANG_M)
+	return from.y - floor_at.y
 
 
 func _dive(gravity: float, look: Vector3, high: float, body_state: PhysicsDirectBodyState3D) -> void:
@@ -173,12 +174,13 @@ func _dive(gravity: float, look: Vector3, high: float, body_state: PhysicsDirect
 	var eye := _eye + v * body_state.step
 	var seen := body_state.get_space_state().intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + _look * LOCK_M * 2.0, 1))
 	if not seen.is_empty():
-		way = ((seen["position"] as Vector3) - body_state.transform.origin).normalized()
+		var spot: Vector3 = seen["position"]
+		way = (spot - body_state.transform.origin).normalized()
 	if is_instance_valid(target):
 		var to := target.global_position - body_state.transform.origin
-		var moves: Variant = target.get("velocity")
-		if moves is Vector3:
-			to += (moves as Vector3).slide(Vector3.UP) * to.length() / speed
+		var body := target as CharacterBody3D
+		if body != null:
+			to += body.velocity.slide(Vector3.UP) * to.length() / speed
 		way = to.normalized()
 	if way.y > -DIVE_DOWN:
 		way = (Vector3(way.x, 0.0, way.z).normalized() * sqrt(1.0 - DIVE_DOWN * DIVE_DOWN) + Vector3.DOWN * DIVE_DOWN).normalized()
