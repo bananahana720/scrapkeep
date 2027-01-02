@@ -198,10 +198,6 @@ func world_id() -> int:
 	return _toy_world
 
 
-func toy_label() -> String:
-	return _toy_label
-
-
 func state_name() -> String:
 	return STATE_NAMES[clampi(state, 0, STATE_NAMES.size() - 1)]
 
@@ -636,7 +632,9 @@ func _step_state_machine(delta: float, ball_pos: Vector3) -> void:
 				if not _ball_under_ramp(ball_pos):
 					_ramp_landed = true
 					_ramp_solid = true
-			if not _exposed_loop_active and state_clock >= _ramp_land_s + 0.35:
+			var exposed_len := anim_player.get_animation("core_exposed").length \
+				if (anim_player != null and anim_player.has_animation("core_exposed")) else (_ramp_land_s + 0.35)
+			if not _exposed_loop_active and state_clock >= exposed_len:
 				_exposed_loop_active = true
 				if anim_player != null and anim_player.has_animation("core_exposed_loop"):
 					anim_player.play("core_exposed_loop")

@@ -92,7 +92,7 @@ func _check_contracts_and_words() -> void:
 			break
 	_held = _t.check("every Lockhouse sub-part conforms to BossContract.TARGET", all_conform, bad_target)
 
-	var anim: AnimationPlayer = toy.keep_anim
+	var anim: AnimationPlayer = toy.anim_player
 	_held = _t.check("KeepAnim exists in MANUAL callback mode",
 		anim != null and anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL,
 		str(anim.callback_mode_process if anim != null else -1))
@@ -134,7 +134,7 @@ func _check_articulated_four_states() -> void:
 
 	# State 1: Idle.
 	_held = _t.eq("starts in idle", toy.state_name(), "idle")
-	_held = _t.near("drawbridge stands upright in idle (-88 deg)", toy.drawbridge_angle_deg(), -88.0, 0.2)
+	_held = _t.near("drawbridge stands upright in idle (-88 deg)", toy.ramp_angle_deg(), -88.0, 0.2)
 	_held = _t.eq("core collider inactive while sealed", toy.target_live(toy.target_node("core_drum")), false)
 	var dial_l := toy.get_node("BastionHull/GateAssembly/VaultDialL") as Node3D
 	_step_for(toy, 1.0)
@@ -159,11 +159,11 @@ func _check_articulated_four_states() -> void:
 	toy.queue_hit("lock_r", "slam", 150.0, true, 2)
 	toy.step_sim(_dt(), Vector3(0.0, 1.0, 45.0), Vector3(0.0, 0.0, -16.0))
 	_held = _t.eq("priming both flanking locks transitions to core_exposed", toy.state_name(), "core_exposed")
-	_held = _t.eq("drawbridge stays non-solid while falling", toy.drawbridge_solid(), false)
+	_held = _t.eq("drawbridge stays non-solid while falling", toy.ramp_solid(), false)
 	_step_for(toy, 1.15)
 	_held = _t.near("drawbridge physically lowers to flush ramp angle (+14.48 deg)",
-		toy.drawbridge_angle_deg(), rad_to_deg(Lockhouse.BRIDGE_OPEN_RAD), 0.35)
-	_held = _t.eq("drawbridge becomes solid ramp once landed and clear", toy.drawbridge_solid(), true)
+		toy.ramp_angle_deg(), rad_to_deg(Lockhouse.BRIDGE_OPEN_RAD), 0.35)
+	_held = _t.eq("drawbridge becomes solid ramp once landed and clear", toy.ramp_solid(), true)
 	_held = _t.near("core drum thrusts forward into open sanctum", toy.core_exposed_offset(), 2.2, 0.1)
 	_held = _t.eq("core collider live while exposed", toy.target_live(toy.target_node("core_drum")), true)
 	var portcullis := toy.get_node("BastionHull/GateAssembly/PortcullisGate") as Node3D
@@ -192,7 +192,7 @@ func _check_articulated_four_states() -> void:
 	_held = _t.eq("cycle 2 escalates lock requirement", toy.locks_required(), 3)
 	_step_for(toy, Lockhouse.REARM_CLIP_S + 0.1)
 	_held = _t.eq("rearm returns to idle", toy.state_name(), "idle")
-	_held = _t.near("rearm winches drawbridge back upright", toy.drawbridge_angle_deg(), -88.0, 0.3)
+	_held = _t.near("rearm winches drawbridge back upright", toy.ramp_angle_deg(), -88.0, 0.3)
 
 	# Shatter final chunk -> collapse.
 	_held = toy.force_state("core_exposed")
@@ -203,8 +203,8 @@ func _check_articulated_four_states() -> void:
 	_held = _t.eq("final chunk transitions into collapsed state", toy.state_name(), "collapsed")
 	_step_for(toy, Lockhouse.COLLAPSE_CLIP_S + 0.1)
 	_held = _t.near("collapsed fortress leaves drawbridge permanently down as stunt ramp",
-		toy.drawbridge_angle_deg(), rad_to_deg(Lockhouse.BRIDGE_OPEN_RAD), 0.3)
-	_held = _t.eq("collapsed drawbridge remains solid terrain", toy.drawbridge_solid(), true)
+		toy.ramp_angle_deg(), rad_to_deg(Lockhouse.BRIDGE_OPEN_RAD), 0.3)
+	_held = _t.eq("collapsed drawbridge remains solid terrain", toy.ramp_solid(), true)
 	_held = _t.check("observed full 4-state sequence in order",
 		"damaged" in seen_states and "core_exposed" in seen_states and "jackpot_meltdown" in seen_states,
 		str(seen_states))
@@ -243,7 +243,7 @@ func _check_armor_plates_and_shortcut() -> void:
 	toy.queue_hit("plate_2", "harpoon", 110.0, false, 1, true)
 	toy.step_sim(_dt(), Vector3(0.0, 1.0, 45.0), Vector3.ZERO)
 	_held = _t.eq("clearing both center plates drops drawbridge early", toy.state_name(), "core_exposed")
-	_held = _t.eq("early shortcut recorded", toy.early_drops, 1)
+	_held = _t.eq("early shortcut recorded", toy.early_opens, 1)
 	_held = _t.eq("flanking locks still untouched when shortcut fired", int(toy.snapshot()["locks"]["lock_l"]) + int(toy.snapshot()["locks"]["lock_r"]), 0)
 	toy.free()
 
@@ -258,19 +258,19 @@ func _check_drawbridge_no_crush_gate() -> void:
 
 	_held = toy.force_state("core_exposed")
 	_step_for(toy, 1.25, -1, under_bridge, Vector3.ZERO)
-	_held = _t.eq("drawbridge refuses to solidify while ball sits underneath", toy.drawbridge_solid(), false)
+	_held = _t.eq("drawbridge refuses to solidify while ball sits underneath", toy.ramp_solid(), false)
 	_held = _t.eq("drawbridge collision_layer stays 0 while ball underneath", bridge_body.collision_layer, 0)
 
 	# Ball rolls clear -> bridge solidifies immediately on terrain Layer 1.
 	toy.step_sim(_dt(), clear_of_bridge, Vector3(0.0, 0.0, 16.0))
-	_held = _t.eq("drawbridge solidifies once ball clears footprint", toy.drawbridge_solid(), true)
+	_held = _t.eq("drawbridge solidifies once ball clears footprint", toy.ramp_solid(), true)
 	_held = _t.eq("solid lowered drawbridge uses Layer 1 terrain", bridge_body.collision_layer, 1)
 
 	# Rearm waits while ball sits on the lowered bridge, then winches up once clear.
 	_step_for(toy, Lockhouse.BRIDGE_OPEN_SECONDS, -1, under_bridge, Vector3.ZERO)
 	_held = _t.eq("rearm enters wait while ball is still on bridge", toy.state_name(), "rearm")
 	_held = _t.near("drawbridge stays lowered while waiting for ball to clear",
-		toy.drawbridge_angle_deg(), rad_to_deg(Lockhouse.BRIDGE_OPEN_RAD), 0.3)
+		toy.ramp_angle_deg(), rad_to_deg(Lockhouse.BRIDGE_OPEN_RAD), 0.3)
 	_step_for(toy, Lockhouse.REARM_CLIP_S + 0.15, -1, clear_of_bridge, Vector3.ZERO)
 	_held = _t.eq("rearm finishes cleanly once ball clears", toy.state_name(), "idle")
 	toy.free()
@@ -328,7 +328,7 @@ func _check_clock_determinism_60_90_120() -> void:
 		toy.queue_hit("lock_l", "slam", 140.0, true, 2)
 		toy.queue_hit("lock_r", "slam", 140.0, true, 2)
 		_step_for(toy, 1.15, hz)
-		var bridge_deg: float = toy.drawbridge_angle_deg()
+		var bridge_deg: float = toy.ramp_angle_deg()
 		var core_z: float = toy.core_exposed_offset()
 		toy.queue_hit("core_drum", "ram", 180.0, false, 2)
 		_step_for(toy, 0.5, hz)
@@ -436,7 +436,7 @@ func _check_live_sandbox_integration() -> void:
 		for i in drop_ticks:
 			await physics_frame
 		_held = _t.eq("live Combat.strike() on flanking locks drops Lockhouse drawbridge", toy.state_name(), "core_exposed")
-		_held = _t.eq("live drawbridge is solid rideable ramp", toy.drawbridge_solid(), true)
+		_held = _t.eq("live drawbridge is solid rideable ramp", toy.ramp_solid(), true)
 
 		# Verify DevConsole bash_toy commands work end-to-end.
 		var console := DevConsole.new()
