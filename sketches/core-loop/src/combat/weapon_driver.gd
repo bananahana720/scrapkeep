@@ -624,7 +624,7 @@ static func charge_rate_for_tier(tier: int) -> float:
 static func base_dps(pattern: Resource) -> float:
 	if pattern == null:
 		return 0.0
-	var dmg: float = float(pattern.damage)
+	var dmg: float = 1.0 * float(pattern.damage)
 	match String(pattern.trigger):
 		Pattern.TRIGGER_PRESS:
 			var mag: int = int(pattern.mag)
