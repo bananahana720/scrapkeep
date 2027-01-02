@@ -63,9 +63,7 @@ const CONTRAPTION_KEYS := {
 	"valve": ["at", "door"],
 	"cracked_wall": ["at", "size", "turn"],
 	"thermal": ["at", "radius", "height"],
-	"cinder": ["strips", "drag"],
 	"glaze": ["strips", "push", "cap"],
-	"sluice_valve": ["at", "lane", "charge", "price"],
 	"water_tube": ["from", "heading_deg", "bore", "mouth", "lip", "lead_m", "turns", "turn_m", "tail_m",
 		"rise_deg", "yaw_deg", "bend_r", "water", "grip"],
 	"catch_wall": ["from", "heading_deg", "radius", "turn_deg", "lead", "height", "foot", "lean"],
@@ -77,7 +75,7 @@ const CABLE_HOOPS := ["ash"]
 # "mast" on a cable: what the masts at its two ends are made of.
 const CABLE_MASTS := ["iron"]
 # "ends_at_walls" on a glaze: its canvas goes into the foot of a terrace that stands in its way, and never up the wall.
-const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
+const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "glaze", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge", "dust_devil"]
 
 const ACTIVITY_KINDS := ["enemy_camp", "surge_run", "ambush_altar", "cracked_cache", "hauler_bounty", "movement_course", "arena", "elite_arena", "objective_limit", "round_arena", "ambush", "scattered_marks", "hold_the_relay"]

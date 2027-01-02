@@ -103,7 +103,6 @@ const SITES := [
 	["combat/deflector.gd", "FlashGuard.spike(PLATE_GLOW_LIVE, PLATE_GLOW_LIVE * swing)"],
 	["combat/enemy.gd", "FlashGuard.spike(PLATE_GLOW_LIVE, PLATE_GLOW_LIVE * swing)"],
 	["combat/warden_look.gd", "FlashGuard.emit(lerpf(POSTURE_SEAM_GLOW_MIN, POSTURE_SEAM_GLOW_MAX"],
-	["world/sluice_valves.gd", "FlashGuard.emit(0.25 + 0.55 * clampf("],
 	["presentation/companion_body.gd", "FlashGuard.spike(base_halo, base_halo * (1.6 if blink else 1.0))"],
 	["combat/linker.gd", "FlashGuard.emit(PLATE_GLOW_LIVE if on else 0.0)"],
 	["boss/requisition.gd", "FlashGuard.emit(maxf(0.0, 2.5 * glow))"],

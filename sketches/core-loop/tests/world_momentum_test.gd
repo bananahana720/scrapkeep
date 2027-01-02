@@ -32,8 +32,6 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const GapNet := preload("res://src/combat/gap_net.gd")
 const KiteDrone := preload("res://src/combat/kite_drone.gd")
-const Contraptions := preload("res://src/world/contraptions.gd")
-const SluiceValves := preload("res://src/world/sluice_valves.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Industrial := preload("res://src/world/events/industrial.gd")
 const Natural := preload("res://src/world/events/natural.gd")
@@ -71,7 +69,7 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 	# An arena fence is a wall: the ball bounces off it.
 	"world/stage_locks.gd:_ride_fence",
 	# `carry` there is the rising air's own clock; the lift goes to the ball as a contraption fact.
-	"world/contraptions.gd:step",
+	"world/contraption_base.gd",
 	# `course.shove` is a force already held to `EventDirector.never_brake`.
 	"world/activities.gd:_watch_surge"]
 # A push that only adds speed along the ball's own way.
@@ -196,8 +194,6 @@ const PLACES := {
 	"combat/gap_net.gd:_live": {"drive": "net", "net": true, "airborne": true},
 	"combat/gap_net.gd:_grant_electric_aura": {"drive": "aura", "airborne": true},
 	"combat/kite_drone.gd:_step_slipstream": {"drive": "kite", "force": true, "airborne": true},
-	"world/contraptions.gd:_apply_surge": {"drive": "surge", "force": true},
-	"world/sluice_valves.gd:_apply_wash": {"drive": "wash", "force": true},
 	"world/events/cave_ins.gd:_hit_ball": {"drive": "cave_in", "lifts": true},
 	"world/events/industrial.gd:_strike": {"drive": "industrial", "lifts": true},
 	"world/events/natural.gd:_strike_ball": {"drive": "natural", "lifts": true},
@@ -238,18 +234,6 @@ class NetProbe extends GapNet:
 class KiteProbe extends KiteDrone:
 	func run(delta: float) -> void:
 		_step_slipstream(delta)
-
-
-class SurgeProbe extends Contraptions:
-	func run(context, s: Dictionary, hazard, motion: Dictionary, delta: float) -> void:
-		_ctx = context
-		_apply_surge(s, hazard, motion, delta)
-
-
-class WashProbe extends SluiceValves:
-	func run(context, v: Dictionary, hazard, motion: Dictionary, delta: float) -> void:
-		ctx = context
-		_apply_wash(v, hazard, motion, delta)
 
 
 class CaveProbe extends CaveIns:
@@ -559,17 +543,6 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 				else push.rotated(Vector3.UP, deg_to_rad(20.0))
 			_made.append(kite)
 			return func(): kite.run(delta)
-		"surge", "wash":
-			var hazard := Hazard.new()
-			_made.append(hazard)
-			hazard.commit_lane("lane", Threat.Type.LANE, ball - push * 8.0, push, 0.0, 40.0, 12.0, 40.0, 1.0, 1.0)
-			var state := {"dir": push, "props_broken_this_surge": true, "struck_enemies": {}, "ball_hit": false, "ball_hits": 0}
-			var probe: Node3D = SurgeProbe.new() if kind == "surge" else WashProbe.new()
-			_made.append(probe)
-			return func():
-				var v: Vector3 = _player.state.velocity
-				var motion := {"pos": _player.ball_position(), "vel": v, "planar": _flat(v).length(), "riding": false}
-				probe.run(context, state, hazard, motion, delta)
 		"cave_in":
 			var world := WorldDouble.new()
 			world.ctx = context
@@ -801,7 +774,7 @@ func _case(kind: String, row: Dictionary, speed: float, heading: String, hz: int
 	var apply := _driver(kind, push, delta) if kind != "" else Callable()
 	if T.plant_active("--plant-flip-hit") and kind == "cave_in":
 		apply = func(): _player.set_velocity_now(-_player.state.velocity)
-	if T.plant_active("--plant-braking-wind") and kind == "wash":
+	if T.plant_active("--plant-braking-wind") and kind == "kite":
 		apply = func(): _player.add_external_accel(-_flat(_player.state.velocity).normalized() * 40.0)
 	var against := func(): _player.add_velocity(-_flat(_player.state.velocity).normalized() * 1.0)
 	if T.plant_active("--plant-waking-brake") and kind == "waking" or T.plant_active("--plant-roof-brake") and kind == "roof" \

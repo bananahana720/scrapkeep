@@ -376,48 +376,6 @@ func _runoff(game, stage: int, stage_root: Node3D) -> void:
 		_t.check("the glaze follows both accelerating edges", band.material_override == preload("res://assets/park/spillway_glaze.tres")
 				and band.get_instance_shader_parameter("extent") == Vector3(strip.half, strip.inner, strip.outer)
 				and band.get_instance_shader_parameter("channel").is_equal_approx(Vector4(strip.centre.x, strip.centre.y, strip.along.x, strip.along.y)))
-	var trunks := PackedVector2Array()
-	var trees := stage_root.get_node_or_null("Cottonwoods")
-	if trees != null:
-		for tree: Node3D in trees.get_children():
-			if String(tree.name).begins_with("Cottonwood"):
-				trunks.append(Vector2(tree.position.x, tree.position.z))
-	for valve in works.sluice_valves:
-		var id: String = valve.spec.id
-		var lane_start := Vector2(valve.lane_from.x, valve.lane_from.z)
-		var lane_end := lane_start + Vector2(valve.dir.x, valve.dir.z) * float(valve.length)
-		var margin := INF
-		for at in trunks:
-			margin = minf(margin, at.distance_to(Geometry2D.get_closest_point_to_segment(at, lane_start, lane_end)) - valve.half_width)
-		_t.check(id + " keeps its wash clear of tree trunks", is_finite(margin) and margin > 0.0, str(margin))
-		var opened := false
-		var warned := false
-		for tick in 190:
-			var facts: Array = works.step(1.0 / 90.0, valve.at if tick == 0 else Vector3(0, 195, 0), Vector3(25, 0, 0), null, false)
-			for fact in facts:
-				if fact.kind == "fact":
-					game.ctx.events.world_fact.emit(fact.fact, fact.at)
-			var sheet: MeshInstance3D = port.get_node_or_null("Wash_" + id)
-			if sheet == null:
-				continue
-			if valve.state == "warning" and not sheet.visible:
-				warned = true
-			if valve.state == "surging" and not opened:
-				opened = sheet.visible
-				var centre: Vector3 = valve.lane_from + valve.dir * valve.length * 0.5
-				_t.check(id + " spans the live surge lane", sheet.get_instance_shader_parameter("extent").is_equal_approx(
-						Vector3(valve.half_width, valve.length * 0.5, 1.0)) and sheet.get_instance_shader_parameter("channel").is_equal_approx(
-						Vector4(centre.x, centre.z, valve.dir.x, valve.dir.z)))
-				var fitted := true
-				for v: Vector3 in sheet.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-					if absf(v.y - terrain.height(v.x, v.z) - 0.18) > 0.02:
-						fitted = false
-						break
-				_t.check(id + " water follows the terrain through the dip", fitted)
-		await process_frame
-		await process_frame
-		_t.check(id + " stays dry through warning and recedes with the surge",
-				warned and opened and not port.get_node("Wash_" + id).visible)
 	_t.check("runoff adds no solid barriers", port.find_children("*", "CollisionObject3D", true, false).is_empty())
 
 

@@ -147,7 +147,7 @@ func _views(scenery: Node) -> Dictionary:
 
 func _devices(c) -> Array:
 	return [c.barges.size(), c.lifts.size(), c.launchers.size(), c.cables.size(), c.valves.size(), c.walls.size(),
-		c.thermals.size(), c.cinders.size(), c.glazes.size()]
+		c.thermals.size(), c.glazes.size()]
 
 
 # Every node under a Contraptions as its class and place; unnamed nodes take engine names that differ per build.

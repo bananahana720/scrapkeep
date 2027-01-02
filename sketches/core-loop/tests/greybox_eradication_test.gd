@@ -171,18 +171,17 @@ func _check_contraptions_upgraded() -> void:
 	root.add_child(holder)
 	var map := Gorge.new()
 	map.contraptions = [
-		{"kind": "launcher", "id": "test_steam_lift", "style": "steam_lift", "at": Vector2(0, 0),
-			"radius": 3.8, "target": Vector3(0, 15, 30), "floor": 15.0, "min_flight": 2.0, "charge": 3.0},
+		{"kind": "thermal", "id": "test_thermal", "at": Vector2(0, 0), "radius": 5.0, "height": 20.0},
 		{"kind": "launcher", "id": "test_cannon_skin", "style": "cannon", "recipe": "cannon", "at": Vector2(20, 0),
 			"radius": 3.5, "target": Vector3(20, 15, 40), "floor": 15.0, "min_flight": 2.0, "charge": 3.0},
 	]
 	var c := Contraptions.new()
 	holder.add_child(c)
 	c.setup(map, func(x: float, z: float, lift := 0.0): return Vector3(x, lift, z), 14.0, 26.0)
-	var needle: MeshInstance3D = c.launchers[1]["needle"]
+	var needle: MeshInstance3D = c.launchers[0]["needle"]
 	t.check("contraptions live dial needle is sculpted ArrayMesh (not BoxMesh)", needle != null and needle.mesh is ArrayMesh, str(needle.mesh if needle != null else null))
 	var grates := c.find_children("*", "MeshInstance3D", true, false).filter(func(v): return v.mesh == PropMeshes.thermal_grate(3.0))
-	t.check("contraptions steam_lift floor grate is sculpted ArrayMesh", grates.size() == 1, str(grates.size()))
+	t.check("contraptions thermal floor grate is sculpted ArrayMesh", grates.size() == 1, str(grates.size()))
 	holder.free()
 
 
@@ -270,7 +269,7 @@ func _check_live_world1_prim_reduction_and_colliders() -> void:
 	var dial_needle_arrays := 0
 	var contraptions = game.world.contraptions.get(1)
 	if contraptions != null:
-		for list_name in ["lifts", "launchers", "sluice_valves"]:
+		for list_name in ["lifts", "launchers"]:
 			for row in contraptions.get(list_name):
 				var nd = row.get("needle")
 				if nd is MeshInstance3D:

@@ -270,7 +270,7 @@ func _snapshot_stage(game, stage: int) -> Dictionary:
 	var ctr = game.world.contraptions.get(stage)
 	var ctr_counts := {}
 	if ctr != null:
-		for k in ["barges", "lifts", "launchers", "cables", "valves", "sluice_valves", "walls", "thermals", "cinders", "glazes"]:
+		for k in ["barges", "lifts", "launchers", "cables", "valves", "walls", "thermals", "glazes"]:
 			ctr_counts[k] = (ctr.get(k) as Array).size()
 	var sd_batches: Array = []
 	var sd_instances := 0

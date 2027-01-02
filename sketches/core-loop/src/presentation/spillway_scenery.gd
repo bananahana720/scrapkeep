@@ -1609,14 +1609,6 @@ static func _tree_allowed(map, foot: Vector3, size: float) -> bool:
 		# The ball rolls through a channel. A long one is not among the footprints that ParkSites.clear() keeps free.
 		if String(row.get("element", "")) == "half_pipe" and ParkSites.ParkMap.footprint_contains(row, at, ParkSites.MARGIN):
 			return false
-	# Keep the whole crown out of each wash, even while the valve is closed.
-	for works in map.park.get("contraption_rows", []):
-		if works.kind != "sluice_valve":
-			continue
-		var lane: Dictionary = works.lane
-		var bank := Geometry2D.get_closest_point_to_segment(at, Vector2(lane.from[0], lane.from[1]), Vector2(lane.to[0], lane.to[1]))
-		if at.distance_to(bank) <= lane.half_width + COTTONWOOD_RADIUS * size:
-			return false
 	return true
 
 
