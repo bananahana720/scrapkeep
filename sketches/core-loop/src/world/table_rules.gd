@@ -161,13 +161,14 @@ func wreck(worth: float, machines := 1.0) -> void:
 
 
 # What the chain that ended just now pays, else 0. A mode that ends lets the next one wait for three new shots.
-func tick(delta: float) -> float:
+# A ball the park has thrown can aim at nothing, so its flight takes no time from a chain.
+func tick(delta: float, in_flight := false) -> float:
 	if phase != NONE:
 		phase_left_s -= delta
 		if phase_left_s <= 0.0:
 			return end()
 	# While the mode or its peak runs the chain holds: the player may fight.
-	if steps() == 0 or phase != NONE:
+	if steps() == 0 or phase != NONE or in_flight:
 		return 0.0
 	left_s -= delta
 	return end() if left_s <= 0.0 else 0.0

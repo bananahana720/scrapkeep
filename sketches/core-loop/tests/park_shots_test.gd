@@ -13,6 +13,7 @@ const Horde := preload("res://src/world/horde.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkTable := preload("res://src/world/park_table.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 const TableRows := preload("res://src/world/table_rows.gd")
@@ -77,6 +78,8 @@ func _rules() -> void:
 	_ok = r.shoot("b")
 	_paid = r.tick(TableRules.LINK_S * 0.5)
 	_ok = t.check("half its time later half is left", is_equal_approx(r.time_share(), 0.5))
+	_paid = r.tick(TableRules.LINK_S, true)
+	_ok = t.check("a flight takes no time from it", is_equal_approx(r.time_share(), 0.5) and r.mult == 1)
 	r.left_s = TableRules.LINK_S
 	_paid = r.tick(5.0)
 	r.wreck(10.0)
@@ -185,6 +188,11 @@ func _in_park() -> void:
 	table = _table()
 	var kept := await _roll_through(shot.at, 30.0)
 	_ok = t.eq("a fast one does, once", told, [[shot.id, 1]])
+	_paid = table.rules.end()
+	await _thrower(table)
+	_paid = table.rules.end()
+	told.assign([[shot.id, 1]])
+	_ok = table.rules.shoot(shot.id)
 	var other := table.shots()[4]
 	var high: Vector3 = other.at + Vector3.UP * 3.0
 	table.thrown(high + Vector3.LEFT * 20.0, high + Vector3.LEFT * 10.0)
@@ -224,6 +232,25 @@ func _in_park() -> void:
 	var bare := await _roll_through(shot.at, 30.0)
 	_ok = t.check("the ball rolls on as it does without a table", kept.is_equal_approx(bare), "%s against %s" % [kept, bare])
 	g.free()
+
+
+# A geyser that is a shot throws the ball for seconds. The chain still has its time when the ball comes down.
+func _thrower(table: ParkTable) -> void:
+	var geyser: ParkTable.Shot = table.shots().filter(func(s: ParkTable.Shot) -> bool: return s.id == "haul_geyser")[0]
+	# A park that has just been entered charges its geysers first.
+	for _i in 4 * Engine.physics_ticks_per_second:
+		await physics_frame
+	var _v := await _roll_through(geyser.at, 30.0)
+	_ok = t.check("the geyser makes its shot and throws the ball", table.rules.mult == 1 and bool(_world().call(&"is_thrown")))
+	var flew := 0
+	while bool(_world().call(&"is_thrown")) and flew < 900:
+		await physics_frame
+		flew += 1
+	_ok = t.check("it flies for two seconds or more", flew >= 2 * Engine.physics_ticks_per_second, "%d steps" % flew)
+	_ok = t.check("the chain's time stood still meanwhile", table.rules.left_s > TableRules.LINK_S - 1.0, "%.1f s left" % table.rules.left_s)
+	_world().set(&"ride", RideRail.line("cable", Vector3.ZERO, Vector3.RIGHT * 10.0, 10.0, 10.0))
+	_ok = t.check("a cable's pull is no throw", not bool(_world().call(&"is_thrown")))
+	_world().set(&"ride", null)
 
 
 # The mode runs: the first shot started it. Beating the machines must drop what it showed (last: they may drop some of their own), and then every shot holds another.
