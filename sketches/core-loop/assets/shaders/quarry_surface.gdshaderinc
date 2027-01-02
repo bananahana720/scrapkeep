@@ -125,11 +125,11 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 }
 
 // What years of work leave on an open bench floor: the long scrapes of a blade, trodden pale ground beside ground where
-// the dust lies deeper, and broken stone in drifts. bare: 1 where nobody drives, 0 on a fall or a road.
+// the dust lies deeper, and broken stone in drifts. bare: 1 where nobody drives, a quarter on a road, 0 on a fall.
 void quarry_wear(inout Surface s, vec3 p, float pixel, float bare) {
-	if (bare <= 0.0) { return; }
 	vec2 dx = dFdx(p.xz);
 	vec2 dy = dFdy(p.xz);
+	if (bare <= 0.0) { return; }
 	const mat2 turn = mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82));
 	// Each stretch was graded from its own side.
 	float side = world_patch(p.xz / 27.0 + 3.0) - 0.5;

@@ -252,5 +252,5 @@ func _check_quarry_wear() -> void:
 	var _ok4 := t.eq("its share can be worked out here", share.parse(call_line.get_string(1), ["flat_ground", "rim", "lane"]), OK)
 	var of := func(level: float, rim: float, lane: float) -> float: return float(share.execute([level, rim, lane]))
 	var _ok5 := t.check("an open floor is worn in full", of.call(1.0, 0.0, 2.0) > 0.9)
-	var _ok6 := t.check("a haul road at half strength at most", of.call(1.0, 0.0, 0.0) <= 0.5)
+	var _ok6 := t.check("a haul road at a quarter of it", of.call(1.0, 0.0, 0.0) <= 0.3)
 	var _ok7 := t.check("a fall and the blast rim not at all", of.call(0.0, 0.0, 2.0) == 0.0 and of.call(1.0, 1.0, 2.0) == 0.0)
