@@ -3,6 +3,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 
 // The ground a blade sweeps on its next step, shown one beat ahead.
 uniform float beat_share = 0.0;
+// danger: the blade that comes down here. PatternSystem.tint says the colour for every trial.
+uniform vec3 hot : source_color = vec3(0.9, 0.04, 0.02);
 varying float meets_edge;
 
 void vertex() {
@@ -15,6 +17,6 @@ void fragment() {
 	bool front = UV.y > 0.84 - teeth;
 	bool full = UV.y < beat_share;
 	// danger: the blade comes down here on the next beat
-	ALBEDO = vec3(0.9, 0.04, 0.02);
+	ALBEDO = hot;
 	ALPHA = (front || edge < 0.05 ? 0.9 : (full ? 0.45 : 0.14)) * step(UV.y, 1.0 - teeth) * smoothstep(0.05, 0.25, meets_edge);
 }

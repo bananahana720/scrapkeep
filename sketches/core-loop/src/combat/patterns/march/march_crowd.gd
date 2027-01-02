@@ -12,13 +12,18 @@ signal cut(from: Vector3)
 ## The leader fell or flew: the figure is broken and runs loose.
 signal broken(at: Vector3)
 
+const PatternSystem := preload("res://src/combat/patterns/pattern_system.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
+const Danger := preload("res://src/combat/patterns/danger.gd")
 const Clock := preload("res://src/combat/patterns/march/march_clock.gd")
 const Figures := preload("res://src/combat/patterns/march/figures.gd")
 const STEPPING := preload("res://src/combat/patterns/march/marchers.gdshader")
+const DUST := preload("res://src/combat/patterns/march/march_dust.gdshader")
 const MARKS := preload("res://src/combat/patterns/march/march_marks.gdshader")
 
 const LIMIT := 120
 const FLOATS := 16
+const MARK_FLOATS := 12
 # The same share of a beat as MOVE_FROM in marchers.gdshader.
 const MOVE_FROM := 0.62
 # They run to their posts on these beats before the first two with the blades up.
@@ -27,7 +32,7 @@ const GATHER_M := 14.0
 const GATHER_LINE := [1.0, 0.7, 0.4, 0.15, 0.0]
 const BLADE_AHEAD_M := 1.05
 const BLADE_HALF_M := 0.8
-const BLADE_UP_M := 0.55
+const BLADE_UP_M := 0.8
 const BLADE_THICK_M := 0.12
 const BODY_M := 0.55
 # The ball meets the edge when it comes at the blade at least this straight.
@@ -35,16 +40,50 @@ const EDGE := 0.3
 const BOWL_MPS := 5.0
 const CUT_REST_S := 0.8
 const LOOSE_BEATS := 8
-# A ball this near to the figure's rim in time keeps it from turning, for two bars at most.
-const HOLD_FOR_S := 1.3
-const HOLD_BEATS := 8
+# A ball this near to the figure's rim in time keeps it from turning, for three bars at most.
+const HOLD_FOR_S := 1.8
+const HOLD_BEATS := 14
 const REACH_M := 30.0
 const LOOSE_MPS := 9.0
 const GRAVITY := 24.0
 const DOWN_S := 0.9
+# What lies round a ball and a blade, the hardest push of the keys and the share of its speed a ball loses in a second.
+const NEAR_M := 3.0
+const PUSH_MPS2 := 21.0
+const DRAG := 0.15
 # A post whose ground lies farther from the middle's than this stays empty.
 const UNEVEN_M := 3.0
 const WALLS := 1
+
+# So many are written for the coming beat in each step, so that the beat itself has nothing to work out.
+const AT_ONCE := 9
+
+
+# Everybody in the figure from one beat to the next: where they stand, the way to the next post, and the same for the picture.
+class Pose:
+	var beat := 0
+	var next := 0
+	var x := PackedFloat32Array()
+	var y := PackedFloat32Array()
+	var z := PackedFloat32Array()
+	var dx := PackedFloat32Array()
+	var dy := PackedFloat32Array()
+	var dz := PackedFloat32Array()
+	var yaw := PackedFloat32Array()
+	var turn := PackedFloat32Array()
+	var buf := PackedFloat32Array()
+	var marks := PackedFloat32Array()
+	# How many of them are written.
+	var done := 0
+
+	func _init() -> void:
+		for field: String in ["x", "y", "z", "dx", "dy", "dz", "yaw", "turn"]:
+			var column: PackedFloat32Array = get(field)
+			var _sized := column.resize(LIMIT)
+			set(field, column)
+		var _wide := buf.resize(LIMIT * FLOATS)
+		var _narrow := marks.resize(LIMIT * MARK_FLOATS)
+
 
 enum { NONE, MARCHES, LOOSE, FLIES, LIES }
 
@@ -69,10 +108,13 @@ var _next := 0
 var _held := 0
 var _loose_until := -1
 var _rest := 0.0
+# The one who beats time is off his feet: nobody knows the next step.
+var _falters := false
 var _many := 0
 var _fell := 0
 var _fell_at := Vector3.ZERO
 
+# Where those are who are off their feet or run loose.
 var _mode := PackedByteArray()
 var _x := PackedFloat32Array()
 var _y := PackedFloat32Array()
@@ -84,18 +126,19 @@ var _yaw := PackedFloat32Array()
 var _turn := PackedFloat32Array()
 var _spin := PackedFloat32Array()
 var _left := PackedFloat32Array()
-# The place of each one's drawing in the figure, -1 for none.
-var _slot := PackedInt32Array()
+# The figure now, and as it will be from the next beat on.
+var _now := Pose.new()
+var _then := Pose.new()
 
 var _bodies := MultiMeshInstance3D.new()
 var _blades := MultiMeshInstance3D.new()
 var _marks := MultiMeshInstance3D.new()
+var _dust := MultiMeshInstance3D.new()
 var _wild := MultiMeshInstance3D.new()
 var _paint := ShaderMaterial.new()
 var _steel := ShaderMaterial.new()
 var _ground_paint := ShaderMaterial.new()
-var _buf := PackedFloat32Array()
-var _mark_buf := PackedFloat32Array()
+var _dust_paint := ShaderMaterial.new()
 var _wild_now := PackedFloat32Array()
 var _wild_before := PackedFloat32Array()
 
@@ -107,23 +150,28 @@ func _init() -> void:
 		column.resize(LIMIT)
 		set(field, column)
 	_mode.resize(LIMIT)
-	_slot.resize(LIMIT)
-	_buf.resize(LIMIT * FLOATS)
 	_wild_now.resize(LIMIT * FLOATS)
 	_wild_before.resize(LIMIT * FLOATS)
-	_mark_buf.resize(LIMIT * 12)
 	_paint.shader = STEPPING
 	_steel.shader = STEPPING
 	_steel.set_shader_parameter("is_blade", true)
 	_ground_paint.shader = MARKS
+	for paint: ShaderMaterial in [_steel, _ground_paint]:
+		paint.set_shader_parameter("hot", PatternSystem.tint(false))
+	var coats := PackedColorArray(WornPaint.PAINTS)
+	_paint.set_shader_parameter("paints", coats)
+	_dust_paint.shader = DUST
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, 1.0, 1.1)
 	_raise(_bodies, box, _paint, true)
 	_raise(_wild, box, _paint.duplicate(), true)
 	_raise(_blades, blade(), _steel, true)
 	_raise(_marks, _mark(), _ground_paint, false)
+	var puff := PlaneMesh.new()
+	puff.size = Vector2(3.4, 3.4)
+	_raise(_dust, puff, _dust_paint, true)
 	# They are moved by the shader between two beats, so the engine must not do it a second time.
-	for still: MultiMeshInstance3D in [_bodies, _blades, _marks]:
+	for still: MultiMeshInstance3D in [_bodies, _blades, _marks, _dust]:
 		still.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
@@ -163,7 +211,7 @@ func clear() -> void:
 	leader = null
 	_fell = 0
 	_fell_at = Vector3.ZERO
-	for view: MultiMeshInstance3D in [_bodies, _blades, _marks, _wild]:
+	for view: MultiMeshInstance3D in [_bodies, _blades, _marks, _dust, _wild]:
 		view.multimesh.visible_instance_count = 0
 
 
@@ -177,17 +225,20 @@ func muster(what: int, at: Vector3, way: Vector3, led_by: Node3D = null) -> void
 	_local = -GATHER
 	_next = _local + 1
 	_held = 0
+	_falters = false
 	cuts = 0
 	fallen = 0
 	_rest = 0.0
 	for i: int in _many:
 		_mode[i] = MARCHES
-		_dy[i] = 0.0
 	var open := _open_posts()
 	for i: int in _many:
 		if open[i] == 0:
 			_mode[i] = NONE
-	_write_beat()
+		_now.y[i] = _y[i]
+		_now.dy[i] = 0.0
+	_begin(_then, _local, _next)
+	_take_beat()
 
 
 func _face(at: Vector3, way: Vector3) -> void:
@@ -235,7 +286,7 @@ func alive() -> int:
 
 ## The blades cut now.
 func blades_down() -> bool:
-	return holds() and _local >= 0 and Figures.blades_down(_local)
+	return holds() and not _falters and _local >= 0 and Figures.blades_down(_local)
 
 
 ## One step. The caller says where the ball is and how fast it goes.
@@ -249,9 +300,11 @@ func step(delta: float, ball: Vector3, speed: Vector3) -> void:
 			clear()
 			return
 		if holds():
-			_local = _next
-			_next = _local if _waits(ball, speed) else _local + 1
-			_write_beat()
+			_take_beat()
+	elif holds():
+		if _then.done == 0:
+			_begin(_then, _next, _next if _falters or _waits(ball, speed) else _next + 1)
+		_prepare(_then, AT_ONCE)
 	if holds():
 		_meet_ball(ball, speed)
 	_run_wild(delta, ball, speed)
@@ -259,21 +312,26 @@ func step(delta: float, ball: Vector3, speed: Vector3) -> void:
 
 
 # The picture runs on the same clock as the steps, and a frame lies between two of them.
-func _process(_delta: float) -> void:
+func draw(_delta: float) -> void:
 	if not holds():
 		return
 	var early := Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second
 	var share := clampf(clock.share() + early / clock.long, 0.0, 1.0)
 	var at := _local
 	var up := 0.0
-	if at < 0 or not Figures.blades_down(at):
+	if _falters or at < 0 or not Figures.blades_down(at):
 		up = 1.0
 		if at >= 0 and Figures.blades_down(_next):
 			up = 1.0 - smoothstep(MOVE_FROM, 1.0, share)
 	_paint.set_shader_parameter("beat_share", share)
-	for paint: ShaderMaterial in [_steel, _ground_paint]:
+	for paint: ShaderMaterial in [_steel, _ground_paint, _dust_paint]:
 		paint.set_shader_parameter("beat_share", share)
 	_steel.set_shader_parameter("blade_up", up)
+
+
+## The leader is struck: they stay where they are with the blades up until the figure breaks.
+func falter() -> void:
+	_falters = true
 
 
 ## Everybody runs loose for two bars with the blade gone, then the figure is over.
@@ -290,7 +348,7 @@ func break_up(at: Vector3) -> void:
 			_dx[i] = sin(angle) * LOOSE_MPS
 			_dz[i] = cos(angle) * LOOSE_MPS
 			_yaw[i] = angle
-	for view: MultiMeshInstance3D in [_bodies, _blades, _marks]:
+	for view: MultiMeshInstance3D in [_bodies, _blades, _marks, _dust]:
 		view.multimesh.visible_instance_count = 0
 	leader = null
 	broken.emit(at)
@@ -356,43 +414,61 @@ func fell_row(from: Vector3, way: Vector3) -> int:
 	return many
 
 
-## Every blade that can cut within so many seconds, for a robot player and for the near misses. `a` and `b` are the ends of
-## the edge when it goes live, and it moves by `velocity` from then on.
-func dangers(within_s: float) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if not holds():
+## Every blade that can cut a ball at `ball` going `speed` within so many seconds: each pose, and each step between two.
+## A machine met from behind or from the side is no danger, so it is left out, and so is what the ball can't reach by then.
+func dangers(within_s: float, ball: Vector3, speed: Vector3) -> Array[Danger]:
+	var out: Array[Danger] = []
+	if not holds() or _falters:
 		return out
 	var from := -clock.share() * clock.long
 	var here := _local
 	var next := _next
 	while from < within_s:
 		if here >= 0 and Figures.blades_down(here):
+			var starts := ball + speed * maxf(from, 0.0)
+			var ends := ball + speed * (from + clock.long)
+			var later := from + clock.long
+			# As far as the keys and the drag can have taken it off its way by then.
+			var strays := NEAR_M + Figures.STEP_M + PUSH_MPS2 * 0.5 * later * later + speed.length() * DRAG * later
 			for i: int in _many:
-				if _mode[i] == MARCHES:
-					_tell_blade(out, i, here, next, from)
+				if _mode[i] == MARCHES and _far_from(starts, ends, _post(i, here)) < strays:
+					_tell_blade(out, i, here, next, from, speed)
 		from += clock.long
 		here = next
 		next += 1
 	return out
 
 
-func _tell_blade(out: Array[Dictionary], i: int, beat: int, beat_after: int, from: float) -> void:
+static func _far_from(a: Vector3, b: Vector3, post: Vector3) -> float:
+	var at := Vector2(post.x, post.y)
+	return at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(a.x, a.z), Vector2(b.x, b.z)))
+
+
+func _tell_blade(out: Array[Danger], i: int, beat: int, beat_after: int, from: float, speed: Vector3) -> void:
 	var here := _post(i, beat)
 	var next := _post(i, beat_after)
 	var moves := from + clock.long * MOVE_FROM
 	var ends := from + clock.long
-	var stands := _edge(here, _y[i])
+	var edge := _edge(here, _now.y[i])
+	if moves > 0.0 and _meets_edge(speed, edge[2]):
+		out.append(_danger(i, edge, Vector3.ZERO, 0.0, maxf(from, 0.0), moves))
 	var pace := Vector3(next.x - here.x, 0.0, next.y - here.y) / (ends - moves)
-	if moves > 0.0:
-		out.append(_danger(i, stands, Vector3.ZERO, maxf(from, 0.0), moves))
-	if Figures.blades_down(beat_after) and ends > 0.0:
-		var late := pace * maxf(0.0, -moves)
-		out.append(_danger(i, [stands[0] + late, stands[1] + late, stands[2]], pace, maxf(moves, 0.0), ends))
+	if Figures.blades_down(beat_after) and ends > 0.0 and _meets_edge(speed - pace, edge[2]):
+		out.append(_danger(i, edge, pace, moves, maxf(moves, 0.0), ends))
 
 
-func _danger(i: int, edge: Array[Vector3], pace: Vector3, from: float, until: float) -> Dictionary:
-	return {"id": i, "a": edge[0], "b": edge[1], "radius": BLADE_THICK_M, "height": BLADE_UP_M * 2.0, "velocity": pace,
-		"live_from": from, "live_until": until, "owner": leader, "faces": edge[2]}
+static func _meets_edge(against: Vector3, face: Vector3) -> bool:
+	return against.is_zero_approx() or against.dot(face) < -EDGE * against.length()
+
+
+# A danger says where it would be now if it had always gone at its pace.
+func _danger(i: int, edge: Array[Vector3], pace: Vector3, sets_off: float, from: float, until: float) -> Danger:
+	var one := Danger.make(i, edge[0] - pace * sets_off, edge[1] - pace * sets_off, BLADE_THICK_M, pace)
+	one.height = BLADE_THICK_M
+	one.live_from = from
+	one.live_until = until
+	one.owner = leader
+	return one
 
 
 static func _edge(post: Vector3, ground: float) -> Array[Vector3]:
@@ -435,83 +511,86 @@ func _open_posts() -> PackedByteArray:
 	return open
 
 
-# A beat falls: everybody stands where the last step brought them, and learns the next one.
-func _write_beat() -> void:
+func _begin(pose: Pose, beat: int, next: int) -> void:
+	pose.beat = beat
+	pose.next = next
+	pose.done = 0
+
+
+# Writes the next `most` of a pose: everybody stands where the step before brings them, and learns the one after it.
+func _prepare(pose: Pose, most: int) -> void:
+	var from := pose.done
+	var until := mini(from + most, _many)
+	if from >= until:
+		return
 	var spots := PackedVector2Array()
-	for i: int in _many:
-		var next := _post(i, _next)
-		spots.append(Vector2(next.x, next.y))
+	for i: int in range(from, until):
+		var next := _post(i, pose.next)
+		var _put := spots.append(Vector2(next.x, next.y))
 	var grounds: PackedFloat64Array = _heights.call(spots)
-	var swept := Figures.blades_down(_next)
-	var shown := 0
-	var o := 0
-	var m := 0
-	for i: int in _many:
-		_slot[i] = -1
-		if _mode[i] != MARCHES:
-			continue
-		_slot[i] = shown
-		var here := _post(i, _local)
-		var next := _post(i, _next)
+	var swept := Figures.blades_down(pose.next) and pose.next != pose.beat
+	for i: int in range(from, until):
+		var here := _post(i, pose.beat)
+		var next := _post(i, pose.next)
 		var turn := wrapf(next.z - here.z, -PI, PI)
-		_y[i] += _dy[i]
-		_x[i] = here.x
-		_z[i] = here.y
-		_dx[i] = next.x - here.x
-		_dz[i] = next.y - here.y
-		_dy[i] = grounds[i] - _y[i]
-		_yaw[i] = here.z
-		_turn[i] = turn
-		_write(_buf, o, _x[i], _y[i], _z[i], cos(here.z), sin(here.z))
-		_buf[o + 12] = _dx[i]
-		_buf[o + 13] = _dy[i]
-		_buf[o + 14] = _dz[i]
-		_buf[o + 15] = turn
-		o += FLOATS
-		shown += 1
-		if swept and _next != _local:
-			_write_mark(m, i, next)
-			m += 12
-	for view: MultiMeshInstance3D in [_bodies, _blades]:
-		_show(view, _buf, shown)
-	@warning_ignore("integer_division")
-	_show(_marks, _mark_buf, m / 12)
+		var y := _now.y[i] + _now.dy[i]
+		var size := 1.0 if _mode[i] == MARCHES else 0.0
+		pose.x[i] = here.x
+		pose.y[i] = y
+		pose.z[i] = here.y
+		pose.dx[i] = next.x - here.x
+		pose.dy[i] = grounds[i - from] - y
+		pose.dz[i] = next.y - here.y
+		pose.yaw[i] = here.z
+		pose.turn[i] = turn
+		var o := i * FLOATS
+		_write(pose.buf, o, here.x, y, here.y, cos(here.z) * size, sin(here.z) * size, size)
+		pose.buf[o + 12] = pose.dx[i]
+		pose.buf[o + 13] = pose.dy[i]
+		pose.buf[o + 14] = pose.dz[i]
+		pose.buf[o + 15] = turn
+		_write_mark(pose, i, next, size if swept else 0.0)
+	pose.done = until
 
 
-func _show(view: MultiMeshInstance3D, buf: PackedFloat32Array, many: int) -> void:
-	view.multimesh.visible_instance_count = many
-	if many > 0:
-		view.multimesh.custom_aabb = AABB(_at - Vector3(60.0, 20.0, 60.0), Vector3(120.0, 40.0, 120.0))
-		view.multimesh.buffer = buf
+# A beat falls, and what was prepared for it is shown.
+func _take_beat() -> void:
+	_prepare(_then, _many)
+	var old := _now
+	_now = _then
+	_then = old
+	_then.done = 0
+	_local = _now.beat
+	_next = _now.next
+	for view: MultiMeshInstance3D in [_bodies, _blades, _dust]:
+		_show(view, _now.buf)
+	_show(_marks, _now.marks)
+
+
+func _show(view: MultiMeshInstance3D, buf: PackedFloat32Array) -> void:
+	view.multimesh.visible_instance_count = _many
+	view.multimesh.custom_aabb = AABB(_at - Vector3(60.0, 20.0, 60.0), Vector3(120.0, 40.0, 120.0))
+	view.multimesh.buffer = buf
 
 
 # The ground from the edge where it stands now to where it will stand.
-func _write_mark(o: int, i: int, next: Vector3) -> void:
-	var face := Vector3(sin(next.z), 0.0, cos(next.z))
-	var reach := BLADE_AHEAD_M + 0.25
-	var long := maxf(1.2, Vector2(_dx[i], _dz[i]).length())
-	var at := Vector3(next.x, _y[i] + _dy[i] + 0.06, next.y) + face * (reach - long * 0.5)
-	_mark_buf[o] = cos(next.z)
-	_mark_buf[o + 1] = 0.0
-	_mark_buf[o + 2] = sin(next.z) * long
-	_mark_buf[o + 3] = at.x
-	_mark_buf[o + 4] = 0.0
-	_mark_buf[o + 5] = 1.0
-	_mark_buf[o + 6] = 0.0
-	_mark_buf[o + 7] = at.y
-	_mark_buf[o + 8] = -sin(next.z)
-	_mark_buf[o + 9] = 0.0
-	_mark_buf[o + 10] = cos(next.z) * long
-	_mark_buf[o + 11] = at.z
+func _write_mark(pose: Pose, i: int, next: Vector3, size: float) -> void:
+	var fx := sin(next.z)
+	var fz := cos(next.z)
+	var long := maxf(1.2, Vector2(pose.dx[i], pose.dz[i]).length()) * size
+	var off := BLADE_AHEAD_M + 0.25 - long * 0.5
+	_write(pose.marks, i * MARK_FLOATS, next.x + fx * off, pose.y[i] + pose.dy[i] + 0.06, next.y + fz * off, fz * size, fx * size, size)
+	pose.marks[i * MARK_FLOATS + 2] = fx * long
+	pose.marks[i * MARK_FLOATS + 10] = fz * long
 
 
-static func _write(buf: PackedFloat32Array, o: int, x: float, y: float, z: float, c: float, s: float) -> void:
+static func _write(buf: PackedFloat32Array, o: int, x: float, y: float, z: float, c: float, s: float, size: float) -> void:
 	buf[o] = c
 	buf[o + 1] = 0.0
 	buf[o + 2] = s
 	buf[o + 3] = x
 	buf[o + 4] = 0.0
-	buf[o + 5] = 1.0
+	buf[o + 5] = size
 	buf[o + 6] = 0.0
 	buf[o + 7] = y
 	buf[o + 8] = -s
@@ -523,13 +602,13 @@ static func _write(buf: PackedFloat32Array, o: int, x: float, y: float, z: float
 # How much of the step to the next post is made.
 func _eased() -> float:
 	var go := clampf((clock.share() - MOVE_FROM) / (1.0 - MOVE_FROM), 0.0, 1.0)
-	return go * go * (3.0 - 2.0 * go)
+	return go * (0.5 + 0.5 * go)
 
 
 # Nobody turns in the ball's face. While it is about to ride in, or is among them, they hold the last pose before the
 # turn and step on the spot, so what the player has read stays true until they are through.
 func _waits(ball: Vector3, speed: Vector3) -> bool:
-	if _local < 0 or not Figures.blades_down(_local) or Figures.blades_down(_local + 1) or _held >= HOLD_BEATS:
+	if _next < 0 or not Figures.blades_down(_next) or Figures.blades_down(_next + 1) or _held >= HOLD_BEATS:
 		_held = 0
 		return false
 	var off := Vector3(ball.x - _at.x, 0.0, ball.z - _at.z)
@@ -548,15 +627,16 @@ func _standing(i: int) -> bool:
 
 func _place(i: int, go: float) -> Vector3:
 	if _mode[i] == MARCHES:
-		return Vector3(_x[i] + _dx[i] * go, _y[i] + _dy[i] * go, _z[i] + _dz[i] * go)
+		return Vector3(_now.x[i] + _now.dx[i] * go, _now.y[i] + _now.dy[i] * go, _now.z[i] + _now.dz[i] * go)
 	return Vector3(_x[i], _y[i], _z[i])
 
 
 func _settle(i: int, go: float) -> void:
-	_x[i] += _dx[i] * go
-	_y[i] += _dy[i] * go
-	_z[i] += _dz[i] * go
-	_yaw[i] += _turn[i] * go
+	var at := _place(i, go)
+	_x[i] = at.x
+	_y[i] = at.y
+	_z[i] = at.z
+	_yaw[i] = _now.yaw[i] + _now.turn[i] * go
 
 
 func _meet_ball(ball: Vector3, speed: Vector3) -> void:
@@ -569,19 +649,19 @@ func _meet_ball(ball: Vector3, speed: Vector3) -> void:
 	var bz := ball.z
 	var moved := 1.5 / clock.long / (1.0 - MOVE_FROM) if clock.share() > MOVE_FROM else 0.0
 	for i: int in _many:
-		var x := _x[i] + _dx[i] * go - bx
+		var x := _now.x[i] + _now.dx[i] * go - bx
 		if x > far or x < -far:
 			continue
-		var z := _z[i] + _dz[i] * go - bz
+		var z := _now.z[i] + _now.dz[i] * go - bz
 		if z > far or z < -far or _mode[i] != MARCHES:
 			continue
-		var y := _y[i] + _dy[i] * go - ball.y
+		var y := _now.y[i] + _now.dy[i] * go - ball.y
 		var ahead := x * speed.x + z * speed.z >= 0.0 or pace < 4.0
 		if sharp and ahead:
-			var yaw := _yaw[i] + _turn[i] * go
+			var yaw := _now.yaw[i] + _now.turn[i] * go
 			var fx := sin(yaw)
 			var fz := cos(yaw)
-			var against := Vector2(speed.x - _dx[i] * moved, speed.z - _dz[i] * moved)
+			var against := Vector2(speed.x - _now.dx[i] * moved, speed.z - _now.dz[i] * moved)
 			if against.x * fx + against.y * fz < -EDGE * against.length():
 				var ex := x + fx * BLADE_AHEAD_M
 				var ez := z + fz * BLADE_AHEAD_M
@@ -639,16 +719,15 @@ func _throw(i: int, speed: Vector3, go: float) -> void:
 	_fell_at += Vector3(_x[i], _y[i], _z[i])
 
 
-# Its drawing in the figure shrinks to nothing until the next beat leaves it out.
+# Its drawing in the figure shrinks to nothing, and it is left out from the next beat on.
 func _hide(i: int) -> void:
-	var slot := _slot[i]
-	if slot < 0:
-		return
-	var gone := Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(_x[i], _y[i], _z[i]))
-	_bodies.multimesh.set_instance_transform(slot, gone)
-	_blades.multimesh.set_instance_transform(slot, gone)
-	if _marks.multimesh.visible_instance_count > slot:
-		_marks.multimesh.set_instance_transform(slot, gone)
+	var gone := Transform3D(Basis.from_scale(Vector3.ONE * 0.001), _place(i, 0.0))
+	for view: MultiMeshInstance3D in [_bodies, _blades, _marks, _dust]:
+		view.multimesh.set_instance_transform(i, gone)
+	# It may stand in the coming beat already.
+	for at: int in [0, 2, 5, 8, 10]:
+		_then.buf[i * FLOATS + at] = 0.0
+		_then.marks[i * MARK_FLOATS + at] = 0.0
 
 
 func _run_wild(delta: float, ball: Vector3, speed: Vector3) -> void:
@@ -734,11 +813,11 @@ static func blade() -> ArrayMesh:
 	for side: float in [1.0, -1.0]:
 		var z := BLADE_AHEAD_M + side * 0.05
 		tool.set_normal(Vector3(0.0, 0.0, side))
-		for corner: Vector2 in [Vector2(-half, 0.15), Vector2(half, 0.15), Vector2(half, 0.85), Vector2(-half, 0.15), Vector2(half, 0.85), Vector2(-half, 0.85)]:
+		for corner: Vector2 in [Vector2(-half, 0.15), Vector2(half, 0.15), Vector2(half, 1.15), Vector2(-half, 0.15), Vector2(half, 1.15), Vector2(-half, 1.15)]:
 			tool.add_vertex(Vector3(corner.x, corner.y, z))
 		for n: int in teeth:
 			var from := -half + 2.0 * half * n / teeth
-			for corner: Vector2 in [Vector2(from, 0.85), Vector2(from + 2.0 * half / teeth, 0.85), Vector2(from + half / teeth, 1.3)]:
+			for corner: Vector2 in [Vector2(from, 1.15), Vector2(from + 2.0 * half / teeth, 1.15), Vector2(from + half / teeth, 1.7)]:
 				tool.add_vertex(Vector3(corner.x, corner.y, z))
 	return tool.commit()
 

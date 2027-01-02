@@ -6,12 +6,14 @@ extends SceneTree
 # Headless it prints what one step costs in microseconds: the middle, and the slowest in a hundred.
 
 const MarchCrowd := preload("res://src/combat/patterns/march/march_crowd.gd")
+const MarchLook := preload("res://src/combat/patterns/march/march_look.gd")
+const DrawnBetween := preload("res://src/core/drawn_between.gd")
 const Figures := preload("res://src/combat/patterns/march/figures.gd")
 const CrowdStand := preload("res://tools/crowd_stand.gd")
 const HZ := 90.0
 
 var _settings: Dictionary[String, String] = {"figure": "0", "speed": "8", "seconds": "10", "from": "90", "aside": "0",
-	"break": "0", "high": "4.2", "arm": "9.5", "fov": "72"}
+	"break": "0", "high": "4.2", "arm": "9.5", "fov": "72", "world": "1"}
 var _floor := CrowdStand.Floor.new()
 var _crowd: MarchCrowd
 var _ball: Node3D
@@ -37,7 +39,11 @@ func _raise() -> void:
 	_crowd = MarchCrowd.new()
 	root.add_child(_crowd)
 	_crowd.setup(_floor.heights, null, 1.0)
+	_crowd.dress(MarchLook.new().of_world(int(_of("world"))), MarchLook.loose())
 	_crowd.muster(int(_of("figure")), Vector3.ZERO, Vector3.FORWARD)
+	var picture := DrawnBetween.new()
+	picture.drawn = [_crowd.draw]
+	root.add_child(picture)
 	physics_frame.connect(_tick)
 
 

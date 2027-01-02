@@ -29,7 +29,7 @@ func _init() -> void:
 	rod.radial_segments = 8
 	_mast.mesh = rod
 	_mast.position.y = MAST_M * 0.5
-	_mast.material_override = Palette.solid(Palette.RUST)
+	_mast.material_override = Palette.solid(Palette.STEEL_PLATE)
 	var drum := CylinderMesh.new()
 	drum.top_radius = 0.95
 	drum.bottom_radius = 0.95
@@ -60,7 +60,8 @@ func fall() -> void:
 		_gone = FALL_S
 
 
-func _process(delta: float) -> void:
+## Every frame.
+func draw(delta: float) -> void:
 	if not visible:
 		return
 	if _of == null:

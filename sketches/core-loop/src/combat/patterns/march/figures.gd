@@ -12,19 +12,19 @@ const STEPS := CYCLE - RAISED
 enum { FILES, WHEEL, COMBS, RING }
 
 const NAMES: Array[String] = ["files", "wheel", "combs", "ring"]
-const MANY: Array[int] = [80, 40, 48, 36]
-const ROW: Array[int] = [16, 10, 6, 12]
+const MANY: Array[int] = [100, 40, 48, 36]
+const ROW: Array[int] = [25, 10, 6, 12]
 
-const FILE_PITCH_M := 12.5
-const RANK_M := 6.0
-const ABREAST := 4
-const ABREAST_M := 2.1
+const FILE_PITCH_M := 11.0
+const RANK_M := 5.0
+const ABREAST := 5
+const ABREAST_M := 2.2
 const SPOKES := 4
 const SPOKE_MANY := 10
 const SPOKE_FROM_M := 5.0
 const SPOKE_STEP_M := 2.3
 const SPOKE_TURN := 0.16
-const COMB_PITCH_M := 16.0
+const COMB_PITCH_M := 18.0
 const COMB_RANK_M := 3.6
 const RING_OUT_M := 24.0
 const RING_ARC := 1.45
@@ -50,14 +50,15 @@ static func post(figure: int, i: int, beat: int) -> Vector3:
 	return _file(i, gone, back)
 
 
+# Four lanes, so that a ball that comes at the middle has to pick a side.
 static func _file(i: int, gone: int, back: bool) -> Vector3:
 	@warning_ignore("integer_division")
-	var block := i / 16
+	var block := i / 25
 	@warning_ignore("integer_division")
-	var rank := (i % 16) / ABREAST
+	var rank := (i % 25) / ABREAST
 	var side := -1.0 if block % 2 == 0 else 1.0
-	return Vector3((block - 2) * FILE_PITCH_M + (i % ABREAST - 1.5) * ABREAST_M,
-		(rank - 1.5) * RANK_M + side * (gone - STEPS * 0.5) * STEP_M, PI if (side < 0.0) != back else 0.0)
+	return Vector3((block - 1.5) * FILE_PITCH_M + (i % ABREAST - 2.0) * ABREAST_M,
+		(rank - 2.0) * RANK_M + side * (gone - STEPS * 0.5) * STEP_M, PI if (side < 0.0) != back else 0.0)
 
 
 static func _wheel(i: int, gone: int, back: bool) -> Vector3:
@@ -67,12 +68,13 @@ static func _wheel(i: int, gone: int, back: bool) -> Vector3:
 	return Vector3(sin(angle) * out, cos(angle) * out, angle + PI * (-0.5 if back else 0.5))
 
 
-static func _comb(i: int, gone: int, back: bool) -> Vector3:
+# Two combs pass through each other sideways. They side-step, so every blade looks at the ball all the time.
+static func _comb(i: int, gone: int, _back: bool) -> Vector3:
 	var side := 1.0 if i < 24 else -1.0
 	var n := i % 24
 	@warning_ignore("integer_division")
 	return Vector3((n / 6 - 1.5) * COMB_PITCH_M + side * (gone - STEPS * 0.5) * STEP_M,
-		(n % 6 - 2.5) * COMB_RANK_M + side * COMB_RANK_M * 0.25, PI * 0.5 if (side > 0.0) != back else PI * -0.5)
+		(n % 6 - 2.5) * COMB_RANK_M + side * COMB_RANK_M * 0.25, PI)
 
 
 static func _ring(i: int, gone: int, back: bool) -> Vector3:

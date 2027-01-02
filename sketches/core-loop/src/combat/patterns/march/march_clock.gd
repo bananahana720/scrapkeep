@@ -45,5 +45,10 @@ func share() -> float:
 	return clampf(1.0 - left / maxf(long, 0.01), 0.0, 1.0)
 
 
+## As near to a beat as the game asks of a throw.
+func near_beat() -> bool:
+	return minf(left, long - left) <= MusicBeat.window()
+
+
 static func _heard_ahead(beat: Vector2) -> float:
 	return beat.y - beat.x
