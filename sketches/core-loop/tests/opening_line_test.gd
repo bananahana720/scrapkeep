@@ -388,6 +388,7 @@ func _find_behind_the_words(index: int, who: String, kind: String, words: String
 		if _t.check("%s: the find's card comes behind the first words" % who, owed.words.size() == 1 and owed.card.size() == 1
 				and owed.card[0][0] >= owed.words[0][1] - FRAME_S, told):
 			_t.check("%s: and has its full time" % who, _full_time(kind, owed.card[0]), told)
+			@warning_ignore("return_value_discarded")
 			_t.check("%s: the first words come soon after the fight" % who, owed.words[0][0] <= WhyCallout.CALM_SECONDS + WORDS_LATER_S, told)
 			_t.check("%s: and is not long after them" % who, owed.card[0][0] <= owed.words[0][1] + FIND_LATER_S, told)
 	if words in ["", "heard"]:
