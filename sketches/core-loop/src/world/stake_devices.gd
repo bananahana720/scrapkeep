@@ -167,7 +167,7 @@ static func make_offer(device_kind: String, tier: int, pay: String, run, rng: Ra
 
 static func _pick_part(tier: int, run, rng: RandomNumberGenerator) -> String:
 	var pool: Array = Parts.offer_pool(run.class_id(), ItemGen.RARITIES).filter(
-		func(key): return Parts.def(key) != null and Parts.def(key).tier == tier and not Parts.maxed(key, run.parts))
+		func(key): return Parts.def(key) != null and Parts.def(key).tier == tier and not Parts.stacked_out(key, run.parts))
 	pool.sort()
 	var fresh: Array = pool.filter(func(key): return not key in run.parts)
 	if not fresh.is_empty():
