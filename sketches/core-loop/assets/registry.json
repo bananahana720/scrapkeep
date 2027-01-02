@@ -57412,7 +57412,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 1 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_1.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 1 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_1.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -57423,7 +57423,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 2 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_2.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 2 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_2.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -57434,7 +57434,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 3 of a crew of four, with the shovel. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_3.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 3 of a crew of four, with the shovel. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_3.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -57445,7 +57445,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 4 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_4.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 4 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_4.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
