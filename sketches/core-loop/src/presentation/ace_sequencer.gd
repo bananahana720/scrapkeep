@@ -2,6 +2,7 @@ extends RefCounted
 
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
+const DeckFx := preload("res://src/presentation/deck_fx.gd")
 const DeckMoves := preload("res://src/presentation/deck_moves.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WardenMusic := preload("res://src/presentation/warden_music.gd")
@@ -62,7 +63,7 @@ const STEM_BALANCE_DB := {
 class Voice:
 	var stem := ""
 	var section_name := ""
-	var stream: AudioStreamOggVorbis
+	var stream: AudioStream
 	var pb: AudioStreamPlayback
 	var start_pos := 0
 	var pos := 0
@@ -268,6 +269,9 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 # A guest whose pack is not on disk stays away; the band plays without it.
 func _read_guests(kept: Dictionary, sidecar_dir: String) -> void:
 	for guest: Dictionary in WardenMusic.cast(form):
+		if guest.has("midi"):
+			_make_kicks(guest, kept)
+			continue
 		var pack := String(guest["pack"])
 		var id := "%s/%s" % [pack, guest["clip"]]
 		var path := resolve_manifest("res://assets/music_ace/%s/manifest.json" % pack, sidecar_dir)
@@ -292,6 +296,24 @@ func _read_guests(kept: Dictionary, sidecar_dir: String) -> void:
 			streams[file] = stream
 			clip["paths"][stem] = file
 			guest_clips[id] = clip
+
+
+# The kick that no recording has: made on the band's own beat and played like any other guest. Its entry is a
+# beat in, because a section opens a little before its first beat.
+func _make_kicks(guest: Dictionary, kept: Dictionary) -> void:
+	var drop: Dictionary = clips["drop"]
+	var beat := int(drop["beat"])
+	var beats := 2 * int(drop["beats_per_bar"])
+	var id := "%s/%s" % [guest["pack"], guest["clip"]]
+	var key := "%s:%d:%d" % [id, guest["midi"], beat]
+	var stream: AudioStreamWAV = kept.get(key)
+	if not is_instance_valid(stream):
+		stream = DeckFx.hard_kicks(int(guest["midi"]), beat, beats)
+	streams[key] = stream
+	guest_clips[id] = {
+		"beat": beat, "bar": drop["bar"], "entry": beat, "exit": beats * beat, "sample_count": beats * beat,
+		"loop": true, "loop_offset": 0, "paths": {guest["stem"]: key},
+	}
 
 
 # The build_frames of the pack at manifest_path, read from its manifest without loading the pack.
@@ -1573,7 +1595,7 @@ func _open_fill(at: int) -> void:
 
 
 # A guest that already plays goes on where it is: its place at the frame at, else from.
-func _carried_on(stream: AudioStreamOggVorbis, from: int, at: int) -> int:
+func _carried_on(stream: AudioStream, from: int, at: int) -> int:
 	for v: Voice in voices:
 		if v.stream == stream and not v.guest.is_empty() and v.loop:
 			var place := v.pos + at - clock

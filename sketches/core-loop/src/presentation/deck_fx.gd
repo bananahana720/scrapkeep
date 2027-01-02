@@ -14,6 +14,13 @@ const IMPACT_BOOM_GAIN := 0.26
 const VIKING_KICK_BUILD_GAIN := 0.24
 const VIKING_KICK_IMPACT_GAIN := 0.34
 const VIKING_CLICK_HP_HZ := 4800.0
+# A hardstyle kick: the pitch falls onto a note of the tune, and the driven tail holds it for most of the beat.
+const HARD_KICK_PEAK := 0.5
+const HARD_KICK_DRIVE := 2.6
+const HARD_KICK_SWEEP := 5.0
+const HARD_KICK_SWEEP_S := 0.012
+const HARD_KICK_TAIL := 0.86
+const HARD_KICK_LP_HZ := 900.0
 
 const NOTCH_LO_HZ := 1800.0
 const NOTCH_HI_HZ := 4400.0
@@ -107,6 +114,38 @@ static func viking_build(tier: int, bar_frames: int, beat_frames: int) -> Packed
 	_cap_peak(out)
 	_cache[key] = out
 	return out
+
+
+# A drum track of hard kicks, one a beat on one note, that loops without a seam. It is made while a band is read,
+# which may be off the main thread, so the band keeps it and not the cache here.
+static func hard_kicks(midi: int, beat_frames: int, beats: int) -> AudioStreamWAV:
+	var frames := int(HARD_KICK_TAIL * beat_frames)
+	var hz := 440.0 * pow(2.0, (midi - 69) / 12.0)
+	var smooth := 1.0 - exp(-TAU * HARD_KICK_LP_HZ / RATE_F)
+	var mono := PackedFloat32Array()
+	mono.resize(frames)
+	var phase := 0.0
+	var low := 0.0
+	var peak := 0.000001
+	for i in frames:
+		var at := i / RATE_F
+		phase += TAU * hz * (1.0 + HARD_KICK_SWEEP * exp(-at / HARD_KICK_SWEEP_S)) / RATE_F
+		var env := minf(1.0, at / 0.002) * (0.72 + 0.28 * exp(-at / 0.05)) * (1.0 - smoothstep(0.7 * frames, frames, i))
+		low += smooth * (tanh(HARD_KICK_DRIVE * sin(phase)) * env - low)
+		mono[i] = low
+		peak = maxf(peak, absf(low))
+	var beat := PackedVector2Array()
+	beat.resize(beat_frames)
+	for i in frames:
+		beat[i] = Vector2.ONE * (mono[i] * HARD_KICK_PEAK / peak)
+	var wav := wav_of(beat)
+	var track := PackedByteArray()
+	for i in beats:
+		track.append_array(wav.data)
+	wav.data = track
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = beats * beat_frames
+	return wav
 
 
 static func downlifter(bar_frames: int) -> PackedVector2Array:
