@@ -1,5 +1,5 @@
 # smoke: timeout=120s fixed-fps=60
-# guards: src/presentation/craft_ball.gd src/movement/player_ball.gd
+# guards: src/presentation/craft_ball.gd _notification build _follow_ball
 extends SceneTree
 
 # The shader keeps the pilot inside the shell, and for that it has to know where the ball is. Time can stand still while
