@@ -78,10 +78,14 @@ const ROW_GAP := 2.0
 # Every prize is drawn this wide, times its share.
 const PRIZE_WIDE_M := 4.4
 const PRIZE_SIZE := 0.38
-const CORD_M := 0.1
+const CORD_M := 0.28
+# A dark edge, so that it stands out from sand and haze as from rock.
+const CORD_EDGE_M := 0.46
 const PRIZE_UP := 0.85
 const SECOND_SIZE := 0.17
+# A second and a third prize of one ring hang to its right and its left.
 const SECOND_ASIDE := Vector3(0.75, 0.4, 0.0)
+const THIRD_ASIDE := Vector3(-0.75, 0.4, 0.0)
 const HOOP_ON_BELL := 1.7
 const HOOP_ON_ELITE := 2.2
 const HOOP_OVER_M := 0.9
@@ -286,6 +290,8 @@ func _send_elite(body: EnemyBase) -> void:
 	var elite := Elite.new()
 	elite.ref = weakref(body)
 	elite.hoop = _bell_hoops.pop_back()
+	# The hoop takes the place of the mark that every elite wears.
+	EliteAffixes.hide_mark(body)
 	elite.up = _top_of(body) + HOOP_OVER_M
 	_elites.append(elite)
 	var _wired := body.died.connect(func(_at: Vector3, _scrap: int) -> void: _elite_fell(body), CONNECT_ONE_SHOT)
@@ -343,12 +349,17 @@ func _step_elites() -> void:
 		changed.emit(state, rings)
 
 
+# How far all that is seen of it reaches over its middle, what it wears on its head too.
 static func _top_of(elite: Node3D) -> float:
 	var top := 1.0
 	for node in elite.find_children("*", "CollisionShape3D", true, false):
 		var body := node as CollisionShape3D
 		if body.shape != null:
 			top = maxf(top, (body.global_transform * body.shape.get_debug_mesh().get_aabb()).end.y - elite.global_position.y)
+	for node in elite.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		if part.mesh != null and part.is_visible_in_tree():
+			top = maxf(top, (part.global_transform * part.mesh.get_aabb()).end.y - elite.global_position.y)
 	return top
 
 
@@ -519,8 +530,14 @@ func _land_wave() -> Node3D:
 	var drops: Array[Vector3] = []
 	var elite: Node3D = null
 	var heavy_at := crew.rfind_custom(func(rank: Dictionary) -> bool: return rank.kind == heavy)
+	var heavy_place := _heavy_place(heavy_at)
 	for i in crew.size():
-		var a := away + (float(i) - (crew.size() - 1) * 0.5) * 0.5
+		var place := i
+		if i == heavy_at:
+			place = heavy_place
+		elif i == heavy_place:
+			place = heavy_at
+		var a := away + (float(place) - (crew.size() - 1) * 0.5) * 0.5
 		var spot := centre + Vector3(cos(a), 0.0, sin(a)) * radius * 0.6
 		drops.append(ctx.terrain.drop_point(spot.x, spot.z, 2.4))
 		var affix := EliteAffixes.for_world(world, int(ctx.run.run_seed) + rings) if i == heavy_at else ""
@@ -537,6 +554,12 @@ func _land_wave() -> Node3D:
 	WaveCross.mark(self, drops, 0.0, WAVE_CROSS_HOLD_S)
 	ctx.events.world_fact.emit("arena_wave", centre)
 	return elite
+
+
+# Each further elite of a yard lands one place nearer the middle of the row, clear of the one before. It trades places
+# with one of its crew, so that a wave lands on the same spots as ever.
+func _heavy_place(own: int) -> int:
+	return maxi(own - maxi(rings - 1, 0), 0) if own >= 0 else own
 
 
 func _row_waves() -> Array:
@@ -624,6 +647,16 @@ func _build_props() -> void:
 		cord.mesh = strip
 		cord.material_override = Palette.solid(Palette.BRASS, FlashGuard.emit(0.4))
 		cord.visible = false
+		var edge := MeshInstance3D.new()
+		edge.name = "Edge"
+		var sleeve := BoxMesh.new()
+		sleeve.size = Vector3(CORD_EDGE_M, CORD_EDGE_M, 1.0)
+		edge.mesh = sleeve
+		var dark := Palette.unshaded(Palette.CHARCOAL)
+		dark.cull_mode = BaseMaterial3D.CULL_FRONT
+		edge.material_override = dark
+		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cord.add_child(edge)
 		_props.add_child(cord)
 		_cords.append(cord)
 	_prizes = []
@@ -1000,8 +1033,11 @@ func _lay_prizes() -> void:
 			# A flat one stands on its edge.
 			if box.get_shortest_axis_index() == Vector3.AXIS_Y:
 				prize.rotation.x = PI * 0.5
+			# A long one shows its side, not its end.
+			elif box.get_longest_axis_index() == Vector3.AXIS_Z:
+				prize.rotation.y = PI * 0.5
 			prize.scale = Vector3.ONE * size * PRIZE_WIDE_M / maxf(wide, 0.01)
-			prize.position = Vector3.UP * PRIZE_UP if nth == 0 else SECOND_ASIDE
+			prize.position = [Vector3.UP * PRIZE_UP, SECOND_ASIDE, THIRD_ASIDE][mini(nth, 2)]
 			hoops[i].add_child(prize)
 
 

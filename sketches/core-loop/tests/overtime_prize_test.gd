@@ -1,6 +1,7 @@
 # smoke: fixed-fps=60 timeout=60s
 extends SceneTree
-# guards: src/build/build.gd overtime_shapes overtime_paid _overtime_part
+# guards: src/build/build.gd overtime_shapes overtime_paid _overtime_part _overtime_active
+# guards: src/combat/actives/active_offers.gd shape_of
 
 # What the bell's hoops show is what its pot pays, in the real build:
 #   (a) one, two and three rings pay the panel, the part and the better part with a core that were drawn, whatever the
@@ -8,12 +9,18 @@ extends SceneTree
 #   (b) a part that has become one too many since is swapped for another, never for the better part that hangs beside it;
 #       so is a relic whose slot another one has taken since;
 #   (c) what was drawn in another stage is not paid;
-#   (d) a run without scrap is shown nothing and paid nothing.
+#   (d) a run without scrap is shown nothing and paid nothing;
+#   (e) the third ring pays the active item that hung in its hoop, or none where none did, and fewer rings never pay
+#       one. One that came into the pilot's hands since is swapped for another that is not there. Every active has a
+#       shape of its own to hang.
 
+const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const Build := preload("res://src/build/build.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
+const MakerBonuses := preload("res://src/build/maker_bonuses.gd")
 const Parts := preload("res://src/build/parts.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Relics := preload("res://src/build/relics.gd")
@@ -28,6 +35,7 @@ const MOST := 50
 # A swap hits on the part beside it only now and then, so it takes many draws to see it.
 const SWAPS := 400
 const RELICS := 60
+const ACTIVES := 40
 
 class Flow:
 	var run: RunState
@@ -37,6 +45,39 @@ class Flow:
 
 	func run_key() -> int:
 		return 0
+
+
+# The active slot: what is in the pilot's hands, and what a pot put there.
+class Rack:
+	var active_id := ""
+	var hand: Array[String] = []
+	var taken: Array[String] = []
+
+	func enabled() -> bool:
+		return true
+
+	func rows() -> Dictionary:
+		return ActiveDefs.ROWS
+
+	func held() -> Array:
+		return hand
+
+	func take(id: String, _at: Vector3) -> bool:
+		taken.append(ActiveOffers.active_of(id))
+		return true
+
+
+class Spawner:
+	extends Node
+	var actives := Rack.new()
+
+
+class Ball:
+	extends Node
+	var tree: Variant = null
+
+	func ball_position() -> Vector3:
+		return Vector3.ZERO
 
 
 # What the build asks of the game while it draws and pays a pot.
@@ -56,6 +97,8 @@ var _racks: HookRacks
 var _clock: RunClock
 var _got_parts: Array[String] = []
 var _surplus := 0
+# Only while the active slot is tried. The other checks run without one.
+var _rack: Rack
 
 
 func _initialize() -> void:
@@ -95,6 +138,7 @@ func _play() -> void:
 	_slot_taken()
 	_other_stage()
 	_scrapless()
+	_actives(ctx)
 	Synergies.table = null
 	_build.free()
 	ctx.events.free()
@@ -105,6 +149,8 @@ func _play() -> void:
 func _pay(rings: int) -> Array[Array]:
 	_got_parts.clear()
 	_surplus = 0
+	if _rack != null:
+		_rack.taken.clear()
 	var cores := _run.bonus_cores
 	var before := _plates()
 	_build.overtime_paid(Vector3(0.0, 2.0, 0.0), rings)
@@ -234,3 +280,81 @@ func _other_stage() -> void:
 		_t.check("(c) draw %d: another stage's pot pays its own" % (nth + 1), _pay(2) == here, "got %s" % [_got_parts])
 		_run.stage = home
 	_t.check("(c) and the two stages draw differently", 2 * unlike > DRAWS, "%d of %d" % [unlike, DRAWS])
+
+
+func _actives(ctx: Ctx) -> void:
+	var spawner := Spawner.new()
+	var ball := Ball.new()
+	ctx.spawner = spawner
+	ctx.player = ball
+	_rack = spawner.actives
+	_build.makers = MakerBonuses.new(_build)
+	_every_shape()
+	_active_as_shown()
+	_active_held()
+	_rack = null
+	ctx.spawner = null
+	ctx.player = null
+	_build.makers = null
+	spawner.free()
+	ball.free()
+
+
+func _every_shape() -> void:
+	var shapes: Array[Mesh] = []
+	for id: String in ActiveDefs.ROWS:
+		var shape := ActiveOffers.shape_of(id) if ActiveOffers.SHAPES.has(id) else null
+		_t.check("(e) %s has a shape of its own" % id, shape != null and shape.get_surface_count() > 0 and shape not in shapes)
+		shapes.append(shape)
+
+
+# The active whose shape hangs in the third hoop, or nothing.
+func _active_in(shown: Array[Array]) -> String:
+	for id: String in ActiveDefs.ROWS:
+		if ActiveOffers.shape_of(id) in shown[2]:
+			return id
+	return ""
+
+
+func _active_as_shown() -> void:
+	var with := 0
+	var wrong: Array[String] = []
+	for nth in ACTIVES:
+		for rings: int in [1, 2, 3]:
+			_run.parts.clear()
+			var shown := _build.overtime_shapes()
+			var active := _active_in(shown)
+			_pick_up(nth)
+			_pay(rings)
+			var due: Array[String] = []
+			if rings == 3 and active != "":
+				due.append(active)
+				with += 1
+			if _rack.taken != due:
+				wrong.append("draw %d, %d rings: %s for %s" % [nth + 1, rings, _rack.taken, due])
+	_t.check("(e) a pot pays the active that hung there, with the third ring alone", wrong.is_empty(), "%d wrong: %s" % [wrong.size(), wrong.slice(0, 3)])
+	_t.check("(e) some third rings show one and some do not", with > 0 and with < ACTIVES, "%d of %d" % [with, ACTIVES])
+
+
+func _active_held() -> void:
+	var ids: Array[String] = []
+	ids.assign(ActiveDefs.ROWS.keys())
+	var tried := 0
+	var wrong: Array[String] = []
+	for nth in ACTIVES:
+		_run.parts.clear()
+		_rack.hand.clear()
+		var active := _active_in(_build.overtime_shapes())
+		if active == "":
+			# The next pot draws otherwise.
+			_pay(3)
+			continue
+		tried += 1
+		# In turn: that one and another, and all but one.
+		var other := ids[(ids.find(active) + 1 + nth % (ids.size() - 1)) % ids.size()]
+		_rack.hand.assign([active, other] if tried % 2 == 1 else ids.filter(func(id: String) -> bool: return id != other))
+		_pay(3)
+		if _rack.taken.size() != 1 or _rack.taken[0] in _rack.hand:
+			wrong.append("%s with %s in hand" % [_rack.taken, _rack.hand])
+	_rack.hand.clear()
+	_t.check("(e) an active held since is swapped for one that is not", tried > 1 and wrong.is_empty(), "%d of %d wrong: %s" % [wrong.size(), tried, wrong.slice(0, 2)])

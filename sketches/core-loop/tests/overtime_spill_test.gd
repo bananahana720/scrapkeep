@@ -1,6 +1,7 @@
 # smoke: fixed-fps=60 timeout=60s
 extends SceneTree
-# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _drop_hoop _tie_cords
+# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props
+# guards: src/combat/elite_affixes.gd hide_mark
 # guards: src/presentation/audio.gd _set_world_fact
 
 # The bell's stake, on flat ground with stand-ins for the ball and the machines:
@@ -11,9 +12,13 @@ extends SceneTree
 #   (d) a hoop that a hit can cost is red and tipped, a safe one brass and level;
 #   (e) the music counts the rings, and a spill ends its count;
 #   (f) each hoop carries what its ring adds, to its elite and on to the pot. When an elite leaves, the first prizes are
-#       the ones in play again. A spill throws them out in their hoops, and after a while they are gone;
+#       the ones in play again. A spill throws them out in their hoops, and after a while they are gone. A third prize in
+#       one hoop hangs to the left, clear of the second;
 #   (g) a cord ties each hoop that was rung to the pot, never red as an attack is, until the pot is spilled or paid;
-#   (h) a prize without a shape leaves its hoop empty and the bell as good as ever.
+#   (h) a prize without a shape leaves its hoop empty and the bell as good as ever;
+#   (i) an elite's hoop hangs over all that is seen of it, in the place of the mark that elites wear, which is hidden;
+#   (j) the elites of one yard land well apart, and every wave lands on the same spots as the first;
+#   (k) each cord has a dark edge, wider than the cord and behind it.
 
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const Audio := preload("res://src/presentation/audio.gd")
@@ -27,6 +32,9 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const LOCK := {"overtime": {"flow": [0.0, 0.0, 1.0]}, "radius_m": 26.0, "waves": [["chaser"]]}
+const FULL_LOCK := {"overtime": {"flow": [0.0, 0.0, 1.0]}, "radius_m": 26.0, "waves": [["chaser", "chaser", "lobber", "lobber"]]}
+# Two neighbours in a row are a little farther from each other.
+const ELITES_APART_M := 7.0
 # So many ticks and a hoop hangs where it belongs.
 const SETTLES := 90
 const FAR := Vector3(0.0, 1.0, -60.0)
@@ -70,16 +78,35 @@ class Foe:
 		down = true
 		died.emit(global_position, 0)
 
+	# A low body, a crown well over it and the mark of an elite on top.
+	func dress() -> void:
+		var hull := CollisionShape3D.new()
+		hull.shape = BoxShape3D.new()
+		add_child(hull)
+		_wear("Crown", 3.0)
+		_wear("EliteMark", 6.0)
+
+	func _wear(called: String, up: float) -> void:
+		var part := MeshInstance3D.new()
+		part.name = called
+		part.mesh = BoxMesh.new()
+		part.position.y = up
+		add_child(part)
+
 
 class Spawner:
 	extends Node3D
 	var elites: Array[Foe] = []
+	# Where each machine came down, in order.
+	var landed: Array[Vector3] = []
 
 	func spawn_enemy(kind: String, at: Vector3) -> Node3D:
 		var foe := Foe.new()
 		add_child(foe)
 		foe.global_position = at
+		landed.append(at)
 		if kind == Overtime.ELITE_KIND:
+			foe.dress()
 			elites.append(foe)
 		return foe
 
@@ -93,9 +120,13 @@ class Run:
 class Build:
 	var paid: Array[int] = []
 	var bare := false
+	var with_active := false
 
 	func overtime_shapes() -> Array[Array]:
-		return [[null if bare else _shape("one")], [_shape("two")], [_shape("three"), _shape("core")]]
+		var third: Array[Mesh] = [_shape("three"), _shape("core")]
+		if with_active:
+			third.append(_shape("active"))
+		return [[null if bare else _shape("one")], [_shape("two")], third]
 
 	func _shape(called: String) -> Mesh:
 		var mesh := BoxMesh.new()
@@ -145,21 +176,26 @@ func _run() -> void:
 	await _all_gone()
 	await _hoops()
 	await _prizes()
+	_third_prize()
 	await _prizes_after_one_left()
 	await _thrown()
 	await _cords()
 	await _no_shape()
+	await _over_its_head()
+	_apart()
+	_edges()
 	await _ram()
 	_music()
 	quit(_t.verdict())
 
 
-func _offer() -> void:
+func _offer(lock := LOCK) -> void:
 	_ctx.spawner.elites.clear()
+	_ctx.spawner.landed.clear()
 	_ctx.build.paid.clear()
 	_facts.clear()
 	_ctx.player.at = FAR
-	_bell.offer(Vector3.ZERO, 0.0, LOCK)
+	_bell.offer(Vector3.ZERO, 0.0, lock)
 
 
 func _hit(lost: float, source := "ram") -> void:
@@ -271,6 +307,21 @@ func _prizes() -> void:
 	_t.eq("(f) both are in the pot that pays", _carried(), {"pot": ["one", "two"]})
 
 
+func _third_prize() -> void:
+	_ctx.build.with_active = true
+	_offer()
+	_ctx.build.with_active = false
+	var places := {}
+	for hoop in _seen():
+		for prize: MeshInstance3D in hoop.get_children():
+			places[prize.mesh.resource_name] = prize.transform * prize.mesh.get_aabb()
+	_t.check("(f) a hoop holds three prizes", places.has_all(["three", "core", "active"]), str(places.keys()))
+	var second: AABB = places.get("core", AABB())
+	var third: AABB = places.get("active", AABB())
+	_t.check("(f) the third hangs to the left, the second to the right", third.end.x < 0.0 and second.position.x > 0.0, "%s, %s" % [third, second])
+	_t.check("(f) and they are clear of each other", third.has_volume() and not third.intersects(second), "%s, %s" % [third, second])
+
+
 func _prizes_after_one_left() -> void:
 	_offer()
 	_ring_to(Vector3(40.0, 0.0, 0.0))
@@ -342,6 +393,65 @@ func _no_shape() -> void:
 	_t.eq("(h) only the hoop without a shape is empty", _carried(), {"bell": ["", "core three", "two"]})
 	_t.check("(h) the bell, the pot and the sluice stand", ["bell", "pot", "sluice"].all(func(id: String) -> bool: return _bell.prop_at(id) != Vector3.INF))
 	_t.check("(h) and it rings", _bell.ring() and _bell.rings == 1)
+
+
+func _over_its_head() -> void:
+	_offer()
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	var elite := _ctx.spawner.elites[0]
+	var crown := elite.get_node("Crown") as MeshInstance3D
+	var mark := elite.get_node("EliteMark") as MeshInstance3D
+	var hoops: Array[MeshInstance3D] = _seen().filter(func(seen: MeshInstance3D) -> bool: return _prize_in(seen) == "one")
+	_t.eq("(i) one hoop rides over the elite", hoops.size(), 1)
+	var hoop: AABB = hoops[0].global_transform * hoops[0].mesh.get_aabb()
+	var head := (crown.global_transform * crown.mesh.get_aabb()).end.y
+	_t.check("(i) it hangs clear of what the elite wears", hoop.position.y > head, "hoop from %.2f, head to %.2f" % [hoop.position.y, head])
+	_t.check("(i) and the elite's own mark is hidden", not mark.is_visible_in_tree())
+	_t.check("(i) so the hoop takes its place, not one above it", hoop.position.y < mark.global_position.y, "hoop from %.2f, mark at %.2f" % [hoop.position.y, mark.global_position.y])
+
+
+func _apart() -> void:
+	_offer(FULL_LOCK)
+	var waves: Array[Array] = []
+	var came: Array[Vector3] = []
+	for i in Overtime.MAX_RINGS:
+		_ctx.spawner.landed.clear()
+		_t.check("(j) the bell rings for a full crew", _bell.ring())
+		var spots := _ctx.spawner.landed.duplicate()
+		spots.sort()
+		waves.append(spots)
+		came.append(_ctx.spawner.elites[-1].global_position)
+	_t.eq("(j) a wave is its crew and the elite", waves[0].size(), 5)
+	for i in range(1, waves.size()):
+		var same := waves[i].size() == waves[0].size()
+		for k in mini(waves[i].size(), waves[0].size()):
+			var spot: Vector3 = waves[i][k]
+			same = same and spot.distance_to(waves[0][k]) < 0.01
+		_t.check("(j) wave %d lands on the spots of the first" % (i + 1), same, "%s, first %s" % [waves[i], waves[0]])
+	for pair: Array in [[0, 1], [0, 2], [1, 2]]:
+		var far := came[pair[0]].distance_to(came[pair[1]])
+		_t.check("(j) elites %d and %d land apart" % [pair[0] + 1, pair[1] + 1], far >= ELITES_APART_M, "%.1f m" % far)
+
+
+func _edges() -> void:
+	_offer()
+	var cords := _bell.find_children("OvertimeCord*", "MeshInstance3D", true, false).filter(func(cord: Node) -> bool:
+		return not cord.get_parent().is_queued_for_deletion())
+	_t.eq("(k) a cord a ring", cords.size(), Overtime.MAX_RINGS)
+	for cord: MeshInstance3D in cords:
+		_t.check("(k) %s has a dark edge" % cord.name, cord.get_children().any(_edges_it.bind(cord.mesh.get_aabb().size)))
+
+
+# Only its far sides are drawn: a whole dark box would hide the cord.
+func _edges_it(node: Node, cord: Vector3) -> bool:
+	var edge := node as MeshInstance3D
+	if edge == null or not edge.visible:
+		return false
+	var mat := edge.material_override as StandardMaterial3D
+	var wide := edge.transform * edge.mesh.get_aabb()
+	return mat != null and mat.albedo_color.is_equal_approx(Palette.CHARCOAL) and mat.cull_mode == BaseMaterial3D.CULL_FRONT \
+		and wide.size.x > cord.x and wide.size.y > cord.y
 
 
 func _tied_soon() -> Array:

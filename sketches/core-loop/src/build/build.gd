@@ -49,6 +49,7 @@ const TradePockets := preload("res://src/world/trade_pockets.gd")
 const GATE_CHOICES := 2
 # The rarities of the part that a second and a third ring add.
 const OVERTIME_TABLES := [["rare"], ["rare", "relic"]]
+const OVERTIME_ACTIVES := ["rare", "relic"]
 const SHELL_SCRAP_PER_HP := 5.0
 const SHELL_AIR_FACTOR := 0.75
 const RIVETED_SHELL := "riveted_shell"
@@ -1751,6 +1752,9 @@ class OvertimeDraw:
 	var stage := 0
 	var panel := ""
 	var parts: Array[String] = []
+	# What the third ring puts in the active slot, or nothing.
+	var active := ""
+	var whole := false
 
 	func _init(from: RandomNumberGenerator, at_stage: int, pilot: String) -> void:
 		rng = from
@@ -1762,6 +1766,22 @@ func _overtime_part(drawn: OvertimeDraw, nth: int) -> String:
 	var picks: Array = Parts.roll_high_impact(drawn.rng, OVERTIME_TABLES[nth], _class_id(), ctx.run.parts, 1, drawn.parts, ctx.run.part_offers, drawn.stage, nth == 1,
 		ctx.player.tree if ctx.player != null else null)
 	return String(picks[0]) if not picks.is_empty() else ""
+
+
+# One that has come into the pilot's hands since it was shown is swapped for another.
+func _overtime_active(drawn: OvertimeDraw) -> String:
+	if not drawn.whole:
+		drawn.whole = true
+		drawn.active = active_offer_for_channel("vault", OVERTIME_ACTIVES, drawn.rng, true)
+	var rack: Object = active_rack()
+	if rack == null:
+		return ""
+	var held: Array = rack.call("held")
+	if drawn.active == "" or ActiveOffers.active_of(drawn.active) not in held:
+		return drawn.active
+	var rows: Dictionary = rack.call("rows")
+	var others := ActiveOffers.pool(rows, OVERTIME_ACTIVES, held)
+	return ActiveOffers.offer_id(String(others[drawn.rng.randi_range(0, others.size() - 1)])) if not others.is_empty() else ""
 
 
 func _overtime_stage() -> int:
@@ -1780,6 +1800,9 @@ func overtime_shapes() -> Array[Array]:
 		drawn.parts.append(_overtime_part(drawn, i))
 		out.append([hooks.hung_mesh(drawn.parts[i])] if drawn.parts[i] != "" else [])
 	out[2].append(hooks.hung_mesh("core"))
+	var active := _overtime_active(drawn)
+	if active != "":
+		out[2].append(ActiveOffers.shape_of(ActiveOffers.active_of(active)))
 	return out
 
 
@@ -1812,7 +1835,7 @@ func overtime_paid(at: Vector3, rings: int, finds: Array = [], in_hand := false)
 			ctx.run.add_part(found[0], "overtime")
 	if rings >= 3:
 		ctx.run.add_core("overtime", at)
-		var active := active_offer_for_channel("vault", ["rare", "relic"], rng, true)
+		var active := _overtime_active(drawn)
 		if active != "":
 			active_rack().take(active, ctx.player.ball_position())
 
