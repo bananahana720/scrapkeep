@@ -130,6 +130,7 @@ jobs:
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
             /sketches/core-loop/assets/textures/**/*.import
+            /sketches/core-loop/assets/textures/wear/
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
             !/sketches/core-loop/assets/far/**/*.glb
@@ -322,6 +323,7 @@ jobs:
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
             /sketches/core-loop/assets/textures/**/*.import
+            /sketches/core-loop/assets/textures/wear/
             !/sketches/core-loop/assets/fonts/
             !/sketches/core-loop/assets/concepts/
             !/sketches/core-loop/assets/park/*/cliffs.res
