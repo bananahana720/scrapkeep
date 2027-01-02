@@ -23,6 +23,7 @@ const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
@@ -2934,6 +2935,7 @@ func _take_part(part: Node) -> void:
 
 
 func _list_drawn(part: GeometryInstance3D) -> void:
+	BodyPixels.mark_part(part)
 	_lod_geos.append(part)
 	if part is MultiMeshInstance3D or (part is MeshInstance3D and not _shader_instances.has(part)):
 		_hull_parts.append(part)
@@ -3568,6 +3570,7 @@ func _dress_bake() -> void:
 		sync_shader_instances(true)
 		var owned := owned_materials()
 		for paint in owned:
+			BodyPixels.mark(paint)
 			PaintKeep.hold(paint)
 		BakeLook.dress(self, owned)
 		for paint in owned:
@@ -5005,6 +5008,7 @@ static func _status_mat(key: String) -> StandardMaterial3D:
 			mat = Palette.unshaded(EventKinds.state_color("will_break"))
 		_:
 			mat = StandardMaterial3D.new()
+	BodyPixels.mark(mat)
 	_status_mats[key] = mat
 	return mat
 

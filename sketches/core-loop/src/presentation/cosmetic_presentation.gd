@@ -169,6 +169,7 @@ func _detail(group: String, id: String) -> Dictionary:
 
 
 const PLATE_SHADER := """shader_type spatial;
+stencil_mode write, compare_always, 128;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D decal_mask : source_color, filter_linear_mipmap;
 uniform vec4 decal_tint : source_color;
@@ -243,6 +244,7 @@ func decal_material(placement: String, row: Dictionary) -> ShaderMaterial:
 
 static func _core_decal_code() -> String:
 	return """shader_type spatial;
+stencil_mode write, compare_always, 128;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D decal_mask : source_color, filter_linear_mipmap;
 uniform vec4 decal_tint : source_color;
@@ -290,6 +292,7 @@ func _apply_companion(row: Dictionary) -> void:
 		return
 	var shader := Shader.new()
 	shader.code = """shader_type spatial;
+stencil_mode write, compare_always, 128;
 uniform vec4 paint_tint : source_color;
 uniform float paint_roughness;
 void fragment() {

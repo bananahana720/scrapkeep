@@ -120,6 +120,7 @@ func _build_marker() -> void:
 		_marker.material_override = _earth_material()
 		_marker.position.y = -half_height
 		_marker.top_level = false
+		_marker.set_meta(BodyPixels.GROUND, true)
 		add_child(_marker)
 		return
 	for part in _parts():
