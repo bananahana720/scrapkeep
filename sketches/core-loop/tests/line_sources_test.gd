@@ -81,9 +81,6 @@ const SILENT := {
 		"fleet.plated_brute.trick_repeated.3", "fleet.plated_brute.trick_repeated.7",
 		"fleet.ramp_flipper.trick_repeated.7", "fleet.ramp_flipper.trick_repeated.8",
 	],
-	"only the meeting and the wound of a rival are noted": [
-		"moss.first_words.31", "moss.gave_away.13", "patch.gave_away.5", "tarn.gave_away.1",
-	],
 	"the game has a signal for the moment that no line hears": [
 		"fleet.chaser.pack_offshift.2", "fleet.hooker.pack_offshift.2",
 	],
@@ -252,6 +249,8 @@ func _read_facts() -> void:
 				names = [name.trim_prefix("\"").trim_suffix("\"")]
 			elif constants.has(name):
 				names = [constants[name]]
+			elif name.ends_with(".fact)"):
+				names = stems
 			elif name.contains("+ \""):
 				var suffix := name.get_slice("+ \"", 1).trim_suffix("\"")
 				names = stems.map(func(stem): return String(stem) + suffix)

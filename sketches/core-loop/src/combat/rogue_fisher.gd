@@ -1093,11 +1093,6 @@ func _hurt_itself(amount: float) -> void:
 	_strike_body(self, amount)
 
 
-func _tell(moment: String) -> void:
-	if _reaction_bus != null and _reaction_bus.has_signal("moment_seen"):
-		_reaction_bus.emit_signal("moment_seen", moment, {"by": kind})
-
-
 # --- the look ---
 
 func _build_body() -> void:
