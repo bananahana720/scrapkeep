@@ -173,5 +173,6 @@ func _weather_yard_surfaces() -> void:
 			var m := crowd.multimesh.mesh
 			for s in m.get_surface_count():
 				var sm := m.surface_get_material(s) as StandardMaterial3D
+				# The cloth is dressed as the bowl stands up and again at the bind: one tile for both, or the order decides.
 				if sm != null:
-					PropMeshes.weather_existing_material(sm, 3.0)
+					PropMeshes.weather_existing_material(sm, Palette.GRAIN_METRES)

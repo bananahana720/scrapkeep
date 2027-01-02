@@ -13,8 +13,8 @@ extends SceneTree
 #   --words=owed   with told or found, only the ride with the first words still to come, --words=heard only the one in which
 #                  they were heard, --words=same only the one in which they and the find fall due in the same frame
 #   - A find made in a fight shows its card after it. With the first words still owed it comes behind them by itself, once,
-#     for its full time, and at most 6 seconds later than for a player who has heard them, whose card comes in the first calm. A
-#     part really picked up counts as waiting only once that calm is there: a line begun before it is read first.
+#     for its full time, and within 2 seconds of their end. They come at most 6 seconds into the first calm: the park's name and
+#     the foreman's note, which a fight holds back, go before them. Who has heard them gets the card in that first calm. A part really picked up counts as waiting only once that calm is there: a line begun before it is read first.
 #     The same for one made in the very frame in which the words go up: they stand to the end, and the card follows.
 #   - Nobody else's line has that right. With the first words owed but still resting, a crew that has waited long enough
 #     to go before them has its line after the find's card.
@@ -76,7 +76,8 @@ const STUCK_S := 1.0
 const FIND_FIGHT_S := 20.0
 const FIND_WATCHED_S := 18.0
 const FIND_GONE_S := 2.0
-const FIND_LATER_S := 6.0
+const WORDS_LATER_S := 6.0
+const FIND_LATER_S := 2.0
 const FOUND_PART := "load_dividend"
 # The crew's line and the first words in the ride in which both wait: the crew's patience with the opening ends just
 # before the fight does, and its line then waits longer than the card needs. The rest outlasts the crew's own gap and the
@@ -387,7 +388,8 @@ func _find_behind_the_words(index: int, who: String, kind: String, words: String
 		if _t.check("%s: the find's card comes behind the first words" % who, owed.words.size() == 1 and owed.card.size() == 1
 				and owed.card[0][0] >= owed.words[0][1] - FRAME_S, told):
 			_t.check("%s: and has its full time" % who, _full_time(kind, owed.card[0]), told)
-			_t.check("%s: and is not long after them" % who, owed.card[0][0] <= WhyCallout.CALM_SECONDS + FIND_LATER_S, told)
+			_t.check("%s: the first words come soon after the fight" % who, owed.words[0][0] <= WhyCallout.CALM_SECONDS + WORDS_LATER_S, told)
+			_t.check("%s: and is not long after them" % who, owed.card[0][0] <= owed.words[0][1] + FIND_LATER_S, told)
 	if words in ["", "heard"]:
 		var heard := await _find_after_a_fight(index, kind, true)
 		print("FIND %s, words heard: %s, card %s" % [who, kind, heard.card])

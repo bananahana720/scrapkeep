@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/combat/resting_pose.gd find _roll_over _open_side
+# guards: src/combat/resting_pose.gd find _roll_over _pull _open_side
 # A machine that falls flat comes to rest as a real body does: its middle hangs over what it touches, in whatever step it
 # was struck. wreck_pose_test.gd sees the whole machine fall in the game. Here only its points fall, a few hundred times.
 # PLANT --plant-one-corner -> [struck in any step it lies safely]
@@ -24,6 +24,8 @@ const CARRIED_M := 0.15
 const BRICK := Vector3(0.8, 1.2, 0.5)
 const LEVEL_BOX := [[-1.5, 1.0, -0.9], [1.5, 1.0, -0.9], [1.5, -1.0, -0.9], [-1.5, -1.0, -0.9], [-1.5, -1.0, 0.9], [-1.5, 1.0, 0.9], [1.5, -1.0, 0.9], [1.5, 1.0, 0.9]]
 const SLOPE := deg_to_rad(20.0)
+# So little that two faces of the same back carry it nearly as well.
+const SLIGHT_SLOPE := deg_to_rad(3.1)
 
 var t := T.new("wreck_rest_test")
 
@@ -32,6 +34,7 @@ func _initialize() -> void:
 	_lies_safely("struck in any step it lies safely", Vector3.DOWN)
 	for way in 8:
 		_lies_safely("and so it does on a slope, %d degrees round" % (way * 45), Vector3.DOWN.rotated(Vector3.RIGHT.rotated(Vector3.UP, TAU * way / 8.0), SLOPE))
+	_on_its_back()
 	_brick()
 	_level_corners()
 	quit(t.verdict())
@@ -58,6 +61,24 @@ func _lies_safely(what: String, weight: Vector3) -> void:
 		leaning += int(Vector3.UP.angle_to(_turned(rest) * Vector3.UP) < RestingPose.LIES_FROM)
 		most = maxi(most, rest.turns)
 	var _ok := t.check(what, tipped == 0 and leaning == 0, "%d of %d do not and %d only lean, the worst is %.2f m outside, %d turns at the most" % [tipped, TRIES, leaning, worst, most])
+
+
+# Between two faces that carry it nearly as well it settles on one. It never goes to and fro until it is laid on its side.
+func _on_its_back() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var aside := 0
+	for n in TRIES:
+		var points := PackedVector3Array()
+		for at in POINTS:
+			var _full := points.append(at + Vector3(0.0, rng.randf_range(-STEP_M, STEP_M), rng.randf_range(-STEP_M, STEP_M)))
+		var box := AABB(points[0], Vector3.ZERO)
+		for at in points:
+			box = box.expand(at)
+		for way in 8:
+			var rest := _fall(points, box.get_center(), -1.0 if n % 2 == 0 else 1.0, Vector3.DOWN.rotated(Vector3.RIGHT.rotated(Vector3.UP, TAU * way / 8.0), SLIGHT_SLOPE))
+			aside += int(absf(rest.roll) > RestingPose.ONTO_A_SIDE)
+	var _ok := t.check("a broad one comes to lie on its back or its face", aside == 0, "%d of %d on their side" % [aside, TRIES * 8])
 
 
 # Thrown on a corner it ends on a whole face.
