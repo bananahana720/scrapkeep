@@ -168,11 +168,11 @@ func _secret_spots(game, map_id: String, park: Dictionary) -> int:
 	for id: String in finds:
 		var f: Dictionary = finds[id]
 		if f["map"] == map_id:
-			for spot in f["spots"]:
+			for spot: Dictionary in f["spots"]:
 				rows.append({"name": "%s at %s" % [id, spot["site"]], "at": spot["at"], "face": spot["face"],
 					"own": f.get("front", "") == "own", "housing": spot.get("housing", f.get("housing", ""))})
 	for node: Dictionary in PilotStory.PATCH_TRAIL.values():
-		for spot in node.get("spots", {}).get(map_id, []):
+		for spot: Dictionary in node.get("spots", {}).get(map_id, []):
 			rows.append({"name": "%s at %s" % [node["id"], spot["site"]], "at": spot["at"], "face": spot["face"],
 				"housing": spot.get("housing", node.get("housing", ""))})
 	if Secrets.DOOR["map"] == map_id:
@@ -183,7 +183,7 @@ func _secret_spots(game, map_id: String, park: Dictionary) -> int:
 	for id in Secrets.ROOMS:
 		if Secrets.ROOMS[id]["map"] == map_id:
 			rows.append({"name": id, "at": Secrets.ROOMS[id]["at"], "face": [rule_face.x, rule_face.y], "room": true})
-	for row in rows:
+	for row: Dictionary in rows:
 		var at := _front(row)
 		var face := _face(row)
 		var rise := _rise(game, at, face)
