@@ -445,7 +445,8 @@ func _check_glaze() -> void:
 				serial[0] += 1
 				fight.strike(warden, {"id": id, "serial": serial[0], "shape": shape[0], "from": from, "dir": Vector3.RIGHT, "reach": shape[1], "half": shape[2], "wait": 1.2, "left": 0.0, "live": 1.0, "on": true})
 				if T.plant_active("--plant-glaze-shoves"):
-					_game.player.add_external_accel(Vector3.BACK * 12.0 * Engine.physics_ticks_per_second)}
+					var player: PlayerBall = _game.player
+					player.add_external_accel(Vector3.BACK * 12.0 * Engine.physics_ticks_per_second)}
 			for speed: float in SPEEDS:
 				var moved: Array = await _strike(row, Vector3.RIGHT * speed, Vector3.BACK)
 				if not on_mark:
@@ -474,7 +475,7 @@ func _check_glaze() -> void:
 				var after: Vector3 = moved[1]
 				met += int(after.y > 3.0)
 				worst = minf(worst, _flat(after).length() / _flat(before).length())
-		var _r13 := _t.check("the glazed Warden's %s throws the ball" % what, met >= THROWN_SPEEDS.size() * THROWN_SIDES / 2, "%d of %d" % [met, THROWN_SPEEDS.size() * THROWN_SIDES])
+		var _r13 := _t.check("the glazed Warden's %s throws the ball" % what, met * 2 >= THROWN_SPEEDS.size() * THROWN_SIDES, "%d of %d" % [met, THROWN_SPEEDS.size() * THROWN_SIDES])
 		var _r14 := _t.check("the glazed Warden's %s takes no speed from a ball" % what, worst >= THROWN_KEPT, "worst %.3f of it" % worst)
 
 

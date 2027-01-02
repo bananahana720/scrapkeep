@@ -536,7 +536,7 @@ func _keeps_speed() -> void:
 					if after.slide(Vector3.UP).length() < comes - 0.01 or absf(after.y) < falls - 0.01:
 						slower.append("%s to %s" % [before.round(), after.round()])
 		yard.free_all()
-		var _meets := _t.check("%s: it does throw the ball" % state, turned >= COMES_MPS.size() * FALLS_MPS.size() * SIDES / 2, "%d of %d" % [turned, COMES_MPS.size() * FALLS_MPS.size() * SIDES])
+		var _meets := _t.check("%s: it does throw the ball" % state, turned * 2 >= COMES_MPS.size() * FALLS_MPS.size() * SIDES, "%d of %d" % [turned, COMES_MPS.size() * FALLS_MPS.size() * SIDES])
 		var _kept := _t.check("%s: it takes no speed from a ball, from any side" % state, slower.is_empty(), "%d slower: %s" % [slower.size(), ", ".join(slower.slice(0, 4))])
 
 
