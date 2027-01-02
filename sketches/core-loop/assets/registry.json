@@ -3076,7 +3076,40 @@
    "loader": "src/core/ambient_kinds.gd",
    "provenance": {
     "recipe": "tools/blender/ambient/weir_keeper.py",
-    "note": "Ambient life kit (issue #149, wave 17). Authored procedurally in this repository from soft ellipsoids, capsules and swept tubes (tools/blender/ambient/_life.py), one skinned mesh, one vertex-colour material, clips idle, move and react baked in; palette, height and triangle band read from src/core/ambient_kinds.gd; no imported mesh, texture or scan. assets/models/ambient/ambient.PROVENANCE.txt. sha256 fd2ecdfc66803636473732014a6aae6ee9e45d8e9e69e7e54f8c2c0d7827c136"
+    "note": "Generated with Tripo H3.5 in January 2027 from a picture of an old beaver on an upturned bucket, made there too. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). The skin kept in tools/blender/ambient/skins/weir_keeper.glb is that model at 10,022 triangles with colour, normals, roughness and shade baked at 2k; the recipe gives it joints and the clips idle, move and react. sha256 320e0b34af28887c928d296fe4afeb493ba81ec224b799da852fd61e78a4aecf"
+   }
+  },
+  {
+   "id": "ambient_weir_keeper_t_color",
+   "path": "res://assets/models/ambient/weir_keeper_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/weir_keeper.py",
+    "note": "A picture inside weir_keeper.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ambient_weir_keeper_t_normal",
+   "path": "res://assets/models/ambient/weir_keeper_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/weir_keeper.py",
+    "note": "A picture inside weir_keeper.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ambient_weir_keeper_t_orm",
+   "path": "res://assets/models/ambient/weir_keeper_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/weir_keeper.py",
+    "note": "A picture inside weir_keeper.glb as Godot writes it out beside the model."
    }
   },
   {
@@ -74683,6 +74716,9 @@
   "ambient_puddle_toad",
   "ambient_tube_bat",
   "ambient_weir_keeper",
+  "ambient_weir_keeper_t_color",
+  "ambient_weir_keeper_t_normal",
+  "ambient_weir_keeper_t_orm",
   "ambush_altar",
   "anchor_basalt_a",
   "anchor_basalt_b",
