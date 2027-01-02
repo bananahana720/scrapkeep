@@ -88,7 +88,7 @@ async function main(argv) {
   child = launch(out, { size, engine, game });
   const [code] = await once(child, "exit");
   const log = readFileSync(path.join(out, "play.log"), "utf8");
-  const done = log.split("\n").filter((line) => /look_walk|SCRIPT ERROR/.test(line));
+  const done = log.split("\n").filter((line) => /look_walk|No picture:|SCRIPT ERROR/.test(line));
   console.log(done.slice(-6).join("\n"));
   const walked = /look_walk: \d+ stops/.test(log);
   settleState(path.join(out, "state"), { ok: walked && code === 0, text: log });

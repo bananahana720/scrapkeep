@@ -11,7 +11,12 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { buildGodotLaunchSpec, hardenGamescopeLaunch, pictureEnv } from "../dev-console.mjs";
+import {
+  buildGodotLaunchSpec,
+  hardenGamescopeLaunch,
+  pictureEnv,
+  VULKAN_NAMES,
+} from "../dev-console.mjs";
 import { buildGodotStateEnv, ensureGodotStateDirs, requireGodotBinary } from "./godot-runtime.mjs";
 import { claimState } from "./run-state.mjs";
 
@@ -99,6 +104,7 @@ export function launch(
   mkdirSync(out, { recursive: true });
   claimState(path.join(out, "state"));
   const env = buildGodotStateEnv(path.join(out, "state"));
+  for (const name of VULKAN_NAMES) if (process.env[name]) env[name] = process.env[name];
   ensureGodotStateDirs(env);
   if (!headless) shareShaders(out, env, shaders);
   const sketchDir = path.join(checkout, "sketches/core-loop");

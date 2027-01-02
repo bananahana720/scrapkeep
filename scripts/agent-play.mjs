@@ -58,7 +58,7 @@ and rolling at that speed. It is for looking at one place and is no proof that a
 Without a graphics card (xvfb-run on Linux) a processor draws with the game's own renderer: a
 park stands after about six minutes, and a second of play there takes about a minute and a half. The game then uses the low
 graphics setting, a coarser world and five new pictures per second of play; the last picture of an act is always new.
-Start --sharp draws every picture in full there, which takes many times as long: for a short look at one place.
+Start --sharp draws every picture in full there, except for smooth edges, which takes many times as long: for a short look at one place.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.

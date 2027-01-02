@@ -82,7 +82,7 @@ func _worth_drawing() -> bool:
 	if _waiting():
 		return false
 	var cover: LaunchTake = get_parent().get("launch_take")
-	if (_sharp or _left <= 1) and _begin_stage == 0 and (cover == null or not cover.covering()):
+	if _begin_stage == 0 and (_left <= 1 or _sharp and (cover == null or not cover.covering())):
 		return true
 	return Engine.get_process_frames() % SOFT_EVERY == 0 and (cover == null or not cover.busy() or cover.covering())
 

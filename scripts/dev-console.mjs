@@ -502,8 +502,10 @@ export function softwareVulkanEnv(
   return { ...env, VK_DRIVER_FILES: icd };
 }
 
+export const VULKAN_NAMES = ["VK_DRIVER_FILES", "VK_ICD_FILENAMES", "VK_ADD_DRIVER_FILES"];
+
 function namesVulkan(env, { exists, list }) {
-  if (env.VK_DRIVER_FILES || env.VK_ICD_FILENAMES || env.VK_ADD_DRIVER_FILES) return true;
+  if (VULKAN_NAMES.some((name) => env[name])) return true;
   return ["/usr/share", "/usr/local/share", "/etc"]
     .map((dir) => dir + "/vulkan/icd.d")
     .some((dir) => exists(dir) && list(dir).some((file) => file.endsWith(".json")));

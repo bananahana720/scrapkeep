@@ -124,7 +124,8 @@ const onLinux = process.platform === "linux" ? false : "only Linux draws without
 
 async function withVulkan(driver, run) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "play-runtime-"));
-  const { PATH } = process.env;
+  const { PATH, VK_DRIVER_FILES } = process.env;
+  delete process.env.VK_DRIVER_FILES;
   const exists = fs.existsSync;
   try {
     writeFileSync(path.join(dir, "xvfb-run"), '#!/bin/sh\necho "driver=$VK_DRIVER_FILES" "$@"\n', {
@@ -138,6 +139,8 @@ async function withVulkan(driver, run) {
     syncBuiltinESMExports();
     return await run(dir);
   } finally {
+    delete process.env.VK_DRIVER_FILES;
+    if (VK_DRIVER_FILES) process.env.VK_DRIVER_FILES = VK_DRIVER_FILES;
     process.env.PATH = PATH;
     fs.existsSync = exists;
     syncBuiltinESMExports();
@@ -177,6 +180,7 @@ for (const [tool, start] of Object.entries(PICTURE_TOOLS))
       const said = await withVulkan(true, start);
       assert.match(said, /^driver=\/opt\/lavapipe\/lvp_icd\.json /);
       assert.match(said, /\/engine/);
+      assert.match(said, / -- .*--second-start/);
       assert.doesNotMatch(said, OTHER_LOOK);
       await assert.rejects(
         withVulkan(false, async (dir) => start(dir)),
@@ -184,6 +188,18 @@ for (const [tool, start] of Object.entries(PICTURE_TOOLS))
       );
     },
   );
+
+test(
+  "agent-play and look-walk take the driver that a person names",
+  { skip: onLinux },
+  async () => {
+    const said = await withVulkan(true, (dir) => {
+      process.env.VK_DRIVER_FILES = "/mine.json";
+      return PICTURE_TOOLS["agent-play and look-walk"](dir);
+    });
+    assert.match(said, /^driver=\/mine\.json /);
+  },
+);
 
 test("only the two tools that measure with OpenGL ask the engine for it", () => {
   const scripts = path.join(root, "scripts");

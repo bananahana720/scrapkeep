@@ -70,7 +70,7 @@ Say what you played, which pictures you opened and what they show, and what you 
 |---|---|---|
 | Shapes, places, attacks, screens, wording | yes | yes |
 | Danger marks on the ground | yes, on `--yard`. Nobody has compared a crowded park with a graphics card yet | yes |
-| Brightness and colour, glow, fine shading, soft edges, dust, water | the same renderer, but at half sharpness with the low graphics setting: enough to see a mistake, not to judge the look. `node scripts/look-walk.mjs` and `--sharp` draw in full | yes |
+| Brightness and colour, glow, fine shading, soft edges, dust, water | the same renderer, but at half sharpness with the low graphics setting: enough to see a mistake, not to judge the look. `node scripts/look-walk.mjs` draws in full; `--sharp` does too, except for smooth edges | yes |
 | Movement of particles | **no**: they only move when a picture is drawn | yes |
 | How long it takes | flat ground: 1 minute to start; park: 6 to 8 minutes until the ball rolls; then about a minute and a half for each second of play. For ground, props and light, look-walk is quicker | seconds |
 | How fast the game runs, stutter | **no**, never give frame times | yes, with nothing else on the card: `npm run sketch:frametime` |
