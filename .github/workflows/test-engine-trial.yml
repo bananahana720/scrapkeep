@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lto: [none, full]
+        lto: [none]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,7 +27,7 @@ jobs:
           [[ "$(git -C "$src" rev-parse HEAD)" == ed1daf0bf* ]]
           git -C "$src" apply "$PWD/scripts/test-engine/parse-once.patch"
           grep -n '"-s"' "$src/SConstruct"
-          sed -i 's/env.Append(LINKFLAGS=\["-s"\])/pass/' "$src/SConstruct"
+          sed -i 's/env.AppendUnique(LINKFLAGS=\["-s"\])/pass/' "$src/SConstruct"
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" -q install scons==4.10.1
           cd "$src"
@@ -37,6 +37,6 @@ jobs:
           nproc; grep -m1 'model name' /proc/cpuinfo
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: engine-${{ matrix.lto }}
+          name: engine-names-${{ matrix.lto }}
           path: ${{ runner.temp }}/godot/bin/godot.linuxbsd.editor.x86_64
           retention-days: 5
