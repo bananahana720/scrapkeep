@@ -165,6 +165,10 @@ func register(id: String, row: Dictionary) -> void:
 	_ult_rows[id] = row
 
 
+func row_of(id: String) -> Dictionary:
+	return _ult_rows.get(id, {})
+
+
 func phase() -> String:
 	return _phase
 
@@ -762,14 +766,14 @@ func _fly(delta: float) -> void:
 
 
 func _peak(at: Vector3) -> void:
-	var row: Dictionary = _ult_rows.get(_id, {})
+	var row: Dictionary = row_of(_id)
 	if row.has("peak"):
 		(row["peak"] as Callable).call(at)
 	ctx.events.ultimate_peak.emit(_id, at)
 
 
 func _volley() -> void:
-	var row: Dictionary = _ult_rows.get(_id, {})
+	var row: Dictionary = row_of(_id)
 	if not row.has("tech"):
 		return
 	var hits: int = int((row["tech"] as Callable).call(_beat, ctx.player.ball_position(), ctx.aim_forward(), HEFT_MULT[_heft_index()]))
@@ -790,7 +794,7 @@ func _land(at: Vector3) -> void:
 		_begin_flight()
 		return
 	var release: Vector3 = _ride.release_velocity() if _ride != null else Vector3.ZERO
-	var row: Dictionary = _ult_rows.get(_id, {})
+	var row: Dictionary = row_of(_id)
 	if row.has("release"):
 		release = row["release"].call(at, release)
 	_ride = null
@@ -803,7 +807,7 @@ func _land(at: Vector3) -> void:
 func _strike(at: Vector3) -> void:
 	var chain_links: int = ctx.player.chain.combo
 	var mult: float = ctx.player.pay_chain(at)
-	var row: Dictionary = _ult_rows.get(_id, {})
+	var row: Dictionary = row_of(_id)
 	var result: Array = [0, 0.0]
 	if row.has("landing"):
 		result = (row["landing"] as Callable).call(at, HEFT_MULT[_heft_index()], mult)
@@ -892,11 +896,13 @@ func _wire_tech(beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	return combat.splice_rail(ball - side, ball + side, 12.0 * heft)
 
 
+# The landing is counted before its wires are laid: a machine they fell would be missing from the count.
 func _wire_land(at: Vector3, heft: float, chain: float) -> Array:
+	var landed := _landing_damage(at, landing_radius(), LANDING_DAMAGE * heft * chain)
 	for i in 3:
 		var spoke := Vector3.RIGHT.rotated(Vector3.UP, PI * i / 3.0) * 9.0
 		combat.splice_rail(at - spoke, at + spoke, 10.0 * heft)
-	return _landing_damage(at, landing_radius(), LANDING_DAMAGE * heft * chain)
+	return landed
 
 
 func _sable_tech(beat: int, ball: Vector3, _aim: Vector3, heft_mult: float) -> int:

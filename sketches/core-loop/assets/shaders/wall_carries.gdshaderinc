@@ -28,3 +28,14 @@ bool wall_carries(vec3 home) {
 	return hangs && above(home + way * min(2.5, far * 0.6)) < 0.0
 			&& above(home + way * min(8.0, far * 0.9)) < -IN_ROCK_M;
 }
+
+// The same for a face that runs on into the rock: gone for a lens in the rock as far as only rock lies between the two.
+bool lies_in_rock(vec3 at) {
+	if (cliff_cut.w <= 0.0 || cliff_bank.z <= 0.0) {
+		return false;
+	}
+	vec3 way = vec3(cliff_cut.x, cliff_bank.x, cliff_cut.z) - at;
+	float far = length(way);
+	way /= max(far, 0.01);
+	return above(at + way * min(2.5, far * 0.6)) < 0.0 && above(at + way * min(8.0, far * 0.9)) < 0.0;
+}

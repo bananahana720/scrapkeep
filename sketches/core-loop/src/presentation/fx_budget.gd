@@ -44,12 +44,12 @@ const ROWS := {
 		"const": "SPARKS", "more": {"draws": "DRAWS"}, "worlds": "all",
 		"what": "Sable's charge sparks; the halo is DRAWS (owner player_fx)"},
 	"rivet_fire": {"unit": "draws", "owner": "res://src/presentation/player_fx.gd",
-		"const": "RIVET_DRAWS", "more": {"nodes": "CASINGS"}, "worlds": "all",
+		"const": "RIVET_DRAWS", "more": {"pieces": "CASINGS"}, "worlds": "all",
 		"what": "Rivet's muzzle flashes and spent casings, one MultiMesh each; CASINGS alive at most"},
 	"thermal_column": {"unit": "draws", "owner": "res://src/presentation/highdraft_fx.gd",
 		"read": "thermal_views", "worlds": "highdraft", "per": "thermal column", "what": "a thermal's motes and streaks multimeshes"},
 	"weapon_eject": {"unit": "draws", "owner": "res://src/presentation/weapon_eject_fx.gd",
-		"const": "DRAWS", "more": {"nodes": "POOL_TOTAL"}, "worlds": "all",
+		"const": "DRAWS", "more": {"pieces": "POOL_TOTAL"}, "worlds": "all",
 		"what": "pooled weapon casings, copper spark beads, chads, and scrap shards"},
 }
 
@@ -108,8 +108,9 @@ static func in_world(id: String, world: int) -> bool:
 	return String(Specs.world_sets().get(world, "")) == scope
 
 
+# A piece is one place in a MultiMesh: it is drawn with all the others at once and is no node.
 static func worst_case(world: int) -> Dictionary:
-	var out := {"particles": 0, "nodes": 0, "draws": 0}
+	var out := {"particles": 0, "nodes": 0, "draws": 0, "pieces": 0}
 	for id in ROWS:
 		if in_world(id, world) and not ROWS[id].has("per"):
 			var cost := ceilings(id)

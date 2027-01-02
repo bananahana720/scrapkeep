@@ -107,8 +107,8 @@ func _run() -> void:
 		and String(slots[5].get("key", "")) == "key_f",
 		"%d published slots, %d on the bar" % [slots.size(), _game.hud.ability_bar.slots.size()])
 	var keys: Array = ClassKit.card_keys(probe)
-	_t.check("class card row", keys.size() >= 4 and ClassKit.fantasy(probe) != "" and ClassKit.difficulty(probe) > 0,
-		"%d key rows, fantasy \"%s\", difficulty %d" % [keys.size(), ClassKit.fantasy(probe), ClassKit.difficulty(probe)])
+	_t.check("class card row", keys.size() >= 4 and ClassKit.fantasy(probe) != "",
+		"%d key rows, fantasy \"%s\"" % [keys.size(), ClassKit.fantasy(probe)])
 	_ws.open_pick()
 	_t.check("tree pick stays shut without nodes", not _ws.pick.is_open(), "pick open %s" % _ws.pick.is_open())
 

@@ -66,11 +66,11 @@ const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue",
 	"lob_draw", "leave_spot",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
-	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject", "works_horn",
+	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject", "tele_big_blow", "works_horn",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"rock_grind_dust_hiss",
 	"sluice_valve_warning", "hour_bell_tap", "hour_bell"]
-const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_reclaim", "reclaim_tick", "scrap_tick", "cog_tick", "part_get", "core_socket", "found_chime", "gate_through",
+const KEYED_SOUNDS := ["curse_ball_near", "curse_ball_break", "panel_note", "panel_jackpot", "line_claw_drag", "armor_reclaim", "reclaim_tick", "scrap_tick", "cog_tick", "part_get", "core_socket", "found_chime", "gate_through",
 	"rivet_line_punch", "rivet_line_arrive",
 	"grapple_clink", "grapple_release", "pylon_plant", "beacon_hum", 
 	"enemy_arrive", "element_resolved", "ice_form", "vault_rise", "synergy_hit",
@@ -106,7 +106,7 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 
 const TRIM_DB := {
 	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -3.0, "land_tap": -7.0,
-	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0, "last_blow": 2.0,
+	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0, "curse_ball_near": -9.0, "curse_ball_break": -6.0, "last_blow": 2.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
 	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -7.0, "grapple_release": -11.0,
@@ -127,11 +127,11 @@ const TRIM_DB := {
 	"womp": -8.0, "valve_womp_hiss": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
-	"threat_tick": -9.2, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -8.2, "threat_tear": -8.5, "stop_rev": -3.1,
-	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_keg": -8.5, "warn_stay": -8.0, "warn_pour": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
-	"warn_cut": -13.5, "warn_winch": -10.9, "warn_dive": -7.2,
-	"warn_tether": -6.6, "warn_flap": -10.0, "warn_reel": -6.0,
-	"warn_jaw": -6.9, "warn_disc": -12.8, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.1, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
+	"threat_tick": -10.2, "threat_whoosh": -6.3, "threat_whistle": -8.0, "threat_hum": -10.9, "threat_tear": -9.3, "stop_rev": -3.1,
+	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_keg": -11.5, "warn_stay": -9.5, "warn_pour": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
+	"warn_cut": -11.7, "warn_winch": -12.9, "warn_dive": -7.2,
+	"warn_tether": -6.8, "warn_flap": -12.6, "warn_reel": -6.0,
+	"warn_jaw": -6.9, "warn_disc": -13.3, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.1, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
 	"flank_call": -6.0, "boil_rumble": -10.4,
 	"breach_crack": -4.0,
 	"sable_arpeggio": -3.0, "rivet_hihat_roll": -3.0, "kest_low_thump": -2.0, "tarn_latch_tear": -3.0, "tally_balance_due": -3.0, "cannon_recall": -3.0, "patch_splice_snap": -3.0,
@@ -146,9 +146,9 @@ const TRIM_DB := {
 	"callout_chime": -8.0, "shop_bell": -6.0, "bench_clank": -7.0, "babble": -8.0,
 	"near_whoosh": -6.0, "crit_ping": -5.0, "bomb_blast_1": 0.0, "bomb_blast_2": 0.0, "bomb_blast_3": 0.0, "blow_taken_1": -2.0, "blow_taken_2": -2.0, "hoist_nudge": -7.0, "hoist_prop_out": 0.0,
 	"pool_low_swell": -9.0, "pigs_loose": -7.0, "hoist_miss": -8.0, "hoist_struck": -5.0, "hoist_through": -4.0,
-	"lob_draw": -8.9,
+	"lob_draw": -7.7,
 	# About 1.25 dB under the ball's hard blow. warning_under_blow_test asks for 1 dB, and takes differ by 0.05 dB.
-	"leave_spot": -9.9,
+	"leave_spot": -10.4,
 	# Calculated, not yet measured: 3 and 1.5 dB under the ball's own boost.
 	"thermal_updraft_swell": -6.0, "net_throw_snap": -3.5,
 	"isle_down": -3.0, "offshift_sit": -11.0, "arena_lock_slam": -8.0, "warden_gate_release": -8.0,
@@ -170,7 +170,7 @@ const TRIM_DB := {
 	"call_ink": -6.0, "call_drop": -8.0, "heat_kettle": -11.5,
 	"overtime_offer": -8.0, "overtime_ring": -5.0, "overtime_fill": -6.0, "overtime_spill": -5.0, "overtime_pay": -6.0,
 	"heat_rise": -8.0, "heat_cool": -10.0,
-	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0,
+	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0, "tele_big_blow": -4.0,
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
 	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
@@ -807,9 +807,21 @@ static func file_samples(id: String, shift := 0) -> PackedFloat32Array:
 	var res: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) if ResourceLoader.exists(path) else null
 	if res is AudioStreamWAV:
 		var wav := res as AudioStreamWAV
-		if wav.format == AudioStreamWAV.FORMAT_16_BITS:
-			return _pcm16(wav.data, wav.stereo)
+		return _pcm16(wav.data, wav.stereo) if wav.format == AudioStreamWAV.FORMAT_16_BITS else unpacked(wav)
 	return PackedFloat32Array()
+
+
+# The samples of a sound Godot has packed (QOA). An exported game holds no .wav files, only these.
+static func unpacked(wav: AudioStreamWAV) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var _sized := out.resize(roundi(wav.get_length() * wav.mix_rate))
+	var playback := wav.instantiate_playback()
+	playback.start()
+	# A few frames more than it holds: the player's filter starts two frames late.
+	var heard := playback.mix_audio(AudioServer.get_mix_rate() / wav.mix_rate, out.size() + 4)
+	for i in mini(heard.size(), out.size()):
+		out[i] = (heard[i].x + heard[i].y) * 0.5
+	return out
 
 
 static func _pcm16(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
@@ -875,8 +887,8 @@ static func _load_baked_samples(id: String, step := Harmony.STEP, shift := 0, th
 		return _pcm16_baked(info["data"] as PackedByteArray, bool(info["stereo"]))
 	if ResourceLoader.exists(path):
 		var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
-		if is_instance_valid(wav) and wav.format == AudioStreamWAV.FORMAT_16_BITS:
-			return _pcm16_baked(wav.data, wav.stereo)
+		if is_instance_valid(wav):
+			return _pcm16_baked(wav.data, wav.stereo) if wav.format == AudioStreamWAV.FORMAT_16_BITS else unpacked(wav)
 	return PackedFloat32Array()
 
 
@@ -889,7 +901,7 @@ static func loop_stream(id: String) -> AudioStreamWAV:
 	var wav := stream(id).duplicate() as AudioStreamWAV
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() >> (2 if wav.stereo else 1)
+	wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 	return _cache_put(_streams, key, wav)
 
 
@@ -902,7 +914,7 @@ static func hum_stream() -> AudioStreamWAV:
 		wav = Synth.to_wav(samples("line_hum"))
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() >> (2 if wav.stereo else 1)
+	wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 	return _cache_put(_streams, "line_hum", wav)
 
 
@@ -1116,6 +1128,17 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"timber_crack":
 			return _mix([[_fm(0.12, 820.0, 1.4, 2.2, 30.0, -4.0), 0, 1.0], [_noise(0.07, 2300.0, 1100.0, 42.0, 0.0008), 0, 1.3],
 				[_noise(0.06, 2000.0, 1200.0, 55.0, 0.0008), Synth.seconds(0.05), 0.9], [_noise(0.06, 1800.0, 1000.0, 60.0, 0.0008), Synth.seconds(0.115), 0.6]], true)
+		# The heart of the dark ball: a low roll on D with a fifth in it, and a short knock two octaves up, over the music's
+		# body and under the clicks of warnings.
+		"curse_ball_near":
+			return _mix([[_tone(0.3, _hz(45), _hz(38), "sine", 9.0), 0, 1.0], [_fm(0.3, _hz(50), 2.0, 1.3, 8.0), 0, 0.7],
+				[_tone(0.24, _hz(57), _hz(57), "sine", 9.0), 0, 0.7], [_noise(0.26, 420.0, 180.0, 9.0, 0.03), 0, 0.5],
+				[_fm(0.12, _hz(74), 1.0, 0.9, 22.0), 0, 0.9]])
+		# It breaks: one hard front, a low D that stays, and a chord of D that opens above it.
+		"curse_ball_break":
+			return _mix([[_noise(0.08, 2400.0, 700.0, 40.0, 0.0008), 0, 1.2], [_tone(0.42, _hz(50), _hz(38), "sine", 7.0), 0, 1.1],
+				[_fm(0.2, _hz(62), 1.41, 2.2, 16.0), 0, 0.9], [_fm(0.4, _hz(69), 2.0, 0.8, 8.0), Synth.seconds(0.03), 0.45],
+				[_fm(0.4, _hz(74), 2.0, 0.8, 8.0), Synth.seconds(0.05), 0.22], [_noise(0.3, 1500.0, 500.0, 10.0, 0.01), Synth.seconds(0.04), 0.35]], true)
 		"ball_blow":
 			return _mix([[_tone(0.08, 215.0, 150.0, "sine", 32.0), 0, 1.0], [_tone(0.07, 400.0, 290.0, "sine", 30.0), 0, 0.35],
 				[_noise(0.06, 1300.0, 700.0, 48.0, 0.0008), 0, 0.7]], true)
@@ -1642,6 +1665,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _tele_charge()
 		"tele_charge_wall":
 			return _tele_charge_wall()
+		"tele_big_blow":
+			return _tele_big_blow()
 		"tele_eject":
 			return _tele_eject()
 		"sluice_siren_two_tone":
@@ -2500,14 +2525,18 @@ static func _bite(from_hz: float, to_hz: float, length := 0.06) -> PackedFloat32
 	return _noise(length, from_hz, to_hz, 6.0, 0.001)
 
 
+# Struck iron: each tick rings on four tones side by side from 1250 to 2500 Hz, above the weight of the band and below its
+# cymbals. One tone alone is lost as soon as the tune plays it too.
+const TICK_RINGS := [[0.0, 1.0], [4.3, 0.9], [8.2, 0.9], [12.4, 0.7]]
 static func _threat_tick() -> PackedFloat32Array:
 	var parts := []
 	var at := 0.0
 	var gap := 0.1
 	for i in 7:
-		parts.append([_noise(0.035, 2300.0, 1700.0, 90.0), Synth.seconds(at), 0.6 + 0.06 * i])
-		parts.append([_tone(0.04, _hz(87), _hz(87), "sine", 60.0), Synth.seconds(at), 0.6 + 0.06 * i])
-		parts.append([_tone(0.03, _hz(63), _hz(63), "square_dark", 90.0), Synth.seconds(at), 0.12])
+		var loud := 0.6 + 0.06 * i
+		parts.append([_noise(0.045, 2600.0, 1700.0, 60.0), Synth.seconds(at), loud])
+		for ring: Array in TICK_RINGS:
+			parts.append([_tone(0.05, _hz(87.0 + float(ring[0])), _hz(87.0 + float(ring[0])), "sine", 45.0), Synth.seconds(at), loud * 0.5 * float(ring[1])])
 		at += gap
 		gap *= 0.88
 	parts.append([_noise(0.2, 2300.0, 1400.0, 20.0), Synth.seconds(at), 0.7])
@@ -2515,7 +2544,8 @@ static func _threat_tick() -> PackedFloat32Array:
 
 
 static func _threat_whoosh() -> PackedFloat32Array:
-	return _mix([[_noise(0.6, 300.0, 2800.0, 1.5, 0.35), 0, 1.0], [_tone(0.6, _hz(51), _hz(58), "saw_dark", 2.0), 0, 0.55]])
+	return _mix([[_noise(0.6, 300.0, 2800.0, 1.5, 0.35), 0, 1.0], [_tone(0.6, _hz(51), _hz(58), "saw_dark", 2.0), 0, 0.4],
+		[_noise(0.24, 1500.0, 3400.0, 2.0, 0.06), 0, 1.1]])
 
 
 static func _threat_whistle() -> PackedFloat32Array:
@@ -2539,8 +2569,8 @@ static func _threat_hum() -> PackedFloat32Array:
 		[_tone(THREAT_HUM_HOLD, _hz(56), _hz(56), "square_dark", 0.2), 0, 0.5]], true)
 	for i in buf.size():
 		buf[i] *= lerpf(1.0, THREAT_HUM_TAIL, smoothstep(THREAT_HUM_FULL_S, THREAT_HUM_SETTLED_S, i * Synth.INV_RATE))
-	return Synth.declick(_mix([[_off_the_bass(_off_the_bass(buf, THREAT_HUM_FLOOR_HZ), THREAT_HUM_FLOOR_HZ), 0, 0.6],
-		[_bite(3000.0, 2000.0), 0, 1.0]], true), 0, 9600)
+	return Synth.declick(_mix([[_off_the_bass(_off_the_bass(buf, THREAT_HUM_FLOOR_HZ), THREAT_HUM_FLOOR_HZ), 0, 0.42],
+		[_bite(2600.0, 1600.0, 0.14), 0, 1.5]], true), 0, 9600)
 
 
 # Takes a sound out of the band's bass, softly below `hz`.
@@ -2555,7 +2585,7 @@ static func _off_the_bass(buf: PackedFloat32Array, hz: float) -> PackedFloat32Ar
 
 
 static func _threat_tear() -> PackedFloat32Array:
-	return _mix([[_noise(0.18, 1800.0, 5200.0, 10.0), 0, 0.9], [_tone(0.18, _hz(56), _hz(51), "saw", 12.0), 0, 0.21]], true)
+	return _mix([[_noise(0.18, 1300.0, 3600.0, 7.0), 0, 1.1], [_tone(0.18, _hz(56), _hz(51), "saw", 12.0), 0, 0.16]], true)
 
 
 # An engine winding up: uneven firing strokes and exhaust noise that climb in
@@ -2587,7 +2617,7 @@ static func _warn_burrow() -> PackedFloat32Array:
 static func _warn_bore() -> PackedFloat32Array:
 	var parts := []
 	for at in [0.0, 0.12, 0.2]:
-		parts.append([_bite(2200.0, 1500.0, 0.05), Synth.seconds(at), 1.0])
+		parts.append([_bite(2600.0, 1500.0, 0.08), Synth.seconds(at), 1.2])
 		parts.append([_tone(0.06, _hz(44), _hz(44), "square_dark", 35.0), Synth.seconds(at), 0.25])
 	parts.append([_fm(0.26, _hz(56), 1.41, 3.0, 7.0), Synth.seconds(0.28), 0.35])
 	parts.append([_noise(0.26, 1800.0, 3200.0, 5.0, 0.01), Synth.seconds(0.28), 0.9])
@@ -2599,11 +2629,11 @@ static func _warn_keg() -> PackedFloat32Array:
 	var parts := []
 	var at := 0.0
 	for i in 4:
-		parts.append([_fm(0.11, _hz(38 - i), 1.41, 1.2, 20.0), Synth.seconds(at), 0.9 - 0.12 * i])
+		parts.append([_fm(0.11, _hz(38 - i), 1.41, 1.2, 20.0), Synth.seconds(at), 0.65 - 0.09 * i])
 		parts.append([_noise(0.05, 260.0, 700.0, 1.6, 0.02), Synth.seconds(at), 0.5])
 		at += 0.10 + 0.035 * i
 	for i in 7:
-		parts.append([_bite(2100.0 + 170.0 * i, 1300.0, 0.03), Synth.seconds(0.06 + 0.075 * i), 0.38 + 0.04 * i])
+		parts.append([_bite(2400.0 + 170.0 * i, 1400.0, 0.05), Synth.seconds(0.06 + 0.075 * i), 0.85 + 0.04 * i])
 	return _mix(parts, true)
 
 
@@ -2612,26 +2642,26 @@ static func _warn_belt() -> PackedFloat32Array:
 	var parts := [[_noise(0.5, 420.0, 900.0, 2.0, 0.1), 0, 0.5]]
 	var at := 0.0
 	for i in 6:
-		parts.append([_bite(1500.0 + 260.0 * i, 900.0, 0.05), Synth.seconds(at), 0.75 + 0.05 * i])
-		parts.append([_fm(0.07, _hz(48 + 2 * i), 2.76, 2.2, 32.0), Synth.seconds(at), 0.35])
+		parts.append([_bite(2000.0 + 260.0 * i, 1200.0, 0.07), Synth.seconds(at), 1.1 + 0.05 * i])
+		parts.append([_fm(0.07, _hz(48 + 2 * i), 2.76, 2.2, 32.0), Synth.seconds(at), 0.28])
 		at += 0.115 - 0.009 * i
 	return _mix(parts, true)
 
 
 # Wood that splits, then the headstock groaning as the bell goes over.
 static func _warn_stay() -> PackedFloat32Array:
-	return _mix([[_bite(2100.0, 1500.0, 0.05), 0, 1.3], [_noise(0.05, 4200.0, 1600.0, 60.0), 0, 0.9],
-		[_bite(1500.0, 1100.0, 0.05), Synth.seconds(0.07), 0.8],
-		[_tone(0.44, _hz(62), _hz(50), "saw_dark", 2.5), Synth.seconds(0.1), 0.55],
+	return _mix([[_bite(2300.0, 1600.0, 0.06), 0, 1.4], [_noise(0.05, 4200.0, 1600.0, 60.0), 0, 0.9],
+		[_bite(1900.0, 1200.0, 0.08), Synth.seconds(0.07), 1.2],
+		[_tone(0.44, _hz(62), _hz(50), "saw_dark", 2.5), Synth.seconds(0.1), 0.42],
 		[_noise(0.4, 900.0, 1500.0, 2.0, 0.15), Synth.seconds(0.1), 0.45]], true)
 
 
 # A winch pawl over its teeth, slower and lower as the pot gets heavy, and a hiss that opens up at the lip.
 static func _warn_pour() -> PackedFloat32Array:
-	var parts := [[_noise(0.56, 1200.0, 5200.0, 0.6, 0.35), 0, 0.7], [_tone(0.5, _hz(43), _hz(38), "saw_dark", 2.0), 0, 0.5]]
+	var parts := [[_noise(0.56, 1200.0, 5200.0, 0.6, 0.35), 0, 0.7], [_tone(0.5, _hz(43), _hz(38), "saw_dark", 2.0), 0, 0.35]]
 	var at := 0.0
 	for i in 5:
-		parts.append([_bite(1500.0 - 160.0 * i, 800.0, 0.05), Synth.seconds(at), 0.9])
+		parts.append([_bite(2300.0 - 260.0 * i, 1300.0 - 120.0 * i, 0.06), Synth.seconds(at), 1.2])
 		at += 0.07 + 0.014 * i
 	return _mix(parts, true)
 
@@ -2660,17 +2690,17 @@ static func _warn_lure() -> PackedFloat32Array:
 
 
 static func _warn_cut() -> PackedFloat32Array:
-	return _mix([[_bite(4200.0, 2600.0, 0.05), 0, 1.0],
-		[_bite(4200.0, 2600.0, 0.05), Synth.seconds(0.08), 1.0],
-		[_fm(0.34, _hz(87), 2.71, 1.2, 5.0, -2.0), Synth.seconds(0.17), 0.7],
+	return _mix([[_bite(3600.0, 1900.0, 0.06), 0, 1.1],
+		[_bite(3600.0, 1900.0, 0.06), Synth.seconds(0.08), 1.1],
+		[_fm(0.34, _hz(87), 2.71, 1.2, 5.0, -2.0), Synth.seconds(0.17), 0.45],
 		[_fm(0.29, _hz(58), 2.71, 5.0, 8.0, -12.0), Synth.seconds(0.17), 0.25]], true)
 
 
 static func _warn_winch() -> PackedFloat32Array:
-	var parts := [[_tone(0.55, _hz(46), _hz(46), "square_dark", 2.0), 0, 0.25]]
+	var parts := [[_tone(0.55, _hz(46), _hz(46), "square_dark", 2.0), 0, 0.1]]
 	for at in [0.0, 0.15, 0.3, 0.45]:
-		parts.append([_fm(0.1, _hz(46), 3.5, 4.0, 28.0), Synth.seconds(at), 0.35])
-		parts.append([_bite(2400.0, 1800.0), Synth.seconds(at), 1.0])
+		parts.append([_fm(0.1, _hz(46), 3.5, 4.0, 28.0), Synth.seconds(at), 0.16])
+		parts.append([_bite(2600.0, 1500.0, 0.1), Synth.seconds(at), 1.5])
 	return _mix(parts, true)
 
 
@@ -2681,17 +2711,17 @@ static func _warn_dive() -> PackedFloat32Array:
 
 
 static func _warn_tether() -> PackedFloat32Array:
-	return _mix([[_bite(2600.0, 1800.0), 0, 1.0],
-		[_bite(3200.0, 2200.0), Synth.seconds(0.12), 1.0],
+	return _mix([[_bite(2400.0, 1500.0, 0.09), 0, 1.0],
+		[_bite(3200.0, 2000.0, 0.08), Synth.seconds(0.12), 1.0],
 		[_fm(0.32, _hz(58), 1.5, 3.0, 7.0, 4.0), Synth.seconds(0.2), 0.4],
 		[_noise(0.2, 700.0, 300.0, 9.0, 0.03), Synth.seconds(0.2), 0.35]])
 
 
 static func _warn_flap() -> PackedFloat32Array:
-	return _cut(_mix([[_bite(3400.0, 1800.0), 0, 1.0],
-		[_tone(0.42, _hz(51), _hz(56), "saw_dark", 2.5), 0, 0.22],
-		[_fm(0.42, _hz(63), 2.1, 1.5, 3.0, 5.0), 0, 0.15],
-		[_noise(0.4, 600.0, 1600.0, 3.0, 0.12), Synth.seconds(0.05), 0.6]], true), 0.45, 6000)
+	return _cut(_mix([[_bite(2600.0, 1700.0, 0.2), 0, 1.5],
+		[_tone(0.42, _hz(51), _hz(56), "saw_dark", 2.5), 0, 0.11],
+		[_fm(0.42, _hz(63), 2.1, 1.5, 3.0, 5.0), 0, 0.1],
+		[_noise(0.4, 700.0, 1900.0, 3.0, 0.12), Synth.seconds(0.05), 0.35]], true), 0.45, 6000)
 
 
 static func _warn_reel() -> PackedFloat32Array:
@@ -2731,7 +2761,7 @@ static func _warn_disc() -> PackedFloat32Array:
 	for i in at.size():
 		parts.append([_noise(0.11, 1700.0 + 350.0 * i, 2600.0 + 450.0 * i, 9.0, 0.02), Synth.seconds(at[i]), 0.9])
 		parts.append([_tone(0.1, _hz(50 + i), _hz(53 + i), "saw_dark", 9.0), Synth.seconds(at[i]), 0.1])
-	parts.append([_bite(3600.0, 2400.0, 0.08), 0, 1.4])
+	parts.append([_bite(2800.0, 1700.0, 0.16), 0, 2.2])
 	parts.append([_fm(0.13, _hz(89), 2.4, 2.0, 9.0, -7.0), Synth.seconds(0.96), 0.7])
 	parts.append([_bite(4600.0, 2200.0, 0.08), Synth.seconds(0.96), 0.9])
 	return _mix(parts, true)
@@ -2758,7 +2788,7 @@ static func _warn_net() -> PackedFloat32Array:
 
 # A latch, a slab dragged up, a held breath at the top, then the fall of it.
 static func _warn_slab() -> PackedFloat32Array:
-	var parts := [[_bite(4000.0, 2600.0, 0.08), 0, 1.8], [_knock(2200.0, 60, 1.41), 0, 0.8],
+	var parts := [[_bite(3400.0, 1900.0, 0.12), 0, 2.3], [_knock(2200.0, 60, 1.41), 0, 0.8],
 		[_tone(0.5, _hz(38), _hz(45), "saw_dark", 0.5), Synth.seconds(0.14), 0.12]]
 	for i in 9:
 		parts.append([_noise(0.06, 1400.0 + 160.0 * i, 1200.0 + 160.0 * i, 14.0, 0.004), Synth.seconds(0.14 + 0.055 * i), 0.55 + 0.03 * i])
@@ -2828,6 +2858,9 @@ static func _warn_rack() -> PackedFloat32Array:
 static func _flank_call() -> PackedFloat32Array:
 	return _mix([[_tone(0.16, _hz(81), _hz(88), "sine", 4.0), 0, 0.8],
 		[_tone(0.2, _hz(88), _hz(86), "sine", 7.0), Synth.seconds(0.15), 0.85],
+		# A fourth and a seventh above it: one clean whistle is lost in the tune.
+		[_tone(0.16, _hz(86), _hz(93), "sine", 4.0), 0, 0.6], [_tone(0.2, _hz(93), _hz(91), "sine", 7.0), Synth.seconds(0.15), 0.65],
+		[_tone(0.16, _hz(91), _hz(98), "sine", 4.0), 0, 0.45], [_tone(0.2, _hz(98), _hz(96), "sine", 7.0), Synth.seconds(0.15), 0.5],
 		[_noise(0.3, 5200.0, 4400.0, 9.0, 0.01), 0, 0.12]])
 
 
@@ -3469,6 +3502,17 @@ static func _tele_charge_wall() -> PackedFloat32Array:
 		at += 0.12
 	parts.append([_fm(0.4, _hz(46), 1.41, 4.0, 9.0), Synth.seconds(at), 0.9])
 	parts.append([_tone(0.16, _hz(38), _hz(34), "sine", 14.0), Synth.seconds(at), 0.7])
+	return _mix(parts, true)
+
+
+# Two deep strokes on a gong with a slow beat in it, the second a fifth down. Nothing else that warns rings so low or so long.
+static func _tele_big_blow() -> PackedFloat32Array:
+	var parts := [[_tele_open(), 0, 0.5]]
+	for stroke: Array in [[0.0, 45], [0.34, 38]]:
+		var at := Synth.seconds(stroke[0])
+		parts.append([_fm(0.9, _hz(stroke[1]), 1.41, 3.2, 3.5), at, 0.8])
+		parts.append([_tone(0.9, _hz(stroke[1]) * 1.012, _hz(stroke[1]) * 1.012, "sine", 3.0), at, 0.6])
+		parts.append([_noise(0.05, 1800.0, 900.0, 50.0), at, 0.25])
 	return _mix(parts, true)
 
 
@@ -4248,11 +4292,11 @@ static func _world1_recipe(id: String) -> PackedFloat32Array:
 				[_letter(PURE, 81, step_s * 0.7, 0.0), Synth.seconds(step_s), 0.9],
 				[_letter(PURE, 86, step_s * 1.4, 0.0), Synth.seconds(step_s * 2.0), 0.75]])
 		"sluice_valve_warning":
-			return _mix([[_bite(2400.0, 1800.0), 0, 1.0],
+			return _mix([[_bite(2600.0, 1500.0, 0.09), 0, 1.3],
 				# Two turns of a valve with a gap between them, where a shell is one long breath.
 				[_pure_fall(0.15, 80, 80, 8.0), Synth.seconds(0.03), 0.4],
 				[_noise(0.12, 1100.0, 1500.0, 14.0, 0.01), Synth.seconds(0.03), 0.3],
-				[_bite(2400.0, 1800.0), Synth.seconds(0.33), 1.0],
+				[_bite(2600.0, 1500.0, 0.09), Synth.seconds(0.33), 1.3],
 				[_noise(0.2, 1100.0, 1500.0, 9.0, 0.01), Synth.seconds(0.35), 0.3],
 				[_pure_fall(0.26, 75, 75, 6.0), Synth.seconds(0.35), 0.4]], true)
 		"sluice_valve_open":

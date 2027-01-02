@@ -140,6 +140,12 @@ func let_out(body: Node3D, animator: AnimationPlayer, who: String, home := Vecto
 		_freed.run.stand_back(home)
 
 
+# The same in a room the ball has just broken into. See freed_run.gd, get_up_in().
+func let_out_in_room(body: Node3D, animator: AnimationPlayer, who: String, door: Vector3, in_way: Vector3, half_wide: float) -> void:
+	let_out(body, animator, who)
+	_freed.run.get_up_in(door, in_way, half_wide)
+
+
 # The one who has just been freed, as long as they are about.
 func freed() -> FreedShow:
 	return _freed

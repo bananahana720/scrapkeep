@@ -43,7 +43,8 @@ const BOSS_ARENA_ROWS := {
 	"mind": {"map": "mind_arena", "radius": 36.0, "phase_labels": ["Lane", "Split Lane", "Rush", "Plate"]},
 }
 
-const EXCLUDED_UI_PAGES := ["comic_page"]
+# The comic stands inside another page, and the menu page is what the other pages are built on.
+const EXCLUDED_UI_PAGES := ["comic_page", "menu_page"]
 const EXTRA_UI_SCREENS := [
 	{"id": "settings", "source": "res://src/ui/settings_pages.gd"},
 	{"id": "camp_menu", "source": "res://src/ui/camp_menu.gd"},
@@ -65,7 +66,7 @@ const PAGE_TO_SCREEN_ID := {
 	"work_orders_page": "work_orders",
 }
 
-const SCREEN_NOTES := "20 UI screens: 5 Screens.MENU_STATES (title, class_select, dead, victory, summary) + 7 live *_page.gd (achievements, customize, help, jukebox, logbook, radio, work_orders; excluding embedded comic_page) + 8 runtime modals/camp stations (settings, camp_menu, scrapbook, companion, pause, start_pick, tree_pick, ending)"
+const SCREEN_NOTES := "20 UI screens: 5 Screens.MENU_STATES (title, class_select, dead, victory, summary) + 7 live *_page.gd (achievements, customize, help, jukebox, logbook, radio, work_orders; excluding embedded comic_page and the base menu_page) + 8 runtime modals/camp stations (settings, camp_menu, scrapbook, companion, pause, start_pick, tree_pick, ending)"
 
 var game
 var console

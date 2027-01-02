@@ -3,7 +3,8 @@ extends "res://tools/pace_log.gd"
 # A computer player's run with the beat written down: when each machine starts, strikes, and how far that is from the
 # beat of the music. Takes every option of pace_log.gd. Writes beat-<seed>.ndjson; "off" is seconds from the nearest beat.
 
-# --answers=beat|off|random also answers each ram with a fresh press: on the next beat, between two, or anywhere. Without
+# --answers=beat|off|random|load also answers each ram with a fresh press: on the next beat, between two, anywhere, or on
+# the last beat there is unless it carries three already (a "load" row tells of each one more). Without
 # it only the player's own presses throw. --rams=1 steers it into the nearest light machine, and looks at the next one
 # while a machine rings: the usual players shoot and hardly ever ram. "thrown" and "pinned" rows say what came of it.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
@@ -39,7 +40,9 @@ class Answers:
 		_wait -= 1.0 / Engine.physics_ticks_per_second
 		var beat := MusicBeat.now()
 		var far := absf(fposmod(beat.x + beat.y * 0.5, beat.y) - beat.y * 0.5)
-		if _wait <= 0.0 and (how == "random" or (how == "beat" and far < 0.03) or (how == "off" and far > beat.y * 0.4)):
+		if how == "load" and far < 0.03 and held.left > beat.y + 0.1 and game.get("combat").machine_throw.carried(2) == null:
+			return
+		if _wait <= 0.0 and (how == "random" or (how in ["beat", "load"] and far < 0.03) or (how == "off" and far > beat.y * 0.4)):
 			_wait = INF
 			out.set("fire_pressed", true)
 
@@ -89,10 +92,11 @@ func _physics_process(delta: float) -> bool:
 						"ahead": snappedf(to.normalized().dot(rolls.normalized()), 0.01), "mps": snappedf(rolls.length(), 0.1)})))
 		var _throws := bus.connect("machine_thrown", func(thrown: Node3D, from: Vector3, way: Vector3, on_beat: bool) -> void:
 			_told({"k": "thrown", "on_beat": on_beat, "lives": thrown != null and not thrown.call("is_dead"), "before": _stand_before(thrown, from, way)}))
+		var _loads := bus.connect("machine_loaded", func(_enemy: Node3D, count: int) -> void: _told({"k": "load", "count": count}))
 		var _pins := bus.connect("enemy_pinned", func(_victim: Node3D, damage: float) -> void: _told({"k": "pinned", "damage": snappedf(damage, 0.1)}))
 		var _strikes := bus.connect("enemy_struck", func(enemy: Node3D, kind: String, force: float) -> void:
 			if kind in ["ram", "slam", "stomp"]:
-				_told({"rings": enemy.has_method("lets_through") and enemy.call("lets_through"), "k": "strike", "kind": kind, "of": enemy.get("kind"), "swarm": enemy.get("swarm") != null, "force": snappedf(force, 0.1), "hp": enemy.get("hp")}))
+				_told({"rings": enemy.has_method("lets_through") and enemy.call("lets_through"), "k": "strike", "kind": kind, "of": enemy.get("kind"), "swarm": enemy.get("swarm") != null, "force": snappedf(force, 0.1), "hp": enemy.get("hp"), "next": _in_reach(enemy)}))
 		if _settings.has("answers") or _settings.has("rams"):
 			var answers := Answers.new()
 			answers.hand = _game.player.source
@@ -115,6 +119,21 @@ func _stand_before(thrown: Node3D, from: Vector3, way: Vector3) -> Array:
 			stand.append([snappedf(beside, 1.0), snappedf(to.length(), 1.0), snappedf(enemy.global_position.y - from.y, 1.0), str(enemy.get("kind"))])
 	stand.sort()
 	return stand.slice(0, 3)
+
+
+# The machines that a ball could carry next after this ram: how far off, and how many degrees beside the way it rolls.
+func _in_reach(rammed: Node3D) -> Array:
+	var stand: Array = []
+	var ball: Vector3 = _game.player.ball_position()
+	var rolls: Vector3 = _game.player.state.velocity.slide(Vector3.UP)
+	for enemy: Node3D in _game.get_tree().get_nodes_in_group("enemy"):
+		if enemy == rammed or not enemy.has_method("lets_through") or not enemy.call("lets_through") or enemy.call("is_dead"):
+			continue
+		var to := (enemy.global_position - ball).slide(Vector3.UP)
+		if to.length() < 40.0:
+			stand.append([snappedf(to.length(), 0.1), snappedf(rad_to_deg(rolls.angle_to(to)), 1.0)])
+	stand.sort()
+	return stand.slice(0, 6)
 
 
 func _told(row: Dictionary) -> void:

@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=360s (166 to 170 s run alone, ten seconds under the 180 s default cap)
+# smoke: timeout=360s fixed-fps=15
 
 # Rule: stage 3, park_pit (world 2, The Dig; design-v3/park/stages/3-park_pit.md), ships as built. The committed bake
 # and stage graph are fresh against park_pit.json; the waymarks run drop_in, canal_lip, switchback_camp, landmark; the
@@ -68,6 +68,8 @@ var t := T.new("park_park_pit_test")
 
 
 func _initialize() -> void:
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

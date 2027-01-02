@@ -51,6 +51,11 @@ const MAX_TUG_RAD := 0.30
 # A reaction moves ears and tail itself. The springs go on beneath it at this share.
 const IN_REACTION := 0.75
 
+# How far an arm follows the yoke, and a hand that throws a lever: that one gets there wherever the clip has left it.
+const FOLLOWS := Vector2(0.628318, 0.733038)
+const REACHES := Vector2(1.0472, 1.0472)
+# So long before the throw the hand sets out from where the clip has it.
+const SETS_OUT_S := 0.12
 var gforce_mult := GFORCE_MULT
 var pilot_class := "pylon_engineer"
 var liveliness_weight := 1.0
@@ -693,7 +698,8 @@ func _apply_world_axis_rotation(skel: Skeleton3D, bone_name: String, world_axis:
 	skel.set_bone_pose_rotation(bone, q * skel.get_bone_pose_rotation(bone))
 
 
-func _couple_arm_to_grip(skel: Skeleton3D, upper_name: String, lower_name: String, hand_name: String, grip_world: Vector3, blend: float) -> void:
+# It turns no further than `most`: at the elbow, at the shoulder.
+func _couple_arm_to_grip(skel: Skeleton3D, upper_name: String, lower_name: String, hand_name: String, grip_world: Vector3, blend: float, most := FOLLOWS) -> void:
 	var u_idx := skel.find_bone(upper_name)
 	var l_idx := skel.find_bone(lower_name)
 	var h_idx := skel.find_bone(hand_name)
@@ -713,7 +719,7 @@ func _couple_arm_to_grip(skel: Skeleton3D, upper_name: String, lower_name: Strin
 	var want_dist := clampf(u_pos.distance_to(target_skel), absf(len_u - len_l) + 0.01, (len_u + len_l) * 0.992)
 	var cos_cur := clampf((len_u * len_u + len_l * len_l - cur_dist * cur_dist) / (2.0 * len_u * len_l), -1.0, 1.0)
 	var cos_want := clampf((len_u * len_u + len_l * len_l - want_dist * want_dist) / (2.0 * len_u * len_l), -1.0, 1.0)
-	var d_elbow := clampf((acos(cos_want) - acos(cos_cur)) * blend, -deg_to_rad(36.0), deg_to_rad(36.0))
+	var d_elbow := clampf((acos(cos_want) - acos(cos_cur)) * blend, -most.x, most.x)
 	var v_ul := (l_pos - u_pos).normalized()
 	var v_lh := (h_pos - l_pos).normalized()
 	var hinge_axis := v_ul.cross(v_lh)
@@ -734,7 +740,7 @@ func _couple_arm_to_grip(skel: Skeleton3D, upper_name: String, lower_name: Strin
 	var rot_axis := cur_n.cross(want_n)
 	if rot_axis.length_squared() < 1e-8:
 		return
-	var angle := clampf(acos(dot_v) * blend, -deg_to_rad(42.0), deg_to_rad(42.0))
+	var angle := clampf(acos(dot_v) * blend, -most.y, most.y)
 	_apply_world_axis_rotation(skel, upper_name, rot_axis.normalized(), angle)
 
 
@@ -772,9 +778,9 @@ func _hold_handle(skel: Skeleton3D) -> void:
 		return
 	var action: Dictionary = _handles[_animator.current_animation]
 	var elapsed := _animator.current_animation_position - float(action.contact)
-	var hold := smoothstep(-0.035, 0.0, elapsed) * (1.0 - smoothstep(Mecha.THROW_S, 2.0 * Mecha.THROW_S, elapsed))
+	var hold := smoothstep(-SETS_OUT_S, 0.0, elapsed) * (1.0 - smoothstep(Mecha.THROW_S, 2.0 * Mecha.THROW_S, elapsed))
 	if hold > 0.001 and is_instance_valid(action.grip):
-		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", action.grip.global_position, hold)
+		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", action.grip.global_position, hold, REACHES)
 
 
 func _pose_driving(skel: Skeleton3D, w: float, grip: Vector2) -> void:

@@ -614,6 +614,27 @@ test("parts rank by time on a card and by share without one, and group by kind",
   assert.deepEqual(names(groups, true), ["plants", "props"]);
 });
 
+test("looks are timed in turns with today's and only on a card", () => {
+  const looks = ["--ride", "--any-card", "--looks", "--only", "ride_fight_24"];
+  assert.equal(options(looks).targets[0].looks, true);
+  assert.equal(options(looks.toSpliced(2, 1)).targets[0].looks, undefined);
+  for (const flag of ["--looks", "--films"]) {
+    assert.throws(() => options(["--counts-only", flag]), /need a card/);
+    assert.throws(() => options([flag]), /add --ride/);
+  }
+  assert.throws(() => options([...looks, "--census-frames", "3"]), /10 census frames/);
+  const filmed = options(looks.with(2, "--films")).targets[0];
+  assert.deepEqual([filmed.looks, filmed.films], [true, true]);
+  const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
+  const row = { old_ms: [24, 90, 23], new_ms: [19, 20, 18], saved_ms: 5, saved_least_ms: 4 };
+  const timed = { looks: { "edges: off": { ...row, saved_most_ms: 6 } } };
+  const data = { ...sample(spec), adapter: "Apple M1", texture_mb: 512, cost: timed };
+  for (const frame of data.frames) Object.assign(frame, { physics_ms: 3, physics_ticks: 2 });
+  const results = { [spec.id]: summarizeSample(data, spec) };
+  const page = costMarkdown({ passes: [{ results }] }).join("\n");
+  assert.match(page, /\| edges: off \| 24\.00 \| 19\.00 \| 5\.00 \| 4\.00 to 6\.00 \|/);
+});
+
 test("the cost page gives times only for a real card", () => {
   const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
   const page = (adapter, gpuMs) => {

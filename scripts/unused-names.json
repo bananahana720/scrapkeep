@@ -1,5 +1,4 @@
 {
-  "src/boss/weak_points.gd": ["fit_progress"],
   "src/combat/ally_husk.gd": ["last_counter_hack"],
   "src/combat/ballast_heavy.gd": ["last_catapult", "ring_outs"],
   "src/combat/combat.gd": ["_on_card_struck", "last_cross_synergy", "last_w52_proc"],

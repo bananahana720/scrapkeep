@@ -51,8 +51,6 @@
         "sketches/core-loop/src/combat/combat.gd",
         "sketches/core-loop/src/world/world.gd",
         "sketches/core-loop/src/world/camp_hub.gd",
-        "sketches/core-loop/src/world/camp_trial.gd",
-        "sketches/core-loop/src/world/camp_ring.gd",
         "sketches/core-loop/src/world/event_director.gd",
         "sketches/core-loop/src/world/activities.gd",
         "sketches/core-loop/src/world/ambush_altar.gd",
@@ -158,7 +156,7 @@
     {
       "id": "P5-MUS-11",
       "slice": "5.1B",
-      "summary": "3D CampHub orchestrates camp yard, CampTrial -> camp-course (clearing UNWIRED and emitting movement_course), CampRing -> event-arena (clearing PARTLY_WIRED), Moss Stall/overlays -> moss-shop, and moss_jukebox -> bay_jukebox/secret-after-hours; rolling Stations commits emit fabricator_used -> fabricator and calm TradePockets activate lounge stems with zero ball braking",
+      "summary": "3D CampHub orchestrates camp yard, Moss Stall/overlays -> moss-shop, and moss_jukebox -> bay_jukebox/secret-after-hours; rolling Stations commits emit fabricator_used -> fabricator and calm TradePockets activate lounge stems with zero ball braking",
       "probe_key": "chill_camp_hub_and_hybrid_economy_breathers"
     },
     {
