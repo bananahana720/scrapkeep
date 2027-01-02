@@ -1426,8 +1426,9 @@ func _read_aside() -> void:
 		intent.shift_pressed = false
 		intent.shift_held = false
 	if intent.aside_pressed and kit.aside.wait > 0.0:
-		if kit.aside.wait <= FeelTuning.live().action_buffer_s + 0.0001:
-			kit.aside.buffer = kit.aside.wait + FeelTuning.live().action_buffer_s
+		var keeps: float = FeelTuning.live().get("action_buffer_s")
+		if kit.aside.wait <= keeps + 0.0001:
+			kit.aside.buffer = kit.aside.wait + keeps
 		else:
 			_fail("boost", "uncharged")
 

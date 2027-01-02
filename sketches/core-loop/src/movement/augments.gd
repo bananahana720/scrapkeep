@@ -4,6 +4,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Sidestep := preload("res://src/movement/sidestep.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
 const GRAPPLE := "grapple"
@@ -193,8 +194,11 @@ static func apply(kit, state, tuning, intent, aim: Basis, body_state, keys: Vari
 			state.cruise_boost = 1.0
 		return
 	_sprint(kit, state, tuning, intent, aim, body_state, step)
-	if kit.on(SIDESTEP) and kit.aside.apply(not kit.hooked, state, intent, aim if keys == null else keys, body_state, step):
-		kit.facts.append(["dashed", [kit.aside.way]])
+	var aside: Sidestep = kit.aside
+	var steps: bool = kit.call("on", SIDESTEP)
+	if steps and aside.apply(not kit.hooked, state, intent, aim if keys == null else keys, body_state, step):
+		var facts: Array = kit.facts
+		facts.append(["dashed", [aside.way]])
 	_vault(kit, state, tuning, aim, body_state)
 	_blink(kit, tuning, intent, aim, body_state)
 	_claw_pull(kit, tuning, intent, aim, body_state)

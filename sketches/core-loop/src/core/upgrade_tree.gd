@@ -154,19 +154,20 @@ static func nodes(for_class: String, world_one := false) -> Array:
 
 
 static func _for_trial(card: Dictionary, trial: Dictionary) -> Dictionary:
-	var other: Dictionary = trial["cards"].get(card["id"], {})
+	var cards: Dictionary = trial["cards"]
+	var other: Dictionary = cards.get(card["id"], {})
 	if other.is_empty():
 		return card
 	var out := card.duplicate()
 	if not other.has("key"):
 		return out.merged(other, true)
 	for op: String in trial["drops"]:
-		out.erase(op)
+		var _had := out.erase(op)
 	return out.merged(other, true)
 
 
-static func _table(for_class: String, world_one: bool) -> Array:
-	if world_one and WORLD_ONE_TABLES.has(for_class):
+static func _table(for_class: String, early: bool) -> Array:
+	if early and WORLD_ONE_TABLES.has(for_class):
 		return WORLD_ONE_TABLES[for_class].NODES_WORLD_ONE
 	if not TREES.has(for_class):
 		if for_class == "":

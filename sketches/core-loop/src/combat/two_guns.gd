@@ -8,11 +8,13 @@ extends RefCounted
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const GameContext := preload("res://src/core/context.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
@@ -56,13 +58,14 @@ func setup(ctx_ref: GameContext, near_miss_ref: NearMiss, driver_ref: WeaponDriv
 	near_miss = near_miss_ref
 	driver = driver_ref
 	effects = effects_ref
-	ctx.events.near_miss.connect(_on_near_miss)
-	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool) -> void: reset())
-	ctx.events.player_died.connect(reset)
+	var _h1 := ctx.events.near_miss.connect(_on_near_miss)
+	var _h2 := ctx.events.stage_entered.connect(func(_stage: int, _retry: bool) -> void: reset())
+	var _h3 := ctx.events.player_died.connect(reset)
 
 
 func on() -> bool:
-	return ctx.player.class_def != null and ctx.player.class_def.two_guns
+	var def: ClassDef = ctx.player.class_def
+	return def != null and def.two_guns
 
 
 func reset() -> void:
@@ -85,7 +88,7 @@ func _on_near_miss(_kind: String, at: Vector3) -> void:
 	loads += 1
 	left_shots = maxi(left_shots, shots)
 	fades = FADES_S * float(ctx.player.tree.knob("load_keeps"))
-	driver.top_up_cylinder()
+	var _full := driver.top_up_cylinder()
 	show_buff.call(BUFF, "ab_rivet_weapon", ctx.player.class_color(), fades)
 	effects.ring(at, 2.0, ctx.player.class_color())
 
@@ -141,7 +144,8 @@ func _power() -> Dictionary:
 			left_shots -= 1
 			return {"damage": HARD, "tips": true}
 		Loads.SPEED:
-			var fast: float = ctx.player.planar_velocity().length() / (1.5 * ctx.player.tuning.f("cruise"))
+			var tuning: Tuning = ctx.player.tuning
+			var fast: float = ctx.player.planar_velocity().length() / (1.5 * tuning.f("cruise"))
 			return {"damage": lerpf(STING, HARD, clampf(fast, 0.0, 1.0)), "tips": ctx.player.speed_tier() >= SpeedTier.FAST}
 	return {"damage": PLAIN, "tips": false}
 

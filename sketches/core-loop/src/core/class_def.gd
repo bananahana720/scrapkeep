@@ -49,10 +49,10 @@ const UNLOCK_LABEL_WORDS := 9
 
 static func make(row: Dictionary) -> Resource:
 	var def: Resource = new()
-	var trial: Dictionary = row.get("trial", {})
-	if not trial.is_empty() and ChallengeDials.f(String(trial["dial"])) > 0.0:
-		row = row.merged(trial, true)
-		row.erase("dial")
+	var tried: Dictionary = row.get("trial", {})
+	if not tried.is_empty() and ChallengeDials.f(String(tried["dial"])) > 0.0:
+		row = row.merged(tried, true)
+		var _had := row.erase("dial")
 	for key in row:
 		def.set(key, row[key])
 	if row.has("unlock"):

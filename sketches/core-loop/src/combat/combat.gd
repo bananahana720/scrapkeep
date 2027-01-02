@@ -731,7 +731,8 @@ func setup(ctx_ref) -> void:
 			for proc in n.get("proc", []):
 				facts[proc["on"]] = true
 	for trial: Dictionary in UpgradeTree.TRIALS.values():
-		for card: Dictionary in trial["cards"].values():
+		var cards: Dictionary = trial["cards"]
+		for card: Dictionary in cards.values():
 			for proc: Dictionary in card.get("proc", []):
 				facts[proc["on"]] = true
 	for kind in facts:

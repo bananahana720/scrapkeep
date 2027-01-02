@@ -6,6 +6,7 @@ extends SceneTree
 # leaves it as fast as before, at 60, 90 and 120 steps a second, on the ground and in the air. A blow left late loads both
 # guns, one left early does not, and the load fades. The hook stays within reach. With the dial at 0 none of it is there.
 
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument")
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
