@@ -244,10 +244,13 @@ func _lies_on_the_ground(kind: String) -> void:
 	var over := tilt.basis.y.angle_to(under.normal)
 	t.check("%s has the slope of the ground" % kind, absf(over - body.rests_at()) < 0.05 and over > 1.3, "%.0f degrees" % rad_to_deg(over))
 	var views := tilt.get_child(0).find_children("*", "GeometryInstance3D", true, false).filter(func(view) -> bool: return view.is_visible_in_tree())
-	# A machine with a body of its own is one skin, so one view can be all of it.
+	# A machine with a body of its own is one skin, so one view can be all of it. The glass of such a body reads inst_lamp
+	# and the older bodies read inst_dim.
 	if T.plant_active("--plant-lit"):
-		views[0].set_instance_shader_parameter(&"inst_dim", 0.0)
-	var lit := views.filter(func(view) -> bool: return view.get_instance_shader_parameter(&"inst_dim") != 1.0)
+		var first: GeometryInstance3D = views[0]
+		first.set_instance_shader_parameter(&"inst_lamp", 1.0)
+	var lit := views.filter(func(view: GeometryInstance3D) -> bool:
+		return view.get_instance_shader_parameter(&"inst_dim") != 1.0 or view.get_instance_shader_parameter(&"inst_lamp") != -1.0)
 	t.check("the lamps of %s are out" % kind, not views.is_empty() and lit.is_empty(), "%d of %d lit" % [lit.size(), views.size()])
 	t.check("%s has a shadow" % kind, views.all(func(view) -> bool: return view.get_meta("no_shadow", false) or view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
 
