@@ -8199,7 +8199,7 @@ func _on_table_chain_ended(_mult: int, pay: float) -> void:
 
 
 static func _lost_notes() -> Array:
-	var notes := Harmony.motif_notes("cannon").map(func(note): return int(note) - 12)
+	var notes := Harmony.motif_notes("cannon").map(func(note: int) -> int: return note - 12)
 	notes.reverse()
 	return notes
 
