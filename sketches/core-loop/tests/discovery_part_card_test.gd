@@ -4,7 +4,6 @@ const Presentation := preload("res://src/presentation/presentation.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const Codex := preload("res://src/core/codex.gd")
 const Parts := preload("res://src/build/parts.gd")
-const ItemGen := preload("res://src/build/item_gen.gd")
 
 # A first-find part card shows the part's own row: its name and its text, including for
 # a generated part. Synergy cards keep reading the codex.
@@ -19,10 +18,7 @@ func _initialize() -> void:
 	var codex = Codex.new()
 	p.ctx = {"codex": codex}
 	p.banner = banner
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var generated := ItemGen.roll_id(rng, "rare")
-	for id in ["slag_rounds", generated]:
+	for id in ["slag_rounds", "sunforged_core"]:
 		banner.dismiss(true)
 		p._on_part(id, "pickup")
 		var row := Parts.row(id)

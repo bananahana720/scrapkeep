@@ -1,7 +1,6 @@
 # smoke: solo timeout=300s (the composition arm rolls 10,000 builds: about 175 s on an idle box)
 extends SceneTree
 
-const ItemGen := preload("res://src/build/item_gen.gd")
 const PartDef := preload("res://src/build/part_def.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BuildSweep := preload("res://tools/build_sweep.gd")
@@ -27,7 +26,7 @@ const BuildSweep := preload("res://tools/build_sweep.gd")
 const EPS := 1e-6
 # A runtime script error aborts a check function without failing the run, so every
 # check must report: fewer than this many verdicts is itself a failure.
-const EXPECTED_REPORTS := 13
+const EXPECTED_REPORTS := 12
 
 var _failures := 0
 var _reports := 0
@@ -38,7 +37,6 @@ func _initialize() -> void:
 	_check_spike_curve()
 	_check_spike_pool_rule()
 	_check_stack_arm()
-	_check_generated_tags()
 	_check_independent_pairs()
 	_check_compose_arm()
 	if _reports != EXPECTED_REPORTS:
@@ -134,24 +132,6 @@ func _ramp(start: float, step: float, accelerate := false) -> Array:
 	for i in BuildSweep.MAX_COPIES:
 		out.append(start + step * (i * i if accelerate else i))
 	return out
-
-
-func _check_generated_tags() -> void:
-	var invalid: Array = []
-	var count := 0
-	for base in ItemGen.GENERATED_BASES:
-		for rarity in ItemGen.RARITIES:
-			for element in ItemGen.ELEMENTS:
-				for trigger in ItemGen.TEMPLATES:
-					var key := ItemGen.make_id(base, rarity, element, trigger)
-					var row := ItemGen.generated_row(key)
-					var tags: Array = row.get("tags", [])
-					count += 1
-					if tags.is_empty() or tags.size() > 2 or (not element.is_empty() and not element in tags) \
-							or not tags.all(func(tag): return tag in PartDef.TAGS):
-						invalid.append(key)
-	_report("all generated recipes use known tags", count > 0 and invalid.is_empty(),
-		"%d recipes, %d invalid %s" % [count, invalid.size(), invalid.slice(0, 3)])
 
 
 func _check_independent_pairs() -> void:

@@ -250,10 +250,6 @@ func _set_up(scenario: Dictionary) -> void:
 	run.kills = 0
 	build.effects.reset_run()
 	build.reset_queues()
-	# The rig every park fits by itself carries heat from fight to fight; fitting it again empties it.
-	var fitted: Array = build.field_rig.recipes()
-	if not fitted.is_empty():
-		build.field_rig.select_recipe(fitted[0]["id"])
 	# With armour on, the health that mass gave once is kept for the run. A new fight is a new run.
 	var tuning = _game.ctx.tuning
 	var scrap: String = tuning.option("scrap_mode")

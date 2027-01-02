@@ -34,7 +34,6 @@ export const SOURCES = [
   { path: "src/build/lanes.gd", read: "rows", fields: ["name", "text", "hint", "clue"] },
   { path: "src/build/consumables.gd", read: "rows", fields: ["name", "text", "does"] },
   { path: "src/build/elements.gd", read: "rows", fields: ["found"] },
-  { path: "src/build/env_tags.gd", read: "rows", fields: ["name", "summary"] },
   { path: "src/build/item_gen.gd", read: "rows", fields: ["stamp"] },
   { path: "src/combat/actives/active_defs.gd", read: "rows", fields: ["name", "verb", "text"] },
   { path: "src/combat/codex_entries.gd", read: "rows", fields: ["name", "text", "hint", "clue"] },

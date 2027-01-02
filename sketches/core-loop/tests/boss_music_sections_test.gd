@@ -93,8 +93,9 @@ func _director_checks(track: String) -> void:
 	ctx.events = events
 	ctx.run = RunState.new(events)
 	ctx.run.stage = StageDefs.last_of(["brindle", "waking", "mind"].find(track) + 1)
-	ctx.tuning = Tuning.new()
-	ctx.tuning.set_option("music", "synth")
+	var tuning := Tuning.new()
+	tuning.set_option("music", "synth")
+	ctx.tuning = tuning
 	ctx.stages = StageDefs
 	ctx.flow = Flow.new()
 	var boss := BossDouble.new()

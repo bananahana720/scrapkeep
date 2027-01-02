@@ -80,17 +80,12 @@ const EXPANSION_PARTS := [
 ]
 
 const RETIRED_PARTS := [
-	"anchor_spring",
-	"beacon_lamp",
 	"boost_coil",
-	"cache_key",
 	"dash_vane",
-	"feedback_loop",
 	"frost_vane",
 	"long_spool",
 	"relay_convergence",
 	"tread_plating",
-	"vault_battery",
 ]
 
 const PACKS := COMMON_PACKS

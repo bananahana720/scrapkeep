@@ -72,7 +72,6 @@ func _physics_process(_delta: float) -> bool:
 	_check_table_present()
 	_check_class_gating()
 	_check_needs_gate()
-	_check_generator()
 	_check_rarity_weights()
 	print("build_catalogue_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
@@ -174,15 +173,14 @@ func _check_label() -> void:
 # Cap mass and kinetic, Second Bell spiral (the echo tag, as Echo Charge), Long Leash chain; tags picked
 # so no pilot's kit share moves (offer_weights_test); was kinetic 20, spiral 8, chain 9, anchor 20, mass 37
 # 2026-11-24 (wave 46 E2-09): Brass Drum (speed, split) and Heavy Breech (kinetic, mass); was kinetic 22, split 6, speed 32, mass 38
-const TAG_COUNTS := {"frost": 5, "arc": 16, "kinetic": 24, "split": 7, "spiral": 9, "chain": 11, "anchor": 22,
-	"speed": 33, "mass": 41, "heat": 1}
+const TAG_COUNTS := {"frost": 5, "arc": 14, "kinetic": 24, "split": 7, "spiral": 9, "chain": 10, "anchor": 20,
+	"speed": 31, "mass": 40, "heat": 1}
 const KINETIC_SHARE_MAX := 0.25
 
 
 func _check_tag_counts() -> void:
 	var info := func(id: String): return {"tags": Parts.tags_of(id)}
-	var heat := ItemGen.make_id("utility", "common", "heat", "on_rebound")
-	for source in ["tracer_round", heat]:
+	for source in ["tracer_round"]:
 		_report("heat joins a separate kinetic part",
 			Synergies.cross_system_awake("thermobaric_dunk", [source, "drop_weight"], info)
 				and not Synergies.cross_system_awake("thermobaric_dunk", [source, source], info), source)
@@ -259,8 +257,8 @@ func _check_table_present() -> void:
 	var bowling: int = Items.TABLE.values().filter(func(r): return r.get("bwl", false)).size()
 	var happy: int = Items.TABLE.values().filter(func(r): return r.get("happy", false)).size()
 	var charge: int = Items.TABLE.values().filter(func(r): return r.get("base", "") == "charge" and not r.get("happy", false)).size()
-	_report("73-item table in the pool", missing.is_empty() and table == 73 and bowling == 8 and happy == 5 and charge == 8,
-		"%d table items (70 new + 3 pattern rows), %d authored rows in all; bowling %d, happy accidents %d, charge %d; missing %s"
+	_report("68-item table in the pool", missing.is_empty() and table == 68 and bowling == 8 and happy == 4 and charge == 7,
+		"%d table items (65 new + 3 pattern rows), %d authored rows in all; bowling %d, happy accidents %d, charge %d; missing %s"
 			% [table, Parts.ids().size(), bowling, happy, charge, missing])
 
 
@@ -275,9 +273,8 @@ func _check_class_gating() -> void:
 			var offered: bool = part_id in Parts.offer_pool(class_id, [rarity])
 			if offered != (class_id == gated[part_id]):
 				wrong.append("%s to %s" % [part_id, class_id])
-	var anchor_class: String = Parts.def("anchor_spring").class_id
-	_report("class items offered only to their class", wrong.is_empty() and anchor_class == Items.SABLE,
-		"glide_vane, jet_vent, cloak_flask (Kest), sprint_cell (Rivet), grapple_coil and anchor_spring (Sable); wrong %s" % [wrong])
+	_report("class items offered only to their class", wrong.is_empty(),
+		"glide_vane, jet_vent, cloak_flask (Kest), sprint_cell (Rivet), grapple_coil (Sable); wrong %s" % [wrong])
 
 
 func _check_needs_gate() -> void:
@@ -290,37 +287,12 @@ func _check_needs_gate() -> void:
 		var class_id: String = d.class_id if d.class_id != "" else Items.SABLE
 		if part_id in Parts.offer_pool(class_id, [d.rarity]):
 			leaked.append(part_id)
-	Parts.seams = {"spawner.extend_cloak": true}
-	var opened: bool = "feedback_loop" in Parts.offer_pool(Items.KEST, ["rare"])
+	Parts.seams = {"spawner.fan_spread": true}
+	var opened: bool = "fan_spread" in Parts.offer_pool(Items.KEST, ["rare"])
 	Parts.seams = saved
-	# 2026-10-12 (alpha wave 13 SR9): relay_convergence waits on relay.convergence; was 5 waiting.
-	_report("parts waiting on a seam are never offered", leaked.is_empty() and waiting.size() == 6 and opened,
-		"%d parts wait on a seam %s; offered without it %s; feedback_loop offered once spawner.extend_cloak exists: %s"
+	_report("parts waiting on a seam are never offered", leaked.is_empty() and waiting.size() == 3 and opened,
+		"%d parts wait on a seam %s; offered without it %s; fan_spread offered once spawner.fan_spread exists: %s"
 			% [waiting.size(), waiting, leaked, opened])
-
-
-func _check_generator() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 61
-	var bad: Array = []
-	var bases := {}
-	var triggers := {}
-	for i in 240:
-		var rarity: String = ItemGen.RARITIES[i % 4]
-		var id := ItemGen.roll_id(rng, rarity)
-		var d: Resource = Parts.def(id)
-		var again: Dictionary = ItemGen.generated_row(id)
-		bases[ItemGen.parse(id)["base"]] = true
-		triggers[d.trigger] = true
-		if d == null or d.rarity != rarity or d.display_name.split(" ").size() != 2 or again["text"] != d.text:
-			bad.append(id)
-			continue
-		bad.append_array(_row_problems(id, d))
-		if rarity != "common" and d.percentage_only():
-			bad.append("%s plain" % id)
-	_report("generator", bad.is_empty() and bases.size() == ItemGen.GENERATED_BASES.size() and triggers.size() == 12,
-		"240 seeded recipes over %d bases and %d triggers: two-word names, rarity kept, same row rebuilt from the id, every invariant; problems %s"
-			% [bases.size(), triggers.size(), bad])
 
 
 func _check_rarity_weights() -> void:

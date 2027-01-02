@@ -2,6 +2,7 @@ extends CanvasLayer
 
 const RESULTS_ODDS_PATH := "res://src/ui/results_odds.gd"
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const ScreenRouter := preload("res://src/ui/screen_router.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 
 const Palette := preload("res://src/core/palette.gd")
@@ -53,7 +54,6 @@ const LEVEL_TRIES := 6
 const ACTION_GAP := UiTokens.GAP_M
 const NARROW_W := 1280.0
 const MENU_STATES := ["title", "class_select", "dead", "victory", "summary"]
-const END_STATES := ["dead", "summary"]
 const TITLE := "SCRAPKEEP"
 const STAMP_FROM := 1.35
 # How long the page of a won world stands before it makes room for a choice.
@@ -118,30 +118,23 @@ var _footer
 var _pilot_controls: HBoxContainer
 var _more: ChoiceButton
 var _breath_row: Button
-var _help_node
+var _router := ScreenRouter.new()
 var _help:
-	get: return _ensure_help()
-var _achievements_node
+	get: return _router.ensure_page(&"help")
 var _achievements:
-	get: return _ensure_achievements()
-var _work_orders_node
+	get: return _router.ensure_page(&"achievements")
 var _work_orders:
-	get: return _ensure_work_orders()
-var _logbook_node
+	get: return _router.ensure_page(&"work_orders")
 var _logbook:
-	get: return _ensure_logbook()
-var _settings_node
+	get: return _router.ensure_page(&"logbook")
 var _settings:
-	get: return _ensure_settings()
-var _camp_node
+	get: return _router.ensure_page(&"settings")
 var _camp:
-	get: return _ensure_camp()
-var _jukebox_node
+	get: return _router.ensure_page(&"camp")
 var _jukebox:
-	get: return _ensure_jukebox()
-var _radio_node
+	get: return _router.ensure_page(&"jukebox")
 var _radio:
-	get: return _ensure_radio()
+	get: return _router.ensure_page(&"radio")
 var _walking := false
 var _walk_page: Control
 var _walk_on_close := Callable()
@@ -164,7 +157,8 @@ var _sign: TitleSign
 var _play_plate: Wordmark.PlayPlate
 var _title_more: Wordmark.MoreChoices
 var _title_sparks: Wordmark.Sparks
-var _state := ""
+var _state: String:
+	get: return _router.current_flow
 var prologue_enabled := true
 var _prologue_line := -1
 var _level_tries := 0
@@ -206,9 +200,10 @@ func setup(game_ref) -> void:
 	_content = VBoxContainer.new()
 	_content.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_content.alignment = BoxContainer.ALIGNMENT_CENTER
-	_content.add_theme_constant_override("separation", 24)
+	_content.theme_type_variation = &"StackXL"
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_content)
+	_register_pages()
 	_title = _label(UiTokens.DISPLAY)
 	_content.add_child(_title)
 	_wordmark = Wordmark.dress(_title)
@@ -238,13 +233,11 @@ func setup(game_ref) -> void:
 	_content.add_child(_choices)
 	_actions = HFlowContainer.new()
 	_actions.alignment = FlowContainer.ALIGNMENT_CENTER
-	_actions.add_theme_constant_override("h_separation", ACTION_GAP)
-	_actions.add_theme_constant_override("v_separation", ACTION_GAP)
+	_actions.theme_type_variation = &"FlowM"
 	_actions.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(_actions)
 	_refusal = _label(UiTokens.BODY)
-	_refusal.add_theme_color_override("font_color", Palette.SAND)
 	_refusal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_refusal.custom_minimum_size = Vector2(420.0, 0.0)
 	_refusal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -252,8 +245,7 @@ func setup(game_ref) -> void:
 	_content.add_child(_refusal)
 	_build_play_status()
 	_title_more = Wordmark.MoreChoices.new()
-	_title_more.add_theme_font_size_override("font_size", UiTokens.HEADING)
-	_title_more.add_theme_font_override("font", UiFonts.bold())
+	_title_more.theme_type_variation = &"ChoiceButtonHeading"
 	_title_more.hide()
 	_title_more.pressed.connect(_open_title_choices)
 	_content.add_child(_title_more)
@@ -275,11 +267,11 @@ func setup(game_ref) -> void:
 	_breath_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_child(_breath_row)
 	if not game.has_method("use_staged_boot") or not game.use_staged_boot():
-		_ensure_camp()
+		_router.prepare_page(&"camp")
 	bind_hud()
 	_ending = VBoxContainer.new()
 	_ending.alignment = BoxContainer.ALIGNMENT_CENTER
-	_ending.add_theme_constant_override("separation", 24)
+	_ending.theme_type_variation = &"StackXL"
 	_ending.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ending.visible = false
 	_ending_title = _label(UiTokens.DISPLAY)
@@ -331,12 +323,11 @@ func _build_dawn_backdrop() -> void:
 func _build_play_status() -> void:
 	_play_status_box = VBoxContainer.new()
 	_play_status_box.name = "PlayStatus"
-	_play_status_box.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	_play_status_box.theme_type_variation = &"StackXS"
 	_play_status_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_play_status_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_play_status_box.visible = false
 	_play_status_label = _label(UiTokens.BODY)
-	_play_status_label.add_theme_color_override("font_color", Palette.SAND)
 	_play_status_label.text = "Loading"
 	_play_status_box.add_child(_play_status_label)
 	_play_status_bar = ProgressBar.new()
@@ -346,12 +337,7 @@ func _build_play_status() -> void:
 	_play_status_bar.value = 0.0
 	_play_status_bar.custom_minimum_size = Vector2(Wordmark.BUTTON.x, 8.0)
 	_play_status_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var rail := StyleBoxFlat.new()
-	rail.bg_color = Palette.CHARCOAL.darkened(0.45)
-	_play_status_bar.add_theme_stylebox_override("background", rail)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Palette.AMBER
-	_play_status_bar.add_theme_stylebox_override("fill", fill)
+	_play_status_bar.theme_type_variation = &"MeterBar"
 	_play_status_box.add_child(_play_status_bar)
 	_content.add_child(_play_status_box)
 
@@ -428,108 +414,102 @@ func _focus_title_primary() -> void:
 		primary.grab_focus()
 
 
-func _page_visible(node) -> bool:
-	return node != null and is_instance_valid(node) and bool(node.visible)
+func _register_pages() -> void:
+	_router.register_page(&"help", _build_help)
+	_router.register_page(&"achievements", _build_achievements)
+	_router.register_page(&"work_orders", _build_work_orders)
+	_router.register_page(&"logbook", _build_logbook)
+	_router.register_page(&"settings", _build_settings)
+	_router.register_page(&"camp", _build_camp)
+	_router.register_page(&"jukebox", _build_jukebox)
+	_router.register_page(&"radio", _build_radio)
 
 
-func _hide_page(node) -> void:
-	if node != null and is_instance_valid(node):
-		node.visible = false
+func _build_help() -> Control:
+	var page: Variant = (load(HELP_PAGE_PATH) as Script).new()
+	page.tuning = game.tuning
+	page.visible = false
+	page.back.pressed.connect(_back_from_help)
+	_content.add_child(page)
+	return page if page is Control else null
 
 
-func _ensure_help() -> Variant:
-	if _help_node == null:
-		_help_node = (load(HELP_PAGE_PATH) as Script).new()
-		_help_node.tuning = game.tuning
-		_help_node.visible = false
-		_help_node.back.pressed.connect(_back_from_help)
-		_content.add_child(_help_node)
-	return _help_node
+func _build_achievements() -> Control:
+	var page: Variant = (load(ACHIEVEMENTS_PAGE_PATH) as Script).new()
+	page.visible = false
+	page.back.pressed.connect(toggle_achievements)
+	_content.add_child(page)
+	return page if page is Control else null
 
 
-func _ensure_achievements() -> Variant:
-	if _achievements_node == null:
-		_achievements_node = (load(ACHIEVEMENTS_PAGE_PATH) as Script).new()
-		_achievements_node.visible = false
-		_achievements_node.back.pressed.connect(toggle_achievements)
-		_content.add_child(_achievements_node)
-	return _achievements_node
+func _build_work_orders() -> Control:
+	var page: Variant = (load(WORK_ORDERS_PAGE_PATH) as Script).new()
+	page.visible = false
+	page.back_requested.connect(toggle_work_orders)
+	_content.add_child(page)
+	return page if page is Control else null
 
 
-func _ensure_work_orders() -> Variant:
-	if _work_orders_node == null:
-		_work_orders_node = (load(WORK_ORDERS_PAGE_PATH) as Script).new()
-		_work_orders_node.visible = false
-		_work_orders_node.back_requested.connect(toggle_work_orders)
-		_content.add_child(_work_orders_node)
-	return _work_orders_node
+func _build_logbook() -> Control:
+	var page: Variant = (load(LOGBOOK_PAGE_PATH) as Script).new()
+	page.visible = false
+	page.back.pressed.connect(toggle_logbook)
+	_content.add_child(page)
+	return page if page is Control else null
 
 
-func _ensure_logbook() -> Variant:
-	if _logbook_node == null:
-		_logbook_node = (load(LOGBOOK_PAGE_PATH) as Script).new()
-		_logbook_node.visible = false
-		_logbook_node.back.pressed.connect(toggle_logbook)
-		_content.add_child(_logbook_node)
-	return _logbook_node
+func _build_settings() -> Control:
+	var page: Variant = (load(SETTINGS_PAGES_PATH) as Script).new()
+	page.visible = false
+	page.setup(game, "key_esc")
+	page.back_requested.connect(toggle_settings)
+	_content.add_child(page)
+	if _breath_row != null and _breath_row.get_parent() == _content:
+		_content.move_child(page, _breath_row.get_index())
+	return page if page is Control else null
 
 
-func _ensure_settings() -> Variant:
-	if _settings_node == null:
-		_settings_node = (load(SETTINGS_PAGES_PATH) as Script).new()
-		_settings_node.visible = false
-		_settings_node.setup(game, "key_esc")
-		_settings_node.back_requested.connect(toggle_settings)
-		_content.add_child(_settings_node)
-		if _breath_row != null and _breath_row.get_parent() == _content:
-			_content.move_child(_settings_node, _breath_row.get_index())
-	return _settings_node
+func _build_camp() -> Control:
+	var page: Variant = (load(CAMP_MENU_PATH) as Script).new()
+	page.visible = false
+	page.button_for("launch").pressed.connect(_press.bind("key_space"))
+	page.button_for("work_orders").pressed.connect(toggle_work_orders)
+	page.button_for("logbook").pressed.connect(toggle_logbook)
+	page.button_for("achievements").pressed.connect(_press.bind("key_a"))
+	page.button_for("settings").pressed.connect(toggle_settings)
+	page.back.pressed.connect(_press.bind("key_k"))
+	page.companion_button().pressed.connect(walk_companion)
+	page.button_for("jukebox").pressed.connect(_press.bind("key_j"))
+	page.button_for("radio").pressed.connect(_press.bind("key_r"))
+	_content.add_child(page)
+	page.customize.game = game
+	page.customize.back_requested.connect(_sync_walk)
+	return page if page is Control else null
 
 
-func _ensure_camp() -> Variant:
-	if _camp_node == null:
-		_camp_node = (load(CAMP_MENU_PATH) as Script).new()
-		_camp_node.visible = false
-		_camp_node.button_for("launch").pressed.connect(_press.bind("key_space"))
-		_camp_node.button_for("work_orders").pressed.connect(toggle_work_orders)
-		_camp_node.button_for("logbook").pressed.connect(toggle_logbook)
-		_camp_node.button_for("achievements").pressed.connect(_press.bind("key_a"))
-		_camp_node.button_for("settings").pressed.connect(toggle_settings)
-		_camp_node.back.pressed.connect(_press.bind("key_k"))
-		_camp_node.companion_button().pressed.connect(walk_companion)
-		_camp_node.button_for("jukebox").pressed.connect(_press.bind("key_j"))
-		_camp_node.button_for("radio").pressed.connect(_press.bind("key_r"))
-		_content.add_child(_camp_node)
-		_camp_node.customize.game = game
-		_camp_node.customize.back_requested.connect(_sync_walk)
-	return _camp_node
+func _build_jukebox() -> Control:
+	var page: Variant = (load(JUKEBOX_PAGE_PATH) as Script).new()
+	page.visible = false
+	page.sleeve_chosen.connect(_spin_toggle)
+	page.play_button.pressed.connect(_spin_focused)
+	for i in 3:
+		page.detent_button(i).pressed.connect(_press.bind("key_%d" % (i + 1)))
+	page.back.pressed.connect(_press.bind("key_j"))
+	_content.add_child(page)
+	return page if page is Control else null
 
 
-func _ensure_jukebox() -> Variant:
-	if _jukebox_node == null:
-		_jukebox_node = (load(JUKEBOX_PAGE_PATH) as Script).new()
-		_jukebox_node.visible = false
-		_jukebox_node.sleeve_chosen.connect(_spin_toggle)
-		_jukebox_node.play_button.pressed.connect(_spin_focused)
-		for i in 3:
-			_jukebox_node.detent_button(i).pressed.connect(_press.bind("key_%d" % (i + 1)))
-		_jukebox_node.back.pressed.connect(_press.bind("key_j"))
-		_content.add_child(_jukebox_node)
-	return _jukebox_node
-
-
-func _ensure_radio() -> Variant:
-	if _radio_node == null:
-		_radio_node = (load(RADIO_PAGE_PATH) as Script).new()
-		_radio_node.visible = false
-		_radio_node.track_chosen.connect(_radio_track)
-		_radio_node.tape_chosen.connect(func(i: int): radio_key(KEY_1 + i))
-		_radio_node.new_button.pressed.connect(_press.bind("key_n"))
-		_radio_node.shuffle_button.pressed.connect(_press.bind("key_x"))
-		_radio_node.tune_button.pressed.connect(_press.bind("key_t"))
-		_radio_node.back.pressed.connect(_press.bind("key_r"))
-		_content.add_child(_radio_node)
-	return _radio_node
+func _build_radio() -> Control:
+	var page: Variant = (load(RADIO_PAGE_PATH) as Script).new()
+	page.visible = false
+	page.track_chosen.connect(_radio_track)
+	page.tape_chosen.connect(func(i: int): radio_key(KEY_1 + i))
+	page.new_button.pressed.connect(_press.bind("key_n"))
+	page.shuffle_button.pressed.connect(_press.bind("key_x"))
+	page.tune_button.pressed.connect(_press.bind("key_t"))
+	page.back.pressed.connect(_press.bind("key_r"))
+	_content.add_child(page)
+	return page if page is Control else null
 
 
 func keep_clear_rects() -> Array[Rect2]:
@@ -548,8 +528,19 @@ func keep_clear_rects() -> Array[Rect2]:
 func _label(font_size: int) -> Label:
 	var label := Label.new()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", UiFonts.bold())
-	label.add_theme_font_size_override("font_size", font_size)
+	match font_size:
+		UiTokens.DISPLAY:
+			label.theme_type_variation = &"LabelDisplay"
+		UiTokens.HEADING:
+			label.theme_type_variation = &"LabelHeading"
+		UiTokens.LABEL:
+			label.theme_type_variation = &"LabelLabel"
+		UiTokens.BODY:
+			label.theme_type_variation = &"LabelBody"
+		UiTokens.CAPTION:
+			label.theme_type_variation = &"LabelCaption"
+		_:
+			label.add_theme_font_size_override("font_size", font_size)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
 
@@ -560,7 +551,7 @@ func _show_memo(memo: String) -> void:
 
 
 func memo_text() -> String:
-	return _memo_words.text if _state in END_STATES else ""
+	return _memo_words.text if ScreenRouter.is_end_state(_state) else ""
 
 
 func said_body() -> String:
@@ -570,18 +561,33 @@ func said_body() -> String:
 func _row(separation: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", separation)
+	match separation:
+		UiTokens.GAP_XS:
+			row.theme_type_variation = &"RowXS"
+		UiTokens.GAP_S:
+			row.theme_type_variation = &"RowS"
+		UiTokens.GAP_M:
+			row.theme_type_variation = &"RowM"
+		UiTokens.GAP_L:
+			row.theme_type_variation = &"RowL"
+		UiTokens.GAP_XL:
+			row.theme_type_variation = &"RowXL"
+		UiTokens.GAP_XXXL:
+			row.theme_type_variation = &"RowXXXL"
+		_:
+			row.add_theme_constant_override("separation", separation)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return row
 
 
 func _on_flow_changed(state: String) -> void:
 	var carry := _seal != null and _state == "victory" and _seal.is_visible_in_tree()
+	_router.enter_flow(state)
 	if _seal != null:
 		_seal.hide()
 		_seal.queue_free()
 		_seal = null
-		_title.add_theme_font_override("font", UiFonts.bold())
+		_title.remove_theme_font_override("font")
 		_body.remove_theme_constant_override("outline_size")
 	if _results_pilot != null:
 		_results_pilot.queue_free()
@@ -596,7 +602,6 @@ func _on_flow_changed(state: String) -> void:
 		_home_after_ending = false
 	_content.visible = true
 	_veil.visible = true
-	_state = state
 	_boarding = -1
 	if _shot != null:
 		_content.remove_child(_shot)
@@ -604,14 +609,6 @@ func _on_flow_changed(state: String) -> void:
 		_shot = null
 	_play_plate = null
 	_title_more.hide()
-	_hide_page(_help_node)
-	_hide_page(_achievements_node)
-	_hide_page(_work_orders_node)
-	_hide_page(_logbook_node)
-	_hide_page(_settings_node)
-	_hide_page(_camp_node)
-	_hide_page(_jukebox_node)
-	_hide_page(_radio_node)
 	_ending.visible = false
 	_ending_left = 0.0
 	_prologue_line = -1
@@ -750,8 +747,8 @@ func _on_flow_changed(state: String) -> void:
 				if ending:
 					_open_ending()
 	_veil_wait = game.flow.victory_veil if state == "victory" and "victory_veil" in game.flow else 0.0
-	_still_wait = state in END_STATES and game.run_moments != null and game.run_moments.still_pending()
-	if _veil_wait > 0.0 or _still_wait or state not in MENU_STATES or _morning_tells():
+	_still_wait = ScreenRouter.is_end_state(state) and game.run_moments != null and game.run_moments.still_pending()
+	if _veil_wait > 0.0 or _still_wait or not ScreenRouter.is_menu_state(state) or _morning_tells():
 		_hide_menu()
 	else:
 		_won_page_s = 0.0
@@ -779,7 +776,7 @@ func _step_still_wait() -> void:
 	if not _still_wait or game.run_moments.still_pending():
 		return
 	_still_wait = false
-	if _state in END_STATES and not _morning_tells():
+	if ScreenRouter.is_end_state(_state) and not _morning_tells():
 		_fade(true)
 
 
@@ -790,14 +787,14 @@ func _morning_tells() -> bool:
 
 # The page with the numbers, which a lost run shows only when it is asked for.
 func show_end_page() -> void:
-	if _state in END_STATES:
+	if ScreenRouter.is_end_state(_state):
 		_still_wait = false
 		_fade(true)
 		_update_enabled()
 
 
 func hide_end_page() -> void:
-	if _state in END_STATES:
+	if ScreenRouter.is_end_state(_state):
 		_hide_menu()
 
 
@@ -873,7 +870,7 @@ func fade_for_launch() -> void:
 
 # After a scene that hid the menus: only a menu comes back.
 func show_again() -> void:
-	visible = _state in MENU_STATES
+	visible = ScreenRouter.is_menu_state(_state)
 
 
 func _prologue_due() -> bool:
@@ -927,16 +924,16 @@ func _prologue_input(event: InputEvent) -> bool:
 
 func toggle_help() -> void:
 	_close_camp_silently()
-	if _state != "title" or _page_visible(_achievements_node) or _page_visible(_settings_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node):
+	if _state != "title" or _router.other_exclusive_open(&"help"):
 		return
-	var opening: bool = not _page_visible(_help_node)
+	var opening := not _router.is_page_open(&"help")
 	if opening:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
 		_help.visible = true
 		_help.page_button.grab_focus()
 	else:
-		_hide_page(_help_node)
+		_router.hide_page(&"help")
 		_actions.visible = true
 		_show(TITLE, Palette.AMBER, "")
 		_focus_title_primary()
@@ -944,22 +941,25 @@ func toggle_help() -> void:
 
 
 func _back_from_help() -> void:
-	if _page_visible(_help_node) and _help_node.page > 0:
-		_help_node.show_page(0)
-		_help_node.page_button.grab_focus()
+	var help_node := _router.page_node(&"help")
+	if _router.is_page_open(&"help") and int(help_node.get("page")) > 0:
+		help_node.call("show_page", 0)
+		var btn: Variant = help_node.get("page_button")
+		if btn is Button:
+			btn.grab_focus()
 		return
 	toggle_help()
 
 
 func help_open() -> bool:
-	return _page_visible(_help_node)
+	return _router.is_page_open(&"help")
 
 
 func toggle_achievements() -> void:
 	_close_camp_silently()
-	if _state != "title" or _page_visible(_help_node) or _page_visible(_settings_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node):
+	if _state != "title" or _router.other_exclusive_open(&"achievements"):
 		return
-	var opening: bool = not _page_visible(_achievements_node)
+	var opening := not _router.is_page_open(&"achievements")
 	if opening:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
@@ -968,7 +968,7 @@ func toggle_achievements() -> void:
 		_achievements.back.set_key("key_esc")
 		_sync_walk()
 	else:
-		_hide_page(_achievements_node)
+		_router.hide_page(&"achievements")
 		_actions.visible = true
 		_back_to_base()
 		_focus_title_primary()
@@ -977,9 +977,9 @@ func toggle_achievements() -> void:
 
 func toggle_work_orders() -> void:
 	_close_camp_silently()
-	if _state != "title" or _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_settings_node) or _page_visible(_logbook_node):
+	if _state != "title" or _router.other_exclusive_open(&"work_orders"):
 		return
-	var opening: bool = not _page_visible(_work_orders_node)
+	var opening := not _router.is_page_open(&"work_orders")
 	if opening:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
@@ -989,7 +989,7 @@ func toggle_work_orders() -> void:
 		_sync_walk()
 		_work_orders.focus_first()
 	else:
-		_hide_page(_work_orders_node)
+		_router.hide_page(&"work_orders")
 		_actions.visible = true
 		_back_to_base()
 		_focus_title_primary()
@@ -998,9 +998,9 @@ func toggle_work_orders() -> void:
 
 func toggle_logbook() -> void:
 	_close_camp_silently()
-	if _state != "title" or _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_settings_node) or _page_visible(_work_orders_node):
+	if _state != "title" or _router.other_exclusive_open(&"logbook"):
 		return
-	var opening: bool = not _page_visible(_logbook_node)
+	var opening := not _router.is_page_open(&"logbook")
 	if opening and game.has_method("gameplay_ready") and not game.gameplay_ready():
 		game.request_play("logbook")
 		return
@@ -1012,7 +1012,7 @@ func toggle_logbook() -> void:
 		_sync_walk()
 		_logbook.focus_first()
 	else:
-		_hide_page(_logbook_node)
+		_router.hide_page(&"logbook")
 		_actions.visible = true
 		_back_to_base()
 		_focus_title_primary()
@@ -1028,9 +1028,9 @@ func _journal_pages() -> Array:
 
 func toggle_settings() -> void:
 	_close_camp_silently()
-	if _state != "title" or _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node):
+	if _state != "title" or _router.other_exclusive_open(&"settings"):
 		return
-	var opening: bool = not _page_visible(_settings_node)
+	var opening := not _router.is_page_open(&"settings")
 	if opening:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
@@ -1040,7 +1040,7 @@ func toggle_settings() -> void:
 		refresh_lab_row()
 		_sync_walk()
 	else:
-		_hide_page(_settings_node)
+		_router.hide_page(&"settings")
 		_actions.visible = true
 		_breath_row.visible = false
 		_back_to_base()
@@ -1049,7 +1049,7 @@ func toggle_settings() -> void:
 
 
 func toggle_camp() -> void:
-	if _state != "title" or _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_settings_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node):
+	if _state != "title" or _router.any_open(ScreenRouter.EXCLUSIVE_PAGES):
 		return
 	if _walking:
 		if not walk_live():
@@ -1066,7 +1066,7 @@ func toggle_camp() -> void:
 
 # The page over Camp takes a while to make, so Camp has it made while it goes up.
 func prepare_camp_page() -> void:
-	_ensure_camp()
+	_router.prepare_page(&"camp")
 
 
 func _begin_walk() -> void:
@@ -1087,7 +1087,7 @@ func _begin_walk() -> void:
 
 func _end_walk() -> void:
 	_stop_walk()
-	_hide_page(_camp_node)
+	_router.hide_page(&"camp")
 	_actions.visible = true
 	_show(TITLE, Palette.AMBER, "")
 	get_viewport().gui_release_focus()
@@ -1126,9 +1126,10 @@ func walk_live() -> bool:
 
 
 func page_open() -> bool:
-	if _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node) or _page_visible(_settings_node) or _page_visible(_jukebox_node) or _page_visible(_radio_node):
+	if _router.any_open(ScreenRouter.WALK_OVERLAY_PAGES):
 		return true
-	if _camp_node != null and _camp_node.customize != null and _camp_node.customize.visible:
+	var camp_node := _router.page_node(&"camp")
+	if camp_node != null and camp_node.get("customize") != null and bool(camp_node.get("customize").visible):
 		return true
 	var workshop = game.get_node_or_null("Workshop")
 	if workshop != null and workshop.companion_panel.is_open():
@@ -1140,7 +1141,8 @@ func _sync_walk_hud() -> void:
 	if not _walking:
 		return
 	var shown: bool = walk_live() and game.hud != null and game.hud.visible
-	var customizing: bool = _camp_node != null and _camp_node.customize != null and _camp_node.customize.visible
+	var camp_node := _router.page_node(&"camp")
+	var customizing: bool = camp_node != null and camp_node.get("customize") != null and bool(camp_node.get("customize").visible)
 	var audio = game.audio()
 	if audio != null:
 		audio.camp_activity("overlay", page_open())
@@ -1246,12 +1248,12 @@ func _close_camp_silently() -> void:
 	var audio = _audio()
 	if audio != null:
 		audio.camp_theme(false)
-	if _page_visible(_jukebox_node):
+	if _router.is_page_open(&"jukebox"):
 		_close_jukebox()
-	_hide_page(_radio_node)
-	if _walking or not _page_visible(_camp_node):
+	_router.hide_page(&"radio")
+	if _walking or not _router.is_page_open(&"camp"):
 		return
-	_hide_page(_camp_node)
+	_router.hide_page(&"camp")
 	_actions.visible = true
 	get_viewport().gui_release_focus()
 
@@ -1262,11 +1264,11 @@ func open_camp_from_summary() -> void:
 
 
 func camp_open() -> bool:
-	return _walking or _page_visible(_camp_node)
+	return _walking or _router.is_page_open(&"camp")
 
 
 func toggle_jukebox() -> void:
-	if _page_visible(_jukebox_node):
+	if _router.is_page_open(&"jukebox"):
 		_close_jukebox()
 		if _walking:
 			_back_to_base()
@@ -1278,9 +1280,9 @@ func toggle_jukebox() -> void:
 		_camp.button_for("jukebox").grab_focus()
 		_fade(true)
 		return
-	if not _page_visible(_camp_node):
+	if not _router.is_page_open(&"camp"):
 		return
-	_hide_page(_camp_node)
+	_router.hide_page(&"camp")
 	_jukebox.visible = true
 	_refresh_jukebox()
 	_show("MOSS'S JUKEBOX", Palette.AMBER, "")
@@ -1290,14 +1292,14 @@ func toggle_jukebox() -> void:
 
 
 func _close_jukebox() -> void:
-	_hide_page(_jukebox_node)
+	_router.hide_page(&"jukebox")
 	var audio = _audio()
 	if audio != null:
 		audio.stop_spin()
 
 
 func jukebox_open() -> bool:
-	return _page_visible(_jukebox_node)
+	return _router.is_page_open(&"jukebox")
 
 
 func jukebox_page() -> Variant:
@@ -1353,8 +1355,8 @@ func _audio() -> Variant:
 
 
 func toggle_radio() -> void:
-	if _page_visible(_radio_node):
-		_hide_page(_radio_node)
+	if _router.is_page_open(&"radio"):
+		_router.hide_page(&"radio")
 		_save_radio()
 		if _walking:
 			_back_to_base()
@@ -1366,9 +1368,9 @@ func toggle_radio() -> void:
 		_camp.button_for("radio").grab_focus()
 		_fade(true)
 		return
-	if not _page_visible(_camp_node) or game.get("radio_deck") == null:
+	if not _router.is_page_open(&"camp") or game.get("radio_deck") == null:
 		return
-	_hide_page(_camp_node)
+	_router.hide_page(&"camp")
 	_radio.visible = true
 	_radio.refresh(game.ctx.profile, game.radio_deck.radio)
 	_show("", Palette.AMBER, "")
@@ -1378,7 +1380,7 @@ func toggle_radio() -> void:
 
 
 func radio_open() -> bool:
-	return _page_visible(_radio_node)
+	return _router.is_page_open(&"radio")
 
 
 func radio_page() -> Variant:
@@ -1447,7 +1449,7 @@ func camp_page() -> Variant:
 
 
 func settings_open() -> bool:
-	return _page_visible(_settings_node)
+	return _router.is_page_open(&"settings")
 
 
 func settings_page() -> Variant:
@@ -1455,7 +1457,7 @@ func settings_page() -> Variant:
 
 
 func achievements_open() -> bool:
-	return _page_visible(_achievements_node)
+	return _router.is_page_open(&"achievements")
 
 
 func achievements_page() -> Variant:
@@ -1463,11 +1465,11 @@ func achievements_page() -> Variant:
 
 
 func work_orders_open() -> bool:
-	return _page_visible(_work_orders_node)
+	return _router.is_page_open(&"work_orders")
 
 
 func help_page() -> Variant:
-	return _ensure_help()
+	return _router.ensure_page(&"help")
 
 
 func work_orders_page() -> Variant:
@@ -1475,7 +1477,7 @@ func work_orders_page() -> Variant:
 
 
 func logbook_open() -> bool:
-	return _page_visible(_logbook_node)
+	return _router.is_page_open(&"logbook")
 
 
 func logbook_page() -> Variant:
@@ -1495,12 +1497,12 @@ func _focus_card(card) -> void:
 
 
 func refresh_lab_row() -> void:
-	_breath_row.visible = _page_visible(_settings_node) and game.dev and game.tuning.option(Tuning.MUSIC_KEY) == "ace"
+	_breath_row.visible = _router.is_page_open(&"settings") and game.dev and game.tuning.option(Tuning.MUSIC_KEY) == "ace"
 	_breath_row.text = "Music dynamics %s" % game.tuning.option(Tuning.BREATH_KEY)
 
 
 func overlay_open() -> bool:
-	return _page_visible(_help_node) or _page_visible(_settings_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node) or _page_visible(_camp_node) or _walking or _page_visible(_jukebox_node) or _page_visible(_radio_node) or ending_open()
+	return _router.any_open(ScreenRouter.ALL_OVERLAY_PAGES) or _walking or ending_open()
 
 
 # A press already on its way when the page opened must not take it: keys wait as the buttons do.
@@ -1670,42 +1672,28 @@ func _input(event: InputEvent) -> void:
 			close_walk_page()
 			get_viewport().set_input_as_handled()
 		return
-	if _page_visible(_settings_node):
-		if _settings_node.handle(event):
+	if _router.is_page_open(&"settings"):
+		if _router.page_node(&"settings").call("handle", event):
 			get_viewport().set_input_as_handled()
 		return
-	if _page_visible(_work_orders_node) or _page_visible(_logbook_node):
+	if _router.any_open([&"work_orders", &"logbook", &"radio", &"jukebox"]):
 		if _backs(event):
-			if _page_visible(_work_orders_node):
-				toggle_work_orders()
-			else:
-				toggle_logbook()
+			_run_back_action(_router.resolve_back_action(false, _state, false), null)
 			get_viewport().set_input_as_handled()
 		return
-	if _page_visible(_radio_node) or _page_visible(_jukebox_node):
-		if _backs(event):
-			if _page_visible(_radio_node):
-				toggle_radio()
-			else:
-				toggle_jukebox()
-			get_viewport().set_input_as_handled()
-		return
-	if _page_visible(_camp_node):
+	if _router.is_page_open(&"camp"):
 		var start: bool = event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START
 		if start or (_backs(event) and not (_walking and event is InputEventJoypadButton)):
 			toggle_camp()
 			get_viewport().set_input_as_handled()
 		return
 	if overlay_open() and event is InputEventJoypadButton and event.pressed:
-		if event.button_index == JOY_BUTTON_A and _page_visible(_help_node):
+		if event.button_index == JOY_BUTTON_A and _router.is_page_open(&"help"):
 			var focused := get_viewport().gui_get_focus_owner()
-			if focused != null and _help_node.is_ancestor_of(focused):
+			if focused != null and _router.page_node(&"help").is_ancestor_of(focused):
 				return
 		if event.button_index == JOY_BUTTON_B:
-			if _page_visible(_help_node):
-				_back_from_help()
-			else:
-				toggle_achievements()
+			_run_back_action(_router.resolve_back_action(false, _state, false), null)
 		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_B:
 			get_viewport().set_input_as_handled()
 		return
@@ -1723,27 +1711,47 @@ func _input(event: InputEvent) -> void:
 	if code == KEY_C and _state == "summary":
 		if not game.workshop().companion_panel.is_open():
 			_press("key_c")
-	elif code == KEY_O and _state == "title" and not overlay_open() and not _page_visible(_settings_node):
+	elif code == KEY_O and _state == "title" and not overlay_open() and not _router.is_page_open(&"settings"):
 		toggle_work_orders()
-	elif code == KEY_L and _state == "title" and not overlay_open() and not _page_visible(_settings_node):
+	elif code == KEY_L and _state == "title" and not overlay_open() and not _router.is_page_open(&"settings"):
 		toggle_logbook()
-	elif code == KEY_ESCAPE and (_page_visible(_help_node) or _page_visible(_achievements_node)):
-		if _page_visible(_help_node):
-			_back_from_help()
-		else:
-			toggle_achievements()
-	elif code == KEY_ESCAPE and _state == "title" and quit != null:
-		quit.grab_focus()
-	elif code == KEY_ESCAPE and _state in ["class_select", "dead", "victory"]:
-		if _state == "class_select":
-			game.flow.show_title()
-		elif _state == "dead":
-			open_camp_from_summary()
+	elif code == KEY_ESCAPE:
+		var back_action := _router.resolve_back_action(false, _state, quit != null)
+		if back_action == &"" and _state != "victory":
+			return
+		_run_back_action(back_action, quit)
 	elif quit != null and quit.has_focus() and code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 		quit.pressed.emit()
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _run_back_action(action: StringName, quit: Button) -> void:
+	match action:
+		&"walk_page":
+			close_walk_page()
+		&"work_orders":
+			toggle_work_orders()
+		&"logbook":
+			toggle_logbook()
+		&"radio":
+			toggle_radio()
+		&"jukebox":
+			toggle_jukebox()
+		&"camp":
+			toggle_camp()
+		&"help":
+			_back_from_help()
+		&"achievements":
+			toggle_achievements()
+		&"title_quit":
+			if quit != null:
+				quit.grab_focus()
+		&"class_select_title":
+			game.flow.show_title()
+		&"dead_camp":
+			open_camp_from_summary()
 
 
 func _backs(event: InputEvent) -> bool:
@@ -1814,8 +1822,9 @@ func _action(id: String, key: String, words: String) -> void:
 			button.pressed.connect(_press.bind(key))
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
 	button.pad_key = "pad_a" if _state == "title" and primary else String(PAD_ACTIONS.get(_state, {}).get(id, ""))
-	if _state in END_STATES and id in ["new", "again"]:
-		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
+	button.remove_theme_font_size_override("font_size")
+	if ScreenRouter.is_end_state(_state) and id in ["new", "again"]:
+		button.theme_type_variation = &"ChoiceButtonHeading"
 		if Makers.pages == "":
 			Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
 		button.title_row(true)
@@ -1828,10 +1837,10 @@ func _action(id: String, key: String, words: String) -> void:
 				button.add_theme_color_override(word, Makers.PRINT)
 	elif primary:
 		_primary_action_text = words
-		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
+		button.theme_type_variation = &"ChoiceButtonHeading"
 		_play_plate = Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
 	else:
-		button.add_theme_font_size_override("font_size", UiTokens.BODY)
+		button.theme_type_variation = &"ChoiceButtonBody"
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if _state == "title":
 		button.custom_minimum_size.x = Wordmark.BUTTON.x
@@ -1972,7 +1981,7 @@ func _fade(show: bool) -> void:
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_content, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.chain().tween_callback(func():
-		if not game.flow.state_name() in MENU_STATES:
+		if not ScreenRouter.is_menu_state(game.flow.state_name()):
 			visible = false)
 
 
@@ -2012,7 +2021,7 @@ func _layout_backdrop() -> void:
 		var won_page: bool = _state == "summary" and game.flow.run_won
 		if won_page:
 			_veil.color = Color((load(VICTORY_SEAL_PATH) as Script).get("INK"), WON_VEIL)
-		_content.add_theme_constant_override("separation", UiTokens.GAP_L if _state in END_STATES else 24)
+		_content.add_theme_constant_override("separation", UiTokens.GAP_L if ScreenRouter.is_end_state(_state) else 24)
 		if not _walking:
 			_content.alignment = BoxContainer.ALIGNMENT_CENTER
 
@@ -2080,7 +2089,7 @@ func _process(delta: float) -> void:
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
 	var horde_on := root != null and bool(root.get_meta("crowd_paced", false))
-	if horde_on and not visible and not (_state in MENU_STATES) and not ending_open() and _guard <= 0.0 and delta > 0.0:
+	if horde_on and not visible and not ScreenRouter.is_menu_state(_state) and not ending_open() and _guard <= 0.0 and delta > 0.0:
 		_screens_play_accum += delta
 		if _screens_play_accum < 0.064:
 			return
@@ -2102,7 +2111,7 @@ func _process(delta: float) -> void:
 			else:
 				_close_ending()
 	_step_latch_cue(delta)
-	if not visible and not (_state in MENU_STATES):
+	if not visible and not ScreenRouter.is_menu_state(_state):
 		return
 	_deal_cards(delta)
 	if _state == "class_select":
@@ -2183,7 +2192,7 @@ func _set_compact_title(compact: bool) -> void:
 
 
 func _update_enabled() -> void:
-	var live := _state in MENU_STATES and _state != "victory" and _guard <= 0.0
+	var live := ScreenRouter.is_menu_state(_state) and _state != "victory" and _guard <= 0.0
 	if _state == "summary" and game != null and game.summary_shut():
 		live = false
 	var waiting: bool = _state == "title" and game != null and game.has_method("play_pending") and game.play_pending()
@@ -2240,19 +2249,7 @@ func button_for(action: String) -> Button:
 	if action == "prologue_next":
 		return _more if prologue_showing() else null
 	if action == "back":
-		if _page_visible(_settings_node):
-			return _settings_node.back
-		if _page_visible(_work_orders_node):
-			return _work_orders_node.back
-		if _page_visible(_logbook_node):
-			return _logbook_node.back
-		if _page_visible(_camp_node):
-			return _camp_node.back
-		if _page_visible(_jukebox_node):
-			return _jukebox_node.back
-		if _page_visible(_radio_node):
-			return _radio_node.back
-		return _achievements_node.back if _page_visible(_achievements_node) else _help.back
+		return _router.active_back_button(ScreenRouter.BACK_PRIORITY, &"help")
 	if action == "breath":
 		return _breath_row if _breath_row.visible else null
 	for child in _actions.get_children():
@@ -2416,7 +2413,7 @@ func _deal_cards(delta: float) -> void:
 	_deal_wait = maxf(0.0, _deal_wait - delta)
 	var stage = game.presentation.get("title_stage") if game.presentation != null else null
 	if stage != null:
-		if visible and _actions.visible and not _page_visible(_settings_node) and not overlay_open():
+		if visible and _actions.visible and not _router.is_page_open(&"settings") and not overlay_open():
 			stage.step_intro_idle(delta)
 		else:
 			stage.reset_intro_idle()

@@ -83,7 +83,7 @@ func _init() -> void:
 	name = "LogbookPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", UiTokens.GAP_M)
+	theme_type_variation = &"StackM"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var top_pad := Control.new()
@@ -100,13 +100,13 @@ func _init() -> void:
 	add_child(header)
 
 	var hcol := VBoxContainer.new()
-	hcol.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	hcol.theme_type_variation = &"StackXS"
 	hcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(hcol)
 
 	var strip := HBoxContainer.new()
 	strip.name = "TabStrip"
-	strip.add_theme_constant_override("separation", UiTokens.GAP_S)
+	strip.theme_type_variation = &"RowS"
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hcol.add_child(strip)
 	for tab_id in TABS:
@@ -123,7 +123,7 @@ func _init() -> void:
 	split.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	split.custom_minimum_size = Vector2(WIDTH, 0.0)
-	split.add_theme_constant_override("separation", UiTokens.GAP_M)
+	split.theme_type_variation = &"RowM"
 	split.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(split)
 
@@ -143,7 +143,7 @@ func _init() -> void:
 
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", UiTokens.GAP_S)
+	_list.theme_type_variation = &"StackS"
 	_scroll.add_child(_list)
 
 	_detail_panel = PanelContainer.new()
@@ -156,13 +156,13 @@ func _init() -> void:
 	split.add_child(_detail_panel)
 
 	var sheet := VBoxContainer.new()
-	sheet.add_theme_constant_override("separation", UiTokens.GAP_L)
+	sheet.theme_type_variation = &"StackL"
 	_detail_panel.add_child(sheet)
 	var heading := HBoxContainer.new()
-	heading.add_theme_constant_override("separation", UiTokens.GAP_L)
+	heading.theme_type_variation = &"RowL"
 	sheet.add_child(heading)
 	var socket := PanelContainer.new()
-	socket.add_theme_stylebox_override("panel", UiTokens.plate(Palette.COPPER, 2))
+	socket.theme_type_variation = &"CopperSocket"
 	heading.add_child(socket)
 	_stamp = TextureRect.new()
 	_stamp.custom_minimum_size = Vector2(52, 52)
@@ -178,10 +178,7 @@ func _init() -> void:
 	_progress = ProgressBar.new()
 	_progress.show_percentage = false
 	_progress.custom_minimum_size.y = 8
-	for part in ["background", "fill"]:
-		var bar := StyleBoxFlat.new()
-		bar.bg_color = Palette.AMBER if part == "fill" else Palette.CHARCOAL.darkened(0.55)
-		_progress.add_theme_stylebox_override(part, bar)
+	_progress.theme_type_variation = &"MeterBar"
 	legend.add_child(_progress)
 
 	var detail_scroll := ScrollContainer.new()
@@ -193,15 +190,12 @@ func _init() -> void:
 	detail = Label.new()
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail.add_theme_constant_override("line_spacing", UiTokens.GAP_XS)
-	detail.add_theme_font_override("font", UiFonts.bold())
-	detail.add_theme_font_size_override("font_size", UiTokens.BODY)
-	detail.add_theme_color_override("font_color", Palette.SAND)
+	detail.theme_type_variation = &"LabelBody"
 	detail_scroll.add_child(detail)
 
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
-	foot.add_theme_constant_override("separation", UiTokens.GAP_XL)
+	foot.theme_type_variation = &"RowXL"
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(foot)
 
@@ -692,11 +686,9 @@ func _row_button(id: String) -> Button:
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.custom_minimum_size = Vector2(410.0, UiTokens.TARGET)
-	button.add_theme_constant_override("h_separation", UiTokens.GAP_M)
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_font_override("font", UiFonts.bold())
-	button.add_theme_font_size_override("font_size", UiTokens.CAPTION)
+	button.theme_type_variation = &"RowButtonCaption"
 	PageShell.dress_inset_row(button)
 	button.focus_entered.connect(func():
 		if not _suppress_focus_audio:

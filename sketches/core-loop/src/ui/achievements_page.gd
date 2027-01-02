@@ -52,7 +52,7 @@ func _init() -> void:
 	name = "AchievementsPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", UiTokens.GAP_XL)
+	theme_type_variation = &"StackXL"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tally = UiDraw.label(UiTokens.HEADING, Palette.AMBER, "")
 	_tally.name = "Tally"
@@ -69,7 +69,7 @@ func _init() -> void:
 	words.name = "Words"
 	words.custom_minimum_size = Vector2(WORDS_WIDTH, WORDS_HEIGHT)
 	words.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	words.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	words.theme_type_variation = &"StackXS"
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(words)
 	_name = UiDraw.label(UiTokens.HEADING, UiTokens.TEXT, "")

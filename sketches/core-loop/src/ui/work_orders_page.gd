@@ -70,7 +70,7 @@ func _init() -> void:
 	name = "WorkOrdersPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", UiTokens.GAP_M)
+	theme_type_variation = &"StackM"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var top_pad := Control.new()
@@ -87,12 +87,12 @@ func _init() -> void:
 	add_child(header)
 
 	var hbox := VBoxContainer.new()
-	hbox.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	hbox.theme_type_variation = &"StackXS"
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(hbox)
 
 	var top_bar := HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", UiTokens.GAP_M)
+	top_bar.theme_type_variation = &"RowM"
 	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hbox.add_child(top_bar)
 
@@ -102,7 +102,7 @@ func _init() -> void:
 
 	var strip := HBoxContainer.new()
 	strip.name = "TabStrip"
-	strip.add_theme_constant_override("separation", UiTokens.GAP_S)
+	strip.theme_type_variation = &"RowS"
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(strip)
 	for tab_id in TABS:
@@ -119,7 +119,7 @@ func _init() -> void:
 	_pinned_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_pinned_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_pinned_row.custom_minimum_size = Vector2(WIDTH, 0.0)
-	_pinned_row.add_theme_constant_override("separation", UiTokens.GAP_M)
+	_pinned_row.theme_type_variation = &"RowM"
 	_pinned_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_pinned_row)
 
@@ -141,13 +141,13 @@ func _init() -> void:
 
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("separation", UiTokens.GAP_S)
+	_body.theme_type_variation = &"StackS"
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scroll.add_child(_body)
 
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
-	foot.add_theme_constant_override("separation", UiTokens.GAP_XL)
+	foot.theme_type_variation = &"RowXL"
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(foot)
 
@@ -312,7 +312,7 @@ func _clip_card(slot_name: String, order_id: String, _serial: int) -> PanelConta
 	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L,
 		Color(1.18, 1.10, 0.94, 1.0) if order_id != "" else Color.WHITE)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	col.theme_type_variation = &"StackXS"
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(col)
 	if order_id == "":
@@ -377,13 +377,13 @@ func _job_button(oid: String, locked: bool, pinned: bool, completed := false) ->
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not btn.disabled else Control.CURSOR_ARROW
 	btn.custom_minimum_size = Vector2(WIDTH - 56.0, 56.0)
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn.add_theme_font_override("font", UiFonts.bold())
-	btn.add_theme_font_size_override("font_size", UiTokens.CAPTION)
-	var ink := Palette.AMBER if pinned else (Palette.SAND if not locked and not completed else UiTokens.quiet())
-	btn.add_theme_color_override("font_color", ink)
-	btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
-	btn.add_theme_color_override("font_focus_color", UiTokens.TEXT)
-	btn.add_theme_color_override("font_disabled_color", Palette.AMBER if completed else UiTokens.quiet())
+	btn.theme_type_variation = &"RowButtonCaption"
+	if pinned:
+		btn.add_theme_color_override("font_color", Palette.AMBER)
+	elif locked or completed:
+		btn.add_theme_color_override("font_color", UiTokens.quiet())
+	if completed:
+		btn.add_theme_color_override("font_disabled_color", Palette.AMBER)
 	PageShell.dress_inset_row(btn, pinned or completed, UiTokens.GAP_M)
 	btn.focus_entered.connect(func():
 		if not _suppress_focus_audio:
@@ -454,8 +454,7 @@ func _press_contract(id: String) -> void:
 func _build_licenses_body() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", UiTokens.GAP_M)
-	grid.add_theme_constant_override("v_separation", UiTokens.GAP_M)
+	grid.theme_type_variation = &"GridM"
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(grid)
@@ -479,11 +478,11 @@ func _license_card(maker: String) -> PanelContainer:
 		Color(1.22, 1.12, 0.90, 1.0) if tier >= 3 else Color.WHITE)
 	PageShell.focus_ring_overlay(card)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	col.theme_type_variation = &"StackXS"
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(col)
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", UiTokens.GAP_S)
+	head.theme_type_variation = &"RowS"
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(head)
 	var name_lbl := UiDraw.label(UiTokens.LABEL, Palette.AMBER if tier > 0 else Palette.SAND, String(MakerSets.SETS.get(maker, {}).get("name", maker.capitalize())), HORIZONTAL_ALIGNMENT_LEFT)
@@ -500,7 +499,7 @@ func _license_card(maker: String) -> PanelContainer:
 	head.add_child(name_lbl)
 	head.add_child(UiDraw.label(UiTokens.BODY, Palette.LEDGER_CREAM if tier > 0 else UiTokens.quiet(), tier_name, HORIZONTAL_ALIGNMENT_LEFT))
 	var pips := HBoxContainer.new()
-	pips.add_theme_constant_override("separation", UiTokens.GAP_S)
+	pips.theme_type_variation = &"RowS"
 	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(pips)
 	for t in range(1, WorkOrders.LICENSE_STAMPS_MAX + 1):
@@ -546,12 +545,9 @@ func _build_overrides_body() -> void:
 			body_line = _unlock_hint(row.get("unlock", {}))
 		btn.text = "%s   %s\n%s" % [String(row.get("name", cid)), state, body_line]
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.KEEPER))
-		btn.add_theme_font_size_override("font_size", UiTokens.CAPTION)
+		btn.theme_type_variation = &"RowButtonCaption"
 		var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.KEEPER]
 		btn.add_theme_color_override("font_color", Palette.AMBER if on else (works.ink if open else works.quiet))
-		btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
-		btn.add_theme_color_override("font_focus_color", UiTokens.TEXT)
 		btn.add_theme_color_override("font_disabled_color", works.quiet)
 		PageShell.dress_inset_row(btn, on, UiTokens.GAP_M)
 		btn.pressed.connect(func(): press_override(cid))
@@ -569,7 +565,7 @@ func _build_overrides_body() -> void:
 		var box := HBoxContainer.new()
 		box.name = "HeadStart_" + mid
 		box.focus_mode = Control.FOCUS_ALL
-		box.add_theme_constant_override("separation", UiTokens.GAP_S)
+		box.theme_type_variation = &"RowS"
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		PageShell.focus_ring_overlay(box)
 		var star := TextureRect.new()

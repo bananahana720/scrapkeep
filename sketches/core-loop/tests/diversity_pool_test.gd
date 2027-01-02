@@ -19,7 +19,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 
 const FORWARD := Vector3(0.0, 0.0, -1.0)
 const OUT := ["strike_pocket", "clean_break", "warhead_slug", "ring_wave", "salvage_drone", "scrap_geyser",
-	"spring_hull", "shock_liner", "rebound_skin", "spare_frame", "warden_ward", "vault_battery", "anchor_spring", "feedback_loop",
+	"spring_hull", "shock_liner", "rebound_skin", "spare_frame", "warden_ward",
 	"slipstream", "long_lane", "reserve_tank", "gutter_guard", "tumbler_bearing"]
 
 var _t := preload("res://tests/support/t.gd").new("diversity_pool_test")

@@ -204,8 +204,8 @@ static func slot_material(role: String) -> Material:
 		_:
 			var shader_mat := ShaderMaterial.new()
 			shader_mat.shader = load(row.shader) as Shader
-			for key in row.params:
-				shader_mat.set_shader_parameter(key, _slot_value(row.params[key]))
+			for key in row["params"]:
+				shader_mat.set_shader_parameter(key, _slot_value(row["params"][key]))
 			if float(row.triplanar_scale) > 0.0:
 				shader_mat.set_shader_parameter("strata_metres", row.triplanar_scale)
 			for key in row.textures:
@@ -218,7 +218,7 @@ static func slot_material(role: String) -> Material:
 
 
 static func _standard_slot(row: Dictionary) -> StandardMaterial3D:
-	var params: Dictionary = row.params
+	var params: Dictionary = row["params"]
 	var mat := StandardMaterial3D.new()
 	mat.roughness = params.get("roughness", 0.8)
 	mat.metallic = params.get("metallic", 0.0)

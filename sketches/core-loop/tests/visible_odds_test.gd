@@ -184,8 +184,6 @@ func _rolled(rng: RandomNumberGenerator, rarities: Array, class_id: String) -> D
 
 
 func _rarity_of_id(part_id: String) -> String:
-	if ItemGen.is_generated(part_id):
-		return String(ItemGen.parse(part_id).get("rarity", ""))
 	return Parts.rarity_of(part_id)
 
 
@@ -207,7 +205,7 @@ func _one_pool() -> void:
 		for i in 400:
 			for id in Parts.roll(rng, tables[name], class_id, [], 3):
 				rolled += 1
-				if not (id in pool or (ItemGen.is_generated(id) and not ItemGen.parse(id).is_empty())):
+				if not id in pool:
 					strays.append("%s:%s" % [name, id])
 	_t.check("rolled ids come from the pool (%d ids)" % rolled, rolled > 0 and strays.is_empty(), str(strays.slice(0, 5)))
 

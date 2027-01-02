@@ -144,7 +144,6 @@ var _horde_cache_val := false
 
 var _providers := {}
 var _dynamic_providers := {}
-var _status_sources := {}
 var _prov_dirty := true
 var _dyn_dirty := true
 var _prov_order: Array = []
@@ -582,15 +581,9 @@ func clear_dynamic_materials() -> void:
 	_dyn_dirty = true
 
 
-func register_status_source(source_id: String, reader: Callable) -> void:
-	if source_id != "" and reader.is_valid():
-		_status_sources[source_id] = reader
-
-
 func clear_providers() -> void:
 	_providers.clear()
 	_dynamic_providers.clear()
-	_status_sources.clear()
 	_prov_dirty = true
 	_dyn_dirty = true
 
@@ -1710,19 +1703,7 @@ func status_of(enemy: Node3D) -> String:
 
 
 func enemy_statuses(enemy: Node3D, combat_ref = null) -> Dictionary:
-	var out := query_enemy_statuses(enemy, combat_ref, self)
-	var source_keys: Array = _status_sources.keys()
-	source_keys.sort()
-	for source_id in source_keys:
-		var reader: Callable = _status_sources[source_id]
-		if not reader.is_valid():
-			continue
-		var extra: Variant = reader.call(enemy)
-		if extra is Dictionary:
-			for key in extra:
-				if bool(extra[key]):
-					out[String(key)] = true
-	return out
+	return query_enemy_statuses(enemy, combat_ref, self)
 
 
 static func query_enemy_statuses(enemy: Node3D, combat_ref = null, field_ref = null) -> Dictionary:
