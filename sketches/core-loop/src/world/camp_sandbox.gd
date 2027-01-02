@@ -205,7 +205,7 @@ func stand(kind: String, at: Vector3, health := 1.0) -> Node3D:
 		enemy.fired.connect(_on_fired.bind(enemy))
 	enemy.died.connect(func(where: Vector3, _scrap: int):
 		var guns: Combat = combat
-		guns.pass_mark_on(enemy, where)
+		guns.ram_mark.fell(enemy, where, Combat.enemy_hull)
 		_forget(enemy))
 	enemy.set_meta("sandbox_slot", true)
 	live.append(enemy)

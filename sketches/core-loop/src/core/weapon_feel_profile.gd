@@ -140,8 +140,6 @@ var delivery_mode: String = DELIVERY_STANDARD
 @export_range(0.8, 1.8, 0.05) var skip_damage_mult: float = 1.15
 @export_range(0.8, 1.8, 0.05) var alt_skip_damage_mult: float = 1.25
 @export_range(0, 3, 1) var skip_chain_bonus: int = 0
-## A timed shot marks the machine it hits; ramming it sends the lightning on through this many others. 0: no mark.
-@export_range(0, 6, 1) var timed_ram_jumps: int = 0
 @export_range(0.0, 1.0, 0.05) var skip_home_turn: float = 0.0
 @export_range(0.0, 40.0, 1.0) var skip_home_reach_m: float = 16.0
 @export_range(0, 5, 1) var base_pierce_bonus: int = 0

@@ -88,7 +88,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"foley_w4_valve", "foley_w4_gate", "foley_w4_contraption",
 	"sluice_siren_two_tone", "ride_cable_clink", "cable_click", "steam_whistle_rise", "reactor_vent_sine_plume",
 	"lounge_flip", "bay_bell_ring", "spare_frame", "hour_bell", "hour_bell_tap", "hour_bell_cracked", "marble_tick_ladder", "lap_start_tick", "lap_done_beeps", "menu_move", "menu_confirm", "menu_back",
-	"overflow_cash_1", "overflow_cash_2", "overflow_cash_3", "overflow_cash_4", "throw_beat", "rope_chance", "valve_chance",
+	"overflow_cash_1", "overflow_cash_2", "overflow_cash_3", "overflow_cash_4", "throw_beat", "mark_set", "mark_off", "rope_chance", "valve_chance",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"fleet_anvil_brass_drop", "steam_whistle_percussion_drop", "ancient_family_drop", "companion_chirp_escape",
@@ -200,7 +200,7 @@ const TRIM_DB := {
 	"verb_fail_select": -18.0, "verb_fail_ultimate": -18.0, "verb_fail_active": -18.0,
 	"verb_fail_roll": -18.0,
 	"active_scrap_rocket": -8.0,
-	"throw_plain": -8.0, "throw_beat": -1.5,
+	"throw_plain": -8.0, "throw_beat": -1.5, "mark_set": -6.0, "mark_off": -2.5,
 	"works_horn": -3.0, "rope_chance": -7.0, "valve_chance": -7.0,
 	"overflow_cash_1": -7.0, "overflow_cash_2": -6.0, "overflow_cash_3": -5.0, "overflow_cash_4": -4.0,
 	"active_cutting_torch": -10.0, "active_cutting_torch_heat": -14.0,
@@ -1711,6 +1711,12 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _mix([[_fm(0.09, 410.0, 2.76, 1.8, 34.0), 0, 0.7], [_noise(0.16, 700.0, 2200.0, 16.0, 0.02), 0, 0.8]])
 		"throw_beat":
 			return _throw_beat()
+		"mark_set":
+			# A brass clamp shuts on the machine, and one note asks for the ram.
+			return _mix([[_noise(0.016, 5200.0, 3000.0, 150.0, 0.001), 0, 0.7], [_fm(0.07, 620.0, 2.76, 2.0, 44.0), Synth.seconds(0.01), 0.6],
+				[_cut(_n("mallet", 81), 0.24), Synth.seconds(0.05), 0.9]])
+		"mark_off":
+			return _mark_off()
 		"works_horn":
 			return _works_horn()
 		"rope_chance":
@@ -3629,6 +3635,13 @@ static func _throw_beat() -> PackedFloat32Array:
 		[_fm(0.2, 410.0, 2.76, 2.6, 18.0), 0, 0.5], [_noise(0.36, 900.0, 4600.0, 8.0, 0.03), Synth.seconds(0.02), 0.6],
 		[_cut(_n("keys", 62), 0.32, 1800), Synth.seconds(0.01), 0.4], [_cut(_n("keys", 69), 0.32, 1800), Synth.seconds(0.05), 0.45],
 		[_cut(_n("keys", 74), 0.34, 2000), Synth.seconds(0.09), 0.5]])
+
+
+# The ram answers the note of the mark: a spark's crack, its leap down through the pack, and the home chord under it.
+static func _mark_off() -> PackedFloat32Array:
+	return _mix([[_noise(0.03, 6400.0, 2400.0, 90.0, 0.001), 0, 1.0], [_fm_sweep(0.26, 2300.0, 300.0, 3.6, 12.0), 0, 0.8],
+		[_tone(0.24, 190.0, 62.0, "sine", 12.0), 0, 0.8], [_noise(0.2, 5200.0, 1800.0, 15.0, 0.01), Synth.seconds(0.05), 0.45],
+		[_cut(_n("keys", 69), 0.3, 1800), Synth.seconds(0.01), 0.45], [_cut(_n("keys", 74), 0.32, 2000), Synth.seconds(0.04), 0.5]])
 
 
 # One short honk on two reeds. It is over well before a second one can start, so one and two are told apart.

@@ -1010,6 +1010,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var arc_mark := Combat.arc_mark_view()
 			arc_mark.set_instance_shader_parameter("left", 1.0)
 			holder.add_child(arc_mark)
+			holder.add_child(Combat.RamMark.view())
 		"fx_element_0", "fx_element_1", "fx_element_2", "fx_element_3":
 			var epart := int(group_id.trim_prefix("fx_element_"))
 			_add_warm_views(holder, ElementField.extra_warm_views_part(epart))
