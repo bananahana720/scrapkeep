@@ -61,7 +61,7 @@ func _run() -> void:
 
 func _points(turn: int, at: int) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	var _sized := out.resize(POINTS + POINTS % 3)
+	var _sized := out.resize(POINTS)
 	out.fill(Vector3(turn, at, turn * 1000 + at))
 	return out
 

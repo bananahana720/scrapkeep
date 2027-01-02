@@ -12,7 +12,7 @@ here=$(cd "$(dirname "$0")" && pwd); jobs=${1:-$(sysctl -n hw.perflevel0.logical
 home=$HOME/.cache/scrapkeep-engine; out=$home/mac; src=$out/source-$tag
 mkdir -p "$out"
 [ -d "$src" ] || git clone -q --depth 1 -b "$tag" https://github.com/godotengine/godot.git "$src"
-[ -x "$home/venv/bin/scons" ] || { python3 -m venv "$home/venv"; "$home/venv/bin/pip" -q install scons; }
+[ -x "$home/venv/bin/scons" ] || { python3 -m venv "$home/venv"; "$home/venv/bin/pip" -q --no-cache-dir install scons; }
 build() {
   nice -n 10 "$home/venv/bin/scons" platform=macos arch=arm64 vulkan=no angle=no accesskit=no \
     target=editor optimize=speed debug_symbols=no lto=none -j"$jobs"
