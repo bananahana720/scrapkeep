@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "master.wav",
-   "source": "/home/andrew/scratch/w17/qp/remake/work/cands/take-stampede-encore/s6202/master.wav",
-   "stretched": "/home/andrew/scratch/w17/qp/remake/work/pack/stretched/take_stampede_encore.wav",
+   "source": "local/scratch/w17/qp/remake/work/cands/take-stampede-encore/s6202/master.wav",
+   "stretched": "local/scratch/w17/qp/remake/work/pack/stretched/take_stampede_encore.wav",
    "bpm_before": 150,
    "bpm_after": 150,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_stampede_encore/drums.wav",
+     "path": "local/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_stampede_encore/drums.wav",
      "sha256": "5b9976e6d56484dbfd075ffefe082c5d6e0d7174360d2309d611b310ceb6f114"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_stampede_encore/bass.wav",
+     "path": "local/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_stampede_encore/bass.wav",
      "sha256": "389724594ec6a765d1571a89fef7c9005770794defc3cdbda1f5c96fd75eb0d7"
     },
     "other": {
-     "path": "/home/andrew/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_stampede_encore/other.wav",
+     "path": "local/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_stampede_encore/other.wav",
      "sha256": "d05d8e71010354858668e22382453e369bba10a56b4eadd529744b09ce35c8d9"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_stampede_encore/vocals.wav",
+     "path": "local/scratch/w17/qp/remake/work/pack/stems/htdemucs/take_stampede_encore/vocals.wav",
      "sha256": "0d4f7bf312c549296aab8a7d2a5df70b239d3b6d20bc3471509504c2b0d2833a"
     }
    },

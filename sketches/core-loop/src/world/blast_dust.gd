@@ -24,6 +24,11 @@ const EVERYWHERE_M := 5000.0
 ## Puffs, and as many bits of grit, to each step of a line, and how long the puffs last.
 const LOW := 2
 const LOW_S := 1.3
+const STEAM := Color(0.74, 0.81, 0.90)
+const CLAY := Color(0.62, 0.56, 0.54)
+const EMBER := Color(1.0, 0.5, 0.16)
+## Steam climbs in so many heads beside each other.
+const HEADS := 5
 
 var _view: MultiMeshInstance3D
 var _paint: ShaderMaterial
@@ -63,10 +68,10 @@ func build(parent: Node3D, place: Transform3D, size: Vector3, waits: PackedFloat
 
 
 ## A low puff to both sides of `line` on the ground, gone after LOW_S.
-func build_along(parent: Node3D, line: PackedVector3Array, key: int) -> void:
+func build_along(parent: Node3D, line: PackedVector3Array, key: int, tint := LOW_TINT) -> void:
 	_along(parent, line, key, func(at: Vector3, out: Vector3) -> void:
 		_puff(at + Vector3(_some(0.4), 0.2, _some(0.4)), out * _rng.randf_range(1.0, 5.0), Vector3(0.7, _rng.randf_range(1.4, 2.2), 0.3),
-			_rng.randf() * 0.05, _rng.randf_range(0.7, LOW_S - 0.05), 0.92, LOW_TINT, at.y)
+			_rng.randf() * 0.05, _rng.randf_range(0.7, LOW_S - 0.05), 0.92, tint, at.y)
 		_puff(at + Vector3(_some(0.5), 0.1, _some(0.5)), out * _rng.randf_range(2.0, 7.0), Vector3(0.05, _rng.randf_range(0.08, 0.16), _rng.randf_range(1.5, 5.0)),
 			_rng.randf() * 0.05, _rng.randf_range(0.25, 0.45), 1.0, GRIT, at.y))
 
@@ -80,6 +85,55 @@ func build_splash_along(parent: Node3D, line: PackedVector3Array, key: int) -> v
 			_rng.randf() * 0.08, _rng.randf_range(0.5, 0.85), 0.75, SPRAY, top)
 		_puff(at + Vector3(_some(0.5), 0.4, _some(0.5)), out * _rng.randf_range(1.0, 5.0), Vector3(0.05, _rng.randf_range(0.08, 0.15), _rng.randf_range(2.0, 4.5)),
 			_rng.randf() * 0.05, _rng.randf_range(0.25, 0.4), 1.0, SPRAY, top))
+
+
+## Water thrown on something hot, about the parent's own place: wisps, then a sheet along the ground, and only then does it
+## climb, in several heads, while the drops it threw up come down again. The parent may be moved and made larger, not turned.
+func build_steam(parent: Node3D, key: int) -> void:
+	_rng.seed = key
+	_paint_with = LOW_SHADER
+	for i in 8:
+		var out := _round(i / 8.0)
+		_puff(out, out * 3.0, Vector3(0.3, 1.2, 1.0), _rng.randf() * 0.05, 0.6, 0.6, STEAM, 0.0)
+	for i in 34:
+		var out := _round(i / 34.0)
+		_puff(out + Vector3.UP * 0.3, out * _rng.randf_range(12.0, 27.0), Vector3(0.7, _rng.randf_range(1.9, 2.9), 0.5), 0.04 + _rng.randf() * 0.1, _rng.randf_range(1.1, 1.6), 0.7, STEAM, 0.0)
+	for head in HEADS:
+		var foot := _round(head / float(HEADS)) * 1.8
+		var high := _rng.randf_range(0.7, 1.2)
+		for i in 7:
+			_puff(foot + Vector3(_some(0.5), 0.5, _some(0.5)), foot * _rng.randf_range(0.4, 1.4), Vector3(0.9, _rng.randf_range(2.2, 3.6), _rng.randf_range(5.0, 11.0) * high),
+				0.16 + head * 0.05 + i * 0.05, _rng.randf_range(1.3, 1.9), 0.6, STEAM, 0.0)
+	for i in 30:
+		_puff(Vector3.UP * 0.5, _round(i / 30.0) * _rng.randf_range(2.0, 9.0) + Vector3.UP * _rng.randf_range(14.0, 24.0), Vector3(0.09, 0.05, _rng.randf_range(-11.0, -8.0)),
+			0.05 + _rng.randf() * 0.1, _rng.randf_range(0.9, 1.4), 1.0, STEAM, 0.0)
+	_draw(parent, Transform3D.IDENTITY, AABB(Vector3(-22.0, -2.0, -22.0), Vector3(44.0, 30.0, 44.0)))
+
+
+## A round wall that bursts, about its middle on the ground: dust out of the break `high` up that hides the moment it goes, a
+## ring that rolls off from the foot, embers from within, and a puff where each slab in `lands` (x, z, seconds) comes down.
+func build_burst(parent: Node3D, radius: float, high: float, lands: PackedVector3Array, key: int) -> void:
+	_rng.seed = key
+	_paint_with = LOW_SHADER
+	for i in 26:
+		var out := _round(i / 26.0)
+		_puff(out * radius * 0.8 + Vector3.UP * high * _rng.randf_range(0.9, 2.2), out * _rng.randf_range(4.0, 11.0), Vector3(3.2, _rng.randf_range(5.0, 8.0), _rng.randf_range(0.5, 4.0)),
+			_rng.randf() * 0.04 - 0.14, _rng.randf_range(1.2, 2.2), 0.85, CLAY, 0.0)
+	for i in 40:
+		var out := _round(i / 40.0)
+		_puff(out * radius + Vector3.UP * 0.6, out * _rng.randf_range(8.0, 20.0), Vector3(1.6, _rng.randf_range(3.2, 5.2), 0.5), 0.08 + _rng.randf() * 0.2, _rng.randf_range(1.6, 2.6), 0.75, CLAY, 0.0)
+	for i in 40:
+		_puff(Vector3.UP * high, _round(i / 40.0) * _rng.randf_range(3.0, 16.0) + Vector3.UP * _rng.randf_range(16.0, 34.0), Vector3(0.16, 0.06, _rng.randf_range(-13.0, -9.0)),
+			_rng.randf() * 0.12, _rng.randf_range(1.2, 2.2), 1.0, EMBER, 0.0)
+	for at in lands:
+		for i in 4:
+			var out := _round(i / 4.0)
+			_puff(Vector3(at.x, 0.5, at.y) + out, out * _rng.randf_range(3.0, 8.0), Vector3(0.9, _rng.randf_range(2.0, 3.2), 0.6), at.z + _rng.randf() * 0.05, _rng.randf_range(1.0, 1.5), 0.85, CLAY, 0.0)
+	_draw(parent, Transform3D.IDENTITY, AABB(Vector3(-40.0, -3.0, -40.0), Vector3(80.0, 50.0, 80.0)))
+
+
+func _round(part: float) -> Vector3:
+	return Vector3.BACK.rotated(Vector3.UP, TAU * part + _some(0.2))
 
 
 func _along(parent: Node3D, line: PackedVector3Array, key: int, throw: Callable) -> void:
@@ -117,6 +171,11 @@ func rehearse(on: bool) -> void:
 	pose(-1.0)
 	_view.visible = on
 	_view.custom_aabb = _seen_in.grow(EVERYWHERE_M) if on else _seen_in
+
+
+## The clouds that go with their parent stand on ground this high.
+func stand_on(foot_y: float) -> void:
+	_paint.set_shader_parameter("foot_y", foot_y)
 
 
 func pose(t: float) -> void:

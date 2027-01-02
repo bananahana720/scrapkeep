@@ -8,7 +8,7 @@
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
     "recipe": "tools/blender/dig_stone/bed_recess.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   }
  ]

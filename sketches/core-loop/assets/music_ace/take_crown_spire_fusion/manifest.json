@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-crown-spire-fusion-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-crown-spire-fusion-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_crown_spire_fusion.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-crown-spire-fusion-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_crown_spire_fusion.wav",
    "bpm_before": 126.08,
    "bpm_after": 126.08,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_crown_spire_fusion/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_crown_spire_fusion/drums.wav",
      "sha256": "14fe63cb9ba1ea36e05e6a3f8ee934344a443d0e2d6d06f53d93777d87e38701"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_crown_spire_fusion/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_crown_spire_fusion/bass.wav",
      "sha256": "348d3eba4400bf9f462190dc954fc8ecfaf65afbdd545ef138117d810819b85f"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_crown_spire_fusion/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_crown_spire_fusion/other.wav",
      "sha256": "27d53b24fb43113baf1f53cde097ce38c9bf706749290818f9292ed04226c222"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_crown_spire_fusion/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_crown_spire_fusion/vocals.wav",
      "sha256": "7c86f82c48ebec89a31239997e62089610c23dfdd677336e2549c32b4b3a2312"
     }
    },

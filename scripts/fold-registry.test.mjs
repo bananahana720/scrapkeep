@@ -113,6 +113,29 @@ test("updated and removed fragments replace prior generated rows", () => {
   });
 });
 
+test("a key written into registry.json alone stops the fold instead of being lost", () => {
+  withFixture((f) => {
+    f.model("new");
+    f.fragment("a.json", [row("new")]);
+    assert.equal(f.run().status, 0);
+    const list = JSON.parse(readFileSync(f.registry, "utf8"));
+    list.assets.find((r) => r.id === "new").exception = { draws: 4 };
+    writeFileSync(f.registry, JSON.stringify(list, null, 1) + "\n");
+    const kept = readFileSync(f.registry, "utf8");
+    const refused = f.run();
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /new: exception stands in registry.json only .* a.json/);
+    assert.equal(readFileSync(f.registry, "utf8"), kept);
+    f.fragment("a.json", [{ ...row("new"), exception: { draws: 4 } }]);
+    assert.equal(f.run().status, 0);
+  });
+});
+
+test("registry.json is what the fragments of this checkout say", () => {
+  const checked = spawnSync("python3", [script, "--check"], { encoding: "utf8" });
+  assert.equal(checked.status, 0, checked.stderr);
+});
+
 test("refuses ids and plans of an account before writing, and keeps the licence", () => {
   withFixture((f) => {
     f.model("new");

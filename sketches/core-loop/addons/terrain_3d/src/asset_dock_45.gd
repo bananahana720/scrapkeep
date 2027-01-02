@@ -765,7 +765,7 @@ class ListEntry extends VBoxContainer:
 							texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 						else:
 							draw_rect(rect, Color(.15, .15, .15, 1.))
-						button_enabled.set_pressed_no_signal(!resource.is_enabled())
+						button_enabled.set_pressed_no_signal(!resource.is_enabled())  # gone-name-ok
 				name_label.add_theme_font_size_override("font_size", 4 + rect.size.x/10)
 				if drop_data:
 					draw_style_box(focus_style, rect)
@@ -884,4 +884,4 @@ class ListEntry extends VBoxContainer:
 
 	func enable() -> void:
 		if resource is Terrain3DMeshAsset:
-			resource.set_enabled(!resource.is_enabled())
+			resource.set_enabled(!resource.is_enabled())  # gone-name-ok

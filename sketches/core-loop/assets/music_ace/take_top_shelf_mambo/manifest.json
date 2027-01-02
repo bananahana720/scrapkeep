@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-top-shelf-mambo-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-top-shelf-mambo-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_top_shelf_mambo.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-top-shelf-mambo-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_top_shelf_mambo.wav",
    "bpm_before": 180.02,
    "bpm_after": 180.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_top_shelf_mambo/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_top_shelf_mambo/drums.wav",
      "sha256": "3113c70b38d85249f1f703cfb6ecb2757481fb79127d8dd28e3d0e92c8ea07ed"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_top_shelf_mambo/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_top_shelf_mambo/bass.wav",
      "sha256": "d094ed75fadf675ae5777156e1d857c178f35a0259539f8a67bdeb2775e37368"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_top_shelf_mambo/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_top_shelf_mambo/other.wav",
      "sha256": "1df8ede6ab1c7e6cbc4d1f8896a674f463af265114c6259366ea36e5bb7a59b0"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_top_shelf_mambo/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_top_shelf_mambo/vocals.wav",
      "sha256": "acd0d0c3b7d4118898efd93a7be93aed10b5f2161d9f82f7bf174ff9243c9e60"
     }
    },

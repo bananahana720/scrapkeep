@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "secret-brindle-swing-s4102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/secret-brindle-swing-s4102.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/secret_brindle_swing.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/secret-brindle-swing-s4102.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/secret_brindle_swing.wav",
    "bpm_before": 159.98,
    "bpm_after": 160.01,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_brindle_swing/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_brindle_swing/drums.wav",
      "sha256": "9cd579a09ef7fc5ea6d033d5fb71e46de690bfa6444f33dcc28e0f847394ae9e"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_brindle_swing/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_brindle_swing/bass.wav",
      "sha256": "00c7c208f2e94f3b6acce0a20917ef2892ec466f790e03452a6cf1a3ca571103"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_brindle_swing/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_brindle_swing/other.wav",
      "sha256": "3b594b2243a70a78a8666aa421eb5f20bcb108c6ad24f3aff8c19c6bdee86c73"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_brindle_swing/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_brindle_swing/vocals.wav",
      "sha256": "36569b2e9961ec0290581604c01949d7c8c9833598f6af334e72bc82ecfa5fba"
     }
    },

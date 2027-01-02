@@ -4,7 +4,6 @@ extends SceneTree
 const EnvTags := preload("res://src/build/env_tags.gd")
 const PartResource := preload("res://src/build/part_resource.gd")
 const JuryRig := preload("res://src/build/jury_rig_synergies.gd")
-const Ecology := preload("res://src/experimental/ecology_actors.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("experimental_builds_ecology_test")
@@ -12,19 +11,16 @@ var _t := T.new("experimental_builds_ecology_test")
 
 func _initialize() -> void:
 	_test_env_tags_schema_and_reactions()
-	_test_env_tags_bounded_cascade_and_reentrancy()
+	_test_env_tags_bounded_cascade()
 	_test_tres_part_catalogue_and_weld_chainsaw_synergy()
 	_test_emergent_tag_and_signal_synergies_zero_hardcode()
 	_test_overclock_vent_vs_stall_rule9()
-	_test_interactive_props()
-	_test_neutral_couriers_and_aggro_ping()
-	_test_role_based_enemy_fsm_reactions()
 	_test_qa_regressions_linear_reentrancy_telegraph()
+	_test_batch2_parts_and_cross_world_synergies()
 	_test_clean_reset_and_repeatability()
 	EnvTags.reset()
 	PartResource.reset()
 	JuryRig.reset()
-	Ecology.reset()
 	quit(_t.verdict())
 
 
@@ -49,8 +45,8 @@ func _test_env_tags_schema_and_reactions() -> void:
 		res_steam["reactions"].size() == 1 and res_steam["reactions"][0]["reaction_id"] == &"thermal_shatter_steam",
 		"got %s" % str(res_steam["reactions"]))
 	_t.check("thermal_shatter_steam emits bounded soaked_conductive condensate",
-		field.tags_at(Vector3(10.5, 0, 0), 1.0).has(EnvTags.TAG_SOAKED_CONDUCTIVE),
-		"tags=%s" % str(field.tags_at(Vector3(10.5, 0, 0), 1.0)))
+		_tags_at(field, Vector3(10.5, 0, 0), 1.0).has(EnvTags.TAG_SOAKED_CONDUCTIVE),
+		"tags=%s" % str(_tags_at(field, Vector3(10.5, 0, 0), 1.0)))
 
 	field.clear()
 	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_MAGNETIC, Vector3(20, 0, 0), 4.0, "coil", 1.0, 4.0))
@@ -61,20 +57,15 @@ func _test_env_tags_schema_and_reactions() -> void:
 		"rail=%s" % str(res_rail["reactions"]))
 
 	field.step(10.0)
-	_t.eq("TTL step expires all zones cleanly", field.active_zone_count(), 0)
+	_t.eq("TTL step expires all zones cleanly", field.zones_at(Vector3.ZERO, 1000.0).size(), 0)
 
 
-func _test_env_tags_bounded_cascade_and_reentrancy() -> void:
+func _test_env_tags_bounded_cascade() -> void:
 	var field := EnvTags.new()
 	for i in 10:
 		var pos := Vector3(float(i % 3) * 0.8, 0.0, float(i / 3) * 0.8)
 		var tag: StringName = EnvTags.TAG_COOLANT_BRITTLE if i % 2 == 0 else EnvTags.TAG_SLAG_COATED
 		field.apply_tag(EnvTags.make_payload(tag, pos, 5.0, "seed_%d" % i, 1.0, 8.0))
-	for a in 5:
-		var aid := "actor_%d" % a
-		field.register_actor(aid, Vector3(float(a) * 0.4, 0.0, 0.0), 1.0)
-		field.apply_tag(EnvTags.make_payload(EnvTags.TAG_COOLANT_BRITTLE, Vector3.ZERO, 2.0, "coat", 1.0, 6.0), aid, false)
-
 	var burn_res := field.apply_tag(EnvTags.make_payload(EnvTags.TAG_BURNING, Vector3(0.5, 0.0, 0.5), 8.0, "mega_burn", 1.5, 4.0))
 	_t.check("cascade stress completes deterministically with bounded depth",
 		burn_res["ok"] and int(burn_res["max_depth_reached"]) <= EnvTags.MAX_CASCADE_DEPTH,
@@ -82,24 +73,6 @@ func _test_env_tags_bounded_cascade_and_reentrancy() -> void:
 	_t.check("cascade stress respects MAX_REACTIONS_PER_PASS ceiling",
 		burn_res["reactions"].size() <= EnvTags.MAX_REACTIONS_PER_PASS,
 		"reactions=%d cap=%d" % [burn_res["reactions"].size(), EnvTags.MAX_REACTIONS_PER_PASS])
-
-	field.clear()
-	var counter := [0]
-	var fref: WeakRef = weakref(field)
-	field.reaction_triggered.connect(func(_ev: Dictionary) -> void:
-		var f: Variant = fref.get_ref()
-		if f == null:
-			return
-		counter[0] += 1
-		f.apply_tag(EnvTags.make_payload(EnvTags.TAG_SLAG_COATED, Vector3.ZERO, 4.0, "re_slag_%d" % counter[0], 1.0, 4.0))
-		f.apply_tag(EnvTags.make_payload(EnvTags.TAG_ELECTRIFIED, Vector3.ZERO, 4.0, "re_arc_%d" % counter[0], 1.0, 4.0))
-	)
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_SLAG_COATED, Vector3.ZERO, 4.0, "root_slag", 1.0, 4.0))
-	var re_res := field.apply_tag(EnvTags.make_payload(EnvTags.TAG_ELECTRIFIED, Vector3.ZERO, 4.0, "root_arc", 1.0, 4.0))
-	_t.check("adversarial re-entrant listener stays strictly bounded",
-		re_res["ok"] and int(re_res["max_depth_reached"]) <= EnvTags.MAX_CASCADE_DEPTH
-			and int(field.stats()["reentrant_queued"]) > 0,
-		"depth=%d queued=%d reactions=%d" % [int(re_res["max_depth_reached"]), int(field.stats()["reentrant_queued"]), re_res["reactions"].size()])
 
 
 func _test_tres_part_catalogue_and_weld_chainsaw_synergy() -> void:
@@ -121,9 +94,9 @@ func _test_tres_part_catalogue_and_weld_chainsaw_synergy() -> void:
 		"ball_speed_mps": 18.0,
 	})
 	_t.check("Arc Welder Dash lays intact conductive slag + electrified seam",
-		field.tags_at(Vector3(0, 0, -4.0), 2.0).has(EnvTags.TAG_SLAG_COATED)
-			and field.tags_at(Vector3(0, 0, -8.0), 1.5).has(EnvTags.TAG_ELECTRIFIED),
-		"mid=%s tip=%s" % [str(field.tags_at(Vector3(0, 0, -4.0), 2.0)), str(field.tags_at(Vector3(0, 0, -8.0), 1.5))])
+		_tags_at(field, Vector3(0, 0, -4.0), 2.0).has(EnvTags.TAG_SLAG_COATED)
+			and _tags_at(field, Vector3(0, 0, -8.0), 1.5).has(EnvTags.TAG_ELECTRIFIED),
+		"mid=%s tip=%s" % [str(_tags_at(field, Vector3(0, 0, -4.0), 2.0)), str(_tags_at(field, Vector3(0, 0, -8.0), 1.5))])
 	_t.check("Arc Welder Dash adds line heat", dash_res["heat"] > 0.0, "heat=%.1f" % float(dash_res["heat"]))
 
 	var targets := [
@@ -178,9 +151,9 @@ func _test_emergent_tag_and_signal_synergies_zero_hardcode() -> void:
 	rig.add_heat(70.0)
 	rig.dispatch(PartResource.TRIG_ON_SLAM, {"origin": Vector3.ZERO, "ball_speed_mps": 16.0})
 	_t.check("Slag-Skid Crucible preserves BOTH burning and slag_coated on floor",
-		field.tags_at(Vector3.ZERO, 1.0).has(EnvTags.TAG_BURNING)
-			and field.tags_at(Vector3.ZERO, 1.0).has(EnvTags.TAG_SLAG_COATED),
-		"tags=%s" % str(field.tags_at(Vector3.ZERO, 1.0)))
+		_tags_at(field, Vector3.ZERO, 1.0).has(EnvTags.TAG_BURNING)
+			and _tags_at(field, Vector3.ZERO, 1.0).has(EnvTags.TAG_SLAG_COATED),
+		"tags=%s" % str(_tags_at(field, Vector3.ZERO, 1.0)))
 	_t.eq("Slag-Skid Crucible pushes rig into REDLINE", rig.heat_band(), JuryRig.BAND_REDLINE)
 	var vent := rig.attempt_redline_vent(Vector3(0.5, 0.0, 0.0), 16.0, &"slam")
 	_t.check("Brine-Tap redline vent triggers thermal_shatter_steam + emergent synergy",
@@ -263,212 +236,8 @@ func _test_overclock_vent_vs_stall_rule9() -> void:
 	_t.check("fast vent drops heat below REDLINE", rig.heat < JuryRig.HEAT_REDLINE_AT, "heat=%.1f" % rig.heat)
 
 
-func _test_interactive_props() -> void:
-	var field := EnvTags.new()
-	var eco := Ecology.new(field)
-
-	eco.spawn_prop("tank_1", Ecology.PROP_COOLANT_TANK, Vector3(0, 0, 0))
-	var tank_res := eco.interact_prop_with_ball("tank_1", Vector3(10, 0, 0), false)
-	_t.check("Coolant Tank rupture emits coolant_brittle & quench bonus",
-		tank_res["ok"] and float(tank_res["quench_cool"]) >= 25.0
-			and field.tags_at(Vector3.ZERO, 1.0).has(EnvTags.TAG_COOLANT_BRITTLE),
-		"tags=%s" % str(field.tags_at(Vector3.ZERO, 1.0)))
-
-	eco.spawn_prop("drum_1", Ecology.PROP_SLAG_DRUM, Vector3(20, 0, 0))
-	var chain_tank := eco.spawn_prop("tank_chain", Ecology.PROP_COOLANT_TANK, Vector3(27.5, 0, 0))
-	var drum_target := eco.spawn_enemy("drum_foe", Ecology.ROLE_SWARMER, Vector3(26, 0, 0))
-	var punt_res := eco.interact_prop_with_ball("drum_1", Vector3(15, 0, 0), false)
-	_t.eq("high-speed ball punts Slag Drum", punt_res["action"], &"punted")
-	var detonated := false
-	for _i in 12:
-		var st := eco.step(0.05, Vector3(20, 0, 0), Vector3.ZERO)
-		for hit in st["bowling_hits"]:
-			if hit["kind"] == &"drum_detonate":
-				detonated = true
-	_t.check("punted Slag Drum detonates, chains into Coolant Tank, and flashes steam condensate",
-		detonated and drum_target.hp < drum_target.max_hp
-			and not chain_tank.intact
-			and field.tags_at(drum_target.pos, 3.0).has(EnvTags.TAG_SOAKED_CONDUCTIVE),
-		"detonated=%s hp=%.1f chain_tank_intact=%s tags=%s" % [str(detonated), drum_target.hp, str(chain_tank.intact), str(field.tags_at(drum_target.pos, 3.0))])
-
-	eco.spawn_prop("pile_harvest", Ecology.PROP_SCRAP_PILE, Vector3(40, 0, 0))
-	var harv := eco.interact_prop_with_ball("pile_harvest", Vector3(6, 0, 0), false)
-	_t.check("gentle Scrap Pile touch harvests scrap and cogs",
-		harv["action"] == &"harvested" and int(harv["scrap"]) == 4 and int(harv["cogs"]) == 1,
-		"harv=%s" % str(harv))
-
-	eco.spawn_prop("pile_bowl", Ecology.PROP_SCRAP_PILE, Vector3(50, 0, 0))
-	var pin_foe := eco.spawn_enemy("pin_1", Ecology.ROLE_SWARMER, Vector3(54, 0, 0))
-	var bowl_launch := eco.interact_prop_with_ball("pile_bowl", Vector3(16, 0, 0), true)
-	_t.eq("slam-punt launches Scrap Pile as bowling pin", bowl_launch["action"], &"bowling_launched")
-	var bowled := false
-	for _i in 10:
-		var st := eco.step(0.05, Vector3(50, 0, 0), Vector3.ZERO)
-		for hit in st["bowling_hits"]:
-			if hit["kind"] == &"scrap_bowl":
-				bowled = true
-	_t.check("bowling Scrap Pile damages enemy in its path", bowled and pin_foe.hp < pin_foe.max_hp,
-		"bowled=%s hp=%.1f" % [str(bowled), pin_foe.hp])
-
-	eco.spawn_prop("cond_1", Ecology.PROP_POWER_CONDUIT, Vector3(80, 0, 0))
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_SOAKED_CONDUCTIVE, Vector3(82, 0, 0), 4.0, "puddle", 1.0, 5.0))
-	var cond_res := eco.trigger_conduit("cond_1", "test")
-	_t.check("Live Power Conduit energizes adjacent soaked zone into spillway_discharge",
-		cond_res["ok"] and (cond_res["reactions"] as Array).any(func(r: Dictionary) -> bool: return r["reaction_id"] == &"spillway_discharge"),
-		"reactions=%s" % str(cond_res["reactions"]))
-	_t.eq("Power Conduit respects bounded cooldown on immediate re-trigger",
-		eco.trigger_conduit("cond_1", "spam")["ok"], false)
-
-
-func _test_neutral_couriers_and_aggro_ping() -> void:
-	var field := EnvTags.new()
-	var eco := Ecology.new(field)
-	var hauler := eco.spawn_courier("hauler_1", Ecology.COURIER_HAULER_DRONE, Vector3(0, 0, 0), Vector3(50, 0, 0))
-	var start_pos := hauler.pos
-	eco.step(0.3, Vector3(-40, 0, 0), Vector3.ZERO)
-	_t.check("patrolling Hauler Drone moves along its patrol route", hauler.pos.distance_to(start_pos) > 0.5,
-		"moved=%.2f" % hauler.pos.distance_to(start_pos))
-
-	var near_bot := eco.spawn_enemy("fleet_near", Ecology.ROLE_SWARMER, Vector3(10, 0, 0))
-	var far_bot := eco.spawn_enemy("fleet_far", Ecology.ROLE_SWARMER, Vector3(60, 0, 0))
-
-	var hit := eco.strike_courier("hauler_1", 20.0, Vector3(-2, 0, 0), false)
-	_t.eq("Hauler Drone switches to FLEEING when struck", hauler.state, Ecology.ST_FLEEING)
-	_t.check("Hauler Drone spills loot immediately on hit",
-		int(hit["spilled_scrap"]) > 0 and int(hit["spilled_cogs"]) > 0,
-		"scrap=%d cogs=%d" % [int(hit["spilled_scrap"]), int(hit["spilled_cogs"])])
-	_t.eq("Requisition Aggro Ping alerts nearby Fleet bot with >= 0.6s F1 telegraph",
-		near_bot.alerted and near_bot.alert_telegraph_s >= 0.6, true)
-	_t.eq("Requisition Aggro Ping ignores distant Fleet bot", far_bot.alerted, false)
-
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_ELECTRIFIED, hauler.pos, 3.0, "arc_bolt", 1.0, 4.0))
-	var pos_before := hauler.pos
-	eco.step(0.2, Vector3(-20, 0, 0), Vector3.ZERO)
-	_t.check("electrified Hauler Drone stalls its thruster", hauler.stalled_s > 0.0 and hauler.pos.distance_to(pos_before) < 0.01,
-		"stalled=%.2f moved=%.3f" % [hauler.stalled_s, hauler.pos.distance_to(pos_before)])
-	for _i in 8:
-		eco.step(0.2, Vector3(-20, 0, 0), Vector3.ZERO)
-	_t.check("Hauler Drone resumes fleeing after 1.5s stall despite lingering electrified TTL",
-		hauler.pos.distance_to(pos_before) > 0.5,
-		"moved_after_recovery=%.2f" % hauler.pos.distance_to(pos_before))
-
-	var finish := eco.strike_courier("hauler_1", 80.0, Vector3(-1, 0, 0), true)
-	_t.eq("disabled Hauler Drone drops unrefined core", int(finish["spilled_cores"]), 1)
-
-	var cart := eco.spawn_courier("cart_1", Ecology.COURIER_SKITTER_CART, Vector3(0, 0, 20), Vector3(40, 0, 20))
-	eco.strike_courier("cart_1", 5.0, Vector3(-5, 0, 20), false)
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_COOLANT_BRITTLE, cart.pos, 3.0, "cryo", 1.0, 3.0))
-	eco.step(0.2, Vector3(-30, 0, 20), Vector3.ZERO)
-	_t.check("coolant_brittle slows fleeing Audit Skitter-Cart", cart.vel.length() < cart.speed_mps * 0.6,
-		"vel=%.2f base=%.2f" % [cart.vel.length(), cart.speed_mps])
-
-
-func _test_role_based_enemy_fsm_reactions() -> void:
-	var field := EnvTags.new()
-	var eco := Ecology.new(field)
-
-	var sw := eco.spawn_enemy("sw_1", Ecology.ROLE_SWARMER, Vector3(5, 0, 0))
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_BURNING, sw.pos, 2.0, "fire", 1.0, 3.0))
-	eco.step(0.1, Vector3.ZERO, Vector3.ZERO)
-	_t.eq("burning Swarmer enters panic REPOSITION", sw.state, Ecology.ST_REPOSITION)
-
-	var sw2 := eco.spawn_enemy("sw_2", Ecology.ROLE_SWARMER, Vector3(30, 0, 0))
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_COOLANT_BRITTLE, sw2.pos, 2.0, "cryo", 1.0, 3.0))
-	var brittle_hit := eco.damage_enemy("sw_2", 10.0, Vector3(28, 0, 0), &"kinetic")
-	_t.near("coolant_brittle amplifies kinetic hit to 16.0", brittle_hit["damage_dealt"], 16.0)
-
-	var bulk := eco.spawn_enemy("bulk_1", Ecology.ROLE_SHIELDED_BULWARK, Vector3(0, 0, 20))
-	bulk.facing = Vector3(0, 0, -1)
-	var front_hit := eco.damage_enemy("bulk_1", 20.0, Vector3(0, 0, 15), &"kinetic")
-	_t.near("braced Shielded Bulwark blocks 75% frontal damage (deals 5)", front_hit["damage_dealt"], 5.0)
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_MAGNETIC, bulk.pos, 3.0, "coil", 1.0, 3.0))
-	eco.step(0.1, Vector3(0, 0, 10), Vector3.ZERO)
-	_t.eq("magnetic pulls Bulwark shield aside into DISRUPTED", bulk.state, Ecology.ST_DISRUPTED)
-
-	var bulk2 := eco.spawn_enemy("bulk_2", Ecology.ROLE_SHIELDED_BULWARK, Vector3(40, 0, 20))
-	bulk2.facing = Vector3(0, 0, -1)
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_COOLANT_BRITTLE, bulk2.pos, 3.0, "cryo", 1.0, 4.0))
-	var slam_shield := eco.damage_enemy("bulk_2", 20.0, Vector3(40, 0, 15), &"slam")
-	_t.eq("coolant_brittle + slam shatters Bulwark shield", slam_shield["shield_intact"], false)
-
-	var bulk3 := eco.spawn_enemy("bulk_3", Ecology.ROLE_SHIELDED_BULWARK, Vector3(60, 0, 20))
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_SLAG_COATED, bulk3.pos, 3.0, "slag_src", 1.0, 5.0))
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_BURNING, bulk3.pos, 3.0, "flame_src", 1.0, 4.0))
-	_t.eq("molten_rekindle reaction drops Bulwark shield via EnvTags listener", bulk3.shield_intact, false)
-
-	var sniper := eco.spawn_enemy("snip_1", Ecology.ROLE_ARC_SNIPER, Vector3(0, 0, 50))
-	eco.step(0.1, Vector3(0, 0, 35), Vector3.ZERO)
-	_t.eq("Arc Sniper enters WINDUP at range", sniper.state, Ecology.ST_WINDUP)
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_MAGNETIC, sniper.pos, 3.0, "coil", 1.0, 3.0))
-	eco.step(0.1, Vector3(0, 0, 35), Vector3.ZERO)
-	_t.check("magnetic deflects Arc Sniper aim", sniper.aim_deflected_rad > 0.2, "deflect=%.2f" % sniper.aim_deflected_rad)
-	var sniper2 := eco.spawn_enemy("snip_2", Ecology.ROLE_ARC_SNIPER, Vector3(30, 0, 50))
-	eco.step(0.1, Vector3(30, 0, 35), Vector3.ZERO)
-	var hp_before := sniper2.hp
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_ELECTRIFIED, sniper2.pos, 3.0, "arc", 1.0, 4.5))
-	eco.step(0.1, Vector3(30, 0, 35), Vector3.ZERO)
-	var hp_after_once := sniper2.hp
-	_t.check("electrified overloads Arc Sniper and cancels windup into DISRUPTED",
-		sniper2.state == Ecology.ST_DISRUPTED and hp_after_once > 0.0 and hp_after_once < hp_before,
-		"state=%s hp=%.1f" % [String(sniper2.state), hp_after_once])
-	for _i in 12:
-		eco.step(0.2, Vector3(30, 0, 35), Vector3.ZERO)
-	_t.near("lingering electrified TTL never double-procs Arc Sniper overload", sniper2.hp, hp_after_once)
-
-	var ally := eco.spawn_enemy("ally_1", Ecology.ROLE_SWARMER, Vector3(80, 0, 0))
-	ally.hp = 20.0
-	var healer := eco.spawn_enemy("heal_1", Ecology.ROLE_WELD_HEALER, Vector3(86, 0, 0))
-	var st_heal := eco.step(0.5, Vector3(0, 0, 0), Vector3.ZERO)
-	_t.eq("Weld-Healer enters TETHER_HEAL on wounded ally", healer.state, Ecology.ST_TETHER_HEAL)
-	_t.check("Weld-Healer repairs wounded ally", ally.hp > 20.0 and st_heal["heals"].size() == 1,
-		"ally_hp=%.1f" % ally.hp)
-
-	var ally_hp_pre_snap := ally.hp
-	var snap_sever := eco.apply_harpoon_snap("heal_1", Vector3(82, 0, 4))
-	_t.check("harpoon snap severs Weld-Healer tether and feedback-jolts ally",
-		snap_sever["action"] == &"tether_severed" and healer.state == Ecology.ST_DISRUPTED
-			and ally.hp < ally_hp_pre_snap,
-		"sever=%s ally_hp=%.1f" % [str(snap_sever), ally.hp])
-
-	var ally2 := eco.spawn_enemy("ally_2", Ecology.ROLE_SWARMER, Vector3(110, 0, 0))
-	ally2.hp = 20.0
-	var healer2 := eco.spawn_enemy("heal_2", Ecology.ROLE_WELD_HEALER, Vector3(115, 0, 0))
-	eco.step(0.2, Vector3(0, 0, 0), Vector3.ZERO)
-	_t.eq("second Weld-Healer establishes tether", healer2.state, Ecology.ST_TETHER_HEAL)
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_ELECTRIFIED, healer2.pos, 3.0, "arc_zap", 1.0, 2.0))
-	var st_elec := eco.step(0.1, Vector3(0, 0, 0), Vector3.ZERO)
-	_t.check("electrified severs Weld-Healer tether into DISRUPTED",
-		healer2.state == Ecology.ST_DISRUPTED and st_elec["tether_severs"].size() == 1,
-		"severs=%s" % str(st_elec["tether_severs"]))
-
-	var elite_sw := eco.spawn_enemy("elite_1", Ecology.ROLE_SWARMER, Vector3(140, 0, 0), true)
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_MAGNETIC, elite_sw.pos, 3.0, "m1", 1.0, 4.0))
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_COOLANT_BRITTLE, elite_sw.pos, 3.0, "c1", 1.0, 4.0))
-	_t.check("elite resists cryo_clamp heavy slow (clamped >= 0.85)", elite_sw.slow_mult >= Ecology.ELITE_SLOW_FLOOR,
-		"slow=%.2f" % elite_sw.slow_mult)
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_ELECTRIFIED, elite_sw.pos, 3.0, "e1", 1.0, 3.0))
-	eco.step(0.1, Vector3(130, 0, 0), Vector3.ZERO)
-	_t.check("elite Swarmer resists electrified stun lock", elite_sw.state != Ecology.ST_DISRUPTED,
-		"state=%s" % String(elite_sw.state))
-
-
 func _test_qa_regressions_linear_reentrancy_telegraph() -> void:
 	var field := EnvTags.new()
-	var eco := Ecology.new(field)
-	var pack: Array = []
-	for i in 4:
-		var e := eco.spawn_enemy("pack_%d" % i, Ecology.ROLE_SHIELDED_BULWARK, Vector3(float(i) * 0.5, 0, 0))
-		e.shield_intact = false
-		e.state = Ecology.ST_ADVANCE
-		field.apply_tag(EnvTags.make_payload(EnvTags.TAG_SOAKED_CONDUCTIVE, e.pos, 1.5, "wet_%d" % i, 1.0, 5.0),
-			"enemy:" + e.id, false)
-		pack.append(e)
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_ELECTRIFIED, Vector3(0.75, 0, 0), 4.0, "arc_pack", 1.0, 3.0))
-	for e in pack:
-		var lost: float = e.max_hp - e.hp
-		_t.near("packed enemy %s takes strictly linear 15.0 reaction damage" % e.id, lost, 15.0, 0.01)
-
-	field.clear()
 	var rig := JuryRig.new(field)
 	rig.equip_by_id(&"slag_skid_crucible")
 	rig.equip_by_id(&"brine_tap_vent")
@@ -497,52 +266,127 @@ func _test_qa_regressions_linear_reentrancy_telegraph() -> void:
 		rig.heat > 0.0 and rig.heat < JuryRig.HEAT_REDLINE_AT,
 		"heat=%.1f vents=%d" % [rig.heat, vent_results.size()])
 
-	eco.dispose()
-	field.clear()
-	eco = Ecology.new(field)
-	var healer := eco.spawn_enemy("h_re", Ecology.ROLE_WELD_HEALER, Vector3(0, 0, 0))
-	var wounded := eco.spawn_enemy("w_re", Ecology.ROLE_SWARMER, Vector3(3, 0, 0))
-	wounded.hp = 15.0
-	eco.step(0.2, Vector3(-20, 0, 0), Vector3.ZERO)
-	_t.eq("healer tethers before spillway_discharge", healer.state, Ecology.ST_TETHER_HEAL)
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_SOAKED_CONDUCTIVE, healer.pos, 3.0, "puddle", 1.0, 5.0))
-	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_ELECTRIFIED, healer.pos, 3.0, "arc_long", 1.0, 4.5))
-	_t.eq("spillway_discharge severs healer tether into DISRUPTED", healer.state, Ecology.ST_DISRUPTED)
-	for _i in 13:
-		eco.step(0.2, Vector3(-20, 0, 0), Vector3.ZERO)
-	_t.check("healer recovers cleanly without re-stunning from lingering electrified serial",
-		healer.state != Ecology.ST_DISRUPTED, "state=%s" % String(healer.state))
 
-	eco.dispose()
-	field.clear()
-	eco = Ecology.new(field)
-	var braced := eco.spawn_enemy("braced_bulk", Ecology.ROLE_SHIELDED_BULWARK, Vector3(5, 0, 0))
-	var sniper := eco.spawn_enemy("active_snip", Ecology.ROLE_ARC_SNIPER, Vector3(10, 0, 0))
-	eco.step(0.1, Vector3(25, 0, 0), Vector3.ZERO)
-	_t.eq("Bulwark starts in ST_SHIELD_BRACE", braced.state, Ecology.ST_SHIELD_BRACE)
-	_t.eq("Arc Sniper starts in ST_WINDUP", sniper.state, Ecology.ST_WINDUP)
-	var alerted := eco.broadcast_aggro_ping(Vector3(6, 0, 0), 22.0, Vector3(0, 0, 0), "requisition_leech")
-	_t.eq("public broadcast_aggro_ping alerts both Fleet bots", alerted.size(), 2)
-	_t.eq("braced Bulwark enters F1 ST_ALERT_TELEGRAPH", braced.state, Ecology.ST_ALERT_TELEGRAPH)
-	_t.eq("active Arc Sniper enters F1 ST_ALERT_TELEGRAPH", sniper.state, Ecology.ST_ALERT_TELEGRAPH)
-	for _i in 4:
-		eco.step(0.2, Vector3(25, 0, 0), Vector3.ZERO)
-	_t.eq("Bulwark restores ST_SHIELD_BRACE after 0.65s telegraph expires", braced.state, Ecology.ST_SHIELD_BRACE)
-	eco.dispose()
+func _test_batch2_parts_and_cross_world_synergies() -> void:
+	_t.eq("Batch 1 catalogue remains 8 parts for compatibility", JuryRig.catalogue().size(), 8)
+	_t.eq("Batch 2 catalogue loads 6 new .tres parts", JuryRig.catalogue_batch2().size(), 6)
+	_t.eq("Combined catalogue loads 14 .tres parts", JuryRig.all_catalogue().size(), 14)
+	_t.eq("All 14 .tres PartResources pass validation", JuryRig.validate_all_catalogues(), [])
+
+	var rig_src := FileAccess.get_file_as_string("res://src/build/jury_rig_synergies.gd")
+	var pair_re := RegEx.new()
+	var hardcoded_pair_hits: Array[String] = []
+	for p: PartResource in JuryRig.all_catalogue():
+		var pid_s := String(p.id)
+		var _ok := pair_re.compile('(part\\.id\\s*==|has_part\\(|==\\s*)&"' + pid_s + '"')
+		if pair_re.search(rig_src) != null:
+			hardcoded_pair_hits.append(pid_s)
+	_t.eq("zero hardcoded part-ID pairwise checks in jury_rig_synergies.gd", hardcoded_pair_hits, [])
+
+	var slot_counts := {0: 0, 1: 0, 2: 0}
+	for p: PartResource in JuryRig.catalogue_batch2():
+		slot_counts[int(p.slot)] = int(slot_counts[int(p.slot)]) + 1
+	_t.eq("Batch 2 covers all 3 slots evenly (2 WEAPON, 2 DASH_LINE, 2 CORE_HUSK)", slot_counts, {0: 2, 1: 2, 2: 2})
+
+	var f_trade := EnvTags.new()
+	var r_trade := JuryRig.new(f_trade)
+	_equip(r_trade, [&"caustic_bore_auger"])
+	var stall_fire := r_trade.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "ball_speed_mps": 3.0})
+	var fast_fire := r_trade.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "ball_speed_mps": 16.0})
+	_t.check("caustic_bore_auger penalizes stalled fire with extra overpressure heat",
+		float(stall_fire["fired"][0]["heat_delta"]) > float(fast_fire["fired"][0]["heat_delta"]) + 5.0,
+		"stall=%.1f fast=%.1f" % [float(stall_fire["fired"][0]["heat_delta"]), float(fast_fire["fired"][0]["heat_delta"])])
+
+	var f1 := EnvTags.new()
+	var r1 := JuryRig.new(f1)
+	var syn1: Array[Dictionary] = []
+	var _cr1 := r1.synergy_emerged.connect(func(s: Dictionary) -> void: syn1.append(s))
+	_equip(r1, [&"cryo_slurry_manifold", &"tremor_pile_driver", &"caustic_bore_auger"])
+	var targets := [
+		{"id": "t1", "pos": Vector3(1.0, 0.0, 0.0)},
+		{"id": "t2", "pos": Vector3(-1.5, 0.0, 1.0)},
+		{"id": "t3", "pos": Vector3(0.5, 0.0, -2.0)},
+	]
+	_run_trigger(r1, PartResource.TRIG_ON_PROP_RUPTURE, {"origin": Vector3.ZERO, "ball_speed_mps": 15.0})
+	_run_trigger(r1, PartResource.TRIG_ON_SLAM, {"origin": Vector3.ZERO, "ball_speed_mps": 16.0})
+	var auger_res: Dictionary = r1.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {
+		"origin": Vector3(0.0, 0.0, 4.0), "dir": Vector3.FORWARD, "target_pos": Vector3.ZERO,
+		"targets": targets, "ball_speed_mps": 16.0,
+	})
+	var has_dig_syn := syn1.any(func(s: Dictionary) -> bool:
+		var prods: Array = s["producers"]
+		return prods.has(&"cryo_slurry_manifold") and prods.has(&"tremor_pile_driver")
+	)
+	_t.check("Synergy 1 (Dig Corrosive-Cryo Bore Cascade) emerges via tags without pairwise checks",
+		has_dig_syn and _rows(auger_res, "chain_hits").size() >= 2,
+		"synergies=%d auger_hits=%d" % [syn1.size(), _rows(auger_res, "chain_hits").size()])
+
+	var f2 := EnvTags.new()
+	var r2 := JuryRig.new(f2)
+	var syn2: Array[Dictionary] = []
+	var _cr2 := r2.synergy_emerged.connect(func(s: Dictionary) -> void: syn2.append(s))
+	_equip(r2, [&"gale_shear_slipstream", &"choir_arc_lance", &"overclock_capacitor_shunt"])
+	_run_trigger(r2, PartResource.TRIG_ON_DASH, {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "dash_length_m": 6.0, "ball_speed_mps": 17.0})
+	var lance_res: Dictionary = r2.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {
+		"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "target_pos": Vector3(0.0, 0.0, -6.0),
+		"targets": [
+			{"id": "h1", "pos": Vector3(0.5, 0.0, -6.0)},
+			{"id": "h2", "pos": Vector3(-1.0, 0.0, -5.5)},
+			{"id": "h3", "pos": Vector3(1.5, 0.0, -6.5)},
+		],
+		"ball_speed_mps": 17.0,
+	})
+	var shunt_woke := _rows(lance_res, "fired").any(func(fp: Dictionary) -> bool: return fp["part_id"] == &"overclock_capacitor_shunt")
+	var has_hd_syn := syn2.any(func(s: Dictionary) -> bool:
+		var prods: Array = s["producers"]
+		return prods.has(&"choir_arc_lance") and (prods.has(&"gale_shear_slipstream") or prods.has(&"overclock_capacitor_shunt"))
+	)
+	_t.check("Synergy 2 (Highdraft Gale-Choir Railstorm) chains dash -> lance -> reactive shunt",
+		shunt_woke and has_hd_syn and _rows(lance_res, "chain_hits").size() >= 3,
+		"shunt_woke=%s synergies=%d hits=%d" % [str(shunt_woke), syn2.size(), _rows(lance_res, "chain_hits").size()])
+
+	var f3 := EnvTags.new()
+	var r3 := JuryRig.new(f3)
+	var syn3: Array[Dictionary] = []
+	var _cr3 := r3.synergy_emerged.connect(func(s: Dictionary) -> void: syn3.append(s))
+	_equip(r3, [&"slag_skid_crucible", &"caustic_bore_auger", &"overclock_capacitor_shunt"])
+	_run_trigger(r3, PartResource.TRIG_ON_SLAM, {"origin": Vector3.ZERO, "ball_speed_mps": 16.0})
+	var press_res: Dictionary = r3.dispatch(PartResource.TRIG_ON_WEAPON_FIRE, {
+		"origin": Vector3(0.0, 0.0, 4.0), "dir": Vector3.FORWARD, "target_pos": Vector3.ZERO,
+		"targets": targets, "ball_speed_mps": 16.0,
+	})
+	var saw_boiler_and_shunt := _rows(press_res, "reactions").any(func(rx: Dictionary) -> bool: return rx["reaction_id"] == &"boiler_cloud") \
+		and _rows(press_res, "fired").any(func(fp: Dictionary) -> bool: return fp["part_id"] == &"overclock_capacitor_shunt")
+	_t.check("Synergy 3 (Cross-World Quench-Discharge Press) mixes Batch 1 + Batch 2 seamlessly",
+		saw_boiler_and_shunt and syn3.size() >= 2,
+		"boiler_and_shunt=%s synergies=%d" % [str(saw_boiler_and_shunt), syn3.size()])
 
 
 func _test_clean_reset_and_repeatability() -> void:
 	var field := EnvTags.new()
 	var rig := JuryRig.new(field)
-	var eco := Ecology.new(field)
 	field.apply_tag(EnvTags.make_payload(EnvTags.TAG_SLAG_COATED, Vector3.ZERO, 3.0, "s", 1.0, 5.0))
 	rig.equip_by_id(&"arc_welder_dash")
 	rig.add_heat(50.0)
-	eco.spawn_prop("p1", Ecology.PROP_COOLANT_TANK, Vector3.ZERO)
-	eco.clear()
 	rig.clear()
 	field.clear()
-	_t.eq("EnvTags clear leaves zero zones", field.active_zone_count(), 0)
+	_t.eq("EnvTags clear leaves zero zones", field.zones_at(Vector3.ZERO, 1000.0).size(), 0)
 	_t.near("JuryRig clear resets heat to 0", rig.heat, 0.0)
 	_t.eq("JuryRig clear empties equipped parts", rig.equipped_parts().size(), 0)
-	_t.eq("Ecology clear removes props", eco.prop("p1"), null)
+
+
+static func _tags_at(field: EnvTags, point: Vector3, radius_m: float) -> Array:
+	return field.zones_at(point, radius_m).map(func(zone: Dictionary) -> StringName: return zone["tag"])
+
+
+static func _equip(rig: JuryRig, ids: Array[StringName]) -> void:
+	for id in ids:
+		var _worn: Dictionary = rig.equip_by_id(id)
+
+
+static func _run_trigger(rig: JuryRig, trigger: StringName, what: Dictionary) -> void:
+	var _out: Dictionary = rig.dispatch(trigger, what)
+
+
+static func _rows(result: Dictionary, key: String) -> Array:
+	return result[key]

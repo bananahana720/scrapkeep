@@ -429,7 +429,7 @@ func _sound(id: String, at: Vector3) -> void:
 func _process(delta: float) -> void:
 	_side.visible = on and not (_live.is_empty() and _asked.is_empty())
 	if _side.visible:
-		_side.global_transform = Transform3D(ctx.camera.yaw_basis(), ctx.player.shown_position())
+		_side.global_transform = Transform3D(Basis.looking_at(ctx.heading()), ctx.player.shown_position())
 	# What can be taken glows cream, slowly, and turns.
 	for piece: Dictionary in _lying:
 		piece.view.rotate_y(LIES.turn * delta)

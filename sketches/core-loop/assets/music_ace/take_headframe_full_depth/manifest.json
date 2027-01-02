@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-headframe-full-depth-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-headframe-full-depth-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_headframe_full_depth.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-headframe-full-depth-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_headframe_full_depth.wav",
    "bpm_before": 145.53,
    "bpm_after": 138.95,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_headframe_full_depth/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_headframe_full_depth/drums.wav",
      "sha256": "2df30737e6ec8fa918299cd6db9ee447865804db0a905d7aca4faa07906398e4"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_headframe_full_depth/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_headframe_full_depth/bass.wav",
      "sha256": "5af53aa0baba23301cabc6511d582eeb2377a81e90d3603dfbebb8b6941c19f3"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_headframe_full_depth/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_headframe_full_depth/other.wav",
      "sha256": "93d1362e7b47ad23f03181f4899e0d857b8d4d45cc48890230f9c0fe82452f6e"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_headframe_full_depth/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_headframe_full_depth/vocals.wav",
      "sha256": "51f14fd05af2be7b77ae9035f09ffdce2699328e109f40b33cf34447f5c2b78c"
     }
    },
