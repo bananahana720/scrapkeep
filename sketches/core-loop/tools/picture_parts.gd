@@ -73,8 +73,11 @@ func _time_scripts() -> Dictionary[String, float]:
 		for name in _groups:
 			var from := Time.get_ticks_usec()
 			for node: Variant in _groups[name]:
-				if is_instance_valid(node) and (node as Node).can_process():
-					var _said: Variant = (node as Node).call("_process", delta)
+				if not is_instance_valid(node):
+					continue
+				var member: Node = node
+				if member.can_process():
+					var _said: Variant = member.call("_process", delta)
 			usec[name] = usec.get(name, 0.0) + Time.get_ticks_usec() - from
 	back.call()
 	for name in usec:
@@ -135,24 +138,25 @@ static func _nothing() -> Callable:
 
 static func _still(nodes: Array) -> Callable:
 	# A thing may leave the game meanwhile, and a freed one cannot be looked at.
-	var stopped := nodes.filter(func(node: Variant) -> bool: return is_instance_valid(node) and (node as Node).is_processing())
+	var stopped := nodes.filter(is_instance_valid).filter(func(node: Node) -> bool: return node.is_processing())
 	for node: Node in stopped:
 		node.set_process(false)
 	return func() -> void:
 		for node: Variant in stopped:
 			if is_instance_valid(node):
-				(node as Node).set_process(true)
+				var member: Node = node
+				member.set_process(true)
 
 
 static func _inner_still(nodes: Array) -> Callable:
-	var stopped := nodes.filter(func(node: Variant) -> bool:
-		return is_instance_valid(node) and (node as Node).is_processing_internal())
+	var stopped := nodes.filter(is_instance_valid).filter(func(node: Node) -> bool: return node.is_processing_internal())
 	for node: Node in stopped:
 		node.set_process_internal(false)
 	return func() -> void:
 		for node: Variant in stopped:
 			if is_instance_valid(node):
-				(node as Node).set_process_internal(true)
+				var member: Node = node
+				member.set_process_internal(true)
 
 
 static func _together(switches: Array) -> Callable:
@@ -170,7 +174,8 @@ static func _held(things: Array, property: String, value: Variant) -> Callable:
 	return func() -> void:
 		for i in changed.size():
 			if is_instance_valid(changed[i]):
-				(changed[i] as Object).set(property, before[i])
+				var thing: Object = changed[i]
+				thing.set(property, before[i])
 
 
 # The mean times of a picture over a short while: all outside its steps, and the work before the drawing.
