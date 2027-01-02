@@ -2847,7 +2847,7 @@ async function runMain(registerCleanup) {
           lost.push(
             `${test}: nothing ever runs ${flag}; add "# PLANT ${flag} -> [the check it turns red]"`,
           );
-      for (const line of lost) log(`  ${line}`);
+      for (const line of lost) log(`  to say: ${line}`);
       stage("tests say what they guard and what turns them red", lost.length === 0, {
         note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,

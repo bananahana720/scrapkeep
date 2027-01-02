@@ -22,6 +22,7 @@ const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 export const HOOK_BUDGET_S = 60;
 export const HIGH_LOAD_RATIO = 0.5;
+const GUARDS_MS = 20_000;
 
 export function isHighLoad({ loadStart, loadEnd, cpus }) {
   if (!Number.isFinite(cpus) || cpus <= 0) return false;
@@ -244,11 +245,9 @@ function binPath(name, cwd = root) {
 }
 
 export function missingGuards(output) {
-  const lines = String(output ?? "").split("\n");
-  const end = lines.findIndex((line) => line.startsWith("FAIL tests say what they guard"));
-  if (end < 0) return [];
-  const from = lines.slice(0, end).findLastIndex((line) => !line.startsWith("  "));
-  return lines.slice(from + 1, end).map((line) => line.trim());
+  const said = String(output ?? "");
+  if (!/^(?:PASS|FAIL) tests say what they guard/m.test(said)) return null;
+  return [...said.matchAll(/^ {2}to say: (.+)$/gm)].map(([, line]) => line);
 }
 
 // quirk: the check reads the files that lie here, so it speaks only for a push of the commit that is checked out.
@@ -393,12 +392,14 @@ export function executeHookPlan(
     const ran = spawn(process.execPath, [path.join(cwd, "scripts/sketch-fast.mjs"), ...args], {
       cwd,
       encoding: "utf8",
+      timeout: GUARDS_MS,
     });
     const missing = missingGuards(ran.stdout);
-    // quirk: GitHub compares with the pull request's own base, so this may speak of a line that is fine there. It tells
-    // quirk: and holds nothing back.
-    ranLabels.push(missing.length ? "test-guards(RED, GitHub's lint will be too)" : "test-guards");
-    for (const line of missing) errLog(`pre-push[test-guards]: ${line}`);
+    // quirk: GitHub compares with the pull request's own base and without files git does not know, so this may speak of a
+    // quirk: line that is fine there. It tells and holds nothing back.
+    const found = missing?.length ? `${missing.length} to say, compared with the trunk` : "";
+    ranLabels.push(missing ? `test-guards${found && `(${found})`}` : "test-guards(not read)");
+    for (const line of missing ?? []) errLog(`pre-push[test-guards]: ${line}`);
   }
 
   if (plan.scripts?.length > 0) {

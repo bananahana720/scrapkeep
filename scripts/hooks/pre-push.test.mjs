@@ -373,11 +373,11 @@ test("a push that wrote a script is told which guards are missing and is not hel
       },
     );
   const red = read(
-    "  carries a branch\nPASS carried branches current\n  tests/a_test.gd: says nothing\n" +
+    "  carries a branch\nPASS carried branches current\n  a removed check\n  to say: tests/a_test.gd: says nothing\n" +
       "FAIL tests say what they guard and what turns them red (1 to say)\n",
   );
   assert.equal(red.ok, true);
-  assert.match(red.ranLabels[0], /^test-guards\(RED/);
+  assert.match(red.ranLabels[0], /^test-guards\(1 to say/);
   assert.deepEqual(told, ["pre-push[test-guards]: tests/a_test.gd: says nothing"]);
   assert.deepEqual(ran, [
     [
@@ -389,12 +389,13 @@ test("a push that wrote a script is told which guards are missing and is not hel
     ],
   ]);
   const stale = "  carries a branch (stale)\nFAIL carried branches current (1 stale)\n";
-  assert.deepEqual(read(stale).ranLabels, ["test-guards"]);
-  assert.deepEqual(read("  carries a branch\n").ranLabels, ["test-guards"]);
-  assert.deepEqual(read(undefined).ranLabels, ["test-guards"]);
+  assert.deepEqual(read(stale).ranLabels, ["test-guards(not read)"]);
+  assert.deepEqual(read("  a notice\nPASS tests say what they guard\n").ranLabels, ["test-guards"]);
+  assert.deepEqual(read(undefined).ranLabels, ["test-guards(not read)"]);
   assert.equal(told.length, 1);
   const runner = readFileSync(new URL("../sketch-fast.mjs", import.meta.url), "utf8");
   assert.ok(runner.includes('stage("tests say what they guard'), "the runner still says it so");
+  assert.ok(runner.includes("log(`  to say: ${line}`)"), "the runner still marks what is to say");
   const body = readFileSync(HOOK, "utf8").split("if (isMain(import.meta.url))")[1];
   assert.match(body, /if \(plan\.scripts\.length\) plan\.guardsSince = guardsBase\(unpublished\);/);
 });
