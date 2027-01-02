@@ -501,8 +501,8 @@ func _road() -> void:
 	told = _t.near("the quiet from the last of the fight to the next build is one rest", left.build - left.last_near, Rhythm.REST_S.x, 0.1)
 	told = _t.check("as it ends one group sets out at once", left.first <= 0.05 and left.groups == 1, "after %.2f s, %d groups" % [left.first, left.groups])
 	# A gate between two waves is quiet for longer than LEFT_BEHIND_S, with waves still to come.
-	var paused := _drive(70.0, "gate", 15.0, 25.0)
-	told = _t.eq("the fade holds while waves are left, however quiet it was", paused.waves, Director.WAVES)
+	var gated := _drive(70.0, "gate", 15.0, 25.0)
+	told = _t.eq("the fade holds while waves are left, however quiet it was", gated.waves, Director.WAVES)
 	var hard := _drive(70.0, "", 0.0, 0.0, true)
 	told = _t.near("after a hard time that quiet is the long rest", hard.build - hard.last_near, Rhythm.REST_S.y, 0.2)
 	var natural := _drive(INF)
