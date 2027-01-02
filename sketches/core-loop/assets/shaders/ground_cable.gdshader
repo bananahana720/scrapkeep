@@ -23,7 +23,9 @@ void vertex() {
 
 void fragment() {
 	vec3 n = normalize(world_normal);
-	vec3 along = normalize(world_along - n * dot(world_along, n));
+	// On a cut end the two can point the same way.
+	vec3 along = world_along - n * dot(world_along, n);
+	along /= max(length(along), 0.0001);
 	vec3 across = cross(n, along);
 	Wear s = surface_wear(world, n);
 	float turn = (UV.y / LAY_M + UV.x) * STRANDS;
@@ -42,7 +44,7 @@ void fragment() {
 	col = mix(col, dust * (0.65 + 0.3 * s.near.y), 0.55 * lies);
 
 	// The slope of a round strand: it runs at right angles to its lay.
-	vec3 over = normalize(across * 0.75 + along * 0.66);
+	vec3 over = across * 0.75 + along * 0.66;
 	vec3 slope = over * lean * 0.75 * drawn + s.grit * 0.25;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n + slope - n * dot(n, slope), 0.0)).xyz);
 	ALBEDO = col;
