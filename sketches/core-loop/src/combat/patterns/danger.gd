@@ -4,6 +4,7 @@ extends RefCounted
 # Every pattern answers dangers(within_s) -> Array[Danger] with these, for whoever reads a pattern and does not draw it:
 # the robot player, the measures, the warnings. A pattern keeps its own flat arrays for play and builds these only on asking.
 
+const Danger := preload("res://src/combat/patterns/danger.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 var id := 0
@@ -18,13 +19,13 @@ var live_until := INF
 var owner: Node3D
 
 
-static func make(id_: int, a_: Vector3, b_: Vector3, radius_: float, velocity_: Vector3) -> RefCounted:
-	var one: RefCounted = new()
-	one.set("id", id_)
-	one.set("a", a_)
-	one.set("b", b_)
-	one.set("radius", radius_)
-	one.set("velocity", velocity_)
+static func make(id_: int, a_: Vector3, b_: Vector3, radius_: float, velocity_: Vector3) -> Danger:
+	var one := Danger.new()
+	one.id = id_
+	one.a = a_
+	one.b = b_
+	one.radius = radius_
+	one.velocity = velocity_
 	return one
 
 

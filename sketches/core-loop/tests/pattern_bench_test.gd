@@ -11,6 +11,7 @@ extends SceneTree
 const Bench := preload("res://tests/support/pattern_bench.gd")
 const Danger := preload("res://src/combat/patterns/danger.gd")
 const PatternField := preload("res://src/combat/patterns/pattern_field.gd")
+const PatternSystem := preload("res://src/combat/patterns/pattern_system.gd")
 const Reader := preload("res://tests/support/pattern_reader.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -20,6 +21,8 @@ const RUN_S := 10.5
 
 
 class Rows:
+	extends PatternSystem
+
 	const WIDE := 32.0
 	const TOWARDS := 8.0
 	var gap := 8.0
@@ -47,8 +50,8 @@ class Rows:
 	func step(delta: float) -> void:
 		clock += delta
 
-	func dangers(within_s: float) -> Array:
-		var out: Array = []
+	func dangers(within_s: float) -> Array[Danger]:
+		var out: Array[Danger] = []
 		var at: Vector3 = ball.call()
 		for i in rows.size():
 			var z: float = rows[i].z + TOWARDS * clock
@@ -83,7 +86,7 @@ func _initialize() -> void:
 
 
 func _rows(speed: float, gap: float, every: float, shift: float) -> Callable:
-	return func(ball_at: Callable, _ahead: Vector3, _root: Node, seed_value: int) -> Object:
+	return func(ball_at: Callable, _ahead: Vector3, _root: Node, seed_value: int) -> PatternSystem:
 		var rows := Rows.new()
 		rows.gap = gap
 		rows.every = every

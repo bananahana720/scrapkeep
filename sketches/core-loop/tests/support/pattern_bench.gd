@@ -1,13 +1,14 @@
 extends RefCounted
 
 # The same measures for every bullet pattern: balls of the real game roll at it, half of them steered by the robot reader,
-# half straight on. A pattern under test is built by `make(ball_at: Callable, ahead: Vector3, root: Node, seed: int)` and has
-# step(delta) and dangers(within_s). Every ball has a pattern and a lane of its own.
+# half straight on. A pattern under test is a pattern_system.gd, built by
+# `make(ball_at: Callable, ahead: Vector3, root: Node, seed: int)`. Every ball has a pattern and a lane of its own.
 
 const Danger := preload("res://src/combat/patterns/danger.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const PatternSystem := preload("res://src/combat/patterns/pattern_system.gd")
 const Reader := preload("res://tests/support/pattern_reader.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -21,7 +22,7 @@ class Pass:
 	var player: PlayerBall
 	var source: Intent.Scripted
 	var reader: Reader
-	var pattern: Object
+	var pattern: PatternSystem
 	var speed := 0.0
 	var steers := false
 	var from := Vector3.ZERO
