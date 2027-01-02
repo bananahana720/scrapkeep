@@ -63,6 +63,8 @@ static func _staged(row: Dictionary) -> Watched:
 	# The clock's packs alone: a horde and its rest hold them back by rules of their own.
 	d.rhythm = null
 	d.breathers = []
+	# The rhythm of a horde holds packs back at its own times: where a pack lands is asked here, not when.
+	d.rhythm = null
 	d.play_rect = Rect2(-800.0, -800.0, 1600.0, 1600.0)
 	# Every crew home awake, at a tier that reinforces.
 	d.spike = true
