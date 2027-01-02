@@ -31,6 +31,9 @@ const T := preload("res://tests/support/t.gd")
 const SOON_S := 0.5
 const GRAVITY := 26.0
 const AFTER_S := 0.5
+const DECK_M := 4.0
+# Before this share of its warning a mark that is only driven does not tell its pace.
+const GUESS := 0.1
 const RATES: Array[int] = [60, 120]
 const BALL := Vector3(0.0, 1.0, 0.0)
 const LONGEST_S := 6.0
@@ -61,6 +64,12 @@ class Ground extends RefCounted:
 
 	func height(x: float, _z: float) -> float:
 		return -clampf((x - from) * grade, 0.0, deep)
+
+
+# A level deck that the ground under it knows nothing of.
+class Deck extends Ground:
+	func height(_x: float, _z: float) -> float:
+		return DECK_M
 
 
 class Rolling extends RefCounted:
@@ -160,6 +169,7 @@ func _run() -> void:
 	root.add_child(_world)
 	for hz in RATES:
 		_sign(hz)
+		_sign_waits(hz)
 		_pit(hz)
 		_pit_gaps(hz)
 	_appears()
@@ -169,6 +179,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _frames(5)
 		await _machines(hz)
+		await _behind_the_disc(hz)
 		await _crane(hz)
 	Engine.physics_ticks_per_second = usual
 	_floor.free()
@@ -208,6 +219,19 @@ func _sign(hz: int) -> void:
 		_t.eq("%d Hz, a ball that %s: near misses" % [hz, row[0]], seen["fired"], 1 if row[0] == "is through by then" else 0)
 
 
+func _sign_waits(hz: int) -> void:
+	var level := Ground.new()
+	# The blow is 2 s away. Taken for 1 s away, it would already show.
+	var slow := _watch(hz, ["creeps in", level, Vector3(-4.5, 1.0, 0.0), Vector3(2.0, 0.0, 0.0), 0.0, 3.5, 2.0])
+	_t.check("%d Hz, a slow ball: no sign while the pace of the mark is a guess" % hz, slow["guessed"] == 0 and slow["in_at_blow"], str(slow))
+	_t.check("%d Hz, a slow ball: the sign comes and does not go before the blow" % hz, slow["sign_s"] > 0.0 and slow["drops"] == 0, str(slow))
+	var on_deck := ["rolls on a deck", level, Vector3(-19.0, DECK_M + 1.0, 0.0), Vector3(14.0, 0.0, 0.0), 0.0, 3.5, 1.4]
+	var ahead := _watch(hz, on_deck + [Deck.new()])
+	_t.check("%d Hz, a ball on a deck: a mark ahead on the deck has its sign early" % hz, ahead["in_at_blow"] and ahead["sign_s"] >= 0.9, str(ahead))
+	var below := _watch(hz, on_deck + [level])
+	_t.check("%d Hz, a ball on a deck: a mark on the ground below has none" % hz, not below["in_at_blow"] and below["signs_outside"] == 0, str(below))
+
+
 func _same(hz: int, name: String, seen: Dictionary) -> void:
 	_t.check("%d Hz, a ball that %s: standing in, way out and near misses are those of a watch that knows no course" % [hz, name],
 		seen["same"] and seen["fired"] == seen["fired_plain"], "%d and %d near misses" % [seen["fired"], seen["fired_plain"]])
@@ -234,12 +258,17 @@ func _watch(hz: int, row: Array) -> Dictionary:
 	ball.at = row[2]
 	ball.course = row[3]
 	var blow_s: float = row[6]
-	var mark: Telegraph = Telegraph.ring(_world, ground, Threat.Type.PROJECTILE, Vector3(float(row[4]), 0.0, 0.0), row[5])
+	# A row with a floor of its own for the mark has a ball that lies on a deck.
+	var decked := row.size() > 7
+	var under: Ground = row[7] if decked else ground
+	var mark: Telegraph = Telegraph.ring(_world, under, Threat.Type.PROJECTILE, Vector3(float(row[4]), 0.0, 0.0), row[5])
 	var watch := _watcher(ball, ground)
 	watch.set("moving", ball.speed)
 	watch.set("falls", GRAVITY)
+	if decked:
+		watch.set("rests", func() -> bool: return true)
 	var plain := _watcher(ball, ground)
-	var seen := {"in_at_blow": false, "in_s": 0.0, "sign_s": 0.0, "signs_outside": 0, "same": true}
+	var seen := {"in_at_blow": false, "in_s": 0.0, "sign_s": 0.0, "signs_outside": 0, "guessed": 0, "drops": 0, "same": true}
 	var delta := 1.0 / hz
 	var blow := roundi(blow_s * hz)
 	for i in range(1, blow + roundi(AFTER_S * hz)):
@@ -255,6 +284,8 @@ func _watch(hz: int, row: Array) -> Dictionary:
 		plain.step(delta)
 		seen["same"] = seen["same"] and watch.standing_in() == plain.standing_in() and watch.escape() == plain.escape()
 		if i < blow:
+			seen["guessed"] += int(_shown(watch) and float(i) / blow <= GUESS)
+			seen["drops"] += int(not _shown(watch) and float(seen["sign_s"]) > 0.0)
 			seen["sign_s"] = float(seen["sign_s"]) + delta if _shown(watch) else 0.0
 			seen["in_s"] = float(seen["in_s"]) + delta if mark.contains(ball.at) else 0.0
 			seen["signs_outside"] += int(_shown(watch) and not mark.contains(ball.at))
@@ -300,6 +331,28 @@ func _machines(hz: int) -> void:
 	cutter = LineCutter.new()
 	cutter.next_attack = "boomerang"
 	await _runs(hz, cutter, "line_cutter", "the disc that comes back", 14.0, func() -> Vector3: return cutter.flying_disc().global_position, 7.0)
+
+
+# The ball comes into the lane near the thrower, over a gap and on its line, when the disc is well past that place.
+func _behind_the_disc(hz: int) -> void:
+	_ball.global_position = BALL + Vector3.UP * 7.0
+	_ball.state.grounded = false
+	_ball.kit.hooked = true
+	var cutter := LineCutter.new()
+	cutter.next_attack = "boomerang"
+	_spawn(cutter, "line_cutter", Vector3(14.0, 1.5, 0.0))
+	var seen := {"hits": 0, "ticks_in": 0}
+	cutter.hit_player.connect(func(_amount: float, _shove: Vector3) -> void: seen["hits"] += 1)
+	for i in roundi(LONGEST_S * hz):
+		await physics_frame
+		var mark: Telegraph = cutter.telegraph()
+		if cutter.returning_disc:
+			break
+		if mark != null and cutter.flying_disc() != null and (cutter.flying_disc().global_position - mark.center).dot(mark.dir) > 8.0:
+			_ball.global_position = mark.center + mark.dir * 3.0 + Vector3.UP * 7.0
+			seen["ticks_in"] += int(mark.contains(_ball.global_position))
+	_t.check("%d Hz, line_cutter: a disc that has passed cuts no ball behind it" % hz, seen["ticks_in"] > 2 and seen["hits"] == 0 and _ball.kit.hooked, str(seen))
+	cutter.free()
 
 
 func _leaps(hz: int, unit: Node3D, kind: String, what: String, away: float, up: float) -> void:
