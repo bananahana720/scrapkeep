@@ -518,6 +518,7 @@ export function stillAsked(
       .filter(([file]) => !file.startsWith(`${sketch}/${TESTS}`))
       .flatMap(([, set]) => [...set]),
   );
+  const addons = `${sketch}/${ADDONS}`;
   const found = [];
   for (const { name, file, after, klass, only } of taken) {
     if (inherited(file, after, name)) continue;
@@ -531,6 +532,8 @@ export function stillAsked(
       const text = texts.get(asker);
       // quirk: the plain searches come first; a removal of many names asks this hundreds of thousands of times.
       if (!text?.includes(loadedBy) || !text.includes(name)) continue;
+      // quirk: a bought-in plugin cannot ask for a name of ours; the same word there is its own, often compiled, method.
+      if (asker.startsWith(addons) && !file.startsWith(addons)) continue;
       if (asker === file || declaring.get(asker).has(name) || !ask.test(text)) continue;
       const receivers = [...aliases(asker, file), ...(klass && !moved ? [klass] : [])];
       text.split("\n").forEach((line, index) => {

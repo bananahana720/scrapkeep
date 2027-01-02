@@ -32,7 +32,6 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const GapNet := preload("res://src/combat/gap_net.gd")
 const KiteDrone := preload("res://src/combat/kite_drone.gd")
-const LiveActors := preload("res://src/experimental/live_world_actors.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const SluiceValves := preload("res://src/world/sluice_valves.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
@@ -97,7 +96,6 @@ const HELD_ELSEWHERE := {
 	"world/pinball/kickout_saucer_toy.gd:_kick_ball": "pinball_toybox_test",
 	"world/pinball/pop_bumper_toy.gd:_step_player": "pinball_toybox_test",
 	"world/pinball/slingshot_toy.gd:_step_player": "pinball_toybox_test",
-	"experimental/dynamic_setpieces.gd:_launch_from_pad": "experimental_live_game_test",
 }
 
 # A throwing machine is a wall that gives speed: it turns the ball off its face, so it has rules of its own (`_machine_throws`).
@@ -152,7 +150,6 @@ const FORCES := {
 	"combat/sight.gd:crowd_control": 1,
 	"movement/player_ball.gd:crowd_control": 1,
 	# These can push against a rolling ball in some state. Written down, not yet held to the rule.
-	"build/live_run_bridge.gd:live_step": 1,
 	"combat/ballast_heavy.gd:_live": 1,
 	"combat/boom_tender.gd:_strike": 1,
 	"combat/combat.gd:_step_escape_lane": 1,
@@ -195,7 +192,6 @@ const PLACES := {
 	"combat/gap_net.gd:_live": {"drive": "net", "net": true, "airborne": true},
 	"combat/gap_net.gd:_grant_electric_aura": {"drive": "aura", "airborne": true},
 	"combat/kite_drone.gd:_step_slipstream": {"drive": "kite", "force": true, "airborne": true},
-	"experimental/live_world_actors.gd:_hull_hazard": {"drive": "hull"},
 	"world/contraptions.gd:_apply_surge": {"drive": "surge", "force": true},
 	"world/sluice_valves.gd:_apply_wash": {"drive": "wash", "force": true},
 	"world/events/cave_ins.gd:_hit_ball": {"drive": "cave_in", "lifts": true},
@@ -238,12 +234,6 @@ class NetProbe extends GapNet:
 class KiteProbe extends KiteDrone:
 	func run(delta: float) -> void:
 		_step_slipstream(delta)
-
-
-class HullProbe extends LiveActors:
-	func touch(context, origin: Vector3) -> void:
-		_ctx = context
-		_hull_hazard(origin, 0.0, "hull")
 
 
 class SurgeProbe extends Contraptions:
@@ -565,10 +555,6 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 				else push.rotated(Vector3.UP, deg_to_rad(20.0))
 			_made.append(kite)
 			return func(): kite.run(delta)
-		"hull":
-			var hull := HullProbe.new()
-			_made.append(hull)
-			return func(): hull.touch(context, ball - push * 3.0)
 		"surge", "wash":
 			var hazard := Hazard.new()
 			_made.append(hazard)

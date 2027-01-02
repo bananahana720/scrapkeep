@@ -106,7 +106,7 @@ func _pure_checks() -> void:
 	_report("merge", shown_one.size() == 1 and is_equal_approx(sum, total),
 		"%d hits on one target in %.0f s show %d number(s) summing to %.0f of %.0f" % [int(seconds * HITS_PER_SECOND), seconds, shown_one.size(), sum, total])
 	one.step(DamageNumbers.MERGE_WINDOW_S + DamageNumbers.LIFE_S)
-	_report("expiry", one.visible_count() == 0, "numbers expire after %.2f s" % DamageNumbers.LIFE_S)
+	_report("expiry", one.shown().size() == 0, "numbers expire after %.2f s" % DamageNumbers.LIFE_S)
 	one.free()
 
 	var wide = DamageNumbers.new()
@@ -115,7 +115,7 @@ func _pure_checks() -> void:
 	for i in int(5.0 * HITS_PER_SECOND):
 		wide.add("t%d" % (i % targets), 2.0 + (i % 7), Vector2(50.0 + i, 80.0), "kinetic", "player")
 		wide.step(1.0 / HITS_PER_SECOND)
-		peak = maxi(peak, wide.visible_count())
+		peak = maxi(peak, wide.shown().size())
 	_report("visible cap", peak <= DamageNumbers.MAX_VISIBLE and peak > 1,
 		"20 hits per second on %d targets for 5 s: peak %d visible, cap %d" % [targets, peak, DamageNumbers.MAX_VISIBLE])
 	wide.free()
@@ -142,14 +142,14 @@ func _physics_process(_delta: float) -> bool:
 
 func _hud_checks() -> void:
 	var layer = _game.hud.damage_numbers
-	_report("hud layer", layer != null and layer.get_parent() == _game.hud and layer.visible_count() == 0, "the HUD mounts one damage-number layer, empty at rest")
+	_report("hud layer", layer != null and layer.get_parent() == _game.hud and layer.shown().size() == 0, "the HUD mounts one damage-number layer, empty at rest")
 	var plain := Node3D.new()
 	_game.add_child(plain)
 	plain.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, -4.0)
 	_game.events.player_blow.emit(_blow("cutter"))
 	_game.events.enemy_struck.emit(plain, "arc", 30.0)
 	_game.presentation.juice.flush()
-	_report("no numbers in the game", layer.visible_count() == 0, "a hit taken and a hit dealt write %d" % layer.visible_count())
+	_report("no numbers in the game", layer.shown().size() == 0, "a hit taken and a hit dealt write %d" % layer.shown().size())
 	plain.free()
 	_game.presentation.juice.number_sink = Callable(layer, "add")
 	_game.events.player_blow.emit(_blow("cutter"))
@@ -157,9 +157,9 @@ func _hud_checks() -> void:
 	_report("hit taken", taken.size() == 1 and taken[0]["color"] == DamageNumbers.effect_colour("kinetic", "monster"),
 		"player_hit shows %d number in the monster/kinetic colour" % taken.size())
 	var warden = _game.flow.warden
-	var before: int = layer.visible_count()
+	var before: int = layer.shown().size()
 	_game.ctx.spawner.strike(warden, "arc", 1.0)
-	_report("glancing hit", layer.visible_count() == before, "an arc strike the Warden's plating turns away adds no number (%d -> %d)" % [before, layer.visible_count()])
+	_report("glancing hit", layer.shown().size() == before, "an arc strike the Warden's plating turns away adds no number (%d -> %d)" % [before, layer.shown().size()])
 	var target := Node3D.new()
 	_game.add_child(target)
 	target.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, -4.0)
