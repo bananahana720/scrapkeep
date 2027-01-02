@@ -168,10 +168,8 @@ export function batchTimeoutMs(rows) {
 const marked = (source, marker) =>
   source.split("\n", MARKER_LINES).some((line) => marker.test(line.replace(/\r$/, "")));
 
-// What a busy machine or a second game beside it can change in a test that counts its own frames.
 const OF_THE_MACHINE = /get_ticks_|\bTime\.|\bOS\.(?!get_cmdline)|\bPerformance\.|Thread/;
 
-// A test that counts its own frames needs no quiet machine, whatever its first line still asks for.
 export function isSolo(source) {
   if (marked(source, BOT_MARKER)) return true;
   if (!marked(source, SOLO_MARKER)) return false;
@@ -239,16 +237,13 @@ const firstCode = (source) =>
     .map((line) => line.replace(/\r$/, "").trim())
     .find((line) => line !== "" && !line.startsWith("#")) ?? "";
 
-// The code alone: a word in a comment or in a check's name says nothing of what the test does.
 const codeOf = (source) =>
-  source.replace(
-    /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#.*/g,
-    (found) => (found.startsWith("#") ? "" : '""'),
+  source.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#.*/g, (found) =>
+    found.startsWith("#") ? "" : '""',
   );
 
 const PARENT_TEST = /^extends\s+"res:\/\/(tests\/[^"]+\.gd)"/;
 
-// A test with every test file it builds on, or null when the last of them is no SceneTree.
 export function withParents(source, sourceOf = () => null) {
   const files = [source];
   for (;;) {

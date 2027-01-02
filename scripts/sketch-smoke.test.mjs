@@ -2346,10 +2346,16 @@ test("a test that counts its own frames plays alone only when the machine can ch
   const alone = (rest) => smoke.isSolo(`# smoke: solo fixed-fps=60\n${rest}`);
   assert.equal(alone("extends SceneTree\n"), false);
   assert.equal(alone('extends SceneTree\nconst T := preload("res://tests/support/t.gd")\n'), false);
-  assert.equal(alone('extends SceneTree\n# no OS.execute here\nvar a := OS.get_cmdline_user_args()\n'), false);
+  assert.equal(
+    alone("extends SceneTree\n# no OS.execute here\nvar a := OS.get_cmdline_user_args()\n"),
+    false,
+  );
   assert.equal(alone("extends SceneTree\nvar a := Time.get_unix_time_from_system()\n"), true);
   assert.equal(alone('extends SceneTree\nvar a := OS.create_process("x", [])\n'), true);
-  assert.equal(alone('extends SceneTree\nconst R := preload("res://tests/support/rig.gd")\n'), true);
+  assert.equal(
+    alone('extends SceneTree\nconst R := preload("res://tests/support/rig.gd")\n'),
+    true,
+  );
   assert.equal(alone('extends "res://tests/other_test.gd"\n'), true);
   assert.equal(smoke.isSolo("# smoke: bots fixed-fps=60\nextends SceneTree\n"), true);
   assert.equal(smoke.isSolo("# smoke: solo\nextends SceneTree\n"), true);

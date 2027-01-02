@@ -287,13 +287,13 @@ func _close(code: int) -> void:
 	_reset()
 	print("BATCH END %s exit=%d ms=%d" % [current, code, Time.get_ticks_msec() - started])
 	worst = maxi(worst, code)
-	_hang_up()
+	hang_up()
 	tree.set_script(null)
 	_schedule_next(next)
 
 
 # What the test itself listens with on the tree would outlive its script.
-func _hang_up() -> void:
+func hang_up() -> void:
 	for row in tree.get_signal_list():
 		for link in tree.get_signal_connection_list(row["name"]):
 			var heard: Callable = link["callable"]

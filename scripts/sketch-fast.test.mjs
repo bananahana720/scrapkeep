@@ -1328,7 +1328,10 @@ test("a plain SceneTree test batches; a timed or solo one does not", () => {
   assert.equal(batchable("extends SceneTree\n# the warm cache\n"), true);
   assert.equal(batchable('extends SceneTree\nfunc f():\n\tcheck("a cold start")\n'), true);
   assert.equal(batchable("extends SceneTree\nfunc f():\n\tcache.warm()\n"), false);
-  assert.equal(batchable('extends SceneTree\nvar a := "#"; var t := Time.get_ticks_msec()\n'), false);
+  assert.equal(
+    batchable('extends SceneTree\nvar a := "#"; var t := Time.get_ticks_msec()\n'),
+    false,
+  );
   assert.equal(batchable("extends SceneTree\nfunc f():\n\tOS.execute('x', [])\n"), false);
 });
 
