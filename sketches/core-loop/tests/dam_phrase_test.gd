@@ -31,6 +31,7 @@ extends SceneTree
 # The steam of the dam's winch, with its real driver on a flat floor: the same beats on the clock of the lamps, every
 # blow warned and escapable, the relief valve that ends them, and a water called sooner in the middle of them.
 
+const PlantLines := preload("res://tests/support/plant_lines.gd")
 const T := preload("res://tests/support/t.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -402,7 +403,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	Threat.reset_for_tests()
-	for hz: int in RATES:
+	for hz: int in PlantLines.rates(RATES):
 		for phase: int in [2, 3]:
 			_clock_of(phase, hz)
 		_one_chunk_down(hz)

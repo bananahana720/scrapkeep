@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s fixed-fps=90
+# smoke: solo timeout=300s fixed-fps=15
 # slow: every trick is waited for once in each place, and each place shut another way out before.
 extends SceneTree
 
@@ -41,6 +41,13 @@ const BANK := Vector2(129.6, -391.0)
 const BANK_UP := Vector3.FORWARD
 # Speeds straight at the machine, in the open.
 const ROLLS: Array[float] = [3.0, 5.0, 8.0]
+# A planted play goes red in one case, so it plays that one alone.
+const PLANTED_CASE := {
+	"--plant-blind": "cave_tremor of a hooker, a wall behind",
+	"--plant-turn-back": "cave_tremor of a hooker, in the open, rolling at it",
+	"--plant-small-ring": "cave_tremor of a hooker, a wall behind",
+	"--plant-climb": "cave_tremor of a hooker, on a bank",
+}
 
 var game: Game
 var t := T.new("elite_ways_out_test")
@@ -50,6 +57,8 @@ var walls: Array[Node] = []
 
 
 func _initialize() -> void:
+	if t.refused:
+		return
 	PlantLines.lay({"--plant-climb": ["res://src/combat/elite_affixes.gd", "if climbs > CLIMB:", "if false:"]})
 	_run.call_deferred()
 
@@ -148,8 +157,11 @@ func _carrier(id: String, kind: String) -> Node3D:
 
 
 func _case(id: String, kind: String, place: String, rolls := 0.0) -> void:
-	_clear()
 	var said := "%s of a %s, %s%s" % [id, kind, place, "" if rolls == 0.0 else ", rolling at it" if rolls == ROLLS[0] else ", rolling at it with %d m/s" % rolls]
+	for flag: String in PLANTED_CASE:
+		if T.plant_active(flag) and said != PLANTED_CASE[flag]:
+			return
+	_clear()
 	@warning_ignore("unsafe_method_access")
 	game.run.set_max_hp(99999.0)
 	@warning_ignore("unsafe_method_access")
