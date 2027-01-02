@@ -97,7 +97,7 @@ test("tests, fixtures and the bought-in plugins are not measured", () => {
     assert.ok(!isMeasured(file), file);
 });
 
-test("old work goes in as it is, also when a new commit touches its file", () => {
+function inHistory(play) {
   const cwd = mkdtempSync(path.join(os.tmpdir(), "size-limits-test-"));
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
@@ -107,15 +107,23 @@ test("old work goes in as it is, also when a new commit touches its file", () =>
       encoding: "utf8",
       env: { ...env, GIT_COMMITTER_DATE: when, GIT_AUTHOR_DATE: when },
     }).trim();
-  const commit = (when, body) => {
-    mkdirSync(path.dirname(path.join(cwd, GAME)), { recursive: true });
-    writeFileSync(path.join(cwd, GAME), body);
+  const commit = (when, body, file = GAME) => {
+    mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
+    writeFileSync(path.join(cwd, file), body);
     git(when, "add", "-A");
     git(when, "commit", "-qm", "x");
     return git(when, "rev-parse", "HEAD");
   };
   try {
     git("2026-01-01T00:00:00Z", "init", "-q");
+    play({ cwd, git, commit });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+test("old work goes in as it is, also when a new commit touches its file", () =>
+  inHistory(({ cwd, git, commit }) => {
     const base = commit("2026-01-01T00:00:00Z", gd("a", lines(3)));
     commit("2026-01-02T00:00:00Z", gd("a", lines(90)));
     assert.equal(check(base, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
@@ -135,7 +143,28 @@ test("old work goes in as it is, also when a new commit touches its file", () =>
     git(late, "merge", "-q", "--no-edit", one);
     assert.equal(check(start, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
     assert.ok(check(start, { cwd, since: "2026-01-01T00:00:00Z" }).length > 0);
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
+  }));
+
+test("a join of two sides that are each fine is fine, and a new commit that grows it after that is not", () => {
+  const js = (body) => `export function a(x) {\n${body}}\n`;
+  for (const [file, wrap, line] of [
+    [GAME, (body) => gd("a", body), "\tx += 1\n"],
+    [SCRIPT, js, "  x += 1;\n"],
+  ])
+    inHistory(({ cwd, git, commit }) => {
+      const when = "2026-01-06T00:00:00Z";
+      const sides = (first, last) =>
+        wrap(`${line.repeat(first)}${line.replace("1", "2").repeat(69)}${line.repeat(last)}`);
+      const range = { cwd, since: "2026-01-03T00:00:00Z" };
+      const start = commit(when, sides(1, 1), file);
+      const one = commit(when, sides(8, 1), file);
+      assert.equal(check(start, range).length, 0);
+      git(when, "checkout", "-q", "--detach", start);
+      commit(when, sides(1, 8), file);
+      assert.equal(check(start, range).length, 0);
+      git(when, "merge", "-q", "--no-edit", one);
+      assert.equal(check(start, range).length, 0);
+      commit(when, sides(8, 9), file);
+      assert.equal(check(start, range).length, 1);
+    });
 });

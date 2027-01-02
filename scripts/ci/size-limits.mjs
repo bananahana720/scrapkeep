@@ -176,7 +176,8 @@ function newCommitsTo(files, range, { since, cwd }) {
   return steps;
 }
 
-// quirk: two old branches that each grew a function make it larger still when they are joined, and no new commit did that.
+// quirk: a join can make a function too large out of sides that are each fine, and then nobody wrote a large function.
+// quirk: so one new commit must have taken it over by itself. In one line of history the last one to grow it always did.
 function grewInNewCommit(found, range, options) {
   const files = [...new Set(found.map(({ file }) => file))];
   const steps = newCommitsTo(files, range, options);
@@ -192,7 +193,10 @@ function grewInNewCommit(found, range, options) {
         .map((size) => size[key]),
     );
   return found.filter((row) =>
-    steps.some(({ file, was, now }) => file === row.file && largest(now, row) > largest(was, row)),
+    steps.some(
+      ({ file, was, now }) =>
+        file === row.file && largest(now, row) > Math.max(largest(was, row), row.was ?? row.limit),
+    ),
   );
 }
 
