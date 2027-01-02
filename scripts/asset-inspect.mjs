@@ -4,6 +4,82 @@ import { profiles } from "./asset-profiles.mjs";
 import { isMain } from "./lib/cli.mjs";
 import { sha256Hex as hash } from "./lib/fs-walk.mjs";
 
+const MINUS_ZERO = -0x80000000;
+const NAN_BITS = 0x7fc00000;
+
+const ARRAYS = {
+  5121: Uint8Array,
+  5123: Uint16Array,
+  5125: Uint32Array,
+  5126: Float32Array,
+};
+
+const onWords = (bytes) =>
+  bytes.byteOffset % 4 === 0 ? bytes : Buffer.from(new Uint8Array(bytes).buffer);
+
+// quirk: a list laid over the file itself has gaps: step is how far it is from one element to the next.
+function numbersOf(a, bin) {
+  const Numbers = ARRAYS[a.componentType];
+  const size = Numbers.BYTES_PER_ELEMENT;
+  if (a.hasBase && !a.sparseMap) {
+    const length = ((a.count - 1) * a.stride) / size + a.width;
+    return {
+      list: new Numbers(bin.buffer, bin.byteOffset + a.offset, length),
+      step: a.stride / size,
+    };
+  }
+  const list = new Numbers(a.count * a.width);
+  for (let i = 0; i < list.length; i++) list[i] = a.read(Math.floor(i / a.width), i % a.width);
+  return { list, step: a.width };
+}
+
+// quirk: every point is one row of whole words, so that two points compare as numbers and no text is made of each.
+function weldedCount(accessors, bin, count) {
+  const width = accessors.reduce((n, a) => n + Math.ceil(a.elementBytes / 4), 0);
+  const rows = new Int32Array(count * width);
+  const bytes = Buffer.from(rows.buffer);
+  let column = 0;
+  for (const a of accessors) {
+    if (a.componentType === 5126) {
+      const { list, step } = numbersOf(a, bin);
+      const words = new Int32Array(list.buffer, list.byteOffset, list.length);
+      for (let i = 0, at = 0, row = column; i < count; i++, at += step, row += width)
+        for (let k = 0; k < a.width; k++) {
+          const word = words[at + k];
+          if (word === MINUS_ZERO) continue;
+          rows[row + k] = (word & 0x7fffffff) > 0x7f800000 ? NAN_BITS : word;
+        }
+    } else
+      for (let i = 0; i < count; i++) {
+        const from = a.elementOffset(i);
+        const to = (i * width + column) * 4;
+        if (from >= 0) for (let k = 0; k < a.elementBytes; k++) bytes[to + k] = bin[from + k];
+      }
+    column += Math.ceil(a.elementBytes / 4);
+  }
+  let size = 16;
+  while (size < count * 2) size *= 2;
+  const table = new Int32Array(size).fill(-1);
+  const same = (a, b) => {
+    for (let k = 0; k < width; k++) if (rows[a + k] !== rows[b + k]) return false;
+    return true;
+  };
+  let unique = 0;
+  for (let row = 0; row < rows.length; row += width) {
+    let mixed = 0;
+    for (let k = 0; k < width; k++) {
+      mixed = Math.imul(mixed ^ rows[row + k], 0x9e3779b1);
+      mixed ^= mixed >>> 15;
+    }
+    let slot = mixed & (size - 1);
+    while (table[slot] !== -1 && !same(table[slot], row)) slot = (slot + 1) & (size - 1);
+    if (table[slot] !== -1) continue;
+    table[slot] = row;
+    unique++;
+  }
+  return unique;
+}
+
 const fail = (message) => {
   throw new Error(message);
 };
@@ -206,7 +282,7 @@ export function inspectGlb(bytes, selection = {}) {
     );
   extensions(doc, "document", lenient);
   const buffers = list(doc.buffers, "buffers"),
-    bin = chunks[1]?.data ?? Buffer.alloc(0);
+    bin = onWords(chunks[1]?.data ?? Buffer.alloc(0));
   check(buffers.length <= 1, "Only one embedded GLB buffer is supported");
   for (const buffer of buffers)
     check(
@@ -419,49 +495,19 @@ export function inspectGlb(bytes, selection = {}) {
         );
         count = index.count;
         const restartIndex = { 5121: 255, 5123: 65535, 5125: 4294967295 }[index.componentType];
-        const idxOff = index.offset;
-        if (!index.hasBase || index.sparseMap) {
-          for (let i = 0; i < count; i++) {
-            const value = index.read(i, 0);
-            check(value !== restartIndex, "Reserved primitive-restart index value");
-            check(value < pos.count, "Index value outside POSITION range");
-          }
-        } else if (index.componentType === 5121) {
-          for (let i = 0; i < count; i++) {
-            const value = bin[idxOff + i];
-            check(value !== restartIndex, "Reserved primitive-restart index value");
-            check(value < pos.count, "Index value outside POSITION range");
-          }
-        } else if (index.componentType === 5123) {
-          for (let i = 0; i < count; i++) {
-            const value = bin.readUInt16LE(idxOff + i * 2);
-            check(value !== restartIndex, "Reserved primitive-restart index value");
-            check(value < pos.count, "Index value outside POSITION range");
-          }
-        } else {
-          for (let i = 0; i < count; i++) {
-            const value = bin.readUInt32LE(idxOff + i * 4);
-            check(value !== restartIndex, "Reserved primitive-restart index value");
-            check(value < pos.count, "Index value outside POSITION range");
-          }
+        const corners = numbersOf(index, bin).list;
+        for (let i = 0; i < count; i++) {
+          const value = corners[i];
+          if (value === restartIndex) fail("Reserved primitive-restart index value");
+          if (value >= pos.count) fail("Index value outside POSITION range");
         }
       }
       check(count % 3 === 0, "TRIANGLES element count must be divisible by three");
-      const posFast = pos.hasBase && !pos.sparseMap;
-      const posOff = pos.offset;
-      const posStride = pos.stride;
+      const points = numbersOf(pos, bin);
       for (let i = 0; i < pos.count; i++) {
-        let x, y, z;
-        if (posFast) {
-          const o = posOff + i * posStride;
-          x = bin.readFloatLE(o);
-          y = bin.readFloatLE(o + 4);
-          z = bin.readFloatLE(o + 8);
-        } else {
-          x = pos.read(i, 0);
-          y = pos.read(i, 1);
-          z = pos.read(i, 2);
-        }
+        const x = points.list[i * points.step],
+          y = points.list[i * points.step + 1],
+          z = points.list[i * points.step + 2];
         check(
           Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z),
           "Non-finite position or transformed bounds",
@@ -476,35 +522,8 @@ export function inspectGlb(bytes, selection = {}) {
       triangles += count / 3;
       vertices += pos.count;
       const accessorsOf = Object.values(p.attributes).map((a) => parsed[a]);
-      let keyBytes = 0;
-      for (const a of accessorsOf) keyBytes += a.elementBytes;
-      const keyBuf = Buffer.allocUnsafe(keyBytes);
-      const seen = new Set();
-      for (let i = 0; i < pos.count; i++) {
-        let dst = 0;
-        for (let k = 0; k < accessorsOf.length; k++) {
-          const a = accessorsOf[k];
-          const src = a.hasBase && !a.sparseMap ? a.offset + i * a.stride : a.elementOffset(i);
-          if (src < 0) {
-            keyBuf.fill(0, dst, dst + a.elementBytes);
-            dst += a.elementBytes;
-          } else if (a.componentType === 5126) {
-            for (let j = 0; j < a.width; j++) {
-              let bits = bin.readUInt32LE(src + j * 4);
-              if (bits === 0x80000000) bits = 0;
-              else if ((bits & 0x7fffffff) > 0x7f800000) bits = 0x7fc00000;
-              keyBuf.writeUInt32LE(bits, dst);
-              dst += 4;
-            }
-          } else {
-            bin.copy(keyBuf, dst, src, src + a.elementBytes);
-            dst += a.elementBytes;
-          }
-        }
-        seen.add(keyBuf.toString("latin1"));
-      }
-      welded += seen.size;
-      return { pos, morph: !!p.targets?.length };
+      welded += weldedCount(accessorsOf, bin, pos.count);
+      return { points, count: pos.count, morph: !!p.targets?.length };
     });
     return {
       id,
@@ -615,37 +634,30 @@ export function inspectGlb(bytes, selection = {}) {
         m12 = m[12],
         m13 = m[13],
         m14 = m[14];
-      for (const { pos } of mesh.geometry) {
-        const posFast = pos.hasBase && !pos.sparseMap;
-        const posOff = pos.offset;
-        const posStride = pos.stride;
-        for (let i = 0; i < pos.count; i++) {
-          let x, y, z;
-          if (posFast) {
-            const o = posOff + i * posStride;
-            x = bin.readFloatLE(o);
-            y = bin.readFloatLE(o + 4);
-            z = bin.readFloatLE(o + 8);
-          } else {
-            x = pos.read(i, 0);
-            y = pos.read(i, 1);
-            z = pos.read(i, 2);
-          }
-          const wx = m0 * x + m4 * y + m8 * z + m12;
-          const wy = m1 * x + m5 * y + m9 * z + m13;
-          const wz = m2 * x + m6 * y + m10 * z + m14;
-          check(
-            Number.isFinite(wx) && Number.isFinite(wy) && Number.isFinite(wz),
-            "Non-finite position or transformed bounds",
-          );
-          if (wx < worldBounds.min[0]) worldBounds.min[0] = wx;
-          if (wx > worldBounds.max[0]) worldBounds.max[0] = wx;
-          if (wy < worldBounds.min[1]) worldBounds.min[1] = wy;
-          if (wy > worldBounds.max[1]) worldBounds.max[1] = wy;
-          if (wz < worldBounds.min[2]) worldBounds.min[2] = wz;
-          if (wz > worldBounds.max[2]) worldBounds.max[2] = wz;
-        }
+      const grow = (x, y, z) => {
+        const wx = m0 * x + m4 * y + m8 * z + m12;
+        const wy = m1 * x + m5 * y + m9 * z + m13;
+        const wz = m2 * x + m6 * y + m10 * z + m14;
+        check(
+          Number.isFinite(wx) && Number.isFinite(wy) && Number.isFinite(wz),
+          "Non-finite position or transformed bounds",
+        );
+        if (wx < worldBounds.min[0]) worldBounds.min[0] = wx;
+        if (wx > worldBounds.max[0]) worldBounds.max[0] = wx;
+        if (wy < worldBounds.min[1]) worldBounds.min[1] = wy;
+        if (wy > worldBounds.max[1]) worldBounds.max[1] = wy;
+        if (wz < worldBounds.min[2]) worldBounds.min[2] = wz;
+        if (wz > worldBounds.max[2]) worldBounds.max[2] = wz;
+      };
+      // quirk: the corners alone prove that no point leaves the numbers, but turned they give a box that is too big.
+      if (selection.skipWorldBounds) {
+        const { min, max } = mesh.local_static_bounds;
+        for (const x of [min[0], max[0]])
+          for (const y of [min[1], max[1]]) for (const z of [min[2], max[2]]) grow(x, y, z);
       }
+      for (const { points, count } of selection.skipWorldBounds ? [] : mesh.geometry)
+        for (let i = 0, at = 0; i < count; i++, at += points.step)
+          grow(points.list[at], points.list[at + 1], points.list[at + 2]);
     }
     for (const child of n.children ?? []) collect(child);
   }
@@ -685,8 +697,12 @@ export function inspectGlb(bytes, selection = {}) {
       primitives: primitiveCount,
       draws,
       collision_nodes: collisionNodes,
-      static_world_bounds: unknownBounds ? null : worldBounds,
-      bounds_status: unknownBounds ? "unknown_deformed_or_animated" : "static",
+      static_world_bounds: unknownBounds || selection.skipWorldBounds ? null : worldBounds,
+      bounds_status: selection.skipWorldBounds
+        ? "skipped_world_bounds"
+        : unknownBounds
+          ? "unknown_deformed_or_animated"
+          : "static",
     },
   };
 }

@@ -30,6 +30,7 @@ func _run() -> void:
 	for def in ClassDef.all():
 		await _person(String(def.id))
 	_nobody_in_step()
+	await _comes_back()
 	await _attention()
 	quit(_t.verdict())
 
@@ -79,6 +80,37 @@ func _person(id: String) -> void:
 				thing.global_position.distance_to(_at(skeleton, "hand.R")))
 			_t.check("%s, %s: a hand is on what they hold" % [id, move], near <= REACH, "%.2f" % near)
 	fit[0].queue_free()
+
+
+# An ear goes again in every round, and what comes out of a hand grows there: nothing stands there from one picture to the next.
+func _comes_back() -> void:
+	var fit: Array = await _fit("tally")
+	var pod: Node3D = fit[0]
+	var skeleton: Skeleton3D = fit[1]
+	var sitter: Sit = fit[2]
+	var ear := skeleton.find_bone("ear.L")
+	for turn in 2:
+		sitter.clock = Sit.FLICK_AT + Sit.FLICK_S * 0.5 + Sit.CYCLE * turn
+		_posed(skeleton, sitter)
+		var bent := skeleton.get_bone_pose_rotation(ear).angle_to(skeleton.get_bone_rest(ear).basis.get_rotation_quaternion())
+		_say("the ear flicks in round %d" % (turn + 1), bent > 0.3, "%.2f" % bent)
+	var washer := skeleton.find_child("Held_washer", false, false) as Node3D
+	var last := 0.0
+	var most := 0.0
+	var largest := 0.0
+	for picture in 180:
+		sitter.clock = Sit.FIRST_MOVE + picture / 60.0
+		_posed(skeleton, sitter)
+		var size := washer.scale.x if washer.visible else 0.0
+		most = maxf(most, absf(size - last))
+		largest = maxf(largest, size)
+		last = size
+	_say("the washer does not pop into the hand", largest > 0.99 and most < 0.1, "%.2f in one picture, %.2f whole" % [most, largest])
+	pod.queue_free()
+
+
+func _say(label: String, ok: bool, detail: String) -> void:
+	var _passed := _t.check(label, ok, detail)
 
 
 func _nobody_in_step() -> void:

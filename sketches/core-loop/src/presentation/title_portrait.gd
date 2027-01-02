@@ -215,12 +215,11 @@ func _process_modification() -> void:
 	if not printed:
 		_tip(rig, head, Quaternion(Vector3.UP, -0.16 * _turn) * Quaternion(Vector3.BACK, _cant) * Quaternion(Vector3.RIGHT, 0.08 - _turn * 0.1))
 		rig.set_bone_pose_scale(head, Vector3.ONE * 1.09)
+		_flick_ears(rig, ["ear.L", "ear.R", "crest"])
 		return
 	_tip(rig, neck, Quaternion(Vector3.RIGHT, -0.34))
 	_tip(rig, head, Quaternion(Vector3.UP, -0.12 - _turn * 0.065) * Quaternion(Vector3.BACK, _cant) * Quaternion(Vector3.RIGHT, 0.45 - _turn * 0.05))
-	var ear := rig.find_bone("ear.L")
-	if ear >= 0:
-		_tip(rig, ear, Quaternion(Vector3.BACK, 0.14 * (1.0 - smoothstep(0.0, 0.21, minf(absf(_clock - 0.86), absf(_clock - 2.66))))))
+	_flick_ears(rig, ["ear.L"])
 	rig.set_bone_pose_scale(head, Vector3.ONE * 1.13)
 	if _ink != null:
 		var skull := rig.get_bone_global_pose(head)
@@ -229,6 +228,15 @@ func _process_modification() -> void:
 		if _ink.next_pass != null:
 			(_ink.next_pass as ShaderMaterial).set_shader_parameter("to_head", to_head)
 		_ink.set_shader_parameter("bridge", skull * Vector3(0.0, 0.08, 0.0))
+
+
+# They give way when the head has turned, and again when it is back.
+func _flick_ears(rig: Skeleton3D, bones: Array[String]) -> void:
+	var give := 0.14 * (1.0 - smoothstep(0.0, 0.21, minf(absf(_clock - 0.86), absf(_clock - 2.66))))
+	for bone in bones:
+		var ear := rig.find_bone(bone)
+		if ear >= 0:
+			_tip(rig, ear, Quaternion(Vector3.BACK, give))
 
 
 func _tip(rig: Skeleton3D, bone: int, turn: Quaternion) -> void:

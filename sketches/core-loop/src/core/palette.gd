@@ -478,6 +478,9 @@ static var _grime: ImageTexture
 
 const GRAIN_METRES := 0.5
 const GRIME_METRES := 3.5
+const COAT_TINT := preload("res://assets/textures/wear/coat_tint.png")
+const COAT_RELIEF := preload("res://assets/textures/wear/coat_relief.png")
+const COAT_METRES := 1.7
 
 static func surface_grain(mat: StandardMaterial3D) -> void:
 	if _grain_normal == null:
@@ -510,6 +513,9 @@ static func surface_grain(mat: StandardMaterial3D) -> void:
 				grime.set_pixel(x, y, Color.from_hsv(0.0, 0.0, lerpf(0.8, 1.0, smoothstep(0.25, 0.7, v))))
 		grime.generate_mipmaps()
 		_grime = ImageTexture.create_from_image(grime)
+	# The coat of a machine lies in its own size and would smear under this one.
+	if mat.albedo_texture == COAT_TINT:
+		mat.albedo_texture = null
 	mat.normal_enabled = true
 	mat.normal_texture = _grain_normal
 	mat.normal_scale = 0.6
@@ -525,6 +531,27 @@ static func surface_grain(mat: StandardMaterial3D) -> void:
 	mat.uv2_triplanar = true
 	mat.uv2_world_triplanar = true
 	mat.uv2_scale = Vector3.ONE / GRIME_METRES
+
+
+# The same for what moves: old paint with its chips, its rain and its own shine, from two small tiles that all machines
+# share (tools/wear_maps.py). It lies on the model and not in the world, or it would slide over a machine that rolls.
+# The colour goes where a picture would go, because the baked shade of a model takes the detail layer. One read fewer
+# than surface_grain. It only ever darkens, and little, so a warning or a hit stands out from it at least as before.
+static func machine_grain(mat: StandardMaterial3D, metres := COAT_METRES) -> void:
+	mat.albedo_texture = COAT_TINT
+	mat.normal_enabled = true
+	mat.normal_texture = COAT_RELIEF
+	mat.normal_scale = 1.0
+	mat.roughness_texture = COAT_RELIEF
+	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = false
+	mat.uv1_scale = Vector3.ONE / metres
+	mat.detail_enabled = false
+	mat.detail_albedo = null
+	mat.uv2_triplanar = false
+	mat.uv2_world_triplanar = false
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
 static func smooth(mat: StandardMaterial3D) -> void:

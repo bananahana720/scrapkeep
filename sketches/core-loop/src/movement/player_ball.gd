@@ -1317,6 +1317,11 @@ func _swallow_for_set_piece() -> void:
 	intent.ultimate_pressed = ultimate_pressed
 
 
+## The gun does not hear this tick's fire button: the press did something else.
+func hold_fire() -> void:
+	_clear_fire()
+
+
 func _clear_fire() -> void:
 	intent.fire_pressed = false
 	intent.fire_held = false
@@ -1590,14 +1595,6 @@ var _harpoon_landing := false
 
 func line_stands() -> bool:
 	return kit.hooked
-
-
-# How hot the line has run, 0 cold to 1 parting. Whoever holds the other end says so on every tick the ball hangs there.
-var line_heat := 0.0
-
-
-func set_line_heat(heat: float) -> void:
-	line_heat = clampf(heat, 0.0, 1.0)
 
 
 func harpoon_landing() -> bool:

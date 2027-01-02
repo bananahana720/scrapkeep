@@ -4327,7 +4327,7 @@
     "verts": 92000,
     "draws": 1
    },
-   "exception_why": "All of Camp's ground in one draw; the ball rolls on a height map of its own (assets/park/camp/solid.bin)."
+   "exception_why": "All of Camp's ground in one draw; the ball rolls on a height map of its own (assets/park/camp/solid.bin). It keeps more than the 30,000 triangles of other models and has no lower steps: the camera always stands on it, so one step for all of it would coarsen the ground at its feet."
   },
   {
    "id": "camp_lamp_post",
@@ -57680,7 +57680,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 1 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_1.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 1 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_1.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -57691,7 +57691,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 2 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_2.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 2 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_2.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -57702,7 +57702,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 3 of a crew of four, with the shovel. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_3.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 3 of a crew of four, with the shovel. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_3.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -57713,7 +57713,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 4 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_4.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 4 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_4.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -61061,7 +61061,7 @@
    "path": "res://assets/models/world_one/enemy_splitter_piece.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/splitter.gd:piece_parts",
+   "loader": "src/combat/splitter_pod.gd:BODY",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_splitter_piece.py",
     "build_spec": "sketches/core-loop/design-v3/ENEMY-PRIORITY.md section 4a (PR #23) for the spec; bodies in PR #24"
@@ -68237,11 +68237,11 @@
     "note": "Open shed of 14 x 4.2 m with clothes on chains and boots on a bench. Whole as one mesh, and again in the parts it comes apart into."
    },
    "exception": {
-    "tris": 165000,
-    "verts": 145000,
+    "tris": 120000,
+    "verts": 106000,
     "draws": 300
    },
-   "exception_why": "Holds the shed twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 57,000 triangles, ten sets of clothes and five hooks."
+   "exception_why": "Holds the shed twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 38,000 triangles, ten sets of clothes and five hooks. That is more than the 30,000 of other models: 20,500 are the fifteen tied chains, and links with fewer corners or an open side look broken from the floor."
   },
   {
    "id": "pit_deck_prop",
@@ -73086,6 +73086,30 @@
    }
   },
   {
+   "id": "coat_relief.png",
+   "path": "res://assets/textures/wear/coat_relief.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/palette.gd",
+   "provenance": {
+    "recipe": "tools/wear_maps.py",
+    "source": "authored procedural",
+    "note": "Old paint: red and green its slope as a normal map, blue its roughness. Tiles at any size."
+   }
+  },
+  {
+   "id": "coat_tint.png",
+   "path": "res://assets/textures/wear/coat_tint.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/palette.gd",
+   "provenance": {
+    "recipe": "tools/wear_maps.py",
+    "source": "authored procedural",
+    "note": "What old paint is multiplied by: stains, rain, chips down to rust. Tiles at any size."
+   }
+  },
+  {
    "id": "wear_fields.png",
    "path": "res://assets/textures/wear/wear_fields.png",
    "class": "texture",
@@ -75033,6 +75057,8 @@
   "coal_bucket_c",
   "coal_bucket_m",
   "coal_bucket_n",
+  "coat_relief.png",
+  "coat_tint.png",
   "combat_floor_apron_detail.png",
   "companion_skin_till_bell",
   "compressor_cart_a_lod1_tripo",

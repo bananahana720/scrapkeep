@@ -324,10 +324,6 @@ func active_overrides() -> Array:
 	return raw if raw is Array else []
 
 
-func has_override(code_id: String) -> bool:
-	return code_id in active_overrides()
-
-
 func override_on(effect_key: String) -> bool:
 	var active := active_overrides()
 	if active.is_empty():

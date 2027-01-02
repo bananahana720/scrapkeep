@@ -166,7 +166,7 @@ func _build_tool() -> void:
 			_base_color = Color.WHITE
 			_material.albedo_color = _base_color
 			_material.vertex_color_use_as_albedo = true
-			Palette.surface_grain(_material)
+			Palette.machine_grain(_material)
 			_crew.set_surface_override_material(part.flash, _material)
 			_visual_parent().add_child(_crew)
 			return

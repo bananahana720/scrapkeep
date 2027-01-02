@@ -22,7 +22,6 @@ const FADE_RANGE := {
 	"warden": Vector2(FADE_FROM, FADE_TO),
 	"boss": Vector2(115.0, 185.0),
 }
-const BOSS_KINDS := ["boss", "brindle", "waking", "mind"]
 const SKIP_NAMES := ["glass", "lens", "glow", "canopy", "window", "visor", "lamp", "screen", "flame", "class_accent", "kest_fuse",
 	"ancient_light", "hazard", "weak_point", "puff", "dust", "smoke", "plume", "trail", "vfx", "jet", "spark", "mote", "dunk"]
 const SKIP_NODES := ["Cockpit", "Control"]
@@ -183,17 +182,6 @@ static func reset_for_tests() -> void:
 	_inks.clear()
 	_lifts.clear()
 	_stripped.clear()
-
-
-static func role_for(kind: String) -> String:
-	var low := kind.to_lower()
-	if low in BOSS_KINDS:
-		return "boss"
-	if low in ["warden", "miniboss"]:
-		return "warden"
-	if low == "pilot":
-		return "pilot"
-	return "enemy"
 
 
 static func fade_range(role: String) -> Vector2:

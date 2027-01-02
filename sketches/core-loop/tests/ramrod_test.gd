@@ -80,6 +80,11 @@ func _slug() -> void:
 	var before: Vector3 = _game.player.state.velocity
 	_it.fire()
 	_t.eq("slug: the ball feels nothing of it", _game.player.state.velocity, before)
+	# The camera looks past the ball along the shot, so a streak out of the ball's middle hides behind the ball.
+	var mouth: Vector3 = _it.streak_start()
+	var eye: Vector3 = _game.ctx.aim_origin()
+	var beside := mouth.distance_to(Geometry3D.get_closest_point_to_segment_uncapped(mouth, eye, _game.player.ball_position()))
+	_t.check("slug: its streak begins beside the ball, in sight", beside > 1.0, "%.2f m" % beside)
 	var hit := _hurt(row)
 	_t.eq("slug: fired at once it goes through three", hit.size(), int(_it.p("through")) + 1)
 	var strong: float = hit.values().max() if not hit.is_empty() else 0.0

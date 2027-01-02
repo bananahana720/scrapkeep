@@ -14,6 +14,7 @@ const Camps := preload("res://src/world/enemy_camp_bodies.gd")
 const Pieces := preload("res://src/world/destructibles.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
+const ExceptionHold := preload("res://src/movement/exception_hold.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -36,7 +37,7 @@ const NEVER_REARS := ["mag_trapper"]
 # The Wardens that wear a body, each with the heights from his middle at which a ball meets him. One that is part of its
 # place, at the Dam and in the Flume, has neither body nor solid without that place.
 const WARDENS := [
-	{"family": "mind", "stage": 5, "mounting": "under_island", "heights": [-5.0, -1.0, 2.0]},
+	{"family": "mind", "stage": 5, "mounting": "under_island", "heights": [-7.5, -5.0, -1.0, 2.0]},
 	{"family": "mind", "stage": 6, "mounting": "spires", "heights": [-1.0, 3.0, 6.0]},
 	{"family": "swarm", "stage": 3, "mounting": "headframe", "heights": [-0.5, 2.0, 5.0]},
 	{"family": "swarm", "stage": 4, "mounting": "sinkhole", "heights": [-0.5, 2.0, 5.0]},
@@ -140,7 +141,59 @@ func _warden(row: Dictionary) -> void:
 	if t.check("warden %s wears a body with its solid" % row.mounting, warden.has_node("HeroWarden") and warden.get_shape_owners().size() > 1):
 		for height: float in row.heights:
 			await _measure("warden %s at %.1f m" % [row.mounting, height], warden, 0.0, warden.global_position + Vector3.UP * height)
+		if row.family == "swarm":
+			_drones_fly_off(row.mounting, warden)
+		await _set_down_beside(row.mounting, warden)
 	warden.free()
+
+
+# A drone that leaves the hull takes no solid along, and gets it back where it sits down.
+func _drones_fly_off(mounting: String, warden: Warden) -> void:
+	var skeletons: Array = warden.get_node("HeroWarden").find_children("*", "Skeleton3D", true, false)
+	var flock: Skeleton3D = skeletons.filter(func(s: Skeleton3D) -> bool: return s.find_bone("Drone0") >= 0)[0]
+	var bone := flock.find_bone("Drone0")
+	var sat := flock.get_bone_pose_position(bone)
+	var away := sat * Vector3(1.6, 1.0, 1.6)
+	var player: PlayerBall = game.player
+	var stood := player.ball_position()
+	var seat := (flock.global_transform * flock.get_bone_global_pose(bone)).origin
+	warden.wear_solid(skeletons.filter(func(s: Skeleton3D) -> bool: return s != flock)[0])
+	var off := []
+	# Where the drone is, and whether the ball lies in its seat.
+	for row: Array in [[sat, false], [away, false], [sat, false], [away, true], [sat, true], [sat, false]]:
+		flock.set_bone_pose_position(bone, row[0])
+		player.reset_to(seat + (seat - warden.global_position).slide(Vector3.UP).normalized() * 0.7 if row[1] else stood)
+		# Long enough for a Warden far from the ball too.
+		warden._physics_process(0.1)
+		off.append(Array(warden.get_shape_owners()).filter(func(id: int) -> bool: return warden.is_shape_owner_disabled(id)).size())
+	player.reset_to(stood)
+	# The plain drum is always off under a picture.
+	var _ok := t.check("warden %s: a drone is solid only on the hull" % mounting, off.slice(0, 3) == [1, 2, 1], str(off))
+	_ok = t.check("warden %s: a drone that sits down waits for the ball" % mounting, off.slice(3) == [2, 2, 1], str(off))
+
+
+# A ball that is still inside him when its time is up is put down clear of all of him.
+func _set_down_beside(mounting: String, warden: Warden) -> void:
+	var player: PlayerBall = game.player
+	var hold: ExceptionHold = player.exceptions
+	var ball: Node3D = player.body()
+	var stood := ball.global_position
+	var inside := []
+	for k in 16:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16.0)
+		ball.global_position = warden.global_position + out + Vector3.UP * 3.0
+		hold.hold(warden)
+		hold.release(warden)
+		hold.step(ExceptionHold.FALLBACK)
+		await physics_frame
+		query.transform = Transform3D(Basis.IDENTITY, ball.global_position)
+		query.motion = Vector3.ZERO
+		query.collision_mask = SOLID
+		if not root.world_3d.direct_space_state.intersect_shape(query).is_empty():
+			inside.append(k)
+	# The next Warden turns to the ball, so it goes back to where it was.
+	player.reset_to(stood)
+	var _ok := t.check("warden %s: a ball set down beside him is clear of him" % mounting, inside.is_empty(), str(inside))
 
 
 # A full-size ball can pass under a raised tool even when the entire
