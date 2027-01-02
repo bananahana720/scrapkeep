@@ -164,7 +164,7 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 					if at.distance_to(near) < width * 0.5:
 						on_road.append([prop["vignette"], prop["kind"], road["id"]])
 						break
-		_t.eq("%s: no vignette prop stands on a worn road" % id, on_road, [])
+		var _off_roads: bool = _t.eq("%s: no vignette prop stands on a worn road" % id, on_road, [])
 	var max_float := 0.0
 	for inst: Dictionary in list:
 		max_float = maxf(max_float, inst["float_m"])
