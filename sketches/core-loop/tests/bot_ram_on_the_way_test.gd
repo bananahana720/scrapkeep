@@ -351,6 +351,8 @@ func _robot(from: Vector3, band := "newcomer", policy := "skipper") -> Pilot:
 
 
 func _seat(pilot: Pilot, from: Vector3) -> void:
+	# start() would tell it the stage, but it would begin a new run as well.
+	pilot._stage = _game.flow.stage()
 	_player.source = pilot.source
 	_player.reset_to(from)
 	_game.camera.yaw = atan2(-_way.x, -_way.z)
