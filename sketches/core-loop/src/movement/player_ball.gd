@@ -869,7 +869,12 @@ func _leap_lands(body: Node3D) -> void:
 
 # A machine in the claw is no obstacle for the ball that carries it.
 func hold_ahead(body: PhysicsBody3D) -> void:
-	var _taken_over: bool = _rolled_past.erase(body.get_instance_id())
+	var id := body.get_instance_id()
+	var _taken_over: bool = _rolled_past.erase(id)
+	# The ram that brought it here is over, or its end would make it solid beside the ball.
+	if _crush_left.erase(id):
+		_crushing.erase(id)
+		_rammed_left[id] = CRUSH_PASS
 	exceptions.hold(body)
 
 
