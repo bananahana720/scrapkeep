@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ClassDef := preload("res://src/core/class_def.gd")
+
 # How far the hook chain counts in the first world, in the second, and so on. The last is behind the last door.
 # The same for every pilot, whether or not they have a turn there.
 const CHAIN_CAPS := [6, 9, 12, 16, 24]
@@ -162,8 +164,22 @@ const ROWS := {
 	],
 }
 
+# The same turn for the rogue (the dial tarn.rogue): one side gives back the clamp, which that kit starts without.
+const OTHER_ROWS := {"tarn_rogue": [
+	{"after_world": 1, "pair": [
+		{"id": "turn_t_carry", "name": "Keep Hold", "effect": "Your claw clamps a machine. Fire throws it.",
+			"key": "special", "icon": "ab_tarn_special", "tags": ["close", "burst"],
+			"press": ["cl_bay_2", "fire"], "rig": "jaw", "swap": {"special": "clamp"}, "knob": {"clamp_carry": true}, "dead": []},
+		{"id": "turn_t_leap", "name": "Claw to Claw", "effect": "Claw onto a machine, then onto the next.",
+			"key": "movement", "icon": "ab_tarn_move", "tags": ["close", "mobility"],
+			"press": ["boost"], "rig": "grapnel", "knob": {"claw_leap": true}, "dead": ["t_stalker", "t_aftershock", "t_sweep_volley", "t_unbroken"]},
+	]},
+]}
+
 
 static func rows(class_id: String, table: Dictionary = ROWS) -> Array:
+	if is_same(table, ROWS):
+		return OTHER_ROWS.get(ClassDef.grows_by(class_id), table.get(class_id, []))
 	return table.get(class_id, [])
 
 

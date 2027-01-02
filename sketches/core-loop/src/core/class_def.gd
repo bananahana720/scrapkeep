@@ -36,8 +36,15 @@ const SABLE_SCREEN := Color("a8c8f0")
 @export var body_ready := false
 # The pilot's own way to throw a rammed machine, combat/machine_throw.gd. Empty: straight through the row.
 @export var throws := ""
+# The pilot's own move is on the hook's button, and the shared hook on the other one.
+@export var claw_on_hook := false
 @export var base_hp := 100.0
 @export var hp_growth := 10.0
+
+# What the dial "tarn.rogue" changes in Tarn's row below.
+const TARN_ROGUE := {"role": "Shy rogue",
+	"pitch": "In softly, one enormous blow, out again. Claw in, blow the crowd apart, and claw out to load the next one.",
+	"weapon_id": "blow_out", "movement_id": "claw_line", "special_id": "", "throws": "", "base_hp": 90.0, "hp_growth": 8.0}
 
 const UNLOCK_BYS := ["start", "rescue:rivet", "rescue:dig", "rescue:isles", "boss:brindle", "leaves:3", "boss:mind", "trail:patch"]
 const UNLOCK_LABEL_WORDS := 9
@@ -117,7 +124,7 @@ static func all() -> Array[Resource]:
 			"color": TARN_COLOR, "shape": "cross", "motif": "tarn", "sound": "clank",
 			"bible_home": "Tarn, articulated claw melee",
 			"unlock": {"by": "boss:brindle", "label": "Rout Brindle. Somebody signs on the day he falls."},
-			"synergy_hooks": PackedStringArray(["on_claw_pull", "on_clamp_catch", "on_rend_landing"])}),
+			"synergy_hooks": PackedStringArray(["on_claw_pull", "on_clamp_catch", "on_rend_landing"])}.merged(_as_rogue(), true)),
 		make({"id": "tally", "body_ready": true, "throws": "plants", "display_name": "Tally", "role": "Dispatch wire-tapper", "species": "pack rat",
 			"pitch": "Tap the pack onto a live copper circuit, pull them to a forged beacon, and discharge at speed. Roll to refill pressure; Q rides home and settles every clip.",
 			"weapon_id": "ledger_reader", "movement_id": "flywheel_surge", "special_id": "gather_plate", "smash_id": "stamp_slam",
@@ -148,6 +155,19 @@ static func all() -> Array[Resource]:
 			"synergy_hooks": PackedStringArray(["on_wire_skip", "on_splice", "on_ground_fault"])}),
 	]
 	return list
+
+
+static func tarn_is_rogue() -> bool:
+	return ChallengeDials.f("tarn.rogue") > 0.0
+
+
+# Which cards and turns a pilot grows by: its own id, or the name of another set for the same pilot.
+static func grows_by(pilot: String) -> String:
+	return "tarn_rogue" if pilot == "tarn" and tarn_is_rogue() else pilot
+
+
+static func _as_rogue() -> Dictionary:
+	return TARN_ROGUE.merged({"claw_on_hook": ChallengeDials.f("tarn.rogue") == 1.0}) if tarn_is_rogue() else {}
 
 
 static func by_id(wanted: String) -> Resource:

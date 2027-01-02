@@ -727,7 +727,7 @@ func _step_carry(held: Node3D, delta: float) -> void:
 # The ring marks the machine the claw would leap to, so a press is never a guess. The one it marks
 # keeps it inside a wider reach and cone, unless another is clearly the better one.
 func _step_leap() -> void:
-	if not ctx.player.tree.knob("claw_leap"):
+	if not ctx.player.kit.leaps():
 		return
 	var ball: Vector3 = ctx.player.ball_position()
 	var aim: Vector3 = combat.flat_aim()

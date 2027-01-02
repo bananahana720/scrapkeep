@@ -23,6 +23,9 @@ const WORLD_ONE_SIZE := 6
 const TREES := {"pylon_engineer": Sable.NODES, "runner_gunner": Rivet.NODES, "demolitions_caster": Kest.NODES,
 	"tarn": Tarn.NODES, "tally": Tally.NODES,
 	"remembered_cannon": Cannon.NODES, "line_splicer": Patch.NODES}
+# Cards for a pilot whose moves a dial has changed, by ClassDef.grows_by.
+const OTHER_TREES := {"tarn_rogue": Tarn}
+static var _other := {}
 const WORLD_ONE_TABLES := {"pylon_engineer": Sable, "runner_gunner": Rivet, "demolitions_caster": Kest, "tarn": Tarn,
 	"tally": Tally,
 	"remembered_cannon": Cannon, "line_splicer": Patch}
@@ -129,6 +132,7 @@ static var unknown_warned := {}
 
 static func reset_for_tests() -> void:
 	unknown_warned.clear()
+	_other.clear()
 
 
 static func depth_cap(world_index: int) -> int:
@@ -136,6 +140,11 @@ static func depth_cap(world_index: int) -> int:
 
 
 static func nodes(for_class: String, world_one := false) -> Array:
+	var by := ClassDef.grows_by(for_class)
+	if OTHER_TREES.has(by):
+		if not _other.has(by):
+			_other[by] = [OTHER_TREES[by].as_rogue(OTHER_TREES[by].NODES), OTHER_TREES[by].as_rogue(OTHER_TREES[by].NODES_WORLD_ONE)]
+		return _other[by][1 if world_one else 0]
 	if world_one and WORLD_ONE_TABLES.has(for_class):
 		return WORLD_ONE_TABLES[for_class].NODES_WORLD_ONE
 	if not TREES.has(for_class):
