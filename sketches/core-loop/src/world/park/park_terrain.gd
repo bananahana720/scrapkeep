@@ -20,6 +20,7 @@ const PylonBite := preload("res://src/world/pylon_bite.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
+const RockCover := preload("res://src/world/park/rock_cover.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const DrawnSquares := preload("res://src/world/park/drawn_squares.gd")
@@ -171,6 +172,7 @@ class BuildState extends RefCounted:
 	var under := PackedFloat32Array()
 	# A DrawnSquares.
 	var drawn_squares: RefCounted
+	var cover := {}  # see rock_cover.gd
 	var hole_cells := PackedInt32Array()
 	var apron := PackedFloat32Array()
 	var apron_rows := PackedInt32Array()
@@ -845,6 +847,11 @@ func _adopt_load(state: BuildState) -> void:
 	# Without the drawn ground there is nothing to cut them out of.
 	if state.drawn_squares != null and terrain3d != null:
 		_draw_squares(state.drawn_squares)
+	if not state.cover.is_empty():
+		var cover := RockCover.new()
+		cover.hang(state.cover)
+		add_child(cover)
+		state.cover = {}
 	holes = state.holes
 	under = state.under
 	bite_masked = state.bite_masked
@@ -1083,6 +1090,9 @@ static func _load_state(state: BuildState) -> void:
 			k = state.holes.find(1, k + 1)
 		if state.draw_regions:
 			state.drawn_squares = DrawnSquares.of(state.heights, state.holes, covered_points(state.map_id))
+			if is_instance_valid(state.map) and state.map.has_method("sky_below"):
+				var park: Dictionary = state.map.get("park")
+				state.cover = RockCover.shape(state.heights, state.holes, park.get("sunk_rows", []), state.map.call("sky_below"))
 		else:
 			var surface := FileAccess.get_file_as_bytes(dir + "/surface.bin")
 			if surface.size() == CELLS * CELLS:
