@@ -108,10 +108,11 @@ func _run() -> void:
 		var fins := _box(part["Mk2Fins"])
 		t.check("Mk II fins sweep out past both bumpers", fins.position.x < -0.7 and fins.end.x > 0.7 and fins.end.z > 0.4, str(fins))
 		var shell := (load("res://assets/models/companion/spil9_shell.glb") as PackedScene).instantiate()
+		var fin: MeshInstance3D = part["Mk2Fins"]
 		var root_x := INF
-		for v: Vector3 in ((part["Mk2Fins"] as MeshInstance3D).mesh as Mesh).get_faces():
+		for v: Vector3 in fin.mesh.get_faces():
 			root_x = minf(root_x, absf(v.x))
-		t.check("Mk II fins grow out of the shell's sides", root_x < _half_width(shell) - 0.03, "%.3f against %.3f" % [root_x, _half_width(shell)])
+		var _seated: bool = t.check("Mk II fins grow out of the shell's sides", root_x < _half_width(shell) - 0.03, "%.3f against %.3f" % [root_x, _half_width(shell)])
 		shell.free()
 		var exhaust := _box(part["Mk4Exhaust"])
 		t.check("Mk IV exhaust sits behind the hull", exhaust.position.z > 0.3 and exhaust.end.z > hull.end.z, str(exhaust))
