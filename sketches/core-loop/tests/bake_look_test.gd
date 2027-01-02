@@ -175,6 +175,11 @@ func _worn_paint() -> void:
 		and not plain.uv1_world_triplanar and plain.uv1_scale.is_equal_approx(Vector3.ONE / 1.4))
 	var _ok6 := t.check("a warning mark never does", lit.albedo_texture != Palette.COAT_TINT and lit.normal_texture != Palette.COAT_RELIEF)
 
+	var recoated := Palette.solid(Color.WHITE)
+	Palette.machine_grain(recoated)
+	Palette.surface_grain(recoated)
+	var _bare := t.check("a machine that goes back to the plain grain keeps no piece of the coat", recoated.albedo_texture == null)
+
 	# The paint only darkens, so a dark tile would dull every warning on a machine.
 	var tile := Palette.COAT_TINT.get_image()
 	if tile.is_compressed():

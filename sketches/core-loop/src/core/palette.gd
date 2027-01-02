@@ -513,6 +513,9 @@ static func surface_grain(mat: StandardMaterial3D) -> void:
 				grime.set_pixel(x, y, Color.from_hsv(0.0, 0.0, lerpf(0.8, 1.0, smoothstep(0.25, 0.7, v))))
 		grime.generate_mipmaps()
 		_grime = ImageTexture.create_from_image(grime)
+	# The coat of a machine lies in its own size and would smear under this one.
+	if mat.albedo_texture == COAT_TINT:
+		mat.albedo_texture = null
 	mat.normal_enabled = true
 	mat.normal_texture = _grain_normal
 	mat.normal_scale = 0.6
