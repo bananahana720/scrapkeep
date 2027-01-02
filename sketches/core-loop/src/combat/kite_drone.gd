@@ -605,12 +605,12 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		var height := maxf(ground + 2.0, ball_y + HOVER) if ride_y == INF else ride_y
 		# It flies above the ball and the ball hangs from it, so each would lift the other without end. One lift, and the
 		# next only after the ball has landed.
-		var hangs := _ball_hangs()
-		if hangs:
+		var hanging := _ball_hangs()
+		if hanging:
 			_bitten_y = minf(_bitten_y, global_position.y)
 			height = maxf(ground + 2.0, minf(height, _bitten_y + CARRY_UP))
 		var ascent := clampf((height - global_position.y) * CLIMB, -attack_range / DIVE, attack_range / DIVE)
-		if hangs:
+		if hanging:
 			ascent = maxf(ascent, -CARRY_SINK)
 		velocity = Vector3(horizontal.x, ascent, horizontal.z)
 		if _knock.y > 0.0:
