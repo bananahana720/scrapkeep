@@ -11,10 +11,12 @@ inside  which open pull requests are inside the batch PR_NUMBER as they stand no
 const BATCH_NAME = "^claude/(join-)?batch-";
 const BATCH = new RegExp(BATCH_NAME);
 const REPO = "repos/{owner}/{repo}";
-// quirk: GitHub gives this account 20 machines. A batch takes 13 at once, and the rest go to short checks.
+// quirk: GitHub gives this account 20 machines. A batch takes up to 18 at once, and the rest go to short checks.
 export const PLACES_BESIDE_A_BATCH = 6;
 export const PLACES_ALONE = 14;
 const GAMES = 8;
+// quirk: max-parallel of the long tests in ci.yml.
+const LONG = 6;
 const NODE = 2;
 
 const isBatch = (ref) => BATCH.test(ref ?? "");
@@ -31,7 +33,13 @@ export function placesFor({ first, number, runId, batchRuns }) {
     return first ? `run-${runId}-${at}` : `single-${at % count}`;
   };
   const many = (length) => Array.from({ length }, take);
-  return { games: many(GAMES), ready: take(), node: many(NODE), models: take() };
+  return {
+    games: many(GAMES),
+    ready: take(),
+    node: many(NODE),
+    models: take(),
+    long: many(LONG),
+  };
 }
 
 const isInside = async (sha, head) =>
