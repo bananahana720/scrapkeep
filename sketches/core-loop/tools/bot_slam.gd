@@ -1,7 +1,8 @@
 extends RefCounted
 # The bot's slam on ordinary machines. Where two stand close together it jumps in among them and slams as soon as it is
 # high enough. One is enough for a ball that is in the air anyway, and for a gun that runs on pressure and has none, because
-# a slam can fill it. Near a Warden and in a boss fight the bot has other hands.
+# a slam can fill it. In a boss fight, near a Warden, and wherever another hand of the bot has a use for the air, it stands
+# down.
 
 const AbilityState := preload("res://src/core/ability_state.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
@@ -25,11 +26,11 @@ var _jumped_s := INF
 
 
 # The driver owns this hand and is only lent to it: kept here, the two would hold each other for ever.
-func step(driver: BotDriver, fight: Node3D, delta: float) -> void:
+func step(driver: BotDriver, delta: float) -> void:
 	_wait -= delta
 	_jumped_s += delta
 	var player: PlayerBall = driver.game.player
-	if driver.fights_boss() or _at_warden(driver, fight) or player.kit.hooked or player.kit.mounted or player.frozen() or player.in_set_piece() \
+	if driver.fights_boss() or driver.air_is_taken() or _at_warden(driver) or player.kit.hooked or player.kit.mounted or player.frozen() or player.in_set_piece() \
 			or player.kit.slamming or player.abilities.casting != AbilityState.UNSTARTED:
 		return
 	var for_this := _jumped_s < RETRY_S
@@ -45,8 +46,6 @@ func step(driver: BotDriver, fight: Node3D, delta: float) -> void:
 	var up := ball.y - driver.ground_under(ball).y
 	if up < LEAST_UP_M or _crowd_at(driver, ball + player.planar_velocity() * SLAM_LEAD_S) < 1:
 		return
-	driver.source.press["jump_pressed"] = false
-	driver.source.hold["jump_held"] = false
 	driver.source.hold["brake_held"] = true
 	_jumped_s = INF
 	_wait = EVERY_S
@@ -73,7 +72,8 @@ func _crowd_at(driver: BotDriver, at: Vector3) -> int:
 	return near
 
 
-func _at_warden(driver: BotDriver, fight: Node3D) -> bool:
+# Whatever the bot drives at just then: on its way past a Warden's own machines it names no target.
+func _at_warden(driver: BotDriver) -> bool:
 	var player: PlayerBall = driver.game.player
-	return is_instance_valid(fight) and fight == driver.game.flow.warden \
-		and fight.global_position.distance_to(player.ball_position()) < WARDEN_M
+	var warden: Node3D = driver.game.flow.warden if is_instance_valid(driver.game.flow.warden) else null
+	return warden != null and warden.global_position.distance_to(player.ball_position()) < WARDEN_M

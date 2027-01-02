@@ -5086,7 +5086,7 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 	if slam_hand_enabled and policy == "skipper" and _kit("slam"):
 		if slam_hand == null:
 			slam_hand = BotSlam.new()
-		slam_hand.step(self, fight, delta)
+		slam_hand.step(self, delta)
 	if boss_weak_active and player.kit.on("blink") and not _blink_safe_in_boss(steer, [], fight):
 		source.press.erase("shift_pressed")
 		source.press.erase("movement_pressed")
@@ -6299,6 +6299,17 @@ func graph_path(from: Vector3, to: Vector3) -> Array[Vector3]:
 
 func fights_boss() -> bool:
 	return _in_boss()
+
+
+# Another hand flies this tick or has a flight under way: a jump or a brake it just chose, a climb, a way back up, a gate,
+# or a Warden's fight that is a course of its own, however far away he is. On the way to him it is still an ordinary ride.
+func air_is_taken() -> bool:
+	if source.press.get("jump_pressed", false) or source.hold.get("jump_held", false) or source.hold.get("brake_held", false):
+		return true
+	if _fight_phase == "recover" or not _fight_climb.is_empty() or _ignore_walls or not _offers.is_empty():
+		return true
+	var warden: Node3D = game.flow.warden if is_instance_valid(game.flow.warden) else null
+	return warden != null and _note.get("warden_engaged_s") != null and not warden_broken() and warden.get("mount_driver") != null
 
 
 func ground_under(at: Vector3) -> Vector3:
