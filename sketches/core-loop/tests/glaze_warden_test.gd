@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-skates -> [a foot that stands does not slide]
 # PLANT --plant-snaps -> [no joint jumps]
 # PLANT --plant-no-out -> [every mark can be left in time]
+# PLANT --plant-wheel-hurts-outside -> [past the ends of its lane the wheel throws and does not hurt]
 
 # The glazed Warden of the open yard (combat/warden_glaze.gd, glaze_phrase.gd): the same phrase for the same plates left, a
 # second's warning and a way out for every blow, and only the other heat takes a plate. Then two robots fight it on the same
@@ -97,13 +98,26 @@ class Ball extends Node3D:
 		state.velocity = v
 
 
+# A wheel that does not ask its mark.
+class Loose extends Glaze:
+	func _blow(w: Warden, id: String, once: int) -> void:
+		if id != "roll" and id != "cross":
+			super(w, id, once)
+			return
+		if _hurt == once:
+			return
+		_hurt = once
+		struck[id] += 1
+		var _landed: bool = w.deal_big_hit(Vector3.ZERO)
+
+
 # One yard with everything in it.
 class Yard:
 	var world := Node3D.new()
 	var ball := Ball.new()
 	var works := Works.new()
 	var warden := Warden.new()
-	var fight := Glaze.new()
+	var fight: Glaze = Loose.new() if T.plant_active("--plant-wheel-hurts-outside") else Glaze.new()
 	var hurts := 0
 	var states: Array[StringName] = []
 
@@ -159,6 +173,7 @@ func _run() -> void:
 	_choke()
 	_quiet()
 	_signs()
+	_wheel()
 	_overlap()
 	_body()
 	_robots()
@@ -360,6 +375,65 @@ func _signs() -> void:
 	var next: Dictionary = yard.fight.coming_blow()
 	var _next := _t.check("its next blow says where it comes from and how near it is", next.has("at") and next.share > 0.3 and next.share < 0.95, str(next))
 	yard.free_all()
+
+
+# The wheel reaches past both ends of a lane. A ball rests along each roll: in the lane, just past its ends, and in the lane
+# while its mark is not on.
+func _wheel() -> void:
+	var outside: Array[String] = []
+	var inside: Array[String] = []
+	var early: Array[String] = []
+	for id: String in ["roll", "cross"]:
+		var plates := 4 if id == "roll" else 2
+		for past: float in [-2.5, 2.5]:
+			var end := _run_at(id, plates, past, true)
+			if end != Vector2i(1, 0):
+				outside.append("%s %+.1f: %s" % [id, past, end])
+		var in_it := _run_at(id, plates, 0.0, true)
+		if in_it != Vector2i(1, 1):
+			inside.append("%s: %s" % [id, in_it])
+		var unlit := _run_at(id, plates, 0.0, false)
+		if unlit != Vector2i(1, 0):
+			early.append("%s: %s" % [id, unlit])
+	var _past := _t.check("past the ends of its lane the wheel throws and does not hurt", outside.is_empty(), "(thrown, hurts) %s" % ", ".join(outside))
+	var _in := _t.check("in its lane it throws and hurts once", inside.is_empty(), "(thrown, hurts) %s" % ", ".join(inside))
+	var _early := _t.check("while its mark is not on it only throws", early.is_empty(), "(thrown, hurts) %s" % ", ".join(early))
+
+
+# Whether the wheel threw a ball that rested there (1 or 0), and how often it hurt. `past` is in metres behind the start when
+# under 0, beyond the end when over, and half way along when 0.
+func _run_at(id: String, plates: int, past: float, lit: bool) -> Vector2i:
+	var yard := Yard.new(root)
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	yard.ball.at = MIDDLE + Vector3(40, 1, 0)
+	yard.step(delta)
+	yard.fight.phrase.wake()
+	yard.fight.phrase.plates = plates
+	yard.until(StringName(id), delta)
+	var thrown := 0
+	var before := yard.hurts
+	for mark: Dictionary in yard.fight.phrase.marks:
+		if mark.id != id:
+			continue
+		var from: Vector3 = mark.from
+		var way: Vector3 = mark.dir
+		var reach: float = mark.reach
+		var along := reach * 0.5 if past == 0.0 else (past if past < 0.0 else reach + past)
+		yard.ball.at = from + way * along + Vector3.UP
+		yard.ball.state.velocity = Vector3.ZERO
+		if not lit:
+			mark.on = false
+			mark.left = 1000.0
+			mark.wait = 1000.0
+		while yard.fight.phrase.state == StringName(id):
+			yard.step(delta)
+			var v: Vector3 = yard.ball.state.velocity
+			if Vector2(v.x, v.z).length() > Phrase.ROLL_MPS * 0.8:
+				thrown = 1
+		break
+	var out := Vector2i(thrown, yard.hurts - before)
+	yard.free_all()
+	return out
 
 
 # --- all dangers at once --------------------------------------------------------------------------

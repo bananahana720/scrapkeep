@@ -133,15 +133,13 @@ export const BALL_HARM = {
     [["src/combat/dam_vent.gd", "WARNING"]],
     "the vent's own mark fills",
   ),
-  "src/combat/warden_glaze.gd _blow": mark(
-    [
-      ["src/combat/glaze_phrase.gd", "CROSS_WARN_S"],
-      ["src/combat/glaze_phrase.gd", "TAIL_WARN_S"],
-      ["src/combat/glaze_phrase.gd", "curl"],
-      ["src/combat/glaze_phrase.gd", "thrown"],
-    ],
-    { asks: "_step_signs" },
-  ),
+  "src/combat/warden_glaze.gd _blow": mark([
+    ["src/combat/glaze_phrase.gd", "CROSS_WARN_S"],
+    ["src/combat/glaze_phrase.gd", "TAIL_WARN_S"],
+    ["src/combat/glaze_phrase.gd", "curl"],
+    ["src/combat/glaze_phrase.gd", "thrown"],
+    ["src/combat/glaze_phrase.gd", "breath"],
+  ]),
   "src/combat/warden_flume.gd _hurt": door(),
   "src/combat/warden_flume.gd step": sign(
     [["src/combat/flume_swing.gd", "LAST_STRAND"]],
