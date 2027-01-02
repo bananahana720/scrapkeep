@@ -6,12 +6,17 @@
 # guards: src/world/park_table.gd _shoot
 # guards: src/world/park_table.gd _on_blow
 # guards: src/world/park_table.gd _show_cog
+# guards: src/world/park_table.gd _place_back
+# guards: src/world/park_table.gd _leap
+# guards: src/world/park_table.gd _show_lost
 extends SceneTree
 
 # Bank it or risk it in the chain of a park's table (docs/DESIGN.md, "The park as a table"). The rules alone: a made shot
 # banks the pot and the chain starts again with one step, the mode or peak and the moves stay, a small pot can't be
 # banked, a blow takes pot and waits. In the park: only a fast ball banks, a thrown machine does not, a blow that hurts
 # takes the pot, one that armour stops takes nothing, and cogs hang over the made shots only while there is a pot to bank.
+# A dark cog and a cream one have rims of two colours, and only a pot that a blow takes leaps off the ball.
+# A banked one comes in to the ball the same way. Neither is left hanging when the stage ends.
 # Evidence limit: whether a player sees the cogs and weighs them is for a drawn run and a player.
 
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
@@ -138,9 +143,11 @@ func _in_park() -> void:
 	_ok = t.check("a cog hangs over the made shots and no other", pot >= TableRules.BANK_LEAST and _hanging(table) == [shot.id, other.id], "%s with a pot of %s" % [_hanging(table), pot])
 	await _roll(shot.at, SLOW, ParkTable.REACH_M + 1.0)
 	var cream := shot.cog.material_override
+	var cream_rim := _rim_of(shot)
 	rules.pot = TableRules.BANK_LEAST * 1.5
 	await _wait(2)
 	_ok = t.check("too little for two steps hangs there in another metal", _hanging(table).size() == 2 and shot.cog.material_override != cream)
+	_ok = t.check("with a rim of another colour, wider than the cog", _rim_of(shot) != cream_rim and (shot.cog.get_child(0) as MeshInstance3D).scale.x > 1.01, "%s against %s" % [_rim_of(shot), cream_rim])
 	rules.pot = pot
 	_ok = t.check("a slow ball banks nothing", told.is_empty() and rules.pot == pot, str(told))
 	var high: Vector3 = shot.at + Vector3.UP * 3.0
@@ -150,7 +157,18 @@ func _in_park() -> void:
 	_ok = t.check("a thrown machine through a made shot banks nothing", told.is_empty() and rules.pot == pot and rules.mult == 2 and _cogs_had() == before, str(told))
 
 	before = _cogs_had()
-	await _roll(shot.at, FAST)
+	_launch(shot.at, FAST)
+	for _i in 50:
+		if not told.is_empty():
+			break
+		await physics_frame
+	await _wait(2)
+	var off := _leapt(table)
+	var far := _gap(off)
+	await _wait(20)
+	_ok = t.check("one cog comes in to the ball", off.size() == 1 and _leaping(table) == 1 and _gap(off) < far - 0.5, "%d, %.1f m then %.1f m" % [off.size(), far, _gap(off)])
+	await _wait(int(ParkTable.LOST_S * Engine.physics_ticks_per_second))
+	_ok = t.eq("and is gone when it is in", _leaping(table), 0)
 	var due := int(round(pot * float((g.flow.call(&"stage_def") as Dictionary).get("kill_scrap", 1.0))))
 	if t.check("a fast ball through it banks, once", told.size() == 1, str(told)):
 		_ok = t.check("for the steps reached and the whole pot", told[0][0] == 2 and is_equal_approx(told[0][1], pot), "%s for %s" % [told, pot])
@@ -174,6 +192,7 @@ func _in_park() -> void:
 	run.deflect_hook = deflect
 	await _wait(30)
 	_ok = t.eq("armour stops the blow whole", blows, [0.0])
+	_ok = t.eq("and no cog leaps off the ball", _leaping(table), 0)
 	_ok = t.check("so it takes nothing, and the cogs hang on", rules.pot == pot and rules.mult == 2 and _hanging(table).size() == 2, "pot %s of %s, %s" % [rules.pot, pot, _hanging(table)])
 
 	# A blow that hurts.
@@ -186,9 +205,16 @@ func _in_park() -> void:
 	_ok = t.check("the next blow hurts", blows.size() == 1 and blows[0] > 0.0, str(blows))
 	_ok = t.check("it takes the pot and what waits", rules.pot == 0.0 and rules.waits == 0.0, "%s and %s" % [rules.pot, rules.waits])
 	_ok = t.check("and leaves the steps and the mode", rules.mult == 3 and rules.chain == chain and phase == TableRules.MODE and rules.phase == phase and rules.phase_left_s == left)
+	await _wait(5)
+	_ok = t.eq("one cog leaps off the ball", _leaping(table, 8.0), 1)
 	# The cogs take a moment to fall: a whole second is more than enough at any tick rate.
 	await _wait(Engine.physics_ticks_per_second)
 	_ok = t.check("the cogs have fallen", _hanging(table).is_empty(), str(_hanging(table)))
+	_ok = t.eq("and the one that leapt is gone", _leaping(table), 0)
+	blows.clear()
+	run.damage(5.0, "test")
+	await _wait(5)
+	_ok = t.check("a blow on an empty pot throws none off", blows.size() == 1 and blows[0] > 0.0 and _leaping(table) == 0, "%s, %d leaping" % [blows, _leaping(table)])
 	rules.wreck(20.0)
 	await _wait(30)
 	_ok = t.check("a new pot hangs them up again", _hanging(table).size() == 3, "%s with a pot of %s" % [_hanging(table), rules.pot])
@@ -210,15 +236,30 @@ func _in_park() -> void:
 	before = _cogs_had()
 	_table().thrown(high + Vector3.LEFT * 10.0, high + Vector3.RIGHT * 10.0)
 	_ok = t.check("a machine thrown through an open shot pays at once and tells it", paid == [rules.thrown_pay()] and _cogs_had() > before, "%s, cogs %d to %d" % [paid, before, _cogs_had()])
+
+	# The stage ends while the cog of a lost pot is still in the air.
+	rules.wreck(20.0)
+	await _wait(30)
+	run.damage(5.0, "test")
+	await _wait(5)
+	table = _table()
+	var flew := _leaping(table)
+	run.damage(RunState.SCRIPTED_KILL, "test")
+	await _wait(5)
+	_ok = t.check("none is left drawn when the stage ends", flew == 1 and not bool(g.flow.call(&"in_stage")) and _leaping(table) == 0, "%d, then %d in %s" % [flew, _leaping(table), g.flow.call(&"state_name")])
 	g.free()
 
 
 # Rolls the ball from the left across the middle of a shot.
 func _roll(at: Vector3, mps: float, back := 13.0) -> void:
+	_launch(at, mps, back)
+	await _wait(50)
+
+
+func _launch(at: Vector3, mps: float, back := 13.0) -> void:
 	var from := at + Vector3.LEFT * back
 	from.y = float(g.world.get(&"terrain").call(&"height", from.x, from.z)) + 1.2
 	g.player.reset_to(from, Vector3.RIGHT * mps)
-	await _wait(50)
 
 
 func _wait(frames: int) -> void:
@@ -228,6 +269,28 @@ func _wait(frames: int) -> void:
 
 func _hanging(table: ParkTable) -> Array:
 	return table.shots().filter(func(s: ParkTable.Shot) -> bool: return s.cog != null and s.cog.visible).map(func(s: ParkTable.Shot) -> String: return s.id)
+
+
+# The colour of the plate behind the cog of a shot.
+func _rim_of(shot: ParkTable.Shot) -> Color:
+	return ((shot.cog.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
+
+
+# Drawn cogs that hang at no shot.
+func _leapt(table: ParkTable) -> Array:
+	var hung := table.shots().map(func(s: ParkTable.Shot) -> MeshInstance3D: return s.cog)
+	return table.get_children().filter(func(n: Node) -> bool:
+		var view := n as MeshInstance3D
+		return view != null and view.visible and view.mesh == table.shots()[0].cog.mesh and not view in hung)
+
+
+# How far the first of them is from the ball.
+func _gap(cogs: Array) -> float:
+	return (cogs[0] as MeshInstance3D).position.distance_to(g.player.shown_position()) if not cogs.is_empty() else INF
+
+
+func _leaping(table: ParkTable, within_m := INF) -> int:
+	return _leapt(table).filter(func(view: MeshInstance3D) -> bool: return view.position.distance_to(g.player.shown_position()) <= within_m).size()
 
 
 # Cogs taken, cogs lying and cogs still to come out: the field lets only so many fall in one step.

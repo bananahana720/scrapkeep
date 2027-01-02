@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const Overtime := preload("res://src/world/overtime.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 const BRAKE_ABOVE := 3.0
@@ -113,7 +114,7 @@ func _piece(delta: float) -> bool:
 
 func _bell(delta: float) -> bool:
 	var locks = _game.world.locks if _game.world != null else null
-	var overtime = locks.overtime if locks != null else null
+	var overtime: Overtime = locks.overtime if locks != null else null
 	if overtime != null and overtime.rings != _rings_told:
 		_rings_told = overtime.rings
 		_say("overtime bell: %d rings, %s" % [overtime.rings, overtime.state])
@@ -121,8 +122,8 @@ func _bell(delta: float) -> bool:
 		_cash_told = true
 		_say("overtime pot cashed: cores %d" % _game.run.bonus_cores)
 	var rings_wanted: int = CARRY_RINGS if hands["carry"] else 1
-	if not hands["overtime"] or overtime == null or overtime.state != "offered" or overtime.rings >= rings_wanted:
-		if hands["carry"] and overtime != null and overtime.state == "offered" and overtime.rings >= CARRY_RINGS:
+	if not hands["overtime"] or overtime == null or not overtime.takes_rings() or overtime.rings >= rings_wanted:
+		if hands["carry"] and overtime != null and overtime.pays():
 			return _pot(overtime, delta)
 		_bell_clock = 0.0
 		_pot_clock = 0.0
@@ -138,7 +139,7 @@ func _bell(delta: float) -> bool:
 	return true
 
 
-func _pot(overtime, delta: float) -> bool:
+func _pot(overtime: Overtime, delta: float) -> bool:
 	_pot_clock += delta
 	if _pot_clock > POT_S:
 		return false

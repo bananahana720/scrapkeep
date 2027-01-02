@@ -43,7 +43,7 @@ def blend(a, b, t):
 def chain(p, a, b, colour, link=0.085, wire=0.0085):
     """Links turned a quarter from one to the next."""
     way = b - a
-    count = max(2, round(way.length / (link * 0.78)))
+    count = max(2, round(way.length / (link * 0.81)))
     turn = way.to_track_quat("Z", "Y")
     for k in range(count):
         mid = a + way * ((k + 0.5) / count)

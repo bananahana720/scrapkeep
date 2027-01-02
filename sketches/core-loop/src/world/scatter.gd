@@ -598,13 +598,6 @@ static func _lean(normal: Vector3) -> Basis:
 	return Basis(axis.normalized(), Vector3.UP.angle_to(normal))
 
 
-static func row_vertices(row: Dictionary, map, ground: Callable) -> int:
-	var source := _source(row["mesh"])
-	if source.is_empty():
-		return 0
-	return transforms(row, map, ground, source["aabb"]).size() * int(source["verts"])
-
-
 static func _source(spec: String) -> Dictionary:
 	if spec == "prim:coil":
 		var found := _found(coil_mesh(), Transform3D.IDENTITY)

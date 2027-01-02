@@ -4,11 +4,16 @@ extends SceneTree
 # outside the vertex-colour slots, owned materials change in place so the hit flash still shows,
 # shared ones get twins, the vertex-colour slots only lose the world grain, and the hazard stripe
 # and unbaked meshes stay as they are. Also pins the grain opt-out that keeps UV1 masks mapped.
+# Last, the worn paint on machines: the bake keeps it, and what glows or is glass stays clean.
 const T := preload("res://tests/support/t.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Brute := preload("res://src/combat/plated_brute.gd")
+const Cast := preload("res://src/combat/salvage_cast.gd")
+const LaidPart := preload("res://src/combat/laid_part.gd")
 
 var t := T.new("bake_look_test")
 
@@ -136,4 +141,86 @@ func _run() -> void:
 	t.eq("edge lift shader is loaded from a decoupled .gdshader file", BakeLook.edge_lift().shader.resource_path, "res://assets/shaders/edge_lift.gdshader")
 	enemy.free()
 	root.free()
+	_worn_paint()
 	quit(t.verdict())
+
+
+func _worn_paint() -> void:
+	var stand := Node3D.new()
+	var owned := Palette.solid(Color.WHITE)
+	var shared := Palette.solid(Palette.BRASS)
+	Palette.machine_grain(owned)
+	Palette.machine_grain(shared)
+	var body := ArrayMesh.new()
+	_surface(body, "fleet_paint", true, owned)
+	_surface(body, "brass", true, shared)
+	var view := MeshInstance3D.new()
+	view.mesh = body
+	stand.add_child(view)
+	var _ok1 := t.eq("worn paint is still dressed with the baked shade", BakeLook.dress(stand, [owned]), 2)
+	for i in 2:
+		var mat := view.get_active_material(i) as StandardMaterial3D
+		var _ok2 := t.check("and keeps its tint, relief and shine through it (surface %d)" % i, mat.detail_albedo == BakeLook.ramp()
+			and mat.albedo_texture == Palette.COAT_TINT and mat.normal_enabled and mat.normal_texture == Palette.COAT_RELIEF
+			and mat.roughness_texture == Palette.COAT_RELIEF)
+		# A pattern laid in the world would slide over a machine that moves.
+		var _ok3 := t.check("lying on the model, not in the world (surface %d)" % i, mat.uv1_triplanar and not mat.uv1_world_triplanar)
+	var _laid_down := LaidPart.new([view], Vector2.ONE, 0.1)
+	var _ok4 := t.check("a part in worn paint can still go thin before the lens", view.get_active_material(0) is ShaderMaterial)
+	stand.free()
+
+	var plain := EnemyModelKit.dress_plate(Palette.solid(Palette.RUST))
+	var lit := EnemyModelKit.dress_plate(Palette.solid(Palette.HAZARD, 0.6))
+	var _ok5 := t.check("plain plate of a machine wears it too, in its own size", plain.albedo_texture == Palette.COAT_TINT
+		and not plain.uv1_world_triplanar and plain.uv1_scale.is_equal_approx(Vector3.ONE / 1.4))
+	var _ok6 := t.check("a warning mark never does", lit.albedo_texture != Palette.COAT_TINT and lit.normal_texture != Palette.COAT_RELIEF)
+
+	var recoated := Palette.solid(Color.WHITE)
+	Palette.machine_grain(recoated)
+	Palette.surface_grain(recoated)
+	var _bare := t.check("a machine that goes back to the plain grain keeps no piece of the coat", recoated.albedo_texture == null)
+
+	# The paint only darkens, so a dark tile would dull every warning on a machine.
+	var tile := Palette.COAT_TINT.get_image()
+	if tile.is_compressed():
+		var _plain_now := tile.decompress()
+	var light := 0.0
+	for y in tile.get_height():
+		for x in tile.get_width():
+			light += tile.get_pixel(x, y).get_luminance()
+	var _ok7 := t.check("the worn paint is light on average", light / (tile.get_width() * tile.get_height()) > 0.85)
+
+	var yard := Node3D.new()
+	get_root().add_child(yard)
+	var brute := Brute.new()
+	yard.add_child(brute)
+	brute.setup(null, null, yard, func() -> bool: return true, 1.0, {"kind": "plated_brute"})
+	var plates := brute.find_child("BrutePlates", true, false) as MeshInstance3D
+	var enamel := plates.material_override as StandardMaterial3D
+	var _ok8 := t.check("the brute's armour wears it on its second layout", enamel.detail_enabled and enamel.detail_albedo == Palette.COAT_TINT
+		and enamel.detail_normal == Palette.COAT_RELIEF and enamel.detail_uv_layer == BaseMaterial3D.DETAIL_UV_2)
+	var mesh := plates.mesh as ArrayMesh
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var finishes: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var places: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2] if arrays[Mesh.ARRAY_TEX_UV2] != null else PackedVector2Array()
+	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT] if arrays[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var laid := places.size() == points.size() and tangents.size() == points.size() * 4
+	var unworn := 0
+	var stained := 0
+	var skewed := 0
+	for corner in range(0, indices.size() if laid else 0, 3):
+		var a := points[indices[corner]]
+		var axis := (points[indices[corner + 2]] - a).cross(points[indices[corner + 1]] - a).abs().max_axis_index()
+		for index in range(corner, corner + 3):
+			var at := indices[index]
+			var tangent := Vector3(tangents[at * 4], tangents[at * 4 + 1], tangents[at * 4 + 2])
+			skewed += int(absf(tangent.length() - 1.0) > 0.01 or absf(tangent[axis]) > 0.01)
+			if int(finishes[at].y * Cast.FINISHES.size()) in [Cast.BONE, Cast.GLASS, Cast.RIM, Cast.LENS]:
+				unworn += 1
+				stained += int(not places[at].is_equal_approx(Cast.COAT_CLEAN))
+	var _ok9 := t.check("what glows or is glass on it stays clean", laid and unworn > 0 and stained == 0, "%d of %d worn" % [stained, unworn])
+	var _ok10 := t.check("its tangents lie flat in their faces", laid and skewed == 0, "%d skewed" % skewed)
+	var _ok11 := t.check("and it keeps both its faces", mesh.get_blend_shape_count() == 2)
+	yard.free()

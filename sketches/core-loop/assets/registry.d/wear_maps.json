@@ -23,6 +23,30 @@
     "source": "authored procedural",
     "note": "Slope of the relief: red and green of the grit, blue and alpha of the strokes. Tiles at any size."
    }
+  },
+  {
+   "id": "coat_tint.png",
+   "path": "res://assets/textures/wear/coat_tint.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/palette.gd",
+   "provenance": {
+    "recipe": "tools/wear_maps.py",
+    "source": "authored procedural",
+    "note": "What old paint is multiplied by: stains, rain, chips down to rust. Tiles at any size."
+   }
+  },
+  {
+   "id": "coat_relief.png",
+   "path": "res://assets/textures/wear/coat_relief.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/palette.gd",
+   "provenance": {
+    "recipe": "tools/wear_maps.py",
+    "source": "authored procedural",
+    "note": "Old paint: red and green its slope as a normal map, blue its roughness. Tiles at any size."
+   }
   }
  ]
 }
