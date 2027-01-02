@@ -3463,7 +3463,7 @@ static func bite_points(radius: float) -> PackedVector3Array:
 	for ring: float in [0.25, 0.5, 0.75]:
 		var down := Vector3.UP.rotated(Vector3.RIGHT, PI * ring) * radius
 		for k in 8:
-			points.append(down.rotated(Vector3.UP, TAU * k / 8.0))
+			points += PackedVector3Array([down.rotated(Vector3.UP, TAU * k / 8.0)])
 	return points
 
 

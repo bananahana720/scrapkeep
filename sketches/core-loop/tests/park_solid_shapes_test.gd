@@ -7,9 +7,11 @@ extends SceneTree
 # A Mac once built the grip at the start of a cable as a single point: its shape was read back from the graphics card.
 # Evidence limit: without a card that reading never fails, so the grips are also checked not to be read back at all.
 
+const Flow := preload("res://src/core/flow.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("park_solid_shapes_test")
@@ -31,30 +33,36 @@ func _run() -> void:
 		await process_frame
 	game.ctx.calm = true
 	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(0)
+	var flow: Flow = game.flow
+	var terrain: Terrain = game.ctx.terrain
+	flow.press_start()
+	flow.choose_class(0)
 	var parks := 0
-	for i: int in game.ctx.terrain.maps.size():
-		if not "park" in game.ctx.terrain.maps[i]:
+	for i: int in terrain.maps.size():
+		if not "park" in terrain.maps[i]:
 			continue
-		game.flow.enter_stage(i + 1, Vector3.ZERO, false)
+		flow.enter_stage(i + 1, Vector3.ZERO, false)
 		for k in 3000:
 			await physics_frame
-			if game.run.stage == i + 1 and game.ctx.terrain.is_ready(i + 1):
+			if game.run.stage == i + 1 and terrain.is_ready(i + 1):
 				break
 		for k in 60:
 			await physics_frame
 		parks += 1
 		var seen := 0
-		var broken := PackedStringArray()
+		var broken: Array[String] = []
 		for node: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
 			seen += 1
 			var why := fault(node.shape)
 			if why != "":
 				broken.append("%s: %s" % [node.get_parent().name, why])
-		_t.check("stage %d: every shape can be built" % (i + 1), seen > 100 and broken.is_empty(), "%d shapes, broken: %s" % [seen, broken])
-	_t.check("the parks were built", parks >= 5, "%d" % parks)
+		_check("stage %d: every shape can be built" % (i + 1), seen > 100 and broken.is_empty(), "%d shapes, broken: %s" % [seen, broken])
+	_check("the parks were built", parks >= 5, "%d" % parks)
 	quit(_t.verdict())
+
+
+func _check(what: String, good: bool, note := "") -> void:
+	var _passed := _t.check(what, good, note)
 
 
 func _plant() -> void:
@@ -64,18 +72,18 @@ func _plant() -> void:
 	unknown.points = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3(0.0, NAN, 1.0)])
 	var flat := SphereShape3D.new()
 	flat.radius = 0.0
-	_t.check("planted: a hull of one point, one with a corner that is no number and a ball of no size are found",
+	_check("planted: a hull of one point, one with a corner that is no number and a ball of no size are found",
 		fault(point) != "" and fault(unknown) != "" and fault(flat) != "")
 
 
 func _grip() -> void:
 	var code := FileAccess.get_file_as_string("res://src/world/contraptions.gd")
-	_t.check("no grip's shape is read back from the graphics card", not ".create_convex_shape(" in code)
+	_check("no grip's shape is read back from the graphics card", not ".create_convex_shape(" in code)
 	var points: PackedVector3Array = Contraptions.bite_points(2.2)
 	var round_all := true
 	for p in points:
 		round_all = round_all and absf(p.length() - 2.2) < 0.001
-	_t.check("a grip keeps its 26 corners, all at its radius", points.size() == 26 and round_all, "%d" % points.size())
+	_check("a grip keeps its 26 corners, all at its radius", points.size() == 26 and round_all, "%d" % points.size())
 
 
 static func fault(shape: Shape3D) -> String:
