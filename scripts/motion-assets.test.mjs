@@ -90,6 +90,10 @@ test("a skeleton past the limit and a background figure with fingers are found",
     "index_01_l",
     "f_ring.01.L",
     "RightHandMiddle2",
+    "LThumb1",
+    "RRing1",
+    "middle_01_l",
+    "DEF-f_ring.01.L",
   ])
     assert.ok(isFinger(name), name);
   for (const name of [

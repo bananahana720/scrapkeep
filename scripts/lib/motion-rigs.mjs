@@ -13,18 +13,20 @@ export const FINGERS = [
 ];
 
 const DIGIT = new Set(["finger", "fingers", "thumb", "thumbs", "pinky", "pinkie", "knuckle"]);
-// quirk: words that also name other parts (a ring of cells), so they count only in a hand or with "f_" before them.
+// quirk: words that also name other parts (a ring of cells), so they count only beside a word of a hand or a side.
 const UNSURE = new Set(["middle", "ring"]);
+const OF_A_HAND = new Set(["hand", "f", "l", "r", "left", "right"]);
 
 export function isFinger(bone) {
   const words = bone
     .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
     .toLowerCase()
     .split(/[^a-z]+/)
     .filter(Boolean);
   if (words.some((word) => DIGIT.has(word))) return true;
   if (words.includes("index") && /\d/.test(bone)) return true;
-  return words.some((word) => UNSURE.has(word)) && (words.includes("hand") || words[0] === "f");
+  return words.some((word) => UNSURE.has(word)) && words.some((word) => OF_A_HAND.has(word));
 }
 
 export function rigFaults(doc, file) {
