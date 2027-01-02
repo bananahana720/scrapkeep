@@ -8,6 +8,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const WeatherAudio := preload("res://src/presentation/weather_audio.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
