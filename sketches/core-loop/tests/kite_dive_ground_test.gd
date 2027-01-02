@@ -11,8 +11,10 @@ const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DEEPEST_M := 0.25
-# The body climbs out of a dive by up to 0.9 m a tick. The drawing stays calmer than that, over an edge too.
-const STEP_M := 0.5
+# The body itself climbs out of a dive by up to 0.9 m a tick. Where the drawing goes further than its body, this is the most.
+const STEP_M := 0.4
+# On level ground it needs 0.93 m. More than this is floating.
+const FLOATS_M := 1.05
 
 var _t := T.new("kite_dive_ground_test")
 
@@ -40,6 +42,8 @@ func _run() -> void:
 		enemy.free()
 	# The first park's shelf is level at the first place for forty metres. At the second a cliff falls away.
 	await _dive(game, "level ground", Vector2(20.0, -514.7), true)
+	await _dive(game, "down a slope", Vector2(72.0, -432.0), false)
+	await _dive(game, "down a second slope", Vector2(76.0, -452.0), false)
 	await _dive(game, "an edge", Vector2(53.0, -522.0), false)
 	await _dive(game, "a second edge", Vector2(50.0, -522.0), false)
 	game.free()
@@ -60,14 +64,19 @@ func _dive(game: Game, label: String, place: Vector2, level: bool) -> void:
 	var middle := INF
 	var step := 0.0
 	var was := INF
+	var body_was := 0.0
+	var high := 0.0
 	for i in 90:
 		await physics_frame
 		var ground: float = game.ctx.terrain.height(kite.global_position.x, kite.global_position.z)
 		var low := _lowest(kite.machine)
 		var stands: float = kite.machine.skeleton.global_position.y
-		if was < INF:
+		var body := kite.global_position.y
+		if was < INF and absf(stands - was) > absf(body - body_was) + 0.05:
 			step = maxf(step, absf(stands - was))
+		body_was = body
 		was = stands
+		high = maxf(high, kite.machine.lifted().y)
 		lowest = minf(lowest, low - ground)
 		middle = minf(middle, kite.global_position.y - ground)
 	var _dived := _t.check(label + ": the kite dives", patience > 0)
@@ -76,6 +85,7 @@ func _dive(game: Game, label: String, place: Vector2, level: bool) -> void:
 		var _bites := _t.check(label + ": its iron ends in it", lowest < 0.0, "%.2f m" % lowest)
 		var _sinks := _t.check(label + ": no more of it than that", lowest >= -DEEPEST_M, "%.2f m" % lowest)
 		var _back := _t.check(label + ": high up it is drawn where its body is", kite.machine.lifted().length() < 0.001)
+	var _floats := _t.check(label + ": it comes down all the way", high < FLOATS_M, "drawn %.2f m over its body" % high)
 	var _jumps := _t.check(label + ": the drawing never jumps", step < STEP_M, "%.2f m in a tick" % step)
 	kite.free()
 

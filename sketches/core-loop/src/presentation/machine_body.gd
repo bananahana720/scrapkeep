@@ -97,6 +97,8 @@ const SPIN_TOP := 26.0
 const SAILS := {"kite_drone": {"wing": "KiteWing", "tail": "KiteTail"}}
 const SWOOPS := ["strike", "spent"]
 const BITES_M := 0.2
+# On level ground a dive ends this far too deep. Past a cliff the ground it remembers may lie higher, and it never floats there.
+const SKIMS_M := 1.0
 # So fast the drawing comes back to its body at most when it is caught in the middle of that, in metres per second.
 const EASES := 14.0
 const WING_BEAT := 0.11
@@ -318,6 +320,7 @@ var _was_at := Vector3.ZERO
 var _lift := 0.0
 # The ground a dive ends on: its slope in x and z, its height in the world in y.
 var _skims := Vector3.INF
+var _skims_from := Vector3.ZERO
 var _yaw := 0.0
 # The ground's normal as it stands on it now, and what of the enemy touches the ground.
 var _up := Vector3.UP
@@ -1552,15 +1555,19 @@ func _rock_lift(delta: float) -> float:
 func _off_the_ground(pivot: Node3D, delta: float) -> float:
 	var here := enemy.global_position.y
 	var size := enemy.scale.y
+	var went := enemy.global_position - _skims_from
+	_skims_from = enemy.global_position
 	var ground := _ground_below(Vector3(0.0, -GROUND_SEEK_M / size, 0.0))
 	ground.y = here + ground.y * size
 	# Over an edge the ground is there in one tick and gone in the next, so what it skims over follows no faster than this.
+	# A slope goes on under it as it flies along.
 	if _skims.is_finite():
+		_skims.y += _skims.x * went.x + _skims.z * went.z
 		var turn := Vector2(_skims.x, _skims.z).move_toward(Vector2(ground.x, ground.z), GROUND_TURN * delta)
 		ground = Vector3(turn.x, move_toward(_skims.y, ground.y, GROUND_RISE * delta), turn.y)
 	_skims = ground
 	ground.y = (ground.y - here) / size
-	return maxf(0.0, _deep_under(pivot.transform * transform * Transform3D(Basis.IDENTITY, _seat), ground) - BITES_M)
+	return clampf(_deep_under(pivot.transform * transform * Transform3D(Basis.IDENTITY, _seat), ground) - BITES_M, 0.0, SKIMS_M)
 
 
 # How far the drawing is moved off its seat, along the world's axes.
