@@ -160,12 +160,14 @@ const ROWS := {
 	# --- end tally ---
 	# --- remembered_cannon (the Cannon): P-C Cannon adds its grant rows here ---
 	"ach_cannon_recital": {"name": "Recital", "text": "Land the four families in the order the gun hums.", "on": "synergy_discovered", "where": {"synergy_id": "cannon_recital"}, "count": 1, "hidden": true, "reward": {"cosmetic": "trail_cannon_recital"}},
-	"ach_cannon_time_on_target": {"name": "Time on Target", "text": "Land a Fire Mission on eight machines at once.", "on": "synergy_discovered", "where": {"synergy_id": "cannon_time_on_target"}, "count": 1, "reward": {"cosmetic": "paint_cannon_lens"}},
+	"ach_cannon_time_on_target": {"name": "Time on Target", "text": "Hit eight machines with one Fire Mission.", "on": "synergy_discovered", "where": {"synergy_id": "cannon_time_on_target"}, "count": 1, "reward": {"cosmetic": "paint_cannon_lens"}},
 	"ach_cannon_old_tune": {"name": "Old Tune", "text": "Quiet the Mind with its own gun.", "on": "synergy_discovered", "where": {"synergy_id": "cannon_old_tune"}, "count": 1, "hidden": true, "reward": {"cosmetic": "shell_cannon_choir"}},
 	# --- end remembered_cannon ---
 	# --- line_splicer (Patch): P-C Patch adds its grant rows here ---
 	"patch_spliced": {"name": "Bench Reopened", "text": "Find all three wire rooms along the trail.", "on": "world_fact",
 		"where": {"kind": "patch_wire_found"}, "count": 3, "hidden": true, "beat": "Chalk marks led straight back to the bench. Patch kept the kettle warm.", "reward": {"pilot": "line_splicer"}},
+	"ach_patch_full_yard": {"name": "Full Yard", "text": "Land one Switch Yard on six machines at once.", "on": "ultimate_landed",
+		"where": {"ultimate_id": "switchyard"}, "at_least": {"hits": 6}, "count": 1, "reward": {"cosmetic": "paint_patch_copper"}},
 	"brindle_mark_patch": {"name": "Patch's Mark", "text": "Rout Brindle flying Patch.", "on": "enemy_killed",
 		"where": {"kind": "brindle"}, "pilot": "line_splicer", "count": 1, "reward": {"world": "1"}},
 	"secret_paint_patch": {"name": "Patch's Second Coat", "text": "Win a run.", "on": "run_ended",

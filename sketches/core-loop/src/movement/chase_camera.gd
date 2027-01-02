@@ -32,6 +32,7 @@ const ROOM_WIDE_RATE := 25.0
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Spring := preload("res://src/core/spring.gd")
 const CameraTuning := preload("res://src/movement/camera_tuning.gd")
 const FightFraming := preload("res://src/movement/fight_framing.gd")
 const SENSITIVITY := 0.0022
@@ -113,6 +114,11 @@ const DROP_HOLDS_S := 0.5
 # it is less deep than the second, and neither for less than DROP_HOLDS_S.
 const STONE_S := 0.12
 const STONE_DEEP_M := Vector2(3.7, 3.3)
+# Up a sheer wall a hand's breadth is many metres of ground, so there the rock comes back only with the lens this far
+# before the face. Sheer: ground so much higher than the lens, no farther off than that.
+const ROCK_LEAVES_M := 0.5
+const ROCK_SHEER_M := 2.0
+const ROCK_WAYS := 8
 # A built floor is at least so high over the ground.
 const SLAB_OVER_M := 0.1
 # A ball whose middle is higher over the ground than this flies, and its lens with it.
@@ -234,7 +240,10 @@ var aim_assist := 0.5
 var shoulder_target := 0.0
 var shoulder_blend := 0.0
 var motion_scale := 1.0
-var reduced_motion := false
+## The one switch, MotionPrefs', under the name the picture's helpers ask the lens for.
+var reduced_motion: bool:
+	get: return MotionPrefs.reduced_motion
+	set(on): MotionPrefs.reduced_motion = on
 var feel_mode := "snap"
 
 var arm: ChaseArm
@@ -249,6 +258,8 @@ var _previous_velocity := Vector3.ZERO
 var _shake := 0.0
 var _shake_rng := _seeded_shake_rng()
 var _shake_decay := 2.4
+var _shake_t := 0.0
+var _shake_from := Vector2(0.9, 2.6)
 var _punch := 0.0
 var _punch_decay := 0.0
 var _kick := Vector3.ZERO
@@ -291,6 +302,7 @@ var _lens_low := false  # Only a wall lets the lens this near the ground, and it
 var _in_rock := false  # The lens stands in the rock of a wall, or is on its way out of it.
 var _in_wall := false  # It stands so deep in the ground that this is a wall and no bank.
 var _wall_age := INF  # Since that last changed.
+var _rock_gone := false  # The rock is gone for a lens in it, or close before the sheer face it came out of.
 var _sheer := false  # The wall the lens was last kept before is nearly upright.
 var _walled := false  # A wall that does not count as ground stands behind the ball.
 var _tilt := 0.0  # How far up the last picture looked.
@@ -503,6 +515,7 @@ func forget_lens() -> void:
 	_in_rock = false
 	_in_wall = false
 	_wall_age = INF
+	_rock_gone = false
 	_sheer = false
 	_lens_low = false
 	_drop = false
@@ -759,7 +772,7 @@ func aim_forward() -> Vector3:
 
 
 func _comfort_scale() -> float:
-	return 0.0 if (reduced_motion or MotionPrefs.reduced_motion) else motion_scale
+	return 0.0 if reduced_motion else motion_scale
 
 
 func look_ahead_offset() -> Vector3:
@@ -865,15 +878,13 @@ func step_weapon_kick(delta: float) -> void:
 		_wpn_rot = Vector2.ZERO
 		_wpn_rot_vel = Vector2.ZERO
 		return
-	var rem := minf(delta, 0.05)
-	const SUB := 0.008
-	while rem > 0.00001:
-		var h := minf(rem, SUB)
-		_wpn_pos_vel += (-_wpn_stiff * _wpn_pos - _wpn_damp * _wpn_pos_vel) * h
-		_wpn_pos += _wpn_pos_vel * h
-		_wpn_rot_vel += (-_wpn_stiff * _wpn_rot - _wpn_damp * _wpn_rot_vel) * h
-		_wpn_rot += _wpn_rot_vel * h
-		rem -= h
+	var m := Spring.over(_wpn_stiff, _wpn_damp, delta)
+	var was := _wpn_pos
+	var turned := _wpn_rot
+	_wpn_pos = was * m.x + _wpn_pos_vel * m.y
+	_wpn_pos_vel = was * m.z + _wpn_pos_vel * m.w
+	_wpn_rot = turned * m.x + _wpn_rot_vel * m.y
+	_wpn_rot_vel = turned * m.z + _wpn_rot_vel * m.w
 
 
 func shake(amount: float, time := 0.4) -> void:
@@ -884,7 +895,7 @@ func shake(amount: float, time := 0.4) -> void:
 
 
 func _roll_framing(speed: float) -> float:
-	if _locked or _boss_reach or reduced_motion or MotionPrefs.reduced_motion:
+	if _locked or _boss_reach or reduced_motion:
 		return 0.0
 	var level := 1.0 - smoothstep(0.4, 0.9, absf(pitch))
 	return smoothstep(3.0, 12.0, speed) * level * (1.0 - shoulder_blend)
@@ -896,8 +907,7 @@ func follow_fight(shooting: bool, fighting: bool) -> void:
 
 
 func _framed(share: float) -> float:
-	var still := reduced_motion or MotionPrefs.reduced_motion
-	return 0.0 if still else share * values.fight_view * smoothstep(0.0, 1.0, _outside) * (1.0 - shoulder_blend)
+	return 0.0 if reduced_motion else share * values.fight_view * smoothstep(0.0, 1.0, _outside) * (1.0 - shoulder_blend)
 
 
 # While the player shoots the lens stands beside the ball and not behind it, so the ball does not cover what they shoot at.
@@ -1003,7 +1013,7 @@ func _process(delta: float) -> void:
 	var follow_rate := lerpf(values.follow_slow, values.follow_fast, fraction) + values.roll_follow * rolling
 	var follow := 1.0 - exp(-follow_rate * delta)
 	var lead_target := Vector3.ZERO
-	if not reduced_motion and not MotionPrefs.reduced_motion:
+	if not reduced_motion:
 		var lead := values.look_ahead_m * smoothstep(values.look_ahead_from, values.look_ahead_full, flat_speed)
 		lead_target = flat_vel.normalized() * lerpf(lead, values.roll_lead_m, leading) * (1.0 - shoulder_blend)
 	var lead_rate := lerpf(values.look_ahead_rate, values.roll_lead_rate, leading)
@@ -1097,16 +1107,20 @@ func _process(delta: float) -> void:
 	var kick_spring := float(feel["kick_spring"])
 	if kick_spring > 0.0:
 		var kick_damp := float(feel["kick_damp"])
-		var h := minf(delta, 0.05)
-		_kick_vel += (-kick_spring * _kick - kick_damp * _kick_vel) * h
-		_kick += _kick_vel * h
+		var m := Spring.over(kick_spring, kick_damp, delta)
+		var was := _kick
+		_kick = was * m.x + _kick_vel * m.y
+		_kick_vel = was * m.z + _kick_vel * m.w
 		if _kick.length_squared() < 0.00001 and _kick_vel.length_squared() < 0.0001:
 			_kick = Vector3.ZERO
 			_kick_vel = Vector3.ZERO
 	else:
 		_kick = _kick.lerp(Vector3.ZERO, 1.0 - exp(-float(feel["kick_return"]) * delta))
 	step_weapon_kick(delta)
-	var jitter := Vector3(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0), 0.0) * _shake * 0.22
+	if _shake > 0.0 and _shake_t <= 0.0:
+		_shake_from = Vector2(_shake_rng.randf(), _shake_rng.randf()) * TAU
+	_shake_t = _shake_t + delta if _shake > 0.0 else 0.0
+	var jitter := Vector3(_tremble(_shake_t, _shake_from.x), _tremble(_shake_t, _shake_from.y), 0.0) * _shake * 0.22
 	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick + weapon_kick_offset()
 	# Turned in a little, the lens has the crosshair in the middle of the picture for a target at shoot_meet_m.
 	var turned_in := atan(values.shoot_side_m * _side_room * shoot / values.shoot_meet_m)
@@ -1154,6 +1168,12 @@ func _keep_above_floor() -> void:
 		cam.global_position = pos
 
 
+# A place between -1 and 1 that wanders smoothly: three swings that never meet again. It asks the clock and not the
+# picture, so a shake covers the same way at 60 and at 120 pictures a second.
+static func _tremble(t: float, from: float) -> float:
+	return (sin(TAU * 11.0 * t + from) + 0.6 * sin(TAU * 17.0 * t + from * 2.3) + 0.3 * sin(TAU * 25.0 * t + from * 3.7)) / 1.9
+
+
 static func _seeded_shake_rng() -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0x5CA1E
@@ -1199,18 +1219,31 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	_rib = move_toward(_rib, 1.0 if _rib_rests > 0.0 else 0.0, RIB_RATE * _picture_step())
 	var open := _rib > 0.0 or _passes > 0.0
 	var deep := -_over(cam.global_position, floor_at)
+	var close := _rock_gone and way != LensWay.ROOM and deep < STONE_DEEP_M.y and _before_face(cam.global_position, floor_at)
+	_rock_gone = _in_rock and deep > 0.0 or close
 	_wall_age += _picture_step()
-	if _wall_age >= DROP_HOLDS_S and _in_wall != (deep >= (STONE_DEEP_M.y if _in_wall else STONE_DEEP_M.x)):
+	if _wall_age >= DROP_HOLDS_S and _in_wall != (deep >= (STONE_DEEP_M.y if _in_wall else STONE_DEEP_M.x) or _in_wall and close):
 		_in_wall = not _in_wall
 		_wall_age = 0.0
-	var behind := (_in_rock if _in_wall else _drop) or _stone > 0.0 and deep > -PROBE_RADIUS
+	var behind := (_in_rock if _in_wall else _drop) or _stone > 0.0 and (deep > -PROBE_RADIUS or close)
 	_stone = move_toward(_stone, 1.0 if behind else 0.0, _picture_step() / STONE_S)
-	if (_in_rock or _lens_low or open) and cut_rock.is_valid():
+	if (_in_rock or _lens_low or open or close) and cut_rock.is_valid():
 		# Behind an open rib or open ground is nothing. The cut has to be whole in the first picture of it.
-		cut_rock.call(cam.global_position, ball, maxf(deep, 0.0 if open else -INF))
+		cut_rock.call(cam.global_position, ball, maxf(deep, 0.0 if open or close else -INF))
 	_lens_roofed = ground.is_valid() and _under_roof(cam.global_position, ball, ground)
 	_room_eye = cam.global_basis.inverse() * (cam.global_position - ball)
 	_land_eye = yaw_basis().inverse() * (cam.global_position - ball)
+
+
+# Whether a sheer face stands right beside the lens. The ground is asked only while the rock is gone.
+func _before_face(eye: Vector3, floor_at: Callable) -> bool:
+	if not floor_at.is_valid():
+		return false
+	for i in ROCK_WAYS:
+		var way := Vector2.from_angle(TAU * i / ROCK_WAYS) * ROCK_LEAVES_M
+		if float(floor_at.call(eye.x + way.x, eye.z + way.y)) >= eye.y + ROCK_SHEER_M:
+			return true
+	return false
 
 
 # A lens on its way through the ground would have it right across the picture. Presentation takes that ground away
@@ -1292,6 +1325,19 @@ func _ball_shown(ball: Vector3) -> bool:
 func _whole_from(eye: Vector3, ball: Vector3) -> bool:
 	var local := cam.global_basis.inverse() * (ball - eye)
 	return absf(local.y) + ROOM_BALL_R < -local.z * tan(deg_to_rad(cam.fov) * 0.5)
+
+
+# Whether nothing solid stands between the lens and the ball, its sides and its top. Where it does, the drawn rock opens there.
+func sees_ball() -> bool:
+	if target == null:
+		return false
+	@warning_ignore("unsafe_method_access")
+	var ball: Vector3 = target.shown_position()
+	var aside := cam.global_basis.x * ROOM_BALL_R * 1.1
+	for at: Vector3 in [ball, ball + aside, ball - aside, ball + cam.global_basis.y * ROOM_BALL_R * 1.1]:
+		if not _sees(cam.global_position, at):
+			return false
+	return true
 
 
 func _sees(at: Vector3, ball: Vector3) -> bool:

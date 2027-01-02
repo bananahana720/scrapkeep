@@ -28,9 +28,9 @@ const ISLANDS_FIRST := {"take_m": 620.0, "leave_m": 700.0}
 # round the rock beside that road: the lamp stays on the road until the ball has the bench open before it.
 const PIT_FIRST := {"stops": [{"at": [0, -320], "until": [-600, -330, 600, 800]}]}
 
-# The Flume's first stop is the way down past the rock. Its layout lets the lamp go on when the ball is still 13 m short of
-# it and what comes next stands 400 m away; here the ball has come to it.
-const FLUME_FIRST := {"stops": [{"at": [-365, -587], "until": [-780, -590, 520, 780]}]}
+# The Flume's first stop stands beside its main road. Its layout's own lies on the other way down, 91 m aside: a ball on the
+# road lets go of that one at once, and what comes next is more than 400 m away.
+const FLUME_FIRST := {"stops": [{"at": [-450, -520], "until": [-780, -570, 520, 780]}]}
 
 const ROWS := {
 	"park_dam": {

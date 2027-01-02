@@ -3,6 +3,7 @@ render_mode cull_back;
 
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/wall_carries.gdshaderinc"
 
 // The inside of a lava tube: dark glazed rock whose old flow marks run level along the walls,
 // broken beds where the roof fell, ochre and grey where water has run down from the land above.
@@ -24,6 +25,10 @@ void vertex() {
 
 void fragment() {
 	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+		discard;
+	}
+	// The roof's curtain hangs far into the walls. A lens in a wall's rock would have it right before it.
+	if (!IN_SHADOW_PASS && lies_in_rock(world)) {
 		discard;
 	}
 	vec3 n = normalize(face);

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -22,7 +23,6 @@ const FADE_RANGE := {
 	"warden": Vector2(FADE_FROM, FADE_TO),
 	"boss": Vector2(115.0, 185.0),
 }
-const BOSS_KINDS := ["boss", "brindle", "waking", "mind"]
 const SKIP_NAMES := ["glass", "lens", "glow", "canopy", "window", "visor", "lamp", "screen", "flame", "class_accent", "kest_fuse",
 	"ancient_light", "hazard", "weak_point", "puff", "dust", "smoke", "plume", "trail", "vfx", "jet", "spark", "mote", "dunk"]
 const SKIP_NODES := ["Cockpit", "Control"]
@@ -33,6 +33,7 @@ const _CUSTOM := Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 | Mesh.AR
 # Godot skins NORMAL and TANGENT, never CUSTOM0; skinned welded normals use the N/T frame (CUSTOM0.w > 0.5).
 const SHADER := """shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_opaque, shadows_disabled, skip_vertex_transform;
+stencil_mode write, compare_always, 128;
 uniform vec4 ink : source_color = vec4(0.08, 0.09, 0.11, 1.0);
 uniform float width_px = 1.8;
 uniform float width_cap = 0.06;
@@ -120,13 +121,19 @@ static var _stripped := {}
 
 
 static func apply(root: Node, role := "enemy", owned: Array = []) -> int:
-	if not enabled or root == null:
+	if root == null:
 		return 0
-	if not role in ROLES:
-		role = "enemy"
 	var views: Array = root.find_children("*", "MeshInstance3D", true, false)
 	if root is MeshInstance3D:
 		views.append(root)
+	# A pilot, the ball, a machine or a boss stands in a danger mark and never wears it.
+	if role in ROLES:
+		for view: MeshInstance3D in views:
+			BodyPixels.mark_part(view)
+	else:
+		role = "enemy"
+	if not enabled:
+		return 0
 	var lined := 0
 	for view: MeshInstance3D in views:
 		if view.mesh == null or _sheltered(view, root) or view.transparency > 0.0 or view.get_meta("no_ink", false) or _named_off(String(view.name)):
@@ -183,17 +190,6 @@ static func reset_for_tests() -> void:
 	_inks.clear()
 	_lifts.clear()
 	_stripped.clear()
-
-
-static func role_for(kind: String) -> String:
-	var low := kind.to_lower()
-	if low in BOSS_KINDS:
-		return "boss"
-	if low in ["warden", "miniboss"]:
-		return "warden"
-	if low == "pilot":
-		return "pilot"
-	return "enemy"
 
 
 static func fade_range(role: String) -> Vector2:

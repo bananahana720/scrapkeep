@@ -7,7 +7,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 
 # What stops a ball: the ground with all that stands on it, and the bodies of machines.
-const SOLID := 1 | 4
+const WORLD := 1
+const SOLID := WORLD | 4
 const BERTH := Tuning.RADIUS + 0.25
 # The search starts this far above the wanted place and wants a floor within DROP_M below that.
 const ABOVE_M := 0.5
@@ -85,6 +86,34 @@ static func place(space: PhysicsDirectSpaceState3D, wish: Vector3, centre: Vecto
 		if not left.is_empty():
 			return left[0] + Vector3.UP * LIFT_M
 	return wish
+
+
+# The free place nearest to `wish` round a machine the ball must leave: room, a floor below, nothing of the world between `from`
+# and it, and an open way off. Where none of them has such a way, the first with a floor. In the air, where no place has a
+# floor, the first with room.
+static func place_beside(space: PhysicsDirectSpaceState3D, from: Vector3, wish: Vector3, machine: CollisionObject3D, middle: Vector3) -> Vector3:
+	var query := _ball()
+	var floored := Vector3.INF
+	var airy := Vector3.INF
+	for at in _spots(wish, middle):
+		var between := PhysicsRayQueryParameters3D.create(from, at, WORLD, [machine.get_rid()])
+		if not space.intersect_ray(between).is_empty():
+			continue
+		var lies := _lies(space, query, at)
+		if not lies.is_finite():
+			query.transform = Transform3D(Basis.IDENTITY, at)
+			query.motion = Vector3.ZERO
+			if not airy.is_finite() and space.intersect_shape(query, 1).is_empty():
+				airy = at
+			continue
+		var set_at := at if at == wish else lies + Vector3.UP * LIFT_M
+		if _open(space, query, lies, lies + (lies - middle).slide(Vector3.UP).normalized() * RUN_M):
+			return set_at
+		if not floored.is_finite():
+			floored = set_at
+	if floored.is_finite():
+		return floored
+	return airy if airy.is_finite() else wish
 
 
 # Whether the way in is open, and one of these ways is open too. ZERO among them stands for the way in.

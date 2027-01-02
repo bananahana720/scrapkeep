@@ -5,6 +5,7 @@ extends "res://src/combat/crew_machine.gd"
 
 const PowderKeg := preload("res://src/combat/powder_keg.gd")
 
+const WALK := 4.6
 const HP := 74.0
 const WARN := 1.7
 # The gate falls, then the keg rolls so long. It lies still for the rest of the warning.
@@ -72,7 +73,7 @@ func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 6
 	weight = 2.0
-	walk_speed = 4.6
+	walk_speed = WALK
 	keep_near = 9.0
 	keep_far = 14.0
 	attack_range = 16.0

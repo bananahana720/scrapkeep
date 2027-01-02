@@ -5,6 +5,7 @@ extends SceneTree
 # half solid. Its shadow does not count.
 # PLANT --plant=off -> [roll 1: all of it is gone while the lens is inside]: it is only opened round the ball, as before
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
@@ -120,14 +121,14 @@ func _share(warden: Enemy) -> float:
 	var parts := warden.drawn_parts().filter(func(part): return is_instance_valid(part))
 	for part: GeometryInstance3D in parts:
 		if part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			RenderingServer.instance_set_layer_mask(part.get_instance(), 0)
+			PictureLayers.draw(part, 0)
 		else:
 			RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	var without := await _shot()
 	if not warden.gone_at_lens:
 		for part: GeometryInstance3D in parts:
 			RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), part.cast_shadow as int)
-			RenderingServer.instance_set_layer_mask(part.get_instance(), part.layers)
+			PictureLayers.draw(part, part.layers)
 	for glass: CanvasLayer in layers:
 		glass.visible = true
 	paused = false

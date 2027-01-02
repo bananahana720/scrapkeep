@@ -153,7 +153,7 @@ func _blow() -> void:
 	var first := _most_turned(seen[0], seen[1])
 	var whole := _most_turned(seen[0], seen[3])
 	_say("a blow turns far", whole > 20.0, "%.0f degrees" % whole)
-	_say("a blow does not jump out of its wind-up", first > whole * 0.3 and first < whole * 0.8, "%.0f of %.0f degrees in the first picture" % [first, whole])
+	_say("a blow does not jump out of its wind-up", first > whole * 0.45 and first < whole * 0.8, "%.0f of %.0f degrees in the first picture" % [first, whole])
 	foe.free()
 
 

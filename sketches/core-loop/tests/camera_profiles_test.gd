@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const T := preload("res://tests/support/t.gd")
@@ -49,6 +50,8 @@ func _process(_delta: float) -> bool:
 
 
 func _rig() -> Array:
+	# One switch calms every camera, so each new rig starts with it off.
+	MotionPrefs.reduced_motion = false
 	var target := Target.new()
 	var cam := ChaseCamera.new()
 	root.add_child(cam)

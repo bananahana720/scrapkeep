@@ -3,6 +3,7 @@ extends Node3D
 ## whole park. They stand without their drawn outlines: nobody misses those in dark water, and each of them would draw
 ## its part a second time.
 
+const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const WORN := "instance_shader_parameters/"
 
@@ -61,7 +62,7 @@ func follow() -> void:
 
 
 func _place(part: GeometryInstance3D, twin: GeometryInstance3D) -> void:
-	var shown := part.is_visible_in_tree() and part.layers & 1
+	var shown := part.is_visible_in_tree() and part.layers & (1 | CaveVault.ROOFED)
 	if shown != twin.visible:
 		twin.visible = shown
 	if shown:

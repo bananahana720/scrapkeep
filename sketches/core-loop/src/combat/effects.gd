@@ -19,7 +19,6 @@ const SPARK_LIFE := 0.12
 const ARC_WIDTH := 0.44
 # A short arc, such as one step of a rocket's trail, is no wider than this share of its length.
 const ARC_SLIM := 0.2
-const HULL_ARC_WIDTH := 0.18
 const RING_WIDTH := 0.42
 const SPARK_WIDTH := 0.15
 const SPARK_REACH := 0.95
@@ -40,8 +39,6 @@ const FROST_POINTS := 6
 const FROST_REACH := 0.8
 const QUAKE_SEGMENTS := 32
 const PRESS_POP := 0.4
-const STATUS_ARC_CAP := 18
-const STATUS_ARC_LIFE := 0.14
 const PLATE_M := 2.5
 const PLATE_BANDS := [-0.8, 0.0, 0.8]
 const PLATE_HALF_RAD := 0.75
@@ -175,33 +172,6 @@ func arc(from: Vector3, to: Vector3, color: Color) -> void:
 	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE,
 		"width": arc_width(from, to), "seed": _seed()})
 	set_process(true)
-
-
-func hull_filaments(center: Vector3, hull_radius: float, hull_half_height: float, primary := Palette.COBALT, accent := Palette.ANCIENT) -> void:
-	var governed: Vector3 = Density.live().apply(FLAIR_CLASS, 1.0, 1.0, STATUS_ARC_LIFE)
-	var strands := 1 if Density.live().value >= 0.7 else 2
-	var r := maxf(hull_radius, 0.7) * 1.15
-	var h := maxf(hull_half_height, 0.9) * 0.75
-	for i in strands:
-		if _arcs.size() >= STATUS_ARC_CAP:
-			_drop_oldest_arc()
-		var a0 := _arc_rng.randf_range(0.0, TAU)
-		var a1 := a0 + _arc_rng.randf_range(PI * 0.45, PI * 0.95)
-		var from := center + Vector3(cos(a0) * r, _arc_rng.randf_range(-h * 0.4, h * 0.5), sin(a0) * r)
-		var to := center + Vector3(cos(a1) * r, _arc_rng.randf_range(-h * 0.4, h * 0.5), sin(a1) * r)
-		var base := primary if i % 2 == 0 else accent
-		var tint := Color(base.r, base.g, base.b, FlashGuard.info(governed.x))
-		_arcs.append({"from": from, "to": to, "color": tint, "life": governed.z, "width": HULL_ARC_WIDTH, "seed": _seed()})
-	set_process(true)
-
-
-# A bolt is an attack and stays; the oldest thin arc makes room.
-func _drop_oldest_arc() -> void:
-	for i in _arcs.size():
-		var entry: Dictionary = _arcs[i]
-		if not entry.has("span"):
-			_arcs.remove_at(i)
-			return
 
 
 func ring(at: Vector3, radius: float, color: Color) -> void:

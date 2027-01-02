@@ -530,10 +530,10 @@ func _send_to_bar(card: TreeCard) -> void:
 	var destination := Rect2()
 	if hud != null and hud.ability_bar != null:
 		destination = hud.ability_bar.socket_on_screen(String(card.node.get("key", "")))
-	var duration := _transfer.launch(card, card.emblem(), destination, _ball_screen())
+	_transfer.launch(card, card.emblem(), destination, _ball_screen())
 	_tween.tween_method(func(progress: float) -> void:
 		_transfer.follow(_ball_screen())
-		_transfer.advance(progress), 0.0, 1.0, duration)
+		_transfer.advance(progress), 0.0, 1.0, KitTransfer.DURATION)
 
 
 func _play_out(chosen_index: int) -> void:

@@ -542,7 +542,7 @@ func _run() -> void:
 
 	BossModel._scenes["__probe__"] = PackedScene.new()
 	BossModel._coloured[1] = StandardMaterial3D.new()
-	var _camp_probe := CampCraftMeshes.guide_pip_mesh()
+	var _camp_probe := CampCraftMeshes.turntable_pedestal_mesh(1.5, 1.6, 0.3)
 	var _collar_probe := Sticky.build_led_collar_mesh(false)
 	CoreFlashGuard.on = true
 	t.check("BossModel holds cached scenes before reset", not BossModel._scenes.is_empty() and not BossModel._coloured.is_empty())

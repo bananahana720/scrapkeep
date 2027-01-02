@@ -64,7 +64,7 @@ func _compare() -> void:
 	var jobs := []
 	for hz: int in RATES:
 		for part: String in SHARES[Shares.suite(self)]:
-			jobs.append({"script": "res://tests/smash_groups_test.gd", "home": base.path_join("%s-%d" % [part, hz]), "args": ["--hz=%d" % hz, "--part=" + part]})
+			jobs.append({"script": "res://tests/smash_groups_test.gd", "home": base.path_join("%s-%d" % [part, hz]), "fps": 15, "args": ["--hz=%d" % hz, "--part=" + part]})
 	var i := 0
 	for result: Dictionary in ChildRuns.run(jobs, 240.0):
 		var label: String = " ".join(jobs[i]["args"])
@@ -113,8 +113,8 @@ func _loom() -> void:
 	var solid := await _roll(Vector2(9, 24), Vector2(1, 0), 40.0, 64.0)
 	_t.check("the lid carries a ball across without a step", over["reached"] and over["kept"] > solid["kept"] - 0.01 and over["high"] < 0.12, "%s against %s" % [over, solid])
 
-	var beside := await _roll(Vector2(66, -74), Vector2(0, 1), 50.0, 122.0)
-	var through := await _roll(Vector2(0, -74), Vector2(0, 1), 50.0, 122.0)
+	var beside := await _roll(Vector2(66, -54), Vector2(0, 1), 50.0, 102.0)
+	var through := await _roll(Vector2(0, -54), Vector2(0, 1), 50.0, 102.0)
 	print("SMASH beside the frames ", beside, " through them ", through)
 	_t.check("a fast ball goes through all eight", groups.left_in(FRAMES) == 0, "%d left" % groups.left_in(FRAMES))
 	_t.check("and keeps its speed", through["reached"] and through["kept"] > beside["kept"] - 0.03, "%s against %s" % [through, beside])

@@ -27,6 +27,7 @@ var _velocity := Vector3.ZERO
 var _from := Vector3.ZERO
 var _flying := false
 var _time := 0.0
+var _held_s := INF
 var _rings: Array[MeshInstance3D] = []
 var _landing: Array[MeshInstance3D] = []
 var _turn_to := Vector3.ZERO
@@ -36,12 +37,12 @@ var _view_turn := 0.0
 var _view_given := 0.0
 
 
-static func launch_velocity(current: Vector3, floor_speed: float, fallback_heading: Vector3) -> Vector3:
+static func launch_velocity(current: Vector3, floor_speed: float, fallback_heading: Vector3, lift := LIFT) -> Vector3:
 	var flat := Vector3(current.x, 0.0, current.z)
 	if flat.length() < floor_speed:
 		var heading := flat.normalized() if flat.length() > 0.5 else Vector3(fallback_heading.x, 0.0, fallback_heading.z).normalized()
 		flat = heading * floor_speed
-	return flat + Vector3.UP * LIFT
+	return flat + Vector3.UP * lift
 
 
 static func arc_point(origin: Vector3, velocity: Vector3, g: float, t: float) -> Vector3:
@@ -69,8 +70,13 @@ func _ring(mat: Material, radius: float) -> MeshInstance3D:
 	return ring
 
 
-static func rail_start(current: Vector3) -> Vector3:
-	return Vector3(current.x, 0.0, current.z) + Vector3.UP * LIFT
+static func rail_start(current: Vector3, lift := LIFT) -> Vector3:
+	return Vector3(current.x, 0.0, current.z) + Vector3.UP * lift
+
+
+# The lift that brings the ball back to the height it left from after so many seconds.
+static func lift_for(seconds: float, g: float) -> float:
+	return maxf(LIFT, 0.5 * g * seconds)
 
 
 func aim(heading: Vector3, camera = null) -> void:
@@ -79,7 +85,9 @@ func aim(heading: Vector3, camera = null) -> void:
 	_camera = camera
 
 
-func fire(origin: Vector3, velocity: Vector3, from := Vector3.INF) -> void:
+# After `held_s` the ball is the player's again and flies on by itself.
+func fire(origin: Vector3, velocity: Vector3, from := Vector3.INF, held_s := INF) -> void:
+	_held_s = held_s
 	_velocity = velocity
 	_from = velocity if from == Vector3.INF else from
 	_flying = true
@@ -134,6 +142,8 @@ func rail(delta: float) -> Variant:
 	if _view_turn != 0.0 and is_instance_valid(_camera):
 		_camera.yaw += _view_turn * (share - _view_given)
 	_view_given = share
+	if _time >= _held_s:
+		stop()
 	return rail_velocity(_from, _velocity, gravity, _turn, _time)
 
 

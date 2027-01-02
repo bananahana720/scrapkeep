@@ -245,14 +245,6 @@ static func sail_push(state, tuning, held: Vector3, move: Vector2) -> Vector3:
 	return (way - travel * way.dot(travel)) * tuning.f("sail_turn") * share
 
 
-static func slope_gravity(state, tuning) -> Vector3:
-	var g: Vector3 = Vector3.DOWN * tuning.f("gravity")
-	if not state.grounded:
-		return g
-	var n: Vector3 = state.contact_normal
-	return g - n * g.dot(n)
-
-
 static func resistance(state, tuning, intent, delta: float) -> Vector3:
 	var speed: float = state.velocity.length()
 	if speed <= 0.001:

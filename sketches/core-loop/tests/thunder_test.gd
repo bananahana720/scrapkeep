@@ -239,6 +239,7 @@ func _charge(hz: int) -> void:
 		kicks.append(_juice.thump_kick)
 		t.eq("i %d: a charge that wrecks %d leans in %d times" % [hz, count, count - 1], _grew(felt), count - 1)
 	t.check("i %d: each wreck kicks harder than the last" % hz, kicks[0] * 1.2 < kicks[1] and kicks[1] * 1.1 < kicks[2] and kicks[2] < kicks[0] * 2.0, "%s" % [kicks])
+	t.check("i %d: the first of them already kicks as hard as one ever did" % hz, float(kicks[0]) >= 0.7, "%.3f m" % float(kicks[0]))
 	t.eq("i %d: two too far apart are two charges" % hz, _grew(await _felt("ram", 2, 1.0, 0.7)), 0)
 	t.eq("i %d: a swung machine's wreck is the ball's" % hz, _grew(await _felt("flail", 1, 1.0)), 1)
 	t.eq("i %d: a turret's wrecks are not" % hz, _grew(await _felt("turret", 2, 1.0)), 0)

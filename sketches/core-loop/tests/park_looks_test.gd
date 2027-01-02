@@ -2,7 +2,8 @@
 extends SceneTree
 
 # A new park is only shown in single pictures under the cover, each after the driver has made what is new, and never in a
-# picture in which the game moves. --plant-eager shows it before the driver is done.
+# picture in which the game moves. --plant-eager shows it before the driver is done. A park that the driver knows gets
+# one look, and the game has made a real step in the dark before it.
 
 const ParkLooks := preload("res://src/presentation/park_looks.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -25,6 +26,14 @@ class Maker extends Node:
 	func settled() -> bool:
 		left -= 1
 		return left <= 0 or eager
+
+
+# Stands in for everything in the park: it makes a step only while the tree is not paused.
+class Stepper extends Node:
+	var steps := 0
+
+	func _physics_process(_delta: float) -> void:
+		steps += 1
 
 
 func _initialize() -> void:
@@ -74,14 +83,54 @@ func _run() -> void:
 	t.eq("never while the park was shown", both, 0)
 	t.check("in the end nothing is let through any more", not looks.shows and not looks.moves)
 	maker.eager = true
-	for row_ms: Array in [[LONGEST_MS, 1], [0, ParkLooks.LOOKS]]:
+	for known: bool in [true, false]:
 		var quick := ParkLooks.new()
-		quick.quick_ms = row_ms[0]
+		if known:
+			quick.at_known_park(LONGEST_MS)
 		var seen := 0
 		until = SimClock.display_msec() + LONGEST_MS
 		while SimClock.display_msec() < until and not quick.enough(maker):
 			seen += int(quick.shows)
 			await process_frame
-		var _ok := t.eq("a look within %d ms: so many are taken" % row_ms[0], seen, row_ms[1])
+		var _ok := t.eq("the driver knows the park: %s, so many looks are taken" % known, seen, 1 if known else ParkLooks.LOOKS)
+	await _moves_first(maker)
 	maker.free()
 	quit(t.verdict())
+
+
+func _moves_first(maker: Maker) -> void:
+	const PICTURES := 50
+	var stepper := Stepper.new()
+	root.add_child(stepper)
+	paused = true
+	await process_frame
+	stepper.steps = 0
+	maker.asked = 0
+	var known := ParkLooks.new()
+	known.at_known_park(LONGEST_MS)
+	# No step of the game fits in between these, as with pictures that come much faster than steps.
+	var ended := false
+	for i in PICTURES:
+		ended = known.enough(maker) or ended
+	var _ok := t.check("known park: it waits in the dark for a step, however many pictures pass",
+			known.moves and not known.shows and not ended and maker.asked == 0,
+			"moves %s, driver asked %d times" % [known.moves, maker.asked])
+	known = ParkLooks.new()
+	known.at_known_park(LONGEST_MS)
+	ended = false
+	var seen := 0
+	var steps_before := -1
+	var until := SimClock.display_msec() + LONGEST_MS
+	while not ended and SimClock.display_msec() < until:
+		paused = not known.moves
+		await process_frame
+		ended = known.enough(maker)
+		if known.shows:
+			seen += 1
+			if steps_before < 0:
+				steps_before = stepper.steps
+	paused = false
+	_ok = t.check("known park: the game made a step before the first look", steps_before >= 1, "%d steps" % steps_before)
+	_ok = t.eq("known park: one look is all", seen, 1)
+	_ok = t.check("known park: it comes to an end", ended)
+	stepper.free()

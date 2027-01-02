@@ -134,9 +134,10 @@ static func promote(rank: Dictionary, fallen: Dictionary) -> Dictionary:
 	return next
 
 
-static func send(spawner, rank: Dictionary, at: Vector3, health := 1.0) -> Node3D:
+# With an affix of this world it comes as an elite.
+static func send(spawner, rank: Dictionary, at: Vector3, health := 1.0, affix := "", world := 0) -> Node3D:
 	if spawner.has_method("muster"):
-		return spawner.muster(rank, at, "", Vector3.INF, health)
+		return spawner.muster(rank, at, affix, Vector3.INF, health, world)
 	return spawner.spawn_enemy(String(rank["kind"]), at)
 
 

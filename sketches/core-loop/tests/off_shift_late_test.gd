@@ -1,4 +1,4 @@
-# smoke: solo
+# smoke: solo fixed-fps=15
 # slow: two machines are shoved aside at three tick rates
 # guards: src/presentation/audio.gd _connect_all
 extends "res://tests/off_shift_test.gd"

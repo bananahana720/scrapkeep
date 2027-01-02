@@ -1,4 +1,4 @@
-# smoke: solo timeout=360s fixed-fps=60 (the real Pit, the real ball, headless)
+# smoke: solo timeout=360s fixed-fps=15 (the real Pit, the real ball, headless)
 extends SceneTree
 
 # The Pit fight end to end. The real ball is rolled at the real skips on the real ground at three speeds and three

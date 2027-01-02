@@ -16,6 +16,8 @@ uniform vec4 whole = vec4(1.0);
 // How bright it burns, 0 for any tool that cannot be used now. The dash is told the same number.
 uniform float burns = 1.0;
 uniform float pulse = 0.0;
+// 1 to 0 after a good blow gave it time back: the cold column burns for a moment.
+uniform float given = 0.0;
 uniform float there = 1.0;
 // 1 while the world asks for this tool: the sign fills the tube and the column of light gives way to it.
 uniform float called = 0.0;
@@ -34,7 +36,7 @@ void fragment() {
 	float full = bar * step(up, levels[part]);
 	// What refills climbs as a cold column.
 	vec3 burn = phosphor * wire * mix(0.03, 2.2, burns) + phosphor * bar * 0.03;
-	burn += full * mix(cold, phosphor * 1.8, whole[part]);
+	burn += full * mix(cold, phosphor * 1.8, max(whole[part], given));
 	burn += phosphor * burns * (0.12 + pulse) * exp(-dot(p, p) * 5.0);
 	vec3 screen = to_screen(c.rgb + lit(glass, UV * 0.5, 0.0).rgb);
 	ALBEDO = to_light(screen) + burn;

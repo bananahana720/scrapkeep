@@ -55,6 +55,11 @@ window/stretch/mode="canvas_items"
 
 theme/custom="res://assets/ui/scrapkeep_theme.tres"
 
+[internationalization]
+
+; An export leaves out the word-break data otherwise, and then wraps text only at spaces, never after a hyphen or a dash.
+locale/include_text_server_data=true
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
@@ -214,6 +219,14 @@ water_foam={
 wear_fields={
 "type": "sampler2D",
 "value": "res://assets/textures/wear/wear_fields.png"
+}
+surface_depth={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+surface_depth_steps={
+"type": "vec2",
+"value": Vector2(12, 3)
 }
 wear_slopes={
 "type": "sampler2D",

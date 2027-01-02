@@ -20,6 +20,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
+const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const Director := preload("res://src/world/director.gd")
 const Horde := preload("res://src/world/horde.gd")
 const HordeCrowd := preload("res://src/world/horde_crowd.gd")
@@ -309,6 +310,8 @@ func setup(ctx_ref, staged := false) -> void:
 	launch.name = "Launch"
 	ctx.root.add_child(launch)
 	launch.setup()
+	if ctx.player != null:
+		SignalWire.listen(ctx.player, "put_elsewhere", let_ride_go)
 	_setup_gorge()
 	if staged:
 		await get_tree().process_frame
@@ -2696,7 +2699,7 @@ func _step_director(delta: float) -> void:
 		director.build = ctx.spawner.build_read()
 	_director_scan_tick += 1
 	_hold_crowd()
-	if _director_alive_cached < 0 or _director_alive_cached <= 24 or (_director_scan_tick % 6) == 0 or not director.arrivals.is_empty():
+	if _director_alive_cached <= CrowdPace.FROM or (_director_scan_tick % (6 if _director_alive_cached > CrowdPace.HORDE_FROM else 3)) == 0 or not director.arrivals.is_empty():
 		_director_alive_cached = director_held(true)
 	_look_for_packs()
 	if director.needs_room(_director_alive_cached) or _director_scan_tick % 12 == 0 and pack_mind.horde_wants_room():
@@ -2816,12 +2819,15 @@ func _on_reward_chosen(_part_id: String) -> void:
 		return
 	var player = ctx.player
 	launch.gravity = ctx.tuning.f("gravity")
-	var velocity := Launch.launch_velocity(player.state.velocity, ctx.flow.exit_speed(), ctx.heading())
-	var start := Launch.rail_start(player.state.velocity)
+	@warning_ignore("unsafe_method_access")
+	var throw_s: float = ctx.flow.begin_throw()
+	var lift := Launch.lift_for(throw_s, launch.gravity)
+	var velocity := Launch.launch_velocity(player.state.velocity, ctx.flow.exit_speed(), ctx.heading(), lift)
+	var start := Launch.rail_start(player.state.velocity, lift)
 	if Vector2(start.x, start.z).length() < 0.5:
 		start = velocity
 	player.set_velocity_now(start)
-	launch.fire(player.ball_position(), velocity, start)
+	launch.fire(player.ball_position(), velocity, start, ctx.flow.LAUNCH_FLIGHT if throw_s > 0.0 else INF)
 	ctx.events.launched.emit(velocity)
 
 

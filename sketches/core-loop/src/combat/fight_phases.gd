@@ -86,10 +86,6 @@ func speed() -> float:
 	return _list(".speed_by_phase", 1.0)
 
 
-func ratcheted() -> bool:
-	return phase > 1
-
-
 func cue(attack_id: String) -> void:
 	if _events != null and _events.has_signal("attack_cued"):
 		_events.attack_cued.emit(fight_id, attack_id, CUED_TOTAL)

@@ -20,6 +20,7 @@ extends SceneTree
 #   G  through the game: the speech bubble’s seat, and the hand-over from the gate's
 #      event to the take, in both orders and scrapless
 
+const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -677,7 +678,7 @@ func _game_part() -> void:
 	var view := Vector2(root.get_visible_rect().size)
 	var workshop = game.get_node("Workshop")
 	var bubble = workshop.bubble
-	var base_y := view.y * 0.30
+	var base_y := MossBubble.seats(view, Vector2.ONE)[0].position.y
 	# The gates stand on a slope: the ball is put back here before it has rolled past them.
 	var stood: Vector3 = game.player.ball_position()
 	# They stand to the side of the ball's way: the player has turned to them.
@@ -701,7 +702,7 @@ func _game_part() -> void:
 	ClearScreen.now(game)
 	bubble.bark({"text": "Pump crew: mind the gates"}, "moss_beat")
 	await process_frame
-	_t.check("G. the bubble sits at the 30 percent line", is_equal_approx(bubble.position.y, base_y), "y %.1f, seat %.1f" % [bubble.position.y, base_y])
+	_t.check("G. the bubble sits in its seat", is_equal_approx(bubble.position.y, base_y), "y %.1f, seat %.1f" % [bubble.position.y, base_y])
 	await process_frame
 	_t.check("G. and it stays there", is_equal_approx(bubble.position.y, base_y), "y %.1f" % bubble.position.y)
 	# A rect planted in its seat: it eases down below it, clear of it, and comes back up when the rect goes.
@@ -752,6 +753,11 @@ func _game_part() -> void:
 	var kept: int = gates.keep_clear_rects().size()
 	var tops: Array = gates.offers.map(func(offer): return root.get_camera_3d().unproject_position(offer["at"] + Vector3.UP * RewardGates.HEIGHT).round())
 	_t.check("G. the dear piece's name is one more to keep clear of", kept == of_gates + 1, "%d names, %d of them the gates' (at %s), the piece at %s on screen" % [kept, of_gates, tops, root.get_camera_3d().unproject_position(gates.beside["top"]) if gates.beside.has("top") else "none"])
+	# The piece hangs lower than a short line reaches, so the crew has more to say.
+	@warning_ignore("unsafe_method_access")
+	bubble.bark({"text": "Pump crew: " + "mind the gates and whatever hangs beside them, ".repeat(5)}, "moss_beat")
+	for _i in 20:
+		await process_frame
 	_t.check("G. the bubble makes way for the dear piece's name", bubble.position.y > base_y, "y %.1f seat %.1f, bubble %s '%s', names %s" % [bubble.position.y, base_y, bubble.size, bubble.text if bubble.visible else "", gates.keep_clear_rects()])
 	# Gates open: once the bubble has settled it is clear of the shown names.
 	for _i in 40:

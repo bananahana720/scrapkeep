@@ -47,7 +47,12 @@ func _wall() -> void:
 	var z: float = first.global_position.z
 	it.turn_down(_base + Vector3(0, 1, 16.9), Vector3(0, 0, -1))
 	_t.eq("wall: the same wall is no second swing", it.swings(), 1)
-	await _seconds(0.5)
+	await _seconds(0.12)
+	var pulled: Array = it.falling().duplicate()
+	_t.check("wall: they have all begun to tip over at once", pulled.all(func(enemy: Node3D) -> bool: return _leans(enemy) > 12.0 and _leans(enemy) < 60.0), "")
+	await _seconds(0.38)
+	_t.check("wall: they lie with their heads to it", pulled.all(func(enemy: Node3D) -> bool: return enemy.visual_root().global_basis.y.normalized().z > 0.8), "")
+	_t.check("wall: they fall side by side, not to one spot", pulled.all(func(enemy: Node3D) -> bool: return absf(enemy.velocity.x) < 3.0), "%s" % [pulled.map(func(enemy: Node3D) -> float: return snappedf(enemy.velocity.x, 0.1))])
 	_t.check("wall: they fall towards the wall", first.global_position.z > z + 2.0, "%.1f m" % (first.global_position.z - z))
 	z = first.global_position.z
 	it.turn_down(_base + Vector3(0, 1, -16.9), Vector3(0, 0, 1))
@@ -63,6 +68,7 @@ func _wall() -> void:
 	it.turn_down(_base + Vector3(0, 1, 16.9), Vector3(0, 0, -1))
 	_t.eq("wall: then it rests", it.swings(), 0)
 	_t.check("wall: nothing stays let through the ball", await _none_held(pack), "")
+	_t.check("wall: they stand up again", pack.all(func(enemy: Variant) -> bool: return not is_instance_valid(enemy) or _leans(enemy) < 45.0), "")
 	await _seconds(it.p("rest"))
 	_clear(pack)
 	# The same by riding.
@@ -77,6 +83,11 @@ func _wall() -> void:
 	near.free()
 	_clear(pack)
 	_drop("wrong_way_down")
+
+
+# Degrees between what is drawn of it and upright.
+static func _leans(enemy: Node3D) -> float:
+	return rad_to_deg(enemy.visual_root().global_basis.y.angle_to(Vector3.UP))
 
 
 func _floor() -> void:

@@ -13,6 +13,7 @@ const World := preload("res://src/world/world.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Dials := preload("res://src/core/challenge_dials.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkTable := preload("res://src/world/park_table.gd")
 
 var _t := T.new("crowd_rhythm_test")
 
@@ -49,6 +50,8 @@ func _initialize() -> void:
 	_dial()
 	_after_rest()
 	_told()
+	_road()
+	_shots_out_of_reach()
 	quit(_t.verdict())
 
 
@@ -408,6 +411,159 @@ func _after_rest() -> void:
 			came += director.arrivals.size() + due.size() - before
 			most = maxi(most, came)
 	told = _t.check("a rest does not end in a rush", since < INF and most <= 4, "%d" % most)
+
+
+# Seconds from the start of a build until its sign, after `hordes` hordes. The ball is in reach of a shot for the first
+# `reach_s` seconds of it.
+func _build_s(hz: int, hordes: int, shots: bool, reach_s: float, call_it := false) -> float:
+	var rhythm := Rhythm.new(7)
+	if shots:
+		rhythm.shots_call()
+	var step := 1.0 / hz
+	if hordes > 0:
+		for next: int in [Rhythm.Phase.REST, Rhythm.Phase.BUILD]:
+			for _i in 200 * hz:
+				if rhythm.phase == next:
+					break
+				rhythm.advance(step, false, 0.0)
+	if call_it:
+		rhythm.shot_in_reach = reach_s > 0.0
+		var _taken := rhythm.bring_forward()
+	var ticks := 0
+	while rhythm.phase == Rhythm.Phase.BUILD and ticks < 200 * hz:
+		rhythm.shot_in_reach = ticks * step < reach_s
+		rhythm.advance(step, false, 0.0)
+		ticks += 1
+	return ticks * step
+
+
+# Where no shot can be reached to call the horde, the clock waits as it does in a park without shots.
+func _shots_out_of_reach() -> void:
+	for hz: int in [60, 90, 120]:
+		for hordes: int in [0, 1]:
+			var label := "%d Hz, after %d hordes: " % [hz, hordes]
+			var longer := Rhythm.SHOTS_WAIT if hordes > 0 else Rhythm.SHOTS_FIRST
+			var plain := _build_s(hz, hordes, false, INF)
+			var out := _build_s(hz, hordes, true, 0.0)
+			var near := _build_s(hz, hordes, true, INF)
+			var left := _build_s(hz, hordes, true, plain)
+			told = _t.near(label + "out of reach the clock waits as without shots", out, plain, 2.5 / hz)
+			told = _t.near(label + "in reach it leaves time for a call", near, plain * longer, 3.5 / hz)
+			told = _t.check(label + "a ball that leaves the shots midway waits something between", left > plain + 1.0 and left < near - 1.0, "%.2f s between %.2f and %.2f" % [left, plain, near])
+			told = _t.check(label + "a called horde does not wait, in reach or not", _build_s(hz, hordes, true, 0.0, true) <= 1.5 / hz and _build_s(hz, hordes, true, INF, true) <= 1.5 / hz, "")
+	var full := Rhythm.new(7)
+	full.shots_call()
+	full.shot_in_reach = false
+	full.left_over(3, true)
+	var ticks := 0
+	while full.phase == Rhythm.Phase.BUILD and ticks < 10 * 60:
+		full.advance(1.0 / 60.0, false, 0.0)
+		ticks += 1
+	told = _t.near("out of reach, a horde that found no room still waits WAIT_S", ticks / 60.0, Rhythm.WAIT_S, 0.05)
+	var step := (ParkTable as GDScript).source_code.get_slice("rhythm.shots_call()", 1).get_slice("\nfunc ", 0)
+	told = _t.check("the park table says every step whether a shot is in reach", step.contains("\tcrowd.rhythm.shot_in_reach = _shots.any("), "")
+
+
+# A horde from its start, with a pack `far` m behind, INF for none left. Between `from_s` and `to_s` something else goes on:
+# a machine strikes, the light ones are round the ball, the ball is at a gate or by a crew. `hurt`: full heat at once.
+func _drive(far: float, what := "", from_s := 0.0, to_s := 0.0, hard := false, hurt := false) -> Dictionary:
+	var director := _in_horde()
+	if hurt:
+		director.rhythm.hurt(1.0)
+	var out := {"rest": INF, "build": INF, "last_near": 0.0, "to_come": 0, "first": INF, "groups": 0}
+	var seen := {}
+	var crew := {"id": "crew", "at": Vector2.ZERO, "calm_m": {"in": 40.0, "out": 50.0}}
+	for i in 150 * 60:
+		var t := i / 60.0
+		var on := t >= from_s and t < to_s
+		director.pack_near = false
+		director.packs_near = 0
+		director.strike_near = on and what == "strike"
+		director.light_near = on and what == "light"
+		director.away = on and what == "gate"
+		director.mind_the_crews(1.0 / 60.0, [crew] if on and what == "crew" else [], Vector2.ZERO)
+		if is_finite(far):
+			director.tell_pack(Vector2(-far, 0.0), Vector2.ZERO)
+		if hard and director.rhythm.phase == Rhythm.Phase.FADE:
+			director.rhythm.heat = Rhythm.CALM
+		var before := director.arrivals.size()
+		var due := director.advance(1.0 / 60.0, 0)
+		var phase := director.rhythm.phase
+		if is_inf(out.rest):
+			out.to_come = director.to_come()
+			if not director.arrivals.is_empty() or not due.is_empty() or director.strike_near or director.light_near:
+				out.last_near = t
+			if phase == Rhythm.Phase.REST:
+				out.rest = t
+		elif is_inf(out.build) and phase == Rhythm.Phase.BUILD:
+			out.build = t
+			seen.clear()
+			before = 0
+		if is_finite(out.build):
+			for n in range(before, director.arrivals.size()):
+				var arrival: Dictionary = director.arrivals[n]
+				seen[arrival.get("pack", -2 - n)] = true
+			if not seen.is_empty() and is_inf(out.first):
+				out.first = t - out.build
+			if t - out.build >= 1.0:
+				break
+	out.groups = seen.size()
+	return out
+
+
+# Machines left behind must not hold up the next horde, and the rest counts from the last of the fight.
+func _road() -> void:
+	var left := _drive(70.0)
+	told = _t.check("a horde left behind still sends all its groups", left.to_come < Director.HORDE_PACK.x, "%d machines still to come" % left.to_come)
+	told = _t.near("and then fades LEFT_BEHIND_S after the last of them", left.rest - left.last_near, Rhythm.LEFT_BEHIND_S, 0.1)
+	told = _t.near("the quiet from the last of the fight to the next build is one rest", left.build - left.last_near, Rhythm.REST_S.x, 0.1)
+	told = _t.check("as it ends one group sets out at once", left.first <= 0.05 and left.groups == 1, "after %.2f s, %d groups" % [left.first, left.groups])
+	# A gate between two groups is quiet for longer than LEFT_BEHIND_S, with groups still to come.
+	var gated := _drive(70.0, "gate", 15.0, 25.0)
+	told = _t.check("the fade holds while groups are left, however quiet it was", gated.to_come < Director.HORDE_PACK.x, "%d machines still to come" % gated.to_come)
+	var hard := _drive(70.0, "", 0.0, 0.0, true)
+	told = _t.near("after a hard time that quiet is the long rest", hard.build - hard.last_near, Rhythm.REST_S.y, 0.2)
+	var natural := _drive(INF)
+	told = _t.near("a horde with nobody left: the same one rest", natural.build - natural.last_near, Rhythm.REST_S.x, 0.1)
+	var near := _drive(40.0, "", 0.0, 0.0)
+	told = _t.check("a pack 40 m off holds the fade to its longest", near.rest >= Rhythm.HORDE_MOST_S + Rhythm.FADE_MOST_S - 0.2, "rest after %.1f s" % near.rest)
+	for what: String in ["strike", "light"]:
+		var held := _drive(70.0, what, 0.0, 38.0)
+		told = _t.check("%s: holds the fade, and the rest counts from its end" % what, held.rest >= 38.0 and absf(held.build - held.last_near - Rhythm.REST_S.x) <= 0.1, "rest at %.1f s, quiet %.1f s" % [held.rest, held.build - held.last_near])
+	# 30 s of another's rule, begun when the whole horde is in, are no part of the rest.
+	var all_in: float = left.last_near + 1.0
+	for what: String in ["crew", "gate"]:
+		var held := _drive(70.0, what, all_in, all_in + 30.0)
+		told = _t.near("%s: time held is no rest" % what, held.build - held.last_near - 30.0, Rhythm.REST_S.x, 0.2)
+	var hurt := _drive(70.0, "", 0.0, 0.0, false, true)
+	told = _t.check("a badly hurt ball that left its horde does not wait the longest fade", hurt.rest <= 15.0 and hurt.build - hurt.rest >= 1.0, "rest after %.1f s, then %.1f s of it" % [hurt.rest, hurt.build - hurt.rest])
+	_blows()
+
+
+# A blow from elsewhere begins the quiet anew, however long nobody was near before it. The park is full, so that the
+# clock's own groups do not end that quiet first.
+func _blows() -> void:
+	for blows: int in [1, 2]:
+		var director := Director.new(5)
+		director.rhythm = Rhythm.new(5)
+		for _i in 8 * 60:
+			var _due := director.advance(1.0 / 60.0, 500)
+		var label := "a full blow in the build" if blows == 1 else "and a second one in its fade"
+		var built := director.rhythm.phase == Rhythm.Phase.BUILD and director.rhythm.clear_s >= 7.9
+		director.rhythm.hurt(1.0)
+		if blows == 2:
+			for _i in 6 * 60:
+				var _due := director.advance(1.0 / 60.0, 500)
+			built = built and director.rhythm.phase == Rhythm.Phase.FADE
+			director.rhythm.hurt(1.0)
+		var ticks := 0
+		var resting := 0
+		while ticks < 60 * 60 and not (resting > 0 and director.rhythm.phase == Rhythm.Phase.BUILD):
+			var _due := director.advance(1.0 / 60.0, 500)
+			ticks += 1
+			resting += int(director.rhythm.phase == Rhythm.Phase.REST)
+		var quiet := ticks / 60.0
+		told = _t.check(label + " is followed by the long quiet, most of it the rest's own", built and quiet >= Rhythm.REST_S.y - 0.2 and quiet <= Rhythm.REST_S.y + 0.2 and resting >= 8 * 60, "%.2f s from the blow, %.2f s of rest" % [quiet, resting / 60.0])
 
 
 class Ground:

@@ -4,7 +4,9 @@ extends SceneTree
 # Kest's blink carries the ball further in one step than the gates believe a ball can roll (RewardGates.LEAP_M). One that
 # starts in front of an open gate and ends behind it still takes the card, with the stick pressed or let go, at 60, 90 and
 # 120 Hz, and in a horde, where the gates look only every sixth tick, both just after a look and in the tick of one. One past the end of the
-# row takes none, and neither does a ball that is carried over the line right after a blink.
+# row takes none, and neither does a ball that is carried over the line right after a blink. One that ends far before a gate
+# does not light it: a blink says nothing about how soon the ball gets there, also when a wall cuts it short. Two blinks
+# between two looks take the card like one.
 # The real pilot presses the real key at the real gates of the first park. What a card leads to is left out, so that the
 # same gates can stand again for the next blink. Brindle's two gates hear of a blink too.
 
@@ -34,7 +36,13 @@ const ROLL_MS := 12.0
 const BEFORE_M := 6.0
 const LIFT_M := 1.3
 const PAST_ROW_M := 3.0
-enum { THROUGH, BESIDE, CARRIED }
+# How much further back a blink starts that ends about 40 m before the gate.
+const FAR_M := 42.0
+# As far before the gate two blinks in a row start, and as near the ball stands the wall that cuts one short.
+const TWICE_M := 12.0
+const WALL_M := 5.0
+const WALL_SIZE := Vector3(6.0, 6.0, 1.0)
+enum { THROUGH, BESIDE, CARRIED, SHORT, CUT, TWICE }
 
 
 # Counts as a horde without one.
@@ -78,9 +86,12 @@ func _run() -> void:
 			await _blink("%d Hz, no stick" % hz, hz, THROUGH, {})
 		await _blink("past the row", 90, BESIDE, FORWARD)
 		await _blink("carried off after it", 90, CARRIED, FORWARD)
+		await _blink("far before the gate", 90, SHORT, FORWARD)
+		await _blink("far before the gate, at a wall", 90, CUT, FORWARD)
 		_crowd.crowded = true
 		await _blink("horde, just after a look", 90, THROUGH, {}, LOOK + 1)
 		await _blink("horde, in the tick of a look", 90, THROUGH, {}, LOOK)
+		await _blink("horde, two between two looks", 90, TWICE, {}, LOOK + 1)
 		_crowd.crowded = false
 	_gates = null
 	await _brindle()
@@ -168,25 +179,67 @@ func _blink(label: String, hz: int, kind: int, hold: Dictionary, in_tick := -1) 
 	_taken = 0
 	_blinks.clear()
 	_source.hold = hold
-	player.reset_to(at - facing * (BEFORE_M + (10.0 if kind == CARRIED else 0.0)), facing * ROLL_MS)
+	var from := BEFORE_M
+	match kind:
+		CARRIED:
+			from += 10.0
+		SHORT, CUT:
+			from += FAR_M
+		TWICE:
+			from = TWICE_M
+	player.reset_to(at - facing * from, facing * ROLL_MS)
 	await _c.ticks(HORDE_TICKS + 2)
 	# The press is read in this tick and blinks in the next.
 	while in_tick >= 0 and (Engine.get_physics_frames() + 1) % HORDE_TICKS != in_tick:
 		await physics_frame
 	var before := (player.ball_position() - at).dot(facing)
 	var early := _taken
+	var wall: StaticBody3D = null
+	if kind == CUT:
+		wall = _wall(player.ball_position() + facing * WALL_M, facing)
+		await physics_frame
 	_source.press = {"shift_pressed": true}
 	var longest := 0.0
+	var lit: Array[int] = [_gates.lit()]
 	var was := player.ball_position()
 	for i in HORDE_TICKS * 2:
 		await physics_frame
 		longest = maxf(longest, was.distance_to(player.ball_position()))
 		was = player.ball_position()
+		if not _gates.lit() in lit:
+			lit.append(_gates.lit())
+		if kind == TWICE and _blinks.size() == 1 and i < HORDE_TICKS and _source.press.is_empty():
+			abilities.refill()
+			_source.press = {"shift_pressed": true}
 		if kind == CARRIED and _blinks.size() == 1:
 			_blinks.append(0.0)
 			player.reset_to(at + facing * 6.0, facing * ROLL_MS)
 			longest = maxf(longest, _blinks[0])
 	var behind := (player.ball_position() - at).dot(facing)
-	var _premise := _t.check("%s: one step carries the ball over the line, further than it can roll" % label, armed and early == 0 and (in_tick < 0 or _blink_tick % HORDE_TICKS == in_tick) and not _blinks.is_empty()
+	if kind == SHORT or kind == CUT:
+		var ends := "armed %s, %.1f m to %.1f m, longest step %.2f m, blinks %s" % [armed, before, behind, longest, _blinks]
+		if kind == SHORT:
+			var _far := _t.check("%s: the blink ends about 40 m short" % label, armed and _blinks.size() == 1 and longest > RewardGates.LEAP_M and absf(behind + 40.0) < 4.0, ends)
+		else:
+			wall.free()
+			var _cut := _t.check("%s: the wall cuts the blink short" % label, armed and _blinks.size() == 1 and longest > 1.0 and longest < WALL_M and behind < -30.0, ends)
+		var _dark := _t.eq("%s: gates that stood lit" % label, lit, [-1])
+		return
+	if kind == TWICE:
+		var _two := _t.check("%s: both lie between the same two looks" % label, _blinks.size() == 2 and _blink_tick % HORDE_TICKS > LOOK + 1
+			and before < -RewardGates.LEAP_M, "blinks %s, the last in tick %d" % [_blinks, _blink_tick % HORDE_TICKS])
+	var _premise := _t.check("%s: one step carries the ball over the line, further than it can roll" % label, armed and early == 0 and (in_tick < 0 or kind == TWICE or _blink_tick % HORDE_TICKS == in_tick) and not _blinks.is_empty()
 		and before < 0.0 and behind > 0.0 and longest > RewardGates.LEAP_M, "armed %s, %.1f m to %.1f m, longest step %.2f m, blinks %s in tick %d" % [armed, before, behind, longest, _blinks, _blink_tick % HORDE_TICKS])
-	var _cards := _t.eq("%s: cards" % label, _taken, 1 if kind == THROUGH else 0)
+	var _cards := _t.eq("%s: cards" % label, _taken, 1 if kind in [THROUGH, TWICE] else 0)
+
+
+func _wall(at: Vector3, facing: Vector3) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	var holder := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = WALL_SIZE
+	holder.shape = box
+	wall.add_child(holder)
+	root.add_child(wall)
+	wall.global_transform = Transform3D(Basis.looking_at(facing), at)
+	return wall

@@ -21,6 +21,25 @@ const DECLARES =
 const INNER =
   /^\t(?:@\w+(?:\([^)\n]*\))?[ \t]+)*(?:static[ \t]+)?(?:func|var|const|signal)[ \t]+(\w+)/;
 
+const ENUM = /^\t?enum[ \t]+(\w+)[^{\n]*\{([^}]*)\}/gm;
+
+// quirk: every "State.LOCKED" an enum still holds. Only so written does a member excuse its name: Shop.LOCKED stays gone.
+function enumMembers(texts) {
+  const held = new Set();
+  for (const text of texts) {
+    for (const [, name, body] of text.matchAll(ENUM)) {
+      for (const member of body.replace(/#.*$/gm, "").split(",")) {
+        const found = /^\s*(\w+)/.exec(member);
+        if (found) held.add(`${name}.${found[1]}`);
+      }
+    }
+  }
+  return held;
+}
+
+const withoutEnums = (line, held) =>
+  line.replace(/\b\w+\.\w+\b(?!\.)/g, (pair) => (held.has(pair) ? "" : pair));
+
 // quirk: a tab deep var is a member inside an inner class and a local anywhere else.
 export function memberNames(text) {
   const names = [];
@@ -36,7 +55,7 @@ export function memberNames(text) {
 
 // quirk: the engine's own containers and nodes answer to these, so a script's member of the same name says nothing.
 const ENGINE = new Set(
-  "add append clear color connect count duplicate emit erase find free get has hide keys length modulate name new play position rotation scale set show size start stop text value values visible x y z".split(
+  "add append assign clear color connect count duplicate emit erase find free get has hide keys length modulate name new play position rotation scale set show size start stop text value values visible x y z".split(
     " ",
   ),
 );
@@ -279,11 +298,14 @@ export function goneNames(root, { base, sketch = DEFAULT_SKETCH, pr = false } = 
   if (!gone.length) return [];
   const rows = rowsNaming(texts, new Set(gone));
   if (!rows.size) return [];
+  const held = enumMembers(texts.values());
   const candidates = [];
   for (const [name, naming] of rows) {
     const key = asKey(name);
     const keyed = new Set(naming.filter(({ text }) => key.test(text)).map(({ file }) => file));
-    const used = naming.filter((row) => uses(row.text, name, keyed.has(row.file), keyed.size > 0));
+    const used = naming.filter((row) =>
+      uses(withoutEnums(row.text, held), name, keyed.has(row.file), keyed.size > 0),
+    );
     if (used.length) candidates.push([name, used]);
   }
   if (!candidates.length) return [];

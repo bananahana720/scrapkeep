@@ -1,5 +1,6 @@
 extends Node
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const CoreLoadRing := preload("res://src/combat/core_load_ring.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
@@ -19,6 +20,7 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const CounterSign := preload("res://src/presentation/counter_sign.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const ThrowMark := preload("res://src/presentation/throw_mark.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
@@ -48,6 +50,7 @@ const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const FirstMeshes := preload("res://src/presentation/first_meshes.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const SalvageCast := preload("res://src/combat/salvage_cast.gd")
 const BrindleRider := preload("res://src/presentation/brindle_rider.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
@@ -691,8 +694,16 @@ func _step_extra(step: Dictionary) -> Node3D:
 				_boss_meshes = _held.get(String(step["path"]), null)
 				if _boss_meshes == null:
 					_boss_meshes = load(String(step["path"]))
-				for i in _boss_meshes.surfaces.size():
+				var count := _boss_meshes.surfaces.size()
+				for i in range(0, count, EXTRA_MATS_PER_FRAME):
+					_extra_queue.append({"kind": "boss_paints", "from": i, "to": mini(i + EXTRA_MATS_PER_FRAME, count)})
+				for i in count:
 					_extra_queue.append({"kind": "boss_mesh", "id": i})
+			return null
+		"boss_paints":
+			for i in range(int(step["from"]), int(step["to"])):
+				_boss_meshes.read_paint(i)
+			_line.ask_again()
 			return null
 		"boss_mesh":
 			_asked_meshes.append(_boss_meshes.ask(int(step["id"])))
@@ -718,7 +729,7 @@ func _step_extra(step: Dictionary) -> Node3D:
 		"elite":
 			var affix := String(step["id"])
 			var holder := _make_extra_holder("elite")
-			_add_warm_views(holder, [ArrivalGates.warm_view(affix), ShellBreak.warm_crest(EliteAffixes.crown_mesh(affix))])
+			_add_warm_views(holder, [ArrivalGates.warm_view(affix), ShellBreak.warm_crest(EliteAffixes.crown_mesh(affix)), CounterSign.warm_view()])
 			var rig := EliteAffixes.attach_affix_rig(holder, affix)
 			_stage_kept.append((rig.get_node("AffixAura") as MeshInstance3D).material_override)
 			_uncull(holder)
@@ -1389,7 +1400,7 @@ func _show_holder(holder: Node3D, live: bool, frame: int) -> void:
 	# A model drawn at once waits for the driver, and the picture with it. What only stands there is made beside the play.
 	if live and ctx != null and not _asking() and not get_viewport().disable_3d and not _under_a_cover():
 		for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
-			view.layers = 0
+			PictureLayers.put(view, 0)
 		_undrawn = true
 	_shown.append(holder)
 	_shown_frame = frame
@@ -1429,7 +1440,7 @@ func _advance_shown(live: bool, frame: int) -> void:
 				# moving. Submit its surfaces without forcing a visible draw.
 				if live and not _under_a_cover():
 					for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
-						view.layers = 0
+						PictureLayers.put(view, 0)
 					_undrawn = true
 				debris.append(holder)
 				continue
@@ -1590,6 +1601,9 @@ static func _uncull(root: Node) -> void:
 		(root as GeometryInstance3D).extra_cull_margin = 16384.0
 	for geo in root.find_children("*", "GeometryInstance3D", true, false):
 		(geo as GeometryInstance3D).extra_cull_margin = 16384.0
+		var shadow := MachineShadow.of(geo)
+		if shadow != null:
+			RenderingServer.instance_set_extra_visibility_margin(shadow.get_instance(), 16384.0)
 
 
 static func spawn_view(kit: Script, parent: Node, target, ground, kind := "") -> Node3D:
@@ -1676,7 +1690,7 @@ static func glow_warm(holder: Node3D) -> int:
 		copy.skin = view.skin
 		copy.cast_shadow = view.cast_shadow
 		copy.material_overlay = view.material_overlay
-		copy.layers = view.layers
+		PictureLayers.put(copy, view.layers)
 		copy.transform = view.transform
 		view.get_parent().add_child(copy)
 		copy.skeleton = view.skeleton
@@ -1705,14 +1719,6 @@ static func kit_of(kind: String) -> Script:
 
 static func kind_of(kit: Script) -> String:
 	return kit.resource_path.get_file().get_basename()
-
-
-static func held_has(path: String) -> bool:
-	return _held.has(path)
-
-
-func queue_items() -> Array:
-	return _queue.duplicate()
 
 
 func is_warmed() -> bool:

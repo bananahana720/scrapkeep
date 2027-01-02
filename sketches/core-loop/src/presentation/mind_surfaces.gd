@@ -118,16 +118,6 @@ static func dress(root: Node, cuff_tint := Color.WHITE) -> void:
 				mi.set_surface_override_material(s, dressed)
 
 
-static func set_lamp_dead(root: Node, index: int, dead := true) -> void:
-	var lamp := root.find_child("Lamp_%d" % index, true, false) as MeshInstance3D
-	if lamp == null or lamp.mesh == null:
-		return
-	var slot := "mn_lamp_dead" if dead else ("mn_lamp_%d" % index)
-	var m := material_for(slot)
-	if m != null:
-		lamp.set_surface_override_material(0, m)
-
-
 static func set_dim(root: Node, factor: float) -> void:
 	var f := clampf(factor, 0.15, 1.0)
 	for n in root.find_children("*", "MeshInstance3D", true, false):

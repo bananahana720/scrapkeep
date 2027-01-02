@@ -6,7 +6,10 @@ extends SceneTree
 # never quieted by the crowd rule, a sound steps back for each more important one and per doubling of its own rank, and a
 # telegraph makes room: every other effect but a warning steps down while it sounds.
 const Game := preload("res://src/game.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const AudioDirector := preload("res://src/presentation/audio.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const MusicDsp := preload("res://src/presentation/music_dsp.gd")
 const BossBreath := preload("res://src/presentation/boss_breath.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -315,6 +318,7 @@ func _fight_mix() -> void:
 		audio.music_dsp.step_moments(10.0)
 		_game.ctx.events.enemy_struck.emit(machine, blow[0], blow[1])
 		_check("a %s of %.0f opens the lows: %s" % blow, (open.call() < 0.0) == blow[2], str(open.call()))
+	_room_for_a_hit(audio.music_dsp, machine, kick)
 	machine.queue_free()
 	var rest := AudioServer.get_bus_index(MixRows.REST_BUS)
 	var master := AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) as AudioEffectCompressor
@@ -347,6 +351,7 @@ func _fight_mix() -> void:
 			shares.append(snappedf(audio.music_dsp.snapshot()["gap_db"][0] / float(gap["db"]), 0.01))
 		_check("the gap %s bit by bit over %.0f s" % [way[2], row[way[1]]], shares == ([0.25, 0.5, 0.75, 1.0] if way[0] == "miniboss" else [0.75, 0.5, 0.25, 0.0]), str(shares))
 	audio.tend_fight_room("miniboss", 10.0)
+	_gap_for_a_warning(audio, gap)
 	_check("a warning gives up lows alone, under its own place", is_equal_approx(linear_to_db(warn_shelf.gain) * 2.0, float(warn_row["db"])) and warn_row["db"] < 0.0 and warn_shelf.cutoff_hz <= 300.0)
 	audio.tend_fight_room("roam", float(row["out_s"]) * 0.5)
 	_check("they come forward slower than they step back", is_equal_approx(lane.call()[0], float(row["db"]) * 0.5) and row["out_s"] > row["in_s"], str(lane.call()))
@@ -375,6 +380,41 @@ func _fight_mix() -> void:
 
 
 # Things of the world play their own warnings. One that can hit the ball is in the warnings' lane and keeps its loudness there.
+# While a warning sounds the band leaves it more room, in its own range alone, and takes it back.
+func _gap_for_a_warning(audio: AudioDirector, gap: Dictionary) -> void:
+	var dsp: MusicDsp = audio.music_dsp
+	var now := func() -> float: return snappedf(dsp.snapshot()["gap_db"][0], 0.01)
+	dsp.step_moments(10.0)
+	var _played: bool = audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_tick")
+	dsp.step_moments(float(gap["open_s"]) * 0.5)
+	_check("a warning opens the gap further, and not in a step", now.call() < float(gap["db"]) and now.call() > float(gap["warned_db"]), str(now.call()))
+	dsp.step_moments(float(gap["open_s"]) * 0.5)
+	_check("all the way in %.2f s" % float(gap["open_s"]), now.call() == float(gap["warned_db"]) and float(gap["warned_db"]) < float(gap["db"]), str(now.call()))
+	_check("and the music above it stays whole", is_equal_approx(dsp.snapshot()["gap_db"][1], -dsp.snapshot()["gap_db"][0]))
+	dsp.step_moments(float(gap["hold_s"]))
+	dsp.step_moments(float(gap["back_s"]))
+	_check("then it is the gap of any fight again", now.call() == float(gap["db"]), str(now.call()))
+	_played = audio.play("enemy_spawned", 0.0, 1.0, "SFX", "enemy_arrive")
+	dsp.step_moments(float(gap["open_s"]))
+	_check("a machine that only arrives opens it no further", now.call() == float(gap["db"]), str(now.call()))
+	audio.allow_spatial_without_live_output = true
+	_played = audio.play_at("threat_instant", Vector3(5.0, 0.0, 5.0), 0.0, 1.0, "SFX", "threat_whistle")
+	dsp.step_moments(float(gap["open_s"]))
+	audio.allow_spatial_without_live_output = false
+	_check("one with a place in the park opens it too", now.call() == float(gap["warned_db"]), "%s %s" % [now.call(), _played])
+	dsp.reset()
+	_check("a new start closes it", now.call() == float(gap["db"]), str(now.call()))
+	audio.tend_fight_room("roam", 10.0)
+	_check("on the open road the music is whole", is_zero_approx(now.call()), str(now.call()))
+	dsp.warn_gap()
+	dsp.step_moments(float(gap["open_s"]))
+	_check("an attack there is given the same room", now.call() == float(gap["warned_db"]), str(now.call()))
+	dsp.step_moments(float(gap["hold_s"]))
+	dsp.step_moments(float(gap["back_s"]))
+	_check("and the music is whole again after it", is_zero_approx(now.call()), str(now.call()))
+	audio.tend_fight_room("miniboss", 10.0)
+
+
 func _beside_the_director(audio, fresh: Callable) -> void:
 	fresh.call("room")
 	var heard := func(sound: String, make: Callable) -> Array:
@@ -448,6 +488,47 @@ func _beside_a_recorder(audio, fresh: Callable) -> void:
 
 
 # The same sound, struck by the ball and by a shot, takes two lanes; what breaks or dies stays with the ball's hits.
+# The harder the hit, the deeper the hole, and blow after blow leaves the music standing for most of the time. In a
+# recorded band the tune and the bass step back, and of the drums only what lies over the kick.
+func _room_for_a_hit(dsp: MusicDsp, machine: Node3D, kick: Dictionary) -> void:
+	var events: GameEvents = _game.ctx.events
+	var depth := func(kind: String, force: float) -> float:
+		dsp.step_moments(10.0)
+		_game.presentation.audio.clock += 10.0
+		events.enemy_struck.emit(machine, kind, force)
+		return snappedf(dsp.snapshot()["kick_db"], 0.01)
+	var depths: Array = [MixRows.HARD_BLOW_FORCE, 90.0, kick["full_force"], 400.0].map(func(force: float) -> float: return depth.call("ram", force))
+	_check("a harder ram makes more room, up to a limit", depths[0] == kick["least_db"] and depths[1] < depths[0] and depths[2] < depths[1] and depths[2] == kick["db"] and depths[3] == depths[2], str(depths))
+	_check("a machine thrown hard makes room as a ram does", depth.call("pin", 90.0) == depths[1] and depth.call("pin", 30.0) == 0.0)
+	dsp.step_moments(10.0)
+	var opened := 0
+	var low_s := 0.0
+	for i in 400:
+		if i % 10 == 0 and dsp.kick(kick, 0.3):
+			opened += 1
+		low_s += 0.01 if dsp.snapshot()["kick_db"] < -0.5 else 0.0
+		dsp.step_moments(0.01)
+	_check("hit after hit for 4 s opens it twice a second at most, and for less than half of the time", opened <= 8 and opened >= 7 and low_s < 2.0, "%d times, %.2f s" % [opened, low_s])
+	dsp.step_moments(10.0)
+	_check("a much harder hit right behind a light one still gets its room", dsp.kick(kick, 0.0) and not dsp.kick(kick, 0.2) and dsp.kick(kick, 1.0) and not dsp.kick(kick, 1.0))
+	dsp.step_moments(10.0)
+	var band := func() -> Array:
+		var stems: Array = dsp.snapshot()["stems_db"]
+		return stems.map(func(db: float) -> float: return snappedf(db, 0.01))
+	var named: Dictionary = kick["stems"]
+	_check("in a recorded band the bass and the tune step back", named.keys() == ["AceBass", "AceOther"] and dsp.kick(kick, 1.0, true) and band.call() == [kick["db"], kick["db"]] and dsp.snapshot()["kick_db"] == 0.0, str(band.call()))
+	var drums := AudioServer.get_bus_index("AceDrums")
+	var over := AudioServer.get_bus_effect(drums, 1) as AudioEffectHighShelfFilter
+	_check("the drums give way over the kick alone, and by less", AudioServer.get_bus_effect_count(drums) == 2 and over != null and over.cutoff_hz >= 250.0
+		and dsp.snapshot()["drums_db"] < -2.0 and dsp.snapshot()["drums_db"] > float(kick["db"]) * 0.6, str(dsp.snapshot()["drums_db"]))
+	dsp.step_moments(float(kick["hold_s"]) + float(kick["back_s"]) + 0.001)
+	_check("then the band is whole", band.call() == [0.0, 0.0] and absf(dsp.snapshot()["drums_db"]) < 0.01, str(band.call()))
+	dsp.step_moments(10.0)
+	var _sides: Array = [dsp.kick(kick, 0.0, true), dsp.kick(kick, 1.0, false)]
+	_check("a hit in the other band closes the first one's", band.call() == [0.0, 0.0] and dsp.snapshot()["kick_db"] < -8.0, str(dsp.snapshot()))
+	dsp.step_moments(10.0)
+
+
 func _causes(audio, fresh: Callable) -> void:
 	var enemy := Node3D.new()
 	_game.add_child(enemy)

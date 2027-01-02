@@ -119,6 +119,8 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pipe.material = Kit.lit()
+	# Its first reading gives it its place. The cards of a run's start come before that.
+	_board.hide()
 	add_child(_board)
 	_board.add_child(_pipe)
 	_board.add_child(gauge)
@@ -191,6 +193,7 @@ func alone(reading: Reading, up: float) -> void:
 
 
 func _with_tools(on: bool) -> void:
+	_board.show()
 	if _pipe.visible != on:
 		_pipe.visible = on
 		_hang(on)

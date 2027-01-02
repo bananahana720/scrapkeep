@@ -35,6 +35,15 @@ var _t := T.new("ui_achievements_page_test")
 var _game
 
 
+# Hears the presses nothing above it marked handled: the ones game.gd _input would get (test mode hides that).
+class Leak extends Node:
+	var presses := 0
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event.is_pressed():
+			presses += 1
+
+
 func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
@@ -104,19 +113,21 @@ func _run() -> void:
 	await _frames(2)
 	_t.check("Back stays visible during page entry", root.get_visible_rect().encloses(page.back.get_global_rect()))
 	await _reach_rows(page)
+	_keys_stay(page)
+	page.back.grab_focus()
 	Push.pad(root, JOY_BUTTON_A)
 	await _frames(2)
 	_t.check("pad A activates focused Back", not screens.achievements_open())
 	_game.screen_key(KEY_A)
 	await _settle(0.6)
 	rows = page.rows
-	var long := rows.keys().filter(func(id): return WordBudget.count(rows[id])["hud"] > ROW_WORDS)
-	_t.check("P3-3 every row reads in 15 words or fewer", long.is_empty(), "long %s" % [long])
+	var long := rows.keys().filter(func(id): return _words_of(AchievementsPage.reading(id, _game.ctx.profile, _game.progress)) > ROW_WORDS)
+	_t.check("P3-3 every mark says 15 words or fewer", long.is_empty(), "long %s" % [long])
 	var hidden := AchievementsPage.reading("clean_win", _game.ctx.profile, _game.progress)
 	_t.check("P3-3 an unearned hidden row is ???", hidden["name"] == "???" and hidden["text"] == "Keep playing." and hidden["note"] == "", "%s" % [hidden])
-	_t.check("P3-3 the page shows it so", _label_texts(rows["clean_win"]).has("???") and _label_texts(rows["clean_win"]).has("Keep playing."), "%s" % [_label_texts(rows["clean_win"])])
-	_t.check("P3-3 a counted row shows its progress", _label_texts(rows["kills_100"]).has("0 / 100"), "%s" % [_label_texts(rows["kills_100"])])
-	_t.check("P3-3 a row with a count of one shows none", not _label_texts(rows["first_win"]).any(func(s): return s.contains("/")), "%s" % [_label_texts(rows["first_win"])])
+	_t.check("P3-3 the page shows it so", _said(page, "clean_win").has("???") and _said(page, "clean_win").has("Keep playing."), "%s" % [_said(page, "clean_win")])
+	_t.check("P3-3 a counted row shows its progress", _said(page, "kills_100").has("0 / 100"), "%s" % [_said(page, "kills_100")])
+	_t.check("P3-3 a row with a count of one shows none", not _said(page, "first_win").any(func(s): return s.contains("/")), "%s" % [_said(page, "first_win")])
 	_game.ctx.profile.add_stat("ach.kills_100", 37.0)
 	_game.ctx.profile.earn("first_win", EARNED_AT)
 	_game.ctx.profile.earn("clean_win", EARNED_AT)
@@ -124,10 +135,10 @@ func _run() -> void:
 	screens.toggle_achievements()
 	screens.toggle_achievements()
 	rows = page.rows
-	_t.check("P3-3 progress follows count_of", _label_texts(rows["kills_100"]).has("37 / 100"), "%s" % [_label_texts(rows["kills_100"])])
+	_t.check("P3-3 progress follows count_of", _said(page, "kills_100").has("37 / 100"), "%s" % [_said(page, "kills_100")])
 	var stamp := Time.get_date_string_from_unix_time(int(EARNED_AT))
-	_t.check("P3-3 an earned row shows its date", _label_texts(rows["first_win"]).has(stamp), "%s want %s" % [_label_texts(rows["first_win"]), stamp])
-	_t.check("P3-3 an earned hidden row shows its name", _label_texts(rows["clean_win"]).has("Clean Run"), "%s" % [_label_texts(rows["clean_win"])])
+	_t.check("P3-3 an earned row shows its date", _said(page, "first_win").has(stamp), "%s want %s" % [_said(page, "first_win"), stamp])
+	_t.check("P3-3 an earned hidden row shows its name", _said(page, "clean_win").has("Clean Run"), "%s" % [_said(page, "clean_win")])
 	Push.click(root, screens.button_for("back"))
 	await _frames(2)
 	_t.check("P3-3 Back closes it", not screens.achievements_open(), "open %s" % screens.achievements_open())
@@ -180,9 +191,9 @@ func _run() -> void:
 	page.refresh(fresh, progress)
 	rows = page.rows
 	var won_stamp := Time.get_date_string_from_unix_time(int(NOW))
-	var fw := _label_texts(rows["first_win"])
-	var mq := _label_texts(rows["mind_quieted"])
-	var fr := _label_texts(rows["full_rack"])
+	var fw := _said(page, "first_win")
+	var mq := _said(page, "mind_quieted")
+	var fr := _said(page, "full_rack")
 	_t.check("PG10 first_win row shows its name and date", fw.has(String(Achievements.row("first_win")["name"])) and fw.has(won_stamp), "%s" % [fw])
 	_t.check("PG10 mind_quieted row shows its name and date", mq.has(String(Achievements.row("mind_quieted")["name"])) and mq.has(won_stamp), "%s" % [mq])
 	_t.check("PG10 full_rack stays unearned", not AchievementsPage.reading("full_rack", fresh, progress)["earned"] and not fr.has(won_stamp), "%s" % [fr])
@@ -201,16 +212,18 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _label_texts(node: Node) -> Array:
-	var out := []
-	if node is Label:
-		out.append((node as Label).text)
-	for child in node.get_children():
-		out.append_array(_label_texts(child))
-	return out
+func _words_of(read: Dictionary) -> int:
+	return WordBudget.words_in("%s %s %s" % [read["name"], read["text"], read["note"]])
 
 
-func _reach_rows(page) -> void:
+# What the page says once this mark is chosen.
+func _said(page: AchievementsPage, id: String) -> Array:
+	var mark: Control = page.rows[id]
+	mark.focus_entered.emit()
+	return Array(page.said())
+
+
+func _reach_rows(page: AchievementsPage) -> void:
 	var original := root.size
 	var original_scale := root.content_scale_size
 	await _settle(0.6)
@@ -220,34 +233,66 @@ func _reach_rows(page) -> void:
 		await _frames(5)
 		_t.eq("viewport checks actual resolution", Vector2i(root.get_visible_rect().size), resolution)
 		var view := root.get_visible_rect()
-		var plate: Rect2 = page.list_rect()
-		var first: Rect2 = page.rows.values()[0].get_global_rect()
-		var second: Rect2 = page.rows.values()[1].get_global_rect()
-		_t.check("the list's plate sits inside the view at %s" % resolution, view.encloses(plate), "view %s plate %s" % [view, plate])
-		_t.check("the list is centred at %s" % resolution, absf(plate.get_center().x - view.get_center().x) <= 2.0, "view %s plate %s" % [view, plate])
-		_t.check("rows start inside the plate and off the screen edge at %s" % resolution, plate.position.x >= 8.0 and first.position.x >= plate.position.x + 8.0, "plate %s row %s" % [plate, first])
-		_t.check("both columns are one width at %s" % resolution, is_equal_approx(first.size.x, second.size.x), "%s against %s" % [first.size.x, second.size.x])
-		for pad in [false, true]:
-			page.rows.values()[0].grab_focus()
-			await _frames(3)
-			var reached := []
-			for id in _listed():
-				var row: Control = page.rows[id]
-				await _frames(3)
-				if row.has_focus() and page._scroll.get_global_rect().encloses(row.get_global_rect()):
-					reached.append(id)
-				_t.check("Back visible at %s with %s focused" % [resolution, id], root.get_visible_rect().encloses(page.back.get_global_rect()), "view %s back %s" % [root.get_visible_rect(), page.back.get_global_rect()])
-				if pad:
-					Push.pad(root, JOY_BUTTON_DPAD_DOWN)
+		var wall: Rect2 = page.list_rect()
+		_t.check("the wall sits inside the view at %s" % resolution, view.encloses(wall), "view %s wall %s" % [view, wall])
+		_t.check("the wall is centred at %s" % resolution, absf(wall.get_center().x - view.get_center().x) <= 2.0, "view %s wall %s" % [view, wall])
+		_t.check("Back is in view at %s" % resolution, view.encloses(page.back.get_global_rect()), str(page.back.get_global_rect()))
+		var marks: Array[Control] = []
+		marks.assign(page.rows.values())
+		for pad: bool in [false, true]:
+			# Along each line of marks and down to the next, to and fro, as a hand goes over the wall.
+			marks[0].grab_focus()
+			var reached := {}
+			var step := 1
+			var at := 0
+			while at < marks.size():
+				await process_frame
+				if marks[at].has_focus():
+					reached[marks[at]] = true
+				var along := at + step
+				var same_line: bool = along >= 0 and along < marks.size() and floori(along / float(AchievementsPage.COLUMNS)) == floori(at / float(AchievementsPage.COLUMNS))
+				if same_line:
+					_push(pad, "right" if step > 0 else "left")
+					at = along
 				else:
-					Push.key(root, KEY_DOWN)
+					_push(pad, "down")
+					at += AchievementsPage.COLUMNS
+					step = -step
+					if at >= marks.size() and floori((marks.size() - 1) / float(AchievementsPage.COLUMNS)) == floori(at / float(AchievementsPage.COLUMNS)):
+						at = marks.size() - 1
 			await _frames(3)
-			_t.eq("all rows reachable by %s at %s" % ["pad" if pad else "keyboard", resolution], reached, _listed())
-			_t.check("navigation reaches fixed Back at %s" % resolution, page.back.has_focus())
-			_t.check("list scrolls to its final row at %s" % resolution, page._scroll.scroll_vertical > 0)
+			_t.eq("every mark is reached by %s at %s" % ["pad" if pad else "keyboard", resolution], reached.size(), marks.size())
+			_t.check("down from the last line reaches Back at %s" % resolution, page.back.has_focus(), str(root.gui_get_focus_owner()))
 	root.size = original
 	root.content_scale_size = original_scale
 	await _frames(5)
+
+
+func _keys_stay(page: AchievementsPage) -> void:
+	var marks: Array[Control] = []
+	marks.assign(page.rows.values())
+	var leak := Leak.new()
+	root.add_child(leak)
+	marks[0].grab_focus()
+	var down: int = AchievementsPage.COLUMNS
+	var walk: Array = [[KEY_A, 0], [KEY_D, 1], [KEY_S, down + 1], [KEY_A, down], [KEY_W, 0], [KEY_ENTER, 0], [KEY_SPACE, 0]]
+	for step: Array in walk:
+		var code: Key = step[0]
+		var want: int = step[1]
+		var before := leak.presses
+		Push.key(root, code)
+		var label := OS.get_keycode_string(code)
+		_t.check("%s on a mark goes no further than the page" % label, leak.presses == before)
+		_t.check("%s on a mark leaves the page open" % label, page.is_visible_in_tree())
+		_t.check("%s leaves focus on mark %d" % [label, want], marks[want].has_focus(), str(root.gui_get_focus_owner()))
+	leak.free()
+
+
+func _push(pad: bool, way: String) -> void:
+	if pad:
+		Push.pad(root, {"right": JOY_BUTTON_DPAD_RIGHT, "left": JOY_BUTTON_DPAD_LEFT, "down": JOY_BUTTON_DPAD_DOWN}[way])
+	else:
+		Push.key(root, {"right": KEY_RIGHT, "left": KEY_LEFT, "down": KEY_DOWN}[way])
 
 
 # The rows the page lists for the game's profile: every row but the shut ones.

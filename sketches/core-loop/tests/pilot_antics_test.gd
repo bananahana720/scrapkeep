@@ -144,7 +144,7 @@ const SEEK_CAP := 4
 
 func _stream(antic, animator: AnimationPlayer, pilot: Node3D, id: String) -> void:
 	var saved_step_hz: float = antic.step_hz
-	_t.eq("%s defaults to STEP_30 decorative cadence" % id, saved_step_hz, PilotAntics.STEP_30)
+	_t.eq("%s moves smoothly" % id, saved_step_hz, PilotAntics.STEP_SMOOTH)
 	antic.step_hz = PilotAntics.STEP_SMOOTH
 	var skeleton := pilot.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	skeleton.reset_bone_poses()

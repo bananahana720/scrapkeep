@@ -10,12 +10,16 @@ const BRASS := Color(0.85, 0.66, 0.3)
 const STEEL := Color(0.72, 0.75, 0.78)
 const ENAMEL := Color(0.95, 0.93, 0.86)
 const ROPE := Color(0.93, 0.80, 0.52)
+const TEA := Color(0.55, 0.3, 0.14)
+const COPPER := Color(0.78, 0.42, 0.24)
 const BUTTON := Color(0.35, 0.78, 0.95)
 # ear: how far they turn off the ball, to listen to it instead of looking.
 const PEOPLE := {
+	"tarn": {"holds": "cup", "paw": true, "does": "hold_up"},
 	"rivet": {"holds": "key", "does": "toss", "ear": 1.2},
 	"kest": {"does": "hover"},
 	"tally": {"holds": "padlock", "hugs": true, "throws": "button", "does": "toss"},
+	"patch": {"holds": "kettle", "hugs": true, "does": "hold_up"},
 	"dam_judge": {"holds": "plate", "does": "hold_up"},
 	"pit_diner": {"holds": "spoon", "does": "wave"},
 	"rope_hand": {"holds": "rope", "does": "haul"},
@@ -157,6 +161,8 @@ func _hold(does: String, act: float, bob: float) -> void:
 	_held.visible = run.state != FreedRun.FLUNG or does == "wave"
 	if _row.get("hugs", false):
 		_held.position = Vector3(-0.1, _tall * 0.5 + bob, 0.42)
+	elif _row.get("paw", false):
+		_held.position = Vector3(0.75, _tall * (0.6 + 0.5 * sin(PI * act)) + bob, 0.35)
 	elif does == "haul":
 		# Nothing holds at the other end: the loose rope flies up, and the arms with it.
 		var loose := clampf((act - 0.45) / 0.55, 0.0, 1.0)
@@ -199,6 +205,17 @@ static func _thing(kind: String) -> Node3D:
 			for i in 7:
 				root.add_child(PlainShapes.piece(PlainShapes.rod(0.075, 0.24), ROPE, Vector3(sin(i * 1.1) * 0.09, i * 0.2 - 0.6, 0.0), Vector3(0.0, 0.0, -cos(i * 1.1) * 0.45)))
 			root.add_child(PlainShapes.piece(PlainShapes.rod(0.14, 0.2), ROPE, Vector3(0.0, 0.85, 0.0)))
+		"cup":
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.26, 0.4), ENAMEL, Vector3.ZERO))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.22, 0.02), TEA, Vector3(0.0, 0.2, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.ring(0.1, 0.17), ENAMEL, Vector3(0.3, 0.02, 0.0), Vector3(PI * 0.5, 0.0, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.4, 0.04), ENAMEL, Vector3(0.0, -0.22, 0.0)))
+		"kettle":
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.3, 0.34), COPPER, Vector3.ZERO))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.2, 0.1), COPPER, Vector3(0.0, 0.2, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.05, 0.1), ENAMEL, Vector3(0.0, 0.28, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.06, 0.32), COPPER, Vector3(0.36, 0.08, 0.0), Vector3(0.0, 0.0, -0.9)))
+			root.add_child(PlainShapes.piece(PlainShapes.ring(0.2, 0.26), STEEL, Vector3(0.0, 0.26, 0.0), Vector3(PI * 0.5, 0.0, 0.0)))
 		"button":
 			root.add_child(PlainShapes.piece(PlainShapes.rod(0.16, 0.06), BUTTON, Vector3.ZERO))
 	return root

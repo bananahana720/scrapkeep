@@ -240,7 +240,7 @@ func _show_icon(id: String) -> void:
 
 
 func _ceramic_mat(mat: StandardMaterial3D) -> StandardMaterial3D:
-	if mat != null and mat.albedo_texture == null:
+	if mat != null and (mat.albedo_texture == null or mat.albedo_texture == Palette.COAT_TINT):
 		Palette.apply_look_pbr(mat, "ancient-enamel-ceramic", 1.8, 0.72, true)
 	return mat
 

@@ -16,6 +16,7 @@ import {
   applyBaseline,
   baselineFrom,
   formatFinding,
+  lintExportOnly,
   lintL1,
   lintL2,
   lintL3,
@@ -61,6 +62,7 @@ import {
   lintL52,
   lintL53,
   lintL55,
+  lintL82,
   lintOrphanUids,
   lintSketch,
   lintPrint,
@@ -244,6 +246,26 @@ test("L9 flags the player node's own place and passes the ball's, a guarded fall
     "# player.global_position is the origin\n",
   ];
   for (const text of passes) assert.deepEqual(lintL9("x/cache.gd", text), [], text);
+});
+
+test("code that an exported game skips or reads otherwise is told", () => {
+  const ask = (text, rel = "src/world/a.gd") =>
+    lintExportOnly("x/a.gd", rel, text).map(({ line }) => line);
+  assert.deepEqual(ask("func f():\n\tassert(done.connect(_end) == OK)\n"), [2]);
+  assert.deepEqual(ask("\tassert(rows.erase(id), 'gone')\n"), [1]);
+  assert.deepEqual(
+    ask("\tif OS.is_debug_build():\n\t\tEngineDebugger.send_message(a, b)\n"),
+    [1, 2],
+  );
+  assert.deepEqual(ask('\tfor file in DirAccess.get_files_at("res://src/world"):\n'), [1]);
+  assert.deepEqual(ask('\tassert(rows.has(id), "call .erase() first")\n'), []);
+  assert.deepEqual(ask("\tassert(\n\t\tdone.connect(_end) == OK)\n"), [1]);
+  assert.deepEqual(ask("\tassert(_load_all())\n"), [1]);
+  assert.deepEqual(ask('\tif OS.has_feature("debug"):\n'), [1]);
+  assert.deepEqual(ask('\tif OS.has_feature("editor"):\n'), []);
+  assert.deepEqual(ask("\tassert(a > 0); rows.erase(id)\n"), []);
+  assert.deepEqual(ask("\t# OS.is_debug_build()\n"), []);
+  assert.deepEqual(ask('\tvar dir := DirAccess.open("res://src/ui")\n', "src/dev/a.gd"), []);
 });
 
 test("L9 sees a helper that reads the place of a parameter that is itself called position", () => {
@@ -775,6 +797,7 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L71: {},
     L72: {},
     L73: {},
+    L83: {},
     L78r: {},
     L78a: {},
   });
@@ -2860,6 +2883,70 @@ test("L53 a name the context does not have is named where the game reads it", ()
       '\tprint("ctx.world is not there")  # ctx.world',
     ]),
     [],
+  );
+});
+
+test("L82 flags a machine's clock counted by one physics step, and passes pushes, drawing and other code", () => {
+  const script = (rel, extending, lines) => ({
+    path: `sketches/core-loop/${rel}`,
+    rel,
+    text: [`extends ${extending}`, ...lines, ""].join("\n"),
+  });
+  const machine = script("src/combat/enemy.gd", "CharacterBody3D", [
+    "func _notification(what: int) -> void:",
+    "\t_bait += get_physics_process_delta_time()",
+    "func _turn(yaw: float) -> void:",
+    "\tvar step := get_physics_process_delta_time()",
+    "\trotation.y = rotate_toward(rotation.y, yaw, PI * step)",
+  ]);
+  const crew = script("src/combat/crew.gd", '"res://src/combat/enemy.gd"', [
+    "func _roam(dt_of_decision: float) -> void:",
+    "\tvar dt := get_physics_process_delta_time()",
+    "\t_stall += dt",
+    "\t_stall = maxf(0.0, _stall - dt * 2.0)",
+    "\t_cool -= get_physics_process_delta_time()",
+    "\t_heat = maxf(0.0, _heat - COOL * dt)",
+    "\t_kept += dt_of_decision",
+    "\tplayer.add_external_accel(push / dt)",
+    "\t_rate += push / maxf(get_physics_process_delta_time(), 0.001)",
+    "\t_clock = minf(_clock, DRAWS_AT + dt)  # one step past the mark",
+    "\t# _stall += dt",
+    "func _pose() -> void:",
+    "\t_spin += get_physics_process_delta_time()",
+    "\t_paint()",
+    "func _paint() -> void:",
+    "\t_glow += get_physics_process_delta_time()",
+    "func _live() -> void:",
+    "\tvar step := maxf(get_physics_process_delta_time(), 0.001)",
+    "\t_window -= step",
+  ]);
+  const heir = script("src/combat/heir.gd", '"res://src/combat/crew.gd"', [
+    "func _wait() -> void:",
+    "\t_patience = _patience + get_physics_process_delta_time()",
+  ]);
+  const others = [
+    script("src/combat/rig.gd", "Node3D", [
+      "func _go() -> void:",
+      "\t_t += get_physics_process_delta_time()",
+    ]),
+    script("src/world/walker.gd", '"res://src/combat/enemy.gd"', [
+      "func _go() -> void:",
+      "\t_t += get_physics_process_delta_time()",
+    ]),
+  ];
+  assert.deepEqual(
+    lintL82([machine, crew, heir, ...others]).map((item) => [
+      item.path.split("/").at(-1),
+      item.line,
+    ]),
+    [
+      ["crew.gd", 4],
+      ["crew.gd", 5],
+      ["crew.gd", 6],
+      ["crew.gd", 7],
+      ["crew.gd", 20],
+      ["heir.gd", 3],
+    ],
   );
 });
 

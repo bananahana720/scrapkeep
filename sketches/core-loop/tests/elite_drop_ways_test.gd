@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s fixed-fps=90
+# smoke: solo timeout=300s fixed-fps=15
 # slow: every light machine's trick is waited for beside a drop, from three sides and at four speeds.
 extends "res://tests/elite_ways_out_test.gd"
 
@@ -78,6 +78,8 @@ func _cases() -> void:
 			for id: String in Affixes.ROWS:
 				if not id in Affixes.IDS and (Affixes.row(id).has("lean") or Affixes.row(id).has("aside")):
 					for speed: float in DROP_ROLLS:
+						if T.plant_active("--plant-short-look") and not caught.is_empty():
+							break
 						await _case(id, "hooker", "a drop", -speed)
 	@warning_ignore("return_value_discarded")
 	t.check("a drop: no ball that follows the arrow is hit", cases > 0 and caught.is_empty(), "%d of %d" % [caught.size(), cases])

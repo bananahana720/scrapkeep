@@ -208,7 +208,8 @@ func _fallback_body() -> void:
 	pivot.add_child(mast)
 	var horn := MeshInstance3D.new()
 	horn.mesh = _build_horn_bell_mesh()
-	_signal_material = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 0.0))
+	# It lights up as a signal, so it wears no old paint.
+	_signal_material = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 0.0, false))
 	horn.material_override = _signal_material
 	horn.position = Vector3(0.0, 4.4, -0.4)
 	horn.rotation.x = PI * 0.5
@@ -291,12 +292,14 @@ static func _ring_material() -> StandardMaterial3D:
 static func _tether_paint() -> StandardMaterial3D:
 	var paint := EnemyModelKit.dress_painted(Palette.solid(Palette.CABLE, 0.0, false), 1.0, false)
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	BodyPixels.mark(paint)
 	return paint
 
 
 static func _bead_paint() -> StandardMaterial3D:
 	var paint := EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 1.8, false), 0.8, true)
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	BodyPixels.mark(paint)
 	return paint
 
 

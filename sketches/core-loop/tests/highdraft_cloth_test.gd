@@ -18,7 +18,7 @@ const SHEETS := 13
 const SINKS_M := 0.4
 const SHARES := [Vector3(1, 0, 0), Vector3(0.5, 0.5, 0), Vector3(0, 0.5, 0.5), Vector3(0.5, 0, 0.5), Vector3.ONE / 3.0]
 
-const DECK := "loom_deck"
+const DECK := "loom_head"
 const CANVAS := "loom_kite_canvas"
 # A deck rises at most this much along each metre. A wall is steeper.
 const STEEP := 0.7

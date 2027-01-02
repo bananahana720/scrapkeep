@@ -9,7 +9,7 @@ extends SceneTree
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
-const ROW := {"id": "wash", "recipe": "lava_wash", "size": [24.0, 1.0, 12.0], "at": [0.0, 0.0], "y": 0.0, "yaw_deg": 0.0}
+const ROW := {"id": "wash", "recipe": "lava_wash", "size": [24.0, 4.0, 26.0], "at": [0.0, 0.0], "y": 0.0, "yaw_deg": 0.0}
 
 var _t := T.new("park_drape_step_test")
 

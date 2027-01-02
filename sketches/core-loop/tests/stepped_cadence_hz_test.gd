@@ -38,7 +38,8 @@ func _run() -> void:
 
 
 func _defaults() -> void:
-	_t.eq("PilotAntics default STEP_HZ is 30 fps (30.0)", PilotAntics.STEP_HZ, PilotAntics.STEP_30)
+	_t.eq("a pilot's antics are smooth", PilotAntics.STEP_HZ, PilotAntics.STEP_SMOOTH)
+	var _smooth := _t.eq("a pilot's ears and tail are smooth", PilotLiveliness.STEP_HZ, PilotLiveliness.STEP_SMOOTH)
 	_t.eq("EnemyGait default STEP_HZ is 30 fps (30.0)", EnemyGait.STEP_HZ, EnemyGait.STEP_30)
 	_t.eq("PilotAntics supports 0 / 24 / 30 Hz step rates", PilotAntics.STEP_RATES, [0.0, 24.0, 30.0])
 	_t.eq("EnemyGait supports 0 / 24 / 30 Hz step rates", EnemyGait.STEP_RATES, [0.0, 24.0, 30.0])

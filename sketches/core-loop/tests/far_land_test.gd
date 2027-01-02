@@ -4,6 +4,7 @@ extends SceneTree
 # exist, inside the draw budget, with nothing to bump into, and a stage that goes away while they load leaves cleanly.
 # PLANT --plant-signs-adrift -> [the mine behind the first lip stands on its rock]
 # PLANT --plant-day-sky-at-night -> [park_dam sky beyond the park is a night shift's own]
+# PLANT --plant-no-peak -> [a peak stands straight ahead at the far end of the bowl]
 # Evidence limit: headless, so no shader is compiled and no picture is judged here.
 
 const T := preload("res://tests/support/t.gd")
@@ -53,6 +54,7 @@ func _run() -> void:
 	other.free()
 	for park: String in FarLand.ROWS:
 		await _park(park)
+	await _ending_sun("park_sinkhole")
 	var strip := FarLand.bed_strip().get_image()
 	var off := 0.0
 	for i in strip.get_height():
@@ -71,6 +73,16 @@ func _park(park: String) -> void:
 	bounce.name = "GroundBounce"
 	sun.add_child(bounce)
 	stage.add_child(sun)
+	# A lamp in a view of its own, later in the tree than the park's sun.
+	var yard := SubViewport.new()
+	yard.own_world_3d = true
+	var lamp := DirectionalLight3D.new()
+	lamp.light_color = Color(0.2, 0.3, 0.6)
+	lamp.light_energy = 0.1
+	lamp.rotation = Vector3(-0.5, 2.0, 0.0)
+	lamp.add_child(bounce.duplicate())
+	yard.add_child(lamp)
+	root.add_child(yard)
 	var air := Environment.new()
 	air.fog_enabled = true
 	air.fog_density = 0.0002
@@ -119,7 +131,14 @@ func _park(park: String) -> void:
 		if row.has("sea") and String(view.name) in ["CloudSea", "Pillar", "Wide"]:
 			t.check("%s %s knows the shape of the cloud sea" % [park, view.name], view.material_override.get_shader_parameter("sea_shape") is Texture2DArray)
 	t.check(park + " a dust storm in the park reaches all the land and sky beyond it", clear.is_empty(), ", ".join(clear))
+	if row.has("haze_most"):
+		var unheld: Array = views.filter(func(view: MeshInstance3D) -> bool:
+			var paint := view.material_override as ShaderMaterial
+			return String(view.name) in ["CloudSea", "Pillar", "Wide"] and paint.get_shader_parameter("air_most") != row.haze_most)
+		var _held: bool = t.check(park + " holds its haze to the row's most on cloud and stone", unheld.is_empty(), str(unheld))
 	_own_sky(park, land, views, air)
+	_own_sun(park, views, sun)
+	yard.free()
 	if row.has("sea"):
 		_pillars(park, land, views)
 	else:
@@ -133,6 +152,39 @@ func _park(park: String) -> void:
 	_inside(park, land, row)
 	_taken_apart(park, land, views)
 	stage.free()
+
+
+# The closing pictures have a view of their own, and its sun carries no GroundBounce.
+func _ending_sun(park: String) -> void:
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	root.add_child(view)
+	var stage := Node3D.new()
+	view.add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.name = "EndingSun"
+	sun.light_color = Color(0.9, 0.5, 0.2)
+	stage.add_child(sun)
+	FarLand.stand(stage, park, Environment.new())
+	var land := stage.get_child(1) as FarLand
+	for i in 3:
+		await process_frame
+	land.finish()
+	var sky := land.get_node_or_null("Sky") as MeshInstance3D
+	var got: Variant = (sky.material_override as ShaderMaterial).get_shader_parameter("sun_colour") if sky != null else null
+	var _lit: bool = t.check("far land in the closing pictures takes their sun", got == sun.light_color, str(got))
+	view.free()
+
+
+# The far land is lit by the park's own sun, or by what the park's row sets instead.
+func _own_sun(park: String, views: Array, sun: DirectionalLight3D) -> void:
+	var row: Dictionary = FarLand.ROWS[park]
+	var own: Dictionary = row.get("sun", {})
+	var way := Basis.from_euler(own.rotation * (PI / 180.0)).z if own.has("rotation") else sun.global_basis.z
+	var far: ShaderMaterial = views.filter(func(view: MeshInstance3D) -> bool: return view.name == "Sky")[0].material_override
+	var got := [far.get_shader_parameter("sun_colour"), far.get_shader_parameter("sun_energy"), far.get_shader_parameter("sun_way")]
+	var _lit: bool = t.check(park + " far land takes its light from the park's sun, not a lamp in another view",
+		got == [own.get("colour", sun.light_color), own.get("energy", sun.light_energy), way], str(got))
 
 
 # A look that brings its own sky darkens the scan, and the next ordinary day gives it back as it was.
@@ -208,6 +260,10 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 		if near < OPEN_AIR:
 			in_the_way.append("%.0v %.0f m" % [view.position, near])
 	t.check(park + " keeps the air between its decks free of far stone", in_the_way.is_empty(), ", ".join(in_the_way))
+	var row: Dictionary = FarLand.ROWS[park]
+	var eyes: Dictionary = row.get("peak", {})
+	if not eyes.is_empty():
+		_peak(pillars, eyes)
 	var count := {}
 	for view: MeshInstance3D in views:
 		count[view.mesh] = 0
@@ -230,6 +286,28 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 			worst = maxi(worst, drawn)
 	camera.free()
 	t.check(park + " keeps its distance in budget whichever way one looks", worst > 0 and worst <= MOST_HIGH_TRIANGLES, "%d triangles" % worst)
+
+
+# Where the row names it: looking to +z a peak stands straight ahead from one place, and the first look keeps its sky clear.
+func _peak(pillars: Array, eyes: Dictionary) -> void:
+	if "--plant-no-peak" in OS.get_cmdline_user_args():
+		for view: MeshInstance3D in pillars:
+			if Vector2(view.position.x, view.position.z - 1200.0).length() < 200.0:
+				view.position.y -= 300.0
+	var bowl_eye: Vector3 = eyes.ahead_from
+	var first_eye: Vector3 = eyes.clear_from
+	var ahead := -90.0
+	var first := -90.0
+	for view: MeshInstance3D in pillars:
+		for corner: Vector3 in view.global_transform * view.mesh.get_faces():
+			var bowl := corner - bowl_eye
+			if absf(atan2(bowl.x, bowl.z)) <= deg_to_rad(4.0):
+				ahead = maxf(ahead, rad_to_deg(atan2(bowl.y, Vector2(bowl.x, bowl.z).length())))
+			var look := corner - first_eye
+			if absf(atan2(look.x, look.z)) <= deg_to_rad(14.5):
+				first = maxf(first, rad_to_deg(atan2(look.y, Vector2(look.x, look.z).length())))
+	var _peak_stands: bool = t.check("a peak stands straight ahead at the far end of the bowl", ahead >= 9.0, "%.1f degrees up" % ahead)
+	var _sky_clear: bool = t.check("the first look keeps its sky clear of the peak", first <= 5.0, "%.1f degrees up" % first)
 
 
 # The turning wheel and the falling water: only where the row asks for them, seated in the stone, and out of reach.

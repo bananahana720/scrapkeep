@@ -145,7 +145,6 @@ var _radio:
 var _walking := false
 var _walk_page: Control
 var _walk_on_close := Callable()
-var _page_stack: Array[String] = []
 var _companion_hooked := false
 var _screen_busy_hooked := false
 var _hud_hooked := false
@@ -453,8 +452,6 @@ func _ensure_achievements() -> Variant:
 		_achievements_node = (load(ACHIEVEMENTS_PAGE_PATH) as Script).new()
 		_achievements_node.visible = false
 		_achievements_node.back.pressed.connect(toggle_achievements)
-		_achievements_node.work_orders_requested.connect(_open_work_orders_from_achievements)
-		_achievements_node.logbook_requested.connect(_open_logbook_from_achievements)
 		_content.add_child(_achievements_node)
 	return _achievements_node
 
@@ -513,7 +510,6 @@ func _ensure_jukebox() -> Variant:
 		_jukebox_node = (load(JUKEBOX_PAGE_PATH) as Script).new()
 		_jukebox_node.visible = false
 		_jukebox_node.sleeve_chosen.connect(_spin_toggle)
-		_jukebox_node.play_button.pressed.connect(_spin_focused)
 		for i in 3:
 			_jukebox_node.detent_button(i).pressed.connect(_press.bind("key_%d" % (i + 1)))
 		_jukebox_node.back.pressed.connect(_press.bind("key_j"))
@@ -579,7 +575,6 @@ func _row(separation: int) -> HBoxContainer:
 
 
 func _on_flow_changed(state: String) -> void:
-	_page_stack.clear()
 	var carry := _seal != null and _state == "victory" and _seal.is_visible_in_tree()
 	if _seal != null:
 		_seal.hide()
@@ -994,10 +989,6 @@ func toggle_work_orders() -> void:
 		_work_orders.focus_first()
 	else:
 		_hide_page(_work_orders_node)
-		if not _page_stack.is_empty() and _page_stack[-1] == "achievements":
-			_page_stack.pop_back()
-			toggle_achievements()
-			return
 		_actions.visible = true
 		_back_to_base()
 		_focus_title_primary()
@@ -1021,26 +1012,10 @@ func toggle_logbook() -> void:
 		_logbook.focus_first()
 	else:
 		_hide_page(_logbook_node)
-		if not _page_stack.is_empty() and _page_stack[-1] == "achievements":
-			_page_stack.pop_back()
-			toggle_achievements()
-			return
 		_actions.visible = true
 		_back_to_base()
 		_focus_title_primary()
 	_fade(true)
-
-
-func _open_work_orders_from_achievements() -> void:
-	_page_stack.append("achievements")
-	_hide_page(_achievements_node)
-	toggle_work_orders()
-
-
-func _open_logbook_from_achievements() -> void:
-	_page_stack.append("achievements")
-	_hide_page(_achievements_node)
-	toggle_logbook()
 
 
 func _journal_pages() -> Array:
@@ -1307,7 +1282,7 @@ func toggle_jukebox() -> void:
 	_hide_page(_camp_node)
 	_jukebox.visible = true
 	_refresh_jukebox()
-	_show("MOSS'S JUKEBOX", Palette.AMBER, "")
+	_show("", Palette.AMBER, "")
 	_jukebox.focus_first()
 	_sync_walk()
 	_fade(true)
@@ -2455,15 +2430,6 @@ func _notification(what: int) -> void:
 		_drop_deck()
 
 
-func _level_text(row: Array) -> void:
-	for pick in [func(c): return c.name_label(), func(c): return c.role_label(), func(c): return c.fantasy_label()]:
-		var tallest := 0.0
-		for card in row:
-			tallest = maxf(tallest, pick.call(card).get_combined_minimum_size().y)
-		for card in row:
-			pick.call(card).custom_minimum_size.y = tallest
-
-
 func _queue_level() -> void:
 	_level_tries = LEVEL_TRIES
 	if not get_tree().process_frame.is_connected(_level_cards):
@@ -2480,10 +2446,10 @@ func _level_cards() -> void:
 	get_tree().process_frame.disconnect(_level_cards)
 	if not ready:
 		return
-	_level_text(row.filter(func(c): return c.role_label() != null))
 	var spill: float = row.reduce(func(m, c): return maxf(m, c.overflow()), 0.0)
 	for card in row:
 		card.shrink_preview(spill)
+	_choices.settle()
 
 
 func body_text() -> String:

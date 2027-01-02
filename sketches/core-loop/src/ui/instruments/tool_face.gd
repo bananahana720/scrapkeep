@@ -92,7 +92,7 @@ static func signature(reading: Reading, room: Vector2) -> Array:
 # The same for one tool.
 static func mark(tool: Reading.Tool) -> Array:
 	return [tool.slot, tool.state, snappedf(tool.fill, 0.01), snappedf(tool.glow, 0.01), snappedf(tool.fit, 0.001), snappedf(tool.key, 0.05),
-			tool.picked, snappedf(tool.left, 0.03), tool.picture, snappedf(tool.called, 0.01), snappedf(tool.back, 0.01), snappedf(tool.no, 0.02), snappedf(tool.pulse, 0.02), snappedf(tool.warm, 0.02), snappedf(tool.wake, 0.02), tool.sections, tool.plate, tool.held]
+			tool.picked, snappedf(tool.left, 0.03), tool.picture, snappedf(tool.called, 0.01), snappedf(tool.back, 0.01), snappedf(tool.no, 0.02), snappedf(tool.pulse, 0.02), snappedf(tool.given, 0.05), snappedf(tool.warm, 0.02), snappedf(tool.wake, 0.02), tool.sections, tool.plate, tool.held]
 
 
 # What a tube shows, on the pipe and at the ball alike: both ask here and nowhere else.
@@ -150,12 +150,12 @@ static func tube_light(on: CanvasItem, tool: Reading.Tool, rect: Rect2, there: f
 # One piece of the column of light, burning or cold.
 static func _column(tool: Reading.Tool, hot: bool, lit: float, there: float) -> Color:
 	var heat := standing(tool) * Reading.filament(tool.warm)
-	return Color(Kit.PHOSPHOR if hot else Kit.PHOSPHOR_COLD, (0.10 + 0.80 * lit * heat) * there)
+	return Color(Kit.PHOSPHOR if hot else Kit.PHOSPHOR_COLD.lerp(Kit.PHOSPHOR, tool.given), (0.10 + 0.80 * lit * heat) * there)
 
 
 static func eye_light(on: CanvasItem, tool: Reading.Tool, mid: Vector2, across: float, there: float) -> void:
 	var side := across * 0.60
-	var heat := maxf(tool.glow if tool.is_lit() else 0.0, 0.30 if tool.state == Reading.FILLING and tool.fit > 0.6 else 0.0) * (1.0 + 0.4 * tool.pulse + 0.5 * tool.called) * 0.8 * standing(tool) * Reading.filament(tool.warm)
+	var heat := maxf(tool.glow if tool.is_lit() else 0.0, 0.30 if tool.state == Reading.FILLING and tool.fit > 0.6 else 0.0) * (1.0 + 0.4 * tool.pulse + 1.6 * tool.given + 0.5 * tool.called) * 0.8 * standing(tool) * Reading.filament(tool.warm)
 	on.draw_texture_rect(Kit.halo(), Rect2(mid - Vector2.ONE * side * 0.5, Vector2.ONE * side), false,
 		Color(level(tool), minf(1.0, heat), 1.0 if tool.state == Reading.WORKING else 0.0, there))
 

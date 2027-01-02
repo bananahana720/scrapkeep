@@ -1,5 +1,5 @@
 {
-  "_": "Read by scripts/motion-check.mjs; its --help says what each number means. Degrees, degrees a second, metres. A joint name stands for its left and right one.",
+  "_": "Read by scripts/motion-check.mjs; its --help says what each number means. Degrees, degrees a second, metres. A joint name stands for its left and right one. A hinge turns about its one axis and no other; a * stands for the rest of its name.",
   "families": {
     "person": {
       "has": ["upper_arm.L", "lower_arm.L", "hand.L"],
@@ -47,6 +47,22 @@
           ]
         }
       ]
+    },
+    "cart crew": {
+      "_": "Read by sketches/core-loop/tests/crew_motion_test.gd: the game moves these, the file holds no clip. Angles and arms as a person's. Legs of 0.55 m instead of 0.9 m turn that much faster for the same run: a sprinter's 950 (hip) and 1200 (knee) times 1.65.",
+      "has": ["Stoker_Body", "UpperL", "ForeL", "ThighL", "ShinL"],
+      "joints": {
+        "Fore": { "bend": [0, 150], "speed": 1400 },
+        "Upper": { "speed": 1000 },
+        "Shin": { "bend": [0, 150], "speed": 2000 },
+        "Thigh": { "speed": 1600 }
+      },
+      "names": {
+        "elbow": "Fore:bend",
+        "shoulder": "Upper:speed",
+        "knee": "Shin:bend",
+        "hip": "Thigh:speed"
+      }
     },
     "four legs": {
       "has": ["leg_fl", "leg_fr", "leg_bl", "leg_br"],
@@ -403,6 +419,98 @@
             "wince": "all"
           }
         }
+      }
+    },
+    "warden_mind": {
+      "hinges": {
+        "Finger0_0": { "x": [-5, 75], "speed": 300 },
+        "Finger1_0": { "x": [-5, 75], "speed": 300 },
+        "Finger2_0": { "x": [-5, 75], "speed": 300 },
+        "Finger3_0": { "x": [-5, 75], "speed": 300 },
+        "Thumb_0": { "z": [0, 45], "speed": 300 }
+      }
+    },
+    "warden_reactor": {
+      "hinges": {
+        "CageL": { "z": [0, 24], "speed": 200 },
+        "CageR": { "z": [-24, 0], "speed": 200 },
+        "JawL": { "z": [-25, 0], "speed": 200 },
+        "JawR": { "z": [-25, 0], "speed": 200 },
+        "GateL": { "z": [-95, 0], "speed": 300 },
+        "GateR": { "z": [-95, 0], "speed": 300 },
+        "Hardpoint": { "x": [0, 25], "speed": 250 },
+        "PourLip": { "z": [-36, 0], "speed": 200 }
+      }
+    },
+    "warden_swarm": {
+      "hinges": {
+        "Shutter*": { "z": [0, 135], "speed": 1000 },
+        "Shutter8_*": { "z": [0, 80], "speed": 1000 },
+        "Shutter10_*": { "z": [0, 80], "speed": 1000 },
+        "Shutter12_*": { "z": [0, 80], "speed": 1000 },
+        "Shutter14_*": { "z": [0, 80], "speed": 1000 },
+        "Shutter16_*": { "z": [0, 80], "speed": 1000 },
+        "Shutter18_*": { "z": [0, 80], "speed": 1000 }
+      }
+    },
+    "boss_brindle": {
+      "hinges": {
+        "CranePort": { "y": [-45, 140], "speed": 800 },
+        "CraneStarboard": { "y": [-140, 45], "speed": 800 },
+        "CraneElbow*": { "x": [-30, 0], "speed": 200 },
+        "HatchL": { "z": [0, 100], "speed": 300 },
+        "HatchR": { "z": [-100, 0], "speed": 300 },
+        "BowRam": { "x": [0, 5], "speed": 100 },
+        "CockpitShield": { "x": [-5, 130], "speed": 2000 }
+      }
+    },
+    "boss_waking_base": {
+      "hinges": {
+        "IntakeVane*": { "x": [-10, 30], "speed": 500 }
+      }
+    },
+    "boss_mind_kit": {
+      "hinges": {
+        "BracePlate": { "x": [-95, 0], "speed": 200 },
+        "EmitterR": { "x": [0, 50], "speed": 200 },
+        "EmitterSocketR": { "y": [-45, 0], "speed": 200 },
+        "Shutter*": { "x": [-80, 0], "speed": 300 }
+      }
+    },
+    "mind_hand": {
+      "hinges": {
+        "Segment1": { "x": [-45, 0], "speed": 600 },
+        "Segment2": { "x": [0, 45], "speed": 600 },
+        "LensRoot": { "x": [0, 60], "speed": 300 }
+      }
+    },
+    "enemy_dispatcher": {
+      "hinges": {
+        "EyeL": { "z": [-35, 0], "speed": 300 },
+        "EyeR": { "z": [0, 35], "speed": 300 },
+        "Tube2": { "x": [-20, 5], "speed": 300 },
+        "Tube3": { "x": [-30, 20], "speed": 500 }
+      }
+    },
+    "enemy_foreman": {
+      "hinges": {
+        "Cabinet": { "x": [-30, 15], "speed": 300 },
+        "HornBig": { "x": [-60, 10], "speed": 500 }
+      }
+    },
+    "enemy_linker": {
+      "hinges": {
+        "Boom": { "z": [-10, 20], "speed": 300 }
+      }
+    },
+    "enemy_splitter": {
+      "hinges": {
+        "Pod*": { "z": [-10, 10], "speed": 100 }
+      }
+    },
+    "travel_vane": {
+      "hinges": {
+        "VaneHinge": { "y": [0, 90], "speed": 400 }
       }
     }
   }

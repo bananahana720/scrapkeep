@@ -1,4 +1,4 @@
-# aicraft round 1: rollie-pollie bowling ribbons, stall surge, harpoon yank-cancel/brace, lobber reel-interrupt & bowl scatter, dunk chain bonus, and bounded volley cadence
+# aicraft round 1: rollie-pollie bowling ribbons, harpoon yank-cancel/brace, lobber reel-interrupt & bowl scatter, dunk chain bonus, and bounded volley cadence
 extends SceneTree
 
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
@@ -72,7 +72,6 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
 		PackPressure.reset_for_tests()
-		_ribbons_and_stall(hz)
 		_dunk_chain(hz)
 		_harpoon_helpers(hz)
 		await _volley_cap(hz)
@@ -82,24 +81,6 @@ func _run() -> void:
 	PackPressure.reset_for_tests()
 	AttackBudget.reset_tree(self)
 	quit(_t.verdict())
-
-
-func _ribbons_and_stall(hz: int) -> void:
-	var player := FakePlayer.new()
-	player.at = Vector3.ZERO
-	var at := Vector3(0.0, 0.0, -18.0)
-	# Stall surge rewards momentum and presses stopped balls harder.
-	player.v = Vector3.ZERO
-	var stall_m := PackPressure.stall_press_mult(player, at)
-	_t.check("%dHz: stalled ball inside range gets surge pressure" % hz,
-		stall_m > 1.1, "mult=%.3f" % stall_m)
-	player.v = Vector3(14.0, 0.0, 0.0)
-	_t.near("%dHz: cruising ball gets zero surge penalty" % hz,
-		PackPressure.stall_press_mult(player, at), 1.0, 0.001)
-	player.v = Vector3.ZERO
-	_t.near("%dHz: stalled ball outside range gets neutral pressure" % hz,
-		PackPressure.stall_press_mult(player, Vector3(0.0, 0.0, -40.0)), 1.0, 0.001)
-	player.free()
 
 
 func _dunk_chain(hz: int) -> void:

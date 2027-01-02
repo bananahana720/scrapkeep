@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=120
+# smoke: solo fixed-fps=15
 # slow: twelve machines are rammed from every side, ten ways at three tick rates
 # guards: src/presentation/machine_body.gd _rock_lift _outline _ground_below stock _deepest settle
 extends "res://tests/enemy_ground_contact_test.gd"

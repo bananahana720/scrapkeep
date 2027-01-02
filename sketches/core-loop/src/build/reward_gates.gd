@@ -1,5 +1,6 @@
 extends Node3D
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
@@ -119,6 +120,13 @@ const WAY_STEP := 6.0
 const RUN_IN := 12.0
 const RUN_OUT := 6.0
 const SLOT_LINE_DROP := 1.5
+# The marks of a gate stand on its beam, inside the rail over it, beside the topper: what kind of part on the left, when
+# it works on the right, its element outside the rail. GLYPH_M across with the clear edge of the picture, GLYPH_SEEN_M
+# without it. Large enough to read from 40 m, low enough to stay whole in the picture to 23 m.
+const GLYPH_M := 2.3
+const GLYPH_SEEN_M := 2.0
+const GLYPH_UP_M := 1.6
+const GLYPH_X: Array[float] = [-2.1, 2.1, 4.45]
 const NAME_DROP := 6.0
 const NAME_GAP := 12.0
 const NAME_HOLD := 32.0
@@ -184,7 +192,6 @@ var _passed := -1
 # How long that gate's bar has been going up, -1 while it is still down.
 var _passed_up_s := -1.0
 var _last_at := Vector3.INF
-var _blinked := false
 var _drifts := false
 var _covered := false
 # The gate the ball heads for, whether it is near or not, and for how long now. When the stick last pressed the way the ball goes.
@@ -290,23 +297,16 @@ func is_open() -> bool:
 func ball_put_down() -> void:
 	_last_side.clear()
 	_last_at = Vector3.INF
-	_blinked = false
 	_kept = -1
 	_heads_s = 0.0
 	_thrown_s = 0.0
 
 
 # The player sent the ball off with a dash. That is a press like one of the stick, also with the hand off it.
-func ball_dashed(_direction := Vector3.ZERO) -> void:
+func ball_dashed(_way := Vector3.ZERO, _to := Vector3.ZERO) -> void:
 	_meant_ago = 0.0
 	_new_press = true
 	_thrown_s = 0.0
-
-
-# A blink carries the ball further in one step than it can roll, and still it went all the way: it crosses what lies between.
-func ball_blinked(_from := Vector3.ZERO, _to := Vector3.ZERO) -> void:
-	ball_dashed()
-	_blinked = true
 
 
 # `heading` is where the ball goes, or where the player looks from a ball at rest; without it the ball's own way counts.
@@ -319,15 +319,17 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 	_ball = ball
 	# The ball's speed since the last step, counted in physics ticks the game ran; several steps in one tick count no time.
 	var tick := _run_ticks
-	var dt := float(tick - _step_tick) / Engine.physics_ticks_per_second if _step_tick >= 0 else 0.0
+	var gap := tick - _step_tick if _step_tick >= 0 else 0
+	var dt := float(gap) / Engine.physics_ticks_per_second
 	var speed := ball.distance_to(_step_at) / dt if dt > 0.0 else INF
 	if dt > 0.0 or _step_tick < 0:
 		_step_tick = tick
 		_step_at = ball
-	var leaps := not _blinked and _last_at.is_finite() and ball.distance_to(_last_at) > LEAP_M
-	_blinked = false
+	var leaps := _last_at.is_finite() and not BallStep.rolled(_last_at, ball, LEAP_M)
+	# A blink says nothing about how fast the ball rolls.
+	var rolls := dt > 0.0 and not BallStep.blinked_in(gap)
 	var from := _last_at if _last_at.is_finite() and not leaps else ball
-	if dt > 0.0 and _last_at.is_finite() and not leaps:
+	if rolls and _last_at.is_finite() and not leaps:
 		_read_drift((ball - from).dot(offers[0]["facing"]) / dt, dt)
 		_read_hand(ball, (ball - from) / dt, dt)
 	for i in offers.size():
@@ -359,8 +361,9 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 		_in_front[i] = along < 0.0 and (_in_front[i] or not in_mouth(ball - offers[i]["at"], offers[i]["facing"]))
 		if _in_front[i] and _kept == i:
 			_kept = -1
-	_give_late(ball, dt)
-	if dt > 0.0 and not offers.is_empty():
+	if not BallStep.blinked_in(gap):
+		_give_late(ball, dt)
+	if rolls and not offers.is_empty():
 		var ahead := _gate_ahead(ball, (ball - from) / dt)
 		_ahead_s = _ahead_s + dt if ahead == _ahead else 0.0
 		_ahead = ahead
@@ -578,7 +581,6 @@ func _forget() -> void:
 	_lit = -1
 	_ahead = -1
 	_last_at = Vector3.INF
-	_blinked = false
 	_drifts = false
 	_covered = false
 	_rolled_ms = 0.0
@@ -1284,9 +1286,9 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 		glyph.name = "Glyph%d" % i
 		glyph.texture = Icons.texture(ids[i])
 		glyph.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		glyph.pixel_size = 0.018
+		glyph.pixel_size = GLYPH_M / glyph.texture.get_height()
 		glyph.modulate = Icons.tint(ids[i], tint.lerp(Color.WHITE, 0.4))
-		glyph.position = Vector3((float(i) - (ids.size() - 1) * 0.5) * 1.5, HEIGHT + 2.9, 0.0)
+		glyph.position = Vector3(GLYPH_X[i], HEIGHT + GLYPH_UP_M, 0.0)
 		gate.add_child(glyph)
 	gate.set_meta("pulse", offer["synergy"] != "")
 	gate.set_meta("state", "ready")
