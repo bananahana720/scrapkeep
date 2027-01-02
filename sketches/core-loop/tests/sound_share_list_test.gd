@@ -32,7 +32,7 @@ const SHARED := {
 	"pylon_plant": {"count": 2, "why": "a mount and entering the shop: both plant the ball in place"},
 	"pylon_eject": {"count": 3, "why": "the ball leaving a mount or the shop: one 'popped out' spring (a shield vault has the rebound's snap since wave 44)"},
 	"hit_thwack": {"count": 2, "why": "a hit that lands: a strike and a guard step (a pin has its double thwack since wave 44)"},
-	"clank": {"count": 7, "why": "iron knocked without a blow landing: a deflect, a glance, a bet losing, a tap on the hoist, a bump into a machine off shift, the bar that falls from a gate and a side of a cage that sticks in the floor"},
+	"clank": {"count": 8, "why": "iron knocked without a blow landing: a machine taken up as load, a deflect, a glance, a bet losing, a tap on the hoist, a bump into a machine off shift, the bar that falls from a gate and a side of a cage that sticks in the floor"},
 	"drop_thud": {"count": 3, "why": "a heavy thing set down on the ground, with nothing hurt: the ball after a drop, a plate of the Mind and a hoist's skip that a weak blow did not move; none pays or warns"},
 	"event_end": {"count": 2, "why": "an event or an ambush ending; the ambush's real sound comes from its outcome row"},
 	"launch_roar": {"count": 4, "why": "being thrown: a launch, the ultimate's start, a trebuchet and a geyser"},

@@ -3,6 +3,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Activities := preload("res://src/world/activities.gd")
+const World := preload("res://src/world/world.gd")
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -75,7 +76,7 @@ func _run() -> void:
 		t.check(entry.id + " idle safe in first two seconds", float(rate.idle_safe) / rate.idle_entries >= 0.95)
 		if entry.kind == "arena":
 			t.eq(entry.id + " every idle starts inside two seconds", int(rate.idle_engaged), want)
-			t.eq(entry.id + " every dodger starts the encounter", int(rate.engaged), want)
+			t.eq(entry.id + " every dodger starts the encounter or has won it before", int(rate.engaged), want)
 		if int(entry.difficulty) == 1:
 			t.check(entry.id + " difficulty-one dodger clears at least 80 percent", float(rate.dodger_clears) / rate.dodger_entries >= 0.8)
 		elif int(entry.difficulty) == 10:
@@ -121,7 +122,6 @@ func _child(entry: Dictionary, count: int) -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	await physics_frame
-	game.world.set_physics_process(false)
 	game.flow.set_physics_process(false)
 	game.camera.set_physics_process(false)
 	game.presentation.process_mode = Node.PROCESS_MODE_DISABLED
@@ -149,7 +149,8 @@ func _child(entry: Dictionary, count: int) -> void:
 				idle_engaged += int(trial.started)
 			else:
 				clears += int(trial.cleared)
-				engaged += int(trial.started)
+				# A robot that rams the machine down before its crew is called has met the camp too.
+				engaged += int(trial.started or trial.cleared)
 				outcomes[trial.outcome] = int(outcomes.get(trial.outcome, 0)) + 1
 			print("pocket_entry_trial: " + JSON.stringify(trial))
 	var rate := {"id": entry.id, "difficulty": entry.difficulty, "idle_entries": count, "idle_safe": idle_safe, "idle_engaged": idle_engaged, "dodger_entries": count, "dodger_clears": clears, "engaged": engaged, "clear_seconds": CLEAR_SECONDS, "telegraphs": seen_telegraphs, "evasions": evasions, "outcomes": outcomes}
@@ -161,6 +162,12 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 	var acts = game.world.activities
 	acts.clear()
 	acts._elite_arrivals = 0
+	# This bare table has no list of things that break, as every park has: with one, the park's own step lets a ram reach a
+	# camp's machine. Each trial has a new one, or the machine that fell in the trial before would still lie there.
+	var world: World = game.world
+	world._release_destructibles(true)
+	var pieces: Node = world._ensure_destructibles(game.ctx.terrain.map())
+	assert(is_instance_valid(pieces))
 	game.run.run_seed_override = seed_value
 	game.run.begin(game.run.class_def)
 	game.ctx.rng.seed = seed_value
@@ -186,6 +193,8 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 	game.player.set_physics_process(mode != "idle")
 	var driver := BotDriver.new(game, "completionist", seed_value)
 	driver._cache_phase = "runup"
+	# The trial moves the robot's hands itself, without its tick(), and only that ends a chain jump.
+	driver.chain_hand_enabled = false
 	game.player.source = driver.source if mode != "idle" else Intent.Scripted.new()
 	acts.set_physics_process(true)
 	elapsed = 0.0
