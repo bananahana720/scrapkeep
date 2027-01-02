@@ -388,7 +388,8 @@ test("denies macOS live Godot save paths while allowing scratch macOS save paths
       toolCall: {
         name: toolName,
         args: {
-          [key]: "/Users/someone/Library/Application Support/Godot/app_userdata/core-loop/save.json",
+          [key]:
+            "/Users/someone/Library/Application Support/Godot/app_userdata/core-loop/save.json",
         },
       },
       cwd: root,
