@@ -399,6 +399,7 @@ func _check_articulated_parts() -> void:
 	kite.free()
 	MachineBody.enabled = true
 
+	MachineBody.enabled = false
 	var ballast = _spawn("ballast_heavy", -42.0)
 	ballast.set_physics_process(false)
 	var body_rest: float = ballast._body_rest_y
@@ -414,7 +415,6 @@ func _check_articulated_parts() -> void:
 		hoisted > 0.25 and slammed < -0.05, "hoist %.3f, slam %.3f" % [hoisted, slammed])
 	ballast.free()
 
-	MachineBody.enabled = false
 	var anchor = _spawn("anchor_crew", -36.0)
 	anchor.set_physics_process(false)
 	anchor.phase = anchor.Phase.WARN

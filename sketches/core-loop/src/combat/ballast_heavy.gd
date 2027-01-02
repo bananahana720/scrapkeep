@@ -54,6 +54,8 @@ const TUG_LENGTH := 16.0
 const TUG_WIDTH := 3.4
 const TUG_PULL_ACCEL := 14.0
 const CATAPULT_KNOCK := 24.0
+# It does not lift its slab to pull: it digs in and leans back on its line.
+const TUG_POSES := {"windup": "clench", "strike": "fling", "spent": "clench"}
 
 var ring_outs := 0
 var reeled := 0
@@ -104,6 +106,11 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -161,6 +168,10 @@ func _light_lens(delta: float) -> void:
 		add_child(_lens)
 	var hold: Node3D = _body if _body != null else _visual_parent()
 	var front := Basis.from_scale(Vector3.ONE * LENS_SIZE)
+	if machine != null:
+		var body: EnemyClips.MachineBody = machine
+		_lens.shine(Transform3D(hold.global_basis * front, body.socket_at("Chest")), on, delta)
+		return
 	_lens.shine(hold.global_transform * Transform3D(front, LENS_AT), on, delta)
 
 
@@ -312,6 +323,9 @@ func _commit(to_ball: Vector3) -> Node3D:
 	var is_tug := _use_counter_tug()
 	_counter_tug = is_tug
 	next_attack = ""
+	if machine != null:
+		var body: EnemyClips.MachineBody = machine
+		body.play_instead(TUG_POSES if is_tug else {})
 	if is_tug:
 		warn_seconds = TUG_WARN
 		live_seconds = TUG_LIVE

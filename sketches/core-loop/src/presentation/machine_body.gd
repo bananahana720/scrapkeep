@@ -15,7 +15,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew", "gap_net"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew", "gap_net", "ballast_heavy"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -51,6 +51,8 @@ const MOVES := Vector2(0.01, 0.02)
 const IN_ONE := ["prop_crew"]
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
+# These lie there for as long as their fight says so.
+const SLUMPS := ["ballast_heavy"]
 const NOTICE_HOLD := 0.7
 # A wind-up goes up a ratchet: each tooth is a quick pull and a short stop.
 const TEETH := 5.0
@@ -84,6 +86,7 @@ const WAITS := {
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
 	"tail_loader": {"puffs": true, "parts": {"ClawL": [Vector3.RIGHT, 7.0, 2.6], "ClawR": [Vector3.RIGHT, -7.0, 2.6], "Spout": [Vector3.UP, 5.0, 3.9]}},
 	"anchor_crew": {"puffs": true, "parts": {"AnchorMast": [Vector3(0.9285, 0.0, -0.3714), 1.5, 5.6]}},
+	"ballast_heavy": {"puffs": true, "parts": {"BallastGate": [Vector3.RIGHT, 0.8, 3.4]}},
 	"gap_net": {"puffs": true, "parts": {"NetArmL": [Vector3.UP, 3.0, 4.6], "NetArmR": [Vector3.UP, -3.0, 4.6]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
 	"drill_crew": {"puffs": true, "parts": {"DrillBit": [Vector3.UP, 2.5, 4.8]}},
@@ -1239,7 +1242,7 @@ func _choose(delta: float) -> String:
 			return "strike"
 		if _pose == "strike":
 			_strike_age = STRIKE_HOLD
-		if _strike_age < STRIKE_HOLD + SPENT_HOLD:
+		if _strike_age < STRIKE_HOLD + SPENT_HOLD or (kind in SLUMPS and enemy.call(&"strike_held")):
 			return "spent"
 		_strike_age = -1.0
 	if _answer != "":
