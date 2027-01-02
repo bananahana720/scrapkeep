@@ -149,8 +149,8 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	# A crew at its trade, overheard from the ball: the machine whose trade it is has the word.
 	events.pack_idle.connect(func(kind: String, _at: Vector3): notice("pack_idle", {"by": kind}))
 	events.pack_work.connect(func(kind: String, _at: Vector3): notice("pack_work", {"by": kind}))
-	events.world_fact.connect(_on_world_fact)
-	events.pack_offshift.connect(func(kind: String, _at: Vector3): notice("pack_offshift", {"by": kind}))
+	var _facts_heard: int = Signal(events, "world_fact").connect(_on_world_fact)
+	var _offshift_heard: int = Signal(events, "pack_offshift").connect(_on_pack_offshift)
 	events.bumped.connect(_on_bumped)
 	# A rescue is named by its quest; a line knows the pilot it lets out.
 	events.rescue_completed.connect(func(quest: String):
@@ -707,6 +707,10 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		if CHOICES.any(func(choice): return facts.has(choice)):
 			director.notice("gave_away")
 	_keep(false)
+
+
+func _on_pack_offshift(kind: String, _at: Vector3) -> void:
+	notice("pack_offshift", {"by": kind})
 
 
 # A bell rung stays rung for the run; one the ball rolled past counts only where none was rung.

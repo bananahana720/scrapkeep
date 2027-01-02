@@ -477,13 +477,14 @@ func _other_moments() -> void:
 	for again: String in ["habit.wrong", "habit.stopped"]:
 		habit[2].fighting = false
 		_play(habit, 60.0, 0.1)
-		habit[0].events.pack_offshift.emit("chaser", Vector3.ZERO)
+		_tell(habit, "pack_offshift", "chaser")
 		_play(habit, 60.0, 0.1)
 		for bout_number: int in 3:
 			_ram_bout(habit)
 		habit[2].fighting = true
 		_play(habit, 0.2)
-		_t.check("the same habit again gets the next answer: " + again, habit[2].lines.has(again), str(habit[2].lines))
+		var said: Array = habit[2].lines
+		var _next: bool = _t.check("the same habit again gets the next answer: " + again, said.has(again), str(said))
 
 	var bout := _game(_profile("boss"))
 	_settle(bout)
@@ -494,10 +495,16 @@ func _other_moments() -> void:
 	_t.eq("a boss speaks at their turn, in the fight", bout[2].lines, ["boss_beat"])
 
 
+func _tell(rig: Array, happening: String, what: String) -> void:
+	var events: Object = rig[0].events
+	var _told: Error = events.emit_signal(happening, what, Vector3.ZERO)
+
+
 func _ram_bout(rig: Array) -> void:
+	var events: Object = rig[0].events
 	rig[2].fighting = true
 	_play(rig, 0.2)
-	rig[0].events.enemy_struck.emit(null, "ram", 9.0)
+	var _told: Error = events.emit_signal("enemy_struck", null, "ram", 9.0)
 	rig[2].fighting = false
 	_play(rig, 12.0, 0.1)
 
@@ -506,15 +513,16 @@ func _bells() -> void:
 	var rig := _game(_profile("bells"))
 	_settle(rig)
 	var run: Object = rig[0].ctx.run
-	rig[0].events.world_fact.emit("overtime_passed", Vector3.ZERO)
-	_t.check("a bell rolled past is a bell not rung", RunFacts.happened(run, "bell_rung=false"))
-	rig[0].events.world_fact.emit("overtime_rung", Vector3.ZERO)
-	_t.check("coming back to ring it counts", RunFacts.happened(run, "bell_rung"))
-	rig[0].events.world_fact.emit("overtime_passed", Vector3.ZERO)
-	_t.check("the next bell rolled past takes nothing back", RunFacts.happened(run, "bell_rung"))
-	rig[0].events.pack_offshift.emit("chaser", Vector3.ZERO)
+	_tell(rig, "world_fact", "overtime_passed")
+	var _unrung: bool = _t.check("a bell rolled past is a bell not rung", RunFacts.happened(run, "bell_rung=false"))
+	_tell(rig, "world_fact", "overtime_rung")
+	var _rung: bool = _t.check("coming back to ring it counts", RunFacts.happened(run, "bell_rung"))
+	_tell(rig, "world_fact", "overtime_passed")
+	var _kept: bool = _t.check("the next bell rolled past takes nothing back", RunFacts.happened(run, "bell_rung"))
+	_tell(rig, "pack_offshift", "chaser")
 	_play(rig, 0.2)
-	_t.check("a machine off its shift may speak", rig[2].lines.has("offshift"), str(rig[2].lines))
+	var said: Array = rig[2].lines
+	var _spoke: bool = _t.check("a machine off its shift may speak", said.has("offshift"), str(said))
 
 
 func _over_runs() -> void:

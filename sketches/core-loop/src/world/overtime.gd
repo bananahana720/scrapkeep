@@ -428,7 +428,8 @@ func _step_touches() -> void:
 		_was_near = _was_near or bell_off < PASS_NEAR_M
 		if _was_near and bell_off > PASS_FAR_M:
 			_was_near = false
-			ctx.events.world_fact.emit("overtime_passed", _bell.global_position)
+			var happenings: Object = ctx.events
+			var _told: Error = happenings.emit_signal("world_fact", "overtime_passed", _bell.global_position)
 	var speed: float = ctx.player.planar_velocity().length()
 	if speed < Activities.RAM_MIN_PER_CRUISE * float(ctx.player.tuning.tier_cruise()):
 		return

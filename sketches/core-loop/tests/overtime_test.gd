@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
@@ -106,15 +107,16 @@ func _on() -> void:
 	_t.check("an empty pot has nothing to cash", not ot.cash() and ot.state == "offered")
 
 	var at: Vector3 = ot.prop_at("bell")
-	var yard_at: Vector3 = game.player.ball_position()
-	game.player.reset_to(at + Vector3.UP * 80.0, Vector3.ZERO)
+	var ball: PlayerBall = game.player
+	var yard_at: Vector3 = ball.ball_position()
+	ball.reset_to(at + Vector3.UP * 80.0, Vector3.ZERO)
 	await _sim(0.1)
-	_t.eq("a ball at the bell has not rolled past", _count("overtime_passed"), 0)
+	var _near: bool = _t.eq("a ball at the bell has not rolled past", _count("overtime_passed"), 0)
 	for visit: int in 2:
-		game.player.reset_to(at + Vector3(Overtime.PASS_FAR_M + 5.0, 80.0, 0.0), Vector3.ZERO)
+		ball.reset_to(at + Vector3(Overtime.PASS_FAR_M + 5.0, 80.0, 0.0), Vector3.ZERO)
 		await _sim(0.1)
-	_t.eq("one that leaves it unrung has, once", _count("overtime_passed"), 1)
-	game.player.reset_to(yard_at, Vector3.ZERO)
+	var _passed: bool = _t.eq("one that leaves it unrung has, once", _count("overtime_passed"), 1)
+	ball.reset_to(yard_at, Vector3.ZERO)
 	await _sim(0.1)
 
 	# A slow touch does not ring the bell; a ram at speed does.
