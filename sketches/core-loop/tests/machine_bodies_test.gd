@@ -73,6 +73,8 @@ class YardGame extends Game:
 		return YardTable
 
 
+# So far the mast goes to and fro in all while the chain comes home, in radians.
+const MAST_WORKS := 1.0
 var _game
 var _t := T.new(Shares.suite(self))
 
@@ -664,6 +666,9 @@ func _whirls_and_casts_its_anchor(hits: bool) -> void:
 	var machine: MachineBody = enemy.machine
 	var hang := machine.skeleton.find_bone("AnchorChain")
 	var iron := machine.skeleton.find_bone("AnchorIron")
+	var mast := machine.skeleton.find_bone("AnchorMast")
+	var bowed := 0.0
+	var worked := 0.0
 	var rest_side := (machine.skeleton.get_bone_global_pose(iron).origin - machine.skeleton.get_bone_global_pose(hang).origin).normalized()
 	var high := -INF
 	var early := 0.0
@@ -704,12 +709,16 @@ func _whirls_and_casts_its_anchor(hits: bool) -> void:
 			out += 1
 			doubled += int(machine.shows_load())
 			farthest = maxf(farthest, now.distance_to(enemy.global_position))
+			var bow := machine.skeleton.get_bone_global_pose(mast).basis.y.angle_to(Vector3.UP)
+			worked += absf(bow - bowed) if out > 45 else 0.0
+			bowed = bow
 		elif out > 0:
 			break
 	_says("the anchor hangs at its side until the warning, %s" % name_of, rest_side.y < -0.95, str(rest_side))
 	_says("it goes round over the mast, faster and faster, %s" % name_of, kept and high > 4.0 and late > early * 2.0, "%.1f m up, %.2f then %.2f rad a tick" % [high, early, late])
 	_says("it leaves from where it was, %s" % name_of, gap < 2.0, "%.2f m off" % gap)
 	_says("it flies %s" % ("to the ball" if hits else "down the lane"), farthest > (10.0 if hits else 15.0) and jump < 3.0, "%.1f m, at most %.1f m a tick" % [farthest, jump])
+	_says("the mast works to and fro as it hauls, %s" % name_of, worked > MAST_WORKS, "%.2f rad in all" % worked)
 	_says("it is wound home and never drawn twice, %s" % name_of, out > 45 and out < 200 and doubled == 0 and machine.shows_load(), "%d ticks, twice in %d" % [out, doubled])
 	_move_ball(ball)
 	enemy.free()
