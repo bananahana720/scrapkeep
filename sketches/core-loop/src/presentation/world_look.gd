@@ -558,7 +558,7 @@ static func lights(look: Dictionary, sun: DirectionalLight3D) -> Array:
 		return result
 	BakeLook.apply_world_rim(String(look.get("name", "")))
 	var r: Vector3 = look.sun_rotation
-	result.append({"object": sun, "values": {"shadow_normal_bias": 0.30, "light_color": look.sun_color, "light_energy": look.sun_energy,
+	result.append({"object": sun, "values": {"light_color": look.sun_color, "light_energy": look.sun_energy,
 		"visible": look.sun_visible, "rotation": Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)}})
 	if look.has("shadow_reach"):
 		result[-1]["values"]["directional_shadow_max_distance"] = look.shadow_reach
