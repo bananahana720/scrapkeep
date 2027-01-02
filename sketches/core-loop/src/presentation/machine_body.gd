@@ -21,7 +21,7 @@ const SHADOW := "_shadow.res"
 const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew", "gap_net", "ballast_heavy"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
-const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
+const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": MachineBones.STRIKE_S, "spent": 0.22, "work": 0.4, "off": 0.9,
 	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16, "lean": 0.16, "hop": 0.08, "open": 0.1, "gather": 0.15, "dragged": 0.12, "haul": 0.2, "heave": 0.2, "release": 0.3}
 # Nothing heavy moves all at once. A blow runs out from the machine's foot: what stands on the ground goes first, what it
 # carries follows, the tool comes last. The hit itself, and the moment the tool is there, stay where the fight has them.
@@ -685,7 +685,7 @@ func _add_sockets() -> void:
 
 # Straight to rest, with nothing left over from an earlier life.
 func settle() -> void:
-	_bones.call(&"settle", _pose_id(REST))
+	_bones.call(&"settle", _row.pose_ids[REST])
 	_beat = 0.0
 	_progress = 0.0
 	_pace = 0.0

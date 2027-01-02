@@ -80,10 +80,9 @@ func _prop(hz: int) -> Array:
 
 # Half a second of pulling away at 12 metres a second each second, then it stands from one tick to the next.
 func _machine(hz: int) -> Array:
-	var body := MachineBody.new()
 	var foe := Foe.new()
 	root.add_child(foe)
-	root.add_child(body)
+	var body := MachineBody.stand("chaser", root, 0.0)
 	body.set_physics_process(false)
 	body.enemy = foe
 	var seen := []
