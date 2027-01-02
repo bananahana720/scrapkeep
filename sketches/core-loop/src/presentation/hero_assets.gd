@@ -3550,10 +3550,10 @@ func _set_bone_pose(skel: Skeleton3D, bone: int, entry: Dictionary) -> void:
 
 func _play_body(rec: Dictionary, clips: Array, backwards := false) -> void:
 	rec.queue = clips.slice(1)
-	_start_body_clip(rec, String(clips[0]), backwards)
+	start_body_clip(rec, String(clips[0]), backwards)
 
 
-func _start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
+func start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
 	var blend: float = WARDEN_BODY_BLENDS[rec.body_kind].get(clip, -1.0)
 	for p in rec.players:
 		var player := p as AnimationPlayer
@@ -3574,14 +3574,14 @@ func _body_clip_finished(clip: StringName, id: int) -> void:
 	if rec.is_empty():
 		return
 	if not rec.queue.is_empty():
-		_start_body_clip(rec, String(rec.queue.pop_front()))
+		start_body_clip(rec, String(rec.queue.pop_front()))
 		return
 	if _fallen_wardens.has(id):
 		rec.over = true
 		return
 	if rec.final or (String(clip) == "grip_falter" and rec.warden.staggered()):
 		return
-	_start_body_clip(rec, "idle")
+	start_body_clip(rec, "idle")
 
 
 func _update_warden_body(rec: Dictionary) -> void:

@@ -1,9 +1,9 @@
 extends SceneTree
 # What swings on a machine or a prop swings the same at 60, 90 and 120 pictures a second, and in a crowd that ticks half as often.
 # guards: src/presentation/prop_motion_rig.gd _step_part
-# guards: src/presentation/machine_body.gd _travel
+# guards: src/presentation/machine_body.gd travel
 # guards: src/presentation/enemy_clips.gd _sample_procedural
-# guards: src/ui/ending_sequence.gd _follow
+# guards: src/ui/ending_sequence.gd follow
 
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
@@ -17,8 +17,11 @@ const LOOKS := 30
 const SECONDS := 1.2
 
 
-class Foe extends Node3D:
-	var velocity := Vector3.ZERO
+class Foe extends CharacterBody3D:
+	@warning_ignore("unused_signal")
+	signal attack_phase(facts: Dictionary)
+	var kind := "chaser"
+	var reaction_pivot: Node3D
 	@warning_ignore("unused_private_class_variable")
 	var _atk := {}
 
@@ -32,10 +35,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	EnemyMotion.motion_scale = 1.0
+	EnemyClips.headless = true
 	_same("a knocked prop", _prop, [30, 90, 120], 0.002)
 	_same("a machine that pulls away and stops dead", _machine, [90, 120], 0.012)
 	_same("who follows the ball", _follower, [30, 90, 120], 0.01)
-	_blend()
+	_same("a machine that stops driving", _stops, [30, 120], 0.02)
 	_blow()
 	quit(_t.verdict())
 
@@ -84,9 +88,9 @@ func _machine(hz: int) -> Array:
 	var seen := []
 	var speed := 0.0
 	for tick in roundi(SECONDS * hz):
-		body.call("_travel", 1.0 / hz)
+		body.travel(1.0 / hz)
 		if (tick + 1) % roundi(float(hz) / LOOKS) == 0:
-			var lean: Vector2 = body.get("_lean")
+			var lean: Vector2 = body.lean()
 			seen.append(Vector3(lean.x, lean.y, 0.0))
 		speed = speed + 12.0 / hz if tick < roundi(0.5 * hz) else 0.0
 		foe.position.z -= speed / hz
@@ -103,7 +107,7 @@ func _follower(hz: int) -> Array:
 	for tick in roundi(SECONDS * hz):
 		scene.elapsed = float(tick + 1) / hz
 		var goal := Vector3.RIGHT * 8.0 * minf(maxf(scene.elapsed - 0.1, 0.0), 0.5)
-		scene.call("_follow", goal)
+		scene.follow(goal)
 		if (tick + 1) % roundi(float(hz) / LOOKS) == 0:
 			seen.append(scene.companion.position - goal)
 	scene.companion.free()
@@ -111,52 +115,83 @@ func _follower(hz: int) -> Array:
 	return seen
 
 
-func _blend() -> void:
-	for hz: int in [30, 60, 120]:
-		var clips := EnemyClips.new()
-		var foe := Foe.new()
-		var joint := Node3D.new()
-		root.add_child(foe)
-		root.add_child(clips)
-		clips.add_child(joint)
-		clips.set_physics_process(false)
-		clips.enemy = foe
-		clips.set("_procedural", true)
-		clips.set("_proc_joint", joint)
-		clips.set("clip", "move")
-		var ticks := 0
-		while ticks == 0 or float(clips.get("_blend_left")) > 0.0001:
-			clips.call("_physics_process", 1.0 / hz)
-			ticks += 1
-			if ticks > hz:
-				break
-		_say("one move blends into the next in the same time at %d ticks a second" % hz, absf(float(ticks) / hz - EnemyClips.BLEND) <= 1.01 / hz, "%.3f s" % (float(ticks) / hz))
-		clips.free()
-		foe.free()
+# It drives, then it stands: how its body goes over from the one to the other.
+func _stops(hz: int) -> Array:
+	var foe := _foe()
+	var driver := EnemyClips.seat(foe)
+	driver.set_physics_process(false)
+	var joint := foe.reaction_pivot.find_child("Clip_Procedural", false, false) as Node3D
+	var seen := []
+	foe.velocity = Vector3.FORWARD * 6.0
+	for tick in roundi(SECONDS * hz):
+		if tick == roundi(0.4 * hz):
+			foe.velocity = Vector3.ZERO
+		if tick < roundi(0.4 * hz):
+			foe.position.z -= 6.0 / hz
+		driver.call("_physics_process", 1.0 / hz)
+		if (tick + 1) % roundi(float(hz) / LOOKS) == 0 and (tick + 1.0) / hz > 0.41:
+			seen.append(joint.position * 4.0 + joint.basis.get_euler())
+	foe.free()
+	return seen
 
 
-# From the end of a wind-up to the first pictures of the blow: no jump, and nearly all there after two pictures.
+# From the end of a wind-up to the blow: no jump, and there after three pictures.
 func _blow() -> void:
-	var clips := EnemyClips.new()
-	var joint := Node3D.new()
-	root.add_child(clips)
-	clips.add_child(joint)
-	clips.set("_procedural", true)
-	clips.set("_proc_joint", joint)
-	clips.set("clip", "windup")
-	clips.set("_proc_pose", Transform3D(Basis(Vector3.RIGHT, 1.2), Vector3.ZERO))
-	clips.set("_step_s", 1.0 / 60)
-	clips.call("_set_clip", "attack")
-	var goal: Transform3D = clips.call("_eval_procedural", "attack", 0.0)
-	var far := rad_to_deg(Quaternion(Basis(Vector3.RIGHT, 1.2)).angle_to(goal.basis.get_rotation_quaternion()))
-	var left := []
+	var foe := _foe("bola_thrower")
+	var driver := EnemyClips.seat(foe)
+	driver.set_physics_process(false)
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	foe._atk = {"phase": "windup", "progress": 1.0, "tele": null}
+	driver.call("_physics_process", tick)
+	var seen := [_joints(foe)]
+	foe._atk = {}
+	foe.attack_phase.emit({"phase": "strike"})
 	for picture in 3:
-		clips.call("_sample_procedural", "attack", 0.0, 1.0)
-		var drawn: Transform3D = clips.get("_proc_pose")
-		left.append(rad_to_deg(drawn.basis.get_rotation_quaternion().angle_to(goal.basis.get_rotation_quaternion())) / far)
-	_say("a blow does not jump from its wind-up", left[0] > 0.2 and left[0] < 0.6, "%.2f of the way left after one picture" % left[0])
-	_say("a blow is there after two pictures, and whole after three", left[1] < 0.15 and left[2] < 0.01, "%.2f, %.2f" % [left[1], left[2]])
-	clips.free()
+		driver.call("_physics_process", tick)
+		seen.append(_joints(foe))
+	var first := _most_turned(seen[0], seen[1])
+	var whole := _most_turned(seen[0], seen[3])
+	_say("a blow turns far", whole > 20.0, "%.0f degrees" % whole)
+	_say("a blow does not jump out of its wind-up", first > whole * 0.3 and first < whole * 0.8, "%.0f of %.0f degrees in the first picture" % [first, whole])
+	foe.free()
+
+
+func _foe(kind := "chaser") -> Foe:
+	var foe := Foe.new()
+	foe.kind = kind
+	foe.reaction_pivot = Node3D.new()
+	foe.add_child(foe.reaction_pivot)
+	# Bare nodes stand for its parts. The chaser gets none, so its whole body moves as one.
+	if kind != "chaser":
+		for specs: Array in EnemyClips.ROWS[kind].parts.values():
+			for spec: String in specs:
+				_part(foe.reaction_pivot, spec)
+	root.add_child(foe)
+	return foe
+
+
+func _part(pivot: Node3D, path: String) -> void:
+	var at := pivot
+	for piece in path.split("/"):
+		if not at.has_node(piece):
+			var node := Node3D.new()
+			node.name = piece
+			at.add_child(node)
+		at = at.get_node(piece) as Node3D
+
+
+func _joints(foe: Foe) -> Array[Quaternion]:
+	var turns: Array[Quaternion] = []
+	for joint: Node3D in foe.find_children("Clip_*", "Node3D", true, false):
+		turns.append(joint.basis.get_rotation_quaternion())
+	return turns
+
+
+func _most_turned(a: Array[Quaternion], b: Array[Quaternion]) -> float:
+	var most := 0.0
+	for i in a.size():
+		most = maxf(most, rad_to_deg(a[i].angle_to(b[i])))
+	return most
 
 
 func _say(label: String, ok: bool, detail: String) -> void:

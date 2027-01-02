@@ -899,7 +899,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_tick = delta
 	_stand_on_ground(delta)
-	_travel(delta)
+	travel(delta)
 	var next := _choose(delta)
 	if next != _pose:
 		# A warning that ends out of the blue has no blow under way: that starts from where the machine is drawn.
@@ -1215,7 +1215,7 @@ func _aim() -> void:
 
 
 # Wheels turn with the ground they cover. The body leans back when it pulls away and nods when it stops.
-func _travel(delta: float) -> void:
+func travel(delta: float) -> void:
 	var at := enemy.global_position
 	if _last_at == Vector3.INF or delta <= 0.0:
 		_last_at = at
@@ -1243,6 +1243,11 @@ func _travel(delta: float) -> void:
 	var gap := _lean - want
 	_lean = (want + gap * swing.x + _lean_speed * swing.y).limit_length(LEAN_MAX)
 	_lean_speed = gap * swing.z + _lean_speed * swing.w
+
+
+# How far it leans on its springs, forward and sideways, in radians.
+func lean() -> Vector2:
+	return _lean
 
 
 # How fast it is drawn driving, forward.

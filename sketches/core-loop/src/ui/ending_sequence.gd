@@ -585,11 +585,11 @@ func _frame(picture: Node3D, t: float, p: float) -> void:
 	camera.look_at(picture.camera_look)
 	camera.fov = picture.fov
 	picture.advance(t, clampf(p, 0.0, 1.0))
-	_follow(shell.position + Vector3(-2.6, -0.2, 1.4))
+	follow(shell.position + Vector3(-2.6, -0.2, 1.4))
 
 
 # It comes after the ball and swings in beside it. A new picture, a jump in time or reduced motion puts it there.
-func _follow(goal: Vector3) -> void:
+func follow(goal: Vector3) -> void:
 	var late := elapsed - _followed_at
 	_followed_at = elapsed
 	if _new_picture or late < 0.0 or late > 0.25 or UiTokens.reduced_motion:
