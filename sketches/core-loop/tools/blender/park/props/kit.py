@@ -58,19 +58,7 @@ COVER_STEP = 1.25
 FLOOR_TOL = 0.02
 RESEAT_MAX = 0.15
 
-C = {
-    "sandstone": "c6a274", "sandstone_dark": "a98b60", "sandstone_pale": "d8c19a",
-    "concrete": "9a9a94", "concrete_dark": "6f706b", "concrete_light": "b8b7ae",
-    "concrete_stain": "7d7a70",
-    "timber": "8a6a46", "timber_dark": "5d4630", "timber_grey": "8e8470", "timber_pale": "a8885c",
-    "canvas": "d9d2bc", "canvas_dark": "b9b095", "canvas_stain": "a79e83",
-    "cable": "2a3231", "charcoal": "242a28", "iron": "4a4e4c", "iron_light": "6b706c",
-    "verdigris": "5f8a7c", "rust": "8a5a44", "bone": "d2c5a5", "soil": "6a5a42",
-    "leaf": "6f7f4a", "leaf_dark": "4f5e38", "dry_grass": "a39a64",
-}
-BANNED = {"ff3420", "ff5a3c", "9dff3c", "8bf0d3"}
-BANNED_NEAR = 0.08
-WARN = {"e5a044", "b77843", "d9b44a"}
+C = {}
 
 
 def hexcolor(c):
@@ -81,6 +69,62 @@ def hexcolor(c):
             raise ValueError("bad colour " + c)
         return c
     return "".join("%02x" % round(max(0.0, min(1.0, x)) * 255) for x in c)
+
+
+# What a part is made of, and the code its corners carry in the alpha of COLOR_0 (code / STUFF_STEPS).
+# assets/shaders/park_prop.gdshader reads the same codes; scripts/prop-stuff.test.mjs holds the two together.
+STUFFS = {
+    "stone": 1,  # rock, concrete, soil, brick, raw clay, salt
+    "cloth": 2,  # canvas, rope, net, leather, wicker
+    "wood": 3,
+    "leaf": 4,   # leaf, straw, lichen
+    "paint": 5,  # a coat over metal or board, copper and brass with their skin of age
+    "iron": 6,   # bare or rusted metal
+    "tar": 7,    # tyre, cable, hose, tarred iron
+    "plain": 8,  # glass, glaze, paper, chalk, bone: no grain of its own
+}
+STUFF_STEPS = 16
+
+
+class Paint(str):
+    """A 6-digit hex that knows its stuff. Every colour a part wears is one: see `of`."""
+
+    def __new__(cls, value, stuff):
+        if stuff not in STUFFS:
+            raise ValueError("unknown stuff %r, want one of %s" % (stuff, ", ".join(STUFFS)))
+        self = super().__new__(cls, value)
+        self.stuff = stuff
+        return self
+
+
+def of(stuff, colour):
+    """Names what a colour stands for: `of("cloth", "7a6e58")`, or a part made of something else than its palette
+    colour usually is: `of("cloth", C["timber_dark"])`. A dict names each of its colours."""
+    if isinstance(colour, dict):
+        return {k: of(stuff, v) for k, v in colour.items()}
+    return Paint(hexcolor(colour), stuff)
+
+
+def stuff_of(colour):
+    """The stuff of a palette name or a Paint. A bare hex has none, and no model is made of it."""
+    paint = C.get(colour, colour)
+    if not isinstance(paint, Paint):
+        raise ValueError("colour %r names no material: write of(<%s>, %r)" % (colour, "|".join(STUFFS), colour))
+    return paint.stuff
+
+
+C.update({
+    **of("stone", {"sandstone": "c6a274", "sandstone_dark": "a98b60", "sandstone_pale": "d8c19a", "concrete": "9a9a94", "concrete_dark": "6f706b", "concrete_light": "b8b7ae", "concrete_stain": "7d7a70", "soil": "6a5a42"}),
+    **of("wood", {"timber": "8a6a46", "timber_dark": "5d4630", "timber_grey": "8e8470", "timber_pale": "a8885c"}),
+    **of("cloth", {"canvas": "d9d2bc", "canvas_dark": "b9b095", "canvas_stain": "a79e83"}),
+    **of("tar", {"cable": "2a3231", "charcoal": "242a28"}),
+    **of("iron", {"iron": "4a4e4c", "iron_light": "6b706c", "rust": "8a5a44"}),
+    **of("paint", {"verdigris": "5f8a7c", "bone": "d2c5a5"}),
+    **of("leaf", {"leaf": "6f7f4a", "leaf_dark": "4f5e38", "dry_grass": "a39a64"}),
+})
+BANNED = {"ff3420", "ff5a3c", "9dff3c", "8bf0d3"}
+BANNED_NEAR = 0.08
+WARN = {"e5a044", "b77843", "d9b44a"}
 
 
 def _distance(a, b):
@@ -205,14 +249,14 @@ def make_board(park, board, root=None):
 
 
 def mix(a, b, t):
-    """Blend two colours; t = 0 gives a."""
+    """Blend two colours; t = 0 gives a. The blend stays made of what a is made of."""
     ca, cb = common.srgb(hexcolor(a)), common.srgb(hexcolor(b))
-    return hexcolor(tuple(ca[i] + (cb[i] - ca[i]) * t for i in range(3)))
+    return of(stuff_of(a), tuple(ca[i] + (cb[i] - ca[i]) * t for i in range(3)))
 
 
 def shade(c, f):
     """Multiply value: f < 1 darkens, f > 1 lightens (clamped)."""
-    return hexcolor(tuple(x * f for x in common.srgb(hexcolor(c))))
+    return of(stuff_of(c), tuple(x * f for x in common.srgb(hexcolor(c))))
 
 
 def tint(c, rng, amount=0.08):
@@ -222,9 +266,10 @@ def tint(c, rng, amount=0.08):
 
 def _selftest_board():
     import tempfile
-    board = {"swatches": {"365754": "petrol", "d2c5a5": "bone"}, "approved": {mix("365754", "d2c5a5", 0.5): "petrol-bone mix"}}
+    petrol, bone = of("paint", "365754"), of("paint", "d2c5a5")
+    board = {"swatches": {petrol: "petrol", bone: "bone"}, "approved": {mix(petrol, bone, 0.5): "petrol-bone mix"}}
     rng = random.Random("selftest")
-    for ok in ("365754", "d2c5a5", shade("365754", 0.75), tint("d2c5a5", rng), tint("365754", rng),
+    for ok in (petrol, bone, shade(petrol, 0.75), tint(bone, rng), tint(petrol, rng),
                board["approved"] and next(iter(board["approved"])), C["timber"], shade(C["timber"], 0.75)):
         check_board(ok, board, "selftest")
     for _ in range(200):
@@ -295,7 +340,7 @@ STYLES = {
 
 class Prop:
     """Prop builder handed to a kind's builder as `p`. Blender Z up; every helper takes a
-    colour (palette name, hex, or kit.C entry) and a `style` from STYLES. `jit` jitters the
+    colour that names its stuff (palette name, kit.C entry, or `of(stuff, hex)`) and a `style` from STYLES. `jit` jitters the
     primitive's vertices by that many metres with the variant's seeded rng. Helpers return
     the new faces."""
 
@@ -331,6 +376,11 @@ class Prop:
             check_board(h, self.board, self.name)
         return h
 
+    def paint(self, part, faces, color):
+        """Gives faces of a part their colour and, in its alpha, what they are made of."""
+        part.paint(faces, "paint", self._paint_ok(color), STUFFS[stuff_of(color)] / STUFF_STEPS)
+        return faces
+
     def _note_brass(self, h, faces):
         if _distance(h, BRASS_HEX) < BANNED_NEAR:
             self.brass.append([tuple(f.calc_center_median()) for f in faces])
@@ -338,7 +388,7 @@ class Prop:
     def _do(self, style, method, color, jit, *args, **kwargs):
         part = self.part(style)
         h = self._paint_ok(color)
-        faces = getattr(part, method)("paint", *args, color=h, **kwargs)
+        faces = self.paint(part, getattr(part, method)("paint", *args, color=h, **kwargs), color)
         self._note_brass(h, faces)
         if jit:
             part.jitter(faces, self.rng, jit)
@@ -392,7 +442,7 @@ class Prop:
                                     rows[(i + 1) % major][(j + 1) % minor], rows[i][(j + 1) % minor]))
                  for i in range(major) for j in range(minor)]
         h = self._paint_ok(color)
-        part.paint(faces, "paint", h)
+        self.paint(part, faces, color)
         self._note_brass(h, faces)
         if jit:
             part.jitter(faces, self.rng, jit)
@@ -435,12 +485,12 @@ class Prop:
         return obj
 
 
-GAG_CAST = "b8b7ae"
-GAG_FACE = "d9d2bc"
-GAG_WATER = "5f8a7c"
-GAG_INK = "242a28"
-GAG_CHALK = "e6e3d6"
-GAG_GLOVE = "b9b095"
+GAG_CAST = of("stone", "b8b7ae")
+GAG_FACE = of("paint", "d9d2bc")
+GAG_WATER = of("paint", "5f8a7c")
+GAG_INK = of("paint", "242a28")
+GAG_CHALK = of("plain", "e6e3d6")
+GAG_GLOVE = of("stone", "b9b095")
 _FACE_ROT = (math.pi / 2, 0, 0)
 
 

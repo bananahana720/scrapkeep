@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit
-from kit import C, mix, tint
+from kit import C, mix, of, tint
 
 _ico = kit.Prop.ico
 
@@ -34,11 +34,11 @@ def _ico_rooted(self, radius, loc, color, scale=(1, 1, 1), **kw):
 kit.Prop.ico = _ico_rooted
 
 K = kit.Kit("flume", polish_opts={"detail": 1})
-WHITE = "e6e3d6"
-PETROL = "365754"
-OXIDE = "9b513a"
-BONE = "d2c5a5"
-COPPER = "b77843"
+WHITE = of("paint", "e6e3d6")
+PETROL = of("paint", "365754")
+OXIDE = of("paint", "9b513a")
+BONE = of("paint", "d2c5a5")
+COPPER = of("paint", "b77843")
 FACE = (math.pi / 2, 0, 0)
 SIDE = (0, math.pi / 2, 0)
 
@@ -213,7 +213,7 @@ def skiff_on_blocks(p, v, rng):
         p.uv(0.14, (-1.6 + i * 0.5, -2.65 + 0.1 * (i % 2), 0.2), C["timber_pale"], style="round")
     p.cyl(0.24, 0.4, (3.7, -1.3, 0.2), C["iron_light"], segs=10, r2=0.28, style="hard_smooth")
     p.torus(0.2, 0.025, (3.7, -1.3, 0.42), C["cable"], major=10, minor=4)
-    rope_coil(p, (3.3, 1.5, 0.05), 0.55, C["timber_pale"], turns=3)
+    rope_coil(p, (3.3, 1.5, 0.05), 0.55, of("cloth", C["timber_pale"]), turns=3)
     p.beam((-1.0, 3.2, 0.0), (0.0, 2.9, 3.0), 0.3, C["timber_dark"])
     p.beam((1.0, 3.2, 0.0), (0.0, 2.9, 3.0), 0.3, C["timber_dark"])
     p.beam((0.0, 3.9, 0.0), (0.0, 2.9, 3.0), 0.26, C["timber_dark"])
@@ -221,7 +221,7 @@ def skiff_on_blocks(p, v, rng):
     n = {"a": 7, "b": 3, "c": 0}[v]
     for i in range(n):
         x = -1.4 + i * 0.45
-        p.ico(0.3, (x, 2.9, 1.9), C["timber_grey"] if i % 2 else C["bone"], scale=(0.4, 0.25, 1.4), style="round", subdiv=0)
+        p.ico(0.3, (x, 2.9, 1.9), of("plain", C["timber_grey"]) if i % 2 else of("plain", C["bone"]), scale=(0.4, 0.25, 1.4), style="round", subdiv=0)
 
 
 @K.kind("sluice_shed", hero=True, tags=["machine"], variants="abc",
@@ -282,7 +282,7 @@ def sluice_shed(p, v, rng):
     p.cyl(0.07, 0.14, (-3.0, -2.62, 1.48), C["iron"], segs=6)
     p.rod((-3.0, -2.62, 1.55), (-3.0, -2.62, 1.42), 0.025, C["cable"], segs=4)
     p.cyl(0.3, 0.5, (-1.0, -3.0, 0.25), C["iron_light"], segs=10, r2=0.34, style="hard_smooth")
-    rope_coil(p, (1.1, -3.1, 0.05), 0.5, C["timber_pale"], turns=2)
+    rope_coil(p, (1.1, -3.1, 0.05), 0.5, of("cloth", C["timber_pale"]), turns=2)
 
 
 @K.kind("bunk_cots", tags=["soft"], variants="abc",
@@ -367,8 +367,8 @@ def bunk_cots(p, v, rng):
         dx, dy = math.cos(rz), math.sin(rz)
         p.box((0.28, 0.12, 0.035), (bx, by, 0.018), C["charcoal"], rot=(0, 0, rz), style="hard")
         p.box((0.24, 0.105, 0.075), (bx + dx * 0.01, by + dy * 0.01, 0.068), C["timber_dark"], rot=(0, 0, rz), style="hard_smooth")
-        p.cyl(0.055, 0.14, (bx - dx * 0.06, by - dy * 0.06, 0.13), C["timber_dark"], segs=7, style="hard_smooth")
-        p.cyl(0.064, 0.036, (bx - dx * 0.06, by - dy * 0.06, 0.19), C["timber_grey"], segs=7, style="hard")
+        p.cyl(0.055, 0.14, (bx - dx * 0.06, by - dy * 0.06, 0.13), of("cloth", C["timber_dark"]), segs=7, style="hard_smooth")
+        p.cyl(0.064, 0.036, (bx - dx * 0.06, by - dy * 0.06, 0.19), of("cloth", C["timber_grey"]), segs=7, style="hard")
     # Tin mug grounded beside the boots with rolled rim & D-handle.
     p.cyl(0.085, 0.14, (0.86, -0.66, 0.07), C["iron_light"], segs=10, style="hard_smooth")
     p.torus(0.082, 0.012, (0.86, -0.66, 0.14), C["iron_light"], major=10, minor=3, style="flat")
@@ -424,7 +424,7 @@ def tea_hearth(p, v, rng):
     for i, (cx, cy) in enumerate(((-0.4, -1.05), (0.1, -1.2), (-1.1, -0.7))):
         if v == "c" and i == 2:
             continue
-        p.cyl(0.1, 0.14, (cx, cy, 0.07), C["canvas_dark"] if i else C["verdigris"], segs=8, r2=0.12, style="hard_smooth")
+        p.cyl(0.1, 0.14, (cx, cy, 0.07), of("plain", C["canvas_dark"]) if i else C["verdigris"], segs=8, r2=0.12, style="hard_smooth")
     p.cyl(0.32, 1.1, (-0.2, 1.35, 0.32), C["timber_grey"], segs=10, rot=SIDE, style="round")
 
 
@@ -442,7 +442,7 @@ def washline(p, v, rng):
             if v == "b" and i == 2:
                 continue
             drop = 0.75 if i % 2 else 0.6
-            col = (C["canvas"], C["canvas_dark"], C["verdigris"], C["canvas_stain"])[i]
+            col = (C["canvas"], C["canvas_dark"], of("cloth", C["verdigris"]), C["canvas_stain"])[i]
             p.ico(0.4, (x, 0, 1.0 - drop * 0.4), col, scale=(1.0, 0.14, drop * 1.0), style="round", subdiv=0)
             p.ico(0.2, (x - 0.35, 0, 0.95), col, scale=(0.6, 0.14, 0.9), rot=(0, 0.2, 0), style="round", subdiv=0)
             p.ico(0.2, (x + 0.35, 0, 0.95), col, scale=(0.6, 0.14, 0.9), rot=(0, -0.2, 0), style="round", subdiv=0)
@@ -454,7 +454,7 @@ def washline(p, v, rng):
     p.cyl(0.65, 0.65, (tx, ty, 0.33), C["timber"], segs=12, r2=0.72, style="hard")
     for z in (0.12, 0.5):
         p.torus(0.68 + 0.03 * z, 0.03, (tx, ty, z), C["iron"], major=10, minor=4, style="flat")
-    p.cyl(0.55, 0.08, (tx, ty, 0.62), C["canvas_dark"] if v != "a" else WHITE, segs=12, style="hard")
+    p.cyl(0.55, 0.08, (tx, ty, 0.62), of("plain", C["canvas_dark"] if v != "a" else WHITE), segs=12, style="hard")
     p.box((0.55, 0.12, 0.8), (-0.7, -1.2, 0.4), C["timber_pale"], rot=(-0.3, 0, 0.1), style="fine")
     for k in range(5):
         p.rod((-0.95, -1.3, 0.2 + 0.1 * k), (-0.45, -1.3, 0.2 + 0.1 * k), 0.015, C["iron_light"], segs=4)
@@ -558,11 +558,11 @@ def fish_rack(p, v, rng):
         nets = 2 if v == "a" else 1
         for k in range(nets):
             x = -0.9 + k * 1.5
-            p.ico(0.6, (x, -0.02, zt - 0.4), C["canvas_stain"] if k else C["timber_grey"], scale=(1.0, 0.12, 0.8), style="round", subdiv=0)
+            p.ico(0.6, (x, -0.02, zt - 0.4), C["canvas_stain"] if k else of("cloth", C["timber_grey"]), scale=(1.0, 0.12, 0.8), style="round", subdiv=0)
         nfish = 5 if v == "a" else 2
         for i in range(nfish):
             x = -1.4 + i * 0.55 if v == "a" else -1.2 + i * 1.0
-            p.ico(0.2, (x, -0.1, 0.7), C["bone"] if i % 2 else C["timber_grey"], scale=(0.55, 0.3, 1.6), style="round", subdiv=0)
+            p.ico(0.2, (x, -0.1, 0.7), of("plain", C["bone"]) if i % 2 else of("plain", C["timber_grey"]), scale=(0.55, 0.3, 1.6), style="round", subdiv=0)
         if v == "b":
             p.ico(0.5, (-2.3, -0.6, 0.18), C["canvas_stain"], scale=(1.4, 0.9, 0.35), style="round", subdiv=0)
     else:
@@ -612,7 +612,7 @@ def reed_clump(p, v, rng):
             col = C["dry_grass"]
         tuft(p, (r * math.cos(a), r * math.sin(a), 0.1), h, col, lean, w=0.12)
         if v != "c" and i % 3 == 0:
-            p.uv(0.09, (r * math.cos(a) + lean[0] * h * 0.9, r * math.sin(a) + lean[1] * h * 0.9, 0.1 + h * 0.85), C["timber_dark"], scale=(1, 1, 2.6), u=6, v=4, style="round")
+            p.uv(0.09, (r * math.cos(a) + lean[0] * h * 0.9, r * math.sin(a) + lean[1] * h * 0.9, 0.1 + h * 0.85), of("leaf", C["timber_dark"]), scale=(1, 1, 2.6), u=6, v=4, style="round")
     if v == "c":
         p.cyl(0.25, 0.35, (0.8, -0.6, 0.2), C["rust"], segs=8, rot=(0.9, 0.2, 0), style="hard_smooth")
         p.ico(0.5, (-0.4, 0.4, 0.2), C["dry_grass"], scale=(1.8, 0.7, 0.3), style="round", subdiv=0)
@@ -690,7 +690,7 @@ def _calm(colour):
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
     if s <= CLOTH_SAT:
         return colour
-    return "%02x%02x%02x" % tuple(round(x * 255) for x in colorsys.hsv_to_rgb(h, CLOTH_SAT, v))
+    return of(kit.stuff_of(colour), colorsys.hsv_to_rgb(h, CLOTH_SAT, v))
 
 
 class _Calm:
