@@ -16,6 +16,7 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const LevelLane := preload("res://tests/support/level_lane.gd")
+const Combat := preload("res://src/combat/combat.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The remembered cannon through the real game (calm, stage 1): the class row and the
@@ -122,7 +123,8 @@ func _as_class(id: String) -> void:
 	_player.reset_to(at)
 	_player.body().global_position = at
 	_player.abilities.refill()
-	_combat.weapon_driver.set_cooldown_s(0.0)
+	var combat_ref: Combat = _combat
+	combat_ref.weapon_driver.set_cooldown_s(0.0)
 	_combat._free_cannon()
 	_game.camera.snap(Vector3(0.0, 0.0, -1.0))
 	_game.camera.pitch = 0.0

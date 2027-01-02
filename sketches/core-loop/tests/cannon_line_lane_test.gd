@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const LevelLane := preload("res://tests/support/level_lane.gd")
+const Combat := preload("res://src/combat/combat.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Ruling BL2 (card BOT-LINE): a remembered-cannon weapon lane fired while the ball's line holds a body
@@ -86,9 +87,10 @@ func _lane_at(latched: bool) -> Dictionary:
 	target.process_mode = Node.PROCESS_MODE_DISABLED
 	var before: float = target.hp
 	var from := _struck.size()
-	_game.combat.weapon_driver.set_cooldown_s(0.0)
-	_game.combat.weapon_driver.reset()
-	_game.combat._free_cannon()
+	var combat: Combat = _game.combat
+	combat.weapon_driver.set_cooldown_s(0.0)
+	combat.weapon_driver.reset()
+	combat._free_cannon()
 	player.abilities.refill()
 	var ticks := ceili(WAIT_S * Engine.physics_ticks_per_second)
 	for i in ticks:
@@ -134,9 +136,10 @@ func _forced_at(hang_m: float) -> Dictionary:
 	target.max_hp = 100000.0
 	target.hp = 100000.0
 	target.process_mode = Node.PROCESS_MODE_DISABLED
-	_game.combat.weapon_driver.set_cooldown_s(0.0)
-	_game.combat.weapon_driver.reset()
-	_game.combat._free_cannon()
+	var combat: Combat = _game.combat
+	combat.weapon_driver.set_cooldown_s(0.0)
+	combat.weapon_driver.reset()
+	combat._free_cannon()
 	player.abilities.refill()
 	var forced := false
 	var entries := 0

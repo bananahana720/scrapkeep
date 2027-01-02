@@ -149,7 +149,8 @@ func _as_tally() -> void:
 	_player.abilities.refill()
 	_combat._reset_cards()
 	_combat._line_load = {}
-	_combat.weapon_driver.set_cooldown_s(0.0)
+	var combat_ref: Combat = _combat
+	combat_ref.weapon_driver.set_cooldown_s(0.0)
 	_game.camera.snap(Vector3(0.0, 0.0, -1.0))
 	_game.camera.pitch = 0.0
 	_struck.clear()
