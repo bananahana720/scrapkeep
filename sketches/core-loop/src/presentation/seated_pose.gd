@@ -7,6 +7,8 @@ const Reactions := preload("res://src/presentation/pilot_reactions.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const NODE_NAME := "SeatedPose"
+# How far below its own origin a pilot's seat is, at unit scale: what a crate or stool meets.
+const SIT_DEPTH := 0.43
 # Bone rotations from the rest pose, in degrees. Every pilot shares one skeleton.
 const MOVES := {
 	"knees": {"spine_01": Vector3(-8, 0, 0), "spine_02": Vector3(-8, 0, 0), "neck": Vector3(3, 0, 0),

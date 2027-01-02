@@ -17,8 +17,6 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const StepList := preload("res://src/core/step_list.gd")
 
 const FIGURE_SCALE := 2.4
-# How far below its own origin a pilot's seat is, at unit scale: what a crate or stool meets.
-const SIT_DEPTH := 0.43
 # Where on a seated person a neighbour looks.
 const FACE_HIGH := 1.6
 const BELL_ENAMEL := Color(0.30, 0.43, 0.39)
@@ -347,7 +345,7 @@ func _figure(pilot_id: String, at: Vector3) -> Node3D:
 	add_child(holder)
 	var on_crate := at.y < 0.1
 	holder.position = at + Vector3.UP * (SEAT_HIGH if on_crate else 0.0)
-	pod.position.y = SIT_DEPTH * FIGURE_SCALE
+	pod.position.y = SeatedPose.SIT_DEPTH * FIGURE_SCALE
 	holder.rotation.y = atan2(at.x - camera_to.x, at.z - camera_to.z)
 	var animator := fitted.animator as AnimationPlayer
 	if animator != null:

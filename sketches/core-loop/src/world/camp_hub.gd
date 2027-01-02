@@ -21,12 +21,13 @@ const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
-const FarLand := preload("res://src/presentation/far_land.gd")
+# Read with the rest of Camp: this script is read at the title.
+const FAR_LAND := "res://src/presentation/far_land.gd"
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
-const EndingStage := preload("res://src/presentation/ending_stage.gd")
+const SeatedPose := preload("res://src/presentation/seated_pose.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -115,6 +116,7 @@ var breath: Breath
 var fence: Fence
 var stove: Stove
 var horizon: Horizon
+var _far: Node3D
 var _to_build: Array[Callable] = []
 var _read: Array[Resource] = []
 var _pieces_of_it := 0
@@ -669,12 +671,14 @@ func build_a_little() -> bool:
 # The country beyond the canyon surrounds every lens there is, so it hides until somebody walks here.
 func _raise_horizon() -> void:
 	horizon = Horizon.new()
-	FarLand.stand(root, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	var far_land: Script = load(FAR_LAND)
+	far_land.stand(root, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	_far = root.get_node(String(far_land.NAME))
 	_far_land().visible = false
 
 
 func _far_land() -> Node3D:
-	return root.get_node(FarLand.NAME)
+	return _far
 
 
 # One file off the disk in a frame of its own, and kept until what is made of it stands.
@@ -1033,7 +1037,7 @@ func _build_figure(def, index: int) -> Node3D:
 	var pod := Node3D.new()
 	pod.name = "Pod"
 	pod.scale = Vector3.ONE * CREW_SCALE
-	pod.position.y = EndingStage.SIT_DEPTH * CREW_SCALE
+	pod.position.y = SeatedPose.SIT_DEPTH * CREW_SCALE
 	holder.add_child(pod)
 	var painter := HeroAssets.new()
 	var fitted: Dictionary = painter.fit_pilot_into(pod, id, def.color)
