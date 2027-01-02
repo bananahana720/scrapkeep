@@ -7,6 +7,10 @@ const SwingArc := preload("res://src/combat/swing_arc.gd")
 
 const HOVER := 6.0
 const CLIMB := 4.0
+# How far it carries a ball that hangs from it above the place where the line bit.
+const CARRY_UP := 8.0
+# Above that it sinks, slowly enough that the line never jerks.
+const CARRY_SINK := 3.0
 const DIVE := 0.7
 const LANDS_UP_M := 0.5
 const MARK_RADIUS := 2.4
@@ -56,6 +60,8 @@ var ride_at := Vector3.ZERO
 var ride_y := INF
 var riding := ""
 var _retarget := 0.0
+# The height it had when the ball's line first bit it. INF again once the ball has landed.
+var _bitten_y := INF
 var _orbit := 0.0
 var _dive_from := Vector3.ZERO
 var _landed := false
@@ -568,6 +574,14 @@ func _needs_airborne_wake() -> bool:
 	return false
 
 
+func _ball_hangs() -> bool:
+	if _player() == null:
+		return false
+	if _player().state.grounded:
+		_bitten_y = INF
+	return _player().kit.hooked and _player().kit.anchor_body == self
+
+
 func _move_body(delta: float, desired: Vector3) -> void:
 	if lod_tier != LodTier.FAR:
 		_retarget -= delta
@@ -588,7 +602,16 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		var ground: float = terrain.height(global_position.x, global_position.z) if terrain != null else 0.0
 		var ball_y := _ball().y if target != null else ground
 		var height := maxf(ground + 2.0, ball_y + HOVER) if ride_y == INF else ride_y
+		# It flies above the ball and the ball hangs from it, so each would lift the other without end. One lift, and the
+		# next only after the ball has landed.
+		var hangs := _ball_hangs()
+		if hangs:
+			if _bitten_y == INF:
+				_bitten_y = global_position.y
+			height = maxf(ground + 2.0, minf(height, _bitten_y + CARRY_UP))
 		var ascent := clampf((height - global_position.y) * CLIMB, -attack_range / DIVE, attack_range / DIVE)
+		if hangs:
+			ascent = maxf(ascent, -CARRY_SINK)
 		velocity = Vector3(horizontal.x, ascent, horizontal.z)
 		if _knock.y > 0.0:
 			velocity.y = _knock.y
