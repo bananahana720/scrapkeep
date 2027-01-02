@@ -228,7 +228,7 @@ func _run_batch_step(step: Dictionary) -> void:
 			var lid := String(step["id"])
 			var lod := int(step["lod"])
 			var entry: Dictionary = _pending_planned.world_litter[cell_key]
-			var suf := LitterKits.lod_suffix(lod) if LitterKits.has_lods(lid) else ""
+			var suf := LitterKits.lod_suffix(lod)
 			_world_litter_batch("Litter_" + cell_key + suf, lid, entry["buf"], lod)
 		"clutter":
 			var meshes := _kit_meshes()
@@ -433,7 +433,7 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 			for cell_key: String in cell_keys:
 				var entry: Dictionary = cells[cell_key]
 				out.world_litter[cell_key] = {"id": entry["id"], "buf": _instance_buffer(p, entry["list"], "")}
-				for lod in 3 if LitterKits.has_lods(entry["id"]) else 1:
+				for lod in LitterKits.steps_of(entry["id"]):
 					steps.append({"kind": "world_litter", "key": cell_key, "id": entry["id"], "lod": lod})
 			out.litter_steps = steps
 			out.clutter = {}
@@ -505,11 +505,8 @@ func _build_props(planned: Dictionary) -> void:
 			var entry: Dictionary = planned.world_litter[cell_key]
 			var lid := String(entry["id"])
 			var buf: PackedFloat32Array = entry["buf"]
-			if LitterKits.has_lods(lid):
-				for lod in 3:
-					_world_litter_batch("Litter_" + cell_key + LitterKits.lod_suffix(lod), lid, buf, lod)
-			else:
-				_world_litter_batch("Litter_" + cell_key, lid, buf, 0)
+			for lod in LitterKits.steps_of(lid):
+				_world_litter_batch("Litter_" + cell_key + LitterKits.lod_suffix(lod), lid, buf, lod)
 		return
 	var meshes := _kit_meshes()
 	for kit_name in KIT_ORDER:
@@ -684,8 +681,8 @@ static func _steep_wall_dir(p: Plan, at: Vector2) -> Vector2:
 
 
 static func _append_cell_xf(cells: Dictionary, id: String, xf: Transform3D) -> void:
-	var cx := floori(xf.origin.x / LitterKits.CELL_M)
-	var cz := floori(xf.origin.z / LitterKits.CELL_M)
+	var cx := floori(xf.origin.x / LitterKits.cell_m(id))
+	var cz := floori(xf.origin.z / LitterKits.cell_m(id))
 	var key := "%s@%d,%d" % [id, cx, cz]
 	if not cells.has(key):
 		cells[key] = {"id": id, "list": []}

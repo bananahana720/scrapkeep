@@ -89,6 +89,13 @@ const SPECS := {
 	"w1_sagebrush_a": [PLANT_DIR, 0.46, 0.53, 0.08, 90.0, "plant"],
 }
 
+# Metres each step of detail of a tuft reaches, as where the same plant grows (flora_rows.gd).
+const TUFT_REACH := {"w1_bunchgrass_a": [16.0, 45.0, 96.0], "w1_sagebrush_a": [30.0, 96.0]}
+const TUFT_FADE_M := 4.0
+const TUFT_CELL_M := 20.0
+const TUFT_PAD_M := 8.0
+const TUFT_LAST_FADE_M := 18.0
+
 const PBR_SLOTS := {
 	"litter_steel": ["nb3_w1_sluice_iron", 0.72, 0.78],
 	"litter_concrete": ["w1_concrete", 0.92, 0.0],
@@ -118,8 +125,12 @@ static func all_ids(world_id: int) -> Array[String]:
 	return out
 
 
-static func has_lods(id: String) -> bool:
-	return SPECS.has(id) and String(SPECS[id][5]) != "plant"
+static func steps_of(id: String) -> int:
+	return (TUFT_REACH[id] as Array).size() if TUFT_REACH.has(id) else 3 if SPECS.has(id) else 1
+
+
+static func cell_m(id: String) -> float:
+	return TUFT_CELL_M if TUFT_REACH.has(id) else CELL_M
 
 
 static func lod_suffix(lod: int) -> String:
@@ -133,21 +144,21 @@ static func warm_paths(world_id: int) -> Array[String]:
 			continue
 		var dir := String(SPECS[id][0])
 		out.append(dir + id + ".glb")
-		if has_lods(id):
+		if not TUFT_REACH.has(id):
 			out.append(dir + id + "_lod1.glb")
 			out.append(dir + id + "_lod2.glb")
 	return out
 
 
 static func load_mesh(id: String, lod := 0) -> Mesh:
-	var suf := lod_suffix(lod) if has_lods(id) else ""
-	var key := id + suf
+	var tuft := TUFT_REACH.has(id)
+	var key := id + lod_suffix(lod)
 	if _mesh_cache.has(key):
 		return _mesh_cache[key]
 	if not SPECS.has(id):
 		return null
 	var spec: Array = SPECS[id]
-	var path := String(spec[0]) + key + ".glb"
+	var path := String(spec[0]) + (id if tuft else key) + ".glb"
 	if not ResourceLoader.exists(path):
 		if lod > 0:
 			return load_mesh(id, 0)
@@ -158,7 +169,7 @@ static func load_mesh(id: String, lod := 0) -> Mesh:
 		_mesh_cache[key] = null
 		return null
 	var scene := packed.instantiate()
-	var view := scene.find_child("*", true, false) as MeshInstance3D
+	var view := scene.find_child("lod%d" % lod if tuft else "*", true, false) as MeshInstance3D
 	var mesh: Mesh = view.mesh.duplicate() if view != null and view.mesh != null else null
 	scene.free()
 	if mesh == null:
@@ -176,7 +187,7 @@ static func load_mesh(id: String, lod := 0) -> Mesh:
 		for si in mesh.get_surface_count():
 			var orig := mesh.surface_get_material(si)
 			var sname := String(orig.resource_name) if orig != null else ""
-			mesh.surface_set_material(si, _flora_material(sname))
+			mesh.surface_set_material(si, _flora_material(sname, id, lod))
 	_mesh_cache[key] = mesh
 	return mesh
 
@@ -186,9 +197,12 @@ static func dress_batch(id: String, batch: MultiMeshInstance3D, lod := 0) -> voi
 		return
 	var spec: Array = SPECS[id]
 	var kind := String(spec[5])
-	if kind == "plant":
-		# Plants fade per instance inside flora.gdshaderinc via far_fade.
-		batch.visibility_range_end = 0.0
+	if TUFT_REACH.has(id):
+		# The shader hands each tuft from step to step; this only drops the draws of a cell none of them can show in.
+		var reach: Array = TUFT_REACH[id]
+		var wide := _spread(batch.get_meta("instance_buffer"))
+		batch.visibility_range_end = float(reach[lod]) + wide
+		batch.visibility_range_begin = maxf(0.0, float(reach[lod - 1]) - TUFT_FADE_M - wide) if lod > 0 else 0.0
 		return
 	var far_m := float(spec[4])
 	batch.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
@@ -209,6 +223,14 @@ static func dress_batch(id: String, batch: MultiMeshInstance3D, lod := 0) -> voi
 		batch.visibility_range_end_margin = FAR_MARGIN
 	if kind == "rock":
 		WorldSurface.dress(batch)
+
+
+# How far a cell's tufts stand from its middle, and the camera above them.
+static func _spread(buffer: PackedFloat32Array) -> float:
+	var box := AABB(Vector3(buffer[3], buffer[7], buffer[11]), Vector3.ZERO)
+	for o in range(0, buffer.size(), 12):
+		box = box.expand(Vector3(buffer[o + 3], buffer[o + 7], buffer[o + 11]))
+	return box.size.length() * 0.5 + TUFT_PAD_M
 
 
 static func _pbr_material(slot: String) -> StandardMaterial3D:
@@ -236,8 +258,8 @@ static func _pbr_material(slot: String) -> StandardMaterial3D:
 	return mat
 
 
-static func _flora_material(slot: String) -> ShaderMaterial:
-	var key := "flora_" + slot
+static func _flora_material(slot: String, id: String, step: int) -> ShaderMaterial:
+	var key := "flora_%s_%s_%d" % [slot, id, step]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
 	var mat := ShaderMaterial.new()
@@ -247,14 +269,17 @@ static func _flora_material(slot: String) -> ShaderMaterial:
 			mat.set_shader_parameter("albedo_tex", load(PLANT_DIR + "w1_leaf.png"))
 		if ResourceLoader.exists(PLANT_DIR + "w1_leaf_n.png"):
 			mat.set_shader_parameter("normal_tex", load(PLANT_DIR + "w1_leaf_n.png"))
-		mat.set_shader_parameter("far_fade", Vector2(78.0, 96.0))
 	else:
 		mat.shader = FLORA_BARK
 		if ResourceLoader.exists(PLANT_DIR + "w1_bark.png"):
 			mat.set_shader_parameter("albedo_tex", load(PLANT_DIR + "w1_bark.png"))
 		if ResourceLoader.exists(PLANT_DIR + "w1_bark_n.png"):
 			mat.set_shader_parameter("normal_tex", load(PLANT_DIR + "w1_bark_n.png"))
-		mat.set_shader_parameter("far_fade", Vector2(78.0, 96.0))
+	var reach: Array = TUFT_REACH[id]
+	var end: float = reach[step]
+	if step > 0:
+		mat.set_shader_parameter("near_fade", Vector2(reach[step - 1] - TUFT_FADE_M, reach[step - 1]))
+	mat.set_shader_parameter("far_fade", Vector2(end - (TUFT_LAST_FADE_M if step == reach.size() - 1 else TUFT_FADE_M), end))
 	_mat_cache[key] = mat
 	return mat
 

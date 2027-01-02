@@ -344,12 +344,20 @@ def bunchgrass(seed, detail):
     rng = random.Random(seed)
     step = Step()
     if detail == 2:
-        for k in range(3):
-            a = k * math.pi / 3
-            up = UP.copy()
-            face = Vector((math.cos(a), 0.0, math.sin(a)))
-            card(step.leaf, tiles.TILES["clump"][0], Vector((0, -0.02, 0)), up, face, (0.95, 0.66), Vector((0, -0.4, 0)), 0.6, 0.3,
-                 (1.0, 1.0, 1.0), 0.95, rows=1, curl=0.0, soft=0.9)
+        # A few pointed blades, each as wide as the many it stands for: the tuft's open top is its outline.
+        for i in range(12):
+            a = i * 2.4
+            lean = 0.08 + 0.7 * (i / 11) ** 0.8
+            out = Vector((math.cos(a), 0.0, math.sin(a)))
+            side = out.cross(UP)
+            strip = (2, 6, 1, 6, 3, 2)[i % 6]
+            length = 0.86 - 0.14 * (i % 3)
+            foot = out * 0.05 - UP * 0.02
+            for p, u, v in ((foot - side * 0.085, 0.1, 0.0), (foot + side * 0.085, 0.9, 0.0),
+                            (foot + (UP * math.cos(lean) + out * math.sin(lean)) * length, 0.5, 0.99)):
+                step.leaf.vert(p, UP * 0.75 + out * 0.4, tiles.uv(tiles.TILES["blades"][0], (strip + u) / 8.0, v), 0.9 * v, 0.3,
+                               (1.0, 1.0, 1.0), 0.6 + 0.4 * v)
+            step.leaf.idx += [i * 3, i * 3 + 1, i * 3 + 2]
         return step
     keep = 1 if detail == 0 else 4
     wide = 1.0 if detail == 0 else 2.6

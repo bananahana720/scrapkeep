@@ -12,6 +12,7 @@ const T := preload("res://tests/support/t.gd")
 const RadioCache := preload("res://src/world/radio_cache.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Flora := preload("res://src/world/flora.gd")
+const NearPlants := preload("res://src/world/near_plants.gd")
 const Parks := preload("res://src/core/park_defs.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -61,6 +62,8 @@ func _park(terrain, stage: int, map, stands: Array) -> void:
 	for view: GeometryInstance3D in plants.get_children():
 		if view is MeshInstance3D:
 			low = minf(low, view.get_aabb().position.y)
+		elif view is NearPlants:
+			grown += (view as NearPlants).plants() if String(view.name).ends_with("_0") else 0
 		elif view.has_meta("band") and (view.get_meta("band") as Vector3).x == 0.0:
 			grown += (view as MultiMeshInstance3D).multimesh.instance_count
 	_t.eq("%s: only the plants on its decks grow" % map.title, grown, up.size())

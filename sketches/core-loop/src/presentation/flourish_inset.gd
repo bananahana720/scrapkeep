@@ -1,6 +1,7 @@
 extends PanelContainer
 
 const SimClock := preload("res://src/core/sim_clock.gd")
+const NearPlants := preload("res://src/world/near_plants.gd")
 const INK := Color("17141a")
 const STAND := 10.5
 const EYE := 0.9
@@ -55,6 +56,7 @@ func frame(subject: Node3D, home: Vector3, toward: Vector3, extent: Vector2, bor
 	_camera.far = play.far if play != null else REACH
 	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	view.add_child(_camera)
+	_camera.add_to_group(NearPlants.EYES)
 	var out := Vector3(toward.x - home.x, 0.0, toward.z - home.z)
 	out = out.normalized() if out.length() > 0.1 else Vector3.BACK
 	_camera.global_position = home + out * STAND + Vector3.UP * EYE
