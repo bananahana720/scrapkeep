@@ -1,18 +1,22 @@
 extends SceneTree
-# guards: src/boss/safe_return.gd place way
+# guards: src/boss/safe_return.gd place way _spots _clear
 
+# PLANT --plant-no-marks -> [a ball set back beside a mark that lies across its way is turned out of it, as fast as before]
 # PLANT --plant-no-answer -> [a part that is not solid yet is kept clear of, and is solid a second later]
 
 # The place and the way a ball gets when a fight sets it back, on a bare floor with blocks: what is free, what is taken, what
 # only the boss knows of, and the same answer every time and at every tick rate.
 
 const SafeReturn := preload("res://src/boss/safe_return.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RING := 26.0
 const WISH := Vector3(0.0, 2.0, RING)
 const MACHINE := Vector3(0.0, 0.0, -10.0)
+# A place costs about 0.035 ms in the cloud, and a way walked from it ten times that.
+const MOST_PLACES := 48
 const RATES := [60, 90, 120]
 
 var _t := T.new("safe_return_test")
@@ -32,6 +36,8 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = usual
 	var _r1 := _t.check("the same places at 60, 90 and 120 ticks a second", answers[0] == answers[1] and answers[1] == answers[2], str(answers[0]))
 	await _comes_later()
+	await _few_places()
+	await _out_of_marks()
 	quit(_t.verdict())
 
 
@@ -120,6 +126,34 @@ func _comes_later() -> void:
 	ball.transform.origin = at
 	var _r15 := _t.check("a part that is not solid yet is kept clear of, and is solid a second later",
 		root.world_3d.direct_space_state.intersect_shape(ball).is_empty() and absf(_out(at) - RING) < 0.1, str(at))
+
+
+# With nothing free, every place that is tried is counted. The bowl of the first boss is the widest.
+func _few_places() -> void:
+	await _clear(Vector3(200.0, 2.0, 200.0))
+	var asked: Array[Vector3] = []
+	var never := func(here: Vector3) -> bool:
+		asked.append(here)
+		return false
+	var at := SafeReturn.place(root.world_3d.direct_space_state, Vector3(0.0, 2.0, 50.0), Vector3.ZERO, never, MACHINE)
+	var _few := _t.check("with nothing free in the widest arena it tries %d places at most, and gives one" % MOST_PLACES,
+		asked.size() > 20 and asked.size() <= MOST_PLACES and at.is_finite(), "%d places, %s" % [asked.size(), at])
+
+
+# A mark across the way the ball goes, beside the place it lands on. Its way in is free.
+func _out_of_marks() -> void:
+	await _clear()
+	for side: float in [1.0, -1.0]:
+		var mark := Hazard.new()
+		mark.commit_lane("across", Hazard.Threat.Type.LANE, Vector3(side * 8.0, 0.0, RING - 10.0), Vector3.BACK, 0.0, 30.0, 3.0, 3.0, 1.0, 1.0)
+		var marks: Array = [] if T.plant_active("--plant-no-marks") else [mark]
+		var going := SafeReturn.way(root.world_3d.direct_space_state, WISH, Vector3(side * 15.0, 0.0, 0.0), Vector3.ZERO, marks)
+		var hot := 0
+		for i in 40:
+			hot += int(mark.will_burn(Vector3(0.0, 1.0, RING) + going.normalized() * 0.5 * i))
+		var _out_of := _t.check("a ball set back beside a mark that lies across its way is turned out of it, as fast as before",
+			hot == 0 and is_equal_approx(going.length(), 15.0) and mark.will_burn(Vector3(side * 8.0, 1.0, RING)), "%s, %d of 40 points burn" % [going, hot])
+		mark.free()
 
 
 func _place(allowed := func(_at: Vector3) -> bool: return true) -> Vector3:
