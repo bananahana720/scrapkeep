@@ -79,7 +79,7 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 # hook_rack_test drives the rack at 24 m/s and holds both its speed and its heading.
 const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_touch",
 	# bash_toy_through_test sends a real ball through each toy; world_bash_toys_test holds the wind.
-	"boss/bash_toy_base.gd:_trigger_core_jackpot", "boss/lockhouse_bash_toy.gd:_hit_core",
+	"boss/bash_toy_base.gd:_trigger_core_jackpot",
 	"boss/gale_loom_bash_toy.gd:_step_toy", "boss/kiln_heart_bash_toy.gd:_step_toy"]
 
 # `carry` there is no push: it works out a path, takes a thing along or moves the great ball's own body.
@@ -93,10 +93,10 @@ const HELD_ELSEWHERE := {
 	"world/world.gd:_roll_great_ball": "great_round_test",
 	"world/world.gd:_set_crews_to_work": "crews_test",
 	"presentation/great_fight.gd:_throw": "great_bout_test",
-	"world/pinball/arena_flipper_toy.gd:_launch_player": "pinball_toybox_test",
-	"world/pinball/kickout_saucer_toy.gd:_kick_ball": "pinball_toybox_test",
-	"world/pinball/pop_bumper_toy.gd:_step_player": "pinball_toybox_test",
-	"world/pinball/slingshot_toy.gd:_step_player": "pinball_toybox_test",
+	"dev/pinball/arena_flipper_toy.gd:_launch_player": "pinball_toybox_test",
+	"dev/pinball/kickout_saucer_toy.gd:_kick_ball": "pinball_toybox_test",
+	"dev/pinball/pop_bumper_toy.gd:_step_player": "pinball_toybox_test",
+	"dev/pinball/slingshot_toy.gd:_step_player": "pinball_toybox_test",
 	"experimental/dynamic_setpieces.gd:_launch_from_pad": "experimental_live_game_test",
 }
 
