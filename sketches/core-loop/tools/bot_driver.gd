@@ -31,6 +31,7 @@ const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotFightLog := preload("res://tools/bot_fight_log.gd")
 const BotThrowerLog := preload("res://tools/bot_thrower_log.gd")
 const BotLoops := preload("res://tools/bot_loops.gd")
+const BotSlam := preload("res://tools/bot_slam.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 
 
@@ -443,6 +444,8 @@ var _cruise_hold := false
 var hide_pack_telegraphs := false
 var _fair := BotFairness.new()
 var chain_hand_enabled := true
+var slam_hand_enabled := true
+var slam_hand: BotSlam
 var _chain_phase := ""
 var _chain_first: Node3D = null
 var _chain_second: Node3D = null
@@ -604,6 +607,7 @@ func wire(connect_tree := true) -> void:
 		if kite != null and game.flow.in_stage():
 			kite.on_ride_fact(fact))
 	events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
+		_count("slams")
 		if not _plate_hand.is_empty() and game.flow.in_stage() and _plate_contains(_plate_hand, at):
 			_count("plate_slams"))
 	events.mounted.connect(func(_at: Vector3, _banked: float): _count("plants"))
@@ -1019,7 +1023,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_note = {"stage": stage, "warden_engaged_s": null, "warden_fight_s": null, "warden_broken_s": null, "exit_s": null, "events_joined": [],
 		"cores": [], "parts": [], "vault_tried": false, "pockets_drawn": null, "waypoints": 0, "stuck_detours": 0, "hp_lost": 0.0, "hits": 0,
 		"max_hp": game.run.max_hp, "evasions": 0, "cap_hits": 0, "magnet_stuns": 0, "plants": 0, "slingshots": 0,
-		"specials": 0, "punch_short_s": 0.0, "plate_slams": 0, "thermal_rides": 0,
+		"specials": 0, "punch_short_s": 0.0, "slams": 0, "plate_slams": 0, "thermal_rides": 0,
 		"first_contact_s": null, "first_hit_s": null, "hull_lost_120s": 0.0, "alive_120s": null, "fight_s": 0.0, "circle_s": 0.0,
 		"circle_share": null, "line_rides": 0, "lines_in_reach": null, "line_misses": 0, "telegraph_reads": 0,
 		"rogue_woke_s": null, "rogue_beaten_s": null, "rogues_beaten": 0, "rib_caches_placed": 0, "rib_caches_taken": 0,
@@ -5079,6 +5083,10 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 				steer = planted
 	_specials(fight, false)
 	_drive(steer, aim, delta)
+	if slam_hand_enabled and policy in ["skipper", "completionist"] and _kit("slam"):
+		if slam_hand == null:
+			slam_hand = BotSlam.new(self)
+		slam_hand.step(fight, delta)
 	if boss_weak_active and player.kit.on("blink") and not _blink_safe_in_boss(steer, [], fight):
 		source.press.erase("shift_pressed")
 		source.press.erase("movement_pressed")
@@ -6287,6 +6295,14 @@ func activity_goal(delta: float) -> bool:
 
 func graph_path(from: Vector3, to: Vector3) -> Array[Vector3]:
 	return _graph_path(from, to)
+
+
+func in_boss() -> bool:
+	return _in_boss()
+
+
+func ground_under(at: Vector3) -> Vector3:
+	return _ground_point(at.x, at.z)
 
 
 func world_to_stick(wish: Vector3) -> Vector2:
