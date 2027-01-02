@@ -178,11 +178,6 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit := FlowStates.ExitTransition.new()
-var _exit_ride: RefCounted:
-	get:
-		return _exit.exit_ride
-	set(value):
-		_exit.exit_ride = value
 # Whether a piece hangs within the ball's reach. The racks say so.
 var piece_in_reach := Callable()
 var _passed := PassedArches.new()
@@ -2152,7 +2147,10 @@ func win_still_telling() -> bool:
 func cut_victory(seconds: float) -> void:
 	if phase != Phase.VICTORY:
 		return
-	_victory.cut(seconds)
+	if _victory_hold > 0.0:
+		_victory.cut(seconds)
+	else:
+		victory_veil = 0.0
 
 
 func _end_run_won() -> void:
@@ -2380,10 +2378,10 @@ func _play_seam_take() -> bool:
 func _play_ride_take() -> bool:
 	if _ride_lead() <= 0.0:
 		return false
-	var duration := clampf(_victory.left_s, RIDE_LATE, RIDE_FLIGHT)
+	var duration := clampf(_victory_left, RIDE_LATE, RIDE_FLIGHT)
 	_exit.begin_ride_take(duration)
 	if not ctx.root.play_launch_take(_ride_under_cover, _ride_covered, _next_drawn, duration):
-		_exit.finish_ride_take()
+		_exit.cancel_ride_take()
 		return false
 	return true
 

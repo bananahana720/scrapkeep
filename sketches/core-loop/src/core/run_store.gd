@@ -123,7 +123,8 @@ func load() -> Dictionary:
 	else:
 		_generation = disk_gen
 	if int(read["from_version"]) < SCHEMA:
-		_backup.stage(path, int(read["from_version"]), read["bytes"] as PackedByteArray)
+		var raw_bytes: PackedByteArray = read["bytes"]
+		_backup.stage(path, int(read["from_version"]), raw_bytes)
 	var run_copy := run.duplicate(true)
 	_bind("run", _generation, run_copy, "", read["bytes"])
 	return run_copy.duplicate(true)
@@ -370,7 +371,8 @@ func _keep_version_backup(read: Dictionary, use_held: bool) -> bool:
 		backup.backup_path = _backup.backup_path
 		backup.backup_bytes = _backup.backup_bytes
 	if String(read["state"]) == "ok" and not backup.has_pending() and int(read["from_version"]) < SCHEMA:
-		backup.stage(path, int(read["from_version"]), read["bytes"] as PackedByteArray)
+		var raw_bytes: PackedByteArray = read["bytes"]
+		backup.stage(path, int(read["from_version"]), raw_bytes)
 	if not backup.has_pending():
 		return true
 	var backup_target := backup.backup_path

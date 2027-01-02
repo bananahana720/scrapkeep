@@ -90,8 +90,8 @@ static func read_versioned(
 		out.status = ReadResult.Status.CORRUPT
 		out.why = "unreadable %s" % file_path
 		return out
-	out.bytes = raw["bytes"] as PackedByteArray
-	var parsed: Dictionary = raw["doc"] as Dictionary
+	out.bytes = raw["bytes"]
+	var parsed: Dictionary = raw["doc"]
 	var version := 0
 	if parsed.has("schema"):
 		if not SafeStore.is_count(parsed["schema"]):
@@ -107,7 +107,8 @@ static func read_versioned(
 	out.from_version = version
 	if migrate.is_valid():
 		while version < max_schema:
-			parsed = migrate.call(version, parsed) as Dictionary
+			var next_doc: Dictionary = migrate.call(version, parsed)
+			parsed = next_doc
 			version += 1
 	if not shape.is_empty() and not SafeStore.shape_ok(parsed, shape):
 		out.status = ReadResult.Status.WRONG_TYPE
@@ -128,7 +129,7 @@ static func load_or_recover_unversioned(file_path: String, shape: Variant) -> Lo
 		"ok":
 			out.kind = LoadOutcome.Kind.OK
 			out.doc = read["doc"]
-			out.bytes = read["bytes"] as PackedByteArray
+			out.bytes = read["bytes"]
 		"missing":
 			out.kind = LoadOutcome.Kind.MISSING
 		"kept":
@@ -170,7 +171,7 @@ static func copy_path(file_path: String) -> String:
 static func drop_copy(file_path: String) -> void:
 	var bak := copy_path(file_path)
 	if FileAccess.file_exists(bak):
-		DirAccess.remove_absolute(bak)
+		var _err := DirAccess.remove_absolute(bak)
 
 
 static func read_dict_file(file_path: String) -> Variant:

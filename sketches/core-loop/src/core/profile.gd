@@ -100,7 +100,8 @@ func load_profile() -> bool:
 	_loaded_generation = int(_doc["generation"])
 	_remember_run_tallies()
 	if int(read["from_version"]) < SCHEMA:
-		_backup.stage(path, int(read["from_version"]), read["bytes"] as PackedByteArray)
+		var raw_bytes: PackedByteArray = read["bytes"]
+		_backup.stage(path, int(read["from_version"]), raw_bytes)
 	return true if unsaved.is_empty() else refuse_saving(unsaved)
 
 
@@ -149,7 +150,8 @@ func _take_in_disk(read: Dictionary) -> void:
 		if tallies_closed(String(run_id)):
 			_pending_tally_settlements.erase(run_id)
 	if not _backup.has_pending() and int(read["from_version"]) < SCHEMA:
-		_backup.stage(path, int(read["from_version"]), read["bytes"] as PackedByteArray)
+		var raw_bytes: PackedByteArray = read["bytes"]
+		_backup.stage(path, int(read["from_version"]), raw_bytes)
 
 
 func _lock() -> Error:
@@ -220,7 +222,8 @@ func _save_locked() -> bool:
 		next = merge(next, read["doc"])
 		_reconcile_pending_shift_stamps(next, read["doc"], false)
 		if not backup.has_pending() and int(read["from_version"]) < SCHEMA:
-			backup.stage(path, int(read["from_version"]), read["bytes"] as PackedByteArray)
+			var raw_bytes: PackedByteArray = read["bytes"]
+			backup.stage(path, int(read["from_version"]), raw_bytes)
 	if int(next["generation"]) >= MAX_GENERATION:
 		return refuse_saving("%s generation reached its limit" % path)
 	if backup.has_pending():
@@ -799,7 +802,8 @@ func _reject(why: String) -> bool:
 
 
 func _apply_migration(version: int, doc: Dictionary) -> Dictionary:
-	return call(MIGRATIONS[version], doc) as Dictionary
+	var migrated: Dictionary = call(MIGRATIONS[version], doc)
+	return migrated
 
 
 func _read() -> Dictionary:

@@ -115,9 +115,9 @@ class ExitTransition extends RefCounted:
 	var mode: Mode = Mode.NONE
 	var flight_s: float = 0.0
 	var ride_s: float = 0.24
-	var exit_ride: RefCounted = null
-	var ended_ride: RefCounted = null
-	var exit_net: RefCounted = null
+	var exit_ride: Variant = null
+	var ended_ride: Variant = null
+	var exit_net: Variant = null
 	var taken_part: String = ""
 
 	func reset_stage() -> void:
@@ -149,6 +149,10 @@ class ExitTransition extends RefCounted:
 			mode = Mode.NONE
 		return was_ride
 
+	func cancel_ride_take() -> void:
+		if mode == Mode.RIDE_TAKE:
+			mode = Mode.NONE
+
 	func step_flight(delta: float) -> void:
 		flight_s += delta
 
@@ -170,13 +174,14 @@ class ExitTransition extends RefCounted:
 	func riding_exit() -> bool:
 		return exit_ride != null
 
-	func spraying() -> RefCounted:
+	func spraying() -> Variant:
 		return exit_ride if exit_ride != null else ended_ride
 
 	func clear_ride() -> void:
 		exit_net = null
-		if exit_ride != null:
-			exit_ride.call("clear")
+		if exit_ride is Object:
+			var ride_obj: Object = exit_ride
+			var _cleared: Variant = ride_obj.call("clear")
 			ended_ride = exit_ride
 			exit_ride = null
 

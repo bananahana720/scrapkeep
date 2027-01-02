@@ -21,9 +21,8 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const T := preload("res://tests/support/t.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
-const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
 
-const EXTRACTED_SHADERS := [
+const EXTRACTED_SHADERS: Array[String] = [
 	"res://assets/shaders/cosmetic_companion_paint.gdshader",
 	"res://assets/shaders/cosmetic_decal_core.gdshader",
 	"res://assets/shaders/cosmetic_decal_plate.gdshader",
@@ -48,7 +47,26 @@ const EXTRACTED_SHADERS := [
 	"res://assets/shaders/vfx_synergy_ring.gdshader",
 ]
 
+const BAKED_SPOT_CUES: Array[String] = [
+	"bell_toll",
+	"warn_belt",
+	"wf_cannon_pulse",
+	"yard_arrival",
+	"destructible_rock",
+	"valve_womp_hiss",
+	"stop_rev",
+	"cadence_patch_bridge_open",
+]
+
 var t := T.new("m4b_flow_store_audio_contracts_test")
+
+
+func _ok(label: String, cond: bool, detail := "") -> void:
+	var _passed := t.check(label, cond, detail)
+
+
+func _eq(label: String, actual: Variant, expected: Variant) -> void:
+	var _passed := t.eq(label, actual, expected)
 
 
 func _initialize() -> void:
@@ -57,7 +75,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var work_dir := "%s/m4b_contracts_%d" % [OS.get_user_data_dir(), OS.get_process_id()]
-	DirAccess.make_dir_recursive_absolute(work_dir)
+	var _mk := DirAccess.make_dir_recursive_absolute(work_dir)
 	_check_typed_json_store(work_dir)
 	_check_flow_states()
 	_check_sfx_bank_loader()
@@ -73,12 +91,12 @@ func _run() -> void:
 func _check_typed_json_store(work_dir: String) -> void:
 	var shape := {"tags": SafeStore.STRINGS, "counts": SafeStore.NUMBERS}
 	var absent := TypedJsonStore.read_versioned(work_dir + "/missing.json", 2, Callable(), shape)
-	t.check("missing file reports MISSING status", absent.is_missing() and not absent.is_ok())
+	_ok("missing file reports MISSING status", absent.is_missing() and not absent.is_ok())
 
 	var p := work_dir + "/versioned.json"
 	var v0_doc := {"tags": ["a"], "counts": {"score": 3}}
-	t.eq("write_document persists valid JSON with backup copy", TypedJsonStore.write_document(p, v0_doc), OK)
-	t.check("write_document creates sibling .bak copy", FileAccess.file_exists(TypedJsonStore.copy_path(p)))
+	_eq("write_document persists valid JSON with backup copy", TypedJsonStore.write_document(p, v0_doc), OK)
+	_ok("write_document creates sibling .bak copy", FileAccess.file_exists(TypedJsonStore.copy_path(p)))
 
 	var migrated := TypedJsonStore.read_versioned(
 		p,
@@ -90,39 +108,39 @@ func _check_typed_json_store(work_dir: String) -> void:
 			return next,
 		shape,
 	)
-	t.check("read_versioned migrates v0 to v2 and records from_version=0",
+	_ok("read_versioned migrates v0 to v2 and records from_version=0",
 		migrated.is_ok() and migrated.from_version == 0 and migrated.from_version < 2
 		and int(migrated.doc.get("schema", 0)) == 2 and int(migrated.doc.get("migrated_from", -1)) == 1)
 
 	var backup := TypedJsonStore.VersionBackup.new()
 	backup.stage(p, migrated.from_version, migrated.bytes)
-	t.check("VersionBackup stages pending .v0 path", backup.has_pending() and backup.backup_path == p + ".v0")
-	t.eq("flush_version_backup writes backup and clears pending state", TypedJsonStore.flush_version_backup(backup), OK)
-	t.check("VersionBackup clears after flush and .v0 exists", not backup.has_pending() and FileAccess.file_exists(p + ".v0"))
+	_ok("VersionBackup stages pending .v0 path", backup.has_pending() and backup.backup_path == p + ".v0")
+	_eq("flush_version_backup writes backup and clears pending state", TypedJsonStore.flush_version_backup(backup), OK)
+	_ok("VersionBackup clears after flush and .v0 exists", not backup.has_pending() and FileAccess.file_exists(p + ".v0"))
 
-	t.eq("write_document rejects non-finite NAN values", TypedJsonStore.write_document(p, {"bad": NAN}), ERR_INVALID_DATA)
+	_eq("write_document rejects non-finite NAN values", TypedJsonStore.write_document(p, {"bad": NAN}), ERR_INVALID_DATA)
 	TypedJsonStore.drop_copy(p)
-	t.check("drop_copy removes sibling .bak file", not FileAccess.file_exists(TypedJsonStore.copy_path(p)))
+	_ok("drop_copy removes sibling .bak file", not FileAccess.file_exists(TypedJsonStore.copy_path(p)))
 
 	var newer_path := work_dir + "/newer.json"
-	SafeStore.write_atomic(newer_path, JSON.stringify({"schema": 9, "tags": []}))
+	var _w1 := SafeStore.write_atomic(newer_path, JSON.stringify({"schema": 9, "tags": []}))
 	var newer := TypedJsonStore.read_versioned(newer_path, 2, Callable(), shape)
-	t.check("newer schema is refused with NEWER_SCHEMA", newer.is_newer() and newer.newer_version == 9)
+	_ok("newer schema is refused with NEWER_SCHEMA", newer.is_newer() and newer.newer_version == 9)
 
 	var bad_schema_path := work_dir + "/bad_schema.json"
-	SafeStore.write_atomic(bad_schema_path, JSON.stringify({"schema": "two", "tags": []}))
+	var _w2 := SafeStore.write_atomic(bad_schema_path, JSON.stringify({"schema": "two", "tags": []}))
 	var bad_schema := TypedJsonStore.read_versioned(bad_schema_path, 2, Callable(), shape)
-	t.check("non-count schema reports BAD_SCHEMA", bad_schema.status == TypedJsonStore.ReadResult.Status.BAD_SCHEMA and not bad_schema.is_ok())
+	_ok("non-count schema reports BAD_SCHEMA", bad_schema.status == TypedJsonStore.ReadResult.Status.BAD_SCHEMA and not bad_schema.is_ok())
 
 	var wrong_type_path := work_dir + "/wrong_type.json"
-	SafeStore.write_atomic(wrong_type_path, JSON.stringify({"schema": 2, "tags": [123]}))
+	var _w3 := SafeStore.write_atomic(wrong_type_path, JSON.stringify({"schema": 2, "tags": [123]}))
 	var wrong_type := TypedJsonStore.read_versioned(wrong_type_path, 2, Callable(), shape)
-	t.check("shape mismatch reports WRONG_TYPE", wrong_type.status == TypedJsonStore.ReadResult.Status.WRONG_TYPE and not wrong_type.is_ok())
+	_ok("shape mismatch reports WRONG_TYPE", wrong_type.status == TypedJsonStore.ReadResult.Status.WRONG_TYPE and not wrong_type.is_ok())
 
 	var trunc_path := work_dir + "/truncated.json"
-	SafeStore.write_atomic(trunc_path, "{\"schema\": 1, \"tags\": [\"cut")
+	var _w4 := SafeStore.write_atomic(trunc_path, "{\"schema\": 1, \"tags\": [\"cut")
 	var trunc := TypedJsonStore.read_versioned(trunc_path, 2, Callable(), shape)
-	t.check("truncated JSON reports CORRUPT", trunc.status == TypedJsonStore.ReadResult.Status.CORRUPT and not trunc.is_ok())
+	_ok("truncated JSON reports CORRUPT", trunc.status == TypedJsonStore.ReadResult.Status.CORRUPT and not trunc.is_ok())
 
 	_check_unversioned_and_stores(work_dir)
 
@@ -130,38 +148,38 @@ func _check_typed_json_store(work_dir: String) -> void:
 func _check_unversioned_and_stores(work_dir: String) -> void:
 	var u_path := work_dir + "/unversioned.json"
 	var u_missing := TypedJsonStore.load_or_recover_unversioned(u_path, SafeStore.STRINGS)
-	t.check("unversioned missing returns MISSING", u_missing.kind == TypedJsonStore.LoadOutcome.Kind.MISSING)
+	_ok("unversioned missing returns MISSING", u_missing.kind == TypedJsonStore.LoadOutcome.Kind.MISSING)
 
-	TypedJsonStore.write_document(u_path, ["alpha", "beta"])
+	_eq("unversioned write_document succeeds", TypedJsonStore.write_document(u_path, ["alpha", "beta"]), OK)
 	var u_ok := TypedJsonStore.load_or_recover_unversioned(u_path, SafeStore.STRINGS)
-	t.check("unversioned valid file returns OK with array payload", u_ok.is_ok() and u_ok.doc == ["alpha", "beta"])
+	_ok("unversioned valid file returns OK with array payload", u_ok.is_ok() and u_ok.doc == ["alpha", "beta"])
 
-	SafeStore.write_atomic(u_path, "{broken")
+	var _w5 := SafeStore.write_atomic(u_path, "{broken")
 	var u_recovered := TypedJsonStore.load_or_recover_unversioned(u_path, SafeStore.STRINGS)
-	t.check("unversioned corrupt primary recovers from .bak copy", u_recovered.is_ok() and u_recovered.doc == ["alpha", "beta"])
+	_ok("unversioned corrupt primary recovers from .bak copy", u_recovered.is_ok() and u_recovered.doc == ["alpha", "beta"])
 
 	TypedJsonStore.drop_copy(u_path)
-	SafeStore.write_atomic(u_path, "{broken_without_copy")
+	var _w6 := SafeStore.write_atomic(u_path, "{broken_without_copy")
 	var u_kept := TypedJsonStore.load_or_recover_unversioned(u_path, SafeStore.STRINGS)
-	t.check("unversioned corrupt without copy quarantines and returns KEPT",
+	_ok("unversioned corrupt without copy quarantines and returns KEPT",
 		u_kept.kind == TypedJsonStore.LoadOutcome.Kind.KEPT and not FileAccess.file_exists(u_path))
 
 	var prof_path := work_dir + "/profile.json"
 	var p1 := Profile.new(prof_path)
-	t.check("Profile loads cleanly from empty path", p1.load_profile() and p1.can_save)
+	_ok("Profile loads cleanly from empty path", p1.load_profile() and p1.can_save)
 	p1.unlock_world("world_1")
-	t.check("Profile saves via TypedJsonStore", p1.save())
+	_ok("Profile saves via TypedJsonStore", p1.save())
 	var p2 := Profile.new(prof_path)
-	t.check("Profile round-trips saved world unlock", p2.load_profile() and p2.has_world("world_1"))
+	_ok("Profile round-trips saved world unlock", p2.load_profile() and p2.has_world("world_1"))
 
 	var run_path := work_dir + "/run.json"
 	var rs := RunStore.new(run_path)
-	t.check("RunStore empty load succeeds", rs.load().is_empty() and rs.refusal.is_empty())
+	_ok("RunStore empty load succeeds", rs.load().is_empty() and rs.refusal.is_empty())
 	var saved_doc := {"run_id": "m4b-test", "stage": 2, "class_id": "runner_gunner"}
-	t.eq("RunStore saves entrance via TypedJsonStore", rs.save(saved_doc), "")
+	_eq("RunStore saves entrance via TypedJsonStore", rs.save(saved_doc), "")
 	var rs2 := RunStore.new(run_path)
 	var loaded := rs2.load()
-	t.check("RunStore round-trips entrance document", String(loaded.get("run_id", "")) == "m4b-test" and int(loaded.get("stage", 0)) == 2)
+	_ok("RunStore round-trips entrance document", String(loaded.get("run_id", "")) == "m4b-test" and int(loaded.get("stage", 0)) == 2)
 
 
 func _check_flow_states() -> void:
@@ -170,17 +188,17 @@ func _check_flow_states() -> void:
 	dummy.global_position = Vector3(12.0, 3.0, -4.0)
 	var w := FlowStates.WardenState.new()
 	w.reset_for_stage(true, dummy)
-	t.check("WardenState enters GUARDING when sealed with node",
+	_ok("WardenState enters GUARDING when sealed with node",
 		w.phase == FlowStates.WardenState.Phase.GUARDING and w.is_sealed() and w.at == Vector3(12.0, 3.0, -4.0))
-	t.check("WardenState hold transitions to HELD", w.hold() and w.is_held() and w.phase_name() == "held")
-	t.check("WardenState wake transitions back to GUARDING", w.wake() and w.phase == FlowStates.WardenState.Phase.GUARDING)
-	t.check("WardenState mark_sighted transitions to SIGHTED", w.mark_sighted() and w.is_sighted())
-	t.check("WardenState engage(true) transitions to ENGAGED_EARLY", w.engage(true) and w.is_early() and w.is_engaged())
-	t.check("WardenState engage(false) promotes ENGAGED_EARLY to ENGAGED", not w.engage(false) and not w.is_early() and w.is_engaged())
+	_ok("WardenState hold transitions to HELD", w.hold() and w.is_held() and w.phase_name() == "held")
+	_ok("WardenState wake transitions back to GUARDING", w.wake() and w.phase == FlowStates.WardenState.Phase.GUARDING)
+	_ok("WardenState mark_sighted transitions to SIGHTED", w.mark_sighted() and w.is_sighted())
+	_ok("WardenState engage(true) transitions to ENGAGED_EARLY", w.engage(true) and w.is_early() and w.is_engaged())
+	_ok("WardenState engage(false) promotes ENGAGED_EARLY to ENGAGED", not w.engage(false) and not w.is_early() and w.is_engaged())
 	w.begin_fall()
-	t.check("WardenState begin_fall clears node and enters FALLING", w.is_falling() and w.node == null)
+	_ok("WardenState begin_fall clears node and enters FALLING", w.is_falling() and w.node == null)
 	w.finish_fall(1.2)
-	t.check("WardenState finish_fall enters CLEAR with weight_wait",
+	_ok("WardenState finish_fall enters CLEAR with weight_wait",
 		w.phase == FlowStates.WardenState.Phase.CLEAR and not w.step_weight_wait(0.5) and w.step_weight_wait(0.8))
 	root.remove_child(dummy)
 	dummy.free()
@@ -190,58 +208,58 @@ func _check_flow_states() -> void:
 	ex.attach_seam_take()
 	ex.step_flight(0.3)
 	var snap := ex.trace_snapshot()
-	t.check("ExitTransition seam_take snapshot tracks launch and flight",
+	_ok("ExitTransition seam_take snapshot tracks launch and flight",
 		bool(snap["launched"]) and bool(snap["seam_take"]) and is_equal_approx(float(snap["flight"]), 0.3))
-	t.check("ExitTransition finish_seam_take returns to LAUNCHED", ex.finish_seam_take() and ex.is_launched() and not ex.is_seam_take())
-	t.check("ExitTransition flight_complete triggers past duration", not ex.flight_complete(0.6, true))
+	_ok("ExitTransition finish_seam_take returns to LAUNCHED", ex.finish_seam_take() and ex.is_launched() and not ex.is_seam_take())
+	_ok("ExitTransition flight_complete triggers past duration", not ex.flight_complete(0.6, true))
 	ex.step_flight(0.4)
-	t.check("ExitTransition flight_complete true once flight >= launch_flight", ex.flight_complete(0.6, true))
+	_ok("ExitTransition flight_complete true once flight >= launch_flight", ex.flight_complete(0.6, true))
 	ex.begin_ride_take(0.24)
-	t.check("ExitTransition ride_take covers after ride_s", not ex.ride_covered(true))
+	_ok("ExitTransition ride_take covers after ride_s", not ex.ride_covered(true))
 	ex.step_flight(0.25)
-	t.check("ExitTransition ride_covered and finish_ride_take reset to NONE",
+	_ok("ExitTransition ride_covered and finish_ride_take reset to NONE",
 		ex.ride_covered(true) and ex.finish_ride_take() and ex.mode == FlowStates.ExitTransition.Mode.NONE)
 
 	var v := FlowStates.VictoryState.new()
 	v.begin(2.5, {"hold": 1.0, "veil": 0.5, "play_out": true, "roams": 0.8})
-	t.check("VictoryState begins in ROAMING with combined hold and play_out",
+	_ok("VictoryState begins in ROAMING with combined hold and play_out",
 		v.phase == FlowStates.VictoryState.Phase.ROAMING and v.is_roaming(false) and is_equal_approx(v.left_s, 3.5))
 	v.step(0.9)
-	t.check("VictoryState steps from ROAMING to TELLING once play_out expires",
+	_ok("VictoryState steps from ROAMING to TELLING once play_out expires",
 		v.phase == FlowStates.VictoryState.Phase.TELLING and not v.is_playing_out(false))
 	v.cut(0.5)
-	t.check("VictoryState cut trims hold and clears veil", is_equal_approx(v.hold_s, 0.5) and v.veil_s == 0.0)
+	_ok("VictoryState cut trims hold and clears veil", is_equal_approx(v.hold_s, 0.5) and v.veil_s == 0.0)
 	v.end_play_out(true)
-	t.check("VictoryState end_play_out(true) marks LEAVING", v.phase == FlowStates.VictoryState.Phase.LEAVING and v.has_left())
+	_ok("VictoryState end_play_out(true) marks LEAVING", v.phase == FlowStates.VictoryState.Phase.LEAVING and v.has_left())
 	v.enter_ending_lap()
-	t.check("VictoryState enter_ending_lap sets ENDING_LAP and INF",
+	_ok("VictoryState enter_ending_lap sets ENDING_LAP and INF",
 		v.phase == FlowStates.VictoryState.Phase.ENDING_LAP and v.left_s == INF)
 
 	var cs := FlowStates.ContinueSyncState.new()
-	t.check("ContinueSyncState starts READY", cs.is_park_open_sync() and not cs.is_resuming())
+	_ok("ContinueSyncState starts READY", cs.is_park_open_sync() and not cs.is_resuming())
 	cs.begin_enter_stage()
-	t.check("ContinueSyncState normal enter returns false on finish", not cs.finish_enter_stage() and cs.is_park_open_sync())
+	_ok("ContinueSyncState normal enter returns false on finish", not cs.finish_enter_stage() and cs.is_park_open_sync())
 	cs.begin_resume()
 	cs.begin_enter_stage()
 	cs.note_park_due()
-	t.check("ContinueSyncState resume enter marks entrance_due", cs.finish_enter_stage() and cs.is_resuming())
+	_ok("ContinueSyncState resume enter marks entrance_due", cs.finish_enter_stage() and cs.is_resuming())
 	var flags := cs.finish_resume()
-	t.check("ContinueSyncState finish_resume flushes both flags and resets READY",
+	_ok("ContinueSyncState finish_resume flushes both flags and resets READY",
 		bool(flags["park_due"]) and bool(flags["entrance_due"]) and cs.is_park_open_sync())
 
 	var flow := Flow.new()
-	t.eq("Flow starts in TITLE phase", flow.state_name(), "title")
-	t.check("Flow.in_play false in TITLE", not flow.in_play())
+	_eq("Flow starts in TITLE phase", flow.state_name(), "title")
+	_ok("Flow.in_play false in TITLE", not flow.in_play())
 	flow.state = Flow.STAGE
-	t.check("Flow state setter syncs typed Phase enum and in_play",
+	_ok("Flow state setter syncs typed Phase enum and in_play",
 		flow.phase == Flow.Phase.STAGE and flow.state_name() == "stage" and flow.in_play())
 	flow.state = Flow.VICTORY
-	t.check("Flow VICTORY is not in_play", not flow.in_play() and flow.state_name() == "victory")
+	_ok("Flow VICTORY is not in_play", not flow.in_play() and flow.state_name() == "victory")
 	flow.sealed = true
-	t.check("Flow sealed compat property and trace_snapshot reflect public state",
+	_ok("Flow sealed compat property and trace_snapshot reflect public state",
 		flow.sealed and not flow.engaged() and not bool(flow.trace_snapshot()["launched"]))
 	flow.sealed = false
-	t.check("Flow sealed compat clears cleanly", not flow.sealed)
+	_ok("Flow sealed compat clears cleanly", not flow.sealed)
 	flow.free()
 
 
@@ -249,7 +267,7 @@ func _check_sfx_bank_loader() -> void:
 	SfxBank.load_events()
 	var missing_wav: Array[String] = []
 	var bad_header: Array[String] = []
-	for cue_key in SfxBank.TRIM_DB:
+	for cue_key: Variant in SfxBank.TRIM_DB:
 		var cue := String(cue_key)
 		var path := SfxBank.BAKED_DIR + SfxBank.baked_name(cue) + ".wav"
 		if not FileAccess.file_exists(path):
@@ -266,34 +284,39 @@ func _check_sfx_bank_loader() -> void:
 			f.close()
 		if head.size() != 12 or head.slice(0, 4).get_string_from_ascii() != "RIFF" or head.slice(8, 12).get_string_from_ascii() != "WAVE":
 			bad_header.append(cue)
-	t.check("every TRIM_DB cue resolves to an on-disk WAV (baked, foley, or event)", missing_wav.is_empty(), str(missing_wav.slice(0, 6)))
-	t.check("every TRIM_DB WAV has a valid RIFF/WAVE header", bad_header.is_empty(), str(bad_header.slice(0, 6)))
+	_ok("every TRIM_DB cue resolves to an on-disk WAV (baked, foley, or event)", missing_wav.is_empty(), str(missing_wav.slice(0, 6)))
+	_ok("every TRIM_DB WAV has a valid RIFF/WAVE header", bad_header.is_empty(), str(bad_header.slice(0, 6)))
 
-	for cue in ["bell_toll", "warn_belt", "wf_cannon_pulse", "yard_arrival", "destructible_rock", "valve_womp_hiss", "stop_rev", "cadence_patch_bridge_open"]:
+	for cue: String in BAKED_SPOT_CUES:
 		var baked_path := SfxBank.BAKED_DIR + SfxBank.baked_name(cue) + ".wav"
 		var wav := SfxBank.stream(cue)
-		t.check("SfxBank.stream(%s) loads newly baked 16-bit AudioStreamWAV" % cue,
+		_ok("SfxBank.stream(%s) loads newly baked 16-bit AudioStreamWAV" % cue,
 			FileAccess.file_exists(baked_path) and is_instance_valid(wav)
 			and wav.format == AudioStreamWAV.FORMAT_16_BITS and wav.mix_rate == Harmony.RATE and not wav.data.is_empty())
 
 	var file_pcm := SfxBank.file_samples("arena_lock_slam")
 	var event_pcm := SfxBank.file_samples("land_thud")
-	t.check("SfxBank.file_samples decodes FILE_SOUNDS and EVENT_CUES to non-empty PCM",
+	_ok("SfxBank.file_samples decodes FILE_SOUNDS and EVENT_CUES to non-empty PCM",
 		not file_pcm.is_empty() and not event_pcm.is_empty())
-	t.check("SfxBank.file_samples returns empty array for unknown stinger",
+	_ok("SfxBank.file_samples returns empty array for unknown stinger",
 		SfxBank.file_samples("stinger:nonexistent_zone/missing_cue").is_empty())
 
 
+func _check_shader_res(label: String, res: Shader) -> void:
+	_ok("%s preloads from assets/shaders/" % label,
+		res != null and res.resource_path.begins_with("res://assets/shaders/"))
+
+
 func _check_extracted_shaders() -> void:
-	for path in EXTRACTED_SHADERS:
+	for path: String in EXTRACTED_SHADERS:
 		var sh := ResourceLoader.load(path) as Shader
-		t.check("%s loads as Shader with spatial declaration" % path.get_file(),
+		_ok("%s loads as Shader with spatial declaration" % path.get_file(),
 			sh != null and not sh.code.is_empty() and sh.code.contains("shader_type spatial;"))
 
 	var arch_static := ResourceLoader.load("res://assets/shaders/spillway_arch.gdshader") as Shader
 	var arch_riding := ResourceLoader.load("res://assets/shaders/spillway_arch_riding.gdshader") as Shader
 	var arch_inc := FileAccess.get_file_as_string("res://assets/shaders/spillway_arch.gdshaderinc")
-	t.check("spillway_arch variants share spillway_arch.gdshaderinc with RIDES_PIECE toggle",
+	_ok("spillway_arch variants share spillway_arch.gdshaderinc with RIDES_PIECE toggle",
 		arch_static != null and arch_riding != null
 		and arch_static.code.contains("spillway_arch.gdshaderinc") and not arch_static.code.contains("#define RIDES_PIECE")
 		and arch_riding.code.contains("spillway_arch.gdshaderinc") and arch_riding.code.contains("#define RIDES_PIECE")
@@ -302,7 +325,7 @@ func _check_extracted_shaders() -> void:
 	var island_mat := HighdraftFinishes.island_material()
 	var catch_mat := HighdraftFinishes.catch_floor_material()
 	var air_mat := HighdraftFinishes.thermal_air_material()
-	t.check("HighdraftFinishes builders wire preloaded Shader resources",
+	_ok("HighdraftFinishes builders wire preloaded Shader resources",
 		island_mat.shader == HighdraftFinishes.ISLAND_SHADER
 		and catch_mat.shader == HighdraftFinishes.CATCH_FLOOR_SHADER
 		and air_mat.shader == HighdraftFinishes.THERMAL_AIR_SHADER)
@@ -310,41 +333,36 @@ func _check_extracted_shaders() -> void:
 	var bolt_mat := World23ChunkCraft.build_lightning_bolt_material()
 	var wake_mat := World23ChunkCraft.build_slipstream_wake_material(Color.CYAN)
 	var aura_mat := World23ChunkCraft.build_electric_aura_material(Color.CYAN)
-	t.check("World23ChunkCraft builders wire preloaded Shader resources",
+	_ok("World23ChunkCraft builders wire preloaded Shader resources",
 		bolt_mat.shader == World23ChunkCraft.LIGHTNING_BOLT_SHADER
 		and wake_mat.shader == World23ChunkCraft.SLIPSTREAM_WAKE_SHADER
 		and aura_mat.shader == World23ChunkCraft.ELECTRIC_AURA_SHADER)
 
 	var ride_mat := SpillwayScenery.w1_riding_material("dam_concrete") as ShaderMaterial
-	t.check("SpillwayScenery.w1_riding_material uses W1_RIDING_SHADER",
+	_ok("SpillwayScenery.w1_riding_material uses W1_RIDING_SHADER",
 		ride_mat != null and ride_mat.shader == SpillwayScenery.W1_RIDING_SHADER)
 
 	var ring := Vfx.ring_view(0, Color.WHITE)
 	var ring_mat := ring.material_override as ShaderMaterial
-	t.check("Vfx.ring_view uses preloaded RING_SHADER", ring_mat != null and ring_mat.shader == Vfx.RING_SHADER)
+	_ok("Vfx.ring_view uses preloaded RING_SHADER", ring_mat != null and ring_mat.shader == Vfx.RING_SHADER)
 	ring.free()
 
-	for pair in [
-		["HitLight.MARK_SHADER", HitLight.MARK_SHADER],
-		["HitLight.GLOW_SHADER", HitLight.GLOW_SHADER],
-		["PlayerFx.AURA_SHADER_RES", PlayerFx.AURA_SHADER_RES],
-		["PlayerFx.FLASH_SHADER_RES", PlayerFx.FLASH_SHADER_RES],
-		["CosmeticPresentation.PLATE_SHADER_RES", CosmeticPresentation.PLATE_SHADER_RES],
-		["CosmeticPresentation.CORE_DECAL_SHADER_RES", CosmeticPresentation.CORE_DECAL_SHADER_RES],
-		["CosmeticPresentation.COMPANION_PAINT_SHADER_RES", CosmeticPresentation.COMPANION_PAINT_SHADER_RES],
-		["HighdraftScenery.RUNNER_ASH_SHADER", HighdraftScenery.RUNNER_ASH_SHADER],
-		["HighdraftScenery.LANDING_PAD_SHADER", HighdraftScenery.LANDING_PAD_SHADER],
-	]:
-		var res := pair[1] as Shader
-		t.check("%s preloads from assets/shaders/" % pair[0],
-			res != null and res.resource_path.begins_with("res://assets/shaders/"))
+	_check_shader_res("HitLight.MARK_SHADER", HitLight.MARK_SHADER)
+	_check_shader_res("HitLight.GLOW_SHADER", HitLight.GLOW_SHADER)
+	_check_shader_res("PlayerFx.AURA_SHADER_RES", PlayerFx.AURA_SHADER_RES)
+	_check_shader_res("PlayerFx.FLASH_SHADER_RES", PlayerFx.FLASH_SHADER_RES)
+	_check_shader_res("CosmeticPresentation.PLATE_SHADER_RES", CosmeticPresentation.PLATE_SHADER_RES)
+	_check_shader_res("CosmeticPresentation.CORE_DECAL_SHADER_RES", CosmeticPresentation.CORE_DECAL_SHADER_RES)
+	_check_shader_res("CosmeticPresentation.COMPANION_PAINT_SHADER_RES", CosmeticPresentation.COMPANION_PAINT_SHADER_RES)
+	_check_shader_res("HighdraftScenery.RUNNER_ASH_SHADER", HighdraftScenery.RUNNER_ASH_SHADER)
+	_check_shader_res("HighdraftScenery.LANDING_PAD_SHADER", HighdraftScenery.LANDING_PAD_SHADER)
 
 
 static func _remove_dir_recursive(dir_path: String) -> void:
 	var dir := DirAccess.open(dir_path)
 	if dir == null:
 		return
-	dir.list_dir_begin()
+	var _begin := dir.list_dir_begin()
 	var entry := dir.get_next()
 	while not entry.is_empty():
 		if entry != "." and entry != "..":
@@ -352,7 +370,7 @@ static func _remove_dir_recursive(dir_path: String) -> void:
 			if dir.current_is_dir():
 				_remove_dir_recursive(full)
 			else:
-				DirAccess.remove_absolute(full)
+				var _rm_file := DirAccess.remove_absolute(full)
 		entry = dir.get_next()
 	dir.list_dir_end()
-	DirAccess.remove_absolute(dir_path)
+	var _rm_dir := DirAccess.remove_absolute(dir_path)
