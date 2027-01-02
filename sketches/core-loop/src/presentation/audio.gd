@@ -7003,20 +7003,21 @@ func _is_futile(enemy: Node3D) -> bool:
 	return ctx != null and DullHit.futile(ctx, enemy)
 
 
-# What the hits of this picture have said. Many land in one, and the ear hears each kind of them once: a second start of the
-# same sound within its shortest gap is never let through. So the others of its kind are not worked out at all.
+# What the hits of this picture have said, each kind with the force of its hardest. Many land in one, and the ear hears each
+# kind once: a second start of the same sound within its shortest gap is never let through. So the others of its kind are not
+# worked out at all, unless one is harder.
 var _said_hits := {}
 var _said_at := -1.0
 
 
-func _hit_is_said(kind: String, hard: bool) -> bool:
+func _hit_is_said(kind: String, hard: bool, force: float) -> bool:
 	if _said_at != clock:
 		_said_at = clock
 		_said_hits.clear()
 	var saying := [kind, hard]
-	if _said_hits.has(saying):
+	if force <= float(_said_hits.get(saying, -INF)):
 		return true
-	_said_hits[saying] = true
+	_said_hits[saying] = force
 	return false
 
 
@@ -7039,7 +7040,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	_answer_armour(enemy, shot)
 	# The notes of a vault have no gap, each one rises.
 	var vault: bool = is_instance_valid(enemy) and enemy.get("kind") == "vault"
-	if not vault and _hit_is_said(kind, hard):
+	if not vault and _hit_is_said(kind, hard, force):
 		return
 	if kind == "synergy" or (_horde_on_cached and not hard and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):

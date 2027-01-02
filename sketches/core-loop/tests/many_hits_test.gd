@@ -66,11 +66,16 @@ func _run() -> void:
 	_t.eq("a ram that lands after all the shots is heard whole", ram.heard.filter(func(cue: String) -> bool: return cue not in both.heard), [])
 	_t.eq("its light is as strong as alone", both.light, ram.light)
 	_t.eq("its kick is as strong as alone", snappedf(both.kick, 0.001), snappedf(ram.kick, 0.001))
-	# The force of a ram is its speed: this one is soft, the next is hard.
+	# The music makes room for a hard blow, the more the harder it is.
 	await _blows([["ram", 0]])
-	_t.check("a soft ram leaves the music alone", not _music_ducks())
-	await _blows([["ram", 0], ["ram", 1, 50.0]])
-	_t.check("a hard ram after a soft one still pushes the music down", _music_ducks())
+	_t.eq("a soft ram leaves the music alone", _room(), 0.0)
+	await _blows([["ram", 1, 160.0]])
+	var room := _room()
+	_t.check("a hard ram takes room in it", room < -1.0, str(room))
+	await _blows([["ram", 0], ["ram", 1, 160.0]])
+	_t.eq("a hard ram after a soft one takes as much", _room(), room)
+	await _blows([["ram", 0, 50.0], ["ram", 1, 160.0]])
+	_t.eq("and so does one after a weaker hard one", _room(), room)
 	_pack[0].kind = "vault"
 	var vault := await _blows([["cannon", 0], ["cannon", 0], ["cannon", 0]])
 	_t.eq("every shot on a vault sounds its note", vault.heard, ["vault_rise", "vault_rise", "vault_rise"])
@@ -102,7 +107,7 @@ func _blows(blows: Array) -> Dictionary:
 		"lost": _pack.map(func(enemy: Node3D) -> float: return snappedf(HEALTH - enemy.hp, 0.01))}
 
 
-# A push of the music is not given again within its gap, so the answer tells whether the last blow gave one.
-func _music_ducks() -> bool:
+# How far the last blow has turned the music down, in dB.
+func _room() -> float:
 	var audio: GameAudio = _game.presentation.audio
-	return not audio.music_dsp.kick(audio.fight_mix()["kick"])
+	return snappedf(float(audio.music_dsp.snapshot()["kick_db"]), 0.01)
