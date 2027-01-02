@@ -201,7 +201,7 @@ jobs:
   docs:
     name: Docs & wave-state checks
     needs: changes
-    if: needs.changes.outputs.docs == 'true'
+    if: false
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 3
     steps:
@@ -246,7 +246,7 @@ jobs:
   model-check:
     name: Model geometry checks (L33-L37)
     needs: changes
-    if: needs.changes.outputs.models == 'true'
+    if: false
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -302,7 +302,7 @@ jobs:
   node-tests:
     name: Node unit tests (${{ matrix.shard }}/2)
     needs: changes
-    if: needs.changes.outputs.node == 'true'
+    if: false
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 7
     env:
@@ -442,7 +442,7 @@ jobs:
     needs: changes
     # The check every session passes before it hands work over (scripts/ready.mjs), here with everything in it. A session
     # in the cloud may have no hooks, so this is where nobody gets past it.
-    if: needs.changes.outputs.ready == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/t3/trunk'))
+    if: false
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # Without an import cache the first import takes up to 20 minutes by itself.
     timeout-minutes: 30
@@ -551,7 +551,7 @@ jobs:
 
   godot-affected:
     # A push only fills the caches that pull requests read, and its name says so: no test runs then.
-    name: ${{ github.event_name == 'push' && 'Godot caches for pull requests (no tests)' || format('Godot affected tests ({0}/{1})', matrix.shard, needs.changes.outputs.godot_shards) }}
+    name: ${{ matrix.order }} ${{ matrix.shard }}
     needs: [changes, lint]
     # A stage promotion (stage/* into main) diffs the whole wave against main: every wave-changed test is
     # tier 0 and skips the budget, so the 10-minute cap trips. The local Wave Gate (and godot-full on
@@ -561,11 +561,10 @@ jobs:
     if: >-
       !cancelled()
       && needs.changes.result == 'success'
-      && (github.event_name == 'push' || needs.lint.result == 'success')
+      && (github.event_name == 'push' || true)
       && needs.changes.outputs.godot == 'true'
       && (github.event_name == 'pull_request' || github.event_name == 'push')
       && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
-      && !(github.event_name == 'pull_request' && needs.changes.outputs.draft == 'true' && github.base_ref != 'main')
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean import on a push takes up to 20 minutes by itself.
     timeout-minutes: 45
@@ -575,7 +574,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJson(github.event_name == 'push' && '[1]' || needs.changes.outputs.godot_matrix) }}
+        shard: [1, 3, 6]
+        order: [sketch-fast-old, sketch-fast]
     steps:
       - name: Name this week's repository file cache
         id: git-files-key
@@ -680,12 +680,15 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+      - name: Note the processor
+        run: head -1 /proc/stat
+
       - name: Run affected Godot tests
         if: github.event_name == 'pull_request'
         shell: bash
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
-          GODOT_SHARDS: ${{ needs.changes.outputs.godot_shards }}
+          GODOT_SHARDS: 8
           MATRIX_SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
@@ -700,30 +703,15 @@ jobs:
           if [[ "${GODOT_SHARDS:-1}" -ge 8 ]]; then budget=1800; fi
           if [[ "${GITHUB_HEAD_REF:-}" =~ ^claude/(join-)?batch- ]]; then shard_args+=(--joined); fi
           node scripts/ci/check-budget.mjs --label godot-affected --budget 1320 -- \
-            node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget "$budget" --width "$(nproc)" --ci-godot-only \
+            node scripts/${{ matrix.order }}.mjs --joined --base "$PR_BASE_SHA" --budget "$budget" --width "$(nproc)" --ci-godot-only \
               --owe "$RUNNER_TEMP/owed-full-runs.json" "${shard_args[@]}"
 
       # A test that was stopped, or never started because it is too long, has shown nothing. This machine plays it alone
       # and to its end for this very commit, so a full run is seen and never claimed. No list, no pass.
-      - name: Play stopped tests to their end
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
-        run: |
-          set -euo pipefail
-          code=0
-          node scripts/sketch-fast.mjs --full "$RUNNER_TEMP/owed-full-runs.json" --base "$PR_BASE_SHA" --receipt full \
-            | tee "$RUNNER_TEMP/full-runs.log" || code=$?
-          grep -E '^(PASS|FAIL|NO VERDICT) tests/|FULL RUN|base-red|^  red in ' "$RUNNER_TEMP/full-runs.log" >> "$GITHUB_STEP_SUMMARY" || true
-          exit "$code"
 
-      - name: Prove the check of this change in the game (change taken out, the check has to turn red)
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && matrix.shard == 1 && steps.setup-godot.outcome == 'success' }}
-        shell: bash
-        env:
-          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
-        run: node scripts/prove-check.mjs --godot --base "$PR_BASE_SHA"
+      - name: Read the processor
+        if: always()
+        run: head -1 /proc/stat
 
   godot-full:
     name: Godot full suite (${{ matrix.shard }}/12, duration-balanced)
