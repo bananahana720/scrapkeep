@@ -69,7 +69,7 @@ import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
-import { CORES, enterQueue } from "./lib/queue.mjs";
+import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { CONTRACT_PACKS, matchContractPacks, normalizeContractPath } from "./ci/contract-packs.mjs";
 import {
   changedParts,
@@ -108,6 +108,17 @@ export const FIT_UNTIMED_MS = 20_000;
 export const COVER_PLANT_MS = 90_000;
 
 export const GITHUB_SLOWNESS = 1.68;
+
+const LOOK_MS = 60_000;
+
+// quirk: a run with no change to the game and no test starts no engine. It used to wait its turn for minutes to say so,
+// quirk: and so did one with nothing committed.
+// quirk: 2 is its refusal, as with nothing committed.
+export const playsNothing = ({ status, stdout }) =>
+  status === 2 ||
+  (status === 0 &&
+    /^selected 0 tests /m.test(stdout ?? "") &&
+    /^sketch:fast: \d+ changed paths \(0 sketch, /m.test(stdout ?? ""));
 
 // quirk: the recorded times are the PC's, so a pull request's budget in GitHub's seconds holds fewer of them.
 export const budgetMsOf = ({ budgetS, ciGodotOnly }) =>
@@ -3616,8 +3627,17 @@ if (isMain(import.meta.url)) {
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
   } else {
-    if (!process.argv.some((arg) => ["--dry-run", "--list", "--guards-only"].includes(arg))) {
-      await enterQueue({ cores: CORES.fast, kind: "headless", label: "fast" });
+    const job = { cores: CORES.fast, kind: "headless", label: "fast" };
+    const quick = ["--dry-run", "--list", "--guards-only"];
+    if (!process.argv.some((arg) => quick.includes(arg)) && queueTicket(job)) {
+      const looked = spawnSync(
+        process.execPath,
+        [...process.execArgv, ...process.argv.slice(1), "--dry-run"],
+        { cwd: process.cwd(), encoding: "utf8", timeout: LOOK_MS },
+      );
+      if (playsNothing(looked))
+        console.log("sketch:fast: no game to play, so no place in the queue");
+      else await enterQueue(job);
     }
     main();
   }

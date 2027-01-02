@@ -23,6 +23,7 @@ import { shuffleFiles } from "./ci/node-tests.mjs";
 import { guardsOf, readTests } from "./ci/change-fit.mjs";
 import { judgePlantRun } from "./plant-lines.mjs";
 import {
+  playsNothing,
   CAT_FILE_MAX_BUFFER,
   catFileBatch,
   checksRemovedFromGit,
@@ -3997,4 +3998,26 @@ test("every file a SHARES table names guards all that its head file guards", () 
   }
   assert.ok(tables > 0, "no SHARES table found");
   assert.deepEqual(missing, []);
+});
+
+test("a run asks for a place in the queue only when it may start a game", () => {
+  const looked = (sketch, tests, status = 0) => ({
+    status,
+    stdout: `sketch:fast: 3 changed paths (${sketch} sketch, 2 node, 1 docs) since 3cd24ab0\nselected ${tests} tests (0 solo), about 0s at width 16\n`,
+  });
+  assert.equal(playsNothing(looked(0, 0)), true);
+  assert.equal(playsNothing({ status: 2, stdout: "" }), true);
+  for (const mayPlay of [
+    looked(1, 0),
+    looked(0, 10),
+    looked(0, 0, 1),
+    { status: null, stdout: null },
+  ])
+    assert.equal(playsNothing(mayPlay), false);
+  const runner = readFileSync(new URL("./sketch-fast.mjs", import.meta.url), "utf8");
+  assert.ok(
+    runner.includes("changed paths (${changed.godot.length} sketch, "),
+    "the runner says it so",
+  );
+  assert.ok(runner.includes("selected ${lanePlan.parallel.length + lanePlan.solo.length} tests ("));
 });
