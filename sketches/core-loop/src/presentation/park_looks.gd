@@ -13,7 +13,8 @@ enum { MOVE, ASK, MADE, SHOWN, REST }
 
 var shows := false
 var moves := false
-# A look that took no longer than this found a driver that knows the park already: then no other look is needed. 0: all.
+# A look that took no longer than this found a driver that knows the park already: then no other look is needed.
+# 0, as long as nobody calls at_known_park: all of them.
 var _quick_ms := 0
 var _began := 0
 var _step := ASK
