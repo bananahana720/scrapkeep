@@ -872,10 +872,6 @@ static func dig_skylight_collar(top_r: float) -> ArrayMesh:
 	)
 
 
-static func dig_skylight_collar_material() -> ShaderMaterial:
-	return craft_shader_material("dig_skylight_collar", "oil_slicked_iron", Palette.CHARCOAL.lightened(0.08), Palette.VERDIGRIS.darkened(0.28), 0.68, 0.44, Palette.ANCIENT, 0.0)
-
-
 static func swarm_pool_disc(radius: float, thickness: float) -> ArrayMesh:
 	var key := "swarm_pool_disc:%.2f:%.2f" % [radius, thickness]
 	return _cached(key, func(surfaces: Dictionary, order: Array[String]):
@@ -1042,18 +1038,3 @@ static func ramp_flipper_plate(size: Vector3) -> ArrayMesh:
 			var sz := float(sz_v)
 			_bevel_box(st, Vector3(0.0, -size.y * 0.22, size.z * sz), Vector3(size.x * 0.86, size.y * 0.56, 0.22), 0.026, 0.6, Transform3D.IDENTITY, _vc(0.16, 0.52), _vc(0.88, 0.16), _vc(0.14, 0.84))
 	)
-
-
-static func waking_enamel_material(base_mat: StandardMaterial3D, is_brass_override := false) -> StandardMaterial3D:
-	var updated := base_mat.duplicate() as StandardMaterial3D if base_mat != null else StandardMaterial3D.new()
-	if is_brass_override:
-		updated.albedo_color = Palette.VERDIGRIS
-		updated.metallic = 0.18
-		updated.roughness = 0.58
-	else:
-		updated.roughness = 0.48
-		updated.metallic = maxf(updated.metallic, 0.14)
-	Palette.surface_grain(updated)
-	if updated.next_pass == null:
-		updated.next_pass = BakeLook.edge_lift()
-	return updated
