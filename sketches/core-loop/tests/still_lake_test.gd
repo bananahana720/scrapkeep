@@ -267,11 +267,11 @@ func _edge() -> void:
 	var ball := Ball.new()
 	ball.shown = Vector3(0, level + 0.9, 165)
 	var lake := _lake(ball)
-	# A worker draws the line in real time, so no number of frames is enough on a fast computer. The wait is for its task.
-	lake._process(0.01)
-	while lake._shore_task >= 0:
-		await process_frame
+	# A worker draws the line in real time, so no number of frames is enough on a fast computer: a line that
+	# never comes runs into the time limit of the test.
+	while not lake.has_node("Edge"):
 		lake._process(0.01)
+		await process_frame
 	t.check("the shore has its strip", lake.has_node("Edge"))
 	if lake.has_node("Edge"):
 		var points: PackedVector3Array = lake.get_node("Edge").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -408,10 +408,9 @@ func _cave() -> void:
 	eye.current = true
 	lake.mirror_cave(cave)
 	await process_frame
-	lake._process(0.01)
-	while not lake._cave_parts.is_empty():
-		await process_frame
+	while not lake.has_node("Mirror/Roof/Cave"):
 		lake._process(0.01)
+		await process_frame
 	var twins := lake.get_node("Mirror/Roof").get_children().filter(func(rock: Node) -> bool: return rock.name != "Banks")
 	t.check("a shaft of light stands in the mirror", lake.get_node("Mirror/Still").has(cave.get_node("SkylightShaft_3").get_instance_id()))
 	t.check("the cave stands in it as one plain piece that no other eye sees", twins.size() == 1 and twins[0].get_world_3d() != lake.get_world_3d())
