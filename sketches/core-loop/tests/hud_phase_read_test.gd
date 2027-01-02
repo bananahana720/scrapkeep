@@ -105,7 +105,7 @@ func _physics_process(_delta: float) -> bool:
 
 func _run() -> void:
 	await _arena_checks()
-	await _pause_checks()
+	_pause_checks()
 	await _late_phase_rows()
 	_game.free()
 	quit(_t.verdict())

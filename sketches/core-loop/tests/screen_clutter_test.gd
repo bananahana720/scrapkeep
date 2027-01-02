@@ -89,10 +89,11 @@ func _says_the_loss(page: String) -> void:
 
 # Only the way out shows a picture of its key.
 func _only_resume_shows_a_key() -> void:
-	var menu: Node = _game.get_node("PauseMenu")
+	var menu := _game.get_node("PauseMenu")
+	var rows: Array = menu.get("ROWS")
 	var seen := 0
 	var badged := PackedStringArray()
-	for spec: Dictionary in menu.ROWS:
+	for spec: Dictionary in rows:
 		var id := String(spec["id"])
 		var row: Control = menu.row(id)
 		if id == "resume" or not row.is_visible_in_tree():
@@ -108,7 +109,8 @@ func _open_pause() -> void:
 	_game.flow.new_run()
 	await _frames(10)
 	var workshop: Node = _game.get_node("Workshop")
-	while workshop.pick.is_open():
+	var pick: Node = workshop.get("pick")
+	while pick.is_open():
 		workshop.choose(0)
 		await _frames(20)
 	workshop.close_all()
