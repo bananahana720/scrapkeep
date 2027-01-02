@@ -42,6 +42,10 @@ var asked := false
 var spent := false
 var _left := 0.0
 var _shots_call := false
+# So many times as long the clock waits for the shots now.
+var _stretch := 1.0
+# Lies a shot of the park near enough to go for it? The park table says so every step.
+var shot_in_reach := true
 var _alone := 0.0
 var _quiet := false
 var _shut := false
@@ -55,15 +59,16 @@ func _init(seed_value: int) -> void:
 	_enter(Phase.BUILD)
 
 
-## Could a horde be called now?
+## Could a horde be called now? A rest can be cut short too, by a ball that is not badly hurt: nobody has to wait it out.
 func is_open() -> bool:
-	return phase == Phase.BUILD and not asked and not _shut and heat < PEAK
+	return not asked and not _shut and (phase == Phase.BUILD and heat < PEAK or phase == Phase.REST and heat <= CALM)
 
 
 ## The park plays as a table: told once, as its shots stand.
 func shots_call() -> void:
 	if not _shots_call and phase == Phase.BUILD:
-		_left *= _shots_wait()
+		_stretch = _shots_wait()
+		_left *= _stretch
 	_shots_call = true
 
 
@@ -75,6 +80,8 @@ func _shots_wait() -> float:
 func bring_forward() -> bool:
 	if not is_open():
 		return false
+	if phase == Phase.REST:
+		_enter(Phase.BUILD)
 	asked = true
 	_left = 0.0
 	return true
@@ -101,6 +108,9 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false, near :
 	_alone = 0.0 if engaged or near else _alone + delta
 	match phase:
 		Phase.BUILD:
+			# No shot can be reached to call it with: then the clock waits no longer than in a park without any.
+			if not shot_in_reach and not asked:
+				_left -= delta * (_stretch - 1.0)
 			# One that was called comes, however hard the ball was hit since.
 			if heat >= PEAK and not asked:
 				_enter(Phase.FADE)
@@ -163,6 +173,7 @@ func left_over(groups: int, none_stood: bool) -> void:
 		hordes -= 1
 		phase = Phase.BUILD
 		_left = WAIT_S
+		_stretch = 1.0
 
 
 func _enter(next: Phase) -> void:
@@ -170,7 +181,8 @@ func _enter(next: Phase) -> void:
 	match next:
 		Phase.BUILD:
 			var wait := BUILD_S if hordes > 0 else FIRST_S
-			_left = _rng.randf_range(wait.x, wait.y) * (_shots_wait() if _shots_call else 1.0)
+			_stretch = _shots_wait() if _shots_call else 1.0
+			_left = _rng.randf_range(wait.x, wait.y) * _stretch
 			_rest_s = 0.0
 			asked = false
 		Phase.SIGN:
@@ -185,6 +197,7 @@ func _enter(next: Phase) -> void:
 		Phase.FADE:
 			_left = FADE_MOST_S
 		Phase.REST:
+			asked = false
 			_left = lerpf(REST_S.x, REST_S.y, clampf(heat / CALM, 0.0, 1.0)) if heat < CALM else REST_S.y
 			_rolled = 0.0
 			_rest_s = 0.0

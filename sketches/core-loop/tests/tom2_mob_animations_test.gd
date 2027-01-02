@@ -214,6 +214,8 @@ func _check_crew_machine(enemy, kind: String, dt: float) -> void:
 	var machine = enemy.machine
 	_t.check("%s plays itself" % kind, enemy.seated_clips() == machine and machine.enemy == enemy)
 	enemy.set_physics_process(false)
+	# One far back in a crowd is drawn every other step, and here all steps fall into one.
+	enemy.crowded = false
 	var rest := _bones_of(machine)
 	var tool_at := {}
 	for part in machine.parts():
@@ -399,6 +401,7 @@ func _check_articulated_parts() -> void:
 	kite.free()
 	MachineBody.enabled = true
 
+	MachineBody.enabled = false
 	var ballast = _spawn("ballast_heavy", -42.0)
 	ballast.set_physics_process(false)
 	var body_rest: float = ballast._body_rest_y
@@ -414,7 +417,6 @@ func _check_articulated_parts() -> void:
 		hoisted > 0.25 and slammed < -0.05, "hoist %.3f, slam %.3f" % [hoisted, slammed])
 	ballast.free()
 
-	MachineBody.enabled = false
 	var anchor = _spawn("anchor_crew", -36.0)
 	anchor.set_physics_process(false)
 	anchor.phase = anchor.Phase.WARN
@@ -450,6 +452,7 @@ func _check_articulated_parts() -> void:
 	_t.check("burrower marker swells and churns in WARN", marker_swell > 1.1, "scale.y %.2f" % marker_swell)
 	burrow.free()
 
+	MachineBody.enabled = false
 	var net = _spawn("gap_net", -12.0)
 	net.set_physics_process(false)
 	net.phase = net.Phase.WARN
@@ -458,6 +461,7 @@ func _check_articulated_parts() -> void:
 	var batten_lift: float = net._batten.position.y - net._batten_rest.y if net._batten != null else 0.0
 	_t.check("gap_net lifts batten under charge in WARN", batten_lift > 0.08, "lift %.3f m" % batten_lift)
 	net.free()
+	MachineBody.enabled = true
 
 
 func _check_planted_traps() -> void:
@@ -468,6 +472,7 @@ func _check_planted_traps() -> void:
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 0.0
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	MachineBody.enabled = false
 	var still = _spawn("gap_net", -70.0)
 	await _frames(2)
 	var driver = still._clips
@@ -484,6 +489,7 @@ func _check_planted_traps() -> void:
 	var planted_drift: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D(Basis(Vector3.UP, 0.2), Vector3(0.0, 0.08, 0.0))]
 	_t.check("planted reduced_motion drift trap fails stillness check", not _is_reduced_still(planted_drift))
 	still.free()
+	MachineBody.enabled = true
 	EnemyMotion.motion_scale = 1.0
 	EnemyClips.reset_for_tests()
 	EnemyMotion.headless_idle = false

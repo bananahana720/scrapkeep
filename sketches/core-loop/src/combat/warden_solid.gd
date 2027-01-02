@@ -56,6 +56,9 @@ const SIDES := 16
 # In the Pit he waits under the deck and his neck comes up through its lid. A solid one would ram a ball that crosses it.
 const ROWS := {"under_island": HAND, "spires": HAND, "headframe": HIVE, "sinkhole": HIVE + [NECK], "yard": SHELLS}
 
+# A bone of the picture drawn smaller than this, as a squared share of its size, is gone.
+const GONE := 0.0001
+
 var _body: CharacterBody3D
 var _skeleton: Skeleton3D
 var _parts: Array[Dictionary] = []
@@ -87,7 +90,7 @@ func _add(skeleton: Skeleton3D, row: Array) -> void:
 		turn = Basis(Vector3.RIGHT, PI * 0.5)
 	var shape := _shape(size, row[4] if row.size() > 4 else INF)
 	_parts.append({"skeleton": skeleton, "bone": skeleton.find_bone(row[0]), "at": Transform3D(turn, row[1]), "shape": shape,
-		"size": size, "flat": row[4] if row.size() > 4 else INF, "swells": size is float or row.size() > 4, "swell": 1.0, "rings": size if size is Array else [],
+		"size": size, "flat": row[4] if row.size() > 4 else INF, "swells": size is float or row.size() > 4, "swell": 1.0, "gone": false, "rings": size if size is Array else [],
 		"owner": Footprint.mount(_body, Vector3.ZERO, shape)})
 
 
@@ -105,6 +108,13 @@ func follow() -> void:
 	for part in _parts:
 		var skeleton: Skeleton3D = part.skeleton
 		var pose: Transform3D = (to_body if skeleton == _skeleton else flock_to_body) * skeleton.get_bone_global_pose(part.bone)
+		# What is torn off him is no body to run into. The small drones have a rule of their own below.
+		if skeleton == _skeleton:
+			part.gone = pose.basis.x.length_squared() < GONE
+			if part.gone != _body.is_shape_owner_disabled(part.owner):
+				_body.shape_owner_set_disabled(part.owner, part.gone)
+			if part.gone:
+				continue
 		if part.swells:
 			_swell(part, absf(pose.basis.get_scale().x))
 		pose = Transform3D(pose.basis.orthonormalized(), pose.origin) * (part.at as Transform3D)
@@ -155,7 +165,7 @@ func place_of(bone: String) -> Transform3D:
 func nearest(point: Vector3) -> Vector3:
 	var best := Vector3.INF
 	for part in _parts:
-		if part.skeleton != _skeleton:
+		if part.gone or part.skeleton != _skeleton:
 			continue
 		var place: Transform3D = _body.global_transform * _body.shape_owner_get_transform(part.owner)
 		var local := place.affine_inverse() * point

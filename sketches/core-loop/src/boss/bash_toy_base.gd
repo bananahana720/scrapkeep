@@ -558,7 +558,7 @@ func _step_lane(delta: float) -> void:
 	if _lane == null:
 		return
 	_lane.step(delta, _ball_now)
-	if _lane.crosses(_ball_now, _core_local()) and state == State.CORE_EXPOSED:
+	if _lane.crosses(_ball_now, _core_local(), global_transform) and state == State.CORE_EXPOSED:
 		queue_hit(_core_part_id, "ram", _ball_vel.length() * 4.0)
 
 

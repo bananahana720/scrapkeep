@@ -5,6 +5,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const RunState := preload("res://src/core/run_state.gd")
 # A machine heavier than a fresh ball, so the ram rebounds.
 const HEAVY_KIND := "plated_brute"
 
@@ -87,6 +88,7 @@ func _rules() -> void:
 		"held %.1f s then blew at force %s" % [Redline.COOK_OFF_S + 0.1, str(cooked)])
 	for hz: int in [60, 90, 120]:
 		_earned_heat(hz)
+		_skim_hold(hz)
 
 
 # Rolling alone never blows the shell up, slowing down always ends the fuse, and neither takes the smash's reward away.
@@ -118,6 +120,66 @@ func _earned_heat(hz: int) -> void:
 		r.tick(step, SpeedTier.CRUISE)
 	_check("the reward lasts no longer than the fuse at %d Hz" % hz, r.spend("slam", Vector3.ZERO, 20.0) == 0.0 and r.cook_offs == 0,
 		"value %.1f" % r.value)
+
+
+# A near miss keeps a slow ball's shell from cooling for a while, so that the next one can build on it.
+func _skim_hold(hz: int) -> void:
+	var r := Redline.new()
+	r.set_mode(Redline.ON)
+	_near_miss(r)
+	_cruise(r, Redline.SKIM_HOLD_S - 0.1, hz)
+	var held := r.value
+	_cruise(r, 0.2, hz)
+	_check("a skim holds the heat, then it cools at %d Hz" % hz,
+		is_equal_approx(held, Redline.FILL_SKIM) and r.value < held and r.value > held - Redline.DRAIN_PER_S * 0.2,
+		"%.1f just inside the hold, %.1f just after it" % [held, r.value])
+	r.clear()
+	_near_miss(r)
+	_cruise(r, Redline.SKIM_HOLD_S * 0.75, hz)
+	_near_miss(r)
+	_cruise(r, Redline.SKIM_HOLD_S - 0.1, hz)
+	_check("a second skim starts the time again at %d Hz" % hz, is_equal_approx(r.value, 2.0 * Redline.FILL_SKIM),
+		"%.1f" % r.value)
+	r.quench(1.0 / hz)
+	_check("water cools during the hold at %d Hz" % hz, r.value < 2.0 * Redline.FILL_SKIM, "%.1f" % r.value)
+	var wet := r.value
+	r.tick(1.0 / hz, SpeedTier.CRUISE)
+	_check("and ends it at %d Hz" % hz, r.value < wet, "%.1f, was %.1f" % [r.value, wet])
+	_heat(r, Redline.MAX - Redline.FILL_SKIM - r.value)
+	_near_miss(r)
+	var full := r.redline()
+	_cruise(r, 1.0, hz)
+	_check("a full shell cools at once at %d Hz" % hz, full and is_equal_approx(r.value, Redline.MAX - Redline.DRAIN_PER_S),
+		"%.1f a second after the near miss that filled it" % r.value)
+	_near_miss(r)
+	var _blast := r.spend("slam", Vector3.ZERO, 20.0)
+	_heat(r, Redline.FILL_SKIM)
+	r.tick(1.0 / hz, SpeedTier.CRUISE)
+	_check("a blast ends the hold at %d Hz" % hz, _blast > 0.0 and r.value < Redline.FILL_SKIM, "%.1f" % r.value)
+	_near_miss(r)
+	r.clear()
+	_heat(r, Redline.FILL_SKIM)
+	r.tick(1.0 / hz, SpeedTier.CRUISE)
+	_check("clearing ends the hold at %d Hz" % hz, r.value < Redline.FILL_SKIM, "%.1f" % r.value)
+
+
+func _near_miss(r: Redline) -> void:
+	var _filled := r.skim(SpeedTier.CRUISE)
+
+
+func _heat(r: Redline, amount: float) -> void:
+	var _filled := r.add_heat(amount)
+
+
+func _cruise(r: Redline, seconds: float, hz: int) -> void:
+	for i in roundi(seconds * hz):
+		r.tick(1.0 / hz, SpeedTier.CRUISE)
+
+
+# What a blow of `amount` costs in this run: as hard as the run's hurt dial, capped as run_state.gd caps a grown one.
+func _lands(amount: float) -> float:
+	var grown: float = amount * ChallengeDials.blow_size()
+	return maxf(amount, minf(grown, _game.ctx.run.max_hp * RunState.GROWN_BLOW_SHARE))
 
 
 func _sim(seconds: float) -> void:
@@ -218,7 +280,7 @@ func _run() -> void:
 		red.value = heat
 		_game.ctx.run.damage(10.0, "test")
 	var costs: Array = _hits.map(func(h: Array): return float(h[0]))
-	_check("a hit costs the same at any heat", costs.size() == 4 and costs.all(func(c: float): return is_equal_approx(c, 10.0 * ChallengeDials.blow_size())),
+	_check("a hit costs the same at any heat", costs.size() == 4 and costs.all(func(c: float): return is_equal_approx(c, _lands(10.0))),
 		"10 damage at heat 0, 49, 70 and 100 cost %s" % str(costs))
 
 	# The redline buzz runs for COOK_OFF_S, and stops when redline ends without a blast (a stage
@@ -257,7 +319,7 @@ func _run() -> void:
 	red.tick(Redline.COOK_OFF_S + 0.1, SpeedTier.FAST, centre, 0.0)
 	var cook: Array = _hits.filter(func(h: Array): return h[1] == Redline.COOK_OFF_SOURCE)
 	_check("a cook-off takes its share of the hull", cook.size() == 1
-			and is_equal_approx(float(cook[0][0]), _game.ctx.run.max_hp * Redline.COOK_OFF_SELF_HULL * ChallengeDials.blow_size()),
+			and is_equal_approx(float(cook[0][0]), _lands(_game.ctx.run.max_hp * Redline.COOK_OFF_SELF_HULL)),
 		"cook-off hits %s, max hull %.1f" % [str(cook), _game.ctx.run.max_hp])
 	_check("a cook-off without force still blasts", near.hp < near_before, "near lost %.1f" % (near_before - near.hp))
 

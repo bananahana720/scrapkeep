@@ -292,12 +292,14 @@ static func _ring_material() -> StandardMaterial3D:
 static func _tether_paint() -> StandardMaterial3D:
 	var paint := EnemyModelKit.dress_painted(Palette.solid(Palette.CABLE, 0.0, false), 1.0, false)
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	BodyPixels.mark(paint)
 	return paint
 
 
 static func _bead_paint() -> StandardMaterial3D:
 	var paint := EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 1.8, false), 0.8, true)
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	BodyPixels.mark(paint)
 	return paint
 
 

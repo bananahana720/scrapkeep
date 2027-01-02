@@ -7,6 +7,7 @@ const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const Spring := preload("res://src/core/spring.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const ContactHold := preload("res://src/core/contact_hold.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -14,7 +15,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew", "gap_net", "ballast_heavy"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -50,6 +51,8 @@ const MOVES := Vector2(0.01, 0.02)
 const IN_ONE := ["prop_crew"]
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
+# These lie there for as long as their fight says so.
+const SLUMPS := ["ballast_heavy"]
 const NOTICE_HOLD := 0.7
 # A wind-up goes up a ratchet: each tooth is a quick pull and a short stop.
 const TEETH := 5.0
@@ -66,8 +69,8 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # A dent: how wide in radii of the machine, how deep in shares of its width, how much wider after a second blow, and how
 # crooked the head sits after it. `sheet`: the least size of a part that takes one, in shares of the biggest.
-# What is thrown, and the collar in the sand that a digger comes out of.
-const NO_SHEET := [LOAD, "BurrowMarker"]
+# What is thrown, the collar in the sand that a digger comes out of, and arms of timber.
+const NO_SHEET := [LOAD, "BurrowMarker", "Part_ArmL", "Part_ArmR"]
 # These stand on a flat deck, and the wheels stand out from its corners: up to this height the metal keeps its shape.
 const DECK := {"foreman": 0.6}
 # Where no big sheet comes off by itself, the body itself gives way.
@@ -83,6 +86,8 @@ const WAITS := {
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
 	"tail_loader": {"puffs": true, "parts": {"ClawL": [Vector3.RIGHT, 7.0, 2.6], "ClawR": [Vector3.RIGHT, -7.0, 2.6], "Spout": [Vector3.UP, 5.0, 3.9]}},
 	"anchor_crew": {"puffs": true, "parts": {"AnchorMast": [Vector3(0.9285, 0.0, -0.3714), 1.5, 5.6]}},
+	"ballast_heavy": {"puffs": true, "parts": {"BallastGate": [Vector3.UP, 2.4, 3.4]}},
+	"gap_net": {"puffs": true, "parts": {"NetArmL": [Vector3.UP, 3.0, 4.6], "NetArmR": [Vector3.UP, -3.0, 4.6]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
 	"drill_crew": {"puffs": true, "parts": {"DrillBit": [Vector3.UP, 2.5, 4.8]}},
 	"prop_crew": {"puffs": true, "parts": {"PropCanopy": [Vector3.BACK, 2.0, 5.6]}},
@@ -91,7 +96,9 @@ const WAITS := {
 # on until it lands. So they wind up by the warning alone, and hold the blow for as long as it flies.
 const OUTLASTS_WARNING := ["line_cutter", "kite_drone"]
 # This turns ever faster while it winds up, up to so many radians per second.
-const SPINS_UP := {"line_cutter": "CutterDisc"}
+const SPINS_UP := {"line_cutter": "CutterDisc", "gap_net": "NetFlywheel"}
+# This one runs on at full speed through the blow, then down to a stop in so many seconds.
+const RUNS_ON := {"gap_net": 1.6}
 const SPIN_TOP := 26.0
 # What hangs on the wind: its wings beat a little and its tail runs in a wave, but not in a blow.
 const SAILS := {"kite_drone": {"wing": "KiteWing", "tail": "KiteTail"}}
@@ -179,6 +186,8 @@ const OUTLINE_WAYS := 32
 const OUTLINE_GRID := 0.08
 const UPRIGHT := 0.99999
 const BOWLED_OVER := 0.94
+# So little its own walk rocks it. Then the slope it stands on is ground enough, and nobody searches for more.
+const WALKS := 0.994
 # So far down it looks for the ground while it is tipped over.
 const GROUND_SEEK_M := 12.0
 # It feels the ground at four spots this far out, from this far over its middle. One ray would take the side of a stone
@@ -246,6 +255,10 @@ var _wheels := PackedFloat32Array()
 var _slides: Dictionary[int, Vector3] = {}
 var _strike_age := -1.0
 var _notice_left := 0.0
+# Time that has passed since it was last drawn anew.
+var _owed := 0.0
+# How many steps its last pose could have lasted.
+var _lasts := 1
 var _was_working := false
 var _answer := ""
 # The pose the wind-up starts climbing from.
@@ -271,6 +284,8 @@ var _lean := Vector2.ZERO
 # How far it lies over in a turn, told by one that flies.
 var bank := 0.0
 var _spin := 0.0
+# How fast that runs, 0 to 1, for one that runs on after the blow.
+var _run := 0.0
 # How far what hangs from it has gone round, how fast that swings, and how it lags fore and aft.
 var _whirl := 0.0
 var _whirl_speed := 0.0
@@ -701,6 +716,7 @@ func settle() -> void:
 	_lean = Vector2.ZERO
 	bank = 0.0
 	_spin = 0.0
+	_run = 0.0
 	_whirl = 0.0
 	_whirl_speed = 0.0
 	_lag = 0.0
@@ -936,6 +952,11 @@ func _drawn_as(pose_name: String) -> Array:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(enemy):
 		return
+	_owed += delta
+	if _may_wait():
+		return
+	delta = _owed
+	_owed = 0.0
 	_clock += delta
 	_tick = delta
 	_stand_on_ground(delta)
@@ -964,7 +985,12 @@ func _physics_process(delta: float) -> void:
 	_keep_time(delta)
 	_aim()
 	if SPINS_UP.has(kind):
-		_spin = fposmod(_spin + SPIN_TOP * _warned() * delta * EnemyMotion.motion_scale, TAU) if _pose == "windup" else 0.0
+		if RUNS_ON.has(kind):
+			var wanted := _warned() if _pose == "windup" else (1.0 if _pose == "strike" else 0.0)
+			_run = maxf(wanted, _run - delta / float(RUNS_ON[kind]))
+			_spin = fposmod(_spin + SPIN_TOP * _run * delta * EnemyMotion.motion_scale, TAU)
+		else:
+			_spin = fposmod(_spin + SPIN_TOP * _warned() * delta * EnemyMotion.motion_scale, TAU) if _pose == "windup" else 0.0
 	if WHIRLS.has(kind):
 		_swing(delta)
 	_wait(delta)
@@ -981,6 +1007,18 @@ func _physics_process(delta: float) -> void:
 	_write()
 	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift(delta)
 	_hold_still(delta)
+
+
+# In a crowd one that only stands or drives, some way from the ball, is drawn anew every other step or so. The first
+# step back on its feet is always drawn: there it meets the ground.
+func _may_wait() -> bool:
+	var before := _lasts
+	_lasts = 1
+	if _pose != REST or _answer != "" or _held_age >= 0.0 or _strain > 0.0 or _lift > 0.0:
+		return false
+	_lasts = enemy.call(&"pose_ticks")
+	var every := mini(_lasts, before)
+	return every > 1 and (get_parent() as Node3D).basis.y.y > WALKS and (Engine.get_physics_frames() + number) % every != 0
 
 
 # What hangs from it goes round with the warning. While its chain is out it points along the mast. Otherwise it falls
@@ -1227,7 +1265,7 @@ func _choose(delta: float) -> String:
 			return "strike"
 		if _pose == "strike":
 			_strike_age = STRIKE_HOLD
-		if _strike_age < STRIKE_HOLD + SPENT_HOLD:
+		if _strike_age < STRIKE_HOLD + SPENT_HOLD or (kind in SLUMPS and enemy.call(&"strike_held")):
 			return "spent"
 		_strike_age = -1.0
 	if _answer != "":
@@ -1518,9 +1556,10 @@ func _rock_lift(delta: float) -> float:
 	# What it holds under the ground while it stands upright, a shovel that digs, is no reason to lift it. Bowled over it
 	# holds nothing there.
 	var digs := smoothstep(BOWLED_OVER, UPRIGHT, pivot.basis.y.y)
-	var stands: bool = enemy.is_on_floor()
+	# A machine in the crowd's ranks stands without having swept the floor.
+	var stands: bool = enemy.call(&"on_its_feet")
 	var goal := stands_on
-	if not (upright and stands):
+	if not (stands and pivot.basis.y.y > WALKS):
 		goal = _ground_below(stands_on if stands else Vector3(_rolls_on.x, -GROUND_SEEK_M / enemy.scale.y, _rolls_on.z))
 		if stands:
 			goal = goal.lerp(stands_on, digs)
@@ -1805,8 +1844,13 @@ func _show_dent(on: MeshInstance3D, into: Transform3D) -> void:
 	on.set_instance_shader_parameter("inst_dent_way", Vector4(way.x, way.y, way.z, _dent.folds))
 
 
+func contact_held_s() -> float:
+	return _hold
+
+
 # Only what is drawn waits where it was struck. The body is already on its way, and a wind-up is never held.
 func hold_contact(seconds: float) -> void:
+	seconds = ContactHold.picture(seconds)
 	if seconds <= 0.0 or _pose in ["windup", "strike"] or EnemyMotion.motion_scale <= 0.0:
 		return
 	_hold = seconds

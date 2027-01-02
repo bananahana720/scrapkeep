@@ -63,8 +63,8 @@ func _samples() -> Dictionary:
 		"_tallies": {"kills": 23, "deaths": 0, "stages_cleared": 1}, "_seen_wardens": {"1/1": true}, "stage_time": 77.5, "retries": 1,
 		"death_save_spent": true, "_wear_accum": 0.25, "run_seed": 9001, "world": 1, "cogs": 1756, "earned_cogs": 1900, "spent_cogs": 144,
 		"companion": {"chassis": Companion.CHASSIS, "owned": [piece], "sockets": [piece], "escape_ready": true, "escape_spent": false},
-		"start_pick": {"options": StartPicks.draw("rivet", 9001, 0), "rerolls_left": 1, "taken": ""}, "run_tier": 1, "event_core_grants": 2, "carried_core": 1, "brew": 2, "brew_stage": 1, "core_seat": "roof",
-		"arrived_core": 1, "pick_opened": true, "_tier_closed": true, "settled": ["a_mark"], "retries_spent": {1: 1}, "extra": {"freed": ["rivet"]},
+		"start_pick": {"options": StartPicks.draw("rivet", 9001, 0), "rerolls_left": 1, "taken": ""}, "run_tier": 1, "event_core_grants": 2, "brew": 2, "brew_stage": 1,
+		"pick_opened": true, "_tier_closed": true, "settled": ["a_mark"], "retries_spent": {1: 1}, "extra": {"freed": ["rivet"]},
 		"tree_picks": ["a1"], "craft_turns": ["a_turn"], "tree_allowed": 2, "tree_late_skipped": true, "sails_out": true,
 		"hunts_met": {"a_pair": true}, "hunts_hit": ["a_pair"], "_heft_class": 2, "class_rewarded": 2,
 	}
