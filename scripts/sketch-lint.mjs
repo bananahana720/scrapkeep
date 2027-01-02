@@ -1445,10 +1445,8 @@ export function lintL13(file, rel, text) {
 
 const CROWD_BASE = "src/combat/enemy.gd";
 const STEP_READ = String.raw`(?:[\w.]+\.)?get_physics_process_delta_time\(\)`;
-// Called by the engine once in every physics step, so one step is the right span there.
 const ENGINE_STEPS = new Set(["_notification", "_physics_process"]);
 
-// The scripts of src/combat that are a machine: their chain of `extends` reaches enemy.gd.
 function crowdScripts(files) {
   const byRel = new Map(files.map((file) => [file.rel, file]));
   const reaches = (rel, seen) => {
@@ -1472,7 +1470,6 @@ function functionBodies(text) {
   return bodies;
 }
 
-// _pose* only moves meshes, and so does a helper that nothing else in its file calls.
 function drawingFunctions(bodies) {
   const drawing = new Set([...bodies.keys()].filter((name) => name.startsWith("_pose")));
   const callers = (name) => {
@@ -1498,7 +1495,7 @@ function drawingFunctions(bodies) {
 function countsByStep(code, locals) {
   if (!/[+-]/.test(code)) return false;
   const span = `(?:${[STEP_READ, ...[...locals].map((name) => String.raw`(?<![\w.])${name}\b`)].join("|")})`;
-  // Divided by the step, a push becomes the force of one step.
+  // quirk: Divided by the step, a push becomes the force of one step.
   const line = code.replace(
     new RegExp(String.raw`/\s*(?:maxf\(\s*)?${span}(?:\s*,[^()]*\))?`, "g"),
     "/ 1",
@@ -1514,8 +1511,8 @@ function countsByStep(code, locals) {
   ).test(set[2]);
 }
 
-// A machine in a crowd decides only every few steps, and its code gets the whole span as `delta`. A clock counted by
-// get_physics_process_delta_time() on that path takes the whole span for one step, and runs that much too slowly.
+// quirk: A machine in a crowd decides only every few steps and gets the whole span as `delta`. A clock counted by
+// quirk: get_physics_process_delta_time() on that path takes the whole span for one step, and runs that much too slowly.
 export function lintL82(files) {
   const local = new RegExp(
     String.raw`^\s*(?:var\s+)?(\w+)\s*(?::\s*float\s*)?:?=\s*(?:(?:maxf|minf)\(\s*)?${STEP_READ}(?:\s*,.*\))?\s*$`,
