@@ -1,3 +1,4 @@
+@warning_ignore_start("return_value_discarded")
 extends SceneTree
 # guards: src/world/events/natural.gd _planned prewarm _forget_gone_parks
 # The plan of a park's ground events goes with its park.
@@ -55,6 +56,7 @@ func _run() -> void:
 	_w.add_child(camera)
 	camera.current = true
 	_w.terrain = Terrain.new(Table)
+	@warning_ignore("missing_await")
 	_w.terrain.build(_w)
 	await _enter(1)
 	_w.terrain.prepare(2)
@@ -78,7 +80,8 @@ func _run() -> void:
 
 
 func _plan_of(key: int) -> Dictionary:
-	return _plans.get(key, {}).get("plan", {})
+	var entry: Dictionary = _plans.get(key, {})
+	return entry.get("plan", {})
 
 
 func _enter(stage: int) -> void:
