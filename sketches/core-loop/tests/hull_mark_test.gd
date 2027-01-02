@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
@@ -68,7 +69,7 @@ func _full(run) -> void:
 
 func _run_checks() -> void:
 	var run = _game.run
-	var tuning = _game.tuning
+	var tuning: Tuning = _game.tuning
 	_full(run)
 	var unmarked: float = run.max_hp
 
