@@ -123,6 +123,18 @@ test("old work goes in as it is, also when a new commit touches its file", () =>
     assert.equal(check(base, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
     commit("2026-01-05T00:00:00Z", gd("a", lines(91)));
     assert.equal(check(base, { cwd, since: "2026-01-03T00:00:00Z" })[0].now, 92);
+    const late = "2026-01-06T00:00:00Z";
+    const old = "2026-01-02T00:00:00Z";
+    const spaced = (first, last) =>
+      gd("a", `${lines(first)}\tx -= 1\n${lines(90)}\ty -= 1\n${lines(last)}`);
+    git(late, "checkout", "-q", "--detach", base);
+    const start = commit(old, spaced(1, 1));
+    const one = commit(old, spaced(6, 1));
+    git(late, "checkout", "-q", "--detach", start);
+    commit(old, spaced(1, 8));
+    git(late, "merge", "-q", "--no-edit", one);
+    assert.equal(check(start, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
+    assert.ok(check(start, { cwd, since: "2026-01-01T00:00:00Z" }).length > 0);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

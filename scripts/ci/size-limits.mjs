@@ -161,20 +161,39 @@ export const grown = (before, now) => [
 ];
 
 // quirk: GitHub checks out two commits only, so the history is fetched, but just for a change that has something to answer for.
-function sizesBefore(from, head, { since, files, cwd }) {
-  if (head === "HEAD") rangeCommits(from, { cwd });
+function newCommitsTo(files, range, { since, cwd }) {
   const shown = ["log", "--no-merges", "--no-renames", "--raw", "--no-abbrev", "--format=%ct"];
-  const versions = new Map();
-  let isOld = false;
-  for (const line of gitLines([...shown, `${from}..${head}`, "--", ...files], { cwd })) {
-    if (/^\d+$/.test(line)) isOld = Number(line) * 1000 < Date.parse(since);
-    else if (isOld && !line.includes(" D\t")) {
+  const steps = [];
+  let isNew = false;
+  for (const line of gitLines([...shown, range, "--", ...files], { cwd })) {
+    if (/^\d+$/.test(line)) isNew = Number(line) * 1000 >= Date.parse(since);
+    else if (isNew) {
       const [row, file] = line.split("\t");
-      versions.set(row.split(" ")[3], file);
+      const [, , was, now] = row.split(" ");
+      steps.push({ file, was, now });
     }
   }
-  const texts = [...blobs(cwd, [...versions.keys()])];
-  return measure(new Map(texts.map(([id, text]) => [`${id}/${versions.get(id)}`, text])));
+  return steps;
+}
+
+// quirk: two old branches that each grew a function make it larger still when they are joined, and no new commit did that.
+function grewInNewCommit(found, range, options) {
+  const files = [...new Set(found.map(({ file }) => file))];
+  const steps = newCommitsTo(files, range, options);
+  const ids = steps.flatMap(({ was, now }) => [was, now]).filter((id) => !/^0+$/.test(id));
+  const nameOf = new Map(steps.flatMap(({ file, was, now }) => [was, now].map((id) => [id, file])));
+  const texts = [...blobs(options.cwd, [...new Set(ids)])];
+  const sizes = measure(new Map(texts.map(([id, text]) => [`${id}/${nameOf.get(id)}`, text])));
+  const largest = (id, { file, name, key }) =>
+    Math.max(
+      0,
+      ...sizes
+        .filter((size) => size.file === `${id}/${file}` && size.name === name && size[key])
+        .map((size) => size[key]),
+    );
+  return found.filter((row) =>
+    steps.some(({ file, was, now }) => file === row.file && largest(now, row) > largest(was, row)),
+  );
 }
 
 export function check(base, { cwd = REPO_ROOT, head = "HEAD", since = SINCE } = {}) {
@@ -191,17 +210,8 @@ export function check(base, { cwd = REPO_ROOT, head = "HEAD", since = SINCE } = 
   };
   const found = grown(at(from), at(head));
   if (!found.length) return found;
-  const before = sizesBefore(from, head, {
-    since,
-    files: [...new Set(found.map(({ file }) => file))],
-    cwd,
-  });
-  return found.filter(
-    ({ file, name, key, now }) =>
-      !before.some(
-        (size) => size.file.endsWith(`/${file}`) && size.name === name && size[key] >= now,
-      ),
-  );
+  if (head === "HEAD") rangeCommits(from, { cwd });
+  return grewInNewCommit(found, `${from}..${head}`, { since, cwd });
 }
 
 const UNIT = { lines: "lines of code", paths: "decision paths" };
