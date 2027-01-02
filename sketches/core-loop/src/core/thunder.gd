@@ -14,9 +14,10 @@ const SWUNG := "flail"
 const THROWN := "pin"
 const THROWN_MS := 1000
 
-# Shares of what a heavy hit does with the switch off: camera kick, zoom and shake, and the pad.
+# Shares of what a heavy hit does with the switch off: camera kick, zoom and shake, and the pad. `dull` is the kick of a
+# blow that does nothing. It has its own number, so a harder kick for the blows that count never makes it harder too.
 const STEPS := {
-	"knock": {"kick": 0.79, "zoom": 0.4, "shake": 0.5, "pad": 0.6},
+	"knock": {"kick": 0.79, "dull": 0.55, "zoom": 0.4, "shake": 0.5, "pad": 0.6},
 	"wreck": {"kick": 1.44, "zoom": 1.0, "shake": 1.0, "pad": 1.0},
 }
 # A charge that wrecks one machine after the other hits harder each time, up to `most`. The view leans in with it,
