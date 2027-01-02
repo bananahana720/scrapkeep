@@ -41,12 +41,13 @@ func _run() -> void:
 	await _sentry()
 	await _sentry_sent_home()
 	await _breakaway()
+	await _between_waves()
 	await _skipped_when_engaged()
 	for rack in DAM_ROAD_RACKS:
 		await _mended_before_the_warden(rack)
 	await _off()
 	_t.eq("every part ran to its end", _finished,
-		["rows", "clocks", "stops", "lock", "relay_first", "sentry", "sentry_sent_home", "breakaway", "engaged", "mended ring_line", "mended ring_bend", "off"] as Array[String])
+		["rows", "clocks", "stops", "lock", "relay_first", "sentry", "sentry_sent_home", "breakaway", "between waves", "engaged", "mended ring_line", "mended ring_bend", "off"] as Array[String])
 	quit(_t.verdict())
 
 
@@ -466,6 +467,45 @@ func _breakaway() -> void:
 	paused = false
 	await process_frame
 	_finished.append("breakaway")
+
+
+# The ball rolls straight out from the last kill on, turns as the next wave lands, and comes back as fast.
+func _between_waves() -> void:
+	var game = await _game()
+	var locks = game.flow.gate
+	await _enter_yard(game, locks.lock_row())
+	var c: Vector3 = locks.lock_centre
+	game.player.set_frozen(true)
+	for enemy in locks.crew_alive():
+		game.ctx.spawner.strike(enemy, "ram", 1000000.0)
+	var hz := Engine.physics_ticks_per_second
+	var speed := 24.0
+	var out := 0.0
+	var farthest := 0.0
+	var outside := 0
+	for tick in 20 * hz:
+		if locks.crew_alive().is_empty() and speed > 0.0:
+			out += speed / hz
+		else:
+			# Two seconds to turn round.
+			speed = maxf(speed - 24.0 / hz, -24.0)
+			out += speed / hz
+		farthest = maxf(farthest, out)
+		outside += int(out > StageLocks.LEAVE_M)
+		game.player.reset_to(c + Vector3(out, 5.0, 0.0))
+		await physics_frame
+		if speed < 0.0 and out < 10.0 or not locks.lock_active():
+			break
+	_t.check("a fast ball that turns as the next wave lands keeps the yard", locks.lock_active() and farthest > 70.0 and outside > StageLocks.LEAVE_S * hz,
+		"%s, %.0f m out, %.1f s outside" % [locks.lock_state, farthest, float(outside) / hz])
+	game.player.reset_to(c + Vector3(80.0, 5.0, 0.0))
+	for tick in roundi((StageLocks.LEAVE_S + 0.5) * hz):
+		await physics_frame
+	_t.check("one that stays away from a crew that stands does not", not locks.yard_ahead(), locks.lock_state)
+	game.free()
+	paused = false
+	await process_frame
+	_finished.append("between waves")
 
 
 func _skipped_when_engaged() -> void:

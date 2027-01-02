@@ -57,6 +57,8 @@ var _first_stop := ""
 # A Warden woke before its time: the crew and its job stay until the ball is where it would have woken by itself.
 var _kept := false
 var _clock := CrewClock.new()
+# How far the ball was from the middle of the yard a tick ago.
+var _far := 0.0
 var _tunnels: Array = []
 var _leaving: Array = []
 var _leave_from := Vector3.ZERO
@@ -379,8 +381,19 @@ func _start_crew(ball: Vector3, target: Vector3) -> void:
 	ctx.events.world_fact.emit("arena_wave", lock_centre)
 
 
+# A fast ball rolls far out between two waves, when nothing stands here, and needs its time to turn. So the time away runs
+# only while there is a crew to leave, and stands still while the ball is on its way back.
+func _has_left(delta: float, ball: Vector3) -> bool:
+	var far := ball.distance_to(lock_centre)
+	var back := far < _far
+	_far = far
+	if far > LEAVE_M and (back or _wave_wait >= 0.0):
+		return false
+	return _clock.advance(delta, far > LEAVE_M, LEAVE_S)
+
+
 func _step_crew(delta: float, ball: Vector3) -> void:
-	if _clock.advance(delta, ball.distance_to(lock_centre) > LEAVE_M, LEAVE_S):
+	if _has_left(delta, ball):
 		_retire_crew()
 		ctx.flow.wait_for_start_pick()
 	elif _wave_wait >= 0.0:
