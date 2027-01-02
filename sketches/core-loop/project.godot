@@ -55,6 +55,11 @@ window/stretch/mode="canvas_items"
 
 theme/custom="res://assets/ui/scrapkeep_theme.tres"
 
+[internationalization]
+
+; An export leaves out the word-break data otherwise, and then wraps text only at spaces.
+locale/include_text_server_data=true
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

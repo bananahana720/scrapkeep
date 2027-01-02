@@ -7,7 +7,15 @@ import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { agentPlayFlags, copySave, root, shareShaders, userDir } from "./play-runtime.mjs";
+import {
+  agentPlayFlags,
+  copySave,
+  launch,
+  played,
+  root,
+  shareShaders,
+  userDir,
+} from "./play-runtime.mjs";
 
 test("two sessions share compiled shaders, and a copied save leaves them behind", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "play-runtime-"));
@@ -45,6 +53,23 @@ test("two sessions share compiled shaders, and a copied save leaves them behind"
     assert.throws(() => readFileSync(path.join(userDir(old), "shader_cache", "a.cache")));
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an exported program is started without a project, not even its folder", async () => {
+  const out = mkdtempSync(path.join(os.tmpdir(), "play-runtime-"));
+  try {
+    const program = path.join(out, "program");
+    writeFileSync(program, '#!/bin/sh\necho "$@"\n', { mode: 0o755 });
+    assert.equal(
+      await played(launch(path.join(out, "a"), { program, headless: true, game: ["--x"] })),
+      0,
+    );
+    const said = readFileSync(path.join(out, "a/play.log"), "utf8");
+    assert.match(said, /--headless.* -- --x/);
+    assert.doesNotMatch(said, /--path/);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
   }
 });
 

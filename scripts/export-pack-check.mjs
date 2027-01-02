@@ -128,14 +128,23 @@ export function librariesMissing({ names, text }, beside) {
   });
 }
 
+// quirk: without this file an exported game wraps text only at spaces, not after a hyphen or a dash.
+// quirk: no run from the source shows it. project.godot asks for the file with include_text_server_data.
+const WORD_BREAKS = "icudt_godot.dat";
+export const wordBreaksMissing = (names) => (names.has(WORD_BREAKS) ? [] : [WORD_BREAKS]);
+
 export function probeDifferences(source, pack) {
   const lines = (text) => text.split("\n").filter((line) => line.startsWith("PROBE "));
-  const [want, got] = [lines(source), new Set(lines(pack))];
+  const [want, got] = [lines(source), lines(pack)];
   if (want.length === 0) return ["the probe said nothing on the source"];
-  return want.filter((line) => !got.has(line)).map((line) => `only the source has "${line}"`);
+  const only = (who, own, other) => {
+    const held = new Set(other);
+    return own.filter((line) => !held.has(line)).map((line) => `only the ${who} has "${line}"`);
+  };
+  return [...only("source", want, got), ...only("export", got, want)];
 }
 
-function godot(out, name, args, options = {}) {
+export function godot(out, name, args, options = {}) {
   const state = path.join(out, `state-${name}`);
   claimState(state);
   const env = godotStateEnv(state, { baseEnv: process.env, linkTemplates: name === "export" });
@@ -160,6 +169,7 @@ export function checkPack(pack, { root = REPO_ROOT, out }) {
   const program = !pack.endsWith(".pck");
   const gone = [
     ...missingFromPack({ files, names: opened.names }),
+    ...wordBreaksMissing(opened.names),
     ...emptySigns(opened).map((name) => `what ${name} points to`),
     ...(program ? librariesMissing(opened, readdirSync(path.dirname(pack))) : []).map(
       (name) => `the library of ${name}, beside the program`,
