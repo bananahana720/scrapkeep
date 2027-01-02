@@ -4,7 +4,8 @@ extends SceneTree
 # the same result. The activities' worker hands over a graph whose zone member lists are already
 # filled, and they are the lists a fresh graph builds on its first read; an enemy's owned materials,
 # read through its script's cached variable names, are the ones a full property scan finds, for the
-# base enemy and a subclass. No check here is timed.
+# base enemy and a subclass. Whoever asks for a park's land first gets the one that the worker has read, and does not read
+# the file again. No check here is timed.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -30,6 +31,12 @@ func _initialize() -> void:
 	for z in fresh.zone_count():
 		same = same and graph._members[z] == fresh.zone_nodes(z) and graph.zone_door_nodes(z) == fresh.zone_door_nodes(z)
 	t.check("they are the lists a fresh graph builds on its first read", same, "%d zones" % fresh.zone_count())
+
+	var out := {}
+	var task := WorkerThreadPool.add_task(Activities.prepare_ahead.bind(path, rows, false, out))
+	var _done := WorkerThreadPool.wait_for_task_completion(task)
+	var _first := t.check("the first to ask for the land gets the worker's own", out.graph != null and is_same(Activities.shared_graph(path), out.graph))
+	var _next := t.check("and so does the next", is_same(Activities.shared_graph(path), out.graph))
 
 	for script in [Enemy, Warden]:
 		var enemy = script.new()
