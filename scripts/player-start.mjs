@@ -26,14 +26,13 @@ const SMALL = { width: 64, height: 36 };
 export const difference = (a, b) =>
   a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length;
 
-// An empty window, or one color with a line of text, is no picture of a game.
 export function isEmptyPicture(gray) {
   const mean = gray.reduce((sum, value) => sum + value, 0) / gray.length;
   const spread = gray.reduce((sum, value) => sum + Math.abs(value - mean), 0) / gray.length;
   return spread < 4;
 }
 
-// Each step waits for its sign, takes its picture and then presses its key. A key that came too early is pressed again, as a player would.
+// quirk: a key that comes too early is lost, so it is pressed again, as a player would.
 const AGAIN_TURNS = 10;
 export const STEPS = [
   { name: "title", sign: /^SCRAPKEEP_TITLE_INTERACTIVE /m },
@@ -49,7 +48,6 @@ export const reached = (step, { log, picture, before }) =>
 // quirk: a processor can need several seconds for one picture of a full screen.
 const SLOW_TURNS = 5;
 
-// A screen that fades in is no picture of it yet, and a busy one never stands quite still.
 async function settled(look, wait) {
   let last = look();
   for (let i = 0; i < 8; i++) {

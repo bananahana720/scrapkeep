@@ -10,7 +10,6 @@ const SAID = {
   park: "SCRAPKEEP_FIRST_CONTROL ms=3\n",
 };
 
-// A game that answers Return twice and the driving key once.
 function game({ pictures = {}, deaf = false, says = "", dies = false } = {}) {
   let log = SAID.title + SAID.menu + says;
   let place = 1;
