@@ -14,6 +14,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AugmentKit := preload("res://src/movement/augment_kit.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
+const Stoop := preload("res://src/movement/stoop.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Contact := preload("res://src/movement/contact.gd")
@@ -1063,6 +1064,7 @@ func _physics_process(delta: float) -> void:
 	struck_out = intent.strikes_out()
 	if _resting and (intent.move != Vector2.ZERO or intent.starts_a_move() or intent.special_pressed or intent.ultimate_pressed or intent.active_pressed or intent.winch_held):
 		_end_rest()
+	_read_stoop()
 	_route_slots(delta)
 	abilities.movement_key = _burst_key()
 	_read_mass()
@@ -2170,6 +2172,7 @@ func _try_crush(body: Node3D) -> void:
 			body.knock(radial + Vector3.UP * 0.35, shove)
 		if body.has_method("flash"):
 			body.flash()
+	kit.stoop.touch(body)
 	struck.emit(body, RAM, _landing_force(RAM, speed))
 	_bowl_if_killed(body, planar_velocity(), Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), _landing_mult))
 	if landing:
@@ -2697,6 +2700,7 @@ func _strike_body(enemy: Node3D, kind: String, force: float, approach: float) ->
 	_strike_target = enemy
 	_strike_kind = kind
 	_approach_speed = maxf(0.0, approach)
+	kit.stoop.touch(enemy)
 	struck.emit(enemy, kind, _landing_force(kind, force))
 	_strike_target = outer_target
 	_strike_kind = outer_kind
@@ -2981,6 +2985,52 @@ func _let_pass(enemy: Node3D) -> void:
 	exceptions.hold(enemy)
 	_crushing[enemy.get_instance_id()] = true
 	_crush_left[enemy.get_instance_id()] = CRUSH_PASS
+
+
+# Kest's hang and dive, movement/stoop.gd. Its own button hides the hook while it is that button.
+func _read_stoop() -> void:
+	var stoop: Stoop = kit.stoop
+	var dials: Tuning = tuning
+	stoop.on = dials.f("stoop") > 0.5 and kit.on(Augments.GLIDE) and not _frozen and not in_set_piece()
+	stoop.own_button = roundi(dials.f("stoop_button")) == Stoop.OWN_BUTTON
+	if not stoop.on:
+		stoop.reset()
+		return
+	if stoop.diving:
+		_step_dive(stoop)
+	if stoop.hanging and intent.fire_pressed:
+		var _aim := aim_now()
+		stoop.target = stoop.mark(ball_position(), _enemies_near(ball_position(), Stoop.LOCK_M))
+		stoop.wants_dive = true
+	if stoop.hanging or stoop.diving:
+		_clear_fire()
+	if stoop.own_button:
+		intent.harpoon_pressed = false
+		intent.harpoon_released = false
+
+
+func _step_dive(stoop: Stoop) -> void:
+	var at := ball_position()
+	var hit: Node3D = null
+	var near := Stoop.SPLASH_M if state.grounded else Stoop.TOUCH_M
+	for enemy: Node3D in _enemies_near(at, near):
+		var gap := enemy.global_position.distance_to(at)
+		if gap <= near and not (enemy.has_method("is_dead") and enemy.call("is_dead")):
+			near = gap
+			hit = enemy
+	var beaten := hit == null and stoop.touched
+	if hit == null and not beaten and not state.grounded and not stoop.spent():
+		return
+	var speed := stoop.speed
+	set_velocity_now(stoop.leaves(hit != null or beaten))
+	refresh_air()
+	if hit != null:
+		_let_pass(hit)
+		_strike_body(hit, RAM, speed, speed)
+	elif beaten and is_instance_valid(stoop.struck):
+		_let_pass(stoop.struck)
+	if hit != null or beaten or state.grounded:
+		_on_slammed(at, speed, 1.0)
 
 
 func _step_kest_air_draw(delta: float) -> void:

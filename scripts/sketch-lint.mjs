@@ -3145,6 +3145,9 @@ const velocitySites = new Map(
     "src/dev/heat_yard.gd:_throw": ["Steam or a heavy ball throws you on a grey yard"],
     "src/game.gd:_fire_gate": ["Gate launches the next stage"],
     "src/movement/player_ball.gd:set_velocity_now": ["Player API forwards to Jolt"],
+    "src/movement/player_ball.gd:_step_dive": [
+      "Player's own dive ends at no less than the speed it brought",
+    ],
     "src/movement/player_ball.gd:_bank_release": ["Player releases stored speed"],
     "src/movement/player_ball.gd:apply_spire_vault": ["Player vaults a spire"],
     "src/movement/player_ball.gd:_pole_exit": ["Pole swing exit", "Pole launch exit"],

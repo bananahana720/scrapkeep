@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Augments := preload("res://src/movement/augments.gd")
+const Stoop := preload("res://src/movement/stoop.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
@@ -48,6 +49,7 @@ var pole_time := 0.0
 var rewind_left := 0.0
 
 var gliding := false
+var stoop := Stoop.new()
 # Set by the place: over open sky every ball has a sail.
 var open_sky := false
 # Rising air has hold of the ball this tick. An open sail then stays open on the way up.
@@ -282,6 +284,7 @@ func _stop(key: String) -> void:
 			aim = Augments.no_aim()
 			forget_press()
 		Augments.GLIDE:
+			stoop.reset()
 			gliding = false
 			in_updraft = false
 		Augments.SLAM:
