@@ -9,10 +9,14 @@ const MARK := preload("res://assets/shaders/throw_mark.gdshader")
 const PRIORITY := 7
 const WIDE := 2.0
 const LAST_S := 0.25
+# One more that joins may break far ahead: its mark flies there from the first one, so the throw is seen to reach for it.
+const REACHES_S := 0.2
 
 var throws: MachineThrow
 # Which machine of the load this one marks, 0 for the one before the ball.
 var place := 0
+var _marks: MachineThrow.Ring
+var _reached := 0.0
 var _paint := ShaderMaterial.new()
 
 
@@ -49,12 +53,17 @@ static func closing() -> float:
 	return fposmod(beat.x, beat.y) / beat.y if beat != Vector2.ZERO else 0.5
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var held := throws.carried(place)
 	visible = held != null and (held.lives() or not held.wreck.is_empty())
 	if not visible:
+		_marks = null
 		return
-	global_position = held.at()
+	if held != _marks:
+		_marks = held
+		_reached = 0.0
+	_reached = minf(_reached + delta / REACHES_S, 1.0)
+	global_position = throws.ringing.at().lerp(held.at(), 1.0 if place == 0 else ease(_reached, 0.5))
 	_paint.set_shader_parameter("size", maxf(held.radius(), 0.8) * WIDE)
 	_paint.set_shader_parameter("closes", closing())
 	_paint.set_shader_parameter("sends", float(throws.sends_next()) if place == 0 else 0.0)

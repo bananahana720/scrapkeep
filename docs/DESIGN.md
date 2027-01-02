@@ -37,7 +37,7 @@ Ram a machine, then throw it where you look. What the player must read each time
 - **Carry:** the ball takes up to three: the one it rammed, and others that it rams or that break within 20 m ahead. One rides before the ball, the others beside it, and each wears the mark. With each one more the time is shorter, and a beat is always left in it.
 - **On the beat** all of them fly and go through what they meet. They spread, each at a machine of its own, but as many as it takes go for a tough one. Two or three together break armour that one alone only scratches. So a quick throw is for the crowd and a full load is for the heavy one.
 - **Off the beat** the first one flies and stops in what it meets, and the others roll off. A press counts as on the beat only if none came in the 0.2 s before it: hammering a key is no timing.
-- Who never presses loses nothing: what the ball carried rolls aside and still hits.
+- Who never presses still gets something: what the ball carried rolls aside and hits what stands there. But it breaks fewer machines than a throw does.
 
 The dial `beat.load` at 1 takes the load out. `machine_load_test.gd` holds these rules, `load_proof.gd` plays four kinds of player against each other.
 
