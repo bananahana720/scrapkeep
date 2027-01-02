@@ -2085,8 +2085,8 @@
       "id": "i018",
       "template": "stair_marker",
       "at": [
-        -154.0,
-        -42.0
+        -148.0,
+        -2.0
       ],
       "yaw_deg": 78.0,
       "near": "loom_deck"
@@ -2105,8 +2105,8 @@
       "id": "i020",
       "template": "patchwork_rock",
       "at": [
-        -130.0,
-        -42.0
+        -94.0,
+        -26.0
       ],
       "yaw_deg": 40.0,
       "near": "loom_deck"
@@ -2374,6 +2374,6 @@
     ],
     "seed": 5
   },
-  "pin": 2022212158,
+  "pin": 295149781,
   "notes": "ground_rows are the flat decks and the slope row each one sits on (park_islands.json); the open sky between them takes no props. The road breaks off south of the landing strip (z -77 to -59), so props near it stand on loom_deck, 8 m or more from its edge."
 }
