@@ -1,0 +1,2 @@
+# The commit of Godot that the test engine is built from. It is the one of the pinned release in ci.yml.
+commit=ed1daf0bf001b61586d9930840f2f1394092c079

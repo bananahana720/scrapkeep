@@ -1,0 +1,58 @@
+name: Test engine, trial
+
+# Builds the Godot that plays the affected game tests of pull requests (scripts/test-engine/build.sh), from the official
+# source at a fixed commit plus our patch. It is a cache of the trunk: pull requests can read it, and none can change it.
+# Without it the tests run on the stock engine, slower and with the same result.
+on:
+  push:
+    branches: [claude/project-thread-ih1i49-engine]
+    paths: [scripts/test-engine/**]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-engine
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the test engine if the trunk has none
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/test-engine
+          persist-credentials: false
+
+      - name: Look for it
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/scrapkeep-engine/godot-tests
+          key: ${{ runner.os }}-${{ runner.arch }}-test-engine-${{ hashFiles('scripts/test-engine/build.sh', 'scripts/test-engine/source.txt', 'scripts/test-engine/requirements.txt', 'scripts/test-engine/*.patch') }}
+          lookup-only: true
+
+      - name: Build it
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          scripts/test-engine/build.sh "$(nproc)" > "$RUNNER_TEMP/build.log" 2>&1 || { tail -50 "$RUNNER_TEMP/build.log"; exit 1; }
+          ~/.cache/scrapkeep-engine/godot-tests --version
+          sha256sum ~/.cache/scrapkeep-engine/godot-tests
+
+      - name: Keep it
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/scrapkeep-engine/godot-tests
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Hand it over
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-engine
+          path: ~/.cache/scrapkeep-engine/godot-tests
+          retention-days: 5
