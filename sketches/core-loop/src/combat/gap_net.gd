@@ -4,7 +4,6 @@ const IslandEdge := preload("res://src/combat/island_edge.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const PlayerBall := preload("res://src/movement/player_ball.gd")
 
 const HP := 70.0
 const RIM_DROP := 4.0
@@ -385,7 +384,7 @@ func _live(_delta: float) -> bool:
 
 # A net on level ground hangs into the way of a ball that rolls. One that is slow gets a shock on the mark, once for each
 # charge, and keeps its speed; one that cruises is through before it bites.
-func _shock_below(player: PlayerBall, ball: Vector3) -> void:
+func _shock_below(player: Variant, ball: Vector3) -> void:
 	var mark := telegraph() as Telegraph
 	if _shocked_below or gap_length > 0.0 or mark == null or not player.state.grounded \
 			or player.speed_tier() >= SpeedTier.CRUISE or not mark.contains(ball):
