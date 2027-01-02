@@ -103,8 +103,7 @@ func _run() -> void:
 
 
 static func _stored(effects: Effects) -> Array:
-	var marks: Array = effects._arcs + effects._rings + effects._sparks + effects._beams + effects._bolts + effects._flair
-	return marks.map(func(mark: Dictionary) -> Color: return mark["color"])
+	return effects.marks().map(func(mark: Dictionary) -> Color: return mark["color"])
 
 
 # Gives `draw` every colour, whole and faded, and looks at every tone it leaves.

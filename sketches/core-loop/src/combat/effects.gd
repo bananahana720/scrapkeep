@@ -369,6 +369,11 @@ func clear() -> void:
 	set_process(false)
 
 
+# Every stroke that is drawn right now, each with its "color" and what else it was given.
+func marks() -> Array:
+	return _arcs + _rings + _sparks + _beams + _bolts + _flair
+
+
 func live_mark_count() -> int:
 	return _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _bolts.size() + _flair.size()
 

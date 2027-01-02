@@ -61,7 +61,8 @@ func _all() -> void:
 
 func _note_burst(_at: Vector3, on_beat: bool) -> void:
 	_bursts.append(on_beat)
-	var rings: Array = _game.combat.effects.get("_rings")
+	var marks: Array = _game.combat.effects.marks()
+	var rings := marks.filter(func(mark: Dictionary) -> bool: return mark.has("radius") and not mark.has("kind"))
 	if not rings.is_empty():
 		_tones[on_beat] = (rings.back() as Dictionary)["color"]
 
