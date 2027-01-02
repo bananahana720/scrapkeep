@@ -16,7 +16,7 @@
 		"trestle_cache",
 		{"id": "west_grade", "at": [-160, -120]},
 		{"id": "gorge_dip", "at": [22, 141]},
-		{"id": "forecourt_brow", "at": [185, 410]}
+		{"id": "forecourt_brow", "at": [195, 380]}
 	],
 	"park_pit": [
 		{"id": "fall_foot", "at": [0, 112]},

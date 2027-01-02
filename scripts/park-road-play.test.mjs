@@ -10,6 +10,7 @@ const NEAR_M = 40;
 const EMPTY_S = 8;
 const MOUTH_M = 6;
 const LONGEST_PIER_M = 20;
+const CLEAR_M = 12;
 const SOLID = ["grind_line", "anchor_field"];
 const ROADS = {
   park_flume: [
@@ -80,13 +81,25 @@ for (const [id, road] of Object.entries(ROADS)) {
 test("no pier or outcrop stands in the mouth of a lit shot", () => {
   const blocked = [];
   for (const [id, shots] of Object.entries(JSON.parse(read("world/table_shots.json"))))
-    for (const shot of shots.filter((one) => one.at))
+    for (const shot of shots.filter((one) => typeof one !== "string"))
       for (const row of parkOf(id).park_rows.filter(
         (one) =>
           SOLID.includes(one.element) && Math.max(one.size[0], one.size[2]) <= LONGEST_PIER_M,
       ))
         if (gapTo(row, shot.at) < MOUTH_M) blocked.push(`${id} ${shot.id}: ${row.id}`);
   assert.deepEqual(blocked, []);
+});
+
+test("no lit shot stands at a camp", () => {
+  const crowded = [];
+  for (const [id, shots] of Object.entries(JSON.parse(read("world/table_shots.json")))) {
+    const park = parkOf(id);
+    for (const shot of shots.filter((one) => typeof one !== "string")) {
+      for (const camp of (park.home_rows ?? []).filter((row) => row.post))
+        if (apart(shot.at, camp.post.at) < CLEAR_M) crowded.push(`${id} ${shot.id}: ${camp.id}`);
+    }
+  }
+  assert.deepEqual(crowded, []);
 });
 
 test("park_flume: the machine rammed low can be thrown at the high one on a beat", () => {
