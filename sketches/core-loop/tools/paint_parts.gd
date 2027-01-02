@@ -3,6 +3,7 @@ extends RefCounted
 # Started by the order "run <this file> [rounds] [frames] [folder for pictures]" of tools/look_walk.gd. Changes nothing on disk.
 const PATCH := "res://assets/shaders/world_patch.gdshaderinc"
 const CELLS := 512
+const HALF := 256
 
 
 static func run(game: Node, _terrain: Variant, words: PackedStringArray) -> String:
@@ -92,12 +93,12 @@ float world_patch(vec2 p) {
 	return "\n".join(lines)
 
 
-# world_grain() of every cell from -CELLS / 2 up to CELLS / 2, so that near the middle of a park the patches stay where they are.
+# world_grain() of every cell from -HALF up to HALF, so that near the middle of a park the patches stay where they are.
 static func grain() -> Image:
 	var picture := Image.create(CELLS, CELLS, false, Image.FORMAT_RF)
 	for y in CELLS:
 		for x in CELLS:
-			var cell := Vector2(x if x < CELLS / 2 else x - CELLS, y if y < CELLS / 2 else y - CELLS)
+			var cell := Vector2(x if x < HALF else x - CELLS, y if y < HALF else y - CELLS)
 			var v := Vector3(fposmod(cell.x * 0.1031, 1.0), fposmod(cell.y * 0.1030, 1.0), fposmod(cell.x * 0.0973, 1.0))
 			var more := v.dot(Vector3(v.y, v.z, v.x) + Vector3.ONE * 33.33)
 			v += Vector3.ONE * more
