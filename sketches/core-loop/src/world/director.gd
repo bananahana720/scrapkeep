@@ -1990,12 +1990,11 @@ func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
 	var steps := ceili(spot.distance_to(ball) / WALL_STEP_M)
 	var way := PackedFloat32Array()
 	for i in steps + 1:
-		var on_way := spot.lerp(ball, float(i) / steps)
-		var h := float(terrain.height(on_way.x, on_way.y))
+		var h := _ground(spot.lerp(ball, float(i) / steps))
 		# Machines stop at the edge of the sky.
 		if h < sky:
 			return false
-		way.append(h)
+		var _full := way.append(h)
 		if way[maxi(0, i - WALL_STEPS)] - h > FALL_MOST_M:
 			return true
 	return false
@@ -2188,4 +2187,8 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 
 
 func _out_of_reach(spot: Vector2, ball: Vector2) -> bool:
-	return _park_map != null and terrain != null and float(terrain.height(spot.x, spot.y)) - float(terrain.height(ball.x, ball.y)) > CLIMB_MOST_M
+	return _park_map != null and terrain != null and _ground(spot) - _ground(ball) > CLIMB_MOST_M
+
+
+func _ground(p: Vector2) -> float:
+	return float(terrain.height(p.x, p.y))

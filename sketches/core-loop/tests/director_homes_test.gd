@@ -321,8 +321,10 @@ func _legacy_ring(d, park: bool) -> void:
 			if park:
 				_check_corridor(actual)
 				var point := {"at": [expected.x, expected.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
+				var ground: RefCounted = d.terrain
+				var climb: float = ground.call(&"height", expected.x, expected.y) - ground.call(&"height", ball.x, ball.y)
 				var expected_clear: bool = Walls.drop(d.terrain, expected, ball, 8) <= d.FALL_MOST_M \
-					and d.terrain.height(expected.x, expected.y) - d.terrain.height(ball.x, ball.y) <= d.CLIMB_MOST_M
+					and climb <= Director.CLIMB_MOST_M
 				for line in _lines:
 					for j in range(1, line.size()):
 						expected_clear = expected_clear and not ParkMap.footprint_contains(point, line[j - 1], CLEARANCE, line[j])

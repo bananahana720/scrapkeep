@@ -52,7 +52,8 @@ func _high_ground() -> void:
 	var row: Dictionary = ParkDefs.DEFS.filter(func(r: Dictionary) -> bool: return String(r.map) == "park_pit")[0]
 	var park: Dictionary = Director.read_park("park_pit")
 	var map: RefCounted = park.map
-	var lines: Array = (park.corridors as Object).call(&"pilot_lines")
+	var corridors: Object = park.corridors
+	var lines: Array = corridors.call(&"pilot_lines")
 	var ground := Step.new()
 	var below: float = map.call(&"sky_below")
 	ground.base = maxf(below, 0.0) + 100.0
@@ -77,7 +78,7 @@ func _high_ground() -> void:
 					up += int(ground.height(spot.x, spot.y) > ground.base)
 				low += int(_draw_on(row, ground, ground.ball, balls, CLIMB_M - 2.0, false) == level)
 				kept += int(_draw_on(row, ground, ground.ball, balls, high, true) == level)
-	t.check("high ground ahead: a group comes on the ball's level instead", balls > 50 and found >= balls * 9 / 10 and up <= found / 50,
+	var _a := t.check("high ground ahead: a group comes on the ball's level instead", balls > 50 and found * 10 >= balls * 9 and up * 50 <= found,
 		"%d of %d found, %d of them up there" % [found, balls, up])
-	t.check("ground a little higher is as good as level", low == balls, "%d of %d the same place" % [low, balls])
-	t.check("with everything higher a group still comes, where it would have", kept == balls, "%d of %d the same place" % [kept, balls])
+	var _b := t.check("ground a little higher is as good as level", low == balls, "%d of %d the same place" % [low, balls])
+	var _c := t.check("with everything higher a group still comes, where it would have", kept == balls, "%d of %d the same place" % [kept, balls])
