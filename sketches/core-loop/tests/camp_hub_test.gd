@@ -223,6 +223,7 @@ func _run() -> void:
 	_t.check("Escape on a page returns to the walk, not the title", not _screens.radio_open() and _screens.walk_live(), "")
 	# Pad A presses the station the ball is in.
 	_t.eq("pad A in a zone is that station's key", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_R)
+	_t.eq("the pad's Interact in a zone is that station's key", _game.pad_screen_key(_pad(JOY_BUTTON_Y)), KEY_R)
 	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 	await _frames(2)
 	_t.check("pad A opens the radio page", _screens.radio_open(), "")

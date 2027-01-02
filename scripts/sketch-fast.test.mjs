@@ -45,6 +45,7 @@ import {
   pullTimeoutMs,
   guardsOnly,
   slowNewTests,
+  standingTests,
   bridgeFindings,
   uncommittedCode,
   unseenWork,
@@ -3714,4 +3715,10 @@ test("work that is not committed is named, and with no commit at all the run sto
   assert.equal(unseenWork(loose, 2).stop, false);
   assert.match(unseenWork(loose, 2).text, /game\.gd, .*new_test\.gd/);
   assert.equal(unseenWork([], 0), null);
+});
+
+test("a test the change deletes is not read, and the ones that stand are", () => {
+  const changed = ["tests/gone_test.gd", "tests/here_test.gd", "src/rig.gd"];
+  const exists = (rel) => rel !== "tests/gone_test.gd";
+  assert.deepEqual(standingTests(changed, exists), ["tests/here_test.gd"]);
 });
