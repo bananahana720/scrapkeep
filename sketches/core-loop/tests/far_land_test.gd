@@ -260,8 +260,8 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 		if near < OPEN_AIR:
 			in_the_way.append("%.0v %.0f m" % [view.position, near])
 	t.check(park + " keeps the air between its decks free of far stone", in_the_way.is_empty(), ", ".join(in_the_way))
-	if park == "park_islands":
-		_peak(pillars)
+	if FarLand.ROWS[park].has("peak"):
+		_peak(pillars, FarLand.ROWS[park].peak)
 	var count := {}
 	for view: MeshInstance3D in views:
 		count[view.mesh] = 0
@@ -286,8 +286,8 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 	t.check(park + " keeps its distance in budget whichever way one looks", worst > 0 and worst <= MOST_HIGH_TRIANGLES, "%d triangles" % worst)
 
 
-# From the far end of the bowl a peak stands straight ahead, and the first look keeps its sky clear of it.
-func _peak(pillars: Array) -> void:
+# Where the row names it: looking to +z a peak stands straight ahead from one place, and the first look keeps its sky clear.
+func _peak(pillars: Array, eyes: Dictionary) -> void:
 	if "--plant-no-peak" in OS.get_cmdline_user_args():
 		for view: MeshInstance3D in pillars:
 			if Vector2(view.position.x, view.position.z - 1200.0).length() < 200.0:
@@ -296,10 +296,10 @@ func _peak(pillars: Array) -> void:
 	var first := -90.0
 	for view: MeshInstance3D in pillars:
 		for corner: Vector3 in view.global_transform * view.mesh.get_faces():
-			var bowl := corner - Vector3(0, 52, 512)
+			var bowl := corner - (eyes.ahead_from as Vector3)
 			if absf(atan2(bowl.x, bowl.z)) <= deg_to_rad(4.0):
 				ahead = maxf(ahead, rad_to_deg(atan2(bowl.y, Vector2(bowl.x, bowl.z).length())))
-			var look := corner - Vector3(0, 102, -704)
+			var look := corner - (eyes.clear_from as Vector3)
 			if absf(atan2(look.x, look.z)) <= deg_to_rad(14.5):
 				first = maxf(first, rad_to_deg(atan2(look.y, Vector2(look.x, look.z).length())))
 	var _peak_stands: bool = t.check("a peak stands straight ahead at the far end of the bowl", ahead >= 9.0, "%.1f degrees up" % ahead)
