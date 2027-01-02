@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 
@@ -308,9 +308,64 @@ function checkClaudeSettings(findings, root) {
   }
 }
 
+function checkSkillsConfig(findings, root) {
+  const rel = ".agents/skills.json";
+  const abs = path.join(root, rel);
+  if (!existsSync(abs)) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(readNormalized(abs));
+  } catch (err) {
+    findings.fail("skills", rel, 1, `invalid JSON: ${err.message}`);
+    return;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    findings.fail("skills", rel, 1, "top-level .agents/skills.json must be a JSON object");
+    return;
+  }
+  if (!Array.isArray(parsed.entries)) {
+    findings.fail("skills", rel, 1, ".agents/skills.json entries must be an array");
+    return;
+  }
+  const rootAbs = path.resolve(root);
+  const rootReal = realpathSync(rootAbs);
+  for (let i = 0; i < parsed.entries.length; i += 1) {
+    const entry = parsed.entries[i];
+    const p = typeof entry?.path === "string" ? entry.path.trim() : "";
+    if (!p) {
+      findings.fail("skills", rel, 1, `entries[${i}].path must be a non-empty string`);
+      continue;
+    }
+    if (path.isAbsolute(p) || p.startsWith("~") || p.split(/[\\/]/).includes("..")) {
+      findings.fail(
+        "skills",
+        rel,
+        1,
+        `entries[${i}].path must be a relative path inside the repository: ${p}`,
+      );
+      continue;
+    }
+    const target = path.resolve(rootAbs, p);
+    const inside = path.relative(rootAbs, target);
+    if (inside.startsWith("..") || path.isAbsolute(inside)) {
+      findings.fail("skills", rel, 1, `entries[${i}].path escapes repository: ${p}`);
+      continue;
+    }
+    if (!existsSync(target) || !statSync(target).isDirectory()) {
+      findings.fail("skills", rel, 1, `entries[${i}].path directory does not exist: ${p}`);
+      continue;
+    }
+    const relReal = path.relative(rootReal, realpathSync(target));
+    if (relReal.startsWith("..") || path.isAbsolute(relReal)) {
+      findings.fail("skills", rel, 1, `entries[${i}].path escapes repository: ${p}`);
+    }
+  }
+}
+
 export function checkAgents(root = scriptRoot) {
   const findings = new Findings();
   checkHooksFile(findings, root);
+  checkSkillsConfig(findings, root);
   checkEntrypointsAndAstack(findings, root);
   checkScriptTokens(findings, root);
   checkClaudeSettings(findings, root);
