@@ -119,6 +119,8 @@ func stage(delta: float) -> bool:
 		return true
 	if _driver.note().get("warden_engaged_s") != null:
 		return false
+	if _yard_fights():
+		return _wait_for_wave(delta)
 	if _bell(delta):
 		return true
 	if _trade(delta):
@@ -221,6 +223,21 @@ func _circle(delta: float) -> bool:
 
 
 # The bell stands in a yard whose crew was beaten, and the crew comes for a ball that stops near the Warden.
+func _yard_fights() -> bool:
+	var locks: StageLocks = _game.world.locks if _game.world != null else null
+	return hands["overtime"] and locks != null and locks.lock_state == "fighting"
+
+
+# Between two waves no machine stands, and whoever rolls on to the next job loses the yard and its bell.
+func _wait_for_wave(delta: float) -> bool:
+	var locks: StageLocks = _game.world.locks
+	if not locks.crew_alive().is_empty():
+		return false
+	_aim_for("yard, the next wave")
+	_driver.act_toward(locks.lock_centre, null, delta)
+	return true
+
+
 func _yard(delta: float) -> bool:
 	if _yard_stage != _game.run.stage:
 		_yard_stage = _game.run.stage
