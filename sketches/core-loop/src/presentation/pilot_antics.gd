@@ -35,7 +35,8 @@ const STEP_SMOOTH := 0.0
 const STEP_24 := 24.0
 const STEP_30 := 30.0
 const STEP_RATES := [STEP_SMOOTH, STEP_24, STEP_30]
-const STEP_HZ := STEP_30
+# Pilots move smoothly, ears and tails too. The machines keep their steps.
+const STEP_HZ := STEP_SMOOTH
 
 static var reduced_motion := false
 
