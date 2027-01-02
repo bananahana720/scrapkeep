@@ -168,7 +168,7 @@ const TRIM_DB := {
 	"yard_arrival": -2.0, "arena_wave_whistle": -6.0, "yard_bells": -4.0, "call_tick": -7.0,
 	"dam_leaf_clunk": -10.0, "call_success": -3.0,
 	"call_ink": -6.0, "call_drop": -8.0, "heat_kettle": -11.5,
-	"overtime_offer": -8.0, "overtime_ring": -5.0, "overtime_pay": -6.0,
+	"overtime_offer": -8.0, "overtime_ring": -5.0, "overtime_fill": -6.0, "overtime_spill": -5.0, "overtime_pay": -6.0,
 	"heat_rise": -8.0, "heat_cool": -10.0,
 	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0,
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
@@ -1628,6 +1628,10 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _overtime_offer()
 		"overtime_ring":
 			return _overtime_ring()
+		"overtime_fill":
+			return _overtime_fill()
+		"overtime_spill":
+			return _overtime_spill()
 		"overtime_pay":
 			return _overtime_pay()
 		"heat_rise":
@@ -3379,6 +3383,21 @@ static func _overtime_offer() -> PackedFloat32Array:
 static func _overtime_ring() -> PackedFloat32Array:
 	var toll := [[0, 50, 6, "bell", 0.8], [0, 38, 6, "sub", 0.6], [3, 62, 3, "bell", 0.6], [3, 68, 3, "bell", 0.5]]
 	return _mix([[Synth.render_score(toll, 0.15), 0, 1.0], [_noise(0.5, 500.0, 3600.0, 0.0, 0.3), 0, 0.35]])
+
+
+# The bell's own two notes as a step up, and the hoop that drops round the pot.
+static func _overtime_fill() -> PackedFloat32Array:
+	var step := [[0, 62, 2, "bell", 0.6], [1, 69, 4, "bell", 0.6], [1, 50, 3, "keys", 0.35]]
+	return _mix([[Synth.render_score(step, 0.1), 0, 1.0], [_noise(0.04, 3200.0, 2400.0, 70.0), Synth.seconds(0.1), 0.4]])
+
+
+# The same two notes stepping down, and three hoops that clatter on the ground.
+static func _overtime_spill() -> PackedFloat32Array:
+	var fall := [[0, 69, 1, "bell", 0.6], [1, 62, 2, "bell", 0.6], [2, 50, 4, "bell", 0.6]]
+	var parts := [[Synth.render_score(fall, 0.1), 0, 1.0]]
+	for i in 3:
+		parts.append([_noise(0.05, 3000.0 - 500.0 * i, 1800.0, 60.0), Synth.seconds(0.22 + 0.11 * i), 0.45])
+	return _mix(parts)
 
 
 static func _overtime_pay() -> PackedFloat32Array:

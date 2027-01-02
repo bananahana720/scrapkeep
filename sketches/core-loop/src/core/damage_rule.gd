@@ -3,6 +3,8 @@ extends RefCounted
 # tougher pilot and hull parts still buy more hits. The share of an ordinary hit
 # rises by stage (`combat/landing_book.gd` STAGES).
 
+# Harm that no thing in the world dealt: the ball's own heat, and what sits on it.
+const ITS_OWN := ["heat_cook_off", "cut_governor"]
 const STANDARD_HULL := 100.0
 # A big marked hit, on every stage.
 const BIG_HIT_SHARE := 0.2

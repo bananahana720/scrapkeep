@@ -8674,7 +8674,7 @@ func set_room(at: int) -> Dictionary:
 func _set_world_fact(kind: String) -> void:
 	if kind == "overtime_rung":
 		_overtime_ring = mini(3, _overtime_ring + 1)
-	elif kind == "overtime_paid":
+	elif kind in ["overtime_paid", "overtime_spilled"]:
 		_overtime_ring = 0
 
 
