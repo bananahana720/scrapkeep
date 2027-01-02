@@ -1398,6 +1398,7 @@ var _wind: StandardMaterial3D
 func _wind_material(fill: float) -> StandardMaterial3D:
 	if _wind == null:
 		_wind = _dress_painted(Palette.solid(Palette.HAZARD, 0.8), 1.6)
+		BodyPixels.mark(_wind)
 	var tint := Palette.VERDIGRIS.lerp(Palette.HAZARD, clampf(fill, 0.3, 1.0))
 	_wind.albedo_color = tint
 	_wind.emission = tint
@@ -1408,6 +1409,7 @@ func _wind_material(fill: float) -> StandardMaterial3D:
 func _cue_material() -> StandardMaterial3D:
 	if _cue == null:
 		_cue = _dress_painted(Palette.solid(Palette.BRASS, 1.0), 1.6)
+		BodyPixels.mark(_cue)
 	_cue.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0)
 	return _cue
 
@@ -1419,5 +1421,6 @@ func cue_showing() -> bool:
 func _weak_material() -> StandardMaterial3D:
 	if _weak == null:
 		_weak = _dress_painted(Palette.solid(Palette.live(), 1.0), 1.6)
+		BodyPixels.mark(_weak)
 	_weak.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0)
 	return _weak

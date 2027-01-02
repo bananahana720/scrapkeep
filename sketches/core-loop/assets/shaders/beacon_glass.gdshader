@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 128;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 // The round glass of a big lamp, with its bulb and wire inside (tools/blender/rogues/crane_lamp.py). Out, it is clear glass that
