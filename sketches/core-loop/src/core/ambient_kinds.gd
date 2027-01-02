@@ -17,7 +17,7 @@ const REACT_HOLD_S := 0.8
 const FRONT_YAW := PI
 const MODEL_DIR := "res://assets/models/ambient/"
 const SOUND_DIR := "res://assets/audio/ambient/"
-const TRIS := [800, 6000]
+const TRIS := [800, 10500]
 const CAP := 24
 const COMBAT_M := 30.0
 const RETURN_S := Vector2(6.0, 10.0)
@@ -73,7 +73,7 @@ const KINDS := {
 	},
 	"weir_keeper": {
 		"world": 1, "role": "local",
-		"model": MODEL_DIR + "weir_keeper.glb", "height_m": 1.1, "tris": [2500, 6000],
+		"model": MODEL_DIR + "weir_keeper.glb", "height_m": 1.1, "tris": [8000, 10500],
 		"palette": {
 			"fur": Color("8d735d"), "overalls": Color("767a7d"), "overalls_dk": Color("5c6063"),
 			"hat": Color("c4a77a"), "hat_band": Color("8a7152"), "tail": Color("5e4637"),
@@ -135,7 +135,7 @@ const KINDS := {
 	},
 	"prospector": {
 		"world": 2, "role": "local",
-		"model": MODEL_DIR + "prospector.glb", "height_m": 1.0, "tris": [2500, 6000],
+		"model": MODEL_DIR + "prospector.glb", "height_m": 1.0, "tris": [8000, 10500],
 		"palette": {
 			"shirt": Color("c5a066"), "shirt_shade": Color("9a764a"), "trousers": Color("6e5b49"),
 			"hat": Color("827262"), "hat_band": Color("584a3d"), "pan": Color("a4a6a2"),
@@ -243,6 +243,19 @@ const KINDS := {
 }
 
 static var _by_park := {}
+
+
+# The same skin with its far steps of detail (tools/bake_body_detail.gd), for a body that wears pictures. "" for the others.
+static func steps_file(id: String) -> String:
+	var file := String(KINDS[id].model).get_basename() if KINDS.has(id) else ""
+	return file + "_steps.res" if ResourceLoader.exists(file + "_t_color.jpg") else ""
+
+
+static func skin_of(id: String) -> Mesh:
+	var body := (load(KINDS[id].model) as PackedScene).instantiate()
+	var mesh: Mesh = (body.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	body.free()
+	return mesh
 
 
 static func reset_for_tests() -> void:

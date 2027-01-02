@@ -29,6 +29,7 @@ func _run() -> void:
 			_hit_and_looked_at(stops, off)
 	for fall: float in [0.35, -0.35, 0.12]:
 		_held_by_wedges(fall)
+	_look_at_it()
 	var level := _show()
 	_t.eq("on level ground the pipe needs no wedges", level.wedges().size(), 0)
 	level.free()
@@ -73,6 +74,19 @@ func _reads(pace: float, lane: float) -> void:
 	_t.check(what + ": all three numbers can be read", read >= READ_S, "%.2f s" % read)
 	_t.eq(what + ": and as it goes by nobody is outside", beside, 0)
 	show.free()
+
+
+# The people's faces look down their own -Z (ambient_kinds.gd, every model).
+func _look_at_it() -> void:
+	for from: Vector3 in [Vector3(-30.0, 1.0, 0.0), Vector3(50.0, 1.0, 20.0)]:
+		var show := _show()
+		show.step(1.0 / 60.0, from, Vector3.ZERO)
+		var least := 1.0
+		for body: Node3D in show.people():
+			var to := (from - body.global_position) * Vector3(1.0, 0.0, 1.0)
+			least = minf(least, (-body.global_basis.z).normalized().dot(to.normalized()))
+		var _said := _t.check("all three look at a ball at %s" % from, least > 0.8, "%.2f" % least)
+		show.free()
 
 
 func _hit() -> void:
