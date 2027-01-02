@@ -39,6 +39,11 @@ var _lpf_idx := -1
 var _hpf_idx := -1
 var _warning_shelves := {}
 var _gap_shelves: Array[AudioEffectFilter] = []
+var _gap_row := {}
+var _gap_share := 0.0
+# How far the gap has opened for a warning, 0 to 1, and how long ago the last one began.
+var _gap_warned := 0.0
+var _gap_age := INF
 var _lpf: AudioEffectLowPassFilter
 var _hpf: AudioEffectHighPassFilter
 var _kick: AudioEffectLowShelfFilter
@@ -146,6 +151,9 @@ func reset() -> void:
 	hpf_hz = HPF_REST_HZ
 	_kick_age = INF
 	_kick_level(0.0)
+	_gap_age = INF
+	_gap_warned = 0.0
+	_gap_level()
 	_dip_age = INF
 	_open_hz = LPF_REST_HZ
 	_was_low = false
@@ -175,18 +183,42 @@ func kick(row: Dictionary, strength := 1.0, on_stems := false) -> bool:
 
 # `share` 1 is the whole gap, 0 or an empty row none.
 func set_gap(row: Dictionary, share: float) -> void:
+	_gap_row = row
+	_gap_share = share
+	_gap_level()
+
+
+# A warning of an attack begins: the gap opens for it, before the fight's own mix is in too.
+func warn_gap() -> void:
+	_gap_age = 0.0
+
+
+func _gap_level() -> void:
 	if _gap_shelves.is_empty():
 		return
-	var db := float(row.get("db", 0.0)) * share
-	_gap_shelves[0].cutoff_hz = float(row.get("from_hz", 1000.0))
-	_gap_shelves[1].cutoff_hz = float(row.get("to_hz", 6000.0))
+	var rest := float(_gap_row.get("db", 0.0)) * _gap_share
+	var db := lerpf(rest, float(_gap_row.get("warned_db", rest)), _gap_warned)
+	_gap_shelves[0].cutoff_hz = float(_gap_row.get("from_hz", 1000.0))
+	_gap_shelves[1].cutoff_hz = float(_gap_row.get("to_hz", 6000.0))
 	_gap_shelves[0].gain = shelf_gain(db)
 	_gap_shelves[1].gain = shelf_gain(-db)
+
+
+func _step_gap(delta: float) -> void:
+	if is_inf(_gap_age):
+		return
+	_gap_age += delta
+	var held := _gap_age <= float(_gap_row.get("hold_s", 0.0))
+	_gap_warned = move_toward(_gap_warned, 1.0 if held else 0.0, delta / float(_gap_row.get("open_s" if held else "back_s", 1.0)))
+	_gap_level()
+	if not held and _gap_warned == 0.0:
+		_gap_age = INF
 
 
 # Every frame, in real time: step() comes too seldom in a crowded fight for what must sit on a blow.
 func step_moments(delta: float) -> void:
 	_step_kick(delta)
+	_step_gap(delta)
 	_step_dip(delta)
 
 

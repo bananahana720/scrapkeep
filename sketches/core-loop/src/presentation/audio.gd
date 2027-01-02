@@ -2448,7 +2448,7 @@ func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER, back
 	var led := _table_phase if not fight and _table_leads() else ""
 	_moment_playing = "" if fight or led != "" else TuneMoments.top(_moments, tune_available)
 	if led != "" and at >= 0 and stage == _stage_now and _plays_parks_band() and (ace.mode == "level" or ace.table != ""):
-		# The same pack goes on: a new start would silence it up to its first bar.
+		# The same pack goes on: a new start would go back to its first bar.
 		ace.start_table(led, _table_share)
 		return {}
 	var tune := level_tune(stage, fight or led != "")
@@ -2697,7 +2697,7 @@ func radio_play(id: String, record: String, pinned := false, after_song := false
 		row = parent.duplicate()
 		row["source"] = source
 		play_id = id
-	var at := _hold_to_song_end() if after_song else -1
+	var at := _song_end() if after_song else -1
 	var spun := spin(play_id, true, row, at)
 	if at >= 0:
 		ace.let_go_at_start()
@@ -2729,12 +2729,9 @@ func radio_song_left() -> float:
 	return float(end - ace.clock) / Harmony.RATE if end >= 0 else INF
 
 
-# Lets the playing song sound until its end under whatever is started next. Returns that frame, or -1 without one.
-func _hold_to_song_end() -> int:
-	var end := ace.song_end() if ace_playing() else -1
-	if end >= 0:
-		ace.plays_out = true
-	return end
+# The frame on which the playing song ends, or -1 without one.
+func _song_end() -> int:
+	return ace.song_end() if ace_playing() else -1
 
 
 # after_song: the score waits for the last note of the song that plays. Without it, it is back on the next bar.
@@ -2769,13 +2766,9 @@ func radio_release(after_song := false) -> void:
 	else:
 		engine.force_track("level", _stage_theme(_stage_now))
 	_moment_playing = ""
-	var at := _hold_to_song_end() if after_song else -1
-	# A record of the park's own band sounds until the score is there: started anew, that band is silent up to its bar.
-	var own := at < 0 and _plays_parks_band()
-	if own:
-		ace.plays_out = true
+	var at := _song_end() if after_song else -1
 	_ace_return(_stage_now, at if at >= 0 else engine.next_bar())
-	if own or at >= 0:
+	if at >= 0:
 		ace.let_go_at_start()
 	_log_cue(["radio", "score", "bar", at if at >= 0 else engine.next_bar(), 1.0])
 
@@ -2816,6 +2809,11 @@ func score_tune_wanted() -> String:
 		return ""
 	var zone := MusicRows.zone_id(_stage_now, _music_stages())
 	return ("warden-" if _warden_engaged else "roam-") + zone
+
+
+# The score plays a tune for something on the screen: a strong enemy, an event, a special.
+func plays_for_something() -> bool:
+	return radio_hold == "" and (_champion_hyped or _moment_playing != "" or _ult_armed)
 
 
 func moment_live() -> bool:
@@ -3459,6 +3457,8 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		return false
 	if telegraph:
 		_focus()
+		if EventKinds.THREAT_ROWS.has(kind):
+			music_dsp.warn_gap()
 	if bus == "SFX":
 		_live_sfx += 1
 		_live_ranks[MixRows.rank_of(sound, telegraph)] += 1
@@ -3634,6 +3634,8 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		_log_gain(kind, sound, "duck", engine.clock, room)
 	if telegraph:
 		_focus()
+		if EventKinds.THREAT_ROWS.has(kind):
+			music_dsp.warn_gap()
 	if MixRows.MAKE_ROOM.has(sound):
 		_make_room(kind, sound)
 	_duck_for_sound(sound, priority)
@@ -3881,6 +3883,7 @@ func clear_sound_gap(sound := "") -> void:
 		_last_start.clear()
 		_small_at = -100.0
 		_again.forget()
+		_said_hits.clear()
 	else:
 		_last_start.erase(sound)
 
@@ -4419,6 +4422,7 @@ func _connect_all(events) -> void:
 	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
 	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
 	var _thrown: Variant = _listen_optional(events, "machine_thrown", _on_machine_thrown)
+	var _loaded: Variant = _listen_optional(events, "machine_loaded", _on_machine_loaded)
 	var _cashed: Variant = _listen_optional(events, "overflow_cashed", _on_overflow_cashed)
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
@@ -7003,6 +7007,24 @@ func _is_futile(enemy: Node3D) -> bool:
 	return ctx != null and DullHit.futile(ctx, enemy)
 
 
+# What the hits of this picture have said, each kind with the force of its hardest. Many land in one, and the ear hears each
+# kind once: a second start of the same sound within its shortest gap is never let through. So the others of its kind are not
+# worked out at all, unless one is harder.
+var _said_hits := {}
+var _said_at := -1.0
+
+
+func _hit_is_said(kind: String, hard: bool, force: float) -> bool:
+	if _said_at != clock:
+		_said_at = clock
+		_said_hits.clear()
+	var saying := [kind, hard]
+	if force <= float(_said_hits.get(saying, -INF)):
+		return true
+	_said_hits[saying] = force
+	return false
+
+
 func _is_hard_blow(kind: String, force: float) -> bool:
 	return force >= MixRows.HARD_BLOW_FORCE and (kind in MixRows.BODY_STRIKES
 			or (kind == "pin" and clock - _hard_blow_at >= MixRows.THROWN_BLOW_GAP_S))
@@ -7020,21 +7042,23 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if hard:
 		_land_hard_blow()
 	_answer_armour(enemy, shot)
+	# The notes of a vault have no gap, each one rises.
+	var vault: bool = is_instance_valid(enemy) and enemy.get("kind") == "vault"
+	if not vault and _hit_is_said(kind, hard, force):
+		return
 	if kind == "synergy" or (_horde_on_cached and not hard and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
 			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
 			play("enemy_struck", -11.0, Harmony.ratio(syn_step), "SFX", "synergy_hit", -1, shot)
 		return
-	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
+	if vault:
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
-		return
-	# A hard blow has hushed the rest for itself, so the crowd never takes its place.
-	if not hard and not _admit_horde_event("enemy_struck", 1):
-		if kind in ["stomp", "ram", "slam"]:
-			_pay_beat(enemy, kind)
 		return
 	# A machine thrown this hard lands like the ball itself. A softer one is a small hit.
 	var contact := hard or kind in MixRows.BODY_STRIKES
+	# A horde lets few small sounds into one picture. The ball's own blow is never the one left out.
+	if not contact and not _admit_horde_event("enemy_struck", 1):
+		return
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0 + (Thunder.gun_db() if shot else 0.0)
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)
@@ -7438,6 +7462,27 @@ func fender_struck(rung: int, at: Vector3, whole: bool) -> void:
 			play("posture_changed", 4.0, key, "SFX", SfxBank.cause_note_id(midi))
 
 
+# The giant flipper swings: a low stroke, then one step up the scale for each machine on the bat. Three bring the chord.
+func flipper_struck(rung: int, at: Vector3, whole: bool) -> void:
+	_duck_by("fender_duck")
+	if rung == 0:
+		var _stroke := play_at("drop_landed", at, 4.0, 1.0, "SFX", "slam_boom")
+		return
+	var _heard := play_at("drop_landed", at, 3.0, Harmony.ratio(live_key()) * Harmony.ratio(Harmony.pentatonic_step(rung - 1)), "SFX", "clank")
+	if whole:
+		_play_chord()
+
+
+# A vault bolt leaves its socket: iron on iron, one step up the scale for each. The door brings the chord.
+func vault_struck(rung: int, at: Vector3, whole: bool) -> void:
+	_duck_by("fender_duck")
+	var _heard := play_at("drop_landed", at, 3.0, Harmony.ratio(live_key()) * Harmony.ratio(Harmony.pentatonic_step(maxi(0, rung))), "SFX", "clank")
+	if whole:
+		_kick_music(1.0, "slam_from")
+		var _slam := play_at("drop_landed", at, 6.0, 1.0, "SFX", "slam_boom")
+		_play_chord()
+
+
 func _play_chord() -> void:
 	var key := Harmony.ratio(live_key())
 	for midi in SfxBank.break_midis(POSTURE_PHRASE):
@@ -7552,6 +7597,11 @@ func _on_active_fired(active_id: String, _at: Vector3, _count: int) -> void:
 
 func _on_machine_thrown(_enemy: Node3D, _from: Vector3, _way: Vector3, in_time: bool) -> void:
 	var _voice: Variant = play("machine_thrown", 0.0, 1.0, "SFX", "throw_beat" if in_time else "throw_plain")
+
+
+# One step higher for each machine more.
+func _on_machine_loaded(_enemy: Node3D, count: int) -> void:
+	var _voice: Variant = play("machine_loaded", 0.0, pow(2.0, (count - 1) / 4.0))
 
 
 func _on_overflow_cashed(_active_id: String, pieces: int) -> void:

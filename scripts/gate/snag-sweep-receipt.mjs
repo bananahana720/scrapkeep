@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import { formatJson, isMain, writeJsonAtomic } from "../lib/cli.mjs";
-import { withoutTeardownNoise } from "../sketch-smoke.mjs";
+import { withoutTeardownNoise } from "../lib/exit-noise.mjs";
 
 export const COMMIT = /^[0-9a-f]{7,40}$/;
 export const MAX_SKIP = 0.2;

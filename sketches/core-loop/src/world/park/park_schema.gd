@@ -72,6 +72,8 @@ const CONTRAPTION_KEYS := {
 }
 # A rope drawn lower than this leaves the ball riding on thin air.
 const ROPE_SAG_M := 2.0
+# A ball has no control while a launcher throws it, so even the slowest one may be in the air only this long.
+const THROW_MOST_S := 6.5
 # "hoop" on a cable: what the ring at its start is made of.
 const CABLE_HOOPS := ["ash"]
 # "mast" on a cable: what the masts at its two ends are made of.
@@ -629,6 +631,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])
+		var thrown_s := throw_s(row)
+		if thrown_s > THROW_MOST_S:
+			_add(out, id, "flight", "a slow ball hangs in the air for %.1f s, at most %.1f s: raise floor" % [thrown_s, THROW_MOST_S])
 		if row.has("car"):
 			if row["kind"] != "cable":
 				_add(out, id, "car", "only a cable carries a tram car")
@@ -646,6 +651,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_add(out, id, "reference", "a surge_run names a park route, not %s" % str(activities[id].get("route")))
 		if activities[id].has("face") and not (_typed(activities[id]["face"], "v2") and _v2_len(activities[id]["face"]) > 0.0):
 			_add(out, id, "type", "face %s is not a nonzero [x, z]" % str(activities[id]["face"]))
+		if "doorless" in activities[id] and (not activities[id]["doorless"] is bool or not activities[id]["doorless"] or activities[id]["activity"] == "cracked_cache"):
+			_add(out, id, "type", "doorless is for a thing out in the open, and a cracked_cache has a wall")
 		if activities[id].has("bar") and not (activities[id]["activity"] == "cracked_cache" and activities[id]["bar"] in ["blazing"]):
 			_add(out, id, "type", "bar %s is not blazing on a cracked_cache" % str(activities[id]["bar"]))
 		if activities[id].has("extra") and activities[id]["extra"] != "card_2":
@@ -664,6 +671,23 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		if pilot != "" and ClassDef.by_id(pilot) == null:
 			_add(out, id, "reference", "pilot %s is no class id" % pilot)
 	return out
+
+
+# How long a launcher throws a ball that rolls in with no speed of its own, as RideRail.arc works it out. 0 for any other row.
+static func throw_s(row: Dictionary) -> float:
+	var target: Variant = row.get("target")
+	var pace: Variant = row.get("floor")
+	var least: Variant = row.get("min_flight")
+	if row["kind"] != "launcher" or not (_is_vec(row.get("at"), 2) and _is_vec(target, 3) and _is_num(pace) and _is_num(least)):
+		return 0.0
+	var from: Array = row["at"]
+	var to: Array = target
+	var start := PackedFloat32Array(from)
+	var end := PackedFloat32Array(to)
+	var slowest: float = pace
+	var least_s: float = least
+	var flat := Vector2(start[0], start[1]).distance_to(Vector2(end[0], end[2]))
+	return maxf(flat / maxf(0.5, slowest), least_s)
 
 
 static func carries_wrong(row: Dictionary) -> String:

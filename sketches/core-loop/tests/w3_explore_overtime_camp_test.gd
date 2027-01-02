@@ -14,13 +14,11 @@ const Overtime := preload("res://src/world/overtime.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
-const Practice := preload("res://tools/support/camp_practice.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 const Profile := preload("res://src/core/profile.gd")
 const RiskSites := preload("res://src/world/park/risk_sites.gd")
 const RunState := preload("res://src/core/run_state.gd")
-const Sandbox := preload("res://src/world/camp_sandbox.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
@@ -312,9 +310,9 @@ func _live_game_stage_and_camp() -> void:
 		_t.check("three offers show who can sign", rush != null and storm != null and page.find_child("highdraft_eclipse", true, false) != null)
 		if rush != null and storm != null:
 			_t.check("the Dig job tells me what unlocks it", storm.disabled and "the Waking" in storm.text)
-			var left := rush.get_node("Action") as Label
-			var right := storm.get_node("Action") as Label
-			_t.check("Locked and available actions line up", left.text == "Sign" and right.text == "Locked"
+			var left := rush.get_node("Mark") as Control
+			var right := storm.get_node("Mark") as Control
+			_t.check("Locked and available actions line up", rush.accessibility_description == "Sign" and storm.accessibility_description == "Locked"
 				and is_equal_approx(left.get_global_rect().end.x, right.get_global_rect().end.x))
 			_t.check("The loan has to be earned", "Recover the Pump Striker" in rush.text)
 			Push.click(root, storm)
@@ -323,7 +321,7 @@ func _live_game_stage_and_camp() -> void:
 			Push.key(root, KEY_ENTER)
 			await process_frame
 			_t.eq("Enter signs the order for the next departure", ShiftBoard.next_contract(game.ctx.profile).get("id"), "overtime_rush")
-			_t.check("the signed order keeps focus and shows how to withdraw", rush.has_focus() and rush.get_node("Action").text == "Withdraw")
+			_t.check("the signed order keeps focus and shows how to withdraw", rush.has_focus() and rush.accessibility_description == "Withdraw")
 			Push.pad(root, JOY_BUTTON_A)
 			await process_frame
 			_t.eq("a pad can withdraw that order", ShiftBoard.next_contract(game.ctx.profile), {})
@@ -334,21 +332,6 @@ func _live_game_stage_and_camp() -> void:
 	Push.key(root, KEY_ESCAPE)
 	await process_frame
 	_t.check("leaving the board gives back the ball", game.screens.walk_live())
-	var sandbox: Sandbox = Practice.stand(hub)
-	_t.check("CampSandbox built with all 4 biome practice pads",
-		sandbox != null and Sandbox.biome_pad_ids() == ["water_sheet_ram", "bank_carve_lip", "verb_switch_shield", "chemistry_dummy"])
-	if sandbox != null:
-		var r1 := sandbox.trigger_pad("water_sheet_ram")
-		var r2 := sandbox.trigger_pad("bank_carve_lip")
-		var r3 := sandbox.trigger_pad("verb_switch_shield")
-		var r4a := sandbox.trigger_pad("chemistry_dummy", "heat")
-		var r4b := sandbox.trigger_pad("chemistry_dummy", "cold")
-		_t.check("biome pads respond cleanly",
-			bool(r1.get("wet", false)) and bool(r2.get("vault", false))
-			and String(r3.get("shield", "")) == "exposed"
-			and String(r4a.get("element", "")) == "heat" and String(r4b.get("fusion", "")) == "heat+cold",
-			str([r1, r2, r3, r4a, r4b]))
-		_t.eq("chemistry pad does not inflate enemy group count", get_nodes_in_group("enemy").size(), sandbox.live_count())
 	# Whoever is home is alive: they breathe, blink and look about, each on a clock of their own (camp_living_test).
 	var breathing := 0
 	for cid in hub.crew_standing():

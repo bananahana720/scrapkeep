@@ -386,3 +386,25 @@ Surface mine_pool(Surface base, vec3 p, vec3 n, vec3 eye, out vec4 shine) {
 	base.occlusion = mix(base.occlusion, 1.0 - wall.a, water);
 	return base;
 }
+
+// The face and the roughness of open water and of the wet ground round it, without the ground's own scans: what mirrors
+// the sky. The lines are those of mine_pool().
+void mine_pool_mirror(vec3 p, inout vec3 n, inout float roughness) {
+	vec2 at = (p.xz - world_works_rect.xy) / world_works_rect.zw;
+	if (world_works_rect.z == 0.0 || min(at.x, at.y) < 0.0 || max(at.x, at.y) > 1.0) { return; }
+	float pool = textureLod(world_works, vec3(at, 0.0), 0.0).a;
+	if (pool <= 0.0) { return; }
+	vec2 dx = dFdx(p.xz);
+	vec2 dy = dFdy(p.xz);
+	float pixel = max(length(dx), length(dy));
+	float level = mine_pool_level(pool, p.xz);
+	float clod = world_patch(p.xz * 0.9 + 2.0) - 0.5;
+	float grit = world_patch(p.xz * 3.1) - 0.5;
+	float lift = max(world_flat(world_floor_layers.z, p.xz, dx, dy, 1.5).ah.a - 0.50, 0.0) * 0.26;
+	float water = smoothstep(0.0, 0.012 + pixel * 0.02, level - POOL_EDGE - lift);
+	roughness = mix(roughness, 0.42, smoothstep(0.30, 0.50, level + 0.10 * clod + 0.05 * grit));
+	roughness = mix(roughness, 0.20, smoothstep(0.43, 0.55, level + 0.05 * clod));
+	roughness = mix(roughness, 0.03, water);
+	vec3 slope = mine_pool_slope(p.xz, pixel);
+	n = normalize(mix(n, normalize(vec3(-slope.x, 1.0, -slope.y)), water));
+}

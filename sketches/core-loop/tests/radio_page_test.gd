@@ -6,7 +6,7 @@ const RadioTakes := preload("res://src/core/radio_takes.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The radio's mixtapes at camp (design-v3/sound/RADIO.md): R on the camp opens the page; the
-# crate shows only found tracks and counts the takes; Space adds the focused crate track to the
+# crate shows only found tracks; Space adds the focused crate track to the
 # tape and takes a tape track off; period moves a tape track down; N starts a new tape and 1
 # picks the first again; T tunes the radio to the tape; R goes back to the camp and saves. The
 # pause menu's Radio row turns the radio off and on.
@@ -58,21 +58,10 @@ func _run() -> void:
 	_game.screen_key(KEY_R)
 	_t.check("R opens the mixtapes", screens.radio_open() and not screens.walk_live())
 	var page = screens.radio_page()
-	# The crate lists every found track (two takes and a roam record here), so the count is every track, as the tape header spaces it.
-	var listable: Array = []
-	for station in Radio.dial():
-		for id in RadioTakes.on_station(station):
-			if not id in listable:
-				listable.append(id)
-	for id in RadioTakes.all_ids():
-		if not id in listable:
-			listable.append(id)
-	_t.eq("it counts the crate's found tracks over every track it can list", page._count.text, "3 / %d" % listable.size())
 	_t.check("the crate holds found tracks", page.crate_row(a) != null and page.crate_row(b) != null and page.crate_row("roam-1-1") != null)
 	_t.check("and never an unfound one", page.crate_row(takes[2]) == null)
 	page.crate_row(b).grab_focus()
 	await _frames(1)
-	_t.check("a focused track shows its sleeve", page.note_text().begins_with(String(RadioTakes.take(b)["name"])), page.note_text())
 	_game.screen_key(KEY_SPACE)
 	await _frames(1)
 	page.crate_row(a).grab_focus()

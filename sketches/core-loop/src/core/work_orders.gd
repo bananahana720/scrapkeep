@@ -59,7 +59,7 @@ const CREW_ORDERS := {
 		"pays": {"option": "shelf_preview"},
 	},
 	"wo_sable_1": {
-		"name": "Spillway Line", "text": "Fire a line skill and break a Spillway Warden.",
+		"name": "Spillway Line", "text": "Fire a line skill and break a Spillway Warden flying Sable.",
 		"track": "crew", "issuer": "pylon_engineer", "maker": "spillway_works", "world": 1,
 		"pilot": "pylon_engineer",
 		"objective": {"all": [
@@ -69,7 +69,7 @@ const CREW_ORDERS := {
 		"pays": {"item": "reserve_tank"},
 	},
 	"wo_sable_2": {
-		"name": "Arch Clearance", "text": "Clear a Dig stage or shatter two pieces.",
+		"name": "Arch Clearance", "text": "Clear a Dig stage or shatter two pieces flying Sable.",
 		"track": "crew", "issuer": "pylon_engineer", "maker": "spillway_works", "world": 2,
 		"pilot": "pylon_engineer", "requires": ["wo_sable_1"],
 		"objective": {"any": [
@@ -86,7 +86,7 @@ const CREW_ORDERS := {
 		"pays": {"override_code": "code_glass_rail"},
 	},
 	"wo_rivet_1": {
-		"name": "Drum Run", "text": "Fire Line Drive and break a kill-first special.",
+		"name": "Drum Run", "text": "Fire Line Drive and break a kill-first special flying Rivet.",
 		"track": "crew", "issuer": "runner_gunner", "maker": "fleet_surplus", "world": 1,
 		"pilot": "runner_gunner",
 		"objective": {"all": [
@@ -103,7 +103,7 @@ const CREW_ORDERS := {
 		"pays": {"item": "warden_ward"},
 	},
 	"wo_rivet_3": {
-		"name": "No Favors", "text": "Down a Highdraft boss or Warden with no kindness.",
+		"name": "No Favors", "text": "Down a Highdraft boss or Warden flying Rivet with no kindness.",
 		"track": "crew", "issuer": "runner_gunner", "maker": "fleet_surplus", "world": 3,
 		"pilot": "runner_gunner", "requires": ["wo_rivet_2"],
 		"objective": {"any": [

@@ -79,7 +79,7 @@ const ARENAS := {
 	"great": {"name": "great", "sky": "dome", "background": Color("141c33"),
 		"ambient": Color("8d9bc0"), "energy": 1.0, "ground_fill": 0.16, "horizon_fill": 0.24, "exposure": 1.12, "saturation": 1.10,
 		"fog": {"color": Color("1b2744"), "density": 0.0010, "light_energy": 0.5, "sun_scatter": 0.0},
-		"sun_color": Color("c2cdea"), "sun_energy": 1.8, "sun_rotation": Vector3(-42.0, 62.0, 0.0),
+		"sun_color": Color("c2cdea"), "sun_energy": 2.05, "sun_rotation": Vector3(-42.0, 62.0, 0.0),
 		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"), "air": {}},
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"
@@ -558,7 +558,7 @@ static func lights(look: Dictionary, sun: DirectionalLight3D) -> Array:
 		return result
 	BakeLook.apply_world_rim(String(look.get("name", "")))
 	var r: Vector3 = look.sun_rotation
-	result.append({"object": sun, "values": {"shadow_normal_bias": 0.30, "light_color": look.sun_color, "light_energy": look.sun_energy,
+	result.append({"object": sun, "values": {"light_color": look.sun_color, "light_energy": look.sun_energy,
 		"visible": look.sun_visible, "rotation": Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)}})
 	if look.has("shadow_reach"):
 		result[-1]["values"]["directional_shadow_max_distance"] = look.shadow_reach

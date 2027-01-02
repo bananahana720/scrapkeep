@@ -64,7 +64,7 @@ const BASE_ROWS := {
 	"hooker": {"faction": FLEET, "role": "controller", "mechanic": "anchor_tether", "telegraph": T_LANE, "holds": false,
 		"breaks": ["speed"], "tag": "hold_tether", "tag_next": "tag_tether_crack", "hold": "hold_tether", "tests": "speed",
 		"world": 1,
-		"work": {"act": "fish", "front_is_z": true, "sound": "field_mooring_reel_active", "alert": 34.0},
+		"work": {"act": "fish", "sound": "field_mooring_reel_active", "alert": 34.0},
 		"job": "Was a mooring winch that hauled barges in.",
 		"line": "Shoots a line at you. Stand still and it jerks you; roll and the whole rig comes off its feet and drags behind you."},
 	"netcaster": {"faction": FLEET, "world": 0, "role": "controller", "mechanic": "air_net", "telegraph": T_INSTANT, "holds": true,
@@ -245,10 +245,6 @@ static func name_of(id: String) -> String:
 static func warden_name(family: String, variant := "") -> String:
 	var names: Dictionary = WARDEN_NAMES.get(family, {})
 	return String(names.get(variant, names.get("", "Warden")))
-
-
-static func job_of(id: String) -> String:
-	return String(row(id).get("job", ""))
 
 
 static func faction_of(id: String) -> String:

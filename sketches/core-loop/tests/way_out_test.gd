@@ -1,4 +1,4 @@
-# smoke: solo timeout=3600s fixed-fps=90
+# smoke: solo timeout=1800s fixed-fps=90
 # A new place: add its row to PLACES (stage, how it is won, the middle of its way out and which way that leads); a hall
 # whose boss falls by its own rules says won: "fight", one that ends with its last bolt says "bolt". Run it alone with
 # --place=NAME and --rate=60 or 90, look at it with --trace, ride it with other dice with --seed=N.
@@ -14,6 +14,7 @@ extends SceneTree
 # is ridden on purpose: a card from every park won before (CARDS). And every park and hall is won twice in one game.
 # AGAIN: a red ride is ridden AGAIN times more, each from up to half a metre beside its start, and tells how many got out.
 # That never makes it green.
+# A fault is planted for a file's own share only; --place=NAME reaches any park.
 # Planted: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
 # own clock after the win, so there the four sticks only show that nothing holds that clock up. A hall whose gates wait
 # for a pick holds its clock while they wait, up to the boss's CHOICE_LIMIT_S: there the sticks ride that long and
@@ -30,7 +31,10 @@ extends SceneTree
 # --plant-shut keeps every arch from taking a ball, so nobody gets out of a park that ends at its arches.
 # HELP is printed for a ball that finds no arch: how many of eight directions carry it FREE_M away. It never makes it free.
 # PLAYERS tells which searching player got a ball to an arch. The first one feels held where the ball hardly moves. Only if
-# it fails, the second looks from the same place for as long: it feels held where the ball comes no nearer.
+# it fails, the second looks from the same place for as long: it feels held where the ball comes no nearer, and it sees
+# rock and walls ahead and steers past them as a player does.
+# SEES: from the place a row names in `sees`, rock stands between the ball and the arches. The second player is asked there
+# alone and has to be through an arch within HARD_S: whoever runs at the rock takes longer. --sees rides nothing else.
 # WALL RULE tells how long the searching player looked and how much of that along walls; both count toward BACK_S. HARD TO FIND: longer than HARD_S.
 
 const Game := preload("res://src/game.gd")
@@ -40,6 +44,7 @@ const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const BossHarness := preload("res://tests/doubles/boss_harness.gd")
 const Boss := preload("res://src/boss/boss.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
 
 # won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall. "bolt"
 # drives home the last bolt of a hall that ends with one; it skips the fight, so it is no proof that the fight can be won.
@@ -63,7 +68,7 @@ const PLACES := {
 	"pit": {"stage": 3, "won": "warden", "back": true, "out": Vector2(-10.0, 306.0), "leads": 0.0, "wide": 24.0, "deep": 57.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [-16.0, 16.0, 12.0, ["forward", "nothing"]], [-16.0, -16.0, 28.0, ["forward", "left", "right"]],
 			[-51.0, -22.0, 0.0, ["nothing"]], [-45.0, 20.0, 0.0, ["nothing"]]]},
-	"sinkhole": {"stage": 4, "won": "warden", "back": true, "out": Vector2(0.0, 305.0), "leads": 180.0, "wide": 24.0, "deep": 40.0,
+	"sinkhole": {"stage": 4, "won": "warden", "back": true, "sees": [120.0, 165.0, 0.0], "out": Vector2(0.0, 305.0), "leads": 180.0, "wide": 24.0, "deep": 40.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [-16.0, 9.0, 12.0, ["forward", "nothing"]], [-16.0, -9.0, 28.0, ["forward", "left", "right"]],
 			[-49.0, 6.6, 0.0, ["nothing", "forward"]], [-83.0, 20.0, 0.0, ["nothing"]], [-45.0, -25.0, 0.0, ["nothing"]], [14.0, -43.0, 0.0, ["nothing"]], [-8.0, -123.0, 0.0, ["nothing"]]]},
 	"waking": {"stage": 4, "won": "bolt", "twice": true, "leads": 0.0, "wide": INF, "deep": INF},
@@ -73,12 +78,29 @@ const PLACES := {
 const CARDS: Array[String] = ["rivet_plating", "runner_overclock", "domino_wire"]
 const LOADED := [23.0, 0.0, 0.0]
 const LOADED_STICKS := ["left", "right"]
+# sees: metres past the arches, metres to the side, speed, as in STARTS.
 # also: more starts for this place, with the sticks they are ridden with. true: the ball has its card already; in a hall,
 # it has taken the first of the gates that wait for a pick.
 # Metres past the arches, metres to the side, speed toward the way out. Every place rides these with every stick.
 const STARTS := [[-16.0, 0.0, 21.0], [23.0, 0.0, 0.0]]
 const STICKS := {"forward": Vector2(0.0, 1.0), "nothing": Vector2.ZERO, "left": Vector2(-1.0, 0.0), "right": Vector2(1.0, 0.0)}
 const RATES: Array[int] = [60, 90]
+# A ride takes most of a minute on GitHub's machines. The parks with the most rides are told in parts, each every n-th ride.
+const PARTS := {"flume": 2, "pit": 2, "sinkhole": 3}
+# All of it takes longer than a job on GitHub has, so each file plays its own places, rates and parts beside the rest.
+const SHARES := {
+	"way_out_test": [["dam", 60, 0]],
+	"way_out_90_test": [["dam", 90, 0]],
+	"way_out_brindle_test": [["brindle", 60, 0], ["brindle", 90, 0]],
+	"way_out_twice_test": [["islands", 60, 0], ["islands", 90, 0], ["crown", 60, 0], ["crown", 90, 0], ["waking", 60, 0], ["waking", 90, 0], ["mind", 60, 0], ["mind", 90, 0]],
+	"way_out_flume_test": [["flume", 60, 0], ["flume", 90, 0]],
+	"way_out_flume_2_test": [["flume", 60, 1], ["flume", 90, 1]],
+	"way_out_pit_test": [["pit", 60, 0], ["pit", 90, 0]],
+	"way_out_pit_2_test": [["pit", 60, 1], ["pit", 90, 1]],
+	"way_out_sinkhole_test": [["sinkhole", 60, 0], ["sinkhole", 90, 0]],
+	"way_out_sinkhole_2_test": [["sinkhole", 60, 1], ["sinkhole", 90, 1]],
+	"way_out_sinkhole_3_test": [["sinkhole", 60, 2], ["sinkhole", 90, 2]],
+}
 const LEAVE_S := 20.0
 const LAND_S := 15.0
 const REST_S := 20.0
@@ -89,6 +111,18 @@ const HARD_S := 15.0
 const NEARER_M := 2.0
 const NEARER_S := 2
 const TRY_S := 3.0
+# What the second player sees up to SEES_M ahead: rock, where the ground rises more than ROCK_M within SEES_STEP_M, and
+# walls, which a ball of EYE_R carried EYE_M above the ground would touch. They look LOOKS - 1 steps of LOOK_STEP to each side.
+const SEES_M := 24.0
+const SEES_STEP_M := 3.0
+const ROCK_M := 2.0
+const LOOKS := 8
+const LOOK_EVERY_S := 0.1
+const DRIVE_MS := 24.0
+const EYE_R := 0.8
+const EYE_M := 1.8
+const WORLD_MASK := 1
+const LOOK_STEP := PI / 12.0
 const FREE_M := 10.0
 # A ball that starts at most this far in front of the arches with forward held is aimed at one: it must get that card.
 const AIMED_M := 20.0
@@ -96,7 +130,7 @@ const FALLS_M := 6.0
 const WIN_S := 20.0
 const FIGHT_FRAMES := 9000
 
-var t := T.new("way_out_test")
+var t := T.new(Shares.suite(self))
 var game
 var offers: Array = []
 var pocket: StaticBody3D
@@ -116,38 +150,73 @@ func _initialize() -> void:
 func _run() -> void:
 	if t.refused:
 		return
-	var places: Array = PLACES.keys()
-	var rates := RATES.duplicate()
+	var file := Shares.suite(self)
+	if file == "way_out_test":
+		Shares.check_whole(t, SHARES, _all())
+	if not t.check("this file has its places", SHARES.has(file)):
+		quit(t.verdict())
+		return
+	var jobs: Array = SHARES[file]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--place=") or arg.begins_with("--rate=") or arg == "--sees":
+			jobs = _all()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--place="):
-			places = [arg.trim_prefix("--place=")]
+			jobs = jobs.filter(func(job: Array) -> bool: return job[0] == arg.trim_prefix("--place="))
 		elif arg.begins_with("--rate="):
-			rates.assign([int(arg.trim_prefix("--rate="))])
+			jobs = jobs.filter(func(job: Array) -> bool: return job[1] == int(arg.trim_prefix("--rate=")))
+		elif arg == "--sees":
+			jobs = jobs.filter(func(job: Array) -> bool: return job[2] == 0 and "sees" in PLACES[job[0]])
 		elif arg.begins_with("--seed="):
 			dice = int(arg.trim_prefix("--seed="))
 		elif arg.begins_with("--plant-"):
 			planted = true
-	for place: String in places:
-		if not t.check(place + " has a row", PLACES.has(place)):
-			continue
-		var row: Dictionary = PLACES[place]
-		for hz: int in rates:
-			Engine.physics_ticks_per_second = hz
-			if not row.get("twice", false):
-				for start: Array in STARTS + row.get("also", []):
-					for stick: String in start[3] if start.size() > 3 else STICKS.keys():
-						await _ride(place, hz, start, stick, [])
-				var cards := CARDS.slice(0, int(row.stage) - 1)
-				if row.won == "warden" and not cards.is_empty():
-					for stick: String in LOADED_STICKS:
-						await _ride(place, hz, LOADED, stick, cards)
-			if not planted:
-				await _twice(place, hz)
+	var _some := t.check("there is a place to ride", not jobs.is_empty())
+	for job: Array in jobs:
+		await _ride_part(job[0], job[1], job[2])
 	if is_instance_valid(game):
 		game.free()
-	print("way_out_test: %d of %d rides with forward held went past the arches without a card" % [missed, rides])
-	print("way_out_test: %d of %d rides only the second player got out" % [only_second, rides])
+	print(file + ": %d of %d rides with forward held went past the arches without a card" % [missed, rides])
+	print(file + ": %d of %d rides only the second player got out" % [only_second, rides])
 	quit(t.verdict())
+
+
+func _all() -> Array:
+	var all := []
+	for place: String in PLACES:
+		for hz in RATES:
+			for part in int(PARTS.get(place, 1)):
+				all.append([place, hz, part])
+	return all
+
+
+# Every ride of one place at one rate, in the order they are told.
+func _rides(place: String, hz: int) -> Array[Callable]:
+	var row: Dictionary = PLACES[place]
+	var all: Array[Callable] = []
+	if not row.get("twice", false):
+		for start: Array in STARTS + row.get("also", []):
+			for stick: String in start[3] if start.size() > 3 else STICKS.keys():
+				all.append(_ride.bind(place, hz, start, stick, []))
+		var cards := CARDS.slice(0, int(row.stage) - 1)
+		if row.won == "warden" and not cards.is_empty():
+			for stick: String in LOADED_STICKS:
+				all.append(_ride.bind(place, hz, LOADED, stick, cards))
+	if not planted or row.get("twice", false) and T.plant_active("--plant-hold"):
+		all.append(_twice.bind(place, hz))
+	return all
+
+
+func _ride_part(place: String, hz: int, part: int) -> void:
+	var row: Dictionary = PLACES[place]
+	Engine.physics_ticks_per_second = hz
+	if part == 0 and row.has("sees") and not planted:
+		await _sees(place, hz)
+	if "--sees" in OS.get_cmdline_user_args():
+		return
+	var all := _rides(place, hz)
+	for i in range(part, all.size(), int(PARTS.get(place, 1))):
+		await all[i].call()
 
 
 func _begin(with: int) -> void:
@@ -191,6 +260,23 @@ func _ride(place: String, hz: int, start: Array, stick: String, cards: Array) ->
 	missed = had[0]
 	only_second = had[1]
 	print("AGAIN %s: %d of %d got out, seeds %s" % [label, home, AGAIN, ", ".join(seeds)])
+
+
+# The second player alone, from a place with rock before the arches.
+func _sees(place: String, hz: int) -> void:
+	var row: Dictionary = PLACES[place]
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row.leads))
+	var label := "%s %d Hz, the second player sees the rock" % [place, hz]
+	_begin(dice)
+	if not t.check(label + ": won", await _win(row, hz, row.sees, way)):
+		return
+	@warning_ignore_start("unsafe_method_access")
+	game.player.reset_to(_spot(row, _middle(row) + way * row.sees[0] + way.cross(Vector3.UP) * row.sees[1]))
+	game.camera.snap(way)
+	@warning_ignore_restore("unsafe_method_access")
+	var found := await _finds_an_arch(row, hz, way, Vector3.INF, label, true)
+	var _soon := t.check(label + " and is soon through an arch", found and looked_s <= HARD_S,
+		"took %.1f s, at most %.0f" % [looked_s, HARD_S] if found else "no arch in %.0f s" % BACK_S)
 
 
 # One ride in a game of its own. Says why the ball is stuck, nothing when it gets out.
@@ -244,10 +330,7 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 	while not _is_out(row) and (ticks < leave_s * hz or thrown and ticks < (leave_s + LAND_S) * hz):
 		player.source.hold = {"move": STICKS[stick]} if STICKS[stick] != Vector2.ZERO else {}
 		if T.plant_active("--plant-hold"):
-			player.reset_to(_spot(row, middle + way * 23.0))
-			# A hall leaves on its own clock whatever the ball does, so there the clock is what stands still.
-			if row.won != "warden":
-				game.flow.play_out = 1.0
+			_nail(row, _spot(row, middle + way * 23.0))
 		if T.plant_active("--plant-marooned") and not thrown and lies == Vector3.INF:
 			player.reset_to(_mouth(row, way, 0.0 if ticks > (leave_s - 1.0) * hz else 12.0))
 		await physics_frame
@@ -307,6 +390,14 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 		", still in the air" if thrown else ", and no arch takes it from there" if open else ""]
 
 
+# Planted: nails the ball down. A hall leaves on its own clock whatever the ball does, so there the clock stands still.
+func _nail(row: Dictionary, at: Vector3) -> void:
+	game.player.reset_to(at)
+	if row.won != "warden":
+		game.flow.play_out = 1.0
+		game.flow.before_ride = func() -> bool: return true
+
+
 func _rests() -> bool:
 	return game.player.state.grounded and game.player.state.velocity.length() < REST_MS
 
@@ -333,6 +424,8 @@ func _twice(place: String, hz: int) -> void:
 					why = ""
 					break
 				game.player.source.hold = {"move": STICKS["forward"]}
+				if T.plant_active("--plant-hold"):
+					_nail(row, _spot(row, _middle(row) + way * 23.0))
 				await physics_frame
 		t.check("%s %d Hz, the %s time in one game, gets out" % [place, hz, ["first", "second"][visit]], why == "",
 			"%s: at %.0v, %s" % [why, game.player.shown_position(), game.flow.state_name()] if why != "" else "")
@@ -478,6 +571,7 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label
 	var along := Vector3.ZERO
 	var rolled := 0
 	var was_off := INF
+	var turn := 0.0
 	for i in int(BACK_S * hz):
 		if _is_out(row) or not game.flow.state == game.flow.GATES:
 			player.source.hold = {}
@@ -506,11 +600,55 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label
 		if i < round_until:
 			to = along
 			rolled += 1
+		elif nearer and not through:
+			if i % roundi(hz * LOOK_EVERY_S) == 0:
+				turn = _past_what_stands(row, to, turn)
+			to = to.rotated(Vector3.UP, turn)
+			# They steer against the way the ball drifts, too.
+			var drift: Vector3 = to * DRIVE_MS - player.state.velocity
+			to = Vector3(drift.x, 0.0, drift.z).normalized()
 		_hold(to)
 		await physics_frame
 	player.source.hold = {}
 	_tell_walls(label + (" (new player: no nearer)" if nearer else " (old player: hardly moved)"), BACK_S, rounds, float(rolled) / hz)
 	return false
+
+
+# How far the second player turns aside where something stands between the ball and the arch: as little as leads past it,
+# and first to the side they already took. They never turn round, so a lane that opens behind them stays a trap.
+func _past_what_stands(row: Dictionary, to: Vector3, was: float) -> float:
+	if row.won != "warden":
+		return 0.0
+	var side := -1.0 if was < 0.0 else 1.0
+	for k in LOOKS:
+		for turn: float in [side * k * LOOK_STEP, -side * k * LOOK_STEP]:
+			if _is_open(to.rotated(Vector3.UP, turn)):
+				return turn
+	return 0.0
+
+
+func _is_open(to: Vector3) -> bool:
+	var floor_at: Callable = game.ctx.terrain.floor_height
+	var space := root.world_3d.direct_space_state
+	var eye := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = EYE_R
+	eye.shape = ball
+	eye.collision_mask = WORLD_MASK
+	@warning_ignore("unsafe_method_access")
+	var at: Vector3 = game.player.shown_position()
+	at.y = floor_at.call(at.x, at.z)
+	for k in int(SEES_M / SEES_STEP_M):
+		var next := at + to * SEES_STEP_M
+		next.y = floor_at.call(next.x, next.z)
+		if next.y - at.y > ROCK_M:
+			return false
+		eye.transform.origin = at + Vector3.UP * EYE_M
+		eye.motion = next - at
+		if space.cast_motion(eye)[0] < 1.0:
+			return false
+		at = next
+	return true
 
 
 func _tell_walls(label: String, looked: float, times: int, seconds: float) -> void:

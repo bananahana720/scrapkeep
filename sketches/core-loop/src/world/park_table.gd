@@ -57,7 +57,8 @@ const PIECE_SWAY := 0.45
 const PIECE_SWAY_S := 3.0
 const PIECE_GLOW := 0.55
 const DROP_S := 0.18
-# Under every rail hang as many lamps as the chain can have steps. So many burn as it has.
+# Under every rail hangs one lamp for each step the chain has. Without a chain none does: a row of dark ones would hang
+# before the way ahead.
 const STEP_LAMP_M := 1.2
 const STEP_GAP_M := 1.8
 const STEP_UNDER_M := 1.5
@@ -738,7 +739,7 @@ func _show_chain() -> void:
 		_shown_steps = steps
 		for shot in _shots:
 			for i in shot.steps.size():
-				shot.steps[i].material_override = _lamp_made if i % TableRules.MOST < steps else _iron
+				shot.steps[i].visible = i % TableRules.MOST < steps
 	if time != _shown_time:
 		_shown_time = time
 		for shot in _shots:
@@ -812,7 +813,7 @@ func _targets(shot: Shot) -> Array[Node3D]:
 		shot.rails.append(rail)
 		var along := way.normalized()
 		for step in TableRules.MOST:
-			var lamp := _part(out[i], _lamp, Vector3.ONE * STEP_LAMP_M, 0.0, _iron)
+			var lamp := _part(out[i], _lamp, Vector3.ONE * STEP_LAMP_M, 0.0, _lamp_made)
 			lamp.position = way * 0.5 + along * STEP_GAP_M * (step - (TableRules.MOST - 1) * 0.5) + Vector3.UP * (TARGET_M - STEP_UNDER_M)
 			shot.steps.append(lamp)
 	return out
