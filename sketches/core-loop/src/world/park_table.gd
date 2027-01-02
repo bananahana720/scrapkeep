@@ -86,8 +86,8 @@ const FLOCK_SHARE := 0.2
 # When the next cog sets out, and how long each is on its way.
 const HOME_NEXT_S := 0.045
 const HOME_S := 0.3
-# Ahead of the ball and over it, where the cog of the shot hung.
-const HOME_FROM_M := Vector2(5.0, 6.0)
+# To the right of the ball, over it and a little ahead: straight ahead a machine or its warning would be behind them.
+const HOME_FROM_M := Vector3(5.5, 4.5, 2.0)
 # How big a cog is as it sets out and as it arrives: the line gets thin towards the ball, so that it shows where it goes.
 const HOME_SIZE := Vector2(1.5, 0.5)
 const LOST_S := 0.7
@@ -378,7 +378,7 @@ func _show_flock(delta: float) -> void:
 # One straight line down into the ball, faster and faster, each cog with its face to the player.
 func _home_at(i: int, box: AABB) -> Transform3D:
 	var gone := (_flock_s - HOME_NEXT_S * i) / HOME_S
-	var from := _flock_way * HOME_FROM_M.x + Vector3.UP * HOME_FROM_M.y
+	var from := _flock_way.cross(Vector3.UP) * HOME_FROM_M.x + Vector3.UP * HOME_FROM_M.y + _flock_way * HOME_FROM_M.z
 	var near := clampf(gone, 0.0, 1.0) ** 2
 	var at := _ctx.player.shown_position() + from * (1.0 - near)
 	var turned := Basis(Vector3.UP, atan2(-_flock_way.x, -_flock_way.z)) * _thin_side(box)
