@@ -5,6 +5,7 @@ extends SceneTree
 # everybody hears when it is called, begins and ends.
 # The table that calls it: its posts, lamps and rails share their meshes, so that the engine draws them in a few goes.
 # guards: src/world/horde.gd step
+# guards: src/world/director.gd advance needs_room
 # guards: src/world/park_table.gd _targets
 
 const T := preload("res://tests/support/t.gd")
@@ -194,20 +195,89 @@ func _by_the_clock() -> void:
 	told = _t.check("also for those after the first", after[1] >= after[0] * Rhythm.SHOTS_WAIT - 0.2, "%.0f s, else %.0f" % [after[1], after[0]])
 
 
-# At a gate the rhythm stands still, and its rest and its fade still keep the clock's machines out.
+# At a gate the rhythm stands still and the clock sends nobody, whatever phase the win found it in. Only a sign that is up
+# runs out. The player may stand there for as long as they like.
 func _at_a_gate() -> void:
-	for phase: int in [Rhythm.Phase.REST, Rhythm.Phase.FADE]:
+	for phase: int in Rhythm.Phase.values():
 		_fresh()
 		var _wait := _until(phase)
+		var stays: int = Rhythm.Phase.HORDE if phase == Rhythm.Phase.SIGN else phase
+		var sent := _sent_at_a_gate()
+		told = _t.check("%s at a gate: nobody is sent for 25 s" % Rhythm.Phase.find_key(phase), _director.rhythm.phase == stays and sent == 0, "%d sent, phase %s" % [sent, Rhythm.Phase.find_key(_director.rhythm.phase)])
+	_fresh()
+	_director.rhythm = null
+	var alone := _sent_at_a_gate()
+	told = _t.check("nobody is sent at a gate in a park without hordes either", alone == 0, "%d sent" % alone)
+	_what_still_comes_at_a_gate()
+	_no_room_made_at_a_gate()
+	for rhythm: Rhythm in [Rhythm.new(5), null]:
+		_back_from_a_gate(rhythm)
+
+
+func _sent_at_a_gate() -> int:
+	_director.arrivals.clear()
+	_director.away = true
+	var sent := 0
+	for _i in roundi(25.0 / STEP):
+		var due := _director.advance(STEP, 0)
+		sent += due.size() + _director.arrivals.size()
 		_director.arrivals.clear()
-		_director.away = true
-		var sent := 0
+	return sent
+
+
+# Who is on the way already lands, and so does who is asked for by name.
+func _what_still_comes_at_a_gate() -> void:
+	_fresh()
+	while _director.arrivals.is_empty():
+		_go(1)
+	var coming := _director.arrivals.size()
+	_director.away = true
+	var asked := _director.request_arrivals("chaser", 1, Vector2.ZERO, Vector2(1.0, 0.0), "", "asked")
+	var landed := 0
+	var by_name := 0
+	for _i in roundi(5.0 / STEP):
+		for spawn in _director.advance(STEP, 0):
+			landed += 1
+			by_name += int(spawn.get("tag", "") == "asked")
+	told = _t.check("who was on the way or is asked for still lands at a gate, and nobody else", asked == 1 and by_name == 1 and landed == coming + 1, "%d were coming, %d asked for, %d landed" % [coming, asked, landed])
+
+
+# With a crowd that no longer grows a far pack goes for the group that is due. At a gate none is due, so nobody goes.
+func _no_room_made_at_a_gate() -> void:
+	var asked: Array[int] = []
+	for away: bool in [false, true]:
+		_fresh()
+		# So late that the clock asks for more than the crowd may hold.
+		_director.stage_time = 1500.0
+		_director.away = away
+		var full := _director.crowd_stops()
+		var steps := 0
 		for _i in roundi(25.0 / STEP):
-			var due := _director.advance(STEP, 0)
-			sent += due.size() + _director.arrivals.size()
-			_director.arrivals.clear()
-		var name_of: String = Rhythm.Phase.find_key(phase)
-		told = _t.check("%s at a gate: nobody is sent for 25 s" % name_of, _director.rhythm.phase == phase and sent == 0, "%d sent, phase %s" % [sent, Rhythm.Phase.find_key(_director.rhythm.phase)])
+			steps += int(_director.needs_room(full))
+			var _due := _director.advance(STEP, full)
+		asked.append(steps)
+	told = _t.check("a full crowd makes room for the group that is due", asked[0] > 0, "asked in %d steps" % asked[0])
+	told = _t.check("and at a gate no far pack is sent away for one that never comes", asked[1] == 0, "asked in %d steps" % asked[1])
+
+
+# The clock did not run up a debt: one group comes at once, the next a whole gap later.
+func _back_from_a_gate(rhythm: Rhythm) -> void:
+	_fresh()
+	_director.rhythm = rhythm
+	var _none := _sent_at_a_gate()
+	_director.away = false
+	var groups: Array[float] = []
+	var gap := _director.interval()
+	for i in roundi(gap * 1.5 / STEP):
+		var _due := _director.advance(STEP, 0)
+		var packs := {}
+		for k in _director.arrivals.size():
+			var arrival: Dictionary = _director.arrivals[k]
+			packs[arrival.get("pack", -2 - k)] = true
+		for _pack: int in packs:
+			groups.append(i * STEP)
+		_director.arrivals.clear()
+	told = _t.check("after a gate the groups come one by one again, %s" % ("with hordes" if rhythm != null else "without"), groups.size() == 2 and groups[0] <= STEP and groups[1] - groups[0] >= gap - 0.1, "at %s s, a gap is %.1f s" % [groups, gap])
 
 
 func _called_though_hurt() -> void:
