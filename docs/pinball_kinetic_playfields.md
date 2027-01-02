@@ -10,7 +10,7 @@ Audited against Scrapkeep `t3/trunk` (`sketches/core-loop/`):
   - Layer 3: `EnemyBase` (`CharacterBody3D`, `GRAVITY = 26.0`, `KNOCK_DECAY = 16.0`, `WALL_SLAM_SPEED = 8.0`).
 - **Player Momentum & Impulse Contract:**
   - `DamageRule.shove()` strips backward force above `KEEP_SPEED = 6.0 m/s` (ideal for pass-through drums like `FenderRun`, too restrictive for solid rebound bumpers).
-  - Kinetic toys use `PlayerBall.add_velocity(dv)` + `PlayerBall.match_roll()` (with explicit speed floor `post_speed >= max(pre_speed, min_exit_speed)` so slow balls get punched harder and fast rolling balls never lose momentum) and `PlayerBall.add_external_accel()` (zero `set_velocity_now()`, zero camera clamping).
+  - The flipper uses only `PlayerBall.add_velocity(push)`: it never sets the speed and never turns the camera.
 - **Enemy Knockback & Pinball Chain Gaps Closed:**
   - `EnemyBase._apply_knock()` only replaces horizontal `_knock` if `push.length() > current_knock.length()`, which previously prevented weaker secondary toy hits from redirecting flying enemies. Added narrow public `EnemyBase.redirect_knock()`, `knocked_speed()`, `apply_field_velocity()`, and `clear_field_velocity()`.
   - Incrementing `knocks` on every toy rebound automatically re-arms `EnemyBase._wall_slam()` and enemy-to-enemy bowling deduplication keys.

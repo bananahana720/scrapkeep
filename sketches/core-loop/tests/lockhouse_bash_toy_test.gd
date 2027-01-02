@@ -109,6 +109,16 @@ func _check_contracts_and_words() -> void:
 			words_ok = false
 	_held = _t.check("all Lockhouse objective prompts fit Objectives.MAX_WORDS (<= 5)", words_ok, str(Lockhouse.OBJECTIVES))
 
+	# What it asks for in each state, and the order in which the developer's key shows them.
+	for next: String in ["damaged", "core_exposed", "jackpot_meltdown"]:
+		_held = _t.eq("the preview goes on to %s" % next, toy.advance_preview_state(), next)
+	for now: String in ["idle", "damaged", "core_exposed", "jackpot_meltdown"]:
+		_held = toy.force_state(now)
+		_step_for(toy, _dt())
+		var asked := toy.objective_text()
+		var words := asked.split(" ", false).size()
+		_held = _t.check("it asks for something in plain words while %s" % now, words >= 2 and words <= Objectives.MAX_WORDS and not asked.contains("_"), asked)
+
 	# FlashGuard clamp check during high-intensity meltdown glow.
 	FlashGuard.on = true
 	_held = toy.force_state("jackpot_meltdown")
@@ -116,13 +126,24 @@ func _check_contracts_and_words() -> void:
 	var core_mesh := toy.get_node("BastionHull/InnerSanctum/CoreShaft/CoreDrumVisual/CoreFlywheel") as MeshInstance3D
 	var core_mat := core_mesh.material_override as StandardMaterial3D
 	var guarded_energy := core_mat.emission_energy_multiplier
+	var guarded_peak := _peak_glow(toy)
 	FlashGuard.on = false
 	toy.step_sim(_dt(), Vector3(0.0, 1.0, 45.0), Vector3.ZERO)
 	var normal_energy := core_mat.emission_energy_multiplier
+	_held = _t.check("FlashGuard lowers the brightest part of it", guarded_peak < _peak_glow(toy) - 0.15, "%.2f, %.2f" % [guarded_peak, _peak_glow(toy)])
 	_held = _t.check("FlashGuard clamps peak core emission below unguarded peak",
 		guarded_energy < normal_energy and guarded_energy <= 1.25,
 		"guarded=%.2f normal=%.2f" % [guarded_energy, normal_energy])
 	toy.free()
+
+
+func _peak_glow(toy: Lockhouse) -> float:
+	var peak := 0.0
+	for mesh: MeshInstance3D in toy.find_children("*", "MeshInstance3D", true, false):
+		var mat := mesh.material_override as StandardMaterial3D
+		if mat != null and mat.emission_enabled:
+			peak = maxf(peak, mat.emission_energy_multiplier)
+	return peak
 
 
 # ---- 2. Articulated 4-State Machine: Idle -> Damaged -> Core Exposed -> Jackpot Meltdown ----
@@ -172,6 +193,8 @@ func _check_articulated_four_states() -> void:
 	_held = _t.check("portcullis lifts open above archway", portcullis.position.y > Lockhouse.SANCTUM_Y + 7.5, "gate_y=%.2f" % portcullis.position.y)
 	var ramp_mid_y: float = toy.ground_height_at(Vector3(0.0, 0.0, Lockhouse.BRIDGE_HINGE_Z + Lockhouse.BRIDGE_LEN * 0.5 * cos(Lockhouse.BRIDGE_OPEN_RAD)))
 	_held = _t.near("ground_height_at follows lowered drawbridge slope", ramp_mid_y, Lockhouse.SANCTUM_Y * 0.5, 0.15)
+	_held = _t.check("the ramp is high at the hinge and low at its toe",
+		toy.ground_height_at(Vector3(0.0, 0.0, 10.4)) > 2.5 and toy.ground_height_at(Vector3(0.0, 0.0, 22.0)) <= 0.3)
 	_held = _t.eq("exposed transition flows into core_exposed_loop", toy.current_clip(), "core_exposed_loop")
 
 	# State 4: Jackpot Meltdown (ram exposed Core Drum).
@@ -310,12 +333,17 @@ func _check_turret_anti_stall_hysteresis() -> void:
 	_held = _t.eq("jammed turrets fire zero shots during jam window", slow_toy.turret_shots, shots_before)
 
 	# HUD spatial hysteresis (110 m show / 130 m hide).
+	slow_toy.reset_state()
+	slow_toy.step_sim(_dt(), Vector3(0.0, 1.0, 140.0), Vector3.ZERO)
+	_held = _t.eq("HUD starts hidden at 140 m", slow_toy.hud_visible(), false)
 	slow_toy.step_sim(_dt(), Vector3(0.0, 1.0, 100.0), Vector3.ZERO)
 	_held = _t.eq("HUD shows inside 110 m", slow_toy.hud_visible(), true)
 	slow_toy.step_sim(_dt(), Vector3(0.0, 1.0, 120.0), Vector3.ZERO)
 	_held = _t.eq("HUD holds at 120 m hysteresis band", slow_toy.hud_visible(), true)
 	slow_toy.step_sim(_dt(), Vector3(0.0, 1.0, 135.0), Vector3.ZERO)
 	_held = _t.eq("HUD hides past 130 m", slow_toy.hud_visible(), false)
+	slow_toy.step_sim(_dt(), Vector3(0.0, 1.0, 120.0), Vector3.ZERO)
+	_held = _t.eq("HUD stays hidden when back at 120 m", slow_toy.hud_visible(), false)
 	fast_toy.free()
 	slow_toy.free()
 
