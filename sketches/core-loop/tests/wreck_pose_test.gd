@@ -6,6 +6,7 @@ extends SceneTree
 # is lit, and it keeps its shadow. The same for every kind that stays.
 # Rammed right before the lens, where it is hidden, each of them is drawn again.
 # PLANT --plant=lists -> [and all of its body is drawn] (only what the machine still lists is given back).
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -194,7 +195,7 @@ func _goes_down(kind: String) -> void:
 	var low := _over_ground(body)
 	t.check("%s lies on the ground" % kind, low > -0.75 and low < 0.15, "%.2f m over it" % low)
 	_rests(body, kind)
-	t.check("%s has its shadow" % kind, skin.any(func(view: GeometryInstance3D) -> bool: return view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
+	t.check("%s has its shadow" % kind, skin.any(func(view: GeometryInstance3D) -> bool: return MachineShadow.shades(view)))
 	if OffShift.loses_paint(kind):
 		_number(kind, skin)
 	var lamp := body.find_child("BreakLamp", true, false) as MeshInstance3D
@@ -445,7 +446,7 @@ func _nearest_cast_shadows() -> void:
 	var standing := OffShift.standing(self)
 	standing.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_squared_to(ball) < b.global_position.distance_squared_to(ball))
 	var casts := standing.map(func(body: Node3D) -> bool:
-		return _skin(body).any(func(view: GeometryInstance3D) -> bool: return view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
+		return _skin(body).any(func(view: GeometryInstance3D) -> bool: return MachineShadow.shades(view)))
 	var want := range(standing.size()).map(func(i: int) -> bool: return i < OffShift.SHADOWS)
 	t.check("only the nearest few cast a shadow", standing.size() == OffShift.SHADOWS + 3 and casts == want, str(casts))
 	OffShift.clear(self)

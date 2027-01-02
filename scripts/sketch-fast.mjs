@@ -220,6 +220,12 @@ export const PATH_RULES = [
     tests: ["tests/park_anchors_test.gd"],
   },
   {
+    // quirk: a machine's shadow has a shape of its own, made from the model by tools/machine_shadow_bake.gd.
+    name: "machine shadows",
+    match: /^assets\/models\/machines\/[^/]+\.(?:glb|res)$|^tools\/machine_shadow_bake\.gd$/,
+    tests: ["tests/machine_shadow_test.gd"],
+  },
+  {
     name: "isle tip solid",
     match: /^assets\/models\/park\/landmark_sky_island(?:_tip)?\.glb$/,
     tests: ["tests/isle_tip_solid_test.gd"],

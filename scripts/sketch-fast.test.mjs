@@ -2467,6 +2467,7 @@ test("a changed model runs the test that compares it with its solid shape", () =
   const index = files({
     "tests/park_anchors_test.gd": "",
     "tests/isle_tip_solid_test.gd": "",
+    "tests/machine_shadow_test.gd": "",
   });
   const runs = (rel) => [...selectTests(index, [rel]).picked.keys()].sort();
   assert.ok(runs("assets/models/park/anchor_cairn_a.glb").includes("tests/park_anchors_test.gd"));
@@ -2474,6 +2475,7 @@ test("a changed model runs the test that compares it with its solid shape", () =
   for (const rel of ["landmark_sky_island", "landmark_sky_island_tip"])
     assert.ok(runs(`assets/models/park/${rel}.glb`).includes("tests/isle_tip_solid_test.gd"), rel);
   assert.deepEqual(runs("assets/models/park/landmark_spire.glb"), []);
+  assert.ok(runs("assets/models/machines/chaser.glb").includes("tests/machine_shadow_test.gd"));
 });
 
 test("keepRedResult preserves .output on passing solo/unbatched runs so XPASS and changed_notes work", () => {

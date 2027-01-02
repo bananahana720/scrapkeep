@@ -49,6 +49,7 @@ const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const FirstMeshes := preload("res://src/presentation/first_meshes.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const SalvageCast := preload("res://src/combat/salvage_cast.gd")
 const BrindleRider := preload("res://src/presentation/brindle_rider.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
@@ -1591,6 +1592,9 @@ static func _uncull(root: Node) -> void:
 		(root as GeometryInstance3D).extra_cull_margin = 16384.0
 	for geo in root.find_children("*", "GeometryInstance3D", true, false):
 		(geo as GeometryInstance3D).extra_cull_margin = 16384.0
+		var shadow := MachineShadow.of(geo)
+		if shadow != null:
+			RenderingServer.instance_set_extra_visibility_margin(shadow.get_instance(), 16384.0)
 
 
 static func spawn_view(kit: Script, parent: Node, target, ground, kind := "") -> Node3D:
