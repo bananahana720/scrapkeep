@@ -1267,6 +1267,11 @@ func lobs(hulk: Dictionary, delta: float) -> bool:
 	return true
 
 
+## True while it flies because the player threw it, and not because something knocked it loose.
+func is_thrown(carrier: Node3D) -> bool:
+	return _flying.has(carrier.get_instance_id())
+
+
 func is_aloft(carrier: Node3D) -> bool:
 	var flight: Flight = _flying.get(carrier.get_instance_id())
 	return flight != null and flight.lands > 0.0
