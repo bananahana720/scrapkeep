@@ -96,6 +96,31 @@ test("a test that goes away takes its names only from the scripts that load it",
   );
 });
 
+test("a plugin's own word is no ask, but a plugin that mentions the script still breaks", () => {
+  const plugins = {
+    "addons/kit/own.gd": "func run(x):\n\tx.in_sheet()\n",
+    "addons/kit/alias.gd":
+      'const Ours := preload("res://src/reactor.gd")\nfunc run():\n\tOurs.in_sheet()\n',
+    "addons/kit/bare.gd": 'func run():\n\tpreload("res://src/reactor.gd").in_sheet()\n',
+    "addons/kit/made.gd":
+      'var ours = load("../../src/reactor.gd").new()\nfunc run():\n\tours.in_sheet()\n',
+    "addons/kit/typed.gd": "func run(ours: Reactor):\n\tours.in_sheet()\n",
+  };
+  const reactor = `class_name Reactor\n${USERS["src/reactor.gd"]}`;
+  repo({ ...USERS, "src/reactor.gd": reactor, ...plugins }, ({ write, asked }) => {
+    write({ "src/reactor.gd": "class_name Reactor\nconst KEPT := 1\n" });
+    const plugged = asked()
+      .map(({ file }) => file.slice(SKETCH.length + 1))
+      .filter((file) => file.startsWith("addons/"));
+    assert.deepEqual(plugged.sort(), [
+      "addons/kit/alias.gd",
+      "addons/kit/bare.gd",
+      "addons/kit/made.gd",
+      "addons/kit/typed.gd",
+    ]);
+  });
+});
+
 test("a script nobody ever loaded takes no name from anybody, and a loaded one still does", () => {
   const asker = {
     "src/other.gd": "func run(w, mesh):\n\tprint(w.SHEET, Color.CORAL)\n\tmesh.CORAL = 1\n",
