@@ -39,7 +39,7 @@ test("godot-affected skips stage promotion pull requests into main", () => {
     names,
     /&& !\(github\.base_ref == 'main' && startsWith\(github\.head_ref, 'stage\/'\)\)/,
   );
-  // The shares of a pull request start only behind the job that is skipped for a promotion.
+  // quirk: the shares of a pull request start only behind the job that is skipped for a promotion.
   assert.match(
     jobBlock("godot-affected"),
     /\(github\.event_name == 'pull_request' && needs\.lint\.result == 'success' && needs\.long-tests\.result == 'success'\)/,
