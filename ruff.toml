@@ -1,0 +1,32 @@
+target-version = "py312"
+line-length = 100
+
+[lint]
+select = [
+  "E",
+  "F",
+  "W",
+  "B",
+  "SIM",
+  "C90",
+  "PLR",
+  "PLW",
+  "UP",
+  "RUF",
+  "S",
+  "I",
+]
+ignore = [
+  "E501",
+  "S101",
+  "S603",
+  "S607",
+]
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.pylint]
+max-branches = 10
+max-args = 4
+max-statements = 50

@@ -7,8 +7,15 @@
   },
   "rules": {
     "eslint/no-await-in-loop": "off",
+    "eslint/no-debugger": "error",
+    "eslint/no-eval": "error",
+    "eslint/no-throw-literal": "error",
+    "eslint/no-unneeded-ternary": "error",
+    "eslint/no-useless-concat": "error",
+    "eslint/no-var": "error",
     "oxc/no-map-spread": "off",
     "unicorn/consistent-function-scoping": "off",
+    "unicorn/no-abusive-eslint-disable": "error",
     "unicorn/no-array-reverse": "off",
     "unicorn/no-array-sort": "off",
     "unicorn/no-new-array": "off",
@@ -17,5 +24,29 @@
     "unicorn/prefer-array-find": "off",
     "unicorn/prefer-set-has": "off",
     "unicorn/prefer-string-starts-ends-with": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["**/*.ts"],
+      "rules": {
+        "eslint/complexity": ["error", 10],
+        "eslint/max-depth": ["error", 3],
+        "eslint/max-lines": ["error", { "max": 300, "skipBlankLines": true, "skipComments": true }],
+        "eslint/max-lines-per-function": [
+          "error",
+          { "max": 50, "skipBlankLines": true, "skipComments": true }
+        ],
+        "eslint/max-params": ["error", 3],
+        "eslint/no-else-return": "error",
+        "eslint/no-empty": "error",
+        "eslint/no-useless-return": "error",
+        "typescript/consistent-type-imports": "error",
+        "typescript/explicit-function-return-type": "error",
+        "typescript/explicit-module-boundary-types": "error",
+        "typescript/no-dynamic-delete": "error",
+        "typescript/no-explicit-any": "error",
+        "typescript/no-non-null-assertion": "error"
+      }
+    }
+  ]
 }
