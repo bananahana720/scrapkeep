@@ -32993,7 +32993,7 @@
   "tests/camp_hub_test.gd: The method \"jukebox_open()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 2,
   "tests/camp_hub_test.gd: The method \"length()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 2,
   "tests/camp_hub_test.gd: The method \"open_walk_page()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 1,
-  "tests/camp_hub_test.gd: The method \"pad_screen_key()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 4,
+  "tests/camp_hub_test.gd: The method \"pad_screen_key()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 1,
   "tests/camp_hub_test.gd: The method \"piece()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 5,
   "tests/camp_hub_test.gd: The method \"plaza_top()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 2,
   "tests/camp_hub_test.gd: The method \"prompt_words()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 3,
