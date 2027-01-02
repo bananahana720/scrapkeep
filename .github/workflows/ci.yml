@@ -351,6 +351,18 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      # The size limits read scripts with oxlint, and their test does too.
+      - name: Restore node_modules cache
+        id: nm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
+
+      - name: Install locked dependencies on cache miss
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund --prefer-offline
+
       - name: Detect Ubuntu release for apt cache key
         if: matrix.shard == 1
         id: os-release
