@@ -15,7 +15,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew", "gap_net"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -67,8 +67,8 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # A dent: how wide in radii of the machine, how deep in shares of its width, how much wider after a second blow, and how
 # crooked the head sits after it. `sheet`: the least size of a part that takes one, in shares of the biggest.
-# What is thrown, and the collar in the sand that a digger comes out of.
-const NO_SHEET := [LOAD, "BurrowMarker"]
+# What is thrown, the collar in the sand that a digger comes out of, and arms of timber.
+const NO_SHEET := [LOAD, "BurrowMarker", "Part_ArmL", "Part_ArmR"]
 # These stand on a flat deck, and the wheels stand out from its corners: up to this height the metal keeps its shape.
 const DECK := {"foreman": 0.6}
 # Where no big sheet comes off by itself, the body itself gives way.
@@ -84,6 +84,7 @@ const WAITS := {
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
 	"tail_loader": {"puffs": true, "parts": {"ClawL": [Vector3.RIGHT, 7.0, 2.6], "ClawR": [Vector3.RIGHT, -7.0, 2.6], "Spout": [Vector3.UP, 5.0, 3.9]}},
 	"anchor_crew": {"puffs": true, "parts": {"AnchorMast": [Vector3(0.9285, 0.0, -0.3714), 1.5, 5.6]}},
+	"gap_net": {"puffs": true, "parts": {"NetArmL": [Vector3.BACK, 3.0, 4.6], "NetArmR": [Vector3.BACK, -3.0, 4.6]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
 	"drill_crew": {"puffs": true, "parts": {"DrillBit": [Vector3.UP, 2.5, 4.8]}},
 	"prop_crew": {"puffs": true, "parts": {"PropCanopy": [Vector3.BACK, 2.0, 5.6]}},
@@ -92,7 +93,9 @@ const WAITS := {
 # on until it lands. So they wind up by the warning alone, and hold the blow for as long as it flies.
 const OUTLASTS_WARNING := ["line_cutter", "kite_drone"]
 # This turns ever faster while it winds up, up to so many radians per second.
-const SPINS_UP := {"line_cutter": "CutterDisc"}
+const SPINS_UP := {"line_cutter": "CutterDisc", "gap_net": "NetFlywheel"}
+# This one runs on at full speed through the blow, then down to a stop in so many seconds.
+const RUNS_ON := {"gap_net": 1.6}
 const SPIN_TOP := 26.0
 # What hangs on the wind: its wings beat a little and its tail runs in a wave, but not in a blow.
 const SAILS := {"kite_drone": {"wing": "KiteWing", "tail": "KiteTail"}}
@@ -272,6 +275,8 @@ var _lean := Vector2.ZERO
 # How far it lies over in a turn, told by one that flies.
 var bank := 0.0
 var _spin := 0.0
+# How fast that runs, 0 to 1, for one that runs on after the blow.
+var _run := 0.0
 # How far what hangs from it has gone round, how fast that swings, and how it lags fore and aft.
 var _whirl := 0.0
 var _whirl_speed := 0.0
@@ -702,6 +707,7 @@ func settle() -> void:
 	_lean = Vector2.ZERO
 	bank = 0.0
 	_spin = 0.0
+	_run = 0.0
 	_whirl = 0.0
 	_whirl_speed = 0.0
 	_lag = 0.0
@@ -965,7 +971,12 @@ func _physics_process(delta: float) -> void:
 	_keep_time(delta)
 	_aim()
 	if SPINS_UP.has(kind):
-		_spin = fposmod(_spin + SPIN_TOP * _warned() * delta * EnemyMotion.motion_scale, TAU) if _pose == "windup" else 0.0
+		if RUNS_ON.has(kind):
+			var wanted := _warned() if _pose == "windup" else (1.0 if _pose == "strike" else 0.0)
+			_run = maxf(wanted, _run - delta / float(RUNS_ON[kind]))
+			_spin = fposmod(_spin + SPIN_TOP * _run * delta * EnemyMotion.motion_scale, TAU)
+		else:
+			_spin = fposmod(_spin + SPIN_TOP * _warned() * delta * EnemyMotion.motion_scale, TAU) if _pose == "windup" else 0.0
 	if WHIRLS.has(kind):
 		_swing(delta)
 	_wait(delta)
