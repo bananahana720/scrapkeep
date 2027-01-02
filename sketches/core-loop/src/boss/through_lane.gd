@@ -4,6 +4,7 @@ extends Node3D
 # The rule a player learns: any pass takes one plate; a fast pass down the middle takes two.
 # It holds what the ball can touch in there (the deck and two side walls), lifts the back door, and judges the pass.
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const CraftGeo := preload("res://src/combat/elite_affixes.gd")
 
 const CLEAN_MPS := 28.0
@@ -97,10 +98,10 @@ func inside(ball_local: Vector3) -> bool:
 
 
 # True in the step in which the ball's own way crosses the core.
-func crosses(ball_local: Vector3, core_local: Vector3) -> bool:
+func crosses(ball_local: Vector3, core_local: Vector3, toy: Transform3D) -> bool:
 	var from := _was
 	_was = ball_local
-	if not open or not ball_local.is_finite() or not from.is_finite() or from.distance_to(ball_local) > STEP_MOST_M:
+	if not open or not ball_local.is_finite() or not BallStep.rolled(from, ball_local, STEP_MOST_M, toy):
 		return false
 	return Geometry3D.get_closest_point_to_segment(core_local, from, ball_local).distance_to(core_local) <= TOUCH_M
 

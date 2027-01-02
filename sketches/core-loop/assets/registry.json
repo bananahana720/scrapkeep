@@ -11605,6 +11605,42 @@
    }
   },
   {
+   "id": "machine_gap_net.glb",
+   "path": "res://assets/models/machines/gap_net.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in gap_net.json"
+   }
+  },
+  {
+   "id": "machine_gap_net_far.glb",
+   "path": "res://assets/models/machines/gap_net_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_gap_net_parts.glb",
+   "path": "res://assets/models/machines/gap_net_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_hooker.glb",
    "path": "res://assets/models/machines/hooker.glb",
    "class": "enemy",
@@ -77253,6 +77289,9 @@
   "machine_foreman.glb",
   "machine_foreman_far.glb",
   "machine_foreman_parts.glb",
+  "machine_gap_net.glb",
+  "machine_gap_net_far.glb",
+  "machine_gap_net_parts.glb",
   "machine_hooker.glb",
   "machine_hooker_far.glb",
   "machine_hooker_parts.glb",

@@ -46,11 +46,11 @@ class Glb:
     def tidy(self):
         """Leaves out the numbers no longer asked for, so that a file does not grow each time it gets new moves."""
         j = self.j
-        used = {i for m in j["meshes"] for p in m["primitives"] for i in [p["indices"], *p["attributes"].values(), *(v for t in p.get("targets", []) for v in t.values())]}
+        used = {i for m in j.get("meshes", []) for p in m["primitives"] for i in [p["indices"], *p["attributes"].values(), *(v for t in p.get("targets", []) for v in t.values())]}
         used |= {s["inverseBindMatrices"] for s in j.get("skins", [])} | {s[k] for a in j["animations"] for s in a["samplers"] for k in ("input", "output")}
         new = {old: k for k, old in enumerate(sorted(used))}
         j["accessors"] = [j["accessors"][i] for i in sorted(used)]
-        for m in j["meshes"]:
+        for m in j.get("meshes", []):
             for p in m["primitives"]:
                 p["indices"] = new[p["indices"]]
                 for group in [p["attributes"], *p.get("targets", [])]:

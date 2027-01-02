@@ -1,4 +1,4 @@
-# smoke: solo
+# smoke: solo fixed-fps=15
 extends SceneTree
 # guards: src/presentation/audio.gd _connect_all
 
