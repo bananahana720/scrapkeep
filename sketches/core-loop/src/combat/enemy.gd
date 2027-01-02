@@ -4456,6 +4456,11 @@ static func is_standard_far_script(script: Script) -> bool:
 	return not _is_one_of(script, OWN_FAR_MOVES)
 
 
+# It hovers or lives in the ground, so it sets its own height in every step.
+func keeps_height() -> bool:
+	return _is_one_of(get_script(), OFF_THE_GROUND)
+
+
 static func _is_one_of(script: Script, paths: Array) -> bool:
 	var cur := script
 	while cur != null:
