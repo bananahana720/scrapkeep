@@ -167,7 +167,10 @@ func _impact(enemy, rate: int) -> void:
 			if point.distance_to(Vector3(side * 2.0, -0.78, 1.36)) < 0.25 and node.global_basis.y.dot(plates.global_basis.x) * side > 0.5:
 				fans[side] = true
 		elif node is Threat.Flash:
-			for light in node.get_children().filter(func(child: Node) -> bool: return child.get_script() == GroundLight):
+			var flash: Node = node
+			for light: GeometryInstance3D in flash.find_children("*", "GeometryInstance3D", false, false):
+				if light.get_script() != GroundLight:
+					continue
 				var extent: Vector4 = light.get_instance_shader_parameter("extent")
 				var fill: Vector4 = light.get_instance_shader_parameter("fill")
 				if light.visible and fill.x >= 1.0 and fill.w > 0.0 and is_equal_approx(extent.y, 6.0):
