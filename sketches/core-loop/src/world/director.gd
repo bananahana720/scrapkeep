@@ -1378,7 +1378,7 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 	var at := _horde_spot(by_then, _heading(velocity, forward), kinds.size()) if _heavy and not _limited else spawn_spot(ball, velocity, forward)
 	if at == Vector2.INF:
 		return true
-	var queued := _place_pack(at, kinds, ball, _next_pack == elite, room)
+	var queued := _place_pack(at, kinds, by_then, _next_pack == elite, room)
 	if _park_map != null and queued == 0:
 		return true
 	packs.append({"id": _next_pack["id"], "kinds": kinds.duplicate(), "tests": ""})
