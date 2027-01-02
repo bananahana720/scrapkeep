@@ -8,7 +8,7 @@ const TESTS = path.join(REPO_ROOT, "sketches/core-loop/tests");
 const SETUP_S = 180;
 
 const jobSeconds = (workflow) =>
-  60 * Number(/^ {2}godot-affected:\n[\s\S]*?^ {4}timeout-minutes: (\d+)$/m.exec(workflow)[1]);
+  60 * Number(/^ {2}godot-owed:\n[\s\S]*?^ {4}timeout-minutes: (\d+)$/m.exec(workflow)[1]);
 
 const askedSeconds = (source) => Number(/^# smoke:.*\btimeout=(\d+)s/m.exec(source)?.[1] ?? 0);
 

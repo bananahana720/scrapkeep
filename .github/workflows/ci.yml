@@ -574,6 +574,9 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean import on a push takes up to 20 minutes by itself.
     timeout-minutes: 45
+    # Every shard ranks the same tests before it takes its part, so each of them gives the same list.
+    outputs:
+      owed: ${{ steps.affected.outputs.owed }}
     strategy:
       fail-fast: false
       matrix:
@@ -661,6 +664,7 @@ jobs:
 
       - name: Run affected Godot tests
         if: github.event_name == 'pull_request'
+        id: affected
         shell: bash
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
@@ -681,8 +685,10 @@ jobs:
           node scripts/ci/check-budget.mjs --label godot-affected --budget 1320 -- \
             node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget "$budget" --width "$(nproc)" --ci-godot-only \
               --owe "$RUNNER_TEMP/owed-full-runs.json" "${shard_args[@]}"
+          owed="$(node -p 'JSON.stringify(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).alone)' "$RUNNER_TEMP/owed-full-runs.json")"
+          printf 'owed=%s\n' "$owed" >> "$GITHUB_OUTPUT"
 
-      # A test that was stopped, or never started because it is too long, has shown nothing. This machine plays it alone
+      # A test that was stopped has shown nothing. This machine plays it alone
       # and to its end for this very commit, so a full run is seen and never claimed. No list, no pass.
       - name: Play stopped tests to their end
         if: github.event_name == 'pull_request'
@@ -703,6 +709,97 @@ jobs:
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
         run: node scripts/prove-check.mjs --godot --base "$PR_BASE_SHA"
+
+  # A long test that guards what a pull request changes is played to its end, each on a machine of its own: one after
+  # another behind the affected tests they never fitted into that job's time.
+  godot-owed:
+    name: Long game test to its end (${{ matrix.test }})
+    needs: [changes, godot-affected]
+    if: >-
+      !cancelled()
+      && github.event_name == 'pull_request'
+      && needs.godot-affected.result == 'success'
+      && needs.godot-affected.outputs.owed != '[]'
+    runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # The other machines stay free for everyone else.
+      max-parallel: 6
+      matrix:
+        test: ${{ fromJson(needs.godot-affected.outputs.owed || '[""]') }}
+    steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
+      # branch, because main holds another age of the game and a pull request may read the caches of both.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ runner.os }}-git-files-v2-${{ github.base_ref }}-
+
+      - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+        with:
+          filter: blob:none
+          fetch-depth: 2
+          fetch-tags: false
+          persist-credentials: true
+
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore Godot import cache
+        id: import-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sketches/core-loop/.godot
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+
+      - name: Setup pinned Godot and validate import cache
+        id: setup-godot
+        uses: ./.github/actions/setup-godot
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
+          godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
+          import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
+
+      - name: Play this test to its end
+        shell: bash
+        env:
+          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
+          OWED_TEST: ${{ matrix.test }}
+        run: |
+          set -euo pipefail
+          code=0
+          printf '{"head":"%s","tests":["%s"]}' "$(git rev-parse HEAD)" "$OWED_TEST" > "$RUNNER_TEMP/owed-full-run.json"
+          node scripts/sketch-fast.mjs --full "$RUNNER_TEMP/owed-full-run.json" --base "$PR_BASE_SHA" --receipt full \
+            | tee "$RUNNER_TEMP/full-runs.log" || code=$?
+          grep -E '^(PASS|FAIL|NO VERDICT) tests/|FULL RUN|base-red|^  red in ' "$RUNNER_TEMP/full-runs.log" >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$code"
 
   godot-full:
     name: Godot full suite (${{ matrix.shard }}/12, duration-balanced)
@@ -806,7 +903,7 @@ jobs:
   ci-gate:
     # Into main the name stays the one that the branch rule asks for.
     name: ${{ needs.changes.outputs.draft == 'true' && github.base_ref != 'main' && 'CI gate for a draft (the batch that joins it plays the affected Godot tests)' || 'CI gate' }}
-    needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-full]
+    needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-owed, godot-full]
     # A newer push cancels this run. With always() the gate still waited for a free machine then, up to 21 minutes, and
     # the newer run waited behind it. Into main it stays: there the gate is a required check, and a skipped one passes.
     if: ${{ !cancelled() || github.base_ref == 'main' }}

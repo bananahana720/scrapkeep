@@ -29,6 +29,16 @@ export const JOB_RULES = {
     on: (run, outputs) =>
       (isPull(run) || isPush(run)) && !isStagePromotion(run) && !isDraft(run, outputs),
   },
+  "godot-owed": {
+    after: "godot-affected",
+    on: (run, outputs) =>
+      isPull(run) &&
+      outputs.godot === "true" &&
+      !isStagePromotion(run) &&
+      !isDraft(run, outputs),
+    // quirk: only the list itself may say that nothing is owed. No list is no pass.
+    idle: (needs) => needs["godot-affected"]?.outputs?.owed === "[]",
+  },
   "godot-full": {
     on: (run) =>
       run.event === "merge_group" || (run.event === "workflow_dispatch" && run.fullSuite === true),
@@ -62,6 +72,8 @@ export function judgeGate({ needs, run }) {
       problems.push(`${name} cannot be judged: changes gave no answer for "${asks}"`);
     else if (ended === "skipped" && jobWanted(name, run, outputs) && waitsFor(name, run, needs))
       notes.push(`${name} did not start: ${waitsFor(name, run, needs)} has to be green first`);
+    else if (ended === "skipped" && JOB_RULES[name].idle?.(needs))
+      notes.push(`${name} did not run: no long test is owed`);
     else if (ended === "skipped" && jobWanted(name, run, outputs))
       problems.push(`${name} was skipped, but this ${run.event} needed it: look at its if:`);
     else if (ended === "skipped") notes.push(`${name} did not run: not needed here`);

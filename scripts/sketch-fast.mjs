@@ -2644,7 +2644,11 @@ async function runMain(registerCleanup) {
     writeJsonAtomic(file, receipt);
     log(`receipt ${file}`);
     if (options.owe)
-      writeJsonAtomic(path.resolve(options.owe), { head: headSha, tests: receipt.owed ?? [] });
+      writeJsonAtomic(path.resolve(options.owe), {
+        head: headSha,
+        tests: receipt.owed ?? [],
+        alone: receipt.owed_alone ?? [],
+      });
     const onlyUnjudged = !receipt.ok && receipt.stages.every((row) => row.ok || row.no_verdict);
     log(
       `sketch:fast ${onlyUnjudged ? "NO VERDICT" : receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.`,
@@ -2893,8 +2897,8 @@ async function runMain(registerCleanup) {
         !isBot(sourceOf(sketchDir, test)) &&
         (shares.has(test) || timings[test] > FIT_MAX_MS || tooLong(test)),
     });
-    const { index: part, total } = options.shard ?? { index: 1, total: 1 };
-    receipt.owed = all.filter((_, at) => at % total === part - 1);
+    // quirk: every shard sees the same list here, and the workflow gives each of these tests a machine of its own.
+    receipt.owed_alone = all;
     if (all.length)
       log(
         `they guard what changed and are not in this run, so each is owed one to its end: ${all.join(", ")}`,
