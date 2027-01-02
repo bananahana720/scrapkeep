@@ -516,11 +516,11 @@ func _watch_quiet(delta: float) -> void:
 
 
 # Water carries the ball out of the park, or the arches have thrown it high over it: whoever drives may go on with their
-# story until that is over. A plain launch takes less than a second, too short to read in.
+# story until that is over. In the air a warning takes their words down. A plain launch takes less than a second, too short to read in.
 func _watch_leaving() -> void:
 	var was := _leaving
 	@warning_ignore("unsafe_method_access")
-	_leaving = _game.flow.has_method("on_the_way") and _game.flow.on_the_way()
+	_leaving = _game.flow.has_method("on_the_way") and _game.flow.on_the_way() and (_game.flow.ride_carrying() or not _drawer.warned())
 	if _leaving and not was:
 		notice("own_story")
 	elif was and not _leaving:

@@ -42,6 +42,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #          first, a danger call and a finished job excepted
 #   R3-R4  on a high throw out of a park a pilot may speak over a crew's ticket that only waits for its card, and not once
 #          the ticket can be read
+#   R5     the bubble knows of an attack that is being shown
 #   R1-R2  what is told while water carries the ball is up though cards are held back, and goes with the ride
 
 # PLANT --plant-no-line -> [W3b the Warden's line follows the hello]
@@ -521,4 +522,11 @@ func _ticket_waits(busy: ScreenBusy) -> void:
 	_t.check("R4 one that is being read does", _beat.speaking() and busy.showing() == "" and not _bubble.open_on_the_way(),
 		"speaking %s, holder '%s'" % [_beat.speaking(), busy.showing()])
 	_beat.stop_all()
+	var before: bool = _bubble.warned()
+	var mark := Node.new()
+	mark.add_to_group(Threat.GROUP)
+	_game.add_child(mark)
+	var during: bool = _bubble.warned()
+	mark.free()
+	_t.check("R5 an attack that is shown is a warning, until it is gone", not before and during and not _bubble.warned(), "before %s, during %s" % [before, during])
 @warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")

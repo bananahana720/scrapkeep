@@ -17,6 +17,8 @@ const UP := 8.4
 var _t: T
 var _game: Game
 var _hz := 60
+# How fast the arches threw the ball along the ground.
+var _thrown := 0.0
 
 
 func _initialize() -> void:
@@ -57,6 +59,7 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
+	_game.events.launched.connect(func(velocity: Vector3) -> void: _thrown = _flat(velocity))
 	var parts := _parts()
 	for part: String in parts:
 		if only.is_empty() or part in only:
@@ -106,7 +109,7 @@ func _gone(stage: int) -> bool:
 
 
 # Steps until the park is left, and what was seen in them: the seconds, whether the ball was on the way in every one, when the
-# pilot spoke, how fast the ball went along the ground as the picture began to close, the lowest and the slowest it was.
+# pilot spoke, the lowest and the slowest it was.
 # What is held down is let go after `keeps` seconds.
 func _until_out(stage: int, keeps := INF) -> Dictionary:
 	var flats := PackedFloat32Array([_flat(_game.player.state.velocity)])
@@ -116,7 +119,8 @@ func _until_out(stage: int, keeps := INF) -> Dictionary:
 		out.always = out.always and _game.flow.on_the_way()
 		out.scale = out.scale and Engine.time_scale == 1.0
 		out.inside = out.inside and _game.ctx.terrain.contains(at)
-		out.landed = out.landed or _game.player.state.grounded
+		# It may still touch the ground it is thrown from.
+		out.landed = out.landed or flats.size() > 3 and _game.player.state.grounded
 		out.low = minf(out.low, at.y)
 		if _pilot_speaks():
 			out.told = minf(out.told, float(flats.size()) / _hz)
@@ -128,7 +132,6 @@ func _until_out(stage: int, keeps := INF) -> Dictionary:
 			out.brakes = maxf(out.brakes, (flats[-2] - flats[-1]) * _hz)
 	out.slowest = Array(flats).min()
 	out.s = float(flats.size()) / _hz
-	out.flat = flats[maxi(0, flats.size() - roundi(_game.flow.LAUNCH_FLIGHT * _hz) - 1)]
 	return out
 
 
@@ -146,16 +149,17 @@ func _flat(v: Vector3) -> float:
 	return Vector2(v.x, v.z).length()
 
 
-# What the next place was entered with: `flat` along the ground. A park may ask for more than the ball has; a boss's place has
+# The next place is entered as fast along the ground as the arches threw the ball, or faster where it `landed` on a slope. A park may ask for more than the ball has; a boss's place has
 # an entrance of its own, so there the run that was saved for it is read.
-func _enters_well(label: String, stage: int, flat: float) -> void:
+func _enters_well(label: String, stage: int, landed := false) -> void:
+	var flat := _thrown
 	var saved := _saved()
 	if _game.flow.state != _game.flow.BOSS:
 		flat = _flat(_game.flow.arrival_velocity(stage + 1, Vector3(flat, 0.0, 0.0)))
 		var entered: Vector3 = _game.run.snapshot_value("entry_velocity")
 		_t.check(label + ": the next park is entered as it is saved", entered.is_equal_approx(saved), "%.2v, saved %.2v" % [entered, saved])
-	_t.check(label + ": the speed along the ground is kept, and the ball rises as after a short launch",
-		absf(_flat(saved) - flat) < SLACK_MPS and is_equal_approx(saved.y, UP), "%.2v, it had %.2f m/s" % [saved, flat])
+	_t.check(label + ": the ball is as fast along the ground as it was thrown, and rises as after a short launch",
+		_flat(saved) > flat - SLACK_MPS and (landed or _flat(saved) < flat + SLACK_MPS) and is_equal_approx(saved.y, UP), "%.2v, thrown at %.2f m/s" % [saved, flat])
 
 
 func _nothing_left(label: String) -> void:

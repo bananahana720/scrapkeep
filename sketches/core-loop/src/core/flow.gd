@@ -150,7 +150,7 @@ var _flight := 0.0
 var _throw_left := 0.0
 var _threw := false
 var _threw_from := 0.0
-# How fast the ball went along the ground as the throw ended.
+# How fast the ball goes along the ground into the next park at the least: as fast as it was thrown.
 var _threw_flat := 0.0
 var _seam_take := false
 # The picture that covers the way from a fallen boss into the next world is running.
@@ -1369,7 +1369,6 @@ func begin_throw() -> float:
 	_throw_left = maxf(0.0, seconds - LAUNCH_FLIGHT)
 	_threw = _throw_left > 0.0
 	_threw_from = ctx.player.ball_position().y
-	_threw_flat = 0.0
 	return seconds
 
 
@@ -1392,7 +1391,7 @@ func on_the_way() -> bool:
 	return ride_carrying() or _threw and state == LAUNCH and _launched
 
 
-# Nobody has a hand in what the ball does now: it flies over to the next park, or the water lifts it there. After a
+# The ball is on its way to the next park, in a throw the player steers or on the water, and an ultimate would be lost. After a
 # prize is taken the player still rolls and fights in this one.
 func leaving() -> bool:
 	return state == LAUNCH and _launched or ride_carrying()
@@ -2061,7 +2060,6 @@ func physics_step(delta: float) -> void:
 				_throw_left -= delta
 				if _throw_over():
 					_throw_left = 0.0
-					_threw_flat = Vector2(ctx.player.state.velocity.x, ctx.player.state.velocity.z).length()
 					_seam_take = _play_seam_take()
 			elif _launched:
 				_flight += delta
@@ -2073,8 +2071,8 @@ func physics_step(delta: float) -> void:
 	_rescue_if_fallen(ball)
 
 
-# A ball thrown high comes down hard; it enters the next place as one from the short flight does, and a landing while
-# the picture closes takes no speed from it.
+# A ball thrown high comes down hard; it enters the next place as one from the short flight does. The air takes speed from
+# it on the way up and a landing may take all of it, so it has back what it was thrown with.
 func _way_in(velocity: Vector3) -> Vector3:
 	if not _threw:
 		return velocity
@@ -2414,6 +2412,7 @@ func _on_launched(velocity: Vector3) -> void:
 		_set_state(LAUNCH)
 		_launched = true
 		_flight = 0.0
+		_threw_flat = Vector2(velocity.x, velocity.z).length()
 		_prewarm_next_stage_events()
 		_save_cleared(_way_in(velocity))
 		if not _threw:

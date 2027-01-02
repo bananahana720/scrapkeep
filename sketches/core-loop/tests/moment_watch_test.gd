@@ -104,6 +104,7 @@ class Drawer extends RefCounted:
 	var lines: Array = []
 	var up := 0.0
 	var fighting := false
+	var warns := false
 	# Seconds the crew's hello stays up to be read.
 	var hello := 0.0
 	var hello_cut := false
@@ -125,6 +126,9 @@ class Drawer extends RefCounted:
 
 	func tell_on_the_way(speaker: String, words: String) -> void:
 		say_line(speaker, words)
+
+	func warned() -> bool:
+		return warns
 
 	func end_of_the_way() -> void:
 		up = 0.0
@@ -354,6 +358,34 @@ func _throws() -> void:
 		@warning_ignore("return_value_discarded")
 		_t.check("%d Hz: a high throw brings a line at once, and its end takes it down" % int(hz),
 			at_once and rig[2].up == 0.0, "%s, up %.2f s" % [rig[2].lines, rig[2].up])
+	_warnings()
+
+
+# A warning in the air goes before the line. On the water it changes nothing.
+@warning_ignore_start("return_value_discarded")
+func _warnings() -> void:
+	var rig := _game(_profile("warned"))
+	_settle(rig)
+	rig[2].warns = true
+	rig[0].flow.thrown = true
+	_play(rig, 0.5)
+	_t.eq("no line comes up in the air under a warning", rig[2].lines, [])
+	rig[2].warns = false
+	_play(rig, 0.5)
+	_t.check("it comes once the warning is gone", rig[2].lines == ["own_story"] and rig[2].up > 0.0, str(rig[2].lines))
+	rig[2].warns = true
+	_play(rig, 0.1)
+	_t.check("a warning takes it down", rig[2].up == 0.0, "up %.2f s" % rig[2].up)
+	rig[2].warns = false
+	_play(rig, 0.5)
+	_t.check("and it may come back", rig[2].lines == ["own_story", "own_story"] and rig[2].up > 0.0, str(rig[2].lines))
+	rig = _game(_profile("warned_ride"))
+	_settle(rig)
+	rig[2].warns = true
+	rig[0].flow.carried = true
+	_play(rig, 0.5)
+	_t.check("on the water a line comes under a warning all the same", rig[2].lines == ["own_story"] and rig[2].up > 0.0, str(rig[2].lines))
+@warning_ignore_restore("return_value_discarded")
 
 
 # A fast ball is on a Warden's ground in short visits, and a retry gives the Warden a new body.

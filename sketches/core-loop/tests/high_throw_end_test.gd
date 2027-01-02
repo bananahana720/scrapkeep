@@ -48,12 +48,11 @@ func _slams_low() -> void:
 		over = ball.y - _game.ctx.terrain.height(ball.x, ball.z)
 		if over < LOW_M and _game.player.state.velocity.y < 0.0:
 			break
-	var flat := _flat(_game.player.state.velocity)
 	_game.player.source.hold = {"brake_held": true}
 	var out := await _until_out(3)
 	_game.player.source.hold = {}
 	_t.check("a slam near the ground lands before the park is left", out.landed and over < LOW_M, "from %.1f m" % over)
-	_enters_well("a slam near the ground", 3, flat)
+	_enters_well("a slam near the ground", 3)
 
 
 # The slam's key stays down from one park into the next.
@@ -62,7 +61,7 @@ func _keeps_the_key() -> void:
 		return
 	await _ticks(_hz)
 	_game.player.source.hold = {"brake_held": true}
-	var out := await _until_out(5)
+	await _until_out(5)
 	var slams := false
 	var up: float = _game.player.state.velocity.y
 	for i in _hz >> 1:
@@ -70,7 +69,7 @@ func _keeps_the_key() -> void:
 		await physics_frame
 	_game.player.source.hold = {}
 	_t.check("a key still down does not slam in the next park", _game.run.stage == 6 and not slams and absf(up - UP) < 1.0, "%.1f m/s up, slams %s" % [up, slams])
-	_enters_well("a key still down", 5, out.flat)
+	_enters_well("a key still down", 5)
 
 
 # The key goes down `at` seconds into the throw and up again `keeps` seconds later. In the first moment the launch still has the ball.
@@ -81,7 +80,7 @@ func _hurries(label: String, at: float, keeps: float) -> void:
 	_game.player.source.hold = {"brake_held": true}
 	var out := await _until_out(4, keeps)
 	_t.check(label + ": the next place comes %.1f s after the press" % _game.flow.LAUNCH_FLIGHT, absf(out.s - _game.flow.LAUNCH_FLIGHT) <= SLACK_S, "%.2f s" % out.s)
-	_enters_well(label, 4, out.flat)
+	_enters_well(label, 4)
 
 
 func _steers() -> void:

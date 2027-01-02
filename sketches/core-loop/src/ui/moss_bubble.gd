@@ -782,13 +782,18 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
-# While water or a high throw takes the ball out of a park nobody fights and there is nothing to steer: a pilot may tell something.
+# While water or a high throw takes the ball out of a park, far from every fight, a pilot may tell something.
 func open_on_the_way() -> bool:
 	@warning_ignore("unsafe_cast")
 	var busy := _busy() as ScreenBusy
 	@warning_ignore("unsafe_method_access")
 	return busy != null and busy.showing() == "" and _game.flow.on_the_way() and not get_tree().paused and not _close_up() \
 		and not _words_up() and not visible and _exchange.is_empty() and not _intro_showing
+
+
+# Whether an attack is being shown to the player.
+func warned() -> bool:
+	return WhyCallout.threat_live(get_tree() if is_inside_tree() else null)
 
 
 func tell_on_the_way(speaker: String, words: String) -> void:
