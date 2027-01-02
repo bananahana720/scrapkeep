@@ -82,12 +82,5 @@ func _run() -> void:
 		t.eq("surge lead bonus", run.cogs - before, 260 if fast else 160)
 		game.player.reset_to(Vector3.ZERO)
 		acts.clear()
-	var overtime := preload("res://src/world/overtime.gd").new()
-	var gains := []
-	for rings in 4:
-		overtime.rings = rings
-		gains.append(overtime.next_reward())
-	t.eq("increment at each bell", gains, ["+PANEL", "+RARE", "+RARE +CORE", ""])
-	overtime.free()
 	game.free()
 	quit(t.verdict())

@@ -11,7 +11,7 @@ const T := preload("res://tests/support/t.gd")
 # park_dam: the flag is explicitly disabled and a won yard then offers nothing; with --overtime=on a won
 # yard (stage_locks.gd _pay_crew) offers the bell, the pot and the sluice; each ring lands the row's
 # last wave plus a plated brute as yard crew, three at most; a ram at speed rings the bell and a
-# slow touch does not; the pot pays by rings and ends the overtime; the sluice warns, floods for its
+# slow touch does not; the pot pays by fallen elites and ends the overtime; the sluice warns, floods for its
 # rung length, soaks the machines (wet armour) and carries the ball along the flow; an arc hit on a
 # soaked machine jumps once to the soaked machines near it; leaving the stage clears it all.
 # Evidence limit: the rules and the wiring, not a played yard; whether the gamble pulls a player
@@ -61,10 +61,10 @@ func _count(kind: String) -> int:
 
 
 func _rows() -> void:
-	for kind in ["overtime_offered", "overtime_rung", "overtime_paid", "sluice_warning", "sluice_open"]:
+	for kind in ["overtime_offered", "overtime_rung", "overtime_filled", "overtime_paid", "sluice_warning", "sluice_open"]:
 		_t.check("%s has a WORLD_ROWS row" % kind, not EventKinds.world_row(kind).is_empty())
 	_t.check("the dam's lock names a flow", (LockRows.row("park_dam")["lock"]["overtime"]["flow"] as Array).size() == 3)
-	_t.eq("the pot by rings", [Overtime.pot_for(0), Overtime.pot_for(1), Overtime.pot_for(2), Overtime.pot_for(3)], [
+	_t.eq("the pot by fallen elites", [Overtime.pot_for(0), Overtime.pot_for(1), Overtime.pot_for(2), Overtime.pot_for(3)], [
 		{"panels": 0, "rares": 0, "cores": 0}, {"panels": 1, "rares": 0, "cores": 0},
 		{"panels": 1, "rares": 1, "cores": 0}, {"panels": 1, "rares": 2, "cores": 1}])
 
@@ -132,8 +132,8 @@ func _on() -> void:
 	_t.check("three rings at most", not ot.ring() and ot.rings == Overtime.MAX_RINGS, "rings %d" % ot.rings)
 	_t.eq("each ring is heard", _count("overtime_rung"), 3)
 	_t.eq("the ground shows a ring for each", _ground_rings(game), Overtime.MAX_RINGS)
+	_t.check("three rings alone fill nothing", ot.filled == 0 and not ot.cash() and ot.state == "offered", "filled %d" % ot.filled)
 
-	# From here on the flood may carry the ball into the pot, which pays out just the same.
 	var parts: int = game.ctx.run.parts.size()
 	var cores: int = game.ctx.run.bonus_cores
 
@@ -175,14 +175,18 @@ func _on() -> void:
 	game.ctx.spawner.strike(a, "arc", 20.0)
 	_t.check("arc jumps to a soaked neighbour", b.hp < b_before, "neighbour lost %.1f" % (b_before - b.hp))
 
-	# The pot pays by rings and ends the overtime.
-	var by_ball: bool = ot.state == "spent"
-	_t.check("the pot pays, once", ot.cash() != by_ball and ot.state == "spent" and _count("overtime_paid") == 1,
-		"by the ball: %s, state %s, paid %d times" % [by_ball, ot.state, _count("overtime_paid")])
-	var words := game.find_children("*", "Label3D", true, false).filter(func(label): return label.is_visible_in_tree() and (label.text.begins_with("POT ·") or label.text.begins_with("BELL ")))
-	_t.eq("a paid pot takes its words along", words.map(func(label): return label.text), [])
+	# The pot pays by fallen elites and ends the overtime.
+	game.player.reset_to(ot.centre + Vector3.UP * 0.5, Vector3.ZERO)
+	for e in ot.crew_alive().filter(func(e): return e.kind == Overtime.ELITE_KIND):
+		game.ctx.spawner.strike(e, "ram", 1000000.0)
+	await physics_frame
+	_t.eq("every fallen elite fills the pot", [ot.filled, _count("overtime_filled")], [3, 3])
+	_t.check("the pot pays, once", ot.cash() and not ot.cash() and ot.state == "spent" and _count("overtime_paid") == 1,
+		"state %s, paid %d times" % [ot.state, _count("overtime_paid")])
+	var hoops: Array = game.find_children("OvertimeHoop*", "MeshInstance3D", true, false)
+	_t.eq("a paid pot takes its hoops along", hoops.map(func(hoop): return hoop.is_visible_in_tree()), [false, false, false])
 	_t.eq("and its rings on the ground", _ground_rings(game), 0)
-	_t.eq("three rings pay two rare parts", game.ctx.run.parts.size() - parts, 2)
+	_t.eq("three elites pay two rare parts", game.ctx.run.parts.size() - parts, 2)
 	_t.eq("and a core", game.ctx.run.bonus_cores - cores, 1)
 	_t.check("no ring after the pot", not ot.ring())
 

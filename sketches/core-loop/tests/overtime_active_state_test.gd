@@ -54,7 +54,9 @@ func _run() -> void:
 	_t.eq("sluice transitions to flooding", ot.sluice, "flooding")
 	_t.check("active during flooding before cash", game.overtime_active())
 
-	# Mismatch 1: player cashes pot while the flood is still running and crew are alive.
+	# Mismatch 1: player cashes pot while the flood is still running and crew are alive. Only a fallen elite fills it.
+	for enemy in ot.crew_alive().filter(func(e): return e.kind == Overtime.ELITE_KIND):
+		game.ctx.spawner.strike(enemy, "ram", 1000000.0)
 	_t.check("cashing pot sets state to spent", ot.cash() and ot.state == "spent")
 	_t.eq("flood is still running after cash", ot.sluice, "flooding")
 	_t.eq("water sheet still shows flooding", ot.water_shown(), "flooding")
