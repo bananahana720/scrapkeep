@@ -22,7 +22,7 @@ extends SceneTree
 const Bench := preload("res://tests/support/pattern_bench.gd")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const PatternField := preload("res://src/combat/patterns/pattern_field.gd")
-const PlayerBall := preload("res://src/movement/player_ball.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const Wheels := preload("res://src/combat/patterns/wheels/system.gd")
 const WheelField := preload("res://src/combat/patterns/wheels/wheel_field.gd")
 const T := preload("res://tests/support/t.gd")
@@ -284,8 +284,8 @@ func _physics_process(delta: float) -> bool:
 
 func _shoot(one: One, at: WheelField.Wheel) -> void:
 	var hub := at.hub(one.wheels.field.clock)
-	var player: PlayerBall = one.ball.player
-	player.events.shot_fired.emit("cannon", hub + Vector3.BACK * 15.0, hub + Vector3.FORWARD)
+	var events: GameEvents = one.ball.player.events
+	events.shot_fired.emit("cannon", hub + Vector3.BACK * 15.0, hub + Vector3.FORWARD)
 
 
 func _judge() -> void:
