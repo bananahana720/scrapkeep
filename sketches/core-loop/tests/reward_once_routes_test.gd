@@ -263,11 +263,11 @@ func _wait_by_the_clock() -> void:
 	var path := _path("slowed")
 	var lock := path + ".lock"
 	var profile := Slowed.new(path)
-	profile.load_profile()
-	DirAccess.make_dir_absolute(lock)
+	var _new := profile.load_profile()
+	var _made := DirAccess.make_dir_absolute(lock)
 	var saved := profile.save()
-	_t.check("lock a slow computer waits no longer for it", not saved and profile.rests > 0 and profile._now_ms() < 2 * Profile.LOCK_WAIT_MS, "%d rests, %d ms" % [profile.rests, profile._now_ms()])
-	DirAccess.remove_absolute(lock)
+	var _ok := _t.check("lock a slow computer waits no longer for it", not saved and profile.rests > 0 and profile._now_ms() < 2 * Profile.LOCK_WAIT_MS, "%d rests, %d ms" % [profile.rests, profile._now_ms()])
+	var _gone := DirAccess.remove_absolute(lock)
 
 
 # A lock whose time is ahead of the clock (a clock moved back after a game died inside a save) is stale too.
