@@ -48,6 +48,10 @@ func _run() -> void:
 	for enemy: Node in get_nodes_in_group("enemy"):
 		enemy.queue_free()
 	await physics_frame
+	# At the gates nobody strikes until the ball has struck first. Without this the rack dived only if the ball ran into it.
+	while _game.combat._gates_stood_s <= _game.combat.GATES_FIRST_S:
+		await physics_frame
+	_game.combat._break_gates_quiet()
 	var ball: Vector3 = _game.player.ball_position()
 	for i in AHEAD:
 		var stands: Enemy = _game.combat.spawn_enemy("chaser", ball + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / AHEAD) * 5.0)
