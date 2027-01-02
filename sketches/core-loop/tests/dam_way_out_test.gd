@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=240s
+# smoke: solo fixed-fps=15 timeout=240s
 extends SceneTree
 # guards: src/presentation/pipe_look.gd dress _sinks
 
