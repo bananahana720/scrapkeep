@@ -386,6 +386,7 @@ func _live(_delta: float) -> bool:
 # charge, and keeps its speed; one that cruises is through before it bites.
 func _shock_below(player: Variant, ball: Vector3) -> void:
 	var mark := telegraph() as Telegraph
+	@warning_ignore("unsafe_method_access")
 	if _shocked_below or gap_length > 0.0 or mark == null or not player.state.grounded \
 			or player.speed_tier() >= SpeedTier.CRUISE or not mark.contains(ball):
 		return
