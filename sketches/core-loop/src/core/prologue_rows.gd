@@ -15,11 +15,11 @@ const FIRST_WORDS := {"speaker": "Moss", "text": "Our runner's missing. I packed
 
 const ACT_NOTES := {
 	2: [
-		{"speaker": "Dig crew", "text": "Something under the benches knocks twice before we drill. Tell it we're closed."},
+		{"speaker": "Dig crew", "text": "Something under the benches knocks twice before we drill. Go ask what it wants."},
 	],
 	3: [
 		{"speaker": "Roost crew", "text": "Every bearing on our chart ends at the Crown Spire. Even north. Fix north."},
-		{"speaker": "Moss", "text": "Supper's at the usual time. Bring them with you."},
+		{"speaker": "Moss", "text": "Supper's at the usual time. Bring our runner with you."},
 	],
 }
 

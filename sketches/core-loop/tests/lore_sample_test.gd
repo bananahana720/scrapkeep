@@ -40,10 +40,10 @@ const SAMPLE := [
 # park and have to say what is wanted by themselves; the others fit the cap.
 const EDITS := {
 	1: "Dam's leaking again. I packed you a spare seal and the crew an excuse.",
-	11: "I packed you two lamps. One's for the walk back. I'll be checking.",
+	11: "I packed two lamps. One's yours, one's our runner's. Bring both back.",
 	14: "Lamp tally: six issued, six returned, seven lit. Nobody has gone down to ask.",
 	19: "Crew notice: borrowed lights go back on the rack. Even found ones.",
-	21: "Wind took our wrench and sent back a spoon. Get the wrench.",
+	21: "Stop that wind. It took our wrench and sent us back a spoon.",
 	30: "Lookout scrap: island lights blink in order. Count starts before the first.",
 }
 

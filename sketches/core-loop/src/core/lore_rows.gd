@@ -220,7 +220,7 @@ const ROWS := [
 	{
 		"id": "lore.park_flume.crew.warm", "kind": "exchange", "zone": "1-2",
 		"exchange": "lore.park_flume.exchange", "speaker": "Flume crew", "skippable": true,
-		"text": "The dam just sent us three cooked fish. Find who's boiling it. Bring bread.",
+		"text": "The dam just sent us three cooked fish. Find who's boiling the river.",
 	},
 	{
 		"id": "lore.park_flume.moss.flask", "kind": "exchange", "zone": "1-2",
@@ -282,7 +282,7 @@ const ROWS := [
 		"exchange": "lore.dig_entry.exchange",
 		"speaker": "Moss",
 		"skippable": true,
-		"text": "I packed you two lamps. One's for the walk back. I'll be checking.",
+		"text": "I packed two lamps. One's yours, one's our runner's. Bring both back.",
 	},
 	{
 		"id": "lore.dig_entry.exchange.2", "kind": "exchange", "zone": "2-1",
@@ -423,7 +423,7 @@ const ROWS := [
 		"exchange": "lore.highdraft_deck.exchange",
 		"speaker": "Deck crew",
 		"skippable": true,
-		"text": "Wind took our wrench and sent back a spoon. Get the wrench.",
+		"text": "Stop that wind. It took our wrench and sent us back a spoon.",
 	},
 	{
 		"id": "lore.highdraft_deck.exchange.2", "kind": "exchange", "zone": "3-1",
@@ -505,7 +505,7 @@ const ROWS := [
 	{
 		"id": "lore.park_crown.moss.storm", "kind": "exchange", "zone": "3-2",
 		"exchange": "lore.park_crown.exchange", "speaker": "Moss", "skippable": true,
-		"text": "Supper's on, back at the islands. Stop the Foreman's storm. It's curdling the gravy.",
+		"text": "The islands' storm is curdling supper at Camp. Stop the Foreman. Save the gravy.",
 	},
 	{
 		"id": "lore.park_crown.crew.beat", "kind": "exchange", "zone": "3-2",
