@@ -18,13 +18,10 @@ signal back_requested
 
 const VERBS := ["jump", "fire", "harpoon", "winch", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact"]
 const SELECT_ROW := "select_"
-const FIXED := ["roll", "look"]
 # The pad moves with its left stick, so these have a key and no button.
 const MOVES := {"move_forward": "cl_forward", "move_left": "cl_left", "move_back": "cl_back", "move_right": "cl_right"}
-const FIXED_WORDS := {"roll": "left stick", "look": "mouse, right stick"}
+const WAYS := {"move_forward": Vector2.UP, "move_left": Vector2.LEFT, "move_back": Vector2.DOWN, "move_right": Vector2.RIGHT}
 const RESET := "reset_"
-const RESET_WORDS := {"display": "Reset display", "look": "Reset look", "sound": "Reset sound", "feel": "Reset feel", "comfort": "Reset comfort"}
-const RESET_DONE := "Back to how it came"
 # A held direction steps again after the first, then goes on at the second.
 const REPEAT_FROM := 0.38
 const REPEAT_S := 0.07
@@ -32,23 +29,23 @@ const STICK_ON := 0.5
 const PAGES := ["display", "controls", "look", "sound", "feel", "comfort"]
 const PAGE_WORDS := {"display": "Display", "controls": "Controls", "look": "Look", "sound": "Sound", "feel": "Feel", "comfort": "Comfort"}
 const SOUND := [
-	{"id": "overall", "bus": "Overall", "words": "Overall volume", "glyph": "overall"},
-	{"id": "music", "bus": "Music", "words": "Music", "glyph": "music"},
-	{"id": "effects", "bus": "SFX", "words": "Effects", "glyph": "effects"},
+	{"id": "overall", "bus": "Overall", "words": "Overall volume"},
+	{"id": "music", "bus": "Music", "words": "Music"},
+	{"id": "effects", "bus": "SFX", "words": "Effects"},
 ]
 const MUTE_ROW := "muted"
 const SOUND_PLAIN := {"Overall": 1.0, "Music": 0.8, "SFX": 1.0}
 const FEEL := [
-	{"id": "shake", "comfort": "shake", "words": "Screen shake", "glyph": "shake"},
-	{"id": SettingsStore.RUMBLE, "comfort": SettingsStore.RUMBLE, "words": "Controller rumble", "glyph": "rumble"},
-	{"id": "hitstop", "comfort": "hitstop", "words": "Pause on hit", "glyph": "hitstop"},
+	{"id": "shake", "comfort": "shake", "words": "Screen shake"},
+	{"id": SettingsStore.RUMBLE, "comfort": SettingsStore.RUMBLE, "words": "Controller rumble"},
+	{"id": "hitstop", "comfort": "hitstop", "words": "Pause on hit"},
 ]
 const PUNCH_ROW := SettingsStore.PUNCH
 const PUNCH_LABELS := {"comic": "Classic", "snap": "Crisp", "overdrive": "Heavy"}
 const CARDS_ROW := "ceremony"
 const TOGGLE_WORDS := {"fullscreen": "Fullscreen", "quality": "Quality", "reduced_motion": "Less motion",
-	"reduce_flashes": "Flashes", "frame_smoothing": "Frame smoothing", "wide_picture": "Wide picture", "vsync": "Vertical sync",
-	SettingsStore.COLOUR_HELP: "Colour help"}
+	"reduce_flashes": "Flashes", "frame_smoothing": "Frame smoothing (+11 ms lag)", "wide_picture": "Fill a wide screen", "vsync": "Vertical sync",
+	SettingsStore.COLOUR_HELP: "Violet danger (colour-blind)"}
 # Width is told in degrees from side to side on a 16 to 9 screen, as other games count it.
 const PLAIN_VIEW := 65.0
 const STEPPED := {
@@ -71,6 +68,7 @@ const PAGE_H := 640.0
 # What the tabs, Back and the gaps take beside the rows.
 const PAGE_ROOM := 150.0
 const CAP_W := 150.0
+const MOVES_W := 460.0
 const MOUSE_OK := [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
 
 static var last_page := 0
@@ -79,8 +77,9 @@ var back: Button
 var stamp: Label
 var rows := {}
 
-var _helper: Label
 var _notice: Label
+# Back at the left, where no notice comes up, and the reset of the page shown.
+var _foot: HBoxContainer
 var _scrolls := {}
 
 var _game
@@ -139,6 +138,15 @@ func setup(game_ref, back_key := "key_esc") -> void:
 		_scrolls[PAGES[i]] = scroll
 		_boxes[PAGES[i]] = box
 		_page_ids[PAGES[i]] = []
+	_foot = HBoxContainer.new()
+	_foot.custom_minimum_size.x = WIDTH
+	_foot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_foot)
+	var apart := Control.new()
+	apart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	apart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_foot.add_child(apart)
 	_build_display()
 	_build_controls()
 	_build_look()
@@ -156,10 +164,9 @@ func setup(game_ref, back_key := "key_esc") -> void:
 	_boxes["controls"].add_child(_notice)
 	back = ChoiceButton.new("back", _back_key, "Back")
 	back.set_hand(UiTokens.Hand.ROGUE)
-	back.custom_minimum_size = Vector2(WIDTH, UiTokens.TARGET)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	rows["back"] = back
-	add_child(back)
+	_foot.add_child(back)
+	_foot.move_child(back, 0)
 	back.pressed.connect(press.bind("back"))
 	stamp = Label.new()
 	stamp.visible = false
@@ -178,41 +185,14 @@ func _ready() -> void:
 
 func _build_display() -> void:
 	for id in ["fullscreen", "quality", SettingsStore.VIEW_ADD, SettingsStore.VSYNC, SettingsStore.FRAME_LIMIT, "frame_smoothing", "wide_picture"]:
-		_add_helped(id, "display")
-	_helper = Label.new()
-	_helper.add_theme_font_override("font", UiFonts.bold())
-	_helper.custom_minimum_size = Vector2(WIDTH, 0.0)
-	_helper.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_helper.add_theme_font_size_override("font_size", UiTokens.BODY)
-	_helper.add_theme_color_override("font_color", UiTokens.TEXT)
-	_helper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_helper.visible = false
-	_boxes["display"].add_child(_helper)
+		_add_plain(id, "display")
 	_add_plain(RESET + "display", "display")
 
 
 func _build_comfort() -> void:
 	for id: String in [SettingsStore.TEXT_SIZE, SettingsStore.COLOUR_HELP, "reduced_motion", "reduce_flashes"]:
-		_add_helped(id, "comfort")
+		_add_plain(id, "comfort")
 	_add_plain(RESET + "comfort", "comfort")
-
-
-func _add_helped(id: String, page: String) -> void:
-	_add_plain(id, page)
-	if SettingsStore.HELPERS.has(id):
-		rows[id].focus_entered.connect(_show_helper.bind(String(SettingsStore.HELPERS[id])))
-		rows[id].focus_exited.connect(_show_helper.bind(""))
-
-
-func _show_helper(words: String) -> void:
-	_helper.text = words
-	_helper.visible = words != ""
-	if words != "":
-		_place_under(_helper, focused_id())
-
-
-func helper_text() -> String:
-	return _helper.text
 
 
 func notice_text() -> String:
@@ -220,63 +200,46 @@ func notice_text() -> String:
 
 
 func _build_moves() -> void:
-	var group := VBoxContainer.new()
-	group.add_theme_constant_override("separation", 0)
-	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_boxes["controls"].add_child(group)
-	var words := HBoxContainer.new()
-	words.add_theme_constant_override("separation", UiTokens.GAP_S)
-	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	group.add_child(words)
+	var caps := _named_line(Bindings.display_name("roll"))
+	for id: String in MOVES:
+		_seat_bind(id, caps, (MOVES_W - UiTokens.GAP_S * 3.0) / 4.0)
+
+
+# A line with its name at the left. Gives the place for its keys.
+func _named_line(words: String) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boxes["controls"].add_child(line)
+	var name_label := Label.new()
+	name_label.text = words
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.add_theme_font_override("font", UiFonts.bold())
+	name_label.add_theme_font_size_override("font_size", UiTokens.LABEL)
+	name_label.add_theme_color_override("font_color", UiTokens.TEXT)
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(name_label)
 	var caps := HBoxContainer.new()
 	caps.add_theme_constant_override("separation", UiTokens.GAP_S)
 	caps.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	group.add_child(caps)
-	for id: String in MOVES:
-		var name_label := _name_label(_caption(id), 0.0)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		words.add_child(name_label)
-		_seat_bind(id, caps, 0.0)
+	line.add_child(caps)
+	return caps
 
 
 func _seat_bind(id: String, pair: HBoxContainer, width: float) -> void:
 	var button := _bind_button(id)
 	button.custom_minimum_size = Vector2(width, UiTokens.TARGET)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows[id] = button
 	_page_ids["controls"].append(id)
 	pair.add_child(button)
 
 
-func _name_label(words: String, width: float) -> Label:
-	var name_label := Label.new()
-	name_label.text = words
-	name_label.custom_minimum_size = Vector2(width, SettingRow.LABEL_H)
-	name_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	name_label.add_theme_font_override("font", UiFonts.bold())
-	name_label.add_theme_font_size_override("font_size", UiTokens.BODY)
-	name_label.add_theme_color_override("font_color", UiTokens.TEXT)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return name_label
-
-
 func _build_controls() -> void:
 	_build_moves()
 	for verb in VERBS:
-		var group := VBoxContainer.new()
-		group.add_theme_constant_override("separation", 0)
-		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_boxes["controls"].add_child(group)
-		group.add_child(_name_label(_caption(verb), WIDTH))
-		var pair := HBoxContainer.new()
-		pair.add_theme_constant_override("separation", UiTokens.GAP_S)
-		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		group.add_child(pair)
+		var pair := _named_line(_caption(verb))
 		for id in [verb, "pad_" + verb]:
 			_seat_bind(id, pair, CAP_W)
 	_add_plain("reset", "controls")
-	for verb in FIXED:
-		_add_fixed(verb)
 
 
 func _build_look() -> void:
@@ -287,9 +250,8 @@ func _build_look() -> void:
 
 func _build_sound() -> void:
 	for spec: Dictionary in SOUND:
-		var row := VolumeRow.new(spec["bus"], spec["words"], spec["glyph"], WIDTH)
+		var row := VolumeRow.new(spec["bus"], spec["words"], WIDTH)
 		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		row.stack(SettingRow.LABEL_H)
 		row.changed.connect(_on_feel.bind(spec))
 		rows[spec["id"]] = row
 		_page_ids["sound"].append(spec["id"])
@@ -300,9 +262,8 @@ func _build_sound() -> void:
 
 func _build_feel() -> void:
 	for spec: Dictionary in FEEL:
-		var row := VolumeRow.new(spec["comfort"], spec["words"], spec["glyph"], WIDTH)
+		var row := VolumeRow.new(spec["comfort"], spec["words"], WIDTH)
 		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		row.stack(SettingRow.LABEL_H)
 		row.changed.connect(_on_feel.bind(spec))
 		rows[spec["id"]] = row
 		_page_ids["feel"].append(spec["id"])
@@ -464,14 +425,13 @@ func page_ids() -> Array:
 func show_page(index: int) -> void:
 	_clear_notice()
 	_capture_end()
-	_helper.text = ""
-	_helper.visible = false
 	_page_index = posmod(index, PAGES.size())
 	last_page = _page_index
 	for i in PAGES.size():
 		var id: String = PAGES[i]
 		_boxes[id].visible = i == _page_index
 		_scrolls[id].visible = i == _page_index
+		_row(_reset_of(id)).visible = i == _page_index
 	PageShell.sync_tabs(_tabs, PAGES[_page_index])
 	_order = _page_ids[PAGES[_page_index]].duplicate()
 	_order.append("back")
@@ -613,16 +573,23 @@ func refresh() -> void:
 	show_page(last_page)
 
 
+static func _reset_of(page: String) -> String:
+	return "reset" if page == "controls" else RESET + page
+
+
 func _add_plain(id: String, page: String) -> void:
-	var button := SettingRow.new(id, "", "Reset keys" if id == "reset" else String(RESET_WORDS.get(id.trim_prefix(RESET), id.capitalize())))
+	var button := SettingRow.new(id, "", "Reset" if id == _reset_of(page) else id.capitalize())
 	button.set_hand(UiTokens.Hand.ROGUE)
-	button.custom_minimum_size = Vector2(WIDTH, UiTokens.TARGET)
-	if not id.begins_with("reset"):
-		button.stack()
-	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(press.bind(id))
 	rows[id] = button
 	_page_ids[page].append(id)
+	if id == _reset_of(page):
+		button.accessibility_name = "Reset " + String(PAGE_WORDS[page]).to_lower()
+		_foot.add_child(button)
+		return
+	button.set_in_line()
+	button.custom_minimum_size = Vector2(WIDTH, UiTokens.TARGET)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_boxes[page].add_child(button)
 
 
@@ -634,21 +601,18 @@ func _bind_button(id: String) -> Button:
 	button.set_hand(UiTokens.Hand.ROGUE)
 	button.accessibility_name = "%s, %s %s" % [_caption(id), "pad" if id.begins_with("pad_") else "key", Keycap.label(glyph)]
 	button.pressed.connect(press.bind(id))
+	if MOVES.has(id):
+		var _drawn := button.draw.connect(_draw_way.bind(button, WAYS[id]))
 	return button
 
 
-func _add_fixed(verb: String) -> void:
-	var button := SettingRow.new(verb, "", "")
-	button.set_hand(UiTokens.Hand.ROGUE)
-	button.show_row(Bindings.display_name(verb), FIXED_WORDS[verb])
-	button.disabled = true
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rows[verb] = button
-	button.custom_minimum_size = Vector2(WIDTH, UiTokens.TARGET)
-	button.stack()
-	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_boxes["controls"].add_child(button)
+# Which way a key rolls the ball, beside the key.
+func _draw_way(button: Button, way: Vector2) -> void:
+	if button.text != "" or _capturing == button.get("action"):
+		return
+	var tip := Vector2(button.size.x - UiTokens.GAP_XL, button.size.y * 0.5) + way * 5.0
+	var across := way.orthogonal() * 6.0
+	button.draw_polyline(PackedVector2Array([tip - way * 7.0 + across, tip, tip - way * 7.0 - across]), UiTokens.TEXT, 2.5)
 
 
 func _rebuild(id: String) -> void:
@@ -657,7 +621,6 @@ func _rebuild(id: String) -> void:
 	var parent := old.get_parent()
 	var fresh := _bind_button(id)
 	fresh.custom_minimum_size = old.custom_minimum_size
-	fresh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(fresh)
 	parent.move_child(fresh, old.get_index())
 	parent.remove_child(old)
@@ -761,7 +724,6 @@ func reset_page(page: String) -> void:
 			if ceremony != null:
 				ceremony.short = false
 	refresh()
-	_say(RESET + page, RESET_DONE, false)
 
 
 func read(id: String) -> Dictionary:
@@ -860,7 +822,7 @@ func press(id: String) -> void:
 			elif row_of(id) in VERBS or MOVES.has(id):
 				_capturing = id
 				rows[id].set_waiting(true)
-				_say(id, _ask_words(id), false)
+				rows[id].accessibility_description = "waiting for a %s" % ("button" if id.begins_with("pad_") else "key")
 	focus(id)
 
 
@@ -881,19 +843,13 @@ func _capture_end() -> void:
 	if _capturing != "":
 		rows[_capturing].text = ""
 		rows[_capturing].set_waiting(false)
+		rows[_capturing].accessibility_description = ""
 		_capturing = ""
-		_notice.visible = false
 
 
-func _ask_words(id: String) -> String:
-	if id.begins_with("pad_"):
-		return "Press a pad button for %s." % _caption(id)
-	return "Press a key or mouse button for %s." % _caption(id)
-
-
-func _say(id: String, words: String, refused: bool) -> void:
+func _say(id: String, words: String) -> void:
 	_notice.text = words
-	_notice.add_theme_color_override("font_color", UiTokens.ALERT if refused else UiTokens.TEXT)
+	_notice.add_theme_color_override("font_color", UiTokens.ALERT)
 	_notice.visible = true
 	_place_under(_notice, id)
 
@@ -1039,6 +995,7 @@ func _held_elsewhere(row: String, event: InputEvent) -> bool:
 
 func _commit(id: String, event: InputEvent) -> void:
 	_capturing = ""
+	rows[id].accessibility_description = ""
 	var verb := verb_of(id)
 	_free_arrow(id, event)
 	if _held_elsewhere(row_of(id), event):
@@ -1046,10 +1003,7 @@ func _commit(id: String, event: InputEvent) -> void:
 		rows[id].refuse()
 		var holder := _holder_words(row_of(id), event)
 		var kind := "key" if event is InputEventKey else "button"
-		var line := "%s uses that %s. Press the cap again for another" % [holder, kind]
-		if (VERBS + MOVES.keys()).any(func(other): return _caption(other) == holder):
-			line += ", or move %s first" % holder
-		_say(id, line + ".", true)
+		_say(id, "%s uses that %s." % [holder, kind])
 		return
 	var action := action_of(row_of(id))
 	if event is InputEventJoypadMotion:
@@ -1190,6 +1144,10 @@ func _nudge(direction: int) -> void:
 		_step_look(id, direction, false)
 	elif rows.get(id) is VolumeRow:
 		rows[id].step(direction)
+	elif id == "back" and direction > 0:
+		focus(_reset_of(PAGES[_page_index]))
+	elif id == _reset_of(PAGES[_page_index]) and direction < 0:
+		focus("back")
 
 
 func _beside(id: String, direction: int) -> void:
