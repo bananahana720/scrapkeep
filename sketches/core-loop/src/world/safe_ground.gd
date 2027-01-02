@@ -1,9 +1,9 @@
 extends RefCounted
 
 # Where a ball that fell out of a park goes back to: ground it stood on itself. While the ball rolls, the last good place
-# is kept: where it stood while the park's graph was open there, led on to the landmark and had open nodes and no drop all
-# round, and from where it was still rolling half a second later. On a road between rock and a drop, where no such ground
-# is, it is the named place (BackPlaces) the ball rolled past.
+# is kept: where it stood while the park's graph was open there, led on to the landmark inside the play area and had open
+# nodes and no drop all round, and from where it was still rolling half a second later. On a road between rock and a drop,
+# where no such ground is, it is the named place (BackPlaces) the ball rolled past.
 # The ball comes back to that very spot with the speed it had when it left the ground, heading along its road, from a named
 # place along the way its row gives. Where a wall or a rock stands in that line it heads the way it rolled there.
 # Before the first good place that is the stage's start.
@@ -115,7 +115,29 @@ static func _sound(graph, inside: Rect2, node: int, at: Vector2, by_rock: bool) 
 	for near in graph.disc_nodes(at, ROOM_M):
 		if not by_rock and graph.node_flags[near] & ParkGraph.OPEN == 0 or graph.py[node] - graph.py[near] > ROOM_M:
 			return false
+	return _home_inside(graph, inside, node)
+
+
+# Whether the way from here to the landmark stays in the play area. Ground whose only way home leads along the edge of the
+# map lies behind the park, and a ball that comes back there rolls off the map again.
+static func _home_inside(graph: ParkGraph, inside: Rect2, from: int) -> bool:
+	var node := from
+	while node >= 0:
+		if not inside.has_point(Vector2(graph.px[node], graph.pz[node])):
+			return false
+		node = _nearer(graph, node, true)
 	return true
+
+
+# The neighbour nearest to the landmark, -1 when none is nearer. `flights` takes the ways a ball only flies too.
+static func _nearer(graph: ParkGraph, node: int, flights: bool) -> int:
+	var next := -1
+	var best: float = graph.d_land[node]
+	for e in range(graph.off[node], graph.off[node + 1]):
+		if (flights or graph.ride[e] < 0) and graph.d_land[graph.to[e]] < best:
+			best = graph.d_land[graph.to[e]]
+			next = graph.to[e]
+	return next
 
 
 static func beyond(graph, inside: Rect2, ball: Vector3) -> bool:
@@ -160,13 +182,8 @@ func _heading() -> Vector3:
 func _road(from: int, hops: int) -> Vector3:
 	var node := from
 	for hop in hops:
-		var next := -1
-		var best: float = _graph.d_land[node]
-		for e in range(_graph.off[node], _graph.off[node + 1]):
-			# At a deck's lip only a flight leads on, and that is the way to face there.
-			if (hop == 0 or _graph.ride[e] < 0) and _graph.d_land[_graph.to[e]] < best:
-				best = _graph.d_land[_graph.to[e]]
-				next = _graph.to[e]
+		# At a deck's lip only a flight leads on, and that is the way to face there.
+		var next := _nearer(_graph, node, hop == 0)
 		if next < 0:
 			break
 		node = next

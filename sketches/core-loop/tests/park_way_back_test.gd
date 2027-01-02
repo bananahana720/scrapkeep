@@ -42,6 +42,8 @@ const BEHIND := [Vector3(352, 101, 660), Vector3(334, 101, 660), Vector3(-321, 1
 const PARK := [Vector3(55, 102, 644), Vector3(0, 133, 740), Vector3(40, 101, 700), Vector3(110, 54, 300), Vector3(0, 1, 545)]
 # On the land above, two metres from the round shaft, a hundred metres deep.
 const LIPS := {"park_sinkhole": Vector2(-16.0, 416.0)}
+# Ground behind the back cliff, where the only way home leads out of the play area.
+const BEHIND_CLIFF := {"park_pit": Vector2(48.0, -736.0)}
 const NAMED_BALLS := 10
 const NAMED_S := 6.0
 const DROP_M := 16.0
@@ -111,6 +113,8 @@ func _park(id: String) -> void:
 	_t.check("%s: planted, the park's own corner is none" % id, not SafeGround.good(graph, terrain.map().play_rect, 0))
 	if LIPS.has(id):
 		_lip(id, terrain, graph)
+	if BEHIND_CLIFF.has(id):
+		_behind_cliff(id, terrain, graph, good[good.size() >> 1])
 	var named := BackPlaces.of(id)
 	if not named.is_empty():
 		await _named_places(id, terrain, graph, named)
@@ -169,6 +173,17 @@ func _lip(id: String, terrain, graph) -> void:
 	for at: Vector2 in [lip, lip + Vector2(8.0, 0.0)]:
 		keeper.roll(SafeGround.LOOK_EVERY_S, Vector3(at.x, terrain.height(at.x, at.y) + 1.0, at.y), Vector3(16.0, 0.0, 0.0), true)
 	_t.check("%s: a ball lost at the lip at %s does not come back to it" % [id, lip], keeper.place() != lip, str(keeper.place()))
+
+
+# A ball rolls on good ground and then behind the cliff: the good ground is still where it comes back to.
+func _behind_cliff(id: String, terrain: Terrain, graph: SafeGround.ParkGraph, node: int) -> void:
+	var first := Vector2(graph.px[node], graph.pz[node])
+	var strip: Vector2 = BEHIND_CLIFF[id]
+	var keeper: SafeGround = _keeper(terrain, graph, BackPlaces.of(id))
+	for at: Vector2 in [first, first, strip, strip + Vector2(8.0, 0.0), strip + Vector2(16.0, 0.0)]:
+		var height: float = graph.py[SafeGround.ParkGraph.lattice_index(at.x, at.y)]
+		keeper.roll(SafeGround.LOOK_EVERY_S, Vector3(at.x, height + 1.0, at.y), Vector3(16.0, 0.0, 0.0), true)
+	var _ok := _t.check("%s: a ball behind the cliff at %s does not come back there" % [id, strip], keeper.place() == first, str(keeper.place()))
 
 
 func _named_places(id: String, terrain, graph, named: Array) -> void:
