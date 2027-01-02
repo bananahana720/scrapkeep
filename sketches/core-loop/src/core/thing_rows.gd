@@ -5,20 +5,39 @@ extends RefCounted
 # the moment says it is there. A thing that stands nowhere keeps its lines out of the game
 # until it is placed. A new thing gets its row here.
 
-const THINGS := {
-	"hoist": {"park_pit": "hoist_house"},
-	"lamp": {"park_pit": "undercut_lamps", "park_sinkhole": "gallery_lamps"},
-	"lift": {"park_dam": "service_lift", "park_flume": "hollow_lift", "park_pit": "tipple_lift",
-		"park_sinkhole": "great_room_lift"},
-	"pump": {"park_dam": "pump_yard", "park_sinkhole": "pump_gallery"},
-	"pylon": {"park_flume": "surge_pylon"},
-	"railing": {"park_dam": "crest_rail", "park_pit": "pipeline_rail"},
-	"roof": {"park_dam": "powerhouse_roof_ramp", "park_pit": "hoist_roof_line", "park_sinkhole": "west_tube_roof"},
-	"winch": {"park_dam": "dropship_winches", "park_islands": "quay_winch_pad", "park_crown": "fleet_gauntlet_winch"},
-	"bean": {}, "chimney": {}, "coal_bucket": {}, "cone": {}, "cut_lift": {}, "door": {},
-	"drainpipe": {}, "hook_mark": {}, "lunch_tins": {}, "scrape": {}, "ticket_desk": {},
-	"turbine": {}, "waterwheel": {}, "weigh_hut": {},
-}
+const ParkDefs := preload("res://src/core/park_defs.gd")
+
+static var THINGS: Dictionary = _build_things()
+
+
+static func _build_things() -> Dictionary:
+	var dam: String = ParkDefs.PARKS[0]["map"]
+	var flume: String = ParkDefs.PARKS[1]["map"]
+	var pit: String = ParkDefs.PARKS[2]["map"]
+	var sinkhole: String = ParkDefs.PARKS[3]["map"]
+	var islands: String = ParkDefs.PARKS[4]["map"]
+	var crown: String = ParkDefs.PARKS[5]["map"]
+	var kilns: String = ParkDefs.ALL[6]["map"]
+	return {
+		"hoist": {pit: "hoist_house"},
+		"lamp": {pit: "undercut_lamps", sinkhole: "gallery_lamps"},
+		"lift": {dam: "service_lift", flume: "hollow_lift", pit: "tipple_lift", sinkhole: "great_room_lift"},
+		"pump": {dam: "pump_yard", sinkhole: "pump_gallery"},
+		"pylon": {flume: "surge_pylon"},
+		"railing": {dam: "crest_rail", pit: "pipeline_rail"},
+		"roof": {dam: "powerhouse_roof_ramp", pit: "hoist_roof_line", sinkhole: "west_tube_roof"},
+		"winch": {dam: "dropship_winches", islands: "quay_winch_pad", crown: "fleet_gauntlet_winch"},
+		"chimney": {dam: "chimney"},
+		"cone": {sinkhole: "lava_cone_note"},
+		"door": {dam: "hall_door_west", sinkhole: "sink_set_mouth_door", crown: "crown_post_door", kilns: "bottle_door"},
+		"hook_mark": {dam: "slot_hook", sinkhole: "malpais_hook_1"},
+		"seventh_lamp": {sinkhole: "gallery_lamps"},
+		"ticket_desk": {sinkhole: "mining_pump_ticket"},
+		"weigh_hut": {pit: "weigh_loop"},
+		"bean": {}, "coal_bucket": {}, "cut_lift": {}, "drainpipe": {}, "lunch_tins": {}, "scrape": {},
+		"turbine": {}, "waterwheel": {},
+	}
+
 
 # Things that are wherever the moment says they are: where the ball ended up (detail "into"),
 # or what a trace is, lies beside, or is called (detail "things").
@@ -29,7 +48,7 @@ const SHOWN_BY_MOMENT := ["net", "seventh_lamp",
 	"crown_perches", "dam_first", "flume_low", "pit_lip"]
 
 # Drawn, but not yet readable from a rolling ball: no line names it until it is.
-const UNREADABLE := ["punched_board"]
+const UNREADABLE: Array[String] = ["punched_board"]
 
 
 static func stands(thing: String, place: String, detail: Dictionary) -> bool:
@@ -38,3 +57,7 @@ static func stands(thing: String, place: String, detail: Dictionary) -> bool:
 	if String(detail.get("into", "")) == thing or (detail.get("things", []) as Array).has(thing):
 		return true
 	return (THINGS.get(thing, {}) as Dictionary).has(place)
+
+
+static func reset_for_tests() -> void:
+	THINGS = _build_things()

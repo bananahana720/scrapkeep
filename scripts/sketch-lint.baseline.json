@@ -2896,7 +2896,6 @@
     "sketches/core-loop/src/core/secrets.gd": 11,
     "sketches/core-loop/src/core/shift_board.gd": 1,
     "sketches/core-loop/src/core/shift_variants.gd": 10,
-    "sketches/core-loop/src/core/thing_rows.gd": 18,
     "sketches/core-loop/src/core/work_orders.gd": 3,
     "sketches/core-loop/src/dev/yard_table.gd": 1,
     "sketches/core-loop/src/movement/indicator.gd": 1,

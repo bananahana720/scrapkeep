@@ -910,6 +910,11 @@ func _call_may_speak(urgent := false, through_fight := false) -> bool:
 	var opening = _game.get("opening")
 	if opening != null and opening.live:
 		return false
+	var game_obj: Object = _game
+	var world_obj: Object = game_obj.get("world") if game_obj != null else null
+	var rescue_obj: Object = world_obj.get("rescue") if world_obj != null else null
+	if not urgent and rescue_obj != null and bool(rescue_obj.call("thanking")):
+		return false
 	# Danger goes before a line that only waits its turn.
 	return not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
 

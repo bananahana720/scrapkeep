@@ -24,6 +24,8 @@ const Struck := preload("res://src/world/struck.gd")
 const Broken := preload("res://src/world/broken.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const RunFacts := preload("res://src/core/run_facts.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const MODEL := "res://assets/models/world_one/rescue_cage.glb"
 const SCARF := "res://assets/models/world_one/rescue_keeper_scarf.glb"
 const SCARF_AT := Vector3(1.4, 2.55, 1.4)
@@ -823,8 +825,47 @@ func _settle_loads() -> void:
 	_loading_paths.clear()
 
 
+var _near_cage := {}
+var _passed_cage := {}
+
+
+func _cage_map_id() -> String:
+	var ctx_obj: Object = ctx
+	if ctx_obj == null:
+		return ""
+	var stages_obj: Object = ctx_obj.get("stages")
+	var run_obj: Object = ctx_obj.get("run")
+	if stages_obj == null or run_obj == null:
+		return ""
+	var stage_row: Dictionary = stages_obj.call("of", run_obj.get("stage"))
+	return String(stage_row.get("map", ""))
+
+
 func _process(delta: float) -> void:
 	_thanks_left -= delta
+	var ctx_obj: Object = ctx
+	var player_obj: Object = ctx_obj.get("player") if ctx_obj != null else null
+	if player_obj == null or cages.is_empty():
+		return
+	var ball: Vector3 = player_obj.call("ball_position")
+	for c: Variant in cages:
+		if not is_instance_valid(c) or not (c is Cage):
+			continue
+		var item: Cage = c
+		if item.spent or item.quiet:
+			continue
+		var dist: float = ball.distance_to(item.global_position)
+		if dist <= 20.0:
+			_near_cage[item.quest] = true
+		elif _near_cage.get(item.quest, false) and dist >= 44.0 and not _passed_cage.get(item.quest, false):
+			_passed_cage[item.quest] = true
+			var run_obj: Object = ctx_obj.get("run")
+			if run_obj != null:
+				RunFacts.note(run_obj, "cage_closed", true, _cage_map_id())
+			var ev_val: Variant = ctx_obj.get("events")
+			if ev_val is GameEvents:
+				var ev: GameEvents = ev_val
+				ev.moment_seen.emit("rolled_past", {"by": "cage"})
 
 
 func _exit_tree() -> void:
@@ -836,6 +877,8 @@ func _exit_tree() -> void:
 
 func clear() -> void:
 	_thanks_left = 0.0
+	_near_cage.clear()
+	_passed_cage.clear()
 	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
 	var dying: Array = []
 	var old_cages: Array = cages.duplicate()
@@ -890,6 +933,8 @@ func forget() -> void:
 	_done.clear()
 	_wrecks.clear()
 	_sat.clear()
+	_near_cage.clear()
+	_passed_cage.clear()
 
 
 func is_done(quest: String) -> bool:
@@ -933,6 +978,10 @@ func complete(quest: String) -> void:
 	if is_done(quest):
 		return
 	_done[quest] = true
+	var ctx_obj: Object = ctx
+	var run_obj: Object = ctx_obj.get("run") if ctx_obj != null else null
+	if run_obj != null:
+		RunFacts.note(run_obj, "cage_closed", false, _cage_map_id())
 	if ctx.get("given") != null:
 		ctx.given.take("cage/" + quest)
 	var salvage := ShiftVariants.cage_salvage_scrap(quest)

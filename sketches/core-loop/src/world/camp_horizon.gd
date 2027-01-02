@@ -7,6 +7,7 @@ const WORKS := [
 	{"world": 1, "far": 1900.0, "bearing": 12.6},
 	{"world": 2, "far": 1550.0, "bearing": 30.5},
 	{"world": 3, "far": 2250.0, "bearing": 35.2},
+	{"world": 4, "far": 2600.0, "bearing": -16.0},
 ]
 const CONCRETE := Color(0.50, 0.44, 0.40)
 const IRON := Color(0.20, 0.15, 0.14)
@@ -21,7 +22,7 @@ func views(home: Vector3) -> Array[MeshInstance3D]:
 	for row: Dictionary in WORKS:
 		var body := SurfaceTool.new()
 		body.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var lit: Array[Vector3] = [_dam, _hoist, _mast][int(row.world) - 1].call(body)
+		var lit: Array[Vector3] = [_dam, _hoist, _mast, _kiln][int(row.world) - 1].call(body)
 		var turn := deg_to_rad(row.bearing)
 		var at := Transform3D(Basis(Vector3.UP, -turn), Vector3(sin(turn), 0.0, -cos(turn)) * float(row.far))
 		var work := _view("Work%d" % row.world, body.commit(), "camp_horizon", at)
@@ -161,6 +162,35 @@ static func _mast(st: SurfaceTool) -> Array[Vector3]:
 	for row: Array in [[190.0, 34.0], [140.0, 44.0]]:
 		_beam(st, Vector3(-float(row[1]), row[0], 6.0), Vector3(float(row[1]), float(row[0]) + 6.0, 6.0), 3.0, IRON)
 	lit.append(Vector3(0.0, TOP + 5.0, 4.0))
+	return lit
+
+
+static func _kiln(st: SurfaceTool) -> Array[Vector3]:
+	const STACK := 210.0
+	const RING_Y := 148.0
+	const RING_R := 34.0
+	var lit: Array[Vector3] = []
+	_slab(st, Vector3(-92.0, 0.0, 0.0), Vector3(92.0, 0.0, 0.0), -10.0, 62.0, 28.0, ROCK)
+	_slab(st, Vector3(-68.0, 0.0, 6.0), Vector3(68.0, 0.0, 6.0), 62.0, 96.0, 20.0, CONCRETE)
+	for side: float in [-1.0, 1.0]:
+		var x := side * 54.0
+		for k in 6:
+			var low := 60.0 + k * (STACK - 60.0) / 6.0
+			var high := 60.0 + (k + 1) * (STACK - 60.0) / 6.0
+			_beam(st, Vector3(x, low, 0.0), Vector3(x, high, 0.0), 18.0 - k * 1.6, IRON)
+		_beam(st, Vector3(x - 10.0, STACK - 4.0, 0.0), Vector3(x + 10.0, STACK - 4.0, 0.0), 6.0, IRON)
+		lit.append(Vector3(x, STACK + 6.0, 8.0))
+		lit.append(Vector3(x, 128.0, 14.0))
+	var hub := Vector3(0.0, RING_Y, 6.0)
+	_beam(st, Vector3(0.0, 90.0, 6.0), hub - Vector3.UP * RING_R, 10.0, IRON)
+	for k in 16:
+		var a := k * TAU / 16.0
+		var b := (k + 1) * TAU / 16.0
+		_beam(st, hub + Vector3(cos(a), sin(a), 0.0) * RING_R, hub + Vector3(cos(b), sin(b), 0.0) * RING_R, 4.4, IRON)
+		if k % 4 == 0:
+			lit.append(hub + Vector3(cos(a), sin(a), 0.0) * (RING_R + 4.0) + Vector3.BACK * 6.0)
+	for x: float in [-28.0, 0.0, 28.0]:
+		lit.append(Vector3(x, 78.0, 18.0))
 	return lit
 
 

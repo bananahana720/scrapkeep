@@ -90,6 +90,8 @@ var _fight_was := false
 var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
+var _habit_steps := {}
+var _hooked_brindle := false
 var _opening_ready := 0
 # The crew's hello went up while the pilot's first words are owed, and has been neither read nor given up.
 var _hello_open := false
@@ -125,7 +127,10 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	logging = game.get("test_mode") == true or AppShell.flag_value("--agent-play=", "", true) != ""
 	director.picked.connect(func(id: String, moment: String): _log("[said] %s %s" % [id, moment]))
 	director.dropped.connect(func(moment: String, why: String): _log("[silent] %s %s" % [moment, why]))
-	events.boss_arena_entered.connect(func(): _boss_phase = 1)
+	events.boss_arena_entered.connect(func():
+		_boss_phase = 1
+		_hooked_brindle = false)
+	var _grapple_sig: int = Signal(events, "grapple_fired").connect(_on_grapple_fired)
 	events.stage_content_cleared.connect(func(reason: String):
 		if reason == "arena_retry":
 			director.drop_held("left"))
@@ -143,6 +148,7 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	# A crew at its trade, overheard from the ball: the machine whose trade it is has the word.
 	events.pack_idle.connect(func(kind: String, _at: Vector3): notice("pack_idle", {"by": kind}))
 	events.pack_work.connect(func(kind: String, _at: Vector3): notice("pack_work", {"by": kind}))
+	var _offshift_sig: int = Signal(events, "pack_offshift").connect(_on_pack_offshift)
 	events.bumped.connect(_on_bumped)
 	# A rescue is named by its quest; a line knows the pilot it lets out.
 	events.rescue_completed.connect(func(quest: String):
@@ -549,7 +555,14 @@ func _watch_fights() -> void:
 			_habit = _finisher
 		_finisher = ""
 	elif fighting and not _fight_was and _habit != "":
-		notice("trick_repeated", {"move": _habit, "step": "notice"})
+		var step_n := int(_habit_steps.get(_habit, 0)) + 1
+		_habit_steps[_habit] = step_n
+		if step_n == 1:
+			notice("trick_repeated", {"move": _habit, "step": "notice"})
+		elif step_n == 2:
+			notice("trick_repeated", {"move": _habit, "step": "wrong"})
+		else:
+			notice("trick_repeated", {"move": _habit, "step": "stopped"})
 		_habit = ""
 	_fight_was = fighting
 
@@ -671,6 +684,7 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		_pair_done.clear()
 		_finishers.clear()
 		_habit = ""
+		_habit_steps.clear()
 		_opening_ready = 0
 		_on_air = {}
 		if new_run:
@@ -690,8 +704,11 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 
 
 func _note_warden() -> void:
-	LineMemory.cleared(memory, _place())
-	RunFacts.note(_run(), "warden_beaten", true, _place())
+	var place := _place()
+	LineMemory.cleared(memory, place)
+	RunFacts.note(_run(), "warden_beaten", true, place)
+	if _zone() == "1-1":
+		RunFacts.note(_run(), "water_on", true, place)
 	_keep(false)
 
 
@@ -707,6 +724,8 @@ func _on_boss_defeated() -> void:
 	if boss != "":
 		LineMemory.cleared(memory, _place(), boss)
 		RunFacts.note(_run(), boss + "_beaten", true, _place())
+		if _zone().begins_with("1-"):
+			RunFacts.note(_run(), "brindle_hooked", _hooked_brindle, _place())
 		_keep(false)
 		_farewell(boss)
 
@@ -715,6 +734,16 @@ func _on_boss_defeated() -> void:
 func _farewell(boss: String) -> void:
 	var arena: String = ARENAS.get(_game.ctx.stages.world_of(_run().stage), "")
 	director.choose("boss_farewell", {"phase": "defeat"}, _scene().merged({"boss": boss, "place": arena}, true))
+
+
+func _on_grapple_fired(_anchor: Vector3) -> void:
+	var flow_obj: Object = _game.flow if _game != null else null
+	if _playing() and flow_obj != null and String(flow_obj.call("state_name")) == "boss" and _world() == 1:
+		_hooked_brindle = true
+
+
+func _on_pack_offshift(kind: String, _at: Vector3) -> void:
+	notice("pack_offshift", {"by": kind})
 
 
 func _on_player_hit(amount: float, _source: String) -> void:

@@ -39,59 +39,30 @@ const MISMATCH_WEIGHT := 100
 # why -> the lines.
 # t3/middle-line brings a source: take its lines off in the same step.
 const SILENT := {
-	"waits for t3/middle-line: no trace reports the thing yet": [
-		"cannon.turn.1", "patch.turn.1", "rivet.turn.1", "sable.turn.1", "tally.turn.1", "tarn.turn.1",
-	],
 	"waits: the hole in the punched board is not readable from the ball yet": [
 		"cannon.trace_seen.12", "patch.trace_seen.13",
 	],
 	"a boss speaks only in its arena": [
 		"mind.beat_felt.1", "mind.gave_away.1", "mind.quiet_long.1", "mind.quiet_long.2", "mind.quiet_long.4",
-		"waking.quiet_long.2",
-	],
-	"its pilot cannot be chosen yet": [
-		"kest.trace_seen.104", "kest.turn.1", "tally.trace_seen.103",
-	],
-	"no park names the neighbour for its cage": [
-		"dam_judge.freed.1", "dam_judge.freed.2", "dam_judge.freed.3", "pit_diner.freed.1", "pit_diner.freed.2",
-		"pit_diner.freed.3", "rope_hand.freed.1", "rope_hand.freed.2", "rope_hand.freed.3",
-	],
-	"no trace or mark reports the thing": [
-		"kest.trace_seen.110", "sable.trace_seen.4", "tally.back_again.102", "tarn.trace_seen.19",
+		"mind.rolled_past.1", "waking.quiet_long.2",
 	],
 	"nothing notes the fact": [
-		"cannon.gave_away.1", "cannon.gave_away.2",
-		"cannon.gave_away.5", "cannon.quiet_long.29", "kest.gave_away.101",
-		"kest.gave_away.102", "kest.gave_away.103", "mind.quiet_long.5", "moss.first_words.20", "moss.first_words.21",
+		"cannon.gave_away.2", "cannon.gave_away.5", "cannon.quiet_long.29",
+		"kest.gave_away.102", "kest.gave_away.103", "mind.quiet_long.5",
 		"moss.first_words.23", "moss.first_words.30", "moss.gave_away.1", "moss.gave_away.11", "moss.gave_away.12",
-		"moss.gave_away.17", "moss.gave_away.18", "moss.gave_away.19", "moss.gave_away.3", "moss.gave_away.7",
-		"moss.gave_away.8", "moss.gave_away.9", "patch.gave_away.2", "rivet.gave_away.2",
-		"sable.back_again.20", "sable.back_again.7", "sable.gave_away.18",
-		"sable.gave_away.3", "sable.gave_away.4", "sable.gave_away.5", "tally.gave_away.101", "tally.gave_away.103",
-		"tally.gave_away.2", "tarn.gave_away.2", "tarn.gave_away.4", "tarn.gave_away.6",
+		"moss.gave_away.18", "moss.gave_away.19", "patch.gave_away.2", "rivet.gave_away.2",
+		"sable.back_again.20", "sable.gave_away.18",
+		"sable.gave_away.3", "sable.gave_away.4", "tally.back_again.102", "tally.gave_away.103",
+		"tally.gave_away.2", "tarn.gave_away.2", "tarn.gave_away.6",
 	],
 	"nothing sends the moment": [
-		"brindle.gave_away.8", "brindle.gave_away.9", "cannon.present_used.tally",
-		"kest.present_used.kest", "mind.rolled_past.1", "moss.present_used.kest",
-		"moss.present_used.rivet", "moss.present_used.tally",
-		"rivet.present_used.rivet", "rivet.present_used.tally", "sable.present_used.rivet", "tally.present_used.kest",
-		"tally.present_used.tally",
-	],
-	"only the first step of the trick is ever sent": [
-		"fleet.chaser.trick_repeated.4", "fleet.chaser.trick_repeated.7", "fleet.hooker.trick_repeated.4",
-		"fleet.lobber.trick_repeated.3", "fleet.lobber.trick_repeated.4", "fleet.mag_trapper.trick_repeated.3",
-		"fleet.plated_brute.trick_repeated.3", "fleet.plated_brute.trick_repeated.7",
-		"fleet.ramp_flipper.trick_repeated.7", "fleet.ramp_flipper.trick_repeated.8",
+		"brindle.gave_away.8", "brindle.gave_away.9",
 	],
 	"only the meeting and the wound of a rival are noted": [
 		"moss.first_words.31", "moss.gave_away.13", "patch.gave_away.5", "tarn.gave_away.1",
 	],
-	"the game has a signal for the moment that no line hears": [
-		"fleet.chaser.pack_offshift.2", "fleet.hooker.pack_offshift.2",
-	],
 	"the thing stands in no park": [
-		"kest.trace_seen.101", "kest.trace_seen.102", "patch.trace_seen.9", "tally.trace_seen.105",
-		"tally.trace_seen.2", "tarn.trace_seen.8",
+		"kest.trace_seen.102", "tally.trace_seen.105", "tally.trace_seen.2", "tarn.trace_seen.8",
 	],
 }
 
@@ -198,7 +169,7 @@ func _a_named_trace_kind() -> String:
 func _read_senders() -> void:
 	var call := RegEx.create_from_string("\\b(?:notice|choose|_tell)\\(|moment_seen\\.emit\\(|emit_signal\\(\"moment_seen\"")
 	var word := RegEx.create_from_string("\"(\\w+)\"")
-	var detail := RegEx.create_from_string("\"(step|into)\": \"(\\w+)\"")
+	var detail := RegEx.create_from_string("\"(step|into|by)\": \"(\\w+)\"")
 	var gate := RegEx.create_from_string("\"(\\w+)\" in detail\\.things")
 	var planted := T.plant_active("--plant-misspelled-event")
 	for path: String in _code:
@@ -378,7 +349,7 @@ func _details(moment: String, context: Dictionary, pilot: String, pilots: Array)
 				if who in pilots:
 					freed.append({"by": who})
 			if not context.guest.is_empty():
-				freed.append({"by": context.guest.get("kind", "")})
+				freed.append({"by": context.guest.get("who", "")})
 			return freed if not freed.is_empty() else [{"none": "cage"}]
 		"flight_stupid":
 			return (_detail_words.get("into", []) as Array).map(func(word): return {"into": word})
@@ -388,6 +359,9 @@ func _details(moment: String, context: Dictionary, pilot: String, pilots: Array)
 			return [{"pilot_moment": trigger}] if sent else [{"none": "pair:" + trigger}]
 		"trick_repeated":
 			return (_detail_words.get("step", []) as Array).map(func(word): return {"step": word})
+		"present_used":
+			var by_words: Array = _detail_words.get("by", [])
+			return by_words.map(func(word: String) -> Dictionary: return {"by": word})
 		"boss_farewell":
 			return [{"phase": "defeat"}]
 		"boss_beat", "boss_cue":
