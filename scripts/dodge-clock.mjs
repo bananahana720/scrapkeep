@@ -10,6 +10,8 @@ const AFFIXES = "src/combat/elite_affixes.gd";
 const GLAZE = "src/combat/glaze_phrase.gd";
 const BOSS = "src/boss/boss_rules.gd";
 const MIND = "src/boss/mind_attacks.gd";
+const ARENA = "src/boss/arena.gd";
+const WORKS = "src/boss/brindle_works.gd";
 const WAKING = "src/boss/waking_floors.gd";
 const DIALS = "src/core/challenge_dials.gd";
 const COUNT = "src/boss/mind_beat.gd";
@@ -303,9 +305,20 @@ export const DODGES = {
       3.4,
     ),
   }),
-  "src/boss/boss.gd _slag_hit": ({ m, all }) => ({
-    slag: roll(m("CUED_WARN", BOSS), half(all("FURNACE_CLOSE_BAND", BOSS)), m("SLAG_REACH", BOSS)),
-  }),
+  "src/boss/boss.gd _slag_hit": ({ m, all }) => {
+    const pours = aimed(m, m("SLAG_WARN", BOSS));
+    const reach = m("SLAG_REACH", BOSS);
+    return {
+      "called-out ring": roll(m("CUED_WARN", BOSS), half(all("FURNACE_CLOSE_BAND", BOSS)), reach),
+      // quirk: _slag_band begins it 3 m inside of RING_B, and the bank's mark ends 3 m under the rim.
+      "outer ring": roll(pours, half([all("RING_B", ARENA)[0] - 3, m("FLOOR_R", ARENA)]), reach),
+      bank: roll(
+        pours,
+        half([m("FLOOR_R", ARENA) - m("BANK_RUNOFF", WORKS), m("BANK_R", ARENA) - 3]),
+        reach,
+      ),
+    };
+  },
   "src/boss/boss.gd _charge_hit": ({ m, all }) => ({
     charge: roll(m("CUED_WARN", BOSS), all("HULL", "src/boss/requisition.gd")[0] / 2 + 1, 3.5),
   }),
@@ -319,7 +332,8 @@ export const DODGES = {
     climb: roll(m("CLIMB_WARN", WAKING), m("CLIMB_REACH", WAKING), 3.5),
   }),
   "src/boss/waking.gd _cue": ({ m }) => ({
-    broom: roll(m("BROOM_LEAD", WAKING), m("BROOM_HALF", WAKING), 3.5),
+    // quirk: waking_floors.gd brush_hits lets a ball pass two metres up.
+    broom: jump(m("BROOM_LEAD", WAKING), 3, "the arm itself, low over the floor"),
   }),
   "src/boss/mind.gd _step_attacks": ({ m, all }) => {
     // quirk: counted in beats of its fastest phase. The big hand follows the ball for the first of its counts.
