@@ -657,10 +657,11 @@ static func _probe_wardens(tree: SceneTree, game: Node) -> Array:
 
 		var counter_hits := {"count": 0, "dmg": 0.0}
 		var cb_counter := func(amt: float, _shove: Vector3):
+			if w.big_name != "warden_counter":
+				return
 			counter_hits["count"] = int(counter_hits["count"]) + 1
 			counter_hits["dmg"] = float(counter_hits["dmg"]) + amt
-		if w.has_signal("counter_hit"):
-			w.counter_hit.connect(cb_counter)
+		w.hit_player.connect(cb_counter)
 
 		var pm = w.posture_model() if w.has_method("posture_model") else null
 		if pm != null and pm.has_method("hit"):
@@ -688,8 +689,7 @@ static func _probe_wardens(tree: SceneTree, game: Node) -> Array:
 				break
 		var counters_after := int(w.counters) if "counters" in w else 0
 
-		if w.has_signal("counter_hit") and w.counter_hit.is_connected(cb_counter):
-			w.counter_hit.disconnect(cb_counter)
+		w.hit_player.disconnect(cb_counter)
 		w.queue_free()
 		await Util.step_physics(tree, 1)
 

@@ -856,6 +856,6 @@ func _erupt(warden, fall: Dictionary, ball: Vector3) -> void:
 		tween.tween_property(spray, "global_position:y", foot.y + 5.0 + i % 4, 0.32)
 		tween.tween_property(spray, "scale", Vector3.ZERO, 0.32)
 	tween.chain().tween_callback(plume.queue_free)
-	if fall.ring.contains(ball) and warden.fleet.ctx.run.big_hit("caisson_jet"):
+	if fall.ring.contains(ball) and warden.deal_big_hit(Vector3.ZERO, "", "caisson_jet"):
 		var lift := DamageRule.shove(warden.target.state.velocity, Vector3.UP * 4.0)
 		warden.target.crowd_control("knock", lift / get_physics_process_delta_time())

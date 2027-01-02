@@ -52,6 +52,7 @@ static var _next_frame := -1
 static var _volley_count := 0
 static var _hold_until := -INF
 static var _peace_until := -INF
+static var _warden_until := -INF
 static var _coming_in := {}
 # The tick each machine that was let go strikes on, by id.
 static var _strikes := {}
@@ -65,6 +66,7 @@ static func _reset() -> void:
 	_volley_count = 0
 	_hold_until = -INF
 	_peace_until = -INF
+	_warden_until = -INF
 	_coming_in.clear()
 	MusicBeat.clear_waits()
 	_strikes.clear()
@@ -79,6 +81,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_volley_count = 0
 	_hold_until = -INF
 	_peace_until = -INF
+	_warden_until = -INF
 	_coming_in.clear()
 	MusicBeat.clear_waits()
 	_strikes.clear()
@@ -371,6 +374,9 @@ static func ask_elite(unit: Node, lead: float) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
+	if _yields(unit):
+		LandingBook.cancel(unit, LandingBook.ELITE)
+		return false
 	if _held(unit) and LandingBook.entry_of(unit, LandingBook.ELITE).is_empty():
 		return false
 	if not _fight_room(unit, unit.get_tree()):
@@ -498,6 +504,12 @@ static func hold_new(seconds: float) -> void:
 		_hold_until = LandingBook.now() + LandingBook.ticks(minf(seconds, HOLD_MOST_S))
 
 
+# The ball stands where a Warden is about to strike: no machine of his crowd starts anything new, so there is one thing
+# to get out of. What is under way goes on. It is said again on every tick that it holds, and ends with the last.
+static func yield_to_warden() -> void:
+	_warden_until = LandingBook.now() + 2
+
+
 # A fight is over: no attack starts, not of those who never ask for a turn either, and none lands. Everybody keeps moving.
 # It ends by itself, or with the stage.
 static func make_peace(seconds: float) -> void:
@@ -513,7 +525,11 @@ static func at_peace() -> bool:
 
 
 static func _held(unit: Node) -> bool:
-	return at_peace() or LandingBook.now() < _hold_until and not _off(unit)
+	return at_peace() or _yields(unit) or LandingBook.now() < _hold_until and not _off(unit)
+
+
+static func _yields(unit: Node) -> bool:
+	return LandingBook.now() < _warden_until and not _off(unit)
 
 
 static func clock_out(unit: Node, seconds: float) -> void:

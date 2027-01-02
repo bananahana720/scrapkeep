@@ -86,6 +86,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const DustRows := preload("res://src/core/dust_rows.gd")
 const LAUNCH_CLEAR_M := 8.0
@@ -493,6 +494,7 @@ var _unstruck_s := 0.0
 var _awaits_roll := false
 var _hit_attack := ""
 var _hit_big := 0.0
+var _hit_named := ""
 var _hit_from := Vector3.INF
 # Who sent what struck the ball, where that was not its own body.
 var _hit_shooter: Node3D
@@ -1126,11 +1128,10 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	if "big_scale" in enemy:
 		enemy.hit_player.connect(func(_amount: float, _shove: Vector3):
 			_hit_big = enemy.big_scale
+			_hit_named = enemy.big_name
 			_hit_body = enemy
 			_hit_from = enemy.global_position if enemy.big_scale > 0.0 else Vector3.INF)
 	enemy.hit_player.connect(_on_player_hit.bind(kind))
-	if enemy.has_signal("counter_hit"):
-		enemy.counter_hit.connect(_on_player_hit.bind("warden_counter"))
 	enemy.died.connect(func(where: Vector3, scrap: int):
 		_sync_tick_counters()
 		_tick_kills += 1
@@ -7016,6 +7017,8 @@ func _watch_ball() -> void:
 	var mounted: bool = player.kit.mounted
 	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
+	if ctx.flow != null and ctx.flow.big_fight_on() and _wardens_mark_covers(player.shown_position()):
+		AttackBudget.yield_to_warden()
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
 	var launch := Vector3.ZERO
@@ -7027,6 +7030,21 @@ func _watch_ball() -> void:
 			if enemy is Node3D:
 				bodies.append((enemy as Node3D).global_position)
 	LandingBook.choose_exit(launch, bodies, _room_along)
+
+
+# Whether the ball stands where a Warden is about to strike, by any sign of his.
+func _wardens_mark_covers(ball: Vector3) -> bool:
+	for mark: Node in get_tree().get_nodes_in_group(Threat.GROUP):
+		if str(mark.get("struck_by")) == "warden" and not mark.is_queued_for_deletion() and mark.has_method("contains") and bool(mark.call("contains", ball)):
+			return true
+	var warden: Variant = ctx.flow.warden
+	if not is_instance_valid(warden) or warden.is_dead():
+		return false
+	var machine: Object = warden.get("mount_driver")
+	if machine == null or not machine.has_method("telegraphs"):
+		return false
+	var rows: Array = machine.call("telegraphs", warden, ball)
+	return rows.any(func(row: Dictionary) -> bool: return bool(row["covers"]))
 
 
 # The one way out that every sign shows, level: out of the warning the ball stands in, else through the gap the pack
@@ -7205,6 +7223,8 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	var from := _hit_from
 	_hit_attack = ""
 	_hit_big = 0.0
+	var named := _hit_named
+	_hit_named = ""
 	_hit_from = Vector3.INF
 	var body := _hit_body
 	_hit_body = null
@@ -7234,7 +7254,7 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	# costs what the damage rule says, whatever number the attacker carries.
 	if amount > 0.0:
 		amount = ctx.run.marked(big) if big > 0.0 else DamageRule.ordinary(LandingBook.hit_share(ctx.run.stage))
-	if source not in ["warden", "warden_counter", "vault"]:
+	if source not in ["warden", "vault"]:
 		var director = _director()
 		if director != null:
 			amount *= director.damage_scale()
@@ -7247,6 +7267,8 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 			if armor_mult < 1.0:
 				amount *= armor_mult
 				shove *= 0.35
+	if named != "":
+		source = named
 	# A blow that does not push still has a side it came from.
 	if from == Vector3.INF or not shove.is_zero_approx():
 		from = ctx.player.ball_position() - shove

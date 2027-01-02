@@ -158,9 +158,13 @@ signal attack_phase(facts: Dictionary)
 signal lens_left(share: float)
 
 const LAUNCH_SHOVE := 14.0
+# From one elite trick to the next.
+const ELITE_REST_S := 4.0
 
 # Above 0 while a marked blow is being dealt.
 var big_scale := 0.0
+# What that blow is called where it is not called after the body, or "".
+var big_name := ""
 # Whoever takes the blow being dealt clears this to refuse it.
 var blow_landed := true
 
@@ -2043,7 +2047,7 @@ func reset_for_pool() -> void:
 	_disconnect_dynamic_signals()
 
 
-const _DYN_SIGNALS: Array[StringName] = [&"hit_player", &"died", &"attack_phase", &"pressure_cue", &"fired", &"released", &"counter_hit"]
+const _DYN_SIGNALS: Array[StringName] = [&"hit_player", &"died", &"attack_phase", &"pressure_cue", &"fired", &"released"]
 
 
 func _disconnect_dynamic_signals() -> void:
@@ -2118,16 +2122,18 @@ func let_go() -> void:
 
 # A machine's marked blow. No attacker says how much it costs: the stage's row
 # does (core/alpha_defs.gd). `dial` names a harder-run setting other than the
-# body's own. False when the blow was refused, so nothing that goes with it
+# body's own, and `named` a blow that is not called after the body. False when the blow was refused, so nothing that goes with it
 # happens either. Bosses without a body call RunState.big_hit instead.
-func deal_big_hit(shove: Vector3, dial := "") -> bool:
+func deal_big_hit(shove: Vector3, dial := "", named := "") -> bool:
 	var harder := _harder(dial)
 	blow_landed = harder > 0.0
 	if not blow_landed:
 		return false
 	big_scale = harder
+	big_name = named
 	hit_player.emit(DamageRule.marked(harder), shove)
 	big_scale = 0.0
+	big_name = ""
 	return blow_landed
 
 
@@ -3589,13 +3595,25 @@ func _clear_elite_warning() -> void:
 	_elite_warn = null
 
 
+# Stunned, knocked down or staggered: it strikes nobody until it stands again.
+func _off_its_feet() -> bool:
+	return _knockdown_left > 0.0 or ("stun_left" in self and float(get("stun_left")) > 0.0) or (has_method("staggered") and bool(call("staggered")))
+
+
 func _step_elite_attack(dt: float) -> void:
 	var row := _elite_attack
+	if _off_its_feet():
+		# Whoever brings it down in time has spent its trick for it.
+		if is_instance_valid(_elite_warn):
+			_elite_rest = ELITE_REST_S
+			_clear_elite_warning()
+			_LandingBook.cancel(self, _LandingBook.ELITE)
+		return
 	if is_instance_valid(_elite_warn):
 		_elite_warn.step(dt)
 		if _elite_warn.progress >= 1.0:
 			affix_attacks += 1
-			_elite_rest = 4.0
+			_elite_rest = ELITE_REST_S
 			var caught: bool = _elite_warn.contains(_ball())
 			_clear_elite_warning()
 			if caught:
