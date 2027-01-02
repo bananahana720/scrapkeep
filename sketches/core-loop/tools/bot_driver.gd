@@ -26,6 +26,9 @@ const Horde := preload("res://src/world/horde.gd")
 const HordeCrowd := preload("res://src/world/horde_crowd.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
+const BotRamHand := preload("res://tools/bot_ram_hand.gd")
+const MachineThrow := preload("res://src/combat/machine_throw.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const BotGreat := preload("res://tools/bot_great.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotFightLog := preload("res://tools/bot_fight_log.gd")
@@ -269,6 +272,7 @@ var relay_stake := 0
 var ring_policy := ""
 # Rolls at the thickest part of a horde's light crowd as long as there is one, see _mow().
 var mows := false
+var _ram_hand: BotRamHand
 var _ring_time := {}
 var _ring_skip := {}
 const RING_CHASE_LIMIT := 25.0
@@ -1531,6 +1535,8 @@ func _roam_on(delta: float) -> void:
 		return
 	if mows and _mow(delta):
 		return
+	if _ram_on_the_way(warden, delta):
+		return
 	match policy:
 		"skipper":
 			var target: Vector3 = game.world.strike_target()
@@ -1573,6 +1579,49 @@ func _roam_on(delta: float) -> void:
 			kite.step(delta, policy == "terrain")
 		_:
 			_random(warden, delta)
+
+
+# Rams the machines on the road to the Warden and throws each at the next. Only a robot with a band does, so that the
+# runs that other tests pin stay as they are.
+func _ram_on_the_way(warden: Node3D, delta: float) -> bool:
+	if warden == null or band == null or policy not in ["skipper", "completionist", "random"]:
+		return false
+	var hand := _rams()
+	if hand == null:
+		return false
+	var throws := hand.due(delta, _reaction())
+	if hand.rings() and (throws or hand.waits() or hand.next() != null):
+		_throw_now(hand, throws, delta)
+		return true
+	var at: EnemyBase = null if hand.rings() else hand.on_the_way(warden.global_position, delta)
+	if at == null:
+		return false
+	_goal = "ram %s" % at.kind
+	_act(at.global_position, null, delta)
+	_still_gun()
+	return true
+
+
+func _rams() -> BotRamHand:
+	if _ram_hand == null and MachineThrow.on() and game.get("combat") != null:
+		_ram_hand = BotRamHand.new(game.combat.machine_throw, game.player)
+	return _ram_hand
+
+
+# Looks at the next machine while one rings. `throws` says that the press is due.
+func _throw_now(hand: BotRamHand, throws: bool, delta: float) -> void:
+	var at := hand.next()
+	_goal = "throw" if at == null else "throw at %s" % at.kind
+	_act(game.player.ball_position() + game.player.planar_velocity() if at == null else at.global_position, at, delta)
+	_still_gun()
+	if throws:
+		source.press["fire_pressed"] = true
+
+
+# The gun would throw the machine before its time.
+func _still_gun() -> void:
+	source.hold.erase("fire_held")
+	source.press.erase("fire_pressed")
 
 
 # The square with the most of them that the ball reaches without turning on the spot. False when too few are there.
