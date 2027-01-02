@@ -700,6 +700,8 @@ func _stone(broken: bool) -> Array:
 	stone.fall(Vector3.ZERO, Vector3.FORWARD, 1.0)
 	if broken:
 		stone.shatter(_ground)
+	# The rope it hangs on, 60 m long and as thin as a wrist, is drawn up into the sky and never flies at anybody.
+	stone.find_child("Rope", true, false).free()
 	return stone.get_children().filter(func(one: Node) -> bool: return one is Node3D and not one is Decal and one.visible)
 
 

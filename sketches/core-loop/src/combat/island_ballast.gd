@@ -53,6 +53,8 @@ func _init() -> void:
 	var targets := Look.view(Look.bucket_plates(), null)
 	targets.scale = Vector3.ONE * TARGETS
 	_whole.add_child(targets)
+	# They come down with the stone, so they thin before the lens with it.
+	LoosePaint.wear_view(targets, RADIUS * 2.0)
 	# While it falls it has one shadow, the one that lies where it lands. The sun's would lie far off to the side.
 	for part: GeometryInstance3D in _whole.get_children():
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
