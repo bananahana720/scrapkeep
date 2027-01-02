@@ -69,6 +69,7 @@ import {
   settleLedgerFlake,
   indexFromFiles,
   idleWork,
+  soloBeside,
   lanePool,
   nodeTestsFor,
   selectStage1NodeTests,
@@ -1202,6 +1203,82 @@ test("planted faults run in the lanes the tests leave free, and stop with them",
   });
   await Promise.all([cut.work(), cut.work()]);
   assert.deepEqual(cut.results(), ["a"]);
+});
+
+test("a planted fault without a verdict plays once more, and one with a verdict does not", async () => {
+  const runs = [];
+  const plants = idleWork(["slow", "caught"], {
+    inLane: lanePool(2),
+    shouldStop: () => false,
+    run: async (job) => {
+      runs.push(job);
+      const first = runs.filter((one) => one === job).length === 1;
+      return { job, stopped: job === "slow" && first };
+    },
+  });
+  await plants.work();
+  await plants.again((row) => row.stopped === true);
+  assert.deepEqual(runs, ["slow", "caught", "slow"]);
+  assert.deepEqual(plants.results(), [
+    { job: "slow", stopped: false },
+    { job: "caught", stopped: false },
+  ]);
+});
+
+test("solo tests play beside others, and only a pass counts there: every other one is left to play alone", async () => {
+  const rows = ["passes", "red", "slow", "script error"].map((name, at) => ({
+    test: name,
+    ms: at,
+  }));
+  const results = {
+    passes: { ok: true },
+    red: { ok: false, reason: "1 check red" },
+    slow: { ok: false, timedOut: true, reason: "timed out" },
+    "script error": { ok: false, scriptErrors: 1, reason: "GDScript error" },
+  };
+  const order = [];
+  const passed = [];
+  const said = [];
+  let live = 0;
+  let peak = 0;
+  const beside = soloBeside(rows, {
+    inLane: lanePool(2),
+    shouldStop: () => false,
+    run: async (row) => {
+      order.push(row.test);
+      peak = Math.max(peak, ++live);
+      await new Promise((resolve) => setImmediate(resolve));
+      live--;
+      return { test: row.test, ...results[row.test] };
+    },
+    passed: async (result) => passed.push(result.test),
+    log: (line) => said.push(line),
+  });
+  await Promise.all([beside.work(), beside.work()]);
+  assert.deepEqual(order, ["script error", "slow", "red", "passes"]);
+  assert.equal(peak, 2);
+  assert.deepEqual(passed, ["passes"]);
+  assert.deepEqual(
+    beside.left().map((row) => row.test),
+    ["red", "slow", "script error"],
+  );
+  assert.equal(said.length, 3);
+
+  const alone = soloBeside(rows.slice(0, 1), {
+    inLane: lanePool(1),
+    shouldStop: () => false,
+    run: async (row) => ({ test: row.test, ok: true, ms: 130 }),
+    doubt: (_, { ms }) => (ms > 100 ? "too long" : null),
+    passed: async () => assert.fail("a doubted pass is no pass"),
+    log: (line) => said.push(line),
+  });
+  await alone.work();
+  assert.equal(alone.left().length, 1);
+  assert.match(said.at(-1), /too long/);
+
+  const stopped = soloBeside(rows, { inLane: lanePool(1), shouldStop: () => true });
+  await stopped.work();
+  assert.deepEqual(stopped.left(), rows, "a run that was stopped claims no pass");
 });
 
 test("runBootTask overlaps with parallel tests in lanePool and stops queued work cleanly on boot failure", async () => {
@@ -4040,4 +4117,26 @@ test("a run waits for a place in the queue unless a look says that no engine sta
       "if (queueTicket(job) && needsPlace(process.argv.slice(2), look)) await enterQueue(job);",
     ),
   );
+});
+
+test("a changed test that also fits the change best is still a changed one, so its length never drops it", () => {
+  const picked = new Map([["tests/long_test.gd", { tier: 0, why: "changed" }]]);
+  addFitting(picked, [{ test: "tests/long_test.gd" }], { timings: {}, width: 4 });
+  const out = plan({ picked, timings: {}, budgetMs: 1e9, width: 4, tooLong: () => true });
+  assert.deepEqual(out.deferred, []);
+  assert.equal(out.parallel[0].test, "tests/long_test.gd");
+});
+
+test("a time beside other games is never taken for the time of a test", () => {
+  const results = [
+    { test: "tests/a_test.gd", ok: true, ms: 200, beside: true },
+    { test: "tests/b_test.gd", ok: true, ms: 100 },
+  ];
+  assert.deepEqual(timingsFromReceipt({ results }), { "tests/b_test.gd": 100 });
+});
+
+test("over its limit without company, or long for a new test: a solo test plays again alone", () => {
+  const runner = readFileSync(new URL("./sketch-fast.mjs", import.meta.url), "utf8");
+  assert.match(runner, /ms > limitFor\(row\.test\) && running\.size === 0/);
+  assert.match(runner, /doubt: \(row, \{ ms \}\)[\s\S]{0,300}slowNewTests\(/);
 });
