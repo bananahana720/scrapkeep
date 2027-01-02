@@ -693,6 +693,10 @@ func _reaction_ball() -> Vector3:
 	return player.ball_position() if is_instance_valid(player) else global_position
 
 
+func faced_ball() -> Vector3:
+	return _reaction_ball()
+
+
 func on_reaction_line(state: String, held: Node3D, _at: Vector3, _cause: String) -> void:
 	if state.begins_with("chain_"):
 		return
