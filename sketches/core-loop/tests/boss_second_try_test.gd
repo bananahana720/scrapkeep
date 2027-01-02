@@ -25,11 +25,11 @@ var _t := T.new("boss_second_try_test")
 
 
 func _initialize() -> void:
-	_run()
+	_run.call_deferred()
 
 
 func _run() -> void:
-	var game = Game.new()
+	var game: Game = Game.new()
 	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
@@ -43,82 +43,105 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _second_try(game, world: int) -> void:
+func _second_try(game: Game, world: int) -> void:
 	var who: String = WORLDS[world]
 	# No walk through the park of that world: the arena asks only for its stage.
-	game.run.stage = game.ctx.stages.last_of(world)
-	game.flow.enter_boss(Vector3.ZERO)
-	var boss = Harness.module(game, world)
-	if not _t.check("world %d is the %s" % [world, who], boss.get_script().resource_path == "res://src/boss/%s.gd" % who):
+	game.run.stage = game.ctx.stages.call("last_of", world)
+	game.flow.call("enter_boss", Vector3.ZERO)
+	var boss: Node = Harness.module(game, world)
+	var script: Script = boss.get_script()
+	if not _t.check("world %d is the %s" % [world, who], script.resource_path == "res://src/boss/%s.gd" % who):
 		return
 	var first := _snapshot(boss)
 	_spoil(boss)
 	var spoiled := _snapshot(boss)
-	var same := first.keys().filter(func(key: String) -> bool: return spoiled[key] == first[key])
-	_t.check("the %s has every variable changed by the first fight" % who, first.size() > 20 and same.is_empty(),
+	var same: Array = first.keys().filter(func(key: String) -> bool: return spoiled[key] == first[key])
+	var _spoiled: bool = _t.check("the %s has every variable changed by the first fight" % who, first.size() > 20 and same.is_empty(),
 			"%d variables, unchanged %s" % [first.size(), same])
-	boss.exit_arena()
+	boss.call("exit_arena")
 	await physics_frame
-	boss.enter_arena(Vector3.ZERO)
+	boss.call("enter_arena", Vector3.ZERO)
 	var second := _snapshot(boss)
-	var left := []
+	var left: Array[String] = []
 	for key: String in first:
 		if second.get(key) != first[key]:
 			left.append("%s %s, was %s" % [key, second.get(key), first[key]])
-	_t.check("the %s keeps nothing of the first fight in the second" % who, left.is_empty(), "%d left: %s" % [left.size(), "; ".join(left)])
-	boss.exit_arena()
+	var _clean: bool = _t.check("the %s keeps nothing of the first fight in the second" % who, left.is_empty(), "%d left: %s" % [left.size(), "; ".join(left)])
+	boss.call("exit_arena")
 	await physics_frame
 
 
-# The boss's own variables by name, and those of its helpers as "helper.name".
-func _places(boss) -> Dictionary:
-	var out := {}
-	for key in _own(boss):
-		var value = boss.get(key)
-		if value is RefCounted and value.get_script() != null:
-			for inner in _own(value):
-				out["%s.%s" % [key, inner]] = [value, inner]
-		else:
-			out[key] = [boss, key]
+# The boss's own variables by name, and those of its helpers as "helper.name": each with the object that holds it.
+func _places(boss: Node) -> Dictionary[String, Object]:
+	var out: Dictionary[String, Object] = {}
+	for key: String in _own(boss):
+		var value: Variant = boss.get(key)
+		out[key] = boss
+		if value is RefCounted:
+			var helper: RefCounted = value
+			for inner: String in _own(helper):
+				out["%s.%s" % [key, inner]] = helper
 	for key: String in out.keys():
-		if KEPT.has(key) or _plain(out[key][0].get(out[key][1])) == null:
-			out.erase(key)
+		if KEPT.has(key) or _plain(_read(out, key)) == null:
+			var _gone := out.erase(key)
 	return out
 
 
-func _own(of: Object) -> Array:
+func _read(places: Dictionary[String, Object], key: String) -> Variant:
+	return places[key].get(key.get_slice(".", key.count(".")))
+
+
+func _own(of: Object) -> Array[String]:
 	var script: Script = of.get_script()
+	if script == null:
+		return []
 	var base := script.get_base_script()
-	var inherited := base.get_script_property_list().map(func(row): return row["name"]) if base != null else []
-	return script.get_script_property_list().filter(func(row) -> bool:
-		return row["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and not row["name"] in inherited).map(func(row): return row["name"])
-
-
-func _snapshot(boss) -> Dictionary:
-	var out := {}
-	var places := _places(boss)
-	for key: String in places:
-		out[key] = _plain(places[key][0].get(places[key][1]))
+	var inherited: Array[String] = []
+	if base != null:
+		for row: Dictionary in base.get_script_property_list():
+			inherited.append(row["name"])
+	var out: Array[String] = []
+	for row: Dictionary in script.get_script_property_list():
+		var usage: int = row["usage"]
+		var title: String = row["name"]
+		if usage & PROPERTY_USAGE_SCRIPT_VARIABLE and title not in inherited:
+			out.append(title)
 	return out
 
 
-func _plain(value) -> Variant:
-	if value is Array or value is Dictionary:
-		return value.size()
-	return value if value is bool or value is int or value is float or value is Vector2 or value is Vector3 else null
-
-
-func _spoil(boss) -> void:
+func _snapshot(boss: Node) -> Dictionary[String, Variant]:
+	var out: Dictionary[String, Variant] = {}
 	var places := _places(boss)
-	for key: String in places:
-		var holder: Object = places[key][0]
-		var value = holder.get(places[key][1])
+	for key in places:
+		out[key] = _plain(_read(places, key))
+	return out
+
+
+func _plain(value: Variant) -> Variant:
+	match typeof(value):
+		TYPE_ARRAY:
+			var list: Array = value
+			return list.size()
+		TYPE_DICTIONARY:
+			var table: Dictionary = value
+			return table.size()
+		TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR2, TYPE_VECTOR3:
+			return value
+	return null
+
+
+func _spoil(boss: Node) -> void:
+	var places := _places(boss)
+	for key in places:
+		var value: Variant = _read(places, key)
 		if value is Array:
-			value.append(_entry(value))
+			var list: Array = value
+			list.append(_entry(list))
 		elif value is Dictionary:
-			value[-1] = null
+			var table: Dictionary = value
+			table[-1] = null
 		else:
-			holder.set(places[key][1], _other(value))
+			places[key].set(key.get_slice(".", key.count(".")), _other(value))
 
 
 func _entry(list: Array) -> Variant:
@@ -127,12 +150,16 @@ func _entry(list: Array) -> Variant:
 	return null if list.get_typed_builtin() == TYPE_OBJECT else type_convert(0, list.get_typed_builtin())
 
 
-func _other(value) -> Variant:
-	if value is bool:
-		return not value
-	if value is int:
-		return value + 1
-	if value is float:
-		return value + 1.5 if is_finite(value) else 1.5
-	var one = Vector3.ONE if value is Vector3 else Vector2.ONE
-	return value + one if value.is_finite() else one
+func _other(value: Variant) -> Variant:
+	match typeof(value):
+		TYPE_BOOL:
+			return not value
+		TYPE_INT:
+			return int(value) + 1
+		TYPE_FLOAT:
+			return float(value) + 1.5 if is_finite(float(value)) else 1.5
+		TYPE_VECTOR2:
+			var flat: Vector2 = value
+			return flat + Vector2.ONE if flat.is_finite() else Vector2.ONE
+	var deep: Vector3 = value
+	return deep + Vector3.ONE if deep.is_finite() else Vector3.ONE
