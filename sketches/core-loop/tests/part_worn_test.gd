@@ -232,8 +232,8 @@ func _events() -> void:
 		_game.run.add_part(one, "drop")
 		await _frames(3)
 		_all_worn("%s: without a flight it is worn at once" % one)
-		var counts: Array[int] = [1] if one == ONE else [2, 3]
-		for held: int in counts:
+		var first := 1 if one == ONE else 2
+		for held: int in range(first, first * 2):
 			_fly(one)
 			await _frames(3)
 			_t.eq("%s: with one more on the way, %d held and the worn one stays" % [one, held],
