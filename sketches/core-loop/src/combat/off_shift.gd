@@ -50,7 +50,6 @@ const WIDE_WORTH := 0.05
 const TOPPLES := 0.5
 const EDGE_LOOKS := 8
 # What goes slack: a bone or a node by its name, whichever body the kind wears.
-# Never a tool or what hangs on one: a machine that stays has lost those by then.
 # turn: which way it falls and how far at most, about the body's own axes (front
 # is -z). at: where a node hangs from, as a share of its own box. tip: how far a
 # bone reaches in metres, for one long enough to come down on the ground.
@@ -62,7 +61,7 @@ const SLACK := {
 	"drill_crew": [{"name": "DrillBit", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.6, 0.9)}],
 	"prop_crew": [{"name": "PropShore", "turn": Vector3(0.0, 0.0, 0.5), "at": Vector3(0.5, 1.0, 0.5)}],
 	"pit_jaw": [{"name": "PitJawA", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.2, 0.9)}, {"name": "PitJawB", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.2, 0.9)}],
-	"anchor_crew": [{"name": "Look", "turn": Vector3(-0.9, 0.0, 0.0)}],
+	"anchor_crew": [{"name": "AnchorChain", "turn": Vector3(-0.8, 0.0, 0.0)}],
 	"ballast_heavy": [{"name": "BallastBrakes", "turn": Vector3(-0.4, 0.0, 0.0), "at": Vector3(0.5, 1.0, 0.5)}],
 	"gap_net": [{"name": "GapNetBatten", "turn": Vector3(0.0, 0.0, 0.9), "at": Vector3(0.0, 0.5, 0.5)}],
 }

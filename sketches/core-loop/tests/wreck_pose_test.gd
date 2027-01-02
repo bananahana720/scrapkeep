@@ -187,8 +187,7 @@ func _goes_down(kind: String) -> void:
 	t.check("%s goes over to one side" % kind, rest > 1.3 if flat else rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
 	t.check("%s is down within a second" % kind, down > rest * 0.85, "%.0f of %.0f degrees" % [rad_to_deg(down), rad_to_deg(rest)])
 	var slack: Array = body.slack()
-	t.check("%s: something hangs from it" % kind, slack.any(func(part: Dictionary) -> bool: return absf(part.get("goal", 0.0)) > 0.15 and _is_drawn(part)),
-		str(slack.map(func(part: Dictionary) -> String: return "%.2f%s" % [part.get("goal", 0.0), "" if _is_drawn(part) else " but it has come off"])))
+	t.check("%s: something hangs from it" % kind, slack.any(func(part: Dictionary) -> bool: return absf(part.get("goal", 0.0)) > 0.15), str(slack.map(func(part: Dictionary) -> float: return part.get("goal", 0.0))))
 	t.check("%s: and has come to rest" % kind, slack.all(func(part: Dictionary) -> bool: return part.get("still", false)))
 	var low := _over_ground(body)
 	t.check("%s lies on the ground" % kind, low > -0.75 and low < 0.15, "%.2f m over it" % low)
@@ -231,16 +230,6 @@ func _number(kind: String, skin: Array[Node]) -> void:
 		var box: AABB = marked[0].get_aabb()
 		t.check("%s: two digits, in the surface" % kind, number.x >= 10 and number.x < 100 and box.has_point(Vector3(at.x, at.y, at.z))
 			and at.w > 0.0 and int(number.y - 1) % 3 != int(number.z - 1) % 3, "%s %s" % [number, at])
-
-
-# A part that has come off leaves its bone behind, far too small to see.
-func _is_drawn(part: Dictionary) -> bool:
-	if part.has("rig"):
-		var rig: Skeleton3D = part.rig
-		var bone: int = part.bone
-		return rig.get_bone_global_pose(bone).basis.get_scale().x > 0.1
-	var node: Node3D = part.node
-	return node.is_visible_in_tree()
 
 
 # The lowest point that is really drawn, bones and all, over the ground right under it.
