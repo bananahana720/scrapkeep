@@ -8,7 +8,7 @@ extends RefCounted
 # cost the same, so the share follows from how many more of them he can fit in: many on the second boss's floors, few on
 # the third one's clock. Two ordinary blows of the first two never end a full ball.
 const COMMON := {"brindle": 0.74, "waking": 0.7, "mind": 0.9}
-# A big one that sweeps goes this much further round, and a big lane on the third floor is this much wider.
+# A big bank glows this much further round, and the lane of the Mind's hand is this much wider. An arm keeps its arc.
 const WIDER := 1.4
 const BETWEEN := 3
 # How much longer it warns than the same blow without its weight. The Mind counts, so its hand warns one count longer. All

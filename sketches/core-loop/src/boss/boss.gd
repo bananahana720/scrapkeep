@@ -820,9 +820,8 @@ func _aim_crane(h, i: int) -> void:
 	var to_ball := works.sweep_line(centre, ball, ctx.player.planar_velocity())
 	var bearing: float = atan2(to_ball.z, to_ball.x) if to_ball.length() > 0.5 else arena.angle_of(pivot)
 	var sweep := 1.0 if i == 0 else -1.0
-	var half := Rules.CRANE_SPAN * BigBlow.wider(h.big) * 0.5
-	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Works.sweep_band(to_ball.length()), bearing - sweep * half,
-		bearing + sweep * half, Rules.CRANE_REACH, _crane_warn() + BigBlow.longer(h.big), Rules.CRANE_SWEEP)
+	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Works.sweep_band(to_ball.length()), bearing - sweep * Rules.CRANE_SPAN * 0.5,
+		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, _crane_warn() + BigBlow.longer(h.big), Rules.CRANE_SWEEP)
 	h.hatched = true
 	h.tall = true  # The boom swings overhead and is not stopped by the lie of the ground.
 

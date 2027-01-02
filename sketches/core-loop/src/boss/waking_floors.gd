@@ -74,7 +74,8 @@ const STRAY_READS := 3.0
 const STRAY_AFTER := 6.0
 const STRAY_AGAIN := 3.3
 # On the ground the broom sweeps, one comes only for a ball it has not passed for this long, and only where neither its
-# arm nor a lit strip of it gets within this time. A big one asks for as much more as it warns longer.
+# arm nor a lit strip of it gets within this time. A big one asks for as much more as it
+# warns longer, and where that is missing an ordinary one comes.
 const STRAY_SWEPT := 5.5
 const STRAY_BEFORE_ARM := 4.2
 # Only a real ride ends that count: this many metres up by its own rolling, or higher than a blow can throw it.
@@ -611,9 +612,10 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		var now := angle_difference(broom, atan2(ball.x, ball.z))
 		if swept_by and was * now < 0.0 and absf(now) < 0.5:
 			stray = minf(stray, 0.0)
-		var longer := BigBlow.longer(big_blow.due())
-		var clear := not swept_by or _arm_reaches(ball + travel.limit_length(LEAD_SPEED) * (warns.climb + longer)) > STRAY_BEFORE_ARM + longer
-		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, STRAY_SWEPT if swept_by else STRAY_AFTER)
+		var rolls := travel.limit_length(LEAD_SPEED)
+		var clear := not swept_by or _arm_reaches(ball + rolls * warns.climb) > STRAY_BEFORE_ARM
+		var roomy := not swept_by or _arm_reaches(ball + rolls * (warns.climb + BigBlow.LONGER_S)) > STRAY_BEFORE_ARM + BigBlow.LONGER_S
+		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, STRAY_SWEPT if swept_by else STRAY_AFTER, clear and roomy)
 	if k == 2:
 		_roll_drum(dt, ball)
 	if bite_left > 0.0:
@@ -702,7 +704,7 @@ func end_set() -> void:
 	if _chained == 0:
 		return
 	_chained = 0
-	next_attack = maxf(next_attack, age + _rest() * pace - warn)
+	next_attack = maxf(next_attack, age + _rest() * pace - warn + BigBlow.longer(big))
 
 
 func _mark(seconds: float, is_big: bool) -> void:
@@ -760,7 +762,7 @@ func _sweep(dt: float, cue: String) -> String:
 
 
 # The slab for a ball that stays where no other blow reaches it.
-func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool, after := STRAY_AFTER) -> String:
+func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool, after := STRAY_AFTER, roomy := true) -> String:
 	if debris_left > 0.0:
 		return _drop_slab(dt, ball, travel)
 	if not on_deck:
@@ -769,7 +771,8 @@ func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool, after 
 	if not astray or stray < after or _too_soon(warns.climb) or (current_floor() == 0 and boarding(ball, travel)):
 		return ""
 	stray = STRAY_AFTER - STRAY_AGAIN * pace
-	_mark(warns.climb + BigBlow.longer(big_blow.due()), big_blow.due())
+	var heavy := big_blow.due() and roomy
+	_mark(warns.climb + BigBlow.longer(heavy), heavy)
 	_on_planks = false
 	_aim_slab(ball, travel, warn)
 	debris_left = warn

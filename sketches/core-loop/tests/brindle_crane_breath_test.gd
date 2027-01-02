@@ -1,6 +1,6 @@
 # guards: src/boss/boss.gd _aim_crane
 extends SceneTree
-# Two bars never crowd one ball. From the moment the first lane is clear it has a second until the
+# Two bars never crowd one ball. From the moment the first lane is clear it has a second and a half until the
 # other bar strikes, with that bar's mark on the floor. That holds from his opening pair on.
 # PLANT --plant-short-breath -> [90 Hz the other bar strikes a breath after the lane is clear, not sooner]
 # Its field has broad dark bars, so it shows without colour as well.
@@ -13,7 +13,7 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const T := preload("res://tests/support/t.gd")
-const BREATH := 1.0
+const BREATH := 1.5
 const WATCH_S := 70.0
 
 var _t := T.new("brindle_crane_breath_test")

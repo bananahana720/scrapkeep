@@ -163,10 +163,10 @@ var _aim := Vector3.FORWARD
 var _loose_since := 0.0
 var _step_off := Vector3.FORWARD
 var _slap_rest := 0.0
-var _big_blow := BigBlow.new()
+var big_blow := BigBlow.new()
 var _mark_at := MARK
 # The last strike landed, so the next one goes wide.
-var _hit_at := -INF
+var hit_at := -INF
 var _opened_in := 0
 var _behind := false
 var _leaning := 0.0
@@ -296,8 +296,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_late = 0.0
 	_blow_at = -INF
 	_clang_at = -INF
-	_hit_at = -INF
-	_big_blow = BigBlow.new()
+	hit_at = -INF
+	big_blow = BigBlow.new()
 	_mark_at = MARK
 	_opened_in = 0
 	_plate_left = 0.0
@@ -704,7 +704,7 @@ func _on_count(count: int) -> void:
 				guard.end_cycle(_struck)
 			_cycle += 1
 			_struck = false
-			_mark_at = BIG_MARK if _big_blow.due() else MARK
+			_mark_at = BIG_MARK if big_blow.due() else MARK
 			if phase == 3 and _mark_at == MARK and (_cycle % 2 == 0 or ball_slow()):
 				beat.drop()
 		_mark_at:
@@ -807,7 +807,7 @@ func _swing_hand(h: Hazard) -> void:
 
 # Whether a strike that takes this long to land comes late enough after the last hit.
 func _may_strike(warn: float) -> bool:
-	return clock + warn >= _hit_at + SPARES_FOR
+	return clock + warn >= hit_at + SPARES_FOR
 
 
 # After a hit the strikes that are still on their way are taken back: their marks go out and the glove returns to its guard.
@@ -816,6 +816,8 @@ func _take_back() -> void:
 		if not attack["landed"]:
 			attack["hazards"][0].queue_free()
 			attacks.erase(attack)
+			if attack["to"] == BANG:
+				bells.quiet()
 
 
 # Whether a strike that comes down now meets the ball while it is live. The glove aims in the moment the hand lands.
@@ -1039,7 +1041,7 @@ func _step_loose(delta: float) -> void:
 		warden.open_guard(GUARD_PAD)
 	elif guard_open():
 		warden.close_guard()
-	var big := _big_blow.due()
+	var big := big_blow.due()
 	var warn := LOOSE_WARN + BigBlow.longer(big)
 	if attacks.is_empty() and not listens() and _slap_rest <= 0.0 and _may_strike(warn) and not _behind and to.length() < SLAP_RANGE:
 		_slap_rest = SLAP_REST
@@ -1063,7 +1065,7 @@ func _slap_way(to: Vector3) -> Vector3:
 func _lay(d: Dictionary, ball: Vector3, from: int, to: int, follow := Callable()) -> void:
 	var big := follow.is_valid()
 	attack_count += 1
-	_big_blow.marked(big)
+	big_blow.marked(big)
 	var h: Hazard = MindAttacks.build(d)
 	h.big = big
 	h.struck_by = String(_row()["kind"])
@@ -1114,7 +1116,7 @@ func _step_attacks() -> void:
 			_dress_mark(mark, attack["family"])
 		if h.is_live() and not attack["landed"] and h.contains(ball):
 			attack["landed"] = true
-			_hit_at = clock
+			hit_at = clock
 			landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
 			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase), BigBlow.cost("mind", h.big))
 		attack["over"] = h.is_live() and attack.get("brief", false)
@@ -1123,7 +1125,7 @@ func _step_attacks() -> void:
 			attacks.erase(attack)
 			if attack["aimed"] and not attack["landed"]:
 				_discover("mind_" + String(attack["family"]), ball)
-	if _hit_at == clock:
+	if hit_at == clock:
 		_take_back()
 
 
