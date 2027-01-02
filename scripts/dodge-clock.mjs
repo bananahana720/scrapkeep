@@ -270,16 +270,26 @@ export const DODGES = {
       m("HEIGHT", "src/combat/dam_vent.gd"),
     ),
   }),
-  "src/combat/warden_glaze.gd _blow": ({ m }) => ({
-    fan: other(
-      "roll over its near edge",
-      "the arrow; glaze_warden_test looks for the way out from every place of the yard",
-    ),
-    "second line": roll(m("CROSS_WARN_S", GLAZE), m("LANE_HALF_M", GLAZE), 6),
-    tail: roll(m("TAIL_WARN_S", GLAZE), m("TAIL_M", GLAZE) - m("WHEEL_M", GLAZE) - 1, 3),
-    roll: roll(m("curl", GLAZE), m("LANE_HALF_M", GLAZE), 6),
-    landing: roll(m("thrown", GLAZE), m("LANDS_M", GLAZE), 3),
-  }),
+  "src/combat/warden_glaze.gd _blow": ({ m }) => {
+    const fan = (turns, halfDeg) => {
+      const reach = m("FAN_M", GLAZE);
+      const spot = reach / (1 + Math.sin((halfDeg * Math.PI) / 180));
+      return roll(
+        turns + m("breath", GLAZE) + spot / m("FAN_MPS", GLAZE),
+        fromWedge(reach, halfDeg, 0),
+        m("FAN_UP_M"),
+      );
+    };
+    return {
+      // quirk: the fire takes its time to get to the worst spot, which lies far out. From the middle of the yard it is half a circle.
+      fan: fan(m("turn", GLAZE), 45),
+      "fan from the middle": fan(m("TURN_MIDDLE_S", GLAZE), 90),
+      "second line": roll(m("CROSS_WARN_S", GLAZE), m("LANE_HALF_M", GLAZE), 6),
+      tail: roll(m("TAIL_WARN_S", GLAZE), m("TAIL_M", GLAZE) - m("WHEEL_M", GLAZE) - 1, 3),
+      roll: roll(m("curl", GLAZE), m("LANE_HALF_M", GLAZE), 6),
+      landing: roll(m("thrown", GLAZE), m("LANDS_M", GLAZE), 3),
+    };
+  },
   "src/combat/warden_flume.gd step": () => ({
     line: other("keep off the line", "the line frays before it parts"),
   }),

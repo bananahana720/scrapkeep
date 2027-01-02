@@ -583,6 +583,8 @@ func _show_fire(s: float) -> void:
 		_fan_look.set_shader_parameter("since", s)
 		_fan_look.set_shader_parameter("half_angle", phrase.fan_half() * 0.97)
 		_fan_look.set_shader_parameter("reach_m", GlazePhrase.FAN_M)
+		_fan_look.set_shader_parameter("speed", GlazePhrase.FAN_MPS)
+		_fan_look.set_shader_parameter("blows_s", GlazePhrase.FAN_BLOWS_S)
 	_puff.position = body.pose.shown[&"Flue"] * Vector3(0.0, 1.4, 0.0)
 	_puff.emitting = phrase.state in [&"breath", &"fan", &"backfire", &"open"]
 	_boil.position = Vector3(0.0, 0.5, 0.0)
