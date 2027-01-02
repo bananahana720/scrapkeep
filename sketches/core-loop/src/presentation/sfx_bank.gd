@@ -814,7 +814,7 @@ static func file_samples(id: String, shift := 0) -> PackedFloat32Array:
 # The samples of a sound Godot has packed (QOA). An exported game holds no .wav files, only these.
 static func unpacked(wav: AudioStreamWAV) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	out.resize(roundi(wav.get_length() * wav.mix_rate))
+	var _sized := out.resize(roundi(wav.get_length() * wav.mix_rate))
 	var playback := wav.instantiate_playback()
 	playback.start()
 	# A few frames more than it holds: the player's filter starts two frames late.

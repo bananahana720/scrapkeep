@@ -17,12 +17,13 @@ var t := T.new("packed_sounds_test")
 
 
 func _initialize() -> void:
-	for id in FoleyAudio.LOOPS:
+	@warning_ignore_start("return_value_discarded")
+	for id: String in FoleyAudio.LOOPS:
 		_whole(id, FoleyAudio.stream(id))
-	for key in WorldSound.Specs.SOUNDS:
+	for key: String in WorldSound.Specs.SOUNDS:
 		if WorldSound.row(key)["play"] == "loop":
 			_whole(key, WorldSound.stream(key))
-	for id in SOUNDS:
+	for id: String in SOUNDS:
 		var path: String = SfxBank.BAKED_DIR + id + ".wav"
 		var packed: AudioStreamWAV = load(path)
 		var real := FoleyAudio.wav(path, true)
