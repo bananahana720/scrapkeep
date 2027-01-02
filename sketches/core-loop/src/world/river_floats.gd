@@ -11,9 +11,10 @@ const BallStep := preload("res://src/movement/ball_step.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const GAIN_MPS := 5.0
+# Nobody gets one for holding on straight: each lies farther aside than MEETS_M.
 # Heights over the foot of the dam, and how far to the side of where the water took the ball.
 const HIGH_M: Array[float] = [42.0, 62.0, 82.0, 102.0, 122.0]
-const ASIDE_M: Array[float] = [6.0, 11.0, 5.0, -2.0, 4.0]
+const ASIDE_M: Array[float] = [6.0, 11.0, 5.0, 11.0, 5.0]
 const COUNT := 5
 const WIDEST_M := 22.0
 # From the middle of the ball to the middle of a float that still counts as a hit.
@@ -81,7 +82,9 @@ func _physics_process(delta: float) -> void:
 			_clear()
 	elif ride.carrying():
 		step(ride, _ctx.player.shown_position(), _ctx.player.state.velocity)
-	if view != null and view.moving:
+	elif _last.is_finite():
+		_rest()
+	if view != null and not spots.is_empty():
 		view.step(delta)
 
 
@@ -115,6 +118,13 @@ func _bring(ride: DamRide, ball: Vector3) -> void:
 
 func _clear() -> void:
 	spots.clear()
+	if view != null:
+		view.hide()
+	_rest()
+
+
+# The water has let go of the ball: nothing of the floats is solid until it has the ball again.
+func _rest() -> void:
 	_last = Vector3.INF
 	for body in _bodies:
 		body.collision_layer = 0

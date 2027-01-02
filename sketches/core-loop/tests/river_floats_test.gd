@@ -5,6 +5,7 @@ extends SceneTree
 # guards: src/world/park/dam_ride.gd grip current
 
 const Game := preload("res://src/game.gd")
+const Context := preload("res://src/core/context.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const RiverFloats := preload("res://src/world/river_floats.gd")
@@ -67,6 +68,7 @@ func _go() -> void:
 	var events: Events = _game.events
 	var _heard := events.launched.connect(func(v: Vector3) -> void: _into = v.length())
 	await _shots()
+	await _let_go()
 	var _straight := await _ride("60 Hz, nobody steers", 60, 0.0, false)
 	var drifts := await _ride("60 Hz, nobody steers, on a drift", 60, 0.0, false, DRIFT_MPS)
 	for row: Array in [[60, -16.0], [90, 0.0], [120, 16.0]]:
@@ -131,6 +133,31 @@ func _shots() -> void:
 			[_floats.hits, river.gain], [want, want * RiverFloats.GAIN_MPS])
 
 
+# A blow by hand that reaches a float takes it, an item's own blast does not.
+func _blasts() -> void:
+	var ctx: Context = _game.ctx
+	for row: Array in [[false, 2], [true, 3]]:
+		ctx.break_props(_floats.spots[2], 2.0, "sticky", row[0] as bool)
+		var _same := _t.eq("a blast, by hand %s: floats taken" % row[0], _floats.hits, row[1])
+
+
+# A ball that gets out of the water finds the same floats there when it comes back, in sight, and none is solid meanwhile.
+func _let_go() -> void:
+	_blasts()
+	var terrain: Terrain = _game.ctx.terrain
+	var bodies := _floats.find_children("*", "StaticBody3D", false, false)
+	for k in 5:
+		_player.reset_to(terrain.drop_point(0.0, 500.0, 1.1))
+		await physics_frame
+	var _out := _t.check("the water has let go of the ball", not _flow.ride_carrying())
+	var solid := bodies.filter(func(body: StaticBody3D) -> bool: return body.collision_layer != 0)
+	var _soft := _t.eq("no float is solid then", solid.size(), 0)
+	_player.reset_to(terrain.drop_point(0.0, 583.0, 1.1), Vector3.BACK * ROLLS_MPS)
+	for k in 10:
+		await physics_frame
+	var _again := _t.eq("back in the water the same floats are left", [_flow.ride_carrying(), _floats.hits], [true, 3])
+
+
 # Over the dam with a real ball. Gives the speed it enters park 2 with.
 func _ride(label: String, hz: int, x: float, steers: bool, drift := 0.0) -> float:
 	var _in := await _enter(label, hz, x, drift)
@@ -159,13 +186,12 @@ func _ride(label: String, hz: int, x: float, steers: bool, drift := 0.0) -> floa
 			pushed = maxf(pushed, absf(_player.state.velocity.x - was.x))
 			side = _player.state.velocity.x
 	print("RIDE %s: %.1f s, hits %s, %.1f m/s into park 2" % [label, float(ticks) / hz, _hits, _into])
-	if not _hits.is_empty():
-		var _kept := _t.check(label + ": no hit slows the ball", worst_up >= -HIT_LOSS and worst >= -DamRide.GRIP_ACCEL / hz,
-			"worst step %.3f m/s up the dam, %.3f in all" % [worst_up, worst])
 	if steers:
 		var _all := _t.eq(label + ": rams all five", _hits, [0, 1, 2, 3, 4] as Array[int])
+		var _kept := _t.check(label + ": no hit slows the ball", worst_up >= -HIT_LOSS and worst >= -DamRide.GRIP_ACCEL / hz,
+			"worst step %.3f m/s up the dam, %.3f in all" % [worst_up, worst])
 	else:
-		var _few := _t.check(label + ": rams one at most", _hits.size() <= 1, str(_hits))
+		var _few := _t.check(label + ": rams none", _hits.is_empty(), str(_hits))
 		var _free := _t.check(label + ": the water does not push it to the side", side != INF and absf(side) >= absf(drift) * 0.5 and pushed <= SAME_MPS,
 			"still drifts at %.2f m/s, at most %.4f in one step" % [side, pushed])
 		var _good := _t.check(label + ": and still gets a good throw", _into - _hits.size() * RiverFloats.GAIN_MPS >= SLOWEST_MPS, "%.1f m/s" % _into)

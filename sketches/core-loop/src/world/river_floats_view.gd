@@ -23,8 +23,6 @@ const TURN_RPS := 1.3
 # The pose the floats lie in: the top leans toward whoever comes up from below, so the rings show.
 const LEAN := deg_to_rad(38.0)
 
-var moving := false
-
 var _floats: Array[Node3D] = []
 var _chains: Array[Node3D] = []
 var _spots: Array[Vector3] = []
@@ -90,7 +88,7 @@ func bring(spots: Array[Vector3]) -> void:
 	var _times := _struck_at.resize(spots.size())
 	_struck_at.fill(INF)
 	_clock = 0.0
-	moving = true
+	show()
 	step(0.0)
 
 
@@ -103,10 +101,6 @@ func step(delta: float) -> void:
 	_clock += delta
 	for i in _spots.size():
 		pose(i, _clock)
-	moving = _clock < 12.0 and _spots.size() > 0
-	if not moving:
-		for node in _floats + _chains:
-			node.visible = false
 
 
 # Where float `i` is and how it lies, `t` seconds after the river brought it.

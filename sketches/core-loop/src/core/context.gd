@@ -116,8 +116,9 @@ func can_spawn() -> bool:
 	return spawner != null and spawner.has_method("spawn_enemy")
 
 
-func break_props(at: Vector3, radius: float, source: String) -> void:
-	blast.emit(at, radius)
+func break_props(at: Vector3, radius: float, source: String, by_hand := true) -> void:
+	if by_hand:
+		blast.emit(at, radius)
 	if destructibles != null and is_instance_valid(destructibles):
 		destructibles.on_blast(at, radius, source, 1, run.heft_class() if run != null else -1)
 	strike_crowd(at, radius)
