@@ -30,7 +30,10 @@ extends SceneTree
 # --plant-shut keeps every arch from taking a ball, so nobody gets out of a park that ends at its arches.
 # HELP is printed for a ball that finds no arch: how many of eight directions carry it FREE_M away. It never makes it free.
 # PLAYERS tells which searching player got a ball to an arch. The first one feels held where the ball hardly moves. Only if
-# it fails, the second looks from the same place for as long: it feels held where the ball comes no nearer.
+# it fails, the second looks from the same place for as long: it feels held where the ball comes no nearer, and it sees
+# rock and walls ahead and steers past them as a player does.
+# SEES: from the place a row names in `sees`, rock stands between the ball and the arches. The second player is asked there
+# alone and has to be through an arch within HARD_S: whoever runs at the rock takes longer. --sees rides nothing else.
 # WALL RULE tells how long the searching player looked and how much of that along walls; both count toward BACK_S. HARD TO FIND: longer than HARD_S.
 
 const Game := preload("res://src/game.gd")
@@ -40,6 +43,12 @@ const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const BossHarness := preload("res://tests/doubles/boss_harness.gd")
 const Boss := preload("res://src/boss/boss.gd")
 const T := preload("res://tests/support/t.gd")
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
+
+const SELF_PATH := "res://tests/way_out_test.gd"
+const PLACE_TIMEOUT_S := 900.0
+const SLICE_RIDE_CAP := 10
+const PLACE_ORDER: Array[String] = ["sinkhole", "pit", "dam", "flume", "brindle", "mind", "waking", "islands", "crown"]
 
 # won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall. "bolt"
 # drives home the last bolt of a hall that ends with one; it skips the fight, so it is no proof that the fight can be won.
@@ -63,7 +72,7 @@ const PLACES := {
 	"pit": {"stage": 3, "won": "warden", "back": true, "out": Vector2(-10.0, 306.0), "leads": 0.0, "wide": 24.0, "deep": 57.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [-16.0, 16.0, 12.0, ["forward", "nothing"]], [-16.0, -16.0, 28.0, ["forward", "left", "right"]],
 			[-51.0, -22.0, 0.0, ["nothing"]], [-45.0, 20.0, 0.0, ["nothing"]]]},
-	"sinkhole": {"stage": 4, "won": "warden", "back": true, "out": Vector2(0.0, 305.0), "leads": 180.0, "wide": 24.0, "deep": 40.0,
+	"sinkhole": {"stage": 4, "won": "warden", "back": true, "sees": [120.0, 165.0, 0.0], "out": Vector2(0.0, 305.0), "leads": 180.0, "wide": 24.0, "deep": 40.0,
 		"also": [[13.0, 0.0, 0.0, ["nothing"], true], [-16.0, 9.0, 12.0, ["forward", "nothing"]], [-16.0, -9.0, 28.0, ["forward", "left", "right"]],
 			[-49.0, 6.6, 0.0, ["nothing", "forward"]], [-83.0, 20.0, 0.0, ["nothing"]], [-45.0, -25.0, 0.0, ["nothing"]], [14.0, -43.0, 0.0, ["nothing"]], [-8.0, -123.0, 0.0, ["nothing"]]]},
 	"waking": {"stage": 4, "won": "bolt", "twice": true, "leads": 0.0, "wide": INF, "deep": INF},
@@ -73,6 +82,7 @@ const PLACES := {
 const CARDS: Array[String] = ["rivet_plating", "runner_overclock", "domino_wire"]
 const LOADED := [23.0, 0.0, 0.0]
 const LOADED_STICKS := ["left", "right"]
+# sees: metres past the arches, metres to the side, speed, as in STARTS.
 # also: more starts for this place, with the sticks they are ridden with. true: the ball has its card already; in a hall,
 # it has taken the first of the gates that wait for a pick.
 # Metres past the arches, metres to the side, speed toward the way out. Every place rides these with every stick.
@@ -89,6 +99,18 @@ const HARD_S := 15.0
 const NEARER_M := 2.0
 const NEARER_S := 2
 const TRY_S := 3.0
+# What the second player sees up to SEES_M ahead: rock, where the ground rises more than ROCK_M within SEES_STEP_M, and
+# walls, which a ball of EYE_R carried EYE_M above the ground would touch. They look LOOKS - 1 steps of LOOK_STEP to each side.
+const SEES_M := 24.0
+const SEES_STEP_M := 3.0
+const ROCK_M := 2.0
+const LOOKS := 8
+const LOOK_EVERY_S := 0.1
+const DRIVE_MS := 24.0
+const EYE_R := 0.8
+const EYE_M := 1.8
+const WORLD_MASK := 1
+const LOOK_STEP := PI / 12.0
 const FREE_M := 10.0
 # A ball that starts at most this far in front of the arches with forward held is aimed at one: it must get that card.
 const AIMED_M := 20.0
@@ -100,12 +122,16 @@ var t := T.new("way_out_test")
 var game
 var offers: Array = []
 var pocket: StaticBody3D
+var _default_gates_playing: Callable = Callable()
+var _eye_query: PhysicsShapeQueryParameters3D = null
 var missed := 0
 var looked_s := 0.0
 var rides := 0
 var only_second := 0
 var dice := 1
 var planted := false
+var _slice_index := 0
+var _slice_count := 1
 
 
 func _initialize() -> void:
@@ -118,31 +144,31 @@ func _run() -> void:
 		return
 	var places: Array = PLACES.keys()
 	var rates := RATES.duplicate()
+	var only_sees := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--place="):
 			places = [arg.trim_prefix("--place=")]
 		elif arg.begins_with("--rate="):
 			rates.assign([int(arg.trim_prefix("--rate="))])
+		elif arg.begins_with("--slice="):
+			var parts := arg.trim_prefix("--slice=").split("/")
+			if parts.size() == 2 and int(parts[1]) > 0:
+				_slice_index = clampi(int(parts[0]), 0, int(parts[1]) - 1)
+				_slice_count = int(parts[1])
 		elif arg.begins_with("--seed="):
 			dice = int(arg.trim_prefix("--seed="))
+		elif arg == "--sees":
+			only_sees = true
 		elif arg.begins_with("--plant-"):
 			planted = true
+	if places.size() > 1 and not only_sees:
+		_run_parallel(places, rates)
+		quit(t.verdict())
+		return
 	for place: String in places:
 		if not t.check(place + " has a row", PLACES.has(place)):
 			continue
-		var row: Dictionary = PLACES[place]
-		for hz: int in rates:
-			Engine.physics_ticks_per_second = hz
-			if not row.get("twice", false):
-				for start: Array in STARTS + row.get("also", []):
-					for stick: String in start[3] if start.size() > 3 else STICKS.keys():
-						await _ride(place, hz, start, stick, [])
-				var cards := CARDS.slice(0, int(row.stage) - 1)
-				if row.won == "warden" and not cards.is_empty():
-					for stick: String in LOADED_STICKS:
-						await _ride(place, hz, LOADED, stick, cards)
-			if not planted:
-				await _twice(place, hz)
+		await _run_place(place, rates, only_sees)
 	if is_instance_valid(game):
 		game.free()
 	print("way_out_test: %d of %d rides with forward held went past the arches without a card" % [missed, rides])
@@ -150,19 +176,139 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _begin(with: int) -> void:
-	if is_instance_valid(game):
-		game.free()
+func _run_place(place: String, rates: Array[int], only_sees: bool) -> void:
+	var row: Dictionary = PLACES[place]
+	for hz: int in rates:
+		Engine.physics_ticks_per_second = hz
+		if row.has("sees") and not planted and _slice_index == 0:
+			await _sees(place, hz)
+		if only_sees:
+			continue
+		if not row.get("twice", false):
+			var plan := _place_rides(row)
+			for idx: int in plan.size():
+				if idx % _slice_count != _slice_index:
+					continue
+				var item: Dictionary = plan[idx]
+				await _ride(place, hz, item["start"], String(item["stick"]), item["cards"])
+		if not planted and _slice_index == 0:
+			await _twice(place, hz)
+
+
+static func _place_rides(row: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for start: Array in STARTS + row.get("also", []):
+		var sticks: Array = start[3] if start.size() > 3 else STICKS.keys()
+		for stick_val: Variant in sticks:
+			out.append({"start": start, "stick": String(stick_val), "cards": []})
+	var cards := CARDS.slice(0, int(row.stage) - 1)
+	if row.won == "warden" and not cards.is_empty():
+		for stick: String in LOADED_STICKS:
+			out.append({"start": LOADED, "stick": stick, "cards": cards})
+	return out
+
+
+func _parallel_jobs(places: Array, rates: Array[int]) -> Dictionary:
+	var ordered: Array[String] = []
+	for place: String in PLACE_ORDER:
+		if place in places:
+			ordered.append(place)
+	for place_val: Variant in places:
+		var place := String(place_val)
+		if not (place in ordered):
+			ordered.append(place)
+	var base_args: Array[String] = []
+	for arg: String in OS.get_cmdline_user_args():
+		if not arg.begins_with("--place=") and not arg.begins_with("--rate=") and not arg.begins_with("--slice="):
+			base_args.append(arg)
+	var jobs: Array[Dictionary] = []
+	var labels: Array[String] = []
+	for place: String in ordered:
+		var row: Dictionary = PLACES.get(place, {})
+		if not bool(row.get("twice", false)) and rates.size() > 1:
+			var slices := maxi(1, ceili(float(_place_rides(row).size()) / float(SLICE_RIDE_CAP)))
+			for hz: int in rates:
+				for s: int in slices:
+					var args: Array[String] = ["--place=%s" % place, "--rate=%d" % hz]
+					if slices > 1:
+						args.append("--slice=%d/%d" % [s, slices])
+					args.append_array(base_args)
+					jobs.append({"script": SELF_PATH, "fps": 90, "args": args})
+					labels.append("%s %d Hz%s" % [place, hz, " (%d/%d)" % [s + 1, slices] if slices > 1 else ""])
+		else:
+			var args: Array[String] = ["--place=%s" % place]
+			if rates.size() == 1:
+				args.append("--rate=%d" % rates[0])
+			args.append_array(base_args)
+			jobs.append({"script": SELF_PATH, "fps": 90, "args": args})
+			labels.append(place)
+	return {"jobs": jobs, "labels": labels}
+
+
+func _run_parallel(places: Array, rates: Array[int]) -> void:
+	var plan := _parallel_jobs(places, rates)
+	var jobs: Array[Dictionary] = plan["jobs"]
+	var labels: Array[String] = plan["labels"]
+	var width := clampi(OS.get_processor_count(), 2, 8)
+	var results: Array = ChildRuns.run(jobs, PLACE_TIMEOUT_S, width)
+	for i: int in results.size():
+		var result: Dictionary = results[i]
+		var label: String = labels[i]
+		var summary: Dictionary = ChildRuns.summary(result)
+		var errors: Array = summary["errors"]
+		var checks: Array = summary["checks"]
+		var verdict: String = String(summary["verdict"])
+		var fail_lines: Array = checks.filter(func(line: Variant) -> bool: return "-> FAIL" in String(line))
+		var clean: bool = int(result["code"]) == 0 and not bool(result["timed_out"]) and errors.is_empty() and verdict.ends_with(": PASS")
+		print("way_out %s: exit=%d timeout=%s %.1fs errors=%d checks=%d fails=%d" % [
+			label, int(result["code"]), bool(result["timed_out"]), float(result["seconds"]),
+			errors.size(), checks.size(), fail_lines.size()])
+		if not clean:
+			for err: Variant in errors:
+				print("  %s error: %s" % [label, String(err)])
+			for fl: Variant in fail_lines:
+				print("  %s %s" % [label, String(fl)])
+		var _ok: bool = t.check("%s ran clean" % label, clean, "exit=%d timeout=%s verdict=%s errors=%d" % [
+			int(result["code"]), bool(result["timed_out"]), verdict, errors.size()])
+
+
+func _begin(with: int, fresh_game := false) -> void:
+	if is_instance_valid(pocket):
+		pocket.free()
+		pocket = null
 	offers = []
-	game = Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	game.ctx.calm = true
-	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(1)
-	game.events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
+	if fresh_game and is_instance_valid(game):
+		game.free()
+		game = null
+	if not is_instance_valid(game):
+		game = Game.new()
+		game.test_mode = true
+		game.table = "park"
+		root.add_child(game)
+		var game_obj: Object = game
+		var build_obj: Object = game_obj.get(&"build")
+		var gates_obj: Object = build_obj.get(&"gates")
+		_default_gates_playing = gates_obj.get(&"playing")
+		game.ctx.calm = true
+		game.player.source = Intent.Scripted.new()
+		game.flow.press_start()
+		game.flow.choose_class(1)
+		game.events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
+	else:
+		var game_obj: Object = game
+		var build_obj: Object = game_obj.get(&"build")
+		var gates_obj: Object = build_obj.get(&"gates")
+		if _default_gates_playing.is_valid():
+			gates_obj.set(&"playing", _default_gates_playing)
+		var player_obj: Object = game_obj.get(&"player")
+		var src_obj: Object = player_obj.get(&"source")
+		src_obj.set(&"hold", {})
+		src_obj.set(&"press", {})
+		var run_obj: Object = game_obj.get(&"run")
+		run_obj.set(&"run_id", "")
+		var flow_obj: Object = game_obj.get(&"flow")
+		var classes: Array = flow_obj.get(&"classes")
+		flow_obj.call(&"_begin_run", classes[1], false)
 	seed(with)
 	game.ctx.rng.seed = with
 
@@ -193,6 +339,25 @@ func _ride(place: String, hz: int, start: Array, stick: String, cards: Array) ->
 	print("AGAIN %s: %d of %d got out, seeds %s" % [label, home, AGAIN, ", ".join(seeds)])
 
 
+# The second player alone, from a place with rock before the arches.
+func _sees(place: String, hz: int) -> void:
+	var row: Dictionary = PLACES[place]
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row.leads))
+	var label := "%s %d Hz, the second player sees the rock" % [place, hz]
+	_begin(dice)
+	if not t.check(label + ": won", await _win(row, hz, row.sees, way)):
+		return
+	var game_obj: Object = game
+	var player_obj: Object = game_obj.get("player")
+	var cam_obj: Object = game_obj.get("camera")
+	var sees_start: Array = row["sees"]
+	player_obj.call("reset_to", _spot(row, _middle(row) + way * float(sees_start[0]) + way.cross(Vector3.UP) * float(sees_start[1])))
+	cam_obj.call("snap", way)
+	var found := await _finds_an_arch(row, hz, way, Vector3.INF, label, true)
+	var _soon := t.check(label + " and is soon through an arch", found and looked_s <= HARD_S,
+		"took %.1f s, at most %.0f" % [looked_s, HARD_S] if found else "no arch in %.0f s" % BACK_S)
+
+
 # One ride in a game of its own. Says why the ball is stuck, nothing when it gets out.
 func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, label: String, with: int, beside_m: Vector2) -> String:
 	var row: Dictionary = PLACES[place]
@@ -220,7 +385,6 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 		if not took:
 			return "NO CARD from the %s: %s" % ["arch" if row.won == "warden" else "gate", game.flow.state_name()]
 	# Gates that wait for a pick hold a hall's clock, up to the boss's own limit.
-	var held := _gates_hold(row)
 	var leave_s := _leave_s(row)
 	var middle := _middle(row)
 	var at := _spot(row, middle + way * start[0] + way.cross(Vector3.UP) * start[1] + Vector3(beside_m.x, 0.0, beside_m.y))
@@ -316,7 +480,7 @@ func _twice(place: String, hz: int) -> void:
 	var row: Dictionary = PLACES[place]
 	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row.leads))
 	var start := [-16.0, 0.0, 21.0]
-	_begin(dice)
+	_begin(dice, true)
 	for visit in 2:
 		if game.run.over:
 			game.flow.new_run()
@@ -478,6 +642,7 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label
 	var along := Vector3.ZERO
 	var rolled := 0
 	var was_off := INF
+	var turn := 0.0
 	for i in int(BACK_S * hz):
 		if _is_out(row) or not game.flow.state == game.flow.GATES:
 			player.source.hold = {}
@@ -506,11 +671,64 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label
 		if i < round_until:
 			to = along
 			rolled += 1
+		elif nearer and not through:
+			if i % roundi(hz * LOOK_EVERY_S) == 0:
+				turn = _past_what_stands(row, to, turn)
+			to = to.rotated(Vector3.UP, turn)
+			# They steer against the way the ball drifts, too.
+			var player_obj: Object = player
+			var state_obj: Object = player_obj.get("state")
+			var vel: Vector3 = state_obj.get("velocity")
+			var drift: Vector3 = to * DRIVE_MS - vel
+			to = Vector3(drift.x, 0.0, drift.z).normalized()
 		_hold(to)
 		await physics_frame
 	player.source.hold = {}
 	_tell_walls(label + (" (new player: no nearer)" if nearer else " (old player: hardly moved)"), BACK_S, rounds, float(rolled) / hz)
 	return false
+
+
+# How far the second player turns aside where something stands between the ball and the arch: as little as leads past it,
+# and first to the side they already took. They never turn round, so a lane that opens behind them stays a trap.
+func _past_what_stands(row: Dictionary, to: Vector3, was: float) -> float:
+	if row.won != "warden":
+		return 0.0
+	if _is_open(to):
+		return 0.0
+	var side := -1.0 if was < 0.0 else 1.0
+	for k in range(1, LOOKS):
+		for turn: float in [side * k * LOOK_STEP, -side * k * LOOK_STEP]:
+			if _is_open(to.rotated(Vector3.UP, turn)):
+				return turn
+	return 0.0
+
+
+func _is_open(to: Vector3) -> bool:
+	var game_obj: Object = game
+	var ctx_obj: Object = game_obj.get("ctx")
+	var terrain_obj: Object = ctx_obj.get("terrain")
+	var floor_at := Callable(terrain_obj, "floor_height")
+	var space := root.world_3d.direct_space_state
+	if _eye_query == null:
+		_eye_query = PhysicsShapeQueryParameters3D.new()
+		var ball := SphereShape3D.new()
+		ball.radius = EYE_R
+		_eye_query.shape = ball
+		_eye_query.collision_mask = WORLD_MASK
+	var player_obj: Object = game_obj.get("player")
+	var at: Vector3 = player_obj.call("shown_position")
+	at.y = float(floor_at.call(at.x, at.z))
+	for k in int(SEES_M / SEES_STEP_M):
+		var next := at + to * SEES_STEP_M
+		next.y = float(floor_at.call(next.x, next.z))
+		if next.y - at.y > ROCK_M:
+			return false
+		_eye_query.transform.origin = at + Vector3.UP * EYE_M
+		_eye_query.motion = next - at
+		if space.cast_motion(_eye_query)[0] < 1.0:
+			return false
+		at = next
+	return true
 
 
 func _tell_walls(label: String, looked: float, times: int, seconds: float) -> void:
