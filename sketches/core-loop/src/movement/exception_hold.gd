@@ -33,6 +33,12 @@ func hold(body: PhysicsBody3D) -> void:
 		_held[id] = {"body": body, "rid": body.get_rid()}
 
 
+# For a body held in the air: the ball goes through it, so it is no ground to stand or to slam on either.
+func not_ground(body: PhysicsBody3D) -> void:
+	_held[body.get_instance_id()]["air"] = true
+	_ball.look_past(body.get_rid(), true)
+
+
 func release(body) -> void:
 	_purge()
 	if not is_instance_valid(body):
@@ -117,6 +123,8 @@ func _end(id: int) -> void:
 	if is_instance_valid(entry["body"]) and entry["body"].has_method("ball_is_clear"):
 		entry["body"].ball_is_clear()
 	if is_instance_valid(_ball):
+		if entry.has("air"):
+			_ball.look_past(entry["rid"], false)
 		PhysicsServer3D.body_remove_collision_exception(_ball.get_rid(), entry["rid"])
 
 

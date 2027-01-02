@@ -1,6 +1,7 @@
 extends "res://tests/support/rule_breakers_yard.gd"
 # guards: src/build/rule_breakers/effect.gd drop_beaten drop_all
 # guards: src/build/rule_breakers/rules.gd hold let_go forget
+# guards: src/movement/exception_hold.gd not_ground
 @warning_ignore_start("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_call_argument", "unsafe_cast")
 
 # What one beaten machine, one new run or one second item must not spoil: the rest of the pack still falls and is still
@@ -31,6 +32,7 @@ func _run() -> void:
 		await _wall_loses_one()
 		await _air_loses_one()
 		await _dive_loses_one()
+		await _slam_past_them()
 		await _two_hold()
 		await _somebody_elses()
 		await _hovering()
@@ -161,6 +163,39 @@ func _dive_loses_one() -> void:
 			break
 		await physics_frame
 	_t.eq("dive: the others come down and are let go", kept, 0)
+	_clear(pack)
+	_drop("no_floor")
+
+
+# A thrown machine under the ball is no ground: the slam goes past it, all the way down.
+func _slam_past_them() -> void:
+	var it: Node3D = _hold("no_floor")
+	_game.player.reset_to(_base)
+	var pack := _crowd(4, 3.0)
+	await _seconds(0.5)
+	_tough(pack)
+	await _throw()
+	await _seconds(0.3)
+	var up: Array[Node3D] = it.in_air().duplicate()
+	_t.check("past: machines are up", not up.is_empty(), "%d" % up.size())
+	if up.is_empty():
+		_clear(pack)
+		_drop("no_floor")
+		return
+	var landed: Array[float] = []
+	var hear := func(at: Vector3, _strength: float, _flatness: float) -> void: landed.append(at.y - _base.y)
+	_game.events.slammed.connect(hear)
+	_game.player.reset_to(up[0].global_position + Vector3.UP * 1.2, Vector3(0, up[0].velocity.y, 0))
+	_source.hold["brake_held"] = true
+	for i in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if not landed.is_empty():
+			break
+	_source.hold["brake_held"] = false
+	_game.events.slammed.disconnect(hear)
+	_t.check("past: the slam lands on the ground, not on a machine in the air", landed.size() == 1 and landed[0] < 2.0, "%s m up" % [landed])
+	await _seconds(1.5)
+	_t.check("past: and nobody is kept", it.in_air().is_empty() and await _all_free(pack), "")
 	_clear(pack)
 	_drop("no_floor")
 
