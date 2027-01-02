@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_never_rise()
 	_monotone()
 	_tracks_names()
+	_ahead_of_broom(60)
 	for hz in [60, 90, 120]:
 		_sorter(hz)
 		_marks(hz)
@@ -39,7 +40,6 @@ func _initialize() -> void:
 		_finale(hz)
 		_goal_stands(hz)
 		_broom(hz)
-		_ahead_of_broom(hz)
 		_climb_slabs(hz)
 		_strips(hz)
 	_curl()
@@ -494,33 +494,53 @@ func _broom(hz: int) -> void:
 
 
 # A ball the arm has just passed rolls on ahead of it, slower and slower, so the arm is late to catch it. Until then a slab
-# comes, or the arm is there within nine seconds.
+# comes, or the arm is there within nine seconds. And on every shift, either way round, one slab leaves the next its time.
 func _ahead_of_broom(hz: int) -> void:
 	var dt := 1.0 / hz
 	var alone: Array[String] = []
+	var close: Array[String] = []
 	var slabs := 0
-	for step in 41:
-		var speed := 0.25 * step
-		var f := Floors.new()
-		f.descend(2)
-		f.age = 5.0
-		f.on_deck = true
-		f.stray = 0.0
-		f.broom = 0.02
-		var angle := 0.0
-		var waited := 0.0
-		f.ball_at = Vector3.BACK * 19.0
-		while waited < 20.0:
-			waited += dt
-			var rolls := speed * exp(-0.143 * waited)
-			angle += rolls / 19.0 * dt
-			var cue := f.tick(dt, Vector3.BACK.rotated(Vector3.UP, angle) * 19.0, Vector3.RIGHT.rotated(Vector3.UP, angle) * rolls)
-			slabs += int(cue == "loose")
-			if cue == "loose" or f.broom >= angle + TAU:
-				break
-		if waited > 9.0:
-			alone.append("%.2f m/s: %.1f s" % [speed, waited])
-	_t.check("a ball that rolls on ahead of the broom is not left alone at %d Hz" % hz, alone.is_empty() and slabs > 0, ", ".join(alone))
+	for pace: float in [1.0, 0.9, 0.85, 0.8]:
+		for direction: float in [1.0, -1.0]:
+			for step in 21:
+				var speed := 0.5 * step
+				var f := Floors.new()
+				f.descend(2)
+				f.pace = pace
+				f.direction = direction
+				f.age = 5.0
+				f.on_deck = true
+				f.stray = 0.0
+				f.alone = 0.0
+				f.broom = 0.02 * direction
+				f.ball_at = Vector3.BACK * 19.0
+				var angle := 0.0
+				var waited := 0.0
+				var since := INF
+				var next := TAU
+				for tick in 40 * hz:
+					# Every ten seconds somebody sets it rolling again.
+					var rolls := speed * exp(-0.143 * fposmod(tick * dt, 10.0))
+					angle += direction * rolls / 19.0 * dt
+					waited += dt
+					since += dt
+					var at := Vector3.BACK.rotated(Vector3.UP, angle)
+					var cue := f.tick(dt, at * 19.0, at.rotated(Vector3.UP, direction * PI * 0.5) * rolls)
+					var here := "%.1f m/s, shift %.2f, way %.0f: " % [speed, pace, direction]
+					if cue == "loose":
+						slabs += 1
+						if since < Floors.STRAY_AGAIN * pace:
+							close.append(here + "%.1f s" % since)
+						since = 0.0
+						waited = 0.0
+					elif (f.broom - angle) * direction >= next:
+						next += TAU
+						waited = 0.0
+					elif waited > 9.0:
+						alone.append(here + "from %.0f s on" % (tick * dt - waited))
+						break
+	var _a := _t.check("a ball that rolls on ahead of the broom is not left alone at %d Hz" % hz, alone.is_empty() and slabs > 0, ", ".join(alone))
+	var _b := _t.check("no slab comes right behind another at %d Hz" % hz, close.is_empty() and slabs > 0, ", ".join(close))
 
 
 # The floor is marked before the arm comes to it, on every pass, both ways and on the hardest
