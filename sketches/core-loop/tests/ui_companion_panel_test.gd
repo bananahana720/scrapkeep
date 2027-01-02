@@ -227,7 +227,8 @@ func _run() -> void:
 	buttons = _piece_buttons(panel)
 	_t.check("the 8th piece has the focus", buttons.size() == 8 and root.gui_get_focus_owner() == buttons[7], str(root.gui_get_focus_owner()))
 	var effect: String = Companion.PIECES[7]["effect"]
-	var shown: Array[Node] = (panel as Node).find_children("*", "Label", true, false)
+	var page: Node = panel
+	var shown: Array[Node] = page.find_children("*", "Label", true, false)
 	_t.check("the 8th piece's effect is shown", shown.any(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text == effect), panel.screen_text())
 	var veil_alpha: float = panel._veil.color.a
 	_t.check("the veil dims the live scene without hiding it", veil_alpha >= 0.50 and veil_alpha <= 0.70, str(panel._veil.color))
@@ -315,7 +316,7 @@ func _check_eight(panel: Node, where: String) -> void:
 	var plate: Rect2 = (panel.find_child("CompanionPlate", true, false) as Control).get_global_rect()
 	var screen: Rect2 = root.get_visible_rect()
 	var inside: Array[Button] = _piece_buttons(panel).filter(func(b: Button) -> bool: return plate.encloses(b.get_global_rect()) and screen.encloses(b.get_global_rect()))
-	_t.check("eight pieces inside the plate and the screen " + where, inside.size() == 8 and screen.encloses(plate), "%d inside, plate %s, screen %s" % [inside.size(), plate, screen])
+	var _ok := _t.check("eight pieces inside the plate and the screen " + where, inside.size() == 8 and screen.encloses(plate), "%d inside, plate %s, screen %s" % [inside.size(), plate, screen])
 
 
 # Holds or releases a physical key in the Input singleton, as a finger on it would.
