@@ -69,10 +69,10 @@ export const DODGES = {
       m("VAULT_REACH"),
     ),
   }),
-  "src/combat/chaser.gd _check_hit": ({ m, lead }) => ({
+  "src/combat/chaser.gd _check_hit": ({ m, lead, ball }) => ({
     // quirk: a ball faster than PATIENT_BELOW gets less, but an ordinary blow glances off it.
     lunge: roll(
-      m("PATIENT_BELOW") >= 14 ? m("PATIENT_WINDUP") : m("WINDUP"),
+      m("PATIENT_BELOW") >= ball.cruise ? m("PATIENT_WINDUP") : m("WINDUP"),
       (m("LUNGE_WIDTH") / 2) * lead(),
       3.5,
     ),
@@ -511,7 +511,7 @@ export function dodges(read, secondsOf, harm, rows = DODGES) {
     const lead = (kind) => 1 + (size(kind) - 1) * growth;
     const body = (radius, kind) => radius * size(kind) + 1;
     const tricks = (grows, perSize) => tricksOf(read(AFFIXES), grows("plated_brute"), perSize);
-    for (const [name, row] of Object.entries(attacks({ m, all, lead, body, tricks }))) {
+    for (const [name, row] of Object.entries(attacks({ m, all, ball, lead, body, tricks }))) {
       const times = row.warn === undefined ? null : clock(ball, row);
       list.push({ key, name, ...row, times });
       if (!row.answer || (row.answer !== "roll" && !row.shown))
