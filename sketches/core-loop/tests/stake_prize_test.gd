@@ -6,6 +6,8 @@ extends SceneTree
 # - A prize that still fits stays the one that was drawn.
 # - With every part of those stars that has a limit at its limit, there is still one that fits, for every pilot.
 
+@warning_ignore_start("return_value_discarded")
+
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
