@@ -7,6 +7,7 @@ extends Node
 # --reject-ahead changes the ball's health in flight, so what was built ahead of it is thrown away at entry.
 # --list names everything drawn for the first time from the ride on, to find what a failing count is made of.
 
+const Flow := preload("res://src/core/flow.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 
 const KINDS := [
@@ -77,7 +78,8 @@ func _route() -> void:
 		await get_tree().process_frame
 	print("CROSSING_MENU n=%d" % _frames)
 	if not await _begin_run():
-		print("CROSSING_FAIL no run had begun after %d s in the menu, which stands at %s" % [MENU_LIMIT_S, game.flow.state_name()])
+		var flow: Flow = game.flow
+		print("CROSSING_FAIL no run had begun after %d s in the menu, which stands at %s" % [MENU_LIMIT_S, flow.state_name()])
 		get_tree().quit(1)
 		return
 	await _play(1)
@@ -138,9 +140,10 @@ func _ride_out() -> void:
 
 # A menu can miss a key that comes while it is still opening, so each key is pressed until the menu has moved on.
 func _begin_run() -> bool:
+	var flow: Flow = game.flow
 	var began := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - began < MENU_LIMIT_S * 1000.0:
-		var state: String = game.flow.state_name()
+		var state := flow.state_name()
 		if state == "title":
 			await _press(KEY_P)
 		elif state != "class_select":
