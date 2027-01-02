@@ -2645,6 +2645,7 @@ var _hud_last_state := ""
 var _hud_last_arena := false
 var _hud_last_cogs := -1
 var _hud_last_armor_share := -1.0
+var _hud_read_accum := 0.0
 var _hud_mid_accum := 0.0
 var _hud_slow_accum := 0.0
 var _hud_phys_tick := 0
@@ -2715,12 +2716,19 @@ func _process(delta: float) -> void:
 	if size != _laid_out:
 		_hud_poll_tick = 0
 		layout(size)
-	_step_toast(step_dt)
+	var flow_state: String = flow.state_name() if playing else ""
+	var flow_arena: bool = flow.in_arena
+	var state_changed := flow_state != _hud_last_state or flow_arena != _hud_last_arena
+	# With few about all that moves moves in every picture. The words and the tools are read as often as in a crowd.
+	_hud_read_accum += step_dt
+	var hud_read := not playing or horde_on or delta <= 0.0 or _hud_poll_tick == 0 or state_changed or _hud_read_accum >= HUD_FAST_WAIT_S
+	if hud_read:
+		_hud_read_accum = 0.0
+	_step_toast(step_dt, hud_read)
 	damage_numbers.step(step_dt)
 	if reticle != null:
 		reticle.horde_active = horde_on
 	var mid_delta := _hud_mid_accum
-	var flow_arena: bool = flow.in_arena
 	var hud_mid := not horde_on or _hud_poll_tick == 0 or mid_delta >= (0.088 if flow_arena else 0.104)
 	if hud_mid:
 		_hud_mid_accum = 0.0
@@ -2729,7 +2737,8 @@ func _process(delta: float) -> void:
 			_step_lore(mid_delta)
 			_step_ach(mid_delta)
 		_step_curse()
-		_sync_glyphs()
+		if hud_read:
+			_sync_glyphs()
 
 	if hud_mid or not playing:
 		_sync_called_shot_cue(playing)
@@ -2803,10 +2812,8 @@ func _process(delta: float) -> void:
 		return
 	if _sandbox_pill != null and _sandbox_pill.visible:
 		_sandbox_pill.visible = false
-	var flow_state: String = flow.state_name()
 	var slow_gap := 0.096 if flow_arena else 0.144
-	var state_changed := flow_state != _hud_last_state or flow_arena != _hud_last_arena
-	var hud_slow := not horde_on or delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and (_hud_slow_accum >= slow_gap or state_changed))
+	var hud_slow := hud_read if not horde_on else delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and (_hud_slow_accum >= slow_gap or state_changed))
 	if hud_slow:
 		_hud_slow_accum = 0.0
 	_hud_poll_tick += 1
@@ -2879,9 +2886,10 @@ func _process(delta: float) -> void:
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	if hud_mid:
 		_step_rest(mid_delta)
-		ability_bar.update_slots(_tools(), tint, shape)
-		ability_bar.asked = AbilitySlots.AbilityState.SMASH if first_steps.asking() else ""
-		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
+		if hud_read:
+			ability_bar.update_slots(_tools(), tint, shape)
+			ability_bar.asked = AbilitySlots.AbilityState.SMASH if first_steps.asking() else ""
+			ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
 		reticle.gauge_color = tint
@@ -3190,11 +3198,12 @@ func _drop_owed() -> void:
 		_held_toast = {}
 
 
-func _step_toast(delta: float) -> void:
+func _step_toast(delta: float, cards := true) -> void:
 	if launch_card == null or _toast_row == null:
 		return
 	_step_first_words(delta)
-	_step_cards()
+	if cards:
+		_step_cards()
 	if not launch_card.showing() and not _held_toast.is_empty():
 		if not needed_more(_toast, _held_toast):
 			_show_toast(_held_toast)

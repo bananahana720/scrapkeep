@@ -123,7 +123,7 @@ func _process(_delta: float) -> void:
 		return
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
-	if root != null and bool(root.get_meta("crowd_paced", false)):
+	if root != null and bool(root.get_meta("reads_paced", false)):
 		_pfog_accum += _delta
 		if _pfog_accum < 0.064:
 			return

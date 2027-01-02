@@ -206,7 +206,7 @@ var _why_accum := 0.0
 func _process(delta: float) -> void:
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
-	var horde_on := root != null and bool(root.get_meta("crowd_paced", false))
+	var horde_on := root != null and bool(root.get_meta("reads_paced", false))
 	if horde_on and _pieces.is_empty() and delta > 0.0:
 		_why_accum += delta
 		if _why_accum < 0.048:
