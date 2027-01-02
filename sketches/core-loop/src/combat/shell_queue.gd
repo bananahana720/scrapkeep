@@ -37,6 +37,7 @@ static func goes_first(body: Node3D) -> bool:
 				var place := 0
 				while place < _due.size() and _due[place][3]:
 					place += 1
+				@warning_ignore("return_value_discarded")
 				_due.insert(place, row)
 			return true
 	return false
@@ -50,9 +51,12 @@ static func _next() -> void:
 	var left := A_TICK
 	while left > 0 and not _due.is_empty():
 		var row: Array = _due.pop_front()
-		var body: Variant = row[0]
-		if is_instance_valid(body) and (body as Node).is_inside_tree() and not (body as Node).is_queued_for_deletion():
-			(row[1] as Callable).call(float(Engine.get_physics_frames() - int(row[2])) / Engine.physics_ticks_per_second)
+		if not is_instance_valid(row[0]):
+			continue
+		var body: Node = row[0]
+		if body.is_inside_tree() and not body.is_queued_for_deletion():
+			var apart: Callable = row[1]
+			apart.call(float(Engine.get_physics_frames() - int(row[2])) / Engine.physics_ticks_per_second)
 			left -= 1
 	if _due.is_empty():
 		(Engine.get_main_loop() as SceneTree).physics_frame.disconnect(_next)

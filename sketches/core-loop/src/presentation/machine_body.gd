@@ -982,10 +982,12 @@ func _physics_process(delta: float) -> void:
 		_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	if not _dent_due.is_empty():
-		var stand := skeleton.global_transform
-		var blow := _dent_due
-		_dent_due = []
-		dent(stand * (blow[0] as Vector3), stand.basis * (blow[1] as Vector3), blow[2])
+		var out_of := skeleton.global_transform
+		var at: Vector3 = _dent_due[0]
+		var way: Vector3 = _dent_due[1]
+		var wide: float = _dent_due[2]
+		_dent_due.clear()
+		dent(out_of * at, out_of.basis * way, wide)
 	_write()
 	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift(delta)
 	_hold_still(delta)

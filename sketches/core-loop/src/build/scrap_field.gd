@@ -1557,6 +1557,7 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator, bursting := fals
 	for i in amount:
 		var offset := Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0))
 		if i < pieces:
+			@warning_ignore("return_value_discarded")
 			places.append(at + offset)
 	if bursting and pieces > 1:
 		var all := _queue(burst, at, 0, 0, true)

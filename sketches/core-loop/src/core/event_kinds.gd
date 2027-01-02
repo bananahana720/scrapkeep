@@ -530,7 +530,7 @@ static func reset_for_tests() -> void:
 	_scripts.clear()
 
 
-static func _script(path: String) -> GDScript:
+static func _script(path: String) -> Variant:
 	if not _scripts.has(path):
 		_scripts[path] = load(path)
 	return _scripts[path]
@@ -570,10 +570,13 @@ static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
 	var stop := 0.0
 	if profile.stop_ms is String:
 		var juice_script = _script("res://src/presentation/juice.gd")
+		@warning_ignore("unsafe_method_access")
 		stop = juice_script.stop_ms_for(damage, bool(args.get("crit", false)), profile.stop_ms == "heavy")
 	else:
 		stop = float(profile.stop_ms)
 	var rows_script = _script("res://src/presentation/rows.gd")
+	@warning_ignore("unsafe_method_access")
+	var sound: Variant = rows_script.sound(fact)
 	return {
 		"fact": fact, "weight": weight, "allegiance": allegiance, "strength": strength,
 		"stop_ms": stop if allegiance == "player" else 0.0,
@@ -581,7 +584,7 @@ static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
 		"kick": 0.0 if allegiance == "hostile" else float(profile.kick) * strength,
 		"punch_fov": float(profile.punch_fov) * strength, "fx_scale": float(profile.fx_scale),
 		"body": String(profile.body), "body_ratio": pow(2.0, float(profile.body_st) / 12.0), "body_db": 0.0,
-		"visual": String(entry.get("visual", "")), "sound": rows_script.sound(fact),
+		"visual": String(entry.get("visual", "")), "sound": sound,
 	}
 
 

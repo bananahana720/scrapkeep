@@ -956,6 +956,7 @@ func reset_for_pool() -> void:
 
 
 func _goes_at_once() -> bool:
+	@warning_ignore("unsafe_method_access")
 	return super() or (holds != null and is_instance_valid(holds) and holds.held(self))
 
 

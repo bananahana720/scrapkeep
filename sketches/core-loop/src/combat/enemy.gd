@@ -1772,7 +1772,7 @@ func _goes_at_once() -> bool:
 
 
 func _come_apart(late: float, dir: Vector3, wreck: Dictionary) -> void:
-	_shed(dir, wreck, late)
+	_come_open(dir, wreck, late)
 	if not _flies.is_empty():
 		follow_hulk(_flies)
 	queue_free()
@@ -1800,10 +1800,10 @@ func dies_in_crowd() -> bool:
 # A falling roof keeps its crew node alive until the danger has passed.
 # The pieces leave the body immediately in either case.
 func shed_shell() -> void:
-	_shed(_death_direction(), _wreck(), 0.0)
+	_come_open(_death_direction(), _wreck(), 0.0)
 
 
-func _shed(dir: Vector3, wreck: Dictionary, late: float) -> void:
+func _come_open(dir: Vector3, wreck: Dictionary, late: float) -> void:
 	var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
 	if is_instance_valid(machine) and not ringed_out:
 		_clips = EnemyClips.last_second(self)

@@ -182,7 +182,9 @@ static var _color_constants := {}
 # A colour by its name here. The engine builds its list of names anew each time it is asked, so it is asked once.
 static func named(colour: String, otherwise: Color) -> Color:
 	if _color_constants.is_empty():
-		_color_constants = (new().get_script() as GDScript).get_script_constant_map()
+		var one := new()
+		var own: GDScript = one.get_script()
+		_color_constants = own.get_script_constant_map()
 	return _color_constants[colour] if _color_constants.get(colour) is Color else otherwise
 
 
