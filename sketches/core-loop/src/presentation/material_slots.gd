@@ -20,7 +20,7 @@ const SLOTS := {
 		"triplanar_scale": 4.0, "textures": {}, "worlds": [1, 2, 3]},
 	"nosing": {"kind": "standard", "params": {"stripe_a": "AMBER", "stripe_b": "CHARCOAL", "roughness": 0.85},
 		"triplanar_scale": 2.0, "textures": {}, "worlds": [3]},
-	"cable": {"kind": "standard", "params": {"albedo": "CABLE", "roughness": 0.55, "metallic": 0.15},
+	"cable": {"kind": "shader", "shader": "res://assets/shaders/ground_cable.gdshader", "params": {"steel": "CABLE"},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1, 2, 3]},
 	"stone": {"kind": "resource", "path": "res://assets/materials/dig_stone/stone.tres", "params": {},
 		"triplanar_scale": 11.0, "textures": {}, "worlds": [2]},
