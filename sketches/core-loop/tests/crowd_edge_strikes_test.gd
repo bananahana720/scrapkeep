@@ -10,6 +10,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 const AHEAD := 8
 const SideStep := preload("res://src/combat/side_step.gd")
@@ -49,13 +50,14 @@ func _run() -> void:
 		enemy.queue_free()
 	await physics_frame
 	# At the gates nobody strikes until the ball has struck first. Without this the rack dived only if the ball ran into it.
-	while _game.combat._gates_stood_s <= _game.combat.GATES_FIRST_S:
+	for i in int(_game.combat.GATES_FIRST_S * Engine.physics_ticks_per_second) + 1:
 		await physics_frame
-	_game.combat._break_gates_quiet()
 	var ball: Vector3 = _game.player.ball_position()
 	for i in AHEAD:
 		var stands: Enemy = _game.combat.spawn_enemy("chaser", ball + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / AHEAD) * 5.0)
 		stands.process_mode = Node.PROCESS_MODE_DISABLED
+	_game.combat.strike(get_first_node_in_group("enemy"), "ram", 1.0)
+	_t.check("the first strike ends the quiet at the gates", not AttackBudget.at_peace())
 	var rack := Swarm.new(_game.combat.fleet)
 	var _made: Swarm = _game.combat.fleet.spawn_formation(rack, ball + _game.ctx.heading() * 18.0 + Vector3.UP * 3.0)
 	var steps_in_full := 0
