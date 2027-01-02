@@ -3,6 +3,7 @@ extends SceneTree
 # Patch's visor comes down over the eyes for the ultimate and only then. Tally and Tarn keep both hands below the head
 # while the ball carves. Both are read from the model files themselves, so a stale import cannot answer for them.
 const GameEvents := preload("res://src/core/game_events.gd")
+# guards: src/presentation/pilot_vault.gd _drive pose
 const BallState := preload("res://src/movement/ball_state.gd")
 const Live := preload("res://src/presentation/pilot_liveliness.gd")
 const Reactions := preload("res://src/presentation/pilot_reactions.gd")
