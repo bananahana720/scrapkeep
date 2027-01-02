@@ -82,23 +82,24 @@ func _run() -> void:
 # Every other beat test hands MusicBeat a clock of its own, so none of them notices when the band is not connected.
 # This game was started as a player's is, not in test mode, and nothing is touched between the band and the fight.
 func _band_leads_the_fight(audio: Node) -> void:
-	audio.bake_now()
+	audio.call(&"bake_now")
 	if T.plant_active("--plant-band-unheard"):
 		MusicBeat.heard = Callable()
 	for i in BEAT_TICKS:
 		await physics_frame
 		if MusicBeat.now() != Vector2.ZERO:
 			break
-	t.check("the fight hears the band", MusicBeat.now() != Vector2.ZERO, str(MusicBeat.now()))
+	var _heard := t.check("the fight hears the band", MusicBeat.now() != Vector2.ZERO, str(MusicBeat.now()))
 	var early := 0
 	var off := 0
 	var differs := 0
 	for i in BEAT_TICKS:
 		await physics_frame
-		var on: bool = absf(audio.beat_offset_s()) <= MusicBeat.window()
+		var since_beat: float = audio.call(&"beat_offset_s")
+		var on := absf(since_beat) <= MusicBeat.window()
 		differs += int(on != MusicBeat.on_time())
 		early += int(on)
 		off += int(not on)
-	t.check("a press is on time exactly when the band is on its beat", differs == 0 and early > 0 and off > 0,
+	var _judged := t.check("a press is on time exactly when the band is on its beat", differs == 0 and early > 0 and off > 0,
 		"%d steps on the beat, %d off it, %d judged otherwise" % [early, off, differs])
-	t.check("machines wait for the beat", MusicBeat.leads_blows())
+	var _waits := t.check("machines wait for the beat", MusicBeat.leads_blows())

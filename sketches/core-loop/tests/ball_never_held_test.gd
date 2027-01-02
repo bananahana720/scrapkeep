@@ -144,8 +144,14 @@ func _attacker(kind: String) -> Variant:
 	return unit if unit.phase != unit.Phase.ROAM else null
 
 
+@warning_ignore_start("unsafe_method_access")
+func _halve_speed() -> void:
+	game.player.reset_to(game.player.ball_position(), game.player.planar_velocity() * 0.5)
+@warning_ignore_restore("unsafe_method_access")
+
+
 func _roll(kind: String, speed: float, high := 0.0) -> Dictionary:
-	var unit = await _attacker(kind)
+	var unit: Node3D = await _attacker(kind)
 	var lead := RUN_UP_S
 	if kind != "nobody":
 		if unit == null:
@@ -163,7 +169,7 @@ func _roll(kind: String, speed: float, high := 0.0) -> Dictionary:
 	for tick in roundi((WATCH_S if unit != null else BEFORE_S + AFTER_S) * hz):
 		await physics_frame
 		if unit != null and tick == roundi(BEFORE_S * hz) and T.plant_active("--plant-slowed"):
-			game.player.reset_to(game.player.ball_position(), game.player.planar_velocity() * 0.5)
+			_halve_speed()
 		var velocity: Vector3 = game.player.planar_velocity()
 		var since := float(tick + 1) / hz - BEFORE_S
 		if unit != null and is_instance_valid(unit) and game.combat.fleet.holds.held(unit):
@@ -198,7 +204,7 @@ func _through_the_middle() -> void:
 	var alone := {}
 	for kind: String in _kinds():
 		if kind in NOWHERE and not T.plays("table", false):
-			t.check("%s attacks a ball in front of it" % kind, await _attacker(kind) != null, "within %.0f s" % WAIT_S)
+			var _ok := t.check("%s attacks a ball in front of it" % kind, await _attacker(kind) != null, "within %.0f s" % WAIT_S)
 			continue
 		var high := float(KINDS[kind].get("height", 0.0))
 		for speed in SPEEDS:
