@@ -165,6 +165,7 @@ func _takes_the_next_throw(hz: int) -> void:
 		await physics_frame
 		farthest = maxf(farthest, ridden.global_position.distance_to(_game.player.ball_position()))
 	_t.check("%d Hz, the clamp takes the one that waits for the next throw" % hz, rides and _claw.holds(ridden), "rode %s, held %s" % [rides, _claw.holds(ridden)])
+	_t.check("%d Hz, and the ball still passes through it, should a wall push it back" % hz, _game.player.exceptions.holding(ridden), "")
 	_t.check("%d Hz, and keeps it before the ball, which does not run into it" % hz, farthest < 5.5 and ridden not in _rammed and _game.player.planar_velocity().length() > rolled - 3.0,
 		"%.1f m away at most, rammed %s, %.1f to %.1f m/s" % [farthest, ridden in _rammed, rolled, _game.player.planar_velocity().length()])
 	_threw.clear()
