@@ -36,6 +36,7 @@ static func run(game: Node, _terrain: Variant, words: PackedStringArray) -> Stri
 	var blur: float = key[0].shadow_blur
 	var quality: int = ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality")
 	var msaa := tree.root.msaa_3d
+	var screen_aa := tree.root.screen_space_aa
 	var soften := func(how: int) -> void: RenderingServer.directional_soft_shadow_filter_set_quality(how)
 	var blend := func(on: bool) -> void:
 		for s: DirectionalLight3D in key:
@@ -65,6 +66,13 @@ static func run(game: Node, _terrain: Variant, words: PackedStringArray) -> Stri
 		"ground: scans from a tiny copy": wear.call(inlined.call(coarse)),
 		"ground: scans not read": wear.call(inlined.call(unread)),
 		"ground: one plain colour": wear.call(flat),
+		"edges: 2 samples, not 4": func(on: bool) -> void: tree.root.msaa_3d = Viewport.MSAA_2X if on else msaa,
+		"edges: 2 samples and SMAA": func(on: bool) -> void:
+			tree.root.msaa_3d = Viewport.MSAA_2X if on else msaa
+			tree.root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if on else screen_aa,
+		"edges: SMAA alone": func(on: bool) -> void:
+			tree.root.msaa_3d = Viewport.MSAA_DISABLED if on else msaa
+			tree.root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if on else screen_aa,
 		"no smooth edges": func(on: bool) -> void: tree.root.msaa_3d = Viewport.MSAA_DISABLED if on else msaa,
 	}
 	var was_paused := tree.paused
