@@ -18,6 +18,7 @@ const Accretion := preload("res://src/build/accretion.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
 const RamWave := preload("res://src/build/ram_wave.gd")
 const TornTools := preload("res://src/build/torn_tools.gd")
+const RuleBreakers := preload("res://src/build/rule_breakers/rules.gd")
 const Parts := preload("res://src/build/parts.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
@@ -107,6 +108,7 @@ var accretion
 var pair_seat: PairSeat
 var waves: RamWave
 var torn_tools: TornTools
+var rules: RuleBreakers
 var panel_shell
 var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
@@ -117,6 +119,7 @@ const TABLE_CLEARED := "park_table_cleared"
 const LOOT := "loot"
 const LAID := "laid_scrap"
 const LYING := "lying"
+const BOULDER := "boulder"
 const RACKS := "racks"
 var _vaults_paid := 0
 var _overtimes_paid := 0
@@ -260,6 +263,7 @@ func setup(ctx_ref) -> void:
 	@warning_ignore("unsafe_method_access")
 	gates.launched = func() -> bool: return ctx.player.in_launch()
 	SignalWire.listen(ctx.events, "boosted", gates.ball_dashed)
+	SignalWire.listen(ctx.events, "blink_used", gates.ball_blinked)
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
 	if ctx.player != null and ctx.player.has_signal("put_elsewhere"):
@@ -289,6 +293,7 @@ func setup(ctx_ref) -> void:
 	@warning_ignore("unsafe_method_access")
 	ctx.root.add_child(torn_tools)
 	torn_tools.setup(ctx)
+	rules = RuleBreakers.new(ctx)
 	panel_shell = PanelShell.new()
 	ctx.player.roll_node().add_child(panel_shell)
 	panel_shell.warm_views()
@@ -312,6 +317,8 @@ func setup(ctx_ref) -> void:
 		ctx.given.keep(LOOT, _loot_now)
 		ctx.given.keep(LAID, scrap.laid_gone)
 		ctx.given.keep(LYING, scrap.lying)
+		var given: ParkGiven = ctx.given
+		given.keep(BOULDER, rules.boulder_now)
 		ctx.given.keep(RACKS, racks.as_it_stands)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
@@ -476,6 +483,12 @@ func offer_mark(part_id: String) -> String:
 	if starts != "":
 		return "* starts %s *" % String(Synergies.row(starts).get("name", starts))
 	return ""
+
+
+# What the gun in hand fires in this step, before it leaves the barrel.
+func on_shots(shots: Array) -> void:
+	if rules != null:
+		rules.on_shots(shots)
 
 
 func enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
@@ -885,6 +898,7 @@ func recompute(immediate := false) -> void:
 		_recompute_panel_keys = panel_keys
 	if not same_parts:
 		effects.refresh(ctx.run.parts)
+		rules.sync(ctx.run.parts, func(id: String) -> Dictionary: return Parts.def(id).get("effect"))
 	var mass_hp: float = effects.mass_health(ctx.run.mass)
 	if ctx.run.armor_mode:
 		mass_hp = maxf(mass_hp, _mass_hp)
@@ -1420,6 +1434,7 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 
 
 func _on_run_started(_class_id_value: String) -> void:
+	rules.forget()
 	_hit_count = 0
 	waves.clear()
 	_weld_scrap = 0
@@ -1475,6 +1490,7 @@ func _on_run_started(_class_id_value: String) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	rules.forget()
 	_director_cached = null
 	sync_relics()
 	_hotwire_restore(retry)
@@ -1517,6 +1533,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	racks.stand_as_left(_kept(RACKS))
 	_loot_as_left(_kept(LOOT))
 	recompute(true)
+	rules.boulder_as_left(_kept(BOULDER))
 	grant_evolutions(true)
 	InPieces.then(gates.stand_ready)
 
@@ -1646,7 +1663,7 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		scrap.end_batch()
 	else:
 		scrap.begin_batch()
-		scrap.drop(at, amount, scrap_rng, true)
+		scrap.drop(at, amount - rules.take_scrap(at, amount), scrap_rng, true)
 		scrap.drop_cogs(at, amount, true)
 		scrap.end_batch()
 	_drop_panel(kind, at)

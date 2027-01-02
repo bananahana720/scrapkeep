@@ -50,14 +50,14 @@ const SILENT := {
 		"waking.quiet_long.2",
 	],
 	"its pilot cannot be chosen yet": [
-		"kest.trace_seen.104", "kest.turn.1", "tally.trace_seen.103", "tally.trace_seen.107",
+		"kest.trace_seen.104", "kest.turn.1", "tally.trace_seen.103",
 	],
 	"no park names the neighbour for its cage": [
 		"dam_judge.freed.1", "dam_judge.freed.2", "dam_judge.freed.3", "pit_diner.freed.1", "pit_diner.freed.2",
 		"pit_diner.freed.3", "rope_hand.freed.1", "rope_hand.freed.2", "rope_hand.freed.3",
 	],
 	"no trace or mark reports the thing": [
-		"kest.trace_seen.110", "patch.back_again.3", "sable.trace_seen.4", "tally.back_again.102", "tarn.trace_seen.19",
+		"kest.trace_seen.110", "sable.trace_seen.4", "tally.back_again.102", "tarn.trace_seen.19",
 	],
 	"nothing notes the fact": [
 		"cannon.gave_away.1", "cannon.gave_away.2",
@@ -88,14 +88,6 @@ const SILENT := {
 	],
 	"the game has a signal for the moment that no line hears": [
 		"fleet.chaser.pack_offshift.2", "fleet.hooker.pack_offshift.2",
-	],
-	"the parks of act 4 hold no traces yet": [
-		"cannon.trace_seen.101", "cannon.trace_seen.102", "kest.trace_seen.115", "kest.trace_seen.116",
-		"patch.trace_seen.101", "patch.trace_seen.102", "rivet.trace_seen.102", "rivet.trace_seen.34",
-		"rivet.trace_seen.36", "rivet.trace_seen.5", "sable.trace_seen.32", "sable.trace_seen.33",
-		"sable.trace_seen.34", "sable.trace_seen.36", "sable.trace_seen.38", "tally.trace_seen.32",
-		"tally.trace_seen.33", "tally.trace_seen.35", "tarn.trace_seen.30", "tarn.trace_seen.31", "tarn.trace_seen.32",
-		"tarn.trace_seen.34", "tarn.trace_seen.5",
 	],
 	"the thing stands in no park": [
 		"kest.trace_seen.101", "kest.trace_seen.102", "patch.trace_seen.9", "tally.trace_seen.105",

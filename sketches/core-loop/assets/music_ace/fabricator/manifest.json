@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "fabricator-s4102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/fabricator-s4102.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/fabricator.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/fabricator-s4102.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/fabricator.wav",
    "bpm_before": 118.5,
    "bpm_after": 118.5,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/fabricator/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/fabricator/drums.wav",
      "sha256": "771b01237c93455c08dc64488f756484f74599a5b7f116c35d2f2188fbdfd0c3"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/fabricator/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/fabricator/bass.wav",
      "sha256": "c8e50d5417070b2732df4995730dd9a8041ac9db33db9d8804654a596f83eb7f"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/fabricator/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/fabricator/other.wav",
      "sha256": "fa6d10f8dbbd46b842421f385d47e641b2ae4b83100163dff0dc212cc9c5f205"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/fabricator/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/fabricator/vocals.wav",
      "sha256": "df6abe35412896078bf8f52bc47aa8b05d5a38623e0f1521ca24e330b53225d8"
     }
    },

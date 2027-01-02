@@ -127,7 +127,7 @@ func _run() -> void:
 	# shows its cards; a click on an owned card equips and saves. Every control fits at 1280 by
 	# 720 and 1920 by 1080, not only today's row list.
 	for i in 120:
-		if is_zero_approx(page.position.x):
+		if is_zero_approx(page.offset_transform_position_ratio.x):
 			break
 		await process_frame
 	page.focus("trail")

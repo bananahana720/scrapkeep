@@ -366,6 +366,12 @@ static func _cog_glow() -> ShaderMaterial:
 	return material
 
 
+# The cog as it lies on the ground, for whoever shows cogs that wait. Null when the model is missing.
+static func cog_mesh() -> Mesh:
+	var _loaded: Array[Mesh] = _pickup_meshes()
+	return _cog_model
+
+
 static func warm_views() -> Array[Node3D]:
 	var views: Array[Node3D] = []
 	var meshes: Array[Mesh] = _pickup_meshes()
