@@ -391,6 +391,8 @@ const NOT_ACT := [
 		"facts": ["ROWS:table_rises"]},
 	{"why": "no sound of its own: a machine thrown through a shot pays, and the shot rings and turns teal for it in the same step (park_table.gd _shoot, _show)", "traced": true,
 		"facts": ["ROWS:table_throw_paid"]},
+	{"why": "no sound of its own: the piece of the peak is fetched, and it drops before the ball in the same step (park_table.gd _pay_piece)", "traced": true,
+		"facts": ["ROWS:table_piece_paid"]},
 	{"why": "a reward: the chain of the park's table pays, at its end or as the ball banks it: every shot but the banked one lights up again in the same step (park_table.gd _show)", "traced": true,
 		"facts": ["ROWS:table_chain_ended"]},
 	{"why": "echo of the player's own ram: the struck hook swings and the struck drum's skin dents in the same call that plays it (hook_racks.gd _touch, fender_run.gd _strike)", "traced": true,
