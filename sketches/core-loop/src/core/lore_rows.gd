@@ -1024,7 +1024,7 @@ const CAMP_QUIPS_BY_CHAPTER := {
 	"tarn": {
 		2: ["Brindle talked to the claw. I waved from the cockpit.", "Gave the gate a gentle tap. We have no gate."],
 		4: ["Wished them all good morning. Then I pushed them off. Gently.", "Nobody up there owns a big chair. I stood for tea."],
-		5: ["I told the sky no. I've never told anybody no.", "Carried the eggs past the fire. Everybody held their breath."],
+		5: ["I told the sky no. I've never told anybody no.", "Carried the good teapot past the fire. Everybody held their breath."],
 	},
 	"tally": {
 		2: ["Splice held through the Slag Bowl. Zero voltage sag on return.", "Brindle's tags run on thin wire. Easy tap at speed."],
