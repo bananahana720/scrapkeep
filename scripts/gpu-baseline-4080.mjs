@@ -55,7 +55,18 @@ const FIGHTS = {
 export function options(argv) {
   const { values: v } = parseCliArgs(argv, {
     flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only"],
-    values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load", "census-frames", "fight"],
+    values: [
+      "only",
+      "passes",
+      "warmup-s",
+      "sample-s",
+      "out",
+      "max-load",
+      "census-frames",
+      "fight",
+      "switch-rounds",
+      "switch-only",
+    ],
   });
   const ride = v.ride || v["counts-only"];
   const known = ride ? rides : targets;
@@ -66,6 +77,9 @@ export function options(argv) {
   const fight = v.fight ?? "real";
   if (!Object.hasOwn(FIGHTS, fight))
     throw new Error("Expected a fight from " + Object.keys(FIGHTS).join(", "));
+  const switchRounds = Number(v["switch-rounds"] ?? 0);
+  if (!Number.isSafeInteger(switchRounds) || switchRounds < 0)
+    throw new Error("Invalid switch rounds");
   const anyCard = v["any-card"] || v["counts-only"];
   const censusFrames = Number(v["census-frames"] ?? (v["counts-only"] ? 1 : 30));
   if (!Number.isSafeInteger(censusFrames) || censusFrames < 1)
@@ -87,6 +101,9 @@ export function options(argv) {
     targets: selected.map((t) => ({
       ...t,
       fight: t.mobs ? fight : "none",
+      ...(switchRounds
+        ? { switch_rounds: switchRounds, switch_only: v["switch-only"]?.split(";") ?? [] }
+        : {}),
       ...(ride ? { census_frames: censusFrames } : {}),
       ...(anyCard ? { any_card: true } : {}),
       ...(v["counts-only"] ? { counts_only: true } : {}),
@@ -629,6 +646,9 @@ function pictureMarkdown(picture, times) {
   return rows;
 }
 
+// quirk: the engine's counter can run below zero and then reads as millions of terabytes.
+const megabytes = (mb) => (mb >= 0 && mb < 1e6 ? `${Math.round(mb)} MB` : "unknown");
+
 const perSecond = (row) => (row.combat_s > 0 ? row.fallen / row.combat_s : 0).toFixed(1);
 
 export function fightLine(row) {
@@ -660,6 +680,48 @@ const mainParts = (rows) => [
   ...rows.filter((row) => row.apart),
 ];
 
+export function switchMarkdown(samples) {
+  const noise = "nothing, for the noise";
+  const rows = {};
+  for (const { outside_steps: outside } of samples)
+    for (const [name, saved] of Object.entries(outside.saved_ms))
+      rows[name] = [...(rows[name] ?? []), ...saved].sort((a, b) => a - b);
+  const slack = Math.max(...rows[noise].map(Math.abs));
+  const { outside_ms: ms, work_ms: work, standing } = samples[0].outside_steps;
+  const named = Object.entries(rows)
+    .filter(([name]) => name !== noise)
+    .map(([name, saved]) => ({ name, saved, middle: median(saved) }))
+    .sort((a, b) => b.middle - a.middle);
+  const clear = named.filter(({ saved }) => saved[0] > 0 && median(saved) > slack);
+  const scripts = Object.keys(samples[0].outside_steps.scripts_ms)
+    .map((name) => {
+      const ms = samples.map(({ outside_steps: outside }) => outside.scripts_ms[name] ?? 0);
+      return { name, ms: median(ms.sort((a, b) => a - b)) };
+    })
+    .sort((a, b) => b.ms - a.ms);
+  const sum = scripts.reduce((total, { ms }) => total + ms, 0);
+  const TOP = 15;
+  return [
+    "",
+    "### What a picture takes outside the steps",
+    "",
+    `${ms.toFixed(2)} ms with ${standing} machines standing, ${work.toFixed(2)} of them before the engine begins to draw. Each thing was switched off and on again in the same running game. With nothing switched the same turns differ by up to ${slack.toFixed(2)} ms, so only what saves more, in every turn, is listed: ${clear.length} of ${named.length} things.`,
+    "",
+    "| Switched off | ms less | Between the turns |",
+    "|---|---:|---:|",
+    ...clear.map(
+      ({ name, saved, middle }) =>
+        `| ${name} | ${middle.toFixed(2)} | ${saved[0].toFixed(2)} to ${saved.at(-1).toFixed(2)} |`,
+    ),
+    "",
+    `The ${scripts.length} scripts that work for every picture take ${sum.toFixed(2)} ms together, each timed by itself. The ${Math.min(TOP, scripts.length)} dearest:`,
+    "",
+    "| Script | ms a picture |",
+    "|---|---:|",
+    ...scripts.slice(0, TOP).map(({ name, ms }) => `| ${name} | ${ms.toFixed(2)} |`),
+  ];
+}
+
 export function costMarkdown({ passes }) {
   const rows = [];
   const ids = new Set(passes.flatMap((pass) => Object.keys(pass.results)));
@@ -669,15 +731,17 @@ export function costMarkdown({ passes }) {
       .map(({ pass, results }) => ({ ...results[id], pass }));
     const taken = samples.filter((sample) => sample.cost);
     const fought = samples.filter((sample) => sample.each_second);
-    if (!taken.length && !fought.length) continue;
+    const switched = samples.filter((sample) => sample.outside_steps);
+    if (!taken.length && !fought.length && !switched.length) continue;
     const times = timesOf(samples[0]);
     const middle = (key) => median(samples.map((sample) => sample[key]).sort((a, b) => a - b));
     const speed = times.length
       ? `${Math.round(1000 / middle("p50_ms"))} FPS, middle ${middle("p50_ms").toFixed(1)} ms, slowest 1 % from ${middle("p99_ms").toFixed(1)} ms, ${middle("physics_step_ms").toFixed(2)} ms of calculation per step.`
       : "Drawn without a card: counts only, no times.";
-    const memory = taken.length ? ` Textures ${Math.round(taken[0].texture_mb)} MB.` : "";
+    const memory = taken.length ? ` Textures ${megabytes(taken[0].texture_mb)}.` : "";
     rows.push("", `## ${id}`, "", speed + memory);
     if (fought.length) rows.push(...fightMarkdown(fought, times.length > 0));
+    if (switched.length && times.length) rows.push(...switchMarkdown(switched));
     const standing = taken.map((sample) => sample.cost.standing).filter(Boolean);
     if (fought.length && standing.length)
       rows.push("", `Taken apart with ${standing.join(", ")} machines standing.`);
@@ -794,6 +858,10 @@ const STATE_DIRS = ["home", "config", "state", "data"];
 // quirk: A ride takes the picture apart as well, and a computer without a card draws some pictures a second at most.
 const patience = (spec) => (spec.any_card ? 8 : spec.ride ? 2 : 1);
 
+const SWITCH_ROUND_S = 150;
+const longest = (spec) =>
+  180 + spec.sample_s + spec.warmup_s + (spec.switch_rounds ?? 0) * SWITCH_ROUND_S;
+
 async function capture(dir, spec, signal) {
   signal.throwIfAborted();
   const { command, args, env } = launch(dir, spec);
@@ -809,7 +877,7 @@ async function capture(dir, spec, signal) {
     });
   const deadline = AbortSignal.any([
     signal,
-    AbortSignal.timeout(Math.ceil((180 + spec.sample_s + spec.warmup_s) * 1000 * patience(spec))),
+    AbortSignal.timeout(Math.ceil(longest(spec) * 1000 * patience(spec))),
   ]);
   const stop = () => stopGroup(child, "SIGKILL");
   deadline.addEventListener("abort", stop);

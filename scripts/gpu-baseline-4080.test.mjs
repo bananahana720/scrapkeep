@@ -774,3 +774,45 @@ test("a long stall keeps its place among the seconds, and a failed pass keeps it
   assert.match(page, /- Pass 2: fight "real"/);
   assert.doesNotMatch(page, /- Pass 1: fight/);
 });
+
+test("what a picture takes outside the steps is listed only above the noise", () => {
+  const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
+  const saved_ms = {
+    "nothing, for the noise": [0.1, -0.2, 0.05],
+    "ALL scripts of a picture": [4, 4.2, 3.9],
+    "layer: Hud": [0.6, 0.5, 0.7],
+    "engine: Timer": [0.9, -0.1, 0.8],
+    "shadows of the sun": [0.1, 0.1, 0.1],
+  };
+  const scripts_ms = { vfx: 0.2, hud: 1.03 };
+  const outside_steps = { standing: 1, outside_ms: 8, work_ms: 5, rounds: 3, saved_ms, scripts_ms };
+  const data = {
+    ...sample(spec),
+    texture_mb: 17592186041028,
+    cost: { pictures: [] },
+    outside_steps,
+  };
+  const page = (more) =>
+    costMarkdown({
+      passes: [{ pass: 1, results: { [spec.id]: summarizeSample({ ...data, ...more }, spec) } }],
+    }).join("\n");
+  assert.match(page({}), /differ by up to 0\.20 ms.*: 2 of 4 things/);
+  assert.match(
+    page({}),
+    /\| ALL scripts of a picture \| 4\.00 \| 3\.90 to 4\.20 \|\n\| layer: Hud \| 0\.60 \| 0\.50 to 0\.70 \|\n\n/,
+  );
+  assert.match(
+    page({}),
+    /2 scripts .* 1\.23 ms together[^]*\| hud \| 1\.03 \|\n\| vfx \| 0\.20 \|$/,
+  );
+  assert.match(page({}), /Textures unknown\./);
+  assert.match(page({ texture_mb: 48.2 }), /Textures 48 MB\./);
+  assert.doesNotMatch(page({ adapter: "llvmpipe" }), /outside the steps/);
+  const [target] = options(["--ride", "--switch-rounds", "3"]).targets;
+  assert.equal(target.switch_rounds, 3);
+  assert.deepEqual(target.switch_only, []);
+  const [some] = options(["--ride", "--switch-rounds", "3", "--switch-only", "hud;vfx"]).targets;
+  assert.deepEqual(some.switch_only, ["hud", "vfx"]);
+  assert.ok(!("switch_rounds" in options([]).targets[0]));
+  assert.throws(() => options(["--switch-rounds", "x"]), /switch rounds/);
+});

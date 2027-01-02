@@ -14,6 +14,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
 const DrawKinds := preload("res://tools/draw_kinds.gd")
 const FrameCost := preload("res://tools/frame_cost.gd")
+const PictureParts := preload("res://tools/picture_parts.gd")
 # What the driver has compiled so far. The first two after the canvas grow when something new enters the world, the
 # fourth when a picture had to wait for it, and the last one in the background.
 const PIPELINES := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,
@@ -189,6 +190,10 @@ func _setup() -> void:
 			_fail("scene did not stay active")
 			return
 		print("SETUP OK ", spec.id, " ", game.flow.state_name(), " ", _workload())
+		# No receipt here either: without a card these tell only which scripts are dearer than others.
+		var parts := await _outside_steps()
+		if not parts.is_empty():
+			print("SHARES ONLY ", JSON.stringify(parts))
 		quit()
 		return
 	warm_start = Time.get_ticks_usec()
@@ -405,6 +410,22 @@ func _physics_process(delta: float) -> bool:
 	return false
 
 
+func _outside_steps() -> Dictionary:
+	var rounds := int(spec.get("switch_rounds", 0))
+	if rounds == 0:
+		return {}
+	# No new machines arrive meanwhile, so it stays as calm as it was.
+	game.world.director.paused = true
+	var only: Array = spec.get("switch_only", [])
+	return await PictureParts.new(self, _take_steps, rounds, only).measure(_standing)
+
+
+func _take_steps() -> int:
+	var usec := physics_usec
+	physics_usec = 0
+	return usec
+
+
 # The interval from the first fixed step to idle includes all Jolt steps this frame.
 func _physics_end() -> void:
 	if physics_start != 0:
@@ -551,6 +572,7 @@ func _sample() -> void:
 	var drawn_frames := Engine.get_frames_drawn() - drawn
 	var black := _black_share() if ride and not spec.get("counts_only", false) else 0.0
 	var work := _workload()
+	var outside := await _outside_steps()
 	if ride:
 		# The picture to take apart is the full crowd's, so what fell in the timed part stands up again first.
 		sampling = false
@@ -571,6 +593,8 @@ func _sample() -> void:
 		"texture_mb": Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
 		"video_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		"view": str(view.global_transform), "frames": frames}
+	if not outside.is_empty():
+		receipt["outside_steps"] = outside
 	if ride:
 		receipt["cost"] = cost.report
 		receipt["black_share"] = black
