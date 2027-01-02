@@ -11,6 +11,8 @@ const T := preload("res://tests/support/t.gd")
 #   the sprint and is a link of the chain, the gun is silent, and a Warden still stops nobody's rebound;
 # - "hold the trigger": the sprint lasts as long as the laser hits, and shoves move the ball again.
 #   Each machine it goes through is told once, for its look and sound.
+# guards: src/movement/player_ball.gd roll_past rolled_past
+# guards: src/combat/machine_throw.gd _past_aside
 # PLANT --plant-no-turn -> [a shove slides off], [each fills the sprint]: both sides are played without the turn
 
 const RIVET := "runner_gunner"
@@ -152,12 +154,9 @@ func _close() -> void:
 	_told.clear()
 	for i in CLOSE:
 		var _stands := _machine("chaser", 24.0 + CLOSE_M * i)
-	for i in 4 * Engine.physics_ticks_per_second:
-		if _player.ball_position().z <= START.z - 24.0 - CLOSE_M * (CLOSE + 2):
-			break
-		await physics_frame
-	print("CLOSE ", _told)
-	_t.check("none of a close row is rammed twice in one pass", _told.size() >= 2 and _told.values().max() == 1, str(_told.values()))
+	# The row is behind the ball by then.
+	await _wait(2.2)
+	var _once: bool = _t.check("none of a close row is rammed twice in one pass", _told.size() >= 2 and _told.values().max() == 1, str(_told.values()))
 
 
 # The same run without a machine on it: what the floor and the end of the sprint take by themselves.
