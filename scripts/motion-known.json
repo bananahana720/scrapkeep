@@ -1,4 +1,21 @@
 {
+  "pilot_kest_anim": {
+    "ult_recover through lower_arm.L": 3.9,
+    "ult_recover through lower_arm.R": 4.6,
+    "ult_ride_loop through lower_arm.L": 3.9,
+    "ult_ride_loop through lower_arm.R": 4.6,
+    "ult_strike through lower_arm.L": 3.9,
+    "ult_strike through lower_arm.R": 4.6,
+    "ult_windup through lower_arm.L": 3.9,
+    "ult_windup through lower_arm.R": 4.6,
+    "unlock limit hand.R bend above": 15.3,
+    "unlock speed hand.R": 2738.4,
+    "unlock limit lower_arm.R bend below": 52.2,
+    "unlock speed lower_arm.R": 4577,
+    "unlock speed upper_arm.R": 2105.1,
+    "unlock snap lower_arm.R turn": 152.6,
+    "unlock snap upper_arm.R turn": 70.2
+  },
   "pilot_rivet_anim": {
     "ult_ready speed head": 1060.3,
     "ult_ready speed lower_arm.R": 1744.6,

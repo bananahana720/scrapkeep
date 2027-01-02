@@ -3,7 +3,7 @@
 python3 copy_moves.py <pilot craft glb> <pilot anim glb> [clip ...]
 Turns are taken as they are, places as the way from rest, sizes as the change from the idle clip: both skeletons rest
 unturned but may differ in length, and in the size of a head. Ears, crest and tail keep the moves they had: what
-plays between two clips is measured by them.
+plays between two clips is measured by them. So does the seat: the boots hang on it, and these bodies are bigger in the ball.
 A clip keeps the seconds it had.
 """
 import sys
@@ -13,7 +13,7 @@ import numpy as np
 from reclip import Glb, bones
 
 
-LOOSE = ("ear", "crest", "tail", "goggles")
+KEEP = ("ear", "crest", "tail", "goggles", "root", "pelvis")
 
 
 def main(source, target, only):
@@ -31,7 +31,7 @@ def main(source, target, only):
         samplers, times, longer = [], {}, end(far, clip) / end(near, clips[clip["name"]])
         for c in clip["channels"]:
             name, what = far.j["nodes"][c["target"]["node"]]["name"], c["target"]["path"]
-            from_it = None if name.startswith(LOOSE) else have.get((name, what))
+            from_it = None if name.startswith(KEEP) else have.get((name, what))
             if from_it is None:
                 samplers.append(clip["samplers"][c["sampler"]])
             else:
