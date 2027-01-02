@@ -84,8 +84,7 @@ func _run() -> void:
 		t.eq("surge lead bonus", run.cogs - before, 260 if fast else 160)
 		game.player.reset_to(Vector3.ZERO)
 		acts.clear()
-	var single: Array = Parts.offer_pool(run.class_id(), ["rare"]).filter(func(id: String) -> bool: return Parts.stacked_out(id, [id]))
-	_late_prize(acts, game.run, game.player, paid, str(single[0]), "rare")
+	_late_prize(acts, game.run, game.player, paid, "", "rare")
 	# Nothing else of this one's rarity can be had: what comes is of a rarity that the altar pays.
 	_late_prize(acts, game.run, game.player, paid, "spare_frame", "")
 	var overtime := preload("res://src/world/overtime.gd").new()
@@ -101,6 +100,8 @@ func _run() -> void:
 
 # The altar's prize lies there, and the ball fills up on it before it is picked up with its curse.
 func _late_prize(acts: Fixture, run: RunState, ball: Player, paid: Array, first: String, rarity: String) -> void:
+	if first == "":
+		first = str(Parts.offer_pool(run.class_id(), [rarity]).filter(func(id: String) -> bool: return Parts.stacked_out(id, [id]))[0])
 	var site := acts.spawn("ambush_altar")
 	var at := Vector3(100, 10, 100)
 	acts.complete(site, at)
