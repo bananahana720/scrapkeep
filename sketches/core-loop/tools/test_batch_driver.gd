@@ -20,6 +20,7 @@ const Game := preload("res://src/game.gd")
 const CoreFlashGuard := preload("res://src/core/flash_guard.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const PbrPomLibrary := preload("res://src/presentation/pbr_pom_library.gd")
 const CharacterSurface := preload("res://src/presentation/character_surface.gd")
 const Density := preload("res://src/presentation/density.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
@@ -369,6 +370,7 @@ func _reset() -> void:
 	FlashGuard.on = false
 	Bolts.reduce_flashes = false
 	GraphicsPreset.reset_for_tests()
+	PbrPomLibrary._reset()
 	CharacterSurface.reset_for_tests()
 	Density.reset_for_tests()
 	PickQuiet.reset_for_tests()

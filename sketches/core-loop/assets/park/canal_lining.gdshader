@@ -88,9 +88,29 @@ void fragment() {
 	if (!steep) {
 		face.y += floor(world_grain(vec2(floor(face.x / SLAB.x), 3.0)) * 4.0) * 0.25 * SLAB.y;
 	}
+	// Analytic world-space tangent basis matching `face` so board-marked concrete POM and architectural
+	// seams/tie holes/spalled rebar cavities receive true camera parallax and sun self-shadowing.
+	vec3 pom_u_raw = steep ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+	vec3 pom_v_raw = steep ? (side_wall ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) : vec3(0.0, 0.0, 1.0);
+	vec3 pom_uw = normalize(pom_u_raw - n * dot(n, pom_u_raw));
+	vec3 pom_vw = normalize(pom_v_raw - n * dot(n, pom_v_raw));
+	vec3 pom_to_eye = CAMERA_POSITION_WORLD - world;
+	float pom_cam_dist = length(pom_to_eye);
+	vec3 pom_view_w = pom_to_eye / max(pom_cam_dist, 0.001);
+	vec3 pom_v_ts = pom_project_dir(pom_view_w, pom_uw, pom_vw, n);
+	vec3 pom_l_ts = pom_project_dir(normalize(pom_sun_dir), pom_uw, pom_vw, n);
 	// Scaled so the pour's own blocks (15 by 4) end on slab joints.
-	Pour s = world_concrete(vec3(face.x * 1.25, 0.0, face.y * 0.8), vec3(0.0, 1.0, 0.0));
-	float pixel = max(max(length(dFdx(world)), length(dFdy(world))), 0.002);
+	Pour s = world_concrete_frame(vec3(face.x * 1.25, 0.0, face.y * 0.8), vec3(0.0, 1.0, 0.0), pom_v_ts, pom_l_ts, pom_cam_dist, !IN_SHADOW_PASS);
+	vec3 pom_wx = dFdx(world);
+	vec3 pom_wy = dFdy(world);
+	float pixel = max(max(length(pom_wx), length(pom_wy)), 0.002);
+	float pom_px_min = max(min(length(pom_wx), length(pom_wy)), 0.002);
+	float pom_arch_w = (!IN_SHADOW_PASS && pom_quality > 0)
+			? pom_distance_fade(pom_cam_dist, 24.0, 60.0) * pom_footprint_fade(pom_px_min, 0.025, 0.085) * pom_grazing_fade(pom_v_ts.z) * pom_depth_scale
+			: 0.0;
+	vec2 pom_arch_off = -(pom_v_ts.xy / max(pom_v_ts.z, 0.24)) * pom_arch_w;
+	vec2 pom_sun2 = normalize(pom_l_ts.xy + vec2(0.0001));
+	float pom_lit = smoothstep(0.05, 0.25, pom_l_ts.z) * pom_arch_w;
 	float grain = clamp(dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) / 0.40, 0.55, 1.35);
 	// The pour's small relief, laid back onto the slope.
 	vec3 relief = s.normal - vec3(0.0, 1.0, 0.0);
@@ -112,8 +132,8 @@ void fragment() {
 	float tone = mix(1.0, clamp(lum / 0.30, 0.6, 1.4), 0.12);
 	vec3 albedo = mix(COLOR.rgb, lining_grey * tone, plain * 0.94) * mix(1.0, grain, 0.7);
 	float roughness = s.roughness;
-	vec3 normal = n + relief;
-	float occlusion = 1.0;
+	vec3 normal = n + relief * mix(1.0, 1.35, pom_arch_w);
+	float occlusion = s.occlusion;
 
 	// The floor is pale grey-brown pour, a shade darker than the sides above the old water.
 	float off_centre = abs(world.x - canal_x);
@@ -187,16 +207,18 @@ void fragment() {
 	float wide = steep ? 0.09 : 0.045;
 	float arris_at = 0.5 * wide + 0.065;
 	float to_joint = min(from_joint.x, from_joint.y);
+	vec2 pom_j_in = abs(from_joint + abs(pom_arch_off) * 0.042);
 	float gap = max(concrete_line(from_joint.x, wide, pixel), concrete_line(from_joint.y, wide, pixel));
+	float pom_gap_deep = max(concrete_line(pom_j_in.x, wide * 0.85, pixel), concrete_line(pom_j_in.y, wide * 0.85, pixel));
 	float arris = max(concrete_line(abs(from_joint.x - arris_at), wide, pixel), concrete_line(abs(from_joint.y - arris_at), wide, pixel));
-	albedo *= 1.0 + (steep ? 0.12 : 0.07) * arris * plain;
+	albedo *= 1.0 + (steep ? 0.12 : 0.07 + 0.10 * pom_lit) * arris * plain;
 	// Noise is only worked out where its mark can show, here and below.
 	float sanded = max(concrete_line(from_joint.x, 0.11, pixel), concrete_line(from_joint.y, 0.11, pixel));
 	if (sanded > 0.0) {
 		// Some joints have held their seal and some have opened; blown sand fills a floor joint for stretches.
 		float opened = 0.55 + 0.45 * world_patch(face * 0.35 + 3.0);
 		float filled = steep ? 0.0 : smoothstep(0.56, 0.7, world_patch(world.xz * 0.21 + 19.0));
-		albedo *= 1.0 - mix(0.3, steep ? 0.38 : 0.4, plain) * gap * opened * (1.0 - filled);
+		albedo *= 1.0 - mix(0.3, steep ? 0.38 : 0.4, plain) * max(gap, pom_gap_deep * 0.85 * pom_arch_w) * opened * (1.0 - filled);
 		albedo = mix(albedo, vec3(0.36, 0.25, 0.165), 0.8 * filled * sanded * plain);
 	}
 	// Arrises broken off along a stretch of joint: on the floor a bite up to a hand deep.
@@ -216,7 +238,12 @@ void fragment() {
 		normal.x += 0.07;
 		normal.z += 0.05;
 	}
-	occlusion *= 1.0 - 0.3 * gap;
+	occlusion *= 1.0 - (0.32 + 0.25 * pom_arch_w) * max(gap, pom_gap_deep * 0.7 * pom_arch_w);
+	if (gap > 0.01 && pom_arch_w > 0.01) {
+		vec2 pom_j_sign = vec2(in_m.x < 0.5 * SLAB.x ? -1.0 : 1.0, bay.y < bay.z ? -1.0 : 1.0);
+		vec2 pom_j_tilt = vec2(concrete_line(from_joint.x, wide * 1.4, pixel) * pom_j_sign.x, concrete_line(from_joint.y, wide * 1.4, pixel) * pom_j_sign.y);
+		normal += (pom_uw * pom_j_tilt.x + pom_vw * pom_j_tilt.y) * (0.48 * pom_arch_w);
+	}
 
 	// Cracked slabs, each broken its own way: a corner knocked off, or a crack that runs in from one edge
 	// and dies before it reaches the other.
@@ -257,13 +284,17 @@ void fragment() {
 		float reach = max(0.07, 0.8 * pixel);
 		float share = (0.07 * 0.07) / (reach * reach);
 		float disc = (1.0 - smoothstep(reach - 0.5 * pixel, reach + 0.5 * pixel, length(from))) * share;
+		vec2 pom_bore_from = from + pom_arch_off * 0.068;
+		float pom_bore = (1.0 - smoothstep(reach * 0.85 - 0.5 * pixel, reach * 0.85 + 0.5 * pixel, length(pom_bore_from))) * share;
+		float pom_rim_lit = dot(normalize(from + vec2(0.0001)), pom_sun2);
 		if (pick < 0.5) {
 			albedo *= 1.0 + disc * (mix(0.72, 1.2, step(0.5, fract(pick * 13.0))) - 1.0);
 			albedo *= 1.0 - 0.18 * concrete_line(abs(length(from) - reach), 0.012, pixel);
 		} else {
-			albedo *= 1.0 - 0.62 * disc;
-			occlusion *= 1.0 - 0.5 * disc;
-			albedo *= 1.0 + 0.14 * concrete_line(abs(length(from) - reach - 0.02), 0.025, pixel) * step(from.x, 0.0);
+			albedo *= 1.0 - 0.52 * disc - 0.36 * pom_bore * pom_arch_w;
+			occlusion *= 1.0 - (0.50 * disc + 0.32 * pom_bore * pom_arch_w);
+			albedo *= 1.0 + (0.14 + 0.22 * pom_lit * max(-pom_rim_lit, 0.0)) * concrete_line(abs(length(from) - reach - 0.02), 0.025, pixel);
+			normal -= (pom_uw * from.x + pom_vw * from.y) / max(length(from), 0.02) * (0.55 * disc * pom_arch_w);
 		}
 		if (pick > 0.86) {
 			float below = -from.x;
@@ -377,30 +408,34 @@ void fragment() {
 		albedo *= 1.0 + 0.18 * clamp(1.0 - abs(inside + 0.04) / 0.04, 0.0, 1.0) * near;
 		float hole = clamp(inside / pixel + 0.5, 0.0, 1.0);
 		if (hole > 0.0) {
-			vec2 stones = canal_stone(face * 11.0, true, 0.35);
-			vec3 broken_face = lining_grey * vec3(0.60, 0.55, 0.48) * (0.8 + 0.4 * world_patch(face * 3.0));
+			vec2 pom_bed_face = face + pom_arch_off * 0.075;
+			vec2 pom_bar_face = face + pom_arch_off * 0.042;
+			vec2 stones = canal_stone(pom_bed_face * 11.0, true, 0.35);
+			vec3 broken_face = lining_grey * vec3(0.60, 0.55, 0.48) * (0.8 + 0.4 * world_patch(pom_bed_face * 3.0));
 			broken_face = mix(broken_face, lining_grey * vec3(0.5, 0.45, 0.4) * stones.y, stones.x * near);
-			// Bars a hand apart, showing where the shell came away deepest.
-			vec2 bar = abs(fract(face / vec2(0.34, 0.42) + 0.5) - 0.5) * vec2(0.34, 0.42);
+			// Bars a hand apart, floating in front of the recessed broken rubble with cast shadow behind them.
+			vec2 bar = abs(fract(pom_bar_face / vec2(0.34, 0.42) + 0.5) - 0.5) * vec2(0.34, 0.42);
+			vec2 pom_bar_sh = abs(fract((pom_bed_face - pom_sun2 * 0.032) / vec2(0.34, 0.42) + 0.5) - 0.5) * vec2(0.34, 0.42);
 			float bare = smoothstep(0.05, 0.12, inside);
 			float across = concrete_line(bar.x, 0.035, pixel);
 			float upright = concrete_line(bar.y, 0.03, pixel);
 			float iron = max(across, upright) * bare;
-			broken_face *= 1.0 - 0.35 * max(concrete_line(abs(bar.x - 0.035), 0.03, pixel), concrete_line(abs(bar.y - 0.032), 0.03, pixel)) * bare;
-			broken_face = mix(broken_face, vec3(0.17, 0.068, 0.028) * (0.7 + 0.6 * world_patch(face * 8.0)), iron);
-			// The step: its upper edge shades what is under it and its lower edge catches the sky.
-			float rim = 1.0 - smoothstep(0.02, 0.11, inside);
-			float upper = clamp(from.x / (radius * tall) + 0.35, 0.0, 1.0);
-			broken_face *= 1.0 - 0.6 * rim * upper;
-			broken_face *= 1.0 + 0.35 * rim * (1.0 - upper) * near;
+			float pom_iron_sh = max(concrete_line(pom_bar_sh.x, 0.038, pixel), concrete_line(pom_bar_sh.y, 0.034, pixel)) * bare * (1.0 - iron);
+			broken_face *= 1.0 - (0.35 + 0.32 * pom_lit) * pom_iron_sh;
+			broken_face = mix(broken_face, vec3(0.17, 0.068, 0.028) * (0.7 + 0.6 * world_patch(pom_bar_face * 8.0)), iron);
+			// The step: its sun-facing rim casts a deep shadow into the cavity and the opposite rim catches light.
+			float rim = 1.0 - smoothstep(0.02, 0.14, inside);
+			float upper = clamp(dot(normalize(from + vec2(0.0001)), pom_sun2) * 0.65 + 0.5, 0.0, 1.0);
+			broken_face *= 1.0 - (0.62 + 0.16 * pom_lit) * rim * upper;
+			broken_face *= 1.0 + (0.35 + 0.18 * pom_lit) * rim * (1.0 - upper) * near;
 			albedo = mix(albedo, broken_face, hole);
-			roughness = mix(roughness, mix(0.97, 0.6, iron), hole);
-			vec2 away = from / max(length(from), 0.001) * rim * 0.7;
-			vec2 lump = vec2(world_patch(face * 6.0 + 9.0), world_patch(face * 6.0 + 23.0)) - 0.5;
-			vec2 tilt = -away + lump * 0.9 * near;
+			roughness = mix(roughness, mix(0.97, 0.52, iron), hole);
+			vec2 away = from / max(length(from), 0.001) * rim * 0.78;
+			vec2 lump = vec2(world_patch(pom_bed_face * 6.0 + 9.0), world_patch(pom_bed_face * 6.0 + 23.0)) - 0.5;
+			vec2 tilt = -away + lump * 0.95 * near;
 			vec3 leaned = n + (side_wall ? vec3(0.0, tilt.x, tilt.y) : vec3(tilt.y, tilt.x, 0.0));
 			normal = mix(normal, leaned, hole);
-			occlusion = mix(occlusion, 1.0 - 0.3 * rim * upper, hole);
+			occlusion = mix(occlusion, 1.0 - (0.38 + 0.28 * pom_arch_w) * rim * upper, hole);
 		}
 	}
 

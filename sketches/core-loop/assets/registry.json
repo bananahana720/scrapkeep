@@ -70996,6 +70996,186 @@
    }
   },
   {
+   "id": "pom_board_poured_concrete_albedo.png",
+   "path": "res://assets/textures/pbr/pom_board_poured_concrete_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/board_poured_concrete.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless sRGB albedo for board-formed poured concrete (tiles at 2.4 m)"
+   }
+  },
+  {
+   "id": "pom_board_poured_concrete_normal.png",
+   "path": "res://assets/textures/pbr/pom_board_poured_concrete_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/board_poured_concrete.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless OpenGL tangent normal for board-formed poured concrete"
+   }
+  },
+  {
+   "id": "pom_board_poured_concrete_ormh.png",
+   "path": "res://assets/textures/pbr/pom_board_poured_concrete_ormh.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/board_poured_concrete.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless linear ORMH (R=AO, G=roughness, B=metallic, A=height) for board-formed poured concrete"
+   }
+  },
+  {
+   "id": "pom_canyon_sandstone_strata_albedo.png",
+   "path": "res://assets/textures/pbr/pom_canyon_sandstone_strata_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/canyon_sandstone_strata.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless sRGB albedo for cleft canyon sandstone strata (tiles at 2.6 m)"
+   }
+  },
+  {
+   "id": "pom_canyon_sandstone_strata_normal.png",
+   "path": "res://assets/textures/pbr/pom_canyon_sandstone_strata_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/canyon_sandstone_strata.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless OpenGL tangent normal for cleft canyon sandstone strata"
+   }
+  },
+  {
+   "id": "pom_canyon_sandstone_strata_ormh.png",
+   "path": "res://assets/textures/pbr/pom_canyon_sandstone_strata_ormh.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/canyon_sandstone_strata.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless linear ORMH (R=AO, G=roughness, B=metallic, A=height) for cleft canyon sandstone strata"
+   }
+  },
+  {
+   "id": "pom_kiln_industrial_brick_albedo.png",
+   "path": "res://assets/textures/pbr/pom_kiln_industrial_brick_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/kiln_industrial_brick.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless sRGB albedo for weathered industrial kiln brickwork (tiles at 2.2 m)"
+   }
+  },
+  {
+   "id": "pom_kiln_industrial_brick_normal.png",
+   "path": "res://assets/textures/pbr/pom_kiln_industrial_brick_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/kiln_industrial_brick.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless OpenGL tangent normal for weathered industrial kiln brickwork"
+   }
+  },
+  {
+   "id": "pom_kiln_industrial_brick_ormh.png",
+   "path": "res://assets/textures/pbr/pom_kiln_industrial_brick_ormh.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/kiln_industrial_brick.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless linear ORMH (R=AO, G=roughness, B=metallic, A=height) for weathered industrial kiln brickwork"
+   }
+  },
+  {
+   "id": "pom_quarry_cobble_paving_albedo.png",
+   "path": "res://assets/textures/pbr/pom_quarry_cobble_paving_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/quarry_cobble_paving.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless sRGB albedo for dry-stone quarry cobble paving (tiles at 2.2 m)"
+   }
+  },
+  {
+   "id": "pom_quarry_cobble_paving_normal.png",
+   "path": "res://assets/textures/pbr/pom_quarry_cobble_paving_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/quarry_cobble_paving.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless OpenGL tangent normal for dry-stone quarry cobble paving"
+   }
+  },
+  {
+   "id": "pom_quarry_cobble_paving_ormh.png",
+   "path": "res://assets/textures/pbr/pom_quarry_cobble_paving_ormh.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/quarry_cobble_paving.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless linear ORMH (R=AO, G=roughness, B=metallic, A=height) for dry-stone quarry cobble paving"
+   }
+  },
+  {
+   "id": "pom_salvage_riveted_plate_albedo.png",
+   "path": "res://assets/textures/pbr/pom_salvage_riveted_plate_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/salvage_riveted_plate.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless sRGB albedo for riveted salvage steel plate (tiles at 2.0 m)"
+   }
+  },
+  {
+   "id": "pom_salvage_riveted_plate_normal.png",
+   "path": "res://assets/textures/pbr/pom_salvage_riveted_plate_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/salvage_riveted_plate.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless OpenGL tangent normal for riveted salvage steel plate"
+   }
+  },
+  {
+   "id": "pom_salvage_riveted_plate_ormh.png",
+   "path": "res://assets/textures/pbr/pom_salvage_riveted_plate_ormh.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://assets/materials/pbr_pom/salvage_riveted_plate.tres via res://src/presentation/pbr_pom_library.gd",
+   "provenance": {
+    "recipe": "tools/generate_pbr_pom_maps.py",
+    "source": "assets/textures/pbr/pom_pbr.LICENSE.txt (authored procedural, CC0-1.0)",
+    "note": "1024x1024 seamless linear ORMH (R=AO, G=roughness, B=metallic, A=height) for riveted salvage steel plate"
+   }
+  },
+  {
    "id": "salvage_slag_crust_mask.png",
    "path": "res://assets/textures/pbr/salvage_slag_crust_mask.png",
    "class": "texture",
@@ -77953,6 +78133,21 @@
   "pole_foot",
   "pole_foot_lod1",
   "pole_foot_lod2",
+  "pom_board_poured_concrete_albedo.png",
+  "pom_board_poured_concrete_normal.png",
+  "pom_board_poured_concrete_ormh.png",
+  "pom_canyon_sandstone_strata_albedo.png",
+  "pom_canyon_sandstone_strata_normal.png",
+  "pom_canyon_sandstone_strata_ormh.png",
+  "pom_kiln_industrial_brick_albedo.png",
+  "pom_kiln_industrial_brick_normal.png",
+  "pom_kiln_industrial_brick_ormh.png",
+  "pom_quarry_cobble_paving_albedo.png",
+  "pom_quarry_cobble_paving_normal.png",
+  "pom_quarry_cobble_paving_ormh.png",
+  "pom_salvage_riveted_plate_albedo.png",
+  "pom_salvage_riveted_plate_normal.png",
+  "pom_salvage_riveted_plate_ormh.png",
   "primer_coil",
   "primer_coil__escape_rail",
   "primer_coil__escape_vent",

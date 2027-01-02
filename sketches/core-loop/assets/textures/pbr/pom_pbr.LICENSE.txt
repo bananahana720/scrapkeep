@@ -1,0 +1,12 @@
+pom_salvage_riveted_plate_{albedo,normal,ormh}.png
+pom_board_poured_concrete_{albedo,normal,ormh}.png
+pom_canyon_sandstone_strata_{albedo,normal,ormh}.png
+pom_kiln_industrial_brick_{albedo,normal,ormh}.png
+pom_quarry_cobble_paving_{albedo,normal,ormh}.png
+
+Source: Authored procedural synthesis (no external scans), generated deterministically by tools/generate_pbr_pom_maps.py
+Licence: CC0 1.0 Universal (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+Channel layout:
+  *_albedo.png : RGB sRGB weathered mid-tone diffuse (1024x1024, toroidal seamless)
+  *_normal.png : RGB OpenGL tangent-space normal (+X right, +Y up / -V, +Z out)
+  *_ormh.png   : RGBA linear (R = horizon cavity AO, G = roughness, B = metallic, A = height 1..255)

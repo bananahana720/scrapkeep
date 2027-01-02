@@ -3,6 +3,7 @@ extends RefCounted
 const WorldGrade := preload("res://src/presentation/world_grade.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const PbrPomLibrary := preload("res://src/presentation/pbr_pom_library.gd")
 const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mode": 1,
 	"scenery_distance": 780.0, "lod_threshold": 1.0, "msaa": 2, "ssao_quality": 2, "air": true,
 	"sdfgi": false, "ssil": false, "volumetric_fog": false,
@@ -11,15 +12,25 @@ const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mod
 	"material_detail": true, "material_relief": true, "surface_depth": 1.0,
 	"set_dressing": true, "air_motes": true, "air_streaks": true,
 	"material_ground": true, "material_rock": true, "material_dam": true,
+	"pom_quality": 2, "pom_depth_scale": 1.0,
 	"environment": {"ssao_radius": 0.55, "ssao_intensity": 1.25, "ssao_detail": 0.40},
 	"sun_properties": {"light_angular_distance": 0.0, "shadow_normal_bias": 0.65,
 		"directional_shadow_split_1": 0.18},
 	"sky_properties": {},
 }
+const MEDIUM := {"ssao": true, "glow": true, "shadow_distance": 135.0, "shadow_mode": 1,
+	"scenery_distance": 650.0, "lod_threshold": 2.0, "msaa": 2, "ssao_quality": 1, "air": true,
+	"material_detail": true, "material_relief": true,
+	"set_dressing": true, "air_motes": true, "air_streaks": true,
+	"material_ground": true, "material_rock": true, "material_dam": true,
+	"pom_quality": 1, "pom_depth_scale": 0.85,
+}
 const PRESETS := {
 	"high": HIGH,
+	"medium": MEDIUM,
 	"low": {"ssao": false, "glow": false, "shadow_distance": 95.0, "shadow_mode": 1,
-		"scenery_distance": 520.0, "lod_threshold": 4.0, "msaa": 1, "ssao_quality": 0, "air": false, "surface_depth": 0.0},
+		"scenery_distance": 520.0, "lod_threshold": 4.0, "msaa": 1, "ssao_quality": 0, "air": false,
+		"surface_depth": 0.0, "pom_quality": 0, "pom_depth_scale": 0.0},
 	"target": HIGH,
 }
 static var current := "high"
@@ -43,11 +54,13 @@ static func reset_for_tests() -> void:
 	if _target_server_active:
 		_restore_target_server()
 	current = "high"
+	PbrPomLibrary.reset_for_tests()
 
 static func apply(preset: String) -> bool:
 	if not PRESETS.has(preset):
 		return false
 	current = preset
+	PbrPomLibrary.apply_tier(current)
 	_worlds = _worlds.filter(func(w): return w.sun.get_ref() != null)
 	for world in _worlds:
 		_apply_world(world)
@@ -120,6 +133,8 @@ static func clear_lighting(environment: Environment, slot: String) -> void:
 	if not world.is_empty():
 		world.overrides = world.overrides.filter(func(row): return row.slot != slot)
 		_update_lighting(world)
+	if not _is_subviewport_env(environment):
+		_sync_pom_sun_for_lighting(_lighting_for(environment), WorldLook.ROWS[1])
 
 
 static func enter_world(owner: Node, environment: Environment, look: Dictionary, slot := "world") -> void:
@@ -137,6 +152,48 @@ static func enter_world(owner: Node, environment: Environment, look: Dictionary,
 			sun = world.sun.get_ref()
 	set_lighting(holder, environment, WorldLook.environment(look, PRESETS[current].air),
 		WorldLook.lights(look, sun) + WorldLook.sky_rows(look), slot, look, true)
+	if not _is_subviewport_env(environment):
+		_sync_pom_sun(look)
+
+
+static func _is_subviewport_env(environment: Environment) -> bool:
+	if environment == null:
+		return false
+	var found_main: bool = false
+	var found_sub: bool = false
+	for world_item: Variant in _worlds:
+		if world_item is Dictionary:
+			var world_dict: Dictionary = world_item
+			if world_dict.get("environment") == environment:
+				var vp_ref_raw: Variant = world_dict.get("viewport")
+				if vp_ref_raw is WeakRef:
+					var vp_ref: WeakRef = vp_ref_raw
+					var vp: Variant = vp_ref.get_ref()
+					if vp is SubViewport:
+						found_sub = true
+					elif vp != null:
+						found_main = true
+	return found_sub and not found_main
+
+
+static func _sync_pom_sun(look: Dictionary) -> void:
+	if look.has("sun_rotation"):
+		PbrPomLibrary.sync_sun(-WorldLook.sun_way(look))
+
+
+static func _sync_pom_sun_for_lighting(lighting: Dictionary, fallback_look: Dictionary) -> void:
+	var active_look: Dictionary = fallback_look
+	var overrides: Variant = lighting.get("overrides", [])
+	if overrides is Array:
+		for item: Variant in overrides:
+			if item is Dictionary:
+				var row_dict: Dictionary = item
+				var row_look: Variant = row_dict.get("look", {})
+				if row_look is Dictionary:
+					var candidate: Dictionary = row_look
+					if candidate.has("sun_rotation"):
+						active_look = candidate
+	_sync_pom_sun(active_look)
 
 
 static func _lighting_for(environment: Environment) -> Dictionary:
@@ -237,6 +294,8 @@ static func bind(environment: Environment, sun: DirectionalLight3D, viewport: Vi
 			current = arg.trim_prefix("--preset=")
 	var world := {"environment": environment, "sun": weakref(sun), "viewport": weakref(viewport)}
 	_worlds.append(world)
+	if viewport != null and not (viewport is SubViewport):
+		PbrPomLibrary.bind_viewport(viewport)
 	_apply_world(world)
 
 # The sun over the world this viewport shows.
@@ -253,7 +312,9 @@ static func sun_of(viewport: Viewport) -> DirectionalLight3D:
 static func relief_of(viewport: Viewport) -> Vector4:
 	var sun := sun_of(viewport)
 	var way := sun.global_basis.z if sun != null and sun.visible else Vector3.ZERO
-	return Vector4(way.x, way.y, way.z, PRESETS[current].surface_depth)
+	var spec: Dictionary = PRESETS[current]
+	var depth: float = float(spec.get("surface_depth", spec.get("pom_depth_scale", 1.0)))
+	return Vector4(way.x, way.y, way.z, depth)
 
 
 # Steps into a wall and towards the sun (surface_depth_steps). Timed on the slowest machine we aim at, twelve and three
@@ -292,6 +353,7 @@ static func _apply_world(world: Dictionary) -> void:
 		_restore_lighting(lighting)
 	_restore_target(world)
 	var spec: Dictionary = PRESETS[current]
+	PbrPomLibrary.apply_tier(current)
 	for row in lighting.get("overrides", []):
 		if not row.look.is_empty():
 			WorldLook.follow_air(row.properties[0].values, row.look, spec.air)
@@ -354,6 +416,10 @@ static func _apply_world(world: Dictionary) -> void:
 				for key in row.values:
 					row.values[key] = object.get(key)
 		_apply_lighting(lighting)
+	if viewport == null or not (viewport is SubViewport):
+		if viewport != null:
+			PbrPomLibrary.bind_viewport(viewport)
+		_sync_pom_sun_for_lighting(lighting, look)
 
 
 static func _apply_fill(sun: DirectionalLight3D, look: Dictionary) -> void:

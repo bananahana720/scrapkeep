@@ -143,8 +143,16 @@ DepthSite concrete_site(vec2 at, vec2 dx, vec2 dy) {
 			vec4(crack.x, at.y, lean, 0.011 * crack.y), concrete_crumbles(at), dx, dy);
 }
 
-// `eye` runs from the camera to p. Zero where no depth is wanted: in a shadow pass, and wherever balls roll.
-Pour world_concrete(vec3 p, vec3 n, vec3 eye) {
+// Shared poured-concrete evaluator: uses trunk `surface_sink` on close upright walls (when `eye` is active)
+// and falls back to POM board micro-relief (`pom_march_array`) on midrange walls, slabs, and explicit frame callers.
+Pour world_concrete_core(
+		vec3 p,
+		vec3 n,
+		vec3 eye,
+		vec3 pom_v_ts,
+		vec3 pom_l_ts,
+		float pom_cam_dist,
+		bool pom_has_cam) {
 	vec3 facet = world_facet(p, n);
 	bool flat_top = abs(facet.y) > 0.72;
 	vec2 face = flat_top ? p.xz : vec2(abs(facet.x) > abs(facet.z) ? p.z : p.x, p.y);
@@ -170,14 +178,44 @@ Pour world_concrete(vec3 p, vec3 n, vec3 eye) {
 	vec2 grad_y = vec2(dy.x, -dy.y);
 	float boards_m = 2.0 * LIFT_M;
 	vec2 board_uv = turned / boards_m + vec2(block * 7.0, BOARD_SEAM_V);
+
+	vec2 pom_board_uv = board_uv;
+	float pom_shadow = 1.0;
+	float pom_fade = 0.0;
+	float pom_px_min = min(length(dx), length(dy));
+	float pom_fp_w = pom_footprint_fade(pom_px_min, 0.025, 0.085);
+	if (share <= 0.01 && pom_quality > 0 && pom_has_cam && pom_cam_dist < 62.0 && pom_fp_w > 0.01) {
+		float pom_w = pom_distance_fade(pom_cam_dist, 24.0, 60.0) * pom_fp_w;
+		if (pom_w > 0.01) {
+			PomHit pom_hit = pom_march_array(
+					works_ah,
+					BOARDS,
+					board_uv,
+					grad_x / boards_m,
+					grad_y / boards_m,
+					pom_v_ts,
+					pom_l_ts,
+					0.042,
+					pom_w,
+					6,
+					16,
+					4,
+					0.74);
+			pom_board_uv = pom_hit.uv;
+			pom_shadow = pom_hit.shadow;
+			pom_fade = pom_hit.fade;
+		}
+	}
+	vec2 pom_delta_m = (pom_board_uv - board_uv) * boards_m;
+
 	WorldScan boards;
 	{
-		vec4 ah = textureGrad(works_ah, vec3(board_uv, BOARDS), grad_x / boards_m, grad_y / boards_m);
-		vec4 nr = textureGrad(works_nr, vec3(board_uv, BOARDS), grad_x / boards_m, grad_y / boards_m);
+		vec4 ah = textureGrad(works_ah, vec3(pom_board_uv, BOARDS), grad_x / boards_m, grad_y / boards_m);
+		vec4 nr = textureGrad(works_nr, vec3(pom_board_uv, BOARDS), grad_x / boards_m, grad_y / boards_m);
 		vec2 tilt = nr.rg * 2.0 - 1.0;
 		boards = WorldScan(ah, (u * tilt.x - v * tilt.y) / max(0.5, nr.b * 2.0 - 1.0), nr.a);
 	}
-	vec2 stain_uv = turned / STAINED_M + vec2(block * 3.0, world_grain(vec2(lift, column)));
+	vec2 stain_uv = turned / STAINED_M + pom_delta_m / STAINED_M + vec2(block * 3.0, world_grain(vec2(lift, column)));
 	vec4 stain_ah = textureGrad(works_ah, vec3(stain_uv, STAINED), grad_x / STAINED_M, grad_y / STAINED_M);
 	vec4 stain_nr = textureGrad(works_nr, vec3(stain_uv, STAINED), grad_x / STAINED_M, grad_y / STAINED_M);
 	float boards_tone = dot(boards.ah.rgb, vec3(0.2126, 0.7152, 0.0722)) / BOARDS_LUM;
@@ -200,35 +238,47 @@ Pour world_concrete(vec3 p, vec3 n, vec3 eye) {
 	}
 	albedo *= shade;
 	vec3 normal = n;
-	vec3 slope = mix(boards.slope * 0.45, (stain_nr.r - 0.5) * u - (stain_nr.g - 0.5) * v, 0.5 + 0.5 * worn) * 1.5;
-	normal += (slope - n * dot(n, slope)) * mix(0.15, 0.75, fine);
-	float occlusion = 1.0;
+	vec3 slope = mix(boards.slope * mix(0.45, 0.52, pom_fade), (stain_nr.r - 0.5) * u - (stain_nr.g - 0.5) * v, 0.5 + 0.5 * worn) * mix(1.5, 1.95, pom_fade);
+	normal += (slope - n * dot(n, slope)) * mix(0.15, mix(0.75, 0.88, pom_fade), fine);
+	float occlusion = mix(1.0, pom_shadow, 0.68);
+	albedo *= mix(1.0, pom_shadow, 0.48);
 	float roughness = mix(0.86, mix(boards.roughness, stain_nr.a, 0.4), fine);
 	if (!flat_top) {
+		// Architectural parallax offset for recessed lift lines, joints and form-tie bores when POM drives depth.
+		vec2 pom_arch_off = -(pom_v_ts.xy / max(pom_v_ts.z, 0.28)) * (0.045 * pom_fade);
+		vec2 pom_sun_2d = normalize(pom_l_ts.xy + vec2(0.0001));
+		float pom_arch_lit = smoothstep(0.05, 0.25, pom_l_ts.z) * pom_fade;
 		// Lift lines: a ragged cold joint, stronger in some places than others, with the pale lip of the pour above.
-		float wavy = p.y + concrete_wander(vec2(along, p.y));
+		float wavy = p.y - pom_arch_off.y * 0.55 + concrete_wander(vec2(along, p.y));
 		float to_lift = wavy - LIFT_M * floor(wavy / LIFT_M + 0.5);
 		float open = 0.35 + 0.65 * world_patch(vec2(along * 0.31, floor(wavy / LIFT_M + 0.5) * 3.7));
 		float seam = concrete_line(abs(to_lift), 0.04, pixel) * open;
 		float lip = concrete_line(abs(to_lift - 0.07), 0.07, pixel) * open;
-		albedo *= 1.0 - 0.28 * seam;
-		albedo *= 1.0 + 0.07 * lip;
+		albedo *= 1.0 - (0.28 + 0.16 * pom_arch_lit) * seam;
+		albedo *= 1.0 + (0.07 + 0.10 * pom_arch_lit) * lip;
 		float held = fract(p.y / LIFT_M);
 		albedo *= 1.0 - 0.04 * (1.0 - smoothstep(0.0, 0.55, held));
-		normal.y += 0.45 * seam * sign(to_lift) * (1.0 - share);
+		normal.y += (0.45 + 0.25 * pom_fade) * seam * sign(to_lift) * (1.0 - share);
+		occlusion *= 1.0 - 0.25 * seam * pom_fade;
 		// Contraction joints between the columns.
-		float to_joint = abs(along - BLOCK_M * (floor(along / BLOCK_M) + 0.5));
+		float pom_along_j = along + pom_arch_off.x * 0.8;
+		float to_joint = abs(pom_along_j - BLOCK_M * (floor(pom_along_j / BLOCK_M) + 0.5));
 		float joint = concrete_line(to_joint, 0.09, pixel);
-		albedo *= 1.0 - 0.45 * joint;
-		albedo *= 1.0 + 0.07 * concrete_line(abs(to_joint - 0.12), 0.09, pixel);
-		occlusion *= 1.0 - 0.3 * joint;
+		albedo *= 1.0 - (0.45 + 0.15 * pom_arch_lit) * joint;
+		albedo *= 1.0 + (0.07 + 0.09 * pom_arch_lit) * concrete_line(abs(to_joint - 0.12), 0.09, pixel);
+		occlusion *= 1.0 - (0.3 + 0.22 * pom_fade) * joint;
 		// Holes the form ties left, a row under each pour's top, some weeping rust.
 		vec2 tie = vec2((fract(along / TIE_M + 0.5) - 0.5) * TIE_M, (fract(p.y / LIFT_M) - 0.72) * LIFT_M);
+		vec2 pom_tie_in = tie + vec2(pom_arch_off.x, -pom_arch_off.y) * 0.9;
 		float plug = world_grain(vec2(floor(along / TIE_M + 0.5), floor(p.y / LIFT_M)) + 4.0);
-		float hole = concrete_line(length(tie), 0.055 + 0.02 * plug, pixel) * (0.35 + 0.65 * step(0.3, plug));
-		albedo *= 1.0 + 0.1 * concrete_line(abs(length(tie) - 0.055), 0.03, pixel);
-		albedo *= 1.0 - 0.5 * hole;
-		normal.y -= 0.35 * hole * sign(tie.y) * (1.0 - share);
+		float pom_tie_r = 0.055 + 0.02 * plug;
+		float hole = concrete_line(length(tie), pom_tie_r, pixel) * (0.35 + 0.65 * step(0.3, plug));
+		float pom_bore = concrete_line(length(pom_tie_in), pom_tie_r * 0.85, pixel) * (0.35 + 0.65 * step(0.3, plug));
+		float pom_tie_sun = dot(normalize(tie + vec2(0.0001)), vec2(pom_sun_2d.x, -pom_sun_2d.y));
+		albedo *= 1.0 + (0.10 + 0.16 * pom_arch_lit * max(-pom_tie_sun, 0.0)) * concrete_line(abs(length(tie) - pom_tie_r), 0.032, pixel);
+		albedo *= 1.0 - mix(0.50, 0.42, pom_fade) * hole - 0.34 * pom_bore * pom_fade;
+		occlusion *= 1.0 - 0.38 * max(hole, pom_bore) * pom_fade;
+		normal.y -= (0.35 + 0.28 * pom_fade) * hole * sign(tie.y) * (1.0 - share);
 		float weeps = step(0.86, world_grain(vec2(floor(along / TIE_M + 0.5), floor(p.y / LIFT_M))));
 		float below_tie = clamp(-tie.y / 0.6, 0.0, 1.0);
 		float tail = weeps * step(tie.y, 0.0) * concrete_line(abs(tie.x), 0.05 + 0.04 * below_tie, pixel) * (1.0 - below_tie);
@@ -270,7 +320,33 @@ Pour world_concrete(vec3 p, vec3 n, vec3 eye) {
 		albedo *= 1.0 - 0.45 * speck * step(1.0 - 0.14 * crowd, fract(pick * 7.0)) * close;
 		albedo *= 1.0 + 0.2 * speck * step(pick, 0.07) * close;
 	}
-	return Pour(albedo, normalize(normal), roughness, occlusion, sunk.sunlit, sunk.open, along, p.y, pixel);
+	return Pour(albedo, normalize(normal), roughness, occlusion, min(sunk.sunlit, pom_shadow), sunk.open, along, p.y, pixel);
+}
+
+Pour world_concrete_frame(vec3 p, vec3 n, vec3 pom_v_ts, vec3 pom_l_ts, float pom_cam_dist, bool pom_has_cam) {
+	return world_concrete_core(p, n, vec3(0.0), pom_v_ts, pom_l_ts, pom_cam_dist, pom_has_cam);
+}
+
+// `eye` runs from the camera to p. Zero where no depth is wanted: in a shadow pass, and wherever balls roll.
+Pour world_concrete(vec3 p, vec3 n, vec3 eye) {
+	bool has_eye = dot(eye, eye) > 0.001;
+	vec3 pom_v_ts = vec3(0.0, 0.0, 1.0);
+	vec3 pom_l_ts = vec3(0.0, 0.0, 1.0);
+	float pom_dist = 0.0;
+	if (has_eye && pom_quality > 0) {
+		vec3 pom_facet = world_facet(p, n);
+		bool pom_flat = abs(pom_facet.y) > 0.72;
+		vec3 pom_u = pom_flat ? vec3(1.0, 0.0, 0.0) : (abs(pom_facet.x) > abs(pom_facet.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
+		vec3 pom_v = pom_flat ? vec3(0.0, 0.0, 1.0) : vec3(0.0, -1.0, 0.0);
+		pom_l_ts = pom_project_dir(normalize(pom_sun_dir), pom_u, pom_v, pom_facet);
+		vec3 pom_to_eye = -eye;
+		pom_dist = length(pom_to_eye);
+		pom_v_ts = pom_project_dir(pom_to_eye / max(pom_dist, 0.001), pom_u, pom_v, pom_facet);
+		if (pom_v_ts.z < 0.0) {
+			pom_v_ts = -pom_v_ts;
+		}
+	}
+	return world_concrete_core(p, n, eye, pom_v_ts, pom_l_ts, pom_dist, has_eye);
 }
 
 Pour world_concrete(vec3 p, vec3 n) {
