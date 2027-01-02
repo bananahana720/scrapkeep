@@ -161,7 +161,7 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 				if hazard_out[dn] <= Placement.RING_M or hazard_in[dn] <= Placement.RING_M:
 					continue
 				var box := Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0)
-				if doors.any(func(d): return _box_distance(box, d.at) <= Placement.RING_M or door.distance_to(d.at) < Placement.DOOR_DOOR_M):
+				if doors.any(func(d): return _box_distance(box, d.at) <= Placement.RING_M or door.distance_to(d.at) < float(d["apart"])):
 					continue
 				if not footprint_ok.has(size):
 					var fits: bool = map.play_rect.encloses(box)

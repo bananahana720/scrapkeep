@@ -10,8 +10,13 @@ extends SceneTree
 # the nearest park row footprint is taken: 0 inside, the rectangle or the inscribed ellipse of
 # src/world/park/park_stamps.gd frame(), turned by yaw. A `ground` element row is the stage's
 # canvas, not a park piece (PARK.md:82, "a plain ground row"); counting it would let the base
-# plain, which covers the whole square, pass every stage, so ground rows are not counted. The map
-# fails when any open node lies farther than DENSITY_M; the worst node is printed.
+# plain, which covers the whole square, pass every stage, so ground rows are not counted.
+# A stretch is empty when a ball finds nothing to do there. So the things it can ram, break, ride or
+# fight that other tables hold (HIT_TABLES) count too, each as a point. Rock shapes, wear and props do not.
+# The map fails when any open node lies farther than DENSITY_M; the worst node is printed.
+#
+# LEFT_ALONE names the places that stay empty on purpose, each with its reason. A name that holds no empty node is out
+# of date and fails.
 #
 # Planted, on park_test: the same graph with only the first half of the counted rows fails.
 
@@ -27,6 +32,21 @@ const FIXTURE := "park_test"
 const DENSITY_M := 80.0    # PARK.md:529, "no open play cell lies more than 80 m from a park row's footprint (start)"
 const CANVAS_ELEMENT := "ground"
 const ELLIPSE_SAMPLES := 256
+# The park whose middle has crates and caches where no park row stands.
+const WITH_THINGS := "park_flume"
+const HIT_TABLES: Array[String] = ["contraption_rows", "activity_rows", "destructible_rows"]
+# Each `rect` is [west, north, width, depth] in the map's metres.
+const LEFT_ALONE := {
+	"park_dam": [{"rect": [260, 508, 16, 24], "why": "one corner above the crest, 5 m too far"}],
+	"park_flume": [
+		{"rect": [-524, -788, 128, 40], "why": "the bench behind the start: no robot ball comes within 100 m"},
+		{"rect": [-292, -788, 72, 96], "why": "the bench behind the weir: no robot ball comes within 100 m"},
+		{"rect": [-36, -316, 32, 32], "why": "the top of the rock wall over the trestles: no road leads up"},
+		{"rect": [84, -172, 16, 24], "why": "the rim of the same wall"},
+		{"rect": [500, 580, 24, 40], "why": "the corner behind the head house: no robot ball comes within 100 m"},
+		{"rect": [316, 588, 64, 32], "why": "the map's edge behind the head house: robot balls pass 20 m off, higher up"},
+	],
+}
 
 var t := T.new("park_density_test")
 
@@ -50,21 +70,29 @@ func _run() -> void:
 			@warning_ignore("return_value_discarded")
 			t.check("%s has only land, and no stage plays it" % map_id, not played.has(map_id))
 			continue
-		var r := measure(graph, rows, play_rect(park))
-		print("[density] map %s open %d (unreachable from spawn, left out: %d) rows %d worst %.1f m at node %d (%.0f, %.1f, %.0f) nearest %s; over %.0f m: %d" % [
-			map_id, r["open"], r["left_out"], rows.size(), r["worst"], r["node"], r["at"].x, r["at"].y, r["at"].z,
+		var left: Array = LEFT_ALONE.get(map_id, [])
+		var things := hit_points(park)
+		var r := measure(graph, rows, things, left)
+		print("[density] map %s open %d (unreachable from spawn, left out: %d; left alone: %s) rows %d worst %.1f m at node %d (%.0f, %.1f, %.0f) nearest %s; over %.0f m: %d" % [
+			map_id, r["open"], r["left_out"], r["alone"], rows.size(), r["worst"], r["node"], r["at"].x, r["at"].y, r["at"].z,
 			r["nearest"], DENSITY_M, r["over"]])
 		t.check("%s has open nodes" % map_id, r["open"] > 0, "%d" % r["open"])
-		t.check("%s every open node within %.0f m of a park row" % [map_id, DENSITY_M], r["worst"] <= DENSITY_M,
+		t.check("%s every open node within %.0f m of something to ride, hit or aim for" % [map_id, DENSITY_M], r["worst"] <= DENSITY_M,
 			"worst %.1f m, %d nodes over" % [r["worst"], r["over"]])
+		if map_id == WITH_THINGS:
+			@warning_ignore("return_value_discarded")
+			t.check("planted: %s without the things to hit has an empty stretch" % map_id, measure(graph, rows, PackedVector2Array(), left)["over"] > r["over"])
+		for i in left.size():
+			@warning_ignore("return_value_discarded")
+			t.check("%s left alone: %s: still empty" % [map_id, left[i]["why"]], r["alone"][i] > 0)
 		if map_id == FIXTURE:
 			var half := rows.slice(0, rows.size() / 2)
-			var p := measure(graph, half, play_rect(park))
+			var p := measure(graph, half)
 			print("[planted] %s with %d of %d rows: worst %.1f m at node %d, over %d" % [FIXTURE, half.size(), rows.size(), p["worst"], p["node"], p["over"]])
 			t.check("planted half-row park fails the density rule", p["worst"] > DENSITY_M, "%.1f m" % p["worst"])
 			var start: Vector3 = graph.position(graph.spawn_node)
 			var sparse := rows.filter(func(row): return distance(row.frame, start.x, start.z) > DENSITY_M + 30.0)
-			var empty := measure(graph, sparse, play_rect(park))
+			var empty := measure(graph, sparse)
 			t.check("planted: a reachable empty stretch at spawn fails density", not sparse.is_empty()
 				and empty.open == r.open and empty.over > 0 and empty.worst > DENSITY_M
 				and is_finite(graph.d_spawn_node(empty.node)), "%.1f m at %s" % [empty.worst, empty.at])
@@ -94,14 +122,25 @@ static func counted_rows(park: Dictionary) -> Array:
 	return out
 
 
-static func play_rect(park: Dictionary) -> Rect2:
-	var a: Array = park["play_rect"]
-	return Rect2(float(a[0]), float(a[1]), float(a[2]), float(a[3]))
+# Where a ball finds something of HIT_TABLES, seen from above.
+static func hit_points(park: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for table in HIT_TABLES:
+		for row: Dictionary in park.get(table, []):
+			# A cable, a rail or a vent's run has its ends in park rows or in its own points.
+			if not row.has("at"):
+				continue
+			var at: Array = row["at"]
+			@warning_ignore("return_value_discarded")
+			out.append(Vector2(float(at[0]), float(at[-1])))
+	return out
 
 
-# {open, left_out, worst, node, at, nearest, over} over the graph's open play cells.
-static func measure(graph, rows: Array, _rect: Rect2) -> Dictionary:
-	var r := {"open": 0, "left_out": 0, "worst": 0.0, "node": -1, "at": Vector3.ZERO, "nearest": "", "over": 0}
+# {open, left_out, alone, worst, node, at, nearest, over} over the graph's open play cells. `alone` counts the empty nodes
+# of each place in `left`; they are not in `worst` and `over`.
+static func measure(graph, rows: Array, things := PackedVector2Array(), left: Array = []) -> Dictionary:
+	var r := {"open": 0, "left_out": 0, "worst": 0.0, "node": -1, "at": Vector3.ZERO, "nearest": "", "over": 0, "alone": left.map(func(_l: Dictionary) -> int: return 0)}
+	var places := left.map(func(l: Dictionary) -> Rect2: return Rect2(l["rect"][0], l["rect"][1], l["rect"][2], l["rect"][3]))
 	for n in graph.node_count():
 		if graph.flags(n) & ParkGraph.OPEN == 0:
 			continue
@@ -119,7 +158,16 @@ static func measure(graph, rows: Array, _rect: Rect2) -> Dictionary:
 				best_id = row["id"]
 				if best == 0.0:
 					break
+		for thing in things:
+			var d := thing.distance_to(Vector2(p.x, p.z))
+			if d < best:
+				best = d
+				best_id = "a thing to hit at %s" % thing
 		if best > DENSITY_M:
+			var place := places.find_custom(func(rect: Rect2) -> bool: return rect.has_point(Vector2(p.x, p.z)))
+			if place >= 0:
+				r["alone"][place] += 1
+				continue
 			r["over"] += 1
 		if best > r["worst"] or r["node"] < 0:
 			r["worst"] = best

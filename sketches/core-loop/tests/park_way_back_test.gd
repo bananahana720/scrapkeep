@@ -8,6 +8,7 @@ extends SceneTree
 # nothing a park offers lies on ground that counts as behind.
 # Planted: a keeper that remembers the edge of the park.
 # PLANT --plant-whole-map -> [60 Hz: behind the wall a ball is lost after five seconds, in the park never]: a play area as large as the map, so that nothing lies behind anything
+# Nor is ground whose road leads over the edge of the park: LEADS_OUT names one.
 # The lip of a drop is no such place, a ball falls from it or stops at its edge: LIPS names one.
 # Where a road between rock and a drop has named places (BackPlaces), a ball that went over the edge comes back to the one
 # it rolled past: ten balls from each roll along the road, fall nowhere and touch no rock in the first second.
@@ -21,6 +22,7 @@ const Game := preload("res://src/game.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Secrets := preload("res://src/core/secrets.gd")
@@ -42,6 +44,8 @@ const BEHIND := [Vector3(352, 101, 660), Vector3(334, 101, 660), Vector3(-321, 1
 const PARK := [Vector3(55, 102, 644), Vector3(0, 133, 740), Vector3(40, 101, 700), Vector3(110, 54, 300), Vector3(0, 1, 545)]
 # On the land above, two metres from the round shaft, a hundred metres deep.
 const LIPS := {"park_sinkhole": Vector2(-16.0, 416.0)}
+# Behind the start, the far side of the tip: it slopes to the edge of the land.
+const LEADS_OUT := {"park_pit": Vector2(40.0, -744.0)}
 const NAMED_BALLS := 10
 const NAMED_S := 6.0
 const DROP_M := 16.0
@@ -106,9 +110,14 @@ func _park(id: String) -> void:
 		await physics_frame
 	terrain.finish_scatter(1)
 	var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % id)
-	var good := range(graph.node_count()).filter(func(n: int) -> bool: return n < graph.SIDE * graph.SIDE and SafeGround.good(graph, terrain.map().play_rect, n))
+	var inside: Rect2 = terrain.map().play_rect
+	var good := range(graph.node_count()).filter(func(n: int) -> bool: return n < graph.SIDE * graph.SIDE and SafeGround.good(graph, inside, n))
 	_t.check("%s has places a ball can come back to" % id, good.size() > 100, str(good.size()))
 	_t.check("%s: planted, the park's own corner is none" % id, not SafeGround.good(graph, terrain.map().play_rect, 0))
+	if LEADS_OUT.has(id):
+		var at: Vector2 = LEADS_OUT[id]
+		@warning_ignore("return_value_discarded")
+		_t.check("%s: ground whose road leads out of the park is none" % id, not SafeGround.good(graph, inside, ParkGraph.lattice_index(at.x, at.y)))
 	if LIPS.has(id):
 		_lip(id, terrain, graph)
 	var named := BackPlaces.of(id)
