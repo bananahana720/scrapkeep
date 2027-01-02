@@ -47,6 +47,8 @@ const PLATE_AT := Vector2(6.0, 4.0)
 const EDGE_PAD_X := 12.0
 const PLATE_LEAD := CallerTile.SIDE - 8.0
 const PLATE_HEAD := 10.0
+# The box of a caller is never lower than the plate, or the plate would hang out of it beside one line of words.
+const PLATE_BOX := CallerTile.SIDE + PLATE_AT.y * 2.0
 const CALL_DEFER_FRESH_S := 12.0
 const CALL_BREATHE_S := 1.2
 const BEAT_PHASE_TOL := 0.14
@@ -1158,6 +1160,9 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	_label.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_label.size = Vector2(TEXT_WIDTH, 0.0)
 	_body = Vector2(TEXT_WIDTH, _label.get_minimum_size().y + _head) + PAD * 2.0
+	var spare := maxf(0.0, PLATE_BOX - _body.y) if _lead > 0.0 else 0.0
+	_body.y += spare
+	_head += spare * 0.5
 	_label.position = Vector2(TAIL + _lead, _head) + PAD
 	size = Vector2(TAIL + _lead + _body.x + 12.0, _body.y + HAND * 3.5)
 	pivot_offset = Vector2(0.0, _body.y * 0.5)

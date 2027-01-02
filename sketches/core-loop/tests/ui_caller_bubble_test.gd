@@ -39,6 +39,7 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 #   B16 in a fight a machine's words are read and not heard.
 #   B17 in a fight a neighbour is still heard.
 #   B18 a fight that begins ends a machine's voice and leaves its words.
+#   B19 beside one line of words the sign stays inside the box, and a machine's words are level with it.
 #
 # PLANT --plant-other-name -> [B11 no line names its speaker beside the plate]
 
@@ -145,6 +146,15 @@ func _run() -> void:
 	var chaser_ok: bool = bubble_node.caller() == "fleet_chaser" and tile_node.visible and tile_node.hands() == "fleet" and label.text == "Lane clear." and bubble_node.text == "Chaser: Lane clear." and tile_node.caller_name == ""
 	var _b14: bool = _t.check("B14 a neighbour and a machine show their sign and their words, and no name", judge_ok and chaser_ok,
 		"judge (%s), chaser '%s' (%s)" % [judge_ok, label.text, chaser_ok])
+	var inside: Array[bool] = []
+	var off_centre := INF
+	for who: String in ["fleet_chaser", "pump_crew"]:
+		bubble_node.say_line(who, "Lane clear.")
+		inside.append(bubble_node.caller() == who and tile.position.y >= 0.0 and tile.position.y + CallerTile.SIDE <= bubble_node.size.y - MossBubble.HAND * 3.5)
+		if who.begins_with("fleet_"):
+			off_centre = absf(label.position.y + label.size.y * 0.5 - (tile.position.y + CallerTile.SIDE * 0.5))
+	var _b19: bool = _t.check("B19 beside one line of words the sign is inside the box, and a machine's words are level with it",
+		inside == [true, true] and off_centre <= 2.0, "inside %s, words off the sign's middle by %.1f" % [inside, off_centre])
 	var audio_node: Node = _game.presentation.audio
 	audio_node.set("sound_ready", true)
 	var silent: Array[String] = []
