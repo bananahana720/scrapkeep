@@ -129,6 +129,8 @@ var style: Callable
 # () -> how many machines the next throw on the beat would send on, and the same, spent. Without a table in the park nobody sets them.
 var fly_on: Callable
 var take_fly_on: Callable
+# Whether the player holds a machine in a tool that throws it by the same press.
+var hands_full := Callable()
 # () -> the way the player looks.
 var looks: Callable
 var player: PlayerBall
@@ -250,6 +252,10 @@ func step(delta: float) -> void:
 			if is_instance_id_valid(id):
 				_live_comes_back(instance_from_id(id) as EnemyBase, flight)
 	if ringing == null:
+		return
+	# The press belongs to what the claw holds. A machine that was hit with it does not take it away.
+	if hands_full.is_valid() and hands_full.call():
+		_let_go()
 		return
 	ringing.left -= delta
 	var line: Vector3 = looks.call()
