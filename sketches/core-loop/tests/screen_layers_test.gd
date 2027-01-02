@@ -121,6 +121,7 @@ func _run() -> void:
 	_t.check("no words lie on others", _covered.is_empty(), str(_covered))
 	_t.check("every box with words is known", _strange.is_empty(), str(_strange.keys()))
 	if first:
+		@warning_ignore("return_value_discarded")
 		_t.check("a gate's name came up where a line stood", _met > 0)
 	for name in ["health", "tools", "count", "job line", "stage card", "lesson key", "gate name", "side card", "message", "find card",
 			"pickup names", "radio chip", "symbol card", "story card"] if first else []:
@@ -190,23 +191,27 @@ func _park(stage: int) -> void:
 
 # The names are held back until a line stands in its own seat, and then come all at once.
 func _names_over_talk(stage: int, fading: bool) -> void:
-	var bubble = _game.get_node("Workshop").bubble
+	var game: Node = _game
+	var bubble: MossBubble = game.get_node("Workshop").get("bubble")
+	var gates: RewardGates = _game.build.gates
 	_clear()
-	var playing: Callable = _game.build.gates.playing
-	_game.build.gates.playing = func() -> bool: return false
+	var playing := gates.playing
+	gates.playing = func() -> bool: return false
 	bubble.say_line("flume_crew", "A line that is up when the names come, long enough for a second row")
 	await _watch("a line before the names in park %d" % stage, 0.5)
 	var stood := ScreenBoxes.box(bubble)
+	@warning_ignore("return_value_discarded")
 	_t.check("park %d: the line is up before the names come" % stage, bubble.showing())
 	if fading:
 		bubble.hush()
 	var before := _covered.duplicate()
 	_covered.clear()
-	_game.build.gates.playing = playing
+	gates.playing = playing
 	var moment := "the names come where a %s line stands in park %d" % ["fading" if fading else "new", stage]
 	await _watch(moment, 0.1)
-	_met += int(_game.build.gates.keep_clear_rects().any(func(name: Rect2) -> bool: return name.intersects(stood)))
+	_met += int(gates.keep_clear_rects().any(func(name: Rect2) -> bool: return name.intersects(stood)))
 	await _watch(moment, 0.4)
+	@warning_ignore("return_value_discarded")
 	_t.check("a line leaves the place of a gate's name at once", _covered.is_empty(), str(_covered))
 	_covered.merge(before)
 	bubble.hush()
