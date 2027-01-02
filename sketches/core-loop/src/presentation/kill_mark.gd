@@ -177,7 +177,7 @@ void fragment() {
 """
 
 var reduced_motion := false
-var spawned := {"burst": 0, "card": 0, "fusion": 0, "shockwave": 0, "shift_over": 0}
+var spawned := {"burst": 0, "card": 0, "fusion": 0, "shockwave": 0}
 
 static var _shared_shader_cache: Shader
 var _slots: Array = []
@@ -238,14 +238,6 @@ func fire(at: Vector3, size: float, tint: Color, governed := Vector3.ONE, punch 
 func card(at: Vector3, size := 1.6, tint := Palette.LEDGER) -> void:
 	_start(_slots[POOL], at, size, tint, CARD_LIFE, MODE_CARD, 1.0, Palette.RUST, 0, 0.0)
 	_bump_spawned("card")
-
-
-func shift_over(at: Vector3, size := 1.85, tint := Palette.AMBER, governed := Vector3.ONE) -> void:
-	fire(at, size * 1.15, tint, governed, 1.0)
-	_start(_slots[POOL], at + Vector3.UP * 0.45, size * governed.y, tint, CARD_LIFE * governed.z,
-		MODE_CARD, governed.x, Palette.RUST, 0, 1.0)
-	_bump_spawned("card")
-	_bump_spawned("shift_over")
 
 
 func fusion_burst(at: Vector3, size: float, primary: Color, accent: Color, style: int, governed := Vector3.ONE) -> void:

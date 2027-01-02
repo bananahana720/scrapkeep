@@ -2643,10 +2643,6 @@ func set_weapon_feel_mode(next_mode: String) -> String:
 	return res
 
 
-func toggle_weapon_feel_mode() -> String:
-	return set_weapon_feel_mode(WeaponFeelRegistry.MODE_OLD if WeaponFeelRegistry.is_new() else WeaponFeelRegistry.MODE_NEW)
-
-
 var _sandbox_saved_class: Resource = null
 var _sandbox_has_saved_class := false
 
@@ -7846,12 +7842,6 @@ static func _part_synergy_info(part_id: String) -> Dictionary:
 	if d == null:
 		return {}
 	return {"tags": d.tags, "bits": d.bits}
-
-
-func active_cross_synergies(extra := {}) -> Array:
-	if ctx == null or ctx.run == null:
-		return []
-	return Synergies.cross_system_active(ctx.run.parts, Callable(self, "_part_synergy_info"), _synergy_context(extra))
 
 
 func micro_mutation_count(part_id: String) -> int:

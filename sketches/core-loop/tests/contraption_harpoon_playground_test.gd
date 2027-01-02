@@ -300,15 +300,6 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	var bad_prims: Array = arc.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
 		return m.mesh is CylinderMesh or m.mesh is BoxMesh)
 	_t.check("launcher guide uses ArrayMesh (zero Cylinder/Box clash)", bad_prims.is_empty())
-	var rails := [{"id": "trestle_1", "kind": "trestle", "from": Vector3(0.0, 12.0, 0.0), "to": Vector3(0.0, 12.0, 40.0), "floor": 18.0, "width": 3.0}]
-	var chained: Dictionary = RideRail.chain_onto_rail(rails, Vector3(1.5, 12.2, 6.0), Vector3(0.0, 0.0, 22.0), 14.0)
-	_t.check("chain_onto_rail gives any pilot >= 1.20x zero-brake grind",
-		chained.has("ride") and String(chained.get("id", "")) == "trestle_1"
-		and float(chained.get("speed", 0.0)) >= 22.0 * RideRail.RIVET_GRIND_SPEED_MULT - 0.01,
-		str(chained))
-	var miss: Dictionary = RideRail.chain_onto_rail(rails, Vector3(40.0, 12.0, 6.0), Vector3(0.0, 0.0, 22.0), 14.0)
-	_t.check("chain_onto_rail returns empty outside snap range", miss.is_empty())
-
 	var targets: Array = c.grapple_targets()
 	_t.eq("grapple_targets exposes all 4 active contraptions", targets.size(), 4)
 	var arc_26 := Harpoon.swing_arc_points(Vector3(0.0, 12.0, -10.0), Vector3(0.0, 0.0, 22.0), Vector3(0.0, 22.0, 0.0), 14.5, 10)

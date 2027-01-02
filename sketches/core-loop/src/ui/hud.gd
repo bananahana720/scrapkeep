@@ -1469,10 +1469,6 @@ func _arena_phases() -> FightPhases:
 	return phases if phases is FightPhases else null
 
 
-func arena_phases() -> FightPhases:
-	return _arena_phases()
-
-
 func _exit_tree() -> void:
 	if profile != null and profile.has_method("flush_pending"):
 		profile.flush_pending()
@@ -1627,14 +1623,6 @@ func _show_toast(entry: Dictionary) -> void:
 			plate_style.border_color = UiTokens.STEEL_EDGE
 	_toast_row.visible = true
 	_toast_row.modulate.a = 0.0
-
-
-func toast_icon_tints() -> Dictionary:
-	return {"modulate": _toast_icon.modulate, "self_modulate": _toast_icon.self_modulate}
-
-
-func toast_plate_style() -> StyleBoxFlat:
-	return _toast_plate.get_theme_stylebox("panel") as StyleBoxFlat if _toast_plate != null else null
 
 
 static func companion_state_of(doc: Dictionary) -> String:

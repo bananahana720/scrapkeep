@@ -6,7 +6,6 @@ const HeroSculptor := preload("res://src/presentation/craft/hero_kitbash_sculpto
 const Lookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const DETAIL_TEX_PATH := "res://assets/textures/craft/oxidized_iron_detail.png"
 
 
 class LegacyMaterialArrayMesh extends ArrayMesh:
@@ -104,7 +103,6 @@ static var _bolt_shader: Shader = null
 static var _wake_shader: Shader = null
 static var _aura_shader: Shader = null
 static var _micro_normal_tex: ImageTexture = null
-static var _detail_tex: Texture2D = null
 
 var _dressed := false
 
@@ -133,7 +131,6 @@ static func reset_for_tests() -> void:
 	_wake_shader = null
 	_aura_shader = null
 	_micro_normal_tex = null
-	_detail_tex = null
 
 
 static func warm_shaders() -> void:
@@ -200,16 +197,6 @@ static func apply_surface_materials_to_mesh(am: ArrayMesh) -> void:
 		var mat := get_material(slot)
 		if mat != null:
 			am.surface_set_material(i, mat)
-
-
-static func detail_texture() -> Texture2D:
-	if _detail_tex != null:
-		return _detail_tex
-	if ResourceLoader.exists(DETAIL_TEX_PATH):
-		_detail_tex = load(DETAIL_TEX_PATH) as Texture2D
-	if _detail_tex == null:
-		_detail_tex = Palette.painted_texture(256)
-	return _detail_tex
 
 
 static func micro_normal_texture() -> ImageTexture:
@@ -1205,24 +1192,6 @@ static func get_mind_hand_lens_mesh(radius: float = 0.22) -> ArrayMesh:
 	var canvas := _new_canvas()
 	_add_faceted_orb(canvas, "lens_core", Transform3D.IDENTITY, radius, 12, 0.18, 0.08, 1.0)
 	var mesh := canvas.commit({"asset_kind": "mind_hand_lens"})
-	_mesh_cache[key] = mesh
-	return mesh
-
-
-static func get_kite_wake_mesh(length: float = 1.0) -> ArrayMesh:
-	var key := "w3:kite_wake:%.2f" % length
-	if _mesh_cache.has(key):
-		return _mesh_cache[key] as ArrayMesh
-	var canvas := _new_canvas()
-	HeroSculptor.add_chamfered_plate(
-		canvas, "wake_fin", Transform3D.IDENTITY,
-		Vector3(0.46, 0.06, maxf(length, 0.2)), 0.02, 0.18, 0.08, 0.6, 0.40
-	)
-	HeroSculptor.add_chamfered_plate(
-		canvas, "wake_fin", Transform3D(Basis.IDENTITY, Vector3(0.0, 0.10, 0.0)),
-		Vector3(0.08, 0.18, maxf(length, 0.2) * 0.92), 0.02, 0.18, 0.08, 0.6, 0.40
-	)
-	var mesh := canvas.commit({"asset_kind": "kite_wake"})
 	_mesh_cache[key] = mesh
 	return mesh
 

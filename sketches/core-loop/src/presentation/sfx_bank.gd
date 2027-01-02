@@ -959,10 +959,6 @@ static func from_source(id: String, step := Harmony.STEP, shift := 0, theme := 0
 	return buf
 
 
-static func baked_at(id: String, step: int, shift := 0, theme := 0) -> bool:
-	return _plain(id, step, shift, theme) or _cache_has(_samples, _key_at(id, step, shift, theme))
-
-
 static func cached_at(id: String, step: int, shift := 0, theme := 0) -> bool:
 	return _cache_has(_samples, id if _plain(id, step, shift, theme) else _key_at(id, step, shift, theme))
 

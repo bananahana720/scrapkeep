@@ -172,7 +172,6 @@ func _check_w3_assets_and_enemies() -> void:
 		"cloud_sea": ChunkCraft.get_cloud_sea_mesh(1600.0),
 		"thermal_mote": ChunkCraft.get_thermal_mote_mesh(),
 		"mind_hand_lens": ChunkCraft.get_mind_hand_lens_mesh(0.5),
-		"kite_wake": ChunkCraft.get_kite_wake_mesh(12.0),
 		"gap_net_aura": ChunkCraft.get_gap_net_aura_mesh(1.52),
 		"gap_net_post": ChunkCraft.get_gap_net_post_mesh(3.2),
 		"gap_net_panel": ChunkCraft.get_gap_net_panel_mesh(8.0, 4.0),

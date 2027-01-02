@@ -182,10 +182,6 @@ static func body_parts() -> Dictionary:
 	return parts(BODY_GLB)
 
 
-static func piece_parts() -> Dictionary:
-	return parts(PIECE_GLB)
-
-
 func pod_offsets() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var sockets: Dictionary = body_parts()["sockets"]

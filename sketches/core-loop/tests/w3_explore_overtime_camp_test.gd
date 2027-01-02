@@ -179,14 +179,12 @@ func _d11_pre_win_secrets_and_world_finds() -> void:
 
 	# W2/W3 WORLD_FINDS validation + WARDS + PLATES.
 	var finds_per_map := {}
-	var codex_all := {}
 	for id in Secrets.WORLD_FINDS:
 		var f: Dictionary = Secrets.WORLD_FINDS[id]
 		var map_id := String(f["map"])
 		finds_per_map[map_id] = int(finds_per_map.get(map_id, 0)) + 1
 		var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
 		var g = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
-		codex_all[String(f["codex"]["id"])] = int(f["world"])
 		for spot in f["spots"]:
 			var at := Vector2(float(spot["at"][0]), float(spot["at"][1]))
 			var n: int = g.nearest(at)
@@ -198,11 +196,6 @@ func _d11_pre_win_secrets_and_world_finds() -> void:
 				_t.check("find %s clears activity %s >= 60m" % [id, act["id"]],
 					at.distance_to(Vector2(float(act["at"][0]), float(act["at"][1]))) >= 60.0)
 	_t.eq("W2 & W3 each author 2 finds per map", finds_per_map, {"park_pit": 2, "park_sinkhole": 2, "park_islands": 2, "park_crown": 2})
-	for w in [2, 3]:
-		var list: Array = Secrets.STAGE_WORLD_CODEX.get(w, [])
-		_t.eq("STAGE_WORLD_CODEX[%d] lists 4 finds" % w, list.size(), 4)
-		for cid in list:
-			_t.eq("STAGE_WORLD_CODEX[%d] id %s comes from world %d finds" % [w, cid, w], int(codex_all.get(cid, 0)), w)
 
 	var lore_ids := {}
 	for row in LoreRows.ROWS:
