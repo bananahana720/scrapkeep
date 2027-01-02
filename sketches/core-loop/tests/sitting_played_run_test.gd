@@ -121,7 +121,7 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 			var fed: Dictionary = closing.get("redline", {})
 			_holds(t, "the %s control keeps the heat on and fed by near misses" % off, fed.get("mode", "") == "on" and int(fed.get("skims", 0)) > 0, str(fed))
 		if off != "overtime":
-			_holds(t, "the %s control fights for the yard's bell" % off, ran["text"].contains("hand yard: fighting"), _tail(ran["text"]))
+			_holds(t, "the %s control calls the yard's crew and fights for its bell" % off, ran["text"].contains("hand yard: stopping for its crew") and ran["text"].contains("hand yard: fighting"), _tail(ran["text"]))
 		print("CONTROL %s" % JSON.stringify({"off": off, "seconds": snappedf(ran["seconds"], 1.0), "fired": cfired}))
 
 
