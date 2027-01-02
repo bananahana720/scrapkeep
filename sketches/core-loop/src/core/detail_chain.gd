@@ -5,7 +5,8 @@ extends RefCounted
 # The steps lie inside the mesh, and the engine picks one by how large it is on the screen, without one more draw call and
 # also for the shadow. Steps and distances are the owner's: half the triangles from 10 m, 15 % from 30 m, and from 100 m a
 # stand-in of 3.5 %. They hold for a thing as large as the ball and grow with its size. Measured on the loose rocks, each of
-# the three is then about one pixel out of true on a screen 1920 wide. A step that is worse waits until it is not.
+# the three is then about one pixel out of true on a screen 1920 wide. A step that is worse waits until it is not. The low
+# graphics preset allows four pixels, so there every step comes four times nearer.
 
 const SHARES: Array[float] = [0.5, 0.15, 0.035]
 const FROM_M: Array[float] = [10.0, 30.0, 100.0]

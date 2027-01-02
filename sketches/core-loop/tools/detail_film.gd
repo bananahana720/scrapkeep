@@ -16,7 +16,7 @@ const GROUND_CELLS := 200
 const GROUND_STEP_M := 2.0
 const NOTICED := 24		# of 255: a smaller difference in a pixel is not seen in motion
 
-var _args := {"map": "park_dam", "from": "-90,20", "to": "40,62", "frames": "90", "step": "1.0", "high": "3", "sun": "35", "first": "0", "out": ""}
+var _args := {"map": "park_dam", "from": "-90,20", "to": "40,62", "frames": "90", "step": "1.0", "high": "3", "sun": "35", "first": "0", "pixels": "1", "out": ""}
 
 
 func _initialize() -> void:
@@ -56,7 +56,7 @@ func _film() -> void:
 	render.show()
 	render.hide()
 	_plain(holder, land)
-	root.mesh_lod_threshold = 1.0
+	root.mesh_lod_threshold = float(_args.pixels)
 	var views: Array = land.find_child("Rubble", true, false).find_children("*", "MultiMeshInstance3D", true, false)
 	var held: Array = views.map(func(view: GeometryInstance3D) -> float: return view.lod_bias)
 	var from := _spot("from")
