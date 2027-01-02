@@ -782,44 +782,6 @@ static func get_thermal_mote_mesh() -> ArrayMesh:
 	return mesh
 
 
-static func get_mind_hand_foot_mesh() -> ArrayMesh:
-	var key := "w3:mind_hand_foot"
-	if _mesh_cache.has(key):
-		return _mesh_cache[key] as ArrayMesh
-	var canvas := _new_canvas()
-	HeroSculptor.add_chamfered_prism(
-		canvas, "orbital_charcoal", Transform3D.IDENTITY,
-		12, 0.40, 0.34, 0.24, 0.04, 0.04, 0.18, 0.52, 0.0, 0.0, 0.84
-	)
-	_add_beveled_annulus(
-		canvas, "orbital_copper", Transform3D(Basis.IDENTITY, Vector3(0.0, 0.08, 0.0)),
-		12, 0.22, 0.32, 0.36, 0.10, 0.20, 0.36, 0.0, 0.88
-	)
-	var mesh := canvas.commit({"asset_kind": "mind_hand_foot"})
-	apply_surface_materials_to_mesh(mesh)
-	_mesh_cache[key] = mesh
-	return mesh
-
-
-static func get_mind_hand_rod_mesh(top_r: float, bot_r: float, height: float) -> ArrayMesh:
-	var key := "w3:mind_hand_rod:%.2f:%.2f:%.2f" % [top_r, bot_r, height]
-	if _mesh_cache.has(key):
-		return _mesh_cache[key] as ArrayMesh
-	var canvas := _new_canvas()
-	HeroSculptor.add_chamfered_prism(
-		canvas, "orbital_verdigris", Transform3D.IDENTITY,
-		10, bot_r, top_r, height, 0.03, 0.03, 0.18, 0.42, 0.0, 0.0, 0.84
-	)
-	HeroSculptor.add_chamfered_prism(
-		canvas, "orbital_charcoal", Transform3D(Basis.IDENTITY, Vector3(0.0, -height * 0.36, 0.0)),
-		10, bot_r * 1.18, bot_r * 1.12, height * 0.18, 0.02, 0.02, 0.20, 0.50, 0.0, 0.0, 0.86
-	)
-	var mesh := canvas.commit({"asset_kind": "mind_hand_rod"})
-	apply_surface_materials_to_mesh(mesh)
-	_mesh_cache[key] = mesh
-	return mesh
-
-
 static func get_mind_hand_lens_mesh(radius: float = 0.22) -> ArrayMesh:
 	var key := "w3:mind_hand_lens:%.2f" % radius
 	if _mesh_cache.has(key):
@@ -827,30 +789,6 @@ static func get_mind_hand_lens_mesh(radius: float = 0.22) -> ArrayMesh:
 	var canvas := _new_canvas()
 	_add_faceted_orb(canvas, "lens_core", Transform3D.IDENTITY, radius, 12, 0.18, 0.08, 1.0)
 	var mesh := canvas.commit({"asset_kind": "mind_hand_lens"})
-	_mesh_cache[key] = mesh
-	return mesh
-
-
-static func get_kite_chassis_mesh() -> ArrayMesh:
-	var key := "w3:kite_chassis"
-	if _mesh_cache.has(key):
-		return _mesh_cache[key] as ArrayMesh
-	var canvas := _new_canvas()
-	HeroSculptor.add_chamfered_plate(
-		canvas, "orbital_rib_hull", Transform3D.IDENTITY,
-		Vector3(2.8, 0.18, 1.2), 0.04, 0.16, 0.34, 0.0, 0.86
-	)
-	HeroSculptor.add_chamfered_prism(
-		canvas, "orbital_charcoal", Transform3D(Basis.IDENTITY, Vector3(0.0, -0.34, 0.0)),
-		10, 0.26, 0.34, 0.56, 0.04, 0.04, 0.18, 0.48, 0.0, 0.0, 0.86
-	)
-	for sx in [-1.0, 1.0]:
-		HeroSculptor.add_chamfered_plate(
-			canvas, "orbital_copper", Transform3D(Basis.IDENTITY, Vector3(sx * 1.32, 0.04, 0.0)),
-			Vector3(0.24, 0.26, 1.04), 0.03, 0.22, 0.32, 0.0, 0.88
-		)
-	var mesh := canvas.commit({"asset_kind": "kite_chassis"})
-	apply_surface_materials_to_mesh(mesh)
 	_mesh_cache[key] = mesh
 	return mesh
 
@@ -956,24 +894,3 @@ static func get_gyro_jammer_chassis_mesh() -> ArrayMesh:
 	apply_surface_materials_to_mesh(mesh)
 	_mesh_cache[key] = mesh
 	return mesh
-
-
-static func get_deflector_vault_rim_mesh(radius: float = 1.60, tube: float = 0.09) -> ArrayMesh:
-	var key := "w3:deflector_vault_rim:%.2f:%.3f" % [radius, tube]
-	if _mesh_cache.has(key):
-		return _mesh_cache[key] as ArrayMesh
-	var canvas := _new_canvas()
-	_add_closed_torus(canvas, "vault_rim", Transform3D.IDENTITY, radius, tube, 24, 8, 0.26, 0.16, 1.0)
-	for i in 6:
-		var ang := TAU * float(i) / 6.0
-		var b := Basis(Vector3.UP, -ang)
-		var pos := Vector3(cos(ang) * radius, 0.0, sin(ang) * radius)
-		HeroSculptor.add_chamfered_plate(
-			canvas, "vault_rim", Transform3D(b, pos),
-			Vector3(tube * 2.5, tube * 2.3, tube * 3.0), tube * 0.32, 0.26, 0.16, 1.0, 0.72
-		)
-	var mesh := canvas.commit({"asset_kind": "deflector_vault_rim"})
-	_mesh_cache[key] = mesh
-	return mesh
-
-
