@@ -1474,3 +1474,5 @@ static func _lay_foot(way: Course, foot: float, rock: SweptRock) -> void:
 	for i in bottom.size():
 		bottom[i].y = minf(foot, top[i].y)
 	rock.join(top, bottom, Vector2(0.0, RIM_M), false, false)
+
+# Trial only: a comment, so that the game jobs run.
