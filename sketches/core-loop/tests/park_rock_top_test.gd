@@ -4,7 +4,7 @@ extends SceneTree
 # The rock between the Sinkhole's roads has no top a ball can get to: from up there the lens looks over the cave's roof into
 # open sky. Twelve balls start before a wall at 48 m/s along the floor with nobody at the stick, on lines on which a ball gets up
 # when the rock is 30 m high (12 of the 26 found among 464 on today's ball; on the rock as it stands none of the 464 stays up). Six seconds later each of them is down again, at 60, 90 and 120 ticks a second.
-# Planted: the same rock cut off at 30 m, on which balls stay.
+# Planted: the same rock cut off at 30 m, on which balls stay. Which of them do turns on a hair, so each line is rolled at nine places.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -23,6 +23,7 @@ const WATCH_S := 6.0
 const UP_M := 18.0
 const CUT_M := 30.0
 const AROUND_M := 110.0
+const BESIDE: Array[float] = [-8.0, -6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0, 8.0]
 # x, z and the way it rolls.
 const STARTS := [
 	[Vector2(176, 90), Vector2(-1, 0)], [Vector2(158, 198), Vector2(1, 0)], [Vector2(182, 130), Vector2(1, 0)],
@@ -54,30 +55,20 @@ func _run() -> void:
 		var up := await _roll(rate)
 		_t.check("%d Hz: no ball is left on the rock" % rate, up.is_empty(), "%d of %d: %s" % [up.size(), STARTS.size(), up])
 	_cut_off()
-	var left := await _roll(90)
-	_t.check("planted, on rock %d m high balls stay" % int(CUT_M), left.size() >= 2, "%d of %d: %s" % [left.size(), STARTS.size(), left])
+	var left := await _roll(90, BESIDE)
+	_t.check("planted, on rock %d m high balls stay" % int(CUT_M), left.size() >= 2, "%d of %d: %s" % [left.size(), STARTS.size() * BESIDE.size(), left])
 	Engine.physics_ticks_per_second = 90
 	quit(_t.verdict())
 
 
 # Where the balls are that did not come down.
-func _roll(rate: int) -> Array:
+func _roll(rate: int, beside: Array[float] = [0.0]) -> Array:
 	Engine.physics_ticks_per_second = rate
 	var balls := []
 	for start: Array in STARTS:
-		var at: Vector2 = start[0]
 		var way: Vector2 = start[1].normalized()
-		var events := Events.new()
-		_world.add_child(events)
-		var ball := Player.new()
-		_world.add_child(ball)
-		var from: Vector3 = _terrain.drop_point(at.x, at.y, Tuning.RADIUS)
-		ball.setup(Tuning.new(), events, from)
-		ball.source = Intent.Scripted.new()
-		ball.set_process(false)
-		ball.reset_to(from, Vector3(way.x, 0.0, way.y) * SPEED)
-		ball.body().collision_layer = 0
-		balls.append([ball, events])
+		for off in beside:
+			balls.append(_ball((start[0] as Vector2) + way.orthogonal() * off, way))
 	for tick in int(WATCH_S * rate):
 		await physics_frame
 	var up := []
@@ -89,6 +80,20 @@ func _roll(rate: int) -> Array:
 		pair[1].queue_free()
 	await physics_frame
 	return up
+
+
+func _ball(at: Vector2, way: Vector2) -> Array:
+	var events := Events.new()
+	_world.add_child(events)
+	var ball := Player.new()
+	_world.add_child(ball)
+	var from: Vector3 = _terrain.drop_point(at.x, at.y, Tuning.RADIUS)
+	ball.setup(Tuning.new(), events, from)
+	ball.source = Intent.Scripted.new()
+	ball.set_process(false)
+	ball.reset_to(from, Vector3(way.x, 0.0, way.y) * SPEED)
+	ball.body().collision_layer = 0
+	return [ball, events]
 
 
 func _floor(z: float) -> float:
