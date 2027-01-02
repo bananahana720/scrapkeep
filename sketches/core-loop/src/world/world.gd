@@ -2696,7 +2696,9 @@ func _step_director(delta: float) -> void:
 		_director_alive_cached = director_held(true)
 	_look_for_packs()
 	if director.needs_room(_director_alive_cached) or _director_scan_tick % 12 == 0 and pack_mind.horde_wants_room():
-		_director_alive_cached -= _make_room()
+		var gone := _make_room()
+		_director_alive_cached -= gone
+		pack_mind.alive_in_all -= gone
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
 	_step_camp_race(ball)
