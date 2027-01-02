@@ -825,7 +825,7 @@ static func whip_mark(parent: Node, terrain, string: int, at: Vector3, v: Vector
 
 
 static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Telegraph:
-	var ring := Telegraph.ring(parent, terrain, Threat.Type.INSTANT, at + (v.slide(Vector3.UP) * BALLAST_WARN).limit_length(STONE_FAR_M), BALLAST_RADIUS, 4.0)
+	var ring: Telegraph = Telegraph.ring(parent, terrain, Threat.Type.INSTANT, at + (v.slide(Vector3.UP) * BALLAST_WARN).limit_length(STONE_FAR_M), BALLAST_RADIUS, 4.0)
 	ring.tall = true  # It falls from above and is not stopped by the lie of the ground.
 	return ring
 

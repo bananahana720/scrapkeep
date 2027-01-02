@@ -525,7 +525,7 @@ func _bank(at: Vector3, flat: Vector3) -> void:
 
 func log_position(w) -> Vector3:
 	var t := clampf((count.time - Count.COUNT) / TIMBER_TIME, 0.0, 1.0)
-	return foot(w) + Vector3(0, 1.0 + Count.RISE * pow(1.0 - t, 2), Count.RUN * (1.0 - t) - Count.TIMBER_ENDS * t)
+	return foot(w) + Vector3(0, 1.0 + Count.RISE * pow(1.0 - t, 2), Count.timber_at(count.time))
 
 
 func on_chunk_lost(w, left: int) -> void:

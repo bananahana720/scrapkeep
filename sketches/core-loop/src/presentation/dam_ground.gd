@@ -23,7 +23,7 @@ var _lanes: Array[Node3D] = []
 var _glass: Array[MeshInstance3D] = []
 var _steam: Node3D
 var _splash: Node3D
-var _timber: Node3D
+var _timber: Telegraph
 var _on: Material
 var _off: Material
 var _last := Vector3.INF
@@ -161,8 +161,7 @@ func _warn_timber(w, driver, base: Vector3) -> void:
 		_timber.struck_by = "warden"
 	_timber.set_progress(time / Count.timber_lands())
 	# Its bars run ahead of it from the start, as those of every body that comes along a lane.
-	var log_at: Vector3 = driver.log_position(w)
-	_timber.run_body(maxf(0.0, from.z - log_at.z), Count.TIMBER_REACH)
+	_timber.run_body(maxf(0.0, Count.TIMBER_FROM - Count.timber_at(time)), Count.TIMBER_REACH)
 
 
 func _land(mark: Node3D) -> Node3D:

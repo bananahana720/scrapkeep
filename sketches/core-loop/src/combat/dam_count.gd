@@ -241,6 +241,12 @@ static func lift(distance: float, height: float, velocity: Vector3, gravity: flo
 	return Vector3.UP * clampf(up, 0.0, 110.0)
 
 
+# How far before the gates' foot the timber is, on the clock of the gate.
+static func timber_at(clock: float) -> float:
+	var t := clampf((clock - COUNT) / TIMBER_TIME, 0.0, 1.0)
+	return RUN * (1.0 - t) - TIMBER_ENDS * t
+
+
 # When it is low enough to strike, on the clock of the gate.
 static func timber_lands() -> float:
 	var way := RUN - TIMBER_FROM - TIMBER_REACH
