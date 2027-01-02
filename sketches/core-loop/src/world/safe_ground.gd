@@ -121,7 +121,7 @@ static func _sound(graph, inside: Rect2, node: int, at: Vector2, by_rock: bool) 
 
 # Whether the road from there stays in the play area for a while. One that leads behind it runs along the park's rim, and
 # a ball that is sent off that way falls out again.
-static func _stays_in(graph, inside: Rect2, node: int) -> bool:
+static func _stays_in(graph: ParkGraph, inside: Rect2, node: int) -> bool:
 	for hop in STAYS_HOPS:
 		var next := node
 		for e in range(graph.off[node], graph.off[node + 1]):
