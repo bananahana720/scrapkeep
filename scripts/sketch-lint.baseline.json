@@ -4077,7 +4077,6 @@
     "sketches/core-loop/tests/zone_schema_test.gd": 1
   },
   "L83": {
-    "sketches/core-loop/src/boss/lockhouse_bash_toy.gd": 3,
     "sketches/core-loop/src/combat/shot_chips.gd": 1,
     "sketches/core-loop/src/combat/threat_batch_pool.gd": 1,
     "sketches/core-loop/src/presentation/enemy_motion.gd": 1,

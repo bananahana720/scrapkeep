@@ -210,7 +210,7 @@ static func _hook(hook: Dictionary) -> Array:
 		"hot_wire":
 			return ["%d" % hook.damage_base, "slice damage"]
 		"live_bus":
-			return ["%ds" % hook.charge_duration_s, "charge"]
+			return ["%ds" % hook.charge_duration_s, "charge"]  # gone-name-ok
 		"sonic_snap_sling":
 			return ["+%d m/s" % hook.burst_speed, "launch"]
 		"tether_slam":

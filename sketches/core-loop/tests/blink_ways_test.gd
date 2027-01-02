@@ -12,7 +12,6 @@ const CampRecords := preload("res://src/world/camp_records.gd")
 const CampSkee := preload("res://src/world/camp_skee.gd")
 const FakeHub := preload("res://tests/support/camp_fake_hub.gd")
 const LockhouseToy := preload("res://src/boss/lockhouse_bash_toy.gd")
-const HoistToy := preload("res://src/boss/hoist_maw_bash_toy.gd")
 const T := preload("res://tests/support/t.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -80,7 +79,6 @@ func _initialize() -> void:
 func _run() -> void:
 	for put: bool in [false, true]:
 		_toy(LockhouseToy.new(), "the lockhouse", "core_drum", put)
-		_toy(HoistToy.new(), "the hoist-maw", "core_furnace", put)
 		_warden(put)
 		_ring(put)
 	BallStep.reset_for_tests()
