@@ -5,7 +5,7 @@ const Audio := preload("res://src/presentation/audio.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Registry := preload("res://src/core/content_registry.gd")
 
@@ -229,7 +229,7 @@ func _bank() -> void:
 		_t.check("bank: %s has a recipe" % id, SfxBank.has_recipe(id))
 		_t.check("bank: %s has a level" % id, SfxBank.TRIM_DB.has(id))
 		var seconds := float(SfxBank.samples(id).size()) / float(SfxBank.RATE)
-		var peak := Synth.wav_peak(SfxBank.stream(id))
+		var peak := WavPeak.of(SfxBank.stream(id))
 		_t.check("bank: %s renders non-silent and under 1.5 s" % id, peak >= 0.1 and seconds > 0.02 and seconds < 1.5, "peak %.3f, %.3f s" % [peak, seconds])
 		_t.check("bank: %s keeps a voice limit and a gap" % id,
 			(SfxBank.VOICE_LIMIT.has(id) and SfxBank.MIN_GAP_MS.has(id) and int(SfxBank.MIN_GAP_MS[id]) > 0) or id == "evolution_fired", id)
