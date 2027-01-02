@@ -1,0 +1,214 @@
+@warning_ignore_start("return_value_discarded")
+extends SceneTree
+
+# The hand-built ball and its pilot cast their shadow through a plain hidden body beside each part, never themselves.
+# That body stands, bends and blows as its part does, is never drawn, and is thinned out by the engine's own steps of detail.
+# PLANT --plant-cast -> [pylon_engineer: no part casts by itself]
+# PLANT --plant-bodiless -> [pylon_engineer: each part has one body]
+# PLANT --plant-stray -> [pylon_engineer: each body follows its part]
+# PLANT --plant-drawn -> [pylon_engineer: no body is drawn]
+# PLANT --plant-loose-coat -> [pylon_engineer: the coat is held inside the ball]
+# PLANT --plant-whole -> [pylon_engineer: each large body has lower steps of detail]
+# PLANT --plant-heavy -> [pylon_engineer: the shadow is cheap at play distance]
+
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const Mood := preload("res://src/presentation/craft_mood.gd")
+const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
+const ShadowBody := preload("res://src/presentation/shadow_body.gd")
+const StillLake := preload("res://src/presentation/still_lake.gd")
+const Surface := preload("res://src/presentation/character_surface.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Wind := preload("res://src/presentation/craft_wind.gd")
+const T := preload("res://tests/support/t.gd")
+
+# Away from the middle of the world, so that a coat nobody tells where the ball is shows.
+const AT := Vector3(3.0, 2.0, 1.0)
+const PLAY_M := 7.5
+# The engine takes a step of detail while its error is smaller than this share of the distance.
+const ERROR_SHARE := 0.00164
+# A surface this small may come without lower steps.
+const SMALL := 500
+# 16 900 to 24 600 by pilot. The parts themselves would cast 103 000 to 259 000.
+const MOST_TRIANGLES := 26000
+const LEAST_PARTS := 9
+const LEAST_IDLE := 8
+const RACE_MPS := 30.0
+const SHAPE := "blink"
+
+var t := T.new("shadow_body_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var painter := HeroAssets.new()
+	root.add_child(painter)
+	var tuning := Tuning.new()
+	tuning.apply_args(PackedStringArray(["--ball-look=" + CraftBall.LOOK]))
+	painter.ctx = {"tuning": tuning}
+	for pilot: String in CraftBall.KITS:
+		var ball := Node3D.new()
+		ball.position = AT
+		root.add_child(ball)
+		var rolling := Node3D.new()
+		ball.add_child(rolling)
+		var pod: Node3D = painter.fit_shell_into(rolling, pilot, "", 1, {"class": Color.WHITE}, ball).pod
+		var figure: Node3D = painter.fit_pilot_into(pod, pilot, Color.WHITE).pilot
+		var craft: CraftBall = pod.get_node(CraftBall.NODE_NAME)
+		craft.settle()
+		_look(pilot, craft, figure)
+		ball.free()
+	painter.free()
+	quit(t.verdict())
+
+
+func _look(pilot: String, craft: CraftBall, figure: Node3D) -> void:
+	var parts := (_views(craft) + _views(figure)).filter(func(view: MeshInstance3D) -> bool: return view.name != ShadowBody.NODE_NAME)
+	_plant(parts)
+	var casting := parts.filter(func(part: MeshInstance3D) -> bool: return part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	t.check("%s: no part casts by itself" % pilot, parts.size() >= LEAST_PARTS and casting.is_empty(), "%d parts, casting: %s" % [parts.size(), _names(casting)])
+	var odd := parts.filter(func(part: MeshInstance3D) -> bool: return _bodies(part).size() != 1)
+	t.check("%s: each part has one body" % pilot, odd.is_empty(), _names(odd))
+	var pairs := parts.filter(func(part: MeshInstance3D) -> bool: return part not in odd).map(func(part: MeshInstance3D) -> Array: return [part, _bodies(part)[0]])
+	var astray := pairs.map(func(pair: Array) -> String: return _astray(pair[0], pair[1])).filter(func(why: String) -> bool: return why != "")
+	t.check("%s: each body follows its part" % pilot, astray.is_empty(), ", ".join(astray))
+	var drawn := pairs.filter(func(pair: Array) -> bool: return pair[1].cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	t.check("%s: no body is drawn" % pilot, drawn.is_empty(), _names(drawn.map(func(pair: Array) -> Node: return pair[0])))
+	var mirrored := pairs.filter(func(pair: Array) -> bool: return StillLake.mirrors(pair[1]))
+	t.check("%s: still water shows no body" % pilot, mirrored.is_empty() and parts.any(StillLake.mirrors), _names(mirrored.map(func(pair: Array) -> Node: return pair[0])))
+	var whole: Array[String] = []
+	var sum := 0
+	for pair: Array in pairs:
+		for i: int in pair[1].mesh.get_surface_count():
+			var steps := _steps(pair[1], i)
+			sum += _triangles_at(pair[1], steps, PLAY_M)
+			if steps.size() == 1 and steps[0].y > SMALL:
+				whole.append("%s %d" % [pair[0].name, i])
+	t.check("%s: each large body has lower steps of detail" % pilot, whole.is_empty(), ", ".join(whole))
+	t.check("%s: the shadow is cheap at play distance" % pilot, sum > 0 and sum <= MOST_TRIANGLES, "%d triangles at %.1f m, at most %d" % [sum, PLAY_M, MOST_TRIANGLES])
+	_look_at_coats(pilot, pairs, figure)
+
+
+func _look_at_coats(pilot: String, pairs: Array, figure: Node3D) -> void:
+	var idle := pairs.filter(func(pair: Array) -> bool: return not pair[1].is_processing())
+	t.check("%s: a body with nothing to copy costs no script time" % pilot, idle.size() >= LEAST_IDLE, "%d of %d idle" % [idle.size(), pairs.size()])
+	PilotReactions.apply_morph_weights(figure, {SHAPE: 1.0})
+	_pass_a_frame(pairs)
+	var shaped := pairs.filter(func(pair: Array) -> bool: return pair[0].find_blend_shape_by_name(SHAPE) >= 0)
+	t.check("%s: the body takes the face of its part" % pilot, not shaped.is_empty() and shaped.all(func(pair: Array) -> bool: return pair[1].get_blend_shape_value(pair[1].find_blend_shape_by_name(SHAPE)) == 1.0))
+	for wind: Wind in figure.find_children(Wind.NODE_NAME, "SkeletonModifier3D", true, false):
+		wind.step(1.0, Vector3.FORWARD * RACE_MPS)
+	_pass_a_frame(pairs)
+	var loose := 0
+	var still := 0
+	var coats := 0
+	for pair: Array in pairs:
+		for i: int in pair[1].mesh.get_surface_count():
+			var hair := pair[0].get_surface_override_material(i) as ShaderMaterial
+			if hair == null or hair.shader != Surface.FUR:
+				continue
+			var coat := pair[1].get_surface_override_material(i) as ShaderMaterial
+			coats += 1
+			loose += int(coat.shader != Surface.FUR_SHADOW or coat.get_shader_parameter("middle") != AT or coat.get_shader_parameter("reach") != CraftBall.PILOT_REACH)
+			still += int(coat.get_shader_parameter("drift") != hair.get_shader_parameter("drift"))
+	t.check("%s: the coat is held inside the ball" % pilot, coats > 0 and loose == 0, "%d of %d coats loose" % [loose, coats])
+	t.check("%s: the coat blows with the fur" % pilot, coats > 0 and still == 0, "%d of %d coats stand still" % [still, coats])
+	# Only a pilot with ears and scarf tails that are shapes has a mood.
+	for mood: Mood in figure.find_children(Mood.NODE_NAME, "SkeletonModifier3D", true, false):
+		mood.step(1.0, RACE_MPS, 1.0)
+		_pass_a_frame(pairs)
+		var stiff: Array[String] = []
+		for pair: Array in shaped:
+			for shape: int in pair[0].get_blend_shape_count():
+				if not is_equal_approx(pair[0].get_blend_shape_value(shape), pair[1].get_blend_shape_value(shape)):
+					stiff.append(pair[0].mesh.get_blend_shape_name(shape))
+		t.check("%s: ears and scarf tails fly in the shadow too" % pilot, not shaped.is_empty() and stiff.is_empty(), ", ".join(stiff))
+
+
+# What the engine does each frame for a body that asked for it.
+static func _pass_a_frame(pairs: Array) -> void:
+	for pair: Array in pairs:
+		if pair[1].is_processing():
+			pair[1].follow()
+
+
+func _plant(parts: Array) -> void:
+	var gun: MeshInstance3D = parts.filter(func(part: MeshInstance3D) -> bool: return part.name == &"Gun")[0]
+	var body: MeshInstance3D = gun.get_node(NodePath(ShadowBody.NODE_NAME))
+	if T.plant_active("--plant-cast"):
+		gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if T.plant_active("--plant-stray"):
+		body.position.x += 0.1
+	if T.plant_active("--plant-drawn"):
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if T.plant_active("--plant-whole"):
+		var bare := ArrayMesh.new()
+		bare.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, gun.mesh.surface_get_arrays(0))
+		body.mesh = bare
+	if T.plant_active("--plant-bodiless"):
+		body.free()
+	for part: MeshInstance3D in parts:
+		var own := part.get_node_or_null(NodePath(ShadowBody.NODE_NAME)) as MeshInstance3D
+		if own == null:
+			continue
+		if T.plant_active("--plant-heavy"):
+			own.lod_bias = 1.0
+		for i in own.mesh.get_surface_count():
+			var coat := own.get_surface_override_material(i) as ShaderMaterial
+			if coat.shader == Surface.FUR_SHADOW and T.plant_active("--plant-loose-coat"):
+				coat.set_shader_parameter("middle", Vector3.ZERO)
+
+
+static func _views(under: Node) -> Array:
+	return under.find_children("*", "MeshInstance3D", true, false)
+
+
+static func _names(nodes: Array) -> String:
+	return ", ".join(nodes.map(func(node: Node) -> String: return String(node.name)))
+
+
+static func _bodies(part: Node) -> Array:
+	return part.get_children().filter(func(child: Node) -> bool: return child is ShadowBody)
+
+
+# Why this body would not stand where its part does, or "". The part is hidden for a moment: its shadow has to go too.
+static func _astray(part: MeshInstance3D, body: MeshInstance3D) -> String:
+	var why: Array[String] = []
+	if body.skin != part.skin or body.get_node_or_null(body.skeleton) != part.get_node_or_null(part.skeleton):
+		why.append("bones")
+	if part.skin != null and not body.get_node_or_null(body.skeleton) is Skeleton3D:
+		why.append("no bones")
+	if not body.global_transform.is_equal_approx(part.global_transform) or body.top_level:
+		why.append("place")
+	if body.layers != part.layers:
+		why.append("layers")
+	var was := part.visible
+	var seen := body.is_visible_in_tree() == part.is_visible_in_tree()
+	part.visible = false
+	if not seen or body.is_visible_in_tree():
+		why.append("visibility")
+	part.visible = was
+	return "" if why.is_empty() else "%s (%s)" % [part.name, " ".join(why)]
+
+
+# The surface whole and then each lower step: x is how far it is off, y its triangles.
+static func _steps(view: MeshInstance3D, surface: int) -> Array[Vector2]:
+	var held := RenderingServer.mesh_get_surface(view.mesh.get_rid(), surface)
+	var out: Array[Vector2] = [Vector2(0.0, held.index_count / 3.0)]
+	var bytes := 2 if held.vertex_count <= 65536 else 4
+	for step: Dictionary in held.get("lods", []):
+		out.append(Vector2(step.edge_length, step.index_data.size() / bytes / 3.0))
+	return out
+
+
+static func _triangles_at(view: MeshInstance3D, steps: Array[Vector2], metres: float) -> int:
+	var size := view.global_basis.get_scale()
+	var drawn := 0
+	for step in steps:
+		if step.x * view.lod_bias * maxf(size.x, maxf(size.y, size.z)) > metres * ERROR_SHARE:
+			break
+		drawn = int(step.y)
+	return drawn
