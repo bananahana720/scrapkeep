@@ -103,7 +103,8 @@ func _target_checks() -> void:
 	check(env.volumetric_fog_density == defaults.volumetric_fog_density and env.ssil_radius == defaults.ssil_radius, "leaving target restores properties high never touched")
 	check(Preset.apply("target") and Preset.apply("low") and not env.sdfgi_enabled and root.msaa_3d == Viewport.MSAA_2X, "target to low restores low effects and MSAA")
 	var look := WorldLook.stage_look(1, 1, "park_dam")
-	check(not WorldLook.lights(look, sun)[0].values.has("shadow_normal_bias"), "a stage look leaves the sun's shadow bias to the preset")
+	var sun_row: Dictionary = WorldLook.lights(look, sun)[0].values
+	check(not sun_row.has("shadow_normal_bias"), "a stage look leaves the sun's shadow bias to the preset")
 	var stage := Node3D.new()
 	root.add_child(stage)
 	Preset.enter_world(stage, env, look)
