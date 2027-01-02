@@ -370,19 +370,21 @@ func _walls() -> void:
 				said[kind] = said.get(kind, "") + "%.1f of %d m, " % [stage.nearest, ring[0]]
 		_clear(rows)
 	for kind: String in kinds:
-		_judge(WALLS, kind, held[kind], "nearest " + said[kind].trim_suffix(", "))
+		_judge(WALLS, kind, held[kind], "nearest " + str(said[kind]).trim_suffix(", "))
 
 
 func _judge(what: String, kind: String, good: bool, said: String) -> void:
 	var label := "%s: %s" % [kind, what]
 	var _told: bool
-	if NOT_MEANT.get(what, {}).has(kind):
-		_told = t.check("%s: %s" % [kind, NOT_MEANT[what][kind]], not good, said + ("; take its row out of NOT_MEANT" if good else ""))
-	elif KNOWN.get(what, {}).has(kind):
+	var not_meant: Dictionary = NOT_MEANT.get(what, {})
+	var known: Dictionary = KNOWN.get(what, {})
+	if not_meant.has(kind):
+		_told = t.check("%s: %s" % [kind, not_meant[kind]], not good, said + ("; take its row out of NOT_MEANT" if good else ""))
+	elif known.has(kind):
 		if good:
 			_told = t.check(label, false, "it does again, take its row out of KNOWN: " + said)
 		else:
-			_told = t.known_failure(label, false, "%s: %s" % [KNOWN[what][kind], said])
+			_told = t.known_failure(label, false, "%s: %s" % [known[kind], said])
 	else:
 		_told = t.check(label, good, said)
 
@@ -395,13 +397,14 @@ func _play(places: Array, seconds: float, deck := 0.0, ring := []) -> Dictionary
 	var rows := {}
 	var stages: Array[Stage] = []
 	for kind: String in kinds:
-		rows[kind] = []
+		var got: Array[Stage] = []
+		rows[kind] = got
 		for place: Place in places:
 			var at := Vector3(stages.size() % ROW - ROW * 0.5, 0, floori(stages.size() / float(ROW)) - ROW * 0.5) * APART_M
 			var stage := _stage(kind, place, at, deck, ring)
-			stage.late = LATE_TICKS * rows[kind].size()
+			stage.late = LATE_TICKS * got.size()
 			stages.append(stage)
-			rows[kind].append(stage)
+			got.append(stage)
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
 		for stage in stages:
@@ -484,7 +487,8 @@ func _machines(stage: Stage, from: Vector3, spec: Dictionary) -> void:
 
 
 func _make(kind: String, behind: bool) -> Enemy:
-	var unit: Enemy = BY_HAND[kind].new() if BY_HAND.has(kind) else fleet.make(kind)
+	var by_hand: GDScript = BY_HAND.get(kind)
+	var unit: Enemy = by_hand.new() if BY_HAND.has(kind) else fleet.make(kind)
 	if _plant == "" or not behind:
 		return unit
 	var path: String = unit.get_script().resource_path
@@ -494,7 +498,8 @@ func _make(kind: String, behind: bool) -> Enemy:
 		script.source_code = "extends \"%s\"\n%s" % [path, _plant]
 		var _made := script.reload()
 		_planted[path] = script
-	return _planted[path].new()
+	var planted: GDScript = _planted[path]
+	return planted.new()
 
 
 func _wall(stage: Node3D, reach: float, sides: int) -> void:
