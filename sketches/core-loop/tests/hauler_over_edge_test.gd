@@ -165,7 +165,13 @@ func _over_the_edge(land: String) -> void:
 	var on_gone := func(kind: String, _at: Vector3):
 		gone[0] = gone[0] or kind == hauler.kind
 		if T.plant_active("--plant-crate-falls"):
+			# It is kept twice: the carrier lets go of it on the ground, and what falls into open sky lands on a deck.
 			hauler.ringed_out = false
+			var rule: Dictionary = s.rule
+			rule = rule.duplicate(true)
+			var pay: Dictionary = rule.pay
+			pay.where = "planted"
+			s.rule = rule
 	_game.events.enemy_ringed_out.connect(on_gone)
 	var hz := Engine.physics_ticks_per_second
 	var early := hz == EARLY_HZ
