@@ -400,6 +400,8 @@ export function parseArgs(argv) {
   if (options.width !== null && (!Number.isSafeInteger(options.width) || options.width < 1))
     throw new Error("--width must be a positive integer");
   if (options.pre.some((pr) => !/^\d+$/.test(pr))) throw new Error("--pre takes PR numbers");
+  if (options.guardsOnly && (options.tests.length > 0 || options.shard || options.full))
+    throw new Error("--guards-only plays no game, so it takes no --test, --shard or --full");
   return options;
 }
 
