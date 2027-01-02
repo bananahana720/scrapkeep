@@ -4427,6 +4427,7 @@ func _connect_all(events) -> void:
 	_table = bus.table_move.connect(_on_table_move)
 	_table = bus.table_chain_ended.connect(_on_table_chain_ended)
 	_table = bus.table_throw_paid.connect(_on_table_throw_paid)
+	_table = bus.table_piece_paid.connect(_on_table_piece_paid)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
 			play_at("pack_offshift", at))
@@ -8218,7 +8219,7 @@ func _on_table_move(kind: String, steps: int) -> void:
 # What the park's table does now, and how near its mode is to the peak. The band follows both.
 var _table_phase := ""
 var _table_share := 0.0
-# Whether the last chain paid or, in a peak, whether any part of it did: a banked pot and a throw through a shot count.
+# Whether the last chain paid or, in a peak, whether any part of it did: a banked pot, a throw through a shot and the fetched piece count.
 var _table_paid := false
 # The table has let go of the band, whose own tune for this place is not back yet.
 var _table_owes := false
@@ -8309,6 +8310,10 @@ func _on_table_chain_ended(_mult: int, pay: float) -> void:
 
 func _on_table_throw_paid(pay: float) -> void:
 	_table_paid = _table_paid or pay > 0.0
+
+
+func _on_table_piece_paid() -> void:
+	_table_paid = true
 
 
 func cannon_line(combo: int) -> void:

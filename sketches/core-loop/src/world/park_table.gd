@@ -445,6 +445,7 @@ func _bring_piece() -> void:
 func _pay_piece(shot: Shot) -> void:
 	_ctx.given.take(PIECE % (_pieces_paid() + 1))
 	var _paid: Variant = _ctx.build.call(&"job_paid", _ctx.player.shown_position(), shot.piece)
+	_ctx.events.table_piece_paid.emit()
 	_deal(_draws())
 
 
