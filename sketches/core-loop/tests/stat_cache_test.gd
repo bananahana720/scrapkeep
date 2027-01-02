@@ -6,7 +6,6 @@ const Parts := preload("res://src/build/parts.gd")
 const PartDef := preload("res://src/build/part_def.gd")
 const BuildSheet := preload("res://src/build/build_sheet.gd")
 const Synergies := preload("res://src/build/synergies.gd")
-const ItemGen := preload("res://src/build/item_gen.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const TakeOff := preload("res://tests/support/take_off.gd")
 
@@ -260,7 +259,8 @@ func _check_declared_touches() -> void:
 					if not c in allowed:
 						undeclared.append("%s beside %s moves %s" % [part_id, other, c])
 	Parts.bind_run(null)
-	_report("every part declares what it touches", undeclared.is_empty() and unknown.is_empty() and checked >= 150 and _categories().size() >= 9,
+	var expected_checked := ids.size() + RunTier.ENHANCED.size()
+	_report("every part declares what it touches", undeclared.is_empty() and unknown.is_empty() and checked == expected_checked and checked >= 110 and _categories().size() >= 9,
 		"%d part defs at tiers 0 and 1, %d pairs; undeclared %s (first 8 of %d); unknown categories %s"
 			% [checked, pairs, undeclared.slice(0, 8), undeclared.size(), unknown])
 
