@@ -8,7 +8,6 @@ const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
-const PageShell := preload("res://src/ui/page_shell.gd")
 const BuildPager := preload("res://src/ui/build_pager.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -27,7 +26,6 @@ var reduced_motion := false
 var shell
 var lines: Array[String] = []
 var _pivot: Node3D
-var _pins := Control.new()
 var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _pager: BuildPager
@@ -42,8 +40,8 @@ func _init() -> void:
 	name = "BuildRead"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(self, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M)
-	custom_minimum_size = Vector2(VIEW.x + UiTokens.GAP_XL, 0)
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	custom_minimum_size = Vector2(VIEW.x, 0)
 	set_process(false)
 	ready.connect(func(): set_process(is_visible_in_tree()))
 	visibility_changed.connect(func(): set_process(is_visible_in_tree() if is_inside_tree() else visible))
@@ -77,11 +75,6 @@ func _init() -> void:
 	view.add_child(_pivot)
 	shell = PanelShell.new()
 	_pivot.add_child(shell)
-	_pins.name = "FittedPanels"
-	_pins.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(_pins)
-	_pins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_pins.resized.connect(_position_pins)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -103,8 +96,6 @@ func _init() -> void:
 func refresh(run, overflow := 0, class_id := "", effective := {}) -> void:
 	var held: Array = Array(run.panels) if run != null else []
 	shell.show_panels(held, run.run_seed if run != null else 0)
-	for child in _pins.get_children():
-		child.free()
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.free()
@@ -120,9 +111,6 @@ func refresh(run, overflow := 0, class_id := "", effective := {}) -> void:
 			var number := int(folded[id])
 			var row: Dictionary = Panels.ROWS[id]
 			_entry(id, row.words, Panels.stat_line(id, number), Panels.amount_text(id, number), number)
-		if counts.has(id):
-			_pin(id, int(counts[id]))
-	_position_pins()
 	if overflow > 0:
 		var to := Panels.overflow_of(class_id)
 		var line := "Past the fire-rate cap, %d louvre%s became %s" % [overflow, "" if overflow == 1 else "s", String(Panels.ROWS[to]["words"]).to_lower()]
@@ -168,41 +156,6 @@ func refresh(run, overflow := 0, class_id := "", effective := {}) -> void:
 				var count := int(cs.get("total_stacks", 0))
 				_entry("curse_counter", "1 curse" if count == 1 else "%d curses" % count, curse_line, "+%d%% hit" % pct)
 
-	if lines.is_empty():
-		_entry("", "No panels yet. Machines drop them.", "No panels yet. Machines drop them.")
-
-
-func _pin(id: String, copies: int) -> void:
-	var pin := HBoxContainer.new()
-	pin.add_theme_constant_override("separation", UiTokens.GAP_XS)
-	pin.accessibility_name = "%s ×%d" % [String(Panels.ROWS[id].noun).capitalize(), copies]
-	pin.tooltip_text = "%s   %s" % [pin.accessibility_name, Panels.stat_line(id, copies)]
-	var icon := EquipmentMarks.chip(id, 22.0)
-	var count := _line("×%d" % copies)
-	count.autowrap_mode = TextServer.AUTOWRAP_OFF
-	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pin.add_child(icon)
-	pin.add_child(count)
-	_pins.add_child(pin)
-
-
-# Keep the actual panels in two rails outside the pilot's turning silhouette.
-# The list below shows the effective totals, including converted overflow.
-func _position_pins() -> void:
-	var total := _pins.get_child_count()
-	if total == 0 or _pins.size.y < 1.0:
-		return
-	var rows := ceili(total * 0.5)
-	var pitch := minf(40.0, (_pins.size.y - 2.0 * UiTokens.GAP_XS) / rows)
-	for i in total:
-		var pin: HBoxContainer = _pins.get_child(i)
-		var icon: TextureRect = pin.get_child(0)
-		icon.custom_minimum_size = Vector2.ONE * clampf(floorf(pitch) - 1.0, 20.0, 32.0)
-		pin.size = pin.get_combined_minimum_size()
-		var x: float = UiTokens.GAP_XS if i % 2 == 0 else _pins.size.x - UiTokens.GAP_XS - pin.size.x
-		var y := (_pins.size.y - pin.size.y) * 0.5 + (floorf(i * 0.5) - (rows - 1) * 0.5) * pitch
-		pin.position = Vector2(x, y).round()
-
 
 func _entry(id: String, title: String, description: String, amount := "", copies := 0) -> void:
 	lines.append(description)
@@ -219,7 +172,7 @@ func _entry(id: String, title: String, description: String, amount := "", copies
 		value.add_theme_font_size_override("font_size", UiTokens.BODY)
 		value.add_theme_color_override("font_color", Color("91f7dd"))
 		row.add_child(value)
-	if copies > 0:
+	elif copies > 0:
 		var number := _line("×%d" % copies)
 		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		number.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -283,8 +236,7 @@ func _fit_rows() -> void:
 	# Wrapped captions only have a reliable height once their column has a width.
 	if _screen == Vector2.ZERO:
 		return
-	var trim := get_theme_stylebox("panel").get_minimum_size()
-	var chrome := trim.y + UiTokens.GAP_XS
+	var chrome := float(UiTokens.GAP_XS)
 	var room := _screen.y - MARGIN * 2.0 - chrome
 	var list_h := _list.get_combined_minimum_size().y
 	_pager.visible = room - list_h < VIEW.y * VIEW_MIN
@@ -293,11 +245,9 @@ func _fit_rows() -> void:
 		chrome += pages
 		room -= pages
 	var view_h := clampf(room - list_h, VIEW.y * VIEW_MIN, VIEW.y)
-	# On narrow screens the two plate borders take up more than the usual gutters.
-	var width := clampf(_column_left - 2.0 * UiTokens.GAP_M, custom_minimum_size.x, VIEW.x + trim.x)
-	_frame.custom_minimum_size = Vector2(width - trim.x, view_h)
+	_frame.custom_minimum_size = Vector2(VIEW.x, view_h)
 	_scroll.custom_minimum_size.y = clampf(room - view_h, 0.0, list_h)
-	var want := Vector2(width, view_h + chrome + _scroll.custom_minimum_size.y)
+	var want := Vector2(VIEW.x, view_h + chrome + _scroll.custom_minimum_size.y)
 	size = want
 	var x := maxf(0.0, floorf((_column_left - size.x) * 0.5))
 	var centered_y := (_screen.y - want.y) * 0.5
