@@ -10,13 +10,15 @@ const T := preload("res://tests/support/t.gd")
 
 # What lies about in a park, stands to be smashed or hangs on a rack: after Continue none of it pays twice, and the
 # luck of the next drop is the one that was coming.
+# This file plays the first park; run_continue_loot_parks_test.gd plays the others, for together they take too long for one test.
 
-var _t := T.new("run_continue_loot_test")
+var _name: String = (get_script() as Script).resource_path.get_file().get_basename()
+var _t := T.new(_name)
 var _c: Continued
 
 
 func _initialize() -> void:
-	_c = Continued.new(self, "run_continue_loot_test")
+	_c = Continued.new(self, _name)
 	_run.call_deferred()
 
 
@@ -133,10 +135,8 @@ func _run() -> void:
 	_t.eq("the same find pays nothing", game.run.parts.size(), parts)
 	if active != "":
 		_t.eq("the tool is in its slot", game.combat.actives.active_id, active)
-	for stage in [1, 2, 3, 5]:
-		await _laid_once(stage)
-		if stage == 1:
-			await _hidden_elsewhere(stage)
+	await _laid_once(1)
+	await _hidden_elsewhere(1)
 	_c.close()
 	quit(_t.verdict())
 
