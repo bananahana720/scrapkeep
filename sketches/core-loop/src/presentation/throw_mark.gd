@@ -1,6 +1,7 @@
 extends MeshInstance3D
 
 # Shows which machines the next press throws, and when: a ring closes in on each and meets the ring round it on the beat.
+# A machine that Kest threw keeps its ring in the air: the next shot bursts it.
 # Without music there is no beat, and the ring stands still.
 const Palette := preload("res://src/core/palette.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
@@ -54,12 +55,18 @@ static func closing() -> float:
 
 
 func _process(delta: float) -> void:
-	var held := throws.carried(place)
+	# What flies comes first, as it does for the press. What rings meanwhile gets its mark after that.
+	var bursts := throws.to_burst(0) != null
+	var held := throws.to_burst(place) if bursts else throws.carried(place)
 	visible = held != null and (held.lives() or not held.wreck.is_empty())
 	if not visible:
 		_marks = null
 		return
-	if held != _marks:
+	if bursts:
+		# It is on its way: the mark flies with it.
+		_marks = null
+		_reached = 1.0
+	elif held != _marks:
 		_marks = held
 		_reached = 0.0
 	_reached = minf(_reached + delta / REACHES_S, 1.0)
@@ -69,6 +76,6 @@ func _process(delta: float) -> void:
 		global_position = first.at().lerp(global_position, ease(_reached, 0.5))
 	_paint.set_shader_parameter("size", maxf(held.radius(), 0.8) * WIDE)
 	_paint.set_shader_parameter("closes", closing())
-	_paint.set_shader_parameter("sends", float(throws.sends_next()) if place == 0 else 0.0)
+	_paint.set_shader_parameter("sends", float(throws.sends_next()) if place == 0 and not bursts else 0.0)
 	_paint.set_shader_parameter("met", 1.0 if MusicBeat.on_time() else 0.0)
-	_paint.set_shader_parameter("shows", clampf(throws.ringing.left / LAST_S, 0.0, 1.0))
+	_paint.set_shader_parameter("shows", 1.0 if bursts else clampf(throws.ringing.left / LAST_S, 0.0, 1.0))

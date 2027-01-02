@@ -169,7 +169,7 @@ func _enter() -> void:
 	# In a test game the dice of the hordes are the same in every run. The park draws its own from these as it is entered.
 	ctx.rng.seed = hash(["table_robot", rng.seed])
 	var _a: Variant = ctx.flow.call(&"press_start")
-	_a = ctx.flow.call(&"choose_class", 0)
+	_a = ctx.flow.call(&"choose_class", int(setting("PILOT", "0")))
 	_a = ctx.flow.call(&"enter_stage", int(setting("STAGE", "1")), Vector3.ZERO, true)
 	ctx.calm = plan == "empty"
 	for _i in 5:

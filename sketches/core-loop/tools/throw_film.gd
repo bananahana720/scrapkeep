@@ -5,6 +5,7 @@ extends SceneTree
 # --off: the press comes half a beat late. --wreck: the ram wrecks the machine, so its wreck is thrown.
 # --moves=2: the ball brings so many moves, and machines stand beside the row that only those sent on can reach.
 # --load: two more machines stand in the ball's way, so that it throws three.
+# --bursts: Kest throws, and a second press bursts the machine as it gets to the row.
 # --far: a blow breaks one 17 m ahead while the ball carries the first, and it joins.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Game := preload("res://src/game.gd")
@@ -21,6 +22,8 @@ const MPS := 24.0
 const EVERY := 6.0
 const BEAT_S := 0.465
 const PRESS_AT_BEAT := 2
+# The ring on the flying machine is in two pictures before the burst.
+const FLIES_SEEN_S := 0.2
 
 
 class YardGame extends Game:
@@ -104,6 +107,11 @@ func _run() -> void:
 		more = [_machine(FROM.x + 20.0, FROM.y), _machine(FROM.x + 26.0, FROM.y)]
 	for n in 3:
 		row.append(_machine(FROM.x + (46.0 if loads else 36.0) + 4.0 * n, FROM.y + 8.0 + 2.6 * n))
+	var bursts := "--bursts" in OS.get_cmdline_user_args()
+	if bursts:
+		_game.combat.machine_throw.style = func() -> String: return MachineThrow.BURSTS
+		for enemy in row:
+			enemy.set_physics_process(true)
 	if _moves >= 0:
 		_bring_moves(row)
 	if "--wreck" in OS.get_cmdline_user_args():
@@ -136,7 +144,12 @@ func _run() -> void:
 				pressed = true
 				_source.press = {"fire_pressed": true}
 				print("PRESSED at picture %d" % [floori(i / EVERY)])
-		if i % int(EVERY) == 0 and i > 12 and met >= 0 and i <= met + 84:
+		var flies: MachineThrow.Ring = _game.combat.machine_throw.to_burst(0) if bursts and pressed else null
+		if flies != null and _since > press + FLIES_SEEN_S and row.any(func(enemy: Variant) -> bool: return is_instance_valid(enemy) and enemy.global_position.distance_to(flies.at()) < 9.0):
+			bursts = false
+			_source.press = {"fire_pressed": true}
+			print("BURST at picture %d" % [floori(i / EVERY)])
+		if i % int(EVERY) == 0 and i > 12 and met >= 0 and i <= met + (114 if "--bursts" in OS.get_cmdline_user_args() else 84):
 			if loads or far:
 				print("CARRIES at picture %d: %s" % [floori(i / EVERY), range(3).filter(func(n: int) -> bool: return _game.combat.machine_throw.carried(n) != null).size()])
 			# --count only tells how many it carries, and draws nothing.
@@ -150,4 +163,5 @@ func _run() -> void:
 			RenderingServer.render_loop_enabled = false
 		if met >= 0 and i > met + 130:
 			break
+	MusicBeat.heard = Callable()
 	quit()
