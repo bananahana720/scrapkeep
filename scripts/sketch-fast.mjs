@@ -1327,8 +1327,7 @@ export function slowNewTests(results, isNew, sourceOfTest, options) {
     .map(({ test, ms }) => `${test} took ${Math.round(ms / 1000)} s`);
 }
 
-// The pull request that brought the test had to answer for it, on a machine of another speed. Red again in the batch,
-// it costs everybody in the batch a whole new run.
+// quirk: GitHub's machines differ in speed; red over this in a batch costs everybody in it a whole new run.
 export function slowTestsVerdict(slow, { joined, ciGodotOnly }) {
   if (slow.length === 0) return { ok: true };
   const limitS = Math.round(newTestLimitMs({ ciGodotOnly }) / 1000);
