@@ -80,6 +80,10 @@ const functions = {
       .toLowerCase()
       .startsWith(start.toLowerCase()),
   toJSON: JSON.stringify,
+  success: () => true,
+  failure: () => false,
+  cancelled: () => false,
+  always: () => true,
   format: (text, ...values) => text.replace(/\{(\d)\}/g, (_, at) => values[at] ?? ""),
 };
 
@@ -150,7 +154,10 @@ function ifProblems(text) {
   for (const [where, situation] of Object.entries(SITUATIONS)) {
     for (const [what, result] of Object.entries(CHANGES)) {
       const outputs = asOutputs(result, situation);
-      const context = { ...situation, needs: { changes: { result: "success", outputs } } };
+      const context = {
+        ...situation,
+        needs: { changes: { result: "success", outputs }, lint: { result: "success" } },
+      };
       for (const name of JOBS) {
         const runs = Boolean(evaluate(jobKey(jobs[name], "if") ?? "true", context));
         const wanted = jobWanted(name, runOf(situation), outputs);
@@ -223,6 +230,38 @@ test("the if: of every job says the same as the gate, and a wrong one is caught"
     assert.ok(problems.length > 0, `${to} is caught`);
     for (const line of problems) assert.ok(line.startsWith(`${name}, `), line);
   }
+});
+
+test("the affected Godot tests wait for a green lint on a pull request, and the gate stays red without them", () => {
+  const condition = (where, lint, changes = "success") =>
+    Boolean(
+      evaluate(jobKey(readJobs(workflow)["godot-affected"], "if"), {
+        ...SITUATIONS[where],
+        needs: {
+          changes: { result: changes, outputs: asOutputs(CHANGES.everything) },
+          lint: { result: lint },
+        },
+      }),
+    );
+  assert.ok(
+    needsOf(readJobs(workflow)["godot-affected"]).includes(JOB_RULES["godot-affected"].after),
+  );
+  for (const lint of ["failure", "cancelled", "skipped"]) {
+    assert.equal(condition("pull request into the trunk", lint), false);
+    assert.equal(condition("push to the trunk", lint), true);
+    const { problems, notes } = judge(gateNeeds({ lint, "godot-affected": "skipped" }));
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /^lint /);
+    assert.deepEqual(notes, ["godot-affected did not start: lint has to be green first"]);
+  }
+  assert.equal(condition("pull request into the trunk", "success"), true);
+  for (const where of ["pull request into the trunk", "push to the trunk"])
+    assert.equal(condition(where, "success", "failure"), false, where);
+  const push = judge(
+    gateNeeds({ lint: "failure", "godot-affected": "skipped" }),
+    "push to the trunk",
+  );
+  assert.match(push.problems.join("\n"), /godot-affected was skipped, but this push needed it/);
 });
 
 test("a draft runs the quick checks only, says so in the gate's name, and marking it ready runs the rest", () => {
@@ -459,4 +498,66 @@ test("the gate step sets the env the script reads and checks out what it imports
   }
   const [, listed] = gateBlock.match(/sparse-checkout: \|\n((?: {12}.*\n)+)/);
   assert.deepEqual(listed.trim().split(/\s+/).sort(), [...files].sort());
+});
+
+// quirk: runs the step's own script with a node that only ends with the given code.
+function exitOfStep(step, code) {
+  const folder = mkdtempSync(path.join(tmpdir(), "gate-owed-"));
+  try {
+    writeFileSync(path.join(folder, "node"), `#!/bin/sh\nexit ${code}\n`, { mode: 0o755 });
+    const script = step.slice(step.indexOf("run: |\n") + 7);
+    return spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
+      env: {
+        ...process.env,
+        PATH: `${folder}:${process.env.PATH}`,
+        RUNNER_TEMP: folder,
+        GITHUB_STEP_SUMMARY: path.join(folder, "summary"),
+        PR_BASE_SHA: "HEAD^1",
+      },
+    }).status;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+function owedProblems(text) {
+  const steps = readJobs(text)["godot-affected"].split(/^ {6}- /m);
+  const at = steps.findIndex((step) => / --owe "/.test(step));
+  if (at < 0) return ["no step writes the list of owed full runs"];
+  const file = / --owe ("[^"]+")/.exec(steps[at])[1];
+  const later = steps.slice(at + 1).find((step) => step.includes(`--full ${file} `));
+  if (!later) return ["no later step plays the list of owed full runs"];
+  const problems = [];
+  if (/^ {8}continue-on-error:/m.test(later)) problems.push("the full runs may fail unseen");
+  const ifOf = (step) => /^ {8}if: (.*)$/m.exec(step)?.[1] ?? "true";
+  for (const [where, situation] of Object.entries(SITUATIONS)) {
+    if (situation.github.event_name !== "pull_request") continue;
+    const context = { ...situation, needs: {} };
+    if (evaluate(ifOf(steps[at]), context) && !evaluate(ifOf(later), context))
+      problems.push(`the full runs are skipped on a ${where}`);
+  }
+  if ([1, 124].some((code) => exitOfStep(later, code) !== code))
+    problems.push("the full runs' exit code is lost");
+  return problems;
+}
+
+test("the tests a pull request owes a full run are played by a later step that can turn it red", () => {
+  assert.deepEqual(owedProblems(workflow), []);
+  const name = "      - name: Play stopped tests to their end\n";
+  const from = workflow.indexOf(name);
+  const step = workflow.slice(from, workflow.indexOf("      - name: Prove the", from));
+  const unplayed = ["no later step plays the list of owed full runs"];
+  assert.deepEqual(owedProblems(planted(step, "")), unplayed);
+  assert.deepEqual(
+    owedProblems(planted('--full "$RUNNER_TEMP/owed-', '--full "$RUNNER_TEMP/other-')),
+    unplayed,
+  );
+  assert.deepEqual(owedProblems(planted(name, `${name}        continue-on-error: true\n`)), [
+    "the full runs may fail unseen",
+  ]);
+  const skipped = step.replace(/if: .*/, "if: github.event_name == 'push'");
+  assert.ok(owedProblems(planted(step, skipped)).length > 0);
+  assert.deepEqual(owedProblems(planted('exit "$code"', "exit 0")), [
+    "the full runs' exit code is lost",
+  ]);
 });

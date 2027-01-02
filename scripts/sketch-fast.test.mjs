@@ -20,7 +20,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { shuffleFiles } from "./ci/node-tests.mjs";
-import { readTests } from "./ci/change-fit.mjs";
+import { guardsOf, readTests } from "./ci/change-fit.mjs";
 import { judgePlantRun } from "./plant-lines.mjs";
 import {
   CAT_FILE_MAX_BUFFER,
@@ -57,6 +57,9 @@ import {
   LEDGER_FLAKE_RUNS,
   classifyFailure,
   confirmFailure,
+  guardedButUnplayed,
+  readOwed,
+  shareFiles,
   keepRedResult,
   ledgerFlakes,
   seedBaseImport,
@@ -632,6 +635,8 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shard: null,
     pre: [],
     tests: [],
+    owe: null,
+    full: null,
   });
   assert.deepEqual(parseArgs(["--shuffle", "--seed", "42"]).shuffle, true);
   assert.deepEqual(parseArgs(["--shuffle", "--seed", "42"]).seed, 42);
@@ -656,6 +661,8 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shard: { index: 2, total: 2 },
     pre: [],
     tests: [],
+    owe: null,
+    full: null,
   });
   assert.throws(() => parseArgs(["--shard"]), /--shard requires/);
   assert.throws(() => parseArgs(["--shard", "abc"]), /INDEX\/TOTAL/);
@@ -677,6 +684,8 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shard: null,
     pre: [],
     tests: ["a_test", "b_*"],
+    owe: null,
+    full: null,
   });
   assert.equal(parseArgs(["--test", "a_test", "--base-check"]).baseCheck, true);
   assert.equal(parseArgs(["--base-check", "--test", "a_test"]).baseCheck, true);
@@ -1519,6 +1528,118 @@ process.exit(bad ? 1 : 0);
     const dead = lane("--plant-a", "--plant-nothing");
     assert.equal(dead.status, 1, dead.stdout + dead.stderr);
     assert.match(dead.stdout, /uncaught plant reported: tests\/planted_test\.gd --plant-nothing/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a planted run ends once every check it names is red, and only where that settles the verdict", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fast-plants-early-"));
+  try {
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests/support"), { recursive: true });
+    const shared = `const T := preload("res://tests/support/t.gd")\nfunc end():\n\tquit(_t.verdict())\n`;
+    const sources = {
+      settled: shared,
+      half: shared,
+      broken: shared,
+      own_ending: shared.replace("_t.verdict()", "1 if failed else 0"),
+      plants_errors: shared,
+      starts_program: `${shared}const Child := preload("res://tests/support/child.gd")\n`,
+    };
+    for (const [name, source] of Object.entries(sources)) {
+      const smoke = name === "plants_errors" ? "# smoke: script-errors=1\n" : "";
+      const named = name === "half" ? "[the wall holds], [the roof holds]" : "[the wall holds]";
+      writeFileSync(
+        path.join(sketch, `tests/${name}_test.gd`),
+        `${smoke}extends SceneTree\n# PLANT --plant-a -> ${named}\n${source}`,
+      );
+    }
+    writeFileSync(
+      path.join(sketch, "tests/support/child.gd"),
+      "func start():\n\tOS.create_process(engine, [])\n",
+    );
+    const fake = path.join(dir, "godot.mjs");
+    // quirk: a planted run that plays to its end leaves a file; one that was cut short leaves none.
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+import { mkdirSync, writeFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+const args = process.argv;
+if (args.includes("--import")) {
+  mkdirSync(args[args.indexOf("--path") + 1] + "/.godot", { recursive: true });
+  process.exit(0);
+}
+const name = /(\\w+)_test\\.gd/.exec(args[args.indexOf("--script") + 1])[1];
+const bad = args.includes("--plant-a");
+const scriptError = () => console.error("SCRIPT ERROR: planted");
+console.log("[the wall holds] -> " + (bad ? "FAIL" : "PASS"));
+if (bad) {
+  if (name === "broken") {
+    await sleep(100); // quirk: waits: the error has to come after the red, inside the lane's short wait
+    scriptError();
+  }
+  await sleep(name === "settled" ? 10_000 : 1500); // quirk: waits: this is the rest of the game that the lane may cut
+  writeFileSync(${JSON.stringify(dir)} + "/" + name + ".ended", "");
+}
+if (name === "plants_errors") scriptError();
+console.log("[the roof holds] -> PASS");
+console.log(name + "_test: " + (bad ? "FAIL" : "PASS") + " (2 checks)");
+process.exit(bad ? 1 : 0);
+`,
+      { mode: 0o755 },
+    );
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
+    git("init", "-q");
+    symlinkSync(new URL(".", import.meta.url), path.join(dir, "scripts"), "dir");
+    git("add", "sketches");
+    git("commit", "-qm", "test", "--no-gpg-sign");
+    const lane = spawnSync(
+      process.execPath,
+      [
+        "--preserve-symlinks",
+        "--preserve-symlinks-main",
+        "scripts/sketch-fast.mjs",
+        ...Object.keys(sources).flatMap((name) => ["--test", `tests/${name}_test.gd`]),
+        "--width",
+        "6",
+      ],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        timeout: 30_000,
+        env: {
+          ...process.env,
+          GODOT_BIN: fake,
+          SCRAPKEEP_LOCK_DIR: dir,
+          SCRAPKEEP_QUIET_DIR: dir,
+          TMPDIR: dir,
+        },
+      },
+    );
+    const verdicts = Object.fromEntries(
+      Object.keys(sources).map((name) => [
+        name,
+        [
+          new RegExp(`(PASS|FAIL) plant tests/${name}_test\\.gd`).exec(lane.stdout)?.[1],
+          existsSync(path.join(dir, `${name}.ended`)) ? "whole" : "cut",
+        ].join(" "),
+      ]),
+    );
+    assert.deepEqual(
+      verdicts,
+      {
+        settled: "PASS cut",
+        half: "FAIL whole",
+        broken: "FAIL cut",
+        own_ending: "PASS whole",
+        plants_errors: "PASS whole",
+        starts_program: "PASS whole",
+      },
+      lane.stdout + lane.stderr,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -3721,4 +3842,104 @@ test("a test the change deletes is not read, and the ones that stand are", () =>
   const changed = ["tests/gone_test.gd", "tests/here_test.gd", "src/rig.gd"];
   const exists = (rel) => rel !== "tests/gone_test.gd";
   assert.deepEqual(standingTests(changed, exists), ["tests/here_test.gd"]);
+});
+
+test("a test too long for a pull request is owed when it guards a changed function and was not played", () => {
+  const guards = (rel, name) => `# guards: ${rel} ${name}\n`;
+  const known = readTests([
+    ["tests/owed_test.gd", guards("src/a.gd", "hit")],
+    ["tests/played_test.gd", guards("src/a.gd", "hit")],
+    ["tests/short_test.gd", guards("src/a.gd", "hit")],
+    ["tests/other_function_test.gd", guards("src/a.gd", "miss")],
+    ["tests/other_file_test.gd", guards("src/b.gd", "hit")],
+    ["tests/unguarded_test.gd", ""],
+  ]);
+  const owed = guardedButUnplayed({
+    known,
+    parts: [{ rel: "src/a.gd", name: "hit" }],
+    played: new Set(["tests/played_test.gd"]),
+    isOwed: (name) => name !== "tests/short_test.gd",
+  });
+  assert.deepEqual(owed, ["tests/owed_test.gd"]);
+});
+
+test("a list of owed full runs is read only for its own commit and only when it names tests", () => {
+  const list = (head, tests) => JSON.stringify({ head, tests });
+  assert.deepEqual(readOwed(list("abc", ["tests/a_test.gd"]), "abc"), ["tests/a_test.gd"]);
+  assert.throws(() => readOwed(list("old", ["tests/a_test.gd"]), "abc"), /is for old/);
+  assert.throws(() => readOwed(list("abc"), "abc"), /names no tests/);
+  assert.throws(() => readOwed(list("abc", ["src/a.gd"]), "abc"), /names no tests/);
+});
+
+test("in a full run one stop is final; otherwise a stopped test is run again", async () => {
+  const runs = async (stoppedIsFinal) => {
+    let again = 0;
+    const first = { timedOut: true, scriptErrors: 0 };
+    const { kind } = await confirmFailure({
+      first,
+      stoppedIsFinal,
+      rerunHead: async () => (again++, first),
+      runOnBase: async () => null,
+    });
+    return [kind, again];
+  };
+  assert.deepEqual(await runs(true), ["no-verdict", 0]);
+  assert.deepEqual(await runs(false), ["no-verdict", 1]);
+});
+
+test("a test told over several files is found with all of them, and its unplayed files are owed", () => {
+  const head = ["tests/long_test.gd", "extends SceneTree\n"];
+  const more = ["tests/long_more_test.gd", 'extends "res://tests/long_test.gd"\n'];
+  const lone = ["tests/lone_test.gd", "extends SceneTree\n"];
+  assert.deepEqual([...shareFiles([head, more, lone])].sort(), [more[0], head[0]]);
+
+  const dir = path.join(import.meta.dirname, "..", "sketches", "core-loop");
+  const names = readdirSync(path.join(dir, "tests")).filter((name) => name.endsWith("_test.gd"));
+  const texts = names.map((name) => [
+    `tests/${name}`,
+    readFileSync(path.join(dir, "tests", name), "utf8"),
+  ]);
+  const shares = shareFiles(texts);
+  // quirk: off_shift_parts_test has a like name but is a test of its own.
+  const family = texts
+    .map(([name]) => name)
+    .filter((name) => /\/(boss_win_fall|enemy_ground|off_shift)(?!_parts)\w*_test\.gd$/.test(name));
+  assert.deepEqual(
+    family.filter((name) => !shares.has(name)),
+    [],
+  );
+  assert.ok(!shares.has("tests/off_shift_parts_test.gd"));
+
+  const guard = "# guards: src/a.gd hit\n";
+  const known = readTests([head, more, lone].map(([name, text]) => [name, text + guard]));
+  const owed = guardedButUnplayed({
+    known,
+    parts: [{ rel: "src/a.gd", name: "hit" }],
+    played: new Set([head[0]]),
+    isOwed: (name) => shareFiles([head, more, lone]).has(name),
+  });
+  assert.deepEqual(owed, [more[0]]);
+});
+
+test("every file a SHARES table names guards all that its head file guards", () => {
+  const dir = path.join(import.meta.dirname, "..", "sketches", "core-loop", "tests");
+  const guarded = (name) =>
+    guardsOf(readFileSync(path.join(dir, `${name}.gd`), "utf8")).map((g) => `${g.rel} ${g.name}`);
+  // quirk: these two families give each file guards of its own, by what its part looks at.
+  const apart = new Set(["camp_tumble_test.gd", "smash_groups_test.gd"]);
+  let tables = 0;
+  const missing = [];
+  for (const file of readdirSync(dir).filter((name) => name.endsWith("_test.gd"))) {
+    const text = readFileSync(path.join(dir, file), "utf8");
+    const table = /^const SHARES := \{([^}]*)\}/m.exec(text)?.[1];
+    if (!table || apart.has(file)) continue;
+    tables += 1;
+    const wanted = guarded(file.slice(0, -3));
+    for (const [, name] of table.matchAll(/"(\w+_test)"\s*:/g)) {
+      const has = new Set(guarded(name));
+      missing.push(...wanted.filter((one) => !has.has(one)).map((one) => `${name}.gd: ${one}`));
+    }
+  }
+  assert.ok(tables > 0, "no SHARES table found");
+  assert.deepEqual(missing, []);
 });
