@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { REPO_ROOT, isMain, parseCliArgs } from "../lib/cli.mjs";
-import { gitExec, gitLines, gitOptional, rangeCommits } from "../lib/git.mjs";
+import { gitExec, gitLines, gitOptional, gitRun, rangeCommits } from "../lib/git.mjs";
 import { blobs } from "../asked-names.mjs";
 
 const LINES = 80;
@@ -147,6 +147,7 @@ function grownBy(key, limit, before, now) {
     return sizes
       .map((size, at) => ({
         file: size.file,
+        files: sizes.map(({ file }) => file),
         name,
         key,
         now: size[key],
@@ -162,62 +163,62 @@ export const grown = (before, now) => [
   ...grownBy("paths", PATHS, before, now),
 ];
 
-// quirk: the place where two sides parted can lie before the few commits that GitHub checks out, so the rest is fetched.
-function forkOf(join, sides, cwd) {
-  const fork = () => gitOptional(["merge-base", "--octopus", ...sides], { cwd });
-  if (fork() || gitExec(["rev-parse", "--is-shallow-repository"], { cwd }) !== "true")
-    return fork();
-  gitExec(["fetch", "--no-tags", "--filter=blob:none", "--unshallow", "origin", join], { cwd });
-  return fork();
+// quirk: what git makes of a join by itself is nobody's work. Where it cannot, or there are more than two sides, the
+// quirk: larger side counts. So two fair sides that meet in the same lines are stopped, and the cure is a second function.
+function joinedByGit(join, sides, cwd) {
+  const args = ["merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", ...sides];
+  const ask = () => gitRun(args, { cwd });
+  let ran = ask();
+  // quirk: the place where two sides parted can lie before the few commits that GitHub checks out.
+  const isCut = () => gitExec(["rev-parse", "--is-shallow-repository"], { cwd }) === "true";
+  if (sides.length === 2 && ran.status > 1 && isCut()) {
+    gitExec(["fetch", "--no-tags", "--filter=blob:none", "--unshallow", "origin", join], { cwd });
+    ran = ask();
+  }
+  if (sides.length > 2 || ran.status > 1) return () => null;
+  const [tree, ...conflicts] = String(ran.stdout).split("\0");
+  return (file) => (conflicts.includes(file) ? null : `${tree}:${file}`);
 }
 
-// quirk: of a join, git names only the files that differ from every side: where both sides or the join itself wrote.
+// quirk: GitHub checks out two commits only, so the history is fetched, but just for a change that has something to answer for.
 function newSteps(files, range, { since, cwd }) {
-  const shown = ["log", "-c", "--no-renames", "--raw", "--no-abbrev", "--format=%ct %H %P"];
-  const steps = [];
+  const shown = ["log", "-m", "--full-history", "--no-renames", "--raw", "--no-abbrev"];
+  const steps = new Map();
   let commit = [];
-  for (const line of gitLines([...shown, range, "--", ...files], { cwd })) {
-    if (/^\d/.test(line)) commit = line.split(" ");
-    else if (Number(commit[0]) * 1000 >= Date.parse(since)) {
-      const [row, file] = line.split("\t");
-      const ids = row.split(" ").filter((word) => /^[0-9a-f]{40,}$/.test(word));
-      const [, join, ...sides] = commit;
-      const fork = sides.length > 1 ? forkOf(join, sides, cwd) : null;
-      steps.push({ file, was: ids.slice(0, -1), now: ids.at(-1), fork: fork && `${fork}:${file}` });
+  let byGit = null;
+  for (const line of gitLines([...shown, "--format=%ct %H %P", range, "--", ...files], { cwd })) {
+    if (/^\d/.test(line)) {
+      if (line.split(" ")[1] !== commit[1]) byGit = null;
+      commit = line.split(" ");
+    } else if (Number(commit[0]) * 1000 >= Date.parse(since)) {
+      const [, id, ...parents] = commit;
+      const file = line.split("\t")[1];
+      if (parents.length > 1) byGit ??= joinedByGit(id, parents, cwd);
+      const joined = byGit?.(file);
+      const was = joined ? [joined] : parents.map((parent) => `${parent}:${file}`);
+      steps.set(`${id}:${file}`, { file, was, now: `${id}:${file}` });
     }
   }
-  return steps;
-}
-
-// quirk: a join sums what its sides added and nobody wrote that, so only what is larger than the sum is its own work.
-function allowed({ was, fork }, size) {
-  const sides = was.map(size);
-  const old = fork ? size(fork) : 0;
-  if (!old) return Math.max(0, ...sides);
-  return sides.reduce((sum, side) => sum + Math.max(0, side - old), old);
+  return [...steps.values()];
 }
 
 // quirk: each new commit answers for its own growth over the limit. So a join of sides that are each fine passes.
+// quirk: a function is looked for in every file that holds its name, because a copy and its origin look alike.
 function grewInNewCommit(found, range, options) {
-  const files = [...new Set(found.map(({ file }) => file))];
+  const files = [...new Set(found.flatMap((row) => row.files))];
   const steps = newSteps(files, range, options);
-  const nameOf = new Map(
-    steps.flatMap(({ file, was, now, fork }) => [...was, now, fork].map((id) => [id, file])),
-  );
-  const ids = [...nameOf.keys()].filter((id) => id && !/^0+$/.test(id));
-  const texts = [...blobs(options.cwd, ids)];
+  const specs = [...new Set(steps.flatMap(({ was, now }) => [...was, now]))];
+  const texts = [...blobs(options.cwd, specs)];
   const sizes = Map.groupBy(
-    measure(new Map(texts.map(([id, text]) => [`${id}/${nameOf.get(id)}`, text]))),
-    ({ file, name }) => `${file} ${name}`,
+    measure(new Map(texts.map(([spec, text]) => [spec.replace(":", "/"), text]))),
+    ({ file, name }) => `${file.replace("/", ":")} ${name}`,
   );
   return found.filter((row) => {
-    const size = (id) =>
-      Math.max(
-        0,
-        ...(sizes.get(`${id}/${row.file} ${row.name}`) ?? []).map((one) => one[row.key] ?? 0),
-      );
+    const size = (spec) =>
+      Math.max(0, ...(sizes.get(`${spec} ${row.name}`) ?? []).map((one) => one[row.key] ?? 0));
     return steps.some(
-      (step) => step.file === row.file && size(step.now) > Math.max(allowed(step, size), row.limit),
+      ({ file, was, now }) =>
+        row.files.includes(file) && size(now) > Math.max(row.limit, ...was.map(size)),
     );
   });
 }

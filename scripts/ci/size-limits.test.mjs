@@ -182,3 +182,29 @@ test("a side that went over the limit answers for it, also when the trunk holds 
     git(NEW, "merge", "-q", "--no-edit", trunk);
     assert.equal(over(trunk, cwd), 1);
   }));
+
+test("a copy, and a join that undoes or adds to what its sides did, are new work", () => {
+  const long = (count) => gd("a", "\tx += 1\n".repeat(count));
+  const COPY = GAME.replace("a.gd", "b.gd");
+  inHistory(({ cwd, commit }) => {
+    const start = commit(NEW, long(99));
+    mkdirSync(path.dirname(path.join(cwd, COPY)), { recursive: true });
+    writeFileSync(path.join(cwd, COPY), long(99));
+    commit(NEW, long(99).replace("x += 1", "x += 2"));
+    assert.equal(over(start, cwd), 1, "copied into a second file");
+  });
+  const joinOf = (fork, one, two, join, ...how) =>
+    inHistory(({ cwd, git, commit }) => {
+      const start = commit(NEW, fork);
+      const trunk = commit(NEW, one);
+      git(NEW, "checkout", "-q", "--detach", start);
+      commit(NEW, two);
+      git(NEW, "merge", "-q", "--no-commit", ...how, trunk);
+      commit(NEW, join);
+      assert.equal(over(trunk, cwd), 1, `${how} ${join.length}`);
+    });
+  joinOf(sized(GAME, 20, 20), sized(GAME, 0, 20), sized(GAME, 20, 0), sized(GAME, 20, 20));
+  joinOf(sized(GAME, 5, 5), sized(GAME, 15, 5), `${sized(GAME, 15, 5)}\n`, sized(GAME, 25, 5));
+  const kept = `${sized(GAME, 20, 10)}\n`;
+  joinOf(sized(GAME, 20, 10), sized(GAME, 0, 10), kept, kept, "-s", "ours");
+});
