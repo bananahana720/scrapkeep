@@ -43,6 +43,7 @@ const DOOR_S := 0.1
 const KEEP_CLEAR_GROUP := "speech_keep_clear"
 const KEEP_CLEAR_GAP := 8.0
 const SEAT_SPEED := 900.0
+const YIELD_S := 1.0 / 30.0
 const PLATE_AT := Vector2(6.0, 4.0)
 const EDGE_PAD_X := 12.0
 const PLATE_LEAD := CallerTile.SIDE - 8.0
@@ -87,6 +88,7 @@ var _gesture_clock := 0.0
 var _body := Vector2.ZERO
 var _seat_base := 0.0
 var _seated_y := -1.0
+var _yield_speed := SEAT_SPEED
 var _spin := 0.0
 var _pop := 1.0
 var _tween: Tween
@@ -1295,6 +1297,9 @@ func _process(delta: float) -> void:
 		_flush_intro()
 	if not _holds_card():
 		_drop_line()
+		# It fades, and the words of a choice may come up meanwhile.
+		if visible:
+			_seat(delta)
 		return
 	if not visible:
 		return
@@ -1352,7 +1357,13 @@ func _seat(delta: float) -> void:
 	var rects := _kept_clear()
 	var limit := ScreenRegions.rect("prompts", get_viewport().get_visible_rect().size).position.y
 	var want := seat_y(_seat_base, Rect2(position.x, _seat_base, size.x, size.y), rects, limit)
-	position.y = move_toward(position.y, want, SEAT_SPEED * delta)
+	# A choice's words that come up over it have the place within a blink, however far it has to go.
+	var covers := Rect2(position, size)
+	if rects.any(func(kept: Rect2) -> bool: return kept.intersects(covers)):
+		_yield_speed = maxf(_yield_speed, absf(want - position.y) / YIELD_S)
+	else:
+		_yield_speed = SEAT_SPEED
+	position.y = move_toward(position.y, want, _yield_speed * delta)
 	_seated_y = position.y
 	if _stands():
 		return
@@ -1360,6 +1371,9 @@ func _seat(delta: float) -> void:
 	var seat := Rect2(position.x, want, size.x, size.y)
 	if not (_call_up() and _is_urgent_call(_on_air)) and rects.any(func(kept: Rect2): return kept.intersects(seat)):
 		_drop_line()
+		# No fade over those words.
+		if visible:
+			_clear_line()
 
 
 func _kept_clear() -> Array[Rect2]:
