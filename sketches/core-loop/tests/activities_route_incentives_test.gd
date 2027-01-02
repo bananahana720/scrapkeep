@@ -101,9 +101,11 @@ func _late_prize(acts: Fixture, run: RunState, ball: Player, paid: Array) -> voi
 	var site := acts.spawn("ambush_altar")
 	var at := Vector3(100, 10, 100)
 	acts.complete(site, at)
-	var first: String = site.pickup_part
-	while not Parts.stacked_out(first, run.parts) and run.parts.size() < 99:
-		run.parts.append(first)
+	# A part that holds only one copy, whatever this run's luck laid there.
+	var first := "spare_frame"
+	site.pickup_part = first
+	site.pickup_parts = [first]
+	run.parts.append(first)
 	paid.clear()
 	var wallet: int = run.cogs
 	ball.reset_to(at)
@@ -111,6 +113,7 @@ func _late_prize(acts: Fixture, run: RunState, ball: Player, paid: Array) -> voi
 	var got: Array = paid[0] if not paid.is_empty() else ["", ""]
 	var kept: bool = Parts.stacked_out(first, run.parts) and got[0] != first and Parts.rarity_of(str(got[0])) == Parts.rarity_of(first)
 	var _gave := t.check("a prize that became one too many gives way to another of its rarity", kept, "%s, paid %s" % [first, paid])
-	var due: int = (site.rule["pay"] as Dictionary)["cogs"]
+	var pay: Dictionary = site.rule["pay"]
+	var due: int = pay["cogs"]
 	var _paid := t.eq("and pays no cogs for a part too many", run.cogs - wallet, due)
 	acts.clear()
