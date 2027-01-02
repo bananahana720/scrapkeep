@@ -231,6 +231,9 @@ function lintGuardProblems(text) {
     ) {
       problems.push("lint missing PR gone-names --pr check");
     }
+    if (!prBlock.includes('node scripts/ci/size-limits.mjs --base "$PR_BASE_SHA"')) {
+      problems.push("lint missing PR size-limits check");
+    }
   }
   if (lintJob.includes("deep-sweep.mjs")) {
     problems.push("lint must not wire advisory deep-sweep.mjs");
@@ -306,6 +309,11 @@ test("Tier 1 CI guards in lint, model-check and godot-ready hold and catch plant
   assert.ok(
     lintGuardProblems(workflow.replace(" --pr\n", "\n")).includes(
       "lint missing PR gone-names --pr check",
+    ),
+  );
+  assert.ok(
+    lintGuardProblems(workflow.replace("node scripts/ci/size-limits.mjs", "true")).includes(
+      "lint missing PR size-limits check",
     ),
   );
   assert.ok(

@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { check, grown, isMeasured, measure, measureGd } from "./size-limits.mjs";
+
+const lines = (count) => "\tx += 1\n".repeat(count);
+const branches = (count) => "\tif x:\n\t\tx += 1\n".repeat(count);
+const gd = (name, body) => `func ${name}(x: int) -> void:\n${body}`;
+const GAME = "sketches/core-loop/src/a.gd";
+const SCRIPT = "scripts/a.mjs";
+
+test("a GDScript function counts its code lines and its decision paths, each arm of a match too", () => {
+  const text = `var y := 1
+
+static func one(x: int) -> int:
+	# if this were code
+	var said := "if and or"  # or while
+
+	match x:
+		1, 2:
+			return 1
+		3 when x > y and y > 0:
+			return 2
+		_:
+			return 3
+	return 4
+
+
+class Inner:
+	func two(x: int) -> void:
+		if x > 1 or x < 0:
+			pass
+		elif x == 1:
+			pass
+`;
+  assert.deepEqual(measureGd(text), [
+    { name: "one", lines: 10, paths: 4 },
+    { name: "two", lines: 5, paths: 4 },
+  ]);
+});
+
+test("text in quotes over several lines adds no branch and hides none after it", () => {
+  const text = 'func a(x: int) -> void:\n\tvar s := """\nif x and y:\n"""\n\tif x:\n\t\tpass\n';
+  assert.equal(measureGd(text)[0].paths, 2);
+});
+
+test("a signature over several lines does not end the function", () => {
+  const text = `func a(\n\tx: int,\n) -> void:\n${branches(3)}func b() -> void:\n\tpass\n`;
+  assert.deepEqual(measureGd(text), [
+    { name: "a", lines: 9, paths: 4 },
+    { name: "b", lines: 2, paths: 1 },
+  ]);
+});
+
+test("a new function over a limit is named, one at the limit is not", () => {
+  const at = measure(new Map([[GAME, gd("fits", lines(79)) + gd("forks", branches(14))]]));
+  assert.deepEqual(grown([], at), []);
+  const over = measure(new Map([[GAME, gd("long", lines(80)) + gd("forks", branches(15))]]));
+  assert.deepEqual(
+    grown([], over).map(({ name, key, now }) => `${name} ${key} ${now}`),
+    ["long lines 81", "forks paths 16"],
+  );
+});
+
+test("an old large function may stay, shrink or move, but not grow or come twice", () => {
+  const big = (count) => measure(new Map([[GAME, gd("big", lines(count))]]));
+  const moved = big(100).map((size) => ({ ...size, file: "sketches/core-loop/src/b.gd" }));
+  assert.deepEqual(grown(big(100), big(100)), []);
+  assert.deepEqual(grown(big(100), big(90)), []);
+  assert.deepEqual(grown(big(100), moved), []);
+  assert.equal(grown(big(100), big(101))[0].was, 101);
+  assert.equal(grown(big(100), [...big(100), ...moved]).length, 1);
+});
+
+test("a script is measured the same way, and an arrow function goes by the name it is given", () => {
+  const body = "  if (x) x += 1;\n".repeat(15);
+  const text = `export function plain(x) {\n${body}}\nconst arrow = (x) => {\n${body}};\n`;
+  assert.deepEqual(
+    grown([], measure(new Map([[SCRIPT, text]]))).map(({ name, now }) => `${name} ${now}`),
+    ["plain 16", "arrow 16"],
+  );
+  assert.throws(() => measure(new Map([[SCRIPT, "function ("]])), /could not read/);
+});
+
+test("tests, fixtures and the bought-in plugins are not measured", () => {
+  for (const file of [GAME, SCRIPT, "sketches/core-loop/tools/film.gd"])
+    assert.ok(isMeasured(file));
+  for (const file of [
+    "scripts/a.test.mjs",
+    "scripts/gate/fixtures/a.mjs",
+    "sketches/core-loop/tests/a_test.gd",
+    "sketches/core-loop/addons/p/a.gd",
+  ])
+    assert.ok(!isMeasured(file), file);
+});
+
+test("old work goes in as it is, also when a new commit touches its file", () => {
+  const cwd = mkdtempSync(path.join(os.tmpdir(), "size-limits-test-"));
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
+  const git = (when, ...args) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+      cwd,
+      encoding: "utf8",
+      env: { ...env, GIT_COMMITTER_DATE: when, GIT_AUTHOR_DATE: when },
+    }).trim();
+  const commit = (when, body) => {
+    mkdirSync(path.dirname(path.join(cwd, GAME)), { recursive: true });
+    writeFileSync(path.join(cwd, GAME), body);
+    git(when, "add", "-A");
+    git(when, "commit", "-qm", "x");
+    return git(when, "rev-parse", "HEAD");
+  };
+  try {
+    git("2026-01-01T00:00:00Z", "init", "-q");
+    const base = commit("2026-01-01T00:00:00Z", gd("a", lines(3)));
+    commit("2026-01-02T00:00:00Z", gd("a", lines(90)));
+    assert.equal(check(base, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
+    commit("2026-01-04T00:00:00Z", gd("a", lines(90)) + gd("b", lines(2)));
+    assert.equal(check(base, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
+    commit("2026-01-05T00:00:00Z", gd("a", lines(91)));
+    assert.equal(check(base, { cwd, since: "2026-01-03T00:00:00Z" })[0].now, 92);
+    const late = "2026-01-06T00:00:00Z";
+    const old = "2026-01-02T00:00:00Z";
+    const spaced = (first, last) =>
+      gd("a", `${lines(first)}\tx -= 1\n${lines(90)}\ty -= 1\n${lines(last)}`);
+    git(late, "checkout", "-q", "--detach", base);
+    const start = commit(old, spaced(1, 1));
+    const one = commit(old, spaced(6, 1));
+    git(late, "checkout", "-q", "--detach", start);
+    commit(old, spaced(1, 8));
+    git(late, "merge", "-q", "--no-edit", one);
+    assert.equal(check(start, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
+    assert.ok(check(start, { cwd, since: "2026-01-01T00:00:00Z" }).length > 0);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
