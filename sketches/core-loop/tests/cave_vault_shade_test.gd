@@ -5,6 +5,7 @@ extends SceneTree
 # shadow away that somebody sees. Under the holes the answer is no, and it is yes often enough to be of use.
 # Planted: rock that throws no shadow, a roof that says yes to everything, and one that looks for the sun overhead.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -138,7 +139,7 @@ func _moves(vault: CaveVault, world: Node3D, shaded: AABB, sunny: AABB) -> void:
 		mesh.size = box.size
 		view.mesh = mesh
 		view.cast_shadow = case[2]
-		view.layers = case[3]
+		PictureLayers.put(view, case[3])
 		world.add_child(view)
 		view.global_position = box.get_center()
 		vault.shade([view])

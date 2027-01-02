@@ -5,15 +5,13 @@ extends SceneTree
 # RefCounted, so a handler bound to the context made a cycle that outlived every freed game and kept
 # the scenery scripts' statics (thousands of graphics-preset WeakRefs) to exit. A run restart and a
 # return to the title keep one handler a hook; a park pass begun ahead stops when its stage is freed
-# and is gone with the game; a freed game frees its context and terrain. A mesh hidden by its layers is on
-# a layer while its stage is hidden or it is thrown away, or the lamps that lit it are never told it is gone.
+# and is gone with the game; a freed game frees its context and terrain.
 # Fixture: a live game on the park table; no check here is timed.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Terrain := preload("res://src/world/terrain.gd")
-const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 
 var _t := T.new("scenery_teardown_test")
