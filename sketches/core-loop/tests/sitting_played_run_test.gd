@@ -16,7 +16,7 @@ const Profile := preload("res://src/core/profile.gd")
 # controls are the same run three more times, each with one loop off: heat by its launch flag, the called
 # shot and overtime by switching their hands off. Without the called_shot hand the bot skips aiming
 # and pressing Interact for the shot. Each must read that loop as not fired and every other loop as the
-# full run read it, so a hand that does nothing, or a count that is always on, cannot pass.
+# full run read it (but see RIDDEN), so a hand that does nothing, or a count that is always on, cannot pass.
 # Evidence limit: one seed, skipper policy, headless; a loop the bot never plays reads as not fired.
 
 const LOOPS := ["heat", "overtime", "called_shot", "marked_hull"]
@@ -28,7 +28,8 @@ const OPEN := []
 # all four loops in one run, so a change of play can turn it red: then count the loops on several seeds first.
 const SEED := 4
 # Loops that hang on how the ride goes: heat takes near misses close together (redline.gd). Another loop switched off
-# sends the ball another way, so the other controls do not say whether these fired. The full run must still fire them.
+# sends the ball another way, so the other controls do not say whether these fired. The full run must still fire them,
+# and the other controls must still show the heat on and fed.
 const RIDDEN := ["heat"]
 # One control per row: the loop it shows as not fired, and the flag that switches it off.
 const CONTROLS := [
@@ -98,7 +99,9 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 			fired_count += 1 if fired.get(loop, false) else 0
 	checked.sort()
 	t.eq("every sitting launch loop was checked exactly once", checked, expected)
-	print("redline: ", last.get("redline", {}))
+	var heat: Dictionary = last.get("redline", {})
+	print("redline: ", heat)
+	t.check("the robot spent a full shell, so a cook-off alone does not pass", int(heat.get("detonations", 0)) > 0, str(heat))
 	t.eq("every loop that has a hand fired", fired_count, LOOPS.size() - OPEN.size())
 	_check_profile(t, full)
 	print("RECEIPT %s" % JSON.stringify({"seconds": snappedf(full["seconds"], 1.0), "loops": _counts(last), "fired": fired}))
@@ -112,6 +115,9 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 		for loop in expected:
 			if loop != off and loop not in RIDDEN:
 				t.eq("the %s control preserves %s" % [off, loop], cfired.get(loop), fired.get(loop))
+		if off != "heat":
+			var fed: Dictionary = ran["last"].get("redline", {})
+			t.check("the %s control keeps the heat on and fed by near misses" % off, fed.get("mode", "") == "on" and int(fed.get("skims", 0)) > 0, str(fed))
 		print("CONTROL %s" % JSON.stringify({"off": off, "seconds": snappedf(ran["seconds"], 1.0), "fired": cfired}))
 
 
