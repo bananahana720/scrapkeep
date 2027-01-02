@@ -1002,12 +1002,17 @@ const CHECK_LABEL = /^\s*\[([^\]]+)\]/;
 const ENDED = /-> (?:PASS|FAIL)|^(?:SKIP|XFAIL|XPASS) |^(?:\s*at: |ERROR:|WARNING:|SCRIPT ERROR:)/;
 
 // quirk: what a check measured may run over several lines; its name stands on the first and "-> FAIL" on the last.
-function labelOf(lines, at) {
+function startOf(lines, at) {
   for (let i = at; i >= 0; i--) {
     if (i < at && ENDED.test(lines[i])) break;
-    const label = CHECK_LABEL.exec(lines[i]);
-    if (label) return label[1];
+    if (CHECK_LABEL.test(lines[i])) return i;
   }
+  return -1;
+}
+
+function labelOf(lines, at) {
+  const start = startOf(lines, at);
+  if (start >= 0) return CHECK_LABEL.exec(lines[start])[1];
   return lines[at].replace(/->\s*FAIL.*$/, "").trim();
 }
 
@@ -1020,6 +1025,32 @@ export function failingChecks(output) {
         .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
     ),
   ].sort();
+}
+
+const TOLD_REDS = 12;
+const TOLD_CHARS = 300;
+
+const cutMiddle = (text) =>
+  text.length <= TOLD_CHARS
+    ? text
+    : `${text.slice(0, TOLD_CHARS / 2 - 5)} ... ${text.slice(5 - TOLD_CHARS / 2)}`;
+
+// quirk: nobody can fetch a machine's own log file later, so the run's log says what each red check measured.
+export function toldReds({ output, reason }) {
+  const lines = String(output ?? "")
+    .replace(/\r/g, "")
+    .split("\n");
+  const told = new Set(
+    lines.flatMap((line, at) => {
+      if (!line.includes("-> FAIL")) return [];
+      const start = startOf(lines, at);
+      const text = lines.slice(start < 0 ? at : start, at + 1).map((part) => part.trim());
+      return [cutMiddle(text.join(" "))];
+    }),
+  );
+  if (told.size === 0) return [cutMiddle(`no check is red: ${reason}`)];
+  const rest = told.size - TOLD_REDS;
+  return [...told].slice(0, TOLD_REDS).concat(rest > 0 ? [`and ${rest} more`] : []);
 }
 
 // quirk: a test prints what its child games printed; its own verdict comes last and counts its own checks only.
@@ -3103,6 +3134,7 @@ async function runMain(registerCleanup) {
           `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
         );
       }
+      for (const line of toldReds({ output, reason: run.reason })) log(`  red in ${key}: ${line}`);
       receipt.failed_runs.push(kept);
     });
   const limitFor = (test) =>
