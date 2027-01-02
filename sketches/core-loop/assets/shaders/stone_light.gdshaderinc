@@ -13,10 +13,16 @@ varying float stone_rougher;
 
 const float STONE_PLAIN_ROUGH = 0.95;
 // How much stone shines when seen head-on: 0.16 * SPECULAR * SPECULAR. A shader with another SPECULAR than 0.3 says so.
+// One whose SPECULAR changes from place to place defines STONE_MIXED and sets stone_shine.
+#ifdef STONE_MIXED
+varying float stone_shine;
+#define STONE_SHINE stone_shine
+#else
 #ifndef STONE_SPECULAR
 #define STONE_SPECULAR 0.3
 #endif
 const float STONE_SHINE = 0.16 * STONE_SPECULAR * STONE_SPECULAR;
+#endif
 
 float stone_edge(float u) {
 	float m = 1.0 - u;

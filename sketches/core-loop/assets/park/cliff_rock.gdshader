@@ -72,7 +72,7 @@ void fragment() {
 	ALBEDO = rock.albedo;
 	AO = rock.occlusion;
 	NORMAL = lie;
-	ROUGHNESS = STONE_PLAIN_ROUGH;
+	ROUGHNESS = mix(STONE_PLAIN_ROUGH, 0.32, water_marks(v_world).x);
 	stone_face = NORMAL;
 	stone_lean = (VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz - NORMAL;
 	stone_rougher = rock.roughness - ROUGHNESS;
