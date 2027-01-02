@@ -67,7 +67,7 @@ const MONSOON_CACHES := {
 		"row": "monsoon_sinkhole_cache",
 		"runoff": true,
 		"site": "east_drift_8",
-		"at": Vector2(201.2, -130.2),
+		"at": Vector2(193.2, -130.2),
 		"face": Vector2(-1.0, 0.0),
 		"pay": {"rarities": ["rare"]},
 	},

@@ -7,6 +7,19 @@ const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const SHELF_M := 1.0
 
 
+# The place nearest to one without a road, seen from above, from which a road leads to the Warden. INF where none is this
+# near. Height does not count: a road far below a ball in the air is where it comes down.
+static func nearest(graph: ParkGraph, at: Vector2, reach: float) -> Vector2:
+	var best := Vector2.INF
+	var best_m := reach
+	for node: int in graph.disc_nodes(at, reach):
+		var away := at.distance_to(Vector2(graph.px[node], graph.pz[node]))
+		if away < best_m and is_finite(graph.d_landmark_node(node)):
+			best = Vector2(graph.px[node], graph.pz[node])
+			best_m = away
+	return best
+
+
 static func holds(graph: ParkGraph, from: Vector2, goal_at: Vector2, most: float) -> bool:
 	var source := graph.nearest(from)
 	var goal := graph.nearest(goal_at)

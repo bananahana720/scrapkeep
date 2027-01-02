@@ -3,6 +3,7 @@ extends RefCounted
 const Library := preload("res://src/world/pockets/pocket_library.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const Placement := preload("res://src/world/park/park_placement.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
 const FAMILIES := {
 	"risk": ["blood_counter", "curse_counter", "sacrifice_counter", "scrap_counter"],
@@ -209,15 +210,18 @@ static func curse_tier(rng: RandomNumberGenerator) -> int:
 			return i + 1
 	return 3
 
+# `apart`: how far a drawn room's door keeps from this one. A row that says `doorless` is a thing out in the open, with no
+# way in to keep apart from others: only its ring stays clear.
 static func doors(map) -> Array:
 	var out := []
-	for row in map.park.activity_rows:
-		out.append({"id": String(row.id), "at": Vector2(row.at[0], row.at[1])})
+	for row: Dictionary in map.park.activity_rows:
+		var apart: float = Placement.RING_M if row.has("doorless") else Placement.DOOR_DOOR_M
+		out.append({"id": String(row.id), "at": Vector2(row.at[0], row.at[1]), "apart": apart})
 	for row in map.park.contraption_rows:
 		if row.has("door"):
-			out.append({"id": String(row.id), "at": Vector2(row.door.at[0], row.door.at[1])})
+			out.append({"id": String(row.id), "at": Vector2(row.door.at[0], row.door.at[1]), "apart": Placement.DOOR_DOOR_M})
 		elif row.get("cache") is Dictionary and row.cache.has("face"):
-			out.append({"id": String(row.id), "at": Vector2(row.at[0], row.at[1])})
+			out.append({"id": String(row.id), "at": Vector2(row.at[0], row.at[1]), "apart": Placement.DOOR_DOOR_M})
 	return out
 
 static func candidates(graph, map) -> PackedInt32Array:
