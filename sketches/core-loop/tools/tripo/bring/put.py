@@ -4,6 +4,7 @@ It replaces the old model under the old file names. Prints what one place costs:
 import json
 import pathlib
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -41,15 +42,107 @@ def _registry(rows, want):
     rows.append(want)
 
 
+def _open(path):
+    raw = path.read_bytes()
+    length = struct.unpack("<I", raw[12:16])[0]
+    return json.loads(raw[20 : 20 + length]), raw[28 + length :]
+
+
+def _seat(new, old):
+    """The new mesh in the place of one part of the old model, whose other parts and named points stay as they are. With `loses` the old
+    part stays too, without the sides that wear those materials; `moves` shifts points and lifts sides of one material out of it."""
+    (add, more), (kit, data) = _open(new), _open(old)
+    blocks = [(data, view) for view in kit["bufferViews"]] + [(more, view) for view in add["bufferViews"]]
+    was = {key: len(kit.get(key, [])) for key in ("bufferViews", "accessors", "images", "textures", "samplers", "materials", "meshes")}
+    for row in add["accessors"] + add.get("images", []):
+        row["bufferView"] += was["bufferViews"]
+    for row in add.get("textures", []):
+        row["source"] += was["images"]
+        row["sampler"] += was["samplers"]
+    for paint in add["materials"]:
+        for spot in [*paint.get("pbrMetallicRoughness", {}).values(), *paint.values()]:
+            if isinstance(spot, dict) and "index" in spot:
+                spot["index"] += was["textures"]
+    for mesh in add["meshes"]:
+        for side in mesh["primitives"]:
+            side["attributes"] = {key: at + was["accessors"] for key, at in side["attributes"].items()}
+            side["indices"] += was["accessors"]
+            side["material"] += was["materials"]
+    for key in was:
+        kit[key] = kit.get(key, []) + add.get(key, [])
+    nodes = {node["name"]: node for node in kit["nodes"]}
+    part = ROW["part"]
+    names = [paint["name"] for paint in kit["materials"]]
+    if "loses" in ROW:
+        sides = kit["meshes"][nodes[part]["mesh"]]["primitives"]
+        loose = {name: [side for side in sides if names[side.get("material", 0)] == name] for name in names}
+        sides[:] = [side for side in sides if names[side["material"]] not in {*ROW["loses"], *ROW.get("moves", {})}]
+    for name, way in ROW.get("moves", {}).items():
+        if name in nodes:
+            nodes[name]["translation"] = way
+        else:
+            kit["meshes"].append({"name": name, "primitives": loose[name]})
+            nodes[part]["children"].append(len(kit["nodes"]))
+            kit["nodes"].append({"name": name, "mesh": len(kit["meshes"]) - 1, "translation": way})
+    for made in add["nodes"]:
+        mesh = {**kit["meshes"][was["meshes"] + made["mesh"]], "name": made["name"]}
+        seat = part if made["name"] == ROW["name"] and "loses" not in ROW else made["name"]
+        if seat in nodes:
+            nodes[seat]["mesh"] = len(kit["meshes"])
+            if "translation" in made:
+                nodes[seat]["translation"] = made["translation"]
+        else:
+            nodes[part]["children"].append(len(kit["nodes"]))
+            kit["nodes"].append({**made, "mesh": len(kit["meshes"])})
+        kit["meshes"].append({**mesh, "name": seat})
+    for node in kit["nodes"]:
+        if node["name"] in (ROW["name"], ROW.get("door", {}).get("name")) and "at" in ROW:
+            node["translation"] = [a + b for a, b in zip(node.get("translation", [0, 0, 0]), ROW["at"])]
+    # Only what is still worn is written.
+    worn = sorted({node["mesh"] for node in kit["nodes"] if "mesh" in node})
+    for node in kit["nodes"]:
+        if "mesh" in node:
+            node["mesh"] = worn.index(node["mesh"])
+    kit["meshes"] = [kit["meshes"][k] for k in worn]
+    used = {at for mesh in kit["meshes"] for side in mesh["primitives"] for at in [*side["attributes"].values(), side["indices"]]}
+    keep = sorted(used)
+    slot = {at: k for k, at in enumerate(keep)}
+    for mesh in kit["meshes"]:
+        for side in mesh["primitives"]:
+            side["attributes"] = {key: slot[at] for key, at in side["attributes"].items()}
+            side["indices"] = slot[side["indices"]]
+    kit["accessors"] = [kit["accessors"][at] for at in keep]
+    views, out = [], b""
+    for row in kit["accessors"] + kit["images"]:
+        source, view = blocks[row["bufferView"]]
+        start = view.get("byteOffset", 0)
+        row["bufferView"] = len(views)
+        views.append({**view, "buffer": 0, "byteOffset": len(out)})
+        out += source[start : start + view["byteLength"]]
+        out += b"\0" * (-len(out) % 4)
+    kit["bufferViews"], kit["buffers"] = views, [{"byteLength": len(out)}]
+    text = json.dumps(kit, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    old.write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(out)) + struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(out), 0x004E4942) + out)
+
+
 def _one_piece(to, recipe):
     """A thing outside the parks' lists: one model with its pictures inside, and a row in the registry file the recipe names."""
     res = "res://" + str(to.relative_to(GAME))
-    shutil.copyfile(WORK / "out.glb", to.with_suffix(".glb"))
+    if "part" in ROW:
+        _seat(WORK / "out.glb", to.with_suffix(".glb"))
+    else:
+        shutil.copyfile(WORK / "out.glb", to.with_suffix(".glb"))
     row = {"ships": True, "loader": ROW["loader"], "provenance": {"recipe": recipe, "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."}}
     fragment = GAME / "assets/registry.d" / (ROW["registry"] + ".json")
     registry = json.loads(fragment.read_text())
-    _registry(registry["assets"], {"id": to.name, "path": res + ".glb", "class": ROW["class"], **row})
-    for picture in PICTURES:  # The importer takes them out of the model under these names.
+    want = {"id": to.name, "path": res + ".glb", "class": ROW["class"], **row}
+    if "part" in ROW:  # The rest of the model is as it was, and so are its limits and its history.
+        was = next(old for old in registry["assets"] if old["path"] == want["path"])
+        want = {"id": was["id"], "provenance": {**was["provenance"], "part": {"name": ROW["part"], **row["provenance"]}}}
+    _registry(registry["assets"], want)
+    for picture in PICTURES:  # The importer wants them beside the model under these names, and takes them out only when it knows none of them.
+        shutil.copyfile(WORK / (picture + ".jpg"), to.with_name("%s_%s.jpg" % (to.name, picture)))
         to.with_name("%s_%s.jpg.import" % (to.name, picture)).write_text(IMPORT % (picture == "normal"))
         _registry(registry["assets"], {"id": "%s_%s" % (to.name, picture), "path": "%s_%s.jpg" % (res, picture), "class": "texture", **row})
     _write(fragment, registry)

@@ -77,13 +77,19 @@ def _held(ob, small):
 
 
 def _level(low, hi, level):
-    """Near, as it is. Middle, the same with fewer sides. Far, cast anew as one solid: hollow walls of so few sides turn into spikes."""
-    ob = (hi if level == 2 else low).copy()
+    """Near, as it is. Middle, the same with fewer sides. Far, cast anew as one solid: hollow walls of so few sides turn into spikes.
+    A thing of cloth (`thin`) is padded first, or the cast is all holes."""
+    thin = RECIPE.get("thin")
+    ob = (hi if level == 2 and not thin else low).copy()
     ob.data = ob.data.copy()
     bpy.context.scene.collection.objects.link(ob)
     if level == 2:
+        if thin:
+            pad = ob.modifiers.new("pad", "SOLIDIFY")
+            pad.thickness, pad.offset = thin, 0.0
+            _apply(ob, pad)
         solid = ob.modifiers.new("solid", "REMESH")
-        solid.mode, solid.voxel_size = "VOXEL", max(hi.dimensions) / GRAINS
+        solid.mode, solid.voxel_size = "VOXEL", thin / 2 if thin else max(hi.dimensions) / GRAINS
         _apply(ob, solid)
         _held(ob, 0.2)
         _apply(ob, ob.modifiers.new("sides", "TRIANGULATE"))

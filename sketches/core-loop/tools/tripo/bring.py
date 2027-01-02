@@ -9,14 +9,17 @@ engine (GODOT). The recipe:
   to         where the GLB goes, below assets/models/
   tall|wide  its height or its longer side on the ground, in metres; turn: degrees about the up axis until it faces +Y
   stretch    [x, y, z] after that, where it has to fill another body's place; foot: how high above the origin it stands
+  booms      lattice booms to add to it, which no picture gives well (bring/shape.py, add_booms)
   solid      cast it as one solid first, its longest side in so many grains: for coils and nets, whose strands hide each other
+  thin       for a thing of cloth: how many metres its skin is padded before the far version is cast from it
   triangles  how many it may have close up; keep: balls [x, y, z, radius, share] that lose less, such as a face
   near_m     how near a player comes: sets the size of its pictures; colours: a law of bring/paint.py
   joints     {name: [parent, from, to]} for a body that moves; face: a ball [x, y, z, radius] kept in one piece of picture
   states     {letter: {...}} for a thing that stands still in several ways, one picture set for all: scale (one number or three,
              a negative one mirrors), turn: degrees about x, y and z, sink: metres into the ground. Each gets its far versions
              (near, 10 m, 30 m) and its row in the park's list and the registry (put.py), in place of the old file
-  registry   the file in assets/registry.d for a thing outside the parks' lists, with its class and its loader
+  registry   the file in assets/registry.d for a thing outside the parks' lists, with its class and its loader; part: the one part of an
+             older model there that it replaces, whose other parts and named points stay
 """
 import argparse
 import hashlib

@@ -750,7 +750,7 @@ func _stove() -> void:
 		for end: float in [-1.0, 1.0]:
 			kit.rod(mid + way * end, mid + way * end * 1.012, log[4] * 0.86, "new_plank", 7)
 	_clock_post(kit)
-	var holder := _hold(kit, "stove", {"door": Vector3(-0.78, 0.58, 0.3), "pipe": Vector3(-0.60, 1.77, -0.22), "tins": Vector3(0.63, 1.07, -0.09)}, STOVE_SIZE)
+	var holder := _hold(kit, "stove", {"door": Vector3(-0.78, 0.78, 0.3), "pipe": Vector3(-0.78, 1.77, -0.31), "tins": Vector3(0.63, 1.07, -0.09)}, STOVE_SIZE)
 	var made := _model(STOVE, holder, Transform3D(Basis.from_scale(Vector3.ONE * STOVE_SIZE), Vector3.ZERO))
 	stove_door = made.find_child("Door", true, false)
 	# The bench is looked at from an arm's length: its boards wear a finer cut of the same wood.

@@ -53,9 +53,54 @@ def bought():
     middle = (low + high) / 2
     stretch = Matrix.Diagonal((*RECIPE.get("stretch", (1, 1, 1)), 1))
     mesh.transform(Matrix.Translation((0, 0, RECIPE.get("foot", 0))) @ stretch @ Matrix.Scale(grow, 4) @ Matrix.Translation(Vector((-middle[0], -middle[1], -low[2]))))
+    if stretch.determinant() < 0:  # a mirror image
+        mesh.flip_normals()
     mesh.update()
     ob.name = mesh.name = "hi"
     return ob
+
+
+def add_booms(ob):
+    """Lattice booms, which no picture gives as more than mush: {along: [[x, y, z], ...], wide: [m, m], bar: m, like: [x, y, z]}. Four
+    beams and their cross-bars from point to point, in metres, painted like the spot of the bought mesh that is nearest to `like`."""
+    mesh = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.faces.ensure_lookup_table()
+    uv = bm.loops.layers.uv.active
+    for boom in RECIPE.get("booms", []):
+        like = bm.faces[BVHTree.FromBMesh(bm).find_nearest(Vector(boom["like"]))[2]]
+        middle = sum((loop[uv].uv for loop in like.loops), Vector((0, 0))) / len(like.loops)
+        points = [Vector(point) for point in boom["along"]]
+        bars = []
+        for k, (start, end) in enumerate(zip(points, points[1:])):
+            way = (end - start).normalized()
+            side = way.cross(Vector((0, 0, 1))).normalized()
+            up = side.cross(way)
+            share = [boom["wide"][0] + (boom["wide"][1] - boom["wide"][0]) * (k + step) / (len(points) - 1) for step in (0, 1)]
+            bays = max(1, round((end - start).length / (1.6 * boom["wide"][0])))
+
+            def at(t, a, b, start=start, end=end, side=side, up=up, share=share):
+                return start.lerp(end, t) + (side * a + up * b) * (share[0] + (share[1] - share[0]) * t) / 2
+
+            corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+            bars += [(at(0, *corner), at(1, *corner), boom["bar"]) for corner in corners]
+            for bay in range(bays + 1):
+                for one, two in zip(corners, corners[1:] + corners[:1]):
+                    bars.append((at(bay / bays, *one), at(bay / bays, *two), 0.6 * boom["bar"]))
+                    if bay < bays:
+                        one, two = (one, two) if bay % 2 else (two, one)
+                        bars.append((at(bay / bays, *one), at((bay + 1) / bays, *two), 0.6 * boom["bar"]))
+        for k, (start, end, thick) in enumerate(bars):
+            turn = (end - start).to_track_quat("Z", "Y").to_matrix().to_4x4()
+            size = Matrix.Diagonal((thick, thick, (end - start).length, 1))
+            made = bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((start + end) / 2) @ turn @ size)
+            for face in {face for vert in made["verts"] for face in vert.link_faces}:
+                for j, loop in enumerate(face.loops):
+                    loop[uv].uv = middle + Vector(((j in (1, 2)) * 0.006 + k % 5 * 0.001, (j > 1) * 0.006))
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
 
 
 def thin(hi):
@@ -292,6 +337,8 @@ def picture_for(area):
 
 
 hi = bought()
+if "booms" in RECIPE:
+    add_booms(hi)
 note(bought=len(hi.data.polygons), size=[round(float(x), 3) for x in hi.dimensions])
 low = thin(hi)
 holes = 0

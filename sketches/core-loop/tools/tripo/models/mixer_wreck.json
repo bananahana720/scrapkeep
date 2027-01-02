@@ -1,0 +1,42 @@
+{
+ "name": "mixer_wreck",
+ "to": "park/props/dam/mixer_wreck",
+ "wide": 10.6,
+ "triangles": 20000,
+ "near_m": 4.0,
+ "states": {
+  "a": {
+   "scale": [
+    1,
+    1.0,
+    1.25
+   ]
+  },
+  "b": {
+   "turn": [
+    -7,
+    0,
+    180
+   ],
+   "scale": [
+    1,
+    1,
+    1.2
+   ],
+   "sink": 0.5
+  },
+  "c": {
+   "turn": [
+    0,
+    5,
+    20
+   ],
+   "scale": [
+    -1,
+    1,
+    1.2
+   ],
+   "sink": 0.3
+  }
+ }
+}

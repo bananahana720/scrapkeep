@@ -4513,7 +4513,45 @@
    "loader": "src/world/camp_hub.gd",
    "provenance": {
     "recipe": "tools/blender/camp/pet.py",
-    "note": "Camp hub kit (storyboard 7, hub ring). Authored procedurally in this repository from kit.Surface parts (tools/blender/camp/_camp.py); no imported mesh, texture or scan. assets/models/camp/camp.PROVENANCE.txt. sha256 16c38fbe1f7bf326c228b314ff06d2cdc2ca83cff8e4964c6f621ea01d27c7f0"
+    "note": "Camp hub kit (storyboard 7, hub ring). Authored procedurally in this repository from kit.Surface parts (tools/blender/camp/_camp.py); no imported mesh, texture or scan. assets/models/camp/camp.PROVENANCE.txt. sha256 16c38fbe1f7bf326c228b314ff06d2cdc2ca83cff8e4964c6f621ea01d27c7f0",
+    "part": {
+     "name": "Body",
+     "recipe": "tools/tripo/models/camp_pet.json",
+     "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+    }
+   }
+  },
+  {
+   "id": "camp_pet_color",
+   "path": "res://assets/models/camp/camp_pet_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_hub.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_pet.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "camp_pet_normal",
+   "path": "res://assets/models/camp/camp_pet_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_hub.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_pet.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "camp_pet_orm",
+   "path": "res://assets/models/camp/camp_pet_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_hub.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_pet.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    }
   },
   {
@@ -6152,12 +6190,50 @@
    "loader": "src/world/camp_yard.gd",
    "provenance": {
     "recipe": "tools/blender/camp/people_moss.py",
-    "note": "The iron stove beside the road, with its Door on a hinge, the pipe, logs and coals inside, and the bench beside it."
+    "note": "The iron stove beside the road, with its Door on a hinge, the pipe, logs and coals inside, and the bench beside it.",
+    "part": {
+     "name": "moss_place",
+     "recipe": "tools/tripo/models/camp_stove.json",
+     "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+    }
    },
    "exception": {
     "draws": 8
    },
    "exception_why": "The door swings by itself, and stove, bench, coals and wood wear Camp's own materials."
+  },
+  {
+   "id": "moss_place_color",
+   "path": "res://assets/models/camp/people/moss_place_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_stove.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "moss_place_normal",
+   "path": "res://assets/models/camp/people/moss_place_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_stove.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "moss_place_orm",
+   "path": "res://assets/models/camp/people/moss_place_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_stove.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
   },
   {
    "id": "people_pen_small",
@@ -27680,56 +27756,56 @@
   {
    "id": "dprop_dam_compressor_cart_a",
    "path": "res://assets/models/park/props/dam/compressor_cart_a.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "compressor_cart variant a LOD0 (1500 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "compressor_cart variant a LOD0 (10999 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6048,
-     0,
-     -1.6677
+     -1.5734,
+     0.0,
+     -0.9796
     ],
     "max": [
-     1.6048,
-     2.6925,
-     1.6677
+     1.5734,
+     2.3024,
+     0.9796
     ],
     "size": [
-     3.2096,
-     2.6925,
-     3.3354
+     3.1468,
+     2.3024,
+     1.9592
     ]
    }
   },
   {
    "id": "dprop_dam_compressor_cart_a_lod1",
    "path": "res://assets/models/park/props/dam/compressor_cart_a_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "compressor_cart variant a LOD1 (750 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "compressor_cart variant a LOD1 (4949 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6048,
-     0,
-     -1.6677
+     -1.5752,
+     -0.0017,
+     -0.9806
     ],
     "max": [
-     1.5914,
-     2.6857,
-     1.6528
+     1.5737,
+     2.2879,
+     0.9798
     ],
     "size": [
-     3.1962,
-     2.6857,
-     3.3205
+     3.1489,
+     2.2896,
+     1.9604
     ]
    }
   },
@@ -27752,24 +27828,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "compressor_cart variant a LOD2 (222 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "compressor_cart variant a LOD2 (1130 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6048,
-     0,
-     -1.6647
+     -1.5658,
+     -0.0048,
+     -0.9999
     ],
     "max": [
-     1.6512,
-     2.633,
-     1.67
+     1.5471,
+     2.2897,
+     0.9964
     ],
     "size": [
-     3.256,
-     2.633,
-     3.3347
+     3.1129,
+     2.2945,
+     1.9963
     ]
    }
   },
@@ -27800,56 +27876,56 @@
   {
    "id": "dprop_dam_compressor_cart_b",
    "path": "res://assets/models/park/props/dam/compressor_cart_b.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "compressor_cart variant b LOD0 (1464 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "compressor_cart variant b LOD0 (10999 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.4859,
-     0,
-     -2.2674
+     -1.5734,
+     0.0,
+     -0.9796
     ],
     "max": [
-     2.4859,
-     2.6925,
-     2.2674
+     1.5734,
+     2.3024,
+     0.9796
     ],
     "size": [
-     4.9718,
-     2.6925,
-     4.5348
+     3.1468,
+     2.3024,
+     1.9592
     ]
    }
   },
   {
    "id": "dprop_dam_compressor_cart_b_lod1",
    "path": "res://assets/models/park/props/dam/compressor_cart_b_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "compressor_cart variant b LOD1 (732 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "compressor_cart variant b LOD1 (4949 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.4859,
-     0,
-     -2.2674
+     -1.5737,
+     -0.0017,
+     -0.9798
     ],
     "max": [
-     2.4859,
-     2.6857,
-     2.2807
+     1.5752,
+     2.2879,
+     0.9806
     ],
     "size": [
-     4.9718,
-     2.6857,
-     4.5481
+     3.1489,
+     2.2896,
+     1.9604
     ]
    }
   },
@@ -27860,80 +27936,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "compressor_cart variant b LOD2 (273 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "compressor_cart variant b LOD2 (1130 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.4859,
-     0,
-     -2.2705
+     -1.5471,
+     -0.0048,
+     -0.9964
     ],
     "max": [
-     2.427,
-     2.6618,
-     2.2485
+     1.5658,
+     2.2897,
+     0.9999
     ],
     "size": [
-     4.9129,
-     2.6618,
-     4.519
+     3.1129,
+     2.2945,
+     1.9963
     ]
    }
   },
   {
    "id": "dprop_dam_compressor_cart_c",
    "path": "res://assets/models/park/props/dam/compressor_cart_c.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "compressor_cart variant c LOD0 (1268 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "compressor_cart variant c LOD0 (10999 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6048,
-     0,
-     -1.6677
+     -1.1622,
+     -0.12,
+     -1.503
     ],
     "max": [
-     1.6048,
-     2.5013,
-     1.6677
+     1.1622,
+     2.351,
+     1.503
     ],
     "size": [
-     3.2096,
-     2.5013,
-     3.3354
+     2.3244,
+     2.471,
+     3.006
     ]
    }
   },
   {
    "id": "dprop_dam_compressor_cart_c_lod1",
    "path": "res://assets/models/park/props/dam/compressor_cart_c_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "compressor_cart variant c LOD1 (634 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "compressor_cart variant c LOD1 (4949 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6048,
-     0,
-     -1.6677
+     -1.1551,
+     -0.1196,
+     -1.4998
     ],
     "max": [
-     1.5914,
-     2.5026,
-     1.6528
+     1.1622,
+     2.3379,
+     1.503
     ],
     "size": [
-     3.1962,
-     2.5026,
-     3.3205
+     2.3173,
+     2.4575,
+     3.0028
     ]
    }
   },
@@ -27944,25 +28020,58 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "compressor_cart variant c LOD2 (186 tris): A squat two-wheel air compressor on its tow bar, one stubby whistle on top; nobody blew the shift whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "compressor_cart variant c LOD2 (1130 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6048,
-     0,
-     -1.6647
+     -1.1686,
+     -0.0831,
+     -1.4871
     ],
     "max": [
-     1.6512,
-     2.459,
-     1.6314
+     1.0803,
+     2.3374,
+     1.4452
     ],
     "size": [
-     3.256,
-     2.459,
-     3.2961
+     2.2489,
+     2.4205,
+     2.9323
     ]
+   }
+  },
+  {
+   "id": "dprop_dam_compressor_cart_t_color",
+   "path": "res://assets/models/park/props/dam/compressor_cart_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "Worn by compressor_cart in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_dam_compressor_cart_t_normal",
+   "path": "res://assets/models/park/props/dam/compressor_cart_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "Worn by compressor_cart in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_dam_compressor_cart_t_orm",
+   "path": "res://assets/models/park/props/dam/compressor_cart_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/compressor_cart.json",
+    "notes": "Worn by compressor_cart in every state, near and middle."
    }
   },
   {
@@ -29684,56 +29793,56 @@
   {
    "id": "dprop_dam_lunch_pail_a",
    "path": "res://assets/models/park/props/dam/lunch_pail_a.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD0 (1320 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "lunch_pail variant a LOD0 (7915 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2681,
-     0,
-     -1.2871
+     -0.751,
+     0.0023,
+     -0.7504
     ],
     "max": [
-     1.2681,
-     1.1818,
-     1.2871
+     0.751,
+     1.1925,
+     0.7504
     ],
     "size": [
-     2.5362,
-     1.1818,
-     2.5742
+     1.502,
+     1.1902,
+     1.5008
     ]
    }
   },
   {
    "id": "dprop_dam_lunch_pail_a_lod1",
    "path": "res://assets/models/park/props/dam/lunch_pail_a_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD1 (660 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "lunch_pail variant a LOD1 (3541 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2655,
-     0,
-     -1.292
+     -0.7511,
+     0.0023,
+     -0.7509
     ],
     "max": [
-     1.2657,
-     1.1571,
-     1.288
+     0.7507,
+     1.1934,
+     0.7522
     ],
     "size": [
-     2.5312,
-     1.1571,
-     2.58
+     1.5018,
+     1.1911,
+     1.5031
     ]
    }
   },
@@ -29744,80 +29853,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD2 (194 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "lunch_pail variant a LOD2 (873 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.287,
-     0,
-     -1.2906
+     -0.7478,
+     0.0093,
+     -0.7443
     ],
     "max": [
-     1.3025,
-     1.1657,
-     1.288
+     0.745,
+     1.189,
+     0.7408
     ],
     "size": [
-     2.5895,
-     1.1657,
-     2.5786
+     1.4928,
+     1.1797,
+     1.4851
     ]
    }
   },
   {
    "id": "dprop_dam_lunch_pail_b",
    "path": "res://assets/models/park/props/dam/lunch_pail_b.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD0 (1236 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "lunch_pail variant b LOD0 (7915 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2667,
-     0,
-     -1.2988
+     -0.6962,
+     0.0018,
+     -0.6162
     ],
     "max": [
-     1.2667,
-     0.9501,
-     1.2988
+     0.6962,
+     0.9301,
+     0.6162
     ],
     "size": [
-     2.5334,
-     0.9501,
-     2.5976
+     1.3924,
+     0.9283,
+     1.2324
     ]
    }
   },
   {
    "id": "dprop_dam_lunch_pail_b_lod1",
    "path": "res://assets/models/park/props/dam/lunch_pail_b_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD1 (618 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "lunch_pail variant b LOD1 (3541 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2628,
-     0,
-     -1.2988
+     -0.697,
+     0.0018,
+     -0.6163
     ],
     "max": [
-     1.2645,
-     0.9363,
-     1.2946
+     0.6979,
+     0.9309,
+     0.6158
     ],
     "size": [
-     2.5273,
-     0.9363,
-     2.5934
+     1.3949,
+     0.9291,
+     1.2321
     ]
    }
   },
@@ -29828,80 +29937,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD2 (182 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "lunch_pail variant b LOD2 (873 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2939,
-     0,
-     -1.2962
+     -0.6982,
+     0.0072,
+     -0.6141
     ],
     "max": [
-     1.3019,
-     0.9042,
-     1.2946
+     0.6857,
+     0.9274,
+     0.613
     ],
     "size": [
-     2.5958,
-     0.9042,
-     2.5908
+     1.3839,
+     0.9202,
+     1.2271
     ]
    }
   },
   {
    "id": "dprop_dam_lunch_pail_c",
    "path": "res://assets/models/park/props/dam/lunch_pail_c.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD0 (1536 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "lunch_pail variant c LOD0 (7915 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2628,
-     0,
-     -1.2694
+     -0.8013,
+     0.0022,
+     -0.6149
     ],
     "max": [
-     1.2628,
-     1.1706,
-     1.2694
+     0.8013,
+     1.1448,
+     0.6149
     ],
     "size": [
-     2.5256,
-     1.1706,
-     2.5388
+     1.6026,
+     1.1426,
+     1.2298
     ]
    }
   },
   {
    "id": "dprop_dam_lunch_pail_c_lod1",
    "path": "res://assets/models/park/props/dam/lunch_pail_c_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD1 (768 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "lunch_pail variant c LOD1 (3541 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2631,
-     0,
-     -1.2752
+     -0.801,
+     0.0022,
+     -0.6163
     ],
     "max": [
-     1.266,
-     1.1456,
-     1.2739
+     0.8014,
+     1.1457,
+     0.6146
     ],
     "size": [
-     2.5291,
-     1.1456,
-     2.5491
+     1.6024,
+     1.1435,
+     1.2309
     ]
    }
   },
@@ -29912,25 +30021,58 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD2 (226 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "lunch_pail variant c LOD2 (873 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2567,
-     0,
-     -1.2755
+     -0.7979,
+     0.0089,
+     -0.6103
     ],
     "max": [
-     1.2597,
-     1.1506,
-     1.2739
+     0.7968,
+     1.1414,
+     0.615
     ],
     "size": [
-     2.5164,
-     1.1506,
-     2.5494
+     1.5947,
+     1.1325,
+     1.2253
     ]
+   }
+  },
+  {
+   "id": "dprop_dam_lunch_pail_t_color",
+   "path": "res://assets/models/park/props/dam/lunch_pail_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "Worn by lunch_pail in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_dam_lunch_pail_t_normal",
+   "path": "res://assets/models/park/props/dam/lunch_pail_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "Worn by lunch_pail in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_dam_lunch_pail_t_orm",
+   "path": "res://assets/models/park/props/dam/lunch_pail_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/lunch_pail.json",
+    "notes": "Worn by lunch_pail in every state, near and middle."
    }
   },
   {
@@ -29940,24 +30082,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant a LOD0 (12712 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "mixer_wreck variant a LOD0 (19997 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6013,
-     0,
-     -5.292
+     -5.2955,
+     0.0,
+     -1.668
     ],
     "max": [
-     1.6013,
-     5.8335,
-     5.292
+     5.2955,
+     5.2548,
+     1.668
     ],
     "size": [
-     3.2026,
-     5.8335,
-     10.584
+     10.591,
+     5.2548,
+     3.336
     ]
    }
   },
@@ -29968,24 +30110,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant a LOD1 (6356 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "mixer_wreck variant a LOD1 (8997 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6008,
-     0,
-     -5.292
+     -5.2772,
+     0.0001,
+     -1.6639
     ],
     "max": [
-     1.6013,
-     5.8335,
-     5.291
+     5.2897,
+     5.2446,
+     1.6704
     ],
     "size": [
-     3.2021,
-     5.8335,
-     10.583
+     10.5669,
+     5.2445,
+     3.3343
     ]
    }
   },
@@ -30008,24 +30150,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant a LOD2 (1906 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "mixer_wreck variant a LOD2 (2198 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.5916,
-     0,
-     -5.2844
+     -5.2532,
+     0.0323,
+     -1.6566
     ],
     "max": [
-     1.5972,
-     5.8337,
-     5.2746
+     5.2082,
+     5.2315,
+     1.6337
     ],
     "size": [
-     3.1888,
-     5.8337,
-     10.559
+     10.4614,
+     5.1992,
+     3.2903
     ]
    }
   },
@@ -30060,24 +30202,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant b LOD0 (12676 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "mixer_wreck variant b LOD0 (19997 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -3.0649,
-     0,
-     -5.292
+     -5.2955,
+     -0.5,
+     -1.74
     ],
     "max": [
-     3.0649,
-     5.8649,
-     5.292
+     5.2955,
+     4.7097,
+     1.74
     ],
     "size": [
-     6.1298,
-     5.8649,
-     10.584
+     10.591,
+     5.2097,
+     3.48
     ]
    }
   },
@@ -30088,24 +30230,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant b LOD1 (6338 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "mixer_wreck variant b LOD1 (8997 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -3.063,
-     0,
-     -5.292
+     -5.2897,
+     -0.5,
+     -1.7235
     ],
     "max": [
-     3.0649,
-     5.865,
-     5.2909
+     5.2772,
+     4.7031,
+     1.7225
     ],
     "size": [
-     6.1279,
-     5.865,
-     10.5829
+     10.5669,
+     5.2031,
+     3.446
     ]
    }
   },
@@ -30116,24 +30258,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant b LOD2 (1900 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "mixer_wreck variant b LOD2 (2198 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -3.0534,
-     0,
-     -5.2844
+     -5.2082,
+     -0.4435,
+     -1.6584
     ],
     "max": [
-     3.0859,
-     5.8677,
-     5.2747
+     5.2532,
+     4.6792,
+     1.7287
     ],
     "size": [
-     6.1393,
-     5.8677,
-     10.5591
+     10.4614,
+     5.1227,
+     3.3871
     ]
    }
   },
@@ -30144,24 +30286,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant c LOD0 (14416 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "mixer_wreck variant c LOD0 (19997 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -4.9513,
-     0,
-     -5.292
+     -4.9395,
+     -0.3,
+     -2.8544
     ],
     "max": [
-     4.9513,
-     5.855,
-     5.292
+     4.9395,
+     5.4783,
+     2.8544
     ],
     "size": [
-     9.9026,
-     5.855,
-     10.584
+     9.879,
+     5.7783,
+     5.7088
     ]
    }
   },
@@ -30172,24 +30314,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant c LOD1 (7208 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "mixer_wreck variant c LOD1 (8997 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -4.9513,
-     0,
-     -5.292
+     -4.9361,
+     -0.3,
+     -2.8268
     ],
     "max": [
-     4.9513,
-     5.855,
-     5.2909
+     4.9549,
+     5.4733,
+     2.8407
     ],
     "size": [
-     9.9026,
-     5.855,
-     10.5829
+     9.891,
+     5.7733,
+     5.6675
     ]
    }
   },
@@ -30200,25 +30342,58 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "mixer_wreck variant c LOD2 (2162 tris): A concrete mixer truck from the last pour: drum tipped, left where the crew walked off. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "mixer_wreck variant c LOD2 (2198 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -4.9495,
-     0,
-     -5.2844
+     -4.9286,
+     -0.2537,
+     -2.8125
     ],
     "max": [
-     4.9495,
-     5.8606,
-     5.275
+     4.9097,
+     5.4195,
+     2.7753
     ],
     "size": [
-     9.899,
-     5.8606,
-     10.5594
+     9.8383,
+     5.6732,
+     5.5878
     ]
+   }
+  },
+  {
+   "id": "dprop_dam_mixer_wreck_t_color",
+   "path": "res://assets/models/park/props/dam/mixer_wreck_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "Worn by mixer_wreck in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_dam_mixer_wreck_t_normal",
+   "path": "res://assets/models/park/props/dam/mixer_wreck_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "Worn by mixer_wreck in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_dam_mixer_wreck_t_orm",
+   "path": "res://assets/models/park/props/dam/mixer_wreck_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/mixer_wreck.json",
+    "notes": "Worn by mixer_wreck in every state, near and middle."
    }
   },
   {
@@ -31404,24 +31579,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "survey_tent variant a LOD0 (8840 tris): The survey crew's wall tent on its timber platform: a cot, a table, a mug left on the ledger. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/survey_tent.json",
+    "notes": "survey_tent variant a LOD0 (15984 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -4.0118,
-     0,
-     -4.017
+     -3.1802,
+     0.0,
+     -3.5164
     ],
     "max": [
-     4.0118,
-     4.1209,
-     4.017
+     3.1802,
+     3.6707,
+     3.5164
     ],
     "size": [
-     8.0236,
-     4.1209,
-     8.034
+     6.3604,
+     3.6707,
+     7.0328
     ]
    }
   },
@@ -31432,24 +31607,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "survey_tent variant a LOD1 (4420 tris): The survey crew's wall tent on its timber platform: a cot, a table, a mug left on the ledger. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/survey_tent.json",
+    "notes": "survey_tent variant a LOD1 (7188 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -4.0118,
-     0,
-     -4.017
+     -3.1771,
+     -0.0024,
+     -3.5116
     ],
     "max": [
-     4.0118,
-     4.1209,
-     4.017
+     3.1755,
+     3.682,
+     3.5166
     ],
     "size": [
-     8.0236,
-     4.1209,
-     8.034
+     6.3526,
+     3.6844,
+     7.0282
     ]
    }
   },
@@ -31472,24 +31647,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "survey_tent variant a LOD2 (1326 tris): The survey crew's wall tent on its timber platform: a cot, a table, a mug left on the ledger. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/survey_tent.json",
+    "notes": "survey_tent variant a LOD2 (1760 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -4.0129,
-     0,
-     -4.017
+     -3.2395,
+     -0.0245,
+     -3.5684
     ],
     "max": [
-     4.0087,
-     4.1037,
-     4.0181
+     3.2143,
+     3.7109,
+     3.5606
     ],
     "size": [
-     8.0216,
-     4.1037,
-     8.0351
+     6.4538,
+     3.7354,
+     7.129
     ]
    }
   },
@@ -31524,24 +31699,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "survey_tent variant b LOD0 (8596 tris): The survey crew's wall tent on its timber platform: a cot, a table, a mug left on the ledger. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/survey_tent.json",
+    "notes": "survey_tent variant b LOD0 (15984 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -4.4965,
-     0,
-     -4.6677
+     -3.9959,
+     0.0,
+     -3.6139
     ],
     "max": [
-     4.4965,
-     2.6731,
-     4.6677
+     3.9959,
+     3.2738,
+     3.6139
     ],
     "size": [
-     8.993,
-     2.6731,
-     9.3354
+     7.9918,
+     3.2738,
+     7.2278
     ]
    }
   },
@@ -31552,24 +31727,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "survey_tent variant b LOD1 (4298 tris): The survey crew's wall tent on its timber platform: a cot, a table, a mug left on the ledger. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/survey_tent.json",
+    "notes": "survey_tent variant b LOD1 (7188 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -4.4959,
-     0,
-     -4.6677
+     -3.9904,
+     -0.0021,
+     -3.6085
     ],
     "max": [
-     4.4965,
-     2.6722,
-     4.6677
+     3.9961,
+     3.284,
+     3.6104
     ],
     "size": [
-     8.9924,
-     2.6722,
-     9.3354
+     7.9865,
+     3.2861,
+     7.2189
     ]
    }
   },
@@ -31580,25 +31755,58 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/dam.py",
-    "notes": "survey_tent variant b LOD2 (1288 tris): The survey crew's wall tent on its timber platform: a cot, a table, a mug left on the ledger. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/survey_tent.json",
+    "notes": "survey_tent variant b LOD2 (1760 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -4.5002,
-     0,
-     -4.6681
+     -4.055,
+     -0.0219,
+     -3.6527
     ],
     "max": [
-     4.5051,
-     2.6667,
-     4.6801
+     4.0462,
+     3.3097,
+     3.6812
     ],
     "size": [
-     9.0053,
-     2.6667,
-     9.3482
+     8.1012,
+     3.3316,
+     7.3339
     ]
+   }
+  },
+  {
+   "id": "dprop_dam_survey_tent_t_color",
+   "path": "res://assets/models/park/props/dam/survey_tent_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/survey_tent.json",
+    "notes": "Worn by survey_tent in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_dam_survey_tent_t_normal",
+   "path": "res://assets/models/park/props/dam/survey_tent_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/survey_tent.json",
+    "notes": "Worn by survey_tent in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_dam_survey_tent_t_orm",
+   "path": "res://assets/models/park/props/dam/survey_tent_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/survey_tent.json",
+    "notes": "Worn by survey_tent in every state, near and middle."
    }
   },
   {
@@ -75334,6 +75542,9 @@
   "camp_moss_stall_detail1",
   "camp_moss_stall_detail2",
   "camp_pet",
+  "camp_pet_color",
+  "camp_pet_normal",
+  "camp_pet_orm",
   "camp_pet_pen",
   "camp_pet_tripo",
   "camp_pit_jaw",
@@ -75897,6 +76108,9 @@
   "dprop_dam_compressor_cart_c",
   "dprop_dam_compressor_cart_c_lod1",
   "dprop_dam_compressor_cart_c_lod2",
+  "dprop_dam_compressor_cart_t_color",
+  "dprop_dam_compressor_cart_t_normal",
+  "dprop_dam_compressor_cart_t_orm",
   "dprop_dam_desert_scrub_a",
   "dprop_dam_desert_scrub_a_lod1",
   "dprop_dam_desert_scrub_a_lod2",
@@ -75966,6 +76180,9 @@
   "dprop_dam_lunch_pail_c",
   "dprop_dam_lunch_pail_c_lod1",
   "dprop_dam_lunch_pail_c_lod2",
+  "dprop_dam_lunch_pail_t_color",
+  "dprop_dam_lunch_pail_t_normal",
+  "dprop_dam_lunch_pail_t_orm",
   "dprop_dam_mixer_wreck_a",
   "dprop_dam_mixer_wreck_a_lod1",
   "dprop_dam_mixer_wreck_a_lod2",
@@ -75975,6 +76192,9 @@
   "dprop_dam_mixer_wreck_c",
   "dprop_dam_mixer_wreck_c_lod1",
   "dprop_dam_mixer_wreck_c_lod2",
+  "dprop_dam_mixer_wreck_t_color",
+  "dprop_dam_mixer_wreck_t_normal",
+  "dprop_dam_mixer_wreck_t_orm",
   "dprop_dam_pump_elbow_a",
   "dprop_dam_pump_elbow_a_lod1",
   "dprop_dam_pump_elbow_a_lod2",
@@ -76023,6 +76243,9 @@
   "dprop_dam_survey_tent_b",
   "dprop_dam_survey_tent_b_lod1",
   "dprop_dam_survey_tent_b_lod2",
+  "dprop_dam_survey_tent_t_color",
+  "dprop_dam_survey_tent_t_normal",
+  "dprop_dam_survey_tent_t_orm",
   "dprop_dam_survey_tripod_a",
   "dprop_dam_survey_tripod_a_lod1",
   "dprop_dam_survey_tripod_a_lod2",
@@ -77887,6 +78110,9 @@
   "moss_jukebox_detail2",
   "moss_jukebox_feet",
   "moss_jukebox_trim",
+  "moss_place_color",
+  "moss_place_normal",
+  "moss_place_orm",
   "nb3_ancient_enamel_ceramic_normal.png",
   "nb3_ancient_enamel_ceramic_roughness.png",
   "nb3_fx_erosion_atlas.png",
