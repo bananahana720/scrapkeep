@@ -33,6 +33,10 @@ const DAMAGE := 12.0
 # quarter of a second between its teeth and its being gone. At 25 m/s it is 0.16 s.
 const REACH := Tuning.RADIUS * 2.0 + 0.3
 const CATCH := Tuning.RADIUS * 2.0 + 1.6
+# Nearer than this, middle to middle, the two stand in each other, as in a loop that takes LAG_S: neither of them can
+# hurt the other, so it goes, within GONE_S. Once it is further off than CATCH it grows again, with all of its warning.
+const INSIDE := Tuning.RADIUS * 2.0
+const GONE_S := 0.12
 # It moves while the player moves. Who rolls slower than this slows it down as much, and who stands stops it, so that it
 # does not roll up to a ball that waits.
 const STILL := 1.5
@@ -68,6 +72,7 @@ var _into := 0.0
 var _age := 0.0
 var _rest := 0.0
 var _shown := false
+var _inside := false
 var _reach_s := WARN_S
 var _turned := Basis.IDENTITY
 var _marks := MultiMeshInstance3D.new()
@@ -94,6 +99,7 @@ func reset() -> void:
 	_off_s = 0.0
 	_into = 0.0
 	_age = 0.0
+	_inside = false
 	_reach_s = WARN_S
 	_show(false)
 
@@ -108,7 +114,7 @@ func live() -> bool:
 
 
 func shown() -> bool:
-	return _shown
+	return _shown and not (_inside and _age <= 0.0)
 
 
 # It is after the player: not once the run is over or while something else has the screen.
@@ -124,7 +130,7 @@ func waits() -> bool:
 
 # Fast enough to bite.
 func rolls() -> bool:
-	return not waits() and _way_at(LAG_S).length() >= ROLLS
+	return not waits() and not _inside and _way_at(LAG_S).length() >= ROLLS
 
 
 # Where it is drawn, between two ticks as well: turned the way it rolls, its head away from what it rolls on, and as
@@ -155,14 +161,17 @@ func step(delta: float) -> void:
 	_record(ball, _away, player.state.grounded and _away.y > 0.5, delta)
 	if _way.size() < roundi(LAG_S / STEP_S):
 		return
-	_age += delta
+	_age = maxf(0.0, minf(_age, WARN_S) - WARN_S / GONE_S * delta) if _inside else _age + delta
 	_show(true)
+	_marks.visible = shown()
 	var at := where(LAG_S)
 	var way := _way_at(LAG_S)
 	_reach_s = move_toward(_reach_s, warns_ahead(way, player.state.velocity), STRETCH * delta)
 	_place()
-	if live():
+	# First whether they meet: two that roll at each other come this near within one tick.
+	if live() and not _inside:
 		_meet(at, way, ball, player.state.velocity)
+	_inside = _shown and at.distance_to(ball) < (CATCH if _inside else INSIDE)
 
 
 # How many seconds further back on its line (or further on, below zero) it finds the nearest place to wait: on ground, and

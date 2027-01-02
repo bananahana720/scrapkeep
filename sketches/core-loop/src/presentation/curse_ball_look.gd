@@ -10,6 +10,7 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const NEAR_SOUND := "curse_ball_near"
 const HEARD_M := 34.0
@@ -44,6 +45,8 @@ const TURN_M := 7.0
 # as it comes. Near, it is as large as what bites.
 const TRUE_M := 10.0
 const LARGEST := 1.6
+# So far its shell reaches with its scales, from its middle. Only its teeth reach further.
+const WIDE := 1.3
 const SNAP_S := 0.32
 const LUNGE_M := 0.6
 const PIECES_S := 1.1
@@ -115,8 +118,9 @@ static func taken_by(to_camera: float) -> float:
 	return linear_to_db(fades * GameAudio.SPATIAL_UNIT_M / maxf(to_camera, 1.0))
 
 
+# No larger than there is room for outside of the player's own ball.
 static func drawn_size(metres: float) -> float:
-	return clampf(pow(metres / TRUE_M, 0.35), 1.0, LARGEST)
+	return minf(clampf(pow(metres / TRUE_M, 0.35), 1.0, LARGEST), maxf(0.01, (metres - Tuning.RADIUS) / WIDE))
 
 
 func _process(delta: float) -> void:

@@ -126,6 +126,9 @@ func _it_is_seen_in_time() -> void:
 	var _ok := _t.near("who rolls away changes nothing", CurseBall.warns_ahead(way, way), CurseBall.WARN_S, 0.01)
 	_ok = _t.check("its line is long enough", CurseBall.WARN_S * CurseBall.FURTHER < CurseBall.LAG_S)
 	_ok = _t.near("near, it is as large as what bites", Look.drawn_size(Look.TRUE_M), 1.0, 0.001)
+	_ok = _t.near("and as it bites", Look.drawn_size(CurseBall.REACH), 1.0, 0.001)
+	for metres: float in [1.2, 1.6, 2.0]:
+		_ok = _t.check("at %.1f m its shell stays out of the ball" % metres, Look.drawn_size(metres) * Look.WIDE <= metres - PlayerBall.Tuning.RADIUS + 0.01)
 	_ok = _t.check("from afar it is drawn larger", Look.drawn_size(40.0) > 1.4)
 	# As large as it looks: each time the way to it is halved, it is at least 1.4 times as large.
 	for metres: float in [46.0, 24.0, 12.0]:
@@ -191,11 +194,46 @@ func _in_the_game() -> void:
 		least = minf(least, _curse.stands().basis.y.normalized().dot(_wall))
 	_ok = _t.check("and where the ball left it for a moment as well", least > 0.95, "%.2f" % least)
 	_wall = Vector3.UP
+	_it_is_never_in_the_ball()
 	_it_finds_a_place_to_wait()
 	await _it_stays_out_of_walls()
 	_run.hp = 0.0
 	_ok = _t.check("and not after who is dead", not _curse.hunts())
 	quit(_t.verdict())
+
+
+# Loops that take as long as it is behind, so that it rolls right in the player's ball; then off in a straight line.
+func _it_is_never_in_the_ball() -> void:
+	_roll(Vector3.FORWARD, CurseBall.REST_S)
+	_curse.reset()
+	var middle := _player.ball_position() + Vector3.RIGHT * 12.7
+	var steps := roundi(CurseBall.LAG_S / TICK)
+	var deepest := INF
+	var nearest := INF
+	var inside_live := false
+	for i in steps * 3:
+		# A little wider at first, so that it comes up beside the ball before it is in it.
+		var to := middle + Vector3.LEFT.rotated(Vector3.UP, -TAU * (i + 1) / steps) * (12.7 + maxf(0.0, 3.5 - 3.5 * i / (steps * 2.0)))
+		_go(to, (to - _player.ball_position()) / TICK)
+		if i < steps:
+			continue
+		var off := _curse.where(CurseBall.LAG_S).distance_to(to)
+		nearest = minf(nearest, off)
+		inside_live = inside_live or (_curse.live() and off < CurseBall.INSIDE)
+		if _curse.shown():
+			var large := _curse.stands().basis.x.length() * Look.drawn_size(off)
+			deepest = minf(deepest, off - PlayerBall.Tuning.RADIUS - large * Look.WIDE)
+	var _ok := _t.check("the loop brings the two into one place", nearest < 0.5, "%.2f m" % nearest)
+	_ok = _t.check("it is never drawn in the player's ball", deepest > -0.03, "%.2f m" % deepest)
+	_ok = _t.check("it is gone, and can't bite", not _curse.shown() and not inside_live)
+	# Off in a straight line, faster than it: it comes back, and is seen for all of its warning before it can bite.
+	var seen := 0.0
+	for i in roundi(6.0 / TICK):
+		_go(_player.ball_position() + Vector3.FORWARD * SPEED * 2.0 * TICK, Vector3.FORWARD * SPEED * 2.0)
+		if _curse.live():
+			break
+		seen += TICK if _curse.shown() else 0.0
+	_ok = _t.check("it comes back, seen for as long as it warns", _curse.live() and seen >= CurseBall.WARN_S - TICK * 1.5, "%.2f s" % seen)
 
 
 # A tight loop that ends where it began, by way of a jump: the nearest place on its own line, on ground, and not in the ball.
