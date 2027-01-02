@@ -994,6 +994,9 @@ export function settleLedgerFlake(verdict, runs) {
   return { ...verdict, ledgerRuns: runs.length };
 }
 
+// quirk: where a full run follows, a second try beside other games only loses time: in 56 jobs it ended 0 of 15 tests.
+export const oneStopIsFinal = ({ full = null, owe = null }) => full !== null || owe !== null;
+
 export async function confirmFailure({
   first,
   baseCheck = true,
@@ -3287,7 +3290,7 @@ async function runMain(registerCleanup) {
     return confirmFailure({
       first,
       baseCheck: options.baseCheck,
-      stoppedIsFinal: options.full !== null,
+      stoppedIsFinal: oneStopIsFinal(options),
       rerunHead: () => {
         log(`  rerunning ${first.test}${solo ? " alone" : ""} (${first.reason})`);
         return godot(sketchDir, first.test, timeoutMs);
@@ -3558,7 +3561,7 @@ async function runMain(registerCleanup) {
     receipt.owed = [...new Set([...(receipt.owed ?? []), ...noVerdict])];
     const told = options.full
       ? "no end even in a full run, so nothing is shown. Split them"
-      : "stopped at the time limit twice. This is open, not harmless: split them or show a full run";
+      : `stopped at the time limit${options.owe === null ? " twice" : ""}. This is open, not harmless: split them or show a full run`;
     stage("tests", options.owe !== null, {
       note: `${told}: ${noVerdict.join(", ")}`,
       no_verdict: true,

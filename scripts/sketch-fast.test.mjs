@@ -112,6 +112,7 @@ import {
   parksNamed,
   buildIndex,
 } from "./sketch-fast.mjs";
+import * as sketchFast from "./sketch-fast.mjs";
 import {
   IMPORT_TRIES,
   importTry,
@@ -3954,7 +3955,7 @@ test("a list of owed full runs is read only for its own commit and only when it 
   assert.throws(() => readOwed(list("abc", ["src/a.gd"]), "abc"), /names no tests/);
 });
 
-test("in a full run one stop is final; otherwise a stopped test is run again", async () => {
+test("one stop is final in a full run and where one follows; otherwise a stopped test is run again", async () => {
   const runs = async (stoppedIsFinal) => {
     let again = 0;
     const first = { timedOut: true, scriptErrors: 0 };
@@ -3968,6 +3969,10 @@ test("in a full run one stop is final; otherwise a stopped test is run again", a
   };
   assert.deepEqual(await runs(true), ["no-verdict", 0]);
   assert.deepEqual(await runs(false), ["no-verdict", 1]);
+  const asked = (...args) => sketchFast.oneStopIsFinal(parseArgs(args));
+  assert.equal(asked("--full", "owed.json"), true);
+  assert.equal(asked("--owe", "owed.json"), true, "its full run follows in the next step");
+  assert.equal(asked(), false, "on a person's computer nothing follows");
 });
 
 test("a test told over several files is found with all of them, and its unplayed files are owed", () => {
