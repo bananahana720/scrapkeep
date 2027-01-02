@@ -84,7 +84,10 @@ func _run() -> void:
 		t.eq("surge lead bonus", run.cogs - before, 260 if fast else 160)
 		game.player.reset_to(Vector3.ZERO)
 		acts.clear()
-	_late_prize(acts, game.run, game.player, paid)
+	var single: Array = Parts.offer_pool(run.class_id(), ["rare"]).filter(func(id: String) -> bool: return Parts.stacked_out(id, [id]))
+	_late_prize(acts, game.run, game.player, paid, str(single[0]), "rare")
+	# Nothing else of this one's rarity can be had: what comes is of a rarity that the altar pays.
+	_late_prize(acts, game.run, game.player, paid, "spare_frame", "")
 	var overtime := preload("res://src/world/overtime.gd").new()
 	var gains := []
 	for rings in 4:
@@ -97,22 +100,22 @@ func _run() -> void:
 
 
 # The altar's prize lies there, and the ball fills up on it before it is picked up with its curse.
-func _late_prize(acts: Fixture, run: RunState, ball: Player, paid: Array) -> void:
+func _late_prize(acts: Fixture, run: RunState, ball: Player, paid: Array, first: String, rarity: String) -> void:
 	var site := acts.spawn("ambush_altar")
 	var at := Vector3(100, 10, 100)
 	acts.complete(site, at)
-	# A part that holds only one copy, whatever this run's luck laid there.
-	var first := "spare_frame"
 	site.pickup_part = first
 	site.pickup_parts = [first]
 	run.parts.append(first)
+	ball.reset_to(Vector3.ZERO)
+	acts.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
 	paid.clear()
 	var wallet: int = run.cogs
 	ball.reset_to(at)
 	acts.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
 	var got: Array = paid[0] if not paid.is_empty() else ["", ""]
-	var kept: bool = Parts.stacked_out(first, run.parts) and got[0] != first and Parts.rarity_of(str(got[0])) == Parts.rarity_of(first)
-	var _gave := t.check("a prize that became one too many gives way to another of its rarity", kept, "%s, paid %s" % [first, paid])
+	var gave: bool = Parts.stacked_out(first, run.parts) and got[0] not in ["", first] and (rarity == "" or Parts.rarity_of(str(got[0])) == rarity)
+	var _gave := t.check("a prize that became one too many gives way to another", gave, "%s, paid %s" % [first, paid])
 	var pay: Dictionary = site.rule["pay"]
 	var due: int = pay["cogs"]
 	var _paid := t.eq("and pays no cogs for a part too many", run.cogs - wallet, due)
