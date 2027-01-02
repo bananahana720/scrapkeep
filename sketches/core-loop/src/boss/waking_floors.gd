@@ -1015,21 +1015,21 @@ func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
 	return age - hopped > HOP_GRACE
 
 
-# Whether a ball is behind the line where this sweep began, until the arm has come half way round to it.
+# Whether a ball lies just behind the line where this sweep began: the arm has more than half a turn to go to it.
 func _before_sweep(flat: Vector3) -> bool:
-	return absf(broom - _swept_from) < PI and angle_difference(_swept_from, atan2(flat.x, flat.z)) * direction < 0.0
+	return fposmod((atan2(flat.x, flat.z) - _swept_from) * direction, TAU) > absf(broom - _swept_from) + PI
 
 
-# The arm on its way to a ball that lies in its path and does not outrun it: where it is now, and how near, 0 to 1.
+# The arm on its way to a ball that lies in its path and does not outrun it: where it is now, and how near its edge, 0 to 1.
 func coming_arm(ball: Vector3, travel: Vector3) -> Dictionary:
 	var far := Vector2(ball.x, ball.z).length()
-	if current_floor() != 3 or opening >= 0 or far < BROOM_IN or far > BROOM_OUT or _before_sweep(ball):
+	if current_floor() != 3 or opening >= 0 or far < BROOM_IN or far > BROOM_OUT:
 		return {}
-	var left := maxf(0.0, BROOM_START - age) + _arm_reaches(ball)
-	var arm := Vector3.BACK.rotated(Vector3.UP, broom)
-	if left > BROOM_LEAD or travel.dot(ball.normalized().rotated(Vector3.UP, direction * PI * 0.5)) >= absf(broom_rate()) * far:
+	var pace := absf(broom_rate()) * far
+	var left := maxf(0.0, BROOM_START - age) + maxf(0.0, _arm_reaches(ball) - BROOM_HALF / pace)
+	if left > BROOM_LEAD or travel.dot(ball.normalized().rotated(Vector3.UP, direction * PI * 0.5)) >= pace:
 		return {}
-	return {"at": arm * far, "share": 1.0 - left / BROOM_LEAD}
+	return {"at": Vector3.BACK.rotated(Vector3.UP, broom) * far, "share": 1.0 - left / BROOM_LEAD}
 
 
 # The next strip the arm is about to sweep, once, when it is due to be marked. Else empty.
