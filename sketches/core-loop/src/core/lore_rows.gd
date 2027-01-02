@@ -125,7 +125,7 @@ const CAMP_QUIPS := [
 	{"id": "camp.quip.tally", "speaker": "tally", "pilot": "tally",
 		"text": ["Rolled past at speed. Logged as present. Well done.", "One lap of camp. No charge. I checked.", "Ledger says you owe Moss a biscuit. Interest waived."]},
 	{"id": "camp.quip.cannon", "speaker": "cannon", "pilot": "remembered_cannon",
-		"text": ["Good roll. Very efficient. Sorry. Old habit.", "I used to count shots. Now I count biscuits.", "Nice line. I'd have scheduled it. I don't do that now."]},
+		"text": ["Good roll. Very efficient. Sorry. Old habit.", "I used to count shots. Now I count biscuits.", "Nice line. I have told nobody. That is a compliment."]},
 	{"id": "camp.quip.patch", "speaker": "patch", "pilot": "line_splicer",
 		"text": ["Cut three command lines before lunch. Kettle stayed warm.", "Left your jumper clips cleaner than I found them. Mostly.", "Do not put me on the roster. Put me near tea."]},
 ]
@@ -979,8 +979,8 @@ const CAMP_EXCHANGES := [
 		"requires_chapter": "remembered_cannon.ch4",
 		"pilots": ["remembered_cannon", "tarn"],
 		"lines": [
-			{"speaker": "cannon", "text": "All four families answered in order today. First time off the grid."},
-			{"speaker": "tarn", "text": "Sounded softer from the bench. Like you meant the last note."},
+			{"speaker": "cannon", "text": "I played the whole thing. Nobody told me when to stop."},
+			{"speaker": "tarn", "text": "I noticed. I've let the tea go cold. Worth it."},
 		],
 	},
 	{
@@ -1032,9 +1032,9 @@ const CAMP_QUIPS_BY_CHAPTER := {
 		5: ["Final patch seated clean. No ghost traffic left on the wire.", "Oxblood rig is cool for once. Put the kettle on."],
 	},
 	"remembered_cannon": {
-		2: ["Brindle filed me as surplus artillery. Flattering, mostly.", "Kept the barrel low past the dam. Old habits fade slowly."],
-		4: ["Four families sang in order today. Nobody scheduled the bar.", "Highdraft lanes feel familiar. Better from the crew's side."],
-		5: ["Played the old tune backwards until it belonged to us.", "Foreman sits on the bench now. Still counts the biscuits."],
+		2: ["Brindle filed me under surplus. There was a stamp and everything.", "Somebody left the gate open for me. I have shut it. Gently."],
+		4: ["Somebody hummed along today. I slowed down so they could.", "They put a cushion behind me. I have not dared to move."],
+		5: ["Played the old tune for everybody. Moss joined in with a spoon.", "There is a hook on the wall. It holds my scarf."],
 	},
 	"line_splicer": {
 		2: ["Found my old jumper lead behind the gate. Still warm.", "Chalk arrow pointed straight at Brindle's relay box."],

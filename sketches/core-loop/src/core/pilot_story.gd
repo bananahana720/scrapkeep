@@ -274,7 +274,7 @@ const CHAPTERS := [
 		"title": "Remembered",
 		"accepts": ["mind_quieted"],
 		"work_order": "wo_cannon_1", "alt_loadout": "", "hidden": false,
-		"note": "One rim gun stopped firing during the Crown storm and rolled down to camp alone. It arrived oiled, apologetic, and humming Sable's riff.",
+		"note": "It came down the hill alone, oiled and very polite. Moss asked what it wanted. It had written a list. The list said sorry.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -282,7 +282,7 @@ const CHAPTERS := [
 		"title": "Cannon's Mark",
 		"accepts": ["brindle_mark_cannon"],
 		"work_order": "", "alt_loadout": "alt_cannon_lane_walk", "hidden": false,
-		"note": "Brindle filed the Cannon as reclaimed artillery before seeing it call a lane on the off-beat. The ledger page tore straight down the middle.",
+		"note": "Brindle stamped the Cannon as surplus. The Cannon held still for it, to be helpful. Then it sat on the stamp.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -290,7 +290,7 @@ const CHAPTERS := [
 		"title": "Old Acquaintance",
 		"accepts": ["dig_mark_cannon", "order:wo_cannon_2"],
 		"work_order": "wo_cannon_2", "alt_loadout": "alt_cannon_rush_wake", "hidden": false,
-		"note": "The Waking recognised the Cannon's ring cadence from before the handover. Both machines paused a full measure before the floor dropped.",
+		"note": "The Waking knew its voice. The Cannon said good evening. Nobody had ever said that to the Waking, and it needed a minute.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -298,7 +298,7 @@ const CHAPTERS := [
 		"title": "Four Families",
 		"accepts": ["ach_cannon_recital", "order:wo_cannon_3"],
 		"work_order": "wo_cannon_3", "alt_loadout": "", "hidden": false,
-		"note": "Lane, split, rush, and plate landed in order without a metronome in sight. The gun stopped correcting its own pitch after bar four.",
+		"note": "Four songs and no clock. It got one note wrong and looked round to see who was cross. Everybody was tapping along.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.cannon_ch4_recital"],
 	},
 	{
@@ -306,7 +306,7 @@ const CHAPTERS := [
 		"title": "Old Tune",
 		"accepts": ["ach_cannon_old_tune", "crown_mark_cannon"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "The Mind played the crew's song one note wrong for years. Its own gun climbed the spire and played the melody right back.",
+		"note": "The Mind had the crew's song one note wrong for years. The Cannon went up and played it properly. Then it asked if that was too loud.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
