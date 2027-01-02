@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// quirk: a red part is told in the words it wrote for GitHub (scripts/lib/say-red.mjs), also while the rest still runs.
+
 import { spawnSync } from "node:child_process";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 
@@ -29,6 +31,7 @@ export function judgeRuns(runs) {
     return {
       state: "red",
       names: red.map((job) => job.name),
+      red: red.filter((job) => job.conclusion === "failure").map(({ id, name }) => ({ id, name })),
       isOpen: red.some((job) => job.failedSteps?.includes(FULL_RUNS)),
     };
   const open = jobs.filter((job) => job.status !== "completed").map((job) => job.name);
@@ -79,10 +82,23 @@ export function readRuns(sha, options) {
     ...run,
     jobs: readAll(
       `repos/${REPO}/actions/runs/${run.id}/jobs?`,
-      '[.jobs[] | {name, status, conclusion, failedSteps: [.steps[]? | select(.conclusion == "failure") | .name]}]',
+      '[.jobs[] | {id, name, status, conclusion, failedSteps: [.steps[]? | select(.conclusion == "failure") | .name]}]',
       options,
     ),
   }));
+}
+
+export function sayReds(red, options) {
+  return red.flatMap(({ id, name }) => {
+    const said = JSON.parse(
+      askGitHub(
+        `repos/${REPO}/check-runs/${id}/annotations?per_page=50`,
+        '[.[] | select(.annotation_level == "failure" and .title != "") | .title + ": " + .message]',
+        options,
+      ),
+    );
+    return said.map((text) => `  ${name}: ${text}`);
+  });
 }
 
 function shaOf(word) {
@@ -109,6 +125,7 @@ function main(word = "HEAD") {
     const sha = shaOf(word);
     const found = judgeRuns(readRuns(sha));
     console.log(saySha(sha, found));
+    for (const line of sayReds(found.red ?? [])) console.log(line);
     return exitOf(found);
   } catch (error) {
     console.error(`ci:state: ${error.message}`);

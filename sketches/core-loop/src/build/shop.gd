@@ -185,6 +185,8 @@ func buy(index: int) -> Dictionary:
 	var rack = _rack() if ActiveOffers.is_offer(part_id) else null
 	if ActiveOffers.is_offer(part_id) and (rack == null or rack.active_id == ActiveOffers.active_of(part_id)):
 		return _result(false, SOLD_OUT, part_id)
+	if Parts.stacked_out(part_id, ctx.run.parts):
+		return _result(false, CAPPED, part_id)
 	var cost: int = price(part_id)
 	if not ctx.run.spend_cogs(cost):
 		return _result(false, CANT_AFFORD, part_id, cost)
@@ -402,6 +404,8 @@ func buy_top() -> Dictionary:
 		return _result(false, SOLD_OUT)
 	if t["locked"]:
 		return _result(false, LOCKED, t["part_id"])
+	if Parts.stacked_out(t["part_id"], ctx.run.parts):
+		return _result(false, CAPPED, t["part_id"])
 	if not ctx.run.spend_cogs(t["price"]):
 		return _result(false, CANT_AFFORD, t["part_id"], t["price"])
 	top["sold"] = true
@@ -691,6 +695,8 @@ func buy_tri_terminal(index: int) -> Dictionary:
 	if index < 0 or index >= tri_terminal.size() or bool(tri_terminal[index]["sold"]):
 		return _result(false, SOLD_OUT)
 	var part_id := String(tri_terminal[index]["part_id"])
+	if Parts.stacked_out(part_id, ctx.run.parts):
+		return _result(false, CAPPED, part_id)
 	var cost: int = price(part_id)
 	if not ctx.run.spend_cogs(cost):
 		return _result(false, CANT_AFFORD, part_id, cost)

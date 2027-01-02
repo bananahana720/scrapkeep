@@ -166,6 +166,10 @@ func _needs_airborne_wake() -> bool:
 	return false
 
 
+func needs_whole_step() -> bool:
+	return super() or _over_deck(global_position) > -INF
+
+
 func _move_body(delta: float, desired: Vector3) -> void:
 	if torn_off():
 		super(delta, desired)
@@ -174,6 +178,8 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	if horizontal.length() < 1.0:
 		horizontal = desired
 	var ground: float = terrain.height(global_position.x, global_position.z) if terrain != null else 0.0
+	if lod_tier == LodTier.NEAR and global_position.y - ground > HOVER + BUILT_M:
+		ground = maxf(ground, _over_deck(global_position))
 	velocity = Vector3(horizontal.x, (ground + HOVER - global_position.y) * CLIMB, horizontal.z)
 	_move_hover(delta, CLIMB)
 

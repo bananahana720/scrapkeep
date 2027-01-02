@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { FULL_RUNS, exitOf, judgeRuns, readRuns, saySha } from "./ci-state.mjs";
+import { FULL_RUNS, exitOf, judgeRuns, readRuns, sayReds, saySha } from "./ci-state.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
 
 const job = (name, conclusion, status = "completed") => ({ name, status, conclusion });
@@ -76,6 +76,21 @@ test("a red in the step of the full runs says that a fault may hide there, anoth
   const workflow = readFileSync(path.join(REPO_ROOT, ".github/workflows/ci.yml"), "utf8");
   const step = workflow.split(/^ {6}- /m).find((text) => /sketch-fast\.mjs --full /.test(text));
   assert.equal(/^name: (.*)$/m.exec(step ?? "")?.[1], FULL_RUNS);
+});
+
+test("the failed jobs, not the cancelled ones, are asked for the words they wrote", () => {
+  const ended = (id, name, conclusion) => ({ id, ...job(name, conclusion) });
+  const jobs = [ended(11, "Lint", "failure"), ended(12, "Docs", "cancelled")];
+  const { red } = judgeRuns([run(1, "pull_request", jobs)]);
+  assert.deepEqual(red, [{ id: 11, name: "Lint" }]);
+  const routes = [];
+  const spawn = (_cmd, [, route]) => {
+    routes.push(route);
+    return { status: 0, stdout: JSON.stringify(["lint:x: failed after 1.00 s"]) };
+  };
+  assert.deepEqual(sayReds(red, { spawn }), ["  Lint: lint:x: failed after 1.00 s"]);
+  assert.equal(routes.length, 1);
+  assert.match(routes[0], /\/check-runs\/11\/annotations/);
 });
 
 test("asking for help prints the usage and ends with 0", () => {
