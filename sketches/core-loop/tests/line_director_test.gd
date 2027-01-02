@@ -1222,7 +1222,19 @@ func _facts() -> void:
 		_t.check("fact does not hold: %s" % need, not RunFacts.holds(facts, need))
 
 
+# Play almost never gives 40 quiet seconds, so a crew must have something to say about what the ball does.
+func _crews_answer() -> void:
+	for crew: String in Director.CREWS:
+		var moments: Array = LineRows.ROWS.filter(func(row: Dictionary) -> bool: return row.speaker == crew) \
+				.map(func(row: Dictionary) -> String: return row.moment)
+		for moment: String in ["fight_over", "near_miss", "flight_long", "flight_stupid", "odd_win", "same_hole", "beat_felt"]:
+			_t.check("%s has a line for %s" % [crew, moment], moment in moments)
+		_t.check("%s keeps under half its lines for quiet_long" % crew, moments.count("quiet_long") * 2 < moments.size(),
+			"%d of %d" % [moments.count("quiet_long"), moments.size()])
+
+
 func _shipped_rows() -> void:
+	_crews_answer()
 	var rows: Array = LineRows.ROWS.duplicate()
 	if T.plant_active("--plant-wrong-thing"):
 		rows.append(_row("wrong.thing", "quiet_long", "moss", {"thing": "hen", "text": "Line."}))
