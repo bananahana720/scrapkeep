@@ -3,11 +3,12 @@
 #   scripts/mac-engine/prove.sh <new folder> [RUNS]
 # It ends well when the card was late in every run and the mended engine lost nothing. How often the engine as it is loses
 # something is the other half of the answer. card_failed above 0: the system stopped the work itself, so that run says nothing. Only the
-# mended engine reports that; it stands in for the other one, which gets the same work. A run takes about 8 s. One that still
-# goes after HUNG_AFTER seconds (120) is ended and listed as hung: neither lost nor kept, and nothing is proven.
+# mended engine reports that; it stands in for the other one, which gets the same work. The rounds of a run take about 8 s, a
+# whole run under half a minute. One that still goes after HUNG_AFTER seconds (120) is ended and listed as hung: neither lost nor kept, and nothing is proven.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); mkdir "$1"; out=$(cd "$1" && pwd); runs=${2:-10}
-engines=$HOME/.cache/scrapkeep-engine/mac; bad=0; hung_after=${HUNG_AFTER:-120}
+engines=$HOME/.cache/scrapkeep-engine/mac; bad=0; hung_after=${HUNG_AFTER:-120}; pid=
+trap '[ -z "$pid" ] || kill -9 "$pid" 2>/dev/null || true' EXIT
 count() { grep -c "$1" "$log" || true; }
 # quirk: without a debugger a hidden Godot on a Mac crashes as it starts, and --debug is one.
 hidden="--embedded --rendering-driver metal --debug --skip-breakpoints --ignore-error-breaks"
@@ -23,6 +24,7 @@ for run in $(seq "$runs"); do
       sleep 0.2
     done
     wait "$pid" 2>/dev/null || true
+    pid=
     if [ "$hung" = 1 ]; then
       echo "$engine $run: hung, ended after $hung_after s, neither lost nor kept" | tee -a "$out/results.txt"
       bad=1
