@@ -134,8 +134,9 @@ func _start() -> void:
 	game.world.director.paused = true
 
 
-# The cases are about one machine's own warning. Crews of the park's jobs walk up to the ball as well, and one that calls
-# or marks the ring would be taken for it, so they stand still. Sent away, they would count as beaten and end the stage.
+# The cases are about one machine's own warning. Crews of the park's jobs are about as well, and one that calls or marks
+# the ring would be taken for it, so they do not step and never come to a call. They may still be moved from outside.
+# Sent away, they would count as beaten and end the stage.
 func _alone(own: Array) -> void:
 	for enemy: CollisionObject3D in get_nodes_in_group("enemy"):
 		if not enemy in own:
