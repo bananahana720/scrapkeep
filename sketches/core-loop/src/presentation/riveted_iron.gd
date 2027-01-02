@@ -3,12 +3,13 @@ extends RefCounted
 ## metres. assets/shaders/works_steel.gdshader puts paint, seams, rivets and rust on them from that, and
 ## works_concrete.gdshader reads the same plates as poured panels.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const STEEL := preload("res://assets/shaders/works_steel.gdshader")
 const CONCRETE := preload("res://assets/shaders/works_concrete.gdshader")
 const GLASS := preload("res://assets/shaders/works_glass.gdshader")
-const SCANS := preload("res://assets/textures/surfaces/works_ah.webp")
-const SCAN_RELIEF := preload("res://assets/textures/surfaces/works_nr.webp")
+const AH_PATH := "res://assets/textures/surfaces/works_ah.webp"
+const NR_PATH := "res://assets/textures/surfaces/works_nr.webp"
 const WEAR := preload("res://assets/textures/pbr/works_steel_wear.webp")
 const DENTS := preload("res://assets/textures/pbr/works_steel_dents.webp")
 
@@ -74,8 +75,8 @@ static func concrete() -> ShaderMaterial:
 		_concrete = ShaderMaterial.new()
 		_concrete.shader = CONCRETE
 		_concrete.resource_name = "works_concrete"
-		_concrete.set_shader_parameter("surface_ah", SCANS)
-		_concrete.set_shader_parameter("surface_nr", SCAN_RELIEF)
+		_concrete.set_shader_parameter("surface_ah", BackgroundLoads.scan(AH_PATH))
+		_concrete.set_shader_parameter("surface_nr", BackgroundLoads.scan(NR_PATH))
 		_concrete.set_shader_parameter("wear_tex", WEAR)
 	return _concrete
 

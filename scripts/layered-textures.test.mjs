@@ -148,7 +148,7 @@ test("L63 finds nothing in the game, and each planted fault", { skip: !existsSyn
   };
   const surfaces = "res://assets/textures/surfaces/";
   for (const [list, rel, from, to, count] of [
-    ["scripts", "src/presentation/riveted_iron.gd", `${surfaces}works_ah`, `${surfaces}worn_ah`, 1],
+    ["scripts", "src/presentation/trough_feet.gd", `${surfaces}works_ah`, `${surfaces}worn_ah`, 1],
     ["scripts", "src/core/worn_paint.gd", "BackgroundLoads.scan(", "load(", 1],
     [
       "scripts",
