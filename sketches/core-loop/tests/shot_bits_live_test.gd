@@ -3,9 +3,9 @@ extends SceneTree
 const Measurement := preload("res://tools/pattern_dps.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Synergies := preload("res://src/build/synergies.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const PartDef := preload("res://src/build/part_def.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
@@ -13,6 +13,7 @@ const BuildReadout := preload("res://src/ui/build_readout.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const Palette := preload("res://src/core/palette.gd")
+const TakeOff := preload("res://tests/support/take_off.gd")
 
 # Shot bits in live combat (design-v3/ABILITY-MUTATIONS.md B1 to B4, units U1 and U2): the
 # build's held parts make the shot's bits, a player's own weapon press carries them, a proc
@@ -155,19 +156,20 @@ func _check_dormant_evolutions() -> void:
 		var pair: Array = all[into]
 		for missing in 2:
 			_hold([pair[0], pair[1], into], ShotBits.ALL)
-			if not Fabricators.can_scrap(pair[missing], _game.run):
+			var leaving: String = pair[missing]
+			if not (Parts.def(leaving) as PartDef).patterns.is_empty() or Parts.rarity_of(leaving) == "relic":
 				continue
-			var result := Fabricators.scrap_part(_game.run, pair[missing], _build())
+			var _left := TakeOff.part(_game.run, _build(), leaving)
 			var remaining := [pair[1 - missing]]
 			for live in range(ShotBits.ALL + 1):
 				_game.tuning.set_value("shot_bits_live", live)
 				var expected := ShotBits.shot(_live_masks(remaining, live))
-				if not result.ok or into not in _game.run.parts or _build().shot_bits() != expected.bits \
+				if into not in _game.run.parts or _build().shot_bits() != expected.bits \
 						or _build().dropped_shot_bits() != ShotBits.names(expected.dropped):
 					failures.append([into, pair[missing], live, _build().shot_bits(), expected.bits])
 				checked += 1
-	_report("scrapping an ingredient removes the evolved shot bits", checked >= 22 * (ShotBits.ALL + 1) and failures.is_empty(),
-		"%d scrap and mask pairs, first mismatches %s" % [checked, failures.slice(0, 5)])
+	_report("taking an ingredient off removes the evolved shot bits", checked >= 22 * (ShotBits.ALL + 1) and failures.is_empty(),
+		"%d part and mask pairs, first mismatches %s" % [checked, failures.slice(0, 5)])
 
 
 func _masks(parts: Array) -> Array:

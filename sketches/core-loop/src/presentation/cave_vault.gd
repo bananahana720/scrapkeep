@@ -14,6 +14,7 @@ extends RefCounted
 ## A slab of roof that can fall brings its own low piece of roof and its own opening, see SLAB_*.
 
 const NearPlants := preload("res://src/world/near_plants.gd")
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const VaultSkin := preload("res://src/presentation/cave_vault.gdshader")
 const ShaftSkin := preload("res://src/presentation/cave_shaft.gdshader")
 
@@ -278,7 +279,7 @@ func shade(views: Array[Node]) -> void:
 		if view != null and view.layers == 1 and not view is NearPlants \
 				and view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON \
 				and shades(view.global_transform * view.get_aabb()):
-			view.layers = ROOFED
+			PictureLayers.put(view, ROOFED)
 
 
 ## A smooth height under the drawn roof, cheap enough for every frame, for whoever has to stay below it.
