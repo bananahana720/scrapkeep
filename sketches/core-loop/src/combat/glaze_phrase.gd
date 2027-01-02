@@ -32,10 +32,13 @@ const GOES_S := 0.5
 const BRAKES_M := 10.0
 const BRAKES_S := 2.0 * BRAKES_M / ROLL_MPS
 const WHEEL_M := 3.0
-# The wheel is about 4 m wide, and its lane a little more.
-const LANE_HALF_M := 3.2
+# The middle of a ball that the wheel just touches is this far from its line, and its lane is as wide.
+const LANE_HALF_M := 2.7
 const FAN_M := 60.0
 const FAN_HALF := PI / 4.0
+# The fire runs out over the ground this fast, and passes every place for so long. It is drawn and it burns by these.
+const FAN_MPS := 115.0
+const FAN_BLOWS_S := 1.0
 # From the middle of the yard it breathes over a whole half, and gives that much more time to leave it.
 const MIDDLE_M := 12.0
 const FAN_HALF_MIDDLE := PI / 2.0
@@ -316,8 +319,9 @@ func _aim_roll() -> void:
 	yaw_to = _towards(from, goal)
 	if plates == 0:
 		return
-	var reach := goal.distance_to(from) + (LEAP_M if plates == 1 else 0.0)
-	_mark("roll", "lane", from, way, reach, LANE_HALF_M, long, roll_s(goal.distance_to(from)) + (float(LONG[&"leap"]) if plates == 1 else 0.0))
+	# Where it leaps it touches nobody, so its lane ends where it leaves the ground.
+	var reach := goal.distance_to(from)
+	_mark("roll", "lane", from, way, reach, LANE_HALF_M, long, roll_s(reach))
 
 
 # What is laid down in the middle of a state: the second line before the first roll ends, and the tail's ring.
@@ -355,6 +359,13 @@ func _drop_marks() -> void:
 	while not marks.is_empty():
 		var mark: Dictionary = marks.pop_back()
 		spent.emit(mark)
+
+
+# Whether the fire of a fan is at a place: not before it gets there, and not once it has passed.
+static func burns(mark: Dictionary, at: Vector3) -> bool:
+	var mouth: Vector3 = mark.from
+	var since := -float(mark.left) - (mouth - at).slide(Vector3.UP).length() / FAN_MPS
+	return since >= 0.0 and since <= FAN_BLOWS_S
 
 
 # The marked blow that falls next on a ball that rolls on as it does. When none would, the next one of all.

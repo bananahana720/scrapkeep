@@ -517,8 +517,8 @@ func _on_mark(mark: Dictionary) -> void:
 	node.set(&"struck_by", w.kind)
 	node.set_progress(0.0)
 	_signs[mark.serial] = {"mark": mark, "node": node}
-	if mark.id == "cross" or mark.id == "tail" or mark.id == "land":
-		_sound("warn_tether", 0.9 if mark.id == "cross" else 1.2, 3.0, from)
+	if mark.id != "fan":
+		_sound("warn_tether", 0.9 if mark.shape == "lane" else 1.2, 3.0, from)
 
 
 func _step_signs(w: Warden) -> void:
@@ -563,7 +563,7 @@ func _drop_sign(serial: int) -> void:
 # it only throws.
 func _blow(w: Warden, id: String, once: int) -> void:
 	var node: Telegraph = _signs[once].node
-	if _hurt == once or not node.contains(_ball_at(w)):
+	if _hurt == once or not node.contains(_ball_at(w)) or (id == "fan" and not Phrase.burns(_signs[once].mark, _ball_at(w))):
 		return
 	_hurt = once
 	struck[id] += 1
