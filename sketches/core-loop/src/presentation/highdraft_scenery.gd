@@ -1757,7 +1757,7 @@ void fragment() {
 static func _build_runner_trace(parent: Node3D, map, ground: Callable) -> void:
 	var paths := [
 		[Vector2(-14.0, -535.0), Vector2(0.0, -437.0)],
-		[Vector2(14.0, -172.0), Vector2(0.0, -77.0)],
+		[Vector2(14.0, -172.0), Vector2(0.0, -80.0)],
 		[Vector2(-14.0, 150.0), Vector2(0.0, 233.0)],
 		[Vector2(0.0, 412.0), Vector2(0.0, 515.0), Vector2(39.0, 447.5), Vector2(-39.0, 447.5), Vector2(0.0, 470.0)],
 	]

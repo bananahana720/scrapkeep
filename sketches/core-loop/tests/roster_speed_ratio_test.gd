@@ -32,6 +32,10 @@ const SOURCES := {
 	"splitter": {"script": "splitter", "travel": "WALK", "burst": ""},
 	"splitter_pod": {"script": "splitter_pod", "travel": "WALK", "burst": ""},
 	"ballast_heavy": {"script": "ballast_heavy", "travel": "WALK", "burst": ""},
+	"tail_loader": {"script": "tail_loader", "travel": "WALK", "burst": ""},
+	"powder_car": {"script": "powder_car", "travel": "WALK", "burst": ""},
+	"toller": {"script": "toller", "travel": "WALK", "burst": ""},
+	"pourer": {"script": "pourer", "travel": "WALK", "burst": ""},
 }
 # Every other kind holds its ground (fixed) or hovers in place (winch_drone).
 const STATIONARY := ["lobber", "vault", "warden", "mag_trapper", "hooker", "netcaster", "bola_thrower",

@@ -172,7 +172,7 @@ func pick(i: int) -> void:
 		for other: String in staged.duplicate():
 			if Companion.family_of(other) == Companion.family_of(id):
 				staged.erase(other)
-		while staged.size() >= game.run.companion_seats():
+		while staged.size() >= Companion.SOCKETS:
 			staged.pop_front()
 		staged.append(id)
 	_seat_staged()
@@ -343,12 +343,8 @@ func _name_of(id: String) -> String:
 
 func socket_icons() -> Array[String]:
 	var out: Array[String] = []
-	var seats: int = game.run.companion_seats()
 	for i in Companion.SOCKETS:
-		if i >= seats:
-			out.append("res_core")
-		else:
-			out.append(String(PIECE_ICONS.get(staged[i], "disc")) if i < staged.size() else "")
+		out.append(String(PIECE_ICONS.get(staged[i], "disc")) if i < staged.size() else "")
 	return out
 
 

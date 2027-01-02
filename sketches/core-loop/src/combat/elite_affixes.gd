@@ -53,7 +53,7 @@ const MACHINE_MOUNT_Y := {
 	"line_cutter": 0.68,
 	"anchor_crew": 3.09,
 	"kite_drone": 1.42,
-	"ballast_heavy": 1.88,
+	"ballast_heavy": 0.66,
 	"gap_net": 3.02,
 }
 # Kinds whose bolted attachment rides on a moving body bone instead of the static hull.

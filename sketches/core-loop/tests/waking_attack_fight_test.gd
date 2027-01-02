@@ -5,8 +5,8 @@ const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 
-# A big hit is a fifth of the 160 health a player usually has by this fight.
-const BIG_HIT := 32.0
+# A big hit is two fifths of the 160 health a player usually has by this fight.
+const BIG_HIT := 64.0
 
 var t := T.new("waking_attack_fight_test")
 var hits := []
@@ -43,8 +43,6 @@ func _run() -> void:
 	for tick in Engine.physics_ticks_per_second * 7:
 		await physics_frame
 	t.eq("no timed drop", boss.phase, 1)
-	# The first floor may have bitten it already. Four blows in all are its whole health.
-	game.run.hp = game.run.max_hp
 	boss.jump_to_phase(2)
 	player.reset_to(top + Vector3(0, -8, -18), Vector3.ZERO)
 	for tick in Engine.physics_ticks_per_second * 2:
@@ -52,7 +50,9 @@ func _run() -> void:
 	for i in [0, 2]:
 		for hit in 2:
 			boss.floors.strike(boss.floors.target(i), true, 0)
+	# Three blows are its whole health, and a fight stands still once the ball is dead.
 	for tick in Engine.physics_ticks_per_second * 14:
+		game.run.hp = game.run.max_hp
 		await physics_frame
 	for kind in ["waking_bite", "waking_fall"]:
 		var struck := hits.filter(func(h): return h[0] == kind)
@@ -60,7 +60,7 @@ func _run() -> void:
 			continue
 		var told := tells.filter(func(tell): return tell[0] == kind and tell[2] < struck[0][2])
 		t.near("the mark of a %s stands for its full time" % kind, struck[0][2] - told[-1][2], Floors.TEETH_WARN if kind == "waking_bite" else Floors.SLAB_WARN, 0.02)
-		t.near("one fifth of the usual full health", struck[0][1], BIG_HIT, 0.01)
+		t.near("two fifths of the usual full health", struck[0][1], BIG_HIT, 0.01)
 	var close := INF
 	for i in range(1, hits.size()):
 		close = minf(close, hits[i][2] - hits[i - 1][2])
@@ -69,6 +69,7 @@ func _run() -> void:
 	game.run.armor_mode = true
 	game.run.mass = 800.0
 	boss.jump_to_phase(3)
+	game.run.hp = game.run.max_hp
 	player.reset_to(boss.arena_center() + Vector3.UP * 10 + Vector3.RIGHT * 18, Vector3.ZERO)
 	var before: float = game.run.metrics["hull_damage"]
 	for tick in Engine.physics_ticks_per_second * 7:

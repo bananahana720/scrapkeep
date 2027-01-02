@@ -8,6 +8,7 @@ extends Node3D
 ##   posts    places of mooring posts with a low lamp and stones round the foot. Each stands on the waterline, on the
 ##            way from the middle of the lake through its place
 
+const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const Shoreline := preload("res://src/presentation/still_lake_edge.gd")
 const Twins := preload("res://src/presentation/still_lake_twins.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
@@ -442,7 +443,7 @@ func _room_for_px() -> float:
 
 func _ask(id: int) -> void:
 	var part := instance_from_id(id) as GeometryInstance3D
-	if part == null or not part.layers & 1 or not (part is MeshInstance3D or part is MultiMeshInstance3D) or is_ancestor_of(part) or _player.is_ancestor_of(part):
+	if part == null or not part.layers & (1 | CaveVault.ROOFED) or not (part is MeshInstance3D or part is MultiMeshInstance3D) or is_ancestor_of(part) or _player.is_ancestor_of(part):
 		return
 	var space: AABB = part.global_transform * part.get_aabb()
 	# The engine names some parts wherever they are, the sky above the park among them.
