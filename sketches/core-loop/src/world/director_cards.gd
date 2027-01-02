@@ -10,7 +10,8 @@ const NEAR_FIGHTER_CAP := 24
 const HORDE_TOTAL_BASE := 60
 const HORDE_TOTAL_MAX := 112
 # Where the park's own crowd stops growing. A player who wins never meets it: it holds only for one who falls behind.
-const CROWD_STOPS := 64
+# It is also the most machines alive in a park at once: one costs 1 to 2 ms of every picture of a horde.
+const CROWD_STOPS := 24
 # How many times that number of machines count as a full crowd. At a sixth more than the number a crowd at its limit
 # would no longer count as full without a last push.
 const FULL_CROWD := 1.1

@@ -21,7 +21,7 @@ const FADE_MOST_S := 30.0
 const REST_S := Vector2(12.0, 20.0)
 const REST_MOST_M := 320.0
 # Groups of full machines. The many of a horde are its light ones (horde_crowd.gd), these are the danger among them.
-const HORDE_GROUPS := Vector2i(2, 4)
+const HORDE_GROUPS := Vector2i(3, 4)
 # One that the player called is never the smallest.
 const ASKED_GROUPS := 3
 const PEAK := 0.7
@@ -40,6 +40,8 @@ var hordes := 0
 var asked := false
 # The ball was hurt so badly in this horde that nobody new comes and its leaders stop throwing.
 var spent := false
+# The next horde was called and found no room. Until it comes the clock sends nobody else.
+var _waits := false
 var _left := 0.0
 var _shots_call := false
 # So many times as long the clock waits for the shots now.
@@ -142,7 +144,7 @@ func rest_here() -> void:
 ## is put aside for the next horde, up to the shortest rest, so a longer rest does not end in a bigger one. So is what
 ## falls due while the ball is in a `quiet` place.
 func let_through(groups: int, quiet := false) -> int:
-	if phase == Phase.BUILD and not quiet:
+	if phase == Phase.BUILD and not quiet and not _waits:
 		return groups
 	if phase != Phase.FADE and _rest_s < REST_S.x:
 		_put_aside(groups)
@@ -174,6 +176,12 @@ func left_over(groups: int, none_stood: bool) -> void:
 		phase = Phase.BUILD
 		_left = WAIT_S
 		_stretch = 1.0
+		_waits = true
+
+
+## A horde is due and the park is too full for its first group.
+func waits_for_room() -> bool:
+	return _waits and phase == Phase.BUILD
 
 
 func _enter(next: Phase) -> void:
@@ -185,6 +193,7 @@ func _enter(next: Phase) -> void:
 			_left = _rng.randf_range(wait.x, wait.y) * _stretch
 			_rest_s = 0.0
 			asked = false
+			_waits = false
 		Phase.SIGN:
 			_left = SIGN_S
 			spent = false

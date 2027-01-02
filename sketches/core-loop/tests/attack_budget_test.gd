@@ -227,7 +227,7 @@ func _crowd_size() -> int:
 	d.heft_class = LATE_HEFT
 	d.spike = true
 	_test.eq("all near fighters are in the attack rotation", d.near_cap(), Director.NEAR_FIGHTER_CAP)
-	_test.check("the rest of the horde has its own budget", d.cap() > d.near_cap())
+	_test.check("a park holds no more than are in the attack rotation", d.cap() == 24 and d.total_cap() == 24)
 	return d.near_cap()
 
 
