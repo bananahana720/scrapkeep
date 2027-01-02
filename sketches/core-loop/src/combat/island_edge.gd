@@ -30,13 +30,12 @@ static func nearest_rim(terrain, at: Vector3, reach: float, drop: float) -> Dict
 
 
 # The nearest place where the ground breaks off. A slope that only runs down `drop` metres is no edge: what is
-# thrown there lands on it again.
-static func nearest_break(terrain, at: Vector3, reach: float, drop: float) -> Dictionary:
-	var best := {}
+# thrown there lands on it again. Asked for a few directions at a time, it takes what the ones before found as `best`.
+static func nearest_break(terrain, at: Vector3, reach: float, drop: float, first := 0, last := DIRECTIONS, best := {}) -> Dictionary:
 	if terrain == null:
 		return best
 	var base: float = terrain.height(at.x, at.z)
-	for i in DIRECTIONS:
+	for i in range(first, last):
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / DIRECTIONS)
 		var before := at
 		before.y = base

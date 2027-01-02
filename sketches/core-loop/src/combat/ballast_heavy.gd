@@ -37,6 +37,8 @@ const OVER := 1.2
 const POST_NEAR := 1.0
 const EDGE_GUARD := 1.5
 const RESCAN := 1.0
+# Where it found no edge it looks again every RESCAN, this many of the sixteen directions in one step.
+const LOOKS := 2
 const SLAM_RADIUS := 5.0
 const SLAM_REACH := 2.5
 const SLAM_DAMAGE := 12.0
@@ -77,6 +79,9 @@ var stands_in := POST_IN
 var spent_left := 0.0
 
 var _scan := 0.0
+var _looked := 0
+var _looks_from := Vector3.ZERO
+var _seen := {}
 var _slab: MeshInstance3D
 var _body: MeshInstance3D
 var _body_rest_y := 0.0
@@ -152,7 +157,6 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		return
 	_scan -= delta
 	if _scan <= 0.0:
-		_scan = RESCAN
 		_read_rim()
 	_watch_stake()
 	_watch_footing()
@@ -229,8 +233,18 @@ func _rings_out(_grounded: bool) -> bool:
 
 func _read_rim() -> void:
 	if not rim.is_empty():
+		_scan = RESCAN
 		return
-	rim = IslandEdge.nearest_break(terrain, global_position, SEEK, RIM_DROP)
+	if _looked == 0:
+		_looks_from = global_position
+		_seen = {}
+	var upto := mini(_looked + LOOKS, IslandEdge.DIRECTIONS) if beached else IslandEdge.DIRECTIONS
+	_seen = IslandEdge.nearest_break(terrain, _looks_from, SEEK, RIM_DROP, _looked, upto, _seen)
+	_looked = upto % IslandEdge.DIRECTIONS
+	if _looked != 0:
+		return
+	_scan = RESCAN
+	rim = _seen
 	if not rim.is_empty():
 		stands_in = post_in(terrain, rim)
 		EdgeRail.raise(world_root, terrain, rim, self, holds.player if holds != null else null)
