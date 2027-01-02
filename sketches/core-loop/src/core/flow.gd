@@ -1496,6 +1496,11 @@ func arrival_velocity(index: int, carried: Vector3, crossing := true) -> Vector3
 
 
 func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
+	# The ground would quietly be the last park's: a tool or test that asks for a park the table lacks measures a wrong one.
+	if index > int(ctx.stages.COUNT) and OS.has_feature("editor"):
+		push_error("flow: stage %d is outside the table, which ends at %d; parks behind a run need --table=beyond" % [index, ctx.stages.COUNT])
+		get_tree().quit(2)
+		return
 	var over_crest := riding_exit() and state == LAUNCH
 	var height := entry_lift(index)
 	_entering = true
