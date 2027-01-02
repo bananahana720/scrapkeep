@@ -3,6 +3,7 @@ extends "res://tests/support/rule_breakers_yard.gd"
 
 # Two rule-breaking items in one hand. A wall that is down is down for the other item too: No Floor throws the pack off it
 # and drives it back into it, and the Ramrod's shot goes past those that fall already and turns the next wall down.
+# guards: src/combat/crew_fitter.gd redirect_knock
 
 const LEVEL := Vector2(14.0, -385.0)
 
