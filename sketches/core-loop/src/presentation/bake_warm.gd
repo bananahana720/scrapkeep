@@ -290,7 +290,10 @@ var _first_queue: Array = []
 var _shown: Array[Node3D] = []
 var _scheduled := {}
 var _extra_queue: Array = []
-# The lists asked for so far. Each keeps its materials, and those keep what the driver made.
+# What the next park draws. This park is ready without it, and no cover stays shut for it.
+var _later_queue: Array = []
+# The lists asked for so far. Each keeps its materials, and those keep what the driver made. A shader written in code is
+# a copy in there: the real one still has to be asked for, but the driver finds it in its own store.
 var _lists: Array[FirstMeshes] = []
 var _asked_meshes: Array[RID] = []
 var _pending_stage := 0
@@ -311,6 +314,8 @@ var _compiles_before := 0
 var _known := false
 var _together := 1
 var _asked_frame := -1
+# Meshes went to the driver behind a cover, and nobody has waited for them yet.
+var _unanswered := false
 # Asked for behind the cover of a first start. They stand until the driver is done.
 var _parked: Array[Node3D] = []
 var _piece_mat: StandardMaterial3D
@@ -477,24 +482,27 @@ func _queue_stage(stage: int) -> void:
 			if live_pacing:
 				_ask_lists_up_to(stage)
 				queue_row_extras(row, world, boss)
-				_ask_list(_map_of(stage + 1))
-			if not is_warmed():
+				_ask_list(_map_of(stage + 1), _later_queue)
+			if not is_warmed() or not _later_queue.is_empty():
 				set_process(true)
 			return
 
 
 # What a park draws is asked for while the park before it is played. Who starts further on asks for all lists until there.
 func _ask_lists_up_to(stage: int) -> void:
+	# Whoever was quick has left the park before its rest was asked for.
+	_extra_queue = _later_queue + _extra_queue
+	_later_queue = []
 	for at in range(1, stage + 1):
-		_ask_list(_map_of(at), true)
+		_ask_list(_map_of(at), _extra_queue)
 
 
-func _ask_list(map_id: String, soon := false) -> void:
+func _ask_list(map_id: String, queue: Array) -> void:
 	var path := FirstMeshes.of_park(map_id)
 	if map_id == "" or _scheduled.has(path) or not ResourceLoader.exists(path):
 		return
 	_scheduled[path] = true
-	_extra_queue.append({"kind": "meshes", "path": path, "soon": soon})
+	queue.append({"kind": "meshes", "path": path, "first": true})
 
 
 func _map_of(stage: int) -> String:
@@ -664,11 +672,11 @@ func queue_stage_extras(world: int, family: String = "", boss: String = "") -> v
 
 func extra_queue_tags() -> Array[String]:
 	var out: Array[String] = []
-	for step in _extra_queue:
+	for step in _extra_queue + _later_queue:
 		if not (step is Dictionary):
 			continue
 		var kind := String(step.get("kind", ""))
-		var detail := String(step.get("id", step.get("path", "")))
+		var detail := str(step.get("id", step.get("path", "")))
 		out.append("%s:%s" % [kind, detail] if not detail.is_empty() else kind)
 	return out
 
@@ -746,22 +754,12 @@ func _step_extra(step: Dictionary) -> Node3D:
 				_held[gp] = load(gp)
 			return null
 		"meshes":
-			# One kind of mesh at a time. What a later place needs comes after all that this park needs itself.
 			if ResourceLoader.exists(String(step["path"])):
-				var list: FirstMeshes = _held.get(String(step["path"]), null)
-				if list == null:
-					list = load(String(step["path"]))
-				_lists.append(list)
-				var count := list.surfaces.size()
-				var steps: Array[Dictionary] = []
-				for i in range(0, count, EXTRA_MATS_PER_FRAME):
-					steps.append({"kind": "mesh_paints", "of": list, "from": i, "to": mini(i + EXTRA_MATS_PER_FRAME, count)})
-				for i in count:
-					steps.append({"kind": "mesh", "of": list, "id": i})
-				if step.get("soon", false):
-					_extra_queue = steps + _extra_queue
+				# What this park draws goes before its other steps, what its boss adds after them.
+				if step.get("first", false):
+					_extra_queue = _list_steps(String(step["path"])) + _extra_queue
 				else:
-					_extra_queue.append_array(steps)
+					_extra_queue.append_array(_list_steps(String(step["path"])))
 			return null
 		"mesh_paints":
 			var list: FirstMeshes = step["of"]
@@ -1405,16 +1403,13 @@ func _process(_delta: float) -> void:
 	if not _parked.is_empty() and not _asking():
 		_drop_parked()
 	if is_warmed():
-		set_process(false)
+		_ask_later(live)
 		return
 	if live and ((not _preparing and BuildBudget.priority_active()) or not BuildBudget.has_room(2000)):
 		return
-	if live and (not _asking() or _asked_frame != -1) and not _line.answers():
+	if live and not _driver_answered():
 		return
-	if _asked_frame != -1:
-		_together = mini(_together * 2, TOGETHER_MOST) if _frame() - _asked_frame <= AT_ONCE_PICTURES else 1
-		_asked_frame = -1
-	if not _extra_queue.is_empty() and _queue.is_empty() and _first_queue.is_empty() and _asks_list():
+	if _queue.is_empty() and _first_queue.is_empty() and _asks_list(_extra_queue):
 		return
 
 	# CPU work can share a slice. Limit draws separately because creating
@@ -1451,30 +1446,83 @@ func _process(_delta: float) -> void:
 				_position_extra_holder(holder)
 		if holder != null:
 			_show_holder(holder, live, _frame())
+		# Only plain meshes stand undrawn.
+		if live and holder != null and not _hidden() and holder.find_children("*", "GeometryInstance3D", true, false).any(func(view: Node) -> bool: return not view is MeshInstance3D):
+			break
 		if not batch or (_shown.size() >= PREFETCH_AHEAD and not asking) or Time.get_ticks_usec() - step_t0 >= 2000:
 			break
 	if live:
 		BuildBudget.record(Time.get_ticks_usec() - step_t0)
-	if is_warmed():
+	if is_warmed() and _later_queue.is_empty():
 		set_process(false)
+
+
+func _driver_answered() -> bool:
+	if (not _asking() or _asked_frame != -1) and not _line.answers():
+		return false
+	if _asked_frame != -1:
+		_together = mini(_together * 2, TOGETHER_MOST) if _frame() - _asked_frame <= AT_ONCE_PICTURES else 1
+		_asked_frame = -1
+	return true
+
+
+# The next park's list, while this one is played. Never under a cover: it would stay shut for it.
+func _ask_later(live: bool) -> void:
+	if _later_queue.is_empty():
+		set_process(false)
+		return
+	if not live or _hidden() or BuildBudget.priority_active() or not BuildBudget.has_room(2000) or not _driver_answered():
+		return
+	if _asks_list(_later_queue):
+		return
+	var path := String(_later_queue[0]["path"])
+	if _loading.has(path) or _request_threaded(path):
+		return
+	_later_queue.pop_front()
+	_later_queue = _list_steps(path) + _later_queue
+
+
+func _is_later(path: String) -> bool:
+	return not _later_queue.is_empty() and String(_later_queue[0].get("path", "")) == path
+
+
+func _hidden() -> bool:
+	return _asking() or get_viewport().disable_3d or _under_a_cover()
+
+
+func _list_steps(path: String) -> Array:
+	var list: FirstMeshes = _held.get(path, null)
+	if list == null:
+		list = load(path)
+	_lists.append(list)
+	var count := list.surfaces.size()
+	var steps := []
+	for i in range(0, count, EXTRA_MATS_PER_FRAME):
+		steps.append({"kind": "mesh_paints", "of": list, "from": i, "to": mini(i + EXTRA_MATS_PER_FRAME, count)})
+	for i in count:
+		steps.append({"kind": "mesh", "of": list, "id": i})
+	return steps
 
 
 # Puts the next part of a list to the driver, if one is up. All its paints first: a mesh waits for the shader of its
 # paint, and the picture with it.
-func _asks_list() -> bool:
-	var kind: String = _extra_queue[0].kind
+func _asks_list(queue: Array) -> bool:
+	var kind := String(queue[0].kind) if not queue.is_empty() else ""
 	if kind != "mesh_paints" and kind != "mesh":
 		return false
 	var from := Time.get_ticks_usec()
-	var hidden := _asking() or get_viewport().disable_3d or _under_a_cover()
+	var hidden := _hidden()
 	var asked := 0
-	while not _extra_queue.is_empty() and _extra_queue[0].kind == kind and (hidden or asked < _together) and Time.get_ticks_usec() - from < 2000:
-		var _none := _step_extra(_extra_queue.pop_front())
+	while not queue.is_empty() and queue[0].kind == kind and (hidden or asked < _together) and Time.get_ticks_usec() - from < 2000:
+		var _none := _step_extra(queue.pop_front())
 		asked += 1
-	# Behind a cover the rest need not wait for the meshes.
-	if kind == "mesh_paints" or not hidden:
+	# Behind a cover only the first mesh waits, for the last paint.
+	var paints_over: bool = kind == "mesh_paints" and (queue.is_empty() or queue[0].kind != kind)
+	if paints_over or not hidden:
 		_line.ask_again()
 		_asked_frame = _frame()
+	else:
+		_unanswered = true
 	if _live():
 		BuildBudget.record(Time.get_ticks_usec() - from)
 	return true
@@ -1510,10 +1558,11 @@ func _advance_shown(live: bool, frame: int) -> void:
 			return
 		if _undrawn:
 			_undrawn = false
-			_known = _compiles() == _compiles_before
+			_known = _compiles() == _compiles_before and not _unanswered
 			if not _known:
 				_line.ask_again()
 				_waits = true
+				_unanswered = false
 		if _waits and not _line.answers():
 			return
 		_waits = false
@@ -1817,7 +1866,7 @@ func is_warmed() -> bool:
 
 # Every view has stood in the world for a frame, so its pipelines are queued.
 func is_asked() -> bool:
-	return _pending_stage == 0 and _queue.is_empty() and _first_queue.is_empty() and _extra_queue.is_empty() and _standing.is_empty() and _loading.is_empty() and _shown.is_empty()
+	return _pending_stage == 0 and _queue.is_empty() and _first_queue.is_empty() and _extra_queue.is_empty() and _standing.is_empty() and _loading.all(_is_later) and _shown.is_empty()
 
 
 static func unready_kit_meshes(kits: Array) -> Array:
