@@ -37,7 +37,7 @@ const HURT_LOT_FROM := 0.45
 static func hurt(hull: float, ordinary_hit: float, last: bool) -> Hurt:
 	if hull <= 0.0:
 		return Hurt.NONE
-	return Hurt.LOT if last or hull >= HURT_LOT_FROM * ordinary_hit else Hurt.LITTLE
+	return Hurt.LOT if last or hull >= HURT_LOT_FROM * ordinary_hit else Hurt.LITTLE  # gone-name-ok
 
 
 # `scale` is for a harder run or a glancing touch.

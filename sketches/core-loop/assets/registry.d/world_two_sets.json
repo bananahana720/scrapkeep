@@ -11,11 +11,11 @@
     "note": "Open shed of 14 x 4.2 m with clothes on chains and boots on a bench. Whole as one mesh, and again in the parts it comes apart into."
    },
    "exception": {
-    "tris": 165000,
-    "verts": 145000,
+    "tris": 120000,
+    "verts": 106000,
     "draws": 300
    },
-   "exception_why": "Holds the shed twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 57,000 triangles, ten sets of clothes and five hooks."
+   "exception_why": "Holds the shed twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 38,000 triangles, ten sets of clothes and five hooks. That is more than the 30,000 of other models: 22,000 are the thirty chains, and links with fewer corners or an open side look broken from the floor."
   },
   {
    "id": "pit_face_shelter",
