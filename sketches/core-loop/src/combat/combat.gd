@@ -95,6 +95,7 @@ const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
+const ThrowBeacon := preload("res://src/combat/throw_beacon.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -293,6 +294,7 @@ var rocket_cooldown_scale := 1.0
 var _pinned := {}
 var _hulks: Array = []
 var machine_throw := MachineThrow.new()
+var throw_beacon := ThrowBeacon.new()
 var pins := 0
 var _proc_ready := {}
 var _echo := {}
@@ -2275,6 +2277,7 @@ func _physics_process(delta: float) -> void:
 	seen.tell_camera(playing)
 	if not playing or ctx.run.class_def == null:
 		machine_throw.clear()
+		throw_beacon.clear()
 	if not playing:
 		if _sandbox_firing and ctx.run.class_def != null:
 			_step_sandbox_weapons(delta)
@@ -2336,6 +2339,7 @@ func _physics_process(delta: float) -> void:
 	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
 	# Before any tool goes off, or the same press would wreck the machine that it is to throw.
 	machine_throw.step(delta)
+	throw_beacon.step(delta)
 	machine_throw.quiet_the_gun()
 	if intent.fire_pressed and ctx.player.gun_silent():
 		_refuse_cast(AbilityState.WEAPON, "jammed")
@@ -6960,6 +6964,16 @@ func _wire_throw() -> void:
 	machine_throw.walled = events.enemy_walled.emit
 	machine_throw.pin = _pin
 	machine_throw.burst = _burst_thrown
+	throw_beacon.player = ctx.player
+	throw_beacon.effects = effects
+	throw_beacon.tally = tally
+	throw_beacon.spares = machine_throw.has
+	throw_beacon.taps = machine_throw.taps
+	machine_throw.plant = func(at: Vector3) -> void:
+		# Nobody could roll over one that hangs over an abyss.
+		var under := _floor_hit(at + Vector3.UP)
+		if not under.is_empty():
+			throw_beacon.plant(under["position"])
 	machine_throw.style = func() -> String: return ctx.run.class_def.throws if ctx.run.class_def != null else ""
 	var _heard := events.enemy_walled.connect(machine_throw.live_walled)
 	var _linked := events.enemy_struck.connect(_ring_rammed)
@@ -7682,6 +7696,7 @@ func _start_attempt() -> void:
 	_pinned.clear()
 	_hulks.clear()
 	machine_throw.clear()
+	throw_beacon.clear()
 	pins = 0
 	_echo = {}
 	_marks = {}

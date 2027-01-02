@@ -118,7 +118,7 @@ static func all() -> Array[Resource]:
 			"bible_home": "Tarn, articulated claw melee",
 			"unlock": {"by": "boss:brindle", "label": "Rout Brindle. Somebody signs on the day he falls."},
 			"synergy_hooks": PackedStringArray(["on_claw_pull", "on_clamp_catch", "on_rend_landing"])}),
-		make({"id": "tally", "body_ready": true, "display_name": "Tally", "role": "Dispatch wire-tapper", "species": "pack rat",
+		make({"id": "tally", "body_ready": true, "throws": "plants", "display_name": "Tally", "role": "Dispatch wire-tapper", "species": "pack rat",
 			"pitch": "Tap the pack onto a live copper circuit, pull them to a forged beacon, and discharge at speed. Roll to refill pressure; Q rides home and settles every clip.",
 			"weapon_id": "ledger_reader", "movement_id": "flywheel_surge", "special_id": "gather_plate", "smash_id": "stamp_slam",
 			"line_id": "link_clips", "ultimate_id": "plate_return",
