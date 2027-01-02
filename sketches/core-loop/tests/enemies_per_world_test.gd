@@ -387,6 +387,11 @@ func _live_director(stage: int, world: int, doubled := false) -> void:
 	_game.world.set_physics_process(true)
 	await physics_frame
 	await physics_frame
+	# They come down one by one.
+	for i in Engine.physics_ticks_per_second:
+		if not d.still_landing():
+			break
+		await physics_frame
 	_game.world.set_physics_process(false)
 	d.paused = false
 	if T.plant_active("--plant-let-go"):
