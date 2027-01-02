@@ -10,7 +10,7 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const Roster := preload("res://src/combat/roster.gd")
-const Twins := preload("res://src/presentation/sound_twins.gd")
+const Twins := preload("res://tests/support/sound_twins.gd")
 const TwinsTest := preload("res://tests/sound_twins_test.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 

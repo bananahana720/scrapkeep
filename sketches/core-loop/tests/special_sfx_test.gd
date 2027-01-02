@@ -6,7 +6,7 @@ extends SceneTree
 const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
-const Twins := preload("res://src/presentation/sound_twins.gd")
+const Twins := preload("res://tests/support/sound_twins.gd")
 const TwinsTest := preload("res://tests/sound_twins_test.gd")
 
 # The sounds that come from files are the expected ones, by name. Each has a file and a level, and bakes to a buffer that is

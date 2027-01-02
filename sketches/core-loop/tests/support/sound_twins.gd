@@ -510,3 +510,23 @@ const NOT_ACT := [
 	{"why": "lands after its warning (the whine and the trolley) which sounded and showed first", "traced": false,
 		"facts": ["site:fleet.gd:_zipline:zipline_snap", "site:fleet.gd:cut_line:zipline_snap"]},
 ]
+
+
+static func tables() -> Dictionary:
+	return {"ACT": ACT.duplicate(true), "OPEN": OPEN.duplicate(true), "RELAY": RELAY.duplicate(true), "NOT_ACT": NOT_ACT.duplicate(true)}
+
+
+static func pins() -> Dictionary:
+	return {"open": OPEN_PINNED, "untraced": UNTRACED_PINNED, "danger": DANGER_NOT_ACT_PINNED, "unsited": UNSITED_PINNED}
+
+
+static func world1_files() -> Array:
+	return WORLD1_FILES
+
+
+static func world1_extra() -> Dictionary:
+	return WORLD1_EXTRA
+
+
+static func act_rows() -> Array:
+	return ACT

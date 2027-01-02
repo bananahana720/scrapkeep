@@ -2,7 +2,7 @@ extends SceneTree
 # guards: src/combat/pit_ore_fall.gd _loose _land _drop_nodes
 
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const Twins := preload("res://src/presentation/sound_twins.gd")
+const Twins := preload("res://tests/support/sound_twins.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
@@ -13,7 +13,7 @@ const Hud := preload("res://src/ui/hud.gd")
 const T := preload("res://tests/support/t.gd")
 
 # UI principle P9 (UA-07): every sound the player must act on has a visible twin. The judgement
-# lives in src/presentation/sound_twins.gd, one row per FACT (a place the game decides to make a
+# lives in tests/support/sound_twins.gd, one row per FACT (a place the game decides to make a
 # sound), because one cue serves several facts and act-on status belongs to the fact.
 #
 # Where the list of facts comes from, so nobody types it. From the game's own data: every row of
@@ -37,7 +37,7 @@ const T := preload("res://tests/support/t.gd")
 var _t := T.new("sound_twins_test")
 
 const TABLES := ["ROWS", "UI_ROWS", "LOOT_ROWS", "WORLD_ROWS", "THREAT_ROWS", "LINE_ROWS", "STATE_ROWS", "ACTIVITY_ROWS"]
-const SKIP_FILES := ["sfx_bank.gd", "mix_rows.gd", "event_kinds.gd", "rows.gd", "sound_twins.gd"]
+const SKIP_FILES := ["sfx_bank.gd", "mix_rows.gd", "event_kinds.gd", "rows.gd"]
 
 
 static func bank_cues() -> Array:
@@ -282,7 +282,7 @@ static func world1(facts: Dictionary, index: Dictionary) -> Dictionary:
 		var at := text.find("@")
 		if text.begins_with("site:") or text.begins_with("warn_sound:") or at > 0:
 			var file := text.get_slice(":", 1) if text.begins_with("site:") else text.substr(at + 1).get_slice(":", 0)
-			if file in Twins.WORLD1_FILES:
+			if file in Twins.world1_files():
 				out[id] = text
 		elif text.begins_with("pressure:"):
 			out[id] = "chaser.gd and presentation.gd"
@@ -290,9 +290,10 @@ static func world1(facts: Dictionary, index: Dictionary) -> Dictionary:
 			var key := text.get_slice(":", 1)
 			if text.get_slice(":", 0) in TABLES and index.has(key):
 				out[id] = ", ".join(index[key])
-	for id in Twins.WORLD1_EXTRA:
+	var extra_w1 := Twins.world1_extra()
+	for id in extra_w1:
 		if facts.has(id):
-			out[id] = String(Twins.WORLD1_EXTRA[id])
+			out[id] = String(extra_w1[id])
 	return out
 
 
@@ -440,7 +441,7 @@ static func audit(facts: Dictionary, data: Dictionary, pins: Dictionary, danger:
 
 
 func _data() -> Dictionary:
-	return {"ACT": Twins.ACT.duplicate(true), "OPEN": Twins.OPEN.duplicate(true), "RELAY": Twins.RELAY.duplicate(true), "NOT_ACT": Twins.NOT_ACT.duplicate(true)}
+	return Twins.tables()
 
 
 # Planted cases audit a small fact set, so the untraced count is not what they test.
@@ -451,7 +452,8 @@ func _plant_pins() -> Dictionary:
 
 
 func _pins() -> Dictionary:
-	return {"open": Twins.OPEN_PINNED, "untraced": Twins.UNTRACED_PINNED, "danger": Twins.DANGER_NOT_ACT_PINNED}
+	var p := Twins.pins()
+	return {"open": p["open"], "untraced": p["untraced"], "danger": p["danger"]}
 
 
 func _initialize() -> void:
@@ -460,13 +462,14 @@ func _initialize() -> void:
 	var index := emit_index()
 	var w1 := world1(facts, index)
 	var danger: Array = SfxBank.DANGER_SOUNDS
+	var pins_all := Twins.pins()
 	var result := audit(facts, _data(), _pins(), danger, toasts, w1)
 	for e in result["errors"]:
 		print("  problem: %s" % e)
 	_t.eq("every fact is classified, every twin holds and every world 1 fact is traced", result["errors"], [])
 	var c: Dictionary = result["counts"]
 	print("untraced by kind: act %d, open %d, not act %d" % [c.get("untraced_act", 0), c.get("untraced_open", 0), c.get("untraced_not_act", 0)])
-	print("facts: %d; act-on with a twin: %d; open: %d; relay: %d; not act-on: %d; untraced: %d (pinned at most %d); world 1 facts: %d" % [facts.size(), c["act"], c["open"], c["relay"], c["not_act"], c["untraced"], Twins.UNTRACED_PINNED, w1.size()])
+	print("facts: %d; act-on with a twin: %d; open: %d; relay: %d; not act-on: %d; untraced: %d (pinned at most %d); world 1 facts: %d" % [facts.size(), c["act"], c["open"], c["relay"], c["not_act"], c["untraced"], pins_all["untraced"], w1.size()])
 	var unsited := 0
 	var unsited_ids: Array = []
 	for id in facts:
@@ -475,11 +478,11 @@ func _initialize() -> void:
 			unsited += 1
 			unsited_ids.append(id)
 	print("  unsited: %s" % ", ".join(unsited_ids))
-	print("table facts with no firing site found, so outside the world 1 check: %d (pinned at most %d)" % [unsited, Twins.UNSITED_PINNED])
-	_t.check("the unsited table facts do not grow", unsited <= Twins.UNSITED_PINNED, str(unsited))
+	print("table facts with no firing site found, so outside the world 1 check: %d (pinned at most %d)" % [unsited, pins_all["unsited"]])
+	_t.check("the unsited table facts do not grow", unsited <= int(pins_all["unsited"]), str(unsited))
 	_t.eq("the kinds add up to the facts", c["act"] + c["open"] + c["relay"] + c["not_act"], facts.size())
 	var twin_of := {}
-	for row in Twins.ACT:
+	for row in Twins.act_rows():
 		for id in row["facts"]:
 			twin_of[id] = "%s:%s" % [String(row["script"]).get_file(), row["fn"]]
 	for row in Twins.OPEN:
