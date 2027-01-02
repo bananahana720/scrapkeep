@@ -1,5 +1,6 @@
 extends RefCounted
 
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 
@@ -159,7 +160,7 @@ static func rows() -> Array:
 			if m[5] != null:
 				extra["wind_up"] = tell
 				tell = {"sum": [tell, m[5]]}
-			recovery = ["rec", "RECOVERY"]
+			recovery = ["rec", "ROWS", id, "recovery"] if "recovery" in TelegraphRecord.ROWS[id] else ["rec", "RECOVERY"]
 			sound = {"id": id, "voice": "none" if m[0] in NO_VOICE else "counter", "owner": m[0]}
 			if MOB_TYPE.has(m[0]):
 				sound["type"] = MOB_TYPE[m[0]]

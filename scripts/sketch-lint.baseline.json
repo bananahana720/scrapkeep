@@ -314,7 +314,7 @@
     "sketches/core-loop/tests/beacon_open_level_test.gd": 5,
     "sketches/core-loop/tests/bindings_table_test.gd": 1,
     "sketches/core-loop/tests/blazing_cache_test.gd": 1,
-    "sketches/core-loop/tests/body_run_warning_test.gd": 15,
+    "sketches/core-loop/tests/body_run_warning_test.gd": 14,
     "sketches/core-loop/tests/boot_card_test.gd": 13,
     "sketches/core-loop/tests/borderlands_look_test.gd": 2,
     "sketches/core-loop/tests/boss_brindle_read_test.gd": 2,

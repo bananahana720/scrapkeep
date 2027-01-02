@@ -57,8 +57,6 @@ const BALLAST_OFFSET := Vector3(3.5, 0.0, 0.0)
 const LOBBER_OFFSET := Vector3(15.0, 0.0, 0.0)
 const FRAME_LIMIT := 600
 const GRID := 16
-# A wave's front is swept over this many evenly spaced ages from leaving to its rim.
-const WAVE_SAMPLES := 9
 # The control: the same drawn area moved this share of its size must fall under the floor.
 const CONTROL_SHIFT := 0.5
 
@@ -209,9 +207,13 @@ func _overlap(drawn: Dictionary, tele: Node3D) -> float:
 	var ages: Array = [null]
 	if tele.type == Threat.Type.WAVE:
 		ages = []
-		var run: float = tele.radius / maxf(tele.speed, 0.001)
-		for i in WAVE_SAMPLES:
-			ages.append(tele.warn_seconds + run * float(i) / float(WAVE_SAMPLES - 1))
+		# The front is swept from leaving to its rim in steps no longer than its edge, or ground between two steps
+		# would count as safe.
+		var wave := tele as Telegraph
+		var run := wave.radius / maxf(wave.speed, 0.001)
+		var steps := ceili(wave.radius / Threat.WAVE_EDGE)
+		for i in steps + 1:
+			ages.append(wave.warn_seconds + run * float(i) / float(steps))
 	var saved_age: float = tele.age
 	# A lit mark is seen only where its light lies: inside its outline, and not on a wall or a
 	# ledge past the blow's reach (ground_light.gd).
