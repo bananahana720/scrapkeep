@@ -1021,15 +1021,23 @@ function labelOf(lines, at) {
   return lines[at].replace(/->\s*FAIL.*$/, "").trim();
 }
 
+// quirk: Godot names an unnamed node by a counter ("@Node3D@8317") that differs in every run; a second one is counted.
 export function failingChecks(output) {
-  return [
-    ...new Set(
-      output
-        .replace(/\r/g, "")
-        .split("\n")
-        .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
-    ),
-  ].sort();
+  const labels = new Set(
+    output
+      .replace(/\r/g, "")
+      .split("\n")
+      .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
+  );
+  const seen = new Map();
+  return [...labels]
+    .map((label) => {
+      const name = label.replace(/(@\w+@)\d+/g, "$1");
+      if (name === label) return label;
+      seen.set(name, (seen.get(name) ?? 0) + 1);
+      return seen.get(name) === 1 ? name : `${name} (${seen.get(name)})`;
+    })
+    .sort();
 }
 
 const TOLD_REDS = 12;
