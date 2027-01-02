@@ -671,9 +671,8 @@ func build_a_little() -> bool:
 # The country beyond the canyon surrounds every lens there is, so it hides until somebody walks here.
 func _raise_horizon() -> void:
 	horizon = Horizon.new()
-	var far_land: Script = load(FAR_LAND)
-	far_land.stand(root, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
-	_far = root.get_node(String(far_land.NAME))
+	load(FAR_LAND).stand(root, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	_far = root.get_node(String(load(FAR_LAND).NAME))
 	_far_land().visible = false
 
 
