@@ -3,6 +3,7 @@ extends RefCounted
 # The Pit hoist's arithmetic with no scene: the skip and the cage move against each other, weight and speed both
 # count, a guarded skip barely gives, the machine walks its phases, and every tick rate gives the same fight.
 
+const T := preload("res://tests/support/t.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Mark := preload("res://src/combat/pit_mark.gd")
@@ -11,6 +12,8 @@ const Perch := preload("res://src/combat/skip_perch.gd")
 const RATES := [60, 90, 120]
 const HEFT := 3.0
 const SLAM := 46.0
+const WIDEST_STONE := 1.75
+const STEPS := 100
 
 
 func run(t) -> void:
@@ -28,6 +31,7 @@ func run(t) -> void:
 	_flies_round(t)
 	_rates(t)
 	_sign(t)
+	_far_stones(t)
 
 
 func _run(hoist: Hoist, seconds: float, hz := 90) -> Array:
@@ -292,3 +296,86 @@ func _sign(t) -> void:
 		paint.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED
 		and paint.distance_fade_min_distance >= 4.0 and paint.distance_fade_max_distance <= 12.0,
 		"%.1f to %.1f m" % [paint.distance_fade_min_distance, paint.distance_fade_max_distance])
+
+
+func _far_stones(t: T) -> void:
+	for turn in Look.STONES.size():
+		var mesh := Look.stone(turn)
+		var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var levels: Array = RenderingServer.mesh_get_surface(mesh.get_rid(), 0).get("lods", [])
+		var _ok1 := t.eq("stone %d has its far shapes" % turn, levels.size(), Look.FAR_STONES.size())
+		for splits: int in Look.FAR_STONES:
+			var allowed: float = Look.FAR_STONES[splits]
+			var name := "stone %d split %d times" % [turn, splits]
+			var found := levels.filter(func(level: Dictionary) -> bool: return is_equal_approx(level["edge_length"], allowed))
+			if found.size() != 1:
+				var _ok2 := t.check(name + " is there", false, "%d levels at %.2f m" % [found.size(), allowed])
+				continue
+			var far := _corners(points, found[0]["index_data"])
+			var most := 8 * int(pow(4, splits))
+			var _ok3 := t.check(name + " has few triangles", far.size() >= 12 and far.size() <= most * 3, "%d corners of %d at most" % [far.size(), most * 3])
+			var _ok4 := t.check(name + " is closed and faces outward", _open_edges(far) == 0 and _volume(far) > 0.0, "%d edges do not meet, volume %.2f" % [_open_edges(far), _volume(far)])
+			var off := _outline_gap(points, far) * WIDEST_STONE
+			var _ok5 := t.check(name + " keeps its outline", off <= allowed, "%.3f m off, %.2f m allowed" % [off, allowed])
+
+
+func _corners(points: PackedVector3Array, indices: PackedByteArray) -> PackedVector3Array:
+	var wide := 2 if points.size() <= 65536 else 4
+	var out := PackedVector3Array()
+	for at in range(0, indices.size(), wide):
+		out.append_array([points[indices.decode_u16(at) if wide == 2 else indices.decode_u32(at)]])
+	return out
+
+
+# In a closed shape wound one way, every edge is walked as often there as back.
+func _open_edges(faces: PackedVector3Array) -> int:
+	var walked := {}
+	for i in faces.size():
+		var from := faces[i]
+		var to := faces[i + 1 if i % 3 < 2 else i - 2]
+		walked[[from, to]] = walked.get([from, to], 0) + 1
+		walked[[to, from]] = walked.get([to, from], 0) - 1
+	return walked.values().filter(func(left: int) -> bool: return left > 0).size()
+
+
+# Above zero when the faces run clockwise seen from outside.
+func _volume(faces: PackedVector3Array) -> float:
+	var sum := 0.0
+	for i in range(0, faces.size(), 3):
+		sum -= faces[i].dot(faces[i + 1].cross(faces[i + 2])) / 6.0
+	return sum
+
+
+# How far the stone reaches past its far shape in the worst direction. Each corner walks its nearest point in the far
+# shape closer. What a direction shows on the way is never more than the truth.
+func _outline_gap(stone: PackedVector3Array, far: PackedVector3Array) -> float:
+	var ends := _once(far)
+	var worst := 0.0
+	for corner in _once(stone):
+		var at := ends[0]
+		for i in STEPS:
+			var way := corner - at
+			if way.length() <= worst:
+				break
+			var most := _outermost(ends, way)
+			worst = maxf(worst, (corner - most).dot(way.normalized()))
+			var along := most - at
+			if along.is_zero_approx():
+				break
+			at += along * clampf(way.dot(along) / along.length_squared(), 0.0, 1.0)
+	return worst
+
+
+func _once(points: PackedVector3Array) -> PackedVector3Array:
+	var found := {}
+	for point in points:
+		found[point] = true
+	return PackedVector3Array(found.keys())
+
+
+func _outermost(points: PackedVector3Array, way: Vector3) -> Vector3:
+	var best := points[0]
+	for point in points:
+		if point.dot(way) > best.dot(way):
+			best = point
+	return best

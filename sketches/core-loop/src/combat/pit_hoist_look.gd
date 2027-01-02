@@ -30,6 +30,11 @@ const STONES := [
 	"res://assets/models/rubble/w2_block_c_lod2.glb",
 ]
 
+# The far shape of a stone: how often an octahedron is split, and how far its outline may then lie off the stone's. An
+# octahedron that is not split is so much smaller than the stone that the heap under it shows, even from 1 km.
+# A stone in a heap is up to 1.75 times as big and the engine does not know, so that is in the number.
+const FAR_STONES := {1: 0.45}
+
 static var _park_rock := Callable()
 static var _stone_meshes := {}
 
@@ -530,9 +535,56 @@ static func _unit_stone(path: String) -> Mesh:
 	for i in points.size():
 		points[i] = (points[i] - bounds.get_center()) * 2.0 / maxf(bounds.size.x, bounds.size.z)
 	arrays[Mesh.ARRAY_VERTEX] = points
+	var far := {}
+	for splits: int in FAR_STONES:
+		far[FAR_STONES[splits]] = _outline(points, arrays[Mesh.ARRAY_NORMAL], splits)
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], far)
 	return mesh
+
+
+# A ball of few triangles pulled out to the stone's outermost points, so a far stone keeps its outline and its paint.
+static func _outline(points: PackedVector3Array, normals: PackedVector3Array, splits: int) -> PackedInt32Array:
+	var faces: Array[PackedVector3Array] = []
+	for x: float in [-1.0, 1.0]:
+		for y: float in [-1.0, 1.0]:
+			for z: float in [-1.0, 1.0]:
+				var tip := Vector3(x, 0.0, 0.0)
+				var side := Vector3(0.0, y, 0.0)
+				var end := Vector3(0.0, 0.0, z)
+				faces.append(PackedVector3Array([tip, side, end] if x * y * z < 0.0 else [tip, end, side]))
+	for n in splits:
+		var finer: Array[PackedVector3Array] = []
+		for f in faces:
+			var a := (f[0] + f[1]).normalized()
+			var b := (f[1] + f[2]).normalized()
+			var c := (f[2] + f[0]).normalized()
+			finer.append_array([PackedVector3Array([f[0], a, c]), PackedVector3Array([a, f[1], b]),
+				PackedVector3Array([c, b, f[2]]), PackedVector3Array([a, b, c])])
+		faces = finer
+	var found := {}
+	var out := PackedInt32Array()
+	for f in faces:
+		var corners := PackedInt32Array()
+		for way in f:
+			if not found.has(way):
+				found[way] = _outermost(points, normals, way)
+			corners.append_array([found[way]])
+		if points[corners[0]] != points[corners[1]] and points[corners[1]] != points[corners[2]] and points[corners[2]] != points[corners[0]]:
+			out.append_array(corners)
+	return out
+
+
+# Of the corners that share the outermost point, the one whose face looks most that way.
+static func _outermost(points: PackedVector3Array, normals: PackedVector3Array, way: Vector3) -> int:
+	var best := 0
+	var far := -INF
+	for i in points.size():
+		var reach := points[i].dot(way) + normals[i].dot(way) * 0.001
+		if reach > far:
+			far = reach
+			best = i
+	return best
 
 
 # One loose stone of `radius`.
