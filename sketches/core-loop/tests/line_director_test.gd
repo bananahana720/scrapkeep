@@ -21,6 +21,7 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-drops-farewell  a new park throws away a fallen boss's last word
 #   --plant-keeps-farewell  a boss's last word follows the ball from park to park
 #   --plant-no-patience     a crew's word runs out during the fight that felled them
+#   --plant-spent-patience  a word whose patience a fight used up runs out in the quiet after the first words
 #   --plant-any-thing       a line points at a thing that is not there
 #   --plant-any-order       the opening is told in any order
 #   --plant-nobody-first    a pilot's first words wait behind a find like any other line
@@ -213,6 +214,7 @@ func _initialize() -> void:
 	_cage()
 	_boss()
 	_arrival()
+	_spent_patience()
 	_first_words()
 	_farewell()
 	_scenes()
@@ -251,6 +253,15 @@ class NoPatience extends Director:
 		return false
 
 
+class SpentPatience extends Director:
+	func _first_words_hold(_moment: String) -> bool:
+		return false
+
+	func _held_back(moment: String, scene: Dictionary) -> bool:
+		return super(moment, scene) or _since_said < _quiet_after_last() \
+			and float(_waiting[moment].held) < float(MOMENTS[moment].get("patient", 0.0))
+
+
 func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Director:
 	var script = Director
 	var plants := {"--plant-late-look": LateLook, "--plant-old-count": OldCount, "--plant-saves-moments": SavesMoments, "--plant-never-expires": NeverExpires,
@@ -259,7 +270,7 @@ func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Direc
 		"--plant-any-order": AnyOrder, "--plant-nobody-first": NobodyFirst, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
 		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies,
 		"--plant-driver-only": DriverOnly, "--plant-rests-at-cage": RestsAtCage,
-		"--plant-picks-again": PicksAgain, "--plant-no-patience": NoPatience, "--plant-drops-farewell": DropsFarewell,
+		"--plant-picks-again": PicksAgain, "--plant-no-patience": NoPatience, "--plant-spent-patience": SpentPatience, "--plant-drops-farewell": DropsFarewell,
 		"--plant-keeps-farewell": KeepsFarewell, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat}
 	for plant in plants:
 		if T.plant_active(plant):
@@ -603,6 +614,29 @@ func _arrival() -> void:
 		director = _director(hints, seed_of_run)
 		director.notice("warden_dry")
 		_t.eq("the plainest hint is heard first (run seed %d)" % seed_of_run, _play(director, 0.1, scene), ["plain"])
+
+
+# A fight longer than a crew's whole patience, then the pilot's first words: the quiet after those costs the crew nothing.
+@warning_ignore_start("return_value_discarded")
+func _spent_patience() -> void:
+	var scene := _scene()
+	for free: bool in [true, false]:
+		var director := _director([_row("open", "opening", "sable"), _row("down", "crew_brought_down")])
+		director.enter_place()
+		director.notice("crew_brought_down")
+		_play(director, 53.0, _scene({"fighting": true}))
+		director.notice("opening")
+		_t.eq("after a long fight the first words come first", _play(director, 0.1, scene), ["open"])
+		_t.eq("their quiet stays empty", _play(director, 14.0, scene), [])
+		if free:
+			_t.eq("and the crew's word still comes after it", _play(director, 3.0, scene), ["down"])
+			continue
+		var taken := _scene({"free": false, "free_fight": false, "free_urgent": false, "free_first": false})
+		_play(director, 11.0, taken)
+		_t.check("with the screen taken it waits its usual time from there", director.is_waiting("crew_brought_down"))
+		_play(director, 3.0, taken)
+		_t.check("and is then let go", not director.is_waiting("crew_brought_down"))
+@warning_ignore_restore("return_value_discarded")
 
 
 # Owed first words that are still waiting keep a remark back, and say when they are next.
