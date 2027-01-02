@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import {
   bareCode,
+  halfOf,
   isToolCode,
   judgeRun,
   planProof,
@@ -256,4 +257,13 @@ test("the change goes out and comes back byte for byte, with the right to run", 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("the sketch lint is proven in the job that has every file it reads, and every check in just one job", () => {
+  assert.equal(halfOf("sketch:lint"), "lint");
+  assert.equal(halfOf("scripts/a.test.mjs"), "node");
+  assert.equal(halfOf("sketches/core-loop/tests/a_test.gd"), "godot");
+  const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  for (const half of ["lint", "node", "godot"])
+    assert.equal(workflow.split(`run: node scripts/prove-check.mjs --${half} --base`).length, 2, half);
 });

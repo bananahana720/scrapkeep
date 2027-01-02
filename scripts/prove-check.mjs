@@ -8,7 +8,7 @@ import { addedFunctions, emptied, plantEmpty } from "./lib/plant-empty.mjs";
 import { judgeLooks } from "./looked-lines.mjs";
 import { parsePlantDirectives } from "./plant-lines.mjs";
 
-const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --godot]
+const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --lint | --godot | --ask]
 
 Proves that a change to game or tool code has a check. It takes the change out, keeps the tests, and runs the check:
 it has to turn red. The change comes back in afterwards, also when a run is stopped with Ctrl-C.
@@ -33,7 +33,9 @@ functions that the change adds do nothing, one after the other. It fails when it
 With no such function to empty the test is let through, labelled WEAK, not proven.
 
   --node    only the checks that run without the game, and the questions whether there is a check and who looked
-  --godot   only the checks that run the game`;
+  --lint    only the sketch lint: on GitHub only the lint job has every file it reads
+  --godot   only the checks that run the game
+  --ask     run nothing, only say what the commit messages still have to say before the work is handed over`;
 
 const SKETCH = "sketches/core-loop";
 export const MAX_TRIES = 20;
@@ -291,8 +293,14 @@ export async function prove(tries, { runOne, takeOutChange, log, limitMs = MAX_T
   return { isProven, isWeak, seen, spent };
 }
 
+const HALVES = ["node", "lint", "godot"];
+
+// quirk: which job of GitHub plays a check. The node job lacks baked park files, so the lint would be red there for that.
+export const halfOf = (name) =>
+  isGameTest(name) ? "godot" : name === "sketch:lint" ? "lint" : "node";
+
 async function main(argv) {
-  const { values } = parseCliArgs(argv, { flags: ["help", "node", "godot"], values: ["base"] });
+  const { values } = parseCliArgs(argv, { flags: ["help", "node", "lint", "godot", "ask"], values: ["base"] });
   if (values.help) {
     console.log(HELP);
     return 0;
@@ -301,7 +309,7 @@ async function main(argv) {
   const base = gitExec(["merge-base", values.base ?? "origin/t3/trunk", "HEAD"], { cwd: root });
   const files = changedFiles(root, base);
   const commits = rangeCommits(base, { cwd: root });
-  const looks = values.godot
+  const looks = values.godot || values.lint
     ? { ok: true, says: [] }
     : judgeLooks(files, rangeCommits(base, { cwd: root, merges: true }), bareCode);
   for (const say of looks.says) console.log(say);
@@ -333,20 +341,21 @@ async function proveCode(values, { root, base, files, commits }) {
     console.log(`prove-check pass: No-check: ${plan.say}`);
     return 0;
   }
+  if (values.ask) return 0;
   const isGameTouched = files.some(({ file }) => file.startsWith(`${SKETCH}/`));
   if (values.node && plan.tries.some(isGameTest) && !isGameTouched) {
     console.log("prove-check fail: a change to the tools needs a check that runs without the game");
     return 1;
   }
   const tries = plan.tries.filter((name) =>
-    values.node ? !isGameTest(name) : values.godot ? isGameTest(name) : true,
+    HALVES.some((half) => values[half]) ? values[halfOf(name)] : true,
   );
   if (tries.length === 0) {
     const tools = plan.bare.filter(({ file }) => isToolCode(file)).map(({ file }) => file);
     if (values.node && tools.length > 0)
       console.log(`  no check without the game comes with ${tools.join(", ")}`);
     console.log(
-      `prove-check pass here: ${plan.tries.length} check(s) are proven by the other half`,
+      `prove-check pass here: ${plan.tries.length} check(s) are proven by another job`,
     );
     return 0;
   }

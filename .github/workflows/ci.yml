@@ -213,6 +213,12 @@ jobs:
           node scripts/ci/check-budget.mjs --label check:agents --budget 5 -- npm run check:agents
           node scripts/ci/check-budget.mjs --label check:briefs --budget 5 -- npm run check:briefs
 
+      # Only here does a checkout hold every file the sketch lint reads. Without a "Check: sketch:lint" line it ends at once.
+      - name: Prove the check of this change, when that is the sketch lint (change taken out, the lint has to turn red)
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: node scripts/prove-check.mjs --lint --base "$PR_BASE_SHA"
+
   docs:
     name: Docs & wave-state checks
     needs: changes

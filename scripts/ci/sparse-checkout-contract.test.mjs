@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -211,6 +211,36 @@ export function validateSparseCheckout(workflowText) {
 
 test("ci.yml sparse-checkout blocks satisfy lint, node-tests and model-check path contracts", () => {
   assert.deepEqual(validateSparseCheckout(workflow), []);
+});
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const isFile = (rel) => existsSync(path.join(ROOT, rel)) && statSync(path.join(ROOT, rel)).isFile();
+const PLACES = ["", "sketches/core-loop/", "scripts/", "scripts/lib/"];
+
+// quirk: a file named in full is found; one whose name is put together from parts is not.
+function filesReadBy(workflowText, jobName, read) {
+  const runs = extractJobBlock(workflowText, jobName).matchAll(/\bscripts\/[\w./-]+\.mjs\b/g);
+  const scripts = new Set([...runs].map(([file]) => file).filter(isFile));
+  const files = new Set(scripts);
+  for (const script of scripts) {
+    const text = read(script);
+    for (const [, to] of text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'](\.[^"']+)["']/g))
+      scripts.add(path.posix.join(path.posix.dirname(script), to));
+    for (const [, name] of text.matchAll(/["'`]([\w./-]+\.(?:gd|json|mjs|glb|tsv))["'`]/g))
+      for (const place of PLACES) if (isFile(place + name)) files.add(path.posix.normalize(place + name));
+  }
+  return [...new Set([...files, ...scripts])].sort();
+}
+
+const unseenBy = (workflowText, jobName, read = (file) => readFileSync(path.join(ROOT, file), "utf8")) => {
+  const rules = extractSparseRules(workflowText, jobName);
+  return filesReadBy(workflowText, jobName, read).filter((rel) => !matchesSparseRules(rules, rel));
+};
+
+test("the model job checks out every file its scripts name, and one that is missing is caught here", () => {
+  assert.deepEqual(unseenBy(workflow, "model-check"), []);
+  for (const gone of ["sketches/core-loop/src/presentation/stoker_view.gd", "scripts/lib/say-red.mjs"])
+    assert.deepEqual(unseenBy(workflow.replace(`            /${gone}\n`, ""), "model-check"), [gone]);
 });
 
 test("the test that needs every model runs in the job that has them, and only the job without them skips it", () => {
