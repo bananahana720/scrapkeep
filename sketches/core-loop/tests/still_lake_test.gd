@@ -10,7 +10,6 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 
 const GENTLE := 0.077
-const FRAME_MS := 5
 const SHORE := Rect2(-82, 134, 176, 68)
 
 var t := T.new("still_lake_test")
@@ -268,13 +267,11 @@ func _edge() -> void:
 	var ball := Ball.new()
 	ball.shown = Vector3(0, level + 0.9, 165)
 	var lake := _lake(ball)
-	# A worker draws the line in real time and a fast computer draws thousands of frames meanwhile, so each frame lasts a moment.
-	for i in 2000:
-		lake._process(0.01)
-		if lake.has_node("Edge"):
-			break
+	# A worker draws the line in real time, so no number of frames is enough on a fast computer. The wait is for its task.
+	lake._process(0.01)
+	while lake._shore_task >= 0:
 		await process_frame
-		OS.delay_msec(FRAME_MS)
+		lake._process(0.01)
 	t.check("the shore has its strip", lake.has_node("Edge"))
 	if lake.has_node("Edge"):
 		var points: PackedVector3Array = lake.get_node("Edge").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -411,12 +408,10 @@ func _cave() -> void:
 	eye.current = true
 	lake.mirror_cave(cave)
 	await process_frame
-	for i in 2000:
-		lake._process(0.01)
-		if lake.has_node("Mirror/Roof/Cave"):
-			break
+	lake._process(0.01)
+	while not lake._cave_parts.is_empty():
 		await process_frame
-		OS.delay_msec(FRAME_MS)
+		lake._process(0.01)
 	var twins := lake.get_node("Mirror/Roof").get_children().filter(func(rock: Node) -> bool: return rock.name != "Banks")
 	t.check("a shaft of light stands in the mirror", lake.get_node("Mirror/Still").has(cave.get_node("SkylightShaft_3").get_instance_id()))
 	t.check("the cave stands in it as one plain piece that no other eye sees", twins.size() == 1 and twins[0].get_world_3d() != lake.get_world_3d())
