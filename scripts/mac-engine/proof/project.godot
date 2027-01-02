@@ -1,0 +1,9 @@
+config_version=5
+
+[application]
+
+config/name="upload-proof"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"

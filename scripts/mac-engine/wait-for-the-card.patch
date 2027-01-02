@@ -1,0 +1,210 @@
+diff --git a/drivers/metal/rendering_device_driver_metal3.cpp b/drivers/metal/rendering_device_driver_metal3.cpp
+index 1fbd16fb..cfcdbece 100644
+--- a/drivers/metal/rendering_device_driver_metal3.cpp
++++ b/drivers/metal/rendering_device_driver_metal3.cpp
+@@ -36,43 +36,40 @@
+ #include "drivers/metal/pixel_formats.h"
+ #include "drivers/metal/rendering_context_driver_metal.h"
+ 
++#include <Block.h>
++
+ namespace MTL3 {
+ 
+-#pragma mark - FenceEvent / FenceSemaphore
++#pragma mark - Fence
+ 
+-void RenderingDeviceDriverMetal::FenceEvent::signal(MTL::CommandBuffer *p_cb) {
+-	if (p_cb) {
+-		value++;
+-		p_cb->encodeSignalEvent(event.get(), value);
+-	}
++RenderingDeviceDriverMetal::Fence::Fence() :
++		group(dispatch_group_create()) {
++	completed_handler = Block_copy(^(MTL::CommandBuffer *) {
++		dispatch_group_leave(group);
++	});
+ }
+ 
+-Error RenderingDeviceDriverMetal::FenceEvent::wait(uint32_t p_timeout_ms) {
+-	bool signaled = event->waitUntilSignaledValue(value, p_timeout_ms);
+-	if (!signaled) {
+-#ifdef DEBUG_ENABLED
+-		ERR_PRINT("timeout waiting for fence");
+-#endif
+-		return ERR_TIMEOUT;
+-	}
+-	return OK;
++RenderingDeviceDriverMetal::Fence::~Fence() {
++	Block_release(completed_handler);
++	dispatch_release(group);
+ }
+ 
+-void RenderingDeviceDriverMetal::FenceSemaphore::signal(MTL::CommandBuffer *p_cb) {
++void RenderingDeviceDriverMetal::Fence::signal(MTL::CommandBuffer *p_cb) {
+ 	if (p_cb) {
+-		p_cb->addCompletedHandler([this](MTL::CommandBuffer *) {
+-			dispatch_semaphore_signal(semaphore);
+-		});
+-	} else {
+-		dispatch_semaphore_signal(semaphore);
++		DEV_ASSERT(dispatch_group_wait(group, DISPATCH_TIME_NOW) == 0); // The previous signal must have completed.
++		dispatch_group_enter(group);
++		p_cb->addCompletedHandler(completed_handler);
+ 	}
+ }
+ 
+-Error RenderingDeviceDriverMetal::FenceSemaphore::wait(uint32_t p_timeout_ms) {
+-	dispatch_time_t timeout = dispatch_time(DISPATCH_TIME_NOW, static_cast<int64_t>(p_timeout_ms) * 1000000);
+-	long result = dispatch_semaphore_wait(semaphore, timeout);
+-	if (result != 0) {
+-		return ERR_TIMEOUT;
++Error RenderingDeviceDriverMetal::Fence::wait(uint32_t p_timeout_ms) {
++	// Returns at once when no signal is pending.
++	while (dispatch_group_wait(group, dispatch_time(DISPATCH_TIME_NOW, int64_t(p_timeout_ms) * NSEC_PER_MSEC)) != 0) {
++#ifdef DEBUG_ENABLED
++		ERR_PRINT("timeout waiting for fence");
++#else
++		print_verbose("timeout waiting for fence");
++#endif
+ 	}
+ 	return OK;
+ }
+@@ -81,9 +78,15 @@ Error RenderingDeviceDriverMetal::FenceSemaphore::wait(uint32_t p_timeout_ms) {
+ 
+ RenderingDeviceDriverMetal::RenderingDeviceDriverMetal(RenderingContextDriverMetal *p_context_driver) :
+ 		::RenderingDeviceDriverMetal(p_context_driver) {
++	error_handler = Block_copy(^(MTL::CommandBuffer *p_cb) {
++		if (NS::Error *error = p_cb->error()) {
++			ERR_PRINT(vformat("Metal command buffer failed (code %d): %s", (int64_t)error->code(), error->localizedDescription()->utf8String()));
++		}
++	});
+ }
+ 
+ RenderingDeviceDriverMetal::~RenderingDeviceDriverMetal() {
++	Block_release(error_handler);
+ 	for (MDCommandBuffer *cb : command_buffers) {
+ 		memdelete(cb);
+ 	}
+@@ -151,13 +154,7 @@ void RenderingDeviceDriverMetal::remove_residency_set_to_main_queue(MTL::Residen
+ #pragma mark - Fences
+ 
+ RDD::FenceID RenderingDeviceDriverMetal::fence_create() {
+-	Fence *fence = nullptr;
+-	if (__builtin_available(macOS 12.0, iOS 15.0, tvOS 15.0, visionOS 1.0, *)) {
+-		fence = memnew(FenceEvent(NS::TransferPtr(device->newSharedEvent())));
+-	} else {
+-		fence = memnew(FenceSemaphore());
+-	}
+-	return FenceID(fence);
++	return FenceID(memnew(Fence));
+ }
+ 
+ Error RenderingDeviceDriverMetal::fence_wait(FenceID p_fence) {
+@@ -193,6 +190,13 @@ RDD::CommandQueueID RenderingDeviceDriverMetal::command_queue_create(CommandQueu
+ 	return CommandQueueID(1);
+ }
+ 
++void RenderingDeviceDriverMetal::_commit(MDCommandBuffer *p_cmd_buffer) {
++	if (MTL::CommandBuffer *cb = p_cmd_buffer->get_command_buffer()) {
++		cb->addCompletedHandler(error_handler);
++	}
++	p_cmd_buffer->commit();
++}
++
+ Error RenderingDeviceDriverMetal::_execute_and_present_barriers(CommandQueueID p_cmd_queue, VectorView<SemaphoreID> p_wait_sem, VectorView<CommandBufferID> p_cmd_buffers, VectorView<SemaphoreID> p_cmd_sem, FenceID p_cmd_fence, VectorView<SwapChainID> p_swap_chains) {
+ 	uint32_t size = p_cmd_buffers.size();
+ 	if (size == 0) {
+@@ -228,8 +232,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present_barriers(CommandQueueID p
+ 	}
+ 
+ 	for (uint32_t i = 0; i < size - 1; i++) {
+-		MDCommandBuffer *cmd_buffer = (MDCommandBuffer *)(p_cmd_buffers[i].id);
+-		cmd_buffer->commit();
++		_commit((MDCommandBuffer *)(p_cmd_buffers[i].id));
+ 	}
+ 
+ 	// The last command buffer will signal the fence and semaphores.
+@@ -279,7 +282,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present_barriers(CommandQueueID p
+ 		});
+ 	}
+ 
+-	cmd_buffer->commit();
++	_commit(cmd_buffer);
+ 
+ 	if (p_cmd_sem.size() > 0) {
+ 		MTL::CommandBuffer *cb = device_queue->commandBuffer();
+@@ -301,8 +304,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present(CommandQueueID p_cmd_queu
+ 	}
+ 
+ 	for (uint32_t i = 0; i < size - 1; i++) {
+-		MDCommandBuffer *cmd_buffer = (MDCommandBuffer *)(p_cmd_buffers[i].id);
+-		cmd_buffer->commit();
++		_commit((MDCommandBuffer *)(p_cmd_buffers[i].id));
+ 	}
+ 
+ 	// The last command buffer will signal the fence and semaphores.
+@@ -320,7 +322,7 @@ Error RenderingDeviceDriverMetal::_execute_and_present(CommandQueueID p_cmd_queu
+ 		metal_surface->present(cmd_buffer);
+ 	}
+ 
+-	cmd_buffer->commit();
++	_commit(cmd_buffer);
+ 
+ 	return OK;
+ }
+diff --git a/drivers/metal/rendering_device_driver_metal3.h b/drivers/metal/rendering_device_driver_metal3.h
+index d87fa438..33a4b800 100644
+--- a/drivers/metal/rendering_device_driver_metal3.h
++++ b/drivers/metal/rendering_device_driver_metal3.h
+@@ -34,6 +34,7 @@
+ #include "drivers/metal/rendering_device_driver_metal.h"
+ 
+ #include <Metal/Metal.hpp>
++#include <dispatch/dispatch.h>
+ 
+ namespace MTL3 {
+ 
+@@ -44,26 +45,12 @@ class API_AVAILABLE(macos(11.0), ios(14.0), tvos(14.0)) RenderingDeviceDriverMet
+ 	NS::SharedPtr<MTL::CommandQueue> device_queue;
+ 
+ 	struct Fence {
+-		virtual void signal(MTL::CommandBuffer *p_cmd_buffer) = 0;
+-		virtual Error wait(uint32_t p_timeout_ms) = 0;
+-		virtual ~Fence() = default;
+-	};
+-
+-	struct FenceEvent : Fence {
+-		NS::SharedPtr<MTL::SharedEvent> event;
+-		uint64_t value = 0;
+-		FenceEvent(NS::SharedPtr<MTL::SharedEvent> p_event) :
+-				event(p_event) {}
+-		void signal(MTL::CommandBuffer *p_cb) override;
+-		Error wait(uint32_t p_timeout_ms) override;
+-	};
+-
+-	struct FenceSemaphore : Fence {
+-		dispatch_semaphore_t semaphore;
+-		FenceSemaphore() :
+-				semaphore(dispatch_semaphore_create(0)) {}
+-		void signal(MTL::CommandBuffer *p_cb) override;
+-		Error wait(uint32_t p_timeout_ms) override;
++		dispatch_group_t group = nullptr;
++		MTL::CommandBufferHandler completed_handler = nullptr;
++		Fence();
++		~Fence();
++		void signal(MTL::CommandBuffer *p_cb);
++		Error wait(uint32_t p_timeout_ms);
+ 	};
+ 
+ 	struct Semaphore {
+@@ -75,6 +62,10 @@ class API_AVAILABLE(macos(11.0), ios(14.0), tvos(14.0)) RenderingDeviceDriverMet
+ 
+ 	Vector<MDCommandBuffer *> command_buffers;
+ 
++	// Logs the error of a failed command buffer.
++	MTL::CommandBufferHandler error_handler = nullptr;
++	void _commit(MDCommandBuffer *p_cmd_buffer);
++
+ 	Error _create_device() override;
+ 	Error _execute_and_present_barriers(CommandQueueID p_cmd_queue, VectorView<SemaphoreID> p_wait_semaphores, VectorView<CommandBufferID> p_cmd_buffers, VectorView<SemaphoreID> p_cmd_semaphores, FenceID p_cmd_fence, VectorView<SwapChainID> p_swap_chains);
+ 	Error _execute_and_present(CommandQueueID p_cmd_queue, VectorView<SemaphoreID> p_wait_semaphores, VectorView<CommandBufferID> p_cmd_buffers, VectorView<SemaphoreID> p_cmd_semaphores, FenceID p_cmd_fence, VectorView<SwapChainID> p_swap_chains);
