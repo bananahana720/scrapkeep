@@ -3,6 +3,7 @@ extends Node
 signal snatch_swung(side: int)
 signal hurled
 
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
