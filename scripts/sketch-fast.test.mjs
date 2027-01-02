@@ -1305,14 +1305,14 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
   assert.deepEqual(killStages, []);
 });
 
-test("a test that builds on other test files shares a start when none of them asks to be alone", () => {
-  const files = {
+test("a test that builds on other test sources shares a start when none of them asks to be alone", () => {
+  const sources = {
     "tests/base_test.gd": "extends SceneTree\n",
     "tests/middle_test.gd": '# the middle one\nextends "res://tests/base_test.gd"\n',
     "tests/timed_test.gd": "extends SceneTree\nvar t := Time.get_ticks_msec()\n",
     "tests/node_rig.gd": "extends Node\n",
   };
-  const sourceOf = (rel) => files[rel];
+  const sourceOf = (rel) => sources[rel];
   const on = (rel, head = "") => batchable(`${head}extends "res://${rel}"\n`, sourceOf);
   assert.equal(on("tests/base_test.gd"), true);
   assert.equal(on("tests/middle_test.gd"), true);
