@@ -87,6 +87,8 @@ func _table() -> void:
 
 
 func _group_of(pilot: String, id: String) -> String:
+	if Parts.breaks_rule(id):
+		return "rule"
 	if Parts.in_kit(pilot, id):
 		return "moving" if Parts.bucket_of(id) == "movement" else "still"
 	return "shelf" if id in Parts.NEUTRAL_SHELF else "rest"
