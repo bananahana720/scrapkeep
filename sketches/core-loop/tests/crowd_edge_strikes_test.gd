@@ -57,7 +57,7 @@ func _run() -> void:
 		var stands: Enemy = _game.combat.spawn_enemy("chaser", ball + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / AHEAD) * 5.0)
 		stands.process_mode = Node.PROCESS_MODE_DISABLED
 	_game.combat.strike(get_first_node_in_group("enemy"), "ram", 1.0)
-	_t.check("the first strike ends the quiet at the gates", not AttackBudget.at_peace())
+	var _quiet_over := _t.check("the first strike ends the quiet at the gates", not AttackBudget.at_peace())
 	var rack := Swarm.new(_game.combat.fleet)
 	var _made: Swarm = _game.combat.fleet.spawn_formation(rack, ball + _game.ctx.heading() * 18.0 + Vector3.UP * 3.0)
 	var steps_in_full := 0
