@@ -28,7 +28,6 @@ var _bay := {}
 var _bay_clock := 0.0
 var set_piece := false
 var _decal_materials := {}
-var _decal_shaders := {}
 var _companion_body_cached: Node = null
 var _fitted_pilot: Node3D
 
@@ -168,18 +167,9 @@ func _detail(group: String, id: String) -> Dictionary:
 	return {}
 
 
-const PLATE_SHADER := """shader_type spatial;
-stencil_mode write, compare_always, 128;
-render_mode cull_back, diffuse_burley, specular_schlick_ggx;
-uniform sampler2D decal_mask : source_color, filter_linear_mipmap;
-uniform vec4 decal_tint : source_color;
-uniform vec4 patch_tint : source_color = vec4(0.141176, 0.164706, 0.156863, 1.0);
-void fragment() {
-	float ink = texture(decal_mask, UV).a;
-	ALBEDO = mix(patch_tint.rgb, decal_tint.rgb, ink);
-	ROUGHNESS = 0.8;
-}
-"""
+const PLATE_SHADER_RES: Shader = preload("res://assets/shaders/cosmetic_decal_plate.gdshader")
+const CORE_DECAL_SHADER_RES: Shader = preload("res://assets/shaders/cosmetic_decal_core.gdshader")
+const COMPANION_PAINT_SHADER_RES: Shader = preload("res://assets/shaders/cosmetic_companion_paint.gdshader")
 
 
 func _apply_decal(rec: Dictionary, row: Dictionary) -> void:
@@ -226,13 +216,9 @@ func decal_material(placement: String, row: Dictionary) -> ShaderMaterial:
 	var cache_key := "%s:%s:%s" % [placement, key, tint.to_html()]
 	if _decal_materials.has(cache_key):
 		return _decal_materials[cache_key]
-	if not _decal_shaders.has(placement):
-		var shader := Shader.new()
-		shader.code = PLATE_SHADER if placement == "plate" else _core_decal_code()
-		_decal_shaders[placement] = shader
 	var mat := ShaderMaterial.new()
 	mat.resource_name = "DecalMask"
-	mat.shader = _decal_shaders[placement]
+	mat.shader = PLATE_SHADER_RES if placement == "plate" else CORE_DECAL_SHADER_RES
 	mat.set_shader_parameter("decal_mask", row["resource"])
 	mat.set_shader_parameter("decal_tint", tint)
 	if placement == "core":
@@ -240,30 +226,6 @@ func decal_material(placement: String, row: Dictionary) -> ShaderMaterial:
 		mat.set_shader_parameter("tile_size", Vector2(size[0], size[1]))
 	_decal_materials[cache_key] = mat
 	return mat
-
-
-static func _core_decal_code() -> String:
-	return """shader_type spatial;
-stencil_mode write, compare_always, 128;
-render_mode cull_back, diffuse_burley, specular_schlick_ggx;
-uniform sampler2D decal_mask : source_color, filter_linear_mipmap;
-uniform vec4 decal_tint : source_color;
-uniform vec4 patch_tint : source_color = vec4(0.141176, 0.164706, 0.156863, 1.0);
-uniform vec2 tile_size;
-varying vec3 shell_position;
-void vertex() { shell_position = VERTEX; }
-void fragment() {
-	vec2 uv = vec2(shell_position.x, -(shell_position.y + 0.48)) / tile_size + vec2(0.5);
-	float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0) * step(0.35, shell_position.z);
-	float patch = inside * step(length((uv - vec2(0.5)) * 2.0), 0.97);
-	float ink = texture(decal_mask, clamp(uv, vec2(0.0), vec2(1.0))).a;
-	float edge = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 3.0);
-	ALBEDO = mix(vec3(0.86, 0.94, 1.0), mix(patch_tint.rgb, decal_tint.rgb, ink), patch);
-	ALPHA = mix(0.05 + edge * 0.22, 1.0, patch);
-	ROUGHNESS = mix(0.32, 0.8, patch);
-	SPECULAR = mix(0.08 + edge * 0.5, 0.08, patch);
-}
-"""
 
 
 func _meshes(node: Node) -> Array[MeshInstance3D]:
@@ -290,16 +252,7 @@ func _apply_companion(row: Dictionary) -> void:
 	_companion = {"model": model, "key": key, "meshes": []}
 	if model == null or row.is_empty():
 		return
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
-stencil_mode write, compare_always, 128;
-uniform vec4 paint_tint : source_color;
-uniform float paint_roughness;
-void fragment() {
-	ALBEDO = COLOR.rgb * mix(vec3(1.0), paint_tint.rgb, COLOR.a);
-	ROUGHNESS = paint_roughness;
-}
-"""
+	var shader: Shader = COMPANION_PAINT_SHADER_RES
 	var delivered := row["resource"] as StandardMaterial3D
 	for mesh in _meshes(model):
 		var skeleton := mesh.get_node_or_null(mesh.skeleton) as Skeleton3D

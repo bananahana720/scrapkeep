@@ -53,8 +53,7 @@ var _doc := {}
 var _refusal := ""
 var _on_disk := false
 var _loaded_generation := 0
-var _backup_path := ""
-var _backup_bytes := PackedByteArray()
+var _backup := TypedJsonStore.VersionBackup.new()
 var _loaded_tally_prefixes := {}
 var _pending_tally_settlements := {}
 var _pending_shift_stamps := {}
@@ -77,8 +76,7 @@ func load_profile() -> bool:
 	can_save = true
 	_on_disk = false
 	_loaded_generation = 0
-	_backup_path = ""
-	_backup_bytes = PackedByteArray()
+	_backup.clear()
 	_loaded_tally_prefixes = {}
 	_pending_tally_settlements = {}
 	_pending_shift_stamps = {}
@@ -90,7 +88,7 @@ func load_profile() -> bool:
 		return refuse_saving("%s; playing without saving" % read["why"])
 	var unsaved := ""
 	if read["state"] != "ok":
-		var copy: Dictionary = get_script().new(path + SafeStore.COPY_SUFFIX)._read()
+		var copy: Dictionary = get_script().new(TypedJsonStore.copy_path(path))._read()
 		if copy["state"] != "ok":
 			return _reject(read["why"])
 		var err := SafeStore.put_back(path, copy["bytes"])
@@ -101,9 +99,9 @@ func load_profile() -> bool:
 	_on_disk = true
 	_loaded_generation = int(_doc["generation"])
 	_remember_run_tallies()
-	if read["from_version"] < SCHEMA:
-		_backup_path = "%s.v%d" % [path, read["from_version"]]
-		_backup_bytes = read["bytes"]
+	if int(read["from_version"]) < SCHEMA:
+		var raw_bytes: PackedByteArray = read["bytes"]
+		_backup.stage(path, int(read["from_version"]), raw_bytes)
 	return true if unsaved.is_empty() else refuse_saving(unsaved)
 
 
@@ -151,9 +149,9 @@ func _take_in_disk(read: Dictionary) -> void:
 	for run_id in _pending_tally_settlements.keys():
 		if tallies_closed(String(run_id)):
 			_pending_tally_settlements.erase(run_id)
-	if _backup_path.is_empty() and read["from_version"] < SCHEMA:
-		_backup_path = "%s.v%d" % [path, read["from_version"]]
-		_backup_bytes = read["bytes"]
+	if not _backup.has_pending() and int(read["from_version"]) < SCHEMA:
+		var raw_bytes: PackedByteArray = read["bytes"]
+		_backup.stage(path, int(read["from_version"]), raw_bytes)
 
 
 func _lock() -> Error:
@@ -208,8 +206,10 @@ func _newer_on_disk(read: Dictionary) -> bool:
 func _save_locked() -> bool:
 	var read := _read()
 	var next := _doc.duplicate(true)
-	var backup_path := _backup_path
-	var backup_bytes := _backup_bytes
+	var backup := TypedJsonStore.VersionBackup.new()
+	if _backup.has_pending():
+		backup.backup_path = _backup.backup_path
+		backup.backup_bytes = _backup.backup_bytes
 	if read["state"] == "newer":
 		return refuse_saving("%s was replaced by a newer build since it was loaded" % path)
 	if read["state"] == "io_error":
@@ -221,22 +221,22 @@ func _save_locked() -> bool:
 		_discard_compacted_tallies(next["stats"], read["doc"]["stats"])
 		next = merge(next, read["doc"])
 		_reconcile_pending_shift_stamps(next, read["doc"], false)
-		if backup_path.is_empty() and read["from_version"] < SCHEMA:
-			backup_path = "%s.v%d" % [path, read["from_version"]]
-			backup_bytes = read["bytes"]
+		if not backup.has_pending() and int(read["from_version"]) < SCHEMA:
+			var raw_bytes: PackedByteArray = read["bytes"]
+			backup.stage(path, int(read["from_version"]), raw_bytes)
 	if int(next["generation"]) >= MAX_GENERATION:
 		return refuse_saving("%s generation reached its limit" % path)
-	if not backup_path.is_empty():
-		var kept := SafeStore.keep_backup(backup_path, backup_bytes)
+	if backup.has_pending():
+		var backup_target := backup.backup_path
+		var kept := TypedJsonStore.flush_version_backup(backup)
 		if kept != OK:
-			last_error = "could not keep the old save as %s: %s" % [backup_path, error_string(kept)]
+			last_error = "could not keep the old save as %s: %s" % [backup_target, error_string(kept)]
 			return false
-		_backup_path = ""
-		_backup_bytes = PackedByteArray()
+		_backup.clear()
 	_compact_run_tallies(next["stats"])
 	_trim_closed_tallies(next["stats"])
 	next["generation"] = int(next["generation"]) + 1
-	var err := SafeStore.write_kept(path, JSON.stringify(next, "  ", true, true))
+	var err := TypedJsonStore.write_document(path, next, "  ", true, true, true)
 	if err != OK:
 		last_error = "could not write %s: %s" % [path, error_string(err)]
 		return false
@@ -801,28 +801,24 @@ func _reject(why: String) -> bool:
 	return false
 
 
+func _apply_migration(version: int, doc: Dictionary) -> Dictionary:
+	var migrated: Dictionary = call(MIGRATIONS[version], doc)
+	return migrated
+
+
 func _read() -> Dictionary:
-	var raw := SafeStore.read_json(path)
-	var raw_state: String = raw["state"]
-	if raw_state == "missing":
+	var raw := TypedJsonStore.read_versioned(path, SCHEMA, _apply_migration)
+	if raw.is_missing():
 		return {"state": "missing"}
-	if raw_state == "io_error":
-		return {"state": "io_error", "error": raw["error"], "why": "could not read %s: %s" % [path, error_string(int(raw["error"]))]}
-	if raw_state != "ok":
-		return {"state": "unreadable", "why": "unreadable %s" % path}
-	var bytes: PackedByteArray = raw["bytes"]
-	var parsed: Dictionary = raw["doc"]
-	var version := 0
-	if parsed.has("schema"):
-		if not SafeStore.is_count(parsed["schema"]):
-			return {"state": "bad_schema", "why": "%s has schema %s" % [path, str(parsed["schema"])]}
-		version = int(parsed["schema"])
-	if version > SCHEMA:
-		return {"state": "newer", "why": "%s is schema %d, written by a newer build; this build reads up to %d" % [path, version, SCHEMA]}
-	var from_version := version
-	while version < SCHEMA:
-		parsed = call(MIGRATIONS[version], parsed)
-		version += 1
+	if raw.is_io_error():
+		return {"state": "io_error", "error": int(raw.error_code), "why": raw.why}
+	if raw.status == TypedJsonStore.ReadResult.Status.BAD_SCHEMA:
+		return {"state": "bad_schema", "why": raw.why}
+	if raw.is_newer():
+		return {"state": "newer", "why": raw.why}
+	if not raw.is_ok():
+		return {"state": "unreadable", "why": raw.why}
+	var parsed: Dictionary = raw.doc
 	if not _shape_ok(parsed):
 		return {"state": "wrong_type", "why": "%s has fields of the wrong type" % path}
 	var doc := _defaults()
@@ -839,7 +835,7 @@ func _read() -> Dictionary:
 		earned.erase("ach_patch_trail")
 	_retire_cosmetics(doc)
 	_sanitize_records(doc)
-	return {"state": "ok", "doc": doc, "from_version": from_version, "bytes": bytes}
+	return {"state": "ok", "doc": doc, "from_version": raw.from_version, "bytes": raw.bytes}
 
 
 static func _sanitize_records(doc: Dictionary) -> void:

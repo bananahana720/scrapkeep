@@ -1719,38 +1719,15 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 		state.shelter_clank = clank
 
 
+const RUNNER_ASH_SHADER: Shader = preload("res://assets/shaders/highdraft_runner_ash.gdshader")
+const LANDING_PAD_SHADER: Shader = preload("res://assets/shaders/highdraft_landing_pad.gdshader")
+
+
 # One strip per leg, with UV.y in metres. Burn away the margins and
 # whole spans of the strip. Cold black soot and grey ash, no glow.
 static func _runner_ash() -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
-render_mode cull_disabled;
-float coal(vec2 p) {
-	vec3 q = fract(p.xyx * vec3(0.1031, 0.11369, 0.13787));
-	q += dot(q, q.yzx + 19.19);
-	return fract((q.x + q.y) * q.z);
-}
-float grain(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
-	return mix(mix(coal(i), coal(i+vec2(1,0)), f.x),
-		mix(coal(i+vec2(0,1)), coal(i+vec2(1)), f.x), f.y);
-}
-void fragment() {
-	vec2 p = vec2(UV.x * 2.6 - 1.3, UV.y);
-	float dust = grain(p * 13.0);
-	float scar = grain(p * vec2(3.5, 1.7));
-	float sweep = grain(vec2(13.2, p.y * 0.44));
-	float width = 0.04 + 1.05 * sweep + 0.56 * (scar - 0.5) + 0.28 * (dust - 0.5);
-	float edge = abs(p.x + 0.25 * (grain(vec2(5.0, p.y * 0.9)) - 0.5));
-	if (edge > min(1.23, width) || sweep + 0.22 * scar < 0.32) { discard; }
-	float ash = smoothstep(0.05, 0.72, edge) * 0.54 + dust * 0.32;
-	ALBEDO = mix(vec3(0.014, 0.015, 0.018), vec3(0.145, 0.148, 0.155), ash);
-	ROUGHNESS = 1.0;
-}
-"""
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	mat.shader = RUNNER_ASH_SHADER
 	return mat
 
 
@@ -2447,35 +2424,7 @@ static func _landing_pads(root: Node3D, pads: Array[Transform3D]) -> void:
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(8.6, 8.6)
 	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
-render_mode cull_back, blend_mix, depth_draw_never, diffuse_burley, specular_schlick_ggx;
-
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	float aa = max(fwidth(r), 0.015);
-	float outer = 1.0 - smoothstep(0.94 - aa, 0.96 + aa, r);
-	float bezel = smoothstep(0.76 - aa, 0.78 + aa, r) * (1.0 - smoothstep(0.92 - aa, 0.94 + aa, r));
-	float cyan_ring = smoothstep(0.66 - aa, 0.69 + aa, r) * (1.0 - smoothstep(0.73 - aa, 0.76 + aa, r));
-	float inner_ring = smoothstep(0.36 - aa, 0.39 + aa, r) * (1.0 - smoothstep(0.42 - aa, 0.45 + aa, r));
-	float plate = 1.0 - smoothstep(0.74 - aa, 0.78 + aa, r);
-	// Forward chevron notches pointing toward the next island (+Z -> UV.y < 0.5).
-	float chev = smoothstep(0.08, 0.0, abs(abs(p.x) * 0.78 - (p.y + 0.16))) * step(0.18, r) * (1.0 - step(0.56, r)) * step(-0.22, p.y);
-	vec3 iron = vec3(0.20, 0.19, 0.18);
-	vec3 ochre_brass = vec3(0.68, 0.54, 0.30);
-	vec3 linen_mark = vec3(0.78, 0.72, 0.58);
-	vec3 col = mix(vec3(0.26, 0.23, 0.19), iron, bezel);
-	col = mix(col, ochre_brass, max(inner_ring * 0.85, chev * 0.90));
-	col = mix(col, linen_mark, cyan_ring * 0.85);
-	ALBEDO = col;
-	EMISSION = ochre_brass * max(inner_ring * 0.08, chev * 0.14);
-	ROUGHNESS = mix(0.82, 0.52, max(bezel, cyan_ring));
-	METALLIC = mix(0.18, 0.55, max(bezel, inner_ring));
-	ALPHA = clamp(outer * max(max(plate * 0.62, bezel * 0.94), max(cyan_ring * 0.98, max(inner_ring * 0.88, chev * 0.90))), 0.0, 1.0);
-}
-"""
-	mat.shader = sh
+	mat.shader = LANDING_PAD_SHADER
 	mesh.material = mat
 	_multi(root, "LandingPads", mesh, pads)
 

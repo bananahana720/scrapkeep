@@ -40,7 +40,7 @@ func save(page: Dictionary) -> String:
 		panels.append(panel)
 	doc["panels"] = panels
 	var path := dir.path_join(id + ".json")
-	var err := SafeStore.write_atomic(path, JSON.stringify(doc, "  ", true, true))
+	var err := TypedJsonStore.write_document(path, doc, "  ", true, true, false)
 	if err != OK:
 		last_error = "could not write %s: %s" % [path, error_string(err)]
 		return ""
@@ -114,7 +114,7 @@ func _entries() -> Array:
 	for file in DirAccess.get_files_at(dir):
 		if not file.ends_with(".json"):
 			continue
-		var doc = SafeStore.parse(FileAccess.get_file_as_string(dir.path_join(file)), TYPE_DICTIONARY)
+		var doc: Variant = TypedJsonStore.read_dict_file(dir.path_join(file))
 		if typeof(doc) == TYPE_NIL:
 			continue
 		out.append({"id": file.get_basename(), "doc": doc, "ended": float(doc.get("ended_unix", 0.0)) if (doc.get("ended_unix") is float or doc.get("ended_unix") is int) else 0.0})

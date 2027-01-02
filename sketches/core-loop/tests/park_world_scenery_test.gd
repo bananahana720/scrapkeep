@@ -220,7 +220,7 @@ func _check_sky_surfaces(stage: int, holder: Node, layout: String) -> int:
 			continue
 		if shape == "net_deck":
 			var weave := view.get_active_material(0) as ShaderMaterial
-			if weave == null or weave.shader == null or weave.shader.code != HighdraftFinishes.CATCH_FLOOR_SHADER_CODE \
+			if weave == null or weave.shader == null or weave.shader.code != HighdraftFinishes.CATCH_FLOOR_SHADER.code \
 					or weave.get_shader_parameter("net_pitch") != 1.25 or weave.get_shader_parameter("net_height") != 0.0 \
 					or weave.get_shader_parameter("stone_normal") == null or weave.get_shader_parameter("stone_albedo") == null:
 				missing += 1

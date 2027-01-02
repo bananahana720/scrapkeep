@@ -11,12 +11,13 @@ class LegacyMaterialArrayMesh extends ArrayMesh:
 	var material: Material = null
 
 
+const LIGHTNING_BOLT_SHADER: Shader = preload("res://assets/shaders/highdraft_lightning_bolt.gdshader")
+const SLIPSTREAM_WAKE_SHADER: Shader = preload("res://assets/shaders/kite_slipstream_wake.gdshader")
+const ELECTRIC_AURA_SHADER: Shader = preload("res://assets/shaders/gap_net_electric_aura.gdshader")
+
 static var _mesh_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
 static var _cloud_shader: Shader = null
-static var _bolt_shader: Shader = null
-static var _wake_shader: Shader = null
-static var _aura_shader: Shader = null
 static var _micro_normal_tex: ImageTexture = null
 
 
@@ -28,9 +29,6 @@ static func reset_for_tests() -> void:
 	_mesh_cache.clear()
 	_mat_cache.clear()
 	_cloud_shader = null
-	_bolt_shader = null
-	_wake_shader = null
-	_aura_shader = null
 	_micro_normal_tex = null
 
 
@@ -303,83 +301,26 @@ void fragment() {
 
 
 static func build_lightning_bolt_material() -> ShaderMaterial:
-	if _bolt_shader == null:
-		var sh := Shader.new()
-		sh.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
-
-uniform vec3 core_color : source_color = vec3(0.95, 0.98, 1.0);
-uniform vec3 arc_color : source_color = vec3(0.55, 0.94, 0.85);
-uniform float fade_alpha = 1.0;
-uniform float energy = 3.2;
-
-void fragment() {
-	float pulse = 0.86 + 0.14 * sin(TIME * 28.0 + UV.y * 18.0);
-	float edge = clamp(1.0 - abs(UV.x * 2.0 - 1.0), 0.0, 1.0);
-	vec3 col = mix(arc_color, core_color, smoothstep(0.15, 0.85, edge));
-	ALBEDO = col * energy * pulse;
-	ALPHA = clamp(fade_alpha * (0.55 + 0.45 * edge), 0.0, 1.0);
-}
-"""
-		_bolt_shader = sh
 	var mat := ShaderMaterial.new()
 	mat.resource_name = "highdraft_lightning_bolt_shader"
-	mat.shader = _bolt_shader
+	mat.shader = LIGHTNING_BOLT_SHADER
 	mat.set_shader_parameter("fade_alpha", 1.0)
 	return mat
 
 
 static func build_slipstream_wake_material(tint: Color) -> ShaderMaterial:
-	if _wake_shader == null:
-		var sh := Shader.new()
-		sh.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
-
-uniform vec4 wake_color : source_color = vec4(0.78, 0.94, 1.0, 0.34);
-uniform bool reduce_flashes = false;
-
-void fragment() {
-	float spd = reduce_flashes ? 0.4 : 2.6;
-	float streak = 0.55 + 0.45 * sin((UV.y * 12.0 - TIME * spd) * 3.14159);
-	float edge = clamp(1.0 - abs(UV.x * 2.0 - 1.0), 0.0, 1.0);
-	float fresnel = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.2);
-	ALBEDO = wake_color.rgb * (0.95 + 0.35 * streak);
-	ALPHA = clamp(wake_color.a * (0.45 + 0.55 * streak) * (0.35 + 0.65 * edge + fresnel * 0.25), 0.0, 0.85);
-}
-"""
-		_wake_shader = sh
 	var mat := ShaderMaterial.new()
 	mat.resource_name = "kite_slipstream_wake_shader"
-	mat.shader = _wake_shader
+	mat.shader = SLIPSTREAM_WAKE_SHADER
 	mat.set_shader_parameter("wake_color", Color(tint.r, tint.g, tint.b, tint.a if tint.a < 0.99 else 0.34))
 	mat.set_shader_parameter("reduce_flashes", FlashGuard.on)
 	return mat
 
 
 static func build_electric_aura_material(tint: Color) -> ShaderMaterial:
-	if _aura_shader == null:
-		var sh := Shader.new()
-		sh.code = """shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
-
-uniform vec3 arc_color : source_color = vec3(0.78, 0.94, 1.0);
-uniform vec3 body_color : source_color = vec3(0.18, 0.32, 0.36);
-uniform float emissive_energy = 2.4;
-uniform bool reduce_flashes = false;
-
-void fragment() {
-	float spd = reduce_flashes ? 1.2 : 7.5;
-	float wave = 0.68 + 0.32 * sin(UV.x * 25.13 + TIME * spd);
-	ALBEDO = body_color;
-	ROUGHNESS = 0.34;
-	METALLIC = 0.58;
-	EMISSION = arc_color * emissive_energy * wave;
-}
-"""
-		_aura_shader = sh
 	var mat := ShaderMaterial.new()
 	mat.resource_name = "gap_net_electric_aura_shader"
-	mat.shader = _aura_shader
+	mat.shader = ELECTRIC_AURA_SHADER
 	mat.set_shader_parameter("arc_color", tint)
 	mat.set_shader_parameter("reduce_flashes", FlashGuard.on)
 	return mat

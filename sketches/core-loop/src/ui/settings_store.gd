@@ -61,6 +61,14 @@ const LOOK_DEFAULTS := {
 	AIM_ASSIST: 0.5,
 }
 
+const SHAPE := {
+	"volumes": SafeStore.NUMBERS,
+	"comfort": SafeStore.NUMBERS,
+	"look": SafeStore.NUMBERS,
+	"display": SafeStore.NUMBERS,
+	"bindings": SafeStore.STRING_MAP,
+}
+
 var path := ""
 var volumes := {}
 var comfort := {}
@@ -82,10 +90,10 @@ func load_saved() -> void:
 	look = {}
 	display = {}
 	bindings = {}
-	var read := SafeStore.load_or_quarantine(path, {"volumes": SafeStore.NUMBERS, "comfort": SafeStore.NUMBERS, "look": SafeStore.NUMBERS, "display": SafeStore.NUMBERS, "bindings": SafeStore.STRING_MAP})
-	_save_blocked = read.state == "blocked"
-	last_error = read.get("why", "")
-	if read.state != "ok":
+	var read := TypedJsonStore.load_or_recover_unversioned(path, SHAPE)
+	_save_blocked = read.is_blocked()
+	last_error = read.why
+	if not read.is_ok():
 		return
 	var parsed: Dictionary = read.doc
 	var saved: Dictionary = parsed.get("volumes", {})
@@ -287,7 +295,7 @@ func save() -> void:
 		data["display"] = display
 	if not bindings.is_empty():
 		data["bindings"] = bindings
-	var err := SafeStore.write_kept(path, JSON.stringify(data, "  "))
+	var err := TypedJsonStore.write_document(path, data, "  ", false, false, true)
 	last_error = "" if err == OK else error_string(err)
 
 

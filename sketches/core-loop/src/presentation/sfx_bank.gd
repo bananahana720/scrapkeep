@@ -521,19 +521,7 @@ static func load_events() -> void:
 static func _event_wave(id: String) -> AudioStreamWAV:
 	if _cache_has(_event_waves, id):
 		return _cache_get(_event_waves, id)
-	var path := event_path(id)
-	var info := _riff_info(path)
-	if not info.is_empty():
-		var raw_wav := AudioStreamWAV.new()
-		raw_wav.format = AudioStreamWAV.FORMAT_16_BITS
-		raw_wav.mix_rate = int(info["mix_rate"])
-		raw_wav.stereo = bool(info["stereo"])
-		raw_wav.data = info["data"] as PackedByteArray
-		return _cache_put(_event_waves, id, raw_wav)
-	if not ResourceLoader.exists(path):
-		return null
-	# A second uncached load on a worker can return null before the main thread polls.
-	var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
+	var wav := _load_wav_file(event_path(id))
 	return _cache_put(_event_waves, id, wav) if is_instance_valid(wav) else null
 
 
@@ -765,50 +753,41 @@ static func file_exists(id: String) -> bool:
 	return ResourceLoader.exists(path) or FileAccess.file_exists(path)
 
 
-static func _riff_info(path: String) -> Dictionary:
-	if path == "" or not FileAccess.file_exists(path):
-		return {}
-	var bytes := FileAccess.get_file_as_bytes(path)
-	if bytes.size() < 44 or bytes.slice(0, 4).get_string_from_ascii() != "RIFF" or bytes.slice(8, 12).get_string_from_ascii() != "WAVE":
-		return {}
-	var channels := 1
-	var mix_rate := RATE
-	var pcm16 := false
-	var at := 12
-	while at + 8 <= bytes.size():
-		var chunk := bytes.slice(at, at + 4).get_string_from_ascii()
-		var size := bytes.decode_u32(at + 4)
-		var body := at + 8
-		if size > bytes.size() - body:
-			return {}
-		if chunk == "fmt " and size >= 16:
-			var audio_fmt := bytes.decode_u16(body)
-			channels = bytes.decode_u16(body + 2)
-			mix_rate = bytes.decode_u32(body + 4)
-			var bits := bytes.decode_u16(body + 14)
-			pcm16 = audio_fmt == 1 and bits == 16 and (channels == 1 or channels == 2) and mix_rate > 0
-		elif chunk == "data" and pcm16:
-			var frame_bytes := 4 if channels == 2 else 2
-			if size >= frame_bytes and posmod(size, frame_bytes) == 0:
-				return {"data": bytes.slice(body, body + size), "stereo": channels == 2, "mix_rate": mix_rate}
-			return {}
-		at = body + size + (size & 1)
-	return {}
+static func _has_riff_wave_header(path: String) -> bool:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not is_instance_valid(file):
+		return false
+	var head := file.get_buffer(12)
+	file.close()
+	return head.size() == 12 and head.slice(0, 4).get_string_from_ascii() == "RIFF" and head.slice(8, 12).get_string_from_ascii() == "WAVE"
+
+
+static func _valid_pcm16_wav(wav: AudioStreamWAV) -> bool:
+	return is_instance_valid(wav) and wav.format == AudioStreamWAV.FORMAT_16_BITS and wav.mix_rate > 0 and not wav.data.is_empty()
+
+
+# Prefer native file decode for un-imported checkouts, falling back to imported PCK resources.
+static func _load_wav_file(path: String) -> AudioStreamWAV:
+	if path.is_empty():
+		return null
+	if FileAccess.file_exists(path) and _has_riff_wave_header(path):
+		var raw_wav := AudioStreamWAV.load_from_file(path)
+		if _valid_pcm16_wav(raw_wav):
+			return raw_wav
+	if ResourceLoader.exists(path):
+		var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
+		if _valid_pcm16_wav(wav):
+			return wav
+	return null
 
 
 # Prefer PCM bytes for mixing. An export may include only imported resources.
 static func file_samples(id: String, shift := 0) -> PackedFloat32Array:
 	if not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
 		return _event_samples(id, shift)
-	var path := file_path(id)
-	var info := _riff_info(path)
-	if not info.is_empty():
-		return _pcm16(info["data"] as PackedByteArray, bool(info["stereo"]))
-	var res: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) if ResourceLoader.exists(path) else null
-	if res is AudioStreamWAV:
-		var wav := res as AudioStreamWAV
-		if wav.format == AudioStreamWAV.FORMAT_16_BITS:
-			return _pcm16(wav.data, wav.stereo)
+	var wav := _load_wav_file(file_path(id))
+	if is_instance_valid(wav):
+		return _pcm16(wav.data, wav.stereo)
 	return PackedFloat32Array()
 
 
@@ -842,20 +821,6 @@ static func _baked_path(id: String, step := Harmony.STEP, shift := 0, theme := 0
 	return "%s%s__s%d_k%d_t%d.wav" % [BAKED_DIR, safe, s, shift, t]
 
 
-static func _load_wav_file(path: String) -> AudioStreamWAV:
-	var info := _riff_info(path)
-	if not info.is_empty():
-		var wav := AudioStreamWAV.new()
-		wav.format = AudioStreamWAV.FORMAT_16_BITS
-		wav.mix_rate = int(info["mix_rate"])
-		wav.stereo = bool(info["stereo"])
-		wav.data = info["data"] as PackedByteArray
-		return wav
-	if ResourceLoader.exists(path):
-		return ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
-	return null
-
-
 static func _pcm16_baked(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
 	var frames := data.size() >> (2 if stereo else 1)
 	var out := PackedFloat32Array()
@@ -869,14 +834,9 @@ static func _pcm16_baked(data: PackedByteArray, stereo: bool) -> PackedFloat32Ar
 
 
 static func _load_baked_samples(id: String, step := Harmony.STEP, shift := 0, theme := 0) -> PackedFloat32Array:
-	var path := _baked_path(id, step, shift, theme)
-	var info := _riff_info(path)
-	if not info.is_empty():
-		return _pcm16_baked(info["data"] as PackedByteArray, bool(info["stereo"]))
-	if ResourceLoader.exists(path):
-		var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
-		if is_instance_valid(wav) and wav.format == AudioStreamWAV.FORMAT_16_BITS:
-			return _pcm16_baked(wav.data, wav.stereo)
+	var wav := _load_wav_file(_baked_path(id, step, shift, theme))
+	if is_instance_valid(wav):
+		return _pcm16_baked(wav.data, wav.stereo)
 	return PackedFloat32Array()
 
 
@@ -3878,9 +3838,9 @@ static func _caller_voice(speaker: String) -> String:
 static func say_seconds(speaker: String, text: String, step := Harmony.STEP, rolling := false) -> float:
 	var clip := voice_clip_path(speaker, text)
 	if clip != "":
-		var info := _read_wav_info(clip)
-		if not info.is_empty():
-			return float(info["data"].size()) / (2.0 * Harmony.RATE)
+		var wav := _load_voice_stream(clip)
+		if is_instance_valid(wav):
+			return float(wav.data.size()) / (2.0 * Harmony.RATE)
 	var key := _caller_key(speaker)
 	if VoiceBank.has(key):
 		return VoiceBank.seconds(key, text, VoiceBank.ROLL_LIMIT_S if rolling else VoiceBank.REST_LIMIT_S)
@@ -3932,18 +3892,18 @@ static func voice_clip_path(speaker: String, text: String) -> String:
 	return ""
 
 
-static func _read_wav_info(path: String) -> Dictionary:
-	var info := _riff_info(path)
-	if info.is_empty() or info["stereo"] or int(info["mix_rate"]) != RATE:
-		return {}
-	return info
+static func _load_voice_stream(path: String) -> AudioStreamWAV:
+	var wav := _load_wav_file(path)
+	if not is_instance_valid(wav) or wav.stereo or wav.mix_rate != RATE:
+		return null
+	return wav
 
 
 static func load_voice_wav(path: String) -> PackedFloat32Array:
-	var info := _read_wav_info(path)
-	if info.is_empty():
+	var wav := _load_voice_stream(path)
+	if not is_instance_valid(wav):
 		return PackedFloat32Array()
-	return Synth.declick(_pcm16(info["data"], false), 16, 600)
+	return Synth.declick(_pcm16(wav.data, false), 16, 600)
 
 
 static func _say_plan(speaker: String, text: String, step := Harmony.STEP) -> Array:

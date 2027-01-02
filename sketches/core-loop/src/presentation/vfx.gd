@@ -633,40 +633,10 @@ static func ring_alpha(age: float) -> float:
 	return lerpf(RING_ALPHA, RING_ALPHA * RING_REST, smoothstep(RING_READ, RING_READ + RING_SETTLE, age))
 
 
-const RING_SHADER_META := &"_vfx_ring_shader"
-const RING_SHADER_CODE := """
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
-#include "res://assets/shaders/horde_effects.gdshaderinc"
-uniform vec3 tint : source_color;
-uniform float opacity;
-uniform float travel;
-varying vec2 radial;
-void vertex() {
-	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	radial = VERTEX.xz;
-	VERTEX.y *= 0.48;
-}
-void fragment() {
-	float arc = fract(atan(radial.y, radial.x) * 3.0 / TAU - travel);
-	float tail = smoothstep(0.04, 0.76, arc) * (1.0 - smoothstep(0.79, 0.83, arc));
-	ALBEDO = mix(tint, vec3(1.0, 0.84, 0.55), 0.55 * smoothstep(0.68, 0.8, arc));
-	ALPHA = opacity * tail * 0.65 * friendly_coverage(VERTEX, horde_ball_view);
-}
-"""
-
-
-static func _ring_shader() -> Shader:
-	var loop := Engine.get_main_loop()
-	if loop != null and loop.has_meta(RING_SHADER_META):
-		var cached: Variant = loop.get_meta(RING_SHADER_META)
-		if cached is Shader:
-			return cached as Shader
-	var shader := Shader.new()
-	shader.code = RING_SHADER_CODE
-	if loop != null:
-		loop.set_meta(RING_SHADER_META, shader)
-	return shader
+const RING_SHADER: Shader = preload("res://assets/shaders/vfx_synergy_ring.gdshader")
+const GLYPH_RING_SHADER: Shader = preload("res://assets/shaders/vfx_glyph_ring.gdshader")
+const GLYPH_FLASH_SHADER: Shader = preload("res://assets/shaders/vfx_glyph_flash.gdshader")
+const GLYPH_CHEVRON_SHADER: Shader = preload("res://assets/shaders/vfx_glyph_chevron.gdshader")
 
 
 static func ring_view(index: int, tint: Color) -> MeshInstance3D:
@@ -674,7 +644,7 @@ static func ring_view(index: int, tint: Color) -> MeshInstance3D:
 	var radius := Tuning.RADIUS * 1.04 + 0.035 * index
 	ring.mesh = CraftedGear.synergy_ring_mesh(radius, radius + 0.045, 64)
 	var mat := ShaderMaterial.new()
-	mat.shader = _ring_shader()
+	mat.shader = RING_SHADER
 	mat.set_shader_parameter("tint", tint)
 	mat.set_shader_parameter("opacity", FlashGuard.info(RING_ALPHA))
 	ring.material_override = mat
@@ -753,9 +723,9 @@ func clear() -> void:
 
 func _build_glyphs() -> void:
 	_build_meshes()
-	_ring_mat = _make_glyph_fx_mat(_GLYPH_RING_SHADER)
-	_flash_mat = _make_glyph_fx_mat(_GLYPH_FLASH_SHADER)
-	_chevron_mat = _make_glyph_fx_mat(_GLYPH_CHEVRON_SHADER)
+	_ring_mat = _make_glyph_fx_mat(GLYPH_RING_SHADER)
+	_flash_mat = _make_glyph_fx_mat(GLYPH_FLASH_SHADER)
+	_chevron_mat = _make_glyph_fx_mat(GLYPH_CHEVRON_SHADER)
 	for i in POOL:
 		var glyph := MeshInstance3D.new()
 		var mat := ShaderMaterial.new()
@@ -778,114 +748,9 @@ func _build_glyphs() -> void:
 	hit_light.ball_at = func() -> Vector3: return player.shown_position()
 
 
-const _GLYPH_RING_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
-#include "res://assets/shaders/horde_effects.gdshaderinc"
-uniform vec3 ink_colour : source_color = vec3(0.08, 0.09, 0.11);
-instance uniform vec4 tint : source_color = vec4(1.0);
-instance uniform float alpha = 1.0;
-instance uniform float heat = 0.0;
-instance uniform float progress = 0.0;
-varying vec3 glyph_view;
-varying float v_rad;
-varying float v_ang;
-
-void vertex() {
-	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	v_rad = length(VERTEX.xz);
-	v_ang = atan(VERTEX.z, VERTEX.x);
-	glyph_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-void fragment() {
-	// Etched dual-rim hollow shockwave ring: razor bright outer lip, dark ink
-	// framing line, delicate inner harmonic arc, and clean open center.
-	float r = clamp((v_rad - 0.88) / 0.12, 0.0, 1.0);
-	float seg = 0.84 + 0.16 * smoothstep(0.0, 0.35, abs(sin(v_ang * 4.0)));
-	float outer_lip = smoothstep(0.70, 0.90, r) * (1.0 - smoothstep(0.95, 1.0, r));
-	float inner_arc = smoothstep(0.14, 0.24, r) * (1.0 - smoothstep(0.28, 0.38, r)) * 0.62;
-	float body_band = smoothstep(0.38, 0.56, r) * (1.0 - smoothstep(0.82, 0.94, r)) * 0.34;
-	float ink_edge = (1.0 - smoothstep(0.0, 0.16, r)) * 0.72 + smoothstep(0.88, 0.97, r) * 0.65;
-	float edge_fade = 1.0 - smoothstep(0.30, 1.0, progress);
-	float rim_lum = max(outer_lip, inner_arc);
-	vec3 col = mix(tint.rgb * 1.18, vec3(1.55, 1.50, 1.38), outer_lip * 0.78 + heat * 0.35);
-	col = mix(col, ink_colour, clamp(ink_edge * 0.72, 0.0, 0.80));
-	float a = max(max(rim_lum * 0.90, body_band * 0.75), ink_edge * 0.55) * seg * edge_fade;
-	float lens_fade = smoothstep(2.2, 5.2, -glyph_view.z);
-	ALBEDO = col;
-	ALPHA = clamp(alpha * a * lens_fade * horde_coverage(glyph_view, horde_ball_view), 0.0, 0.88);
-}
-"""
-
-const _GLYPH_FLASH_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_back, blend_mix, depth_draw_never, shadows_disabled;
-#include "res://assets/shaders/horde_effects.gdshaderinc"
-uniform vec3 ink_colour : source_color = vec3(0.08, 0.09, 0.11);
-instance uniform vec4 tint : source_color = vec4(1.0);
-instance uniform float alpha = 1.0;
-instance uniform float heat = 0.0;
-instance uniform float progress = 0.0;
-varying vec3 glyph_view;
-
-void vertex() {
-	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	glyph_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-void fragment() {
-	// Soft Fresnel-rimmed energy halo instead of a flat opaque circle over the ball.
-	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
-	float fres = 1.0 - facing;
-	float rim = smoothstep(0.56, 0.86, fres) * (1.0 - smoothstep(0.92, 1.0, fres));
-	float ink = smoothstep(0.84, 0.96, fres);
-	float core_wisp = pow(facing, 2.2) * (1.0 - smoothstep(0.0, 0.55, progress)) * 0.32;
-	float wash = smoothstep(0.28, 0.65, fres) * 0.18;
-	vec3 col = mix(tint.rgb * 1.24, vec3(1.52, 1.50, 1.42), rim * 0.72 + heat * 0.35);
-	col = mix(col, ink_colour, ink * 0.65);
-	float a = max(max(rim * 0.86, core_wisp), max(wash, ink * 0.48)) * (1.0 - progress * progress);
-	float lens_fade = smoothstep(2.2, 5.2, -glyph_view.z);
-	ALBEDO = col;
-	ALPHA = clamp(alpha * a * lens_fade * horde_coverage(glyph_view, horde_ball_view), 0.0, 0.78);
-}
-"""
-
-const _GLYPH_CHEVRON_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
-#include "res://assets/shaders/horde_effects.gdshaderinc"
-uniform vec3 ink_colour : source_color = vec3(0.08, 0.09, 0.11);
-instance uniform vec4 tint : source_color = vec4(1.0);
-instance uniform float alpha = 1.0;
-instance uniform float heat = 0.0;
-instance uniform float progress = 0.0;
-varying vec3 glyph_view;
-
-void vertex() {
-	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	glyph_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-void fragment() {
-	float edge = smoothstep(0.0, 0.22, UV.x) * (1.0 - smoothstep(0.78, 1.0, UV.x));
-	float tip = smoothstep(0.45, 0.96, UV.y);
-	float ink = 1.0 - edge;
-	float lens_fade = smoothstep(3.4, 7.2, -glyph_view.z);
-	vec3 col = mix(tint.rgb * 1.15, vec3(1.52, 1.48, 1.36), tip * 0.65 + heat * 0.35);
-	col = mix(col, ink_colour, ink * 0.72);
-	float fade = 1.0 - smoothstep(0.35, 1.0, progress);
-	ALBEDO = col;
-	ALPHA = clamp(alpha * fade * lens_fade * 0.85 * horde_coverage(glyph_view, horde_ball_view), 0.0, 0.85);
-}
-"""
-
-
-static func _make_glyph_fx_mat(code: String) -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = code
+static func _make_glyph_fx_mat(shader: Shader) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = sh
+	mat.shader = shader
 	mat.render_priority = GLYPH_PRIORITY
 	mat.set_shader_parameter("ink_colour", Palette.CHARCOAL)
 	return mat

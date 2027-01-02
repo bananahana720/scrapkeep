@@ -464,20 +464,16 @@ func _append_line_now(path: String, text: String) -> bool:
 
 
 func _read_disk(path: String) -> Dictionary:
-	var read := SafeStore.read_json(path)
-	var state: String = read["state"]
-	if state == "missing" or state == "io_error":
-		return read
-	if state != "ok":
-		return {"state": "unreadable"}
-	var parsed: Dictionary = read["doc"]
-	if parsed.has("schema"):
-		var s = parsed["schema"]
-		if not SafeStore.is_count(s):
-			return {"state": "unreadable"}
-		if int(s) > SCHEMA:
-			return {"state": "newer", "version": int(s)}
-	return read if SafeStore.shape_ok(parsed, STATE_SHAPE) else {"state": "unreadable"}
+	var read := TypedJsonStore.read_versioned(path, SCHEMA, Callable(), STATE_SHAPE)
+	if read.is_missing():
+		return {"state": "missing"}
+	if read.is_io_error():
+		return {"state": "io_error", "error": int(read.error_code)}
+	if read.is_newer():
+		return {"state": "newer", "version": read.newer_version}
+	if read.is_ok():
+		return {"state": "ok", "doc": read.doc, "bytes": read.bytes}
+	return {"state": "unreadable"}
 
 
 func _block_save(reason: String) -> void:
@@ -511,7 +507,7 @@ func _load() -> void:
 		_block_save("codex file unreadable (%s); not saving this session" % error_string(int(read["error"])))
 		return
 	if state != "ok":
-		var copy := _read_disk(path + SafeStore.COPY_SUFFIX)
+		var copy := _read_disk(TypedJsonStore.copy_path(path))
 		if copy["state"] == "ok":
 			var err := SafeStore.put_back(path, copy["bytes"])
 			if err != OK:
@@ -567,7 +563,7 @@ func _write_save_now() -> void:
 	if err == OK:
 		if state == "ok":
 			_merge_doc(read["doc"], disc, fnd, cats)
-		err = int(SafeStore.write_kept(path, JSON.stringify({"schema": SCHEMA, "discovered": disc.keys(), "found": fnd, "found_categories": cats}, "  ")))
+		err = int(TypedJsonStore.write_document(path, {"schema": SCHEMA, "discovered": disc.keys(), "found": fnd, "found_categories": cats}, "  ", false, false, true))
 	if err != OK:
 		_pending_save = true
 		_pending_idle = 0.0

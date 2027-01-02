@@ -624,22 +624,7 @@ static func _grow_span(span: Array, at: Vector2) -> void:
 	span[1] = span[1].max(at)
 
 
-const _AURA_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
-varying vec4 v_col;
-varying float v_len;
-void vertex() {
-	v_col = COLOR;
-	v_len = clamp(abs(VERTEX.z) / 0.16, 0.0, 1.0);
-}
-void fragment() {
-	float fres = pow(max(dot(normalize(NORMAL), VIEW), 0.0), 1.45);
-	float tail = 1.0 - smoothstep(0.45, 1.0, v_len);
-	ALBEDO = mix(v_col.rgb * 1.15, vec3(1.55, 1.65, 1.75), fres * 0.52) * (0.35 + 0.65 * fres) * (0.45 + 0.55 * tail);
-	ALPHA = v_col.a * fres * tail * 0.78;
-}
-"""
+const AURA_SHADER_RES: Shader = preload("res://assets/shaders/player_might_aura.gdshader")
 
 
 static func _build_aura_spark_mesh() -> ArrayMesh:
@@ -667,7 +652,7 @@ static func _build_aura_spark_mesh() -> ArrayMesh:
 func _build_aura() -> void:
 	var mesh := _build_aura_spark_mesh()
 	var mat := ShaderMaterial.new()
-	mat.shader = _shader(_AURA_SHADER)
+	mat.shader = AURA_SHADER_RES
 	mat.render_priority = RENDER_PRIORITY
 	mesh.surface_set_material(0, mat)
 	var mm := MultiMesh.new()
@@ -1173,31 +1158,7 @@ const SIDE_M := 1.26
 const HALO_AHEAD_M := 1.34
 const MARKER_SEEK_S := 0.5
 
-const _FLASH_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
-uniform vec4 core : source_color = vec4(1.0);
-uniform vec4 rim : source_color = vec4(1.0);
-varying float v_glow;
-void vertex() {
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
-	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
-		vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
-	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
-	v_glow = INSTANCE_CUSTOM.r;
-}
-void fragment() {
-	vec2 p = (UV - 0.5) * 2.0;
-	// A four-point star, |x|^0.5 + |y|^0.5 = 1, negative inside; over its screen gradient it is pixels.
-	float f = sqrt(abs(p.x)) + sqrt(abs(p.y)) - 1.0;
-	float px = f / max(fwidth(f), 0.00001);
-	if (px > 0.0) {
-		discard;
-	}
-	float edge = smoothstep(-2.0, -1.0, px);
-	ALBEDO = mix(core.rgb * (1.4 - 0.6 * length(p)), rim.rgb, edge) * v_glow;
-}
-"""
+const FLASH_SHADER_RES: Shader = preload("res://assets/shaders/player_muzzle_flash.gdshader")
 
 var _halo: Node3D
 var _halo_spent := false
@@ -1470,7 +1431,7 @@ func _build_rivet_fire() -> void:
 	card.size = Vector2.ONE
 	card.custom_aabb = AABB(Vector3.ONE * -0.75, Vector3.ONE * 1.5)
 	var flash_mat := ShaderMaterial.new()
-	flash_mat.shader = _shader(_FLASH_SHADER)
+	flash_mat.shader = FLASH_SHADER_RES
 	flash_mat.set_shader_parameter("core", FLASH_CORE)
 	flash_mat.set_shader_parameter("rim", Palette.COPPER)
 	flash_mat.render_priority = RENDER_PRIORITY
