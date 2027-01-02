@@ -424,6 +424,7 @@ func reading() -> bool:
 
 # As reading, but only while the words are really on the screen.
 func speaking() -> bool:
+	@warning_ignore("unsafe_method_access")
 	return flourish != null and flourish.speaking()
 
 

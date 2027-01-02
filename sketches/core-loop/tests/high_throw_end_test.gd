@@ -65,7 +65,7 @@ func _keeps_the_key() -> void:
 	var out := await _until_out(5)
 	var slams := false
 	var up: float = _game.player.state.velocity.y
-	for i in _hz / 2:
+	for i in _hz >> 1:
 		slams = slams or _game.player.kit.slamming
 		await physics_frame
 	_game.player.source.hold = {}

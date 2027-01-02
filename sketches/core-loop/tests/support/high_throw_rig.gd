@@ -77,8 +77,8 @@ func _throw(stage: int, pace := PACE) -> bool:
 	_game.flow.unseal()
 	for i in 10 * _hz:
 		if not _game.build.gates.offers.is_empty():
-			var arch := _arch()
-			_game.player.reset_to(arch.at - arch.facing * 25.0, Vector3.ZERO)
+			var near := _arch()
+			_game.player.reset_to(near.at - near.facing * 25.0, Vector3.ZERO)
 			if _game.build.gates.armed(0):
 				break
 		await physics_frame

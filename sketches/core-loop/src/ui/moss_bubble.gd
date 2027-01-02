@@ -881,6 +881,7 @@ func _reading() -> bool:
 
 # A crew's words that only wait for their card do not hold a pilot up on the way out: the park they are about is behind.
 func _words_up() -> bool:
+	@warning_ignore("unsafe_method_access")
 	var presentation: Variant = _game.get("presentation")
 	@warning_ignore("unsafe_method_access")
 	return presentation != null and presentation.speaking()

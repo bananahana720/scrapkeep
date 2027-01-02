@@ -1362,6 +1362,7 @@ func ride_carrying() -> bool:
 	return riding_exit() and _exit_ride.carrying()
 
 
+@warning_ignore_start("unsafe_method_access")
 # The arches throw the ball up. Returns for how many seconds, 0 where the park has no such throw.
 func begin_throw() -> float:
 	var seconds := float(stage_def().get("throw_s", 0.0))
@@ -1385,6 +1386,7 @@ func _throw_over() -> bool:
 		or not ctx.terrain.contains(then + velocity.slide(Vector3.UP).normalized() * THROW_EDGE_M)
 
 
+@warning_ignore_restore("unsafe_method_access")
 # Between two parks with no fight to come before the next one: on the water out, or high over the park behind the ball.
 func on_the_way() -> bool:
 	return ride_carrying() or _threw and state == LAUNCH and _launched
@@ -2078,6 +2080,7 @@ func _way_in(velocity: Vector3) -> Vector3:
 		return velocity
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if flat.length() < _threw_flat:
+		@warning_ignore("unsafe_method_access")
 		flat = (flat.normalized() if flat.length() > 0.5 else ctx.heading()) * _threw_flat
 	return flat + Vector3.UP * LAUNCH_ENTRY_UP
 
@@ -2101,6 +2104,7 @@ func _finish_stage(velocity = null) -> void:
 	else:
 		_advance_from(cleared, carried)
 	if threw:
+		@warning_ignore("unsafe_method_access")
 		ctx.player.slam_key_used()
 
 

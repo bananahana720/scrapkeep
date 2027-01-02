@@ -114,7 +114,7 @@ const GOLDEN_HASHES := {
 	"worlds.ROWS": "4c55aed111cedaf6eba8eef1e702c3bf8b9be0c2dc71a7d2cec392a1dca0f553",
 	"worlds.BOSSES": "44901d2a02079fca404f22ffd7a6d287fd6e4d226eb7eb0161970397753bbb17",
 	"alpha_defs.DEFS": "2f4016e5d9f2496e32e26e9ea96a040b864d6421315ec69b0938a6e2f527ecd2",
-	"park_defs.DEFS": "babda2b12c1fee9e507acb275faecd4bfaa272ed3961bbefaf58a1e119830cfe",
+	"park_defs.DEFS": "38ad942059efce61f1764fb9f240395cdbc9fc988eb8e4ef540ab61bf88a146c",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
 	"roster.ROWS": "0e9f9db4aaf2a4860ad2e06b68c3fc1a6538b4bd2a0536087f3d2c516e93afcd",
 	"pockets.ROWS": "2fc34b7178ddf70aec2e9853133accb38aeba7e5f3deba47191a5027b29dc843",

@@ -2726,6 +2726,7 @@ func _on_reward_chosen(_part_id: String) -> void:
 		return
 	var player = ctx.player
 	launch.gravity = ctx.tuning.f("gravity")
+	@warning_ignore("unsafe_method_access")
 	var throw_s: float = ctx.flow.begin_throw()
 	var lift := Launch.lift_for(throw_s, launch.gravity)
 	var velocity := Launch.launch_velocity(player.state.velocity, ctx.flow.exit_speed(), ctx.heading(), lift)
