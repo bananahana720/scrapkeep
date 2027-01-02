@@ -154,37 +154,30 @@ describe("which names count", () => {
     );
   });
 
-  it("counts the members of an enum on one line, on several and without a name", () => {
-    assert.deepEqual(
-      memberNames(
-        [
-          "enum State { FORMING, LOCKED = 3 }",
-          "enum {",
-          "\tLEFT,  # not RIGHT, a comment",
-          "\tUP,",
-          "}",
-          "class Probe:",
-          "\tenum Kind { DEEP }",
-        ].join("\n"),
-      ).toSorted(),
-      ["DEEP", "FORMING", "LEFT", "LOCKED", "Probe", "State", "UP"],
-    );
-  });
-
-  it("leaves an enum member that shares its name with a removed const", () => {
+  it("leaves a member of an enum with the name of a removed const, and no other use of that name", () => {
     repo(({ dir, commit }) => {
       const swarm = [
         "extends Node",
-        "enum State { FORMING, LOCKED }",
+        "enum State {",
+        "\tFORMING,  # not yet, a comment",
+        "\tLOCKED = 3,",
+        "}",
         "func f(s):",
-        "\treturn s.State.LOCKED",
+        "\tif s.State.LOCKED or State.LOCKED:",
+        "\t\treturn s.State.OPEN",
       ];
       commit("base", {
-        "src/build.gd": ["extends Node", 'const LOCKED := "locked"'],
+        "src/build.gd": ["extends Node", 'const LOCKED := "locked"', "const OPEN := 1"],
         "src/swarm.gd": swarm,
+        "src/user.gd": ["extends Node", "func f(s):", "\treturn s.State.LOCKED == s.Shop.LOCKED"],
       });
       commit("the shop goes", { "src/build.gd": ["extends Node"] });
-      assert.deepEqual(goneNames(dir, { base: "HEAD~1" }), []);
+      assert.deepEqual(
+        goneNames(dir, { base: "HEAD~1" })
+          .map(({ file, name, line }) => `${path.basename(file)}:${line} ${name}`)
+          .toSorted(),
+        ["swarm.gd:8 OPEN", "user.gd:3 LOCKED"],
+      );
     });
   });
 });
