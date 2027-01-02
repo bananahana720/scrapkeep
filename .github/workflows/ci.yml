@@ -99,6 +99,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GOES_FIRST: ${{ contains(github.event.pull_request.labels.*.name, 'goes-first') }}
         run: node scripts/ci/line.mjs place >> "$GITHUB_OUTPUT"

@@ -12,7 +12,9 @@ permissions:
 jobs:
   named:
     name: Read which pull requests are inside
-    if: startsWith(github.head_ref, 'claude/batch-') || startsWith(github.head_ref, 'claude/join-batch-')
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && (startsWith(github.head_ref, 'claude/batch-') || startsWith(github.head_ref, 'claude/join-batch-'))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:

@@ -18,8 +18,8 @@ const NODE = 2;
 
 const isBatch = (ref) => BATCH.test(ref ?? "");
 
-export function goesFirst({ event, baseRef, headRef, marked }) {
-  return event !== "pull_request" || baseRef === "main" || isBatch(headRef) || marked;
+export function goesFirst({ event, baseRef, headRef, ours, marked }) {
+  return event !== "pull_request" || baseRef === "main" || (ours && isBatch(headRef)) || marked;
 }
 
 export function placesFor({ first, number, runId, batchRuns }) {
@@ -38,9 +38,12 @@ const isInside = async (sha, head) =>
     await ask(`${REPO}/compare/${sha}...${head}?per_page=1`, ".status", { absent: "unknown" }),
   );
 
-const PULL = "{number, draft, state, ref: .head.ref, sha: .head.sha, body}";
+const PULL =
+  "{number, draft, state, ref: .head.ref, sha: .head.sha, body, ours: (.head.repo.full_name == .base.repo.full_name)}";
 const pullOf = async (number) => JSON.parse(await ask(`${REPO}/pulls/${number}`, PULL));
-const isOpenBatch = (pull) => isBatch(pull.ref) && !pull.draft && pull.state === "open";
+// quirk: the repository is public, so a stranger can name the branch of a copy like a batch of ours.
+const isOpenBatch = (pull) =>
+  pull.ours && isBatch(pull.ref) && !pull.draft && pull.state === "open";
 
 // quirk: a batch is young, so the 100 newest pull requests hold every open one.
 async function carriedBy(number) {
@@ -72,6 +75,7 @@ async function place(env) {
     event: env.EVENT_NAME,
     baseRef: env.BASE_REF,
     headRef: env.HEAD_REF,
+    ours: env.HEAD_REPO === env.GITHUB_REPOSITORY,
     marked: env.GOES_FIRST === "true",
   });
   const carried = first ? "" : await carriedBy(number);
@@ -90,7 +94,8 @@ async function inside(env) {
   const carried = [];
   for (const number of new Set(named.map((row) => Number(row.number)))) {
     const pull = await pullOf(number);
-    if (pull.state === "open" && (await isInside(pull.sha, batch.sha))) carried.push(number);
+    if (number !== batch.number && pull.state === "open" && (await isInside(pull.sha, batch.sha)))
+      carried.push(number);
   }
   console.log(`carried=${JSON.stringify(carried)}`);
 }

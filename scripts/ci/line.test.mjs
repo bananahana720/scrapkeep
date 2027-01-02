@@ -27,9 +27,16 @@ test("the single pull requests share their places, fewer while a batch plays, an
 });
 
 test("a batch, a marked pull request, one into main and every push go first", () => {
-  const pull = { event: "pull_request", baseRef: "t3/trunk", headRef: "some-work", marked: false };
+  const pull = {
+    event: "pull_request",
+    baseRef: "t3/trunk",
+    headRef: "some-work",
+    ours: true,
+    marked: false,
+  };
   assert.equal(goesFirst(pull), false);
   assert.equal(goesFirst({ ...pull, headRef: "my/claude/batch-1" }), false);
+  assert.equal(goesFirst({ ...pull, headRef: "claude/batch-1", ours: false }), false);
   for (const more of [
     { headRef: "claude/batch-41" },
     { headRef: "claude/join-batch-3" },
@@ -62,6 +69,8 @@ console.log(typeof found === "string" ? found : JSON.stringify(found));
           EVENT_NAME: "pull_request",
           BASE_REF: "t3/trunk",
           GITHUB_RUN_ID: "5",
+          HEAD_REPO: "us/game",
+          GITHUB_REPOSITORY: "us/game",
           ...env,
           PATH: `${dir}${path.delimiter}${process.env.PATH}`,
           ANSWERS: JSON.stringify(answers),
@@ -80,6 +89,7 @@ const inside = (sha) => `compare/${sha}...${BATCH}?per_page=1`;
 const batch = {
   number: 1,
   state: "open",
+  ours: true,
   draft: false,
   ref: "claude/batch-9",
   sha: BATCH,
@@ -91,6 +101,7 @@ const open = (number, ref, sha, more) => ({
   sha,
   draft: false,
   state: "open",
+  ours: true,
   ...more,
 });
 const onGithub = (...pulls) => ({
@@ -155,4 +166,18 @@ test("the batch takes the very place that a pull request's run stands in", () =>
   assert.match(read("ci"), /^name: CI$/m);
   assert.match(read("ci"), /^ {2}group: ci-\$\{\{ github\.workflow \}\}-.*format\('pr-\{0\}'/m);
   assert.match(read("batch-first"), /^ {6}group: ci-CI-pr-\$\{\{ matrix\.number \}\}$/m);
+});
+
+test("a copy of the repository cannot name its branch like a batch and silence our tests", () => {
+  withGithub(onGithub({ ...batch, ours: false }, one), (run) => {
+    assert.match(run("place", { PR_NUMBER: "12", HEAD_REF: "x" }).stdout, /^carried=$/m);
+    assert.equal(run("inside", { PR_NUMBER: "1" }).stdout, "carried=[]\n");
+  });
+});
+
+test("a batch that names itself does not end its own run", () => {
+  const body = `Carries #1 at ${BATCH}`;
+  withGithub({ ...onGithub({ ...batch, body }), [inside(BATCH)]: "identical" }, (run) =>
+    assert.equal(run("inside", { PR_NUMBER: "1" }).stdout, "carried=[]\n"),
+  );
 });
