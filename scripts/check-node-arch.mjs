@@ -134,14 +134,12 @@ export const N10_EMPTY_CATCH_BASELINE = Object.freeze({
   "scripts/redteam/eye.mjs": 1,
   "scripts/redteam/lib.mjs": 1,
   "scripts/stems-sync.mjs": 2,
-  "scripts/turntable-dailies.mjs": 2,
   "scripts/waking-moments.mjs": 1,
   "scripts/worktree-sandbox.mjs": 4,
   "scripts/world2-tester.mjs": 1,
 });
 
 export const N10_TOP_LEVEL_AWAIT_BASELINE = Object.freeze({
-  "scripts/agent-play-gap.mjs": 2,
   "scripts/challenge/gates.mjs": 1,
   "scripts/challenge/run.mjs": 2,
   "scripts/check-docs.mjs": 1,
