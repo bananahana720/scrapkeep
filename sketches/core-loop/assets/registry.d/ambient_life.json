@@ -85,7 +85,7 @@
    "loader": "src/core/ambient_kinds.gd",
    "provenance": {
     "recipe": "tools/blender/ambient/prospector.py",
-    "note": "Generated with Tripo H3.5 in January 2027 from a picture of a kneeling old badger in a felt hat, made there too. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Pan and hammer are drawn by hand in Blender. The skin kept in tools/blender/ambient/skins/prospector.glb is that model at 10,036 triangles with colour, normals, roughness and shade baked at 2k; the recipe gives it joints and the clips idle, move and react. sha256 472213826148a865299c4580941d120d76a921e3cf7b832a09ee53ebac637780"
+    "note": "Generated with Tripo H3.5 in January 2027 from a picture of a kneeling old badger in a felt hat, made there too. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Pan and hammer are drawn by hand in Blender. The skin kept in tools/blender/ambient/skins/prospector.glb is that model at 10,036 triangles with colour, normals, roughness and shade baked at 2k; the recipe gives it joints and the clips idle, move and react. sha256 0c9d5976a4f32c9ebc2ec502dc07ca8f37dcd97eb8cf8a811f02001924c533ba"
    }
   },
   {

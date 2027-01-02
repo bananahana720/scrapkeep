@@ -155,6 +155,8 @@ def _m(loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
 class Critter:
     def __init__(self, kind_id, detail=1):
         self.worn = False
+        # What the body does when no clip plays: {bone: pose}. Empty: the pose the skin was bound in.
+        self.stand = {}
         self.k = read_constants()
         self.row = read_kind(kind_id)
         self.id = kind_id
@@ -520,6 +522,8 @@ class Critter:
     def export(self, path):
         rig = self.rig_
         rig.stop()
+        for bone, values in self.stand.items():
+            rig.pose(bone, **values)
         scene = bpy.context.scene
         scene.render.fps = FPS
         scene.frame_start, scene.frame_end = 1, kfr.frame(max(self.clips.values()))
@@ -535,7 +539,7 @@ class Critter:
             bpy.ops.export_scene.gltf(filepath=packed, export_format="GLB", use_selection=True,
                 export_animations=True, export_animation_mode="ACTIONS", export_anim_slide_to_zero=True,
                 export_frame_range=False, export_force_sampling=True, export_def_bones=False,
-                export_skins=True, export_yup=True, export_materials="EXPORT",
+                export_skins=True, export_rest_position_armature=not self.stand, export_yup=True, export_materials="EXPORT",
                 export_vertex_color="ACTIVE", export_extras=False, export_cameras=False, export_lights=False)
             common.canonical_indices(packed, vertices=True)
             data = open(packed, "rb").read()

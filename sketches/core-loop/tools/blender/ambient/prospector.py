@@ -8,7 +8,8 @@ Normals, colour, roughness and shade are baked from the full model at 2k. Pan an
 Colours are held to the law in ambient_kinds.gd.
 
 Bones: root (hammer), legs, body, head, hat (child of head), arm_l and arm_r with fore_l and fore_r, pan (child of body).
-The skin rests with its arms held away from the trunk, so every pose says where the paws are and reach() finds the elbows.
+The skin is bound with its arms held away from the trunk, so every pose says where the paws are and reach() finds the
+elbows. Without a clip he holds the pan too: the crew on the pipe (pipe_crew_show.gd) never plays one.
 Clips: idle (2.5 s: swirls the pan), move (1.8 s: a wave, the left paw keeps the pan), react (2.0 s: cover under the pan;
 hold from 0.8 s).
 
@@ -56,7 +57,8 @@ def reach(side, palm, elbow=(0.6, -1.0, 0.25), roll=0.0):
     shoulder, bent, hand = SHOULDER * mirror, ELBOW * mirror, PALM * mirror
     up, low = (bent - shoulder).length, (hand - bent).length
     line = Vector(palm) - shoulder
-    far = min(line.length, (up + low) * 0.995)
+    far = line.length
+    assert far <= (up + low) * 0.999, ("out of reach", side, tuple(palm), far, up + low)
     line.normalize()
     along = (up * up - low * low + far * far) / (2 * far)
     away = Vector(elbow) * mirror
@@ -100,6 +102,7 @@ def swirl(i):
                 head=-9 + 3 * math.cos(b), look=5 * math.sin(b), cock=-3 * math.sin(b), hat=1.5 * math.cos(b))
 
 
+life.stand = swirl(0)
 life.cycle("idle", 2.5, tracks([(3 * i, swirl(i)) for i in range(25)]))
 
 # Sees you: head first, then the shoulder, the elbow, and the paw last. The left paw keeps the pan.
@@ -125,7 +128,7 @@ COVER = dict(lean=44, sink=0.02, head=-20, pan=(0.0, 0.60, 0.17), turn=158, out=
 life.oneshot("react", 2.0, tracks([
     (0, pose(head=-6)), (3, pose(lean=-5, sink=-0.008, head=8, hat=4, pan=(0.0, 0.05, -0.01), turn=10)),
     (7, pose(lean=4, head=4, pan=(0.0, 0.27, -0.04), turn=60, out=(0.8, -0.8, 0.0))),
-    (11, pose(lean=20, sink=0.01, head=-8, pan=(0.0, 0.55, 0.02), turn=125, out=(1.0, -0.4, -0.2))),
+    (11, pose(lean=20, sink=0.01, head=-8, pan=(0.0, 0.52, 0.09), turn=125, out=(1.0, -0.4, -0.2))),
     (18, pose(**{**COVER, "lean": 48})), (24, pose(**COVER)), (42, pose(**{**COVER, "lean": 42.5, "breath": 0.015})), (60, pose(**COVER)),
 ]), loop_from=0.8)
 
