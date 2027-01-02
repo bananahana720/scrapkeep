@@ -97,12 +97,9 @@ test("execAsyncTyped supports onOutput kill (signal) and reset-timeout", async (
   }
 
   const keptAlive = await execAsyncTyped({
-    command: process.execPath,
-    args: [
-      "-e",
-      "let n = 0; console.log('tick'); const id = setInterval(() => { console.log('tick'); if (++n === 4) clearInterval(id); }, 160);",
-    ],
-    timeoutMs: 450,
+    command: "/bin/sh",
+    args: ["-c", "for i in 1 2 3 4; do echo tick; sleep 0.25; done"],
+    timeoutMs: 700,
     onOutput: (chunk, stream) =>
       stream === "stdout" && chunk.includes("tick") ? "reset-timeout" : undefined,
   });
