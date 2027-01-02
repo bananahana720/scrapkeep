@@ -29,6 +29,8 @@ const RIM_DROP := 4.0
 # After a throw that does not come back it takes a new disc: so long it stands empty, and so long the disc takes.
 const RELOAD_AFTER := 0.7
 const RELOAD_S := 0.35
+# Level it would be a thin line to the ball. In the air its face leans this far over to where it flies.
+const FLIGHT_LEAN := 0.96
 
 var throws := 0
 var cuts := 0
@@ -292,7 +294,7 @@ func _live(_delta: float) -> bool:
 	if _t < FLIGHT:
 		_throw_disc()
 		_disc.global_position = Threat.flight_point(_launch, _target, _bump, _t / FLIGHT)
-		_disc.rotate_y(SPIN_RATE)
+		_spin_disc(SPIN_RATE)
 		ring.set_progress(_t / FLIGHT)
 		return true
 	if _landed:
@@ -338,7 +340,7 @@ func _live_boomerang(lane: Node3D) -> bool:
 	var player = _player()
 	var ball := _real_ball()
 	_throw_disc()
-	_disc.rotate_y(SPIN_RATE * 1.4)
+	_spin_disc(SPIN_RATE * 1.4)
 	if _t < BOOMERANG_OUT:
 		returning_disc = false
 		var frac := clampf(_t / BOOMERANG_OUT, 0.0, 1.0)
@@ -429,12 +431,22 @@ func flying_disc() -> Node3D:
 	return _disc if _disc != null and _disc.top_level else null
 
 
+func _spin_disc(turn: float) -> void:
+	if machine != null:
+		_disc.rotate_object_local(Vector3.UP, turn)
+	else:
+		_disc.rotate_y(turn)
+
+
 func _throw_disc() -> void:
 	if machine != null and not _disc.top_level:
 		machine.call(&"show_load", 0.0)
 		_disc.visible = true
 		_disc.top_level = true
-		_disc.basis = Basis.from_scale(Vector3.ONE * body_size)
+		var to := _boom_dir if _boomerang else (_target - _launch) * Vector3(1.0, 0.0, 1.0)
+		var over := Vector3.UP.cross(to)
+		var lean := Basis(over.normalized(), FLIGHT_LEAN) if over.length() > 0.1 else Basis.IDENTITY
+		_disc.basis = lean.scaled(Vector3.ONE * body_size)
 	_disc.top_level = true
 
 

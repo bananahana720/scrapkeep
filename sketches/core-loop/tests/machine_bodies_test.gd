@@ -148,7 +148,8 @@ func _run() -> void:
 	await _reduced_motion()
 	_game.free()
 	_game = null
-	for kind: String in MachineBody.BUILT:
+	# The others never had another body.
+	for kind: String in CLOSE:
 		await _same_fight(kind)
 	quit(_t.verdict())
 
@@ -436,12 +437,14 @@ func _throws_its_disc() -> void:
 	var flew := 0
 	var doubled := 0
 	var launched := INF
+	var shown := INF
 	for i in 480:
 		await physics_frame
 		if enemy.flying_disc() != null:
 			if flew == 0:
 				launched = machine.to_local(machine.mouth()).distance_to(Vector3.UP * (enemy.half_height + LineCutter.HEIGHT))
 			flew += 1
+			shown = minf(shown, enemy.flying_disc().global_basis.y.normalized().dot(to_ball))
 			doubled += int(machine.shows_load() or (flew > 3 and machine.clip != "strike"))
 		elif flew > 0:
 			break
@@ -456,6 +459,7 @@ func _throws_its_disc() -> void:
 	_says("the cutter's disc lies on its arm until it throws", kept and flew > 30, "%d ticks in the air" % flew)
 	_says("it turns its face to the ball in the warning", float(faced.windup) > 0.8 and float(faced.rest) < 0.4, str(faced))
 	_says("the lamp is red before the cutter throws", red > 0.99, str(red))
+	_says("in the air it shows the ball its face", flew > 0 and shown > 0.6, "%.2f" % shown)
 	_says("the arm lets go where the throw begins", launched < 0.25, "%.2f m off" % launched)
 	_says("while it flies there is no second one on the arm", doubled == 0, "%d ticks" % doubled)
 	_says("the disc that came home lies on the arm again", machine.shows_load())
