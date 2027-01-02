@@ -63,10 +63,10 @@ func _check_two_tier_horde_director() -> void:
 	d.stage_time = 240.0
 	d.spike = true
 	_t.eq("near_fighter_cap stays 24", d.near_fighter_cap, 24)
-	_t.check("total_cap uncaps above 24 into 60..112+", d.total_cap() >= 60 and d.cap() >= 60,
-		"total_cap=%d cap=%d" % [d.total_cap(), d.cap()])
+	_t.check("a park holds 24 at most, however many are asked for", d.total_cap() == 24 and d.cap() == 24 and d.asked_crowd() > 24,
+		"total_cap=%d cap=%d asked=%d" % [d.total_cap(), d.cap(), d.asked_crowd()])
 	_t.eq("held_count keeps opening slots below 24", Director.held_count(3, 12, d.total_cap()), 3)
-	_t.eq("held_count tracks total horde past 24", Director.held_count(10, 48, d.total_cap()), 48)
+	_t.eq("held_count tracks total horde past 24", Director.held_count(10, 48, 96), 48)
 	_t.eq("held_count stops at total_cap ceiling", Director.held_count(10, d.total_cap() + 5, d.total_cap()), d.total_cap())
 
 	var surge := Director.new(99)
@@ -90,7 +90,7 @@ func _check_two_tier_horde_director() -> void:
 		for _spawn in surge.advance(0.5, live.size()):
 			live.append(t_now + 60.0)
 		peak = maxi(peak, live.size())
-	_t.check("two-tier credit director sustains 60-90+ live enemies", peak >= 60 and peak <= surge.total_cap(),
+	_t.check("the credit director fills the park and never goes past it", surge.total_cap() == 24 and peak == 24,
 		"peak=%d total_cap=%d" % [peak, surge.total_cap()])
 
 
