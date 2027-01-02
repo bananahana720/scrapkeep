@@ -1,11 +1,11 @@
 extends SceneTree
+# smoke: fixed-fps=60
 # guards: src/world/lens_watch.gd _process
 # guards: src/presentation/ground_traces.gd
 # guards: src/presentation/weapon_eject_fx.gd spawn_for_shot _step_pool
 # guards: src/combat/near_lens.gd step
 # guards: src/presentation/hero_assets.gd _heft_layers _forget_layers
 # guards: src/presentation/world_fx/world_fx_anchor.gd _rest_or_wake
-# smoke: fixed-fps=60
 # What sleeps until something changes gives the same answers as what looks in every picture.
 # PLANT --plant-ball-unheard -> [a watch that sleeps answers like one that looks at every row]
 # PLANT --plant-line-oversleeps -> [far lines stand as if they were asked in every picture]
