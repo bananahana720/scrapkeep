@@ -3,7 +3,8 @@ extends SceneTree
 # Drones hover over what is built, not only over the ground. A rack on a deck high above the ground stays over it also when
 # eight others are nearer to the ball, where the crowd's step knows only the ground. While it rests after an attack it flies
 # high over the deck, as it does over the ground. A thin ceiling over it is no floor: it comes down from it to attack.
-# guards: src/combat/swarm_remnant.gd _over_deck
+# guards: src/combat/enemy.gd _over_deck
+# guards: src/combat/swarm_remnant.gd needs_whole_step
 # PLANT --plant-ground-only -> [no drone sinks through the deck at 60 Hz]
 # PLANT --plant-ceiling -> [under a thin ceiling it comes down again at 60 Hz]
 # PLANT --plant-low -> [it flies high over the deck at 60 Hz]
@@ -21,6 +22,10 @@ const AHEAD := 8
 const DECK := Vector3(44.0, 1.0, 44.0)
 const DECK_UP_M := 12.0
 const WATCH_S := 3.0
+const ANCHOR := "func soa_swarm_state() -> int:"
+const GROUND_ONLY := "func _over_deck(_at: Vector3) -> float:\n\treturn -INF\n\n\n"
+# Any floor or ceiling within a metre over it counts.
+const NO_CEILING := "func _over_deck(at: Vector3) -> float:\n\treturn super(at + Vector3.UP)\n\n\n"
 const CEILING := Vector3(60.0, 0.4, 60.0)
 const CEILING_UP_M := 3.2
 
@@ -33,9 +38,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	if T.plant_active("--plant-ground-only"):
-		_plant("return hit[\"position\"].y if", "return -INF if")
+		_plant(ANCHOR, GROUND_ONLY + ANCHOR)
 	if T.plant_active("--plant-ceiling"):
-		_plant(" and hit[\"position\"].y <= at.y", "")
+		_plant(ANCHOR, NO_CEILING + ANCHOR)
 	if T.plant_active("--plant-low"):
 		_plant("lod_tier == LodTier.NEAR and pos.y - ground", "false and pos.y - ground")
 	var game: Game = Game.new()

@@ -40,6 +40,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #   B2     an intro waits behind a hello that is waiting its own turn
 #   O1-O5  in a named fight the line that says what to do and the talk never stand together: the one that is up is read
 #          first, a danger call and a finished job excepted
+#   R1-R2  what is told while water carries the ball is up though cards are held back, and goes with the ride
 
 # PLANT --plant-no-line -> [W3b the Warden's line follows the hello]
 # PLANT --plant-no-shot -> [W7 a shot under the title ends it]
@@ -129,6 +130,7 @@ func _physics_process(_delta: float) -> bool:
 			_waiting_find()
 			_boss_line()
 			_orders()
+			_on_the_way()
 			print("bubble_gives_way_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 			quit(_t.verdict())
 			return true
@@ -472,4 +474,22 @@ func _orders() -> void:
 	busy.drop_all()
 	_t.check("O4 and comes when they have done", not hud.foe_talks_over("Do that"), "holder '%s'" % busy.showing())
 	busy.fight_over()
+
+
+func _on_the_way() -> void:
+	_bubble.stand_down()
+	var busy: ScreenBusy = _game.ctx.screen_busy
+	busy.drop_all()
+	_beat.stop_all()
+	ClearScreen.now(_game)
+	_game.ctx.carry.ride("test", true)
+	_bubble.tell_on_the_way("moss", "Test words.")
+	_bubble._process(DT)
+	_t.check("R1 a line told on the way is up while riding, though cards are held back",
+		busy.held_back() and _bubble.visible and busy.showing() == "moss", "holder '%s'" % busy.showing())
+	_bubble.end_of_the_way()
+	_t.check("R2 the end of the ride takes it down and frees the card", not _bubble.visible and busy.showing() == "",
+		"bubble '%s', holder '%s'" % [_bubble.text, busy.showing()])
+	_game.ctx.carry.ride("test", false)
+	busy.drop_all()
 @warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")

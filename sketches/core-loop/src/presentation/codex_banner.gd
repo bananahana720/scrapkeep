@@ -385,7 +385,7 @@ func show_next() -> void:
 		style = "card"
 		_mark_seen(item[6])
 	_apply_style(style, entry, item[5])
-	var id := String(item[6]).trim_prefix("set:").trim_prefix("part:")
+	var id := String(item[6]).trim_prefix("set:").trim_prefix("part:").trim_prefix("surplus:")
 	_equipment = EquipmentAtlas.for_id(id)
 	_ingredients = ingredients(id) if _equipment != null and style == "card" else []
 	_pictures = []
