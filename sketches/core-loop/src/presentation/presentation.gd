@@ -96,6 +96,15 @@ const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const BeatShake := preload("res://src/presentation/beat_shake.gd")
 const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const PitBlast := preload("res://src/world/pit_blast.gd")
+# What is heard of a rock face that is blasted, by what happens there.
+const BLAST_SOUNDS := {
+	"siren": ["sluice_warning", "sluice_siren_two_tone"],
+	"wound": ["sluice_warning", "sluice_siren_two_tone"],
+	"shot": ["slammed", "crater_crump_sub_boom"],
+	"slide": ["slammed", "rockfall_boom"],
+}
 
 
 # How long the lens has to see the ball over whole rock before things behind rock are left out again.
@@ -588,6 +597,9 @@ func _on_node_added(node: Node) -> void:
 		_read_windups.call_deferred(node)
 	if node.get_script() == PipeWorks and _is_ours(node):
 		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
+	var blasts := node as PitBlast
+	if blasts != null and _is_ours(node):
+		SignalLifetime.listen(blasts, blasts.moment, _on_blast_moment)
 	var hoist := node as PitHoistRig
 	if hoist != null:
 		SignalLifetime.listen(hoist, hoist.built, PitPlateGlass.lay.bind(hoist))
@@ -653,6 +665,12 @@ func _on_pressure_cue(cue: String, at: Vector3, seconds_until: float) -> Diction
 	return marker
 
 
+func _on_blast_moment(_id: String, what: String, at: Vector3) -> void:
+	if BLAST_SOUNDS.has(what):
+		@warning_ignore("unsafe_method_access")
+		audio.play_at(BLAST_SOUNDS[what][0], at, 0.0, 1.0, "SFX", BLAST_SOUNDS[what][1])
+
+
 func _on_boil_rumbled(at: Vector3, seconds_until: float) -> void:
 	_boil_marker = _on_pressure_cue("boil_rumble", at, seconds_until)
 	_boil_marker_at = at + Vector3.UP * 2.5
@@ -668,6 +686,9 @@ func _on_windup_phase(facts: Dictionary, enemy: Node) -> void:
 	if facts.is_empty():
 		return
 	var key := "%d:%s" % [enemy.get_instance_id(), String(facts.get("row", ""))]
+	if facts.get("phase", "") == TelegraphRecord.PHASE_ACTIVE and float(facts.get("progress", 1.0)) < 1.0:
+		# It leaps or throws: the blow is still on its way, and so is the sound that announces it.
+		return
 	if facts.get("phase", "") != "windup":
 		_phase_windups.erase(key)
 		_end_windup(key, facts.phase == "cancelled")
