@@ -1,7 +1,6 @@
 extends RefCounted
 
 const JuryRig := preload("res://src/build/jury_rig_synergies.gd")
-const Loadouts := preload("res://src/build/live_run_bridge.gd")
 const PartResource := preload("res://src/build/part_resource.gd")
 const Gear := preload("res://src/core/field_tools.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -10,6 +9,11 @@ const Elements := preload("res://src/build/elements.gd")
 
 signal reacted(words: String, at: Vector3)
 
+const LOADOUTS: Array[Array] = [
+	[&"magnetized_sawblades", &"arc_welder_dash", &"brine_tap_vent"],
+	[&"caustic_bore_auger", &"tremor_pile_driver", &"cryo_slurry_manifold"],
+	[&"choir_arc_lance", &"gale_shear_slipstream", &"overclock_capacitor_shunt"],
+]
 const RECIPES := {
 	1: ["Weld line", "Arc spray", [&"caustic_bore_auger", &"arc_welder_dash", &"overclock_capacitor_shunt"]],
 	2: ["Deep quench", "Hot bore", [&"caustic_bore_auger", &"tremor_pile_driver", &"thermite_flail_spool"]],
@@ -33,7 +37,6 @@ var _world := 1
 var _choices := {}
 var _ctx
 var _rig := JuryRig.new()
-var _jury_active := false
 var _charged_until := -1.0
 var _relay_ready := 0.0
 var _first := {}
@@ -54,7 +57,6 @@ func setup(ctx) -> void:
 
 func _equip_stage(stage: int, _retry: bool) -> void:
 	_world = _ctx.stages.world_of(stage)
-	_jury_active = _ctx.root.get("experimental_bridge") == null
 	# The first park of a world has its plain recipe, the last one the other.
 	_choices[_world] = 1 if _ctx.stages.last_of(_world) == stage else 0
 	_equip()
@@ -67,7 +69,7 @@ func recipes(world := -1) -> Array:
 		return []
 	var row: Array = RECIPES[world]
 	return [
-		{"id": "standard_%d" % world, "name": row[0], "parts": Loadouts.LIVE_LOADOUTS[world - 1].duplicate()},
+		{"id": "standard_%d" % world, "name": row[0], "parts": LOADOUTS[world - 1].duplicate()},
 		{"id": "custom_%d" % world, "name": row[1], "parts": row[2].duplicate()},
 	]
 
@@ -81,8 +83,6 @@ func strength() -> float:
 
 
 func select_recipe(recipe_id, index := -1) -> bool:
-	if not _jury_active:
-		return false
 	var options := recipes()
 	if recipe_id is String:
 		index = options.find_custom(func(option): return option.id == recipe_id)
@@ -99,15 +99,19 @@ func _equip() -> void:
 	_rig.clear()
 	_rig.env_tags.clear()
 	last_reaction = ""
-	if _jury_active:
-		var options := recipes()
-		var parts: Array = options[_choices.get(_world, 0)].parts if not options.is_empty() else Loadouts.loadout_for_stage(_ctx.run.stage)
-		for id in parts:
-			_rig.equip_by_id(id)
+	var options := recipes()
+	var parts: Array = options[_choices.get(_world, 0)].parts if not options.is_empty() else _plain_parts(_ctx.run.stage)
+	for id in parts:
+		_rig.equip_by_id(id)
+
+
+# A world without recipes of its own carries the plain parts of its place in the run, two parks to a set.
+static func _plain_parts(stage: int) -> Array:
+	return LOADOUTS[clampi((stage - 1) >> 1, 0, LOADOUTS.size() - 1)]
 
 
 func step(delta: float, speed: float) -> void:
-	if _jury_active and _ctx.flow.in_stage():
+	if _ctx.flow.in_stage():
 		_rig.env_tags.step(delta)
 		_rig.step(delta, speed, _ctx.player.shown_position())
 
@@ -117,12 +121,12 @@ func jury_chains() -> int:
 
 
 func _dash(direction: Vector3) -> void:
-	if _jury_active and _ctx.flow.in_stage():
+	if _ctx.flow.in_stage():
 		_trigger(PartResource.TRIG_ON_DASH, _ctx.player.shown_position(), direction)
 
 
 func _shot(_weapon: String, origin: Vector3, to: Vector3) -> void:
-	if _jury_active and _ctx.flow.in_stage():
+	if _ctx.flow.in_stage():
 		_trigger(PartResource.TRIG_ON_WEAPON_FIRE, origin, to - origin)
 
 
@@ -240,7 +244,7 @@ func discharge() -> void:
 
 
 func slam(at: Vector3) -> void:
-	if _jury_active and _ctx.flow.in_stage():
+	if _ctx.flow.in_stage():
 		_trigger(PartResource.TRIG_ON_SLAM, at, _ctx.player.planar_velocity())
 		if _rig.listens_for(PartResource.TRIG_ON_PROP_RUPTURE):
 			_trigger(PartResource.TRIG_ON_PROP_RUPTURE, at, _ctx.player.planar_velocity())

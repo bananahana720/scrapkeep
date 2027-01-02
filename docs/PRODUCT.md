@@ -12,7 +12,7 @@ Its taste: rule-breaking roguelite synergies, tactile mechanical gunplay, salvag
 
 ## The target
 
-The owner wants a game that is hard by default, but polished and fair: the pressure of a difficult Left 4 Dead 2, mechanics like Dark Souls, and the depth, complexity and visual style of The Binding of Isaac: Rebirth. With it come hordes like World War Z, music at the core like Hi-Fi Rush, and parks that loop like a Stern pinball table, with run-and-gun and hack-and-slash as the fight.
+The owner wants a game that is hard by default, but polished and fair: the pressure of a difficult Left 4 Dead 2, mechanics like Dark Souls, and the depth, complexity and visual style of The Binding of Isaac: Rebirth. With it come hordes like World War Z, music at the core like Hi-Fi Rush, and parks that loop like a Stern pinball table, with run-and-gun and hack-and-slash as the fight. The fight should be as visceral as God of War, moving should thrill like Tony Hawk and Skate, and both should have the scale of Titanfall 2.
 
 What we take from each is our reading, and the owner can correct it:
 
@@ -22,6 +22,9 @@ What we take from each is our reading, and the owner can correct it:
 - **World War Z: the crowd is one creature.** It pours in, piles up and is mown down. The many hardly hurt; the few heavy ones among them do, each with its own warning. However thick the crowd, it never slows the ball.
 - **Hi-Fi Rush: the world keeps the beat, the player may.** Machines may hold a blow for the beat. A hit on it earns more, a hit off it still works. The beat never moves the ball, bends time or shortens a warning, and with the sound off the fight stays fair.
 - **Stern pinball: the park is a table.** Lit shots (marked lanes and targets that pay when hit), modes (short optional challenges) and a peak give a run through a park its shape. They are an offer: the way on never waits for them. Staying for more makes an optional fight harder; playing well alone never does.
+- **God of War: every blow has weight and a face.** A heavy hit changes the machine that takes it: something bends, tears off or falls. A boss fight rises in clear steps, and the player's own hit ends each one. The ball and the aim are never taken away for a show.
+- **Tony Hawk and Skate: a line is a sentence.** Different moves link into one line, repeats add nothing, and the landing is a skill. A poor landing ends the line, never the ball's roll. The line is spent on one thrown machine: it buys reach and choice, not a bigger number.
+- **Titanfall 2: speed is carried through hard places.** A move is easy to start and hard to chain. Walls, hooks and drops keep or add speed, and the level teaches them. Things far bigger than the ball give the speed its scale.
 
 ## What every part must do
 

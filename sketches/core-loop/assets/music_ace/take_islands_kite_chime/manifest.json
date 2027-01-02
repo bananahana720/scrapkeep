@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-islands-kite-chime-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-islands-kite-chime-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_islands_kite_chime.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-islands-kite-chime-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_islands_kite_chime.wav",
    "bpm_before": 149.43,
    "bpm_after": 149.43,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_islands_kite_chime/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_islands_kite_chime/drums.wav",
      "sha256": "78410eb91fc5babd0cd8f1d24562a8ad958cb523b36e7de38f000d9a20dfe5f5"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_islands_kite_chime/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_islands_kite_chime/bass.wav",
      "sha256": "0fd818a1ff3e4b1f9d56dbd3cebd821f687a4f3ce213c03a067868cc7d59357b"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_islands_kite_chime/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_islands_kite_chime/other.wav",
      "sha256": "f912d36502a70db936b7b309c2ba8f93fc7be48fb37b58dc8efe73a04693a287"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_islands_kite_chime/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_islands_kite_chime/vocals.wav",
      "sha256": "e2ff8917b3b06352d64314cb190da634a5bb29e30496ebfae2ce84402effe5a8"
     }
    },

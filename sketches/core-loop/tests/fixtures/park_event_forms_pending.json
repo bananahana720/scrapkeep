@@ -1,6 +1,6 @@
 {
   "map": "park_event_forms_pending",
-  "note": "Six event rows covering the five forms with no WORLD_ROWS record (lightning_mark is on two rows), copied verbatim from the stage park JSON event_rows. Source: /home/andrew/scratch/w13/haiku/stage-json/. KE-FORMS.",
+  "note": "Six event rows covering the five forms with no WORLD_ROWS record (lightning_mark is on two rows), copied verbatim from the stage park JSON event_rows. Source: local/scratch/w13/haiku/stage-json/. KE-FORMS.",
   "event_rows": [
     {
       "id": "west_roof_cave_in",

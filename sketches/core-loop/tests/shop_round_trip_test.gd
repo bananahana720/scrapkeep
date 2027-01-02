@@ -4,6 +4,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Items := preload("res://src/build/items.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
+const Build := preload("res://src/build/build.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const SELL_SHARE: float = Fabricators.COG_PRICES["sell_share"]
 
 # A buy at Moss's counter sold straight back never pays (greedy red team, w24). As Rivet, whose
@@ -60,10 +62,13 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
+# More of one part than a run can gain now (run_state.gd add_part), as an older save may hold it.
 func _pad_to(held: int) -> void:
-	var run = _game.run
+	var run: RunState = _game.run
 	while run.parts.size() < held:
-		run.add_part("light_frame", "test")
+		run.parts.append("light_frame")
+	var build: Build = _game.build
+	build.recompute()
 
 
 func _check_cells(held: int) -> void:

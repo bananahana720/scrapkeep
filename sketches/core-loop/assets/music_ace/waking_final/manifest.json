@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "3687dbf3-1ce3-1bf4-df4a-78ab9e94682b.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/renders/lab-round7-1/waking-final/3687dbf3-1ce3-1bf4-df4a-78ab9e94682b.wav",
-   "stretched": "/home/andrew/scratch/w16/phase/stretched/waking_final.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/renders/lab-round7-1/waking-final/3687dbf3-1ce3-1bf4-df4a-78ab9e94682b.wav",
+   "stretched": "local/scratch/w16/phase/stretched/waking_final.wav",
    "bpm_before": 128.95,
    "bpm_after": 129.82,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/waking_final/drums.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/waking_final/drums.wav",
      "sha256": "8ad4e3f09b9c2d8ef09005a9b7d0f6ac44ab5fde9c1a7068a37c88740bf35516"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/waking_final/bass.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/waking_final/bass.wav",
      "sha256": "747fe6c76f95f2477c15634f1a06454d9765360436de57a847f465559fd5c482"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/waking_final/other.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/waking_final/other.wav",
      "sha256": "a44c21d10f0afea41352c4c10e5ee8fd57913415d9a80d338c00442d8718974a"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/waking_final/vocals.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/waking_final/vocals.wav",
      "sha256": "8321bfe35e388e2274584346c782238525536a9536cce1084979b36247ba1599"
     }
    },

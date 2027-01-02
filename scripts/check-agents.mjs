@@ -13,7 +13,7 @@ const VALID_HOOK_EVENTS = new Set([
   "PostInvocation",
   "Stop",
 ]);
-const ASTACK_PATTERN = /\bastack\b|\bA[- ]stack\b|\/home\/andrew\/\.config\/astack/i;
+const ASTACK_PATTERN = /\bastack\b|\bA[- ]stack\b|\/home\/\w+\/\.config\/astack/i;
 const LOCAL_PATH_PATTERN = /\/(?:Users|home)\/[A-Za-z0-9._-]+/;
 const RETIRED_SCRIPT_TOKENS = [
   {

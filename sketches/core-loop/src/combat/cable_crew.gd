@@ -59,9 +59,13 @@ var _din := MachineDin.new(self)
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
 	if _line == null:
-		_line = CableView.new(self)
+		_line = _new_line()
 		add_child(_line)
 	_reset_tow()
+
+
+func _new_line() -> CableView:
+	return CableView.new(self)
 
 
 func anchor() -> Vector3:

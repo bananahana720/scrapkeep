@@ -483,6 +483,7 @@ function pictureMarkdown(picture, times) {
     "",
     `### ${from}`,
     "",
+    ...(picture.eye ? [`Camera at ${picture.eye}, looking along ${picture.looks}.`, ""] : []),
     `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls, ${drift.triangles + drift.shadow_triangles} triangles${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}${doubt}`,
     ...costTable("Group", rankParts({ parts: groupParts(picture.parts), whole }, times), times),
     ...costTable("Part", rankParts(picture, times).slice(0, 12), times),
@@ -557,6 +558,13 @@ export function markdown({ passes, summary, wallpaper_paused, failures = [] }) {
         " |",
     );
   }
+  for (const { pass, results } of passes)
+    for (const [id, { fence_timeouts: waits }] of Object.entries(results))
+      if (waits)
+        rows.push(
+          "",
+          `Note: in pass ${pass} of ${id} the engine waited too long for a picture ${waits} times, as it does out of sight on a Mac. Don't trust its frame times.`,
+        );
   rows.push(...costMarkdown({ passes }));
   if (failures.length)
     rows.push(
@@ -641,20 +649,39 @@ async function capture(dir, spec, signal) {
   }
 }
 
+// quirk: out of sight on a Mac the system holds pictures back, and the engine reports the wait. Counts stay true. Some
+// quirk: starts that had it while the game still loaded were drawn mostly black, so those do not count unseen.
+const HIDDEN_MAC = /^ERROR: timeout waiting for fence/i;
+const LOADED = "SCRAPKEEP_MENU_READY";
+const BLACK_SHARE = 0.4;
+
+function suspicion(spec, sample, log) {
+  if (!spec.any_card || spec.counts_only || !sample) return null;
+  const start = log.includes(LOADED) ? log.slice(0, log.indexOf(LOADED)) : log;
+  if (sample.black_share > BLACK_SHARE)
+    return `suspect, ${Math.round(sample.black_share * 100)} % of the picture is black, look at picture.png`;
+  return start.split("\n").some((line) => HIDDEN_MAC.test(line))
+    ? "suspect, the engine waited for a picture while the game loaded, look at picture.png"
+    : null;
+}
 // quirk: Godot can print an ERROR only as it shuts down, after the frames are written.
 export function viewOutcome(dir, spec, { code, log, timedOut }) {
   let sample;
   try {
     sample = JSON.parse(readFileSync(path.join(dir, "frames.json"), "utf8"));
   } catch {}
-  const error = /^(?:SCRIPT ERROR|ERROR):.*/m.exec(log)?.[0];
-  const wrong = timedOut
+  const errors = [...log.matchAll(/^(?:SCRIPT ERROR|ERROR):.*/gm)].map(([line]) => line);
+  const error = errors.find((line) => !HIDDEN_MAC.test(line));
+  const late = errors.filter((line) => HIDDEN_MAC.test(line)).length;
+  const ended = timedOut
     ? "ran past its time limit"
     : code !== 0 || error
       ? `exit ${code}${error ? `, ${error}` : ""}`
       : sample
         ? null
         : "no frames were written";
+  const wrong = [suspicion(spec, sample, log), ended].filter(Boolean).join("; ");
+  if (sample && late) sample.fence_timeouts = late;
   if (!wrong) return sample;
   throw viewFailure(`Capture failed for ${spec.id} (${wrong}), see ${dir}/run.log`, sample);
 }

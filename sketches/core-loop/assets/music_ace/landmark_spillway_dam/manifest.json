@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "landmark-spillway-dam-s4101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/landmark-spillway-dam-s4101.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/landmark_spillway_dam.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/landmark-spillway-dam-s4101.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/landmark_spillway_dam.wav",
    "bpm_before": 172.0,
    "bpm_after": 172.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_spillway_dam/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_spillway_dam/drums.wav",
      "sha256": "9f70bd50a7416cec8f664b63ef8a853d10cd772a561a42cd6ff5a66f139f83b9"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_spillway_dam/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_spillway_dam/bass.wav",
      "sha256": "525d45ee6bfbe05fd6d7be0cac2394f215ca8572377356c783fc01160bd18322"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_spillway_dam/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_spillway_dam/other.wav",
      "sha256": "b91b0ce810b77a41b222dbe71e500c90f3e3e4c639e264e830096b109462bef2"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_spillway_dam/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_spillway_dam/vocals.wav",
      "sha256": "25ce20cabc53781b270b5115e25b7a1b8f26189d0702b6663d8beb158bac334c"
     }
    },

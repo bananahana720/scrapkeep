@@ -575,11 +575,17 @@ func roster() -> Array:
 	return classes.filter(func(def): return def.body_ready)
 
 
-func new_run() -> void:
+# Who rolls in the next run. Nobody while the pilot is still to be chosen.
+func next_pilot() -> Resource:
 	var next: Resource = ctx.run.class_def
 	# A run from an older save may end with a pilot nobody can choose now.
 	if next != null and not next.body_ready and not _is_bot():
 		next = ctx.root.gate_pilot()
+	return next
+
+
+func new_run() -> void:
+	var next := next_pilot()
 	if next == null:
 		_set_state(CLASS_SELECT)
 		return

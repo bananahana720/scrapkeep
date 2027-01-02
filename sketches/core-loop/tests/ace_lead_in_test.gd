@@ -171,9 +171,10 @@ func _native(hz: int, id: String, lead: int) -> void:
 			apart == 0 and wraps[0] == wraps[1] and wraps[1] >= 1 and _enters(native) == _enters(mixed),
 			"%d ticks apart, loops %s, entered %s natively and %s mixed" % [apart, str(wraps), str(_enters(native)), str(_enters(mixed))])
 		var v: Ace.Voice = _drums(native)
+		var ogg := v.stream as AudioStreamOggVorbis
 		t.check("%d Hz: %s played natively %s is on frame %d at its first bar line, with no playback of its own, on a stream that loops to frame %d" % [hz, id, how, want, loop],
-			opened == want and v.pb == null and v.stream != null and v.stream.loop and roundi(v.stream.loop_offset * Ace.RATE) == loop,
-			"on frame %d, own playback %s, loops to %.1f" % [opened, v.pb != null, v.stream.loop_offset * Ace.RATE if v.stream else -1.0])
+			opened == want and v.pb == null and ogg != null and ogg.loop and roundi(ogg.loop_offset * Ace.RATE) == loop,
+			"on frame %d, own playback %s, loops to %.1f" % [opened, v.pb != null, ogg.loop_offset * Ace.RATE if ogg else -1.0])
 
 
 # Where a started band's clip opened, read inside its first second.
