@@ -16,6 +16,8 @@ const CLIFF := Vector3(-20.0, 0.0, -40.0)
 const ROWS := 5
 const COLUMNS := 8
 const SECONDS := 5.0
+# So near the cliff some are that fast in nearly every climb. From 12 m it was one climb in five.
+const FROM_M := 6.0
 
 var t := T.new("solid_climb_test")
 var game
@@ -60,7 +62,7 @@ func _climb() -> Dictionary:
 	var crowd: Array = []
 	for row in ROWS:
 		for column in COLUMNS:
-			var spot := home + Vector3(3.0 * (column - 0.5 * COLUMNS), 0.0, 12.0 + 3.0 * row)
+			var spot := home + Vector3(3.0 * (column - 0.5 * COLUMNS), 0.0, FROM_M + 3.0 * row)
 			var enemy = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(spot.x, spot.z, 1.6))
 			enemy.hp = 1.0e7
 			crowd.append(enemy)

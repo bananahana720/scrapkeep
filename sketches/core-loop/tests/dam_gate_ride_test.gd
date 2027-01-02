@@ -49,8 +49,6 @@ func _boot() -> void:
 	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(1)
-	game.run.set_max_hp(99999.0)
-	game.run.heal(99999.0)
 	await physics_frame
 	await physics_frame
 	game.events.world_fact.connect(func(id: String, _at: Vector3): rides += int(id == "ride_sheet"))
@@ -72,9 +70,16 @@ func _wait_here() -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(0, 500, 1.05))
 
 
+# A new stage gives the run its own hull again, and three fights in a row would wear it out. A dead ball never rides.
+func _stay_alive() -> void:
+	game.run.set_max_hp(99999.0)
+	game.run.heal(99999.0)
+
+
 # The next open gate, with no timber on its way down and a second or more left.
 func _open_gate() -> void:
 	_wait_here()
+	_stay_alive()
 	for tick in hz * 25:
 		if d.sheet_live() and d.count.time >= Count.COUNT + d.TIMBER_TIME and d.count.time < Count.COUNT + 1.5:
 			return
