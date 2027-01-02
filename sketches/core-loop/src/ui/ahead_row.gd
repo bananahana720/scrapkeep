@@ -2,7 +2,7 @@ extends HBoxContainer
 
 @warning_ignore_start("return_value_discarded")
 
-# Under each card to choose from the two upgrades it leads to (core/tree_ahead.gd), so that a pilot can be planned.
+# Under the card in hand the two upgrades it leads to (core/tree_ahead.gd), so that a pilot can be planned.
 
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -51,6 +51,13 @@ func tell(pairs: Array, wide: Array) -> void:
 			under.add_child(_label(title, Palette.LEDGER_CREAM))
 			words.append(title)
 		said.append(" ".join(words))
+	point(0)
+
+
+# Where a card leads stands under the one in hand alone. The other keeps its room, so that nothing jumps.
+func point(at: int) -> void:
+	for i: int in get_child_count():
+		(get_child(i) as Control).modulate.a = 1.0 if i == at else 0.0
 
 
 static func _label(words: String, tint: Color) -> Label:

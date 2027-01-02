@@ -73,6 +73,19 @@ func _shown() -> void:
 	var ahead := TreeAhead.of(tree, str(nodes[0]["id"]))
 	_t.eq("under the first card the two it leads to", row.said[0], "Then %s or %s" % [ahead[0]["name"], ahead[1]["name"]])
 	_t.check("and as many as there are cards", row.visible and row.get_child_count() == nodes.size())
+	_t.eq("on opening only the first card's line shows", _shows(row), [true, false])
+	pick.step_focus(1)
+	await process_frame
+	_t.eq("on the second card only its line shows", _shows(row), [false, true])
+	var places := _places(pick)
+	pick.step_focus(-1)
+	await process_frame
+	_t.eq("and no card moves when the line changes sides", _places(pick), places)
+	pick.step_focus(1)
+	pick.later_button().grab_focus()
+	await process_frame
+	_t.check("Later takes the focus", pick.later_button().has_focus())
+	_t.eq("and the last card's line stays", _shows(row), [false, true])
 	root.size = Vector2i(1280, 720)
 	root.content_scale_factor = 1.3
 	for i in 6:
@@ -117,6 +130,14 @@ func _three(pick: TreePick) -> void:
 				_t.check("%s: as wide as its card" % nodes[i]["id"], under.get_combined_minimum_size().x <= under.custom_minimum_size.x,
 					"%.0f of %.0f" % [under.get_combined_minimum_size().x, under.custom_minimum_size.x])
 	_t.check("some cards have three", most > 0)
+
+
+static func _shows(row: AheadRow) -> Array:
+	return row.get_children().map(func(under: Control) -> bool: return under.modulate.a > 0.0)
+
+
+static func _places(pick: TreePick) -> Array:
+	return pick.cards().map(func(card: Control) -> Vector2: return card.global_position)
 
 
 static func _ids(pair: Array) -> Array:
