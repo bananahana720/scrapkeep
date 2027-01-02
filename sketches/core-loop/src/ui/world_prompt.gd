@@ -125,7 +125,9 @@ func set_stakes(pay: Dictionary) -> void:
 func set_trade(offer: Dictionary, counter: String) -> void:
 	# A paid crate exposes its grade only. Never bind the prize until it has been won.
 	var mystery: bool = offer.win_kind == "part"
-	_trade = {"verb": offer.verb, "price": "−%d" % offer.cost, "cost_icon": TRADE_ICONS[offer.cost_kind],
+	# The mark lowers the most the hull can hold, and no healing in between gives it back.
+	var price := "−%d max" % offer.cost if offer.get("marks", false) else "−%d" % offer.cost
+	_trade = {"verb": offer.verb, "price": price, "cost_icon": TRADE_ICONS[offer.cost_kind],
 		"win_icon": TRADE_ICONS[offer.win_kind], "gain": "Part" if mystery else "+%d" % offer.win,
 		"grade": int(offer.part_tier) if mystery else 0}
 	set_equipment(counter)

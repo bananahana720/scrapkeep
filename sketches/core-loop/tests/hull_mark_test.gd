@@ -11,7 +11,7 @@ const Interactables := preload("res://src/world/interactables.gd")
 # Marked hull (docs/systems-audit/feature-fit.md, new mechanic 1), in the running game as Rivet
 # in calm:
 #   - with --marked-hull=off a health price marks nothing, and the offer reads as before;
-#   - in every other start the price says "max HP", paying lowers max
+#   - in every other start the offer says "Weld", paying lowers max
 #     hull by the price, regen fills only to the mark, and the build sheet keeps the mark when it
 #     re-applies;
 #   - the HUD's hull bar spans the unmarked max and caps at the mark (gauge set_cap);
