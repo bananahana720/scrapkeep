@@ -4,6 +4,8 @@
 # guards: src/combat/kest_kit.gd _fly start
 extends SceneTree
 
+@warning_ignore_start("unsafe_method_access", "return_value_discarded")
+
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")

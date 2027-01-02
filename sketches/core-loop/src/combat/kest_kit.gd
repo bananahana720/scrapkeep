@@ -261,7 +261,7 @@ func start(p: Dictionary) -> void:
 	_banked_speed = ctx.player.planar_velocity().length()
 	var heading: Vector3 = p["to"] - p["from"]
 	if p["path"] == "hop":
-		heading = ctx.player.planar_velocity()
+		heading = _rolling()
 	heading.y = 0.0
 	_exit_heading = heading.normalized() if heading.length() > 0.01 else Vector3.FORWARD
 	super.start(p)
