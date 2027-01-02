@@ -1,7 +1,7 @@
 extends "res://tests/graze_test.gd"
 # smoke: solo fixed-fps=60 timeout=300s
 # guards: src/combat/ram_mark.gd shot_hit
-# guards: src/combat/ram_mark.gd take
+# guards: src/combat/ram_mark.gd lift
 # guards: src/combat/combat.gd send_shots
 
 # A timed shot of any gun marks the machine it hits, and the next ram sends lightning from it to the machines around.
