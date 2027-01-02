@@ -89,7 +89,7 @@ const FANTASY := {
 	"tarn": "Claw in close. Clamp, then rend.",
 	"tally": "Pull them together. Discharge.",
 	"remembered_cannon": "Fire downrange. Throws land like shells.",
-	"line_splicer": "Hook twice. String live wire.",
+	"line_splicer": "Live wire. Shoot again to reel throws back.",
 }
 
 
