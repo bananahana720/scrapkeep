@@ -4,6 +4,7 @@ extends "res://src/build/rule_breakers/effect.gd"
 # pull fires it with whatever gun is in hand: a slug down the line of aim, harder the faster the ball hit. Fired at once
 # it hits harder still and goes through one more. It waits two seconds, then it drops out again.
 # The slug counts as a ram where it lands: it throws light machines, punts the boulder and turns a wall into down.
+# Machines that fall to a wall already do not stop it: shoot past them and they swing across to the wall you hit.
 
 const WORLD := 1
 const WORLD_AND_ENEMIES := 5
@@ -277,12 +278,18 @@ func fire() -> void:
 		end = ball + way * way.dot(boulder.global_position - ball)
 		wall = {}
 		_meets.append([ball.distance_to(end), _punt])
+	# Those that fall to a wall already do not hold it up: past them it gets to the next wall and turns that one down.
+	var down := rules.item("wrong_way_down")
+	var loose: Array[Node3D] = []
+	if down != null:
+		loose.assign(down.call("falling"))
 	for enemy: Node3D in _on_line(ball, end):
 		if through <= 0:
 			break
-		through -= 1
+		if enemy not in loose:
+			through -= 1
 		var out := maxf(0.0, way.dot(enemy.global_position - ball))
-		_meets.append([out, _strike.bind(enemy.get_instance_id())])
+		_meets.append([out, _strike.bind(enemy.get_instance_id(), enemy in loose)])
 		if through <= 0:
 			end = ball + way * out
 			wall = {}
@@ -410,11 +417,15 @@ func _show_ring() -> void:
 	_ring.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (lens.global_position - ball).normalized())).scaled_local(Vector3(size, 1.0, size)), ball)
 
 
-func _strike(id: int) -> void:
+# One that is falling is only grazed: the shot goes by and leaves it to the wall.
+func _strike(id: int, grazed: bool) -> void:
 	var enemy := instance_from_id(id) as Node3D
 	if enemy == null or dead(enemy) or enemy.global_position.distance_to(_origin + _way * _gone) > STRAY_M:
 		return
 	effects().call("ring", enemy.global_position, 1.2, Palette.ARC)
+	if grazed:
+		hit(enemy, _blow * p("graze"))
+		return
 	if throwable(enemy, 99.0):
 		enemy.call("break_attack")
 		shove(enemy, flat(_way).normalized() + Vector3.UP * 0.18, p("push"))
