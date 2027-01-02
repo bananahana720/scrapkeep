@@ -23,55 +23,110 @@ env:
   GODOT_VERSION: '4.7.2-stable'
   GODOT_ZIP_SHA512: '9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65'
   GODOT_BIN_SHA256: '8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e'
-  # Groups, threads, drawing, music, fights, saves and whole runs, in about five minutes of one machine.
-  TESTS: >-
-    works_surge_test ui_goal_steady_test drawn_squares_test isle_stones_test parts_pool_movement_test ace_read_ahead_test
-    rest_bake_threaded_test pilot_locks_test ui_edge_marker_incoming_test reward_gate_crossing_test death_warm_test
-    isle_landing_test achievement_refresh_test bot_run_seed_test bot_switch_replay_test damage_shown_equals_removed_test
 
 jobs:
-  build:
-    name: Build the test engine if the trunk has none
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    outputs:
-      hash: ${{ hashFiles('scripts/test-engine/build.sh', 'scripts/test-engine/source.txt', 'scripts/test-engine/requirements.txt', 'scripts/test-engine/*.patch') }}
-      kept: ${{ steps.kept.outputs.cache-hit }}
+  full:
+    name: Full suite on the test engine (${{ matrix.shard }}/12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        env:
+          MERGE_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          base="${MERGE_BASE_REF#refs/heads/}"
+          base="${base:-${BASE_REF:-$REF_NAME}}"
+          printf 'base=%s\n' "$base" >> "$GITHUB_OUTPUT"
+          printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only what is new since.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          sparse-checkout: scripts/test-engine
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v2-${{ steps.git-files-key.outputs.base }}-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ runner.os }}-git-files-v2-${{ steps.git-files-key.outputs.base }}-
+
+      - name: Checkout (shallow, blobless)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+        with:
+          ref: aa3cefa740ed606c2149dddd62bc927210f90ea7
+          filter: blob:none
+          fetch-depth: 1
+          fetch-tags: false
           persist-credentials: false
 
-      - name: Look for it
-        id: kept
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore Godot import cache
+        id: import-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sketches/core-loop/.godot
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+
+      - name: Setup pinned Godot and validate import cache
+        id: setup-godot
+        uses: ./.github/actions/setup-godot
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
+          godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
+          import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
+
+      - name: Fetch the new engine
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/scrapkeep-engine/godot-tests
-          key: ${{ runner.os }}-${{ runner.arch }}-test-engine-${{ hashFiles('scripts/test-engine/build.sh', 'scripts/test-engine/source.txt', 'scripts/test-engine/requirements.txt', 'scripts/test-engine/*.patch') }}
-          lookup-only: true
+          key: ${{ runner.os }}-${{ runner.arch }}-untried-engine-c7008e5bcd9a7d4f7e1b483b1cf3a62d3bc9eadac06013a5b2d6bed92f2a38ac
+          fail-on-cache-miss: true
 
-      - name: Look for one that has not played yet
-        id: new
-        if: steps.kept.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/scrapkeep-engine/godot-tests
-          key: ${{ runner.os }}-${{ runner.arch }}-untried-engine-${{ hashFiles('scripts/test-engine/build.sh', 'scripts/test-engine/source.txt', 'scripts/test-engine/requirements.txt', 'scripts/test-engine/*.patch') }}
-          lookup-only: true
-
-      - name: Build it
-        if: steps.kept.outputs.cache-hit != 'true' && steps.new.outputs.cache-hit != 'true'
+      - name: Run duration-balanced Godot shard ${{ matrix.shard }}/12
+        shell: bash
+        env:
+          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
         run: |
-          scripts/test-engine/build.sh "$(nproc)" > "$RUNNER_TEMP/build.log" 2>&1 || { tail -50 "$RUNNER_TEMP/build.log"; exit 1; }
-          ~/.cache/scrapkeep-engine/godot-tests --version
-          sha256sum ~/.cache/scrapkeep-engine/godot-tests
+          set -euo pipefail
+          export SCRAPKEEP_TEST_GODOT="$HOME/.cache/scrapkeep-engine/godot-tests"
+          tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/12")"
+          engine=0
+          if [[ "${{ matrix.shard }}" == "1" ]]; then node scripts/ci/node-tests.mjs --engine || engine=$?; fi
+          node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"
+          exit "$engine"
 
-      - name: Hand it to the machine that plays
-        if: steps.kept.outputs.cache-hit != 'true' && steps.new.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/scrapkeep-engine/godot-tests
-          key: ${{ runner.os }}-${{ runner.arch }}-untried-engine-${{ hashFiles('scripts/test-engine/build.sh', 'scripts/test-engine/source.txt', 'scripts/test-engine/requirements.txt', 'scripts/test-engine/*.patch') }}
-
+      - name: Publish Godot shard receipt
+        if: always()
+        shell: bash
+        env:
+          RECEIPT: ${{ runner.temp }}/godot-shard-${{ matrix.shard }}/receipt.md
+        run: |
+          if [[ -f "$RECEIPT" ]]; then
+            cat "$RECEIPT" >> "$GITHUB_STEP_SUMMARY"
+            cat "$RECEIPT"
+          fi
