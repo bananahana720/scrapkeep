@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 
 # A Brindle piece in combat's enemy array has no weight and is never pinnable: _pin_step
@@ -82,13 +83,15 @@ func _run() -> void:
 	_check("real victim pinned", victim.knocks == knocks_before + 1 and combat.pins > pins_before,
 		"victim knocks %d -> %d, pins %d -> %d" % [knocks_before, victim.knocks, pins_before, combat.pins])
 	# One that flies high over another does not touch it; down a slope it still hits.
+	var thrown := carrier as EnemyBase
+	var fight: Object = combat
 	for rise: float in [10.0, 3.6]:
 		carrier.global_position = victim.global_position + Vector3(-2.5, rise, 0.0)
-		carrier.knocks += 1
-		carrier._knock = Vector3(12.0, 0.0, 0.0)
-		carrier.velocity = Vector3(12.0, 0.0, 0.0)
+		thrown.knocks += 1
+		thrown._knock = Vector3(12.0, 0.0, 0.0)
+		thrown.velocity = Vector3(12.0, 0.0, 0.0)
 		var was: int = combat.pins
-		combat._pin_step([carrier, victim])
+		fight.call("_pin_step", [carrier, victim])
 		_check("thrown %.1f m above it" % rise, (combat.pins > was) == (rise < 6.0), "pins %d -> %d" % [was, combat.pins])
 	print("combat_pin_step_target_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
