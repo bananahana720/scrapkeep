@@ -90,10 +90,11 @@ func _physics_process(delta: float) -> void:
 	var player: PlayerBall = ctx.player
 	var ball := player.shown_position()
 	var warden_m: float = ball.distance_to(ctx.flow.warden.global_position)
-	var left: float = _graph.d_landmark(_on_road(ball))
+	var road_at := _on_road(ball)
+	var left: float = _graph.d_landmark(road_at)
 	var part: Dictionary = ctx.flow.gate.second_part() if ctx.flow.gate != null else {}
 	var met: bool = _choice.meet(warden_m)
-	var open := offers()
+	var open := offers(road_at)
 	_fetch_first(part, open)
 	if is_finite(left):
 		if _fresh:
@@ -104,7 +105,7 @@ func _physics_process(delta: float) -> void:
 			var was: String = _choice.leading().get("key", "")
 			_choice.look({"at": ball, "velocity": player.planar_velocity(), "steers": player.drive_heading(), "left": left,
 				"warden_m": warden_m, "fight": _fight_on(), "waits": not part.is_empty(),
-				"behind_rock": _behind_rock.bind(_on_road(ball))}, open)
+				"behind_rock": _behind_rock.bind(road_at)}, open)
 			if was != "" and was != _choice.leading().get("key", "") and _stops.at().is_finite() \
 					and _stops.at().distance_to(_ground(ball)) < AT_STOP_M:
 				_stops.skip()
@@ -179,10 +180,9 @@ func _stop_at() -> Vector3:
 
 
 # Everything here that the lamp may show, as core/park_first.gd wants it told.
-func offers() -> Array:
+func offers(road_at := _on_road(ctx.player.shown_position())) -> Array:
 	var world = ctx.root.world
 	var ball: Vector3 = ctx.player.shown_position()
-	var road_at := _on_road(ball)
 	var from: float = _graph.d_spawn(road_at)
 	var left: float = _graph.d_landmark(road_at)
 	var warden: Vector3 = ctx.flow.warden.global_position
@@ -225,23 +225,13 @@ func _height(at: Vector2) -> float:
 	return ctx.terrain.height(at.x, at.y)
 
 
-func _nearest_road(here: Vector2) -> Vector2:
-	var best := _road_at
-	var best_m := SKY_ROAD_M
-	for node: int in _graph.disc_nodes(here, SKY_ROAD_M):
-		var away := here.distance_to(Vector2(_graph.px[node], _graph.pz[node]))
-		if away < best_m and is_finite(_graph.d_landmark_node(node)):
-			best = Vector2(_graph.px[node], _graph.pz[node])
-			best_m = away
-	return best
-
-
 func _on_road(ball: Vector3) -> Vector2:
 	var here := _ground(ball)
 	if is_finite(_graph.d_landmark(here)):
 		_road_at = here
 	elif ball.y - _height(here) > SKY_M:
-		_road_at = _nearest_road(here)
+		var near := RoadWithin.nearest(_graph, here, SKY_ROAD_M)
+		_road_at = near if near.is_finite() else _road_at
 	return _road_at if _road_at.is_finite() else here
 
 
