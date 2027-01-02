@@ -267,7 +267,7 @@ function changedFiles(root, base) {
   }));
 }
 
-// One play never lasts past the end of the step.
+// quirk: one play never lasts past the end of the step.
 export const playMs = (ownMs, until, now = Date.now()) =>
   Math.max(1000, Math.min(ownMs, until - now));
 
