@@ -51,7 +51,7 @@ func peak_waits() -> bool:
 	return _owed > 0
 
 
-## How many packs may set out now. `near` of its machines are left round the ball, `coming` are on their way and the park
+## How many packs may set out now. `near` machines of packs are left round the ball, `coming` are on their way and the park
 ## has room for `fit` packs.
 func wanted(near: int, coming: int, fit: int) -> int:
 	if part != Part.PEAK:

@@ -68,7 +68,7 @@ const PLANTS := {
 	"--plant-greedy": ["res://src/world/director.gd", "(groups - stood - 1) * HORDE_PACK.x", "0"],
 	"--plant-marks": ["res://src/world/director.gd", "\t_arrival_s = CrowdRhythm.SIGN_S", "\t_arrival_s = ARRIVAL"],
 	"--plant-no-refill": ["res://src/world/horde_shape.gd", "if _owed > 0 else 1", "if _owed > 0 else 0"],
-	"--plant-room": ["res://src/world/director.gd", "mini(most - alive, _most_in_all() - alive_in_all)", "(most - alive)"],
+	"--plant-room": ["res://src/world/director.gd", "mini(most - alive, _room_in_all())", "(most - alive)"],
 	"--plant-gap": ["res://src/world/director.gd", "if _wave_left > 0.0 or yard_full():", "if yard_full():"],
 	"--plant-spot": ["res://src/world/director.gd", "if stand == many:", "if true:"],
 	"--plant-ahead": ["res://src/world/director.gd", "for i in TRIES * 12:", "for i in TRIES * 6:"],

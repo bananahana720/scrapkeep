@@ -200,7 +200,7 @@ func _drives_up() -> void:
 		lasted.append(roundi(ticks / 60.0))
 	told = _t.check("machines 90 m away are still coming, 110 m away they are left behind", lasted[0] >= 8 and lasted[1] <= 5, str(lasted))
 	var held := (World as GDScript).source_code.get_slice("func director_held(", 1).get_slice("\nfunc ", 0)
-	told = _t.check("the world tells the director where the packs are", held.contains("\tcrowd.tell_pack(") and held.contains("\tcrowd.pack_near = false"), "")
+	told = _t.check("the world tells the director where the packs are", held.contains("\tcrowd.tell_pack(") and held.contains("\tcrowd.pack_near = false") and held.contains("\tcrowd.packs_near = 0"), "")
 
 
 # A director with the dam's packs at the start of a horde that has come in by the rhythm's own way, so that the rest of
