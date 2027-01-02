@@ -506,6 +506,10 @@ func hit() -> void:
 		_hit_age = 0.0
 
 
+func contact_held_s() -> float:
+	return _contact_hold
+
+
 func hold_contact(seconds: float) -> void:
 	seconds = ContactHold.picture(seconds)
 	if _dying or seconds <= 0.0 or clip in ["windup", "attack"] or EnemyMotion.motion_scale <= 0.0:

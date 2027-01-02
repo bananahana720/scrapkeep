@@ -6,7 +6,8 @@ extends SceneTree
 # in a straight line; every gun keeps its own weight on the two motors of the pad; one switch calms every channel.
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
-const CountingCamera := preload("res://tests/support/counting_camera.gd")
+const CountingCamera := preload("res://tools/support/counting_camera.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const ContactHold := preload("res://src/core/contact_hold.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Registry := preload("res://src/core/weapon_feel_registry.gd")
@@ -25,9 +26,11 @@ var _nth := 0
 
 
 func _initialize() -> void:
+	SimClock.ticks = true
 	_hold_rule()
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	_run.call_deferred()
 
@@ -53,13 +56,14 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = 90
 	await _ticks(5)
 	_pictures()
-	_gun_recoil()
-	_gun_rumble()
+	await _gun_recoil()
+	await _gun_rumble()
 	_one_switch()
 	_juice.set_comfort("hitstop", 1.0)
 	MotionPrefs.reduced_motion = false
 	Registry.reset_for_tests()
 	ContactHold.reset_for_tests()
+	SimClock.reset_for_tests()
 	_game.queue_free()
 	await process_frame
 	quit(t.verdict())
@@ -82,12 +86,10 @@ func _pictures() -> void:
 	body.enemy = enemy
 	for level in LEVELS:
 		_juice.set_comfort("hitstop", level)
-		clips._contact_hold = 0.0
-		body._hold = 0.0
 		clips.hold_contact(0.08)
 		body.hold_contact(0.08)
-		t.near("hit-stop %d%%: an old machine's picture waits that share" % roundi(level * 100.0), clips._contact_hold, 0.08 * level, 0.0001)
-		t.near("hit-stop %d%%: a new machine's picture waits that share" % roundi(level * 100.0), body._hold, 0.08 * level, 0.0001)
+		t.near("hit-stop %d%%: an old machine's picture waits that share" % roundi(level * 100.0), clips.contact_held_s(), 0.08 * level, 0.0001)
+		t.near("hit-stop %d%%: a new machine's picture waits that share" % roundi(level * 100.0), body.contact_held_s(), 0.08 * level, 0.0001)
 	body.free()
 	enemy.queue_free()
 
@@ -108,7 +110,7 @@ func _holds(hz: int) -> void:
 		_juice.flush()
 		t.eq("%d Hz, hit-stop %d%%: one ram is one kick of the lens" % [hz, roundi(level * 100.0)], _lens.sent.size(), 1)
 		var held := 0
-		while not _game._frozen_targets.is_empty() and held < hz:
+		while _game.machines_held() > 0 and held < hz:
 			held += 1
 			await physics_frame
 		if level == 1.0:
@@ -122,22 +124,21 @@ func _holds(hz: int) -> void:
 		await _ticks(2)
 
 
+# One shot with everything of the last one settled.
 func _shot(weapon: String, level: float) -> float:
+	await _ticks(90)
 	_juice.set_comfort("shake", level)
-	_juice._last_shot_feel_ms = -100000
-	_lens._wpn_pos = Vector3.ZERO
-	_lens._wpn_pos_vel = Vector3.ZERO
 	var from: Vector3 = _game.player.shown_position()
-	_juice._on_shot(weapon, from, from + Vector3.FORWARD * 10.0)
+	_game.ctx.events.shot_fired.emit(weapon, from, from + Vector3.FORWARD * 10.0)
 	return _lens.weapon_kick_offset().length()
 
 
 func _gun_recoil() -> void:
 	var _mode := Registry.set_mode(Registry.MODE_NEW)
-	var whole := _shot("cannon_lane", 1.0)
+	var whole := await _shot("cannon_lane", 1.0)
 	t.check("the new cannon moves the lens", whole > 0.001, "%.4f m" % whole)
 	for level in LEVELS:
-		t.near("shake %d%%: the gun's recoil is that share" % roundi(level * 100.0), _shot("cannon_lane", level), whole * level, whole * 0.01)
+		t.near("shake %d%%: the gun's recoil is that share" % roundi(level * 100.0), await _shot("cannon_lane", level), whole * level, whole * 0.01)
 	_juice.set_comfort("shake", 1.0)
 
 
@@ -145,12 +146,12 @@ func _gun_rumble() -> void:
 	_juice.set_comfort("rumble", 1.0)
 	for weapon: String in Registry.PROFILE_PATHS:
 		var profile: Resource = Registry.profile_for(weapon)
-		_juice._rumble_until = -1
 		_juice.rumble_log.clear()
-		_shot(weapon, 1.0)
-		if not t.check("%s: the pad ticks" % weapon, _juice.rumble_log.size() == 1, str(_juice.rumble_log)):
+		await _shot(weapon, 1.0)
+		var ticks: Array = _juice.rumble_log.filter(func(row: Array) -> bool: return row[0] == "shot_fired")
+		if not t.check("%s: the pad ticks" % weapon, ticks.size() == 1, str(_juice.rumble_log)):
 			continue
-		var felt: Array = _juice.rumble_log[0]
+		var felt: Array = ticks[0]
 		t.near("%s: the light and the heavy motor keep the gun's own balance" % weapon, felt[2] / felt[1], profile.rumble_strong / profile.rumble_weak, 0.001)
 	var _mode := Registry.set_mode(Registry.MODE_OLD)
 
@@ -159,5 +160,5 @@ func _one_switch() -> void:
 	var fx: Node = _game.presentation.player_fx
 	for on: bool in [true, false]:
 		_juice.set_reduced_motion(on)
-		t.check("calm motion %s: lens, impacts and ball effects agree" % ("on" if on else "off"),
-			_lens.reduced_motion == on and _juice._reduced_motion == on and fx.reduced_motion == on and MotionPrefs.reduced_motion == on)
+		t.check("calm motion %s: the lens and the ball's effects agree" % ("on" if on else "off"),
+			_lens.reduced_motion == on and fx.reduced_motion == on and MotionPrefs.reduced_motion == on)

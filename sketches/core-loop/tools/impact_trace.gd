@@ -9,7 +9,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
-const CountingCamera := preload("res://tests/support/counting_camera.gd")
+const CountingCamera := preload("res://tools/support/counting_camera.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
 const KINDS := ["light_shot", "power_shot", "ram_knock", "ram_wreck", "on_beat_ram", "on_beat_wreck", "crowd_broken", "posture_break", "player_hit"]
@@ -135,16 +135,19 @@ func _one(kind: String, level: float, eye: Node3D) -> Dictionary:
 		await physics_frame
 		tracks.lens.append(eye.kick_offset().length())
 		tracks.view.append(absf(eye.fov_punch()))
-		tracks.shake.append(eye._shake)
+		tracks.shake.append(eye.shake_amplitude())
 		tracks.light.append(float(light.live()))
-		tracks.stop.append(float(not _game._frozen_targets.is_empty()))
-		held += 1 if not _game._frozen_targets.is_empty() else 0
+		tracks.stop.append(float(_game.machines_held() > 0))
+		held += 1 if _game.machines_held() > 0 else 0
 		lens = maxf(lens, eye.kick_offset().length())
 		rank = maxi(rank, light.rank())
 	var out := {"kind": kind, "hz": _hz, "comfort": level, "sent_ms": juice.hit_stop_log.map(func(row): return snappedf(row[1] * 1000.0, 0.1)),
 		"held_ms": snappedf(held * 1000.0 / _hz, 0.1), "kicks": eye.sent.map(func(m): return snappedf(m, 0.001)), "lens_m": snappedf(lens, 0.001),
 		"pad": juice.rumble_log.filter(func(row): return row[4]).map(func(row): return [row[0], snappedf(row[1], 0.001), snappedf(row[2], 0.001)]),
 		"pad_ms": juice.rumble_log.filter(func(row): return row[4]).map(func(row): return roundi(row[3] * 1000.0)), "ms": _spans(tracks), "light": rank, "beat_light": fx.spawned.get("beat_burst", 0) - beats, "sounds_on_tick": sounds}
+	var drawn: Node = pack[0].seated_clips() if not pack.is_empty() and is_instance_valid(pack[0]) else null
+	if drawn != null and drawn.has_method("contact_held_s"):
+		out["picture_held_ms"] = roundi(drawn.contact_held_s() * 1000.0)
 	for enemy in pack:
 		if is_instance_valid(enemy):
 			enemy.queue_free()

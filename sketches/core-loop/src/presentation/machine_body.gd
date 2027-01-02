@@ -1672,6 +1672,10 @@ func _show_dent(on: MeshInstance3D, into: Transform3D) -> void:
 	on.set_instance_shader_parameter("inst_dent_way", Vector4(way.x, way.y, way.z, _dent.folds))
 
 
+func contact_held_s() -> float:
+	return _hold
+
+
 # Only what is drawn waits where it was struck. The body is already on its way, and a wind-up is never held.
 func hold_contact(seconds: float) -> void:
 	seconds = ContactHold.picture(seconds)

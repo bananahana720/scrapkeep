@@ -10,7 +10,7 @@ static func put_on(eye: Node3D) -> Node3D:
 	for row in eye.get_property_list():
 		if row["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			kept[row["name"]] = eye.get(row["name"])
-	eye.set_script(load("res://tests/support/counting_camera.gd"))
+	eye.set_script(load("res://tools/support/counting_camera.gd"))
 	for name: String in kept:
 		eye.set(name, kept[name])
 	eye.set_process(true)

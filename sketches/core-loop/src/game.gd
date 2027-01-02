@@ -2206,6 +2206,11 @@ func localized_hit_stop(seconds: float, targets: Array = []) -> void:
 			_freeze_target(target, held)
 
 
+## How many struck machines stand still right now.
+func machines_held() -> int:
+	return _frozen_targets.size()
+
+
 func _freeze_target(target: Node, seconds: float) -> void:
 	if not is_instance_valid(target) or (target.has_method("is_dead") and target.is_dead()):
 		return
