@@ -43,7 +43,9 @@
 		"quay_return",
 		{"id": "loom_east_race", "at": [112, -39]},
 		{"id": "roost_carve", "at": [266, -2]},
-		"roost_return"
+		"roost_return",
+		{"id": "quay_mid", "at": [-248, 56]},
+		{"id": "roost_mid", "at": [232, 32]}
 	],
 	"park_crown": [
 		{"id": "yard_run", "at": [0, -140]},
@@ -53,7 +55,9 @@
 		{"id": "drum_run", "at": [0, 110]},
 		"drum_raft_ramp",
 		{"id": "storm_chute", "at": [118, -60]},
-		{"id": "drum_brow", "at": [30, 216]}
+		{"id": "raft_mid", "at": [-200, -160]},
+		{"id": "drum_brow", "at": [30, 216]},
+		{"id": "yard_turn", "at": [-32, -176]}
 	],
 	"park_kilns": [
 		"dragon_road",
