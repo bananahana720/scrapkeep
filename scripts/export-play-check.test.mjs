@@ -31,3 +31,11 @@ test("an error line, a goal that was not reached and a bad end are told", () => 
   );
   assert.equal(gameFaults({ log: "", code: 3 }, goal).length, 2);
 });
+
+test("the stand-in shaders a Mac frees too late are no fault of the game", () => {
+  const left =
+    "ERROR: 6 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.";
+  const run = { log: `done\n${left}\n`, code: 0 };
+  assert.deepEqual(gameFaults(run, /^done/, "darwin"), []);
+  assert.deepEqual(gameFaults(run, /^done/, "linux"), [`says ${left}`]);
+});

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gameFaults } from "../export-play-check.mjs";
 import { faultOf } from "../whole-run.mjs";
 import { firstError, withoutTeardownNoise } from "./exit-noise.mjs";
 
@@ -21,10 +20,7 @@ test("only the stand-in shaders a Mac frees too late are let through", () => {
   for (const other of OTHERS) assert.equal(firstError(`${SHADERS}\n${other}\n`, "darwin"), other);
 });
 
-test("the export check and the whole run read errors by that rule", () => {
-  const run = { log: `done\n${SHADERS}\n`, code: 0 };
-  assert.deepEqual(gameFaults(run, /^done/, "darwin"), []);
-  assert.deepEqual(gameFaults(run, /^done/, "linux"), [`says ${SHADERS}`]);
+test("the whole run reads errors by that rule", () => {
   const leg = `self-play: stage 1 entered at 0.01 s\nself-play: stage 2 entered at 9.00 s\n${SHADERS}\n`;
   assert.equal(faultOf(leg, 0, 1, 6, "", "darwin"), "");
   assert.equal(faultOf(leg, 0, 1, 6, "", "linux"), SHADERS);
