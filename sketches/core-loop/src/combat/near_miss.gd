@@ -4,6 +4,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WayOut := preload("res://src/combat/way_out.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 # How fast a body is taken to come down its lane until its run has been seen.
 const BODY_MPS := 24.0
@@ -15,10 +16,15 @@ const AIR_M := 1.6
 # On the line of a held pull the ball leaves a mark the way the line lets it go, when that brings it out within this far.
 const HELD_M := 8.0
 const HELD_STEP := 0.5
+# A mark the ball is not in yet shows at the ball this long before its blow, when the roll ends inside it. Further ahead a
+# straight roll says little. Once shown it stays over a gap of LED_HOLD_S.
+const LED_S := 1.0
+const LED_HOLD_S := 0.12
 
 
 class Watch:
 	var node: Node
+	var seen_at := 0.0
 	var entered_at := INF
 	var resolved := -1.0
 	var done := false
@@ -44,6 +50,9 @@ var rolls: Callable
 var ground_on: Callable
 # The ground's height at x, z. Without it the ground counts as level.
 var ground: Callable
+# The ball's whole velocity, and how hard it falls. Without it the ball is taken to roll on the level.
+var moving: Callable
+var falls := 0.0
 # The way a held pull lets the ball go, zero while the ball is on none.
 var line: Callable
 var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
@@ -55,6 +64,8 @@ var _last_hit := -INF
 var _hit_pending := false
 var _standing := -1.0
 var _escape := {}
+var _led := {}
+var _led_at := -INF
 var _pushed := {}
 
 
@@ -83,6 +94,12 @@ func standing_in() -> float:
 
 func escape() -> Dictionary:
 	return _escape
+
+
+# What the picture shows at the ball: how far the blow has come (run) and where it comes from (source). Out of the
+# warning the ball stands in, with the way out (dir), else out of the one its roll leads into. Empty while there is none.
+func at_ball() -> Dictionary:
+	return _escape if _standing >= 0.0 else _led
 
 
 # room_past of way_out.gd for the ball.
@@ -115,6 +132,7 @@ func step(delta: float) -> void:
 	if not is_inside_tree() or not ball.is_valid():
 		_standing = -1.0
 		_escape = {}
+		_led = {}
 		return
 	var root_node = get_tree().root
 	if root_node != null and bool(root_node.get_meta("horde_active", false)):
@@ -132,6 +150,8 @@ func step(delta: float) -> void:
 	var lead_d := {}
 	var lead_at := at
 	var foot := Vector3.INF
+	var course: Vector3 = moving.call() if moving.is_valid() else (velocity.call() if velocity.is_valid() else Vector3.ZERO)
+	var led := {}
 	# One warning can replace another between ticks without changing the count.
 	for node in get_tree().get_nodes_in_group(Threat.GROUP):
 		if not is_instance_valid(node):
@@ -142,6 +162,7 @@ func step(delta: float) -> void:
 				continue
 			w = Watch.new()
 			w.node = node
+			w.seen_at = _clock
 			var descriptor: Dictionary = node.descriptor()
 			w.is_wave = _front_wave(node, descriptor)
 			w.has_run_body = descriptor.get("form") == "lane" and node.has_method("run_body")
@@ -156,6 +177,8 @@ func step(delta: float) -> void:
 			if foot == Vector3.INF:
 				foot = _foot(at)
 			touches = foot != at and node.contains(foot)
+			if not touches and lead == null:
+				led = _sooner(led, _leads_into(w, at, course))
 		if w.entered_at == INF and not inside and not w.is_wave and not touches:
 			continue
 		var d := {}
@@ -191,6 +214,11 @@ func step(delta: float) -> void:
 				lead_at = at
 		if w.has_run_body or d.has("front_m"):
 			_time_front(w, d if not d.is_empty() else node.descriptor(), delta)
+	if not led.is_empty():
+		_led = led
+		_led_at = _clock
+	elif _clock - _led_at > LED_HOLD_S:
+		_led = {}
 	if lead != null:
 		_escape = _advise(lead, lead_d, lead_at)
 		_escape.merge(_along_line(lead.node, lead_at), true)
@@ -201,6 +229,37 @@ func step(delta: float) -> void:
 		# In this same tick, so that the pack never holds open another side than the arrow shows.
 		var out: Vector3 = _escape.get("dir", Vector3.ZERO)
 		LandingBook.lead_out(out)
+
+
+static func _sooner(one: Dictionary, other: Dictionary) -> Dictionary:
+	return one if other.is_empty() or (not one.is_empty() and float(one["run"]) >= float(other["run"])) else other
+
+
+# The blow of a mark the ball is not in yet, when it rolls on and is in it as the blow lands. Empty otherwise.
+func _leads_into(w: Watch, at: Vector3, course: Vector3) -> Dictionary:
+	if Vector2(course.x, course.z).length() < 1.0 and absf(course.y) < 1.0:
+		return {}
+	var d: Dictionary = w.node.call(&"descriptor")
+	if bool(d.get("air", false)) or bool(d.get("live", false)) or not w.node.has_method("seconds_until_hit"):
+		return {}
+	var left: float = w.node.call(&"seconds_until_hit", _clock - w.seen_at)
+	if _front_of(d) < INF:
+		left += maxf(_lane_along(_rolled(at, course, left), d) - _front_of(d), 0.0) / w.pace
+	if left > LED_S:
+		return {}
+	var then := _rolled(at, course, left)
+	var inside: bool = w.node.call(&"contains", then)
+	return {"run": _run_of(w.node, at, d), "source": then, "left": left} if inside else {}
+
+
+# Where the ball is `seconds` from now if nobody steers: on the ground, or over it when it flies or the ground drops away.
+func _rolled(at: Vector3, course: Vector3, seconds: float) -> Vector3:
+	var then := at + course * seconds
+	if not ground.is_valid():
+		then.y = at.y
+		return then
+	then.y = maxf(then.y - 0.5 * falls * seconds * seconds, float(ground.call(then.x, then.z)) + Tuning.RADIUS)
+	return then
 
 
 # Where the ball touches sloping ground, or `at` itself on level ground and in the air.
