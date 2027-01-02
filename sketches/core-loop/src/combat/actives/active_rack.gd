@@ -334,7 +334,8 @@ static func drop_view(row: Dictionary) -> Node3D:
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.material_override = Palette.solid(tint, 0.45)
 	view.add_child(ring)
-	var item: Node3D = row["kind"].instantiate_model()
+	var kind: GDScript = row["kind"]
+	var item: Node3D = kind.call("instantiate_model")
 	item.name = "Item"
 	var box := bounds(item)
 	var sides := [box.size.x, box.size.y, box.size.z]

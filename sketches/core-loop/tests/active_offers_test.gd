@@ -186,7 +186,7 @@ func _run() -> void:
 			and (rack.dropped[0]["at"] as Vector3).distance_to(ball) < 1.5 and is_instance_valid(rack.dropped[0]["node"]),
 		str(rack.dropped.map(func(e): return [e["id"], e["charges"], e["at"]])))
 
-	_check_drop_views(rack.dropped[0]["node"] as Node3D)
+	_check_drop_views(rack.dropped[0]["node"])
 
 	# --- The drop: no instant swap back; roll away and back to swap ----------------------
 	await _sim(0.2)
@@ -256,7 +256,7 @@ func _run() -> void:
 
 # What lies there shows which item it is: every item's own model, near one size, over the ring of its rarity.
 func _check_drop_views(dropped: Node3D) -> void:
-	_t.check("19b the drop in the park shows the item", dropped.has_node("DropView/Item") and dropped.has_node("DropView/Ring"))
+	var _shown: bool = _t.check("19b the drop in the park shows the item", dropped.has_node("DropView/Item") and dropped.has_node("DropView/Ring"))
 	var seen := {}
 	for id: String in ActiveDefs.ROWS:
 		var view := ActiveRack.drop_view(ActiveDefs.row(id))
@@ -265,6 +265,6 @@ func _check_drop_views(dropped: Node3D) -> void:
 		var models: Array[Node] = item.find_children("*", "MeshInstance3D", true, false)
 		var mesh := (item if item is MeshInstance3D else models[0]) as MeshInstance3D
 		seen[mesh.mesh.get_faces().size()] = id
-		_t.check("19c %s lies there as itself, big enough to read" % id, longest > 1.4 and longest < 2.9, "%.2f m" % longest)
+		var _reads: bool = _t.check("19c %s lies there as itself, big enough to read" % id, longest > 1.4 and longest < 2.9, "%.2f m" % longest)
 		view.free()
-	_t.eq("19d no two items look the same", seen.size(), ActiveDefs.ROWS.size())
+	var _differ: bool = _t.eq("19d no two items look the same", seen.size(), ActiveDefs.ROWS.size())
