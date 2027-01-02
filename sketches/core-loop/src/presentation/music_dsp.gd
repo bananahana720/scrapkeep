@@ -188,7 +188,7 @@ func set_gap(row: Dictionary, share: float) -> void:
 	_gap_level()
 
 
-# A warning begins: in a fight the gap opens further for it.
+# A warning of an attack begins: the gap opens for it, before the fight's own mix is in too.
 func warn_gap() -> void:
 	_gap_age = 0.0
 
@@ -196,8 +196,8 @@ func warn_gap() -> void:
 func _gap_level() -> void:
 	if _gap_shelves.is_empty():
 		return
-	var rest := float(_gap_row.get("db", 0.0))
-	var db := lerpf(rest, float(_gap_row.get("warned_db", rest)), _gap_warned) * _gap_share
+	var rest := float(_gap_row.get("db", 0.0)) * _gap_share
+	var db := lerpf(rest, float(_gap_row.get("warned_db", rest)), _gap_warned)
 	_gap_shelves[0].cutoff_hz = float(_gap_row.get("from_hz", 1000.0))
 	_gap_shelves[1].cutoff_hz = float(_gap_row.get("to_hz", 6000.0))
 	_gap_shelves[0].gain = shelf_gain(db)

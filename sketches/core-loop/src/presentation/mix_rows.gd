@@ -30,7 +30,7 @@ const MASTER_CEILING_DB := -1.5
 #                 In FIGHT_STATES, in over `in_s` and out over `out_s`, and on the open road the same way while the
 #                 ball's own weapon fires and for `gun_s` after its last shot; anywhere else the lane changes nothing
 #   music_gap     the room for warnings in a fight: the music is this much lower between these two Hz, and as it was
-#                 beside them. In FIGHT_STATES only, over the times of `rest`. While the warning of an attack sounds it is `warned_db`:
+#                 beside them. In FIGHT_STATES only, over the times of `rest`. While the warning of an attack sounds it is `warned_db`, in a fight or not:
 #                 there in `open_s`, held for `hold_s` from the last warning's start, gone again after `back_s`
 #   warn, shots   with it, warnings and what a shot hits leave the lows to the bass and the ball's own hits: how much
 #                 below which `hz`. Without a row for shots their hits are in the lane of the ball's
