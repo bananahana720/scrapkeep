@@ -3562,8 +3562,11 @@ func _start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void
 			continue
 		if backwards:
 			player.play_backwards(clip, blend)
-		else:
-			player.play(clip, blend)
+			continue
+		# Told twice while it runs, Godot plays on: the second hit would show nothing. A loop may go on.
+		if player.is_playing() and player.current_animation == clip and player.get_animation(clip).loop_mode == Animation.LOOP_NONE:
+			player.stop(true)
+		player.play(clip, blend)
 
 
 func _body_clip_finished(clip: StringName, id: int) -> void:

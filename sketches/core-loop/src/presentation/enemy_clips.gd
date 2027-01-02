@@ -203,6 +203,8 @@ var _attack_plant := -1
 var _load_joints: Array[WindupPoses.LoadJoint] = []
 var _sampled_render_frame := -1
 var _blend_left := 0.0
+# The time this tick covers. In a big crowd one tick stands for two.
+var _step_s := 0.0
 var _idle_clock := 0.0
 var _rolled := 0.0
 var _last_at := Vector3.INF
@@ -744,6 +746,7 @@ var _horde_clip_accum := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	_step_s = delta
 	if _off_shift != null:
 		_rest(delta)
 		return
@@ -800,6 +803,7 @@ func _physics_process(delta: float) -> void:
 		if ((Engine.get_physics_frames() + slot_id) & 1) != 0:
 			return
 		delta = _horde_clip_accum
+		_step_s = delta
 		_horde_clip_accum = 0.0
 	else:
 		_horde_clip_accum = 0.0
@@ -907,7 +911,7 @@ func _sample_procedural(clip_name: String, seconds: float, weight: float) -> voi
 	var pose := Transform3D.IDENTITY.interpolate_with(target, clampf(weight, 0.0, 1.0)) if weight < 1.0 else target
 	var mix := 1.0
 	if _blend_left > 0.0:
-		_blend_left = maxf(0.0, _blend_left - get_physics_process_delta_time())
+		_blend_left = maxf(0.0, _blend_left - _step_s)
 		mix = 1.0 - _blend_left / BLEND
 	if mix < 1.0:
 		pose = _proc_from.interpolate_with(pose, mix)
@@ -1042,7 +1046,7 @@ func _sample(clip_name: String, seconds: float, weight: float) -> void:
 		_loc_pos[_attack_plant].y = maxf(_loc_pos[_attack_plant].y, rest_origins[_attack_plant].y)
 	var mix := 1.0
 	if _blend_left > 0.0:
-		_blend_left = maxf(0.0, _blend_left - get_physics_process_delta_time())
+		_blend_left = maxf(0.0, _blend_left - _step_s)
 		mix = 1.0 - _blend_left / BLEND
 	var blending := mix < 1.0
 	var weighted := weight < 1.0
