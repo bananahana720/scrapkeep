@@ -6,6 +6,7 @@ const Game := preload("res://src/game.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
 const Panels := preload("res://src/build/panels.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -43,7 +44,8 @@ func _heal() -> void:
 
 
 func _kill(game: Game) -> void:
-	game.run.damage(1.0e6, "plant")
+	var run: RunState = game.run
+	run.damage(1.0e6, "plant")
 
 
 func _finish() -> void:
