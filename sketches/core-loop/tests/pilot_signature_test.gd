@@ -646,7 +646,7 @@ func _check_cast() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	var parent := world
-	for part in ["Presentation", "PanelFx"]:
+	for part: String in ["Presentation", "PanelFx"]:
 		var child := Node3D.new()
 		child.name = part
 		parent.add_child(child)
@@ -659,9 +659,10 @@ func _check_cast() -> void:
 	record.player = empty
 	record.pod.rotation.y = -0.6
 	Signature.fit(record, {"root": world, "events": events})
-	var rig := record.pod.get_node("PilotSignature") as Signature
-	var bank := record.pod.get_node("CarrierBank") as Node3D
-	var seats := []
+	var pod: Node3D = record.pod
+	var rig: Signature = pod.get_node("PilotSignature")
+	var bank: Node3D = pod.get_node("CarrierBank")
+	var seats: Array[Vector3] = []
 	var shown := []
 	for wait: float in [0.0, 0.1, 1.0]:
 		if wait == 0.1:
@@ -671,12 +672,13 @@ func _check_cast() -> void:
 		rig.step(0.0)
 		shown.append(vanes.visible)
 		for claw: String in ["Redjaw_L", "Redjaw_R"]:
-			seats.append(((bank.get_node(claw) as Node3D).global_position - bank.global_position) * empty.yaw_basis())
-	_t.eq("a cast on an empty run shows the arms briefly", shown, [false, true, false])
+			var held: Node3D = bank.get_node(claw)
+			seats.append((held.global_position - bank.global_position) * empty.yaw_basis())
+	var _shown := _t.eq("a cast on an empty run shows the arms briefly", shown, [false, true, false])
 	var jump := 0.0
 	for index in range(2, seats.size()):
-		jump = maxf(jump, (seats[index] as Vector3).distance_to(seats[index % 2]))
-	_t.check("claws stay put through a cast", jump < 0.001, "moved %.2f m" % jump)
-	record.pod.free()
+		jump = maxf(jump, seats[index].distance_to(seats[index % 2]))
+	var _still := _t.check("claws stay put through a cast", jump < 0.001, "moved %.2f m" % jump)
+	pod.free()
 	world.free()
 	events.free()

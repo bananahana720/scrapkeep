@@ -303,7 +303,9 @@ func _aim_angle(center: Vector3, yaw: Basis, side: float) -> float:
 
 func _process(delta: float) -> void:
 	# Also while no arm shows: a pilot's own claws hang on this carriage and would jump whenever it woke.
-	global_transform = Transform3D(ctx.camera.yaw_basis(), ctx.player.shown_position())
+	var center: Vector3 = ctx.player.shown_position()
+	var yaw: Basis = ctx.camera.yaw_basis()
+	global_transform = Transform3D(yaw, center)
 	if not ctx.flow.in_play() or not ctx.run.alive() or not ctx.player.is_visible_in_tree():
 		visible = false
 		if _relaying():
@@ -312,7 +314,7 @@ func _process(delta: float) -> void:
 	_refresh -= delta
 	if _refresh <= 0.0:
 		sync_loadout()
-	step(delta, ctx.player.shown_position(), ctx.camera.yaw_basis(), 0.0)
+	step(delta, center, yaw, 0.0)
 
 
 func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
