@@ -7,6 +7,7 @@ const Target := preload("res://src/boss/boss_target.gd")
 # A Brindle piece in combat's enemy array has no weight and is never pinnable: _pin_step
 # skips it, leaves it where it is, and still pins a real enemy that lies behind it.
 # guards: src/combat/combat.gd _pin_step
+# guards: src/combat/combat.gd _hulk_step
 
 
 class FakeBoss:
@@ -92,6 +93,21 @@ func _run() -> void:
 		thrown.knock(Vector3.RIGHT, 16.0 * thrown.weight)
 		await _sim(0.05)
 		_check("thrown %.1f m above it" % rise, thrown.knocked_speed() > 8.0 and (combat.pins > was) == (rise < 20.0), "%.0f m/s, pins %d -> %d" % [thrown.knocked_speed(), was, combat.pins])
+	# So does the wreck of one. One that the player threw hits what it goes for.
+	var fight: Object = combat
+	var stands := victim as EnemyBase
+	for threw: bool in [false, true]:
+		for rise: float in [30.0, 12.0, -11.0]:
+			await _sim(1.5)
+			stands.hp = stands.max_hp
+			thrown.global_position = stands.global_position + Vector3(-2.5, rise, 0.0)
+			var was: int = stands.knocks
+			var wreck: Dictionary = fight.call("bowl_hulk", thrown, Vector3.RIGHT, 16.0)
+			if threw:
+				wreck.merge({"thrown": true, "once": false})
+			await _sim(0.05)
+			var hit := stands.knocks > was
+			_check("%s wreck %.0f m above it" % ["a thrown" if threw else "a loose", rise], not wreck.is_empty() and hit == (rise < 20.0 or threw), "hit %s" % hit)
 	print("combat_pin_step_target_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
 	quit(1 if _failures > 0 else 0)

@@ -6946,8 +6946,9 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 				if victim.get("swarm") != null:
 					continue
 				var to: Vector3 = victim.global_position - at
+				var above: bool = -to.y > Weapons.PIN_HEIGHT and "thrown" not in hulk
 				to.y = 0.0
-				if to.length() - float(hulk["radius"]) - _hull(victim) > Weapons.PIN_RADIUS or to.normalized().dot(heading) < 0.5:
+				if above or to.length() - float(hulk["radius"]) - _hull(victim) > Weapons.PIN_RADIUS or to.normalized().dot(heading) < 0.5:
 					continue
 				hulk["hit"][victim.get_instance_id()] = true
 				_pin(victim, to, speed, float(hulk["mult"]), MachineThrow.breaks_of(hulk))
