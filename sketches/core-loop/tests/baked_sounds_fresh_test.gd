@@ -42,7 +42,7 @@ func _initialize() -> void:
 	print("baked copies %d, without an id %d %s" % [_jobs.size(), orphans.size(), orphans])
 	t.check("the baked copies are there", _jobs.size() > 400, "%d" % _jobs.size())
 	var missing: Array = Audio.sound_ids().filter(_has_no_copy)
-	t.check("each sound of the game is baked, so no start computes it", missing.is_empty(), ",".join(missing))
+	var _baked_all := t.check("each sound of the game is baked, so no start computes it", missing.is_empty(), ",".join(missing))
 	for i in _jobs.size():
 		t.check("%s holds what its source gives today" % _jobs[i][0], _found[i] == "", _found[i])
 	_planted()
