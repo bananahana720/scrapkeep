@@ -116,6 +116,7 @@ const TABLE_CLEARED := "park_table_cleared"
 const LOOT := "loot"
 const LAID := "laid_scrap"
 const LYING := "lying"
+const BOULDER := "boulder"
 const RACKS := "racks"
 var _vaults_paid := 0
 var _overtimes_paid := 0
@@ -310,6 +311,7 @@ func setup(ctx_ref) -> void:
 		ctx.given.keep(LOOT, _loot_now)
 		ctx.given.keep(LAID, scrap.laid_gone)
 		ctx.given.keep(LYING, scrap.lying)
+		ctx.given.keep(BOULDER, rules.boulder_now)
 		ctx.given.keep(RACKS, racks.as_it_stands)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
@@ -1421,6 +1423,7 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 
 
 func _on_run_started(_class_id_value: String) -> void:
+	rules.forget()
 	_hit_count = 0
 	waves.clear()
 	_weld_scrap = 0
@@ -1476,6 +1479,7 @@ func _on_run_started(_class_id_value: String) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	rules.forget()
 	_director_cached = null
 	sync_relics()
 	_hotwire_restore(retry)
@@ -1517,6 +1521,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	racks.stand_as_left(_kept(RACKS))
 	_loot_as_left(_kept(LOOT))
 	recompute(true)
+	rules.boulder_as_left(_kept(BOULDER))
 	grant_evolutions(true)
 	InPieces.then(gates.stand_ready)
 

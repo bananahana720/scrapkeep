@@ -103,6 +103,8 @@ func _on_jumped(air: bool) -> void:
 	if air or _window <= 0.0 or not live():
 		return
 	_window = 0.0
+	# The slam key may still be down: without this it would slam the throw at once. It slams again after a fresh press.
+	ctx.player.kit.brake_from_ground = true
 	# The jump itself only shows in the ball's speed from the next step on.
 	_jumping = true
 
@@ -135,7 +137,7 @@ func throw_up() -> void:
 		if not throwable(enemy, p("most_weight")):
 			continue
 		_up.append(enemy)
-		ctx.player.hold_ahead(enemy)
+		rules.hold(enemy, part_id)
 		enemy.call("break_attack")
 		enemy.call("knockdown", _air + 0.3, Vector3.UP, lift * weight(enemy))
 	var boulder := rules.boulder()
@@ -149,6 +151,7 @@ func _physics_process(delta: float) -> void:
 	_window = maxf(0.0, _window - delta)
 	if _window <= 0.0 and not _jumping:
 		_eaten = Vector3.ZERO
+	drop_beaten(_up)
 	_show(delta)
 	if not live():
 		return
@@ -182,8 +185,6 @@ func landing() -> Vector3:
 func _spike() -> void:
 	var spot := landing()
 	for enemy: CharacterBody3D in _up:
-		if not is_instance_valid(enemy):
-			continue
 		if throwable(enemy, p("most_weight")) and not enemy.is_on_floor() and flat(enemy.global_position - spot).length() <= p("catch_radius"):
 			var fall := maxf(0.1, (enemy.global_position.y - spot.y) / p("spike_speed"))
 			var in_way := flat(spot - enemy.global_position)
@@ -192,7 +193,7 @@ func _spike() -> void:
 			_spiked.append(enemy)
 			caught += 1
 		else:
-			ctx.player.put_down(enemy)
+			rules.let_go(enemy, part_id)
 	_up.clear()
 	var boulder := rules.boulder()
 	if boulder != null and flat(boulder.global_position - spot).length() <= p("catch_radius") and boulder.global_position.y > spot.y + 4.0:
@@ -203,12 +204,9 @@ func _spike() -> void:
 func _land_spikes() -> void:
 	var landed: Array[Node3D] = []
 	var still: Array[Node3D] = []
+	drop_beaten(_spiked)
 	for enemy: CharacterBody3D in _spiked:
-		if not is_instance_valid(enemy):
-			continue
-		if dead(enemy):
-			ctx.player.put_down(enemy)
-		elif enemy.is_on_floor():
+		if enemy.is_on_floor():
 			landed.append(enemy)
 		else:
 			# A push always lifts a machine a little, so its fall is told again until it is down.
@@ -221,7 +219,7 @@ func _land_spikes() -> void:
 
 func _crash(enemy: Node3D) -> void:
 	var at := enemy.global_position
-	ctx.player.put_down(enemy)
+	rules.let_go(enemy, part_id)
 	flash(at, p("crash_radius"))
 	sound("drop_thud", 0.0, 1.0)
 	for other: Node3D in near(at, p("crash_radius"), int(p("crash_most"))):
@@ -233,11 +231,8 @@ func _crash(enemy: Node3D) -> void:
 
 
 func _drop_all() -> void:
-	for enemy in _up + _spiked:
-		if is_instance_valid(enemy):
-			ctx.player.put_down(enemy)
-	_up.clear()
-	_spiked.clear()
+	drop_all(_up)
+	drop_all(_spiked)
 
 
 # A ring that closes on the ball for as long as the jump counts, and up there the ring a slam would catch.

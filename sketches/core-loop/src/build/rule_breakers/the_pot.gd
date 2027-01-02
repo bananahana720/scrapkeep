@@ -5,6 +5,7 @@ extends "res://src/build/rule_breakers/effect.gd"
 # the fifth it bursts on the next thing it hits. Slam beside it to burst it yourself; a full one then pays half as much again.
 # It has no body, so it never slows the ball and never hurts the player. Left alone it pays what it holds.
 
+const ParkGiven := preload("res://src/core/park_given.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 
 const TOUCH_M := 0.25
@@ -126,6 +127,28 @@ func _exit_tree() -> void:
 	if not ctx.root.is_queued_for_deletion():
 		_pay_at_once()
 	super()
+
+
+# As numbers, for a run that is closed and goes on later.
+func as_it_stands() -> Dictionary:
+	if worth + _owed <= 0:
+		return {}
+	return {"worth": worth, "hoops": hoops, "at": ParkGiven.spot(global_position), "owed": _owed, "owed_at": ParkGiven.spot(_owed_at)}
+
+
+func stand_as_left(left: Dictionary) -> void:
+	var at := ParkGiven.at_spot(left.get("at"), ctx.player.ball_position())
+	_owed = maxi(0, _whole(left.get("owed")))
+	_owed_at = ParkGiven.at_spot(left.get("owed_at"), at)
+	var held := clampi(_whole(left.get("worth")), 0, int(p("full")))
+	if held > 0:
+		_start(at)
+		worth = held
+		hoops = clampi(_whole(left.get("hoops")), 0, int(p("hoops")))
+
+
+static func _whole(value: Variant) -> int:
+	return roundi(float(str(value))) if value is int or value is float else 0
 
 
 func _pay_at_once() -> void:

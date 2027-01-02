@@ -103,13 +103,14 @@ func turn_down(at: Vector3, normal: Vector3) -> void:
 	_left = p("seconds")
 	_pull = 0.0
 	_hit.clear()
+	drop_beaten(_falling)
 	var reach := p("radius")
 	for enemy: Node3D in near(at + normal * reach * 0.5, reach, 99):
 		if _falling.size() >= int(p("most")):
 			break
 		if not enemy in _falling and throwable(enemy, p("most_weight")) and (enemy.global_position - at).dot(normal) > 0.0:
 			_falling.append(enemy)
-			ctx.player.hold_ahead(enemy)
+			rules.hold(enemy, part_id)
 			enemy.call("break_attack")
 	_mark.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)), at + normal * 0.15)
 	_mark.visible = true
@@ -138,6 +139,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_left -= delta
 	_pull -= delta
+	drop_beaten(_falling)
 	var share := clampf(_left / p("seconds"), 0.0, 1.0)
 	_mat.albedo_color.a = 0.25 + 0.6 * share
 	for i in RINGS:
@@ -180,10 +182,7 @@ func _let_go() -> void:
 		_rest = p("rest")
 	_left = 0.0
 	_swings = 0
-	for enemy in _falling:
-		if is_instance_valid(enemy):
-			ctx.player.put_down(enemy)
-	_falling.clear()
+	drop_all(_falling)
 	if _mark != null:
 		_mark.visible = false
 

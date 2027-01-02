@@ -17,7 +17,6 @@ var row := {}
 
 
 func _enter_tree() -> void:
-	hear(ctx.events.stage_entered, _on_stage_entered)
 	hear(ctx.events.stage_content_cleared, _on_content_cleared)
 
 
@@ -25,15 +24,11 @@ func _exit_tree() -> void:
 	forget()
 
 
-func _on_stage_entered(_stage: int, _retry: bool) -> void:
-	forget()
-
-
 func _on_content_cleared(_why: String) -> void:
 	forget()
 
 
-# A new stage, a new try or a new run starts with nothing of the old one.
+# A new stage, a new try or a new run starts with nothing of the old one: rules.gd says when.
 func forget() -> void:
 	pass
 
@@ -50,6 +45,24 @@ func live() -> bool:
 static func throwable(enemy: Node3D, most_weight: float) -> bool:
 	return is_instance_valid(enemy) and "weight" in enemy and enemy.has_method("knock") and enemy.has_method("is_dead") and not dead(enemy) \
 		and weight(enemy) <= most_weight and String(enemy.call("fight")) != "posture"
+
+
+# Machines held in the air leave the list when they are beaten. One that is gone for good would end whatever reads the
+# list, and a beaten one may come back as another machine.
+func drop_beaten(list: Array[Node3D]) -> void:
+	for i in range(list.size() - 1, -1, -1):
+		if not is_instance_valid(list[i]):
+			list.remove_at(i)
+		elif dead(list[i]):
+			rules.let_go(list[i], part_id)
+			list.remove_at(i)
+
+
+func drop_all(list: Array[Node3D]) -> void:
+	drop_beaten(list)
+	for enemy in list:
+		rules.let_go(enemy, part_id)
+	list.clear()
 
 
 static func dead(enemy: Node3D) -> bool:
