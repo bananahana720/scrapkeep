@@ -70,7 +70,7 @@ var _wing_bones: Array[int] = []
 var _paw_bones: Array[int] = []
 var _chin: MeshInstance3D
 var _pose_clock := 0.0
-var _bank := 0.0
+var bank := 0.0
 var _pullout := false
 var _tails: Forge.Assembly
 var _beacon: StandardMaterial3D
@@ -91,6 +91,11 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -143,7 +148,7 @@ static func _parts() -> Dictionary:
 
 
 func _reset_tool_for_pool() -> void:
-	_bank = 0.0
+	bank = 0.0
 	_pose_clock = 0.0
 	_pullout = false
 	if _beacon != null:
@@ -163,6 +168,10 @@ func _trail(index: int, side: float, sail: Basis, motion: float) -> void:
 
 
 func _pose() -> void:
+	if machine != null:
+		# It stands turned about in its body.
+		machine.set(&"bank", -bank)
+		return
 	if _windup_rig == null:
 		return
 	var tension := 0.0
@@ -185,7 +194,7 @@ func _pose() -> void:
 	for i in _wing_bones.size():
 		var rest := _windup_rig.get_bone_rest(_wing_bones[i])
 		var side := -1.0 if i == 0 else 1.0
-		var sail := Basis(Vector3.BACK, _bank * motion + side * deg_to_rad(fold)) * pitch
+		var sail := Basis(Vector3.BACK, bank * motion + side * deg_to_rad(fold)) * pitch
 		_trail(i, side, sail, motion)
 		var tilt := inverse * sail * _windup_rig.basis
 		_windup_rig.set_bone_pose_rotation(_wing_bones[i],
@@ -565,7 +574,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 			climb = 0.0
 		_knock.y = 0.0
 	var crosswind := clampf(velocity.dot(global_basis.x) / walk_speed, -1.0, 1.0)
-	_bank = lerpf(_bank, -0.42 * crosswind, 1.0 - exp(-12.0 * delta))
+	bank = lerpf(bank, -0.42 * crosswind, 1.0 - exp(-12.0 * delta))
 	_move_hover(delta, climb)
 	if _lod_physics_paused and not _lod_manual_tick and lod_tier != LodTier.FAR and target != null and _in_play():
 		_watch_air_ram()

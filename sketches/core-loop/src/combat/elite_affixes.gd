@@ -50,9 +50,9 @@ const MACHINE_MOUNT_Y := {
 	"plated_brute": 1.18,
 	"pit_jaw": -0.95,
 	# World 3
-	"line_cutter": 1.68,
+	"line_cutter": 0.68,
 	"anchor_crew": 1.68,
-	"kite_drone": 1.68,
+	"kite_drone": 1.42,
 	"ballast_heavy": 1.88,
 	"gap_net": 3.78,
 }
