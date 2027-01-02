@@ -542,7 +542,6 @@ jobs:
           persist-credentials: true
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
@@ -684,7 +683,6 @@ jobs:
           persist-credentials: true
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
@@ -695,7 +693,7 @@ jobs:
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: cp .git/objects/pack/pack-* "$FILES_DIR/pack/"
+        run: find .git/objects/pack "$FILES_DIR-new/pack" -name 'pack-*' -exec cp -t "$FILES_DIR/pack/" {} +
 
       - name: Save repository file cache
         if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
@@ -888,7 +886,6 @@ jobs:
           persist-credentials: true
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
@@ -987,7 +984,6 @@ jobs:
           persist-credentials: false
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
