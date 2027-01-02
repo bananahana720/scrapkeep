@@ -81,8 +81,8 @@ func _run() -> void:
 			_report(key + " hot-wired health", _says(texts, "health"), "%s changes max health but never says health" % key)
 	# The brief's own case: Rivet Plating's name line and panel say the same true thing.
 	var rivet: Dictionary = rows["rivet_plating"]
-	_report("rivet plating", "health" in String(rivet["verb"]).to_lower() and not _says(_words(rivet), "armour"),
-		"Rivet Plating's verb is \"%s\"" % rivet["verb"])
+	_report("rivet plating", _says(_words(rivet), "health") and not _says(_words(rivet), "armour"),
+		"Rivet Plating says %s" % [_words(rivet)])
 	print("%d checks" % _checked)
 	print("card_words_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)

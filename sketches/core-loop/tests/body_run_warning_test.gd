@@ -245,7 +245,8 @@ func _reach_pin(kind: String, enemy) -> void:
 	enemy.set_physics_process(false)
 	enemy._clear_telegraph()
 	if kind == "chaser":
-		enemy._begin_windup(Vector3.FORWARD)
+		# The lane at a stopped ball ends just past it, so the ball is said to be farther off than the probes.
+		enemy._begin_windup(Vector3.FORWARD * 8.0)
 	else:
 		# Since MG-11 the charge aims where a still ball is, not along the heading it is handed, so the ball
 		# waits ahead on the line the probes below use.
@@ -324,7 +325,10 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 	_t.check("%s: in the first ticks of its run the mark and way out stay and no dense band" % kind, early_ok)
 	_t.check("%s: once the run is over the mark is gone" % kind, cleared)
 	_t.check("%s: up on every sampled tick short of the reach (%d sampled)" % [kind, up_samples], up_samples >= 1 and up_ok)
-	_t.check("%s: down on every sampled tick the reach covers the ball, the lane still there (%d sampled)" % [kind, down_samples], down_samples >= 1 and down_ok)
+	# A chaser's charge ends with its blow at a ball too slow to ram, and its mark with it: then no tick is left to sample.
+	var ended_by_blow: bool = kind == "chaser" and cleared and enemy._landed
+	_t.check("%s: down on every sampled tick the reach covers the ball, the lane still there (%d sampled)" % [kind, down_samples],
+		down_ok and (down_samples >= 1 or ended_by_blow), "ended by its blow: %s" % ended_by_blow)
 	_t.check("%s: on every run tick the descriptor's body_reach is the owner's hit reach %.2f (%d sampled)" % [kind, want_reach, reach_samples], reach_samples >= 1 and reach_ok)
 	_reach_pin(kind, enemy)
 	if is_instance_valid(enemy):

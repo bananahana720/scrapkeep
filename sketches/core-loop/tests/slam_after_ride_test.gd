@@ -9,6 +9,8 @@ extends SceneTree
 #   - A jump off the cable with the key held slams too.
 #   - A ride that ends on the ground makes no slam of it.
 #   - All of it goes for a launch too, which holds the ball on its own way.
+# And a ball that is put elsewhere is off its ride.
+# guards: src/world/world.gd setup, src/core/flow.gd _rescue_if_fallen
 # PLANT --plant-launch -> [90 Hz: pressed on a launch and held, it slams when the launch lets go]
 # PLANT --plant-dropped -> [90 Hz: pressed on the ride and held, it slams when the ride ends]
 # PLANT --plant-any-press -> [90 Hz: held since before the ride, it does not slam]
@@ -65,6 +67,7 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.ctx.calm = true
+	await _put_elsewhere()
 	for hz in RATES:
 		Engine.physics_ticks_per_second = hz
 		var free: Dictionary = await _ride(INF, INF)
@@ -92,6 +95,21 @@ func _run() -> void:
 		var early: Dictionary = await _launch(0.0)
 		t.check("%d Hz: held since before the launch, it does not slam" % hz, early.slam_s == INF and not early.on_ride, str(early.slam_s))
 	quit(t.verdict())
+
+
+# A Warden's rescue, a respawn and a fall put the ball elsewhere. What carried it until then has no hold on it there.
+func _put_elsewhere() -> void:
+	var at: Vector3 = game.ctx.terrain.spawn_point(1) + Vector3.UP * UP
+	player.reset_to(at, Vector3.ZERO)
+	game.world.ride = RideRail.arc("geyser", at, at + Vector3(60.0, 20.0, 60.0), 0.0, MPS, 2.0, game.ctx.tuning.f("gravity"))
+	for i in 3:
+		await physics_frame
+	var thrown: float = player.state.velocity.length()
+	player.reset_to(at, Vector3.ZERO)
+	await physics_frame
+	await physics_frame
+	t.check("a ball put elsewhere leaves the ride that had it", thrown > MPS and player.state.velocity.length() < 2.0,
+		"%.1f m/s on the ride, %.1f after" % [thrown, player.state.velocity.length()])
 
 
 # One ride of LONG_M. The key goes down after `press` seconds, 0 is before the ride, and up after `let_go`.
