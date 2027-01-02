@@ -9,7 +9,6 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Parts := preload("res://src/build/parts.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
-const RunState := preload("res://src/core/run_state.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
@@ -168,7 +167,7 @@ static func make_offer(device_kind: String, tier: int, pay: String, run, rng: Ra
 
 # The prize was drawn when the device was built. If the ball has since filled up on that part, or a hunt keeps it back,
 # another one with as many stars takes its place, of the same rarity where there is one. Ask before anything is paid.
-static func renew_prize(o: Dictionary, run: RunState) -> void:
+static func renew_prize(o: Dictionary, run: Variant) -> void:
 	if String(o.get("win_kind", "")) != "part" or String(o["win"]) == "":
 		return
 	var drawn := String(o["win"])
