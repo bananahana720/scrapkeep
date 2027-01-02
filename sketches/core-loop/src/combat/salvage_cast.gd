@@ -246,9 +246,9 @@ static func wear_coat(material: StandardMaterial3D) -> void:
 func worn(mesh: ArrayMesh) -> ArrayMesh:
 	var arrays := mesh.surface_get_arrays(0)
 	var places := PackedVector2Array()
-	places.resize(_points.size())
+	var _places_made := places.resize(_points.size())
 	var rights := PackedFloat32Array()
-	rights.resize(_points.size() * 4)
+	var _rights_made := rights.resize(_points.size() * 4)
 	for corner in range(0, _indices.size(), 3):
 		var a := _points[_indices[corner]]
 		var normal := (_points[_indices[corner + 2]] - a).cross(_points[_indices[corner + 1]] - a)
@@ -259,8 +259,8 @@ func worn(mesh: ArrayMesh) -> ArrayMesh:
 		for index in range(corner, corner + 3):
 			var at := _indices[index]
 			var point := _points[at]
-			var finish := int(_uvs[at].y * FINISHES.size())
-			places[at] = COAT_CLEAN if finish in UNWORN else Vector2(point.dot(right), point.dot(down)) / Palette.COAT_METRES
+			var row := int(_uvs[at].y * FINISHES.size())
+			places[at] = COAT_CLEAN if row in UNWORN else Vector2(point.dot(right), point.dot(down)) / Palette.COAT_METRES
 			rights[at * 4] = right.x
 			rights[at * 4 + 1] = right.y
 			rights[at * 4 + 2] = right.z

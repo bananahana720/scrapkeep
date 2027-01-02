@@ -146,7 +146,7 @@ func _run() -> void:
 
 
 func _worn_paint() -> void:
-	var root := Node3D.new()
+	var stand := Node3D.new()
 	var owned := Palette.solid(Color.WHITE)
 	var shared := Palette.solid(Palette.BRASS)
 	Palette.machine_grain(owned)
@@ -156,34 +156,34 @@ func _worn_paint() -> void:
 	_surface(body, "brass", true, shared)
 	var view := MeshInstance3D.new()
 	view.mesh = body
-	root.add_child(view)
-	t.eq("worn paint is still dressed with the baked shade", BakeLook.dress(root, [owned]), 2)
+	stand.add_child(view)
+	var _ok1 := t.eq("worn paint is still dressed with the baked shade", BakeLook.dress(stand, [owned]), 2)
 	for i in 2:
 		var mat := view.get_active_material(i) as StandardMaterial3D
-		t.check("and keeps its tint, relief and shine through it (surface %d)" % i, mat.detail_albedo == BakeLook.ramp()
+		var _ok2 := t.check("and keeps its tint, relief and shine through it (surface %d)" % i, mat.detail_albedo == BakeLook.ramp()
 			and mat.albedo_texture == Palette.COAT_TINT and mat.normal_enabled and mat.normal_texture == Palette.COAT_RELIEF
 			and mat.roughness_texture == Palette.COAT_RELIEF)
 		# A pattern laid in the world would slide over a machine that moves.
-		t.check("lying on the model, not in the world (surface %d)" % i, mat.uv1_triplanar and not mat.uv1_world_triplanar)
+		var _ok3 := t.check("lying on the model, not in the world (surface %d)" % i, mat.uv1_triplanar and not mat.uv1_world_triplanar)
 	var _laid_down := LaidPart.new([view], Vector2.ONE, 0.1)
-	t.check("a part in worn paint can still go thin before the lens", view.get_active_material(0) is ShaderMaterial)
-	root.free()
+	var _ok4 := t.check("a part in worn paint can still go thin before the lens", view.get_active_material(0) is ShaderMaterial)
+	stand.free()
 
 	var plain := EnemyModelKit.dress_plate(Palette.solid(Palette.RUST))
 	var lit := EnemyModelKit.dress_plate(Palette.solid(Palette.HAZARD, 0.6))
-	t.check("plain plate of a machine wears it too, in its own size", plain.albedo_texture == Palette.COAT_TINT
+	var _ok5 := t.check("plain plate of a machine wears it too, in its own size", plain.albedo_texture == Palette.COAT_TINT
 		and not plain.uv1_world_triplanar and plain.uv1_scale.is_equal_approx(Vector3.ONE / 1.4))
-	t.check("a warning mark never does", lit.albedo_texture != Palette.COAT_TINT and lit.normal_texture != Palette.COAT_RELIEF)
+	var _ok6 := t.check("a warning mark never does", lit.albedo_texture != Palette.COAT_TINT and lit.normal_texture != Palette.COAT_RELIEF)
 
 	# The paint only darkens, so a dark tile would dull every warning on a machine.
 	var tile := Palette.COAT_TINT.get_image()
 	if tile.is_compressed():
-		tile.decompress()
+		var _plain_now := tile.decompress()
 	var light := 0.0
 	for y in tile.get_height():
 		for x in tile.get_width():
 			light += tile.get_pixel(x, y).get_luminance()
-	t.check("the worn paint is light on average", light / (tile.get_width() * tile.get_height()) > 0.85)
+	var _ok7 := t.check("the worn paint is light on average", light / (tile.get_width() * tile.get_height()) > 0.85)
 
 	var yard := Node3D.new()
 	get_root().add_child(yard)
@@ -192,7 +192,7 @@ func _worn_paint() -> void:
 	brute.setup(null, null, yard, func() -> bool: return true, 1.0, {"kind": "plated_brute"})
 	var plates := brute.find_child("BrutePlates", true, false) as MeshInstance3D
 	var enamel := plates.material_override as StandardMaterial3D
-	t.check("the brute's armour wears it on its second layout", enamel.detail_enabled and enamel.detail_albedo == Palette.COAT_TINT
+	var _ok8 := t.check("the brute's armour wears it on its second layout", enamel.detail_enabled and enamel.detail_albedo == Palette.COAT_TINT
 		and enamel.detail_normal == Palette.COAT_RELIEF and enamel.detail_uv_layer == BaseMaterial3D.DETAIL_UV_2)
 	var mesh := plates.mesh as ArrayMesh
 	var arrays := mesh.surface_get_arrays(0)
@@ -215,7 +215,7 @@ func _worn_paint() -> void:
 			if int(finishes[at].y * Cast.FINISHES.size()) in [Cast.BONE, Cast.GLASS, Cast.RIM, Cast.LENS]:
 				unworn += 1
 				stained += int(not places[at].is_equal_approx(Cast.COAT_CLEAN))
-	t.check("what glows or is glass on it stays clean", laid and unworn > 0 and stained == 0, "%d of %d worn" % [stained, unworn])
-	t.check("its tangents lie flat in their faces", laid and skewed == 0, "%d skewed" % skewed)
-	t.check("and it keeps both its faces", mesh.get_blend_shape_count() == 2)
+	var _ok9 := t.check("what glows or is glass on it stays clean", laid and unworn > 0 and stained == 0, "%d of %d worn" % [stained, unworn])
+	var _ok10 := t.check("its tangents lie flat in their faces", laid and skewed == 0, "%d skewed" % skewed)
+	var _ok11 := t.check("and it keeps both its faces", mesh.get_blend_shape_count() == 2)
 	yard.free()
