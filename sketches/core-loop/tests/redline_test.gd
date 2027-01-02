@@ -5,7 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const RunState := preload("res://src/core/run_state.gd")
-const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 # A machine heavier than a fresh ball, so the ram rebounds.
 const HEAVY_KIND := "plated_brute"
 
@@ -126,7 +125,7 @@ func _earned_heat(hz: int) -> void:
 func _skim_hold(hz: int) -> void:
 	var r := Redline.new()
 	r.set_mode(Redline.ON)
-	r.skim(SpeedTier.CRUISE)
+	_near_miss(r)
 	_cruise(r, Redline.SKIM_HOLD_S - 0.1, hz)
 	var held := r.value
 	_cruise(r, 0.2, hz)
@@ -134,9 +133,9 @@ func _skim_hold(hz: int) -> void:
 		is_equal_approx(held, Redline.FILL_SKIM) and r.value < held and r.value > held - Redline.DRAIN_PER_S * 0.2,
 		"%.1f just inside the hold, %.1f just after it" % [held, r.value])
 	r.clear()
-	r.skim(SpeedTier.CRUISE)
+	_near_miss(r)
 	_cruise(r, Redline.SKIM_HOLD_S * 0.75, hz)
-	r.skim(SpeedTier.CRUISE)
+	_near_miss(r)
 	_cruise(r, Redline.SKIM_HOLD_S - 0.1, hz)
 	_check("a second skim starts the time again at %d Hz" % hz, is_equal_approx(r.value, 2.0 * Redline.FILL_SKIM),
 		"%.1f" % r.value)
@@ -145,22 +144,30 @@ func _skim_hold(hz: int) -> void:
 	var wet := r.value
 	r.tick(1.0 / hz, SpeedTier.CRUISE)
 	_check("and ends it at %d Hz" % hz, r.value < wet, "%.1f, was %.1f" % [r.value, wet])
-	r.add_heat(Redline.MAX - Redline.FILL_SKIM - r.value)
-	r.skim(SpeedTier.CRUISE)
+	_heat(r, Redline.MAX - Redline.FILL_SKIM - r.value)
+	_near_miss(r)
 	var full := r.redline()
 	_cruise(r, 1.0, hz)
 	_check("a full shell cools at once at %d Hz" % hz, full and is_equal_approx(r.value, Redline.MAX - Redline.DRAIN_PER_S),
 		"%.1f a second after the near miss that filled it" % r.value)
-	r.skim(SpeedTier.CRUISE)
+	_near_miss(r)
 	var _blast := r.spend("slam", Vector3.ZERO, 20.0)
-	r.add_heat(Redline.FILL_SKIM)
+	_heat(r, Redline.FILL_SKIM)
 	r.tick(1.0 / hz, SpeedTier.CRUISE)
 	_check("a blast ends the hold at %d Hz" % hz, _blast > 0.0 and r.value < Redline.FILL_SKIM, "%.1f" % r.value)
-	r.skim(SpeedTier.CRUISE)
+	_near_miss(r)
 	r.clear()
-	r.add_heat(Redline.FILL_SKIM)
+	_heat(r, Redline.FILL_SKIM)
 	r.tick(1.0 / hz, SpeedTier.CRUISE)
 	_check("clearing ends the hold at %d Hz" % hz, r.value < Redline.FILL_SKIM, "%.1f" % r.value)
+
+
+func _near_miss(r: Redline) -> void:
+	var _filled := r.skim(SpeedTier.CRUISE)
+
+
+func _heat(r: Redline, amount: float) -> void:
+	var _filled := r.add_heat(amount)
 
 
 func _cruise(r: Redline, seconds: float, hz: int) -> void:

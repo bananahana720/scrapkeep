@@ -101,7 +101,7 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 	t.eq("every sitting launch loop was checked exactly once", checked, expected)
 	var heat: Dictionary = last.get("redline", {})
 	print("redline: ", heat)
-	t.check("the robot spent a full shell, so a cook-off alone does not pass", int(heat.get("detonations", 0)) > 0, str(heat))
+	_holds(t, "the robot spent a full shell, so a cook-off alone does not pass", int(heat.get("detonations", 0)) > 0, str(heat))
 	t.eq("every loop that has a hand fired", fired_count, LOOPS.size() - OPEN.size())
 	_check_profile(t, full)
 	print("RECEIPT %s" % JSON.stringify({"seconds": snappedf(full["seconds"], 1.0), "loops": _counts(last), "fired": fired}))
@@ -116,9 +116,14 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 			if loop != off and loop not in RIDDEN:
 				t.eq("the %s control preserves %s" % [off, loop], cfired.get(loop), fired.get(loop))
 		if off != "heat":
-			var fed: Dictionary = ran["last"].get("redline", {})
-			t.check("the %s control keeps the heat on and fed by near misses" % off, fed.get("mode", "") == "on" and int(fed.get("skims", 0)) > 0, str(fed))
+			var closing: Dictionary = ran["last"]
+			var fed: Dictionary = closing.get("redline", {})
+			_holds(t, "the %s control keeps the heat on and fed by near misses" % off, fed.get("mode", "") == "on" and int(fed.get("skims", 0)) > 0, str(fed))
 		print("CONTROL %s" % JSON.stringify({"off": off, "seconds": snappedf(ran["seconds"], 1.0), "fired": cfired}))
+
+
+func _holds(t: T, what: String, ok: bool, detail: String) -> void:
+	var _ok := t.check(what, ok, detail)
 
 
 func _counts(line: Dictionary) -> Dictionary:
