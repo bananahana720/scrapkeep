@@ -1,5 +1,6 @@
 extends Node
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
@@ -270,7 +271,7 @@ func prepare_arena_frame() -> void:
 		var source := _surfaces.pop_back() as GeometryInstance3D
 		if source is MeshInstance3D and source.mesh != null:
 			var sample := MeshInstance3D.new()
-			sample.layers = 0
+			PictureLayers.put(sample, 0)
 			sample.mesh = source.mesh
 			sample.material_override = source.material_override
 			sample.material_overlay = source.material_overlay
@@ -279,7 +280,7 @@ func prepare_arena_frame() -> void:
 			_samples.add_child(sample)
 		elif source is MultiMeshInstance3D and source.multimesh != null:
 			var batch := MultiMeshInstance3D.new()
-			batch.layers = 0
+			PictureLayers.put(batch, 0)
 			batch.multimesh = source.multimesh
 			batch.material_override = source.material_override
 			_samples.add_child(batch)

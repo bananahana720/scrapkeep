@@ -3,7 +3,6 @@ extends RefCounted
 const EventGround := preload("res://src/world/events/event_ground.gd")
 
 const Palette := preload("res://src/core/palette.gd")
-const StageReaper := preload("res://src/core/stage_reaper.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
 const Spillway := preload("res://src/world/map_spillway.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
@@ -70,7 +69,7 @@ class StageRoot extends Node3D:
 			return
 		parked = value
 		if parked:
-			StageReaper.let_go_of_lamps(self, hide)
+			hide()
 		else:
 			show()
 		position = Vector3.DOWN * PARK_DEPTH if parked else Vector3.ZERO
@@ -594,7 +593,7 @@ class Reaper extends Node:
 			if root.is_inside_tree():
 				root.watch_additions(false)
 		if root.visible:
-			StageReaper.let_go_of_lamps(root, root.hide)
+			root.hide()
 		root.process_mode = Node.PROCESS_MODE_DISABLED
 		var reaper := Reaper.new()
 		reaper.name = "Reaper"

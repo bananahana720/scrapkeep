@@ -41,6 +41,7 @@ import { COLOUR_KEEPS_RULES, lintColourKeeps } from "./colour-keeps.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
 import { lintBallHarm } from "./ball-harm.mjs";
+import { lintPictureLayers } from "./picture-layers.mjs";
 import { lintPlaceBus } from "./place-bus.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
 import { lintGrain, lintLensOrder } from "./near-lens-paint.mjs";
@@ -3710,9 +3711,11 @@ function lintTests(sketch, { skipModelCheck = false, trackedFiles = null } = {})
       [...testFiles, ...toolFiles].map((file) => [file.path.slice(relative.length + 1), file.text]),
     );
     const scripts = [...texts.keys()].filter((rel) => rel.endsWith(".gd"));
-    for (const { rule, rel, line, message, unconditional } of lintNames(scripts, (name) =>
-      texts.get(name),
-    ))
+    const read = (name) => texts.get(name);
+    for (const { rule, rel, line, message, unconditional } of [
+      ...lintNames(scripts, read),
+      ...lintPictureLayers(scripts, read, maskGdStringsAndComments),
+    ])
       findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
     findings.push(...lintOldMaps(testFiles, toolFiles, relative, scriptFiles));
   }
@@ -3985,6 +3988,7 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
     ...lintColourKeeps(godotFiles, read),
     ...lintOldLook(godotFiles, read),
     ...lintPlaceBus(godotFiles, read),
+    ...lintPictureLayers(godotFiles, read, maskGdStringsAndComments),
     ...lintBallHarm(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
     ...lintLayeredTextures({

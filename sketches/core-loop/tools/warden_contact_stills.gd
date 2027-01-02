@@ -8,6 +8,7 @@ extends "res://tools/capture_rig.gd"
 # ball's skin is from his solid body. Red: `--stage=` not 3 or 4, or a throw that met nothing from any side.
 # A drawn run, one stage each:
 #   godot --path sketches/core-loop --script res://tools/warden_contact_stills.gd -- --out=<absolute dir> --stage=3
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -203,7 +204,7 @@ func _show_whole() -> void:
 	fight.near_lens.clear()
 	for part: GeometryInstance3D in warden.find_children("*", "GeometryInstance3D", true, false):
 		if part.has_meta("clear_layers"):
-			part.layers = part.get_meta("clear_layers")
+			PictureLayers.put(part, part.get_meta("clear_layers"))
 			part.remove_meta("clear_layers")
 
 

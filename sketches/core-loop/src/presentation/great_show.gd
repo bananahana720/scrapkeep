@@ -2,6 +2,7 @@ extends Node3D
 # The view and sound of the great ball: skin, glow, knocks, dust, steam, shards, a second small ball and one light from above.
 # All places are the world's. None of its lights follow the run's lamps.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
@@ -302,11 +303,11 @@ func _part_band(whole: MeshInstance3D) -> void:
 		var chip: Mesh = piece[0]
 		var part := _seen(chip)
 		part.position = piece[1]
-		part.layers = whole.layers
+		PictureLayers.put(part, whole.layers)
 		for how: StringName in [&"heat", &"loose"]:
 			part.set_instance_shader_parameter(how, whole.get_instance_shader_parameter(how))
 		whole.add_child(part)
-	whole.layers = 0
+	PictureLayers.put(whole, 0)
 
 
 # Every band whole again, for a fight that is tried again.
@@ -314,7 +315,7 @@ static func mend(skin: Node3D) -> void:
 	for band in GreatStone.BANDS:
 		var whole: MeshInstance3D = skin.get_node(band)
 		for part: MeshInstance3D in whole.get_children():
-			whole.layers = maxi(whole.layers, part.layers)
+			PictureLayers.put(whole, maxi(whole.layers, part.layers))
 			part.free()
 
 

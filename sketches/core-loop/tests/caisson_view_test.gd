@@ -6,6 +6,7 @@ extends SceneTree
 # changed since stays as it is.
 # PLANT --plant=forgets -> [set aside: his parts are on their layers again], [the last blow: it falls while he is hidden]
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -68,14 +69,14 @@ func _run() -> void:
 
 	await _hide("set aside")
 	rig.set_process(not T.plant_active("--plant=forgets"))
-	changed.layers = OTHER
+	PictureLayers.put(changed, OTHER)
 	unseen.visible = false
 	_game.ctx.spawner.set_aside(_warden)
 	await _wait()
 	_back("set aside", [changed])
 	_t.eq("set aside: what somebody else has changed since stays so", changed.layers, OTHER)
 	_t.check("set aside: what somebody else has hidden since stays hidden", not unseen.visible)
-	changed.layers = _own[changed]
+	PictureLayers.put(changed, _own[changed])
 	unseen.visible = true
 	_game.ctx.spawner.bring_back(_warden)
 
@@ -88,7 +89,7 @@ func _run() -> void:
 	_game.ctx.spawner.bring_back(_warden)
 
 	# One part is off its layers for a reason of its own all along, and one is hidden after the fight has hidden it.
-	changed.layers = 0
+	PictureLayers.put(changed, 0)
 	await _hide("the last blow")
 	unseen.visible = false
 	_warden.hp = 0.0

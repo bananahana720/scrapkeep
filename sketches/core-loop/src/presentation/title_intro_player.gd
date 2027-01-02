@@ -2,6 +2,7 @@ extends Node
 
 signal finished(id: String, skipped: bool)
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const TitlePortrait := preload("res://src/presentation/title_portrait.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -413,7 +414,7 @@ func _seat_brindle(on: Node3D, place: Dictionary) -> void:
 	brindle.empty_handed()
 	brindle.play(place.move)
 	for view: VisualInstance3D in brindle.find_children("*", "VisualInstance3D", true, false):
-		view.layers |= FACE_LAYER
+		PictureLayers.put(view, view.layers | FACE_LAYER)
 	_face_light.visible = true
 
 

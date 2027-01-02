@@ -1,5 +1,6 @@
 extends SceneTree
 # (PLAYER-FX.md, the capture note; Godot prints that volumetric fog needs Forward+). The numbers
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Game := preload("res://src/game.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -190,7 +191,7 @@ func _plate(colour: Color, alpha: float, unshaded: bool, at: Vector2, layer: int
 	plate.mesh = mesh
 	plate.material_override = mat
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	plate.layers = GRID_LAYER
+	PictureLayers.put(plate, GRID_LAYER)
 	plate.position = Vector3(at.x + 0.5, 0.01 * layer, at.y + 0.5)
 	grid.add_child(plate)
 	return Vector2i(int((at.x + 0.5) * CELL), int((at.y + 0.5) * CELL))
@@ -211,14 +212,14 @@ func _probe(id: String) -> void:
 		n.visible = false
 	var lights: Array = root.find_children("*", "Light3D", true, false)
 	for light in lights:
-		light.layers |= GRID_LAYER
+		PictureLayers.put(light, light.layers | GRID_LAYER)
 	for i in 8:
 		await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
 	image.save_png(out.path_join(id + ".png"))
 	for light in lights:
 		if is_instance_valid(light):
-			light.layers &= ~GRID_LAYER
+			PictureLayers.put(light, light.layers & ~GRID_LAYER)
 	for n in shown:
 		n.visible = true
 	cam.current = false
