@@ -314,7 +314,7 @@ func _detail(distance: float) -> void:
 	for piece in meshes:
 		piece.mesh = meshes[piece]
 		for i in _veils.get(piece, []).size():
-			# Far parts never turn to glass, so they all share one paint.
+			# Far parts never turn to glass, so they all share one paint. The arrows at the foot have UVs too, but wear no sheet.
 			var distant: BaseMaterial3D = _plates if i == 0 and piece in _plated_parts else null
 			piece.set_surface_override_material(i, distant if far else _veils[piece][i])
 
