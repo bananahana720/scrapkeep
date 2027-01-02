@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/world.gd director_held
 
 # Which enemies hold the director's cap (director.gd HOLD_M, NEVER_HOLDS, FAR_CEILING; world.gd director_held):
 # 1. Rule: an enemy within HOLD_M of the ball holds a slot, one past it does not, the Warden never does, and once
@@ -8,10 +9,29 @@ extends SceneTree
 #    plus the Warden left 2 of the 6 slots, so every 3-pack was refused for 37 s. Replayed on the dam's staged
 #    director with the ball rolled 200 m on: counted the new way, a pack places inside a minute. Planted: counted the
 #    old way (every enemy), none does until the threat tier raises the cap at 45 s.
+# 3. Elites: asked to, director_held sends an elite pack past LEAVE_M away too, and counts it no more. One inside it and
+#    a yard crew past it stay. The real World, with stand-ins for the game, the ball and the park's errands.
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const World := preload("res://src/world/world.gd")
+
+
+class Ball:
+	func shown_position() -> Vector3:
+		return Vector3.ZERO
+
+
+class Ctx:
+	var player := Ball.new()
+	# The world looks for it as it leaves the tree.
+	var events: Object = null
+
+
+class Errands:
+	func keeps(_enemy: Node) -> bool:
+		return false
 
 var t := T.new("director_hold_test")
 
@@ -19,7 +39,39 @@ var t := T.new("director_hold_test")
 func _initialize() -> void:
 	_rule()
 	_dam_opening()
+	_run.call_deferred()
+
+
+# The groups of the tree answer only once it runs.
+func _run() -> void:
+	_elites_left_behind()
 	quit(t.verdict())
+
+
+func _elites_left_behind() -> void:
+	var world := World.new()
+	root.add_child(world)
+	world.set_process(false)
+	world.set_physics_process(false)
+	world.ctx = Ctx.new()
+	world.director = Director.new(3)
+	world.activities = Errands.new()
+	var machine := func(away_m: float, mark: String) -> Node3D:
+		var enemy := Node3D.new()
+		enemy.position = Vector3(away_m, 0.0, 0.0)
+		enemy.set_meta("pack_seq", 1)
+		enemy.set_meta(mark, true)
+		enemy.add_to_group("enemy")
+		root.add_child(enemy)
+		return enemy
+	var far: Node3D = machine.call(Director.LEAVE_M + 1.0, "elite_pack")
+	var near: Node3D = machine.call(Director.LEAVE_M - 1.0, "elite_pack")
+	var crew: Node3D = machine.call(Director.LEAVE_M + 1.0, "yard_crew")
+	var _held := world.director_held(true)
+	var _far := t.check("an elite past LEAVE_M leaves", far.is_queued_for_deletion())
+	var _counted := t.eq("and is counted no more", world.director.alive_in_all, 2)
+	var _near := t.check("an elite inside LEAVE_M stays", not near.is_queued_for_deletion())
+	var _crew := t.check("a yard crew past LEAVE_M stays", not crew.is_queued_for_deletion())
 
 
 func _rule() -> void:
@@ -44,6 +96,8 @@ static func _first_place(counted: Callable, limit: float) -> float:
 	d.author(row, ParkDefs)
 	d.use_row(row)
 	d.breathers = []
+	# This is about the clock: a horde would come at about 12 s whatever the count says.
+	d.rhythm = null
 	# The drop-in pack and the Warden: the pack stands at the drop-in, the ball has rolled 200 m on.
 	var spawn := Vector2(128.0, -450.0)
 	# The horde has room of its own, so it comes whatever is counted: this measures the packs of the clock.

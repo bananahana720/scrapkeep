@@ -196,6 +196,15 @@ func _height(x: float, z: float) -> float:
 	return _ctx.terrain.call(&"height", x, z)
 
 
+## The mouths that are lit now, seen from above.
+func lit_places() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for shot in _shots:
+		if rules.lit(shot.id):
+			out.append(Vector2(shot.at.x, shot.at.z))
+	return out
+
+
 func shots() -> Array[Shot]:
 	return _shots
 
@@ -205,6 +214,9 @@ func _physics_process(delta: float) -> void:
 		_last_ball = Vector3.INF
 		return
 	var crowd: Director = _world().get(&"director")
+	# The park gets its director after its table, so it is told here which mouths are lit.
+	if not crowd.lit_shots.is_valid():
+		crowd.lit_shots = lit_places
 	if crowd.rhythm != null:
 		crowd.rhythm.shots_call()
 	var ball: Vector3 = _ctx.player.shown_position()

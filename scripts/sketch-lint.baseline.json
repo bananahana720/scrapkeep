@@ -1764,7 +1764,7 @@
     "sketches/core-loop/src/world/stage_locks.gd": 17,
     "sketches/core-loop/src/world/stake_devices.gd": 20,
     "sketches/core-loop/src/world/stay_mast.gd": 2,
-    "sketches/core-loop/src/world/stay_place.gd": 4,
+    "sketches/core-loop/src/world/stay_place.gd": 3,
     "sketches/core-loop/src/world/stone_line.gd": 3,
     "sketches/core-loop/src/world/stoplogs.gd": 4,
     "sketches/core-loop/src/world/surge_course.gd": 3,
