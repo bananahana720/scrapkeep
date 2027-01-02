@@ -253,6 +253,7 @@ func _in_park() -> void:
 	clock.modifiers.erase(RunClock.SCRAPLESS)
 
 	# The stage ends while the cog of a lost pot is still in the air.
+	_ok = rules.shoot(shot.id) and rules.shoot(other.id)
 	rules.wreck(20.0)
 	await _wait(30)
 	run.damage(5.0, "test")
