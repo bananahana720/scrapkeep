@@ -99,6 +99,8 @@ const SPLICE_RUN := 6.0
 const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [Vector3(-1.7, -0.3, 0.6), 0.65],
 	[Vector3(0.4, 1.9, -0.9), 0.45], [Vector3(-0.8, 1.2, 1.5), 0.35], [Vector3(0.9, -1.0, 1.6), 0.5],
 	[Vector3(0.2, -0.4, -2.0), 0.6], [Vector3(-1.4, 2.3, -0.5), 0.25], [Vector3(1.5, -1.6, -1.1), 0.3]]
+# How wide it is for the lens. Its stones turn another way each time, and measured it would be 4.7 to 5.3 m.
+const LOAD_M := 5.0
 const HEAP := [[Vector3(0.0, 1.7, 0.0), 0.9], [Vector3(0.8, 1.7, 0.5), 0.6], [Vector3(-0.7, 1.75, 0.6), 0.6],
 	[Vector3(0.1, 1.7, -0.9), 0.65], [Vector3(-0.8, 1.7, -0.4), 0.5], [Vector3(0.2, 2.4, 0.1), 0.45]]
 const PLANKS := 15
@@ -270,7 +272,7 @@ func _ready_loose() -> void:
 	var shards := _shards
 	for hung: bool in [true, false]:
 		var pile := _heap(hung)
-		HungLoad.prepare(pile, self)
+		HungLoad.prepare(pile, self, 0.0 if hung else LOAD_M)
 		pile.free()
 	_shards = shards
 
@@ -903,7 +905,7 @@ func make_rock(radius: float) -> Node3D:
 # One that hangs is heaped in a sinker's bucket with cream plates on it, under its rope.
 func make_load(hung := false) -> Node3D:
 	var pile := _heap(hung)
-	HungLoad.dress(pile)
+	HungLoad.dress(pile, 0.0 if hung else LOAD_M)
 	return pile
 
 
