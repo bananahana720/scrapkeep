@@ -5,6 +5,7 @@ extends SceneTree
 #   PLAN=empty  no machines: how well does it aim? (default)
 #   PLAN=fight  machines only, no shot is meant
 #   PLAN=gates  three shots, the third by the piece it holds, then the machines of the mode
+# BANK=<worth>: with so much in the pot it leaves what it does and goes through the nearest made shot. 0 never does.
 # More settings by environment: SEED, STAGE, ERR (degrees it aims wrong: 15 passes a mouth at its rim, 25 misses it), SECONDS, START_X and START_Z, TRACE=1.
 # Start: godot --headless --fixed-fps 60 --script res://tools/table_robot.gd -- --table=park, with a save folder of its own.
 # Its hull is filled up in every tick, so that all plans run as long; `hurt` is what the hits would have cost.
@@ -89,6 +90,13 @@ var paid := 0.0
 var threw := 0.0
 var waited := 0.0
 var hurt := 0.0
+# Blows that hurt, all and while a chain ran, and what was in the pot then.
+var blows := 0
+var blows_in_chain := 0
+var at_stake: Array[float] = []
+# What was in the pot one tick ago: the table hears of a blow before the robot does.
+var pot_was := 0.0
+var least_bank := 0.0
 var held := ""
 var pieces: Array[String] = []
 var chosen := 0
@@ -104,6 +112,7 @@ static func setting(key: String, otherwise: String) -> String:
 func _initialize() -> void:
 	plan = setting("PLAN", "empty")
 	rng.seed = int(setting("SEED", "1"))
+	least_bank = float(setting("BANK", "0"))
 	seed(rng.seed)
 	SimClock.ticks = true
 	Engine.physics_ticks_per_second = 60
@@ -147,7 +156,8 @@ func _enter() -> void:
 	var _c := bus.table_shot.connect(_on_shot)
 	_c = bus.table_chain_ended.connect(func(mult: int, pay: float) -> void:
 		chains.append(mult)
-		waited = 0.0
+		waited = table.rules.waits
+		target = null
 		paid += pay)
 	_c = bus.table_phase.connect(_on_phase)
 	_c = bus.enemy_killed.connect(func(_kind: String, _at: Vector3, value: int) -> void:
@@ -155,6 +165,13 @@ func _enter() -> void:
 		waited = table.rules.waits
 		worth += value)
 	_c = bus.player_hit.connect(func(amount: float, _source: String) -> void: hurt += amount)
+	_c = bus.player_blow.connect(func(blow: Dictionary) -> void:
+		var lost: float = blow.lost
+		if lost > 0.0:
+			blows += 1
+			if table.rules.mult > 0:
+				blows_in_chain += 1
+				at_stake.append(snappedf(pot_was, 0.1)))
 	ready = true
 
 
@@ -274,6 +291,10 @@ func _stand_for(shot: ParkTable.Shot, here: Vector3) -> Array:
 	return [least, best]
 
 
+func _banks() -> bool:
+	return least_bank > 0.0 and table.rules.pot >= least_bank
+
+
 func _pick(here: Vector3) -> void:
 	running = false
 	tried_s = 0.0
@@ -281,7 +302,7 @@ func _pick(here: Vector3) -> void:
 	var least := INF
 	for shot in table.shots():
 		var until: float = left_until.get(shot.id, 0.0)
-		if not table.rules.lit(shot.id) or until > clock:
+		if table.rules.lit(shot.id) == _banks() or until > clock:
 			continue
 		var found := _stand_for(shot, here)
 		var cost: float = found[0]
@@ -331,13 +352,16 @@ func _physics_process(delta: float) -> bool:
 	if not ready:
 		return false
 	clock += delta
+	pot_was = table.rules.pot
 	ctx.calm = plan == "empty"
 	ctx.run.hp = ctx.run.max_hp
 	var here := ball.ball_position()
 	var v := ball.planar_velocity()
 	rolled_m += v.length() * delta
 	var foe := _foe(here) if plan != "empty" else null
-	if plan == "fight" or (plan == "gates" and table.rules.phase != TableRules.NONE and foe != null):
+	if _banks() and target != null and table.rules.lit(target.id):
+		target = null
+	if not _banks() and (plan == "fight" or (plan == "gates" and table.rules.phase != TableRules.NONE and foe != null)):
 		target = null
 		# A chase that was broken off starts anew.
 		hunted = hunted if hunts else 0
@@ -480,4 +504,4 @@ func _report() -> void:
 	print("ROBOT plan %s err %s seed %d: %.0f s, %.1f m/s, first try %d of %d, shots %d, chains %s (%d long), phases %s, misses %s" % [
 		plan, setting("ERR", "0"), rng.seed, clock, rolled_m / clock, first_try.values().count(true), table.shots().size(), shots, chains, long, phases, misses])
 	var world: Node = g.world
-	print("ROBOT dice %s, beaten %d, left %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen" % [world.get(&"_stage_seed"), beaten, foes_left, worth, paid, table.rules.pot, threw, hurt, pieces, chosen])
+	print("ROBOT dice %s, beaten %d, left %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen, blows %d, %d in a chain with this in the pot: %s" % [world.get(&"_stage_seed"), beaten, foes_left, worth, paid, table.rules.pot, threw, hurt, pieces, chosen, blows, blows_in_chain, at_stake])

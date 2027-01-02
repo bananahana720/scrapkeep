@@ -83,7 +83,7 @@ func _flights() -> Vector3:
 	g.events.near_miss.emit("test", Vector3.ZERO)
 	_ok = t.eq("a near miss at speed adds to it", told.back(), ["miss", 2])
 	_ok = t.check("the chain can be read from 0 to 1", is_equal_approx(_table().line_share(), 0.4))
-	g.events.player_hit.emit(1.0, "test")
+	g.ctx.run.damage(1.0, "test")
 	_ok = t.eq("a hit takes the moves", told.back(), ["", 0])
 	told.clear()
 	var _jump := await _fly(13.0)
