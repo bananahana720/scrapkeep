@@ -3,6 +3,7 @@ extends Node3D
 # The three workers and their pipe, drawn: what they do is in pipe_crew.gd. The plates are far bigger than anybody would
 # make them, so that a ball at full speed can read them, and each carries its number a second time in dots.
 
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const PaintedNumber := preload("res://src/presentation/painted_number.gd")
 const PipeCrew := preload("res://src/presentation/pipe_crew.gd")
 const PipeWedges := preload("res://src/presentation/pipe_wedges.gd")
@@ -16,7 +17,7 @@ const NUMBER_UP_M := 0.32
 const SIZE := 1.45
 const SEAT_APART_M := 1.75
 # How much of them is below the top of the pipe when they sit astride it.
-const ASTRIDE := 0.26
+const ASTRIDE := 0.34
 const STRICT := 2
 const PEOPLE := 3
 # The plates turn after the ball, but only so far that the pipe does not get in front of them.
@@ -88,8 +89,8 @@ func setup(bodies: Array, row: Dictionary, seed_number: int, floor_at: Callable)
 		hand.feet = -span.x * SIZE
 		hand.tall = (span.y - span.x) * SIZE
 		_pipe.add_child(hand.body)
-		if hand.animator != null and hand.animator.has_animation("idle_loop"):
-			hand.animator.play("idle_loop")
+		if hand.animator != null and hand.animator.has_animation(AmbientKinds.LOOPS.idle):
+			hand.animator.play(AmbientKinds.LOOPS.idle)
 			hand.animator.seek(i * 0.7)
 		hand.plate = _plate(IRON, RIM)
 		hand.paint = PaintedNumber.view("1", CREAM)
@@ -204,7 +205,8 @@ func _pose(hand: Hand, i: int, to_ball: Vector3, to_guest: Vector3) -> void:
 		else:
 			yaw += sin(_clock * 1.3 + i * 2.0) * 0.15
 		turned = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -up)
-	hand.body.transform = Transform3D(turned.scaled_local(Vector3.ONE * SIZE), at + turned * Vector3.UP * hand.feet)
+	# Their faces look down their own -Z.
+	hand.body.transform = Transform3D((turned * Basis(Vector3.UP, PI)).scaled_local(Vector3.ONE * SIZE), at + turned * Vector3.UP * hand.feet)
 
 
 # The plate, and the arms that hold it or do something else.

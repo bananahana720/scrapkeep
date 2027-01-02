@@ -20,8 +20,6 @@ const CLEAN_PUSH_MPS := 6.0
 const PUSH_TOP_MPS := 40.0
 
 var open := false
-var passes := 0
-var clean_passes := 0
 
 var _floor_body: StaticBody3D
 var _deck_y := 3.0
@@ -106,19 +104,11 @@ func crosses(ball_local: Vector3, core_local: Vector3, toy: Transform3D) -> bool
 	return Geometry3D.get_closest_point_to_segment(core_local, from, ball_local).distance_to(core_local) <= TOUCH_M
 
 
-# How the pass counts: {"plates", "clean", "speed", "off"}. `off` is how far beside the core the ball's line runs.
-static func judge(ball_local: Vector3, vel_local: Vector3, core_local: Vector3) -> Dictionary:
+# Fast, and with the ball's line close to the core: such a pass takes two plates instead of one.
+static func clean_pass(ball_local: Vector3, vel_local: Vector3, core_local: Vector3) -> bool:
 	var flat := Vector2(vel_local.x, vel_local.z)
 	var to := Vector2(core_local.x - ball_local.x, core_local.z - ball_local.z)
-	var off := absf(flat.normalized().cross(to)) if flat.length() > 0.5 else INF
-	var clean := flat.length() >= CLEAN_MPS and off <= CLEAN_OFF_M
-	return {"plates": 2 if clean else 1, "clean": clean, "speed": flat.length(), "off": off}
-
-
-func count(clean: bool) -> void:
-	passes += 1
-	if clean:
-		clean_passes += 1
+	return flat.length() >= CLEAN_MPS and absf(flat.normalized().cross(to)) <= CLEAN_OFF_M
 
 
 # What a clean pass adds: along the ball's own way only, and nothing above the top.

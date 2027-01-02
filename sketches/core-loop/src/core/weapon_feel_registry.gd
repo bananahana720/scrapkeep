@@ -4,7 +4,6 @@ const WeaponFeelProfile := preload("res://src/core/weapon_feel_profile.gd")
 
 const MODE_OLD := "old"
 const MODE_NEW := "new"
-# The ordinary game keeps its guns until the player picks the new ones at the test bench.
 const DEFAULT_MODE := MODE_OLD
 
 const PROFILE_PATHS := {

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Machine := preload("res://src/presentation/arena_waking_machine.gd")
@@ -174,7 +175,7 @@ func _sorter(hz: int) -> void:
 		still = still and (not frozen or f.hump == before)
 		if cue != "":
 			counts[cue] = int(counts.get(cue, 0)) + 1
-	_t.eq("an untouched floor is bitten once and then in twos", counts.get("bite", 0), 5)
+	_t.eq("an untouched floor is bitten once and then in twos", counts.get("bite", 0), 6)
 	_t.eq("one guide in an idle stretch at %d" % hz, counts.get("guide", 0), 1)
 	_t.check("time alone leaves every sieve intact", f.opening < 0 and f.shattered == 0)
 	_t.check("bite freezes the hump", still and counts.has("bite"))
@@ -314,10 +315,12 @@ func _marks(hz: int) -> void:
 	f = Floors.new()
 	f.strike(f.target(0), true, 0)
 	var bites := []
+	var longer := []
 	for tick in 20 * hz:
 		if f.tick(dt, ball) == "bite":
 			bites.append(tick * dt)
-	_t.near("a cracked floor rests four seconds between its sets", bites[3] - bites[2], Floors.BITE_CRACKED, 0.03)
+			longer.append(BigBlow.longer(f.big))
+	_t.near("a cracked floor rests its own time between two sets", bites[3] - bites[2], Floors.BITE_CRACKED + longer[3], 0.03)
 	f.descend(1)
 	var calls := 0
 	for tick in 21 * hz:
@@ -371,7 +374,7 @@ func _far_drum(hz: int) -> void:
 		if tick > 2 * hz:
 			least = minf(least, f.hump.distance_to(ball) - Floors.DRUM_SIZE)
 		if cue == "rattle":
-			var aim := (ball + travel * Floors.TEETH_WARN).limit_length(28.0)
+			var aim := (ball + travel * (Floors.TEETH_WARN + BigBlow.longer(f.big))).limit_length(28.0)
 			var off := absf((aim - f.lane_from).cross(f.lane_dir).y)
 			crossed = crossed and off < 0.1 and (aim - f.lane_from).dot(f.lane_dir) < f.lane_length
 			crossed = crossed and (f.lane_from + f.lane_dir * f.lane_length).length() < 31.0

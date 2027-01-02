@@ -31,6 +31,22 @@ test("L82 finds a change of a view's layers in every way it can be written", () 
     'view.call("set_layer_mask", 0)',
     "RenderingServer.instance_set_layer_mask(view.get_instance(), 0)",
     "RenderingServer.instance_set_layer_mask(drawn, 0)",
+    'tween.tween_property(view, "layers", 0, 0.2)',
+    'create_tween().tween_property(row[0].at(1, 2), ^"layers", 0, 0.2)',
+    'view.propagate_call("set_layer_mask", [0])',
+    'view.propagate_call("set_layer_mask_value", [3, true])',
+    'view.propagate_call("set", ["layers", 0])',
+    'get_tree().call_group("crew", "set_layer_mask", 0)',
+    'get_tree().set_group("crew", "layers", 0)',
+    'get_tree().set_group_flags(0, "crew", "layers", 0)',
+    'get_tree().call_group("crew", "set", "layers", 0)',
+    'Callable(view, "set_layer_mask").call(0)',
+    'view.set.call_deferred("layers", 0)',
+    "view.layers \\\n\t\t= 0",
+    "view.layers = \\\n\t\t0",
+    'view.set(\n\t\t"layers",\n\t\t0\n\t)',
+    'tween.tween_property(\n\t\tview, # the crate\n\t\t"layers", 0, 0.2)',
+    "RenderingServer.instance_set_layer_mask(\n\t\tdrawn, 0)",
   ])
     assert.deepEqual(found(`extends MeshInstance3D\nfunc f():\n\t${line}\n`), [3], line);
 });
@@ -49,10 +65,51 @@ test("L82 passes what reads layers, goes through PictureLayers or only speaks of
     "# view.layers = 0",
     'print("view.layers = 0")',
     "print('say set(\"layers\", 0)')",
+    'tween.tween_property(label, "text", "layers", 0.2)',
+    'view.propagate_call("set_process", [false])',
+    'var told := {"layers": 1, "mask": 2}',
   ])
     assert.deepEqual(found(`func f():\n\t${line}\n`), [], line);
   assert.deepEqual(found("func put(view):\n\tview.layers = 0\n", KEEPER), []);
-  assert.deepEqual(found("func f():\n\tview.layers = 0\n", "tests/a_test.gd"), []);
+  for (const rel of ["tests/a_test.gd", "tools/qa/a.gd"])
+    assert.deepEqual(found("func f():\n\tview.layers = 0\n", rel), [2], rel);
+});
+
+test("L82 tells a view's [\"layers\"] from a dictionary's by what the script says it is", () => {
+  const set = (head) => `func f(${head}\n\tit["layers"] = 0\n`;
+  for (const head of [
+    "it: MeshInstance3D):",
+    "):\n\tvar it: Node3D = pick()",
+    "):\n\tvar it := MeshInstance3D.new()",
+    "):\n\tvar it = row[0] as GeometryInstance3D",
+    '):\n\tvar it = find_child("Body", true, false)',
+    "):\n\tvar it = $Body",
+    "):\n\tfor it: VisualInstance3D in all: pass",
+    '):\n\tfor it in art.find_children("*", "MeshInstance3D", true, false):\n\t\tpass',
+  ])
+    assert.equal(found(set(head)).length, 1, head);
+  for (const head of [
+    "it: Dictionary):",
+    "it):",
+    "):\n\tvar it := {}",
+    "):\n\tvar it: Dictionary[String, int] = {}",
+    "):\n\tvar it = rows[0]",
+    '):\n\tvar it = body.get_child(0).get_meta("row")',
+    "):\n\tfor it in rows:\n\t\tpass",
+  ])
+    assert.deepEqual(found(set(head)), [], head);
+  for (const line of [
+    '(row[0] as MeshInstance3D)["layers"] |= 2',
+    'self["layers"] = 2',
+    '$Body["layers"] = 2',
+    'get_child(0)["layers"] = 2',
+  ])
+    assert.deepEqual(found(`func f():\n\t${line}\n`), [2], line);
+  for (const line of ['rows[0]["layers"] = 2', 'rec.hull["layers"] = 2', 'if view["layers"] == 2:'])
+    assert.deepEqual(found(`func f(view: Node3D):\n\t${line}\n`), [], line);
+  assert.deepEqual(found('var it: MeshInstance3D\nfunc f():\n\tit["layers"] = 0\n'), [3]);
+  assert.deepEqual(found('func f(it: Dictionary):\n\tit.set("layers", 0)\n'), []);
+  assert.deepEqual(found("func f():\n\tg({\n\t\tlayers = 2,\n\t})\n"), []);
 });
 
 test("L82 leaves a variable called layers alone, but only where it is one", () => {

@@ -1,6 +1,7 @@
 # smoke: fixed-fps=15 (every wait is counted in physics frames; none reads the wall clock)
 # PLANT --plant-no-glow-fade -> [fired cache glow is off 1.5 s after the break]
 extends SceneTree
+# guards: src/world/activities.gd _build_site _watch_ambush _finish
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -82,10 +83,10 @@ func _boot(table: String) -> void:
 	_game.events.verb_failed.connect(func(verb: String, _reason: String, _at: Vector3):
 		if verb == "roll":
 			_refused += 1)
-	_game.events.event_announced.connect(func(_id: String, _seconds: float, _at: Vector3): _event_facts += 1)
-	_game.events.event_started.connect(func(_id: String): _event_facts += 1)
-	_game.events.event_ended.connect(func(_id: String, _outcome: String): _event_facts += 1)
-	_game.events.event_progress.connect(func(_id: String, _fraction: float): _event_facts += 1)
+	_game.events.event_announced.connect(func(id: String, _seconds: float, _at: Vector3): _count_fact(id))
+	_game.events.event_started.connect(func(id: String): _count_fact(id))
+	_game.events.event_ended.connect(func(id: String, _outcome: String): _count_fact(id))
+	_game.events.event_progress.connect(func(id: String, _fraction: float): _count_fact(id))
 	_game.events.milestone_won.connect(func(_id: String): _event_facts += 1)
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
@@ -578,12 +579,20 @@ func _ram(s, start: Vector3, velocity: Vector3, frames: int) -> Dictionary:
 
 # ---- All three done, a quiet minute ----
 
+# A horde keeps its own times, whatever is finished (horde.gd): it is no timed event of the world's table.
+func _count_fact(id: String) -> void:
+	if id != "horde":
+		_event_facts += 1
+
+
 func _all_done_quiet() -> void:
 	var finished: Array = ["ambush_altar", "cracked_cache", "hauler_bounty"].filter(func(id): return _done.has(id))
 	_t.eq("all three are finished", finished.size(), 3)
 	_game.ctx.calm = false
-	var starts := [0]
-	var counter := func(_id: String): starts[0] += 1
+	var starts: Array[String] = []
+	var counter := func(id: String) -> void:
+		if id != "horde":
+			starts.append(id)
 	_game.events.event_started.connect(counter)
 	var normal := Engine.physics_ticks_per_second
 	Engine.physics_ticks_per_second = SIM_RATE
@@ -594,7 +603,7 @@ func _all_done_quiet() -> void:
 			_game.player.set_velocity_now(Vector3.ZERO)
 		await physics_frame
 	Engine.physics_ticks_per_second = normal
-	_t.eq("event_started fires 0 times in 60 simulated seconds", starts[0], 0)
+	_t.eq("event_started fires 0 times in 60 simulated seconds", starts, [])
 	_t.eq("no event row is published in those 60 seconds", _event_facts, 0)
 
 

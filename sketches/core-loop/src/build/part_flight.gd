@@ -27,13 +27,15 @@ const STEPS := 32
 # A ball that runs into something turns otherwise from then on, and the place on it is suddenly elsewhere: the part goes
 # there no faster than this, and has this much longer for it. It lands from no farther off than LANDS_FROM_M, if it can.
 const FASTEST_M_S := 29.0
-const LATE_S := 0.1
+const LATE_S := 0.16
 const LANDS_FROM_M := 0.28
 const LANDS_TURNED := deg_to_rad(40.0)
 # So near it comes in the picture before, where pictures are long.
 const LAST_STEP_M := 0.23
 # So deep the worn piece itself sits in the ball. Until the landing the part stays out.
 const WORN_DEEP_M := 0.045
+# A low place on the ring lies deeper in the ball. From so near the part sinks into it by shares.
+const SINKS_FROM_M := 0.5
 # Where a part lands that has no place on the ball, in ball radii from its middle: on the upper side it comes from.
 const LAND_ASIDE := 0.75
 const LAND_UP := 0.85
@@ -289,11 +291,16 @@ func _off_pilot(at: Vector3, eye: Vector3) -> Vector3:
 	return at + beside.normalized() * (free - beside.length()) if at.dot(eye) > 0.0 and beside.length() < free else at
 
 
+# How deep the part cuts into the ball there.
+func _deep_at(at: Vector3, lies: Basis) -> float:
+	var middle := lies.inverse() * -at
+	return Tuning.RADIUS - (lies * (middle.clamp(_box.position, _box.end) - middle)).length()
+
+
 # As far as the part lies, all of it, outside the ball.
 func _out_of_ball(at: Vector3, lies: Basis, deep: float) -> Vector3:
 	for i in 3:
-		var middle := lies.inverse() * -at
-		var lacks := Tuning.RADIUS - deep - (lies * (middle.clamp(_box.position, _box.end) - middle)).length()
+		var lacks := _deep_at(at, lies) - deep
 		if lacks <= 0.0:
 			break
 		at += at.normalized() * lacks
@@ -402,7 +409,9 @@ func _move(seconds: float, passed: float, back: Vector3) -> void:
 	var seen := (facing * Basis(Vector3.BACK, ROLL * (1.0 - near)) * Basis(Vector3.RIGHT, LEAN) * _long_way).orthonormalized()
 	_lies = _turned(seen, at, passed, left)
 	var drawn := _lies.scaled(Vector3.ONE * lerpf(SIZE_FROM, SIZE_TO, near))
-	at = _out_of_ball(at, drawn, WORN_DEEP_M * smoothstep(1.0 - COMES_ROUND_S / FLY_S, 1.0, t))
+	var lies_deep := _deep_at(_lands.origin, _lands.basis.orthonormalized().scaled(Vector3.ONE * SIZE_TO))
+	var deep := WORN_DEEP_M * smoothstep(1.0 - COMES_ROUND_S / FLY_S, 1.0, t)
+	at = _out_of_ball(at, drawn, maxf(deep, lies_deep * (1.0 - smoothstep(0.0, SINKS_FROM_M, at.distance_to(_lands.origin)))))
 	_path.append(at)
 	_piece.transform = Transform3D(drawn, at)
 

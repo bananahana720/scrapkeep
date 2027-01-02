@@ -1,7 +1,5 @@
 extends RefCounted
 
-const PictureLayers := preload("res://src/core/picture_layers.gd")
-
 const HOLDER_NAME := "FreedStageContent"
 const DEFAULT_BUDGET_USEC := 1200
 const BUDGET_FRAME_META := "_stage_reap_frame"
@@ -76,20 +74,6 @@ class Runner extends Node:
 		flush_all()
 
 
-# Runs `leave`, which hides `root` or takes it out of the tree, so that every lamp lets go of all its meshes.
-# quirk: Godot 4.7 cannot take a mesh on no layer off the lamps that lit it, and reports "indexing did not unpair
-# geometries from light" when such a lamp goes. So those meshes are on a layer again for as long as `leave` takes.
-static func let_go_of_lamps(root: Node, leave: Callable) -> void:
-	var views := root.find_children("*", "GeometryInstance3D", true, false)
-	views.append(root)
-	var bare := views.filter(func(view: Node) -> bool: return view is GeometryInstance3D and view.layers == 0)
-	for view: GeometryInstance3D in bare:
-		PictureLayers.put(view, 1)
-	leave.call()
-	for view: GeometryInstance3D in bare:
-		PictureLayers.put(view, 0)
-
-
 static func take(host: Node, nodes: Array, budget_usec := DEFAULT_BUDGET_USEC) -> void:
 	var live: Array[Node] = []
 	for item in nodes:
@@ -107,7 +91,7 @@ static func take(host: Node, nodes: Array, budget_usec := DEFAULT_BUDGET_USEC) -
 			continue
 		var parent := node.get_parent()
 		if parent != null:
-			let_go_of_lamps(node, parent.remove_child.bind(node))
+			parent.remove_child(node)
 		runner.orphans.append(node)
 
 
