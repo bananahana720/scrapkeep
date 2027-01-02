@@ -285,6 +285,7 @@ func build(stem: String, core: Node3D) -> void:
 	_level.name = "Level"
 	add_child(_level)
 	_level.add_child(grips)
+	set_notify_transform(true)
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
 		var mat := metal(view.name in [&"Seat", &"Frame"])
@@ -318,6 +319,13 @@ static func metal(lamplit: bool) -> ShaderMaterial:
 	mat.set_shader_parameter("lamp_at", LAMP_AT)
 	mat.set_shader_parameter("lamp", LAMP if lamplit else Vector3.ZERO)
 	return mat
+
+
+# Time can stand still while the ball is set down elsewhere. No _process runs then, and the shader would draw the pilot
+# at the old place.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		_follow_ball()
 
 
 func _process(delta: float) -> void:
