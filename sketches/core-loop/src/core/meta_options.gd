@@ -141,7 +141,7 @@ const ALT_LOADOUTS := {
 	"alt_patch_return_wire": {
 		"pilot": "line_splicer", "slot": "line", "relic": "return_wire", "swap": "bank_arc",
 		"name": "Return Wire", "text": "Bank shots shock water at both ends.",
-		"unlock": {"earned": "brindle_mark_patch"},
+		"unlock": {"earned": "brindle_mark_patch", "or_earned": "ach_patch_switchyard"},
 	},
 }
 
