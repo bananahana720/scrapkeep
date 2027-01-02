@@ -3612,7 +3612,7 @@ if (isMain(import.meta.url)) {
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
   } else {
-    if (!process.argv.some((arg) => arg === "--dry-run" || arg === "--list")) {
+    if (!process.argv.some((arg) => ["--dry-run", "--list", "--guards-only"].includes(arg))) {
       await enterQueue({ cores: CORES.fast, kind: "headless", label: "fast" });
     }
     main();

@@ -243,6 +243,19 @@ function binPath(name, cwd = root) {
   );
 }
 
+// quirk: the check reads the files that lie here, so it speaks only for a push of the commit that is checked out.
+export function guardsBase(unpublished, { cwd = root, lines = gitLines } = {}) {
+  const at = (ref) => {
+    try {
+      return lines(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd })[0] ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const tip = unpublished[0]?.split("..").at(-1);
+  return tip && at(tip) === at("HEAD") && at("origin/t3/trunk") ? "origin/t3/trunk" : null;
+}
+
 export function executeHookPlan(
   plan,
   {
@@ -362,6 +375,17 @@ export function executeHookPlan(
       "gone-names",
       process.execPath,
       [path.join(cwd, "scripts/gone-names.mjs"), "--base", plan.goneSince],
+      { cwd, spawn },
+    );
+    if (!r.ok) ok = false;
+  }
+
+  if (plan.guardsSince) {
+    ranLabels.push("test-guards");
+    const r = runStep(
+      "test-guards",
+      process.execPath,
+      [path.join(cwd, "scripts/sketch-fast.mjs"), "--guards-only", "--base", plan.guardsSince],
       { cwd, spawn },
     );
     if (!r.ok) ok = false;
@@ -510,6 +534,7 @@ if (isMain(import.meta.url)) {
     }
     const written = writtenFiles(unpublished);
     plan.scripts = plan.scripts.filter((file) => written.has(file));
+    if (plan.scripts.length) plan.guardsSince = guardsBase(unpublished);
     const named = checkPushedIdentity(unpublished);
     const clean = checkPushedPrivate(unpublished);
     const ready =
