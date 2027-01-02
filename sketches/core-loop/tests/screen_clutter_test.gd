@@ -63,7 +63,7 @@ func _page(page: String, buttons: Array[String]) -> void:
 	await _frames(SETTLE_FRAMES)
 	var plant: Node = null
 	if T.plant_active("--plant-stat-box"):
-		# The pause menu hides the other screens while it is open: what stands there is not on its page.
+		# The screens hide themselves during a run (screens.gd, MENU_STATES), so behind the pause menu nothing on them counts.
 		plant = _plant_stat_boxes(_game.get_node("PauseMenu") if page == "pause" else _game.screens as Node)
 		await _frames(2)
 	var seen: Dictionary = WordBudget.clutter(root)
