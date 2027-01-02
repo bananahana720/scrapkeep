@@ -1890,7 +1890,8 @@ func _show_comic_page(page: Dictionary) -> void:
 		_comic_row.move_child(comic, 0)
 	_fit_comic()
 	# The words above it only know how many lines they take once the page is laid out.
-	_content.sort_children.connect(_fit_comic, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	if not _content.sort_children.is_connected(_fit_comic):
+		_content.sort_children.connect(_fit_comic, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	comic.show_page(page)
 
 
