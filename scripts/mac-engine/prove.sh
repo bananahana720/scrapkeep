@@ -3,10 +3,11 @@
 #   scripts/mac-engine/prove.sh <new folder> [RUNS]
 # It ends well when the card was late in every run and the mended engine lost nothing. How often the engine as it is loses
 # something is the other half of the answer. card_failed above 0: the system stopped the work itself, so that run says nothing. Only the
-# mended engine reports that; it stands in for the other one, which gets the same work.
+# mended engine reports that; it stands in for the other one, which gets the same work. A run takes about 8 s. One that still
+# goes after HUNG_AFTER seconds (120) is ended and listed as hung: neither lost nor kept, and nothing is proven.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); mkdir "$1"; out=$(cd "$1" && pwd); runs=${2:-10}
-engines=$HOME/.cache/scrapkeep-engine/mac; bad=0
+engines=$HOME/.cache/scrapkeep-engine/mac; bad=0; hung_after=${HUNG_AFTER:-120}
 count() { grep -c "$1" "$log" || true; }
 # quirk: without a debugger a hidden Godot on a Mac crashes as it starts, and --debug is one.
 hidden="--embedded --rendering-driver metal --debug --skip-breakpoints --ignore-error-breaks"
@@ -15,7 +16,18 @@ for run in $(seq "$runs"); do
     log=$out/$engine-$run.log
     # shellcheck disable=SC2086
     HOME=$out/home "$engines/$engine" $hidden --audio-driver Dummy --resolution 320x180 \
-      --path "$here/proof" --script proof.gd >"$log" 2>&1 || true
+      --path "$here/proof" --script proof.gd >"$log" 2>&1 &
+    pid=$!; started=$SECONDS; hung=0
+    while kill -0 "$pid" 2>/dev/null; do
+      if [ $((SECONDS - started)) -ge "$hung_after" ]; then hung=1; kill -9 "$pid" 2>/dev/null || true; break; fi
+      sleep 0.2
+    done
+    wait "$pid" 2>/dev/null || true
+    if [ "$hung" = 1 ]; then
+      echo "$engine $run: hung, ended after $hung_after s, neither lost nor kept" | tee -a "$out/results.txt"
+      bad=1
+      continue
+    fi
     if ! grep -q '^PROOF' "$log"; then
       echo "$engine $run: no answer, neither lost nor kept: $(grep -m1 -iE 'crashed|signal|error' "$log" || echo 'see its log')" | tee -a "$out/results.txt"
       bad=1
