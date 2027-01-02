@@ -6,13 +6,18 @@ vec3 face = normalize(w_normal);
 // The same metres as "calm" of this park in park_defs.gd, which its cliffs take.
 float calm = smoothstep(70.0, 230.0, -VERTEX.z);
 vec3 facet = normalize(mix(world_facet(p, face), face, calm));
-vec4 masks = world_deposit_masks(p, world_deposit_at(p), 0.0);
-Surface floor_scan = world_ground(p, face, masks, 0.0);
+// How dark its cracks are (0.72 to 1, world_finish()) moves the line between ground and rock by 0.18 * 0.28 at most. Past that
+// only one of the two is seen, so the other is not worked out.
+Surface floor_scan = Surface(vec3(0.2), face, 0.95, 1.0);
+if (facet.y > 0.449) {
+	floor_scan = world_ground(p, face, world_deposit_masks(p, world_deposit_at(p), 0.0), 0.0);
+}
 Surface wall_scan = Surface(vec3(0.2), face, 0.95, 1.0);
-if (calm < 1.0) {
+bool bare = facet.y < 0.791;
+if (bare && calm < 1.0) {
 	wall_scan = world_rock(p, face, 0.64, 0.0);
 }
-if (calm > 0.0) {
+if (bare && calm > 0.0) {
 	vec3 flows = calm_layers(p, max(length(dFdx(p)), length(dFdy(p))), vec3(0.285, 0.255, 0.245), vec3(0.135, 0.125, 0.135));
 	wall_scan = Surface(mix(wall_scan.albedo, flows, calm), normalize(mix(wall_scan.normal, face, calm)), mix(wall_scan.roughness, 0.95, calm), mix(wall_scan.occlusion, 1.0, calm));
 }
