@@ -46,7 +46,7 @@ export const DEV_FLAGS = [
   "no-intro",
 ];
 
-export const VALID_TABLES = new Set(["park", "alpha", "slice", "default"]);
+export const VALID_TABLES = new Set(["park", "alpha", "slice", "default", "beyond"]);
 export const VALID_BALL_LOOKS = new Set(["today", "gyro", "bell", "cutaway", "forged"]);
 export const VALID_MODELS = new Set(["authored", "tripo", "tripo-all"]);
 

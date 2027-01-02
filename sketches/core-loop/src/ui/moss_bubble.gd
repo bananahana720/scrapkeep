@@ -855,7 +855,11 @@ func say_line(speaker: String, words: String, urgent := false, through_fight := 
 	_on_air = {"when": "low_hull"} if urgent else ({"through_fight": true} if through_fight else {})
 	if to_end:
 		_on_air.to_end = true
-	_present(speaker, words, 0.0 if MomentRows.VOICES.has(speaker) else _voice(speaker, words))
+	# A machine's chatter in a fight is read, not heard: no voice covers a danger.
+	var hushed := speaker.begins_with("fleet_") and _in_combat()
+	if hushed:
+		_end_voice()
+	_present(speaker, words, 0.0 if hushed else _voice(speaker, words))
 
 
 func in_combat() -> bool:
@@ -969,6 +973,9 @@ func _tick_call(delta: float) -> void:
 	if combat:
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
+		if _tile.talking() and caller().begins_with("fleet_"):
+			_end_voice()
+			_tile.quiet()
 		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight") and not _stands():
 			hush()
 	else:
@@ -1188,16 +1195,21 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 
 
 func _seat_caller(who: String, line: String, voice_s: float) -> String:
-	var shown := String(LoreRows.SPEAKERS.get(who, ""))
+	var shown := String(LoreRows.SPEAKERS.get(who, MomentRows.VOICES.get(who, "")))
 	CallerTile.reduced_motion = reduced_motion
 	if _game != null and _game.flow != null:
 		_tile.pilots = _game.flow.classes
-	var named := shown != "" and _tile.present(who, shown, voice_s)
+	# A machine or a neighbour is known by its sign, and outside a fight by its voice: one name less to read.
+	var tag := "" if MomentRows.VOICES.has(who) else shown
+	var named := shown != "" and _tile.present(who, tag, voice_s)
 	if not named:
 		_tile.clear()
 	_lead = PLATE_LEAD if named else 0.0
-	_head = PLATE_HEAD if named else 0.0
-	return LoreRows.spoken({"text": line}) if named else line
+	_head = PLATE_HEAD if named and tag != "" else 0.0
+	if not named:
+		return line
+	var stripped := LoreRows.spoken({"text": line})
+	return stripped.trim_prefix(shown + ": ") if stripped.begins_with(shown + ": ") else stripped
 
 
 func caller() -> String:

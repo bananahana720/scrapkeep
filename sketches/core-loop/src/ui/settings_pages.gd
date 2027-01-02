@@ -590,7 +590,7 @@ func refresh() -> void:
 	_capturing = ""
 	_taken = ""
 	stamp.visible = _game.dev
-	stamp.text = BuildStamp.label() + (" · sitting" if _game.tuning != null and _game.tuning.sitting() else "")
+	stamp.text = BuildStamp.label() + (", sitting" if _game.tuning != null and _game.tuning.sitting() else "")
 	var store = _store()
 	_show_toggle("fullscreen", store.fullscreen())
 	_show_quality(store.quality() == 1)

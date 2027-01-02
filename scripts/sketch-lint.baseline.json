@@ -33,9 +33,7 @@
     "sketches/core-loop/src/combat/roster_specials.gd": 2,
     "sketches/core-loop/src/combat/roster.gd": 6,
     "sketches/core-loop/src/core/event_kinds.gd": 1,
-    "sketches/core-loop/src/presentation/pilot_antics.gd": 6,
-    "sketches/core-loop/src/presentation/title_intros.gd": 21,
-    "sketches/core-loop/src/ui/settings_pages.gd": 1
+    "sketches/core-loop/src/presentation/pilot_antics.gd": 6
   },
   "W7": {
     "sketches/core-loop/src/combat/roster.gd": 1,

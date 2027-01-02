@@ -62,6 +62,8 @@ func _run() -> void:
 func _voices() -> void:
 	var missing: Array = Lore.SPEAKERS.keys().filter(func(speaker): return speaker != "unsigned" and not Bank.CALLERS.has(speaker))
 	t.eq("Every named voice has its own recording recipe", missing, [])
+	var missing_voices: Array = preload("res://src/core/moment_rows.gd").VOICES.keys().filter(func(speaker: String) -> bool: return not Bank.CALLERS.has(speaker))
+	var _mv := t.eq("Every machine and neighbour voice has its own recording recipe", missing_voices, [])
 	var heard := {}
 	var quiet: Array = []
 	for speaker in Bank.CALLERS:
@@ -101,15 +103,16 @@ func _sheets() -> void:
 			and absf(float(roll.size()) / Harmony.RATE - Bank.say_seconds(speaker, long, Harmony.STEP, true)) < 0.01, "%d and %d samples" % [rest.size(), roll.size()])
 
 
-# Everyone alive has a mouth (Andrew, 10 November 2026); the Foreman has none, and the Cannon,
+# Everyone alive has a mouth (Andrew, 10 November 2026); machines have none, and the Cannon,
 # a machine on the crew's side, keeps its bent chime. Moss and Brindle, the low voices, are
 # said high so they do not turn into the talking growls he ruled out.
 func _mouths() -> void:
 	var mouthed: Array = Bank.CALLERS.keys().filter(func(speaker: String): return Bank.CALLERS[speaker].has("mouth"))
-	t.eq("Only the three machines speak without a mouth",
-		Bank.CALLERS.keys().filter(func(speaker: String): return not speaker in mouthed), ["cannon", "waking", "mind"])
+	t.eq("Only the machines speak without a mouth",
+		Bank.CALLERS.keys().filter(func(speaker: String): return not speaker in mouthed),
+		["cannon", "waking", "mind", "fleet_chaser", "fleet_lobber", "fleet_hooker", "fleet_plated_brute", "fleet_mag_trapper", "fleet_ramp_flipper"])
 	var unsaid: Array = mouthed.filter(func(speaker: String): return not VoiceBank.has(speaker) and not _said_by_mouth(speaker))
-	t.check("a mouthed caller's line is its letters said by its own mouth, and the Cannon's is not", unsaid.is_empty() and mouthed.size() == 16
+	t.check("a mouthed caller's line is its letters said by its own mouth, and the Cannon's is not", unsaid.is_empty() and mouthed.size() == 19
 		and not _said_by_mouth("cannon"), "not said by the mouth: %s" % [unsaid])
 	var plan: Array = Bank._say_plan("sable", "Go on")[0]
 	t.check("the chirp stays on the instrument and each letter after it is said", plan.slice(0, 2).all(func(blip: Array): return blip[6] == "" and blip[5] == "bell")
