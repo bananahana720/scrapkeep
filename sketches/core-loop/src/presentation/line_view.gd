@@ -853,6 +853,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	var toward: Vector3 = kit.anchor if kit.hooked else centre + kit.empty_way if way >= 0.0 else (_gone_anchor if _broke_age >= 0.0 or _let_go_age >= 0.0 or _slack_age >= 0.0 else centre + _dry_dir)
 	_cast_wake.visible = false
 	_swage.visible = false
+	_knot_at = -1.0
 	if _dunk_runner != null:
 		_dunk_runner.visible = false
 	for charge in _det_nodes:

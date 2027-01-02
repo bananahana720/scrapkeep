@@ -15,7 +15,7 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STAGES := [1, 2, 3, 5, 6]
-const PARTS := [["impact_driver", "brace_frame", "chain_arc"], ["rime_rounds", "riveted_shell", "runner_overclock"]]
+const PARTS := [["frost_barb", "brace_frame", "chain_arc"], ["rime_rounds", "riveted_shell", "runner_overclock"]]
 const FROM_M := 60
 const READ_M := 40
 # Nearer than this the outer gates leave the picture at its sides.
