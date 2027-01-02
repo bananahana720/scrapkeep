@@ -2,6 +2,7 @@
 extends SceneTree
 # guards: src/build/build.gd overtime_shapes overtime_changed overtime_paid _settle_overtime _overtime_look _overtime_part _overtime_active
 # guards: src/combat/actives/active_offers.gd shape_of
+# guards: src/combat/actives/torch_show.gd mesh _flame
 
 # What the bell's hoops show is what its pot pays, in the real build:
 #   (a) one, two and three rings pay the panel, the part and the better part with a core that were drawn, whatever the
@@ -12,7 +13,7 @@ extends SceneTree
 #   (d) a run without scrap is shown nothing and paid nothing;
 #   (e) the third ring pays the active item that hung in its hoop, or none where none did, and fewer rings never pay
 #       one. One that came into the pilot's hands since is swapped for another that is not there. Every active has a
-#       shape of its own to hang;
+#       shape of its own to hang, and the torch burns;
 #   (f) once a prize that was shown has come to the pilot elsewhere, the build tells the new shapes, once a change, and
 #       the pot pays exactly those. It tells nothing while nothing changed, in another stage or after the payment.
 
@@ -390,6 +391,34 @@ func _every_shape() -> void:
 		var shape := ActiveOffers.shape_of(id) if ActiveOffers.SHAPES.has(id) else null
 		_t.check("(e) %s has a shape of its own" % id, shape != null and shape.get_surface_count() > 0 and shape not in shapes)
 		shapes.append(shape)
+	_burns()
+
+
+# The flame can be seen through at its rim, is white within and burns out of the narrow end, beyond all that is solid.
+func _burns() -> void:
+	var torch := ActiveOffers.shape_of("cutting_torch")
+	var solid := AABB()
+	var flame := AABB()
+	var rim := 0
+	var white := 0
+	var edged := 0
+	for i in torch.get_surface_count():
+		var arrays := torch.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var box := AABB(points[0], Vector3.ZERO)
+		for point in points:
+			box = box.expand(point)
+		if arrays[Mesh.ARRAY_COLOR] == null:
+			solid = solid.merge(box) if solid.has_volume() else box
+			continue
+		flame = box
+		for tint: Color in arrays[Mesh.ARRAY_COLOR]:
+			rim += int(tint.a < 0.02 and tint.b > tint.r)
+			white += int(tint.a > 0.9 and tint.r > 0.95)
+			edged += int(tint.a >= 0.99)
+	_t.check("(e) the torch hangs lit, its flame white within and soft at the rim", rim > 0 and white > 0, "%d, %d" % [rim, white])
+	_t.check("(e) no part of the flame gets a dark edge", edged == 0, str(edged))
+	_t.check("(e) the flame is slim and burns beyond the tip", flame.position.z < solid.position.z - 0.3 and flame.size.z < solid.size.z * 0.4, "%s, %s" % [flame, solid])
 
 
 # The active whose shape hangs in the third hoop, or nothing.
