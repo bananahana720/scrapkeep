@@ -80,7 +80,8 @@ func save() -> void:
 func bring_up_to_date() -> void:
 	var texts := written_texts(self)
 	for kind: String in _found.keys():
-		var mat := _found[kind] as ShaderMaterial
+		var kept: Material = _found[kind]
+		var mat := kept as ShaderMaterial
 		if mat != null and mat.shader != null and is_ground(mat.shader.code) and not texts.has(mat.shader.code):
 			var _gone := _found.erase(kind)
 	for code: String in texts:
