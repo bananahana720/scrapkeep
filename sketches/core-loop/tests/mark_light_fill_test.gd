@@ -26,7 +26,7 @@ class FlatGround:
 	func heights(points: PackedVector2Array) -> PackedFloat64Array:
 		var out := PackedFloat64Array()
 		for p in points:
-			out.append(height(p.x, p.y))
+			var _more := out.append(height(p.x, p.y))
 		return out
 
 
@@ -37,6 +37,7 @@ class Slope extends FlatGround:
 
 var t := T.new("mark_light_fill_test")
 var _world: Node3D
+var _ok := false
 var _parameters: Array[StringName] = []
 
 
@@ -51,7 +52,7 @@ func _run() -> void:
 	var code: String = GroundLight.shared_material().shader.code
 	for hit in found.search_all(code):
 		_parameters.append(StringName(hit.get_string(1)))
-	t.check("shader parameters found", &"fill" in _parameters and &"tone" in _parameters and &"extent" in _parameters, str(_parameters))
+	_ok = t.check("shader parameters found", &"fill" in _parameters and &"tone" in _parameters and &"extent" in _parameters, str(_parameters))
 	_check_same_picture()
 	_check_less_work()
 	_check_landing()
@@ -86,9 +87,14 @@ func _marks(ground: FlatGround) -> Dictionary:
 	return out
 
 
+func _make(marks: Dictionary, name: String) -> Telegraph:
+	var make: Callable = marks[name]
+	return make.call()
+
+
 # What differs between the mark's light and a fresh light shown all of the mark, "" when nothing.
 func _differs(mark: Telegraph, dark: bool) -> String:
-	var light: MeshInstance3D = mark.light()
+	var light: GroundLight = mark.light()
 	var fresh := GroundLight.new()
 	fresh.strength = light.strength
 	fresh.from_m = light.from_m
@@ -98,16 +104,16 @@ func _differs(mark: Telegraph, dark: bool) -> String:
 	fresh.show_zone(mark.descriptor(), mark.painter().ground)
 	var out := PackedStringArray()
 	for parameter in _parameters:
-		var got = light.get_instance_shader_parameter(parameter)
-		var want = fresh.get_instance_shader_parameter(parameter)
+		var got: Variant = light.get_instance_shader_parameter(parameter)
+		var want: Variant = fresh.get_instance_shader_parameter(parameter)
 		if typeof(got) != typeof(want) or got != want:
-			out.append("%s %s, want %s" % [parameter, got, want])
+			_ok = out.append("%s %s, want %s" % [parameter, got, want])
 	if light.mesh != fresh.mesh:
-		out.append("mesh")
+		_ok = out.append("mesh")
 	if not light.transform.is_equal_approx(fresh.transform):
-		out.append("transform %s, want %s" % [light.transform, fresh.transform])
+		_ok = out.append("transform %s, want %s" % [light.transform, fresh.transform])
 	if light.visible != fresh.visible:
-		out.append("visible %s, want %s" % [light.visible, fresh.visible])
+		_ok = out.append("visible %s, want %s" % [light.visible, fresh.visible])
 	fresh.free()
 	return "; ".join(out)
 
@@ -137,7 +143,7 @@ func _check_same_picture() -> void:
 		var floor_name := "slope" if ground is Slope else "flat"
 		var marks := _marks(ground)
 		for name: String in marks:
-			var mark: Telegraph = marks[name].call()
+			var mark: Telegraph = _make(marks, name)
 			if not t.check("%s on %s has a light" % [name, floor_name], mark.light() != null):
 				continue
 			var changes := _changes(mark)
@@ -156,7 +162,8 @@ func _check_same_picture() -> void:
 					var what := ""
 					if run == 0 and changes.has(i):
 						what = changes[i][0]
-						changes[i][1].call()
+						var change: Callable = changes[i][1]
+						change.call()
 						dark = dark or what == "put out"
 						# A call shows at once; a changed field shows with the next step.
 						if wrong == "" and what not in ["moved", "turned", "grown", "lengthened", "recoloured", "recoloured back"]:
@@ -168,7 +175,7 @@ func _check_same_picture() -> void:
 					if wrong == "":
 						wrong = _differs(mark, dark)
 						where = "run %d, step %d %s" % [run, i, what]
-			t.check("%s on %s looks as if shown whole" % [name, floor_name], wrong == "", "" if wrong == "" else "%s: %s" % [where, wrong])
+			_ok = t.check("%s on %s looks as if shown whole" % [name, floor_name], wrong == "", "" if wrong == "" else "%s: %s" % [where, wrong])
 			mark.free()
 
 
@@ -177,9 +184,9 @@ func _check_less_work() -> void:
 	var ground := Slope.new()
 	var marks := _marks(ground)
 	for name: String in ["ring instant", "lane lane", "wedge projectile", "run lane"]:
-		var mark: Telegraph = marks[name].call()
+		var mark: Telegraph = _make(marks, name)
 		mark.set_progress(0.1)
-		var light: MeshInstance3D = mark.light()
+		var light: GroundLight = mark.light()
 		light.set_instance_shader_parameter("tone", Color.MAGENTA)
 		var transform_before := light.transform
 		light.transform = Transform3D.IDENTITY
@@ -187,7 +194,7 @@ func _check_less_work() -> void:
 			mark.set_progress(p)
 		var kept: bool = light.get_instance_shader_parameter("tone") == Color.MAGENTA
 		var fill: Vector4 = light.get_instance_shader_parameter("fill")
-		t.check("%s standing still writes only its fill" % name, kept and is_equal_approx(fill.x, 0.5),
+		_ok = t.check("%s standing still writes only its fill" % name, kept and is_equal_approx(fill.x, 0.5),
 			"planted tone kept: %s, fill %.2f" % [kept, fill.x])
 		light.transform = transform_before
 		mark.free()
@@ -197,7 +204,7 @@ func _check_landing() -> void:
 	var ground := Slope.new()
 	var marks := _marks(ground)
 	for name: String in ["ring instant", "lane lane", "wedge instant", "ring projectile", "run lane"]:
-		var mark: Telegraph = marks[name].call()
+		var mark: Telegraph = _make(marks, name)
 		mark.set_progress(0.01)
 		var early: bool = mark.landing_ready()
 		for i in LandingFit.TURNS + 1:
@@ -205,13 +212,13 @@ func _check_landing() -> void:
 			if name == "run lane" and i == 5:
 				mark.run_body(2.0, 1.5)
 			mark.set_progress(0.02 + i * 0.01)
-		t.check("%s gets its landing ready" % name, not early and mark.landing_ready(),
+		_ok = t.check("%s gets its landing ready" % name, not early and mark.landing_ready(),
 			"ready after one step: %s, after %d: %s" % [early, LandingFit.TURNS + 2, mark.landing_ready()])
 		mark.center += Vector3(0.5, 0.0, 0.0)
 		mark.set_progress(0.5)
 		var dropped: bool = not mark.landing_ready()
 		for i in LandingFit.TURNS + 2:
 			mark.set_progress(0.5 + i * 0.01)
-		t.check("%s moved drops its landing" % name, dropped and not mark.landing_ready(),
+		_ok = t.check("%s moved drops its landing" % name, dropped and not mark.landing_ready(),
 			"dropped: %s, ready again: %s" % [dropped, mark.landing_ready()])
 		mark.free()
