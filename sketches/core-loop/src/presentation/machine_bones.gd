@@ -61,6 +61,8 @@ static var script_only := false
 
 var _row: Dictionary
 var _facts: Dictionary
+# In the order of the row.
+var _poses: Array
 var _skeleton: Skeleton3D
 var _off := PackedVector3Array()
 var _rot: Array[Quaternion] = []
@@ -86,11 +88,16 @@ var _throws_at := 1.0
 var _motion := 1.0
 
 
+static func reset_for_tests() -> void:
+	script_only = false
+
+
 # What sets the bones of one machine: this, or the same out of the library.
 static func of(row: Dictionary, skeleton: Skeleton3D) -> Object:
 	if not script_only and ClassDB.class_exists(&"MachinePoserNative") and OS.get_environment("HORDE_NATIVE") != "0":
 		var fast: Object = ClassDB.instantiate(&"MachinePoserNative")
-		var id: int = row.scene.get_instance_id()
+		var scene: PackedScene = row.scene
+		var id := scene.get_instance_id()
 		if not row.has("packed"):
 			row["packed"] = true
 			fast.call(&"define", id, _packed(row))
@@ -105,23 +112,27 @@ static func of(row: Dictionary, skeleton: Skeleton3D) -> Object:
 # machine_body.gd knows by the kind's name.
 static func _packed(row: Dictionary) -> PackedFloat64Array:
 	var moves: Dictionary = row.moves
-	var out: Array = [row.names.size(), row.feet.size(), row.poses.size(), row.root]
+	var names: PackedStringArray = row.names
+	var feet: Array = row.feet
+	var all_poses: Dictionary = row.poses
+	var out: Array = [names.size(), feet.size(), all_poses.size(), row.root]
 	for part: String in ["sway", "sprung", "head", "give", "whirl", "reel", "spin"]:
 		out.append(moves[part])
 	for is_so: String in ["hoisted", "throws", "shuffles", "prop", "lamp"]:
 		out.append(1.0 if moves[is_so] else 0.0)
 	out.append_array([row.trail, row.weight])
-	for i: int in row.names.size():
+	for i in names.size():
 		var waits: Array = moves.waits[i]
 		out.append_array(_three(row.origins[i]) + _four(row.into[i]) + _four(row.own[i]))
 		out.append_array([row.rolls[i], row.late[i], row.lands[i], moves.parts[i], moves.nth[i], moves.wing[i], moves.tail[i], 0.0 if waits.is_empty() else 1.0])
 		out.append_array(_three(Vector3.UP) + [0.0, 1.0] if waits.is_empty() else _three(waits[0]) + [waits[1], waits[2]])
-	for foot: Array in row.feet:
-		out.append_array([foot[0]] + _three(foot[1]) + [foot[2], foot[3].size()])
-		for joint: Array in foot[3]:
+	for foot: Array in feet:
+		var joints: Array = foot[3]
+		out.append_array([foot[0]] + _three(foot[1]) + [foot[2], joints.size()])
+		for joint: Array in joints:
 			out.append_array([joint[0]] + _three(joint[1]))
-	for pose: Array in row.poses.values():
-		for i: int in row.names.size():
+	for pose: Array in all_poses.values():
+		for i in names.size():
 			out.append_array(_three(pose[0][i]) + _four(pose[1][i]))
 	return PackedFloat64Array(out)
 
@@ -130,27 +141,31 @@ static func _three(at: Vector3) -> Array:
 	return [at.x, at.y, at.z]
 
 
-static func _four(turn: Quaternion) -> Array:
-	return [turn.x, turn.y, turn.z, turn.w]
+static func _four(q: Quaternion) -> Array:
+	return [q.x, q.y, q.z, q.w]
 
 
 func _begin(row: Dictionary, skeleton: Skeleton3D) -> void:
 	_row = row
 	_facts = row.moves
+	var all_poses: Dictionary = row.poses
+	_poses = all_poses.values()
 	_skeleton = skeleton
 	settle(0)
 
 
 # Straight to this pose, with nothing left over.
 func settle(pose: int) -> void:
-	var rest: Array = _row.poses.values()[pose]
-	_off = (rest[0] as PackedVector3Array).duplicate()
-	_rot = (rest[1] as Array[Quaternion]).duplicate()
+	var rest: Array = _poses[pose]
+	var off: PackedVector3Array = rest[0]
+	var rot: Array[Quaternion] = rest[1]
+	_off = off.duplicate()
+	_rot = rot.duplicate()
 	_from_off = _off.duplicate()
 	_from_rot = _rot.duplicate()
 	_wound_off = _off.duplicate()
 	_wound_rot = _rot.duplicate()
-	_wheels.resize(_off.size())
+	var _sized := _wheels.resize(_off.size())
 	_wheels.fill(0.0)
 	_stirs.clear()
 
@@ -158,11 +173,10 @@ func settle(pose: int) -> void:
 # The poses that aim() mixes, by their place in the row: where it goes, where its wind-up or its haul starts from, the
 # top of its throw, and its blow. And what kind of pose it is.
 func poses(goal: int, near: int, top: int, blow: int, flags: int) -> void:
-	var all: Array = _row.poses.values()
-	_goal = all[goal]
-	_near = all[near]
-	_top = all[top]
-	_struck = all[blow]
+	_goal = _poses[goal]
+	_near = _poses[near]
+	_top = _poses[top]
+	_struck = _poses[blow]
 	_flags = flags
 
 
@@ -230,17 +244,19 @@ func aim(reach: float, progress: float, beat: float, led: bool, tug: float, thro
 	var winds := (_flags & WINDS) != 0
 	var throws: bool = winds and _row.throws
 	var trail: float = _row.trail
+	var near_off: PackedVector3Array = _near[0]
+	var near_rot: Array[Quaternion] = _near[1]
 	for i in _off.size():
 		var late: float = _row.late[i]
 		var off: Vector3 = _goal[0][i]
 		var rot: Quaternion = _goal[1][i]
 		if winds:
 			var pull := _pull(late)
-			off = (_near[0][i] as Vector3).lerp(off, pull)
-			rot = (_near[1][i] as Quaternion).slerp(rot, pull)
+			off = near_off[i].lerp(off, pull)
+			rot = near_rot[i].slerp(rot, pull)
 		elif _flags & HAULS:
-			off = (_near[0][i] as Vector3).lerp(off, 1.0 - tug)
-			rot = (_near[1][i] as Quaternion).slerp(rot, 1.0 - tug)
+			off = near_off[i].lerp(off, 1.0 - tug)
+			rot = near_rot[i].slerp(rot, 1.0 - tug)
 		if throws:
 			# The whole swing is over in the tick in which the shot leaves, and the wagon under it is there first.
 			var from := lerpf(SWING_AT, 1.0, 0.4 * late * trail)
@@ -328,8 +344,8 @@ func write(reach: float, motion: float, clock: float, clip_time: float, speed: f
 			rot = Quaternion(Vector3.RIGHT, lean.x * SPRUNG) * Quaternion(Vector3.BACK, lean.y * SPRUNG) * rot
 		elif i == _facts.head:
 			rot = Quaternion(Vector3.UP, head.x) * Quaternion(Vector3.RIGHT, head.y) * rot
-		if waits > 0.0 and not _facts.waits[i].is_empty():
-			var swings: Array = _facts.waits[i]
+		var swings: Array = _facts.waits[i]
+		if waits > 0.0 and not swings.is_empty():
 			rot = Quaternion(swings[0], float(swings[1]) * sin(clock / float(swings[2]) * TAU) * smoothstep(0.0, 1.0, waits) * motion) * rot
 		if i == _facts.give and give != 0.0:
 			if _facts.hoisted:

@@ -65,7 +65,8 @@ func _turned(most: float) -> Quaternion:
 
 
 func _skeleton(row: Dictionary) -> Array:
-	var scene := (row.scene as PackedScene).instantiate()
+	var packed: PackedScene = row.scene
+	var scene := packed.instantiate()
 	root.add_child(scene)
 	return [scene, scene.find_child("Skeleton3D", true, false)]
 
@@ -88,7 +89,8 @@ func _bones_agree(kind: String) -> void:
 	_check("%s: the library sets its bones" % kind, fast.get_class() == NATIVE and slow.get_class() != NATIVE, "%s and %s" % [fast.get_class(), slow.get_class()])
 
 	_rng.seed = SEED + hash(kind)
-	var poses: int = (row.poses as Dictionary).size()
+	var all_poses: Dictionary = row.poses
+	var poses := all_poses.size()
 	var bones := slow_at.get_bone_count()
 	var whirl: int = row.moves.whirl
 	var planted := 0.0
@@ -133,8 +135,8 @@ func _bones_agree(kind: String) -> void:
 	_check("%s: every bone's pose is the same" % kind, bad_pose == "", bad_pose)
 	_check("%s: every bone's global pose is the same" % kind, bad_global == "", bad_global)
 	_check("%s: write() gives back the same" % kind, bad_return == "", bad_return)
-	(one[0] as Node).free()
-	(two[0] as Node).free()
+	slow_at.owner.free()
+	fast_at.owner.free()
 
 
 # A machine in a pose off its rest, through what anyone may tell it.
@@ -154,9 +156,12 @@ func _stand(kind: String, parent: Node3D, script_only: bool) -> MachineBody:
 func _read(body: MachineBody) -> Array:
 	var row := MachineBody.stock(body.kind)
 	var out := [body.mouth()]
-	for socket_name: String in row.table.get("sockets", {}):
+	var table: Dictionary = row.table
+	var pieces: Dictionary = row.pieces
+	var sockets: Dictionary = table.get("sockets", {})
+	for socket_name: String in sockets:
 		out.append(body.socket_at(socket_name))
-	if (row.pieces as Dictionary).has("load"):
+	if pieces.has("load"):
 		out.append(body.load_at())
 		out.append(body.load_spot())
 	for bone: String in row.names:

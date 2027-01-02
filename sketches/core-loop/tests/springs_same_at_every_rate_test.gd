@@ -82,7 +82,9 @@ func _prop(hz: int) -> Array:
 func _machine(hz: int) -> Array:
 	var foe := Foe.new()
 	root.add_child(foe)
-	var body := MachineBody.stand("chaser", root, 0.0)
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var body: MachineBody = MachineBody.stand("chaser", stage, 0.0)
 	body.set_physics_process(false)
 	body.enemy = foe
 	var seen := []
@@ -94,7 +96,7 @@ func _machine(hz: int) -> Array:
 			seen.append(Vector3(lean.x, lean.y, 0.0))
 		speed = speed + 12.0 / hz if tick < roundi(0.5 * hz) else 0.0
 		foe.position.z -= speed / hz
-	body.free()
+	stage.free()
 	foe.free()
 	return seen
 

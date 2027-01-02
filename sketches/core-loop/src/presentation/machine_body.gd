@@ -306,7 +306,6 @@ var _askew := Quaternion.IDENTITY
 static func reset_for_tests() -> void:
 	_stock.clear()
 	enabled = true
-	MachineBones.script_only = false
 
 
 static func built(kind_name: String) -> bool:
@@ -357,7 +356,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
 	body._give_bone = body.skeleton.find_bone(String(GIVES_WAY.get(kind_name, "")))
-	body._bones = MachineBones.of(row, body.skeleton)
+	body.set(&"_bones", MachineBones.of(row, body.skeleton))
 	body._add_sockets()
 	parent.add_child(body)
 	MachineShadow.stand_in(own_skin, row.shadow)
@@ -417,9 +416,10 @@ static func stock(kind_name: String) -> Dictionary:
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
-	row["pose_ids"] = {}
+	var pose_ids: Dictionary[String, int] = {}
 	for pose_name: String in row.poses:
-		row.pose_ids[pose_name] = row.pose_ids.size()
+		pose_ids[pose_name] = pose_ids.size()
+	row["pose_ids"] = pose_ids
 	row["moves"] = _moves_of(kind_name, row)
 	row["shadow"] = load(DIR + kind_name + SHADOW)
 	built_scene.free()
@@ -624,12 +624,17 @@ static func _moves_of(kind_name: String, row: Dictionary) -> Dictionary:
 	var names: PackedStringArray = row.names
 	var sails: Dictionary = SAILS.get(kind_name, {})
 	var waits: Dictionary = WAITS[kind_name].parts if WAITS.has(kind_name) else {}
-	var moves := {"sway": names.find(String(SHUFFLE_SWAY.get(kind_name, ""))), "sprung": names.find(String(row.table.get("sprung", ""))),
+	var table: Dictionary = row.table
+	var moves := {"sway": names.find(String(SHUFFLE_SWAY.get(kind_name, ""))), "sprung": names.find(String(table.get("sprung", ""))),
 		"head": names.find(HEAD), "give": names.find(String(GIVES_WAY.get(kind_name, ""))), "whirl": names.find(String(WHIRLS.get(kind_name, ""))),
 		"reel": names.find(String(REELS.get(kind_name, ""))), "spin": names.find(String(SPINS_UP.get(kind_name, ""))),
 		"hoisted": kind_name in HOISTED, "throws": row.throws, "shuffles": SHUFFLE_SWAY.has(kind_name), "prop": kind_name == "prop_crew",
-		"lamp": kind_name == "lamp_swarm", "parts": PackedInt32Array(), "nth": PackedFloat64Array(), "wing": PackedFloat64Array(),
-		"tail": PackedFloat64Array(), "waits": []}
+		"lamp": kind_name == "lamp_swarm"}
+	var which: Array[int] = []
+	var nth: Array[float] = []
+	var wing: Array[float] = []
+	var tail: Array[float] = []
+	var waiting_turns: Array[Array] = []
 	for bone: String in names:
 		var part := 0
 		if bone == "PropCanopy":
@@ -640,12 +645,13 @@ static func _moves_of(kind_name: String, row: Dictionary) -> Dictionary:
 			part = 3
 		elif bone.begins_with("Lamp") and bone.length() == 5:
 			part = 4
-		moves.parts.append(part)
-		moves.nth.append(bone.right(1).to_float())
-		moves.wing.append((1.0 if bone.ends_with("R") else -1.0) if not sails.is_empty() and bone.begins_with(sails.wing) else 0.0)
-		moves.tail.append(bone.right(1).to_float() if not sails.is_empty() and bone.begins_with(sails.tail) else -1.0)
+		which.append(part)
+		nth.append(bone.right(1).to_float())
+		wing.append((1.0 if bone.ends_with("R") else -1.0) if not sails.is_empty() and bone.begins_with(sails.wing) else 0.0)
+		tail.append(bone.right(1).to_float() if not sails.is_empty() and bone.begins_with(sails.tail) else -1.0)
 		var swings: Array = waits.get(bone, [])
-		moves.waits.append([] if swings.is_empty() else [swings[0], deg_to_rad(swings[1]), swings[2]])
+		waiting_turns.append([] if swings.is_empty() else [swings[0], deg_to_rad(swings[1]), swings[2]])
+	moves.merge({"parts": which, "nth": nth, "wing": wing, "tail": tail, "waits": waiting_turns})
 	return moves
 
 
@@ -1321,7 +1327,8 @@ func travel(delta: float) -> void:
 	var loose := String(LOOSE_WHEEL.get(_answer, ""))
 	if _answer_left and loose != "":
 		loose = loose.left(-1) + "R"
-	_bones.call(&"drive", step.z, FREE_SPIN * delta, _answer == "hang", (_row.names as PackedStringArray).find(loose) if loose != "" else -1)
+	var names: PackedStringArray = _row.names
+	_bones.call(&"drive", step.z, FREE_SPIN * delta, _answer == "hang", names.find(loose) if loose != "" else -1)
 	var speed := -step.z / delta
 	# A stop within one tick pushes as hard at every frame rate.
 	_push_room = minf(_push_room + PUSH_MAX * delta, JERK_MAX)
@@ -1478,7 +1485,8 @@ func _write_sizes() -> void:
 # Moves one part on top of whatever pose it is in, until told otherwise: a drill that runs, a plate that rattles. Both
 # along the part's own axes at rest.
 func stir(bone_name: String, turn: Quaternion, shift := Vector3.ZERO) -> void:
-	_bones.call(&"stir", (_row.names as PackedStringArray).find(bone_name), turn, shift)
+	var names: PackedStringArray = _row.names
+	_bones.call(&"stir", names.find(bone_name), turn, shift)
 
 
 # Has parts that came off grow out of their joints again.
