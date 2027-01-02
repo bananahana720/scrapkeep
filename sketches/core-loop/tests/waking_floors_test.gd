@@ -541,6 +541,38 @@ func _ahead_of_broom(hz: int) -> void:
 						break
 	var _a := _t.check("a ball that rolls on ahead of the broom is not left alone at %d Hz" % hz, alone.is_empty() and slabs > 0, ", ".join(alone))
 	var _b := _t.check("no slab comes right behind another at %d Hz" % hz, close.is_empty() and slabs > 0, ", ".join(close))
+	_working_ahead_of_broom(dt)
+
+
+# Whoever strikes a plate every three seconds works, and no slab comes for him on the ground the arm sweeps.
+func _working_ahead_of_broom(dt: float) -> void:
+	var struck := 0
+	var early: Array[String] = []
+	for pace: float in [1.0, 0.9, 0.8]:
+		for direction: float in [1.0, -1.0]:
+			for speed: float in [0.0, 3.0, 6.0, 9.0, 12.0]:
+				var f := Floors.new()
+				f.descend(2)
+				f.pace = pace
+				f.direction = direction
+				f.age = 5.0
+				f.on_deck = true
+				f.stray = 0.0
+				f.alone = 0.0
+				f.ball_at = Vector3.BACK * 19.0
+				var angle := 0.0
+				var since := 0.0
+				for tick in roundi(40.0 / dt):
+					angle += direction * speed / 19.0 * dt
+					since += dt
+					var at := Vector3.BACK.rotated(Vector3.UP, angle)
+					if since >= 3.0:
+						f.leaves.fill(Floors.WHOLE)
+						struck += int(f.strike(at * 19.0, true, 0.0))
+						since = 0.0
+					if f.tick(dt, at * 19.0, at.rotated(Vector3.UP, direction * PI * 0.5) * speed) == "loose":
+						early.append("%.0f m/s, shift %.2f, way %.0f: %.1f s after" % [speed, pace, direction, since])
+	var _c := _t.check("no slab comes for a ball that works on the plates", early.is_empty() and struck > 300, "%d struck, %s" % [struck, ", ".join(early)])
 
 
 # The floor is marked before the arm comes to it, on every pass, both ways and on the hardest
