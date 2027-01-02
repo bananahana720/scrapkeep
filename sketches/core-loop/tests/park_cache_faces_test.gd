@@ -46,8 +46,9 @@ const CLIMB_M := 2.0
 const ROAD_M := 1.0
 # A road opens into a hall at its ends, and a room may stand there: nobody rolls on past it.
 const ROAD_END_M := 12.0
-# The cache that stood in the road out.
+# A cache as it once stood in a bend of the Sinkhole's road out.
 const OLD_BALCONY := Vector2(71.0, 222.0)
+const OLD_ROAD := {"points": [[73.1, 191.6], [78.4, 231.9], [56.2, 264.9]], "half_m": 14}
 # Faces that must fail, in the ground as it is: two on the edge of a drop, one under a cliff, one before a cliff.
 const EDGES: Array[Vector2] = [Vector2(-260.0, -500.0), Vector2(-240.0, 80.0)]
 const UNDER_CLIFF := Vector2(-300.0, -180.0)
@@ -116,9 +117,6 @@ func _run() -> void:
 			_t.check("planted: the radio's slot_fin_far draft fails the side-wall back check", fin > RISE_M, "%.1f m" % fin)
 			var rim := _back_rise(game, _front(OLD_RIM), _face(OLD_RIM), true)
 			_t.check("planted: the west rim's room facing the canyon fails the back check", rim > RISE_M, "%.1f m" % rim)
-		if map_id == "park_sinkhole":
-			var over := _over_road(m.park, OLD_BALCONY, Vector2(1.0, -1.0).normalized())
-			var _red := _t.check("planted: the cache that stood in the road out fails the road check", over > ROAD_M, "%.1f m" % over)
 		if map_id == "park_flume":
 			var north := _rise(game, AT_CLIFF, Vector2(0.0, -1.0))
 			_t.check("planted: a face turned to a cliff fails", north > RISE_M, "%.1f m" % north)
@@ -132,6 +130,8 @@ func _run() -> void:
 		for map_id in node.get("spots", {}):
 			want += (node["spots"][map_id] as Array).size()
 	_t.eq("every secret spot checked", spots, want)
+	var over := _over_road(OLD_ROAD, OLD_BALCONY, Vector2(1.0, -1.0).normalized())
+	var _red := _t.check("planted: a cache in the bend of a road fails the road check", over > ROAD_M, "%.1f m" % over)
 	var _closed := _t.check("every housing has a roof", not _roofs.values().has(false) and _roofs.size() >= 4, "%s" % [_roofs])
 	quit(_t.verdict())
 
