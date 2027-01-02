@@ -1,6 +1,6 @@
 extends SceneTree
 @warning_ignore_start("return_value_discarded")
-# guards: src/combat/near_miss.gd at_ball _leads_into _rolled _sooner
+# guards: src/combat/near_miss.gd at_ball will_meet _leads_into _aside _out_after _open _rolled _sooner
 # guards: src/combat/chaser.gd _begin_vault _step_vault
 # guards: src/combat/bola_thrower.gd _warn_progress _live
 # guards: src/combat/line_cutter.gd _warn_progress _live _live_boomerang
@@ -35,6 +35,7 @@ const AFTER_S := 0.5
 const DECK_M := 4.0
 # Before this share of its warning a mark that is only driven does not tell its pace.
 const GUESS := 0.1
+const DROP_M := 8.0
 const RATES: Array[int] = [60, 120]
 const BALL := Vector3(0.0, 1.0, 0.0)
 const LONGEST_S := 6.0
@@ -171,6 +172,9 @@ func _run() -> void:
 	for hz in RATES:
 		_sign(hz)
 		_sign_waits(hz)
+		_meets(hz)
+		_steers(hz)
+		_keeps_quiet(hz)
 		_pit(hz)
 		_pit_gaps(hz)
 	_appears()
@@ -231,6 +235,155 @@ func _sign_waits(hz: int) -> void:
 	_t.check("%d Hz, a ball on a deck: a mark ahead on the deck has its sign early" % hz, ahead["in_at_blow"] and ahead["sign_s"] >= 0.9, str(ahead))
 	var below := _watch(hz, on_deck + [level])
 	_t.check("%d Hz, a ball on a deck: a mark on the ground below has none" % hz, not below["in_at_blow"] and below["signs_outside"] == 0, str(below))
+
+
+func _rolling(at: Vector3, course: Vector3) -> Rolling:
+	var ball := Rolling.new()
+	ball.at = at
+	ball.course = course
+	return ball
+
+
+func _thrown(at: Vector3, radius: float, warn: float) -> Telegraph:
+	return Telegraph.secondary_ring(_world, _ground, Threat.Type.PROJECTILE, at, radius, warn)
+
+
+func _met(watch: NearMiss, mark: Telegraph, within_s: float, known_s := -1.0) -> Dictionary:
+	return watch.call(&"will_meet", mark, within_s, known_s) if watch.has_method("will_meet") else {}
+
+
+# A machine throws at where a fast ball will be: that is known the moment its mark lies there.
+func _meets(hz: int) -> void:
+	var ball := _rolling(BALL, Vector3(34.0, 0.0, 0.0))
+	var watch := _watcher(ball, _ground)
+	watch.set("moving", ball.speed)
+	var mark := _thrown(Vector3(55.0, 0.0, 0.0), 5.0, 1.6)
+	var new := _met(watch, mark, 1.6)
+	_t.near("%d Hz, a throw 55 m ahead: known before the watch has looked at it" % hz, new.get("left", -1.0), 1.6, 0.001)
+	_t.check("%d Hz, a throw 55 m ahead: too far off for a shorter look" % hz, _met(watch, mark, 1.0).is_empty())
+	var both := 0
+	var apart := []
+	var gaps := 0
+	for i in roundi(1.5 * hz):
+		ball.at += ball.course / hz
+		mark.step(1.0 / hz)
+		watch.step(1.0 / hz)
+		gaps += int(_met(watch, mark, 1.6).is_empty())
+		if watch.standing_in() >= 0.0:
+			break
+		var soon := _met(watch, mark, NearMiss.LED_S)
+		var sign := watch.at_ball()
+		both += int(not soon.is_empty() and not sign.is_empty())
+		if soon.is_empty() != sign.is_empty() or soon.get("left") != sign.get("left") or soon.get("source") != sign.get("source") or soon.get("run") != sign.get("run"):
+			apart.append([i, soon, sign])
+	_t.eq("%d Hz, a throw 55 m ahead: ticks in which it is not known" % hz, gaps, 0)
+	_t.check("%d Hz, a throw 55 m ahead: the sign at the ball says the same" % hz, both > hz / 2 and apart.is_empty(), "%d ticks alike, apart %s" % [both, apart.slice(0, 1)])
+	mark.free()
+	ball.at = BALL
+	for row: Array in [["8 m beside the way", Vector3(55.0, 0.0, 8.0)], ["that the ball will be past", Vector3(25.0, 0.0, 0.0)]]:
+		mark = _thrown(row[1], 5.0, 1.6)
+		_t.check("%d Hz, a throw %s: not met" % [hz, row[0]], _met(watch, mark, 1.6).is_empty())
+		mark.free()
+	# Half a second from now the ball is 17 m on.
+	mark = _thrown(Vector3(17.0, 0.0, 0.0), 5.0, 1.6)
+	_t.check("%d Hz: by its own time this mark is not met" % hz, _met(watch, mark, 1.6).is_empty())
+	_t.near("%d Hz: by the time that is known it is" % hz, _met(watch, mark, 1.6, 0.5).get("left", -1.0), 0.5, 0.001)
+	_t.check("%d Hz: and not when the known time is too far off" % hz, _met(watch, mark, 0.4, 0.5).is_empty())
+	mark.free()
+	mark = Telegraph.ring(_world, _ground, Threat.Type.PROJECTILE, Vector3(17.0, 0.0, 0.0), 5.0)
+	_t.check("%d Hz: a mark that is only driven says nothing at first" % hz, _met(watch, mark, 1.6).is_empty())
+	_t.near("%d Hz: but the time that is known counts" % hz, _met(watch, mark, 1.6, 0.5).get("left", -1.0), 0.5, 0.001)
+	mark.free()
+	watch.free()
+
+
+# The side the early sign points to. The ball rolls along +x, the middle of the mark lies `aside` beside its way.
+func _steers(hz: int) -> void:
+	for aside: float in [1.0, -1.0]:
+		var near := Vector3(0.0, 0.0, -signf(aside))
+		var open := _ways(hz, aside, 0.0, Callable())
+		_t.check("%d Hz, middle %d m beside: it points square off the course, to the near side" % [hz, aside],
+			open["signs"] > hz / 3 and open["ways"] == [near], str(open))
+		var shut := func(_from: Vector3, to: Vector3) -> bool: return to.z * near.z <= 0.0
+		var other := _ways(hz, aside, 0.0, shut)
+		_t.check("%d Hz, middle %d m beside: to the other side where the near one is shut" % [hz, aside],
+			other["signs"] > hz / 3 and other["ways"] == [-near], str(other))
+	var none := _ways(hz, 1.0, 0.0, func(_from: Vector3, _to: Vector3) -> bool: return false)
+	_t.check("%d Hz, both sides shut: the sign is up and points nowhere" % hz, none["ways"] == [Vector3.ZERO] and none["signs"] > hz / 3, str(none))
+	var wobble := _ways(hz, 0.0, 0.6, Callable())
+	_t.check("%d Hz, a ball that wobbles over the middle line: the side stays" % hz,
+		wobble["crossed"] >= 2 and not wobble["ways"].is_empty() and wobble["ways"].all(func(way: Vector3) -> bool: return way.dot(wobble["ways"][0]) > 0.9), str(wobble))
+
+
+# Metres of ground along a line of points, where the ground ends DROP_M beside the way on each of these sides.
+func _ground_to(sides: Array[float], line: Array[Vector3]) -> float:
+	var metres := 0.0
+	for k in line.size() - 1:
+		var length := line[k].distance_to(line[k + 1])
+		for i in ceili(length / 0.1):
+			var at := line[k].move_toward(line[k + 1], i * 0.1)
+			if sides.any(func(side: float) -> bool: return at.z * side > DROP_M):
+				return metres + i * 0.1
+		metres += length
+	return INF
+
+
+# A way that ends at a drop, that is too long for the time left or that the ball cannot steer is not told.
+func _keeps_quiet(hz: int) -> void:
+	var right := Vector3.BACK
+	# The middle of the mark lies 1 m to one side, so the near side is the other.
+	for side: float in [1.0, -1.0]:
+		var middle := right * side
+		for row: Array in [["no drop", [] as Array[float], -middle], ["a drop on the near side", [-side] as Array[float], middle], ["a drop on both sides", [-1.0, 1.0] as Array[float], Vector3.ZERO]]:
+			var seen := _ways(hz, side, 0.0, Callable(), _thrown(middle, 7.5, 1.6),
+				func(watch: NearMiss) -> void: watch.ground_on = func(line: Array[Vector3]) -> float: return _ground_to(row[1], line))
+			_t.check("%d Hz, middle %d m beside, %s: the arrow is %s" % [hz, side, row[0], row[2]], seen["signs"] > hz / 3 and seen["ways"] == [row[2]], str(seen))
+	var lane: Telegraph = Telegraph.secondary_lane(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, -40.0), right, 80.0, 5.0, 1.0)
+	_silent(hz, "a long lane across the way", lane, Callable())
+	_silent(hz, "a mark too wide for the time left", _thrown(right, 8.0, 1.0), Callable())
+	_silent(hz, "a pull holds the ball", _thrown(right, 3.5, 1.0), func(watch: NearMiss) -> void: watch.line = func() -> Vector3: return Vector3.RIGHT)
+	_silent(hz, "the ball flies from the start", _thrown(right, 3.5, 1.0), func(watch: NearMiss) -> void: watch.rests = func() -> bool: return false)
+
+
+func _silent(hz: int, name: String, mark: Telegraph, prepare: Callable) -> void:
+	var seen := _ways(hz, 1.0, 0.0, Callable(), mark, prepare)
+	_t.check("%d Hz, %s: the sign is up without an arrow" % [hz, name], seen["signs"] > hz / 3 and seen["ways"] == [Vector3.ZERO], str(seen))
+
+
+# Every way the early sign points in one roll, each once, and in how many ticks it is up before the ball is in the mark.
+func _ways(hz: int, aside: float, swing: float, rolls: Callable, other: Telegraph = null, prepare := Callable()) -> Dictionary:
+	var mark := other if other != null else _thrown(Vector3(0.0, 0.0, aside), 3.5, 1.0)
+	# The ball is at x = 0 when the blow lands.
+	var back := 14.0 * mark.warn_seconds
+	var ball := _rolling(Vector3(-back, 1.0, 0.0), Vector3(14.0, 0.0, 0.0))
+	var watch := _watcher(ball, _ground)
+	watch.set("moving", ball.speed)
+	watch.rolls = rolls
+	if prepare.is_valid():
+		prepare.call(watch)
+	var seen := {"signs": 0, "ways": [], "crossed": 0}
+	var was := 0.0
+	for i in range(1, roundi(mark.warn_seconds * hz)):
+		var turn := TAU * 3.0 * i / hz
+		ball.at = Vector3(-back + 14.0 * i / hz, 1.0, swing * sin(turn))
+		# It rolls a little to and fro as it goes: less than the swing itself would ask for, so that it stays on its way.
+		ball.course.z = swing * cos(turn)
+		mark.step(1.0 / hz)
+		watch.step(1.0 / hz)
+		if watch.standing_in() >= 0.0:
+			break
+		var sign := watch.at_ball()
+		if sign.is_empty():
+			continue
+		seen["signs"] += 1
+		seen["crossed"] += int(was * ball.at.z < 0.0)
+		was = ball.at.z
+		var way: Vector3 = sign.get("dir", Vector3.ZERO)
+		if not seen["ways"].any(func(known: Vector3) -> bool: return known.distance_to(way) < 0.01):
+			seen["ways"].append(way.snappedf(0.001))
+	watch.free()
+	mark.free()
+	return seen
 
 
 func _same(hz: int, name: String, seen: Dictionary) -> void:
