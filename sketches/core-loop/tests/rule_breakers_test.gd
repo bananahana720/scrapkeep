@@ -18,7 +18,7 @@ func _run() -> void:
 	await _wall()
 	await _floor()
 	_arena()
-	_close()
+	await _close()
 
 
 func _offers() -> void:

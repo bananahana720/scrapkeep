@@ -13,7 +13,7 @@ func _run() -> void:
 	await _stand("rule_breakers_pot_test")
 	await _pot()
 	await _together()
-	_close()
+	await _close()
 
 
 func _pot() -> void:

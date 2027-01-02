@@ -33,9 +33,10 @@ func _run() -> void:
 		await _dive_loses_one()
 		await _two_hold()
 		await _somebody_elses()
+		await _hovering()
 		await _landing_jump()
 		await _next_run()
-	_close()
+	await _close()
 
 
 func _tough(pack: Array[Node3D]) -> void:
@@ -135,7 +136,7 @@ func _air_loses_one() -> void:
 
 # The same for one that is beaten on its way down.
 func _dive_loses_one() -> void:
-	var it: Node3D = _hold("no_floor")
+	var _it: Node3D = _hold("no_floor")
 	_game.player.reset_to(_base)
 	var pack := _crowd(8, 3.0)
 	await _seconds(0.5)
@@ -198,6 +199,32 @@ func _two_hold() -> void:
 	_drop("no_floor")
 
 
+# A drone sets its own height, so it would never come down to be let go.
+func _hovering() -> void:
+	var it: Node3D = _hold("no_floor")
+	_game.player.reset_to(_base)
+	var pack := _crowd(3, 3.0)
+	var drone: Node3D = _game.ctx.spawner.spawn_enemy("winch_drone", _base + Vector3(2.5, 4, 1))
+	pack.append(drone)
+	await _seconds(0.3)
+	_tough(pack)
+	it.throw_up()
+	_t.check("drone: the others go up, it does not", it.in_air().size() == 3 and not drone in it.in_air(), "%d" % it.in_air().size())
+	_clear(pack)
+	_drop("no_floor")
+
+
+# Whoever holds it gives it back while the wall still pulls it, as the ball's own ram does after a moment.
+func _given_back(wall: Node3D, enemy: Node3D) -> void:
+	_game.player.hold_ahead(enemy)
+	wall.turn_down(_base + Vector3(0, 1, 16.9), Vector3(0, 0, -1))
+	_game.player.put_down(enemy)
+	await _ticks(3)
+	_t.check("rammed: it stays let through for as long as the wall pulls it", enemy in wall.falling() and _let_through(enemy), "")
+	wall.forget()
+	_t.check("rammed: and is let go after that", not _let_through(enemy), "")
+
+
 # As one that the ball carries ahead to throw it.
 func _somebody_elses() -> void:
 	var wall: Node3D = _hold("wrong_way_down")
@@ -211,6 +238,7 @@ func _somebody_elses() -> void:
 	wall.forget()
 	_t.check("carried: who held it first still does", _let_through(pack[0]) and not _let_through(pack[1]), "")
 	_game.player.put_down(pack[0])
+	await _given_back(wall, pack[2])
 	_clear(pack)
 	_drop("wrong_way_down")
 

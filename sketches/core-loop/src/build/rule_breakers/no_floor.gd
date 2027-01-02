@@ -4,6 +4,8 @@ extends "res://src/build/rule_breakers/effect.gd"
 # machines around it with it. Slam again and those above the ring on the ground come down where the ball comes down.
 # Only a catch earns the next throw, three in a row at most. Without the jump a slam is the slam it always was.
 
+const Enemy := preload("res://src/combat/enemy.gd")
+
 # How fast a thrown machine comes down again, in m/s each second: more than the ball does.
 const MACHINE_FALL := 26.0
 const STANDS := 0.6
@@ -12,6 +14,8 @@ const SLAM_SPEED := 38.0
 # Below this drop there is no ground to come back to.
 const ABYSS_M := 25.0
 const OVER_S := 1.0
+# A caught machine that is not down by then is let go: it may hang on something, or be too far off to be told it stands.
+const DIVE_MORE_S := 0.5
 const SPRINGS := 3
 const SPRING_AT := Vector3(0.0, -0.25, 0.0)
 const SPRING_OUT := 1.12
@@ -26,6 +30,7 @@ var _slam_was := false
 var _up: Array[Node3D] = []
 var _spiked: Array[Node3D] = []
 var _air := 0.0
+var _dive := 0.0
 var _link := 1.0
 var _sprung := 9.0
 var _hoop: MeshInstance3D
@@ -134,7 +139,7 @@ func throw_up() -> void:
 	for enemy: Node3D in near(ball, p("radius"), 40):
 		if _up.size() >= int(p("most")):
 			break
-		if not throwable(enemy, p("most_weight")):
+		if not throwable(enemy, p("most_weight")) or keeps_height(enemy):
 			continue
 		_up.append(enemy)
 		rules.hold(enemy, part_id)
@@ -152,6 +157,9 @@ func _physics_process(delta: float) -> void:
 	if _window <= 0.0 and not _jumping:
 		_eaten = Vector3.ZERO
 	drop_beaten(_up)
+	drop_beaten(_spiked)
+	rules.keep_hold(_up)
+	rules.keep_hold(_spiked)
 	_show(delta)
 	if not live():
 		return
@@ -163,6 +171,7 @@ func _physics_process(delta: float) -> void:
 		_spike()
 	_slam_was = slamming
 	_air -= delta
+	_dive -= delta
 	if _air <= 0.0 and not _up.is_empty():
 		_drop_all()
 	_land_spikes()
@@ -170,6 +179,16 @@ func _physics_process(delta: float) -> void:
 		_rolling += delta
 		if _rolling >= p("rest"):
 			throws = 0
+
+
+# What hovers or lives in the ground sets its own height in every step: it goes up with nobody and comes down for nobody.
+static func keeps_height(enemy: Node3D) -> bool:
+	var kind: Script = enemy.get_script()
+	while kind != null:
+		if kind.resource_path in Enemy.OFF_THE_GROUND:
+			return true
+		kind = kind.get_base_script()
+	return false
 
 
 # Where the ball would come down if it slammed now.
@@ -191,6 +210,7 @@ func _spike() -> void:
 			if in_way.length() > STANDS:
 				enemy.call("knock", in_way.normalized(), in_way.length() / fall * 0.7 * weight(enemy))
 			_spiked.append(enemy)
+			_dive = maxf(_dive, fall + DIVE_MORE_S)
 			caught += 1
 		else:
 			rules.let_go(enemy, part_id)
@@ -206,7 +226,7 @@ func _land_spikes() -> void:
 	var still: Array[Node3D] = []
 	drop_beaten(_spiked)
 	for enemy: CharacterBody3D in _spiked:
-		if enemy.is_on_floor():
+		if enemy.is_on_floor() or _dive <= 0.0:
 			landed.append(enemy)
 		else:
 			# A push always lifts a machine a little, so its fall is told again until it is down.

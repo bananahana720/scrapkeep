@@ -68,6 +68,15 @@ func hold(enemy: Node3D, part_id: String) -> void:
 	_ctx.player.hold_ahead(enemy)
 
 
+# Asked in every step an item holds machines: whoever held one before may have given it back, as the ball's own ram does.
+func keep_hold(list: Array[Node3D]) -> void:
+	var through: ExceptionHold = _ctx.player.exceptions
+	for enemy in list:
+		if not through.holding(enemy) or through.releasing(enemy):
+			(_holders.get(enemy.get_instance_id(), []) as Array).erase(OTHERS)
+			_ctx.player.hold_ahead(enemy)
+
+
 func let_go(enemy: Node3D, part_id: String) -> void:
 	var by: Array = _holders.get(enemy.get_instance_id(), [])
 	by.erase(part_id)

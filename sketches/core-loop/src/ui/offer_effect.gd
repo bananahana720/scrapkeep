@@ -184,7 +184,7 @@ static func compare(id: String, held: Array) -> Array:
 		"no_floor":
 			return ["%d" % e.most_throws, "throws"]
 		"ramrod":
-			return ["%d" % e.through, "machines"]
+			return ["%d" % (e.through + 1), "machines"]
 		"the_pot":
 			return ["%d" % e.hoops, "rams"]
 		"warden_ward":

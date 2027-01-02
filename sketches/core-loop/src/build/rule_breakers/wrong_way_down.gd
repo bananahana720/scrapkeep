@@ -140,6 +140,7 @@ func _physics_process(delta: float) -> void:
 	_left -= delta
 	_pull -= delta
 	drop_beaten(_falling)
+	rules.keep_hold(_falling)
 	var share := clampf(_left / p("seconds"), 0.0, 1.0)
 	_mat.albedo_color.a = 0.25 + 0.6 * share
 	for i in RINGS:

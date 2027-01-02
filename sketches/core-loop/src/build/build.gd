@@ -311,7 +311,8 @@ func setup(ctx_ref) -> void:
 		ctx.given.keep(LOOT, _loot_now)
 		ctx.given.keep(LAID, scrap.laid_gone)
 		ctx.given.keep(LYING, scrap.lying)
-		ctx.given.keep(BOULDER, rules.boulder_now)
+		var given: ParkGiven = ctx.given
+		given.keep(BOULDER, rules.boulder_now)
 		ctx.given.keep(RACKS, racks.as_it_stands)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
