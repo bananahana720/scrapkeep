@@ -154,8 +154,9 @@ static func row(kind: String, enemy: Object, attack: String) -> Dictionary:
 			return {}
 		lead += float(value)
 	var shape: String = EventKinds.attack_glyph(attack) if spec.attacks.size() > 1 else spec.shape
+	var own: Dictionary = spec.get("sounds", {})
 	return {"attack": attack, "phase": "none" if attack == EventKinds.NONE else "windup",
-		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": EventKinds.NONE if attack in spec.get("general", []) else spec.get("sounds", {}).get(attack, spec.sound),
+		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": EventKinds.NONE if attack in spec.get("general", []) else String(own.get(attack, spec.sound)),
 		"heard_from_body": spec.get("heard_from_body", false), "ends_with_windup": spec.get("ends_with_windup", false)}
 
 

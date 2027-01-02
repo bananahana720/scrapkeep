@@ -4272,17 +4272,21 @@ func _order_warnings() -> void:
 		_stop_held_voice(voice["handle"])
 	for voice in _warnings.voices():
 		if MixRows.keeps_level(voice["sound"]):
-			voice["meets"] = (voice["attacks"] as Array).any(_ball_meets)
+			var attacks: Array = voice["attacks"]
+			voice["meets"] = attacks.any(_ball_meets)
 
 
 # The picture's own answer (near_miss.gd), so that the sign at the ball and the sound of a mark never disagree. An attack
 # whose mark cannot say so, as one in the air, counts as one the ball meets.
 func _ball_meets(one: Dictionary) -> bool:
-	var mark: Node = one["node"].get_ref() if one["node"] != null else null
-	if mark == null or not mark.has_method("descriptor") or not ctx.mark_meets.is_valid():
+	var source: WeakRef = one["node"]
+	var mark: Node = source.get_ref() if source != null else null
+	var answer: Callable = ctx.mark_meets
+	if mark == null or not mark.has_method("descriptor") or not answer.is_valid():
 		return true
-	var hit: Dictionary = ctx.mark_meets.call(mark, INF, maxf(0.0, float(one["lands"]) - clock))
-	if not hit.is_empty() or bool(mark.call("contains", ctx.player.shown_position())):
+	var hit: Dictionary = answer.call(mark, INF, maxf(0.0, float(one["lands"]) - clock))
+	var ball: Node3D = ctx.player
+	if not hit.is_empty() or bool(mark.call("contains", ball.call("shown_position"))):
 		return true
 	var what: Dictionary = mark.call("descriptor")
 	return bool(what.get("air", false))

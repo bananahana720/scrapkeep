@@ -12,6 +12,7 @@ extends SceneTree
 # The first to land is in front, two more stand back, the rest wait silently and nobody starts anew. One that is broken
 # off or batted back stops at once, and what flies back at its thrower says nothing. One that the ball will miss stands
 # back with distance, one that it will be in never does, and the whistle rises when the answer turns.
+const Audio := preload("res://src/presentation/audio.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LandingTimes := preload("res://src/presentation/landing_times.gd")
@@ -224,12 +225,12 @@ func _far_marks() -> void:
 		var answer := {"meets": meets or _plant == "far"}
 		_game.ctx.mark_meets = func(_mark: Node, _within_s: float, _known_s: float) -> Dictionary:
 			return {"left": 1.0} if answer["meets"] else {}
-		var ring: Node3D = Telegraph.ring(_game, _game.ctx.terrain, Threat.Type.PROJECTILE, _ball + Vector3(gap_m, 0.0, 0.0), reach)
+		var ring: Telegraph = Telegraph.ring(_game, _game.ctx.terrain, Threat.Type.PROJECTILE, _ball + Vector3(gap_m, 0.0, 0.0), reach)
 		ring.warn_seconds = 1.9
 		await _frames(60)
 		answer["meets"] = answer["meets"] or turns
 		await _frames(40)
-		var voices: Array = _audio.warning_voices().filter(func(voice: Dictionary) -> bool: return voice["sound"] == SOUND)
+		var voices := _whistles()
 		var heard: float = voices[0]["db"] if voices.size() == 1 else NAN
 		ring.free()
 		return heard
@@ -242,18 +243,23 @@ func _far_marks() -> void:
 	_game.ctx.mark_meets = _shared
 	var said := func(at: Vector3, reach: float) -> Array:
 		await _clean()
-		var ring: Node3D = Telegraph.ring(_game, _game.ctx.terrain, Threat.Type.PROJECTILE, at, reach)
+		var ring: Telegraph = Telegraph.ring(_game, _game.ctx.terrain, Threat.Type.PROJECTILE, at, reach)
 		ring.warn_seconds = 1.9
 		await _frames(60)
-		var meets: Array = _audio.warning_voices().filter(func(voice: Dictionary) -> bool: return voice["sound"] == SOUND).map(func(voice: Dictionary) -> bool: return voice["meets"])
+		var meets := _whistles().map(func(voice: Dictionary) -> bool: return voice["meets"])
 		ring.free()
 		return meets
-	_t.eq("the game's own answer: yes around the ball", await said.call(_ball, 60.0), [true])
-	_t.eq("the game's own answer: no for a mark far off its way", await said.call(_ball + Vector3(80.0, 0.0, 0.0), 3.0), [false])
-	_t.near("the whistle for a far mark that the ball will be in is as loud as for a near one", far, near, 0.1)
-	_t.near("the whistle for a far mark that the ball will miss stands 12 dB back", missed - near, MixRows.COUNTDOWNS[SOUND]["past"]["db"], 0.1)
-	_t.near("one that lands right beside the ball stays whole", beside, near, 0.1)
-	_t.near("it rises when the ball turns into the mark", turned, near, 0.1)
+	var _ok1 := _t.eq("the game's own answer: yes around the ball", await said.call(_ball, 60.0), [true])
+	var _ok2 := _t.eq("the game's own answer: no for a mark far off its way", await said.call(_ball + Vector3(80.0, 0.0, 0.0), 3.0), [false])
+	var _ok3 := _t.near("the whistle for a far mark that the ball will be in is as loud as for a near one", far, near, 0.1)
+	var _ok4 := _t.near("the whistle for a far mark that the ball will miss stands 12 dB back", missed - near, MixRows.COUNTDOWNS[SOUND]["past"]["db"], 0.1)
+	var _ok5 := _t.near("one that lands right beside the ball stays whole", beside, near, 0.1)
+	var _ok6 := _t.near("it rises when the ball turns into the mark", turned, near, 0.1)
+
+
+func _whistles() -> Array[Dictionary]:
+	var audio: Audio = _audio
+	return audio.warning_voices().filter(func(voice: Dictionary) -> bool: return voice["sound"] == SOUND)
 
 
 # Every thrower in the table knows its own time.
