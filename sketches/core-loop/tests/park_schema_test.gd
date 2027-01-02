@@ -250,6 +250,9 @@ func _planted_rows() -> void:
 	# The kind's spec keys contraptions.gd reads.
 	_plant("launcher without target", "deck_cannon", "missing",
 		func(p): _row(p, "contraption_rows", "deck_cannon").erase("target"))
+	# A slow ball hung in the air for 8 s over the Pit's geysers, with nothing to steer.
+	_plant("a launcher that throws a slow ball too slowly", "deck_cannon", "flight",
+		func(p: Dictionary) -> void: _row(p, "contraption_rows", "deck_cannon")["floor"] = 16.0)
 
 
 # Pilot lines for the fixture, built here (assets/park/park_test/lines.json is KB7's).
