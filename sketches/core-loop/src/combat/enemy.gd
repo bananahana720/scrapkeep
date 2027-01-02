@@ -31,6 +31,8 @@ const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Thunder := preload("res://src/core/thunder.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
+# A body built of this many parts at most casts a shadow like a machine in one piece.
+const FEW_PARTS := 7
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
@@ -483,6 +485,7 @@ var _has_phys_proc := false
 var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
 var _hull_parts: Array[GeometryInstance3D] = []
+var _few_parts := false
 # In the machine's own space, measured once at the first shot that lands on it.
 var _shown_box := AABB()
 const ARMOUR_REACH := 3.0
@@ -3488,6 +3491,8 @@ func _dress_bake() -> void:
 		if role == "warden" or not use_single_pass:
 			InkOutline.apply(self, role, owned)
 		_cache_lod_nodes()
+		# What it hangs up later, such as a net, doesn't count.
+		_few_parts = _casting_parts() <= FEW_PARTS
 		apply_shadow_lod(_casts_shadow() and lod_tier == LodTier.NEAR)
 		apply_outline_lod(lod_tier == LodTier.NEAR)
 
@@ -3553,9 +3558,16 @@ func is_shadow_caster_kind() -> bool:
 	return _is_priority
 
 
-# A machine is one mesh, so its shadow costs one draw. A body of twenty parts has to earn it.
+# A machine is one mesh, so its shadow costs one draw. A body of twenty parts has to earn it. Without a shadow on the
+# ground nobody sees how high a body hovers.
 func _casts_shadow() -> bool:
-	return _is_priority or machine != null
+	return _is_priority or machine != null or _few_parts
+
+
+func _casting_parts() -> int:
+	return _hull_parts.filter(func(part: GeometryInstance3D) -> bool:
+		var view := part as MeshInstance3D
+		return not part.get_meta("no_shadow", false) and (view == null or (view.mesh != null and not view.mesh is ImmediateMesh))).size()
 
 
 func is_telegraphing() -> bool:
