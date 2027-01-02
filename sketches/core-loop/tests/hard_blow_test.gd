@@ -71,6 +71,7 @@ func _process(_delta: float) -> bool:
 	_game.ctx.events.pressure_changed.emit(0.5)
 	_t.check("the pressure makes it a fight", _audio.mix_state() in MixRows.FIGHT_STATES, _audio.mix_state())
 	_pitch()
+	_thrown()
 	_level()
 	_hurt()
 	_order()
@@ -93,17 +94,35 @@ func _process(_delta: float) -> bool:
 
 
 # The cue rows of one hit of the ball, long after the last.
-func _hit(force: float, guard := 0.0, after_s := 10.0) -> Array:
+func _hit(force: float, guard := 0.0, after_s := 10.0, kind := "ram") -> Array:
 	_audio.clock += after_s
 	_audio.clear_sound_gap()
 	_audio.cue_log.clear()
 	_enemy.guard = guard
-	_game.ctx.events.enemy_struck.emit(_enemy, "ram", force)
+	# Each hit is in a tick of its own: a crowd hears only so many in one.
+	_audio._horde_tick_id = -1
+	_game.ctx.events.enemy_struck.emit(_enemy, kind, force)
 	return _audio.cue_log.filter(func(c): return c[0] == "enemy_struck" and c[1] == "ball_blow" and c[2] == "now")
 
 
 func _pitches(force: float) -> Array:
 	return [0.0, 30.0, 55.0, 95.0].map(func(guard): return snappedf(_hit(force, guard)[0][4], 0.001))
+
+
+# A machine thrown hard lands like the ball, in a big crowd too. A whole row that it goes through is not a row of thuds.
+func _thrown() -> void:
+	for crowd: bool in [false, true]:
+		_game.set_meta("horde_active", crowd)
+		_audio._horde_on_cached = crowd
+		var said := " in a big crowd" if crowd else ""
+		_t.eq("a machine thrown hard is one thud%s" % said, _hit(HARD * 2.0, 0.0, 10.0, "pin").size(), 1)
+		_t.check("with room in the music%s" % said, _audio.music_dsp.snapshot()["kick_db"] < 0.0)
+		_t.eq("the next one right behind it is none%s" % said, _hit(HARD * 2.0, 0.0, 0.1, "pin").size(), 0)
+		_t.eq("a ram right behind it is one%s" % said, _hit(HARD * 2.0, 0.0, 0.1).size(), 1)
+		_t.eq("a soft throw is none%s" % said, _hit(HARD - 1.0, 0.0, 10.0, "pin").size(), 0)
+		_t.eq("and hushes nothing%s" % said, _audio.blow_hush_db(), 0.0)
+	_audio._horde_on_cached = false
+	_game.remove_meta("horde_active")
 
 
 func _pitch() -> void:

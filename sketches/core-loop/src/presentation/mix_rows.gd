@@ -100,8 +100,11 @@ const LANES := {
 
 # The kinds of strike that are the ball's own work: its body, and what it bats, swings or throws. Any other is a shot's.
 const BALL_STRIKES := ["stomp", "ram", "slam", "pin", "shell", "flail", "debris"]
-# What counts as a hard blow from HARD_BLOW_FORCE on: the ball's own, and a machine it threw.
-const HEAVY_STRIKES := ["stomp", "ram", "slam", "pin"]
+# The ball's own body. From HARD_BLOW_FORCE on it is a hard blow.
+const BODY_STRIKES := ["stomp", "ram", "slam"]
+# So is a machine that hits another as hard. It can go through a whole row of them: one thud in so many seconds, and the
+# others are small hits.
+const THROWN_BLOW_GAP_S := 0.25
 
 
 static func lane_of(sound: String, warning: bool, shot := false) -> String:

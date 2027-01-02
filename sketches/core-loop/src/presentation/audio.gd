@@ -6999,19 +6999,24 @@ func _is_futile(enemy: Node3D) -> bool:
 	return ctx != null and DullHit.futile(ctx, enemy)
 
 
+func _is_hard_blow(kind: String, force: float) -> bool:
+	return force >= MixRows.HARD_BLOW_FORCE and (kind in MixRows.BODY_STRIKES
+			or (kind == "pin" and clock - _hard_blow_at >= MixRows.THROWN_BLOW_GAP_S))
+
+
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var shot := not kind in MixRows.BALL_STRIKES
 	_struck_by_shot = shot
 	if _is_futile(enemy):
 		return
-	var hard := force >= MixRows.HARD_BLOW_FORCE and kind in MixRows.HEAVY_STRIKES
-	if kind in ["stomp", "ram", "slam"]:
+	var hard := _is_hard_blow(kind, force)
+	if kind in MixRows.BODY_STRIKES:
 		_ball_blow_at = clock
 		_chain_ball_hit()
 	if hard:
 		_land_hard_blow()
 	_answer_armour(enemy, shot)
-	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
+	if kind == "synergy" or (_horde_on_cached and not hard and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
 			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
 			play("enemy_struck", -11.0, Harmony.ratio(syn_step), "SFX", "synergy_hit", -1, shot)
@@ -7024,7 +7029,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 			_pay_beat(enemy, kind)
 		return
 	# A machine thrown this hard lands like the ball itself. A softer one is a small hit.
-	var contact := hard or kind in ["stomp", "ram", "slam"]
+	var contact := hard or kind in MixRows.BODY_STRIKES
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0 + (Thunder.gun_db() if shot else 0.0)
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)

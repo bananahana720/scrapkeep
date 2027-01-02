@@ -457,6 +457,7 @@ func _room_for_a_hit(dsp: MusicDsp, machine: Node3D, kick: Dictionary) -> void:
 	var events: GameEvents = _game.ctx.events
 	var depth := func(kind: String, force: float) -> float:
 		dsp.step_moments(10.0)
+		_game.presentation.audio.clock += 10.0
 		events.enemy_struck.emit(machine, kind, force)
 		return snappedf(dsp.snapshot()["kick_db"], 0.01)
 	var depths: Array = [MixRows.HARD_BLOW_FORCE, 90.0, kick["full_force"], 400.0].map(func(force: float) -> float: return depth.call("ram", force))
@@ -485,6 +486,9 @@ func _room_for_a_hit(dsp: MusicDsp, machine: Node3D, kick: Dictionary) -> void:
 		and dsp.snapshot()["drums_db"] < -2.0 and dsp.snapshot()["drums_db"] > float(kick["db"]) * 0.6, str(dsp.snapshot()["drums_db"]))
 	dsp.step_moments(float(kick["hold_s"]) + float(kick["back_s"]) + 0.001)
 	_check("then the band is whole", band.call() == [0.0, 0.0] and absf(dsp.snapshot()["drums_db"]) < 0.01, str(band.call()))
+	dsp.step_moments(10.0)
+	var _sides: Array = [dsp.kick(kick, 0.0, true), dsp.kick(kick, 1.0, false)]
+	_check("a hit in the other band closes the first one's", band.call() == [0.0, 0.0] and dsp.snapshot()["kick_db"] < -8.0, str(dsp.snapshot()))
 	dsp.step_moments(10.0)
 
 
