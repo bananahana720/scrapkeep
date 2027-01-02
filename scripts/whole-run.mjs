@@ -9,7 +9,7 @@ import { CORES, enterQueue } from "./lib/queue.mjs";
 const HELP = `One robot plays one run on a fresh save, from the title to the end and back to the title, without a screen.
 
   node scripts/whole-run.mjs             the run a player gets
-  node scripts/whole-run.mjs --beyond    the same run with the stages that are still being built behind it
+  node scripts/whole-run.mjs --beyond    the same run with every stage, also where a launch ends after six
 
 At each border between two parks the game is closed and started again, and the run goes on by Continue.
 --seed is the robot's (1), --pilot its pilot. --blows is how hard it is hit, 1 as a player is (0.05): this asks whether

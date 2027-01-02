@@ -3,9 +3,16 @@
 vec3 p = v_vertex;
 vec3 face = normalize(w_normal);
 vec3 facet = world_facet(p, face);
-vec4 masks = world_deposit_masks(p, world_deposit_at(p), 0.0);
-Surface floor_scan = world_ground(p, face, masks, 0.0);
-Surface wall_scan = world_rock(p, face, 0.64, 0.0);
+// How dark its cracks are (0.72 to 1, world_finish()) moves the line between ground and rock by 0.16 * 0.28 at most. Past that
+// only one of the two is seen, so the other is not worked out.
+Surface floor_scan = Surface(vec3(0.2), face, 0.95, 1.0);
+if (facet.y > 0.575) {
+	floor_scan = world_ground(p, face, world_deposit_masks(p, world_deposit_at(p), 0.0), 0.0);
+}
+Surface wall_scan = Surface(vec3(0.2), face, 0.95, 1.0);
+if (facet.y < 0.865) {
+	wall_scan = world_rock(p, face, 0.64, 0.0);
+}
 float rock = 1.0 - smoothstep(0.62, 0.82, facet.y + 0.16 * (floor_scan.occlusion - wall_scan.occlusion));
 vec3 broad = texture(noise_texture, p.xz * 0.0083).rgb;
 vec3 grain = texture(noise_texture, p.xz * 0.071).rgb;
