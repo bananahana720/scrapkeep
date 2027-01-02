@@ -110,9 +110,6 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 	out.routes = routes
 	var from_line: PackedFloat32Array = graph.search(line)
 	out.from_line = from_line
-	# Such a park seats its own rooms only, also where its ground would have room for one more.
-	if not Modifier.has_far_rooms(map):
-		return out
 	var hazards := PackedInt32Array()
 	for home in map.park.home_rows:
 		hazards.append_array(index.row_nodes(home.site))
@@ -138,7 +135,8 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 			keep_out.append({"at": at, "radius": Placement.RING_M})
 		for site in RogueDirector.read_sites(String(map.park.map)).get("miniboss_sites", []):
 			keep_out.append({"at": Vector2(site.at[0], site.at[1]), "radius": float(site.radius_m)})
-	for n in range(Graph.SIDE * Graph.SIDE):
+	# A park without outer rooms seats its own only, also where its ground would have room for one more.
+	for n in range(Graph.SIDE * Graph.SIDE if Modifier.has_far_rooms(map) else 0):
 		var f: int = graph.flags(n)
 		if f & Graph.DOOR_OK == 0 or f & (Graph.LINE | Graph.WARDEN | Graph.GUARDED | Graph.UNDER | Graph.DECK) != 0:
 			continue
