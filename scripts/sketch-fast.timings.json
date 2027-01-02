@@ -1792,7 +1792,6 @@
     "tests/stub_boss_phase_test.gd": 12300,
     "tests/stub_boss_read_test.gd": 9200,
     "tests/stub_boss_seat_test.gd": 6500,
-    "tests/summary_chase_test.gd": 5400,
     "tests/summary_rows_test.gd": 12600,
     "tests/summary_supper_keys_test.gd": 55501,
     "tests/surge_course_park_test.gd": 32800,

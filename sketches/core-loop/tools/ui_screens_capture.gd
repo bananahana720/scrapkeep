@@ -7,9 +7,12 @@ const Achievements := preload("res://src/core/achievements.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 
 
 const SCREENS := [
+	{"name": "title", "group": "title", "reach": "_reach_title", "ready": "_ready_title", "what": "The title menu"},
+	{"name": "pilot-select", "group": "title", "reach": "_reach_pilots", "ready": "_ready_pilots", "what": "The pilot choice"},
 	{"name": "settings-display", "group": "title", "reach": "_reach_settings", "tab": 0, "ready": "_ready_settings", "what": "Settings from the title, Display tab"},
 	{"name": "settings-controls", "group": "title", "reach": "_reach_settings", "tab": 1, "ready": "_ready_settings", "what": "Settings from the title, Controls tab"},
 	{"name": "settings-look", "group": "title", "reach": "_reach_settings", "tab": 2, "ready": "_ready_settings", "what": "Settings from the title, Look tab"},
@@ -170,7 +173,7 @@ func _save(index: int, name: String) -> Dictionary:
 	for y in range(0, image.get_height(), 24):
 		for x in range(0, image.get_width(), 24):
 			seen[image.get_pixel(x, y).to_html(false)] = true
-	var shot := {"screen": name, "file": file, "bytes": bytes, "colours": seen.size(), "flat": seen.size() < 8, "size": [image.get_width(), image.get_height()]}
+	var shot := {"screen": name, "file": file, "bytes": bytes, "colours": seen.size(), "flat": seen.size() < 8, "size": [image.get_width(), image.get_height()], "on_screen": WordBudget.clutter(root)}
 	_shots.append(shot)
 	return shot
 
@@ -227,6 +230,22 @@ func _fresh_run() -> void:
 
 func _pick_open() -> bool:
 	return _game.get_node("Workshop").pick.is_open()
+
+
+func _reach_title() -> void:
+	pass
+
+
+func _ready_title() -> bool:
+	return _game.flow.state_name() == "title" and _game.screens.button_for("quit") != null
+
+
+func _reach_pilots() -> void:
+	_game.flow.press_start()
+
+
+func _ready_pilots() -> bool:
+	return _game.flow.state_name() == "class_select" and _game.screens.roster_visible()
 
 
 func _reach_settings() -> void:

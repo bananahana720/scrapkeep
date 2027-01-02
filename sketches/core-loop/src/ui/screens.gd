@@ -1,20 +1,15 @@
 extends CanvasLayer
 
-const UiDraw := preload("res://src/ui/ui_draw.gd")
 const RESULTS_ODDS_PATH := "res://src/ui/results_odds.gd"
-const BUILD_READOUT_PATH := "res://src/ui/build_readout.gd"
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 
 const Palette := preload("res://src/core/palette.gd")
-const SUMMARY_ROWS_PATH := "res://src/ui/summary_rows.gd"
 const EVENT_KINDS_PATH := "res://src/core/event_kinds.gd"
-const ICONS_PATH := "res://src/ui/icons.gd"
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const Makers := preload("res://src/ui/makers.gd")
 const TitleSign := preload("res://src/ui/title_sign.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
-const LineScroll := preload("res://src/ui/line_scroll.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
@@ -34,16 +29,12 @@ const ENDING_SEQUENCE_PATH := "res://src/ui/ending_sequence.gd"
 const EndingPrep := preload("res://src/ui/ending_prep.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
-const DEATH_TIPS_PATH := "res://src/core/death_tips.gd"
 const DEATH_CAUSE_PATH := "res://src/core/death_cause.gd"
-const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
-const CHASE_PLATE_PATH := "res://src/ui/chase_plate.gd"
 const PageShell := preload("res://src/ui/page_shell.gd")
 const RESULTS_PILOT_PATH := "res://src/ui/results_pilot.gd"
 const VICTORY_SEAL_PATH := "res://src/ui/victory_seal.gd"
 const REWARD_CEREMONY_PATH := "res://src/presentation/reward_ceremony.gd"
 const KEEP_CLEAR_GROUP := "word_keep_clear"
-const TITLE_OBJECTIVE := "A machine runs your world \"perfectly\". Take it back. Get heavy, break the Wardens, smash their cores."
 const CAMP_LINE_GROUP := "camp_line"
 const DAWN_YARD_PATH := "res://assets/ui/title/card.webp"
 # The picture gives way to the live view of the same place, so that whoever stands there does not pop up.
@@ -70,32 +61,21 @@ const WON_PAGE_S := 2.0
 const STAMP_TIME := 0.18
 const STAMP_TILT := -6.0
 const ENDING_HOLD := 1.0
-const PILOT_LINE := "Loose cannons, all of them. Pick one."
 const COMIC_PAGE_PATH := "res://src/ui/comic_page.gd"
-const COMIC_HEIGHT := 0.5
-const STAT_WORD_FONT := UiTokens.BODY
-const COMIC_MAX_HEIGHT := 540.0
+const COMIC_HEIGHT := 0.6
+const COMIC_MAX_HEIGHT := 648.0
 const COMIC_BODY_LINES := 3
 const COMIC_MIN_HEIGHT := 240.0
-const TIP_FONT := UiTokens.BODY
-const TIP_HEAD_FONT := UiTokens.BODY
-const TIP_WIDTH := 300.0
 const TIP_GAP := UiTokens.GAP_XL
-const TIP_SERIAL := 33
 const LATCH_CUE_AFTER := 0.5
 const LATCH_DIM := 0.12
 const BODY_WIDTH := 1000.0
-# How far the plate behind a block of numbers reaches past it.
-const PLATE_PAD := Vector2(UiTokens.GAP_XXL, UiTokens.GAP_L + UiTokens.GAP_XS)
-# The run ledger's window onto its lines; the rest scrolls.
-const LEDGER_WINDOW := 116.0
 # A won run's page keeps this much of the screen clear above its title and under its buttons, which is
 # 24 px on a 720 high window.
 const WON_FOOT := 30.0
-# A won run's numbers stand on the place just left, dimmed enough to read them.
+# A won run's page stands on the place just left, dimmed enough to read it.
 const WON_VEIL := 0.7
 const MEMO_FONT := UiTokens.BODY
-const MEMO_SERIAL := 48
 # The controller buttons game.pad_screen_key() reads on each page. The title's is its first row, set in _action().
 const PAD_ACTIONS := {
 	"dead": {"new": "pad_a", "class": "pad_y", "replay": "pad_x"},
@@ -122,19 +102,10 @@ var _title: Label
 var _wordmark: TextureRect
 var _mark: Label
 var _body: Label
-var _memo_stack: VBoxContainer
-var _memo: PanelContainer
 var _memo_words: Label
-var _body_tail: Label
-var _tip: Control
-var _tip_said := ""
-var _chase: Control
 var _latch_cue
 var _latch_held := 0.0
 var _latch_glyph := ""
-var _results: HBoxContainer
-var _stats: HBoxContainer
-var _recap: PanelContainer
 var _choices: ClassRow
 var _comic_row: HBoxContainer
 var _actions: HFlowContainer
@@ -255,15 +226,11 @@ func setup(game_ref) -> void:
 	_body.custom_minimum_size = Vector2(BODY_WIDTH, 0.0)
 	_body.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_child(_body)
-	_build_memo()
-	_results = _row(UiTokens.GAP_XXXL)
-	_content.add_child(_results)
-	_stats = _row(UiTokens.GAP_XL)
-	_results.add_child(_stats)
-	_recap = PanelContainer.new()
-	_recap.name = "RunLedger"
-	_recap.visible = false
-	_results.add_child(_recap)
+	_memo_words = _label(MEMO_FONT)
+	_memo_words.name = "ForemanMemo"
+	_memo_words.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS))
+	_memo_words.add_theme_color_override("font_color", UiTokens.HANDS[UiTokens.Hand.OLD_WORKS].ink)
+	_content.add_child(_memo_words)
 	_comic_row = _row(TIP_GAP)
 	_content.add_child(_comic_row)
 	_choices = ClassRow.new()
@@ -590,62 +557,17 @@ func _label(font_size: int) -> Label:
 	return label
 
 
-func _build_memo() -> void:
-	_memo_stack = VBoxContainer.new()
-	_memo_stack.name = "MemoStack"
-	_memo_stack.add_theme_constant_override("separation", UiTokens.GAP_S)
-	_memo_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_memo_stack.visible = false
-	_content.add_child(_memo_stack)
-	var plate = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, MEMO_SERIAL)
-	plate.bg_color = Color(plate.bg_color, 0.0)
-	plate.fade = 0.0
-	plate.content_margin_left = UiTokens.GAP_L
-	plate.content_margin_right = UiTokens.GAP_L
-	plate.content_margin_top = UiTokens.GAP_S
-	plate.content_margin_bottom = UiTokens.GAP_L
-	_memo = PanelContainer.new()
-	_memo.name = "ForemanMemo"
-	_memo.add_theme_stylebox_override("panel", plate)
-	PageShell.attach_plate_backing(_memo, UiTokens.Hand.OLD_WORKS)
-	_memo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_memo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_memo_stack.add_child(_memo)
-	_memo_words = _label(MEMO_FONT)
-	_memo_words.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS))
-	_memo_words.add_theme_color_override("font_color", UiTokens.HANDS[UiTokens.Hand.OLD_WORKS].ink)
-	_memo.add_child(_memo_words)
-	_body_tail = _label(UiTokens.LABEL)
-	_body_tail.name = "BodyTail"
-	_body_tail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body_tail.custom_minimum_size = Vector2(BODY_WIDTH, 0.0)
-	_body_tail.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_memo_stack.add_child(_body_tail)
-
-
-func _show_memo(memo: String, tail: String) -> void:
+func _show_memo(memo: String) -> void:
 	_memo_words.text = memo
-	_body_tail.text = tail if memo != "" else ""
-	_body_tail.visible = _body_tail.text != ""
-	_memo_stack.visible = memo != ""
-	if _body_tail.visible:
-		_balance(_body_tail, BODY_WIDTH)
+	_memo_words.visible = memo != ""
 
 
 func memo_text() -> String:
-	return _memo_words.text if _memo_stack.visible else ""
-
-
-func memo_plate() -> PanelContainer:
-	return _memo
+	return _memo_words.text if _state in END_STATES else ""
 
 
 func said_body() -> String:
-	var parts := PackedStringArray()
-	for piece in [_body.text, memo_text(), _body_tail.text if _memo_stack.visible else ""]:
-		if piece != "":
-			parts.append(piece)
-	return "\n".join(parts)
+	return "\n".join([_body.text, memo_text()].filter(func(piece: String) -> bool: return piece != ""))
 
 
 func _row(separation: int) -> HBoxContainer:
@@ -684,8 +606,6 @@ func _on_flow_changed(state: String) -> void:
 		_content.remove_child(_shot)
 		_shot.queue_free()
 		_shot = null
-	_recap.visible = state in END_STATES
-	PageShell.clear_children(_recap)
 	_play_plate = null
 	_title_more.hide()
 	_hide_page(_help_node)
@@ -706,19 +626,14 @@ func _on_flow_changed(state: String) -> void:
 	if _play_status_box != null:
 		_play_status_box.visible = false
 	_primary_action_text = ""
-	_tip = null
-	_tip_said = ""
-	_chase = null
 	_latch_held = 0.0
 	_mark.visible = false
 	_unstamp()
-	_results.visible = true
-	_stats.visible = true
 	_comic_row.visible = true
 	_choices.visible = state == "class_select"
 	_actions.visible = true
 	_fit_actions()
-	for row in [_stats, _comic_row, _choices, _actions]:
+	for row in [_comic_row, _choices, _actions]:
 		for child in row.get_children():
 			row.remove_child(child)
 			if child in _deck:
@@ -729,9 +644,8 @@ func _on_flow_changed(state: String) -> void:
 	match state:
 		"title":
 			game.flow.saved_run()
-			_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
-			for row in [_results, _comic_row]:
-				row.visible = false
+			_show(TITLE, Palette.AMBER, "")
+			_comic_row.visible = false
 			if game.flow.continue_ready:
 				_action("continue", "key_space", "Continue")
 				_action("start", "key_n", "New run")
@@ -742,9 +656,6 @@ func _on_flow_changed(state: String) -> void:
 			_action("camp", "key_k", "Camp")
 			_action("settings", "key_g", "Settings")
 			_action("help", "key_h", "Help")
-			_action("achievements", "key_a", "Achievements")
-			if game.ctx.profile != null and not game.ctx.profile.companion().is_empty():
-				_action("companion", "key_m", "Companion")
 			_action("quit", "key_esc", "Quit")
 			var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
 			var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
@@ -756,8 +667,8 @@ func _on_flow_changed(state: String) -> void:
 				_refusal.text = "The saved run would not load. %s" % continue_refusal()
 				button_for("start").grab_focus()
 		"class_select":
-			_show("", Palette.SAND, PILOT_LINE)
-			for row in [_results, _comic_row, _actions]:
+			_show("", Palette.SAND, "")
+			for row in [_comic_row, _actions]:
 				row.visible = false
 			while _deal_card():
 				pass
@@ -781,21 +692,10 @@ func _on_flow_changed(state: String) -> void:
 				_show_prologue_line()
 			_open_first_pilot()
 		"dead":
-			var said: String = game.flow.death_cause
-			var memo := ""
-			if said != "" and game.flow.death_tip != "":
-				memo = String((load(DEATH_CAUSE_PATH) as Script).call("memo", game.run.run_seed, game.run.stage, said, game.ctx.profile, _journal_pages(), game.run))
-			var tip_line := String((load(DEATH_TIPS_PATH) as Script).call("shown", game.flow.death_tip)) if game.flow.death_tip != "" else ""
-			if memo == "" and tip_line != "":
-				said += "\n" + tip_line
-			_show("SCRAPPED", Palette.SODIUM, said.strip_edges() if said.strip_edges() != "" else "Hull broken")
-			_summary_stats()
-			_show_chase()
-			_show_memo(memo, tip_line)
+			_show("SCRAPPED", Palette.SODIUM, "\n".join([_loss_words() if game.flow.death_cause != "" else "Hull broken", _ride_line()]))
+			_show_memo(_loss_memo())
 			_action("new", "key_n", "New run")
 			_action("class", "key_c", "Choose pilot")
-			if not game.run.companion.is_empty():
-				_action("companion", "key_m", "Companion")
 			if game.flow.can_replay_final_stage():
 				_action("replay", "key_t", "Replay stage %d" % game.ctx.stages.local(game.flow.final_stage()))
 			_guard = CLICK_GUARD
@@ -815,42 +715,31 @@ func _on_flow_changed(state: String) -> void:
 				_mark.visible = true
 				_stamp(_mark)
 		"summary":
-			var body := String(game.run.summary()["class"])
+			var said := PackedStringArray()
 			if game.flow.run_won and _victory_trophy != "":
 				_seal = (load(VICTORY_SEAL_PATH) as Script).new(_victory_trophy)
 				_veil.add_child(_seal)
 				var reduced_summary: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
 				_seal.pin(_comic_row, carry and not UiTokens.reduced_motion and not reduced_summary)
-			var memo := ""
-			var done := "" if game.flow.run_won else Worlds.done_before(game.ctx.stages.world_of(game.run.stage))
-			if done != "":
-				body += "\n" + done
-			if not game.flow.run_won and game.flow.death_cause != "":
-				body += "\n" + game.flow.death_cause
-				if game.flow.death_tip != "":
-					memo = String((load(DEATH_CAUSE_PATH) as Script).call("memo", game.run.run_seed, game.run.stage, game.flow.death_cause, game.ctx.profile, _journal_pages(), game.run))
-			var after := PackedStringArray()
+			if not game.flow.run_won:
+				var done := Worlds.done_before(game.ctx.stages.world_of(game.run.stage))
+				if done != "":
+					said.append(done)
+				if game.flow.death_cause != "":
+					said.append(_loss_words())
+			said.append(_ride_line())
 			if game.ctx.dev:
 				var odds := String((load(RESULTS_ODDS_PATH) as Script).call("text", game.run.summary().trade_pockets))
 				if odds != "":
-					after.append(odds)
+					said.append(odds)
 			var epitaph := String(_victory_boss.get("epitaph", ""))
 			if epitaph != "":
-				after.append(epitaph)
+				said.append(epitaph)
 			var ending: bool = game.flow.won_final() and not _victory_boss.is_empty()
 			if not ending:
 				_victory_boss = {}
-			var board := _board_line()
-			if board != "":
-				after.append(board)
-			if memo == "" and not after.is_empty():
-				body += "\n" + "\n".join(after)
-			_show("RUN COMPLETE" if game.flow.run_won else "RUN OVER", (load(EVENT_KINDS_PATH) as Script).call("color", "run_ended"), body)
-			_show_memo(memo, "\n".join(after))
-			if not game.flow.run_won and game.flow.death_tip != "":
-				_show_tip(game.flow.death_tip)
-			_show_chase()
-			_summary_stats()
+			_show("RUN COMPLETE" if game.flow.run_won else "RUN OVER", (load(EVENT_KINDS_PATH) as Script).call("color", "run_ended"), "\n".join(said))
+			_show_memo("" if game.flow.run_won else _loss_memo())
 			if not game.flow.supper_due:
 				_show_results_pilot()
 			if game.flow.supper_due:
@@ -861,8 +750,6 @@ func _on_flow_changed(state: String) -> void:
 			else:
 				_action("again", "key_n", "New run")
 				_action("class", "key_c", "Choose pilot")
-				if not game.run.companion.is_empty():
-					_action("companion", "key_m", "Companion")
 				_action("camp", "key_k", "Camp")
 				if ending:
 					_open_ending()
@@ -1028,7 +915,7 @@ func end_prologue() -> void:
 	if prologue_showing():
 		_prologue_line = -1
 		_more.visible = false
-		_show("", Palette.SAND, PILOT_LINE)
+		_show("", Palette.SAND, "")
 
 
 func _prologue_input(event: InputEvent) -> bool:
@@ -1055,7 +942,7 @@ func toggle_help() -> void:
 	else:
 		_hide_page(_help_node)
 		_actions.visible = true
-		_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
+		_show(TITLE, Palette.AMBER, "")
 		_focus_title_primary()
 	_fade(true)
 
@@ -1226,7 +1113,7 @@ func _end_walk() -> void:
 	_stop_walk()
 	_hide_page(_camp_node)
 	_actions.visible = true
-	_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
+	_show(TITLE, Palette.AMBER, "")
 	get_viewport().gui_release_focus()
 	_fade(true)
 
@@ -1305,7 +1192,7 @@ func _back_to_base() -> void:
 		_show("CAMP", Palette.AMBER, "")
 		_sync_walk()
 	else:
-		_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
+		_show(TITLE, Palette.AMBER, "")
 
 
 func open_walk_page(page: Control, on_close := Callable()) -> void:
@@ -1737,7 +1624,7 @@ func _open_ending() -> void:
 	_ending_body.text = "\n".join(ending_lines) + "\n\n" + String(Worlds.ENDING["sign"])
 	_ending.visible = true
 	_ending_left = ENDING_HOLD
-	for node in [_title, _body, _results, _stats, _comic_row, _actions]:
+	for node in [_title, _body, _comic_row, _actions]:
 		node.visible = false
 
 
@@ -1751,8 +1638,6 @@ func _close_ending() -> void:
 	_victory_boss = {}
 	_title.visible = true
 	_body.visible = _body.text != ""
-	_results.visible = true
-	_stats.visible = true
 	_comic_row.visible = true
 	_actions.visible = true
 	if _home_after_ending:
@@ -1934,7 +1819,7 @@ func _show(title: String, color: Color, body: String) -> void:
 		_balance(_body, BODY_WIDTH)
 	if named != (_body.get_index() > _refusal.get_index()):
 		_content.move_child(_body, _refusal.get_index() if named else _mark.get_index() + 1)
-	_show_memo("", "")
+	_show_memo("")
 
 
 func _balance(label: Label, widest: float) -> void:
@@ -1949,8 +1834,6 @@ func _action(id: String, key: String, words: String) -> void:
 	match id:
 		"quit":
 			button.pressed.connect(func(): if not game.test_mode: get_tree().quit())
-		"companion":
-			button.pressed.connect(func(): game.workshop().open_companion())
 		_:
 			button.pressed.connect(_press.bind(key))
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
@@ -1978,6 +1861,8 @@ func _action(id: String, key: String, words: String) -> void:
 		button.custom_minimum_size.x = Wordmark.BUTTON.x
 		button.title_row(primary)
 		if not primary and _sign == null:
+			# Its key still presses it; the page shows the choice alone.
+			button.bare = true
 			button.draw.connect(Wordmark.draw_latch.bind(button))
 		if _sign != null:
 			if primary and _play_plate != null:
@@ -2003,9 +1888,9 @@ func _show_comic_page(page: Dictionary) -> void:
 	_comic_row.add_child(comic)
 	if _seal == null:
 		_comic_row.move_child(comic, 0)
-	if is_instance_valid(_chase):
-		_comic_row.move_child(_chase, 0)
 	_fit_comic()
+	# The words above it only know how many lines they take once the page is laid out.
+	_content.sort_children.connect(_fit_comic, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	comic.show_page(page)
 
 
@@ -2014,21 +1899,12 @@ func _fit_comic() -> void:
 	if comic == null:
 		return
 	var line_h := _body.get_line_height() + _body.get_theme_constant("line_spacing")
-	var height := comic_height(_screen().y, _body.get_line_count() + _memo_lines(line_h), line_h)
-	height = minf(height, maxf(COMIC_MIN_HEIGHT, _screen().y - 470.0))
+	var height := comic_height(_screen().y, (_body.get_line_count() if _body.visible else 0) + int(_memo_words.visible), line_h)
+	height = minf(height, maxf(COMIC_MIN_HEIGHT, _screen().y - 400.0))
 	if game.flow.run_won:
 		var rest := _content.get_combined_minimum_size().y - _comic_row.get_combined_minimum_size().y
 		height = maxf(COMIC_MIN_HEIGHT, minf(height, _screen().y - 2.0 * WON_FOOT - rest))
 	comic.custom_minimum_size = Vector2(height * 0.75, height)
-
-
-func _memo_lines(line_h: float) -> int:
-	if not _memo_stack.visible:
-		return 0
-	var plate := _memo.get_combined_minimum_size().y + _content.get_theme_constant("separation")
-	if _body_tail.visible:
-		plate += _memo_stack.get_theme_constant("separation")
-	return ceili(plate / maxf(1.0, line_h)) + (_body_tail.get_line_count() if _body_tail.visible else 0)
 
 
 static func comic_height(screen_h: float, body_lines: int, line_h: float) -> float:
@@ -2037,266 +1913,26 @@ static func comic_height(screen_h: float, body_lines: int, line_h: float) -> flo
 
 func comic_page() -> Control:
 	for child in _comic_row.get_children():
-		if child != _tip and child != _chase and (_seal == null or not _seal.reserves(child)):
+		if _seal == null or not _seal.reserves(child):
 			return child
 	return null
 
 
-func _show_tip(tip: String) -> void:
-	var plate = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, TIP_SERIAL)
-	plate.tape = 0.5
-	plate.bg_color = Color(plate.bg_color, 0.0)
-	plate.fade = 0.0
-	plate.content_margin_left = 16.0
-	plate.content_margin_right = 16.0
-	plate.content_margin_top = 16.0
-	plate.content_margin_bottom = 14.0
-	_tip = PanelContainer.new()
-	_tip.add_theme_stylebox_override("panel", plate)
-	PageShell.attach_plate_backing(_tip, UiTokens.Hand.KEEPER)
-	_tip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 4)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tip.add_child(column)
-	var death_tips := load(DEATH_TIPS_PATH) as Script
-	var head := _label(TIP_HEAD_FONT)
-	head.text = String(death_tips.get("HEAD")).to_upper()
-	head.add_theme_color_override("font_color", Palette.AMBER)
-	column.add_child(head)
-	var words := _label(TIP_FONT)
-	words.text = tip
-	words.add_theme_color_override("font_color", Palette.SAND)
-	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.custom_minimum_size.x = TIP_WIDTH
-	column.add_child(words)
-	_tip_said = String(death_tips.call("shown", tip))
-	_comic_row.add_child(_tip)
+# What broke the pilot, and under it what would have answered it.
+func _loss_words() -> String:
+	return "\n".join([game.flow.death_cause, game.flow.death_tip].filter(func(line: String) -> bool: return line != ""))
 
 
-func _show_chase() -> void:
-	if is_instance_valid(_chase):
-		_comic_row.remove_child(_chase)
-		_chase.queue_free()
-	_chase = null
-	var codex = game.ctx.get("codex")
-	var sitting: bool = game.tuning != null and game.tuning.sitting()
-	var chase_plate := load(CHASE_PLATE_PATH) as Script
-	var read: Dictionary = chase_plate.call("reading", game.ctx.profile, game.ctx.stages.world_of(game.run.stage),
-		func(id): return codex != null and codex.known(id), sitting, game.flow.run_won)
-	if bool(chase_plate.call("shows", read)):
-		_chase = chase_plate.new(read)
-		var chase_style = _chase.get_theme_stylebox("panel")
-		if chase_style != null and "bg_color" in chase_style:
-			chase_style.bg_color = Color(chase_style.bg_color, 0.0)
-		if chase_style != null and "fade" in chase_style:
-			chase_style.fade = 0.0
-		PageShell.attach_plate_backing(_chase, UiTokens.Hand.KEEPER)
-		_comic_row.add_child(_chase)
-		_comic_row.move_child(_chase, 0)
-	if not game.events.run_ended.is_connected(_on_run_ended_chase):
-		game.events.run_ended.connect(_on_run_ended_chase, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+func _ride_line() -> String:
+	var ridden := int(game.run.run_time)
+	return "Stage %d of %d   •   %d:%02d" % [game.run.stage, game.flow.run_stage_count(), ridden / 60, ridden % 60]
 
 
-func _on_run_ended_chase(_won: bool) -> void:
-	if _state in END_STATES:
-		_show_chase()
-
-
-func chase_text() -> String:
-	return _chase.text() if is_instance_valid(_chase) and _chase.visible else ""
-
-
-func _board_line() -> String:
-	var progress = game.get("progress")
-	if progress == null:
+# The Foreman only speaks where the crew has an answer to follow.
+func _loss_memo() -> String:
+	if game.flow.death_cause == "" or game.flow.death_tip == "":
 		return ""
-	if String(progress.board_line) == "" and not game.events.run_ended.is_connected(_on_run_ended_board):
-		game.events.run_ended.connect(_on_run_ended_board, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
-	return String(progress.board_line)
-
-
-func _on_run_ended_board(_won: bool) -> void:
-	var progress = game.get("progress")
-	if _state != "summary" or progress == null or String(progress.board_line) == "":
-		return
-	var line := String(progress.board_line)
-	if said_body().contains(line):
-		return
-	if _memo_stack.visible:
-		_body_tail.text = line if _body_tail.text == "" else _body_tail.text + "\n" + line
-		_body_tail.visible = true
-		_balance(_body_tail, BODY_WIDTH)
-	else:
-		_body.text += "\n" + line
-	_fit_comic()
-
-
-static func summary_chips(s: Dictionary, stage_count: int) -> Array:
-	return (load(SUMMARY_ROWS_PATH) as Script).call("rows", s, stage_count)
-
-
-func _run_ledger() -> void:
-	var run = game.run
-	var stages: Object = game.ctx.stages
-	var world := Worlds.row(stages.call("world_of", run.stage))
-	var build: Dictionary = (load(BUILD_READOUT_PATH) as Script).call("describe", run.parts, run.extra)
-	var links := PackedStringArray(build.synergies)
-	for link in build.cross_synergies:
-		links.append(link.name)
-	var plate: StyleBox
-	var chosen: StyleBox
-	if Makers.pages != "":
-		plate = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER)
-		chosen = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M, Color(1.35, 1.3, 1.2))
-	else:
-		var flat := UiTokens.plate(Palette.COPPER, 2)
-		flat.bg_color = Palette.CHARCOAL.lerp(Palette.COPPER, 0.09)
-		flat.border_width_left = 5
-		plate = flat
-		var bright: StyleBoxFlat = flat.duplicate()
-		bright.border_color = UiTokens.TEXT
-		chosen = bright
-	_recap.add_theme_stylebox_override("panel", plate)
-	# A won run's box is as tall as what is in it: its page has a comic page and three buttons to hold.
-	var held := 0.0 if game.flow.run_won else LEDGER_WINDOW + plate.get_margin(SIDE_TOP) + plate.get_margin(SIDE_BOTTOM)
-	_recap.custom_minimum_size = Vector2(396.0, held)
-	_recap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var scroll := LineScroll.new()
-	scroll.focus_entered.connect(func(): _recap.add_theme_stylebox_override("panel", chosen))
-	scroll.focus_exited.connect(func(): _recap.add_theme_stylebox_override("panel", plate))
-	_recap.add_child(scroll)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 0)
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(column)
-	var head := _row(UiTokens.GAP_S)
-	column.add_child(head)
-	var icons := load(ICONS_PATH) as Script
-	var crest := TextureRect.new()
-	crest.texture = icons.call("texture", icons.call("class_icon_id", run.class_id()))
-	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	crest.custom_minimum_size = Vector2(26, 26)
-	head.add_child(crest)
-	var pilot := String(run.summary()["class"])
-	var stage := "%s   •   %s   /   Stage %d/%d" % [pilot, world.get("name", "Works"), run.stage, game.flow.run_stage_count()]
-	head.add_child(UiDraw.label(UiTokens.CAPTION, Palette.AMBER, stage))
-	var rule := ColorRect.new()
-	rule.custom_minimum_size.y = 2.0
-	rule.color = Color(Palette.AMBER, 0.65)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(rule)
-	var damage := "%d hull damage   •   %d cogs earned" % [roundi(run.metrics.get("hull_damage", 0.0)), run.earned_cogs]
-	column.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, damage, HORIZONTAL_ALIGNMENT_LEFT))
-	var fitted := HFlowContainer.new()
-	fitted.add_theme_constant_override("h_separation", UiTokens.GAP_S)
-	column.add_child(fitted)
-	var panels_list: Array = Array(run.panels) if run != null else []
-	var nothing_fitted: bool = build.parts.is_empty() and panels_list.is_empty()
-	fitted.add_child(UiDraw.label(UiTokens.CAPTION, Palette.SAND, "Parts    None fitted" if nothing_fitted else "Parts"))
-	for item in build.parts:
-		var chip := _row(UiTokens.GAP_XS)
-		var icon := TextureRect.new()
-		var key := preload("res://src/build/parts.gd").icon_of(item.id)
-		icon.texture = icons.call("texture", key)
-		icon.modulate = icons.call("tint", key, Palette.SAND)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size = Vector2(20, 20)
-		chip.add_child(icon)
-		chip.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, item.title))
-		fitted.add_child(chip)
-	var panels_script := preload("res://src/build/panels.gd")
-	var marks_script := preload("res://src/ui/equipment_marks.gd")
-	var seen_panels := {}
-	for pid in panels_list:
-		var pkey := String(pid)
-		seen_panels[pkey] = int(seen_panels.get(pkey, 0)) + 1
-	for pkey in seen_panels:
-		var prow: Dictionary = panels_script.ROWS.get(pkey, {})
-		if prow.is_empty():
-			continue
-		var chip := _row(UiTokens.GAP_XS)
-		var mark_tex: Texture2D = marks_script.for_id(pkey)
-		if mark_tex != null:
-			var picon := TextureRect.new()
-			picon.texture = mark_tex
-			picon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			picon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			picon.custom_minimum_size = Vector2(20, 20)
-			chip.add_child(picon)
-		var count: int = seen_panels[pkey]
-		var pname := String(prow.get("name", pkey)) + (" ×%d" % count if count > 1 else "")
-		chip.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, pname))
-		fitted.add_child(chip)
-	var joined := "◆ " + "   ◆ ".join(links) if not links.is_empty() else "◇ None triggered"
-	var text := UiDraw.label(UiTokens.CAPTION, Palette.AMBER, "Synergies    " + joined, HORIZONTAL_ALIGNMENT_LEFT)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(text)
-	# The window ends under the last line that fits whole, so no line is cut through; the rest scrolls.
-	scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	column.sort_children.connect(func(): _end_on_a_line.call_deferred(scroll, column))
-
-
-func _end_on_a_line(scroll, column) -> void:
-	if is_instance_valid(scroll) and is_instance_valid(column):
-		scroll.custom_minimum_size.y = LineScroll.whole_lines(column, LEDGER_WINDOW)
-		_fit_comic()
-
-
-func _summary_stats() -> void:
-	_run_ledger()
-	_stats.add_theme_constant_override("separation", UiTokens.GAP_XXXL + UiTokens.GAP_L)
-	var summary_rows := load(SUMMARY_ROWS_PATH) as Script
-	for block in summary_rows.call("grouped", summary_chips(game.run.summary(), game.flow.run_stage_count()), game.flow.run_won):
-		var group := VBoxContainer.new()
-		group.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		group.add_theme_constant_override("separation", UiTokens.GAP_S)
-		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, PLATE_PAD)
-		if block[0] != "":
-			var head := _label(STAT_WORD_FONT)
-			head.text = block[0]
-			head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			head.add_theme_color_override("font_color", Palette.AMBER)
-			group.add_child(head)
-			var rule := ColorRect.new()
-			rule.custom_minimum_size = Vector2(0.0, 2.0)
-			rule.color = Color(Palette.COPPER, 0.65)
-			rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			group.add_child(rule)
-		var cells := _row(UiTokens.GAP_M)
-		for chip in block[1]:
-			cells.add_child(_stat_cell(chip))
-		group.add_child(cells)
-		_stats.add_child(group)
-
-
-func _stat_cell(chip: Array) -> VBoxContainer:
-	var cell := VBoxContainer.new()
-	cell.add_theme_constant_override("separation", 0)
-	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var row := _row(8)
-	var icons := load(ICONS_PATH) as Script
-	var icon := TextureRect.new()
-	icon.texture = icons.call("texture", chip[0])
-	icon.modulate = icons.call("tint", chip[0], Palette.SAND)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(36.0, 36.0)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(icon)
-	var value := _label(UiTokens.HEADING)
-	value.add_theme_font_override("font", UiFonts.mono())
-	value.text = chip[1]
-	row.add_child(value)
-	cell.add_child(row)
-	var word := _label(STAT_WORD_FONT)
-	word.text = String(chip[2]).to_upper()
-	word.add_theme_color_override("font_color", Color(Palette.SAND, 0.7))
-	cell.add_child(word)
-	return cell
+	return String((load(DEATH_CAUSE_PATH) as Script).call("memo", game.run.run_seed, game.run.stage, game.flow.death_cause, game.ctx.profile, _journal_pages(), game.run))
 
 
 func _stamp(target: Label = null) -> void:
@@ -2396,12 +2032,10 @@ func _layout_backdrop() -> void:
 			_content.anchor_top = 0.62
 		elif _seal != null:
 			_veil.color = Color((load(VICTORY_SEAL_PATH) as Script).get("INK"), 0.91)
-		# The number plates reach past their rows; a won run's page gives them more room than a lost one.
 		var won_page: bool = _state == "summary" and game.flow.run_won
 		if won_page:
 			_veil.color = Color((load(VICTORY_SEAL_PATH) as Script).get("INK"), WON_VEIL)
-		var gap := float(UiTokens.GAP_L if won_page else UiTokens.GAP_S)
-		_content.add_theme_constant_override("separation", int(gap) if _state in END_STATES else 24)
+		_content.add_theme_constant_override("separation", UiTokens.GAP_L if _state in END_STATES else 24)
 		if not _walking:
 			_content.alignment = BoxContainer.ALIGNMENT_CENTER
 
@@ -2623,10 +2257,6 @@ static func latch_cue_parts(glyph: String) -> Array:
 
 func latch_cue_text() -> String:
 	return _latch_cue.text() if _latch_cue.visible else ""
-
-
-func tip_text() -> String:
-	return _tip_said if is_instance_valid(_tip) and _tip.visible else ""
 
 
 func button_for(action: String) -> Button:
@@ -2859,8 +2489,6 @@ func body_text() -> String:
 	var lines := PackedStringArray()
 	if _body.text != "":
 		lines.append(said_body())
-		if tip_text() != "":
-			lines.append(tip_text())
 		lines.append("")
 	for card in _choices.get_children():
 		lines.append("%s   %s" % [Keycap.label(card.key), card.words().to_lower()])

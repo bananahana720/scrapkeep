@@ -9,7 +9,6 @@ const HelpPage := preload("res://src/ui/help_page.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const Lanes := preload("res://src/build/lanes.gd")
 const ComicPage := preload("res://src/ui/comic_page.gd")
-const SummaryRows := preload("res://src/ui/summary_rows.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -291,10 +290,7 @@ func _run() -> void:
 			_t.check("the subtitle states pilot and world and fits at %d px" % int(w), fits and line.contains("Rivet") and line.contains("Spillway"), line)
 	_t.check("a small page's subtitle still says how the run ended", ComicPage.subtitle_text(lost).contains("Hull not returned"))
 
-	# The run summary's stat words and the board's "pays" line.
-	var stats := {"time": 90.0, "stages": 1, "scrap": 5, "parts": [], "kills": 3, "events_won": 0, "save_used": 0}
-	var stat_words := SummaryRows.rows(stats, 6).map(func(r): return r[2])
-	_t.check("the summary says clocked out, not kills", "clocked out" in stat_words and not "kills" in stat_words, str(stat_words))
+	# The board's "pays" line.
 	var pays := ShiftBoard.pays_words({"item": "strike_pocket"})
 	_t.check("an item pays as can turn up in runs", pays.ends_with("can turn up in runs") and not pays.contains("pools"), pays)
 	var logged := ["mark_sable", "mark_rivet", "mark_tarn", "mark_kest", "mark_tally", "mark_cannon"].all(func(id): return ShiftBoard.RUNGS[id]["stamp"] == "LOGGED")
