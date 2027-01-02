@@ -15,6 +15,8 @@ static var _test_pending: Array[String] = []
 static func reset_for_tests() -> void:
 	_test_pending.clear()
 	_warning_counts.clear()
+	_asset_paths.clear()
+	asset_list_reads = 0
 const ALLOWED := ["slot", "pilot", "name", "starter", "tint", "asset", "mask"]
 const HOSTILE := [Palette.HAZARD, Palette.BRASS]
 const HOSTILE_DISTANCE := 0.2
@@ -233,10 +235,20 @@ static func fits(id: String, owner: String, slot: String) -> bool:
 
 var _warned := {}
 static var _warning_counts := {}
+static var _asset_paths := {}
+# How often the whole list of assets, two and a half megabytes, came from the disk.
+static var asset_list_reads := 0
 var _resolved := {}
 
 
 static func asset_paths() -> Dictionary:
+	if _asset_paths.is_empty():
+		_asset_paths = _read_asset_paths()
+	return _asset_paths.duplicate()
+
+
+static func _read_asset_paths() -> Dictionary:
+	asset_list_reads += 1
 	var paths := {}
 	var registry = JSON.parse_string(FileAccess.get_file_as_string("res://assets/registry.json"))
 	if registry is Dictionary:
