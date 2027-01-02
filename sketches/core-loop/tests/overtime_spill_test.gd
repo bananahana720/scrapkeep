@@ -749,47 +749,61 @@ func _outlines() -> void:
 	for nth in 2 * ActiveOffers.SHAPES.size():
 		build.nth = nth
 		_offer()
-		await _seen_from_all_sides(eye, "bell")
-		for i in Overtime.MAX_RINGS:
-			_ring_to(Vector3(40.0, 0.0, 0.0))
+		await _seen_from_all_sides(eye, "bell", 5)
+		_ring_to(Vector3(40.0, 0.0, 200.0))
+		# Now the two that are left are tipped.
+		await _seen_from_all_sides(eye, "bell", 4)
+		for i in Overtime.MAX_RINGS - 1:
+			_ring_to(Vector3(40.0, 0.0, 200.0))
 		for of: int in [0, 2, 1]:
 			_ctx.spawner.elites[of].fall()
-		await _seen_from_all_sides(eye, "pot")
+		await _seen_from_all_sides(eye, "pot", 5)
 	eye.free()
 	_ctx.build = usual
 
 
-# From a ball's camera, before and behind the row and aslant, near and far.
-func _seen_from_all_sides(eye: Camera3D, thing: String) -> void:
-	for turn: float in [0.0, 0.8, PI]:
-		for metres: float in [15.0, 25.0]:
-			eye.position = _bell.prop_at(thing) + Vector3(sin(turn), 0.0, cos(turn)) * metres + Vector3.UP * 3.5
-			eye.look_at(_bell.prop_at(thing) + Vector3.UP * 4.0)
-			await _ticks(SETTLES)
-			var where := "shapes %d over the %s, from %.0f m at %.1f" % [_ctx.build.nth, thing, metres, turn]
-			var hulls: Array[PackedVector2Array] = []
-			var narrow: Array[String] = []
-			var names: Array[String] = []
-			for hoop in _seen():
-				for prize: MeshInstance3D in hoop.get_children():
-					var box := prize.mesh.get_aabb()
-					var corners := PackedVector2Array()
-					for i in 8:
-						corners.append(eye.unproject_position(prize.global_transform * box.get_endpoint(i)))
-					hulls.append(Geometry2D.convex_hull(corners))
-					names.append("%s of %s" % [prize.name, hoop.name])
-					var thin := Vector3.ZERO
-					thin[box.size.min_axis_index()] = 1.0
-					var way := (eye.global_position - prize.global_position) * Vector3(1.0, 0.0, 1.0)
-					if absf((prize.global_basis * thin).normalized().dot(way.normalized())) < BROAD:
-						narrow.append(names[-1])
-			var covered: Array[String] = []
-			for i in hulls.size():
-				for k in i:
-					if not Geometry2D.intersect_polygons(hulls[i], hulls[k]).is_empty():
-						covered.append("%s and %s" % [names[i], names[k]])
-			_t.check("(m) %s: all broad side on, none covers another" % where, hulls.size() == 5 and narrow.is_empty() and covered.is_empty(),
-				"%d prizes, covered %s, narrow %s" % [hulls.size(), covered, narrow])
+# From a ball's camera, before and behind the row and aslant, near and far, looking straight at it or past it.
+func _seen_from_all_sides(eye: Camera3D, thing: String, prizes: int) -> void:
+	for view: Vector3 in [Vector3(0.0, 12.0, 0.4), Vector3(0.8, 16.0, -0.4), Vector3(PI, 25.0, 0.0)]:
+		eye.position = _bell.prop_at(thing) + Vector3(sin(view.x), 0.0, cos(view.x)) * view.y + Vector3.UP * 3.5
+		eye.look_at(_bell.prop_at(thing) + Vector3.UP * 4.0)
+		eye.global_rotate(Vector3.UP, view.z)
+		await _ticks(SETTLES)
+		var wrong: Array[String] = []
+		# At four moments of one sway.
+		for moment in 4:
+			await _ticks(roundi(TAU / Overtime.HOOP_SWAYS * Engine.physics_ticks_per_second / 4.0))
+			wrong.append_array(_badly_seen(eye, thing, prizes))
+		_t.check("(m) shapes %d, %d over the %s, from %.0f m at %.1f: all broad side on, none covers another" % [_ctx.build.nth, prizes, thing, view.y, view.x],
+			wrong.is_empty(), str(wrong))
+
+
+func _badly_seen(eye: Camera3D, thing: String, prizes: int) -> Array[String]:
+	var wrong: Array[String] = []
+	var names: Array[String] = []
+	var hulls: Array[PackedVector2Array] = []
+	for hoop in _seen():
+		# An elite's hoop is not in the row.
+		if hoop.global_position.distance_to(_bell.prop_at(thing)) > 30.0:
+			continue
+		for prize: MeshInstance3D in hoop.get_children():
+			var box := prize.mesh.get_aabb()
+			var corners := PackedVector2Array()
+			for i in 8:
+				corners.append(eye.unproject_position(prize.global_transform * box.get_endpoint(i)))
+			names.append("%s of %s" % [prize.name, hoop.name])
+			hulls.append(Geometry2D.convex_hull(corners))
+			var thin := Vector3.ZERO
+			thin[box.size.min_axis_index()] = 1.0
+			var way := (eye.global_position - prize.global_position) * Vector3(1.0, 0.0, 1.0)
+			if absf((prize.global_basis * thin).normalized().dot(way.normalized())) < BROAD:
+				wrong.append("%s is narrow" % names[-1])
+			for other in hulls.size() - 1:
+				if not Geometry2D.intersect_polygons(hulls[-1], hulls[other]).is_empty():
+					wrong.append("%s and %s" % [names[-1], names[other]])
+	if hulls.size() != prizes:
+		wrong.append("%d prizes" % hulls.size())
+	return wrong
 
 
 func _ram() -> void:

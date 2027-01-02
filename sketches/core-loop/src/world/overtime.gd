@@ -71,7 +71,7 @@ const OVERTIME_SEQ := 910000
 const WAVE_CROSS_HOLD_S := 1.5
 const HOOP_INNER_M := 0.62
 const HOOP_OUTER_M := 0.80
-# The row of hoops over the bell and over the pot, side by side as the camera sees them.
+# The row of hoops over the bell and over the pot, side by side as the player sees them.
 const ROW_OVER_BELL_M := 5.8
 const ROW_OVER_LID_M := 1.1
 const ROW_GAP := 0.3
@@ -91,7 +91,7 @@ const PRIZE_EDGE_M := 0.08
 # So far apart are the outlines of two prizes of one hoop.
 const PRIZE_GAP_M := 0.16
 # The ball looks up at them this steeply from near by: the rise over the way.
-const LOOK_UP := 0.4
+const LOOK_UP := 0.55
 const HOOP_ON_BELL := 1.7
 const HOOP_ON_ELITE := 2.2
 const HOOP_OVER_M := 0.9
@@ -1023,7 +1023,8 @@ func _pot_hook() -> Vector3:
 
 func _row_spot(middle: Vector3, nth: int, row: Array[MeshInstance3D], size: float) -> Vector3:
 	var eye := get_viewport().get_camera_3d()
-	var along := eye.global_basis.x if eye != null else Vector3.RIGHT
+	# Square to where the player looks from, as the prizes are, wherever the camera points.
+	var along := Vector3.UP.cross(eye.global_position - middle) if eye != null else Vector3.RIGHT
 	var wide := 0.0
 	var at := 0.0
 	for i in row.size():
