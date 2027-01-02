@@ -184,6 +184,7 @@ var _passed := -1
 # How long that gate's bar has been going up, -1 while it is still down.
 var _passed_up_s := -1.0
 var _last_at := Vector3.INF
+var _blinked := false
 var _drifts := false
 var _covered := false
 # The gate the ball heads for, whether it is near or not, and for how long now. When the stick last pressed the way the ball goes.
@@ -289,6 +290,7 @@ func is_open() -> bool:
 func ball_put_down() -> void:
 	_last_side.clear()
 	_last_at = Vector3.INF
+	_blinked = false
 	_kept = -1
 	_heads_s = 0.0
 	_thrown_s = 0.0
@@ -299,6 +301,12 @@ func ball_dashed(_direction := Vector3.ZERO) -> void:
 	_meant_ago = 0.0
 	_new_press = true
 	_thrown_s = 0.0
+
+
+# A blink carries the ball further in one step than it can roll, and still it went all the way: it crosses what lies between.
+func ball_blinked(_from := Vector3.ZERO, _to := Vector3.ZERO) -> void:
+	ball_dashed()
+	_blinked = true
 
 
 # `heading` is where the ball goes, or where the player looks from a ball at rest; without it the ball's own way counts.
@@ -316,7 +324,8 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 	if dt > 0.0 or _step_tick < 0:
 		_step_tick = tick
 		_step_at = ball
-	var leaps := _last_at.is_finite() and ball.distance_to(_last_at) > LEAP_M
+	var leaps := not _blinked and _last_at.is_finite() and ball.distance_to(_last_at) > LEAP_M
+	_blinked = false
 	var from := _last_at if _last_at.is_finite() and not leaps else ball
 	if dt > 0.0 and _last_at.is_finite() and not leaps:
 		_read_drift((ball - from).dot(offers[0]["facing"]) / dt, dt)
@@ -569,6 +578,7 @@ func _forget() -> void:
 	_lit = -1
 	_ahead = -1
 	_last_at = Vector3.INF
+	_blinked = false
 	_drifts = false
 	_covered = false
 	_rolled_ms = 0.0

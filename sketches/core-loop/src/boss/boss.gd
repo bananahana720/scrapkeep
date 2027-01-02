@@ -33,6 +33,7 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
+const SignalWire := preload("res://src/core/signal_wire.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
@@ -2327,6 +2328,7 @@ func _open_cobalt_gates() -> void:
 	_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
 	if ctx.player.has_signal("put_elsewhere"):
 		ctx.player.put_elsewhere.connect(_cobalt_gates.ball_put_down)
+	SignalWire.listen(ctx.events, "blink_used", _cobalt_gates.ball_blinked)
 	_cobalt_gates.unbarred.connect(func(_index: int, at: Vector3) -> void: ctx.events.world_fact.emit("gate_unbarred", at))
 	_cobalt_gates.open(brindle_cobalt_offers, ctx.player.shown_position(), _reward_heading(), ctx.run.parts)
 
