@@ -13,6 +13,8 @@ const LIMIT := 320
 const SIDE_M := 0.35
 # Farther off than this from the ball no wheel is looked at closely.
 const NEAR_M := 9.0
+# No ball and wheel come together faster than this.
+const CLOSING_MPS := 110.0
 const BRUSH_M := 1.6
 const HUB_M := 0.6
 const FALL_S := 0.45
@@ -45,8 +47,11 @@ class Wheel:
 	var on_beat := false
 	var met := {}
 	var passed := false
-	# The last part of the path that the picture has drawn.
-	var drawn := -2
+	# When it has to be looked at again: as it comes to the next point of its path, or sooner near the ball.
+	var due := 0.0
+	# Whether the picture has to draw it anew.
+	var fresh := true
+	var at_leg := -1
 
 	func run(now: float) -> float:
 		if state == FALLS:
@@ -70,9 +75,6 @@ class Wheel:
 		var i := leg(now)
 		return (path[i + 1] - path[i]).normalized()
 
-	func hurts() -> bool:
-		return state == ROLLS
-
 
 # What the ball met in this step.
 class Touch:
@@ -83,7 +85,11 @@ class Touch:
 
 var wheels: Array[Wheel] = []
 var clock := 0.0
+# The wheels whose edge went close by the ball in this step.
+var brushes: Array[Wheel] = []
 var _next := 1
+# Before this no wheel has to be looked at.
+var _soonest := 0.0
 
 
 func clear() -> void:
@@ -104,43 +110,72 @@ func add(path: PackedVector3Array, r: float, half: float, speed: float, wait_s: 
 	wheel.go = clock + wait_s
 	wheel.ends = wheel.go + wheel.length() / speed
 	wheels.append(wheel)
+	_look_at(wheel)
 	return wheel
 
 
+func _look_at(wheel: Wheel) -> void:
+	wheel.fresh = true
+	wheel.due = 0.0
+	_soonest = 0.0
+
+
 # One step of time. `before` and `ball` are where the ball was and is. The nearest touch comes first.
+# Most wheels are far off and only roll: nothing is worked out for one before its time has come.
 func step(delta: float, before: Vector3, ball: Vector3) -> Array[Touch]:
 	clock += delta
+	brushes.clear()
 	var out: Array[Touch] = []
+	if clock < _soonest:
+		return out
+	_soonest = INF
 	var gone := false
 	for wheel in wheels:
-		var state := wheel.state
-		if state == RISES:
-			if clock >= wheel.go:
-				wheel.state = ROLLS
-			continue
-		if state == FALLS:
-			gone = gone or clock - wheel.fell > LIES_S
-			continue
-		if clock >= wheel.ends:
-			fall(wheel)
-			continue
-		if state != ROLLS:
-			continue
-		# Two rows of sums for each wheel far from the ball: this is the hot path.
-		var run := (clock - wheel.go) * wheel.speed / PITCH
-		var leg := int(run)
-		var from := wheel.path[leg]
-		var to := wheel.path[mini(leg + 1, wheel.path.size() - 1)]
-		var foot := from.lerp(to, run - leg)
-		if absf(foot.x - ball.x) > NEAR_M or absf(foot.z - ball.z) > NEAR_M:
-			continue
-		var touch := _meets(wheel, delta, before, ball)
-		if touch != null:
-			out.append(touch)
+		if wheel.due <= clock:
+			gone = _look(wheel, delta, before, ball, out) or gone
+		if wheel.due < _soonest:
+			_soonest = wheel.due
 	if gone:
 		wheels = wheels.filter(func(wheel: Wheel) -> bool: return wheel.state != FALLS or clock - wheel.fell <= LIES_S)
-	out.sort_custom(func(a: Touch, b: Touch) -> bool: return a.at.distance_squared_to(before) < b.at.distance_squared_to(before))
+	if out.size() > 1:
+		out.sort_custom(func(a: Touch, b: Touch) -> bool: return a.at.distance_squared_to(before) < b.at.distance_squared_to(before))
 	return out
+
+
+# One wheel whose time has come, and when it is to be looked at again. True when it has lain long enough.
+func _look(wheel: Wheel, delta: float, before: Vector3, ball: Vector3, out: Array[Touch]) -> bool:
+	if wheel.state == FALLS:
+		wheel.due = wheel.fell + LIES_S + 0.001
+		return clock - wheel.fell > LIES_S
+	if wheel.state == RISES:
+		if clock < wheel.go:
+			wheel.due = wheel.go
+			return false
+		wheel.state = ROLLS
+		wheel.fresh = true
+	if clock >= wheel.ends:
+		fall(wheel)
+		return false
+	var run := (clock - wheel.go) * wheel.speed / PITCH
+	var leg := int(run)
+	if leg != wheel.at_leg:
+		wheel.at_leg = leg
+		wheel.fresh = true
+	wheel.due = minf(wheel.ends, wheel.go + (leg + 1) * PITCH / wheel.speed)
+	if wheel.state != ROLLS:
+		return false
+	var foot := wheel.path[leg].lerp(wheel.path[mini(leg + 1, wheel.path.size() - 1)], run - leg)
+	var off := maxf(absf(foot.x - ball.x), absf(foot.z - ball.z)) - NEAR_M
+	if off > 0.0:
+		wheel.due = minf(wheel.due, clock + off / CLOSING_MPS)
+		return false
+	wheel.due = 0.0
+	var touch := _meets(wheel, delta, before, ball)
+	if touch != null:
+		out.append(touch)
+	elif _brushed(wheel, ball):
+		brushes.append(wheel)
+	return false
 
 
 # The ball and the wheel both move in a step, so they are looked at a few times within it.
@@ -174,8 +209,8 @@ static func contact(ball: Vector3, hub: Vector3, way: Vector3, r: float, half: f
 
 
 # Whether the edge has just gone by so close that it was a clean dodge. Once for each wheel.
-func brushed(wheel: Wheel, ball: Vector3) -> bool:
-	if wheel.passed or not wheel.hurts():
+func _brushed(wheel: Wheel, ball: Vector3) -> bool:
+	if wheel.passed:
 		return false
 	var way := wheel.way(clock)
 	var off := ball - wheel.hub(clock)
@@ -192,18 +227,7 @@ func fall(wheel: Wheel) -> void:
 	wheel.lies = wheel.run(clock)
 	wheel.state = FALLS
 	wheel.fell = clock
-	wheel.drawn = -2
-
-
-# Its crew is gone: what still rises falls back, what rolls runs out within `left_s`.
-func let_go(owner: Node3D, left_s: float) -> void:
-	for wheel in wheels:
-		if wheel.owner != owner:
-			continue
-		if wheel.state == RISES:
-			fall(wheel)
-		elif wheel.state == ROLLS:
-			wheel.ends = minf(wheel.ends, clock + left_s)
+	_look_at(wheel)
 
 
 # From now on it is the player's and rolls along `path`.
@@ -215,7 +239,15 @@ func take(wheel: Wheel, path: PackedVector3Array, speed: float) -> void:
 	wheel.ends = clock + wheel.length() / speed
 	wheel.owner = null
 	wheel.owned = false
-	wheel.drawn = -2
+	wheel.at_leg = -1
+	_look_at(wheel)
+
+
+# It runs out by then, if not before.
+func ends_by(wheel: Wheel, when: float) -> void:
+	wheel.ends = minf(wheel.ends, when)
+	wheel.due = minf(wheel.due, when)
+	_soonest = minf(_soonest, when)
 
 
 # A shot that goes through the hub, INF when it meets none.
@@ -227,22 +259,3 @@ func shot(from: Vector3, to: Vector3, wide: float) -> Wheel:
 		if Geometry3D.get_closest_point_to_segment(hub, from, to).distance_to(hub) <= HUB_M + wide:
 			return wheel
 	return null
-
-
-# What can hurt within so many seconds: for each wheel the two ends of its edge on the ground plan.
-func dangers(within_s: float) -> Array:
-	var out := []
-	for wheel in wheels:
-		if wheel.state > ROLLS or wheel.go - clock > within_s:
-			continue
-		var way := wheel.way(clock)
-		var hub := wheel.hub(clock)
-		out.append({
-			"id": wheel.id, "a": hub - way * wheel.r, "b": hub + way * wheel.r, "radius": wheel.half,
-			"height": wheel.r * 2.0, "velocity": way * wheel.speed,
-			"live_from": maxf(0.0, wheel.go - clock), "live_until": wheel.ends - clock,
-			"owner": wheel.owner if is_instance_valid(wheel.owner) else null,
-			# Only the two ends hurt. What lies between them is the side.
-			"ends_only": true,
-		})
-	return out
