@@ -48,13 +48,14 @@ func _init(unit) -> void:
 func cast(way: Vector3, length: float) -> void:
 	_goal = _unit.global_position + way * length
 	_player = null
-	_end = (_unit as Node3D).call(&"line_from")
+	_end = _ask(&"line_from")
 	_start()
 
 
 func tie(player) -> void:
 	_player = player
-	_end = (player as Object).call(&"shown_position")
+	var ball: Object = player
+	_end = ball.call(&"shown_position")
 	_start()
 
 
@@ -83,7 +84,7 @@ func _process(delta: float) -> void:
 
 
 func _show(delta: float) -> void:
-	var from: Vector3 = (_unit as Node3D).call(&"line_from")
+	var from: Vector3 = _ask(&"line_from")
 	if _broken < 0.0:
 		_end = _player.shown_position() if _player != null else _head(from)
 	else:
@@ -105,10 +106,15 @@ func _show(delta: float) -> void:
 
 
 func _head(from: Vector3) -> Vector3:
-	var share: float = (_unit as Node3D).call(&"flown")
+	var share: float = _ask(&"flown")
 	var at := from.lerp(_goal, share)
 	at.y = lerpf(from.y, _floor(at, from.y) + FLIES_M, minf(1.0, share / DOWN_BY))
 	return at
+
+
+func _ask(what: StringName) -> Variant:
+	var unit: Node3D = _unit
+	return unit.call(what)
 
 
 func _floor(at: Vector3, top: float) -> float:
