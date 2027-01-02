@@ -101,6 +101,9 @@ static func reset_trial_arena(
 		game.run.shield = 0.0
 	if game.build != null and game.build.field != null and game.build.field.has_method("clear"):
 		game.build.field.clear()
+	if game.build != null and game.build.torn_tools != null:
+		# A tool torn from the last trial's machine waits for the ball, and would strike in this one.
+		game.build.torn_tools.clear()
 	if game.ctx.buffs != null and game.ctx.buffs.has_method("clear"):
 		game.ctx.buffs.clear()
 	if game.combat != null:
