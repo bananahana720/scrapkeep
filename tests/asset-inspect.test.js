@@ -870,129 +870,29 @@ test("vertex welding canonicalizes -0.0, +0.0, and NaN payloads on aligned and f
   }
 });
 
-test("vertex welding preserves distinct vertices under real 32-bit hash collisions", () => {
-  const f32 = new Float32Array(1);
-  const i32 = new Int32Array(f32.buffer);
-  const f2i = (v) => {
-    f32[0] = v;
-    return i32[0];
-  };
-  const i2f = (bits) => {
-    i32[0] = bits;
-    return f32[0];
-  };
-  const fmix32 = (h) => {
-    h ^= h >>> 16;
-    h = Math.imul(h, 0x85ebca6b);
-    h ^= h >>> 13;
-    h = Math.imul(h, 0xc2b2ae35);
-    h ^= h >>> 16;
-    return h >>> 0;
-  };
-  const wordHash = (words) => {
-    let h = 0x811c9dc5 | 0;
-    for (const w of words) h = Math.imul(h ^ w, 0x01000193);
-    return fmix32(h);
-  };
-  const byteHash = (buf) => {
-    let h = 0x811c9dc5 | 0;
-    for (const b of buf) h = Math.imul(h ^ b, 0x01000193);
-    return fmix32(h);
-  };
-
-  const w0 = f2i(1.0);
-  const w1 = f2i(2.0);
-  const w2 = f2i(3.0);
-  const w0b = f2i(4.0);
-  const h0 = Math.imul((0x811c9dc5 | 0) ^ w0, 0x01000193);
-  const h0b = Math.imul((0x811c9dc5 | 0) ^ w0b, 0x01000193);
-  const w1b = h0 ^ w1 ^ h0b;
-  assert.ok(Number.isFinite(i2f(w1b)));
-  assert.notEqual(w0, w0b);
-  assert.equal(wordHash([w0, w1, w2]), wordHash([w0b, w1b, w2]));
-
-  const wordPos = Buffer.alloc(4 * 12);
-  const wordVerts = [
-    [i2f(w0), i2f(w1), i2f(w2)],
-    [i2f(w0b), i2f(w1b), i2f(w2)],
-    [0, 0, 0],
-    [i2f(w0), i2f(w1), i2f(w2)],
-  ];
-  for (let i = 0; i < wordVerts.length; i++) {
-    wordPos.writeFloatLE(wordVerts[i][0], i * 12);
-    wordPos.writeFloatLE(wordVerts[i][1], i * 12 + 4);
-    wordPos.writeFloatLE(wordVerts[i][2], i * 12 + 8);
+test("vertex welding counts as many points as differ when many land on the same place in the table", () => {
+  const count = 3000;
+  const points = Buffer.alloc(count * 12);
+  const different = new Set();
+  for (let i = 0; i < count; i++) {
+    const at = [i % 13, (i * 7) % 17, (i * i) % 11];
+    different.add(at.join());
+    at.forEach((v, k) => points.writeFloatLE(v, i * 12 + k * 4));
   }
-  const wordIdx = Buffer.alloc(6 * 4);
-  for (const [i, v] of [0, 1, 2, 3, 1, 2].entries()) wordIdx.writeUInt32LE(v, i * 4);
-  const wordBin = Buffer.concat([wordPos, wordIdx]);
-  const wordGlb = pack(
+  const glb = pack(
     {
       asset: { version: "2.0" },
-      buffers: [{ byteLength: wordBin.length }],
-      bufferViews: [
-        { buffer: 0, byteOffset: 0, byteLength: wordPos.length },
-        { buffer: 0, byteOffset: wordPos.length, byteLength: wordIdx.length },
-      ],
-      accessors: [
-        { bufferView: 0, componentType: 5126, count: 4, type: "VEC3" },
-        { bufferView: 1, componentType: 5125, count: 6, type: "SCALAR" },
-      ],
-      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+      buffers: [{ byteLength: points.length }],
+      bufferViews: [{ buffer: 0, byteLength: points.length }],
+      accessors: [{ bufferView: 0, componentType: 5126, count, type: "VEC3" }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
       nodes: [{ mesh: 0 }],
       scenes: [{ nodes: [0] }],
       scene: 0,
     },
-    wordBin,
+    points,
   );
-  const wordRes = inspectGlb(wordGlb);
-  assert.equal(wordRes.inventory.vertices, 4);
-  assert.equal(wordRes.inventory.welded_vertices, 3);
-
-  const byteV0 = [121.46, 512.41, 295.56];
-  const byteV1 = [502.45, 268.48, 344.95];
-  const key0 = Buffer.alloc(13);
-  const key1 = Buffer.alloc(13);
-  for (let j = 0; j < 3; j++) {
-    key0.writeFloatLE(byteV0[j], j * 4);
-    key1.writeFloatLE(byteV1[j], j * 4);
-  }
-  assert.equal(key0.equals(key1), false);
-  assert.equal(byteHash(key0), byteHash(key1));
-
-  const bytePos = Buffer.alloc(4 * 12);
-  const byteVerts = [byteV0, byteV1, [0, 0, 0], byteV0];
-  for (let i = 0; i < byteVerts.length; i++) {
-    bytePos.writeFloatLE(byteVerts[i][0], i * 12);
-    bytePos.writeFloatLE(byteVerts[i][1], i * 12 + 4);
-    bytePos.writeFloatLE(byteVerts[i][2], i * 12 + 8);
-  }
-  const byteTags = Buffer.alloc(4, 0);
-  const byteBin = Buffer.concat([bytePos, wordIdx, byteTags]);
-  const byteGlb = pack(
-    {
-      asset: { version: "2.0" },
-      buffers: [{ byteLength: byteBin.length }],
-      bufferViews: [
-        { buffer: 0, byteOffset: 0, byteLength: bytePos.length },
-        { buffer: 0, byteOffset: bytePos.length, byteLength: wordIdx.length },
-        { buffer: 0, byteOffset: bytePos.length + wordIdx.length, byteLength: byteTags.length },
-      ],
-      accessors: [
-        { bufferView: 0, componentType: 5126, count: 4, type: "VEC3" },
-        { bufferView: 1, componentType: 5125, count: 6, type: "SCALAR" },
-        { bufferView: 2, componentType: 5121, count: 4, type: "SCALAR" },
-      ],
-      meshes: [{ primitives: [{ attributes: { POSITION: 0, TAG: 2 }, indices: 1 }] }],
-      nodes: [{ mesh: 0 }],
-      scenes: [{ nodes: [0] }],
-      scene: 0,
-    },
-    byteBin,
-  );
-  const byteRes = inspectGlb(byteGlb);
-  assert.equal(byteRes.inventory.vertices, 4);
-  assert.equal(byteRes.inventory.welded_vertices, 3);
+  assert.equal(inspectGlb(glb).inventory.welded_vertices, different.size);
 });
 
 test("interleaved stride welding and tight bufferView bounds work on aligned and unaligned buffers", () => {

@@ -4,241 +4,78 @@ import { profiles } from "./asset-profiles.mjs";
 import { isMain } from "./lib/cli.mjs";
 import { sha256Hex as hash } from "./lib/fs-walk.mjs";
 
-const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
-const UTF8_FATAL = new TextDecoder("utf-8", { fatal: true });
-const NEG_ZERO_I32 = -2147483648;
-const SCRATCH_TABLE_MAX = 262144;
-const SCRATCH_HASHES_MAX = 131072;
-const SCRATCH_BYTES_MAX = 4194304;
-let scratchTable = new Int32Array(0);
-let scratchHashes = new Int32Array(0);
-let scratchBytes = new Uint8Array(0);
+const MINUS_ZERO = -0x80000000;
+const NAN_BITS = 0x7fc00000;
 
-function weldTableBuffer(size) {
-  let buf;
-  if (size <= SCRATCH_TABLE_MAX) {
-    if (scratchTable.length < size) scratchTable = new Int32Array(size);
-    buf = scratchTable;
-  } else {
-    buf = new Int32Array(size);
+const ARRAYS = {
+  5121: Uint8Array,
+  5123: Uint16Array,
+  5125: Uint32Array,
+  5126: Float32Array,
+};
+
+const onWords = (bytes) =>
+  bytes.byteOffset % 4 === 0 ? bytes : Buffer.from(new Uint8Array(bytes).buffer);
+
+// The numbers of an accessor in one list, and how far it is from one element to the next.
+function numbersOf(a, bin) {
+  const Numbers = ARRAYS[a.componentType];
+  const size = Numbers.BYTES_PER_ELEMENT;
+  if (a.hasBase && !a.sparseMap) {
+    const length = ((a.count - 1) * a.stride) / size + a.width;
+    return {
+      list: new Numbers(bin.buffer, bin.byteOffset + a.offset, length),
+      step: a.stride / size,
+    };
   }
-  buf.fill(-1, 0, size);
-  return buf;
+  const list = new Numbers(a.count * a.width);
+  for (let i = 0; i < list.length; i++) list[i] = a.read(Math.floor(i / a.width), i % a.width);
+  return { list, step: a.width };
 }
 
-function weldHashesBuffer(size) {
-  if (size <= SCRATCH_HASHES_MAX) {
-    if (scratchHashes.length < size) scratchHashes = new Int32Array(size);
-    return scratchHashes;
-  }
-  return new Int32Array(size);
-}
-
-function weldBytesBuffer(size) {
-  if (size <= SCRATCH_BYTES_MAX) {
-    if (scratchBytes.length < size) scratchBytes = new Uint8Array(size);
-    return scratchBytes;
-  }
-  return new Uint8Array(size);
-}
-
-function countWeldedVertices(accessorsOf, bin, count) {
-  const attrCount = accessorsOf.length;
-  let keyBytes = 0;
-  let canUseI32 = LITTLE_ENDIAN;
-  for (let k = 0; k < attrCount; k++) {
-    const a = accessorsOf[k];
-    keyBytes += a.elementBytes;
-    if (canUseI32) {
-      if ((a.elementBytes & 3) !== 0 || a.sparseMap) {
-        canUseI32 = false;
-      } else if (a.hasBase && (((bin.byteOffset + a.offset) & 3) !== 0 || (a.stride & 3) !== 0)) {
-        canUseI32 = false;
-      }
-    }
-  }
-  let tableSize = 16;
-  while (tableSize < count * 2) tableSize *= 2;
-  const mask = tableSize - 1;
-  const table = weldTableBuffer(tableSize);
-
-  if (canUseI32) {
-    const hashes = weldHashesBuffer(count);
-    const attrViews = new Array(attrCount);
-    const attrSteps = new Int32Array(attrCount);
-    const attrWords = new Int32Array(attrCount);
-    const attrIsFloat = new Uint8Array(attrCount);
-    for (let k = 0; k < attrCount; k++) {
-      const a = accessorsOf[k];
-      const words = a.elementBytes >> 2;
-      attrWords[k] = words;
-      attrIsFloat[k] = a.componentType === 5126 ? 1 : 0;
-      if (a.hasBase) {
-        const step = a.stride >> 2;
-        attrSteps[k] = step;
-        attrViews[k] = new Int32Array(
-          bin.buffer,
-          bin.byteOffset + a.offset,
-          (count - 1) * step + words,
-        );
-      } else {
-        attrViews[k] = null;
-      }
-    }
-    for (let k = 0; k < attrCount; k++) {
-      const view = attrViews[k];
-      const words = attrWords[k];
-      const first = k === 0;
-      if (view === null) {
-        for (let i = 0; i < count; i++) {
-          let h = first ? 0x811c9dc5 | 0 : hashes[i];
-          for (let j = 0; j < words; j++) h = Math.imul(h, 0x01000193);
-          hashes[i] = h;
+// quirk: every point is one row of whole words, so that two points compare as numbers and no text is made of each.
+function weldedCount(accessors, bin, count) {
+  const width = accessors.reduce((n, a) => n + Math.ceil(a.elementBytes / 4), 0);
+  const rows = new Int32Array(count * width);
+  const bytes = Buffer.from(rows.buffer);
+  let column = 0;
+  for (const a of accessors) {
+    if (a.componentType === 5126) {
+      const { list, step } = numbersOf(a, bin);
+      const words = new Int32Array(list.buffer, list.byteOffset, list.length);
+      for (let i = 0, at = 0, row = column; i < count; i++, at += step, row += width)
+        for (let k = 0; k < a.width; k++) {
+          const word = words[at + k];
+          if (word === MINUS_ZERO) continue;
+          rows[row + k] = (word & 0x7fffffff) > 0x7f800000 ? NAN_BITS : word;
         }
-        continue;
+    } else
+      for (let i = 0; i < count; i++) {
+        const from = a.elementOffset(i);
+        const to = (i * width + column) * 4;
+        if (from >= 0) for (let k = 0; k < a.elementBytes; k++) bytes[to + k] = bin[from + k];
       }
-      const step = attrSteps[k];
-      if (attrIsFloat[k]) {
-        for (let i = 0, o = 0; i < count; i++, o += step) {
-          let h = first ? 0x811c9dc5 | 0 : hashes[i];
-          for (let j = 0; j < words; j++) {
-            let bits = view[o + j];
-            if (bits === NEG_ZERO_I32) bits = 0;
-            else if ((bits & 0x7fffffff) > 0x7f800000) bits = 0x7fc00000;
-            h = Math.imul(h ^ bits, 0x01000193);
-          }
-          hashes[i] = h;
-        }
-      } else {
-        for (let i = 0, o = 0; i < count; i++, o += step) {
-          let h = first ? 0x811c9dc5 | 0 : hashes[i];
-          for (let j = 0; j < words; j++) h = Math.imul(h ^ view[o + j], 0x01000193);
-          hashes[i] = h;
-        }
-      }
-    }
-    let unique = 0;
-    for (let i = 0; i < count; i++) {
-      let h = hashes[i];
-      h ^= h >>> 16;
-      h = Math.imul(h, 0x85ebca6b);
-      h ^= h >>> 13;
-      h = Math.imul(h, 0xc2b2ae35);
-      h ^= h >>> 16;
-      hashes[i] = h;
-      let slot = h & mask;
-      let matched = false;
-      while (true) {
-        const other = table[slot];
-        if (other === -1) break;
-        if (hashes[other] === h) {
-          let eq = true;
-          for (let k = 0; k < attrCount; k++) {
-            const view = attrViews[k];
-            if (view === null) continue;
-            const words = attrWords[k];
-            const step = attrSteps[k];
-            const oa = other * step;
-            const ob = i * step;
-            if (attrIsFloat[k]) {
-              for (let j = 0; j < words; j++) {
-                let a = view[oa + j];
-                let b = view[ob + j];
-                if (a !== b) {
-                  if (a === NEG_ZERO_I32) a = 0;
-                  else if ((a & 0x7fffffff) > 0x7f800000) a = 0x7fc00000;
-                  if (b === NEG_ZERO_I32) b = 0;
-                  else if ((b & 0x7fffffff) > 0x7f800000) b = 0x7fc00000;
-                  if (a !== b) {
-                    eq = false;
-                    break;
-                  }
-                }
-              }
-            } else {
-              for (let j = 0; j < words; j++) {
-                if (view[oa + j] !== view[ob + j]) {
-                  eq = false;
-                  break;
-                }
-              }
-            }
-            if (!eq) break;
-          }
-          if (eq) {
-            matched = true;
-            break;
-          }
-        }
-        slot = (slot + 1) & mask;
-      }
-      if (!matched) {
-        table[slot] = i;
-        unique++;
-      }
-    }
-    return unique;
+    column += Math.ceil(a.elementBytes / 4);
   }
-
-  const keys = weldBytesBuffer(count * keyBytes);
+  let size = 16;
+  while (size < count * 2) size *= 2;
+  const table = new Int32Array(size).fill(-1);
+  const same = (a, b) => {
+    for (let k = 0; k < width; k++) if (rows[a + k] !== rows[b + k]) return false;
+    return true;
+  };
   let unique = 0;
-  let base = 0;
-  for (let i = 0; i < count; i++) {
-    let dst = base;
-    for (let k = 0; k < attrCount; k++) {
-      const a = accessorsOf[k];
-      const src = a.hasBase && !a.sparseMap ? a.offset + i * a.stride : a.elementOffset(i);
-      if (src < 0) {
-        keys.fill(0, dst, dst + a.elementBytes);
-        dst += a.elementBytes;
-      } else if (a.componentType === 5126) {
-        for (let j = 0; j < a.width; j++) {
-          let bits = bin.readUInt32LE(src + j * 4);
-          if (bits === 0x80000000) bits = 0;
-          else if ((bits & 0x7fffffff) > 0x7f800000) bits = 0x7fc00000;
-          keys[dst] = bits & 0xff;
-          keys[dst + 1] = (bits >>> 8) & 0xff;
-          keys[dst + 2] = (bits >>> 16) & 0xff;
-          keys[dst + 3] = (bits >>> 24) & 0xff;
-          dst += 4;
-        }
-      } else {
-        const eb = a.elementBytes;
-        for (let b = 0; b < eb; b++) keys[dst + b] = bin[src + b];
-        dst += eb;
-      }
+  for (let row = 0; row < rows.length; row += width) {
+    let hash = 0;
+    for (let k = 0; k < width; k++) {
+      hash = Math.imul(hash ^ rows[row + k], 0x9e3779b1);
+      hash ^= hash >>> 15;
     }
-    let h = 0x811c9dc5 | 0;
-    for (let b = 0; b < keyBytes; b++) h = Math.imul(h ^ keys[base + b], 0x01000193);
-    h ^= h >>> 16;
-    h = Math.imul(h, 0x85ebca6b);
-    h ^= h >>> 13;
-    h = Math.imul(h, 0xc2b2ae35);
-    h ^= h >>> 16;
-    let slot = h & mask;
-    let matched = false;
-    while (true) {
-      const entry = table[slot];
-      if (entry === -1) break;
-      const other = entry * keyBytes;
-      let eq = true;
-      for (let b = 0; b < keyBytes; b++) {
-        if (keys[other + b] !== keys[base + b]) {
-          eq = false;
-          break;
-        }
-      }
-      if (eq) {
-        matched = true;
-        break;
-      }
-      slot = (slot + 1) & mask;
-    }
-    if (!matched) {
-      table[slot] = unique;
-      unique++;
-      base += keyBytes;
-    }
+    let slot = hash & (size - 1);
+    while (table[slot] !== -1 && !same(table[slot], row)) slot = (slot + 1) & (size - 1);
+    if (table[slot] !== -1) continue;
+    table[slot] = row;
+    unique++;
   }
   return unique;
 }
@@ -325,24 +162,14 @@ const irrelevant = new Set([
 const textureOnly = new Set(["EXT_texture_webp"]);
 function extensions(value, location = "document", lenient = false) {
   if (!value || typeof value !== "object") return;
-  if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i++) {
-      const item = value[i];
-      if (item && typeof item === "object") extensions(item, `${location}.${i}`, lenient);
-    }
-    return;
-  }
   if (value.extensions)
     for (const name of Object.keys(value.extensions))
       check(
         irrelevant.has(name) || (lenient && textureOnly.has(name)),
         `Unsupported extension ${name} at ${location}; export uncompressed core glTF geometry`,
       );
-  for (const key in value) {
-    if (key === "extras" || key === "extensions") continue;
-    const item = value[key];
-    if (item && typeof item === "object") extensions(item, `${location}.${key}`, lenient);
-  }
+  for (const [key, item] of Object.entries(value))
+    if (key !== "extras" && key !== "extensions") extensions(item, `${location}.${key}`, lenient);
 }
 
 function longestClip(animations, parsed) {
@@ -434,7 +261,7 @@ export function inspectGlb(bytes, selection = {}) {
   );
   let doc;
   try {
-    doc = JSON.parse(UTF8_FATAL.decode(chunks[0].data));
+    doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(chunks[0].data));
   } catch {
     fail("Invalid GLB JSON");
   }
@@ -455,7 +282,7 @@ export function inspectGlb(bytes, selection = {}) {
     );
   extensions(doc, "document", lenient);
   const buffers = list(doc.buffers, "buffers"),
-    bin = chunks[1]?.data ?? Buffer.alloc(0);
+    bin = onWords(chunks[1]?.data ?? Buffer.alloc(0));
   check(buffers.length <= 1, "Only one embedded GLB buffer is supported");
   for (const buffer of buffers)
     check(
@@ -667,137 +494,36 @@ export function inspectGlb(bytes, selection = {}) {
           "Index bufferView cannot have a stride",
         );
         count = index.count;
-        const posCount = pos.count;
         const restartIndex = { 5121: 255, 5123: 65535, 5125: 4294967295 }[index.componentType];
-        const idxOff = index.offset;
-        if (!index.hasBase || index.sparseMap) {
-          for (let i = 0; i < count; i++) {
-            const value = index.read(i, 0);
-            if (value === restartIndex) fail("Reserved primitive-restart index value");
-            if (!(value < posCount)) fail("Index value outside POSITION range");
-          }
-        } else if (index.componentType === 5121) {
-          const maxValid = posCount < 255 ? posCount : 255;
-          for (let i = 0; i < count; i++) {
-            const value = bin[idxOff + i];
-            if (value >= maxValid) {
-              if (value === 255) fail("Reserved primitive-restart index value");
-              fail("Index value outside POSITION range");
-            }
-          }
-        } else if (index.componentType === 5123) {
-          const maxValid = posCount < 65535 ? posCount : 65535;
-          if (LITTLE_ENDIAN && ((bin.byteOffset + idxOff) & 1) === 0) {
-            const view = new Uint16Array(bin.buffer, bin.byteOffset + idxOff, count);
-            for (let i = 0; i < count; i++) {
-              const value = view[i];
-              if (value >= maxValid) {
-                if (value === 65535) fail("Reserved primitive-restart index value");
-                fail("Index value outside POSITION range");
-              }
-            }
-          } else {
-            for (let i = 0; i < count; i++) {
-              const value = bin.readUInt16LE(idxOff + i * 2);
-              if (value >= maxValid) {
-                if (value === 65535) fail("Reserved primitive-restart index value");
-                fail("Index value outside POSITION range");
-              }
-            }
-          }
-        } else {
-          const maxValid = posCount < 4294967295 ? posCount : 4294967295;
-          if (LITTLE_ENDIAN && ((bin.byteOffset + idxOff) & 3) === 0) {
-            const view = new Uint32Array(bin.buffer, bin.byteOffset + idxOff, count);
-            for (let i = 0; i < count; i++) {
-              const value = view[i];
-              if (value >= maxValid) {
-                if (value === 4294967295) fail("Reserved primitive-restart index value");
-                fail("Index value outside POSITION range");
-              }
-            }
-          } else {
-            for (let i = 0; i < count; i++) {
-              const value = bin.readUInt32LE(idxOff + i * 4);
-              if (value >= maxValid) {
-                if (value === 4294967295) fail("Reserved primitive-restart index value");
-                fail("Index value outside POSITION range");
-              }
-            }
-          }
+        const { list } = numbersOf(index, bin);
+        for (let i = 0; i < count; i++) {
+          const value = list[i];
+          if (value === restartIndex) fail("Reserved primitive-restart index value");
+          if (value >= pos.count) fail("Index value outside POSITION range");
         }
       }
       check(count % 3 === 0, "TRIANGLES element count must be divisible by three");
-      const posFast = pos.hasBase && !pos.sparseMap;
-      const posOff = pos.offset;
-      const posStride = pos.stride;
-      let minX = box.min[0],
-        minY = box.min[1],
-        minZ = box.min[2],
-        maxX = box.max[0],
-        maxY = box.max[1],
-        maxZ = box.max[2];
-      if (posFast && LITTLE_ENDIAN && ((bin.byteOffset + posOff) & 3) === 0) {
-        const f32Step = posStride >> 2;
-        const f32 = new Float32Array(
-          bin.buffer,
-          bin.byteOffset + posOff,
-          (pos.count - 1) * f32Step + 3,
+      const points = numbersOf(pos, bin);
+      for (let i = 0; i < pos.count; i++) {
+        const x = points.list[i * points.step],
+          y = points.list[i * points.step + 1],
+          z = points.list[i * points.step + 2];
+        check(
+          Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z),
+          "Non-finite position or transformed bounds",
         );
-        for (let i = 0, o = 0; i < pos.count; i++, o += f32Step) {
-          const x = f32[o],
-            y = f32[o + 1],
-            z = f32[o + 2];
-          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z))
-            fail("Non-finite position or transformed bounds");
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-        }
-      } else if (posFast) {
-        for (let i = 0; i < pos.count; i++) {
-          const o = posOff + i * posStride;
-          const x = bin.readFloatLE(o),
-            y = bin.readFloatLE(o + 4),
-            z = bin.readFloatLE(o + 8);
-          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z))
-            fail("Non-finite position or transformed bounds");
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-        }
-      } else {
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.read(i, 0),
-            y = pos.read(i, 1),
-            z = pos.read(i, 2);
-          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z))
-            fail("Non-finite position or transformed bounds");
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-        }
+        if (x < box.min[0]) box.min[0] = x;
+        if (x > box.max[0]) box.max[0] = x;
+        if (y < box.min[1]) box.min[1] = y;
+        if (y > box.max[1]) box.max[1] = y;
+        if (z < box.min[2]) box.min[2] = z;
+        if (z > box.max[2]) box.max[2] = z;
       }
-      box.min[0] = minX;
-      box.min[1] = minY;
-      box.min[2] = minZ;
-      box.max[0] = maxX;
-      box.max[1] = maxY;
-      box.max[2] = maxZ;
       triangles += count / 3;
       vertices += pos.count;
       const accessorsOf = Object.values(p.attributes).map((a) => parsed[a]);
-      welded += countWeldedVertices(accessorsOf, bin, pos.count);
-      return { pos, morph: !!p.targets?.length };
+      welded += weldedCount(accessorsOf, bin, pos.count);
+      return { points, count: pos.count, morph: !!p.targets?.length };
     });
     return {
       id,
@@ -858,7 +584,6 @@ export function inspectGlb(bytes, selection = {}) {
     roots = ref(scenes, sceneId, "selected scene").nodes ?? [];
   }
   check(roots.length > 0, "Selected assembly is empty");
-  const skipWorldBounds = selection.skipWorldBounds === true;
   const selected = new Set(),
     parts = [],
     worldBounds = bounds();
@@ -909,87 +634,30 @@ export function inspectGlb(bytes, selection = {}) {
         m12 = m[12],
         m13 = m[13],
         m14 = m[14];
-      if (skipWorldBounds) {
-        const bmin = mesh.local_static_bounds.min,
-          bmax = mesh.local_static_bounds.max;
-        for (let c = 0; c < 8; c++) {
-          const x = c & 1 ? bmax[0] : bmin[0];
-          const y = c & 2 ? bmax[1] : bmin[1];
-          const z = c & 4 ? bmax[2] : bmin[2];
-          const wx = m0 * x + m4 * y + m8 * z + m12;
-          const wy = m1 * x + m5 * y + m9 * z + m13;
-          const wz = m2 * x + m6 * y + m10 * z + m14;
-          if (!Number.isFinite(wx) || !Number.isFinite(wy) || !Number.isFinite(wz))
-            fail("Non-finite position or transformed bounds");
-        }
-      } else {
-        let minX = worldBounds.min[0],
-          minY = worldBounds.min[1],
-          minZ = worldBounds.min[2],
-          maxX = worldBounds.max[0],
-          maxY = worldBounds.max[1],
-          maxZ = worldBounds.max[2];
-        for (const { pos } of mesh.geometry) {
-          const posFast = pos.hasBase && !pos.sparseMap;
-          const posOff = pos.offset;
-          const posStride = pos.stride;
-          if (posFast && LITTLE_ENDIAN && ((bin.byteOffset + posOff) & 3) === 0) {
-            const f32Step = posStride >> 2;
-            const f32 = new Float32Array(
-              bin.buffer,
-              bin.byteOffset + posOff,
-              (pos.count - 1) * f32Step + 3,
-            );
-            for (let i = 0, o = 0; i < pos.count; i++, o += f32Step) {
-              const x = f32[o],
-                y = f32[o + 1],
-                z = f32[o + 2];
-              const wx = m0 * x + m4 * y + m8 * z + m12;
-              const wy = m1 * x + m5 * y + m9 * z + m13;
-              const wz = m2 * x + m6 * y + m10 * z + m14;
-              if (!Number.isFinite(wx) || !Number.isFinite(wy) || !Number.isFinite(wz))
-                fail("Non-finite position or transformed bounds");
-              if (wx < minX) minX = wx;
-              if (wx > maxX) maxX = wx;
-              if (wy < minY) minY = wy;
-              if (wy > maxY) maxY = wy;
-              if (wz < minZ) minZ = wz;
-              if (wz > maxZ) maxZ = wz;
-            }
-          } else {
-            for (let i = 0; i < pos.count; i++) {
-              let x, y, z;
-              if (posFast) {
-                const o = posOff + i * posStride;
-                x = bin.readFloatLE(o);
-                y = bin.readFloatLE(o + 4);
-                z = bin.readFloatLE(o + 8);
-              } else {
-                x = pos.read(i, 0);
-                y = pos.read(i, 1);
-                z = pos.read(i, 2);
-              }
-              const wx = m0 * x + m4 * y + m8 * z + m12;
-              const wy = m1 * x + m5 * y + m9 * z + m13;
-              const wz = m2 * x + m6 * y + m10 * z + m14;
-              if (!Number.isFinite(wx) || !Number.isFinite(wy) || !Number.isFinite(wz))
-                fail("Non-finite position or transformed bounds");
-              if (wx < minX) minX = wx;
-              if (wx > maxX) maxX = wx;
-              if (wy < minY) minY = wy;
-              if (wy > maxY) maxY = wy;
-              if (wz < minZ) minZ = wz;
-              if (wz > maxZ) maxZ = wz;
-            }
-          }
-        }
-        worldBounds.min[0] = minX;
-        worldBounds.min[1] = minY;
-        worldBounds.min[2] = minZ;
-        worldBounds.max[0] = maxX;
-        worldBounds.max[1] = maxY;
-        worldBounds.max[2] = maxZ;
+      const grow = (x, y, z) => {
+        const wx = m0 * x + m4 * y + m8 * z + m12;
+        const wy = m1 * x + m5 * y + m9 * z + m13;
+        const wz = m2 * x + m6 * y + m10 * z + m14;
+        check(
+          Number.isFinite(wx) && Number.isFinite(wy) && Number.isFinite(wz),
+          "Non-finite position or transformed bounds",
+        );
+        if (wx < worldBounds.min[0]) worldBounds.min[0] = wx;
+        if (wx > worldBounds.max[0]) worldBounds.max[0] = wx;
+        if (wy < worldBounds.min[1]) worldBounds.min[1] = wy;
+        if (wy > worldBounds.max[1]) worldBounds.max[1] = wy;
+        if (wz < worldBounds.min[2]) worldBounds.min[2] = wz;
+        if (wz > worldBounds.max[2]) worldBounds.max[2] = wz;
+      };
+      // quirk: the corners alone prove that no point leaves the numbers, but turned they give a box that is too big.
+      if (selection.skipWorldBounds) {
+        const { min, max } = mesh.local_static_bounds;
+        for (const x of [min[0], max[0]])
+          for (const y of [min[1], max[1]]) for (const z of [min[2], max[2]]) grow(x, y, z);
       }
+      for (const { points, count } of selection.skipWorldBounds ? [] : mesh.geometry)
+        for (let i = 0, at = 0; i < count; i++, at += points.step)
+          grow(points.list[at], points.list[at + 1], points.list[at + 2]);
     }
     for (const child of n.children ?? []) collect(child);
   }
@@ -1029,8 +697,8 @@ export function inspectGlb(bytes, selection = {}) {
       primitives: primitiveCount,
       draws,
       collision_nodes: collisionNodes,
-      static_world_bounds: skipWorldBounds || unknownBounds ? null : worldBounds,
-      bounds_status: skipWorldBounds
+      static_world_bounds: unknownBounds || selection.skipWorldBounds ? null : worldBounds,
+      bounds_status: selection.skipWorldBounds
         ? "skipped_world_bounds"
         : unknownBounds
           ? "unknown_deformed_or_animated"
