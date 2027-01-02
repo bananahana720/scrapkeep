@@ -277,6 +277,11 @@ func _lay_streak() -> void:
 		_streaks[i].reset_physics_interpolation()
 
 
+# Where the near end of the trail is drawn now.
+func streak_start() -> Vector3:
+	return _streaks[0].global_position - _streaks[0].global_basis.y * 0.5
+
+
 # A ring round the ball that closes while the round waits, as the ring of No Floor closes on a jump: act before it shuts.
 func _show_ring() -> void:
 	var lens := get_viewport().get_camera_3d()
