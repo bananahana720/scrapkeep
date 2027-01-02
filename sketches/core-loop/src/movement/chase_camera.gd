@@ -880,8 +880,6 @@ func step_weapon_kick(delta: float) -> void:
 func shake(amount: float, time := 0.4) -> void:
 	amount *= _comfort_scale()
 	if amount > _shake:
-		if _shake <= 0.0:
-			_shake_from = Vector2(_shake_rng.randf(), _shake_rng.randf()) * TAU
 		_shake = amount
 		_shake_decay = amount / maxf(0.05, time)
 
@@ -1110,6 +1108,8 @@ func _process(delta: float) -> void:
 	else:
 		_kick = _kick.lerp(Vector3.ZERO, 1.0 - exp(-float(feel["kick_return"]) * delta))
 	step_weapon_kick(delta)
+	if _shake > 0.0 and _shake_t <= 0.0:
+		_shake_from = Vector2(_shake_rng.randf(), _shake_rng.randf()) * TAU
 	_shake_t = _shake_t + delta if _shake > 0.0 else 0.0
 	var jitter := Vector3(_tremble(_shake_t, _shake_from.x), _tremble(_shake_t, _shake_from.y), 0.0) * _shake * 0.22
 	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick + weapon_kick_offset()
