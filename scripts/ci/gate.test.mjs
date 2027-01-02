@@ -364,6 +364,27 @@ test("every job that holds a machine for long waits for a place in the line, and
     );
 });
 
+test("only the affected tests play on the test engine, and every other game job on the one players have", () => {
+  const takes = Object.entries(readJobs(workflow))
+    .filter(([, block]) => /SCRAPKEEP_TEST_GODOT|test-godot/.test(block))
+    .map(([name]) => name);
+  assert.deepEqual(takes, ["godot-affected"]);
+  const setup = read(".github/actions/setup-godot/action.yml");
+  const builder = read(".github/workflows/test-engine.yml");
+  const key = /key: (.*-test-engine-.*)/;
+  assert.equal(
+    key.exec(setup)[1],
+    key.exec(builder)[1],
+    "one key, or the built engine is never found",
+  );
+  assert.match(builder, /^on:\n {2}push:\n {4}branches: \[t3\/trunk\]\n\n/m);
+  assert.doesNotMatch(
+    setup,
+    /actions\/cache@[^\n]*\n[^-]*test-engine/,
+    "a pull request only reads it",
+  );
+});
+
 test("whether it is a draft is asked of GitHub when the run starts, and no answer is red", () => {
   const step = readJobs(workflow)
     .changes.split(/\n {6}- /)

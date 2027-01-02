@@ -72,7 +72,8 @@ export function engineBehind(binary) {
   }
 }
 
-// quirk: Headless tests and the load check run on the engine from scripts/test-engine/build.sh where it is installed. It
+// quirk: Headless tests and the load check run on the engine from scripts/test-engine/build.sh where it is installed, on
+// quirk: GitHub only the affected tests (SCRAPKEEP_TEST_GODOT in ci.yml). Builds before 2 January need the variable. It
 // quirk: starts the game in less time and reports the same. Deleting that file, or SCRAPKEEP_TEST_GODOT=stock, goes back.
 // quirk: Imports, exports and drawn runs stay on the stock engine, and so does any GODOT_BIN that is not a stock install.
 export function testGodot(

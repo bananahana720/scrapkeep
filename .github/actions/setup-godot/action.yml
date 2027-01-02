@@ -27,6 +27,10 @@ inputs:
     default: 'false'
 
 outputs:
+  test-godot:
+    description: >-
+      Path to the test engine the trunk built (.github/workflows/test-engine.yml), or the word stock when it has none
+    value: ${{ steps.test-engine.outputs.path }}
   godot-bin:
     description: Path to the pinned Godot Linux binary
     value: ${{ runner.temp }}/scrapkeep-godot-${{ inputs.godot-version }}/Godot_v${{ inputs.godot-version }}_linux.x86_64
@@ -61,6 +65,23 @@ runs:
           "$GODOT_DIR/editor.zip" "$godot_bin"
         rm -f "$GODOT_DIR/editor.zip"
         printf '%s  %s\n' "$GODOT_BIN_SHA256" "$godot_bin" | sha256sum --check --quiet
+
+    # Read from the trunk only. A pull request that changes the patch itself finds none and plays on the stock engine.
+    - name: Restore the test engine
+      id: test-engine-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/scrapkeep-engine/godot-tests
+        key: ${{ runner.os }}-${{ runner.arch }}-test-engine-${{ hashFiles('scripts/test-engine/build.sh', 'scripts/test-engine/source.txt', 'scripts/test-engine/requirements.txt', 'scripts/test-engine/*.patch') }}
+
+    - name: Name the engine for the tests
+      id: test-engine
+      shell: bash
+      run: |
+        engine="$HOME/.cache/scrapkeep-engine/godot-tests"
+        if "$engine" --version; then path="$engine"; else path=stock; fi
+        printf 'path=%s\n' "$path" >> "$GITHUB_OUTPUT"
+        printf 'Game tests play on: %s\n' "$path" >> "$GITHUB_STEP_SUMMARY"
 
     - name: Validate Godot import cache or import what changed
       shell: bash

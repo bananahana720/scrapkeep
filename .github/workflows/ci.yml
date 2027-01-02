@@ -741,6 +741,8 @@ jobs:
         shell: bash
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
+          # The ready check, every long test, the full suite and every export stay on the stock engine, which players have.
+          SCRAPKEEP_TEST_GODOT: ${{ steps.setup-godot.outputs.test-godot }}
           GODOT_SHARDS: ${{ needs.changes.outputs.godot_shards }}
           MATRIX_SHARD: ${{ matrix.shard }}
         run: |
@@ -781,6 +783,7 @@ jobs:
         shell: bash
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
+          SCRAPKEEP_TEST_GODOT: ${{ steps.setup-godot.outputs.test-godot }}
         run: node scripts/prove-check.mjs --godot --base "$PR_BASE_SHA"
 
   # A long test that guards what a pull request changes is played to its end, each on a machine of its own: one after
