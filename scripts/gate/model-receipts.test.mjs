@@ -30,13 +30,18 @@ import {
   syncMovesWithoutFixtures,
   timedOut,
 } from "./model-receipts.mjs";
-import { REPO_ROOT } from "../lib/cli.mjs";
-import { gitLines, gitOptional, gitRun } from "../lib/git.mjs";
+import {
+  listFormalConfigs,
+  loadFormalConfigs,
+  renderFormalConfigByName,
+} from "./formal-configs.ts";
+import { REPO_ROOT } from "../lib/cli.ts";
+import { gitLines, gitOptional, gitRun } from "../lib/git.ts";
 import { receiptRow } from "../world1-bands.mjs";
 
 const HEAD = "3adc2fd0e8563b13c87f921b2ae85763467fec03";
 const FORMAL = new URL("../../sketches/core-loop/formal/", import.meta.url);
-const cfg = (name) => cfgRules(readFileSync(new URL(`models/${name}`, FORMAL), "utf8"));
+const cfg = (name) => cfgRules(renderFormalConfigByName(name));
 
 const fixture = (name) =>
   readFileSync(new URL(`fixtures/tlc/${name}.out`, import.meta.url), "utf8");
@@ -630,9 +635,11 @@ test("findJar resolves XDG_DATA_HOME/tlc/tla2tools-1.7.4.jar instead of retired 
   }
 });
 
-function plantCompletenessGaps(modelsDir, rows) {
-  const disk = new Set(
-    readdirSync(modelsDir).filter((name) => name.includes("-broken-") && name.endsWith(".cfg")),
+function plantCompletenessGaps(catalog, rows) {
+  const catalogBroken = new Set(
+    listFormalConfigs(catalog)
+      .map((item) => item.cfgName)
+      .filter((name) => name.includes("-broken-") && name.endsWith(".cfg")),
   );
   const registered = new Set(
     Object.values(rows)
@@ -640,54 +647,50 @@ function plantCompletenessGaps(modelsDir, rows) {
       .filter((name) => name.includes("-broken-")),
   );
   return {
-    unregistered: [...disk].filter((name) => !registered.has(name)).sort(),
-    missingOnDisk: [...registered].filter((name) => !disk.has(name)).sort(),
+    unregistered: [...catalogBroken].filter((name) => !registered.has(name)).sort(),
+    missingInCatalog: [...registered].filter((name) => !catalogBroken.has(name)).sort(),
   };
 }
 
-test("every *-broken-*.cfg plant on disk matches ROWS.plants (zero unregistered, zero missing)", () => {
-  const modelsDir = fileURLToPath(new URL("models/", FORMAL));
-  const live = plantCompletenessGaps(modelsDir, ROWS);
+test("every *-broken-*.cfg plant in formal-configs.json matches ROWS.plants (zero unregistered, zero missing)", () => {
+  const catalog = loadFormalConfigs();
+  const live = plantCompletenessGaps(catalog, ROWS);
   assert.deepEqual(
     live.unregistered,
     [],
     `unregistered broken plant cfgs missing from scripts/gate/model-receipts.mjs: ${live.unregistered.join(", ")}`,
   );
   assert.deepEqual(
-    live.missingOnDisk,
+    live.missingInCatalog,
     [],
-    `scripts/gate/model-receipts.mjs references missing broken cfgs: ${live.missingOnDisk.join(", ")}`,
+    `scripts/gate/model-receipts.mjs references missing broken cfgs: ${live.missingInCatalog.join(", ")}`,
   );
 
   const omitted = structuredClone(ROWS);
   omitted["deferred-effects-safe"].plants = omitted["deferred-effects-safe"].plants.filter(
     (p) => p.cfg !== "deferred-broken-nestproc.cfg",
   );
-  assert.deepEqual(plantCompletenessGaps(modelsDir, omitted).unregistered, [
+  assert.deepEqual(plantCompletenessGaps(catalog, omitted).unregistered, [
     "deferred-broken-nestproc.cfg",
   ]);
 });
 
-const SPEC_GENERATORS = {
-  "DeferredEffects.tla": "make-deferred-configs.sh",
-  "RunFlow.tla": "make-configs.sh",
-  "ParkFlood.tla": "make-flood-configs.sh",
-  "HazardCycle.tla": "make-hazard-configs.sh",
-  "SoundArbiter.tla": "make-sound-configs.sh",
-};
-
-test("every .tla spec has an executable make-*-configs.sh generator", () => {
+test("every .tla spec is backed by scripts/gate/formal-configs.json with zero legacy .sh or .cfg files on disk", () => {
   const modelsDir = fileURLToPath(new URL("models/", FORMAL));
-  const specs = readdirSync(modelsDir)
-    .filter((name) => name.endsWith(".tla"))
-    .sort();
-  assert.ok(specs.length >= 11, specs.join(", "));
+  const entries = readdirSync(modelsDir).sort();
+  const specs = entries.filter((name) => name.endsWith(".tla"));
+  const legacyShells = entries.filter((name) => name.endsWith(".sh"));
+  const legacyCfgs = entries.filter((name) => name.endsWith(".cfg"));
+  assert.deepEqual(legacyShells, []);
+  assert.deepEqual(legacyCfgs, []);
+  assert.equal(specs.length, 12, specs.join(", "));
+  const catalog = loadFormalConfigs();
+  const catalogSpecs = new Set(Object.values(catalog).map((m) => m.spec));
   for (const spec of specs) {
-    const stem = spec.slice(0, -4).toLowerCase();
-    const generator = SPEC_GENERATORS[spec] ?? `make-${stem}-configs.sh`;
-    const full = path.join(modelsDir, generator);
-    const mode = statSync(full).mode;
-    assert.ok((mode & 0o111) !== 0, `${generator} must exist and be executable for ${spec}`);
+    assert.ok(
+      catalogSpecs.has(spec),
+      `${spec} must be declared in scripts/gate/formal-configs.json`,
+    );
   }
 });
 
