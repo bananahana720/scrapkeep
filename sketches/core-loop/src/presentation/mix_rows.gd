@@ -88,7 +88,7 @@ const LANES := {
 	"warn": {"bus": "SfxWarn"},
 	"shots": {"bus": "SfxShots", "send": OTHERS_BUS},
 	"hits": {"bus": "SfxHits", "prefixes": ["destructible_"], "sounds": [
-		"hit_thwack", "ball_blow", "blow_weight", "last_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "boss_weak_hit", "pin_double_thwack",
+		"hit_thwack", "ball_blow", "blow_weight", "big_weight", "last_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "boss_weak_hit", "pin_double_thwack",
 		"rebound_spring_snap", "shell_spring", "bat_return_clang", "zap_hum", "slag_sizzle",
 		"slam_boom", "core_slam", "smash_crack", "womp", "land_thud", "hop", "ride_ledge_scuff",
 		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
@@ -385,7 +385,7 @@ const HARD_BLOW_S := 0.1
 #                beat at least `from_s` after the blow (`on` "beat"), or on the first such half bar ("half_bar"), and on
 #                that beat when the half bar is later than `until_s`. The open beacon's chime is seen, not heard, and a
 #                new weight class is heard after `until_s`
-const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "last_blow", "blow_weight", "chunk_low"],
+const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "last_blow", "blow_weight", "big_weight", "chunk_low"],
 	"answers": ["shatter", "kill_crack", "armor_crack", "timber_crack"], "answer_s": 0.09, "answer_db": 1.5,
 	"unbroken": ["enemy_struck/shatter"],
 	"said": ["crit_ping", "beacon_charge_changed/beacon_hum"], "cuts": ["boss_weak_hit"],
@@ -393,7 +393,7 @@ const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "last_blow",
 	"reward": {"on": "beat", "from_s": 0.8, "until_s": 1.6}}
 # The blow of the ball that ends a Warden's fight: `sound` falls away under its thud, `db` over its level in the bank.
 #   instead_of  the deep bodies of an ordinary blow, which it takes the place of
-const LAST_BLOW := {"sound": "last_blow", "db": 0.0, "instead_of": ["chunk_low", "blow_weight"]}
+const LAST_BLOW := {"sound": "last_blow", "db": 0.0, "instead_of": ["chunk_low", "blow_weight", "big_weight"]}
 # The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
 const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
 # The softest one rings this much higher than one that is just hard, and the hardest this much lower and longer.
@@ -512,7 +512,7 @@ const VOICE_LIMIT := {"pack_notice": 1, "weapon_zap": 2, "scrap_tick": 3, "cog_t
 	"motif_accumulate_tally": 1, "motif_accumulate_cannon": 1, "motif_accumulate_patch": 1,
 	"bat_return_clang": 2,
 	"kindness_chime": 1, "quick_sync_horn": 1, "shift_over_sigh": 1,
-	"ball_blow": 3, "blow_weight": 2, "last_blow": 3, "kill_crack": 3, "timber_crack": 2, "hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
+	"ball_blow": 3, "blow_weight": 2, "big_weight": 2, "last_blow": 3, "kill_crack": 3, "timber_crack": 2, "hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
 	"rail_rise": 1, "rail_sink": 1,
 	"wf_sable_spark": 3, "wf_sable_turret": 3, "wf_sable_vent": 2, "wf_imp_arc": 2,
 	"wf_rivet_shot": 3, "wf_rivet_hot": 3, "wf_imp_machinist": 2,
@@ -530,7 +530,7 @@ const MIN_GAP_MS := {"pack_notice": 1500, "weapon_zap": 120, "scrap_tick": 115, 
 	"foley_w1_gate": 400, "foley_w1_contraption": 400, "foley_w2_gate": 400, "foley_w2_contraption": 400, "foley_w3_gate": 400, "foley_w3_contraption": 400, "foley_w4_gate": 400, "foley_w4_contraption": 400,
 	"bat_return_clang": 70, "rarity_tick": 45,
 	"menu_move": 45, "menu_confirm": 90, "menu_back": 90, "verb_fail": 150, "gauge_dry_click": 120, "marble_tick_ladder": 60,
-	"ball_blow": 75, "blow_weight": 75, "kill_crack": 45, "timber_crack": 60, "hit_tick": 75, "reclaim_tick": 60, "shot_click": 120, "cable_click": 110, "near_air": 120, "land_tap": 80,
+	"ball_blow": 75, "blow_weight": 75, "big_weight": 75, "kill_crack": 45, "timber_crack": 60, "hit_tick": 75, "reclaim_tick": 60, "shot_click": 120, "cable_click": 110, "near_air": 120, "land_tap": 80,
 	"rail_rise": 250, "rail_sink": 250,
 	"drop_thud": 120, "fender_skin": 60, "drop_whiff": 200, "guard_creak": 300, "beacon_open_chime": 400, "callout_warden_chime": 300,
 	"flood_drop": 60, "fleet_anvil_brass_drop": 60, "lightning_strike": 60, "rockfall_boom": 60, "crater_crump_sub_boom": 60,

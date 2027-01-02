@@ -102,6 +102,11 @@ def weight(kicked, speed, door):
     return mix(0.6, (cut(BIN, kicked, 0.6, speed=speed, hi=130), 0, 0), (cut(DOOR_LOW, door, 0.5, speed=0.6, hi=110), 0.004, -3))
 
 
+def fall(kicked, speed, door):
+    """The same for a machine as big as a house: slower, lower and longer."""
+    return mix(0.95, (cut(BIN, kicked, 0.9, speed=speed, hi=100), 0, 0), (cut(DOOR_LOW, door, 0.8, speed=0.45, hi=85), 0.006, -2))
+
+
 def throw(body, at, speed, kicked, clack):
     return mix(0.6, (cut(WINCH, clack, 0.2, speed=0.8, fade=0.5), 0, -7), (cut(body, at, 0.35, speed=speed), 0, 0),
                (kick(kicked, 1.1, 150, 0.4), 0.002, -7), (cut(CHAIN, 0.33, 0.24, speed=0.8, fade=0.6), 0.05, -11))
@@ -125,6 +130,7 @@ def takes():
         "ram_hard": [hard(4.15, 0.8, 5, 10.2, 1, 0.15), hard(0.24, 0.78, 5, 3.67, 1, 0.3), hard(4.15, 0.86, 4, 6.95, 1, 0.22),
                      hard(23.63, 0.8, 5, 20.46, 1, 0.35)],
         "weight": [weight(4.15, 0.55, 10.2), weight(0.24, 0.52, 3.67), weight(4.15, 0.6, 6.95), weight(23.63, 0.55, 20.46)],
+        "fall": [fall(4.15, 0.42, 10.2), fall(0.24, 0.4, 3.67), fall(4.15, 0.46, 6.95), fall(23.63, 0.42, 20.46)],
         "throw": [throw(HOOD, 0.02, 0.9, 20.55, 2.5), throw(TRUNK, TRUNK_AT, 0.9, 11.33, 3.1), throw(HOOD, 0.02, 0.82, 17.37, 4.9),
                   throw(TRUNK, TRUNK_AT, 0.82, 27.55, 5.5)],
         "land": [land(7.49, 0.62, 17.37, 0.26, 10.2, 0.6), land(11.33, 0.6, 20.55, 0.3, 3.67, 0.75), land(14.17, 0.62, 17.37, 0.25, 13.59, 0.5),

@@ -32,6 +32,7 @@ const TIER_CUES := {
 const TAKES := {
 	"ball_blow": ["ball_blow", "ball_blow_2", "ball_blow_3", "ball_blow_4"],
 	"blow_weight": ["blow_weight", "blow_weight_2", "blow_weight_3", "blow_weight_4"],
+	"big_weight": ["big_weight", "big_weight_2", "big_weight_3", "big_weight_4"],
 	"ball_blow_hard": ["ball_blow_hard", "ball_blow_hard_2", "ball_blow_hard_3", "ball_blow_hard_4"],
 	"line_bite": ["line_bite", "line_bite_2", "line_bite_3", "line_bite_4"],
 	"grapple_clink": ["grapple_clink", "grapple_clink_2", "grapple_clink_3", "grapple_clink_4"],
@@ -117,7 +118,7 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 
 const TRIM_DB := {
 	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -3.0, "land_tap": -7.0,
-	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -1.0, "ball_blow_hard": 1.2, "blow_weight": -8.5, "last_blow": 2.0,
+	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -1.0, "ball_blow_hard": 1.2, "blow_weight": -8.5, "big_weight": -6.5, "last_blow": 2.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
 	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -2.5, "grapple_release": -11.0,
@@ -730,6 +731,7 @@ const FILE_SOUNDS := {
 	"ball_blow": "metal/ram_1.wav", "ball_blow_2": "metal/ram_2.wav", "ball_blow_3": "metal/ram_3.wav", "ball_blow_4": "metal/ram_4.wav",
 	"ball_blow_hard": "metal/ram_hard_1.wav", "ball_blow_hard_2": "metal/ram_hard_2.wav", "ball_blow_hard_3": "metal/ram_hard_3.wav", "ball_blow_hard_4": "metal/ram_hard_4.wav",
 	"blow_weight": "metal/weight_1.wav", "blow_weight_2": "metal/weight_2.wav", "blow_weight_3": "metal/weight_3.wav", "blow_weight_4": "metal/weight_4.wav",
+	"big_weight": "metal/fall_1.wav", "big_weight_2": "metal/fall_2.wav", "big_weight_3": "metal/fall_3.wav", "big_weight_4": "metal/fall_4.wav",
 	"line_bite": "metal/hook_1.wav", "line_bite_2": "metal/hook_2.wav", "line_bite_3": "metal/hook_3.wav", "line_bite_4": "metal/hook_4.wav",
 	"grapple_clink": "metal/hook_far_1.wav", "grapple_clink_2": "metal/hook_far_2.wav", "grapple_clink_3": "metal/hook_far_3.wav", "grapple_clink_4": "metal/hook_far_4.wav",
 	"throw_plain": "metal/throw_1.wav", "throw_plain_2": "metal/throw_2.wav", "throw_plain_3": "metal/throw_3.wav", "throw_plain_4": "metal/throw_4.wav",

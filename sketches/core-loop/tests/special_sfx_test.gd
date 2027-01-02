@@ -39,7 +39,7 @@ const EXPECTED := [
 	"beat_shake_w3_2", "beat_shake_w4_1", "beat_shake_w4_2",
 ]
 # The ball's blows, layered from recordings of metal. Each has four takes at one level: the name, then _2 to _4.
-const METAL: Array[String] = ["ball_blow", "ball_blow_hard", "blow_weight", "line_bite", "grapple_clink", "throw_plain", "pin_double_thwack"]
+const METAL: Array[String] = ["ball_blow", "ball_blow_hard", "blow_weight", "big_weight", "line_bite", "grapple_clink", "throw_plain", "pin_double_thwack"]
 # Made, not played: for the ballast heavy and the gap net, which warn and strike with the shared warnings. A sound that
 # something plays goes over to the list above.
 const NOT_PLAYED := ["ballast_brace_tell", "ballast_brace_slam", "gap_net_charge_tell", "gap_net_charge_live"]
