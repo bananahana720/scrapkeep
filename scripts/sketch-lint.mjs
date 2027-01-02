@@ -3611,9 +3611,11 @@ function lintTests(sketch, { skipModelCheck = false, trackedFiles = null } = {})
       [...testFiles, ...toolFiles].map((file) => [file.path.slice(relative.length + 1), file.text]),
     );
     const scripts = [...texts.keys()].filter((rel) => rel.endsWith(".gd"));
-    for (const { rule, rel, line, message, unconditional } of lintNames(scripts, (name) =>
-      texts.get(name),
-    ))
+    const read = (name) => texts.get(name);
+    for (const { rule, rel, line, message, unconditional } of [
+      ...lintNames(scripts, read),
+      ...lintPictureLayers(scripts, read, maskGdStringsAndComments),
+    ])
       findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
     findings.push(...lintOldMaps(testFiles, toolFiles, relative, scriptFiles));
   }

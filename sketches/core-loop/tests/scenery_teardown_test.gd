@@ -54,37 +54,7 @@ func _run() -> void:
 		await process_frame
 	var phase: int = reaped.pass_._phase
 	var kept_phase: int = kept.pass_._phase
-	# The layers each mesh is on in the moment it leaves sight: that is when its lamps are told.
-	var left := {}
-	var hidden := MeshInstance3D.new()
-	hidden.layers = 0
-	reaped.root.add_child(hidden)
-	hidden.visibility_changed.connect(func() -> void: left["freed stage"] = hidden.layers)
 	Terrain.Reaper.take(reaped.root)
-	var parked := Terrain.StageRoot.new()
-	var waiting := MeshInstance3D.new()
-	waiting.layers = 0
-	parked.add_child(waiting)
-	game.add_child(parked)
-	waiting.visibility_changed.connect(func() -> void:
-		if not waiting.is_visible_in_tree():
-			left["parked stage"] = waiting.layers)
-	parked.park(true)
-	var while_parked := waiting.layers
-	parked.park(false)
-	var pile := Node3D.new()
-	var buried := MeshInstance3D.new()
-	buried.layers = 0
-	pile.add_child(buried)
-	game.add_child(pile)
-	buried.tree_exiting.connect(func() -> void: left["thrown away"] = buried.layers)
-	StageReaper.take(game, [pile])
-	_t.check("a mesh on no layer is on one as its stage is hidden to be freed", left.get("freed stage", 0) != 0, str(left))
-	_t.check("and as its stage is parked", left.get("parked stage", 0) != 0, str(left))
-	_t.check("and as it is thrown away on its own", left.get("thrown away", 0) != 0, str(left))
-	_t.check("a parked stage's mesh is off its layers again, parked and back", while_parked == 0 and waiting.layers == 0,
-		"%d, then %d" % [while_parked, waiting.layers])
-	parked.free()
 	for i in 3:
 		await process_frame
 	_t.check("a pass begun ahead stops when its stage is freed", phase > 0 and reaped.pass_._phase == phase and kept.pass_._phase > kept_phase,
