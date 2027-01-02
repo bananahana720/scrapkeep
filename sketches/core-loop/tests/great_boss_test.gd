@@ -9,6 +9,8 @@ extends SceneTree
 # The last fight inside the real run: the last stage's way out leads into it, it goes on where it was after a death, and it
 # ends the run once, through the hole. The fight's own rules are great_bout_test, great_climb_test and great_rest_test.
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
+
 const Game := preload("res://src/game.gd")
 const BossContract := preload("res://src/boss/boss_contract.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")

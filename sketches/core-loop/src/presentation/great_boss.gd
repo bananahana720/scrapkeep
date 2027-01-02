@@ -5,6 +5,7 @@ extends Node3D
 
 const Arena := preload("res://src/boss/arena.gd")
 const SafeReturn := preload("res://src/boss/safe_return.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatBody := preload("res://src/world/great_body.gd")
@@ -153,7 +154,8 @@ func coming_blow() -> Dictionary:
 	if fight == null or _clock < _hit_at + DamageRule.BOSS_SPARES_S:
 		return {}
 	var shadow := fight.shadow()
-	var spot := fight.bout.to_local(ctx.player.shown_position())
+	var ball: PlayerBall = ctx.player
+	var spot := fight.bout.to_local(ball.shown_position())
 	for i in shadow.size():
 		if GreatBall.covers(spot, shadow[i], i):
 			return {"at": fight.stone_at(), "share": 1.0 - (i + 1.0) / shadow.size()}

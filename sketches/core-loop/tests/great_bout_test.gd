@@ -9,6 +9,8 @@ extends SceneTree
 # PLANT --plant-any-time -> [an ordinary roll takes it to its mouth on the beat, and not off it]
 # PLANT --plant-no-lead -> [a push a little beside a mouth is led into it, one well beside it goes where it was sent]
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
+
 const T := preload("res://tests/support/t.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
