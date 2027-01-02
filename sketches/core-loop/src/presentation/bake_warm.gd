@@ -691,8 +691,16 @@ func _step_extra(step: Dictionary) -> Node3D:
 				_boss_meshes = _held.get(String(step["path"]), null)
 				if _boss_meshes == null:
 					_boss_meshes = load(String(step["path"]))
-				for i in _boss_meshes.surfaces.size():
+				var count := _boss_meshes.surfaces.size()
+				for i in range(0, count, EXTRA_MATS_PER_FRAME):
+					_extra_queue.append({"kind": "boss_paints", "from": i, "to": mini(i + EXTRA_MATS_PER_FRAME, count)})
+				for i in count:
 					_extra_queue.append({"kind": "boss_mesh", "id": i})
+			return null
+		"boss_paints":
+			for i in range(int(step["from"]), int(step["to"])):
+				_boss_meshes.read_paint(i)
+			_line.ask_again()
 			return null
 		"boss_mesh":
 			_asked_meshes.append(_boss_meshes.ask(int(step["id"])))
