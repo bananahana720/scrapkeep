@@ -12,6 +12,8 @@ const WIDE := 2.0
 const LAST_S := 0.25
 # One more that joins may break far ahead: its mark flies there from the first one, so the throw is seen to reach for it.
 const REACHES_S := 0.2
+# The mark of a place lies so high over the ground.
+const LIES_M := 0.15
 
 var throws: MachineThrow
 # Which machine of the load this one marks, 0 for the one before the ball.
@@ -36,7 +38,7 @@ static func _dress(view: MeshInstance3D, paint: ShaderMaterial) -> void:
 	paint.set_shader_parameter("ink", Palette.CHARCOAL)
 	paint.set_shader_parameter("own", Palette.ARC)
 	var quad := QuadMesh.new()
-	quad.custom_aabb = AABB(Vector3.ONE * -4.0, Vector3.ONE * 8.0)
+	quad.custom_aabb = AABB(Vector3.ONE * -8.0, Vector3.ONE * 16.0)
 	view.mesh = quad
 	view.material_override = paint
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -58,6 +60,11 @@ func _process(delta: float) -> void:
 	# What flies comes first, as it does for the press. What rings meanwhile gets its mark after that.
 	var bursts := throws.to_burst(0) != null
 	var held := throws.to_burst(place) if bursts else throws.carried(place)
+	var comes := throws.coming() if held == null and (place == 0 or throws.carried(place - 1) != null) else null
+	if comes != null:
+		_marks = null
+		_shows_place(comes)
+		return
 	visible = held != null and (held.lives() or not held.wreck.is_empty())
 	if not visible:
 		_marks = null
@@ -74,8 +81,21 @@ func _process(delta: float) -> void:
 	var first := throws.ringing
 	if _reached < 1.0 and place > 0 and (first.lives() or not first.wreck.is_empty()):
 		global_position = first.at().lerp(global_position, ease(_reached, 0.5))
+	_paint.set_shader_parameter("lies", 0.0)
 	_paint.set_shader_parameter("size", maxf(held.radius(), 0.8) * WIDE)
 	_paint.set_shader_parameter("closes", closing())
 	_paint.set_shader_parameter("sends", float(throws.sends_next()) if place == 0 and not bursts else 0.0)
 	_paint.set_shader_parameter("met", 1.0 if MusicBeat.on_time() else 0.0)
 	_paint.set_shader_parameter("shows", 1.0 if bursts else clampf(throws.ringing.left / LAST_S, 0.0, 1.0))
+
+
+# Where a machine comes back to Tarn: the ring stands there and closes in as it arrives.
+func _shows_place(comes: MachineThrow.Return) -> void:
+	show()
+	_paint.set_shader_parameter("lies", 1.0)
+	global_position = comes.ground + Vector3.UP * LIES_M
+	_paint.set_shader_parameter("size", MachineThrow.CATCH_M * 2.0)
+	_paint.set_shader_parameter("closes", 1.0 - comes.left / comes.takes)
+	_paint.set_shader_parameter("sends", 0.0)
+	_paint.set_shader_parameter("met", 0.0)
+	_paint.set_shader_parameter("shows", 1.0)
