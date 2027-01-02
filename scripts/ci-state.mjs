@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // quirk: tells whether GitHub's gate is green for exactly this commit. `npm run ci:state -- <pull request or full SHA>`, HEAD without one.
+// quirk: a red part is told in the words it wrote for GitHub (scripts/lib/say-red.mjs), also while the rest still runs.
 // quirk: exit 0: green. 1: red, running, or never started. 2: GitHub did not answer.
 
 import { spawnSync } from "node:child_process";
@@ -27,6 +28,7 @@ export function judgeRuns(runs) {
     return {
       state: "red",
       names: red.map((job) => job.name),
+      red: red.filter((job) => job.conclusion === "failure").map(({ id, name }) => ({ id, name })),
       isOpen: red.some((job) => job.failedSteps?.includes(FULL_RUNS)),
     };
   const open = jobs.filter((job) => job.status !== "completed").map((job) => job.name);
@@ -77,10 +79,23 @@ export function readRuns(sha, options) {
     ...run,
     jobs: readAll(
       `repos/${REPO}/actions/runs/${run.id}/jobs?`,
-      '[.jobs[] | {name, status, conclusion, failedSteps: [.steps[]? | select(.conclusion == "failure") | .name]}]',
+      '[.jobs[] | {id, name, status, conclusion, failedSteps: [.steps[]? | select(.conclusion == "failure") | .name]}]',
       options,
     ),
   }));
+}
+
+export function sayReds(red, options) {
+  return red.flatMap(({ id, name }) => {
+    const said = JSON.parse(
+      askGitHub(
+        `repos/${REPO}/check-runs/${id}/annotations?per_page=50`,
+        '[.[] | select(.annotation_level == "failure" and .title != "") | .title + ": " + .message]',
+        options,
+      ),
+    );
+    return said.map((text) => `  ${name}: ${text}`);
+  });
 }
 
 function shaOf(word) {
@@ -104,6 +119,7 @@ if (isMain(import.meta.url)) {
     const found = judgeRuns(readRuns(sha));
     console.log(saySha(sha, found));
     process.exitCode = exitOf(found);
+    for (const line of sayReds(found.red ?? [])) console.log(line);
   } catch (error) {
     console.error(`ci:state: ${error.message}`);
     process.exitCode = 2;

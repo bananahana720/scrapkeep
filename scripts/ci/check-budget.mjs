@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { isMain } from "../lib/cli.mjs";
+import { sayRed } from "../lib/say-red.mjs";
 
 const REMEASURE_MAX_S = 30;
 
@@ -116,8 +117,10 @@ export function runWithBudget(
       errLog(
         `budget[${result.label}]: exceeded budget (${result.elapsedDisplay}s > ${result.budgetS}s)`,
       );
+      sayRed(label, `took ${result.elapsedDisplay} s, ${result.budgetS} s is the limit`, { log });
       return { exit: 1, result };
     }
+    sayRed(label, `failed after ${result.elapsedDisplay} s`, { log });
     return { exit: result.exitCode || 1, result };
   }
   return { exit: 0, result };
