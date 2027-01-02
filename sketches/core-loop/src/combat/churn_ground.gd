@@ -4,7 +4,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
-const Projectile := preload("res://src/combat/projectile.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 
 const CELL := 3.0
@@ -178,13 +178,13 @@ static func _build_churn_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := CELL * 0.62
-	Projectile.add_bevel_cyl(st, Vector3(0.0, 0.012, 0.0), r * 0.94, r * 0.90, 0.025, 14, 0.008)
-	Projectile.add_bevel_ring(st, Vector3(0.0, 0.04, 0.0), r * 0.72, r, 0.08, 14, 0.018)
-	Projectile.add_bevel_ring(st, Vector3(0.0, 0.032, 0.0), r * 0.34, r * 0.50, 0.06, 12, 0.014)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, 0.012, 0.0), r * 0.94, r * 0.90, 0.025, 14, 0.008)
+	PropMeshes.bevel_ring(st, Vector3(0.0, 0.04, 0.0), r * 0.72, r, 0.08, 14, 0.018)
+	PropMeshes.bevel_ring(st, Vector3(0.0, 0.032, 0.0), r * 0.34, r * 0.50, 0.06, 12, 0.014)
 	for i in 6:
 		var a := TAU * float(i) / 6.0
 		var xf := Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.22), Vector3(cos(a) * r * 0.64, 0.055, sin(a) * r * 0.64))
-		Projectile.add_bevel_box(st, Vector3.ZERO, Vector3(0.24, 0.10, r * 0.44), 0.018, xf)
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.24, 0.10, r * 0.44), 0.018, 0.5, xf)
 	st.generate_tangents()
 	st.commit(mesh)
 	mesh.surface_set_name(0, "churn_ground_patch")

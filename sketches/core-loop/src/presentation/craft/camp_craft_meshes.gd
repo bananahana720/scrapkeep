@@ -1,6 +1,7 @@
 class_name CampCraftMeshes
 extends RefCounted
 
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -14,112 +15,8 @@ static func reset_for_tests() -> void:
 	_mat_cache.clear()
 
 
-static func vc(wear: float, grime: float, emissive := 0.0) -> Color:
-	return Color(clampf(wear, 0.0, 1.0), clampf(grime, 0.0, 1.0), clampf(emissive, 0.0, 1.0), 1.0)
-
-
 static func _vc(wear: float, grime: float, emissive := 0.0) -> Color:
-	return vc(wear, grime, emissive)
-
-
-static func _add_bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel: float, uv_scale: float, xf: Transform3D, c_flat: Color, c_edge: Color, c_bot: Color) -> void:
-	add_bevel_box(st, center, size, bevel, uv_scale, xf, c_flat, c_edge, c_bot)
-
-
-static func _uv_for(p: Vector3, n: Vector3, uv_scale: float) -> Vector2:
-	var an := Vector3(absf(n.x), absf(n.y), absf(n.z))
-	if an.y >= an.x and an.y >= an.z:
-		return Vector2(p.x, p.z) * uv_scale
-	if an.x >= an.z:
-		return Vector2(p.z, p.y) * uv_scale
-	return Vector2(p.x, p.y) * uv_scale
-
-
-static func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, c0: Color, c1: Color, c2: Color, uv_scale := 0.25) -> void:
-	var nn := n.normalized()
-	if nn.length_squared() < 0.0001:
-		return
-	var p1 := b
-	var p2 := c
-	var col1 := c1
-	var col2 := c2
-	if (p1 - a).cross(p2 - a).length_squared() < 1e-12:
-		return
-	if (p1 - a).cross(p2 - a).dot(nn) > 0.0:
-		var tp := p1
-		p1 = p2
-		p2 = tp
-		var tc := col1
-		col1 = col2
-		col2 = tc
-	st.set_normal(nn)
-	st.set_uv(_uv_for(a, nn, uv_scale))
-	st.set_color(c0)
-	st.add_vertex(a)
-	st.set_normal(nn)
-	st.set_uv(_uv_for(p1, nn, uv_scale))
-	st.set_color(col1)
-	st.add_vertex(p1)
-	st.set_normal(nn)
-	st.set_uv(_uv_for(p2, nn, uv_scale))
-	st.set_color(col2)
-	st.add_vertex(p2)
-
-
-static func _add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, c0: Color, c1: Color, c2: Color, c3: Color, uv_scale := 0.25) -> void:
-	_add_tri(st, a, b, c, n, c0, c1, c2, uv_scale)
-	_add_tri(st, a, c, d, n, c0, c2, c3, uv_scale)
-
-
-static func add_bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel: float, uv_scale: float, xf: Transform3D, c_flat: Color, c_edge: Color, c_bot: Color) -> void:
-	var h := size * 0.5
-	var b := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.42)
-	var xi := h.x - b
-	var yi := h.y - b
-	var zi := h.z - b
-	var pt := func(x: float, y: float, z: float) -> Vector3:
-		return xf * (center + Vector3(x, y, z))
-	var nrm := func(v: Vector3) -> Vector3:
-		return (xf.basis * v).normalized()
-
-	_add_quad(st, pt.call(-xi, -yi, h.z), pt.call(xi, -yi, h.z), pt.call(xi, yi, h.z), pt.call(-xi, yi, h.z), nrm.call(Vector3.BACK), c_bot, c_bot, c_flat, c_flat, uv_scale)
-	_add_quad(st, pt.call(xi, -yi, -h.z), pt.call(-xi, -yi, -h.z), pt.call(-xi, yi, -h.z), pt.call(xi, yi, -h.z), nrm.call(Vector3.FORWARD), c_bot, c_bot, c_flat, c_flat, uv_scale)
-	_add_quad(st, pt.call(h.x, -yi, zi), pt.call(h.x, -yi, -zi), pt.call(h.x, yi, -zi), pt.call(h.x, yi, zi), nrm.call(Vector3.RIGHT), c_bot, c_bot, c_flat, c_flat, uv_scale)
-	_add_quad(st, pt.call(-h.x, -yi, -zi), pt.call(-h.x, -yi, zi), pt.call(-h.x, yi, zi), pt.call(-h.x, yi, -zi), nrm.call(Vector3.LEFT), c_bot, c_bot, c_flat, c_flat, uv_scale)
-	_add_quad(st, pt.call(-xi, h.y, zi), pt.call(xi, h.y, zi), pt.call(xi, h.y, -zi), pt.call(-xi, h.y, -zi), nrm.call(Vector3.UP), c_flat, c_flat, c_flat, c_flat, uv_scale)
-	_add_quad(st, pt.call(-xi, -h.y, -zi), pt.call(xi, -h.y, -zi), pt.call(xi, -h.y, zi), pt.call(-xi, -h.y, zi), nrm.call(Vector3.DOWN), c_bot, c_bot, c_bot, c_bot, uv_scale)
-
-	_add_quad(st, pt.call(-xi, yi, h.z), pt.call(xi, yi, h.z), pt.call(xi, h.y, zi), pt.call(-xi, h.y, zi), nrm.call(Vector3(0.0, 1.0, 1.0)), c_edge, c_edge, c_edge, c_edge, uv_scale)
-	_add_quad(st, pt.call(xi, yi, -h.z), pt.call(-xi, yi, -h.z), pt.call(-xi, h.y, -zi), pt.call(xi, h.y, -zi), nrm.call(Vector3(0.0, 1.0, -1.0)), c_edge, c_edge, c_edge, c_edge, uv_scale)
-	_add_quad(st, pt.call(h.x, yi, zi), pt.call(h.x, yi, -zi), pt.call(xi, h.y, -zi), pt.call(xi, h.y, zi), nrm.call(Vector3(1.0, 1.0, 0.0)), c_edge, c_edge, c_edge, c_edge, uv_scale)
-	_add_quad(st, pt.call(-h.x, yi, -zi), pt.call(-h.x, yi, zi), pt.call(-xi, h.y, zi), pt.call(-xi, h.y, -zi), nrm.call(Vector3(-1.0, 1.0, 0.0)), c_edge, c_edge, c_edge, c_edge, uv_scale)
-
-	_add_quad(st, pt.call(-xi, -h.y, zi), pt.call(xi, -h.y, zi), pt.call(xi, -yi, h.z), pt.call(-xi, -yi, h.z), nrm.call(Vector3(0.0, -1.0, 1.0)), c_bot, c_bot, c_bot, c_bot, uv_scale)
-	_add_quad(st, pt.call(xi, -h.y, -zi), pt.call(-xi, -h.y, -zi), pt.call(-xi, -yi, -h.z), pt.call(xi, -yi, -h.z), nrm.call(Vector3(0.0, -1.0, -1.0)), c_bot, c_bot, c_bot, c_bot, uv_scale)
-	_add_quad(st, pt.call(xi, -h.y, zi), pt.call(xi, -h.y, -zi), pt.call(h.x, -yi, -zi), pt.call(h.x, -yi, zi), nrm.call(Vector3(1.0, -1.0, 0.0)), c_bot, c_bot, c_bot, c_bot, uv_scale)
-	_add_quad(st, pt.call(-xi, -h.y, -zi), pt.call(-xi, -h.y, zi), pt.call(-h.x, -yi, zi), pt.call(-h.x, -yi, -zi), nrm.call(Vector3(-1.0, -1.0, 0.0)), c_bot, c_bot, c_bot, c_bot, uv_scale)
-
-	_add_quad(st, pt.call(xi, -yi, h.z), pt.call(h.x, -yi, zi), pt.call(h.x, yi, zi), pt.call(xi, yi, h.z), nrm.call(Vector3(1.0, 0.0, 1.0)), c_edge, c_edge, c_edge, c_edge, uv_scale)
-	_add_quad(st, pt.call(h.x, -yi, -zi), pt.call(xi, -yi, -h.z), pt.call(xi, yi, -h.z), pt.call(h.x, yi, -zi), nrm.call(Vector3(1.0, 0.0, -1.0)), c_edge, c_edge, c_edge, c_edge, uv_scale)
-	_add_quad(st, pt.call(-xi, -yi, -h.z), pt.call(-h.x, -yi, -zi), pt.call(-h.x, yi, -zi), pt.call(-xi, yi, -h.z), nrm.call(Vector3(-1.0, 0.0, -1.0)), c_edge, c_edge, c_edge, c_edge, uv_scale)
-	_add_quad(st, pt.call(-h.x, -yi, zi), pt.call(-xi, -yi, h.z), pt.call(-xi, yi, h.z), pt.call(-h.x, yi, zi), nrm.call(Vector3(-1.0, 0.0, 1.0)), c_edge, c_edge, c_edge, c_edge, uv_scale)
-
-	for sx: float in [-1.0, 1.0]:
-		for sy: float in [-1.0, 1.0]:
-			for sz: float in [-1.0, 1.0]:
-				var cn: Vector3 = nrm.call(Vector3(sx, sy, sz))
-				var col := c_edge if sy > 0.0 else c_bot
-				_add_tri(
-					st,
-					pt.call(sx * h.x, sy * yi, sz * zi),
-					pt.call(sx * xi, sy * h.y, sz * zi),
-					pt.call(sx * xi, sy * yi, sz * h.z),
-					cn,
-					col,
-					col,
-					col,
-					uv_scale,
-				)
+	return Color(clampf(wear, 0.0, 1.0), clampf(grime, 0.0, 1.0), clampf(emissive, 0.0, 1.0), 1.0)
 
 
 static func _add_lathe(st: SurfaceTool, profile: Array, segments: int, uv_scale: float, xf: Transform3D) -> void:
@@ -153,11 +50,11 @@ static func _add_lathe(st: SurfaceTool, profile: Array, segments: int, uv_scale:
 				out_n = Vector3.UP if y1 >= y0 else Vector3.DOWN
 			out_n = (xf.basis * out_n).normalized()
 			if rad0 < 1e-5 and rad1 >= 1e-5:
-				_add_tri(st, v00, v01, v11, out_n, col0, col1, col1, uv_scale)
+				PropMeshes.tri(st, v00, v01, v11, out_n, uv_scale, col0, col1, col1)
 			elif rad1 < 1e-5 and rad0 >= 1e-5:
-				_add_tri(st, v00, v01, v10, out_n, col0, col1, col0, uv_scale)
+				PropMeshes.tri(st, v00, v01, v10, out_n, uv_scale, col0, col1, col0)
 			elif rad0 >= 1e-5 and rad1 >= 1e-5:
-				_add_quad(st, v00, v10, v11, v01, out_n, col0, col0, col1, col1, uv_scale)
+				PropMeshes.quad(st, v00, v10, v11, v01, out_n, uv_scale, col0, col1)
 
 
 static func _commit_surfaces(surfaces: Dictionary, order: Array[String]) -> ArrayMesh:
@@ -253,13 +150,12 @@ static func signal_lantern_mesh(radius := 0.34) -> ArrayMesh:
 		[r * 1.24, 0.0, _vc(0.42, 0.22)],
 	]
 	_add_lathe(st_cage, cap_profile, 8, 1.4, Transform3D.IDENTITY)
-	var c_flat := _vc(0.22, 0.36)
-	var c_edge := _vc(0.82, 0.14)
-	var c_bot := _vc(0.12, 0.66)
+	var bar := PropMeshes.Coat.new(_vc(0.22, 0.36), _vc(0.82, 0.14), _vc(0.12, 0.66))
+	bar.foot = bar.under
 	for i in 4:
 		var a := TAU * float(i) / 4.0 + PI * 0.25
 		var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * r * 0.86, 0.0, sin(a) * r * 0.86))
-		_add_bevel_box(st_cage, Vector3.ZERO, Vector3(r * 0.16, r * 1.62, r * 0.16), r * 0.03, 1.8, xf, c_flat, c_edge, c_bot)
+		PropMeshes.bevel_box(st_cage, Vector3.ZERO, Vector3(r * 0.16, r * 1.62, r * 0.16), r * 0.03, 1.8, xf, bar)
 	var bulb_r := r * 0.82
 	var bulb_profile := [
 		[-bulb_r * 0.92, 0.0, _vc(0.10, 0.10, 1.0)],
