@@ -2717,6 +2717,7 @@
     "tests/won_hall_goal_test.gd": 29007,
     "tests/word_room_test.gd": 6100,
     "tests/work_machines_test.gd": 4554,
+    "tests/work_orders_parts_test.gd": 1789,
     "tests/work_strokes_test.gd": 119,
     "tests/work_tick_dropped_test.gd": 31656,
     "tests/work_tick_park_test.gd": 48192,
