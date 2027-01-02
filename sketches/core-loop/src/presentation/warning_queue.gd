@@ -79,7 +79,7 @@ func strikes(now: float, ball: Vector3, velocity: Vector3) -> Array[Vector3]:
 	var places: Array[Vector3] = []
 	for i in range(_coming.size() - 1, -1, -1):
 		var one := _coming[i]
-		var node: Node = (one["node"] as WeakRef).get_ref() if one["node"] != null else null
+		var node := _node_of(one)
 		if not _still_coming(one, now) or (one["node"] != null and not node.has_method("seconds_until_hit")):
 			_coming.remove_at(i)
 			continue
@@ -92,11 +92,16 @@ func strikes(now: float, ball: Vector3, velocity: Vector3) -> Array[Vector3]:
 	return places
 
 
+static func _node_of(one: Dictionary) -> Node:
+	var held: WeakRef = one["node"]
+	return held.get_ref() if held != null else null
+
+
 # Whether the blow lands where the ball is then, or within a step of it.
 static func threatens(one: Dictionary, ball: Vector3, velocity: Vector3, left: float) -> bool:
 	var then := ball + velocity * left
 	var step := float(MixRows.LAST_CALL["within_m"])
-	var node: Node = (one["node"] as WeakRef).get_ref() if one["node"] != null else null
+	var node := _node_of(one)
 	if node != null and node.has_method("gap_to"):
 		return float(node.call("gap_to", then)) <= step and then.y - float(one["at"].y) <= float(node.get("reach_up")) + step
 	if node != null and node.has_method("contains"):
@@ -167,7 +172,8 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 			voice["chief"] = voice["attacks"].any(func(one: Dictionary) -> bool: return one.get("chief", false))
 			# Once near it stays near, so its level does not go up and down at the edge.
 			voice["near"] = voice["near"] or voice["attacks"].any(func(one: Dictionary) -> bool: return gap(one, ball, velocity) <= float(MixRows.WARNINGS["near_m"]))
-			voice["gap"] = voice["attacks"].map(func(one: Dictionary) -> float: return gap(one, ball, velocity)).min()
+			var attacks: Array = voice["attacks"]
+			voice["gap"] = attacks.reduce(func(least: float, one: Dictionary) -> float: return minf(least, gap(one, ball, velocity)), INF)
 			voice["arrives"] = voice["attacks"].map(func(one: Dictionary) -> float: return arrival(one, now, ball, velocity)).min()
 			# The one in front keeps its place against a newcomer that is hardly sooner, so two never trade places.
 			voice["place"] = float(voice["arrives"]) - (0.0 if voice["back"] else float(MixRows.WARNINGS["keeps_place_s"]))

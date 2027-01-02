@@ -4196,10 +4196,14 @@ var _warns_far := false
 
 # The last word before a blow: see MixRows.LAST_CALL.
 func _call_strikes() -> void:
-	var ball: Variant = ctx.player if ctx != null else null
-	if ball == null or not is_instance_valid(ball) or not ball.has_method("shown_position"):
+	if ctx == null or not is_instance_valid(ctx.player):
 		return
-	for at in _warnings.strikes(clock, ball.shown_position(), ball.planar_velocity()):
+	var ball: Node3D = ctx.player
+	if not ball.has_method("shown_position"):
+		return
+	var where: Vector3 = ball.call("shown_position")
+	var velocity: Vector3 = ball.call("planar_velocity")
+	for at in _warnings.strikes(clock, where, velocity):
 		if clock - _last_call_at < float(MixRows.LAST_CALL["apart_s"]):
 			continue
 		const KIND := "threat_projectile"

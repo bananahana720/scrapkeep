@@ -7,9 +7,11 @@ extends SceneTree
 # and it lasts until the last of its attacks has struck. An attack that is called off falls quiet with its mark.
 # A Warden's or a boss's attack near the ball is in full from its start however many small ones land before it, the small
 # one that lands first is in full beside it, and one far off waits no lower than 9 dB.
+const Audio := preload("res://src/presentation/audio.gd")
 const Game := preload("res://src/game.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const MusicDsp := preload("res://src/presentation/music_dsp.gd")
 const Queue := preload("res://src/presentation/warning_queue.gd")
 const T := preload("res://tests/support/t.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -463,60 +465,64 @@ func _together() -> void:
 
 # What lands far from the ball's way stands back though nothing else warns, and the music makes no room for it.
 func _far_steps_back() -> void:
+	var audio: Audio = _audio
+	var dsp: MusicDsp = audio.music_dsp
 	var levels := {}
 	var gaps := {}
 	for off: float in [8.0, 70.0]:
 		_fresh()
-		_audio.music_dsp.reset()
+		dsp.reset()
 		var mark := _mark("threat_instant", Vector3(off, 0.0, 0.0), 1.0)
-		_audio.warn_threat_now(mark)
-		levels[off] = float(_audio.warning_voices().back()["db"])
-		_audio.music_dsp.set_gap(MixRows.FIGHT_MIXES["room"]["music_gap"], 1.0)
-		var at_rest: Array = _audio.music_dsp.snapshot()["gap_db"]
-		_audio.music_dsp.step_moments(0.1)
-		gaps[off] = float(_audio.music_dsp.snapshot()["gap_db"][0]) < float(at_rest[0]) - 1.0
+		audio.warn_threat_now(mark)
+		var voices: Array = audio.warning_voices()
+		levels[off] = float(voices.back()["db"])
+		dsp.set_gap(MixRows.FIGHT_MIXES["room"]["music_gap"], 1.0)
+		var at_rest: Array = dsp.snapshot()["gap_db"]
+		dsp.step_moments(0.1)
+		gaps[off] = float(dsp.snapshot()["gap_db"][0]) < float(at_rest[0]) - 1.0
 		mark.free()
-	_t.near("an attack that lands close by warns in full", levels[8.0], 0.0, 0.01)
-	_t.near("one that lands 70 m away is 12 dB further back", levels[70.0], MixRows.WARNING_FAR["db"], 0.01)
-	_t.eq("the music makes room for the close one alone", [gaps[8.0], gaps[70.0]], [true, false])
+	var _ok1 := _t.near("an attack that lands close by warns in full", levels[8.0], 0.0, 0.01)
+	var _ok2 := _t.near("one that lands 70 m away is 12 dB further back", levels[70.0], MixRows.WARNING_FAR["db"], 0.01)
+	var _ok3 := _t.eq("the music makes room for the close one alone", [gaps[8.0], gaps[70.0]], [true, false])
 
 
 # The last word before a blow: once for each blow on the ball or beside it, just before it lands, for no other.
 func _last_call() -> void:
+	var audio: Audio = _audio
 	var call_id: String = MixRows.LAST_CALL["sound"]
 	var lead := float(MixRows.LAST_CALL["lead_s"])
 	var told := func(where: Vector3, off: bool) -> Array:
 		_fresh()
 		var mark := _mark("threat_instant", where, 1.0)
-		var began: float = _audio.clock
-		_audio.warn_threat_now(mark)
+		var began: float = audio.clock
+		audio.warn_threat_now(mark)
 		var at := []
 		for i in 66:
-			_audio.clock += 1.0 / 60.0
+			audio.clock += 1.0 / 60.0
 			if off and i == 20:
 				mark.free()
 			elif is_instance_valid(mark):
-				mark.struck = mark.seconds_until_hit(_audio.clock - began) <= 0.0
+				mark.struck = mark.seconds_until_hit(audio.clock - began) <= 0.0
 			var before := _starts().count(call_id)
-			_audio.advance_warnings(1.0 / 60.0)
+			audio.advance_warnings(1.0 / 60.0)
 			if _starts().count(call_id) > before:
-				at.append(1.0 - (_audio.clock - began))
+				at.append(1.0 - (audio.clock - began))
 		if is_instance_valid(mark):
 			mark.free()
 		return at
 	var near: Array = told.call(Vector3(1.0, 0.0, 0.0), false)
-	_t.eq("a blow on the ball has one last call", near.size(), 1)
-	_t.near("just before it lands", near[0] if near.size() == 1 else 0.0, lead, 0.02)
-	_t.eq("one that lands 12 m off has none", told.call(Vector3(12.0, 0.0, 0.0), false), [])
-	_t.eq("one that is called off has none", told.call(Vector3(1.0, 0.0, 0.0), true), [])
+	var _ok1 := _t.eq("a blow on the ball has one last call", near.size(), 1)
+	var _ok2 := _t.near("just before it lands", near[0] if near.size() == 1 else 0.0, lead, 0.02)
+	var _ok3 := _t.eq("one that lands 12 m off has none", told.call(Vector3(12.0, 0.0, 0.0), false), [])
+	var _ok4 := _t.eq("one that is called off has none", told.call(Vector3(1.0, 0.0, 0.0), true), [])
 	_fresh()
 	var marks := [_mark("threat_instant", Vector3(1.0, 0.0, 0.0), lead), _mark("threat_lane", Vector3(-1.0, 0.0, 0.0), lead + 0.05)]
 	for mark: Mark in marks:
-		_audio.warn_threat_now(mark)
+		audio.warn_threat_now(mark)
 	for i in 12:
-		_audio.clock += 1.0 / 60.0
-		_audio.advance_warnings(1.0 / 60.0)
-	_t.eq("two that land together share one", _starts().count(call_id), 1)
+		audio.clock += 1.0 / 60.0
+		audio.advance_warnings(1.0 / 60.0)
+	var _ok5 := _t.eq("two that land together share one", _starts().count(call_id), 1)
 	for mark: Mark in marks:
 		mark.free()
 

@@ -256,8 +256,9 @@ func _test_warning_keeps_its_level(audio) -> void:
 
 # The engine's own fade runs from the camera to silence at SPATIAL_MAX_M. What a warning may lose by distance is the game's.
 func _test_far_attack_is_heard(audio: Audio) -> void:
-	var here: Vector3 = _game.player.shown_position()
-	var camera: Vector3 = _game.get_viewport().get_camera_3d().global_position
+	var ball: PlayerBall = _game.player
+	var here := ball.shown_position()
+	var camera := root.get_camera_3d().global_position
 	var player: AudioStreamPlayer3D = audio.spatial_slots()[0]["player"]
 	for kind: String in EventKinds.THREAT_ROWS:
 		var sound: String = EventKinds.THREAT_ROWS[kind]["sound"]
