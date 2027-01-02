@@ -26,6 +26,7 @@ import {
   pickPull,
   pickRun,
   sandboxProfile,
+  sharesVerdict,
   testCommand,
   verdictOf,
   wholeContext,
@@ -139,6 +140,24 @@ test("all parts together hold every test once, and bots stay with the bots", () 
     });
     assert.deepEqual(played.sort(), [...names].sort());
   }));
+
+test("the status for every game test is green only when every share is", () => {
+  const row = (share, state) => ({ context: wholeContext(share), state });
+  const say = (...rows) => sharesVerdict(rows, "0,1/3");
+  const half = row("0,1/3", "success");
+  assert.deepEqual(say(half), { state: "pending", description: "Still open: share 2 of 3" });
+  assert.equal(say(half, row("2/3", "pending")).state, "pending");
+  assert.equal(say(half, row("2/3", "error")).state, "error");
+  assert.equal(say(half, row("2/3", "success")).state, "success");
+  assert.equal(
+    say(half, row("1/2", "success"), { context: WHOLE_CONTEXT, state: "success" }).state,
+    "pending",
+  );
+  const red = say(row("0,1/3", "failure"));
+  assert.equal(red.state, "failure");
+  assert.match(red.description, /Still open: share 2 of 3/);
+  assert.ok(!half.context.startsWith(WHOLE_CONTEXT), "a share is named like the whole");
+});
 
 test("an unfinished run that does not say its share is begun anew", () => {
   const runs = { a: { parts: {} }, b: { parts: {}, share: "0/1" }, c: { done: true } };
@@ -426,7 +445,19 @@ process.exit(1);
     const answer = (row) => writeFileSync(path.join(dir, "pulls.json"), JSON.stringify([row]));
     tool(
       "gh",
-      `#!/bin/sh\ncase "$*" in *statuses*) echo "$*" >> ${dir}/posted; echo '{}';; *) cat ${dir}/pulls.json;; esac\n`,
+      `#!${process.execPath}
+const fs = require("fs"), words = process.argv.slice(2), posted = "${dir}/posted";
+if (words.includes("POST")) {
+  fs.appendFileSync(posted, words.join(" ") + "\\n");
+  console.log("{}");
+} else if (words.some((word) => word.includes("/status?"))) {
+  const newest = new Map(fs.readFileSync(posted, "utf8").trim().split("\\n").map((line) => {
+    const [, state, context] = /state=(\\w+) -f context=(.*) -f description=/.exec(line);
+    return [context, { state, context }];
+  }));
+  console.log(JSON.stringify({ statuses: [...newest.values()] }));
+} else console.log(fs.readFileSync("${dir}/pulls.json", "utf8"));
+`,
     );
     tool("npm", "#!/bin/sh\nexit 0\n");
     tool("queue", '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n');
@@ -495,14 +526,24 @@ process.exit(1);
       "only a first look crowds the solo tests, and never the bots",
     );
 
+    const wholeSaid = (text) =>
+      text
+        .trim()
+        .split("\n")
+        .filter((line) => line.includes(`context=${WHOLE_CONTEXT} -f`))
+        .map((line) => /state=(\w+)/.exec(line)[1]);
+    rmSync(path.join(dir, "posted"));
     const counts = ["0/2", "1/2"].map((share) => {
-      rmSync(path.join(dir, "posted"));
       rmSync(path.join(dir, "whole.json"));
       assert.equal(run("--whole", "--parts", share).status, 0);
-      const line = readFileSync(path.join(dir, "posted"), "utf8");
-      assert.ok(line.includes(`${wholeContext(share)} `), line);
-      return Number(/(?:\d+ of|in) (\d+) |$/.exec(line.replace(/share \d of \d/, ""))[1] ?? 0);
+      const lines = readFileSync(path.join(dir, "posted"), "utf8").trim().split("\n");
+      const line = lines.filter((row) => row.includes(`context=${wholeContext(share)} -f`)).at(-1);
+      return Number(/(?:\d+ of|in) (\d+) |$/.exec(line.split("description=")[1])[1] ?? 0);
     });
+    const halves = wholeSaid(readFileSync(path.join(dir, "posted"), "utf8"));
+    assert.equal(halves[0], "pending", "a begun share does not mark the whole as open");
+    assert.ok(!halves.includes("success"), halves.join());
+    assert.equal(halves.at(-1), "failure");
     assert.equal(counts[0] + counts[1], 3, "the two shares leave a test out or play it twice");
 
     // quirk: a run that never starts leaves the receipt of the part before it, on the same commit.

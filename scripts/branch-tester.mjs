@@ -62,7 +62,8 @@ without this account's files.
   --whole              run every game test of the finished pull requests in short parts, then of the trunk; a red counts
                        when it comes twice and the trunk under the branch passes. Needs a <folder> of its own
   --parts <k,../n>     with --whole: play only every n-th part, from the k-th on, so that several computers share one
-                       commit; 0,1/3 on the one and 2/3 on the other play all. Each posts for its own parts.
+                       commit; 0,1/3 on the one and 2/3 on the other play all. Each posts for its own parts,
+                       and the status for every game test stays open until all shares are in.
                        Without --whole let only one computer test a repository: all post to the same status
   --ac-only            start nothing while this computer runs on its battery
 
@@ -190,7 +191,33 @@ export function nextPart(run) {
 export const wholeContext = (share = "0/1") =>
   myParts(share).length === PARTS.length
     ? WHOLE_CONTEXT
-    : `${WHOLE_CONTEXT} (share ${share.replace("/", " of ")})`;
+    : `Game tests, share ${share.replace("/", " of ")}`;
+
+// quirk: a green share says nothing about the others, so the status for every test speaks for all shares, never for one.
+// `rows` is the newest status of every kind on the commit.
+export function sharesVerdict(rows, share) {
+  const of = share.split("/")[1];
+  const shares = rows.flatMap(({ context, state }) => {
+    const [, picks, n] = /^Game tests, share ([\d,]+) of (\d+)$/.exec(context) ?? [];
+    return n === of ? [{ picks: picks.split(",").map(Number), state }] : [];
+  });
+  const numbers = Array.from({ length: Number(of) }, (_, k) => k);
+  const states = numbers.map((k) => shares.filter((row) => row.picks.includes(k)));
+  const has = (state) => numbers.filter((k) => states[k].some((row) => row.state === state));
+  const red = has("failure");
+  const open = numbers.filter((k) => !states[k].length || has("pending").includes(k));
+  const silent = has("error");
+  const named = (list) => `${list.join(",")} of ${of}`;
+  const waits = open.length ? `Still open: share ${named(open)}` : "";
+  if (red.length) {
+    const said = [`Red in share ${named(red)}, see there`, waits].filter(Boolean).join(". ");
+    return { state: "failure", description: plain(said) };
+  }
+  if (open.length) return { state: "pending", description: plain(waits) };
+  if (silent.length)
+    return { state: "error", description: plain(`No answer yet from share ${named(silent)}`) };
+  return { state: "success", description: `No new red in all ${of} shares` };
+}
 
 export function wholeVerdict(run) {
   const { again, base } = run.parts;
@@ -648,6 +675,15 @@ function makeTester(flags) {
       ...["-f", `state=${state}`, "-f", `context=${context}`, "-f", `description=${description}`],
     ]);
 
+  // quirk: first the own share, then the sum from what GitHub holds. So of two that end together, the later one sees both.
+  const postWhole = (sha, verdict, share) => {
+    const context = wholeContext(share);
+    post(sha, verdict, context);
+    if (context === WHOLE_CONTEXT) return;
+    const { statuses } = gh([`repos/${flags.repo}/commits/${sha}/status?per_page=100`]);
+    post(sha, sharesVerdict(statuses, share), WHOLE_CONTEXT);
+  };
+
   const testOne = async (pull) => {
     const { sha } = pull.head;
     const commits = fetchMerge(pull);
@@ -708,7 +744,12 @@ function makeTester(flags) {
   // quirk: one part a call, so that other jobs in the queue never wait long and a newer batch is seen soon.
   const wholePart = async (pull) => {
     const { sha } = pull.head;
-    const run = readRuns()[sha] ?? beginRun(pull);
+    let run = readRuns()[sha];
+    if (!run) {
+      run = beginRun(pull);
+      const begun = { state: "pending", description: "Begun, no result yet" };
+      if (pull.number && flags.post) postWhole(sha, begun, run.share);
+    }
     git("update-ref", MERGE_REF, run.merge);
     installPackages(run);
     const next = nextPart(run);
@@ -740,7 +781,7 @@ function makeTester(flags) {
     }
     if (nextPart(run)) return;
     const verdict = wholeVerdict(run);
-    if (pull.number && flags.post) post(sha, verdict, wholeContext(run.share));
+    if (pull.number && flags.post) postWhole(sha, verdict, run.share);
     const row = [new Date().toISOString(), pull.number ?? "trunk", sha, verdict.state];
     appendFileSync(path.join(dir, "results.tsv"), `${[...row, verdict.description].join("\t")}\n`);
     say(`${row.slice(1).join(" ")}: ${verdict.description}`);
