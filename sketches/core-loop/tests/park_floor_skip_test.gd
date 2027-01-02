@@ -3,6 +3,7 @@ extends SceneTree
 # The floors of the Kilns and the Track work out only ground where it is level and only rock where it is steep. That is
 # right only while the one left out has no share at all: its stand-in, and any darkness of the other one's cracks, must
 # leave the smoothstep of `rock` on the same side of both its edges.
+# It does not see a new way out of world_ground that darkens more than the cracks do, nor a later line that reads the one left out.
 # guards: src/world/park/park_terrain.gd _banks_of
 # PLANT --plant-moved-edge -> [kilns_floor: what is left out has no share], [track_floor: what is left out has no share]
 
