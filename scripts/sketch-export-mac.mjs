@@ -315,7 +315,6 @@ async function main() {
   const swaps = [{ path: projectPath, text: astcProjectText(projectText) }];
   if (args.selfPlay)
     swaps.push({ path: presetPath, text: selfPlayPresetText(presetText, MAC_PRESET) });
-  // The export itself fills this one, and the swap puts the repository's own back.
   const listPath = path.join(project, LIST);
   swaps.push({ path: listPath, text: await readFile(listPath, "utf8") });
   // quirk: ASTC import rewrites tracked texture metadata alongside the disposable .godot cache.

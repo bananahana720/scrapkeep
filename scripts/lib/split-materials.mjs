@@ -4,7 +4,6 @@ import path from "node:path";
 
 export const LIST = "assets/generated/code_materials.tres";
 
-// The list in the repository holds only what play alone shows. The engine adds every shader the code has today.
 export function writeWholeList({ run, binary, project, env, out }) {
   const script = "res://tools/ship_shaders.gd";
   const made = run(
