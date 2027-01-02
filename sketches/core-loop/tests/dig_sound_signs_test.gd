@@ -133,13 +133,13 @@ func _formation() -> void:
 	var mark: int = game.presentation.audio.cue_log_total
 	for i in int(WAIT_S * Engine.physics_ticks_per_second):
 		await physics_frame
-		if swarm.state == swarm.State.LOCKED and _started(sound, mark):
+		if swarm.state == swarm.State.LOCKED and _started(sound, mark):  # gone-name-ok
 			break
-	if not t.check("the formation locks and is heard", swarm.state == swarm.State.LOCKED and _started(sound, mark), sound):
+	if not t.check("the formation locks and is heard", swarm.state == swarm.State.LOCKED and _started(sound, mark), sound):  # gone-name-ok
 		return
 	var ticks := 0
 	var bare := 0
-	while swarm.state == swarm.State.LOCKED:
+	while swarm.state == swarm.State.LOCKED:  # gone-name-ok
 		ticks += 1
 		bare += int(not _seen(swarm.lane()))
 		await physics_frame

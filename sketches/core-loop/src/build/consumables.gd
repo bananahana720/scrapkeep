@@ -36,7 +36,6 @@ const DUPLICATOR_WINDOW_S := 12.0
 const OVERLOAD_ECHO_MULT := 0.75
 
 const BELT_PART_ID := "pocket_belt"
-const BELT_PRICE := 90
 const OFFER_PREFIX := "consumable:"
 const BELT_OFFER_ID := "belt:pocket_belt"
 
@@ -242,13 +241,9 @@ static func row_of(consumable_id: String) -> Dictionary:
 
 # What it does, in a few words for the moment it is picked up or used. `used` is what the use came to.
 static func said_of(consumable_id: String, used := {}) -> String:
-	if consumable_id == SCRAP_DICE and not used.is_empty() and int(used["rerolled_shop"]) + int(used["rerolled_gates"]) == 0:
+	if consumable_id == SCRAP_DICE and not used.is_empty() and int(used["rerolled_gates"]) == 0:
 		return "No prizes to swap here"
 	return row_of(consumable_id)["does"]
-
-
-static func price_of(consumable_id: String) -> int:
-	return int(row_of(consumable_id).get("price", 60))
 
 
 static func _preferred_icon(preferred: String, fallback: String) -> String:
@@ -405,12 +400,9 @@ static func fire_w50(cid: String, ctx, combat, at: Vector3) -> Dictionary:
 	var st := _w50_state(ctx.run if ctx != null else null)
 	match cid:
 		SCRAP_DICE:
-			var shop_res := {"rerolled": 0, "before_tiers": [], "after_tiers": []}
-			if ctx != null and ctx.build != null and ctx.build.get("shop") != null and ctx.build.shop.has_method("audit_reroll"):
-				shop_res = ctx.build.shop.audit_reroll()
 			var gate_rerolls := _audit_reroll_gates(ctx)
 			var paid_cost := "none"
-			if int(shop_res.get("rerolled", 0)) + gate_rerolls > 0 and ctx != null and ctx.run != null:
+			if gate_rerolls > 0 and ctx != null and ctx.run != null:
 				if int(ctx.run.bonus_cores) >= int(row.get("core_cost", 1)):
 					ctx.run.bonus_cores -= int(row.get("core_cost", 1))
 					paid_cost = "core"
@@ -424,9 +416,6 @@ static func fire_w50(cid: String, ctx, combat, at: Vector3) -> Dictionary:
 			if combat != null and combat.get("effects") != null:
 				combat.effects.ring(at, 4.5, row.get("color", Palette.BRASS))
 			return {
-				"rerolled_shop": int(shop_res.get("rerolled", 0)),
-				"before_tiers": shop_res.get("before_tiers", []),
-				"after_tiers": shop_res.get("after_tiers", []),
 				"rerolled_gates": gate_rerolls,
 				"cost": paid_cost,
 			}

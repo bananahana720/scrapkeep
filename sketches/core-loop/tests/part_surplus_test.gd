@@ -17,7 +17,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Consumables := preload("res://src/build/consumables.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Game := preload("res://src/game.gd")
 const PartDef := preload("res://src/build/part_def.gd")
@@ -26,7 +25,6 @@ const Parts := preload("res://src/build/parts.gd")
 const Player := preload("res://src/movement/player_ball.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
 const RunState := preload("res://src/core/run_state.gd")
-const Shop := preload("res://src/build/shop.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -82,7 +80,6 @@ func _run() -> void:
 		_t.eq("(c) %s: a run that holds more keeps them" % id, run.parts.count(id), most + 2)
 	_t.check("both kinds were asked", counted > 0 and shared > 0, "%d and %d" % [counted, shared])
 	_said(game)
-	_shop(game)
 	_rack(game)
 	_doubled(game)
 	_drawn(run)
@@ -123,23 +120,6 @@ func _said(game: Game) -> void:
 		_t.check("(d) time %d its card comes up, or waits for a calm moment" % (time + 1), banner.showing() or banner.has_queued(Presentation.SURPLUS_CARD + id))
 	var words := Presentation.surplus_card(id, 150)
 	_t.check("(d) it names the part and what it paid", words["title"] == Parts.display_name(id) and str(words["detail"]).contains("150 cogs"), str(words))
-
-
-func _shop(game: Game) -> void:
-	var run: RunState = game.run
-	var id := _limited()
-	var shop: Shop = game.build.shop
-	shop.inside = true
-	shop.shelf.assign([{"part_id": id, "sold": false}])
-	run.parts.assign(_copies(id, _most(id)))
-	run.cogs = 99999
-	var answer := shop.buy(0)
-	_t.check("(e) the shop keeps it and takes nothing", not answer["ok"] and answer["reason"] == Shop.CAPPED and run.cogs == 99999, str(answer))
-	shop.top = {"part_id": id, "lock_class": 0, "sold": false}
-	shop.tri_terminal.assign([{"part_id": id, "sold": false}])
-	shop.tri_terminal_closed = false
-	for other: Dictionary in [shop.buy_top(), shop.buy_tri_terminal(0)]:
-		_t.check("(e) nor do its other shelves", not other["ok"] and other["reason"] == Shop.CAPPED and run.cogs == 99999, str(other))
 
 
 func _rack(game: Game) -> void:

@@ -57144,7 +57144,7 @@
    "path": "res://assets/models/stations/station_tri_terminal.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/presentation/w50_asset_hooks.gd & src/build/shop.gd (Moss Tri-Terminal 3-bay kiosk)",
+   "loader": "src/presentation/w50_asset_hooks.gd (Moss Tri-Terminal 3-bay kiosk)",
    "provenance": {
     "recipe": "tools/blender/w50_stations.py",
     "note": "W50 Tri-Terminal kiosk: 3-bay Keeper counter with left revealed AMBER lit display bay and middle/right brass-shuttered mystery bays. Closed watertight procedural bmesh."

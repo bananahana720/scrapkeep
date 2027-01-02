@@ -5,10 +5,9 @@
    - sketches/core-loop/src/core/run_state.gd (cogs, scrap, mass, parts, bonus_cores,
      carried_core, scrap_ingots, trade_contracts, snapshot, restore,
      to_entrance_doc, validate_entrance_doc, from_entrance_doc)
-   - sketches/core-loop/src/build/shop.gd (_stock_stage, rewind_stage, buy, sell,
-     reroll, weigh, stow_core, scrap_to_ingot, press_duplicate, buy_tri_terminal,
-     audit_reroll)
-   - sketches/core-loop/src/build/fabricators.gd (scrap_part, press_part, ingots_to_doc, ingots_from_doc)
+   - sketches/core-loop/src/build/fabricators.gd (price, surplus_price)
+   The workshop, its ingots, its press and carrying a core left the game: those actions
+   of the model stand for nothing in it any more.
    - sketches/core-loop/src/world/trade_pockets.gd (contract_status,
      sign_overtime_contract, settle_overtime_contract, bid_salvage_auction,
      contracts_to_doc, contracts_from_doc, validate_contracts_doc)

@@ -12,15 +12,17 @@ const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 
 # The slice table names twelve parts (SliceDefs.PARTS) and every source offers only those:
-# the shop shelf and its reroll, a reward gate, a vault, a fabricator, a cracked cache and an
+# a reward gate, a vault, a fabricator, a cracked cache and an
 # activity. Each source is its real call, drawn 200 times on seeds 1 to 200. The same draws
 # on the default table reach parts outside the twelve, which is the control: the check can
 # fail. Then every kept synergy has both its parts in the twelve for each of the three
 # pilots, and the list is twelve real distinct ids with at least two parts that hit harder
 # and at least two at each rarity a slice source draws.
 
+const RunState := preload("res://src/core/run_state.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
 const DRAWS := 200
-const SOURCES := ["shelf", "reroll", "gate", "vault", "fabricator", "cache", "activity"]
+const SOURCES := ["rack", "gate", "vault", "fabricator", "cache", "activity"]
 
 var _t := T.new("slice_parts_test")
 var _game
@@ -51,26 +53,37 @@ func _physics_process(_delta: float) -> bool:
 
 # Every part id one source offers over DRAWS seeds, as {source: [ids]}.
 func _draw() -> Dictionary:
-	var shop = _game.ctx.build_module().shop
 	var class_id: String = _game.ctx.run.class_id()
 	var held: Array = []
 	var out := {}
 	for source in SOURCES:
 		out[source] = []
+	var run: RunState = _game.ctx.run
+	var racks: HookRacks = _game.ctx.build.racks
+	var hung: Array[String] = []
+	# In a test the racks read the run's own seed only once the override is set.
+	var own_pin: Variant = run.run_seed_override
+	var own_seed := run.run_seed
+	run.run_seed_override = 0
 	for seed_at in range(1, DRAWS + 1):
+		run.run_seed = seed_at
+		racks.clear()
+		for hook: HookRacks.Hook in racks.hang_shop(Vector3.ZERO, Vector3.BACK, 1).hooks:
+			# The last hook hangs what the ball lacks, a cell or a repair, whatever the table.
+			if not hook.row.get("last", false):
+				hung.append(String(hook.row["id"]))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_at
-		shop._rng.seed = seed_at
-		for entry in shop._stock():
-			out["shelf"].append(entry["part_id"])
-		out["reroll"].append(shop._roll_one(["common", "rare"]))
-		out["reroll"].append(shop._roll_one(["relic"]))
 		for bonus in 3:
 			out["gate"].append_array(Parts.roll_gate(rng, Parts.gate_rarities(bonus), class_id, held, 2, 1))
 		out["vault"].append_array(Parts.roll(rng, Parts.SOURCE_RARITIES["vault"], class_id, held, 1))
 		out["fabricator"].append_array(Parts.roll(rng, Parts.SOURCE_RARITIES["fabricator"], class_id, held, 1))
 		out["cache"].append_array(Parts.roll(rng, ["common", "rare"], class_id, held, 3))
 		out["activity"].append_array(Parts.roll(rng, ["common", "rare"], class_id, held, 1))
+	racks.clear()
+	run.run_seed = own_seed
+	run.run_seed_override = own_pin
+	out["rack"] = hung
 	return out
 
 
@@ -92,26 +105,16 @@ func _sources() -> void:
 		var ids: Array = slice[source]
 		_t.check("slice %s offers only the twelve" % source, not ids.is_empty() and _outside(ids).is_empty(),
 			"%d offers, outside the twelve: %s" % [ids.size(), _outside(ids).slice(0, 5)])
-	var shop = _game.ctx.build_module().shop
-	var repeats := 0
-	var empty_ids := 0
-	for visit in DRAWS:
-		shop.enter()
-		var shelf_ids: Array = shop.shelf.map(func(entry): return entry["part_id"])
-		if not shop.top.is_empty():
-			if shop.top["part_id"] == "":
-				empty_ids += 1
-			elif shop.top["part_id"] in shelf_ids:
-				repeats += 1
-		shop.leave()
-	_t.check("slice top shelf never repeats a shelf part or holds an empty id", repeats == 0 and empty_ids == 0,
-		"%d visits: %d repeats, %d empty ids" % [DRAWS, repeats, empty_ids])
+	var kinds := {}
+	for id: String in slice["rack"]:
+		kinds[id] = true
+	var _varied := _t.check("the racks do not hang one pair again and again", kinds.size() > 2, str(kinds.keys()))
 	# 2026-10-04: the default table takes the alpha ruleset, so it no longer reaches parts outside
 	# the twelve; the control is an unfiltered table (null), which still does.
 	Synergies.table = null
 	var base := _draw()
 	for source in SOURCES:
-		if source == "shelf" or source == "reroll" or source == "gate" or source == "cache":
+		if source == "rack" or source == "gate" or source == "cache":
 			_t.check("unfiltered %s reaches parts outside the twelve" % source, not _outside(base[source]).is_empty(),
 				"%d offers, %d outside" % [base[source].size(), _outside(base[source]).size()])
 	Synergies.table = SliceDefs

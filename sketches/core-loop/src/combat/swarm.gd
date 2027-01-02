@@ -111,7 +111,7 @@ func recovering() -> bool:
 
 ## From the lock to the end of the dive every drone of the rack shows the attack, not only the one that holds the mark.
 func striking() -> bool:
-	return state == State.LOCKED or state == State.DIVING
+	return state == State.LOCKED or state == State.DIVING  # gone-name-ok
 
 
 func _row_of(index: int) -> int:
@@ -158,7 +158,7 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 		if is_instance_valid(drones[i]):
 			@warning_ignore("unsafe_method_access")
 			drones[i].strike_pose(delta, _row_of(i))
-			if state == State.FORMING or state == State.LOCKED:
+			if state == State.FORMING or state == State.LOCKED:  # gone-name-ok
 				@warning_ignore("unsafe_method_access")
 				drones[i].look_along(yaw)
 	if recovering():
@@ -169,7 +169,7 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 	var to_ball := Vector3(ball.x - centre.x, 0.0, ball.z - centre.z)
 	match state:
-		State.FORMING, State.LOCKED:
+		State.FORMING, State.LOCKED:  # gone-name-ok
 			if to_ball.length() <= _radius() and ball_speed >= SCATTER_SPEED:
 				scatter(ball)
 				return
@@ -185,7 +185,7 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 				if first != null and first.drawn_near() \
 						and AttackBudget.ask_if_slow(first, LOCK_WARN + maxf(0.0, to_ball.length() - STANDOFF * 0.5) / DIVE_SPEED):
 					_lock(ball)
-		State.LOCKED:
+		State.LOCKED:  # gone-name-ok
 			var lane := lane()
 			if lane == null:
 				_reform()
@@ -228,7 +228,7 @@ func scatter(at: Vector3) -> void:
 
 # Its lead cannot go on, so neither can the formation.
 func break_off() -> void:
-	if state == State.LOCKED or state == State.DIVING:
+	if state == State.LOCKED or state == State.DIVING:  # gone-name-ok
 		_reform()
 
 
@@ -255,7 +255,7 @@ func _lock(ball: Vector3) -> void:
 	var to_ball := Vector3(ball.x - centre.x, 0.0, ball.z - centre.z)
 	_lane = first.commit_formation_lane(centre - facing * (rows.size() * ROW_GAP * 0.5), to_ball,
 		to_ball.length() + STANDOFF * 0.6, LANE_WIDTH)
-	state = State.LOCKED
+	state = State.LOCKED  # gone-name-ok
 	locks += 1
 	t = 0.0
 

@@ -85,7 +85,7 @@ func _attack(game: Game, hz: int) -> void:
 	stood.fill(-1.0)
 	var facing := 1.0
 	var warned := true
-	while rack.state == Swarm.State.LOCKED:
+	while rack.state == Swarm.State.LOCKED:  # gone-name-ok
 		for i in pack.size():
 			var drone: Remnant = pack[i]
 			warned = warned and drone.is_telegraphing()

@@ -8,7 +8,6 @@ const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const OddsReadout := preload("res://src/build/odds_readout.gd")
 const Parts := preload("res://src/build/parts.gd")
-const Shop := preload("res://src/build/shop.gd")
 
 # SG13 visible offer odds. Every part source draws from one pool, and every offer shows the
 # rarities it can contain with their weights, read from the one data row the roll reads
@@ -16,8 +15,7 @@ const Shop := preload("res://src/build/shop.gd")
 #   - the shown weights are that row's, and each table's shares sum to 1;
 #   - 10,000 draws per table land within a stated tolerance of the shown shares, both at the
 #     rarity pick and through Parts.roll (the door every source uses);
-#   - the find, shop, top-shelf and pocket id lists are subsets of one pool;
-#   - the shelf record carries its odds, and the top shelf's own;
+#   - the find and pocket id lists are subsets of one pool;
 #   - a stand shows its pay table before commit and the part it pays sits inside it, over
 #     20 seeds, for every kind; a named part shows its own tier.
 # Two planted failures prove the matcher and the row count can fail. This does not qualify
@@ -56,7 +54,6 @@ func _run() -> void:
 	_row()
 	_frequencies()
 	_one_pool()
-	_shelf()
 	_stands()
 	_readout()
 	_planted()
@@ -67,7 +64,7 @@ func _run() -> void:
 # Every table a part source draws from, named by its owner's own constant.
 func _tables() -> Dictionary:
 	return {
-		"shelf": Shop.SHELF_RARITIES, "shelf floor": Shop.FLOOR_RARITIES, "top shelf": Shop.TOP_RARITIES, "pocket pay": Activities.PAY_RARITIES,
+		"pocket pay": Activities.PAY_RARITIES,
 		"cache pick": CrackedCache.PICK_RARITIES, "fabricator": Parts.SOURCE_RARITIES["fabricator"],
 		"vault": Parts.SOURCE_RARITIES["vault"], "milestone": Parts.SOURCE_RARITIES["milestone"],
 		"gate 0 cores": Parts.gate_rarities(0), "gate 1 core": Parts.gate_rarities(1), "gate 2 cores": Parts.gate_rarities(2),
@@ -97,7 +94,7 @@ func _row() -> void:
 			"%s vs %s" % [ItemGen.RARITY[r]["weight"], ItemGen.TIER_WEIGHTS.get(r, "none")])
 	_t.eq("weight row keys are the four rarities", ItemGen.TIER_WEIGHTS.keys(), ItemGen.RARITIES)
 	var tables := _tables()
-	_t.check("table count is nonzero", tables.size() >= 10, str(tables.size()))
+	_t.check("table count is nonzero", tables.size() >= 8, str(tables.size()))
 	for name in tables:
 		var odds: Array = ItemGen.odds(tables[name])
 		_t.check("%s: shown odds are the weight row's" % name, _matches_row(odds, tables[name]), var_to_str(odds))
@@ -206,40 +203,13 @@ func _one_pool() -> void:
 	rng.seed = 4242
 	var strays: Array = []
 	var rolled := 0
-	for name in ["shelf", "top shelf", "pocket pay", "cache pick", "vault"]:
+	for name in ["pocket pay", "cache pick", "vault"]:
 		for i in 400:
 			for id in Parts.roll(rng, tables[name], class_id, [], 3):
 				rolled += 1
 				if not (id in pool or (ItemGen.is_generated(id) and not ItemGen.parse(id).is_empty())):
 					strays.append("%s:%s" % [name, id])
 	_t.check("rolled ids come from the pool (%d ids)" % rolled, rolled > 0 and strays.is_empty(), str(strays.slice(0, 5)))
-
-
-func _shelf() -> void:
-	var shop = _game.ctx.build.shop
-	shop.enter()
-	_t.check("the shelf is stocked", shop.shelf.size() == Shop.SHELF_SIZE, str(shop.shelf.size()))
-	var live := _avail(Shop.SHELF_RARITIES)
-	_t.eq("the shelf table holds both its rarities", live, Shop.SHELF_RARITIES)
-	# The cobalt rung: slot 0 draws from the floor table and shows its odds; the rest the shelf's.
-	var floor_live := _avail(Shop.FLOOR_RARITIES)
-	var tables := func(i: int) -> Array: return floor_live if i == 0 else live
-	for i in shop.shelf.size():
-		var entry: Dictionary = shop.shelf[i]
-		_t.check("shelf record %s carries its odds" % entry["part_id"], entry.has("odds") and _matches_row(entry["odds"], tables.call(i)), var_to_str(entry.get("odds", "none")))
-	_t.check("shelf slot 0 is cobalt or better", Parts.rung_of(shop.shelf[0]["part_id"]) >= Parts.RUNG_FLOOR, shop.shelf[0]["part_id"])
-	for offer in shop.shelf_offers():
-		var want := ItemGen.odds(tables.call(int(offer["index"])))
-		_t.eq("offer %d odds equal its table's" % offer["index"], offer.get("odds", []), want)
-		_t.eq("offer %d odds text is the readout's" % offer["index"], offer.get("odds_text", ""), OddsReadout.text(want))
-	var top: Dictionary = shop.top_shelf()
-	_t.check("the top shelf has a part", not top.is_empty(), var_to_str(top))
-	if not top.is_empty():
-		var table: Array = Shop.TOP_RARITIES if Parts.rarity_of(top["part_id"]) in Shop.TOP_RARITIES else Shop.SHELF_RARITIES
-		_t.check("the top shelf carries the odds of the table it drew from", _matches_row(top.get("odds", []), _avail(table)), var_to_str(top.get("odds", "none")))
-	shop.reroll()
-	var rerolled := range(shop.shelf.size()).all(func(i): return shop.shelf[i].has("odds") and _matches_row(shop.shelf[i]["odds"], tables.call(i)))
-	_t.check("a rerolled shelf carries odds too", rerolled and Parts.rung_of(shop.shelf[0]["part_id"]) >= Parts.RUNG_FLOOR, "reroll")
 
 
 func _paid(kind: String, pay: Dictionary, seed_value: int) -> Dictionary:
@@ -303,14 +273,14 @@ func _readout() -> void:
 
 # The matcher and the count must be able to fail.
 func _planted() -> void:
-	var odds := ItemGen.odds(Shop.SHELF_RARITIES)
+	var odds := ItemGen.odds(Activities.PAY_RARITIES)
 	var stale: Array = odds.duplicate(true)
 	stale[0]["weight"] = float(stale[0]["weight"]) + 1.0
-	_t.check("planted stale weight is caught", not _matches_row(stale, Shop.SHELF_RARITIES), "weight off by one")
+	_t.check("planted stale weight is caught", not _matches_row(stale, Activities.PAY_RARITIES), "weight off by one")
 	var swapped: Array = odds.duplicate(true)
 	swapped[0]["rarity"] = "relic"
-	_t.check("planted wrong rarity is caught", not _matches_row(swapped, Shop.SHELF_RARITIES), "relic for common")
-	_t.check("planted empty odds list is caught", not _matches_row([], Shop.SHELF_RARITIES), "empty")
+	_t.check("planted wrong rarity is caught", not _matches_row(swapped, Activities.PAY_RARITIES), "relic for common")
+	_t.check("planted empty odds list is caught", not _matches_row([], Activities.PAY_RARITIES), "empty")
 	var lopsided := {"common": 9990, "rare": 10}
 	var before := _t.failures
 	_check_frequencies("planted lopsided", lopsided, odds)
