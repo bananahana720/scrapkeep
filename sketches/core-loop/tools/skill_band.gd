@@ -2,9 +2,9 @@ extends RefCounted
 
 const BANDS := {
 	"expert": {"reaction_first": 0.25, "reaction_last": 0.25, "read_first": 1.0, "read_last": 1.0,
-		"window_first": 0.85, "window_last": 0.85, "learn_attempts": 1, "kit": "full"},
+		"window_first": 0.85, "window_last": 0.85, "learn_attempts": 1, "kit": "full", "lines_up": true},
 	"learner": {"reaction_first": 0.45, "reaction_last": 0.30, "read_first": 0.65, "read_last": 0.92,
-		"window_first": 0.25, "window_last": 0.45, "learn_attempts": 5, "kit": "base"},
+		"window_first": 0.25, "window_last": 0.45, "learn_attempts": 5, "kit": "base", "lines_up": true},
 	"novice": {"reaction_first": 0.70, "reaction_last": 0.70, "read_first": 0.35, "read_last": 0.35,
 		"window_first": 0.15, "window_last": 0.15, "learn_attempts": 1, "kit": "basic"},
 	# Somebody's first evening: each danger is answered after 0.4 to 0.8 s, nothing is timed to the beat, the aim wanders,
@@ -26,6 +26,8 @@ var aim_off := 0.0
 var look_s := 0.0
 var cards_s := 0.0
 var guess_s := 0.0
+# Takes a run-up along a cable before it goes through the ring, where others go straight for the ring.
+var lines_up := false
 
 var _spread := 0.0
 var _seed := 1
@@ -54,6 +56,7 @@ static func make(band_name: String, attempt_number: int, seed_value: int) -> Var
 	band.read_chance = lerpf(float(row["read_first"]), float(row["read_last"]), t)
 	band.window_share = lerpf(float(row["window_first"]), float(row["window_last"]), t)
 	band.kit = String(row["kit"])
+	band.lines_up = bool(row.get("lines_up", false))
 	band._spread = float(row.get("reaction_spread", 0.0))
 	band.aim_off = deg_to_rad(float(row.get("aim_off_deg", 0.0)))
 	band.look_s = float(row.get("look_s", 0.0))
