@@ -22,6 +22,10 @@ const ROUND_M := 20.0
 const ROUND_NEAR_M := 300.0
 # A stop this near when the lamp moves on is one the ball has as good as reached: it leads nowhere.
 const AT_STOP_M := 20.0
+# This far above all ground a ball without a road below it goes by the nearest one, looked for only this near: past the
+# middle of a gap it is nearer to what comes than to what it left.
+const SKY_M := 20.0
+const SKY_ROAD_M := 48.0
 
 var ctx
 var _choice: ParkFirst
@@ -33,7 +37,7 @@ var _half := ""
 # but rock can still stand before a thing of the park.
 var _stops := GoalStops.new()
 var _left_behind_s := 0.0
-# Where the ball was last over ground from which a road leads on. Over open sky there is none, and the lamp goes on by this.
+# The road the lamp reckons from where none begins under the ball: the last one below it, or over open sky the nearest.
 var _road_at := Vector2.INF
 # Nothing has been looked at in this stay yet.
 var _fresh := true
@@ -171,7 +175,7 @@ func _stop_before(lead: Dictionary) -> bool:
 
 func _stop_at() -> Vector3:
 	var at := _stops.at()
-	return Vector3(at.x, ctx.terrain.height(at.x, at.y), at.y)
+	return Vector3(at.x, _height(at), at.y)
 
 
 # Everything here that the lamp may show, as core/park_first.gd wants it told.
@@ -217,10 +221,27 @@ func offers() -> Array:
 	return out
 
 
+func _height(at: Vector2) -> float:
+	return ctx.terrain.height(at.x, at.y)
+
+
+func _nearest_road(here: Vector2) -> Vector2:
+	var best := _road_at
+	var best_m := SKY_ROAD_M
+	for node: int in _graph.disc_nodes(here, SKY_ROAD_M):
+		var away := here.distance_to(Vector2(_graph.px[node], _graph.pz[node]))
+		if away < best_m and is_finite(_graph.d_landmark_node(node)):
+			best = Vector2(_graph.px[node], _graph.pz[node])
+			best_m = away
+	return best
+
+
 func _on_road(ball: Vector3) -> Vector2:
 	var here := _ground(ball)
 	if is_finite(_graph.d_landmark(here)):
 		_road_at = here
+	elif ball.y - _height(here) > SKY_M:
+		_road_at = _nearest_road(here)
 	return _road_at if _road_at.is_finite() else here
 
 
