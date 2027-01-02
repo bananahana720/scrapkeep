@@ -55,6 +55,11 @@ func arm() -> void:
 	_waiting = WAIT_COUNTS * seconds
 
 
+# What is `warn` seconds off by the count comes no sooner than this, however far the clock leans on the music.
+static func soonest(warn: float) -> float:
+	return warn / (1.0 + LEAN)
+
+
 func stop() -> void:
 	running = false
 	_waiting = INF

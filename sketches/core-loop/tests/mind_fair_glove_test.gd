@@ -1,13 +1,19 @@
-# smoke: solo timeout=1200s
+# smoke: solo fixed-fps=15 timeout=1200s
 # PLANT --plant-old-aim -> [is never in a mark and never hit]
 # PLANT --plant-arrows-stay -> [no arrow points in through the red]
+# PLANT --plant-wide-stays -> [the big hand leaves the way in free]
+# guards: src/boss/mind.gd _open _step_attacks
 extends SceneTree
 
 # From the moment the Mind opens, a ball that does as mark and text ask is in no red mark and is not hit, whichever way in
 # is free: straight in, over a ramp, or in between two ramps. The glove strikes where the ball should not go. The hand
 # still aims at the ball in every phase with a beat.
 #
-# `--hz=60` runs one clock alone.
+# The big hand is wider and follows the ball for a count longer. The ball dodges once it stands still: from afar, to just
+# beside it, where only the extra width lies over the way in, and a little further round, from where the way in runs into
+# the lane only close to the machine. One clock is enough for it.
+#
+# `--hz=60` runs one clock alone, `--big` the big hand alone.
 #
 # Evidence limit: the ball is put on its line every tick, at the speed of a normal roll, and stops short of the machine.
 # That a real roll gets there is mind_roll_in_test.gd's. Headless.
@@ -27,6 +33,15 @@ const SPEED := 16.0
 # At the hand's mark the ball is so far round from where it is when the Mind opens: it has dodged.
 const DODGED := deg_to_rad(16.0)
 const ENDS_R := 4.6
+# The big hand: so many places all round, no two alike to the four ramps.
+const BIG_BEARINGS := 3
+# Just beside it the ball starts this near, this far off the edge, and would be in the lane this soon.
+const BESIDE_R := Vector2(7.0, 26.0)
+const AFAR := "from afar"
+const BESIDE := "beside it"
+const FURTHER := "further round"
+const OFF_EDGE := 0.35
+const SOON := 0.15
 const KINDS := [[1, ""], [2, MindGuard.SIDES], [2, MindGuard.TOP], [3, ""]]
 
 var _t := T.new("mind_fair_glove_test")
@@ -83,6 +98,11 @@ func _run() -> void:
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--hz="):
 			clocks = [int(word.trim_prefix("--hz="))]
+	Engine.physics_ticks_per_second = clocks[0]
+	for kind: Array in KINDS:
+		await _big_kind(kind[0], kind[1], clocks[0])
+	if OS.get_cmdline_user_args().has("--big"):
+		clocks = []
 	for hz: int in clocks:
 		Engine.physics_ticks_per_second = hz
 		for kind: Array in KINDS:
@@ -91,13 +111,42 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _kind(phase: int, cover: String, hz: int) -> void:
+func _begin(phase: int, cover: String) -> void:
 	_mind.jump_to_phase(phase)
 	# The first opening of the second phase has no glove, and its ramps rise first.
 	if phase == 2:
 		await _opening(0.0, cover)
 		while _mind.room.ramps().is_empty():
 			await physics_frame
+
+
+func _big_kind(phase: int, cover: String, hz: int) -> void:
+	await _begin(phase, cover)
+	# Straight in from afar never comes near the lane while it burns. Over the ramps nothing runs into it close to the machine.
+	var places := [BESIDE, FURTHER]
+	if cover != "":
+		places = [AFAR, BESIDE] if cover == MindGuard.SIDES else [AFAR, BESIDE, FURTHER]
+	for place: String in places:
+		var bad := []
+		var big := 0
+		var beside := 0
+		for k in BIG_BEARINGS:
+			var told := await _opening(TAU * k / BIG_BEARINGS, cover, true, place)
+			big += int(told["big"] and told["aimed"])
+			beside += int(told["beside"])
+			if told["in"] > 0 or told["hit"] > 0:
+				bad.append([k, told["in"], told["hit"], told["where"]])
+		var name := "phase %d, cover '%s', %d Hz, %s" % [phase, cover, hz, place]
+		_t.check("%s: the big hand leaves the way in free" % name, bad.is_empty(), "%d of %d hit or in a mark, first %s" % [bad.size(), BIG_BEARINGS, bad.slice(0, 3)])
+		_t.check("%s: it is the big hand, and it aimed at the ball" % name, big == BIG_BEARINGS, "%d of %d" % [big, BIG_BEARINGS])
+		if place != AFAR:
+			# A hand that lies along a ramp lies over the way in at any width.
+			var least := 1 if cover == MindGuard.SIDES else BIG_BEARINGS
+			_t.check("%s: there is such a place" % name, beside >= least, "%d of %d" % [beside, BIG_BEARINGS])
+
+
+func _kind(phase: int, cover: String, hz: int) -> void:
+	await _begin(phase, cover)
 	var bad := []
 	var struck := 0
 	var aimed := 0
@@ -117,10 +166,10 @@ func _kind(phase: int, cover: String, hz: int) -> void:
 
 
 # One cycle from just before the hand's mark until every strike of its opening is over.
-func _opening(bearing: float, cover: String) -> Dictionary:
-	var told := {"in": 0, "hit": 0, "glove": false, "aimed": false, "crossed": false, "where": ""}
+func _opening(bearing: float, cover: String, big := false, place := AFAR) -> Dictionary:
+	var told := {"in": 0, "hit": 0, "glove": false, "aimed": false, "crossed": false, "where": "", "big": false, "beside": false}
 	var out := Vector2.RIGHT.rotated(bearing)
-	# The ball here dodges as an ordinary hand is marked. The big one would still follow it.
+	# The ball dodges as an ordinary hand is marked. The big one still follows it then.
 	_mind.big_blow = BigBlow.new()
 	while not _mind.beat.running or not _mind.attacks.is_empty() or _mind.guard_open():
 		_put(out * ROUND_R, Vector2.ZERO)
@@ -128,17 +177,32 @@ func _opening(bearing: float, cover: String) -> Dictionary:
 	_mind.guard.start_piece()
 	_mind.guard.cover = cover
 	_mind.guard.gloves = 2 if _mind.phase == 2 else 1
-	_mind.beat.position = Mind.MARK - 0.1
+	# Which hand comes is settled as the round begins.
+	if big:
+		for blow in BigBlow.BETWEEN:
+			_mind.big_blow.marked(false)
+	_mind.beat.position = Mind.MindBeat.CYCLE - 0.1 if big else Mind.MARK - 0.1
 	var hits: int = _mind.landings.size()
 	while _mind.attacks.is_empty():
 		_put(out.rotated(DODGED) * ROUND_R, Vector2.ZERO)
 		await physics_frame
-	var hand = _mind.attacks[0]["hazards"][0]
-	told["aimed"] = hand.contains(_game.player.ball_position())
-	while not _mind.guard_open():
-		_put(out * ROUND_R, out.orthogonal() * SPEED)
+	var hand: Mind.Hazard = _mind.attacks[0]["hazards"][0]
+	while hand.aiming():
+		_put(out.rotated(DODGED) * ROUND_R, Vector2.ZERO)
 		await physics_frame
-	var line := WrongWay.ways_in(cover, out * ROUND_R, _mind.room.ramps())[0]
+	told["aimed"] = hand.contains(_game.player.ball_position())
+	told["big"] = hand.big and is_equal_approx(hand.half_width, Mind.MindAttacks.HAND_HALF * BigBlow.WIDER)
+	var from := out * ROUND_R
+	var line := WrongWay.ways_in(cover, from, _mind.room.ramps())[0]
+	if place != AFAR:
+		var found := _beside(hand, cover, place == FURTHER)
+		told["beside"] = not found.is_empty()
+		if told["beside"]:
+			line = found
+			from = line[0]
+	while not _mind.guard_open():
+		_put(from, out.orthogonal() * SPEED if place == AFAR else Vector2.ZERO)
+		await physics_frame
 	var gone := 0.0
 	while _mind.guard_open() and (gone < 1.0 or not _mind.attacks.is_empty()):
 		gone += SPEED / Engine.physics_ticks_per_second
@@ -147,6 +211,9 @@ func _opening(bearing: float, cover: String) -> Dictionary:
 		await physics_frame
 		for attack: Dictionary in _mind.attacks:
 			var h = attack["hazards"][0]
+			if attack["family"] == "lane" and OS.get_cmdline_user_args().has("--plant-wide-stays"):
+				attack["brief"] = false
+				attack["over"] = false
 			if attack["family"] == "plate":
 				if _old and not told["glove"]:
 					var hub: Vector3 = _mind.room.global_position
@@ -163,6 +230,31 @@ func _opening(bearing: float, cover: String) -> Dictionary:
 				told["where"] = "%s at %s" % [attack["family"], at.snappedf(0.1)]
 	told["hit"] = _mind.landings.size() - hits
 	return told
+
+
+# A way in that starts just beside the hand and soon runs into it, where a hand of the common width would be clear of every
+# way in from there, or `further` round, where the wide one is clear of them too but for its last metres. Over the ramps
+# none runs into it in time: a ramp that far round from the hand has its foot 8 m and more from the lane. There the ball
+# starts beside the lane and rolls off it. Empty when there is none.
+func _beside(hand: Mind.Hazard, cover: String, further: bool) -> PackedVector2Array:
+	var way := Vector2(hand.heading.x, hand.heading.z)
+	var common := Mind.MindAttacks.HAND_HALF + float(_game.tuning.RADIUS)
+	var wide := hand.half_width + float(_game.tuning.RADIUS)
+	for r: float in range(int(BESIDE_R.x), int(BESIDE_R.y)):
+		for turn in range(-60, 61):
+			var from := way.rotated(deg_to_rad(turn)) * r
+			if absf(from.dot(way.orthogonal())) < hand.half_width + OFF_EDGE:
+				continue
+			var ways := WrongWay.ways_in(cover, from, _mind.room.ramps())
+			var least := INF
+			for line in ways:
+				least = minf(least, WrongWay.apart(line, way * WrongWay.FROM_R, way * hand.length))
+			if (least < wide) if further else (least < common or least >= wide):
+				continue
+			for line in ways:
+				if cover == MindGuard.SIDES or absf(_along(line, SOON * SPEED).dot(way.orthogonal())) < hand.half_width - 0.1:
+					return line
+	return PackedVector2Array()
 
 
 # The place `gone` metres along the line. It ends short of the machine.

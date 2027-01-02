@@ -785,7 +785,7 @@ func _commit_hand() -> void:
 	var out := _hand_way(warn)
 	_aim = out if out != Vector3.ZERO else hand.heading
 	# A clap may have hit only just before. Then the hand comes down without a blow.
-	if not _may_strike(warn):
+	if not _may_strike(MindBeat.soonest(warn)):
 		return
 	var lane := MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn)
 	lane["half"] = float(lane["half"]) * BigBlow.wider(_mark_at == BIG_MARK)
@@ -817,10 +817,29 @@ func _may_strike(warn: float) -> bool:
 func _take_back() -> void:
 	for attack in attacks.duplicate():
 		if not attack["landed"]:
-			attack["hazards"][0].queue_free()
-			attacks.erase(attack)
-			if attack["to"] == BANG:
-				bells.quiet()
+			_let_go(attack)
+
+
+# The music may turn faster while a strike is on its way. If it would then land too soon after a hit, it is taken back too.
+func _take_back_early() -> void:
+	for attack in attacks.duplicate():
+		if not attack["landed"] and is_instance_valid(attack["hazards"][0]) and attack["hazards"][0].state == Hazard.WARN and not _may_strike(_lands_in(attack)):
+			_let_go(attack)
+
+
+func _let_go(attack: Dictionary) -> void:
+	attack["hazards"][0].queue_free()
+	attacks.erase(attack)
+	if attack["to"] == BANG:
+		bells.quiet()
+
+
+# The seconds until a marked strike lands, by the clock as it runs now.
+func _lands_in(attack: Dictionary) -> float:
+	if attack["to"] >= 0 and beat.running:
+		return maxf(0.0, attack["to"] - beat.position) * beat.seconds
+	var h: Hazard = attack["hazards"][0]
+	return h.seconds_until_live()
 
 
 # Whether a strike that comes down now meets the ball while it is live. The glove aims in the moment the hand lands.
@@ -855,8 +874,8 @@ func _open() -> void:
 	for attack in attacks:
 		var h = attack["hazards"][0]
 		attack["brief"] = asked.any(func(line: PackedVector2Array) -> bool:
-			return WrongWay.apart(line, _flat(h.heading * WrongWay.FROM_R), _flat(h.heading * h.length)) < h.half_width + float(ctx.tuning.RADIUS))
-	if phase >= 2 and guard.gloves > 0 and not holds and not _is_landing(ball) and _may_strike(warn):
+			return WrongWay.apart(line, _flat(h.heading * WrongWay.MEETS_R), _flat(h.heading * h.length)) < h.half_width + float(ctx.tuning.RADIUS))
+	if phase >= 2 and guard.gloves > 0 and not holds and not _is_landing(ball) and _may_strike(MindBeat.soonest(warn)):
 		var there := ahead_of(ball, ctx.player.planar_velocity(), warn, center, _bend)
 		var strike := WrongWay.strike(guard.cover, from, _flat(there - center), room.ramps())
 		if not strike.is_empty():
@@ -1097,6 +1116,7 @@ func _dress_mark(h: Hazard, family: String) -> void:
 func _step_attacks() -> void:
 	var delta := get_physics_process_delta_time()
 	var ball: Vector3 = ctx.player.ball_position()
+	_take_back_early()
 	for attack in attacks.duplicate():
 		var h = attack["hazards"][0]
 		if not is_instance_valid(h):
