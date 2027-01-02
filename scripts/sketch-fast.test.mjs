@@ -4106,3 +4106,11 @@ test("a run waits for a place in the queue unless a look says that no engine sta
     ),
   );
 });
+
+test("a changed test that also fits the change best is still a changed one, so its length never drops it", () => {
+  const picked = new Map([["tests/long_test.gd", { tier: 0, why: "changed" }]]);
+  addFitting(picked, [{ test: "tests/long_test.gd" }], { timings: {}, width: 4 });
+  const out = plan({ picked, timings: {}, budgetMs: 1e9, width: 4, tooLong: () => true });
+  assert.deepEqual(out.deferred, []);
+  assert.equal(out.parallel[0].test, "tests/long_test.gd");
+});

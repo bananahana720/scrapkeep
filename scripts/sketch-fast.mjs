@@ -676,7 +676,11 @@ export function addFitting(
       tier: 2,
       ...prior,
       fits: count,
-      why: prior?.required ? prior.why : `fits the change best, place ${count}`,
+      // quirk: plan() never leaves out a changed test, and it knows one only by this word.
+      why:
+        prior?.required || prior?.why === "changed"
+          ? prior.why
+          : `fits the change best, place ${count}`,
     });
   }
   return count;
