@@ -676,7 +676,7 @@ if (words.includes("POST")) {
         ...[path.join(REPO_ROOT, "scripts/branch-tester.mjs"), "--repo", repo, "--dir", dir],
         ...["--godot", process.execPath, "--queue", path.join(dir, "bin/queue")],
         ...["--sandbox", path.join(dir, "bin/sandbox"), "--from", path.join(dir, "origin")],
-        ...["--whole", "--trunk", "--parts", "0/10"],
+        ...["--whole", "--trunk", "--parts", "0/10", "--free", "0"],
       ],
       {
         cwd: dir,

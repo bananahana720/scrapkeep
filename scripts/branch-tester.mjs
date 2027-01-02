@@ -40,7 +40,6 @@ const WHOLE_LIMIT_MS = 4 * 3_600_000;
 const SHARDS = 30;
 const BOT_SHARDS = 6;
 const TRIES = 2;
-const LEAST_FREE_GB = 25;
 const FRESH_MS = 24 * 3_600_000;
 const PUT_OFF_MS = 10 * 60_000;
 const LOGS_KEPT = 60;
@@ -58,6 +57,7 @@ without this account's files.
   --only <number>      test this pull request once and stop
   --sandbox <file>     use this instead of sandbox-exec (for the test)
   --from <address>     fetch from here instead of GitHub (for the test)
+  --free <GB>          start nothing while the disk has less room than this (default 25)
   --no-post            write the result to results.tsv and post nothing
   --whole              run every game test of the finished pull requests in short parts, then of the trunk; a red counts
                        when it comes twice and the trunk under the branch passes. Needs a <folder> of its own
@@ -475,7 +475,7 @@ export function testCommand({
 }
 
 function parseFlags(argv) {
-  const flags = { slots: 8, post: true, sandbox: "/usr/bin/sandbox-exec" };
+  const flags = { slots: 8, free: 25, post: true, sandbox: "/usr/bin/sandbox-exec" };
   const names = {
     "--repo": "repo",
     "--dir": "dir",
@@ -483,6 +483,7 @@ function parseFlags(argv) {
     "--test-godot": "testGodot",
     "--queue": "queue",
     "--slots": "slots",
+    "--free": "free",
     "--only": "only",
     "--from": "from",
     "--sandbox": "sandbox",
@@ -497,6 +498,8 @@ function parseFlags(argv) {
     else throw new Error(`unknown flag: ${argv[i]}`);
   }
   flags.slots = Number(flags.slots);
+  flags.free = Number(flags.free);
+  if (!(flags.free >= 0)) throw new Error("--free needs a number of GB");
   if (flags.only) flags.only = Number(flags.only);
   if (flags.parts && !flags.whole) throw new Error("--parts needs --whole");
   if (flags.trunk && (!flags.whole || flags.only))
@@ -852,7 +855,7 @@ function makeTester(flags) {
   const tick = async () => {
     if (existsSync(path.join(dir, "off")) || onBattery()) return false;
     const disk = statfsSync(dir);
-    if ((disk.bavail * disk.bsize) / 2 ** 30 < LEAST_FREE_GB) return false;
+    if ((disk.bavail * disk.bsize) / 2 ** 30 < flags.free) return false;
     const pull = flags.whole
       ? pickWhole()
       : pickPull(openPulls(), {
