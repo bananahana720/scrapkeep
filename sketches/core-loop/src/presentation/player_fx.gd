@@ -16,6 +16,7 @@ const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const ChargeHalo := preload("res://src/presentation/charge_halo.gd")
+const AbilityState := preload("res://src/core/ability_state.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 
@@ -1608,7 +1609,7 @@ static func halo_pilot(cadence: Dictionary) -> bool:
 
 func charge_level(cadence: Dictionary) -> float:
 	var level := clampf(float(cadence.get("charge", 0.0)), 0.0, 1.0) if cadence.get("charging", false) == true else 0.0
-	var abilities = player.get("abilities")
+	var abilities: AbilityState = player.get("abilities")
 	return maxf(level, clampf(abilities.charge_fraction(), 0.0, 1.0)) if abilities != null else level
 
 

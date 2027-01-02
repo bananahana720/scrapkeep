@@ -48,7 +48,7 @@ func _run() -> void:
 	var small := await _refreshes(CrowdPace.FROM)
 	_t.check("with fewer the instruments follow every picture", small == PICTURES, "%d of %d" % [small, PICTURES])
 	var most := floori(PICTURES / ceilf(READ_WAIT_S / PICTURE_S)) + 1
-	_t.check("but the tools are read no more often than in a crowd", _reads >= most / 2 and _reads <= most, "%d of %d, at most %d" % [_reads, PICTURES, most])
+	_t.check("but the tools are read no more often than in a crowd", _reads * 2 >= most and _reads <= most, "%d of %d, at most %d" % [_reads, PICTURES, most])
 	_fill(home, CrowdPace.FROM + 1)
 	var more := await _refreshes(CrowdPace.HORDE_FROM)
 	_t.check("with %d they wait for every second picture at least" % (CrowdPace.FROM + 1), more > 0 and more * 2 <= PICTURES, "%d of %d" % [more, PICTURES])
