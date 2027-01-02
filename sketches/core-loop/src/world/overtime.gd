@@ -78,7 +78,7 @@ const ROW_GAP := 2.0
 # Every prize is drawn this wide, times its share.
 const PRIZE_WIDE_M := 4.4
 const PRIZE_SIZE := 0.38
-const CORD_M := 0.14
+const CORD_M := 0.1
 const PRIZE_UP := 0.85
 const SECOND_SIZE := 0.17
 const SECOND_ASIDE := Vector3(0.75, 0.4, 0.0)
@@ -989,6 +989,8 @@ func _lay_prizes() -> void:
 		for old: Node in hoops[i].get_children():
 			old.free()
 		for nth in _prizes[i].size():
+			if _prizes[i][nth] == null:
+				continue
 			var prize := MeshInstance3D.new()
 			prize.name = "Prize%d" % (nth + 1)
 			prize.mesh = _prizes[i][nth]
@@ -1021,7 +1023,7 @@ func _move_hoops(delta: float) -> void:
 		_drop_hoop(hoop, delta)
 
 
-# From the mouth of the pot to every hoop that belongs to it: red together, lost together.
+# From the mouth of the pot to every hoop that belongs to it. Never red: a red line over the yard reads as an attack.
 func _tie_cords() -> void:
 	var tied: Array[MeshInstance3D] = []
 	if state == "offered":
@@ -1039,8 +1041,6 @@ func _tie_cords() -> void:
 		if way.length() > 0.1:
 			cord.look_at(tied[i].global_position, Vector3.UP if absf(way.normalized().y) < 0.99 else Vector3.RIGHT)
 		cord.scale = Vector3(1.0, 1.0, maxf(way.length(), 0.1))
-		# danger: a hit that lands on the ball now costs what hangs on this cord
-		_tint(cord, Palette.HAZARD if at_stake() else Palette.BRASS)
 
 
 func _drop_hoop(hoop: MeshInstance3D, delta: float) -> void:

@@ -1785,7 +1785,7 @@ func overtime_paid(at: Vector3, rings: int, finds: Array = [], in_hand := false)
 		if i >= drawn.parts.size():
 			drawn.parts.append(_overtime_part(drawn, i))
 		var part := drawn.parts[i]
-		if part != "" and Parts.stacked_out(part, ctx.run.parts):
+		if part != "" and (Parts.stacked_out(part, ctx.run.parts) or Relics.slot_taken(part, ctx.run.parts)):
 			part = _overtime_part(drawn, i)
 		if part != "":
 			ctx.run.add_part(part, "overtime")

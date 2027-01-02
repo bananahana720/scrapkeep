@@ -12,7 +12,8 @@ extends SceneTree
 #   (e) the music counts the rings, and a spill ends its count;
 #   (f) each hoop carries what its ring adds, to its elite and on to the pot. When an elite leaves, the first prizes are
 #       the ones in play again. A spill throws them out in their hoops, and after a while they are gone;
-#   (g) a cord ties each hoop that was rung to the pot, red while a hit can cost it, until the pot is spilled or paid.
+#   (g) a cord ties each hoop that was rung to the pot, never red as an attack is, until the pot is spilled or paid;
+#   (h) a prize without a shape leaves its hoop empty and the bell as good as ever.
 
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const Audio := preload("res://src/presentation/audio.gd")
@@ -91,9 +92,10 @@ class Run:
 
 class Build:
 	var paid: Array[int] = []
+	var bare := false
 
 	func overtime_shapes() -> Array[Array]:
-		return [[_shape("one")], [_shape("two")], [_shape("three"), _shape("core")]]
+		return [[null if bare else _shape("one")], [_shape("two")], [_shape("three"), _shape("core")]]
 
 	func _shape(called: String) -> Mesh:
 		var mesh := BoxMesh.new()
@@ -146,6 +148,7 @@ func _run() -> void:
 	await _prizes_after_one_left()
 	await _thrown()
 	await _cords()
+	await _no_shape()
 	await _ram()
 	_music()
 	quit(_t.verdict())
@@ -308,16 +311,16 @@ func _cords() -> void:
 	_t.eq("(g) no cord before a ring", _tied(), {})
 	_ring_to(Vector3(40.0, 0.0, 0.0))
 	await _ticks(SETTLES)
-	_t.eq("(g) one ring ties its hoop alone", _tied(), {"one": "safe"})
+	_t.eq("(g) one ring ties its hoop alone", _tied(), {"one": "brass"})
 	_ring_to(Vector3(-40.0, 0.0, 0.0))
 	await _ticks(SETTLES)
-	_t.eq("(g) the second puts both cords at stake", _tied(), {"one": "at stake", "two": "at stake"})
+	_t.eq("(g) the second ties both, and neither is red", _tied(), {"one": "brass", "two": "brass"})
 	_ctx.spawner.elites[0].fall()
 	await _ticks(SETTLES)
-	_t.eq("(g) also the one of an elite that fell", _tied(), {"one": "at stake", "two": "at stake"})
+	_t.eq("(g) also the one of an elite that fell", _tied(), {"one": "brass", "two": "brass"})
 	_ctx.spawner.elites[1].fall()
 	await _ticks(SETTLES)
-	_t.eq("(g) a pot that pays is safe", _tied(), {"one": "safe", "two": "safe"})
+	_t.eq("(g) and in a pot that pays", _tied(), {"one": "brass", "two": "brass"})
 	_t.check("the pot pays", _bell.cash())
 	await _ticks(2)
 	_t.eq("(g) no cord after the payment", _tied(), {})
@@ -329,6 +332,16 @@ func _cords() -> void:
 	_hit(5.0)
 	await _ticks(2)
 	_t.eq("(g) no cord after a spill", _tied(), {})
+
+
+func _no_shape() -> void:
+	_ctx.build.bare = true
+	_offer()
+	_ctx.build.bare = false
+	await _ticks(2)
+	_t.eq("(h) only the hoop without a shape is empty", _carried(), {"bell": ["", "core three", "two"]})
+	_t.check("(h) the bell, the pot and the sluice stand", ["bell", "pot", "sluice"].all(func(id: String) -> bool: return _bell.prop_at(id) != Vector3.INF))
+	_t.check("(h) and it rings", _bell.ring() and _bell.rings == 1)
 
 
 func _tied_soon() -> Array:
@@ -355,8 +368,7 @@ func _tied() -> Dictionary:
 				if ends[i].distance_to(hoop.global_position) < 0.1 and Vector2(mouth.x - pot.x, mouth.z - pot.z).length() < 0.1:
 					prize = _prize_in(hoop)
 		var mat := cord.material_override as StandardMaterial3D
-		tied[prize] = "at stake" if mat.albedo_color.is_equal_approx(Palette.HAZARD) \
-			else "safe" if mat.albedo_color.is_equal_approx(Palette.BRASS) else str(mat.albedo_color)
+		tied[prize] = "brass" if mat.albedo_color.is_equal_approx(Palette.BRASS) else str(mat.albedo_color)
 	return tied
 
 

@@ -6,6 +6,7 @@ extends SceneTree
 #   (a) one, two and three rings pay the panel, the part and the better part with a core that were drawn, whatever the
 #       run has picked up since;
 #   (b) a part that has become one too many since is swapped for another, never for the better part that hangs beside it;
+#       so is a relic whose slot another one has taken since;
 #   (c) what was drawn in another stage is not paid;
 #   (d) a run without scrap is shown nothing and paid nothing.
 
@@ -15,6 +16,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
 const Parts := preload("res://src/build/parts.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const Relics := preload("res://src/build/relics.gd")
 const RunClock := preload("res://src/build/run_clock.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
@@ -25,6 +27,7 @@ const DRAWS := 8
 const MOST := 50
 # A swap hits on the part beside it only now and then, so it takes many draws to see it.
 const SWAPS := 400
+const RELICS := 60
 
 class Flow:
 	var run: RunState
@@ -89,6 +92,7 @@ func _play() -> void:
 	_as_shown()
 	_one_too_many()
 	_beside()
+	_slot_taken()
 	_other_stage()
 	_scrapless()
 	Synergies.table = null
@@ -182,6 +186,30 @@ func _beside() -> void:
 		if _racks.hung_mesh(_got_parts[0]) == shown[2][0]:
 			taken.append(_got_parts[0])
 	_t.check("(b) a swap never takes the third prize", swapped > SWAPS * 0.5 and taken.is_empty(), "%d swaps, taken %s" % [swapped, taken])
+
+
+func _slot_taken() -> void:
+	var tried := 0
+	var idle: Array[String] = []
+	for nth in RELICS:
+		_run.parts.clear()
+		var shown := _build.overtime_shapes()
+		var others: Array[String] = []
+		var relics := Relics.eligible(_run.class_id(), {}, null, 0, true)
+		for id: String in relics:
+			if _racks.hung_mesh(Relics.part_of(id)) != shown[2][0]:
+				continue
+			for other: String in relics:
+				if other != id and Relics.slot_of(other) == Relics.slot_of(id) and not Relics.slot_taken(Relics.part_of(other), others):
+					others.append(Relics.part_of(other))
+		_run.parts.append_array(others)
+		_pay(3)
+		if others.is_empty():
+			continue
+		tried += 1
+		if _got_parts.size() != 2 or _surplus > 0 or _got_parts.any(func(id: String) -> bool: return Relics.slot_taken(id, others)):
+			idle.append("%s beside %s" % [_got_parts, others])
+	_t.check("(b) a relic whose slot is taken is swapped too", tried > 0 and idle.is_empty(), "%d of %d wrong: %s" % [idle.size(), tried, idle.slice(0, 2)])
 
 
 func _scrapless() -> void:
