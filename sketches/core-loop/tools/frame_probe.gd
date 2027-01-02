@@ -3,6 +3,7 @@ extends RefCounted
 
 const FrameSplit := preload("res://tools/frame_split.gd")
 const SignalTimer := preload("res://tools/signal_timer.gd")
+const ParkProps := preload("res://src/presentation/park_props.gd")
 
 const SLOW_MS := 25.0
 const TOP_SOURCES := 6
@@ -28,6 +29,8 @@ var _proc_at := 0
 var _proc_label := ""
 var _phys_at := 0
 var _phys_label := ""
+## How many nodes of the game have a watcher beside them.
+var watchers := 0
 
 
 class Tail:
@@ -57,9 +60,22 @@ class Marker:
 		probe._mark(true, label)
 
 
+# A watcher costs a call a picture and a call a step. One beside every node made each picture more than twice as long, and
+# then the game took more steps a picture to keep up. So only a node with work of its own gets one.
+static func _has_step(node: Node, method: StringName) -> bool:
+	var script: Script = node.get_script()
+	return script != null and script.get_script_method_list().any(func(row: Dictionary) -> bool: return row.name == method)
+
+
 func _place_markers(root: Node, depth: int) -> void:
 	for child in root.get_children():
 		if child is Marker:
+			continue
+		if depth > 1:
+			_place_markers(child, depth - 1)
+		var steps := _has_step(child, &"_physics_process")
+		var draws := _has_step(child, &"_process")
+		if not steps and not draws:
 			continue
 		var marker := Marker.new()
 		marker.probe = self
@@ -72,8 +88,9 @@ func _place_markers(root: Node, depth: int) -> void:
 		marker.process_mode = Node.PROCESS_MODE_ALWAYS
 		root.add_child(marker)
 		root.move_child(marker, child.get_index())
-		if depth > 1:
-			_place_markers(child, depth - 1)
+		marker.set_process(draws)
+		marker.set_physics_process(steps)
+		watchers += 1
 
 
 func _mark(physics: bool, label: String) -> void:
@@ -120,6 +137,7 @@ func watch(game: Node, file: String, time_signals: bool, bot: Node = null) -> vo
 			names.append(row.name)
 		_signals.time_signals(game.events, names)
 	_place_markers(game, 3)
+	RenderingServer.viewport_set_measure_render_time(game.get_viewport().get_viewport_rid(), true)
 	var tail := Tail.new()
 	tail.probe = self
 	tail.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -147,6 +165,17 @@ func _read_counts() -> Array:
 		Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW), Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)]
 
 
+# What the park's props did in this picture, step by step with its time.
+func _prop_steps() -> PackedStringArray:
+	var presentation: Node = _game.get("presentation")
+	if presentation == null:
+		return PackedStringArray()
+	var props: ParkProps = presentation.get("park_props")
+	if props == null or props.last_process_frame != Engine.get_process_frames():
+		return PackedStringArray()
+	return props.last_steps
+
+
 func _on_post_draw() -> void:
 	var now := Time.get_ticks_usec()
 	var counts := _read_counts()
@@ -172,6 +201,11 @@ func _on_post_draw() -> void:
 				"d_nodes": counts[0] - _counts[0], "d_resources": counts[1] - _counts[1], "d_objects": counts[2] - _counts[2],
 				"d_pipelines": [counts[3] - _counts[3], counts[4] - _counts[4], counts[5] - _counts[5], counts[6] - _counts[6], counts[7] - _counts[7]],
 				"proc_top": _top(_proc), "phys_top": _top(_phys)}
+			var steps := _prop_steps()
+			if not steps.is_empty():
+				row["prop_steps"] = steps
+			row["gpu_ms"] = snappedf(RenderingServer.viewport_get_measured_render_time_gpu(_game.get_viewport().get_viewport_rid()), 0.01)
+			row["video_mb"] = snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1)
 			if _signals != null:
 				row["signals"] = _signals.rows.duplicate()
 			rows.append(row)

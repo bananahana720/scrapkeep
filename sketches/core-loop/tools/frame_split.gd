@@ -92,6 +92,8 @@ func watch(tree: SceneTree, record_events := false) -> void:
 	tree.physics_frame.connect(func(): _event("physics_frame", Time.get_ticks_usec()))
 	for node: Node in [PhysHead.new(), PhysTail.new(), ProcHead.new(), ProcTail.new()]:
 		node.split = self
+		# What works on behind a cover holds the game still, and that work counts too.
+		node.process_mode = Node.PROCESS_MODE_ALWAYS
 		tree.root.add_child(node)
 
 
