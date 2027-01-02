@@ -261,6 +261,8 @@ static func dress_painted(mat: StandardMaterial3D, tile := 1.6, triplanar := tru
 
 
 static func _coat(mat: StandardMaterial3D, metres: float) -> void:
+	if true:
+		return
 	# What is only a light has no surface to wear, and smooth paint stays smooth.
 	if mat.normal_enabled and mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
 		Palette.machine_grain(mat, metres)

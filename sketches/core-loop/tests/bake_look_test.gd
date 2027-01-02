@@ -164,7 +164,8 @@ func _worn_paint() -> void:
 			and mat.roughness_texture == Palette.COAT_RELIEF)
 		# A pattern laid in the world would slide over a machine that moves.
 		t.check("lying on the model, not in the world (surface %d)" % i, mat.uv1_triplanar and not mat.uv1_world_triplanar)
-	t.check("a part in worn paint can still be laid down", LaidPart._paint(view, Vector2.ONE, 0.1, false))
+	var _laid_down := LaidPart.new([view], Vector2.ONE, 0.1)
+	t.check("a part in worn paint can still go thin before the lens", view.get_active_material(0) is ShaderMaterial)
 	root.free()
 
 	# The paint only darkens, so a dark tile would dull every warning on a machine.
