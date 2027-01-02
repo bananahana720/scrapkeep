@@ -166,6 +166,10 @@ func register(id: String, row: Dictionary) -> void:
 	_ult_rows[id] = row
 
 
+func row_of(id: String) -> Dictionary:
+	return _ult_rows.get(id, {})
+
+
 func phase() -> String:
 	return _phase
 
@@ -771,14 +775,14 @@ func _fly(delta: float) -> void:
 
 
 func _peak(at: Vector3) -> void:
-	var row: Dictionary = _ult_rows.get(_id, {})
+	var row: Dictionary = row_of(_id)
 	if row.has("peak"):
 		(row["peak"] as Callable).call(at)
 	ctx.events.ultimate_peak.emit(_id, at)
 
 
 func _volley() -> void:
-	var row: Dictionary = _ult_rows.get(_id, {})
+	var row: Dictionary = row_of(_id)
 	if not row.has("tech"):
 		return
 	var hits: int = int((row["tech"] as Callable).call(_beat, ctx.player.ball_position(), ctx.aim_forward(), HEFT_MULT[_heft_index()]))
@@ -799,7 +803,7 @@ func _land(at: Vector3) -> void:
 		_begin_flight()
 		return
 	var release: Vector3 = _ride.release_velocity() if _ride != null else Vector3.ZERO
-	var row: Dictionary = _ult_rows.get(_id, {})
+	var row: Dictionary = row_of(_id)
 	if row.has("release"):
 		release = row["release"].call(at, release)
 	_ride = null
@@ -812,7 +816,7 @@ func _land(at: Vector3) -> void:
 func _strike(at: Vector3) -> void:
 	var chain_links: int = ctx.player.chain.combo
 	var mult: float = ctx.player.pay_chain(at)
-	var row: Dictionary = _ult_rows.get(_id, {})
+	var row: Dictionary = row_of(_id)
 	var result: Array = [0, 0.0]
 	if row.has("landing"):
 		result = (row["landing"] as Callable).call(at, HEFT_MULT[_heft_index()], mult)

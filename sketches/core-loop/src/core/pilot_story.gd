@@ -3,6 +3,7 @@ class_name PilotStory
 
 
 const Worlds := preload("res://src/core/worlds.gd")
+const Profile := preload("res://src/core/profile.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -1654,6 +1655,24 @@ static func patch_spot(wire_id: String, run_seed: int, map_id: String, past_z :=
 
 static func patch_rogue_for_kind(rogue_kind: String) -> String:
 	return PATCH_ROGUES.get(rogue_kind, "")
+
+
+# Whether Patch lies in this wire room: in the first world's until it is found, and in whichever is found last. Never
+# twice, and not once they are free.
+static func patch_sleeps_in(room: String, profile: Profile) -> bool:
+	if not is_wire(room):
+		return false
+	var row: Dictionary = PATCH_TRAIL[room]
+	if profile == null:
+		return row.has("pilot")
+	if patch_is_free(profile) or profile.is_settled(room):
+		return false
+	return row.has("pilot") or PATCH_TRAIL.keys().all(func(id: String) -> bool:
+		return id == room or not is_wire(id) or profile.is_settled(id))
+
+
+static func patch_is_free(profile: Profile) -> bool:
+	return profile != null and profile.has_pilot("line_splicer")
 
 
 static func is_wire(id: String) -> bool:

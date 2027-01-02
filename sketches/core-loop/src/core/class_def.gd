@@ -135,7 +135,7 @@ static func all() -> Array[Resource]:
 			"bible_home": "Remembered cannon, the Mind's four families",
 			"unlock": {"by": "boss:mind", "label": "Quiet the Mind. One of its guns remembers you."},
 			"synergy_hooks": PackedStringArray(["on_lane_landed", "on_plate_exposed", "on_rush_ring"])}),
-		make({"id": "line_splicer", "display_name": "Patch", "role": "Line splicer", "species": "possum",
+		make({"id": "line_splicer", "body_ready": true, "display_name": "Patch", "role": "Line splicer", "species": "possum",
 			"ability_icons": {"weapon": "ab_patch_weapon", "movement": "ab_patch_move", "special": "ab_patch_special",
 				"smash": "ab_patch_smash", "line": "ab_patch_line", "ultimate": "ab_patch_ult"},
 			"pitch": "Hook two points in quick succession. The wire between them shocks anything it touches.",

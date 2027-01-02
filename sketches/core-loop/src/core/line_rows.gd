@@ -616,6 +616,7 @@ const ROWS: Array = [
 	{"id": "patch.flight_stupid.6", "speaker": "patch", "moment": "flight_stupid", "text": "Not laughing at you. Laughing near you.", "words": 7, "act": [1, 2, 3], "pilot": "patch", "family": "near:denial;before:turn"},
 	{"id": "patch.flight_stupid.7", "speaker": "patch", "moment": "flight_stupid", "text": "If Moss asks, we fell asleep there.", "words": 7, "act": [1, 2, 3], "pilot": "patch", "family": "max3:sleep"},
 	{"id": "patch.flight_stupid.8", "speaker": "patch", "moment": "flight_stupid", "text": "I meant to warn you. Meant it loads.", "words": 8, "act": [1, 2, 3], "pilot": "patch"},
+	{"id": "patch.freed.any", "speaker": "patch", "moment": "cage_thanks", "text": "Wasn't asleep. Wasn't waiting. Brought the kettle.", "words": 7, "act": [1, 2, 3], "needs": ["by=patch"], "rests": 99},
 	{"id": "patch.gave_away.1", "speaker": "patch", "moment": "gave_away", "text": "Wasn't me ate the second tin. I've a witness. Asleep.", "words": 10, "act": [1, 2, 3], "needs": ["lunch_eaten"], "pilot": "patch", "family": "max3:sleep;max2:food;near:denial"},
 	{"id": "patch.gave_away.2", "speaker": "patch", "moment": "gave_away", "text": "Not soft, me. You're soft, doing bolts for sleepers.", "words": 9, "act": [2, 3], "needs": ["bolt_home"], "pilot": "patch", "family": "near:denial;before:turn"},
 	{"id": "patch.gave_away.3", "speaker": "patch", "moment": "gave_away", "text": "That spare tin's still shut. Not that I rattled it.", "words": 10, "act": [1, 2, 3], "needs": ["lunch_eaten=0"], "pilot": "patch", "family": "max2:food"},

@@ -49,15 +49,13 @@ const SILENT := {
 		"mind.beat_felt.1", "mind.gave_away.1", "mind.quiet_long.1", "mind.quiet_long.2", "mind.quiet_long.4",
 		"waking.quiet_long.2",
 	],
-	"its pilot cannot be chosen yet": [
-		"kest.trace_seen.104", "kest.turn.1", "tally.trace_seen.103", "tally.trace_seen.107",
-	],
 	"no park names the neighbour for its cage": [
 		"dam_judge.freed.1", "dam_judge.freed.2", "dam_judge.freed.3", "pit_diner.freed.1", "pit_diner.freed.2",
 		"pit_diner.freed.3", "rope_hand.freed.1", "rope_hand.freed.2", "rope_hand.freed.3",
 	],
 	"no trace or mark reports the thing": [
-		"kest.trace_seen.110", "patch.back_again.3", "sable.trace_seen.4", "tally.back_again.102", "tarn.trace_seen.19",
+		"kest.trace_seen.104", "kest.trace_seen.110", "kest.turn.1", "tally.trace_seen.103", "tally.trace_seen.107",
+		"patch.back_again.3", "sable.trace_seen.4", "tally.back_again.102", "tarn.trace_seen.19",
 	],
 	"nothing notes the fact": [
 		"cannon.gave_away.1", "cannon.gave_away.2",
@@ -385,6 +383,9 @@ func _details(moment: String, context: Dictionary, pilot: String, pilots: Array)
 				var who := String(MomentRows.RESCUES.get(cage.quest, cage.quest))
 				if who in pilots:
 					freed.append({"by": who})
+			# The last wire room frees its pilot in any park that has one.
+			if "patch" in pilots and str(_code.get("world/activities.gd", "")).contains('"let_out_in_room"'):
+				freed.append({"by": "patch"})
 			if not context.guest.is_empty():
 				freed.append({"by": context.guest.get("kind", "")})
 			return freed if not freed.is_empty() else [{"none": "cage"}]
