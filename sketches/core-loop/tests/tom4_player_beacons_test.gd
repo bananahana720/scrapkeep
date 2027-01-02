@@ -70,9 +70,9 @@ func _check_player_augments() -> void:
 	var cloth_r := sail.find_child("SailR", true, false).get_node_or_null("SailCloth") as MeshInstance3D
 	var rig_r := sail.find_child("SailR", true, false).get_node_or_null("SailRig") as MeshInstance3D
 	var draws := sail.find_children("*", "MeshInstance3D", true, false).size()
-	var mast := PlayerBall._build_coiled_mast_mesh(Augments.MOUNT_OFFSET)
-	var coils := PlayerBall._build_insulator_coils_mesh(Augments.MOUNT_OFFSET)
-	var plate := PlayerBall._build_pylon_plate_mesh()
+	var mast := PylonVisual.coiled_mast_mesh(Augments.MOUNT_OFFSET)
+	var coils := PylonVisual.insulator_coils_mesh(Augments.MOUNT_OFFSET)
+	var plate := PylonVisual.pylon_plate_mesh()
 
 	_t.check("glide sail has two mirrored crafted ArrayMesh wings with at most 4 draws",
 		cloth_l != null and rig_l != null and cloth_r != null and rig_r != null

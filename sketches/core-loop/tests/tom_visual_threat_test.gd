@@ -84,35 +84,34 @@ func _check_threat_winner_and_traps() -> void:
 	lit.free()
 	# Teeth belong to the painted tape, which stays a choice.
 	Threat.set_look("tape")
-	_report("winner defaults to Proto V-A", Threat.visual_proto == "A"
-			and is_equal_approx(Threat.underlay_width(), 0.12)
-			and is_equal_approx(Threat.hostile_area_alpha(), 0.13),
-		"proto=%s underlay=%.2f area_alpha=%.2f" % [Threat.visual_proto, Threat.underlay_width(), Threat.hostile_area_alpha()])
+	_report("shipping threat constants match Proto V-A",
+		is_equal_approx(Threat.HOSTILE_UNDERLAY, 0.12)
+			and is_equal_approx(Threat.HOSTILE_AREA_ALPHA, 0.13)
+			and is_equal_approx(Threat.EDGE_ALPHA, 0.95),
+		"underlay=%.2f area_alpha=%.2f edge_alpha=%.2f" % [Threat.HOSTILE_UNDERLAY, Threat.HOSTILE_AREA_ALPHA, Threat.EDGE_ALPHA])
 
 	var h := Hazard.new()
 	h.ground = func(_p: Vector3) -> float: return 0.0
 	h.commit_annulus("slag_teeth", Threat.Type.INSTANT, Vector3.ZERO, Vector2(3.2, 7.8), 1.8, 2.5, 4.0)
 	_world.add_child(h)
 	var d_a: Dictionary = h.descriptor()
-	var teeth_a: int = _mark(d_a, "teeth").get("tris", PackedVector3Array()).size()
-	var edge_a: int = _mark(d_a, "edge")["tris"].size()
+	var teeth_tris: PackedVector3Array = _mark(d_a, "teeth").get("tris", PackedVector3Array())
+	var teeth_under_tris: PackedVector3Array = _mark(d_a, "teeth_under").get("tris", PackedVector3Array())
+	var edge_tris: PackedVector3Array = _mark(d_a, "edge").get("tris", PackedVector3Array())
+	var edge_under_tris: PackedVector3Array = _mark(d_a, "edge_under").get("tris", PackedVector3Array())
+	var teeth_inside := teeth_tris.size() > 0
+	for v: Vector3 in teeth_tris:
+		var r := Vector2(v.x, v.z).length()
+		if r < 3.2 - 0.05 or r > 7.8 + 0.05:
+			teeth_inside = false
+			break
+	_report("hostile annulus adds inward teeth without shifting edge",
+		teeth_inside and teeth_under_tris.size() > 0 and edge_tris.size() > 0 and edge_under_tris.size() > 0,
+		"teeth=%d under=%d edge=%d edge_under=%d inside=%s" % [teeth_tris.size(), teeth_under_tris.size(), edge_tris.size(), edge_under_tris.size(), teeth_inside])
+	_report("hostile underlay contrast bar holds",
+		Threat.HOSTILE_UNDERLAY >= 0.10 and Threat.EDGE_ALPHA >= 0.90 and not _mark(d_a, "edge_under").is_empty(),
+		"underlay=%.2f edge_alpha=%.2f" % [Threat.HOSTILE_UNDERLAY, Threat.EDGE_ALPHA])
 
-	Threat.visual_proto = "before"
-	var teeth_before: int = _mark(d_a, "teeth").get("tris", PackedVector3Array()).size()
-	var edge_before: int = _mark(d_a, "edge")["tris"].size()
-	_report("hostile annulus adds inward teeth without shifting edge", teeth_a > 0 and teeth_before == 0 and edge_a == edge_before,
-		"teeth A=%d before=%d edge A=%d before=%d" % [teeth_a, teeth_before, edge_a, edge_before])
-
-	Threat.visual_proto = "washed_control"
-	var washed_under := _mark(d_a, "edge_under")
-	var washed_rejected := Threat.underlay_width() <= 0.01 and washed_under.is_empty() and Threat.hostile_edge_alpha() < 0.5
-	_report("planted trap: washed_control fails contrast bar", washed_rejected,
-		"washed underlay=%.2f edge_under_empty=%s edge_alpha=%.2f" % [Threat.underlay_width(), washed_under.is_empty(), Threat.hostile_edge_alpha()])
-
-	Threat.reset_for_tests()
-	_report("reset_for_tests restores visual_proto", Threat.visual_proto == "A", "proto=%s" % Threat.visual_proto)
-
-	Threat.set_look("tape")
 	var owned := Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(30.0, 0.0, 0.0), 6.0, 3.5, Palette.AMBER)
 	var od: Dictionary = owned.descriptor()
 	var owned_teeth: int = _mark(od, "teeth").get("tris", PackedVector3Array()).size()
@@ -121,13 +120,18 @@ func _check_threat_winner_and_traps() -> void:
 
 	var lane := Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(0.0, 0.0, 30.0), Vector3.FORWARD, 10.0, 2.4)
 	var ld: Dictionary = lane.descriptor()
-	var lane_teeth: int = _mark(ld, "teeth").get("tris", PackedVector3Array()).size()
-	var lane_edge_a: int = _mark(ld, "edge")["tris"].size()
-	Threat.visual_proto = "before"
-	var lane_edge_before: int = _mark(ld, "edge")["tris"].size()
+	var lane_teeth: PackedVector3Array = _mark(ld, "teeth").get("tris", PackedVector3Array())
+	var lane_teeth_under: PackedVector3Array = _mark(ld, "teeth_under").get("tris", PackedVector3Array())
+	var lane_edge: PackedVector3Array = _mark(ld, "edge").get("tris", PackedVector3Array())
+	var lane_inside := lane_teeth.size() > 0
+	for v: Vector3 in lane_teeth:
+		if absf(v.x) > 1.2 + 0.05:
+			lane_inside = false
+			break
 	Threat.reset_for_tests()
-	_report("hostile lane adds inward teeth without shifting edge", lane_teeth > 0 and lane_edge_a == lane_edge_before,
-		"lane teeth=%d edge A=%d before=%d" % [lane_teeth, lane_edge_a, lane_edge_before])
+	_report("hostile lane adds inward teeth without shifting edge",
+		lane_inside and lane_teeth_under.size() > 0 and lane_edge.size() > 0,
+		"lane teeth=%d under=%d edge=%d inside=%s" % [lane_teeth.size(), lane_teeth_under.size(), lane_edge.size(), lane_inside])
 
 	h.free()
 	owned.free()

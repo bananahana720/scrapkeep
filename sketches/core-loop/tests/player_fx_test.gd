@@ -229,9 +229,7 @@ func _run() -> void:
 # Holds the weapon's public charge at `level` (the record the halo reads), or lets it go.
 func _hold_charge(level: float) -> void:
 	var driver = _game.combat.weapon_driver
-	driver._charge_armed = false
-	driver._charging = level > 0.0
-	driver._charge = level
+	driver.charge_level = level
 
 
 # Sable's charge halo (wave 46 3D blueprint section 3.2), through the real weapon record and events.
@@ -276,12 +274,12 @@ func _sable_halo(fx) -> void:
 	var weapon := String(cadence.get("weapon", ""))
 	var arcs: int = fx.spawned.get("sable_arc", 0)
 	_hold_charge(0.0)
-	_game.combat.weapon_driver._recover_s = 0.12
+	_game.combat.weapon_driver.recover_s = 0.12
 	var tip: Vector3 = halo.tip()
 	_game.events.shot_fired.emit(weapon, tip, tip + Vector3(0, 0, -40))
 	t.check("a charged bolt hides the halo and leaves one arc", halo.spawned.get("release", 0) == 1
 		and not halo.halo_shown() and fx.spawned.get("sable_arc", 0) == arcs + 1)
-	_game.combat.weapon_driver._recover_s = 0.0
+	_game.combat.weapon_driver.recover_s = 0.0
 	t.eq("the halo is all it draws", halo.find_children("*", "GeometryInstance3D", true, false).filter(
 		func(node): return node.is_visible_in_tree() and not node is GPUParticles3D).size(), 0)
 

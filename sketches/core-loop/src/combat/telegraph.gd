@@ -1,65 +1,42 @@
-extends Node3D
+extends "res://src/combat/threat_zone.gd"
 
-const Palette := preload("res://src/core/palette.gd")
-const Threat := preload("res://src/combat/threat_grammar.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
-const WarningBound := preload("res://src/combat/warning_bound.gd")
-const GroundLight := preload("res://src/combat/ground_light.gd")
-const Reach := preload("res://src/combat/reach.gd")
 const LandingFit := preload("res://src/combat/landing_fit.gd")
 
 const PRIORITY := Threat.PRIORITY
 const LIFT := 0.2
 const SECONDARY_TELL_FLOOR := 0.60
 
-signal went_live
-
 enum Shape { RING, LANE, WEDGE }
 
 const UNTIMED_WARN_S := 1.0
 
-var type := Threat.UNSET
 var shape := Shape.RING
 var center := Vector3.ZERO
 var radius := 0.0
 var dir := Vector3.FORWARD
 var half_angle := 0.0
-var length := 0.0
 var width := 0.0
 var reach_up := 3.5
 var aerial := false
-# The blow really goes up, so it is not cut off on walls (reach.gd).
-var tall := false
-var _reach := Reach.new()
 # The floor under the mark as it is. The painter's own is held at the walls, the light's is not.
 var _ground := Callable()
 var _ground_many := Callable()
 var terrain
 var progress := 0.0
-var age := 0.0
-var warn_seconds := 0.0
 var volley_flight := 0.0
 var speed := 0.0
 var launch := Vector3.ZERO
 var bump := 0.0
 var has_flight := false
 var air_only := false
-var color := Palette.HAZARD
-var owner_voice := ""
-var mechanic_tag := ""
-# The kind of the machine whose blow this marks (Roster), empty when nobody says.
-var struck_by := ""
 
-var _painter
-# The mark on the floor. Null for one that hangs in the air.
-var _light
 var _flashed := false
 var lands_on_live := true
 # What lands here hurts nobody by landing: it cracks the ground and throws dust, without the red flash of a blow.
 var lands_dry := false
 var _body_m := 0.0
 var _body_reach := -1.0
-var _driven := false
 var _lamplit := false
 var _dark := false
 var _from_m := 0.0
@@ -69,10 +46,7 @@ var _crowd_warning := false
 # The ball's own strike: a thin ring on the ground, never a filled or standing mark.
 var _own := false
 var _fill_tint := Color(-1.0, -1.0, -1.0, -1.0)
-var _bound := AABB()
 var _bound_centre := Vector3.ZERO
-var _bound_stale := false
-var bound_merges := 0
 var _last_painted_progress := -1.0
 var _last_painted_age := -1.0
 # The landing of this blow as far as it is ready (landing_fit.gd). A mark that moves has none.
@@ -80,106 +54,81 @@ var _landing: LandingFit
 var _landing_moves := false
 
 
-static func ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_radius: float, reach := 3.5,
-		tint := Palette.HAZARD, ground_strike := false) -> Node3D:
-	var node: Node3D = load("res://src/combat/telegraph.gd").new()
-	node._ground_strike = ground_strike
+static func _make(terrain_ref: Variant, threat_type: int, zone_shape: Shape, at: Vector3, reach: float,
+		is_aerial: bool = false) -> Node3D:
+	var node: Node3D = new()
 	node.type = threat_type
-	node.color = tint
-	node.shape = Shape.RING
+	node.shape = zone_shape
 	node.terrain = terrain_ref
-	node.radius = ring_radius
 	node.reach_up = reach
-	node.center = Vector3(at.x, ground_under(terrain_ref, at), at.z)
+	node.aerial = is_aerial
+	node.center = at if is_aerial else Vector3(at.x, ground_under(terrain_ref, at), at.z)
+	return node
+
+
+static func _attach(parent: Node, node: Node3D) -> Node3D:
 	parent.add_child(node)
 	node._build()
 	return node
+
+
+static func ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_radius: float, reach := 3.5,
+		tint := Palette.HAZARD, ground_strike := false) -> Node3D:
+	var node := _make(terrain_ref, threat_type, Shape.RING, at, reach)
+	node._ground_strike = ground_strike
+	node.color = tint
+	node.radius = ring_radius
+	return _attach(parent, node)
 
 
 static func own_ring(parent: Node, terrain_ref, at: Vector3, ring_radius: float, reach: float, tint: Color,
 		threat_type := Threat.Type.INSTANT) -> Node3D:
-	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	var node := _make(terrain_ref, threat_type, Shape.RING, at, reach)
 	node._own = true
-	node.type = threat_type
 	node.color = tint
-	node.shape = Shape.RING
-	node.terrain = terrain_ref
 	node.radius = ring_radius
-	node.reach_up = reach
-	node.center = Vector3(at.x, ground_under(terrain_ref, at), at.z)
-	parent.add_child(node)
-	node._build()
-	return node
+	return _attach(parent, node)
 
 
 static func aerial_ring(parent: Node, terrain_ref, threat_type: int, band_bottom: Vector3, ring_radius: float,
 		band_height: float, tint := Palette.HAZARD) -> Node3D:
-	var node: Node3D = load("res://src/combat/telegraph.gd").new()
-	node.type = threat_type
+	var node := _make(terrain_ref, threat_type, Shape.RING, band_bottom, band_height, true)
 	node.color = tint
-	node.shape = Shape.RING
-	node.terrain = terrain_ref
 	node.radius = ring_radius
-	node.reach_up = band_height
-	node.aerial = true
-	node.center = band_bottom
-	parent.add_child(node)
-	node._build()
-	return node
+	return _attach(parent, node)
 
 
 static func wave(parent: Node, terrain_ref, at: Vector3, wave_radius: float, wave_speed: float, warn: float,
 		reach := 3.5) -> Node3D:
-	var node: Node3D = load("res://src/combat/telegraph.gd").new()
-	node.type = Threat.Type.WAVE
-	node.shape = Shape.RING
-	node.terrain = terrain_ref
+	var node := _make(terrain_ref, Threat.Type.WAVE, Shape.RING, at, reach)
 	node.radius = wave_radius
 	node.speed = wave_speed
 	node.warn_seconds = warn
-	node.reach_up = reach
-	node.center = Vector3(at.x, ground_under(terrain_ref, at), at.z)
-	parent.add_child(node)
-	node._build()
-	return node
+	return _attach(parent, node)
 
 
 static func lane(parent: Node, terrain_ref, threat_type: int, from: Vector3, heading: Vector3, lane_length: float,
 		lane_width: float, reach := 3.5, rush_warn := 0.0, from_above := false) -> Node3D:
-	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	var node := _make(terrain_ref, threat_type, Shape.LANE, from, reach)
 	node.tall = from_above
-	node.type = threat_type
-	node.shape = Shape.LANE
-	node.terrain = terrain_ref
 	var flat := Vector3(heading.x, 0.0, heading.z)
 	node.dir = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
 	node.length = lane_length
 	node.width = lane_width
 	node.warn_seconds = rush_warn
-	node.reach_up = reach
-	node.center = Vector3(from.x, ground_under(terrain_ref, from), from.z)
-	parent.add_child(node)
-	node._build()
-	return node
+	return _attach(parent, node)
 
 
 static func wedge(parent: Node, terrain_ref, threat_type: int, apex: Vector3, heading: Vector3, wedge_radius: float,
 		half_angle_deg: float, reach := 3.5, warn := 0.0, flight := 0.0) -> Node3D:
-	var node: Node3D = load("res://src/combat/telegraph.gd").new()
-	node.type = threat_type
-	node.shape = Shape.WEDGE
-	node.terrain = terrain_ref
+	var node := _make(terrain_ref, threat_type, Shape.WEDGE, apex, reach)
 	var flat := Vector3(heading.x, 0.0, heading.z)
 	node.dir = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
 	node.radius = wedge_radius
 	node.half_angle = deg_to_rad(half_angle_deg)
 	node.warn_seconds = warn
 	node.volley_flight = flight
-	node.reach_up = reach
-	node.center = Vector3(apex.x, ground_under(terrain_ref, apex), apex.z)
-	parent.add_child(node)
-	node._build()
-	return node
+	return _attach(parent, node)
 
 
 static func secondary_ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_radius: float,
@@ -321,7 +270,7 @@ func set_progress(value: float) -> void:
 				return
 	_repaint()
 	if armed and progress >= 1.0:
-		went_live.emit()
+		_emit_went_live()
 	if progress >= 1.0 and not _flashed:
 		_flashed = true
 		if lands_on_live:
@@ -331,14 +280,12 @@ func set_progress(value: float) -> void:
 func land() -> void:
 	if not is_inside_tree() or not is_hostile():
 		return
-	var floor: bool = _painter != null
 	var zone := descriptor()
 	var lit := _light != null and Threat.lands(zone)
 	var d := _landing_zone(zone, lit)
 	var prepared: Array = _landing.take(d) if _landing != null else []
 	_landing = null
-	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(),
-		_painter.ground_many if floor else Callable(), floor and _painter.same_ground, prepared)
+	var flash := _flash_landing(d, center.y, LIFT, _painter != null and _painter.same_ground, prepared)
 	if lit and flash != null and not lands_dry:
 		GroundLight.strike(flash, zone, _ground, _light)
 
@@ -435,14 +382,6 @@ func descriptor() -> Dictionary:
 	return d
 
 
-func threat_kind() -> String:
-	return Threat.kind(type)
-
-
-func is_hostile() -> bool:
-	return Threat.stance(color) == "hostile"
-
-
 func threat_at() -> Vector3:
 	return center
 
@@ -458,14 +397,6 @@ func seconds_until_hit(heard_s: float) -> float:
 	if warn_seconds > 0.0:
 		return remaining_warn() + volley_flight
 	return heard_s * (1.0 - progress) / progress if progress > 0.1 else UNTIMED_WARN_S
-
-
-func painter() -> Threat.Painter:
-	return _painter
-
-
-func light() -> GroundLight:
-	return _light
 
 
 # While live, this strip is lit as lamp light on the ground.
@@ -520,21 +451,15 @@ func keep_low(metres: float) -> void:
 		_shine()
 
 
-func screen_bound_box() -> AABB:
-	if _painter == null or center != _bound_centre:
-		return AABB()
-	if _bound_stale:
-		_bound_stale = false
-		bound_merges += 1
-		_bound = _bound.merge(WarningBound.mesh_box(self))
-	return _bound
+func _can_read_bound() -> bool:
+	return center == _bound_centre
 
 
 func _cut_bound() -> void:
 	if _painter == null or not is_hostile():
 		return
 	_bound_centre = center
-	_bound = WarningBound.box(descriptor(), WarningBound.mesh_box(self))
+	super()
 
 
 func _build() -> void:
@@ -554,9 +479,7 @@ func _build() -> void:
 		push_error("telegraph committed without an attack type")
 		return
 	var d := descriptor()
-	_driven = Threat.can_drive(d)
-	_painter = Threat.Painter.new()
-	_painter.floor_y = center.y
+	_create_painter(center, dir, 0.035 if _ground_strike else LIFT, d)
 	if aerial:
 		var flat_y := center.y
 		_painter.flat_ground = true
@@ -571,19 +494,11 @@ func _build() -> void:
 		_ground_many = _painter.ground_many
 		_reach.lay(d, _ground, _ground_many)
 		_painter.hold(_reach, _painter.ground, _painter.ground_many, true)
-	_painter.lift = 0.035 if _ground_strike else LIFT
-	_painter.driven = _driven
-	_painter.centre = center
-	_painter.heading = Vector2(dir.x, dir.z)
-	_painter.motion_class = {Threat.Type.WAVE: "swept", Threat.Type.LANE: "run"}.get(type, "fill")
-	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
 	# A warning in a crowd stays painted: its passes merge crossing lanes into one fill and clear
 	# the ground a runner has left, which one light to a mark cannot do.
 	if not aerial and not _crowd_warning and GroundLight.floor_light:
-		_light = GroundLight.new()
-		_light.share_floor(_reach)
-		add_child(_light)
+		_mount_ground_light()
 	if _crowd_warning:
 		_painter.paint_crowd(Threat.crowd_marks(d), half_angle)
 	elif _driven:

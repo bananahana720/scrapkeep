@@ -30,7 +30,7 @@ static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
 
 
 static func tick_grip(state, tuning, delta: float) -> void:
-	if state.velocity.length() >= tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.FAST]:
+	if state.velocity.length() >= tuning.physics.cruise * SpeedTier.MULTIPLES[SpeedTier.FAST]:
 		state.grip_hold = Tuning.GRIP_PEEL_S
 	else:
 		state.grip_hold = maxf(0.0, state.grip_hold - delta)
@@ -66,7 +66,7 @@ static func carve_spin(state, tuning) -> Variant:
 
 
 static func grip_speed(state, tuning) -> float:
-	return tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.FAST] if gripping(state, tuning) else INF
+	return tuning.physics.cruise * SpeedTier.MULTIPLES[SpeedTier.FAST] if gripping(state, tuning) else INF
 
 
 static func _takes(state, n: Vector3, floor_dot: float, take_speed: float, on_wall: bool, world: bool) -> bool:
@@ -168,19 +168,19 @@ static func wish_direction(intent, drive_basis: Basis, state) -> Vector3:
 static func drive_head(state, tuning, wish: Vector3) -> float:
 	if wish == Vector3.ZERO:
 		return 0.0
-	return clampf(1.0 - state.velocity.dot(wish) / (tuning.f("cruise") * state.cruise_boost), 0.0, 1.0)
+	return clampf(1.0 - state.velocity.dot(wish) / (tuning.physics.cruise * state.cruise_boost), 0.0, 1.0)
 
 
 static func drive_scale(state, tuning, intent) -> float:
 	if not state.grounded:
-		return tuning.f("air_control")
+		return tuning.physics.air_control
 	return FeelTuning.live().brake_turn_boost if intent.brake_held else 1.0
 
 
 static func drive_accel(state, tuning, wish: Vector3, intent) -> Vector3:
 	if wish == Vector3.ZERO:
 		return Vector3.ZERO
-	return wish * tuning.f("drive_accel") * drive_head(state, tuning, wish) * drive_scale(state, tuning, intent)
+	return wish * tuning.physics.drive_accel * drive_head(state, tuning, wish) * drive_scale(state, tuning, intent)
 
 
 # drive_head() fades the whole push with the speed along it, so above cruise a hand on W+D lost its
@@ -196,7 +196,7 @@ static func side_push(state, tuning, wish: Vector3, held: Vector3, move: Vector2
 	var n: Vector3 = state.contact_normal
 	var travel: Vector3 = state.velocity - n * state.velocity.dot(n)
 	var speed := travel.length()
-	var cruise: float = tuning.f("cruise") * state.steer_boost
+	var cruise: float = tuning.physics.cruise * state.steer_boost
 	if speed <= cruise:
 		return Vector3.ZERO
 	travel /= speed
@@ -209,7 +209,7 @@ static func side_push(state, tuning, wish: Vector3, held: Vector3, move: Vector2
 	# Straight up a wall the travel has no heading from above, so the push lets go on the way there.
 	var upright := minf(1.0, level.length() * 2.0)
 	var reach := move.length() * Tuning.STEER_KEY
-	var share := minf(1.0, move.y / reach) * lerpf(tuning.f("steer_look") * (1.0 - state.swing), 1.0, minf(1.0, absf(move.x) / reach))
+	var share := minf(1.0, move.y / reach) * lerpf(tuning.physics.steer_look * (1.0 - state.swing), 1.0, minf(1.0, absf(move.x) / reach))
 	return n.cross(travel) * across * back * upright * share
 
 
@@ -242,7 +242,7 @@ static func sail_push(state, tuning, held: Vector3, move: Vector2) -> Vector3:
 	travel = travel.normalized()
 	var way := held.normalized()
 	var share := minf(1.0, move.y / (move.length() * Tuning.STEER_KEY))
-	return (way - travel * way.dot(travel)) * tuning.f("sail_turn") * share
+	return (way - travel * way.dot(travel)) * tuning.physics.sail_turn * share
 
 
 static func resistance(state, tuning, intent, delta: float) -> Vector3:
@@ -252,7 +252,7 @@ static func resistance(state, tuning, intent, delta: float) -> Vector3:
 	var dir: Vector3 = state.velocity / speed
 	var loss := _over_speed_loss(speed, tuning, delta)
 	if state.grounded:
-		var rate: float = FeelTuning.live().brake_resistance if intent.brake_held else tuning.f("rolling_resistance")
+		var rate: float = FeelTuning.live().brake_resistance if intent.brake_held else tuning.physics.rolling_resistance
 		loss += rate * delta
 	return -dir * minf(speed, loss)
 
@@ -271,7 +271,7 @@ static func air_drag(speed: float, fast: float) -> float:
 
 
 static func _over_speed_loss(speed: float, tuning, delta: float) -> float:
-	return air_drag(speed, tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.FAST]) * delta
+	return air_drag(speed, tuning.physics.cruise * SpeedTier.MULTIPLES[SpeedTier.FAST]) * delta
 
 
 static func stick(state, delta: float) -> Vector3:
@@ -314,7 +314,7 @@ static func about_to_land(space: PhysicsDirectSpaceState3D, probe: ShapeCast3D, 
 	if state.velocity.y >= 0.0:
 		return false
 	var wait: float = FeelTuning.live().jump_buffer
-	var way: Vector3 = state.velocity * wait + Vector3.DOWN * tuning.f("gravity") * wait * wait * 0.5
+	var way: Vector3 = state.velocity * wait + Vector3.DOWN * tuning.physics.gravity * wait * wait * 0.5
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = probe.shape
 	query.collision_mask = probe.collision_mask
@@ -349,7 +349,7 @@ static func jump(state, tuning, lands := Callable()) -> Vector3:
 	state.grounded = false
 	state.carving = false
 	var along: float = state.velocity.dot(dir)
-	return dir * maxf(0.0, tuning.f("jump_speed") - along)
+	return dir * maxf(0.0, tuning.physics.jump_speed - along)
 
 
 static func roll_axis(velocity: Vector3, normal: Vector3) -> Vector3:

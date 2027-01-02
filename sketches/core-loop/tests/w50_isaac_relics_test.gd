@@ -17,6 +17,8 @@ const Relics := preload("res://src/build/relics.gd")
 const RelicSwaps := preload("res://src/combat/relic_swaps.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const Pattern := preload("res://src/combat/pattern.gd")
+const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const T := preload("res://tests/support/t.gd")
@@ -584,15 +586,21 @@ func _check_slotted_rail() -> void:
 	_as_pilot("runner_gunner")
 	_equip(AbilityState.LINE, "rail_vault")
 	# Simulate partially spent cylinder before haul.
-	_combat.weapon_driver.step(0.0, null, Weapons.RAPID_LASER, _combat._patterns[Weapons.RAPID_LASER], 0.0)
-	_combat.weapon_driver._chamber = 1
-	_combat.weapon_driver._hot_rounds = 0
+	var pat: Pattern = _combat._patterns[Weapons.RAPID_LASER]
+	var driver: WeaponDriver = _combat.weapon_driver
+	driver.reset(pat)
+	var press_intent := Intent.new()
+	press_intent.fire_pressed = true
+	press_intent.fire_held = true
+	for _i in 5:
+		var _shots: Array = driver.step(float(pat.floor_s) + 0.05, press_intent, Weapons.RAPID_LASER, pat, 0.0)
 	var anchor := _ball_flat() + _aim_flat() * 14.0 + Vector3.UP * 1.5
 	_player.grapple_to(anchor, Vector3.UP, null)
 	_combat.bolts.clear()
 	_combat._fire_line_skill("rail_vault", 1.0)
+	var snap: Dictionary = driver.state_snapshot()
 	_t.eq("slotted_rail auto-reloads full hot cylinder (6/6 hot)",
-		[_combat.weapon_driver._mag, _combat.weapon_driver._chamber, _combat.weapon_driver._hot_rounds],
+		[snap["mag"], snap["chamber"], snap["hot"]],
 		[6, 6, 6])
 	_t.eq("queues 4 rail haul sparks", _swaps._rail_sparks.size(), RelicSwaps.RAIL_SPARK_COUNT)
 	_step_swaps(45)

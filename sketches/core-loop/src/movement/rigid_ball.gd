@@ -247,19 +247,16 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		return
 
 	var delta := body_state.step
-	gravity_scale = tuning.f("gravity") / 9.8
+	gravity_scale = tuning.physics.gravity / 9.8
 	state.velocity = body_state.linear_velocity
 	var origin := body_state.transform.origin
 	_watch_bumps(body_state, origin, delta)
 	Rules.tick_grip(state, tuning, delta)
 	Rules.tick_steer(state, delta)
-	if tuning.on("legacy_spin_probe"):
-		_probe.global_transform = body_state.transform
-	else:
-		_probe.global_transform = Transform3D(Basis.IDENTITY, origin)
-		Rules.aim_probe(_probe, state, tuning)
+	_probe.global_transform = Transform3D(Basis.IDENTITY, origin)
+	Rules.aim_probe(_probe, state, tuning)
 	var take_speed := Rules.grip_speed(state, tuning)
-	if not state.grounded and state.coyote <= 0.0 and kit != null and (kit.on(Augments.VAULT) or kit.slamming):
+	if not state.grounded and state.coyote <= 0.0 and kit != null and (kit.on(Augments.VAULT) or kit.motion is MotionMode.Slamming):
 		take_speed = INF
 	Rules.probe_ground(_probe, state, Rules.ground_dot(state, tuning), take_speed)
 	Rules.grip_contact(state, tuning, body_state, take_speed)
@@ -282,18 +279,18 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		wish = Rules.wish_direction(intent, drive_basis, state)
 		if wish != Vector3.ZERO:
 			var head := Rules.drive_head(state, tuning, wish) * Rules.drive_scale(state, tuning, intent)
-			_turn_up(body_state, Vector3.UP.cross(wish) * tuning.f("rigid_torque") * head, flying)
-			body_state.apply_central_force(wish * tuning.f("drive_accel") * 0.3 * mass * head)
+			_turn_up(body_state, Vector3.UP.cross(wish) * tuning.physics.rigid_torque * head, flying)
+			body_state.apply_central_force(wish * tuning.physics.drive_accel * 0.3 * mass * head)
 			var side := Rules.side_push(state, tuning, wish, Rules.level_way(intent, drive_basis), intent.move) * Rules.drive_scale(state, tuning, intent)
 			if side != Vector3.ZERO and not ground_steers:
-				_turn_up(body_state, Vector3.UP.cross(side) * tuning.f("rigid_torque"), flying)
-				body_state.apply_central_force(side * tuning.f("drive_accel") * 0.3 * mass)
+				_turn_up(body_state, Vector3.UP.cross(side) * tuning.physics.rigid_torque, flying)
+				body_state.apply_central_force(side * tuning.physics.drive_accel * 0.3 * mass)
 
 		if intent.brake_held and state.grounded:
 			body_state.apply_central_force(-state.velocity.normalized() * FeelTuning.live().brake_resistance * mass)
 			body_state.angular_velocity *= pow(0.92, delta * 90.0)
 		elif state.grounded:
-			body_state.apply_central_force(-state.velocity.normalized() * tuning.f("rolling_resistance") * mass)
+			body_state.apply_central_force(-state.velocity.normalized() * tuning.physics.rolling_resistance * mass)
 
 		if not state.grounded:
 			body_state.apply_central_impulse(Rules.over_speed_drag(state, tuning, delta) * mass)
@@ -316,9 +313,9 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		state.velocity = contact_travel
 	var view: Basis = drive_basis if seen_basis == null else seen_basis
 	Augments.apply(kit, state, tuning, intent, view, body_state, drive_basis)
-	if kit != null and kit.gliding:
+	if kit != null and kit.motion is MotionMode.Gliding:
 		body_state.apply_central_force(Rules.sail_push(state, tuning, Rules.level_way(intent, drive_basis), intent.move) * mass)
-	_launched = _launched or held or (kit != null and kit.line_state == Augments.LINE_SMASH)
+	_launched = _launched or held or (kit != null and kit.line is LineState.SmashCommitted)
 	if not body_state.linear_velocity.is_finite():
 		body_state.linear_velocity = Vector3.ZERO
 	state.swing_on_rope(Augments.swings(kit, origin, state.swing > 0.0), delta)
@@ -339,7 +336,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 
 	var was_grounded: bool = state.grounded or state.coyote > 0.0
 	# A slam is not jumped out of in the air. The press waits for the landing, where it ends the slam's hold.
-	var jump := Vector3.ZERO if kit != null and kit.slamming else Rules.jump(state, tuning, Rules.about_to_land.bind(body_state.get_space_state(), _probe, self, origin, state, tuning))
+	var jump := Vector3.ZERO if kit != null and kit.motion is MotionMode.Slamming else Rules.jump(state, tuning, Rules.about_to_land.bind(body_state.get_space_state(), _probe, self, origin, state, tuning))
 	if jump != Vector3.ZERO:
 		body_state.apply_central_impulse(jump * mass)
 		_launched = true
@@ -413,13 +410,13 @@ func _mark_face(body_state: PhysicsDirectBodyState3D, delta: float) -> void:
 
 # Off the ground, touching nothing, not fresh from a wall or a roof, and not in a slam, which has its own landing.
 func _flies_free(body_state: PhysicsDirectBodyState3D) -> bool:
-	return not free_spin and _steep_left <= 0.0 and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not kit.slamming)
+	return not free_spin and _steep_left <= 0.0 and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not (kit.motion is MotionMode.Slamming))
 
 
 # On ground or a wall without friction, which can't turn the ball: a spin that suited it would brake the ball on the
 # ground after it.
 func _slides(body_state: PhysicsDirectBodyState3D) -> bool:
-	return _slick and not free_spin and (state.grounded or body_state.get_contact_count() > 0) and (kit == null or not kit.slamming)
+	return _slick and not free_spin and (state.grounded or body_state.get_contact_count() > 0) and (kit == null or not (kit.motion is MotionMode.Slamming))
 
 
 func _turn_up(body_state: PhysicsDirectBodyState3D, torque: Vector3, flying: bool) -> void:
@@ -483,7 +480,7 @@ func _take_big_touch(body_state: PhysicsDirectBodyState3D) -> void:
 			_swept_by[body.get_instance_id()] = _swept_by.get(body.get_instance_id(), false) or _submitted.dot(n) < -Contact.MIN_CLOSING
 	if shoves.is_empty():
 		return
-	var out: Vector3 = _submitted + Vector3.DOWN * tuning.f("gravity") * body_state.step
+	var out: Vector3 = _submitted + Vector3.DOWN * tuning.physics.gravity * body_state.step
 	var ways := shoves.keys()
 	ways.sort()
 	for n in ways:
