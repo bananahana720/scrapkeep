@@ -4,6 +4,8 @@ extends MeshInstance3D
 # detail the engine picks sooner here than for anything that is seen: a shadow shows the outline and nothing else.
 # The skeleton moves it with its view. What the view wears in its own shapes and its fur in the wind is copied each frame.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
+
 # How much sooner. At 7.5 m, where the ball is played, the shadow is then up to 27 mm out of true.
 const SOONER := 0.45
 const NODE_NAME := "ShadowBody"
@@ -22,7 +24,7 @@ static func stand_in(view: MeshInstance3D, whole: Mesh, coats := {}) -> void:
 	body.skin = view.skin
 	body.lod_bias = SOONER
 	body.cast_shadow = SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	body.layers = view.layers
+	PictureLayers.put(body, view.layers)
 	body.set_meta("no_ink", true)
 	if view.skin != null:
 		body.skeleton = NodePath("../" + String(view.skeleton))

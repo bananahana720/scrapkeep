@@ -272,8 +272,8 @@ export const ECONOMY_REWIND_MODEL = {
       guarantee:
         "Within-stage sell < buy, weigh trades finite mass, scrap/press conserves parts + ingots",
       tla: "EconomyTransaction.tla (mutant: economy-broken-arbitrage.cfg)",
-      property: "economy_transaction_property_test.gd (_check_no_within_stage_arbitrage)",
-      source: "sketches/core-loop/src/build/shop.gd, fabricators.gd",
+      property: "economy_transaction_property_test.gd (_check_stateful_sequences)",
+      source: "sketches/core-loop/src/build/fabricators.gd",
     },
     {
       name: "ContractAtMostOnce",
@@ -297,8 +297,8 @@ export const ECONOMY_REWIND_MODEL = {
       guarantee:
         "Shop.rewind_stage() restores _rng, _cons_rng, _tri_rng, and _press_rng for bit-identical replay",
       tla: "EconomyTransaction.tla (mutant: economy-broken-rng-rewind.cfg)",
-      property: "economy_transaction_property_test.gd (_check_shop_rng_rewind_determinism)",
-      source: "sketches/core-loop/src/build/shop.gd",
+      property: "none: the shop left the game",
+      source: "none: the shop left the game",
     },
     {
       name: "EntranceDocRoundTrip",

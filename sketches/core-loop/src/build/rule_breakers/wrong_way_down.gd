@@ -4,6 +4,8 @@ extends "res://src/build/rule_breakers/effect.gd"
 # wall while they still fall and they swing across to that one, faster and harder, up to three walls. Then it rests.
 # The boulder of The Pot falls to it too, once. Rammed at a wall it makes that wall the ground, and each ram that sends it
 # back in time shakes the machines off, drops them again harder, and keeps the wall down a little longer.
+# With No Floor up is away from the wall while it is down: a jumped slam throws the pack off it, out over the park, and
+# the slam up there drives it back, harder from further out. Too late and it has come back by itself.
 # The ball keeps its own gravity. A falling machine passes through the ball and cannot strike.
 
 const SIDEWAYS := 0.4
@@ -14,6 +16,10 @@ const TIP_S := 0.14
 # A volley shakes them off the wall for this long.
 const SHAKE_S := 0.28
 const SHAKE_SPEED := 14.0
+# Thrown off the wall they come back to it this fast, in m/s each second.
+const RISE_FALL := 26.0
+# So long the wall stays down for those that are driven back, and for those that come back by themselves.
+const HOME_S := 1.0
 # Each one's shadow on the wall it falls to: small and dark when it is near.
 # Loose grit off the ground drops to the wall with them, each grain by itself and faster and faster: nothing that pulls
 # does that, only a new down.
@@ -40,6 +46,10 @@ var _pull := 0.0
 var _swings := 0
 # How often the boulder has struck the wall in this game.
 var _volleys := 0
+# Thrown off the wall: how fast it began, how long ago, and how far out each one was when it was driven back.
+var _rise := 0.0
+var _rise_age := 0.0
+var _driven := {}
 var _falling: Array[Node3D] = []
 var _hit := {}
 var _mark: Node3D
@@ -170,6 +180,8 @@ func turn_down(at: Vector3, normal: Vector3) -> void:
 	if _rest > 0.0 or swing and (normal.dot(_wall) > SAME_WALL or _swings >= int(p("walls"))):
 		return
 	_swings = _swings + 1 if swing else 1
+	_rise = 0.0
+	_driven.clear()
 	_wall = normal
 	_at = at
 	_left = p("seconds")
@@ -196,7 +208,7 @@ func _take_hold() -> void:
 
 # The boulder strikes a wall. True when it is in the game: then it flies back free.
 func meet_boulder(at: Vector3, normal: Vector3, speed: float, sent: bool) -> bool:
-	if not live() or speed < p("min_speed") or not sent and (_left <= 0.0 or _volleys > 0):
+	if not live() or speed < p("min_speed") or not sent and (_left <= 0.0 or _volleys > 0 or _thrown()):
 		return false
 	var again := _left > 0.0 and normal.dot(_wall) > SAME_WALL
 	if not again:
@@ -205,6 +217,8 @@ func meet_boulder(at: Vector3, normal: Vector3, speed: float, sent: bool) -> boo
 		if _left <= 0.0 or _swings == had:
 			return false
 	_volleys += 1
+	_rise = 0.0
+	_driven.clear()
 	_left = p("volley_seconds")
 	if again:
 		_at = at
@@ -217,6 +231,51 @@ func meet_boulder(at: Vector3, normal: Vector3, speed: float, sent: bool) -> boo
 	effects().call("ring", at, 1.5 + 0.7 * _volleys, Palette.ARC)
 	sound("slam_boom", 0.0, 0.9 + 0.15 * _volleys)
 	return true
+
+
+# The whole pack is thrown off the wall. False while no wall is down or nobody falls to it.
+func lift(speed: float) -> bool:
+	drop_beaten(_falling)
+	if _left <= 0.0 or _falling.is_empty():
+		return false
+	_rise = speed
+	_rise_age = 0.0
+	_driven.clear()
+	_hit.clear()
+	_pull = 0.0
+	_left = 2.0 * speed / RISE_FALL + HOME_S
+	_turn_round(_wall * speed)
+	return true
+
+
+# A knock only counts if it is the stronger one, so what they have from their fall is taken off them first.
+func _turn_round(to: Vector3) -> void:
+	for enemy in _falling:
+		if throwable(enemy, p("most_weight")):
+			enemy.call("redirect_knock", to, to.length())
+
+
+func lifted() -> bool:
+	return _rise > 0.0
+
+
+# From the throw off the wall until they are home again the boulder stays out of it, unless the ball sends it.
+func _thrown() -> bool:
+	return _rise > 0.0 or not _driven.is_empty()
+
+
+# Back into the wall, all of it: how many that were. Each one strikes the harder the further out it was.
+func drive() -> int:
+	drop_beaten(_falling)
+	for enemy in _falling:
+		if not _hit.has(enemy.get_instance_id()):
+			_driven[enemy.get_instance_id()] = maxf(0.0, (enemy.global_position - _at).dot(_wall))
+	_rise = 0.0
+	_pull = 0.0
+	var furthest: float = _driven.values().max() if not _driven.is_empty() else 0.0
+	_left = HOME_S + furthest / p("drive_speed")
+	_turn_round(-_wall * p("drive_speed"))
+	return _driven.size()
 
 
 func volleys() -> int:
@@ -245,6 +304,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_left -= delta
 	_pull -= delta
+	_rise_age += delta
 	drop_beaten(_falling)
 	rules.keep_hold(_falling)
 	var share := clampf(_left / p("seconds"), 0.0, 1.0)
@@ -256,7 +316,12 @@ func _physics_process(delta: float) -> void:
 	_drop_grit(delta)
 	if _pull <= 0.0:
 		_pull = p("pull_every")
-		_fall(p("fall_speed") * (1.0 + (1.0 - share) * p("speed_up")) * (1.0 + p("swing_speed") * (_swings - 1)))
+		if _rise > 0.0:
+			_fall(RISE_FALL * _rise_age - _rise)
+		elif not _driven.is_empty():
+			_fall(p("drive_speed"))
+		else:
+			_fall(p("fall_speed") * (1.0 + (1.0 - share) * p("speed_up")) * (1.0 + p("swing_speed") * (_swings - 1)))
 	if _left <= 0.0:
 		_let_go()
 
@@ -264,9 +329,10 @@ func _physics_process(delta: float) -> void:
 func _fall(speed: float) -> void:
 	for enemy in _falling:
 		if throwable(enemy, p("most_weight")) and not _hit.has(enemy.get_instance_id()):
-			enemy.call("knock", _down_from(enemy.global_position) + Vector3.UP * OFF_FLOOR, speed * weight(enemy))
+			var way := _down_from(enemy.global_position) if speed > 0.0 else _wall
+			enemy.call("knock", way + Vector3.UP * OFF_FLOOR, absf(speed) * weight(enemy))
 	var boulder := rules.boulder()
-	if boulder != null and _volleys == 0 and (boulder.global_position - _at).dot(_wall) > 0.0 and boulder.global_position.distance_to(_at) < p("radius") * 1.5:
+	if boulder != null and _volleys == 0 and not _thrown() and (boulder.global_position - _at).dot(_wall) > 0.0 and boulder.global_position.distance_to(_at) < p("radius") * 1.5:
 		boulder.call("fling", _down_from(boulder.global_position) * speed)
 
 
@@ -280,9 +346,13 @@ func _down_from(here: Vector3) -> Vector3:
 
 
 func _lay_shadows() -> void:
+	# An eye behind the wall looks through it: there the marks on it would hang before the picture.
+	var lens := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var seen := _left > 0.0 and lens != null and (lens.global_position - _at).dot(_wall) > 0.0
+	_mark.visible = seen
 	for i in _shadows.size():
 		var shadow := _shadows[i]
-		shadow.visible = _left > 0.0 and i < _falling.size() and not _hit.has(_falling[i].get_instance_id())
+		shadow.visible = seen and i < _falling.size() and not _hit.has(_falling[i].get_instance_id())
 		if shadow.visible:
 			var here := _falling[i].global_position
 			var high := maxf(0.0, (here - _at).dot(_wall))
@@ -296,7 +366,8 @@ func _on_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float) -> vo
 	_hit[enemy.get_instance_id()] = true
 	sound("chain_crash", -4.0, 0.9 + 0.06 * _hit.size())
 	effects().call("spark", at, Palette.ARC)
-	hit(enemy, (p("blow") + p("blow_per_speed") * speed) * (1.0 + p("swing_blow") * (_swings - 1) + p("volley_blow") * maxi(0, _volleys - 1)))
+	var out: float = _driven.get(enemy.get_instance_id(), 0.0)
+	hit(enemy, (1.0 + out * p("drive_blow")) * (p("blow") + p("blow_per_speed") * speed) * (1.0 + p("swing_blow") * (_swings - 1) + p("volley_blow") * maxi(0, _volleys - 1)))
 
 
 func _let_go() -> void:
@@ -305,6 +376,8 @@ func _let_go() -> void:
 	_left = 0.0
 	_swings = 0
 	_volleys = 0
+	_rise = 0.0
+	_driven.clear()
 	drop_all(_falling)
 	if _mark != null:
 		_mark.visible = false

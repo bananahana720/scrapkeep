@@ -59,9 +59,9 @@ static func runner(world: int) -> String:
 	return String(KIN.get(world, KIN[1])["runner"])
 
 
-static func cast(kinds: Array, world: int, stage := 0) -> Array:
+static func cast(kinds: Array, world: int, stage := 0, most := MAX_PACK) -> Array:
 	var out := kinds.map(func(kind) -> String: return stand_in(String(kind), world, stage))
-	while out.size() > MAX_PACK:
+	while out.size() > most:
 		out.remove_at(_last_of_the_crew(out))
 	return out
 
