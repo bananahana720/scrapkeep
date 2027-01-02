@@ -2,6 +2,8 @@
 // up: before the engine opens user://logs, and before any script, autoload or --check-only runs. It decides from the
 // environment and the command line alone and opens no save folder.
 // The rule is the same as in scripts/engine-starter/godot.
+// An exported game keeps this lock only on a computer where the game has run from its source: a player's shell may
+// carry the same names as an agent's, and a player's start must always go on.
 
 #include <cstdio>
 #include <cstdlib>
@@ -9,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include <fcntl.h>
+#include <pwd.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -89,7 +93,7 @@ std::string tool_start() {
 			return "an agent's shell";
 		}
 	}
-	// The engine stands in the project folder by now. In a linked git worktree .git is a file.
+	// In a linked git worktree .git is a file.
 	struct stat info;
 	if (!editor && stat("../../.git", &info) == 0 && S_ISREG(info.st_mode)) {
 		return "a linked worktree";
@@ -139,22 +143,56 @@ std::string save_folder() {
 	return tidy(data + "/godot/app_userdata/core-loop");
 }
 
-bool is_real(std::string saves) {
+// For tests: one more folder to be treated as real.
+bool in_stand_in(const std::string &saves) {
+	const std::string also = env("SCRAPKEEP_ALSO_REAL_SAVES");
+	return !also.empty() && starts_with(saves + "/", tidy(also) + "/");
+}
+
+bool in_real_home(std::string saves) {
 	const std::string volume = "/System/Volumes/Data";
 	if (starts_with(saves, volume + "/")) {
 		saves.erase(0, volume.size());
 	}
-	// For tests: one more folder to be treated as real.
-	const std::string also = env("SCRAPKEEP_ALSO_REAL_SAVES");
-	return in_a_home(saves, "home", ".local/share/") || in_a_home(saves, "Users", "Library/") ||
-			(!also.empty() && starts_with(saves + "/", tidy(also) + "/"));
+	return in_a_home(saves, "home", ".local/share/") || in_a_home(saves, "Users", "Library/");
+}
+
+// The engine stands in the project folder by now. No exported game carries this file.
+bool from_source() {
+	struct stat info;
+	return stat("native/horde_stepper/save_lock.cpp", &info) == 0;
+}
+
+// Says that this computer runs the game from its source. HOME does not say where it is: tools change that.
+std::string workshop_mark(const std::string &saves) {
+	if (in_stand_in(saves) && !in_real_home(saves)) {
+		return tidy(env("SCRAPKEEP_ALSO_REAL_SAVES")) + ".workshop";
+	}
+	const passwd *user = getpwuid(getuid());
+	return user && user->pw_dir ? std::string(user->pw_dir) + "/.scrapkeep-workshop" : "";
+}
+
+// Every start from the source leaves the mark, so that an exported game finds it later.
+bool in_workshop(const std::string &saves) {
+	const std::string mark = workshop_mark(saves);
+	if (!from_source()) {
+		struct stat info;
+		return stat(mark.c_str(), &info) == 0;
+	}
+	const int file = open(mark.c_str(), O_CREAT | O_WRONLY | O_CLOEXEC, 0644);
+	if (file >= 0) {
+		close(file);
+	}
+	return true;
 }
 
 } // namespace
 
 void refuse_tool_start_on_real_saves() {
+	const std::string saves = save_folder();
+	const bool workshop = in_workshop(saves);
 	const std::string why = tool_start();
-	if (why.empty() || !is_real(save_folder())) {
+	if (!workshop || why.empty() || !(in_real_home(saves) || in_stand_in(saves))) {
 		return;
 	}
 #ifdef __APPLE__
