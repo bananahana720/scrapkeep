@@ -6,6 +6,7 @@ extends SceneTree
 # guards: src/combat/elite_affixes.gd laid
 # PLANT --plant-no-room -> [a standing ball: a way with no drop in reach wins over an earlier one]
 # PLANT --plant-first-way -> [a standing ball: with a drop in reach of every way, the most room wins]
+# PLANT --plant-cut-off -> [a standing ball: a mark with its middle over a drop loses to one on the ball's ground]
 # PLANT --plant-long-way -> [a ball that rolls at a drop: it is out before its pilot has seen the mark]
 # PLANT --plant-climb -> [a standing ball on a bank: a level way wins over a climb]
 # PLANT --plant-climb-last -> [a standing ball on a bank: a climb wins over a drop]
@@ -40,6 +41,7 @@ func _initialize() -> void:
 	PlantLines.lay({
 		"--plant-no-room": [SOURCE, "if room.is_valid() else INF", "if false else INF"],
 		"--plant-first-way": [SOURCE, "if metres > most:", "if most == -INF:"],
+		"--plant-cut-off": [SOURCE, "metres = minf(metres, 0.0)", "pass"],
 		"--plant-long-way": [SOURCE, "to_go = minf(to_go, ahead.length() * SEEN_S)", "pass"],
 		"--plant-climb": [SOURCE, "if climbs > CLIMB:", "if false:"],
 		"--plant-climb-last": [SOURCE, "metres = minf(metres, -climbs)", "continue"],
@@ -53,6 +55,11 @@ func _initialize() -> void:
 	out = _way_left({BACK: 1.0, FIRST_SIDE: 5.0, SECOND_SIDE: 3.0})
 	@warning_ignore("return_value_discarded")
 	_t.check("a standing ball: with a drop in reach of every way, the most room wins", out.is_equal_approx(FIRST_SIDE), str(out))
+
+	# The drop lies towards the machine, where a mark that leaves the way back has its middle.
+	out = _way_left({BACK: INF, FIRST_SIDE: 3.0}, Callable(), MACHINE, func(_from: Vector3, to: Vector3) -> bool: return to.x > BALL.x - 1.0)
+	@warning_ignore("return_value_discarded")
+	_t.check("a standing ball: a mark with its middle over a drop loses to one on the ball's ground", out.is_equal_approx(FIRST_SIDE), str(out))
 
 	var bank := func(place: Vector3) -> float: return place.x * BANK
 	out = _way_left({BACK: INF, FIRST_SIDE: 3.0}, bank)
@@ -95,8 +102,8 @@ func _anywhere(_from: Vector3, _to: Vector3) -> bool:
 
 
 # The way out that the ring leaves a standing ball, when `rooms` tells the ground behind some ways and the rest have less.
-func _way_left(rooms: Dictionary, ground := Callable(), machine := MACHINE) -> Vector3:
-	var mark := Affixes.laid({"lean": LEAN}, machine, BALL, DRAWN_M, _anywhere, Vector3.ZERO,
+func _way_left(rooms: Dictionary, ground := Callable(), machine := MACHINE, rolls: Callable = _anywhere) -> Vector3:
+	var mark := Affixes.laid({"lean": LEAN}, machine, BALL, DRAWN_M, rolls, Vector3.ZERO,
 		func(_mark: Dictionary, out: Vector3) -> float:
 			for way: Vector3 in rooms:
 				if out.is_equal_approx(way):
