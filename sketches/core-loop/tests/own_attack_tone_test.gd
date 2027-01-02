@@ -43,9 +43,9 @@ static func _warm(color: Color) -> bool:
 
 func _run() -> void:
 	var given := {"amber": Palette.AMBER, "rust": Palette.RUST, "hazard": Palette.HAZARD}
-	for pilot: Resource in ClassDef.all():
+	for pilot: ClassDef in ClassDef.all():
 		given[pilot.id] = pilot.color
-	_t.check("the colours given hold warm and cool ones", given.values().any(_warm) and not given.values().all(_warm), str(given.keys()))
+	var _ok1 := _t.check("the colours given hold warm and cool ones", given.values().any(_warm) and not given.values().all(_warm), str(given.keys()))
 
 	var effects := Effects.new()
 	root.add_child(effects)
@@ -86,16 +86,16 @@ func _run() -> void:
 		effects.clear()
 		effects.bit_hit(held, Vector3.ZERO, Vector3.FORWARD, Vector3.RIGHT)
 		var tones := _stored(effects) + [Bolts.tint({"color": Palette.SAND, "bits": ShotBits.BITS[held]})]
-		_t.check("a shot that carries %s" % held, tones.size() == 2 and not tones.any(_warm), str(tones))
+		var _ok2 := _t.check("a shot that carries %s" % held, tones.size() == 2 and not tones.any(_warm), str(tones))
 	_judge("own ring on the ground", given, Palette.ARC, func(color: Color) -> Array:
-		var ring: Node3D = Telegraph.own_ring(root, Flat.new(), Vector3.ZERO, 3.0, 2.0, color)
+		var ring: Telegraph = Telegraph.own_ring(root, Flat.new(), Vector3.ZERO, 3.0, 2.0, color)
 		var got: Color = ring.color
 		ring.free()
 		return [got])
 
 	for charge: Dictionary in [{}, {"snap_state": "waiting", "snap_window": Vector2(0.2, 0.4), "age": 0.1}, {"snap_state": "open"}, {"snap_state": "spent"}]:
 		var tone := Sticky.fuse_ring_color(charge)
-		_t.check("fuse ring, %s" % charge.get("snap_state", "no window"), not _warm(tone), "#" + tone.to_html())
+		var _ok3 := _t.check("fuse ring, %s" % charge.get("snap_state", "no window"), not _warm(tone), "#" + tone.to_html())
 
 	effects.free()
 	machine.free()
@@ -112,9 +112,10 @@ func _judge(label: String, given: Dictionary, own: Color, draw: Callable, marks 
 	var wrong := PackedStringArray()
 	for named: String in given:
 		for alpha: float in [1.0, FADED]:
-			var color := Color(given[named] as Color, alpha)
+			var given_tone: Color = given[named]
+			var color := Color(given_tone, alpha)
 			var want := Color(own, alpha) if _warm(color) and named != "hazard" else color
 			var got: Array = draw.call(color)
 			if got.size() != marks or not got.all(func(tone: Color) -> bool: return tone.is_equal_approx(want)):
 				var _full := wrong.append("%s %s, want #%s" % [named, got.map(func(tone: Color) -> String: return "#" + tone.to_html()), want.to_html()])
-	_t.check(label, wrong.is_empty(), "; ".join(wrong.slice(0, 3)))
+	var _ok4 := _t.check(label, wrong.is_empty(), "; ".join(wrong.slice(0, 3)))

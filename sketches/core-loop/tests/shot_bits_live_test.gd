@@ -824,7 +824,8 @@ func _tint_problems(tint_rule: Callable) -> Array:
 	var wrong: Array = []
 	for mask in range(1, ShotBits.ALL + 1):
 		var bolt := {"bits": mask, "color": Color.WHITE}
-		var want := Palette.mine(ShotBits.TABLE[ShotBits.names(mask)[0]]["color"] as Color, Palette.LEDGER_CREAM)
+		var listed: Color = ShotBits.TABLE[ShotBits.names(mask)[0]]["color"]
+		var want := Palette.mine(listed, Palette.LEDGER_CREAM)
 		var tint: Color = tint_rule.call(bolt)
 		var w := Bolts.width(bolt)
 		var want_w := Bolts.WIDTH * (Bolts.MULTI_BIT_WIDTH if ShotBits.count(mask) >= 2 else 1.0)
