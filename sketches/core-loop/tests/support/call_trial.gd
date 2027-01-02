@@ -4,6 +4,7 @@ extends SceneTree
 #   godot --headless --fixed-fps 60 --path . -s tests/support/call_trial.gd -- --table=park --tune=patterns.system=1 \
 #     --scene=yard|park|boss --hand=ram|dodge --speed=30 --seconds=60 [--film=<folder> --from=5 --to=25 --every=4]
 #     [--seed=<turns where the yard's machines stand>] [--boost=mid: a boost after each row]
+#     Pictures need a drawing start: xvfb-run and --rendering-driver opengl3 in the place of --headless.
 # Needs its own save folder, as every start of the engine does.
 
 const Game := preload("res://src/game.gd")
