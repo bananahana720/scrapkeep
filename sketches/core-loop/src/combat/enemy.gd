@@ -3705,10 +3705,10 @@ func _wall_ahead() -> bool:
 	var from := _asked_at
 	_asked_at = at
 	way.y = 0.0
-	# It was asked at `from` as well, and no step since then has looked for walls. A floor is no wall: the looks are level.
-	if _whole and lod_tier == LodTier.MID and from.distance_to(at) < UNASKED_M and _wall_between(Vector3(from.x, at.y, from.z), at):
-		global_position = Vector3(from.x, at.y, from.z)
-		_asked_at = global_position
+	# It was asked at `from` as well, and no step since then has looked for walls.
+	if _whole and lod_tier == LodTier.MID and from.distance_to(at) < UNASKED_M and _wall_between(from, at):
+		global_position = from
+		_asked_at = from
 		soa_dirty = true
 		return true
 	# Along a wall there is none ahead, but the next step may turn to the ball.
