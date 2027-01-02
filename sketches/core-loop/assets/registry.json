@@ -4327,7 +4327,7 @@
     "verts": 92000,
     "draws": 1
    },
-   "exception_why": "All of Camp's ground in one draw; the ball rolls on a height map of its own (assets/park/camp/solid.bin)."
+   "exception_why": "All of Camp's ground in one draw; the ball rolls on a height map of its own (assets/park/camp/solid.bin). It keeps more than the 30,000 triangles of other models and has no lower steps: the camera always stands on it, so one step for all of it would coarsen the ground at its feet."
   },
   {
    "id": "camp_lamp_post",
@@ -11389,6 +11389,42 @@
    }
   },
   {
+   "id": "machine_ballast_heavy.glb",
+   "path": "res://assets/models/machines/ballast_heavy.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in ballast_heavy.json"
+   }
+  },
+  {
+   "id": "machine_ballast_heavy_far.glb",
+   "path": "res://assets/models/machines/ballast_heavy_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_ballast_heavy_parts.glb",
+   "path": "res://assets/models/machines/ballast_heavy_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_boom_tender.glb",
    "path": "res://assets/models/machines/boom_tender.glb",
    "class": "enemy",
@@ -11595,6 +11631,42 @@
   {
    "id": "machine_foreman_parts.glb",
    "path": "res://assets/models/machines/foreman_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_gap_net.glb",
+   "path": "res://assets/models/machines/gap_net.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in gap_net.json"
+   }
+  },
+  {
+   "id": "machine_gap_net_far.glb",
+   "path": "res://assets/models/machines/gap_net_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_gap_net_parts.glb",
+   "path": "res://assets/models/machines/gap_net_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -57608,7 +57680,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 1 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_1.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 1 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_1.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -57619,7 +57691,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 2 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_2.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 2 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_2.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -57630,7 +57702,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 3 of a crew of four, with the shovel. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_3.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 3 of a crew of four, with the shovel. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_3.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -57641,7 +57713,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 4 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_4.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 4 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_4.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern, legs and one skin with a bone in each joint by the recipe."
    }
   },
   {
@@ -60562,6 +60634,17 @@
    }
   },
   {
+   "id": "dw_eye_drum_n",
+   "path": "res://assets/models/world_one/dw_eye_drum_n.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dam_winch.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_eye_drum_skin.py",
+    "note": "Relief of the whole drum at 2048x2048, baked from a detailed copy. The torn drum takes it too."
+   }
+  },
+  {
    "id": "dw_eye_drum_torn",
    "path": "res://assets/models/world_one/dw_eye_drum_torn.glb",
    "class": "park_large",
@@ -60582,6 +60665,17 @@
     "draws": 10
    },
    "exception_why": "Two states of the drum and two loose pieces in one file. At most one state and both pieces are drawn at once: 11,600 triangles in 7 draws."
+  },
+  {
+   "id": "dw_eye_drum_wear",
+   "path": "res://assets/models/world_one/dw_eye_drum_wear.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dam_winch.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_eye_drum_skin.py",
+    "note": "R how open a place lies, G how far its edge sticks out, 1024x1024, in the same unwrap."
+   }
   },
   {
    "id": "dw_gate_jamb",
@@ -60989,7 +61083,7 @@
    "path": "res://assets/models/world_one/enemy_splitter_piece.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/splitter.gd:piece_parts",
+   "loader": "src/combat/splitter_pod.gd:BODY",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_splitter_piece.py",
     "build_spec": "sketches/core-loop/design-v3/ENEMY-PRIORITY.md section 4a (PR #23) for the spec; bodies in PR #24"
@@ -68165,11 +68259,11 @@
     "note": "Open shed of 14 x 4.2 m with clothes on chains and boots on a bench. Whole as one mesh, and again in the parts it comes apart into."
    },
    "exception": {
-    "tris": 165000,
-    "verts": 145000,
+    "tris": 120000,
+    "verts": 106000,
     "draws": 300
    },
-   "exception_why": "Holds the shed twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 57,000 triangles, ten sets of clothes and five hooks."
+   "exception_why": "Holds the shed twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 38,000 triangles, ten sets of clothes and five hooks. That is more than the 30,000 of other models: 20,500 are the fifteen tied chains, and links with fewer corners or an open side look broken from the floor."
   },
   {
    "id": "pit_deck_prop",
@@ -73014,6 +73108,30 @@
    }
   },
   {
+   "id": "coat_relief.png",
+   "path": "res://assets/textures/wear/coat_relief.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/palette.gd",
+   "provenance": {
+    "recipe": "tools/wear_maps.py",
+    "source": "authored procedural",
+    "note": "Old paint: red and green its slope as a normal map, blue its roughness. Tiles at any size."
+   }
+  },
+  {
+   "id": "coat_tint.png",
+   "path": "res://assets/textures/wear/coat_tint.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/palette.gd",
+   "provenance": {
+    "recipe": "tools/wear_maps.py",
+    "source": "authored procedural",
+    "note": "What old paint is multiplied by: stains, rain, chips down to rust. Tiles at any size."
+   }
+  },
+  {
    "id": "wear_fields.png",
    "path": "res://assets/textures/wear/wear_fields.png",
    "class": "texture",
@@ -74961,6 +75079,8 @@
   "coal_bucket_c",
   "coal_bucket_m",
   "coal_bucket_n",
+  "coat_relief.png",
+  "coat_tint.png",
   "combat_floor_apron_detail.png",
   "companion_skin_till_bell",
   "compressor_cart_a_lod1_tripo",
@@ -76319,7 +76439,9 @@
   "dw_eye_drum_dw_dial_albedo",
   "dw_eye_drum_dw_dial_normal",
   "dw_eye_drum_dw_dial_roughness",
+  "dw_eye_drum_n",
   "dw_eye_drum_torn",
+  "dw_eye_drum_wear",
   "dw_gate_jamb",
   "dw_gate_leaf",
   "dw_ground_lamp",
@@ -77209,6 +77331,9 @@
   "machine_anchor_crew.glb",
   "machine_anchor_crew_far.glb",
   "machine_anchor_crew_parts.glb",
+  "machine_ballast_heavy.glb",
+  "machine_ballast_heavy_far.glb",
+  "machine_ballast_heavy_parts.glb",
   "machine_boom_tender.glb",
   "machine_boom_tender_far.glb",
   "machine_boom_tender_parts.glb",
@@ -77227,6 +77352,9 @@
   "machine_foreman.glb",
   "machine_foreman_far.glb",
   "machine_foreman_parts.glb",
+  "machine_gap_net.glb",
+  "machine_gap_net_far.glb",
+  "machine_gap_net_parts.glb",
   "machine_hooker.glb",
   "machine_hooker_far.glb",
   "machine_hooker_parts.glb",

@@ -3,7 +3,7 @@ extends RefCounted
 # The shots of each park that plays as a pinball table stand in table_shots.json, by map (rules: docs/DESIGN.md, "The park as a table").
 # A shot is the id of a row the park already has: its place comes from that row, so a row that moves takes its shot
 # along. A lane between rocks has no row; it is written
-# {id, at}, with at as [x, z] on the ground or [x, y, z] in the air. park_shots_test asks for five to eight, all in the park, of two kinds or more, and three close together.
+# {id, at}, with at as [x, z] on the ground or [x, y, z] in the air. park_shots_test asks for five to ten, all in the park, of two kinds or more, and three close together.
 const FILE := "res://src/world/table_shots.json"
 # The parks whose chain also counts the moves of the ball.
 const MOVES_FILE := "res://src/world/table_moves.json"

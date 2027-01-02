@@ -4,6 +4,7 @@ extends Node3D
 # ring, arms, gun and hook are hand-built, stay level, and take the place of everything the shell's level part draws,
 # while its nodes stay where the game looks for them.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Surface := preload("res://src/presentation/character_surface.gd")
 const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
@@ -63,6 +64,7 @@ const CARD_HUSH := {"cannon": 1.0 / 3.0}
 const ROUND_AT := 0.939
 const BALL := "res://assets/models/ball_%s.glb"
 const PILOT := "res://assets/models/pilot_%s_craft.glb"
+const FIGURE_ART := ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]
 const ART := "res://assets/textures/characters/%s_%s.webp"
 const ARM_RATE := 14.0
 const ARM_FOLDED := deg_to_rad(155.0)
@@ -98,6 +100,8 @@ var lookout: Object = null
 # What the pilot's hands hold on to.
 var grips := Node3D.new()
 
+static var _there: Dictionary[String, bool] = {}
+
 var _rolling: Node3D
 var _stem := ""
 var _wall := {}
@@ -118,12 +122,28 @@ var _level := Node3D.new()
 var _parts: Node3D
 
 
+static func reset_for_tests() -> void:
+	_there.clear()
+
+
 static func worn(look: String, pilot: String) -> bool:
-	return look == LOOK and KITS.has(pilot) and ResourceLoader.exists(BALL % KITS[pilot])
+	if look != LOOK or not KITS.has(pilot):
+		return false
+	# Asked for every picture, and to look for a file is slow.
+	if not _there.has(pilot):
+		_there[pilot] = ResourceLoader.exists(BALL % KITS[pilot])
+	return _there[pilot]
 
 
 static func model_of(pilot: String) -> String:
 	return PILOT % KITS[pilot]
+
+
+static func art_paths(pilot: String) -> Array[String]:
+	var out: Array[String] = []
+	for kind: String in FIGURE_ART:
+		out.append(ART % [KITS[pilot], kind])
+	return out
 
 
 # What a run with this pilot loads: figure and ball held ready while a park loads.
@@ -176,7 +196,7 @@ static func seat_pilot(pilot: String) -> Node3D:
 	var stem: String = KITS[pilot]
 	var model := (load(PILOT % stem) as PackedScene).instantiate() as Node3D
 	var art := {}
-	for kind in ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]:
+	for kind in FIGURE_ART:
 		art[kind] = load(ART % [stem, kind])
 	model.set_meta(Crests.HAND_BUILT_META, true)
 	var worn_by := Surface.dress(model, art, {"fur": lamps(), "gear": lamps(), "eye": lamps().merged(EYES.get(stem, {}))}, true)
@@ -248,7 +268,7 @@ static func _kept(view: Node, pod: Node) -> bool:
 static func _retire(root: Node) -> void:
 	if root is GeometryInstance3D and root.layers != 0:
 		root.set_meta("no_ink", true)
-		root.layers = 0
+		PictureLayers.put(root, 0)
 		root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

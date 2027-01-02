@@ -11,8 +11,28 @@ const SIDEWAYS := 0.4
 const RAMS := ["ram", "slam", "stomp"]
 const SEAT := Vector3(1.2, 0.5, 0.2)
 const MUZZLE := 1.4
-const STREAK_S := 0.16
-const SLUG_M := 0.3
+# How far off its middle the slug may still meet the machine it is aimed at, of what would just touch it.
+const GRAZE := 0.8
+# So high over the spot of ground that is aimed at it may pass: the ball is a metre high itself.
+const OVER_GROUND := 1.4
+const WALKED := 0.7
+# The camera looks along the shot: from the middle of the ball the ball and the machine before it would hide what flies.
+const MOUTH := Vector3(0.0, 0.0, -0.95)
+# The shell is big and not too fast for the eye: it takes a few pictures to get there, and strikes what it meets on its way.
+const SHELL_SPEED := 60.0
+const SHELL_R := 0.8
+const SHELL_M := 3.2
+# The eye sits low behind the ball. Drawn so much to the right and above the line it strikes along, the ball never hides it.
+const SHELL_OFF := Vector2(1.9, 1.5)
+# One that is further off than this when the shell gets there is gone: thrown away, or beaten and back elsewhere.
+const STRAY_M := 8.0
+# So far before its end it swings in to where it strikes.
+const SWING_IN_M := 8.0
+# A line of fire from the gun to the shell, which thins out once the shell is home.
+const LINE_R := 0.3
+const LINE_S := 0.2
+const FLASH_M := 0.55
+const FLASH_S := 0.09
 const RING_OPEN := 2.3
 const RING_SHUT := 1.3
 const CASE_LIFE := 0.7
@@ -37,8 +57,18 @@ var _door: Node3D
 var _round: Node3D
 var _case: MeshInstance3D
 var _case_speed := Vector3.ZERO
-var _streaks: Array[MeshInstance3D] = []
-var _streak_left := 0.0
+var _shell: Node3D
+var _line: MeshInstance3D
+var _line_left := 0.0
+var _flying := false
+var _origin := Vector3.ZERO
+var _way := Vector3.FORWARD
+var _gone := 0.0
+var _length := 0.0
+var _blow := 0.0
+# What it meets on its way, nearest first: [how far out, what happens there].
+var _meets: Array[Array] = []
+var _flash: MeshInstance3D
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 
@@ -106,16 +136,42 @@ func _build_gun() -> void:
 	_ring_mat = glow(Palette.ARC, 1.0)
 	_ring = piece(self, hoop(1.0, 0.94), _ring_mat)
 	_ring.top_level = true
-	var streak := CylinderMesh.new()
-	streak.top_radius = 1.0
-	streak.bottom_radius = 0.25
-	streak.height = 1.0
-	streak.radial_segments = 8
-	for color: Color in [Palette.ARC, Palette.LEDGER_CREAM]:
-		var line := piece(self, streak, glow(color, 0.9))
-		line.top_level = true
-		line.visible = false
-		_streaks.append(line)
+	_build_shell(brass, copper)
+	var burst := SphereMesh.new()
+	burst.radius = FLASH_M
+	burst.height = FLASH_M * 2.0
+	burst.radial_segments = 8
+	burst.rings = 4
+	_flash = piece(_barrel, burst, glow(Palette.LEDGER_CREAM, 0.95), MOUTH)
+	_flash.visible = false
+
+
+# What flies: a brass shell as long as the ball is wide, nose first, with four fins, a light in its tail and a line of fire from the gun.
+func _build_shell(brass: Material, copper: Material) -> void:
+	_shell = Node3D.new()
+	_shell.top_level = true
+	_shell.visible = false
+	add_child(_shell)
+	var body := SHELL_M * 0.55
+	_fix_tube(_shell, SHELL_R, body, brass, Vector3(0.0, 0.0, SHELL_M - body * 0.5))
+	_fix_tube(_shell, SHELL_R, SHELL_M - body, copper, Vector3(0.0, 0.0, (SHELL_M - body) * 0.5), 0.03)
+	_fix_tube(_shell, SHELL_R * 1.15, 0.16, copper, Vector3(0.0, 0.0, SHELL_M - 0.2))
+	_fix_tube(_shell, SHELL_R * 0.35, 0.06, glow(Palette.LEDGER_CREAM, 1.0), Vector3(0.0, 0.0, SHELL_M + 0.06))
+	_fix_tube(_shell, SHELL_R * 0.95, 0.06, Palette.solid(Palette.CHARCOAL), Vector3(0.0, 0.0, SHELL_M + 0.02))
+	# The eye is behind it, so the tail has to say what it is.
+	var fin := BoxMesh.new()
+	fin.size = Vector3(0.14, SHELL_R * 1.1, 1.3)
+	for i in 4:
+		var out := Vector3.UP.rotated(Vector3.BACK, PI / 4.0 + PI / 2.0 * i)
+		piece(_shell, fin, copper, out * SHELL_R * 1.4 + Vector3(0.0, 0.0, SHELL_M - 0.5)).rotation.z = PI / 4.0 + PI / 2.0 * i
+	var taper := CylinderMesh.new()
+	taper.top_radius = 1.0
+	taper.bottom_radius = 0.25
+	taper.height = 1.0
+	taper.radial_segments = 8
+	_line = piece(self, taper, glow(Palette.LEDGER_CREAM, 0.95))
+	_line.top_level = true
+	_line.visible = false
 
 
 func _exit_tree() -> void:
@@ -125,6 +181,14 @@ func _exit_tree() -> void:
 
 
 func forget() -> void:
+	_unload()
+	_meets.clear()
+	_stop()
+	_line_left = 0.0
+	_line.visible = false
+
+
+func _unload() -> void:
 	_left = 0.0
 	_force = 0.0
 	_fresh = false
@@ -179,7 +243,7 @@ func on_shots(shots: Array) -> void:
 
 
 # The thrown charge and the cards leave the hand by a way of their own.
-func _on_shot_fired(_weapon: String, _from: Vector3, _to: Vector3) -> void:
+func _on_shot_fired(_weapon: String, _at: Vector3, _to: Vector3) -> void:
 	_feel_trigger()
 	if loaded() and _fresh and live():
 		fire()
@@ -198,12 +262,12 @@ func fire() -> void:
 	var strong := hot()
 	var blow := (p("blow") + p("blow_per_speed") * _force) * (p("hot_blow") if strong else 1.0)
 	var through := int(p("through")) + (1 if strong else 0)
-	forget()
+	_unload()
+	_land()
 	var ball: Vector3 = ctx.player.ball_position()
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var reach := p("range_m")
-	var way := _sight(space, ball, reach) - ball
-	way = way.normalized() if way.length() > MUZZLE else ctx.aim_forward()
+	var way := shot_way(space, ball, reach)
 	var end := ball + way * reach
 	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, end, WORLD))
 	if not wall.is_empty():
@@ -212,44 +276,127 @@ func fire() -> void:
 	if boulder != null and _off_line(boulder.global_position, ball, end) <= float(boulder.call("radius")) + p("slug_radius"):
 		end = ball + way * way.dot(boulder.global_position - ball)
 		wall = {}
-		boulder.call("fling", flat(way).normalized() * p("punt_speed") + Vector3.UP * p("punt_lift"))
-		sound("slam_boom", 0.0, 1.2)
+		_meets.append([ball.distance_to(end), _punt])
 	for enemy: Node3D in _on_line(ball, end):
 		if through <= 0:
 			break
 		through -= 1
-		_strike(enemy, way, blow)
+		var out := maxf(0.0, way.dot(enemy.global_position - ball))
+		_meets.append([out, _strike.bind(enemy.get_instance_id())])
 		if through <= 0:
-			end = ball + way * way.dot(enemy.global_position - ball)
+			end = ball + way * out
 			wall = {}
+	_meets = _meets.filter(func(meet: Array) -> bool: return float(meet[0]) <= ball.distance_to(end) + 0.01)
 	if not wall.is_empty():
-		var face: Vector3 = wall["normal"]
-		effects().call("ring", end, 1.6, Palette.ARC)
-		var down := rules.item("wrong_way_down")
-		if down != null and absf(face.y) <= SIDEWAYS:
-			down.call("turn_down", end, flat(face).normalized())
-	_draw_slug(ball + way * MUZZLE, end)
+		_meets.append([ball.distance_to(end), _meet_wall.bind(end, wall["normal"])])
+	_meets.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	_let_fly(ball, way, ball.distance_to(end), blow)
 	sound("slam_boom", 3.0 if strong else 0.0, 1.7 if strong else 2.0)
 	_throw_case()
 
 
-# What the crosshair lies on, as the guns see it: nothing between the eye and the ball counts.
-func _sight(space: PhysicsDirectSpaceState3D, ball: Vector3, reach: float) -> Vector3:
+func _let_fly(from: Vector3, way: Vector3, length: float, blow: float) -> void:
+	_flying = true
+	_origin = from
+	_way = way
+	_gone = minf(MUZZLE, length)
+	_length = length
+	_blow = blow
+	# It strikes along the line from the ball, and is drawn beside it.
+	_shell.global_transform = Transform3D(Basis.looking_at(way, Vector3.RIGHT if absf(way.y) > 0.95 else Vector3.UP), shell_at())
+	_shell.reset_physics_interpolation()
+	_shell.visible = true
+
+
+# The nose of the shell, as it is drawn.
+func shell_at() -> Vector3:
+	var right := _way.cross(Vector3.UP).normalized()
+	var above := right.cross(_way)
+	return _origin + _way * _gone + (right * SHELL_OFF.x + above * SHELL_OFF.y) * clampf((_length - _gone) / SWING_IN_M, 0.2, 1.0)
+
+
+func in_flight() -> bool:
+	return _flying
+
+
+func _fly(delta: float) -> void:
+	_flash.visible = _since_shot < FLASH_S
+	_line_left = LINE_S if _flying else maxf(0.0, _line_left - delta)
+	_lay_line()
+	if not _flying:
+		return
+	_gone = minf(_length, _gone + SHELL_SPEED * delta)
+	_land(_gone)
+	_shell.global_position = shell_at()
+	if _gone >= _length:
+		_land()
+		_stop()
+
+
+func _lay_line() -> void:
+	var from := _barrel.to_global(MOUTH)
+	var way := shell_at() - _way * SHELL_M - from
+	_line.visible = _line_left > 0.0 and way.dot(_way) > 0.3
+	if _line.visible:
+		var thick := LINE_R * _line_left / LINE_S
+		_line.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way.normalized())) * Basis.from_scale(Vector3(thick, way.length(), thick)), from + way * 0.5)
+		_line.reset_physics_interpolation()
+
+
+# What lies nearer than `out` is struck now.
+func _land(out := INF) -> void:
+	while not _meets.is_empty() and float(_meets[0][0]) <= out:
+		var meet: Callable = _meets.pop_front()[1]
+		meet.call()
+
+
+func _stop() -> void:
+	_flying = false
+	_shell.visible = false
+
+
+func _punt() -> void:
+	var boulder := rules.boulder()
+	if boulder != null:
+		boulder.call("fling", flat(_way).normalized() * p("punt_speed") + Vector3.UP * p("punt_lift"))
+		sound("slam_boom", 0.0, 1.2)
+
+
+func _meet_wall(at: Vector3, face: Vector3) -> void:
+	effects().call("ring", at, 1.6, Palette.ARC)
+	var down := rules.item("wrong_way_down")
+	if down != null and absf(face.y) <= SIDEWAYS:
+		down.call("turn_down", at, flat(face).normalized())
+
+
+# What the crosshair lies on, as the guns see it: nothing between the eye and the ball counts. The eye looks down from
+# above, so a line from the ball to the near machine it lies on would climb over every one behind. At a machine, or at
+# the ground between two, the slug keeps along the ground as far as it can and still meets it.
+func shot_way(space: PhysicsDirectSpaceState3D, ball: Vector3, reach: float) -> Vector3:
 	var eye: Vector3 = ctx.aim_origin()
-	var way: Vector3 = ctx.aim_forward()
-	eye += way * maxf(0.0, (ball - eye).dot(way))
-	var seen := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + way * reach, WORLD_AND_ENEMIES))
-	return seen["position"] if not seen.is_empty() else eye + way * reach
-
-
-func _draw_slug(from: Vector3, to: Vector3) -> void:
-	_streak_left = STREAK_S
-	var way := to - from
-	for i in _streaks.size():
-		var thick := SLUG_M * (1.0 - 0.55 * i)
-		var turn := Basis(Quaternion(Vector3.UP, way.normalized()))
-		_streaks[i].global_transform = Transform3D(turn * Basis.from_scale(Vector3(thick, way.length(), thick)), from + way * 0.5)
-		_streaks[i].reset_physics_interpolation()
+	var look: Vector3 = ctx.aim_forward()
+	eye += look * maxf(0.0, (ball - eye).dot(look))
+	var seen := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + look * reach, WORLD_AND_ENEMIES))
+	var to: Vector3 = (seen["position"] if not seen.is_empty() else eye + look * reach) - ball
+	var way := to.normalized() if to.length() > MUZZLE else look
+	var foe: Node3D = seen.get("collider")
+	var wide := OVER_GROUND
+	var middle := to
+	if foe != null and foe.is_in_group("enemy"):
+		middle = foe.global_position - ball
+		wide = GRAZE * (p("slug_radius") + float(foe.get("radius")))
+	elif foe == null:
+		return way
+	else:
+		var face: Vector3 = seen["normal"]
+		if face.y < WALKED:
+			return way
+	var level := flat(way).slide(ctx.player.state.contact_normal if ctx.player.state.grounded else Vector3.UP).normalized()
+	var apart := level.angle_to(middle)
+	var spare := asin(minf(1.0, wide / maxf(0.1, middle.length())))
+	var low := level if apart <= spare else middle.normalized().slerp(level, spare / apart)
+	var clear := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, ball + low * middle.length(), WORLD)).is_empty()
+	return low if level != Vector3.ZERO and clear else way
 
 
 # A ring round the ball that closes while the round waits, as the ring of No Floor closes on a jump: act before it shuts.
@@ -263,12 +410,15 @@ func _show_ring() -> void:
 	_ring.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (lens.global_position - ball).normalized())).scaled_local(Vector3(size, 1.0, size)), ball)
 
 
-func _strike(enemy: Node3D, way: Vector3, blow: float) -> void:
+func _strike(id: int) -> void:
+	var enemy := instance_from_id(id) as Node3D
+	if enemy == null or dead(enemy) or enemy.global_position.distance_to(_origin + _way * _gone) > STRAY_M:
+		return
 	effects().call("ring", enemy.global_position, 1.2, Palette.ARC)
 	if throwable(enemy, 99.0):
 		enemy.call("break_attack")
-		shove(enemy, flat(way).normalized() + Vector3.UP * 0.18, p("push"))
-	hit(enemy, blow)
+		shove(enemy, flat(_way).normalized() + Vector3.UP * 0.18, p("push"))
+	hit(enemy, _blow)
 
 
 # The machines the slug meets, nearest first.
@@ -290,7 +440,7 @@ func _physics_process(delta: float) -> void:
 	if _left > 0.0:
 		_left -= delta
 		if _left <= 0.0:
-			forget()
+			_unload()
 			sound("scrap_tick", 0.0, 0.45)
 	_move_gun(delta)
 
@@ -314,11 +464,7 @@ func _move_gun(delta: float) -> void:
 	_round.position = Vector3(0.0, 0.0, lerpf(0.6, -0.05, home * home))
 	_door.rotation.y = DOOR_OPEN * (1.0 - shut * shut)
 	_show_ring()
-	_streak_left = maxf(0.0, _streak_left - delta)
-	for i in _streaks.size():
-		_streaks[i].visible = _streak_left > 0.0
-		var thick := maxf(0.01, SLUG_M * (1.0 - 0.55 * i) * _streak_left / STREAK_S)
-		_streaks[i].scale = Vector3(thick, _streaks[i].scale.y, thick)
+	_fly(delta)
 	_ring_mat.albedo_color = Palette.LEDGER_CREAM if hot() else Palette.ARC
 	var out := _flown < 0.0
 	_flown += delta

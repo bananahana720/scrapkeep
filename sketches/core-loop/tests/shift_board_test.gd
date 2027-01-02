@@ -8,7 +8,6 @@ extends SceneTree
 
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const Achievements := preload("res://src/core/achievements.gd")
-const AchievementsPage := preload("res://src/ui/achievements_page.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
@@ -174,8 +173,6 @@ func _first_runs() -> void:
 		var read := ShiftBoard.reading(reload)
 		_t.eq("profile at %d runs shows the next unlock" % n, read["next"], expect_next[n])
 		_t.check("profile at %d runs names it and what it opens" % n, read["next_name"] != "" and read["next_pays"] != "", str(read))
-		var lines := AchievementsPage.board_lines(reload)
-		_t.check("the trophy wall at %d runs names the next rung" % n, lines.size() == 3 and lines[1].contains(String(read["next_name"])), str(lines))
 		var marks: int = ShiftBoard.stamped_ids(reload).size() + ShiftBoard.punches(reload)
 		if n > 0:
 			_t.check("run %d moved at least one mark" % n, marks > marks_before, "%d -> %d" % [marks_before, marks])
@@ -184,12 +181,14 @@ func _first_runs() -> void:
 	_t.check("Rivet and Tarn are signed on", done.has_pilot(RIVET) and done.has_pilot("tarn"), str(done._doc["pilots"]))
 	_t.eq("Sable's mark opened its item", ShiftBoard.opened_items(done), ["strike_pocket"])
 	_t.check("Rivet's mark shows once Rivet flies", ShiftBoard.shown("mark_rivet", done), "")
-	_t.check("Kest's mark stays off a board that cannot fly Kest", not ShiftBoard.shown("mark_kest", done), "")
+	_t.check("Kest's mark stays off a board without Kest", not ShiftBoard.shown("mark_kest", done), "")
 	_t.check("the sitting shows the mark of every pilot with a body",
-		ShiftBoard.shown("mark_cannon", done, true) and not ShiftBoard.shown("mark_kest", done, true), "")
-	done.earn("brindle_mark_kest", 1700000000.0)
+		ShiftBoard.shown("mark_cannon", done, true) and ShiftBoard.shown("mark_kest", done, true) and not ShiftBoard.shown("mark_tally", done, true), "")
 	done.unlock_pilot("demolitions_caster")
-	_t.check("a mark already stamped stays up", ShiftBoard.shown("mark_kest", done), "")
+	var _shows: bool = _t.check("Kest's mark shows once Kest is freed", ShiftBoard.shown("mark_kest", done), "")
+	done.earn("brindle_mark_tally", 1700000000.0)
+	done.unlock_pilot("tally")
+	_t.check("a mark already stamped stays up", ShiftBoard.shown("mark_tally", done), "")
 	listener.free()
 	bus.free()
 

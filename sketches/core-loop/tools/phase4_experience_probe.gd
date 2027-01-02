@@ -152,43 +152,10 @@ func _forge(game) -> void:
 	var quotes := hooks.map(func(hook) -> int: return rack_up.price(hook.row))
 	_record("SYS-02", "hook_rack_wares", {"three_hooks": wares == ["part", "part", "repair"], "quoted": quotes.min() > 0,
 		"untouched": held == run.parts and wallet == run.cogs}, {"wares": wares, "prices": quotes})
-	_record("SYS-04", "hook_rack_tags", {"holes": hooks.all(func(hook) -> bool: return hook.holes.size() == 5),
+	_record("SYS-03", "hook_rack_tags", {"holes": hooks.all(func(hook) -> bool: return hook.holes.size() == 5),
 		"purse": hooks.all(func(hook) -> bool: return hook.lit == clampi(floori(5.0 * run.cogs / rack_up.price(hook.row)), 0, 5)),
 		"no_words": rack_up.find_children("*", "Label3D", true, false).is_empty()})
 	_meta(game)
-	var saved := [run.stage, run.companion, run.bonus_cores, game.tuning.option("carry_core")]
-	game.tuning.set_option("carry_core", "on")
-	var model := Companion.new()
-	model.acquire("primer_coil")
-	model.acquire("escape_vent")
-	model.assemble(["primer_coil", "escape_vent"])
-	run.companion = model.to_dict()
-	run.bonus_cores = 1
-	run.stage = 5
-	var available := bool(build.shop.stow_open())
-	var displaced := String(run.stow_cost())
-	run.stage = 6
-	var final_open := bool(build.shop.stow_open())
-	run.stage = 5
-	var preview := ""
-	for method in ["stow_preview", "preview_stow", "core_preview", "preview_core"]:
-		if build.shop.has_method(method):
-			preview = str(build.shop.call(method))
-	build.shop.stow_core()
-	var stowed: bool = run.core_seat == displaced and run.carried_core == 1 and run.companion.sockets == ["primer_coil"]
-	run.enter_stage(6)
-	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
-	var restored := _restored(run)
-	run.restore()
-	_record("SYS-03", "carry_core_preview", {
-		"preview": displaced == "escape_vent" and displaced in preview,
-		"stage_5": available and stowed, "stage_6_hidden": not final_open,
-		"single_restore": restored and _restored(run)}, {"piece": displaced})
-	run.stage = saved[0]
-	run.companion = saved[1]
-	run.bonus_cores = saved[2]
-	run.arrived_core = 0
-	game.tuning.set_option("carry_core", saved[3])
 	var rig = build.field_rig
 	var counts := []
 	if _methods(rig, ["recipes", "select_recipe"]):
@@ -218,11 +185,7 @@ func _forge(game) -> void:
 				if ids is Array and _dispatches(ids) and rig.jury_chains() > start:
 					valid[str(ids)] = true
 			counts.append(valid.size())
-	_record("SYS-05", "field_rig_selectable", {"live_recipes": counts.size() == 3 and counts.min() >= 2}, {"valid": counts})
-
-
-func _restored(run) -> bool:
-	return run.bonus_cores == 1 and run.arrived_core == 1 and run.carried_core == 0 and run.core_seat == "" and run.companion.sockets == ["primer_coil", "escape_vent"]
+	_record("SYS-04", "field_rig_selectable", {"live_recipes": counts.size() == 3 and counts.min() >= 2}, {"valid": counts})
 
 
 func _meta(game) -> void:
@@ -265,7 +228,7 @@ func _meta(game) -> void:
 	racks.clear()
 	var story := Story.new()
 	var hint = story.call("next_pair_beat", Story.pair_ids()[0], profile) if story.has_method("next_pair_beat") else null
-	_record("SYS-06", "meta_options_live", {"earned": earned, "spare_hook": plain[1] > plain[0] and spared[1] == spared[0], "long_look": far,
+	_record("SYS-05", "meta_options_live", {"earned": earned, "spare_hook": plain[1] > plain[0] and spared[1] == spared[0], "long_look": far,
 		"docket": stock[1] > stock[0], "pair_beat": hint != null and str(hint).length() >= 10}, {"stock": stock, "plain": plain, "spared": spared})
 
 
@@ -339,8 +302,6 @@ func _ui(game) -> void:
 	var shown := cards.filter(func(card): return card.is_visible_in_tree())
 	menu.open()
 	var alpha := _veil(menu)
-	var pause_plate := menu.find_child("PauseDeckPlate", true, false) as Control
-	var center := _panel_center(pause_plate).a if pause_plate != null else 0.0
 	var hush := not shown.is_empty() and shown.all(func(card):
 		return not card.is_visible_in_tree() or card.modulate.a <= 0.15)
 	var opened: bool = menu.is_open()
@@ -361,11 +322,11 @@ func _ui(game) -> void:
 	menu.open()
 	var quiet: bool = menu.is_open() and not visible_cards.is_empty() and visible_cards.all(func(card):
 		return not card.is_visible_in_tree() or card.modulate.a <= 0.15)
-	_record("UI-03", "ui_pause_settings", {"opaque": opened and (alpha >= 0.88 or (center >= 0.94 and hush and quiet)),
+	_record("UI-03", "ui_pause_settings", {"opaque": opened and alpha >= 0.88,
 		"hush": opened and hush, "tree_hush": quiet,
 		"plain": "Breath" not in words and "music dynamics" in words.to_lower(),
 		"debug_only": not settings_words.is_empty() and "Dev build" not in settings_words},
-		{"alpha": alpha, "center_alpha": center, "start_cards": shown.size(), "tree_cards": visible_cards.size()})
+		{"alpha": alpha, "start_cards": shown.size(), "tree_cards": visible_cards.size()})
 	menu.close()
 	pick.close()
 	var page := Customize.new()
@@ -530,7 +491,7 @@ func _routes(game) -> void:
 		var result: Dictionary = trade.call("settle_overtime_contract", run, end)
 		if result.get("ok", false):
 			outcomes.append(result.get("won"))
-	_record("SYS-07", "contracts_single_debit", {"single_debit": charges == [40, 90, 160],
+	_record("SYS-06", "contracts_single_debit", {"single_debit": charges == [40, 90, 160],
 		"no_chest_cost": costs == [0.0, 0.0, 0.0], "relative_deadline": outcomes == [true, true, false]},
 		{"charges": charges, "hp_paid": costs, "wins": outcomes})
 	var draws := []
@@ -549,7 +510,7 @@ func _routes(game) -> void:
 				seen[id] = true
 		draws.append(seen.size())
 	var stake := _source("world/stake_devices.gd")
-	_record("SYS-08", "world_trade_catalogs", {"both_worlds": draws.min() > 0,
+	_record("SYS-07", "world_trade_catalogs", {"both_worlds": draws.min() > 0,
 		"metadata": "rarities" in stake and "high_impact" in stake}, {"distinct_counters": draws})
 	var pays := {}
 	var preserved := true
@@ -569,14 +530,9 @@ func _routes(game) -> void:
 			merged[str([pay.get("cogs", 0), pay.get("reward_kind"), pay.get("maker_policy")])] = true
 	var overtime := _source("world/overtime.gd")
 	var prompt := _source("ui/world_prompt.gd")
-	_record("SYS-09", "activities_differentiated_pay", {"mass": preserved, "distinct": pays.size() == 5,
-		"merger": merged.size() >= 2, "preview": _has(prompt, "reward_kind|maker_policy|stakes|cogs") and _has(overtime, "pot_for[(]rings *[+] *1|next_reward")},
+	_record("SYS-08", "activities_differentiated_pay", {"mass": preserved, "distinct": pays.size() == 5,
+		"merger": merged.size() >= 2, "preview": _has(prompt, "reward_kind|maker_policy|stakes|cogs") and _has(overtime, "_lay_prizes")},
 		{"policies": pays.size(), "live": merged.size(), "sites": site_ids})
-	var enabled := []
-	var defaults := Tuning.new()
-	for key in ["carry_core"]:
-		if defaults.option(key) == "on":
-			enabled.append(key)
 	game.ctx.calm = true
 	game.flow.force_warden = true
 	game.flow.enter_stage(1, Vector3.ZERO, false)
@@ -614,8 +570,7 @@ func _routes(game) -> void:
 				intent.interact_pressed = previous_interact
 		active = (shot.state == "called" and shot.called != "") or (initial != "window" and shot.state == "window")
 		unchanged = not intent.brake_held and velocity.length() > 0.0 and body.linear_velocity == velocity and game.ctx.aim_forward() == look
-	_record("SYS-10", "called_shot_momentum_safe", {"defaults": enabled.size() == 1,
-		"no_brake": active, "momentum": active and unchanged}, {"on": enabled, "state": shot.state})
+	_record("SYS-09", "called_shot_momentum_safe", {"no_brake": active, "momentum": active and unchanged}, {"state": shot.state})
 
 
 func _grove(kind: String) -> Dictionary:

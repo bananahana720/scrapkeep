@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 128;
 #include "res://assets/shaders/horde_effects.gdshaderinc"
 uniform float charge = 0.0;
 uniform vec4 ancient_light : source_color;

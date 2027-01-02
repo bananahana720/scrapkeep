@@ -1,5 +1,6 @@
 extends Node
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const CraneField := preload("res://src/boss/crane_field.gd")
 const CraneScorch := preload("res://src/boss/crane_scorch.gd")
@@ -180,7 +181,7 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 			if not faded:
 				_hidden[mesh] = true
 				mesh.set_meta("drawn_layers", mesh.layers)
-			mesh.layers = 0
+			PictureLayers.put(mesh, 0)
 		elif faded:
 			BossModel.give_back([mesh])
 			_hidden.erase(mesh)

@@ -16,7 +16,9 @@
 		{"id": "field_low", "at": [-90, -190]},
 		"trestle_cache",
 		{"id": "west_grade", "at": [-160, -120]},
-		{"id": "east_grade", "at": [-10, -130]}
+		{"id": "east_grade", "at": [-10, -130]},
+		{"id": "gorge_dip", "at": [22, 141]},
+		{"id": "forecourt_brow", "at": [195, 380]}
 	],
 	"park_pit": [
 		{"id": "fall_foot", "at": [0, 112]},
@@ -33,7 +35,8 @@
 		{"id": "west_shoulder_foot", "at": [-101, -20]},
 		{"id": "east_shoulder_foot", "at": [108, -4]},
 		{"id": "lower_tube", "at": [-32, 19]},
-		"sealed_crosscut"
+		"sealed_crosscut",
+		{"id": "gallery_brow", "at": [-88, -178]}
 	],
 	"park_islands": [
 		{"id": "loom_frames", "at": [0, 0]},
@@ -42,7 +45,9 @@
 		"quay_return",
 		{"id": "loom_east_race", "at": [112, -39]},
 		{"id": "roost_carve", "at": [266, -2]},
-		"roost_return"
+		"roost_return",
+		{"id": "quay_mid", "at": [-248, 56]},
+		{"id": "roost_mid", "at": [232, 32]}
 	],
 	"park_crown": [
 		{"id": "yard_run", "at": [0, -140]},
@@ -51,7 +56,10 @@
 		{"id": "raft_line", "at": [-240, -135]},
 		{"id": "drum_run", "at": [0, 110]},
 		"drum_raft_ramp",
-		{"id": "storm_chute", "at": [118, -60]}
+		{"id": "storm_chute", "at": [118, -60]},
+		{"id": "raft_mid", "at": [-200, -160]},
+		{"id": "drum_brow", "at": [30, 216]},
+		{"id": "yard_turn", "at": [-32, -176]}
 	],
 	"park_kilns": [
 		"dragon_road",

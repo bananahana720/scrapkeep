@@ -10,11 +10,16 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const T := preload("res://tests/support/t.gd")
 
+const ROW_GAP := 6.0
+# A wide level place.
+const LEVEL := Vector2(5.0, -385.0)
+
 var _t := T.new("ramrod_test")
 var _game: Game
 var _source := Intent.Scripted.new()
 var _base := Vector3.ZERO
 var _it: Node3D
+var _thrown := 0.0
 
 
 func _initialize() -> void:
@@ -44,6 +49,7 @@ func _run() -> void:
 	await _slug()
 	await _pull()
 	await _with_the_others()
+	await _carried()
 	_game.queue_free()
 	await process_frame
 	quit(_t.verdict())
@@ -80,11 +86,16 @@ func _slug() -> void:
 	var before: Vector3 = _game.player.state.velocity
 	_it.fire()
 	_t.eq("slug: the ball feels nothing of it", _game.player.state.velocity, before)
-	var hit := _hurt(row)
-	_t.eq("slug: fired at once it goes through three", hit.size(), int(_it.p("through")) + 1)
-	var strong: float = hit.values().max() if not hit.is_empty() else 0.0
-	await _ticks(3)
-	_t.check("slug: it throws a light machine along", row[0].velocity.dot(way) > 10.0, "%.1f m/s" % row[0].velocity.dot(way))
+	# The camera looks past the ball along the shot, so a shell out of the ball's middle hides behind the ball.
+	var mouth: Vector3 = _it.shell_at()
+	var eye: Vector3 = _game.ctx.aim_origin()
+	var beside := mouth.distance_to(Geometry3D.get_closest_point_to_segment_uncapped(mouth, eye, _game.player.ball_position()))
+	_t.check("slug: the shell leaves beside the ball, in sight", beside > 1.0, "%.2f m" % beside)
+	_t.eq("slug: nothing is struck before the shell is there", _hurt(row).size(), 0)
+	var hit := await _flight(row)
+	_t.eq("slug: fired at once it goes through three, one after the other", hit.keys(), [0, 1, 2])
+	var strong: float = hit.values().min() if not hit.is_empty() else 0.0
+	_t.check("slug: it throws a light machine along", _thrown > 10.0, "%.1f m/s" % _thrown)
 	_t.check("slug: one round, one shot", not _it.loaded(), "")
 	await _seconds(1.0)
 	_stand(row)
@@ -92,23 +103,113 @@ func _slug() -> void:
 	await _seconds(_it.p("hot_seconds") + 0.1)
 	_stand(row)
 	_it.fire()
-	hit = _hurt(row)
+	hit = await _flight(row)
 	_t.eq("slug: later it goes through two", hit.size(), int(_it.p("through")))
-	var late: float = hit.values().max() if not hit.is_empty() else 0.0
+	var late: float = hit.values().min() if not hit.is_empty() else 0.0
 	_t.check("slug: and hits less hard", late < strong * 0.75, "%.0f after %.0f" % [late, strong])
 	_stand(row)
 	_it.load_round(40.0)
 	await _seconds(_it.p("hot_seconds") + 0.1)
 	_stand(row)
 	_it.fire()
-	hit = _hurt(row)
-	_t.check("slug: a faster ram hits harder", not hit.is_empty() and hit.values().max() > late * 1.2, "")
+	hit = await _flight(row)
+	_t.check("slug: a faster ram hits harder", not hit.is_empty() and hit.values().min() > late * 1.2, "")
 	_it.load_round(20.0)
 	await _seconds(_it.p("seconds") + 0.1)
 	_t.check("slug: it drops out again after its time", not _it.loaded(), "")
 	for enemy: Node3D in row:
 		enemy.queue_free()
 	await _ticks(2)
+
+
+# After a ram the first machine is right before the ball and the eye looks down on it. Those behind stand on the same ground.
+func _carried() -> void:
+	_game.run.add_part("ramrod", "test")
+	_game.build.recompute()
+	_it = _game.build.rules.item("ramrod")
+	_game.player.reset_to(_game.ctx.terrain.drop_point(LEVEL.x, LEVEL.y, 1.1))
+	_game.camera.yaw = -PI / 2.0
+	await _seconds(0.5)
+	var row: Array[Node3D] = []
+	for out: float in [1.8, 8.0, 14.0, 20.0]:
+		row.append(_game.ctx.spawner.spawn_enemy("chaser", _game.ctx.terrain.drop_point(LEVEL.x + out, LEVEL.y, 0.5)))
+	_whole(row)
+	await _look_at(row, 0, row[0].global_position)
+	_line_up(row)
+	await physics_frame
+	_it.load_round(20.0)
+	_it.fire()
+	_t.eq("carried: aimed at the near one it goes through those behind it too", (await _flight(row)).keys(), [0, 1, 2])
+	_whole(row)
+	var up: Vector3 = _game.player.ball_position() + Vector3(9.0, 4.0, 0.0)
+	await _look_at(row, 3, up)
+	_it.load_round(20.0)
+	_it.fire()
+	_t.check("carried: one up in the air is still met", 3 in await _flight(row), "")
+	for enemy: Node3D in row:
+		enemy.queue_free()
+	await _ticks(2)
+
+
+# A hand's width beside the near one turns the line by degrees. This is about its height, so those behind stand straight
+# behind it, seen from above. Their own height stays.
+func _line_up(row: Array[Node3D]) -> void:
+	var ball: Vector3 = _game.player.ball_position()
+	var way: Vector3 = (_it.shot_way(_game.get_world_3d().direct_space_state, ball, 50.0) as Vector3).slide(Vector3.UP).normalized()
+	for i in range(1, row.size()):
+		var out := (row[i].global_position - ball).slide(Vector3.UP).length()
+		row[i].global_position = Vector3(ball.x + way.x * out, row[i].global_position.y, ball.z + way.z * out)
+
+
+func _whole(row: Array[Node3D]) -> void:
+	for enemy: Node3D in row:
+		enemy.hp = 9999.0
+		enemy.call("set_collision_layer_value", 3, true)
+
+
+# The eye goes round the ball as it turns and follows a little late: turn it by halves, until it lies on the machine.
+# All of them keep their places round the ball, which may roll, and none touches it.
+func _look_at(row: Array[Node3D], i: int, at: Vector3) -> void:
+	row[i].global_position = at
+	var places := row.map(func(foe: Node3D) -> Vector3: return foe.global_position - _game.player.ball_position())
+	for foe: Node3D in row:
+		foe.call("set_collision_layer_value", 3, false)
+	for k in 90:
+		await physics_frame
+		await process_frame
+		for j in row.size():
+			row[j].global_position = _game.player.ball_position() + places[j]
+		var want: Vector3 = (row[i].global_position - _game.ctx.aim_origin()).normalized()
+		var has: Vector3 = _game.ctx.aim_forward()
+		if want.angle_to(has) < 0.01 and k > 8:
+			break
+		_game.camera.yaw += 0.5 * wrapf(atan2(-want.x, -want.z) - atan2(-has.x, -has.z), -PI, PI)
+		_game.camera.pitch += 0.5 * (asin(want.y) - asin(has.y))
+	for foe: Node3D in row:
+		foe.call("set_collision_layer_value", 3, true)
+	await physics_frame
+
+
+# Who is struck on the way, in order, and how hard (one that is thrown into another is hurt more, so the least counts). Each is taken out of the way at once: it is thrown along and would
+# strike the next one itself.
+func _flight(row: Array[Node3D]) -> Dictionary:
+	var hit := {}
+	_thrown = 0.0
+	while _it.in_flight():
+		await physics_frame
+		for i: int in _hurt(row):
+			if not hit.has(i):
+				hit[i] = 9999.0 - row[i].hp
+				_thrown = maxf(_thrown, row[i].knocked_speed())
+				row[i].set("collision_layer", 0)
+				row[i].global_position += Vector3.UP * 55.0
+	return hit
+
+
+func _fire() -> void:
+	_it.fire()
+	while _it.in_flight():
+		await physics_frame
 
 
 # The finger: held down since before the ram it does not waste the round.
@@ -135,7 +236,7 @@ func _with_the_others() -> void:
 	pot.take(_line_point(6.0), 500)
 	pot.global_position = _line_point(6.0)
 	_it.load_round(30.0)
-	_it.fire()
+	await _fire()
 	_t.check("both: it punts the boulder", pot.speed.dot(way) > 20.0, "%.1f m/s" % pot.speed.dot(way))
 	_t.eq("both: and breaks no hoop", pot.hoops, int(pot.p("hoops")))
 	pot.forget()
@@ -149,7 +250,7 @@ func _with_the_others() -> void:
 	block.global_transform = Transform3D(Basis.looking_at(Vector3(way.x, 0, way.z).normalized()), _game.player.ball_position() + way * 14.0)
 	await _ticks(3)
 	_it.load_round(30.0)
-	_it.fire()
+	await _fire()
 	_t.eq("both: the wall it hits is down", wall.swings(), 1)
 	block.free()
 	for id: String in ["the_pot", "wrong_way_down", "ramrod"]:
@@ -188,9 +289,10 @@ func _row(way: Vector3, count: int) -> Array[Node3D]:
 func _stand(row: Array[Node3D]) -> void:
 	for enemy: Node3D in row:
 		enemy.hp = 9999.0
+		enemy.call("set_collision_layer_value", 3, true)
 		enemy.global_position = _base + Vector3.DOWN * 500.0
 	for i in row.size():
-		row[i].global_position = _line_point(3.0 + 2.5 * i)
+		row[i].global_position = _line_point(3.0 + ROW_GAP * i)
 
 
 func _line_point(out: float) -> Vector3:

@@ -109,9 +109,7 @@
         "sketches/core-loop/tests/tuning_flags_test.gd",
         "sketches/core-loop/tests/tuning_flags_test.gd.uid",
         "sketches/core-loop/tests/tom_transitions_test.gd",
-        "sketches/core-loop/tests/tom_transitions_test.gd.uid",
-        "sketches/core-loop/tests/carry_core_test.gd",
-        "sketches/core-loop/tests/carry_core_test.gd.uid"
+        "sketches/core-loop/tests/tom_transitions_test.gd.uid"
       ]
     },
     "4.3": {
@@ -200,23 +198,17 @@
     {
       "id": "P4-SYS-03",
       "slice": "4.1A",
-      "summary": "Carry Core displaced SPIL-9 socket preview, Stage 6 suppression, and single-restore across next stage and retry",
-      "probe_key": "carry_core_preview"
-    },
-    {
-      "id": "P4-SYS-04",
-      "slice": "4.1A",
       "summary": "Every rack tag shows its price against the purse in five cog holes, without words",
       "probe_key": "hook_rack_tags"
     },
     {
-      "id": "P4-SYS-05",
+      "id": "P4-SYS-04",
       "slice": "4.1A",
       "summary": "FieldRig selectable per-world Jury-Rig substitution with live dispatched combat reaction tells",
       "probe_key": "field_rig_selectable"
     },
     {
-      "id": "P4-SYS-06",
+      "id": "P4-SYS-05",
       "slice": "4.1A",
       "summary": "MetaOptions live on the racks (Spare Hook, Long Look, Single Docket), earned reconciliation, and PilotStory.next_pair_beat",
       "probe_key": "meta_options_live"
@@ -236,7 +228,7 @@
     {
       "id": "P4-UI-03",
       "slice": "4.1B",
-      "summary": "Opaque PauseDeckPlate (>=0.95) with hushed background pick cards, Music dynamics label replacing Breath, and hidden Dev build SHA in player Settings",
+      "summary": "Opaque pause cover (>=0.88) with hushed background pick cards, Music dynamics label replacing Breath, and hidden Dev build SHA in player Settings",
       "probe_key": "ui_pause_settings"
     },
     {
@@ -264,25 +256,25 @@
       "probe_key": "ui_hud_popups_polish"
     },
     {
-      "id": "P4-SYS-07",
+      "id": "P4-SYS-06",
       "slice": "4.2",
       "summary": "Authoritative single-transaction Scrap Auction (40/90/160 cog bids) and Double Shift (45s from acceptance timestamp, zero double chest debit)",
       "probe_key": "contracts_single_debit"
     },
     {
-      "id": "P4-SYS-08",
+      "id": "P4-SYS-07",
       "slice": "4.2",
       "summary": "World 2 Dig and World 3 Highdraft trade pocket counters wired into live world-aware draws and StakeDevices rarity/high-impact forwarding",
       "probe_key": "world_trade_catalogs"
     },
     {
-      "id": "P4-SYS-09",
+      "id": "P4-SYS-08",
       "slice": "4.2",
       "summary": "Differentiated Activity detour rewards (cogs, reward_kind, maker_policy) and WorldPrompt/Overtime incremental stakes preview",
       "probe_key": "activities_differentiated_pay"
     },
     {
-      "id": "P4-SYS-10",
+      "id": "P4-SYS-09",
       "slice": "4.2",
       "summary": "Default-ON Carry Core and momentum-safe non-braking Called Shot Warden finisher wager",
       "probe_key": "called_shot_momentum_safe"

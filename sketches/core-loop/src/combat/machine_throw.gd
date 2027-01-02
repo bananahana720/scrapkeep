@@ -341,11 +341,13 @@ func _along(delta: float, sight: Vector3) -> Vector3:
 
 
 ## The press that threw a machine fires nothing for a moment. Held for longer, it counts as a press of the gun from then on.
+## A second press is meant for the gun and ends the quiet at once.
 ## A throw by any other move leaves the gun alone, or a charge under way would go off or be lost.
 func quiet_the_gun() -> void:
 	if _thrown_at == -INF:
 		return
-	if _clock - _thrown_at < QUIET_S:
+	var again := player.intent.fire_pressed and _clock > _thrown_at
+	if _clock - _thrown_at < QUIET_S and not again:
 		player.hold_fire()
 		return
 	_thrown_at = -INF
@@ -773,6 +775,11 @@ func lobs(hulk: Dictionary, delta: float) -> bool:
 		_lands(at, lob["mps"], hulk["heft"], not hulk["once"], hulk["hit"], hulk.get("sends"), int(hulk.get("of", 0)), to - from)
 		hulk["left"] = 0.0
 	return true
+
+
+## True while it flies because the player threw it, and not because something knocked it loose.
+func is_thrown(carrier: Node3D) -> bool:
+	return _flying.has(carrier.get_instance_id())
 
 
 func is_aloft(carrier: Node3D) -> bool:

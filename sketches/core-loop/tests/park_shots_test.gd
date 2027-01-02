@@ -24,6 +24,12 @@ const STAGE := 1
 # What a ball rolls at when it presses on, for the way between two shots. Estimate, kept low.
 const CRUISE_MPS := 18.0
 const TURN_M := 20.0
+# Two shots this near, in a straight line, give the ball a next one from most places. All but one shot of a park has them:
+# a wide park with seven had two or three that did not.
+const NEAR_M := 150.0
+# In these too few shots have two others that near yet. One that gets them leaves the list. In park_flume two lie alone
+# on purpose: they give the long road to the Warden something to play with (park-road-play.test.mjs).
+const STILL_WIDE: Array[String] = ["park_flume", "park_kilns", "park_track"]
 
 var t := T.new("park_shots_test")
 var g: Game
@@ -121,10 +127,11 @@ func _rows(map_id: String) -> void:
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
 	var shots := TableRows.shots_of(park)
 	_ok = t.eq("%s: every shot it names stands in the park" % map_id, shots.size(), TableRows.of(map_id).size())
-	_ok = t.check("%s: five to eight shots" % map_id, shots.size() >= 5 and shots.size() <= 8, str(shots.size()))
+	_ok = t.check("%s: five to ten shots" % map_id, shots.size() >= 5 and shots.size() <= 10, str(shots.size()))
 	var kinds := {}
 	var nearest := INF
 	var most_together := 0
+	var close := 0
 	for a: Dictionary in shots:
 		kinds[a.kind] = true
 		var here: Vector2 = a.at
@@ -135,6 +142,9 @@ func _rows(map_id: String) -> void:
 				nearest = minf(nearest, here.distance_to(there))
 				near += int(here.distance_to(there) <= CRUISE_MPS * TableRules.LINK_S)
 		most_together = maxi(most_together, near + 1)
+		close += int(shots.filter(func(b: Dictionary) -> bool: return a.id != b.id and here.distance_to(b.at) <= NEAR_M).size() >= 2)
+	_ok = t.check("%s: all shots but one have two others within %.0f m%s" % [map_id, NEAR_M, ", or it is listed as too wide" if map_id in STILL_WIDE else ""],
+		(close >= shots.size() - 1) != (map_id in STILL_WIDE), "%d of %d" % [close, shots.size()])
 	var warden := Vector2(park.landmark.beacon[0], park.landmark.beacon[1])
 	for shot: Dictionary in shots:
 		var spot: Vector2 = shot.at
@@ -270,6 +280,8 @@ func _choice(table: ParkTable) -> void:
 	var field: Object = build.get(&"scrap")
 	var wanted := chosen.piece
 	var given: ParkGiven = g.ctx.given
+	var fetched: Array[String] = []
+	var _p := bus.table_piece_paid.connect(func() -> void: fetched.append(table.rules.phase))
 	for peak in TableRules.PIECES:
 		var before := _panels_lying(field)
 		for _i in TableRules.PEAK_WRECKS:
@@ -298,6 +310,7 @@ func _choice(table: ParkTable) -> void:
 			var over := far.at + Vector3.UP * 3.0
 			table.thrown(over + Vector3.LEFT * 10.0, over + Vector3.RIGHT * 10.0)
 		_ok = t.eq("it is fetched once", table.rules.prize, "")
+		_ok = t.eq("and told, while the peak still runs", fetched.size() if fetched.all(func(at: String) -> bool: return at == TableRules.PEAK) else -1, peak + 1)
 		var after := _panels_lying(field)
 		_ok = t.check("peak %d drops the piece it showed, and a ball that rolls on has it" % (peak + 1), wanted in gained or (after.size() > before.size() and after.back() == wanted), "%s, then %s, for %s" % [before, after, wanted])
 		_paid = table.rules.end()

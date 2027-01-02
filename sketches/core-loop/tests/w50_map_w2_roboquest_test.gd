@@ -80,7 +80,7 @@ func _run() -> void:
 
 	_check_destructibles("park_pit", pit, 26, 4, false)
 	# The Sinkhole's smash points: its kit rows filled out as the world builds them, the walking lamp aside.
-	_check_destructibles("park_sinkhole", sink, 34, 0, true)
+	_check_destructibles("park_sinkhole", sink, 40, 0, true)
 	_check_short_cut(sink)
 
 	_check_handovers(pit, sink, pit_map, sink_map)

@@ -153,13 +153,23 @@ func _drones_fly_off(mounting: String, warden: Warden) -> void:
 	var flock: Skeleton3D = skeletons.filter(func(s: Skeleton3D) -> bool: return s.find_bone("Drone0") >= 0)[0]
 	var bone := flock.find_bone("Drone0")
 	var sat := flock.get_bone_pose_position(bone)
+	var away := sat * Vector3(1.6, 1.0, 1.6)
+	var player: PlayerBall = game.player
+	var stood := player.ball_position()
+	var seat := (flock.global_transform * flock.get_bone_global_pose(bone)).origin
+	warden.wear_solid(skeletons.filter(func(s: Skeleton3D) -> bool: return s != flock)[0])
 	var off := []
-	for at: Vector3 in [sat, sat * Vector3(1.6, 1.0, 1.6), sat]:
-		flock.set_bone_pose_position(bone, at)
-		warden.wear_solid(skeletons.filter(func(s: Skeleton3D) -> bool: return s != flock)[0])
+	# Where the drone is, and whether the ball lies in its seat.
+	for row: Array in [[sat, false], [away, false], [sat, false], [away, true], [sat, true], [sat, false]]:
+		flock.set_bone_pose_position(bone, row[0])
+		player.reset_to(seat + (seat - warden.global_position).slide(Vector3.UP).normalized() * 0.7 if row[1] else stood)
+		# Long enough for a Warden far from the ball too.
+		warden._physics_process(0.1)
 		off.append(Array(warden.get_shape_owners()).filter(func(id: int) -> bool: return warden.is_shape_owner_disabled(id)).size())
+	player.reset_to(stood)
 	# The plain drum is always off under a picture.
-	var _ok := t.check("warden %s: a drone is solid only on the hull" % mounting, off == [1, 2, 1], str(off))
+	var _ok := t.check("warden %s: a drone is solid only on the hull" % mounting, off.slice(0, 3) == [1, 2, 1], str(off))
+	_ok = t.check("warden %s: a drone that sits down waits for the ball" % mounting, off.slice(3) == [2, 2, 1], str(off))
 
 
 # A ball that is still inside him when its time is up is put down clear of all of him.

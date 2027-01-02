@@ -1,5 +1,7 @@
 extends Node
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
@@ -144,6 +146,7 @@ var _reel_hits := 0
 var _reel_last := -INF
 var _preview: Node3D
 var _reprise_preview: Node3D
+var _hit_at := -INF
 var _last_commit_at := -INF
 var _was_reeling := false
 var _reel_plant := ""
@@ -266,7 +269,7 @@ func prepare_arena_frame() -> void:
 		var source := _surfaces.pop_back() as GeometryInstance3D
 		if source is MeshInstance3D and source.mesh != null:
 			var sample := MeshInstance3D.new()
-			sample.layers = 0
+			PictureLayers.put(sample, 0)
 			sample.mesh = source.mesh
 			sample.material_override = source.material_override
 			sample.material_overlay = source.material_overlay
@@ -275,7 +278,7 @@ func prepare_arena_frame() -> void:
 			_samples.add_child(sample)
 		elif source is MultiMeshInstance3D and source.multimesh != null:
 			var batch := MultiMeshInstance3D.new()
-			batch.layers = 0
+			PictureLayers.put(batch, 0)
 			batch.multimesh = source.multimesh
 			batch.material_override = source.material_override
 			_samples.add_child(batch)
@@ -365,6 +368,7 @@ func exit_arena() -> void:
 	_preview = null
 	_reprise_preview = null
 	_last_commit_at = -INF
+	_hit_at = -INF
 	_last_open = -INF
 	_rebuffed_at = -INF
 	_was_reeling = false
@@ -710,19 +714,24 @@ func _brake_cranes() -> void:
 	if is_instance_valid(ship):
 		ship.quench_cranes()
 	for i in 2:
-		var c: Dictionary = _cranes[i]
-		var h = c.get("hazard")
-		if not is_instance_valid(h) or h.is_done():
-			continue
-		h.state = Hazard.DONE
-		h.visible = false
-		hazards.erase(h)
-		h.queue_free()
-		c.erase("hazard")
-		c["hold_at"] = ship.magnets[i].global_position
-		c["stopped"] = true
-		c["rewind"] = -Requisition.BrindleBreach.BREAK_HOLD
-		ship.set_magnet(i, c.hold_at, 0.0)
+		_stop_crane(i, Requisition.BrindleBreach.BREAK_HOLD)
+
+
+# An arm drops its mark, stands for `hold` seconds and goes back.
+func _stop_crane(i: int, hold: float) -> void:
+	var c: Dictionary = _cranes[i]
+	var h = c.get("hazard")
+	if not is_instance_valid(h) or h.is_done():
+		return
+	h.state = Hazard.DONE
+	h.visible = false
+	hazards.erase(h)
+	h.queue_free()
+	c.erase("hazard")
+	c["hold_at"] = ship.magnets[i].global_position
+	c["stopped"] = true
+	c["rewind"] = -hold
+	ship.set_magnet(i, c.hold_at, 0.0)
 
 
 func _step_cranes(delta: float, ball: Vector3) -> void:
@@ -808,7 +817,7 @@ func _aim_crane(h, i: int) -> void:
 	var bearing: float = atan2(to_ball.z, to_ball.x) if to_ball.length() > 0.5 else arena.angle_of(pivot)
 	var sweep := 1.0 if i == 0 else -1.0
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Works.sweep_band(to_ball.length()), bearing - sweep * Rules.CRANE_SPAN * 0.5,
-		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
+		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, _crane_warn(), Rules.CRANE_SWEEP)
 	h.hatched = true
 	h.tall = true  # The boom swings overhead and is not stopped by the lie of the ground.
 
@@ -910,8 +919,48 @@ func _machine_hit(part: String, done: bool) -> void:
 		_publish_posture(before)
 
 
+# One mistake costs one blow. Then he spares the ball for a while, whatever of his still burns, swings or flies.
 func _marked_hit(source: String) -> bool:
-	return ctx.run.big_hit(source, ChallengeDials.damage("brindle", 1.0, phase))
+	if spares() or not ctx.run.big_hit(source, ChallengeDials.damage("brindle", 1.0, phase)):
+		return false
+	_hit_at = clock
+	# A hit that took the last health has ended the fight already, and he is gone.
+	if is_instance_valid(ship):
+		_hold_back()
+	return true
+
+
+func spares() -> bool:
+	return clock < _hit_at + DamageRule.BOSS_SPARES_S
+
+
+# What still warns and would land too soon is taken back: the other arm, a ring, a bank. Nothing new is marked that would.
+func _hold_back() -> void:
+	var until := _hit_at + DamageRule.BOSS_SPARES_S
+	for item: Variant in hazards.duplicate():
+		if not is_instance_valid(item) or not item is Hazard:
+			continue
+		var mark: Hazard = item
+		if mark.state != Hazard.WARN or clock + mark.seconds_until_live() >= until:
+			continue
+		var arm := _cranes.find_custom(func(c: Dictionary) -> bool: return c.get("hazard") == mark)
+		if arm >= 0:
+			_stop_crane(arm, 0.0)
+		elif mark is BankFlood or mark.attack_id.begins_with("slag_ring_"):
+			mark.finish()
+			mark.visible = false
+			mark.queue_free()
+	var warning := _crane_warn() if phase == 1 else _slag_warn(0, false)
+	_next_attack = maxf(_next_attack, until - warning)
+	if not _reprise.is_empty() and not _reprise["cued"]:
+		var later := maxf(0.0, until - _slag_warn(int(_reprise["turn"]), true) - float(_reprise["at"]))
+		_reprise["at"] += later
+		_reprise["cue_at"] += later
+		_next_attack += later
+
+
+func _crane_warn() -> float:
+	return ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN)
 
 
 # The ball's speed as far as it is the player's doing. What his own blow sends rolling knocks no load loose
@@ -1258,7 +1307,7 @@ func _step_furnace(delta: float) -> void:
 func _step_crates(delta: float) -> void:
 	for at in works.toss.step(delta):
 		_crate_down(at)
-	if _in_transition() or not works.toss.due(clock) or _burns_at(clock + Toss.WARN):
+	if _in_transition() or not works.toss.due(clock) or _burns_at(clock + Toss.WARN) or clock + Toss.WARN < _hit_at + DamageRule.BOSS_SPARES_S:
 		return
 	works.toss.forget()
 	var spot := _crate_spot(Toss.WARN)
@@ -2331,7 +2380,7 @@ func _open_cobalt_gates() -> void:
 	_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
 	if ctx.player.has_signal("put_elsewhere"):
 		ctx.player.put_elsewhere.connect(_cobalt_gates.ball_put_down)
-	SignalWire.listen(ctx.events, "blink_used", Callable(_cobalt_gates, "ball_blinked"))
+	SignalWire.listen(ctx.events, "blink_used", Callable(_cobalt_gates, "ball_dashed"))
 	_cobalt_gates.unbarred.connect(func(_index: int, at: Vector3) -> void: ctx.events.world_fact.emit("gate_unbarred", at))
 	_cobalt_gates.open(brindle_cobalt_offers, ctx.player.shown_position(), _reward_heading(), ctx.run.parts)
 

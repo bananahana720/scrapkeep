@@ -8,6 +8,10 @@ wear_fields.png  Each channel is ranked: its values are spread evenly from 0 to 
                  R clouds (stains, damp, sun), G grit (sand, pores), B strokes drawn out along U (scratches,
                  wood grain, rain), A flakes (the order in which a coat of paint lets go).
 wear_slopes.png  The slope of the relief, 0.5 is level and 1.0 is SLOPE_FULL. RG of the grit, BA of the strokes.
+
+Two more hold old paint ready made, for a StandardMaterial3D, which cannot work it out (Palette.machine_grain):
+coat_tint.png    What the paint is multiplied by: stains and rain, then chips down to dark rust with a torn rim.
+coat_relief.png  RG its slope as a normal map, B its roughness.
 """
 
 import sys
@@ -20,6 +24,9 @@ from scipy.spatial import cKDTree
 
 N = 512
 SLOPE_FULL = 1.0
+# The share of the paint that is off, and how light the tint is on average.
+CHIPPED = 0.055
+COAT_MEAN = 0.84
 rng = np.random.default_rng(1907)
 
 
@@ -92,8 +99,35 @@ def bake():
     return fields, relief
 
 
+def share(field, part, soft):
+    """1 on the share `part` of a ranked field."""
+    t = np.clip((field - (1.0 - part - soft)) / (2.0 * soft), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def coat(fields):
+    # Turned, so that rain runs down a wall: Godot lays V of a texture upright on every side.
+    clouds, grit, strokes, flakes = fields.transpose(2, 1, 0)
+    gone = share(flakes, CHIPPED, 0.012)
+    rim = share(flakes, CHIPPED * 2.0, 0.03) * (1.0 - gone)
+    rain = share(strokes, 0.22, 0.12)
+    tint = (1.0 + 0.22 * (clouds - 0.5) + 0.07 * (grit - 0.5) - 0.10 * rain)[..., None] * np.ones(3)
+    tint *= 1.0 - rim[..., None] * (1.0 - np.array([0.70, 0.56, 0.47]))
+    rust = np.array([0.30, 0.155, 0.095]) * (0.7 + 0.6 * grit)[..., None]
+    tint += (rust - tint) * gone[..., None]
+    # As light on average as the grime of Palette.surface_grain.
+    tint = np.clip(tint * COAT_MEAN / tint.mean(), 0.0, 1.0)
+    skin = -2.6 * gaussian_filter(gone, 0.9, mode="wrap") + 0.16 * gaussian_filter(grit, 1.0, mode="wrap")
+    slope = np.stack([(np.roll(skin, 1, a) - np.roll(skin, -1, a)) * 0.5 for a in (1, 0)], -1)
+    slope /= np.sqrt(1.0 + (slope ** 2).sum(-1, keepdims=True))
+    rough = 0.80 + 0.16 * (clouds - 0.5) + 0.10 * (grit - 0.5) - 0.16 * rain
+    rough += (1.0 - rough) * np.maximum(gone, 0.5 * rim)
+    light = np.where(tint <= 0.0031308, tint * 12.92, 1.055 * tint ** (1 / 2.4) - 0.055)
+    return light, np.concatenate([np.clip(0.5 + 0.5 * slope, 0.0, 1.0), np.clip(rough, 0.0, 1.0)[..., None]], -1)
+
+
 def save(path, data):
-    Image.fromarray(np.round(data * 255).astype(np.uint8), "RGBA").save(path, optimize=True)
+    Image.fromarray(np.round(data * 255).astype(np.uint8), "RGBA" if data.shape[-1] == 4 else "RGB").save(path, optimize=True)
 
 
 if __name__ == "__main__":
@@ -102,6 +136,9 @@ if __name__ == "__main__":
     fields, relief = bake()
     save(out / "wear_fields.png", fields)
     save(out / "wear_slopes.png", relief)
+    tint, skin = coat(fields)
+    save(out / "coat_tint.png", tint)
+    save(out / "coat_relief.png", skin)
     if len(sys.argv) > 2:
         see = Path(sys.argv[2])
         see.mkdir(parents=True, exist_ok=True)

@@ -9,6 +9,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Game := preload("res://src/game.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -210,12 +211,14 @@ func _rolling_sight() -> void:
 			manual.look(Vector2(2.0, 0.0))
 			manual.look(Vector2(-2.0, 0.0))
 			if i == hz:
-				manual.reduced_motion = true
 				auto.set_feel_mode("overdrive")
 				auto.kick(Vector3.RIGHT, KICK)
 				auto.punch_fov(8.0, 0.3)
 			auto._process(dt)
+			# The switch for calm motion is one for the whole game: it is on for the second view's step only.
+			MotionPrefs.reduced_motion = i >= hz
 			manual._process(dt)
+			MotionPrefs.reduced_motion = false
 			var from := auto.cam.global_position if leak else auto.aim_origin()
 			camera_gap = maxf(camera_gap, auto.cam.global_position.distance_to(manual.cam.global_position))
 			ray_gap = maxf(ray_gap, from.distance_to(manual.aim_origin()))

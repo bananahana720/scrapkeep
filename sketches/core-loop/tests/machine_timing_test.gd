@@ -10,10 +10,12 @@ extends SceneTree
 #   in one   what carries something real, which the fight drops from where it is drawn, moves in one piece as before
 #   set off  out of the crouch before a wind-up no part jumps, and no wheel leaves the ground that neither pose lifts
 #   ground   on the way no part goes deeper than in the poses it moves between
+#   cloth    wings and a tail hang on the wind, so the tool of what flies is its iron
 #   spent    when its blow is spent nothing of it is buried, and the lamp stand stands on two of its three feet or more
 # Planted fault, which must turn it red: --plant-at-once moves all parts together.
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HZ := 120
@@ -27,6 +29,9 @@ const STEP_M := 0.08
 const BURIED_M := 0.07
 # These go deeper today. They may not go deeper still.
 const BURIED_TODAY: Dictionary[String, float] = {"lobber": 0.10, "ramp_flipper": 0.21, "burrower": 0.13, "prop_crew": 0.29}
+
+# How high over the ground the fight holds one that hangs on the wind at the end of its blow.
+const FLIES_M: Dictionary[String, float] = {"kite_drone": KiteDrone.LANDS_UP_M}
 
 
 class Crew extends CharacterBody3D:
@@ -51,6 +56,18 @@ class Crew extends CharacterBody3D:
 
 	func at_work() -> bool:
 		return false
+
+	func state_name() -> String:
+		return ""
+
+	func windup_run() -> float:
+		return progress if phase == "windup" else -1.0
+
+	func on_its_feet() -> bool:
+		return is_on_floor()
+
+	func pose_ticks() -> int:
+		return 1
 
 
 var _t := T.new("machine_timing_test")
@@ -81,6 +98,12 @@ func _stand(kind: String) -> MachineBody:
 	var machine: MachineBody = MachineBody.stand(kind, body.reaction_pivot, 0.0)
 	machine.seat(body)
 	return machine
+
+
+# The wind moves its wings and its tail at all times, so they are not what it strikes with.
+func _is_cloth(kind: String, part: String) -> bool:
+	var sails: Dictionary = MachineBody.SAILS.get(kind, {})
+	return sails.values().any(func(cloth: String) -> bool: return part.begins_with(cloth))
 
 
 func _lowest(machine: MachineBody) -> float:
@@ -167,7 +190,7 @@ func _strike(kind: String) -> void:
 			up = bones.get_bone_parent(up)
 		if up >= 0 and fastest_at[i] <= fastest_at[up]:
 			wrong.append(row.names[i])
-		if row.late[i] > row.late[tool]:
+		if row.late[i] > row.late[tool] and not _is_cloth(kind, row.names[i]):
 			tool = i
 	if kind in MachineBody.IN_ONE:
 		var _whole := _t.check("%s: it moves in one piece" % kind, fastest_at.values().min() == fastest_at.values().max(), str(fastest_at))
@@ -194,7 +217,7 @@ func _strike(kind: String) -> void:
 
 
 func _check_spent(machine: MachineBody) -> void:
-	var low := _lowest(machine)
+	var low: float = _lowest(machine) + FLIES_M.get(machine.kind, 0.0)
 	var limit: float = BURIED_TODAY.get(machine.kind, BURIED_M)
 	var _buried := _t.check("%s: spent, no part of it is buried" % machine.kind, machine.clip == "spent" and low >= -limit, "%.3f m in %s" % [low, machine.clip])
 	if machine.kind != "lamp_swarm":

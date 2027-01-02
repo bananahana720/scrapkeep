@@ -136,6 +136,8 @@ const REST_LEAVE_MPS := 5.0
 const REST_AFTER_S := 0.8
 const BAR_BEHIND_A := 0.5
 const BAR_RELEASE := 12.0
+const HUSH_FADE_S := 0.1
+const SCENE_FADE_S := 0.35
 const BAR_FADE_S := 0.15
 const LAUNCH_KEY := "hud:launch"
 const PART_KEY := "hud:part"
@@ -204,7 +206,9 @@ var _goal_up := false
 # There is a first goal to show, due or not.
 var _goal_wanted := false
 var _status: Control
-var _scene_tween: Tween
+var _back_tween: Tween
+var _scene := false
+var _way_on := false
 var _toasts: VBoxContainer
 var _toast_row: HBoxContainer
 var _toast_plate: PanelContainer
@@ -664,7 +668,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, boss_spot, why_callout, damage_numbers, pickup_lines])
 	_strike_ring = StrikeRing.new()
 	add_child(_strike_ring)
-	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
+	_quiet_pieces.assign([_toasts, why_callout, damage_numbers, part_name])
 
 	_build_sandbox_pill()
 	_build_ach_toast()
@@ -777,22 +781,32 @@ func setup(game_ref, menu_profile = null) -> void:
 	layout(_screen_size())
 
 
-# A scene that wants the whole picture. Every readout steps back together and returns
-# together. The caller's bubble is not the display's and may still speak.
+# A scene that wants the whole picture. The caller's bubble is not the display's and may still speak.
 func _clear_for_scene(on: bool) -> void:
-	if _scene_tween != null:
-		_scene_tween.kill()
-	_scene_tween = create_tween().set_parallel(true)
+	_scene = on
 	# A way out that stands open keeps its lamp: the scene asks nothing, but who wants to go sees where.
 	@warning_ignore("unsafe_method_access")
-	var way_on: bool = on and game.flow.has_method("won_way_out") and game.flow.won_way_out().is_finite()
+	_way_on = on and game.flow.has_method("won_way_out") and game.flow.won_way_out().is_finite()
 	for part in get_children():
-		if way_on and part == edge_markers:
+		if part is CanvasLayer:
+			(part as CanvasLayer).visible = not on
+	_step_back(SCENE_FADE_S)
+
+
+# The cards, a ride and a scene each clear a part of the display. It goes and comes back as one, and what two of them
+# hide stays away until both have let go.
+func _step_back(seconds: float) -> void:
+	if _back_tween != null:
+		_back_tween.kill()
+	_back_tween = create_tween().set_parallel(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	var hushed: Array[CanvasItem] = [_instruments, edge_markers, boss_spot, danger_mark, hurt_mark, way_picture, miss_sign, pickup_lines, _corner_chip]
+	var ridden: Array[CanvasItem] = [_heading, key_glyphs, _corner_chip]
+	for part: Node in get_children() + [_heading, key_glyphs]:
+		if not part is CanvasItem:
 			continue
-		if part is CanvasItem:
-			_scene_tween.tween_property(part, "modulate:a", 0.0 if on else 1.0, 0.0 if UiTokens.reduced_motion else 0.35)
-		elif part is CanvasLayer:
-			part.visible = not on
+		var own := part.get_parent() == self
+		var gone: bool = (_scene and own and not (_way_on and part == edge_markers)) or (_quiet and part in hushed) or (_rode and part in ridden)
+		_back_tween.tween_property(part, "modulate:a", 0.0 if gone else 1.0, 0.0 if UiTokens.reduced_motion else seconds)
 
 
 func _build_ach_toast() -> void:
@@ -1469,10 +1483,6 @@ func _arena_phases() -> FightPhases:
 	return phases if phases is FightPhases else null
 
 
-func arena_phases() -> FightPhases:
-	return _arena_phases()
-
-
 func _exit_tree() -> void:
 	if profile != null and profile.has_method("flush_pending"):
 		profile.flush_pending()
@@ -1627,14 +1637,6 @@ func _show_toast(entry: Dictionary) -> void:
 			plate_style.border_color = UiTokens.STEEL_EDGE
 	_toast_row.visible = true
 	_toast_row.modulate.a = 0.0
-
-
-func toast_icon_tints() -> Dictionary:
-	return {"modulate": _toast_icon.modulate, "self_modulate": _toast_icon.self_modulate}
-
-
-func toast_plate_style() -> StyleBoxFlat:
-	return _toast_plate.get_theme_stylebox("panel") as StyleBoxFlat if _toast_plate != null else null
 
 
 static func companion_state_of(doc: Dictionary) -> String:
@@ -2645,6 +2647,7 @@ var _hud_last_state := ""
 var _hud_last_arena := false
 var _hud_last_cogs := -1
 var _hud_last_armor_share := -1.0
+var _hud_read_accum := 0.0
 var _hud_mid_accum := 0.0
 var _hud_slow_accum := 0.0
 var _hud_phys_tick := 0
@@ -2715,12 +2718,19 @@ func _process(delta: float) -> void:
 	if size != _laid_out:
 		_hud_poll_tick = 0
 		layout(size)
+	var flow_state: String = flow.state_name() if playing else ""
+	var flow_arena: bool = flow.in_arena
+	var state_changed := flow_state != _hud_last_state or flow_arena != _hud_last_arena
+	# With few about all that moves moves in every picture. The words and the tools are read as often as in a crowd.
+	_hud_read_accum += step_dt / maxf(Engine.time_scale, 0.01)
+	var hud_read := not playing or horde_on or delta <= 0.0 or _hud_poll_tick == 0 or state_changed or _hud_read_accum >= HUD_FAST_WAIT_S
+	if hud_read:
+		_hud_read_accum = 0.0
 	_step_toast(step_dt)
 	damage_numbers.step(step_dt)
 	if reticle != null:
 		reticle.horde_active = horde_on
 	var mid_delta := _hud_mid_accum
-	var flow_arena: bool = flow.in_arena
 	var hud_mid := not horde_on or _hud_poll_tick == 0 or mid_delta >= (0.088 if flow_arena else 0.104)
 	if hud_mid:
 		_hud_mid_accum = 0.0
@@ -2729,7 +2739,8 @@ func _process(delta: float) -> void:
 			_step_lore(mid_delta)
 			_step_ach(mid_delta)
 		_step_curse()
-		_sync_glyphs()
+		if hud_read:
+			_sync_glyphs()
 
 	if hud_mid or not playing:
 		_sync_called_shot_cue(playing)
@@ -2803,10 +2814,8 @@ func _process(delta: float) -> void:
 		return
 	if _sandbox_pill != null and _sandbox_pill.visible:
 		_sandbox_pill.visible = false
-	var flow_state: String = flow.state_name()
 	var slow_gap := 0.096 if flow_arena else 0.144
-	var state_changed := flow_state != _hud_last_state or flow_arena != _hud_last_arena
-	var hud_slow := not horde_on or delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and (_hud_slow_accum >= slow_gap or state_changed))
+	var hud_slow := hud_read if not horde_on else delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and (_hud_slow_accum >= slow_gap or state_changed))
 	if hud_slow:
 		_hud_slow_accum = 0.0
 	_hud_poll_tick += 1
@@ -2879,9 +2888,10 @@ func _process(delta: float) -> void:
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	if hud_mid:
 		_step_rest(mid_delta)
-		ability_bar.update_slots(_tools(), tint, shape)
-		ability_bar.asked = AbilitySlots.AbilityState.SMASH if first_steps.asking() else ""
-		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
+		if hud_read:
+			ability_bar.update_slots(_tools(), tint, shape)
+			ability_bar.asked = AbilitySlots.AbilityState.SMASH if first_steps.asking() else ""
+			ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
 		reticle.gauge_color = tint
@@ -3123,11 +3133,9 @@ func quiet(on: bool) -> void:
 	if banner != null:
 		banner.quiet(on)
 	# Leave the socket geometry available for a transfer on the very first frame.
-	for piece in [_instruments, edge_markers, boss_spot, danger_mark, hurt_mark, way_picture, miss_sign, pickup_lines, _corner_chip]:
-		if piece != null:
-			piece.modulate.a = 0.0 if on else 1.0
+	_step_back(HUSH_FADE_S)
 	if on:
-		for piece in [_heading, _toast_row, _toasts, why_callout, damage_numbers, part_name, _ach_panel, _lore_panel]:
+		for piece in [_toast_row, _toasts, why_callout, damage_numbers, part_name, _ach_panel, _lore_panel]:
 			if piece != null and piece.visible:
 				piece.visible = false
 				_quiet_hid.append(piece)
@@ -3145,9 +3153,7 @@ func _step_ride() -> void:
 		return
 	_rode = riding
 	_objective.unseen = riding
-	for piece in [_heading, key_glyphs, _corner_chip]:
-		if piece != null:
-			piece.modulate.a = 0.0 if riding or (_quiet and piece == _corner_chip) else 1.0
+	_step_back(HUSH_FADE_S)
 
 
 # Standing still for a moment is when a player looks down: the tools and their keys come up then.

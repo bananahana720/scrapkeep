@@ -3,6 +3,7 @@ extends "res://src/combat/crew_machine.gd"
 # belt carries it up the long tail, and the tail throws it off behind, onto the ball and onto whoever of its own stands
 # there. Going round the back, as with most machines, is the wrong way. Its nose is open: a ram there jams the belt.
 
+const WALK := 4.4
 const HP := 62.0
 const WARN := 1.25
 # The rock is in the air for the last part of the warning, so it lands as the mark is full.
@@ -45,7 +46,7 @@ func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 5
 	weight = 1.9
-	walk_speed = 4.4
+	walk_speed = WALK
 	keep_near = 7.0
 	keep_far = 13.0
 	attack_range = 14.5

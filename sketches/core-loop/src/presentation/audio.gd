@@ -1087,6 +1087,7 @@ func _make_buses() -> void:
 		lpf.resonance = 0.707
 		AudioServer.add_bus_effect(idx, lpf)
 		AudioServer.set_bus_effect_enabled(idx, 0, false)
+	music_dsp.setup_stems(MixRows.FIGHT_MIXES["room"]["kick"])
 	_fight_mix_set = ""
 	tend_fight_mix()
 	_apply_volumes()
@@ -3108,11 +3109,13 @@ func _duck_for_moment(kind: String, hold_s: float, amount := 0.6) -> void:
 		_duck(amount, hold_s)
 
 
-# The player's own hard hit takes the place of the music's lows for its blow.
-func _kick_music(share: float, from: String) -> void:
+# The player's own hard hit takes the music's place for its blow, the more the harder it is.
+func _kick_music(strength: float, from: String) -> void:
 	var row: Dictionary = fight_mix().get("kick", {})
-	if not row.is_empty() and share >= float(row[from]):
-		music_dsp.kick(row)
+	if row.is_empty() or strength < float(row[from]):
+		return
+	var full := float(row["full_force"]) if from == "force_from" else 1.0
+	var _opened := music_dsp.kick(row, clampf(inverse_lerp(float(row[from]), full, strength), 0.0, 1.0), band_on_players())
 
 
 func _duck(amount: float, hold_seconds: float) -> void:
@@ -3218,12 +3221,16 @@ func reset_room_for_tests() -> void:
 	_restore_roomed()
 
 
-# The headless audio driver starts no effect voices: a test hands in a real player, and null when it is done.
-func clear_crowd_for_tests() -> void:
+# No sounds alive. With "full", a big crowd whose sounds of this tick are all taken.
+func clear_crowd_for_tests(full := false) -> void:
 	_live_sfx_voices()
 	_live_ranks.fill(0)
+	_horde_tick_id = int(Engine.get_process_frames()) if full else -1
+	_horde_on_cached = full
+	_horde_sfx_count = HORDE_SFX_TICK_CAP if full else 0
 
 
+# The headless audio driver starts no effect voices: a test hands in a real player, and null when it is done.
 func set_voices_for_tests(voices: AudioStreamPlaybackPolyphonic) -> void:
 	_sfx = voices
 
@@ -4427,6 +4434,7 @@ func _connect_all(events) -> void:
 	_table = bus.table_move.connect(_on_table_move)
 	_table = bus.table_chain_ended.connect(_on_table_chain_ended)
 	_table = bus.table_throw_paid.connect(_on_table_throw_paid)
+	_table = bus.table_piece_paid.connect(_on_table_piece_paid)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
 			play_at("pack_offshift", at))
@@ -5650,7 +5658,7 @@ func _on_player_hit(amount: float, source: String) -> void:
 			elif not goes_on and not shed:
 				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
-	var bad := DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT
+	var bad := DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT  # gone-name-ok
 	# A harm that lasts is one hurt, not one with every tick.
 	if bad or not goes_on:
 		hurt_dull.start(bad, _low_health_now() and music_dsp.closes_when_low())
@@ -6995,18 +7003,24 @@ func _is_futile(enemy: Node3D) -> bool:
 	return ctx != null and DullHit.futile(ctx, enemy)
 
 
+func _is_hard_blow(kind: String, force: float) -> bool:
+	return force >= MixRows.HARD_BLOW_FORCE and (kind in MixRows.BODY_STRIKES
+			or (kind == "pin" and clock - _hard_blow_at >= MixRows.THROWN_BLOW_GAP_S))
+
+
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var shot := not kind in MixRows.BALL_STRIKES
 	_struck_by_shot = shot
 	if _is_futile(enemy):
 		return
-	if kind in ["stomp", "ram", "slam"]:
+	var hard := _is_hard_blow(kind, force)
+	if kind in MixRows.BODY_STRIKES:
 		_ball_blow_at = clock
 		_chain_ball_hit()
-		if force >= MixRows.HARD_BLOW_FORCE:
-			_land_hard_blow()
+	if hard:
+		_land_hard_blow()
 	_answer_armour(enemy, shot)
-	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
+	if kind == "synergy" or (_horde_on_cached and not hard and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
 			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
 			play("enemy_struck", -11.0, Harmony.ratio(syn_step), "SFX", "synergy_hit", -1, shot)
@@ -7014,16 +7028,18 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
 		return
-	if not _admit_horde_event("enemy_struck", 1):
+	# A hard blow has hushed the rest for itself, so the crowd never takes its place.
+	if not hard and not _admit_horde_event("enemy_struck", 1):
 		if kind in ["stomp", "ram", "slam"]:
 			_pay_beat(enemy, kind)
 		return
-	var contact := kind in ["stomp", "ram", "slam"]
+	# A machine thrown this hard lands like the ball itself. A softer one is a small hit.
+	var contact := hard or kind in MixRows.BODY_STRIKES
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0 + (Thunder.gun_db() if shot else 0.0)
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)
 	var sound := "" if contact or not _in_fight() else MixRows.LIGHT_HIT
-	if contact and force >= MixRows.HARD_BLOW_FORCE and _in_fight() and MixRows.HARD_BLOW["own_pitch"]:
+	if hard and _in_fight() and MixRows.HARD_BLOW["own_pitch"]:
 		play("enemy_struck", db, 1.0, "SFX", sound, -1, shot)
 	elif _on_posture_fight(enemy):
 		play("enemy_struck", db, _posture_note_ratio(enemy), "SFX", sound, -1, shot)
@@ -8169,6 +8185,7 @@ const CANNON_CUES := {
 	"cannon_recoil": {"row": "dashed"},
 	"cannon_smash": {"row": "slammed"},
 	"cannon_line": {"row": "line_skill_fired"},
+	"cannon_lost": {"row": "line_skill_fired"},
 	"cannon_line_live": {"row": "line_skill_fired"},
 	"cannon_peak": {"row": "ultimate_peak"},
 	"cannon_landing": {"row": "ultimate_landed"},
@@ -8209,16 +8226,19 @@ func _on_table_shot(_id: String, _at: Vector3, mult: int) -> void:
 	cannon_line(mult)
 
 
-# A move of the ball climbs the same phrase as a shot. Losing the moves falls silent.
+# A move of the ball climbs the same phrase as a shot. Losing the moves falls silent. A pot that a blow takes comes down
+# the phrase, note after note and an octave lower; one that is banked lands on all its notes at once.
 func _on_table_move(kind: String, steps: int) -> void:
-	if kind != "":
+	if kind == TableRules.LOST:
+		_cannon_cue("cannon_lost", _lost_notes(), 0.0, false)
+	elif kind != "":
 		cannon_line(steps)
 
 
 # What the park's table does now, and how near its mode is to the peak. The band follows both.
 var _table_phase := ""
 var _table_share := 0.0
-# Whether the last chain paid or, in a peak, whether any part of it did: a banked pot and a throw through a shot count.
+# Whether the last chain paid or, in a peak, whether any part of it did: a banked pot, a throw through a shot and the fetched piece count.
 var _table_paid := false
 # The table has let go of the band, whose own tune for this place is not back yet.
 var _table_owes := false
@@ -8311,6 +8331,16 @@ func _on_table_throw_paid(pay: float) -> void:
 	_table_paid = _table_paid or pay > 0.0
 
 
+func _on_table_piece_paid() -> void:
+	_table_paid = true
+
+
+static func _lost_notes() -> Array:
+	var notes := Harmony.motif_notes("cannon").map(func(note: int) -> int: return note - 12)
+	notes.reverse()
+	return notes
+
+
 func cannon_line(combo: int) -> void:
 	var notes := Harmony.motif_notes("cannon")
 	if combo < 5:
@@ -8363,7 +8393,7 @@ func _left_out(kind: String, sound: String, db: float) -> void:
 func skill_jobs(motif: String) -> Array:
 	var chimes := Harmony.motif_notes("cannon")
 	var cannon: Array = chimes.map(func(note): return ["chimes", [note], true])
-	cannon.append_array([["chimes", chimes, false], ["chimes", chimes.map(func(note): return int(note) + 12), false], ["chimes", chimes, true]])
+	cannon.append_array([["chimes", chimes, false], ["chimes", chimes.map(func(note): return int(note) + 12), false], ["chimes", chimes, true], ["chimes", _lost_notes(), false]])
 	var jobs: Array = []
 	var own: String = Harmony.motif(motif).get("skill_sounds", "")
 	match own:
@@ -8669,7 +8699,7 @@ func set_room(at: int) -> Dictionary:
 func _set_world_fact(kind: String) -> void:
 	if kind == "overtime_rung":
 		_overtime_ring = mini(3, _overtime_ring + 1)
-	elif kind == "overtime_paid":
+	elif kind in ["overtime_paid", "overtime_spilled"]:
 		_overtime_ring = 0
 
 

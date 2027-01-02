@@ -1,10 +1,13 @@
 extends SceneTree
 
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration", "return_value_discarded", "unsafe_cast")
+
 const Game := preload("res://src/game.gd")
 const Customize := preload("res://src/ui/customize_page.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -126,10 +129,6 @@ func _run() -> void:
 	# Re-pinned 2026-10-10 (w13 B5, CUSTOMIZE.md section 7): mouse first. A click on a slot row
 	# shows its cards; a click on an owned card equips and saves. Every control fits at 1280 by
 	# 720 and 1920 by 1080, not only today's row list.
-	for i in 120:
-		if is_zero_approx(page.offset_transform_position_ratio.x):
-			break
-		await process_frame
 	page.focus("trail")
 	Push.click(root, page.rows["paint"])
 	await _frames()
@@ -163,6 +162,49 @@ func _run() -> void:
 func _fits(label: String, control: Control, screen: Vector2) -> void:
 	var rect := control.get_global_rect()
 	_t.check(label, rect.size.x > 0.0 and rect.position.x >= 0.0 and rect.position.y >= 0.0 and rect.end.x <= screen.x + 0.5 and rect.end.y <= screen.y + 0.5, str(rect))
+
+
+func _notice_clear(tag: String, page) -> void:
+	var panel: Control = _game.hud._ach_panel
+	if not panel.visible:
+		_game.hud.take_found("Night Shift", "Dune FM")
+	var waited := 0.0
+	while not panel.visible and waited < 8.0:
+		await process_frame
+		waited += root.get_process_delta_time()
+	await _frames(2)
+	var notice := panel.get_global_rect()
+	_t.check("%s a notice is up" % tag, panel.is_visible_in_tree() and notice.has_area(), str(notice))
+	var under: Array = []
+	for control in page.rows.values() + page._portraits.values() + page.cards:
+		var rect: Rect2 = control.get_global_rect()
+		if control in page.cards:
+			rect = rect.intersection(page._scroll.get_global_rect())
+		if control.is_visible_in_tree() and notice.intersects(rect):
+			under.append("%s %s" % ["Back" if control == page.back else String(control.name), rect])
+	_t.check("%s the notice covers no control" % tag, under.is_empty(), "notice %s over %s" % [notice, under])
+
+
+# The ball's sphere (radius 1 at the origin) as the preview camera shows it.
+func _ball_rect(page) -> Rect2:
+	var camera: Camera3D = page._camera
+	var box := Rect2(camera.unproject_position(Vector3.ZERO), Vector2.ZERO)
+	for axis: Vector3 in [camera.global_basis.x, camera.global_basis.y]:
+		box = box.expand(camera.unproject_position(axis)).expand(camera.unproject_position(-axis))
+	box.position += page._container.global_position
+	return box
+
+
+func _few_words(tag: String, page) -> void:
+	var labels: Array = page.find_children("*", "Label", true, false).filter(func(label): return label.is_visible_in_tree() and label.text != "")
+	_t.check("%s no words stand on the page at rest" % tag, labels.is_empty(), str(labels.map(func(label): return label.text)))
+	var words: Array = []
+	for row in page.rows.values():
+		if row.is_visible_in_tree():
+			words.append_array(row.text.split(" ", false))
+	_t.check("%s buttons say 12 words or fewer" % tag, words.size() <= 12, "%d %s" % [words.size(), words])
+	var named: Array = page.cards.slice(1).map(func(card): return card.caption()).filter(func(line): return line != "")
+	_t.check("%s only the first paint card is named" % tag, page.slot == "paint" and page.cards.size() > 1 and named.is_empty(), str(named))
 
 
 # CUSTOMIZE.md section 9 ACCEPTANCE, the page bullet.
@@ -211,7 +253,7 @@ func _page_checks(page, profile, screens) -> void:
 	_t.check("the hidden grant's card shows", hidden != null and hidden.id == "paint_any_ink")
 	if hidden != null:
 		_t.eq("a hidden grant shows only its hint", page.hover_text(hidden), "Hidden. Keep playing.")
-	# Pending art is never shown; a slot with nothing that fits is hidden with its group heading.
+	# Pending art is never shown; a slot with nothing that fits is hidden.
 	page._select_slot("paint")
 	for id in Cosmetics.PENDING_ART:
 		_t.check("pending %s has no card" % id, page.card_for(id) == null and not id in page.shown_ids(Cosmetics.row(id)["slot"]))
@@ -230,8 +272,7 @@ func _page_checks(page, profile, screens) -> void:
 	page._select_slot("paint")
 	_t.check("the shell slot shows its built variant", page.rows["shell"].visible and "shell" in page.order())
 	_t.check("empty slot bay_decor is hidden", not page.rows["bay_decor"].visible and not "bay_decor" in page.order())
-	_t.check("an empty owner group is hidden", not page._group_labels["BAY"].visible)
-	# The delivered outfit and companion skin art is no longer pending: both slots and their groups show.
+	# The delivered outfit and companion skin art is no longer pending: both slots show.
 	var delivered := {"outfit": ["outfit_rivet_hood", "outfit_tally_eyeshade", "outfit_tarn_steady_cap"], "companion_skin": ["companion_skin_till_bell"]}
 	for slot in delivered:
 		var shown: Array = page.shown_ids(slot)
@@ -239,7 +280,6 @@ func _page_checks(page, profile, screens) -> void:
 		_t.check("slot %s row is visible and ordered" % slot, page.rows[slot].visible and slot in page.order())
 		page._select_slot(slot)
 		_t.check("slot %s has a card for each shown id" % slot, shown.all(func(id): return page.card_for(id) != null))
-	_t.check("the PILOT and SPIL-9 groups show", page._group_labels["PILOT"].visible and page._group_labels["SPIL-9"].visible)
 	page._select_slot("paint")
 	# New marks clear after 0.6 s on screen and seen saves once, on close.
 	var fresh := "paint_any_night"
@@ -255,8 +295,15 @@ func _page_checks(page, profile, screens) -> void:
 	_t.check("the mark stays under 0.6 s", not profile.is_seen(fresh))
 	page._age_new_marks(0.4)
 	_t.check("the mark clears after 0.6 s on screen", profile.is_seen(fresh) and page.card_for(fresh).state == "owned" and not page.slot_has_new("paint"))
-	# Layout at both target sizes: every visible control inside the screen.
+	# Layout at both target sizes: every visible control inside the screen. Speech sits where a real line's box would.
+	var bubble = _game.workshop().bubble
+	bubble.say_line("moss", "That coat suits you. Roll it round once so I can see the back.")
+	var line_box: Vector2 = bubble.size
+	bubble.hush()
+	var base_scale := root.content_scale_size
 	for screen in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		# The HUD and speech place themselves by the real screen.
+		root.content_scale_size = Vector2i(screen)
 		page.layout(screen)
 		await _frames(3)
 		var tag := "%dx%d" % [int(screen.x), int(screen.y)]
@@ -265,21 +312,29 @@ func _page_checks(page, profile, screens) -> void:
 			_fits("%s row %s fits" % [tag, id], page.rows[id], screen)
 		for id in page._portraits:
 			_fits("%s portrait %s fits" % [tag, id], page._portraits[id], screen)
-		for i in page._pips.size():
-			_fits("%s heft pip %d fits" % [tag, i + 1], page._pips[i], screen)
 		_fits("%s preview fits" % tag, page._container, screen)
 		_fits("%s card grid fits" % tag, page._scroll, screen)
 		_fits("%s hover line fits" % tag, page._hover, screen)
-		_t.check("%s preview takes 55%% of the width" % tag, absf(page._container.position.x + page._container.size.x + Customize.MARGIN * 0.5 - screen.x * Customize.PREVIEW_SHARE) < 1.0, str(page._container.size))
+		_t.check("%s preview takes 55%% of the width" % tag, absf(page._container.get_rect().end.x - screen.x * Customize.PREVIEW_SHARE) < 1.0, str(page._container.size))
+		await _notice_clear(tag, page)
+		var said: Rect2 = MossBubble.seats(screen, line_box)[0]
+		var ball := _ball_rect(page)
+		_t.check("%s a spoken line stands clear of the ball" % tag, said.has_area() and ball.has_area() and not said.intersects(ball), "line %s ball %s" % [said, ball])
+		_few_words(tag, page)
+	root.content_scale_size = base_scale
 	page.layout(screens._screen())
 	await _frames(2)
-	# The heft pips preview a class and pin it.
-	page.pin_heft(4)
+	# A new shell shows every size once, and then rests at the first.
+	page._intro_class = 4
+	page._intro_left = 1.0
+	page._look_key = ""
+	page.refresh_preview()
 	var rec: Dictionary = page.preview_rec()
 	_t.check("the preview is built by fit_shell_into", not rec.is_empty() and rec.has("layers") and rec.layers.size() == 4)
 	if not rec.is_empty():
-		_t.eq("a pinned pip sets the preview's heft class", int(rec.heft), 4)
-	page.pin_heft(1)
+		_t.eq("the preview shows the size it is at", int(rec.heft), 4)
+	page._stop_intro()
+	_t.eq("and rests at the first", int(page.preview_rec().heft), 1)
 	# Reduced motion drops the spin, the shake and the hop.
 	page.reduced_motion = true
 	var turn: float = page._pivot.rotation.y
