@@ -32,7 +32,7 @@ void fragment() {
 		discard;
 	}
 	vec3 n = normalize(world_normal);
-	Pour s = world_concrete(world, n);
+	Pour s = world_concrete(world, n, IN_SHADOW_PASS ? vec3(0.0) : world - CAMERA_POSITION_WORLD);
 
 	float high = max(COLOR.r, max(COLOR.g, COLOR.b));
 	float sat = (high - min(COLOR.r, min(COLOR.g, COLOR.b))) / max(high, 0.001);
@@ -83,4 +83,6 @@ void fragment() {
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;
+	// The relief throws no shade on a painted sign.
+	depth_shade(mix(1.0, s.sunlit, plain), mix(1.0, s.open, plain), AO, AO_LIGHT_AFFECT);
 }

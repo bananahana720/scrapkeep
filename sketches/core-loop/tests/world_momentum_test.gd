@@ -32,7 +32,6 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const GapNet := preload("res://src/combat/gap_net.gd")
 const KiteDrone := preload("res://src/combat/kite_drone.gd")
-const LiveActors := preload("res://src/experimental/live_world_actors.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const SluiceValves := preload("res://src/world/sluice_valves.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
@@ -85,10 +84,14 @@ const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_tou
 # `carry` there is no push: it works out a path, takes a thing along or moves the great ball's own body.
 const OTHER_THINGS := ["combat/ball_sense.gd:sense", "world/wish_thing.gd:_take", "world/great_ball.gd:_place",
 	"world/great_bout.gd:_place", "world/great_climb.gd:_place", "world/crews.gd:_physics_process",
+	# The sign of the title menu carries its buttons.
+	"ui/screens.gd:_layout_backdrop",
 	# There it is a call of the hand, the way it takes the charge.
 	"world/events/perch_relay.gd:step"]
 # Steam that throws a glowing ball, and the great ball that throws whoever stands in its way. These tests drive them.
 const HELD_ELSEWHERE := {
+	"build/rule_breakers/no_floor.gd:throw_up": "rule_breakers_test",
+	"combat/warden_glaze.gd:_send": "glaze_warden_test",
 	"world/world.gd:_lay_heat": "heat_works_test",
 	"world/world.gd:_roll_great_ball": "great_round_test",
 	"world/world.gd:_set_crews_to_work": "crews_test",
@@ -97,7 +100,6 @@ const HELD_ELSEWHERE := {
 	"dev/pinball/kickout_saucer_toy.gd:_kick_ball": "pinball_toybox_test",
 	"dev/pinball/pop_bumper_toy.gd:_step_player": "pinball_toybox_test",
 	"dev/pinball/slingshot_toy.gd:_step_player": "pinball_toybox_test",
-	"experimental/dynamic_setpieces.gd:_launch_from_pad": "experimental_live_game_test",
 }
 
 # A throwing machine is a wall that gives speed: it turns the ball off its face, so it has rules of its own (`_machine_throws`).
@@ -152,7 +154,6 @@ const FORCES := {
 	"combat/sight.gd:crowd_control": 1,
 	"movement/player_ball.gd:crowd_control": 1,
 	# These can push against a rolling ball in some state. Written down, not yet held to the rule.
-	"build/live_run_bridge.gd:live_step": 1,
 	"combat/ballast_heavy.gd:_live": 1,
 	"combat/boom_tender.gd:_strike": 1,
 	"combat/combat.gd:_step_escape_lane": 1,
@@ -175,7 +176,7 @@ const FORCES := {
 	"world/great_bout.gd:_wake": 1,
 	"world/great_climb.gd:_step_wake": 1,
 	"world/heat_works.gd:step": 1,
-	"world/park/dam_ride.gd:step": 2,
+	"world/park/dam_ride.gd:step": 1,
 	"world/park/dam_ride.gd:_step_channel": 1,
 	"world/park/dam_ride.gd:_push_toward": 1,
 	"world/park/pipe_works.gd:_push_along": 1,
@@ -195,7 +196,6 @@ const PLACES := {
 	"combat/gap_net.gd:_live": {"drive": "net", "net": true, "airborne": true},
 	"combat/gap_net.gd:_grant_electric_aura": {"drive": "aura", "airborne": true},
 	"combat/kite_drone.gd:_step_slipstream": {"drive": "kite", "force": true, "airborne": true},
-	"experimental/live_world_actors.gd:_hull_hazard": {"drive": "hull"},
 	"world/contraptions.gd:_apply_surge": {"drive": "surge", "force": true},
 	"world/sluice_valves.gd:_apply_wash": {"drive": "wash", "force": true},
 	"world/events/cave_ins.gd:_hit_ball": {"drive": "cave_in", "lifts": true},
@@ -238,12 +238,6 @@ class NetProbe extends GapNet:
 class KiteProbe extends KiteDrone:
 	func run(delta: float) -> void:
 		_step_slipstream(delta)
-
-
-class HullProbe extends LiveActors:
-	func touch(context, origin: Vector3) -> void:
-		_ctx = context
-		_hull_hazard(origin, 0.0, "hull")
 
 
 class SurgeProbe extends Contraptions:
@@ -437,7 +431,7 @@ func _run() -> void:
 # `file:function` of every call that pushes the ball, the player's own moves aside. A push written as call("add_velocity") counts too.
 func _find_places() -> Dictionary:
 	var found := {}
-	var pushes := RegEx.create_from_string("\\.(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\\(|\\bcall(_deferred)?\\(\"(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\"")
+	var pushes := RegEx.create_from_string("\\.(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\\(|\\bcall(_deferred)?\\(&?\"(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\"")
 	var declares := RegEx.create_from_string("^(static )?func (\\w+)")
 	for path: String in _scripts("res://src"):
 		var rel: String = path.trim_prefix("res://src/")
@@ -565,10 +559,6 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 				else push.rotated(Vector3.UP, deg_to_rad(20.0))
 			_made.append(kite)
 			return func(): kite.run(delta)
-		"hull":
-			var hull := HullProbe.new()
-			_made.append(hull)
-			return func(): hull.touch(context, ball - push * 3.0)
 		"surge", "wash":
 			var hazard := Hazard.new()
 			_made.append(hazard)

@@ -8,7 +8,7 @@
    "loader": "cut by P-R9 for readability (decisions.tsv 2026-10-06T20:55)",
    "provenance": {
     "recipe": "tools/blender/highdraft/lift.py",
-    "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+    "build_spec": "artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
    }
   }
  ]

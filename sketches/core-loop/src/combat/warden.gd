@@ -284,6 +284,11 @@ func weak_points() -> Array:
 	var points := []
 	if family_open():
 		points.append({"id": family_point(), "at": family_point_at(), "radius": FAMILY_POINT_RADIUS})
+	# A fight may lay open a part of its own for a while: a list as above.
+	var driver: Object = mount_driver
+	if driver != null and driver.has_method(&"weak_points"):
+		var own: Array = driver.call(&"weak_points", self)
+		points.append_array(own)
 	return points
 
 

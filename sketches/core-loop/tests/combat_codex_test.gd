@@ -1,6 +1,8 @@
 extends SceneTree
 # F6 2026-10-04: magnet_break and the Warden cap stomp are gone with the plating fight.
 
+const AbilityState := preload("res://src/core/ability_state.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Game := preload("res://src/game.gd")
@@ -221,15 +223,26 @@ func _w9_tricks() -> void:
 	var hit: Callable = Callable(_combat, "strike")
 	var _told: Variant = hit.call(striker, "ram", 30.0)
 	_report("strike_back", "strike_back" in _combat.discovered, "a ram on the machine that just hit the ball wins health back (%.1f open)" % open)
+	var abilities: AbilityState = _game.player.abilities
+	abilities.refill()
+	var _spent := abilities.spend(AbilityState.LINE)
+	var bus: GameEvents = _game.events
+	bus.near_miss.emit("threat_instant", home)
+	_report("time_back", "time_back" in _combat.discovered, "a near miss while the line waits brings it closer")
 
 	var cutter: Node3D = _w9_spawn("line_cutter", home + Vector3(-10.0, 0.0, 8.0))
 	cutter._warn(_w9_to(cutter))
 	cutter.phase = cutter.Phase.LIVE
 	cutter._go_live()
 	cutter._t = cutter.FLIGHT + 0.01
+	@warning_ignore("unsafe_method_access")
+	_game.player.reset_to(home + Vector3(8.0, 0.0, 0.0))
 	cutter._live(0.0)
+	@warning_ignore("unsafe_method_access")
+	_game.player.reset_to(home)
+	@warning_ignore("unsafe_property_access")
 	_report("line_cut", _combat.discovered.has("line_cut") and cutter.dodged == 1,
-		"an unhooked ball in the landing ring dodged the cutter (dodged %d)" % cutter.dodged)
+		"a ball that left the landing ring dodged the cutter (dodged %d)" % cutter.dodged)
 
 	# A crew in tow bowls over what it touches: it stands clear of the kite.
 	var crew: Node3D = _w9_spawn("anchor_crew", home + Vector3(0.0, 0.0, 18.0))

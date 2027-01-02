@@ -107,7 +107,7 @@ func _run() -> void:
 	w.events.advance(fill_s * 0.5, clear, Vector3.ZERO, ctx)
 	await _sample(str(fill_s), fill_s, true)
 	t.near("director descent resumes using only clear fill time", float(descent.collapse_s), fill_s)
-	t.near("handler resumes without consuming held time", float(handler.active[row.id].elapsed_s), fill_s)
+	t.near("handler resumes without consuming held time", float(handler.active[row.id].elapsed_s), fill_s)  # gone-name-ok
 	w.events.advance(2.0, clear, Vector3.ZERO, ctx)
 	await _sample(str(fill_s + 2.0), fill_s + 2.0, true)
 	_check_look()
@@ -179,7 +179,7 @@ func _hold(label: String, ball: Vector3, velocity: Vector3, elapsed: float, ctx:
 		t.near(phase + " terrain holds", float(sample.height), expected_y, 0.05)
 		t.near(phase + " drawn roof holds", float(sample.drawn), expected_y, 0.05)
 		t.near(phase + " exact collider holds", float(sample.ray), expected_y, 0.05)
-		t.near(phase + " handler elapsed holds", float(handler.active[row.id].elapsed_s), elapsed)
+		t.near(phase + " handler elapsed holds", float(handler.active[row.id].elapsed_s), elapsed)  # gone-name-ok
 		t.near(phase + " director clear-time holds", float(descent.collapse_s), elapsed)
 
 

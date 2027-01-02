@@ -27,7 +27,8 @@ const T := preload("res://tests/support/t.gd")
 # - the heat kettle (audio.gd _tend_kettle): redline.gd's kettle_pulse flashes over the same last
 #   KETTLE_S of the fuse, and is 0 outside it; player_fx draws it on the shell's rim in the hazard colour;
 # - the rogue's cue (attack_cued): its core burns brass for the CUE_LEAD beat, from the physics tick that
-#   emits the cue.
+#   emits the cue;
+# - a blow (enemy_struck, enemy_killed, hit_on_beat): the light on the machine burns on the physics tick its sounds begin.
 
 class Map:
 	extends RefCounted
@@ -59,6 +60,7 @@ func _run() -> void:
 	_kettle_drawn(game)
 	_rogue_cue(game)
 	_crane_warns(game)
+	await _blows(game)
 	await _whistle(game)
 	await _held_cross(game)
 	game.free()
@@ -213,6 +215,37 @@ func _crane_warns(game) -> void:
 				"%s, lamp %s" % [told, crane.lamp_burns()])
 			crane.finish_attack_cleanup()
 			crane.free()
+
+
+# --- the ball's own blows --------------------------------------------------------------------
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument", "untyped_declaration", "inferred_declaration")
+func _blows(game) -> void:
+	game.ctx.calm = true
+	var audio = game.presentation.audio
+	var light = game.presentation.vfx.hit_light
+	audio.sound_ready = true
+	for row in [["a ram that holds", 100000.0, false, ["enemy_struck"]], ["a ram that wrecks", 1.0, false, ["enemy_struck", "enemy_killed"]],
+			["a ram on the beat", 100000.0, true, ["enemy_struck", "hit_on_beat"]], ["a wreck on the beat", 1.0, true, ["enemy_killed", "hit_on_beat"]]]:
+		for i in 60:
+			await physics_frame
+		audio.beat_offset_hook = func() -> float: return 0.0 if row[2] else 0.3
+		var enemy = game.ctx.spawner.spawn_enemy("chaser", game.player.shown_position() + Vector3(4, 0, 0))
+		enemy.hp = row[1]
+		light.clear()
+		audio.cue_log.clear()
+		var tick := Engine.get_physics_frames()
+		game.combat.strike(enemy, "ram", 20.0)
+		# What waits for the end of this very tick, as the beat's light and the sum of the tick's hits do.
+		await physics_frame
+		var heard: Array = audio.cue_log.map(func(cue): return cue[0])
+		_t.check("blow: %s is heard and seen on its own tick" % row[0], Engine.get_physics_frames() - tick <= 1 and light.live()
+			and row[3].all(func(fact): return heard.has(fact)), "%s, light %s" % [heard, light.live()])
+		if row[2]:
+			_t.eq("blow: %s burns in the strongest light there is" % row[0], light.rank(), light.ROWS.size() - 1)
+		if is_instance_valid(enemy):
+			enemy.queue_free()
+	audio.beat_offset_hook = Callable()
+@warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument", "untyped_declaration", "inferred_declaration")
 
 
 # --- the yard's wave whistle --------------------------------------------------------------

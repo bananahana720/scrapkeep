@@ -162,8 +162,9 @@ func _run() -> void:
 	screens._walking = false
 	_game.flow.open_class_select()
 	await _frames(3)
-	_t.check("pilot select holds no Choose your pilot heading but keeps the voice line",
-		not _holds(screens, "Choose your pilot") and _holds(screens, Screens.PILOT_LINE), str(_texts(screens)))
+	@warning_ignore("unsafe_method_access")
+	_t.check("pilot select holds no heading and no line over the cards",
+		not _holds(screens, "Choose your pilot") and screens.said_body() == "", str(_texts(screens)))
 	_t.eq("its footer is the Enter cap and start", screens._footer.text(), "Enter start")
 	_t.eq("pilot select holds none of the five restating headings", _restating(screens, "class_select"), [])
 

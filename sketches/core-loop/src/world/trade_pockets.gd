@@ -372,17 +372,6 @@ static func contract_ids() -> Array[String]:
 	return [OVERTIME_CONTRACT, SALVAGE_AUCTION]
 
 
-static func contract_of(id: String) -> Dictionary:
-	return CONTRACTS.get(id, {})
-
-
-static func door_words_for_contract(id: String) -> String:
-	var row: Dictionary = CONTRACTS.get(id, {})
-	if row.is_empty():
-		return ""
-	return door_words({"family": String(row["family"])}, String(row["name"]))
-
-
 static func empty_contracts(stage := 0) -> Dictionary:
 	return {
 		"stage": stage,

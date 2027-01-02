@@ -1,10 +1,13 @@
 extends Node
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const SafeReturn := preload("res://src/boss/safe_return.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
@@ -44,6 +47,8 @@ const CHASE_PHASE := 4
 const CHASE_NAME := "chase"
 const RESCUE_DEPTH := 10.0
 const RESCUE_CLEAR := 14.0
+const LOAD_CLEAR := 5.0
+const SCOOTER_CLEAR := 5.0
 const PLATE_SHORT := Color("9fb0bf")
 static var _pickup_materials := {}
 static var _pickup_mesh: Mesh
@@ -140,6 +145,7 @@ var _reel_hits := 0
 var _reel_last := -INF
 var _preview: Node3D
 var _reprise_preview: Node3D
+var _hit_at := -INF
 var _last_commit_at := -INF
 var _was_reeling := false
 var _reel_plant := ""
@@ -361,6 +367,7 @@ func exit_arena() -> void:
 	_preview = null
 	_reprise_preview = null
 	_last_commit_at = -INF
+	_hit_at = -INF
 	_last_open = -INF
 	_rebuffed_at = -INF
 	_was_reeling = false
@@ -706,19 +713,24 @@ func _brake_cranes() -> void:
 	if is_instance_valid(ship):
 		ship.quench_cranes()
 	for i in 2:
-		var c: Dictionary = _cranes[i]
-		var h = c.get("hazard")
-		if not is_instance_valid(h) or h.is_done():
-			continue
-		h.state = Hazard.DONE
-		h.visible = false
-		hazards.erase(h)
-		h.queue_free()
-		c.erase("hazard")
-		c["hold_at"] = ship.magnets[i].global_position
-		c["stopped"] = true
-		c["rewind"] = -Requisition.BrindleBreach.BREAK_HOLD
-		ship.set_magnet(i, c.hold_at, 0.0)
+		_stop_crane(i, Requisition.BrindleBreach.BREAK_HOLD)
+
+
+# An arm drops its mark, stands for `hold` seconds and goes back.
+func _stop_crane(i: int, hold: float) -> void:
+	var c: Dictionary = _cranes[i]
+	var h = c.get("hazard")
+	if not is_instance_valid(h) or h.is_done():
+		return
+	h.state = Hazard.DONE
+	h.visible = false
+	hazards.erase(h)
+	h.queue_free()
+	c.erase("hazard")
+	c["hold_at"] = ship.magnets[i].global_position
+	c["stopped"] = true
+	c["rewind"] = -hold
+	ship.set_magnet(i, c.hold_at, 0.0)
 
 
 func _step_cranes(delta: float, ball: Vector3) -> void:
@@ -804,7 +816,7 @@ func _aim_crane(h, i: int) -> void:
 	var bearing: float = atan2(to_ball.z, to_ball.x) if to_ball.length() > 0.5 else arena.angle_of(pivot)
 	var sweep := 1.0 if i == 0 else -1.0
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Works.sweep_band(to_ball.length()), bearing - sweep * Rules.CRANE_SPAN * 0.5,
-		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
+		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, _crane_warn(), Rules.CRANE_SWEEP)
 	h.hatched = true
 	h.tall = true  # The boom swings overhead and is not stopped by the lie of the ground.
 
@@ -906,8 +918,48 @@ func _machine_hit(part: String, done: bool) -> void:
 		_publish_posture(before)
 
 
+# One mistake costs one blow. Then he spares the ball for a while, whatever of his still burns, swings or flies.
 func _marked_hit(source: String) -> bool:
-	return ctx.run.big_hit(source, ChallengeDials.damage("brindle", 1.0, phase))
+	if spares() or not ctx.run.big_hit(source, ChallengeDials.damage("brindle", 1.0, phase)):
+		return false
+	_hit_at = clock
+	# A hit that took the last health has ended the fight already, and he is gone.
+	if is_instance_valid(ship):
+		_hold_back()
+	return true
+
+
+func spares() -> bool:
+	return clock < _hit_at + DamageRule.BOSS_SPARES_S
+
+
+# What still warns and would land too soon is taken back: the other arm, a ring, a bank. Nothing new is marked that would.
+func _hold_back() -> void:
+	var until := _hit_at + DamageRule.BOSS_SPARES_S
+	for item: Variant in hazards.duplicate():
+		if not is_instance_valid(item) or not item is Hazard:
+			continue
+		var mark: Hazard = item
+		if mark.state != Hazard.WARN or clock + mark.seconds_until_live() >= until:
+			continue
+		var arm := _cranes.find_custom(func(c: Dictionary) -> bool: return c.get("hazard") == mark)
+		if arm >= 0:
+			_stop_crane(arm, 0.0)
+		elif mark is BankFlood or mark.attack_id.begins_with("slag_ring_"):
+			mark.finish()
+			mark.visible = false
+			mark.queue_free()
+	var warning := _crane_warn() if phase == 1 else _slag_warn(0, false)
+	_next_attack = maxf(_next_attack, until - warning)
+	if not _reprise.is_empty() and not _reprise["cued"]:
+		var later := maxf(0.0, until - _slag_warn(int(_reprise["turn"]), true) - float(_reprise["at"]))
+		_reprise["at"] += later
+		_reprise["cue_at"] += later
+		_next_attack += later
+
+
+func _crane_warn() -> float:
+	return ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN)
 
 
 # The ball's speed as far as it is the player's doing. What his own blow sends rolling knocks no load loose
@@ -1254,7 +1306,7 @@ func _step_furnace(delta: float) -> void:
 func _step_crates(delta: float) -> void:
 	for at in works.toss.step(delta):
 		_crate_down(at)
-	if _in_transition() or not works.toss.due(clock) or _burns_at(clock + Toss.WARN):
+	if _in_transition() or not works.toss.due(clock) or _burns_at(clock + Toss.WARN) or clock + Toss.WARN < _hit_at + DamageRule.BOSS_SPARES_S:
 		return
 	works.toss.forget()
 	var spot := _crate_spot(Toss.WARN)
@@ -1396,7 +1448,7 @@ func _slag_id(turn: int) -> String:
 # The outer ring lies over two wheels and the way to them, so it never comes on the short warning.
 func _slag_warn(turn: int, cued: bool) -> float:
 	if cued and turn % 3 != OUTER_RING:
-		return maxf(0.9, FightPhases.CUED_WARN)
+		return maxf(Rules.CUED_WARN, FightPhases.CUED_WARN)
 	return ChallengeDials.tell("brindle", Rules.SLAG_WARN, Hazard.MIN_WARN)
 
 
@@ -1680,7 +1732,7 @@ func _commit_charge(cued := false) -> void:
 	var from: Vector3 = ship.global_position
 	var h = _new_hazard()
 	if cued:
-		h.warn_floor = maxf(0.9, FightPhases.CUED_WARN)
+		h.warn_floor = maxf(Rules.CUED_WARN, FightPhases.CUED_WARN)
 		h.cued = true
 	_charge = {"state": CHARGE_BRACE, "hazard": h, "from": from, "travelled": 0.0, "cued": cued}
 	_draw_lane(h, _charge_line(_charge_warn(cued)))
@@ -1699,7 +1751,7 @@ func _commit_charge(cued := false) -> void:
 
 
 static func _charge_warn(cued: bool) -> float:
-	return maxf(0.9, FightPhases.CUED_WARN) if cued else ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN)
+	return maxf(Rules.CUED_WARN, FightPhases.CUED_WARN) if cued else ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN)
 
 
 # Stands him where he is with nothing left of the last run, `timer` seconds before the next one.
@@ -2327,6 +2379,7 @@ func _open_cobalt_gates() -> void:
 	_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
 	if ctx.player.has_signal("put_elsewhere"):
 		ctx.player.put_elsewhere.connect(_cobalt_gates.ball_put_down)
+	SignalWire.listen(ctx.events, "blink_used", Callable(_cobalt_gates, "ball_dashed"))
 	_cobalt_gates.unbarred.connect(func(_index: int, at: Vector3) -> void: ctx.events.world_fact.emit("gate_unbarred", at))
 	_cobalt_gates.open(brindle_cobalt_offers, ctx.player.shown_position(), _reward_heading(), ctx.run.parts)
 
@@ -2501,23 +2554,50 @@ func rescue_point(near = null) -> Vector3:
 	var from: Vector3 = near if near is Vector3 else ctx.player.shown_position()
 	if not is_instance_valid(arena):
 		return from
-	var angle: float = arena.angle_of(from)
-	for k in 12:
-		var turn := 0.35 * ceilf(k / 2.0) * (1.0 if k % 2 == 0 else -1.0)
-		var at: Vector3 = arena.point_at(angle + turn, Arena.RESCUE_R, 2.0)
-		if not is_instance_valid(ship) or Vector2(at.x - ship.global_position.x, at.z - ship.global_position.z).length() > RESCUE_CLEAR:
-			return at
-	return arena.point_at(angle, Arena.RESCUE_R, 2.0)
+	var bowl: Arena = arena
+	var middle := bowl.global_position
+	var him: Node3D = ship if is_instance_valid(ship) else bowl
+	return SafeReturn.place(bowl.get_world_3d().direct_space_state, bowl.point_at(bowl.angle_of(from), Arena.RESCUE_R, 2.0), middle, may_set_down,
+		him.global_position, active_hazards())
+
+
+# On along the bowl's round, the way it was going.
+func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
+	var level := rolling.slide(Vector3.UP)
+	if not is_instance_valid(arena):
+		return level
+	var bowl: Arena = arena
+	var player: PlayerBall = ctx.player
+	var left := player.ball_position()
+	# Where it lands, which may be far round the bowl, its old heading can point the other way round.
+	var turning := -1.0 if level.dot(Arena.tangent(bowl.angle_of(left))) < 0.0 else 1.0
+	return SafeReturn.way(bowl.get_world_3d().direct_space_state, landing, Arena.tangent(bowl.angle_of(landing)) * level.length() * turning,
+		bowl.global_position, active_hazards())
+
+
+# Whether a ball may come down at this point of the bowl now: clear of him, of every mark, his lane and the pour among them,
+# of his scooter, and of a load that hangs or falls.
+func may_set_down(at: Vector3) -> bool:
+	if _near(ship, at) <= RESCUE_CLEAR or _near(scooter, at) < SCOOTER_CLEAR:
+		return false
+	if works.loads.any(func(hung: Works.Load) -> bool: return hung.visible and _near(hung, at) < LOAD_CLEAR):
+		return false
+	return SafeReturn.clear_of(active_hazards(), at)
+
+
+# How far this point is from it, seen from above. INF if it is not there.
+static func _near(what: Variant, at: Vector3) -> float:
+	if not is_instance_valid(what):
+		return INF
+	var body: Node3D = what
+	return (at - body.global_position).slide(Vector3.UP).length()
 
 
 func _rescue(ball: Vector3) -> void:
 	if arena.contains(ball):
 		return
-	var v: Vector3 = ctx.player.state.velocity
-	var speed := Vector2(v.x, v.z).length()
-	var turning := signf(v.dot(Arena.tangent(arena.angle_of(ball))))
 	var at := rescue_point(ball)
-	ctx.player.reset_to(at, Arena.tangent(arena.angle_of(at)) * speed * (turning if turning != 0.0 else 1.0))
+	ctx.player.reset_to(at, rescue_velocity(at, ctx.player.state.velocity))
 
 
 func target_live(target) -> bool:

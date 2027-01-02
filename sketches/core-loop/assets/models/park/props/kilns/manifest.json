@@ -1,0 +1,818 @@
+{
+ "schema": "scrapkeep-park-props-kit/1",
+ "park": "kilns",
+ "recipe": "tools/blender/park/props/kilns.py",
+ "kinds": {
+  "pot_stack": {
+   "class": "dress_prop",
+   "tags": [
+    "ware"
+   ],
+   "story": "Finished pots counted onto a plank, big ones at the foot, set aside to cool.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/pot_stack_a.glb",
+      "res://assets/models/park/props/kilns/pot_stack_a_lod1.glb",
+      "res://assets/models/park/props/kilns/pot_stack_a_lod2.glb"
+     ],
+     "tris": [
+      1832,
+      916,
+      267
+     ],
+     "radius": 1.623,
+     "height": 1.54
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/pot_stack_b.glb",
+      "res://assets/models/park/props/kilns/pot_stack_b_lod1.glb",
+      "res://assets/models/park/props/kilns/pot_stack_b_lod2.glb"
+     ],
+     "tris": [
+      1908,
+      954,
+      280
+     ],
+     "radius": 1.623,
+     "height": 1.54
+    },
+    "c": {
+     "lod": [
+      "res://assets/models/park/props/kilns/pot_stack_c.glb",
+      "res://assets/models/park/props/kilns/pot_stack_c_lod1.glb",
+      "res://assets/models/park/props/kilns/pot_stack_c_lod2.glb"
+     ],
+     "tris": [
+      836,
+      418,
+      124
+     ],
+     "radius": 1.623,
+     "height": 1.46
+    }
+   }
+  },
+  "ware_rack": {
+   "class": "dress_prop",
+   "tags": [
+    "ware"
+   ],
+   "story": "Boards of bowls drying on a rack, each board carried in by one pair of arms.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/ware_rack_a.glb",
+      "res://assets/models/park/props/kilns/ware_rack_a_lod1.glb",
+      "res://assets/models/park/props/kilns/ware_rack_a_lod2.glb"
+     ],
+     "tris": [
+      1716,
+      858,
+      400
+     ],
+     "radius": 2.001,
+     "height": 2.5
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/ware_rack_b.glb",
+      "res://assets/models/park/props/kilns/ware_rack_b_lod1.glb",
+      "res://assets/models/park/props/kilns/ware_rack_b_lod2.glb"
+     ],
+     "tris": [
+      1536,
+      768,
+      360
+     ],
+     "radius": 1.518,
+     "height": 2.9
+    }
+   }
+  },
+  "saggar_row": {
+   "class": "dress_prop",
+   "tags": [
+    "ware"
+   ],
+   "story": "Clay boxes in columns, the lid of the last one leaning where somebody looked in.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/saggar_row_a.glb",
+      "res://assets/models/park/props/kilns/saggar_row_a_lod1.glb",
+      "res://assets/models/park/props/kilns/saggar_row_a_lod2.glb"
+     ],
+     "tris": [
+      1980,
+      990,
+      296
+     ],
+     "radius": 1.958,
+     "height": 2.25
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/saggar_row_b.glb",
+      "res://assets/models/park/props/kilns/saggar_row_b_lod1.glb",
+      "res://assets/models/park/props/kilns/saggar_row_b_lod2.glb"
+     ],
+     "tris": [
+      1048,
+      524,
+      156
+     ],
+     "radius": 1.459,
+     "height": 1.37
+    },
+    "c": {
+     "lod": [
+      "res://assets/models/park/props/kilns/saggar_row_c.glb",
+      "res://assets/models/park/props/kilns/saggar_row_c_lod1.glb",
+      "res://assets/models/park/props/kilns/saggar_row_c_lod2.glb"
+     ],
+     "tris": [
+      1908,
+      954,
+      286
+     ],
+     "radius": 2.485,
+     "height": 1.81
+    }
+   }
+  },
+  "brick_pile": {
+   "class": "dress_prop",
+   "tags": [
+    "brick"
+   ],
+   "story": "New brick stacked crosswise, open enough that the night air cools the middle.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/brick_pile_a.glb",
+      "res://assets/models/park/props/kilns/brick_pile_a_lod1.glb",
+      "res://assets/models/park/props/kilns/brick_pile_a_lod2.glb"
+     ],
+     "tris": [
+      1496,
+      748,
+      280
+     ],
+     "radius": 1.387,
+     "height": 1.325
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/brick_pile_b.glb",
+      "res://assets/models/park/props/kilns/brick_pile_b_lod1.glb",
+      "res://assets/models/park/props/kilns/brick_pile_b_lod2.glb"
+     ],
+     "tris": [
+      660,
+      330,
+      124
+     ],
+     "radius": 1.125,
+     "height": 0.755
+    },
+    "c": {
+     "lod": [
+      "res://assets/models/park/props/kilns/brick_pile_c.glb",
+      "res://assets/models/park/props/kilns/brick_pile_c_lod1.glb",
+      "res://assets/models/park/props/kilns/brick_pile_c_lod2.glb"
+     ],
+     "tris": [
+      704,
+      352,
+      164
+     ],
+     "radius": 1.374,
+     "height": 0.696
+    }
+   }
+  },
+  "coal_heap": {
+   "class": "dress_prop",
+   "tags": [
+    "coal"
+   ],
+   "story": "Coal tipped beside the fire it feeds, a shovel standing in it.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/coal_heap_a.glb",
+      "res://assets/models/park/props/kilns/coal_heap_a_lod1.glb",
+      "res://assets/models/park/props/kilns/coal_heap_a_lod2.glb"
+     ],
+     "tris": [
+      684,
+      341,
+      89
+     ],
+     "radius": 1.75,
+     "height": 1.824
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/coal_heap_b.glb",
+      "res://assets/models/park/props/kilns/coal_heap_b_lod1.glb",
+      "res://assets/models/park/props/kilns/coal_heap_b_lod2.glb"
+     ],
+     "tris": [
+      588,
+      294,
+      135
+     ],
+     "radius": 1.543,
+     "height": 1.817
+    }
+   }
+  },
+  "broom_rack": {
+   "class": "dress_prop",
+   "tags": [
+    "tool"
+   ],
+   "story": "Brooms hung by their handles so the bristles keep their shape, and a rake for the ash.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/broom_rack_a.glb",
+      "res://assets/models/park/props/kilns/broom_rack_a_lod1.glb",
+      "res://assets/models/park/props/kilns/broom_rack_a_lod2.glb"
+     ],
+     "tris": [
+      2696,
+      1348,
+      404
+     ],
+     "radius": 1.351,
+     "height": 2.283
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/broom_rack_b.glb",
+      "res://assets/models/park/props/kilns/broom_rack_b_lod1.glb",
+      "res://assets/models/park/props/kilns/broom_rack_b_lod2.glb"
+     ],
+     "tris": [
+      1616,
+      808,
+      240
+     ],
+     "radius": 1.038,
+     "height": 2.283
+    }
+   }
+  },
+  "tool_rack": {
+   "class": "dress_prop",
+   "tags": [
+    "tool"
+   ],
+   "story": "Long tongs and pokers against a rail, longest at the back; the hot end always stands down.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/tool_rack_a.glb",
+      "res://assets/models/park/props/kilns/tool_rack_a_lod1.glb",
+      "res://assets/models/park/props/kilns/tool_rack_a_lod2.glb"
+     ],
+     "tris": [
+      1300,
+      650,
+      304
+     ],
+     "radius": 1.183,
+     "height": 2.685
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/tool_rack_b.glb",
+      "res://assets/models/park/props/kilns/tool_rack_b_lod1.glb",
+      "res://assets/models/park/props/kilns/tool_rack_b_lod2.glb"
+     ],
+     "tris": [
+      2012,
+      1006,
+      378
+     ],
+     "radius": 1.234,
+     "height": 2.685
+    }
+   }
+  },
+  "timber_rick": {
+   "class": "dress_prop",
+   "tags": [
+    "wood"
+   ],
+   "story": "Split wood for the long fires, bark side up, chocked at both ends.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/timber_rick_a.glb",
+      "res://assets/models/park/props/kilns/timber_rick_a_lod1.glb",
+      "res://assets/models/park/props/kilns/timber_rick_a_lod2.glb"
+     ],
+     "tris": [
+      800,
+      400,
+      234
+     ],
+     "radius": 1.922,
+     "height": 1.454
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/timber_rick_b.glb",
+      "res://assets/models/park/props/kilns/timber_rick_b_lod1.glb",
+      "res://assets/models/park/props/kilns/timber_rick_b_lod2.glb"
+     ],
+     "tris": [
+      488,
+      244,
+      111
+     ],
+     "radius": 1.625,
+     "height": 1.155
+    }
+   }
+  },
+  "rope_coil": {
+   "class": "dress_prop",
+   "tags": [
+    "rope"
+   ],
+   "story": "Rope laid down in one long coil, its end tucked so it runs out clean.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/rope_coil_a.glb",
+      "res://assets/models/park/props/kilns/rope_coil_a_lod1.glb",
+      "res://assets/models/park/props/kilns/rope_coil_a_lod2.glb"
+     ],
+     "tris": [
+      860,
+      430,
+      200
+     ],
+     "radius": 1.048,
+     "height": 0.666
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/rope_coil_b.glb",
+      "res://assets/models/park/props/kilns/rope_coil_b_lod1.glb",
+      "res://assets/models/park/props/kilns/rope_coil_b_lod2.glb"
+     ],
+     "tris": [
+      1340,
+      670,
+      250
+     ],
+     "radius": 1.419,
+     "height": 0.701
+    }
+   }
+  },
+  "post_lamp": {
+   "class": "dress_prop",
+   "tags": [
+    "lamp",
+    "tall"
+   ],
+   "story": "A lamp on a post, hung low over the place where hands work.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/post_lamp_a.glb",
+      "res://assets/models/park/props/kilns/post_lamp_a_lod1.glb",
+      "res://assets/models/park/props/kilns/post_lamp_a_lod2.glb"
+     ],
+     "tris": [
+      892,
+      446,
+      210
+     ],
+     "radius": 0.735,
+     "height": 3.412
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/post_lamp_b.glb",
+      "res://assets/models/park/props/kilns/post_lamp_b_lod1.glb",
+      "res://assets/models/park/props/kilns/post_lamp_b_lod2.glb"
+     ],
+     "tris": [
+      1320,
+      660,
+      195
+     ],
+     "radius": 0.74,
+     "height": 2.589
+    }
+   }
+  },
+  "salt_sacks": {
+   "class": "dress_prop",
+   "tags": [
+    "salt"
+   ],
+   "story": "Raked salt in sacks, one open with the scoop left standing in it.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/salt_sacks_a.glb",
+      "res://assets/models/park/props/kilns/salt_sacks_a_lod1.glb",
+      "res://assets/models/park/props/kilns/salt_sacks_a_lod2.glb"
+     ],
+     "tris": [
+      2156,
+      1078,
+      322
+     ],
+     "radius": 1.318,
+     "height": 1.112
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/salt_sacks_b.glb",
+      "res://assets/models/park/props/kilns/salt_sacks_b_lod1.glb",
+      "res://assets/models/park/props/kilns/salt_sacks_b_lod2.glb"
+     ],
+     "tris": [
+      1876,
+      938,
+      280
+     ],
+     "radius": 1.163,
+     "height": 1.112
+    }
+   }
+  },
+  "clay_tub": {
+   "class": "dress_prop",
+   "tags": [
+    "clay"
+   ],
+   "story": "Clay left to stiffen under a wet cloth, cut with a wire this evening.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/clay_tub_a.glb",
+      "res://assets/models/park/props/kilns/clay_tub_a_lod1.glb",
+      "res://assets/models/park/props/kilns/clay_tub_a_lod2.glb"
+     ],
+     "tris": [
+      2648,
+      1324,
+      396
+     ],
+     "radius": 1.593,
+     "height": 1.021
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/clay_tub_b.glb",
+      "res://assets/models/park/props/kilns/clay_tub_b_lod1.glb",
+      "res://assets/models/park/props/kilns/clay_tub_b_lod2.glb"
+     ],
+     "tris": [
+      2264,
+      1132,
+      340
+     ],
+     "radius": 1.593,
+     "height": 1.021
+    }
+   }
+  },
+  "glaze_board": {
+   "class": "dress_prop",
+   "tags": [
+    "ware"
+   ],
+   "story": "Test tiles on a board, a row to a firing: grey green, tea brown and crackle white.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/glaze_board_a.glb",
+      "res://assets/models/park/props/kilns/glaze_board_a_lod1.glb",
+      "res://assets/models/park/props/kilns/glaze_board_a_lod2.glb"
+     ],
+     "tris": [
+      872,
+      436,
+      164
+     ],
+     "radius": 1.051,
+     "height": 2.106
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/glaze_board_b.glb",
+      "res://assets/models/park/props/kilns/glaze_board_b_lod1.glb",
+      "res://assets/models/park/props/kilns/glaze_board_b_lod2.glb"
+     ],
+     "tris": [
+      788,
+      394,
+      148
+     ],
+     "radius": 1.051,
+     "height": 2.106
+    }
+   }
+  },
+  "hand_barrow": {
+   "class": "dress_prop",
+   "tags": [
+    "cart"
+   ],
+   "story": "A flat barrow parked with its handles up, ready for the next load.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/hand_barrow_a.glb",
+      "res://assets/models/park/props/kilns/hand_barrow_a_lod1.glb",
+      "res://assets/models/park/props/kilns/hand_barrow_a_lod2.glb"
+     ],
+     "tris": [
+      1212,
+      606,
+      281
+     ],
+     "radius": 1.375,
+     "height": 1.023
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/hand_barrow_b.glb",
+      "res://assets/models/park/props/kilns/hand_barrow_b_lod1.glb",
+      "res://assets/models/park/props/kilns/hand_barrow_b_lod2.glb"
+     ],
+     "tris": [
+      940,
+      470,
+      274
+     ],
+     "radius": 1.375,
+     "height": 0.888
+    }
+   }
+  },
+  "sherd_heap": {
+   "class": "dress_prop",
+   "tags": [
+    "ware"
+   ],
+   "story": "Pots that cracked in the fire, kept: ground small, they go into the next clay.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/sherd_heap_a.glb",
+      "res://assets/models/park/props/kilns/sherd_heap_a_lod1.glb",
+      "res://assets/models/park/props/kilns/sherd_heap_a_lod2.glb"
+     ],
+     "tris": [
+      688,
+      344,
+      200
+     ],
+     "radius": 1.69,
+     "height": 1.273
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/sherd_heap_b.glb",
+      "res://assets/models/park/props/kilns/sherd_heap_b_lod1.glb",
+      "res://assets/models/park/props/kilns/sherd_heap_b_lod2.glb"
+     ],
+     "tris": [
+      568,
+      284,
+      164
+     ],
+     "radius": 1.174,
+     "height": 1.175
+    },
+    "c": {
+     "lod": [
+      "res://assets/models/park/props/kilns/sherd_heap_c.glb",
+      "res://assets/models/park/props/kilns/sherd_heap_c_lod1.glb",
+      "res://assets/models/park/props/kilns/sherd_heap_c_lod2.glb"
+     ],
+     "tris": [
+      788,
+      394,
+      180
+     ],
+     "radius": 2.035,
+     "height": 1.392
+    }
+   }
+  },
+  "casting_flask": {
+   "class": "dress_prop",
+   "tags": [
+    "cast"
+   ],
+   "story": "Half a mould in its iron rings, dried loam still in it, waiting for its other half.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/casting_flask_a.glb",
+      "res://assets/models/park/props/kilns/casting_flask_a_lod1.glb",
+      "res://assets/models/park/props/kilns/casting_flask_a_lod2.glb"
+     ],
+     "tris": [
+      812,
+      406,
+      148
+     ],
+     "radius": 1.204,
+     "height": 1.089
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/casting_flask_b.glb",
+      "res://assets/models/park/props/kilns/casting_flask_b_lod1.glb",
+      "res://assets/models/park/props/kilns/casting_flask_b_lod2.glb"
+     ],
+     "tris": [
+      1384,
+      692,
+      204
+     ],
+     "radius": 1.488,
+     "height": 1.107
+    }
+   }
+  },
+  "ladle_stand": {
+   "class": "dress_prop",
+   "tags": [
+    "cast"
+   ],
+   "story": "A pouring ladle resting in its fork, scraped clean, its long handles for two.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/ladle_stand_a.glb",
+      "res://assets/models/park/props/kilns/ladle_stand_a_lod1.glb",
+      "res://assets/models/park/props/kilns/ladle_stand_a_lod2.glb"
+     ],
+     "tris": [
+      1404,
+      702,
+      210
+     ],
+     "radius": 1.9,
+     "height": 0.959
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/ladle_stand_b.glb",
+      "res://assets/models/park/props/kilns/ladle_stand_b_lod1.glb",
+      "res://assets/models/park/props/kilns/ladle_stand_b_lod2.glb"
+     ],
+     "tris": [
+      2172,
+      1086,
+      326
+     ],
+     "radius": 1.971,
+     "height": 0.959
+    }
+   }
+  },
+  "rest_bench": {
+   "class": "dress_prop",
+   "tags": [
+    "bench"
+   ],
+   "story": "A bench with its kettle and as many cups as there are people on the shift.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/rest_bench_a.glb",
+      "res://assets/models/park/props/kilns/rest_bench_a_lod1.glb",
+      "res://assets/models/park/props/kilns/rest_bench_a_lod2.glb"
+     ],
+     "tris": [
+      2488,
+      1244,
+      372
+     ],
+     "radius": 1.123,
+     "height": 1.082
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/rest_bench_b.glb",
+      "res://assets/models/park/props/kilns/rest_bench_b_lod1.glb",
+      "res://assets/models/park/props/kilns/rest_bench_b_lod2.glb"
+     ],
+     "tris": [
+      2296,
+      1148,
+      344
+     ],
+     "radius": 1.123,
+     "height": 1.082
+    }
+   }
+  },
+  "sherds": {
+   "class": "dress_prop",
+   "tags": [
+    "litter"
+   ],
+   "story": "A few sherds the broom has not come to yet.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/sherds_a.glb",
+      "res://assets/models/park/props/kilns/sherds_a_lod1.glb",
+      "res://assets/models/park/props/kilns/sherds_a_lod2.glb"
+     ],
+     "tris": [
+      1260,
+      630,
+      188
+     ],
+     "radius": 0.49,
+     "height": 0.155
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/sherds_b.glb",
+      "res://assets/models/park/props/kilns/sherds_b_lod1.glb",
+      "res://assets/models/park/props/kilns/sherds_b_lod2.glb"
+     ],
+     "tris": [
+      612,
+      306,
+      92
+     ],
+     "radius": 0.417,
+     "height": 0.13
+    },
+    "c": {
+     "lod": [
+      "res://assets/models/park/props/kilns/sherds_c.glb",
+      "res://assets/models/park/props/kilns/sherds_c_lod1.glb",
+      "res://assets/models/park/props/kilns/sherds_c_lod2.glb"
+     ],
+     "tris": [
+      1368,
+      684,
+      204
+     ],
+     "radius": 0.305,
+     "height": 0.144
+    }
+   }
+  },
+  "brick_bits": {
+   "class": "dress_prop",
+   "tags": [
+    "litter"
+   ],
+   "story": "Halves of brick kicked to the side of the way.",
+   "variants": {
+    "a": {
+     "lod": [
+      "res://assets/models/park/props/kilns/brick_bits_a.glb",
+      "res://assets/models/park/props/kilns/brick_bits_a_lod1.glb",
+      "res://assets/models/park/props/kilns/brick_bits_a_lod2.glb"
+     ],
+     "tris": [
+      352,
+      176,
+      82
+     ],
+     "radius": 0.764,
+     "height": 0.179
+    },
+    "b": {
+     "lod": [
+      "res://assets/models/park/props/kilns/brick_bits_b.glb",
+      "res://assets/models/park/props/kilns/brick_bits_b_lod1.glb",
+      "res://assets/models/park/props/kilns/brick_bits_b_lod2.glb"
+     ],
+     "tris": [
+      308,
+      154,
+      72
+     ],
+     "radius": 0.742,
+     "height": 0.17
+    }
+   }
+  }
+ }
+}

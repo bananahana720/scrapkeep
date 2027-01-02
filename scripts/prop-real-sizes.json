@@ -115,6 +115,26 @@
     "tally_post": [1.0, 1.8, "post with a tally board"],
     "cave_fern": [0.2, 1.5, "ferns and moss mats"],
     "drill_steels": [0.3, 2, "leaned drill steels"],
-    "mist_rings": [0.05, 0.7, "rimstone rings at a pool edge"]
+    "mist_rings": [0.05, 0.7, "rimstone rings at a pool edge"],
+    "pot_stack": [0.9, 1.8, "two layers of storage jars on a pallet"],
+    "ware_rack": [1.7, 2.6, "potter's drying rack"],
+    "saggar_row": [0.5, 2.8, "columns of fired clay boxes"],
+    "brick_pile": [0.3, 1.5, "bricks stacked crosswise"],
+    "coal_heap": [0.5, 2.0, "tipped coal with a standing shovel"],
+    "broom_rack": [1.6, 2.4, "rail for long brooms"],
+    "tool_rack": [1.4, 2.6, "rail for furnace pokers and tongs"],
+    "timber_rick": [0.8, 1.6, "rick of split cordwood"],
+    "rope_coil": [0.3, 0.8, "flat coil of thick rope"],
+    "post_lamp": [2.4, 4.0, "yard lamp on a wooden post"],
+    "salt_sacks": [0.5, 1.2, "filled 25 kg sacks, two deep"],
+    "clay_tub": [0.6, 1.2, "half barrel of clay"],
+    "glaze_board": [1.5, 2.2, "standing board of test tiles"],
+    "hand_barrow": [0.6, 1.2, "flat wooden barrow with its load"],
+    "sherd_heap": [0.4, 1.3, "waste heap of broken pots"],
+    "casting_flask": [0.7, 1.5, "bell founder's loam mould"],
+    "ladle_stand": [0.7, 1.2, "two-man foundry ladle in its fork"],
+    "rest_bench": [0.45, 1.1, "bench 0.45 m high with a kettle"],
+    "sherds": [0.05, 0.3, "loose sherds"],
+    "brick_bits": [0.07, 0.3, "broken bricks, 0.065 m high each"]
   }
 }

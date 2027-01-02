@@ -6,7 +6,7 @@
  "spawn": {"at": [0, -585], "heading_deg": 0},
  "atlas": {"origin": [0, 3200], "heading_deg": 0},
  "play_rect": [-420, -640, 840, 1240],
- "landmark": {"id": "ridge_gate", "kind": "headframe", "at": [0, 540], "size": [44, 110, 14], "yaw_deg": 0, "recipe": "greybox:grind_line", "budget": "hero_landmark", "sight_top": [0, 206, 540], "sight_share": 0.85, "beacon": [0, 440], "reach_m": 30, "warden": {"mounting": "yard", "anchor": [0, 96, 480], "path": [[0, 96, 480], [-40, 96, 440], [40, 96, 440]], "hardpoints": 0}, "bay_dock": {"at": [-58, 478], "facing_deg": 40}, "gate_slots": [{"at": [0, 508], "facing_deg": 0}, {"at": [-22, 508], "facing_deg": 0}], "light": "", "music": "landmark_hum", "fragment": ""},
+ "landmark": {"id": "ridge_gate", "kind": "headframe", "at": [0, 540], "size": [44, 110, 14], "yaw_deg": 0, "recipe": "landmark_ridge_gate", "budget": "hero_landmark", "sight_top": [0, 206, 540], "sight_share": 0.85, "beacon": [0, 440], "reach_m": 30, "warden": {"mounting": "yard", "anchor": [0, 96, 486], "path": [[0, 96, 486], [0, 96, 394]], "hardpoints": 3, "harpoon_anchor": true, "yard": {"middle": [0, 440], "gate": [15.5, 0, 523]}}, "bay_dock": {"at": [-58, 478], "facing_deg": 40}, "gate_slots": [{"at": [0, 508], "facing_deg": 0}, {"at": [-22, 508], "facing_deg": 0}], "light": "", "music": "landmark_hum", "fragment": ""},
  "waymarks": ["drop_in", "pan_steps", "crater", "landmark"],
  "routes": [
   {"id": "main", "from": "drop_in", "to": "landmark", "via": ["way_in", "pan_steps", "crater", "dragon_road", "keeper_yard"]},
@@ -177,6 +177,12 @@
   {"id": "hall_camp", "activity": "enemy_camp", "site": "scorched_bank", "at": [162, -127], "pack": ["lamp_swarm", "lamp_swarm", "chaser"], "pay": {"rarities": ["rare"]}},
   {"id": "gate_cache", "activity": "cracked_cache", "site": "gate_room", "at": [0, 568], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "box_cache", "activity": "cracked_cache", "site": "box_yard", "at": [-157, -6], "pack": [], "pay": {"rarities": ["rare"]}}
+ ],
+ "trace_rows": [
+  {"id": "kiln_way_track", "kind": "track", "points": [[6, -462], [5, -432], [7, -400]]},
+  {"id": "kiln_ring_round", "kind": "circle", "points": [[107.5, -186.2], [87.4, -196.4], [66.4, -204.5], [44.7, -210.3], [22.5, -213.8], [0, -215], [-22.5, -213.8], [-44.7, -210.3], [-66.4, -204.5], [-87.4, -196.4], [-107.5, -186.2]]},
+  {"id": "kiln_pan_stop", "kind": "stop", "at": [8, -262], "yaw_deg": 0},
+  {"id": "kiln_floor_skid", "kind": "skid", "at": [2, -40], "yaw_deg": 0}
  ],
  "wear_rows": [
   {"id": "middle_ruts", "points": [[0, -585], [0, -330], [0, -120], [0, 60]], "width_m": 6.5},

@@ -95,8 +95,6 @@ func _rules() -> void:
 	_t.eq("a bolt that burns out on the ball reads its row", DeathTips.line("lightning"), DeathTips.ROWS["lightning"])
 	_t.eq("a bolt that burns out is named", DeathCause.line("lightning"), "Scrapped by a bolt that burned out.")
 	_t.check("no plating is no gap", not DeathTips.short_build({"punch": 0.0, "plating": 0.0}) and not DeathTips.short_build({}))
-	_t.eq("the note as one line", DeathTips.shown(DeathTips.ROWS["E01"]), "Next shift: Ram a chaser while it crouches to lunge. The lunge never comes.")
-	_t.eq("nothing to say shows nothing", DeathTips.shown(""), "")
 	var lines: Array = DeathTips.ROWS.values() + DeathTips.BY_THREAT.values() + [DeathTips.DRAWN, DeathTips.GAP % [999, "Admiral Brindle", 999]]
 	var bad := PackedStringArray()
 	for said in lines:
@@ -161,33 +159,25 @@ func _tag_on_summary() -> void:
 	_t.eq("the run is over", _game.flow.state_name(), "summary")
 	_t.check("a short build reads the gap", _game.flow.death_tip.begins_with("Punch ") and _game.flow.death_tip.contains("met the Warden's plating %d." % int(plating)),
 		_game.flow.death_tip)
-	_t.eq("the note says it", screens.tip_text(), "Next shift: " + _game.flow.death_tip)
 	var body: PackedStringArray = screens.body_text().split("\n")
-	_t.check("the screen reads pilot, cause, and the note before the choices", body.size() > 2 and body[1] == "Scrapped by the Warden."
-			and body.find(screens.tip_text()) > 1 and body.find(screens.tip_text()) < body.find(""), " | ".join(body))
-	# W1-75: the Foreman logs the loss under the cause, and the crew's note still comes after it.
+	_t.check("the screen reads what broke the ball, what would have answered it, and how far the run got", body.size() > 3
+			and body[0] == "Scrapped by the Warden." and body[1] == _game.flow.death_tip and body[2].begins_with("Stage 1 of "), " | ".join(body))
+	# W1-75: the Foreman logs the loss under all of it.
 	var memo: String = DeathCause.memo(_game.run.run_seed, _game.run.stage)
-	_t.check("the Foreman's loss memo follows the cause, before the crew's note", body.size() > 2 and body[2] == memo
-			and DeathCause.LOSS_MEMOS.any(func(m): return memo.ends_with(m)) and body.find(memo) >= 0 and body.find(memo) < body.find(screens.tip_text()), " | ".join(body))
+	_t.check("the Foreman's loss memo comes last, before the choices", body[3] == memo
+			and DeathCause.LOSS_MEMOS.any(func(m): return memo.ends_with(m)) and body.find("") == 4, " | ".join(body))
 	await _frames(3)
-	var words: Array = []
-	for group in screens._stats.get_children():
-		for cell in group.get_child(group.get_child_count() - 1).get_children():
-			words.append((cell.get_child(1) as Label).text)
-	_t.check("each of the summary's stats has its word under its icon, and the word says what it counts",
-		words == ["TIME", "STAGES", "CLOCKED OUT", "SCRAP", "PARTS BOLTED ON"], str(words))
-	var saved: Dictionary = _game.run.summary()
-	saved["save_used"] = 1
-	var saved_words: Array = screens.summary_chips(saved, _game.ctx.stages.COUNT).map(func(chip): return String(chip[2]))
-	_t.check("the earned save shows only on a run that used it", not words.has("SAVE USED") and saved_words.back() == "save used" and saved_words.size() == words.size() + 1,
-		str(saved_words))
+	@warning_ignore("unsafe_method_access")
+	var others: Array = screens._comic_row.get_children().filter(func(child: Control) -> bool: return child.visible and child != screens.comic_page() and child != screens._results_pilot)
+	@warning_ignore("unsafe_method_access")
+	_t.check("no box of numbers stands beside the run's pictures", others.is_empty() and screens.find_children("*", "ScrollContainer", true, false).filter(func(node: Control) -> bool: return node.is_visible_in_tree()).is_empty(), str(others))
 	var comic: Control = screens.comic_page()
 	var floor_y: float = screens._screen().y - 8.0
 	_t.check("the summary's column is on the screen, title to buttons", screens._title.get_global_rect().position.y >= 0.0
 			and screens._actions.get_global_rect().end.y <= floor_y and not screens._choices.visible,
 		"title from %.0f, buttons to %.0f of %.0f" % [screens._title.get_global_rect().position.y, screens._actions.get_global_rect().end.y, floor_y])
-	_t.check("a body past three lines takes its extra lines from the comic page, down to a floor", is_equal_approx(screens.comic_height(900.0, 3, 33.0), 450.0)
-			and is_equal_approx(screens.comic_height(900.0, 5, 33.0), 384.0) and is_equal_approx(screens.comic_height(900.0, 1, 33.0), 450.0)
+	_t.check("a body past three lines takes its extra lines from the comic page, down to a floor", is_equal_approx(screens.comic_height(900.0, 3, 33.0), 540.0)
+			and is_equal_approx(screens.comic_height(900.0, 5, 33.0), 474.0) and is_equal_approx(screens.comic_height(900.0, 1, 33.0), 540.0)
 			and is_equal_approx(screens.comic_height(900.0, 40, 33.0), screens.COMIC_MIN_HEIGHT), "comic_height")
 	# The real path: a long shift board line lands on the summary after the page (a first win
 	# with every stamp at once), and the page gives up the height so the buttons stay on screen.
@@ -217,11 +207,6 @@ func _tag_on_summary() -> void:
 	told.text = body_before
 	screens._fit_comic()
 	await _frames(2)
-	var chase: Control = screens._chase
-	_t.check("the comic page stands between the chase plate and the note", comic != null and comic != screens._tip and comic != chase
-			and chase != null and chase.get_index() == 0 and comic.get_index() == 1 and screens._tip.get_index() == 2
-			and chase.global_position.x + chase.size.x <= comic.global_position.x and screens._tip.global_position.x >= comic.global_position.x + comic.size.x,
-		"chase %s, comic %s, note at %.0f" % [chase, comic, screens._tip.global_position.x])
 	var room: Vector2 = screens._screen()
 	var last: Control = screens.button_for("camp")
 	_t.check("the column still ends on the screen", screens._title.global_position.y >= 0.0 and last.global_position.y + last.size.y <= room.y,
@@ -251,14 +236,15 @@ func _tag_on_summary() -> void:
 		_game.run.damage(9999.0, "pocket_veil" if T.plant_active("--plant-nameless-blow") else source)
 		await _frames(3)
 		var page: PackedStringArray = _game.screens.body_text().split("\n")
-		read[source] = page[1] if page.size() > 1 and page.has("Next shift: " + DeathTips.ROWS[source]) else " | ".join(page)
+		read[source] = page[0] if page.size() > 1 and page[1] == DeathTips.ROWS[source] else " | ".join(page)
 	_t.eq("the page after a death to the Waking names each blow, with its own note", read, WAKING_PAGE)
 	await _stripped_by_the_fight()
 	await _die_to_the_boss()
 	_game.flow.new_run()
 	await _frames(3)
-	_t.check("a new run clears the tip and the tag", _game.flow.death_tip == "" and screens.tip_text() == "",
-		"tip '%s', tag '%s'" % [_game.flow.death_tip, screens.tip_text()])
+	@warning_ignore("unsafe_method_access")
+	_t.check("a new run clears the tip and the tag", _game.flow.death_tip == "" and screens.memo_text() == "",
+		"tip '%s', memo '%s'" % [_game.flow.death_tip, screens.memo_text()])
 	_game.combat.heft_override = -1.0
 
 
@@ -317,8 +303,9 @@ func _still_first() -> void:
 		"down at once %s, down three frames on %s" % [held, not screens.visible])
 	_game.run_moments._grabs_pending = 0
 	await _frames(2)
-	_t.check("and comes up once the still is read back", screens.visible and screens.tip_text() != "" and screens._actions.get_child_count() > 0,
-		"up %s, tip '%s', actions %d" % [screens.visible, screens.tip_text(), screens._actions.get_child_count()])
+	@warning_ignore("unsafe_method_access")
+	_t.check("and comes up once the still is read back", screens.visible and screens._body.text.contains(_game.flow.death_tip) and screens._actions.get_child_count() > 0,
+		"up %s, body '%s', actions %d" % [screens.visible, screens._body.text, screens._actions.get_child_count()])
 	_game.flow.new_run()
 	await _frames(5)
 

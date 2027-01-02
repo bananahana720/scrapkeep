@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  MAX_TOTAL_MS,
   bareCode,
   isToolCode,
   judgeRun,
@@ -13,6 +14,7 @@ import {
   readLines,
   takeOut,
 } from "./prove-check.mjs";
+import { GITHUB_SLOWNESS } from "./sketch-fast.mjs";
 
 const src = "sketches/core-loop/src/rig.gd";
 const own = "sketches/core-loop/tests/rig_test.gd";
@@ -31,6 +33,28 @@ test("only words and comments: nothing to prove; an identifier in quotes is code
   assert.equal(say('call("open_gate")', 'call("shut_gate")'), "missing");
   assert.equal(plan([change("docs/a.md", "", "")]).state, "nothing");
   assert.equal(bareCode("scripts/a.mjs", "// word\nconst a = 1;"), "const a = 1;");
+});
+
+test("a few quick checks a batch names are tried before a long one, which is still tried in time", () => {
+  const at = (name) => `sketches/core-loop/tests/${name}_test.gd`;
+  const lamp = {
+    file: "sketches/core-loop/src/lamp.gd",
+    status: "M",
+    old: "var a = 1",
+    now: "var a = 2",
+  };
+  const edited = { file: at("edited"), status: "M", old: "", now: "" };
+  const quick = Array.from({ length: 12 }, (_, i) => `q${i}`);
+  const text = `a\n\n${["long", ...quick].map((name) => `Check: ${name}_test`).join("\n")}`;
+  const ms = (file) => (file === at("long") ? 515_000 : 17_000);
+  const { tries } = planProof([lamp, edited], [{ text, files: [lamp.file] }], { ms });
+  const order = [...quick.slice(0, 9), "long", ...quick.slice(9), "edited"];
+  assert.deepEqual(tries, order.map(at));
+  const before = tries.slice(0, tries.indexOf(at("long")));
+  const onGithub = before.reduce((sum, file) => sum + ms(file) * GITHUB_SLOWNESS, 0);
+  assert.ok(onGithub <= MAX_TOTAL_MS);
+  const slower = planProof([lamp], [{ text, files: [lamp.file] }], { ms: (file) => ms(file) + 1 });
+  assert.equal(slower.tries[0], at("long"), "nothing over the limit moves forward");
 });
 
 test("code needs a check of its own, a named one or a reason", () => {
@@ -248,6 +272,11 @@ test("the change goes out and comes back byte for byte, with the right to run", 
     putBack();
     assert.equal(String(git("status", "--porcelain")), "");
     assert.ok(statSync(path.join(dir, "new.sh")).mode & 0o100);
+    // quirk: git marks a file that the checkout leaves out, as the job on GitHub does with the big ones.
+    git("update-index", "--skip-worktree", "map.res");
+    rmSync(path.join(dir, "map.res"));
+    takeOut(dir, "HEAD~1", code)();
+    assert.equal(String(git("status", "--porcelain")), "");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

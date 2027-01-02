@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-deep-works-brushes-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-deep-works-brushes-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_deep_works_brushes.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-deep-works-brushes-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_deep_works_brushes.wav",
    "bpm_before": 103.99,
    "bpm_after": 104.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_deep_works_brushes/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_deep_works_brushes/drums.wav",
      "sha256": "3f9f861797f29c248fd134fe9899b7e176214f0339217b3e1e9badced70df05b"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_deep_works_brushes/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_deep_works_brushes/bass.wav",
      "sha256": "6cd01279f4a0e485a2cfaf1b6f42aae14d8379aca3b7ef2973922b50b68d4e86"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_deep_works_brushes/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_deep_works_brushes/other.wav",
      "sha256": "65df7e741b738320d86b8b80332b1af6aef1cdfda7527563d69bf27f37b76077"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_deep_works_brushes/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_deep_works_brushes/vocals.wav",
      "sha256": "c3b9d18ddff4108e560bf2067e2b3a5cc2595304481dc7c59a9e0821b9458bdb"
     }
    },

@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-mind-modal-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-mind-modal-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_mind_modal.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-mind-modal-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_mind_modal.wav",
    "bpm_before": 128.99,
    "bpm_after": 129.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_mind_modal/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_mind_modal/drums.wav",
      "sha256": "c683d9a07aef85d67d62764cb48676f93272cf48be4b82a44aa6c0cbedf10b35"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_mind_modal/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_mind_modal/bass.wav",
      "sha256": "4e738a9f4f58347a8397a532df59f9e5a8683f14a99f36dd7b45ac72ae02649e"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_mind_modal/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_mind_modal/other.wav",
      "sha256": "7313611ca385851bfcb054250c4cdb9dc69a73e941b0c85b8d456781d370c7dd"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_mind_modal/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_mind_modal/vocals.wav",
      "sha256": "45291994c0fa1d331522e092239eeee197ee519d94cf24dbc15eb78b89625880"
     }
    },

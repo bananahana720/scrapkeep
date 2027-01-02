@@ -138,6 +138,7 @@ func _run() -> void:
 
 	var environments := _count_environments(_game)
 	# K enters the walk.
+	var _pad0 := _t.eq("the pad's Interact on the plain title presses nothing", _pad_key(JOY_BUTTON_Y), KEY_NONE)
 	_game.screen_key(KEY_K)
 	await _frames(3)
 	_t.check("K finds the hub built", _hub.built and _hub.root != null, "")
@@ -189,6 +190,7 @@ func _run() -> void:
 			_t.check("camp piece %s has socket %s" % [stem, socket_name], _hub.has_socket(stem, socket_name))
 
 	# Station keys do nothing outside a zone.
+	var _pad1 := _t.eq("the pad's Interact outside a zone presses nothing", _pad_key(JOY_BUTTON_Y), KEY_NONE)
 	_t.check("R outside a zone is not a station key", not _game.screen_key(KEY_R) and not _screens.radio_open(), "")
 	_t.check("Space outside the gate is the jump", not _game.screen_key(KEY_SPACE) and flow.state_name() == "title", "")
 
@@ -222,15 +224,16 @@ func _run() -> void:
 	await _frames(2)
 	_t.check("Escape on a page returns to the walk, not the title", not _screens.radio_open() and _screens.walk_live(), "")
 	# Pad A presses the station the ball is in.
-	_t.eq("pad A in a zone is that station's key", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_R)
-	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
+	_t.eq("pad A in a zone is that station's key", _pad_key(JOY_BUTTON_A), KEY_R)
+	var _pad2 := _t.eq("the pad's Interact in a zone is that station's key", _pad_key(JOY_BUTTON_Y), KEY_R)
+	_game.screen_key(_pad_key(JOY_BUTTON_A))
 	await _frames(2)
 	_t.check("pad A opens the radio page", _screens.radio_open(), "")
 	Push.pad(root, JOY_BUTTON_B)
 	await _frames(2)
 	_t.check("pad B on a page returns to the walk", not _screens.radio_open() and _screens.walk_live(), "")
 	await _put_in("achieve")
-	_t.eq("pad A in the trophy wall's zone is E", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_E)
+	_t.eq("pad A in the trophy wall's zone is E", _pad_key(JOY_BUTTON_A), KEY_E)
 	for rolls: int in [KEY_W, KEY_A, KEY_S, KEY_D]:
 		_game.screen_key(rolls)
 	await _frames(1)
@@ -335,7 +338,7 @@ func _run() -> void:
 		_t.eq("%s: the flow stays on the title under hotkeys" % id, flow.state_name(), "title")
 		_t.check("%s: the same page stays open and nothing stacks" % id, _stack() == before and _screens.walking()
 			and not _screens.walk_live(), "%s vs %s" % [_stack(), before])
-		_t.eq("%s: pad A opens nothing under a page" % id, _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_NONE)
+		_t.eq("%s: pad A opens nothing under a page" % id, _pad_key(JOY_BUTTON_A), KEY_NONE)
 		if id == "scrapbook":
 			Push.key(root, KEY_ESCAPE)
 			await _frames(2)
@@ -446,6 +449,10 @@ func _pad(button: JoyButton) -> InputEventJoypadButton:
 	event.button_index = button
 	event.pressed = true
 	return event
+
+
+func _pad_key(button: JoyButton) -> int:
+	return _game.pad_screen_key(_pad(button))
 
 
 # What is open over the walk: every page and the walk page, for the leak checks.

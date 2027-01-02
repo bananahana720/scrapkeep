@@ -62,15 +62,10 @@ func _end_at(stage: int, won: bool) -> void:
 	_game.flow._end_run(won)
 
 
-func _check_recap(state: String) -> void:
-	var ledger = _game.screens.find_child("RunLedger", true, false)
-	var words := ""
-	for label in ledger.find_children("*", "Label", true, false):
-		words += label.text + " "
-	_t.check(state + " shows the build and damage", ledger.visible and words.contains("Spring Shims")
-		and words.contains("37 hull damage") and words.contains("Synergies"), words)
-	_t.check(state + " uses player language", not words.contains("_") and not words.contains("--")
-		and not words.to_lower().contains("seed"), words)
+func _check_page(state: String) -> void:
+	@warning_ignore("unsafe_method_access")
+	var said: String = _game.screens.body_text()
+	_t.check(state + " says what broke the ball and how far the run got", said.contains("Slag press") and said.contains("Stage "), said)
 
 
 func _run() -> void:
@@ -97,7 +92,6 @@ func _run() -> void:
 	_t.check("final win: the ending page is open", screens.ending_open(), "closed")
 	_t.eq("final win: the page title is ENDING's", screens._ending_title.text, String(Worlds.ENDING["title"]))
 	_t.check("final win: the summary actions are hidden", not screens._actions.visible, "actions visible")
-	_t.check("final win: the stats are hidden", not screens._stats.visible, "stats visible")
 	_t.check("final win: the comic row is hidden under the page", not screens._comic_row.visible, "comic row visible")
 	_key(KEY_SPACE)
 	await process_frame
@@ -131,13 +125,11 @@ func _run() -> void:
 	_t.check("bot: the summary reads RUN COMPLETE", screens._title.text.contains("RUN COMPLETE"), screens._title.text)
 	_game.bot_driven = false
 
-	_game.run.parts.assign(["spring_shims"])
-	_game.run.metrics.hull_damage = 37.0
 	_game.flow.death_cause = "Slag press"
 	_game.events.flow_changed.emit("dead")
-	_check_recap("dead")
+	_check_page("dead")
 	_end_at(StageDefs.COUNT, false)
-	_check_recap("summary")
+	_check_page("summary")
 	_t.eq("loss: state is summary", flow.state_name(), "summary")
 	_t.check("loss: no ending page", not screens.ending_open(), "open")
 	_t.check("loss: the actions show", screens._actions.visible, "hidden")

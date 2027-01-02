@@ -178,14 +178,14 @@ func _shows(blow: Callable) -> Dictionary:
 	_stand_ahead()
 	vfx.hit_light.clear()
 	var vanes: Node = _game.presentation.panel_fx.find_child("InductionVanes", true, false)
-	for leap in vanes.get_children().filter(func(child): return child.has_method("busy")):
+	for leap in vanes.find_children("*", "MeshInstance3D", true, false).filter(func(child): return child.has_method("busy")):
 		leap.clear()
 	# A heavy ball, which gets the most light.
 	player_fx.might = 1.0
 	var marks: int = vfx.spawned.get("enemy_struck", 0)
 	blow.call()
-	# The vanes are told at once; with nothing fitted to leap from they are put away again on the next frame.
-	var leaping := vanes.get_children().any(func(child): return child.has_method("busy") and child.busy())
+	# The vanes are told at once.
+	var leaping := vanes.find_children("*", "MeshInstance3D", true, false).any(func(child): return child.has_method("busy") and child.busy())
 	await process_frame
 	return {"vanes": leaping, "lights": int(vfx.hit_light.live()), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks}
 

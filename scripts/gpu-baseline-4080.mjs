@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { hardenGamescopeLaunch } from "./dev-console.mjs";
+import { hardenGamescopeLaunch, softwareVulkanEnv } from "./dev-console.mjs";
 import { BUDGET, HORDE_SCENES } from "./frametime-check.mjs";
 import { isMain, parseCliArgs, REPO_ROOT, writeJsonAtomic } from "./lib/cli.mjs";
 import { isolatedXdgStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
@@ -28,19 +28,65 @@ const targets = [
     return { id, stage, map: parks[stage - 1], packs, mobs };
   }),
 ];
+const rides = [
+  ...[...parks, "park_kilns", "park_track"].map((map, i) => ({
+    id: `ride_${map}`,
+    stage: i + 1,
+    map,
+    ride: true,
+    ...(i < parks.length ? {} : { table: "beyond" }),
+  })),
+  ...[6, 25].map((packs) => ({
+    id: `ride_fight_${packs * 4}`,
+    stage: 5,
+    map: "park_islands",
+    packs,
+    mobs: packs * 4,
+    ride: true,
+  })),
+];
+
+const FIGHTS = {
+  real: "the park's own fight",
+  respawn: "STRESS TEST, every fallen machine is replaced at once",
+  undying: "STRESS TEST, no machine ever falls",
+};
 
 export function options(argv) {
   const { values: v } = parseCliArgs(argv, {
-    flags: ["dry-run", "keep-state"],
-    values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load"],
+    flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only"],
+    values: [
+      "only",
+      "passes",
+      "warmup-s",
+      "sample-s",
+      "out",
+      "max-load",
+      "census-frames",
+      "fight",
+      "switch-rounds",
+      "switch-only",
+    ],
   });
-  const ids = v.only?.split(",") ?? targets.map((t) => t.id);
-  const selected = ids.map((id) => targets.find((t) => t.id === id));
+  const ride = v.ride || v["counts-only"];
+  const known = ride ? rides : targets;
+  const ids = v.only?.split(",") ?? known.map((t) => t.id);
+  const selected = ids.map((id) => known.find((t) => t.id === id));
   if (selected.includes(undefined) || new Set(ids).size !== ids.length)
-    throw new Error("Expected unique targets from " + targets.map((t) => t.id).join(", "));
-  const passes = Number(v.passes ?? 3),
-    warmup_s = Number(v["warmup-s"] ?? 4),
-    sample_s = Number(v["sample-s"] ?? 5),
+    throw new Error("Expected unique targets from " + known.map((t) => t.id).join(", "));
+  const fight = v.fight ?? "real";
+  if (!Object.hasOwn(FIGHTS, fight))
+    throw new Error("Expected a fight from " + Object.keys(FIGHTS).join(", "));
+  const switchRounds = Number(v["switch-rounds"] ?? 0);
+  if (!Number.isSafeInteger(switchRounds) || switchRounds < 0)
+    throw new Error("Invalid switch rounds");
+  const anyCard = v["any-card"] || v["counts-only"];
+  const censusFrames = Number(v["census-frames"] ?? (v["counts-only"] ? 1 : 30));
+  if (!Number.isSafeInteger(censusFrames) || censusFrames < 1)
+    throw new Error("Invalid census frames");
+  const passes = Number(v.passes ?? (ride ? 1 : 3)),
+    warmup_s = Number(v["warmup-s"] ?? (v["counts-only"] ? 0 : 4)),
+    sample_s = Number(v["sample-s"] ?? (v["counts-only"] ? 1 : 5)),
     maxLoad = Number(v["max-load"] ?? Math.min(40, os.cpus().length));
   if (
     !Number.isSafeInteger(passes) ||
@@ -52,23 +98,78 @@ export function options(argv) {
   )
     throw new Error("Invalid pass count, duration or load limit");
   return {
-    targets: selected,
+    targets: selected.map((t) => ({
+      ...t,
+      fight: t.mobs ? fight : "none",
+      ...(switchRounds
+        ? { switch_rounds: switchRounds, switch_only: v["switch-only"]?.split(";") ?? [] }
+        : {}),
+      ...(ride ? { census_frames: censusFrames } : {}),
+      ...(anyCard ? { any_card: true } : {}),
+      ...(v["counts-only"] ? { counts_only: true } : {}),
+    })),
     passes,
     warmup_s,
     sample_s,
     maxLoad,
     out: path.resolve(v.out ?? local),
     dryRun: v["dry-run"],
+    countsOnly: v["counts-only"],
   };
 }
 
-export function launch(dir) {
+// quirk: A computer without a card runs out of memory on the game's drawing programs. This driver stands before the software
+// quirk: one and draws nothing. The engine counts what it asks for, so its counts stay true.
+function countingDriver() {
+  const folder = path.join(REPO_ROOT, "artifacts/local/count-driver");
+  const library = path.join(folder, "count_driver.so");
+  const source = path.join(REPO_ROOT, "tools/cloud/count_driver.c");
+  mkdirSync(folder, { recursive: true });
+  const build = ["-shared", "-fPIC", "-fvisibility=hidden", "-O1", "-o", library, source, "-ldl"];
+  execFileSync("gcc", build, { stdio: "inherit" });
+  const file = path.join(folder, "count_driver.json");
+  writeJsonAtomic(file, {
+    file_format_version: "1.0.1",
+    ICD: { api_version: "1.4.354", library_arch: "64", library_path: library },
+  });
+  return { VK_DRIVER_FILES: file };
+}
+
+// quirk: Without the PC's own screen program: out of sight on a Mac, on a made-up screen on a Linux machine without a card.
+function plainLaunch(dir, env) {
+  const mac = process.platform === "darwin";
+  const hidden = ["--embedded", "--rendering-driver", "metal", "--debug"];
+  const game = [
+    ...(mac ? [...hidden, "--skip-breakpoints", "--ignore-error-breaks"] : []),
+    "--disable-vsync",
+    "--audio-driver",
+    "Dummy",
+    "--resolution",
+    "1920x1080",
+    "--path",
+    path.join(REPO_ROOT, "sketches/core-loop"),
+    "--script",
+    "res://tools/gpu_baseline.gd",
+    "--",
+    path.join(dir, "target.json"),
+  ];
+  if (mac) return { command: resolveGodotBinary(), args: game, env };
+  const screen = ["-a", "-s", "-screen 0 1920x1080x24"];
+  return {
+    command: "xvfb-run",
+    args: [...screen, resolveGodotBinary(), ...game],
+    env: softwareVulkanEnv(env),
+  };
+}
+
+export function launch(dir, { any_card: anyCard } = {}) {
   const env = isolatedXdgStateEnv(
     { ...process.env, HOME: path.join(dir, "home"), XDG_STATE_HOME: path.join(dir, "state") },
     dir,
   );
   env.DISABLE_GAMESCOPE_WSI = "1";
   env.XDG_CACHE_HOME = path.resolve(dir, "../..", "shared-cache");
+  if (anyCard) return plainLaunch(dir, env);
   return hardenGamescopeLaunch(
     {
       wrapper: "gamescope",
@@ -193,15 +294,52 @@ function sceneMatches(scene, spec) {
   return scene === "stage" || scene === "beacon";
 }
 
+function crowdIsRight(sample, spec) {
+  if (!spec.mobs) return sample.mobs === 0;
+  const alive = spec.fight === "real" ? sample.mobs_at_start : sample.mobs;
+  const fought = sample.combat_s > 0 && sample.shots > 0 && sample.peak_bolts > 0;
+  return (
+    sample.fight === spec.fight &&
+    alive === spec.mobs &&
+    (spec.fight === "real" || sample.enemy_nodes === spec.mobs) &&
+    (spec.counts_only || fought)
+  );
+}
+
+const sumOf = (rows, key) => rows.reduce((sum, row) => sum + row[key], 0);
+const stepOf = (rows) => sumOf(rows, "physics_ms") / Math.max(1, sumOf(rows, "physics_ticks"));
+
+export function eachSecond(frames) {
+  const seconds = [];
+  let clock = 0;
+  for (const row of frames) {
+    (seconds[Math.floor(clock / 1000)] ??= []).push(row);
+    clock += row.frametime_ms;
+  }
+  let fallen = 0;
+  let struck = 0;
+  return Array.from(seconds, (rows) => {
+    if (!rows) return null;
+    const last = rows.at(-1);
+    const row = {
+      pictures: rows.length,
+      p50_ms: median(rows.map((f) => f.frametime_ms).sort((a, b) => a - b)),
+      step_ms: stepOf(rows),
+      standing: last.standing,
+      fell: last.fallen - fallen,
+      hits: last.struck - struck,
+    };
+    ({ fallen, struck } = last);
+    return row;
+  });
+}
+
 export function summarizeSample(sample, spec) {
   const { frames, ...meta } = sample;
   if (
     sample.id !== spec.id ||
     !sceneMatches(sample.scene, spec) ||
-    (spec.mobs &&
-      (sample.enemy_nodes !== spec.mobs ||
-        !(sample.combat_s > 0 && sample.shots > 0 && sample.peak_bolts > 0))) ||
-    sample.mobs !== (spec.mobs ?? 0) ||
+    !crowdIsRight(sample, spec) ||
     !(sample.drawn_frames > 0) ||
     sample.drawn_frames !== frames?.length ||
     !Array.isArray(frames) ||
@@ -209,7 +347,7 @@ export function summarizeSample(sample, spec) {
   )
     throw new Error("Missing scene or drawn frames for " + spec.id);
   if (
-    !/RTX 4080\b/i.test(sample.adapter) ||
+    (!spec.any_card && !/RTX 4080\b/i.test(sample.adapter)) ||
     sample.profile !== "default" ||
     sample.preset !== "high" ||
     sample.max_fps !== 0 ||
@@ -217,11 +355,13 @@ export function summarizeSample(sample, spec) {
     sample.size?.join("x") !== "1920x1080"
   )
     throw new Error("Wrong adapter, profile, preset, pacing or size: " + JSON.stringify(meta));
+  // quirk: Godot has no clock for the graphics time on a Mac and says 0 there.
+  const mayBeZero = ["physics_ms", ...(spec.any_card ? ["gpu_ms"] : [])];
   const column = (key) =>
     frames
       .map((row) => {
         const value = row[key];
-        if (!Number.isFinite(value) || value < 0 || (key !== "physics_ms" && value === 0))
+        if (!Number.isFinite(value) || value < 0 || (!mayBeZero.includes(key) && value === 0))
           throw new Error("Invalid " + key + " for " + spec.id);
         return value;
       })
@@ -250,6 +390,8 @@ export function summarizeSample(sample, spec) {
     gpu_ms: median(column("gpu_ms")),
     render_cpu_ms: median(column("render_cpu_ms")),
     physics_ms: physics.reduce((a, b) => a + b, 0) / frames.length,
+    physics_step_ms: stepOf(frames),
+    ...(spec.mobs ? { each_second: eachSecond(frames) } : {}),
     p99_physics_ms: pct(physics, 0.99),
   };
 }
@@ -274,7 +416,8 @@ function aggregate(rows) {
   const gpu = stats.gpu_ms.median;
   const render = stats.render_cpu_ms.median;
   let limiter;
-  if (stats.physics_ms.median > Math.max(gpu, render)) limiter = "physics_step";
+  if (gpu === 0) limiter = "unknown: no graphics clock";
+  else if (stats.physics_ms.median > Math.max(gpu, render)) limiter = "physics_step";
   else if (render > gpu)
     limiter = stats.draw_calls.median > 700 ? "draw_call_submission" : "render_cpu";
   else limiter = stats.primitives.median > 400000 ? "geometry_primitives" : "shader_fill_or_gpu";
@@ -312,6 +455,7 @@ export async function measure(config, run, check = guardLoad) {
       }
       try {
         if (sample) results[target.id] = summarizeSample(sample, spec);
+        if (sample && target.mobs) console.log(`${target.id}: ${fightLine(results[target.id])}`);
       } catch (error) {
         reason ??= error.message;
       }
@@ -328,15 +472,296 @@ export async function measure(config, run, check = guardLoad) {
   return { passes, summary, failures };
 }
 
+const TIMES = { gpu_ms: "GPU ms", render_cpu_ms: "Render CPU ms", frame_ms: "Frame ms" };
+const COST_KEYS = ["draws", "triangles", "shadow_draws", "shadow_triangles", ...Object.keys(TIMES)];
+const SOFTWARE = /llvmpipe|lavapipe|swiftshader/i;
+
+// quirk: without a clock for the graphics time, what the whole picture takes less has to do.
+const timesOf = ({ adapter, gpu_ms: gpu }) =>
+  SOFTWARE.test(adapter) ? [] : gpu > 0 ? ["gpu_ms", "render_cpu_ms"] : ["frame_ms"];
+// quirk: a stall falls into one pass and not into the next, so a time holds only where the passes agree.
+const APART_MS = 1;
+const APART_SHARE = 0.5;
+
+function middleOf(rows, times, passes = rows.length) {
+  const sorted = (key) => rows.map((row) => row[key]).sort((a, b) => a - b);
+  const out = { ...rows[0] };
+  for (const key of COST_KEYS) out[key] = median(sorted(key));
+  if (passes < 2 || !times.length) return out;
+  out.spread = times.map((key) => [sorted(key)[0], sorted(key).at(-1)]);
+  out.seen = rows.length;
+  out.apart =
+    rows.length < passes ||
+    times.some((key, i) => {
+      const [low, high] = out.spread[i];
+      return high - low > Math.max(APART_MS, Math.abs(out[key]) * APART_SHARE);
+    });
+  return out;
+}
+
+const farthest = (rows) =>
+  Object.fromEntries(
+    COST_KEYS.map((key) => [
+      key,
+      rows.map((row) => row[key]).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a)),
+    ]),
+  );
+
+const byName = (tables, times) =>
+  Object.fromEntries(
+    [...new Set(tables.flatMap((table) => Object.keys(table)))].map((name) => [
+      name,
+      middleOf(tables.map((table) => table[name]).filter(Boolean), times, tables.length),
+    ]),
+  );
+
+export function middlePictures(samples, times) {
+  const places = new Map();
+  for (const { cost } of samples)
+    for (const picture of cost.pictures) {
+      const place = `${picture.stop} ${picture.turn}`;
+      places.set(place, [...(places.get(place) ?? []), picture]);
+    }
+  return [...places.values()].map((same) => {
+    const unsteady = new Set(
+      same.flatMap(({ parts }) => Object.keys(parts).filter((name) => parts[name].unsteady)),
+    );
+    const parts = byName(
+      same.map((picture) => picture.parts),
+      times,
+    );
+    for (const [name, row] of Object.entries(parts)) row.unsteady = unsteady.has(name);
+    return {
+      ...same[0],
+      seen: same.length,
+      whole: middleOf(
+        same.map((picture) => picture.whole),
+        [],
+      ),
+      drift: farthest(same.map((picture) => picture.drift)),
+      parts,
+      groups: byName(
+        same.map((picture) => groupParts(picture.parts)),
+        times,
+      ),
+      passes: byName(
+        same.map((picture) => picture.passes),
+        times,
+      ),
+    };
+  });
+}
+
+const spreadCell = (row) =>
+  (row.spread ?? []).map(([low, high]) => `${low.toFixed(2)} to ${high.toFixed(2)}`).join(", ") +
+  (row.apart ? `, NOT USABLE${row.seen > 1 ? "" : ", seen in one pass"}` : "");
+
+const total = (row, times) => times.reduce((sum, key) => sum + row[key], 0);
+
+// quirk: what draws nothing costs nothing, whatever a stall of the machine says at that moment.
+const drawn = (row) => row.draws + row.shadow_draws > 0;
+
+export function rankParts({ parts, whole }, times) {
+  const calls = whole.draws + whole.shadow_draws;
+  const triangles = whole.triangles + whole.shadow_triangles;
+  const share = (row) =>
+    ((row.draws + row.shadow_draws) / calls + (row.triangles + row.shadow_triangles) / triangles) /
+    2;
+  const weight = times.length ? (row) => total(row, times) : share;
+  return Object.entries(parts)
+    .filter(([, row]) => drawn(row))
+    .map(([part, row]) => ({ part, ...row, share: share(row) }))
+    .filter((row) => row.share > 0.001 || (times.length && weight(row) > 0.05))
+    .sort((a, b) => Boolean(a.apart) - Boolean(b.apart) || weight(b) - weight(a));
+}
+
+export function groupParts(parts) {
+  const groups = {};
+  for (const [name, row] of Object.entries(parts)) {
+    if (!drawn(row)) continue;
+    const group = (groups[name.split("/")[0]] ??= Object.fromEntries(COST_KEYS.map((k) => [k, 0])));
+    for (const key of COST_KEYS) group[key] += row[key];
+  }
+  return groups;
+}
+
+const SPREAD = "Between the passes";
+
+function costTable(title, rows, times, several) {
+  const line = (row) => [
+    row.part,
+    `${Math.round(row.share * 100)} %`,
+    ...COST_KEYS.slice(0, 4).map((key) => row[key]),
+    ...times.map((key) => row[key].toFixed(2)),
+    ...(several ? [spreadCell(row)] : []),
+  ];
+  const head = [title, "Share", "Draw calls", "Triangles", "Shadow draw calls", "Shadow triangles"];
+  head.push(...times.map((key) => TIMES[key]), ...(several ? [SPREAD] : []));
+  return [
+    "",
+    `| ${head.join(" | ")} |`,
+    `|---|${"---:|".repeat(head.length - 1)}`,
+    ...rows.map((row) => `| ${line(row).join(" | ")} |`),
+  ];
+}
+
+function pictureMarkdown(picture, times) {
+  const { whole, drift } = picture;
+  const several = times.length > 0 && picture.seen > 1;
+  const from = picture.stop ? `From the ${picture.stop}, turned ${picture.turn}°` : "The fight";
+  const moved = times.length ? ` and ${total(drift, times).toFixed(2)} ms` : "";
+  const sum = (what) =>
+    Object.values(picture.parts).reduce((all, row) => all + row[what] + row[`shadow_${what}`], 0);
+  const held = (sum("triangles") / (whole.triangles + whole.shadow_triangles)) * 100;
+  const unsteady = Object.values(picture.parts).filter((row) => row.unsteady).length;
+  const doubt =
+    unsteady || held > 105
+      ? ` NOT RELIABLE: ${unsteady} parts were counted while the picture changed by itself, and the parts hold ${Math.round(held)} % of it.`
+      : "";
+  const blink = whole.blinking_triangles
+    ? ` Some shadows are drawn again only now and then: up to ${whole.blinking_triangles} triangles more.`
+    : "";
+  const named = (what) =>
+    `${Math.round((sum(what) / (whole[what] + whole[`shadow_${what}`])) * 100)} % of the ${what}`;
+  const rows = [
+    "",
+    `### ${from}`,
+    "",
+    ...(picture.eye ? [`Camera at ${picture.eye}, looking along ${picture.looks}.`, ""] : []),
+    `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls, ${drift.triangles + drift.shadow_triangles} triangles${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}${doubt}`,
+    ...costTable("Group", rankParts({ parts: picture.groups, whole }, times), times, several),
+    ...costTable("Part", mainParts(rankParts(picture, times)), times, several),
+  ];
+  if (!times.length) return rows;
+  const head = ["Whole picture without", ...times.map((key) => `${TIMES[key]} less`)];
+  if (several) head.push(SPREAD);
+  rows.push("", `| ${head.join(" | ")} |`, `|---|${"---:|".repeat(head.length - 1)}`);
+  for (const [name, row] of Object.entries(picture.passes)) {
+    const cells = [name, ...times.map((key) => row[key].toFixed(2))];
+    if (several) cells.push(spreadCell(row));
+    rows.push(`| ${cells.join(" | ")} |`);
+  }
+  if (!several)
+    rows.push("", "Each place was taken apart once, so nothing tells a stall from a cost here.");
+  return rows;
+}
+
+// quirk: the engine's counter can run below zero and then reads as millions of terabytes.
+const megabytes = (mb) => (mb >= 0 && mb < 1e6 ? `${Math.round(mb)} MB` : "unknown");
+
+const perSecond = (row) => (row.combat_s > 0 ? row.fallen / row.combat_s : 0).toFixed(1);
+
+export function fightLine(row) {
+  return `fight "${row.fight}", ${FIGHTS[row.fight]}. ${row.mobs_at_start} machines at the start, ${row.each_second.at(-1).standing} at the end, ${perSecond(row)} fall in a second of play.`;
+}
+
+function fightMarkdown(rows, timed) {
+  const out = ["", ...rows.map((row) => `- Pass ${row.pass}: ${fightLine(row)}`)];
+  if (!timed) return out;
+  out.push(
+    "",
+    "| Second | Machines standing | Fell | Hits | Pictures | Picture ms | Step ms |",
+    "|---|---:|---:|---:|---:|---:|---:|",
+  );
+  const longest = Math.max(...rows.map((row) => row.each_second.length));
+  for (let i = 0; i < longest; i++) {
+    const same = rows.map((row) => row.each_second[i]).filter(Boolean);
+    if (!same.length) continue;
+    const middle = (key, digits = 0) =>
+      median(same.map((second) => second[key]).sort((a, b) => a - b)).toFixed(digits);
+    const cells = [i + 1, middle("standing"), middle("fell"), middle("hits"), middle("pictures")];
+    out.push(`| ${[...cells, middle("p50_ms", 1), middle("step_ms", 2)].join(" | ")} |`);
+  }
+  return out;
+}
+
+const mainParts = (rows) => [
+  ...rows.filter((row) => !row.apart).slice(0, 12),
+  ...rows.filter((row) => row.apart),
+];
+
+export function switchMarkdown(samples) {
+  const noise = "nothing, for the noise";
+  const rows = {};
+  for (const { outside_steps: outside } of samples)
+    for (const [name, saved] of Object.entries(outside.saved_ms))
+      rows[name] = [...(rows[name] ?? []), ...saved].sort((a, b) => a - b);
+  const slack = Math.max(...rows[noise].map(Math.abs));
+  const { outside_ms: ms, work_ms: work, standing } = samples[0].outside_steps;
+  const named = Object.entries(rows)
+    .filter(([name]) => name !== noise)
+    .map(([name, saved]) => ({ name, saved, middle: median(saved) }))
+    .sort((a, b) => b.middle - a.middle);
+  const enough = rows[noise].length >= 6;
+  const clear = named.filter(({ saved }) => enough && saved[0] > slack);
+  const scripts = Object.keys(samples[0].outside_steps.scripts_ms)
+    .map((name) => {
+      const taken = samples.map(({ outside_steps: outside }) => outside.scripts_ms[name] ?? 0);
+      return { name, each: median(taken.sort((a, b) => a - b)) };
+    })
+    .sort((a, b) => b.each - a.each);
+  const sum = scripts.reduce((before, { each }) => before + each, 0);
+  const TOP = 15;
+  return [
+    "",
+    "### What a picture takes outside the steps",
+    "",
+    `${ms.toFixed(2)} ms with ${standing} machines standing, ${work.toFixed(2)} of them before the engine begins to draw. Each thing was switched off and on again in the same running game. With nothing switched the same turns differ by up to ${slack.toFixed(2)} ms, ${enough ? `so only what saves more, in every turn, is listed: ${clear.length} of ${named.length} things` : "and fewer than six turns are too few to list any"}.`,
+    "",
+    "| Switched off | ms less | Between the turns |",
+    "|---|---:|---:|",
+    ...clear.map(
+      ({ name, saved, middle }) =>
+        `| ${name} | ${middle.toFixed(2)} | ${saved[0].toFixed(2)} to ${saved.at(-1).toFixed(2)} |`,
+    ),
+    "",
+    `The ${scripts.length} scripts that work for every picture take ${sum.toFixed(2)} ms together, each timed by itself. The ${Math.min(TOP, scripts.length)} dearest:`,
+    "",
+    "| Script | ms a picture |",
+    "|---|---:|",
+    ...scripts.slice(0, TOP).map(({ name, each }) => `| ${name} | ${each.toFixed(2)} |`),
+  ];
+}
+
+export function costMarkdown({ passes }) {
+  const rows = [];
+  const ids = new Set(passes.flatMap((pass) => Object.keys(pass.results)));
+  for (const id of ids) {
+    const samples = passes
+      .filter((pass) => pass.results[id])
+      .map(({ pass, results }) => ({ ...results[id], pass }));
+    const taken = samples.filter((sample) => sample.cost);
+    const fought = samples.filter((sample) => sample.each_second);
+    const switched = samples.filter((sample) => sample.outside_steps);
+    if (!taken.length && !fought.length && !switched.length) continue;
+    const times = timesOf(samples[0]);
+    const middle = (key) => median(samples.map((sample) => sample[key]).sort((a, b) => a - b));
+    const speed = times.length
+      ? `${Math.round(1000 / middle("p50_ms"))} FPS, middle ${middle("p50_ms").toFixed(1)} ms, slowest 1 % from ${middle("p99_ms").toFixed(1)} ms, ${middle("physics_step_ms").toFixed(2)} ms of calculation per step.`
+      : "Drawn without a card: counts only, no times.";
+    const memory = taken.length ? ` Textures ${megabytes(taken[0].texture_mb)}.` : "";
+    rows.push("", `## ${id}`, "", speed + memory);
+    if (fought.length) rows.push(...fightMarkdown(fought, times.length > 0));
+    if (switched.length && times.length) rows.push(...switchMarkdown(switched));
+    const standing = taken.map((sample) => sample.cost.standing).filter(Boolean);
+    if (fought.length && standing.length)
+      rows.push("", `Taken apart with ${standing.join(", ")} machines standing.`);
+    for (const picture of middlePictures(taken, times))
+      rows.push(...pictureMarkdown(picture, times));
+  }
+  return rows;
+}
+
 const failedLine = ({ id, pass, reason, kept }) =>
   `- ${id}, pass ${pass}: ${kept ? "numbers kept" : "nothing measured"}. ${reason}`;
 
 export function markdown({ passes, summary, wallpaper_paused, failures = [] }) {
   const round = (n) => Number(n.toFixed(3));
-  const value = ({ median: mid, min, max }) => `${round(mid)} [${round(min)}–${round(max)}]`;
+  const value = (row) =>
+    row ? `${round(row.median)} [${round(row.min)}–${round(row.max)}]` : "no clock";
   const band = (ok) => (ok ? "pass" : "over");
   const rows = [
-    "# RTX 4080 baseline",
+    `# ${Object.values(passes[0]?.results ?? {})[0]?.adapter ?? "RTX 4080"} baseline`,
     "",
     `${passes.length} interleaved passes · 1920×1080 · default profile · high preset · wallpaper paused ${wallpaper_paused}`,
     "",
@@ -362,7 +787,7 @@ export function markdown({ passes, summary, wallpaper_paused, failures = [] }) {
             r.primitives,
             r.physics_ms,
             r.p99_physics_ms,
-            r.gpu_ms,
+            r.gpu_ms.max > 0 ? r.gpu_ms : null,
             r.render_cpu_ms,
             r.max_ms,
             r.over_33_ms,
@@ -374,6 +799,14 @@ export function markdown({ passes, summary, wallpaper_paused, failures = [] }) {
         " |",
     );
   }
+  for (const { pass, results } of passes)
+    for (const [id, { fence_timeouts: waits }] of Object.entries(results))
+      if (waits)
+        rows.push(
+          "",
+          `Note: in pass ${pass} of ${id} the engine waited too long for a picture ${waits} times, as it does out of sight on a Mac. Don't trust its frame times.`,
+        );
+  rows.push(...costMarkdown({ passes }));
   if (failures.length)
     rows.push(
       "",
@@ -398,6 +831,8 @@ function stopGroup(child, signal) {
 
 export async function withLock(signal, job, file = lockPath) {
   signal.throwIfAborted();
+  // quirk: A Mac has no flock, and no other measurement of ours waits for this lock there.
+  if (process.platform === "darwin") return job();
   const lock = spawn(
     "flock",
     ["--exclusive", "--timeout", "3600", file, "sh", "-c", "echo acquired; cat >/dev/null"],
@@ -421,12 +856,20 @@ export async function withLock(signal, job, file = lockPath) {
 
 const STATE_DIRS = ["home", "config", "state", "data"];
 
+// quirk: A ride takes the picture apart as well, and a computer without a card draws some pictures a second at most.
+const patience = (spec) => (spec.any_card ? 8 : spec.ride ? 2 : 1);
+
+const SWITCH_ROUND_S = 150;
+const longest = (spec) =>
+  180 + spec.sample_s + spec.warmup_s + (spec.switch_rounds ?? 0) * SWITCH_ROUND_S;
+
 async function capture(dir, spec, signal) {
   signal.throwIfAborted();
-  const { command, args, env } = launch(dir);
+  const { command, args, env } = launch(dir, spec);
+  if (spec.counts_only) Object.assign(env, countingDriver());
   mkdirSync(env.XDG_CACHE_HOME, { recursive: true });
   for (const key of STATE_DIRS) claimState(path.join(dir, key));
-  writeJsonAtomic(path.join(dir, "target.json"), spec);
+  writeJsonAtomic(path.join(dir, "target.json"), { ...spec, patience: patience(spec) });
   const child = spawn(command, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   for (const pipe of [child.stdout, child.stderr])
@@ -435,7 +878,7 @@ async function capture(dir, spec, signal) {
     });
   const deadline = AbortSignal.any([
     signal,
-    AbortSignal.timeout(Math.ceil((180 + spec.sample_s + spec.warmup_s) * 1000)),
+    AbortSignal.timeout(Math.ceil(longest(spec) * 1000 * patience(spec))),
   ]);
   const stop = () => stopGroup(child, "SIGKILL");
   deadline.addEventListener("abort", stop);
@@ -451,20 +894,39 @@ async function capture(dir, spec, signal) {
   }
 }
 
+// quirk: out of sight on a Mac the system holds pictures back, and the engine reports the wait. Counts stay true. Some
+// quirk: starts that had it while the game still loaded were drawn mostly black, so those do not count unseen.
+const HIDDEN_MAC = /^ERROR: timeout waiting for fence/i;
+const LOADED = "SCRAPKEEP_MENU_READY";
+const BLACK_SHARE = 0.4;
+
+function suspicion(spec, sample, log) {
+  if (!spec.any_card || spec.counts_only || !sample) return null;
+  const start = log.includes(LOADED) ? log.slice(0, log.indexOf(LOADED)) : log;
+  if (sample.black_share > BLACK_SHARE)
+    return `suspect, ${Math.round(sample.black_share * 100)} % of the picture is black, look at picture.png`;
+  return start.split("\n").some((line) => HIDDEN_MAC.test(line))
+    ? "suspect, the engine waited for a picture while the game loaded, look at picture.png"
+    : null;
+}
 // quirk: Godot can print an ERROR only as it shuts down, after the frames are written.
 export function viewOutcome(dir, spec, { code, log, timedOut }) {
   let sample;
   try {
     sample = JSON.parse(readFileSync(path.join(dir, "frames.json"), "utf8"));
   } catch {}
-  const error = /^(?:SCRIPT ERROR|ERROR):.*/m.exec(log)?.[0];
-  const wrong = timedOut
+  const errors = [...log.matchAll(/^(?:SCRIPT ERROR|ERROR):.*/gm)].map(([line]) => line);
+  const error = errors.find((line) => !HIDDEN_MAC.test(line));
+  const late = errors.filter((line) => HIDDEN_MAC.test(line)).length;
+  const ended = timedOut
     ? "ran past its time limit"
     : code !== 0 || error
       ? `exit ${code}${error ? `, ${error}` : ""}`
       : sample
         ? null
         : "no frames were written";
+  const wrong = [suspicion(spec, sample, log), ended].filter(Boolean).join("; ");
+  if (sample && late) sample.fence_timeouts = late;
   if (!wrong) return sample;
   throw viewFailure(`Capture failed for ${spec.id} (${wrong}), see ${dir}/run.log`, sample);
 }
@@ -474,24 +936,31 @@ export function writeBaseline(dir, result) {
   writeFileSync(path.join(dir, "baseline.md"), markdown(result));
 }
 
+const anyLoad = () => ({ loadavg: os.loadavg() });
+
 async function main(config) {
   if (config.dryRun) {
-    const { command, args } = launch(path.join(local, "<run>", "<pass>", "<id>"));
+    const { command, args } = launch(
+      path.join(local, "<run>", "<pass>", "<id>"),
+      config.targets[0],
+    );
     console.log(JSON.stringify({ ...config, command, args }, null, 2));
     return;
   }
   return withInterrupts(async (signal) => {
-    await withLock(signal, async () => {
-      guardLoad(config.maxLoad);
+    const alone = config.countsOnly ? (_signal, job) => job() : withLock;
+    await alone(signal, async () => {
+      if (!config.countsOnly) guardLoad(config.maxLoad);
       mkdirSync(local, { recursive: true });
       const revision = gitMetadata();
       const raw = mkdtempSync(path.join(local, "run-"));
       const socket = "/run/user/" + process.getuid() + "/omarchy-live-bg.sock";
       const result = await withWallpaperPaused(socket, async (wallpaper_paused) => {
-        const data = await measure(config, (spec, pass) => {
+        const run = (spec, pass) => {
           console.log(`Pass ${pass}/${config.passes} ${spec.id}`);
           return capture(path.join(raw, String(pass), spec.id), spec, signal);
-        });
+        };
+        const data = await measure(config, run, config.countsOnly ? anyLoad : guardLoad);
         return { ...revision, ...data, raw, config, wallpaper_paused };
       });
       signal.throwIfAborted();

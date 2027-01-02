@@ -1,7 +1,7 @@
-"""World 4 crews (Stokers + Coal Cart, Groove Sweepers + 6 m Brush) — coloured model builder & verifier.
+"""World 4 crews (Coal Cart, Groove Sweepers + 6 m Brush) — coloured model builder & verifier.
 
 Builds clean vertex/material-coloured GLBs with named moving parts and renders multi-angle
-preview sheets (front, side, back, 3/4) beside a 2 m bright-orange reference ball.
+preview sheets beside a 2 m bright-orange reference ball. The stokers themselves: build_stokers.py.
 """
 import math
 import os
@@ -12,11 +12,12 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import one_draw
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+import one_draw  # noqa: E402
+import one_skin  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "/tmp/w4_crews"
-MODE = sys.argv[sys.argv.index("--") + 2] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else "stoker"
+MODE = sys.argv[sys.argv.index("--") + 2] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else "views"
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -53,7 +54,6 @@ def palette():
                          emission=(0.93, 1.0, 0.80, 1.0), emission_strength=2.2),
         "tail": make_mat("tail_amber", (0.80, 0.56, 0.24, 1.0), metallic=0.0, roughness=0.3,
                          emission=(0.82, 0.58, 0.24, 1.0), emission_strength=1.4),
-        "blade": make_mat("shovel_blade", (0.60, 0.65, 0.67, 1.0), metallic=0.68, roughness=0.40),
         "bristle": make_mat("bristle_light", (0.64, 0.52, 0.30, 1.0), metallic=0.0, roughness=0.95),
         "bristle_dark": make_mat("bristle_dark", (0.42, 0.32, 0.19, 1.0), metallic=0.0, roughness=0.97),
         "ball": make_mat("ref_ball_orange", (1.0, 0.34, 0.03, 1.0), metallic=0.1, roughness=0.35),
@@ -215,110 +215,74 @@ def add_coal_lump(bm, center, radii, rng, mat_idx=0):
 
 # Blender forward = +Y (Godot forward = -Z), Blender up = +Z (Godot up = +Y).
 # Materials list index mapping:
-# 0:clay, 1:clay_dark, 2:bronze, 3:bronze_dark, 4:ash, 5:coal, 6:ember, 7:lamp, 8:tail, 9:blade, 10:bristle, 11:bristle_dark
+# 0:clay, 1:clay_dark, 2:bronze, 3:bronze_dark, 4:ash, 5:coal, 6:ember, 7:lamp, 8:tail, 9:bristle, 10:bristle_dark
 
 
-def build_stoker(mats_dict, loc=(0, 0, 0), with_shovel=False, name_prefix="Stoker"):
-    mat_list = [mats_dict[k] for k in ("clay", "clay_dark", "bronze", "bronze_dark", "ash", "coal", "ember", "lamp", "tail", "blade")]
-    root = make_empty(name_prefix, loc)
+def add_limb(bm, length, r0, r1, belly=0.0, mat_idx=0, cuff=None, joint=2):
+    """A limb from its joint at 0 down to -length: a round pin at the joint, and a cuff of another stuff at its end."""
+    r = max(r0, r1) + belly
+    add_cyl(bm, r0 * 0.92, r0 * 0.92, r0 * 2.3, segs=12, rot=(0, math.pi / 2, 0), mat_idx=joint)
+    add_lathe(bm, [(0.0, -length - 0.02), (r1 * 0.8, -length - 0.02), (r1, -length + 0.04), (r, -length * 0.55), (r0, -0.06), (r0 * 0.7, 0.03), (0.0, 0.04)], segs=12, mat_idx=mat_idx)
+    if cuff is not None:
+        add_torus(bm, r1 * 1.02, 0.028, segs=12, ring_segs=6, center=(0, 0, -length + 0.07), mat_idx=cuff)
 
-    # 1. Body (centered cleanly at x=0, y=0; 1.6 m wide, rounded weighted kiln-skittle base)
-    bm = bmesh.new()
-    add_lathe(bm, [
-        (0.0, 0.0), (0.34, 0.0), (0.56, 0.10), (0.72, 0.28),
-        (0.79, 0.52), (0.80, 0.72), (0.76, 0.94), (0.64, 1.15),
-        (0.45, 1.28), (0.34, 1.32), (0.0, 1.32)
-    ], segs=22, mat_idx=0)
-    # Bronze belly belt + weighted bottom rim
-    add_torus(bm, 0.795, 0.042, segs=22, ring_segs=8, center=(0, 0, 0.60), mat_idx=2)
-    add_torus(bm, 0.48, 0.038, segs=20, ring_segs=7, center=(0, 0, 0.08), mat_idx=3)
-    # Visible bronze neck collar pedestal directly under centered head
-    add_cyl(bm, 0.36, 0.32, 0.16, segs=18, center=(0, 0, 1.32), mat_idx=2)
-    # Soft rolled ash neck collar sitting squarely around neck
-    add_torus(bm, 0.41, 0.072, segs=20, ring_segs=8, center=(0, 0, 1.33), mat_idx=4)
-    # Front belly hopper frame (+Y) with darker glowing coal recess inside
-    add_box(bm, (0.82, 0.16, 0.48), center=(0, 0.69, 0.84), bevel=0.04, mat_idx=3)
-    add_box(bm, (0.68, 0.08, 0.36), center=(0, 0.745, 0.84), bevel=0.01, mat_idx=6)
-    add_box(bm, (0.74, 0.22, 0.09), center=(0, 0.80, 0.62), rot=(0.35, 0, 0), bevel=0.025, mat_idx=2)
-    for gx in (-0.21, 0.0, 0.21):
-        add_cyl(bm, 0.024, 0.024, 0.38, segs=8, center=(gx, 0.795, 0.84), mat_idx=2)
-    # Rear tidy ash weight pouch (-Y)
-    add_box(bm, (0.58, 0.22, 0.44), center=(0, -0.68, 0.76), bevel=0.07, mat_idx=4)
-    add_box(bm, (0.62, 0.06, 0.06), center=(0, -0.78, 0.88), bevel=0.015, mat_idx=2)
-    # Shoulder bronze ball-joint sockets
-    for sx in (-1, 1):
-        add_cyl(bm, 0.13, 0.13, 0.18, segs=12, center=(sx * 0.68, 0.02, 1.13), rot=(0, math.pi / 2, 0), mat_idx=2)
-    link_mesh(f"{name_prefix}_Body", bm, mat_list, root)
 
-    # 2. Head — squarely centered at (0, 0) over the neck collar, total dome top = 1.80 m.
-    # Pale hanging lantern kept at stoker_view.gd world position (-0.35, 2.05, 0.1) in Godot -> (+0.35, -0.10, 2.05) Blender.
-    bm_h = bmesh.new()
-    add_lathe(bm_h, [
-        (0.0, 1.38), (0.31, 1.38), (0.38, 1.48), (0.39, 1.60),
-        (0.34, 1.72), (0.22, 1.78), (0.0, 1.80)
-    ], segs=20, mat_idx=0)
-    # Rolled bronze pot-lid hat brim
-    add_torus(bm_h, 0.395, 0.044, segs=20, ring_segs=8, center=(0, 0, 1.56), mat_idx=2)
-    # Calm recessed brow band on front (+Y)
-    add_box(bm_h, (0.32, 0.08, 0.065), center=(0, 0.365, 1.62), bevel=0.02, mat_idx=1)
-    # Small neat clay top-finial ring mounting the lantern bracket directly from the crown
-    add_cyl(bm_h, 0.085, 0.065, 0.08, segs=12, center=(0.0, 0.0, 1.82), mat_idx=2)
-    # Continuous arched bronze bracket rod from crown finial (0, 0, 1.84) -> elbow (0.35, -0.10, 2.28) -> lamp ring (0.35, -0.10, 2.20)
-    # Zero gap from front, side, AND behind!
-    add_rod_between(bm_h, (0.0, 0.0, 1.82), (0.18, -0.05, 2.20), radius=0.032, segs=10, mat_idx=2)
-    add_rod_between(bm_h, (0.18, -0.05, 2.20), (0.35, -0.10, 2.28), radius=0.032, segs=10, mat_idx=2)
-    add_rod_between(bm_h, (0.35, -0.10, 2.28), (0.35, -0.10, 2.18), radius=0.028, segs=10, mat_idx=2)
-    # Hanging ring hooking directly into lantern bail
-    add_torus(bm_h, 0.042, 0.014, segs=12, ring_segs=6, center=(0.35, -0.10, 2.165), rot=(math.pi / 2, 0, 0), mat_idx=2)
-    # Lamp cage cap (bronze) + pale glowing globe centered right at (+0.35, -0.10, 2.04)
-    add_lathe(bm_h, [
-        (0.0, 2.12), (0.135, 2.12), (0.11, 2.17), (0.0, 2.19)
-    ], segs=12, matrix=Matrix.Translation((0.35, -0.10, 0.0)), mat_idx=2)
-    add_lathe(bm_h, [
-        (0.0, 1.91), (0.10, 1.93), (0.118, 2.02), (0.105, 2.125), (0.0, 2.125)
-    ], segs=12, matrix=Matrix.Translation((0.35, -0.10, 0.0)), mat_idx=7)
-    add_torus(bm_h, 0.118, 0.016, segs=14, ring_segs=6, center=(0.35, -0.10, 1.925), mat_idx=2)
-    link_mesh(f"{name_prefix}_Head", bm_h, mat_list, root)
+def add_boot(bm, long, wide, high, upper=1, sole=3):
+    """Its origin is the ball of the foot on the ground, so that the heel can lift over a toe that stays. The ankle is over the heel."""
+    toe, heel = long * 0.36, long * 0.64
+    outline = []
+    for k in range(16):
+        t = math.tau * k / 16.0
+        y = math.cos(t)
+        x = math.sin(t) * wide * 0.5 * (1.0 if y > 0 else 0.86) * (1.0 - 0.06 * y)
+        outline.append((x, (toe - 0.02) * y if y > 0 else (heel - 0.02) * y))
+    rings = []
+    for lift, grow, back in ((0.0, 0.94, 0.0), (0.02, 1.0, 0.0), (0.055, 1.0, 0.0), (0.06, 0.92, 0.0), (high * 0.55, 0.90, 0.02), (high * 0.80, 0.66, 0.05), (high, 0.50, 0.10)):
+        ring = []
+        for x, y in outline:
+            # The upper runs up from a round cap over the toes to the ankle.
+            slope = max(0.0, y / toe) if y > 0 else 0.0
+            z = lift * (1.0 - 0.45 * slope) if lift > 0.06 else lift
+            ring.append(bm.verts.new((x * grow, (y * grow) - back * (1.0 + max(0.0, y) / toe), z)))
+        rings.append(ring)
+    faces = []
+    for n in range(len(rings) - 1):
+        made = [bm.faces.new((rings[n][i], rings[n][(i + 1) % 16], rings[n + 1][(i + 1) % 16], rings[n + 1][i])) for i in range(16)]
+        _assign_mat(made, sole if n < 2 else upper)
+        faces += made
+    ends = [bm.faces.new(list(reversed(rings[0]))), bm.faces.new(rings[-1])]
+    _assign_mat(ends[:1], sole)
+    _assign_mat(ends[1:], upper)
+    bmesh.ops.recalc_face_normals(bm, faces=faces + ends)
+    # Bent a little at the ball where it always folds.
+    add_torus(bm, wide * 0.33, 0.022, segs=12, ring_segs=5, center=(0, -long * 0.30, high * 0.97), mat_idx=2)
 
-    # 3. Right arm (throwing arm, ash sleeve cuff, rounded clay mitten)
-    bm_ra = bmesh.new()
-    add_cyl(bm_ra, 0.11, 0.11, 0.22, segs=12, center=(0, 0, 0), rot=(0, math.pi / 2, 0), mat_idx=2)
-    add_cyl(bm_ra, 0.13, 0.175, 0.56, segs=12, center=(-0.03, 0.30, -0.06), rot=(1.36, 0, 0), mat_idx=4)
-    add_torus(bm_ra, 0.165, 0.034, segs=14, ring_segs=7, center=(-0.03, 0.56, -0.12), rot=(1.36, 0, 0), mat_idx=2)
-    add_box(bm_ra, (0.20, 0.26, 0.18), center=(-0.03, 0.72, -0.16), rot=(-0.2, 0, 0), bevel=0.06, mat_idx=0)
-    link_mesh(f"{name_prefix}_Arm", bm_ra, mat_list, make_empty(f"{name_prefix}_ArmPivot", (-0.75, 0.0, 1.13), root))
 
-    # 4. Left arm (ash sleeve + tucked mitten; when carrying shovel, shovel hangs LOW and peaceful, scoop near ground!)
-    bm_la = bmesh.new()
-    add_cyl(bm_la, 0.11, 0.11, 0.22, segs=12, center=(0, 0, 0), rot=(0, math.pi / 2, 0), mat_idx=2)
-    if with_shovel:
-        # Arm angled gently down at the side holding the shovel shaft diagonally down to the ground — NEVER a lance!
-        add_rod_between(bm_la, (0.0, 0.0, 0.0), (0.06, 0.38, -0.28), radius=0.14, segs=12, mat_idx=4)
-        add_torus(bm_la, 0.15, 0.032, segs=14, ring_segs=7, center=(0.06, 0.38, -0.28), rot=(0.95, 0, 0), mat_idx=2)
-        add_box(bm_la, (0.19, 0.24, 0.17), center=(0.08, 0.48, -0.34), rot=(-0.62, 0, 0), bevel=0.055, mat_idx=0)
-        # Shovel shaft tilted downward (~38 deg below horizontal), grip behind hip, rounded scoop skimming just above ground (z ~0.16 m)
-        grip = Vector((0.12, -0.45, 0.20))
-        neck = Vector((0.12, 1.24, -0.88))
-        add_rod_between(bm_la, grip, neck, radius=0.044, segs=10, mat_idx=2)
-        # Ash wrap near hand
-        hand_a = grip.lerp(neck, 0.45)
-        hand_b = grip.lerp(neck, 0.62)
-        add_rod_between(bm_la, hand_a, hand_b, radius=0.062, segs=10, mat_idx=4)
-        # Rounded D-handle loop at rear
-        add_torus(bm_la, 0.085, 0.024, segs=12, ring_segs=6, center=grip + Vector((0, -0.07, 0.04)), rot=(0, math.pi / 2, 0), mat_idx=2)
-        # Broad flat rounded coal scoop resting low and level near ground (z = -0.98 local -> +0.15 m above floor!)
-        pitch = -0.10
-        add_box(bm_la, (0.68, 0.72, 0.075), center=(0.12, 1.56, -0.95), rot=(pitch, 0, 0), bevel=0.03, mat_idx=9)
-        for bx in (-0.31, 0.31):
-            add_box(bm_la, (0.06, 0.66, 0.14), center=(0.12 + bx, 1.54, -0.90), rot=(pitch, 0, 0), bevel=0.02, mat_idx=9)
-        add_box(bm_la, (0.66, 0.06, 0.16), center=(0.12, 1.22, -0.87), rot=(pitch, 0, 0), bevel=0.02, mat_idx=9)
-    else:
-        add_rod_between(bm_la, (0.0, 0.0, 0.0), (0.03, 0.48, -0.18), radius=0.14, segs=12, mat_idx=4)
-        add_torus(bm_la, 0.15, 0.032, segs=14, ring_segs=7, center=(0.03, 0.48, -0.18), rot=(1.2, 0, 0), mat_idx=2)
-        add_box(bm_la, (0.19, 0.24, 0.17), center=(0.03, 0.60, -0.23), rot=(-0.35, 0, 0), bevel=0.055, mat_idx=0)
-    link_mesh(f"{name_prefix}_ShovelArm", bm_la, mat_list, make_empty(f"{name_prefix}_LeftPivot", (0.75, 0.0, 1.13), root))
+def add_mitten(bm, side, mat_idx=0, cuff=4):
+    """A closed hand round something that runs across it (x). Its origin is what it holds. The arm comes from behind (-y)."""
+    add_box(bm, (0.17, 0.15, 0.17), center=(0, -0.035, 0.0), bevel=0.055, mat_idx=mat_idx)
+    add_cyl(bm, 0.075, 0.085, 0.12, segs=10, center=(0, -0.13, 0), rot=(math.pi / 2, 0, 0), mat_idx=cuff)
+    # Thumb over the bar on the inner side.
+    add_rod_between(bm, (-side * 0.075, -0.05, 0.055), (-side * 0.055, 0.055, 0.045), radius=0.036, segs=8, mat_idx=mat_idx)
 
-    return root
+
+def build_limbs(name_prefix, mat_list, root, hip, shoulder, thigh, shin, upper, fore, sleeve, boot):
+    """Two legs and two arms, each in its own piece with its origin in its joint. The game sets them every frame; here they stand."""
+    for sx, l in ((-1, "L"), (1, "R")):
+        for part, length, r0, r1, belly, mi, cuff, at in (
+                ("Thigh", thigh, 0.135, 0.105, 0.015, 1, None, (sx * hip[0], 0, hip[1])),
+                ("Shin", shin, 0.105, 0.085, 0.02, 0, 2, (sx * hip[0], 0, hip[1] - thigh)),
+                ("Upper", upper, 0.115, 0.095, 0.01, sleeve, None, (sx * shoulder[0], 0, shoulder[1])),
+                ("Fore", fore, 0.095, 0.085, 0.02, sleeve, 2, (sx * shoulder[0], 0, shoulder[1] - upper))):
+            bm = bmesh.new()
+            add_limb(bm, length, r0, r1, belly, mi, cuff)
+            link_mesh(f"{name_prefix}_{part}{l}", bm, mat_list, make_empty(f"{name_prefix}_{part}{l}_At", at, root))
+        bm = bmesh.new()
+        add_boot(bm, *boot)
+        link_mesh(f"{name_prefix}_Foot{l}", bm, mat_list, make_empty(f"{name_prefix}_Foot{l}_At", (sx * hip[0], 0.14, 0), root))
+        bm = bmesh.new()
+        add_mitten(bm, sx)
+        link_mesh(f"{name_prefix}_Hand{l}", bm, mat_list, make_empty(f"{name_prefix}_Hand{l}_At", (sx * shoulder[0], 0, shoulder[1] - upper - fore), root))
 
 
 def build_coal_cart(mats_dict, loc=(0, 0, 0), name_prefix="CoalCart"):
@@ -383,57 +347,47 @@ def build_coal_cart(mats_dict, loc=(0, 0, 0), name_prefix="CoalCart"):
 
 
 def build_sweeper(mats_dict, loc=(0, 0, 0), name_prefix="Sweeper"):
+    """2.0 m to the crown. A bell of bristles hangs from the hips and swings, two boots work under it."""
     mat_list = [mats_dict[k] for k in ("clay", "clay_dark", "bronze", "bronze_dark", "ash", "lamp", "tail", "bristle", "bristle_dark")]
     root = make_empty(name_prefix, loc)
+    hip = 0.72
 
-    # 1. Skirt: flared bristle bell (1.9 m wide, 0.75 m tall)
+    # 1. The bell, 1.9 m wide, open below. Its origin is the ring it hangs from, 0.80 m up. Its hem is 0.44 m over the ground, so that the steps
+    # are seen under it.
     bm_s = bmesh.new()
-    add_lathe(bm_s, [
-        (0.0, 0.0), (0.94, 0.0), (0.91, 0.15), (0.84, 0.38),
-        (0.73, 0.58), (0.61, 0.75), (0.57, 0.80), (0.0, 0.80)
-    ], segs=24, mat_idx=8)
-    for k in range(18):
-        a = math.tau * k / 18.0
-        mi = 7 if k % 2 == 0 else 8
-        add_cyl(bm_s, 0.11, 0.072, 0.58, segs=8,
-                center=(0.80 * math.cos(a), 0.80 * math.sin(a), 0.28),
-                rot=(0.30 * math.sin(a), -0.30 * math.cos(a), 0), mat_idx=mi)
-    add_torus(bm_s, 0.62, 0.055, segs=22, ring_segs=8, center=(0, 0, 0.75), mat_idx=2)
-    # Rear tail lamp housing at (0, -0.78, 0.42)
-    add_box(bm_s, (0.44, 0.14, 0.18), center=(0, -0.78, 0.42), bevel=0.04, mat_idx=2)
-    add_box(bm_s, (0.34, 0.06, 0.11), center=(0, -0.84, 0.42), bevel=0.015, mat_idx=6)
-    link_mesh(f"{name_prefix}_Skirt", bm_s, mat_list, root)
+    add_lathe(bm_s, [(0.58, -0.30), (0.86, -0.32), (0.84, -0.26), (0.75, -0.14), (0.62, -0.02), (0.55, 0.05), (0.0, 0.05)], segs=24, mat_idx=8)
+    for k in range(20):
+        a = math.tau * k / 20.0
+        add_cyl(bm_s, 0.125, 0.075, 0.36, segs=8, center=(0.76 * math.cos(a), 0.76 * math.sin(a), -0.18 - 0.02 * (k % 3)),
+                rot=(0.62 * math.sin(a), -0.62 * math.cos(a), 0), mat_idx=7 if k % 2 == 0 else 8)
+    add_torus(bm_s, 0.60, 0.055, segs=22, ring_segs=8, center=(0, 0, 0.0), mat_idx=2)
+    add_box(bm_s, (0.44, 0.14, 0.18), center=(0, -0.87, -0.15), rot=(-0.62, 0, 0), bevel=0.04, mat_idx=2)
+    add_box(bm_s, (0.34, 0.06, 0.11), center=(0, -0.95, -0.17), rot=(-0.62, 0, 0), bevel=0.015, mat_idx=6)
+    link_mesh(f"{name_prefix}_Skirt", bm_s, mat_list, make_empty(f"{name_prefix}_Skirt_At", (0, 0, 0.80), root))
 
-    # 2. Torso
+    # 2. Hips inside it, for the legs, and the chest over it. The chest's origin is its foot.
+    bm = bmesh.new()
+    add_lathe(bm, [(0.0, -0.14), (0.24, -0.13), (0.40, -0.02), (0.44, 0.10), (0.0, 0.10)], segs=16, mat_idx=1)
+    link_mesh(f"{name_prefix}_Hips", bm, mat_list, make_empty(f"{name_prefix}_Hips_At", (0, 0, hip), root))
     bm_t = bmesh.new()
-    add_lathe(bm_t, [
-        (0.0, 0.76), (0.57, 0.76), (0.58, 0.94), (0.54, 1.18),
-        (0.46, 1.38), (0.35, 1.48), (0.0, 1.48)
-    ], segs=20, mat_idx=0)
-    add_torus(bm_t, 0.48, 0.085, segs=20, ring_segs=8, center=(0, 0, 1.36), mat_idx=4)
-    add_cyl(bm_t, 0.14, 0.14, 0.08, segs=12, center=(0, 0.50, 1.12), rot=(math.pi / 2, 0, 0), mat_idx=2)
+    add_lathe(bm_t, [(0.0, -0.02), (0.54, -0.02), (0.55, 0.16), (0.51, 0.38), (0.44, 0.56), (0.34, 0.66), (0.0, 0.66)], segs=20, mat_idx=0)
+    add_torus(bm_t, 0.45, 0.080, segs=20, ring_segs=8, center=(0, 0, 0.55), mat_idx=4)
+    add_cyl(bm_t, 0.14, 0.14, 0.08, segs=12, center=(0, 0.49, 0.32), rot=(math.pi / 2, 0, 0), mat_idx=2)
     for sx in (-1, 1):
-        add_cyl(bm_t, 0.11, 0.11, 0.16, segs=10, center=(sx * 0.54, 0.06, 1.24), rot=(0, math.pi / 2, 0), mat_idx=2)
-        add_rod_between(bm_t, (sx * 0.54, 0.06, 1.24), (sx * 0.52, 0.54, 1.02), radius=0.115, segs=10, mat_idx=4)
-        add_box(bm_t, (0.18, 0.22, 0.16), center=(sx * 0.52, 0.58, 1.00), bevel=0.05, mat_idx=0)
-    link_mesh(f"{name_prefix}_Torso", bm_t, mat_list, root)
+        add_cyl(bm_t, 0.125, 0.11, 0.16, segs=12, center=(sx * 0.50, 0.0, 0.44), rot=(0, sx * math.pi / 2, 0), mat_idx=2)
+    link_mesh(f"{name_prefix}_Chest", bm_t, mat_list, make_empty(f"{name_prefix}_Chest_At", (0, 0, 0.82), root))
 
-    # 3. Head — brow lamp nudged 4 cm forward (0.34 -> 0.38 in Blender Y) per Lead!
-    # Origin at (0, 0, 1.72) so Godot sweeper_view.gd head.position.y = 1.72 matches with zero change.
+    # 3. Head: origin at the neck, 1.46 m up, with the brow lamp.
     bm_h = bmesh.new()
-    add_lathe(bm_h, [
-        (0.0, 1.46 - 1.72), (0.30, 1.46 - 1.72), (0.36, 1.58 - 1.72), (0.37, 1.72 - 1.72),
-        (0.32, 1.86 - 1.72), (0.20, 1.96 - 1.72), (0.0, 2.00 - 1.72)
-    ], segs=20, mat_idx=0)
-    add_torus(bm_h, 0.38, 0.05, segs=22, ring_segs=8, center=(0, 0, 1.66 - 1.72), mat_idx=2)
-    add_box(bm_h, (0.14, 0.14, 0.12), center=(0, 0.34, 1.80 - 1.72), bevel=0.02, mat_idx=2)
-    add_lathe(bm_h, [
-        (0.0, 1.67 - 1.72), (0.11, 1.69 - 1.72), (0.125, 1.80 - 1.72), (0.11, 1.92 - 1.72), (0.0, 1.94 - 1.72)
-    ], segs=12, matrix=Matrix.Translation((0, 0.38, 0)), mat_idx=5)
-    add_lathe(bm_h, [
-        (0.0, 1.93 - 1.72), (0.14, 1.93 - 1.72), (0.11, 1.98 - 1.72), (0.0, 2.00 - 1.72)
-    ], segs=12, matrix=Matrix.Translation((0, 0.38, 0)), mat_idx=2)
-    link_mesh(f"{name_prefix}_Head", bm_h, mat_list, make_empty(f"{name_prefix}_HeadPivot", (0, 0, 1.72), root))
+    add_lathe(bm_h, [(0.0, 0.0), (0.30, 0.0), (0.36, 0.12), (0.37, 0.26), (0.32, 0.40), (0.20, 0.50), (0.0, 0.54)], segs=20, mat_idx=0)
+    add_torus(bm_h, 0.38, 0.05, segs=22, ring_segs=8, center=(0, 0, 0.20), mat_idx=2)
+    add_box(bm_h, (0.40, 0.09, 0.075), center=(0, 0.315, 0.105), bevel=0.022, mat_idx=1)
+    add_box(bm_h, (0.14, 0.14, 0.12), center=(0, 0.34, 0.34), bevel=0.02, mat_idx=2)
+    add_lathe(bm_h, [(0.0, 0.21), (0.11, 0.23), (0.125, 0.34), (0.11, 0.46), (0.0, 0.48)], segs=12, matrix=Matrix.Translation((0, 0.38, 0)), mat_idx=5)
+    add_lathe(bm_h, [(0.0, 0.47), (0.14, 0.47), (0.11, 0.52), (0.0, 0.54)], segs=12, matrix=Matrix.Translation((0, 0.38, 0)), mat_idx=2)
+    link_mesh(f"{name_prefix}_Head", bm_h, mat_list, make_empty(f"{name_prefix}_Head_At", (0, 0, 1.46), root))
+
+    build_limbs(name_prefix, mat_list, root, (0.24, hip), (0.55, 1.26), 0.30, 0.30, 0.42, 0.40, 4, (0.46, 0.28, 0.18))
     return root
 
 
@@ -445,11 +399,19 @@ def build_brush(mats_dict, loc=(0, 0, 0), name_prefix="Brush"):
     bm_f = bmesh.new()
     add_cyl(bm_f, 0.08, 0.08, 5.20, segs=10, center=(0, -3.30, 1.00), rot=(0, math.pi / 2, 0), mat_idx=0)
     for sx in (-2.0, 0.0, 2.0):
-        add_cyl(bm_f, 0.11, 0.11, 0.48, segs=10, center=(sx, -3.30, 1.00), rot=(0, math.pi / 2, 0), mat_idx=2)
+        add_cyl(bm_f, 0.095, 0.095, 0.74, segs=10, center=(sx, -3.30, 1.00), rot=(0, math.pi / 2, 0), mat_idx=2)
     for sx in (-1.3, 1.3):
         add_rod_between(bm_f, (sx, -3.30, 1.00), (0.0, -0.35, 1.02), radius=0.08, segs=8, mat_idx=0)
     add_rod_between(bm_f, (0.0, -3.30, 1.00), (0.0, 0.0, 1.02), radius=0.10, segs=8, mat_idx=1)
     add_lathe(bm_f, [(0.0, 0.86), (0.64, 0.86), (0.54, 1.04), (0.30, 1.22), (0.0, 1.26)], segs=16, mat_idx=0)
+    # The upper rail: with the brush tipped up they hold it by this, like a door before them.
+    add_cyl(bm_f, 0.055, 0.055, 5.00, segs=10, center=(0, -2.30, 1.30), rot=(0, math.pi / 2, 0), mat_idx=0)
+    for sx in (-2.0, 0.0, 2.0):
+        add_cyl(bm_f, 0.075, 0.075, 0.62, segs=10, center=(sx, -2.30, 1.30), rot=(0, math.pi / 2, 0), mat_idx=2)
+    for sx in (-2.42, 2.42):
+        add_rod_between(bm_f, (sx, -2.30, 1.30), (sx, -3.30, 1.00), radius=0.055, segs=8, mat_idx=0)
+    for sx in (-0.73, 0.73):
+        add_rod_between(bm_f, (sx, -2.30, 1.30), (sx, -2.30, 1.00), radius=0.05, segs=8, mat_idx=0)
     for sx in (-1.85, 1.85):
         add_cyl(bm_f, 0.06, 0.06, 0.76, segs=8, center=(sx, -3.30, 0.62), mat_idx=1)
         add_cyl(bm_f, 0.24, 0.24, 0.16, segs=14, center=(sx, -3.30, 0.24), rot=(0, math.pi / 2, 0), mat_idx=1)
@@ -555,41 +517,7 @@ def render_view(fname, builder, res_x, res_y, cam_loc, cam_target, ortho_scale):
     bpy.ops.render.render(write_still=True)
 
 
-def render_stoker_views():
-    # Front (plain + shovel + cart + ball)
-    def front_scene(m):
-        build_stoker(m, (-3.6, 0.0, 0.0), with_shovel=True, name_prefix="StokerShovel")
-        build_stoker(m, (-1.2, 0.0, 0.0), with_shovel=False, name_prefix="StokerPlain")
-        build_coal_cart(m, (1.6, 0.0, 0.0), name_prefix="CoalCart")
-        add_ref_ball(m, (4.6, 0.0, 1.0))
-
-    # Close front/side/back of ONE stoker w/ shovel beside 2 m ball (lantern check!)
-    def solo_front(m):
-        build_stoker(m, (-1.3, 0.0, 0.0), with_shovel=True, name_prefix="Stoker")
-        add_ref_ball(m, (1.5, 0.0, 1.0))
-
-    def solo_side(m):
-        build_stoker(m, (0.0, -1.7, 0.0), with_shovel=True, name_prefix="Stoker")
-        add_ref_ball(m, (0.0, 2.2, 1.0))
-
-    def solo_back(m):
-        build_stoker(m, (1.3, 0.0, 0.0), with_shovel=True, name_prefix="Stoker")
-        add_ref_ball(m, (-1.5, 0.0, 1.0))
-
-    def cart_34(m):
-        build_coal_cart(m, (-1.2, 0.6, 0.0), name_prefix="Cart")
-        build_stoker(m, (-1.8, -1.85, 0.0), with_shovel=False, name_prefix="St0")
-        build_stoker(m, (-0.6, -1.85, 0.0), with_shovel=False, name_prefix="St1")
-        build_stoker(m, (1.2, 0.2, 0.0), with_shovel=True, name_prefix="St2")
-        add_ref_ball(m, (3.8, 0.2, 1.0))
-
-    render_view("st_front.png", solo_front, 720, 540, (0.1, 14.0, 1.4), (0.1, 0.0, 1.15), 5.9)
-    render_view("st_side.png", solo_side, 720, 540, (14.0, 0.2, 1.4), (0.0, 0.2, 1.15), 6.9)
-    render_view("st_back.png", solo_back, 720, 540, (0.0, -14.0, 1.4), (0.0, 0.0, 1.15), 5.9)
-    render_view("st_cart_front.png", front_scene, 1440, 540, (0.5, 22.0, 2.1), (0.5, 0.0, 1.15), 11.6)
-    render_view("st_cart_34.png", cart_34, 1440, 620, (5.5, 16.0, 7.6), (0.6, -0.2, 0.9), 11.4)
-
-    # Also preview updated sweeper + rough bristle brush!
+def render_views():
     def sw_brush_34(m):
         build_brush(m, (0.0, 1.6, 0.0), name_prefix="Brush")
         for i, sx in enumerate((-2.0, 0.0, 2.0)):
@@ -606,8 +534,6 @@ def render_stoker_views():
 
 def check_tris():
     for label, fn in [
-        ("Stoker(plain)", lambda m: build_stoker(m, with_shovel=False)),
-        ("Stoker(shovel)", lambda m: build_stoker(m, with_shovel=True)),
         ("CoalCart", build_coal_cart),
         ("Sweeper", build_sweeper),
         ("Brush6m", build_brush),
@@ -630,33 +556,33 @@ def _export_glb(filepath, *joins):
     print("EXPORTED", filepath, os.path.getsize(filepath), flush=True)
 
 
+def _one_body(filepath, prefix):
+    """All of somebody is one skin, a bone for each part."""
+    names = [o.name for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(prefix + "_")]
+    one_skin.fold(filepath, prefix + "_Body", {name: name.removeprefix(prefix + "_") for name in sorted(names)})
+
+
 def export_all():
     glb_dir = os.path.join(OUT, "glb")
     os.makedirs(glb_dir, exist_ok=True)
-    # 1. Stoker (plain)
-    clear_scene()
-    build_stoker(palette(), (0, 0, 0), with_shovel=False, name_prefix="Stoker")
-    _export_glb(os.path.join(glb_dir, "w4_stoker.glb"), ("Stoker_Head", "Stoker_Body"))
-    # 2. Stoker (with shovel)
-    clear_scene()
-    build_stoker(palette(), (0, 0, 0), with_shovel=True, name_prefix="Stoker")
-    _export_glb(os.path.join(glb_dir, "w4_stoker_shovel.glb"), ("Stoker_Head", "Stoker_Body"))
-    # 3. Coal cart
+    # 1. Coal cart
     clear_scene()
     build_coal_cart(palette(), (0, 0, 0), name_prefix="CoalCart")
     _export_glb(os.path.join(glb_dir, "w4_coal_cart.glb"), ("CoalCart_WheelBR", "CoalCart_WheelBL"), ("CoalCart_WheelFR", "CoalCart_WheelFL"))
-    # 4. Groove sweeper
+    # 2. Groove sweeper
     clear_scene()
     build_sweeper(palette(), (0, 0, 0), name_prefix="Sweeper")
     _export_glb(os.path.join(glb_dir, "w4_sweeper.glb"))
-    # 5. 6 m round brush
+    _one_body(os.path.join(glb_dir, "w4_sweeper.glb"), "Sweeper")
+    # 3. 6 m round brush
     clear_scene()
     build_brush(palette(), (0, 0, 0), name_prefix="Brush")
     _export_glb(os.path.join(glb_dir, "w4_brush.glb"))
 
 
-if MODE == "stoker":
-    render_stoker_views()
-    check_tris()
-elif MODE == "export":
-    export_all()
+if __name__ == "__main__":
+    if MODE == "views":
+        render_views()
+        check_tris()
+    elif MODE == "export":
+        export_all()

@@ -1,5 +1,6 @@
 extends Node3D
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
 const GroundRoom := preload("res://src/world/ground_room.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
@@ -3834,7 +3835,7 @@ func _route_parts(s: Site, rarities: Array) -> Array:
 	var count: int = s.relay.rewards() if s.relay != null else 1
 	if pay.reward_kind in ["starter", "curse"]:
 		return _roll_many(_luck_id(s), rarities, count)
-	var pool := Parts.offer_pool(run.class_id(), rarities).filter(func(key): return not Parts.maxed(key, run.parts))
+	var pool := Parts.offer_pool(run.class_id(), rarities).filter(func(key): return not Parts.stacked_out(key, run.parts))
 	if pay.get("maker_policy") == "target":
 		var maker: String = ctx.build.maker_target()
 		if maker != "":
@@ -3919,8 +3920,22 @@ func _roll_many(id: String, rarities: Array, count: int) -> Array:
 
 
 # A prize is dealt when its place wakes and stays unnamed until taken: a hunt opened since may withhold it.
+# A prize that lay there while the ball filled up on it gives way to another of its rarity, or if there is none to one
+# of those this place pays. One that the site names stays.
 func _paid(s: Site, part_id: String) -> String:
-	return Parts.without_withheld([part_id], ctx.run.class_id(), ctx.run.parts, hash([ctx.run.run_seed, ctx.run.stage, _luck_id(s)]))[0]
+	var pilot: String = ctx.run.class_id()
+	var luck := hash([ctx.run.run_seed, ctx.run.stage, _luck_id(s)])
+	var part := String(Parts.without_withheld([part_id], pilot, ctx.run.parts, luck)[0])
+	var table := pay_table(s)
+	if not Parts.stacked_out(part, ctx.run.parts) or table["named"] != "":
+		return part
+	var rng := RandomNumberGenerator.new()
+	rng.seed = luck
+	for rarities: Array in [[Parts.rarity_of(part)], table["rarities"]]:
+		var others := Parts.roll(rng, rarities, pilot, ctx.run.parts, 1)
+		if not others.is_empty():
+			return String(others[0])
+	return part
 
 
 func _watch_pickup(s: Site, ball: Vector3) -> void:
@@ -3961,7 +3976,7 @@ func _open_through(s: Site) -> bool:
 # Whether the ball's way since the last tick crossed the line through the part, between the side walls and
 # below their top. A longer step than half the lane is a ball put down elsewhere, not a roll.
 func _rolled_past_part(s: Site, was: Vector3, ball: Vector3) -> bool:
-	if not _open_through(s) or was.distance_to(ball) > WALL_DEPTH * 0.5:
+	if not _open_through(s) or not BallStep.rolled(was, ball, WALL_DEPTH * 0.5):
 		return false
 	var line := s.to_local(s.pickup.global_position).z
 	var from := s.to_local(was)
@@ -3986,7 +4001,7 @@ func far_rung(s: Site) -> bool:
 static func far_pool(class_id: String, held: Array) -> Array:
 	var weapons: Array = Parts.offer_pool(class_id, FAR_RUNG).filter(func(key) -> bool:
 		var r: Dictionary = Parts.rows().get(key, {})
-		return String(r.get("family", "")) == "weapon" and String(r.get("rarity", "")) == FAR_RUNG[0] and not Parts.maxed(key, held))
+		return String(r.get("family", "")) == "weapon" and String(r.get("rarity", "")) == FAR_RUNG[0] and not Parts.stacked_out(key, held))
 	weapons.sort()
 	var kit: Array = weapons.filter(func(key) -> bool: return Parts.in_kit(class_id, key))
 	# A kit with one weapon would pay that one in every cache.

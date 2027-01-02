@@ -30,6 +30,8 @@ const SWEPT_ALPHA := 0.11
 const RUN_ALPHA := 0.35
 const LIVE_ALPHA := 0.8
 const FLASH_ALPHA := 0.9
+# The flash of a blow by fists, hooves or a bit in the ground keeps to this rim, so it never covers what struck.
+const GROUND_STRIKE_RIM := 0.85
 const FLASH_SECONDS := 0.22
 const CRACK_SECONDS := 0.5
 const CRACK_SORT := -1000.0
@@ -153,10 +155,6 @@ const DEPTH_PULL := 0.3
 
 static func haze() -> bool:
 	return Painter.haze_on()
-
-
-static func set_haze(on: bool) -> void:
-	Painter._look = "haze" if on else "classic"
 
 
 static func look() -> String:
@@ -3017,7 +3015,7 @@ static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, grou
 	if instant:
 		var fill_tris: PackedVector3Array
 		if d.has("ground_strike"):
-			fill_tris = _arc(d, d["r_out"] - 0.85, d["r_out"], d["a0"], d["a1"])
+			fill_tris = _arc(d, d["r_out"] - GROUND_STRIKE_RIM, d["r_out"], d["a0"], d["a1"])
 		else:
 			fill_tris = _lane_strip(d, -float(d["back"]), fill_end(d), -float(d["half_width"]), float(d["half_width"])) if d["form"] == "lane" else _footprint(d)
 		fill = [_mark("solid", "fill", Color.WHITE, fill_tris)]

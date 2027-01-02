@@ -8,8 +8,12 @@ import path from "node:path";
 import test from "node:test";
 import { configuredXdgDataHome } from "./lib/godot-runtime.mjs";
 import {
+  costMarkdown,
+  eachSecond,
+  groupParts,
   guardLoad,
   markdown,
+  rankParts,
   viewOutcome,
   launch,
   writeBaseline,
@@ -226,7 +230,10 @@ function sample(spec, ms = 10) {
     vsync: 0,
     max_fps: 0,
     mobs: spec.mobs ?? 0,
+    mobs_at_start: spec.mobs ?? 0,
     enemy_nodes: spec.mobs ?? 0,
+    fight: spec.fight,
+    fallen: 2,
     peak_bolts: 3,
     shots: 6,
     combat_s: 1,
@@ -237,6 +244,9 @@ function sample(spec, ms = 10) {
       draw_calls: 700 + i,
       physics_ms: i / 10,
       physics_ticks: 1,
+      standing: spec.mobs ?? 0,
+      fallen: 0,
+      struck: 0,
       gpu_ms: 4,
       render_cpu_ms: 6,
     })),
@@ -384,9 +394,14 @@ test("missing work, wrong launch conditions and invalid counters fail closed", (
 });
 
 test("mailbox is uncapped and horde receipts need live enemies and weapon activity", () => {
-  const spec = { id: "s4_horde60", mobs: 60, sample_s: 1 };
+  const spec = { id: "s4_horde60", mobs: 60, sample_s: 1, fight: "respawn" };
   const data = { ...sample(spec), vsync: 3 };
   assert.equal(summarizeSample(data, spec).vsync, 3);
+  const thinned = { mobs: 2, enemy_nodes: 5, fight: "real" };
+  const real = { ...spec, fight: "real" };
+  assert.equal(summarizeSample({ ...data, ...thinned }, real).mobs, 2);
+  assert.throws(() => summarizeSample({ ...data, ...thinned, mobs_at_start: 59 }, real));
+  assert.throws(() => summarizeSample({ ...data, fight: "real" }, spec));
   for (const fault of [{ enemy_nodes: 98 }, { combat_s: 0 }, { shots: 0 }, { peak_bolts: 0 }])
     assert.throws(() => summarizeSample({ ...data, ...fault }, spec));
 });
@@ -440,6 +455,34 @@ test("one failed view does not throw the measured ones away", () =>
         () => viewOutcome(dir, spec, result),
         (error) => error.view && said.test(error.message) && error.sample.id === "park_dam",
       );
+    const fence = "ERROR: timeout waiting for fence\n   at: wait (metal3.cpp:54)\n";
+    const mac = { ...spec, any_card: true };
+    const loaded = "SCRAPKEEP_MENU_READY ms=1\n";
+    const see = (log) => viewOutcome(dir, mac, { code: 0, log, timedOut: false });
+    assert.equal(see(loaded + fence + fence).fence_timeouts, 2);
+    assert.throws(() => see(fence + loaded), /suspect, the engine waited/);
+    for (const [share, good] of [
+      [0.02, true],
+      [0.75, false],
+    ]) {
+      writeFileSync(path.join(dir, "frames.json"), JSON.stringify({ ...kept, black_share: share }));
+      if (good) assert.equal(see(loaded).black_share, share);
+      else
+        assert.throws(
+          () => see(loaded),
+          (error) =>
+            /75 % of the picture is black/.test(error.message) &&
+            error.sample.black_share === share,
+        );
+    }
+    assert.throws(
+      () => viewOutcome(dir, spec, { code: 0, log: fence + late, timedOut: false }),
+      /unpair geometries/,
+    );
+    assert.throws(
+      () => see(`${loaded}${late}\n`),
+      /\(suspect, 75 % of the picture is black, .*; exit 0, ERROR: indexing/,
+    );
     rmSync(path.join(dir, "frames.json"));
     assert.throws(
       () => viewOutcome(dir, spec, { code: 0, log: "", timedOut: false }),
@@ -491,4 +534,295 @@ test("measure keeps what it measured, names the failed views and stops for anyth
     ),
     /interrupted/,
   );
+});
+
+test("a ride takes every park and two fights, and only the flags change what a target carries", () => {
+  const plain = options([]);
+  assert.equal(plain.targets.length, 13);
+  assert.ok(plain.targets.every((t) => !t.ride && !t.any_card && !t.counts_only));
+  assert.ok(plain.targets.every((t) => !("census_frames" in t)));
+  const ride = options(["--ride"]);
+  const parks = "dam flume pit sinkhole islands crown kilns track".split(" ");
+  assert.deepEqual(
+    ride.targets.map((t) => [t.id, t.map, t.stage, t.mobs]),
+    [
+      ...parks.map((park, i) => [`ride_park_${park}`, `park_${park}`, i + 1, undefined]),
+      ["ride_fight_24", "park_islands", 5, 24],
+      ["ride_fight_100", "park_islands", 5, 100],
+    ],
+  );
+  assert.ok(ride.targets.every((t) => t.ride && t.census_frames === 30 && !t.any_card));
+  assert.throws(() => options(["--only", "ride_park_dam"]), /Expected unique targets/);
+  const [any] = options(["--ride", "--any-card"]).targets;
+  assert.deepEqual([any.any_card, any.counts_only, any.census_frames], [true, undefined, 30]);
+  const counts = options(["--ride", "--counts-only"]);
+  assert.ok(counts.targets.every((t) => t.any_card && t.counts_only && t.census_frames === 1));
+  assert.deepEqual([counts.passes, counts.warmup_s, counts.sample_s], [1, 0, 1]);
+  assert.throws(() => options(["--ride", "--census-frames", "0"]), /census/);
+});
+
+test("another card passes only when the target allows any card", () => {
+  const spec = { id: "ride_park_dam", sample_s: 1 };
+  const other = { ...sample(spec), adapter: "llvmpipe" };
+  assert.throws(() => summarizeSample(other, spec), /Wrong adapter/);
+  assert.equal(summarizeSample(other, { ...spec, any_card: true }).adapter, "llvmpipe");
+  assert.throws(() => summarizeSample({ ...other, preset: "low" }, { ...spec, any_card: true }));
+});
+
+const cost = (draws, triangles, gpu_ms, render_cpu_ms) => ({
+  draws,
+  triangles,
+  shadow_draws: draws,
+  shadow_triangles: triangles,
+  gpu_ms,
+  render_cpu_ms,
+  frame_ms: gpu_ms * 2,
+});
+const CLOCKS = ["gpu_ms", "render_cpu_ms"];
+const picture = {
+  stop: "goal",
+  turn: 90,
+  whole: cost(100, 1000, 8, 4),
+  drift: cost(0, 0, 0, 0),
+  parts: {
+    "props/Shed": cost(50, 500, 0.5, 0.5),
+    "plants/Flora": cost(10, 100, 3, 0.25),
+    "plants/Cottonwoods": cost(20, 200, 1, 0.5),
+  },
+  passes: { glow: cost(0, 0, 0.75, 0.25) },
+};
+
+test("parts rank by time on a card and by share without one, and group by kind", () => {
+  const names = (parts, timed) =>
+    rankParts({ parts, whole: picture.whole }, timed ? CLOCKS : []).map((row) => row.part);
+  assert.deepEqual(names(picture.parts, true), [
+    "plants/Flora",
+    "plants/Cottonwoods",
+    "props/Shed",
+  ]);
+  assert.deepEqual(names(picture.parts, false), [
+    "props/Shed",
+    "plants/Cottonwoods",
+    "plants/Flora",
+  ]);
+  assert.equal(rankParts(picture, [])[0].share, 0.5);
+  const haze = { ...picture.parts, "effects/haze": cost(0, 0, 4, 0) };
+  assert.ok(!names(haze, true).includes("effects/haze"));
+  assert.ok(!("effects" in groupParts(haze)));
+  const groups = groupParts(picture.parts);
+  assert.deepEqual(groups, { props: picture.parts["props/Shed"], plants: cost(30, 300, 4, 0.75) });
+  assert.deepEqual(names(groups, true), ["plants", "props"]);
+});
+
+test("the cost page gives times only for a real card", () => {
+  const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
+  const page = (adapter, gpuMs) => {
+    const data = { ...sample(spec), adapter, texture_mb: 512, cost: { pictures: [picture] } };
+    for (const frame of data.frames)
+      Object.assign(frame, {
+        physics_ms: 3,
+        physics_ticks: 2,
+        ...(gpuMs === undefined ? {} : { gpu_ms: gpuMs }),
+      });
+    return costMarkdown({ passes: [{ results: { [spec.id]: summarizeSample(data, spec) } }] }).join(
+      "\n",
+    );
+  };
+  const counted = page("llvmpipe (LLVM 20.1)");
+  assert.match(counted, /counts only, no times/);
+  assert.match(counted, /\| props\/Shed \| 50 % \| 50 \| 500 \| 50 \| 500 \|\n/);
+  assert.doesNotMatch(counted, /FPS| ms\b/);
+  const timed = page("NVIDIA GeForce RTX 4080");
+  assert.match(timed, /100 FPS, middle 10\.0 ms.* 1\.50 ms of calculation per step/);
+  assert.match(timed, /\| Whole picture without .*\n.*\n\| glow \| 0\.75 \| 0\.25 \|/);
+  assert.doesNotMatch(timed, /counts only/);
+  assert.match(timed, /hold 80 % of the draws and 80 % of the triangles/);
+  const mac = page("Apple M1", 0);
+  assert.doesNotMatch(mac, /Don't trust/);
+  picture.eye = "(1.0, 2.0, 3.0)";
+  picture.looks = "(0.00, -0.30, -0.95)";
+  assert.match(page("Apple M1", 0), /Camera at \(1\.0, 2\.0, 3\.0\), looking along/);
+  delete picture.eye;
+  assert.match(mac, /\| Shadow triangles \| Frame ms \|\n/);
+  assert.match(mac, /\| glow \| 1\.50 \|/);
+  assert.doesNotMatch(mac, /GPU ms/);
+  assert.doesNotMatch(mac, /NOT RELIABLE/);
+  const shed = picture.parts["props/Shed"];
+  shed.unsteady = true;
+  assert.match(page("Apple M1", 0), /NOT RELIABLE: 1 parts/);
+  delete shed.unsteady;
+  shed.shadow_triangles = 1500;
+  assert.match(page("Apple M1", 0), /NOT RELIABLE: 0 parts.* hold 130 %/);
+  shed.shadow_triangles = 500;
+});
+
+test("a stall in one pass neither leads the cost table nor hides", () => {
+  const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
+  let number = 0;
+  const pass = (shed, flora, more = {}) => {
+    const parts = {
+      ...more,
+      "props/Shed": cost(50, 500, shed, 0),
+      "plants/Flora": cost(10, 100, flora, 0),
+      "props/Empty": cost(0, 0, 50, 0),
+    };
+    const passes = { glow: cost(0, 0, shed, 0) };
+    const data = {
+      ...sample(spec),
+      texture_mb: 1,
+      cost: { pictures: [{ ...picture, parts, passes }] },
+    };
+    return { pass: ++number, results: { [spec.id]: summarizeSample(data, spec) } };
+  };
+  const page = costMarkdown({ passes: [pass(50, 2), pass(4, 2.2), pass(3, 1.9)] }).join("\n");
+  assert.match(page, /\| props\/Shed \|.* 4\.00 \| 0\.00 \| 3\.00 to 50\.00, .*NOT USABLE \|/);
+  assert.match(page, /\| plants\/Flora \|.* 2\.00 \| 0\.00 \| 1\.90 to 2\.20, 0\.00 to 0\.00 \|/);
+  assert.ok(page.indexOf("plants/Flora") < page.indexOf("props/Shed"));
+  assert.match(page, /\| glow \| 4\.00 .*NOT USABLE/);
+  assert.doesNotMatch(page, /Empty/);
+  assert.doesNotMatch(page, /taken apart once/);
+  const steady = Object.fromEntries(
+    Array.from({ length: 13 }, (_, i) => [`props/Steady${i}x`, cost(20, 200, 0.5 + i / 100, 0)]),
+  );
+  const cliffs = (ms) => ({ ...steady, "terrain/Cliffs": cost(30, 300, ms, 0) });
+  const long = costMarkdown({
+    passes: [
+      pass(1, 1, { ...cliffs(3), "effects/danger": cost(1, 10, 50, 0) }),
+      pass(1, 1, cliffs(5)),
+      pass(1, 1, cliffs(8)),
+    ],
+  }).join("\n");
+  assert.match(long, /\| terrain\/Cliffs \|.* 5\.00 \|.*NOT USABLE \|/);
+  assert.match(long, /\| effects\/danger \|.*NOT USABLE, seen in one pass \|/);
+  assert.ok(long.indexOf("effects/danger") > long.indexOf("props/Steady12x"));
+  const one = costMarkdown({ passes: [pass(50, 2)] }).join("\n");
+  assert.match(one, /taken apart once/);
+  assert.doesNotMatch(one, /NOT USABLE|Between the passes/);
+});
+
+test("the park's own fight is the standard, and every result says which fight it was", async () => {
+  const fights = (argv) => options(argv).targets.map((target) => target.fight);
+  assert.deepEqual(fights(["--only", "park_dam,s4_horde60"]), ["none", "real"]);
+  assert.deepEqual(fights(["--ride", "--only", "ride_fight_24"]), ["real"]);
+  assert.deepEqual(fights(["--only", "s4_horde60", "--fight", "respawn"]), ["respawn"]);
+  assert.throws(() => options(["--fight", "toString"]), /real, respawn, undying/);
+  const page = async (fight) => {
+    const config = options([
+      "--only",
+      "s4_horde60",
+      "--passes",
+      "1",
+      "--sample-s",
+      "2",
+      "--fight",
+      fight,
+    ]);
+    const run = (spec) => {
+      const data = { ...sample(spec), combat_s: 2, fallen: 40, drawn_frames: 20 };
+      data.frames = Array.from({ length: 20 }, (_, i) => ({
+        ...data.frames[0],
+        frametime_ms: 100,
+        physics_ticks: 2,
+        physics_ms: i < 10 ? 20 : 6,
+        standing: i < 10 ? 58 : 20,
+        fallen: i < 10 ? 2 : 40,
+        struck: i * 10,
+      }));
+      return data;
+    };
+    const result = await measure(config, run, () => ({ loadavg: [1] }));
+    return markdown({ ...result, wallpaper_paused: true });
+  };
+  const real = await page("real");
+  assert.match(
+    real,
+    /fight "real", the park's own fight\. 60 machines at the start, 20 at the end, 20\.0 fall/,
+  );
+  assert.match(
+    real,
+    /\| 1 \| 58 \| 2 \| 90 \| 10 \| 100\.0 \| 10\.00 \|\n\| 2 \| 20 \| 38 \| 100 \| 10 \| 100\.0 \| 3\.00 \|/,
+  );
+  assert.match(
+    await page("respawn"),
+    /fight "respawn", STRESS TEST, every fallen machine is replaced/,
+  );
+});
+
+test("a long stall keeps its place among the seconds, and a failed pass keeps its number", async () => {
+  const row = (ms) => ({
+    frametime_ms: ms,
+    physics_ms: 1,
+    physics_ticks: 1,
+    standing: 9,
+    fallen: 0,
+    struck: 0,
+  });
+  const seconds = eachSecond([row(500), row(2600), row(500)]);
+  assert.deepEqual(
+    seconds.map((second) => second?.pictures ?? 0),
+    [2, 0, 0, 1],
+  );
+  const config = options(["--only", "s4_horde60", "--passes", "2", "--sample-s", "0.5"]);
+  const run = (spec, pass) => {
+    if (pass === 1) throw Object.assign(new Error("time limit"), { view: true });
+    return sample(spec);
+  };
+  const page = markdown({
+    ...(await measure(config, run, () => ({ loadavg: [1] }))),
+    wallpaper_paused: true,
+  });
+  assert.match(page, /- Pass 2: fight "real"/);
+  assert.doesNotMatch(page, /- Pass 1: fight/);
+});
+
+test("what a picture takes outside the steps is listed only above the noise", () => {
+  const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
+  const saved_ms = {
+    "nothing, for the noise": [0.1, -0.2, 0.05, 0, 0.1, -0.1],
+    "ALL scripts of a picture": [4, 4.2, 3.9],
+    "layer: Hud": [0.6, 0.5, 0.7],
+    "engine: Timer": [0.9, 0.01, 0.8],
+    "shadows of the sun": [0.1, 0.1, 0.1],
+  };
+  const scripts_ms = { vfx: 0.2, hud: 1.03 };
+  const outside_steps = { standing: 1, outside_ms: 8, work_ms: 5, rounds: 3, saved_ms, scripts_ms };
+  const data = {
+    ...sample(spec),
+    texture_mb: 17592186041028,
+    cost: { pictures: [] },
+    outside_steps,
+  };
+  const page = (more) =>
+    costMarkdown({
+      passes: [{ pass: 1, results: { [spec.id]: summarizeSample({ ...data, ...more }, spec) } }],
+    }).join("\n");
+  assert.match(page({}), /differ by up to 0\.20 ms.*: 2 of 4 things/);
+  assert.match(
+    page({}),
+    /\| ALL scripts of a picture \| 4\.00 \| 3\.90 to 4\.20 \|\n\| layer: Hud \| 0\.60 \| 0\.50 to 0\.70 \|\n\n/,
+  );
+  assert.match(
+    page({}),
+    /2 scripts .* 1\.23 ms together[^]*\| hud \| 1\.03 \|\n\| vfx \| 0\.20 \|$/,
+  );
+  assert.match(page({}), /Textures unknown\./);
+  assert.match(page({ texture_mb: 48.2 }), /Textures 48 MB\./);
+  assert.doesNotMatch(page({ adapter: "llvmpipe" }), /outside the steps/);
+  const few = { ...saved_ms, "nothing, for the noise": [0.1, -0.2, 0.05] };
+  const short = page({ outside_steps: { ...outside_steps, saved_ms: few } });
+  assert.match(short, /fewer than six turns/);
+  assert.doesNotMatch(short, /\| layer: Hud/);
+  const [target] = options(["--ride", "--switch-rounds", "3"]).targets;
+  assert.equal(target.switch_rounds, 3);
+  assert.deepEqual(target.switch_only, []);
+  const [some] = options([
+    "--ride",
+    "--switch-rounds",
+    "3",
+    "--switch-only",
+    "layer: Hud;engine: Timer",
+  ]).targets;
+  assert.deepEqual(some.switch_only, ["layer: Hud", "engine: Timer"]);
+  assert.ok(!("switch_rounds" in options([]).targets[0]));
+  assert.throws(() => options(["--switch-rounds", "x"]), /switch rounds/);
 });

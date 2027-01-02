@@ -54,6 +54,7 @@ const FIELD_NOTES_PATH := "res://src/ui/field_notes.gd"
 const TUNING_PANEL_PATH := "res://src/ui/tuning_panel.gd"
 const WORLD_PATH := "res://src/world/world.gd"
 const COMBAT_PATH := "res://src/combat/combat.gd"
+const SafeReturn := preload("res://src/boss/safe_return.gd")
 const BOSS_PATH := "res://src/boss/boss.gd"
 const BUILD_PATH := "res://src/build/build.gd"
 const MusicFiles := preload("res://src/presentation/music_files.gd")
@@ -86,6 +87,7 @@ const SCENERY_PATHS := {
 	"spillway_scenery": "res://src/presentation/spillway_scenery.gd",
 	"dig_scenery": "res://src/presentation/dig_scenery.gd",
 	"highdraft_scenery": "res://src/presentation/highdraft_scenery.gd",
+	"embers_scenery": "res://src/presentation/embers_scenery.gd",
 }
 const FAR_LAND_PATH := "res://src/presentation/far_land.gd"
 const PARK_AHEAD_PATH := "res://src/presentation/park_ahead.gd"
@@ -322,11 +324,6 @@ var text_size := 1.0
 var _menu_held := false
 const SELF_PLAY := "res://tools/self_play.gd"
 const HELD_UNNAMED := Bindings.HELD_UNNAMED
-const EXPERIMENTAL_BRIDGE := "res://src/build/live_run_bridge.gd"
-const EXPERIMENTAL_FLAG := "--experimental-depth"
-const EXPERIMENTAL_ENV := "SCRAPKEEP_EXPERIMENTAL"
-var experimental_bridge: Node = null
-var experimental_override := false
 var staged_boot_override := false
 var _menu_music: AudioStreamPlayer
 var _boot_phase: _BootPhase = _BootCold.new()
@@ -959,6 +956,7 @@ func _setup_gameplay_run(staged: bool) -> void:
 	player.name = "Player"
 	add_child(player)
 	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
+	player.exceptions.finds_place = SafeReturn.place_beside
 	player.look_for_aim = _look_for_aim
 	# A ball put somewhere else starts with the view's own keys.
 	player.body().teleporting.connect(_held_frame.clear)
@@ -995,7 +993,8 @@ func _setup_gameplay_run(staged: bool) -> void:
 		flow.ctx = ctx
 	else:
 		sitting_save_guard()
-		flow.setup_title(ctx)
+		var title_flow: Flow = flow
+		title_flow.setup_title(ctx)
 	opening = _take_script(OPENING_PATH).new()
 	add_child(opening)
 	opening.setup(self)
@@ -1205,7 +1204,6 @@ func _setup_gameplay_controls(staged: bool) -> void:
 	else:
 		camera.snap(ctx.terrain.entry_heading(1))
 		ctx.terrain.stage_built.connect(_park_on_title_ground)
-	_attach_experimental()
 	_boot("bg_controls" if staged else "ui")
 
 
@@ -1446,8 +1444,8 @@ func workshop() -> Node:
 
 
 func _step_menu_modules_later() -> void:
-	var ready := gameplay_ready()
-	if not ready and _gameplay_bg_done < _gameplay_bg_total:
+	var is_ready := gameplay_ready()
+	if not is_ready and _gameplay_bg_done < _gameplay_bg_total:
 		return
 	if not _bg_inflight.is_empty():
 		match BackgroundLoads.status(_bg_inflight):
@@ -1470,9 +1468,9 @@ func _step_menu_modules_later() -> void:
 			BackgroundLoads.request(next_path)
 			_bg_inflight = next_path
 			break
-	if ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() in ["title", "class_select"] and camp_hub != null and _bg_inflight.is_empty():
+	if is_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() in ["title", "class_select"] and camp_hub != null and _bg_inflight.is_empty():
 		camp_hub.build_a_little()
-	if not ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
+	if not is_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:
 		return
@@ -1599,6 +1597,11 @@ func _on_flow_changed_world_hooks(state: String) -> void:
 		_ensure_next_world_scenery(ctx.run.stage)
 
 
+# quirk: unused: only tools/gpu_baseline.gd calls it. A computer without a card can't hold every material at once.
+func skip_bake_warm() -> void:
+	_bake_warm_hooked = true
+
+
 func _ensure_bake_warm() -> void:
 	if _bake_warm_hooked or ctx == null:
 		return
@@ -1642,126 +1645,6 @@ func _park_on_title_ground(stage: int) -> void:
 		return
 	player.reset_to(ctx.terrain.spawn_point(1))
 	camera.snap(ctx.terrain.entry_heading(1))
-
-
-func _attach_experimental() -> void:
-	if not experimental_override and (test_mode or not _experimental_asked() or not load(EXPERIMENTAL_BRIDGE).is_enabled()):
-		return
-	experimental_bridge = load(EXPERIMENTAL_BRIDGE).new()
-	experimental_bridge.name = "ExperimentalLiveRunBridge"
-	add_child(experimental_bridge)
-	experimental_bridge.register_services(_experimental_services())
-	experimental_bridge.bridge_fact_emitted.connect(_on_experimental_fact)
-	experimental_bridge.attach_live(ctx)
-
-
-static func _experimental_services() -> Dictionary:
-	var eco_script: Script = load("res://src/experimental/ecology_actors.gd")
-	var dir_script: Script = load("res://src/experimental/adversity_director.gd")
-	var enc_script: Script = load("res://src/experimental/encounter_engine.gd")
-	var sp_script: Script = load("res://src/experimental/dynamic_setpieces.gd")
-	var actors_script: Script = load("res://src/experimental/live_world_actors.gd")
-	var audio_bank: Script = load("res://src/presentation/experimental_audio_bank.gd")
-	return {
-		"world_profiles": [
-			{"director_path": dir_script.DEFAULT_CONFIG_PATH, "encounter_path": enc_script.DEFAULT_CATALOG_PATH},
-			{"director_path": dir_script.DIG_CONFIG_PATH, "encounter_path": enc_script.DIG_CATALOG_PATH},
-			{"director_path": dir_script.HIGHDRAFT_CONFIG_PATH, "encounter_path": enc_script.HIGHDRAFT_CATALOG_PATH},
-		],
-		"chunk_scenes": [
-			"res://src/experimental/smelter_crane_chunk.tscn",
-			"res://src/experimental/compactor_canyon_chunk.tscn",
-			"res://src/experimental/orbital_graveyard_chunk.tscn",
-		],
-		"audio_bank": audio_bank,
-		"ecology_factory": func(tags): return eco_script.new(tags),
-		"director_factory": func(seed_val, biome, threat, cfg): return dir_script.new(seed_val, biome, threat, cfg),
-		"encounter_factory": func(seed_val, cat): return enc_script.new(seed_val, cat),
-		"setpiece_factory": func(): return sp_script.new(),
-		"live_actors_factory": func(): return actors_script.new(),
-		"foundation_builder": _build_experimental_chunk_foundation,
-	}
-
-
-static func _build_experimental_chunk_foundation(holder: Node3D, site: Dictionary) -> void:
-	var bridge_script: Script = load(EXPERIMENTAL_BRIDGE)
-	var craft_meshes: Script = load("res://src/presentation/craft/camp_craft_meshes.gd")
-	var lookdev: Script = load("res://src/presentation/craft/craft_lookdev.gd")
-	var half_m := float(bridge_script.CHUNK_FOOTPRINT_HALF_M)
-	var margin_m := float(bridge_script.CHUNK_APPROACH_MARGIN_M)
-	var origin: Vector3 = site["origin"]
-	var low: float = float(site.get("low", origin.y))
-	var approach_pt: Vector3 = site.get("approach", origin + Vector3.FORWARD * (half_m + margin_m))
-	var approach_y: float = float(site.get("approach_floor", origin.y))
-	var skirt_h := maxf(4.0, (origin.y - low) + 4.0)
-	var skirt_size := Vector3(half_m * 1.96, skirt_h, half_m * 1.96)
-	var mat: Material = lookdev.preset_material("scorched_concrete")
-	var body := StaticBody3D.new()
-	body.name = "ChunkFoundationBody"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	holder.add_child(body)
-	var st_skirt := SurfaceTool.new()
-	st_skirt.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var c_flat: Color = craft_meshes.vc(0.18, 0.34)
-	var c_edge: Color = craft_meshes.vc(0.62, 0.16)
-	var c_bot: Color = craft_meshes.vc(0.08, 0.78)
-	var skirt_center := Vector3(0.0, -0.35 - skirt_h * 0.5, 0.0)
-	craft_meshes.add_bevel_box(st_skirt, skirt_center, skirt_size, 0.45, 0.12, Transform3D.IDENTITY, c_flat, c_edge, c_bot)
-	st_skirt.generate_tangents()
-	var skirt_view := MeshInstance3D.new()
-	skirt_view.name = "ChunkFoundationSkirt"
-	skirt_view.mesh = st_skirt.commit()
-	skirt_view.material_override = mat
-	holder.add_child(skirt_view)
-	var skirt_col := CollisionShape3D.new()
-	var skirt_shape := BoxShape3D.new()
-	skirt_shape.size = skirt_size
-	skirt_col.shape = skirt_shape
-	skirt_col.position = skirt_center
-	body.add_child(skirt_col)
-	var drop := origin.y - approach_y
-	if drop > 0.35:
-		var to_spawn := Vector3(approach_pt.x - origin.x, 0.0, approach_pt.z - origin.z)
-		var out_dir := to_spawn.normalized() if to_spawn.length() > 0.01 else Vector3.FORWARD
-		var horiz := maxf(drop * 2.6, 8.0)
-		var ramp_len := sqrt(horiz * horiz + (drop + 0.6) * (drop + 0.6))
-		var pitch := atan2(drop + 0.6, horiz)
-		var rim_edge := out_dir * (half_m * 0.94)
-		var mid := rim_edge + out_dir * (horiz * 0.5) + Vector3(0.0, -(drop + 0.6) * 0.5 - 0.35, 0.0)
-		var yaw := atan2(out_dir.x, out_dir.z)
-		var ramp_basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
-		var ramp_xf := Transform3D(ramp_basis, mid)
-		var ramp_size := Vector3(9.5, 0.9, ramp_len)
-		var st_ramp := SurfaceTool.new()
-		st_ramp.begin(Mesh.PRIMITIVE_TRIANGLES)
-		craft_meshes.add_bevel_box(st_ramp, Vector3.ZERO, ramp_size, 0.18, 0.16, Transform3D.IDENTITY, c_flat, c_edge, c_bot)
-		st_ramp.generate_tangents()
-		var ramp_view := MeshInstance3D.new()
-		ramp_view.name = "ChunkApproachRamp"
-		ramp_view.mesh = st_ramp.commit()
-		ramp_view.material_override = mat
-		ramp_view.transform = ramp_xf
-		holder.add_child(ramp_view)
-		var ramp_col := CollisionShape3D.new()
-		var ramp_shape := BoxShape3D.new()
-		ramp_shape.size = ramp_size
-		ramp_col.shape = ramp_shape
-		ramp_col.transform = ramp_xf
-		body.add_child(ramp_col)
-
-
-static func _experimental_asked() -> bool:
-	if OS.get_environment(EXPERIMENTAL_ENV) != "":
-		return true
-	for arg in OS.get_cmdline_args() + OS.get_cmdline_user_args():
-		if arg.begins_with(EXPERIMENTAL_FLAG):
-			return true
-	return false
-
-
-func _on_experimental_fact(fact: Dictionary) -> void:
-	hud.toast(experimental_bridge.callout_for(fact))
 
 
 func _start_self_play() -> void:
@@ -2021,8 +1904,6 @@ func _physics_process(delta: float) -> void:
 			keyboard.sandbox_firing = sb_live
 		if sb_live:
 			_aim_old = true
-	if experimental_bridge != null and not get_tree().paused:
-		experimental_bridge.live_step(delta)
 
 
 # The frame the held keys are read in: the camera's, unless a Warden's fight has turned it, which can
@@ -2040,21 +1921,21 @@ func _process(delta: float) -> void:
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	_step_gameplay_bg_load()
-	var ready := gameplay_ready()
-	if not ready:
+	var is_ready := gameplay_ready()
+	if not is_ready:
 		_step_roster()
 	if _menu_music != null:
 		_step_menu_music(delta)
 	if _pending is _PendingCamp:
 		_step_camp()
-	if ready and _pending is _PendingPilot:
+	if is_ready and _pending is _PendingPilot:
 		_step_morning()
-	if ready:
+	if is_ready:
 		_look_for_aim()
 	if test_mode:
 		return
 	_step_menu_modules_later()
-	if not ready:
+	if not is_ready:
 		return
 	step_stick_look(delta)
 
@@ -2111,17 +1992,19 @@ func hit_stop(seconds: float) -> void:
 	_stop_ticks_left = maxi(1, roundi(held * Engine.physics_ticks_per_second))
 
 
-func localized_hit_stop(seconds: float, targets: Array = [], impact_dir := Vector3.ZERO, impact_at := Vector3.ZERO, shear := false) -> void:
+# Holds these machines for just so long: ContactHold has said how long that is.
+func localized_hit_stop(seconds: float, targets: Array = []) -> void:
 	if seconds <= 0.0 or not flow.in_play():
 		return
-	var held := clampf(seconds * 1.45, 0.054, HIT_STOP_MAX)
+	var held := minf(seconds, HIT_STOP_MAX)
 	for target in targets:
 		if target is Node and is_instance_valid(target) and target != player:
 			_freeze_target(target, held)
-	if camera != null and impact_dir.length_squared() > 0.0001:
-		camera.kick(impact_dir.normalized(), 0.22 if shear else 0.14)
-	if shear and presentation != null and presentation.vfx != null and impact_at != Vector3.ZERO:
-		presentation.vfx.burst("sparks", impact_at, Color(0.95, 0.78, 0.34), 10)
+
+
+## How many struck machines stand still right now.
+func machines_held() -> int:
+	return _frozen_targets.size()
 
 
 func _freeze_target(target: Node, seconds: float) -> void:

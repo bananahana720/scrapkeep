@@ -4,6 +4,7 @@ extends SceneTree
 # PLANT --plant-blow-up-walls -> [probe up a wall outside tele.contains]
 # PLANT --plant-small-mark -> [stamp: a crown stands on its crest, large enough for 25 m]
 # PLANT --plant-short-post -> [arc_fence: the crown's post stands on its crest]
+# PLANT --plant-own-feet -> [cave_tremor of a hooker from 12 m lies on the ball]
 # PLANT --plant-red-crest -> [stamp: neither its crest nor its ring wears the red of a warning]
 
 const T := preload("res://tests/support/t.gd")
@@ -17,6 +18,7 @@ const Profile := preload("res://src/core/profile.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Brute := preload("res://src/combat/plated_brute.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Lit := preload("res://tests/support/lit.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -27,8 +29,12 @@ const EDGE_STEP := 0.05
 # Hits on a standing ball are booked one after another, so the third machine
 # of a trio strikes about three seconds after it arrives.
 const TRIO_WAIT := 360
+# A player needs a third of a second to see a mark. From its brakes a ball then rolls 0.14, 0.55, 1.16, 1.94, 2.84 and
+# 3.85 m in each further tenth of a second (measured in the first park; from a free standstill it is much faster).
+const SEEN_S := 0.35
+const BRAKED_M := [0.0, 0.14, 0.55, 1.16, 1.94, 2.84, 3.85, 4.93]
 const EXPECTED_GEOMETRY := {
-	"stamp": {"shape": Telegraph.Shape.RING, "radius": 2.8, "reach": 2.2},
+	"stamp": {"shape": Telegraph.Shape.RING, "radius": 2.8, "lean": 0.5, "reach": 2.2},
 	"rail": {"shape": Telegraph.Shape.LANE, "length": 14.0, "width": 2.4, "reach": 2.2},
 	"rearblast": {"shape": Telegraph.Shape.RING, "radius": 4.0, "offset": 5.0, "reach": 2.2},
 }
@@ -60,6 +66,7 @@ func _run() -> void:
 	_biome_affix_runtime()
 	_one_name()
 	await _non_brute_attacks()
+	await _reaches_from_afar()
 	if not OS.get_cmdline_user_args().has("--records-only"):
 		for id in EXPECTED:
 			for world in range(1, 4):
@@ -393,6 +400,61 @@ func _non_brute_attacks() -> void:
 		_clear()
 
 
+# The crews that carry the tricks fight from ten metres off and further. The mark has to lie on a ball that stands there,
+# and one of the sixteen ways out of it has to be short enough for the warning. The armoured machine leads its pack and
+# draws every mark bigger.
+func _reaches_from_afar() -> void:
+	for id: String in ["stamp", "rail"] + Affixes.BIOME_AFFIXES.values().reduce(func(all: Array, ids: Array) -> Array: return all + ids, []):
+		var row: Dictionary = Affixes.row(id)
+		var brute_only: bool = id in Affixes.IDS
+		for kind: String in ["plated_brute"] if brute_only else ["hooker", "plated_brute"]:
+			for away: float in [6.0, 12.0, 17.0].filter(func(m: float) -> bool: return m <= (6.0 if kind == "plated_brute" else Affixes.range_of(row))):
+				await _reaches_from(id, row, kind, away)
+	_clear()
+
+
+func _reaches_from(id: String, row: Dictionary, kind: String, away: float) -> void:
+	var said := "%s of a %s from %.0f m" % [id, kind, away]
+	@warning_ignore("unsafe_method_access")
+	game.player.reset_to(ball_at)
+	@warning_ignore("unsafe_method_access")
+	var carrier: Node3D = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball_at.x + away, ball_at.z, 1.8))
+	@warning_ignore("return_value_discarded")
+	Affixes.apply_to_enemy(carrier, id, row.biome)
+	@warning_ignore("unsafe_method_access")
+	carrier.take_rank({"size": PackMuster.size_of(kind, true), "lead": true})
+	@warning_ignore("unsafe_property_access")
+	carrier.walk_speed = 0.0
+	if kind == "plated_brute":
+		@warning_ignore("unsafe_method_access")
+		carrier.trigger_affix_warn(game.player.shown_position() - carrier.global_position)
+	var tele: Variant = null
+	for tick in TRIO_WAIT:
+		@warning_ignore("unsafe_method_access")
+		tele = carrier.telegraph() if kind == "plated_brute" else carrier.elite_mark()
+		if tele != null:
+			break
+		await physics_frame
+	if tele != null and T.plant_active("--plant-own-feet") and (row.has("lean") or row.has("aside")):
+		tele.center = carrier.global_position
+	@warning_ignore("unsafe_method_access")
+	var at: Vector3 = game.player.shown_position()
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
+	t.check("%s lies on the ball" % said, tele != null and tele.contains(at))
+	var ways := range(16).map(func(n: int) -> float:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * n / 16.0)
+		for step in 40:
+			@warning_ignore("unsafe_method_access")
+			if tele == null or not tele.contains(at + way * step * 0.25):
+				return step * 0.25
+		return INF)
+	var tenths := clampf(((tele.warn_seconds if tele != null else 0.0) - SEEN_S) * 10.0, 0.0, BRAKED_M.size() - 1.01)
+	var made := lerpf(BRAKED_M[int(tenths)], BRAKED_M[int(tenths) + 1], fmod(tenths, 1.0))
+	@warning_ignore("return_value_discarded")
+	t.check("%s can be left from the brakes" % said, ways.min() <= made, "%.2f m to go, %.2f m made" % [ways.min(), made])
+	carrier.free()
+
+
 func _solo(id: String, world: int) -> void:
 	game.world.director.world = world
 	var shortest := INF
@@ -411,6 +473,8 @@ func _solo(id: String, world: int) -> void:
 		enemy.attack_phase.connect(func(fact: Dictionary):
 			if fact.phase == "windup" and enemy._affix_attack:
 				sample["target"] = enemy.target.ball_position()
+				@warning_ignore("unsafe_method_access")
+				sample["roll"] = enemy.target.planar_velocity()
 				sample["origin"] = enemy.global_position
 				sample["facing"] = enemy.global_basis.z
 				# The lane is laid toward the ball's roll SEEK_LEAD_S ahead, scaled by the stage's crew lead: world 1
@@ -498,6 +562,11 @@ func _geometry(id: String, tele, sample: Dictionary) -> void:
 		if key != "offset":
 			t.near("committed geometry %s %s" % [id, key], tele.get("reach_up" if key == "reach" else key), want[key])
 	var centre: Vector3 = sample.target if id == "stamp" else sample.origin
+	if id == "stamp":
+		# The open way lies ahead of a ball that rolls, and away from the machine for one that stands.
+		@warning_ignore("unsafe_method_access")
+		var way: Vector3 = sample.roll if sample.roll.length() >= Affixes.ROLLS_MPS else sample.target - sample.origin
+		centre -= way.slide(Vector3.UP).normalized() * want.radius * want.lean
 	if id == "rearblast":
 		centre -= sample.facing * want.offset
 	centre.y = game.combat.ground.height_at(centre)

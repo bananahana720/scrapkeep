@@ -28,6 +28,8 @@ signal knocked_over(who: int, velocity: Vector3)
 enum { WORK, BRACE, TIPPED, RUNAWAY, WATCH }
 
 const HERE_M := 0.5
+# Each of those who are hit comes down so much farther off than the one before, so that they do not lie in each other.
+const APART_M := 1.7
 # A fire burns no nearer to a spot that stays cold, and so far ahead a cart that has got away tips before it.
 const COLD_M := 3.5
 const TIPS_BEFORE_M := 9.0
@@ -390,7 +392,7 @@ func _cold(at: Vector3, margin := COLD_M) -> bool:
 	var there := Vector2(at.x, at.z)
 	var cold: Array = row.get("cold", [])
 	var doors: Array = row.get("doors", [])
-	return cold.any(func(spot: Dictionary) -> bool: return there.distance_to(spot.at) < spot.radius_m + margin) \
+	return cold.any(func(spot: Dictionary) -> bool: return there.distance_to(spot.at) < spot["radius_m"] + margin) \
 		or doors.any(func(door: Dictionary) -> bool: return CrewDefs.off_the_door(door, there) < margin + CORNER_M)
 
 
@@ -424,9 +426,9 @@ func _step_pots(delta: float, here: Vector3, velocity: Vector3) -> void:
 			pots.append({"from": folk[i].at + Vector3.UP * row.tall, "to": toward, "left": row.pots.fly_s})
 			thrown.emit(i, pots[-1].from, toward, row.pots.fly_s)
 	_pot_in -= delta
-	if _pot_in > 0.0 or state == BRACE or state == RUNAWAY or _flat(here - cart_at).length() > maxf(row.pots.sees_m, _flat(velocity).length() * row.pots.sees_s):
+	if _pot_in > 0.0 or not _reached(here, velocity):
 		return
-	var free := range(folk.size()).filter(func(i: int) -> bool: return folk[i].down <= 0.0 and (i > 1 or state == TIPPED))
+	var free := range(folk.size()).filter(may_throw)
 	if free.is_empty():
 		return
 	var who: int = free[_rng.randi_range(0, free.size() - 1)]
@@ -438,6 +440,23 @@ func _step_pots(delta: float, here: Vector3, velocity: Vector3) -> void:
 	_pot_in = row.pots.every_s
 	folk[who].winds = row.pots.wind_s
 	wound_up.emit(who, to)
+
+
+func _reached(here: Vector3, velocity: Vector3) -> bool:
+	return state != BRACE and state != RUNAWAY and _flat(here - cart_at).length() <= maxf(row.pots.sees_m, _flat(velocity).length() * row.pots.sees_s)
+
+
+# Who has a hand free for a pot, now that the cart stands or lies as it does.
+func may_throw(i: int) -> bool:
+	return folk[i].down <= 0.0 and (i > 1 or state == TIPPED)
+
+
+# Seconds until somebody throws at the ball where it is, if it can be reached from here. INF while nobody means to.
+func throws_in() -> float:
+	var body: Object = ball
+	if not _reached(to_local(body.call("ball_position")), global_basis.inverse() * ball.state.velocity):
+		return INF
+	return maxf(_pot_in, 0.0) + row.pots.wind_s
 
 
 func _feel_the_curve(delta: float, roll: Vector3) -> void:
@@ -538,7 +557,7 @@ func _bowl(i: int, here: Vector3, velocity: Vector3) -> void:
 		return
 	one.down = row.down_s + row.up_s
 	one.winds = 0.0
-	one.flung = _off_the_line(one.at, here, velocity, row.flung.body_m, 1 if i % 2 == 0 else -1)
+	one.flung = _off_the_line(one.at, here, velocity, row.flung.body_m + i * APART_M, 1 if i % 2 == 0 else -1)
 	knocked_over.emit(i, velocity)
 	if state != TIPPED and state != RUNAWAY and _from_above(here, velocity):
 		_let_go()

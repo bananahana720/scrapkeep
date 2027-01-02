@@ -18,6 +18,9 @@ const CLIP_IN := 74.0
 const FALL := 620.0
 # How far the key stands above the lower edge.
 const KEY_UP := 38.0
+# A held upgrade that this one ends, and the size of its name.
+const ENDED := Vector2(150.0, 118.0)
+const ENDED_WORDS := 21
 const PRESS_W := 132.0
 const GAP := 14.0
 
@@ -79,6 +82,31 @@ static func _picture(canvas: Control, box: Rect2, job: Dictionary, light: float)
 		canvas.draw_rect(seat, Makers.FLAP_INK)
 		canvas.draw_rect(seat, Makers.PRINT, false, 3.0)
 		canvas.draw_texture_rect(tool_sign, seat.grow(-7.0), false, Makers.PRINT)
+	var ended: Array = job.get("ended", [])
+	# More than two lie over one another, clear of the tool sign.
+	var step := minf(ENDED.x + 10.0, (box.size.x - ENDED.x - 82.0) / maxf(1.0, ended.size() - 1.0))
+	for i in ended.size():
+		_ended(canvas, Rect2(box.end - ENDED - Vector2(10.0 + step * (ended.size() - 1 - i), 10.0), ENDED), ended[i])
+
+
+# A poster the pilot already holds, struck out: what this one puts an end to.
+static func _ended(canvas: Control, box: Rect2, gone: Dictionary) -> void:
+	canvas.draw_rect(Rect2(box.position + Vector2(2.0, 3.0), box.size), Color(0.05, 0.02, 0.0, 0.45))
+	canvas.draw_rect(box, Makers.FLAP_INK)
+	canvas.draw_rect(box, Makers.PRINT, false, 3.0)
+	var sheet := Rect2(box.position + Vector2(6.0, 30.0), box.size - Vector2(12.0, 36.0))
+	var picture: Texture2D = gone.picture
+	if picture != null:
+		canvas.draw_texture_rect(picture, sheet, false, Color(0.62, 0.58, 0.54))
+	var words := UiFonts.bold()
+	var title: String = gone.name
+	var px := Makers.fit(words, title, box.size.x - 12.0, ENDED_WORDS)
+	Makers.print_words(canvas, words, Vector2(box.position.x, Makers.baseline(words, px, box.position.y + 16.0)), title, px,
+		Makers.PRINT, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	for way: float in [-1.0, 1.0]:
+		var reach := Vector2(sheet.size.x * 0.5 - 8.0, (sheet.size.y * 0.5 - 6.0) * way)
+		canvas.draw_line(sheet.get_center() - reach, sheet.get_center() + reach, Makers.PRINT, 14.0, true)
+		canvas.draw_line(sheet.get_center() - reach, sheet.get_center() + reach, Makers.FLAP_INK, 7.0, true)
 
 
 static func draw_clips(canvas: Control, size: Vector2, base: Transform2D) -> void:

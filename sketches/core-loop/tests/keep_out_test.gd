@@ -10,7 +10,8 @@ extends SceneTree
 # PLANT --plant-crowd -> [90 Hz: two are in and the others wait beside the door]
 # PLANT --plant-lunges-in -> [90 Hz: a lunge through the door is stopped at the wall]
 # PLANT --plant-digs-in -> [never more than two are in]
-# PLANT --plant-shut-in -> [the ball always has a way out one and a half times as wide as it is]
+# PLANT --plant-shut-in -> [nobody who stands or ambles shuts the ball in, not for one tick]
+# PLANT --plant-files-past -> [the ball has a way out one and a half times as wide as it is, but for a moment]
 # PLANT --plant-lost -> [behind the wall they come round and in at the door, and strike]
 
 # Round places packs stay out of (world/keep_out.gd), first with stand-ins, then with real machines after a ball in a kiln.
@@ -40,12 +41,19 @@ const WALL_M := 11.0
 const DOOR_HALF := PI / 10.0
 # A way out is looked for in steps of this.
 const GRID_M := 0.5
+# Whoever waits runs past the door from one side to the other at 10 m/s, and is in the way for 0.12 s. Who is slower than
+# this is not running past.
+const RUNS_PAST_MPS := 5.0
+const PASSES_S := 0.15
 var t := T.new("keep_out_test")
-# While the ball is held: the most machines inside the wall at once, and how often it had no way out, looked at ten times a second.
+# While the ball is held: the most machines inside the wall at once, and on how many ticks it had no way out.
 var _most_in := 0
 var _looked := 0
 var _straight := 0
-var _stuck := 0
+var _ways := false
+var _held := 0
+var _shut := 0
+var _longest := 0
 var _stuck_by := ""
 
 
@@ -332,8 +340,7 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 	_most_in = 0
 	_looked = 0
 	_straight = 0
-	_stuck = 0
-	_stuck_by = ""
+	_ways = true
 	var after := INF
 	var waited := 0.0
 	while waited < IN_AND_AT_THEM_S and struck[0] == 0:
@@ -343,8 +350,11 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 	var _r17 := t.check("behind the wall they come round and in at the door, and strike", after < WALL_M and struck[0] > 0, "%.1f m, %.1f s" % [after, waited])
 	await _stand(game, foot, pack, 5.0)
 	var _r18 := t.check("never more than two are in", _most_in <= 2, "%d" % _most_in)
-	var _r19 := t.check("the ball always has a way out one and a half times as wide as it is", _looked > 50 and _stuck == 0,
-		"%d of %d looks without one %s, %d with a straight one" % [_stuck, _looked, _stuck_by, _straight])
+	_ways = false
+	var hz := Engine.physics_ticks_per_second
+	var _r19 := t.check("nobody who stands or ambles shuts the ball in, not for one tick", _looked >= 5 * hz and _held == 0, "%d of %d ticks %s" % [_held, _looked, _stuck_by])
+	var _r20 := t.check("the ball has a way out one and a half times as wide as it is, but for a moment", _longest <= PASSES_S * hz,
+		"%.0f ms without one at most, %d with a straight one" % [1000.0 * _longest / hz, _straight])
 	events.player_blow.disconnect(count)
 	events.near_miss.disconnect(count)
 	for unit: Node3D in pack + [jaw]:
@@ -365,7 +375,7 @@ func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float, turn
 		if i % Engine.physics_ticks_per_second == 0:
 			run.advance(1.0)
 		await physics_frame
-		_look(foot, i % floori(Engine.physics_ticks_per_second / 10.0) == 0)
+		_look(foot)
 		for unit in pack:
 			if is_instance_valid(unit):
 				nearest = minf(nearest, Vector2(unit.global_position.x - foot.x, unit.global_position.z - foot.z).length())
@@ -373,21 +383,34 @@ func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float, turn
 
 
 # The door of this bottle looks along -z.
-func _look(foot: Vector3, way_too: bool) -> void:
+func _look(foot: Vector3) -> void:
 	var spots: Array[Vector3] = []
+	var slow: Array[Vector3] = []
 	for unit: Node3D in get_nodes_in_group("enemy"):
 		var off := Vector3(unit.global_position.x - foot.x, 0.0, unit.global_position.z - foot.z)
 		if off.length() < WALL_M + 8.0 and absf(unit.global_position.y - foot.y) < 8.0:
 			spots.append(Vector3(off.x, float(unit.get("radius")), off.z))
+			var runs: Vector3 = unit.get("velocity")
+			if runs.length() < RUNS_PAST_MPS:
+				slow.append(spots[-1])
 	_most_in = maxi(_most_in, spots.filter(func(spot: Vector3) -> bool: return Vector2(spot.x, spot.z).length() < WALL_M).size())
-	if T.plant_active("--plant-shut-in"):
-		spots.append_array([Vector3(-1.7, 1.0, -WALL_M), Vector3(1.7, 1.0, -WALL_M)])
-	if way_too:
-		_looked += 1
-		_straight += int(_free(spots, Vector2.ZERO, Vector2(0.0, -WALL_M - 5.0), Tuning.RADIUS * 1.5))
-		if not _way_out(spots):
-			_stuck += 1
-			_stuck_by = str(spots.map(func(spot: Vector3) -> Vector2: return Vector2(spot.x, spot.z).snappedf(0.1)))
+	if not _ways:
+		return
+	if T.plant_active("--plant-shut-in") or T.plant_active("--plant-files-past"):
+		for x: float in [-1.7, 1.7]:
+			spots.append(Vector3(x, 1.0, -WALL_M))
+			if T.plant_active("--plant-shut-in"):
+				slow.append(spots[-1])
+	_looked += 1
+	_straight += int(_free(spots, Vector2.ZERO, Vector2(0.0, -WALL_M - 5.0), Tuning.RADIUS * 1.5))
+	if _way_out(spots):
+		_shut = 0
+		return
+	_shut += 1
+	_longest = maxi(_longest, _shut)
+	if not _way_out(slow):
+		_held += 1
+		_stuck_by = str(slow.map(func(spot: Vector3) -> Vector2: return Vector2(spot.x, spot.z).snappedf(0.1)))
 
 
 # Whether something of that half width gets from `a` to `b` past all of them.

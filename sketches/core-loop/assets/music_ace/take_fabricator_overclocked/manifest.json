@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-fabricator-overclocked-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-fabricator-overclocked-s5101.wav",
-   "stretched": "/home/andrew/scratch/w17/radio-pack-fix/stretched/take_fabricator_overclocked.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-fabricator-overclocked-s5101.wav",
+   "stretched": "local/scratch/w17/radio-pack-fix/stretched/take_fabricator_overclocked.wav",
    "bpm_before": 128.0,
    "bpm_after": 128.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w17/radio-pack-fix/stems/htdemucs/take_fabricator_overclocked/drums.wav",
+     "path": "local/scratch/w17/radio-pack-fix/stems/htdemucs/take_fabricator_overclocked/drums.wav",
      "sha256": "39c761b73940fd822e8082d2be48982561d6a6bb22c8f120ad4d5c076d366fd3"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w17/radio-pack-fix/stems/htdemucs/take_fabricator_overclocked/bass.wav",
+     "path": "local/scratch/w17/radio-pack-fix/stems/htdemucs/take_fabricator_overclocked/bass.wav",
      "sha256": "32f5b72f1f37423e799b7be840e11d437622020f5ad9b28b6988c629a05642cb"
     },
     "other": {
-     "path": "/home/andrew/scratch/w17/radio-pack-fix/stems/htdemucs/take_fabricator_overclocked/other.wav",
+     "path": "local/scratch/w17/radio-pack-fix/stems/htdemucs/take_fabricator_overclocked/other.wav",
      "sha256": "f5d4aabc11037a0ee6904de35e0c66a9d676ca085f51cccc34db1acf0bcf52ef"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w17/radio-pack-fix/stems/htdemucs/take_fabricator_overclocked/vocals.wav",
+     "path": "local/scratch/w17/radio-pack-fix/stems/htdemucs/take_fabricator_overclocked/vocals.wav",
      "sha256": "4d1b2b72ffff8b7643173eec8cf16a4a1b6c66cac3cae9f925150121f68f10e4"
     }
    },

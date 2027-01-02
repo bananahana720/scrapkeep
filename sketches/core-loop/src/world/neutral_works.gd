@@ -180,10 +180,6 @@ func set_calm(value: bool) -> void:
 	_calm = value
 
 
-func set_cruise(value: float) -> void:
-	_cruise = maxf(1.0, value)
-
-
 func teardown() -> void:
 	for h in _haulers:
 		_clear_telegraph(h)

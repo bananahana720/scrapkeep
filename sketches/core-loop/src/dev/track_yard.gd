@@ -2,9 +2,11 @@ extends "res://src/dev/ground_yard.gd"
 # The great track as the park it is, not laid in the sky: `agent-play.mjs start --beyond --ground track`. Goes to its stage,
 # puts the ball on its round and the fires and pools on the ground. Keys as in every yard, and 6 tries the next light in
 # artifacts/local/lights.json: a list of rows laid over the park's own look, colours as hex, read again at every press.
+# Key 4 keeps the great ball on its circle at the top, and once it is there sends its next turn over the short one. 3 lets it go.
 
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const GreatRound := preload("res://src/world/great_round.gd")
 
 const LIGHTS := "res://../../artifacts/local/lights.json"
 const STAGE := 8
@@ -46,10 +48,28 @@ func _darken() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
-	var down := Input.is_physical_key_pressed(KEY_6)
-	if down and not _was.get(KEY_6, false):
+	if _fresh(KEY_6):
 		_next_light()
-	_was[KEY_6] = down
+	if _fresh(KEY_4):
+		_circle()
+	if _fresh(KEY_3):
+		var ball: GreatRound = game.world.great_ball
+		ball.stop_circling()
+
+
+func _fresh(key: Key) -> bool:
+	var down := Input.is_physical_key_pressed(key)
+	var fresh: bool = down and not _was.get(key, false)
+	_was[key] = down
+	return fresh
+
+
+func _circle() -> void:
+	var ball: GreatRound = game.world.great_ball
+	var short := ball.turn_short()
+	if not short:
+		var _in_s := ball.keep_circling(height)
+	print("[track] ", "a short turn next, " if short else "it circles, ", ball.next_turn())
 
 
 func _next_light() -> void:

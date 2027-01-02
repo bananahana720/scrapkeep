@@ -81,7 +81,7 @@ func _run() -> void:
 	_caps.clear()
 	_device(false)
 	await _frames(2)
-	_t.check("the title redraws with keys when a key is pressed", _caps.has("key_k"), str(_caps))
+	_t.check("the title redraws with keys when a key is pressed", _caps.has("key_space"), str(_caps))
 	_caps.clear()
 	_device(true)
 	await _frames(2)

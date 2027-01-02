@@ -153,7 +153,7 @@ const WRECKS_KEPT := 8
 const GROUND_LOOKS_PER_STEP := 12
 # A Warden's hundreds of pieces come out over several steps, always ahead of the looks at the ground they wait for.
 const LAID_A_STEP := 48
-# What beaten machines drop comes out like that too: several beaten in one step must not stop the picture.
+# Everything else that falls comes out like that too: several things beaten in one step must not stop the picture.
 const BURST_A_STEP := 20
 const WORLD_MASK := 1
 const WORN_STEEL := Color("80838a")
@@ -173,7 +173,13 @@ var _fall_ends := 0.0
 var _looks: Array[PickupItem] = []
 # What a long line still has to lay: [is it a gear, its place, from where it bursts, its number].
 var _to_lay: Array[Array] = []
+# What beaten machines drop waits in `_to_burst`, what falls from anything else in `_to_fall`. That may be taken at once,
+# so it comes out first.
 var _to_burst: Array[Piece] = []
+var _to_fall: Array[Piece] = []
+# How many pieces may still come out before the end of the next step. Loot that falls in the same tick after a full step
+# takes of the next share, so one tick lays two shares at most.
+var _share := BURST_A_STEP
 var _ball_at := Vector3.INF
 var _ball_was := Vector3.INF
 static var _ground_plates := {}
@@ -198,6 +204,9 @@ class Burst:
 	var tries := BURST_TRIES
 	# The ball was in reach since the blow: what is still to come out is caught as it does.
 	var near := false
+	# Where the ball was nearest to it while pieces waited, and how far it reached there.
+	var ball := Vector3.INF
+	var reach := 0.0
 
 
 # One piece of it that is still to come out.
@@ -355,6 +364,12 @@ static func _cog_glow() -> ShaderMaterial:
 	material.set_shader_parameter("ink_strength", 1.0)
 	material.set_shader_parameter("glint_strength", 0.58)
 	return material
+
+
+# The cog as it lies on the ground, for whoever shows cogs that wait. Null when the model is missing.
+static func cog_mesh() -> Mesh:
+	var _loaded: Array[Mesh] = _pickup_meshes()
+	return _cog_model
 
 
 static func warm_views() -> Array[Node3D]:
@@ -571,15 +586,13 @@ func note_laid(gone: Array) -> void:
 
 # The spots of the laid pieces that are gone.
 func laid_gone() -> Array:
-	# What still comes out may fold laid pieces into itself. Whoever saves asks here first and for what lies there next.
-	_lay_all()
 	return _laid_gone.duplicate()
 
 
 # What fell and was not picked up: scrap and cogs with their amount, plates with their name. A spill that fades by itself
-# is not among it, nor what the stage lays out again.
+# is not among it, nor what the stage lays out again. What still waits to come out is written too, and goes on waiting: to
+# bring it all out for a save would stop the picture.
 func lying() -> Array:
-	_lay_all()
 	# A piece saved before its ground is looked up would come back in the air.
 	var budget := ground_looks_per_step
 	ground_looks_per_step = _looks.size()
@@ -601,7 +614,32 @@ func lying() -> Array:
 			var amount: int = int(_units.get(item, 0)) + (0 if _laid.has(item) else 1)
 			if amount > 0:
 				out.append(["scrap", at.x, at.y, at.z, amount])
+	out.append_array(_waiting())
 	return out
+
+
+# The rows of what still waits to come out, each on its ground. To look for free places would take too long, so each gets
+# the first place it would ask for, and nothing of the burst changes.
+func _waiting() -> Array[Array]:
+	var out: Array[Array] = []
+	for piece: Piece in _to_fall + _to_burst:
+		out.append(_waiting_row(piece.seed_at, piece.burst.at, _place_in(piece.burst, piece.place, 0), piece.cogs, piece.units))
+	for row: Array in _to_lay:
+		var spot: Vector3 = row[1]
+		var from: Vector3 = row[2]
+		out.append(_waiting_row(spot, from, spot, 1 if row[0] else 0, 0))
+	return out
+
+
+# A piece made at `seed_at` that bursts at `from` and will lie at `spot`, holding `cogs`, or else scrap and `units` more.
+func _waiting_row(seed_at: Vector3, from: Vector3, spot: Vector3, cogs: int, units: int) -> Array:
+	var shape: Mesh = _mesh
+	if cogs > 0:
+		shape = _cog_mesh
+	elif not _pickup_mesh_cache.is_empty():
+		shape = _pickup_mesh_cache[_variant_at(seed_at)]
+	var at := _ground_under(Vector3(spot.x, from.y + FALL_FROM, spot.z), shape.get_aabb().position.y * LYING_SIZE)
+	return ["cogs" if cogs > 0 else "scrap", at.x, at.y, at.z, cogs if cogs > 0 else 1 + units]
 
 
 func lay_again(left: Array) -> void:
@@ -1100,6 +1138,8 @@ func clear() -> void:
 	_looks.clear()
 	_to_lay.clear()
 	_to_burst.clear()
+	_to_fall.clear()
+	_share = BURST_A_STEP
 	_ball_at = Vector3.INF
 	_ball_was = Vector3.INF
 	_sync_multimeshes()
@@ -1130,7 +1170,8 @@ func panel_value() -> int:
 # Vacuums pickups within `radius` of the line segment [from, to] toward `from` by `step_dist`,
 # marking them caught so the normal magnet pull completes collection without exposing _items/_caught.
 func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: float) -> int:
-	# What a beaten machine still drops waits before it may be pulled, so only the lines must be out.
+	# What a beaten machine still drops waits before it may be pulled, so only the rest must be out.
+	_come_out(_to_fall, _to_fall.size())
 	_lay(_to_lay.size())
 	var pulled := 0
 	for item in _items:
@@ -1340,8 +1381,7 @@ func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 			var angle := TAU * i / float(amount)
 			# Cogs take their places between the pieces'.
 			_queue(burst, at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), i + 97, i + 97, bursting).cogs = 1
-	if not bursting:
-		_come_out(_to_burst.size())
+	_fall_now()
 
 
 func _new_burst(at: Vector3) -> Burst:
@@ -1359,17 +1399,24 @@ func _queue(burst: Burst, seed_at: Vector3, place: int, number: int, bursting: b
 	piece.number = number
 	if bursting and not MotionPrefs.reduced_motion:
 		piece.held_until = _fall_clock + HOLD_S
-	_to_burst.append(piece)
+	(_to_burst if bursting else _to_fall).append(piece)
 	return piece
 
 
-# The next `most` pieces of what was beaten.
-func _come_out(most: int) -> void:
-	if _to_burst.is_empty():
+# What fell lies there at once, as far as the step's share goes.
+func _fall_now() -> void:
+	var falling := mini(_to_fall.size(), _share)
+	_come_out(_to_fall, falling)
+	_share -= falling
+
+
+# The next `most` pieces that wait in `queue`.
+func _come_out(queue: Array[Piece], most: int) -> void:
+	if queue.is_empty() or most <= 0:
 		return
 	begin_batch()
-	var now := _to_burst.slice(0, most)
-	_to_burst = _to_burst.slice(most)
+	var now := queue.slice(0, most)
+	queue.assign(queue.slice(most))
 	for piece: Piece in now:
 		var burst := piece.burst
 		if not burst.looked:
@@ -1384,6 +1431,11 @@ func _come_out(most: int) -> void:
 			_units[item] = piece.units
 		if burst.near and piece.held_until > 0.0:
 			_catch_held(item)
+		elif burst.reach > 0.0 and piece.held_until <= 0.0 and (item.global_position + item.fall_from).distance_to(burst.ball) < burst.reach:
+			# It would have flown to the ball by now. A round that ends pays it, like what was held.
+			_caught[item] = _catch_side(item)
+			_pulled(item)
+			item.was_held = true
 	_finish_drop()
 
 
@@ -1404,7 +1456,8 @@ func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int, w
 
 
 func _lay_all() -> void:
-	_come_out(_to_burst.size())
+	_come_out(_to_fall, _to_fall.size())
+	_come_out(_to_burst, _to_burst.size())
 	_lay(_to_lay.size())
 
 
@@ -1477,8 +1530,7 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator, bursting := fals
 			var piece := _queue(burst, at + offset, i, i, bursting)
 			if i + pieces < amount:
 				piece.units = floori(float(amount - 1 - i) / pieces)
-	if not bursting:
-		_come_out(_to_burst.size())
+	_fall_now()
 
 
 func _finish_drop() -> void:
@@ -1573,19 +1625,12 @@ func _taken_round(at: Vector3) -> PackedVector2Array:
 # Where piece number `n` of a burst goes: a fan about the blow, or all round when there is none. The first place of
 # its own row of places that is clear of what is `taken`, else the clearest of them; the place is then taken.
 func _burst_spot(burst: Burst, n: int) -> Vector3:
-	var at := burst.at
-	var ahead := burst.way if burst.way != Vector3.ZERO else Vector3.FORWARD
-	var wide := BURST_FAN if burst.way != Vector3.ZERO else TAU
-	var best := at
+	var best := burst.at
 	var best_room := -INF
 	@warning_ignore("integer_division")
 	var leap := BURST_TRIES / burst.tries
 	for k in range(0, BURST_TRIES, leap):
-		var m := n + k * 101
-		var turn := fposmod(m * 0.618034 + 0.5, 1.0) - 0.5
-		var farthest := BURST_FAR_M + (BURST_WIDEN_M if k * 2 >= BURST_TRIES else 0.0)
-		var far := lerpf(BURST_NEAR_M, farthest, fposmod(m * 0.754878 + 0.25, 1.0))
-		var spot := at + ahead.rotated(Vector3.UP, turn * wide) * far
+		var spot := _place_in(burst, n, k)
 		var room := _room_at(Vector2(spot.x, spot.z), burst.taken, best_room)
 		if room > best_room:
 			best = spot
@@ -1596,6 +1641,17 @@ func _burst_spot(burst: Burst, n: int) -> Vector3:
 		burst.tries = FULL_TRIES
 	burst.taken.append(Vector2(best.x, best.z))
 	return best
+
+
+# The place that piece number `n` of a burst asks for at its try `k`.
+static func _place_in(burst: Burst, n: int, k: int) -> Vector3:
+	var ahead := burst.way if burst.way != Vector3.ZERO else Vector3.FORWARD
+	var wide := BURST_FAN if burst.way != Vector3.ZERO else TAU
+	var m := n + k * 101
+	var turn := fposmod(m * 0.618034 + 0.5, 1.0) - 0.5
+	var farthest := BURST_FAR_M + (BURST_WIDEN_M if k * 2 >= BURST_TRIES else 0.0)
+	var far := lerpf(BURST_NEAR_M, farthest, fposmod(m * 0.754878 + 0.25, 1.0))
+	return burst.at + ahead.rotated(Vector3.UP, turn * wide) * far
 
 
 # How far `spot` is from the nearest thing there, or anything not above `enough` as soon as that is known.
@@ -1665,16 +1721,18 @@ func _look_down() -> void:
 
 # On what is solid under it. Over nothing, far below or up inside something, at the machine's height, as it always was.
 func _rest_height(item: PickupItem) -> float:
-	var height := item.place_height
+	return _ground_under(Vector3(item.position.x, item.place_height, item.position.z), item.mesh.get_aabb().position.y * item.size).y
+
+
+func _ground_under(at: Vector3, under: float) -> Vector3:
 	if not is_inside_tree():
-		return height
-	var from := item.global_position
-	from.y = height
-	var to := Vector3(from.x, height - FALL_DEEPEST_M, from.z)
+		return at
+	var from := Vector3(global_position.x + at.x, at.y, global_position.z + at.z)
+	var to := Vector3(from.x, at.y - FALL_DEEPEST_M, from.z)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK))
 	if hit.is_empty():
-		return height
-	return (hit["position"] as Vector3).y - global_position.y - item.mesh.get_aabb().position.y * item.size + FALL_SKIN_M
+		return at
+	return Vector3(at.x, (hit["position"] as Vector3).y - global_position.y - under + FALL_SKIN_M, at.z)
 
 
 func _in_flight(item: PickupItem) -> bool:
@@ -1760,7 +1818,9 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	_ball_at = ball
 	var flying := _fall_clock < _fall_ends
 	_fall_clock += delta
-	_come_out(BURST_A_STEP)
+	_fall_now()
+	_come_out(_to_burst, _share)
+	_share = BURST_A_STEP
 	_lay(LAID_A_STEP)
 	_look_down()
 	# The last tick past the end is told to the shader too, so nothing stays short of its place.
@@ -1778,9 +1838,14 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	var taken: Array[Vector3] = []
 	var reach := magnet_reach(ball_speed)
 	var home := (HOME_SPEED + ball_speed * HOME_OVER_BALL) * pull_scale()
-	for piece: Piece in _to_burst:
-		var burst := piece.burst
-		burst.near = burst.near or ball.distance_to(burst.at + Vector3.UP * FALL_FROM) < reach
+	for queue: Array[Piece] in [_to_fall, _to_burst]:
+		for piece: Piece in queue:
+			var burst := piece.burst
+			var away := ball.distance_to(burst.at + Vector3.UP * FALL_FROM)
+			burst.near = burst.near or away < reach
+			if away - reach < burst.ball.distance_to(burst.at + Vector3.UP * FALL_FROM) - burst.reach:
+				burst.ball = ball
+				burst.reach = reach
 	var n_items := _items.size()
 	if motion_on:
 		if delta > 0.0 and n_items > 0:
@@ -2178,6 +2243,17 @@ func _add_panel(at: Vector3, mesh: Mesh = null, material: Material = null) -> Me
 	return panel_item
 
 
+# Which shape a piece made at `at` gets.
+static func _variant_at(at: Vector3) -> int:
+	var qx := roundi(at.x * 1000.0)
+	var qy := roundi(at.y * 1000.0)
+	var qz := roundi(at.z * 1000.0)
+	var h := (qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)
+	h = ((h >> 16) ^ h) * 73244475
+	h = (h >> 16) ^ h
+	return absi(h) % PICKUP_VARIANTS.size()
+
+
 func _add(at: Vector3, mesh: Mesh = null, material: Material = null, explicit_kind := -1) -> PickupItem:
 	var item := _acquire_pickup()
 	item._field = self
@@ -2204,13 +2280,7 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null, explicit_ki
 	else:
 		item.kind = PickupItem.KIND_PIECE
 	if not _pickup_mesh_cache.is_empty() and (mesh == null or mesh == _cluster_mesh):
-		var qx := roundi(at.x * 1000.0)
-		var qy := roundi(at.y * 1000.0)
-		var qz := roundi(at.z * 1000.0)
-		var h := (qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)
-		h = ((h >> 16) ^ h) * 73244475
-		h = (h >> 16) ^ h
-		var variant := absi(h) % PICKUP_VARIANTS.size()
+		var variant := _variant_at(at)
 		item.variant = variant
 		item.mesh = _recovery_mesh_cache[variant] if mesh == _cluster_mesh else _pickup_mesh_cache[variant]
 		if item.cached_variant != variant:

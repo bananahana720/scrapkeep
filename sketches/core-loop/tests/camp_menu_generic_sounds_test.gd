@@ -3,7 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Push := preload("res://tests/workshop/push.gd")
@@ -130,7 +130,7 @@ func _bank() -> void:
 		_t.check("bank: %s has a level" % id, SfxBank.TRIM_DB.has(id))
 		var samples := SfxBank.samples(id)
 		var seconds := float(samples.size()) / float(SfxBank.RATE)
-		var peak := Synth.wav_peak(SfxBank.stream(id))
+		var peak := WavPeak.of(SfxBank.stream(id))
 		_t.check("bank: %s renders non-silent and under 1.5 s" % id, peak >= 0.1 and seconds > 0.02 and seconds < 1.5, "peak %.3f, %.3f s" % [peak, seconds])
 	_t.check("bank: the loop ran over every new sound", looped == ids.size() and looped >= 11, str(looped))
 	for id in MENU.values():

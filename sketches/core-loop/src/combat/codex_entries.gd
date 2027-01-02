@@ -148,7 +148,7 @@ const ENTRIES := [
 		"id": "line_cut", "name": "Under the Cutter",
 		"hint": "A spinning blade leaves room beneath its arc.",
 		"clue": "a cutter crossing your line over a gap + a glide under it, or a fresh hook at once",
-		"text": "Throws a spinning cutter that severs your line over a gap. Hook a fresh line within half a second and the swing keeps a kick.",
+		"text": "Throws a spinning cutter at the spot you roll to, or through your line over a gap. Hook a fresh line within half a second and the swing keeps a kick.",
 	},
 	{
 		"id": "deck_winch", "name": "Off the Deck",
@@ -172,7 +172,7 @@ const ENTRIES := [
 		"id": "gap_sling", "name": "Faster Than the Net",
 		"hint": "A net holds what it can hold.",
 		"clue": "a live net across a gap + a crossing at full swing",
-		"text": "A slow crossing catches the net and lifts you. Cross fast enough and you tear straight through.",
+		"text": "The live net shocks a slow ball on its mark, and lifts one that crosses in the air. Cross fast enough and you tear straight through.",
 	},
 	{
 		"id": "cable_cut", "name": "Cut the Line",
@@ -313,6 +313,12 @@ const ENTRIES := [
 		"text": "Ram at speed, slam or time a shot on the machine that hit you within 8 seconds. You win back most of that blow. An elite, a Warden or a boss pays for any blow.",
 	},
 	{
+		"id": "time_back", "name": "Time Back",
+		"hint": "The ball that stays in the fight moves again sooner.",
+		"clue": "a waiting move + a ram at speed, a slam or a near miss",
+		"text": "Ram at speed, slam, or leave a blow at the last moment. Each takes 1 second off your movement and your line while they wait, up to half of each wait.",
+	},
+	{
 		"id": "armour_plated", "name": "Plated",
 		"hint": "Some crews shrug off a plain hit.",
 		"clue": "any hit on a plated crew",
@@ -448,6 +454,7 @@ const DETECTORS := {
 	"set_piece_cash_in": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"set_piece_breakout": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"strike_back": {"kind": "", "script": "res://src/combat/combat.gd"},
+	"time_back": {"kind": "", "script": "res://src/combat/combat.gd"},
 	"armour_plated": {"kind": "drill_crew", "script": "res://src/combat/combat.gd"},
 	"armour_wet": {"kind": "chaser", "script": "res://src/combat/combat.gd"},
 	"cannon_lane_charge": {"kind": "", "script": "res://src/combat/combat.gd"},

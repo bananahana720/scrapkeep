@@ -44,6 +44,7 @@ func _run() -> void:
 	_check_landing()
 	for hz in [60, 90, 120]:
 		_check_relay(hz)
+		_check_bare(hz)
 		_check_salvo(hz)
 		_check_contacts(hz)
 		_check_dynamo(hz)
@@ -215,7 +216,7 @@ func _check_landing() -> void:
 	var parts := 0.0
 	for tick in 60:
 		rig.step(1.0 / 60.0, CENTER, Basis.IDENTITY, 0.0)
-		var relay := rig.get_node_or_null("VaneRelay") as MeshInstance3D
+		var relay := rig.get_node_or_null("Leap/VaneRelay") as MeshInstance3D
 		if relay != null and relay.mesh != null and parts == 0.0:
 			for vertex: Vector3 in relay.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 				parts = maxf(parts, vertex.z)
@@ -251,7 +252,7 @@ func _check_relay(hz: int) -> void:
 	events.enemy_struck.emit(first, "arc", 1.0)
 	events.enemy_struck.emit(second, "arc", 1.0)
 	events.cause_fired.emit("linked_spiral", first, first.global_position)
-	var relay := rig.get_node("VaneRelay") as MeshInstance3D
+	var relay := rig.get_node("Leap/VaneRelay") as MeshInstance3D
 	var left := rig.get_node("Vane1") as MeshInstance3D
 	var right := rig.get_node("Vane0") as MeshInstance3D
 	var launch := Vector3.ZERO
@@ -309,6 +310,33 @@ func _check_relay(hz: int) -> void:
 	rig.step(0.15, CENTER, Basis.IDENTITY, 0.0)
 	checks.check("reduced motion omits travelling relay" + suffix, not relay.visible)
 	MotionPrefs.reduced_motion = false
+	rig.free()
+	events.free()
+
+
+# A ball with nothing aboard: no cast, no loadout, only its weapon's blow.
+func _check_bare(hz: int) -> void:
+	var events := GameEvents.new()
+	var rig := Vanes.new()
+	root.add_child(rig)
+	rig.setup({"events": events})
+	rig.set_process(false)
+	var wrong := PackedStringArray()
+	for kind: String in ["arc", "lance", "runner", "cannon"]:
+		events.enemy_struck.emit(rig, kind, 1.0)
+		if plant:
+			events.stage_content_cleared.emit("reset")
+		var relay := rig.get_node("Leap/VaneRelay") as MeshInstance3D
+		var drawn := false
+		# Arms that blink on a bare ball would also swing a pilot's own claws to the camera's side and back.
+		var arms := false
+		for tick: int in hz:
+			rig.step(1.0 / hz, CENTER, Basis.IDENTITY, 0.0)
+			drawn = drawn or relay.is_visible_in_tree()
+			arms = arms or rig.visible
+		if not drawn or arms or relay.visible:
+			wrong += PackedStringArray([kind])
+	var _ok := checks.check("bare ball's strike leaps and ends at %d Hz" % hz, wrong.is_empty(), "wrong: " + ", ".join(wrong))
 	rig.free()
 	events.free()
 
