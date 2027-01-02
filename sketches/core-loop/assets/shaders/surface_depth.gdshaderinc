@@ -10,14 +10,13 @@
 
 // xyz towards the sun, w how deep depth is drawn: 1 in full, 0 not at all (src/presentation/graphics_preset.gd).
 global uniform vec4 surface_depth;
+// What the depth costs: steps into the wall at a shallow angle (head-on takes a quarter of them), and towards the sun.
+global uniform vec2 surface_depth_steps;
 
 const float DEPTH_FULL_M = 10.0;
 const float DEPTH_GONE_M = 20.0;
 // A look flatter than this is walked as if it were this steep, or the relief swims.
 const float DEPTH_FLATTEST = 0.3;
-const float DEPTH_STEPS_FRONT = 6.0;
-const float DEPTH_STEPS_FLAT = 22.0;
-const int DEPTH_SUN_STEPS = 5;
 
 struct Sunk {
 	// Metres from the face to what is seen there, along the two ways of the face.
@@ -49,7 +48,7 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	vec3 along = sight - n * dot(sight, n);
 	float full = deep * share;
 	vec2 slant = vec2(dot(along, u), dot(along, v)) / into * full;
-	float count = ceil(mix(DEPTH_STEPS_FLAT, DEPTH_STEPS_FRONT, smoothstep(DEPTH_FLATTEST, 0.85, into)));
+	float count = ceil(surface_depth_steps.x * mix(1.0, 0.27, smoothstep(DEPTH_FLATTEST, 0.85, into)));
 	float stride = 1.0 / count;
 	float ray = 0.0;
 	float gap = depth_below(at, site) / deep;
@@ -78,8 +77,8 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 		vec3 rise = surface_depth.xyz - n * up;
 		vec2 climb = vec2(dot(rise, u), dot(rise, v)) / max(up, 0.16) * here;
 		float covered = 0.0;
-		for (int i = 1; i <= DEPTH_SUN_STEPS; i++) {
-			float t = (float(i) - 0.35) / float(DEPTH_SUN_STEPS);
+		for (float i = 1.0; i <= surface_depth_steps.y; i += 1.0) {
+			float t = (i - 0.35) / surface_depth_steps.y;
 			float over = here * (1.0 - t) - depth_below(there + climb * share * t, site);
 			covered = max(covered, over / (0.12 * deep + 0.25 * here * t));
 		}

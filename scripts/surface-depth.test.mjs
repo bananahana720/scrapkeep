@@ -115,6 +115,13 @@ test("depth is off on low and outside a park, and on for high", { skip }, () => 
     /^surface_depth=\{\s*"type": "vec4",\s*"value": Vector4\(0, 0, 0, 0\)/m,
     "depth must be off until the game sets it",
   );
+  const steps = read("project.godot").match(
+    /^surface_depth_steps=\{\s*"type": "vec2",\s*"value": Vector2\(([\d.]+), ([\d.]+)\)/m,
+  );
+  assert.ok(
+    steps && Number(steps[1]) <= 12 && Number(steps[2]) <= 3,
+    "more than 12 steps into the wall and 3 to the sun cost time and showed nothing more",
+  );
   const [running, leaving] = read("src/presentation/presentation.gd").split("func _exit_tree(");
   has(
     running,
