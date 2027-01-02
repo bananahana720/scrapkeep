@@ -1,7 +1,7 @@
 extends SceneTree
 # The sheet of plates lies on the pump by UVs written into its models, near and far. A part that is exported again loses
 # them and turns flat; tools/plate_uv.py puts them back.
-# guards: src/presentation/flume_pump.gd _mount _laid
+# guards: src/presentation/flume_pump.gd _mount
 
 const T := preload("res://tests/support/t.gd")
 const MODELS := "res://assets/models/world_one/flume_pump_%s%s.glb"

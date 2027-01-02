@@ -157,6 +157,7 @@ var _danger := _paint(Palette.HAZARD.to_html(false), 0.85)
 var _steel: BaseMaterial3D
 # The same steel with the sheet of riveted plates over it, for the parts that were laid out for it.
 var _plates: BaseMaterial3D
+var _plated_parts: Dictionary[MeshInstance3D, bool] = {}
 var _rig := Node3D.new()
 var _lid := Node3D.new()
 var _frame := Node3D.new()
@@ -265,11 +266,6 @@ static func _plated(steel: BaseMaterial3D) -> BaseMaterial3D:
 	return plates
 
 
-# Whether tools/plate_uv.py gave this surface its place on the sheet.
-static func _laid(mesh: Mesh, surface: int) -> bool:
-	return (mesh as ArrayMesh).surface_get_format(surface) & Mesh.ARRAY_FORMAT_TEX_UV != 0
-
-
 # Both exports have the same named pivots. Retain one hierarchy so a
 # distance change cannot reset the lamps, the broken pipe or the flying lid.
 func _mount(parent: Node3D, pair: Array, at := Vector3.ZERO, veiled := true) -> Node3D:
@@ -297,7 +293,10 @@ func _mount(parent: Node3D, pair: Array, at := Vector3.ZERO, veiled := true) -> 
 				_steel.metallic_specular = 0.12
 				_steel.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 				_plates = _plated(_steel)
-			piece.set_surface_override_material(0, _plates if _laid(piece.mesh, 0) else _steel)
+			# tools/plate_uv.py gave the plated parts their place on the sheet, and the wheel and the lamps none.
+			if (piece.mesh as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FORMAT_TEX_UV:
+				_plated_parts[piece] = true
+			piece.set_surface_override_material(0, _plates if piece in _plated_parts else _steel)
 		_near[piece] = piece.mesh
 		_far[piece] = _low_meshes[lod][piece.name]
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -316,7 +315,7 @@ func _detail(distance: float) -> void:
 		piece.mesh = meshes[piece]
 		for i in _veils.get(piece, []).size():
 			# Far parts never turn to glass, so they all share one paint.
-			var distant: BaseMaterial3D = _plates if _laid(piece.mesh, i) else null
+			var distant: BaseMaterial3D = _plates if i == 0 and piece in _plated_parts else null
 			piece.set_surface_override_material(i, distant if far else _veils[piece][i])
 
 
