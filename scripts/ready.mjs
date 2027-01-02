@@ -1502,9 +1502,22 @@ export async function main(
   return { pass: 0, red: 1, broken: BROKEN }[outcome.verdict];
 }
 
+// quirk: GitHub asks the commit messages for these lines after minutes of waiting; here it is a reminder, never a red.
+function remindOfMissingLines(root) {
+  const asked = spawnSync(process.execPath, ["scripts/prove-check.mjs", "--ask"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (asked.status === 1)
+    console.log(
+      `GitHub will refuse this until a commit message says more:\n${asked.stdout.trim()}`,
+    );
+}
+
 if (isMain(import.meta.url)) {
   try {
     process.exitCode = await main(process.argv.slice(2));
+    if (process.exitCode === 0 && !process.env.GITHUB_ACTIONS) remindOfMissingLines(REPO_ROOT);
   } catch (error) {
     console.error(`ready: THE CHECK IS BROKEN and says nothing about the game: ${error.message}`);
     process.exitCode = BROKEN;
