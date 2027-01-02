@@ -274,7 +274,10 @@ export function summarizeSample(sample, spec) {
     !sceneMatches(sample.scene, spec) ||
     (spec.mobs &&
       (sample.enemy_nodes !== spec.mobs ||
-        !(sample.combat_s > 0 && sample.shots > 0 && sample.peak_bolts > 0))) ||
+        !(
+          spec.counts_only ||
+          (sample.combat_s > 0 && sample.shots > 0 && sample.peak_bolts > 0)
+        ))) ||
     sample.mobs !== (spec.mobs ?? 0) ||
     !(sample.drawn_frames > 0) ||
     sample.drawn_frames !== frames?.length ||
@@ -291,11 +294,13 @@ export function summarizeSample(sample, spec) {
     sample.size?.join("x") !== "1920x1080"
   )
     throw new Error("Wrong adapter, profile, preset, pacing or size: " + JSON.stringify(meta));
+  // quirk: Godot has no clock for the graphics time on a Mac and says 0 there.
+  const mayBeZero = ["physics_ms", ...(spec.any_card ? ["gpu_ms"] : [])];
   const column = (key) =>
     frames
       .map((row) => {
         const value = row[key];
-        if (!Number.isFinite(value) || value < 0 || (key !== "physics_ms" && value === 0))
+        if (!Number.isFinite(value) || value < 0 || (!mayBeZero.includes(key) && value === 0))
           throw new Error("Invalid " + key + " for " + spec.id);
         return value;
       })
@@ -354,7 +359,8 @@ function aggregate(rows) {
   const gpu = stats.gpu_ms.median;
   const render = stats.render_cpu_ms.median;
   let limiter;
-  if (stats.physics_ms.median > Math.max(gpu, render)) limiter = "physics_step";
+  if (gpu === 0) limiter = "unknown: no graphics clock";
+  else if (stats.physics_ms.median > Math.max(gpu, render)) limiter = "physics_step";
   else if (render > gpu)
     limiter = stats.draw_calls.median > 700 ? "draw_call_submission" : "render_cpu";
   else limiter = stats.primitives.median > 400000 ? "geometry_primitives" : "shader_fill_or_gpu";
@@ -408,26 +414,25 @@ export async function measure(config, run, check = guardLoad) {
   return { passes, summary, failures };
 }
 
-const COST_KEYS = [
-  "draws",
-  "triangles",
-  "shadow_draws",
-  "shadow_triangles",
-  "gpu_ms",
-  "render_cpu_ms",
-];
+const TIMES = { gpu_ms: "GPU ms", render_cpu_ms: "Render CPU ms", frame_ms: "Frame ms" };
+const COST_KEYS = ["draws", "triangles", "shadow_draws", "shadow_triangles", ...Object.keys(TIMES)];
 const SOFTWARE = /llvmpipe|lavapipe|swiftshader/i;
 
-export function rankParts({ parts, whole }, timed) {
+// quirk: without a clock for the graphics time, what the whole picture takes less has to do.
+const timesOf = ({ adapter, gpu_ms: gpu }) =>
+  SOFTWARE.test(adapter) ? [] : gpu > 0 ? ["gpu_ms", "render_cpu_ms"] : ["frame_ms"];
+const total = (row, times) => times.reduce((sum, key) => sum + row[key], 0);
+
+export function rankParts({ parts, whole }, times) {
   const calls = whole.draws + whole.shadow_draws;
   const triangles = whole.triangles + whole.shadow_triangles;
   const share = (row) =>
     ((row.draws + row.shadow_draws) / calls + (row.triangles + row.shadow_triangles) / triangles) /
     2;
-  const weight = timed ? (row) => row.gpu_ms + row.render_cpu_ms : share;
+  const weight = times.length ? (row) => total(row, times) : share;
   return Object.entries(parts)
     .map(([part, row]) => ({ part, ...row, share: share(row) }))
-    .filter((row) => row.share > 0.001 || (timed && weight(row) > 0.05))
+    .filter((row) => row.share > 0.001 || (times.length && weight(row) > 0.05))
     .sort((a, b) => weight(b) - weight(a));
 }
 
@@ -440,15 +445,15 @@ export function groupParts(parts) {
   return groups;
 }
 
-function costTable(title, rows, timed) {
+function costTable(title, rows, times) {
   const line = (row) => [
     row.part,
     `${Math.round(row.share * 100)} %`,
     ...COST_KEYS.slice(0, 4).map((key) => row[key]),
-    ...(timed ? [row.gpu_ms.toFixed(2), row.render_cpu_ms.toFixed(2)] : []),
+    ...times.map((key) => row[key].toFixed(2)),
   ];
   const head = [title, "Share", "Draw calls", "Triangles", "Shadow draw calls", "Shadow triangles"];
-  if (timed) head.push("GPU ms", "Render CPU ms");
+  head.push(...times.map((key) => TIMES[key]));
   return [
     "",
     `| ${head.join(" | ")} |`,
@@ -457,22 +462,30 @@ function costTable(title, rows, timed) {
   ];
 }
 
-function pictureMarkdown(picture, timed) {
+function pictureMarkdown(picture, times) {
   const { whole, drift } = picture;
   const from = picture.stop ? `From the ${picture.stop}, turned ${picture.turn}°` : "The fight";
-  const moved = timed ? ` and ${(drift.gpu_ms + drift.render_cpu_ms).toFixed(2)} ms` : "";
+  const moved = times.length ? ` and ${total(drift, times).toFixed(2)} ms` : "";
+  const sum = (what) =>
+    Object.values(picture.parts).reduce((all, row) => all + row[what] + row[`shadow_${what}`], 0);
+  const blink = whole.blinking_triangles
+    ? ` Some shadows are drawn again only now and then: up to ${whole.blinking_triangles} triangles more.`
+    : "";
+  const named = (what) =>
+    `${Math.round((sum(what) / (whole[what] + whole[`shadow_${what}`])) * 100)} % of the ${what}`;
   const rows = [
     "",
     `### ${from}`,
     "",
-    `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls${moved}.`,
-    ...costTable("Group", rankParts({ parts: groupParts(picture.parts), whole }, timed), timed),
-    ...costTable("Part", rankParts(picture, timed).slice(0, 12), timed),
+    `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}`,
+    ...costTable("Group", rankParts({ parts: groupParts(picture.parts), whole }, times), times),
+    ...costTable("Part", rankParts(picture, times).slice(0, 12), times),
   ];
-  if (!timed) return rows;
-  rows.push("", "| Whole picture without | GPU ms less | Render CPU ms less |", "|---|---:|---:|");
+  if (!times.length) return rows;
+  const head = ["Whole picture without", ...times.map((key) => `${TIMES[key]} less`)];
+  rows.push("", `| ${head.join(" | ")} |`, `|---|${"---:|".repeat(times.length)}`);
   for (const [name, row] of Object.entries(picture.passes))
-    rows.push(`| ${name} | ${row.gpu_ms.toFixed(2)} | ${row.render_cpu_ms.toFixed(2)} |`);
+    rows.push(`| ${[name, ...times.map((key) => row[key].toFixed(2))].join(" | ")} |`);
   return rows;
 }
 
@@ -481,12 +494,12 @@ export function costMarkdown({ passes }) {
   const samples = Object.assign({}, ...passes.map((pass) => pass.results).reverse());
   for (const [id, sample] of Object.entries(samples)) {
     if (!sample.cost) continue;
-    const timed = !SOFTWARE.test(sample.adapter);
-    const speed = timed
+    const times = timesOf(sample);
+    const speed = times.length
       ? `${Math.round(1000 / sample.p50_ms)} FPS, middle ${sample.p50_ms.toFixed(1)} ms, slowest 1 % from ${sample.p99_ms.toFixed(1)} ms, ${sample.physics_step_ms.toFixed(2)} ms of calculation per step.`
       : "Drawn without a card: counts only, no times.";
     rows.push("", `## ${id}`, "", `${speed} Textures ${Math.round(sample.texture_mb)} MB.`);
-    for (const picture of sample.cost.pictures) rows.push(...pictureMarkdown(picture, timed));
+    for (const picture of sample.cost.pictures) rows.push(...pictureMarkdown(picture, times));
   }
   return rows;
 }

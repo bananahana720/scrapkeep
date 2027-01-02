@@ -536,7 +536,9 @@ const cost = (draws, triangles, gpu_ms, render_cpu_ms) => ({
   shadow_triangles: triangles,
   gpu_ms,
   render_cpu_ms,
+  frame_ms: gpu_ms * 2,
 });
+const CLOCKS = ["gpu_ms", "render_cpu_ms"];
 const picture = {
   stop: "goal",
   turn: 90,
@@ -552,7 +554,7 @@ const picture = {
 
 test("parts rank by time on a card and by share without one, and group by kind", () => {
   const names = (parts, timed) =>
-    rankParts({ parts, whole: picture.whole }, timed).map((row) => row.part);
+    rankParts({ parts, whole: picture.whole }, timed ? CLOCKS : []).map((row) => row.part);
   assert.deepEqual(names(picture.parts, true), [
     "plants/Flora",
     "plants/Cottonwoods",
@@ -563,7 +565,7 @@ test("parts rank by time on a card and by share without one, and group by kind",
     "plants/Cottonwoods",
     "plants/Flora",
   ]);
-  assert.equal(rankParts(picture, false)[0].share, 0.5);
+  assert.equal(rankParts(picture, [])[0].share, 0.5);
   const haze = { ...picture.parts, "effects/haze": cost(0, 0, 4, 0) };
   assert.equal(names(haze, true)[0], "effects/haze");
   assert.ok(!names(haze, false).includes("effects/haze"));
@@ -574,9 +576,14 @@ test("parts rank by time on a card and by share without one, and group by kind",
 
 test("the cost page gives times only for a real card", () => {
   const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
-  const page = (adapter) => {
+  const page = (adapter, gpuMs) => {
     const data = { ...sample(spec), adapter, texture_mb: 512, cost: { pictures: [picture] } };
-    for (const frame of data.frames) Object.assign(frame, { physics_ms: 3, physics_ticks: 2 });
+    for (const frame of data.frames)
+      Object.assign(frame, {
+        physics_ms: 3,
+        physics_ticks: 2,
+        ...(gpuMs === undefined ? {} : { gpu_ms: gpuMs }),
+      });
     return costMarkdown({ passes: [{ results: { [spec.id]: summarizeSample(data, spec) } }] }).join(
       "\n",
     );
@@ -589,4 +596,9 @@ test("the cost page gives times only for a real card", () => {
   assert.match(timed, /100 FPS, middle 10\.0 ms.* 1\.50 ms of calculation per step/);
   assert.match(timed, /\| Whole picture without .*\n.*\n\| glow \| 0\.75 \| 0\.25 \|/);
   assert.doesNotMatch(timed, /counts only/);
+  assert.match(timed, /hold 80 % of the draws and 80 % of the triangles/);
+  const mac = page("Apple M1", 0);
+  assert.match(mac, /\| Shadow triangles \| Frame ms \|\n/);
+  assert.match(mac, /\| glow \| 1\.50 \|/);
+  assert.doesNotMatch(mac, /GPU ms/);
 });

@@ -419,7 +419,7 @@ func _active() -> bool:
 		return game.flow.boss_active and game.ctx.boss.active() and row.kind == spec.boss and game.ctx.boss.get_script().resource_path == row.script
 	var props = game.presentation.park_props
 	return game.flow.state_name() in ["stage", "beacon"] and props.is_built() and props.is_visible_in_tree() \
-			and props.map_id == spec.map and LoadSlot.living(slots) == int(spec.get("mobs", 0)) \
+			and (props.map_id == spec.map or spec.get("table") == "beyond") and LoadSlot.living(slots) == int(spec.get("mobs", 0)) \
 			and (slots.is_empty() or get_node_count_in_group("enemy") >= int(spec.mobs))
 
 

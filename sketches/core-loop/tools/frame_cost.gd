@@ -16,7 +16,11 @@ const EASE_TICKS := 45
 const CALM := 20
 # The times of a picture arrive up to three pictures later. Its counts are there at once.
 const SETTLE := 3
-const KEYS := ["draws", "triangles", "shadow_draws", "shadow_triangles", "canvas_draws", "gpu_ms", "render_cpu_ms"]
+# The shadows of some lamps are drawn again only in some pictures, also while the game is held. So a part is counted over
+# several pictures and the fewest count; what comes and goes stands in "blinking_triangles" of the whole.
+const COUNTED := 4
+const KEYS := ["draws", "triangles", "shadow_draws", "shadow_triangles", "canvas_draws", "gpu_ms", "render_cpu_ms",
+	"frame_ms"]
 
 var report := {}
 var _tree: SceneTree
@@ -69,16 +73,16 @@ func take_apart() -> void:
 func _picture() -> Dictionary:
 	_tree.paused = true
 	await _count(CALM)
-	var whole := await _count(_frames)
+	var whole := await _count(maxi(_frames, COUNTED))
 	var first := whole
 	var parts := _parts()
 	var rows := {}
 	for key: String in parts:
 		# Some things live on while the game is held. Each part is held against a picture taken shortly before it.
 		if rows.size() % 8 == 7:
-			whole = await _count(_frames)
+			whole = await _count(maxi(_frames, COUNTED))
 		_show(parts[key], false)
-		rows[key] = _less(whole, await _count(_frames))
+		rows[key] = _less(whole, await _count(maxi(_frames, COUNTED)))
 		rows[key].things = parts[key].size()
 		_show(parts[key], true)
 	var passes := {"shadows of the sun": await _without(_suns(), "shadow_enabled", false, whole),
@@ -94,7 +98,7 @@ func _picture() -> Dictionary:
 		passes["smooth edges"] = await _without([_tree.root], "msaa_3d", Viewport.MSAA_DISABLED, whole)
 		passes["three pixels in four"] = await _without([_tree.root], "scaling_3d_scale", 0.5, whole)
 	# The same picture again at the end: how far it moved by itself is how far a small cost can be trusted.
-	return {"whole": first, "parts": rows, "passes": passes, "drift": _less(first, await _count(_frames))}
+	return {"whole": first, "parts": rows, "passes": passes, "drift": _less(first, await _count(maxi(_frames, COUNTED)))}
 
 
 func _suns() -> Array:
@@ -106,7 +110,7 @@ func _without(holders: Array, property: String, off: Variant, whole: Dictionary)
 	var before := holders.map(func(holder: Object) -> Variant: return holder.get(property))
 	for holder: Object in holders:
 		holder.set(property, off)
-	var row := _less(whole, await _count(_frames))
+	var row := _less(whole, await _count(maxi(_frames, COUNTED)))
 	for i in holders.size():
 		holders[i].set(property, before[i])
 	return row
@@ -146,18 +150,33 @@ func _count(frames: int) -> Dictionary:
 		await RenderingServer.frame_post_draw
 	var gpu: Array[float] = []
 	var cpu: Array[float] = []
+	var all: Array[float] = []
+	var fewest := {}
+	var most := 0
+	var before := Time.get_ticks_usec()
 	for i in frames:
 		await RenderingServer.frame_post_draw
+		var seen := _drawn()
+		most = maxi(most, seen.shadow_triangles)
+		for key: String in seen:
+			fewest[key] = mini(seen[key], fewest.get(key, seen[key]))
+		all.append((Time.get_ticks_usec() - before) / 1000.0)
+		before = Time.get_ticks_usec()
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(_viewport))
 		cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(_viewport))
 	gpu.sort()
 	cpu.sort()
+	all.sort()
+	return fewest.merged({"blinking_triangles": most - fewest.shadow_triangles, "gpu_ms": gpu[gpu.size() / 2],
+		"render_cpu_ms": cpu[cpu.size() / 2], "frame_ms": all[all.size() / 2]})
+
+
+func _drawn() -> Dictionary:
 	return {"draws": _info(VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		"triangles": _info(VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
 		"shadow_draws": _info(SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		"shadow_triangles": _info(SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
-		"canvas_draws": _info(CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
-		"gpu_ms": gpu[gpu.size() / 2], "render_cpu_ms": cpu[cpu.size() / 2]}
+		"canvas_draws": _info(CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)}
 
 
 func _info(type: int, what: int) -> int:
@@ -165,7 +184,8 @@ func _info(type: int, what: int) -> int:
 
 
 static func _show(views: Array, on: bool) -> void:
-	for view: GeometryInstance3D in views:
+	# Something may leave the game meanwhile.
+	for view in views.filter(is_instance_valid):
 		RenderingServer.instance_set_visible(view.get_instance(), on)
 
 
