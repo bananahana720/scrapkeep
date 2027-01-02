@@ -202,6 +202,10 @@ static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float,
 			continue
 		var metres: float = room.call({"form": "radial", "centre": ball - way * share * drawn_m, "r_out": drawn_m}, way) if room.is_valid() else INF
 		if not rolling:
+			# Over a drop the middle of the mark is cut off from the ball, and it hits nobody. Any way with ground to stop on that
+			# leaves it on the ball's ground is better.
+			if not rolls.call(ball, ball - way * (drawn_m - to_go)):
+				metres = minf(metres, 0.0)
 			# A climb is worse than any way with ground to stop on, the more the steeper it is, and better than one that ends at
 			# a drop. A way that brings the ball up against the machine is worse than any climb.
 			var climbs: float = (ground.call(end) - ground.call(ball)) / (to_go + CLEAR_M) if ground.is_valid() else 0.0
