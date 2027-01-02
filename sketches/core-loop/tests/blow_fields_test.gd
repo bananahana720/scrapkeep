@@ -11,6 +11,7 @@ const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("blow_fields_test")
 var _blows: Array = []
+var _ears: Array[GameEvents] = []
 
 
 func _run(armor: bool) -> RunState:
@@ -18,6 +19,7 @@ func _run(armor: bool) -> RunState:
 	run.run_seed_override = 101
 	run.begin(null)
 	run.events = GameEvents.new()
+	_ears.append(run.events)
 	run.events.player_blow.connect(func(blow: Dictionary): _blows.append(blow))
 	run.armor_mode = armor
 	run.set_max_hp(1000.0)
@@ -91,4 +93,6 @@ func _initialize() -> void:
 	run.deflect_hook = func(_source: String): return true
 	_hit("deflected blow", run, 8.0)
 	_steps()
+	for ear in _ears:
+		ear.free()
 	quit(_t.verdict())
