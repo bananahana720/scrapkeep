@@ -14,7 +14,7 @@ enum { MOVE, ASK, MADE, SHOWN, REST }
 var shows := false
 var moves := false
 # A look that took no longer than this found a driver that knows the park already: then no other look is needed. 0: all.
-var quick_ms := 0
+var _quick_ms := 0
 var _began := 0
 var _step := ASK
 var _looked := 0
@@ -25,7 +25,7 @@ var _line := WorkerLine.new()
 # For a park that stands and that the driver knows from the one before it. The game moves first: whatever its first step
 # puts up would else come in plain sight, because one quick look is all that such a park gets.
 func at_known_park(ms: int) -> void:
-	quick_ms = ms
+	_quick_ms = ms
 	_step = MOVE
 
 
@@ -59,6 +59,6 @@ func enough(first_draws: Node) -> bool:
 			_step = REST
 		REST:
 			if _line.answers():
-				_looked = LOOKS if SimClock.display_msec() - _began <= quick_ms else _looked + 1
+				_looked = LOOKS if SimClock.display_msec() - _began <= _quick_ms else _looked + 1
 				_step = MOVE
 	return _looked >= LOOKS

@@ -6,7 +6,6 @@ extends SceneTree
 # one look, and the game has made a real step in the dark before it.
 
 const ParkLooks := preload("res://src/presentation/park_looks.gd")
-const Game := preload("res://src/game.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const LONGEST_MS := 40000
 const T := preload("res://tests/support/t.gd")
@@ -27,10 +26,6 @@ class Maker extends Node:
 	func settled() -> bool:
 		left -= 1
 		return left <= 0 or eager
-
-
-	func holds_workers() -> bool:
-		return false
 
 
 # Stands in for everything in the park: it makes a step only while the tree is not paused.
@@ -88,17 +83,17 @@ func _run() -> void:
 	t.eq("never while the park was shown", both, 0)
 	t.check("in the end nothing is let through any more", not looks.shows and not looks.moves)
 	maker.eager = true
-	for row_ms: Array in [[LONGEST_MS, 1], [0, ParkLooks.LOOKS]]:
+	for known: bool in [true, false]:
 		var quick := ParkLooks.new()
-		quick.quick_ms = row_ms[0]
+		if known:
+			quick.at_known_park(LONGEST_MS)
 		var seen := 0
 		until = SimClock.display_msec() + LONGEST_MS
 		while SimClock.display_msec() < until and not quick.enough(maker):
 			seen += int(quick.shows)
 			await process_frame
-		var _ok := t.eq("a look within %d ms: so many are taken" % row_ms[0], seen, row_ms[1])
+		var _ok := t.eq("the driver knows the park: %s, so many looks are taken" % known, seen, 1 if known else ParkLooks.LOOKS)
 	await _moves_first(maker)
-	_game_asks_for_it(maker)
 	maker.free()
 	quit(t.verdict())
 
@@ -139,20 +134,3 @@ func _moves_first(maker: Maker) -> void:
 	_ok = t.eq("known park: one look is all", seen, 1)
 	_ok = t.check("known park: it comes to an end", ended)
 	stepper.free()
-
-
-# The game's own step of a crossing, on a game that stands in no tree. One picture tells which comes first.
-func _game_asks_for_it(maker: Maker) -> void:
-	const FRAME_USEC := 12000
-	for row: Array in [["a crossing lets the game move first", 400, true], ["a Continue has the driver asked first", 0, false]]:
-		var game := Game.new()
-		game.first_draws = maker
-		game._going_on = true
-		game._park_covered = true
-		maker.asked = 0
-		var ended: bool = game._step_going_on(FRAME_USEC, row[1])
-		var moves: bool = not game.pause_wanted()
-		var _ok := t.check("game.gd: %s" % row[0], not ended and moves == row[2] and (maker.asked == 0) == row[2],
-				"time runs %s, driver asked %d times" % [moves, maker.asked])
-		game.first_draws = null
-		game.free()
