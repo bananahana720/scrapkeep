@@ -10,6 +10,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
+const GreetingRows := preload("res://src/core/greeting_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
@@ -98,6 +99,8 @@ var _exchange_held := false
 var _opener_read := false
 var _leaves_talk := false
 var _greets_for := 0.0
+# A greeting that was taken down starts over once. Taken down again, it is over: the same words a third time are a stutter.
+var _came_back := false
 # Whether the line that was taken down last had been up long enough to be read.
 var _was_read := false
 var _zones_played := {}
@@ -267,7 +270,10 @@ func _begin_exchange(stage: int, retry := false) -> void:
 	if first_run:
 		_exchange.append(PrologueRows.ROWS[-1])
 	var exchange_id := ""
-	for row in [] if first_run else LoreRows.ROWS:
+	var again := {} if first_run else GreetingRows.again(zone, _run_no())
+	if not again.is_empty():
+		_exchange.append(again)
+	for row in [] if first_run or not again.is_empty() else LoreRows.ROWS:
 		if row["kind"] == "exchange" and row["zone"] == zone:
 			if exchange_id == "":
 				exchange_id = row["exchange"]
@@ -278,6 +284,13 @@ func _begin_exchange(stage: int, retry := false) -> void:
 	_zones_played[zone] = true
 	_exchange_index = 0
 	_show_exchange_line()
+
+
+# How many runs this save has begun, this one among them.
+func _run_no() -> int:
+	var lines := _lines()
+	var memory: Variant = lines.get("memory") if lines != null else null
+	return int((memory as Dictionary).get("runs", 1)) if memory is Dictionary else 1
 
 
 func _zone_of(stage: int) -> String:
@@ -573,6 +586,7 @@ func _end_exchange(flush := true) -> void:
 	_exchange_held = false
 	_opener_read = false
 	_leaves_talk = false
+	_came_back = false
 	_greets_for = 0.0
 	_clear_line()
 	if flush:
@@ -1203,10 +1217,11 @@ func caller() -> String:
 
 func _tick_turn() -> void:
 	if _exchange_held:
-		if _opener_read and _rolled_off() or _greets_for > GREET_FRESH_S:
+		if _opener_read and _rolled_off() or _greets_for > GREET_FRESH_S or _came_back:
 			_end_exchange()
 		elif not _reading() and not _waits() and not _field_fight() and _unwarned():
 			_exchange_held = false
+			_came_back = true
 			_show_exchange_line()
 		return
 	if visible and _reading() and (not _intro_showing or _yields(_intro_row)):

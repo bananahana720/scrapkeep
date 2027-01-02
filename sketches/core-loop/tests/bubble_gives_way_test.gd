@@ -48,6 +48,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #          that was due begins when the plates are past, and one already up is not taken down
 #   G1-G3  no quiet line begins in the gap between two attacks: it waits for a breath after a fight
 #          and after a warning on the ground, a danger call excepted
+#   G4-G5  a greeting that warnings take down starts over once, and not again
+#   G6     the next run greets the same park with other words
 #   F1-F2  a find that waits for the screen has it before any line, a danger call and a pilot's first
 #          words excepted
 #   B1     a boss's name card introduces them: no written line beside it, and the line after it
@@ -155,6 +157,8 @@ func _physics_process(_delta: float) -> bool:
 			_hellos()
 			_plates()
 			_gap_between_attacks()
+			_greeting_under_warnings()
+			_greets_anew()
 			_waiting_find()
 			_boss_line()
 			_orders()
@@ -718,6 +722,50 @@ func _gap_between_attacks() -> void:
 		"a breath after the fight %s, plain %s" % [after, _bubble.open_for_line(false)])
 	_breathe()
 	_t.check("G3 a breath later it may", _bubble.open_for_line(false), "")
+
+
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
+# guards: src/ui/moss_bubble.gd _tick_turn
+func _greeting_under_warnings() -> void:
+	_bubble.stand_down()
+	_game.ctx.screen_busy.drop_all()
+	ClearScreen.now(_game)
+	_breathe()
+	_hello()
+	_bubble._process(DT)
+	var line: String = _bubble.text
+	var up: bool = _bubble.visible
+	var back: Array[bool] = []
+	for warning: int in 3:
+		var mark := Node.new()
+		mark.add_to_group(Threat.GROUP)
+		_game.add_child(mark)
+		_bubble._process(DT)
+		up = up and not _bubble.visible
+		mark.free()
+		_breathe()
+		back.append(_bubble.visible and _bubble.text == line)
+	_t.check("G4 a greeting goes down for a warning and starts over after it", up and back[0], "down for each %s, back %s" % [up, back])
+	_t.check("G5 taken down again it is over", not back[1] and not back[2], "back %s" % [back])
+
+
+# guards: src/ui/moss_bubble.gd _run_no
+func _greets_anew() -> void:
+	var memory: Dictionary = _game.ctx.lines.memory
+	var was: int = memory.runs
+	var said := {}
+	for run_no: int in [1, 2, 3]:
+		_bubble.stand_down()
+		_game.ctx.screen_busy.drop_all()
+		_breathe()
+		memory.runs = run_no
+		_hello()
+		_bubble._process(DT)
+		said[_bubble.text if _bubble.visible else ""] = true
+	memory.runs = was
+	_bubble.stand_down()
+	_t.check("G6 three runs in a row greet with different words", said.size() == 3 and not said.has(""), "%d openings" % said.size())
+@warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
 
 
 func _waiting_find() -> void:
