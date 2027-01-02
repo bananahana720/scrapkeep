@@ -381,7 +381,6 @@
     "tests/carried_strike_test.gd": 48846,
     "tests/carrier_bank_solver_test.gd": 500,
     "tests/carrier_bank_test.gd": 1000,
-    "tests/carry_core_test.gd": 5500,
     "tests/cast_motion_test.gd": 16600,
     "tests/catch_net_test.gd": 31078,
     "tests/cave_vault_leave_test.gd": 3803,

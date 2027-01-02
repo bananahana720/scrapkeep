@@ -6,20 +6,20 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Profile := preload("res://src/core/profile.gd")
 
-# The sitting launch, --profile=sitting-earned (loops on: heat, overtime, marked hull, carry a core),
+# The sitting launch, --profile=sitting-earned (loops on: heat, overtime, marked hull),
 # with the called shot switched on beside it, played by the self-play bot with real ticks to the win at Brindle
 # (final world 1). The run log's "loops" block (src/core/loop_tally.gd, the redline's counts for heat)
 # must show each loop fired at least once, and the profile the run saved in its own scratch folder must
 # hold what it earned and load again. The bot saves to user://self-play-<name> (src/game.gd takes that
 # branch before the sitting-earned one), so the real user://sitting-earned and profile are never touched.
 # The bot makes the choices in tools/bot_loops.gd that the skipper would otherwise skip. The
-# controls are the same run three more times, each with one loop off: heat by its launch flag, the called
-# shot and carry a core by switching their hands off. Without the called_shot hand the bot skips aiming
+# controls are the same run two more times, each with one loop off: heat by its launch flag, the called
+# shot by switching its hand off. Without the called_shot hand the bot skips aiming
 # and pressing Interact for the shot. Each must read that loop as not fired and every other loop as the
 # full run read it, so a hand that does nothing, or a count that is always on, cannot pass.
 # Evidence limit: one seed, skipper policy, headless; a loop the bot never plays reads as not fired.
 
-const LOOPS := ["heat", "overtime", "called_shot", "marked_hull", "carry_core"]
+const LOOPS := ["heat", "overtime", "called_shot", "marked_hull"]
 # Loops the bot cannot fire yet, so the run does not assert them. A loop here is not asserted as fired, and the
 # test fails the day it does fire, so the list cannot go stale.
 const OPEN := []
@@ -30,7 +30,6 @@ const SEED := 8
 const CONTROLS := [
 	{"off": "heat", "flag": "--heat=off"},
 	{"off": "called_shot", "flag": "--self-play-hand-off=called_shot"},
-	{"off": "carry_core", "flag": "--self-play-hand-off=carry"},
 ]
 
 

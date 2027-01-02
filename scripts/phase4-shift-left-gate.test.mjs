@@ -28,9 +28,9 @@ function withTemp(run) {
 const slices = {};
 const requirements = [];
 for (const [slice, group, first, last] of [
-  ["4.1A", "SYS", 1, 6],
+  ["4.1A", "SYS", 1, 5],
   ["4.1B", "UI", 1, 7],
-  ["4.2", "SYS", 7, 10],
+  ["4.2", "SYS", 6, 9],
   ["4.3", "WORLD", 1, 6],
   ["4.4", "ENC", 1, 5],
 ]) {
@@ -57,7 +57,7 @@ function report(rows) {
 }
 
 test("missing, duplicate and misassigned contract rows fail even outside selected slice", () => {
-  assert.equal(select(contract, "all").length, 28);
+  assert.equal(select(contract, "all").length, 27);
   for (const change of [
     (r) => r.pop(),
     (r) => r.push(r[0]),
@@ -87,7 +87,7 @@ test("CLI selects just the requested rows, enforces receipt and exact red polari
     assert.match(main(args, run), /4\/4 red/);
     assert.deepEqual(JSON.parse(readFileSync(out, "utf8")), result);
     result.results[0].passed = true;
-    assert.throws(() => main(args, run), /P4-SYS-07/);
+    assert.throws(() => main(args, run), /P4-SYS-06/);
     writeFileSync(out, JSON.stringify({ ok: true, flaky: 0, deferred: 1 }));
     assert.throws(() => main([...args, "--verify-receipt", out], run), /deferred/);
   }));
@@ -172,7 +172,7 @@ test("committed paths include both sides of renames and nested lint counts", () 
     assert.throws(() => checkBaseline({ L1: ["a"] }, { L1: ["b"] }), /baseline increase/);
   }));
 
-test("all 28 emitted ID and key pairs match the contract", () => {
+test("all 27 emitted ID and key pairs match the contract", () => {
   const rows = select(JSON.parse(readFileSync(contractPath, "utf8")), "all");
   const gd = readFileSync(
     new URL("../sketches/core-loop/tools/phase4_experience_probe.gd", import.meta.url),

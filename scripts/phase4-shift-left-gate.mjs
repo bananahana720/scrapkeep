@@ -11,9 +11,9 @@ const baseline = "scripts/sketch-lint.baseline.json";
 const registry = "sketches/core-loop/src/core/content_registry.gd";
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 const ranges = {
-  "4.1A": ["SYS", 1, 6],
+  "4.1A": ["SYS", 1, 5],
   "4.1B": ["UI", 1, 7],
-  4.2: ["SYS", 7, 10],
+  4.2: ["SYS", 6, 9],
   4.3: ["WORLD", 1, 6],
   4.4: ["ENC", 1, 5],
 };

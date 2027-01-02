@@ -10,10 +10,10 @@ const ROUTE_REACHED := 15.0
 const BELL_S := 85.0
 const POT_S := 30.0
 const PIECE_S := 150.0
-const CARRY_RINGS := 3
+const RINGS := 3
 const LINE_HOME_TICKS := 4
 
-var hands := {"called_shot": true, "trade": true, "overtime": true, "carry": true}
+var hands := {"called_shot": true, "trade": true, "overtime": true}
 
 var _driver
 var _game
@@ -43,8 +43,6 @@ func _init(driver, game) -> void:
 
 func step(delta: float) -> void:
 	_called_shot(delta)
-	if hands["carry"]:
-		_game.run.stow_core()
 
 
 func _called_shot(delta: float) -> void:
@@ -59,8 +57,6 @@ func _called_shot(delta: float) -> void:
 		_line_home = 0
 		return
 	if not hands["called_shot"]:
-		return
-	if hands["carry"] and _game.run.can_stow_core():
 		return
 	var warden = _game.flow.warden
 	if not is_instance_valid(warden):
@@ -101,7 +97,7 @@ func _piece(delta: float) -> bool:
 	if _piece_stage != _game.run.stage:
 		_piece_stage = _game.run.stage
 		_piece_clock = 0.0
-	if not hands["carry"] or not _game.run.companion.is_empty() or _piece_clock > PIECE_S:
+	if not _game.run.companion.is_empty() or _piece_clock > PIECE_S:
 		return false
 	if _piece_clock == 0.0:
 		for key in ["cracked_cache", "hauler_bounty"]:
@@ -120,9 +116,8 @@ func _bell(delta: float) -> bool:
 	if overtime != null and overtime.cashed and not _cash_told:
 		_cash_told = true
 		_say("overtime pot cashed: cores %d" % _game.run.bonus_cores)
-	var rings_wanted: int = CARRY_RINGS if hands["carry"] else 1
-	if not hands["overtime"] or overtime == null or overtime.state != "offered" or overtime.rings >= rings_wanted:
-		if hands["carry"] and overtime != null and overtime.state == "offered" and overtime.rings >= CARRY_RINGS:
+	if not hands["overtime"] or overtime == null or overtime.state != "offered" or overtime.rings >= RINGS:
+		if overtime != null and overtime.state == "offered" and overtime.rings >= RINGS:
 			return _pot(overtime, delta)
 		_bell_clock = 0.0
 		_pot_clock = 0.0

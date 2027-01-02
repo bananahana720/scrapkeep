@@ -18,7 +18,6 @@ export const SITTING_LOOP_FLAGS = [
   "--heat=on",
   "--overtime=on",
   "--marked-hull=on",
-  "--carry-core=on",
 ];
 const tarballName = /^scrapkeep-core-loop-([0-9a-f]{7,40}(?:-dirty)?)\.tar\.gz$/;
 const toolNames = ["appimagetool", "appimagetool-x86_64.AppImage", "appimagetool.AppImage"];
