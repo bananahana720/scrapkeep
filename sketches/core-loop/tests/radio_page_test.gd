@@ -46,7 +46,7 @@ func _run() -> void:
 	await _frames(3)
 	var profile = _game.ctx.profile
 	var screens: Screens = _game.screens
-	var radio = _game.radio_deck.radio
+	var radio: Radio = _game.radio_deck.radio
 	var takes := RadioTakes.take_ids()
 	var a: String = takes[0]
 	var b: String = takes[1]
@@ -88,8 +88,8 @@ func _run() -> void:
 	_t.check("Enter on Back is left to Back", not screens.radio_key(KEY_ENTER))
 	_game.screen_key(KEY_N)
 	_t.eq("N starts a new tape", [radio.mixtapes.size(), radio.mixtape], [2, 1])
-	_game.screen_key(KEY_N)
-	_t.eq("N on an empty tape makes no other", [radio.mixtapes.size(), radio.mixtape], [2, 1])
+	var _again := screens.radio_key(KEY_N)
+	var _one := _t.eq("N on an empty tape makes no other", [radio.mixtapes.size(), radio.mixtape], [2, 1])
 	_game.screen_key(KEY_1)
 	_t.eq("1 picks the first again", radio.mixtape, 0)
 	_game.screen_key(KEY_T)
