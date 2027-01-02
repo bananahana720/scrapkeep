@@ -277,6 +277,8 @@ var _reel_left := 0.0
 var _slow_left := 0.0
 var _slow := 0.0
 var _knockdown_left := 0.0
+# Whoever stands still for a chain (set_off.gd) carries the chain's own mark, and not the one for a staggered machine.
+var staggers_unmarked := false
 var _rally_left := 0.0
 # A spot a fight wants nobody standing by, how near is too near, and the pace of walking out of it.
 const WALK_OFF := 9.0
@@ -1821,6 +1823,7 @@ func reset_for_pool() -> void:
 	basis = Basis.IDENTITY
 	_clear_rank()
 	_knockdown_left = 0.0
+	staggers_unmarked = false
 	_shunned = Vector3.INF
 	stand_back(Vector3.INF, 0.0)
 	_lod_shadow_state = -1
@@ -4697,6 +4700,8 @@ func _own_status_flags() -> Dictionary:
 	if _soaked_left > 0.0:
 		out["frost"] = true
 	var stun_on := _has_stun_prop and float(get("stun_left")) > 0.0
+	if staggers_unmarked:
+		return out
 	if stun_on or _knockdown_left > 0.0 or (_has_staggered_method and bool(call("staggered"))) or _line_lean != 0.0:
 		out["stagger"] = true
 	return out

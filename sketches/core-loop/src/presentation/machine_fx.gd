@@ -498,7 +498,7 @@ func _sample_stuns() -> void:
 			if enemy.has_method("is_dead") and enemy.is_dead():
 				continue
 		var stun = enemy.get("stun_left")
-		if stun == null or float(stun) <= 0.0:
+		if stun == null or float(stun) <= 0.0 or enemy.get("staggers_unmarked") == true:
 			continue
 		var id: int = enemy.get_instance_id()
 		if _dazes.has(id):
