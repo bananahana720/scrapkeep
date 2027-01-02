@@ -375,7 +375,7 @@ func _check_bit_exact_mid_and_far_parity(ball: Vector3) -> void:
 
 	_t.check("native C++ stepper was active during 60/90/120 Hz ULP parity pass", bool(nat["active"]))
 	# One that asks another question than the crowd does is handed back for its slow step: then nothing shared is tested.
-	_t.eq("every machine asks the crowd's own question whether blows may land", int(nat["asks_else"]) + int(gd["asks_else"]), 0)
+	var _asked := _t.eq("every machine asks the crowd's own question whether blows may land", int(nat["asks_else"]) + int(gd["asks_else"]), 0)
 	_t.check("GDScript stepper stayed off native path", not bool(gd["active"]))
 	_t.check("MID custom-stride enemies moved across sloped terrain",
 		int(nat["mid_custom_moved"]) > 0 and int(gd["mid_custom_moved"]) > 0,
