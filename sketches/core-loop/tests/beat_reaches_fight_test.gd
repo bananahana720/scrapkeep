@@ -1,6 +1,7 @@
 extends SceneTree
 # smoke: timeout=90s fixed-fps=60
 # guards: src/presentation/audio.gd setup beat_now
+# PLANT --plant-band-unheard -> [the fight hears the band]: the sound service never answers for the beat
 
 # The music a player hears is what the fight keeps time by: presses are on the beat of the band, and machines wait for it.
 # Every other beat test hands MusicBeat a clock of its own, so none of them notices when the band is not connected.
@@ -30,6 +31,8 @@ func _run() -> void:
 	await physics_frame
 	var audio: Audio = game.presentation.audio
 	audio.bake_now()
+	if T.plant_active("--plant-band-unheard"):
+		MusicBeat.heard = Callable()
 	for i in 120:
 		await physics_frame
 		if MusicBeat.now() != Vector2.ZERO:
