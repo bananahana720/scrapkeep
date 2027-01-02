@@ -5653,10 +5653,6 @@ func _detonate(charge: Dictionary, is_snapped := false, snap_shot := {}) -> void
 	_kest().detonate(charge, is_snapped, snap_shot)
 
 
-func _rocket_jump(at: Vector3) -> void:
-	_kest().rocket_jump(at)
-
-
 func _on_demo_slammed(at: Vector3) -> void:
 	_kest().on_demo_slammed(at)
 
