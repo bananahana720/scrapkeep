@@ -14,11 +14,7 @@ const installScript = path.join(root, "scripts/appimage/install.sh");
 export const APP_ID = "scrapkeep";
 export const WM_CLASS = "Scrapkeep";
 export const EXECUTABLE = "core-loop.x86_64";
-export const SITTING_LOOP_FLAGS = [
-  "--heat=on",
-  "--overtime=on",
-  "--marked-hull=on",
-];
+export const SITTING_LOOP_FLAGS = ["--heat=on", "--overtime=on", "--marked-hull=on"];
 const tarballName = /^scrapkeep-core-loop-([0-9a-f]{7,40}(?:-dirty)?)\.tar\.gz$/;
 const toolNames = ["appimagetool", "appimagetool-x86_64.AppImage", "appimagetool.AppImage"];
 
