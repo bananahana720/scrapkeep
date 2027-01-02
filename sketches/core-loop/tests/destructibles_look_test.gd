@@ -1,5 +1,6 @@
 extends SceneTree
 
+# PLANT --plant-slow-break -> [F: the middle one of twenty breaks adds at most 0.3 ms to a tick]
 const T := preload("res://tests/support/t.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
@@ -537,7 +538,7 @@ func _break_frame() -> void:
 	var rows := _rows(20, func(i: int) -> int: return (i % 5) + 1)
 	var mod := _make(rows)
 	var worst := 0.0
-	var total := 0.0
+	var took: Array[float] = []
 	var broke := 0
 	for i in 20:
 		var id := "p%02d" % i
@@ -547,16 +548,21 @@ func _break_frame() -> void:
 		var start := Time.get_ticks_usec()
 		mod.on_ball(at, Vector3(15.0, 0.0, 0.0), 5, DT)
 		mod._process(DT)
+		if T.plant_active("--plant-slow-break"):
+			OS.delay_usec(400)
 		var ms := float(Time.get_ticks_usec() - start) / 1000.0
 		if mod.state_of(id) == "shattered":
 			broke += 1
 			worst = maxf(worst, ms)
-			total += ms
-	var mean := total / maxf(float(broke), 1.0)
-	print("F: break frame (CPU: the break tick plus the effect step), %d breaks: mean %.4f ms, worst %.4f ms, Mac Studio 60 Hz frame %.1f ms" % [broke, mean, worst, FRAME_CAP_MS])
+			took.append(ms)
+	# The middle one of the twenty: a shared machine now and then stops one break for milliseconds, which says nothing
+	# about the code and once doubled the mean.
+	took.sort()
+	var middle: float = took[took.size() >> 1] if not took.is_empty() else INF
+	print("F: break frame (CPU: the break tick plus the effect step), %d breaks: middle %.4f ms, worst %.4f ms, Mac Studio 60 Hz frame %.1f ms" % [broke, middle, worst, FRAME_CAP_MS])
 	t.eq("F: every ball arrival broke its piece", broke, 20)
 	t.check("F: the worst break frame is under one 60 Hz frame (%.4f ms of %.1f ms)" % [worst, FRAME_CAP_MS], _frame_ok(worst), "%.4f ms" % worst)
-	t.check("F: the mean break adds at most %.1f ms to a tick (%.4f ms)" % [TICK_CAP_MS, mean], mean <= TICK_CAP_MS, "%.4f ms" % mean)
+	t.check("F: the middle one of twenty breaks adds at most 0.3 ms to a tick", middle <= TICK_CAP_MS, "%.4f ms" % middle)
 	t.check("F control: a 20 ms break frame fails the 60 Hz cap", not _frame_ok(20.0), "")
 	mod.queue_free()
 
