@@ -701,7 +701,7 @@ jobs:
           budget=$((260 * ${GODOT_SHARDS:-1}))
           if [[ "${GODOT_SHARDS:-1}" -ge 8 ]]; then budget=1800; fi
           if [[ "${GITHUB_HEAD_REF:-}" =~ ^claude/(join-)?batch- ]]; then shard_args+=(--joined); fi
-orders="sketch-fast-old sketch-fast"
+          orders="sketch-fast-old sketch-fast"
           if [[ "$MATRIX_SHARD" == 3 ]]; then orders="sketch-fast sketch-fast-old"; fi
           for order in $orders; do
             head -1 /proc/stat; start=$SECONDS
