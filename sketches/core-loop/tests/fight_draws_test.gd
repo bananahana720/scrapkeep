@@ -11,6 +11,7 @@ extends SceneTree
 #   -- --plant-no-loose    leaves out what lies loose: marks, wrecks, rubble and light on the ground go red
 #   -- --plant-no-coats    leaves out the coat of what is opened between the lens and the ball
 #   -- --plant-no-boss     leaves out what the boss of this world brings later: pulse, burners and poured metal go red
+# PLANT --plant-late-number -> [nothing got its number only in the fight, with a foreman and its crew] (a paint of the warm-up gets it later)
 
 const T := preload("res://tests/support/t.gd")
 const DrawKinds := preload("res://tools/draw_kinds.gd")
@@ -36,10 +37,11 @@ const BankFlood := preload("res://src/boss/bank_flood.gd")
 const BrindleRider := preload("res://src/presentation/brindle_rider.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const RivalScrap := preload("res://src/combat/rival_scrap.gd")
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 
 const STAGE := 2
 const WAIT_FRAMES := 3600
-const NUMBERED := "stencil_reference=128"
+const NUMBERED := "stencil_reference=%d" % BodyPixels.NUMBER
 
 var game
 var t := T.new("fight_draws_test")
@@ -101,6 +103,14 @@ func _run() -> void:
 	_stood_before = DrawKinds.of_tree(root)
 	_elites()
 	await _foreman()
+	var late: MeshInstance3D
+	if "--plant-late-number" in plants:
+		late = MeshInstance3D.new()
+		late.mesh = BoxMesh.new()
+		late.material_override = StandardMaterial3D.new()
+		root.add_child(late)
+		_learn(DrawKinds.of_tree(late))
+		BodyPixels.mark(late.material_override)
 	_numbered("with a foreman and its crew")
 	_shell()
 	_load()
@@ -146,7 +156,8 @@ func _numbered(when: String) -> void:
 		if NUMBERED in kind and not _shown.has(kind) and not _stood_before.has(kind) and _without_number.has(_plain(kind)):
 			var view: Node = seen[kind]
 			late[String(view.get_path())] = kind
-	t.check("nothing got its number only in the fight, %s" % when, late.is_empty(), str(late))
+	var any := seen.keys().any(func(kind: String) -> bool: return NUMBERED in kind)
+	t.check("nothing got its number only in the fight, %s" % when, any and late.is_empty(), "%s%s" % [late, "" if any else ", no paint has a number"])
 
 
 static func _plain(kind: String) -> String:
