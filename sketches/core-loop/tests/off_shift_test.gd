@@ -1,8 +1,6 @@
 # smoke: solo
 extends SceneTree
 # guards: src/presentation/audio.gd _connect_all
-# PLANT --plant-box-gap -> [the gap to a long part is the one to its metal]
-# PLANT --plant-company -> [nothing of the lamp_swarm hangs about the ball]
 
 # A beaten heavy machine stays where it fell, harmless, and never costs the
 # ball any speed. A light one leaves parts that roll on, within a fixed number.
@@ -12,8 +10,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Shares := preload("res://tests/support/shares.gd")
-# One run of all of it takes too long. The second file plays what comes after the first wrecks.
-const FILES := ["off_shift_test", "off_shift_late_test"]
+# One run of all of it takes too long. The second file plays what the ball feels of the wrecks, the last what comes later.
+const FILES := ["off_shift_test", "off_shift_ball_test", "off_shift_late_test"]
 const Roster := preload("res://src/combat/roster.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -108,8 +106,10 @@ func _run() -> void:
 	ball = game.player.shown_position()
 	var share := Shares.mine(self, FILES)
 	if share == 0:
-		Shares.all_there(t, FILES, 2)
+		Shares.all_there(t, FILES, 3)
 		await _first_wrecks()
+	elif share == 1:
+		await _ball_among_wrecks()
 	else:
 		await _later_wrecks()
 	game.events.stage_content_cleared.emit("arena")
@@ -132,6 +132,9 @@ func _first_wrecks() -> void:
 		await _lies_on_the_ground(kind)
 	await _falls_where_no_ground_is()
 	await _paint_comes_off()
+
+
+func _ball_among_wrecks() -> void:
 	for kind in ["plated_brute", "ballast_heavy"]:
 		await _ball_keeps_speed(kind)
 	await _never_throws_a_resting_ball()

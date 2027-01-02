@@ -13,10 +13,13 @@ const T := preload("res://tests/support/t.gd")
 
 # Every fourth at 60 Hz has the ball at (-380, -240) among them, whose third roll ends under a wall with no deck in reach.
 const JOBS := [
-	["park_crown", 60, ["--grid", "--every=4"]], ["park_crown", 90, ["--grid", "--every=3"]], ["park_crown", 120, ["--grid", "--every=3"]],
+	["park_crown", 60, ["--grid", "--every=4"]], ["park_crown", 90, ["--grid", "--every=6"]], ["park_crown", 120, ["--grid", "--every=6"]],
 	["park_islands", 60, ["--grid", "--every=3"]], ["park_islands", 90, ["--grid", "--every=3"]], ["park_islands", 120, ["--grid", "--every=3"]],
 	["park_islands", 90, ["--rims", "--count=400"]],
 ]
+# At these rates the Crown's balls are flown in two halves, this far apart. In one piece they took up to 190 s, more than a
+# child may use, so a slower machine stopped them before their end.
+const OTHER_HALF := {"park_crown": {90: "--from=3", 120: "--from=3"}}
 const WALL_S := 170.0
 const CHILDREN := 4
 const LEAST_THROWN := 300
@@ -32,22 +35,31 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var jobs := JOBS.map(func(job: Array) -> Dictionary:
-		return {"script": "res://tools/catch_net_probe.gd", "args": ["--park=" + job[0], "--hz=%d" % job[1]] + job[2]})
+	var jobs := []
+	var tells := []
+	for i in JOBS.size():
+		var half: String = OTHER_HALF.get(JOBS[i][0], {}).get(JOBS[i][1], "")
+		for more: Array in [[], [half]] if half else [[]]:
+			jobs.append({"script": "res://tools/catch_net_probe.gd", "args": ["--park=" + JOBS[i][0], "--hz=%d" % JOBS[i][1]] + JOBS[i][2] + more})
+			tells.append(i)
 	var results: Array = ChildRuns.run(jobs, WALL_S, CHILDREN)
 	for i in JOBS.size():
-		_judge("%s %s at %d Hz" % [JOBS[i][0], JOBS[i][2][0], JOBS[i][1]], results[i])
+		_judge("%s %s at %d Hz" % [JOBS[i][0], JOBS[i][2][0], JOBS[i][1]], range(jobs.size()).filter(func(k: int) -> bool: return tells[k] == i).map(
+			func(k: int) -> Dictionary: return results[k]))
 	quit(_t.verdict())
 
 
-func _judge(what: String, result: Dictionary) -> void:
+func _judge(what: String, results: Array) -> void:
 	var falls := []
-	for line in String(result["log"]).split("\n"):
-		if line.begins_with("DROP "):
-			falls.append(JSON.parse_string(line.trim_prefix("DROP ")))
+	for result: Dictionary in results:
+		for line in String(result["log"]).split("\n"):
+			if line.begins_with("DROP "):
+				falls.append(JSON.parse_string(line.trim_prefix("DROP ")))
 	var thrown := falls.filter(func(f: Array) -> bool: return f[8] > 0)
-	_t.check("%s: the net threw enough balls" % what, result["code"] == 0 and thrown.size() >= LEAST_THROWN, "%d, exit %d after %.0f s%s" % [
-		thrown.size(), result["code"], result["seconds"], ", stopped at its limit" if result["timed_out"] else ""])
+	var ended := results.all(func(result: Dictionary) -> bool: return result["code"] == 0)
+	var ends := results.map(func(result: Dictionary) -> String:
+		return "exit %d after %.0f s%s" % [result["code"], result["seconds"], ", stopped at its limit" if result["timed_out"] else ""])
+	_t.check("%s: the net threw enough balls" % what, ended and thrown.size() >= LEAST_THROWN, "%d of %d, %s" % [thrown.size(), falls.size(), "; ".join(ends)])
 	thrown.sort_custom(func(a: Array, b: Array) -> bool: return a[9] > b[9])
 	for f: Array in thrown.slice(0, TOLD):
 		print("SLOWEST %s: %.1f s, %d throws, from (%.0f, %.0f) at %.0f m/s, ends %s" % [what, f[9], f[8], f[2], f[3], f[4], f[7]])
