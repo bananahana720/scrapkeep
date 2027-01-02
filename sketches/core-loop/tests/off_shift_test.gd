@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-afloat -> [ballast_heavy lies on the ground]
 # PLANT --plant-upright -> [ballast_heavy is much lower than it stood]
 # PLANT --plant-lit -> [the lamps of anchor_crew are out]
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -240,7 +241,19 @@ func _lies_on_the_ground(kind: String) -> void:
 	var stood := _reach(tilt, Transform3D.IDENTITY)
 	print("%s falls %s: lowest part %.2f m over the ground, %.2f m high instead of %.2f, slope %.1f degrees" % [kind, "on its face" if body.fell_on_face() else "on its back", lies.x, lies.y - lies.x, stood.y - stood.x, rad_to_deg(Vector3.UP.angle_to(under.normal))])
 	t.check("%s lies on the ground" % kind, lies.x < 0.02 and lies.x > -0.25, "%.2f m" % lies.x)
-	t.check("%s is much lower than it stood" % kind, lies.y < (stood.y - stood.x) * 0.8, "%.2f of %.2f m" % [lies.y, stood.y - stood.x])
+	# A broad one is wider than it is high: it reaches up no less once it has gone over, and one as deep as it is high keeps
+	# its middle about where it was. But what was the top of it is down.
+	var broad := _reach(tilt, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3.ZERO))
+	var flat: bool = broad.y - broad.x > stood.y - stood.x
+	var up: Vector3 = under.normal
+	var at: Vector3 = under.position
+	var half: float = body.get(&"half_height")
+	var middle := up.dot(tilt.global_position - at)
+	var top := _top_of(tilt, stood)
+	var was := top.y - stood.x
+	var now := up.dot(tilt.global_transform * top - at)
+	t.check("%s is much lower than it stood" % kind, now < was * 0.8 and middle < half and (flat or (middle < half * 0.8 and lies.y < (stood.y - stood.x) * 0.8)),
+		"%.2f of %.2f m, its middle %.2f of %.2f m, its top %.2f of %.2f m" % [lies.y, stood.y - stood.x, middle, half, now, was])
 	var over := tilt.basis.y.angle_to(under.normal)
 	t.check("%s has the slope of the ground" % kind, absf(over - body.rests_at()) < 0.05 and over > 1.3, "%.0f degrees" % rad_to_deg(over))
 	var views := tilt.get_child(0).find_children("*", "GeometryInstance3D", true, false).filter(func(view) -> bool: return view.is_visible_in_tree())
@@ -252,13 +265,31 @@ func _lies_on_the_ground(kind: String) -> void:
 	var lit := views.filter(func(view: GeometryInstance3D) -> bool:
 		return view.get_instance_shader_parameter(&"inst_dim") != 1.0 or view.get_instance_shader_parameter(&"inst_lamp") != -1.0)
 	t.check("the lamps of %s are out" % kind, not views.is_empty() and lit.is_empty(), "%d of %d lit" % [lit.size(), views.size()])
-	t.check("%s has a shadow" % kind, views.all(func(view) -> bool: return view.get_meta("no_shadow", false) or view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
+	t.check("%s has a shadow" % kind, views.all(func(view) -> bool: return MachineShadow.shades(view) or (MachineShadow.of(view) == null and view.get_meta("no_shadow", false))))
+
+
+# The middle of the upper quarter of it as it stood.
+func _top_of(tilt: Node3D, stood: Vector2) -> Vector3:
+	var low := Vector3.INF
+	var high := -Vector3.INF
+	for point in _shape(tilt, Transform3D.IDENTITY):
+		if point.y > lerpf(stood.x, stood.y, 0.75):
+			low = low.min(point)
+			high = high.max(point)
+	return (low + high) * 0.5
 
 
 # How low and how high its own shape reaches, corner by corner.
 func _reach(tilt: Node3D, seen: Transform3D) -> Vector2:
-	var to := seen * tilt.global_transform.affine_inverse()
 	var reach := Vector2(INF, -INF)
+	for point in _shape(tilt, seen):
+		reach = Vector2(minf(reach.x, point.y), maxf(reach.y, point.y))
+	return reach
+
+
+func _shape(tilt: Node3D, seen: Transform3D) -> PackedVector3Array:
+	var to := seen * tilt.global_transform.affine_inverse()
+	var out := PackedVector3Array()
 	for view in tilt.find_children("*", "GeometryInstance3D", true, false):
 		if not view.is_visible_in_tree() or view.top_level:
 			continue
@@ -266,13 +297,18 @@ func _reach(tilt: Node3D, seen: Transform3D) -> Vector2:
 		var mesh: Mesh = view.mesh if view is MeshInstance3D else null
 		if view is MultiMeshInstance3D:
 			mesh = view.multimesh.mesh
-			places = range(view.multimesh.instance_count).map(func(i): return view.multimesh.get_instance_transform(i))
+			# An assembly knows its own poses: without drawing the batch forgets them.
+			places = range(view.multimesh.instance_count).map(func(i): return view.call(&"pose", i) if view.has_method(&"pose") else view.multimesh.get_instance_transform(i))
 		if mesh == null:
 			continue
+		# And a rig bends its skin: the mesh alone is the machine as it was built, standing.
+		var bent := view as MeshInstance3D
+		if bent != null and not bent.skeleton.is_empty():
+			out.append_array(to * bent.global_transform * OffShift.bent_points(bent))
+			continue
 		for place: Transform3D in places:
-			for point in to * view.global_transform * place * mesh.get_faces():
-				reach = Vector2(minf(reach.x, point.y), maxf(reach.y, point.y))
-	return reach
+			out.append_array(to * view.global_transform * place * mesh.get_faces())
+	return out
 
 
 func _under(body: Node3D) -> Dictionary:

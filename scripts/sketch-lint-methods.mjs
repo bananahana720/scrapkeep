@@ -13,7 +13,6 @@ export const ASKED_ON_PURPOSE = {
   lobber_hp: "a test asserts that it is gone",
   hotwire_fit: "a test asserts that it is gone",
   hotwire_screen: "a test asserts that it is gone",
-  reroll_offer: "a test asserts that it is gone",
 };
 
 // quirk: dead branches that wait for their owner as file, name, how often the file asks. A row only ever goes down.

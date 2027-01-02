@@ -134,6 +134,9 @@ func _run() -> void:
 	_t.check("The last hit removes exactly the struck silhouette", not _at(gone) and _at(far[2].global_position))
 	await process_frame
 	await process_frame
+	# Read when the next physics step begins, before it has moved anything: the opening and the ball are then as the
+	# last picture had them. Read after it, a rolling ball can be a metre on.
+	await physics_frame
 	var sight := EnemyModelKit.ball_silhouette()
 	# It is told where the ball was drawn last, so it may be one frame of flight behind.
 	var ball: Object = _game.player

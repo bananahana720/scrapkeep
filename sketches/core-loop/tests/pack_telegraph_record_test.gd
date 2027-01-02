@@ -10,7 +10,7 @@ extends SceneTree
 #   band class, pre-shoot at or above the reaction floor, and a pre-shoot outside its class
 #   band only with a logged reason.
 # - The record matches the code: a counter.gd kind's pre-shoot is its warn_seconds and its
-#   cooldown is rest_seconds less the shared recovery; the three other pack kinds retain
+#   cooldown is rest_seconds less its recovery, or 0 where the recovery is longer; the three other pack kinds retain
 #   their existing warning and cycle constants.
 # - Ordinary attacks read one recovery value: every pack kind's recovery read is
 #   TelegraphRecord.RECOVERY, and one live attack per kind ends in a recovery that lasts
@@ -18,6 +18,8 @@ extends SceneTree
 #   prints each kind's recovery before (the record's recovery_before) and after (measured).
 #   Two leave the player a longer opening after a missed blow (ca44ee317): the flipper's plate
 #   stands as a ramp and the tender's boom lies as a beam, each for its own named time.
+#   Four more rest longer than the shared value, and their record says so: the tail loader, the
+#   toller, the pourer and the powder car ready their tool again.
 # - Warden attacks sit on the listed exception set: every warden-group ATTACK_ROWS id is on
 #   it, and no pack attack is.
 # - LEGIBILITY section 2's pack list equals the record on every kind.
@@ -51,6 +53,7 @@ const FRAME_LIMIT := 1500
 # walk_speed x RECOVERY, about 2.9 m.
 const STILL := 0.25
 # Written out, not read from the game: a shorter opening or a longer dig there has to show here.
+const LONGER_REST := {"tail_loader": 1.8, "toller": 2.6, "pourer": 1.7, "powder_car": 1.4}
 const LONGER_OPEN := {"ramp_flipper": 1.2, "boom_tender": 2.0}
 const JAW_STEPS_ASIDE_M := 4.4
 
@@ -164,8 +167,12 @@ func _structure(kinds: Array) -> void:
 			problems.append("recovery")
 		_test.check(id + " " + kind + " record row", problems.is_empty(), "problems %s" % [problems])
 	for kind in kinds:
-		_test.check(kind + " record uses shared recovery", absf(_record.recovery(kind) - float(_record.RECOVERY)) < 0.0001,
-			"record %.2f s, shared %.2f s" % [_record.recovery(kind), _record.RECOVERY])
+		_test.check(kind + " record names its recovery", absf(_record.recovery(kind) - _rest_of(kind)) < 0.0001,
+			"record %.2f s, wanted %.2f s" % [_record.recovery(kind), _rest_of(kind)])
+
+
+func _rest_of(kind: String) -> float:
+	return LONGER_REST.get(kind, float(_record.RECOVERY))
 
 
 # --- The record against the code -------------------------------------------------------
@@ -346,10 +353,10 @@ func _against_code(kinds: Array) -> void:
 			_test.check(kind + " is player-started with no cooldown", float(row.get("cooldown", -1.0)) == 0.0 and not probe_wants,
 				"record cooldown %.2f, attacks on its own %s" % [row.get("cooldown", -1.0), probe_wants])
 			continue
-		_test.check(kind + " cooldown is its rest less the recovery", absf(float(row.get("cooldown", -1.0)) - (rest - float(_record.RECOVERY))) < 0.0001,
-			"record %.2f, rest_seconds %.2f - recovery %.2f" % [row.get("cooldown", -1.0), rest, _record.RECOVERY])
-		_test.check(kind + " reads the shared recovery", absf(reads - float(_record.RECOVERY)) < 0.0001,
-			"recovery_seconds %.2f, RECOVERY %.2f" % [reads, _record.RECOVERY])
+		_test.check(kind + " cooldown is its rest less the recovery", absf(float(row.get("cooldown", -1.0)) - maxf(0.0, rest - _rest_of(kind))) < 0.0001,
+			"record %.2f, rest_seconds %.2f - recovery %.2f" % [row.get("cooldown", -1.0), rest, _rest_of(kind)])
+		_test.check(kind + " reads its recovery", absf(reads - _rest_of(kind)) < 0.0001,
+			"recovery_seconds %.2f, wanted %.2f" % [reads, _rest_of(kind)])
 		await _check_recovery(kind, id, row)
 
 
@@ -360,10 +367,10 @@ func _check_recovery(kind: String, id: String, row: Dictionary) -> void:
 		return
 	print("%s | %s | recovery before %.2f | after %.3f | read %.2f | drift %.3f" % [kind, id,
 		row.get("recovery_before", -1.0), m["seconds"], m["reads"], m["drift"]])
-	_test.check(kind + " reads the shared recovery", absf(float(m["reads"]) - float(_record.RECOVERY)) < 0.0001,
-		"recovery read %.2f, RECOVERY %.2f" % [m["reads"], _record.RECOVERY])
+	_test.check(kind + " reads its recovery", absf(float(m["reads"]) - _rest_of(kind)) < 0.0001,
+		"recovery read %.2f, wanted %.2f" % [m["reads"], _rest_of(kind)])
 	# Within one tick of the wanted time.
-	var wanted: float = LONGER_OPEN.get(kind, float(_record.RECOVERY))
+	var wanted: float = LONGER_OPEN.get(kind, _rest_of(kind))
 	_test.check(kind + " recovery lasts the shared value", absf(float(m["seconds"]) - wanted) <= _tick + 0.0001 and wanted >= float(_record.RECOVERY),
 		"measured %.3f s, wanted %.2f s, within one tick, RECOVERY %.2f s" % [m["seconds"], wanted, _record.RECOVERY])
 	# The jaw digs itself one place aside while the ball it threw is in the air (9bcd7fa9b), and no further.

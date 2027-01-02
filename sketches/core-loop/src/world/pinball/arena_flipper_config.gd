@@ -1,7 +1,28 @@
 class_name ArenaFlipperConfig
-extends KineticToyConfig
+extends Resource
 
 ## Tunable sweep, lever-arm, trigger linkage, and cooldown settings for Giant Arena Flippers.
+
+const Palette := preload("res://src/core/palette.gd")
+
+@export_range(0.05, 5.0, 0.01) var cooldown_s: float = 0.35
+@export_range(16.0, 60.0, 1.0) var player_max_exit_speed: float = 40.0
+@export_range(0, 3, 1) var bolt_ricochet_bounces: int = 1
+@export var accent_color: Color = Palette.ARC
+@export_range(0.5, 4.0, 0.1) var active_emission: float = 2.4
+
+@export_group("Enemy Physics & Chains")
+@export_range(4.0, 60.0, 0.5) var enemy_impulse: float = 34.0
+@export_range(0.0, 20.0, 0.5) var enemy_lift: float = 14.0
+@export_range(0.0, 1.0, 0.05) var enemy_weight_exp: float = 0.5
+@export_range(0.0, 3.0, 0.05) var enemy_knockdown_s: float = 1.55
+@export_range(0.0, 50.0, 1.0) var contact_damage: float = 18.0
+@export_range(1.0, 1.4, 0.01) var chain_speed_mult: float = 1.18
+@export_range(0.0, 10.0, 0.5) var chain_speed_floor: float = 4.0
+@export_range(16.0, 64.0, 1.0) var max_chain_speed: float = 56.0
+@export_range(0.0, 20.0, 1.0) var chain_damage_step: float = 10.0
+@export_range(0, 6, 1) var max_chain_stacks: int = 3
+@export_range(0.5, 5.0, 0.1) var chain_window_s: float = 2.4
 
 @export_group("Blade Geometry")
 @export_range(4.0, 14.0, 0.25) var blade_length_m: float = 9.0

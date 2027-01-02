@@ -5,6 +5,7 @@ assets/music_ace/**/*.ogg
 assets/music_ace/.gdignore
 !assets/textures/*.webp.import
 !assets/textures/pbr/*.png.import
+!assets/textures/plates/*.png.import
 !assets/textures/rubble/*.jpg.import
 !assets/textures/surfaces/*.webp.import
 !assets/textures/scenes/*.png.import
@@ -23,6 +24,7 @@ assets/music_ace/.gdignore
 !assets/models/camp/story/*.png.import
 !assets/models/park/props/crown/*.png.import
 !assets/models/camp/people/stove_things_*.jpg.import
+!assets/models/ambient/*_t_*.jpg.import
 !assets/models/rubble/*_albedo.jpg.import
 !assets/textures/rubble/*.jpg.import
 !assets/cosmetics/decals/*.png.import

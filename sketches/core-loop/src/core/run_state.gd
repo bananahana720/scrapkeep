@@ -70,7 +70,6 @@ var curses: Dictionary = {}
 var _parts_ref = null
 var companion_salvage: Dictionary = {}
 var consumable_state: Dictionary = {}
-var scrap_ingots: Dictionary = {}
 var loop_tally: Dictionary = {}
 var run_id := ""
 var parts: Array[String] = []
@@ -135,8 +134,6 @@ var run_tier := 0:
 		run_tier = value
 		ChallengeDials.set_rung(RunTier.run_dials(value))
 var event_core_grants := 0
-var brew := 0
-var brew_stage := 0
 var cleared := false
 var pick_opened := false
 var landed := false
@@ -222,8 +219,6 @@ func begin(chosen_class: Resource) -> void:
 	scrap = 0
 	mass = 0.0
 	bonus_cores = 0
-	brew = 0
-	brew_stage = 0
 	cleared = false
 	pick_opened = false
 	landed = false
@@ -268,7 +263,6 @@ func begin(chosen_class: Resource) -> void:
 	extra = {}
 	companion_salvage = {}
 	consumable_state = {}
-	scrap_ingots = {}
 	loop_tally = {}
 	if has_meta("w50_trade_contracts"):
 		remove_meta("w50_trade_contracts")
@@ -819,12 +813,13 @@ func claim_big_hit() -> bool:
 
 
 # A boss's or machine's marked blow. `harder` is for a harder run or a glancing
-# touch; armour, parts and pilots still apply. False when the blow was refused.
-func big_hit(source: String, harder := 1.0) -> bool:
+# touch; armour, parts and pilots still apply. `share` is what it costs of the blow those make, caps and all.
+# False when the blow was refused.
+func big_hit(source: String, harder := 1.0, share := 1.0) -> bool:
 	if harder <= 0.0 or not claim_big_hit():
 		return false
 	var by = fight_body_hook.call() if fight_body_hook.is_valid() else null
-	damage(marked(harder), source, {"marked": true, "by": by, "from": by.global_position if by != null else Vector3.INF})
+	damage(marked(harder), source, {"marked": true, "share": share, "by": by, "from": by.global_position if by != null else Vector3.INF})
 	return true
 
 
@@ -836,7 +831,7 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return
 	if amount < SCRIPTED_KILL:
-		amount = _sized(amount)
+		amount = _sized(amount) * float(blow.get("share", 1.0))
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:
@@ -1071,6 +1066,26 @@ func remove_curse(curse_id: String, stacks := 1) -> int:
 	return next_stacks
 
 
+# The youngest curse loses one stack. False when there is none.
+func lift_curse() -> bool:
+	sync_curses()
+	if curses.is_empty():
+		return false
+	var key: String = curses.keys()[-1]
+	if remove_curse(key) == 0:
+		# A counter's curse is also written in the trade's own book, which would count it again.
+		for offer: Dictionary in trade_memory.get("seen", []):
+			if key == "trade_stage_%d" % int(offer.get("stage", 0)):
+				offer["curse_lifted"] = true
+		curses_changed.emit(curse_stacks(), key)
+	return true
+
+
+func _trade_curse(offer: Dictionary) -> bool:
+	var took: Dictionary = trade_memory.get("decisions", {})
+	return bool(offer.get("curse", false)) and not bool(offer.get("curse_lifted", false)) and bool(took.get(str(offer.stage), false))
+
+
 func clear_curses() -> void:
 	if curses.is_empty():
 		return
@@ -1085,7 +1100,7 @@ func record_blood_shrine_curse(tier := 1) -> int:
 func _trade_memory_curse_stacks() -> int:
 	var total := 0
 	for offer in trade_memory.get("seen", []):
-		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+		if _trade_curse(offer):
 			var stage_key := "trade_stage_%d" % int(offer.stage)
 			if curses.has(stage_key):
 				continue
@@ -1130,7 +1145,7 @@ func curse_ids() -> Array[String]:
 func active_curses() -> Array[String]:
 	var ids := curse_ids()
 	for offer in trade_memory.get("seen", []):
-		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+		if _trade_curse(offer):
 			var stage_key := "trade_stage_%d" % int(offer.stage)
 			if not stage_key in ids:
 				ids.append(stage_key)
@@ -1141,7 +1156,7 @@ func active_curses() -> Array[String]:
 func sync_curses() -> void:
 	var dirty := false
 	for offer in trade_memory.get("seen", []):
-		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+		if _trade_curse(offer):
 			var stage_key := "trade_stage_%d" % int(offer.stage)
 			if not curses.has(stage_key):
 				curses[stage_key] = {
@@ -1283,13 +1298,10 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 		"heft_class": _heft_class,
 		"wear_accum": _wear_accum,
 		"bonus_cores": bonus_cores,
-		"brew": brew,
-		"brew_stage": brew_stage,
 		"parts": parts.duplicate(),
 		"panels": panels.duplicate(),
 		"consumables": consumables.duplicate(),
 		"consumable_slots": consumable_slots,
-		"scrap_ingots": Fabricators.ingots_to_doc(self),
 		"relics": relics.duplicate(),
 		"kills": kills,
 		"events_won": events_won.duplicate(),
@@ -1358,16 +1370,10 @@ func restore() -> void:
 	_restore_cogs(_snapshot)
 	mass = _snapshot["mass"]
 	bonus_cores = _snapshot["bonus_cores"]
-	brew = int(_snapshot.get("brew", 0))
-	brew_stage = int(_snapshot.get("brew_stage", 0))
 	parts.assign(_snapshot["parts"])
 	panels.assign(_snapshot.get("panels", []))
 	consumables.assign(_snapshot.get("consumables", []))
 	consumable_slots = clampi(int(_snapshot.get("consumable_slots", CONSUMABLE_SLOTS_DEFAULT)), CONSUMABLE_SLOTS_DEFAULT, CONSUMABLE_SLOTS_MAX)
-	if _snapshot.has("scrap_ingots"):
-		Fabricators.ingots_from_doc(self, _snapshot["scrap_ingots"])
-	else:
-		Fabricators.reset_ingots(self)
 	relics = (_snapshot.get("relics", {}) as Dictionary).duplicate()
 	kills = _snapshot["kills"]
 	sails_out = bool(_snapshot.get("sails_out", false))
@@ -1442,7 +1448,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "hunts_met": "strs", "hunts_hit": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool", "owed_picks": "dict", "ultimate_charge": "num"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "hunts_met": "strs", "hunts_hit": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool", "owed_picks": "dict", "ultimate_charge": "num"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
@@ -1525,9 +1531,6 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		doc["consumables"] = Array(consumables)
 	if consumable_slots > CONSUMABLE_SLOTS_DEFAULT:
 		doc["consumable_slots"] = consumable_slots
-	var ingot_doc: Dictionary = Fabricators.ingots_to_doc(self)
-	if int(ingot_doc.get("1", 0)) > 0 or int(ingot_doc.get("2", 0)) > 0 or int(ingot_doc.get("3", 0)) > 0:
-		doc["scrap_ingots"] = ingot_doc
 	if run_tier == 0:
 		doc.erase("run_tier")
 		doc.erase("event_core_grants")
@@ -1545,9 +1548,6 @@ func to_cleared_doc(tree, launch_velocity: Vector3) -> Dictionary:
 		doc["pick_opened"] = true
 	if landed:
 		doc["landed"] = true
-	if brew > 0:
-		doc["brew"] = brew
-		doc["brew_stage"] = brew_stage
 	return doc
 
 
@@ -1725,14 +1725,6 @@ static func validate_entrance_doc(doc) -> String:
 			return "unknown consumable: %s" % str(cons_id)
 	if doc.has("consumable_slots") and (int(doc["consumable_slots"]) < CONSUMABLE_SLOTS_DEFAULT or int(doc["consumable_slots"]) > CONSUMABLE_SLOTS_MAX):
 		return "consumable_slots %d is outside %d..%d" % [int(doc["consumable_slots"]), CONSUMABLE_SLOTS_DEFAULT, CONSUMABLE_SLOTS_MAX]
-	if doc.has("scrap_ingots"):
-		var ingots: Dictionary = doc["scrap_ingots"]
-		for k in ingots:
-			var ks := str(k)
-			if not ks in ["1", "2", "3"]:
-				return "invalid scrap_ingots tier: %s" % ks
-			if not _entrance_kind_ok(ingots[k], "int") or int(ingots[k]) < 0:
-				return "invalid scrap_ingots[%s]" % ks
 	for w in doc["retries_spent"]:
 		if not str(w).is_valid_int():
 			return "retries_spent key %s is not a world id" % str(w)
@@ -1772,9 +1764,7 @@ static func _entrance_range_error(doc: Dictionary) -> String:
 	for key in ["mass", "scrap", "kills", "retries", "bonus_cores", "class_rewarded", "tree_allowed", "run_time", "wear_accum"]:
 		if float(doc[key]) < 0.0:
 			return "%s %s is negative" % [key, doc[key]]
-	if doc.has("brew") and (int(doc["brew"]) < 0 or int(doc["brew"]) > 3):
-		return "brew %d is outside 0..3" % int(doc["brew"])
-	for key in ["pick_opened", "landed", "brew", "brew_stage"]:
+	for key in ["pick_opened", "landed"]:
 		if doc.has(key) and not bool(doc.get("cleared", false)):
 			return "%s belongs to a cleared stage" % key
 	if doc.has("cogs") and int(doc["cogs"]) < 0:
@@ -1809,10 +1799,6 @@ func from_entrance_doc(doc) -> bool:
 	panels.assign(doc.get("panels", []))
 	consumables.assign(doc.get("consumables", []))
 	consumable_slots = clampi(int(doc.get("consumable_slots", CONSUMABLE_SLOTS_DEFAULT)), CONSUMABLE_SLOTS_DEFAULT, CONSUMABLE_SLOTS_MAX)
-	if doc.has("scrap_ingots"):
-		Fabricators.ingots_from_doc(self, doc["scrap_ingots"])
-	else:
-		Fabricators.reset_ingots(self)
 	relics = (doc["relics"] as Dictionary).duplicate() if doc.has("relics") else {}
 	kills = int(doc["kills"])
 	events_won.assign(doc["events_won"])
@@ -1835,8 +1821,6 @@ func from_entrance_doc(doc) -> bool:
 		retries_spent[int(str(w))] = int(doc["retries_spent"][w])
 	_restore_cogs(doc)
 	companion = Companion.sanitize(doc["companion"])[0] if doc.has("companion") else {}
-	brew = int(doc.get("brew", 0))
-	brew_stage = int(doc.get("brew_stage", 0))
 	cleared = bool(doc.get("cleared", false))
 	pick_opened = bool(doc.get("pick_opened", false))
 	landed = bool(doc.get("landed", false))

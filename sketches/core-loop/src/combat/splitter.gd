@@ -4,7 +4,7 @@ const CUES := "res://src/combat/special_cues.gd"
 const POD := "splitter_pod"
 const SpecialRig := preload("res://src/presentation/special_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const Projectile := preload("res://src/combat/projectile.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BODY_GLB := "res://assets/models/world_one/enemy_splitter.glb"
 
 signal special_tell(moment: String)
@@ -253,18 +253,18 @@ class Pop extends Node3D:
 		var st_seam := SurfaceTool.new()
 		st_seam.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var r := BODY_RADIUS * 1.1
-		Projectile.add_bevel_cyl(st_hull, Vector3(0.0, r * 0.62, 0.0), r * 0.66, r * 0.42, r * 0.32, 9, 0.04)
-		Projectile.add_bevel_cyl(st_hull, Vector3(0.0, -r * 0.62, 0.0), r * 0.44, r * 0.66, r * 0.32, 9, 0.04)
-		Projectile.add_bolt_ring(st_hull, Vector3(0.0, r * 0.78, 0.0), r * 0.34, 6, 0.055, 0.05)
+		PropMeshes.bevel_cyl(st_hull, Vector3(0.0, r * 0.62, 0.0), r * 0.66, r * 0.42, r * 0.32, 9, 0.04)
+		PropMeshes.bevel_cyl(st_hull, Vector3(0.0, -r * 0.62, 0.0), r * 0.44, r * 0.66, r * 0.32, 9, 0.04)
+		PropMeshes.bolt_ring(st_hull, Vector3(0.0, r * 0.78, 0.0), r * 0.34, 6, 0.055, 0.05, Transform3D.IDENTITY, 0.86, 0.5)
 		for i in SPLIT_PODS:
 			var lobe_a := TAU * float(i) / float(SPLIT_PODS)
 			var lobe_xf := Transform3D(Basis(Vector3.UP, lobe_a), Vector3(cos(lobe_a) * r * 0.44, 0.0, sin(lobe_a) * r * 0.44))
-			Projectile.add_bevel_box(st_hull, Vector3.ZERO, Vector3(r * 0.56, r * 1.10, r * 0.68), 0.07, lobe_xf)
+			PropMeshes.bevel_box(st_hull, Vector3.ZERO, Vector3(r * 0.56, r * 1.10, r * 0.68), 0.07, 0.5, lobe_xf)
 			var seam_a := lobe_a + PI / float(SPLIT_PODS)
 			var seam_xf := Transform3D(Basis(Vector3.UP, seam_a), Vector3(cos(seam_a) * r * 0.56, 0.0, sin(seam_a) * r * 0.56))
-			Projectile.add_bevel_box(st_seam, Vector3.ZERO, Vector3(r * 0.42, r * 0.96, 0.14), 0.03, seam_xf)
-		Projectile.add_bevel_cyl(st_seam, Vector3.ZERO, r * 0.54, r * 0.54, r * 1.02, 9, 0.04)
-		Projectile.add_bevel_ring(st_seam, Vector3.ZERO, r * 0.62, r * 0.92, r * 0.22, 9, 0.03)
+			PropMeshes.bevel_box(st_seam, Vector3.ZERO, Vector3(r * 0.42, r * 0.96, 0.14), 0.03, 0.5, seam_xf)
+		PropMeshes.bevel_cyl(st_seam, Vector3.ZERO, r * 0.54, r * 0.54, r * 1.02, 9, 0.04)
+		PropMeshes.bevel_ring(st_seam, Vector3.ZERO, r * 0.62, r * 0.92, r * 0.22, 9, 0.03)
 		st_hull.generate_tangents()
 		st_hull.commit(mesh)
 		mesh.surface_set_name(0, "spore_hull")

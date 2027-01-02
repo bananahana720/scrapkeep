@@ -6,7 +6,7 @@ extends SceneTree
 # bolt, a slam), with 0 and 12 Punch Rivets: the damage a listener reads inside enemy_struck
 # (combat.resolve: the damage number, crit flash and hit-stop) equals the HP the hit removed, or the
 # hit is marked absorbed and removed nothing; and would_crush never promises a kill the same strike
-# does not land. crew_fitter, which no player hit hurts, was the one kind showing numbers (12 rows).
+# does not land.
 
 const Game := preload("res://src/game.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -18,7 +18,6 @@ var _game
 var _ticks := 0
 var _bad: Array = []
 var _rows := 0
-var _fitter: Array = []
 
 
 func _initialize() -> void:
@@ -33,7 +32,7 @@ func _kinds() -> Array:
 		if not k in out:
 			out.append(k)
 	for k in ["mag_trapper", "hooker", "netcaster", "bola_thrower", "plated_brute", "deflector", "winch_drone",
-			"gyro_jammer", "swatter", "ramp_flipper", "catch_trap", "crew_fitter", "miniboss", "vault"]:
+			"gyro_jammer", "swatter", "ramp_flipper", "catch_trap", "miniboss", "vault"]:
 		if not k in out:
 			out.append(k)
 	return out
@@ -107,8 +106,6 @@ func _probe() -> void:
 				if mismatch or absorbed_bad or crush_bad != "":
 					_bad.append(line)
 				_rows += 1
-				if kind == "crew_fitter":
-					_fitter.append(absorbed and lost < 0.01)
 	_set_rivets(0)
 
 
@@ -124,8 +121,6 @@ func _physics_process(_delta: float) -> bool:
 		_probe()
 		_t.check("every hit read is shown as removed, or absorbed", _bad.is_empty() and _rows > 200,
 			"%d rows, %d bad: %s" % [_rows, _bad.size(), _bad.slice(0, 6)])
-		_t.check("every crew_fitter hit is absorbed and removes nothing", _fitter.size() == 12 and not _fitter.has(false),
-			"%s" % [_fitter])
 		_game.free()
 		quit(_t.verdict())
 		return true

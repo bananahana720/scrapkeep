@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Forge := preload("res://src/combat/creature_forge.gd")
-const Geo := preload("res://src/combat/projectile.gd")
+const Geo := preload("res://src/core/craft_prop_meshes.gd")
 const Kit := preload("res://src/combat/enemy_model_kit.gd")
 const Paint := preload("res://src/core/palette.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
@@ -56,24 +56,22 @@ static func _armor() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_color(Color(Color("1e232a").srgb_to_linear(), 0.0))
-	Geo.add_bevel_box(surface, Vector3(0, -0.12, 0), Vector3(0.51, 0.55, 1.32), 0.09)
+	Geo.bevel_box(surface, Vector3(0, -0.12, 0), Vector3(0.51, 0.55, 1.32), 0.09)
 	var axle := Basis(Vector3.BACK, PI * 0.5)
 	surface.set_color(Color(Color("7b8fa3").srgb_to_linear(), 0.0))
-	Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.37, 0.37, 0.8, 10, 0.045, Transform3D(axle, Vector3.ZERO))
+	Geo.bevel_cyl(surface, Vector3.ZERO, 0.37, 0.37, 0.8, 10, 0.045, 0.5, Transform3D(axle, Vector3.ZERO))
 	surface.set_color(Color(Color("8ea0b2").srgb_to_linear(), 0.05))
-	Geo.add_bevel_box(surface, Vector3.ZERO, Vector3(0.7, 0.45, 1.54), 0.12,
-		Transform3D(Basis(Vector3.BACK, -0.22), Vector3(0.02, 0.3, 0)))
+	Geo.bevel_box(surface, Vector3.ZERO, Vector3(0.7, 0.45, 1.54), 0.12, 0.5, Transform3D(Basis(Vector3.BACK, -0.22), Vector3(0.02, 0.3, 0)))
 	surface.set_color(Color(Color("e89b32").srgb_to_linear(), 0.08))
-	Geo.add_bevel_box(surface, Vector3.ZERO, Vector3(0.72, 0.14, 1.56), 0.03,
-		Transform3D(Basis(Vector3.BACK, -0.22), Vector3(0.04, 0.48, 0)))
+	Geo.bevel_box(surface, Vector3.ZERO, Vector3(0.72, 0.14, 1.56), 0.03, 0.5, Transform3D(Basis(Vector3.BACK, -0.22), Vector3(0.04, 0.48, 0)))
 	surface.set_color(Color(Color("262d36").srgb_to_linear(), 0.0))
-	Geo.add_bevel_box(surface, Vector3(0, -0.31, 0), Vector3(0.59, 0.2, 1.05), 0.06)
+	Geo.bevel_box(surface, Vector3(0, -0.31, 0), Vector3(0.59, 0.2, 1.05), 0.06)
 	surface.set_color(Color(Color("5d6f80").srgb_to_linear(), 0.08))
-	Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.24, 0.24, 0.09, 8, 0.025, Transform3D(axle, Vector3(0.4, 0, 0)))
+	Geo.bevel_cyl(surface, Vector3.ZERO, 0.24, 0.24, 0.09, 8, 0.025, 0.5, Transform3D(axle, Vector3(0.4, 0, 0)))
 	surface.set_color(Color(Color("ff881a").srgb_to_linear(), 1.0))
-	Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.14, 0.14, 0.075, 6, 0.015, Transform3D(axle, Vector3(0.46, 0, 0)))
+	Geo.bevel_cyl(surface, Vector3.ZERO, 0.14, 0.14, 0.075, 6, 0.015, 0.5, Transform3D(axle, Vector3(0.46, 0, 0)))
 	for side in [-1.0, 1.0]:
-		Geo.add_bevel_box(surface, Vector3(0, 0.28, side * 0.77), Vector3(0.44, 0.11, 0.05), 0.014)
+		Geo.bevel_box(surface, Vector3(0, 0.28, side * 0.77), Vector3(0.44, 0.11, 0.05), 0.014)
 	surface.index()
 	return surface.commit()
 

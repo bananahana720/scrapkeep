@@ -14,6 +14,7 @@ extends "res://tools/look_walk.gd"
 # The park is built without drawing, and only the counted pictures are drawn. That is what makes it bearable without a
 # graphics card.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const STEP := 4
 const SIDE := 64
 const STILL := 12
@@ -275,7 +276,7 @@ static func _pixels(tree: SceneTree, shown: Array[GeometryInstance3D], solid: Di
 	for view in shown:
 		if not solid[view]:
 			layers[view] = view.layers
-			view.layers = 1 << 19
+			PictureLayers.put(view, 1 << 19)
 	lens.cull_mask &= ~(1 << 19)
 	await _read(tree, at, found)
 	for view: GeometryInstance3D in solid:
@@ -283,7 +284,7 @@ static func _pixels(tree: SceneTree, shown: Array[GeometryInstance3D], solid: Di
 			view.material_override = black
 	for view: GeometryInstance3D in layers:
 		if is_instance_valid(view):
-			view.layers = layers[view]
+			PictureLayers.put(view, layers[view])
 	await _read(tree, at, found)
 	for view: GeometryInstance3D in dressed:
 		if not is_instance_valid(view):

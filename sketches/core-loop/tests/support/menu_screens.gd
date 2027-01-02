@@ -10,10 +10,6 @@ const Game := preload("res://src/game.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
 const Radio := preload("res://src/core/radio.gd")
-const T := preload("res://tests/support/t.gd")
-const Practice := preload("res://tools/support/camp_practice.gd")
-
-const CAMP_FRAMES := 3000
 
 # A fixture with a marked pack (music_credit_test's), and a record from it.
 const CREDIT_PACKS := "res://tests/fixtures/music_credit/marked"
@@ -211,40 +207,6 @@ static func credit_link(scope: Node) -> Control:
 		if (link as Control).is_visible_in_tree():
 			return link
 	return null
-
-
-func open_enemy_picker() -> Control:
-	game.flow.show_title()
-	await _frames(2)
-	if not screens.walking():
-		screens.toggle_camp()
-	# Camp goes up in pieces on the title, and the walk starts once it stands.
-	for i in CAMP_FRAMES:
-		if screens.walking():
-			break
-		await _frames(1)
-	if not screens.walking():
-		push_error("menu_screens: Camp was not entered within %d frames" % CAMP_FRAMES)
-		return null
-	await _frames(3)
-	# The practice yard is off Camp's map and its code is kept, so its page is held to the same rules.
-	var sandbox = game.camp_hub.root.get_node_or_null("CampSandbox")
-	if sandbox == null:
-		sandbox = Practice.stand(game.camp_hub)
-	if T.plant_active("--plant-shut-picker"):
-		sandbox.page_open = true
-	sandbox.open_picker()
-	await _frames(3)
-	return sandbox.get("_page")
-
-
-func close_enemy_picker(page: Control) -> void:
-	if is_instance_valid(page):
-		page.closed.emit()
-	await _frames(2)
-	if screens.walking():
-		screens.toggle_camp()
-	await _frames(2)
 
 
 func _emit(check: Callable, name: String, scope: Node, showing: bool) -> int:

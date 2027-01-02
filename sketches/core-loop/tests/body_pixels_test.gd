@@ -19,10 +19,13 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const CharacterSurface := preload("res://src/presentation/character_surface.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PICKUP := preload("res://assets/shaders/pickup.gdshader")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const SlagTongue := preload("res://src/combat/slag_tongue.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
+const Rogue := preload("res://src/combat/rogue.gd")
+const Miniboss := preload("res://src/combat/miniboss.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const CodeMaterials := preload("res://tools/code_materials.gd")
@@ -105,9 +108,14 @@ func _run() -> void:
 			await _machine(kind, kit, {"kind": kind})
 	for warden: Dictionary in WARDENS:
 		await _machine("warden " + String(warden.family), BakeWarm.kit_of("warden"), warden.merged({"kind": "warden", "harpoon_anchor": true}))
+	for kind: String in Rogue.ROWS:
+		var row: Dictionary = Rogue.ROWS[kind]
+		await _states(kind, load(String(row.get("script", "res://src/combat/rogue.gd"))) as Script, [Rogue.State.WEAK, Rogue.State.CUE], 2)
+	await _states("miniboss", Miniboss, [Miniboss.State.CHARGE_BRACE, Miniboss.State.WEAK], 1)
 	await _bosses()
 	_pilot()
 	_worn_parts()
+	_pickups()
 	_shipped()
 	_ground()
 	_world.queue_free()
@@ -140,6 +148,43 @@ func _machine(kind: String, kit: Script, spec: Dictionary) -> void:
 	_check(kind + ", struck: no paint of it takes the light", bare.is_empty() or T.plant_active("--plant-bare-machine"), ", ".join(bare))
 	body.queue_free()
 	await process_frame
+
+
+# Some put on a paint for one state only. `new_paints` is how many at least, so that a state nobody reaches cannot pass.
+func _states(kind: String, kit: Script, states: Array, new_paints: int) -> void:
+	@warning_ignore("unsafe_method_access")
+	var body: Enemy = kit.new()
+	_world.add_child(body)
+	@warning_ignore("unsafe_method_access")
+	body.setup(_ball, Ground.new(), _world, func() -> bool: return false, 1.0, {"kind": kind})
+	await process_frame
+	var rest := _paints_of(body)
+	var fresh := {}
+	var bare := _bare(body.drawn_parts())
+	for state: int in states:
+		body.set("state", state)
+		await physics_frame
+		await physics_frame
+		bare += _bare(body.drawn_parts())
+		for paint: Material in _paints_of(body):
+			if not rest.has(paint):
+				fresh[paint] = true
+	body.call("begin_attack_seq", Vector3.FORWARD * 6.0, 0)
+	await physics_frame
+	await physics_frame
+	bare += _bare(body.drawn_parts())
+	_check(kind + ", open and about to strike: no paint of it takes the light", fresh.size() >= new_paints and bare.is_empty(),
+		"%d new paints, %s" % [fresh.size(), ", ".join(bare)])
+	body.queue_free()
+	await process_frame
+
+
+func _paints_of(body: Enemy) -> Dictionary:
+	var out := {}
+	for part: GeometryInstance3D in body.drawn_parts():
+		for paint in BodyPixels.paints(part):
+			out[paint] = true
+	return out
 
 
 func _bosses() -> void:
@@ -203,6 +248,13 @@ func _worn_parts() -> void:
 		if not _bare(piece.find_children("*", "GeometryInstance3D", true, false)).is_empty():
 			bare += PackedStringArray([id])
 	_check("no part that the ball wears takes the light", Parts.ids().size() > 20 and bare.is_empty(), ", ".join(bare))
+
+
+# A pick-up is read in a fight, so it keeps its colour in a mark: loose scrap, cogs and a boss's pay all wear this one.
+func _pickups() -> void:
+	var loose := ShaderMaterial.new()
+	loose.shader = PICKUP
+	_check("loose scrap, cogs and a boss's pay take no light", _leaves_out(loose), "")
 
 
 # An export translates a shader that is not in this list on the player's machine, and the picture stands still for it.

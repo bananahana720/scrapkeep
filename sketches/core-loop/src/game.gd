@@ -175,11 +175,10 @@ const MENU_PATHS := [
 	"res://src/ui/workshop.gd",
 	"res://src/ui/pause_menu.gd",
 	"res://src/world/camp_hub.gd",
-	"res://src/ui/camp_enemy_picker.gd",
 ]
 const CAMP_ANSWERS := "res://src/presentation/camp_answers.gd"
 const RUN_MENU_STEPS := 2
-const MENU_STEPS := 4
+const MENU_STEPS := 3
 const MENU_MODULES_FRAMES_APART := 2
 
 
@@ -198,8 +197,8 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const TABLES := {"default": StageDefs, "slice": SliceDefs, "alpha": AlphaDefs, "park": ParkDefs}
 const LAUNCH_TABLE := "park"
-# Whether a run goes on into the stages behind the first six.
-const LAUNCH_BEYOND := false
+# Whether a launch goes on into the stages behind the first six, which park_defs.gd calls BEYOND and marks `in_run` false.
+const LAUNCH_BEYOND := true
 # The boss of the stages behind the first six.
 const GREAT_BOSS_PATH := "res://src/presentation/great_boss.gd"
 const YARD_PATH := "res://src/dev/yard.gd"
@@ -1236,8 +1235,6 @@ func _menu_step_once() -> void:
 			camp_morning.setup(hub, self)
 			camp_morning.darkened.connect(_raise_first_park)
 			hub.guests.append(CAMP_ANSWERS)
-		3:
-			script.watch(self)
 	_boot("menu_modules step %d: script %d ms, main-thread build %d ms" % [step, loaded - started, Time.get_ticks_msec() - loaded])
 
 
@@ -1642,19 +1639,6 @@ func overtime_active() -> bool:
 	return bool(ot.is_active())
 
 
-func camp_sandbox() -> Node:
-	var hub = camp_hub
-	if hub == null:
-		return null
-	var camp: Object = hub
-	var root_node: Node = camp.get("root")
-	if root_node != null:
-		var node := root_node.get_node_or_null("CampSandbox")
-		if node != null:
-			return node
-	return hub.get("sandbox") as Node
-
-
 func sync_wave3_hooks() -> void:
 	if run != null and run.has_method("sync_curses"):
 		run.sync_curses()
@@ -1747,18 +1731,9 @@ func _physics_process(delta: float) -> void:
 	if _hands_on != flow.hands_on():
 		_on_flow_changed(flow.state_name())
 	if flow.hands_on():
-		if keyboard != null:
-			keyboard.sandbox_firing = false
 		if not _first_control_said and keyboard != null and not bot_driven:
 			_say_first_control()
 		_aim_old = true
-	else:
-		var sb: Node = camp_sandbox()
-		var sb_live: bool = sb != null and sb.has_method("fighting") and bool(sb.call("fighting"))
-		if keyboard != null:
-			keyboard.sandbox_firing = sb_live
-		if sb_live:
-			_aim_old = true
 
 
 # The frame the held keys are read in: the camera's, unless a Warden's fight has turned it, which can
@@ -2065,7 +2040,6 @@ func _on_flow_changed(_state: String) -> void:
 	_hands_on = playing
 	if keyboard != null:
 		keyboard.walk = false
-		keyboard.sandbox_firing = false
 	sync_holds()
 	capture_mouse(playing and not menu_held() and not pause_wanted())
 	if playing:
@@ -2080,8 +2054,6 @@ func walk_input(live: bool) -> void:
 	if keyboard != null:
 		keyboard.enabled = live
 		keyboard.walk = live
-		if not live:
-			keyboard.sandbox_firing = false
 	capture_mouse(live)
 
 
@@ -2301,7 +2273,8 @@ func _step_going_on(frame_usec: int, quick_ms := 0) -> bool:
 	if first_draws != null and not _first_start:
 		if _looks == null:
 			_looks = ParkLooks.new()
-			_looks.quick_ms = quick_ms
+			if quick_ms > 0:
+				_looks.at_known_park(quick_ms)
 		var enough := _looks.enough(first_draws)
 		cover_park(false)
 		sync_holds()
@@ -2441,6 +2414,11 @@ func first_start() -> bool:
 func _dam_drawn() -> bool:
 	if not flow.in_play():
 		return true
+	var save: Profile = ctx.profile
+	if not save.has_pilot("line_splicer"):
+		# By name: this script does not load the figures' file before the game needs it.
+		var figures: Node = presentation.hero_assets
+		figures.call("ready_figure", "line_splicer")
 	if launch_take.settling:
 		# The ground can be ready well before the scenery. Run the normal
 		# build slices without animating machinery or ticking physics.
