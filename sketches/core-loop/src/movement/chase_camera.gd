@@ -234,7 +234,10 @@ var aim_assist := 0.5
 var shoulder_target := 0.0
 var shoulder_blend := 0.0
 var motion_scale := 1.0
-var reduced_motion := false
+## The one switch, MotionPrefs', under the name the picture's helpers ask the lens for.
+var reduced_motion: bool:
+	get: return MotionPrefs.reduced_motion
+	set(on): MotionPrefs.reduced_motion = on
 var feel_mode := "snap"
 
 var arm: ChaseArm
@@ -759,7 +762,7 @@ func aim_forward() -> Vector3:
 
 
 func _comfort_scale() -> float:
-	return 0.0 if (reduced_motion or MotionPrefs.reduced_motion) else motion_scale
+	return 0.0 if reduced_motion else motion_scale
 
 
 func look_ahead_offset() -> Vector3:
@@ -884,7 +887,7 @@ func shake(amount: float, time := 0.4) -> void:
 
 
 func _roll_framing(speed: float) -> float:
-	if _locked or _boss_reach or reduced_motion or MotionPrefs.reduced_motion:
+	if _locked or _boss_reach or reduced_motion:
 		return 0.0
 	var level := 1.0 - smoothstep(0.4, 0.9, absf(pitch))
 	return smoothstep(3.0, 12.0, speed) * level * (1.0 - shoulder_blend)
@@ -896,8 +899,7 @@ func follow_fight(shooting: bool, fighting: bool) -> void:
 
 
 func _framed(share: float) -> float:
-	var still := reduced_motion or MotionPrefs.reduced_motion
-	return 0.0 if still else share * values.fight_view * smoothstep(0.0, 1.0, _outside) * (1.0 - shoulder_blend)
+	return 0.0 if reduced_motion else share * values.fight_view * smoothstep(0.0, 1.0, _outside) * (1.0 - shoulder_blend)
 
 
 # While the player shoots the lens stands beside the ball and not behind it, so the ball does not cover what they shoot at.
@@ -1003,7 +1005,7 @@ func _process(delta: float) -> void:
 	var follow_rate := lerpf(values.follow_slow, values.follow_fast, fraction) + values.roll_follow * rolling
 	var follow := 1.0 - exp(-follow_rate * delta)
 	var lead_target := Vector3.ZERO
-	if not reduced_motion and not MotionPrefs.reduced_motion:
+	if not reduced_motion:
 		var lead := values.look_ahead_m * smoothstep(values.look_ahead_from, values.look_ahead_full, flat_speed)
 		lead_target = flat_vel.normalized() * lerpf(lead, values.roll_lead_m, leading) * (1.0 - shoulder_blend)
 	var lead_rate := lerpf(values.look_ahead_rate, values.roll_lead_rate, leading)

@@ -28,6 +28,8 @@ const LandingBook := preload("res://src/combat/landing_book.gd")
 const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
 const Thunder := preload("res://src/core/thunder.gd")
 const RamReady := preload("res://src/presentation/ram_ready.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const ContactHold := preload("res://src/core/contact_hold.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -162,7 +164,8 @@ var rumble_log: Array = []
 const RUMBLE_LOG_CAP := 512
 const LOG_CAP := 2048
 
-var _reduced_motion := false
+var _reduced_motion: bool:
+	get: return MotionPrefs.reduced_motion
 var _last_shot_feel_ms := -10000
 var _last_coil_ms := -10000
 var _squash := 0.0
@@ -427,6 +430,7 @@ func set_comfort(id: String, level: float) -> void:
 			rumble_scale = level
 		"hitstop":
 			stop_scale = level
+			ContactHold.comfort = level
 		SettingsStore.PUNCH:
 			punch_scale = level
 			if camera != null and camera.has_method("set_feel_mode"):
@@ -434,9 +438,7 @@ func set_comfort(id: String, level: float) -> void:
 
 
 func set_reduced_motion(on: bool) -> void:
-	_reduced_motion = on
-	if camera != null:
-		camera.reduced_motion = on
+	MotionPrefs.reduced_motion = on
 
 
 func comfort(id: String) -> float:
@@ -672,7 +674,6 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if look.is_empty():
 		var plating := float(plating_of.call(enemy)) if plating_of.is_valid() else -INF
 		look = ImpactLook.strike(enemy, {"kind": kind, "impact": _impact_key(enemy, kind), "result": result, "force": force}, player, plating, false)
-	var body_plating := float(look.plating)
 	var crit := bool(look.crit)
 	var impact: Dictionary = look.impact
 	var contact: Vector3 = look.at
@@ -680,7 +681,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var iron := WardenIron.worn_by(enemy)
 	_hits.append({"contact": contact, "damage": dealt, "crit": crit, "look": look, "kind": kind,
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
-		"enemy": enemy, "iron": iron, "skin": Color.BLACK if iron else MachinePaint.of(enemy), "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
+		"enemy": enemy, "iron": iron, "skin": Color.BLACK if iron else MachinePaint.of(enemy), "dir": direction})
 	_queue_flush()
 
 
@@ -840,7 +841,6 @@ func _flush_hits() -> Dictionary:
 	var by_ball := false
 	var accent := {}
 	var crit := false
-	var shear := false
 	var contact := Vector3.ZERO
 	var impact_dir := Vector3.ZERO
 	var targets: Array = []
@@ -861,7 +861,6 @@ func _flush_hits() -> Dictionary:
 			# A bomb or a special's blast is no gunfire: it shakes a little, without a kick or a zoom.
 			shake = maxf(shake, base_shake * float(Thunder.BLAST_SHAKE))
 		crit = crit or hit["crit"]
-		shear = shear or bool(hit.get("shear", false))
 		var enemy_ref = hit.get("enemy")
 		if is_instance_valid(enemy_ref) and enemy_ref is Node and not targets.has(enemy_ref):
 			targets.append(enemy_ref)
@@ -900,7 +899,7 @@ func _flush_hits() -> Dictionary:
 		stop += EventKinds.STOP_PER_EXTRA_HIT_MS * mini(_hits.size() - 1, 5)
 		if heavy:
 			stop = _escalate_heavy_stop(stop) if stop >= 32.0 else minf(stop * float(punch_preset()["heavy_stop_mult"]), HEAVY_STOP_CAP_MS)
-		_pending_localized = {"targets": targets, "dir": impact_dir if by_ball else Vector3.ZERO, "at": contact, "shear": shear}
+		_pending_localized = {"targets": targets}
 	if not accent.is_empty() and audio != null:
 		audio.play("enemy_struck", -8.0 if accent.look.weight.is_empty() else -4.0, 1.0, "SFX", accent.look.finish.sound)
 	if crit and audio != null:
@@ -1230,9 +1229,9 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 			_last_shot_feel_ms = now
 			var couple := _speed_boost_mult()
 			var pmult := float(profile.cam_power_shot_mult) if is_power else 1.0
-			var k_scale := float(preset["shot_kick"]) * couple * pmult * shake_scale
+			var k_scale := float(preset["shot_kick"]) * couple * pmult
 			var eye: Object = camera
-			if eye != null and eye.has_method("recoil_kick_curve") and k_scale > 0.0:
+			if eye != null and eye.has_method("recoil_kick_curve"):
 				eye.call("recoil_kick_curve",
 					float(profile.cam_back_m) * k_scale,
 					float(profile.cam_up_m) * k_scale,
@@ -1247,8 +1246,7 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 			var recoil_amt := float(profile.ball_squash_recoil) * float(preset["shot_recoil"]) * (1.25 if is_power else 1.0)
 			if not _reduced_motion and recoil_amt > absf(_squash):
 				squash(recoil_amt, aim)
-			var r_share := float(preset["shot_rumble"]) * clampf((float(profile.rumble_weak) + float(profile.rumble_strong)) / 0.28, 0.5, 1.8)
-			rumble("shot_fired", clampf(r_share, 0.0, 1.0))
+			_gun_rumble(float(preset["shot_rumble"]), Vector2(profile.rumble_weak, profile.rumble_strong))
 		if weapon_eject != null:
 			weapon_eject.spawn_for_shot(profile, from, aim, is_power)
 		return
@@ -1261,10 +1259,7 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 			_camera("kick", "shot_fired", -aim, kick_amt)
 		if not _reduced_motion and recoil_amt > absf(_squash):
 			squash(recoil_amt, aim)
-		if not Thunder.on:
-			rumble("shot_fired", float(preset["shot_rumble"]))
-		elif SimClock.display_msec() >= _rumble_until:
-			rumble("shot_fired", Thunder.GUN_TICK)
+		_gun_rumble(float(preset["shot_rumble"]) if not Thunder.on else 1.0)
 	if weapon_id == "sticky_charge" and audio != null:
 		var throw: Dictionary = row["throw"]
 		audio.play("shot_fired", float(throw["db"]), float(throw["pitch"]), "SFX", String(throw["sound"]))
@@ -1350,13 +1345,22 @@ func _camera(hook: String, fact: String, direction: Vector3, amount: float, time
 			camera.kick(direction, amount)
 
 
-func rumble(fact: String, share := 1.0) -> void:
+# A gun only ticks, and only while nothing else is felt. `motors` is the gun's own weight on the light and the heavy motor.
+func _gun_rumble(share: float, motors := Vector2(-1.0, -1.0)) -> void:
+	if not Thunder.on:
+		rumble("shot_fired", share, motors)
+	elif SimClock.display_msec() >= _rumble_until:
+		rumble("shot_fired", share * Thunder.GUN_TICK, motors)
+
+
+# `motors` (light, heavy) stands in for the strengths of the fact's own row.
+func rumble(fact: String, share := 1.0, motors := Vector2(-1.0, -1.0)) -> void:
 	var row: Dictionary = RUMBLE.get(fact, {})
 	if row.is_empty():
 		return
 	var scale := clampf(share, 0.0, 1.0) * rumble_scale
-	var weak := float(row["weak"]) * scale
-	var strong := float(row["strong"]) * scale
+	var weak := (float(row["weak"]) if motors.x < 0.0 else motors.x) * scale
+	var strong := (float(row["strong"]) if motors.y < 0.0 else motors.y) * scale
 	var seconds := float(row["ms"]) / 1000.0
 	var now := SimClock.display_msec()
 	var running := now < _rumble_until
@@ -1484,13 +1488,7 @@ func request_hit_stop(seconds: float, fact: String) -> void:
 	if hit_stop_sink.is_valid():
 		hit_stop_sink.call(sent / 1000.0)
 	if localized_stop_sink.is_valid() and not _pending_localized.is_empty():
-		localized_stop_sink.call(
-			sent / 1000.0,
-			_pending_localized.get("targets", []),
-			_pending_localized.get("dir", Vector3.ZERO),
-			_pending_localized.get("at", Vector3.ZERO),
-			bool(_pending_localized.get("shear", false))
-		)
+		localized_stop_sink.call(ContactHold.seconds(seconds, sent / 1000.0), _pending_localized.get("targets", []))
 
 
 # A wreck is not held, so a blow that only left wrecks leaves the next machine its hold.

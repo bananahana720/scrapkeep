@@ -4,6 +4,7 @@ const Thunder := preload("res://src/core/thunder.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
+const ContactHold := preload("res://src/core/contact_hold.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -506,6 +507,7 @@ func hit() -> void:
 
 
 func hold_contact(seconds: float) -> void:
+	seconds = ContactHold.picture(seconds)
 	if _dying or seconds <= 0.0 or clip in ["windup", "attack"] or EnemyMotion.motion_scale <= 0.0:
 		return
 	_contact_hold = seconds
@@ -558,7 +560,7 @@ func die(direction: Vector3, land := Callable(), wreck := {}) -> bool:
 	_death_direction = direction
 	_death_age = 0.0
 	_split_at = EnemyMotion.split_time(kind)
-	_contact_hold = minf(ImpactLook.CONTACT.heavy.hold, _split_at * 0.68) if EnemyMotion.motion_scale > 0.0 else 0.0
+	_contact_hold = ContactHold.picture(minf(ImpactLook.CONTACT.heavy.hold, _split_at * 0.68)) if EnemyMotion.motion_scale > 0.0 else 0.0
 	_set_clip("death")
 	return true
 
@@ -700,9 +702,9 @@ func _roll_hulk(progress: float) -> void:
 	var at: Vector3 = _hulk["at"]
 	var release := minf(_split_at, 0.135)
 	var gone := (at - _launch_from).dot(_death_direction)
-	var share := smoothstep(_contact_hold, release, _death_age) if _contact_hold > 0.0 and _death_age < release else 1.0
+	var share := smoothstep(_contact_hold, release, _death_age) if EnemyMotion.motion_scale > 0.0 and _death_age < release else 1.0
 	var length := 2.0 * float(_hulk["radius"])
-	var fold := Thunder.fold(gone, gone * share, length, _folded) if _contact_hold > 0.0 else 0.0
+	var fold := Thunder.fold(gone, gone * share, length, _folded) if EnemyMotion.motion_scale > 0.0 else 0.0
 	_folded = maxf(_folded, fold)
 	if fold > 0.0:
 		# The ball stays outside: the near side is where the blow has got to, the rest is squeezed up behind it.

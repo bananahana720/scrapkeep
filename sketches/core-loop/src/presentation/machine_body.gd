@@ -6,6 +6,7 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const ContactHold := preload("res://src/core/contact_hold.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -1673,6 +1674,7 @@ func _show_dent(on: MeshInstance3D, into: Transform3D) -> void:
 
 # Only what is drawn waits where it was struck. The body is already on its way, and a wind-up is never held.
 func hold_contact(seconds: float) -> void:
+	seconds = ContactHold.picture(seconds)
 	if seconds <= 0.0 or _pose in ["windup", "strike"] or EnemyMotion.motion_scale <= 0.0:
 		return
 	_hold = seconds
