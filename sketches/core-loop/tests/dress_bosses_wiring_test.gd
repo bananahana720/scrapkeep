@@ -206,10 +206,11 @@ func _mind() -> void:
 
 # One more tick of the fight. The ball stands still and takes every blow, so its hull is filled up: a lost
 # run ends the fight and takes the dress down.
-func _mind_goes_on(mod) -> bool:
+func _mind_goes_on(mod: Node) -> bool:
 	_game.run.hp = _game.run.max_hp
 	await physics_frame
-	return is_instance_valid(mod._dress)
+	var body: Node = mod.get("warden")
+	return body != null and body.has_node("MindKit")
 
 
 # --- A Mind hand -------------------------------------------------------------------------
