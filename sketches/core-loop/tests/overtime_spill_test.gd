@@ -158,7 +158,7 @@ class Shaped:
 
 	func overtime_shapes() -> Array[Array]:
 		var actives := ActiveOffers.SHAPES.keys()
-		var active := ActiveOffers.shape_of(actives[nth / 2 % actives.size()]) if nth % 2 == 0 else _sized(4)
+		var active := ActiveOffers.shape_of(actives[roundi(nth * 0.5) % actives.size()]) if nth % 2 == 0 else _sized(4)
 		return [[_sized(0)], [_sized(1)], [_sized(2), _sized(3), active]]
 
 	func _sized(more: int) -> Mesh:
@@ -774,7 +774,7 @@ func _seen_from_all_sides(eye: Camera3D, thing: String, prizes: int) -> void:
 		for moment in 4:
 			await _ticks(roundi(TAU / Overtime.HOOP_SWAYS * Engine.physics_ticks_per_second / 4.0))
 			wrong.append_array(_badly_seen(eye, thing, prizes))
-		_t.check("(m) shapes %d, %d over the %s, from %.0f m at %.1f: all broad side on, none covers another" % [_ctx.build.nth, prizes, thing, view.y, view.x],
+		_t.check("(m) shapes %d, %d over the %s, from %.0f m at %.1f: all broad side on, none covers another" % [(_ctx.build as Shaped).nth, prizes, thing, view.y, view.x],
 			wrong.is_empty(), str(wrong))
 
 
