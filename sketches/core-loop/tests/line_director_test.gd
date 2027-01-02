@@ -1222,6 +1222,11 @@ func _facts() -> void:
 		_t.check("fact does not hold: %s" % need, not RunFacts.holds(facts, need))
 
 
+# Where each crew works: its park and the act.
+const HOMES := {"pump_crew": ["park_dam", 1], "flume_crew": ["park_flume", 1], "dig_crew": ["park_pit", 2],
+	"caisson_crew": ["park_sinkhole", 2], "roost_crew": ["park_islands", 3], "crown_watch": ["park_crown", 3]}
+
+
 # Play almost never gives 40 quiet seconds: a crew's own rows must get said about what the ball does.
 func _crews_answer() -> void:
 	var cases: Array = [["near_miss", {}], ["flight_long", {}], ["flight_stupid", {"into": "wall"}],
@@ -1241,23 +1246,48 @@ func _crews_answer() -> void:
 				@warning_ignore("return_value_discarded")
 				_t.eq("%s lines for %s %s, boss '%s'" % [crew, case[0], case[1], boss],
 					_play(director, 0.1, scene.merged({"boss": boss}, true)).size(), 1 if boss == "" else 0)
-		var both: Array = mine.filter(func(row: Dictionary) -> bool: return row.moment == "same_hole" and row.has("needs"))
-		both.append(_row("pilot.line", "same_hole", "sable"))
-		var said := {}
-		for seed_of_run in 20:
-			var director := _director(both, seed_of_run)
-			director.notice("same_hole", {"count": 3})
-			for id: String in _play(director, 0.1, scene):
-				said[id == "pilot.line"] = true
-		@warning_ignore("return_value_discarded")
-		_t.eq("%s with a need and the pilot are both heard for same_hole" % crew, said.size(), 2)
 		var quiet := mine.filter(func(row: Dictionary) -> bool: return row.moment == "quiet_long").size()
 		@warning_ignore("return_value_discarded")
 		_t.check("%s keeps under half its lines for quiet_long" % crew, quiet * 2 < mine.size(), "%d of %d" % [quiet, mine.size()])
 
 
+# Among all the shipped rows, with nothing heard but the pilot's set-up (until then the pilot says nothing else), a crew has a share of what the ball does and not the most of it,
+# and in a quiet stretch its line about the runner comes first.
+func _crews_share() -> void:
+	var cases: Array = [["near_miss", {}], ["flight_long", {}], ["flight_stupid", {"into": "wall"}],
+		["odd_win", {"cause": "hazard"}], ["same_hole", {"count": 3}], ["fight_over", {"count": 3}], ["quiet_long", {}]]
+	var director := _director(LineRows.ROWS)
+	for crew: String in Director.CREWS:
+		var home: Array = HOMES[crew]
+		var leads: Array = LineRows.ROWS.filter(func(row: Dictionary) -> bool: return row.speaker == crew and row.get("family", "") == "lead:runner") \
+				.map(func(row: Dictionary) -> String: return row.id)
+		for case: Array in cases:
+			var theirs := 0
+			var others := 0
+			var said := {}
+			for pilot: String in ["sable", "rivet", "cannon"]:
+				var scene := _scene({"pilot": pilot, "crew": crew, "place": home[0], "act": home[1], "free_marks": true})
+				for seed_of_run in 16:
+					director.start_run(seed_of_run, 1, {"%s.pair_setup.1" % pilot: 1})
+					director.notice(case[0], case[1])
+					for id: String in _play(director, 0.1, scene):
+						said[id] = true
+						if id.begins_with(crew + "."):
+							theirs += 1
+						else:
+							others += 1
+			if case[0] == "quiet_long":
+				@warning_ignore("return_value_discarded")
+				_t.eq("%s says its line about the runner first" % crew, said.keys(), leads)
+				continue
+			@warning_ignore("return_value_discarded")
+			_t.check("%s has a share of %s and not the most" % [crew, case[0]], theirs >= 3 and others > theirs,
+				"crew %d, others %d" % [theirs, others])
+
+
 func _shipped_rows() -> void:
 	_crews_answer()
+	_crews_share()
 	var rows: Array = LineRows.ROWS.duplicate()
 	if T.plant_active("--plant-wrong-thing"):
 		rows.append(_row("wrong.thing", "quiet_long", "moss", {"thing": "hen", "text": "Line."}))

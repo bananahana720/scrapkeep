@@ -515,7 +515,7 @@ func _older_tables() -> Dictionary:
 
 func _plant_clash() -> void:
 	for row in _rows:
-		if String(row.speaker) in Director.CREWS and String(row.get("place", "")) != "":
+		if String(row.speaker) in Director.CREWS:
 			var other: Array = _contexts.filter(func(context): return context.crew != "" and context.crew != row.speaker)
 			row["place"] = other[0].place
 			print("planted: %s now asks for a place its speaker is never in" % row.id)
