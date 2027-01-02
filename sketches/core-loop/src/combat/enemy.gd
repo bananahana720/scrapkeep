@@ -559,9 +559,11 @@ var _flies := {}
 func follow_hulk(hulk: Dictionary) -> void:
 	if ShellQueue.goes_first(self):
 		_flies = hulk
-	elif is_instance_valid(_clips):
+		return
+	var clips := seated_clips()
+	if is_instance_valid(clips):
 		@warning_ignore("unsafe_method_access")
-		_clips.follow_hulk(hulk)
+		clips.follow_hulk(hulk)
 
 
 func set_windup_fact_progress(progress: float) -> void:

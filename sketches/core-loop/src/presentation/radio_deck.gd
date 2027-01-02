@@ -104,10 +104,12 @@ func bus_signal(on: String, args: Dictionary) -> void:
 	var stage := _stage()
 	_sync_pending_takes()
 	for id in _pending_takes_by_sig.get(on, []):
-		if _found(id):
-			continue
 		var rule: Dictionary = RadioTakes.take(id)["found"]
-		if not RadioTakes.counts(rule, args, stage):
+		# Most wait for one kind of machine, and that is the quickest thing to ask.
+		var kind: Variant = rule.get("where", {}).get("kind")
+		if kind != null and str(args.get("kind")) != str(kind):
+			continue
+		if _found(id) or not RadioTakes.counts(rule, args, stage):
 			continue
 		_counts[id] = int(_counts.get(id, 0)) + 1
 		if int(_counts[id]) >= RadioTakes.needed(rule):
