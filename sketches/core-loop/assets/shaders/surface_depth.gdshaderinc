@@ -13,6 +13,11 @@ global uniform vec4 surface_depth;
 // What the depth costs: steps into the wall at a shallow angle (head-on takes a quarter of them), and towards the sun.
 global uniform vec2 surface_depth_steps;
 
+// How much of its depth a surface moves by. Light and shade take all of it. A skin that already lies off its solid moves less.
+#ifndef DEPTH_MOVED
+#define DEPTH_MOVED 1.0
+#endif
+
 const float DEPTH_FULL_M = 10.0;
 const float DEPTH_GONE_M = 20.0;
 // A look flatter than this is walked as if it were this steep, or the relief swims.
@@ -46,7 +51,7 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	vec3 sight = normalize(eye);
 	float into = max(-dot(sight, n), DEPTH_FLATTEST);
 	vec3 along = sight - n * dot(sight, n);
-	float full = deep * share;
+	float full = deep * share * DEPTH_MOVED;
 	vec2 slant = vec2(dot(along, u), dot(along, v)) / into * full;
 	float count = ceil(surface_depth_steps.x * mix(1.0, 0.27, smoothstep(DEPTH_FLATTEST, 0.85, into)));
 	float stride = 1.0 / count;
@@ -86,7 +91,7 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 		}
 		sunlit = 1.0 - clamp(covered, 0.0, 1.0) * share;
 	}
-	return Sunk(slant * ray, here * share, slope, sunlit, 1.0 - 0.6 * share * clamp(here / deep, 0.0, 1.0));
+	return Sunk(slant * ray, here * share * DEPTH_MOVED, slope, sunlit, 1.0 - 0.6 * share * clamp(here / deep, 0.0, 1.0));
 }
 
 // Hands the shade to the light. Godot lets a surface dim the sun only through AO, so the sky dims a little with it.

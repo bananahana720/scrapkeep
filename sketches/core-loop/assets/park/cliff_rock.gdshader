@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_back;
 #define ROCK_DEPTH
+// The bake puts this skin up to 0.3 m behind its solid. A third of the rock's 0.3 m keeps both within the 0.4 m of docs/DESIGN.md.
+#define DEPTH_MOVED 0.33
 
 #include "res://assets/park/cliff_lens.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
