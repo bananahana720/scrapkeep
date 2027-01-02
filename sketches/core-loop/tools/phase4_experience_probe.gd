@@ -577,7 +577,7 @@ func _routes(game) -> void:
 	var overtime := _source("world/overtime.gd")
 	var prompt := _source("ui/world_prompt.gd")
 	_record("SYS-09", "activities_differentiated_pay", {"mass": preserved, "distinct": pays.size() == 5,
-		"merger": merged.size() >= 2, "preview": _has(prompt, "reward_kind|maker_policy|stakes|cogs") and _has(overtime, "_bell_hoops")},
+		"merger": merged.size() >= 2, "preview": _has(prompt, "reward_kind|maker_policy|stakes|cogs") and _has(overtime, "POT_GROWS")},
 		{"policies": pays.size(), "live": merged.size(), "sites": site_ids})
 	var enabled := []
 	var defaults := Tuning.new()
