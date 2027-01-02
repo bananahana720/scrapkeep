@@ -2071,12 +2071,20 @@ export function idleWork(jobs, { inLane, shouldStop, run }) {
         });
       }
     },
+    async again(isOpen) {
+      for (const job of jobs)
+        if (done.has(job) && isOpen(done.get(job)) && !shouldStop()) done.set(job, await run(job));
+    },
     results: () => jobs.filter((job) => done.has(job)).map((job) => done.get(job)),
   };
 }
 
 // quirk: a solo test used to hold a whole machine, for 40 % of the time a batch spent on its tests. Beside other games
 // quirk: only its pass counts. Whatever else comes out is thrown away, and the test plays alone afterwards.
+// quirk: three solo tests measured on GitHub took 1.5 to 1.8 times as long beside three others, on the same work. So a
+// quirk: test that would outlast its limit alone outlasts this one too, and no slowdown hides here.
+export const BESIDE_LIMIT = 1.5;
+
 export function soloBeside(rows, { inLane, shouldStop, run, passed, log }) {
   const done = new Set();
   const longestFirst = [...rows].sort((a, b) => b.ms - a.ms);
@@ -3478,7 +3486,7 @@ async function runMain(registerCleanup) {
   const beside = soloBeside(options.ciGodotOnly ? lanePlan.solo : [], {
     inLane,
     shouldStop,
-    run: (row) => runGodot(sketchDir, row.test, limitFor(row.test)),
+    run: (row) => runGodot(sketchDir, row.test, limitFor(row.test) * BESIDE_LIMIT),
     passed: handle,
     log,
   });
@@ -3515,6 +3523,8 @@ async function runMain(registerCleanup) {
     if (shouldStop()) break;
     await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
+  // quirk: a planted fault that ran out of time beside other games has shown nothing yet, so it plays once more, alone.
+  await plants.again((row) => row.stopped === true);
   receipt.results = results;
   receipt.quarantined = results
     .filter((row) => row.quarantined)
