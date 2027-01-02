@@ -181,7 +181,7 @@ const FORCES := {
 	"world/pit_blast.gd:_run_out": 1,
 	"world/world.gd:_step_draft": 1,
 	"world/world.gd:_step_net": 1,
-	"world/world.gd:_contraption_fact": 4,
+	"world/world.gd:_contraption_fact": 1,
 }
 
 # Every driven place, by `file:function`. `force` acts every tick while the ball

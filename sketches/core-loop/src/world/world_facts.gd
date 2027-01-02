@@ -138,3 +138,132 @@ class ContraptionFrame extends RefCounted:
 		for eff: ContraptionEffect in effects:
 			out.append(eff.to_dict())
 		return out
+
+
+@abstract
+class WorldEventFact extends RefCounted:
+	static func from_dict(raw: Dictionary) -> WorldEventFact:
+		match String(raw.get("kind", "")):
+			"announced":
+				return EventAnnounced.new(
+					String(raw.get("id", "")),
+					float(raw.get("seconds", 0.0)),
+					raw.get("at"),
+					raw.has("at"),
+					String(raw.get("family", "")) == "weather"
+				)
+			"started":
+				return EventStarted.new(String(raw.get("id", "")))
+			"ended":
+				return EventEnded.new(String(raw.get("id", "")), String(raw.get("outcome", "")))
+			"milestone":
+				return EventMilestone.new(String(raw.get("id", "")), raw["at"] as Vector2)
+			"scrap":
+				return EventScrap.new(int(raw.get("amount", 0)), raw["at"] as Vector3)
+			"progress":
+				return EventProgress.new(String(raw.get("id", "")), float(raw.get("fraction", 0.0)))
+			"miniboss":
+				return EventMiniboss.new(raw["at"] as Vector2)
+			"gate":
+				return EventGate.new(String(raw.get("id", "")), raw["at"] as Vector2)
+			"terrain_swap":
+				return EventTerrainSwap.new(String(raw.get("id", "")))
+			"world":
+				return EventWorldFact.new(
+					String(raw.get("fact", "")),
+					raw["at"] as Vector3,
+					String(raw.get("phase", ""))
+				)
+		return null
+
+
+class EventAnnounced extends WorldEventFact:
+	var id := ""
+	var seconds := 0.0
+	var raw_at: Variant = null
+	var has_at := false
+	var is_weather := false
+
+	func _init(p_id: String, p_seconds: float, p_raw_at: Variant, p_has_at: bool, p_is_weather: bool) -> void:
+		id = p_id
+		seconds = p_seconds
+		raw_at = p_raw_at
+		has_at = p_has_at
+		is_weather = p_is_weather
+
+
+class EventStarted extends WorldEventFact:
+	var id := ""
+
+	func _init(p_id: String) -> void:
+		id = p_id
+
+
+class EventEnded extends WorldEventFact:
+	var id := ""
+	var outcome := ""
+
+	func _init(p_id: String, p_outcome: String) -> void:
+		id = p_id
+		outcome = p_outcome
+
+
+class EventMilestone extends WorldEventFact:
+	var id := ""
+	var at := Vector2.ZERO
+
+	func _init(p_id: String, p_at: Vector2) -> void:
+		id = p_id
+		at = p_at
+
+
+class EventScrap extends WorldEventFact:
+	var amount := 0
+	var at := Vector3.ZERO
+
+	func _init(p_amount: int, p_at: Vector3) -> void:
+		amount = p_amount
+		at = p_at
+
+
+class EventProgress extends WorldEventFact:
+	var id := ""
+	var fraction := 0.0
+
+	func _init(p_id: String, p_fraction: float) -> void:
+		id = p_id
+		fraction = p_fraction
+
+
+class EventMiniboss extends WorldEventFact:
+	var at := Vector2.ZERO
+
+	func _init(p_at: Vector2) -> void:
+		at = p_at
+
+
+class EventGate extends WorldEventFact:
+	var id := ""
+	var at := Vector2.ZERO
+
+	func _init(p_id: String, p_at: Vector2) -> void:
+		id = p_id
+		at = p_at
+
+
+class EventTerrainSwap extends WorldEventFact:
+	var id := ""
+
+	func _init(p_id: String) -> void:
+		id = p_id
+
+
+class EventWorldFact extends WorldEventFact:
+	var fact := ""
+	var at := Vector3.ZERO
+	var phase := ""
+
+	func _init(p_fact: String, p_at: Vector3, p_phase: String) -> void:
+		fact = p_fact
+		at = p_at
+		phase = p_phase
