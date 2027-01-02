@@ -25,6 +25,10 @@ const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const StatusMarks := preload("res://src/presentation/status_marks.gd")
+const RunState := preload("res://src/core/run_state.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const CounterSign := preload("res://src/presentation/counter_sign.gd")
+const Director := preload("res://src/world/director.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const ThrowMark := preload("res://src/presentation/throw_mark.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
@@ -748,6 +752,7 @@ func wire_optional() -> void:
 	var events = ctx.events
 	if not events.is_connected("enemy_spawned", _on_enemy_windups):
 		events.connect("enemy_spawned", _on_enemy_windups)
+	SignalWire.listen(events, "enemy_spawned", _sign_counter)
 	if events.has_signal("synergy_discovered") and not events.is_connected("synergy_discovered", _on_synergy):
 		events.connect("synergy_discovered", _on_synergy)
 	SignalWire.listen_part_shown(events, _on_part)
@@ -775,6 +780,16 @@ func _on_enemy_windups(enemy: Node3D, _kind: String) -> void:
 	var fighter := enemy as Enemy
 	if fighter != null and not fighter.noticed.is_connected(_on_noticed):
 		var _error := fighter.noticed.connect(_on_noticed.bind(enemy))
+
+
+func _sign_counter(enemy: Node3D, kind: String) -> void:
+	var run: RunState = ctx.run
+	var pilot: ClassDef = run.class_def
+	var root: Node = ctx.root
+	var world := root.get_node_or_null("World")
+	var director: Director = world.get("director") if world != null else null
+	if pilot != null and director != null:
+		CounterSign.dress(enemy, pilot.id, kind, director.world)
 
 
 # The one that saw or heard you calls out. Whom it tells says nothing: one call for a pack.
