@@ -19,6 +19,11 @@ static func price(part_id: String, stage: int, purchases := 0) -> int:
 	return RingRows.part_price(stage, _tier(part_id), purchases)
 
 
+# What one copy more than a part can hold is worth: the share a sale pays. Nobody is paid for a burden.
+static func surplus_price(part_id: String, stage: int) -> int:
+	return 0 if Parts.is_burden(part_id) else floori(float(price(part_id, stage)) * float(COG_PRICES["sell_share"]))
+
+
 static func off_shelf_price(tier: int, stage: int, purchases := 0) -> int:
 	return RingRows.part_price(stage, tier, purchases)
 

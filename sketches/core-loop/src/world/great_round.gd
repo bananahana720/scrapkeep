@@ -13,7 +13,7 @@ const ParkLand := preload("res://src/world/park/park_land.gd")
 # It went over something of the crews.
 signal flattened(at: Vector3)
 
-const SOURCE := "great_ball"
+const SOURCE := CAUSE
 const CREW_EVERY_TICKS := 6
 # Whoever comes this near to it, or lets it wait this long, sets it off as well.
 const NEAR_M := 120.0

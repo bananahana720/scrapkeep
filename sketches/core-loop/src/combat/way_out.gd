@@ -100,6 +100,16 @@ static func nearest(d: Dictionary, at: Vector3) -> Dictionary:
 	return NONE if best.is_empty() else _way(d, at, best)
 
 
+# How many metres of ground more than it needs to stop on a ball has behind the edge, if it leaves `d` along `out`. INF
+# where no drop is in reach.
+func room_past(d: Dictionary, at: Vector3, velocity: Vector3, out: Vector3, push := Callable()) -> float:
+	var p := _local(d, at)
+	var rolling := Vector3(velocity.x, 0.0, velocity.z)
+	_speed = rolling.length()
+	var way := _timed(d, p, rolling, out, push)
+	return _ground_after(way, at, at - p) - _to_stop(way)
+
+
 # `seconds` until the blow lands. `push` tells how hard the keys push a ball towards a way, from its speed along and
 # across it. `hand` is the level way the player steers. `rolls` says whether the ball can roll from one place to another.
 func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: float, push := Callable(),

@@ -42,6 +42,7 @@ func _run() -> void:
 
 	_commands(console, overlay)
 	_perf_table(overlay)
+	await _perf_strip(game, console)
 	await _telegraphs(game, overlay)
 	await _lens_round_trip(game, console)
 
@@ -173,6 +174,27 @@ func _perf_table(overlay: DevOverlay) -> void:
 	overlay.set_capture_hide(false, false)
 	_t.eq("the strip comes back after the still", overlay.perf_visible(), true)
 	overlay.set_perf_mode("off")
+
+
+# Headless draws no frames, so only an overlay's first look at the counter samples one: take a new overlay.
+func _perf_strip(game: Game, console: DevConsole) -> void:
+	var fresh := DevOverlay.new()
+	game.add_child(fresh)
+	fresh.setup(game, console)
+	var _said := fresh.set_perf_mode("on")
+	await process_frame
+	await process_frame
+	var label: Label = fresh.find_children("*", "Label", true, false)[0]
+	var text := label.text
+	for word: String in ["triangles", "textures", "step", "slowest 1 %"]:
+		var _named := _t.check("the strip names %s" % word, word in text, text)
+	fresh.free()
+	var times := PackedFloat32Array(range(100, 0, -1))
+	for row: Array in [["the slowest one in a hundred", times, 0.01, 100.0], ["the slowest ten in a hundred", times, 0.1, 91.0],
+			["the middle one", times, 0.5, 51.0], ["no pictures, no time", PackedFloat32Array(), 0.01, 0.0]]:
+		var seen_times: PackedFloat32Array = row[1]
+		var share: float = row[2]
+		var _same := _t.eq(row[0], DevOverlay.slowest_share(seen_times, share), row[3])
 
 
 func _telegraphs(game, overlay: DevOverlay) -> void:

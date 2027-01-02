@@ -5,6 +5,8 @@ const HotFloor := preload("res://src/combat/hot_floor.gd")
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const SafeReturn := preload("res://src/boss/safe_return.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
@@ -44,6 +46,8 @@ const CHASE_PHASE := 4
 const CHASE_NAME := "chase"
 const RESCUE_DEPTH := 10.0
 const RESCUE_CLEAR := 14.0
+const LOAD_CLEAR := 5.0
+const SCOOTER_CLEAR := 5.0
 const PLATE_SHORT := Color("9fb0bf")
 static var _pickup_materials := {}
 static var _pickup_mesh: Mesh
@@ -1396,7 +1400,7 @@ func _slag_id(turn: int) -> String:
 # The outer ring lies over two wheels and the way to them, so it never comes on the short warning.
 func _slag_warn(turn: int, cued: bool) -> float:
 	if cued and turn % 3 != OUTER_RING:
-		return maxf(0.9, FightPhases.CUED_WARN)
+		return maxf(Rules.CUED_WARN, FightPhases.CUED_WARN)
 	return ChallengeDials.tell("brindle", Rules.SLAG_WARN, Hazard.MIN_WARN)
 
 
@@ -1680,7 +1684,7 @@ func _commit_charge(cued := false) -> void:
 	var from: Vector3 = ship.global_position
 	var h = _new_hazard()
 	if cued:
-		h.warn_floor = maxf(0.9, FightPhases.CUED_WARN)
+		h.warn_floor = maxf(Rules.CUED_WARN, FightPhases.CUED_WARN)
 		h.cued = true
 	_charge = {"state": CHARGE_BRACE, "hazard": h, "from": from, "travelled": 0.0, "cued": cued}
 	_draw_lane(h, _charge_line(_charge_warn(cued)))
@@ -1699,7 +1703,7 @@ func _commit_charge(cued := false) -> void:
 
 
 static func _charge_warn(cued: bool) -> float:
-	return maxf(0.9, FightPhases.CUED_WARN) if cued else ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN)
+	return maxf(Rules.CUED_WARN, FightPhases.CUED_WARN) if cued else ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN)
 
 
 # Stands him where he is with nothing left of the last run, `timer` seconds before the next one.
@@ -2501,23 +2505,50 @@ func rescue_point(near = null) -> Vector3:
 	var from: Vector3 = near if near is Vector3 else ctx.player.shown_position()
 	if not is_instance_valid(arena):
 		return from
-	var angle: float = arena.angle_of(from)
-	for k in 12:
-		var turn := 0.35 * ceilf(k / 2.0) * (1.0 if k % 2 == 0 else -1.0)
-		var at: Vector3 = arena.point_at(angle + turn, Arena.RESCUE_R, 2.0)
-		if not is_instance_valid(ship) or Vector2(at.x - ship.global_position.x, at.z - ship.global_position.z).length() > RESCUE_CLEAR:
-			return at
-	return arena.point_at(angle, Arena.RESCUE_R, 2.0)
+	var bowl: Arena = arena
+	var middle := bowl.global_position
+	var him: Node3D = ship if is_instance_valid(ship) else bowl
+	return SafeReturn.place(bowl.get_world_3d().direct_space_state, bowl.point_at(bowl.angle_of(from), Arena.RESCUE_R, 2.0), middle, may_set_down,
+		him.global_position, active_hazards())
+
+
+# On along the bowl's round, the way it was going.
+func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
+	var level := rolling.slide(Vector3.UP)
+	if not is_instance_valid(arena):
+		return level
+	var bowl: Arena = arena
+	var player: PlayerBall = ctx.player
+	var left := player.ball_position()
+	# Where it lands, which may be far round the bowl, its old heading can point the other way round.
+	var turning := -1.0 if level.dot(Arena.tangent(bowl.angle_of(left))) < 0.0 else 1.0
+	return SafeReturn.way(bowl.get_world_3d().direct_space_state, landing, Arena.tangent(bowl.angle_of(landing)) * level.length() * turning,
+		bowl.global_position, active_hazards())
+
+
+# Whether a ball may come down at this point of the bowl now: clear of him, of every mark, his lane and the pour among them,
+# of his scooter, and of a load that hangs or falls.
+func may_set_down(at: Vector3) -> bool:
+	if _near(ship, at) <= RESCUE_CLEAR or _near(scooter, at) < SCOOTER_CLEAR:
+		return false
+	if works.loads.any(func(hung: Works.Load) -> bool: return hung.visible and _near(hung, at) < LOAD_CLEAR):
+		return false
+	return SafeReturn.clear_of(active_hazards(), at)
+
+
+# How far this point is from it, seen from above. INF if it is not there.
+static func _near(what: Variant, at: Vector3) -> float:
+	if not is_instance_valid(what):
+		return INF
+	var body: Node3D = what
+	return (at - body.global_position).slide(Vector3.UP).length()
 
 
 func _rescue(ball: Vector3) -> void:
 	if arena.contains(ball):
 		return
-	var v: Vector3 = ctx.player.state.velocity
-	var speed := Vector2(v.x, v.z).length()
-	var turning := signf(v.dot(Arena.tangent(arena.angle_of(ball))))
 	var at := rescue_point(ball)
-	ctx.player.reset_to(at, Arena.tangent(arena.angle_of(at)) * speed * (turning if turning != 0.0 else 1.0))
+	ctx.player.reset_to(at, rescue_velocity(at, ctx.player.state.velocity))
 
 
 func target_live(target) -> bool:
