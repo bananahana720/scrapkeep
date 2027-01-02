@@ -5,6 +5,7 @@ extends Node3D
 # shell. Its back is open: a cream core in a cream ring, and the scales spread while somebody is behind it and near.
 
 const CurseBall := preload("res://src/combat/curse_ball.gd")
+const GameAudio := preload("res://src/presentation/audio.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -18,10 +19,11 @@ const HEARD_S := 2.1
 # as loud as that.
 const LOUD_DB := [-6.0, 0.0]
 const NEAREST_M := 6.0
-# What the bank and its rank take off it, and the camera stands so far behind the ball.
+# What the bank and its rank take off it.
 const TAKEN_DB := 12.0
-const EAR_M := 6.0
-const EARS_UNIT_M := 18.0
+# While it does not roll it keeps so far from the ball, middle to middle: who stands on its line is not stood in.
+const SPACE_M := 3.4
+const ASIDE_S := 0.3
 # Nearer than this it beats twice as fast.
 const QUICK_M := 16.0
 # Steps of the key it climbs as it comes near, one for each of these distances.
@@ -57,6 +59,7 @@ var _since_beat := 0.0
 var _last := Vector3.INF
 var _was_off := INF
 var _heard_now := false
+var _aside := 0.0
 # After a bite or a break it plays to its end by itself, for so long already.
 var _ends := ""
 var _ended := 0.0
@@ -91,10 +94,25 @@ static func rung(metres: float) -> int:
 	return at
 
 
-# The further off, the more: what the distance takes off it is given back, and it still grows louder as it comes.
-static func lift_db(metres: float) -> float:
+# What the distance to the camera takes off it is given back, and it grows louder as it nears the ball.
+static func lift_db(metres: float, to_camera: float) -> float:
 	var near := inverse_lerp(HEARD_M, NEAREST_M, clampf(metres, NEAREST_M, HEARD_M))
-	return TAKEN_DB + lerpf(LOUD_DB[0], LOUD_DB[1], near) + linear_to_db((metres + EAR_M) / EARS_UNIT_M)
+	return TAKEN_DB + lerpf(LOUD_DB[0], LOUD_DB[1], near) - taken_by(to_camera)
+
+
+# What a placed sound loses over its way, as `_play_spatial` sets it up: with the distance, and in a line to its end.
+static func taken_by(to_camera: float) -> float:
+	var fades := clampf(1.0 - to_camera / GameAudio.SPATIAL_MAX_M, 0.05, 1.0)
+	return linear_to_db(fades * GameAudio.SPATIAL_UNIT_M / maxf(to_camera, 1.0))
+
+
+# Moved aside from a ball that is nearer than SPACE_M, along what it stands on.
+static func aside(at: Vector3, ball: Vector3, head: Vector3, side: Vector3) -> Vector3:
+	var off := at - ball
+	if off.length() >= SPACE_M:
+		return at
+	var flat := off.slide(head)
+	return ball + off.project(head) + (flat.normalized() if flat.length() > 0.05 else side) * SPACE_M
 
 
 static func drawn_size(metres: float) -> float:
@@ -113,6 +131,9 @@ func _process(delta: float) -> void:
 		_was_off = INF
 		return
 	var stands := _curse.stands()
+	_aside = move_toward(_aside, 0.0 if _curse.rolls() else 1.0, delta / ASIDE_S)
+	var turned := stands.basis.orthonormalized()
+	stands.origin = stands.origin.lerp(aside(stands.origin, _player.shown_position(), turned.y, turned.x), _aside)
 	var to_ball := _player.shown_position() - stands.origin
 	var size := drawn_size(to_ball.length())
 	global_transform = Transform3D(stands.basis * size, stands.origin + stands.basis.y.normalized() * (size - 1.0))
@@ -145,13 +166,15 @@ func _beat(metres: float, delta: float) -> void:
 	var beat := MusicBeat.now()
 	if beat != Vector2.ZERO:
 		due = MusicBeat.since(0.0, parts) <= delta and _since_beat > beat.y / parts * 0.5
-	# The first one waits for nothing.
-	if not due and _heard_now:
+	# The first one waits for no beat, unless another was just heard.
+	if not due and (_heard_now or _since_beat < ALONE_S * 0.5):
 		return
 	_heard_now = true
 	_since_beat = 0.0
+	var camera := get_viewport().get_camera_3d()
+	var to_camera := camera.global_position.distance_to(global_position) if camera != null else metres
 	@warning_ignore("unsafe_method_access")
-	var _heard: bool = _audio.play_at("world_fact", global_position, lift_db(metres), Harmony.ratio(RUNGS[rung(metres)]), "SFX", NEAR_SOUND, 1)
+	var _heard: bool = _audio.play_at("world_fact", global_position, lift_db(metres, to_camera), Harmony.ratio(RUNGS[rung(metres)]), "SFX", NEAR_SOUND, 1)
 
 
 func _end(_at: Vector3, how: String) -> void:

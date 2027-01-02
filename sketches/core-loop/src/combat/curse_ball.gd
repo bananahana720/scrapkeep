@@ -1,8 +1,9 @@
 extends Node3D
 
-# What a curse costs, and how it is lifted. A dark ball rolls exactly where the player rolled, LAG_S later. It hurts only
-# who rolls into its front; it never catches anybody up from behind. Who lets the front pass and hits its back at speed
-# breaks it, and one curse with it. What it looks and sounds like is in curse_ball_look.gd; here are only its marks.
+# What a curse costs, and how it is lifted. A dark ball rolls exactly where the player rolled, LAG_S later,
+# and waits while the player stands. It hurts only who rolls into its front; it never catches anybody up from behind.
+# Who lets the front pass and hits its back at speed breaks it, and one curse with it. What it looks and sounds like is
+# in curse_ball_look.gd; here are only its marks.
 
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -33,8 +34,10 @@ const DAMAGE := 12.0
 const REACH := Tuning.RADIUS * 2.0 + 0.3
 const CATCH := Tuning.RADIUS * 2.0 + 1.6
 # It moves while the player moves. Who rolls slower than this slows it down as much, and who stands stops it, so that it
-# never rolls into a ball that waits.
+# does not roll up to a ball that waits.
 const STILL := 1.5
+# A ball that lost its wall or its floor for less than this still counts as on it.
+const LIFTS_S := 0.3
 # Slower than this it sleeps, and so does the ball: nobody who stands is hurt, and nobody breaks it from a stand.
 const ROLLS := 6.0
 # Who meets it this far round from straight ahead of it meets its front, as a cosine.
@@ -55,6 +58,8 @@ var _way := PackedVector3Array()
 var _ups := PackedVector3Array()
 var _before := Vector3.INF
 var _pace := 1.0
+var _away := Vector3.UP
+var _off_s := 0.0
 var _into := 0.0
 var _age := 0.0
 var _rest := 0.0
@@ -130,7 +135,12 @@ func step(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 	if _rest > 0.0:
 		return
-	_record(ball, player.state.contact_normal if player.state.grounded else Vector3.UP, delta)
+	_off_s = 0.0 if player.state.grounded else _off_s + delta
+	if player.state.grounded:
+		_away = player.state.contact_normal
+	elif _off_s >= LIFTS_S:
+		_away = Vector3.UP
+	_record(ball, _away, delta)
 	if _way.size() < roundi(LAG_S / STEP_S):
 		return
 	_age += delta

@@ -26,12 +26,14 @@ var _player: PlayerBall
 var _curse: CurseBall
 var _bites := 0
 var _wall := Vector3.UP
+var _floats := false
 
 
 func _initialize() -> void:
 	_what_a_meeting_is()
 	_its_shape_says_it()
 	_it_climbs_as_it_nears()
+	_it_keeps_aside()
 	_it_is_seen_in_time()
 	_in_the_game.call_deferred()
 
@@ -94,20 +96,33 @@ func _it_climbs_as_it_nears() -> void:
 		var _ok := _t.check("at %d m it sounds higher than further off" % metres, step > before)
 		_ok = _t.check("on a note of D minor", (Harmony.HOME + step) % 12 in [2, 5, 9])
 		before = step
-	# What is left after the distance to the camera took its part.
-	var arrived := -INF
-	for metres: float in [46.0, 34.0, 24.0, 12.0, 6.0]:
-		var arrives := Look.lift_db(metres) - linear_to_db((metres + Look.EAR_M) / Look.EARS_UNIT_M)
-		var _ok := _t.check("from %d m it is not fainter than from further off" % metres, arrives >= arrived)
-		arrived = arrives
-	var far := Look.lift_db(46.0) - linear_to_db((46.0 + Look.EAR_M) / Look.EARS_UNIT_M)
-	var _heard := _t.check("from afar it is not lost", arrived - far <= 7.0, "%.1f dB" % (arrived - far))
-	_heard = _t.check("its heart starts before its marks reach the ball", Look.HEARD_S > CurseBall.WARN_S + 0.4)
+	# What is left at the camera, 6 m behind the ball or before it, by the engine's rule for a placed sound.
+	for back: float in [6.0, -5.0]:
+		var arrived := -INF
+		var first := 0.0
+		for metres: float in [84.0, 46.0, 34.0, 24.0, 12.0, 6.0]:
+			var ear := metres + back
+			var arrives := minf(Look.lift_db(metres, ear) - Look.TAKEN_DB + linear_to_db(18.0 / ear), 3.0) + linear_to_db(1.0 - ear / 140.0)
+			var _ok := _t.check("from %d m it is not fainter than from further off" % metres, arrives >= arrived - 0.01, "%.1f dB" % arrives)
+			first = arrives if arrived == -INF else first
+			arrived = arrives
+		var _ok := _t.check("from afar it is not lost, and near it is clearly louder", absf(arrived - first - 5.5) <= 1.5, "%.1f dB" % (arrived - first))
+	var _heard := _t.check("its heart starts before its marks reach the ball", Look.HEARD_S > CurseBall.WARN_S + 0.4)
 	var _loud := _t.check("near, it is clearly louder than from afar", Look.LOUD_DB[1] - Look.LOUD_DB[0] >= 4.0)
 	_loud = _t.eq("no warning takes its level away", MixRows.room_db("warn_keg", Look.NEAR_SOUND, false), 0.0)
 	for sound: String in [Look.NEAR_SOUND, "curse_ball_break"]:
 		var _ok := _t.check("%s follows the music's key" % sound, sound in SfxBank.KEYED_SOUNDS)
 		_ok = _t.check("%s is no enemy's warning" % sound, sound not in SfxBank.DANGER_SOUNDS)
+
+
+# Who stands on its line is not stood in, on a floor or a wall, and what is far enough is left where it is.
+func _it_keeps_aside() -> void:
+	for head: Vector3 in [Vector3.UP, Vector3.LEFT, Vector3.DOWN]:
+		for off: Vector3 in [Vector3.ZERO, Vector3(0.3, 0.2, 1.1)]:
+			var at := Look.aside(off, Vector3.ZERO, head, Vector3.BACK)
+			var _ok := _t.check("nearer than it may be, it moves aside", at.length() >= Look.SPACE_M - 0.01)
+			_ok = _t.near("and stays on what it rolls on", at.dot(head), off.dot(head), 0.01)
+	var _far := _t.near("further off, it stays", Look.aside(Vector3.BACK * 5.0, Vector3.ZERO, Vector3.UP, Vector3.RIGHT).z, 5.0, 0.001)
 
 
 # Two that roll at each other meet no sooner than WARN_S after the first mark, and the line is long enough for it.
@@ -176,6 +191,14 @@ func _in_the_game() -> void:
 	_roll(Vector3.FORWARD, CurseBall.REST_S + CurseBall.LAG_S + CurseBall.WARN_S + 1.0)
 	var head := _curse.stands().basis.y.normalized()
 	_ok = _t.check("on a wall its head points away from the wall", head.dot(_wall) > 0.95, "%s" % head)
+	_floats = true
+	_roll(Vector3.FORWARD, 0.2)
+	_floats = false
+	var least := 1.0
+	for i in roundi((CurseBall.LAG_S + 0.5) / TICK):
+		_roll(Vector3.FORWARD, TICK)
+		least = minf(least, _curse.stands().basis.y.normalized().dot(_wall))
+	_ok = _t.check("and where the ball left it for a moment as well", least > 0.95, "%.2f" % least)
 	_run.hp = 0.0
 	_ok = _t.check("and not after who is dead", not _curse.hunts())
 	quit(_t.verdict())
@@ -209,6 +232,6 @@ func _catch_its_back() -> void:
 func _go(to: Vector3, moves: Vector3) -> void:
 	_player.body().global_position = to
 	_player.state.velocity = moves
-	_player.state.grounded = true
-	_player.state.contact_normal = _wall
+	_player.state.grounded = not _floats
+	_player.state.contact_normal = Vector3.UP if _floats else _wall
 	_curse.step(TICK)

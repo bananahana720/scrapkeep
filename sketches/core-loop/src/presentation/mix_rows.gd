@@ -223,12 +223,12 @@ const MAKE_ROOM := {
 }
 
 
-# `only` names who steps back. One that starts during the hold keeps its level, unless the row says `late`. With `blow_db` what the ball strikes steps back that far instead of
-# `db`: in a crowd one machine or another always warns, and the player's own hits would be turned down for the whole fight.
 # No enemy's warning, but it says where a danger is, so it gives way to none.
 const HOLDS_ROOM := ["curse_ball_near"]
 
 
+# `only` names who steps back. One that starts during the hold keeps its level, unless the row says `late`. With `blow_db` what the ball strikes steps back that far instead of
+# `db`: in a crowd one machine or another always warns, and the player's own hits would be turned down for the whole fight.
 static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
 	if sound == room_for or sound in HOLDS_ROOM or not MAKE_ROOM.has(room_for):
 		return 0.0
