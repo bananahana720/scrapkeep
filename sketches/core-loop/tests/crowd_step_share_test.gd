@@ -46,7 +46,7 @@ const PLANTS := {
 	"--plant-frames": [ENEMY, "_LandingBook.now()", "float(Engine.get_physics_frames())"],
 	"--plant-unseen": [ENEMY, "(not _arrival_ready and _arrival_was_visible)", "not _arrival_ready"],
 	"--plant-watch": [SOA, "on_its_way.watch_arrival(tick)", "pass"],
-	"--plant-rank": [SOA, "0 if EnemyBase.crowded else mini", "mini"],
+	"--plant-rank": [SOA, "0 if EnemyBase.crowded and LandingBook.fight_cap() <= 0 else mini", "mini"],
 	"--plant-near": [SOA, " or d2 < full_d2", ""],
 	"--plant-stand": [ENEMY, "(_lod_horde_active or _stands_in_crowd())", "_lod_horde_active"],
 	"--plant-blind": [ENEMY, "crowded and (Engine.get_physics_frames() + _unit_serial) % STAND_LOOK_TICKS != 0", "crowded"],
