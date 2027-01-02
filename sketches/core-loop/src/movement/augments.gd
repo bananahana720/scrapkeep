@@ -197,14 +197,14 @@ static func apply(kit, state, tuning, intent, aim: Basis, body_state, keys: Vari
 	_surge(kit, tuning, intent, aim, body_state)
 	_recoil(kit, tuning, intent, aim, body_state)
 	_slam(kit, state, tuning, intent, aim, body_state, step)
-	if kit.plant_time > 0.0:
+	if kit.motion is MotionMode.Planted:
 		return
 	_glide(kit, state, tuning, intent, aim, body_state, step)
 	_grapple(kit, tuning, intent, aim, body_state, step)
 
 
 static func holding(kit) -> bool:
-	return kit != null and (kit.mounted or kit.plant_time > 0.0)
+	return kit != null and kit.is_holding()
 
 
 static func mass_room(kit, speed: float) -> float:
@@ -427,37 +427,35 @@ static func _recoil(kit, tuning, intent, aim: Basis, body_state) -> void:
 
 
 static func attach(kit, from: Vector3, point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> void:
-	kit.hooked = true
-	kit.anchor = point
-	kit.anchor_normal = normal
-	kit.on_body = body != null
-	kit.anchor_body = body
-	kit.anchor_offset = point - body.global_position if body != null else Vector3.ZERO
+	var anchor_pt := point
 	var floor_rope := MIN_ROPE
 	if anchor_line(body):
-		kit.anchor = body.anchor_point(point, from)
+		anchor_pt = body.anchor_point(point, from)
 		floor_rope = Tuning.ANCHOR_MIN_ROPE
-	kit.rope = maxf(floor_rope, from.distance_to(kit.anchor)) + (SLACK_M if keeps_line(body) else 0.0)
-	kit.line_state = LINE_LATCHED
+	var rope_len := maxf(floor_rope, from.distance_to(anchor_pt)) + (SLACK_M if keeps_line(body) else 0.0)
+	if body != null:
+		kit.attach_body(body, anchor_pt, point - body.global_position, normal, rope_len)
+	else:
+		kit.attach_world(anchor_pt, normal, rope_len)
 	kit.fresh_left = 0.0
-	kit.smash_left = 0.0
-	kit.slamming = false
+	if kit.motion is MotionMode.Slamming:
+		kit.enter_rolling()
 	kit.slam_buffer = 0.0
 
 
 static func commit_smash(kit, tuning, velocity: Vector3) -> void:
 	if not haul_open(kit):
 		return
-	kit.line_state = LINE_SMASH
-	kit.smash_left = SMASH_MAX
-	kit.smash_floor = maxf(velocity.length(), tuning.physics.harpoon_smash_speed)
-	kit.slamming = false
+	kit.commit_line_smash(SMASH_MAX, maxf(velocity.length(), tuning.physics.harpoon_smash_speed))
+	if kit.motion is MotionMode.Slamming:
+		kit.enter_rolling()
 
 
 static func landing_body(kit) -> Variant:
-	if kit == null or not kit.hooked or kit.line_state != LINE_SMASH or not is_instance_valid(kit.anchor_body):
+	if kit == null or not (kit.line is LineState.SmashCommitted):
 		return null
-	return kit.anchor_body
+	var sc := kit.line as LineState.SmashCommitted
+	return sc.body if is_instance_valid(sc.body) else null
 
 
 static func haul_open(kit) -> bool:
@@ -569,11 +567,15 @@ static func _can_hook(hit: Dictionary, walkable: bool) -> bool:
 
 static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
-	var opens: bool = v.y < 0.0 or (kit.gliding and (kit.open_sky or kit.in_updraft)) or kit.climbs_on_sail()
+	var opens: bool = v.y < 0.0 or ((kit.motion is MotionMode.Gliding) and (kit.open_sky or kit.in_updraft)) or kit.climbs_on_sail()
 	kit.in_updraft = false
-	kit.gliding = kit.can_glide() and intent.jump_held and not state.grounded \
-		and state.air_actions <= 0 and opens and not kit.slamming
-	if not kit.gliding:
+	var should_glide: bool = kit.can_glide() and intent.jump_held and not state.grounded \
+		and state.air_actions <= 0 and opens and not (kit.motion is MotionMode.Slamming)
+	if should_glide:
+		kit.enter_gliding()
+	elif kit.motion is MotionMode.Gliding:
+		kit.enter_rolling()
+	if not (kit.motion is MotionMode.Gliding):
 		return
 	if v.y >= 0.0:
 		if kit.climbs_on_sail():
@@ -592,7 +594,8 @@ static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 ## A slam that went through a floor is over there, so it does not anchor the ball on what is below. A key
 ## held on, or pressed as the floor gave way, is spent with it and slams again only once let go.
 static func spend_slam(kit) -> void:
-	kit.slamming = false
+	if kit.motion is MotionMode.Slamming:
+		kit.enter_rolling()
 	kit.slam_buffer = 0.0
 	kit.brake_from_ground = true
 
@@ -600,16 +603,17 @@ static func spend_slam(kit) -> void:
 static func _slam(kit, state, tuning, intent, view: Basis, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
 	var top: float = tuning.physics.slam_speed
-	if kit.slamming:
+	if kit.motion is MotionMode.Slamming:
+		var slam := kit.motion as MotionMode.Slamming
 		if state.grounded:
-			kit.slamming = false
+			kit.enter_rolling()
 			kit.slam_buffer = 0.0
 			_plant(kit, state, tuning, view, body_state)
 			_hold_plant(kit, state, intent, body_state, step)
 			return
-		kit.slam_fall = maxf(0.0, -v.y)
+		slam.fall = maxf(0.0, -v.y)
 		v.y = move_toward(v.y, -top, top * SLAM_RAMP * step)
-		kit.slam_velocity = v
+		slam.velocity = v
 		body_state.linear_velocity = v
 		return
 	if not intent.brake_held and kit.slam_buffer <= 0.0:
@@ -617,14 +621,12 @@ static func _slam(kit, state, tuning, intent, view: Basis, body_state, step: flo
 	elif state.grounded and kit.slam_buffer <= 0.0:
 		kit.brake_from_ground = true
 	var want_slam: bool = (intent.brake_held and not kit.brake_from_ground) or kit.slam_buffer > 0.0
-	if kit.on(SLAM) and want_slam and not state.grounded and not kit.hooked:
-		kit.slamming = true
+	if kit.on(SLAM) and want_slam and not state.grounded and not kit.line.is_hooked():
 		kit.slam_buffer = 0.0
 		kit.brake_from_ground = false
 		# What rises stops at once and all that goes sideways stays. Already falling, it lands with force from the next step on.
 		v.y = move_toward(minf(v.y, 0.0), -top, top * SLAM_RAMP * step)
-		kit.slam_fall = -v.y
-		kit.slam_velocity = v
+		kit.enter_slamming(-v.y, v)
 		body_state.linear_velocity = v
 
 
@@ -637,13 +639,7 @@ static func _plant(kit, state, tuning, view: Basis, body_state) -> void:
 	var downhill := Vector3.DOWN - n * Vector3.DOWN.dot(n)
 	if downhill.length_squared() > 0.000001:
 		exit += downhill.normalized() * maxf(0.0, -into) * tuning.physics.slam_downhill
-	kit.plant_exit = exit * (1.0 - flat)
-	kit.plant_normal = n
-	kit.plant_at = body_state.transform.origin
-	kit.plant_time = tuning.physics.slam_anchor_max * flat
-	kit.plant_total = kit.plant_time
-	kit.plant_jump = false
-	kit.plant_boost = false
+	kit.enter_planted(tuning.physics.slam_anchor_max * flat, body_state.transform.origin, n, exit * (1.0 - flat))
 	kit.slam_landed = kit.slam_fall
 	kit.slam_flat = flat
 	state.impact = maxf(state.impact, kit.slam_fall * flat)
@@ -669,51 +665,62 @@ static func _skid(kit, n: Vector3, hit: Vector3, into: float, view: Basis, body_
 
 
 static func _hold_plant(kit, state, intent, body_state, step: float) -> bool:
-	if kit.plant_time <= 0.0:
+	if not (kit.motion is MotionMode.Planted):
+		return false
+	var plant := kit.motion as MotionMode.Planted
+	if plant.time <= 0.0:
+		kit.enter_rolling()
 		return false
 	if intent.boost_pressed and state.boost_cooldown > 0.0 and state.boost_cooldown <= FeelTuning.live().boost_buffer:
 		state.boost_buffer = FeelTuning.live().boost_buffer
 	var jump_cancel: bool = state.jump_buffer > 0.0 or intent.jump_pressed
 	var boost_cancel: bool = (intent.boost_pressed or state.boost_buffer > 0.0) and state.boost_cooldown <= 0.0
 	var burst_cancel: bool = (intent.movement_pressed or kit.movement_buffer > 0.0) and _burst_can_spend(kit)
-	var harpoon_cancel: bool = kit.hooked
+	var harpoon_cancel: bool = kit.line.is_hooked()
 	if jump_cancel or boost_cancel or burst_cancel or harpoon_cancel:
-		kit.plant_time = 0.0
-		kit.plant_jump = false
-		kit.plant_boost = false
-		if body_state.linear_velocity.length_squared() < kit.plant_exit.length_squared():
-			body_state.linear_velocity = kit.plant_exit
+		plant.jump_queued = false
+		plant.boost_queued = false
+		var exit_vel := plant.exit_velocity
+		var plant_n := plant.normal
+		kit.enter_rolling()
+		if body_state.linear_velocity.length_squared() < exit_vel.length_squared():
+			body_state.linear_velocity = exit_vel
 		state.velocity = body_state.linear_velocity
-		var cancel_axis: Vector3 = Rules.roll_axis(body_state.linear_velocity, kit.plant_normal)
+		var cancel_axis: Vector3 = Rules.roll_axis(body_state.linear_velocity, plant_n)
 		body_state.angular_velocity = cancel_axis / Tuning.RADIUS if cancel_axis != Vector3.ZERO else Vector3.ZERO
 		if jump_cancel:
 			state.jump_buffer = maxf(state.jump_buffer, FeelTuning.live().jump_buffer)
 		if boost_cancel:
 			intent.boost_pressed = true
 		return false
-	kit.plant_time -= step
-	if kit.plant_time > 0.0:
-		_pin(body_state, kit.plant_at)
+	plant.time -= step
+	if plant.time > 0.0:
+		_pin(body_state, plant.at)
 		return true
-	kit.plant_time = 0.0
-	body_state.linear_velocity = kit.plant_exit
-	state.velocity = kit.plant_exit
-	var axis: Vector3 = Rules.roll_axis(kit.plant_exit, kit.plant_normal)
+	var done_exit := plant.exit_velocity
+	var done_n := plant.normal
+	var want_jump := plant.jump_queued
+	var want_boost := plant.boost_queued
+	kit.enter_rolling()
+	body_state.linear_velocity = done_exit
+	state.velocity = done_exit
+	var axis: Vector3 = Rules.roll_axis(done_exit, done_n)
 	body_state.angular_velocity = axis / Tuning.RADIUS if axis != Vector3.ZERO else Vector3.ZERO
-	if kit.plant_jump:
+	if want_jump:
 		state.jump_buffer = FeelTuning.live().jump_buffer
-	if kit.plant_boost:
+	if want_boost:
 		intent.boost_pressed = true
 	return false
 
 
 static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: float, keys: Variant = null) -> bool:
-	if kit.mounted:
+	if kit.motion is MotionMode.Mounted:
+		var m := kit.motion as MotionMode.Mounted
 		# The anchor already moved while we were pinned, including on the release tick.
 		_keep_body_line(kit, tuning, body_state)
 		var gauge = kit.slingshot
 		if not kit.on(PYLON):
-			kit.mounted = false
+			kit.enter_rolling()
 			gauge.cancel()
 			return false
 		if intent.mount_pressed:
@@ -740,8 +747,8 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 		var roll := Vector3.ZERO
 		if _rolls_off(kit, intent, gauge.charging, step):
 			roll = _roll_off(kit, tuning, intent, aim, aim if keys == null else keys, body_state.get_space_state())
-			if kit.mount_keys == kit.mount_key_old and not _ground_ahead(kit, roll.normalized(), body_state.get_space_state()):
-				kit.mount_key_s = 0.0
+			if m.keys == m.key_old and not _ground_ahead(kit, roll.normalized(), body_state.get_space_state()):
+				m.key_s = 0.0
 				roll = Vector3.ZERO
 		if roll != Vector3.ZERO:
 			# Nothing launches the ball here, so this counts as letting go, not as a slingshot.
@@ -749,9 +756,9 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			body_state.linear_velocity = roll
 			body_state.angular_velocity = Vector3.UP.cross(roll) / Tuning.RADIUS
 			return false
-		kit.slingshot_aim = {"dir": mount_exit_direction(kit.mount_normal, aim, kit.hemmed_in),
+		kit.slingshot_aim = {"dir": mount_exit_direction(m.normal, aim, kit.hemmed_in),
 			"speed": _slingshot_shown(kit, tuning, aim, gauge.fraction()), "fill": gauge.fraction()}
-		_pin(body_state, kit.mount_point)
+		_pin(body_state, m.point)
 		return true
 	if not kit.on(PYLON):
 		return false
@@ -760,32 +767,21 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 		return false
 	if not intent.mount_pressed or kit.mount_block > 0.0:
 		return false
-	if kit.line_state == LINE_SMASH:
+	if kit.line is LineState.SmashCommitted:
 		return false
 	var spot := _mount_spot(kit, body_state)
 	if spot.is_empty():
 		return false
-	kit.mounted = true
-	kit.mount_banked = body_state.linear_velocity.length()
-	if kit.hooked and kit.winching:
-		kit.mount_banked *= kit.knob("winch_bank")
-	kit.mount_face = spot["point"]
-	kit.mount_normal = spot["normal"]
-	kit.mount_point = spot["at"]
-	kit.mount_rolls = true
-	kit.mount_age = 0.0
-	kit.mount_key_s = 0.0
-	kit.mount_keys = _keys(intent.move, Vector2.ZERO)
-	kit.mount_key_old = kit.mount_keys
-	kit.mount_along = body_state.linear_velocity
+	var banked: float = body_state.linear_velocity.length()
+	if kit.line.is_hooked() and kit.winching:
+		banked *= kit.knob("winch_bank")
+	var mount_keys := _keys(intent.move, Vector2.ZERO)
+	kit.enter_mounted(spot["at"], spot["point"], spot["normal"], banked, true, mount_keys, body_state.linear_velocity)
 	kit.mount_planted = true
-	kit.slamming = false
 	kit.slam_buffer = 0.0
-	kit.plant_time = 0.0
-	kit.gliding = false
 	kit.sprinting = false
 	state.air_actions = 1
-	_pin(body_state, kit.mount_point)
+	_pin(body_state, spot["at"])
 	return true
 
 
@@ -912,7 +908,8 @@ static func _room(space: PhysicsDirectSpaceState3D, from: Vector3, way: Vector3)
 
 
 static func _dismount(kit, velocity: Vector3) -> void:
-	kit.mounted = false
+	if kit.motion is MotionMode.Mounted:
+		kit.enter_rolling()
 	kit.mount_block = MOUNT_COOLDOWN
 	kit.dismount_velocity = velocity
 	kit.dismount_fired = true
@@ -1006,13 +1003,13 @@ static func _keep_body_line(kit, tuning, body_state) -> void:
 
 
 static func _grapple(kit, tuning, intent, aim: Basis, body_state, step: float) -> void:
-	if not kit.hooked:
+	if not kit.line.is_hooked():
 		return
 	var origin: Vector3 = body_state.transform.origin
-	if kit.on_body:
+	if kit.line.is_on_body():
 		if not _follow(kit, tuning, origin):
 			return
-		if kit.line_state == LINE_SMASH:
+		if kit.line is LineState.SmashCommitted:
 			_haul(kit, tuning, intent, body_state, step)
 		elif keeps_line(kit.anchor_body):
 			_run_along(kit, tuning, intent, body_state, step)
@@ -1292,15 +1289,7 @@ static func mount_exit_direction(normal: Vector3, aim: Basis, away := false) -> 
 
 
 static func mount_outpost(kit, state, at: Vector3, normal: Vector3, speed: float) -> void:
-	kit.mounted = true
-	kit.mount_rolls = false
-	kit.mount_banked = speed
-	kit.mount_normal = normal
-	kit.mount_face = at
-	kit.mount_point = at + normal * MOUNT_OFFSET
+	kit.enter_mounted(at + normal * MOUNT_OFFSET, at, normal, speed, false, Vector2.ZERO, Vector3.ZERO)
 	kit.mount_planted = false
-	kit.slamming = false
-	kit.plant_time = 0.0
-	kit.gliding = false
 	kit.sprinting = false
 	state.air_actions = 1

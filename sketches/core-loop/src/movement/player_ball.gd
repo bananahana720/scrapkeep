@@ -151,8 +151,7 @@ var _mesh: MeshInstance3D
 var _roll_mount: Node3D
 const GlideSail := preload("res://src/movement/glide_sail.gd")
 var _wings: GlideSail
-var _pylon: Node3D
-var _plate_rim: MeshInstance3D
+var _pylon: PylonVisual
 var _roll := Basis.IDENTITY
 const SPIN_AIR_DAMP := 0.25
 const SPIN_HELD_DAMP := 2.5
@@ -176,10 +175,11 @@ var _ctrl_claimed := false
 var _torn_left := 0.0
 # How long a press of the use key still waits for a wall to plant on.
 var _plant_waits := 0.0
-var _line_state := ""
-var _line_target = null
+var _line_view: LineState = LineState.Idle.new()
+var _line_state: String:
+	get:
+		return _line_view.state_id()
 var _line_anchor := Vector3.ZERO
-var _line_hold := 0.0
 var _line_standing := false
 var _bow: Area3D
 var speed_bank := {}
@@ -452,9 +452,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_ctrl_claimed = false
 	_torn_left = 0.0
 	_plant_waits = 0.0
-	_line_state = ""
-	_line_target = null
-	_line_hold = 0.0
+	_line_view = LineState.Idle.new()
 	_line_standing = false
 	_shoved_left = 0.0
 	air_draw_active = false
@@ -654,7 +652,7 @@ func refit() -> void:
 func _paint_effects() -> void:
 	var color := class_color()
 	_wings.set_cloth_color(color)
-	_plate_rim.material_override = Palette.solid(color, 1.2)
+	_pylon.set_accent(color)
 
 
 func class_color() -> Color:
@@ -1754,11 +1752,13 @@ func _ctrl_idle() -> bool:
 	return planar_velocity().length() <= REFUSE_REST
 
 
+func _emit_line_view(view: LineState, at: Vector3, cause := "") -> void:
+	_line_view = view
+	events.line_state_changed.emit(view.state_id(), view.target_node(), at, cause)
+
+
 func _emit_line(id: String, target: Node3D, at: Vector3, cause := "", hold := 0.0) -> void:
-	_line_state = id
-	_line_target = target
-	_line_hold = hold
-	events.line_state_changed.emit(id, target, at, cause)
+	_emit_line_view(LineState.Transient.new(id, target, hold), at, cause)
 
 
 func _publish_chain(emitted: Array, target: Node3D, at: Vector3) -> void:
@@ -1786,7 +1786,7 @@ static func _pull_on(target) -> Dictionary:
 
 # The way a held pull lets the ball go, level. Zero while the ball is on none.
 func pull_way() -> Vector3:
-	return _pull_on(_line_target).get("round", Vector3.ZERO) if _line_standing else Vector3.ZERO
+	return _pull_on(_line_view.target_node()).get("round", Vector3.ZERO) if _line_standing else Vector3.ZERO
 
 
 func _publish_end() -> void:
@@ -1795,7 +1795,7 @@ func _publish_end() -> void:
 	if end != "landed":
 		_bank_pending = {}
 	kit.line_end = ""
-	var pull := _pull_on(_line_target)
+	var pull := _pull_on(_line_view.target_node())
 	if pull.is_empty():
 		pull = _line_pull
 	_line_pull = {}
@@ -1812,19 +1812,21 @@ func _publish_end() -> void:
 
 
 func _line_target_alive() -> Node3D:
-	return _line_target if is_instance_valid(_line_target) else null
+	var target: Node3D = _line_view.target_node()
+	return target if is_instance_valid(target) else null
 
 
 func _publish_line(delta: float) -> void:
-	_line_hold = maxf(0.0, _line_hold - delta)
-	if kit.hooked:
+	if _line_view is LineState.Transient:
+		var tr := _line_view as LineState.Transient
+		tr.hold_left = maxf(0.0, tr.hold_left - delta)
+	if kit.line.is_hooked():
 		if _line_standing and kit.line_end != "":
 			_publish_end()
-		var id := "smash_committed" if kit.line_state == Augments.LINE_SMASH \
-				else ("latched_body" if kit.on_body else "latched_world")
-		var target: Node3D = kit.anchor_body if kit.on_body else null
-		if id != _line_state or target != _line_target:
-			_emit_line(id, target, kit.anchor)
+		var live_line: LineState = kit.line
+		var target: Node3D = live_line.target_node()
+		if live_line.state_id() != _line_view.state_id() or target != _line_view.target_node():
+			_emit_line_view(live_line, kit.anchor)
 		_line_anchor = kit.anchor
 		_line_pull = _pull_on(target)
 		_line_standing = true
@@ -1832,18 +1834,22 @@ func _publish_line(delta: float) -> void:
 		return
 	if _line_standing:
 		_publish_end()
-	if _line_hold > 0.0:
+	if _line_view is LineState.Transient and (_line_view as LineState.Transient).hold_left > 0.0:
 		return
-	var steady := "searching"
-	var aimed = null
+	var steady_view: LineState
+	var at := kit.aim.get("point", ball_position()) as Vector3
 	if kit.rewind_left > 0.0:
-		steady = "rewinding"
+		steady_view = LineState.Rewinding.new()
 	elif not _frozen and kit.on(Augments.GRAPPLE) and _harpoon_refusal() == "":
-		steady = "locked"
-		aimed = kit.aim.get("body")
-	var target: Node3D = aimed if is_instance_valid(aimed) else null
-	if steady != _line_state or target != _line_target:
-		_emit_line(steady, target, kit.aim.get("point", ball_position()))
+		var aimed = kit.aim.get("body")
+		var locked_target: Node3D = aimed if is_instance_valid(aimed) else null
+		var locked := LineState.Locked.new(locked_target, at)
+		at = locked.point
+		steady_view = locked
+	else:
+		steady_view = LineState.Searching.new()
+	if steady_view.state_id() != _line_view.state_id() or steady_view.target_node() != _line_view.target_node():
+		_emit_line_view(steady_view, at)
 
 
 # With poles to throw, the plant key throws one whenever no wall is in reach and nothing else
@@ -2007,13 +2013,6 @@ func _process(delta: float) -> void:
 	_mesh.basis = _roll
 
 
-static func _align_up(normal: Vector3) -> Basis:
-	var up := normal.normalized()
-	var right := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
-	right = (right - up * right.dot(up)).normalized()
-	return Basis(right, up, right.cross(up))
-
-
 func _build_bow() -> void:
 	_bow = Area3D.new()
 	_bow.name = "Bow"
@@ -2164,134 +2163,13 @@ func _build_augment_visuals() -> void:
 	_wings = GlideSail.new()
 	add_child(_wings)
 
-	_pylon = Node3D.new()
-	_pylon.name = "Pylon"
-	var mast_mat := Palette.solid(Color(0.58, 0.52, 0.44))
-	mast_mat.roughness = 0.46
-	mast_mat.metallic = 0.44
-	var post := MeshInstance3D.new()
-	post.name = "CoiledMast"
-	post.mesh = _build_coiled_mast_mesh(Augments.MOUNT_OFFSET)
-	post.material_override = mast_mat
-	post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pylon.add_child(post)
-
-	var coil_mat := Palette.solid(Palette.CHARCOAL)
-	coil_mat.roughness = 0.36
-	coil_mat.metallic = 0.32
-	var coils := MeshInstance3D.new()
-	coils.name = "InsulatorCoils"
-	coils.mesh = _build_insulator_coils_mesh(Augments.MOUNT_OFFSET)
-	coils.material_override = coil_mat
-	coils.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pylon.add_child(coils)
-
-	var plate := MeshInstance3D.new()
-	plate.name = "AnchorPlate"
-	plate.mesh = _build_pylon_plate_mesh()
-	plate.material_override = coil_mat
-	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pylon.add_child(plate)
-
-	_plate_rim = MeshInstance3D.new()
-	_plate_rim.name = "AnchorRim"
-	_plate_rim.mesh = pylon_rim_mesh()
-	_plate_rim.material_override = Palette.solid(class_color(), 1.2)
-	_plate_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pylon.add_child(_plate_rim)
-	_pylon.visible = false
+	_pylon = PylonVisual.new()
+	_pylon.build(class_color(), Augments.MOUNT_OFFSET)
 	add_child(_pylon)
 
 
-static func _add_aug_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	var n := (c - a).cross(b - a)
-	if n.length_squared() < 1e-10:
-		return
-	n = n.normalized()
-	for v in [a, b, c]:
-		st.set_normal(n)
-		st.add_vertex(v)
-
-
-static func _add_aug_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	_add_aug_tri(st, a, b, c)
-	_add_aug_tri(st, a, c, d)
-
-
-static func _add_oct_band(st: SurfaceTool, y0: float, y1: float, r0: float, r1: float, segs := 8) -> void:
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var p00 := Vector3(cos(a0) * r0, y0, sin(a0) * r0)
-		var p10 := Vector3(cos(a1) * r0, y0, sin(a1) * r0)
-		var p11 := Vector3(cos(a1) * r1, y1, sin(a1) * r1)
-		var p01 := Vector3(cos(a0) * r1, y1, sin(a0) * r1)
-		_add_aug_quad(st, p00, p10, p11, p01)
-
-
-static func _add_oct_cap(st: SurfaceTool, y: float, r: float, segs := 8) -> void:
-	var center := Vector3(0.0, y, 0.0)
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var p0 := Vector3(cos(a0) * r, y, sin(a0) * r)
-		var p1 := Vector3(cos(a1) * r, y, sin(a1) * r)
-		_add_aug_tri(st, center, p0, p1)
-
-
-static func _build_coiled_mast_mesh(height: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_oct_band(st, 0.04, height - 0.06, 0.25, 0.15, 8)
-	_add_oct_band(st, height - 0.06, height, 0.15, 0.21, 8)
-	_add_oct_cap(st, height, 0.21, 8)
-	for k in 3:
-		var a := TAU * float(k) / 3.0
-		var dir := Vector3(cos(a), 0.0, sin(a))
-		var tan_v := Vector3(-dir.z, 0.0, dir.x) * 0.032
-		var b0 := dir * 0.23
-		var b1 := dir * 0.30
-		var t0 := dir * 0.14
-		var t1 := dir * 0.20
-		var y_lo := 0.08
-		var y_hi := height - 0.10
-		_add_aug_quad(st, b1 - tan_v + Vector3.UP * y_lo, b1 + tan_v + Vector3.UP * y_lo, t1 + tan_v + Vector3.UP * y_hi, t1 - tan_v + Vector3.UP * y_hi)
-		_add_aug_quad(st, b0 + tan_v + Vector3.UP * y_lo, t0 + tan_v + Vector3.UP * y_hi, t1 + tan_v + Vector3.UP * y_hi, b1 + tan_v + Vector3.UP * y_lo)
-		_add_aug_quad(st, b1 - tan_v + Vector3.UP * y_lo, t1 - tan_v + Vector3.UP * y_hi, t0 - tan_v + Vector3.UP * y_hi, b0 - tan_v + Vector3.UP * y_lo)
-	return st.commit()
-
-
-static func _build_insulator_coils_mesh(height: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for frac in [0.24, 0.44, 0.64, 0.84]:
-		var yc := height * float(frac)
-		var base_r := lerpf(0.25, 0.15, float(frac))
-		var r_out := base_r + 0.14
-		var r_in := base_r + 0.02
-		var half_h := 0.055
-		_add_oct_band(st, yc - half_h, yc - half_h * 0.45, r_in, r_out, 10)
-		_add_oct_band(st, yc - half_h * 0.45, yc + half_h * 0.45, r_out, r_out, 10)
-		_add_oct_band(st, yc + half_h * 0.45, yc + half_h, r_out, r_in, 10)
-	return st.commit()
-
-
-static func _build_pylon_plate_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_oct_band(st, 0.05, 0.08, 0.66, 0.60, 8)
-	_add_oct_cap(st, 0.08, 0.60, 8)
-	_add_oct_band(st, 0.08, 0.14, 0.36, 0.30, 8)
-	_add_oct_cap(st, 0.14, 0.30, 8)
-	return st.commit()
-
-
 static func pylon_rim_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_oct_band(st, -0.02, 0.03, 0.72, 0.72, 8)
-	_add_oct_band(st, 0.03, 0.05, 0.72, 0.66, 8)
-	return st.commit()
+	return PylonVisual.pylon_rim_mesh()
 
 
 func pylon_node() -> Node3D:
@@ -2299,9 +2177,7 @@ func pylon_node() -> Node3D:
 
 
 func _update_augment_visuals(at: Vector3) -> void:
-	_pylon.visible = kit.mounted
-	if kit.mounted:
-		_pylon.global_transform = Transform3D(_align_up(kit.mount_normal), kit.mount_face)
+	_pylon.sync_mount(kit.mounted, kit.mount_normal, kit.mount_face)
 
 	_wings.update_sail(kit.gliding or air_draw_active, state.velocity.length(), get_physics_process_delta_time())
 	if _wings.visible:

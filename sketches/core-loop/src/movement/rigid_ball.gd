@@ -256,7 +256,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	_probe.global_transform = Transform3D(Basis.IDENTITY, origin)
 	Rules.aim_probe(_probe, state, tuning)
 	var take_speed := Rules.grip_speed(state, tuning)
-	if not state.grounded and state.coyote <= 0.0 and kit != null and (kit.on(Augments.VAULT) or kit.slamming):
+	if not state.grounded and state.coyote <= 0.0 and kit != null and (kit.on(Augments.VAULT) or kit.motion is MotionMode.Slamming):
 		take_speed = INF
 	Rules.probe_ground(_probe, state, Rules.ground_dot(state, tuning), take_speed)
 	Rules.grip_contact(state, tuning, body_state, take_speed)
@@ -313,9 +313,9 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		state.velocity = contact_travel
 	var view: Basis = drive_basis if seen_basis == null else seen_basis
 	Augments.apply(kit, state, tuning, intent, view, body_state, drive_basis)
-	if kit != null and kit.gliding:
+	if kit != null and kit.motion is MotionMode.Gliding:
 		body_state.apply_central_force(Rules.sail_push(state, tuning, Rules.level_way(intent, drive_basis), intent.move) * mass)
-	_launched = _launched or held or (kit != null and kit.line_state == Augments.LINE_SMASH)
+	_launched = _launched or held or (kit != null and kit.line is LineState.SmashCommitted)
 	if not body_state.linear_velocity.is_finite():
 		body_state.linear_velocity = Vector3.ZERO
 	state.swing_on_rope(Augments.swings(kit, origin, state.swing > 0.0), delta)
@@ -336,7 +336,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 
 	var was_grounded: bool = state.grounded or state.coyote > 0.0
 	# A slam is not jumped out of in the air. The press waits for the landing, where it ends the slam's hold.
-	var jump := Vector3.ZERO if kit != null and kit.slamming else Rules.jump(state, tuning, Rules.about_to_land.bind(body_state.get_space_state(), _probe, self, origin, state, tuning))
+	var jump := Vector3.ZERO if kit != null and kit.motion is MotionMode.Slamming else Rules.jump(state, tuning, Rules.about_to_land.bind(body_state.get_space_state(), _probe, self, origin, state, tuning))
 	if jump != Vector3.ZERO:
 		body_state.apply_central_impulse(jump * mass)
 		_launched = true
@@ -410,13 +410,13 @@ func _mark_face(body_state: PhysicsDirectBodyState3D, delta: float) -> void:
 
 # Off the ground, touching nothing, not fresh from a wall or a roof, and not in a slam, which has its own landing.
 func _flies_free(body_state: PhysicsDirectBodyState3D) -> bool:
-	return not free_spin and _steep_left <= 0.0 and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not kit.slamming)
+	return not free_spin and _steep_left <= 0.0 and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not (kit.motion is MotionMode.Slamming))
 
 
 # On ground or a wall without friction, which can't turn the ball: a spin that suited it would brake the ball on the
 # ground after it.
 func _slides(body_state: PhysicsDirectBodyState3D) -> bool:
-	return _slick and not free_spin and (state.grounded or body_state.get_contact_count() > 0) and (kit == null or not kit.slamming)
+	return _slick and not free_spin and (state.grounded or body_state.get_contact_count() > 0) and (kit == null or not (kit.motion is MotionMode.Slamming))
 
 
 func _turn_up(body_state: PhysicsDirectBodyState3D, torque: Vector3, flying: bool) -> void:
