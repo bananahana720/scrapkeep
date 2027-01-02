@@ -52,6 +52,7 @@ func _init() -> void:
 	add_child(_whole)
 	var targets := Look.view(Look.bucket_plates(), null)
 	targets.scale = Vector3.ONE * TARGETS
+	LoosePaint.wear_view(targets, RADIUS * 2.0)
 	_whole.add_child(targets)
 	# While it falls it has one shadow, the one that lies where it lands. The sun's would lie far off to the side.
 	for part: GeometryInstance3D in _whole.get_children():
@@ -107,7 +108,7 @@ func fall(spot: Vector3, way: Vector3, warn: float) -> void:
 	_whole.visible = true
 	_shade.visible = true
 	if not _whole.has_node("Rope"):
-		var rope := Look.view(_line_shape, scanned("w1_mooring_rope", 0.0))
+		var rope := Look.view(_line_shape, scanned("w1_mooring_rope", 0.0, Look.HANG_ROPE))
 		rope.name = "Rope"
 		_whole.add_child(rope)
 	_whole.rotation = Vector3.ZERO

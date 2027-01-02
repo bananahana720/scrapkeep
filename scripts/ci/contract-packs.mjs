@@ -87,7 +87,7 @@ export const CONTRACT_PACKS = Object.freeze([
       /^src\/ui\/(?:settings_store|ui_profile|pause_menu)\.gd$/,
       /^src\/presentation\/reward_ceremony\.gd$/,
       /^src\/world\/(?:fender_run|trade_pockets)\.gd$/,
-      /^src\/build\/(?:shop|fabricators)\.gd$/,
+      /^src\/build\/fabricators\.gd$/,
       /^tests\/fixtures\/profile\//,
     ],
     tests: [

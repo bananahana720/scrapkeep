@@ -20,7 +20,7 @@ const KIND_AXES := {
 	"dispatcher": ["spread"],
 	"chaser": ["fuse"],
 	"burrower": ["fuse"],
-	"kite_drone": ["fuse", "range", "air"],
+	"kite_drone": ["fuse", "spread", "air"],
 	"winch_drone": ["range"],
 	"lobber": ["range"],
 	"line_cutter": ["range"],
@@ -29,11 +29,14 @@ const KIND_AXES := {
 	"anchor_crew": ["cc"],
 	"netcaster": ["air", "cc"],
 	"drill_crew": ["plating"],
-	"ballast_heavy": ["plating"],
+	"prop_crew": ["plating"],
 	"pit_jaw": ["cc"],
-	"gap_net": ["cc"],
-	"powder_car": ["range"],
+	"powder_car": ["fuse"],
 	"tail_loader": ["range"],
+	"pourer": ["range"],
+	"ballast_heavy": ["plating"],
+	"gap_net": ["air"],
+	"toller": ["spread"],
 }
 
 # These come by the dozen: a sign on each would say nothing.
