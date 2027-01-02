@@ -9,6 +9,7 @@ extends SceneTree
 const BlinkCross := preload("res://tests/support/blink_cross.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
+const FenderView := preload("res://src/world/fender_view.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Game := preload("res://src/game.gd")
@@ -43,6 +44,14 @@ const GRAZE_M := 2.9
 # Along the face of a slingshot and a little toward it, so that it is touched near its end.
 const SLING_SLOPE := 0.1
 const SLING_ALONG_M := 2.4
+
+# Every strike tells the drums' view, also one on a drum whose flag is up already.
+class Strikes extends FenderView:
+	var on_drum := 0
+
+	func strike(i: int, _away: Vector3, _velocity: Vector3, _flag_up: bool) -> void:
+		on_drum += int(i == DRUM)
+
 
 var _t := T.new("blink_counts_parks_test")
 var _c: Continued
@@ -98,11 +107,14 @@ func _drum() -> void:
 	var run := _world.fender_run
 	if not _t.check("the Flume has its drums", run != null):
 		return
+	var strikes := Strikes.new()
+	run.add_child(strikes)
+	run.view = strikes
 	var place := _place("a fender drum", run.foot(DRUM) + Vector3(0.6, HIGH_M, 0.0), Vector3.FORWARD)
 	place.roll_m = FenderRun.SWEEP_MAX_M
 	place.beside_m = FenderRun.DRUM_R * 3.0
 	place.ready = run.stand_up
-	place.count = func() -> int: return run.flags_up()
+	place.count = func() -> int: return strikes.on_drum
 	await _cross.all_ways(place, HZ)
 
 

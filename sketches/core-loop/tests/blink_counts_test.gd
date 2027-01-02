@@ -2,13 +2,15 @@ extends SceneTree
 # smoke: fixed-fps=30 timeout=120s
 
 # Kest's blink carries the ball 8 m in one tick, further than the things of a park believe a ball can roll. It still went all
-# the way: a blink into a lit shot of the table makes it, one through the hoop of a cable rides it, one through an open cache
+# the way: a blink into a lit shot of the table makes it, and so does one across its edge that starts and ends outside, one through the hoop of a cable rides it, one through an open cache
 # takes its part and one through a hook touches it, each exactly once, as a fast roll does. A blink beside them counts for
 # nothing, and neither does a ball that something else puts down behind them, also in the tick of a blink or right after it.
 # The real pilot presses the real key at the real things of the first park. Only the cache is a copy on the dam's level rim, open at
 # both ends. In the other parks: blink_counts_parks_test.
 
 const Activities := preload("res://src/world/activities.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const BlinkCross := preload("res://tests/support/blink_cross.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
 const CableHoop := preload("res://src/world/cable_hoop.gd")
@@ -26,6 +28,8 @@ const CACHE := "rim_cache"
 # A name of its own keeps the blocks that dress the rim away from the lane.
 const OWN := "blink_counts_test"
 const HIGH_M := 1.3
+# A way across the mouth of a shot so far from its middle is 6 m long, less than a blink.
+const EDGE_M := 5.2
 const AWAY := Vector3(0.0, 30.0, 60.0)
 # Beside the part itself, which is taken from all round.
 const LANE_ASIDE_M := 2.5
@@ -100,6 +104,11 @@ func _shot() -> void:
 	for hz: int in [60, 120]:
 		place.roll_m = ParkTable.PLACED_MPS / hz
 		await _cross.all_ways(place, hz)
+	var edge := _place("the edge of a lit shot", _ground(at) + Vector3.BACK * EDGE_M, Vector3.RIGHT)
+	edge.roll_m = ParkTable.PLACED_MPS / 90.0
+	edge.beside_m = ParkTable.REACH_M
+	edge.ready = place.ready
+	await _cross.all_ways(edge, 90)
 
 
 func _cable() -> void:
@@ -167,7 +176,8 @@ func _pack_cache() -> void:
 			spec = one.duplicate(true)
 	spec["row"] = OWN
 	spec["through"] = true
-	_game.ctx.given.begin()
+	var given: ParkGiven = _game.ctx.given
+	given.begin()
 	map.set("activity_sites", [spec])
 	activities.rebuild_stage_sites()
 	activities.finish_build()
@@ -177,7 +187,8 @@ func _pack_cache() -> void:
 			_cache = one
 	if _cache == null:
 		return
-	_game.player.reset_to(_cache.to_global(Vector3(0.0, 2.0, 30.0)))
+	var ball: PlayerBall = _game.player
+	ball.reset_to(_cache.to_global(Vector3(0.0, 2.0, 30.0)))
 	await _cross.ticks(2)
 	var events: GameEvents = _game.events
 	events.slammed.emit(_cache.to_global(Vector3(0.0, 0.0, 3.0)), 2.0, 1.0)

@@ -21,6 +21,12 @@ static func put_down() -> void:
 	_tick = -1
 
 
+static func reset_for_tests() -> void:
+	_from = Vector3.INF
+	_to = Vector3.INF
+	_tick = -1
+
+
 # Whether the ball went from `was` to `now` on its own way. `most` is the furthest it can roll between two looks.
 static func rolled(was: Vector3, now: Vector3, most: float) -> bool:
 	return was.is_finite() and (was.distance_to(now) <= most or by_blink(was, now, most))
