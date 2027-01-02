@@ -1,5 +1,5 @@
 # The two loops of a machine's pose: mix it between the pose it comes from and the one it goes to, then put what it
-# does by itself on top and set its bones. MachinePoserNative in native/horde_stepper/machine_poser.inc does the same
+# does by itself on top and set its bones. MachinePoserNative in native/horde_stepper/machine_poser.h does the same
 # ten times as fast and takes this one's place where the library has it. A change belongs in both, and
 # machine_bones_native_test holds them against each other.
 extends RefCounted
@@ -108,7 +108,7 @@ static func of(row: Dictionary, skeleton: Skeleton3D) -> Object:
 	return bones
 
 
-# The facts of a kind in the order in which define() in machine_poser.inc reads them. `row.moves` are the facts that
+# The facts of a kind in the order in which define() in machine_poser.h reads them. `row.moves` are the facts that
 # machine_body.gd knows by the kind's name.
 static func _packed(row: Dictionary) -> PackedFloat64Array:
 	var moves: Dictionary = row.moves

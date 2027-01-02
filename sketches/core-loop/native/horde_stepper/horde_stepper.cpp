@@ -1524,7 +1524,7 @@ static void reg_method(const GDStringName *of_class, const char *name, GDExtensi
 	g_api.dtor_sn(&sn_name);
 }
 
-#include "machine_poser.inc"
+#include "machine_poser.h"
 
 static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel p_level) {
 	if (p_level != GDEXTENSION_INITIALIZATION_SCENE) return;

@@ -81,7 +81,7 @@ static inline double towards(double from, double to, double most) {
 	return std::fabs(to - from) <= most ? to : from + (to > from ? most : -most);
 }
 
-// Every machine of a kind shares these. machine_bones.gd writes them in this order in facts_of().
+// Every machine of a kind shares these. machine_bones.gd writes them in this order in _packed().
 struct PoserKind {
 	struct Bone {
 		V3 origin;
@@ -399,15 +399,18 @@ static void poser_call(void *, GDExtensionClassInstancePtr p_inst, const GDExten
 	r_err->error = GDEXTENSION_CALL_OK;
 }
 
-// define(id, facts): a kind, as facts_of() in machine_bones.gd writes it.
+// define(id, facts): a kind, as _packed() in machine_bones.gd writes it.
 static void poser_define(MachinePoser &, PoserArgs &args, GDExtensionVariantPtr) {
 	const int64_t id = args.whole();
 	GDPackedArray packed;
 	g_api.from_var_pf64(&packed, args.next());
-	const double *at = g_api.pf64_index_const(&packed, 0);
-	auto number = [&at]() { return *at++; };
-	auto whole = [&at]() { return static_cast<int32_t>(*at++); };
-	auto single = [&at]() { return static_cast<float>(*at++); };
+	const int64_t size = builtin_size(g_api.pf64_size, &packed);
+	const double *facts = size > 0 ? g_api.pf64_index_const(&packed, 0) : nullptr;
+	int64_t read = 0;
+	// Past the end it reads zeros and counts on, so a list of the wrong length is known by its count.
+	auto number = [&]() { const int64_t at = read++; return at < size ? facts[at] : 0.0; };
+	auto whole = [&number]() { return static_cast<int32_t>(number()); };
+	auto single = [&number]() { return static_cast<float>(number()); };
 	auto v3 = [&single]() { V3 v; v.x = single(); v.y = single(); v.z = single(); return v; };
 	auto quat = [&single]() { Quat q; q.x = single(); q.y = single(); q.z = single(); q.w = single(); return q; };
 	auto kind = std::make_shared<PoserKind>();
@@ -456,7 +459,9 @@ static void poser_define(MachinePoser &, PoserArgs &args, GDExtensionVariantPtr)
 		kind->poses.push_back(pose);
 	}
 	g_api.dtor_pf64(&packed);
-	(*g_poser_kinds)[id] = kind;
+	// No kind, no pose: begin() then leaves the machine without one, and every call after it is an error that is seen.
+	const bool whole_list = read == size && bones > 0 && poses > 0 && kind->root >= 0 && kind->root < bones;
+	(*g_poser_kinds)[id] = whole_list ? kind : nullptr;
 }
 
 static void poser_begin(MachinePoser &self, PoserArgs &args, GDExtensionVariantPtr) {
@@ -466,13 +471,19 @@ static void poser_begin(MachinePoser &self, PoserArgs &args, GDExtensionVariantP
 	if (self.kind) self.settle(0);
 }
 
-static void poser_settle(MachinePoser &self, PoserArgs &args, GDExtensionVariantPtr) { self.settle(args.whole()); }
+// A pose by its place in the row. One that is not there is the first.
+static int64_t pose_of(const MachinePoser &self, PoserArgs &args) {
+	const int64_t pose = args.whole();
+	return pose >= 0 && pose < static_cast<int64_t>(self.kind->poses.size()) ? pose : 0;
+}
+
+static void poser_settle(MachinePoser &self, PoserArgs &args, GDExtensionVariantPtr) { self.settle(pose_of(self, args)); }
 
 static void poser_poses(MachinePoser &self, PoserArgs &args, GDExtensionVariantPtr) {
-	self.goal = args.whole();
-	self.near_pose = args.whole();
-	self.top = args.whole();
-	self.blow_pose = args.whole();
+	self.goal = pose_of(self, args);
+	self.near_pose = pose_of(self, args);
+	self.top = pose_of(self, args);
+	self.blow_pose = pose_of(self, args);
 	self.flags = args.whole();
 }
 
@@ -483,6 +494,7 @@ static void poser_leave(MachinePoser &self, PoserArgs &args, GDExtensionVariantP
 }
 
 static void poser_tip_over(MachinePoser &self, PoserArgs &args, GDExtensionVariantPtr) {
+	if (self.kind->whirl < 0) return;
 	Quat &from = self.from_rot[self.kind->whirl];
 	from = from * turned(BACK, args.number()) * turned(UP, TAU_D / 2.0);
 }
