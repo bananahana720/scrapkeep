@@ -395,6 +395,8 @@ func _tell_phase(before: String) -> void:
 		if rules.phase == TableRules.MODE:
 			_owes_horde = true
 		if rules.phase == TableRules.PEAK:
+			var crowd: Director = _world().get(&"director")
+			crowd.horde_drops()
 			_bring_piece()
 		# A piece nobody fetched is not gone: every shot holds again what it held, for the next chain.
 		elif before == TableRules.PEAK and _pieces_paid() < TableRules.PIECES:

@@ -1,0 +1,396 @@
+extends SceneTree
+
+# The shape of a horde as the director sends it, with every living machine told to it as the world does. It rises by one
+# pack at its sign and a second when few of the first are left near the ball. Then nobody new comes until hardly anybody
+# is left, the ball has rolled on, or the park's table drops. Then two packs at once, marked as long as a horde's sign,
+# and after them it refills. Metres and machines decide, never a clock, and never more than HORDE_ROOM are there at once.
+# In the parks a whole pack finds a place from poses that got a short one or nobody: before a wall and near a rim.
+# Not covered: that park_table.gd calls horde_drops() at its peak, and that world.gd counts packs_near anew each step.
+# PLANT --plant-first -> [a horde begins with one pack]: all its packs come with the sign, as before
+# PLANT --plant-steady -> [with 4 alive near a ball that stands still nobody comes to the end of the horde]: a pack whenever there is room, as before
+# PLANT --plant-rise-soon -> [with 5 of it left near the ball no second comes]: the second comes too soon
+# PLANT --plant-rise-late -> [with 4 left the second comes, one pack]: it comes too late
+# PLANT --plant-clock -> [with 4 alive near a ball that stands still nobody comes to the end of the horde]: time alone ends the let-up
+# PLANT --plant-few -> [with 3 left within 100 m the peak comes]: one fewer is asked for
+# PLANT --plant-far -> [with 3 left within 100 m the peak comes]: machines out of reach hold the peak up
+# PLANT --plant-no-roll -> [and the peak then]: a ball that rolls on waits longer
+# PLANT --plant-roll-sum -> [a ball that takes 4 along meets nobody new before 150 m since the last pack]: metres before the last pack count too
+# PLANT --plant-no-drop -> [the table's peak brings the peak of the horde, with 4 alive]: the table is not heard
+# PLANT --plant-one -> [the peak is two whole packs at once, marked 3 s ahead, with 0 left]: the peak is one pack
+# PLANT --plant-greedy -> [which is two whole packs, with 4 alive]: the first pack takes the places of the second
+# PLANT --plant-marks -> [the peak is two whole packs at once, marked 3 s ahead, with 0 left]: its marks stand for a second
+# PLANT --plant-no-refill -> [after it one pack at a time comes as soon as it has room, with 0 left before]: nobody comes after the peak
+# PLANT --plant-room -> [never more than 14 alive and on the way at once]: those far off are not counted
+# PLANT --plant-gap -> [never more than 14 alive and on the way at once]: a pack is sent on the count of the step before, while others land
+# PLANT --plant-spot -> [park_dam: a whole pack from every pose]: the first place where one can stand is taken, as before
+# PLANT --plant-ahead -> [park_dam: a whole pack from every pose]: only the way ahead is looked at
+# guards: src/world/horde_shape.gd wanted
+# guards: src/world/horde_shape.gd sent
+# guards: src/world/horde_shape.gd rolls
+# guards: src/world/director.gd _send_wave
+# guards: src/world/director.gd _stand_groups
+# guards: src/world/director.gd _horde_spot
+# guards: src/world/director.gd _standing
+# guards: src/world/director.gd horde_drops
+# guards: src/world/director.gd tell_pack
+
+const T := preload("res://tests/support/t.gd")
+const Director := preload("res://src/world/director.gd")
+const Rhythm := preload("res://src/world/crowd_rhythm.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+
+const STEP := 1.0 / 60.0
+const SEEDS := 4
+const AHEAD := Vector2(0.0, 1.0)
+# The words of the design, not the constants of the code.
+const RISE_LEFT := 4
+const FEW := 3
+const ROLLS_ON_M := 150.0
+const NEAR_M := 100.0
+# As world.gd sets it.
+const LAND_EVERY := 2
+const DRIVE_MS := 40.0
+const ROLL_MS := 20.0
+const SOON_S := 2.0
+const WHOLE_S := 60.0
+const PLANTS := {
+	"--plant-first": ["res://src/world/director.gd", "groups if _limited else 1", "groups"],
+	"--plant-steady": ["res://src/world/horde_shape.gd", "if part != Part.PEAK:", "if false:"],
+	"--plant-rise-soon": ["res://src/world/horde_shape.gd", "near <= RISE_LEFT", "near <= RISE_LEFT + 1"],
+	"--plant-rise-late": ["res://src/world/horde_shape.gd", "near <= RISE_LEFT", "near < RISE_LEFT"],
+	"--plant-clock": ["res://src/world/horde_shape.gd", "_rolled += metres", "_rolled += metres + 0.1"],
+	"--plant-few": ["res://src/world/horde_shape.gd", "near > FEW", "near >= FEW"],
+	"--plant-far": ["res://src/world/director.gd", "\tif spot.distance_to(ball) <= PACK_NEAR_M:", "\tif true:"],
+	"--plant-no-roll": ["res://src/world/horde_shape.gd", "ROLLS_ON_M := 150.0", "ROLLS_ON_M := 200.0"],
+	"--plant-roll-sum": ["res://src/world/horde_shape.gd", "\t_rolled = 0.0\n", ""],
+	"--plant-no-drop": ["res://src/world/director.gd", "\t\t_shape.drop()", "\t\tpass"],
+	"--plant-one": ["res://src/world/horde_shape.gd", "PEAK_PACKS := 2", "PEAK_PACKS := 1"],
+	"--plant-greedy": ["res://src/world/director.gd", "(groups - stood - 1) * HORDE_PACK.x", "0"],
+	"--plant-marks": ["res://src/world/director.gd", "\t_arrival_s = CrowdRhythm.SIGN_S", "\t_arrival_s = ARRIVAL"],
+	"--plant-no-refill": ["res://src/world/horde_shape.gd", "if _owed > 0 else 1", "if _owed > 0 else 0"],
+	"--plant-room": ["res://src/world/director.gd", "mini(most - alive, _most_in_all() - alive_in_all)", "(most - alive)"],
+	"--plant-gap": ["res://src/world/director.gd", "if _wave_left > 0.0 or yard_full():", "if yard_full():"],
+	"--plant-spot": ["res://src/world/director.gd", "if stand == many:", "if true:"],
+	"--plant-ahead": ["res://src/world/director.gd", "for i in TRIES * 12:", "for i in TRIES * 6:"],
+}
+# Where a ball stood, the way it faced in degrees and the seed. Without the look for a place for all, the first of each
+# row got nobody and the last four a short pack.
+const POSES := {
+	"park_dam": [Vector4i(256, 430, 332, 35), Vector4i(240, 86, 23, 45), Vector4i(-228, 592, 167, 49), Vector4i(51, 702, 110, 52), Vector4i(-236, 496, 164, 58), Vector4i(221, 181, 9, 66), Vector4i(-11, 349, 211, 25), Vector4i(12, 483, 51, 53), Vector4i(106, 402, 293, 57), Vector4i(210, 64, 348, 62)],
+	"park_flume": [Vector4i(504, 415, 332, 35), Vector4i(-755, 626, 167, 49), Vector4i(-30, 770, 110, 52), Vector4i(-775, 501, 164, 58), Vector4i(512, 361, 306, 84), Vector4i(-525, -765, 278, 98), Vector4i(-148, 24, 105, 10), Vector4i(-19, -201, 108, 31), Vector4i(-148, -36, 120, 156), Vector4i(90, 175, 88, 243)],
+	"park_pit": [Vector4i(340, 129, 332, 35), Vector4i(-445, 285, 167, 49), Vector4i(7, 392, 110, 52), Vector4i(-457, 193, 164, 58), Vector4i(345, 88, 306, 84), Vector4i(-301, -749, 278, 98), Vector4i(314, -204, 23, 45), Vector4i(79, -707, 306, 56), Vector4i(-362, -710, 288, 85), Vector4i(69, -198, 213, 114)],
+	"park_sinkhole": [Vector4i(267, 185, 332, 35), Vector4i(246, -127, 23, 45), Vector4i(-363, 332, 167, 49), Vector4i(0, 433, 110, 52), Vector4i(-372, 245, 164, 58), Vector4i(271, 147, 306, 84), Vector4i(-26, 45, 259, 3), Vector4i(-280, -550, 8, 21), Vector4i(83, 63, 15, 30), Vector4i(210, 11, 160, 38)],
+	"park_islands": [Vector4i(371, 367, 332, 35), Vector4i(346, -66, 23, 45), Vector4i(-365, 571, 167, 49), Vector4i(59, 710, 110, 52), Vector4i(-377, 450, 164, 58), Vector4i(375, 314, 306, 84), Vector4i(-60, 580, 303, 24), Vector4i(-62, -670, 350, 47), Vector4i(318, 54, 9, 66), Vector4i(-312, -619, 169, 121)],
+	"park_crown": [Vector4i(585, 385, 332, 35), Vector4i(-577, 590, 167, 49), Vector4i(92, 730, 110, 52), Vector4i(-595, 468, 164, 58), Vector4i(593, 331, 306, 84), Vector4i(-365, -766, 278, 98), Vector4i(76, 409, 158, 23), Vector4i(88, 16, 167, 88), Vector4i(134, -704, 259, 208), Vector4i(-545, 319, 184, 323)],
+}
+
+var _t := T.new("horde_shape_test")
+
+
+# One horde on open ground: the ball, the machines that came and drive to it, and those that stay where they are.
+class Field:
+	var director: Director
+	var ball := Vector2.ZERO
+	var velocity := Vector2.ZERO
+	var near: Array[Vector2] = []
+	var parked: Array[Vector2] = []
+	# The packs that were sent in the last step, each as the arrivals it stands for.
+	var sent: Array[Array] = []
+	var most := 0
+	var rolled_m := 0.0
+	var _seen := -1
+
+	func _init(row: Dictionary, seed_value: int) -> void:
+		director = Director.new(seed_value)
+		director.author(row, ParkDefs)
+		director.play_rect = Rect2(-3000.0, -3000.0, 6000.0, 6000.0)
+		director.rhythm = Rhythm.new(seed_value)
+		director.land_every = LAND_EVERY
+		var _called := director.call_horde(ball)
+
+	func step() -> void:
+		ball += velocity * STEP
+		rolled_m += velocity.length() * STEP
+		director.packs_near = 0
+		director.pack_near = false
+		var held := 0
+		for spot: Vector2 in near + parked:
+			director.tell_pack(spot, ball)
+			held += int(spot.distance_to(ball) <= Director.HOLD_M)
+		director.alive_in_all = near.size() + parked.size()
+		var due := director.advance(STEP, held, ball, velocity, AHEAD)
+		var fresh := {}
+		for arrival: Dictionary in director.arrivals:
+			var pack: int = arrival["pack"]
+			if pack > _seen:
+				var mates: Array = fresh.get_or_add(pack, [])
+				mates.append(arrival.duplicate())
+		sent.clear()
+		for pack: int in fresh:
+			var mates: Array = fresh[pack]
+			sent.append(mates)
+			_seen = maxi(_seen, pack)
+			rolled_m = 0.0
+		for i in near.size():
+			near[i] = near[i].move_toward(ball, DRIVE_MS * STEP)
+		for spawn: Dictionary in due:
+			var at: Vector2 = spawn["at"]
+			near.append(at)
+		most = maxi(most, near.size() + parked.size() + director.arrivals.size())
+
+	func leave(many: int) -> void:
+		near = near.slice(0, many)
+
+	# Steps until somebody is sent, INF when nobody was within `seconds`.
+	func next_s(seconds: float) -> float:
+		for i in ceili(seconds / STEP):
+			step()
+			if not sent.is_empty():
+				return (i + 1) * STEP
+		return INF
+
+	# Steps until everybody on the way has landed and the gap after it is over. Answers how many packs were sent meanwhile.
+	func settle() -> int:
+		var packs := 0
+		while not director.arrivals.is_empty():
+			step()
+			packs += sent.size()
+		for _i in ceili(SOON_S / STEP):
+			step()
+			packs += sent.size()
+		return packs
+
+	# To the let-up: both packs of the rise have landed and `many` machines are left near the ball.
+	func let_up(many: int) -> void:
+		step()
+		var _first := settle()
+		leave(RISE_LEFT)
+		var _second_s := next_s(SOON_S)
+		while not director.arrivals.is_empty():
+			step()
+		leave(many)
+
+	func sizes() -> Array[int]:
+		var out: Array[int] = []
+		for pack: Array in sent:
+			out.append(pack.size())
+		return out
+
+	# Two whole packs whose marks stand as long as a horde's sign.
+	func is_peak() -> bool:
+		return sent.size() == 2 and sizes().all(_whole) and sent.all(_long_marks)
+
+	static func _whole(many: int) -> bool:
+		return many >= 5 and many <= 7
+
+	static func _long_marks(pack: Array) -> bool:
+		return pack.all(func(a: Dictionary) -> bool:
+			var lead: float = a.get("lead", 0.0)
+			var left: float = a["left"]
+			return is_equal_approx(lead, Rhythm.SIGN_S) and is_equal_approx(left, Rhythm.SIGN_S))
+
+	func rests() -> bool:
+		return director.rhythm.phase in [Rhythm.Phase.REST, Rhythm.Phase.BUILD]
+
+
+func _initialize() -> void:
+	for plant: String in PLANTS:
+		if T.plant_active(plant):
+			var row: Array = PLANTS[plant]
+			var path: String = row[0]
+			var line: String = row[1]
+			var instead: String = row[2]
+			var script: GDScript = load(path)
+			assert(script.source_code.contains(line), "the planted line is gone")
+			script.source_code = script.source_code.replace(line, instead)
+			var reloaded := script.reload()
+			assert(reloaded == OK, "the plant does not compile")
+	_rises()
+	_lets_up()
+	_rolls_on()
+	_drops()
+	_drops_when_full()
+	_peaks()
+	_room()
+	_in_the_parks()
+	quit(_t.verdict())
+
+
+func _fields() -> Array[Field]:
+	var out: Array[Field] = []
+	for row: Dictionary in ParkDefs.DEFS:
+		for seed_value in SEEDS:
+			out.append(Field.new(row, seed_value))
+	return out
+
+
+func _none_wrong(label: String, wrong: Array) -> void:
+	var _told := _t.check(label, wrong.is_empty(), "%d wrong: %s" % [wrong.size(), wrong.slice(0, 5)])
+
+
+func _rises() -> void:
+	var first := []
+	var early := []
+	var second := []
+	for field: Field in _fields():
+		field.step()
+		var sizes := field.sizes()
+		var more := field.settle()
+		if sizes.size() != 1 or not Field._whole(sizes[0]) or more > 0:
+			first.append([sizes, more])
+		field.leave(RISE_LEFT + 1)
+		# The pack may be no larger than that, and then nobody has fallen yet.
+		var early_s := field.next_s(5.0)
+		if early_s < INF:
+			early.append(snappedf(early_s, 0.01))
+		field.leave(RISE_LEFT)
+		var second_s := field.next_s(SOON_S)
+		if second_s == INF or field.sent.size() != 1:
+			second.append([second_s, field.sizes()])
+	_none_wrong("a horde begins with one pack", first)
+	_none_wrong("with %d of it left near the ball no second comes" % (RISE_LEFT + 1), early)
+	_none_wrong("with %d left the second comes, one pack" % RISE_LEFT, second)
+
+
+func _lets_up() -> void:
+	var came := []
+	var lasted := INF
+	var few := []
+	for field: Field in _fields():
+		field.let_up(FEW + 1)
+		var steps := 0
+		while not field.rests() and steps * STEP < WHOLE_S:
+			field.step()
+			steps += 1
+			if not field.sent.is_empty():
+				came.append([snappedf(steps * STEP, 0.01), field.sizes()])
+				break
+		lasted = minf(lasted, steps * STEP)
+	_none_wrong("with %d alive near a ball that stands still nobody comes to the end of the horde" % (FEW + 1), came)
+	var _told := _t.check("and it lasts long enough to say so", lasted >= 25.0, "%.1f s" % lasted)
+	for field: Field in _fields():
+		field.let_up(FEW)
+		# One more lives, but out of the ball's reach.
+		field.parked.append(field.ball + Vector2(NEAR_M + 5.0, 0.0))
+		if field.next_s(SOON_S) == INF or not field.sent.all(Field._long_marks):
+			few.append(field.sizes())
+	_none_wrong("with %d left within %d m the peak comes" % [FEW, int(NEAR_M)], few)
+
+
+func _rolls_on() -> void:
+	var early := []
+	var late := []
+	var thin := []
+	for field: Field in _fields():
+		field.velocity = AHEAD * ROLL_MS
+		field.let_up(FEW + 1)
+		var from := field.rolled_m
+		while field.sent.is_empty() and from < ROLLS_ON_M * 2.0:
+			field.step()
+			if field.sent.is_empty():
+				from = field.rolled_m
+		if from < ROLLS_ON_M - 1.0:
+			early.append(roundi(from))
+		elif from > ROLLS_ON_M + 1.0 or not field.sent.all(Field._long_marks):
+			late.append([roundi(from), field.sizes()])
+		if not field.is_peak():
+			thin.append(field.sizes())
+	_none_wrong("a ball that takes %d along meets nobody new before %d m since the last pack" % [FEW + 1, int(ROLLS_ON_M)], early)
+	_none_wrong("and the peak then", late)
+	_none_wrong("which is two whole packs, with %d alive" % (FEW + 1), thin)
+
+
+func _drops() -> void:
+	var wrong := []
+	var thin := []
+	for field: Field in _fields():
+		field.let_up(FEW + 1)
+		field.director.horde_drops()
+		if field.next_s(SOON_S) == INF or not field.sent.all(Field._long_marks):
+			wrong.append(field.sizes())
+		if not field.is_peak():
+			thin.append(field.sizes())
+	_none_wrong("the table's peak brings the peak of the horde, with %d alive" % (FEW + 1), wrong)
+	_none_wrong("and that is two whole packs, with %d alive" % (FEW + 1), thin)
+
+
+# The table comes to its peak while there is no room for anybody. The peak comes once there is.
+func _drops_when_full() -> void:
+	var wrong := []
+	for field: Field in _fields():
+		field.let_up(FEW + 1)
+		while field.near.size() < Director.HORDE_ROOM - 2:
+			field.near.append(field.ball + Vector2(10.0, 0.0))
+		field.director.horde_drops()
+		var full_s := field.next_s(5.0)
+		field.leave(0)
+		var then_s := field.next_s(5.0)
+		if full_s < INF or then_s == INF or not field.is_peak():
+			wrong.append([full_s, then_s, field.sizes()])
+	_none_wrong("a peak of the table that finds the park full comes when there is room", wrong)
+
+
+func _peaks() -> void:
+	for left: int in [FEW, 0]:
+		var wrong := []
+		var refills := []
+		for field: Field in _fields():
+			field.let_up(left)
+			# With nobody left at all the horde goes on all the same: more of it is to come.
+			var _peak_s := field.next_s(SOON_S)
+			if not field.is_peak():
+				wrong.append(field.sizes())
+			var more := field.settle()
+			field.leave(FEW * 2 + 2)
+			var refill_s := field.next_s(SOON_S)
+			if refill_s == INF or field.sent.size() != 1:
+				refills.append([more, refill_s, field.sizes()])
+		_none_wrong("the peak is two whole packs at once, marked %d s ahead, with %d left" % [int(Rhythm.SIGN_S), left], wrong)
+		_none_wrong("after it one pack at a time comes as soon as it has room, with %d left before" % left, refills)
+
+
+# Some machines stand far off, where only the count of all living ones knows them. The near ones fall one by one.
+func _room() -> void:
+	var most := 0
+	var least := 99
+	var packs := 0
+	for far: int in [0, 3, 5]:
+		for fall_s: float in [0.1, 0.6]:
+			for field: Field in _fields():
+				for i in far:
+					field.parked.append(Vector2(-400.0 - 10.0 * i, 0.0))
+				var steps := 0
+				field.step()
+				while not field.rests() and steps * STEP < WHOLE_S:
+					steps += 1
+					field.step()
+					packs += field.sent.size()
+					if steps % roundi(fall_s / STEP) == 0:
+						field.leave(maxi(0, field.near.size() - 1))
+				most = maxi(most, field.most)
+				least = mini(least, field.most)
+	var _told := _t.check("never more than %d alive and on the way at once" % Director.HORDE_ROOM, Director.HORDE_ROOM == 14 and most <= 14 and least >= 10 and packs > 400,
+		"%d at most, %d in the emptiest horde, %d packs" % [most, least, packs])
+
+
+func _in_the_parks() -> void:
+	for row: Dictionary in ParkDefs.DEFS:
+		var map_id: String = row["map"]
+		var poses: Array = POSES.get(map_id, [])
+		var map: RefCounted = Director.read_park(map_id)["map"]
+		var ground: Rect2 = map.get("play_rect")
+		var wrong := []
+		for pose: Vector4i in poses:
+			var director := Director.new(pose.w)
+			director.author(row, ParkDefs)
+			director.use_row(row)
+			director.threat = row["threat"]
+			director.play_rect = ground
+			director.rhythm = Rhythm.new(pose.w)
+			var ball := Vector2(pose.x, pose.y)
+			var _called := director.call_horde(ball)
+			var _due := director.advance(STEP, 0, ball, Vector2.ZERO, Vector2.from_angle(deg_to_rad(pose.z)))
+			if not Field._whole(director.arrivals.size()):
+				wrong.append([pose, director.arrivals.size()])
+		var _told := _t.check("%s: a whole pack from every pose" % map_id, not poses.is_empty() and wrong.is_empty(),
+			"%d of %d got fewer than 5, as [pose, machines]: %s" % [wrong.size(), poses.size(), wrong.slice(0, 4)])

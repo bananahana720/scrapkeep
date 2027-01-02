@@ -195,6 +195,7 @@ func _drives_up() -> void:
 			var _due := director.advance(1.0 / 60.0, 0)
 			ticks += 1
 			director.pack_near = false
+			director.packs_near = 0
 			director.tell_pack(Vector2(far, 0.0), Vector2.ZERO)
 		lasted.append(roundi(ticks / 60.0))
 	told = _t.check("machines 90 m away are still coming, 110 m away they are left behind", lasted[0] >= 8 and lasted[1] <= 5, str(lasted))
@@ -220,6 +221,7 @@ func _sent_at(director: Director, seconds: float) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	for i in roundi(seconds * 60):
 		var before := director.arrivals.size()
+		director.packs_near = 0
 		director.tell_pack(Vector2(10.0, 0.0), Vector2.ZERO)
 		var due := director.advance(1.0 / 60.0, 0)
 		var more := director.arrivals.size() + due.size() - before
@@ -242,7 +244,7 @@ func _waves() -> void:
 		gaps.append(snappedf(at[i].x - at[i - 1].x, 0.01))
 	var whole := _machines(at)
 	told = _t.check("a horde sends more groups and then stops", at.size() >= 3 and whole < Director.HORDE_COUNT and at.back().x < 20.0, "%d groups, %d machines after the sign, the last at %.1f s" % [at.size(), whole, at.back().x if not at.is_empty() else -1.0])
-	told = _t.check("WAVE_S apart", at.size() > 1 and absf(at[0].x - Director.WAVE_S) < 0.1 and gaps.all(func(gap: float) -> bool: return absf(gap - Director.WAVE_S) < 0.05), "first after %.2f s, then %s" % [at[0].x if not at.is_empty() else -1.0, gaps])
+	told = _t.check("WAVE_S apart or more", at.size() > 1 and absf(at[0].x - Director.WAVE_S) < 0.1 and gaps.all(func(gap: float) -> bool: return gap > Director.WAVE_S - 0.05), "first after %.2f s, then %s" % [at[0].x if not at.is_empty() else -1.0, gaps])
 	for hold: String in ["charging", "away"]:
 		var held := _in_horde()
 		held.set(hold, true)

@@ -2409,6 +2409,7 @@ func director_held(dismiss_left := false) -> int:
 	director.strike_near = false
 	var crowd: Director = director
 	crowd.pack_near = false
+	crowd.packs_near = 0
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not enemy is Node3D:
 			continue

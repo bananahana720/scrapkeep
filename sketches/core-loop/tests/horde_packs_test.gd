@@ -75,6 +75,7 @@ func _horde(director: Director, ball: Vector2, killed: bool) -> Dictionary:
 	var living := 0
 	var begun := false
 	for _i in 200 * 60:
+		director.packs_near = 0
 		director.tell_pack(ball + Vector2(10.0, 0.0), ball)
 		var due := director.advance(STEP, 0, ball, Vector2.ZERO, AHEAD)
 		var phase := director.rhythm.phase
@@ -321,6 +322,7 @@ func _second_horde(row: Dictionary, seed_value: int, seconds: float) -> Dictiona
 	var now := 0.0
 	while now < seconds:
 		now += COARSE
+		director.packs_near = 0
 		director.tell_pack(ball + Vector2(10.0, 0.0) if not landed.is_empty() else Vector2.INF, ball)
 		var coming := director.arrivals.size()
 		var due := director.advance(COARSE, landed.size(), ball, Vector2.ZERO, AHEAD)
