@@ -10,6 +10,7 @@ const QUARRY := "res://assets/shaders/quarry_surface.gdshaderinc"
 const MINE := "res://assets/shaders/mine_ground.gdshaderinc"
 const WEAR := "res://assets/shaders/surface_wear.gdshaderinc"
 const SHARED := ["world_surface.gdshaderinc", "world_concrete.gdshaderinc", "highdraft_", "crown_gran", "crown_glass"]
+const SCANS := "res://assets/textures/surfaces/surfaces.json"
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 
@@ -93,8 +94,43 @@ func _initialize() -> void:
 	t.check("they come back bit by bit", ruts_gone.call(12, -20) > 0.2 and ruts_gone.call(12, -20) < 0.8)
 	t.eq("and further off they are all there", ruts_gone.call(-18, -20), 0.0)
 	_check_quarry_wear()
+	_check_scan_sizes()
+	_check_scan_levels()
 	t.eq("every shader on the shared rock code compiles", _broken_shaders(), [])
 	quit(t.verdict())
+
+
+# Read from the first 30 bytes of each WebP (VP8X: width and height less one, 24 bits each), so no scan is loaded.
+func _check_scan_sizes() -> void:
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SCANS))
+	var stacks: Dictionary = table.stacks
+	var sizes: Dictionary = table.sizes
+	var _some := t.check("surfaces.json has stacks", not stacks.is_empty())
+	for stack: String in stacks:
+		for kind: String in ["_ah.webp", "_nr.webp"]:
+			var path := SCANS.get_base_dir().path_join(stack + kind)
+			var head := FileAccess.open(path, FileAccess.READ).get_buffer(30)
+			var sheet := Vector2(head.decode_u32(23) >> 8, head.decode_u32(26) >> 8) + Vector2.ONE
+			var slices := ConfigFile.new()
+			var _read := slices.load(path + ".import")
+			var grid := Vector2(slices.get_value("params", "slices/horizontal"), slices.get_value("params", "slices/vertical"))
+			var _same := t.eq("%s has layers of the size surfaces.json gives it" % path.get_file(), sheet / grid, Vector2.ONE * sizes.get(stack, table.size))
+
+
+# A fixed level is another number of pixels once a stack changes size. 0 is the whole scan, 12 always ends at the last level.
+func _check_scan_levels() -> void:
+	var read := RegEx.create_from_string("textureLod\\(\\s*world_(?:ah|nr)\\s*,\\s*\\w*(\\((?:[^()]|(?1))*\\))?\\s*,\\s*([\\d.]+)\\s*\\)")
+	var levels := 0
+	var fixed := []
+	for folder: String in ["res://assets/shaders", "res://assets/park"]:
+		for file in DirAccess.get_files_at(folder):
+			if file.get_extension() in ["gdshader", "gdshaderinc"]:
+				for found in read.search_all(FileAccess.get_file_as_string(folder.path_join(file))):
+					levels += 1
+					if found.get_string(2).to_float() > 0.0 and found.get_string(2).to_float() < 12.0:
+						fixed.append("%s: %s" % [file, found.get_string()])
+	var _found := t.check("shaders that read a scan at a level of their own are found", levels > 0, "%d" % levels)
+	var _none := t.eq("none reads a scan at a level that hangs on its size", fixed, [])
 
 
 # A shader that fails to compile has no uniforms, so one is added to each to ask for.
