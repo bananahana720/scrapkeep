@@ -2,14 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { BALL_HARM, secondsOf } from "./ball-harm.mjs";
-import {
-  DODGES,
-  ballOf,
-  dodges,
-  fromWedge,
-  jumpS,
-  rollS,
-} from "./dodge-clock.mjs";
+import { DODGES, ballOf, dodges, fromWedge, jumpS, rollS } from "./dodge-clock.mjs";
 
 const GAME = new URL("../sketches/core-loop/", import.meta.url);
 const files = new Map();
@@ -24,9 +17,7 @@ const withOld = (rel, now, old) => {
   return (file) => (file === rel ? text.replace(now, old) : read(file));
 };
 const red = (from, harm = BALL_HARM, rows = DODGES) =>
-  dodges(from, secondsOf, harm, rows).findings.map(
-    ({ key, message }) => `${key} ${message}`,
-  );
+  dodges(from, secondsOf, harm, rows).findings.map(({ key, message }) => `${key} ${message}`);
 
 test("the real game leaves time to get away from every attack", () => {
   assert.deepEqual(red(read), []);
@@ -71,9 +62,7 @@ test("a place that hurts without a row, and a row without a place, turn red", ()
   const key = "src/combat/hooker.gd _strike_whip";
   const { [key]: _row, ...rows } = DODGES;
   assert.deepEqual(
-    red(read, BALL_HARM, rows).map((one) =>
-      one.startsWith(`${key} has no row in DODGES`),
-    ),
+    red(read, BALL_HARM, rows).map((one) => one.startsWith(`${key} has no row in DODGES`)),
     [true],
   );
   const { [key]: _harm, ...harm } = BALL_HARM;
@@ -138,10 +127,7 @@ test("the time in the air agrees with a jump taken in small steps", () => {
     assert.ok(Math.abs(reckoned.up - up) < 0.03, `up over ${reach} m`);
     assert.ok(Math.abs(reckoned.over - (down - up)) < 0.03, `over ${reach} m`);
   }
-  assert.equal(
-    jumpS(ball, 1 + ball.jump ** 2 / (2 * ball.gravity) + 0.01).up,
-    Infinity,
-  );
+  assert.equal(jumpS(ball, 1 + ball.jump ** 2 / (2 * ball.gravity) + 0.01).up, Infinity);
 });
 
 // quirk: metres from a point of the wedge to its rim or to the nearer of its two straight edges.
@@ -166,9 +152,6 @@ test("the worst spot in a wedge is the one that sampling finds", () => {
         const r = nearest + ((radius - nearest) * i) / 400;
         worst = Math.max(worst, toEdge(r, (half * j) / 50, radius, half));
       }
-    assert.ok(
-      Math.abs(fromWedge(radius, deg, nearest) - worst) < 0.03,
-      `${radius} m, ${deg}`,
-    );
+    assert.ok(Math.abs(fromWedge(radius, deg, nearest) - worst) < 0.03, `${radius} m, ${deg}`);
   }
 });

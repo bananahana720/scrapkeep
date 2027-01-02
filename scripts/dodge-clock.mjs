@@ -36,50 +36,26 @@ const other = (answer, shown) => ({ answer, shown });
 // quirk: the same keys as BALL_HARM, `file function`, and one row for each attack that strikes there. `m` reads a constant of that file, or of another one. `lead` is how much a pack leader of that kind grows its marks, `body` how near its middle a ball can come.
 export const DODGES = {
   "src/combat/ballast_heavy.gd _go_live": ({ m, lead, body }) => ({
-    slam: roll(
-      m("PRIMARY_WARN"),
-      m("SLAM_RADIUS") * lead() - body(1),
-      m("SLAM_REACH"),
-    ),
+    slam: roll(m("PRIMARY_WARN"), m("SLAM_RADIUS") * lead() - body(1), m("SLAM_REACH")),
     tug: roll(m("TUG_WARN"), (m("TUG_WIDTH") / 2) * lead(), 3),
   }),
   "src/combat/bola_thrower.gd _live": ({ m, lead }) => ({
-    bola: roll(
-      m("warn_seconds") + m("FLIGHT"),
-      m("RING_RADIUS") * lead(),
-      m("RING_REACH"),
-    ),
+    bola: roll(m("warn_seconds") + m("FLIGHT"), m("RING_RADIUS") * lead(), m("RING_REACH")),
   }),
   "src/combat/boom_tender.gd _strike": ({ m, lead }) => ({
-    boom: roll(
-      m("PRIMARY_WARN"),
-      (m("LANE_WIDTH") / 2) * lead("boom_tender"),
-      3.5,
-    ),
+    boom: roll(m("PRIMARY_WARN"), (m("LANE_WIDTH") / 2) * lead("boom_tender"), 3.5),
   }),
   "src/combat/boom_tender.gd _live_buoy": ({ m, lead }) => ({
-    buoy: roll(
-      m("BUOY_WARN"),
-      (m("BUOY_WIDTH") / 2) * lead("boom_tender"),
-      3.5,
-    ),
+    buoy: roll(m("BUOY_WARN"), (m("BUOY_WIDTH") / 2) * lead("boom_tender"), 3.5),
   }),
   "src/combat/burrower.gd _go_live": ({ m, lead }) => ({
     burst: roll(m("WARN"), m("BURST_RADIUS") * lead(), 2),
   }),
   "src/combat/burrower.gd _live": ({ m, lead }) => ({
-    "wall skim": roll(
-      m("WALL_SKIM_WARN"),
-      (m("WALL_SKIM_WIDTH") / 2) * lead(),
-      3,
-    ),
+    "wall skim": roll(m("WALL_SKIM_WARN"), (m("WALL_SKIM_WIDTH") / 2) * lead(), 3),
   }),
   "src/combat/cable_crew.gd _jerk": ({ m, lead }) => ({
-    tow: roll(
-      m("warn_seconds", "src/combat/counter.gd"),
-      (m("lane_width") / 2) * lead(),
-      3.5,
-    ),
+    tow: roll(m("warn_seconds", "src/combat/counter.gd"), (m("lane_width") / 2) * lead(), 3.5),
   }),
   "src/combat/chaser.gd _step_vault": ({ m, lead }) => ({
     vault: roll(
@@ -131,34 +107,18 @@ export const DODGES = {
     whip: roll(m("WHIP_WARN"), (m("WHIP_WIDTH") / 2) * lead(), m("WHIP_REACH")),
   }),
   "src/combat/kite_drone.gd _live": ({ m, lead }) => ({
-    dive: roll(
-      m("PRIMARY_WARN") + m("DIVE"),
-      m("MARK_RADIUS") * lead(),
-      m("MARK_REACH"),
-    ),
+    dive: roll(m("PRIMARY_WARN") + m("DIVE"), m("MARK_RADIUS") * lead(), m("MARK_REACH")),
     swoop: roll(m("SWOOP_WARN"), (m("SWOOP_WIDTH") / 2) * lead(), 4),
   }),
   "src/combat/lamp_swarm.gd _live": ({ m, lead }) => ({
-    bloom: jump(
-      m("PRIMARY_WARN"),
-      m("BLOOM_REACH"),
-      "a front that runs over the ground",
-    ),
+    bloom: jump(m("PRIMARY_WARN"), m("BLOOM_REACH"), "a front that runs over the ground"),
     beam: roll(m("BEAM_WARN"), (m("BEAM_WIDTH") / 2) * lead("lamp_swarm"), 3),
   }),
   "src/combat/line_cutter.gd _live": ({ m, lead }) => ({
-    disc: roll(
-      m("PRIMARY_WARN") + m("FLIGHT"),
-      m("RING_RADIUS") * lead(),
-      m("RING_REACH"),
-    ),
+    disc: roll(m("PRIMARY_WARN") + m("FLIGHT"), m("RING_RADIUS") * lead(), m("RING_REACH")),
   }),
   "src/combat/line_cutter.gd _live_boomerang": ({ m, lead }) => ({
-    boomerang: roll(
-      m("BOOMERANG_WARN"),
-      (m("BOOMERANG_WIDTH") / 2) * lead(),
-      m("RING_REACH"),
-    ),
+    boomerang: roll(m("BOOMERANG_WARN"), (m("BOOMERANG_WIDTH") / 2) * lead(), m("RING_REACH")),
   }),
   "src/combat/mag_trapper.gd _live": ({ m }) => ({
     // quirk: a ball in the cruise tier (speed_tier.gd) is not thrown back.
@@ -168,18 +128,10 @@ export const DODGES = {
     lane: roll(m("WARN"), (m("LANE_WIDTH") / 2) * lead(), 3.5),
   }),
   "src/combat/miniboss.gd _land_slam": ({ m }) => ({
-    slam: roll(
-      m("SLAM_CROUCH") * m("PHASE_TWO_WIND") + m("SLAM_LEAP"),
-      m("SLAM_RADIUS"),
-      4,
-    ),
+    slam: roll(m("SLAM_CROUCH") * m("PHASE_TWO_WIND") + m("SLAM_LEAP"), m("SLAM_RADIUS"), 4),
   }),
   "src/combat/miniboss.gd _check_charge": ({ m }) => ({
-    charge: roll(
-      m("CUED_WARN", "src/combat/fight_phases.gd"),
-      m("CHARGE_WIDTH") / 2,
-      4,
-    ),
+    charge: roll(m("CUED_WARN", "src/combat/fight_phases.gd"), m("CHARGE_WIDTH") / 2, 4),
   }),
   "src/combat/netcaster.gd _live_drop": ({ m }) => ({
     "dropped net": roll(m("DROP_WARN"), m("FIELD_RADIUS"), m("DROP_HEIGHT")),
@@ -200,11 +152,7 @@ export const DODGES = {
     ...tricks(lead, m("AFFIX_GROWN_WARN")),
   }),
   "src/combat/plated_brute.gd _live": ({ m, lead }) => ({
-    charge: roll(
-      m("CHARGE_WARN"),
-      (m("CHARGE_WIDTH") / 2) * lead("plated_brute"),
-      2.6,
-    ),
+    charge: roll(m("CHARGE_WARN"), (m("CHARGE_WIDTH") / 2) * lead("plated_brute"), 2.6),
   }),
   "src/combat/pourer.gd _on_burned": ({ m, lead }) => ({
     slag: roll(m("WARN"), (m("WIDTH") / 2) * lead("pourer"), 1.55),
@@ -213,18 +161,10 @@ export const DODGES = {
     blast: roll(m("WARN"), m("RADIUS") * lead("powder_car"), 3.5),
   }),
   "src/combat/projectile.gd _physics_process": ({ m }) => ({
-    shell: roll(
-      m("CLUSTER_FLIGHT", "src/combat/lobber.gd"),
-      m("BLAST_RADIUS"),
-      3.5,
-    ),
+    shell: roll(m("CLUSTER_FLIGHT", "src/combat/lobber.gd"), m("BLAST_RADIUS"), 3.5),
   }),
   "src/combat/prop_crew.gd _go_live": ({ m, lead, body }) => ({
-    jack: roll(
-      m("JACK_WARN"),
-      m("JACK_RADIUS") * lead("prop_crew") - body(1, "prop_crew"),
-      2.5,
-    ),
+    jack: roll(m("JACK_WARN"), m("JACK_RADIUS") * lead("prop_crew") - body(1, "prop_crew"), 2.5),
   }),
   "src/combat/prop_crew.gd knock_prop": ({ m, lead }) => ({
     roof: roll(
@@ -259,11 +199,7 @@ export const DODGES = {
   "src/combat/tail_loader.gd _go_live": ({ m, lead, body }) => ({
     tail: roll(
       m("WARN"),
-      fromWedge(
-        m("FAN_RADIUS") * lead("tail_loader"),
-        m("FAN_HALF_DEG"),
-        body(1, "tail_loader"),
-      ),
+      fromWedge(m("FAN_RADIUS") * lead("tail_loader"), m("FAN_HALF_DEG"), body(1, "tail_loader")),
       m("FAN_REACH"),
     ),
   }),
@@ -278,11 +214,7 @@ export const DODGES = {
     slag: roll(m("SLAG_WARN"), m("SLAG_WIDTH") / 2, 3.5),
   }),
   "src/combat/warden.gd _step_counter": ({ m, body }) => ({
-    counter: roll(
-      m("COUNTER_WARN"),
-      m("CORE_RADIUS") - body(m("RADIUS"), null),
-      3.5,
-    ),
+    counter: roll(m("COUNTER_WARN"), m("CORE_RADIUS") - body(m("RADIUS"), null), 3.5),
     "counter, widest": roll(
       m("COUNTER_WARN") + m("COUNTER_WARN_PER_M") * 3.5,
       m("CORE_RADIUS") + 3.5 - body(m("RADIUS"), null),
@@ -290,11 +222,7 @@ export const DODGES = {
     ),
   }),
   "src/combat/warden.gd _pulse": ({ m, body }) => ({
-    pulse: roll(
-      m("PULSE_TELEGRAPH"),
-      m("CORE_RADIUS") - body(m("RADIUS"), null),
-      3.5,
-    ),
+    pulse: roll(m("PULSE_TELEGRAPH"), m("CORE_RADIUS") - body(m("RADIUS"), null), 3.5),
   }),
   "src/combat/warden_islands.gd _step_marks": ({ m }) => ({
     rope: roll(m("PLUCK_WARN"), m("PLUCK_WIDTH") / 2, 3.5),
@@ -313,10 +241,7 @@ export const DODGES = {
     jet: roll(m("WARN"), m("DANGER"), 2.1),
   }),
   "src/combat/warden_dam.gd step": () => ({
-    water: other(
-      "leave the lane, or ride it",
-      "three lamps count it down for 2 s or longer",
-    ),
+    water: other("leave the lane, or ride it", "three lamps count it down for 2 s or longer"),
   }),
   "src/combat/warden_dam.gd _pressure": ({ m }) => ({
     vent: roll(
@@ -331,11 +256,7 @@ export const DODGES = {
       "the arrow; glaze_warden_test looks for the way out from every place of the yard",
     ),
     "second line": roll(m("CROSS_WARN_S", GLAZE), m("LANE_HALF_M", GLAZE), 6),
-    tail: roll(
-      m("TAIL_WARN_S", GLAZE),
-      m("TAIL_M", GLAZE) - m("WHEEL_M", GLAZE) - 1,
-      3,
-    ),
+    tail: roll(m("TAIL_WARN_S", GLAZE), m("TAIL_M", GLAZE) - m("WHEEL_M", GLAZE) - 1, 3),
     roll: roll(m("curl", GLAZE), m("LANE_HALF_M", GLAZE), 6),
     landing: roll(m("thrown", GLAZE), m("LANDS_M", GLAZE), 3),
   }),
@@ -353,11 +274,7 @@ export const DODGES = {
     crane: roll(m("CRANE_WARN", BOSS), 8.5, m("CRANE_REACH", BOSS)),
   }),
   "src/boss/boss.gd _crate_hit": ({ m }) => ({
-    crate: roll(
-      m("WARN", "src/boss/crate_toss.gd"),
-      m("RADIUS", "src/boss/crate_toss.gd"),
-      3.4,
-    ),
+    crate: roll(m("WARN", "src/boss/crate_toss.gd"), m("RADIUS", "src/boss/crate_toss.gd"), 3.4),
   }),
   "src/boss/boss.gd _slag_hit": ({ m }) => ({
     slag: roll(m("CUED_WARN", BOSS), 5.25, m("SLAG_REACH", BOSS)),
@@ -366,11 +283,7 @@ export const DODGES = {
     charge: roll(m("CUED_WARN", BOSS), 5.5, 3.5),
   }),
   "src/boss/boss.gd _step_rush": ({ m }) => ({
-    rush: roll(
-      m("RUSH_WARN", BOSS),
-      m("RUSH_HALF_WIDTH", BOSS),
-      m("RUSH_REACH", BOSS),
-    ),
+    rush: roll(m("RUSH_WARN", BOSS), m("RUSH_HALF_WIDTH", BOSS), m("RUSH_REACH", BOSS)),
   }),
   "src/boss/waking.gd _catch": ({ m }) => ({
     bite: roll(m("BITE_WARN", WAKING), m("BITE_REACH", WAKING), 3.5),
@@ -389,26 +302,16 @@ export const DODGES = {
     "loose hand": roll(m("LOOSE_WARN"), m("SLAP_HALF", MIND), 3.5),
   }),
   "src/world/great_round.gd roll": () => ({
-    "great ball": other(
-      "leave the road",
-      "its shadow, hopping grit and a rumble for 2 s",
-    ),
+    "great ball": other("leave the road", "its shadow, hopping grit and a rumble for 2 s"),
   }),
   "src/presentation/great_boss.gd enter_arena": () => ({
     "great ball": other("leave the road", "its shadow"),
   }),
   "src/combat/combat.gd _curse_bites": () => ({
-    "dark ball": other(
-      "keep out of its front",
-      "arrows on the ground run before it",
-    ),
+    "dark ball": other("keep out of its front", "arrows on the ground run before it"),
   }),
   "src/combat/combat.gd setup": ({ m }) => ({
-    boil: roll(
-      m("WARN", "src/combat/silt_boil.gd"),
-      m("RADIUS", "src/combat/silt_boil.gd"),
-      3.5,
-    ),
+    boil: roll(m("WARN", "src/combat/silt_boil.gd"), m("RADIUS", "src/combat/silt_boil.gd"), 3.5),
   }),
   "src/combat/combat.gd leader_throws": ({ m }) => ({
     throw: roll(
@@ -424,11 +327,7 @@ export const DODGES = {
     fog: other("go to the lit ring", "the ring lights up first"),
   }),
   "src/world/contraptions.gd _apply_surge": ({ m }) => ({
-    surge: roll(
-      m("SURGE_WARN_S"),
-      m("SURGE_DEFAULT_HALF_WIDTH"),
-      m("SURGE_REACH"),
-    ),
+    surge: roll(m("SURGE_WARN_S"), m("SURGE_DEFAULT_HALF_WIDTH"), m("SURGE_REACH")),
   }),
   "src/world/sluice_valves.gd _apply_wash": ({ m }) => ({
     wash: roll(m("WARN_S"), m("DEFAULT_HALF_WIDTH_M"), m("DEFAULT_REACH_M")),
@@ -440,10 +339,7 @@ export const DODGES = {
     strike: roll(m("WARN"), m("RADIUS"), m("REACH")),
   }),
   "src/world/events/strike_field.gd _miss": () => ({
-    "carried bolt": other(
-      "bring it to the rod",
-      "the bolt burns down on the ball",
-    ),
+    "carried bolt": other("bring it to the rod", "the bolt burns down on the ball"),
   }),
   "src/world/world.gd _host_blasts": () => ({
     rockslide: other("leave the slope", "the lane fills before the rock comes"),
@@ -456,21 +352,15 @@ export const DODGES = {
     ),
   }),
   "src/world/world.gd _set_crews_to_work": () => ({
-    "great ball": other(
-      "leave the road",
-      "its shadow, and the signs at the road turn red",
-    ),
+    "great ball": other("leave the road", "its shadow, and the signs at the road turn red"),
   }),
 };
 
 // quirk: what an elite adds to its machine. A ring that leans lies to one side of the ball and leaves the short way out open.
 function tricksOf(text, size, perSize) {
   const out = {};
-  for (const [, name, body] of text.matchAll(
-    /^\t"(\w+)": \{"name":([\s\S]*?)\},?$/gm,
-  )) {
-    const of = (field) =>
-      Number(new RegExp(`"${field}": ([\\d.]+)`).exec(body)?.[1] ?? NaN);
+  for (const [, name, body] of text.matchAll(/^\t"(\w+)": \{"name":([\s\S]*?)\},?$/gm)) {
+    const of = (field) => Number(new RegExp(`"${field}": ([\\d.]+)`).exec(body)?.[1] ?? NaN);
     const radius = of("radius") * (1 - (of("lean") || of("aside") || 0));
     out[name] = roll(
       of("warn_seconds") + (size - 1) * perSize,
@@ -490,8 +380,7 @@ export function fromWedge(radius, halfDeg, nearest) {
 
 export function ballOf(read) {
   const text = read(TUNING);
-  const of = (name) =>
-    Number(new RegExp(`"${name}",.*"value": ([\\d.]+)`).exec(text)?.[1]);
+  const of = (name) => Number(new RegExp(`"${name}",.*"value": ([\\d.]+)`).exec(text)?.[1]);
   return {
     cruise: of("cruise"),
     push: of("drive_accel"),
@@ -508,9 +397,7 @@ export function rollS(ball, metres, speed = 0) {
   let at = 0;
   let t = 0;
   while (at < metres && t < 10) {
-    v +=
-      (ball.push * Math.min(1, Math.max(0, 1 - v / ball.cruise)) - ball.drag) *
-      STEP_S;
+    v += (ball.push * Math.min(1, Math.max(0, 1 - v / ball.cruise)) - ball.drag) * STEP_S;
     at += Math.max(0, v) * STEP_S;
     t += STEP_S;
   }
@@ -543,12 +430,12 @@ export function clock(ball, row) {
       jump: REACT_S + jumpS(ball, row.reach).up,
     };
   }
-  const jump = REACT_S + jumpS(ball, row.reach).up;
-  if (row.out === undefined) return { roll: Infinity, boost: Infinity, jump };
+  const up = REACT_S + jumpS(ball, row.reach).up;
+  if (row.out === undefined) return { roll: Infinity, boost: Infinity, jump: up };
   return {
     roll: REACT_S + rollS(ball, row.out),
     boost: REACT_S + rollS(ball, row.out, ball.boost),
-    jump,
+    jump: up,
   };
 }
 
@@ -559,16 +446,10 @@ export function dodges(read, secondsOf, harm, rows = DODGES) {
   const add = (key, message) => findings.push({ key, message });
   for (const [key, row] of Object.entries(harm))
     if ((row.by === "mark" || row.by === "sign") && !rows[key])
-      add(
-        key,
-        "has no row in DODGES of scripts/dodge-clock.mjs. Say how the player gets away",
-      );
+      add(key, "has no row in DODGES of scripts/dodge-clock.mjs. Say how the player gets away");
   for (const [key, attacks] of Object.entries(rows)) {
     if (!harm[key]) {
-      add(
-        key,
-        "has a row in DODGES of scripts/dodge-clock.mjs, but hurts the ball no more",
-      );
+      add(key, "has a row in DODGES of scripts/dodge-clock.mjs, but hurts the ball no more");
       continue;
     }
     const file = key.split(" ")[0];
@@ -577,33 +458,22 @@ export function dodges(read, secondsOf, harm, rows = DODGES) {
       kind === null
         ? 1
         : Number(
-            new RegExp(`"${kind}": \\{.*"lead_size": ([\\d.]+)`).exec(
-              read(ROSTER),
-            )?.[1] ?? m("LEAD_SIZE", MUSTER),
+            new RegExp(`"${kind}": \\{.*"lead_size": ([\\d.]+)`).exec(read(ROSTER))?.[1] ??
+              m("LEAD_SIZE", MUSTER),
           );
     const growth = m("MARK_GROWTH", "src/combat/enemy.gd");
     const lead = (kind) => 1 + (size(kind) - 1) * growth;
     const body = (radius, kind) => radius * size(kind) + 1;
-    const tricks = (grows, perSize) =>
-      tricksOf(read(AFFIXES), grows("plated_brute"), perSize);
-    for (const [name, row] of Object.entries(
-      attacks({ m, lead, body, tricks }),
-    )) {
+    const tricks = (grows, perSize) => tricksOf(read(AFFIXES), grows("plated_brute"), perSize);
+    for (const [name, row] of Object.entries(attacks({ m, lead, body, tricks }))) {
       const times = row.warn === undefined ? null : clock(ball, row);
       list.push({ key, name, ...row, times });
       if (!row.answer || (row.answer !== "roll" && !row.shown))
         add(key, `${name}: nothing shows the answer "${row.answer}"`);
       if (!times) continue;
       // quirk: a size that is not to be found is no proof.
-      if (
-        ![row.warn, row.reach, row.out ?? 0, row.pace ?? 0].every(
-          Number.isFinite,
-        )
-      ) {
-        add(
-          key,
-          `${name}: a number of its row in scripts/dodge-clock.mjs is not to be found`,
-        );
+      if (![row.warn, row.reach, row.out ?? 0, row.pace ?? 0].every(Number.isFinite)) {
+        add(key, `${name}: a number of its row in scripts/dodge-clock.mjs is not to be found`);
         continue;
       }
       const needs = row.answer === "jump" ? times.jump : times.roll;
