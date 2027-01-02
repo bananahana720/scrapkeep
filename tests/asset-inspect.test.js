@@ -793,3 +793,322 @@ test("supports valid glTF 2.0 sparse morph and base-present accessors while enfo
     /index order or range/,
   );
 });
+
+test("vertex welding canonicalizes -0.0, +0.0, and NaN payloads on aligned and fallback paths", () => {
+  const build = ({ extraByte = false, noBase = false } = {}) => {
+    const pos = Buffer.alloc(6 * 12);
+    const uv = Buffer.alloc(6 * 8);
+    const writePos = (i, x, y, z) => {
+      pos.writeUInt32LE(x, i * 12);
+      pos.writeUInt32LE(y, i * 12 + 4);
+      pos.writeUInt32LE(z, i * 12 + 8);
+    };
+    const writeUv = (i, u, v) => {
+      uv.writeUInt32LE(u, i * 8);
+      uv.writeUInt32LE(v, i * 8 + 4);
+    };
+    writePos(0, 0x00000000, 0x00000000, 0x00000000);
+    writePos(1, 0x80000000, 0x80000000, 0x80000000);
+    writePos(2, 0x00000000, 0x80000000, 0x00000000);
+    writePos(3, 0x00000000, 0x00000000, 0x00000000);
+    writePos(4, 0x00000000, 0x00000000, 0x00000000);
+    writePos(5, 0x3f800000, 0x00000000, 0x00000000);
+    writeUv(0, 0x7fc00000, 0x00000000);
+    writeUv(1, 0x7f800001, 0x80000000);
+    writeUv(2, 0xffc00123, 0x80000000);
+    writeUv(3, 0x7f800000, 0x00000000);
+    writeUv(4, 0xff800000, 0x00000000);
+    writeUv(5, 0x00000000, 0x00000000);
+    const parts = [pos, uv];
+    const bufferViews = [
+      { buffer: 0, byteOffset: 0, byteLength: pos.length },
+      { buffer: 0, byteOffset: pos.length, byteLength: uv.length },
+    ];
+    const accessors = [
+      { bufferView: 0, componentType: 5126, count: 6, type: "VEC3" },
+      { bufferView: 1, componentType: 5126, count: 6, type: "VEC2" },
+    ];
+    const attributes = { POSITION: 0, TEXCOORD_0: 1 };
+    if (extraByte) {
+      const tags = Buffer.alloc(6, 7);
+      bufferViews.push({ buffer: 0, byteOffset: pos.length + uv.length, byteLength: tags.length });
+      accessors.push({ bufferView: 2, componentType: 5121, count: 6, type: "SCALAR" });
+      attributes.TAG = accessors.length - 1;
+      parts.push(tags);
+    }
+    if (noBase) {
+      accessors.push({ componentType: 5126, count: 6, type: "VEC2" });
+      attributes.TEXCOORD_1 = accessors.length - 1;
+    }
+    const bin = Buffer.concat(parts);
+    return pack(
+      {
+        asset: { version: "2.0" },
+        buffers: [{ byteLength: bin.length }],
+        bufferViews,
+        accessors,
+        meshes: [{ primitives: [{ attributes }] }],
+        nodes: [{ mesh: 0 }],
+        scenes: [{ nodes: [0] }],
+        scene: 0,
+      },
+      bin,
+    );
+  };
+  for (const opts of [
+    {},
+    { extraByte: true },
+    { noBase: true },
+    { extraByte: true, noBase: true },
+  ]) {
+    const glb = build(opts);
+    const aligned = inspectGlb(glb);
+    assert.equal(aligned.inventory.vertices, 6);
+    assert.equal(aligned.inventory.welded_vertices, 4);
+    const unaligned = inspectGlb(Buffer.concat([Buffer.from([0]), glb]).subarray(1));
+    assert.equal(unaligned.inventory.welded_vertices, 4);
+  }
+});
+
+test("vertex welding preserves distinct vertices under real 32-bit hash collisions", () => {
+  const f32 = new Float32Array(1);
+  const i32 = new Int32Array(f32.buffer);
+  const f2i = (v) => {
+    f32[0] = v;
+    return i32[0];
+  };
+  const i2f = (bits) => {
+    i32[0] = bits;
+    return f32[0];
+  };
+  const fmix32 = (h) => {
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x85ebca6b);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0xc2b2ae35);
+    h ^= h >>> 16;
+    return h >>> 0;
+  };
+  const wordHash = (words) => {
+    let h = 0x811c9dc5 | 0;
+    for (const w of words) h = Math.imul(h ^ w, 0x01000193);
+    return fmix32(h);
+  };
+  const byteHash = (buf) => {
+    let h = 0x811c9dc5 | 0;
+    for (const b of buf) h = Math.imul(h ^ b, 0x01000193);
+    return fmix32(h);
+  };
+
+  const w0 = f2i(1.0);
+  const w1 = f2i(2.0);
+  const w2 = f2i(3.0);
+  const w0b = f2i(4.0);
+  const h0 = Math.imul((0x811c9dc5 | 0) ^ w0, 0x01000193);
+  const h0b = Math.imul((0x811c9dc5 | 0) ^ w0b, 0x01000193);
+  const w1b = h0 ^ w1 ^ h0b;
+  assert.ok(Number.isFinite(i2f(w1b)));
+  assert.notEqual(w0, w0b);
+  assert.equal(wordHash([w0, w1, w2]), wordHash([w0b, w1b, w2]));
+
+  const wordPos = Buffer.alloc(4 * 12);
+  const wordVerts = [
+    [i2f(w0), i2f(w1), i2f(w2)],
+    [i2f(w0b), i2f(w1b), i2f(w2)],
+    [0, 0, 0],
+    [i2f(w0), i2f(w1), i2f(w2)],
+  ];
+  for (let i = 0; i < wordVerts.length; i++) {
+    wordPos.writeFloatLE(wordVerts[i][0], i * 12);
+    wordPos.writeFloatLE(wordVerts[i][1], i * 12 + 4);
+    wordPos.writeFloatLE(wordVerts[i][2], i * 12 + 8);
+  }
+  const wordIdx = Buffer.alloc(6 * 4);
+  for (const [i, v] of [0, 1, 2, 3, 1, 2].entries()) wordIdx.writeUInt32LE(v, i * 4);
+  const wordBin = Buffer.concat([wordPos, wordIdx]);
+  const wordGlb = pack(
+    {
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: wordBin.length }],
+      bufferViews: [
+        { buffer: 0, byteOffset: 0, byteLength: wordPos.length },
+        { buffer: 0, byteOffset: wordPos.length, byteLength: wordIdx.length },
+      ],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 4, type: "VEC3" },
+        { bufferView: 1, componentType: 5125, count: 6, type: "SCALAR" },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    },
+    wordBin,
+  );
+  const wordRes = inspectGlb(wordGlb);
+  assert.equal(wordRes.inventory.vertices, 4);
+  assert.equal(wordRes.inventory.welded_vertices, 3);
+
+  const byteV0 = [121.46, 512.41, 295.56];
+  const byteV1 = [502.45, 268.48, 344.95];
+  const key0 = Buffer.alloc(13);
+  const key1 = Buffer.alloc(13);
+  for (let j = 0; j < 3; j++) {
+    key0.writeFloatLE(byteV0[j], j * 4);
+    key1.writeFloatLE(byteV1[j], j * 4);
+  }
+  assert.equal(key0.equals(key1), false);
+  assert.equal(byteHash(key0), byteHash(key1));
+
+  const bytePos = Buffer.alloc(4 * 12);
+  const byteVerts = [byteV0, byteV1, [0, 0, 0], byteV0];
+  for (let i = 0; i < byteVerts.length; i++) {
+    bytePos.writeFloatLE(byteVerts[i][0], i * 12);
+    bytePos.writeFloatLE(byteVerts[i][1], i * 12 + 4);
+    bytePos.writeFloatLE(byteVerts[i][2], i * 12 + 8);
+  }
+  const byteTags = Buffer.alloc(4, 0);
+  const byteBin = Buffer.concat([bytePos, wordIdx, byteTags]);
+  const byteGlb = pack(
+    {
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: byteBin.length }],
+      bufferViews: [
+        { buffer: 0, byteOffset: 0, byteLength: bytePos.length },
+        { buffer: 0, byteOffset: bytePos.length, byteLength: wordIdx.length },
+        { buffer: 0, byteOffset: bytePos.length + wordIdx.length, byteLength: byteTags.length },
+      ],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 4, type: "VEC3" },
+        { bufferView: 1, componentType: 5125, count: 6, type: "SCALAR" },
+        { bufferView: 2, componentType: 5121, count: 4, type: "SCALAR" },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0, TAG: 2 }, indices: 1 }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    },
+    byteBin,
+  );
+  const byteRes = inspectGlb(byteGlb);
+  assert.equal(byteRes.inventory.vertices, 4);
+  assert.equal(byteRes.inventory.welded_vertices, 3);
+});
+
+test("interleaved stride welding and tight bufferView bounds work on aligned and unaligned buffers", () => {
+  const interleaved = Buffer.alloc(4 * 24);
+  const rows = [
+    [0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 1],
+    [0, 0, 0, 0, 1, 0],
+    [0, 0, 0, 0, 0, 1],
+  ];
+  for (let i = 0; i < rows.length; i++)
+    for (let j = 0; j < 6; j++) interleaved.writeFloatLE(rows[i][j], i * 24 + j * 4);
+  const idx = Buffer.alloc(6 * 2);
+  for (const [i, v] of [0, 1, 2, 3, 1, 2].entries()) idx.writeUInt16LE(v, i * 2);
+  const bin = Buffer.concat([interleaved, idx]);
+  const glb = pack(
+    {
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: bin.length }],
+      bufferViews: [
+        { buffer: 0, byteOffset: 0, byteLength: interleaved.length, byteStride: 24 },
+        { buffer: 0, byteOffset: interleaved.length, byteLength: idx.length },
+      ],
+      accessors: [
+        { bufferView: 0, byteOffset: 0, componentType: 5126, count: 4, type: "VEC3" },
+        { bufferView: 0, byteOffset: 12, componentType: 5126, count: 4, type: "VEC3" },
+        { bufferView: 1, componentType: 5123, count: 6, type: "SCALAR" },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2 }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    },
+    bin,
+  );
+  const aligned = inspectGlb(glb);
+  assert.equal(aligned.inventory.vertices, 4);
+  assert.equal(aligned.inventory.welded_vertices, 3);
+  assert.deepEqual(aligned.selection.static_world_bounds, { min: [0, 0, 0], max: [1, 0, 0] });
+  const unaligned = inspectGlb(Buffer.concat([Buffer.from([0]), glb]).subarray(1));
+  assert.deepEqual(unaligned, aligned);
+
+  const tight = interleaved.subarray(0, 3 * 24 + 12);
+  const tightBin = Buffer.concat([tight, idx]);
+  const tightGlb = pack(
+    {
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: tightBin.length }],
+      bufferViews: [
+        { buffer: 0, byteOffset: 0, byteLength: tight.length, byteStride: 24 },
+        { buffer: 0, byteOffset: tight.length, byteLength: idx.length },
+      ],
+      accessors: [
+        { bufferView: 0, byteOffset: 0, componentType: 5126, count: 4, type: "VEC3" },
+        { bufferView: 1, componentType: 5123, count: 6, type: "SCALAR" },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    },
+    tightBin,
+  );
+  const tightRes = inspectGlb(tightGlb);
+  assert.equal(tightRes.inventory.welded_vertices, 2);
+  assert.deepEqual(tightRes.selection.static_world_bounds, { min: [0, 0, 0], max: [1, 0, 0] });
+});
+
+test("skipWorldBounds preserves inventory, parts, and validation including transformed finiteness", () => {
+  const bytes = fixture({
+    triangles: 2,
+    vertexCount: 4,
+    indexValues: [0, 1, 2, 3, 1, 2],
+    edit: (d) => {
+      d.nodes = [
+        { translation: [5, 0, 0], children: [1, 2, 3] },
+        { name: "lod0", mesh: 0, scale: [2, 3, 4] },
+        { name: "lod1", mesh: 0 },
+        { name: "rail-col", mesh: 0 },
+      ];
+    },
+  });
+  const full = inspectGlb(bytes);
+  const skipped = inspectGlb(bytes, { skipWorldBounds: true });
+  assert.deepEqual(skipped.inventory, full.inventory);
+  assert.deepEqual(skipped.meshes, full.meshes);
+  assert.deepEqual(skipped.parts, full.parts);
+  assert.equal(skipped.parts.length, 3);
+  assert.equal(skipped.parts[0].verts, full.meshes[0].welded_vertices);
+  assert.equal(skipped.selection.static_world_bounds, null);
+  assert.equal(skipped.selection.bounds_status, "skipped_world_bounds");
+  const { static_world_bounds: _fa, bounds_status: _fb, ...fullSel } = full.selection;
+  const { static_world_bounds: _sa, bounds_status: _sb, ...skipSel } = skipped.selection;
+  assert.deepEqual(skipSel, fullSel);
+
+  assert.throws(
+    () => inspectGlb(bytes, { nodes: [0, 1], skipWorldBounds: true }),
+    /Overlapping selected subtrees/,
+  );
+  const empty = fixture({
+    edit: (d) => {
+      d.nodes[0] = {};
+    },
+  });
+  assert.throws(() => inspectGlb(empty, { skipWorldBounds: true }), /no mesh/);
+  const cyclic = fixture({
+    edit: (d) => {
+      d.nodes[0].children = [0];
+    },
+  });
+  assert.throws(() => inspectGlb(cyclic, { skipWorldBounds: true }), /Cycle/);
+  const overflow = fixture({
+    edit: (d, b) => {
+      b.writeFloatLE(1e38, 0);
+      d.nodes[0].scale = [1e300, 1, 1];
+    },
+  });
+  assert.throws(() => inspectGlb(overflow, { skipWorldBounds: true }), /Non-finite/);
+});
