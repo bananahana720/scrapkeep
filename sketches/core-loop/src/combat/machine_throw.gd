@@ -4,6 +4,8 @@ extends RefCounted
 # The first press after that, a shot, a slam or a dash, throws it where the player looks. On a beat of the music it flies
 # faster, hits harder and goes through everything on its way. Off the beat it stops in the first machine it meets.
 # Without a press its wreck flies where the ram sent it, as ever, and then rides before the ball until the ring ends.
+# Another machine rammed or broken close by meanwhile joins it, up to MOST, and each one leaves less time. On the beat they all fly, side by
+# side. Off the beat only the first does, and the others fall away.
 # Two finds change the way it flies, not how hard it hits: it bounces off a wall once, or a throw on the beat comes back once.
 # Nothing here touches the ball or the aim.
 const Weapons := preload("res://src/combat/weapons.gd")
@@ -15,6 +17,11 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 # How long it rings at least. The ring ends just after a beat, so its last chance is a good one.
 const RING_S := 1.2
+# The most machines at once, whatever the dial beat.load says. With each one more the ring lasts RING_S through their number.
+const MOST := 3
+# Degrees between two machines of one throw, and how far beside the ball the second and the third ride.
+const FAN := deg_to_rad(16.0)
+const RIDES_OFF_M := 0.6
 # A throw from farther off than this would not read as the player's own.
 const FAR_M := 24.0
 # A machine wrecked this near before the rolling ball rings as a rammed one does.
@@ -31,6 +38,10 @@ const LEAST_MPS := 18.0
 # throw goes for, and the throw would fly through an empty place.
 const QUIET_S := 0.3
 const BEAT_HITS := 2.5
+# How much of a hit gets through armour that holds: thrown alone as with any blow, or as one of two or of three.
+const BREAKS: Array[float] = [0.2, 0.45, 0.75]
+# A press this soon after another one is no answer to the beat, or hammering a key would hit every beat.
+const ALONE_S := 0.2
 const LIFT_MPS := 2.0
 const ASIDE_MPS := 14.0
 const ASIDE_AHEAD := 0.6
@@ -75,11 +86,14 @@ class Ring:
 	var enemy: EnemyBase
 	var id := 0
 	var wreck := {}
+	# Of several, the one before the ball counts for all.
 	var left := 0.0
 	# Whether it rides before the ball and is no obstacle for it.
 	var held := false
 	# Whether it came back once already.
 	var back := false
+	# Where it rides: 0 before the ball, or -1 and 1 to the left and the right of it.
+	var side := 0.0
 	# When it began to ring.
 	var since := 0.0
 
@@ -108,7 +122,10 @@ class Flight:
 	var bounced := false
 	var back := false
 	var sends: Sends
+	var breaks := BREAKS[0]
 	var met := {}
+	# The machines of the same throw. It passes through them.
+	var mates := {}
 	# When a lobbed one is down, or 0.
 	var lands := 0.0
 	var lands_at := Vector3.ZERO
@@ -122,6 +139,8 @@ var wreck: Callable
 var heft: Callable
 var meets: Callable
 var tell: Callable
+# (enemy, how many the ball carries now), for the second and the third.
+var tell_load: Callable
 var find: Callable
 var walled: Callable
 var pin: Callable
@@ -133,7 +152,12 @@ var take_fly_on: Callable
 var looks: Callable
 var player: PlayerBall
 var ringing: Ring
+# The machines that ring with it. They share its time.
+var _beside: Array[Ring] = []
 var _flying := {}
+# Seconds since the press before.
+var _quiet := ALONE_S
+var _next_quiet := ALONE_S
 # The thrown wrecks that still fly.
 var sent: Array[Dictionary] = []
 var _clock := 0.0
@@ -159,8 +183,42 @@ func flown(delta: float) -> Array[PackedVector3Array]:
 	return out
 
 
+## The machine at this place of the load, 0 for the one before the ball, or null.
+func carried(place: int) -> Ring:
+	if place == 0 or ringing == null:
+		return ringing
+	return _beside[place - 1] if place <= _beside.size() else null
+
+
+func carries(id: int) -> bool:
+	return _ring_of(id) != null
+
+
+static func _room() -> int:
+	return clampi(int(ChallengeDials.f("beat.load")), 1, MOST)
+
+
+func _all() -> Array[Ring]:
+	var all: Array[Ring] = []
+	if ringing != null:
+		all.append(ringing)
+		all.append_array(_beside)
+	return all
+
+
+func _ring_of(id: int) -> Ring:
+	for ring in _all():
+		if ring.id == id:
+			return ring
+	return null
+
+
 func clear() -> void:
-	_let_go()
+	# None rolls off: combat ends here.
+	for ring in _all():
+		_falls(ring)
+	_beside.clear()
+	ringing = null
 	_thrown_at = -INF
 	_flying.clear()
 	# Combat moves no wreck now, so none may hang in the air.
@@ -177,12 +235,50 @@ func clear() -> void:
 func rammed(enemy: EnemyBase) -> void:
 	if not on() or not enemy.lets_through() or enemy.is_dead() or enemy.global_position.distance_to(player.ball_position()) > Tuning.RADIUS + enemy.radius + TOUCHES_M:
 		return
-	_ring(enemy, {})
-	_keep()
+	if _has_room_for(enemy):
+		_joins(enemy, {})
+	elif ringing == null or _room() == 1 or _is_far(ringing) or (_beside.is_empty() and ringing.id == enemy.get_instance_id()):
+		_ring(enemy, {})
+		_keep(ringing)
 
 
-func _keep() -> void:
-	var enemy := ringing.enemy
+func _has_room_for(enemy: EnemyBase) -> bool:
+	return ringing != null and not _is_far(ringing) and _beside.size() + 1 < _room() and _ring_of(enemy.get_instance_id()) == null
+
+
+# One that is still on its way back cannot be thrown yet, so the next one that the ball rams takes its place.
+func _is_far(ring: Ring) -> bool:
+	return (ring.wreck.is_empty() and not ring.lives()) or ring.at().distance_to(player.ball_position()) > FAR_M
+
+
+# One more for the same throw. The ring starts anew, but it is shorter for each machine: still a beat or two.
+func _joins(enemy: EnemyBase, hulk: Dictionary) -> void:
+	var one := Ring.new()
+	# As in _ring: what joins the player's throw stays for it, also if a machine on its way broke it.
+	one.since = ringing.since
+	one.enemy = enemy
+	one.id = enemy.get_instance_id()
+	one.side = -_beside[0].side if not _beside.is_empty() else _side_of(enemy.global_position)
+	if not hulk.is_empty():
+		one.wreck = hulk
+		hulk["whole"] = true
+	_beside.append(one)
+	ringing.left = MusicBeat.past_a_beat(RING_S / (_beside.size() + 1))
+	for ring in _all():
+		if ring.lives():
+			_keep(ring)
+			if ring.held:
+				ring.enemy.knockdown(ringing.left, Vector3.UP, 0.01)
+	tell_load.call(enemy, _beside.size() + 1)
+
+
+func _side_of(at: Vector3) -> float:
+	var side := player.state.velocity.slide(Vector3.UP).cross(Vector3.UP)
+	return 1.0 if (at - player.ball_position()).dot(side) >= 0.0 else -1.0
+
+
+func _keep(ring: Ring) -> void:
+	var enemy := ring.enemy
 	enemy.keeps_body = true
 	# It starts no blow of its own while the player has it.
 	AttackBudget.clock_out(enemy, ringing.left)
@@ -195,14 +291,34 @@ func takes(enemy: EnemyBase) -> bool:
 	if not on() or enemy == null or not enemy.lets_through() or enemy.body_stays():
 		return false
 	var to := enemy.global_position - player.ball_position()
+	# What falls to a blow never takes the place of what the player carries. It joins, if there is room.
+	if _room() > 1 and ringing != null and _ring_of(enemy.get_instance_id()) == null and not _has_room_for(enemy):
+		return false
 	var way := player.state.velocity.slide(Vector3.UP)
 	return to.length() <= NEAR_M and way.length() > ROLLS_MPS and to.slide(Vector3.UP).normalized().dot(way.normalized()) >= BEFORE
 
 
 # `hulk` is what combat rolls on of a wrecked machine.
 func wrecked(enemy: EnemyBase, hulk: Dictionary) -> void:
-	if on() and enemy != null and enemy.lets_through() and not enemy.body_stays():
+	if not on() or enemy == null or not enemy.lets_through() or enemy.body_stays():
+		return
+	var ring := _ring_of(enemy.get_instance_id())
+	if ring != null and not _beside.is_empty():
+		_is_wreck(ring, hulk)
+	elif _has_room_for(enemy) and enemy.global_position.distance_to(player.ball_position()) <= NEAR_M:
+		_joins(enemy, hulk)
+	elif ringing == null or ring != null or _room() == 1:
 		_ring(enemy, hulk)
+
+
+# A machine of a load that ends: its wreck takes its place, and the time runs on.
+func _is_wreck(ring: Ring, hulk: Dictionary) -> void:
+	if ring.held and ring.wreck.is_empty():
+		_set_down(ring)
+	ring.held = false
+	ring.wreck = hulk
+	hulk["whole"] = true
+	hulk["back"] = ring.back
 
 
 func _ring(enemy: EnemyBase, hulk: Dictionary) -> void:
@@ -220,22 +336,55 @@ func _ring(enemy: EnemyBase, hulk: Dictionary) -> void:
 
 
 func _let_go() -> void:
-	if ringing == null:
-		return
-	if ringing.held:
-		_set_down(ringing)
-		_make_way(ringing)
-	if is_instance_valid(ringing.enemy):
-		ringing.enemy.keeps_body = false
-	if ringing.wreck.has("rides"):
-		ringing.wreck["left"] = 0.0
-		var _rode: bool = ringing.wreck.erase("rides")
-	var _whole: bool = ringing.wreck.erase("whole")
+	var many := not _beside.is_empty()
+	for ring in _all():
+		_falls(ring, many)
+	_beside.clear()
 	ringing = null
+
+
+# One that is over leaves the others. The next one moves up before the ball.
+func _drop(ring: Ring) -> void:
+	_falls(ring)
+	_leaves(ring)
+
+
+func _leaves(ring: Ring) -> void:
+	if ring != ringing:
+		_beside.erase(ring)
+	elif _beside.is_empty():
+		ringing = null
+	else:
+		var next: Ring = _beside.pop_front()
+		next.side = 0.0
+		next.left = ringing.left
+		ringing = next
+
+
+# A wreck that was one of several rolls off to its side and still hits what stands there, or a player who only rams would
+# lose by carrying them.
+func _falls(ring: Ring, rolls_off := false) -> void:
+	if ring.held:
+		_set_down(ring)
+		_make_way(ring)
+	if is_instance_valid(ring.enemy):
+		ring.enemy.keeps_body = false
+	if ring.wreck.has("rides"):
+		ring.wreck["left"] = Weapons.HULK_SECONDS if rolls_off else 0.0
+		if rolls_off:
+			ring.wreck["vel"] = _aside(ring.wreck["at"]) * ASIDE_MPS
+			# What an earlier throw gave it is over.
+			for given: String in ["sends", "breaks"]:
+				var _had: bool = ring.wreck.erase(given)
+		var _rode: bool = ring.wreck.erase("rides")
+	var _whole: bool = ring.wreck.erase("whole")
 
 
 func step(delta: float) -> void:
 	_clock += delta
+	# The press of this step counts from the next one on.
+	_quiet = _next_quiet + delta
+	_next_quiet = 0.0 if player.struck_out else _quiet
 	if not sent.is_empty():
 		sent = sent.filter(func(hulk: Dictionary) -> bool: return hulk.has("whole"))
 	for id: int in _flying.keys():
@@ -253,19 +402,26 @@ func step(delta: float) -> void:
 		return
 	ringing.left -= delta
 	var line: Vector3 = looks.call()
-	if ringing.left <= 0.0 or (ringing.wreck.is_empty() and not ringing.lives()):
+	for ring in _all():
+		if ring.wreck.is_empty() and not ring.lives():
+			_drop(ring)
+	if ringing == null:
+		return
+	if ringing.left <= 0.0:
 		_let_go()
-	elif player.struck_out and ringing.at().distance_to(player.ball_position()) <= FAR_M:
+	elif player.struck_out and not _is_far(ringing):
 		_throw(line)
-	elif ringing.wreck.is_empty():
-		_ride_alive(delta, line)
 	else:
-		_ride(delta, line)
+		for ring in _all():
+			if ring.wreck.is_empty():
+				_ride_alive(ring, delta, line)
+			else:
+				_ride(ring, delta, line)
 
 
 # Whether the ball rolls toward it. A ball that a heavy machine threw back must not have it pulled through itself.
-func _ahead() -> bool:
-	return _before(ringing.at())
+func _ahead(ring: Ring) -> bool:
+	return _before(ring.at())
 
 
 func _before(at: Vector3) -> bool:
@@ -274,20 +430,22 @@ func _before(at: Vector3) -> bool:
 
 
 # Whether the ball is about to run past a wreck that flies slower than it rolls.
-func _caught_up(flies: Vector3) -> bool:
+func _caught_up(ring: Ring, flies: Vector3) -> bool:
 	var rolls := player.state.velocity.slide(Vector3.UP)
 	var way := rolls.normalized()
-	return flies.dot(way) < rolls.length() and (ringing.at() - player.ball_position()).dot(way) < Tuning.RADIUS + ringing.radius() + GAP_M
+	return flies.dot(way) < rolls.length() and (ring.at() - player.ball_position()).dot(way) < Tuning.RADIUS + ring.radius() + GAP_M
 
 
 # One that nobody threw falls beside the ball's way, or the ball would ram it a second time.
 func _make_way(held: Ring) -> void:
 	if not is_instance_valid(held.enemy) or held.enemy.is_dead():
 		return
+	held.enemy.redirect_knock(_aside(held.enemy.global_position), ASIDE_MPS, LIFT_MPS)
+
+
+func _aside(at: Vector3) -> Vector3:
 	var rolls := player.state.velocity.slide(Vector3.UP).normalized()
-	var side := rolls.cross(Vector3.UP)
-	var off := held.enemy.global_position - player.ball_position()
-	held.enemy.redirect_knock((side if off.dot(side) >= 0.0 else -side) + rolls * ASIDE_AHEAD, ASIDE_MPS, LIFT_MPS)
+	return (rolls.cross(Vector3.UP) * _side_of(at) + rolls * ASIDE_AHEAD).normalized()
 
 
 func _set_down(held: Ring) -> void:
@@ -297,47 +455,49 @@ func _set_down(held: Ring) -> void:
 
 
 # One that lives rides too, once its own flight is slower than the ball. It is no obstacle meanwhile.
-func _ride_alive(delta: float, sight: Vector3) -> void:
-	var enemy := ringing.enemy
-	if not ringing.held:
-		if enemy.knocked_speed() > player.state.velocity.length() or enemy.is_big_body() or not _ahead():
+func _ride_alive(ring: Ring, delta: float, sight: Vector3) -> void:
+	var enemy := ring.enemy
+	if not ring.held:
+		if enemy.knocked_speed() > player.state.velocity.length() or enemy.is_big_body() or not _ahead(ring):
 			return
-		ringing.held = true
+		ring.held = true
 		enemy.end_throw()
 		# What it was about to do is off.
 		enemy.knockdown(ringing.left, Vector3.UP, 0.01)
 		player.hold_ahead(enemy)
-	elif not _ahead():
-		_set_down(ringing)
-		ringing.held = false
+	elif not _ahead(ring):
+		_set_down(ring)
+		ring.held = false
 		return
-	enemy.apply_field_velocity(_along(delta, sight), 0.0, 0.0, 0.05)
+	enemy.apply_field_velocity(_along(ring, delta, sight), 0.0, 0.0, 0.05)
 	enemy.velocity.y = clampf((player.ball_position().y + OVER_M - enemy.global_position.y) / CATCH_UP_S, -CATCH_UP_MPS, CATCH_UP_MPS)
 
 
 # A wreck rides once its own flight has run out or the ball has caught up with it. Combat moves it by its velocity, and it
 # hits nothing meanwhile. Its body stays whole until it is thrown and hits, or the ring ends.
-func _ride(delta: float, sight: Vector3) -> void:
-	var hulk := ringing.wreck
+func _ride(ring: Ring, delta: float, sight: Vector3) -> void:
+	var hulk := ring.wreck
 	var speed: Vector3 = hulk["vel"]
 	var left: float = hulk["left"]
-	if not hulk.has("rides") and left > delta * 2.0 and speed.length() > Weapons.PIN_MIN_SPEED + 1.0 and not _caught_up(speed):
+	if not hulk.has("rides") and left > delta * 2.0 and speed.length() > Weapons.PIN_MIN_SPEED + 1.0 and not _caught_up(ring, speed):
 		return
-	if not _ahead():
-		_let_go()
+	if not _ahead(ring):
+		_drop(ring)
 	else:
 		hulk["rides"] = true
 		hulk["left"] = 1.0
-		hulk["vel"] = _along(delta, sight)
+		hulk["vel"] = _along(ring, delta, sight)
 
 
 # The speed that brings the ringing machine to its place before the ball, and keeps it there.
-func _along(delta: float, sight: Vector3) -> Vector3:
+func _along(ring: Ring, delta: float, sight: Vector3) -> Vector3:
 	var rolls := player.state.velocity
 	var way := rolls.slide(Vector3.UP)
 	way = way.normalized() if way.length() > ROLLS_MPS else sight.slide(Vector3.UP).normalized()
-	var place := player.ball_position() + rolls * delta + way * (Tuning.RADIUS + ringing.radius() + GAP_M) + Vector3.UP * OVER_M
-	return rolls + ((place - ringing.at()) / CATCH_UP_S).limit_length(CATCH_UP_MPS)
+	var before := (Tuning.RADIUS + ring.radius() + GAP_M) * (1.0 if ring.side == 0.0 else 0.5)
+	var beside := way.cross(Vector3.UP) * ring.side * (Tuning.RADIUS + ring.radius() + RIDES_OFF_M)
+	var place := player.ball_position() + rolls * delta + way * before + beside + Vector3.UP * OVER_M
+	return rolls + ((place - ring.at()) / CATCH_UP_S).limit_length(CATCH_UP_MPS)
 
 
 ## The press that threw a machine fires nothing for a moment. Held for longer, it counts as a press of the gun from then on.
@@ -355,25 +515,55 @@ func quiet_the_gun() -> void:
 		player.intent.fire_pressed = true
 
 
+# The first one goes where the player looks. On the beat the others fly to its left and its right, each at a machine of
+# its own. But if the one that the player looks at would outlive the first, as many go for it as it takes. Off the beat
+# they fall away.
 func _throw(sight: Vector3) -> void:
 	if player.intent.fire_pressed and ChallengeDials.f("beat.throw_alone") > 0.0:
 		_thrown_at = _clock
-	var held := ringing
-	var from := held.at()
-	var on_beat := MusicBeat.on_time()
-	var target := _nearest_to(sight, player.ball_position(), NEAR_LINE, {ringing.id: true}, from)
-	var to := (target.global_position if target != null else player.ball_position() + sight.slide(Vector3.UP).normalized() * STRAIGHT_M) - from
-	var way := to.slide(Vector3.UP).normalized()
-	var speed := maxf(LEAST_MPS, player.state.velocity.slide(Vector3.UP).length() + (BEAT_MPS if on_beat else PLAIN_MPS))
-	var lob_s := _lob_takes(to) if target != null and _style() == LOBS else 0.0
-	if target != null and lob_s == 0.0:
-		to = _will_be(target, from, speed) - from
-		way = to.slide(Vector3.UP).normalized()
+	var on_beat := MusicBeat.on_time() and (_quiet > ALONE_S or _room() == 1)
+	var all := _all()
+	var taken := {}
+	for ring in all:
+		taken[ring.id] = true
+	var mates := taken.duplicate()
 	var sends := Sends.new()
 	if on_beat and take_fly_on.is_valid():
 		sends.left = take_fly_on.call()
 		sends.any = sends.left > 0
 	ringing = null
+	_beside.clear()
+	var tough: EnemyBase = null
+	var lives := 0.0
+	var weighs: float = heft.call()
+	var hit := pin_damage(_mps(on_beat)) * BEAT_HITS * weighs
+	var share := BREAKS[all.size() - 1] if on_beat else BREAKS[0]
+	for ring in all:
+		if ring.side == 0.0 or on_beat:
+			var at := _send_off(ring, sight.rotated(Vector3.UP, -FAN * ring.side), on_beat, taken, mates, sends, share, tough if lives > 0.0 else null)
+			if ring.side == 0.0 and at is EnemyBase:
+				tough = at
+				lives = tough.hp
+				if tough.plating_now() > hit:
+					lives /= share
+			lives -= hit
+		else:
+			_falls(ring, true)
+
+
+# Gives back the machine that it goes for, or null.
+func _send_off(held: Ring, sight: Vector3, on_beat: bool, taken: Dictionary, mates: Dictionary, sends: Sends, share: float, all_at: Node3D) -> Node3D:
+	var from := held.at()
+	var target := all_at if all_at != null else _nearest_to(sight, player.ball_position(), NEAR_LINE, taken, from)
+	if target != null:
+		taken[target.get_instance_id()] = true
+	var to := (target.global_position if target != null else player.ball_position() + sight.slide(Vector3.UP).normalized() * STRAIGHT_M) - from
+	var way := to.slide(Vector3.UP).normalized()
+	var speed := _mps(on_beat)
+	var lob_s := _lob_takes(to) if target != null and _style() == LOBS else 0.0
+	if target != null and lob_s == 0.0:
+		to = _will_be(target, from, speed) - from
+		way = to.slide(Vector3.UP).normalized()
 	if held.wreck.is_empty():
 		if held.held:
 			_set_down(held)
@@ -383,6 +573,8 @@ func _throw(sight: Vector3) -> void:
 		flight.on_beat = on_beat
 		flight.back = held.back
 		flight.sends = sends
+		flight.breaks = share
+		flight.mates = mates
 		flight.going = way * speed
 		flight.until = _clock + maxf(FLIES_S, lob_s + CATCH_UP_S)
 		flight.lands = _clock + lob_s if lob_s > 0.0 else 0.0
@@ -390,14 +582,20 @@ func _throw(sight: Vector3) -> void:
 		_flying[held.id] = flight
 	else:
 		var _rode: bool = held.wreck.erase("rides")
-		held.wreck["hit"] = {held.id: true}
+		held.wreck["hit"] = mates.duplicate()
 		# A wreck flies in a straight line, so up or down a slope it needs the height of what it goes for.
 		var climbs := _climb(to) if target != null else 0.0
 		_send(held.wreck, (way + Vector3.UP * climbs) * speed, on_beat)
 		held.wreck["sends"] = sends
+		held.wreck["breaks"] = share
 		if lob_s > 0.0:
 			_lob(held.wreck, from, target.global_position, lob_s, speed)
 	tell.call(held.enemy if is_instance_valid(held.enemy) else null, from, way * speed, on_beat)
+	return target
+
+
+func _mps(on_beat: bool) -> float:
+	return maxf(LEAST_MPS, player.state.velocity.slide(Vector3.UP).length() + (BEAT_MPS if on_beat else PLAIN_MPS))
 
 
 static func _climb(to: Vector3) -> float:
@@ -408,8 +606,10 @@ func _ended(enemy: EnemyBase) -> void:
 	var id := enemy.get_instance_id()
 	if _flying.has(id):
 		_flies_on(enemy, _flying[id])
-	elif ringing != null and ringing.id == id and ringing.wreck.is_empty():
-		_wreck_rides()
+		return
+	var ring := _ring_of(id)
+	if ring != null and ring.wreck.is_empty():
+		_wreck_rides(ring)
 
 
 # A thrown machine that ends in the air, by its own hit or by a shot of the player's, flies on as a wreck.
@@ -421,9 +621,11 @@ func _flies_on(enemy: EnemyBase, flight: Flight) -> void:
 		hulk["bounced"] = flight.bounced
 		hulk["back"] = flight.back
 		hulk["sends"] = flight.sends
+		hulk["breaks"] = flight.breaks
+		var met: Dictionary = hulk["hit"]
+		met.merge(flight.mates)
 		if _style() == SKIPS or (flight.sends != null and flight.sends.any):
 			# Its wreck does not hit the same ones again.
-			var met: Dictionary = hulk["hit"]
 			met.merge(flight.met)
 		if _style() == SKIPS:
 			hulk["skips"] = flight.met.size()
@@ -434,23 +636,23 @@ func _flies_on(enemy: EnemyBase, flight: Flight) -> void:
 
 
 # So does one that ends while it rings: its wreck rings on.
-func _wreck_rides() -> void:
-	if ringing.held:
-		player.put_down(ringing.enemy)
-		ringing.held = false
-	if ringing.enemy.body_stays():
+func _wreck_rides(ring: Ring) -> void:
+	if ring.held:
+		player.put_down(ring.enemy)
+		ring.held = false
+	if ring.enemy.body_stays():
 		# It lies down by itself. Only alive can it be thrown.
-		ringing = null
+		_leaves(ring)
 		return
-	var going := ringing.enemy.velocity.slide(Vector3.UP)
+	var going := ring.enemy.velocity.slide(Vector3.UP)
 	if going.length() < 0.1:
 		going = player.state.velocity.slide(Vector3.UP)
-	ringing.wreck = wreck.call(ringing.enemy, going, maxf(going.length(), Weapons.PIN_MIN_SPEED + 1.0))
-	if ringing.wreck.is_empty():
-		ringing = null
+	ring.wreck = wreck.call(ring.enemy, going, maxf(going.length(), Weapons.PIN_MIN_SPEED + 1.0))
+	if ring.wreck.is_empty():
+		_leaves(ring)
 	else:
-		ringing.wreck["whole"] = true
-		ringing.wreck["back"] = ringing.back
+		ring.wreck["whole"] = true
+		ring.wreck["back"] = ring.back
 
 
 func _send(hulk: Dictionary, velocity: Vector3, on_beat: bool) -> void:
@@ -481,11 +683,12 @@ func _spend(sends: Sends, by: int, victim: Node3D, to: Vector3, speed: float) ->
 	var enemy := victim as EnemyBase
 	if sends == null or sends.left <= 0 or enemy == null or not enemy.lets_through() or to.slide(Vector3.UP).length() < 0.01:
 		return
-	if ringing != null and ringing.id == enemy.get_instance_id():
+	var ring := _ring_of(enemy.get_instance_id())
+	if ring != null:
 		# One that rang before this hit is the player's own next throw. One that it wrecked just now flies.
-		if ringing.since < _clock:
+		if ring.since < _clock:
 			return
-		ringing = null
+		_leaves(ring)
 	sends.left -= 1
 	_send_on(enemy, by, to, speed, sends)
 
@@ -576,6 +779,16 @@ func hits(carrier: Node3D) -> float:
 	return weighs * (BEAT_HITS if flight.on_beat else 1.0)
 
 
+# How much of its hit gets through armour that holds: for a wreck, and for one that lives.
+static func breaks_of(hulk: Dictionary) -> float:
+	return hulk.get("breaks", BREAKS[0])
+
+
+func breaks(carrier: Node3D) -> float:
+	var flight: Flight = _flying.get(carrier.get_instance_id())
+	return flight.breaks if flight != null else BREAKS[0]
+
+
 # A thrown machine pays for what it meets as much as that does. A plain throw is spent there. On the beat it flies on,
 # as a wreck if that was its end. True when it skips, for then it is on another way.
 func has_hit(carrier: Node3D, victim: Node3D, speed: float) -> bool:
@@ -590,7 +803,7 @@ func has_hit(carrier: Node3D, victim: Node3D, speed: float) -> bool:
 	var skips := flight.on_beat and _style() == SKIPS
 	var spent := not flight.on_beat or (skips and flight.met.size() >= SKIP_MOST)
 	if skips and not spent:
-		flight.going = _skip_from(enemy.global_position, flight.going, flight.met.merged({id: true}))
+		flight.going = _skip_from(enemy.global_position, flight.going, flight.met.merged(flight.mates).merged({id: true}))
 	if spent:
 		# Its wreck stays where it broke.
 		var _done: bool = _flying.erase(id)
@@ -686,7 +899,7 @@ func _live_comes_back(enemy: EnemyBase, flight: Flight) -> void:
 	if enemy == null or enemy.is_dead() or not flight.on_beat or flight.back or not _calls_back(enemy.global_position):
 		return
 	_ring(enemy, {})
-	_keep()
+	_keep(ringing)
 	ringing.back = true
 	ringing.left = _until_here(enemy.global_position)
 
@@ -772,7 +985,7 @@ func lobs(hulk: Dictionary, delta: float) -> bool:
 	hulk["left"] = FLIES_S
 	if share >= 1.0 or not wall.is_empty():
 		var _down: bool = hulk.erase("lob")
-		_lands(at, lob["mps"], hulk["heft"], not hulk["once"], hulk["hit"], hulk.get("sends"), int(hulk.get("of", 0)), to - from)
+		_lands(at, lob["mps"], hulk["heft"], not hulk["once"], hulk["hit"], hulk.get("breaks", BREAKS[0]), hulk.get("sends"), int(hulk.get("of", 0)), to - from)
 		hulk["left"] = 0.0
 	return true
 
@@ -788,7 +1001,9 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 	var weighs: float = heft.call()
 	# Its body comes to rest beside the one it fell on.
 	var at := enemy.global_position
-	_lands(flight.lands_at if _is_down_at(at, flight.lands_at) else at, speed, weighs, flight.on_beat, {enemy.get_instance_id(): true}, flight.sends, enemy.get_instance_id(), flight.going)
+	# Those of the same throw come down beside it.
+	var met := flight.mates.merged({enemy.get_instance_id(): true})
+	_lands(flight.lands_at if _is_down_at(at, flight.lands_at) else at, speed, weighs, flight.on_beat, met, flight.breaks, flight.sends, enemy.get_instance_id(), flight.going)
 	enemy.end_throw()
 	strike.call(enemy, "pin", pin_damage(speed) * weighs)
 	if is_instance_valid(enemy):
@@ -796,14 +1011,14 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 
 
 # What a lobbed machine does where it lands. Off the beat only the nearest one feels it.
-func _lands(at: Vector3, speed: float, weighs: float, on_beat: bool, met: Dictionary, sends: Sends, by: int, came: Vector3) -> void:
+func _lands(at: Vector3, speed: float, weighs: float, on_beat: bool, met: Dictionary, breaks_by: float, sends: Sends, by: int, came: Vector3) -> void:
 	var near: Array[Node3D] = []
 	for other: Node3D in player.get_tree().get_nodes_in_group("enemy"):
 		if not met.has(other.get_instance_id()) and other.global_position.distance_to(at) <= LOB_M and _feels(other) and _is_open(at, other.global_position):
 			near.append(other)
 	near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(at) < b.global_position.distance_to(at))
 	for other: Node3D in near.slice(0, LOB_MOST if on_beat else 1):
-		pin.call(other, other.global_position - at, speed, weighs * (BEAT_HITS if on_beat else 1.0))
+		pin.call(other, other.global_position - at, speed, weighs * (BEAT_HITS if on_beat else 1.0), breaks_by)
 		if is_instance_valid(other):
 			# The one that it came down on goes on the way of the throw, those beside it away from there.
 			var aside := (other.global_position - at).slide(Vector3.UP)
@@ -832,7 +1047,8 @@ func _feels(other: Node3D) -> bool:
 	return not other.has_method("fight") or other.call("fight") != "posture"
 
 
-# A live one that skips is thrown anew at every machine, and must not meet the same one twice.
+# A live one that skips is thrown anew at every machine, and must not meet the same one twice. Machines of one throw do
+# not hit each other.
 func has_met(carrier: Node3D, victim: Node3D) -> bool:
 	var flight: Flight = _flying.get(carrier.get_instance_id())
-	return flight != null and flight.met.has(victim.get_instance_id())
+	return flight != null and (flight.met.has(victim.get_instance_id()) or flight.mates.has(victim.get_instance_id()))
