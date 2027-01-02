@@ -7616,8 +7616,12 @@ func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
 	if profile == null or profile.fire_sfx_id == "" or not SfxBank.has_recipe(profile.fire_sfx_id):
 		var cents := _pitch_rng.randf_range(-25.0, 25.0) / 100.0
 		var pitch := Harmony.ratio(WEAPON_PITCH.get(weapon_id, 0.0) + cents)
+		var gun := WeaponFeelRegistry.canonical_id(weapon_id)
+		var own_voice: String = MixRows.GUN["voices"].get(gun, "")
 		if _gun_in_rhythm():
-			_gun_shot(pitch)
+			_gun_shot(pitch, own_voice, gun in MixRows.GUN["slow"])
+		elif own_voice != "":
+			var _own := play("shot_fired", float(MixRows.GUN["voice_db"]) + Thunder.gun_db(), Harmony.ratio(cents), "SFX", own_voice)
 		else:
 			play("shot_fired", Thunder.gun_db(), pitch)
 		return
@@ -7650,26 +7654,31 @@ var _gun_pitch := 1.0
 var _gun_voice := ""
 var _gun_phase := -1
 var _gun_ready_at := -100.0
+# The last shot was heard whole, so no click has to tell it again.
+var _gun_told := false
 
 
 func _gun_in_rhythm() -> bool:
 	return not MixRows.GUN.is_empty() and _in_fight()
 
 
-func _gun_shot(pitch: float) -> void:
+func _gun_shot(pitch: float, own_voice := "", slow := false) -> void:
 	if clock - _hard_blow_at < float(MixRows.HARD_BLOW["gun_s"]):
 		return
-	var paused := clock - _gun_at > float(MixRows.GUN["pause_s"])
+	var paused := clock - _gun_at > float(MixRows.GUN["slow_pause_s" if slow else "pause_s"])
 	_gun_at = clock
 	_gun_pitch = pitch
+	_gun_told = paused
 	var own: Array = MixRows.GUN["own"].get(String(_weapon_cadence().get("trigger", "")), [])
-	var voice: String = _gun_voice if _gun_voice in own else ("" if own.is_empty() else own[0])
+	var voice: String = _gun_voice if _gun_voice in own else (own_voice if own_voice != "" or own.is_empty() else own[0])
 	_gun_voice = ""
 	if not paused:
 		return
 	_gun_first_at = clock
 	if voice == "":
 		var _plain := play("shot_fired", Thunder.gun_db(), pitch)
+	elif voice == own_voice:
+		var _own := play("shot_fired", float(MixRows.GUN["voice_db"]) + Thunder.gun_db(), 1.0, "SFX", voice)
 	else:
 		play(voice, float(MixRows.GUN["first_db"]) + Thunder.gun_db())
 
@@ -7677,7 +7686,7 @@ func _gun_shot(pitch: float) -> void:
 # The shots after the first are heard as one click a beat, between two beats, for as long as they go on.
 func tend_gun() -> void:
 	var beat := grid_unit(1)
-	if clock - _gun_at > float(beat) / Harmony.RATE or not _gun_in_rhythm():
+	if _gun_told or clock - _gun_at > float(beat) / Harmony.RATE or not _gun_in_rhythm():
 		_gun_phase = -1
 		return
 	var before := _gun_phase
