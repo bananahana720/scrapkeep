@@ -1,25 +1,47 @@
 {
  "assets": [
   {
-   "id": "w4_stoker",
-   "path": "res://assets/models/world_four/w4_stoker.glb",
+   "id": "w4_stoker_1",
+   "path": "res://assets/models/world_four/w4_stoker_1.glb",
    "class": "enemy",
    "ships": true,
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
-    "recipe": "tools/blender/world_four/build_world4_crews.py",
-    "note": "World 4 stoker crew body: clay kiln-skittle, bronze joints/neck collar, ash sleeves, arched crown lantern rod, dark brown belly hopper."
+    "recipe": "tools/blender/world_four/build_stokers.py",
+    "note": "Number 1 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_1.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
    }
   },
   {
-   "id": "w4_stoker_shovel",
-   "path": "res://assets/models/world_four/w4_stoker_shovel.glb",
+   "id": "w4_stoker_2",
+   "path": "res://assets/models/world_four/w4_stoker_2.glb",
    "class": "enemy",
    "ships": true,
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
-    "recipe": "tools/blender/world_four/build_world4_crews.py",
-    "note": "World 4 stoker crew body carrying a coal shovel low at the side."
+    "recipe": "tools/blender/world_four/build_stokers.py",
+    "note": "Number 2 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_2.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+   }
+  },
+  {
+   "id": "w4_stoker_3",
+   "path": "res://assets/models/world_four/w4_stoker_3.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/stoker_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_stokers.py",
+    "note": "Number 3 of a crew of four, with the shovel. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_3.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
+   }
+  },
+  {
+   "id": "w4_stoker_4",
+   "path": "res://assets/models/world_four/w4_stoker_4.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/stoker_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_stokers.py",
+    "note": "Number 4 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_4.glb. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Cut, painted and given lantern and joints by the recipe."
    }
   },
   {
@@ -41,7 +63,7 @@
    "loader": "res://src/presentation/sweeper_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_world4_crews.py",
-    "note": "World 4 groove sweeper body: 1.9 m wide flared bristle skirt, clay torso, ash mantle, bronze hoop, brow lamp +4 cm forward, soft tail lamp."
+    "note": "World 4 groove sweeper, one skin with a bone in each joint: a swinging 1.9 m bristle skirt that shows the boots, hips, chest, head with a brow lamp, two-part arms and legs, hands."
    }
   },
   {
@@ -52,7 +74,7 @@
    "loader": "res://src/presentation/sweeper_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_world4_crews.py",
-    "note": "World 4 sweepers 6 m rotating round brush: smooth bronze hub, 36 uneven tapered bristle tufts reaching ground, twin-arm push yoke with rear casters."
+    "note": "World 4 sweepers 6 m rotating round brush: smooth bronze hub, 36 uneven tapered bristle tufts reaching ground, twin-arm push yoke with rear casters and an upper rail to hold it by when it is tipped up."
    }
   }
  ]

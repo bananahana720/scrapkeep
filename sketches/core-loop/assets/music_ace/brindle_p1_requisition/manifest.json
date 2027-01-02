@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "070b0c26-2b3e-a770-e7bf-378959597d2f.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/renders/lab-round7-1/brindle-p1-requisition/070b0c26-2b3e-a770-e7bf-378959597d2f.wav",
-   "stretched": "/home/andrew/scratch/w16/phase/stretched/brindle_p1_requisition.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/renders/lab-round7-1/brindle-p1-requisition/070b0c26-2b3e-a770-e7bf-378959597d2f.wav",
+   "stretched": "local/scratch/w16/phase/stretched/brindle_p1_requisition.wav",
    "bpm_before": 137.94,
    "bpm_after": 138.01,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/brindle_p1_requisition/drums.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/brindle_p1_requisition/drums.wav",
      "sha256": "42403ad12d601630b193cc63825cc0e0c534e4fdc689343dac776db1fd1e85b6"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/brindle_p1_requisition/bass.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/brindle_p1_requisition/bass.wav",
      "sha256": "7b31418e3fa9b28b2f57eecf9da3aa6132adc5dc329c10e86a8a704908b0b1a6"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/brindle_p1_requisition/other.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/brindle_p1_requisition/other.wav",
      "sha256": "60f72aa0d0b43ee40c22e4d4a3be3713df9bd024e9061e11b004cf8732feac2d"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/brindle_p1_requisition/vocals.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/brindle_p1_requisition/vocals.wav",
      "sha256": "fb4ffce4312268a89d767e41eb67682f58f4185b480aef62c02fc045c121e48c"
     }
    },

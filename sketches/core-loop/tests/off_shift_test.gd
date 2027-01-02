@@ -1,19 +1,19 @@
 # smoke: solo
 extends SceneTree
 # guards: src/presentation/audio.gd _connect_all
-# PLANT --plant-box-gap -> [the gap to a long part is the one to its metal]
-# PLANT --plant-company -> [nothing of the lamp_swarm hangs about the ball]
 
 # A beaten heavy machine stays where it fell, harmless, and never costs the
 # ball any speed. A light one leaves parts that roll on, within a fixed number.
 # PLANT --plant-afloat -> [ballast_heavy lies on the ground]
 # PLANT --plant-upright -> [ballast_heavy is much lower than it stood]
+# PLANT --plant-lit -> [the lamps of anchor_crew are out]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Shares := preload("res://tests/support/shares.gd")
-# One run of all of it takes too long. The second file plays what comes after the first wrecks.
-const FILES := ["off_shift_test", "off_shift_late_test"]
+# One run of all of it takes too long. The second file plays what the ball feels of the wrecks, the third how far a wreck
+# is shoved, the last how wrecks and their pieces go.
+const FILES := ["off_shift_test", "off_shift_ball_test", "off_shift_late_test", "off_shift_pieces_test"]
 const Roster := preload("res://src/combat/roster.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -108,10 +108,14 @@ func _run() -> void:
 	ball = game.player.shown_position()
 	var share := Shares.mine(self, FILES)
 	if share == 0:
-		Shares.all_there(t, FILES, 2)
+		Shares.all_there(t, FILES, 4)
 		await _first_wrecks()
+	elif share == 1:
+		await _ball_among_wrecks()
+	elif share == 2:
+		await _shoved_wrecks()
 	else:
-		await _later_wrecks()
+		await _wrecks_go()
 	game.events.stage_content_cleared.emit("arena")
 	await _frames(0.05)
 	t.check("the next place starts empty", OffShift.standing(self).is_empty())
@@ -132,17 +136,23 @@ func _first_wrecks() -> void:
 		await _lies_on_the_ground(kind)
 	await _falls_where_no_ground_is()
 	await _paint_comes_off()
+
+
+func _ball_among_wrecks() -> void:
 	for kind in ["plated_brute", "ballast_heavy"]:
 		await _ball_keeps_speed(kind)
 	await _never_throws_a_resting_ball()
 	await _nothing_trails_the_ball()
 
 
-func _later_wrecks() -> void:
+func _shoved_wrecks() -> void:
 	await _stands_where_it_fell()
 	await _leaves_a_spent_ball()
 	await _bump_at_every_rate()
 	await _shoved_into_a_pack()
+
+
+func _wrecks_go() -> void:
 	await _signs_off_last()
 	await _never_too_many()
 	await _light_parts()
@@ -234,7 +244,11 @@ func _lies_on_the_ground(kind: String) -> void:
 	var over := tilt.basis.y.angle_to(under.normal)
 	t.check("%s has the slope of the ground" % kind, absf(over - body.rests_at()) < 0.05 and over > 1.3, "%.0f degrees" % rad_to_deg(over))
 	var views := tilt.get_child(0).find_children("*", "GeometryInstance3D", true, false).filter(func(view) -> bool: return view.is_visible_in_tree())
-	t.check("the lamps of %s are out" % kind, views.size() > 1 and views.all(func(view) -> bool: return view.get_instance_shader_parameter(&"inst_dim") == 1.0))
+	# A machine with a body of its own is one skin, so one view can be all of it.
+	if T.plant_active("--plant-lit"):
+		views[0].set_instance_shader_parameter(&"inst_dim", 0.0)
+	var lit := views.filter(func(view) -> bool: return view.get_instance_shader_parameter(&"inst_dim") != 1.0)
+	t.check("the lamps of %s are out" % kind, not views.is_empty() and lit.is_empty(), "%d of %d lit" % [lit.size(), views.size()])
 	t.check("%s has a shadow" % kind, views.all(func(view) -> bool: return view.get_meta("no_shadow", false) or view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
 
 

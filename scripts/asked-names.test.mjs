@@ -624,3 +624,24 @@ test("a name that a parent class still gives is not reported, in the index and i
     });
   }
 });
+
+test("a bought-in plugin is asked only about its own names, and our scripts about all", () => {
+  const ask = "func run(thing):\n\treturn thing.in_sheet()\n";
+  const files = {
+    "src/reactor.gd": REACTOR,
+    "addons/plugin/dock.gd": ask,
+    "addons/plugin/part.gd": "func own_part():\n\tpass\n",
+    "addons/plugin/user.gd": "func run(thing):\n\tthing.own_part()\n",
+  };
+  const askers = (found) => found.map(({ file }) => file.slice(SKETCH.length + 1));
+  repo(files, ({ write, asked }) => {
+    write({ "src/reactor.gd": "const KEPT := 1\n" });
+    assert.deepEqual(askers(asked()), []);
+    write({ "src/mine.gd": ask });
+    assert.deepEqual(askers(asked()), ["src/mine.gd"]);
+  });
+  repo(files, ({ write, asked }) => {
+    write({ "addons/plugin/part.gd": "func other():\n\tpass\n" });
+    assert.deepEqual(askers(asked()), ["addons/plugin/user.gd"]);
+  });
+});

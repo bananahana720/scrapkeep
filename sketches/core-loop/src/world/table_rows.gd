@@ -5,12 +5,19 @@ extends RefCounted
 # along. A lane between rocks has no row; it is written
 # {id, at}, with at as [x, z] on the ground or [x, y, z] in the air. park_shots_test asks for five to eight, all in the park, of two kinds or more, and three close together.
 const FILE := "res://src/world/table_shots.json"
+# The parks whose chain also counts the moves of the ball.
+const MOVES_FILE := "res://src/world/table_moves.json"
 const SECTIONS := ["contraption_rows", "activity_rows", "ring_rows", "domino_rows", "trough_rows", "survival_rows", "park_rows"]
 const LANE := "lane"
 
 
 static func tables() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(FILE))
+
+
+static func counts_moves(map_id: String) -> bool:
+	var maps: Array = JSON.parse_string(FileAccess.get_file_as_string(MOVES_FILE))
+	return map_id in maps
 
 
 static func of(map_id: String) -> Array:

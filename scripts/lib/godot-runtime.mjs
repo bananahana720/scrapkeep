@@ -5,8 +5,10 @@ import { scratchHomeEnv, userDataEnv } from "../godot-home.mjs";
 
 export { scratchHomeEnv, userDataEnv };
 
-export const RECORDED_LINUX_GODOT =
-  "/home/andrew/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64";
+export const RECORDED_LINUX_GODOT = path.join(
+  os.homedir(),
+  ".local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+);
 export const CLOUD_LINUX_GODOT = "/opt/scrapkeep-toolchain/Godot_v4.7.2-stable_linux.x86_64";
 
 export function macAppGodot(home = os.homedir()) {

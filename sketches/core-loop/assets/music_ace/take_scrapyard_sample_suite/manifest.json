@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-scrapyard-sample-suite-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-scrapyard-sample-suite-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_scrapyard_sample_suite.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-scrapyard-sample-suite-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_scrapyard_sample_suite.wav",
    "bpm_before": 98.37,
    "bpm_after": 99.75,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_scrapyard_sample_suite/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_scrapyard_sample_suite/drums.wav",
      "sha256": "5f7b6d15559674951e33ec28bc63f5399d925846084a63ea3821e66a7c0c6adc"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_scrapyard_sample_suite/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_scrapyard_sample_suite/bass.wav",
      "sha256": "c284da1dc5d680278f6522340c6609316aca0c284fc47ceb10d11bd8f723f95a"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_scrapyard_sample_suite/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_scrapyard_sample_suite/other.wav",
      "sha256": "2db93b5389dfdc3f9a4a665d8a3523391b55b467d05a2bcef7bff330a3a942d1"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_scrapyard_sample_suite/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_scrapyard_sample_suite/vocals.wav",
      "sha256": "34dad6d91324bce640564d24b9ed28bf88478a54ad296298ca81aa4f99925e88"
     }
    },

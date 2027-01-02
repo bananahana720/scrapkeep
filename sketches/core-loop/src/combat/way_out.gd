@@ -79,7 +79,7 @@ var ground_on := Callable()
 var _felt_at := Vector3.INF
 # The shown way, level.
 var _out := Vector3.ZERO
-# The edges looked at for walls and drops, as [which way it faces, whether one stands there].
+# The edges looked at for walls and drops, as [which way it faces, the push towards it, whether one stands there].
 var _looked: Array[Array] = []
 # The ground looked at, as [the push, where it leaves, whether a ball that strays counts, the metres].
 var _grounds: Array[Array] = []
@@ -98,6 +98,16 @@ var _reckoned := -INF
 static func nearest(d: Dictionary, at: Vector3) -> Dictionary:
 	var best := _shortest(_sides(d, _local(d, at)))
 	return NONE if best.is_empty() else _way(d, at, best)
+
+
+# How many metres of ground more than it needs to stop on a ball has behind the edge, if it leaves `d` along `out`. INF
+# where no drop is in reach.
+func room_past(d: Dictionary, at: Vector3, velocity: Vector3, out: Vector3, push := Callable()) -> float:
+	var p := _local(d, at)
+	var rolling := Vector3(velocity.x, 0.0, velocity.z)
+	_speed = rolling.length()
+	var way := _timed(d, p, rolling, out, push)
+	return _ground_after(way, at, at - p) - _to_stop(way)
 
 
 # `seconds` until the blow lands. `push` tells how hard the keys push a ball towards a way, from its speed along and
@@ -490,12 +500,13 @@ func _ends_at_wall(way: Dictionary, at: Vector3, middle: Vector3, rolls: Callabl
 	if not rolls.is_valid():
 		return false
 	for known in _looked:
-		if known[0].angle_to(way["over"]) < PI / FAN:
-			return known[1]
+		# Another push reaches the same edge metres further on, and a wall may stand there alone.
+		if known[0].angle_to(way["over"]) < PI / FAN and known[1].angle_to(way["out"]) < PI / FAN:
+			return known[2]
 	if not _may_look():
 		return true
 	var walled: bool = not rolls.call(at, middle + way["spot"] + way["over"] * Tuning.RADIUS)
-	_looked.append([way["over"], walled])
+	_looked.append([way["over"], way["out"], walled])
 	return walled
 
 

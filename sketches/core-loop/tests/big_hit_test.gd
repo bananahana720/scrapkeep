@@ -13,6 +13,7 @@ extends SceneTree
 # PLANT --plant-stone-asks-nobody -> [the great ball on its round: a refused blow costs nothing and throws nobody]
 # PLANT --plant-stone-stops -> [the great ball on its round keeps 90% of a ball's speed]
 # PLANT --plant-own-scale -> [no fight passes its own scale]
+# PLANT --plant-old-blows -> [stage 1: a usual ball with no scrap left outlives 2 big hits and dies at the next]
 # PLANT --plant-waking-shove -> [the Waking's blow keeps 90% of 24 m/s and turns at most 25 degrees]
 
 const Game := preload("res://src/game.gd")
@@ -38,6 +39,7 @@ const Flow := preload("res://src/core/flow.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const GreatRound := preload("res://src/world/great_round.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
+const PerchPhrase := preload("res://src/world/events/perch_phrase.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SPEEDS := [8.0, 14.0, 24.0]
@@ -53,8 +55,10 @@ const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # How this test drives each machine that pushes with a marked blow, and the ones
 # whose blows are damage alone. A machine in neither fails the test.
 const FIRED := ["boss/boss.gd", "boss/waking.gd", "combat/caisson_rig.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
-	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd", "presentation/great_boss.gd", "world/great_round.gd"]
+	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd", "presentation/great_boss.gd", "world/events/perch_phrase.gd", "world/great_round.gd"]
 const DAMAGE_ONLY := ["boss/mind.gd", "combat/warden_islands.gd"]
+# Driven in a test of its own, with the same bounds.
+const ELSEWHERE := {"combat/warden_glaze.gd": "glaze_warden_test"}
 # The great ball throws whoever is in front of it aside, so it turns them. What they rolled along their own way stays all the same.
 const STONE_SPEEDS := [8.0, 14.0, 24.0, 34.0]
 const STONE_STAGE := 8
@@ -114,7 +118,14 @@ func _run() -> void:
 	_spot = _game.player.ball_position()
 	_check_every_hitter_is_driven()
 	_check_no_fight_sets_its_own_cost()
+	if T.plant_active("--plant-old-blows"):
+		ChallengeDials.set_rung({})
 	_check_what_each_fight_costs()
+	if T.plant_active("--plant-old-blows"):
+		var early: Node = _game
+		early.free()
+		quit(_t.verdict())
+		return
 	await _check_roster()
 	_check_gap()
 	await _check_refused_hit_does_not_push()
@@ -125,6 +136,7 @@ func _run() -> void:
 	await _check_big_hit_reads_apart()
 	await _check_warden_pulse()
 	await _check_crown_bolt()
+	await _check_perch_strike()
 	await _check_caisson_jet()
 	await _check_brindle()
 	await _check_waking()
@@ -142,7 +154,7 @@ func _check_every_hitter_is_driven() -> void:
 	var found: Array = sources.keys().filter(func(file: String) -> bool:
 		return not _calls(sources[file], "deal_big_hit(").is_empty() or not _calls(sources[file], ".big_hit(").is_empty())
 	_t.check("there are machines with marked blows", not found.is_empty())
-	_t.eq("each machine with a marked blow is driven here", found.filter(func(file: String) -> bool: return file not in FIRED and file not in DAMAGE_ONLY), [])
+	_t.eq("each machine with a marked blow is driven here", found.filter(func(file: String) -> bool: return file not in FIRED and file not in DAMAGE_ONLY and file not in ELSEWHERE), [])
 	for file in DAMAGE_ONLY:
 		_t.check("%s still only takes health" % file, file in found and not PUSHES.any(func(push: String) -> bool: return String(sources[file]).contains(push)))
 
@@ -212,8 +224,8 @@ func _calls(code: String, name: String) -> Array:
 	return out
 
 
-# Every stage and boss row says how hard it hits, and a ball with the health a
-# player usually has there outlives four big hits and dies at the fifth.
+# Every stage and boss row says how hard it hits. A run doubles that (RunTier.BLOW_SIZE), so a ball with the health a
+# player usually has there dies at the fifth big hit while its scrap pays half of each, and at the third with no scrap left.
 func _check_what_each_fight_costs() -> void:
 	for table in [AlphaDefs.DEFS, ParkDefs.DEFS]:
 		_t.eq("each stage's row says how hard it hits", table.map(func(row: Dictionary): return row.get("big_hit")), STAGE_SCALES)
@@ -229,20 +241,24 @@ func _check_what_each_fight_costs() -> void:
 	for fight in fights:
 		_game.run.stage = fight["stage"]
 		_game.flow.state = _game.flow.BOSS if fight["boss"] else _game.flow.STAGE
-		var events := GameEvents.new()
-		var run := RunState.new(events)
-		run.fight_scale_hook = _game.flow.hit_scale
-		run.set_max_hp(100.0 * fight["scale"])
-		run.hp = run.max_hp
-		for i in 4:
+		for with_scrap: bool in [true, false]:
+			var events := GameEvents.new()
+			var run := RunState.new(events)
+			run.fight_scale_hook = _game.flow.hit_scale
+			run.set_max_hp(100.0 * fight["scale"])
+			run.hp = run.max_hp
+			run.armor_mode = true
+			run.mass = 100000.0 if with_scrap else 0.0
+			var survives := 4 if with_scrap else 2
+			for i in survives:
+				run.advance(1.0, false)
+				var _hit := run.big_hit("test")
+			var before_last := run.hp
 			run.advance(1.0, false)
-			run.big_hit("test")
-		var after_four := run.hp
-		run.advance(1.0, false)
-		run.big_hit("test")
-		_t.check("%s: a usual ball outlives four big hits and dies at the fifth" % fight["name"],
-			after_four > 0.0 and not run.alive(), "health %.1f after four, %.1f after five, scale %.2f" % [after_four, run.hp, _game.flow.hit_scale()])
-		events.free()
+			var _last := run.big_hit("test")
+			var _r6 := _t.check("%s: a usual ball %s outlives %d big hits and dies at the next" % [fight["name"], "whose scrap pays half" if with_scrap else "with no scrap left", survives],
+				before_last > 0.0 and not run.alive(), "health %.1f after %d, %.1f after the next, scale %.2f" % [before_last, survives, run.hp, _game.flow.hit_scale()])
+			events.free()
 	_game.run.stage = held_stage
 	_game.flow.state = held_state
 	_t.eq("a harder run multiplies on top", _game.run.marked(1.3), DamageRule.marked(1.3 * _game.flow.hit_scale()))
@@ -253,7 +269,7 @@ func _check_what_each_fight_costs() -> void:
 func _check_a_warden_of_his_own() -> void:
 	for row: Dictionary in ParkDefs.DEFS:
 		_t.eq("stage %d: its Warden hits as his row says" % row["stage"], _game.combat.warden_spec(row["stage"])["hit_scale"], row.get("warden_hit", 1.0))
-	_t.eq("only the Flume's Warden has a cost of his own", ParkDefs.DEFS.filter(func(row: Dictionary) -> bool: return row.has("warden_hit")).map(func(row: Dictionary) -> int: return row["stage"]), [2])
+	_t.eq("no Warden has a cost of his own", ParkDefs.DEFS.filter(func(row: Dictionary) -> bool: return row.has("warden_hit")).map(func(row: Dictionary) -> int: return row["stage"]), [])
 	var took: Array[float] = []
 	for kind: String in ["warden", "miniboss"]:
 		var machine = _spawn(kind)
@@ -358,6 +374,28 @@ func _check_crown_bolt() -> void:
 				continue
 			_t.check("the Crown's bolt reaches a ball at %d m/s" % speed, _landed > 0)
 			_t.check("the Crown's bolt keeps 90%% of %d m/s" % speed, _flat(moved[1]).length() >= KEPT * speed, "%.1f m/s" % _flat(moved[1]).length())
+
+
+# The strikes that come down round the Crown's hand as it gets up, landed by the phrase that marks them: they lift a ball
+# that stays there and take nothing of its speed.
+func _check_perch_strike() -> void:
+	var hand := _spawn("warden")
+	for on_mark: bool in [true, false]:
+		var row := {"name": "perch strike", "push": false, "fire": func(_dir: Vector3) -> void:
+			var phrase := PerchPhrase.new(hand, null)
+			var player: PlayerBall = _game.player
+			phrase.shut(player.shown_position() + (Vector3.ZERO if on_mark else Vector3.RIGHT * 50.0))
+			phrase.step(PerchPhrase.WARN + 0.1)}
+		for speed: float in SPEEDS:
+			var moved: Array = await _strike(row, Vector3.RIGHT * speed, Vector3.BACK)
+			if not on_mark:
+				var _r7 := _t.check("the hand's strike spares a ball off its mark at %d m/s" % speed, _landed == 0)
+				continue
+			var before: Vector3 = moved[0]
+			var after: Vector3 = moved[1]
+			var turned := rad_to_deg(_flat(before).angle_to(_flat(after)))
+			var _r8 := _t.check("the hand's strike reaches a ball at %d m/s" % speed, _landed > 0)
+			var _r9 := _t.check("the hand's strike keeps 90%% of %d m/s and turns at most 25 degrees" % speed, _flat(after).length() >= KEPT * speed and turned <= TURN_MAX_DEG, "%.1f m/s, %.1f degrees" % [_flat(after).length(), turned])
 
 
 # The Sinkhole caisson's steam jet, erupted through CaissonRig.drop: it reaches a ball on its mark,

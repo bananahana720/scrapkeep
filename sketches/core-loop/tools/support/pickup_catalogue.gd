@@ -58,8 +58,6 @@ const GRANTS := {
 	"dev/dev_fight.gd add_cogs": NOT_PLAY,
 	"dev/dev_fight.gd add_part": NOT_PLAY,
 	"dev/dev_fight.gd add_relic": NOT_PLAY,
-	"experimental/live_world_actors.gd add_scrap": NOT_PLAY,
-	"experimental/live_world_actors.gd add_cogs": NOT_PLAY,
 	"game.gd add_part": NOT_PLAY,
 	"world/activities.gd add_part": "job_reward",
 	"world/activities.gd add_scrap": "job_reward",

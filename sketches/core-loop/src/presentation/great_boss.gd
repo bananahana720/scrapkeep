@@ -4,8 +4,14 @@ extends Node3D
 # Tried again, it starts at the phase it had come to. The climb is never tried again, for nothing on it hurts.
 
 const Arena := preload("res://src/boss/arena.gd")
+const SafeReturn := preload("res://src/boss/safe_return.gd")
+const GreatBall := preload("res://src/world/great_ball.gd")
+const GreatBody := preload("res://src/world/great_body.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
 const GreatFight := preload("res://src/presentation/great_fight.gd")
+const GreatRows := preload("res://src/world/great_rows.gd")
+const GreatSidings := preload("res://src/world/great_sidings.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const GreatGround := preload("res://src/world/great_ground.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -18,6 +24,9 @@ const AREA := Rect2(-480, -480, 960, 1120)
 const UP_M := 400.0
 const RESCUE_DEPTH := 40.0
 const SOURCE := GreatBout.GreatBall.CAUSE
+# A ball that is set back goes round a point this far ahead on its way, and stays this clear of the stone's skin.
+const RESCUE_AHEAD := 20.0
+const STONE_CLEAR := 6.0
 const BANDS := 4
 # The drums are the last of the band to go.
 const LEAVES: Array[String] = ["other", "bass", "drums"]
@@ -80,11 +89,25 @@ static func _work_out() -> void:
 	_made = made
 
 
+# What the run has opened on the round that leads here.
+func _open_sidings() -> Array[bool]:
+	var out: Array[bool] = []
+	var flow: Object = ctx.flow
+	var given: ParkGiven = ctx.given
+	var def: Dictionary = flow.call("stage_def")
+	var ball: Dictionary = GreatRows.of(String(def.get("map", ""))).get("ball", {})
+	for siding: Dictionary in ball.get("sidings", []):
+		out.append(given != null and given.taken(GreatSidings.name_of(String(siding.id))))
+	return out
+
+
 func enter_arena(entry_velocity: Vector3) -> void:
 	var from := phase - 1 if _again else GreatBout.GROOVE
 	exit_arena()
 	prepare_arena()
 	settle_arena()
+	if _made.is_empty():
+		_work_out()
 	ground = GreatGround.new()
 	fight = GreatFight.new()
 	ctx.root.add_child(fight)
@@ -94,6 +117,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	for made in _made:
 		ground.lay(made)
 	fight.setup(ctx.player, ctx.camera, _sound(), ground, JSON.parse_string(FileAccess.get_file_as_string(PLAN)))
+	fight.light_climb(_open_sidings())
 	ctx.events.heat_laid.emit(fight.works)
 	var _began := fight.began.connect(_begin_phase)
 	fight.bout.kindled.connect(func(_at: Vector3) -> void: _band_stands("open"))
@@ -195,7 +219,23 @@ func floor_y() -> float:
 
 
 func rescue_point() -> Vector3:
-	return fight.start(phase - 1, true)[0] if fight != null else Vector3.INF
+	if fight == null:
+		return Vector3.INF
+	var from := fight.start(phase - 1, true)
+	return SafeReturn.place(fight.get_world_3d().direct_space_state, from[0], from[0] + from[1] * RESCUE_AHEAD, may_set_down.bind(fight.shadow()),
+		fight.stone_at())
+
+
+func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
+	if fight == null:
+		return rolling.slide(Vector3.UP)
+	var from := fight.start(phase - 1, true)
+	return SafeReturn.way(fight.get_world_3d().direct_space_state, landing, rolling, from[0] + from[1] * RESCUE_AHEAD)
+
+
+# Whether a ball may come down at this point of the ground now: clear of the stone, and of the shadow on the way it takes next.
+func may_set_down(at: Vector3, shadow: Array[Dictionary]) -> bool:
+	return at.distance_to(fight.stone_at()) > GreatBody.RADIUS + STONE_CLEAR and not GreatBall.in_shadow(fight.bout.to_local(at), shadow)
 
 
 func _physics_process(_delta: float) -> void:
