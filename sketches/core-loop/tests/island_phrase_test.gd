@@ -55,7 +55,7 @@ class Fight extends Islands:
 	func drop(w: Warden) -> void:
 		var v: Vector3 = w.target.state.velocity
 		_drop_stone(w, w.target.at, v)
-		spot = marks().back().center + _way_of(v) * STONE_AHEAD
+		spot = marks().back().center
 		spot.y = w.terrain.height(spot.x, spot.z)
 
 	func throw_at(w: Warden, string: int, v: Vector3) -> void:

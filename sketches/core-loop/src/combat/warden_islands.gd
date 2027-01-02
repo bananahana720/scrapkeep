@@ -99,8 +99,6 @@ const STONE_HANGS := "hoist_ore_hung"
 const STONE_SHOT := "hoist_ore"
 # What each blow is called when it was the last one (core/event_kinds.gd).
 const ATTACK_IDS := {"pluck": "W08", "ballast": "W09"}
-# The stone comes down so far ahead of the middle of its ring, where the ball sees it land.
-const STONE_AHEAD := 5.0
 # The string is heard three times: it runs out, pulls tight, a fifth higher, and snaps.
 const TIGHTER := 1.5
 # A sound farther off than this is brought so near, in its own direction.
@@ -827,7 +825,9 @@ static func whip_mark(parent: Node, terrain, string: int, at: Vector3, v: Vector
 
 
 static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Telegraph:
-	return Telegraph.ring(parent, terrain, Threat.Type.INSTANT, at + (v.slide(Vector3.UP) * BALLAST_WARN).limit_length(STONE_FAR_M), BALLAST_RADIUS, 4.0)
+	var ring := Telegraph.ring(parent, terrain, Threat.Type.INSTANT, at + (v.slide(Vector3.UP) * BALLAST_WARN).limit_length(STONE_FAR_M), BALLAST_RADIUS, 4.0)
+	ring.tall = true  # It falls from above and is not stopped by the lie of the ground.
+	return ring
 
 
 func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
@@ -956,7 +956,7 @@ func _drop_stone(w, at: Vector3, v: Vector3) -> void:
 	ring.struck_by = w.kind
 	_mark(ring, "ballast", BALLAST_WARN)
 	var way := _way_of(v)
-	var spot: Vector3 = ring.center + way * STONE_AHEAD
+	var spot: Vector3 = ring.center
 	spot.y = w.terrain.height(spot.x, spot.z)
 	_view.drop_ballast(spot, way, BALLAST_WARN)
 	# It stops with a jerk on its line. The line is heard to part when it lets go.
@@ -999,7 +999,7 @@ func _step_marks(w, at: Vector3, v: Vector3, delta: float) -> void:
 # The stone bursts where it falls. The rope lashes the ground along its whole length, and dust flies where the ball is.
 func _break_on(w, row: Dictionary, at: Vector3, v: Vector3) -> Vector3:
 	var way := _way_of(v)
-	var spot: Vector3 = row.mark.center + way * STONE_AHEAD
+	var spot: Vector3 = row.mark.center
 	if row.kind == "pluck":
 		var along: Vector3 = row.mark.dir
 		spot = row.mark.center + along * clampf((at - row.mark.center).dot(along), 0.0, row.mark.length)
