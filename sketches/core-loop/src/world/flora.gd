@@ -36,13 +36,15 @@ const SCRAPS := [[Rect2(0.5, 0.75, 0.25, 0.25), 48, LEAF_M], [Rect2(0.0, 0.5, 0.
 const STEP_USEC := 2000
 const STANDS_A_STEP := 100
 const PATCHES_A_STEP := 40
+# The one value all plant paints read, and what it was last set to.
+const BALL := &"flora_ball"
+
+static var _told := Vector4.ZERO
 
 var _steps: Array[Callable] = []
 var _claims := {}
 # What the steps to come find in the cache as long as it is held.
 var _held: Array[Resource] = []
-const BALL := &"flora_ball"
-static var _told := Vector4.ZERO
 var _materials: Array[ShaderMaterial] = []
 var _shrubs := {}		# Vector2i -> the shrubs and cacti still standing there
 var _ball := Vector3.ZERO
@@ -193,6 +195,7 @@ static func gives_way_to() -> Vector4:
 
 static func reset_for_tests() -> void:
 	push_from(Vector3.ZERO, 0.0)
+	_told = Vector4.ZERO
 
 
 # A rolling ball passes: plants give way to it, a shrub it runs into at speed

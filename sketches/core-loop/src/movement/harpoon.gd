@@ -2,7 +2,6 @@ extends RefCounted
 
 const Augments := preload("res://src/movement/augments.gd")
 const AugmentKit := preload("res://src/movement/augment_kit.gd")
-const Chain := preload("res://src/combat/chain.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 
@@ -731,7 +730,7 @@ static func pole_countdown_fraction(kit: AugmentKit) -> float:
 
 
 # How much of the time is left in which the next hook still counts to the chain.
-static func chain_grace_fraction(chain: Chain) -> float:
+static func chain_grace_fraction(chain: Variant) -> float:
 	return clampf(chain.grace_left / CHAIN_GRACE_S, 0.0, 1.0) if chain != null else 0.0
 
 
