@@ -160,7 +160,7 @@ static func _ring_mesh() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_color(Palette.LEDGER.srgb_to_linear())
-	Forge.Geo.add_bevel_ring(surface, Vector3.ZERO, 0.18, 0.28, 0.1, 12, 0.025)
+	Forge.Geo.bevel_ring(surface, Vector3.ZERO, 0.18, 0.28, 0.1, 12, 0.025)
 	surface.index()
 	return surface.commit()
 
@@ -169,9 +169,9 @@ static func _eye_mesh() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_color(Color(Palette.CHARCOAL.srgb_to_linear(), 0.0))
-	Forge.Geo.add_bevel_box(surface, Vector3.ZERO, Vector3(0.44, 0.32, 0.14), 0.05)
+	Forge.Geo.bevel_box(surface, Vector3.ZERO, Vector3(0.44, 0.32, 0.14), 0.05)
 	surface.set_color(Palette.SAND.srgb_to_linear())
-	Forge.Geo.add_bevel_box(surface, Vector3(0.0, 0.0, 0.08), Vector3(0.36, 0.22, 0.1), 0.04)
+	Forge.Geo.bevel_box(surface, Vector3(0.0, 0.0, 0.08), Vector3(0.36, 0.22, 0.1), 0.04)
 	surface.index()
 	return surface.commit()
 

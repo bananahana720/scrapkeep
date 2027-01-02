@@ -22,6 +22,8 @@ const FLYERS := ["dam_swift", "tube_bat", "canyon_wren"]
 const PEOPLE := ["weir_keeper", "prospector", "net_weaver"]
 const HAND_SWING := 0.3
 const ELBOW_SWING := 0.5
+# Some places put a person down and play no clip (pipe_crew_show.gd): then the arms may be this far from the start of idle.
+const STILL := 0.15
 const HOOF_LOW := -0.02
 # Walkers with a knee: the bones that turn against the upper leg in `move`, by how much at least, and how
 # deep a foot may go, in metres.
@@ -119,7 +121,7 @@ func _height(id: String, row: Dictionary, node: Node) -> void:
 			low = minf(low, y)
 			high = maxf(high, y)
 	var height := high - low
-	var want: float = row.height_m
+	var want: float = row.height_m  # gone-name-ok
 	_t.check("%s stands within %d%% of %.2f m" % [id, int(HEIGHT_TOL * 100.0), want], absf(height - want) <= want * HEIGHT_TOL,
 		"%.3f m" % height)
 
@@ -214,10 +216,22 @@ func _joints(id: String, node: Node) -> void:
 	if id in PEOPLE:
 		var elbow := maxf(_swing(anim, "fore_l"), _swing(anim, "fore_r"))
 		var _said_2 := _t.check("%s bends an elbow in move" % id, elbow >= ELBOW_SWING, "%.2f rad" % elbow)
+		var off := _off_idle(node, (players[0] as AnimationPlayer).get_animation(AmbientKinds.LOOPS["idle"]))
+		var _said_8 := _t.check("%s holds its arms as in idle when no clip plays" % id, off <= STILL, "%.2f rad" % off)
 	if id == "bighorn_lamb":
 		_hooves(id, node, anim)
 	if id in WALKERS:
 		_walker(id, node, anim)
+
+
+func _off_idle(node: Node, idle: Animation) -> float:
+	var skeleton := node.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var worst := 0.0
+	for t in idle.get_track_count():
+		var bone := skeleton.find_bone(idle.track_get_path(t).get_concatenated_subnames())
+		if idle.track_get_type(t) == Animation.TYPE_ROTATION_3D and bone >= 0:
+			worst = maxf(worst, skeleton.get_bone_pose_rotation(bone).angle_to(idle.rotation_track_interpolate(t, 0.0)))
+	return worst
 
 
 # How far a bone turns against its parent over the clip; 0 when the bone is missing or not keyed.

@@ -40,7 +40,6 @@ const WHOLE_LIMIT_MS = 4 * 3_600_000;
 const SHARDS = 30;
 const BOT_SHARDS = 6;
 const TRIES = 2;
-const LEAST_FREE_GB = 25;
 const FRESH_MS = 24 * 3_600_000;
 const PUT_OFF_MS = 10 * 60_000;
 const LOGS_KEPT = 60;
@@ -58,6 +57,7 @@ without this account's files.
   --only <number>      test this pull request once and stop
   --sandbox <file>     use this instead of sandbox-exec (for the test)
   --from <address>     fetch from here instead of GitHub (for the test)
+  --free <GB>          start nothing while the disk has less room than this (default 25)
   --no-post            write the result to results.tsv and post nothing
   --whole              run every game test of the finished pull requests in short parts, then of the trunk; a red counts
                        when it comes twice and the trunk under the branch passes. Needs a <folder> of its own
@@ -65,6 +65,9 @@ without this account's files.
                        commit; 0,1/3 on the one and 2/3 on the other play all. Each posts for its own parts,
                        and the status for every game test stays open until all shares are in.
                        Without --whole let only one computer test a repository: all post to the same status
+  --trunk              with --whole: leave the pull requests alone and play only the trunk, each day as it stood at
+                       18:00 UTC the day before, so that computers with a share each play the same commit. Posts
+                       nothing
   --ac-only            start nothing while this computer runs on its battery
 
 In <folder>: a file named "off" pauses it; mirror.git holds the commits, packages the npm packages of the trunk, and work
@@ -139,9 +142,12 @@ export function myParts(text = "0/1") {
 // quirk: what has begun is finished, or hourly pushes would leave every run without an answer.
 export const isBatch = (title) => /^Batch\b/i.test(title ?? "");
 
-// quirk: a run begun before shares were kept dealt its tests out another way. Finished now, it would leave some out.
+// quirk: a run begun by a program that dealt its tests or its repeats out another way is begun anew. Finished now, it
+// quirk: would leave some out or blame the branch for a look at the trunk that gave no result.
 export const keptRuns = (runs) =>
-  Object.fromEntries(Object.entries(runs).filter(([, run]) => run.done || run.share));
+  Object.fromEntries(
+    Object.entries(runs).filter(([, run]) => run.done || (run.share && run.repeats === REPEATS)),
+  );
 
 export function pickRun(pulls, { runs = {}, ...options }) {
   const now = options.now ?? Date.now();
@@ -174,19 +180,53 @@ export function partResult(receipt, { sha }) {
   return found;
 }
 
+// quirk: reds are repeated one at a time. Many of them take hours, and a part that runs into its limit tells of none of them.
+// quirk: they are dealt out in turns, because the slow ones stand together.
+export const REPEATS = 12;
+function repeats(kind, names) {
+  const of = Math.ceil(names.length / REPEATS);
+  return Array.from({ length: of }, (_, k) => ({
+    part: of === 1 ? kind : `${kind} ${k + 1}/${of}`,
+    names: names.filter((_name, i) => i % of === k),
+  }));
+}
+
+function repeated(run, kind) {
+  const rows = Object.keys(run.parts).filter((part) => part.split(" ")[0] === kind);
+  const all = (key) => rows.flatMap((part) => run.parts[part][key]);
+  return { green: all("green"), red: all("red"), stopped: all("stopped") };
+}
+
 export function nextPart(run) {
   const mine = myParts(run.share);
   const part = mine.find((name) => !run.parts[name]);
   if (part) return { part, at: "merge" };
   const first = mine.map((name) => run.parts[name]);
   const open = first.flatMap((row) => [...row.red, ...row.stopped]);
-  if (open.length && !run.parts.again) return { part: "again", names: open, at: "merge" };
-  const again = run.parts.again;
-  const left = [...(again?.red ?? []), ...(again?.stopped ?? [])];
-  if (left.length && !run.onTrunk && !run.parts.base)
-    return { part: "base", names: left, at: "base" };
-  return null;
+  const again = repeats("again", open).find((row) => !run.parts[row.part]);
+  if (again) return { ...again, at: "merge" };
+  if (run.onTrunk) return null;
+  const { red, stopped } = repeated(run, "again");
+  const base = repeats("base", [...red, ...stopped]).find((row) => !run.parts[row.part]);
+  return base ? { ...base, at: "base" } : null;
 }
+
+// quirk: computers that share a run look at different minutes. The newest trunk would give each a commit of its own.
+// quirk: a commit keeps the time it was made and is often pushed hours later, so the day ends well before it is asked for.
+const PUSH_DELAY_MS = 6 * 3_600_000;
+export const trunkOfDay = (git, now = Date.now()) => {
+  const midnight = Date.parse(new Date(now).toISOString().slice(0, 10));
+  const end = new Date(midnight - PUSH_DELAY_MS).toISOString();
+  return git("rev-list", "-1", "--first-parent", `--before=${end}`, TRUNK_REF).trim();
+};
+
+// quirk: without the look at the trunk nobody knows whose red it is, so its tests count as stopped.
+export const lostPart = ({ at, names = [] }) => ({
+  green: [],
+  red: [],
+  stopped: at === "base" ? names : [],
+  lost: true,
+});
 
 export const wholeContext = (share = "0/1") =>
   myParts(share).length === PARTS.length
@@ -220,27 +260,26 @@ export function sharesVerdict(rows, share) {
 }
 
 export function wholeVerdict(run) {
-  const { again, base } = run.parts;
+  const [again, base] = [repeated(run, "again"), repeated(run, "base")];
   const lost = Object.values(run.parts).filter((row) => row.lost).length;
   const mine = myParts(run.share);
   const count = mine.flatMap((name) => {
     const row = run.parts[name];
     return [...row.green, ...row.red, ...row.stopped];
   }).length;
-  const onTrunk = new Set(base?.red ?? []);
-  const unsure = new Set(base?.stopped ?? []);
+  const onTrunk = new Set(base.red);
+  const unsure = new Set(base.stopped);
   const first = mine.map((name) => run.parts[name]);
   const once = new Set(first.flatMap((row) => row.red));
-  const green = new Set(again?.green ?? []);
+  const green = new Set(again.green);
   const open = first.flatMap((row) => [...row.red, ...row.stopped]);
   const left = open.filter((name) => !green.has(name) && !onTrunk.has(name));
-  const isRed = (name) => once.has(name) && again?.red.includes(name) && !unsure.has(name);
+  const isRed = (name) => once.has(name) && again.red.includes(name) && !unsure.has(name);
   const red = left.filter(isRed);
   const silent = left.filter((name) => !isRed(name));
   const named = (names) =>
     names.slice(0, 2).join(", ") + (names.length > 2 ? ` and ${names.length - 2} more` : "");
-  // quirk: without the look at the trunk nobody knows whose red it is.
-  if (red.length && !base?.lost) {
+  if (red.length) {
     const word = run.onTrunk ? "red" : "new red";
     return {
       state: "failure",
@@ -436,7 +475,7 @@ export function testCommand({
 }
 
 function parseFlags(argv) {
-  const flags = { slots: 8, post: true, sandbox: "/usr/bin/sandbox-exec" };
+  const flags = { slots: 8, free: 25, post: true, sandbox: "/usr/bin/sandbox-exec" };
   const names = {
     "--repo": "repo",
     "--dir": "dir",
@@ -444,6 +483,7 @@ function parseFlags(argv) {
     "--test-godot": "testGodot",
     "--queue": "queue",
     "--slots": "slots",
+    "--free": "free",
     "--only": "only",
     "--from": "from",
     "--sandbox": "sandbox",
@@ -452,13 +492,18 @@ function parseFlags(argv) {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--no-post") flags.post = false;
     else if (argv[i] === "--whole") flags.whole = true;
+    else if (argv[i] === "--trunk") flags.trunk = true;
     else if (argv[i] === "--ac-only") flags.acOnly = true;
     else if (names[argv[i]] && argv[i + 1]) flags[names[argv[i]]] = argv[++i];
     else throw new Error(`unknown flag: ${argv[i]}`);
   }
   flags.slots = Number(flags.slots);
+  flags.free = Number(flags.free);
+  if (!(flags.free >= 0)) throw new Error("--free needs a number of GB");
   if (flags.only) flags.only = Number(flags.only);
   if (flags.parts && !flags.whole) throw new Error("--parts needs --whole");
+  if (flags.trunk && (!flags.whole || flags.only))
+    throw new Error("--trunk needs --whole and goes without --only");
   myParts(flags.parts);
   if (!/^[\w.-]+\/[\w.-]+$/.test(flags.repo ?? "") || !flags.dir || !flags.godot)
     throw new Error("--repo, --dir and --godot are needed; see --help");
@@ -734,7 +779,7 @@ function makeTester(flags) {
     git("init", "-q", "--bare", mirror);
     const from = flags.from ?? `https://github.com/${flags.repo}`;
     git("fetch", "-q", "--no-tags", from, `+${TRUNK_REF}:${TRUNK_REF}`);
-    return git("rev-parse", TRUNK_REF).trim();
+    return (flags.trunk && trunkOfDay(git)) || git("rev-parse", TRUNK_REF).trim();
   };
 
   // quirk: GitHub makes a new merge whenever the trunk moves. A run keeps the merge it began with, or it would never end.
@@ -744,7 +789,8 @@ function makeTester(flags) {
     git("update-ref", `${RUN_REFS}/${sha}`, commits.merge);
     const { number, title } = pull;
     const share = flags.parts ?? "0/1";
-    return { ...commits, number, title, share, onTrunk: !number, parts: {}, tries: {} };
+    const about = { number, title, share, repeats: REPEATS, onTrunk: !number };
+    return { ...commits, ...about, parts: {}, tries: {} };
   };
 
   // quirk: one part a call, so that other jobs in the queue never wait long and a newer batch is seen soon.
@@ -776,8 +822,7 @@ function makeTester(flags) {
         say(`  ${said ?? why ?? "no result"}`);
       }
       if (found) run.parts[part] = found;
-      else if (run.tries[part] >= TRIES)
-        run.parts[part] = { green: [], red: [], stopped: [], lost: true };
+      else if (run.tries[part] >= TRIES) run.parts[part] = lostPart(next);
       keepRun(sha, run);
       const old = readdirSync(logs)
         .sort()
@@ -795,8 +840,9 @@ function makeTester(flags) {
   };
 
   const pickWhole = () => {
-    const runs = readRuns();
-    const pull = pickRun(openPulls(), { runs, repo: flags.repo, putOff });
+    const all = Object.entries(readRuns());
+    const runs = Object.fromEntries(all.filter(([, run]) => !flags.trunk || !run.number));
+    const pull = pickRun(flags.trunk ? [] : openPulls(), { runs, repo: flags.repo, putOff });
     if (pull) return pull;
     const sha = trunkTip();
     return runs[sha]?.done ? null : { head: { sha } };
@@ -809,7 +855,7 @@ function makeTester(flags) {
   const tick = async () => {
     if (existsSync(path.join(dir, "off")) || onBattery()) return false;
     const disk = statfsSync(dir);
-    if ((disk.bavail * disk.bsize) / 2 ** 30 < LEAST_FREE_GB) return false;
+    if ((disk.bavail * disk.bsize) / 2 ** 30 < flags.free) return false;
     const pull = flags.whole
       ? pickWhole()
       : pickPull(openPulls(), {

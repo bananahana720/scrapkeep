@@ -176,6 +176,9 @@ func _ready() -> void:
 	_install_exchange_input.call_deferred()
 	_game.events.run_started.connect(_on_run_started)
 	_game.events.stage_entered.connect(_on_stage_entered)
+	# What Moss says about a new park is late once a cage in it is open. Whoever comes out speaks first.
+	var opened: Signal = _game.events.rescue_completed
+	var _heard := opened.connect(_on_rescue_completed)
 	_game.events.warden_sighted.connect(_on_warden_sighted)
 	_game.events.warden_engaged.connect(_on_warden_engaged)
 	_game.events.boss_arena_entered.connect(_on_boss_arena_entered)
@@ -226,6 +229,8 @@ func _on_run_started(_class_id: String) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	# What was told on the way is over before this park looks whether anybody has spoken in it yet.
+	end_of_the_way()
 	if not retry:
 		for clue in PilotStory.PATCH_ROGUES.values():
 			_calls_played.erase(clue)
@@ -245,6 +250,10 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_talk.clear()
 	if not retry:
 		InPieces.last(_queue_talk.bind(_arrival()))
+
+
+func _on_rescue_completed(_quest: String) -> void:
+	_talk.clear()
 
 
 func _begin_exchange(stage: int, retry := false) -> void:
@@ -268,7 +277,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 			_exchange.append(act_row)
 	var first_run: bool = stage == 1 and _game.screens != null and _game.screens.take_prologue()
 	if first_run:
-		_exchange.append(PrologueRows.ROWS[-1])
+		_exchange.append(PrologueRows.FIRST_WORDS)
 	var exchange_id := ""
 	for row in [] if first_run else LoreRows.ROWS:
 		if row["kind"] == "exchange" and row["zone"] == zone:
@@ -809,13 +818,18 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
-# While water carries the ball out of a park nobody fights and there is nothing to steer: a pilot may tell something.
+# While water or a high throw takes the ball out of a park, far from every fight, a pilot may tell something.
 func open_on_the_way() -> bool:
 	@warning_ignore("unsafe_cast")
 	var busy := _busy() as ScreenBusy
 	@warning_ignore("unsafe_method_access")
-	return busy != null and busy.showing() == "" and _game.flow.ride_carrying() and not get_tree().paused and not _close_up() \
-		and not _reading() and not visible and _exchange.is_empty() and not _intro_showing
+	return busy != null and busy.showing() == "" and _game.flow.on_the_way() and not get_tree().paused and not _close_up() \
+		and not _words_up() and not visible and _exchange.is_empty() and not _intro_showing
+
+
+# Whether an attack is being shown to the player.
+func warned() -> bool:
+	return WhyCallout.threat_live(get_tree() if is_inside_tree() else null)
 
 
 func tell_on_the_way(speaker: String, words: String) -> void:
@@ -904,6 +918,14 @@ func _beat_release_ready() -> bool:
 func _reading() -> bool:
 	var presentation = _game.get("presentation")
 	return presentation != null and presentation.reading()
+
+
+# A crew's words that only wait for their card do not hold a pilot up on the way out: the park they are about is behind.
+func _words_up() -> bool:
+	@warning_ignore("unsafe_method_access")
+	var presentation: Variant = _game.get("presentation")
+	@warning_ignore("unsafe_method_access")
+	return presentation != null and presentation.speaking()
 
 
 func _call_up() -> bool:

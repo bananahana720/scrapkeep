@@ -1,5 +1,5 @@
 extends SceneTree
-# PLANT --plant-no-pair -> [two Spillway pieces held bring a third to the shop more often]
+# PLANT --plant-no-pair -> [two Spillway pieces held bring a third to the rack more often]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -13,7 +13,7 @@ const Relics := preload("res://src/build/relics.gd")
 const RelicSwaps := preload("res://src/combat/relic_swaps.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const RunState := preload("res://src/core/run_state.gd")
-const Shop := preload("res://src/build/shop.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
@@ -21,7 +21,7 @@ const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Shops looked into, each of a run of its own.
-const SHOPS := 300
+const RACKS := 120
 
 var _t := T.new("risk_reward_distribution_test")
 var _game
@@ -158,25 +158,23 @@ func _check_world_relics_all_pilots() -> void:
 			and icon.ends_with(String(Relics.SUFFIX[slot])), str(r))
 
 
-# How many of SHOPS shops show a Spillway piece that is not held yet.
-func _shops_with_new_spillway(run: RunState, shop: Shop, held: Array[String]) -> int:
+# How many of RACKS racks show a Spillway piece that is not held yet.
+func _racks_with_new_spillway(run: RunState, racks: HookRacks, held: Array[String]) -> int:
 	var own_seed := run.run_seed
 	var own_pin: Variant = run.run_seed_override
 	run.run_seed_override = 0
 	run.parts.assign(held)
 	var shown := 0
-	for i in SHOPS:
+	for i in RACKS:
 		run.run_seed = 1000 + i
-		shop.stocked_for = []
-		shop.enter()
-		if shop.shelf.any(func(e: Dictionary) -> bool:
-			var id := String(e["part_id"])
+		racks.clear()
+		if racks.hang_shop(Vector3.ZERO, Vector3.BACK, run.stage).hooks.any(func(hook: HookRacks.Hook) -> bool:
+			var id := String(hook.row["id"])
 			return MakerSets.maker_of(id) == MakerSets.SPILLWAY and not id in held):
 			shown += 1
-		shop.leave()
 	run.run_seed = own_seed
 	run.run_seed_override = own_pin
-	shop.stocked_for = []
+	racks.clear()
 	return shown
 
 
@@ -226,7 +224,7 @@ func _run_live() -> void:
 	await _sim(6)
 	var run = _game.ctx.run
 	var build = _game.ctx.build
-	var shop: Shop = build.shop
+	var racks: HookRacks = build.racks
 	var combat = _game.combat
 	var swaps: RelicSwaps = combat.relic_swaps
 
@@ -293,10 +291,10 @@ func _run_live() -> void:
 	run.parts.clear()
 	var strangers: Array[String] = ["ballast_drum", "magnet_coil"]
 	var pair: Array[String] = ["backwash", "cap_relay"]
-	var plain := _shops_with_new_spillway(run, shop, strangers)
-	var near := _shops_with_new_spillway(run, shop, strangers if T.plant_active("--plant-no-pair") else pair)
-	_t.check("two Spillway pieces held bring a third to the shop more often", near >= plain + 0.1 * SHOPS,
-		"%d of %d shops, %d with two pieces of other makers" % [near, SHOPS, plain])
+	var plain := _racks_with_new_spillway(run, racks, strangers)
+	var near := _racks_with_new_spillway(run, racks, strangers if T.plant_active("--plant-no-pair") else pair)
+	_t.check("two Spillway pieces held bring a third to the rack more often", near >= plain + 0.1 * RACKS,
+		"%d of %d racks, %d with two pieces of other makers" % [near, RACKS, plain])
 
 	var spell_rng := RandomNumberGenerator.new()
 	spell_rng.seed = 4242

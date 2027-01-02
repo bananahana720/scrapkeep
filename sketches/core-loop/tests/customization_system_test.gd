@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_unlocks()
 	_backfill()
 	_assets()
+	_list_read_once()
 	_validation()
 	for table in ["achievements.ROWS", "cosmetics.ROWS"]:
 		print("CUS hash %s: %s" % [table, Registry.digest(Registry.snapshot()[table])])
@@ -186,6 +187,18 @@ func _assets() -> void:
 			delivered += 1
 			_t.check("every delivered item resolves: " + id, not resolver.resolve(id, paths).is_empty())
 	_t.check("delivered rows were checked", delivered >= 20, str(delivered))
+
+
+func _list_read_once() -> void:
+	Cosmetics.reset_for_tests()
+	var first := Cosmetics.asset_paths()
+	var size := first.size()
+	var _had := first.erase("trail_salt_skip")
+	first["decal_fern_mask.png"] = "res://other.glb"
+	var second := Cosmetics.asset_paths()
+	var _read_once: bool = _t.eq("the list of assets is read from the disk once", Cosmetics.asset_list_reads, 1)
+	var _whole: bool = _t.check("what a caller changes in its copy of the list stays with that caller",
+			size > 100 and second.size() == size and second.has("trail_salt_skip") and second["decal_fern_mask.png"] != "res://other.glb", str(second.size()))
 
 
 # 2026-10-11 (w13 KF3 kf3-swarm): event_kinds.WORLD_ROWS gains hoist_ride and pool_swell; its digest moves

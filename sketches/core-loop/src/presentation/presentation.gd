@@ -29,6 +29,8 @@ const RunState := preload("res://src/core/run_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const CounterSign := preload("res://src/presentation/counter_sign.gd")
 const Director := preload("res://src/world/director.gd")
+const CurseBall := preload("res://src/combat/curse_ball.gd")
+const CurseBallLook := preload("res://src/presentation/curse_ball_look.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const ThrowMark := preload("res://src/presentation/throw_mark.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
@@ -215,6 +217,8 @@ func setup(ctx_ref, staged := false) -> void:
 	juice = Juice.new()
 	add_child(juice)
 	juice.setup(ctx)
+	_curse_look = CurseBallLook.new()
+	add_child(_curse_look)
 	if staged:
 		await get_tree().process_frame
 	vfx = Vfx.new()
@@ -329,9 +333,10 @@ func setup(ctx_ref, staged := false) -> void:
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
 	armour_marks.setup(ctx)
-	var throw_mark := ThrowMark.new()
-	add_child(throw_mark)
-	throw_mark.setup(ctx.spawner.machine_throw)
+	for place in ThrowMark.MachineThrow.MOST:
+		var throw_mark := ThrowMark.new()
+		add_child(throw_mark)
+		throw_mark.setup(ctx.spawner.machine_throw, place)
 	warning_lamps = WarningLamps.new()
 	add_child(warning_lamps)
 	warning_lamps.setup(ctx)
@@ -458,6 +463,12 @@ func introducing(warden: bool) -> bool:
 
 func reading() -> bool:
 	return flourish != null and flourish.reading()
+
+
+# As reading, but only while the words are really on the screen.
+func speaking() -> bool:
+	@warning_ignore("unsafe_method_access")
+	return flourish != null and flourish.speaking()
 
 
 func close_up() -> bool:
@@ -607,6 +618,7 @@ func drop_raised() -> void:
 		raised_pipe_works = null
 
 
+var _curse_look: CurseBallLook
 var _boils_wired := false
 var _points: SidingsView
 var _boil_marker := {}
@@ -747,6 +759,9 @@ func _physics_process(delta: float) -> void:
 		_boils_wired = true
 		ctx.spawner.boils.rumbled.connect(_on_boil_rumbled)
 		ctx.spawner.boils.quelled.connect(_on_boil_quelled)
+		var curse: CurseBall = ctx.spawner.curse_ball
+		_curse_look.setup(curse, ctx.player, audio)
+		var _wired := curse.broke.connect(juice.on_curse_broke)
 	var active := {}
 	for enemy in get_tree().get_nodes_in_group("windup_subject"):
 		if enemy.get("kind") not in ["warden", "swarm_remnant"] or not enemy.has_method("is_dead") or enemy.is_dead():

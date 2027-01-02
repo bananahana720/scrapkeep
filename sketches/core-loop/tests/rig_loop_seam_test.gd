@@ -1,5 +1,6 @@
 extends SceneTree
 # guards: src/boss/gale_loom_bash_toy.gd _clip_idle _clip_core_exposed_loop
+# guards: src/boss/lockhouse_bash_toy.gd _clip_idle _clip_core_exposed_loop
 # Loop seam check for every looped enemy, Warden and boss clip (AMBITION-BRIEF "keep loops
 # seamless"; coordinator ruling on GitHub #149). For each looped clip and each position,
 # rotation and scale track, the value at time 0 must meet the value at `length`
@@ -13,7 +14,7 @@ extends SceneTree
 # LOOPS is the hand-kept list. found_loops() adds what the game loops by a rule: clips named *_loop or imported as
 # looping, the wildlife (all but react), Brindle's own list, a machine's idle and move, sails, fans and rising air.
 # LOOP_SETTERS holds every script that sets a clip to loop: a new one is red until its clips are covered here.
-# The four bash toys write their clips in code: _check_toys() builds each toy and measures every clip it loops.
+# The lockhouse writes its clips in code: _check_toys() builds it and measures every clip it loops.
 # It does not see a new clip in a script that is already on the list: add that one to LOOPS by hand.
 # Looped clips in LOOPS come from special_rig.gd CLIPS, linker.gd:48, mind_hand.gd:265, the
 # hero_assets.gd idle replay and BossModel.loop_clip (boss_model.gd:72, LOOP_LINEAR): Brindle's
@@ -56,11 +57,10 @@ const LOOPS := [
 const KNOWN := {
 }
 
-const LOOP_SETTERS := ["boss/boss_model.gd", "boss/gale_loom_bash_toy.gd", "boss/hoist_maw_bash_toy.gd", "boss/kiln_heart_bash_toy.gd",
-	"boss/lockhouse_bash_toy.gd", "combat/linker.gd", "presentation/ambient_life.gd", "presentation/brindle_figure.gd",
+const LOOP_SETTERS := ["boss/boss_model.gd", "boss/lockhouse_bash_toy.gd", "combat/linker.gd", "presentation/ambient_life.gd", "presentation/brindle_figure.gd",
 	"presentation/craft_ball.gd", "presentation/hero_assets.gd", "presentation/highdraft_scenery.gd", "presentation/special_rig.gd"]
 const SCENERY_LOOPS := {"prop_sail.glb": ["wind", "wind_loop"], "prop_fan.glb": ["spin", "spin_loop"], "thermal_air.glb": ["rise", "rise_loop"]}
-const BashToyDefs := preload("res://src/boss/bash_toy_defs.gd")
+const Lockhouse := preload("res://src/boss/lockhouse_bash_toy.gd")
 const BrindleFigure := preload("res://src/presentation/brindle_figure.gd")
 
 var t := T.new("rig_loop_seam_test")
@@ -228,24 +228,22 @@ func _check_found() -> void:
 
 
 func _check_toys() -> void:
-	for row: Dictionary in BashToyDefs.ROWS:
-		var script: GDScript = row["script"]
-		var toy: Node3D = script.new()
-		root.add_child(toy)
-		toy.call("setup")
-		var player := _find_player(toy)
-		var seen := 0
-		for clip in player.get_animation_list() if player != null else PackedStringArray():
-			var anim := player.get_animation(clip)
-			if anim.loop_mode == Animation.LOOP_NONE:
-				continue
-			seen += 1
-			var out := compare(anim)
-			var fails: Array = out["failures"]
-			var _smooth := t.check("%s %s loops seamlessly" % [row["id"], clip], fails.is_empty() and int(out["tracks"]) > 0,
-				"%d tracks; %s" % [out["tracks"], " | ".join(PackedStringArray(fails))])
-		var _both := t.check("%s loops its rest and its open core" % row["id"], seen >= 2, str(seen))
-		toy.free()
+	var toy := Lockhouse.new()
+	root.add_child(toy)
+	toy.setup()
+	var player := _find_player(toy)
+	var seen := 0
+	for clip in player.get_animation_list() if player != null else PackedStringArray():
+		var anim := player.get_animation(clip)
+		if anim.loop_mode == Animation.LOOP_NONE:
+			continue
+		seen += 1
+		var out := compare(anim)
+		var fails: Array = out["failures"]
+		var _smooth := t.check("the lockhouse's %s loops seamlessly" % clip, fails.is_empty() and int(out["tracks"]) > 0,
+			"%d tracks; %s" % [out["tracks"], " | ".join(PackedStringArray(fails))])
+	var _both := t.check("the lockhouse loops its rest and its open core", seen >= 2, str(seen))
+	toy.free()
 
 
 # The same comparison reads clips written in code: two end wrong and one is a whole turn.

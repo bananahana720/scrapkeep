@@ -70,7 +70,7 @@ func _run() -> void:
 	game.combat.consumables.use()
 	await _wait(0.2)
 	var came: Dictionary = game.combat.last_consumable
-	var none: bool = came["rerolled_shop"] + came["rerolled_gates"] == 0
+	var none: bool = came["rerolled_gates"] == 0
 	t.eq("the die says whether it did anything", _said(), "No prizes to swap here" if none else "Swaps prizes, at a cost")
 	game.run.add_consumable(Consumables.CAP_CHARGE)
 	note.clear()

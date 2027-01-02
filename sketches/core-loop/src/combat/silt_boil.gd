@@ -8,7 +8,7 @@ const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
-const Projectile := preload("res://src/combat/projectile.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const FIGHT_RADIUS := 30.0
 const LOOP_WINDOW := 10.0
@@ -324,13 +324,13 @@ static func _build_outer_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := RADIUS
-	Projectile.add_bevel_ring(st, Vector3(0.0, 0.05, 0.0), r * 0.84, r * 0.99, 0.14, 16, 0.025)
-	Projectile.add_bevel_ring(st, Vector3(0.0, 0.03, 0.0), r * 0.52, r * 0.66, 0.09, 16, 0.02)
+	PropMeshes.bevel_ring(st, Vector3(0.0, 0.05, 0.0), r * 0.84, r * 0.99, 0.14, 16, 0.025)
+	PropMeshes.bevel_ring(st, Vector3(0.0, 0.03, 0.0), r * 0.52, r * 0.66, 0.09, 16, 0.02)
 	for i in 8:
 		var a := TAU * float(i) / 8.0
 		var tilt := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.28)
 		var xf := Transform3D(tilt, Vector3(cos(a) * r * 0.82, 0.10, sin(a) * r * 0.82))
-		Projectile.add_bevel_box(st, Vector3.ZERO, Vector3(0.55, 0.22, 0.95), 0.03, xf)
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.55, 0.22, 0.95), 0.03, 0.5, xf)
 	st.generate_tangents()
 	st.commit(mesh)
 	mesh.surface_set_name(0, "boil_pressure_ring")
@@ -342,12 +342,12 @@ static func _build_core_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := RADIUS
-	Projectile.add_bevel_ring(st, Vector3(0.0, 0.05, 0.0), r * 0.26, r * 0.44, 0.12, 12, 0.02)
-	Projectile.add_bevel_cyl(st, Vector3(0.0, 0.08, 0.0), r * 0.24, r * 0.10, 0.16, 10, 0.02)
+	PropMeshes.bevel_ring(st, Vector3(0.0, 0.05, 0.0), r * 0.26, r * 0.44, 0.12, 12, 0.02)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, 0.08, 0.0), r * 0.24, r * 0.10, 0.16, 10, 0.02)
 	for i in 4:
 		var a := TAU * float(i) / 4.0 + PI * 0.25
 		var xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.32, 0.09, sin(a) * r * 0.32))
-		Projectile.add_bevel_box(st, Vector3.ZERO, Vector3(0.28, 0.16, 0.62), 0.02, xf)
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.28, 0.16, 0.62), 0.02, 0.5, xf)
 	st.generate_tangents()
 	st.commit(mesh)
 	mesh.surface_set_name(0, "boil_core")

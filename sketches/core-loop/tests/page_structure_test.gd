@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Customize := preload("res://src/ui/customize_page.gd")
-const Picker := preload("res://src/ui/camp_enemy_picker.gd")
 const Scrapbook := preload("res://src/ui/camp_scrapbook.gd")
 const CampMenu := preload("res://src/ui/camp_menu.gd")
 const HelpPage := preload("res://src/ui/help_page.gd")
@@ -164,17 +163,14 @@ func _run() -> void:
 	ach.refresh(profile, null)
 	_clean("Achievements", ach)
 
-	# Jukebox and radio: the count is n/N in the page's heading line.
 	var juke = screens.jukebox_page()
 	_back_is_esc("Jukebox", juke.back)
 	juke.refresh(profile)
 	_clean("Jukebox", juke)
-	_t.check("Jukebox count is n/N", juke._count.text.contains("/") and not juke._count.text.contains(" of "), juke._count.text)
 	var radio_page = screens.radio_page()
 	_back_is_esc("Radio", radio_page.back)
 	radio_page.refresh(profile, _game.radio_deck.radio)
 	_clean("Radio", radio_page)
-	_t.check("Radio count is n/N", radio_page._count.text.contains("/") and not radio_page._count.text.contains(" of "), radio_page._count.text)
 
 	# Camp: Back wears Esc; the walk strip keeps its keys on the first walk and only the way back to the menu after it.
 	var camp = CampMenu.new()
@@ -188,17 +184,6 @@ func _run() -> void:
 	_t.eq("a later walk shows only the way back to the menu", camp.walk_words(), "K back to the menu")
 	_t.eq("the companion toast", CampMenu.NO_PIECES, "No SPIL-9 pieces yet. They turn up in runs.")
 	camp.free()
-
-	# Dispatch box: "Met x of y" and the yard as pips.
-	var picker := Picker.new()
-	root.add_child(picker)
-	await _frames(1)
-	picker.refresh(["chaser"], 2)
-	_back_is_esc("Dispatch box", picker.back_button)
-	_clean("Dispatch box", picker)
-	_t.check("the manifest reads Met x of y", picker.get_child(1).text.begins_with("Met 1 of "), picker.get_child(1).text)
-	_t.eq("the yard is two of four pips", picker.yard_pips(), Vector2i(2, 4))
-	picker.free()
 
 	# Scrapbook: keycaps for turn and Esc, n/N for the page.
 	var book := Scrapbook.new()

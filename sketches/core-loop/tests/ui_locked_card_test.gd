@@ -87,7 +87,7 @@ func _run() -> void:
 	_t.check("P3-1 the locked card wears a slate plate, the others their class colour",
 		is_equal_approx(slate.r, Palette.SLATE.r) and is_equal_approx(slate.g, Palette.SLATE.g) and not is_equal_approx(other.r, Palette.SLATE.r), "slate %s other %s" % [slate, other])
 	_t.check("P3-1 the locked preview is greyed", card.preview.material != null and cards[0].preview.material == null, "material")
-	_t.check("P3-1 the lock replaces the role glyph", card._lock.visible and not card._glyph.visible and not cards[0]._lock.visible, "lock")
+	_t.check("P3-1 only the locked card shows a lock", card._lock.visible and not cards[0]._lock.visible, "lock")
 	_t.eq("the locked card stops at the clue", card._hint.text, "Open the first cage. Somebody is working in there.")
 	card.set_locked(true, HINT)
 	await _settle(0.5)
@@ -105,13 +105,12 @@ func _run() -> void:
 		var real := "%s\n%s" % [ClassCard.unlock_hint(def, null), Achievements.beat_of(Achievements.for_pilot(def.id))]
 		card.set_locked(true, real)
 		await _settle(0.3)
-		var plate: Rect2 = card.hint_rect()
+		var plate: Rect2 = _clue(card)
 		var shell: Rect2 = card.preview.get_global_rect()
 		var clear: bool = plate.size.y > 0.0 and not plate.intersects(card.name_label().get_global_rect()) \
-			and not plate.intersects(card.role_label().get_global_rect()) \
 			and plate.position.y >= shell.end.y and card.get_global_rect().grow(-8.0).encloses(plate)
 		_t.check("PF-40 %s's complete hint fits below the preview at seven cards" % def.display_name, clear,
-			"plate %s, preview %s, name %s, tag %s" % [plate, shell, card.name_label().get_global_rect(), card.role_label().get_global_rect()])
+			"plate %s, preview %s, name %s" % [plate, shell, card.name_label().get_global_rect()])
 	card.set_locked(true, HINT)
 	await _settle(0.3)
 	Push.click(root, card)
@@ -125,7 +124,7 @@ func _run() -> void:
 	_enter_select()
 	await _settle(0.5)
 	cards = _game.screens.class_cards()
-	_t.check("P3-1 the unlocked pilot's card loses the locked look", not cards[1].locked and cards[1].preview.material == null and not cards[1]._lock.visible and cards[1]._glyph.visible, "locked %s" % cards[1].locked)
+	_t.check("P3-1 the unlocked pilot's card loses the locked look", not cards[1].locked and cards[1].preview.material == null and not cards[1]._lock.visible, "locked %s" % cards[1].locked)
 	# A card's paint.
 	var profile = _game.ctx.profile
 	var sable = cards[0]
@@ -198,3 +197,9 @@ func _run() -> void:
 		_t.eq("P3-5 the preview wears it", tarn.preview.paint_id, "paint_tarn_ash")
 	_game.queue_free()
 	quit(_t.verdict())
+
+
+# The plate with the clue on a locked card.
+func _clue(card: Node) -> Rect2:
+	var clue := card.find_child("Clue", true, false) as Label
+	return clue.get_global_rect() if clue.visible else Rect2()

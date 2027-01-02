@@ -3043,7 +3043,40 @@
    "loader": "src/core/ambient_kinds.gd",
    "provenance": {
     "recipe": "tools/blender/ambient/prospector.py",
-    "note": "Ambient life kit (issue #149, wave 17). Authored procedurally in this repository from soft ellipsoids, capsules and swept tubes (tools/blender/ambient/_life.py), one skinned mesh, one vertex-colour material, clips idle, move and react baked in; palette, height and triangle band read from src/core/ambient_kinds.gd; no imported mesh, texture or scan. assets/models/ambient/ambient.PROVENANCE.txt. sha256 4ac602f901efdae45402dd6912cd236005c28e10b611f6bc5719f0fc37de6b97"
+    "note": "Generated with Tripo H3.5 in January 2027 from a picture of a kneeling old badger in a felt hat, made there too. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Pan and hammer are drawn by hand in Blender. The skin kept in tools/blender/ambient/skins/prospector.glb is that model at 10,036 triangles with colour, normals, roughness and shade baked at 2k; the recipe gives it joints and the clips idle, move and react. sha256 0c9d5976a4f32c9ebc2ec502dc07ca8f37dcd97eb8cf8a811f02001924c533ba"
+   }
+  },
+  {
+   "id": "ambient_prospector_t_color",
+   "path": "res://assets/models/ambient/prospector_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/prospector.py",
+    "note": "A picture inside prospector.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ambient_prospector_t_normal",
+   "path": "res://assets/models/ambient/prospector_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/prospector.py",
+    "note": "A picture inside prospector.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ambient_prospector_t_orm",
+   "path": "res://assets/models/ambient/prospector_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/prospector.py",
+    "note": "A picture inside prospector.glb as Godot writes it out beside the model."
    }
   },
   {
@@ -3076,7 +3109,40 @@
    "loader": "src/core/ambient_kinds.gd",
    "provenance": {
     "recipe": "tools/blender/ambient/weir_keeper.py",
-    "note": "Ambient life kit (issue #149, wave 17). Authored procedurally in this repository from soft ellipsoids, capsules and swept tubes (tools/blender/ambient/_life.py), one skinned mesh, one vertex-colour material, clips idle, move and react baked in; palette, height and triangle band read from src/core/ambient_kinds.gd; no imported mesh, texture or scan. assets/models/ambient/ambient.PROVENANCE.txt. sha256 fd2ecdfc66803636473732014a6aae6ee9e45d8e9e69e7e54f8c2c0d7827c136"
+    "note": "Generated with Tripo H3.5 in January 2027 from a picture of an old beaver on an upturned bucket, made there too. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). The skin kept in tools/blender/ambient/skins/weir_keeper.glb is that model at 10,022 triangles with colour, normals, roughness and shade baked at 2k; the recipe gives it joints and the clips idle, move and react. sha256 320e0b34af28887c928d296fe4afeb493ba81ec224b799da852fd61e78a4aecf"
+   }
+  },
+  {
+   "id": "ambient_weir_keeper_t_color",
+   "path": "res://assets/models/ambient/weir_keeper_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/weir_keeper.py",
+    "note": "A picture inside weir_keeper.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ambient_weir_keeper_t_normal",
+   "path": "res://assets/models/ambient/weir_keeper_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/weir_keeper.py",
+    "note": "A picture inside weir_keeper.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ambient_weir_keeper_t_orm",
+   "path": "res://assets/models/ambient/weir_keeper_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/weir_keeper.py",
+    "note": "A picture inside weir_keeper.glb as Godot writes it out beside the model."
    }
   },
   {
@@ -57144,7 +57210,7 @@
    "path": "res://assets/models/stations/station_tri_terminal.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/presentation/w50_asset_hooks.gd & src/build/shop.gd (Moss Tri-Terminal 3-bay kiosk)",
+   "loader": "src/presentation/w50_asset_hooks.gd (Moss Tri-Terminal 3-bay kiosk)",
    "provenance": {
     "recipe": "tools/blender/w50_stations.py",
     "note": "W50 Tri-Terminal kiosk: 3-bay Keeper counter with left revealed AMBER lit display bay and middle/right brass-shuttered mystery bays. Closed watertight procedural bmesh."
@@ -61377,7 +61443,7 @@
      5.85,
      3.05
     ],
-    "note": "Yawing boom arm at root pin (0, 0, 0) (placed at Y=8.5). ArmExt lengthened +0.60 m at rest so hanger/handle rest reach is 5.40 m (clears shut bell waist by ~0.39 m); slides +1.60 m more to reach 7.0 m on offer. Beefed 1.6x-thick curved Hanger yoke (0.20 m cheek straps) pivoted at (5.40, 0, 0) with protruding hinge pin and hex nuts/washers on both sides. A dark round shield, Ø5.5, hangs behind the yellow ring. No yellow anywhere on arm or hanger. Three draws sharing hot_steel."
+    "note": "Yawing boom arm at root pin (0, 0, 0) (placed at Y=8.5). ArmExt lengthened +0.60 m at rest so hanger/handle rest reach is 5.40 m (clears shut bell waist by ~0.39 m); slides +1.60 m more to reach 7.0 m on offer. Beefed 1.6x-thick curved Hanger yoke (0.20 m cheek straps) pivoted at (5.40, 0, 0) with protruding hinge pin and hex nuts/washers on both sides. A dark round shield, Ø5.5, hangs behind the yellow ring. No yellow anywhere on arm or hanger. Three draws sharing hot_steel. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61393,7 +61459,7 @@
      5.85,
      3.05
     ],
-    "note": "60 m LOD of flume_pump_arm.glb preserving Arm, ArmExt, and Hanger pivots/materials."
+    "note": "60 m LOD of flume_pump_arm.glb preserving Arm, ArmExt, and Hanger pivots/materials. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61409,7 +61475,7 @@
      5.8,
      10.48
     ],
-    "note": "Hollow cast-iron pressure bell, Ø10.4 skirt, Ø5.4 crown, 5.2 m high, Ø3.0 bore, no crown hooks. Cream enamel between dark cast rings, bare metal lip and teeth working faces, carved 0.088 m deep x 0.12 m wide V-groove crack bridged by 7 forged staples, unlettered dark bronze foundry plate, bolted waist patch, 12 separate chamfered antique-bronze teeth at R=4.85, bore rail rub marks, and ribbed heat-bright interior with soot around both vault openings. Pivot at centre of bottom lip. Reused as spent bell. Single draw (hot_steel)."
+    "note": "Hollow cast-iron pressure bell, Ø10.4 skirt, Ø5.4 crown, 5.2 m high, Ø3.0 bore, no crown hooks. Cream enamel between dark cast rings, bare metal lip and teeth working faces, carved 0.088 m deep x 0.12 m wide V-groove crack bridged by 7 forged staples, unlettered dark bronze foundry plate, bolted waist patch, 12 separate chamfered antique-bronze teeth at R=4.85, bore rail rub marks, and ribbed heat-bright interior with soot around both vault openings. Pivot at centre of bottom lip. Reused as spent bell. Single draw (hot_steel). UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61425,7 +61491,7 @@
      5.8,
      10.48
     ],
-    "note": "60 m LOD of flume_pump_bell.glb preserving Bell pivot and materials."
+    "note": "60 m LOD of flume_pump_bell.glb preserving Bell pivot and materials. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61436,7 +61502,7 @@
    "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_boom.py",
-    "note": "One of three pump boom pipes turning 120 deg apart around the column. Cream enamel with chipped dark iron edges, 6 bolted flanges, 1/3 collar (r_in=1.30, r_out=1.78, h=0.84), two slim stays, exact tip at (16.0, -1.80, 0). 2216 tris, 1 draw (hot_steel)."
+    "note": "One of three pump boom pipes turning 120 deg apart around the column. Cream enamel with chipped dark iron edges, 6 bolted flanges, 1/3 collar (r_in=1.30, r_out=1.78, h=0.84), two slim stays, exact tip at (16.0, -1.80, 0). 2216 tris, 1 draw (hot_steel). UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61447,7 +61513,7 @@
    "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_boom.py",
-    "note": "60 m LOD of flume_pump_boom.glb preserving Boom node/pivot (328 tris <= 438, 1 draw)."
+    "note": "60 m LOD of flume_pump_boom.glb preserving Boom node/pivot (328 tris <= 438, 1 draw). UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61463,7 +61529,7 @@
      20.03,
      9.34
     ],
-    "note": "Racked Ø2.4 x 20 m pressure column with 9 x 0.7 m round foot, 12 dog-clutch rim stops, four curved diagonal arch legs leaving the bottom 4.5 m clear through the eye, four toothed rack rails with oil streaks, bolted collars, arm slew seat at Y=8.5, top whistle flange at Y=20.0, and separate unbaked emissive HeatRing node at Y=0.25..0.55 inside the tooth circle. Pivot at centre of foot. Two draws (hot_steel, lamp)."
+    "note": "Racked Ø2.4 x 20 m pressure column with 9 x 0.7 m round foot, 12 dog-clutch rim stops, four curved diagonal arch legs leaving the bottom 4.5 m clear through the eye, four toothed rack rails with oil streaks, bolted collars, arm slew seat at Y=8.5, top whistle flange at Y=20.0, and separate unbaked emissive HeatRing node at Y=0.25..0.55 inside the tooth circle. Pivot at centre of foot. Two draws (hot_steel, lamp). UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61479,7 +61545,7 @@
      20.03,
      9.34
     ],
-    "note": "60 m LOD of flume_pump_column.glb preserving Column and HeatRing pivots/materials."
+    "note": "60 m LOD of flume_pump_column.glb preserving Column and HeatRing pivots/materials. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61495,7 +61561,7 @@
      3.45,
      6.18
     ],
-    "note": "Core pressure drum Ø5.6 x 3.4 m high, centre pivot (placed at Y=2.4). Three Ø6.1 x 0.22 m flanged hoops at local Y=-1.25, 0, +1.25 with bolted splice plates, 8 vertical tie-rods, 4 brass bleed cocks, inner 16-flute depth cylinder with 4 dark spine ribs (leaves Ø4.60 clear for ball pass-through), and unbaked watertight hollow CoreGlass cylinder. Two draws (hot_steel, glass)."
+    "note": "Core pressure drum Ø5.6 x 3.4 m high, centre pivot (placed at Y=2.4). Three Ø6.1 x 0.22 m flanged hoops at local Y=-1.25, 0, +1.25 with bolted splice plates, 8 vertical tie-rods, 4 brass bleed cocks, inner 16-flute depth cylinder with 4 dark spine ribs (leaves Ø4.60 clear for ball pass-through), and unbaked watertight hollow CoreGlass cylinder. Two draws (hot_steel, glass). UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61511,7 +61577,7 @@
      3.45,
      6.18
     ],
-    "note": "60 m LOD of flume_pump_core.glb preserving Core and CoreGlass pivots/materials."
+    "note": "60 m LOD of flume_pump_core.glb preserving Core and CoreGlass pivots/materials. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61554,7 +61620,7 @@
    "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_horn.py",
-    "note": "Flared cream enamel cast-iron pump horn (rim r=2.8 at x=-1.1, elbow exact to (0, 4.3, 0)), deep dark interior & dark Throat (glass slot replaced by game gold target), hinged Cap at exact (-1.15, 2.92, 0) axis Z opening via negative rotation.z (-38/-118 deg). 4060 tris, 3 draws."
+    "note": "Flared cream enamel cast-iron pump horn (rim r=2.8 at x=-1.1, elbow exact to (0, 4.3, 0)), deep dark interior & dark Throat (glass slot replaced by game gold target), hinged Cap at exact (-1.15, 2.92, 0) axis Z opening via negative rotation.z (-38/-118 deg). 4060 tris, 3 draws. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61565,7 +61631,7 @@
    "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_horn.py",
-    "note": "60 m LOD of flume_pump_horn.glb preserving Horn, Throat, and Cap nodes/pivots (588 tris <= 724, 3 draws)."
+    "note": "60 m LOD of flume_pump_horn.glb preserving Horn, Throat, and Cap nodes/pivots (588 tris <= 724, 3 draws). UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61613,7 +61679,7 @@
      2.68,
      7.01
     ],
-    "note": "Hollow Ø2.1 pipe, 7.0 m along local +Z, flange pivot (0, 0, 0) (placed at Y=5.0 rotated west). Two pieces meeting at a matching jagged split at Z=3.0 m: OutletShort (0..3 m, pivot (0,0,0)) and OutletLong (3..7 m, pivot (0,0,3.0) so it swings down about local X on second break). Two draws sharing hot_steel."
+    "note": "Hollow Ø2.1 pipe, 7.0 m along local +Z, flange pivot (0, 0, 0) (placed at Y=5.0 rotated west). Two pieces meeting at a matching jagged split at Z=3.0 m: OutletShort (0..3 m, pivot (0,0,0)) and OutletLong (3..7 m, pivot (0,0,3.0) so it swings down about local X on second break). Two draws sharing hot_steel. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61629,7 +61695,7 @@
      2.68,
      7.01
     ],
-    "note": "60 m LOD of flume_pump_outlet.glb preserving OutletShort and OutletLong pivots/materials."
+    "note": "60 m LOD of flume_pump_outlet.glb preserving OutletShort and OutletLong pivots/materials. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61645,7 +61711,7 @@
      2.07,
      2.2
     ],
-    "note": "Steam whistle Ø2.2 x 2.0 m high, base pivot (0, 0, 0) (placed at Y=20.0 -> 22.0 m total). Flared mouth up, four open see-through steam notches around neck, internal bronze divider plug seated to base, separate WhistleCap node pivoted at (0, 1.85, 0) lifting 0.4 m on vent. Two draws sharing hot_steel."
+    "note": "Steam whistle Ø2.2 x 2.0 m high, base pivot (0, 0, 0) (placed at Y=20.0 -> 22.0 m total). Flared mouth up, four open see-through steam notches around neck, internal bronze divider plug seated to base, separate WhistleCap node pivoted at (0, 1.85, 0) lifting 0.4 m on vent. Two draws sharing hot_steel. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -61661,7 +61727,7 @@
      2.07,
      2.2
     ],
-    "note": "60 m LOD of flume_pump_whistle.glb preserving Whistle and WhistleCap pivots/materials."
+    "note": "60 m LOD of flume_pump_whistle.glb preserving Whistle and WhistleCap pivots/materials. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -71699,6 +71765,39 @@
    }
   },
   {
+   "id": "plates_albedo.png",
+   "path": "res://assets/textures/plates/plates_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/plate_sheet.py",
+    "note": "chipped enamel, rust runs and soot to multiply the paint with, baked from a height field"
+   }
+  },
+  {
+   "id": "plates_normal.png",
+   "path": "res://assets/textures/plates/plates_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/plate_sheet.py",
+    "note": "relief of lapped plates, rivets, weld beads and dents, baked from a height field"
+   }
+  },
+  {
+   "id": "plates_orm.png",
+   "path": "res://assets/textures/plates/plates_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/plate_sheet.py",
+    "note": "how open a place lies, roughness and metal, one per channel, baked from a height field"
+   }
+  },
+  {
    "id": "coal_bucket_c",
    "path": "res://assets/textures/props/coal_bucket_c.webp",
    "class": "texture",
@@ -74774,9 +74873,15 @@
   "ambient_net_weaver",
   "ambient_pit_burro",
   "ambient_prospector",
+  "ambient_prospector_t_color",
+  "ambient_prospector_t_normal",
+  "ambient_prospector_t_orm",
   "ambient_puddle_toad",
   "ambient_tube_bat",
   "ambient_weir_keeper",
+  "ambient_weir_keeper_t_color",
+  "ambient_weir_keeper_t_normal",
+  "ambient_weir_keeper_t_orm",
   "ambush_altar",
   "anchor_basalt_a",
   "anchor_basalt_b",
@@ -77982,6 +78087,9 @@
   "plate_kicker_8x3x20_detail1",
   "plate_kicker_8x3x20_detail2",
   "plated_brute_clips",
+  "plates_albedo.png",
+  "plates_normal.png",
+  "plates_orm.png",
   "pocket_kit",
   "poi_camp_tally_post",
   "poi_camp_tally_post_lod1",

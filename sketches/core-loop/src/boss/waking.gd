@@ -2,6 +2,7 @@ extends "res://src/boss/colossal_boss.gd"
 
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Lens := preload("res://src/boss/waking_lens.gd")
@@ -80,7 +81,7 @@ var _quiet := false
 var _promised := false
 # The ball has rolled out through the way out.
 var _left := false
-var _blow: Node3D
+var _blow: Hazard
 var _blow_spent := false
 var _struck_at := -INF
 var _breath := 0.0
@@ -178,6 +179,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 func exit_arena() -> void:
 	_still(false)
 	_lens.let_go()
+	_lens = Lens.new()
 	if is_instance_valid(_arena_dress):
 		_arena_dress.release_lights()
 	for node in [_arena_dress, _sieve]:
@@ -191,23 +193,32 @@ func exit_arena() -> void:
 	_floor_bodies.clear()
 	_clear_strips()
 	_clear_blow()
+	attacks.clear()
 	floors = null
 	_dropped_at = -INF
 	_drop_height = 0.0
 	_last_broom = -INF
+	_rolls_on = -1
+	_rolls_best = 0.0
+	_rolls_asked = 0.0
 	_last_chip = -INF
 	_told_slow.clear()
+	_open_said = false
 	_swing_pass = -1
 	_struck_at = -INF
 	_breath = 0.0
 	_behind = false
 	_landed_at = -INF
 	_from_bank = false
+	rim.let_go()
 	_passed.clear()
+	_broom_side = 0.0
 	_finale = Finale.new()
 	_promised = false
 	_left = false
+	_blow_spent = false
 	_falling = false
+	_last_speed = 0.0
 	_slam = Vector3.INF
 	_phases = null
 	_motion = AttackRupture.Motion.new()
@@ -474,6 +485,8 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_sound("grown_rattle", at + _blow_point(cue == "rattle"), pitch)
 			_trace("throw_" + ("bite" if cue == "rattle" else "fall"))
 			_commit_blow(cue == "rattle")
+			if floors.big:
+				BigBlow.sound(_audio(), at + _blow_point(cue == "rattle"))
 		"bite", "fall":
 			_sound("slam_boom", at + _blow_point(cue == "bite"), 0.84)
 			if not _land_blow(cue, flat):
@@ -543,10 +556,20 @@ func _commit_blow(bite: bool) -> void:
 	var mark := Hazard.new()
 	mark.struck_by = String(_row()["kind"])
 	mark.warn_floor = FAIR_WARN
+	mark.big = floors.big
 	mark.ground = Callable(self, "ground_height_at")
 	# Off the climb the slab comes for a ball on the deck, also under the planks.
 	if phase == 4 and floors.debris.y <= 0.0:
 		mark.ground = Callable(self, "_deck_height_at")
+	_lay_blow(mark, bite)
+	if floors.big:
+		mark.take_aim(BigBlow.LONGER_S, _lay_blow.bind(bite))
+	ctx.root.add_child(mark)
+	_blow = mark
+	_blow_spent = false
+
+
+func _lay_blow(mark: Hazard, bite: bool) -> void:
 	if phase < 3:
 		mark.drawn_on = _on_bars.bind(floors.hump)
 	var at := _deck() + _blow_point(bite)
@@ -558,9 +581,6 @@ func _commit_blow(bite: bool) -> void:
 			Vector2(0.0, WakingFloors.CLIMB_REACH if phase > 2 else WakingFloors.BITE_REACH), BLOW_HEIGHT, floors.warn, BLOW_SECONDS)
 	# A slab comes down from above. Jaws and teeth come along the floor and end where it climbs.
 	mark.tall = not bite
-	ctx.root.add_child(mark)
-	_blow = mark
-	_blow_spent = false
 
 
 # The bars of the first two floors bow over the drum. What is painted on them lies on top.
@@ -633,7 +653,7 @@ func _catch(flat: Vector3) -> void:
 	floors.end_set()
 	var kind := String(_blow.attack_id).trim_prefix("waking_")
 	_trace("in_" + kind)
-	_hurt(kind, _out_of(kind == "bite", flat))
+	_hurt(kind, _out_of(kind == "bite", flat), _blow.big)
 
 
 func _clear_blow() -> void:
@@ -686,8 +706,8 @@ func _out_of(bite: bool, flat: Vector3) -> Vector3:
 	return away.normalized() * 9.0 + Vector3.UP * 5.0
 
 
-func _hurt(kind: String, push: Vector3) -> void:
-	if not ctx.run.big_hit("waking_" + kind, ChallengeDials.damage("waking", 1.0, phase)):
+func _hurt(kind: String, push: Vector3, big := false) -> void:
+	if not ctx.run.big_hit("waking_" + kind, ChallengeDials.damage("waking", 1.0, phase), BigBlow.cost("waking", big)):
 		_trace("spared_" + kind)
 		return
 	_trace("hit_" + kind)

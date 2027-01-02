@@ -2,6 +2,7 @@ extends "res://src/build/rule_breakers/effect.gd"
 
 # A slam no longer ends on the ground. Jump as the ring closes after a slam and the ball goes up again, the light
 # machines around it with it. Slam again and those above the ring on the ground come down where the ball comes down.
+# While a wall is down for Wrong Way Down the pack goes up from that wall and comes down on it.
 # Only a catch earns the next throw, three in a row at most. Without the jump a slam is the slam it always was.
 
 # How fast a thrown machine comes down again, in m/s each second: more than the ball does.
@@ -133,6 +134,12 @@ func throw_up() -> void:
 	ctx.player.refresh_air()
 	_drop_all()
 	var lift := up * p("pack_share")
+	# While a wall is down the pack goes up from there.
+	var wall := rules.item("wrong_way_down")
+	if wall != null and bool(wall.call("lift", lift)):
+		flash(ball, p("radius"))
+		sound("shell_spring", 2.0, 0.8 + 0.18 * throws)
+		return
 	_air = 2.0 * lift / MACHINE_FALL
 	for enemy: Node3D in near(ball, p("radius"), 40):
 		if _up.size() >= int(p("most")):
@@ -165,7 +172,11 @@ func _physics_process(delta: float) -> void:
 		_jumping = false
 		throw_up()
 	var slamming: bool = ctx.player.kit.slamming
-	if slamming and not _slam_was and not _up.is_empty():
+	var wall := rules.item("wrong_way_down")
+	if slamming and not _slam_was and wall != null and bool(wall.call("lifted")):
+		caught += int(wall.call("drive"))
+		sound("dash_whoosh", 0.0, 0.7)
+	elif slamming and not _slam_was and not _up.is_empty():
 		_spike()
 	_slam_was = slamming
 	_air -= delta

@@ -42,6 +42,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #   H25-26 what is no danger leaves a hello up, and no quiet line starts over it
 #   H27    a hit at low hull ends a hello, read or not, and the word about the hull is up soon after
 #   H27b   one that is only due then does not get in before that word, and comes after it
+#   H27c-d once that word is used up in a world, a hit ends no hello and keeps none back
 #   H28    a hello does not begin under a warning on the ground or within a breath of one
 #   H29-30 a hello held too long is not taken up again
 #   P1-P4  while a crew shows the ball its plates no line begins, a danger call excepted; the one
@@ -54,6 +55,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #   B2     an intro waits behind a hello that is waiting its own turn
 #   O1-O5  in a named fight the line that says what to do and the talk never stand together: the one that is up is read
 #          first, a danger call and a finished job excepted
+#   R3-R4  on a high throw out of a park a pilot may speak over a crew's ticket that only waits for its card, and not once
+#          the ticket can be read
+#   R5     the bubble knows of an attack that is being shown
 #   R1-R2  what is told while water carries the ball is up though cards are held back, and goes with the ride
 
 # PLANT --plant-no-line -> [W3b the Warden's line follows the hello]
@@ -65,11 +69,14 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const SETTLE_FRAMES := 12
 const DT := 0.1
 const LONG_S := 60.0
+# A park whose arches throw the ball high.
+const THROWS := 5
 const LANDING_S := 10.0
 const BREATH_S := 3.0
 const HULL_SOON_S := 1.5
 const HULL_LATE_S := 8.0
 const HELLO_LATE_S := 20.0
+const HELLO_SOON_S := 3.0
 const BEAT := "spillway_clear"
 
 class Plates extends Node:
@@ -214,6 +221,25 @@ func _physics_process(_delta: float) -> bool:
 			_see("H27b a hello that is due when the hull is hit does not get in before the word about it, and comes after it", _was_due
 				and _told_first == "low_health" and _told_after_s <= HULL_SOON_S and _bubble.visible and _bubble.text == _first_line,
 				"due %s, first '%s' after %.2f s, then '%s' after %.1f s" % [_was_due, _told_first, _told_after_s, _bubble.text, _seconds()])
+			# The word about the hull is used up in this world, and the hello that came after it is not read yet.
+			_hull(0.2)
+			_see("H27c a hit at low hull that brings no word leaves a hello up", not _gone_at_once and _bubble.visible and _bubble.text == _first_line,
+				"bubble '%s'" % _bubble.text)
+			ClearScreen.now(_game)
+			_phase = "spent_breath"
+			_frames = 0
+		"spent_breath":
+			_rest_of_all(5.0)
+			if _seconds() >= BREATH_S:
+				_hull_under_a_due_hello()
+				_phase = "spent_hello"
+				_frames = 0
+		"spent_hello":
+			_rest_of_all(0.0)
+			if not (_bubble.visible and _talk_is_on()) and _seconds() < HELLO_LATE_S:
+				return false
+			_see("H27d nor does it keep back one that is due", _was_due and _bubble.visible and _bubble.text == _first_line and _seconds() <= HELLO_SOON_S,
+				"due %s, '%s' after %.1f s" % [_was_due, _bubble.text, _seconds()])
 			print("bubble_gives_way_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 			quit(_t.verdict())
 			return true
@@ -784,6 +810,7 @@ func _boss_line() -> void:
 # guards: src/ui/moss_bubble.gd _tick_turn
 # guards: src/core/moment_watch.gd notice
 # guards: src/core/moment_watch.gd danger_due
+# guards: src/core/moment_watch.gd _may_say_in_fight
 # guards: src/ui/moss_bubble.gd _danger_due
 # guards: src/ui/moss_bubble.gd _unwarned
 func _orders() -> void:
@@ -835,6 +862,38 @@ func _on_the_way() -> void:
 	_bubble.end_of_the_way()
 	_t.check("R2 the end of the ride takes it down and frees the card", not _bubble.visible and busy.showing() == "",
 		"bubble '%s', holder '%s'" % [_bubble.text, busy.showing()])
+	_ticket_waits(busy)
 	_game.ctx.carry.ride("test", false)
 	busy.drop_all()
+
+# guards: src/presentation/presentation.gd speaking
+# guards: src/ui/moss_bubble.gd _words_up
+func _ticket_waits(busy: ScreenBusy) -> void:
+	var flow: Object = _game.flow
+	flow.state = flow.GATES
+	_game.events.launched.emit(Vector3.UP)
+	_t.check("R3a a plain launch leaves no time to speak", not _bubble.open_on_the_way())
+	_game.run.stage = THROWS
+	flow.begin_throw()
+	_t.check("R3b a high throw does", _bubble.open_on_the_way())
+	# The ride holds every card back, so the ticket's words wait.
+	_beat.play(BEAT)
+	_t.check("R3 a ticket nobody sees yet does not keep the pilot quiet",
+		_beat.reading() and not _beat.speaking() and _bubble.open_on_the_way(), "reading %s, speaking %s" % [_beat.reading(), _beat.speaking()])
+	_beat.stop_all()
+	_game.ctx.carry.ride("test", false)
+	busy.drop_all()
+	_beat.play(BEAT)
+	# Its words alone are asked about here, not the card's place on the screen.
+	busy.drop_all()
+	_t.check("R4 one that is being read does", _beat.speaking() and busy.showing() == "" and not _bubble.open_on_the_way(),
+		"speaking %s, holder '%s'" % [_beat.speaking(), busy.showing()])
+	_beat.stop_all()
+	var before: bool = _bubble.warned()
+	var mark := Node.new()
+	mark.add_to_group(Threat.GROUP)
+	_game.add_child(mark)
+	var during: bool = _bubble.warned()
+	mark.free()
+	_t.check("R5 an attack that is shown is a warning, until it is gone", not before and during and not _bubble.warned(), "before %s, during %s" % [before, during])
 @warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")

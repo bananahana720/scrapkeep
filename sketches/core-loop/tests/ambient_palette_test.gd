@@ -15,6 +15,7 @@ const WornPaint := preload("res://src/core/worn_paint.gd")
 
 const MIN_V := 0.12
 const MIN_GAP := 25.0
+const PICTURE_PX := 64
 const CONSUMED := Color("d24bc0")
 # The crew machines carry wear, daylight and oil in their vertex colour. What they are painted with stands in
 # WornPaint.PAINTS, and UV2 says which face wears which.
@@ -180,6 +181,9 @@ func _sample(path: String) -> Dictionary:
 				albedo = mat.albedo_color
 				if mat.emission_enabled:
 					emissive += 1
+			if mat != null and mat.albedo_texture != null and path.begins_with(AmbientKinds.MODEL_DIR):
+				total += _sample_picture(mat.albedo_texture, albedo, counts)
+				continue
 			var arrays := mi.mesh.surface_get_arrays(s)
 			var colours = arrays[Mesh.ARRAY_COLOR]
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -199,6 +203,24 @@ func _sample(path: String) -> Dictionary:
 				counts[key] = counts.get(key, 0) + 1
 	node.free()
 	return {"counts": counts, "total": total, "emissive": emissive}
+
+
+# A model that wears a picture is read from it, averaged to PICTURE_PX a side so that the grain of a file does not count.
+# From the file itself: squeezed for the graphics card, a dark colour comes out a little too strong.
+func _sample_picture(texture: Texture2D, albedo: Color, counts: Dictionary) -> int:
+	var image := Image.load_from_file(ProjectSettings.globalize_path(texture.resource_path))
+	image.convert(Image.FORMAT_RGB8)
+	image.resize(PICTURE_PX, PICTURE_PX, Image.INTERPOLATE_TRILINEAR)
+	var total := 0
+	for y in PICTURE_PX:
+		for x in PICTURE_PX:
+			var c := image.get_pixel(x, y) * albedo
+			if c.v < MIN_V:
+				continue
+			total += 1
+			var key := c.to_rgba32() >> 8
+			counts[key] = counts.get(key, 0) + 1
+	return total
 
 
 static func _from_key(key: int) -> Color:

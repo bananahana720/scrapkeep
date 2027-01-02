@@ -12,6 +12,7 @@ const TradePockets := preload("res://src/world/trade_pockets.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Director := preload("res://src/world/director.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
 
 const WARDEN_SPECS := [
 	{"id": "warden_s1_reactor", "stage": 1, "family": Roster.REACTOR, "variant": ""},
@@ -40,6 +41,17 @@ class PlantedClamp extends "res://src/boss/boss.gd":
 	func _maybe_turn_phase() -> void:
 		if phase_clock >= 20.0:
 			super()
+
+
+# A park with one place for a selling rack.
+class OneSpot:
+	var ring_spots: Array[Dictionary] = []
+
+	func _init(at: Vector3) -> void:
+		ring_spots.append({"kind": HookRacks.LINE, "at": Vector2(at.x, at.z), "facing": Vector3.BACK})
+
+	func map_for(_stage: int) -> OneSpot:
+		return self
 
 
 static func run(tree: SceneTree, game: Node, plant := "") -> Dictionary:
@@ -115,7 +127,7 @@ static func _measure_contract_state(
 	enabled: bool
 ) -> Dictionary:
 	var Probe := load("res://tools/alpha_gate/behavioral_probe.gd")
-	assert(game.build != null and game.build.shop != null, "contract probe requires game.build.shop")
+	assert(game.build != null and game.build.racks != null, "contract probe requires game.build.racks")
 	assert(game.build.gates != null, "contract probe requires game.build.gates")
 	assert(game.world != null and game.world.director != null, "contract probe requires game.world.director")
 
@@ -159,19 +171,17 @@ static func _measure_contract_state(
 			if seed_part != "":
 				game.run.parts.append(seed_part)
 				game.build.recompute(true)
-			var sh = game.build.shop
-			sh.stocked_for = []
-			sh.enter()
 			var makers_seen: Array = []
 			var focused_hits := 0
-			for item in sh.shelf:
-				if item is Dictionary:
-					var mk := String(MakerSets.maker_of(String(item.get("part_id", ""))))
-					makers_seen.append(mk)
-					if mk == target_maker and target_maker != "":
-						focused_hits += 1
+			var racks: HookRacks = game.build.racks
+			for hook: HookRacks.Hook in racks.hang_shop(origin, Vector3.BACK, 1).hooks.slice(0, 2):
+				var mk := String(MakerSets.maker_of(String(hook.row["id"])))
+				makers_seen.append(mk)
+				if mk == target_maker and target_maker != "":
+					focused_hits += 1
+			racks.clear()
 			upside["focused_maker_hits"] = focused_hits
-			upside["shelf_makers"] = makers_seen
+			upside["rack_makers"] = makers_seen
 
 			var map = game.ctx.terrain.map_for(1)
 			var graph = ParkGraph.read("res://assets/park/park_dam/graph.bin")
@@ -263,11 +273,12 @@ static func _measure_contract_state(
 			await Util.step_physics(tree, 2)
 			upside["wreck_parts_gained"] = int(game.run.parts.size()) - parts_before
 
-			var sh = game.build.shop
-			sh.stocked_for = []
-			sh.enter()
-			downside["shop_shelf_count"] = (sh.shelf as Array).size()
-			downside["tri_terminal_closed"] = bool(sh.tri_terminal_closed)
+			var racks: HookRacks = game.build.racks
+			racks.lay_out(OneSpot.new(origin), 1)
+			racks.step(origin + Vector3(0.0, 40.0, 0.0), Vector3.ZERO, 0.0)
+			# The run's first rack gives a pick, then turns over and sells.
+			downside["racks_selling"] = racks.racks.filter(func(rack: HookRacks.Rack) -> bool: return rack.kind == HookRacks.PART or rack.sells_next).size()
+			racks.clear()
 		"code_double_shift":
 			game.build.scrap_rng.seed = 40317
 			game.build.scrap.clear()

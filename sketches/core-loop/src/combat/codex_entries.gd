@@ -416,7 +416,7 @@ const DETECTORS := {
 	"boom_strike": {"kind": "boom_tender", "script": "res://src/combat/boom_tender.gd"},
 	"shield_vault": {"kind": "deflector", "script": "res://src/combat/deflector.gd"},
 	"awaiting_operator": {"kind": "swarm_remnant", "script": "res://src/combat/fleet.gd"},
-	"plate_drop": {"kind": "crew_fitter", "script": "res://src/boss/waking.gd"},
+	"plate_drop": {"kind": "waking", "script": "res://src/boss/waking.gd"},
 	"what_it_learned": {"kind": "mind_hand", "script": "res://src/combat/fleet.gd"},
 	"burrow_lane": {"kind": "burrower", "script": "res://src/combat/burrower.gd"},
 	"bore_breach": {"kind": "drill_crew", "script": "res://src/combat/drill_crew.gd"},
@@ -477,8 +477,6 @@ const DETECTORS := {
 # player who already has it.
 const DETECTOR_PENDING := []
 const RETIRED := ["slag_hop", "choir_switch"]
-# Machines of a park that no run reaches yet. Their pages wait for it.
-const NOT_YET := ["pourer"]
 
 const FLAVOUR := {
 	"shell_return": {"speaker": "pump_crew", "text": "Stamped return to sender at forty metres per second."},
@@ -541,8 +539,7 @@ static func all() -> Array:
 		entry["unlisted"] = row["id"] in DETECTOR_PENDING or row["id"] in RETIRED
 		# "kit" is the pilot whose move the row is about.
 		var kind := String(DETECTORS.get(entry["id"], {}).get("kind", ""))
-		entry["unmet"] = PackMuster.homeless(kind) or kind in NOT_YET \
-			or ClassDef.waits_for_body(String(row.get("kit", "")))
+		entry["unmet"] = PackMuster.homeless(kind) or ClassDef.waits_for_body(String(row.get("kit", "")))
 		out.append(entry)
 	return out
 

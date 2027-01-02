@@ -2,6 +2,7 @@ extends Control
 
 signal finished
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -487,7 +488,7 @@ func _snapshot(source: Node, parent: Node3D, root := false) -> void:
 	if source is Node3D and not root:
 		view.transform = source.transform
 	if view is GeometryInstance3D:
-		view.layers = source.layers
+		PictureLayers.put(view, source.layers)
 		view.material_override = source.material_override
 		view.material_overlay = source.material_overlay
 		view.cast_shadow = source.cast_shadow

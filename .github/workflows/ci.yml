@@ -237,6 +237,12 @@ jobs:
           node scripts/ci/check-budget.mjs --label check:agents --budget 5 -- npm run check:agents
           node scripts/ci/check-budget.mjs --label check:briefs --budget 5 -- npm run check:briefs
 
+      # Only here does a checkout hold every file the sketch lint reads. Without a "Check: sketch:lint" line it ends at once.
+      - name: Prove the check of this change, when that is the sketch lint (change taken out, the lint has to turn red)
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: node scripts/prove-check.mjs --lint --base "$PR_BASE_SHA"
+
   docs:
     name: Docs & wave-state checks
     needs: changes
@@ -798,6 +804,9 @@ jobs:
       queue: max
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       # The other machines stay free for everyone else.
@@ -853,6 +862,13 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
             ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+
+      # This pull request sits on another one's branch, so GitHub gave it main's import at best: 10 to 17 minutes of work.
+      - name: Take the trunk's import instead of main's
+        if: github.event_name == 'pull_request' && github.base_ref != 't3/trunk' && github.base_ref != 'main' && steps.import-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/trunk-import.mjs sketches/core-loop
 
       - name: Setup pinned Godot and validate import cache
         id: setup-godot

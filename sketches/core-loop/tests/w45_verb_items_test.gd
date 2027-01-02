@@ -303,7 +303,7 @@ func _boost_run(parts: Array) -> Dictionary:
 	await physics_frame
 	await physics_frame
 	var out := {"v": _player.state.velocity, "cooldown": float(_player.state.boost_cooldown), "boosts": _boosts.size(),
-		"strips": _combat._strips.size(), "strip": _combat.last_strip, "behind": behind, "far": far, "side": side,
+		"strips": _combat.strips.size(), "strip": _combat.last_strip, "behind": behind, "far": far, "side": side,
 		"dir": _boosts[0] if not _boosts.is_empty() else Vector3.ZERO, "aim": aim}
 	await _sim(0.5)
 	out["moved"] = _player.ball_position() - p0
@@ -346,17 +346,17 @@ func _check_backwash() -> void:
 	var behind: Node3D = wake["behind"]
 	await _sim(0.6)
 	_t.eq("the chaser is still struck once while it stands in the strip", _hits(behind).size(), 1)
-	_t.eq("and the strip has laid no other strip", _combat._strips.size(), 1)
+	_t.eq("and the strip has laid no other strip", _combat.strips.size(), 1)
 	await _sim(0.6)
-	_t.check("after its 1.5 s the strip and its drawing are gone", _combat._strips.is_empty() and not _player.indicator.shapes.has(strip["layer"]), "")
+	_t.check("after its 1.5 s the strip and its drawing are gone", _combat.strips.is_empty() and not _player.indicator.shapes.has(strip["layer"]), "")
 	# A second dash is a new cause: one more strike, still once.
 	_combat._on_wake_dash(dir)
 	_t.eq("a second dash strikes the chaser once more", _hits(behind).size(), 2)
 	_combat._on_wake_dash(dir)
-	_t.eq("a dash and a boost in one frame lay one strip", _combat._strips.size(), 1)
+	_t.eq("a dash and a boost in one frame lay one strip", _combat.strips.size(), 1)
 	_combat._wake_frame = -1
 	_combat._on_wake_dash(dir)
-	_t.eq("planted control: without the one-per-frame guard the same frame lays a second", _combat._strips.size(), 2)
+	_t.eq("planted control: without the one-per-frame guard the same frame lays a second", _combat.strips.size(), 2)
 	# Proc depth 1: a SYNERGY strike never procs an item; a weapon kind would.
 	_t.eq("the strip's strike kind matches bounded synergy proc weight", float(Triggers.STRIKE_PROC.get(Combat.SYNERGY, -1.0)), 0.5)
 	_t.check("planted control: a weapon-kind strike would proc items", float(Triggers.STRIKE_PROC.get("runner", 0.0)) > 0.0, "")
@@ -438,7 +438,7 @@ func _check_faultline_hits() -> void:
 	var smash_punch: float = _combat.punch_of("slam", Augments.SLAM_KNOCK * strength)
 	var want := 0.5 * smash_punch
 	var strip: Dictionary = _combat.last_strip
-	_t.eq("a smash landing lays one crack", [strip.get("item"), _combat._strips.size()], ["slam_crack", 1])
+	_t.eq("a smash landing lays one crack", [strip.get("item"), _combat.strips.size()], ["slam_crack", 1])
 	var shape: Dictionary = strip.get("shape", {})
 	var from: Vector3 = shape.get("from", Vector3.ZERO)
 	var to: Vector3 = shape.get("to", Vector3.ZERO)
@@ -461,13 +461,13 @@ func _check_faultline_hits() -> void:
 	_t.near("and takes no dunk", _combat._dunk_bonus(ahead, Combat.SYNERGY), 0.0, 0.0)
 	await _sim(0.3)
 	_t.eq("the machine is still struck once while the crack stands", _hits(ahead).size(), 1)
-	_t.eq("the crack lays nothing more and emits no smash", _combat._strips.size(), 1)
+	_t.eq("the crack lays nothing more and emits no smash", _combat.strips.size(), 1)
 	await _sim(0.3)
-	_t.check("after 0.5 s the crack and its drawing are gone", _combat._strips.is_empty() and not _player.indicator.shapes.has(strip.get("layer", "")), "")
+	_t.check("after 0.5 s the crack and its drawing are gone", _combat.strips.is_empty() and not _player.indicator.shapes.has(strip.get("layer", "")), "")
 	# A feeble landing (strength under 0.05) cracks nothing, like the slam itself.
 	_struck.clear()
 	_game.events.slammed.emit(_player.ball_position(), 0.01, 0.0)
-	_t.eq("a landing too soft to slam cracks nothing", _combat._strips.size(), 0)
+	_t.eq("a landing too soft to slam cracks nothing", _combat.strips.size(), 0)
 	_combat.heft_override = -1.0
 
 

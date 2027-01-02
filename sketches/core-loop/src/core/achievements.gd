@@ -166,6 +166,8 @@ const ROWS := {
 	# --- line_splicer (Patch): P-C Patch adds its grant rows here ---
 	"patch_spliced": {"name": "Bench Reopened", "text": "Find all three wire rooms along the trail.", "on": "world_fact",
 		"where": {"kind": "patch_wire_found"}, "count": 3, "hidden": true, "beat": "Chalk marks led straight back to the bench. Patch kept the kettle warm.", "reward": {"pilot": "line_splicer"}},
+	"ach_patch_full_yard": {"name": "Full Yard", "text": "Land one Switch Yard on six machines at once.", "on": "ultimate_landed",
+		"where": {"ultimate_id": "switchyard"}, "at_least": {"hits": 6}, "count": 1, "reward": {"cosmetic": "paint_patch_copper"}},
 	"brindle_mark_patch": {"name": "Patch's Mark", "text": "Rout Brindle flying Patch.", "on": "enemy_killed",
 		"where": {"kind": "brindle"}, "pilot": "line_splicer", "count": 1, "reward": {"world": "1"}},
 	"secret_paint_patch": {"name": "Patch's Second Coat", "text": "Win a run.", "on": "run_ended",

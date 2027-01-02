@@ -247,10 +247,6 @@ static func warden_name(family: String, variant := "") -> String:
 	return String(names.get(variant, names.get("", "Warden")))
 
 
-static func job_of(id: String) -> String:
-	return String(row(id).get("job", ""))
-
-
 static func faction_of(id: String) -> String:
 	return String(row(id).get("faction", FLEET))
 

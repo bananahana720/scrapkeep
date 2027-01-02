@@ -1,4 +1,3 @@
-# 2026-10-12 FIXTURE-ADAPT: bd3e0ed added wrapping Tradeoff text; reserve a fixed-height slot above the keys.
 # PLANT --plant-missing-card -> [UI1-2 a card for each pilot who has a body]
 extends SceneTree
 
@@ -7,6 +6,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
+const ClassCard := preload("res://src/ui/class_card.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The screens a player sees first and last (wave 11 UI1):
@@ -91,8 +91,8 @@ func _run() -> void:
 		str(cards.map(func(c): return c.get_global_rect())))
 	_t.eq("UI1-2 the footer is the Enter cap and start", screens._footer.text(), "Enter start")
 	_t.check("UI1-2 the footer shows", screens._footer.visible)
-	for row in [["name", func(c): return c.name_label()], ["role", func(c): return c.role_label()],
-			["words", func(c): return c.fantasy_label()], ["keys", func(c): return c.key_cells()[0]]]:
+	for row in [["name", func(c): return c.name_label()], ["words", func(c): return c.fantasy_label()],
+			["moves", func(c: ClassCard) -> Control: return c.move_rows()[0]]]:
 		var ys: Array = cards.map(func(c): return snappedf(row[1].call(c).global_position.y - c.global_position.y, 0.5))
 		_t.check("UI1-2 all seven cards share one %s baseline" % row[0], ys.all(func(y): return y == ys[0]), str(ys))
 

@@ -1,6 +1,8 @@
 """Writes the crew machines into assets/models.
 
   blender -b -P build.py -- [chaser lobber ...]
+
+Then run tools/machine_shadow_bake.gd: each machine's shadow has a shape of its own.
 """
 import os
 import sys

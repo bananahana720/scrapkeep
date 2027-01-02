@@ -190,13 +190,8 @@ func _stub(id: String) -> Resource:
 
 
 # Pilot art takes precedence over a shared ability's default mark.
-# Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR section 5): a card shows the bar as it plays,
-# [1 weapon] [2 special] [3 line skill] [Q ultimate], over a chip row [RMB harpoon] [Shift verb]
-# [Ctrl smash] and the Space extras. Sable's harpoon chip is her grapple row and her Shift chip
-# her boost. Was one row of LMB, RMB or Shift, F, Ctrl. The bar cells keep 2 or 3 words; the
-# chips draw an icon and a small keycap and no words, so the seven-card row keeps its floor.
-const BAR_KEYS := ["key_1", "key_2", "key_3", "key_q"]
-const CHIP_KEYS := ["key_rmb", "key_shift", "key_ctrl"]
+# The card names the bar in its own order, weapon, special, line skill, ultimate, each in 2 or 3 words. The keys stand on
+# the bar in the fight, and what every ball can do is on no card.
 
 
 func _icon(def, slot: String) -> String:
@@ -208,29 +203,18 @@ func _check_rows(cards: Array) -> void:
 	var classes: Array = _game.flow.roster()
 	_report("one card per class", cards.size() == classes.size(), "%d cards for %d classes" % [cards.size(), classes.size()])
 	for i in cards.size():
-		var card = cards[i]
+		var card: ClassCard = cards[i]
 		var def = classes[i]
-		var shown: Array = card.keys_shown()
+		var shown: Array = card.moves_shown()
 		var panel: Rect2 = card.get_global_rect()
-		var contained: bool = card.key_cells().all(func(c): return panel.encloses(c.get_global_rect()))
-		_report("%s keeps every key and move name inside the card" % def.display_name, contained, str(panel))
-		var grapple: bool = "grapple" in AbilityState.ABILITIES[def.movement_id].get("augments", [])
-		var want_icons := [_icon(def, "weapon"), _icon(def, "special"), _icon(def, "line"), _icon(def, "ultimate"),
-			_icon(def, "movement") if grapple else Bindings.icon("harpoon"),
-			Bindings.icon("boost") if grapple else _icon(def, "movement"), _icon(def, "smash")]
-		var want_keys: Array = BAR_KEYS + CHIP_KEYS
-		var slots_ok := shown.size() >= want_keys.size()
-		for j in mini(want_keys.size(), shown.size()):
-			var words_ok: bool = shown[j]["words"].split(" ", false).size() in [2, 3] if j < BAR_KEYS.size() else shown[j]["words"] == ""
-			slots_ok = slots_ok and shown[j]["key"] == want_keys[j] and shown[j]["icon"] == want_icons[j] and words_ok
-		var rows: Array = card.key_rows()
-		var rows_ok: bool = rows.size() == 2 and rows[0] == BAR_KEYS and rows[1].slice(0, 3) == CHIP_KEYS
-		var extras: Array = shown.slice(want_keys.size()).map(func(k): return k["key"])
-		var worn: Color = card.get_theme_stylebox("normal").border_color
-		_report("%s keys" % def.display_name, slots_ok and rows_ok and extras.all(func(k): return k == "key_space")
+		var contained: bool = not card.is_open() or card.move_rows().all(func(c): return panel.encloses(c.get_global_rect()))
+		_report("%s keeps every move inside the open card" % def.display_name, contained, str(panel))
+		var want := [_icon(def, "weapon"), _icon(def, "special"), _icon(def, "line"), _icon(def, "ultimate")]
+		var named: bool = shown.all(func(move: Dictionary) -> bool: return String(move["words"]).split(" ", false).size() in [2, 3])
+		var worn: Color = card.get_theme_stylebox("normal").get("border_color")
+		_report("%s moves" % def.display_name, shown.map(func(move: Dictionary) -> String: return move["icon"]) == want and named
 				and card.def == def and Color(worn, 1.0).is_equal_approx(ClassDef.screen_color(def.color)),
-			"shows %s; rows %s; extras %s; edge %s for row colour %s"
-				% [shown.map(func(k): return "%s %s \"%s\"" % [k["key"], k["icon"], k["words"]]), rows, extras, worn.to_html(false), def.color.to_html(false)])
+			"shows %s; edge %s for row colour %s" % [shown, worn.to_html(false), def.color.to_html(false)])
 
 
 # Which cards should be open when only card `i` is: one entry per card on the row.

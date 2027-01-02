@@ -4,7 +4,6 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
-const Keycap := preload("res://src/ui/keycap.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -15,37 +14,28 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const Profile := preload("res://src/core/profile.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const Makers := preload("res://src/ui/makers.gd")
 
 
-const KEY_H := 28.0
 const MIN_ICON_SIDE := 28.0
-const PORTRAIT := 48.0
-const HEIGHT := 660.0
+const HEIGHT := 600.0
 const PAD := 18.0
-const PREVIEW_H := 260.0
-const PREVIEW_TOP := PAD + KEY_H + 8.0
+const PREVIEW_H := 300.0
+const PREVIEW_TOP := 54.0
 const PITCH_H := 58.0
 const ROW_GAP := 4.0
 const PREVIEW_MIN := 150.0
 const RATE := 9.0
 const MOVE_WIDTH := 216.0
 const CELL_ICON := 28.0
-const CELL_CAP := 24.0
-const PIP := 9.0
-const CHIP_ICON := 24.0
-const CHIP_CAP := 20.0
-const TRADEOFF_H := 48.0
 const WORD_SIZE := UiTokens.CAPTION
 const SHAKE := 0.25
 const LOCK_DIM := 0.88
 const LOCK_COLOUR := 0.75
-# A pilot's time card: one hole for each shift they have worked, down the card's edge, and the stamp they are hired with.
+# The stamp a pilot is hired with.
 const STOCK := Color(0.95, 0.85, 0.68)
-const SHIFT_HOLES := 14
 const HIRED := "HIRED"
 const STAMP_S := 0.09
 # A locked pilot waits in shade: most of their own colour, cooled and dimmed, inside a rim of it that keeps the
@@ -126,19 +116,14 @@ var preview:
 	get: return _live if _live != null else _portrait
 var _details: Array[CanvasItem] = []
 var _cells: Array = []
-var _compact_moves: Array[String] = []
 var _box: VBoxContainer
-var _fade_rect: ColorRect
 var _preview_h := PREVIEW_H
 var _compact := false
 var _name_label: Label
-var _role_label: Label
 var _line: Label
-var _tradeoff: Label
 var _serial := 0
 var locked := false
 var hint_text := ""
-var _glyph: TextureRect
 var _lock
 var _hint: Label
 var _paint_row: HBoxContainer
@@ -153,6 +138,7 @@ var _shake := 0.0
 var _styles := {}
 var _backing: PageShell.PlateBacking
 # The card's width glides; its words and picture are laid out for one of two widths and clipped to whatever it is.
+var _full_h := 0.0
 var _closed_w := 0.0
 var _open_w := 0.0
 var _face_w := 0.0
@@ -161,7 +147,6 @@ var _window: Control
 var _spacer: Control
 var _heading: HBoxContainer
 var _made := false
-var _shifts := 0
 var _stamped := -1.0
 var _top: Control
 
@@ -173,11 +158,12 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	custom_minimum_size = Vector2(width, height)
 	_compact = height < HEIGHT
+	_full_h = height
 	_closed_w = width
 	_open_w = width
 	_face_w = width
 	if _compact:
-		_preview_h = height - PREVIEW_TOP - PAD - PITCH_H - TRADEOFF_H - 2.0 * ROW_GAP
+		_preview_h = height - PREVIEW_TOP - PAD - PITCH_H - ROW_GAP
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	accessibility_name = String(def.display_name) if def != null else ""
 	var color: Color = ClassDef.screen_color(def.color) if def != null else Palette.SAND
@@ -214,22 +200,16 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	_spacer.custom_minimum_size.y = _preview_h
 	_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_spacer)
-	_fade_rect = _fade(width)
-	add_child(_fade_rect)
 	_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
 	_backing.accent_override = color
 	_heading = _name_row(color.lightened(0.22) if _compact else color)
-	if _compact:
-		add_child(_heading)
-		_heading.position.x = PAD + KEY_H
-	else:
-		# The name keeps its line whatever size it is set in.
-		_heading.custom_minimum_size.y = PORTRAIT
-		box.add_child(_heading)
-		_build_role(box, color)
+	_heading.position.x = PAD
+	add_child(_heading)
 	var fantasy_text := ClassKit.fantasy(def)
 	var line := _text(fantasy_text, UiTokens.BODY, Palette.SAND)
 	line.custom_minimum_size.y = PITCH_H
+	# A narrow closed card hides the line, so its many short rows there may not push the picture smaller.
+	line.clip_text = true
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_line = line
 	box.add_child(line)
@@ -242,47 +222,20 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	plate.content_margin_left = 5.0
 	plate.content_margin_right = 5.0
 	_hint.add_theme_stylebox_override("normal", plate)
+	_hint.name = "Clue"
 	_hint.visible = false
 	line.add_child(_hint)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if not _compact:
 		_build_overlay(width)
-	var tradeoff_slot := Control.new()
-	tradeoff_slot.custom_minimum_size.y = TRADEOFF_H
-	tradeoff_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(tradeoff_slot)
-	_tradeoff = _text(ClassKit.tradeoff(def), WORD_SIZE, Palette.SAND)
-	_tradeoff.name = "Tradeoff"
-	_tradeoff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tradeoff.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_tradeoff.clip_text = true
-	tradeoff_slot.add_child(_tradeoff)
-	_tradeoff.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_details.append(_tradeoff)
-	if _compact:
-		for record in ClassKit.card_keys(def):
-			if record.row == "bar":
-				_compact_moves.append(record.icon)
-		_dress_made()
-		_fit_face()
-		_lay_out()
-		_apply()
-		return
-	var moves := VBoxContainer.new()
-	moves.add_theme_constant_override("separation", 0)
-	moves.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(moves)
-	var chips := HBoxContainer.new()
-	chips.alignment = BoxContainer.ALIGNMENT_CENTER
-	chips.add_theme_constant_override("separation", UiTokens.GAP_XS)
-	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(chips)
-	for record in ClassKit.card_keys(def):
-		var chip: bool = record["row"] != "bar"
-		var parent: BoxContainer = chips if chip else moves
-		parent.add_child(_cell(record, color, chip))
-	_details.append(moves)
-	_details.append(chips)
+		var moves := VBoxContainer.new()
+		moves.add_theme_constant_override("separation", 0)
+		moves.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(moves)
+		for record in _moves(ClassKit.card_keys(def)):
+			moves.add_child(_cell(record, color))
+		_details.append(moves)
+		_build_alt_row(box, color)
 	_dress_made()
 	_fit_face()
 	_lay_out()
@@ -297,15 +250,12 @@ func _dress_made() -> void:
 	_backing.visible = false
 	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	for label: Label in [_name_label, _role_label, _line, _tradeoff] + _cells.map(func(cell: Dictionary) -> Label: return cell.get("label_node")):
+	for label: Label in [_name_label, _line] + _cells.map(func(cell: Dictionary) -> Label: return cell["label_node"]):
 		if label != null:
 			label.add_theme_color_override("font_color", Makers.PRINT)
-	if _role_label != null:
-		_role_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	_name_label.add_theme_font_override("font", Makers.poster_face())
 	_hint.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	_hint.add_theme_color_override("font_color", Makers.FLAP_INK)
-	_fade_rect.visible = false
 	var _moved := _name_label.item_rect_changed.connect(queue_redraw)
 	_top = Control.new()
 	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -322,10 +272,6 @@ func _draw_stock() -> void:
 	else:
 		Makers.draw(self, "note", body, STOCK)
 		draw_rect(Rect2(_window.position, Vector2(_window.size.x, _preview_h)).grow(5.0), Color("f2ead8"))
-		for i in mini(_shifts, SHIFT_HOLES):
-			var at := Vector2(size.x - PAD * 0.5, PREVIEW_TOP + _preview_h + 22.0 + i * 17.0)
-			draw_circle(at + Vector2(0.0, 0.8), 4.6, Color(1.0, 0.95, 0.82, 0.7))
-			draw_circle(at, 4.4, Makers.PRINT)
 	if is_open():
 		Makers.draw_focus(self, body, 6.0)
 
@@ -355,16 +301,28 @@ func span(closed_width: float, open_width: float) -> void:
 		return
 	_portrait.custom_minimum_size.x = open_width - 2.0 * PAD
 	_fit_face()
-	set_width(closed_width)
+	set_room(closed_width, 1.0)
 
 
-func set_width(width: float) -> void:
-	if width == custom_minimum_size.x and width == size.x:
+# A card hangs down to its moves as it opens. `open` is 0 for a card at rest and 1 for the chosen one.
+func set_room(width: float, open: float) -> void:
+	var height := custom_minimum_size.y if _compact else roundf(lerpf(_rest_height(), _clue_height() if locked else _full_h, open))
+	var room := Vector2(width, height)
+	if room == custom_minimum_size and room == size:
 		return
-	custom_minimum_size.x = width
-	size.x = width
+	custom_minimum_size = room
+	size = room
 	_lay_out()
 	queue_redraw()
+
+
+func _rest_height() -> float:
+	return PREVIEW_TOP + _preview_h + PAD
+
+
+# A locked pilot's card has its clue under the picture, and no moves.
+func _clue_height() -> float:
+	return _rest_height() + ROW_GAP + maxf(_line.custom_minimum_size.y, _hint.get_combined_minimum_size().y)
 
 
 func set_wide(wide: bool, now: bool) -> void:
@@ -388,7 +346,7 @@ func _lay_out() -> void:
 	var height := custom_minimum_size.y
 	var inner := custom_minimum_size.x - 2.0 * PAD
 	_window.size = Vector2(inner, height - PREVIEW_TOP - PAD)
-	_box.size = Vector2(_face_w - 2.0 * PAD, _window.size.y)
+	_box.size = Vector2(_face_w - 2.0 * PAD, _full_h - PREVIEW_TOP - PAD)
 	_box.position.x = floorf((inner - _box.size.x) * 0.5)
 	_portrait.size = Vector2(_open_w - 2.0 * PAD, _preview_h)
 	_portrait.position.x = floorf((inner - _portrait.size.x) * 0.5)
@@ -396,9 +354,7 @@ func _lay_out() -> void:
 		_live.size = _portrait.size
 		_live.position = _portrait.position
 		_live.set_window(inner)
-	_fade_rect.size.x = inner
-	if _compact:
-		_heading.size = Vector2(custom_minimum_size.x - 2.0 * (PAD + KEY_H), PREVIEW_TOP)
+	_heading.size = Vector2(inner, PREVIEW_TOP)
 	if _paint_row != null:
 		_paint_row.size.x = inner
 
@@ -410,44 +366,25 @@ func _fit_face() -> void:
 	_fit_name(_face_w)
 	_line.add_theme_font_size_override("font_size", _fantasy_size(_line.text, room))
 	_hint.add_theme_font_size_override("font_size", _fantasy_size(_hint.text, room - 12.0))
-	if _role_label != null:
-		_role_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		_role_label.custom_minimum_size.x = 0.0
-		if _role_label.get_combined_minimum_size().x > room:
-			_role_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			_role_label.custom_minimum_size.x = room
 	# A card that will widen keeps its move names for then, so they never wrap and the picture keeps its height.
 	var named := _open_w <= _closed_w or room >= MOVE_WIDTH
 	for cell in _cells:
-		if not cell.has("label_node"):
-			continue
 		var label: Label = cell["label_node"]
 		label.visible = named
 		label.text = _move_name(cell["words"])
 		label.get_parent().custom_minimum_size.x = minf(floorf(room), MOVE_WIDTH) if named else 0.0
 
 
-func keys_shown() -> Array:
-	return _cells.map(func(c): return {"key": c["key"], "icon": c["icon"], "words": c["words"]})
+func moves_shown() -> Array:
+	return _cells.map(func(c): return {"icon": c["icon"], "words": c["words"]})
 
 
-func key_rows() -> Array:
-	var rows := [[], []]
-	for cell in _cells:
-		rows[int(cell["chip"])].append(cell["key"])
-	return rows
-
-
-func key_cells() -> Array:
-	return _cells.map(func(c): return c["cap_node"].get_parent())
+func move_rows() -> Array:
+	return _cells.map(func(c): return c["icon_node"].get_parent())
 
 
 func name_label() -> Label:
 	return _name_label
-
-
-func role_label() -> Label:
-	return _role_label
 
 
 func fantasy_label() -> Label:
@@ -458,14 +395,10 @@ func laid_out() -> bool:
 	return _box == null or (_box.size.x > 1.0 and _line.size.x > 1.0)
 
 
-func tradeoff_text() -> String:
-	return _tradeoff.text if _tradeoff != null else ""
-
-
 func overflow() -> float:
 	if _box == null:
 		return 0.0
-	return maxf(0.0, _box.get_combined_minimum_size().y - (custom_minimum_size.y - (PREVIEW_TOP) - PAD))
+	return maxf(0.0, _box.get_combined_minimum_size().y - (_full_h - PREVIEW_TOP - PAD))
 
 
 func shrink_preview(by: float) -> void:
@@ -480,7 +413,6 @@ func shrink_preview(by: float) -> void:
 		_live.size.y = _preview_h
 	var top := PREVIEW_TOP + _preview_h - 40.0
 	_paint_row.position.y = top
-	_fade_rect.position.y = PREVIEW_TOP + _preview_h - UiTokens.EDGE
 	queue_redraw()
 
 
@@ -552,20 +484,7 @@ func preview_visible() -> bool:
 
 
 func words() -> String:
-	return "%s, %s. %s" % [def.display_name, ClassKit.role_line(def), ClassKit.fantasy(def)] if def != null else ""
-
-
-func _build_role(box: VBoxContainer, color: Color) -> void:
-	var tags := HBoxContainer.new()
-	tags.alignment = BoxContainer.ALIGNMENT_CENTER
-	tags.add_theme_constant_override("separation", UiTokens.GAP_S)
-	tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(tags)
-	var role := _tagged(_text(ClassKit.role_line(def), UiTokens.CAPTION, Color(Palette.SAND, 0.8)), color, _serial + 1)
-	_role_label = role
-	tags.add_child(role)
-	_details.append(role)
-	_build_alt_row(tags, color)
+	return "%s. %s" % [def.display_name, ClassKit.fantasy(def)] if def != null else ""
 
 
 func _build_overlay(width: float) -> void:
@@ -591,7 +510,7 @@ func _build_overlay(width: float) -> void:
 	_details.append(_paint_row)
 
 
-func _build_alt_row(parent: HBoxContainer, color: Color) -> void:
+func _build_alt_row(parent: BoxContainer, color: Color) -> void:
 	_alt_row = HBoxContainer.new()
 	_alt_row.name = "AltLoadoutRow"
 	_alt_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -622,10 +541,6 @@ func _build_alt_row(parent: HBoxContainer, color: Color) -> void:
 	_details.append(_alt_row)
 
 
-func hint_rect() -> Rect2:
-	return _hint.get_global_rect() if _hint.visible else Rect2()
-
-
 func set_locked(is_locked: bool, hint := "") -> void:
 	locked = is_locked
 	if locked:
@@ -649,7 +564,6 @@ func set_locked(is_locked: bool, hint := "") -> void:
 	else:
 		for state in _styles:
 			add_theme_stylebox_override(state, _styles[state])
-	_glyph.visible = not locked
 	_lock.visible = locked
 	_hint.text = hint_text if hint_text != "" else "Locked"
 	_hint.add_theme_font_size_override("font_size", _fantasy_size(_hint.text, _face_w - 2.0 * PAD - 12.0))
@@ -674,6 +588,9 @@ func set_locked(is_locked: bool, hint := "") -> void:
 		_paint_row.visible = not locked and owns_paint()
 	if _alt_row != null:
 		_alt_row.visible = not locked and owns_alt()
+	_fit_face()
+	if locked:
+		set_room(custom_minimum_size.x, float(is_open()))
 	_apply()
 	queue_redraw()
 
@@ -683,10 +600,6 @@ func bind_profile(profile, sitting := false) -> void:
 	_sitting = sitting
 	if _live != null:
 		_live.profile = profile
-	if profile != null and def != null:
-		var worked: Profile = profile
-		var pilot: ClassDef = def
-		_shifts = int(worked.stat("habit.pilot_runs." + String(pilot.id)))
 	queue_redraw()
 	if _paint_row == null:
 		return
@@ -752,21 +665,22 @@ func _show_alt() -> void:
 func _refresh_alt_cells(current: String) -> void:
 	if def == null or _cells.is_empty():
 		return
-	var recs := ClassKit.card_keys_for(def, _profile, _sitting)
+	var all_keys := ClassKit.card_keys_for(def, _profile, _sitting)
+	for rec in all_keys:
+		if current != "" and rec.get("alt_id") == current:
+			_alt_button.icon = Icons.texture(String(rec["icon"]))
+	var recs := _moves(all_keys)
 	for i in mini(recs.size(), _cells.size()):
 		var rec: Dictionary = recs[i]
 		var cell: Dictionary = _cells[i]
 		cell["icon"] = String(rec["icon"])
-		if current != "" and rec.get("alt_id") == current:
-			_alt_button.icon = Icons.texture(cell["icon"])
 		if cell.has("icon_node") and is_instance_valid(cell["icon_node"]):
 			var icon_node: TextureRect = cell["icon_node"]
 			icon_node.texture = Icons.texture(cell["icon"])
 			icon_node.modulate = Icons.tint(cell["icon"], cell.get("color", Palette.SAND))
-		if cell.has("label_node") and is_instance_valid(cell["label_node"]):
-			var words := String(rec["words"])
-			cell["words"] = words
-			cell["label_node"].text = _move_name(words)
+		var words := String(rec["words"])
+		cell["words"] = words
+		cell["label_node"].text = _move_name(words)
 	queue_redraw()
 
 
@@ -871,18 +785,9 @@ func _name_row(color: Color) -> HBoxContainer:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var glyph := TextureRect.new()
-	_glyph = glyph
 	var icon_id := Icons.class_icon_id(def.id)
-	var portrait := Icons.from_file(icon_id)
-	glyph.texture = Icons.texture(icon_id) if portrait else Icons.shape(def.shape)
-	glyph.modulate = Icons.tint(icon_id, color) if portrait else color
-	glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(glyph)
 	_lock = LockGlyph.new()
-	_lock.portrait = glyph.texture
+	_lock.portrait = Icons.texture(icon_id) if Icons.from_file(icon_id) else Icons.shape(def.shape)
 	_lock.accent = color
 	_lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -898,55 +803,50 @@ func _name_row(color: Color) -> HBoxContainer:
 
 
 func _fit_name(width: float) -> void:
-	var available := width - 2.0 * PAD - 8.0 - (2.0 * KEY_H if _compact else 0.0)
-	var side := clampf(available - UiFonts.width(def.display_name, UiTokens.LABEL), MIN_ICON_SIDE, 38.0 if _compact else PORTRAIT)
-	_glyph.custom_minimum_size = Vector2.ONE * side
-	_lock.custom_minimum_size = Vector2.ONE * side
-	var font_size := UiTokens.HEADING
-	if _compact or UiFonts.width(def.display_name, font_size) + side > available:
-		font_size = UiTokens.LABEL
-		while font_size > UiTokens.CAPTION and UiFonts.width(def.display_name, font_size) + side > available:
-			font_size -= 1
+	var available := width - 2.0 * PAD
+	if locked:
+		var side := clampf(available - 8.0 - UiFonts.width(def.display_name, UiTokens.LABEL), MIN_ICON_SIDE, 38.0)
+		_lock.custom_minimum_size = Vector2.ONE * side
+		available -= side + 8.0
+	var font_size := UiTokens.LABEL if _compact else UiTokens.HEADING
+	while font_size > UiTokens.CAPTION and UiFonts.width(def.display_name, font_size) > available:
+		font_size -= 1
 	_name_label.add_theme_font_size_override("font_size", font_size)
+
+
+# The four moves on the bar. What sits on Shift, Ctrl and the harpoon key is learned by driving.
+func _moves(records: Array[Dictionary]) -> Array[Dictionary]:
+	return records.filter(func(record: Dictionary) -> bool: return record["row"] == "bar")
 
 
 func _move_name(words: String) -> String:
 	return words if _face_w - 2.0 * PAD >= MOVE_WIDTH else "\n".join(words.split(" ", false, 1))
 
 
-func _cell(record: Dictionary, color: Color, chip: bool) -> BoxContainer:
-	var cell: BoxContainer = VBoxContainer.new() if chip else HBoxContainer.new()
+func _cell(record: Dictionary, color: Color) -> BoxContainer:
+	var cell := HBoxContainer.new()
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cell.add_theme_constant_override("separation", 2 if chip else 5)
-	var key_id: String = record["key"]
+	cell.add_theme_constant_override("separation", 8)
+	cell.custom_minimum_size.y = CELL_ICON
+	cell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var icon := TextureRect.new()
 	icon.texture = Icons.texture(record["icon"])
 	icon.modulate = Icons.tint(record["icon"], color)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2.ONE * (CHIP_ICON if chip else CELL_ICON)
+	icon.custom_minimum_size = Vector2.ONE * CELL_ICON
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var cap := KeycapView.new(key_id, ScrapFrame.wear(color, _serial + key_id.hash()), CHIP_CAP if chip else CELL_CAP)
-	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	cell.add_child(icon if chip else cap)
-	cell.add_child(cap if chip else icon)
-	var data := {"key": key_id, "chip": chip, "icon": record["icon"], "icon_node": icon, "cap_node": cap, "color": color, "words": ""}
-	if not chip:
-		var words: String = record["words"]
-		var label := _text(words, WORD_SIZE, Palette.SAND)
-		label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		label.add_theme_constant_override("line_spacing", -2)
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.custom_minimum_size.y = CELL_ICON
-		cell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		cell.add_child(label)
-		data["label_node"] = label
-		data["words"] = words
-	_cells.append(data)
+	cell.add_child(icon)
+	var words: String = record["words"]
+	var label := _text(words, WORD_SIZE, Palette.SAND)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.add_theme_constant_override("line_spacing", -2)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.add_child(label)
+	_cells.append({"icon": record["icon"], "icon_node": icon, "label_node": label, "color": color, "words": words})
 	return cell
 
 
@@ -973,15 +873,6 @@ func _text(value: String, font_size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
-
-
-func _fade(width: float) -> ColorRect:
-	var rule := ColorRect.new()
-	rule.color = Palette.COPPER
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rule.position = Vector2(PAD, PREVIEW_TOP + _preview_h - UiTokens.EDGE)
-	rule.size = Vector2(width - 2.0 * PAD, UiTokens.EDGE)
-	return rule
 
 
 func _backdrop(tint: Color) -> void:
@@ -1020,15 +911,6 @@ static func keeper_plate(edge: Color, serial: int, width: int, fill := true) -> 
 		box.halftone = false
 		box.tape = -1.0
 	return box
-
-
-func _tagged(label: Label, color: Color, serial: int) -> Label:
-	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var tag = ScrapFrame.hand_tag(UiTokens.Hand.KEEPER, serial)
-	tag.border_color = Color(color, 0.55)
-	label.add_theme_stylebox_override("normal", tag)
-	return label
 
 
 func _on_hover() -> void:
@@ -1082,7 +964,7 @@ func _apply() -> void:
 		_line.modulate.a = seen
 	if _line != null:
 		var show_hint := locked and (is_open() or _compact)
-		_line.self_modulate.a = float(not show_hint)
+		_line.self_modulate.a = float(not show_hint) * k
 		_hint.modulate.a = float(show_hint)
 
 
@@ -1098,15 +980,6 @@ func _rival_open() -> bool:
 func sync_glyphs() -> void:
 	if _alt_cap != null:
 		_alt_cap.set_key("pad_y" if Glyphs.is_pad() else "key_l")
-	if def != null:
-		var records := ClassKit.card_keys(def)
-		for i in mini(records.size(), _cells.size()):
-			var cell: Dictionary = _cells[i]
-			var key_id: String = records[i]["key"]
-			cell["key"] = key_id
-			var cap: KeycapView = cell["cap_node"]
-			cap.color = ScrapFrame.wear(cell["color"], _serial + key_id.hash())
-			cap.set_key(key_id)
 	queue_redraw()
 
 
@@ -1115,51 +988,6 @@ func _draw() -> void:
 	if _made:
 		_draw_stock()
 		tint = Makers.FLAP_INK if locked else Makers.PRINT
-	var draw_key := ("pad_a" if is_open() else "") if Glyphs.is_pad() else key
-	if draw_key != "":
-		Keycap.draw(self, Vector2(PAD + Keycap.size_of(draw_key, KEY_H).x * 0.5, PAD + KEY_H * 0.5), draw_key,
-			Color.WHITE if is_open() else Palette.SAND, KEY_H)
 	if def == null:
 		return
 	_backdrop(tint)
-	if locked or openness < 0.5:
-		_draw_kit(tint, 0.94 if locked else 1.0 - smoothstep(0.0, 0.5, openness))
-	if _compact:
-		return
-	var level := ClassKit.difficulty(def)
-	var right := size.x - PAD - PIP
-	for i in ClassKit.DIFFICULTY_MAX:
-		var at := Vector2(right - (ClassKit.DIFFICULTY_MAX - 1 - i) * PIP * 2.4, PAD + KEY_H * 0.5)
-		var diamond := PackedVector2Array([at + Vector2(0, -PIP), at + Vector2(PIP, 0), at + Vector2(0, PIP), at + Vector2(-PIP, 0)])
-		if i < level:
-			draw_colored_polygon(diamond, tint)
-		diamond.append(diamond[0])
-		draw_polyline(diamond, Color(tint, 0.9), 2.0)
-	var icon_at := Vector2(right - (ClassKit.DIFFICULTY_MAX - 1) * PIP * 2.4 - PIP * 2.0 - 22.0, PAD + KEY_H * 0.5 - 11.0)
-	draw_texture_rect(Icons.texture("res_difficulty"), Rect2(icon_at, Vector2(22.0, 22.0)), false,
-		Makers.PRINT if _made else Icons.tint("res_difficulty", Color(Palette.SAND, 0.8)))
-
-
-# Closed cards keep the four equipped moves side by side, in the same order as the HUD.
-func _draw_kit(tint: Color, alpha: float) -> void:
-	var count := ClassKit.BAR_ROW.size()
-	var top := size.y - PAD - TRADEOFF_H if _compact else PREVIEW_TOP + _line.position.y + _line.size.y
-	var pad := minf((size.x - 2.0 * PAD) / count, 59.0)
-	if (_compact_moves.size() if _compact else _cells.size()) < count:
-		return
-	var side := minf(pad * 0.86, size.y - PAD - top - UiTokens.GAP_XS)
-	if side < MIN_ICON_SIDE:
-		return
-	var middle := Vector2(size.x * 0.5, (size.y + top - PAD) * 0.5)
-	var length := Vector2.RIGHT * (count * 0.5 * pad)
-	draw_line(middle - length, middle + length, Color(tint, alpha * 0.65), 3.0, true)
-	for i in count:
-		var at := middle + Vector2.RIGHT * (i - (count - 1) * 0.5) * pad
-		var rect := Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side)
-		var corners := UiDraw.chamfer_poly(rect, side * (0.36 if i == count - 1 else 0.14))
-		draw_colored_polygon(corners, Color(UiDraw.OUTLINE, alpha))
-		corners.append(corners[0])
-		draw_polyline(corners, Color(tint, alpha * 0.8), 2.0, true)
-		var mark: String = _compact_moves[i] if _compact else _cells[i].icon
-		var color := Icons.tint(mark, tint)
-		draw_texture_rect(Icons.texture(mark), rect.grow(-side * 0.12), false, Color(color, alpha))

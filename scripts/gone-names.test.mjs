@@ -118,6 +118,26 @@ describe("a name the other side removed", () => {
     });
   });
 
+  it("is not raised by an array's assign, but by a call of the name", () => {
+    repo(({ dir, commit }) => {
+      const asks = ["func f(out, fitter):", "\tout.assign([])", '\tfitter.call("assign", 1)'];
+      const other = ["extends Node", "func go() -> void:", "\tpass"];
+      commit("base", { "src/fit.gd": ["func assign(id):", "\tpass"], "src/go.gd": other });
+      commit("took", { "src/fit.gd": ["extends Node"], "src/list.gd": asks });
+      assert.deepEqual(
+        goneNames(dir, { base: "HEAD~1" }).map(({ line }) => line),
+        [3],
+      );
+    });
+  });
+
+  it("is not raised when an enum still has it as a value", () => {
+    joined(["\tgame.take(Kind.sell)"], ({ dir, commit }) => {
+      commit("kinds", { "src/kinds.gd": ["enum Kind {", "\tbuy, # {", "\tsell = 4,", "}"] });
+      assert.deepEqual(goneNames(dir, { base: "ORIG_HEAD" }), []);
+    });
+  });
+
   it("leaves a line that was already broken on the side that removed it", () => {
     repo(({ dir, git, commit }) => {
       commit("base", { "src/build.gd": BUILD, "src/user.gd": ["extends Node"] });
@@ -152,6 +172,33 @@ describe("which names count", () => {
       ),
       ["a", "b", "c", "Probe", "d", "e", "F"],
     );
+  });
+
+  it("leaves a member of an enum with the name of a removed const, and no other use of that name", () => {
+    repo(({ dir, commit }) => {
+      const swarm = [
+        "extends Node",
+        "enum State {",
+        "\tFORMING,  # not yet, a comment",
+        "\tLOCKED,",
+        "}",
+        "func f(s):",
+        "\tif s.State.LOCKED or State.LOCKED:",
+        "\t\treturn s.State.OPEN",
+      ];
+      commit("base", {
+        "src/build.gd": ["extends Node", 'const LOCKED := "locked"', "const OPEN := 1"],
+        "src/swarm.gd": swarm,
+        "src/user.gd": ["extends Node", "func f(s):", "\treturn s.State.LOCKED == s.Shop.LOCKED"],
+      });
+      commit("the shop goes", { "src/build.gd": ["extends Node"] });
+      assert.deepEqual(
+        goneNames(dir, { base: "HEAD~1" })
+          .map(({ file, name, line }) => `${path.basename(file)}:${line} ${name}`)
+          .toSorted(),
+        ["swarm.gd:8 OPEN", "user.gd:3 LOCKED"],
+      );
+    });
   });
 });
 

@@ -7,6 +7,7 @@ extends SceneTree
 # stripping, paint on plates, Replace_ on layers and outfits, and the ready glow. Fixtures are
 # scenes this test packs and saves under user://, fed to shell_path through its paths map.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -332,7 +333,7 @@ func _outfit_replace() -> void:
 	skeleton.add_bone("head")
 	pilot.add_child(skeleton)
 	var cap := _box("Cap", "pilot")
-	cap.layers = 5
+	PictureLayers.put(cap, 5)
 	pilot.add_child(cap)
 	root.add_child(pilot)
 	var mounts: Array = hero.fit_outfit_scene(pilot, DIR + "outfit.scn", {"class": CLASS_TINT})

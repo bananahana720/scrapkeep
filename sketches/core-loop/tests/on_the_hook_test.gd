@@ -1,5 +1,6 @@
 # smoke: timeout=600s (every kind of machine on the hook)
 extends SceneTree
+# guards: src/combat/on_the_hook.gd bite holds
 
 # An enemy on the hook does nothing but be on the hook, whatever kind it is. Each
 # kind is brought to an attack, hooked through the player's own grapple, and then
@@ -56,6 +57,8 @@ func _run() -> void:
 	for i in 40:
 		await physics_frame
 	_game.run.set_max_hp(99999.0)
+	# Nobody attacks once a park is won, and without a boss the ring wins it while the ball waits here.
+	_game.flow.beacon.duration = INF
 	_combat = _game.ctx.spawner
 	if T.plant_active("--plant-deaf-bite"):
 		_game.events.harpoon_bit.disconnect(OnTheHook.bite)

@@ -62,7 +62,8 @@ func _from_eight_sides(machine: MachineBody, enemy: Enemy) -> Vector2:
 		var wide := spot.w * machine.skin.global_basis.get_scale().x
 		far_side = minf(far_side, (middle - enemy.global_position).dot(side) / enemy.radius)
 		for part: Dictionary in machine.parts():
-			if part.rolls:
+			# The kite has no wheels. Its basket counts as one that rolls because it rolls away when it comes off.
+			if part.rolls and not MachineBody.SAILS.has(machine.kind):
 				var at: Transform3D = part.at
 				nearest = minf(nearest, at.origin.distance_to(middle) / wide)
 	machine.settle()

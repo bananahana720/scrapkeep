@@ -65,12 +65,27 @@ const FIRST_SPAWN := 4.0
 const HEFT_CAP_STEP := 2
 const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 # A called horde finds room for its full machines up to this many. The clock's own limit is so small early in a park that
-# no group of a horde would ever fit. More than this many at once cost a picture too much time: 21 to 31 alive made the
-# median picture of a horde about half as long again.
+# no group of a horde would ever fit. More than this many at once cost a picture too much time: 21 to 25 alive made the
+# median picture of a horde half as long again in the first park, and more than twice as long in the second.
 const HORDE_ROOM := 14
-# A ball that rolls on leaves the first groups of a horde behind in seconds. So many more come in its way, this far apart.
-const WAVES := 7
-const WAVE_S := 4.0
+# A horde is large by who keeps coming, not by who stands there: where machines have fallen or were left behind, the next
+# group comes in the ball's way, until so many have come in all. Two groups are never closer than this.
+const HORDE_COUNT := 60
+const WAVE_S := 1.5
+# A horde's group is this large and stands deep along the ball's way, from the first to the last, so that ramming one
+# leaves others behind it to be hit by it. It lands this far ahead, and there is a clear way past it.
+const HORDE_PACK := Vector2i(5, 7)
+# Between hordes the clock stops here, or the next horde would find no room for its first group.
+const CLOCK_ROOM := HORDE_ROOM - HORDE_PACK.x
+const HORDE_AHEAD := Vector2(50.0, 80.0)
+const HORDE_STEP_M := 3.6
+const HORDE_ZIGZAG_M := 3.0
+const HORDE_BESIDE := Vector2(0.0, 9.0)
+# One group of a horde stands before a lit shot, so that one of them can be thrown in: its first machine so far from the
+# mouth, for a mouth that is this near. A throw reaches about 24 m.
+const SHOT_BEFORE_M := 35.0
+const SHOT_NEAR_M := Vector2(60.0, 120.0)
+const SHOT_CONE := 1.0
 const HOLD_M := 150.0
 const CROWD_M := 300.0
 const LEAVE_M := 260.0
@@ -84,6 +99,9 @@ const YARD_M := 110.0
 const STRIKE_M := 60.0
 # A machine of a pack this close still counts as with the ball: packs land up to 90 m away and drive the rest.
 const PACK_NEAR_M := 100.0
+# Nearer than this a machine of a pack is a fight. One left further behind drives half as fast as the ball rolls and
+# trails it for 250 m: it gives no fight, and must not hold up the next one.
+const FIGHT_M := 50.0
 const LULL_S := 6.0
 # A machine that cannot walk counts for the limit only as far as the longest shot of its kind reaches, a lobber's.
 const FIXED_REACH_M := 75.0
@@ -92,17 +110,21 @@ const RISK_BEACON_MAX := 5
 const ARRIVAL := 1.0
 const EXIT_INTERVAL := 0.22
 const AHEAD_SHARE := 0.6
-# A ball that rolls as fast as this leaves a group at its side or behind it standing: four in five never meet it.
+# A ball that rolls as fast as this gets its groups ahead of it, wherever the ground there is in its reach.
 const ROLLING_MS := 14.0
 const AHEAD_CONE := 0.6108652
 const AHEAD_RANGE := Vector2(60.0, 90.0)
 const FLANK_RANGE := Vector2(45.0, 70.0)
 const MIN_GAP := Footing.MIN_GAP
 const RIM_SEEK := 24.0
-# Nobody is set down where the way to the ball drops by more than this within two steps. The rim of the dam, 24 m over its
+# Nobody is set down where the way to the ball drops by more than this within WALL_STEPS. The rim of the dam, 24 m over its
 # beacon, is a way in.
 const FALL_MOST_M := 30.0
-const WALL_STEP_M := 4.0
+const WALL_STEP_M := 1.0
+const WALL_STEPS := 8
+# A group this far over the ball is out of its reach: a fast ball met one in six of those ahead of it, and every second
+# one on its own level, beside or behind it too. Only the first groups of a called horde keep to one side.
+const CLIMB_MOST_M := 10.0
 const SLOPE_SAMPLE_M := 1.8
 const MAX_OVERLOOK_SLOPE_M := 2.0
 const MAX_GROUND_SLOPE_M := 2.8
@@ -166,6 +188,7 @@ var close_packs: Array[int] = []
 var _breathing := false
 var strike_near := false
 var pack_near := false
+var _pack_fights := false
 # Null: groups come on the clock alone.
 var rhythm: CrowdRhythm = null
 ## No fight here: the player picks a gate or flies to the next park.
@@ -177,7 +200,16 @@ var _called_to := Vector2.INF
 var _one_side := false
 # The full machines of a horde are its danger: of two groups drawn the heavier one comes.
 var _heavy := false
-var _waves := 0
+# The first group of a horde may come out of a camp the ball is near.
+var _from_camp := false
+var _to_come := 0
+var _shot_pack_due := false
+# Every living machine of the park, near or far, without those at a post far from the ball. Told by the world.
+var alive_in_all := 0
+# So many of them are farther from the ball than a machine that a waiting horde may send away. Told by the world.
+var far_off := 0
+# Says where the lit shots of the park are, as an Array[Vector2]. Set by the park's table.
+var lit_shots := Callable()
 var _wave_left := 0.0
 var _arrival_s := ARRIVAL
 var _last_ball := Vector2.INF
@@ -213,6 +245,8 @@ var _landed := {}
 var _elite_packs_made := 0
 var all_packs_elite := false
 var _next_pack := {}
+# The elite group is due, and nobody of it may come yet.
+var _elite_owed := false
 var _last_pack_id := ""
 var _last_was_elite := false
 var homes: Array[Dictionary] = []
@@ -332,6 +366,10 @@ func near_cap() -> int:
 
 
 func total_cap() -> int:
+	return mini(Cards.CROWD_STOPS, _asked_in_all())
+
+
+func _asked_in_all() -> int:
 	var scale_mult := scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage)
 	var base := Cards.horde_cap_for(current_stage(), difficulty_coefficient(), risk_beacons, scale_mult)
 	if run_tier() != 0:
@@ -345,7 +383,7 @@ func cap() -> int:
 
 # Where the crowd stops growing. A harder grade promises the player more crowd, so it stops later by the same share.
 func crowd_stops() -> int:
-	return roundi(Cards.CROWD_STOPS * RunTier.row(run_tier()).cap_weight)
+	return mini(Cards.CROWD_STOPS, roundi(Cards.CROWD_STOPS * RunTier.row(run_tier()).cap_weight))
 
 
 # How many the clock asks for. Past crowd_stops() it asks in vain.
@@ -354,7 +392,7 @@ func asked_crowd() -> int:
 	var base := int(round((6 + effective_tier() * 2 + coeff_bonus) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage)))
 	if run_tier() != 0:
 		base = int(round((6 + effective_tier() * 2 + coeff_bonus) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage) * RunTier.row(run_tier()).cap_weight))
-	return mini(total_cap(), base + HEFT_CAP_STEP * maxi(0, heft_class - 1))
+	return mini(_asked_in_all(), base + HEFT_CAP_STEP * maxi(0, heft_class - 1))
 
 
 func interval() -> float:
@@ -750,6 +788,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 ## A living machine of a pack stands at `spot`.
 func tell_pack(spot: Vector2, ball: Vector2) -> void:
 	pack_near = pack_near or spot.distance_to(ball) <= PACK_NEAR_M
+	_pack_fights = _pack_fights or spot.distance_to(ball) <= FIGHT_M
 
 
 ## The next horde comes now, from the side of `at`. False while none can.
@@ -768,6 +807,22 @@ func rhythm_held() -> bool:
 ## The horde that is on has cost the ball so much that nobody new comes.
 func horde_spent() -> bool:
 	return rhythm != null and rhythm.spent and rhythm.phase in [CrowdRhythm.Phase.HORDE, CrowdRhythm.Phase.FADE]
+
+
+## A horde waits for room: machines it left far behind may go.
+func horde_wants_room() -> bool:
+	var waits := rhythm != null and rhythm.waits_for_room() and not _rhythm_held()
+	return (waits or _to_come > 0 and horde_strikes()) and HORDE_ROOM - alive_in_all - arrivals.size() < HORDE_PACK.x
+
+
+# How many more may live in all. Between hordes those far off take none of the clock's places: some never find a way to
+# the ball, and a ball that stays where the others can reach it would be left in peace.
+func _room_in_all() -> int:
+	if _heavy:
+		return HORDE_ROOM - alive_in_all
+	if rhythm == null or _others_rule():
+		return Cards.CROWD_STOPS - alive_in_all
+	return mini(HORDE_ROOM - alive_in_all, CLOCK_ROOM - (alive_in_all - far_off))
 
 
 ## A horde is on and may send more of itself: nothing else has the floor, and the ball is not badly hurt.
@@ -799,12 +854,25 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	_last_ball = ball
 	if quiet:
 		rhythm.rest_here()
-	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or light_near or not arrivals.is_empty())
+	# While groups of it are still to come a horde is not left behind, however fast the ball rolls on.
+	var more := to_come() >= HORDE_PACK.x and horde_strikes()
+	if _pack_fights or strike_near or light_near or more or not arrivals.is_empty():
+		rhythm.clear_s = 0.0
+	elif not _rhythm_held():
+		rhythm.clear_s += delta
+	_pack_fights = false
+	# A horde that sends no more and was left behind is over.
+	var left := rhythm.phase == CrowdRhythm.Phase.FADE and not more and rhythm.clear_s >= CrowdRhythm.LEFT_BEHIND_S
+	var rested := rhythm.phase == CrowdRhythm.Phase.REST
+	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), (pack_near and not left) or light_near or more or not arrivals.is_empty())
+	if rested and rhythm.phase == CrowdRhythm.Phase.BUILD:
+		_timer = minf(_timer, 0.0)
 	var groups := rhythm.take_call()
 	if groups <= 0:
 		_send_wave(delta, alive, ball, velocity, forward, home_alive)
 		return
-	_waves = WAVES
+	var before := arrivals.size()
+	_shot_pack_due = true
 	_wave_left = WAVE_S
 	_arrival_s = CrowdRhythm.SIGN_S
 	var then := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
@@ -823,6 +891,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 			break
 		tries -= 1
 		var stood := arrivals.size()
+		_from_camp = groups == asked
 		if not _timer_pack(alive, then, velocity, forward, home_alive):
 			break
 		if arrivals.size() > stood:
@@ -832,24 +901,32 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 			_horde_spots.append_array(arrivals.slice(stood).map(func(a: Dictionary) -> Vector2: return a.at))
 	_arrival_s = ARRIVAL
 	_one_side = false
+	_from_camp = false
 	_heavy = false
+	_to_come = HORDE_COUNT - (arrivals.size() - before)
 	if groups > 0:
 		rhythm.left_over(groups, groups == asked)
 
 
+# How many machines of the called horde have not been sent yet.
+func to_come() -> int:
+	return _to_come
+
+
 # One more group of the horde that is on, ahead of the ball, unless the park is full.
 func _send_wave(delta: float, alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive: Dictionary) -> void:
-	if _waves <= 0 or not horde_strikes():
+	if _to_come <= 0 or not horde_strikes():
 		return
 	_wave_left -= delta
 	_limited = limits_at(ball)
 	if _wave_left > 0.0 or yard_full():
 		return
 	_wave_left = WAVE_S
-	_waves -= 1
+	var before := arrivals.size()
 	_heavy = true
 	var _sent := _timer_pack(alive, ball, velocity, forward, home_alive)
 	_heavy = false
+	_to_come -= arrivals.size() - before
 
 
 ## Where the nearest machine of a horde that was called since the last question lands, INF for none.
@@ -863,11 +940,11 @@ func take_horde(ball: Vector2) -> Vector2:
 
 
 func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:
-	var most := maxi(cap(), HORDE_ROOM) if _heavy else cap()
-	if alive + arrivals.size() >= most:
+	var most := HORDE_ROOM if _heavy else cap()
+	var room := mini(most - alive, _room_in_all()) - arrivals.size()
+	if room <= 0:
 		return false
-	var room := most - (alive + arrivals.size())
-	if _try_home_reinforce(room, ball, _heading(velocity, forward), home_alive):
+	if (_from_camp or not _heavy) and _try_home_reinforce(room, ball, _heading(velocity, forward), home_alive):
 		return true
 	if not authored.is_empty():
 		return _authored_arrival(room, ball, velocity, forward)
@@ -898,7 +975,7 @@ func needs_room(alive_count: int) -> bool:
 	if mode != "interval" or paused or _breathing or _timer > ROOM_S or yard_full():
 		return false
 	var then: int = alive_count + arrivals.size() + (1 if _next_pack.is_empty() else _next_pack["kinds"].size())
-	return then > cap() and then <= asked_crowd()
+	return then <= asked_crowd() and (then > cap() or then - alive_count > _room_in_all())
 
 
 static func leaves(at: Vector2, ball: Vector2) -> bool:
@@ -1075,9 +1152,10 @@ func _draw_credit() -> Dictionary:
 
 func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, room := 0) -> int:
 	extras_placed = 0
+	var column := _heavy and not _limited
 	if dial_stage > 0:
-		kinds = PackMuster.cast(kinds, world, dial_stage)
-	var extra := mini(PackPressure.crew_extra(dial_stage), mini(room, PackMuster.MAX_PACK) - kinds.size())
+		kinds = PackMuster.cast(kinds, world, dial_stage, HORDE_PACK.y if column else PackMuster.MAX_PACK)
+	var extra := 0 if column else mini(PackPressure.crew_extra(dial_stage), mini(room, PackMuster.MAX_PACK) - kinds.size())
 	if extra > 0 and kinds.size() >= 2:
 		kinds = kinds.duplicate()
 		for _i in extra:
@@ -1085,6 +1163,9 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 	else:
 		extra = 0
 	var queued := 0
+	# A horde fills the elite row up with others, and only the row's own, at the far end, are elites.
+	var own_elites: Array = elite.get("kinds", [])
+	var first_elite := kinds.size() - own_elites.size() if column and is_elite and not all_packs_elite else 0
 	var elite_pack := is_elite or all_packs_elite
 	var affixed := all_packs_elite or (is_elite and (run_tier() >= RunTier.HARD or world >= DIG_WORLD or normal_affix_active()))
 	var heading := (at - ball).normalized() if at.distance_to(ball) > 0.1 else Vector2.RIGHT
@@ -1108,7 +1189,7 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 			continue
 		var role := Cards.role_of(String(kinds[i]))
 		var offset := Cards.pack_slot_offset(role, i, kinds.size(), heading, side, PACK_SPREAD, vignette)
-		var spot := _contextual_pack_spot(at, offset, kinds[i], ball, side, assigned)
+		var spot := _column_spot(at, i, heading, ball, assigned) if column else _contextual_pack_spot(at, offset, kinds[i], ball, side, assigned)
 		if kinds[i] == "ballast_heavy":
 			spot = rim_spot(spot, ball)
 		if _park_map != null:
@@ -1122,11 +1203,11 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 			"role": role, "vignette": vignette}
 		if owners.has(i):
 			arrival["home"] = owners[i]
-		if elite_pack:
+		if elite_pack and i >= first_elite:
 			arrival["elite"] = true
 		if riders.has(i):
 			arrival["rider"] = true
-		if affixed:
+		if affixed and i >= first_elite:
 			var serial := _elite_packs_made + i
 			if all_packs_elite and not is_elite and kinds[i] == "plated_brute":
 				arrival["affix"] = EliteAffixes.IDS[serial % EliteAffixes.IDS.size()]
@@ -1144,6 +1225,17 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 	if affixed and queued > 0:
 		_elite_packs_made += 1
 	return queued
+
+
+# The place of number `nth` of a horde's group: deeper by a step each, to and fro, and further aside where it can't stand.
+func _column_spot(at: Vector2, nth: int, heading: Vector2, ball: Vector2, assigned: Array[Vector2]) -> Vector2:
+	var side := heading.orthogonal()
+	var turn := 1.0 if nth % 2 == 0 else -1.0
+	for aside: float in [0.5, 1.5, -1.5, 2.5, -2.5]:
+		var spot := at + heading * HORDE_STEP_M * nth + side * HORDE_ZIGZAG_M * turn * aside
+		if play_rect.has_point(spot) and _pack_gap(spot, assigned) and (_park_map == null or _park_safe(spot, ball)):
+			return spot
+	return at + heading * HORDE_STEP_M * nth
 
 
 func rim_spot(spot: Vector2, ball: Vector2) -> Vector2:
@@ -1206,16 +1298,19 @@ func on_free_side(spot: Vector2) -> bool:
 
 
 func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> bool:
-	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty():
+	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty() or not _comes(_next_pack, 1 if _next_pack == elite else 2):
+		_elite_owed = _elite_owed or not _next_pack.is_empty() and _next_pack == elite and _comers(elite) == 0
 		_next_pack = _draw_authored()
 		if _heavy:
 			var other := _draw_authored()
 			if Cards.cost(other["kinds"]) > Cards.cost(_next_pack["kinds"]):
 				_next_pack = other
 	var kinds: Array = _next_pack["kinds"]
+	if _heavy and not _limited:
+		kinds = _horde_pack(kinds, clampi(room, HORDE_PACK.x, HORDE_PACK.y))
 	if room < kinds.size():
 		return false
-	var at := spawn_spot(ball, velocity, forward)
+	var at := _horde_spot(ball, _heading(velocity, forward), kinds.size()) if _heavy and not _limited else spawn_spot(ball, velocity, forward)
 	if at == Vector2.INF:
 		return true
 	var queued := _place_pack(at, kinds, ball, _next_pack == elite, room)
@@ -1225,6 +1320,7 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 	_pack_ids[_pack_seq - 1] = _next_pack["id"]
 	_lull = 0.0
 	_last_was_elite = _next_pack == elite
+	_elite_owed = _elite_owed and not _last_was_elite
 	if not _last_was_elite:
 		_last_pack_id = _next_pack["id"]
 	_next_pack = {}
@@ -1232,10 +1328,115 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 	return true
 
 
+# Rows of the park joined until they are as many as a group of a horde, `most` at the most, the heavy ones at the far
+# end. The machines of the elite row stand behind all others.
+func _horde_pack(kinds: Array, most: int) -> Array:
+	var out := kinds.duplicate()
+	var pool := _with_comers(authored)
+	while out.size() < HORDE_PACK.x:
+		out.append_array(pool[_rng.randi_range(0, pool.size() - 1)]["kinds"])
+	out = out.slice(0, most)
+	var own: Array = out.slice(0, kinds.size()) if _next_pack == elite else []
+	out = out.slice(own.size())
+	out.sort_custom(func(a: String, b: String) -> bool: return Cards.cost([a]) < Cards.cost([b]))
+	return out + own
+
+
+# In the ball's way and a little to one side of it, where all `many` of a group can stand. Where the way ahead has no such
+# place, at a wall or a rim, the group comes from another side, and as the last resort with those that find a place. INF
+# where nobody can stand.
+func _horde_spot(ball: Vector2, heading: Vector2, many: int) -> Vector2:
+	_forward_homes = []
+	if _shot_pack_due:
+		var before_shot := _spot_before_a_shot(ball, heading)
+		if before_shot != Vector2.INF:
+			_shot_pack_due = false
+			return before_shot
+	var best := Vector2.INF
+	var most := 0
+	for i in TRIES * 12:
+		# The first half looks ahead, wider with each try, the second half all round.
+		var share := float(i) / (TRIES * 6)
+		var way := heading.rotated(_rng.randf_range(-1.0, 1.0) * (AHEAD_CONE * share if share < 1.0 else PI))
+		var beside := way.orthogonal() * _rng.randf_range(HORDE_BESIDE.x, HORDE_BESIDE.y) * (1.0 if _rng.randf() < 0.5 else -1.0)
+		var spot := ball + way * _rng.randf_range(HORDE_AHEAD.x, HORDE_AHEAD.y) + beside
+		if not play_rect.has_point(spot) or _park_map != null and not _park_safe(spot, ball):
+			continue
+		var stand := _standing(spot, ball, many)
+		if stand > most:
+			best = spot
+			most = stand
+		if stand == many:
+			break
+	return best
+
+
+# How many of a group of `many` find a place when its first stands at `at`.
+func _standing(at: Vector2, ball: Vector2, many: int) -> int:
+	if _park_map == null:
+		return many
+	var places: Array[Vector2] = []
+	for nth in many:
+		var spot := _column_spot(at, nth, ball.direction_to(at), ball, places)
+		if play_rect.has_point(spot) and _park_safe(spot, ball) and spot.distance_to(ball) >= MIN_GAP and _pack_gap(spot, places):
+			places.append(spot)
+	return places.size()
+
+
+# On the way from the ball to the nearest lit mouth ahead of it. The group stands on from here towards the mouth.
+func _spot_before_a_shot(ball: Vector2, heading: Vector2) -> Vector2:
+	var best := Vector2.INF
+	var nearest := SHOT_NEAR_M.y
+	if not lit_shots.is_valid():
+		return best
+	for mouth: Vector2 in lit_shots.call():
+		var far := ball.distance_to(mouth)
+		if far < SHOT_NEAR_M.x or far > nearest or not facing(heading, mouth - ball, SHOT_CONE):
+			continue
+		var spot := mouth + mouth.direction_to(ball) * SHOT_BEFORE_M
+		if play_rect.has_point(spot) and (_park_map == null or _park_safe(spot, ball)):
+			best = spot
+			nearest = far
+	return best
+
+
+# How many of the group may come now: not those whose camp the player broke, nor more big machines than the fight takes.
+func _comers(pack: Dictionary) -> int:
+	var kinds: Array = pack["kinds"] if dial_stage <= 0 else PackMuster.cast(pack["kinds"], world, dial_stage)
+	var big_room := 0
+	var out := 0
+	for kind: String in kinds:
+		if not Roster.built(kind) or _park_map != null and _kind_stopped(KIND_NAMES.find(kind)):
+			continue
+		if is_large(kind):
+			big_room += 1
+			if big_room > 1 and big_room > int(crowd.get("large_max", 0)) - large_near:
+				continue
+		out += 1
+	return out
+
+
+# Whether so many of the group may come, or all of a smaller one.
+func _comes(pack: Dictionary, least: int) -> bool:
+	var kinds: Array = pack["kinds"]
+	return _comers(pack) >= mini(least, kinds.size())
+
+
+# The groups that still come as a group. Broken camps leave some with one machine, or none: those wait.
+func _with_comers(pool: Array) -> Array:
+	for least: int in [2, 1]:
+		var some := pool.filter(func(p: Dictionary) -> bool: return _comes(p, least))
+		if not some.is_empty():
+			return some
+	return pool
+
+
 func _draw_authored() -> Dictionary:
-	var elite_free := not elite.is_empty() and not _yard_pool([elite]).is_empty()
-	if elite_free and elite_arrival > 0 and _arrivals_made + 1 == elite_arrival:
+	var elite_due := elite_arrival > 0 and not elite.is_empty() and (_elite_owed or _arrivals_made + 1 == elite_arrival)
+	var elite_free := not elite.is_empty() and not _yard_pool([elite]).is_empty() and _comers(elite) > 0
+	if elite_free and elite_due:
 		return elite
+	_elite_owed = _elite_owed or elite_due and _comers(elite) == 0
 	if elite_free and elite_arrival > 0 and _arrivals_made + 1 > elite_arrival \
 			and not _last_was_elite and _rng.randf() < ELITE_REPEAT * scale("elite_rate") * ChallengeDials.stage_mult("mobs.elite_rate", dial_stage):
 		return elite
@@ -1244,6 +1445,9 @@ func _draw_authored() -> Dictionary:
 		pool = _yard_pool(authored)
 	if pool.is_empty():
 		pool = authored
+	pool = _with_comers(pool)
+	if _comers(pool[0]) == 0 and not _yard_pool(authored).is_empty():
+		pool = _with_comers(_yard_pool(authored))
 	var lean := _nemesis_weights(pool)
 	if lean.is_empty():
 		return pool[_rng.randi_range(0, pool.size() - 1)]
@@ -1768,14 +1972,18 @@ func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
 	var ahead := spots_ahead(_corridors.pilot_lines(), ball, heading)
 	if ahead.is_empty():
 		return Vector2.INF
+	var high := Vector2.INF
 	for _i in TRIES:
 		var k := _rng.randi_range(0, ahead.size() - 1)
 		var along := heading if heading != Vector2.ZERO else (ahead[k] - ball).normalized()
 		var side := Vector2(-along.y, along.x) * (1.0 if _rng.randf() < 0.5 else -1.0)
 		var spot: Vector2 = ahead[k] + side * _rng.randf_range(LINE_SIDE.x, LINE_SIDE.y)
 		if play_rect.has_point(spot) and spot.distance_to(ball) >= MIN_GAP and _park_safe(spot, ball):
-			return spot
-	return Vector2.INF
+			if not _out_of_reach(spot, ball):
+				return spot
+			if high == Vector2.INF:
+				high = spot
+	return high
 
 
 func _contextual_pack_spot(at: Vector2, offset: Vector2, kind_name: String, ball: Vector2,
@@ -1941,18 +2149,20 @@ func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
 		return false
 	var sky := float(_park_map.sky_below())
 	var steps := ceili(spot.distance_to(ball) / WALL_STEP_M)
-	var before := INF
-	var last := INF
+	var way := PackedFloat32Array()
+	var top := -INF
 	for i in steps + 1:
-		var on_way := spot.lerp(ball, float(i) / steps)
-		var h := float(terrain.height(on_way.x, on_way.y))
+		var h := _ground(spot.lerp(ball, float(i) / steps))
 		# Machines stop at the edge of the sky.
 		if h < sky:
 			return false
-		if before < INF and before - h > FALL_MOST_M:
-			return true
-		before = last
-		last = h
+		# From any of the last WALL_STEPS: a ridge 4 m wide must not fall between two looks.
+		if top - h > FALL_MOST_M:
+			for back in range(maxi(0, i - WALL_STEPS), i):
+				if way[back] - h > FALL_MOST_M:
+					return true
+		var _full := way.append(h)
+		top = maxf(top, h)
 	return false
 
 
@@ -2113,13 +2323,17 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 					return at
 			return Vector2.INF
 	var ahead := _one_side or _rng.randf() < AHEAD_SHARE or _park_map != null and velocity.length() >= ROLLING_MS
+	var high := Vector2.INF
 	if ahead and _park_map != null and _corridors != null:
 		var by_line := _line_spot(ball, heading)
-		if by_line != Vector2.INF:
+		if by_line != Vector2.INF and not _out_of_reach(by_line, ball):
 			return by_line
+		high = by_line
 	# A ball that looks at the free side, at a wall or at a crew has nowhere ahead for a group: it comes from another side then.
 	for i in TRIES * (4 if _park_map != null else 1):
 		if i == TRIES:
+			if _one_side and high != Vector2.INF:
+				return high
 			ahead = false
 		var angle: float
 		var dist: float
@@ -2132,6 +2346,18 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 		var spot := ball + heading.rotated(angle) * dist
 		spot.x = clampf(spot.x, play_rect.position.x, play_rect.end.x)
 		spot.y = clampf(spot.y, play_rect.position.y, play_rect.end.y)
+		if high != Vector2.INF and _out_of_reach(spot, ball):
+			continue
 		if spot.distance_to(ball) >= MIN_GAP and (_park_map == null or _park_safe(spot, ball)):
-			return spot
-	return Vector2.INF
+			if not _out_of_reach(spot, ball):
+				return spot
+			high = spot
+	return high
+
+
+func _out_of_reach(spot: Vector2, ball: Vector2) -> bool:
+	return _park_map != null and terrain != null and _ground(spot) - _ground(ball) > CLIMB_MOST_M
+
+
+func _ground(p: Vector2) -> float:
+	return float(terrain.height(p.x, p.y))

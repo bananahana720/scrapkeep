@@ -97,6 +97,11 @@
   "weather_rows": [
     {"id": "grey_still", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0, "live_s": 0, "gap_s": 0, "fog": {"density": 0.0004, "color": "#6f7f92"}, "sky": "clear", "sound": "canyon_dawn_bed", "event_odds": {}, "handling": "none"}
   ],
+  "hung_rows": [
+   {"id": "spine_line", "at": [-18, 34], "yaw_deg": -3.3, "span": 30, "kind": "line_cutter", "up_m": 1.9, "slides": 10, "beat": 0.0},
+   {"id": "climb_line_low", "at": [19, 335], "yaw_deg": -7, "span": 30, "kind": "line_cutter", "up_m": 1.9, "slides": 10, "beat": 0.8},
+   {"id": "climb_line_high", "at": [10, 368], "yaw_deg": -14, "span": 30, "kind": "line_cutter", "up_m": 9.0, "beat": 1.6}
+  ],
   "activity_rows": [
     {"id": "casting_cache", "activity": "cracked_cache", "site": "casting_floor", "at": [196, -34], "pack": [], "pay": {"rarities": ["rare"]}},
     {"id": "back_cache", "activity": "cracked_cache", "site": "back_road", "at": [-140, 262], "pack": [], "pay": {"rarities": ["rare"]}}

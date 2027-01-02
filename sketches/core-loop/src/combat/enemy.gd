@@ -20,6 +20,7 @@ const StruckCream := preload("res://src/combat/struck_cream.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const ShellQueue := preload("res://src/combat/shell_queue.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
@@ -32,7 +33,10 @@ const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Thunder := preload("res://src/core/thunder.gd")
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
+# A body built of this many parts at most casts a shadow like a machine in one piece.
+const FEW_PARTS := 7
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
@@ -503,6 +507,7 @@ var _has_phys_proc := false
 var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
 var _hull_parts: Array[GeometryInstance3D] = []
+var _few_parts := false
 # In the machine's own space, measured once at the first shot that lands on it.
 var _shown_box := AABB()
 const ARMOUR_REACH := 3.0
@@ -569,6 +574,20 @@ func attack_progress() -> float:
 
 func seated_clips() -> Node:
 	return _clips
+
+
+# The way its wreck flies, for one that has not come apart yet. Those go before the ones that only fall.
+var _flies := {}
+
+
+func follow_hulk(hulk: Dictionary) -> void:
+	if ShellQueue.goes_first(self):
+		_flies = hulk
+		return
+	var clips := seated_clips()
+	if is_instance_valid(clips):
+		@warning_ignore("unsafe_method_access")
+		clips.follow_hulk(hulk)
 
 
 func set_windup_fact_progress(progress: float) -> void:
@@ -668,13 +687,23 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_visual_parent()
 
 
+# Of the many that one blow strikes only the first is dented at once, the others in their own next step.
+static var _dent_tick := -1
+
+
 func on_reaction_hit(hit: String, _force: float) -> void:
 	note_player_bait(hit)
 	if is_instance_valid(_clips) and _impact_look.has("beat"):
 		_clips.hold_contact(_impact_look.beat.hold)
 		if Thunder.on and Thunder.is_ball(hit) and _impact_look.through and int(_impact_look.beat.rank) >= 2 and _clips.has_method("dent"):
-			@warning_ignore("unsafe_method_access")
-			_clips.dent(_impact_look.at, global_position - _reaction_ball(), radius)
+			var tick := Engine.get_physics_frames()
+			if tick == _dent_tick:
+				@warning_ignore("unsafe_method_access")
+				_clips.dent_soon(_impact_look.at, global_position - _reaction_ball(), radius)
+			else:
+				@warning_ignore("unsafe_method_access")
+				_clips.dent(_impact_look.at, global_position - _reaction_ball(), radius)
+			_dent_tick = tick
 	if _reaction_handed:
 		_reaction_handed = false
 		return
@@ -1236,10 +1265,6 @@ func redirect_knock(direction: Vector3, speed: float, lift := 0.0) -> void:
 	_wake_struck()
 
 
-func is_field_capturable() -> bool:
-	return not _dead and not is_big_body() and not _Roster.is_boss_piece(kind) and weight < 50.0
-
-
 func apply_field_velocity(planar_vel: Vector3, lift_vel := 0.0, spin_rad_s := 0.0, hold_s := 0.12) -> void:
 	if _dead or not planar_vel.is_finite():
 		return
@@ -1788,6 +1813,7 @@ func _die() -> void:
 		var death_pos := global_position
 		died.emit(death_pos, scrap_value)
 		if not ringed_out:
+			_dent_now()
 			EnemyMotion.scatter_crowd(pool, self, kind, dir, land, _base_color, wreck)
 			var tick := Engine.get_physics_frames()
 			if tick - _horde_tag_frame >= 24 and is_ordinary_kind(kind) and EnemyMotion.live_tag_count() < EnemyMotion.tag_cap():
@@ -1798,8 +1824,24 @@ func _die() -> void:
 		else:
 			queue_free()
 		return
-	shed_shell()
+	if _goes_at_once() or not ShellQueue.waits(self, _come_apart.bind(_death_direction(), _wreck())):
+		shed_shell()
+		died.emit(global_position, scrap_value)
+		queue_free()
+		return
+	set_physics_process(false)
 	died.emit(global_position, scrap_value)
+
+
+# Only a crew machine that nobody has hold of may stand a few ticks longer: it keeps still at the start of its last second.
+func _goes_at_once() -> bool:
+	return keeps_body or ringed_out or not is_instance_valid(machine) or not EnemyClips.active() or not is_ordinary_kind(kind)
+
+
+func _come_apart(late: float, dir: Vector3, wreck: Dictionary) -> void:
+	_come_open(dir, wreck, late)
+	if not _flies.is_empty():
+		follow_hulk(_flies)
 	queue_free()
 
 
@@ -1825,12 +1867,21 @@ func dies_in_crowd() -> bool:
 # A falling roof keeps its crew node alive until the danger has passed.
 # The pieces leave the body immediately in either case.
 func shed_shell() -> void:
-	var dir := _death_direction()
+	_come_open(_death_direction(), _wreck(), 0.0)
+
+
+func _dent_now() -> void:
+	if is_instance_valid(_clips) and _clips.has_method("dent_now"):
+		@warning_ignore("unsafe_method_access")
+		_clips.dent_now()
+
+
+func _come_open(dir: Vector3, wreck: Dictionary, late: float) -> void:
+	_dent_now()
 	var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
-	var wreck := _wreck()
 	if is_instance_valid(machine) and not ringed_out:
 		_clips = EnemyClips.last_second(self)
-	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land, wreck)):
+	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land, wreck, late)):
 		EnemyMotion.scatter(self, kind, dir, land, 0.0, wreck)
 	if not ringed_out and is_ordinary_kind(kind):
 		EnemyMotion.pop_shift_tag(self, kind, dir, land)
@@ -1870,7 +1921,7 @@ func _release_status_rig_to_pool() -> void:
 
 const LIFE_TAGS: Array[StringName] = [
 	&"elite_affix", &"elite_stat", &"elite_shove", &"elite_pack", &"affix_world", &"affix_biome", &"affix_shape_carrier", &"affix_caption_px",
-	&"yard_crew", &"pack_seq", &"home_id", &"sandbox_slot", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key", &"pack_lead",
+	&"yard_crew", &"pack_seq", &"home_id", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key", &"pack_lead",
 	&"called_by", &"dispatched_by", &"foreman", &"overtime_boosted", &"enemy_name", &"_syn_num_ms",
 ]
 
@@ -3370,6 +3421,7 @@ func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	bolt.scale = Vector3.ONE * size
 	bolt.material_override = mat
 	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bolt.set_meta("no_shadow", true)
 	glyph.add_child(bolt)
 	glyph.visible = tint_state == "amber"
 	parent.add_child(glyph)
@@ -3584,14 +3636,16 @@ func _dress_bake() -> void:
 		if role == "warden" or not use_single_pass:
 			InkOutline.apply(self, role, owned)
 		_cache_lod_nodes()
+		# What it hangs up later, such as a net, doesn't count.
+		_few_parts = _casting_parts() <= FEW_PARTS
 		apply_shadow_lod(_casts_shadow() and lod_tier == LodTier.NEAR)
 		apply_outline_lod(lod_tier == LodTier.NEAR)
 
 
 func _refresh_priority() -> void:
-	# Vaults and site rogues use their fitted distance models. Only crew
-	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
+	# Vaults and site rogues use their fitted distance models. Only
+	# active boss rigs and elite emblems need full-time animation.
+	_is_priority = hangs or stands_out or _work != null or kind in ["warden", "miniboss"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 	# The roster says anew how far off it is. Until then it takes every step, or nobody would step it.
@@ -3649,9 +3703,16 @@ func is_shadow_caster_kind() -> bool:
 	return _is_priority
 
 
-# A machine is one mesh, so its shadow costs one draw. A body of twenty parts has to earn it.
+# A machine is one mesh, so its shadow costs one draw. A body of twenty parts has to earn it. Without a shadow on the
+# ground nobody sees how high a body hovers.
 func _casts_shadow() -> bool:
-	return _is_priority or machine != null
+	return _is_priority or machine != null or _few_parts
+
+
+func _casting_parts() -> int:
+	return _hull_parts.filter(func(part: GeometryInstance3D) -> bool:
+		var view := part as MeshInstance3D
+		return not part.get_meta("no_shadow", false) and (view == null or (view.mesh != null and not view.mesh is ImmediateMesh))).size()
 
 
 func is_telegraphing() -> bool:
@@ -3741,7 +3802,8 @@ func apply_shadow_lod(cast_shadows: bool) -> void:
 	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for gi in _lod_geos:
 		if is_instance_valid(gi):
-			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (cast_shadows and gi.get_meta("no_shadow", false)) else mode
+			if not MachineShadow.turn(gi, cast_shadows):
+				gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (cast_shadows and gi.get_meta("no_shadow", false)) else mode
 
 
 func apply_outline_lod(near_outline: bool) -> void:
@@ -5090,6 +5152,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		frost_collar.position = Vector3(0.0, h * 0.34, 0.0)
 		frost_collar.material_override = _status_mat("frost_collar")
 		frost_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frost_collar.set_meta("no_shadow", true)
 		frost_collar.visible = false
 		_status_rig.add_child(frost_collar)
 
@@ -5100,6 +5163,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		frost_glaze.position = Vector3(0.0, 0.0, 0.0)
 		frost_glaze.material_override = _status_mat("frost_glaze")
 		frost_glaze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frost_glaze.set_meta("no_shadow", true)
 		frost_glaze.visible = false
 		_status_rig.add_child(frost_glaze)
 		_status_parts["frost_collar"] = frost_collar
@@ -5113,6 +5177,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		arc_horns.position = Vector3(0.0, h * 0.12, 0.0)
 		arc_horns.material_override = _status_mat("arc_horns")
 		arc_horns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arc_horns.set_meta("no_shadow", true)
 		arc_horns.visible = false
 		_status_rig.add_child(arc_horns)
 
@@ -5122,6 +5187,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		arc_lines.mesh = _status_arc_mesh
 		arc_lines.material_override = _status_mat("arc_lines")
 		arc_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arc_lines.set_meta("no_shadow", true)
 		arc_lines.visible = false
 		_status_rig.add_child(arc_lines)
 		_status_parts["arc_horns"] = arc_horns
@@ -5135,6 +5201,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		slag_seams.position = Vector3(0.0, 0.0, 0.0)
 		slag_seams.material_override = _status_mat("slag_seams")
 		slag_seams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		slag_seams.set_meta("no_shadow", true)
 		slag_seams.visible = false
 		_status_rig.add_child(slag_seams)
 
@@ -5145,6 +5212,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		target_chevron.position = Vector3(0.0, h + 0.78, 0.0)
 		target_chevron.material_override = _status_mat("target_chevron")
 		target_chevron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		target_chevron.set_meta("no_shadow", true)
 		target_chevron.visible = false
 		_status_rig.add_child(target_chevron)
 
@@ -5155,6 +5223,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		heat_wisp.position = Vector3(0.0, h * 0.55, 0.0)
 		heat_wisp.material_override = _status_mat("heat_wisp")
 		heat_wisp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		heat_wisp.set_meta("no_shadow", true)
 		heat_wisp.visible = false
 		_status_rig.add_child(heat_wisp)
 		_status_parts["slag_seams"] = slag_seams
@@ -5169,6 +5238,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		stagger_fracture.position = Vector3(0.0, h * 0.95, -r * 0.65)
 		stagger_fracture.material_override = _status_mat("stagger_fracture")
 		stagger_fracture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		stagger_fracture.set_meta("no_shadow", true)
 		stagger_fracture.visible = false
 		_status_rig.add_child(stagger_fracture)
 		_status_parts["stagger_fracture"] = stagger_fracture
@@ -5427,6 +5497,7 @@ static func _heat_wisp_mesh() -> ArrayMesh:
 
 static func reset_for_tests() -> void:
 	_knocked_watch.clear()
+	_dent_tick = -1
 	_crack_fracture_mesh_cache = null
 	_frost_collar_mesh_cache = null
 	_frost_glaze_mesh_cache = null

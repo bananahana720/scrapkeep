@@ -4,6 +4,7 @@ extends Node3D
 # ring, arms, gun and hook are hand-built, stay level, and take the place of everything the shell's level part draws,
 # while its nodes stay where the game looks for them.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Surface := preload("res://src/presentation/character_surface.gd")
 const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
@@ -267,7 +268,7 @@ static func _kept(view: Node, pod: Node) -> bool:
 static func _retire(root: Node) -> void:
 	if root is GeometryInstance3D and root.layers != 0:
 		root.set_meta("no_ink", true)
-		root.layers = 0
+		PictureLayers.put(root, 0)
 		root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -285,6 +286,7 @@ func build(stem: String, core: Node3D) -> void:
 	_level.name = "Level"
 	add_child(_level)
 	_level.add_child(grips)
+	set_notify_transform(true)
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
 		var mat := metal(view.name in [&"Seat", &"Frame"])
@@ -318,6 +320,13 @@ static func metal(lamplit: bool) -> ShaderMaterial:
 	mat.set_shader_parameter("lamp_at", LAMP_AT)
 	mat.set_shader_parameter("lamp", LAMP if lamplit else Vector3.ZERO)
 	return mat
+
+
+# Time can stand still while the ball is set down elsewhere. No _process runs then, and the shader would draw the pilot
+# at the old place.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		_follow_ball()
 
 
 func _process(delta: float) -> void:

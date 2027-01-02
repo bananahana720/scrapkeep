@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=300s fixed-fps=120
+# smoke: timeout=300s fixed-fps=15
 # PLANT --plant-shut-floor -> [world 2 at 60 Hz the floors take no longer than their blows need]
 # PLANT --plant-deaf-guard -> [world 3 at 60 Hz the Mind takes one blow at every opening of a burst]
 
@@ -16,6 +16,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
+const PlantLines := preload("res://tests/support/plant_lines.gd")
 const T := preload("res://tests/support/t.gd")
 const FIGHT_SECONDS := 150
 # The Waking falls to a ball that never misses in about 23 seconds. A floor that turns its blows away for a while
@@ -26,14 +27,19 @@ var _t := T.new("boss_phase_hold_test")
 
 
 func _initialize() -> void:
+	if _t.refused:
+		return
 	_run()
 
 
 func _run() -> void:
 	var previous := Engine.physics_ticks_per_second
-	for hz in [60, 90, 120]:
+	for hz: int in PlantLines.rates([60, 90, 120]):
 		Engine.physics_ticks_per_second = hz
-		await _burst(2, hz)
+		if not T.plant_active("--plant-deaf-guard"):
+			await _burst(2, hz)
+		if T.plant_active("--plant-shut-floor"):
+			continue
 		var light: int = await _clockwork(hz, false)
 		if hz == 90:
 			var heavy: int = await _clockwork(hz, true)
@@ -55,6 +61,10 @@ func _burst(world: int, hz: int) -> void:
 	var phases := [1]
 	var late := []
 	var shut := T.plant_active("--plant-shut-floor")
+	if shut:
+		# The ball has to outlive a fight that lasts too long.
+		@warning_ignore("unsafe_method_access")
+		game.run.set_max_hp(100000.0)
 	var second_at := -1.0
 	for tick in hz * FIGHT_SECONDS:
 		if not Harness._alive(Harness.target(boss)):

@@ -369,6 +369,7 @@ func _dress_reward_canister(reward: Node3D) -> void:
 
 var _built := 0
 var _body: StaticBody3D
+var _dress: BowlDress
 
 
 func build_step() -> bool:
@@ -399,8 +400,15 @@ func build_step() -> bool:
 			for i in VENT_ANGLES.size():
 				_vent(deg_to_rad(VENT_ANGLES[i]), VENT_RADII[i])
 		5:
-			if BowlDress.build(self) == null:
+			if _dress == null:
+				_dress = BowlDress.new()
+				_dress.begin(self)
+				return false
+			if not _dress.take_step():
+				return false
+			if _dress.dressing == null:
 				_dress_fallback()
+			_dress = null
 			StandCrew.build(self)
 		_:
 			return true

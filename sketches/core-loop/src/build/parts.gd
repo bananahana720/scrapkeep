@@ -1126,7 +1126,8 @@ const EXPANSION_PARTS := {
 		"stack": "capped", "cap": 1,
 		"effect": {"do": "rule", "min_speed": 12.0, "seconds": 1.2, "rest": 3.0, "walls": 3, "radius": 20.0, "most": 10,
 			"most_weight": 2.0, "fall_speed": 22.0, "speed_up": 0.6, "swing_speed": 0.25, "pull_every": 0.2,
-			"blow": 14.0, "blow_per_speed": 0.9, "swing_blow": 0.5, "volley_seconds": 3.2, "volley_blow": 0.25},
+			"blow": 14.0, "blow_per_speed": 0.9, "swing_blow": 0.5, "volley_seconds": 3.2, "volley_blow": 0.25,
+			"drive_speed": 36.0, "drive_blow": 0.1},
 	},
 	"no_floor": {
 		"maker": "moss", "touches": "jump", "base": "utility", "name": "No Floor",
@@ -1154,7 +1155,7 @@ const EXPANSION_PARTS := {
 		"stack": "capped", "cap": 1,
 		"effect": {"do": "rule", "min_speed": 12.0, "most_speed": 40.0, "seconds": 2.0, "hot_seconds": 0.5, "hot_blow": 1.5,
 			"blow": 14.0, "blow_per_speed": 0.7, "through": 2, "range_m": 50.0, "slug_radius": 0.6, "push": 26.0,
-			"punt_speed": 34.0, "punt_lift": 4.0},
+			"punt_speed": 34.0, "punt_lift": 4.0, "graze": 0.5},
 	},
 	"storm_capacitor": {
 		"maker": "highdraft_roosts", "touches": "jump", "base": "weapon", "name": "Storm Capacitor",

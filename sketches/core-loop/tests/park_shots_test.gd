@@ -8,6 +8,7 @@ extends SceneTree
 # Evidence limit: whether the lights can be read and whether it is fun is for a drawn run and a player.
 
 const Game := preload("res://src/game.gd")
+const Director := preload("res://src/world/director.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Horde := preload("res://src/world/horde.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -27,9 +28,10 @@ const TURN_M := 20.0
 # Two shots this near, in a straight line, give the ball a next one from most places. All but one shot of a park has them:
 # a wide park with seven had two or three that did not.
 const NEAR_M := 150.0
-# In these too few shots have two others that near yet. One that gets them leaves the list. In park_flume two lie alone
-# on purpose: they give the long road to the Warden something to play with (park-road-play.test.mjs).
-const STILL_WIDE: Array[String] = ["park_flume", "park_kilns", "park_track"]
+# These are still too wide for that. Each says how many of its shots have two others near today: fewer is a loss. A park
+# where all but one have them leaves the list. In park_flume two lie alone on purpose: they give the long road to the
+# Warden something to play with (park-road-play.test.mjs).
+const STILL_WIDE: Dictionary[String, int] = {"park_flume": 7, "park_kilns": 7, "park_track": 0}
 
 var t := T.new("park_shots_test")
 var g: Game
@@ -143,8 +145,12 @@ func _rows(map_id: String) -> void:
 				near += int(here.distance_to(there) <= CRUISE_MPS * TableRules.LINK_S)
 		most_together = maxi(most_together, near + 1)
 		close += int(shots.filter(func(b: Dictionary) -> bool: return a.id != b.id and here.distance_to(b.at) <= NEAR_M).size() >= 2)
-	_ok = t.check("%s: all shots but one have two others within %.0f m%s" % [map_id, NEAR_M, ", or it is listed as too wide" if map_id in STILL_WIDE else ""],
-		(close >= shots.size() - 1) != (map_id in STILL_WIDE), "%d of %d" % [close, shots.size()])
+	var full := close >= shots.size() - 1
+	if map_id in STILL_WIDE:
+		_ok = t.check("%s: too wide still, and %d shots or more have two others within %.0f m" % [map_id, STILL_WIDE[map_id], NEAR_M],
+			close >= STILL_WIDE[map_id] and not full, "%d of %d" % [close, shots.size()])
+	else:
+		_ok = t.check("%s: all shots but one have two others within %.0f m" % [map_id, NEAR_M], full, "%d of %d" % [close, shots.size()])
 	var warden := Vector2(park.landmark.beacon[0], park.landmark.beacon[1])
 	for shot: Dictionary in shots:
 		var spot: Vector2 = shot.at
@@ -177,6 +183,8 @@ func _in_park() -> void:
 	var table := _table()
 	if not t.check("with the dial at 1 the park has one", table != null):
 		return
+	var crowd: Director = _world().get(&"director")
+	_ok = t.check("the park's crowd knows which mouths are lit", crowd.lit_shots.is_valid() and crowd.lit_shots.call() == table.lit_places())
 	for shot in table.shots():
 		var drop: Vector3 = _ground().call(&"drop_point", shot.at.x, shot.at.z, 1.0)
 		_ok = t.check("%s: a ball can stand in the middle" % shot.id, ParkTable.within(shot.at, drop), "%s against %s" % [shot.at, drop])

@@ -177,6 +177,7 @@ static func icon_view(mesh: Mesh, material: Material) -> MeshInstance3D:
 	icon.mesh = mesh
 	icon.material_override = material
 	icon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	icon.set_meta("no_shadow", true)
 	icon.position = Vector3.UP * ICON_HEIGHT
 	icon.rotation = Vector3(0.0, PI * 0.25, PI * 0.25)
 	return icon

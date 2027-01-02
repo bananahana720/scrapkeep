@@ -9,6 +9,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 #include "res://assets/shaders/world_concrete.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://assets/shaders/loose_fade.gdshaderinc"
+#define STONE_BURLEY
+#include "res://assets/shaders/stone_light.gdshaderinc"
 
 // Camp pieces copy this material and darken or light their copy through it.
 uniform vec4 tint_color : source_color = vec4(1.0);
@@ -78,8 +80,11 @@ void fragment() {
 	}
 
 	ALBEDO = albedo * tint_color.rgb;
-	NORMAL = normalize((VIEW_MATRIX * vec4(s.normal, 0.0)).xyz);
-	ROUGHNESS = mix(s.roughness, 0.98, max(silt, sand));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	ROUGHNESS = STONE_PLAIN_ROUGH;
+	stone_face = NORMAL;
+	stone_lean = (VIEW_MATRIX * vec4(s.normal, 0.0)).xyz - NORMAL;
+	stone_rougher = mix(s.roughness, 0.98, max(silt, sand)) - ROUGHNESS;
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;

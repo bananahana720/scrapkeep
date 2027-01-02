@@ -12,9 +12,11 @@ const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
+const SHADOW := "_shadow.res"
 const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew", "gap_net", "ballast_heavy"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
@@ -102,6 +104,12 @@ const RUNS_ON := {"gap_net": 1.6}
 const SPIN_TOP := 26.0
 # What hangs on the wind: its wings beat a little and its tail runs in a wave, but not in a blow.
 const SAILS := {"kite_drone": {"wing": "KiteWing", "tail": "KiteTail"}}
+const SWOOPS := ["strike", "spent"]
+const BITES_M := 0.2
+# On level ground a dive ends this far too deep. Past a cliff the ground it remembers may lie higher, and it never floats there.
+const SKIMS_M := 1.0
+# So fast the drawing comes back to its body at most when it is caught in the middle of that, in metres per second.
+const EASES := 14.0
 const WING_BEAT := 0.11
 const WING_RATE := 4.2
 const TAIL_WAVE := 0.26
@@ -327,6 +335,9 @@ var _rolls_on := Vector3.ZERO
 var _rolling := false
 var _was_at := Vector3.ZERO
 var _lift := 0.0
+# The ground a dive ends on: its slope in x and z, its height in the world in y.
+var _skims := Vector3.INF
+var _skims_from := Vector3.ZERO
 var _yaw := 0.0
 # The ground's normal as it stands on it now, and what of the enemy touches the ground.
 var _up := Vector3.UP
@@ -337,6 +348,8 @@ var _hold := 0.0
 var _struck_at := Vector3.ZERO
 # What a hard blow of the ball left: {bone, part, folds, at, way, wide}, on that bone, and how crooked the head sits.
 var _dent := {}
+# A blow whose dent is still to be made: where it struck, which way and how wide, in the machine's own measure.
+var _dent_due := []
 var _askew := Quaternion.IDENTITY
 
 
@@ -385,9 +398,10 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	var scene := (row.scene as PackedScene).instantiate()
 	body.skeleton = scene.find_child("Skeleton3D", true, false)
 	body._seat = body.skeleton.position
-	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
+	var own_skin := scene.find_child("Machine*", true, false) as MeshInstance3D
+	body.skin = own_skin
 	body.add_child(scene)
-	_dress(body.skin)
+	_dress(own_skin)
 	body._wear_number(_crew_number(kind_name, parent))
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
@@ -395,6 +409,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body._give_bone = body.skeleton.find_bone(String(GIVES_WAY.get(kind_name, "")))
 	body._add_sockets()
 	parent.add_child(body)
+	MachineShadow.stand_in(own_skin, row.shadow)
 	body.settle()
 	return body
 
@@ -451,6 +466,7 @@ static func stock(kind_name: String) -> Dictionary:
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
+	row["shadow"] = load(DIR + kind_name + SHADOW)
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
 	if parts_file != null:
@@ -583,7 +599,7 @@ static func _landing(row: Dictionary, bones: Skeleton3D) -> PackedByteArray:
 
 
 # What it stands on: [bone, place, radius, the joints between it and the root], places seen from the root's joint. The
-# wheels if it has any.
+# wheels if it has any. What lies in the ground already when it rests, the bed of a pit jaw, does not sink in a blow.
 static func _feet_of(row: Dictionary, bones: Skeleton3D) -> Array:
 	var feet := []
 	var middle: Vector3 = row.origins[row.root]
@@ -600,7 +616,7 @@ static func _feet_of(row: Dictionary, bones: Skeleton3D) -> Array:
 			for spot: Vector3 in part[1]:
 				var at := _posed(row, bones, REST, part[0], spot)
 				if part[0] == row.root and at.y < FOOT_M:
-					feet.append([row.root, at - middle, 0.0, []])
+					feet.append([row.root, at - middle, minf(at.y, 0.0), []])
 	return feet
 
 
@@ -738,10 +754,12 @@ func settle() -> void:
 	_stirs.clear()
 	_askew = Quaternion.IDENTITY
 	_dent.clear()
+	_dent_due.clear()
 	skin.set_instance_shader_parameter("inst_dent", Vector4.ZERO)
 	_up = Vector3.UP
 	_rolling = false
 	_lift = 0.0
+	_skims = Vector3.INF
 	transform = _upright()
 	skeleton.position = _seat
 	show_wear(0.0)
@@ -1004,6 +1022,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
+	dent_now()
 	_write()
 	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift(delta)
 	_hold_still(delta)
@@ -1539,10 +1558,15 @@ func _sunk(off: Vector3, rot: Quaternion) -> float:
 func _rock_lift(delta: float) -> float:
 	var pivot := get_parent() as Node3D
 	var upright: bool = pivot.basis.y.y > UPRIGHT
-	if enemy.hangs or _answer == "hang" or (upright and not _rolling):
+	var hung: bool = enemy.hangs or _answer == "hang"
+	if hung or (upright and not _rolling):
 		_rolling = false
-		_lift = 0.0
-		return 0.0
+		if SAILS.has(kind) and not hung and _pose in SWOOPS:
+			_lift = _off_the_ground(pivot, delta)
+		else:
+			_lift = move_toward(_lift, 0.0, EASES * delta) if SAILS.has(kind) else 0.0
+			_skims = Vector3.INF
+		return _lift
 	var stands_on := Vector3(-_up.x / _up.y, _feet - _gap(), -_up.z / _up.y)
 	var here: Vector3 = enemy.global_position
 	if not _rolling:
@@ -1572,6 +1596,26 @@ func _rock_lift(delta: float) -> float:
 	_lift = move_toward(_lift, lift, (LIFT_UP if lift > _lift else LIFT_DOWN) * delta)
 	_rolling = not upright or _lift > 0.0 or not _rolls_on.is_equal_approx(stands_on)
 	return _lift
+
+
+# A dive ends with the middle of the machine close to the ground, and the machine hangs lower than that. So the drawing
+# stops with its iron in the ground, while the fight goes on with the body where it was.
+func _off_the_ground(pivot: Node3D, delta: float) -> float:
+	var here := enemy.global_position.y
+	var size := enemy.scale.y
+	var went := enemy.global_position - _skims_from
+	_skims_from = enemy.global_position
+	var ground := _ground_below(Vector3(0.0, -GROUND_SEEK_M / size, 0.0))
+	ground.y = here + ground.y * size
+	# Over an edge the ground is there in one tick and gone in the next, so what it skims over follows no faster than this.
+	# A slope goes on under it as it flies along.
+	if _skims.is_finite():
+		_skims.y += _skims.x * went.x + _skims.z * went.z
+		var turn := Vector2(_skims.x, _skims.z).move_toward(Vector2(ground.x, ground.z), GROUND_TURN * delta)
+		ground = Vector3(turn.x, move_toward(_skims.y, ground.y, GROUND_RISE * delta), turn.y)
+	_skims = ground
+	ground.y = (ground.y - here) / size
+	return clampf(_deep_under(pivot.transform * transform * Transform3D(Basis.IDENTITY, _seat), ground) - BITES_M, 0.0, SKIMS_M)
 
 
 # How far the drawing is moved off its seat, along the world's axes.
@@ -1752,33 +1796,43 @@ func dent(at: Vector3, way: Vector3, radius: float) -> void:
 	_write()
 
 
+# For the many that one blow strikes: the dent shows after the machine's own next step.
+func dent_soon(at: Vector3, way: Vector3, radius: float) -> void:
+	if not is_physics_processing():
+		dent(at, way, radius)
+		return
+	var into := skeleton.global_transform.affine_inverse()
+	_dent_due = [into * at, into.basis * way, radius]
+
+
+# The dent that is still due. A body that is broken or let go has no step of its own left to make it in.
+func dent_now() -> void:
+	if _dent_due.is_empty():
+		return
+	var out_of := skeleton.global_transform
+	var at: Vector3 = _dent_due[0]
+	var way: Vector3 = _dent_due[1]
+	var wide: float = _dent_due[2]
+	_dent_due.clear()
+	dent(out_of * at, out_of.basis * way, wide)
+
+
 # The metal nearest to a place on the machine: {bone, at, wide} on that bone. A corner or an edge gives way first.
 # Only the big sheets take a dent. A wheel, a tool, a lamp or a rod behind them keeps its shape, so the metal that
 # carries one holds: near it the dent is small, or it lands a little further off, but always on the side that was struck.
 func _metal_at(spot: Vector3, way: Vector3, wide: float) -> Dictionary:
-	var sheets := []
-	var biggest := 0.0
-	for part: Array in _row.outline:
-		var bone_name := skeleton.get_bone_name(part[0])
-		if part[0] == _head_bone or not _is_sheet(bone_name):
-			continue
-		var points: PackedVector3Array = part[1]
-		var box := AABB(points[0], Vector3.ZERO)
-		for point in points:
-			box = box.expand(point)
-		sheets.append([part[0], points, box.get_volume(), box.get_center()])
-		biggest = maxf(biggest, box.get_volume())
+	# Every machine of a kind has the same sheets.
+	if not _row.has("sheets"):
+		_row["sheets"] = _big_sheets()
 	var best := {}
 	var least := INF
 	var deck: float = DECK.get(kind, -INF)
-	for sheet: Array in sheets:
-		if float(sheet[2]) < biggest * DENT.sheet:
-			continue
+	for sheet: Array in _row.sheets:
 		var bone: int = sheet[0]
 		var into := skeleton.get_bone_global_pose(bone).affine_inverse()
 		var local := into * spot
 		var inward := into.basis * way
-		var middle: Vector3 = sheet[3]
+		var middle: Vector3 = sheet[2]
 		var mounts := _mounts_on(bone)
 		for point: Vector3 in sheet[1]:
 			if (point - middle).dot(inward) > 0.0:
@@ -1793,6 +1847,22 @@ func _metal_at(spot: Vector3, way: Vector3, wide: float) -> Dictionary:
 				least = cost
 				best = {"bone": bone, "at": point, "wide": held}
 	return best
+
+
+# The sheets that take a dent: [bone, its outermost points, its middle].
+func _big_sheets() -> Array:
+	var sheets := []
+	var biggest := 0.0
+	for part: Array in _row.outline:
+		if part[0] == _head_bone or not _is_sheet(skeleton.get_bone_name(part[0])):
+			continue
+		var points: PackedVector3Array = part[1]
+		var box := AABB(points[0], Vector3.ZERO)
+		for point in points:
+			box = box.expand(point)
+		sheets.append([part[0], points, box.get_center(), box.get_volume()])
+		biggest = maxf(biggest, box.get_volume())
+	return sheets.filter(func(sheet: Array) -> bool: return float(sheet[3]) >= biggest * DENT.sheet)
 
 
 # Where other parts are fixed to this one, in its own measure. What it only carries to throw is not fixed.
@@ -1867,7 +1937,7 @@ func _hold_still(delta: float) -> void:
 
 
 # What it leaves behind is not its own business.
-func die(_direction: Vector3, _land := Callable(), _wreck := {}) -> bool:
+func die(_direction: Vector3, _land := Callable(), _wreck := {}, _late := 0.0) -> bool:
 	return false
 
 

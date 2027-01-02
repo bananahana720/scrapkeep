@@ -33,12 +33,16 @@ static func nearest_rim(terrain, at: Vector3, reach: float, drop: float) -> Dict
 # thrown there lands on it again. An edge the way to which rises no more than `drop`
 # comes before a nearer one up a hill or a cliff, which a heavy machine may never get to.
 static func nearest_break(terrain, at: Vector3, reach: float, drop: float) -> Dictionary:
-	var best := {}
+	return best_break(look_for_breaks(terrain, at, reach, drop, 0, DIRECTIONS, {}))
+
+
+# One part of that look, over the directions from `first` up to `last`. `seen` is what the parts before it gave back.
+static func look_for_breaks(terrain: Variant, at: Vector3, reach: float, drop: float, first: int, last: int, seen: Dictionary) -> Dictionary:
+	var out := seen.duplicate()
 	if terrain == null:
-		return best
+		return out
 	var base: float = terrain.height(at.x, at.z)
-	var level := {}
-	for i in DIRECTIONS:
+	for i in range(first, last):
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / DIRECTIONS)
 		var before := at
 		before.y = base
@@ -49,15 +53,19 @@ static func nearest_break(terrain, at: Vector3, reach: float, drop: float) -> Di
 			p.y = terrain.height(p.x, p.z)
 			if p.y < base - drop and before.y - p.y > STEP * BREAK_SLOPE:
 				var edge := {"at": before, "dir": dir, "dist": d - STEP}
-				if d - STEP < float(best.get("dist", INF)):
-					best = edge
-				if top <= base + drop and d - STEP < float(level.get("dist", INF)):
-					level = edge
+				if not out.has("near") or d - STEP < float(out.near.dist):
+					out["near"] = edge
+				if top <= base + drop and (not out.has("level") or d - STEP < float(out.level.dist)):
+					out["level"] = edge
 				break
 			top = maxf(top, p.y)
 			before = p
 			d += STEP
-	return best if level.is_empty() else level
+	return out
+
+
+static func best_break(seen: Dictionary) -> Dictionary:
+	return seen.get("level", seen.get("near", {}))
 
 
 # How much ground lies inland of a rim before it breaks off again, looked at no farther than `reach`.

@@ -90,12 +90,13 @@ func _physics_process(_delta: float) -> bool:
 		if _ticks < 3:
 			d._timer = 0.0
 			return false
-		_check("unavailable elite retains its arrival slot", d.arrivals.is_empty() and d.packs.is_empty()
-			and d._arrivals_made == _held.arrivals_made and d._pack_seq == _held.pack_seq
-			and d._last_pack_id == _held.last_pack_id and d._last_was_elite == _held.last_was_elite
-			and d._next_pack == d.elite,
+		_check("while nobody of the elite may come another group does, and the elite stays owed", not d.arrivals.is_empty()
+			and d._last_pack_id != "held-history"
+			and not d._last_was_elite and d._elite_owed,
 			"queued=%d packs=%d arrivals_made=%d seq=%d next=%s" % [d.arrivals.size(), d.packs.size(), d._arrivals_made, d._pack_seq, d._next_pack])
 		d._stopped_kinds.clear()
+		d.arrivals = [] as Array[Dictionary]
+		d.packs = [] as Array[Dictionary]
 		_ball = _game.ctx.terrain.map().beacon
 		_place_ball()
 		d._rng.seed = 913
@@ -108,11 +109,11 @@ func _physics_process(_delta: float) -> bool:
 		for arrival in d.arrivals:
 			queued_kinds.append(Director.KIND_NAMES[arrival.kind])
 			_check_corridor(arrival.at)
-		_check("retained elite schedules on corridor-safe ring fallback",
+		_check("owed elite schedules on corridor-safe ring fallback",
 			queued_kinds == ["plated_brute", "hooker", "boom_tender"] and d.packs.size() == 1
-			and d.packs[0].id == "elite" and d._arrivals_made == _held.arrivals_made + 1
-			and d._pack_seq == _held.pack_seq + 1 and d._next_pack.is_empty()
-			and d._last_was_elite and d._last_pack_id == _held.last_pack_id, str(queued_kinds))
+			and d.packs[0].id == "elite" and d._arrivals_made == _held.arrivals_made + 2
+			and d._pack_seq == _held.pack_seq + 2 and d._next_pack.is_empty()
+			and d._last_was_elite and not d._elite_owed, str(queued_kinds))
 		_game.flow.enter_stage(1, Vector3.ZERO, false)
 		d = _game.world.director
 		d.stage_time = 90.0
@@ -316,11 +317,14 @@ func _legacy_ring(d, park: bool) -> void:
 			var v := Vector2(0, 20) if i % 2 == 0 else Vector2.ZERO
 			var expected := _old_ring(rng, d.play_rect, ball, v, Vector2.DOWN, park and v.length() >= d.ROLLING_MS)
 			var actual: Vector2 = d.spawn_spot(ball, v, Vector2.DOWN)
-			# Park fallback rejects ring points in corridors and on walls over the ball; elsewhere it keeps today's ring.
+			# Park fallback rejects ring points in corridors, on walls over the ball and out of its reach; elsewhere it keeps today's ring.
 			if park:
 				_check_corridor(actual)
 				var point := {"at": [expected.x, expected.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
-				var expected_clear: bool = Walls.drop(d.terrain, expected, ball, 8) <= d.FALL_MOST_M
+				var ground: RefCounted = d.terrain
+				var climb: float = ground.call(&"height", expected.x, expected.y) - ground.call(&"height", ball.x, ball.y)
+				var expected_clear: bool = Walls.drop(d.terrain, expected, ball, 8) <= d.FALL_MOST_M \
+					and climb <= Director.CLIMB_MOST_M
 				for line in _lines:
 					for j in range(1, line.size()):
 						expected_clear = expected_clear and not ParkMap.footprint_contains(point, line[j - 1], CLEARANCE, line[j])

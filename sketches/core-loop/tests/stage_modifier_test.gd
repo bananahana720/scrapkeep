@@ -17,13 +17,17 @@ const Rules := preload("res://src/movement/ball_rules.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 
 # The complete unmodified layout of run seeds 0..3 on each park's own graph and room library.
+# The layout of each of the first four seeds, and the park's ground and road graph ("ground") they were drawn on.
+# The Dam, the Sinkhole, the Islands and the Crown were rebuilt from 26 December to 1 January: with their files of
+# 25 December the same rules still drew the layouts stored then. If a layout differs and the ground does not, the rules
+# for drawing have changed. If the ground differs too and was meant to, take the values that the failed checks print.
 const GOLDEN := {
-	1: "db49df7823c02b7ff1a5b7f84d5b2a25397be1fa7ad81218ca2f8506f050e436",
-	2: "e6de1872dc8af6fff4e5e970e885847f03dda4b2f4cf63bac088dfacce7a62d2",
-	3: "059a83cf9e8fcef8029a06e73b543bc7418f41272d55304fcfcad578ea403e2b",
-	4: "71d1e1560a5514b05c4cfe9f6265b2d1aa58a89a8a9f33636612f53de8eb57ef",
-	5: "d0bb34f4c3d800621391a8aec379e2cf8dd9f8f8efb0e949efdcbd7560844eec",
-	6: "17373f439921f76dfc835ba253ed3efacd284271563710a7c7a73b7694e72502",
+	1: {"ground": "94283e94b1475b8e", "seeds": ["2b3588bb86ec0b9e", "5eedd3ea6a859c9e", "98580c1b4c064c31", "1dcf44d220dc3908"]},
+	2: {"ground": "21eb174422b40cd7", "seeds": ["f77034ed615be000", "dd92eefffaf69866", "09008e0c23d7870d", "eb1b19043408350b"]},
+	3: {"ground": "cd3def58f1a5ab95", "seeds": ["5dfbc8bc76519cca", "25d4ffa1a052c6d3", "01ef9234b1b7f0db", "261123890fcb6410"]},
+	4: {"ground": "cf230fd2d62b2ab2", "seeds": ["b7482d9821b8f91b", "93f7fc0de24c2708", "7c0140b8b51bbeac", "678aa16c852828df"]},
+	5: {"ground": "035e1d66a1d9ea3d", "seeds": ["b6e567d69e132b8a", "9e0b76e4e029d408", "5719b802fc61f367", "816dc4c988d48a23"]},
+	6: {"ground": "ffc14c6530ce54af", "seeds": ["3b0d99577fa75d12", "7acbdfa3fc8345a8", "590aa8224a866a28", "1365ec762b3f314f"]},
 }
 const PICK_SEEDS := 2000
 const DRAW_SEEDS := 16
@@ -234,14 +238,17 @@ func _draws(stage: int) -> void:
 	var far_set := {}
 	for spot in Modifier.far_anchors(prepared):
 		far_set[spot.node] = true
-	var golden := HashingContext.new()
-	golden.start(HashingContext.HASH_SHA256)
+	var ground := (var_to_str(map.park).sha256_text()
+		+ FileAccess.get_sha256("res://assets/park/%s/graph.bin" % map.park.map)).sha256_text().left(16)
+	var told := "the same ground" if ground == GOLDEN[stage].ground else "new ground %s" % ground
 	for s in 4:
 		var run = Run.new()
 		run.stage = stage
 		run.run_seed = s
-		golden.update(var_to_bytes(_draw(prepared, map, stage, s, Trade.stage_site(graph, map, run, 78000, trade_pool))))
-	t.eq("stage %d: the complete layout matches the four reference seeds" % stage, golden.finish().hex_encode(), GOLDEN[stage])
+		var drawn := HashingContext.new()
+		drawn.start(HashingContext.HASH_SHA256)
+		drawn.update(var_to_bytes(_draw(prepared, map, stage, s, Trade.stage_site(graph, map, run, 78000, trade_pool))))
+		t.eq("stage %d, seed %d, on %s: the complete layout is the stored one" % [stage, s, told], drawn.finish().hex_encode().left(16), GOLDEN[stage].seeds[s])
 	for s in DRAW_SEEDS:
 		var run = Run.new()
 		run.stage = stage

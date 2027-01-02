@@ -24,6 +24,7 @@ const MOVES := {
 	"tarn": "ach_tarn_dragged",
 	"tally": "ach_tally_punch_tape",
 	"remembered_cannon": "ach_cannon_recital",
+	"line_splicer": "ach_patch_full_yard",
 }
 # A second way for each pilot who can be played, and the stock ability it stands in for.
 const SECOND := {

@@ -2,7 +2,7 @@
   "bake_json_sha256": "9e463a5f0819564dafda90e8bba79d3be72bd013b55a01f2edc3429ebc18f83d",
   "files": {
     "cliff_mask.bin": "9ef41b89e3128e800e72ecc2d7de808811f9508437610c1e1d1a3bca16a289dd",
-    "cliffs.res": "3cb7b03d92c9df5cd4927d6c3598c946e4e245676837f2130082c8fbc4feb15b",
+    "cliffs.res": "e4b220ddeb2b995c96cfbafef611b230af569ab33d311e5e9b363b09fd20ba9b",
     "rubble.bin": "673459a38599402e66e2e1940c6dc1f234b07ad5683f155e21f6aae56988a286"
   },
   "map": "park_sinkhole",

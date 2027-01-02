@@ -1,8 +1,10 @@
 extends Node
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
@@ -104,6 +106,7 @@ var _unasked := 0.0
 var _last_open := -INF
 var _rebuffed_at := -INF
 var _opening := OpeningBeat.new()
+var _big_blow := BigBlow.new()
 var _crane_turn := 0
 var _braked_until := 0.0
 var _breath_until := 0.0
@@ -268,7 +271,7 @@ func prepare_arena_frame() -> void:
 		var source := _surfaces.pop_back() as GeometryInstance3D
 		if source is MeshInstance3D and source.mesh != null:
 			var sample := MeshInstance3D.new()
-			sample.layers = 0
+			PictureLayers.put(sample, 0)
 			sample.mesh = source.mesh
 			sample.material_override = source.material_override
 			sample.material_overlay = source.material_overlay
@@ -277,7 +280,7 @@ func prepare_arena_frame() -> void:
 			_samples.add_child(sample)
 		elif source is MultiMeshInstance3D and source.multimesh != null:
 			var batch := MultiMeshInstance3D.new()
-			batch.layers = 0
+			PictureLayers.put(batch, 0)
 			batch.multimesh = source.multimesh
 			batch.material_override = source.material_override
 			_samples.add_child(batch)
@@ -368,6 +371,7 @@ func exit_arena() -> void:
 	_reprise_preview = null
 	_last_commit_at = -INF
 	_hit_at = -INF
+	_big_blow = BigBlow.new()
 	_last_open = -INF
 	_rebuffed_at = -INF
 	_was_reeling = false
@@ -791,8 +795,9 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 		return false
 	var h = _new_hazard()
 	h.fine_lines = true
+	h.big = _big_blow.due()
 	_aim_crane(h, i)
-	h.take_aim(Rules.aim_of(h.warn_seconds), _aim_crane.bind(i))
+	h.take_aim(Rules.aim_of(h.warn_seconds) + BigBlow.longer(h.big), _aim_crane.bind(i))
 	var previous = _cranes[1 - i].get("hazard")
 	h.hold_fill_until_clear(previous)
 	var handover := 0.0
@@ -802,8 +807,9 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	_last_commit_at = clock
 	ship.cue("crane_warn", h.get_instance_id())
 	_cranes[i] = {"hazard": h, "caught": false, "raised": _hoist(i, h), "handover": handover}
-	# The next one warns as long as this one did.
-	_breath_until = clock + h.live_seconds + Rules.CRANE_BREATH
+	# The next one warns as long as this one did, or less after a big one.
+	_breath_until = clock + h.live_seconds + Rules.CRANE_BREATH + BigBlow.longer(h.big)
+	_told(h, h.centre)
 	_publish("boss_attack_telegraphed", ["crane_sweep", h.warn_seconds])
 	return true
 
@@ -816,7 +822,7 @@ func _aim_crane(h, i: int) -> void:
 	var bearing: float = atan2(to_ball.z, to_ball.x) if to_ball.length() > 0.5 else arena.angle_of(pivot)
 	var sweep := 1.0 if i == 0 else -1.0
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Works.sweep_band(to_ball.length()), bearing - sweep * Rules.CRANE_SPAN * 0.5,
-		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, _crane_warn(), Rules.CRANE_SWEEP)
+		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, _crane_warn() + BigBlow.longer(h.big), Rules.CRANE_SWEEP)
 	h.hatched = true
 	h.tall = true  # The boom swings overhead and is not stopped by the lie of the ground.
 
@@ -854,7 +860,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 			glow = 1.0
 			ship.cue("crane_sweep", h.get_instance_id())
 			at = _head(h, h.sweep_angle(), head_r)
-			if not c["caught"] and h.contains(ball) and _swept(h, ball) and _marked_hit("crane"):
+			if not c["caught"] and h.contains(ball) and _swept(h, ball) and _marked_hit("crane", h.big):
 				c["caught"] = true
 				catches += 1
 				if not ctx.flow.in_play():
@@ -919,14 +925,22 @@ func _machine_hit(part: String, done: bool) -> void:
 
 
 # One mistake costs one blow. Then he spares the ball for a while, whatever of his still burns, swings or flies.
-func _marked_hit(source: String) -> bool:
-	if spares() or not ctx.run.big_hit(source, ChallengeDials.damage("brindle", 1.0, phase)):
+func _marked_hit(source: String, big: bool) -> bool:
+	if spares() or not ctx.run.big_hit(source, ChallengeDials.damage("brindle", 1.0, phase), BigBlow.cost("brindle", big)):
 		return false
 	_hit_at = clock
 	# A hit that took the last health has ended the fight already, and he is gone.
 	if is_instance_valid(ship):
 		_hold_back()
 	return true
+
+
+# One more blow of his lies marked. The big one says so from where it comes.
+func _told(h: Hazard, from: Vector3) -> void:
+	_big_blow.marked(h.big)
+	if h.big:
+		@warning_ignore("unsafe_method_access")
+		BigBlow.sound(ctx.root.audio(), from)
 
 
 func spares() -> bool:
@@ -1280,7 +1294,7 @@ func _step_furnace(delta: float) -> void:
 	# The first ring was announced as the phase began and comes at once.
 	if clock >= _next_attack and not _in_transition() and not (reeling() and _reel_plant == "stop") \
 			and (_slag_turn == 0 or not _way_out_due()):
-		var slot := _pick_slag_slot(Works.ahead(arena, ctx.player.shown_position(), ctx.player.planar_velocity(), Rules.SLAG_WARN), _slag_turn)
+		var slot := _pick_slag_slot(Works.ahead(arena, ctx.player.shown_position(), ctx.player.planar_velocity(), Rules.SLAG_WARN + BigBlow.longer(_ring_big())), _slag_turn)
 		if _crate_in_way(slot):
 			return
 		if reeling():
@@ -1320,6 +1334,7 @@ func _step_crates(delta: float) -> void:
 	_aim_crate(h)
 	_add_hazard(h)
 	works.toss.throw(h, ship, CRATE_DECK, clock)
+	_told(h, ship.global_position)
 	_publish("boss_attack_telegraphed", ["crate", h.warn_seconds])
 
 
@@ -1395,7 +1410,7 @@ func _crate_down(at: Vector3) -> void:
 
 
 func _crate_hit(ball: Vector3) -> void:
-	if not _marked_hit(Toss.SOURCE) or not ctx.flow.in_play() or ctx.calm:
+	if not _marked_hit(Toss.SOURCE, false) or not ctx.flow.in_play() or ctx.calm:
 		return
 	var drift: Vector3 = ctx.player.planar_velocity()
 	var along: Vector3 = drift.normalized() if drift.length() > 2.0 else ship.global_position.direction_to(ball).slide(Vector3.UP).normalized()
@@ -1452,11 +1467,17 @@ func _slag_warn(turn: int, cued: bool) -> float:
 	return ChallengeDials.tell("brindle", Rules.SLAG_WARN, Hazard.MIN_WARN)
 
 
+# His deck shows the first ring of the phase before it lies, and a reeling boss has no time for more, so neither is the big one.
+func _ring_big() -> bool:
+	return _slag_turn > 0 and not reeling() and _big_blow.due()
+
+
 func _commit_slag(turn: int, cued: bool, live_override := -1.0) -> float:
 	var band := _slag_band(turn)
 	var id := _slag_id(turn)
 	var h = _new_hazard()
-	var slag_warn := _slag_warn(turn, cued)
+	h.big = not cued and _ring_big()
+	var slag_warn := _slag_warn(turn, cued) + BigBlow.longer(h.big)
 	_outer_last = turn % 3 == OUTER_RING
 	var live := live_override if live_override > 0.0 else Rules.SLAG_LIVE
 	if cued:
@@ -1467,10 +1488,11 @@ func _commit_slag(turn: int, cued: bool, live_override := -1.0) -> float:
 	h.gathers = true
 	# His deck already showed him the first ring of the phase, and the ones he cues.
 	if not cued and _slag_turn > 0:
-		h.take_aim(Rules.aim_of(h.warn_seconds), _slide_ring.bind(band))
+		h.take_aim(Rules.aim_of(h.warn_seconds) + BigBlow.longer(h.big), _slide_ring.bind(band))
 		_slide_ring(h, band)
 	_add_hazard(h)
 	_last_commit_at = clock
+	_told(h, ship.global_position)
 	ship.cue("slag_warn", turn)
 	ship.stoke(h, false)
 	_publish("boss_attack_telegraphed", [id, h.warn_seconds])
@@ -1535,9 +1557,11 @@ func _step_vents(ball: Vector3) -> void:
 	if clock >= _next_attack and Works.bank_ready(phase, phase_clock) and not _in_transition() and not _cockpit_exposed() and not stunned() and not _lane_due() \
 			and (phase != 3 or _runs_before_fire <= 0):
 		var mark = _new_hazard(BankFlood)
+		mark.big = _big_blow.due()
 		_aim_bank(mark)
-		mark.take_aim(Rules.aim_of(mark.warn_seconds), _aim_bank)
+		mark.take_aim(Rules.aim_of(mark.warn_seconds) + BigBlow.longer(mark.big), _aim_bank)
 		_add_hazard(mark)
+		_told(mark, ball)
 		_publish("boss_attack_telegraphed", [mark.attack_id, mark.warn_seconds])
 		_next_attack = clock + mark.warn_seconds + Works.BANK_LIVE + Works.BANK_GAP
 		_runs_before_fire = Rules.RUNS_PER_FIRE
@@ -1549,11 +1573,11 @@ func _step_vents(ball: Vector3) -> void:
 # burn, keeps the bank cold.
 func _lane_due() -> bool:
 	return charge_coming() or _charge.get("state", "") == CHARGE_HOOK or (phase == 3 and reeling() \
-		and _last_commit_at >= 0.0 and clock + Rules.SLAG_WARN > _last_commit_at + Rules.REEL_MAX_GAP)
+		and _last_commit_at >= 0.0 and clock + Rules.SLAG_WARN + BigBlow.longer(_big_blow.due()) > _last_commit_at + Rules.REEL_MAX_GAP)
 
 
 func _slag_hit(h, ball: Vector3) -> void:
-	if not _marked_hit("brindle_slag") or not ctx.flow.in_play():
+	if not _marked_hit("brindle_slag", h.big) or not ctx.flow.in_play():
 		return
 	if ctx.calm:
 		return
@@ -1734,16 +1758,18 @@ func _commit_charge(cued := false) -> void:
 	if cued:
 		h.warn_floor = maxf(Rules.CUED_WARN, FightPhases.CUED_WARN)
 		h.cued = true
+	h.big = not cued and _big_blow.due()
 	_charge = {"state": CHARGE_BRACE, "hazard": h, "from": from, "travelled": 0.0, "cued": cued}
-	_draw_lane(h, _charge_line(_charge_warn(cued)))
+	_draw_lane(h, _charge_line(_charge_warn(cued) + BigBlow.longer(h.big)))
 	if not cued:
 		_charge["bow"] = ship.heading
-		h.take_aim(Rules.aim_of(h.warn_seconds), _slide_lane)
+		h.take_aim(Rules.aim_of(h.warn_seconds) + BigBlow.longer(h.big), _slide_lane)
 		_slide_lane(h)
 	_add_hazard(h)
 	_last_commit_at = clock
 	ship.set_hook_brace(false)
 	ship.cue("charge_warn", h.get_instance_id())
+	_told(h, from)
 	works.horn(from)
 	if _runs_twice():
 		works.horn(from, Rules.SECOND_HORN)
@@ -1784,7 +1810,7 @@ func _draw_lane(h, line: Dictionary) -> void:
 	_charge.merge(line, true)
 	var half := Requisition.HULL.z * 0.5
 	h.commit_lane("charge", Hazard.Threat.Type.LANE, _charge["from"], line.heading, half, line.length + half + (CHARGE_REACH + LIP_REACH if line.into_wall else 0.0), Requisition.HULL.x * 0.5 + 1.0,
-		Requisition.HULL.y + 0.5, _charge_warn(_charge["cued"]), line.length / Rules.CHARGE_SPEED + 0.2)
+		Requisition.HULL.y + 0.5, _charge_warn(_charge["cued"]) + BigBlow.longer(h.big), line.length / Rules.CHARGE_SPEED + 0.2)
 	h.lane_front = half + CHARGE_REACH
 
 
@@ -1922,7 +1948,7 @@ func end_run_after(metres: float) -> void:
 
 
 func _charge_hit(h, ball: Vector3) -> void:
-	if not _marked_hit("brindle_charge"):
+	if not _marked_hit("brindle_charge", h.big):
 		if ctx.flow.in_play():
 			# Another blow came just before and he may not hurt the ball again so soon. He has it all the same.
 			# A shielded ball he has not got, and his hull goes over it: a solid one takes it along through the wall.
@@ -2163,7 +2189,7 @@ func _step_rush(delta: float) -> bool:
 			_catch_scooter("ram")
 			if state == DEFEATED:
 				return true
-		elif _marked_hit("brindle_charge"):
+		elif _marked_hit("brindle_charge", _rush.mark.big):
 			_rush.answer()
 			if not ctx.flow.in_play():
 				return true
@@ -2214,10 +2240,12 @@ func _open_run(from: Vector3, heading: Vector3, length: float) -> float:
 
 func _commit_rush(at: Vector3, lane: Dictionary) -> void:
 	var h = _new_hazard()
+	h.big = _big_blow.due()
 	_draw_rush(h, at, lane)
-	h.take_aim(Rules.aim_of(h.warn_seconds), _slide_rush)
+	h.take_aim(Rules.aim_of(h.warn_seconds) + BigBlow.longer(h.big), _slide_rush)
 	_add_hazard(h)
 	_last_commit_at = clock
+	_told(h, at)
 	works.horn(at)
 	_rush.aim(h, at, lane)
 	_publish("boss_attack_telegraphed", ["charge", h.warn_seconds])
@@ -2234,7 +2262,7 @@ func _slide_rush(h) -> void:
 
 func _draw_rush(h, at: Vector3, lane: Dictionary) -> void:
 	h.commit_lane("charge", Hazard.Threat.Type.LANE, at, lane.heading, 0.0, lane.length + Rules.RUSH_REACH, Rules.RUSH_HALF_WIDTH,
-		Requisition.HULL.y, ChallengeDials.tell("brindle", Rules.RUSH_WARN, Hazard.MIN_WARN), lane.length / Rules.RUSH_SPEED + 0.2)
+		Requisition.HULL.y, ChallengeDials.tell("brindle", Rules.RUSH_WARN, Hazard.MIN_WARN) + BigBlow.longer(h.big), lane.length / Rules.RUSH_SPEED + 0.2)
 	h.lane_front = Rules.RUSH_REACH
 
 

@@ -17,7 +17,7 @@ const REACT_HOLD_S := 0.8
 const FRONT_YAW := PI
 const MODEL_DIR := "res://assets/models/ambient/"
 const SOUND_DIR := "res://assets/audio/ambient/"
-const TRIS := [800, 6000]
+const TRIS := [800, 10500]
 const CAP := 24
 const COMBAT_M := 30.0
 const RETURN_S := Vector2(6.0, 10.0)
@@ -73,7 +73,7 @@ const KINDS := {
 	},
 	"weir_keeper": {
 		"world": 1, "role": "local",
-		"model": MODEL_DIR + "weir_keeper.glb", "height_m": 1.1, "tris": [2500, 6000],
+		"model": MODEL_DIR + "weir_keeper.glb", "height_m": 1.1, "tris": [8000, 10500],
 		"palette": {
 			"fur": Color("8d735d"), "overalls": Color("767a7d"), "overalls_dk": Color("5c6063"),
 			"hat": Color("c4a77a"), "hat_band": Color("8a7152"), "tail": Color("5e4637"),
@@ -135,7 +135,7 @@ const KINDS := {
 	},
 	"prospector": {
 		"world": 2, "role": "local",
-		"model": MODEL_DIR + "prospector.glb", "height_m": 1.0, "tris": [2500, 6000],
+		"model": MODEL_DIR + "prospector.glb", "height_m": 1.0, "tris": [8000, 10500],
 		"palette": {
 			"shirt": Color("c5a066"), "shirt_shade": Color("9a764a"), "trousers": Color("6e5b49"),
 			"hat": Color("827262"), "hat_band": Color("584a3d"), "pan": Color("a4a6a2"),
@@ -206,7 +206,7 @@ const KINDS := {
 		"sound": {"call": SOUND_DIR + "puddle_toad_call.wav", "react": SOUND_DIR + "puddle_toad_react.wav"},
 		"voice": {"call": "low_croak", "react": "water_plop"},
 		"call_every": [8.0, 14.0], "volume_db": -18.0,
-		"motion": "hop", "speed": 0.8, "flee_speed": 4.0, "flee_m": 9.0, "react": "hide", "wander_m": 4.0, "sleep": 0.4,
+		"motion": "hop", "speed": 0.8, "flee_speed": 2.1, "flee_m": 9.0, "react": "hide", "wander_m": 4.0, "sleep": 0.4,
 		"homes": {"landforms": ["travertine_terrace"], "elements": [], "spots": ["salt", "cooling"],
 			"societies": [], "perch": "ground", "count": [3, 4], "group": [1, 3]},
 	},
@@ -221,7 +221,7 @@ const KINDS := {
 		"sound": {"call": SOUND_DIR + "dusk_quail_call.wav", "react": SOUND_DIR + "dusk_quail_react.wav"},
 		"voice": {"call": "three_note_chirp", "react": "wing_whirr"},
 		"call_every": [7.0, 14.0], "volume_db": -18.0,
-		"motion": "walk", "speed": 1.6, "flee_speed": 6.5, "flee_m": 12.0, "react": "hide", "wander_m": 9.0, "sleep": 0.1,
+		"motion": "walk", "speed": 1.6, "flee_speed": 4.2, "flee_m": 12.0, "react": "hide", "wander_m": 9.0, "sleep": 0.1,
 		"homes": {"landforms": ["open_pit"], "elements": ["ground"], "spots": ["mending", "bricks", "rigging", "sweeping"],
 			"societies": [], "perch": "ground", "count": [5, 6], "group": [2, 4]},
 	},
@@ -243,6 +243,19 @@ const KINDS := {
 }
 
 static var _by_park := {}
+
+
+# The same skin with its far steps of detail (tools/bake_body_detail.gd), for a body that wears pictures. "" for the others.
+static func steps_file(id: String) -> String:
+	var file := String(KINDS[id].model).get_basename() if KINDS.has(id) else ""
+	return file + "_steps.res" if ResourceLoader.exists(file + "_t_color.jpg") else ""
+
+
+static func skin_of(id: String) -> Mesh:
+	var body := (load(KINDS[id].model) as PackedScene).instantiate()
+	var mesh: Mesh = (body.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	body.free()
+	return mesh
 
 
 static func reset_for_tests() -> void:

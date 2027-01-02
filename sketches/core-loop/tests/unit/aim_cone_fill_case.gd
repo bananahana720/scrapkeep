@@ -2,7 +2,7 @@ extends RefCounted
 
 const Indicator := preload("res://src/movement/indicator.gd")
 
-# The aim mark (movement/indicator.gd): a cone the ball would leave along wears one dashed line from its
+# The aim mark (movement/indicator.gd): a cone the ball would leave along wears one solid line from its
 # clear edge, and the mark's material fades it near the lens. A cone a release commits as an area wears its
 # two edges and its centre line. The ball builds every aim cone in one place.
 
@@ -37,5 +37,5 @@ func run(t) -> void:
 	for text in source.split("\n"):
 		if text.contains("\"kind\": \"cone\""):
 			cones += 1
-			aims += 1 if text.contains("\"aim\": true") and text.contains("\"clear\": AIM_CONE_CLEAR") else 0
-	t.check("the ball builds its cones in one place, as aim marks that start clear of it", cones == 1 and aims == 1 and source.count("_aim_cone(") == 6, "%d cones, %d aim, %d uses" % [cones, aims, source.count("_aim_cone(") - 1])
+			aims += 1 if text.contains("\"aim\": true") and text.contains("\"clear\": Indicator.TOOLS") else 0
+	t.check("the ball builds its cones in one place, as aim marks that start clear of it", cones == 1 and aims == 1 and source.count("_aim_cone(") == 5, "%d cones, %d aim, %d uses" % [cones, aims, source.count("_aim_cone(") - 1])

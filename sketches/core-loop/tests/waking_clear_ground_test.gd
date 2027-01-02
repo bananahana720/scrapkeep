@@ -16,7 +16,8 @@ const T := preload("res://tests/support/t.gd")
 # The broom's strip alone wears the broad bars, for it must read without colour. Only a falling slab is tall.
 # --plant-plain-strip takes the bars off it.
 # --plant-second-danger lays a ring under the ball while another mark is lit.
-# --plant-far-fitter puts a fitter eighty metres out.
+# --plant-far-machine puts a machine eighty metres out.
+# PLANT --plant-far-machine -> [no machine of the fight stands outside of the rim]
 
 const SECONDS := 15.0
 # The ball gets as far as the bank carries it. Everything it could be asked to meet is nearer.
@@ -79,8 +80,8 @@ func _play(phase: int) -> void:
 	f = boss.floors
 	if phase == 4:
 		ball.reset_to(boss.arena_center() + f.ramp_at(0.3) + Vector3.UP * 1.5, Vector3.ZERO)
-	if T.plant_active("--plant-far-fitter") and phase == 2:
-		game.ctx.spawner.spawn_enemy("crew_fitter", boss.arena_center() + Vector3.RIGHT * 80.0)
+	if T.plant_active("--plant-far-machine") and phase == 2:
+		game.ctx.spawner.spawn_enemy("chaser", boss.arena_center() + Vector3.RIGHT * 80.0)
 	for tick in roundi(SECONDS * Engine.physics_ticks_per_second):
 		game.run.hp = game.run.max_hp
 		source.hold = {"move": Vector2(0, 1)}
