@@ -12,12 +12,16 @@ const PATHS = 15;
 // quirk: work committed before this check was there goes in as it is, or every open pull request would stop.
 const SINCE = "2027-01-03T00:00:00Z";
 
-const HELP = `node scripts/ci/size-limits.mjs --base <ref> [--head <ref>]
+const HELP = `node scripts/ci/size-limits.mjs --base <ref> [--head <ref>] [--may-fetch]
 
 Red when a commit range writes a function over ${LINES} lines of code or ${PATHS} decision paths, in the game or a script.
 A function that was already over a limit at <ref> may stay or shrink, also in another file, but not grow.
+It only reads. --may-fetch, for a GitHub machine, loads the older commits that a shallow clone lacks.
 A new name makes it a new function. Comments and empty lines are free, and tests are not measured. Python is not measured.
 The cure is a second function with a name of its own, or a table in place of the branches.`;
+
+const LACKING = `this clone is shallow: it lacks the older commits that tell who made a function too large.
+Nothing was loaded. To judge it here, get them yourself: git fetch --no-tags --filter=blob:none --unshallow origin`;
 
 const MEASURED = /^(?:sketches\/core-loop\/(?:src|tools)\/.*\.gd|(?:scripts|tools)\/.*\.m?js)$/;
 const TESTS = /(?:^|\/)tests?\/|\.test\.m?js$|(?:^|\/)fixtures\//;
@@ -162,11 +166,13 @@ export const grown = (before, now) => [
 
 // quirk: what git makes of a join by itself is nobody's work. Where it cannot, or there are more than two sides, the
 // quirk: larger side counts. So two fair sides that meet in the same lines are stopped, and the cure is a second function.
-function joinedByGit(join, sides, cwd) {
-  // quirk: the place where two sides parted can lie before the few commits that GitHub checks out. Git then takes an
-  // quirk: older place without a word, so the whole history comes first.
-  if (gitExec(["rev-parse", "--is-shallow-repository"], { cwd }) === "true")
+function joinedByGit(join, sides, { mayFetch, cwd }) {
+  // quirk: the place where two sides parted can lie before the few commits of a shallow clone. Git then takes an older
+  // quirk: place without a word, so the whole history comes first.
+  const isShallow = () => gitExec(["rev-parse", "--is-shallow-repository"], { cwd }) === "true";
+  if (mayFetch && isShallow())
     gitExec(["fetch", "--no-tags", "--filter=blob:none", "--unshallow", "origin", join], { cwd });
+  if (isShallow()) throw new Error(LACKING);
   const args = ["merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", ...sides];
   const ran = sides.length === 2 ? gitRun(args, { cwd }) : null;
   if (!ran || ran.status > 1) return () => null;
@@ -202,7 +208,7 @@ const largest = (sizes, ref, row) =>
   Math.max(0, ...(sizes.get(placeOf(ref, row)) ?? []).map((size) => size[row.key] ?? 0));
 
 // quirk: each new commit answers for its own growth over the limit. So a join of sides that are each fine passes.
-function grewInNewCommit(found, range, { since, cwd }) {
+function grewInNewCommit(found, range, { since, mayFetch, cwd }) {
   const steps = newSteps([...new Set(found.map(({ file }) => file))], range, { since, cwd });
   const sizes = sizesOf(
     steps.flatMap(({ file, id, parents }) => [id, ...parents].map((ref) => `${ref}:${file}`)),
@@ -224,7 +230,9 @@ function grewInNewCommit(found, range, { since, cwd }) {
   const joins = new Map(
     grew.filter(({ parents }) => parents.length > 1).map(({ id, parents }) => [id, parents]),
   );
-  const byGit = new Map([...joins].map(([id, parents]) => [id, joinedByGit(id, parents, cwd)]));
+  const byGit = new Map(
+    [...joins].map(([id, parents]) => [id, joinedByGit(id, parents, { mayFetch, cwd })]),
+  );
   const treeOf = ({ id, row }) => byGit.get(id)?.(row.file) ?? null;
   const specs = grew.flatMap((step) => (treeOf(step) ? [`${treeOf(step)}:${step.row.file}`] : []));
   const joined = sizesOf(specs, cwd);
@@ -235,7 +243,19 @@ function grewInNewCommit(found, range, { since, cwd }) {
   return found.filter((row) => wrote.some((step) => step.row === row));
 }
 
-export function check(base, { cwd = REPO_ROOT, head = "HEAD", since = SINCE } = {}) {
+// quirk: the commits of the range are needed whole, or the ones that are missing would pass without a word.
+function needCommits(from, { mayFetch, cwd }) {
+  try {
+    rangeCommits(from, mayFetch ? { cwd } : { cwd, fetch: () => {} });
+  } catch (cause) {
+    throw new Error(LACKING, { cause });
+  }
+}
+
+export function check(
+  base,
+  { cwd = REPO_ROOT, head = "HEAD", since = SINCE, mayFetch = false } = {},
+) {
   const from = gitOptional(["merge-base", base, head], { cwd }) ?? base;
   const files = gitLines(["diff", "--no-renames", "--name-only", from, head], { cwd }).filter(
     isMeasured,
@@ -249,8 +269,8 @@ export function check(base, { cwd = REPO_ROOT, head = "HEAD", since = SINCE } = 
   };
   const found = grown(at(from), at(head));
   if (!found.length) return found;
-  if (head === "HEAD") rangeCommits(from, { cwd });
-  return grewInNewCommit(found, `${from}..${head}`, { since, cwd });
+  if (head === "HEAD") needCommits(from, { mayFetch, cwd });
+  return grewInNewCommit(found, `${from}..${head}`, { since, mayFetch, cwd });
 }
 
 const UNIT = { lines: "lines of code", paths: "decision paths" };
@@ -258,9 +278,9 @@ const say = ({ file, name, key, now, was, limit }) =>
   `  ${file} ${name}: ${now} ${UNIT[key]}, ${was ? `was ${was}` : `the limit is ${limit}`}`;
 
 function main(argv) {
-  const { values } = parseCliArgs(argv, { flags: ["help"], values: ["base", "head"] });
+  const { values } = parseCliArgs(argv, { flags: ["help", "may-fetch"], values: ["base", "head"] });
   if (values.help || !values.base) return console.log(HELP);
-  const found = check(values.base, { head: values.head || "HEAD" });
+  const found = check(values.base, { head: values.head || "HEAD", mayFetch: values["may-fetch"] });
   if (!found.length) return console.log("size limits: no function is new over a limit or grew");
   console.log(
     [
@@ -272,4 +292,11 @@ function main(argv) {
   process.exitCode = 1;
 }
 
-if (isMain(import.meta.url)) main(process.argv.slice(2));
+if (isMain(import.meta.url)) {
+  try {
+    main(process.argv.slice(2));
+  } catch (error) {
+    console.log(`size limits: ${error.message}`);
+    process.exitCode = 1;
+  }
+}
