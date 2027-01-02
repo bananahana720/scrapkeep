@@ -9,7 +9,6 @@ extends SceneTree
 
 const Page := preload("res://src/ui/work_orders_page.gd")
 const Profile := preload("res://src/core/profile.gd")
-const WorkOrders := preload("res://src/core/work_orders.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
@@ -28,6 +27,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	@warning_ignore("return_value_discarded")
 	DirAccess.make_dir_recursive_absolute(DIR)
 	await _listed_and_laid_out()
 	await _pressing()
@@ -40,6 +40,7 @@ func _run() -> void:
 
 func _fresh(path: String) -> Profile:
 	if FileAccess.file_exists(path):
+		@warning_ignore("return_value_discarded")
 		DirAccess.remove_absolute(path)
 	var profile := Profile.new(path)
 	var _loaded := profile.load_profile()
@@ -86,12 +87,14 @@ func _listed_and_laid_out() -> void:
 		var at := " at %dx%d" % [picture.x, picture.y]
 		var listed: Array = page.order_rows.keys()
 		listed.sort()
+		@warning_ignore("return_value_discarded")
 		_t.eq("only orders that can be taken are listed" + at, listed, _takeable(profile))
 		var faults: Array[String] = []
 		for id: String in page.order_rows:
 			var fault := _row_fault(page.order_rows[id], String(WorkOrders.order(id).text))
 			if fault != "":
 				faults.append("%s %s" % [id, fault])
+		@warning_ignore("return_value_discarded")
 		_t.check("every order shows its deed and pay clear of each other and the mark" + at,
 			not page.order_rows.is_empty() and faults.is_empty(), ", ".join(faults))
 	root.content_scale_size = startup
@@ -99,7 +102,9 @@ func _listed_and_laid_out() -> void:
 	var before := _counted(page)
 	var _settled := profile.settle("order:wo_moss_1")
 	page.refresh(profile)
+	@warning_ignore("return_value_discarded")
 	_t.check("a finished crew order leaves the list", not page.order_rows.has("wo_moss_1"))
+	@warning_ignore("return_value_discarded")
 	_t.check("and the heading counts it", before >= 0 and _counted(page) == before + 1, "%d then %d" % [before, _counted(page)])
 	page.free()
 
@@ -154,11 +159,14 @@ func _pressing() -> void:
 			unchanged.append(id)
 		var chosen := {"crew": 0, "shift": 0}
 		for other: String in page.order_rows:
-			if (page.order_rows[other] as Button).accessibility_description == "chosen":
+			var other_row: Button = page.order_rows[other]
+			if other_row.accessibility_description == "chosen":
 				chosen[WorkOrders.order(other).track] += 1
 		for track: String in most:
 			most[track] = maxi(most[track], chosen[track])
+	@warning_ignore("return_value_discarded")
 	_t.check("pressing an order changes its mark and what it says", not ids.is_empty() and unchanged.is_empty(), ", ".join(unchanged))
+	@warning_ignore("return_value_discarded")
 	_t.eq("at most one crew and one shift order read chosen", most, {"crew": 1, "shift": 1})
 	page.free()
 
@@ -171,6 +179,7 @@ func _fits() -> void:
 		var scroll: ScrollContainer = page.find_children("*", "ScrollContainer", true, false)[0]
 		var body: Control = scroll.get_child(0)
 		var need := body.get_combined_minimum_size().y
+		@warning_ignore("return_value_discarded")
 		_t.check("%s fits at 1600x900 without scrolling" % tab,
 			need <= scroll.size.y + 0.5 and page.get_combined_minimum_size().y <= FULL.y,
 			"rows need %.0f of %.0f, page %.0f" % [need, scroll.size.y, page.get_combined_minimum_size().y])
@@ -208,6 +217,7 @@ func _locked_rows() -> void:
 		var fault := _lock_fault(btn, locked, "" if words == String(MetaOptions.override_row(id).text) else words)
 		if fault != "":
 			faults.append("%s %s" % [id, fault])
+	@warning_ignore("return_value_discarded")
 	_t.check("every run rule has its mark, and a locked one says what opens it", locked_codes > 0 and faults.is_empty(), ", ".join(faults))
 	page.show_tab("contracts")
 	faults = []
@@ -219,6 +229,7 @@ func _locked_rows() -> void:
 		var fault := _lock_fault(page.find_child(row.id, true, false) as Button, locked, opens)
 		if fault != "":
 			faults.append("%s %s" % [row.id, fault])
+	@warning_ignore("return_value_discarded")
 	_t.check("every next run job has its mark, and a locked one says what opens it", locked_jobs > 0 and faults.is_empty(), ", ".join(faults))
 	page.free()
 
@@ -239,6 +250,7 @@ func _no_old_words() -> void:
 			for word: String in BANNED:
 				if said.containsn(word):
 					found.append("%s: %s in %s" % [tab, word, said.replace("\n", " ")])
+	@warning_ignore("return_value_discarded")
 	_t.check("no tab says the old words", found.is_empty(), "; ".join(found.slice(0, 4)))
 	page.free()
 
@@ -250,12 +262,17 @@ func _trouble() -> void:
 	var page := _page(profile)
 	page.show_tab("contracts")
 	var line := page.get_node_or_null("Trouble") as Label
+	@warning_ignore("return_value_discarded")
 	_t.check("the save-failure line starts hidden", line != null and not line.visible)
+	@warning_ignore("return_value_discarded")
 	DirAccess.make_dir_recursive_absolute(path + "/taken")
 	var job := page.find_child("overtime_rush", true, false) as Button
 	job.pressed.emit()
+	@warning_ignore("return_value_discarded")
 	_t.check("and shows when signing cannot be saved",
 		profile.can_save and ShiftBoard.next_contract(profile).is_empty() and line != null and line.visible and line.text != "")
+	@warning_ignore("return_value_discarded")
 	DirAccess.remove_absolute(path + "/taken")
+	@warning_ignore("return_value_discarded")
 	DirAccess.remove_absolute(path)
 	page.free()

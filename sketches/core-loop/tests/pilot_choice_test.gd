@@ -205,7 +205,8 @@ func _codes() -> void:
 	fresh.settle("order:wo_kest_3")
 	page.refresh(fresh)
 	page.show_tab("overrides")
-	_t.check("an order still opens its code", MetaOptions.override_open("code_cut_governor", fresh) and not (page.override_rows["code_cut_governor"] as Button).disabled)
+	var code: Button = page.override_rows.get("code_cut_governor")
+	_t.check("an order still opens its code", MetaOptions.override_open("code_cut_governor", fresh) and code != null and not code.disabled)
 	page.free()
 
 

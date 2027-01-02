@@ -218,8 +218,7 @@ func _rebuild() -> void:
 func _build_orders_body() -> void:
 	var active := WorkOrders.active_ids(_profile)
 	_body.add_child(_section_heading("Shift orders"))
-	for raw_sid in WorkOrders.shift_offers(_profile, 0, _sitting):
-		var sid := String(raw_sid)
+	for sid: String in WorkOrders.shift_offers(_profile, 0, _sitting):
 		_add_order(sid, sid in active)
 
 	var crew := WorkOrders.listed_crew(_profile)
@@ -274,7 +273,11 @@ func _job_button(id: String, words: String, state: String) -> Button:
 
 
 func _mark(btn: Button, state: String) -> void:
-	var mark: Control = Padlock.new() if state == "locked" else _star("ring_dot" if state == "on" else "ring", state == "on")
+	var mark: Control
+	if state == "locked":
+		mark = Padlock.new()
+	else:
+		mark = _star("ring_dot" if state == "on" else "ring", state == "on")
 	var old := btn.get_node_or_null("Mark")
 	if old != null:
 		old.free()
