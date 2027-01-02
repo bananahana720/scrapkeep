@@ -18,6 +18,7 @@ const SideStep := preload("res://src/combat/side_step.gd")
 const RUN_UP_M := 46.0
 const RAM_MPS := 18.0
 const DECK_M := 40.0
+const ON_DECK := 10
 const DECK_UP_M := 6.0
 const LAP := 270
 const WAIT_S := 14.0
@@ -152,8 +153,16 @@ func _on_a_deck() -> void:
 	var on_it: Array[Enemy] = []
 	# Those that come in a calm are met at once and need no call.
 	_game.ctx.calm = true
-	for i in 10:
-		on_it.append(_game.combat.spawn_enemy(["chaser", "hooker", "ballast_heavy"][i % 3], mid + Vector3((i % 5 - 2) * 4.0, 1.5, (i / 5) * 4.0)))
+	# One that is set down beside something built there never stood on the deck: it takes the next place.
+	for i in 36:
+		if on_it.size() == ON_DECK:
+			break
+		var machine: Enemy = _game.combat.spawn_enemy(["chaser", "hooker", "ballast_heavy"][on_it.size() % 3], mid + Vector3((i % 6 - 2.5) * 4.0, 1.5, (i / 6 - 2.5) * 4.0))
+		if machine.global_position.y > mid.y:
+			on_it.append(machine)
+		else:
+			machine.free()
+	var _begun := _t.eq("ten machines begin on the deck", on_it.size(), ON_DECK)
 	_game.ctx.calm = false
 	var under := {}
 	var asked := 0
@@ -168,6 +177,6 @@ func _on_a_deck() -> void:
 				asked += 1
 				if off.y < 0.0:
 					under[machine] = true
-	var _stood := _t.check("nobody behind the first eight sinks through a deck", under.is_empty() and asked > 300, "%d of 10 under it, %d looks" % [under.size(), asked])
+	var _stood := _t.check("nobody behind the first eight sinks through a deck", under.is_empty() and asked > 300, "%d of %d under it, %d looks" % [under.size(), ON_DECK, asked])
 	deck.queue_free()
 @warning_ignore_restore("integer_division", "unsafe_method_access", "unsafe_property_access")
