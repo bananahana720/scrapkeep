@@ -5,7 +5,18 @@ extends RefCounted
 const SUFFIX := "_tripo"
 const FLAG := "--models=tripo"
 const FLAG_ALL := "--models=tripo-all"
-const REJECTED := {}
+const REJECTED := {
+	"res://assets/models/camp/camp_pet_tripo.glb": "A newer body took the place of the one it was made for.",
+	"res://assets/models/park/props/dam/mixer_wreck_a_tripo.glb": "A newer body took the place of the one it was made for.",
+	"res://assets/models/park/props/dam/mixer_wreck_a_lod1_tripo.glb": "A newer body took the place of the one it was made for.",
+	"res://assets/models/park/props/dam/mixer_wreck_a_lod2_tripo.glb": "A newer body took the place of the one it was made for.",
+	"res://assets/models/park/props/dam/survey_tent_a_tripo.glb": "A newer body took the place of the one it was made for.",
+	"res://assets/models/park/props/dam/survey_tent_a_lod1_tripo.glb": "A newer body took the place of the one it was made for.",
+	"res://assets/models/park/props/dam/survey_tent_a_lod2_tripo.glb": "A newer body took the place of the one it was made for.",
+	"res://assets/models/park/props/dam/compressor_cart_a_tripo.glb": "A newer body took the place of the one it was made for.",
+	"res://assets/models/park/props/dam/compressor_cart_a_lod1_tripo.glb": "A newer body took the place of the one it was made for.",
+	"res://assets/models/park/props/dam/compressor_cart_a_lod2_tripo.glb": "A newer body took the place of the one it was made for.",
+}
 
 static var _on := -1
 static var _rejected: Dictionary = REJECTED

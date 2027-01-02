@@ -265,7 +265,7 @@ func _run() -> void:
 
 # The finishes stay from park to park: one whose props have pictures, then one whose props have none, then the first again.
 func _check_finishes() -> void:
-	for map_id: String in ["park_sinkhole", "park_dam", "park_sinkhole"]:
+	for map_id: String in ["park_sinkhole", "park_crown", "park_sinkhole"]:
 		var holder := Node3D.new()
 		ParkProps.warm_finishes(holder, BoxMesh.new(), map_id)
 		var pictured := 0
