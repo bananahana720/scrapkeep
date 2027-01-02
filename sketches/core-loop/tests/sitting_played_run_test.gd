@@ -24,9 +24,9 @@ const LOOPS := ["heat", "overtime", "called_shot", "marked_hull"]
 # test fails the day it does fire, so the list cannot go stale.
 const OPEN := []
 # The seed the run is played on: one where a keeper's trade stands near the stage's start, which the
-# marked hull needs (trade_pockets.gd draws one by seed and stage). Of the seeds 1, 2, 4, 5, 9 and 12 only this one had
+# marked hull needs (trade_pockets.gd draws one by seed and stage). Of the seeds 4, 5, 7, 9 and 12 only this one had
 # all four loops in one run, so a change of play can turn it red: then count the loops on several seeds first.
-const SEED := 4
+const SEED := 9
 # Loops that hang on how the ride goes: heat takes near misses close together (redline.gd). Another loop switched off
 # sends the ball another way, so the other controls do not say whether these fired. The full run must still fire them,
 # and the other controls must still show the heat on and fed.
