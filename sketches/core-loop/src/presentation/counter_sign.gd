@@ -18,6 +18,7 @@ const BAR := 0.17
 const BALL := 0.40
 const THICK := 0.12
 const POST := 0.55
+const STOUTEST := 2.2
 # An elite's crown stands under it.
 const OVER_CROWN := 2.3
 # How high some machines reach over their middle, at size 1. There the post is longer, so that the ring clears them.
@@ -25,6 +26,8 @@ const REACHES := {
 	"ballast_heavy": 3.18, "catch_trap": 2.0, "deflector": 2.74, "dispatcher": 3.36, "drill_crew": 1.88,
 	"line_cutter": 2.32, "lobber": 3.96, "mag_trapper": 3.41, "netcaster": 3.19, "pit_jaw": 0.26, "tail_loader": 1.32,
 }
+# It stands so far behind the middle, where a driver sits in the middle.
+const BEHIND := {"ballast_heavy": -0.8}
 const TURN_RATE := 7.0
 const TIP_RATE := 14.0
 const SEEN_TO_M := 95.0
@@ -59,7 +62,7 @@ static func mount(machine: EnemyBase, elite := false) -> Node3D:
 	# The machine's own scale carries the sign, so the heights are those of size 1.
 	var foot := Affixes.mount_y_for(machine.kind, machine.half_height / machine.body_size) + (OVER_CROWN if elite else 0.0)
 	var reaches: float = REACHES.get(machine.kind, foot)
-	sign_node.position.y = foot
+	sign_node.position = Vector3(0.0, foot, BEHIND.get(machine.kind, 0.0))
 	sign_node._lift = maxf(POST, reaches - foot)
 	machine.add_child(sign_node)
 	return sign_node
@@ -77,7 +80,9 @@ func _ready() -> void:
 	var post := MeshInstance3D.new()
 	post.mesh = _post_mesh()
 	_face.mesh = _face_mesh()
-	post.scale.y = _lift / POST
+	# A long post is a stout one.
+	var stout := clampf(_lift / POST, 1.0, STOUTEST)
+	post.scale = Vector3(stout, _lift / POST, stout)
 	_face.position.y = _lift
 	for part: MeshInstance3D in [post, _face]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -138,7 +143,7 @@ static func _build_face() -> ArrayMesh:
 		var a := PI * (i / 12.0 - 0.5)
 		ball.append([sin(a) * BALL, cos(a) * BALL])
 	iron.append_from(Affixes.lathe_mesh(ball, 24), 0, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.5)), mid))
-	return _commit([[steel, "ea_steel_worn"], [iron, "ea_iron_dark"]])
+	return _commit([[steel, "ea_ceramic"], [iron, "ea_iron_dark"]])
 
 
 # The materials of an elite's crest read a colour on every point.
