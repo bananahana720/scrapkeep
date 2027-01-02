@@ -577,7 +577,7 @@ func _crowd() -> Array:
 	var pool := HordePool.new()
 	pool.setup(_yard)
 	pool.spawn_death_scatter(Vector3.ZERO, Vector3.FORWARD, 6, 1.0, "pop", Callable())
-	pool.step_scatter(1.0 / 60.0)
+	pool.step_scatter(1.0 / Engine.physics_ticks_per_second)
 	return _yard.find_children("PooledDeathScatter", "", true, false)
 
 
@@ -632,7 +632,7 @@ func _fence() -> Array:
 	var fence := CampFence.new()
 	_yard.add_child(fence)
 	fence.setup(Transform3D.IDENTITY, _ground, null)
-	fence.step(1.0 / 60.0, fence.spot(0) + Vector3.BACK * 0.5, Vector3.FORWARD * 20.0)
+	fence.step(1.0 / Engine.physics_ticks_per_second, fence.spot(0) + Vector3.BACK * 0.5, Vector3.FORWARD * 20.0)
 	return _worn()
 
 
@@ -811,7 +811,7 @@ func _crate(broken: bool) -> Array:
 	var crate: Node3D = _worn()[0]
 	if not broken:
 		return [crate]
-	toss.step(1.0 / 60.0)
+	toss.step(1.0 / Engine.physics_ticks_per_second)
 	return _worn().filter(func(one: Node3D) -> bool: return one != crate)
 
 
