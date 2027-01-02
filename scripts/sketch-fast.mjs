@@ -966,15 +966,24 @@ function labelOf(lines, at) {
   return lines[at].replace(/->\s*FAIL.*$/, "").trim();
 }
 
+// quirk: Godot names a node without a name by a counter ("@Node3D@8317") that differs from run to run. The
+// counter goes, and a second such node with the same failure is counted, so one more still reads as new.
 export function failingChecks(output) {
-  return [
-    ...new Set(
-      output
-        .replace(/\r/g, "")
-        .split("\n")
-        .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
-    ),
-  ].sort();
+  const labels = new Set(
+    output
+      .replace(/\r/g, "")
+      .split("\n")
+      .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
+  );
+  const seen = new Map();
+  return [...labels]
+    .map((label) => {
+      const name = label.replace(/(@\w+@)\d+/g, "$1");
+      if (name === label) return label;
+      seen.set(name, (seen.get(name) ?? 0) + 1);
+      return seen.get(name) === 1 ? name : `${name} (${seen.get(name)})`;
+    })
+    .sort();
 }
 
 // quirk: a test prints what its child games printed; its own verdict comes last and counts its own checks only.
