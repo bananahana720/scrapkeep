@@ -1,6 +1,6 @@
 extends "res://tests/throw_finds_test.gd"
 # smoke: solo fixed-fps=60 timeout=180s
-# guards: src/combat/machine_throw.gd is_under_way leads _will_be
+# guards: src/combat/machine_throw.gd quiet_the_gun leads _will_be
 # guards: src/combat/machine_throw.gd _nearest_to
 # guards: src/movement/player_ball.gd hold_fire
 

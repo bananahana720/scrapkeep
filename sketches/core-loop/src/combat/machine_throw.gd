@@ -161,6 +161,7 @@ func flown(delta: float) -> Array[PackedVector3Array]:
 
 func clear() -> void:
 	_let_go()
+	_thrown_at = -INF
 	_flying.clear()
 	# Combat moves no wreck now, so none may hang in the air.
 	for hulk in sent:
@@ -339,13 +340,22 @@ func _along(delta: float, sight: Vector3) -> Vector3:
 	return rolls + ((place - ringing.at()) / CATCH_UP_S).limit_length(CATCH_UP_MPS)
 
 
-## Whether a machine was thrown a moment ago.
-func is_under_way() -> bool:
-	return _clock - _thrown_at < QUIET_S and ChallengeDials.f("beat.throw_alone") > 0.0
+## The press that threw a machine fires nothing for a moment. Held for longer, it counts as a press of the gun from then on.
+## A throw by any other move leaves the gun alone, or a charge under way would go off or be lost.
+func quiet_the_gun() -> void:
+	if _thrown_at == -INF:
+		return
+	if _clock - _thrown_at < QUIET_S:
+		player.hold_fire()
+		return
+	_thrown_at = -INF
+	if player.intent.fire_held:
+		player.intent.fire_pressed = true
 
 
 func _throw(sight: Vector3) -> void:
-	_thrown_at = _clock
+	if player.intent.fire_pressed and ChallengeDials.f("beat.throw_alone") > 0.0:
+		_thrown_at = _clock
 	var held := ringing
 	var from := held.at()
 	var on_beat := MusicBeat.on_time()
@@ -546,7 +556,13 @@ func _will_be(target: Node3D, from: Vector3, speed: float) -> Vector3:
 	# What was thrown slows down on its way.
 	var left := speed * speed - 2.0 * EnemyBase.KNOCK_DECAY * at.distance_to(from)
 	var takes_s := (speed - sqrt(left)) / EnemyBase.KNOCK_DECAY if left > 0.0 else FLIES_S
-	return at + walker.velocity.slide(Vector3.UP) * minf(takes_s, FLIES_S)
+	takes_s = minf(takes_s, FLIES_S)
+	var goes := walker.velocity.slide(Vector3.UP)
+	var knocked := target as EnemyBase
+	if knocked == null or not knocked.is_knocked():
+		return at + goes * takes_s
+	takes_s = minf(takes_s, goes.length() / EnemyBase.KNOCK_DECAY)
+	return at + goes * takes_s - goes.normalized() * EnemyBase.KNOCK_DECAY * takes_s * takes_s * 0.5
 
 
 # How hard this live machine hits another, times as hard as one that was only knocked.
