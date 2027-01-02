@@ -8,16 +8,18 @@ Beats, in seconds (hands meet them exactly, hips and chest go first):
   cast_special lever .30                cast_line slot .267        smash (right) raise .16, down .30
   heave pull .40                        wince down .10             drop_land ducks .12, stays to .60, peeks right 1.0 and left 1.4
   class_up hand up .42                  big_cheer up .48, pumps .95 and 1.40, looks round 2.0     unlock ducks .18, up .85, waves 1.1 to 1.6
-  ult_windup hands to the wires         ult_ride_loop four turns of the wrist   ult_strike pulls tight .29   ult_recover back at .40
+  ult_windup nods the visor down by .25, hands to the wires         ult_ride_loop four turns of the wrist   ult_strike pulls tight .29   ult_recover tosses the visor up by .40
   slump plays dead .62 to 1.02, then sits up
 """
 import acting
 
 HOLD = {"hips": (0, 0, 0), "sit": (0, 0, 0), "low": (0, 0, 0), "chest": (0, 0, 0), "look": (0, 0, 0), "nod": (0, 0, 0), "shrug": 0.0, "jaw": 0.0, "r_at": (0, 0, 0), "l_at": (0, 0, 0),
-        "r_turn": (0, 0, 0), "l_turn": (0, 0, 0), "r_curl": 0.0, "l_curl": 0.0, "tail": (0, 0, 0), "held": (0, 0, 0), "ears": 0.0, "ear_r": 0.0, "ear_l": 0.0, "crest": 0.0}
+        "r_turn": (0, 0, 0), "l_turn": (0, 0, 0), "r_curl": 0.0, "l_curl": 0.0, "tail": (0, 0, 0), "held": (0, 0, 0), "ears": 0.0, "ear_r": 0.0, "ear_l": 0.0, "crest": 0.0, "glass": (0, 0, 0)}
+# How far the visor turns from the brow to before the eyes. It comes down for the work on the wires and only then.
+VISOR_DOWN = 50
 # Bent over the wires, both hands before the chest.
 RIDE = HOLD | {"hips": (8, 0, 0), "low": (6, 0, 0), "chest": (8, 0, 0), "look": (17, 0, 0), "sit": (0, 0, -0.012), "shrug": 5.0, "r_at": (-0.075, 0.015, -0.085), "l_at": (-0.075, 0.015, -0.085), "r_curl": -8.0, "l_curl": -8.0,
-               "ears": -8.0, "tail": (-6, 0, 0), "held": (0, 0, 0)}
+               "ears": -8.0, "tail": (-6, 0, 0), "held": (0, 0, 0), "glass": (VISOR_DOWN, 0, 0)}
 WHOLE = lambda name: acting.KEYS[name] / acting.FPS
 
 
@@ -75,13 +77,13 @@ CLIPS = {
     "ult_ready": [
         (0.0, HOLD), (0.24, {"hips": (8, 0, 0), "low": (5, 0, 0), "chest": (6, 0, 0), "look": (6, -9, 0), "sit": (0, 0, -0.030), "shrug": 8.0, "ears": 8.0, "tail": (8, 0, 0)}),
         (0.52, {"hips": (7, 0, 0), "chest": (6, 0, 0), "look": (6, 10, 3), "held": (0, 0, 9)}), (WHOLE("ult_ready"), HOLD)],
-    "ult_windup": [(0.0, HOLD), (0.13, {"hips": (4, 0, 0), "chest": (3, 0, 0), "look": (8, 0, 0), "r_at": (-0.010, -0.060, 0.0), "l_at": (-0.010, -0.060, 0.0), "ears": 6.0}), (WHOLE("ult_windup"), RIDE)],
+    "ult_windup": [(0.0, HOLD), (0.07, {"look": (-3, 0, 0), "glass": (0, 0, 0)}), (0.13, {"hips": (4, 0, 0), "chest": (3, 0, 0), "r_at": (-0.010, -0.060, 0.0), "l_at": (-0.010, -0.060, 0.0), "ears": 6.0}), (0.25, {"glass": (VISOR_DOWN, 0, 0)}), (WHOLE("ult_windup"), RIDE)],
     "ult_ride_loop": wires(),
     "ult_strike": [
         (0.0, RIDE), (0.14, RIDE | {"hips": (10, 0, 0), "chest": (10, 0, 0), "look": (20, 0, 0), "r_at": (-0.110, 0.025, -0.075), "l_at": (-0.110, 0.025, -0.075), "sit": (0, 0, -0.022), "shrug": 8.0}),
         (0.29, {"hips": (-1, 0, 0), "low": (0, 0, 0), "chest": (-3, 0, 0), "look": (4, 0, 0), "sit": (0, 0, 0.012), "shrug": 0.0, "r_at": (0.130, -0.090, -0.020), "l_at": (0.130, -0.090, -0.020), "ears": -24.0, "tail": (12, 0, 0), "jaw": -10.0}),
         (0.40, {"hips": (0, 0, 0), "chest": (-2, 0, 0), "look": (5, 0, 0), "r_at": (0.120, -0.085, -0.022), "l_at": (0.120, -0.085, -0.022), "jaw": -7.0}), (WHOLE("ult_strike"), RIDE)],
-    "ult_recover": [(0.0, RIDE), (0.22, {"hips": (3, 0, 0), "chest": (2, 0, 0), "look": (6, 0, 0), "r_at": (-0.010, -0.055, 0.0), "l_at": (-0.010, -0.055, 0.0)}), (0.42, HOLD | {"hips": (3, 0, 0), "chest": (4, 0, 0), "look": (3, 0, 0), "sit": (0, 0, -0.010)}), (WHOLE("ult_recover"), HOLD)],
+    "ult_recover": [(0.0, RIDE), (0.12, {"glass": (VISOR_DOWN, 0, 0)}), (0.22, {"hips": (3, 0, 0), "chest": (2, 0, 0), "look": (-4, 0, 0), "r_at": (-0.010, -0.055, 0.0), "l_at": (-0.010, -0.055, 0.0)}), (0.42, HOLD | {"hips": (3, 0, 0), "chest": (4, 0, 0), "look": (3, 0, 0), "sit": (0, 0, -0.010), "glass": (0, 0, 0)}), (WHOLE("ult_recover"), HOLD)],
     "drop_land": [
         (0.0, HOLD | {"ears": 14.0, "tail": (12, 0, 0)}), (0.12, DUCKED | {"r_at": (0, 0, 0)}), (0.60, DUCKED | {"hips": (10, 0, 0), "sit": (0, 0, -0.040), "tail": (0, 0, 0)}),
         (1.00, {"hips": (6, 0, 0), "low": (5, 0, 0), "chest": (6, 4, 0), "look": (4, 20, 6), "sit": (0, 0, -0.026), "shrug": 7.0, "ears": -6.0, "ear_r": 16.0}), (1.14, {"look": (4, 21, 6)}),
@@ -104,7 +106,7 @@ CLIPS = {
         (2.02, HOLD | {"hips": (3, 0, 0), "chest": (4, 0, 0), "look": (4, 0, 0), "sit": (0, 0, -0.010), "r_at": (0.015, -0.02, 0.01), "shrug": 3.0}), (WHOLE("unlock"), HOLD)],
 }
 LOOSE = {"tail": (None, 110, 13, 0.7, (0, 0, 0)), "held": (None, 80, 8, 0.6, (0, 0, 0)), "ears": (None, 320, 20, 0, 0.0), "ear_r": (None, 420, 24, 0, 0.0), "ear_l": (None, 420, 24, 0, 0.0),
-         "crest": ("crest", 200, 14, 0, 0.0), "glass": ("goggles", 420, 20, 0.12, (0, 0, 0))}
+         "crest": ("crest", 200, 14, 0, 0.0), "glass": ("goggles", 1600, 80, 0.03, (0, 0, 0))}
 
 
 def grip(c, turn):
