@@ -31,18 +31,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var previous := Engine.physics_ticks_per_second
-	for hz in [60, 90, 120]:
-		Engine.physics_ticks_per_second = hz
-		await _burst(2, hz)
-		var light: int = await _clockwork(hz, false)
-		if hz == 90:
-			var heavy: int = await _clockwork(hz, true)
-			_t.check("world 3 a monster build needs fewer openings", heavy < light, "%d openings, %d for a light ball" % [heavy, light])
-	Engine.physics_ticks_per_second = previous
-	quit(_t.verdict())
-
-
-func _burst(world: int, hz: int) -> void:
 	var game = Game.new()
 	game.table = "park"
 	game.test_mode = true
@@ -50,7 +38,49 @@ func _burst(world: int, hz: int) -> void:
 	while game.flow == null:
 		await physics_frame
 	Harness.boot(game)
-	Harness.enter_world(game, world)
+	game.flow.victory_lap = false
+	var base_max_hp: float = game.run.max_hp
+	var first_w2 := true
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		await _burst(game, 2, hz, base_max_hp, first_w2)
+		first_w2 = false
+	var first_w3 := true
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		var light: int = await _clockwork(game, hz, false, base_max_hp, first_w3)
+		first_w3 = false
+		if hz == 90:
+			var heavy: int = await _clockwork(game, hz, true, base_max_hp, false)
+			_t.check("world 3 a monster build needs fewer openings", heavy < light, "%d openings, %d for a light ball" % [heavy, light])
+	Engine.physics_ticks_per_second = previous
+	game.free()
+	await physics_frame
+	quit(_t.verdict())
+
+
+func _reset_between(game, base_max_hp: float) -> void:
+	game.flow.victory_lap = false
+	game.run.set_max_hp(base_max_hp)
+	game.run.hp = game.run.max_hp
+	game.ctx.deep_beat.drop()
+	if game.ctx.spawner != null and "fleet" in game.ctx.spawner and game.ctx.spawner.fleet != null:
+		game.ctx.spawner.fleet.habits.counts.clear()
+	var sound = game.audio()
+	if sound != null and sound.engine != null:
+		sound.engine.cancel_track_changes()
+		sound.engine.track = "level"
+		sound.engine.section = ""
+		sound.engine.mode = sound.engine.PLAY
+		sound.engine.step_len = sound.engine.Harmony.STEP
+
+
+func _burst(game, world: int, hz: int, base_max_hp: float, enter_stage: bool) -> void:
+	_reset_between(game, base_max_hp)
+	if enter_stage:
+		Harness.enter_world(game, world)
+	else:
+		game.flow.enter_boss(Vector3.ZERO)
 	var boss = Harness.module(game, world)
 	var phases := [1]
 	var late := []
@@ -78,25 +108,25 @@ func _burst(world: int, hz: int) -> void:
 			phases == [1, 2, 3, 4] and boss.routed(), "%s in %.1f s" % [phases, boss.clock])
 	_t.check("world %d at %d Hz the floors take no longer than their blows need" % [world, hz], boss.clock <= FLOORS_SECONDS,
 			"%.1f s of at most %.0f" % [boss.clock, FLOORS_SECONDS])
-	game.free()
+	boss.exit_arena()
+	_reset_between(game, base_max_hp)
 	await physics_frame
 
 
 # Strikes the Mind on every tick by the way its gloves leave clear. Returns how often its guard opened.
-func _clockwork(hz: int, monster: bool) -> int:
-	var game = Game.new()
-	game.table = "park"
-	game.test_mode = true
-	root.add_child(game)
-	while game.flow == null:
-		await physics_frame
-	Harness.boot(game)
-	Harness.enter_world(game, 3)
+func _clockwork(game, hz: int, monster: bool, base_max_hp: float, enter_stage: bool) -> int:
+	_reset_between(game, base_max_hp)
+	if enter_stage:
+		Harness.enter_world(game, 3)
+	else:
+		game.flow.enter_boss(Vector3.ZERO)
 	game.run.set_max_hp(100000.0)
+	game.run.hp = game.run.max_hp
 	var boss = Harness.module(game, 3)
 	boss.warden.spec["monster_heft"] = -1.0 if monster else INF
 	var struck := [0]
-	game.ctx.events.world_fact.connect(func(id: String, _at): struck[0] += 1 if id == "mind_struck" else 0)
+	var on_fact := func(id: String, _at): struck[0] += 1 if id == "mind_struck" else 0
+	game.ctx.events.world_fact.connect(on_fact)
 	var deaf := T.plant_active("--plant-deaf-guard")
 	var openings := 0
 	var was_open := false
@@ -123,6 +153,8 @@ func _clockwork(hz: int, monster: bool) -> int:
 			phases == [1, 2, 3, 4] and boss.routed() and not held, "%s in %.1f s" % [phases, boss.clock])
 	_t.check("world 3 at %d Hz the Mind takes one blow at every opening of a burst%s" % [hz, " by a monster build" if monster else ""],
 			struck[0] == openings and openings > 0, "%d blows, %d openings" % [struck[0], openings])
-	game.free()
+	game.ctx.events.world_fact.disconnect(on_fact)
+	boss.exit_arena()
+	_reset_between(game, base_max_hp)
 	await physics_frame
 	return openings
