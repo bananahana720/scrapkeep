@@ -95,6 +95,8 @@ const SPINS_UP := {"line_cutter": "CutterDisc"}
 const SPIN_TOP := 26.0
 # What hangs on the wind: its wings beat a little and its tail runs in a wave, but not in a blow.
 const SAILS := {"kite_drone": {"wing": "KiteWing", "tail": "KiteTail"}}
+const SWOOPS := ["strike", "spent"]
+const BITES_M := 0.2
 const WING_BEAT := 0.11
 const WING_RATE := 4.2
 const TAIL_WAVE := 0.26
@@ -1503,8 +1505,8 @@ func _rock_lift(delta: float) -> float:
 	var upright: bool = pivot.basis.y.y > UPRIGHT
 	if enemy.hangs or _answer == "hang" or (upright and not _rolling):
 		_rolling = false
-		_lift = 0.0
-		return 0.0
+		_lift = _off_the_ground(pivot) if SAILS.has(kind) and not enemy.hangs and _pose in SWOOPS else 0.0
+		return _lift
 	var stands_on := Vector3(-_up.x / _up.y, _feet - _gap(), -_up.z / _up.y)
 	var here: Vector3 = enemy.global_position
 	if not _rolling:
@@ -1533,6 +1535,13 @@ func _rock_lift(delta: float) -> float:
 	_lift = move_toward(_lift, lift, (LIFT_UP if lift > _lift else LIFT_DOWN) * delta)
 	_rolling = not upright or _lift > 0.0 or not _rolls_on.is_equal_approx(stands_on)
 	return _lift
+
+
+# A dive ends with the middle of the machine close to the ground, and the machine hangs lower than that. So the drawing
+# stops with its iron in the ground, while the fight goes on with the body where it was.
+func _off_the_ground(pivot: Node3D) -> float:
+	var ground := _ground_below(Vector3(0.0, -GROUND_SEEK_M / enemy.scale.y, 0.0))
+	return maxf(0.0, _deep_under(pivot.transform * transform * Transform3D(Basis.IDENTITY, _seat), ground) - BITES_M)
 
 
 # How far the drawing is moved off its seat, along the world's axes.
