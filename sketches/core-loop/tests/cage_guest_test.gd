@@ -99,7 +99,8 @@ func _one(row: Dictionary) -> void:
 	var ahead: Vector3 = -_game.camera.yaw_basis().z
 	ahead = Vector3(ahead.x, 0.0, ahead.z).normalized()
 	# A cage that hangs out over a drop is opened from the land. On its other side the air carries the ball away.
-	var hang: Array = (cage.spec as Dictionary).get("hang", [])
+	var spec: Dictionary = cage.spec
+	var hang: Array = spec.get("hang", [])
 	if not hang.is_empty():
 		var turned: Basis = cage.global_transform.basis
 		ahead = (turned * Vector3(float(hang[0]), 0.0, float(hang[2]))).normalized()
