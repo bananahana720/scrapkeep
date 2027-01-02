@@ -136,9 +136,9 @@ func _shots() -> void:
 # A blow by hand that reaches a float takes it, an item's own blast does not.
 func _blasts() -> void:
 	var ctx: Context = _game.ctx
-	for row: Array in [[false, 2], [true, 3]]:
-		ctx.break_props(_floats.spots[2], 2.0, "sticky", row[0] as bool)
-		var _same := _t.eq("a blast, by hand %s: floats taken" % row[0], _floats.hits, row[1])
+	for by_hand: bool in [false, true]:
+		ctx.break_props(_floats.spots[2], 2.0, "sticky", by_hand)
+		var _same := _t.eq("a blast, by hand %s: floats taken" % by_hand, _floats.hits, 3 if by_hand else 2)
 
 
 # A ball that gets out of the water finds the same floats there when it comes back, in sight, and none is solid meanwhile.
@@ -155,6 +155,10 @@ func _let_go() -> void:
 	_player.reset_to(terrain.drop_point(0.0, 583.0, 1.1), Vector3.BACK * ROLLS_MPS)
 	for k in 10:
 		await physics_frame
+	# Minutes may pass on the yard.
+	_floats.view.step(60.0)
+	var drums := _floats.view.find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return part.is_visible_in_tree())
+	var _seen := _t.check("and they are still in sight", not drums.is_empty())
 	var _again := _t.eq("back in the water the same floats are left", [_flow.ride_carrying(), _floats.hits], [true, 3])
 
 
