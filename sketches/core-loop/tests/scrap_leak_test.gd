@@ -36,6 +36,8 @@ func _live(field) -> int:
 
 
 func _value_of(field) -> Array:
+	# Counting brings out what still waits.
+	var _all: int = field.count()
 	var pieces := 0
 	for item in field._items:
 		if not field._cogs.has(item) and not field._value.has(item):

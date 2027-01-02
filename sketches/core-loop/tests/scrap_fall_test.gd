@@ -5,6 +5,7 @@ extends SceneTree
 # A ram's pieces and gears wait a quarter of a second before they fly to the ball, and none is lost by it.
 # What lies can be counted: it lies apart, off the machines beaten by then, and smaller than what is laid.
 # Several beaten in one step drop over the next steps, and nothing of it is lost or looks longer for a place than it must.
+# So does what falls from crates: a ball that only passes, a magnet card and a save still get all of it.
 # Planted faults: `-- plant_never_lands` takes the ground looks away, `-- plant_no_wait` the wait,
 # `-- plant_heap` the room the pieces leave each other.
 const Field := preload("res://src/build/scrap_field.gd")
@@ -24,6 +25,20 @@ const APART := 8.0
 const RIDE_Z := 80.0
 # Scrap and gears the field on the trunk gets from the same ride.
 const TRUNK_PICKED := 240
+const CRATES := 12
+# A ball at full speed passes this far beside a large drop, which is within its reach for a few steps more.
+const PASS_SCRAP := 240
+const PASS_COGS := 60
+const PASS_ASIDE := 17.0
+const PASS_AHEAD := 2.0
+# Scrap and gears it got at 60, 90 and 120 Hz when a drop was still laid whole.
+const PASS_PICKED := 300
+# A ball that leaves just as a drop falls has only the nearest of its pieces in reach. What it got then, by rate.
+const EDGE_AHEAD := 9.0
+const EDGE_ASIDE := 15.5
+const EDGE_SCRAP := 160
+const EDGE_COGS := 40
+const EDGE_PICKED := {60: 2, 90: 51, 120: 69}
 
 
 class LevelGround:
@@ -141,6 +156,13 @@ func _run() -> void:
 			_rammed(speed, hz)
 		_round_ends(hz)
 		_ends_as_it_comes_out(hz)
+		_passed_by(hz)
+		_ends_after_a_crate(hz)
+	_crates_at_once()
+	_crate_among_beaten()
+	_pulled_as_it_falls()
+	_saved_as_it_falls()
+	_cleared_as_it_falls()
 	_told_apart()
 	_several_at_once()
 	_counted()
@@ -367,6 +389,153 @@ func _four_beaten(field: Field) -> void:
 	for i in 4:
 		field.drop(Vector3(i * 0.5, 1.0, 0.0), SCRAP * 4, rng, true)
 		field.drop_cogs(Vector3(i * 0.5, 1.0, 0.0), COGS * 4, true)
+
+
+func _crate(field: Field, at: Vector3, scrap := SCRAP, cogs := COGS) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	field.drop(at, scrap, rng)
+	field.drop_cogs(at, cogs)
+
+
+# Steps until `pieces` are out. The most that came out at once, `was` being out before the drop, and the steps it took.
+func _most_at_once(field: Field, ball: Vector3, was: int, pieces: int) -> Array[int]:
+	var most := field.pieces_out() - was
+	var steps := 0
+	was = field.pieces_out()
+	while was < pieces and steps < 60:
+		field.step(ball, 0.0, 1.0 / 60.0)
+		most = maxi(most, field.pieces_out() - was)
+		was = field.pieces_out()
+		steps += 1
+	return [most, steps]
+
+
+# Many crates broken in one step, far from the ball.
+func _crates_at_once() -> void:
+	var field := _field()
+	var ball := Vector3(-40.0, 1.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	for i in CRATES:
+		_crate(field, Vector3(i * 2.0, 1.0, 0.0))
+	var all := CRATES * (SCRAP + COGS)
+	var came := _most_at_once(field, ball, 0, all)
+	t.check("%d crates broken in one step lay no more than a step's share at once" % CRATES, came[0] <= Field.BURST_A_STEP, "%d pieces" % came[0])
+	t.check("and no step is left unused", came[1] <= ceili(float(all) / Field.BURST_A_STEP), "%d steps" % came[1])
+	t.eq("and every piece came out by itself", field.pieces_out(), all)
+	t.eq("with every unit and cog of the crates there", [field.count(), field.cog_value()], [CRATES * SCRAP, CRATES * COGS])
+	field.free()
+
+
+# One crate breaks while the loot of four machines still waits: it must not bring that out, nor wait behind it.
+func _crate_among_beaten() -> void:
+	var beaten := 4 * 4 * (SCRAP + COGS)
+	var far := Vector3(-40.0, 1.0, 0.0)
+	var field := _field()
+	field.step(far, 0.0, 0.0)
+	_four_beaten(field)
+	field.step(far, 0.0, 1.0 / 60.0)
+	var was := field.pieces_out()
+	_crate(field, Vector3(0.0, 1.0, 5.0))
+	var came := _most_at_once(field, far, was, beaten + SCRAP + COGS)
+	t.check("a crate among waiting loot lays no more than a step's share at once", came[0] <= Field.BURST_A_STEP, "%d pieces" % came[0])
+	t.eq("with every unit and cog of both there", [field.count(), field.cog_value()], [4 * 4 * SCRAP + SCRAP, 4 * 4 * COGS + COGS])
+	field.free()
+	field = _field()
+	var ball := Vector3(-1.0, 1.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	_four_beaten(field)
+	_crate(field, Vector3(0.0, 1.0, 0.0))
+	# The machines' own may not be taken yet.
+	t.eq("and a ball beside it has all of the crate's within a tenth of a second", _run_for(field, ball, 0.1, 60), [SCRAP, COGS])
+	field.free()
+
+
+# The ball is out of reach again before the last piece has come out, or as the first ones do.
+func _passed_by(hz: int) -> void:
+	var got := _passing(hz, Vector3(PASS_AHEAD, 1.0, PASS_ASIDE), PASS_SCRAP, PASS_COGS)
+	t.check("a ball passing a large drop at %d m/s gets no less than when it was laid whole (%d Hz)" % [int(FULL_SPEED), hz],
+		got >= PASS_PICKED, "%d, was %d" % [got, PASS_PICKED])
+	got = _passing(hz, Vector3(EDGE_AHEAD, 1.0, EDGE_ASIDE), EDGE_SCRAP, EDGE_COGS)
+	t.check("nor does one at the edge of its reach (%d Hz)" % hz, got >= EDGE_PICKED[hz], "%d, was %d" % [got, EDGE_PICKED[hz]])
+
+
+# What a ball at full speed gets of a drop that falls at the origin while it is at `ball`.
+func _passing(hz: int, ball: Vector3, scrap: int, cogs: int) -> int:
+	var field := _field()
+	var step := Vector3(FULL_SPEED / hz, 0.0, 0.0)
+	field.step(ball - step, FULL_SPEED, 1.0 / hz)
+	field.step(ball, FULL_SPEED, 1.0 / hz)
+	_crate(field, Vector3.UP, scrap, cogs)
+	var got := 0
+	for i in hz * 2:
+		ball += step
+		got += field.step(ball, FULL_SPEED, 1.0 / hz).size()
+		for value in field.cog_values:
+			got += int(value)
+	field.free()
+	return got
+
+
+# The round ends a twentieth of a second after a large drop fell beside the ball, which had all of it by then
+# when it was laid whole.
+func _ends_after_a_crate(hz: int) -> void:
+	var field := _field()
+	var ball := Vector3(-1.5, 1.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	_crate(field, Vector3.UP, EDGE_SCRAP, EDGE_COGS)
+	var paid := _run_for(field, ball, 0.05, hz)
+	paid[0] += field.settle_bursts().size()
+	for value in field.cog_values:
+		paid[1] += int(value)
+	t.eq("a round that ends just after a large drop fell pays all of it (%d Hz)" % hz, paid, [EDGE_SCRAP, EDGE_COGS])
+	t.eq("and nothing of it is left to pay twice (%d Hz)" % hz, field.count() + field.cog_count(), 0)
+	field.free()
+
+
+# The card pulls in the moment the crate breaks, while a machine's loot beside it still waits.
+func _pulled_as_it_falls() -> void:
+	var field := _field()
+	var ball := Vector3(-30.0, 1.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	_four_beaten(field)
+	_crate(field, Vector3.UP, SCRAP * 4, COGS * 4)
+	var crate := 4 * (SCRAP + COGS)
+	t.eq("the card pulls all of a crate that just broke", field.pull_along_segment(ball, Vector3(5.0, 1.0, 0.0), 5.0, 0.5), crate)
+	t.eq("and brings out nothing of the machines beside it", field.pieces_out(), crate)
+	t.eq("and nothing of either is lost", [field.count(), field.cog_value()], [(16 + 4) * SCRAP, (16 + 4) * COGS])
+	field.free()
+
+
+# A save right after the blow, and one a step later.
+func _saved_as_it_falls() -> void:
+	for steps in 2:
+		var field := _field()
+		var ball := Vector3(-40.0, 1.0, 0.0)
+		field.step(ball, 0.0, 0.0)
+		_four_beaten(field)
+		for i in CRATES:
+			_crate(field, Vector3(i * 2.0, 1.0, 0.0))
+		for i in steps:
+			field.step(ball, 0.0, 1.0 / 60.0)
+		var held := {"scrap": 0, "cogs": 0}
+		for row: Array in field.lying():
+			held[row[0]] += int(row[4])
+		t.eq("a save holds all that fell (%d steps after the blow)" % steps, [held["scrap"], held["cogs"]],
+			[(CRATES + 16) * SCRAP, (CRATES + 16) * COGS])
+		field.free()
+
+
+func _cleared_as_it_falls() -> void:
+	var field := _field()
+	var ball := Vector3(-40.0, 1.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	for i in CRATES:
+		_crate(field, Vector3(i * 2.0, 1.0, 0.0))
+	field.clear()
+	field.step(ball, 0.0, 1.0 / 60.0)
+	t.eq("nothing comes out of a cleared field", field.pieces_out(), 0)
+	field.free()
 
 
 # The round ends while most of it has not come out. The ball was beside it, so all of it is paid.
