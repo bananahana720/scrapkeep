@@ -3459,6 +3459,8 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		return false
 	if telegraph:
 		_focus()
+		if EventKinds.THREAT_ROWS.has(kind):
+			music_dsp.warn_gap()
 	if bus == "SFX":
 		_live_sfx += 1
 		_live_ranks[MixRows.rank_of(sound, telegraph)] += 1
@@ -3634,6 +3636,8 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		_log_gain(kind, sound, "duck", engine.clock, room)
 	if telegraph:
 		_focus()
+		if EventKinds.THREAT_ROWS.has(kind):
+			music_dsp.warn_gap()
 	if MixRows.MAKE_ROOM.has(sound):
 		_make_room(kind, sound)
 	_duck_for_sound(sound, priority)
