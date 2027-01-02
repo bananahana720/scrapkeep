@@ -87,7 +87,8 @@ func _way_in(game, gates, line: Vector3, facing: Vector3, what: String) -> void:
 		var signs: Array = gates.signs_now()
 		if m <= READ_M and not signs.all(func(s: Dictionary) -> bool: return s["shown"] and s["detail"]):
 			unread.append(m)
-		var ball := ScreenRegions.ball_box(root.get_camera_3d(), game.player.shown_position())
+		var at_ball: Vector3 = game.player.shown_position()
+		var ball := ScreenRegions.ball_box(root.get_camera_3d(), at_ball)
 		var rects: Array[Rect2] = gates.keep_clear_rects()
 		for i in rects.size():
 			if rects[i].intersects(ball) or not root.get_visible_rect().encloses(rects[i]) or range(i).any(func(k: int) -> bool: return rects[k].intersects(rects[i])):
@@ -99,17 +100,17 @@ func _way_in(game, gates, line: Vector3, facing: Vector3, what: String) -> void:
 					for mark: Rect2 in marks:
 						if mark.size.y * 1920.0 / root.get_visible_rect().size.x < MARK_PX:
 							small.append(roundi(mark.size.y * 1920.0 / root.get_visible_rect().size.x))
-				var level: bool = gate.global_position.y - game.player.shown_position().y < LEVEL_M
+				var level := gate.global_position.y - at_ball.y < LEVEL_M
 				for i in marks.size():
-					if level and marks[i].position.y < 0.0 or range(i).any(func(k: int) -> bool: return marks[k].intersects(marks[i])):
+					if (level and marks[i].position.y < 0.0) or range(i).any(func(k: int) -> bool: return marks[k].intersects(marks[i])):
 						cut.append(m)
 		var lowered: Array = signs.map(func(s: Dictionary) -> bool: return s["lowered"])
 		changes += int(m < FROM_M and lowered != last)
 		last = lowered
 	_t.check("%s: from %d m in, every gate shows what its part does" % [what, READ_M], unread.is_empty(), "not at %s m" % [unread])
 	_t.check("%s: no sign lies on another, on the ball or outside the picture" % what, touching.is_empty(), "at %s m" % [touching])
-	_t.check("%s: at %d m the marks are at least %d pixels tall" % [what, READ_M, MARK_PX], small.is_empty(), "%s" % [small])
-	_t.check("%s: no mark is cut off or covered before %d m" % [what, MARK_M], cut.is_empty(), "at %s m" % [cut])
+	var _large := _t.check("%s: at %d m the marks are at least %d pixels tall" % [what, READ_M, MARK_PX], small.is_empty(), "%s" % [small])
+	var _whole := _t.check("%s: no mark is cut off or covered before %d m" % [what, MARK_M], cut.is_empty(), "at %s m" % [cut])
 	_t.check("%s: the signs change their heights at most twice" % what, changes <= 2, "%d changes" % changes)
 
 

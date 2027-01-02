@@ -132,7 +132,7 @@ func _hold(phase: int) -> void:
 		for i in range(0, corners.size(), 2):
 			var wide := corners[i].distance_to(corners[i + 1])
 			# Nearer to the lens the line runs out, which is no swelling.
-			if minf(wide, before) > 0.05 and line.rope_share((corners[i] + corners[i + 1]) * 0.5) > 0.99:
+			if minf(wide, before) > 0.05 and (line as LineView).rope_share((corners[i] + corners[i + 1]) * 0.5) > 0.99:
 				jump = maxf(jump, maxf(wide, before) / minf(wide, before))
 			before = wide
 			if wide > most:
@@ -152,7 +152,7 @@ func _hold(phase: int) -> void:
 		t.check(case + ": the knot starts where the line comes into the picture", knots[1] > ends[1] - 0.2, "%.2f of the way, seen up to %.2f" % [knots[1], ends[1]])
 		t.eq(case + ": the knot is in the picture all the time", unseen, 0)
 		t.check(case + ": and is in the collar at the ball when it parts", short_of < 0.8, "%.1f m off, %.2f of the way" % [short_of, knots[-1]])
-		t.check(case + ": it swells without a step", jump < 1.3, "%.2f times as wide as its neighbour" % jump)
+		var _smooth := t.check(case + ": it swells without a step", jump < 1.3, "%.2f times as wide as its neighbour" % jump)
 		var back := 0
 		for i in range(1, knots.size()):
 			back += int(knots[i] > knots[i - 1] + 0.001)
