@@ -4,7 +4,7 @@
  "wide": 3.4,
  "triangles": 6000,
  "near_m": 2.0,
- "folds": 0.75,
+ "tone": 0.45,
  "states": {
   "a": {
    "scale": [

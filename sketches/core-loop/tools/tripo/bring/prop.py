@@ -2,7 +2,7 @@
 
 The far one has no pictures. It carries their colours as plain paint, so the park can draw it in one piece with its neighbours.
 A state of the recipe is {scale: number or [x, y, z], below zero for a mirror image, turn: degrees about [x, y, z], sink: metres
-into the ground, perch: a bird may sit on its top}; its foot is then set on the ground."""
+into the ground, falls: it tips over from there and lies still, perch: a bird may sit on its top}; its foot is then set on the ground."""
 import json
 import math
 import struct
@@ -10,10 +10,10 @@ import struct
 import bpy
 import bmesh
 import numpy as np
-from mathutils import Euler, Matrix
+from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
-from scipy.spatial import cKDTree
+from scipy.spatial import ConvexHull, cKDTree
 
 from common import NAME, RECIPE, note, table, work
 
@@ -117,8 +117,8 @@ def _level(low, hi, level):
 
 def _plain(ob, low):
     """Every far face takes the middle colour of the picture around it, darkened where the folds are.
-    The recipe's `folds` says how much: 0.2, and more for a thing that is all folds, as a woven mat."""
-    folds = RECIPE.get("folds", 0.2)
+    The recipe's `tone` darkens it more for a thing that is all folds or gaps, as a woven mat: smooth, it would catch more sun."""
+    tone = RECIPE.get("tone", 1.0)
     mesh = low.data
     side = Image.open(work("color.jpg")).size[0]
     colour = _linear(np.array(Image.open(work("color.jpg"))).astype(float) / 255)
@@ -131,7 +131,7 @@ def _plain(ob, low):
     share = dice.dirichlet((1, 1, 1), len(face))
     at = np.einsum("nc,ncx->nx", share, table(mesh.vertices, "co")[of[face]])
     spot = (np.einsum("nc,ncx->nx", share, uv[face]) * side).astype(int).clip(0, side - 1)
-    seen = (colour * (1 - folds + folds * shade))[side - 1 - spot[:, 1], spot[:, 0]]
+    seen = (colour * tone * (0.8 + 0.2 * shade))[side - 1 - spot[:, 1], spot[:, 0]]
     far = ob.data
     # A place that faces the same way counts as nearer, or the dark inside of a wall paints its outside.
     way = 0.15 * max(low.dimensions)
@@ -152,12 +152,31 @@ def _plain(ob, low):
     far.materials.append(mat)
 
 
+def _lain(at):
+    """How a fallen thing turns from there until it lies still: on the flat side nearest to down that has its weight above it."""
+    hull = ConvexHull(at)
+    weight = at[hull.vertices].mean(0)
+    best, least = None, -1.0
+    for way in np.unique(hull.equations[:, :3].round(2), axis=0):
+        way = way / np.linalg.norm(way)
+        depth = at[hull.vertices] @ way
+        foot = at[hull.vertices][depth > depth.max() - 0.02 * np.ptp(at, axis=0).max()]
+        turn = Vector(way).rotation_difference(Vector((0, 0, -1))).to_matrix()
+        foot, over = foot @ np.array(turn).T[:, :2], np.array(turn @ Vector(weight))[:2]
+        if -way[2] > least and np.linalg.matrix_rank(foot - foot[0], tol=1e-3) == 2 and (ConvexHull(foot).equations @ [*over, 1.0] < 0).all():
+            best, least = turn, -way[2]
+    return best
+
+
 def _place(mesh, state):
     """Where the whole thing goes in this state. Worked out once and used for all levels, or they would jump where they change."""
     size = state.get("scale", 1.0)
     grow = Matrix.Diagonal((*(size if isinstance(size, list) else [size] * 3), 1.0))
     turn = Euler([math.radians(a) for a in state.get("turn", (0, 0, 0))]).to_matrix().to_4x4() @ grow
     at = table(mesh.vertices, "co") @ np.array(turn.to_3x3()).T
+    if state.get("falls"):
+        lain = _lain(at).to_4x4()
+        turn, at = lain @ turn, at @ np.array(lain.to_3x3()).T
     middle = (at.min(0) + at.max(0)) / 2
     return Matrix.Translation((-middle[0], -middle[1], -at[:, 2].min() - state.get("sink", 0.0))) @ turn
 
