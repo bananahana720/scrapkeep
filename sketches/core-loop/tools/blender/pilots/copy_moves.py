@@ -1,7 +1,8 @@
 """Gives a pilot's spare model the moves of the one in the craft. Nothing else in the file changes.
 
 python3 copy_moves.py <pilot craft glb> <pilot anim glb> [clip ...]
-Turns are taken as they are, places as the way from rest: both skeletons rest unturned but may differ in length.
+Turns are taken as they are, places as the way from rest, sizes as the change from the idle clip: both skeletons rest
+unturned but may differ in length, and in the size of a head.
 A clip keeps the seconds it had.
 """
 import sys
@@ -16,6 +17,8 @@ def main(source, target, only):
     bones(near.j), bones(far.j)
     rest = lambda g, name: np.array(next(n for n in g.j["nodes"] if n["name"] == name).get("translation", (0, 0, 0)))
     clips = {a["name"]: a for a in near.j["animations"]}
+    sizes = [{g.j["nodes"][c["target"]["node"]]["name"]: g.read(a["samplers"][c["sampler"]]["output"])[0].copy()
+              for a in g.j["animations"] if a["name"] == "idle_loop" for c in a["channels"] if c["target"]["path"] == "scale"} for g in (near, far)]
     for clip in far.j["animations"]:
         if only and clip["name"] not in only:
             continue
@@ -31,6 +34,8 @@ def main(source, target, only):
                 rows = near.read(from_it["output"])
                 if what == "translation":
                     rows = rows - rest(near, name) + rest(far, name)
+                if what == "scale":
+                    rows = rows / sizes[0].get(name, 1.0) * sizes[1].get(name, 1.0)
                 if from_it["input"] not in times:
                     times[from_it["input"]] = far.add(near.read(from_it["input"]) * longer, "SCALAR")
                 kind = {"rotation": "VEC4", "weights": "SCALAR"}.get(what, "VEC3")
