@@ -1,0 +1,19 @@
+{
+ "name": "shift_bell",
+ "to": "park/props/pit/shift_bell",
+ "tall": 2.6,
+ "triangles": 9000,
+ "near_m": 2.0,
+ "thin": 0.06,
+ "states": {
+  "a": {},
+  "b": {
+   "turn": [
+    84,
+    -25,
+    120
+   ],
+   "falls": true
+  }
+ }
+}

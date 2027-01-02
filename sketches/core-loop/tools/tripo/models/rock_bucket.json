@@ -1,0 +1,30 @@
+{
+ "name": "rock_bucket",
+ "to": "park/props/pit/rock_bucket",
+ "wide": 3.0,
+ "triangles": 6000,
+ "near_m": 2.0,
+ "thin": 0.1,
+ "states": {
+  "a": {
+   "scale": [
+    1,
+    1,
+    0.68
+   ]
+  },
+  "b": {
+   "scale": [
+    -1,
+    1,
+    0.8
+   ],
+   "turn": [
+    0,
+    0,
+    60
+   ],
+   "sink": 1.15
+  }
+ }
+}

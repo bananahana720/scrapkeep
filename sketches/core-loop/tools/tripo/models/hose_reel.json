@@ -1,0 +1,23 @@
+{
+ "name": "hose_reel",
+ "to": "park/props/sinkhole/hose_reel",
+ "tall": 1.4,
+ "triangles": 9000,
+ "near_m": 2.0,
+ "states": {
+  "a": {},
+  "b": {
+   "scale": [
+    -0.88,
+    0.88,
+    0.88
+   ],
+   "turn": [
+    0,
+    0,
+    25
+   ],
+   "sink": 0.15
+  }
+ }
+}
