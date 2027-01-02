@@ -207,7 +207,8 @@ func goals() -> Array[Vector3]:
 	return out
 
 
-# Where it will be at `count` even steps up to `seconds` from now, if nobody pushes it. Empty while it does not roll here.
+# Where it will be at `count` even steps up to `seconds` from now, if nobody pushes it, and where a shut mouth or the posts
+# of a way will send it back. Empty while it does not roll here.
 func soon(seconds: float, count: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not visible or state == THROWN or state == DONE:
@@ -215,6 +216,7 @@ func soon(seconds: float, count: int) -> Array[Dictionary]:
 	var part := seconds / count
 	var there := at
 	var on := speed
+	var mouths := state == FREE and _mouth_rest <= 0.0
 	for i in count:
 		if state == GROOVE:
 			var ring := float(_plan.ring) + off
@@ -223,8 +225,12 @@ func soon(seconds: float, count: int) -> Array[Dictionary]:
 			there = _on_ground(way_out * ring)
 			on = Vector3.UP.cross(way_out) * RING_SPEED
 		else:
-			on -= _falls(there) * part
+			on = _off_gates(there, on - _falls(there) * part)
 			there = _on_ground(there + on * part)
+			var mouth := _shut_mouth(there) if mouths else -1
+			if mouth >= 0:
+				on = _out_of_mouth(mouth)
+				mouths = false
 		out.append({"at": there, "way": on.normalized(), "speed": on.length()})
 	return out
 
@@ -348,33 +354,47 @@ func _in_round(place: Array) -> bool:
 
 
 func _at_gates() -> void:
+	var was := speed
+	speed = _off_gates(at, speed)
+	if (was - speed).length() > 3.0 * (1.0 + GATE_BACK):
+		barred.emit(at)
+
+
+# What is left of a way `on` at `there` once the posts of every way have sent it back.
+func _off_gates(there: Vector3, on: Vector3) -> Vector3:
 	for gate: Array in _plan.get("gates", []):
 		var way_out := Vector3(gate[0], 0.0, gate[1])
 		var far := way_out.length()
 		way_out /= far
-		var on := speed.dot(way_out)
-		if on <= 0.0 or at.dot(way_out) < far - RADIUS or absf(at.dot(way_out.cross(Vector3.UP))) > GATE_M:
-			continue
-		speed -= way_out * on * (1.0 + GATE_BACK)
-		if on > 3.0:
-			barred.emit(at)
+		var into := on.dot(way_out)
+		if into > 0.0 and there.dot(way_out) >= far - RADIUS and absf(there.dot(way_out.cross(Vector3.UP))) <= GATE_M:
+			on -= way_out * into * (1.0 + GATE_BACK)
+	return on
 
 
 func _at_mouths() -> void:
-	if _mouth_rest > 0.0:
+	var i := _shut_mouth(at) if _mouth_rest <= 0.0 else -1
+	if i < 0:
 		return
+	shut[i] = false
+	_mouth_rest = 1.0
+	speed = _out_of_mouth(i)
+	opened.emit(i, at)
+	if true not in shut:
+		_end(2, HOT)
+
+
+# The shut mouth it has run into at `there`, or -1.
+func _shut_mouth(there: Vector3) -> int:
 	for i in shut.size():
-		var mouth := Vector3(_plan.mouths[i][0], 0.0, _plan.mouths[i][1])
-		if not shut[i] or Vector2(at.x - mouth.x, at.z - mouth.z).length() > MOUTH_M:
-			continue
-		shut[i] = false
-		_mouth_rest = 1.0
-		# It comes back down into the bowl as if it had thrown itself.
-		speed = -mouth.normalized() * MOUTH_BACK
-		opened.emit(i, at)
-		if true not in shut:
-			_end(2, HOT)
-		return
+		if shut[i] and Vector2(there.x - float(_plan.mouths[i][0]), there.z - float(_plan.mouths[i][1])).length() <= MOUTH_M:
+			return i
+	return -1
+
+
+# It comes back down into the bowl as if it had thrown itself.
+func _out_of_mouth(i: int) -> Vector3:
+	return -Vector3(_plan.mouths[i][0], 0.0, _plan.mouths[i][1]).normalized() * MOUTH_BACK
 
 
 func _fly() -> void:
