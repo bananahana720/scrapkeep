@@ -183,7 +183,7 @@ func _first_runs() -> void:
 	_t.check("Rivet's mark shows once Rivet flies", ShiftBoard.shown("mark_rivet", done), "")
 	_t.check("Kest's mark stays off a board without Kest", not ShiftBoard.shown("mark_kest", done), "")
 	_t.check("the sitting shows the mark of every pilot with a body",
-		ShiftBoard.shown("mark_cannon", done, true) and ShiftBoard.shown("mark_kest", done, true) and not ShiftBoard.shown("mark_patch", done, true), "")
+		ShiftBoard.shown("mark_cannon", done, true) and ShiftBoard.shown("mark_kest", done, true) and ShiftBoard.shown("mark_patch", done, true), "")
 	done.unlock_pilot("demolitions_caster")
 	var _shows: bool = _t.check("Kest's mark shows once Kest is freed", ShiftBoard.shown("mark_kest", done), "")
 	done.earn("brindle_mark_patch", 1700000000.0)

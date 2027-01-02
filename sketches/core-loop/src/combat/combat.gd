@@ -224,7 +224,8 @@ var ground
 var volleys := 0
 var _pike_count := 0
 var _pike_last := -INF
-var _strips: Array = []
+# The wires, rails and strips that lie on the ground now.
+var strips: Array = []
 var _bells: Array = []
 var _verb_serial := 0
 var _reel_hits := {}
@@ -3322,7 +3323,7 @@ func _lay_strip(item: String, from: Vector3, to: Vector3, width: float, damage: 
 		"until": _clock + life, "struck": {}, "hits": 0, "source": "item_proc", "bits": 0,
 		"shape": shape}
 	ctx.player.indicator.set_shape(strip["layer"], strip["shape"])
-	_strips.append(strip)
+	strips.append(strip)
 	_strike_strip(strip)
 	last_strip = strip
 	return strip
@@ -3345,13 +3346,13 @@ func _strike_strip(strip: Dictionary, enemies = null) -> void:
 
 
 func _step_verb_items(enemies = null) -> void:
-	if _strips.is_empty() and _bells.is_empty():
+	if strips.is_empty() and _bells.is_empty():
 		return
-	if not _strips.is_empty():
-		for strip in _strips.duplicate():
+	if not strips.is_empty():
+		for strip in strips.duplicate():
 			if _clock >= float(strip["until"]):
 				ctx.player.indicator.clear(String(strip["layer"]))
-				_strips.erase(strip)
+				strips.erase(strip)
 			else:
 				_strike_strip(strip, enemies)
 	if not _bells.is_empty():
@@ -3363,9 +3364,9 @@ func _step_verb_items(enemies = null) -> void:
 
 func _clear_verb_items() -> void:
 	if ctx != null and ctx.player != null and ctx.player.indicator != null:
-		for record in _strips + _bells:
+		for record in strips + _bells:
 			ctx.player.indicator.clear(String(record["layer"]))
-	_strips.clear()
+	strips.clear()
 	_bells.clear()
 	_reel_hits = {}
 	_reel_frame = -1

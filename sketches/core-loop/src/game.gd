@@ -2664,6 +2664,11 @@ func first_start() -> bool:
 func _dam_drawn() -> bool:
 	if not flow.in_play():
 		return true
+	var save: Profile = ctx.profile
+	if not save.has_pilot("line_splicer"):
+		# By name: this script does not load the figures' file before the game needs it.
+		var figures: Node = presentation.hero_assets
+		figures.call("ready_figure", "line_splicer")
 	if launch_take.settling:
 		# The ground can be ready well before the scenery. Run the normal
 		# build slices without animating machinery or ticking physics.

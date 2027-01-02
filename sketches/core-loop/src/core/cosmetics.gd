@@ -121,6 +121,9 @@ const ROWS := {
 	"paint_cannon_lens": {"slot": "paint", "pilot": "remembered_cannon", "name": "Lens Glass", "starter": false, "tint": Color("d4f2b0")},
 	"shell_cannon_choir": {"slot": "shell", "pilot": "remembered_cannon", "name": "Choir Barrel", "starter": false, "tint": Color("6fb3a6"), "asset": "shell_cannon_choir"},
 	# --- end remembered_cannon ---
+	# --- line_splicer (Patch): P-C Patch adds its rows here ---
+	"paint_patch_copper": {"slot": "paint", "pilot": "line_splicer", "name": "Bare Copper", "starter": false, "tint": Color("b8693f")},
+	# --- end line_splicer ---
 	"paint_sable_overtime": {"slot": "paint", "pilot": "pylon_engineer", "name": "Overtime Arc", "starter": false, "tint": Color("b9a6ff")},
 	"paint_rivet_inside_job": {"slot": "paint", "pilot": "runner_gunner", "name": "Inside Job", "starter": false, "tint": Color("9be564")},
 	"paint_kest_knock_back": {"slot": "paint", "pilot": "demolitions_caster", "name": "Knocked Back", "starter": false, "tint": Color("4fd1d9")},
