@@ -23,10 +23,10 @@ const STOUTEST := 2.2
 const OVER_CROWN := 2.3
 # How high some machines reach over their middle, at size 1. There the post is longer, so that the ring clears them.
 const REACHES := {
-	"ballast_heavy": 3.18, "catch_trap": 2.0, "deflector": 2.74, "dispatcher": 3.36, "drill_crew": 1.88,
+	"ballast_heavy": 2.14, "catch_trap": 2.0, "deflector": 2.74, "dispatcher": 3.36, "drill_crew": 1.88,
 	"line_cutter": 2.32, "lobber": 3.96, "mag_trapper": 3.41, "netcaster": 3.19, "pit_jaw": 0.26, "tail_loader": 1.32,
 }
-# It stands so far behind the middle, where a driver sits in the middle. On an elite it stands on the crown.
+# It stands so far behind the middle, clear of a gate whose slab goes up. On an elite it stands on the crown.
 const BEHIND := {"ballast_heavy": -0.8}
 const TURN_RATE := 7.0
 const TIP_RATE := 14.0

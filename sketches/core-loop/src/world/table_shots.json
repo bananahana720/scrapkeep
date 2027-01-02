@@ -13,8 +13,10 @@
 		"ring_line",
 		{"id": "field_mid", "at": [-110, -290]},
 		"weir_surge",
+		{"id": "field_low", "at": [-90, -190]},
 		"trestle_cache",
 		{"id": "west_grade", "at": [-160, -120]},
+		{"id": "east_grade", "at": [-10, -130]},
 		{"id": "gorge_dip", "at": [22, 141]},
 		{"id": "forecourt_brow", "at": [195, 380]}
 	],

@@ -27,8 +27,9 @@ const TURN_M := 20.0
 # Two shots this near, in a straight line, give the ball a next one from most places. All but one shot of a park has them:
 # a wide park with seven had two or three that did not.
 const NEAR_M := 150.0
-# In these no shot has two others that near yet. One that gets them leaves the list.
-const STILL_WIDE: Array[String] = ["park_kilns", "park_track"]
+# In these too few shots have two others that near yet. One that gets them leaves the list. In park_flume two lie alone
+# on purpose: they give the long road to the Warden something to play with (park-road-play.test.mjs).
+const STILL_WIDE: Array[String] = ["park_flume", "park_kilns", "park_track"]
 
 var t := T.new("park_shots_test")
 var g: Game

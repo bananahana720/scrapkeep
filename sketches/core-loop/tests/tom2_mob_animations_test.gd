@@ -214,6 +214,8 @@ func _check_crew_machine(enemy, kind: String, dt: float) -> void:
 	var machine = enemy.machine
 	_t.check("%s plays itself" % kind, enemy.seated_clips() == machine and machine.enemy == enemy)
 	enemy.set_physics_process(false)
+	# One far back in a crowd is drawn every other step, and here all steps fall into one.
+	enemy.crowded = false
 	var rest := _bones_of(machine)
 	var tool_at := {}
 	for part in machine.parts():
