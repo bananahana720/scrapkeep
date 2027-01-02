@@ -329,31 +329,70 @@ var experimental_bridge: Node = null
 var experimental_override := false
 var staged_boot_override := false
 var _menu_music: AudioStreamPlayer
-var _menu_ready := false
-var _gameplay_ready := false
+var _boot_phase: _BootPhase = _BootCold.new()
+var _pending: _PendingIntent = _PendingNone.new()
 var _park_share := 0.0
 var _park_loaded := -1.0
 var _park_patience := Patience.new()
 var _park_asked_ms := 0
-var _pending_play_action := ""
-var _camp_wanted := false
 # Set for as long as the game runs. The card takes its own mark away once it has faded.
 var _booted_in_steps := false
 const CAMP_WAIT := "Lighting the lamps"
-var _pending_pilot := -1
-var _pending_since_ms := 0
 var _gameplay_bg_queue: Array[String] = []
 var _park_scripts_total := 0
 var _gameplay_bg_total := 0
 var _gameplay_bg_done := 0
-var _gameplay_setup_step := -1
-var _building_module := false
 var _reduced_motion_cached := false
 var _quality_level_cached := 0
 var _quality_level_pending := false
 var _harpoon_script: Script
 var _grip_script: Script
 var _augments_script: Script
+
+enum PlayAction { START, RESUME, CAMP, LOGBOOK, PILOT, SUPPER }
+
+
+@abstract class _BootPhase extends RefCounted:
+	pass
+
+
+class _BootCold extends _BootPhase:
+	pass
+
+
+class _BootMenuReady extends _BootPhase:
+	var setup_step: int = -1
+	var building_module: bool = false
+
+
+class _BootGameplayReady extends _BootPhase:
+	pass
+
+
+@abstract class _PendingIntent extends RefCounted:
+	pass
+
+
+class _PendingNone extends _PendingIntent:
+	pass
+
+
+class _PendingPlay extends _PendingIntent:
+	var action: PlayAction
+	func _init(kind: PlayAction) -> void:
+		action = kind
+
+
+class _PendingCamp extends _PendingIntent:
+	pass
+
+
+class _PendingPilot extends _PendingIntent:
+	var index: int
+	var since_ms: int
+	func _init(pilot_index: int, started_ms: int = 0) -> void:
+		index = pilot_index
+		since_ms = started_ms
 
 
 class _MenuCtx extends RefCounted:
@@ -379,15 +418,15 @@ class _MenuCtx extends RefCounted:
 
 
 func menu_ready() -> bool:
-	return _menu_ready
+	return not (_boot_phase is _BootCold)
 
 
 func gameplay_ready() -> bool:
-	return _gameplay_ready
+	return _boot_phase is _BootGameplayReady
 
 
 func play_pending() -> bool:
-	return _pending_pilot >= 0 or _camp_wanted or not _pending_play_action.is_empty()
+	return not (_pending is _PendingNone)
 
 
 func reduced_motion_on() -> bool:
@@ -395,10 +434,11 @@ func reduced_motion_on() -> bool:
 
 
 func gameplay_load_progress() -> float:
-	if _gameplay_ready:
+	if _boot_phase is _BootGameplayReady:
 		return 1.0
 	var total := maxi(1, _gameplay_bg_total + GAMEPLAY_SETUP_STEPS)
-	var step_done := maxi(0, _gameplay_setup_step - int(_building_module))
+	var menu := _boot_phase as _BootMenuReady
+	var step_done := maxi(0, menu.setup_step - int(menu.building_module)) if menu != null else 0
 	return clampf(float(_gameplay_bg_done + step_done) / float(total), 0.0, 0.99)
 
 
@@ -409,7 +449,7 @@ func gameplay_load_progress() -> float:
 #   launch_anyway  waiting longer does not help: launch, and the cover of the launch takes the rest
 # On a first start the shaders are still compiled behind the launch, so there it ends with launch_anyway.
 func first_park() -> Dictionary:
-	var stands: bool = _gameplay_ready and ctx.terrain.is_ready(1) and _first_ground_ready()
+	var stands: bool = gameplay_ready() and ctx.terrain.is_ready(1) and _first_ground_ready()
 	var now := SimClock.display_msec()
 	var loaded := gameplay_load_progress()
 	if loaded != _park_loaded or _driver_busy():
@@ -437,10 +477,27 @@ static func park_answer(loaded: float, stands: bool, compiles: bool, gives_up: b
 
 
 func _gameplay_stage_label() -> String:
-	var step := _gameplay_setup_step - int(_building_module)
+	var menu := _boot_phase as _BootMenuReady
+	var step := (menu.setup_step - int(menu.building_module)) if menu != null else -1
 	if step >= 0 and step < GAMEPLAY_STAGE_LABELS.size():
 		return GAMEPLAY_STAGE_LABELS[step]
 	return "Gathering gear  %d / %d" % [_gameplay_bg_done, _gameplay_bg_total]
+
+
+static func _parse_play_action(action: String) -> PlayAction:
+	match action:
+		"supper":
+			return PlayAction.SUPPER
+		"resume":
+			return PlayAction.RESUME
+		"camp":
+			return PlayAction.CAMP
+		"logbook":
+			return PlayAction.LOGBOOK
+		"pilot":
+			return PlayAction.PILOT
+		_:
+			return PlayAction.START
 
 
 func request_play(action := "start") -> void:
@@ -448,15 +505,16 @@ func request_play(action := "start") -> void:
 	# under it once it is up.
 	if flow.supper_waits() or (screens != null and screens.ending_open()):
 		# Asked while the park still loads, it shows the wait a Play does; the supper follows by itself.
-		if not _gameplay_ready:
-			_pending_play_action = "supper"
+		if not gameplay_ready():
+			_pending = _PendingPlay.new(PlayAction.SUPPER)
 			if screens != null:
 				screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
-	if _gameplay_ready or (action == "pilot" and screens != null and screens.roster_ready()):
-		_run_play_action(action)
+	var kind := _parse_play_action(action)
+	if gameplay_ready() or (kind == PlayAction.PILOT and screens != null and screens.roster_ready()):
+		_run_play_action(kind)
 		return
-	_pending_play_action = action
+	_pending = _PendingPlay.new(kind)
 	if screens != null:
 		screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 
@@ -468,8 +526,8 @@ func _step_roster() -> void:
 		return
 	if flow.state_name() == "title" and not screens.roster_ready():
 		screens.prepare_card()
-	if _pending_play_action == "pilot" and screens.roster_ready():
-		_pending_play_action = ""
+	if _pending is _PendingPlay and (_pending as _PendingPlay).action == PlayAction.PILOT and screens.roster_ready():
+		_pending = _PendingNone.new()
 		screens.sync_play_waiting(false, 1.0)
 		flow.press_start()
 	if _bg_loaded.has(CLASS_PREVIEW_PATH):
@@ -480,14 +538,15 @@ func _step_roster() -> void:
 func wait_for_camp() -> bool:
 	if not (_booted_in_steps or staged_boot_override) or _menu_step >= MENU_STEPS and camp_hub.built:
 		return false
-	_camp_wanted = true
+	_pending = _PendingCamp.new()
 	return true
 
 
 func _step_camp() -> void:
 	const FRAME_USEC := 9000
 	if flow.state_name() != "title":
-		_camp_wanted = false
+		if _pending is _PendingCamp:
+			_pending = _PendingNone.new()
 		return
 	if _menu_step < MENU_STEPS:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
@@ -500,31 +559,31 @@ func _step_camp() -> void:
 		up = camp_hub.build_a_little()
 	screens.sync_play_waiting(not up, camp_hub.how_built(), CAMP_WAIT)
 	if up:
-		_camp_wanted = false
+		_pending = _PendingNone.new()
 		screens.toggle_camp()
 
 
-func _run_play_action(action: String) -> void:
+func _run_play_action(action: PlayAction) -> void:
 	# A play pressed while the park loads runs before the first physics tick.
 	_listen_for_progress()
 	match action:
-		"supper":
+		PlayAction.SUPPER:
 			# Nothing starts: the title serves the supper, and its button comes back.
 			if screens != null:
 				screens.sync_play_waiting(false, 1.0)
-		"resume":
+		PlayAction.RESUME:
 			if flow != null:
 				continue_run()
-		"camp":
+		PlayAction.CAMP:
 			if screens != null:
 				screens.toggle_camp()
-		"logbook":
+		PlayAction.LOGBOOK:
 			if screens != null:
 				screens.toggle_logbook()
-		"pilot":
+		PlayAction.PILOT:
 			if flow != null:
 				flow.press_start()
-		_:
+		PlayAction.START:
 			if flow != null and flow.state_name() == "title":
 				launch_straight()
 
@@ -631,8 +690,7 @@ func prepare(report := Callable()) -> void:
 			await report.call(label, completed, tasks.size())
 		tasks[label].call()
 		completed += 1
-	_menu_ready = true
-	_gameplay_ready = true
+	_boot_phase = _BootGameplayReady.new()
 
 
 func choose_save_folder() -> void:
@@ -670,18 +728,21 @@ func _read_dev_flags() -> void:
 	TornTools.on = not _launch_flag(TornTools.FLAG)
 
 
-func _prepare_menu_core() -> void:
+func _prepare_core_shell() -> void:
 	_boot("ready")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if not test_mode:
 		AppShell.apply()
 	_read_dev_flags()
+	# Replays need the tick clock before the title park chooses how to build.
+	if dev and _launch_flag("--dev-replay"):
+		SimClock.ticks = true
 	ground_behind_menu = ground_behind_menu or not test_mode
 	_register_actions()
 	events = GameEvents.new()
 	events.name = "GameEvents"
 	add_child(events)
-	events.flow_changed.connect(func(state: String):
+	events.flow_changed.connect(func(state: String) -> void:
 		if state == "summary":
 			arm_summary_latch()
 		elif state == "dead":
@@ -694,6 +755,24 @@ func _prepare_menu_core() -> void:
 	if launches_fullscreen(settings_store(true).fullscreen(), Array(AppShell.cli_args())):
 		set_fullscreen(true)
 	apply_saved_bindings()
+	flow = Flow.new()
+	flow.name = "Flow"
+	add_child(flow)
+	flow.boss_row_override[Worlds.HELD_ROWS[0].id] = Worlds.HELD_BOSSES.great.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
+	if not test_mode or run_store_path != "":
+		flow.store = RunStore.new(run_store_path if run_store_path != "" else storage_dir.path_join("run.json"))
+	events.flow_changed.connect(_on_flow_changed)
+
+
+func _load_profile() -> Profile:
+	var profile_obj := Profile.new(storage_dir.path_join("profile.json"))
+	if not profile_obj.load_profile():
+		push_warning("profile: %s" % profile_obj.last_error)
+	return profile_obj
+
+
+func _prepare_menu_core() -> void:
+	_prepare_core_shell()
 	ctx = _MenuCtx.new()
 	ctx.dev = dev
 	ctx.on_beat = not test_mode or music_leads
@@ -701,19 +780,10 @@ func _prepare_menu_core() -> void:
 	ctx.events = events
 	ctx.tuning = tuning
 	ctx.root = self
-	ctx.profile = Profile.new(storage_dir.path_join("profile.json"))
-	if not ctx.profile.load_profile():
-		push_warning("profile: %s" % ctx.profile.last_error)
+	ctx.profile = _load_profile()
 	sitting_save_guard()
-	flow = Flow.new()
-	flow.name = "Flow"
-	add_child(flow)
-	flow.boss_row_override[Worlds.HELD_ROWS[0].id] = Worlds.HELD_BOSSES.great.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
 	ctx.flow = flow
 	flow.setup_title(ctx)
-	if not test_mode or run_store_path != "":
-		flow.store = RunStore.new(run_store_path if run_store_path != "" else storage_dir.path_join("run.json"))
-	events.flow_changed.connect(_on_flow_changed)
 	apply_saved_display()
 	_boot("menu_core")
 
@@ -727,7 +797,7 @@ func _prepare_menu_ui() -> void:
 
 
 func _prepare_menu_title() -> void:
-	_menu_ready = true
+	_boot_phase = _BootMenuReady.new()
 	flow.show_title()
 	_boot("title")
 	if not AppShell.flag_values(FRAME_LOG_FLAG, true).is_empty() and not test_mode:
@@ -759,7 +829,7 @@ func _start_menu_music() -> void:
 
 
 func _step_menu_music(delta: float) -> void:
-	var band = audio()
+	var band: Variant = audio()
 	var level := float(settings_store().volumes.get("Music", 0.8)) * 0.65
 	if band != null and (band.sound_ready or band.muted):
 		level = 0.0 if band.muted else move_toward(_menu_music.volume_linear, 0.0, delta * 1.6)
@@ -801,7 +871,9 @@ func _begin_gameplay_bg_load() -> void:
 		_gameplay_bg_queue.append(MaterialSlots.row(role).path)
 	_gameplay_bg_total = _gameplay_bg_queue.size()
 	_gameplay_bg_done = 0
-	_gameplay_setup_step = -1
+	var menu := _boot_phase as _BootMenuReady
+	if menu != null:
+		menu.setup_step = -1
 	# Asked all at once: the player waits for these, and asked one by one each would queue behind
 	# every load the world starts meanwhile.
 	for path in _gameplay_bg_queue:
@@ -810,17 +882,18 @@ func _begin_gameplay_bg_load() -> void:
 
 
 func _step_gameplay_bg_load() -> void:
-	if _gameplay_ready or not _menu_ready:
+	var menu := _boot_phase as _BootMenuReady
+	if menu == null:
 		return
 	# The player and park can be assembled while the same loader continues
 	# through combat and presentation.
 	var loaded := _gameplay_bg_done == _gameplay_bg_total
-	if _gameplay_setup_step < 0 and _gameplay_bg_done >= _park_scripts_total:
-		_gameplay_setup_step = 0
-	if _gameplay_setup_step >= 0 and (_gameplay_setup_step < 2 or loaded):
-		_run_gameplay_setup_step()
+	if menu.setup_step < 0 and _gameplay_bg_done >= _park_scripts_total:
+		menu.setup_step = 0
+	if menu.setup_step >= 0 and (menu.setup_step < 2 or loaded):
+		_run_gameplay_setup_step(menu)
 	if loaded:
-		if play_pending() and not _gameplay_ready and screens != null:
+		if play_pending() and not gameplay_ready() and screens != null:
 			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
 	while not _gameplay_bg_queue.is_empty():
@@ -850,36 +923,36 @@ func _step_gameplay_bg_load() -> void:
 			_bg_queue.append(MENU_PATHS[step])
 
 
-func _run_gameplay_setup_step() -> void:
-	if _building_module:
+func _run_gameplay_setup_step(menu: _BootMenuReady) -> void:
+	if menu.building_module:
 		return
-	var step := _gameplay_setup_step
-	_gameplay_setup_step += 1
+	var step := menu.setup_step
+	menu.setup_step += 1
 	match step:
 		0:
-			_setup_gameplay_run()
+			_setup_gameplay_run(true)
 		1:
-			_building_module = true
+			menu.building_module = true
 			await _setup_gameplay_world()
-			_building_module = false
+			menu.building_module = false
 		2:
 			_setup_gameplay_combat()
 		3:
-			_setup_gameplay_build()
+			_setup_gameplay_build(true)
 		4:
-			_building_module = true
+			menu.building_module = true
 			await _setup_gameplay_presentation()
 			if not test_mode and not AppShell.headless():
 				await get_tree().process_frame
-			_building_module = false
+			menu.building_module = false
 		5:
-			_setup_gameplay_controls()
+			_setup_gameplay_controls(true)
 			_finish_gameplay_ready()
 
 
-func _setup_gameplay_run() -> void:
-	var profile_obj = ctx.profile
-	var stages_obj = ctx.stages
+func _setup_gameplay_run(staged: bool) -> void:
+	var profile_obj: Variant = ctx.profile if staged else _load_profile()
+	var stages_obj: Variant = ctx.stages if staged else _chosen_table()
 	run = _take_script(RUN_STATE_PATH).new(events, _session_seed)
 	run.bot_driven = bot_driven
 	player = _take_script(PLAYER_BALL_PATH).new()
@@ -890,15 +963,17 @@ func _setup_gameplay_run() -> void:
 	# A ball put somewhere else starts with the view's own keys.
 	player.body().teleporting.connect(_held_frame.clear)
 	player.shockwave.connect(_on_shockwave)
-	player.set_frozen(true)
+	if staged:
+		player.set_frozen(true)
 	camera = _take_script(CHASE_CAMERA_PATH).new()
 	camera.name = "ChaseCamera"
 	add_child(camera)
 	camera.setup(player, tuning)
 	camera.apply_look_settings(settings_store())
-	# The opaque menu covers the chase view. Draw each addition as it arrives
-	# so the first park does not submit every surface on the reveal frame.
-	cover_park(false)
+	if staged:
+		# The opaque menu covers the chase view. Draw each addition as it arrives
+		# so the first park does not submit every surface on the reveal frame.
+		cover_park(false)
 	beacon = _take_script(BEACON_PATH).new()
 	beacon.name = "Beacon"
 	add_child(beacon)
@@ -916,7 +991,11 @@ func _setup_gameplay_run() -> void:
 	ctx.rng.seed = SEED
 	ctx.flow = flow
 	ctx.profile = profile_obj
-	flow.ctx = ctx
+	if staged:
+		flow.ctx = ctx
+	else:
+		sitting_save_guard()
+		flow.setup_title(ctx)
 	opening = _take_script(OPENING_PATH).new()
 	add_child(opening)
 	opening.setup(self)
@@ -939,10 +1018,25 @@ func _setup_gameplay_run() -> void:
 	progress = _take_script(PROGRESS_PATH).new()
 	progress.name = "Progress"
 	add_child(progress)
-	progress.set_story_chapter_hook(func(trigger_id: String, profile): return pilot_story.call("chapters_matching_trigger", trigger_id, profile, codex))
+	progress.set_story_chapter_hook(func(trigger_id: String, profile: Variant) -> Variant:
+		return pilot_story.call("chapters_matching_trigger", trigger_id, profile, codex))
 	ctx.progress = progress
-	events.run_started.connect(func(_class_id: String): open_board_items())
-	_boot("bg_run")
+	events.run_started.connect(func(_class_id: String) -> void: open_board_items())
+	_boot("bg_run" if staged else "modules")
+
+
+func _wire_world_scenery_signals() -> void:
+	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
+	ctx.events.world_entered.connect(_ensure_world_scenery)
+	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
+	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
+
+
+func _wire_world_look_and_fx() -> void:
+	_take_script(WORLD_LOOK_PATH).call("hook", ctx)
+	_take_script(WORLD_FX_PATH).call("hook", ctx)
+	ctx.events.run_started.connect(_ensure_bake_warm.unbind(1))
+	ctx.events.world_entered.connect(_ensure_bake_warm.unbind(1))
 
 
 func _setup_gameplay_world() -> void:
@@ -957,16 +1051,10 @@ func _setup_gameplay_world() -> void:
 	_ensure_world_scenery(initial_world)
 	world.lead_stood.connect(_on_lead_stood)
 	_prepare_waiting_park()
-	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
-	ctx.events.world_entered.connect(_ensure_world_scenery)
-	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
-	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
+	_wire_world_scenery_signals()
 	if spread:
 		await get_tree().process_frame
-	_take_script(WORLD_LOOK_PATH).call("hook", ctx)
-	_take_script(WORLD_FX_PATH).call("hook", ctx)
-	ctx.events.run_started.connect(_ensure_bake_warm.unbind(1))
-	ctx.events.world_entered.connect(_ensure_bake_warm.unbind(1))
+	_wire_world_look_and_fx()
 	_boot("bg_world")
 
 
@@ -1001,23 +1089,46 @@ func _on_lead_stood(stage: int) -> void:
 
 func _setup_gameplay_combat() -> void:
 	combat = _module(_take_script(COMBAT_PATH))
-	_boot("bg_combat")
+	_boot("bg_combat" if _booted_in_steps else "combat")
 
 
-func _setup_gameplay_build() -> void:
+func _setup_gameplay_build(staged: bool) -> void:
 	build = _module(_take_script(BUILD_PATH))
-	if not test_mode and not AppShell.headless():
+	flow.piece_in_reach = build.racks.in_reach
+	combat.stall_near = build.racks.open_near
+	if staged and not test_mode and not AppShell.headless():
 		_ensure_bake_warm()
 		if world.park_stands(flow.waiting_stage()):
 			_on_lead_stood(flow.waiting_stage())
 	events.run_started.connect(_apply_player_run_options)
-	events.stage_entered.connect(func(_stage: int, _retry: bool): sync_wave3_hooks())
+	events.stage_entered.connect(func(_stage: int, _retry: bool) -> void: sync_wave3_hooks())
 	if test_mode:
 		_ensure_boss()
 	else:
 		_declare_boss_codex()
-		events.stage_entered.connect(func(_stage: int, _retry: bool): _ensure_boss())
-	_boot("bg_build")
+		events.stage_entered.connect(func(_stage: int, _retry: bool) -> void: _ensure_boss())
+	_boot("bg_build" if staged else "build_boss")
+
+
+func _wire_presentation_post(staged: bool) -> void:
+	if presentation != null and presentation.juice != null:
+		presentation.juice.localized_stop_sink = localized_hit_stop
+	if staged:
+		if screens != null:
+			screens.on_title_stage_ready()
+		if _quality_level_pending:
+			set_quality(_quality_level_cached)
+	else:
+		_boot("presentation")
+		apply_saved_display()
+	assert(ctx.terrain != null, "world.setup(ctx) must set ctx.terrain")
+	assert(ctx.spawner != null, "combat.setup(ctx) must set ctx.spawner")
+	player.struck.connect(func(enemy: Node3D, kind: String, force: float) -> void: ctx.spawner.strike(enemy, kind, force))
+	player.crush_check = func(enemy: Node3D, kind: String, force: float) -> bool:
+		if ctx.spawner == null or not ctx.spawner.has_method("would_crush"):
+			flow.warn_once("would_crush", "game: spawner has no would_crush(); crush pass-through is off")
+			return false
+		return ctx.spawner.would_crush(enemy, kind, force)
 
 
 func _setup_gameplay_presentation() -> void:
@@ -1030,32 +1141,25 @@ func _setup_gameplay_presentation() -> void:
 	add_child(module)
 	await module.setup(ctx, not test_mode and not AppShell.headless())
 	presentation = module
-	if presentation != null and presentation.juice != null:
-		presentation.juice.localized_stop_sink = localized_hit_stop
-	if screens != null:
-		screens.on_title_stage_ready()
-	if _quality_level_pending:
-		set_quality(_quality_level_cached)
-	assert(ctx.terrain != null, "world.setup(ctx) must set ctx.terrain")
-	assert(ctx.spawner != null, "combat.setup(ctx) must set ctx.spawner")
-	player.struck.connect(func(enemy: Node3D, kind: String, force: float): ctx.spawner.strike(enemy, kind, force))
-	player.crush_check = func(enemy: Node3D, kind: String, force: float) -> bool:
-		if ctx.spawner == null or not ctx.spawner.has_method("would_crush"):
-			flow.warn_once("would_crush", "game: spawner has no would_crush(); crush pass-through is off")
-			return false
-		return ctx.spawner.would_crush(enemy, kind, force)
+	_wire_presentation_post(true)
 	_boot("bg_presentation")
 
 
-func _setup_gameplay_controls() -> void:
+func _setup_gameplay_controls(staged: bool) -> void:
 	flow.bind_gameplay(ctx, beacon)
 	hud = _take_script(HUD_PATH).new()
 	hud.name = "Hud"
 	add_child(hud)
-	hud.setup(self, screens.ui_profile)
 	if screens != null:
+		hud.setup(self, screens.ui_profile)
 		screens.bind_hud()
 		screens.bind_run_moments()
+	else:
+		hud.setup(self)
+		screens = Screens.new()
+		screens.name = "Screens"
+		add_child(screens)
+		screens.setup(self)
 	_listen_for_tunes()
 	radio_deck = _take_script(RADIO_DECK_PATH).new()
 	radio_deck.name = "RadioDeck"
@@ -1063,7 +1167,7 @@ func _setup_gameplay_controls() -> void:
 	radio_deck.setup(self)
 	launch_take = _take_script(LAUNCH_TAKE_PATH).new()
 	add_child(launch_take)
-	if not test_mode and not AppShell.headless():
+	if staged and not test_mode and not AppShell.headless():
 		launch_take.prepare_swipe()
 		launch_take.first_start = _first_start
 	launch_take.finished.connect(_on_take_finished)
@@ -1087,10 +1191,10 @@ func _setup_gameplay_controls() -> void:
 	if test_mode:
 		run_menu_modules()
 	else:
-		events.flow_changed.connect(func(state: String):
+		events.flow_changed.connect(func(state: String) -> void:
 			if state != "title":
 				run_menu_modules())
-		events.run_started.connect(func(_class_id: String): run_menu_modules())
+		events.run_started.connect(func(_class_id: String) -> void: run_menu_modules())
 	if not test_mode:
 		keyboard = _take_script(INTENT_PATH).get("Keyboard").new()
 		keyboard.tuning = tuning
@@ -1102,12 +1206,24 @@ func _setup_gameplay_controls() -> void:
 		camera.snap(ctx.terrain.entry_heading(1))
 		ctx.terrain.stage_built.connect(_park_on_title_ground)
 	_attach_experimental()
-	_boot("bg_controls")
+	_boot("bg_controls" if staged else "ui")
+
+
+func _attach_dev_tools(run_self_play: bool) -> void:
+	if test_mode:
+		return
+	if run_self_play and _launch_flag("--self-play"):
+		_start_self_play()
+	if _launch_flag(SITTING_NOTES_FLAG):
+		var sitting_notes: Node = load(SITTING_NOTES_PATH).new()
+		sitting_notes.game = self
+		add_child(sitting_notes)
+	if dev:
+		load("res://src/dev/dev_console.gd").hook(self)
 
 
 func _finish_gameplay_ready() -> void:
-	_gameplay_ready = true
-	_gameplay_setup_step = -1
+	_boot_phase = _BootGameplayReady.new()
 	set_reduced_motion(_reduced_motion_cached)
 	set_reduce_flashes(FlashGuard.on, FlashGuard.soft)
 	_boot("gameplay_ready")
@@ -1121,26 +1237,19 @@ func _finish_gameplay_ready() -> void:
 			_restore_title()
 	if screens != null:
 		screens.sync_play_waiting(false, 1.0)
-	if _launch_flag("--self-play") and not test_mode and not _launch_flag("--live-early-play"):
-		_start_self_play()
-	if _launch_flag(SITTING_NOTES_FLAG) and not test_mode:
-		var sitting_notes: Node = load(SITTING_NOTES_PATH).new()
-		sitting_notes.game = self
-		add_child(sitting_notes)
-	if dev and not test_mode:
-		load("res://src/dev/dev_console.gd").hook(self)
+	_attach_dev_tools(not _launch_flag("--live-early-play"))
 	if not yard_row().is_empty():
 		load(YARD_PATH).hook(self, yard_row(), int(AppShell.flag_value("--yard-seed=", "1", true)))
 		return
-	if _pending_pilot >= 0:
-		var index := _pending_pilot
-		_pending_pilot = -1
+	var queued := _pending
+	_pending = _PendingNone.new()
+	if queued is _PendingPilot:
 		if flow.state_name() == "class_select":
-			pick_pilot(index)
-	elif not _pending_play_action.is_empty():
-		var action := _pending_play_action
-		_pending_play_action = ""
-		_run_play_action(action)
+			pick_pilot((queued as _PendingPilot).index)
+	elif queued is _PendingPlay:
+		_run_play_action((queued as _PendingPlay).action)
+	elif queued is _PendingCamp:
+		_pending = queued
 
 
 func _restore_title() -> void:
@@ -1169,236 +1278,48 @@ func _prepare_chase_view() -> void:
 
 
 func _prepare_run() -> void:
-	_boot("ready")
-	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	if not test_mode:
-		AppShell.apply()
-	_read_dev_flags()
-	# Replays need the tick clock before the title park chooses how to build.
-	if dev and _launch_flag("--dev-replay"):
-		SimClock.ticks = true
-	ground_behind_menu = ground_behind_menu or not test_mode
-	_register_actions()
-	events = GameEvents.new()
-	events.name = "GameEvents"
-	add_child(events)
-	events.flow_changed.connect(func(state: String):
-		if state == "summary":
-			arm_summary_latch()
-		elif state == "dead":
-			_dead_c_latched = Input.is_physical_key_pressed(KEY_C)
-		else:
-			_dead_c_latched = false)
-	run = (load(RUN_STATE_PATH) as Script).new(events, _session_seed)
-	run.bot_driven = bot_driven
-	tuning = Tuning.new()
-	tuning.apply_cmdline("launch")
-
-	player = (load(PLAYER_BALL_PATH) as Script).new()
-	player.name = "Player"
-	add_child(player)
-	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
-	player.look_for_aim = _look_for_aim
-	# A ball put somewhere else starts with the view's own keys.
-	player.body().teleporting.connect(_held_frame.clear)
-	player.shockwave.connect(_on_shockwave)
-
-	camera = (load(CHASE_CAMERA_PATH) as Script).new()
-	camera.name = "ChaseCamera"
-	add_child(camera)
-	camera.setup(player, tuning)
-
-	beacon = (load(BEACON_PATH) as Script).new()
-	beacon.name = "Beacon"
-	add_child(beacon)
-	beacon.setup()
-
-	ctx = (load(CONTEXT_PATH) as Script).new(hit_stop)
-	ctx.dev = dev
-	ctx.on_beat = not test_mode or music_leads
-	ctx.stages = _chosen_table()
-	ctx.events = events
-	ctx.run = run
-	ctx.tuning = tuning
-	ctx.player = player
-	ctx.camera = camera
-	ctx.root = self
-	ctx.rng.seed = SEED
-	flow = Flow.new()
-	flow.name = "Flow"
-	add_child(flow)
-	flow.boss_row_override[Worlds.HELD_ROWS[0].id] = Worlds.HELD_BOSSES.great.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
-	ctx.flow = flow
-	opening = (load(OPENING_PATH) as Script).new()
-	add_child(opening)
-	opening.setup(self)
-	choose_save_folder()
-	if launches_fullscreen(settings_store(true).fullscreen(), Array(AppShell.cli_args())):
-		set_fullscreen(true)
-	apply_saved_bindings()
-	camera.apply_look_settings(settings_store())
-	var pilot_story := load(PILOT_STORY_PATH) as Script
-	codex = (load(CODEX_PATH) as Script).new()
-	add_child(codex)
-	codex.setup(events, run, flow, storage_dir)
-	codex.declare_story_entries(pilot_story.call("codex_declarations"))
-	codex.set_story_hooks(pilot_story.get("entry_visible"), pilot_story.get("synthesis_margin"))
-	ctx.codex = codex
-	run_log = (load(RUN_LOG_PATH) as Script).new()
-	add_child(run_log)
-	run_log.setup(events, run, player, codex, storage_dir)
-	ctx.run_log = run_log
-	_start_hit_log()
-	_start_run_telemetry()
-	run_moments = (load(RUN_MOMENTS_PATH) as Script).new()
-	add_child(run_moments)
-	run_moments.setup(events, run, player, flow, ctx.stages, storage_dir)
-	ctx.profile = Profile.new(storage_dir.path_join("profile.json"))
-	if not ctx.profile.load_profile():
-		push_warning("profile: %s" % ctx.profile.last_error)
-	sitting_save_guard()
-	progress = (load(PROGRESS_PATH) as Script).new()
-	progress.name = "Progress"
-	add_child(progress)
-	progress.set_story_chapter_hook(func(trigger_id: String, profile): return pilot_story.call("chapters_matching_trigger", trigger_id, profile, codex))
-	ctx.progress = progress
-	events.run_started.connect(func(_class_id: String): open_board_items())
-
-	_boot("modules")
+	_prepare_core_shell()
+	_setup_gameplay_run(false)
 
 
 func _prepare_world() -> void:
-	world = _module(load(WORLD_PATH) as Script)
+	world = _module(_take_script(WORLD_PATH))
 	_boot("world")
-
 	var start_worlds: Array = ctx.stages.worlds()
 	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
 	_ensure_world_scenery(initial_world)
-	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
-	ctx.events.world_entered.connect(_ensure_world_scenery)
-	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
-	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
-	(load(WORLD_LOOK_PATH) as Script).call("hook", ctx)
-	(load(WORLD_FX_PATH) as Script).call("hook", ctx)
-	ctx.events.run_started.connect(_ensure_bake_warm.unbind(1))
-	ctx.events.world_entered.connect(_ensure_bake_warm.unbind(1))
+	_wire_world_scenery_signals()
+	_wire_world_look_and_fx()
 	_boot("world_hooks")
-	combat = _module(load(COMBAT_PATH) as Script)
-	_boot("combat")
+	_setup_gameplay_combat()
 
 
 func _prepare_combat() -> void:
-	build = _module(load(BUILD_PATH) as Script)
-	events.run_started.connect(_apply_player_run_options)
-	events.stage_entered.connect(func(_stage: int, _retry: bool): sync_wave3_hooks())
-	if test_mode:
-		_ensure_boss()
-	else:
-		_declare_boss_codex()
-		events.stage_entered.connect(func(_stage: int, _retry: bool): _ensure_boss())
-	_boot("build_boss")
+	_setup_gameplay_build(false)
 
 
 func _prepare_presentation() -> void:
-	ctx.screen_busy = (load(SCREEN_BUSY_PATH) as Script).new()
+	ctx.screen_busy = _take_script(SCREEN_BUSY_PATH).new()
 	add_child(ctx.screen_busy)
 	ctx.screen_busy.setup(ctx)
-	presentation = _module(load(PRESENTATION_PATH) as Script)
-	if presentation != null and presentation.juice != null:
-		presentation.juice.localized_stop_sink = localized_hit_stop
-	_boot("presentation")
-	apply_saved_display()
-	assert(ctx.terrain != null, "world.setup(ctx) must set ctx.terrain")
-	assert(ctx.spawner != null, "combat.setup(ctx) must set ctx.spawner")
-	player.struck.connect(func(enemy: Node3D, kind: String, force: float): ctx.spawner.strike(enemy, kind, force))
-	player.crush_check = func(enemy: Node3D, kind: String, force: float) -> bool:
-		if ctx.spawner == null or not ctx.spawner.has_method("would_crush"):
-			flow.warn_once("would_crush", "game: spawner has no would_crush(); crush pass-through is off")
-			return false
-		return ctx.spawner.would_crush(enemy, kind, force)
-
-	flow.setup(ctx, beacon)
-	flow.piece_in_reach = build.racks.in_reach
-	combat.stall_near = build.racks.open_near
-	if not test_mode or run_store_path != "":
-		flow.store = RunStore.new(run_store_path if run_store_path != "" else storage_dir.path_join("run.json"))
-	events.flow_changed.connect(_on_flow_changed)
-
+	presentation = _module(_take_script(PRESENTATION_PATH))
+	_wire_presentation_post(false)
 	_boot("flow")
 
 
 func _prepare_controls() -> void:
-	hud = (load(HUD_PATH) as Script).new()
-	hud.name = "Hud"
-	add_child(hud)
-	hud.setup(self)
-	screens = Screens.new()
-	screens.name = "Screens"
-	add_child(screens)
-	screens.setup(self)
-	_listen_for_tunes()
-	radio_deck = (load(RADIO_DECK_PATH) as Script).new()
-	radio_deck.name = "RadioDeck"
-	add_child(radio_deck)
-	radio_deck.setup(self)
-	launch_take = (load(LAUNCH_TAKE_PATH) as Script).new()
-	add_child(launch_take)
-	launch_take.finished.connect(_on_take_finished)
-	launch_take.settling_changed.connect(_on_settling_changed)
-	launch_take.driver_busy = _driver_busy
-	_add_next_morning(load(NEXT_MORNING_PATH))
-	notes = (load(FIELD_NOTES_PATH) as Script).new()
-	notes.name = "FieldNotes"
-	add_child(notes)
-	notes.setup(self)
-	panel = (load(TUNING_PANEL_PATH) as Script).new()
-	panel.name = "TuningPanel"
-	add_child(panel)
-	panel.setup(tuning)
-	var drawer: CanvasLayer = load(PANEL_DRAWER_PATH).new()
-	add_child(drawer)
-	drawer.setup(self, panel)
-	var auto_pause: Node = load(AUTO_PAUSE_PATH).new()
-	add_child(auto_pause)
-	auto_pause.setup(self)
-	if test_mode:
-		run_menu_modules()
-	else:
-		events.flow_changed.connect(func(state: String):
-			if state != "title":
-				run_menu_modules())
-		events.run_started.connect(func(_class_id: String): run_menu_modules())
-
-	if not test_mode:
-		keyboard = (load(INTENT_PATH) as Script).get("Keyboard").new()
-		keyboard.tuning = tuning
-		keyboard.enabled = false
-		player.source = keyboard
-	if ctx.terrain.is_ready(1):
-		_park_on_title_ground(1)
-	else:
-		camera.snap(ctx.terrain.entry_heading(1))
-		ctx.terrain.stage_built.connect(_park_on_title_ground)
-	_boot("ui")
+	_setup_gameplay_controls(false)
 
 
 func _prepare_title() -> void:
-	_attach_experimental()
 	flow.show_title()
 	_boot("title")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
 		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BAKE_WARM_PATH, BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
-	if _launch_flag("--self-play") and not test_mode:
-		_start_self_play()
-	if _launch_flag(SITTING_NOTES_FLAG) and not test_mode:
-		var sitting_notes: Node = load(SITTING_NOTES_PATH).new()
-		sitting_notes.game = self
-		add_child(sitting_notes)
+	_attach_dev_tools(true)
 	if not AppShell.flag_values(FRAME_LOG_FLAG, true).is_empty() and not test_mode:
 		add_child(load(FRAME_LOG_PATH).new())
-	if dev and not test_mode:
-		load("res://src/dev/dev_console.gd").hook(self)
 	if _launch_flag("--boot-profile"):
 		_profile_first_frames()
 
@@ -1412,7 +1333,7 @@ func _profile_first_frames() -> void:
 	var last := Time.get_ticks_usec()
 	var compiled := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
 	_arrivals.watch(get_tree())
-	while not _gameplay_ready and is_inside_tree():
+	while not gameplay_ready() and is_inside_tree():
 		await RenderingServer.frame_pre_draw
 		var start := Time.get_ticks_usec()
 		await RenderingServer.frame_post_draw
@@ -1525,7 +1446,8 @@ func workshop() -> Node:
 
 
 func _step_menu_modules_later() -> void:
-	if not _gameplay_ready and _gameplay_bg_done < _gameplay_bg_total:
+	var ready := gameplay_ready()
+	if not ready and _gameplay_bg_done < _gameplay_bg_total:
 		return
 	if not _bg_inflight.is_empty():
 		match BackgroundLoads.status(_bg_inflight):
@@ -1548,9 +1470,9 @@ func _step_menu_modules_later() -> void:
 			BackgroundLoads.request(next_path)
 			_bg_inflight = next_path
 			break
-	if _gameplay_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() in ["title", "class_select"] and camp_hub != null and _bg_inflight.is_empty():
+	if ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() in ["title", "class_select"] and camp_hub != null and _bg_inflight.is_empty():
 		camp_hub.build_a_little()
-	if not _gameplay_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
+	if not ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:
 		return
@@ -2066,14 +1988,14 @@ func _exit_tree() -> void:
 
 
 func _listen_for_progress() -> void:
-	if _progress_ready or not _gameplay_ready:
+	if _progress_ready or not gameplay_ready():
 		return
 	_progress_ready = true
 	progress.setup(events, run, ctx.profile, Callable(), codex)
 
 
 func _physics_process(delta: float) -> void:
-	if not _gameplay_ready:
+	if not gameplay_ready():
 		return
 	_listen_for_progress()
 	if _stop_ticks_left > 0:
@@ -2118,20 +2040,21 @@ func _process(delta: float) -> void:
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	_step_gameplay_bg_load()
-	if not _gameplay_ready:
+	var ready := gameplay_ready()
+	if not ready:
 		_step_roster()
 	if _menu_music != null:
 		_step_menu_music(delta)
-	if _camp_wanted:
+	if _pending is _PendingCamp:
 		_step_camp()
-	if _gameplay_ready and _pending_pilot >= 0:
+	if ready and _pending is _PendingPilot:
 		_step_morning()
-	if _gameplay_ready:
+	if ready:
 		_look_for_aim()
 	if test_mode:
 		return
 	_step_menu_modules_later()
-	if not _gameplay_ready:
+	if not ready:
 		return
 	step_stick_look(delta)
 
@@ -2397,10 +2320,10 @@ func _on_flow_changed(_state: String) -> void:
 	if _state == "title":
 		_park_share = 0.0
 	_prepare_waiting_park()
-	if _state == "title" and _gameplay_ready and presentation != null and presentation.title_stage == null:
+	if _state == "title" and gameplay_ready() and presentation != null and presentation.title_stage == null:
 		_restore_title()
-	if _state != "class_select":
-		_pending_pilot = -1
+	if _state != "class_select" and _pending is _PendingPilot:
+		_pending = _PendingNone.new()
 	var playing: bool = flow.hands_on()
 	_hands_on = playing
 	if keyboard != null:
@@ -2451,19 +2374,18 @@ func stamp_launch_take(part_id: String) -> void:
 
 
 func pick_pilot(index: int) -> void:
-	if not _gameplay_ready:
-		if _pending_pilot < 0 and flow.state_name() == "class_select":
-			_pending_pilot = index
+	if not gameplay_ready():
+		if not (_pending is _PendingPilot) and flow.state_name() == "class_select":
+			_pending = _PendingPilot.new(index)
 			screens.wait_for_park(index)
 			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
-	if launch_take.busy() or _pending_pilot >= 0 or morning_playing():
+	if launch_take.busy() or _pending is _PendingPilot or morning_playing():
 		return
 	if launch_take.force_live or not _take_live():
 		_take_off(index)
 		return
-	_pending_pilot = index
-	_pending_since_ms = Time.get_ticks_msec()
+	_pending = _PendingPilot.new(index, Time.get_ticks_msec())
 	_step_morning()
 
 
@@ -2478,8 +2400,11 @@ func _step_morning() -> void:
 	const PATIENCE_MS := 6000
 	# On a computer's first start the shaders compile during this wait, and nobody sees this scene a first time again.
 	const FIRST_PATIENCE_MS := 12000
-	var index := _pending_pilot
-	var late := Time.get_ticks_msec() - _pending_since_ms > (FIRST_PATIENCE_MS if first_draws != null else PATIENCE_MS)
+	var pilot := _pending as _PendingPilot
+	if pilot == null:
+		return
+	var index := pilot.index
+	var late := Time.get_ticks_msec() - pilot.since_ms > (FIRST_PATIENCE_MS if first_draws != null else PATIENCE_MS)
 	var up := false
 	if _menu_step < MENU_STEPS:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
@@ -2493,7 +2418,7 @@ func _step_morning() -> void:
 		screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0, CAMP_WAIT)
 		return
-	_pending_pilot = -1
+	_pending = _PendingNone.new()
 	screens.sync_play_waiting(false, 1.0)
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], _take_off.bind(index)):
 		_take_off(index)
@@ -3006,27 +2931,6 @@ func set_quality(level: int) -> void:
 static func set_motion_statics(on: bool) -> void:
 	UiTokens.reduced_motion = on
 	MotionPrefs.reduced_motion = on
-	if ResourceLoader.has_cached(ABILITY_BAR_PATH):
-		var AbilityBar: Variant = load(ABILITY_BAR_PATH)
-		AbilityBar.reduced_motion = on
-	if ResourceLoader.has_cached(AIM_RETICLE_PATH):
-		var AimReticle: Variant = load(AIM_RETICLE_PATH)
-		AimReticle.reduced_motion = on
-	if ResourceLoader.has_cached(REWARD_VIEW_PATH):
-		var RewardView: Variant = load(REWARD_VIEW_PATH)
-		RewardView.reduced_motion = on
-	if ResourceLoader.has_cached(MOSS_BUBBLE_PATH):
-		var MossBubble: Variant = load(MOSS_BUBBLE_PATH)
-		MossBubble.reduced_motion = on
-	if ResourceLoader.has_cached(CLASS_CARD_PATH):
-		var ClassCard: Variant = load(CLASS_CARD_PATH)
-		ClassCard.reduced_motion = on
-	if ResourceLoader.has_cached(PILOT_ANTICS_PATH):
-		var PilotAntics: Variant = load(PILOT_ANTICS_PATH)
-		PilotAntics.reduced_motion = on
-	if ResourceLoader.has_cached(CLASS_PREVIEW_PATH):
-		var ClassPreview: Variant = load(CLASS_PREVIEW_PATH)
-		ClassPreview.reduced_motion = on
 	for spec in MOTION_STATIC_SPECS:
 		var path := String(spec[0])
 		if not ResourceLoader.has_cached(path):
@@ -3299,7 +3203,7 @@ func _dev_key(key: int) -> bool:
 			toggle_interpolation()
 			return true
 		KEY_F4:
-			if not _gameplay_ready:
+			if not gameplay_ready():
 				return true
 			var saved := dump_tuning()
 			hud.toast("tuning saved: %s" % saved if saved != "" else "tuning dump failed (see console)")
@@ -3363,7 +3267,7 @@ func screen_key(key: int) -> bool:
 				screens.toggle_settings()
 				return true
 			if key == KEY_K:
-				if _gameplay_ready:
+				if gameplay_ready():
 					screens.toggle_camp()
 				else:
 					request_play("camp")
