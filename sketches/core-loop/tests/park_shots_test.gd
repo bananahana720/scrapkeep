@@ -257,7 +257,6 @@ func _in_park() -> void:
 	g.free()
 
 
-# A geyser that is a shot throws the ball for seconds. The chain still has its time when the ball comes down.
 # The whole way: the ball has a live machine, the player looks at a shot and presses, and what flies through makes it.
 # Until then the ball is far too slow to make one itself.
 func _throws_a_live_one(table: ParkTable) -> void:
@@ -286,6 +285,7 @@ func _throws_a_live_one(table: ParkTable) -> void:
 		machine.queue_free()
 
 
+# A geyser that is a shot throws the ball for seconds. The chain still has its time when the ball comes down.
 func _thrower(table: ParkTable) -> void:
 	var geyser: ParkTable.Shot = table.shots().filter(func(s: ParkTable.Shot) -> bool: return s.id == "haul_geyser")[0]
 	# A park that has just been entered charges its geysers first.
