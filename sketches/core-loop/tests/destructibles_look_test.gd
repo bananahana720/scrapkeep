@@ -532,19 +532,24 @@ func _quickest_mean_ms(count: int, from_start: Callable, tick: Callable) -> floa
 func _tick_cost() -> void:
 	# Twenty intact pieces on the Mac Studio, a ball weaving through them at a speed under every bar, so
 	# each tick scans and the cue-bump path runs: the worst a tick costs with nothing breaking.
-	var mod := _make(_rows(20, func(i: int) -> int: return (i % 4) + 2))
 	var x := [-6.0]
+	var field := [_make(_rows(20, func(i: int) -> int: return (i % 4) + 2))]
 	var ball_tick := func(i: int) -> void:
 		x[0] += 6.0 * DT
-		mod.on_ball(Vector3(x[0], 1.0, 3.0 + sin(float(i) * 0.1) * 2.0), Vector3(6.0, 0.0, 0.0), 1, DT)
+		field[0].on_ball(Vector3(x[0], 1.0, 3.0 + sin(float(i) * 0.1) * 2.0), Vector3(6.0, 0.0, 0.0), 1, DT)
+	# Each round has a field of its own, so what a field does only now and then falls on the same tick every time.
+	var from_start := func() -> void:
+		field[0].free()
+		field[0] = _make(_rows(20, func(i: int) -> int: return (i % 4) + 2))
+		x[0] = -6.0
 	var warm := _mean_ms(30, ball_tick)
-	var mean := _quickest_mean_ms(200, func() -> void: x[0] = -6.0, ball_tick)
+	var mean := _quickest_mean_ms(200, from_start, ball_tick)
 	print("F: fixture tick, 20 intact pieces, 200 ticks: mean %.4f ms (warm-up %.4f ms), cap %.1f ms" % [mean, warm, TICK_CAP_MS])
 	t.check("F: the fixture tick over 20 intact pieces costs at most %.1f ms (%.4f ms)" % [TICK_CAP_MS, mean], mean <= TICK_CAP_MS, "%.4f ms" % mean)
-	t.eq("F: nothing broke on the under-tier tick run", mod.intact_count(), 20)
+	t.eq("F: nothing broke on the under-tier tick run", field[0].intact_count(), 20)
 	var slow := _quickest_mean_ms(20, func() -> void: pass, func(_i: int) -> void: OS.delay_usec(700))
 	t.check("F control: a 0.7 ms tick fails the cap", slow > TICK_CAP_MS, "%.3f ms" % slow)
-	mod.queue_free()
+	field[0].queue_free()
 
 
 func _frame_ok(ms: float) -> bool:
