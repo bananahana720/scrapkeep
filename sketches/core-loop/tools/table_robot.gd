@@ -11,6 +11,9 @@ extends SceneTree
 # Without a start it begins on the road from the park's way in, START_M before the nearest shot. The first park keeps the place its earlier runs had.
 # Start: godot --headless --fixed-fps 60 --script res://tools/table_robot.gd -- --table=park, with a save folder of its own.
 # Its hull is filled up in every tick, so that all plans run as long; `hurt` is what the hits would have cost.
+# HULL=1 leaves the hull as the hits make it: the game ends with it, and what the pot then holds is gone.
+# SLIP=<share>: so often it takes a wrong line past a mouth (SLIP_DEG), as a good player does now and then.
+# JUDGE=<worth>: it also banks a pot of so much while a big machine (BIG_ONES) is within THREAT_M.
 
 const BotDriver := preload("res://tools/bot_driver.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
@@ -25,6 +28,9 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 
 const RUN_UP_M := 24.0
+const SLIP_DEG := 22.0
+const THREAT_M := 45.0
+const BIG_ONES: Array[String] = ["rogue_crane", "rogue_skip", "rogue_tender", "ballast_heavy", "miniboss"]
 const START_M := 130.0
 const START_WIDE_M := 12.0
 const STARTS := {1: Vector2(0.0, 262.0)}
@@ -113,6 +119,7 @@ var at_stake: Array[float] = []
 var tops: Array[float] = []
 var top := 0.0
 var bankable_s := 0.0
+var least_hull := 1.0
 # Machines beaten at each number of steps, from none to MOST, and the seconds from one shot to the next.
 var beaten_at: Array[int] = [0, 0, 0, 0, 0, 0]
 var steps_was := 0
@@ -416,7 +423,17 @@ func _note_prize() -> void:
 
 
 func _banks() -> bool:
-	return not _fetches() and least_bank > 0.0 and table.rules.pot >= least_bank
+	if _fetches():
+		return false
+	var judge := float(setting("JUDGE", "0"))
+	if judge > 0.0 and table.rules.pot >= judge and table.rules.full_enough() and _threatened():
+		return true
+	return least_bank > 0.0 and table.rules.pot >= least_bank
+
+
+func _threatened() -> bool:
+	return get_nodes_in_group("enemy").any(func(foe: Node3D) -> bool:
+		return foe.get(&"kind") in BIG_ONES and foe.global_position.distance_to(ball.ball_position()) < THREAT_M)
 
 
 func _pick(here: Vector3) -> void:
@@ -437,7 +454,8 @@ func _pick(here: Vector3) -> void:
 			target = shot
 			stand = found[1]
 	aims_to_close = target.id if target != null and table.rules.decides(target.id) else ""
-	error = deg_to_rad(float(setting("ERR", "0"))) * (1.0 if rng.randf() < 0.5 else -1.0)
+	var slips := rng.randf() < float(setting("SLIP", "0"))
+	error = deg_to_rad(SLIP_DEG if slips else float(setting("ERR", "0"))) * (1.0 if rng.randf() < 0.5 else -1.0)
 
 
 func _give_up(why: String) -> void:
@@ -484,7 +502,9 @@ func _physics_process(delta: float) -> bool:
 		top = 0.0
 	top = maxf(top, pot_was)
 	ctx.calm = plan == "empty"
-	ctx.run.hp = ctx.run.max_hp
+	if setting("HULL", "") == "":
+		ctx.run.hp = ctx.run.max_hp
+	least_hull = minf(least_hull, ctx.run.hp / ctx.run.max_hp)
 	var here := ball.ball_position()
 	var v := ball.planar_velocity()
 	rolled_m += v.length() * delta
@@ -638,4 +658,5 @@ func _report() -> void:
 		plan, setting("ERR", "0"), rng.seed, clock, rolled_m / clock, first_try.values().count(true), table.shots().size(), shots, chains, long, phases, misses, in_trough_s])
 	var world: Node = g.world
 	print("ROBOT dice %s, beaten %d, left %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen, blows %d, %d in a chain with this in the pot: %s, pieces fetched after %s" % [world.get(&"_stage_seed"), beaten, foes_left, worth, paid, table.rules.pot, threw, hurt, pieces, chosen, blows, blows_in_chain, at_stake, fetched])
+	print("ROBOT hull %s after %.0f s, at its least %.2f of %.0f" % ["gone" if ctx.run.hp <= 0.0 else "left", clock, least_hull, ctx.run.max_hp])
 	print("ROBOT pots at their most %s, still %.1f, bankable for %.0f s, beaten at each number of steps %s, shots and the seconds before each %s, hurt by %s" % [tops, top, bankable_s, beaten_at, gaps, hurt_by])
