@@ -510,7 +510,7 @@ func _drop_held_bass() -> void:
 		return
 	for v: Voice in _held:
 		if v.stem == "bass":
-			_ramp_to(v, 0.0, maxi(_held_beat / 2, STOP_RAMP))
+			_ramp_to(v, 0.0, maxi(roundi(_held_beat * 0.5), STOP_RAMP))
 
 
 func start_menu(at: int, won := true) -> void:

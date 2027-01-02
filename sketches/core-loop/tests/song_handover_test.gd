@@ -23,12 +23,13 @@ const JOINS := [["roam-spillway", "anthem-gate-crane"], ["anthem-gate-crane", "r
 	["anthem-brindle", "anthem-brindle-heavy"], ["roam-spillway", "roam-dig"]]
 
 var t := T.new("song_handover_test")
+var _ok := false
 
 
 func _initialize() -> void:
-	AceStub.install()
-	for hz in [60, 90, 120]:
-		for join in JOINS:
+	var _root := AceStub.install()
+	for hz: int in [60, 90, 120]:
+		for join: Array in JOINS:
 			_hands_over(hz, join[0], join[1])
 		_to_the_last_note(hz)
 		_two_in_a_row(hz)
@@ -46,16 +47,16 @@ func _hands_over(hz: int, from: String, to: String) -> void:
 	seq.start_level(seq.clock + AHEAD)
 	var lands := int(seq.pending.get("begin", -1))
 	_play(seq, hz, lands - seq._held_beat - seq.clock)
-	t.check("%s: the old bass plays until the last beat" % label, bass_before > QUIET and is_equal_approx(_gain(held, "bass"), bass_before),
+	_ok = t.check("%s: the old bass plays until the last beat" % label, bass_before > QUIET and is_equal_approx(_gain(held, "bass"), bass_before),
 		"%.3f, was %.3f" % [_gain(held, "bass"), bass_before])
 	_play(seq, hz, lands - seq.clock)
-	t.check("%s: the old bass is gone as the new song lands" % label, _gain(held, "bass") <= QUIET, "%.3f left" % _gain(held, "bass"))
-	t.check("%s: the old drums play up to there" % label, _gain(held, "drums") > QUIET)
+	_ok = t.check("%s: the old bass is gone as the new song lands" % label, _gain(held, "bass") <= QUIET, "%.3f left" % _gain(held, "bass"))
+	_ok = t.check("%s: the old drums play up to there" % label, _gain(held, "drums") > QUIET)
 	_play(seq, hz, int(Ace.RATE * 0.02))
-	t.check("%s: the old drums stop as it lands" % label, _gain(held, "drums") <= QUIET, "%.3f left" % _gain(held, "drums"))
-	t.check("%s: the old tune rings on over the join" % label, _gain(held, "other") > QUIET and not seq.voices.is_empty())
+	_ok = t.check("%s: the old drums stop as it lands" % label, _gain(held, "drums") <= QUIET, "%.3f left" % _gain(held, "drums"))
+	_ok = t.check("%s: the old tune rings on over the join" % label, _gain(held, "other") > QUIET and not seq.voices.is_empty())
 	_play(seq, hz, RING)
-	t.check("%s: then only the new song plays" % label, held.all(func(v): return v.gain <= 0.0) and not seq.voices.is_empty())
+	_ok = t.check("%s: then only the new song plays" % label, held.all(func(v: Ace.Voice) -> bool: return v.gain <= 0.0) and not seq.voices.is_empty())
 
 
 func _to_the_last_note(hz: int) -> void:
@@ -66,7 +67,7 @@ func _to_the_last_note(hz: int) -> void:
 	seq.start_level(seq.clock + AHEAD)
 	seq.let_go_at_start()
 	_play(seq, hz, int(seq.pending["begin"]) - seq.clock)
-	t.check("%d Hz: a song let play to its last note keeps its bass" % hz, is_equal_approx(_gain(held, "bass"), before))
+	_ok = t.check("%d Hz: a song let play to its last note keeps its bass" % hz, is_equal_approx(_gain(held, "bass"), before))
 
 
 func _two_in_a_row(hz: int) -> void:
@@ -78,13 +79,13 @@ func _two_in_a_row(hz: int) -> void:
 	var third := _after(second, "anthem-brindle", RING)
 	third.start_level(third.clock + AHEAD)
 	_play(third, hz, int(third.pending["begin"]) - third.clock + int(Ace.RATE * 0.02))
-	t.check("%d Hz: two songs in a row leave only the last one's rhythm" % hz,
+	_ok = t.check("%d Hz: two songs in a row leave only the last one's rhythm" % hz,
 		_gain(held, "bass") <= QUIET and _gain(held, "drums") <= QUIET and not third.voices.is_empty())
 
 
 # A Warden engages, or a fight ends, while the park's own song plays: it begins again on its next bar.
 func _the_same_song_again(hz: int) -> void:
-	for fight in [false, true]:
+	for fight: bool in [false, true]:
 		var seq := _playing("roam-spillway")
 		seq.start_level(seq.next_bar(), fight)
 		var silent := 0
@@ -98,7 +99,7 @@ func _the_same_song_again(hz: int) -> void:
 			silent = silent + n if peak < QUIET else 0
 			longest = maxi(longest, silent)
 			left -= n
-		t.check("%d Hz: a song begun again%s leaves no gap" % [hz, " for a fight" if fight else ""], longest < int(Ace.RATE * 0.03),
+		_ok = t.check("%d Hz: a song begun again%s leaves no gap" % [hz, " for a fight" if fight else ""], longest < int(Ace.RATE * 0.03),
 			"silent for %.0f ms" % (longest * 1000.0 / Ace.RATE))
 
 
@@ -118,7 +119,7 @@ func _after(old: Ace, id: String, ramp: int) -> Ace:
 
 func _gain(voices: Array, stem: String) -> float:
 	var most := 0.0
-	for v in voices:
+	for v: Ace.Voice in voices:
 		if v.stem == stem:
 			most = maxf(most, v.gain)
 	return most
