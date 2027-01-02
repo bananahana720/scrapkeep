@@ -1849,10 +1849,12 @@ static func slot_weights(rarity: String, class_id: String, pool: Array, offered:
 		candidates = open
 	if candidates.is_empty():
 		return {"candidates": [], "weights": {}}
-	var groups := {"moving": [], "still": [], "shelf": [], "rest": [], "rule": []}
+	var groups := {"moving": [], "still": [], "shelf": [], "rest": []}
+	var rule: Array[String] = []
+	groups["rule"] = rule
 	for key in candidates:
 		if breaks_rule(key):
-			groups["rule"].append(key)
+			rule.append(key)
 		elif in_kit(class_id, key):
 			groups["moving" if bucket_of(key) == "movement" else "still"].append(key)
 		elif key in NEUTRAL_SHELF:
@@ -1910,10 +1912,10 @@ static func slot_weights(rarity: String, class_id: String, pool: Array, offered:
 			for key in groups[name]:
 				weights[key] += excess * (weights[key] / room if room > 0.0 else 1.0 / groups[name].size())
 			excess = 0.0
-	var left: float = 1.0 - RULE_PART_SHARE * float(groups["rule"].size())
+	var left: float = 1.0 - RULE_PART_SHARE * float(rule.size())
 	for key: String in weights:
 		weights[key] *= left
-	for key: String in groups["rule"]:
+	for key: String in rule:
 		weights[key] = RULE_PART_SHARE / (1.0 + float(offered.get(key, 0)))
 	if not nudge.is_empty():
 		for name in groups:
