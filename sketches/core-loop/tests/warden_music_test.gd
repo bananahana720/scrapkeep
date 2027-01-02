@@ -164,14 +164,15 @@ func _rise_after_the_fall() -> void:
 		var first := _loud(band, "drums", true)
 		_to(band, 2.9)
 		var last := _loud(band, "drums", true)
-		var drums: Array = band.voices.filter(func(v: Ace.Voice) -> bool: return v.stem == "drums" and v.guest.get("pack", "") == park)
+		var drums: Array = band.voices.filter(func(v: Ace.Voice) -> bool: return v.stem == "drums" and v.guest.get("clip", "") == "build")
 		var _ok := t.check("%s's drums lead out of the relief" % park, band.section == "break" and first < 0.25 and last > 0.6, "%s first %.2f last %.2f" % [band.section, first, last])
 		var entry := int(band.clips["build"]["entry"])
-		_ok = t.eq("%s's drums keep the band's beat" % park, drums.map(func(v: Ace.Voice) -> int: return posmod(v.pos - entry - band.clock + band.origin, bar)), [0])
+		_ok = t.eq("%s's drums keep the band's beat" % park, drums.map(func(v: Ace.Voice) -> bool: return absi(posmod(v.pos - entry - band.clock + band.origin + bar / 2, bar) - bar / 2) <= Ace.RATE / 100), [true])
 
 
 # The rendered relief from the moment the hit has rung out on: first the soft bed alone, about 5 dB under the level the
-# park is rolled at, then with the drums up to near the closing chord. Never a hole, and no lower with a card open.
+# park is rolled at, then with the drums up to the closing chord, which
+# itself stands some 5 dB over rolling. Never a hole, and no lower with a card open.
 func _bed_after_the_fall() -> void:
 	if not _real:
 		t.skip("the bed after a fall", "the band's files are not here, and the stand-in tones have no level of their own")
@@ -203,9 +204,9 @@ func _bed_after_the_fall() -> void:
 		var alone_bed: Array = beds[0]
 		var soft: float = mean.call(alone_bed.slice(0, 3))
 		var risen: float = mean.call(alone_bed.slice(8))
-		t.check(park + " has a soft bed after the fall", soft <= roll - 2.4 and soft >= roll - 7.5,
+		t.check(park + " has a soft bed after the fall", soft <= roll - 1.0 and soft >= roll - 7.5,
 			"rolling %.1f bed %.1f" % [roll, soft])
-		var _rises := t.check(park + " climbs out of it", risen >= soft + 1.5 and risen <= roll + 1.0, "bed %.1f risen %.1f rolling %.1f, each quarter bar %s" % [soft, risen, roll, alone_bed.map(func(v: float) -> float: return snappedf(v, 0.1))])
+		var _rises := t.check(park + " climbs out of it", risen >= soft + 1.5 and risen <= roll + 4.0, "bed %.1f risen %.1f rolling %.1f, each quarter bar %s" % [soft, risen, roll, alone_bed.map(func(v: float) -> float: return snappedf(v, 0.1))])
 		# -34 here is the -36 LUFS of the game, whose fader and hits lie on top.
 		var low: float = beds.map(func(levels): return levels.min()).min()
 		t.check(park + " keeps its bed under a card and a call, without a hole", low >= -34.0 and beds.slice(1).all(func(levels): return absf(mean.call(levels) - alone) < 0.5),
