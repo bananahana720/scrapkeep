@@ -2205,10 +2205,10 @@
       "id": "i032",
       "template": "mooring_spares",
       "at": [
-        -250.0,
-        -66.0
+        -261.0,
+        -77.0
       ],
-      "yaw_deg": -153.0,
+      "yaw_deg": 27.0,
       "near": "mooring_mesa"
     },
     {
@@ -2374,6 +2374,6 @@
     ],
     "seed": 5
   },
-  "pin": 3485698782,
+  "pin": 487393610,
   "notes": "ground_rows are the flat decks and the slope row each one sits on (park_islands.json); the open sky between them takes no props. The road breaks off south of the landing strip (z -77 to -59), so props near it stand on loom_deck, 8 m or more from its edge."
 }
