@@ -69,7 +69,9 @@ func _same_at_every_rate() -> void:
 			rig.step_weapon_kick(1.0 / hz)
 		ends.append(rig.weapon_kick_offset().length())
 		rig.free()
+	@warning_ignore("return_value_discarded")
 	t.check("a shake is as strong at 60, 90 and 120 pictures a second", ways.min() > 0.05 and ways.max() < ways.min() * 1.25, str(ways))
+	@warning_ignore("return_value_discarded")
 	t.check("a gun's recoil stands at the same place after 0.1 s at every rate", ends.min() > 0.001 and ends.max() - ends.min() < 0.0001, str(ends))
 
 
