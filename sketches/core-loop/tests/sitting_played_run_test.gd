@@ -109,8 +109,9 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 	for control in CONTROLS:
 		var off: String = control["off"]
 		var ran: Dictionary = controls[off]
+		var text: String = ran["text"]
 		var cfired := _fired(ran["last"])
-		t.check("the %s control wrote a closing line" % off, not ran["last"].is_empty(), _tail(ran["text"]))
+		t.check("the %s control wrote a closing line" % off, not ran["last"].is_empty(), _tail(text))
 		t.check("the %s control reads it as not fired" % off, not cfired.get(off, true) and cfired.has(off), str(_counts(ran["last"])))
 		t.check("the %s control switches a fired loop off" % off, fired.get(off, false))
 		for loop in expected:
@@ -121,7 +122,7 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 			var fed: Dictionary = closing.get("redline", {})
 			_holds(t, "the %s control keeps the heat on and fed by near misses" % off, fed.get("mode", "") == "on" and int(fed.get("skims", 0)) > 0, str(fed))
 		if off != "overtime":
-			_holds(t, "the %s control calls the yard's crew and fights for its bell" % off, ran["text"].contains("hand yard: stopping for its crew") and ran["text"].contains("hand yard: fighting"), _tail(ran["text"]))
+			_holds(t, "the %s control calls the yard's crew and fights for its bell" % off, text.contains("hand yard: stopping for its crew") and text.contains("hand yard: fighting"), _tail(text))
 		print("CONTROL %s" % JSON.stringify({"off": off, "seconds": snappedf(ran["seconds"], 1.0), "fired": cfired}))
 
 
