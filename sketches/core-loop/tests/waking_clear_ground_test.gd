@@ -17,6 +17,7 @@ const T := preload("res://tests/support/t.gd")
 # --plant-plain-strip takes the bars off it.
 # --plant-second-danger lays a ring under the ball while another mark is lit.
 # --plant-far-machine puts a machine eighty metres out.
+# PLANT --plant-far-machine -> [no machine of the fight stands outside of the rim]
 
 const SECONDS := 15.0
 # The ball gets as far as the bank carries it. Everything it could be asked to meet is nearer.
