@@ -13,7 +13,7 @@ const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --lint | --god
 Proves that a change to game or tool code has a check. It takes the change out, keeps the tests, and runs the check:
 it has to turn red. The change comes back in afterwards, also when a run is stopped with Ctrl-C.
 
-The check is a test this change adds or edits; one that notices is enough. Is the code covered by an older one, name it in a commit message:
+The check is a test this change adds or edits; one that notices is enough. Named ones go first, and the first nine quick ones of them before the others. Is the code covered by an older one, name it in a commit message:
   Check: tests/warden_solid_test.gd
   Check: scripts/sketch-lint.test.mjs
   Check: sketch:lint
@@ -38,7 +38,10 @@ With no such function to empty the test is let through, labelled WEAK, not prove
   --ask     run nothing, only say what the commit messages still have to say before the work is handed over`;
 
 const SKETCH = "sketches/core-loop";
-export const MAX_TRIES = 20;
+// quirk: the measured times are 1.68 times shorter than GitHub's (GITHUB_SLOWNESS in sketch-fast.mjs), so this is 29 s there.
+const QUICK_MS = 17_000;
+const QUICK_FIRST = 9;
+export const MAX_TRIES = 20 + QUICK_FIRST;
 export const MAX_TOTAL_MS = 300_000;
 const TIMINGS = "scripts/sketch-fast.timings.json";
 
@@ -173,7 +176,10 @@ export function planProof(
       (a, b) => Number(b.status === "A") - Number(a.status === "A") || ms(a.file) - ms(b.file),
     )
     .map(({ file }) => file);
-  return { state: "own", code, bare, why, tries: [...new Set([...named, ...tries])] };
+  // quirk: one that notices is enough, and a batch names dozens in no order, some of them nine minutes long and played twice.
+  // quirk: so a few quick ones go first: few enough that the time for the next one is still there when none notices.
+  const quickOnes = named.filter((name) => ms(name) <= QUICK_MS).slice(0, QUICK_FIRST);
+  return { state: "own", code, bare, why, tries: [...new Set([...quickOnes, ...named, ...tries])] };
 }
 
 const few = (files) => {
@@ -450,7 +456,7 @@ async function proveCode(values, { root, base, files, commits }) {
   const left = tries.length - seen.length;
   if (left > 0)
     console.log(
-      `  ${left} more not tried; put the one that notices in a "Check:" line, it goes first`,
+      `  ${left} more not tried; put the one that notices in a "Check:" line, those go first`,
     );
   console.log(
     `prove-check fail in ${seconds} s: with the change taken out, nothing turns red. Make the test notice it, or write "No-check: <why>" in a commit message`,

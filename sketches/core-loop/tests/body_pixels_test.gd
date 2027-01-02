@@ -33,6 +33,7 @@ const EliteMaterials := preload("res://src/combat/elite_attachment_materials.gd"
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Winch := preload("res://src/presentation/dam_winch.gd")
 
 # The thrown net of src/combat/netcaster.gd is known by this.
 const NET := "uniform vec2 weave;"
@@ -64,6 +65,19 @@ class Ground extends RefCounted:
 class Boss extends Node:
 	func _get(_name: StringName) -> Variant:
 		return null
+
+
+# What the first park's Warden hands to the picture that it is drawn with.
+class DamWarden extends RefCounted:
+	var terrain := Ground.new()
+	var home := Vector3.ZERO
+	var fleet: Object
+	var mount_driver: Object
+
+
+class StillWinch extends Winch:
+	func pose(_w: Variant, _driver: Variant, _dt: float) -> void:
+		pass
 
 
 class MindRoom extends Node3D:
@@ -137,6 +151,17 @@ func _bosses() -> void:
 	await process_frame
 	_say_bare("the crane", ship)
 	ship.free()
+	var winch := StillWinch.new()
+	_world.add_child(winch)
+	winch.build(DamWarden.new())
+	winch.process_mode = Node.PROCESS_MODE_DISABLED
+	await process_frame
+	for part: Node3D in winch.figure():
+		# The game marks the plain paints when the Warden takes the picture in. A shader has to have the line itself.
+		BodyPixels.mark_all(part)
+	var drum: Node3D = winch.figure()[0]
+	_say_bare("the first one's drum", drum)
+	winch.free()
 	var room := MindRoom.new()
 	room.process_mode = Node.PROCESS_MODE_DISABLED
 	_world.add_child(room)
