@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#define ROCK_DEPTH
 
 #include "res://assets/park/cliff_lens.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
@@ -20,7 +21,8 @@ void fragment() {
 	vec4 paint = paint_in_range(COLOR);
 	float cover = 0.85 * smoothstep(0.02, 0.38, 1.0 - paint.r + 0.45 * drift);
 	vec3 face = normalize((INV_VIEW_MATRIX * vec4(lie, 0.0)).xyz);
-	Surface rock = world_rock(v_world, face, cover, 0.0);
+	vec2 shade;
+	Surface rock = world_rock(v_world, face, cover, 0.0, v_world, IN_SHADOW_PASS ? vec3(0.0) : v_world - CAMERA_POSITION_WORLD, shade);
 	NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
 	// Where a panel came off the rock is young, paler and has no dark varnish yet.
 	vec3 young = mix(rock.albedo, vec3(0.46, 0.29, 0.20), 0.55);
@@ -61,4 +63,5 @@ void fragment() {
 	AO = rock.occlusion;
 	ROUGHNESS = rock.roughness;
 	SPECULAR = 0.3;
+	depth_shade(shade.x, shade.y, AO, AO_LIGHT_AFFECT);
 }

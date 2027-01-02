@@ -9,7 +9,7 @@ const skip = !existsSync(sketch);
 const read = (file) => readFileSync(path.join(sketch, file), "utf8");
 const shader = (file) => read(file).replace(/(?<!:)\/\/.*|\/\*[\s\S]*?\*\//g, "");
 const has = (text, pattern, message) => assert.ok(pattern.test(text), message);
-const WALLS = ["dam_concrete", "poured_concrete", "spillway_wall", "weir_apron"];
+const WALLS = ["cliff_rock", "dam_concrete", "poured_concrete", "spillway_wall", "weir_apron"];
 
 function number(file, name) {
   const found = shader(file).match(new RegExp(`const float ${name} = ([\\d.]+);`));
@@ -27,7 +27,7 @@ function eyeWay(code) {
   }
 }
 
-test("only the four walls draw depth, never in a shadow, and all shade it", { skip }, () => {
+test("only the five walls draw depth, never in a shadow, and all shade it", { skip }, () => {
   const found = [];
   for (const root of ["assets", "src"])
     for (const name of readdirSync(path.join(sketch, root), { recursive: true })) {
