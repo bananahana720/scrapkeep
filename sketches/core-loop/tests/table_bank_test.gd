@@ -7,6 +7,7 @@
 # guards: src/world/park_table.gd _on_blow
 # guards: src/world/park_table.gd _show_cog
 # guards: src/world/park_table.gd _show_chain
+# guards: src/world/park_table.gd _sign_paint
 # guards: src/world/park_table.gd _place_back
 # guards: src/world/park_table.gd _leap
 # guards: src/world/park_table.gd _show_flock
@@ -24,11 +25,13 @@ extends SceneTree
 # A dark cog and a cream one have rims of two colours. At the ball a banked pot comes in on one line, a lost one bursts off
 # to both sides and clear of the way ahead, and neither is left hanging when the stage ends. The two do not sound alike.
 # Under the rails hang as many lamps as the chain has steps, and none without a chain.
+# The sign round a shot is shaded and has iron drawn on it: plain paint looked like white boards that nobody finished.
 # Evidence limit: whether a player sees the cogs and weighs them is for a drawn run and a player.
 
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Palette := preload("res://src/core/palette.gd")
 const ParkTable := preload("res://src/world/park_table.gd")
 const RunClock := preload("res://src/build/run_clock.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -130,6 +133,7 @@ func _in_park() -> void:
 	if not t.check("the park has a table", table != null):
 		g.free()
 		return
+	await _signs(table)
 	await _lamps(table)
 	var _e: Variant = g.events.table_chain_ended.connect(func(reached: int, pay: float) -> void: told.append([reached, pay, _cogs_had()]))
 	var paid: Array[float] = []
@@ -304,6 +308,48 @@ func _in_park() -> void:
 	await _wait(5)
 	_ok = t.check("none is left drawn when the stage ends", flew == ParkTable.FLOCK and not bool(g.flow.call(&"in_stage")) and _leaping(table) == 0, "%d, then %d in %s" % [flew, _leaping(table), g.flow.call(&"state_name")])
 	g.free()
+
+
+func _signs(table: ParkTable) -> void:
+	var open: Array[ParkTable.Shot] = table.shots().duplicate()
+	var wrong := _signs_wrong(open, Palette.LEDGER_CREAM)
+	_ok = t.check("the globes and boards of every open shot are cream, shaded and banded with iron", open.size() > 1 and wrong.is_empty(), "%d shots, wrong: %s" % [open.size(), wrong])
+	var made: ParkTable.Shot = open.pop_front()
+	var globe := _paint_of(made, 1)
+	var board := _paint_of(made, 3)
+	_ok = table.rules.shoot(made.id)
+	await _wait(Engine.physics_ticks_per_second)
+	wrong = _signs_wrong([made], Palette.ARC)
+	_ok = t.check("those of a made shot turn teal", wrong.is_empty(), "wrong: %s" % [wrong])
+	_ok = t.check("and keep their pictures", globe.albedo_texture != null and _paint_of(made, 1).albedo_texture == globe.albedo_texture and _paint_of(made, 3).albedo_texture == board.albedo_texture)
+	_ok = t.check("and its posts are down", made.targets.all(func(target: Node3D) -> bool: return is_equal_approx(target.position.y, -ParkTable.DROP_M)))
+	wrong = _signs_wrong(open, Palette.LEDGER_CREAM)
+	_ok = t.check("the other shots stay as they were", wrong.is_empty(), "wrong: %s" % [wrong])
+	var _pay := table.rules.end()
+	await _wait(Engine.physics_ticks_per_second)
+
+
+# The globe (1) or the board (3) of a shot's first post.
+func _paint_of(shot: ParkTable.Shot, part: int) -> StandardMaterial3D:
+	return (shot.targets[0].get_child(part) as MeshInstance3D).material_override as StandardMaterial3D
+
+
+# The shots with a globe or a board that is not shaded, has no picture, does not glow by that picture or has another colour.
+func _signs_wrong(shots: Array[ParkTable.Shot], want: Color) -> Array[String]:
+	var wrong: Array[String] = []
+	for shot: ParkTable.Shot in shots:
+		if shot.targets.is_empty():
+			wrong.append(shot.id + ": no posts")
+		for target: Node3D in shot.targets:
+			for part: int in [1, 3]:
+				var paint := (target.get_child(part) as MeshInstance3D).material_override as StandardMaterial3D
+				var said := "%s, part %d" % [shot.id, part]
+				if said in wrong:
+					continue
+				if paint == null or paint.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or paint.albedo_texture == null \
+						or not paint.emission_enabled or paint.emission_texture != paint.albedo_texture or not paint.albedo_color.is_equal_approx(want):
+					wrong.append(said)
+	return wrong
 
 
 # A dark lamp is one too many: it hangs before the way ahead.
