@@ -111,13 +111,13 @@ func step(bodies: Array, view: Camera3D, ball: Vector3, delta: float, stands: Ar
 		if body == null:
 			continue
 		if not _states.has(body.get_instance_id()):
-			# Most of them are neither near the lens nor beside the line from it to the ball, whatever they hold out.
+			# Most of them are neither near the lens nor beside the line from it to the ball, whatever they hold out. A Warden or a
+			# boss also goes for what stands in the middle of the picture, and that can be off this line.
 			var at := body.global_position
 			var reach := body.hull_reach()
-			var beside_it := reach + beside.y
-			var near_it := reach + near_at.y
 			var along := clampf((at - ball).dot(toward) / maxf(far * far, 0.01), 0.0, 1.0)
-			if at.distance_squared_to(ball + toward * along) > beside_it * beside_it and at.distance_squared_to(eye) > near_it * near_it:
+			var off := at.distance_squared_to(ball + toward * along)
+			if off > pow(reach + near_at.y, 2.0) or (off > pow(reach + beside.y, 2.0) and at.distance_squared_to(eye) > pow(reach + near_at.y, 2.0) and not _is_big(body)):
 				continue
 		if body.is_proxy_rendered() or body.is_dead():
 			continue
@@ -234,6 +234,10 @@ static func _draw(part: GeometryInstance3D) -> void:
 	PictureLayers.draw(part, part.layers)
 
 
+static func _is_big(body: Enemy) -> bool:
+	return body.kind == "warden" or Roster.is_boss_piece(body.kind)
+
+
 func _look(body: Enemy, eye: Vector3, ahead: Vector3, ball: Vector3, far: float, out: Dictionary, line: Dictionary) -> void:
 	# One on its way home is no danger, and the player looks after it when the ball throws it aside. It goes only where its
 	# solids are before the ball: the box round its drawing still holds the arm that it has folded away.
@@ -244,7 +248,7 @@ func _look(body: Enemy, eye: Vector3, ahead: Vector3, ball: Vector3, far: float,
 	var state: State = _states.get(body.get_instance_id())
 	var was := state != null and state.hold > 0.0
 	# A Warden or a boss goes only while it is in the way, and never because another one stands behind it.
-	var big := body.kind == "warden" or Roster.is_boss_piece(body.kind)
+	var big := _is_big(body)
 	var seen := _measure(body.whole_body(), eye, ahead * far if big else Vector3.ZERO, ball, beside.y if was else beside.x, body.part_apart())
 	var hides := seen.y > 0.0
 	if seen.x < (near_at.y if was else near_at.x) and (hides or not big or seen.x < minf(TOUCHES, near_at.x)):

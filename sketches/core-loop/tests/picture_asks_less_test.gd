@@ -2,6 +2,7 @@ extends SceneTree
 # guards: src/world/lens_watch.gd _process
 # guards: src/presentation/ground_traces.gd
 # guards: src/presentation/weapon_eject_fx.gd spawn_for_shot _step_pool
+# guards: src/combat/near_lens.gd step
 # guards: src/presentation/hero_assets.gd _heft_layers _forget_layers
 # guards: src/presentation/world_fx/world_fx_anchor.gd _rest_or_wake
 # smoke: fixed-fps=60
@@ -13,6 +14,7 @@ extends SceneTree
 # PLANT --plant-awake-for-nothing -> [with nothing in the air it sleeps]
 # PLANT --plant-place-unheard -> [a place sounds again when the lens comes back]
 # PLANT --plant-far-awake -> [a far place sleeps]
+# PLANT --plant-not-big -> [a Warden off the line goes when its arm fills the middle of the picture]
 # PLANT --plant-old-layers -> [a layer that came is seen]
 
 const T := preload("res://tests/support/t.gd")
@@ -23,6 +25,8 @@ const WeaponFeelProfile := preload("res://src/core/weapon_feel_profile.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 
 const PICTURES := 590
@@ -52,6 +56,27 @@ class Member extends Node:
 		due = off < reach + (to_ball if hides else 0.0) + (LensWatch.SLACK_M if due else 0.0)
 
 
+# A machine that stands far off and holds one long arm before the lens.
+class Armed extends Enemy:
+	var arm := MeshInstance3D.new()
+
+	func _ready() -> void:
+		set_physics_process(false)
+		set_process(false)
+		radius = 2.8
+		half_height = 2.0
+		var box := BoxMesh.new()
+		box.size = Vector3(12.0, 0.7, 6.7)
+		arm.mesh = box
+		add_child(arm)
+
+	func whole_body() -> Array[GeometryInstance3D]:
+		return [arm]
+
+	func drawn_parts() -> Array[GeometryInstance3D]:
+		return [arm]
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -65,6 +90,7 @@ func _run() -> void:
 	await _thrown_out()
 	await _far_place()
 	_layers()
+	_long_arm()
 	_lens.free()
 	quit(_t.verdict())
 
@@ -294,3 +320,18 @@ func _layers() -> void:
 	pod.add_child(_part("HeftC5"))
 	_t.eq("one that came after the shell moved is seen", _worn(pod), "011")
 	pod.free()
+
+
+# The line from the lens to the ball passes it by, the middle of the picture does not.
+func _long_arm() -> void:
+	var body := Armed.new()
+	body.kind = "chaser" if T.plant_active("--plant-not-big") else "warden"
+	root.add_child(body)
+	body.global_position = Vector3(11.0, 3.0, -2.0)
+	body.arm.global_position = Vector3(5.0, 3.65, 3.35)
+	_lens.look_at_from_position(Vector3(0.0, 3.0, 7.0), Vector3(0.0, 5.0, 0.0))
+	var near := NearLens.new()
+	near.step([body], _lens, Vector3.UP, 1.0)
+	_t.check("a Warden off the line goes when its arm fills the middle of the picture", near.gone(body), str(near.kept(body)))
+	near.clear()
+	body.free()
