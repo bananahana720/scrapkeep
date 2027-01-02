@@ -1,3 +1,4 @@
+# smoke: solo fixed-fps=60 (every wait is counted in physics frames)
 extends SceneTree
 # guards: src/combat/dispatcher.gd _build_tool
 # guards: src/combat/lobber.gd _step_attack proxy_transform setup
@@ -19,6 +20,14 @@ const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
+
+# The kinds whose fight each file plays twice. This one plays everything else.
+const FIGHTS := {
+	"machine_bodies_test": [],
+	"machine_bodies_fight_test": ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "line_cutter"],
+	"machine_bodies_fight_late_test": ["burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "kite_drone"],
+}
 
 const NEAR_TRIANGLES := 10000
 # The skin and the glass of its lamp.
@@ -43,7 +52,7 @@ const ANSWERS := {
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0, "line_cutter": 20.0, "kite_drone": 15.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0, "tail_loader": 15.0, "toller": 15.0, "pourer": 15.0, "powder_car": 15.0, "line_cutter": 20.0, "kite_drone": 15.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
@@ -61,7 +70,7 @@ class YardGame extends Game:
 
 
 var _game
-var _t := T.new("machine_bodies_test")
+var _t := T.new(Shares.suite(self))
 
 
 func _initialize() -> void:
@@ -124,6 +133,16 @@ func _until_windup(enemy, ticks: int) -> bool:
 func _run() -> void:
 	# Without this nothing plays headless, and every machine would stand at rest.
 	EnemyClips.headless = true
+	var fights: Array = FIGHTS.get(Shares.suite(self), [])
+	if fights.is_empty():
+		Shares.check_whole(_t, FIGHTS, MachineBody.BUILT)
+		await _bodies()
+	for kind: String in fights:
+		await _same_fight(kind)
+	quit(_t.verdict())
+
+
+func _bodies() -> void:
 	_lamp_and_paint_apart()
 	_a_part_is_one_draw()
 	await _boot()
@@ -148,10 +167,6 @@ func _run() -> void:
 	await _reduced_motion()
 	_game.free()
 	_game = null
-	# The others never had another body.
-	for kind: String in CLOSE:
-		await _same_fight(kind)
-	quit(_t.verdict())
 
 
 # Paint and lamp are two materials of one mesh, and the engine hands both the same row of values. If two of
@@ -665,8 +680,8 @@ func _reduced_motion() -> void:
 	enemy.free()
 
 
-# A jaw goes for a ball on the floor. Left to settle, that ball differs in the sixth digit between two
-# runs of one body, and the jaw aims at it: so it lands, and is then held on one exact spot.
+# These three go for a ball on the floor. Left to settle, that ball differs in the sixth digit between two
+# runs of one body, and they aim at it: so it lands, and is then held on one exact spot.
 func _ball_at_rest() -> void:
 	@warning_ignore("unsafe_method_access")
 	var ball: RigidBody3D = _game.player.body()
@@ -687,7 +702,7 @@ func _same_fight(kind: String) -> void:
 	for on in [true, false]:
 		MachineBody.enabled = on
 		await _boot(kind == "pit_jaw")
-		if kind == "pit_jaw":
+		if kind in ["pit_jaw", "burrower", "prop_crew"]:
 			await _ball_at_rest()
 		var enemy = await _spawn(kind, CLOSE[kind])
 		var ally: Enemy = null
@@ -695,9 +710,6 @@ func _same_fight(kind: String) -> void:
 			ally = await _spawn("chaser", CLOSE[kind] + 4.0)
 			ally.hp = ally.max_hp * 0.25
 			ally.set_physics_process(false)
-		elif kind in ["burrower", "prop_crew"]:
-			_game.player.body().freeze = false
-			await _frames(6)
 		var shape: CollisionShape3D = enemy.find_children("*", "CollisionShape3D", true, false)[0]
 		var trace := []
 		for frame in 600:
