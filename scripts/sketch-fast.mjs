@@ -1,4 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createInterface } from "node:readline";
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -52,7 +53,7 @@ import {
   batchTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
-import { judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
+import { isNamed, judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { findLedgerXpasses, readLedger, xpassLines } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
 import {
@@ -1701,6 +1702,51 @@ export function createBatchCollector(tests, collectorOptions = {}) {
   };
 }
 
+const STARTS_PROGRAMS = /\bOS\.(?:create_process|create_instance|execute\w*)\b/;
+const SHARED_ENDING = /\bquit\(\w+\.verdict\(\)\)/;
+const GAME_FILE = /res:\/\/((?:tests|tools)\/[\w/]+\.gd)/g;
+
+// quirk: with the ending of tests/support/t.gd one red check is enough for a red run, so a red check settles it.
+// quirk: a program that a test started would live on when the test is killed.
+export function redCheckSettlesIt(sketchDir, test) {
+  const own = sourceOf(sketchDir, test);
+  if (!own.includes("support/t.gd") || !SHARED_ENDING.test(own) || plantedScriptErrors(own))
+    return false;
+  const seen = new Set([test]);
+  for (const rel of seen) {
+    const source = sourceOf(sketchDir, rel);
+    if (STARTS_PROGRAMS.test(source)) return false;
+    for (const [, next] of source.matchAll(GAME_FILE))
+      if (existsSync(path.join(sketchDir, next))) seen.add(next);
+  }
+  return true;
+}
+
+const CAUGHT_LINES = 60;
+const CAUGHT_GRACE_MS = 500;
+
+// quirk: a planted run has given its answer once every check it names is red.
+// quirk: what the fault breaks later, a script error, a crash or a hang, no longer counts against the plant.
+// quirk: the short wait lets a script error that came with the red still count.
+export function stopWhenCaught(child, checks) {
+  let stopped = false;
+  const red = [];
+  const recent = [];
+  let wait = null;
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    recent.push(line);
+    if (recent.length > CAUGHT_LINES) recent.shift();
+    if (wait || !line.includes("-> FAIL")) return;
+    red.push(labelOf(recent, recent.length - 1));
+    if (!checks.every((check) => red.some((name) => isNamed(check, name)))) return;
+    wait = setTimeout(() => {
+      stopped = child.exitCode === null && child.signalCode === null && child.kill("SIGKILL");
+    }, CAUGHT_GRACE_MS);
+  });
+  child.on("close", () => clearTimeout(wait));
+  return () => stopped;
+}
+
 export function runGodot(
   sketchDir,
   test,
@@ -1708,6 +1754,7 @@ export function runGodot(
   onChild = () => {},
   fixedFps = null,
   userArgs = [],
+  named = [],
 ) {
   return new Promise((resolve) => {
     const started = Date.now();
@@ -1726,6 +1773,10 @@ export function runGodot(
     onChild(child);
     const planted = plantedFor(sketchDir, test);
     const scriptFailed = stopOnScriptError(child, planted);
+    const caught =
+      named.length > 0 && redCheckSettlesIt(sketchDir, test)
+        ? stopWhenCaught(child, named)
+        : () => false;
     const collector = createOutputCollector();
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -1741,7 +1792,7 @@ export function runGodot(
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
       const output = settleScriptErrors(collector.finish(), planted, timedOut);
-      const exit = scriptFailed() ? 1 : code;
+      const exit = scriptFailed() || (signal === "SIGKILL" && caught()) ? 1 : code;
       const verdict = judge({ test: "res://" + test, status: exit, output });
       const reason =
         exit === null && !timedOut && child.killedByLane !== true
@@ -3289,7 +3340,15 @@ async function runMain(registerCleanup) {
     }
   }
   const judgePlant = async (job) => {
-    const run = await runGodot(sketchDir, job.test, limitFor(job.test), undefined, null, job.args);
+    const run = await runGodot(
+      sketchDir,
+      job.test,
+      limitFor(job.test),
+      undefined,
+      null,
+      job.args,
+      job.checks,
+    );
     const judged = judgePlantRun(run, job.checks);
     if (!shouldStop())
       log(
@@ -3440,6 +3499,7 @@ async function runMain(registerCleanup) {
           undefined,
           null,
           job.args,
+          job.checks,
         );
         row.was_dead = !judgePlantRun(run, job.checks).caught;
         log(
