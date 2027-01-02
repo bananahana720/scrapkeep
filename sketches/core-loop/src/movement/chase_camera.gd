@@ -32,7 +32,7 @@ const ROOM_WIDE_RATE := 25.0
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const SpringStep := preload("res://src/core/spring_step.gd")
+const Spring := preload("res://src/core/spring.gd")
 const CameraTuning := preload("res://src/movement/camera_tuning.gd")
 const FightFraming := preload("res://src/movement/fight_framing.gd")
 const SENSITIVITY := 0.0022
@@ -871,7 +871,7 @@ func step_weapon_kick(delta: float) -> void:
 		_wpn_rot = Vector2.ZERO
 		_wpn_rot_vel = Vector2.ZERO
 		return
-	var m := SpringStep.over(_wpn_stiff, _wpn_damp, delta)
+	var m := Spring.over(_wpn_stiff, _wpn_damp, delta)
 	var was := _wpn_pos
 	var turned := _wpn_rot
 	_wpn_pos = was * m.x + _wpn_pos_vel * m.y
@@ -1100,7 +1100,7 @@ func _process(delta: float) -> void:
 	var kick_spring := float(feel["kick_spring"])
 	if kick_spring > 0.0:
 		var kick_damp := float(feel["kick_damp"])
-		var m := SpringStep.over(kick_spring, kick_damp, delta)
+		var m := Spring.over(kick_spring, kick_damp, delta)
 		var was := _kick
 		_kick = was * m.x + _kick_vel * m.y
 		_kick_vel = was * m.z + _kick_vel * m.w
