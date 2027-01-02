@@ -96,7 +96,7 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	WorldScan dirt = world_scatter(world_floor_layers.x, p.xz, dx, dy, 2.0);
 	vec3 fines = vec3(0.399, 0.391, 0.376);
 	vec3 dust = mix(tone, fines, 0.27 + 0.48 * waste);
-	dust *= 1.0 - 0.34 * foot - 0.22 * berm;
+	dust *= 1.0 - 0.52 * foot - 0.22 * berm;
 	dirt.ah.rgb *= dust / vec3(0.075, 0.051, 0.035) * 0.85;
 	if (stones > 0.0) {
 		WorldScan rubble = world_scatter(world_floor_layers.z, p.xz, dx, dy, 3.7);
@@ -124,54 +124,36 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	return world_finish(dirt, p, n, pixel, wet);
 }
 
-// The wear tile, 512 pixels wide, at the size a pixel has. Filtered one way: a graded, slanted read costs several times as much.
-vec4 quarry_wear_at(vec2 at, float metres, float pixel) {
-	return textureLod(wear_fields, at / metres, log2(pixel * 512.0 / metres) - 0.5);
-}
-
 // What years of work leave on an open bench floor: the long scrapes of a blade, trodden pale ground beside ground where
 // the dust lies deeper, and broken stone in drifts. bare: 1 where nobody drives, a quarter on a road, 0 on a fall.
-// drift and clod: -0.5 to 0.5, patches of 6 and 1.4 metres that the ground has worked out already. They are all that is
-// left of this from some forty metres on, where a pixel is over 5 centimetres wide (thin). Near, the blade went where
-// drift is low and pushed the stones to where it is high, so a pixel reads the tile for the one or the other.
-void quarry_wear(inout Surface s, vec3 p, float pixel, float thin, float drift, float clod, float bare) {
+// drift, clod and tongue: -0.5 to 0.5, patches of 6 by 6, 1.4 by 1.4 and 4 by 20 metres that the ground has worked out
+// already. They are all that is left of this from some thirty metres on, where a pixel is over 4 centimetres wide (thin).
+// This floor fills the picture on small graphics chips: near, a pixel reads the tile once at most, and for no noise.
+void quarry_wear(inout Surface s, vec3 p, float pixel, float thin, float drift, float clod, float tongue, float bare) {
 	if (bare <= 0.0) { return; }
-	float fine = (1.0 - smoothstep(0.16, 0.34, pixel)) * (1.0 - smoothstep(0.03, 0.055, thin));
-	float trodden = 0.55 * drift + 0.25 * clod;
-	if (fine > 0.0) {
-		const mat2 turn = mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82));
-		trodden += 0.75 * (world_patch(turn * p.xz / 3.9) - 0.5) * fine;
-	}
-	trodden *= bare;
+	float trodden = (0.55 * drift + 0.30 * clod + 0.45 * tongue) * bare;
 	s.albedo *= 1.0 + 0.46 * trodden;
 	s.albedo = mix(s.albedo, s.albedo * vec3(1.05, 0.99, 0.90), clamp(-2.6 * trodden, 0.0, 1.0));
 	s.roughness -= 0.10 * max(trodden, 0.0);
-	bare *= fine;
-	if (bare <= 0.0) { return; }
 
-	// Each stretch was graded from its own side.
-	float side = world_patch(p.xz / 27.0 + 3.0) - 0.5;
-	float bladed = smoothstep(0.02, 0.15, -drift) * smoothstep(0.015, 0.09, abs(side)) * bare;
-	if (bladed > 0.0) {
-		mat2 blade = side > 0.0 ? mat2(vec2(0.34, 0.94), vec2(-0.94, 0.34)) : mat2(vec2(0.97, -0.24), vec2(0.24, 0.97));
-		s.albedo *= 1.0 + 0.46 * (quarry_wear_at(blade * p.xz, 8.7, pixel).z - 0.5) * bladed;
-	}
+	// The blade went where drift is low and pushed the stones to where it is high.
+	float stony = step(0.0, drift);
+	float worn = mix(smoothstep(0.03, 0.15, -drift), smoothstep(0.06, 0.24, drift), stony);
+	worn *= bare * (1.0 - smoothstep(0.12, 0.26, pixel)) * (1.0 - smoothstep(0.022, 0.042, thin));
+	if (worn <= 0.0) { return; }
+	const mat2 blade = mat2(vec2(0.34, 0.94), vec2(-0.94, 0.34));
+	float metres = mix(8.7, 3.1, stony);
+	vec2 at = mix(blade * p.xz, p.xz, stony);
+	// The tile is 512 pixels wide. Filtered one way: a graded, slanted read costs several times as much.
+	vec4 mid = textureLod(wear_fields, at / metres, log2(pixel * 512.0 / metres) - 0.5);
+	s.albedo *= 1.0 + 0.46 * (mid.z - 0.5) * worn * (1.0 - stony);
 
-	// Broken stone: each flake a fragment of 5 to 30 centimetres, with its own shade and a shadow at its foot.
-	float part = 0.14 * smoothstep(0.06, 0.24, drift) * bare;
-	if (part > 0.0) {
-		float soft = clamp(1.2 * pixel, 0.02, 0.25);
-		vec4 mid = quarry_wear_at(p.xz, 3.1, pixel);
-		float chip = wear_share(mid.w, part, soft);
-		s.albedo *= mix(1.0, 0.70 + 0.66 * mid.x, chip);
-		// Near, one more read, 5 centimetres towards the sun, gives the shadow a stone throws and how its faces lean.
-		float near = 1.0 - smoothstep(0.03, 0.12, pixel);
-		if (near > 0.0) {
-			float sunward = quarry_wear_at(p.xz + vec2(0.035, -0.035), 3.1, pixel).w;
-			float foot = wear_share(sunward, part, soft) * (1.0 - chip) * near;
-			s.albedo *= 1.0 - 0.52 * foot;
-			s.occlusion *= 1.0 - 0.25 * foot;
-			s.normal = normalize(s.normal - vec3(1.0, 0.0, -1.0) * (sunward - mid.w) * 1.6 * near * chip);
-		}
-	}
+	// Broken stone: each flake a fragment of 5 to 30 centimetres, with its own shade and lean, in a rim of shadow.
+	float part = 0.20 * worn * stony;
+	float soft = clamp(1.2 * pixel, 0.02, 0.25);
+	float chip = wear_share(mid.w, part, soft);
+	float foot = wear_share(mid.w, 1.7 * part, soft) * (1.0 - chip);
+	s.albedo *= (1.0 - 0.52 * foot) * mix(1.0, 0.84 + 0.66 * mid.x, chip);
+	s.occlusion *= 1.0 - 0.25 * foot;
+	s.normal = normalize(s.normal + vec3(mid.x - 0.5, 0.0, mid.y - 0.5) * 0.7 * chip);
 }

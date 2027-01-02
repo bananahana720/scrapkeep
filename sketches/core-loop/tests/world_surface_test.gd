@@ -177,6 +177,7 @@ func world_patch(at):
 	var cell: Vector2 = at.floor()
 	var f := Vector2(smoothstep(0.0, 1.0, at.x - cell.x), smoothstep(0.0, 1.0, at.y - cell.y))
 	return lerpf(lerpf(world_grain(cell), world_grain(cell + Vector2(1, 0)), f.x), lerpf(world_grain(cell + Vector2(0, 1)), world_grain(cell + Vector2.ONE), f.x), f.y)
+func step(edge, x): return 1.0 if x >= edge else 0.0
 func log2(x): return log(x) / log(2.0)
 func textureLod(levels, at, lod):
 	reads += 1
@@ -209,11 +210,11 @@ func _as_script(text: String, name: String) -> String:
 	return code + "\n"
 
 
-# The open floors of the Pit are worn in patches, and as bright on average as before, near and from afar. They cover most
-# of the picture, so near a pixel may read a texture one and a half times on average, and from afar never.
+# The open floors of the Pit are worn in patches, and as bright on average as before, near and from afar. They fill the
+# picture, so near a pixel may read a texture once at most, and from afar never.
 func _check_quarry_wear() -> void:
 	var script := GDScript.new()
-	script.source_code = SHADER_WORDS + _as_script(_bare_text(WEAR), "wear_share") + _as_script(_bare_text(QUARRY), "quarry_wear_at") + _as_script(_bare_text(QUARRY), "quarry_wear")
+	script.source_code = SHADER_WORDS + _as_script(_bare_text(WEAR), "wear_share") + _as_script(_bare_text(QUARRY), "quarry_wear")
 	if not t.check("quarry_wear() can be worked out here", script.reload() == OK and script.source_code.contains("func quarry_wear("), "a new shader word? see _as_script()"):
 		return
 	var tile := (load("res://assets/textures/wear/wear_fields.png") as Texture2D).get_image()
@@ -239,24 +240,25 @@ func _check_quarry_wear() -> void:
 			var ground: RefCounted = surface.new()
 			var drift: float = wear.call("world_patch", Vector2(at.x, at.z) * 0.17) - 0.5
 			var clod: float = wear.call("world_patch", Vector2(at.x, at.z) * 0.71) - 0.5
-			wear.call("quarry_wear", ground, at, pixel, size.y, drift, clod, 1.0)
+			var tongue: float = wear.call("world_patch", Vector2(at.x * 0.23, at.z * 0.05)) - 0.5
+			wear.call("quarry_wear", ground, at, pixel, size.y, drift, clod, tongue, 1.0)
 			var shade: Vector3 = ground.get("albedo")
 			var bright := shade.dot(Vector3(0.23, 0.68, 0.09))
 			total += bright
 			squares += bright * bright
 			if i < 200:
 				var road: RefCounted = surface.new()
-				wear.call("quarry_wear", road, at, pixel, size.y, drift, clod, 0.0)
+				wear.call("quarry_wear", road, at, pixel, size.y, drift, clod, tongue, 0.0)
 				untouched = untouched and road.get("albedo") == Vector3.ONE and road.get("normal") == Vector3.UP
 		var mean := total / 4000.0
 		var reads := float(wear.get("reads")) / 4000.0
-		var _ok0 := t.check("worn floor costs few texture reads, pixel %s m" % size, reads < 1.5 if pixel < 0.3 and size.y < 0.05 else reads == 0.0, "%.2f a pixel" % reads)
+		var _ok0 := t.check("worn floor costs few texture reads, pixel %s m" % size, reads < 0.9 if pixel < 0.3 and size.y < 0.05 else reads == 0.0, "%.2f a pixel" % reads)
 		var spread := sqrt(maxf(squares / 4000.0 - mean * mean, 0.0))
 		var _ok1 := t.near("worn floor keeps its brightness, pixel %s m" % size, mean, 1.0, 0.06)
 		var _ok2 := t.check("worn floor differs from place to place, pixel %s m" % size, spread > 0.03, "%.3f" % spread)
 		var _ok3 := t.check("where nothing is bare nothing is worn, pixel %s m" % size, untouched)
 	# How much of it each kind of ground gets: the last argument of the call.
-	var call_line := RegEx.create_from_string("quarry_wear\\(\\w+, \\w+, \\w+, min\\(.+?\\)\\), \\w+, \\w+, (.+)\\);").search(_bare_text(MINE))
+	var call_line := RegEx.create_from_string("quarry_wear\\(\\w+, \\w+, \\w+, min\\(.+?\\)\\), \\w+, \\w+, \\w+, (.+)\\);").search(_bare_text(MINE))
 	if not t.check("mine_ground() wears its floor", call_line != null):
 		return
 	var share := Expression.new()
