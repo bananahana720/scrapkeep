@@ -1022,9 +1022,9 @@ const CAMP_QUIPS_BY_CHAPTER := {
 		5: ["Answered Moss while the tea was hot. Moss dropped the lid.", "Left or right, they asked. I said left. Only took a minute."],
 	},
 	"tarn": {
-		2: ["Brindle talked to the claw. I waved from the cockpit.", "Gave the gate a gentle tap. It still fell over."],
-		4: ["Highdraft rims are narrow. Told the heavy frames to watch out.", "Knocked a slab crew over the cloud line. Felt rude."],
-		5: ["The Mind asked for a duet. We kept the volume low.", "Quiet fire, quiet claw. Good evening for the bench."],
+		2: ["Brindle talked to the claw. I waved from the cockpit.", "Gave the gate a gentle tap. We have no gate."],
+		4: ["Wished them all good morning. Then I pushed them off. Gently.", "Nobody up there owns a big chair. I stood for tea."],
+		5: ["I told the sky no. I've never told anybody no.", "Carried the eggs past the fire. Everybody held their breath."],
 	},
 	"tally": {
 		2: ["Splice held through the Slag Bowl. Zero voltage sag on return.", "Brindle's tags run on thin wire. Easy tap at speed."],
