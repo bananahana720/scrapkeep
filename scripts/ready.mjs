@@ -1509,7 +1509,9 @@ function remindOfMissingLines(root) {
     encoding: "utf8",
   });
   if (asked.status === 1)
-    console.log(`GitHub will refuse this until a commit message says more:\n${asked.stdout.trim()}`);
+    console.log(
+      `GitHub will refuse this until a commit message says more:\n${asked.stdout.trim()}`,
+    );
 }
 
 if (isMain(import.meta.url)) {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -263,4 +263,18 @@ test("the sketch lint is proven in the job that has every file it reads, and eve
   assert.equal(halfOf("sketch:lint"), "lint");
   assert.equal(halfOf("scripts/a.test.mjs"), "node");
   assert.equal(halfOf("sketches/core-loop/tests/a_test.gd"), "godot");
+});
+
+test("--ask runs no check, --lint leaves every other check alone, and an unknown word is refused", () => {
+  const run = (...args) =>
+    spawnSync(process.execPath, ["scripts/prove-check.mjs", ...args], {
+      cwd: path.resolve(import.meta.dirname, ".."),
+      encoding: "utf8",
+    });
+  for (const half of ["--ask", "--lint"]) {
+    const { status, stdout } = run(half, "--base", "HEAD");
+    assert.equal(status, 0, half);
+    assert.doesNotMatch(stdout, /turns red|does not notice/);
+  }
+  assert.notEqual(run("--asks", "--base", "HEAD").status, 0);
 });

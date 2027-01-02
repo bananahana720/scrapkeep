@@ -300,7 +300,10 @@ export const halfOf = (name) =>
   isGameTest(name) ? "godot" : name === "sketch:lint" ? "lint" : "node";
 
 async function main(argv) {
-  const { values } = parseCliArgs(argv, { flags: ["help", "node", "lint", "godot", "ask"], values: ["base"] });
+  const { values } = parseCliArgs(argv, {
+    flags: ["help", "node", "lint", "godot", "ask"],
+    values: ["base"],
+  });
   if (values.help) {
     console.log(HELP);
     return 0;
@@ -309,9 +312,10 @@ async function main(argv) {
   const base = gitExec(["merge-base", values.base ?? "origin/t3/trunk", "HEAD"], { cwd: root });
   const files = changedFiles(root, base);
   const commits = rangeCommits(base, { cwd: root });
-  const looks = values.godot || values.lint
-    ? { ok: true, says: [] }
-    : judgeLooks(files, rangeCommits(base, { cwd: root, merges: true }), bareCode);
+  const looks =
+    values.godot || values.lint
+      ? { ok: true, says: [] }
+      : judgeLooks(files, rangeCommits(base, { cwd: root, merges: true }), bareCode);
   for (const say of looks.says) console.log(say);
   if (looks.notSeen > 0 && process.env.GITHUB_ACTIONS)
     console.log(`::warning title=Not checked by eye::${looks.notSeen} file(s), see the log`);
@@ -354,9 +358,7 @@ async function proveCode(values, { root, base, files, commits }) {
     const tools = plan.bare.filter(({ file }) => isToolCode(file)).map(({ file }) => file);
     if (values.node && tools.length > 0)
       console.log(`  no check without the game comes with ${tools.join(", ")}`);
-    console.log(
-      `prove-check pass here: ${plan.tries.length} check(s) are proven by another job`,
-    );
+    console.log(`prove-check pass here: ${plan.tries.length} check(s) are proven by another job`);
     return 0;
   }
   const dirty = execFileSync(
