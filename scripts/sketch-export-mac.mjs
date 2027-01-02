@@ -201,8 +201,6 @@ function fail(message) {
   process.exit(1);
 }
 
-// The music an app must carry. It throws when a file the manifests name is absent or is not the one that was cut:
-// the game would play without its recorded bands and say so only in its log.
 export function musicToShip(packsDir, stemsFrom) {
   const tracks = trackedManifests(packsDir);
   const manifests = {};
