@@ -185,7 +185,7 @@ func _setup() -> void:
 		for tick in int(spec.get("ticks", 900 if not slots.is_empty() else 90)):
 			await physics_frame
 		await process_frame
-		if fight == "respawn" and not _still_active():
+		if (slots.is_empty() or fight == "respawn") and not _still_active():
 			_fail("scene did not stay active")
 			return
 		print("SETUP OK ", spec.id, " ", game.flow.state_name(), " ", _workload())
@@ -351,7 +351,7 @@ func _begin_combat_sample() -> void:
 	struck = 0
 	mobs_at_start = LoadSlot.living(slots)
 	sampling = true
-	if fight == "real":
+	if fight == "real" and not slots.is_empty():
 		game.world.director.stage_time = float(spec.get("stage_time", 180.0))
 		game.world.director.paused = false
 
@@ -557,6 +557,7 @@ func _sample() -> void:
 		game.world.director.paused = true
 		await physics_frame
 		await process_frame
+		cost.report.standing = _standing()
 		await cost.take_apart()
 	var file := FileAccess.open(output, FileAccess.WRITE)
 	if file == null:

@@ -9,6 +9,7 @@ import test from "node:test";
 import { configuredXdgDataHome } from "./lib/godot-runtime.mjs";
 import {
   costMarkdown,
+  eachSecond,
   groupParts,
   guardLoad,
   markdown,
@@ -657,8 +658,10 @@ test("the cost page gives times only for a real card", () => {
 
 test("a stall in one pass neither leads the cost table nor hides", () => {
   const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
-  const pass = (shed, flora) => {
+  let number = 0;
+  const pass = (shed, flora, more = {}) => {
     const parts = {
+      ...more,
       "props/Shed": cost(50, 500, shed, 0),
       "plants/Flora": cost(10, 100, flora, 0),
       "props/Empty": cost(0, 0, 50, 0),
@@ -669,7 +672,7 @@ test("a stall in one pass neither leads the cost table nor hides", () => {
       texture_mb: 1,
       cost: { pictures: [{ ...picture, parts, passes }] },
     };
-    return { results: { [spec.id]: summarizeSample(data, spec) } };
+    return { pass: ++number, results: { [spec.id]: summarizeSample(data, spec) } };
   };
   const page = costMarkdown({ passes: [pass(50, 2), pass(4, 2.2), pass(3, 1.9)] }).join("\n");
   assert.match(page, /\| props\/Shed \|.* 4\.00 \| 0\.00 \| 3\.00 to 50\.00, .*NOT USABLE \|/);
@@ -678,6 +681,20 @@ test("a stall in one pass neither leads the cost table nor hides", () => {
   assert.match(page, /\| glow \| 4\.00 .*NOT USABLE/);
   assert.doesNotMatch(page, /Empty/);
   assert.doesNotMatch(page, /taken apart once/);
+  const steady = Object.fromEntries(
+    Array.from({ length: 13 }, (_, i) => [`props/Steady${i}x`, cost(20, 200, 0.5 + i / 100, 0)]),
+  );
+  const cliffs = (ms) => ({ ...steady, "terrain/Cliffs": cost(30, 300, ms, 0) });
+  const long = costMarkdown({
+    passes: [
+      pass(1, 1, { ...cliffs(3), "effects/danger": cost(1, 10, 50, 0) }),
+      pass(1, 1, cliffs(5)),
+      pass(1, 1, cliffs(8)),
+    ],
+  }).join("\n");
+  assert.match(long, /\| terrain\/Cliffs \|.* 5\.00 \|.*NOT USABLE \|/);
+  assert.match(long, /\| effects\/danger \|.*NOT USABLE, seen in one pass \|/);
+  assert.ok(long.indexOf("effects/danger") > long.indexOf("props/Steady12x"));
   const one = costMarkdown({ passes: [pass(50, 2)] }).join("\n");
   assert.match(one, /taken apart once/);
   assert.doesNotMatch(one, /NOT USABLE|Between the passes/);
@@ -685,7 +702,7 @@ test("a stall in one pass neither leads the cost table nor hides", () => {
 
 test("the park's own fight is the standard, and every result says which fight it was", async () => {
   const fights = (argv) => options(argv).targets.map((target) => target.fight);
-  assert.deepEqual(fights(["--only", "park_dam,s4_horde60"]), [undefined, "real"]);
+  assert.deepEqual(fights(["--only", "park_dam,s4_horde60"]), ["none", "real"]);
   assert.deepEqual(fights(["--ride", "--only", "ride_fight_24"]), ["real"]);
   assert.deepEqual(fights(["--only", "s4_horde60", "--fight", "respawn"]), ["respawn"]);
   assert.throws(() => options(["--fight", "toString"]), /real, respawn, undying/);
@@ -729,4 +746,31 @@ test("the park's own fight is the standard, and every result says which fight it
     await page("respawn"),
     /fight "respawn", STRESS TEST, every fallen machine is replaced/,
   );
+});
+
+test("a long stall keeps its place among the seconds, and a failed pass keeps its number", async () => {
+  const row = (ms) => ({
+    frametime_ms: ms,
+    physics_ms: 1,
+    physics_ticks: 1,
+    standing: 9,
+    fallen: 0,
+    struck: 0,
+  });
+  const seconds = eachSecond([row(500), row(2600), row(500)]);
+  assert.deepEqual(
+    seconds.map((second) => second?.pictures ?? 0),
+    [2, 0, 0, 1],
+  );
+  const config = options(["--only", "s4_horde60", "--passes", "2", "--sample-s", "0.5"]);
+  const run = (spec, pass) => {
+    if (pass === 1) throw Object.assign(new Error("time limit"), { view: true });
+    return sample(spec);
+  };
+  const page = markdown({
+    ...(await measure(config, run, () => ({ loadavg: [1] }))),
+    wallpaper_paused: true,
+  });
+  assert.match(page, /- Pass 2: fight "real"/);
+  assert.doesNotMatch(page, /- Pass 1: fight/);
 });
