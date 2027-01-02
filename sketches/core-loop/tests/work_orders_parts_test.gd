@@ -16,6 +16,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const T := preload("res://tests/support/t.gd")
+const Push := preload("res://tests/workshop/push.gd")
 
 const DIR := "user://work_orders_parts_test/"
 const FULL := Vector2i(1600, 900)
@@ -35,7 +36,7 @@ func _run() -> void:
 	await _listed_and_laid_out()
 	await _pressing()
 	await _fits()
-	_chosen_stay_listed()
+	await _chosen_stay_listed()
 	_pilots_named()
 	_license_cards()
 	_locked_rows()
@@ -206,7 +207,8 @@ func _fits() -> void:
 	page.free()
 
 
-# Whether an order is listed and reads chosen, and a press takes it off the page and out of the pins.
+# Whether an order is listed and reads chosen, and Enter on its row takes it off the page and out of the pins, with
+# the focus still on something in the page.
 func _check_chosen(page: Page, profile: Profile, id: String, what: String) -> void:
 	var listed := page.order_rows.has(id)
 	var reads := false
@@ -216,9 +218,17 @@ func _check_chosen(page: Page, profile: Profile, id: String, what: String) -> vo
 		reads = btn.accessibility_description.begins_with("chosen") and ring != null and ring.texture == Icons.shape("ring_dot")
 	@warning_ignore("return_value_discarded")
 	_t.check("%s stays listed as chosen" % what, listed and reads, "%s listed %s" % [id, listed])
-	var _pressed := page.press_order(id)
+	if listed:
+		await _settle_layout()
+		var row: Button = page.order_rows[id]
+		row.grab_focus()
+		Push.key(root, KEY_ENTER)
+		await _settle_layout()
 	@warning_ignore("return_value_discarded")
-	_t.check("and a press drops %s" % what, listed and not id in WorkOrders.active_ids(profile))
+	_t.check("and Enter drops %s" % what, listed and not id in WorkOrders.active_ids(profile))
+	var focus := root.gui_get_focus_owner()
+	@warning_ignore("return_value_discarded")
+	_t.check("with the focus kept in the page after %s" % what, listed and focus != null and page.is_ancestor_of(focus))
 
 
 func _chosen_stay_listed() -> void:
@@ -234,7 +244,7 @@ func _chosen_stay_listed() -> void:
 	page.refresh(profile)
 	@warning_ignore("return_value_discarded")
 	_t.check("the offers rotated past a taken shift order", taken and not offered in WorkOrders.shift_offers(profile))
-	_check_chosen(page, profile, offered, "a shift order the offers left")
+	await _check_chosen(page, profile, offered, "a shift order the offers left")
 	@warning_ignore("return_value_discarded")
 	_t.check("which is then gone from the page", not page.order_rows.has(offered))
 	page.free()
@@ -245,7 +255,7 @@ func _chosen_stay_listed() -> void:
 	page.refresh(profile, false)
 	@warning_ignore("return_value_discarded")
 	_t.check("a crew order was taken that only a sitting opens", taken and not WorkOrders.unlocked(crew, profile))
-	_check_chosen(page, profile, crew, "a crew order from a sitting")
+	await _check_chosen(page, profile, crew, "a crew order from a sitting")
 	page.free()
 
 

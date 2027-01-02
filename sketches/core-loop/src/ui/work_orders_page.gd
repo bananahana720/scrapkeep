@@ -173,6 +173,8 @@ func press_order(order_id: String) -> bool:
 		_suppress_focus_audio = true
 		order_rows[focus_id].grab_focus()
 		_suppress_focus_audio = false
+	else:
+		focus_first()
 	_play_ui("menu_confirm" if changed else "menu_back")
 	return changed
 
