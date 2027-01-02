@@ -1205,7 +1205,8 @@ func way_back(ball: Vector3, velocity: Vector3, harms := Callable()) -> Dictiona
 		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
 	_safe.came_back()
 	if harms.is_valid():
-		_safe.settle(func(at: Vector2) -> bool: return harms.call(drop_point(at.x, at.y)))
+		var ground: SafeGround = _safe
+		ground.settle(func(spot: Vector2) -> bool: return harms.call(drop_point(spot.x, spot.y)))
 	var at: Vector2 = _safe.place()
 	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
 

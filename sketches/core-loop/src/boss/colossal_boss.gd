@@ -1,5 +1,6 @@
 extends Node
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -138,7 +139,8 @@ func hold_ball_in() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	if Vector2(ball.x - pad.global_position.x, ball.z - pad.global_position.z).length() > bound_r():
 		var at := rescue_point(ball)
-		ctx.player.bring_back(at, rescue_velocity(at, ctx.player.state.velocity))
+		var player: PlayerBall = ctx.player
+		player.bring_back(at, rescue_velocity(at, ctx.player.state.velocity))
 
 
 # How far out a ball may go before it is set back in the arena.

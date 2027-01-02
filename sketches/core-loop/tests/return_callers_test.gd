@@ -42,14 +42,18 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
+func _check(label: String, ok: bool, detail := "") -> void:
+	var _passed := t.check(label, ok, detail)
+
+
 func _callers() -> void:
 	var found: Array[String] = []
 	_read(SRC, found)
 	found.sort()
 	var more := found.filter(func(one: String) -> bool: return one not in PLACERS or found.count(one) > 1)
 	var gone := PLACERS.filter(func(one: String) -> bool: return one not in found)
-	t.check("only arrivals place the ball with reset_to, every way back calls bring_back", more.is_empty(), "new: %s" % [more])
-	t.check("the list names no place that is gone", gone.is_empty(), "gone: %s" % [gone])
+	_check("only arrivals place the ball with reset_to, every way back calls bring_back", more.is_empty(), "new: %s" % [more])
+	_check("the list names no place that is gone", gone.is_empty(), "gone: %s" % [gone])
 
 
 func _read(folder: String, found: Array[String]) -> void:
@@ -78,8 +82,8 @@ func _flat_mark() -> void:
 	for up: float in [0.0, 0.02, Tuning.RADIUS]:
 		if SafeReturn.clear_of([strip], on + Vector3.UP * up):
 			clear.append(up)
-	t.check("a flat mark burns a ball that lies on it", clear.is_empty(), "clear at %s m up" % [clear])
-	t.check("and none beside it or high above it", SafeReturn.clear_of([strip], -on + Vector3.UP) and SafeReturn.clear_of([strip], on + Vector3.UP * 4.0))
+	_check("a flat mark burns a ball that lies on it", clear.is_empty(), "clear at %s m up" % [clear])
+	_check("and none beside it or high above it", SafeReturn.clear_of([strip], -on + Vector3.UP) and SafeReturn.clear_of([strip], on + Vector3.UP * 4.0))
 	strip.free()
 
 
@@ -88,11 +92,11 @@ func _broom() -> void:
 	floors.descend(2)
 	var ahead := func(seconds: float, far: float) -> Vector3: return Vector3.BACK.rotated(Vector3.UP, floors.broom + floors.broom_rate() * seconds) * far
 	floors.age = Floors.BROOM_START * 0.5
-	t.check("the broom: none comes before it sweeps", floors.broom_due(ahead.call(0.5, Floors.RING)) == INF)
+	_check("the broom: none comes before it sweeps", floors.broom_due(ahead.call(0.5, Floors.RING)) == INF)
 	floors.age = Floors.BROOM_START + 1.0
 	for way: float in [1.0, -1.0]:
 		floors.direction = way
 		for seconds: float in [0.5, 1.4, 3.0]:
-			t.near("the broom: %.1f s ahead, turning %+.0f" % [seconds, way], floors.broom_due(ahead.call(seconds, Floors.RING)), seconds, 0.01)
-		t.eq("the broom: under it, turning %+.0f" % way, floors.broom_due(ahead.call(-0.05, Floors.RING)), 0.0)
-	t.check("the broom: none comes inside or outside its reach", floors.broom_due(ahead.call(0.5, 2.0)) == INF and floors.broom_due(ahead.call(0.5, 31.0)) == INF)
+			var _near := t.near("the broom: %.1f s ahead, turning %+.0f" % [seconds, way], floors.broom_due(ahead.call(seconds, Floors.RING)), seconds, 0.01)
+		var _under := t.eq("the broom: under it, turning %+.0f" % way, floors.broom_due(ahead.call(-0.05, Floors.RING)), 0.0)
+	_check("the broom: none comes inside or outside its reach", floors.broom_due(ahead.call(0.5, 2.0)) == INF and floors.broom_due(ahead.call(0.5, 31.0)) == INF)

@@ -184,7 +184,7 @@ func settle(harms: Callable) -> void:
 		_at = row.at
 		_way = row.way
 		_named_way = row.named_way
-		_kept.resize(i + 1)
+		_kept = _kept.slice(0, i + 1)
 		return
 
 
