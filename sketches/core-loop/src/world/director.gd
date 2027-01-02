@@ -92,7 +92,7 @@ const RISK_BEACON_MAX := 5
 const ARRIVAL := 1.0
 const EXIT_INTERVAL := 0.22
 const AHEAD_SHARE := 0.6
-# A ball that rolls as fast as this leaves a group at its side or behind it standing: four in five never meet it.
+# A ball that rolls as fast as this gets its groups ahead of it, wherever the ground there is in its reach.
 const ROLLING_MS := 14.0
 const AHEAD_CONE := 0.6108652
 const AHEAD_RANGE := Vector2(60.0, 90.0)
@@ -104,7 +104,8 @@ const RIM_SEEK := 24.0
 const FALL_MOST_M := 30.0
 const WALL_STEP_M := 1.0
 const WALL_STEPS := 8
-# A group this far over the ball is out of its reach: it met one in five of those, and every second one on its own level.
+# A group this far over the ball is out of its reach: a fast ball met one in six of those ahead of it, and every second
+# one on its own level, beside or behind it too. Only the first groups of a called horde keep to one side.
 const CLIMB_MOST_M := 10.0
 const SLOPE_SAMPLE_M := 1.8
 const MAX_OVERLOOK_SLOPE_M := 2.0
@@ -2166,6 +2167,8 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 	# A ball that looks at the free side, at a wall or at a crew has nowhere ahead for a group: it comes from another side then.
 	for i in TRIES * (4 if _park_map != null else 1):
 		if i == TRIES:
+			if _one_side and high != Vector2.INF:
+				return high
 			ahead = false
 		var angle: float
 		var dist: float
@@ -2178,11 +2181,12 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 		var spot := ball + heading.rotated(angle) * dist
 		spot.x = clampf(spot.x, play_rect.position.x, play_rect.end.x)
 		spot.y = clampf(spot.y, play_rect.position.y, play_rect.end.y)
+		if high != Vector2.INF and _out_of_reach(spot, ball):
+			continue
 		if spot.distance_to(ball) >= MIN_GAP and (_park_map == null or _park_safe(spot, ball)):
 			if not _out_of_reach(spot, ball):
 				return spot
-			if high == Vector2.INF:
-				high = spot
+			high = spot
 	return high
 
 
