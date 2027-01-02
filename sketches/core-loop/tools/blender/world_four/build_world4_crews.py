@@ -12,8 +12,9 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import one_draw
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+import one_draw  # noqa: E402
+import one_skin  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "/tmp/w4_crews"
 MODE = sys.argv[sys.argv.index("--") + 2] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else "views"
@@ -217,6 +218,73 @@ def add_coal_lump(bm, center, radii, rng, mat_idx=0):
 # 0:clay, 1:clay_dark, 2:bronze, 3:bronze_dark, 4:ash, 5:coal, 6:ember, 7:lamp, 8:tail, 9:bristle, 10:bristle_dark
 
 
+def add_limb(bm, length, r0, r1, belly=0.0, mat_idx=0, cuff=None, joint=2):
+    """A limb from its joint at 0 down to -length: a round pin at the joint, and a cuff of another stuff at its end."""
+    r = max(r0, r1) + belly
+    add_cyl(bm, r0 * 0.92, r0 * 0.92, r0 * 2.3, segs=12, rot=(0, math.pi / 2, 0), mat_idx=joint)
+    add_lathe(bm, [(0.0, -length - 0.02), (r1 * 0.8, -length - 0.02), (r1, -length + 0.04), (r, -length * 0.55), (r0, -0.06), (r0 * 0.7, 0.03), (0.0, 0.04)], segs=12, mat_idx=mat_idx)
+    if cuff is not None:
+        add_torus(bm, r1 * 1.02, 0.028, segs=12, ring_segs=6, center=(0, 0, -length + 0.07), mat_idx=cuff)
+
+
+def add_boot(bm, long, wide, high, upper=1, sole=3):
+    """Its origin is the ball of the foot on the ground, so that the heel can lift over a toe that stays. The ankle is over the heel."""
+    toe, heel = long * 0.36, long * 0.64
+    outline = []
+    for k in range(16):
+        t = math.tau * k / 16.0
+        y = math.cos(t)
+        x = math.sin(t) * wide * 0.5 * (1.0 if y > 0 else 0.86) * (1.0 - 0.06 * y)
+        outline.append((x, (toe - 0.02) * y if y > 0 else (heel - 0.02) * y))
+    rings = []
+    for lift, grow, back in ((0.0, 0.94, 0.0), (0.02, 1.0, 0.0), (0.055, 1.0, 0.0), (0.06, 0.92, 0.0), (high * 0.55, 0.90, 0.02), (high * 0.80, 0.66, 0.05), (high, 0.50, 0.10)):
+        ring = []
+        for x, y in outline:
+            # The upper runs up from a round cap over the toes to the ankle.
+            slope = max(0.0, y / toe) if y > 0 else 0.0
+            z = lift * (1.0 - 0.45 * slope) if lift > 0.06 else lift
+            ring.append(bm.verts.new((x * grow, (y * grow) - back * (1.0 + max(0.0, y) / toe), z)))
+        rings.append(ring)
+    faces = []
+    for n in range(len(rings) - 1):
+        made = [bm.faces.new((rings[n][i], rings[n][(i + 1) % 16], rings[n + 1][(i + 1) % 16], rings[n + 1][i])) for i in range(16)]
+        _assign_mat(made, sole if n < 2 else upper)
+        faces += made
+    ends = [bm.faces.new(list(reversed(rings[0]))), bm.faces.new(rings[-1])]
+    _assign_mat(ends[:1], sole)
+    _assign_mat(ends[1:], upper)
+    bmesh.ops.recalc_face_normals(bm, faces=faces + ends)
+    # Bent a little at the ball where it always folds.
+    add_torus(bm, wide * 0.33, 0.022, segs=12, ring_segs=5, center=(0, -long * 0.30, high * 0.97), mat_idx=2)
+
+
+def add_mitten(bm, side, mat_idx=0, cuff=4):
+    """A closed hand round something that runs across it (x). Its origin is what it holds. The arm comes from behind (-y)."""
+    add_box(bm, (0.17, 0.15, 0.17), center=(0, -0.035, 0.0), bevel=0.055, mat_idx=mat_idx)
+    add_cyl(bm, 0.075, 0.085, 0.12, segs=10, center=(0, -0.13, 0), rot=(math.pi / 2, 0, 0), mat_idx=cuff)
+    # Thumb over the bar on the inner side.
+    add_rod_between(bm, (-side * 0.075, -0.05, 0.055), (-side * 0.055, 0.055, 0.045), radius=0.036, segs=8, mat_idx=mat_idx)
+
+
+def build_limbs(name_prefix, mat_list, root, hip, shoulder, thigh, shin, upper, fore, sleeve, boot):
+    """Two legs and two arms, each in its own piece with its origin in its joint. The game sets them every frame; here they stand."""
+    for sx, l in ((-1, "L"), (1, "R")):
+        for part, length, r0, r1, belly, mi, cuff, at in (
+                ("Thigh", thigh, 0.135, 0.105, 0.015, 1, None, (sx * hip[0], 0, hip[1])),
+                ("Shin", shin, 0.105, 0.085, 0.02, 0, 2, (sx * hip[0], 0, hip[1] - thigh)),
+                ("Upper", upper, 0.115, 0.095, 0.01, sleeve, None, (sx * shoulder[0], 0, shoulder[1])),
+                ("Fore", fore, 0.095, 0.085, 0.02, sleeve, 2, (sx * shoulder[0], 0, shoulder[1] - upper))):
+            bm = bmesh.new()
+            add_limb(bm, length, r0, r1, belly, mi, cuff)
+            link_mesh(f"{name_prefix}_{part}{l}", bm, mat_list, make_empty(f"{name_prefix}_{part}{l}_At", at, root))
+        bm = bmesh.new()
+        add_boot(bm, *boot)
+        link_mesh(f"{name_prefix}_Foot{l}", bm, mat_list, make_empty(f"{name_prefix}_Foot{l}_At", (sx * hip[0], 0.14, 0), root))
+        bm = bmesh.new()
+        add_mitten(bm, sx)
+        link_mesh(f"{name_prefix}_Hand{l}", bm, mat_list, make_empty(f"{name_prefix}_Hand{l}_At", (sx * shoulder[0], 0, shoulder[1] - upper - fore), root))
+
+
 def build_coal_cart(mats_dict, loc=(0, 0, 0), name_prefix="CoalCart"):
     mat_list = [mats_dict[k] for k in ("clay", "clay_dark", "bronze", "bronze_dark", "ash", "coal", "ember")]
     root = make_empty(name_prefix, loc)
@@ -279,57 +347,47 @@ def build_coal_cart(mats_dict, loc=(0, 0, 0), name_prefix="CoalCart"):
 
 
 def build_sweeper(mats_dict, loc=(0, 0, 0), name_prefix="Sweeper"):
+    """2.0 m to the crown. A bell of bristles hangs from the hips and swings, two boots work under it."""
     mat_list = [mats_dict[k] for k in ("clay", "clay_dark", "bronze", "bronze_dark", "ash", "lamp", "tail", "bristle", "bristle_dark")]
     root = make_empty(name_prefix, loc)
+    hip = 0.72
 
-    # 1. Skirt: flared bristle bell (1.9 m wide, 0.75 m tall)
+    # 1. The bell, 1.9 m wide, open below. Its origin is the ring it hangs from, 0.80 m up. Its hem is 0.44 m over the ground, so that the steps
+    # are seen under it.
     bm_s = bmesh.new()
-    add_lathe(bm_s, [
-        (0.0, 0.0), (0.94, 0.0), (0.91, 0.15), (0.84, 0.38),
-        (0.73, 0.58), (0.61, 0.75), (0.57, 0.80), (0.0, 0.80)
-    ], segs=24, mat_idx=8)
-    for k in range(18):
-        a = math.tau * k / 18.0
-        mi = 7 if k % 2 == 0 else 8
-        add_cyl(bm_s, 0.11, 0.072, 0.58, segs=8,
-                center=(0.80 * math.cos(a), 0.80 * math.sin(a), 0.28),
-                rot=(0.30 * math.sin(a), -0.30 * math.cos(a), 0), mat_idx=mi)
-    add_torus(bm_s, 0.62, 0.055, segs=22, ring_segs=8, center=(0, 0, 0.75), mat_idx=2)
-    # Rear tail lamp housing at (0, -0.78, 0.42)
-    add_box(bm_s, (0.44, 0.14, 0.18), center=(0, -0.78, 0.42), bevel=0.04, mat_idx=2)
-    add_box(bm_s, (0.34, 0.06, 0.11), center=(0, -0.84, 0.42), bevel=0.015, mat_idx=6)
-    link_mesh(f"{name_prefix}_Skirt", bm_s, mat_list, root)
+    add_lathe(bm_s, [(0.58, -0.30), (0.86, -0.32), (0.84, -0.26), (0.75, -0.14), (0.62, -0.02), (0.55, 0.05), (0.0, 0.05)], segs=24, mat_idx=8)
+    for k in range(20):
+        a = math.tau * k / 20.0
+        add_cyl(bm_s, 0.125, 0.075, 0.36, segs=8, center=(0.76 * math.cos(a), 0.76 * math.sin(a), -0.18 - 0.02 * (k % 3)),
+                rot=(0.62 * math.sin(a), -0.62 * math.cos(a), 0), mat_idx=7 if k % 2 == 0 else 8)
+    add_torus(bm_s, 0.60, 0.055, segs=22, ring_segs=8, center=(0, 0, 0.0), mat_idx=2)
+    add_box(bm_s, (0.44, 0.14, 0.18), center=(0, -0.87, -0.15), rot=(-0.62, 0, 0), bevel=0.04, mat_idx=2)
+    add_box(bm_s, (0.34, 0.06, 0.11), center=(0, -0.95, -0.17), rot=(-0.62, 0, 0), bevel=0.015, mat_idx=6)
+    link_mesh(f"{name_prefix}_Skirt", bm_s, mat_list, make_empty(f"{name_prefix}_Skirt_At", (0, 0, 0.80), root))
 
-    # 2. Torso
+    # 2. Hips inside it, for the legs, and the chest over it. The chest's origin is its foot.
+    bm = bmesh.new()
+    add_lathe(bm, [(0.0, -0.14), (0.24, -0.13), (0.40, -0.02), (0.44, 0.10), (0.0, 0.10)], segs=16, mat_idx=1)
+    link_mesh(f"{name_prefix}_Hips", bm, mat_list, make_empty(f"{name_prefix}_Hips_At", (0, 0, hip), root))
     bm_t = bmesh.new()
-    add_lathe(bm_t, [
-        (0.0, 0.76), (0.57, 0.76), (0.58, 0.94), (0.54, 1.18),
-        (0.46, 1.38), (0.35, 1.48), (0.0, 1.48)
-    ], segs=20, mat_idx=0)
-    add_torus(bm_t, 0.48, 0.085, segs=20, ring_segs=8, center=(0, 0, 1.36), mat_idx=4)
-    add_cyl(bm_t, 0.14, 0.14, 0.08, segs=12, center=(0, 0.50, 1.12), rot=(math.pi / 2, 0, 0), mat_idx=2)
+    add_lathe(bm_t, [(0.0, -0.02), (0.54, -0.02), (0.55, 0.16), (0.51, 0.38), (0.44, 0.56), (0.34, 0.66), (0.0, 0.66)], segs=20, mat_idx=0)
+    add_torus(bm_t, 0.45, 0.080, segs=20, ring_segs=8, center=(0, 0, 0.55), mat_idx=4)
+    add_cyl(bm_t, 0.14, 0.14, 0.08, segs=12, center=(0, 0.49, 0.32), rot=(math.pi / 2, 0, 0), mat_idx=2)
     for sx in (-1, 1):
-        add_cyl(bm_t, 0.11, 0.11, 0.16, segs=10, center=(sx * 0.54, 0.06, 1.24), rot=(0, math.pi / 2, 0), mat_idx=2)
-        add_rod_between(bm_t, (sx * 0.54, 0.06, 1.24), (sx * 0.52, 0.54, 1.02), radius=0.115, segs=10, mat_idx=4)
-        add_box(bm_t, (0.18, 0.22, 0.16), center=(sx * 0.52, 0.58, 1.00), bevel=0.05, mat_idx=0)
-    link_mesh(f"{name_prefix}_Torso", bm_t, mat_list, root)
+        add_cyl(bm_t, 0.125, 0.11, 0.16, segs=12, center=(sx * 0.50, 0.0, 0.44), rot=(0, sx * math.pi / 2, 0), mat_idx=2)
+    link_mesh(f"{name_prefix}_Chest", bm_t, mat_list, make_empty(f"{name_prefix}_Chest_At", (0, 0, 0.82), root))
 
-    # 3. Head — brow lamp nudged 4 cm forward (0.34 -> 0.38 in Blender Y) per Lead!
-    # Origin at (0, 0, 1.72) so Godot sweeper_view.gd head.position.y = 1.72 matches with zero change.
+    # 3. Head: origin at the neck, 1.46 m up, with the brow lamp.
     bm_h = bmesh.new()
-    add_lathe(bm_h, [
-        (0.0, 1.46 - 1.72), (0.30, 1.46 - 1.72), (0.36, 1.58 - 1.72), (0.37, 1.72 - 1.72),
-        (0.32, 1.86 - 1.72), (0.20, 1.96 - 1.72), (0.0, 2.00 - 1.72)
-    ], segs=20, mat_idx=0)
-    add_torus(bm_h, 0.38, 0.05, segs=22, ring_segs=8, center=(0, 0, 1.66 - 1.72), mat_idx=2)
-    add_box(bm_h, (0.14, 0.14, 0.12), center=(0, 0.34, 1.80 - 1.72), bevel=0.02, mat_idx=2)
-    add_lathe(bm_h, [
-        (0.0, 1.67 - 1.72), (0.11, 1.69 - 1.72), (0.125, 1.80 - 1.72), (0.11, 1.92 - 1.72), (0.0, 1.94 - 1.72)
-    ], segs=12, matrix=Matrix.Translation((0, 0.38, 0)), mat_idx=5)
-    add_lathe(bm_h, [
-        (0.0, 1.93 - 1.72), (0.14, 1.93 - 1.72), (0.11, 1.98 - 1.72), (0.0, 2.00 - 1.72)
-    ], segs=12, matrix=Matrix.Translation((0, 0.38, 0)), mat_idx=2)
-    link_mesh(f"{name_prefix}_Head", bm_h, mat_list, make_empty(f"{name_prefix}_HeadPivot", (0, 0, 1.72), root))
+    add_lathe(bm_h, [(0.0, 0.0), (0.30, 0.0), (0.36, 0.12), (0.37, 0.26), (0.32, 0.40), (0.20, 0.50), (0.0, 0.54)], segs=20, mat_idx=0)
+    add_torus(bm_h, 0.38, 0.05, segs=22, ring_segs=8, center=(0, 0, 0.20), mat_idx=2)
+    add_box(bm_h, (0.40, 0.09, 0.075), center=(0, 0.315, 0.105), bevel=0.022, mat_idx=1)
+    add_box(bm_h, (0.14, 0.14, 0.12), center=(0, 0.34, 0.34), bevel=0.02, mat_idx=2)
+    add_lathe(bm_h, [(0.0, 0.21), (0.11, 0.23), (0.125, 0.34), (0.11, 0.46), (0.0, 0.48)], segs=12, matrix=Matrix.Translation((0, 0.38, 0)), mat_idx=5)
+    add_lathe(bm_h, [(0.0, 0.47), (0.14, 0.47), (0.11, 0.52), (0.0, 0.54)], segs=12, matrix=Matrix.Translation((0, 0.38, 0)), mat_idx=2)
+    link_mesh(f"{name_prefix}_Head", bm_h, mat_list, make_empty(f"{name_prefix}_Head_At", (0, 0, 1.46), root))
+
+    build_limbs(name_prefix, mat_list, root, (0.24, hip), (0.55, 1.26), 0.30, 0.30, 0.42, 0.40, 4, (0.46, 0.28, 0.18))
     return root
 
 
@@ -341,11 +399,19 @@ def build_brush(mats_dict, loc=(0, 0, 0), name_prefix="Brush"):
     bm_f = bmesh.new()
     add_cyl(bm_f, 0.08, 0.08, 5.20, segs=10, center=(0, -3.30, 1.00), rot=(0, math.pi / 2, 0), mat_idx=0)
     for sx in (-2.0, 0.0, 2.0):
-        add_cyl(bm_f, 0.11, 0.11, 0.48, segs=10, center=(sx, -3.30, 1.00), rot=(0, math.pi / 2, 0), mat_idx=2)
+        add_cyl(bm_f, 0.095, 0.095, 0.74, segs=10, center=(sx, -3.30, 1.00), rot=(0, math.pi / 2, 0), mat_idx=2)
     for sx in (-1.3, 1.3):
         add_rod_between(bm_f, (sx, -3.30, 1.00), (0.0, -0.35, 1.02), radius=0.08, segs=8, mat_idx=0)
     add_rod_between(bm_f, (0.0, -3.30, 1.00), (0.0, 0.0, 1.02), radius=0.10, segs=8, mat_idx=1)
     add_lathe(bm_f, [(0.0, 0.86), (0.64, 0.86), (0.54, 1.04), (0.30, 1.22), (0.0, 1.26)], segs=16, mat_idx=0)
+    # The upper rail: with the brush tipped up they hold it by this, like a door before them.
+    add_cyl(bm_f, 0.055, 0.055, 5.00, segs=10, center=(0, -2.30, 1.30), rot=(0, math.pi / 2, 0), mat_idx=0)
+    for sx in (-2.0, 0.0, 2.0):
+        add_cyl(bm_f, 0.075, 0.075, 0.62, segs=10, center=(sx, -2.30, 1.30), rot=(0, math.pi / 2, 0), mat_idx=2)
+    for sx in (-2.42, 2.42):
+        add_rod_between(bm_f, (sx, -2.30, 1.30), (sx, -3.30, 1.00), radius=0.055, segs=8, mat_idx=0)
+    for sx in (-0.73, 0.73):
+        add_rod_between(bm_f, (sx, -2.30, 1.30), (sx, -2.30, 1.00), radius=0.05, segs=8, mat_idx=0)
     for sx in (-1.85, 1.85):
         add_cyl(bm_f, 0.06, 0.06, 0.76, segs=8, center=(sx, -3.30, 0.62), mat_idx=1)
         add_cyl(bm_f, 0.24, 0.24, 0.16, segs=14, center=(sx, -3.30, 0.24), rot=(0, math.pi / 2, 0), mat_idx=1)
@@ -490,6 +556,12 @@ def _export_glb(filepath, *joins):
     print("EXPORTED", filepath, os.path.getsize(filepath), flush=True)
 
 
+def _one_body(filepath, prefix):
+    """All of somebody is one skin, a bone for each part."""
+    names = [o.name for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(prefix + "_")]
+    one_skin.fold(filepath, prefix + "_Body", {name: name.removeprefix(prefix + "_") for name in sorted(names)})
+
+
 def export_all():
     glb_dir = os.path.join(OUT, "glb")
     os.makedirs(glb_dir, exist_ok=True)
@@ -501,6 +573,7 @@ def export_all():
     clear_scene()
     build_sweeper(palette(), (0, 0, 0), name_prefix="Sweeper")
     _export_glb(os.path.join(glb_dir, "w4_sweeper.glb"))
+    _one_body(os.path.join(glb_dir, "w4_sweeper.glb"), "Sweeper")
     # 3. 6 m round brush
     clear_scene()
     build_brush(palette(), (0, 0, 0), name_prefix="Brush")

@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-crown-brass-band-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-crown-brass-band-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_crown_brass_band.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-crown-brass-band-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_crown_brass_band.wav",
    "bpm_before": 117.14,
    "bpm_after": 117.14,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_brass_band/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_brass_band/drums.wav",
      "sha256": "00af7b98374d0273e8c8f98a9788adbc2c3a57b5a2d2fc7366be6a13efc615cd"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_brass_band/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_brass_band/bass.wav",
      "sha256": "509ec1d23599141efec288e8886a0fcee0e24d775b3571c5446dc1bc15931ef5"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_brass_band/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_brass_band/other.wav",
      "sha256": "cc093fd6a7dc1cbdd503ed9b5fd906d1f0337b6907d7e3d0e23e98657fa3e397"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_brass_band/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_brass_band/vocals.wav",
      "sha256": "b9c7e87fd95cca4156aa0db39981dd6878b345b6286506c09aaa544a6ae166e3"
     }
    },

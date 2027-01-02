@@ -6,6 +6,7 @@ extends Node3D
 
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatCrossing := preload("res://src/world/great_crossing.gd")
+const GreatStone := preload("res://src/presentation/great_stone.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const StokerView := preload("res://src/presentation/stoker_view.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
@@ -52,7 +53,8 @@ var ball_at: Callable
 var height: Callable
 var _shadow: Array[Decal] = []
 var _grit: MultiMeshInstance3D
-var _look: ShaderMaterial
+# Only a ball that is drawn is heard on its groove.
+var _grinds := false
 var signs: Array[Dictionary] = []
 var _red := StokerView.near_thin(HeatView.paint(RED, 1.5))
 var _dark := StokerView.near_thin(HeatView.paint(StokerView.BRONZE.darkened(0.4), 0.0))
@@ -91,12 +93,10 @@ func show_signs(from: GreatBall, heard: Callable, ball_where: Callable, ground: 
 # The ball itself, its knocks, and the signs at the roads it rolls over.
 func show_ball(shaken: Callable, roads: Array) -> void:
 	shake = shaken
-	var view := MeshInstance3D.new()
-	view.mesh = worn_ball()
-	_look = stone_look()
-	_look.set_shader_parameter("loose", 0.35)
-	view.material_override = _look
-	stone.body().add_child(view)
+	var view := GreatStone.make()
+	stone.body().skin.add_child(view)
+	GreatStone.show(view, GreatStone.BANDS.size(), 0.0, 0.0)
+	_grinds = true
 	var _heard := stone.knocked.connect(_knock)
 	for road: GreatCrossing in roads:
 		_set_signs(road)
@@ -104,30 +104,6 @@ func show_ball(shaken: Callable, roads: Array) -> void:
 
 func _hear(at: Vector3, db: float, pitch: float, sound: String) -> void:
 	hear.call(at, db, pitch, sound)
-
-
-static func worn_ball() -> ArrayMesh:
-	var whole := SphereMesh.new()
-	whole.radius = GreatBall.RADIUS
-	whole.height = GreatBall.RADIUS * 2.0
-	whole.radial_segments = 48
-	whole.rings = 32
-	var arrays := whole.get_mesh_arrays()
-	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	for i in points.size():
-		points[i].y = maxf(points[i].y, -(GreatBall.RADIUS - GreatBall.FLAT_M))
-	arrays[Mesh.ARRAY_VERTEX] = points
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return out
-
-
-# Bands of worn bronze, so its turning can be seen, and the flat side bright from use.
-static func stone_look() -> ShaderMaterial:
-	var look := ShaderMaterial.new()
-	look.shader = Shader.new()
-	look.shader.code = "shader_type spatial;\n#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nuniform float loose = 0.0;\nuniform float heat = 0.0;\nuniform float bands = 4.0;\nvarying vec3 p;\nvoid vertex() { p = VERTEX; }\nvoid fragment() {\n\tif (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }\n\tfloat band = step(abs(p.x), 1.2) * step(0.5, bands) + step(abs(p.x - 5.0), 0.5) * step(1.5, bands) + step(abs(p.x + 5.0), 0.5) * step(2.5, bands) + step(abs(p.z), 0.5) * 0.7 * step(3.5, bands);\n\tfloat worn = smoothstep(-6.7, -7.0, p.y);\n\tALBEDO = mix(mix(vec3(0.42, 0.38, 0.33), vec3(0.55, 0.36, 0.16), clamp(band, 0.0, 1.0)), vec3(0.85, 0.8, 0.7), worn);\n\tROUGHNESS = mix(0.85, 0.3, max(worn, clamp(band, 0.0, 1.0) * 0.8));\n\tEMISSION = vec3(0.5, 0.42, 0.3) * loose * clamp(band, 0.0, 1.0) + vec3(1.6, 0.5, 0.1) * heat;\n}"
-	return look
 
 
 func _knock(kind: String, at: Vector3) -> void:
@@ -248,15 +224,11 @@ static func lay_shadow(patches: Array[Decal], soon: Array[Dictionary]) -> void:
 		patch.modulate = Color(1, 1, 1, lerpf(SHADOW_DARK.y, SHADOW_DARK.x, far))
 
 
-# The mark of the lap nearest to the player as it is passed next, and in how many seconds. Below 0 just after a pass.
+# The mark nearest to the player that is passed next or was just now, and in how many seconds. Below 0 just after a pass.
 func _next_pass(here: Vector3) -> Vector2:
-	var lap := stone.path.lap_s()
 	var out := Vector2(0.0, INF)
-	var mark := stone.path.nearest(here)
-	for m: float in [mark, stone.path.lap_m() - mark] if stone.path.returns else [mark]:
-		var wait := stone.path.wait_on_lap(m, stone.clock)
-		if wait > lap * 0.5:
-			wait -= lap
+	for m in stone.path.marks_near(here):
+		var wait := stone.path.passes(m, stone.clock)
 		if absf(wait) < absf(out.y):
 			out = Vector2(m, wait)
 	return out
@@ -303,6 +275,6 @@ func _process(delta: float) -> void:
 		var from: Vector3 = ball_at.call()
 		_hear(from + (stone.centre() - from).limit_length(RUMBLE_AT_M), lerpf(-8.0, 6.0, near), lerpf(0.45, 0.6, near), "rockfall_boom")
 	_grind_in -= delta
-	if _look != null and _grind_in <= 0.0 and stone.centre().distance_to(ball_at.call()) < GRIND_HEARD_M:
+	if _grinds and _grind_in <= 0.0 and stone.centre().distance_to(ball_at.call()) < GRIND_HEARD_M:
 		_grind_in = GRIND_EVERY_S
 		_hear(stone.centre(), -4.0, clampf(0.5 + stone.now.speed / 80.0, 0.5, 1.1), "rock_grind_dust_hiss")

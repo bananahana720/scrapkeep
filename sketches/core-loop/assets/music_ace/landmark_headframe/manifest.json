@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "landmark-headframe-s4102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/landmark-headframe-s4102.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/landmark_headframe.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/landmark-headframe-s4102.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/landmark_headframe.wav",
    "bpm_before": 172.0,
    "bpm_after": 172.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_headframe/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_headframe/drums.wav",
      "sha256": "e6ea18e52c54d25ba6f6336e5123950713940684088cc75f4c031e61b7c84103"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_headframe/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_headframe/bass.wav",
      "sha256": "da5c3d7d27dc6b0b107332453367d9df79368b8f7518c2965bf8ed8c45047703"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_headframe/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_headframe/other.wav",
      "sha256": "cb50e5b32bd28f542c95270ce7836e9f938275bde108a9e68e6524026b824fe7"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_headframe/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_headframe/vocals.wav",
      "sha256": "37ce7d1bf338b83adf3ba60c4482a4cf621d1c46be9d3712cc61eb88d12051d5"
     }
    },

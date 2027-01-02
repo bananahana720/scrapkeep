@@ -790,7 +790,7 @@ jobs:
 
   ci-gate:
     # Into main the name stays the one that the branch rule asks for.
-    name: ${{ needs.changes.outputs.draft == 'true' && github.base_ref != 'main' && 'CI gate for a draft (mark it ready to run the affected Godot tests)' || 'CI gate' }}
+    name: ${{ needs.changes.outputs.draft == 'true' && github.base_ref != 'main' && 'CI gate for a draft (the batch that joins it plays the affected Godot tests)' || 'CI gate' }}
     needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-full]
     # A newer push cancels this run. With always() the gate still waited for a free machine then, up to 21 minutes, and
     # the newer run waited behind it. Into main it stays: there the gate is a required check, and a skipped one passes.
