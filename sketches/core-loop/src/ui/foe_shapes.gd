@@ -116,6 +116,7 @@ const SMALL_BELOW := 100.0
 const HAZARDS := {
 	"flood": "flood",
 	"grapple_sluice": "flood",
+	"curse_ball": "mud",
 	"silt_boil": "mud",
 	"cinder_floor": "fire",
 	"heat_cook_off": "fire",

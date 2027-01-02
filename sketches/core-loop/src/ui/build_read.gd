@@ -164,7 +164,7 @@ func refresh(run, overflow := 0, class_id := "", effective := {}) -> void:
 			var cs: Dictionary = run.curse_summary()
 			if bool(cs.get("cursed", false)) or int(cs.get("total_stacks", 0)) > 0:
 				var pct := roundi(float(cs.get("damage_bonus", 0.0)) * 100.0)
-				var curse_line := "Curses %d (+%d%% hit bonus)" % [int(cs.get("total_stacks", 0)), pct]
+				var curse_line := "Curses %d (+%d%% hit bonus). A dark ball rolls your line behind you. Hit its back to break one." % [int(cs.get("total_stacks", 0)), pct]
 				var count := int(cs.get("total_stacks", 0))
 				_entry("curse_counter", "1 curse" if count == 1 else "%d curses" % count, curse_line, "+%d%% hit" % pct)
 

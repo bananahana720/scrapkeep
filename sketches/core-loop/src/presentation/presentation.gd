@@ -25,6 +25,7 @@ const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const StatusMarks := preload("res://src/presentation/status_marks.gd")
+const CurseBall := preload("res://src/combat/curse_ball.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const ThrowMark := preload("res://src/presentation/throw_mark.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
@@ -620,6 +621,12 @@ func _on_boil_quelled(_at: Vector3) -> void:
 	audio.stop("boil_rumble")
 
 
+# Each turn of the dark ball is heard from where it is, so a player who looks elsewhere knows it comes.
+func _on_curse_coming(at: Vector3) -> void:
+	@warning_ignore("unsafe_method_access")
+	var _heard: bool = audio.play_at("world_fact", at, 0.0, 0.7, "SFX", "boil_rumble")
+
+
 func _on_windup_phase(facts: Dictionary, enemy: Node) -> void:
 	if facts.is_empty():
 		return
@@ -715,6 +722,8 @@ func _physics_process(delta: float) -> void:
 		_boils_wired = true
 		ctx.spawner.boils.rumbled.connect(_on_boil_rumbled)
 		ctx.spawner.boils.quelled.connect(_on_boil_quelled)
+		var curse: CurseBall = ctx.spawner.curse_ball
+		var _wired := curse.coming.connect(_on_curse_coming)
 	var active := {}
 	for enemy in get_tree().get_nodes_in_group("windup_subject"):
 		if enemy.get("kind") not in ["warden", "swarm_remnant"] or not enemy.has_method("is_dead") or enemy.is_dead():
