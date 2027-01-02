@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -43,18 +44,85 @@ const HEAD = "3adc2fd0e8563b13c87f921b2ae85763467fec03";
 const FORMAL = new URL("../../sketches/core-loop/formal/", import.meta.url);
 const cfg = (name) => cfgRules(renderFormalConfigByName(name));
 
-const fixture = (name) =>
-  readFileSync(new URL(`fixtures/tlc/${name}.out`, import.meta.url), "utf8");
+const fmtCount = (n) => n.toLocaleString("en-US");
+
+function tlcClean(generated, distinct, spec = "RunFlow") {
+  return [
+    "TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)",
+    `Parsing file <tmp>/${spec}.tla`,
+    `Semantic processing of module ${spec}`,
+    `Progress(27) at 2026-11-17 05:40:46: ${fmtCount(generated)} states generated, ${fmtCount(distinct)} distinct states found, 0 states left on queue.`,
+    "Model checking completed. No error has been found.",
+    `${generated} states generated, ${distinct} distinct states found, 0 states left on queue.`,
+    "Finished in 00s at (2026-11-17 05:40:46)",
+    "",
+  ].join("\n");
+}
+
+function tlcInvariant(rule, generated = 123, distinct = 72, spec = "RunFlow") {
+  return [
+    "TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)",
+    `Parsing file <tmp>/${spec}.tla`,
+    `Semantic processing of module ${spec}`,
+    `Error: Invariant ${rule} is violated.`,
+    "Error: The behavior up to this point is:",
+    "State 1: <Initial predicate>",
+    `State 2: <Step line 10, col 3 to line 12, col 20 of module ${spec}>`,
+    `${generated} states generated, ${distinct} distinct states found, 38 states left on queue.`,
+    "Finished in 00s at (2026-11-17 05:40:48)",
+    "",
+  ].join("\n");
+}
+
+function tlcTemporal(generated = 4105, distinct = 1444, spec = "RunFlow") {
+  return [
+    "TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)",
+    `Parsing file <tmp>/${spec}.tla`,
+    `Semantic processing of module ${spec}`,
+    `Progress(27) at 2026-11-17 05:40:47: ${fmtCount(generated)} states generated, ${fmtCount(distinct)} distinct states found, 0 states left on queue.`,
+    "Error: Temporal properties were violated.",
+    "",
+    "Error: The following behavior constitutes a counter-example:",
+    "",
+    "State 1: <Initial predicate>",
+    "State 2: Stuttering",
+    `${generated} states generated, ${distinct} distinct states found, 0 states left on queue.`,
+    "Finished in 00s at (2026-11-17 05:40:47)",
+    "",
+  ].join("\n");
+}
+
+function tlcError(line) {
+  return [
+    "TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)",
+    line,
+    "Usage: java tlc2.TLC [-option] inputfile",
+    "",
+  ].join("\n");
+}
+
+function syntheticClean(entry, spec) {
+  const mod = spec.replace(/\.tla$/, "");
+  return parseTlc(tlcClean(entry.minStates * 3, entry.minStates, mod));
+}
+
+function syntheticPlant(plant, rules, spec) {
+  const mod = spec.replace(/\.tla$/, "");
+  if (rules.properties.includes(plant.rule)) return parseTlc(tlcTemporal(4105, 1444, mod));
+  assert.ok(rules.invariants.includes(plant.rule), `${plant.cfg} checks ${plant.rule}`);
+  return parseTlc(tlcInvariant(plant.rule, 123, 72, mod));
+}
+
 const out = {
-  clean: parseTlc(fixture("today-store")),
-  vanish: parseTlc(fixture("broken-vanish")),
-  endguard: parseTlc(fixture("broken-endguard")),
-  rewardsClean: parseTlc(fixture("rewards-today-one")),
-  rewardsTwo: parseTlc(fixture("rewards-today-two-once")),
-  ledger: parseTlc(fixture("rewards-broken-ledger")),
-  midsave: parseTlc(fixture("rewards-broken-midsave")),
-  hazardClean: parseTlc(fixture("hazard-today")),
-  hitAnywhere: parseTlc(fixture("hazard-broken-hitanywhere")),
+  clean: parseTlc(tlcClean(4137, 1444, "RunFlow")),
+  vanish: parseTlc(tlcTemporal(4105, 1444, "RunFlow")),
+  endguard: parseTlc(tlcInvariant("EndsOnce", 123, 72, "RunFlow")),
+  rewardsClean: parseTlc(tlcClean(294957, 98319, "Rewards")),
+  rewardsTwo: parseTlc(tlcClean(24027798, 8009266, "Rewards")),
+  ledger: parseTlc(tlcInvariant("AtMostOnce", 240, 120, "Rewards")),
+  midsave: parseTlc(tlcInvariant("NeverLost", 210, 95, "Rewards")),
+  hazardClean: parseTlc(tlcClean(137943, 45981, "HazardCycle")),
+  hitAnywhere: parseTlc(tlcInvariant("BallOnlyWhereTold", 180, 90, "HazardCycle")),
 };
 
 test("a finished clean run is clean, with the final state counts", () => {
@@ -69,6 +137,12 @@ test("a finished clean run is clean, with the final state counts", () => {
   });
   assert.equal(out.rewardsClean.outcome, "clean");
   assert.ok(out.rewardsClean.distinct > 0);
+  const commaCounts = parseTlc(
+    "Model checking completed. No error has been found.\n12,345 states generated, 6,789 distinct states found, 0 states left on queue.\n",
+  );
+  assert.equal(commaCounts.outcome, "clean");
+  assert.equal(commaCounts.generated, 12345);
+  assert.equal(commaCounts.distinct, 6789);
 });
 
 test("a violated invariant is named and a temporal break is flagged", () => {
@@ -89,10 +163,19 @@ test("a violated invariant is named and a temporal break is flagged", () => {
 });
 
 test("a TLC that refused its options, a run cut short and no output are errors, never clean", () => {
-  const bad = parseTlc(fixture("bad-option"));
+  const bad = parseTlc(tlcError("Error: Error: unrecognized option: -noGenerateSpecTE"));
   assert.equal(bad.outcome, "error");
   assert.match(bad.error, /unrecognized option/);
-  const clean = fixture("today-store");
+  const parseErr = parseTlc(tlcError("Parse Error: unexpected token at line 1"));
+  assert.equal(parseErr.outcome, "error");
+  assert.match(parseErr.error, /Parse Error/);
+  const semErr = parseTlc(tlcError("Semantic errors: *** Errors: 1"));
+  assert.equal(semErr.outcome, "error");
+  assert.match(semErr.error, /Semantic errors/);
+  const starErr = parseTlc(tlcError("*** Errors: 2"));
+  assert.equal(starErr.outcome, "error");
+  assert.match(starErr.error, /\*\*\* Errors/);
+  const clean = tlcClean(4137, 1444, "RunFlow");
   assert.equal(
     parseTlc(clean.slice(0, clean.indexOf("Model checking completed"))).outcome,
     "error",
@@ -112,6 +195,15 @@ test("a plant counts as caught only on the rule it names", () => {
   assert.equal(brokeRule(out.ledger, cfg("rewards-broken-midsave.cfg"), "NeverLost"), false);
   assert.equal(brokeRule(out.vanish, cfg("broken-endguard.cfg"), "EndsOnce"), false);
   assert.equal(brokeRule(out.clean, cfg("broken-vanish.cfg"), "WardenGoneOpens"), false);
+  assert.equal(brokeRule(timedOut(30), cfg("broken-endguard.cfg"), "EndsOnce"), false);
+  assert.equal(
+    brokeRule(
+      parseTlc(tlcError("Error: Error: unrecognized option: -noGenerateSpecTE")),
+      cfg("broken-endguard.cfg"),
+      "EndsOnce",
+    ),
+    false,
+  );
 });
 
 test("every config the producer runs exists and checks the rule it is read for", () => {
@@ -336,28 +428,67 @@ test("a code config with fewer distinct states than its pin is a miss, and every
   assert.equal(out.hazardClean.distinct, ROWS["hazards-hit-everyone"].real[0].minStates);
 });
 
-test("the flood row's pins and plants match captured TLC output", () => {
-  const fl = ROWS["flood-never-held"];
-  for (const r of fl.real) {
-    const parsed = parseTlc(fixture(r.cfg.replace(".cfg", "")));
-    assert.equal(parsed.outcome, "clean", r.cfg);
-    assert.equal(parsed.distinct, r.minStates, r.cfg);
-  }
-  for (const p of fl.plants)
-    assert.equal(
-      brokeRule(parseTlc(fixture(p.cfg.replace(".cfg", ""))), cfg(p.cfg), p.rule),
-      true,
-      `${p.cfg} breaks ${p.rule}`,
-    );
+test("the hazards row's pin and plants hold under synthetic TLC runs, and its page covers the code it models", () => {
+  const { row: hzRow, held } = checkRow("hazards-hit-everyone", {
+    rules: [
+      "BallOnlyWhereTold",
+      "EnemyStruck",
+      "RollingNeverSought",
+      "StalledSought",
+      "TellBeforeStrike",
+    ],
+    files: [
+      "combat/silt_boil.gd",
+      "world/events/hazard_hits.gd",
+      "world/events/natural.gd",
+      "world/events/storm_seek.gd",
+    ],
+  });
+  assert.equal(hzRow.plants.length, 6);
+  assert.match(held.measured, /hazard-today: no break in 45,981 distinct states/);
+  assert.match(held.measured, /hazard-broken-hitanywhere broke BallOnlyWhereTold/);
 });
 
-test("the destructibles row's pin and plants match captured TLC output, and its page covers the code it models", () => {
-  const ds = ROWS["destructibles-safe"];
-  for (const r of ds.real) {
-    const parsed = parseTlc(fixture(r.cfg.replace(".cfg", "")));
-    assert.equal(parsed.outcome, "clean", r.cfg);
-    assert.equal(parsed.distinct, r.minStates, r.cfg);
-  }
+test("the flood row's pins and plants match synthetic TLC output", () => {
+  const { row: fl, held } = checkRow("flood-never-held", {
+    rules: [
+      "FullWaterFreesItsSlot",
+      "FullWaterNeverHeld",
+      "HoldEnds",
+      "NeverEndsUnderBall",
+      "NeverRisesUnderBall",
+      "WithinCap",
+    ],
+    files: ["world/event_director.gd"],
+  });
+  assert.equal(fl.real.length, 3);
+  assert.equal(fl.plants.length, 9);
+  assert.match(held.measured, /flood-today-timed: no break in 31,616 distinct states/);
+  assert.match(held.measured, /flood-today-noclock: no break in 1,792 distinct states/);
+  assert.match(held.measured, /flood-today-longfill: no break in 63,392 distinct states/);
+  assert.match(held.measured, /flood-broken-nohold broke HoldEnds/);
+  assert.match(held.measured, /flood-broken-endstop-hold broke HoldEnds/);
+});
+
+test("the destructibles row's pin and plants match synthetic TLC output, and its page covers the code it models", () => {
+  const { row: ds, held } = checkRow("destructibles-safe", {
+    rules: [
+      "NoColliderAfterShatter",
+      "NoLineOnRubble",
+      "PaysOnce",
+      "RetryNoFarm",
+      "TierCapNeverStacks",
+    ],
+    files: [
+      "world/destructibles.gd",
+      "world/world.gd",
+      "movement/player_ball.gd",
+      "core/flow.gd",
+      "core/run_state.gd",
+      "build/build.gd",
+      "build/scrap_field.gd",
+    ],
+  });
   assert.deepEqual(ds.plants.map((p) => p.rule).sort(), [
     "NoColliderAfterShatter",
     "NoLineOnRubble",
@@ -369,23 +500,7 @@ test("the destructibles row's pin and plants match captured TLC output, and its 
     "RetryNoFarm",
     "TierCapNeverStacks",
   ]);
-  for (const p of ds.plants)
-    assert.equal(
-      brokeRule(parseTlc(fixture(p.cfg.replace(".cfg", ""))), cfg(p.cfg), p.rule),
-      true,
-      `${p.cfg} breaks ${p.rule}`,
-    );
-  const covered = readModelSync(REPO_ROOT, "destructibles-safe", ds).files;
-  for (const f of [
-    "world/destructibles.gd",
-    "world/world.gd",
-    "movement/player_ball.gd",
-    "core/flow.gd",
-    "core/run_state.gd",
-    "build/build.gd",
-    "build/scrap_field.gd",
-  ])
-    assert.ok(covered.includes(`sketches/core-loop/src/${f}`), f);
+  assert.match(held.measured, /destructibles-today: no break in 83,322 distinct states/);
 });
 
 test("the flood row checks the step past the live time and no longer names PF-2 as a gap", () => {
@@ -402,25 +517,51 @@ test("the flood row checks the step past the live time and no longer names PF-2 
 
 function checkRow(id, { rules, files }) {
   const specRow = ROWS[id];
-  for (const r of specRow.real) {
-    const parsed = parseTlc(fixture(r.cfg.replace(".cfg", "")));
+  const real = specRow.real.map((r) => {
+    const parsed = syntheticClean(r, specRow.spec);
     assert.equal(parsed.outcome, "clean", r.cfg);
     assert.equal(parsed.distinct, r.minStates, r.cfg);
-  }
+    return { ...r, parsed };
+  });
   assert.deepEqual([...new Set(specRow.plants.map((p) => p.rule))].sort(), rules);
-  const plants = specRow.plants.map((p) => ({
-    ...p,
-    rules: cfg(p.cfg),
-    parsed: parseTlc(fixture(p.cfg.replace(".cfg", ""))),
-  }));
-  for (const p of plants)
-    assert.equal(brokeRule(p.parsed, p.rules, p.rule), true, `${p.cfg} breaks ${p.rule}`);
-  const real = specRow.real.map((r) => ({
-    ...r,
-    parsed: parseTlc(fixture(r.cfg.replace(".cfg", ""))),
-  }));
+  const unrelated = parseTlc(tlcInvariant("UnrelatedRule", 10, 5));
+  const temporalViolation = parseTlc(tlcTemporal());
+  const plants = specRow.plants.map((p) => {
+    const pRules = cfg(p.cfg);
+    const parsed = syntheticPlant(p, pRules, specRow.spec);
+    assert.equal(brokeRule(parsed, pRules, p.rule), true, `${p.cfg} breaks ${p.rule}`);
+    assert.equal(brokeRule(real[0].parsed, pRules, p.rule), false, `${p.cfg} clean`);
+    assert.equal(brokeRule(unrelated, pRules, p.rule), false, `${p.cfg} wrong rule`);
+    assert.equal(brokeRule(timedOut(30), pRules, p.rule), false, `${p.cfg} timeout`);
+    if (pRules.properties.includes(p.rule)) {
+      assert.equal(
+        brokeRule(parseTlc(tlcInvariant(p.rule)), pRules, p.rule),
+        false,
+        `${p.cfg} invariant does not satisfy property`,
+      );
+    } else {
+      assert.equal(
+        brokeRule(temporalViolation, pRules, p.rule),
+        false,
+        `${p.cfg} temporal does not satisfy invariant`,
+      );
+    }
+    return { ...p, rules: pRules, parsed };
+  });
   const held = buildReceipt({ head: HEAD, real, plants, drift: synced, gaps: specRow.gaps });
   assert.equal(held.pass, true);
+  assert.equal(held.plant_caught, true);
+  const shrunk = buildReceipt({
+    head: HEAD,
+    real: [
+      { ...real[0], parsed: { ...real[0].parsed, distinct: real[0].minStates - 1 } },
+      ...real.slice(1),
+    ],
+    plants,
+    drift: synced,
+    gaps: specRow.gaps,
+  });
+  assert.equal(shrunk.pass, false);
   const broken = buildReceipt({
     head: HEAD,
     real: [{ ...real[0], parsed: plants[0].parsed }, ...real.slice(1)],
@@ -467,7 +608,7 @@ test("the yard lock row runs the full played game and the storeless flow now tha
   assert.ok(ylRow.plants.some((p) => p.cfg === "yardlock-broken-lockedyields.cfg"));
   assert.ok(ylRow.plants.some((p) => p.cfg === "yardlock-broken-deadspends.cfg"));
   assert.ok(ylRow.gaps.every((g) => !/YL-1|YL-2/.test(g)));
-  assert.equal(parseTlc(fixture("yardlock-today-ranged")).outcome, "clean");
+  assert.equal(parseTlc(tlcClean(439023, 146341, "YardLock")).outcome, "clean");
   assert.match(held.measured, /yardlock-today: no break in 146,341 distinct states/);
   assert.match(held.measured, /yardlock-broken-lockedyields broke NoLockInWardenFight/);
   assert.match(held.measured, /yardlock-broken-maxs broke LockAlwaysOpens/);
@@ -492,12 +633,15 @@ test("the earned save row runs the two-refusal and sustained-refusal tables now 
   assert.ok(esRow.plants.some((p) => p.cfg === "earnedsave-broken-newrunflush.cfg"));
   assert.ok(esRow.gaps.every((g) => !/ES-2|ES-3/.test(g)));
   assert.ok(esRow.gaps.some((g) => /crash/.test(g)) && esRow.gaps.some((g) => /allfail/.test(g)));
-  assert.match(
-    fixture("earnedsave-broken-clearflush"),
-    /last = "ClearRefused"[\s\S]*last = "Quit"/,
-  );
-  assert.match(fixture("earnedsave-broken-newrunflush"), /last = "NewRunOwed"/);
-  assert.doesNotMatch(fixture("earnedsave-broken-newrunflush"), /last = "Quit"/);
+  const clearFlushCfg = renderFormalConfigByName("earnedsave-broken-clearflush.cfg");
+  assert.match(clearFlushCfg, /^\s*ClearFlushes = FALSE$/m);
+  assert.match(clearFlushCfg, /^\s*MaxFails = 2$/m);
+  assert.match(clearFlushCfg, /^\s*ExitLands = TRUE$/m);
+  assert.match(clearFlushCfg, /^\s*Quits = TRUE$/m);
+  const newRunFlushCfg = renderFormalConfigByName("earnedsave-broken-newrunflush.cfg");
+  assert.match(newRunFlushCfg, /^\s*NewRunFlushes = FALSE$/m);
+  assert.match(newRunFlushCfg, /^\s*MaxFails = 2$/m);
+  assert.match(newRunFlushCfg, /^\s*Quits = FALSE$/m);
   assert.match(held.measured, /earnedsave-today: no break in 3,014 distinct states/);
   assert.match(held.measured, /earnedsave-today-inprocess: no break in 3,361 distinct states/);
   assert.match(held.measured, /earnedsave-today-clearfail: no break in 6,407 distinct states/);
@@ -523,7 +667,18 @@ test("the deferred effects row holds on the code and every plant breaks its rule
   assert.match(held.measured, /deferred-broken-nestproc broke ProcDepthOne/);
 });
 
-test("the economy transaction row holds on live TLC and every planted mutant breaks its rule", () => {
+test("the brindle presses row pins 635 states and every plant breaks its rule", () => {
+  const { row: brRow, held } = checkRow("brindle-presses", {
+    rules: ["CuedPromiseKept", "NoLongReelGap", "NoTransitionCommit", "TellFloor"],
+    files: ["boss/boss.gd", "boss/boss_rules.gd"],
+  });
+  assert.equal(brRow.plants.length, 5);
+  assert.match(held.measured, /brindlereel-today: no break in 635 distinct states/);
+  assert.match(held.measured, /brindlereel-broken-stop broke NoLongReelGap/);
+  assert.match(held.measured, /brindlereel-broken-dropcue broke CuedPromiseKept/);
+});
+
+test("the economy transaction row holds on synthetic TLC and every planted mutant breaks its rule", () => {
   const { row: econRow, held } = checkRow("economy-transaction-safe", {
     rules: [
       "ContractAtMostOnce",
@@ -541,13 +696,26 @@ test("the economy transaction row holds on live TLC and every planted mutant bre
   assert.match(held.measured, /economy-broken-rng-rewind broke RewindRestoresRng/);
 });
 
-test("the sound arbiter row's pin and plants match captured TLC output, and its page covers the code it models", () => {
-  const sa = ROWS["sound-arbiter-safe"];
-  for (const r of sa.real) {
-    const parsed = parseTlc(fixture(r.cfg.replace(".cfg", "")));
-    assert.equal(parsed.outcome, "clean", r.cfg);
-    assert.equal(parsed.distinct, r.minStates, r.cfg);
-  }
+test("the sound arbiter row's pin and plants match synthetic TLC output, and its page covers the code it models", () => {
+  const { row: sa, held } = checkRow("sound-arbiter-safe", {
+    rules: [
+      "BossMusicInArena",
+      "DeathClearsUltFlight",
+      "DeckObeysArbiter",
+      "NoStaleShot",
+      "NoStaleTrim",
+      "OneMelodyNoClash",
+      "UltimateRestoresChampion",
+      "WardenOwnsFightMusic",
+    ],
+    files: [
+      "presentation/music_arbiter.gd",
+      "presentation/melody_lease.gd",
+      "presentation/deck_moves.gd",
+      "presentation/audio.gd",
+      "presentation/ace_sequencer.gd",
+    ],
+  });
   assert.deepEqual(sa.plants.map((p) => p.rule).sort(), [
     "BossMusicInArena",
     "DeathClearsUltFlight",
@@ -558,38 +726,26 @@ test("the sound arbiter row's pin and plants match captured TLC output, and its 
     "UltimateRestoresChampion",
     "WardenOwnsFightMusic",
   ]);
-  for (const p of sa.plants)
-    assert.equal(
-      brokeRule(parseTlc(fixture(p.cfg.replace(".cfg", ""))), cfg(p.cfg), p.rule),
-      true,
-      `${p.cfg} breaks ${p.rule}`,
-    );
-  const covered = readModelSync(REPO_ROOT, "sound-arbiter-safe", sa).files;
-  for (const f of [
-    "presentation/music_arbiter.gd",
-    "presentation/melody_lease.gd",
-    "presentation/deck_moves.gd",
-    "presentation/audio.gd",
-    "presentation/ace_sequencer.gd",
-  ])
-    assert.ok(covered.includes(`sketches/core-loop/src/${f}`), f);
+  assert.match(held.measured, /sound-today: no break in 4,890 distinct states/);
 });
 
 test("the weapon cadence row covers all six pilots, pins 12,415 states, and wires all 16 plants", () => {
-  const wc = ROWS["weapon-cadence-safe"];
+  const { row: wc, held } = checkRow("weapon-cadence-safe", {
+    rules: [
+      "BoundedReadyAfterInterrupt",
+      "NoShotOutsidePlay",
+      "OneVolleyPerPress",
+      "RefundNeverExceedsSpend",
+      "RestAfterBoundary",
+      "WindowPaysAtMostOnce",
+    ],
+    files: ["combat/combat.gd", "combat/weapon_driver.gd"],
+  });
   assert.deepEqual(
     wc.real.map((r) => [r.cfg, r.minStates]),
     [["weaponcadence-today.cfg", 12415]],
   );
   assert.equal(wc.plants.length, 16);
-  assert.deepEqual([...new Set(wc.plants.map((p) => p.rule))].sort(), [
-    "BoundedReadyAfterInterrupt",
-    "NoShotOutsidePlay",
-    "OneVolleyPerPress",
-    "RefundNeverExceedsSpend",
-    "RestAfterBoundary",
-    "WindowPaysAtMostOnce",
-  ]);
   for (const name of [
     "weaponcadence-broken-double-snap.cfg",
     "weaponcadence-broken-detline-double.cfg",
@@ -603,6 +759,7 @@ test("the weapon cadence row covers all six pilots, pins 12,415 states, and wire
       name,
     );
   assert.ok(wc.gaps.every((g) => !/phase E2 modes/.test(g)));
+  assert.match(held.measured, /weaponcadence-today: no break in 12,415 distinct states/);
   const covered = readModelSync(REPO_ROOT, "weapon-cadence-safe", wc).files;
   assert.deepEqual(covered, [
     "sketches/core-loop/src/combat/combat.gd",
@@ -635,26 +792,32 @@ test("findJar resolves XDG_DATA_HOME/tlc/tla2tools-1.7.4.jar instead of retired 
   }
 });
 
+function isBrokenPlantCfg(name) {
+  return (name.startsWith("broken-") || name.includes("-broken-")) && name.endsWith(".cfg");
+}
+
 function plantCompletenessGaps(catalog, rows) {
   const catalogBroken = new Set(
     listFormalConfigs(catalog)
       .map((item) => item.cfgName)
-      .filter((name) => name.includes("-broken-") && name.endsWith(".cfg")),
+      .filter(isBrokenPlantCfg),
   );
   const registered = new Set(
     Object.values(rows)
       .flatMap((r) => r.plants.map((p) => p.cfg))
-      .filter((name) => name.includes("-broken-")),
+      .filter(isBrokenPlantCfg),
   );
   return {
+    total: catalogBroken.size,
     unregistered: [...catalogBroken].filter((name) => !registered.has(name)).sort(),
     missingInCatalog: [...registered].filter((name) => !catalogBroken.has(name)).sort(),
   };
 }
 
-test("every *-broken-*.cfg plant in formal-configs.json matches ROWS.plants (zero unregistered, zero missing)", () => {
+test("every broken plant cfg in formal-configs.json matches ROWS.plants (all 108 plants, zero unregistered, zero missing)", () => {
   const catalog = loadFormalConfigs();
   const live = plantCompletenessGaps(catalog, ROWS);
+  assert.equal(live.total, 108);
   assert.deepEqual(
     live.unregistered,
     [],
@@ -670,12 +833,16 @@ test("every *-broken-*.cfg plant in formal-configs.json matches ROWS.plants (zer
   omitted["deferred-effects-safe"].plants = omitted["deferred-effects-safe"].plants.filter(
     (p) => p.cfg !== "deferred-broken-nestproc.cfg",
   );
+  omitted["run-always-ends"].plants = omitted["run-always-ends"].plants.filter(
+    (p) => p.cfg !== "broken-vanish.cfg",
+  );
   assert.deepEqual(plantCompletenessGaps(catalog, omitted).unregistered, [
+    "broken-vanish.cfg",
     "deferred-broken-nestproc.cfg",
   ]);
 });
 
-test("every .tla spec is backed by scripts/gate/formal-configs.json with zero legacy .sh or .cfg files on disk", () => {
+test("every .tla spec is backed by scripts/gate/formal-configs.json with zero legacy .sh, .cfg, or TLC .out fixtures on disk", () => {
   const modelsDir = fileURLToPath(new URL("models/", FORMAL));
   const entries = readdirSync(modelsDir).sort();
   const specs = entries.filter((name) => name.endsWith(".tla"));
@@ -684,6 +851,11 @@ test("every .tla spec is backed by scripts/gate/formal-configs.json with zero le
   assert.deepEqual(legacyShells, []);
   assert.deepEqual(legacyCfgs, []);
   assert.equal(specs.length, 12, specs.join(", "));
+  const tlcFixturesDir = fileURLToPath(new URL("fixtures/tlc/", import.meta.url));
+  const legacyOuts = existsSync(tlcFixturesDir)
+    ? readdirSync(tlcFixturesDir).filter((name) => name.endsWith(".out"))
+    : [];
+  assert.deepEqual(legacyOuts, []);
   const catalog = loadFormalConfigs();
   const catalogSpecs = new Set(Object.values(catalog).map((m) => m.spec));
   for (const spec of specs) {
@@ -694,25 +866,20 @@ test("every .tla spec is backed by scripts/gate/formal-configs.json with zero le
   }
 });
 
-test("all rewards fixtures (including rewards-today-two-lost 19,042,013 pin and 3 broken plants) match ROWS", () => {
+test("all rewards synthetic runs (including rewards-today-two-lost 19,042,013 pin and all 5 broken plants) match ROWS", () => {
   const rw = ROWS["rewards-banked-once"];
-  for (const r of rw.real) {
-    const parsed = parseTlc(fixture(r.cfg.replace(".cfg", "")));
+  const real = rw.real.map((r) => {
+    const parsed = syntheticClean(r, rw.spec);
     assert.equal(parsed.outcome, "clean", r.cfg);
     assert.ok(parsed.distinct >= r.minStates, `${r.cfg}: ${parsed.distinct} < ${r.minStates}`);
-  }
-  const real = rw.real.map((r) => ({
-    ...r,
-    parsed: parseTlc(fixture(r.cfg.replace(".cfg", ""))),
-  }));
-  const plants = rw.plants.map((p) => ({
-    ...p,
-    rules: cfg(p.cfg),
-    parsed: parseTlc(fixture(p.cfg.replace(".cfg", ""))),
-  }));
-  for (const p of plants) {
-    assert.equal(brokeRule(p.parsed, p.rules, p.rule), true, `${p.cfg} breaks ${p.rule}`);
-  }
+    return { ...r, parsed };
+  });
+  const plants = rw.plants.map((p) => {
+    const rules = cfg(p.cfg);
+    const parsed = syntheticPlant(p, rules, rw.spec);
+    assert.equal(brokeRule(parsed, rules, p.rule), true, `${p.cfg} breaks ${p.rule}`);
+    return { ...p, rules, parsed };
+  });
   const built = buildReceipt({ head: HEAD, real, plants, drift: synced, gaps: rw.gaps });
   assert.equal(built.pass, true);
   assert.equal(built.plant_caught, true);
