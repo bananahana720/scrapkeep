@@ -5,7 +5,7 @@ extends SceneTree
 
 # Only the first park counts the moves of the ball in its chain (docs/DESIGN.md, "The park as a table"). Every other
 # park with a table has none. table_moves_test plays the first park alone.
-# PLANT: a second map id in src/world/table_moves.json.
+# A second map id in src/world/table_moves.json turns it red.
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
