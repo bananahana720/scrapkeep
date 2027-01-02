@@ -96,6 +96,7 @@ const CLIMB := 0.05
 const SEEN_S := 0.35
 # A way that ends nearer than this to the middle of the machine leads into its body.
 const BODY_M := 3.0
+const BALL_M := 1.0
 const NORMAL_MIN_STAGE := 2
 const NORMAL_MIN_TIME := 45.0
 const ROWS := {
@@ -200,9 +201,14 @@ static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float,
 		if rolling and Vector2(end.x - machine.x, end.z - machine.z).length() < BODY_M or not rolls.call(ball, end):
 			continue
 		var metres: float = room.call({"form": "radial", "centre": ball - way * share * drawn_m, "r_out": drawn_m}, way) if room.is_valid() else INF
-		# A climb is worse than any way with ground to stop on, and better than one that ends at a drop.
-		if not rolling and ground.is_valid() and ground.call(end) - ground.call(ball) > CLIMB * (to_go + CLEAR_M):
-			metres = minf(metres, -CLIMB)
+		if not rolling:
+			# A climb is worse than any way with ground to stop on, the more the steeper it is, and better than one that ends at
+			# a drop. A way that brings the ball up against the machine is worse than any climb.
+			var climbs: float = (ground.call(end) - ground.call(ball)) / (to_go + CLEAR_M) if ground.is_valid() else 0.0
+			if climbs > CLIMB:
+				metres = minf(metres, -climbs)
+			if Vector2(end.x - machine.x, end.z - machine.z).length() < BODY_M + BALL_M:
+				metres = minf(metres, -1.0)
 		if metres > most:
 			most = metres
 			out = way

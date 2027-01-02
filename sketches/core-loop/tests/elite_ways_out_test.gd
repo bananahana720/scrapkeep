@@ -50,7 +50,7 @@ var walls: Array[Node] = []
 
 
 func _initialize() -> void:
-	PlantLines.lay({"--plant-climb": ["res://src/combat/elite_affixes.gd", "if not rolling and ground.is_valid()", "if false and ground.is_valid()"]})
+	PlantLines.lay({"--plant-climb": ["res://src/combat/elite_affixes.gd", "if climbs > CLIMB:", "if false:"]})
 	_run.call_deferred()
 
 
