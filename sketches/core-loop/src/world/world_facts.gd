@@ -157,21 +157,26 @@ class WorldEventFact extends RefCounted:
 			"ended":
 				return EventEnded.new(String(raw.get("id", "")), String(raw.get("outcome", "")))
 			"milestone":
-				return EventMilestone.new(String(raw.get("id", "")), raw["at"] as Vector2)
+				var m_at: Vector2 = raw["at"]
+				return EventMilestone.new(String(raw.get("id", "")), m_at)
 			"scrap":
-				return EventScrap.new(int(raw.get("amount", 0)), raw["at"] as Vector3)
+				var s_at: Vector3 = raw["at"]
+				return EventScrap.new(int(raw.get("amount", 0)), s_at)
 			"progress":
 				return EventProgress.new(String(raw.get("id", "")), float(raw.get("fraction", 0.0)))
 			"miniboss":
-				return EventMiniboss.new(raw["at"] as Vector2)
+				var mb_at: Vector2 = raw["at"]
+				return EventMiniboss.new(mb_at)
 			"gate":
-				return EventGate.new(String(raw.get("id", "")), raw["at"] as Vector2)
+				var g_at: Vector2 = raw["at"]
+				return EventGate.new(String(raw.get("id", "")), g_at)
 			"terrain_swap":
 				return EventTerrainSwap.new(String(raw.get("id", "")))
 			"world":
+				var w_at: Vector3 = raw["at"]
 				return EventWorldFact.new(
 					String(raw.get("fact", "")),
-					raw["at"] as Vector3,
+					w_at,
 					String(raw.get("phase", ""))
 				)
 		return null

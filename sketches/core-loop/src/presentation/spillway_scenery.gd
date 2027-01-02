@@ -1601,7 +1601,7 @@ static func _tree_foot(sites, at: Vector2) -> Variant:
 	return Vector3(at.x, low, at.y) if high - low <= 1.5 else null
 
 
-static func _tree_allowed(map, foot: Vector3, size: float) -> bool:
+static func _tree_allowed(map, foot: Vector3, _size: float) -> bool:
 	var at := Vector2(foot.x, foot.z)
 	for row in map.park["park_rows"]:
 		if row.has("clear_view") and ParkSites.in_clear_view(ParkSites.frame(row), row["clear_view"], at):

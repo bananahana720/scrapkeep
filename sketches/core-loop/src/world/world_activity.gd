@@ -9,7 +9,7 @@ const ParkGiven := preload("res://src/core/park_given.gd")
 
 
 class ActivityHost extends RefCounted:
-	var ctx: Variant = null
+	var ctx: Object = null
 	var graph: Variant = null
 	var elite_arrivals := 0
 	var ring_height := 8.0
@@ -57,6 +57,11 @@ class ActivityHost extends RefCounted:
 	var pay_piece: Callable
 	var sluice_closed_emit: Callable
 	var on_elite_arrival: Callable
+
+	func emit_event(sig_name: String, args: Array) -> void:
+		var events: Object = ctx.get("events")
+		var sig: Signal = Signal(events, sig_name)
+		var _err: Variant = sig.emit.callv(args)
 
 
 @abstract
@@ -121,7 +126,8 @@ class EnemyCampBehavior extends Behavior:
 		if spec.has("home"):
 			s.set("camp_piece_id", "camp_" + String(spec["home"]))
 			var rule: Dictionary = s.get("rule")
-			s.set("camp_enemy_kind", String((rule["pack"] as Array)[0]))
+			var rule_pack: Array = rule["pack"]
+			s.set("camp_enemy_kind", String(rule_pack[0]))
 			s.set("started", true)
 		else:
 			host.host_camp_machine.call(s)
@@ -137,9 +143,9 @@ class EnemyCampBehavior extends Behavior:
 		var piece_id := String(s.get("camp_piece_id"))
 		if piece_id.begins_with("activity_camp_"):
 			s.set("camp_broken", true)
-			var pieces: Variant = host.camp_destructibles.call()
+			var pieces: Object = host.camp_destructibles.call()
 			if pieces != null:
-				pieces.settle_broken(piece_id)
+				pieces.call("settle_broken", piece_id)
 
 	func pickup_lift(s: Node3D) -> float:
 		var piece_id := String(s.get("camp_piece_id"))
@@ -157,11 +163,12 @@ class EnemyCampBehavior extends Behavior:
 				s.set("crew_left", true)
 				var rule: Dictionary = s.get("rule")
 				var pay: Dictionary = rule["pay"]
-				s.get("stakes").set_stakes(pay.merged({"held_do": "Smash its crew for a part"}, true))
+				var stakes: Object = s.get("stakes")
+				stakes.call("set_stakes", pay.merged({"held_do": "Smash its crew for a part"}, true))
 			host.advance_hazards.call(s, delta, ball)
 			return
 		if not bool(s.get("started")):
-			if bool(host.ctx.calm) or not bool(host.ctx.can_spawn()) or bool(host.warden_first.call()):
+			if bool(host.ctx.get("calm")) or not bool(host.ctx.call("can_spawn")) or bool(host.warden_first.call()):
 				host.advance_hazards.call(s, delta, ball)
 				return
 			var warning_left := float(s.get("warning_left"))
@@ -170,7 +177,8 @@ class EnemyCampBehavior extends Behavior:
 				if float(host.planar.call(ball, s.global_position)) <= float(rule["ring"]) \
 						and absf(ball.y - s.global_position.y) <= host.ring_height \
 						and bool(host.mouth_clear.call(s, ball)):
-					host.camp_destructibles.call().open_piece_door(String(s.get("camp_piece_id")))
+					var pieces: Object = host.camp_destructibles.call()
+					pieces.call("open_piece_door", String(s.get("camp_piece_id")))
 					s.set("warning_left", host.outpost_warning)
 					host.activity_music.call(String(s.get("id")), "telegraph", "")
 			else:
@@ -201,7 +209,7 @@ class AmbushAltarBehavior extends Behavior:
 		if bool(s.get("done")):
 			return
 		if not bool(s.get("started")):
-			if not bool(host.ctx.calm) and bool(host.ctx.can_spawn()) and not bool(host.warden_first.call()):
+			if not bool(host.ctx.get("calm")) and bool(host.ctx.call("can_spawn")) and not bool(host.warden_first.call()):
 				var rule: Dictionary = s.get("rule")
 				if float(host.planar.call(ball, s.global_position)) <= float(rule["ring"]) \
 						and absf(ball.y - s.global_position.y) <= host.ring_height:
@@ -209,7 +217,7 @@ class AmbushAltarBehavior extends Behavior:
 					if bool(s.get("started")):
 						host.activity_music.call(String(s.get("id")), "telegraph", "")
 		elif int(host.alive.call(s.get("pack"))) == 0 and bool(host.is_camp_machine_broken.call(s)):
-			host.ctx.events.ambush_ended.emit(String(s.get("id")), true, s.global_position)
+			host.emit_event("ambush_ended", [String(s.get("id")), true, s.global_position])
 			host.finish.call(s, s.global_position)
 		host.advance_hazards.call(s, delta, ball)
 
@@ -219,16 +227,17 @@ class CrackedCacheBehavior extends Behavior:
 		host.build_cache.call(s)
 
 	func on_stand_over(host: ActivityHost, s: Node3D, _over: Dictionary) -> void:
-		var wall: Node3D = s.get("wall") as Node3D
+		var wall: Node3D = s.get("wall")
 		if wall != null:
 			wall.position += Vector3.DOWN * 400.0
 			wall.visible = false
 			host.open_back_wall.call(s)
-			var lock: Variant = s.get("lock")
+			var lock: Object = s.get("lock")
 			if lock != null:
-				lock.give()
+				lock.call("give")
 			if s.has_meta("front_state"):
-				SecretFronts.stand_open(s, s.get_meta("front_state") as Dictionary)
+				var fstate: Dictionary = s.get_meta("front_state")
+				SecretFronts.stand_open(s, fstate)
 
 	func step_site(host: ActivityHost, s: Node3D, delta: float, ball: Vector3) -> void:
 		host.watch_gate.call(s, ball, delta)
@@ -249,16 +258,16 @@ class HoldRelayBehavior extends Behavior:
 		host.build_relay.call(s)
 
 	func on_step_back(host: ActivityHost, s: Node3D) -> void:
-		var relay: Variant = s.get("relay")
+		var relay: Object = s.get("relay")
 		if relay != null:
-			relay.call_off()
+			relay.call("call_off")
 			host.let_rest.call(s)
-			host.ctx.events.event_ended.emit(String(s.get("id")), "canceled")
+			host.emit_event("event_ended", [String(s.get("id")), "canceled"])
 
 	func on_stand_over(_host: ActivityHost, s: Node3D, _over: Dictionary) -> void:
-		var post: Variant = s.get("stake_post")
+		var post: Object = s.get("stake_post")
 		if post != null:
-			post.stand_spent()
+			post.call("stand_spent")
 
 	func step_site(host: ActivityHost, s: Node3D, delta: float, ball: Vector3) -> void:
 		host.watch_relay.call(s, delta, ball)
@@ -272,16 +281,22 @@ class StocktakeBehavior extends Behavior:
 
 	func build_visual(host: ActivityHost, s: Node3D, _spec: Dictionary) -> void:
 		var rule: Dictionary = s.get("rule")
-		var world_num := int(host.ctx.stages.world_of(host.ctx.run.stage))
+		var stages_obj: Object = host.ctx.get("stages")
+		var run_obj: Object = host.ctx.get("run")
+		var world_num := int(stages_obj.call("world_of", run_obj.get("stage")))
 		s.set("yard", SurvivalCount.new(world_num, String(rule["form"])))
-		s.get("view").say(String((rule["cue"] as Dictionary)["word"]))
+		var cue_dict: Dictionary = rule["cue"]
+		var view: Object = s.get("view")
+		view.call("say", String(cue_dict["word"]))
 		s.visible = not rule.has("siren_s")
-		var map_ref: Variant = host.ctx.terrain.map()
-		var onward: Vector2 = (map_ref.beacon as Vector2) - Vector2(s.global_position.x, s.global_position.z)
+		var terrain_obj: Object = host.ctx.get("terrain")
+		var map_ref: Object = terrain_obj.call("map")
+		var beacon: Vector2 = map_ref.get("beacon")
+		var onward: Vector2 = beacon - Vector2(s.global_position.x, s.global_position.z)
 		if s.visible:
-			s.set("yard_dress", StocktakeDress.attach(s, float(rule["ring"]), onward, Callable(host.ctx.terrain, "height")))
+			s.set("yard_dress", StocktakeDress.attach(s, float(rule["ring"]), onward, Callable(terrain_obj, "height")))
 		else:
-			s.set("yard_mast", StocktakeDress.mast(s.get_parent(), Vector2(s.global_position.x, s.global_position.z), onward, Callable(host.ctx.terrain, "height")))
+			s.set("yard_mast", StocktakeDress.mast(s.get_parent(), Vector2(s.global_position.x, s.global_position.z), onward, Callable(terrain_obj, "height")))
 
 	func save_under_way(s: Node3D) -> Dictionary:
 		if not bool(s.get("done")) and not bool(s.get("failed")) and bool(s.get("started")):
@@ -292,16 +307,17 @@ class StocktakeBehavior extends Behavior:
 		if left.has("left_yard"):
 			s.set("yard_owed", [])
 			s.set("done", true)
-			var dress: Variant = s.get("yard_dress")
+			var dress: Object = s.get("yard_dress")
 			if dress != null:
-				dress.stand_down()
-			s.get("view").finish()
+				dress.call("stand_down")
+			var view: Object = s.get("view")
+			view.call("finish")
 			host.remember.call(s, false, s.global_position)
 
 	func on_stand_over(_host: ActivityHost, s: Node3D, over: Dictionary) -> void:
-		var dress: Variant = s.get("yard_dress")
+		var dress: Object = s.get("yard_dress")
 		if dress != null:
-			dress.stand_down()
+			dress.call("stand_down")
 		if not bool(over.get("paid", true)):
 			s.global_position = ParkGiven.at_spot(over.get("ground"), s.global_position)
 			s.visible = true
@@ -340,15 +356,15 @@ class HaulerBountyBehavior extends Behavior:
 		return bool(host.hurt.call(s.get("brute")))
 
 	func hand_metres(host: ActivityHost, s: Node3D, ball: Vector3) -> float:
-		var brute: Variant = s.get("brute")
-		if is_instance_valid(brute) and bool(brute.bounty_met):
-			return float(host.planar.call(ball, (brute as Node3D).global_position))
+		var brute: Node3D = s.get("brute")
+		if is_instance_valid(brute) and bool(brute.get("bounty_met")):
+			return float(host.planar.call(ball, brute.global_position))
 		return INF
 
 	func step_site(host: ActivityHost, s: Node3D, delta: float, ball: Vector3) -> void:
-		var brute: Variant = s.get("brute")
-		if is_instance_valid(brute) and bool(s.get("bounty_active")) != bool(brute.bounty_woken):
-			var active := bool(brute.bounty_woken)
+		var brute: Object = s.get("brute")
+		if is_instance_valid(brute) and bool(s.get("bounty_active")) != bool(brute.get("bounty_woken")):
+			var active := bool(brute.get("bounty_woken"))
 			s.set("bounty_active", active)
 			host.activity_music.call(String(s.get("id")), "telegraph" if active else "end", "")
 		host.advance_hazards.call(s, delta, ball)
@@ -378,7 +394,8 @@ class PocketBehavior extends Behavior:
 		s.set("graph", spec.get("graph", host.graph))
 		s.set("difficulty", clampf(float(spec.get("difficulty", 1.0)), 1.0, float(rule.get("difficulty_cap", 3.0))))
 		host.show_reward.call(s)
-		if "hazard" in (rule["bundle"] as Array):
+		var bundle: Array = rule["bundle"]
+		if "hazard" in bundle:
 			host.build_hazard.call(s)
 
 	func step_site(host: ActivityHost, s: Node3D, delta: float, ball: Vector3) -> void:
@@ -395,7 +412,7 @@ class PocketBehavior extends Behavior:
 					or absf(ball.y - s.global_position.y) > host.ring_height \
 					or bool(host.warden_first.call()):
 				return
-			if bool(host.ctx.calm) or host.ctx.spawner == null or not _can_start(host, s):
+			if bool(host.ctx.get("calm")) or host.ctx.get("spawner") == null or not _can_start(host, s):
 				return
 			s.set("started", true)
 			host.cue.call(s, "telegraph")
@@ -412,8 +429,10 @@ class PocketBehavior extends Behavior:
 class ArenaBehavior extends PocketBehavior:
 	func _on_start(host: ActivityHost, s: Node3D) -> bool:
 		var rule: Dictionary = s.get("rule")
-		host.spawn_pocket_pack.call(s, rule["pack"] as Array)
-		if (s.get("pack") as Array).is_empty():
+		var rule_pack: Array = rule["pack"]
+		host.spawn_pocket_pack.call(s, rule_pack)
+		var pack: Array = s.get("pack")
+		if pack.is_empty():
 			host.activity_music.call(String(s.get("id")), "end", "")
 			s.set("started", false)
 			return false
@@ -431,7 +450,8 @@ class EliteArenaBehavior extends PocketBehavior:
 
 	func _on_start(host: ActivityHost, s: Node3D) -> bool:
 		var rule: Dictionary = s.get("rule")
-		host.spawn_pocket_pack.call(s, rule["pack"] as Array)
+		var rule_pack: Array = rule["pack"]
+		host.spawn_pocket_pack.call(s, rule_pack)
 		var pack: Array = s.get("pack")
 		if pack.is_empty():
 			host.activity_music.call(String(s.get("id")), "end", "")
@@ -439,14 +459,15 @@ class EliteArenaBehavior extends PocketBehavior:
 			return false
 		host.begin_hazards.call(s, 1)
 		host.on_elite_arrival.call()
-		var brute: Variant = pack.back()
+		var brute: Object = pack.back()
 		s.set("brute", brute)
-		brute.died.connect(func(_at: Vector3, _scrap: int) -> void: host.elite_clear.call(s))
+		var died: Signal = Signal(brute, "died")
+		var _conn: int = died.connect(func(_at: Vector3, _scrap: int) -> void: host.elite_clear.call(s))
 		return true
 
 	func _step_live(host: ActivityHost, s: Node3D, _delta: float, _ball: Vector3) -> void:
-		var brute: Variant = s.get("brute")
-		if is_instance_valid(brute) and bool(brute.is_dead()):
+		var brute: Object = s.get("brute")
+		if is_instance_valid(brute) and bool(brute.call("is_dead")):
 			host.elite_clear.call(s)
 
 	func on_stand_over(host: ActivityHost, _s: Node3D, _over: Dictionary) -> void:
@@ -462,7 +483,7 @@ class RoundArenaBehavior extends PocketBehavior:
 	func finish_early_return(host: ActivityHost, s: Node3D, at: Vector3) -> bool:
 		host.remember.call(s, true, at)
 		host.pay_piece.call()
-		host.ctx.events.activity_done.emit(String(s.get("id")), at)
+		host.emit_event("activity_done", [String(s.get("id")), at])
 		return true
 
 	func save_under_way(s: Node3D) -> Dictionary:
@@ -472,7 +493,9 @@ class RoundArenaBehavior extends PocketBehavior:
 			left["rounds"] = payments
 		var rewards: Array = s.get("round_rewards")
 		var waiting: Array = rewards.map(func(reward: Dictionary) -> Dictionary:
-			return {"at": ParkGiven.spot((reward["pickup"] as Node3D).global_position), "parts": (reward["parts"] as Array).duplicate()})
+			var pickup: Node3D = reward["pickup"]
+			var parts: Array = reward["parts"]
+			return {"at": ParkGiven.spot(pickup.global_position), "parts": parts.duplicate()})
 		if not waiting.is_empty():
 			left["rewards"] = waiting
 		return left
@@ -482,9 +505,11 @@ class RoundArenaBehavior extends PocketBehavior:
 		var payments := clampi(int(left.get("rounds", 0)), 0, int(rule["rounds"]))
 		s.set("round_payments", payments)
 		s.set("round", payments)
-		s.set("round_elements", (rule["elements"] as Array).slice(0, payments))
+		var rule_elems: Array = rule["elements"]
+		s.set("round_elements", rule_elems.slice(0, payments))
 		for reward: Dictionary in left.get("rewards", []):
-			var parts: Array = (reward.get("parts", []) as Array).filter(func(p: Variant) -> bool: return bool(host.is_part.call(p)))
+			var raw_parts: Array = reward.get("parts", [])
+			var parts: Array = raw_parts.filter(func(p: Variant) -> bool: return bool(host.is_part.call(p)))
 			host.lay_round_reward.call(s, ParkGiven.at_spot(reward.get("at"), s.global_position), parts, false)
 
 	func _on_start(host: ActivityHost, s: Node3D) -> bool:
@@ -494,8 +519,8 @@ class RoundArenaBehavior extends PocketBehavior:
 	func _step_live(host: ActivityHost, s: Node3D, _delta: float, _ball: Vector3) -> void:
 		var rule: Dictionary = s.get("rule")
 		if bool(s.get("awaiting_round")):
-			var fog: Variant = s.get("fog")
-			if fog != null and bool(fog.active):
+			var fog: Object = s.get("fog")
+			if fog != null and bool(fog.get("active")):
 				s.set("awaiting_round", false)
 				var credits := float(s.get("round_credits"))
 				var credit_cost := float(rule["enemy_credit"])
@@ -533,8 +558,9 @@ class AmbushPocketBehavior extends PocketBehavior:
 
 	func _step_live(host: ActivityHost, s: Node3D, _delta: float, _ball: Vector3) -> void:
 		var rule: Dictionary = s.get("rule")
+		var waves: Array = rule["waves"]
 		if int(host.alive.call(s.get("pack"))) == 0:
-			if int(s.get("wave")) == (rule["waves"] as Array).size():
+			if int(s.get("wave")) == waves.size():
 				host.finish.call(s, s.global_position)
 			else:
 				host.next_wave.call(s)

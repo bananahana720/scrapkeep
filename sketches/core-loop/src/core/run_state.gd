@@ -596,13 +596,6 @@ func spend_cogs(amount: int) -> bool:
 	return true
 
 
-func spend_scrap(amount: int) -> bool:
-	if amount < 0 or scrap < amount:
-		return false
-	scrap -= amount
-	return true
-
-
 # One more than a part can hold (Parts.stacked_out) never goes on the ball: it pays what it is worth in cogs, and says so.
 # A saved run that holds more keeps them.
 func add_part(part_id: String, source: String) -> void:

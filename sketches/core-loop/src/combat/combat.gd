@@ -8459,7 +8459,7 @@ func _try_charge_live_bus(body: Node3D, anchor: Vector3, ball: Vector3) -> void:
 
 func _is_powered_world_prop(body: Node3D, anchor: Vector3) -> bool:
 	if is_instance_valid(body):
-		if body.is_in_group("sluice_valve_bite") or body.has_meta("sluice_valve_id"):
+		if body.is_in_group("sluice_valve_bite"):
 			return true
 		if body.is_in_group("powered_prop") or bool(body.get_meta("powered", false)):
 			return true

@@ -111,32 +111,37 @@ func _check_ability_reasons(hud) -> void:
 func _check_timed_objective_expiry(hud) -> void:
 	_ended.clear()
 	_dismiss_launch_card(hud)
-	var acts = _game.world.activities
+	var acts: Object = _game.world.activities
 	var at := Vector2(80.0, 80.0)
-	var site = acts._build("stocktake_yard", at, {"id": "stocktake_yard", "at": at})
-	acts.sites.append(site)
-	site.view.near(site.global_position)
-	site.started = true
-	site.yard.begin(at, Vector2.RIGHT, func(_lap: PackedVector2Array) -> bool: return true)
-	site.yard_owed = [["chaser", 1.0]]
-	site.yard_wait = 999.0
+	var site: Node3D = acts.call("_build", "stocktake_yard", at, {"id": "stocktake_yard", "at": at})
+	var sites_list: Array = acts.get("sites")
+	sites_list.append(site)
+	var view: Object = site.get("view")
+	view.call("near", site.global_position)
+	site.set("started", true)
+	var yard: Object = site.get("yard")
+	var _pack: Variant = yard.call("begin", at, Vector2.RIGHT, func(_lap: PackedVector2Array) -> bool: return true)
+	site.set("yard_owed", [["chaser", 1.0]])
+	site.set("yard_wait", 999.0)
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
-	var outside: Vector3 = site.global_position + Vector3(float(site.rule["ring"]) + 20.0, 0.0, 0.0)
-	var steps := int(ceil(float(site.rule["out_s"]) / dt)) + 2
+	var rule: Dictionary = site.get("rule")
+	var outside: Vector3 = site.global_position + Vector3(float(rule["ring"]) + 20.0, 0.0, 0.0)
+	var steps := int(ceil(float(rule["out_s"]) / dt)) + 2
 	for i in steps:
-		acts.step_site(site, dt, outside)
-		if site.done:
+		acts.call("step_site", site, dt, outside)
+		if bool(site.get("done")):
 			break
 	await _frames(1)
+	var done: bool = bool(site.get("done"))
 	_t.check("W1-112: timed yard forfeit emits lost outcome",
-		site.done and _ended.has(["stocktake_yard", "lost"]),
-		"done=%s ended=%s" % [site.done, _ended])
+		done and _ended.has(["stocktake_yard", "lost"]),
+		"done=%s ended=%s" % [done, _ended])
 	_t.eq("W1-112: Objectives.lost_words names Stocktake forfeit", Objectives.lost_words("stocktake_yard"), "Stocktake forfeit")
 	_t.eq("W1-112: HUD done beat surfaces Stocktake forfeit", hud._done.words, "Stocktake forfeit")
 	_t.check("planted W1-112 trap: lost_words differs from cleared done_words",
 		Objectives.lost_words("stocktake_yard") != Objectives.done_words("stocktake_yard"))
-	_t.check("W1-112: a forfeited site falls silent", not site.view.speaking)
-	acts.clear()
+	_t.check("W1-112: a forfeited site falls silent", not bool(view.get("speaking")))
+	acts.call("clear")
 
 
 func _check_mend_ward_refusal(hud) -> void:

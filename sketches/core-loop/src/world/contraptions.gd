@@ -497,7 +497,7 @@ func _build_spec(spec: Dictionary, incremental := false) -> ContraptionBase.Cont
 		add_child(guide_marks)
 		guide_marks.setup(ground, _world_for_map(map))
 	_sync_host()
-	var planned_tube: WaterTube = _planned.get(spec.get("id")) as WaterTube
+	var planned_tube: WaterTube = _planned.get(spec.get("id"))
 	var item := ContraptionBase.create(spec, planned_tube)
 	if item == null:
 		return null
@@ -513,7 +513,7 @@ func _add_item(item: ContraptionBase.Contraption) -> void:
 	var at := _items.size()
 	while at > 0 and _items[at - 1].step_order() > order:
 		at -= 1
-	_items.insert(at, item)
+	var _err := _items.insert(at, item)
 	if item is ContraptionBase.BargeContraption:
 		_barges.append(item as ContraptionBase.BargeContraption)
 		barges.append(item.view)
@@ -983,12 +983,12 @@ static func _sample_glaze_chain(chain_strips: Array) -> Dictionary:
 	return {"pts": pts, "ins": ins, "outs": outs, "arcs": arcs, "total": total}
 
 
-func _start_glaze_sheen(strips: Array, finish: String, ends_at_walls := false) -> void:
+func _start_glaze_sheen(strips: Array, finish_name: String, ends_at_walls := false) -> void:
 	_glaze_job = {
 		"deck": DeckGround.without_terraces(map.park["park_rows"], ground) if ends_at_walls else Callable(),
 		"child_index": get_child_count(),
 		"chains": _group_glaze_chains(strips),
-		"finish": finish,
+		"finish": finish_name,
 		"phase": "build",
 		"chain_idx": 0,
 		"side_idx": 0,
@@ -1314,7 +1314,8 @@ static func _range_tree(root: Node, end_m := PART_VIEW_END_M) -> void:
 
 func _host_range_part(view: Variant, end_m: float) -> void:
 	if view is GeometryInstance3D:
-		_range_part(view as GeometryInstance3D, PART_VIEW_END_M if end_m < 0.0 else end_m)
+		var geo: GeometryInstance3D = view
+		_range_part(geo, PART_VIEW_END_M if end_m < 0.0 else end_m)
 
 
 func _host_range_tree(root: Node, end_m: float) -> void:
@@ -1348,7 +1349,8 @@ func _paint_hoop_by_name(ring: Node3D, hoop_name: String) -> void:
 
 
 func _take_planned_tube(id: String) -> WaterTube:
-	return _planned[id] as WaterTube
+	var tube: WaterTube = _planned[id]
+	return tube
 
 
 func on_barge(b: Dictionary, ball: Vector3) -> bool:
@@ -1421,9 +1423,11 @@ func _ctx_field(key: String, fallback: Variant = null) -> Variant:
 	if c == null:
 		return fallback
 	if c is Dictionary:
-		return (c as Dictionary).get(key, fallback)
+		var dict: Dictionary = c
+		return dict.get(key, fallback)
 	if c is Object:
-		var val: Variant = (c as Object).get(key)
+		var obj: Object = c
+		var val: Variant = obj.get(key)
 		return fallback if val == null else val
 	return fallback
 

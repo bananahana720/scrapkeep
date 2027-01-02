@@ -61,12 +61,6 @@ var _patch_filaments: Array = []
 var _clock := 0.0
 var _line_open := false
 var _ribbon_open := false
-
-
-func _is_calm() -> bool:
-	return reduced_motion
-
-
 var _fx_shader: Shader
 
 

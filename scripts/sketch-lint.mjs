@@ -1849,7 +1849,6 @@ export const L15_HZ_BASELINE = {
   "tests/sim_elements_chains_test.gd": 1,
   "tests/sitting_world_end_test.gd": 1,
   "tests/skill_bar_select_test.gd": 1,
-  "tests/spillway_fx_test.gd": 1,
   "tests/spillway_roster_test.gd": 1,
   "tests/spine_warden_gate_test.gd": 1,
   "tests/stage_terrain_events_test.gd": 1,

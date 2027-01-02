@@ -104,7 +104,7 @@ class ContraptionInput extends RefCounted:
 	var was_ball := Vector3.ZERO
 	var velocity := Vector3.ZERO
 	var planar := 0.0
-	var kit: Variant = null
+	var kit: Object = null
 	var riding := false
 	var steering := false
 	var held := Vector3.ZERO
@@ -114,7 +114,7 @@ class ContraptionInput extends RefCounted:
 
 class ContraptionHost extends RefCounted:
 	var owner_node: Node3D
-	var map: Variant = null
+	var map: Object = null
 	var ground: Callable
 	var cruise := 14.0
 	var gravity := 26.0
@@ -125,7 +125,7 @@ class ContraptionHost extends RefCounted:
 	var cache_rules: Variant = null
 	var slams: Array[Vector3] = []
 	var loose_grates: Array[Dictionary] = []
-	var cable_ride: Variant = null
+	var cable_ride: Object = null
 	var since_ride := INF
 	var thermal_quiet := 0.0
 	var glaze_quiet := 0.0
@@ -169,6 +169,30 @@ class ContraptionHost extends RefCounted:
 	var take_planned_tube: Callable
 	var finish_wall_build: Callable
 	var drop_wall_body: Callable
+
+	func ground_at(x: float, z: float, lift := 0.0) -> Vector3:
+		var pt: Vector3 = ground.call(x, z, lift)
+		return pt
+
+	func make_bite(body_name: String, at: Vector3, r: float) -> StaticBody3D:
+		var b: StaticBody3D = make_bite_body.call(body_name, at, r, owner_node)
+		return b
+
+	func make_collar(bite: StaticBody3D, scale_f: float) -> MeshInstance3D:
+		var m: MeshInstance3D = attach_bite_collar.call(bite, scale_f)
+		return m
+
+	func make_dial(at: Vector3, spec: Dictionary) -> MeshInstance3D:
+		var m: MeshInstance3D = dial.call(at, spec)
+		return m
+
+	func make_rising_air(h: float, a: float, s: float) -> ShaderMaterial:
+		var m: ShaderMaterial = rising_air_mat.call(h, a, s)
+		return m
+
+	func make_painted(col: Color, e: float) -> StandardMaterial3D:
+		var m: StandardMaterial3D = painted_unshaded.call(col, e)
+		return m
 
 
 static func recipe_of(spec: Dictionary) -> String:
@@ -279,7 +303,11 @@ class Contraption extends RefCounted:
 		return cycle
 
 	static func sealed_wall(s: Dictionary) -> bool:
-		return s.get("cache") is Dictionary and (s["cache"] as Dictionary).has("face")
+		var cache: Variant = s.get("cache")
+		if cache is Dictionary:
+			var cache_dict: Dictionary = cache
+			return cache_dict.has("face")
+		return false
 
 	static func _lathe(st: SurfaceTool, outline: Array[Vector2], shade_bottom := INF, shade_top := INF) -> void:
 		var shaded := is_finite(shade_bottom) and is_finite(shade_top) and shade_top > shade_bottom + 0.001
@@ -354,9 +382,9 @@ class BargeContraption extends Contraption:
 	func step_order() -> int: return 0
 
 	func build(contraptions: ContraptionHost, _incremental: bool) -> void:
-		a = spec["a"] as Vector3
-		b = spec["b"] as Vector3
-		size = spec["size"] as Vector3
+		a = spec["a"]
+		b = spec["b"]
+		size = spec["size"]
 		offset = float(spec["offset"])
 		body = AnimatableBody3D.new()
 		body.name = id
@@ -370,13 +398,16 @@ class BargeContraption extends Contraption:
 		body.add_child(deck)
 		var floor_at := Transform3D(Basis.IDENTITY, Vector3(0.0, size.y * 0.5 - 1.0, 0.0))
 		var skin_at := Transform3D(Basis.from_scale(Vector3(size.x / SKIN_BARGE_SIDE, 1.0, size.z / SKIN_BARGE_SIDE)), floor_at.origin)
-		if recipe_of(spec) == "barge" and not (contraptions.skin_views.call(spec, "barge", deck, skin_at, "base", true) as Array).is_empty():
+		var barge_skins: Array = contraptions.skin_views.call(spec, "barge", deck, skin_at, "base", true) if recipe_of(spec) == "barge" else []
+		if not barge_skins.is_empty():
 			pass
-		elif (contraptions.recipe_base.call("barge", deck, floor_at) as Array).is_empty():
-			deck.mesh = PropMeshes.barge_hull(size)
-			deck.material_override = PropMeshes.weathered_material(Palette.SANDSTONE, 0.78, 0.18, 0.0, "barge_hull")
 		else:
-			contraptions.recipe_shells.call("barge", deck, floor_at)
+			var barge_base: Array = contraptions.recipe_base.call("barge", deck, floor_at)
+			if barge_base.is_empty():
+				deck.mesh = PropMeshes.barge_hull(size)
+				deck.material_override = PropMeshes.weathered_material(Palette.SANDSTONE, 0.78, 0.18, 0.0, "barge_hull")
+			else:
+				contraptions.recipe_shells.call("barge", deck, floor_at)
 		contraptions.owner_node.add_child(body)
 		view = {"spec": spec, "body": body, "deck": deck, "time": 0.0, "tilt": Vector2.ZERO, "last": Vector3.INF, "velocity": Vector3.ZERO}
 
@@ -454,7 +485,7 @@ class LiftContraption extends Contraption:
 		rise = float(spec["rise"])
 		waits = bool(spec.get("waits", false))
 		weigh = weighing(spec).duplicate()
-		foot = contraptions.ground.call(at_2d.x, at_2d.y, 0.0) as Vector3
+		foot = contraptions.ground_at(at_2d.x, at_2d.y, 0.0)
 		body = AnimatableBody3D.new()
 		body.name = id
 		body.sync_to_physics = true
@@ -469,7 +500,7 @@ class LiftContraption extends Contraption:
 			if p.x > 0.0:
 				for k: int in LIFT_SIDES:
 					var ang := TAU * float(k) / float(LIFT_SIDES)
-					plate_points.append(Vector3(p.x * cos(ang), p.y, p.x * sin(ang)))
+					var _app := plate_points.append(Vector3(p.x * cos(ang), p.y, p.x * sin(ang)))
 		var plate_shape := CollisionShape3D.new()
 		plate_shape.name = "Plate"
 		var hull := ConvexPolygonShape3D.new()
@@ -490,8 +521,9 @@ class LiftContraption extends Contraption:
 		plate = Node3D.new()
 		plate.name = "PlateView"
 		body.add_child(plate)
-		var skinned := recipe_of(spec) == "lift_platform" and not (contraptions.skin_views.call(spec, "lift_platform", plate,
-			Transform3D(Basis.from_scale(Vector3(skin_scale, 1.0, skin_scale)), Vector3.ZERO), "base", true) as Array).is_empty()
+		var lift_skins: Array = contraptions.skin_views.call(spec, "lift_platform", plate,
+			Transform3D(Basis.from_scale(Vector3(skin_scale, 1.0, skin_scale)), Vector3.ZERO), "base", true) if recipe_of(spec) == "lift_platform" else []
+		var skinned := not lift_skins.is_empty()
 		if not skinned:
 			var plate_mesh := MeshInstance3D.new()
 			var st := SurfaceTool.new()
@@ -505,7 +537,7 @@ class LiftContraption extends Contraption:
 		Heavy.mark(body, "wood", drum_len, [drum_view], false, drum_top)
 		contraptions.owner_node.add_child(body)
 		home = foot + Vector3.DOWN * LIFT_REST_SINK
-		needle = contraptions.dial.call(foot + Vector3(radius + 1.6, 0.0, 0.0), spec) as MeshInstance3D
+		needle = contraptions.make_dial(foot + Vector3(radius + 1.6, 0.0, 0.0), spec)
 		layer = body.collision_layer
 		view = {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null,
 			"plate": plate, "layer": layer, "weigh": weigh, "rested": 0.0, "laden": false, "still": false, "aim": aim}
@@ -581,7 +613,8 @@ class LiftContraption extends Contraption:
 			return Vector2(at.x - home.x, at.z - home.z).length() <= radius + Tuning.RADIUS and absf(at.y - home.y) <= LIFT_CATCH_M)
 
 	func _throw(contraptions: ContraptionHost, ball: Vector3, velocity: Vector3, out: WorldFacts.ContraptionFrame) -> void:
-		var ride := RideRail.arc("lift", ball, aim["to"] as Vector3, Vector2(velocity.x, velocity.z).length(),
+		var aim_to: Vector3 = aim["to"]
+		var ride := RideRail.arc("lift", ball, aim_to, Vector2(velocity.x, velocity.z).length(),
 			LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, contraptions.gravity, {"release_heading": aim["heading"]})
 		out.add_ride(ride)
 		out.add_fact("lift_fired", home)
@@ -591,7 +624,7 @@ class LiftContraption extends Contraption:
 		var dist_out := Vector2(input.ball.x - home.x, input.ball.z - home.z).length()
 		var held := dist_out <= radius + LIFT_BESIDE_M
 		if not (held and cycle.phase in [SteamCycle.HOLDING, SteamCycle.RETURNING]):
-			cycle.step(input.delta)
+			var _step_res := cycle.step(input.delta)
 		var on := not still and not input.riding and dist_out <= radius and absf(input.ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
 		var taken := on and Vector2(input.velocity.x, input.velocity.z).length() < float(weigh["slow_mps"])
 		if taken and not laden:
@@ -652,8 +685,10 @@ class LiftContraption extends Contraption:
 		for part: Array in [["Copper", copper, contraptions.copper_mat], ["Bands", charcoal, contraptions.needle_mat]]:
 			var mi := MeshInstance3D.new()
 			mi.name = String(part[0])
-			mi.mesh = (part[1] as SurfaceTool).commit()
-			mi.material_override = part[2] as Material
+			var st_part: SurfaceTool = part[1]
+			var mat_part: Material = part[2]
+			mi.mesh = st_part.commit()
+			mi.material_override = mat_part
 			contraptions.range_part.call(mi, -1.0)
 			drum_view.add_child(mi)
 		return drum_view
@@ -666,7 +701,7 @@ class LiftContraption extends Contraption:
 			var r := outer if height > 0.0 else lerpf(inner, outer, float(k) / across)
 			var x := cos(turn) * r
 			var z := sin(turn) * r
-			var y := (contraptions.ground.call(foot.x + x, foot.z + z, 0.0) as Vector3).y - foot.y
+			var y := contraptions.ground_at(foot.x + x, foot.z + z, 0.0).y - foot.y
 			y = clampf(y, -LIFT_RIM_REACH, LIFT_RIM_REACH) + LIFT_RIM_OVER
 			return Vector3(x, y + (height * k if height > 0.0 else 0.0), z)
 		for i: int in along:
@@ -674,7 +709,8 @@ class LiftContraption extends Contraption:
 				for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
 					st.set_uv(Vector2(lerpf(from, to, float(i + corner.x) / along), float(k + corner.y) / across))
 					st.set_normal(Vector3.UP)
-					st.add_vertex(at_pt.call(i + corner.x, k + corner.y) as Vector3)
+					var vtx: Vector3 = at_pt.call(i + corner.x, k + corner.y)
+					st.add_vertex(vtx)
 
 	func _rim_part(contraptions: ContraptionHost, parent: Node3D, st: SurfaceTool, mat: Material) -> MeshInstance3D:
 		var mi := MeshInstance3D.new()
@@ -706,7 +742,7 @@ class LiftContraption extends Contraption:
 			var closer := _rim_part(contraptions, rim, gap, cream)
 			closer.visible = false
 			closers.append(closer)
-		_rim_part(contraptions, rim, dashes, cream)
+		var _dashes_view := _rim_part(contraptions, rim, dashes, cream)
 		var steam := SurfaceTool.new()
 		steam.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_rim_strip(contraptions, steam, 0.0, 1.0, outer, outer, LIFT_BREATH_HEIGHT)
@@ -756,13 +792,13 @@ class LauncherContraption extends Contraption:
 	func build(contraptions: ContraptionHost, _incremental: bool) -> void:
 		var at_2d: Vector2 = spec["at"]
 		radius = float(spec["radius"])
-		target = spec["target"] as Vector3
+		target = spec["target"]
 		style = String(spec["style"])
 		wants = String(spec.get("wants", ""))
 		floor_speed = float(spec["floor"])
 		min_flight = float(spec["min_flight"])
 		charge = float(spec["charge"])
-		mouth = contraptions.ground.call(at_2d.x, at_2d.y, 1.0) as Vector3
+		mouth = contraptions.ground_at(at_2d.x, at_2d.y, 1.0)
 		root = Node3D.new()
 		root.name = id
 		contraptions.owner_node.add_child(root)
@@ -781,7 +817,8 @@ class LauncherContraption extends Contraption:
 			cradle.basis = aim_basis(-aim)
 			skinned = true
 		elif String(STYLE_RECIPE.get(style, "")) != "" and recipe_of(spec) == String(STYLE_RECIPE[style]):
-			skinned = not (contraptions.skin_views.call(spec, recipe_of(spec), root, skin_xf, "base", true) as Array).is_empty()
+			var skin_arr: Array = contraptions.skin_views.call(spec, recipe_of(spec), root, skin_xf, "base", true)
+			skinned = not skin_arr.is_empty()
 		match style:
 			"cannon" when skinned:
 				pass
@@ -794,7 +831,7 @@ class LauncherContraption extends Contraption:
 			"geyser" when skinned:
 				var steam := MeshInstance3D.new()
 				steam.mesh = PropMeshes.fluted_plume_column(1.6, 2.4, 10.0)
-				steam.material_override = contraptions.rising_air_mat.call(5.0, 0.52, 2.0) as Material
+				steam.material_override = contraptions.make_rising_air(5.0, 0.52, 2.0)
 				steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				steam.position = mouth + Vector3.UP * 4.0
 				root.add_child(steam)
@@ -836,15 +873,15 @@ class LauncherContraption extends Contraption:
 			"geyser":
 				var column := MeshInstance3D.new()
 				column.mesh = PropMeshes.fluted_plume_column(1.6, 2.4, 10.0)
-				column.material_override = contraptions.rising_air_mat.call(5.0, 0.52, 2.0) as Material
+				column.material_override = contraptions.make_rising_air(5.0, 0.52, 2.0)
 				column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				column.position = mouth + Vector3.UP * 4.0
 				root.add_child(column)
 				arm = column
 		contraptions.range_tree.call(root, -1.0)
-		needle = contraptions.dial.call(mouth + aim.cross(Vector3.UP) * (radius + 2.0) + Vector3.DOWN * 1.0, spec) as MeshInstance3D
-		bite = contraptions.make_bite_body.call(id + "_bite", mouth + Vector3.UP * LAUNCHER_BITE_LIFT, LAUNCHER_BITE_R, contraptions.owner_node) as StaticBody3D
-		collar = contraptions.attach_bite_collar.call(bite, 1.35) as MeshInstance3D
+		needle = contraptions.make_dial(mouth + aim.cross(Vector3.UP) * (radius + 2.0) + Vector3.DOWN * 1.0, spec)
+		bite = contraptions.make_bite(id + "_bite", mouth + Vector3.UP * LAUNCHER_BITE_LIFT, LAUNCHER_BITE_R)
+		collar = contraptions.make_collar(bite, 1.35)
 		var ride := RideRail.arc(style, mouth, target, floor_speed, floor_speed, min_flight, contraptions.gravity)
 		if contraptions.guide_marks != null and is_instance_valid(contraptions.guide_marks):
 			guide = contraptions.guide_marks.flight(id, mouth, ride, target, radius, spec)
@@ -903,7 +940,7 @@ class LauncherContraption extends Contraption:
 		_pose()
 		if not powered:
 			return
-		var hooked_launcher: bool = input.kit != null and bite != null and bool(input.kit.hooked) and input.kit.anchor_body == bite
+		var hooked_launcher: bool = input.kit != null and bite != null and bool(input.kit.get("hooked")) and input.kit.get("anchor_body") == bite
 		var reach := radius * (LAUNCHER_SNAP_SCALE if hooked_launcher else 1.0)
 		if not hooked_launcher and not wants.is_empty():
 			reach += Tuning.RADIUS
@@ -915,7 +952,7 @@ class LauncherContraption extends Contraption:
 				contraptions.strike.fire(id, wants == "strike_once")
 				cradle.throw_ball()
 			if hooked_launcher and input.kit.has_method("drop_line"):
-				input.kit.drop_line("ride")
+				input.kit.call("drop_line", "ride")
 			var ride := RideRail.arc(style, input.ball, target, input.planar, floor_speed, min_flight, contraptions.gravity)
 			out.add_ride(ride)
 			out.add_fact(style + "_fired", mouth)
@@ -960,14 +997,14 @@ class CableContraption extends Contraption:
 		return {"id": id, "kind": "cable", "point": from, "to": to}
 
 	func machine_frame_spec(contraptions: ContraptionHost) -> Dictionary:
-		var at := contraptions.ground.call(from.x, from.z, 0) as Vector3
-		if contraptions.map.has_method("sky_below") and at.y < float(contraptions.map.sky_below()):
+		var at := contraptions.ground_at(from.x, from.z, 0.0)
+		if contraptions.map != null and contraptions.map.has_method("sky_below") and at.y < float(contraptions.map.call("sky_below")):
 			return {"over_sky": true, "effect_at": from}
 		return {"at": at, "parent": contraptions.owner_node, "width": 1.45, "height": 1.8, "rails": true, "effect_at": from}
 
 	func build(contraptions: ContraptionHost, _incremental: bool) -> void:
-		from = spec["from"] as Vector3
-		to = spec["to"] as Vector3
+		from = spec["from"]
+		to = spec["to"]
 		radius = float(spec["radius"])
 		floor_speed = float(spec["floor"])
 		var roped := spec.has("sag_m")
@@ -977,7 +1014,7 @@ class CableContraption extends Contraption:
 		contraptions.owner_node.add_child(SteelRope.build(from, to, sag_m, finish))
 		var from_dir := to - from
 		var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
-		var ring_node := contraptions.instantiate_zip_ring.call() as Node3D
+		var ring_node: Node3D = contraptions.instantiate_zip_ring.call()
 		if ring_node != null:
 			ring = ring_node
 			ring_node.name = id + "_ShackleRing"
@@ -1007,11 +1044,11 @@ class CableContraption extends Contraption:
 			shackle.position = shackle.basis * (Vector3.UP * (radius + 0.35))
 			contraptions.range_part.call(shackle, -1.0)
 			hook.add_child(shackle)
-		var floor_at := contraptions.ground.call(from.x, from.z, 0.0) as Vector3
+		var floor_at := contraptions.ground_at(from.x, from.z, 0.0)
 		var clearance := from.y - floor_at.y - BALL_CLEARANCE
 		var bite_r := maxf(CABLE_BITE_MIN_R, minf(radius * 0.55, clearance))
-		bite = contraptions.make_bite_body.call(id + "_bite", from, bite_r, contraptions.owner_node) as StaticBody3D
-		collar = contraptions.attach_bite_collar.call(bite, clampf(bite_r * 0.9, 1.1, 2.4)) as MeshInstance3D
+		bite = contraptions.make_bite(id + "_bite", from, bite_r)
+		collar = contraptions.make_collar(bite, clampf(bite_r * 0.9, 1.1, 2.4))
 		if collar != null:
 			collar.material_override = contraptions.cable_bite_mat
 			HoopFade.attach(collar, GuideMarks.SHACKLE_R_M * collar.scale.x)
@@ -1034,7 +1071,8 @@ class CableContraption extends Contraption:
 		if spec.has("car"):
 			car = TramCar.new()
 			car.name = id + "_Car"
-			car.setup(from, to, spec["car"] as Dictionary)
+			var car_spec: Dictionary = spec["car"]
+			car.setup(from, to, car_spec)
 			contraptions.owner_node.add_child(car)
 		view = {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to,
 			"rest": 0.0, "shunned": 0.0, "bite_body": bite, "bite_collar": collar, "bite_was_hooked": false, "car": car}
@@ -1069,7 +1107,7 @@ class CableContraption extends Contraption:
 		shunned = float(view["shunned"])
 		rest = maxf(0.0, rest - input.delta)
 		shunned = maxf(0.0, shunned - input.delta)
-		var hooked_cable: bool = input.kit != null and bite != null and bool(input.kit.hooked) and input.kit.anchor_body == bite
+		var hooked_cable: bool = input.kit != null and bite != null and bool(input.kit.get("hooked")) and input.kit.get("anchor_body") == bite
 		var was_hooked := bite_was_hooked
 		bite_was_hooked = hooked_cable
 		var dist_from := input.ball.distance_to(from)
@@ -1088,14 +1126,14 @@ class CableContraption extends Contraption:
 			_sync()
 			return
 		if hooked_cable and input.kit.has_method("drop_line"):
-			input.kit.drop_line("ride")
+			input.kit.call("drop_line", "ride")
 		rest = CABLE_REST
 		bite_was_hooked = false
-		var hang := cable_hang(to.y, (contraptions.ground.call(to.x, to.z, 0.0) as Vector3).y)
+		var hang := cable_hang(to.y, contraptions.ground_at(to.x, to.z, 0.0).y)
 		var zip_in := input.planar * (CABLE_GRAPPLE_BOOST if (grapple_auto or grapple_release) else 1.0)
 		var ride := RideRail.line("grapple_line", input.ball, to - Vector3.UP * hang, zip_in, maxf(floor_speed, car.pull() if car != null else 0.0))
-		ride.cable_from = from
-		ride.cable_to = to
+		ride.set("cable_from", from)
+		ride.set("cable_to", to)
 		contraptions.cable_ride = ride
 		out.add_ride(ride)
 		out.add_fact("ride_grapple_line", from)
@@ -1107,9 +1145,10 @@ class CableContraption extends Contraption:
 	func _wants_cable(contraptions: ContraptionHost, was: Vector3, ball: Vector3, velocity: Vector3, held: Vector3) -> bool:
 		if CableHoop.starts_in(was, ball, velocity, held, from, to, radius):
 			return true
-		if contraptions.cable_ride == null or not bool(contraptions.cable_ride.arrived()) or contraptions.since_ride > HAND_ON_S or ball.distance_to(from) > radius:
+		if contraptions.cable_ride == null or not bool(contraptions.cable_ride.call("arrived")) or contraptions.since_ride > HAND_ON_S or ball.distance_to(from) > radius:
 			return false
-		return from.distance_to(contraptions.cable_ride.cable_to as Vector3) <= radius or CableHoop.steers_along(held, from, to)
+		var prev_to: Vector3 = contraptions.cable_ride.get("cable_to")
+		return from.distance_to(prev_to) <= radius or CableHoop.steers_along(held, from, to)
 
 	func _heads_for_another(contraptions: ContraptionHost, velocity: Vector3) -> bool:
 		var flat := Vector3(velocity.x, 0.0, velocity.z)
@@ -1161,7 +1200,7 @@ class ValveContraption extends Contraption:
 
 	func build(contraptions: ContraptionHost, _incremental: bool) -> void:
 		var at_2d: Vector2 = spec["at"]
-		var foot := contraptions.ground.call(at_2d.x, at_2d.y, 0.0) as Vector3
+		var foot := contraptions.ground_at(at_2d.x, at_2d.y, 0.0)
 		var stand := Node3D.new()
 		stand.name = id + "_stand"
 		stand.position = foot
@@ -1171,15 +1210,17 @@ class ValveContraption extends Contraption:
 		wheel.position = Vector3.UP * 1.6
 		wheel.rotation.x = PI * 0.5
 		stand.add_child(wheel)
-		for v: Variant in contraptions.recipe_base.call("valve_wheel", wheel, Transform3D.IDENTITY) as Array:
+		var wheel_parts: Array = contraptions.recipe_base.call("valve_wheel", wheel, Transform3D.IDENTITY)
+		for v: Variant in wheel_parts:
 			contraptions.range_part.call(v, -1.0)
 		contraptions.recipe_shells.call("valve_wheel", wheel, Transform3D.IDENTITY)
-		for v: Variant in contraptions.recipe_base.call("valve_wheel_mount", stand, Transform3D.IDENTITY) as Array:
+		var mount_parts: Array = contraptions.recipe_base.call("valve_wheel_mount", stand, Transform3D.IDENTITY)
+		for v: Variant in mount_parts:
 			contraptions.range_part.call(v, -1.0)
 		contraptions.recipe_shells.call("valve_wheel_mount", stand, Transform3D.IDENTITY)
 		var d: Dictionary = spec["door"]
 		var dat: Vector2 = d["at"]
-		var door_foot := contraptions.ground.call(dat.x, dat.y, 0.0) as Vector3
+		var door_foot := contraptions.ground_at(dat.x, dat.y, 0.0)
 		var door_size: Vector3 = d["size"]
 		door = StaticBody3D.new()
 		door.name = id + "_door"
@@ -1203,17 +1244,17 @@ class ValveContraption extends Contraption:
 		door_home = door.position
 		var vent: Variant = spec.get("vent")
 		if vent is Dictionary:
-			var vent_dict := vent as Dictionary
+			var vent_dict: Dictionary = vent
 			var vat: Vector2 = vent_dict["at"]
-			var vfoot := contraptions.ground.call(vat.x, vat.y, 0.0) as Vector3
+			var vfoot := contraptions.ground_at(vat.x, vat.y, 0.0)
 			plume = MeshInstance3D.new()
 			plume.mesh = PropMeshes.fluted_plume_column(1.4, 3.0, 18.0)
-			plume.material_override = contraptions.painted_unshaded.call(Color(Palette.ANCIENT, 0.35), 2.4) as Material
+			plume.material_override = contraptions.make_painted(Color(Palette.ANCIENT, 0.35), 2.4)
 			plume.position = vfoot + Vector3.UP * 9.0
 			plume.visible = false
 			contraptions.owner_node.add_child(plume)
 			contraptions.dashed_ring.call(vfoot + Vector3.UP * 0.1, float(vent_dict["radius"]))
-		beacon_mat = contraptions.painted_unshaded.call(contraptions.beacon_ready_color, 0.8) as StandardMaterial3D
+		beacon_mat = contraptions.make_painted(contraptions.beacon_ready_color, 0.8)
 		var lamp := MeshInstance3D.new()
 		lamp.name = id + "_beacon"
 		lamp.mesh = PropMeshes.beacon_cap_dome(0.26, 0.22, 0.34)
@@ -1221,8 +1262,8 @@ class ValveContraption extends Contraption:
 		lamp.position = Vector3.UP * 2.55
 		contraptions.range_part.call(lamp, DIAL_VIEW_END_M)
 		stand.add_child(lamp)
-		bite = contraptions.make_bite_body.call(id + "_bite", foot + Vector3.UP * 1.8, VALVE_BITE_R, contraptions.owner_node) as StaticBody3D
-		collar = contraptions.attach_bite_collar.call(bite, 1.15) as MeshInstance3D
+		bite = contraptions.make_bite(id + "_bite", foot + Vector3.UP * 1.8, VALVE_BITE_R)
+		collar = contraptions.make_collar(bite, 1.15)
 		at = foot + Vector3.UP * 1.6
 		lean = Lean.new(stand, VALVE_LEANS)
 		view = {"spec": spec, "wheel": wheel, "door": door, "door_home": door_home, "plume": plume, "open": false,
@@ -1294,15 +1335,15 @@ class ValveContraption extends Contraption:
 		for s: Vector3 in contraptions.slams:
 			if s.distance_to(at) <= SLAM_REACH:
 				smashed = true
-		var yanked: bool = input.kit != null and bite != null and bool(input.kit.hooked) and input.kit.anchor_body == bite \
-			and (bool(input.kit.winching) or input.planar >= VALVE_YANK_MIN_SPEED)
+		var yanked: bool = input.kit != null and bite != null and bool(input.kit.get("hooked")) and input.kit.get("anchor_body") == bite \
+			and (bool(input.kit.get("winching")) or input.planar >= VALVE_YANK_MIN_SPEED)
 		if not smashed and not yanked:
 			return
 		turn_open(contraptions)
 		spin = 0.08
 		wheel.rotation.z = 0.5
 		if yanked and input.kit.has_method("drop_line"):
-			input.kit.drop_line("yank")
+			input.kit.call("drop_line", "yank")
 			out.add_fact("valve_yanked", at)
 		out.add_fact("valve_smashed", at)
 		out.add_fact("route_opened", door_home)
@@ -1310,7 +1351,7 @@ class ValveContraption extends Contraption:
 		contraptions.puff.call(at, 5.0)
 		var vent: Variant = spec.get("vent")
 		if vent is Dictionary:
-			var vent_dict := vent as Dictionary
+			var vent_dict: Dictionary = vent
 			var vat: Vector2 = vent_dict["at"]
 			out.add_fact("reactor_vented", plume.position)
 			if Vector2(input.ball.x, input.ball.z).distance_to(vat) > float(vent_dict["radius"]):
@@ -1349,8 +1390,8 @@ class CrackedWallContraption extends Contraption:
 
 	func build(contraptions: ContraptionHost, _incremental: bool) -> void:
 		var at_2d: Vector2 = spec["at"]
-		var foot := contraptions.ground.call(at_2d.x, at_2d.y, 0.0) as Vector3
-		size = spec["size"] as Vector3
+		var foot := contraptions.ground_at(at_2d.x, at_2d.y, 0.0)
+		size = spec["size"]
 		turn = float(spec["turn"])
 		break_at_cruise = bool(spec.get("break_at_cruise", true))
 		body = StaticBody3D.new()
@@ -1366,17 +1407,19 @@ class CrackedWallContraption extends Contraption:
 			body.rotation.y = turn
 			contraptions.range_tree.call(body, -1.0)
 			contraptions.owner_node.add_child(body)
-			bite = contraptions.make_bite_body.call(id + "_bite", body.position + Vector3.UP * 0.8, WALL_BITE_R, contraptions.owner_node) as StaticBody3D
-			collar = contraptions.attach_bite_collar.call(bite, 1.25) as MeshInstance3D
+			bite = contraptions.make_bite(id + "_bite", body.position + Vector3.UP * 0.8, WALL_BITE_R)
+			collar = contraptions.make_collar(bite, 1.25)
 		elif spec.has("model"):
-			var model_view := (load(KIT_MODEL_PATH % String(spec["model"])) as PackedScene).instantiate() as Node3D
+			var model_scene := load(KIT_MODEL_PATH % String(spec["model"])) as PackedScene
+			var model_view := model_scene.instantiate() as Node3D
 			PieceSurfaces.dress(model_view)
 			body.add_child(model_view)
 			model_view.position = Vector3.DOWN * size.y * 0.5
 			body.position = foot + Vector3.UP * size.y * 0.5
 			body.rotation.y = turn
 			contraptions.owner_node.add_child(body)
-			wreck = (load(KIT_MODEL_PATH % String(spec["wreck"])) as PackedScene).instantiate() as Node3D
+			var wreck_scene := load(KIT_MODEL_PATH % String(spec["wreck"])) as PackedScene
+			wreck = wreck_scene.instantiate() as Node3D
 			var stays: Array = spec["stays"]
 			for part: Node in wreck.find_children("*", "MeshInstance3D", true, false):
 				if String(part.name) not in stays:
@@ -1385,8 +1428,8 @@ class CrackedWallContraption extends Contraption:
 			contraptions.owner_node.add_child(wreck)
 			wreck.transform = Transform3D(Basis(Vector3.UP, turn), foot)
 			wreck.visible = false
-			bite = contraptions.make_bite_body.call(id + "_bite", foot + Vector3.UP * WALL_BITE_UP_M, WALL_BITE_R, contraptions.owner_node) as StaticBody3D
-			collar = contraptions.attach_bite_collar.call(bite, 1.25) as MeshInstance3D
+			bite = contraptions.make_bite(id + "_bite", foot + Vector3.UP * WALL_BITE_UP_M, WALL_BITE_R)
+			collar = contraptions.make_collar(bite, 1.25)
 		else:
 			var panel := CrackedCache.model_part("CacheWall", body) if String(spec.get("finish", "sluice")) == "sluice" else null
 			if panel != null:
@@ -1396,7 +1439,8 @@ class CrackedWallContraption extends Contraption:
 				back.name = "CacheWallBack"
 				for face: Array in [[panel, 0.0], [back, PI]]:
 					var rot := Basis(Vector3.UP, float(face[1]))
-					(face[0] as Node3D).transform = Transform3D(rot * Basis.from_scale(fit), rot * (-aabb.get_center() * fit + Vector3(0.0, 0.0, size.z * 0.25)))
+					var face_node: Node3D = face[0]
+					face_node.transform = Transform3D(rot * Basis.from_scale(fit), rot * (-aabb.get_center() * fit + Vector3(0.0, 0.0, size.z * 0.25)))
 			else:
 				var mesh := MeshInstance3D.new()
 				mesh.mesh = PropMeshes.cracked_wall_slab(size)
@@ -1413,8 +1457,8 @@ class CrackedWallContraption extends Contraption:
 			body.rotation.y = turn
 			contraptions.range_tree.call(body, -1.0)
 			contraptions.owner_node.add_child(body)
-			bite = contraptions.make_bite_body.call(id + "_bite", body.position + Vector3.UP * 0.8, WALL_BITE_R, contraptions.owner_node) as StaticBody3D
-			collar = contraptions.attach_bite_collar.call(bite, 1.25) as MeshInstance3D
+			bite = contraptions.make_bite(id + "_bite", body.position + Vector3.UP * 0.8, WALL_BITE_R)
+			collar = contraptions.make_collar(bite, 1.25)
 		contraptions.finish_wall_build.call(self, foot)
 
 	func reset(contraptions: ContraptionHost) -> void:
@@ -1446,10 +1490,10 @@ class CrackedWallContraption extends Contraption:
 		if input.kit == null:
 			return
 		var centre := body.global_position
-		var yanked: bool = bite != null and bool(input.kit.hooked) and input.kit.anchor_body == bite \
-			and (bool(input.kit.winching) or input.planar >= WALL_SPEED * 0.75)
+		var yanked: bool = bite != null and bool(input.kit.get("hooked")) and input.kit.get("anchor_body") == bite \
+			and (bool(input.kit.get("winching")) or input.planar >= WALL_SPEED * 0.75)
 		if not yanked:
-			if not bool(input.kit.sprinting) and not (break_at_cruise and input.planar >= contraptions.cruise * contraptions.ram_min_per_cruise):
+			if not bool(input.kit.get("sprinting")) and not (break_at_cruise and input.planar >= contraptions.cruise * contraptions.ram_min_per_cruise):
 				return
 			var along := body.global_basis.z
 			var rel := input.ball - centre
@@ -1459,7 +1503,7 @@ class CrackedWallContraption extends Contraption:
 				return
 		drop_wall(contraptions, Vector3(input.velocity.x, 0.0, input.velocity.z).normalized())
 		if yanked and input.kit.has_method("drop_line"):
-			input.kit.drop_line("yank")
+			input.kit.call("drop_line", "yank")
 			out.add_fact("wall_yanked", centre)
 		out.add_fact("wall_crumbled", centre)
 		out.add_fact("route_opened", centre)
@@ -1483,20 +1527,22 @@ class ThermalContraption extends Contraption:
 	func step_order() -> int: return 6
 
 	func machine_frame_spec(contraptions: ContraptionHost) -> Dictionary:
-		var rim := (spec["at"] as Vector2) + Vector2.RIGHT * radius * 0.78
-		return {"at": contraptions.ground.call(rim.x, rim.y, 0), "parent": contraptions.owner_node, "width": 1.1, "height": 3.2, "effect_at": base}
+		var spec_at: Vector2 = spec["at"]
+		var rim := spec_at + Vector2.RIGHT * radius * 0.78
+		return {"at": contraptions.ground_at(rim.x, rim.y, 0.0), "parent": contraptions.owner_node, "width": 1.1, "height": 3.2, "effect_at": base}
 
 	func build(contraptions: ContraptionHost, _incremental: bool) -> void:
 		var at_2d: Vector2 = spec["at"]
 		radius = float(spec["radius"])
 		height = float(spec["height"])
-		base = contraptions.ground.call(at_2d.x, at_2d.y, 0.0) as Vector3
+		base = contraptions.ground_at(at_2d.x, at_2d.y, 0.0)
 		air = RisingAir.new(spec)
 		if recipe_of(spec) == "dust_devil":
 			var devil := DustDevil.new()
 			devil.name = "DustDevil"
 			devil.position = base
-			devil.build(radius, height, contraptions.erosion_atlas.call() as Texture2D)
+			var atlas: Texture2D = contraptions.erosion_atlas.call()
+			devil.build(radius, height, atlas)
 			contraptions.owner_node.add_child(devil)
 			looks = devil.looks
 			var placed: Array = contraptions.place_effect.call(id, base)
@@ -1504,7 +1550,7 @@ class ThermalContraption extends Contraption:
 			return
 		var column := MeshInstance3D.new()
 		column.mesh = PropMeshes.fluted_plume_column(radius * 0.5, radius * 1.3, height)
-		var mat := contraptions.rising_air_mat.call(height * 0.5, 0.34, 1.3) as ShaderMaterial
+		var mat := contraptions.make_rising_air(height * 0.5, 0.34, 1.3)
 		mat.set_shader_parameter("fades_from", THERMAL_DRAWN)
 		column.material_override = mat
 		column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1516,7 +1562,7 @@ class ThermalContraption extends Contraption:
 		grate.position = base + Vector3.UP * 0.1
 		contraptions.owner_node.add_child(grate)
 		contraptions.loose_grates.append({"view": grate, "base": base, "radius": radius * 0.6})
-		var pylon := contraptions.instantiate_landmark.call("highdraft_wind_pylon") as Node3D if String(spec.get("finish", "wind")) == "wind" else null
+		var pylon: Node3D = contraptions.instantiate_landmark.call("highdraft_wind_pylon") if String(spec.get("finish", "wind")) == "wind" else null
 		if pylon != null:
 			pylon.name = "HighdraftWindPylon"
 			pylon.position = base + Vector3(radius * 0.78, 0.0, 0.0)
@@ -1533,7 +1579,7 @@ class ThermalContraption extends Contraption:
 
 	func step(contraptions: ContraptionHost, input: ContraptionInput, out: WorldFacts.ContraptionFrame) -> void:
 		_show_air(input.delta)
-		if input.kit == null or not bool(input.kit.gliding) \
+		if input.kit == null or not bool(input.kit.get("gliding")) \
 				or Vector2(input.ball.x - base.x, input.ball.z - base.z).length() > radius \
 				or input.ball.y < base.y or input.ball.y > base.y + height:
 			air.leave(input.delta)
@@ -1541,7 +1587,7 @@ class ThermalContraption extends Contraption:
 		air.carry(input.delta)
 		if air.lift() <= 0.0:
 			return
-		input.kit.lifted_by_air()
+		input.kit.call("lifted_by_air")
 		var lift := clampf((THERMAL_RISE - input.velocity.y) / maxf(input.delta, 0.0001), 0.0, THERMAL_LIFT) * air.lift()
 		out.add_thermal(Vector3.UP * lift)
 		if contraptions.thermal_quiet <= 0.0:
@@ -1572,7 +1618,7 @@ class GlazeContraption extends Contraption:
 	func machine_frame_spec(contraptions: ContraptionHost) -> Dictionary:
 		var strip: Array = spec["strips"][0]
 		var edge := Vector2(float(strip[0]), float(strip[1])) + Vector2.RIGHT.rotated(-deg_to_rad(float(strip[2]))) * float(strip[4])
-		return {"at": contraptions.ground.call(edge.x, edge.y, 0), "parent": contraptions.owner_node, "width": 1.1, "height": 0.46}
+		return {"at": contraptions.ground_at(edge.x, edge.y, 0.0), "parent": contraptions.owner_node, "width": 1.1, "height": 0.46}
 
 	func build(contraptions: ContraptionHost, incremental: bool) -> void:
 		push = float(spec["push"])
@@ -1603,12 +1649,13 @@ class GlazeContraption extends Contraption:
 		var speed := Vector2(velocity.x, velocity.z).length()
 		if speed < GLAZE_FROM or speed > cap:
 			return false
-		if ball.y - (contraptions.ground.call(ball.x, ball.z, 0.0) as Vector3).y > GLAZE_REACH:
+		if ball.y - contraptions.ground_at(ball.x, ball.z, 0.0).y > GLAZE_REACH:
 			return false
 		var p := Vector2(ball.x, ball.z)
 		for s: Dictionary in strips:
 			var along: Vector2 = s["along"]
-			var rel := p - (s["centre"] as Vector2)
+			var centre: Vector2 = s["centre"]
+			var rel := p - centre
 			var v := absf(rel.dot(Vector2(along.y, -along.x)))
 			if absf(rel.dot(along)) <= float(s["half"]) and v >= float(s["inner"]) and v <= float(s["outer"]):
 				return true
@@ -1627,7 +1674,7 @@ class WaterTubeContraption extends Contraption:
 
 	func build(contraptions: ContraptionHost, _incremental: bool) -> void:
 		if tube == null:
-			tube = contraptions.take_planned_tube.call(id) as WaterTube
+			tube = contraptions.take_planned_tube.call(id)
 		tube.build()
 		view = {"spec": spec, "tube": tube}
 
@@ -1638,7 +1685,9 @@ class WaterTubeContraption extends Contraption:
 		tube.light(input.ball, input.delta)
 		var found: Dictionary = tube.takes(input.ball, input.velocity, input.delta)
 		if not found.is_empty():
-			out.add_find(id, found["at"] as Vector3, found["rarities"] as Array)
+			var found_at: Vector3 = found["at"]
+			var found_rarities: Array = found["rarities"]
+			out.add_find(id, found_at, found_rarities)
 		if input.lens_tube != null:
 			return
 		if contraptions.tube_ball.is_finite() and tube.leaves(contraptions.tube_ball, input.ball):

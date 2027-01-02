@@ -213,12 +213,20 @@ class LoadHost extends RefCounted:
 	func gravity() -> float: return float(env.gravity)
 
 	func ball() -> Vector3:
-		var player: Variant = env.get("player")
-		return player.shown_position() if is_instance_valid(player) else Vector3.INF
+		var player: Object = env.get("player")
+		if is_instance_valid(player):
+			var pos: Vector3 = player.call("shown_position")
+			return pos
+		return Vector3.INF
 
 	func player_velocity() -> Vector3:
 		var player: Variant = env.get("player")
 		return player.state.velocity if is_instance_valid(player) else Vector3.ZERO
+
+	func settle_broken(part_id: String) -> void:
+		var pieces: Object = env.get("pieces")
+		if is_instance_valid(pieces):
+			pieces.call("settle_broken", part_id)
 
 	func sound(id: String, at: Vector3, db := 0.0, pitch := 1.0) -> void:
 		var sfx: Callable = env.get("sfx", Callable())
@@ -494,7 +502,7 @@ class FallingLoad extends RefCounted:
 
 	func let_go(host: LoadHost) -> void:
 		for part_id: String in parts:
-			host.env.pieces.settle_broken(part_id)
+			host.settle_broken(part_id)
 			show_broken(host, part_id.trim_prefix("fall_%s_" % id))
 
 	func settle(host: LoadHost) -> void:
@@ -519,7 +527,7 @@ class FallingLoad extends RefCounted:
 		for part_id: String in parts:
 			if host.broken.has(part_id):
 				taken += 1
-				host.env.pieces.settle_broken(part_id)
+				host.settle_broken(part_id)
 				show_broken(host, part_id.trim_prefix("fall_%s_" % id))
 		taken = restore_extra_taken(host, taken)
 		broken = taken
@@ -548,8 +556,8 @@ class CartLoad extends FallingLoad:
 		whole = host.model("pit_ore_cart", origin, basis, root)
 		for side: float in [-1.0, 1.0]:
 			chocks.append(host.model("pit_ore_chock", world(Vector3(side * 1.1, 0.0, 2.35)), basis, root))
-			host.part(self, "chock%d" % int(side), Vector3(side * 1.1, 0.25, 2.35), Vector3(0.6, 0.5, 0.9), 10.0)
-		host.part(self, "cart", Vector3(0.0, CART_SIZE.y * 0.5, 0.0), CART_SIZE, 40.0)
+			var _chock_id := host.part(self, "chock%d" % int(side), Vector3(side * 1.1, 0.25, 2.35), Vector3(0.6, 0.5, 0.9), 10.0)
+		var _cart_id := host.part(self, "cart", Vector3(0.0, CART_SIZE.y * 0.5, 0.0), CART_SIZE, 40.0)
 
 	func record_chock_origins() -> void:
 		chock_from = [chocks[0].position, chocks[1].position]
@@ -599,7 +607,8 @@ class OreCartLoad extends CartLoad:
 		if row.has("lands"):
 			to = Vector3(float(row.lands[0]), 0.0, float(row.lands[1]))
 		elif home is Vector2:
-			to = Vector3((home as Vector2).x, 0.0, (home as Vector2).y)
+			var home_v2: Vector2 = home
+			to = Vector3(home_v2.x, 0.0, home_v2.y)
 		to.y = host.height(to)
 		var g := host.gravity()
 		var span := maxf(8.0, Vector2(to.x - from.x, to.z - from.z).length())
@@ -642,7 +651,7 @@ class OreCartLoad extends CartLoad:
 	func settle_pose(host: LoadHost) -> void:
 		hide_cart_and_chocks()
 		after = host.model("pit_ore_cart_broken", rest, basis, root)
-		host.solid(self, local(rest + Vector3.UP * 0.7), Vector3(3.4, 1.4, 4.2))
+		var _wreck := host.solid(self, local(rest + Vector3.UP * 0.7), Vector3(3.4, 1.4, 4.2))
 
 	func clear_ball_target(_host: LoadHost, ball: Vector3) -> Vector3:
 		var q := basis.inverse() * (ball - rest)
@@ -762,7 +771,7 @@ class DropDeckLoad extends FallingLoad:
 		body.add_child(LoadHost.box_shape(DECK_SIZE, Vector3(0.0, -DECK_SIZE.y * 0.5, DECK_SIZE.z * 0.5)))
 		root.add_child(body)
 		body.transform = Transform3D(basis, origin)
-		host.model("pit_drop_deck", Vector3.ZERO, Basis.IDENTITY, body)
+		var _deck_model := host.model("pit_drop_deck", Vector3.ZERO, Basis.IDENTITY, body)
 		tilt = float(row.get("tilt_deg", _tilt_to_ground(host)))
 		rest = world(Vector3(0.0, 0.0, DECK_SIZE.z * cos(deg_to_rad(tilt))))
 		for i: int in PROP_SPOTS.size():
@@ -779,7 +788,7 @@ class DropDeckLoad extends FallingLoad:
 			stump.scale = Vector3(1.0, minf(1.0, tall / PROP_M), 1.0)
 			stump.visible = false
 			props[part_name] = DeckProp.new(prop, stump)
-			host.part(self, part_name, local(foot + Vector3.UP * tall * 0.5), Vector3(0.8, tall, 0.8), 30.0)
+			var _prop_id := host.part(self, part_name, local(foot + Vector3.UP * tall * 0.5), Vector3(0.8, tall, 0.8), 30.0)
 		needs = parts.size()
 		# A slam on the planks does the work of all the props. Rolling over them does nothing.
 		planks_part_id = host.part(self, "planks", Vector3(0.0, -DECK_SIZE.y * 0.5, DECK_SIZE.z * 0.5), DECK_SIZE, 1.0,
@@ -830,7 +839,7 @@ class DropDeckLoad extends FallingLoad:
 	func let_go(host: LoadHost) -> void:
 		super.let_go(host)
 		if planks_part_id != "":
-			host.env.pieces.settle_broken(planks_part_id)
+			host.settle_broken(planks_part_id)
 
 	func on_trigger(host: LoadHost) -> void:
 		host.dust(world(Vector3(0.0, 0.0, 12.0)), Vector3(7.0, 0.5, 10.0), "timber", Vector3.DOWN, 2.0)
@@ -888,11 +897,11 @@ class OreBinLoad extends FallingLoad:
 		whole = host.model("pit_ore_bin", origin, basis, root)
 		after = host.model("pit_ore_bin_empty", origin, basis, root)
 		after.visible = false
-		host.solid(self, Vector3(0.0, 9.5, 0.0), Vector3(9.4, 8.3, 9.4))
+		var _hopper := host.solid(self, Vector3(0.0, 9.5, 0.0), Vector3(9.4, 8.3, 9.4))
 		leg_cuts = [LoadHost.cut_mesh(whole, BIN_LEGS.size(), _leg_of), LoadHost.cut_mesh(after, BIN_LEGS.size(), _leg_of)]
 		for leg: Vector2i in BIN_LEGS:
-			host.part(self, "leg%d_%d" % [leg.x, leg.y], Vector3(3.85 * leg.x, 2.55, 3.85 * leg.y), Vector3(0.95, 5.1, 0.95), 40.0)
-		host.part(self, "gate", Vector3(0.0, 3.4, 3.99), Vector3(3.4, 1.95, 0.4), 30.0)
+			var _leg_id := host.part(self, "leg%d_%d" % [leg.x, leg.y], Vector3(3.85 * leg.x, 2.55, 3.85 * leg.y), Vector3(0.95, 5.1, 0.95), 40.0)
+		var _gate_id := host.part(self, "gate", Vector3(0.0, 3.4, 3.99), Vector3(3.4, 1.95, 0.4), 30.0)
 		var centre := world(Vector3(0.0, 0.0, HEAP_AHEAD_M))
 		centre.y = host.height(centre)
 		rest = centre
@@ -939,7 +948,7 @@ class OreBinLoad extends FallingLoad:
 			# The bin keeps standing on the legs the ball did not take.
 			if part_id.contains("_leg"):
 				continue
-			host.env.pieces.settle_broken(part_id)
+			host.settle_broken(part_id)
 			show_broken(host, part_id.trim_prefix("fall_%s_" % id))
 
 	func on_trigger(host: LoadHost) -> void:
@@ -1020,7 +1029,7 @@ class ShoredBrowLoad extends FallingLoad:
 			host.solid(self, Vector3(0.0, 6.32, 0.0), Vector3(20.0, 3.25, 4.95))]
 		cap = host.camera_block(self, Vector3(0.0, 6.32, 0.0), Vector3(20.0, 3.25, 4.95))
 		for i: int in BROW_POSTS:
-			host.part(self, "post%d" % i, Vector3(_post_x(i), 2.4, BROW_POST_Z), Vector3(0.6, 4.8, 0.6), 30.0)
+			var _brow_post_id := host.part(self, "post%d" % i, Vector3(_post_x(i), 2.4, BROW_POST_Z), Vector3(0.6, 4.8, 0.6), 30.0)
 		needs = 4
 		var wedge := ConvexPolygonShape3D.new()
 		var points := PackedVector3Array()
@@ -1098,7 +1107,7 @@ class LogRickLoad extends FallingLoad:
 		whole = host.model("pit_log_rick", origin, basis, root)
 		after = host.model("pit_log_rick_broken", origin, basis, root)
 		after.visible = false
-		host.part(self, "rick", Vector3(0.0, 1.2, 0.0), Vector3(3.6, 2.4, 3.5), 40.0)
+		var _rick_id := host.part(self, "rick", Vector3(0.0, 1.2, 0.0), Vector3(3.6, 2.4, 3.5), 40.0)
 		rest = origin
 
 	func on_trigger(host: LoadHost) -> void:
@@ -1243,7 +1252,7 @@ class ShoringSetLoad extends FallingLoad:
 		after.visible = false
 		rest = origin
 		for side: int in [-1, 1]:
-			host.part(self, "post%d" % side, Vector3(side * SET_POST_X, SET_TALL * 0.5, 0.0), Vector3(0.9, SET_TALL, 0.9), 30.0)
+			var _set_post_id := host.part(self, "post%d" % side, Vector3(side * SET_POST_X, SET_TALL * 0.5, 0.0), Vector3(0.9, SET_TALL, 0.9), 30.0)
 		needs = 1
 		for view: MeshInstance3D in after.find_children("*", "MeshInstance3D", true, false):
 			var to_load := after.transform.affine_inverse() * root.global_transform.affine_inverse() * view.global_transform
@@ -1290,6 +1299,10 @@ class RoofSlabLoad extends FallingLoad:
 	func let_go(_host: LoadHost) -> void: pass
 	func clear_ball_on_land(host: LoadHost) -> void: host.on_push_clear.call(self)
 
+	func _timber(key: String) -> TimberPost:
+		var post: TimberPost = timbers[key]
+		return post
+
 	# The first load of a group stands the timbers; every slab of it hangs on all of them.
 	func build_parts(host: LoadHost) -> void:
 		top = float(row.get("top_m", ROOF_H))
@@ -1297,7 +1310,7 @@ class RoofSlabLoad extends FallingLoad:
 		rank = host.roof_group(group).size()
 		var high := Vector3.UP * top
 		whole = host.model("sink_roof_slab", origin + high, basis, root)
-		host.model("sink_roof_rim", origin + high, basis, root)
+		var _rim := host.model("sink_roof_rim", origin + high, basis, root)
 		after = host.model("sink_roof_slab_broken", origin, basis, root)
 		after.visible = false
 		_make_chunks(host)
@@ -1316,7 +1329,7 @@ class RoofSlabLoad extends FallingLoad:
 			snap.visible = false
 			var part_name := "post%d" % i
 			timbers[part_name] = TimberPost.new(post_whole, snap, foot)
-			host.part(self, part_name, local(foot + Vector3.UP * tall * 0.5), Vector3(1.2, tall, 1.2), POST_HP)
+			var _timber_part_id := host.part(self, part_name, local(foot + Vector3.UP * tall * 0.5), Vector3(1.2, tall, 1.2), POST_HP)
 		_ring_beams(host)
 		_tie_slab(host, self)
 
@@ -1325,10 +1338,10 @@ class RoofSlabLoad extends FallingLoad:
 		var names: Array = timbers.keys()
 		var middle := Vector3.ZERO
 		for part_name: String in names:
-			middle += (timbers[part_name] as TimberPost).foot / names.size()
+			middle += _timber(part_name).foot / names.size()
 		names.sort_custom(func(a: String, b: String) -> bool:
-			var u := (timbers[a] as TimberPost).foot - middle
-			var v := (timbers[b] as TimberPost).foot - middle
+			var u := _timber(a).foot - middle
+			var v := _timber(b).foot - middle
 			return atan2(u.x, u.z) < atan2(v.x, v.z))
 		for i: int in names.size():
 			var curr: String = names[i]
@@ -1341,14 +1354,14 @@ class RoofSlabLoad extends FallingLoad:
 			return
 		var names: Array = timber_owner.timbers.keys()
 		names.sort_custom(func(a: String, b: String) -> bool:
-			return (timber_owner.timbers[a] as TimberPost).foot.distance_squared_to(origin) \
-				< (timber_owner.timbers[b] as TimberPost).foot.distance_squared_to(origin))
+			return timber_owner._timber(a).foot.distance_squared_to(origin) \
+				< timber_owner._timber(b).foot.distance_squared_to(origin))
 		var hook := origin + Vector3.UP * (top + 1.5)
 		for part_name: String in names.slice(0, 2):
 			beams.append(RoofBeam.new([part_name], host.beam(self, timber_owner._head(part_name), hook)))
 
 	func _head(part_name: String) -> Vector3:
-		var foot := (timbers[part_name] as TimberPost).foot
+		var foot := _timber(part_name).foot
 		return Vector3(foot.x, origin.y + top - 0.5, foot.z)
 
 	func _make_chunks(host: LoadHost) -> void:
@@ -1476,7 +1489,7 @@ class RoofSlabLoad extends FallingLoad:
 		if self == timber_owner:
 			for part_id: String in parts:
 				if host.broken.has(part_id):
-					host.env.pieces.settle_broken(part_id)
+					host.settle_broken(part_id)
 					show_broken(host, part_id.trim_prefix("fall_%s_" % id))
 			for part_name: String in timbers:
 				var timber: TimberPost = timbers[part_name]

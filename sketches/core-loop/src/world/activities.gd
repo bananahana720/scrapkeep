@@ -775,7 +775,8 @@ func _under_way() -> Dictionary:
 	for s in sites:
 		if not is_instance_valid(s) or s.given_id == "":
 			continue
-		var left: Dictionary = s.behavior.save_under_way(s)
+		var behavior: WorldActivity.Behavior = s.behavior
+		var left: Dictionary = behavior.save_under_way(s)
 		if s.failed and s.started:
 			left["failed"] = true
 		if not left.is_empty():
@@ -2106,8 +2107,9 @@ func _physics_process(delta: float) -> void:
 			s.view.near(ball, 2)
 			s.view.running(s.started)
 		var host := _sync_host()
-		if s.behavior.is_trade() or s.behavior.is_pocket():
-			s.behavior.step_site(host, s, delta, ball)
+		var behavior: WorldActivity.Behavior = s.behavior
+		if behavior.is_trade() or behavior.is_pocket():
+			behavior.step_site(host, s, delta, ball)
 			continue
 		if s.lock != null:
 			if not s.done and _rolls_through(s, ball, RATTLE_LEAD_S):
@@ -2116,7 +2118,7 @@ func _physics_process(delta: float) -> void:
 		if s.pending_drop != Vector3.INF:
 			_finish_on_surface(s, s.pending_drop)
 		elif not s.done:
-			s.behavior.step_site(host, s, delta, ball)
+			behavior.step_site(host, s, delta, ball)
 		_watch_pickup(s, ball)
 	for ward in wards:
 		_watch_ward(ward, delta, ball)
@@ -2383,7 +2385,8 @@ func event_in_progress() -> bool:
 	for site in sites:
 		if not is_instance_valid(site) or site.done or site.failed:
 			continue
-		if site.behavior.in_progress(site):
+		var behavior: WorldActivity.Behavior = site.behavior
+		if behavior.in_progress(site):
 			return true
 	return false
 
@@ -2406,7 +2409,8 @@ func _step_back() -> void:
 			_activity_music(s.id, "end")
 		if not s.started:
 			continue
-		s.behavior.on_step_back(host, s)
+		var behavior: WorldActivity.Behavior = s.behavior
+		behavior.on_step_back(host, s)
 
 
 func _let_rest(s: Site) -> void:

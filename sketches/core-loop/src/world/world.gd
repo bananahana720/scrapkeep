@@ -608,46 +608,51 @@ func _lay_heat(stage: int, m) -> void:
 	var rows: Array = m.park.get("heat_rows", _great_rows(m).get("heat", [])) if "park" in m else []
 	if rows.is_empty() or ctx.player == null:
 		return
-	var heat_script: GDScript = load(HEAT_WORKS_PATH) as GDScript
-	var hw: Variant = heat_script.new()
-	heat_works = hw as Node3D
-	hw.chance.seed = hash("firing:%d:%d" % [ctx.run.run_seed, stage])
+	var heat_script: GDScript = load(HEAT_WORKS_PATH)
+	var hw: Node3D = heat_script.new()
+	heat_works = hw
+	var chance: Object = hw.get("chance")
+	chance.set("seed", hash("firing:%d:%d" % [ctx.run.run_seed, stage]))
 	terrain.geometry_root(stage).add_child(heat_works)
 	var ground := Callable(terrain, "height")
-	hw.land = ground
-	hw.setup(ctx.player, rows.map(func(row: Dictionary) -> Dictionary: return heat_script.call("on_ground", row, ground)))
-	hw.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void:
+	hw.set("land", ground)
+	hw.call("setup", ctx.player, rows.map(func(row: Dictionary) -> Dictionary: return heat_script.call("on_ground", row, ground)))
+	var thrown: Signal = Signal(hw, "thrown")
+	var _thrown_conn: int = thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void:
 		ctx.player.end_smash()
 		ctx.player.set_velocity_now(velocity, "steam"))
-	ctx.deep_beat.struck.connect(hw.beat_struck)
-	hw.loosened.connect(ctx.deep_beat.let_go)
+	ctx.deep_beat.struck.connect(Callable(hw, "beat_struck"))
+	var loosened: Signal = Signal(hw, "loosened")
+	var _loosened_conn: int = loosened.connect(ctx.deep_beat.let_go)
 	ctx.events.heat_laid.emit(heat_works)
 	_hang_prizes(m)
-	var crews_script: GDScript = load(CREWS_PATH) as GDScript
-	var crew_defs: GDScript = crews_script.get("CrewDefs") as GDScript
+	var crews_script: GDScript = load(CREWS_PATH)
+	var crew_defs: GDScript = crews_script.get("CrewDefs")
 	var places: Array = crew_defs.call("no_packs", String(ctx.flow.stage_def().get("map", "")))
 	if not places.is_empty():
 		var keeper := KeepOut.new()
-		keeper.setup(places, ctx.player, hw.door)
+		keeper.setup(places, ctx.player, Callable(hw, "door"))
 		heat_works.add_child(keeper)
 	_set_crews_to_work(stage)
 
 
 func _set_crews_to_work(stage: int) -> void:
 	var flow: Object = ctx.flow
-	var map := String(flow.call("stage_def").get("map", ""))
-	var crews_script: GDScript = load(CREWS_PATH) as GDScript
-	var crew_defs: GDScript = crews_script.get("CrewDefs") as GDScript
+	var stage_def: Dictionary = flow.call("stage_def")
+	var map := String(stage_def.get("map", ""))
+	var crews_script: GDScript = load(CREWS_PATH)
+	var crew_defs: GDScript = crews_script.get("CrewDefs")
 	var places: Array = crew_defs.call("at_work", map)
 	var rounds: Array = crew_defs.call("rounds", map)
 	if places.is_empty() and rounds.is_empty():
 		return
-	var cr: Variant = crews_script.new()
-	crews = cr as Node3D
+	var cr: Node3D = crews_script.new()
+	crews = cr
 	terrain.geometry_root(stage).add_child(crews)
-	cr.setup(ctx.player, heat_works, places, Callable(terrain, "height"), ctx.run.run_seed)
-	cr.roll(ctx.player, rounds, Callable(terrain, "height"), ctx.run.run_seed)
-	cr.thrown.connect(func(push: Vector3, hurts: float) -> void:
+	cr.call("setup", ctx.player, heat_works, places, Callable(terrain, "height"), ctx.run.run_seed)
+	cr.call("roll", ctx.player, rounds, Callable(terrain, "height"), ctx.run.run_seed)
+	var thrown: Signal = Signal(cr, "thrown")
+	var _cr_thrown: int = thrown.connect(func(push: Vector3, hurts: float) -> void:
 		var player: PlayerBall = ctx.player
 		player.add_velocity(push)
 		ctx.run.damage(hurts, "great_ball"))
@@ -659,10 +664,10 @@ func _hang_prizes(m) -> void:
 	var row: Dictionary = _great_rows(m).get("prizes", {})
 	if row.is_empty():
 		return
-	var prizes_script: GDScript = load(BOTTLE_PRIZES_PATH) as GDScript
-	var prizes: Variant = prizes_script.new()
-	heat_works.add_child(prizes as Node)
-	prizes.hang(ctx.player, heat_works, row, _had_find, _pay_find.bind(row.rarities))
+	var prizes_script: GDScript = load(BOTTLE_PRIZES_PATH)
+	var prizes: Node = prizes_script.new()
+	heat_works.add_child(prizes)
+	prizes.call("hang", ctx.player, heat_works, row, _had_find, _pay_find.bind(row.rarities))
 	ctx.events.prizes_hung.emit(prizes)
 
 
@@ -687,8 +692,9 @@ static func _is_beyond_park(m: Variant) -> bool:
 static func _great_rows(m: Variant) -> Dictionary:
 	if not _is_beyond_park(m):
 		return {}
-	var script: GDScript = load(GREAT_ROWS_PATH) as GDScript
-	return script.call("of", String(m.park.get("map", ""))) as Dictionary
+	var script: GDScript = load(GREAT_ROWS_PATH)
+	var out: Dictionary = script.call("of", String(m.park.get("map", "")))
+	return out
 
 
 func _roll_great_ball(stage: int, m) -> void:
@@ -698,25 +704,28 @@ func _roll_great_ball(stage: int, m) -> void:
 	var row: Dictionary = _great_rows(m).get("ball", {})
 	if row.is_empty() or ctx.player == null:
 		return
-	var round_script: GDScript = load(GREAT_ROUND_PATH) as GDScript
-	var gb: Variant = round_script.new()
-	great_ball = gb as Node3D
+	var round_script: GDScript = load(GREAT_ROUND_PATH)
+	var gb: Node3D = round_script.new()
+	great_ball = gb
 	var land: Object = terrain
 	var ground_root: Node3D = land.call("geometry_root", stage)
 	ground_root.add_child(great_ball)
-	gb.roll(ctx.player, ctx.run, m.park, row)
-	gb.pushed.connect(func(push: Vector3) -> void:
+	gb.call("roll", ctx.player, ctx.run, m.park, row)
+	var pushed: Signal = Signal(gb, "pushed")
+	var _pushed_conn: int = pushed.connect(func(push: Vector3) -> void:
 		ctx.player.end_smash()
 		var player: Object = ctx.player
 		player.call("add_velocity", push))
-	gb.body().let_go.connect(func(velocity: Vector3) -> void:
+	var gb_body: Object = gb.call("body")
+	var let_go: Signal = Signal(gb_body, "let_go")
+	var _let_go_conn: int = let_go.connect(func(velocity: Vector3) -> void:
 		ctx.player.end_smash()
 		ctx.player.set_velocity_now(velocity, "great_ball"))
 	ctx.events.great_ball_rolls.emit(great_ball)
-	var prize_script: GDScript = load(BALL_PRIZE_PATH) as GDScript
-	var prize: Variant = prize_script.new()
-	great_ball.add_child(prize as Node)
-	prize.ride(ctx.player, great_ball, row.prize, _had_find, _pay_find.bind(row.prize.rarities))
+	var prize_script: GDScript = load(BALL_PRIZE_PATH)
+	var prize: Node = prize_script.new()
+	great_ball.add_child(prize)
+	prize.call("ride", ctx.player, great_ball, row.prize, _had_find, _pay_find.bind(row.prize.rarities))
 	ctx.events.prizes_hung.emit(prize)
 	_lay_sidings(row.get("sidings", []))
 
@@ -725,19 +734,21 @@ func _lay_sidings(rows: Array) -> void:
 	if rows.is_empty():
 		return
 	var given: ParkGiven = ctx.given
-	var sidings_script: GDScript = load(GREAT_SIDINGS_PATH) as GDScript
-	great_sidings = sidings_script.new() as Node3D
+	var sidings_script: GDScript = load(GREAT_SIDINGS_PATH)
+	great_sidings = sidings_script.new()
 	great_ball.add_child(great_sidings)
 	great_sidings.call("lay", great_ball, rows, Callable(terrain, "height"), given.taken, given.take)
-	var sidings_list: Array = great_sidings.get("sidings") as Array
+	var sidings_list: Array = great_sidings.get("sidings")
 	for i in sidings_list.size():
-		if bool((sidings_list[i] as Object).get("open")):
+		var siding: Object = sidings_list[i]
+		if bool(siding.get("open")):
 			_draw_air(i)
-	var _opened: int = great_sidings.connect("opened", _draw_air)
+	var opened: Signal = Signal(great_sidings, "opened")
+	var _opened: int = opened.connect(_draw_air)
 	var bus: Object = ctx.events
 	bus.call("lay_sidings", great_sidings)
-	var prizes_script: GDScript = load(ARCH_PRIZE_PATH) as GDScript
-	var prizes: Node3D = prizes_script.new() as Node3D
+	var prizes_script: GDScript = load(ARCH_PRIZE_PATH)
+	var prizes: Node3D = prizes_script.new()
 	great_sidings.add_child(prizes)
 	prizes.call("hang", ctx.player, great_sidings, _had_find, _pay_find)
 	ctx.events.prizes_hung.emit(prizes)
@@ -745,7 +756,7 @@ func _lay_sidings(rows: Array) -> void:
 
 # An open siding draws air, with what heat does in this park.
 func _draw_air(which: int) -> void:
-	var draughts: Array = great_sidings.call("draughts", which) as Array
+	var draughts: Array = great_sidings.call("draughts", which)
 	for row: Variant in draughts:
 		var _built: Variant = heat_works.call("add", row)
 
@@ -756,8 +767,8 @@ func _hang_bells(stage: int, rows: Array) -> void:
 	track_bells = null
 	if rows.is_empty() or ctx.player == null:
 		return
-	var bells_script: GDScript = load(TRACK_BELLS_PATH) as GDScript
-	track_bells = bells_script.new() as Node3D
+	var bells_script: GDScript = load(TRACK_BELLS_PATH)
+	track_bells = bells_script.new()
 	var land: Object = terrain
 	var ground_root: Node3D = land.call("geometry_root", stage)
 	ground_root.add_child(track_bells)
@@ -766,13 +777,18 @@ func _hang_bells(stage: int, rows: Array) -> void:
 	bus.call("hang_bells", track_bells)
 	if not is_instance_valid(great_sidings):
 		return
-	var _rung: int = track_bells.connect("rung", func(which: int, hard: float, _way: Vector3) -> void:
-		var bells_list: Array = track_bells.get("bells") as Array
-		great_sidings.call("ring", (bells_list[which] as Object).get("sets"), hard))
-	var _dark: int = great_sidings.connect("fell_back", func(_which: int) -> void: track_bells.call("light", ""))
-	var _lit: int = great_sidings.connect("set_to", func(which: int, _seconds: float) -> void:
-		var sidings_list: Array = great_sidings.get("sidings") as Array
-		track_bells.call("light", (sidings_list[which] as Object).get("id")))
+	var rung: Signal = Signal(track_bells, "rung")
+	var _rung: int = rung.connect(func(which: int, hard: float, _way: Vector3) -> void:
+		var bells_list: Array = track_bells.get("bells")
+		var bell: Object = bells_list[which]
+		great_sidings.call("ring", bell.get("sets"), hard))
+	var fell_back: Signal = Signal(great_sidings, "fell_back")
+	var _dark: int = fell_back.connect(func(_which: int) -> void: track_bells.call("light", ""))
+	var set_to: Signal = Signal(great_sidings, "set_to")
+	var _lit: int = set_to.connect(func(which: int, _seconds: float) -> void:
+		var sidings_list: Array = great_sidings.get("sidings")
+		var siding: Object = sidings_list[which]
+		track_bells.call("light", siding.get("id")))
 
 
 func strike_field() -> Variant:
@@ -1932,7 +1948,8 @@ func _physics_process(delta: float) -> void:
 		_on_cinder = false
 		if player.state.grounded:
 			contraptions[ctx.flow.stage()].rest_air()
-		var frame: WorldFacts.ContraptionFrame = contraptions[ctx.flow.stage()].step_typed(delta, ball, velocity, player.kit, ride != null or launch.flying(), steering, player.held_heading())
+		var stage_c: Contraptions = contraptions[ctx.flow.stage()]
+		var frame: WorldFacts.ContraptionFrame = stage_c.step_typed(delta, ball, velocity, player.kit, ride != null or launch.flying(), steering, player.held_heading())
 		_contraption_fact(frame)
 		_step_cinder(delta, ball)
 	_show_ride()
@@ -2078,7 +2095,8 @@ func _on_park_warden_broken(_stage: int) -> void:
 func _publish(raw_facts: Array) -> void:
 	for raw: Variant in raw_facts:
 		if raw is Dictionary:
-			var fact := WorldFacts.WorldEventFact.from_dict(raw as Dictionary)
+			var raw_dict: Dictionary = raw
+			var fact := WorldFacts.WorldEventFact.from_dict(raw_dict)
 			if fact != null:
 				_publish_fact(fact)
 
@@ -2127,9 +2145,10 @@ func _announced_at(ann: WorldFacts.EventAnnounced) -> Vector3:
 	if not ann.has_at or ann.is_weather:
 		return Vector3.INF
 	if ann.raw_at is Vector2:
-		var pt := ann.raw_at as Vector2
+		var pt: Vector2 = ann.raw_at
 		return terrain.drop_point(pt.x, pt.y, 0.0)
-	return ann.raw_at as Vector3
+	var pos: Vector3 = ann.raw_at
+	return pos
 
 
 static func miniboss_kind_for_world(world_num: int) -> String:
@@ -2730,7 +2749,7 @@ func _step_director(delta: float) -> void:
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
 	var pack_director: Director = director
 	if is_instance_valid(crews):
-		var crews_script: GDScript = crews.get_script() as GDScript
+		var crews_script: GDScript = crews.get_script()
 		var big_fight: bool = park_flow.call("state_name") in crews_script.get("BIG_FIGHTS")
 		crews.set("big_fight", big_fight)
 		pack_director.mind_the_crews(delta, crews.call("whereabouts"), Vector2(ball.x, ball.z), big_fight)
