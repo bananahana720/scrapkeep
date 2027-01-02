@@ -27,8 +27,8 @@ const OPEN := []
 # marked hull needs (trade_pockets.gd draws one by seed and stage). Of the seeds 1 to 12 only 4 and 5 had
 # all four loops in one run, so a change of play can turn it red: then count the loops on several seeds first.
 const SEED := 5
-# A second full ride, for the RIDDEN loops alone. The bell rings on it, so the bell's control rides it too. A control
-# proves something only on a seed whose full ride fires its loop: when the bell moves to another seed, move its control.
+# A second full ride, for the RIDDEN loops alone. The heat builds and the bell rings on it, so their controls ride
+# it too. A control proves something only on a seed whose full ride fires its loop: when a loop moves, move its control.
 const SPARE_SEED := 4
 # Loops that hang on how the ride goes: heat takes near misses close together (redline.gd), and the bell rings only once the
 # yard's crew is beaten (stage_locks.gd). Another loop switched off sends the ball another way, so the other controls do
@@ -38,7 +38,7 @@ const SPARE_SEED := 4
 const RIDDEN := ["heat", "overtime"]
 # One control per row: the loop it shows as not fired, and the flag that switches it off.
 const CONTROLS := [
-	{"off": "heat", "flag": "--heat=off"},
+	{"off": "heat", "flag": "--heat=off", "seed": SPARE_SEED},
 	{"off": "called_shot", "flag": "--self-play-hand-off=called_shot"},
 	{"off": "overtime", "flag": "--self-play-hand-off=overtime", "seed": SPARE_SEED},
 ]
@@ -110,7 +110,7 @@ func _judge(t, full: Dictionary, spare: Dictionary, controls: Dictionary) -> voi
 			fired_count += 1 if fired.get(loop, false) else 0
 	checked.sort()
 	t.eq("every sitting launch loop was checked exactly once", checked, expected)
-	var heat: Dictionary = last.get("redline", {})
+	var heat: Dictionary = (last if first_fired["heat"] else spare["last"]).get("redline", {})
 	print("redline: ", heat)
 	_holds(t, "the robot spent a full shell, so a cook-off alone does not pass", int(heat.get("detonations", 0)) > 0, str(heat))
 	t.eq("every loop that has a hand fired", fired_count, LOOPS.size() - OPEN.size())
