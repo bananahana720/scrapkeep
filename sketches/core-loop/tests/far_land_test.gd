@@ -302,8 +302,8 @@ func _peak(pillars: Array) -> void:
 			var look := corner - Vector3(0, 102, -704)
 			if absf(atan2(look.x, look.z)) <= deg_to_rad(14.5):
 				first = maxf(first, rad_to_deg(atan2(look.y, Vector2(look.x, look.z).length())))
-	t.check("a peak stands straight ahead at the far end of the bowl", ahead >= 9.0, "%.1f degrees up" % ahead)
-	t.check("the first look keeps its sky clear of the peak", first <= 5.0, "%.1f degrees up" % first)
+	var _peak_stands: bool = t.check("a peak stands straight ahead at the far end of the bowl", ahead >= 9.0, "%.1f degrees up" % ahead)
+	var _sky_clear: bool = t.check("the first look keeps its sky clear of the peak", first <= 5.0, "%.1f degrees up" % first)
 
 
 # The turning wheel and the falling water: only where the row asks for them, seated in the stone, and out of reach.
