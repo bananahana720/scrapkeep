@@ -150,8 +150,8 @@ const runOf = ({ github, inputs }) => ({
 });
 
 const OWED = '["tests/long_test.gd"]';
-const affectedEnd = (run, outputs) =>
-  jobWanted("godot-affected", run, outputs)
+const planEnd = (run, outputs) =>
+  jobWanted("long-tests", run, outputs)
     ? { result: "success", outputs: { owed: OWED } }
     : { result: "skipped", outputs: {} };
 
@@ -166,7 +166,7 @@ function ifProblems(text) {
         needs: {
           changes: { result: "success", outputs },
           lint: { result: "success" },
-          "godot-affected": affectedEnd(runOf(situation), outputs),
+          "long-tests": planEnd(runOf(situation), outputs),
         },
       };
       for (const name of JOBS) {
@@ -233,9 +233,10 @@ test("the if: of every job says the same as the gate, and a wrong one is caught"
     ["docs", "outputs.docs == 'true'", "outputs.docs == 'yes'"],
     ["godot-ready", "changes.outputs.ready ==", "changes.outputs.raedy =="],
     ["godot-ready", "github.ref == 'refs/heads/t3/trunk'", "github.ref == 'refs/heads/trunk'"],
-    ["godot-affected", "&& !(github.event_name", "&& (github.event_name"],
-    ["godot-affected", "&& needs.changes.outputs.draft == 'true' &&", "&& false &&"],
-    ["godot-affected", "draft == 'true' && github.base_ref != 'main')", "draft == 'true')"],
+    ["long-tests", "&& !(github.base_ref == 'main'", "&& (github.base_ref == 'main'"],
+    ["long-tests", "&& !(needs.changes.outputs.draft == 'true'", "&& !(false"],
+    ["long-tests", "draft == 'true' && github.base_ref != 'main')", "draft == 'true')"],
+    ["godot-affected", "(github.event_name == 'push'\n", "(github.event_name == 'x'\n"],
   ]) {
     const problems = ifProblems(planted(from, to));
     assert.ok(problems.length > 0, `${to} is caught`);
@@ -244,19 +245,21 @@ test("the if: of every job says the same as the gate, and a wrong one is caught"
 });
 
 test("the affected Godot tests wait for a green lint on a pull request, and the gate stays red without them", () => {
-  const condition = (where, lint, changes = "success") =>
+  const condition = (where, lint, changes = "success", plan = "success") =>
     Boolean(
       evaluate(jobKey(readJobs(workflow)["godot-affected"], "if"), {
         ...SITUATIONS[where],
         needs: {
           changes: { result: changes, outputs: asOutputs(CHANGES.everything) },
           lint: { result: lint },
+          "long-tests": { result: where.startsWith("push") ? "skipped" : plan },
         },
       }),
     );
-  assert.ok(
-    needsOf(readJobs(workflow)["godot-affected"]).includes(JOB_RULES["godot-affected"].after),
-  );
+  for (const name of ["godot-affected", "godot-owed"])
+    for (const first of JOB_RULES[name].after)
+      assert.ok(needsOf(readJobs(workflow)[name]).includes(first), `${name} needs ${first}`);
+  assert.equal(condition("pull request into the trunk", "success", "success", "failure"), false);
   for (const lint of ["failure", "cancelled", "skipped"]) {
     assert.equal(condition("pull request into the trunk", lint), false);
     assert.equal(condition("push to the trunk", lint), true);
@@ -282,7 +285,7 @@ test("a draft runs the quick checks only, says so in the gate's name, and markin
   const ready = jobsOf("pull request into the trunk");
   assert.deepEqual(
     jobsOf("draft into the trunk"),
-    ready.filter((name) => !["godot-affected", "godot-owed"].includes(name)),
+    ready.filter((name) => !["long-tests", "godot-affected", "godot-owed"].includes(name)),
   );
   assert.ok(ready.includes("godot-affected"));
   assert.deepEqual(jobsOf("draft into main"), jobsOf("pull request into main"));
@@ -348,7 +351,7 @@ test("every job that holds a machine for long waits for a place in the line, and
     "node-tests": ".node[strategy.job-index]",
     "godot-ready": ".ready",
     "godot-affected": ".games[strategy.job-index]",
-    "godot-owed": ".games[strategy.job-index]",
+    "godot-owed": ".long[strategy.job-index]",
   };
   const jobs = readJobs(workflow);
   for (const [name, place] of Object.entries(places)) {
@@ -641,13 +644,20 @@ test("the tests a pull request owes a full run are played by a later step that c
 });
 
 function aloneProblems(text) {
-  const { "godot-affected": affected, "godot-owed": owed } = readJobs(text);
+  const { "long-tests": plan, "godot-affected": share, "godot-owed": owed } = readJobs(text);
   const problems = [];
-  if (!affected.includes("\n      owed: ${{ steps.affected.outputs.owed }}\n"))
+  if (!plan.includes("\n      owed: ${{ steps.plan.outputs.owed }}\n"))
     problems.push("the list of long tests never leaves the job");
-  const step = affected.split(/^ {6}- /m).find((one) => one.includes("\n        id: affected\n"));
-  if (!step?.includes("printf 'owed=%s\\n'")) problems.push("no step writes the list");
-  if (!owed.includes("test: ${{ fromJson(needs.godot-affected.outputs.owed "))
+  const step = plan.split(/^ {6}- /m).find((one) => one.includes("\n        id: plan\n"));
+  if (!step?.includes("printf 'owed=%s\\n")) problems.push("no step writes the list");
+  for (const [name, flag] of [
+    ["BUDGET", "--budget"],
+    ["WIDTH", "--width"],
+    ["OWED", "!="],
+  ])
+    if (!share.includes(` ${flag} "$PLAN_${name}"`))
+      problems.push(`the shares plan without the ${name.toLowerCase()} of the list`);
+  if (!owed.includes("test: ${{ fromJson(needs.long-tests.outputs.owed "))
     problems.push("the machines do not follow the list");
   const play = owed.split(/^ {6}- /m).at(-1);
   if (!play.includes("OWED_TEST: ${{ matrix.test }}") || !play.includes(" --full "))
@@ -662,12 +672,14 @@ test("every long test a pull request owes gets a machine of its own that can tur
   assert.deepEqual(aloneProblems(workflow), []);
   const name = "      - name: Play this test to its end\n";
   for (const [from, to, says] of [
-    ["      owed: ${{ steps.affected.outputs.owed }}\n", "", "the list of long tests never leaves"],
+    ["      owed: ${{ steps.plan.outputs.owed }}\n", "", "the list of long tests never leaves"],
     [
-      "        test: ${{ fromJson(needs.godot-affected",
+      "        test: ${{ fromJson(needs.long-tests",
       "        test: ${{ fromJson(needs.x",
       "the mach",
     ],
+    ['--width "$PLAN_WIDTH"', '--width "$(nproc)"', "the shares plan without the width"],
+    ['!= "$PLAN_OWED"', '!= "$owed"', "the shares plan without the owed"],
     [name, `${name}        continue-on-error: true\n`, "the test may be passed over"],
   ])
     assert.ok(aloneProblems(planted(from, to))[0].startsWith(says), says);
@@ -679,7 +691,7 @@ test("every long test a pull request owes gets a machine of its own that can tur
 test("only an empty list lets the gate pass without the long tests", () => {
   const skipped = (owed) => {
     const needs = gateNeeds({ "godot-owed": "skipped" });
-    needs["godot-affected"].outputs = owed === undefined ? {} : { owed };
+    needs["long-tests"].outputs = owed === undefined ? {} : { owed };
     return judge(needs).problems.length;
   };
   assert.equal(skipped("[]"), 0);
