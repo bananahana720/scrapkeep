@@ -735,8 +735,8 @@ func _no_lone_load_out_of_place(t: T) -> void:
 	yard.play(0.5)
 	yard.warden.open = false
 	yard.phase = Hoist.Phase.SWARM
-	yard.play(1.0)
-	var _a := t.eq("a first piece that breaks while a lone load is due hangs none as he shuts", yard.calls.filter(func(call: Dictionary) -> bool: return call["hung"]).size(), 0)
+	yard.play(2.0)
+	var _a := t.eq("a first piece that breaks while a lone load is due hangs none as he shuts", yard.calls.filter(func(entry: Dictionary) -> bool: return entry["hung"]).size(), 0)
 	yard.close()
 	var open := Yard.new(2, Hoist.Phase.SWARM)
 	open.warden.open = true
