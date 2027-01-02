@@ -397,6 +397,13 @@ func _gap_for_a_warning(audio: AudioDirector, gap: Dictionary) -> void:
 	_played = audio.play("enemy_spawned", 0.0, 1.0, "SFX", "enemy_arrive")
 	dsp.step_moments(float(gap["open_s"]))
 	_check("a machine that only arrives opens it no further", now.call() == float(gap["db"]), str(now.call()))
+	audio.allow_spatial_without_live_output = true
+	_played = audio.play_at("threat_instant", Vector3(5.0, 0.0, 5.0), 0.0, 1.0, "SFX", "threat_whistle")
+	dsp.step_moments(float(gap["open_s"]))
+	audio.allow_spatial_without_live_output = false
+	_check("one with a place in the park opens it too", now.call() == float(gap["warned_db"]), "%s %s" % [now.call(), _played])
+	dsp.reset()
+	_check("a new start closes it", now.call() == float(gap["db"]), str(now.call()))
 	audio.tend_fight_room("roam", 10.0)
 	dsp.warn_gap()
 	dsp.step_moments(0.1)

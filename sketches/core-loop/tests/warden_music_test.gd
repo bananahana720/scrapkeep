@@ -158,6 +158,8 @@ func _rise_after_the_fall() -> void:
 		while band.section != "break" and band.clock < 60 * Ace.RATE:
 			band.step_native(1024)
 		var bar := int(band.clips["build"]["bar"])
+		var dull := band.voices.filter(func(v: Ace.Voice) -> bool: return v.stem == "drums" and v.lp_hz > 0.0)
+		var _clear := t.eq("%s's hit of the fall is not dulled" % park, dull.size(), 0)
 		_to(band, 0.9)
 		var first := _loud(band, "drums", true)
 		_to(band, 2.9)

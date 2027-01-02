@@ -60,8 +60,9 @@ const W1_BED := {"pack": "roam_spillway", "clip": "travel", "stem": "other", "vo
 const W2_BED := {"pack": "roam_dig", "clip": "travel", "stem": "other", "volume_db": -7.0, "lowpass_hz": null, "start_bar": 0.0, "swell": [0.0, 4.0, 2.0, 1.0]}
 const W3_BED := {"pack": "roam_highdraft", "clip": "travel", "stem": "other", "volume_db": -7.9, "lowpass_hz": null, "start_bar": 12.0, "swell": [0.0, 1.0, 3.0, 1.0]}
 # Out of the relief the fight's own drums climb back in from afar, the last four bars of their phrase, so the closing chord
-# is led up to and does not fall out of an empty bar. The first bar stays the tune's alone.
-const RISE := {"pack": OWN, "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [-16.0, -2.0, 0.75, 3.25], "open_hz": 400.0, "open_bars": 3.5}
+# is led up to and does not fall out of an empty bar. The first bar stays the tune's alone. No `open_hz`:
+# the live game has one filter for all drums, and it would dull the hit of the fall as well.
+const RISE := {"pack": OWN, "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [-16.0, -2.0, 0.75, 3.25]}
 const DROP_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 6.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
 # The flume's own drop is written without a bass, so the bass of its bars before the drop plays on through it.
 const FLUME_BASS := {"pack": "cable_reach", "clip": "open", "stem": "bass", "volume_db": 4.0, "lowpass_hz": null}

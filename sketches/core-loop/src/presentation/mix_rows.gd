@@ -49,7 +49,7 @@ const FIGHT_MIXES := {
 			"drums": {"bus": "AceDrums", "hz": 300.0, "share": 0.5}},
 		"rest": {"in_s": 1.0, "out_s": 2.0, "gun_s": 1.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 9.0},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
-		"music_gap": {"from_hz": 1000.0, "to_hz": 6000.0, "db": -4.0, "warned_db": -9.0, "open_s": 0.03, "hold_s": 0.55, "back_s": 0.25},
+		"music_gap": {"from_hz": 1000.0, "to_hz": 6000.0, "db": -4.0, "warned_db": -9.0, "open_s": 0.03, "hold_s": 0.7, "back_s": 0.25},
 		"warn": {"hz": 300.0, "db": -6.0},
 		"shots": {"hz": 300.0, "db": -9.0}},
 }
