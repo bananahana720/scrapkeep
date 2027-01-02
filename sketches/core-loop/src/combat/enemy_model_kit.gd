@@ -63,6 +63,7 @@ const SIGHT_FRAGMENT := """float view_dist = length(VERTEX);
 
 const _ARCHETYPE_SHADER_CODE := """shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+stencil_mode write, compare_always, 128;
 
 uniform vec4 base_albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform bool use_vertex_color = false;
