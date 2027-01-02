@@ -1310,9 +1310,10 @@ func jukebox_key(key: int) -> bool:
 		KEY_J, KEY_ESCAPE:
 			toggle_jukebox()
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			if _jukebox.credit_line.focused():
+			var record: String = _jukebox.focused_id()
+			if _another_button_holds(record):
 				return false
-			_spin_focused()
+			_spin_focused(record)
 		KEY_1, KEY_2, KEY_3:
 			var audio = _audio()
 			if audio != null:
@@ -1321,9 +1322,13 @@ func jukebox_key(key: int) -> bool:
 	return true
 
 
+# Enter belongs to the button in focus: on a music page that may be no song at all.
+func _another_button_holds(song: String) -> bool:
+	return song == "" and get_viewport().gui_get_focus_owner() is Button
+
+
 # Plays or stops the record in focus, or the one spinning while focus is on no found record.
-func _spin_focused() -> void:
-	var id: String = _jukebox.focused_id()
+func _spin_focused(id: String) -> void:
 	var audio = _audio()
 	if audio != null and audio.spinning != "" and not _jukebox.is_found(id):
 		id = audio.spinning
@@ -1394,7 +1399,7 @@ func radio_key(key: int) -> bool:
 			toggle_radio()
 			return true
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			if _radio.credit_line.focused():
+			if _another_button_holds(focused):
 				return false
 			if focused != "":
 				_radio_track(focused.substr(2), focused[0] == "t")
@@ -1403,7 +1408,9 @@ func radio_key(key: int) -> bool:
 			if focused.begins_with("t:"):
 				radio.nudge(radio.mixtape, focused.substr(2), -1 if key == KEY_COMMA else 1)
 		KEY_N:
-			var made: int = radio.new_mixtape()
+			# The key does what the button does, and the button waits for a song on the tape.
+			var button: Button = _radio.new_button
+			var made: int = radio.new_mixtape() if button.visible else -1
 			if made >= 0:
 				radio.mixtape = made
 		KEY_X:

@@ -1,14 +1,16 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Screens := preload("res://src/ui/screens.gd")
+const RadioPage := preload("res://src/ui/radio_page.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The radio's mixtapes at camp (design-v3/sound/RADIO.md): R on the camp opens the page; the
 # crate shows only found tracks; Space adds the focused crate track to the
-# tape and takes a tape track off; period moves a tape track down; N starts a new tape and 1
-# picks the first again; T tunes the radio to the tape; R goes back to the camp and saves. The
+# tape and takes a tape track off; period moves a tape track down; N starts a new tape, not
+# while the current one is empty, and 1 picks the first again; Enter on a button that is no track is left to that button; T tunes the radio to the tape; R goes back to the camp and saves. The
 # pause menu's Radio row turns the radio off and on.
 
 var _t := T.new("radio_page_test")
@@ -43,8 +45,8 @@ func _frames(n: int) -> void:
 func _run() -> void:
 	await _frames(3)
 	var profile = _game.ctx.profile
-	var screens = _game.screens
-	var radio = _game.radio_deck.radio
+	var screens: Screens = _game.screens
+	var radio: Radio = _game.radio_deck.radio
 	var takes := RadioTakes.take_ids()
 	var a: String = takes[0]
 	var b: String = takes[1]
@@ -57,7 +59,7 @@ func _run() -> void:
 	await _put_in("radio")
 	_game.screen_key(KEY_R)
 	_t.check("R opens the mixtapes", screens.radio_open() and not screens.walk_live())
-	var page = screens.radio_page()
+	var page: RadioPage = screens.radio_page()
 	_t.check("the crate holds found tracks", page.crate_row(a) != null and page.crate_row(b) != null and page.crate_row("roam-1-1") != null)
 	_t.check("and never an unfound one", page.crate_row(takes[2]) == null)
 	page.crate_row(b).grab_focus()
@@ -81,8 +83,13 @@ func _run() -> void:
 	_game.screen_key(KEY_SPACE)
 	await _frames(1)
 	_t.eq("Space on a tape track takes it off", radio.current_mixtape()["ids"], [a])
+	_t.eq("and the focus stays on the tape", page.focused_id(), "t:" + a)
+	page.back.grab_focus()
+	_t.check("Enter on Back is left to Back", not screens.radio_key(KEY_ENTER))
 	_game.screen_key(KEY_N)
 	_t.eq("N starts a new tape", [radio.mixtapes.size(), radio.mixtape], [2, 1])
+	var _again := screens.radio_key(KEY_N)
+	var _one := _t.eq("N on an empty tape makes no other", [radio.mixtapes.size(), radio.mixtape], [2, 1])
 	_game.screen_key(KEY_1)
 	_t.eq("1 picks the first again", radio.mixtape, 0)
 	_game.screen_key(KEY_T)

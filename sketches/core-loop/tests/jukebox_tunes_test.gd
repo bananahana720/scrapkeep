@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Screens := preload("res://src/ui/screens.gd")
+const JukeboxPage := preload("res://src/ui/jukebox_page.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const TuneEar := preload("res://src/presentation/tune_ear.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -20,7 +22,7 @@ const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 #     none, and two writers keep the union;
 #   - on the real game, the title theme heard at the title is filed, saved and announced
 #     on the HUD's record plate, once;
-#   - J on the camp opens the jukebox, which leaves an unheard record blank and says where to
+#   - J on the camp opens the jukebox, which never names an unheard record and says where to
 #     hear it, plays a found record (the band cuts to its track), refuses a blank one, sets
 #     the dial on 1 to 3, hears nothing new while it spins, and J lifts the needle and
 #     returns to the camp with the title theme queued;
@@ -301,7 +303,7 @@ func _run() -> void:
 	audio.bake_now()
 	await _frames(2)
 	var profile = _game.ctx.profile
-	var screens = _game.screens
+	var screens: Screens = _game.screens
 	var hud = _game.hud
 
 	# The title theme heard at the title: filed, saved, announced once.
@@ -332,11 +334,15 @@ func _run() -> void:
 	_t.check("the jukebox station shows its prompt", _game.camp_hub.card_for("jukebox") != null)
 	_game.screen_key(KEY_J)
 	_t.check("J opens the jukebox", screens.jukebox_open() and not screens.walk_live())
-	var page = screens.jukebox_page()
-	_t.eq("a blank sleeve has no name on it", page.sleeve("boss-mind").text, "")
-	page.sleeve("boss-mind").grab_focus()
+	var page: JukeboxPage = screens.jukebox_page()
+	var unheard := "warden-1-1"
+	page.open_shelf(1)
+	page.open_fold("unheard")
+	page.sleeve(unheard).grab_focus()
 	await _frames(1)
-	_t.check("a blank sleeve says where to hear it", page.note_text() == TuneRows.row("boss-mind")["where"], page.note_text())
+	_t.eq("an unheard sleeve comes out and takes the focus", page.focused_id(), unheard)
+	_t.check("an unheard sleeve has no name on it", not page.sleeve(unheard).text.contains(TuneRows.row(unheard)["name"]), page.sleeve(unheard).text)
+	_t.eq("an unheard sleeve says where to hear it", page.sleeve(unheard).text, TuneRows.row(unheard)["where"])
 	_game.screen_key(KEY_SPACE)
 	_t.eq("a blank record does not play", audio.spinning, "")
 	_t.check("Space on the jukebox never launches", _game.flow.state_name() == "title")
@@ -344,12 +350,15 @@ func _run() -> void:
 	page.sleeve("roam-1-1").grab_focus()
 	await _frames(1)
 	var heard: Button = page.sleeve("roam-1-1")
-	_t.check("a found sleeve has its name on it and nothing more is written", page.note_text() == "" and heard.text == TuneRows.row("roam-1-1")["name"], page.note_text())
+	_t.eq("a found sleeve has its name on it and nothing more is written", heard.text, TuneRows.row("roam-1-1")["name"])
 	_game.screen_key(KEY_SPACE)
 	_t.eq("Space plays the focused record", audio.spinning, "roam-1-1")
 	_t.eq("the band cuts to its track", [audio.engine.track, audio.engine.mode, audio.engine.theme],
 		["level", MusicEngine.PLAY, MusicRows.stage_theme("1-1")])
 	_t.eq("the deck shows it", page.deck.record.get("id", ""), "roam-1-1")
+	page.heads[0].grab_focus()
+	_t.check("Enter on a shelf is left to the shelf, and the record plays on", not screens.jukebox_key(KEY_ENTER) and audio.spinning == "roam-1-1", audio.spinning)
+	heard.grab_focus()
 	_game.screen_key(KEY_1)
 	_t.eq("1 turns the dial to idle", audio.spin_detent, 0)
 	_t.check("and the band reads it", float(audio.engine.parameter_source.call()["threat"]) < 0.2)
@@ -360,7 +369,7 @@ func _run() -> void:
 	audio.engine.force_track("warden", 0)
 	await _settle(TuneEar.HOLD + 0.5)
 	_t.eq("nothing is found while a record spins", profile.tune_ids(), before)
-	page.sleeve("boss-mind").grab_focus()
+	page.sleeve(unheard).grab_focus()
 	_game.screen_key(KEY_SPACE)
 	_t.eq("Space on a blank sleeve lifts the needle", audio.spinning, "")
 	heard.grab_focus()
@@ -416,7 +425,7 @@ func _run() -> void:
 		_t.check("a fresh profile has the B-side shut", TuneRows.shut(b_side, fresh))
 		_t.check("the sitting opens it", not TuneRows.shut(b_side, fresh, true))
 		_t.check("nothing else is shut", TuneRows.ids().all(func(id): return id == b_side or not TuneRows.shut(id, fresh)))
-		var shut_read: Dictionary = page.reading(fresh)
+		var shut_read: Dictionary = JukeboxPage.reading(fresh)
 		var left: Array = shut_read["shown"]
 		_t.eq("shut, the B-side alone leaves the crate", [b_side in left, left.size()], [false, TuneRows.ROWS.size() - 1])
 		var saved = _game.ctx.profile
@@ -425,6 +434,8 @@ func _run() -> void:
 		audio.jukebox_flipped()
 		_t.check("shut, flipping Moss's jukebox starts no B-side", not audio._moments.any(func(m): return m.id == b_side))
 		page.refresh(fresh)
+		page.open_shelf(0)
+		page.open_fold("unheard")
 		_t.check("shut, its sleeve is hidden", not page.sleeve(b_side).visible)
 		_game.ctx.profile = saved
 		audio._moments.clear()
@@ -435,11 +446,14 @@ func _run() -> void:
 		_t.check("open, flipping Moss's jukebox starts the B-side", audio._moments.any(func(m): return m.id == b_side))
 		audio.jukebox_flipped()
 		_t.eq("and flipping it back ends it", audio._moments.size(), opened)
+		page.open_shelf(0)
+		page.open_fold("unheard")
 		_t.check("open, its sleeve shows", page.sleeve(b_side).visible)
 
 	# A run taking the title while a record spins gets the music back.
 	_game.screen_key(KEY_J)
 	_t.check("the jukebox reopens", screens.jukebox_open())
+	page.open_shelf(1)
 	page.sleeve("roam-1-1").grab_focus()
 	_game.screen_key(KEY_SPACE)
 	_t.eq("a record spins", audio.spinning, "roam-1-1")
