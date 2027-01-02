@@ -87,7 +87,8 @@ class Ctx:
 
 
 func _initialize() -> void:
-	# It is off in the game for now.
+	told = _t.eq("no light crowd pours in a run unless a dial asks for it", float(ChallengeDials.value("mobs.light_crowd")), 0.0)
+	# It is off by default, and everything below is about the crowd itself.
 	ChallengeDials.set_overrides({"mobs.light_crowd": 1.0})
 	_rates()
 	_nipping()

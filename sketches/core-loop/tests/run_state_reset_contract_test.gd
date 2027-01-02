@@ -23,8 +23,6 @@ func _initialize() -> void:
 	run.scrap = 150
 	run.mass = 240.0
 	run.bonus_cores = 2
-	run.brew = 2
-	run.brew_stage = 2
 	run.cogs = 9
 	run.cleared = true
 	run.pick_opened = true
@@ -49,7 +47,6 @@ func _initialize() -> void:
 	run.companion = {"id": "bot"}
 	run.companion_salvage["a"] = 1
 	run.consumable_state["b"] = 1
-	run.scrap_ingots["1"] = 3
 	run.loop_tally["k"] = 2
 	run.pocket_draw_cache["1"] = ["x"]
 	run.trade_memory["seen"].append({"stage": 1})
@@ -79,8 +76,6 @@ func _initialize() -> void:
 	_t.eq("scrap resets to 0", run.scrap, 0)
 	_t.near("mass resets to 0.0", run.mass, 0.0)
 	_t.eq("bonus_cores resets to 0", run.bonus_cores, 0)
-	_t.eq("brew resets to 0", run.brew, 0)
-	_t.eq("brew_stage resets to 0", run.brew_stage, 0)
 	_t.eq("cogs resets to 0", run.cogs, 0)
 	_t.check("cleared resets to false", not run.cleared)
 	_t.check("pick_opened resets to false", not run.pick_opened)
@@ -105,7 +100,6 @@ func _initialize() -> void:
 	_t.check("companion resets empty", run.companion.is_empty())
 	_t.check("companion_salvage resets empty", run.companion_salvage.is_empty())
 	_t.check("consumable_state resets empty", run.consumable_state.is_empty())
-	_t.check("scrap_ingots resets empty", run.scrap_ingots.is_empty())
 	_t.check("loop_tally resets empty", run.loop_tally.is_empty())
 	_t.check("pocket_draw_cache resets empty", run.pocket_draw_cache.is_empty())
 	_t.eq("trade_memory resets fresh", run.trade_memory, TradePockets.memory())
