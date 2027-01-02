@@ -19,7 +19,7 @@ draw() {
   grep -q '^proof:' "$log" || code="$code, no answer"
   echo "$code, $(grep -c '^ERROR' "$log" || true) errors, $(grep -c 'RenderingServer synchronizations' "$log" || true) waits"
 }
-mkdir -p "$out/saves"
+mkdir -p "$out/own" "$out/saves"
 for mode in safe separate; do
   said=$(draw mended "$mended" "$mode"); echo "mended $mode: exit $said" | tee -a "$out/results.txt"
   [ "$said" = "0, 0 errors, 0 waits" ] || bad=1
