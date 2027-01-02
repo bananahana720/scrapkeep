@@ -85,6 +85,14 @@ test("depth stays near the true face, fades out, and leaves flat ground alone", 
     );
     assert.ok(shader(file).includes(`return min(below, ${name});`), `${file} must stop at ${name}`);
   }
+  const skin = Number(read("tests/cliff_skin_test.gd").match(/^const ALLOWED_M := ([\d.]+)/m)[1]);
+  const cliff = shader("assets/park/cliff_rock.gdshader");
+  const moved = Number(cliff.match(/^#define DEPTH_MOVED ([\d.]+)/m)?.[1] ?? 1);
+  const off = skin + number(rock, "ROCK_DEEP") * moved;
+  assert.ok(
+    off <= allowed,
+    `a cliff can be drawn ${off.toFixed(2)} m from its solid: ${skin} m by its bake, the rest by its depth`,
+  );
   assert.ok(
     number(depth, "DEPTH_GONE_M") > number(depth, "DEPTH_FULL_M"),
     "depth must be gone farther out than it is full",
