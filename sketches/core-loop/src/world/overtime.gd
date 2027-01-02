@@ -74,23 +74,24 @@ const HOOP_OUTER_M := 0.80
 # The row of hoops over the bell and over the pot, side by side as the camera sees them.
 const ROW_OVER_BELL_M := 5.8
 const ROW_OVER_LID_M := 1.1
-const ROW_GAP := 2.0
+const ROW_GAP := 0.3
 # Every prize is drawn this wide, times its share.
 const PRIZE_WIDE_M := 4.4
 const PRIZE_SIZE := 0.38
 const CORD_M := 0.28
 # A dark edge, so that it stands out from sand and haze as from rock.
 const CORD_EDGE_M := 0.46
-const PRIZE_UP := 0.85
+# Its foot over the middle of the hoop.
+const PRIZE_FOOT_M := 0.05
 # So often the hoops are held against what the pot pays now.
 const PRIZE_LOOK_S := 0.25
 const SECOND_SIZE := 0.17
-# A second prize of one ring hangs to its right.
-const SECOND_ASIDE := Vector3(0.75, 0.4, 0.0)
-# A third one is as large as the first. The two share the hoop, so each moves this far from its middle.
-const PAIR_M := 0.88
-# The dark edge round the third, which can be as pale as the wall behind it.
+# The dark edge round the third prize, which can be as pale as the wall behind it.
 const PRIZE_EDGE_M := 0.08
+# So far apart are the outlines of two prizes of one hoop.
+const PRIZE_GAP_M := 0.16
+# The ball looks up at them this steeply from near by: the rise over the way.
+const LOOK_UP := 0.4
 const HOOP_ON_BELL := 1.7
 const HOOP_ON_ELITE := 2.2
 const HOOP_OVER_M := 0.9
@@ -99,7 +100,8 @@ const HOOP_RATE := 9.0
 # A hoop that a hit can cost is tipped and sways; a safe one lies level.
 const HOOP_TIPS := 0.5
 const HOOP_SWAYS := 4.0
-const HOOP_TURNS := 0.45
+# Farther, and a prize would show its end and cover the one beside it.
+const HOOP_TURNS := 0.15
 const POT_GROWS := 0.12
 const LID_UP_M := 4.25
 const LID_RADIUS_M := 1.1
@@ -163,6 +165,7 @@ var _pot_next: MeshInstance3D
 var _prizes: Array[Array] = []
 # Which ring's prize hangs in which hoop.
 var _prize_of: Dictionary[MeshInstance3D, int] = {}
+var _wide_of: Dictionary[MeshInstance3D, float] = {}
 var _cords: Array[MeshInstance3D] = []
 var _bell_hoops: Array[MeshInstance3D] = []
 var _pot_hoops: Array[MeshInstance3D] = []
@@ -255,6 +258,7 @@ func clear() -> void:
 	_bell_hoops.clear()
 	_cords.clear()
 	_prize_of.clear()
+	_wide_of.clear()
 	_pot_hoops.clear()
 	_spilled.clear()
 	_lid = null
@@ -1023,16 +1027,12 @@ func _row_spot(middle: Vector3, nth: int, row: Array[MeshInstance3D], size: floa
 	var wide := 0.0
 	var at := 0.0
 	for i in row.size():
-		var room := ROW_GAP + (2.0 * PAIR_M if _holds_pair(row[i]) else 0.0)
+		# The tip of a hoop brings the prizes of two neighbours closer.
+		var room := maxf(_wide_of.get(row[i], 0.0), 2.0 * HOOP_OUTER_M) / cos(HOOP_TIPS) + ROW_GAP
 		if i == nth:
 			at = wide + room * 0.5
 		wide += room
 	return middle + Vector3(along.x, 0.0, along.z).normalized() * (at - wide * 0.5) * size
-
-
-func _holds_pair(hoop: MeshInstance3D) -> bool:
-	var which: int = _prize_of.get(hoop, -1)
-	return which >= 0 and _prizes[which].size() > 2 and _prizes[which][2] != null
 
 
 # From the first prize on: what is in the pot, then what the standing elites carry, then what the bell keeps.
@@ -1049,31 +1049,74 @@ func _lay_prizes() -> void:
 		_fill_hoop(hoops[i], i)
 
 
+# The first and the third prize of a ring stand side by side, the second over the first. The hoop is as wide as they need.
 func _fill_hoop(hoop: MeshInstance3D, which: int) -> void:
 	for old: Node in hoop.get_children():
 		old.free()
-	for nth in _prizes[which].size():
+	var hung: Array[MeshInstance3D] = [null, null, null]
+	for nth in mini(_prizes[which].size(), hung.size()):
 		if _prizes[which][nth] == null:
 			continue
 		var prize := MeshInstance3D.new()
 		prize.name = "Prize%d" % (nth + 1)
 		prize.mesh = _prizes[which][nth]
-		var size := SECOND_SIZE if nth == 1 else PRIZE_SIZE
 		var box := prize.mesh.get_aabb()
-		var wide := box.get_longest_axis_size()
-		# A flat one stands on its edge.
-		if box.get_shortest_axis_index() == Vector3.AXIS_Y:
-			prize.rotation.x = PI * 0.5
-		# A long one shows its side, not its end.
-		elif box.get_longest_axis_index() == Vector3.AXIS_Z:
-			prize.rotation.y = PI * 0.5
-		prize.scale = Vector3.ONE * size * PRIZE_WIDE_M / maxf(wide, 0.01)
-		prize.position = SECOND_ASIDE if nth == 1 else Vector3.UP * PRIZE_UP
-		if _holds_pair(hoop):
-			prize.position.x += -PAIR_M if nth == 2 else PAIR_M
+		prize.basis = _broad_side(box.size).scaled(Vector3.ONE * (SECOND_SIZE if nth == 1 else PRIZE_SIZE) * PRIZE_WIDE_M / maxf(box.get_longest_axis_size(), 0.01))
 		if nth == 2:
 			prize.material_overlay = _edge_round(PRIZE_EDGE_M / prize.scale.x)
 		hoop.add_child(prize)
+		hung[nth] = prize
+	var wide := 0.0
+	for prize: MeshInstance3D in [hung[2], hung[0]]:
+		if prize != null:
+			wide += _outline_m(prize) + (PRIZE_GAP_M if wide > 0.0 else 0.0)
+	var left := -wide * 0.5
+	for prize: MeshInstance3D in [hung[2], hung[0]]:
+		if prize != null:
+			_stand(prize, left + _outline_m(prize) * 0.5, PRIZE_FOOT_M, _deep_m(prize) * 0.5)
+			left += _outline_m(prize) + PRIZE_GAP_M
+	if hung[1] != null:
+		var x := 0.0
+		var foot := PRIZE_FOOT_M
+		var front := _deep_m(hung[1]) * 0.5
+		if hung[0] != null:
+			var under := hung[0].transform * hung[0].mesh.get_aabb()
+			x = under.get_center().x
+			foot = under.end.y + PRIZE_GAP_M + LOOK_UP * _deep_m(hung[1])
+			# Farther back, a deep one under it would hide its foot from below.
+			front = under.end.z
+		_stand(hung[1], x, foot, front)
+	_wide_of[hoop] = wide
+	var torus: TorusMesh = hoop.mesh
+	torus.outer_radius = maxf(HOOP_OUTER_M, wide * 0.5)
+	torus.inner_radius = torus.outer_radius - (HOOP_OUTER_M - HOOP_INNER_M)
+
+
+# The thinnest way through it points at the player. Then a flat one stands on its edge, and a long one shows its side.
+func _broad_side(size: Vector3) -> Basis:
+	match size.min_axis_index():
+		Vector3.AXIS_X:
+			return Basis(Vector3.UP, PI * 0.5)
+		Vector3.AXIS_Y:
+			var up := Basis(Vector3.RIGHT, PI * 0.5)
+			return Basis(Vector3.BACK, PI * 0.5) * up if size.z > size.x else up
+	return Basis.IDENTITY
+
+
+# How wide it is to the player at the farthest turn of its hoop.
+func _outline_m(prize: MeshInstance3D) -> float:
+	var size := (Transform3D(prize.basis) * prize.mesh.get_aabb()).size
+	return size.x * cos(HOOP_TURNS) + size.z * sin(HOOP_TURNS)
+
+
+func _deep_m(prize: MeshInstance3D) -> float:
+	return (Transform3D(prize.basis) * prize.mesh.get_aabb()).size.z
+
+
+# By its middle, its foot and its front, wherever its own origin is.
+func _stand(prize: MeshInstance3D, x: float, foot: float, front: float) -> void:
+	var box := Transform3D(prize.basis) * prize.mesh.get_aabb()
+	prize.position = Vector3(x - box.get_center().x, foot - box.position.y, front - box.end.z)
 
 
 func _edge_round(metres: float) -> StandardMaterial3D:
@@ -1095,6 +1138,7 @@ func _keep_promise() -> void:
 		_prizes = now
 		for hoop: MeshInstance3D in _prize_of:
 			_fill_hoop(hoop, _prize_of[hoop])
+		_dress_pot()
 
 
 func _pot_size() -> float:
@@ -1151,7 +1195,9 @@ func _drop_hoop(hoop: MeshInstance3D, delta: float) -> void:
 func _dye(hoop: MeshInstance3D, risky: bool) -> void:
 	# danger: a hit that lands on the ball now costs this hoop
 	_tint(hoop, Palette.HAZARD if risky else Palette.BRASS)
-	hoop.rotation.z = HOOP_TIPS if risky else 0.0
+	# A wide one tips less, so that its low side comes no nearer to the head under it.
+	var torus: TorusMesh = hoop.mesh
+	hoop.rotation.z = asin(sin(HOOP_TIPS) * HOOP_OUTER_M / torus.outer_radius) if risky else 0.0
 
 
 func _tint(hoop: MeshInstance3D, color: Color) -> void:
@@ -1165,7 +1211,10 @@ func _move_hoop(hoop: MeshInstance3D, to: Vector3, size: float, delta: float) ->
 	hoop.global_position = hoop.global_position.lerp(to, share)
 	hoop.scale = hoop.scale.lerp(Vector3.ONE * size, share)
 	var eye := get_viewport().get_camera_3d()
-	var facing := eye.global_rotation.y if eye != null else 0.0
+	var facing := 0.0
+	if eye != null:
+		var way := eye.global_position - hoop.global_position
+		facing = atan2(way.x, way.z)
 	hoop.rotation.y = facing + (0.0 if MotionPrefs.reduced_motion else sin(_clock * HOOP_SWAYS) * HOOP_TURNS)
 
 

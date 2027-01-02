@@ -21,8 +21,13 @@ extends SceneTree
 #   (k) each cord has a dark edge, wider than the cord and behind it;
 #   (l) once the pot would pay something else, the hoops show that within half a second, each ring's in its own hoop, on
 #       the bell, over an elite and over the pot. A change just before the payment is shown before it is paid. A third
-#       prize that comes or goes so moves the first aside or back and the row with it, its edge as wide on any mesh.
+#       prize that comes or goes so moves the first aside or back and the row with it, its edge as wide on any mesh;
+#   (m) each prize, whatever its shape, points its thinnest way at the player, and seen from where the player can be, no
+#       prize over the bell or over the pot covers another;
+#   (n) a pair that comes while its hoop rides tipped over an elite stands within that hoop and clear of the head, wherever
+#       its mesh has its origin, and the wide hoop's low side hangs no lower than a narrow one's.
 
+const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Context := preload("res://src/core/context.gd")
@@ -40,6 +45,8 @@ const FULL_LOCK := {"overtime": {"flow": [0.0, 0.0, 1.0]}, "radius_m": 26.0, "wa
 const ELITES_APART_M := 7.0
 # So many ticks and a hoop hangs where it belongs.
 const SETTLES := 90
+# A prize is turned at most so far from the player, as a cosine.
+const BROAD := 0.92
 # Half a second.
 const SHOWN_SOON := 30
 const FAR := Vector3(0.0, 1.0, -60.0)
@@ -142,6 +149,24 @@ class Build:
 		paid.append(count)
 
 
+# Prizes of every build: each way in turn the long and the thin one, a cube, and the real active items.
+class Shaped:
+	extends Build
+	const SIZES: Array[Vector3] = [Vector3(3.0, 2.0, 1.0), Vector3(3.0, 1.0, 2.0), Vector3(2.0, 3.0, 1.0), Vector3(1.0, 3.0, 2.0),
+		Vector3(2.0, 1.0, 3.0), Vector3(1.0, 2.0, 3.0), Vector3(2.0, 2.0, 2.0), Vector3(0.2, 0.2, 6.0)]
+	var nth := 0
+
+	func overtime_shapes() -> Array[Array]:
+		var actives := ActiveOffers.SHAPES.keys()
+		var active := ActiveOffers.shape_of(actives[nth / 2 % actives.size()]) if nth % 2 == 0 else _sized(4)
+		return [[_sized(0)], [_sized(1)], [_sized(2), _sized(3), active]]
+
+	func _sized(more: int) -> Mesh:
+		var mesh := BoxMesh.new()
+		mesh.size = SIZES[(nth + more * 3) % SIZES.size()]
+		return mesh
+
+
 # One whose prizes can change after the offer.
 class Changing:
 	extends Build
@@ -159,8 +184,13 @@ class Changing:
 		change = ""
 		var third: Array[Mesh] = [_shape("%s three" % called)]
 		if active_m > 0.0:
-			var active := _shape("active") as BoxMesh
-			active.size = Vector3.ONE * active_m
+			var box := BoxMesh.new()
+			box.size = Vector3.ONE * active_m
+			# Its origin is outside of it.
+			var tool := SurfaceTool.new()
+			tool.append_from(box, 0, Transform3D(Basis.IDENTITY, -box.size))
+			var active := tool.commit()
+			active.resource_name = "active"
 			third.append_array([_shape("core"), active])
 		return [[_shape("%s one" % called)], [_shape("%s two" % called)], third]
 
@@ -218,6 +248,8 @@ func _run() -> void:
 	_edges()
 	await _changed()
 	await _pair_changed()
+	await _outlines()
+	await _pair_over_a_head()
 	await _ram()
 	_music()
 	quit(_t.verdict())
@@ -663,7 +695,7 @@ func _pair_changed() -> void:
 				elif prize.mesh.resource_name == "active":
 					edge_m = (prize.material_overlay as StandardMaterial3D).grow_amount * prize.scale.x
 		var pair := mesh_m > 0.0
-		_t.check("(l) the first hangs %s" % ("aside of a third of %.1f m" % mesh_m if pair else "in the middle again"), is_equal_approx(aside, Overtime.PAIR_M if pair else 0.0), str(aside))
+		_t.check("(l) the first hangs %s" % ("aside of a third of %.1f m" % mesh_m if pair else "in the middle again"), aside > 0.8 if pair else is_zero_approx(aside), str(aside))
 		_t.check("(l) and the row is %s" % ("wider" if pair else "as it was"), _row_m() > alone + 0.5 if pair else absf(_row_m() - alone) < 0.01, "%.2f m, alone %.2f m" % [_row_m(), alone])
 		if pair:
 			_t.check("(l) and the edge is as wide as ever", is_equal_approx(edge_m, Overtime.PRIZE_EDGE_M), "%.3f m" % edge_m)
@@ -671,10 +703,93 @@ func _pair_changed() -> void:
 	_ctx.build = usual
 
 
+func _pair_over_a_head() -> void:
+	var usual := _ctx.build
+	var build := Changing.new()
+	_ctx.build = build
+	_offer()
+	for at: Vector3 in [Vector3(40.0, 0.0, 0.0), Vector3(-40.0, 0.0, 0.0), Vector3(0.0, 0.0, 40.0)]:
+		_ring_to(at)
+	await _ticks(SETTLES)
+	build.active_m = 1.0
+	build.change = "new"
+	await _ticks(SHOWN_SOON)
+	var crown := _ctx.spawner.elites[2].get_node("Crown") as MeshInstance3D
+	var head := (crown.global_transform * crown.mesh.get_aabb()).end.y
+	var low := {}
+	for hoop in _seen():
+		var outer := (hoop.mesh as TorusMesh).outer_radius
+		low[_prize_in(hoop)] = (hoop.global_transform * (Vector3.LEFT * outer)).y
+		if hoop.get_child_count() < 3:
+			continue
+		for prize: MeshInstance3D in hoop.get_children():
+			var box := prize.mesh.get_aabb()
+			var within := prize.transform * box
+			_t.check("(n) the hoop is as wide as %s" % prize.name, maxf(-within.position.x, within.end.x) <= outer, "%s in %.2f m" % [within, outer])
+			var foot := (prize.global_transform * box).position.y
+			_t.check("(n) %s is clear of the head" % prize.name, foot > head, "from %.2f, head to %.2f" % [foot, head])
+	var pair: float = low.get("active core new three", -INF)
+	_t.check("(n) a wide hoop hangs no lower than a narrow one", pair > low.get("new one", INF) - 0.01, str(low))
+	_ctx.build = usual
+
+
 # From the middle of the first hoop in sight to that of the last.
 func _row_m() -> float:
 	var spots := _seen().map(func(hoop: MeshInstance3D) -> float: return hoop.global_position.dot(_along()))
 	return spots.max() - spots.min()
+
+
+func _outlines() -> void:
+	var usual := _ctx.build
+	var build := Shaped.new()
+	_ctx.build = build
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.make_current()
+	for nth in 2 * ActiveOffers.SHAPES.size():
+		build.nth = nth
+		_offer()
+		await _seen_from_all_sides(eye, "bell")
+		for i in Overtime.MAX_RINGS:
+			_ring_to(Vector3(40.0, 0.0, 0.0))
+		for of: int in [0, 2, 1]:
+			_ctx.spawner.elites[of].fall()
+		await _seen_from_all_sides(eye, "pot")
+	eye.free()
+	_ctx.build = usual
+
+
+# From a ball's camera, before and behind the row and aslant, near and far.
+func _seen_from_all_sides(eye: Camera3D, thing: String) -> void:
+	for turn: float in [0.0, 0.8, PI]:
+		for metres: float in [15.0, 25.0]:
+			eye.position = _bell.prop_at(thing) + Vector3(sin(turn), 0.0, cos(turn)) * metres + Vector3.UP * 3.5
+			eye.look_at(_bell.prop_at(thing) + Vector3.UP * 4.0)
+			await _ticks(SETTLES)
+			var where := "shapes %d over the %s, from %.0f m at %.1f" % [_ctx.build.nth, thing, metres, turn]
+			var hulls: Array[PackedVector2Array] = []
+			var narrow: Array[String] = []
+			var names: Array[String] = []
+			for hoop in _seen():
+				for prize: MeshInstance3D in hoop.get_children():
+					var box := prize.mesh.get_aabb()
+					var corners := PackedVector2Array()
+					for i in 8:
+						corners.append(eye.unproject_position(prize.global_transform * box.get_endpoint(i)))
+					hulls.append(Geometry2D.convex_hull(corners))
+					names.append("%s of %s" % [prize.name, hoop.name])
+					var thin := Vector3.ZERO
+					thin[box.size.min_axis_index()] = 1.0
+					var way := (eye.global_position - prize.global_position) * Vector3(1.0, 0.0, 1.0)
+					if absf((prize.global_basis * thin).normalized().dot(way.normalized())) < BROAD:
+						narrow.append(names[-1])
+			var covered: Array[String] = []
+			for i in hulls.size():
+				for k in i:
+					if not Geometry2D.intersect_polygons(hulls[i], hulls[k]).is_empty():
+						covered.append("%s and %s" % [names[i], names[k]])
+			_t.check("(m) %s: all broad side on, none covers another" % where, hulls.size() == 5 and narrow.is_empty() and covered.is_empty(),
+				"%d prizes, covered %s, narrow %s" % [hulls.size(), covered, narrow])
 
 
 func _ram() -> void:
