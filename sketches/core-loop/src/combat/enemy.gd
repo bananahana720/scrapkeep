@@ -31,6 +31,8 @@ const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Thunder := preload("res://src/core/thunder.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
+# A body built of this many parts at most casts a shadow like a machine in one piece.
+const FEW_PARTS := 7
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
@@ -483,6 +485,7 @@ var _has_phys_proc := false
 var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
 var _hull_parts: Array[GeometryInstance3D] = []
+var _few_parts := false
 # In the machine's own space, measured once at the first shot that lands on it.
 var _shown_box := AABB()
 const ARMOUR_REACH := 3.0
@@ -3275,6 +3278,7 @@ func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	bolt.scale = Vector3.ONE * size
 	bolt.material_override = mat
 	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bolt.set_meta("no_shadow", true)
 	glyph.add_child(bolt)
 	glyph.visible = tint_state == "amber"
 	parent.add_child(glyph)
@@ -3488,6 +3492,8 @@ func _dress_bake() -> void:
 		if role == "warden" or not use_single_pass:
 			InkOutline.apply(self, role, owned)
 		_cache_lod_nodes()
+		# What it hangs up later, such as a net, doesn't count.
+		_few_parts = _casting_parts() <= FEW_PARTS
 		apply_shadow_lod(_casts_shadow() and lod_tier == LodTier.NEAR)
 		apply_outline_lod(lod_tier == LodTier.NEAR)
 
@@ -3553,9 +3559,16 @@ func is_shadow_caster_kind() -> bool:
 	return _is_priority
 
 
-# A machine is one mesh, so its shadow costs one draw. A body of twenty parts has to earn it.
+# A machine is one mesh, so its shadow costs one draw. A body of twenty parts has to earn it. Without a shadow on the
+# ground nobody sees how high a body hovers.
 func _casts_shadow() -> bool:
-	return _is_priority or machine != null
+	return _is_priority or machine != null or _few_parts
+
+
+func _casting_parts() -> int:
+	return _hull_parts.filter(func(part: GeometryInstance3D) -> bool:
+		var view := part as MeshInstance3D
+		return not part.get_meta("no_shadow", false) and (view == null or (view.mesh != null and not view.mesh is ImmediateMesh))).size()
 
 
 func is_telegraphing() -> bool:
@@ -4981,6 +4994,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		frost_collar.position = Vector3(0.0, h * 0.34, 0.0)
 		frost_collar.material_override = _status_mat("frost_collar")
 		frost_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frost_collar.set_meta("no_shadow", true)
 		frost_collar.visible = false
 		_status_rig.add_child(frost_collar)
 
@@ -4991,6 +5005,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		frost_glaze.position = Vector3(0.0, 0.0, 0.0)
 		frost_glaze.material_override = _status_mat("frost_glaze")
 		frost_glaze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frost_glaze.set_meta("no_shadow", true)
 		frost_glaze.visible = false
 		_status_rig.add_child(frost_glaze)
 		_status_parts["frost_collar"] = frost_collar
@@ -5004,6 +5019,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		arc_horns.position = Vector3(0.0, h * 0.12, 0.0)
 		arc_horns.material_override = _status_mat("arc_horns")
 		arc_horns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arc_horns.set_meta("no_shadow", true)
 		arc_horns.visible = false
 		_status_rig.add_child(arc_horns)
 
@@ -5013,6 +5029,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		arc_lines.mesh = _status_arc_mesh
 		arc_lines.material_override = _status_mat("arc_lines")
 		arc_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arc_lines.set_meta("no_shadow", true)
 		arc_lines.visible = false
 		_status_rig.add_child(arc_lines)
 		_status_parts["arc_horns"] = arc_horns
@@ -5026,6 +5043,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		slag_seams.position = Vector3(0.0, 0.0, 0.0)
 		slag_seams.material_override = _status_mat("slag_seams")
 		slag_seams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		slag_seams.set_meta("no_shadow", true)
 		slag_seams.visible = false
 		_status_rig.add_child(slag_seams)
 
@@ -5036,6 +5054,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		target_chevron.position = Vector3(0.0, h + 0.78, 0.0)
 		target_chevron.material_override = _status_mat("target_chevron")
 		target_chevron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		target_chevron.set_meta("no_shadow", true)
 		target_chevron.visible = false
 		_status_rig.add_child(target_chevron)
 
@@ -5046,6 +5065,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		heat_wisp.position = Vector3(0.0, h * 0.55, 0.0)
 		heat_wisp.material_override = _status_mat("heat_wisp")
 		heat_wisp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		heat_wisp.set_meta("no_shadow", true)
 		heat_wisp.visible = false
 		_status_rig.add_child(heat_wisp)
 		_status_parts["slag_seams"] = slag_seams
@@ -5060,6 +5080,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		stagger_fracture.position = Vector3(0.0, h * 0.95, -r * 0.65)
 		stagger_fracture.material_override = _status_mat("stagger_fracture")
 		stagger_fracture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		stagger_fracture.set_meta("no_shadow", true)
 		stagger_fracture.visible = false
 		_status_rig.add_child(stagger_fracture)
 		_status_parts["stagger_fracture"] = stagger_fracture
