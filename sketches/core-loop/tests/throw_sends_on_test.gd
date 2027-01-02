@@ -128,8 +128,27 @@ func _keeps_the_ring() -> void:
 	hulk["sends"].left = 1
 	held.max_hp = 1000.0
 	held.hp = 1000.0
-	var down := held.global_position + Vector3.LEFT * 2.0
+	var down := held.global_position
 	hulk.merge({"at": down, "vel": Vector3.ZERO, "radius": 0.5, "heft": 1.0, "once": false, "hit": {other.get_instance_id(): true},
-		"lob": {"from": down, "to": down, "lasts": 0.01, "since": 0.0, "mps": RAM_MPS}})
+		"lob": {"from": down + Vector3.FORWARD * 20.0, "to": down, "lasts": 0.01, "since": 0.0, "mps": RAM_MPS}})
 	throws.lobs(hulk, 0.02)
-	_t.check("a throw from above sends on too", hulk["sends"].left == 0)
+	_t.check("a throw from above sends on the one it falls on", hulk["sends"].left == 0)
+	_hits_once(throws)
+
+
+# A machine that is sent on, hits one that lives and ends of its own hit flies on as a wreck. It does not hit that one again.
+func _hits_once(throws: MachineThrow) -> void:
+	_clear_away()
+	var flies := _still(_spot("open") + Vector3(0.0, 0.0, 9.0))
+	var lives := _still(_spot("open") + Vector3(0.0, 0.0, 14.0))
+	flies.max_hp = 1000.0
+	flies.hp = 1000.0
+	var hulk := {"sends": MachineThrow.Sends.new()}
+	hulk["sends"].left = 2
+	hulk["sends"].any = true
+	throws.sends_on(null, hulk, flies, Vector3.BACK, RAM_MPS)
+	flies.hp = 1.0
+	flies.velocity = Vector3.BACK * RAM_MPS
+	throws.has_hit(flies, lives, RAM_MPS)
+	var wrecks: Array = throws.sent.filter(func(one: Dictionary) -> bool: return one.get("of") == flies.get_instance_id())
+	_t.check("its wreck does not hit the same one again", wrecks.size() == 1 and wrecks[0]["hit"].has(lives.get_instance_id()), str(wrecks))
