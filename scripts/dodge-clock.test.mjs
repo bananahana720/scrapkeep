@@ -76,6 +76,12 @@ test("a number that the game changes reaches its row", () => {
     ["src/boss/crate_toss.gd", /^const RADIUS := .*$/m, "const RADIUS := 7.5"],
     ["src/boss/requisition.gd", /^const HULL := .*$/m, "const HULL := Vector3(19.0, 5.0, 14.0)"],
     ["src/boss/mind_attacks.gd", /^const HAND_HALF := .*$/m, "const HAND_HALF := 9.0"],
+    ["src/boss/mind_attacks.gd", /^const CLAP_REACH := .*$/m, "const CLAP_REACH := 14.0"],
+    [
+      "src/boss/mind_beat.gd",
+      /^const TRACK_BPM := .*$/m,
+      "const TRACK_BPM := [150.0, 160.0, 340.0]",
+    ],
     ["src/combat/warden.gd", /"meltdown": 2\.0/, '"meltdown": 25.0'],
     ["src/core/challenge_dials.gd", /("warden\.counter_telegraph_by_stage": \[)0\.8/, "$10.6"],
     ["src/combat/roster.gd", /("plated_brute": \{.*)"lead_size"/, '$1"size_gone"'],
