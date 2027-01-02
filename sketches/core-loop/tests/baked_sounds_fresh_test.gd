@@ -41,6 +41,8 @@ func _initialize() -> void:
 	WorkerThreadPool.wait_for_group_task_completion(group)
 	print("baked copies %d, without an id %d %s" % [_jobs.size(), orphans.size(), orphans])
 	t.check("the baked copies are there", _jobs.size() > 400, "%d" % _jobs.size())
+	var missing: Array = Audio.sound_ids().filter(_has_no_copy)
+	t.check("each sound of the game is baked, so no start computes it", missing.is_empty(), ",".join(missing))
 	for i in _jobs.size():
 		t.check("%s holds what its source gives today" % _jobs[i][0], _found[i] == "", _found[i])
 	_planted()
@@ -50,6 +52,10 @@ func _initialize() -> void:
 func _compare(i: int) -> void:
 	var job: Array = _jobs[i]
 	_found[i] = differs(_copy(job[0]), Synth.to_wav(SfxBank.from_source(job[1], job[2], job[3], job[4])).data)
+
+
+func _has_no_copy(id: String) -> bool:
+	return not FileAccess.file_exists(SfxBank.BAKED_DIR + SfxBank.baked_name(id) + ".wav")
 
 
 func _copy(name: String) -> PackedByteArray:
