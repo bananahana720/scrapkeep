@@ -16,7 +16,7 @@ const HELP = `node scripts/ci/size-limits.mjs --base <ref> [--head <ref>]
 
 Red when a commit range writes a function over ${LINES} lines of code or ${PATHS} decision paths, in the game or a script.
 A function that was already over a limit at <ref> may stay or shrink, also in another file, but not grow.
-Comments and empty lines are free, and tests are not measured. Python is not measured.
+A new name makes it a new function. Comments and empty lines are free, and tests are not measured. Python is not measured.
 The cure is a second function with a name of its own, or a table in place of the branches.`;
 
 const MEASURED = /^(?:sketches\/core-loop\/(?:src|tools)\/.*\.gd|(?:scripts|tools)\/.*\.m?js)$/;
@@ -27,6 +27,7 @@ const GD_FUNC = /^(\t*)(?:static )?func (\w+)/;
 const GD_BRANCH = /\b(?:if|elif|for|while|and|or)\b|&&|\|\|/g;
 const GD_STRING = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
 const indentOf = (line) => /^\t*/.exec(line)[0].length;
+const opened = (line) => (line.match(/[([{]/g)?.length ?? 0) - (line.match(/[)\]}]/g)?.length ?? 0);
 
 // quirk: text over several lines goes whole. Its lines have an indent of their own, which would end the function early.
 const withoutText = (text) =>
@@ -49,15 +50,24 @@ function gdPaths(body) {
   return paths;
 }
 
+// quirk: a line inside open brackets belongs to the function, whatever its indent: a signature may end with `) -> void:`.
+function endOf(lines, at, depth) {
+  let open = opened(lines[at]);
+  let end = at + 1;
+  while (end < lines.length && (open > 0 || indentOf(lines[end]) > depth)) {
+    open += opened(lines[end]);
+    end += 1;
+  }
+  return end;
+}
+
 export function measureGd(text) {
   const lines = withoutText(text).filter((line) => line.trim());
   const sizes = [];
   for (let at = 0; at < lines.length; at += 1) {
     const [, tabs, name] = GD_FUNC.exec(lines[at]) ?? [];
     if (!name) continue;
-    let end = at + 1;
-    while (end < lines.length && indentOf(lines[end]) > tabs.length) end += 1;
-    const body = lines.slice(at, end);
+    const body = lines.slice(at, endOf(lines, at, tabs.length));
     sizes.push({ name, lines: body.length, paths: gdPaths(body) });
   }
   return sizes;
@@ -151,10 +161,20 @@ export const grown = (before, now) => [
 ];
 
 // quirk: GitHub checks out two commits only, so the history is fetched, but just for a change that has something to answer for.
-function touchedSince(from, head, since, cwd) {
+function sizesBefore(from, head, { since, files, cwd }) {
   if (head === "HEAD") rangeCommits(from, { cwd });
-  const shown = ["log", "--no-merges", "--no-renames", "--name-only", "--format="];
-  return new Set(gitLines([...shown, `--since-as-filter=${since}`, `${from}..${head}`], { cwd }));
+  const shown = ["log", "--no-merges", "--no-renames", "--raw", "--no-abbrev", "--format=%ct"];
+  const versions = new Map();
+  let isOld = false;
+  for (const line of gitLines([...shown, `${from}..${head}`, "--", ...files], { cwd })) {
+    if (/^\d+$/.test(line)) isOld = Number(line) * 1000 < Date.parse(since);
+    else if (isOld && !line.includes(" D\t")) {
+      const [row, file] = line.split("\t");
+      versions.set(row.split(" ")[3], file);
+    }
+  }
+  const texts = [...blobs(cwd, [...versions.keys()])];
+  return measure(new Map(texts.map(([id, text]) => [`${id}/${versions.get(id)}`, text])));
 }
 
 export function check(base, { cwd = REPO_ROOT, head = "HEAD", since = SINCE } = {}) {
@@ -162,17 +182,26 @@ export function check(base, { cwd = REPO_ROOT, head = "HEAD", since = SINCE } = 
   const files = gitLines(["diff", "--no-renames", "--name-only", from, head], { cwd }).filter(
     isMeasured,
   );
-  const textsAt = (ref) => {
-    const found = blobs(
+  const at = (ref) => {
+    const texts = blobs(
       cwd,
       files.map((file) => `${ref}:${file}`),
     );
-    return new Map([...found].map(([spec, text]) => [spec.slice(ref.length + 1), text]));
+    return measure(new Map([...texts].map(([spec, text]) => [spec.slice(ref.length + 1), text])));
   };
-  const found = grown(measure(textsAt(from)), measure(textsAt(head)));
+  const found = grown(at(from), at(head));
   if (!found.length) return found;
-  const fresh = touchedSince(from, head, since, cwd);
-  return found.filter(({ file }) => fresh.has(file));
+  const before = sizesBefore(from, head, {
+    since,
+    files: [...new Set(found.map(({ file }) => file))],
+    cwd,
+  });
+  return found.filter(
+    ({ file, name, key, now }) =>
+      !before.some(
+        (size) => size.file.endsWith(`/${file}`) && size.name === name && size[key] >= now,
+      ),
+  );
 }
 
 const UNIT = { lines: "lines of code", paths: "decision paths" };

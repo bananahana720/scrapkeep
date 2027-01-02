@@ -47,6 +47,14 @@ test("text in quotes over several lines adds no branch and hides none after it",
   assert.equal(measureGd(text)[0].paths, 2);
 });
 
+test("a signature over several lines does not end the function", () => {
+  const text = `func a(\n\tx: int,\n) -> void:\n${branches(3)}func b() -> void:\n\tpass\n`;
+  assert.deepEqual(measureGd(text), [
+    { name: "a", lines: 9, paths: 4 },
+    { name: "b", lines: 2, paths: 1 },
+  ]);
+});
+
 test("a new function over a limit is named, one at the limit is not", () => {
   const at = measure(new Map([[GAME, gd("fits", lines(79)) + gd("forks", branches(14))]]));
   assert.deepEqual(grown([], at), []);
@@ -89,7 +97,7 @@ test("tests, fixtures and the bought-in plugins are not measured", () => {
     assert.ok(!isMeasured(file), file);
 });
 
-test("a range is judged by what its own new commits touched", () => {
+test("old work goes in as it is, also when a new commit touches its file", () => {
   const cwd = mkdtempSync(path.join(os.tmpdir(), "size-limits-test-"));
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
@@ -111,7 +119,9 @@ test("a range is judged by what its own new commits touched", () => {
     const base = commit("2026-01-01T00:00:00Z", gd("a", lines(3)));
     commit("2026-01-02T00:00:00Z", gd("a", lines(90)));
     assert.equal(check(base, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
-    commit("2026-01-04T00:00:00Z", gd("a", lines(91)));
+    commit("2026-01-04T00:00:00Z", gd("a", lines(90)) + gd("b", lines(2)));
+    assert.equal(check(base, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
+    commit("2026-01-05T00:00:00Z", gd("a", lines(91)));
     assert.equal(check(base, { cwd, since: "2026-01-03T00:00:00Z" })[0].now, 92);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
