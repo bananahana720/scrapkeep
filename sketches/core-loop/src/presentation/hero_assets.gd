@@ -37,7 +37,7 @@ const WARDEN_BODIES := {
 	"swarm": {"body": "res://assets/models/warden_swarm.glb", "kits": ["res://assets/models/warden_swarm_kit_drones.glb"],
 		"point": "WeakPoint", "hang": "Suspension", "grips": ["Grip0", "Grip1", "Grip2"],
 		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"]},
-	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint"},
+	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint", "loses_fingers": true},
 }
 const WARDEN_BODY_BLENDS := {
 	"reactor": {"idle": 1.0, "pulse_warn": 0.5, "pulse": 0.1, "active": 0.5, "chunk_lost": 0.8, "chunk_lost_1": 0.8,
@@ -3421,7 +3421,7 @@ func _dress_warden_body(warden) -> void:
 			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel, rec.zinc)
 			for piece: Dictionary in rec.pieces:
 				WonPieces.stand_ready(piece.mesh, warden)
-	elif kind == "mind" and rec.skeleton != null:
+	elif "loses_fingers" in WARDEN_BODIES[kind] and rec.skeleton != null:
 		rec.pieces = _loose_fingers(rec.skeleton, rec.materials.ancient_enamel)
 		for piece: Dictionary in rec.pieces:
 			WonPieces.stand_ready(piece.mesh, warden)
@@ -3791,7 +3791,8 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 			if player.has_animation(clip):
 				entry = {"pose": _clip_end_pose(player.get_animation(clip), rec.skeleton, bones)}
 			if rec.has("pieces") and _at_ball(rec.warden):
-				entry["torn"] = rec.skeleton.find_bone(TORN_FROM % digit)
+				var torn_from: Skeleton3D = rec.skeleton
+				entry["torn"] = torn_from.find_bone(TORN_FROM % digit)
 				_fly_piece(rec.warden, rec.pieces[n - 1])
 			rec.dark.append(finger.seam)
 	entry["clip"] = clip
@@ -3998,9 +3999,10 @@ func _seams_out(rec: Dictionary) -> void:
 
 # What is torn off stays off, whatever his clips and his signs do with the finger.
 func _keep_torn(rec: Dictionary) -> void:
+	var skel: Skeleton3D = rec.skeleton
 	for entry: Dictionary in rec.lost:
 		if entry.has("torn"):
-			rec.skeleton.set_bone_pose_scale(entry.torn, Vector3.ZERO)
+			skel.set_bone_pose_scale(entry.torn, Vector3.ZERO)
 
 
 func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
