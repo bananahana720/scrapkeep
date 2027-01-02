@@ -150,6 +150,7 @@ func _tear_off(player) -> void:
 	towed += 1
 	_tow_left = TOW_S
 	_down_left = GET_UP_S
+	soa_dirty = true
 	_length = maxf(TOW_LENGTH, global_position.distance_to(_real_ball()))
 	_tow_v = player.state.velocity * 0.5 + Vector3.UP * TEAR_UP
 	_ran = 0.0
@@ -192,6 +193,10 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		_stand_up()
 	if not _rings_out(false):
 		_rescue()
+
+
+func _moves_own_way() -> bool:
+	return phase != Phase.ROAM or torn_off()
 
 
 func _step_counter(delta: float, tick_dt: float) -> void:

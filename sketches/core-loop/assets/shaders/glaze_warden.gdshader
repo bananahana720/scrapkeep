@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 128;
 // Fired clay under a glaze that is hot or cold. The change runs along the body, tail to head: UV2.x is the resting z.
 // COLOR: the glaze's colour, alpha 1 glazed and 0 bare clay. UV: resting x, y. UV2.y: 0 body, 0.25 seam, 0.5 mouth, 1 eye.
 render_mode cull_disabled;

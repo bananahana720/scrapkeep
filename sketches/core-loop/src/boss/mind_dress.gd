@@ -1,5 +1,6 @@
 extends Node3D
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -212,6 +213,8 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	_dial.scale = Vector3(1.36, 1.36, 1.0)
 	_dial.position.y = module.warden.family_point_at().y - global_position.y
 	_build_clock_charge()
+	BodyPixels.mark_all(self)
+	BodyPixels.mark_all(kit)
 	_parts = base.find_children("*", "MeshInstance3D", true, false) + kit.find_children("*", "MeshInstance3D", true, false)
 
 
