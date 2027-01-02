@@ -34,9 +34,19 @@ export function memberNames(text) {
   return names;
 }
 
+// quirk: an enum's values stand on lines of their own; code(line) has taken its comments off.
+function enumValues(text) {
+  const bodies = text
+    .split("\n")
+    .map(code)
+    .join("\n")
+    .matchAll(/^\t?enum\b[^{]*\{([^}]*)\}/gm);
+  return [...bodies].flatMap(([, body]) => body.split(",").map((row) => row.trim().split(/\W/)[0]));
+}
+
 // quirk: the engine's own containers and nodes answer to these, so a script's member of the same name says nothing.
 const ENGINE = new Set(
-  "add append clear color connect count duplicate emit erase find free get has hide keys length modulate name new play position rotation scale set show size start stop text value values visible x y z".split(
+  "add append assign clear color connect count duplicate emit erase find free get has hide keys length modulate name new play position rotation scale set show size start stop text value values visible x y z".split(
     " ",
   ),
 );
@@ -274,7 +284,9 @@ export function goneNames(root, { base, sketch = DEFAULT_SKETCH, pr = false } = 
   if ([...before.names].every((name) => kept.has(name))) return [];
   const all = listed(["ls-files", "--cached", "--others", "--exclude-standard", "--", scripts]);
   const texts = new Map(all.map((file) => [file, read(file)]));
-  const now = new Set([...texts.values()].flatMap(memberNames));
+  const now = new Set(
+    [...texts.values()].flatMap((text) => [...memberNames(text), ...enumValues(text)]),
+  );
   const gone = [...before.names].filter((name) => !now.has(name));
   if (!gone.length) return [];
   const rows = rowsNaming(texts, new Set(gone));

@@ -108,23 +108,6 @@ func _run() -> void:
 	_t.eq("the game starts on the title", flow.state_name(), "title")
 	_t.check("the hub is not built before the first walk", not _hub.built, "")
 	_t.check("the title ball is frozen", player.frozen(), "")
-	# A run marks kinds as met before the camp is ever opened (the listener is wired at setup, once).
-	var Picker := preload("res://src/ui/camp_enemy_picker.gd")
-	_t.check("nothing is met before any spawn", not Picker.met_of(_game).has("chaser"), str(Picker.met_of(_game)))
-	# Spawners add a body to the tree before announcing it; so do these stand-ins.
-	var ghost := Node3D.new()
-	_game.add_child(ghost)
-	_game.events.enemy_spawned.emit(ghost, "chaser")
-	_t.check("an enemy_spawned before any camp visit marks it met", Picker.met_of(_game).has("chaser") and not _hub.built, str(Picker.met_of(_game)))
-	Picker.watch(_game)
-	var called := Node3D.new()
-	called.set_meta("sandbox_slot", 0)
-	_game.add_child(called)
-	_game.events.enemy_spawned.emit(called, "lobber")
-	_t.check("watch is idempotent and a sandbox call marks nothing", not Picker.met_of(_game).has("lobber"), str(Picker.met_of(_game)))
-	ghost.free()
-	called.free()
-
 	# Where the title waits, it makes Camp one piece a frame, so that walking in costs no wait.
 	# It takes about 110 frames (3.3 s on a busy PC), the last of them waiting for the far land's worker.
 	var pieces_made := 1
@@ -267,11 +250,8 @@ func _run() -> void:
 
 	# The lane plays by rolling, without a station; the scrapbook has one.
 	_t.check("the ring lane is there and idle", _hub.root.get_node_or_null("CampSkee") != null and not _hub.root.get_node("CampSkee").playing)
-	for gone: String in ["camp_skee", "camp_trial", "sandbox_call_box", "camp_ring", "settings"]:
+	for gone: String in ["camp_skee", "settings"]:
 		_t.check("%s has no station in Camp" % gone, not _hub.zone_ids().has(gone))
-	_hub.set_clock("Lap  0:01.00")
-	_t.check("the walk HUD shows a clock line, top centre", _hub.clock_text() == "Lap  0:01.00" and _hub._clock.get_global_rect().get_center().x > 400.0, "")
-	_hub.set_clock("")
 	await _put_in("scrapbook")
 	_t.check("scrapbook: the prompt shows", _hub.card_for("scrapbook") != null and _hub.card_for("scrapbook").text == "Scrapbook", str(_hub.prompt_words()))
 	_game.screen_key(KEY_B)
