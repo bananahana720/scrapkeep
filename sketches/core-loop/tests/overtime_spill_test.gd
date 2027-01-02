@@ -25,7 +25,7 @@ extends SceneTree
 #   (o) no hoop and nothing in it hangs in a slope, in a rock or in another elite: the row moves, and comes back once there
 #       is room again. At the edge of a rock, or with no room anywhere, it hangs still. A wide hoop is no deeper than a round one;
 #   (p) nor in a mast that is drawn without a body, and the row moves aside where such a post would hide more than one of its prizes.
-#       It comes back without them, and a machine that walks by is no post;
+#       It comes back without them, and neither a machine that walks by nor the player's cable is a post;
 #   (m) each prize, whatever its shape, points its thinnest way at the player, and seen from where the player can be, no
 #       prize over the bell or over the pot covers another, nor does the near rim of its hoop cross one;
 #   (n) a pair that comes while its hoop rides tipped over an elite stands within that hoop and clear of the head, wherever
@@ -880,6 +880,16 @@ func _posts() -> void:
 		await _ticks(MOVES)
 		_t.check("(p) what walks by is no post", _seen()[0].global_position.distance_to(usual_at) < 0.1, str(_seen()[0].global_position))
 		giant.free()
+		var cable := _mast(place + way * 6.0, 2.3)
+		var line := ImmediateMesh.new()
+		line.surface_begin(Mesh.PRIMITIVE_LINES)
+		line.surface_add_vertex(Vector3(-1.0, -11.0, 0.0))
+		line.surface_add_vertex(Vector3(1.0, 11.0, 1.0))
+		line.surface_end()
+		cable.mesh = line
+		await _ticks(MOVES)
+		_t.check("(p) nor is the player's own cable", _seen()[0].global_position.distance_to(usual_at) < 0.1, str(_seen()[0].global_position))
+		cable.free()
 	eye.free()
 	_ctx.build = usual
 

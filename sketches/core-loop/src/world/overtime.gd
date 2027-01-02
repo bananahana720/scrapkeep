@@ -1309,9 +1309,10 @@ func _posts_by(spots: Array[Vector3], half: float) -> Array[AABB]:
 	var posts: Array[AABB] = []
 	for id in RenderingServer.instances_cull_aabb(room, get_world_3d().scenario):
 		var drawn := instance_from_id(id) as MeshInstance3D
-		if drawn == null or drawn.mesh == null or _props.is_ancestor_of(drawn):
+		# A mesh that is drawn anew each frame is a cable or a trail.
+		if drawn == null or drawn.mesh == null or drawn.mesh is ImmediateMesh or _props.is_ancestor_of(drawn):
 			continue
-		var box := drawn.global_transform * drawn.mesh.get_aabb()
+		var box := drawn.global_transform * (drawn.custom_aabb if drawn.custom_aabb.has_volume() else drawn.mesh.get_aabb())
 		if box.size.y >= POST_TALL_M and maxf(box.size.x, box.size.z) <= POST_WIDE_M and not _walks(drawn):
 			posts.append(box)
 	return posts
@@ -1319,7 +1320,7 @@ func _posts_by(spots: Array[Vector3], half: float) -> Array[AABB]:
 
 func _walks(part: Node) -> bool:
 	while part != null:
-		if part is CharacterBody3D or part is RigidBody3D:
+		if part is CharacterBody3D or part is RigidBody3D or part is AnimatableBody3D:
 			return true
 		part = part.get_parent()
 	return false

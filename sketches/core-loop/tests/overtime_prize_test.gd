@@ -2,6 +2,7 @@
 extends SceneTree
 # guards: src/build/build.gd overtime_shapes overtime_changed overtime_paid _settle_overtime _overtime_look _overtime_part _overtime_active
 # guards: src/combat/actives/active_offers.gd shape_of
+# guards: src/combat/actives/torch_show.gd mesh _flame
 
 # What the bell's hoops show is what its pot pays, in the real build:
 #   (a) one, two and three rings pay the panel, the part and the better part with a core that were drawn, whatever the
