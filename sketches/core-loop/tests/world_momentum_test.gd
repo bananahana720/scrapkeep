@@ -91,6 +91,7 @@ const OTHER_THINGS := ["combat/ball_sense.gd:sense", "world/wish_thing.gd:_take"
 	"world/events/perch_relay.gd:step"]
 # Steam that throws a glowing ball, and the great ball that throws whoever stands in its way. These tests drive them.
 const HELD_ELSEWHERE := {
+	"build/rule_breakers/no_floor.gd:throw_up": "rule_breakers_test",
 	"world/world.gd:_lay_heat": "heat_works_test",
 	"world/world.gd:_roll_great_ball": "great_round_test",
 	"world/world.gd:_set_crews_to_work": "crews_test",
