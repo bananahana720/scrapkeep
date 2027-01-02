@@ -60,13 +60,14 @@ func _draw() -> Dictionary:
 		out[source] = []
 	var run: RunState = _game.ctx.run
 	var racks: HookRacks = _game.ctx.build.racks
+	var hung: Array[String] = []
 	for seed_at in range(1, DRAWS + 1):
 		run.run_seed = seed_at
 		racks.clear()
 		for hook: HookRacks.Hook in racks.hang_shop(Vector3.ZERO, Vector3.BACK, 1).hooks:
 			# The last hook hangs what the ball lacks, a cell or a repair, whatever the table.
 			if not hook.row.get("last", false):
-				out["rack"].append(hook.row["id"])
+				hung.append(String(hook.row["id"]))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_at
 		for bonus in 3:
@@ -76,6 +77,7 @@ func _draw() -> Dictionary:
 		out["cache"].append_array(Parts.roll(rng, ["common", "rare"], class_id, held, 3))
 		out["activity"].append_array(Parts.roll(rng, ["common", "rare"], class_id, held, 1))
 	racks.clear()
+	out["rack"] = hung
 	return out
 
 
