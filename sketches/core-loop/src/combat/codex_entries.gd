@@ -470,8 +470,6 @@ const DETECTORS := {
 # player who already has it.
 const DETECTOR_PENDING := []
 const RETIRED := ["slag_hop", "choir_switch"]
-# Machines of a park that no run reaches yet. Their pages wait for it.
-const NOT_YET := ["pourer"]
 
 const FLAVOUR := {
 	"shell_return": {"speaker": "pump_crew", "text": "Stamped return to sender at forty metres per second."},
@@ -534,8 +532,7 @@ static func all() -> Array:
 		entry["unlisted"] = row["id"] in DETECTOR_PENDING or row["id"] in RETIRED
 		# "kit" is the pilot whose move the row is about.
 		var kind := String(DETECTORS.get(entry["id"], {}).get("kind", ""))
-		entry["unmet"] = PackMuster.homeless(kind) or kind in NOT_YET \
-			or ClassDef.waits_for_body(String(row.get("kit", "")))
+		entry["unmet"] = PackMuster.homeless(kind) or ClassDef.waits_for_body(String(row.get("kit", "")))
 		out.append(entry)
 	return out
 
