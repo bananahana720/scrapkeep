@@ -99,7 +99,7 @@ func _off() -> void:
 
 # In a game of its own, after the other: where the ball has been decides where the next ring's crew lands.
 func _rolled_past() -> void:
-	var game: Node3D = await _game(PackedStringArray(["--overtime=on"]))
+	var game: Game = await _game(PackedStringArray(["--overtime=on"]))
 	var ot: Overtime = game.flow.gate.overtime
 	await _win_yard(game)
 	var at: Vector3 = ot.prop_at("bell")
