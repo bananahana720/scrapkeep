@@ -7,10 +7,7 @@ import { receiptRow } from "../world1-bands.mjs";
 const HEAD = "3adc2fd0e8563b13c87f921b2ae85763467fec03";
 const allOn = Object.fromEntries(LOOPS.map((l) => [l, true]));
 const checks = (n, fail = 0) =>
-  Array.from(
-    { length: n },
-    (_, i) => `[check ${i}] detail -> ${i < fail ? "FAIL" : "PASS"}`,
-  );
+  Array.from({ length: n }, (_, i) => `[check ${i}] detail -> ${i < fail ? "FAIL" : "PASS"}`);
 const off = (loop, base = allOn) => ({
   off: loop,
   fired: { ...base, [loop]: false },
@@ -24,12 +21,8 @@ const log = ({
 } = {}) =>
   [
     ...checks(n, fail),
-    ...(run
-      ? [`RECEIPT ${JSON.stringify({ seconds: 300, loops: {}, fired })}`]
-      : []),
-    ...controls.map(
-      (control) => `CONTROL ${JSON.stringify({ seconds: 290, ...control })}`,
-    ),
+    ...(run ? [`RECEIPT ${JSON.stringify({ seconds: 300, loops: {}, fired })}`] : []),
+    ...controls.map((control) => `CONTROL ${JSON.stringify({ seconds: 290, ...control })}`),
   ].join("\n");
 const row = {
   id: "sitting-launch-played",
@@ -69,10 +62,7 @@ test("a control that still shows the loop fired means the plant was not caught, 
   );
   assert.equal(r.plant_caught, false);
   assert.equal(r.pass, false);
-  assert.match(
-    receiptRow(row, r, HEAD).measured,
-    /^void, the planted fault was not shown caught/,
-  );
+  assert.match(receiptRow(row, r, HEAD).measured, /^void, the planted fault was not shown caught/);
 });
 
 test("a control that also changed a second loop is not a clean catch", () => {
@@ -89,23 +79,16 @@ test("a control that also changed a second loop is not a clean catch", () => {
 });
 
 test("one control, or two controls that switch the same loop off, is not enough", () => {
+  assert.equal(buildReceipt(log({ controls: [off("heat")] }), HEAD).plant_caught, false);
   assert.equal(
-    buildReceipt(log({ controls: [off("heat")] }), HEAD).plant_caught,
-    false,
-  );
-  assert.equal(
-    buildReceipt(log({ controls: [off("heat"), off("heat")] }), HEAD)
-      .plant_caught,
+    buildReceipt(log({ controls: [off("heat"), off("heat")] }), HEAD).plant_caught,
     false,
   );
 });
 
 test("a failed check, a missing run line and a stopped-early test each fail", () => {
   assert.equal(buildReceipt(log({ fail: 1 }), HEAD).pass, false);
-  assert.match(
-    buildReceipt(log({ run: false }), HEAD).measured,
-    /^no RECEIPT line/,
-  );
+  assert.match(buildReceipt(log({ run: false }), HEAD).measured, /^no RECEIPT line/);
   const early = buildReceipt(log({ n: 3 }), HEAD);
   assert.equal(early.pass, false);
   assert.match(early.measured, /only 3 check lines/);
@@ -123,10 +106,7 @@ for (const loop of ["heat", "overtime"])
       ...off("called_shot"),
       fired: { ...off("called_shot").fired, [loop]: false },
     };
-    assert.equal(
-      buildReceipt(log({ controls: [off("heat"), ridden] }), HEAD).pass,
-      true,
-    );
+    assert.equal(buildReceipt(log({ controls: [off("heat"), ridden] }), HEAD).pass, true);
     const base = { ...allOn, [loop]: false };
     assert.equal(buildReceipt(log({ fired: base }), HEAD).pass, false);
   });

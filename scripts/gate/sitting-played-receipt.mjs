@@ -2,12 +2,7 @@
 import { readFileSync } from "node:fs";
 import { isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
 import { cleanHead, root } from "./clean-head.mjs";
-import {
-  COMMIT,
-  gradeTestLog,
-  injectFailingCheck,
-  runSmokeTests,
-} from "./test-suite-receipt.mjs";
+import { COMMIT, gradeTestLog, injectFailingCheck, runSmokeTests } from "./test-suite-receipt.mjs";
 
 export const LOOPS = ["heat", "overtime", "called_shot", "marked_hull"];
 export const RIDDEN = ["heat", "overtime"];
@@ -59,17 +54,11 @@ export function buildReceipt(text, head) {
     controls.every(caughtOne);
   const checks = passed.length + failed.length;
   const pass =
-    Boolean(run) &&
-    failed.length === 0 &&
-    checks >= MIN_CHECKS &&
-    missing.length === 0 &&
-    caught;
+    Boolean(run) && failed.length === 0 && checks >= MIN_CHECKS && missing.length === 0 && caught;
   let measured;
   if (!run) measured = "no RECEIPT line: the played run did not finish";
-  else if (failed.length)
-    measured = `${failed.length} check(s) failed: ${failed[0].slice(0, 120)}`;
-  else if (checks < MIN_CHECKS)
-    measured = `only ${checks} check lines, the test stopped early`;
+  else if (failed.length) measured = `${failed.length} check(s) failed: ${failed[0].slice(0, 120)}`;
+  else if (checks < MIN_CHECKS) measured = `only ${checks} check lines, the test stopped early`;
   else if (missing.length)
     measured = `${LOOPS.length - missing.length} of ${LOOPS.length} loops fired; not fired: ${missing.join(", ")} (${run.seconds} s)`;
   else
@@ -81,11 +70,7 @@ export function buildAlphaReceipt(
   sittingText,
   elevationText,
   head,
-  {
-    sittingRunnerOk = true,
-    elevationRunnerOk = true,
-    platform = process.platform,
-  } = {},
+  { sittingRunnerOk = true, elevationRunnerOk = true, platform = process.platform } = {},
 ) {
   const base = buildReceipt(sittingText, head);
   const elev = gradeTestLog(ELEVATION_TEST, elevationText, {
@@ -99,8 +84,7 @@ export function buildAlphaReceipt(
     { runnerOk: true, platform, plantPrefixes: ELEVATION_PLANTS },
   );
   const synthCaught = !plantedElev.ok;
-  const plantCaught =
-    base.plant_caught && elev.missingPlants.length === 0 && synthCaught;
+  const plantCaught = base.plant_caught && elev.missingPlants.length === 0 && synthCaught;
   const pass = base.pass && sittingRunnerOk && elev.ok && plantCaught;
   const measured = !sittingRunnerOk
     ? `${base.measured}; sitting_played_run_test runner failed`
@@ -125,24 +109,13 @@ export function produce({
     }
     const sittingText = readFileSync(logPath, "utf8");
     if (!elevationLogPath) return buildReceipt(sittingText, head);
-    return buildAlphaReceipt(
-      sittingText,
-      readFileSync(elevationLogPath, "utf8"),
-      head,
-      {
-        platform,
-      },
-    );
+    return buildAlphaReceipt(sittingText, readFileSync(elevationLogPath, "utf8"), head, {
+      platform,
+    });
   }
   const actualHead = cleanHead(cwd);
-  if (
-    head !== null &&
-    !actualHead.startsWith(head) &&
-    !head.startsWith(actualHead)
-  ) {
-    throw new Error(
-      `--head ${head} does not match clean checkout HEAD ${actualHead.slice(0, 12)}`,
-    );
+  if (head !== null && !actualHead.startsWith(head) && !head.startsWith(actualHead)) {
+    throw new Error(`--head ${head} does not match clean checkout HEAD ${actualHead.slice(0, 12)}`);
   }
   const ran = run(cwd, ["sitting_played_run_test", ELEVATION_TEST], {
     prefix: "alpha-synergies-",
@@ -165,9 +138,7 @@ export function parseArgs(argv) {
     values: ["log", "elevation-log", "head", "out"],
   });
   if (values.head && !COMMIT.test(values.head)) {
-    throw new Error(
-      `--head requires 7 to 40 lowercase hex characters; got "${values.head}"`,
-    );
+    throw new Error(`--head requires 7 to 40 lowercase hex characters; got "${values.head}"`);
   }
   if (!values.run && (!values.log || !values.head)) {
     throw new Error(
