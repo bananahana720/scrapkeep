@@ -404,7 +404,7 @@ func _most_at_once(field: Field, ball: Vector3, was: int, pieces: int) -> Array[
 	var steps := 0
 	was = field.pieces_out()
 	while was < pieces and steps < 60:
-		field.step(ball, 0.0, 1.0 / 60.0)
+		field.step(ball, 0.0, 1.0 / Engine.physics_ticks_per_second)
 		most = maxi(most, field.pieces_out() - was)
 		was = field.pieces_out()
 		steps += 1
@@ -434,7 +434,7 @@ func _crate_among_beaten() -> void:
 	var field := _field()
 	field.step(far, 0.0, 0.0)
 	_four_beaten(field)
-	field.step(far, 0.0, 1.0 / 60.0)
+	field.step(far, 0.0, 1.0 / Engine.physics_ticks_per_second)
 	var was := field.pieces_out()
 	_crate(field, Vector3(0.0, 1.0, 5.0))
 	var came := _most_at_once(field, far, was, beaten + SCRAP + COGS)
@@ -517,7 +517,7 @@ func _saved_as_it_falls() -> void:
 		for i in CRATES:
 			_crate(field, Vector3(i * 2.0, 1.0, 0.0))
 		for i in steps:
-			field.step(ball, 0.0, 1.0 / 60.0)
+			field.step(ball, 0.0, 1.0 / Engine.physics_ticks_per_second)
 		var held := {"scrap": 0, "cogs": 0}
 		for row: Array in field.lying():
 			held[row[0]] += int(row[4])
@@ -533,7 +533,7 @@ func _cleared_as_it_falls() -> void:
 	for i in CRATES:
 		_crate(field, Vector3(i * 2.0, 1.0, 0.0))
 	field.clear()
-	field.step(ball, 0.0, 1.0 / 60.0)
+	field.step(ball, 0.0, 1.0 / Engine.physics_ticks_per_second)
 	t.eq("nothing comes out of a cleared field", field.pieces_out(), 0)
 	field.free()
 
