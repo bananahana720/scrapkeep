@@ -103,6 +103,7 @@ var _dry := 0.0
 var _unwatched := 0.0
 var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
+var _leaving := false
 var _on_air := {}
 var _up_for := 0.0
 var _first_words_next := false
@@ -214,8 +215,8 @@ func hushed() -> bool:
 
 
 func _on_hush() -> void:
-	# The line the scene takes down is not owed again, save a pilot's opening: that is asked for until it was heard.
-	if not _on_air.is_empty() and director.last_pick.moment == "opening":
+	# The line the scene takes down is not owed again, save what is asked for until it was heard: a pilot's opening and story.
+	if not _on_air.is_empty() and director.last_pick.moment in ["opening", "own_story"]:
 		director.cut()
 	_on_air = {}
 	director.drop_all("hush")
@@ -278,6 +279,7 @@ func step(delta: float) -> void:
 		notice("fight_over", over)
 	_watch_opening()
 	_watch_greeting()
+	_watch_leaving()
 	_watch_warden(delta)
 	_watch_reading(delta)
 	# Nobody warns of a hull that has been mended since.
@@ -296,7 +298,10 @@ func step(delta: float) -> void:
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
-	_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false), rule.get("to_end", false))
+	if rule.get("on_ride", false):
+		_drawer.tell_on_the_way(speaker, String(row.text))
+	else:
+		_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false), rule.get("to_end", false))
 	_on_air = row if director.must_be_read(row, director.last_pick.moment) else {}
 	_up_for = 0.0
 	if Director.question(row) != "":
@@ -322,6 +327,7 @@ func _air_and_voices() -> Dictionary:
 	return {
 		"speaking": _drawer.showing(),
 		"fighting": _drawer.in_combat(),
+		"leaving": _leaving,
 		"aloft": _air > OFF_GROUND_S or (busy != null and busy.held_back()),
 	}
 
@@ -337,6 +343,7 @@ func _scene() -> Dictionary:
 		"free_first": _drawer.open_for_first_words(),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
+		"free_ride": _leaving and _drawer.open_on_the_way(),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
 		"act": world,
@@ -503,6 +510,14 @@ func _watch_quiet(delta: float) -> void:
 		_pair("first_quiet")
 		if _zone() == PAIR_FALLBACK_ZONE and not _pilot() in PAIR_KEEPS_WAITING:
 			_pair(PAIR_TRIGGERS.get(_pilot(), ""))
+
+
+# The way to the next park begins: whoever drives may go on with their story.
+func _watch_leaving() -> void:
+	var was := _leaving
+	_leaving = _game.flow.has_method("leaving") and _game.flow.leaving()
+	if _leaving and not was:
+		notice("own_story")
 
 
 # Where the player keeps dying.

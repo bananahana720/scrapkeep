@@ -322,6 +322,18 @@ func claim(key: String, rank: Rank) -> bool:
 	return true
 
 
+# What a pilot tells on the way to the next park (moss_bubble.gd) is the one thing that comes up on a ride. It takes
+# the card only when nobody has it, and keeps it until it is read.
+func tell(key: String) -> bool:
+	if _holder != "" and _holder != key:
+		return false
+	_waiting.erase(key)
+	_holder = key
+	_rank = Rank.LINE
+	_kept = true
+	return true
+
+
 # The lowest claim: anything else on screen holds it off and may take it away.
 func claim_note(key: String) -> bool:
 	return claim(key, Rank.NOTE)

@@ -782,6 +782,21 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
+# On the way to the next park nobody fights and there is nothing to steer: a pilot may tell something there.
+func open_on_the_way() -> bool:
+	@warning_ignore("unsafe_cast")
+	var busy := _busy() as ScreenBusy
+	return busy != null and busy.showing() == "" and _game.flow.leaving() and not get_tree().paused and not _close_up() \
+		and not _reading() and not visible and _exchange.is_empty() and not _intro_showing
+
+
+func tell_on_the_way(speaker: String, words: String) -> void:
+	@warning_ignore("unsafe_cast")
+	var busy := _busy() as ScreenBusy
+	if busy != null and busy.tell(SLOT):
+		say_line(speaker, words, false, false, true)
+
+
 func _order_up() -> bool:
 	@warning_ignore("unsafe_method_access")
 	var hud: Object = _game.get("hud")

@@ -39,6 +39,8 @@ extends RefCounted
 # one offered until it has been heard. carries: its line is chosen as the deed happens, is kept
 # into the next park and no further, and is not checked against where the ball is when it is said.
 # quiet_after: a moment with a gap of its own leaves at least this many seconds after a line of it.
+# on_ride: said only on the way from one park to the next, where nobody fights. It sits out no rest, and one that
+# was cut off waits for another ride. own_story is the next step of what the pilot tells from run to run.
 # to_end: once up it stays for its whole time. No fight, card, warning or ride takes it down.
 
 const ROWS := {
@@ -53,6 +55,7 @@ const ROWS := {
 	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},
 	"warden_dry": {"rank": 88, "wait": 2.0, "in_fight": true, "set_piece": true, "words": 8, "plainest_first": true},
 	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},
+	"own_story": {"rank": 82, "wait": 4.0, "set_piece": true, "must_read": true, "per_act": 1, "on_ride": true},
 	"first_words": {"rank": 80, "wait": 80.0, "after_arrival": 15.0, "greeting": true},
 	"back_again": {"rank": 70, "wait": 20.0},
 	"same_hole": {"rank": 65, "wait": 4.0},

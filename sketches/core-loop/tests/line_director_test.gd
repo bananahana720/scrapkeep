@@ -224,6 +224,7 @@ func _initialize() -> void:
 	_marks()
 	_turn()
 	_changed_for_good()
+	_on_the_ride()
 	_evenings()
 	_opening()
 	_first_call()
@@ -1081,21 +1082,46 @@ func _changed_for_good() -> void:
 		@warning_ignore("return_value_discarded")
 		_t.eq(case[2], said, case[1])
 
-	var once := _row("next", "quiet_long", "moss", {"rests": 99, "family": "lead:next"})
-	var often := _row("often", "quiet_long", "moss", {"family": "lead:often"})
-	var narrow := _row("narrow", "quiet_long", "sable", {"needs": ["runs=0"]})
-	for case: Array in [[once, "next", "a leading line told once ever goes before a more specific one"],
-			[often, "narrow", "a leading line that comes again does not"]]:
-		var director := _director([case[0], narrow])
-		director.notice("quiet_long")
-		@warning_ignore("return_value_discarded")
-		_t.eq(case[2], _play(director, 0.1, _scene({"facts": {"runs": 0}})), [case[1]])
 
-	var reader := _director([once, narrow])
+# A pilot's story is told on the way to the next park, and nowhere else.
+func _on_the_ride() -> void:
+	var rows := [_row("story", "own_story", "sable"), _row("more", "own_story", "sable")]
+	var ride := _scene({"leaving": true, "free_ride": true, "fighting": true, "aloft": true})
+	var director := _director(rows)
+	director.spoke()
+	director.notice("own_story")
 	@warning_ignore("return_value_discarded")
-	_t.check("a line told once ever, cut off unread, counts as unsaid", reader.must_be_read(once, "quiet_long"))
+	_t.eq("on a ride the story waits out whoever is speaking", _play(director, 2.0, ride.merged({"speaking": true}, true)), [])
+	var said := _play(director, 0.1, ride)
 	@warning_ignore("return_value_discarded")
-	_t.check("an ordinary line does not", not reader.must_be_read(narrow, "quiet_long"))
+	_t.eq("on a ride it is said right after a line, in a fight and aloft", said.size(), 1)
+	director.notice("own_story")
+	@warning_ignore("return_value_discarded")
+	_t.eq("one step of the story an act", _play(director, 3.0, ride), [])
+
+	director = _director(rows)
+	director.notice("own_story")
+	@warning_ignore("return_value_discarded")
+	_t.eq("off a ride the story is never said", _play(director, 60.0), [])
+
+	director = _director([rows[0]])
+	director.notice("own_story")
+	@warning_ignore("return_value_discarded")
+	_play(director, 0.1, ride)
+	director.cut()
+	@warning_ignore("return_value_discarded")
+	_t.check("a story cut off unread is unsaid", not director.heard.has("story"))
+	@warning_ignore("return_value_discarded")
+	_t.eq("and does not come back in a quiet moment", _play(director, 120.0), [])
+	director.notice("own_story")
+	@warning_ignore("return_value_discarded")
+	_t.eq("it comes on the next ride of the same act", _play(director, 0.1, ride), ["story"])
+
+	director = _director([rows[0], _row("pair", "pair_setup", "sable")])
+	director.notice("pair_setup")
+	director.notice("own_story")
+	@warning_ignore("return_value_discarded")
+	_t.eq("a pilot's waiting set-up does not hold the story back", _play(director, 0.1, ride), ["story"])
 
 
 # What the player has not seen is told, one answer an evening, the earliest first, once ever.

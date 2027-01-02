@@ -45,6 +45,10 @@ class Player extends RefCounted:
 class Flow extends RefCounted:
 	var boss := false
 	var warden: Node3D
+	var going := false
+
+	func leaving() -> bool:
+		return going
 
 	func engaged() -> bool:
 		return true
@@ -107,6 +111,12 @@ class Drawer extends RefCounted:
 		lines.append(words)
 		up = 2.0
 		said.emit("call")
+
+	func open_on_the_way() -> bool:
+		return true
+
+	func tell_on_the_way(speaker: String, words: String) -> void:
+		say_line(speaker, words)
 
 	func still_up(words: String) -> bool:
 		return up > 0.0 and not lines.is_empty() and lines.back() == words
@@ -183,6 +193,7 @@ func _initialize() -> void:
 	_opening()
 	_dry_warden()
 	_farewells()
+	_rides()
 	_saves()
 	for game in _games:
 		game.events.free()
@@ -212,6 +223,8 @@ static func _rows(unasked := []) -> Array:
 		"needs": ["evening>=1", "not_yet=where"]})
 	rows.append({"id": "habit", "speaker": "fleet_chaser", "moment": "trick_repeated", "text": "habit", "words": 1,
 		"needs": ["move=ram", "step=notice"]})
+	for i in 3:
+		rows.append({"id": "own.%d" % i, "speaker": "sable", "moment": "own_story", "text": "own_story", "words": 1})
 	for i in 5:
 		rows.append({"id": "open.%d" % i, "speaker": "sable", "moment": "opening", "text": "open.%d" % i, "words": 1,
 			"needs": ["runs=0"]})
@@ -285,6 +298,27 @@ func _farewells() -> void:
 	rig[0].events.stage_entered.emit(3, false)
 	_play(rig, 15.0, 0.1)
 	_t.eq("a fallen boss's last word is heard in the next park", rig[2].lines, ["bye"])
+
+
+# Each way to the next park that begins brings one line of the pilot's story.
+func _rides() -> void:
+	var rig := _game(_profile("ride"))
+	_settle(rig)
+	for stage: int in [1, 4]:
+		rig[0].ctx.run.stage = stage
+		rig[0].events.stage_entered.emit(stage, false)
+		_settle(rig)
+		rig[0].flow.going = true
+		_play(rig, 30.0, 0.1)
+		@warning_ignore("return_value_discarded")
+		_t.eq("a ride from stage %d brings one line of the story" % stage, rig[2].lines, ["own_story"])
+		# The act may turn while still on the way; that is no new ride.
+		rig[0].ctx.run.stage = 7
+		_play(rig, 30.0, 0.1)
+		@warning_ignore("return_value_discarded")
+		_t.eq("and no second one before the ride from stage %d ends" % stage, rig[2].lines, ["own_story"])
+		rig[0].flow.going = false
+		_play(rig, 1.0, 0.1)
 
 
 # A fast ball is on a Warden's ground in short visits, and a retry gives the Warden a new body.
