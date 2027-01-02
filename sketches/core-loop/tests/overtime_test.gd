@@ -32,6 +32,7 @@ func _run() -> void:
 	_rows()
 	await _off()
 	await _on()
+	await _rolled_past()
 	quit(_t.verdict())
 
 
@@ -96,6 +97,24 @@ func _off() -> void:
 	await process_frame
 
 
+# In a game of its own, after the other: where the ball has been decides where the next ring's crew lands.
+func _rolled_past() -> void:
+	var game: Node3D = await _game(PackedStringArray(["--overtime=on"]))
+	var ot: Overtime = game.flow.gate.overtime
+	await _win_yard(game)
+	var at: Vector3 = ot.prop_at("bell")
+	var ball: PlayerBall = game.player
+	ball.reset_to(at + Vector3.UP * 15.0, Vector3.ZERO)
+	await _sim(0.1)
+	var _near: bool = _t.eq("a ball at the bell has not rolled past", _count("bell_passed"), 0)
+	for visit: int in 2:
+		ball.reset_to(at + Vector3(Overtime.PASS_FAR_M + 5.0, 80.0, 0.0), Vector3.ZERO)
+		await _sim(0.1)
+	var _passed: bool = _t.eq("one that leaves it unrung has, once", _count("bell_passed"), 1)
+	game.queue_free()
+	await process_frame
+
+
 func _on() -> void:
 	var game = await _game(PackedStringArray(["--overtime=on"]))
 	var ot: Overtime = game.flow.gate.overtime
@@ -106,20 +125,8 @@ func _on() -> void:
 		[ot.prop_at("bell"), ot.prop_at("pot"), ot.prop_at("sluice")].all(func(p: Vector3): return p != Vector3.INF))
 	_t.check("an empty pot has nothing to cash", not ot.cash() and ot.state == "offered")
 
-	var at: Vector3 = ot.prop_at("bell")
-	var ball: PlayerBall = game.player
-	var yard_at: Vector3 = ball.ball_position()
-	ball.reset_to(at + Vector3.UP * 15.0, Vector3.ZERO)
-	await _sim(0.1)
-	var _near: bool = _t.eq("a ball at the bell has not rolled past", _count("bell_passed"), 0)
-	for visit: int in 2:
-		ball.reset_to(at + Vector3(Overtime.PASS_FAR_M + 5.0, 80.0, 0.0), Vector3.ZERO)
-		await _sim(0.1)
-	var _passed: bool = _t.eq("one that leaves it unrung has, once", _count("bell_passed"), 1)
-	ball.reset_to(yard_at, Vector3.ZERO)
-	await _sim(0.1)
-
 	# A slow touch does not ring the bell; a ram at speed does.
+	var at: Vector3 = ot.prop_at("bell")
 	game.player.reset_to(at + Vector3.UP * 0.5, Vector3(2.0, 0.0, 0.0))
 	await _sim(0.1)
 	_t.eq("a slow touch leaves the bell alone", ot.rings, 0)

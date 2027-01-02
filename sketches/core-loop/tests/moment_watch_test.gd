@@ -7,6 +7,7 @@ const RunState := preload("res://src/core/run_state.gd")
 const Profile := preload("res://src/core/profile.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const LineRows := preload("res://src/core/line_rows.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 const LineMemory := preload("res://src/core/line_memory.gd")
 
@@ -196,6 +197,7 @@ func _initialize() -> void:
 	_flights()
 	_other_moments()
 	_bells()
+	_shipped_habit()
 	_over_runs()
 	_cut_off()
 	_opening()
@@ -255,7 +257,7 @@ func _profile(name: String) -> Profile:
 
 
 # A game at the start of a park: `run_of` shares a run with a game already made, as a resume does.
-func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked := []) -> Array:
+func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked := [], shipped := false) -> Array:
 	var game := Game.new()
 	_games.append(game)
 	game.ctx.profile = profile
@@ -275,7 +277,7 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 		else (NoFarewell if T.plant_active("--plant-no-farewell") else Watch)))))).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
-	watch.setup(game, drawer, _rows(unasked))
+	watch.setup(game, drawer, _shipped_answers() if shipped else _rows(unasked))
 	game.events.stage_entered.emit(game.ctx.run.stage, false)
 	return [game, watch, drawer]
 
@@ -507,6 +509,27 @@ func _ram_bout(rig: Array) -> void:
 	var _told: Error = events.emit_signal("enemy_struck", null, "ram", 9.0)
 	rig[2].fighting = false
 	_play(rig, 12.0, 0.1)
+
+
+static func _shipped_answers() -> Array:
+	return LineRows.ROWS.filter(func(row: Dictionary) -> bool: return row["moment"] == "trick_repeated")
+
+
+# The game's own lines: nobody has one for the first step, and the second must still come.
+func _shipped_habit() -> void:
+	var rig := _game(_profile("shipped_habit"), null, "pylon_engineer", [], true)
+	var combat := Combat.new()
+	combat.spatial_hash.near = [{"kind": "ramp_flipper"}]
+	rig[0].combat = combat
+	_play(rig, 120.0, 0.1)
+	for again: int in 2:
+		for bout_number: int in 3:
+			_ram_bout(rig)
+		_play(rig, 60.0, 0.1)
+		rig[2].fighting = true
+		_play(rig, 2.0, 0.1)
+	var said: Array = rig[2].lines
+	var _answered: bool = _t.check("the game's own machines answer a habit met twice", said.has("Quit laughing at the signs."), str(said))
 
 
 func _bells() -> void:
