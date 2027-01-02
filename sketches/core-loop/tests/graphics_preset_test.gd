@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/graphics_preset.gd _apply_world
+# guards: src/presentation/world_look.gd lights
 # 2026-10-09 re-pin (VX-LIGHT): presets keep only quality knobs; the sun, ambient and fog numbers
 # moved to world_look.gd ROWS (the shipped Spillway row is the old high's numbers), and high took
 # target's renderer rows (4096 atlas, SSAO radius 0.55), measured by apply("high") below.
@@ -71,7 +73,7 @@ func _target_checks() -> void:
 	check(Preset.apply("target") and not env.sdfgi_enabled and not env.ssil_enabled and not env.volumetric_fog_enabled, "target removes global veil and unqualified GI")
 	check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and is_equal_approx(sun.light_angular_distance, 0.0), "target restores high shadow filtering")
 	check(WorldLook.ROWS[1].sun_rotation == Vector3(-36, -55, 0) and sun.rotation_degrees.is_equal_approx(Vector3(-36, -55, 0)), "target pins the play-shadow sun elevation and direction")
-	check(sun.directional_shadow_max_distance == 180.0 and is_equal_approx(sun.shadow_normal_bias, 0.65) and is_equal_approx(sun.directional_shadow_split_1, 0.18), "target pins proven shadow reach, bias and split")
+	check(sun.directional_shadow_max_distance == 180.0 and is_equal_approx(sun.shadow_normal_bias, 0.30) and is_equal_approx(sun.directional_shadow_split_1, 0.18), "target pins proven shadow reach, bias and split")
 	var spillway: Dictionary = WorldLook.ROWS[1]
 	check(is_equal_approx(env.fog_density, spillway.fog.density) and env.fog_aerial_perspective == 0.0 and not env.volumetric_fog_enabled, "target has high fog without the middle-distance veil")
 	check(is_equal_approx(env.tonemap_exposure, spillway.exposure) and env.tonemap_agx_contrast == 1.25 and is_equal_approx(env.adjustment_saturation, spillway.saturation) and sun.light_color == spillway.sun_color, "target pins high contrast, exposure and colour")
@@ -100,5 +102,13 @@ func _target_checks() -> void:
 	var defaults := Environment.new()
 	check(env.volumetric_fog_density == defaults.volumetric_fog_density and env.ssil_radius == defaults.ssil_radius, "leaving target restores properties high never touched")
 	check(Preset.apply("target") and Preset.apply("low") and not env.sdfgi_enabled and root.msaa_3d == Viewport.MSAA_2X, "target to low restores low effects and MSAA")
+	var look := WorldLook.stage_look(1, 1, "park_dam")
+	check(not WorldLook.lights(look, sun)[0].values.has("shadow_normal_bias"), "a stage look leaves the sun's shadow bias to the preset")
+	var stage := Node3D.new()
+	root.add_child(stage)
+	Preset.enter_world(stage, env, look)
+	check(sun.light_color == look.sun_color and is_equal_approx(sun.shadow_normal_bias, 0.30), "the sun keeps the preset's shadow bias under a stage look")
+	Preset.clear_lighting(env, "world")
+	stage.free()
 	mesh.free()
 	sun.free()
