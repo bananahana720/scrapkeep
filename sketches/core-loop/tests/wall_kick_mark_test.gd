@@ -4,8 +4,8 @@ extends SceneTree
 # the ball and its tools along the flight, soon gone, and no ring stays behind. It is the same for the three pilots
 # who can push and for both ways to do it: Space beside a wall in the air, and Space on a wall the ball holds on to. The
 # first one of a run is larger. The arrow shows only while its whole head stands clear of the ball. `--plant-no-kick` keeps the arrow away,
-# `--plant-into-wall` turns it round, `--plant-long` lets it stay, `--plant-double` leaves the arrow that offered the push
-# beside it, `--plant-cut-head` draws it where the ball cuts it: each must turn its check red.
+# `--plant-into-wall` turns it round, `--plant-long` lets it stay, `--plant-early` shows one that offers
+# the push beforehand, `--plant-cut-head` draws it where the ball cuts it: each must turn its check red.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -80,7 +80,7 @@ func _run() -> void:
 				continue
 			_t.check(name + ": one arrow along the flight, away from the wall", seen["pushes"] == 1 and seen["frames"] > 3 and seen["along"] > 0.9 and seen["out"] > 0.2,
 				"%d pushes, %d frames, along %.2f, out %.2f" % [seen["pushes"], seen["frames"], seen["along"], seen["out"]])
-			_t.check(name + ": no second arrow offers the same push", not seen["doubled"])
+			_t.check(name + ": no arrow in the air before the push", not seen["early"])
 			_t.check(name + ": it stays outside the ball and its tools", seen["near"] >= Indicator.TOOLS - 0.06, "%.2f m" % seen["near"])
 			_t.check(name + ": it wears the pilot's colour and a dark edge", seen["colours"] == 2 and seen["own"], "%d colours" % seen["colours"])
 			_t.check(name + ": nothing of it is left after a second", not seen["left"], "%.2f s" % seen["seconds"])
@@ -142,8 +142,10 @@ func _push(hold: bool) -> Dictionary:
 		_source.press = {"mount_pressed": true}
 		await _sim(0.4)
 	_pushes = 0
+	# With the plant, what the wall offers counts as drawn.
+	var early: bool = not hold and (ind.shapes.values().any(Indicator.is_aim) or T.plant_active("--plant-early") and not _player.kit.vault_aim.is_empty())
 	_source.press = {"jump_pressed": true}
-	var out := {"doubled": false, "pushes": 0, "frames": 0, "along": 1.0, "out": 1.0, "near": INF, "far": 0.0, "colours": 0, "own": true, "seconds": 0.0, "left": false}
+	var out := {"early": early, "pushes": 0, "frames": 0, "along": 1.0, "out": 1.0, "near": INF, "far": 0.0, "colours": 0, "own": true, "seconds": 0.0, "left": false}
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
 		if T.plant_active("--plant-long") and _player.kick_shown() and i % 10 == 9:
@@ -153,9 +155,6 @@ func _push(hold: bool) -> Dictionary:
 		out["left"] = not kick.is_empty()
 		if kick.is_empty():
 			continue
-		# With the plant, what the ball still offers counts as drawn.
-		var offer: Dictionary = _player.kit.vault_aim if T.plant_active("--plant-double") else ind.shapes.get("vault", {})
-		out["doubled"] = out["doubled"] or not offer.is_empty() and offer["dir"].normalized().dot(kick["dir"]) > 0.8
 		_alone(ind)
 		out["seconds"] += 1.0 / Engine.physics_ticks_per_second
 		if ind.get_child(0).mesh.get_surface_count() == 0:

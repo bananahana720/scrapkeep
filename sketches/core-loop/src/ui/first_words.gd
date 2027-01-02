@@ -7,10 +7,13 @@ extends RefCounted
 # most. Who smashes nothing gets the goal after `goal_s` all the same, and in such a fight `fight_goal_s` after that.
 # Orders, which are the goal line and the note, start at least `order_gap_s` apart for the whole stay in the park.
 # One thing goes before both: when the goal lamp moves on, the words go with it at once, as the old ones are wrong by then.
+# The name is no part of a fight: it waits for the first pause in it, and nothing waits for the name meanwhile.
 # The card slot itself belongs to screen_busy.gd. This only says what is due.
 
 const EPS := 0.0001
 
+# Told at every step.
+var fighting := false
 var _row := {}
 var _clock := 0.0
 var _since_order := INF
@@ -88,7 +91,7 @@ func name_left() -> bool:
 
 
 func name_due() -> bool:
-	return _name_left and _smashed
+	return _name_left and _smashed and not fighting
 
 
 func name_given() -> void:

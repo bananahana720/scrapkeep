@@ -149,6 +149,9 @@ func _flying_into_the_arena_ends_the_ride() -> void:
 	while _game.flow.state_name() != "boss" and _clock < until:
 		await _settle(0.1)
 	await _settle(ScreenBusy.RIDE_TAIL + SLACK_S)
+	# His own name card may be up already: then he is the one who speaks.
+	var flourish = _game.presentation.flourish
+	var his: bool = busy.showing() == flourish.SLOT and String(flourish.id).ends_with("_arrival")
 	_t.check("in the arena the ride is over and a boss may speak",
-		_game.flow.state_name() == "boss" and not busy.held_back() and busy.open_to("test:boss", ScreenBusy.Rank.BOSS),
-		"flow %s, held back %s, on screen '%s'" % [_game.flow.state_name(), busy.held_back(), busy.showing()])
+		_game.flow.state_name() == "boss" and not busy.held_back() and (his or busy.open_to("test:boss", ScreenBusy.Rank.BOSS)),
+		"flow %s, held back %s, on screen '%s' (%s)" % [_game.flow.state_name(), busy.held_back(), busy.showing(), flourish.id])
