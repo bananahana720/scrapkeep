@@ -20,7 +20,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { shuffleFiles } from "./ci/node-tests.mjs";
-import { readTests } from "./ci/change-fit.mjs";
+import { guardsOf, readTests } from "./ci/change-fit.mjs";
 import { judgePlantRun } from "./plant-lines.mjs";
 import {
   CAT_FILE_MAX_BUFFER,
@@ -56,6 +56,9 @@ import {
   LEDGER_FLAKE_RUNS,
   classifyFailure,
   confirmFailure,
+  guardedButUnplayed,
+  readOwed,
+  shareFiles,
   keepRedResult,
   ledgerFlakes,
   seedBaseImport,
@@ -631,6 +634,8 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shard: null,
     pre: [],
     tests: [],
+    owe: null,
+    full: null,
   });
   assert.deepEqual(parseArgs(["--shuffle", "--seed", "42"]).shuffle, true);
   assert.deepEqual(parseArgs(["--shuffle", "--seed", "42"]).seed, 42);
@@ -655,6 +660,8 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shard: { index: 2, total: 2 },
     pre: [],
     tests: [],
+    owe: null,
+    full: null,
   });
   assert.throws(() => parseArgs(["--shard"]), /--shard requires/);
   assert.throws(() => parseArgs(["--shard", "abc"]), /INDEX\/TOTAL/);
@@ -676,6 +683,8 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shard: null,
     pre: [],
     tests: ["a_test", "b_*"],
+    owe: null,
+    full: null,
   });
   assert.equal(parseArgs(["--test", "a_test", "--base-check"]).baseCheck, true);
   assert.equal(parseArgs(["--base-check", "--test", "a_test"]).baseCheck, true);
@@ -3714,4 +3723,104 @@ test("work that is not committed is named, and with no commit at all the run sto
   assert.equal(unseenWork(loose, 2).stop, false);
   assert.match(unseenWork(loose, 2).text, /game\.gd, .*new_test\.gd/);
   assert.equal(unseenWork([], 0), null);
+});
+
+test("a test too long for a pull request is owed when it guards a changed function and was not played", () => {
+  const guards = (rel, name) => `# guards: ${rel} ${name}\n`;
+  const known = readTests([
+    ["tests/owed_test.gd", guards("src/a.gd", "hit")],
+    ["tests/played_test.gd", guards("src/a.gd", "hit")],
+    ["tests/short_test.gd", guards("src/a.gd", "hit")],
+    ["tests/other_function_test.gd", guards("src/a.gd", "miss")],
+    ["tests/other_file_test.gd", guards("src/b.gd", "hit")],
+    ["tests/unguarded_test.gd", ""],
+  ]);
+  const owed = guardedButUnplayed({
+    known,
+    parts: [{ rel: "src/a.gd", name: "hit" }],
+    played: new Set(["tests/played_test.gd"]),
+    isOwed: (name) => name !== "tests/short_test.gd",
+  });
+  assert.deepEqual(owed, ["tests/owed_test.gd"]);
+});
+
+test("a list of owed full runs is read only for its own commit and only when it names tests", () => {
+  const list = (head, tests) => JSON.stringify({ head, tests });
+  assert.deepEqual(readOwed(list("abc", ["tests/a_test.gd"]), "abc"), ["tests/a_test.gd"]);
+  assert.throws(() => readOwed(list("old", ["tests/a_test.gd"]), "abc"), /is for old/);
+  assert.throws(() => readOwed(list("abc"), "abc"), /names no tests/);
+  assert.throws(() => readOwed(list("abc", ["src/a.gd"]), "abc"), /names no tests/);
+});
+
+test("in a full run one stop is final; otherwise a stopped test is run again", async () => {
+  const runs = async (stoppedIsFinal) => {
+    let again = 0;
+    const first = { timedOut: true, scriptErrors: 0 };
+    const { kind } = await confirmFailure({
+      first,
+      stoppedIsFinal,
+      rerunHead: async () => (again++, first),
+      runOnBase: async () => null,
+    });
+    return [kind, again];
+  };
+  assert.deepEqual(await runs(true), ["no-verdict", 0]);
+  assert.deepEqual(await runs(false), ["no-verdict", 1]);
+});
+
+test("a test told over several files is found with all of them, and its unplayed files are owed", () => {
+  const head = ["tests/long_test.gd", "extends SceneTree\n"];
+  const more = ["tests/long_more_test.gd", 'extends "res://tests/long_test.gd"\n'];
+  const lone = ["tests/lone_test.gd", "extends SceneTree\n"];
+  assert.deepEqual([...shareFiles([head, more, lone])].sort(), [more[0], head[0]]);
+
+  const dir = path.join(import.meta.dirname, "..", "sketches", "core-loop");
+  const names = readdirSync(path.join(dir, "tests")).filter((name) => name.endsWith("_test.gd"));
+  const texts = names.map((name) => [
+    `tests/${name}`,
+    readFileSync(path.join(dir, "tests", name), "utf8"),
+  ]);
+  const shares = shareFiles(texts);
+  // quirk: off_shift_parts_test has a like name but is a test of its own.
+  const family = texts
+    .map(([name]) => name)
+    .filter((name) => /\/(boss_win_fall|enemy_ground|off_shift)(?!_parts)\w*_test\.gd$/.test(name));
+  assert.deepEqual(
+    family.filter((name) => !shares.has(name)),
+    [],
+  );
+  assert.ok(!shares.has("tests/off_shift_parts_test.gd"));
+
+  const guard = "# guards: src/a.gd hit\n";
+  const known = readTests([head, more, lone].map(([name, text]) => [name, text + guard]));
+  const owed = guardedButUnplayed({
+    known,
+    parts: [{ rel: "src/a.gd", name: "hit" }],
+    played: new Set([head[0]]),
+    isOwed: (name) => shareFiles([head, more, lone]).has(name),
+  });
+  assert.deepEqual(owed, [more[0]]);
+});
+
+test("every file a SHARES table names guards all that its head file guards", () => {
+  const dir = path.join(import.meta.dirname, "..", "sketches", "core-loop", "tests");
+  const guarded = (name) =>
+    guardsOf(readFileSync(path.join(dir, `${name}.gd`), "utf8")).map((g) => `${g.rel} ${g.name}`);
+  // quirk: these two families give each file guards of its own, by what its part looks at.
+  const apart = new Set(["camp_tumble_test.gd", "smash_groups_test.gd"]);
+  let tables = 0;
+  const missing = [];
+  for (const file of readdirSync(dir).filter((name) => name.endsWith("_test.gd"))) {
+    const text = readFileSync(path.join(dir, file), "utf8");
+    const table = /^const SHARES := \{([^}]*)\}/m.exec(text)?.[1];
+    if (!table || apart.has(file)) continue;
+    tables += 1;
+    const wanted = guarded(file.slice(0, -3));
+    for (const [, name] of table.matchAll(/"(\w+_test)"\s*:/g)) {
+      const has = new Set(guarded(name));
+      missing.push(...wanted.filter((one) => !has.has(one)).map((one) => `${name}.gd: ${one}`));
+    }
+  }
+  assert.ok(tables > 0, "no SHARES table found");
+  assert.deepEqual(missing, []);
 });

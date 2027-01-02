@@ -199,6 +199,7 @@ func _keep_up(here: Vector3) -> void:
 
 func _process(_delta: float) -> void:
 	GreatShow.look(_skin, 4 - phase, bout.hot, false)
+	show.shade(bout.soon(GreatBall.SHADOW_S, GreatBall.SHADOW_PATCHES))
 	GreatShow.look(_climb_skin, 1, false, climb.loose())
 	if _mate_up < 0.0:
 		show.mate.global_position = to_global(climb.mate)
