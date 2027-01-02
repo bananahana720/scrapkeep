@@ -104,7 +104,7 @@ func _in_parts() -> void:
 					{} if T.plant_active("--plant-lost-best") else found)
 			edges += int(not whole.is_empty())
 			none += int(whole.is_empty())
-			wrong += int(IslandEdge.best_break(found) != whole)
+			wrong += int(IslandEdge.best_break(found) != whole or whole != found.get("level", whole))
 			farther += int(found.has("level") and found.level != found.near)
 	var _same := _t.check("a look in parts finds the edge a whole one finds", wrong == 0 and edges > 20 and none > 20 and farther > 5,
 		"%d wrong of %d with an edge, %d of them past a nearer one up a bank, and %d without" % [wrong, edges, farther, none])

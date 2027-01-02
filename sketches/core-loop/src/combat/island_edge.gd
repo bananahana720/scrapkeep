@@ -37,7 +37,7 @@ static func nearest_break(terrain, at: Vector3, reach: float, drop: float) -> Di
 
 
 # One part of that look, over the directions from `first` up to `last`. `seen` is what the parts before it gave back.
-static func look_for_breaks(terrain, at: Vector3, reach: float, drop: float, first: int, last: int, seen: Dictionary) -> Dictionary:
+static func look_for_breaks(terrain: Variant, at: Vector3, reach: float, drop: float, first: int, last: int, seen: Dictionary) -> Dictionary:
 	var out := seen.duplicate()
 	if terrain == null:
 		return out
