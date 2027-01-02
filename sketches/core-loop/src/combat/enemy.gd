@@ -5528,8 +5528,8 @@ static func reset_for_tests() -> void:
 # where the height map says, within 3 mm. So there only walls and iron are swept: 1 to 2 microseconds and not 10 to 45
 # for each look.
 const PLANE_M := 0.02
-static var _plane_query: PhysicsTestMotionParameters3D = null
-static var _plane_result: PhysicsTestMotionResult3D = null
+var _plane_query: PhysicsTestMotionParameters3D = null
+var _plane_result: PhysicsTestMotionResult3D = null
 # The ground's own body while the last sweep stood on nothing else.
 var _plane_body := RID()
 var _ground_body := RID()
