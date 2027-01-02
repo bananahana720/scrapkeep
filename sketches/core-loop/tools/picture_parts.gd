@@ -36,6 +36,9 @@ func measure(standing: Callable) -> Dictionary:
 	while int(standing.call()) > 2 and Time.get_ticks_msec() - waited < CALM_S * 1000.0:
 		await _tree.process_frame
 	_list()
+	for name: String in _only:
+		if name not in _switches:
+			push_error("picture_parts: nothing here is called " + name)
 	for name: String in _switches.keys():
 		if not _only.is_empty() and name != NOISE and name not in _only:
 			var _gone := _switches.erase(name)
@@ -50,10 +53,13 @@ func measure(standing: Callable) -> Dictionary:
 	var work: Array[float] = []
 	for turn in _rounds:
 		for name in _switches:
+			# Every second turn the other way round, so that a fight that calms down favours neither.
+			var on := await _block() if turn % 2 == 1 else Vector2.ZERO
 			var back: Callable = _switches[name].call()
 			var off := await _block()
 			back.call()
-			var on := await _block()
+			if turn % 2 == 0:
+				on = await _block()
 			with_it.append(on.x)
 			work.append(on.y)
 			saved[name] = saved.get(name, []) + [snappedf(on.x - off.x, 0.001)]

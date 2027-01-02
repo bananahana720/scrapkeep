@@ -692,7 +692,8 @@ export function switchMarkdown(samples) {
     .filter(([name]) => name !== noise)
     .map(([name, saved]) => ({ name, saved, middle: median(saved) }))
     .sort((a, b) => b.middle - a.middle);
-  const clear = named.filter(({ saved }) => saved[0] > 0 && median(saved) > slack);
+  const enough = rows[noise].length >= 6;
+  const clear = named.filter(({ saved }) => enough && saved[0] > slack);
   const scripts = Object.keys(samples[0].outside_steps.scripts_ms)
     .map((name) => {
       const ms = samples.map(({ outside_steps: outside }) => outside.scripts_ms[name] ?? 0);
@@ -705,7 +706,7 @@ export function switchMarkdown(samples) {
     "",
     "### What a picture takes outside the steps",
     "",
-    `${ms.toFixed(2)} ms with ${standing} machines standing, ${work.toFixed(2)} of them before the engine begins to draw. Each thing was switched off and on again in the same running game. With nothing switched the same turns differ by up to ${slack.toFixed(2)} ms, so only what saves more, in every turn, is listed: ${clear.length} of ${named.length} things.`,
+    `${ms.toFixed(2)} ms with ${standing} machines standing, ${work.toFixed(2)} of them before the engine begins to draw. Each thing was switched off and on again in the same running game. With nothing switched the same turns differ by up to ${slack.toFixed(2)} ms, ${enough ? `so only what saves more, in every turn, is listed: ${clear.length} of ${named.length} things` : "and fewer than six turns are too few to list any"}.`,
     "",
     "| Switched off | ms less | Between the turns |",
     "|---|---:|---:|",

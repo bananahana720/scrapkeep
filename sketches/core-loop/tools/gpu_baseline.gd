@@ -572,6 +572,7 @@ func _sample() -> void:
 	var drawn_frames := Engine.get_frames_drawn() - drawn
 	var black := _black_share() if ride and not spec.get("counts_only", false) else 0.0
 	var work := _workload()
+	var scene: String = game.flow.state_name()
 	var outside := await _outside_steps()
 	if ride:
 		# The picture to take apart is the full crowd's, so what fell in the timed part stands up again first.
@@ -589,7 +590,7 @@ func _sample() -> void:
 		"adapter": RenderingServer.get_video_adapter_name(), "driver": RenderingServer.get_current_rendering_driver_name(),
 		"engine": Engine.get_version_info().string, "vsync": DisplayServer.window_get_vsync_mode(),
 		"max_fps": Engine.max_fps, "size": [root.size.x, root.size.y], "profile": game.tuning.option("profile"),
-		"preset": Preset.current, "scene": game.flow.state_name(),
+		"preset": Preset.current, "scene": scene,
 		"texture_mb": Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
 		"video_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		"view": str(view.global_transform), "frames": frames}
