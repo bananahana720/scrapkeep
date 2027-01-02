@@ -167,6 +167,13 @@ static func fix_to_post(post: Node3D, part: Node3D) -> void:
 		ctrl._take(part)
 
 
+# `part` stands on the hoop, and is seen and dark as long as the hoop is.
+static func fix_to_hoop(ring: Node3D, part: Node3D) -> void:
+	var ctrl := ring.get_node_or_null(^"HoopFade")
+	if ctrl != null:
+		ctrl._take(part)
+
+
 # The hoop of a cable that takes nobody is dark, also while it thins.
 static func darken(ring: Node3D, dark: bool) -> void:
 	var ctrl := ring.get_node_or_null(^"HoopFade")

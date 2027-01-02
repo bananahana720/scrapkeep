@@ -2446,8 +2446,9 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var vane: WayVane = null
 	# A `hung` ring has no room over it.
 	if not spec.get("hung", false) and WayVane.fits(from, to):
-		vane = WayVane.new(from, to, float(spec["radius"]), GuideMarks.WORLD_LOOKS[clampi(_world_for_map(map), 1, 3)])
+		vane = WayVane.new(from, to, float(spec["radius"]), clampi(_world_for_map(map), 1, 3))
 		add_child(vane)
+		HoopFade.fix_to_hoop(ring, vane)
 	# What hangs at the end thins before the lens and the ball: with the mast, or by itself where none stands.
 	var holds: Node3D = clamp_node
 	if mast_sy > 0.0:

@@ -5,7 +5,6 @@ extends MeshInstance3D
 const CableHoop := preload("res://src/world/cable_hoop.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
-const HoopFade := preload("res://src/world/hoop_fade.gd")
 
 # In the hoop's radius: how long it is, and how high its middle is over the hoop's.
 const LONG := 1.5
@@ -21,12 +20,13 @@ const LEVEL_M := 1.0
 # How fast it lights up, how long it stays lit after the ball turns away, and how bright it is.
 const LIGHTS_S := 0.2
 const STAYS_S := 2.5
-const LIT := 1.2
-const LIT_CALM := 0.5
+const LIT := 0.9
+const FACE_PART := 1
+const LAMP := Color("ff8a1f")
 
-var _face: StandardMaterial3D
 var _from: Vector3
 var _to: Vector3
+var _rest: Color
 var _left_s := 0.0
 var _lit := 0.0
 
@@ -35,34 +35,41 @@ static func fits(from: Vector3, to: Vector3) -> bool:
 	return Vector2(to.x - from.x, to.z - from.z).length() > LEVEL_M
 
 
-func _init(from: Vector3, to: Vector3, radius: float, look: Dictionary) -> void:
+func _init(from: Vector3, to: Vector3, radius: float, for_world: int) -> void:
 	name = "WayVane"
 	_from = from
 	_to = to
-	var plate := StandardMaterial3D.new()
-	plate.albedo_color = look["lamp_steel"]
-	plate.roughness = 0.7
-	plate.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_face = plate.duplicate()
-	_face.albedo_color = look["chalk"]
-	_face.emission_enabled = true
-	_face.emission = look["lamp_bulb"]
-	_face.emission_energy_multiplier = 0.0
+	var plate := _paint(for_world, "lamp_steel")
+	var face := _paint(for_world, "chalk")
+	_rest = face.albedo_color
+	face.emission_enabled = true
+	face.emission = LAMP
+	face.emission_energy_multiplier = 0.0
 	var long := LONG * radius
 	var drawn := ArrayMesh.new()
 	_add_sheets(drawn, [_arrow(PLATE), MAST], long, [0.0], plate)
-	_add_sheets(drawn, [_arrow(FACE)], long, [-FACE_OFF, FACE_OFF], _face)
+	_add_sheets(drawn, [_arrow(FACE)], long, [-FACE_OFF, FACE_OFF], face)
 	mesh = drawn
 	# Its length lies along the model's x axis.
 	transform = Transform3D(Basis.looking_at(Vector3(to.x - from.x, 0.0, to.z - from.z)) * Basis(Vector3.UP, PI * 0.5), from + Vector3.UP * UP * radius)
 	visibility_range_end = GuideMarks.VIEW_END_M
-	HoopFade.attach_beam(self, long * 0.25, Vector3.RIGHT * 0.01)
 
 
 func step(delta: float, ball: Vector3, velocity: Vector3, rides: bool) -> void:
 	_left_s = STAYS_S if rides and CableHoop.comes_wrong(ball, velocity, _from, _to) else maxf(0.0, _left_s - delta)
 	_lit = move_toward(_lit, float(_left_s > 0.0), delta / LIGHTS_S)
-	_face.emission_energy_multiplier = _lit * (LIT_CALM if FlashGuard.on else LIT)
+	# The paint that is on it now: a copy of it while it thins before the lens. In the sun a glow alone would not show.
+	var paint: BaseMaterial3D = get_active_material(FACE_PART)
+	paint.albedo_color = Color(_rest.lerp(paint.emission, _lit), paint.albedo_color.a)
+	var _applied := FlashGuard.set_emission(paint, 0.0, _lit * LIT)
+
+
+# The scanned surface of the world's iron under one colour of paint.
+static func _paint(for_world: int, colour: String) -> StandardMaterial3D:
+	var paint := GuideMarks.make_world_pbr_material(for_world, GuideMarks.WORLD_LOOKS[for_world][colour], 0.0, 0.8)
+	paint.albedo_texture = null
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return paint
 
 
 # The whole outline from its upper half.
