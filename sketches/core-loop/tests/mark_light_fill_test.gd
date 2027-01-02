@@ -65,29 +65,29 @@ func _marks(ground: FlatGround) -> Dictionary:
 	var types := {"instant": Threat.Type.INSTANT, "lane": Threat.Type.LANE, "projectile": Threat.Type.PROJECTILE}
 	for kind: String in types:
 		var type: int = types[kind]
-		out["ring " + kind] = func() -> Node3D: return Telegraph.ring(_world, ground, type, at, 5.0)
+		out["ring " + kind] = func() -> Telegraph: return Telegraph.ring(_world, ground, type, at, 5.0)
 		# The grammar draws no shot along a lane.
 		if type != Threat.Type.PROJECTILE:
-			out["lane " + kind] = func() -> Node3D: return Telegraph.lane(_world, ground, type, at, heading, 12.0, 3.0)
-		out["wedge " + kind] = func() -> Node3D: return Telegraph.wedge(_world, ground, type, at, heading, 7.0, 35.0)
-	out["wave ring"] = func() -> Node3D: return Telegraph.wave(_world, ground, at, 8.0, 6.0, 1.0)
-	out["wave wedge"] = func() -> Node3D: return Telegraph.wedge(_world, ground, Threat.Type.WAVE, at, heading, 7.0, 35.0, 3.5, 1.0)
-	out["own ring"] = func() -> Node3D: return Telegraph.own_ring(_world, ground, at, 4.0, 3.5, Palette.AMBER)
-	out["lamplit lane"] = func() -> Node3D:
-		var lane: Node3D = Telegraph.lane(_world, ground, Threat.Type.LANE, at, heading, 12.0, 3.0)
+			out["lane " + kind] = func() -> Telegraph: return Telegraph.lane(_world, ground, type, at, heading, 12.0, 3.0)
+		out["wedge " + kind] = func() -> Telegraph: return Telegraph.wedge(_world, ground, type, at, heading, 7.0, 35.0)
+	out["wave ring"] = func() -> Telegraph: return Telegraph.wave(_world, ground, at, 8.0, 6.0, 1.0)
+	out["wave wedge"] = func() -> Telegraph: return Telegraph.wedge(_world, ground, Threat.Type.WAVE, at, heading, 7.0, 35.0, 3.5, 1.0)
+	out["own ring"] = func() -> Telegraph: return Telegraph.own_ring(_world, ground, at, 4.0, 3.5, Palette.AMBER)
+	out["lamplit lane"] = func() -> Telegraph:
+		var lane: Telegraph = Telegraph.lane(_world, ground, Threat.Type.LANE, at, heading, 12.0, 3.0)
 		lane.set_lamplit()
 		return lane
-	out["run lane"] = func() -> Node3D:
-		var lane: Node3D = Telegraph.lane(_world, ground, Threat.Type.LANE, at, heading, 12.0, 3.0, 3.5, 1.0)
+	out["run lane"] = func() -> Telegraph:
+		var lane: Telegraph = Telegraph.lane(_world, ground, Threat.Type.LANE, at, heading, 12.0, 3.0, 3.5, 1.0)
 		lane.run_body(0.0, 1.5)
 		return lane
-	out["ground strike"] = func() -> Node3D:
+	out["ground strike"] = func() -> Telegraph:
 		return Telegraph.ring(_world, ground, Threat.Type.INSTANT, at, 4.0, 3.5, Palette.HAZARD, true)
 	return out
 
 
 # What differs between the mark's light and a fresh light shown all of the mark, "" when nothing.
-func _differs(mark: Node3D, dark: bool) -> String:
+func _differs(mark: Telegraph, dark: bool) -> String:
 	var light: MeshInstance3D = mark.light()
 	var fresh := GroundLight.new()
 	fresh.strength = light.strength
@@ -113,7 +113,7 @@ func _differs(mark: Node3D, dark: bool) -> String:
 
 
 # What is changed before the step of this number. Each change has quiet steps round it.
-func _changes(mark: Node3D) -> Dictionary:
+func _changes(mark: Telegraph) -> Dictionary:
 	return {
 		2: ["moved", func() -> void: mark.center += Vector3(0.7, 0.0, 0.4)],
 		4: ["turned", func() -> void: mark.dir = mark.dir.rotated(Vector3.UP, 0.3)],
@@ -137,7 +137,7 @@ func _check_same_picture() -> void:
 		var floor_name := "slope" if ground is Slope else "flat"
 		var marks := _marks(ground)
 		for name: String in marks:
-			var mark: Node3D = marks[name].call()
+			var mark: Telegraph = marks[name].call()
 			if not t.check("%s on %s has a light" % [name, floor_name], mark.light() != null):
 				continue
 			var changes := _changes(mark)
@@ -177,7 +177,7 @@ func _check_less_work() -> void:
 	var ground := Slope.new()
 	var marks := _marks(ground)
 	for name: String in ["ring instant", "lane lane", "wedge projectile", "run lane"]:
-		var mark: Node3D = marks[name].call()
+		var mark: Telegraph = marks[name].call()
 		mark.set_progress(0.1)
 		var light: MeshInstance3D = mark.light()
 		light.set_instance_shader_parameter("tone", Color.MAGENTA)
@@ -197,7 +197,7 @@ func _check_landing() -> void:
 	var ground := Slope.new()
 	var marks := _marks(ground)
 	for name: String in ["ring instant", "lane lane", "wedge instant", "ring projectile", "run lane"]:
-		var mark: Node3D = marks[name].call()
+		var mark: Telegraph = marks[name].call()
 		mark.set_progress(0.01)
 		var early: bool = mark.landing_ready()
 		for i in LandingFit.TURNS + 1:

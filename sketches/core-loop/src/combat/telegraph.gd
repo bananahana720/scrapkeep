@@ -50,9 +50,9 @@ var mechanic_tag := ""
 # The kind of the machine whose blow this marks (Roster), empty when nobody says.
 var struck_by := ""
 
-var _painter
+var _painter: Threat.Painter
 # The mark on the floor. Null for one that hangs in the air.
-var _light
+var _light: GroundLight
 var _flashed := false
 var lands_on_live := true
 # What lands here hurts nobody by landing: it cracks the ground and throws dust, without the red flash of a blow.
