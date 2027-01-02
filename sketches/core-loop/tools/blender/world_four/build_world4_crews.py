@@ -556,9 +556,9 @@ def _export_glb(filepath, *joins):
     print("EXPORTED", filepath, os.path.getsize(filepath), flush=True)
 
 
-def _one_body(filepath, prefix, loose=()):
-    """All of somebody is one skin, a bone for each part. What has to be drawn without them stays a mesh of its own."""
-    names = [o.name for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(prefix + "_") and o.name not in loose]
+def _one_body(filepath, prefix):
+    """All of somebody is one skin, a bone for each part."""
+    names = [o.name for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(prefix + "_")]
     one_skin.fold(filepath, prefix + "_Body", {name: name.removeprefix(prefix + "_") for name in sorted(names)})
 
 

@@ -31,8 +31,8 @@ const HIPS_RATE := 15.0
 const CHEST_RATE := 11.0
 const HEAD_RATE := 9.0
 const HAND_RATE := 13.0
-const LAMP_STIFF := 90.0
-const LAMP_DAMP := 3.5
+const SWING_STIFF := 90.0
+const SWING_DAMP := 3.5
 
 # What a body measures, metres. `hip` and `shoulder`: half the width, then the height over the ground of the hips' origin and over
 # the foot of the chest. `chest` and `head` are heights over the hips' origin and over the chest's.
@@ -57,13 +57,8 @@ var hands: Array[Vector3] = [Vector3(-0.5, 0.1, -0.25), Vector3(0.5, 0.1, -0.25)
 var holds: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var along: Array[Vector3] = [Vector3.RIGHT, Vector3.RIGHT]
 var grips: Array[float] = [0.0, 0.0]
-# How much faster than usual everything follows, for a throw.
+# How much faster than usual everything follows.
 var quick := 1.0
-# 1 while nothing carries it: feet hang where `dangles` says, from the hips.
-var loose := 0.0
-# The height of the ground it lies on: hands and feet that hang do not go under it.
-var floor_y := 0.0
-var dangles: Array[Vector3] = [Vector3(-0.22, -0.5, 0.0), Vector3(0.22, -0.5, 0.0)]
 # --- how it is held now ---
 var hips := Transform3D.IDENTITY
 var chest := Transform3D.IDENTITY
@@ -79,8 +74,8 @@ var _skeleton: Skeleton3D
 # What hangs on a part, and where on it.
 var _hung: Dictionary[String, Node3D] = {}
 var _hung_at: Dictionary[String, Transform3D] = {}
-var _lamp_tilt := Vector2.ZERO
-var _lamp_swing := Vector2.ZERO
+var _tilt := Vector2.ZERO
+var _swings := Vector2.ZERO
 var _was := Vector3.ZERO
 var _speed := Vector3.ZERO
 # What the wanted values have come to.
@@ -196,17 +191,16 @@ func _hold_trunk() -> void:
 	var high: float = size.hip.y
 	var at := Vector3(_aside.x, high - _low, _aside.z)
 	hips = Transform3D(Basis.from_euler(Vector3(-_hip_lean, _hip_yaw, _hip_roll)), at)
-	if loose < 0.5:
-		# As low as the feet on the ground need it.
-		for i in 2:
-			if feet.down[i]:
-				var ankle := _ankle(i)
-				var joint := hips * _hip(i)
-				var flat := Vector2(ankle.x - joint.x, ankle.z - joint.z).length()
-				var leg: float = (size.thigh + size.shin) * STRAIGHT
-				var most := ankle.y + sqrt(maxf(leg * leg - flat * flat, 0.01))
-				if joint.y > most:
-					hips.origin.y -= joint.y - most
+	# As low as the feet on the ground need it.
+	for i in 2:
+		if feet.down[i]:
+			var ankle := _ankle(i)
+			var joint := hips * _hip(i)
+			var flat := Vector2(ankle.x - joint.x, ankle.z - joint.z).length()
+			var leg: float = (size.thigh + size.shin) * STRAIGHT
+			var most := ankle.y + sqrt(maxf(leg * leg - flat * flat, 0.01))
+			if joint.y > most:
+				hips.origin.y -= joint.y - most
 	var foot := hips * Vector3(0.0, size.chest, 0.0)
 	torso = Transform3D(Basis(Vector3.UP, _yaw), foot)
 	chest = Transform3D(Basis.from_euler(Vector3(-_lean, _yaw, _roll)), foot)
@@ -229,19 +223,10 @@ func shoulder(i: int) -> Vector3:
 func _foot(i: int) -> Transform3D:
 	var under := root.affine_inverse()
 	var stands := Transform3D(under.basis * Basis(Vector3.UP, feet.yaw[i]), under * feet.spot[i])
-	if loose > 0.0:
-		var hangs := Transform3D(hips.basis * Basis(Vector3.RIGHT, -0.5), _over_the_floor(hips * dangles[i], 0.10))
-		stands = stands.interpolate_with(hangs, loose) if loose < 1.0 else hangs
 	# It turns over its toe when the heel comes up, and over the heel while the toe is up: neither goes into the ground.
 	var tips := Basis(Vector3.RIGHT, -feet.heel[i])
 	var edge := Vector3(0.0, 0.0, -TOE_M if feet.heel[i] > 0.0 else HEEL_M)
 	return Transform3D(stands.basis.orthonormalized() * tips, stands * (edge - tips * edge))
-
-
-func _over_the_floor(p: Vector3, by: float) -> Vector3:
-	var there := root * p
-	there.y = maxf(there.y, floor_y + by)
-	return root.affine_inverse() * there
 
 
 func _ankle(i: int) -> Vector3:
@@ -250,16 +235,16 @@ func _ankle(i: int) -> Vector3:
 
 func _leg(i: int) -> void:
 	var foot := _foot(i)
-	var hangs: bool = loose > 0.0 or not feet.down[i]
+	var hangs: bool = not feet.down[i]
 	# Close to the ground it has to be where it lifts and where it comes down.
-	var hurry := 1.0 if loose > 0.0 or feet.flying else 1.0 + 0.7 * maxf(1.0 - smoothstep(0.05, 0.25, feet.air(i)), smoothstep(0.55, 0.85, feet.air(i)))
+	var hurry := 1.0 if feet.flying else 1.0 + 0.7 * maxf(1.0 - smoothstep(0.05, 0.25, feet.air(i)), smoothstep(0.55, 0.85, feet.air(i)))
 	var low := foot.origin.y
 	if hangs:
 		foot.basis = _no_faster("Foot" + SIDES[i], foot.basis, hurry)
 	var from := hips * _hip(i)
 	var to := foot * ANKLE
 	var near: float = FOLDS * (size.thigh + size.shin)
-	if (loose > 0.0 or feet.flying) and from.distance_to(to) < near:
+	if feet.flying and from.distance_to(to) < near:
 		var gives := (to - from).normalized() * near - (to - from)
 		foot.origin += gives
 		to += gives
@@ -279,8 +264,7 @@ func _leg(i: int) -> void:
 	# A foot in the air goes with the leg, and so does one that is farther off than the leg is long.
 	if hangs or knee.distance_to(to) > size.shin:
 		foot.origin += shin * Vector3(0.0, -size.shin, 0.0) - to
-		if loose <= 0.0:
-			foot.origin.y = maxf(foot.origin.y, low)
+		foot.origin.y = maxf(foot.origin.y, low)
 	lay("Foot" + SIDES[i], foot)
 
 
@@ -297,8 +281,6 @@ func _arm(i: int) -> void:
 	var side := 2 * i - 1
 	var from := shoulder(i)
 	var to := torso * _free[i]
-	if loose > 0.0:
-		to = _over_the_floor(to, 0.08)
 	var bar := chest.basis.x
 	var hold := smoothstep(0.0, 1.0, grips[i])
 	if hold > 0.0:
@@ -355,15 +337,12 @@ static func bone(from: Vector3, to: Vector3, right: Vector3) -> Transform3D:
 
 # What hangs from it comes late and swings on.
 func _swing(delta: float) -> void:
-	if not (_laid.has("Lamp") or _laid.has("Skirt")):
+	if not _laid.has("Skirt"):
 		return
 	var pull := root.basis.inverse() * _speed
 	var beat := sin(TAU * feet.phase) if feet.walking else 0.0
 	var wanted := Vector2(clampf(pull.z * 0.035, -0.45, 0.45), clampf(-pull.x * 0.035, -0.45, 0.45) + beat * 0.12)
 	var part := minf(delta, 0.03)
-	_lamp_swing += ((wanted - _lamp_tilt) * LAMP_STIFF - _lamp_swing * LAMP_DAMP) * part
-	_lamp_tilt = (_lamp_tilt + _lamp_swing * part).limit_length(0.9)
-	if _laid.has("Lamp"):
-		lay("Lamp", Transform3D(Basis.from_euler(Vector3(_lamp_tilt.x, 0.0, _lamp_tilt.y)), head * Vector3(size.lamp)))
-	if _laid.has("Skirt"):
-		lay("Skirt", Transform3D(Basis.from_euler(Vector3(_lamp_tilt.x * 0.2 - _hip_lean * 0.3, _hip_yaw, _lamp_tilt.y * 0.45 + _hip_roll * 0.5)), hips * Vector3(0.0, size.chest - 0.02, 0.0)))
+	_swings += ((wanted - _tilt) * SWING_STIFF - _swings * SWING_DAMP) * part
+	_tilt = (_tilt + _swings * part).limit_length(0.9)
+	lay("Skirt", Transform3D(Basis.from_euler(Vector3(_tilt.x * 0.2 - _hip_lean * 0.3, _hip_yaw, _tilt.y * 0.45 + _hip_roll * 0.5)), hips * Vector3(0.0, size.chest - 0.02, 0.0)))
