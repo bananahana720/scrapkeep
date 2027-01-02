@@ -221,7 +221,7 @@ class Run extends RefCounted:
 		pass
 	func lose_scrap(_amount: int, _at: Vector3, _cause: String) -> int:
 		return 0
-	func big_hit(_source: String, _hits := 1.0) -> bool:
+	func big_hit(_source: String, _hits := 1.0, _share := 1.0) -> bool:
 		return true
 
 

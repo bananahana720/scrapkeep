@@ -712,7 +712,10 @@ func _on_count(count: int) -> void:
 			if _mark_at == MARK and _hand_marked():
 				bells.mark(_aim, MARK, BANG, _ball())
 		MARK:
-			# The big one's lane has followed the ball until now.
+			# The big one's lane has followed the ball until now. If it never lay, an ordinary one comes.
+			if not _hand_marked():
+				_mark_at = MARK
+				_commit_hand()
 			if _hand_marked():
 				bells.mark(_aim, MARK, BANG, _ball())
 		BANG:
