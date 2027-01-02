@@ -260,8 +260,10 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 		if near < OPEN_AIR:
 			in_the_way.append("%.0v %.0f m" % [view.position, near])
 	t.check(park + " keeps the air between its decks free of far stone", in_the_way.is_empty(), ", ".join(in_the_way))
-	if FarLand.ROWS[park].has("peak"):
-		_peak(pillars, FarLand.ROWS[park].peak)
+	var row: Dictionary = FarLand.ROWS[park]
+	var eyes: Dictionary = row.get("peak", {})
+	if not eyes.is_empty():
+		_peak(pillars, eyes)
 	var count := {}
 	for view: MeshInstance3D in views:
 		count[view.mesh] = 0
@@ -292,14 +294,16 @@ func _peak(pillars: Array, eyes: Dictionary) -> void:
 		for view: MeshInstance3D in pillars:
 			if Vector2(view.position.x, view.position.z - 1200.0).length() < 200.0:
 				view.position.y -= 300.0
+	var bowl_eye: Vector3 = eyes.ahead_from
+	var first_eye: Vector3 = eyes.clear_from
 	var ahead := -90.0
 	var first := -90.0
 	for view: MeshInstance3D in pillars:
 		for corner: Vector3 in view.global_transform * view.mesh.get_faces():
-			var bowl := corner - (eyes.ahead_from as Vector3)
+			var bowl := corner - bowl_eye
 			if absf(atan2(bowl.x, bowl.z)) <= deg_to_rad(4.0):
 				ahead = maxf(ahead, rad_to_deg(atan2(bowl.y, Vector2(bowl.x, bowl.z).length())))
-			var look := corner - (eyes.clear_from as Vector3)
+			var look := corner - first_eye
 			if absf(atan2(look.x, look.z)) <= deg_to_rad(14.5):
 				first = maxf(first, rad_to_deg(atan2(look.y, Vector2(look.x, look.z).length())))
 	var _peak_stands: bool = t.check("a peak stands straight ahead at the far end of the bowl", ahead >= 9.0, "%.1f degrees up" % ahead)
