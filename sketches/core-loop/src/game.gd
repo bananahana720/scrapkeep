@@ -1051,8 +1051,7 @@ func _setup_gameplay_presentation() -> void:
 
 func _setup_gameplay_controls() -> void:
 	flow.bind_gameplay(ctx, beacon)
-	flow.piece_in_reach = build.racks.in_reach
-	combat.stall_near = build.racks.open_near
+	_bind_racks()
 	hud = _take_script(HUD_PATH).new()
 	hud.name = "Hud"
 	add_child(hud)
