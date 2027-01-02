@@ -3586,10 +3586,18 @@ test("--guards-only starts no game, and a guards line that names a gone function
     const res = spawnSync(
       process.execPath,
       [path.join(repo, "scripts/sketch-fast.mjs"), "--guards-only", "--base", "HEAD"],
-      { cwd: repo, encoding: "utf8", env: { ...process.env, GODOT_BIN: "/no/engine" } },
+      {
+        cwd: repo,
+        encoding: "utf8",
+        env: { ...process.env, GODOT_BIN: "/no/engine", GITHUB_ACTIONS: "true" },
+      },
     );
     assert.equal(res.status, status, res.stderr + res.stdout);
     assert.doesNotMatch(res.stdout, /^selected /m);
+    assert.deepEqual(
+      res.stdout.match(/^::error .*$/gm),
+      status ? ["::error title=tests say what they guard and what turns them red::1 to say"] : null,
+    );
   }
   const workflow = readFileSync(path.join(scripts, "../.github/workflows/ci.yml"), "utf8");
   const lint = workflow.split(/^ {2}(?=\S)/m).find((job) => job.startsWith("lint:"));
