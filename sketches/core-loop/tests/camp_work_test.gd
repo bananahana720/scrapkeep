@@ -188,7 +188,7 @@ func _they_face_their_work() -> void:
 			worst = minf(worst, -lead.machine.global_basis.z.slide(Vector3.UP).normalized().dot(out.normalized()))
 		t.check("%s looks at its work" % kind, worst > 0.8, "%.2f" % worst)
 		# A drill 3 m long, and a truck with a crate before it: nearer and it stands in its work.
-		t.check("%s stands clear of its work" % kind, near > float(CLEAR_M.get(kind, 0.0)), "%.2f m" % near)
+		var _clear: bool = t.check("%s stands clear of its work" % kind, near > float(CLEAR_M.get(kind, 0.0)), "%.2f m" % near)
 		lead.notice("seen")
 		# As long as the scene still has it. After that it turns by its own rules.
 		var best := -1.0
