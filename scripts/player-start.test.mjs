@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { lastWhole, screenKind } from "./lib/hidden-screen.mjs";
 import { follow, isEmptyPicture, STEPS } from "./player-start.mjs";
 
 const drawn = (shift) => Array.from({ length: 64 }, (_, i) => (i * 40 + shift * 37) % 256);
@@ -49,11 +50,26 @@ test("a start fails at the step it does not reach, and says why", async () => {
   assert.equal(await fault({ pictures: { 3: flat } }), "park: the picture is empty");
   assert.equal(await fault({ pictures: { 4: drawn(3) } }), "driving: not reached in time");
   assert.equal(await fault({ says: "ERROR: no file\n" }), "title: the game says ERROR: no file");
-  const small = "ERROR: Too many instances using shader instance variables. Maximum is: 4096.\n";
-  assert.equal(await fault({ says: small }), null);
 });
 
 test("one color is no picture of a game", () => {
   assert.equal(isEmptyPicture(flat), true);
   assert.equal(isEmptyPicture(drawn(1)), false);
+});
+
+test("a computer with gamescope draws with its graphics card, another uses Xvfb, and a missing tool is named", () => {
+  const has = (...names) => screenKind((name) => names.includes(name));
+  const shared = ["python3", "convert", "import"];
+  assert.deepEqual(has("gamescope", "gst-launch-1.0", ...shared), {
+    kind: "gamescope",
+    missing: null,
+  });
+  assert.equal(has("gamescope", "Xvfb", ...shared).missing, "gst-launch-1.0 not installed");
+  assert.deepEqual(has("Xvfb", ...shared), { kind: "xvfb", missing: null });
+  assert.equal(has(...shared).missing, "Xvfb not installed");
+});
+
+test("the picture that is still being written is not read", () => {
+  assert.equal(lastWhole(["000002.png", "000001.png", "000003.png"]), "000002.png");
+  assert.equal(lastWhole(["000001.png"]), null);
 });

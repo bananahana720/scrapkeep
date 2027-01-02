@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { missingTools } from "./player-start.mjs";
+import { screenKind } from "./lib/hidden-screen.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { gitRun } from "./lib/git.mjs";
 import { freshXdgProfileEnv, withoutGodotBin } from "./lib/godot-runtime.mjs";
@@ -198,7 +198,7 @@ export function buildPlan(args, git, { find } = {}) {
       label: "AppImage played into the first park",
       criterion: "opens from the app menu",
       ...script("player-start.mjs", `--program=${appimage.path}`),
-      needs: appimage.needs ?? missingTools() ?? null,
+      needs: appimage.needs ?? screenKind().missing,
     },
   ];
   for (const step of plan) if (args.skip.has(step.id)) step.needs = "skipped with --skip";
