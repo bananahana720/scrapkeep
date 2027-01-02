@@ -233,14 +233,16 @@ static func _board_picture() -> ImageTexture:
 
 
 # A box of 1 m along z. Across each long side runs the whole picture, so the iron lies on all its edges.
+# The ends are iron: they show as the board gets shorter.
 static func _board() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side in 4:
-		var turned := Basis(Vector3.BACK, side * PI * 0.5)
+	for side in 6:
+		var is_end := side >= 4
+		var turned := Basis(Vector3.RIGHT, (side - 4.5) * PI) if is_end else Basis(Vector3.BACK, side * PI * 0.5)
 		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
 			st.set_normal(turned.y)
-			st.set_uv(Vector2(0.5, corner.x))
+			st.set_uv(Vector2(0.5, 0.0 if is_end else corner.x))
 			st.add_vertex(turned * Vector3(corner.x - 0.5, 0.5, corner.y - 0.5))
 	return st.commit()
 

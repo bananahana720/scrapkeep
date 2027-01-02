@@ -321,6 +321,8 @@ func _signs(table: ParkTable) -> void:
 	await _wait(Engine.physics_ticks_per_second)
 	wrong = _signs_wrong([made], Palette.ARC)
 	_ok = t.check("those of a made shot turn teal", wrong.is_empty(), "wrong: %s" % [wrong])
+	_ok = t.check("the pictures have iron and light", [globe, board].all(func(paint: StandardMaterial3D) -> bool: return _shades(paint.albedo_texture) == Vector2(ParkTable.SIGN_IRON, 1.0)))
+	_ok = t.check("and a board is closed all round", _faces(made.rails[0]) == 6)
 	_ok = t.check("and keep their pictures", globe.albedo_texture != null and _paint_of(made, 1).albedo_texture == globe.albedo_texture and _paint_of(made, 3).albedo_texture == board.albedo_texture)
 	_ok = t.check("and its posts are down", made.targets.all(func(target: Node3D) -> bool: return is_equal_approx(target.position.y, -ParkTable.DROP_M)))
 	wrong = _signs_wrong(open, Palette.LEDGER_CREAM)
@@ -332,6 +334,25 @@ func _signs(table: ParkTable) -> void:
 # The globe (1) or the board (3) of a shot's first post.
 func _paint_of(shot: ParkTable.Shot, part: int) -> StandardMaterial3D:
 	return (shot.targets[0].get_child(part) as MeshInstance3D).material_override as StandardMaterial3D
+
+
+# The darkest and the brightest spot of a picture, to a hundredth.
+func _shades(picture: Texture2D) -> Vector2:
+	var image := picture.get_image()
+	var out := Vector2(1.0, 0.0)
+	for y in image.get_height():
+		for x in image.get_width():
+			var value := snappedf(image.get_pixel(x, y).v, 0.01)
+			out = Vector2(minf(out.x, value), maxf(out.y, value))
+	return out
+
+
+func _faces(view: MeshInstance3D) -> int:
+	var ways := {}
+	var normals: PackedVector3Array = view.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+	for normal in normals:
+		ways[normal.round()] = true
+	return ways.size()
 
 
 # The shots with a globe or a board that is not shaded, has no picture, does not glow by that picture or has another colour.
