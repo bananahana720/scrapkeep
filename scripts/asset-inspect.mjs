@@ -17,7 +17,7 @@ const ARRAYS = {
 const onWords = (bytes) =>
   bytes.byteOffset % 4 === 0 ? bytes : Buffer.from(new Uint8Array(bytes).buffer);
 
-// The numbers of an accessor in one list, and how far it is from one element to the next.
+// quirk: a list laid over the file itself has gaps: step is how far it is from one element to the next.
 function numbersOf(a, bin) {
   const Numbers = ARRAYS[a.componentType];
   const size = Numbers.BYTES_PER_ELEMENT;
@@ -66,12 +66,12 @@ function weldedCount(accessors, bin, count) {
   };
   let unique = 0;
   for (let row = 0; row < rows.length; row += width) {
-    let hash = 0;
+    let mixed = 0;
     for (let k = 0; k < width; k++) {
-      hash = Math.imul(hash ^ rows[row + k], 0x9e3779b1);
-      hash ^= hash >>> 15;
+      mixed = Math.imul(mixed ^ rows[row + k], 0x9e3779b1);
+      mixed ^= mixed >>> 15;
     }
-    let slot = hash & (size - 1);
+    let slot = mixed & (size - 1);
     while (table[slot] !== -1 && !same(table[slot], row)) slot = (slot + 1) & (size - 1);
     if (table[slot] !== -1) continue;
     table[slot] = row;
@@ -495,9 +495,9 @@ export function inspectGlb(bytes, selection = {}) {
         );
         count = index.count;
         const restartIndex = { 5121: 255, 5123: 65535, 5125: 4294967295 }[index.componentType];
-        const { list } = numbersOf(index, bin);
+        const corners = numbersOf(index, bin).list;
         for (let i = 0; i < count; i++) {
-          const value = list[i];
+          const value = corners[i];
           if (value === restartIndex) fail("Reserved primitive-restart index value");
           if (value >= pos.count) fail("Index value outside POSITION range");
         }
