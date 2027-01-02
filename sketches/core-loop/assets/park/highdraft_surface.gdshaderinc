@@ -214,7 +214,7 @@ Surface high_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	float pixel = max(length(dx), length(dy));
 	// A wall seen along its face has pixels long and thin. The scans are filtered along them, so detail stays as long
 	// as the pixel is thin. By the long side alone every steep flank went smooth.
-	float thin = sqrt(length(dx) * length(dy));
+	float thin = sqrt(length(cross(dx, dy)));
 	// The upright scan carries the wall: joints, broken blocks. Where a slab has come off lately the face is calm.
 	vec3 tall = vec3(1.0, 0.55, 1.0);
 	// From afar the pillars draw the wall. All the small cracks together would look like bark, so by 80 m only a
