@@ -24,26 +24,23 @@ const PageShell := preload("res://src/ui/page_shell.gd")
 
 signal back_requested
 
-const GROUPS := [
-	["BALL", ["paint", "shell", "trail", "decal"]],
-	["PILOT", ["outfit"]],
-	["SPIL-9", ["companion_paint", "companion_skin"]],
-	["BAY", ["bay_decor"]],
-]
 const SLOT_WORDS := {"paint": "Paint", "shell": "Shell", "trail": "Trail", "decal": "Decal", "outfit": "Outfit",
-	"companion_paint": "Paint", "companion_skin": "Skin", "bay_decor": "Decoration"}
+	"companion_paint": "SPIL-9 paint", "companion_skin": "SPIL-9 skin", "bay_decor": "Workshop"}
+# Their cards are the color itself, so no name is written under it.
+const COLOR_SLOTS := ["paint", "companion_paint"]
 const ORDER := ["pilot", "paint", "shell", "trail", "decal", "outfit", "companion_paint", "companion_skin", "bay_decor", "back"]
-const HEFT_WORDS := ["I", "II", "III", "IV", "V"]
 
 const PREVIEW_SHARE := 0.55
 const MARGIN := 24.0
 const HEADER_H := 72.0
-const CARD := 156.0
+const CARD_SHAPE := 0.78
+const RAIL := 152.0
 const CARD_GAP := 8.0
 const ROW_H := 38.0
 const PORTRAIT := 48.0
-const HEFT_H := 64.0
 const HOVER_H := 58.0
+# Words said over the page stand high at the left: the ball turns below them.
+const BALL_DROP := 0.55
 const SWAP_SECONDS := 0.12
 const SWAP_FROM := 0.78
 const POP_SECONDS := 0.18
@@ -69,9 +66,9 @@ var resolver := Cosmetics.new()
 var reduced_motion := false
 var slot := "paint"
 var trying := {}
-var heft_pinned := 1
 var seen_saves := 0
 var cards: Array = []
+var _card_size := Vector2(120.0, 94.0)
 
 var _profile
 var _progress
@@ -79,18 +76,13 @@ var _pilots: Array = []
 var _camp
 var _entry: Button
 var game
-var _notice: Label
-var _title: Label
 var _column: VBoxContainer
-var _pilot_strip: HBoxContainer
+var _pilot_strip: Control
 var _portraits := {}
 var _slot_list: VBoxContainer
-var _group_labels := {}
 var _scroll: ScrollContainer
 var _grid: GridContainer
 var _hover: Label
-var _heft_strip: HBoxContainer
-var _pips: Array = []
 var _backdrop: ColorRect
 var _seen_clock := {}
 var _seen_dirty := false
@@ -99,7 +91,6 @@ var _intro_left := -1.0
 var _intro_class := 1
 var _container: SubViewportContainer
 var _viewport: SubViewport
-var _stamp: TextureRect
 var _trail: Node3D
 var _trail_id := ""
 var _pivot: Node3D
@@ -124,6 +115,8 @@ class Card:
 	var state := "owned"
 	var tint := Palette.SAND
 	var words := ""
+	var picture: Texture2D
+	var named := true
 	var _shake: Tween
 
 	func _init(card_id: String, card_state: String, card_tint: Color, card_words: String) -> void:
@@ -133,13 +126,12 @@ class Card:
 		words = card_words
 		accessibility_name = card_words
 		focus_mode = Control.FOCUS_NONE
-		custom_minimum_size = Vector2(156.0, 134.0)
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		pivot_offset = Vector2(78.0, 67.0)
-		add_theme_stylebox_override("normal", PageShell.button_nine_patch(UiTokens.Hand.KEEPER, "active" if card_state == "worn" else "normal", UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S))
-		add_theme_stylebox_override("hover", PageShell.button_nine_patch(UiTokens.Hand.KEEPER, "hover", UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S))
-		add_theme_stylebox_override("pressed", PageShell.button_nine_patch(UiTokens.Hand.KEEPER, "pressed", UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S))
-		add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		resized.connect(func() -> void: pivot_offset = size * 0.5)
+		for look: String in ["normal", "hover", "pressed", "focus"]:
+			add_theme_stylebox_override(look, StyleBoxEmpty.new())
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
 
 	# Drawn beside its place, never moved from it: the grid owns where a card stands.
 	func shake() -> void:
@@ -151,11 +143,12 @@ class Card:
 			_shake.tween_property(self, "offset_transform_position:x", dx, SHAKE_SECONDS / 4.0)
 
 	func caption() -> String:
-		return "" if state == "hidden" else words
+		return words if named and state != "hidden" else ""
 
 	func _draw() -> void:
 		var s := size
-		var swatch := Rect2(Vector2(18.0, 16.0), Vector2(s.x - 36.0, s.y - 54.0))
+		var line := caption()
+		var swatch := Rect2(Vector2(4.0, 4.0), Vector2(s.x - 8.0, s.y - (28.0 if line != "" else 8.0)))
 		var fill := tint
 		if state in ["locked", "hidden"]:
 			fill = Color.from_hsv(tint.h, tint.s, tint.v * 0.35)
@@ -165,6 +158,9 @@ class Card:
 		var sheen := Color(Palette.LEDGER_CREAM, 0.10 if state in ["hidden", "locked"] else 0.32)
 		draw_polygon(PackedVector2Array([top, Vector2(bottom.x, top.y), bottom, Vector2(top.x, bottom.y)]),
 			PackedColorArray([sheen, Color.TRANSPARENT, Color(Palette.CHARCOAL, 0.38), Color.TRANSPARENT]))
+		if picture != null:
+			var side := minf(swatch.size.x, swatch.size.y) - 8.0
+			draw_texture_rect(picture, Rect2(swatch.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(Palette.LEDGER_CREAM, 0.35 if state == "locked" else 1.0))
 		var stripe := Vector2(top.x + swatch.size.x * 0.50, top.y)
 		var foot := Vector2(top.x + swatch.size.x * 0.12, bottom.y)
 		draw_line(stripe, foot, sheen, 6.0, true)
@@ -176,14 +172,16 @@ class Card:
 			var c := swatch.get_center()
 			draw_rect(Rect2(c + Vector2(-10.0, -2.0), Vector2(20.0, 16.0)), Palette.SAND)
 			draw_arc(c + Vector2(0.0, -2.0), 7.0, PI, TAU, 10, Palette.SAND, 3.0)
+		if is_hovered():
+			draw_rect(swatch.grow(1.0), Palette.LEDGER_CREAM, false, 2.0)
 		if state == "worn":
-			draw_rect(swatch.grow(-1.5), Palette.AMBER, false, 3.0)
-			var c := Vector2(s.x - 34.0, 31.0)
+			draw_rect(swatch.grow(1.0), Palette.AMBER, false, 3.0)
+			var c := Vector2(swatch.end.x - 14.0, swatch.position.y + 14.0)
 			draw_circle(c, 9.0, Palette.COPPER)
 			draw_polyline(PackedVector2Array([c + Vector2(-4.0, 0.0), c + Vector2(-1.0, 3.0), c + Vector2(4.0, -3.5)]), Palette.CHARCOAL, 2.4)
 		elif state == "new":
-			draw_circle(Vector2(s.x - 25.0, 23.0), 6.5, Palette.ARC)
-		draw_string(font, Vector2(16.0, s.y - 16.0), caption(), HORIZONTAL_ALIGNMENT_CENTER, s.x - 32.0, UiTokens.CAPTION, Palette.SAND if state != "locked" else UiTokens.quiet())
+			draw_circle(Vector2(swatch.end.x - 12.0, swatch.position.y + 12.0), 6.5, Palette.ARC)
+		draw_string(font, Vector2(0.0, s.y - 6.0), line, HORIZONTAL_ALIGNMENT_CENTER, s.x, UiTokens.CAPTION, Palette.SAND if state != "locked" else UiTokens.quiet())
 
 
 func _init() -> void:
@@ -197,44 +195,22 @@ func _init() -> void:
 	ready.connect(func(): set_process(is_visible_in_tree()))
 	visibility_changed.connect(func(): set_process(is_visible_in_tree() if is_inside_tree() else visible))
 	add_child(_backdrop)
-	_title = _label("CUSTOMIZE", UiTokens.HEADING)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	add_child(_title)
 	back = ChoiceButton.new("back", "key_esc", "Back")
 	back.pressed.connect(_row_clicked.bind("back"))
 	rows["back"] = back
-	add_child(back)
 	_build_preview()
-	_heft_strip = HBoxContainer.new()
-	_heft_strip.add_theme_constant_override("separation", 8)
-	_heft_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var heft_word := _label("HEFT", UiTokens.BODY)
-	_heft_strip.add_child(heft_word)
-	for i in HEFT_WORDS.size():
-		var pip := Button.new()
-		pip.text = HEFT_WORDS[i]
-		pip.focus_mode = Control.FOCUS_NONE
-		pip.toggle_mode = true
-		pip.custom_minimum_size = Vector2(UiTokens.TARGET, UiTokens.TARGET)
-		pip.add_theme_font_override("font", UiFonts.bold())
-		PageShell.dress_hand_button(pip, UiTokens.Hand.KEEPER, 30 + i, Palette.COPPER, UiTokens.GAP_XS)
-		pip.mouse_entered.connect(_hover_heft.bind(i + 1))
-		pip.mouse_exited.connect(_hover_heft.bind(0))
-		pip.pressed.connect(pin_heft.bind(i + 1))
-		_pips.append(pip)
-		_heft_strip.add_child(pip)
-	add_child(_heft_strip)
+	add_child(back)
 	_column = VBoxContainer.new()
-	_column.add_theme_constant_override("separation", 8)
+	_column.add_theme_constant_override("separation", UiTokens.GAP_L)
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_column)
-	_pilot_strip = HBoxContainer.new()
-	_pilot_strip.add_theme_constant_override("separation", 4)
+	# One row: the ring around the portraits is the row's own focus mark.
+	_pilot_strip = Control.new()
+	_pilot_strip.custom_minimum_size = Vector2(0.0, PORTRAIT + 12.0)
 	_pilot_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_column.add_child(_pilot_strip)
-	var pilot_row := ChoiceButton.new("pilot", "key_enter", "")
-	pilot_row.custom_minimum_size = Vector2(168.0, PORTRAIT)
-	pilot_row.add_theme_font_size_override("font_size", UiTokens.BODY)
+	var pilot_row := _slot_row()
+	pilot_row.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	pilot_row.pressed.connect(_row_clicked.bind("pilot"))
 	rows["pilot"] = pilot_row
 	_pilot_strip.add_child(pilot_row)
@@ -251,28 +227,29 @@ func _init() -> void:
 		portrait.pressed.connect(pick_pilot.bind(def.id))
 		_portraits[def.id] = portrait
 		_pilot_strip.add_child(portrait)
+	var shelf := HBoxContainer.new()
+	shelf.add_theme_constant_override("separation", UiTokens.GAP_L)
+	shelf.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_column.add_child(shelf)
 	_slot_list = VBoxContainer.new()
 	_slot_list.add_theme_constant_override("separation", 4)
+	_slot_list.custom_minimum_size.x = RAIL
 	_slot_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_column.add_child(_slot_list)
-	for group in GROUPS:
-		var heading := _label(group[0], UiTokens.CAPTION)
-		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		heading.add_theme_color_override("font_color", Palette.SANDSTONE)
-		_group_labels[group[0]] = heading
-		_slot_list.add_child(heading)
-		for id in group[1]:
-			var row := _slot_row()
-			row.pressed.connect(_row_clicked.bind(id))
-			row.focus_entered.connect(_select_slot.bind(id))
-			row.draw.connect(_draw_row_dot.bind(row, id))
-			rows[id] = row
-			_slot_list.add_child(row)
+	shelf.add_child(_slot_list)
+	for id: String in SLOT_WORDS:
+		var row := _slot_row()
+		row.text = SLOT_WORDS[id]
+		row.pressed.connect(_row_clicked.bind(id))
+		row.focus_entered.connect(_select_slot.bind(id))
+		row.draw.connect(_draw_row_dot.bind(row, id))
+		rows[id] = row
+		_slot_list.add_child(row)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.mouse_exited.connect(_leave_grid)
-	_column.add_child(_scroll)
+	shelf.add_child(_scroll)
 	_grid = GridContainer.new()
 	_grid.columns = 4
 	_grid.add_theme_constant_override("h_separation", int(CARD_GAP))
@@ -283,9 +260,6 @@ func _init() -> void:
 	_hover.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hover.custom_minimum_size = Vector2(0.0, HOVER_H)
 	_column.add_child(_hover)
-	_notice = _label("", UiTokens.CAPTION)
-	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_column.add_child(_notice)
 
 
 func _notification(what: int) -> void:
@@ -364,10 +338,10 @@ func _build_preview() -> void:
 	_container.stretch = true
 	_container.mouse_filter = Control.MOUSE_FILTER_STOP
 	_container.gui_input.connect(_preview_input)
-	PageShell.attach_plate_backing(_container, UiTokens.Hand.KEEPER, 0.0, Vector2(6.0, 6.0))
 	add_child(_container)
 	_viewport = SubViewport.new()
 	_viewport.own_world_3d = true
+	_viewport.transparent_bg = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if is_visible_in_tree() else SubViewport.UPDATE_DISABLED
 	_viewport.msaa_3d = Viewport.MSAA_4X
 	_container.add_child(_viewport)
@@ -397,19 +371,13 @@ func _build_preview() -> void:
 	_place_camera()
 	_painter = HeroAssets.previewing()
 	_decal_view = CosmeticPresentation.new()
-	_stamp = TextureRect.new()
-	_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stamp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_stamp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_stamp.position = Vector2(28, 28)
-	_stamp.size = Vector2(88, 88)
-	_container.add_child(_stamp)
 
 
 func _place_camera() -> void:
 	var pitch := deg_to_rad(CAM_PITCH)
 	_camera.position = Vector3(0.0, sin(pitch) * _distance, cos(pitch) * _distance)
 	_camera.rotation = Vector3(-pitch, 0.0, 0.0)
+	_camera.v_offset = BALL_DROP
 
 
 func _preview_input(event: InputEvent) -> void:
@@ -433,7 +401,7 @@ func look(for_slot: String) -> String:
 
 
 func preview_heft() -> int:
-	return _intro_class if _intro_left >= 0.0 else heft_pinned
+	return _intro_class if _intro_left >= 0.0 else 1
 
 
 func refresh_preview(animate := true) -> void:
@@ -503,8 +471,6 @@ func refresh_preview(animate := true) -> void:
 	var decal_id := look("decal")
 	var decal := resolver.resolve(decal_id, assets) if decal_id != "" and not Cosmetics.is_pending(decal_id) else {}
 	_decal_view._apply_decal(_rec, decal)
-	_stamp.texture = decal.get("resource")
-	_stamp.modulate = decal.get("tint", Color.WHITE)
 
 
 func _preview_trail(id: String) -> void:
@@ -540,28 +506,11 @@ func preview_rec() -> Dictionary:
 	return _rec
 
 
-func _hover_heft(n: int) -> void:
-	if _rec.is_empty():
-		return
-	_painter.set_heft_class(_rec, n if n > 0 else heft_pinned, not reduced_motion)
-
-
-func pin_heft(n: int) -> void:
-	_stop_intro()
-	heft_pinned = clampi(n, 1, 5)
-	for i in _pips.size():
-		var active := i + 1 == heft_pinned
-		_pips[i].button_pressed = active
-		PageShell.dress_hand_button(_pips[i], UiTokens.Hand.KEEPER, 30 + i, Palette.AMBER if active else Palette.COPPER, UiTokens.GAP_XS)
-	if not _rec.is_empty():
-		_painter.set_heft_class(_rec, heft_pinned, not reduced_motion)
-
-
 func _stop_intro() -> void:
 	if _intro_left >= 0.0:
 		_intro_left = -1.0
 		if not _rec.is_empty():
-			_painter.set_heft_class(_rec, heft_pinned, false)
+			_painter.set_heft_class(_rec, 1, false)
 
 
 static func _roster() -> Array:
@@ -705,22 +654,11 @@ func slot_has_new(slot_id: String) -> bool:
 
 
 func refresh() -> void:
-	rows["pilot"].text = ClassDef.by_id(pilot).display_name
-	for group in GROUPS:
-		var any := false
-		for id in group[1]:
-			var shown := slot_shown(id)
-			rows[id].visible = shown
-			any = any or shown
-			if not shown:
-				continue
-			var worn := selected(id)
-			var words := "Default" if id in ["paint", "companion_paint"] else "None"
-			if worn != "":
-				words = Cosmetics.row(worn)["name"]
-			rows[id].text = "%s   %s" % [SLOT_WORDS[id], words]
-			rows[id].queue_redraw()
-		_group_labels[group[0]].visible = any
+	rows["pilot"].accessibility_name = ClassDef.by_id(pilot).display_name
+	for id: String in SLOT_WORDS:
+		rows[id].visible = slot_shown(id)
+		rows[id].accessibility_name = "%s, %s" % [SLOT_WORDS[id], _worn_words(id)]
+		rows[id].queue_redraw()
 	for def in _roster():
 		var portrait: Button = _portraits[def.id]
 		var open_pilot: bool = def.id in _pilots
@@ -745,8 +683,15 @@ func refresh() -> void:
 	if not slot_shown(slot):
 		slot = "paint"
 	_build_cards()
-	_notice.text = ""
+	_hover.text = ""
 	refresh_preview()
+
+
+func _worn_words(id: String) -> String:
+	var worn := selected(id)
+	if worn != "":
+		return Cosmetics.row(worn)["name"]
+	return "Default" if id in COLOR_SLOTS else "None"
 
 
 func _round(fill: Color, ring: bool) -> StyleBoxFlat:
@@ -769,7 +714,7 @@ func _build_cards() -> void:
 		card.queue_free()
 	cards.clear()
 	var worn := selected(slot)
-	var first := Card.new("", "worn" if worn == "" else "owned", Palette.SLATE, "Default" if slot in ["paint", "companion_paint"] else "None")
+	var first := Card.new("", "worn" if worn == "" else "owned", Palette.SLATE, "Default" if slot in COLOR_SLOTS else "None")
 	cards.append(first)
 	for id in shown_ids(slot):
 		var r := Cosmetics.row(id)
@@ -781,8 +726,13 @@ func _build_cards() -> void:
 			state = "worn"
 		elif is_new(id):
 			state = "new"
-		cards.append(Card.new(id, state, r.get("tint", Palette.SAND), String(r.get("name", id))))
+		var card := Card.new(id, state, r.get("tint", Palette.SAND), String(r.get("name", id)))
+		card.named = not slot in COLOR_SLOTS
+		if slot == "decal" and state != "hidden":
+			card.picture = resolver.resolve(id, assets).get("resource") as Texture2D
+		cards.append(card)
 	for card in cards:
+		card.custom_minimum_size = _card_size
 		card.mouse_entered.connect(_hover_card.bind(card))
 		card.focus_entered.connect(_hover_card.bind(card))
 		card.pressed.connect(click_card.bind(card))
@@ -837,7 +787,7 @@ func click_card(card: Card) -> bool:
 			card.shake()
 		return false
 	if not equip(_profile, Cosmetics.owner_for(pilot, slot), slot, card.id):
-		_notice.text = "Choice kept for this session. Save failed."
+		_hover.text = "Choice kept for this session. Save failed."
 		return false
 	trying = {}
 	if card.id != "" and _profile.mark_seen(card.id):
@@ -927,7 +877,7 @@ func _step(id: String, direction: int) -> void:
 		var next: String = options[posmod(options.find(selected(id)) + direction, options.size())]
 		if not equip(_profile, Cosmetics.owner_for(pilot, id), id, next):
 			refresh()
-			_notice.text = "Choice kept for this session. Save failed."
+			_hover.text = "Choice kept for this session. Save failed."
 			return
 		if next != "" and _profile.mark_seen(next):
 			_seen_dirty = true
@@ -1010,27 +960,28 @@ func layout(screen: Vector2) -> void:
 	size = screen
 	_backdrop.position = Vector2.ZERO
 	_backdrop.size = screen
-	_title.position = Vector2(MARGIN, 0.0)
-	_title.size = Vector2(screen.x * 0.5, HEADER_H)
+	# Notices come up in the right corner, so the way out is in the left one.
 	back.custom_minimum_size = Vector2(160.0, UiTokens.TARGET)
 	back.size = Vector2(160.0, UiTokens.TARGET)
-	back.position = Vector2(screen.x - MARGIN - back.size.x, (HEADER_H - back.size.y) * 0.5)
-	var left_w := screen.x * PREVIEW_SHARE - MARGIN * 1.5
-	_container.position = Vector2(MARGIN, HEADER_H)
-	_container.size = Vector2(left_w, screen.y - HEADER_H - HEFT_H - MARGIN)
-	_heft_strip.position = Vector2(MARGIN, screen.y - HEFT_H - MARGIN * 0.5)
-	_heft_strip.size = Vector2(left_w, HEFT_H)
+	back.position = Vector2(MARGIN, (HEADER_H - back.size.y) * 0.5)
+	_container.position = Vector2.ZERO
+	_container.size = Vector2(screen.x * PREVIEW_SHARE, screen.y)
 	var right_x := screen.x * PREVIEW_SHARE + MARGIN * 0.5
 	var right_w := screen.x - right_x - MARGIN
-	var fit := int((right_w + CARD_GAP) / (CARD + CARD_GAP))
-	_grid.columns = clampi(mini(fit, 4 if screen.x >= 1600.0 else 3), 1, 4)
-	var pilot_w: float = rows["pilot"].custom_minimum_size.x
-	var cols := float(maxi(1, _portraits.size()))
-	var portrait_w: float = (right_w - pilot_w - cols * 6.0) / cols
-	for portrait in _portraits.values():
-		portrait.custom_minimum_size = Vector2(minf(PORTRAIT, portrait_w), PORTRAIT)
-	_column.position = Vector2(right_x, HEADER_H)
-	_column.size = Vector2(right_w, screen.y - HEADER_H - MARGIN)
+	_grid.columns = 4 if screen.x >= 1600.0 else 3
+	var card_w := floorf((right_w - RAIL - UiTokens.GAP_L - CARD_GAP * _grid.columns) / _grid.columns)
+	_card_size = Vector2(card_w, roundf(card_w * CARD_SHAPE))
+	for card: Button in cards:
+		card.custom_minimum_size = _card_size
+	var step := minf(PORTRAIT + UiTokens.GAP_S, (right_w - 12.0) / maxf(1.0, _portraits.size()))
+	var x := 6.0
+	for portrait: Button in _portraits.values():
+		portrait.position = Vector2(x, 6.0)
+		portrait.size = Vector2(minf(PORTRAIT, step - 4.0), PORTRAIT)
+		x += step
+	rows["pilot"].size = Vector2(x, PORTRAIT + 12.0)
+	_column.position = Vector2(right_x, HEADER_H + MARGIN)
+	_column.size = Vector2(right_w, screen.y - HEADER_H - MARGIN * 2.0)
 
 
 func _on_resize() -> void:
@@ -1068,7 +1019,7 @@ func _process(delta: float) -> void:
 				if not _rec.is_empty():
 					_painter.set_heft_class(_rec, _intro_class, true)
 			elif not _rec.is_empty():
-				_painter.set_heft_class(_rec, heft_pinned, true)
+				_painter.set_heft_class(_rec, 1, true)
 	_age_new_marks(delta)
 
 

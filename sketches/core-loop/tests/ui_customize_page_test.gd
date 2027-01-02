@@ -207,7 +207,7 @@ func _page_checks(page, profile, screens) -> void:
 	_t.check("the hidden grant's card shows", hidden != null and hidden.id == "paint_any_ink")
 	if hidden != null:
 		_t.eq("a hidden grant shows only its hint", page.hover_text(hidden), "Hidden. Keep playing.")
-	# Pending art is never shown; a slot with nothing that fits is hidden with its group heading.
+	# Pending art is never shown; a slot with nothing that fits is hidden.
 	page._select_slot("paint")
 	for id in Cosmetics.PENDING_ART:
 		_t.check("pending %s has no card" % id, page.card_for(id) == null and not id in page.shown_ids(Cosmetics.row(id)["slot"]))
@@ -226,8 +226,7 @@ func _page_checks(page, profile, screens) -> void:
 	page._select_slot("paint")
 	_t.check("the shell slot shows its built variant", page.rows["shell"].visible and "shell" in page.order())
 	_t.check("empty slot bay_decor is hidden", not page.rows["bay_decor"].visible and not "bay_decor" in page.order())
-	_t.check("an empty owner group is hidden", not page._group_labels["BAY"].visible)
-	# The delivered outfit and companion skin art is no longer pending: both slots and their groups show.
+	# The delivered outfit and companion skin art is no longer pending: both slots show.
 	var delivered := {"outfit": ["outfit_rivet_hood", "outfit_tally_eyeshade", "outfit_tarn_steady_cap"], "companion_skin": ["companion_skin_till_bell"]}
 	for slot in delivered:
 		var shown: Array = page.shown_ids(slot)
@@ -235,7 +234,6 @@ func _page_checks(page, profile, screens) -> void:
 		_t.check("slot %s row is visible and ordered" % slot, page.rows[slot].visible and slot in page.order())
 		page._select_slot(slot)
 		_t.check("slot %s has a card for each shown id" % slot, shown.all(func(id): return page.card_for(id) != null))
-	_t.check("the PILOT and SPIL-9 groups show", page._group_labels["PILOT"].visible and page._group_labels["SPIL-9"].visible)
 	page._select_slot("paint")
 	# New marks clear after 0.6 s on screen and seen saves once, on close.
 	var fresh := "paint_any_night"
@@ -261,21 +259,23 @@ func _page_checks(page, profile, screens) -> void:
 			_fits("%s row %s fits" % [tag, id], page.rows[id], screen)
 		for id in page._portraits:
 			_fits("%s portrait %s fits" % [tag, id], page._portraits[id], screen)
-		for i in page._pips.size():
-			_fits("%s heft pip %d fits" % [tag, i + 1], page._pips[i], screen)
 		_fits("%s preview fits" % tag, page._container, screen)
 		_fits("%s card grid fits" % tag, page._scroll, screen)
 		_fits("%s hover line fits" % tag, page._hover, screen)
-		_t.check("%s preview takes 55%% of the width" % tag, absf(page._container.position.x + page._container.size.x + Customize.MARGIN * 0.5 - screen.x * Customize.PREVIEW_SHARE) < 1.0, str(page._container.size))
+		_t.check("%s preview takes 55%% of the width" % tag, absf(page._container.get_rect().end.x - screen.x * Customize.PREVIEW_SHARE) < 1.0, str(page._container.size))
 	page.layout(screens._screen())
 	await _frames(2)
-	# The heft pips preview a class and pin it.
-	page.pin_heft(4)
+	# A new shell shows every size once, and then rests at the first.
+	page._intro_class = 4
+	page._intro_left = 1.0
+	page._look_key = ""
+	page.refresh_preview()
 	var rec: Dictionary = page.preview_rec()
 	_t.check("the preview is built by fit_shell_into", not rec.is_empty() and rec.has("layers") and rec.layers.size() == 4)
 	if not rec.is_empty():
-		_t.eq("a pinned pip sets the preview's heft class", int(rec.heft), 4)
-	page.pin_heft(1)
+		_t.eq("the preview shows the size it is at", int(rec.heft), 4)
+	page._stop_intro()
+	_t.eq("and rests at the first", int(page.preview_rec().heft), 1)
 	# Reduced motion drops the spin, the shake and the hop.
 	page.reduced_motion = true
 	var turn: float = page._pivot.rotation.y

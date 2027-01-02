@@ -211,7 +211,7 @@ func _run() -> void:
 	_t.eq("Scrapbook counts n / N", book._count.text, "1 / 1")
 	book.free()
 
-	# Customize: no single-row titles, no notice, no tooltip, no word under the drawn "?".
+	# Customize: no titles, no notice, no tooltip, no word under the drawn "?" or under a plain color.
 	var camp_menu = screens.camp_page()
 	var custom = camp_menu.get_node_or_null("CustomizePage")
 	_t.check("the customize page is built on the camp", custom != null)
@@ -219,14 +219,16 @@ func _run() -> void:
 		_back_is_esc("Customize", custom.back)
 		custom.refresh()
 		_clean("Customize", custom)
-		_t.check("all four groups keep their titles", ["BALL", "PILOT", "SPIL-9", "BAY"].all(func(g): return custom._group_labels.has(g)))
-		_t.eq("no notice stands on the page", custom._notice.text, "")
+		_t.check("no two rows of the page read the same", custom.SLOT_WORDS.values().all(func(words): return custom.SLOT_WORDS.values().count(words) == 1))
+		_t.eq("no notice stands on the page", custom._hover.text, "")
 		_t.check("no row carries a how-to tooltip", custom.rows.values().all(func(r): return r.tooltip_text == ""))
 		var hidden := Customize.Card.new("x", "hidden", Color.WHITE, "Secret")
 		_t.eq("a hidden card writes nothing under its ?", hidden.caption(), "")
 		hidden.free()
 		var owned := Customize.Card.new("x", "owned", Color.WHITE, "Dusk")
 		_t.eq("an owned card writes its name", owned.caption(), "Dusk")
+		owned.named = false
+		_t.eq("a card that is its own color writes none", owned.caption(), "")
 		_t.eq("hover shows the name only", custom.hover_text(owned), "Dusk.")
 		owned.free()
 
@@ -246,18 +248,6 @@ func _run() -> void:
 	for event in saved:
 		InputMap.action_add_event(action, event)
 	help.visible = false
-
-	# Customize: every row sits under the title of its own group.
-	if custom != null:
-		var order: Array = []
-		for child in custom._slot_list.get_children():
-			order.append(child)
-		var under := true
-		for group in Customize.GROUPS:
-			var at: int = order.find(custom._group_labels[group[0]])
-			for i in group[1].size():
-				under = under and at >= 0 and order[at + 1 + i] == custom.rows[group[1][i]]
-		_t.check("every customize row sits under its own group's title", under)
 
 	# The comic page: pilot, world and outcome in one plain sentence, even where the loss card is dropped.
 	var lost := {"run_id": "l1", "outcome": "lost", "pilot_name": "Rivet", "world_name": "Spillway"}
