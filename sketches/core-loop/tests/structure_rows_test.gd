@@ -11,20 +11,23 @@ const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const T := preload("res://tests/support/t.gd")
 # The Mind opens only by its own clock, so its fight takes about 55 s of ticks.
 # Ticks a run may stay in one stage or one arena before it counts as stuck.
 const TICK_LIMIT := 9000
+const SCENARIO_ORDER: Array[int] = [2, 0, 1]
 
 class TwoWorldGame extends "res://src/game.gd":
 	func _chosen_table():
 		return TwoWorld
 
+var _t := T.new("structure_rows_test")
 var _game
-var _scenario := 0
+var _scenario_idx := 0
+var _scenario := SCENARIO_ORDER[0]
 var _started := false
 var _done := false
 var _ticks := 0
-var _failures := 0
 var _worlds: Array[int] = []
 var _stages: Array[int] = []
 var _arenas: Array[int] = []
@@ -50,9 +53,7 @@ func _initialize() -> void:
 
 
 func _report(label: String, ok: bool, detail: String) -> void:
-	if not ok:
-		_failures += 1
-	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
+	var _ok: bool = _t.check(label, ok, detail)
 
 
 func _label() -> String:
@@ -201,9 +202,10 @@ func _conclude_run() -> bool:
 	_report(_label() + " run won", _ended and _won and _game.flow.state_name() == "summary", _game.flow.state_name())
 	_game.free()
 	_game = null
-	_scenario += 1
-	if _scenario == 3:
+	_scenario_idx += 1
+	if _scenario_idx >= SCENARIO_ORDER.size():
 		return _finish()
+	_scenario = SCENARIO_ORDER[_scenario_idx]
 	_boot()
 	return false
 
@@ -215,6 +217,5 @@ func _finish() -> bool:
 	if is_instance_valid(_game):
 		_game.free()
 	_done = true
-	print("structure_rows_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	quit(0 if _failures == 0 else 1)
+	quit(_t.verdict())
 	return true

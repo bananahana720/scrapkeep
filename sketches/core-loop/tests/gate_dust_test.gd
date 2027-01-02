@@ -75,10 +75,45 @@ func _run() -> void:
 	t.check("the broken stone is the stone of the foot", foot is ShaderMaterial and "high_rock(" in foot.shader.code and chunk.material_override == foot and _paint(post, "Rubble") == foot)
 	if not AppShell.headless():
 		await _look(host, pieces, post, lens, ball, at, way)
+	else:
+		_check_dust_headless(pieces)
 	host.free()
 	pieces.teardown()
 	pieces.free()
 	quit(t.verdict())
+
+
+func _check_dust_headless(pieces: Node) -> void:
+	var dust := pieces.find_child("CampDustPool", true, false) as Node3D
+	var active: Array[MeshInstance3D] = []
+	if dust != null:
+		for child: Node in dust.get_children():
+			var cloud := child as MeshInstance3D
+			if cloud != null and cloud.visible:
+				active.append(cloud)
+	if not t.check("the post raises dust", not active.is_empty()):
+		return
+	if T.plant_active("--plant-hard-edge"):
+		for cloud: MeshInstance3D in active:
+			var mat := cloud.material_override as ShaderMaterial
+			var hard := mat.duplicate() as ShaderMaterial
+			hard.shader = Shader.new()
+			hard.shader.code = mat.shader.code.replace(" * soft", "")
+			cloud.material_override = hard
+	if T.plant_active("--plant-in-the-way"):
+		for cloud: MeshInstance3D in active:
+			var mat := cloud.material_override as ShaderMaterial
+			var unlit := mat.duplicate() as ShaderMaterial
+			unlit.set_shader_parameter("clear_ball", false)
+			cloud.material_override = unlit
+	var clears := active.all(func(cloud: MeshInstance3D) -> bool:
+		var mat := cloud.material_override as ShaderMaterial
+		return mat != null and bool(mat.get_shader_parameter("clear_ball")) and "horde_coverage(" in mat.shader.code)
+	var soft := active.all(func(cloud: MeshInstance3D) -> bool:
+		var mat := cloud.material_override as ShaderMaterial
+		return mat != null and " * soft" in mat.shader.code)
+	var _veils_ok: bool = t.check("the dust never veils the ball", clears, "%d visible clouds" % active.size())
+	var _edge_ok: bool = t.check("the dust ends nowhere in a straight line", soft, "%d visible clouds" % active.size())
 
 
 static func _paint(post: Node3D, part: String) -> Material:

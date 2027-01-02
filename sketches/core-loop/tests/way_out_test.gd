@@ -40,6 +40,12 @@ const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const BossHarness := preload("res://tests/doubles/boss_harness.gd")
 const Boss := preload("res://src/boss/boss.gd")
 const T := preload("res://tests/support/t.gd")
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
+
+const SELF_PATH := "res://tests/way_out_test.gd"
+const PLACE_PARALLEL := 4
+const PLACE_TIMEOUT_S := 600.0
+const PLACE_ORDER: Array[String] = ["sinkhole", "pit", "dam", "flume", "brindle", "mind", "waking", "islands", "crown"]
 
 # won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall. "bolt"
 # drives home the last bolt of a hall that ends with one; it skips the fight, so it is no proof that the fight can be won.
@@ -127,6 +133,10 @@ func _run() -> void:
 			dice = int(arg.trim_prefix("--seed="))
 		elif arg.begins_with("--plant-"):
 			planted = true
+	if places.size() > 1:
+		_run_parallel(places, rates)
+		quit(t.verdict())
+		return
 	for place: String in places:
 		if not t.check(place + " has a row", PLACES.has(place)):
 			continue
@@ -148,6 +158,58 @@ func _run() -> void:
 	print("way_out_test: %d of %d rides with forward held went past the arches without a card" % [missed, rides])
 	print("way_out_test: %d of %d rides only the second player got out" % [only_second, rides])
 	quit(t.verdict())
+
+
+func _run_parallel(places: Array, rates: Array[int]) -> void:
+	var ordered: Array[String] = []
+	for place: String in PLACE_ORDER:
+		if place in places:
+			ordered.append(place)
+	for place_val: Variant in places:
+		var place := String(place_val)
+		if not (place in ordered):
+			ordered.append(place)
+	var base_args: Array[String] = []
+	for arg: String in OS.get_cmdline_user_args():
+		if not arg.begins_with("--place=") and not arg.begins_with("--rate="):
+			base_args.append(arg)
+	var jobs: Array[Dictionary] = []
+	var labels: Array[String] = []
+	for place: String in ordered:
+		var row: Dictionary = PLACES.get(place, {})
+		if not bool(row.get("twice", false)) and rates.size() > 1:
+			for hz: int in rates:
+				var args: Array[String] = ["--place=%s" % place, "--rate=%d" % hz]
+				args.append_array(base_args)
+				jobs.append({"script": SELF_PATH, "fps": 90, "args": args})
+				labels.append("%s %d Hz" % [place, hz])
+		else:
+			var args: Array[String] = ["--place=%s" % place]
+			if rates.size() == 1:
+				args.append("--rate=%d" % rates[0])
+			args.append_array(base_args)
+			jobs.append({"script": SELF_PATH, "fps": 90, "args": args})
+			labels.append(place)
+	var results: Array = ChildRuns.run(jobs, PLACE_TIMEOUT_S, PLACE_PARALLEL)
+	for i: int in results.size():
+		var result: Dictionary = results[i]
+		var label: String = labels[i]
+		var summary: Dictionary = ChildRuns.summary(result)
+		var errors: Array = summary["errors"]
+		var checks: Array = summary["checks"]
+		var verdict: String = String(summary["verdict"])
+		var fail_lines: Array = checks.filter(func(line: Variant) -> bool: return "-> FAIL" in String(line))
+		var clean: bool = int(result["code"]) == 0 and not bool(result["timed_out"]) and errors.is_empty() and verdict.ends_with(": PASS")
+		print("way_out %s: exit=%d timeout=%s %.1fs errors=%d checks=%d fails=%d" % [
+			label, int(result["code"]), bool(result["timed_out"]), float(result["seconds"]),
+			errors.size(), checks.size(), fail_lines.size()])
+		if not clean:
+			for err: Variant in errors:
+				print("  %s error: %s" % [label, String(err)])
+			for fl: Variant in fail_lines:
+				print("  %s %s" % [label, String(fl)])
+		var _ok: bool = t.check("%s ran clean" % label, clean, "exit=%d timeout=%s verdict=%s errors=%d" % [
+			int(result["code"]), bool(result["timed_out"]), verdict, errors.size()])
 
 
 func _begin(with: int) -> void:

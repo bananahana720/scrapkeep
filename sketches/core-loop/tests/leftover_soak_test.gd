@@ -61,7 +61,8 @@ func _run() -> void:
 		await _step(90)
 		await _scenery_stands()
 		if T.plant_active("--plant-leftover"):
-			game.add_child(Node.new())
+			for _n: int in 16:
+				game.add_child(Node.new())
 		if T.plant_active("--plant-loose"):
 			_planted.append(Node.new())
 		_census.append(_count())

@@ -14,6 +14,7 @@ const Rogue := preload("res://src/combat/rogue.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const T := preload("res://tests/support/t.gd")
 
 # Bosses lead a ball that holds a line; a turn escapes (PackPressure.lead_aim, card MG-11). Andrew after
 # his world 1 sitting: "bosses (mini or main lineup) are a pushover". Every boss attack aimed at where the
@@ -54,8 +55,8 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 # time under a hit stop.
 # PLANT --plant-far-lead -> [a ball faster than a charge is not led by it]
 # PLANT --plant-no-fast-lead -> [the miniboss's charge still leads and meets a ball at top speed]
-# PLANT --plant-aim-at-ball -> [a ball riding the bank at top speed is met by Brindle's charge]
-# PLANT --plant-long-lane -> [a lane at a ball at top speed ends inside the bowl]
+# PLANT --only=brindle --plant-aim-at-ball -> [a ball riding the bank at top speed is met by Brindle's charge]
+# PLANT --only=brindle --plant-long-lane -> [a lane at a ball at top speed ends inside the bowl]
 #
 # Evidence limit: geometry only. It cannot show whether a hit feels fair, how a player or the bots fare,
 # or what the camera shows. The band read on the pushed head does that (MG-11 in BACKLOG.md).
@@ -109,10 +110,10 @@ class FlatTerrain extends RefCounted:
 		return STAGE_Y
 
 
+var _t := T.new("boss_lead_line_test")
 var _steer := 1.0
 var _charge_hits := 0
 var _game
-var _failures := 0
 var _rng := RandomNumberGenerator.new()
 var _hits := 0
 var _hits_outside := 0
@@ -131,9 +132,7 @@ func _initialize() -> void:
 
 
 func _report(label: String, ok: bool, detail: String) -> void:
-	if not ok:
-		_failures += 1
-	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
+	var _ok: bool = _t.check(label, ok, detail)
 
 
 func _run() -> void:
@@ -144,19 +143,18 @@ func _run() -> void:
 		await _stage_cases()
 	await _brindle()
 	PackPressure.lead_plant = ""
-	print("boss_lead_line_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	quit(0 if _failures == 0 else 1)
+	quit(_t.verdict())
 
 
 func _stage_cases() -> void:
 	var stage := _box(Vector3(0.0, STAGE_Y - 1.0, 0.0), Vector3(STAGE_HALF * 2.0, 2.0, STAGE_HALF * 2.0))
 	await physics_frame
 	await physics_frame
+	_fast_enemy_check()
 	for variant in _enemy_variants():
 		_variant(variant)
 	await _slam_reach_checks()
 	_enemy_scenarios()
-	_fast_enemy_check()
 	stage.queue_free()
 
 
@@ -697,6 +695,9 @@ func _brindle() -> void:
 		if not boss._in_transition() and boss._charge.get("state", "") == boss.CHARGE_REST:
 			break
 	var nose: float = Requisition.HULL.z * 0.5 + boss.CHARGE_REACH
+	PackPressure.lead_plant = "none" if OS.get_cmdline_user_args().has("--plant-aim-at-ball") else ""
+	_bank_check(boss, centre, _top_speed())
+	PackPressure.lead_plant = ""
 	for v in [
 		{"name": "Brindle's charge", "lane": true, "hold": boss.CHARGE_REST, "led": true, "swerves": BOSS_SWERVES,
 			"tell": ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN) - Rules.aim_of(Rules.CHARGE_WARN)},
@@ -708,9 +709,6 @@ func _brindle() -> void:
 				_park_ship(boss, centre)
 				return _bowl_line(boss, centre, tell, nose))
 	_bank_check(boss, centre)
-	PackPressure.lead_plant = "none" if OS.get_cmdline_user_args().has("--plant-aim-at-ball") else ""
-	_bank_check(boss, centre, _top_speed())
-	PackPressure.lead_plant = ""
 	_brindle_scenarios(boss, centre, nose)
 	_bank_stun_check(boss, centre)
 	_rest_at_bank_check(boss, centre)
