@@ -189,6 +189,7 @@ func _read_guard(phase: int) -> void:
 		_call = 0
 		_wait = maxf(GAP[phase], LEAD + 1.0)
 		_earned = false
+		_alone = false
 	_was_open = open
 
 

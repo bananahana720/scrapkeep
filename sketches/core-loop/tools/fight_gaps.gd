@@ -164,20 +164,38 @@ func _near(group: StringName, at: Vector3, reach: float) -> bool:
 	return false
 
 
-func _foe() -> Node3D:
+func _boss() -> Object:
 	var game: Game = _game
 	var context: Context = game.ctx
-	return context.boss as Node3D if _flow().state_name() == "boss" else _flow().warden
+	return context.boss if _flow().state_name() == "boss" and is_instance_valid(context.boss) else null
+
+
+# Where a blow counts now: the open Warden, or what lies open on a park's end boss.
+func _openings() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var boss := _boss()
+	var who := _flow().warden
+	if boss != null and boss.has_method("weak_open"):
+		var ids: Array = boss.call("weak_open")
+		for id: String in ids:
+			var part: Node3D = boss.call("weak_part", id)
+			if part != null:
+				out.append(part.global_position)
+		who = boss.get("warden")
+		if boss.has_method("shows_open") and is_instance_valid(who) and boss.call("shows_open"):
+			out.append(who.global_position)
+	elif boss != null:
+		if boss.call("staggered"):
+			var marks: Array = boss.call("plate_targets")
+			for mark: Dictionary in marks:
+				out.append(mark["at"])
+	elif is_instance_valid(who) and who.has_method("shows_open") and who.call("shows_open"):
+		out.append(who.global_position)
+	return out
 
 
 func _open_near(at: Vector3) -> bool:
-	var who := _foe()
-	if not is_instance_valid(who) or _flat(who.global_position - at) > OPEN_M:
-		return false
-	if who.has_method("shows_open"):
-		return who.call("shows_open")
-	var weak: Object = who.get("weak")
-	return weak != null and weak.call("active")
+	return _openings().any(func(open: Vector3) -> bool: return _flat(open - at) < OPEN_M)
 
 
 static func _flat(v: Vector3) -> float:
@@ -186,10 +204,12 @@ static func _flat(v: Vector3) -> float:
 
 func _scene() -> Dictionary:
 	var at := Vector3i(_ball().ball_position().round())
-	var who := _foe()
+	var boss := _boss()
 	var part: Variant = null
-	if is_instance_valid(who):
-		part = who.get("phase") if _flow().state_name() == "boss" else who.call("chunks_left")
+	if boss != null:
+		part = boss.get("phase")
+	elif is_instance_valid(_flow().warden):
+		part = _flow().warden.call("chunks_left")
 	return {"part": part, "goal": _bot().goal_now(), "at": [at.x, at.y, at.z], "speed": snappedf(_ball().planar_velocity().length(), 0.1)}
 
 
