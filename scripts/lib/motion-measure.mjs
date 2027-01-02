@@ -48,7 +48,6 @@ export function tableFor(rig, table, model) {
   };
 }
 
-/** A hinge turns about one axis and no other. Its name may end in * and then stands for all that begin so. */
 export function hingesOf(hinges = {}, names) {
   const joints = {};
   for (const [pattern, { speed, ...turns }] of Object.entries(hinges)) {
