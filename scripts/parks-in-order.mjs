@@ -38,7 +38,7 @@ async function main() {
       log
         .split("\n")
         .filter((line) =>
-          /^PARKS|FIRST_CONTROL|COVER_LEFT|first_start=|SCRIPT ERROR|Parse Error/.test(line),
+          /^PARKS|^CROSSING_(?:BUTTON|FAIL)|FIRST_CONTROL|COVER_LEFT|first_start=|SCRIPT ERROR|Parse Error/.test(line),
         )
         .join("\n"),
     );

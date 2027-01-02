@@ -16,6 +16,7 @@ const KINDS := [
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
 ]
 const WARM_LIMIT_S := 300.0
+const PLAY_LIMIT_S := 300.0
 const ROCKET_FRAMES := 8
 const PARK_FRAMES := 60
 
@@ -73,19 +74,11 @@ func _press(key: Key) -> void:
 func _route() -> void:
 	while game.has_meta(&"intro_hold"):
 		await get_tree().process_frame
-	await _press(KEY_SPACE)
-	while game.flow.state_name() != "class_select":
-		await get_tree().process_frame
 	while game.run == null:
 		await get_tree().process_frame
 	game.run.run_seed_override = 1
-	while not game.screens.roster_visible():
-		await RenderingServer.frame_post_draw
-	while game.screens.prologue_showing():
-		await get_tree().create_timer(0.5).timeout
-		await _press(KEY_E)
-	await get_tree().create_timer(1.0).timeout
-	await _press(KEY_1)
+	print("CROSSING_BUTTON %.1f s after the start" % (Time.get_ticks_msec() / 1000.0))
+	await _press(KEY_SPACE)
 	await _play(1)
 	var cold := "--plant-cold" in OS.get_cmdline_user_args()
 	if not cold:
@@ -142,12 +135,32 @@ func _ride_out() -> void:
 	game.events.reward_chosen.emit("")
 
 
+func _missing(stage: int) -> String:
+	if not game.flow.in_stage():
+		return "a run in play"
+	if game.run.stage != stage:
+		return "the run in park %d" % stage
+	if game.launch_take.busy():
+		return "the end of the launch cover"
+	if not game.ctx.terrain.is_ready(stage):
+		return "the ground"
+	if game.player.frozen():
+		return "a free ball"
+	return "the end of a pause" if get_tree().paused else ""
+
+
 func _play(stage: int) -> void:
-	while not game.flow.in_stage() or game.run.stage != stage or game.launch_take.busy() \
-			or not game.ctx.terrain.is_ready(stage) or game.player.frozen() or get_tree().paused:
+	var began := Time.get_ticks_msec()
+	var waits := _missing(stage)
+	while waits != "":
+		if Time.get_ticks_msec() - began > PLAY_LIMIT_S * 1000.0:
+			print("CROSSING_FAIL no control in park %d after %d s, missing: %s" % [stage, PLAY_LIMIT_S, waits])
+			get_tree().quit(1)
+			await tree_exited
 		if get_tree().paused:
 			await _press(KEY_1)
 		await get_tree().process_frame
+		waits = _missing(stage)
 	await RenderingServer.frame_post_draw
 	print("CROSSING_PLAY stage=%d n=%d" % [stage, _frames])
 
