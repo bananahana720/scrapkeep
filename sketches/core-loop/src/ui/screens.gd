@@ -1925,7 +1925,7 @@ func _loss_words() -> String:
 
 func _ride_line() -> String:
 	var ridden := int(game.run.run_time)
-	return "Stage %d of %d   •   %d:%02d" % [game.run.stage, game.flow.run_stage_count(), ridden / 60, ridden % 60]
+	return "Stage %d of %d   •   %d:%02d" % [game.run.stage, game.flow.run_stage_count(), floori(ridden / 60.0), ridden % 60]
 
 
 # The Foreman only speaks where the crew has an answer to follow.

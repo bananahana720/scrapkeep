@@ -89,6 +89,7 @@ func _run() -> void:
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 	_t.check("P3-3 Escape closes it", not screens.achievements_open() and _game.flow.state_name() == "title", "open %s" % screens.achievements_open())
+	@warning_ignore("unsafe_method_access")
 	_game.screen_key(KEY_A)
 	await _frames(2)
 	_t.check("P3-3 it opens again", screens.achievements_open(), "open %s" % screens.achievements_open())

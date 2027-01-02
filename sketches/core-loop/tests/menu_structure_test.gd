@@ -162,6 +162,7 @@ func _run() -> void:
 	screens._walking = false
 	_game.flow.open_class_select()
 	await _frames(3)
+	@warning_ignore("unsafe_method_access")
 	_t.check("pilot select holds no heading and no line over the cards",
 		not _holds(screens, "Choose your pilot") and screens.said_body() == "", str(_texts(screens)))
 	_t.eq("its footer is the Enter cap and start", screens._footer.text(), "Enter start")

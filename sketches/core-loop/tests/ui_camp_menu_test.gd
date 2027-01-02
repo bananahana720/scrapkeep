@@ -138,6 +138,7 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	await _frames(1)
 	_t.check("K again closes the camp", not screens.camp_open() and screens._actions.visible, "")
+	@warning_ignore("unsafe_method_access")
 	_t.eq("the title says nothing under its buttons", screens.said_body(), "")
 	_t.check("nothing keeps focus after closing", root.gui_get_focus_owner() == null, str(root.gui_get_focus_owner()))
 

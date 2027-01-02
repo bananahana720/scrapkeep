@@ -24,6 +24,7 @@ const CAPS := {
 }
 const SETTLE_FRAMES := 30
 
+@warning_ignore_start("unsafe_method_access", "return_value_discarded")
 var _t := T.new("screen_clutter_test")
 var _game: Game
 

@@ -167,7 +167,9 @@ func _tag_on_summary() -> void:
 	_t.check("the Foreman's loss memo comes last, before the choices", body[3] == memo
 			and DeathCause.LOSS_MEMOS.any(func(m): return memo.ends_with(m)) and body.find("") == 4, " | ".join(body))
 	await _frames(3)
+	@warning_ignore("unsafe_method_access")
 	var others: Array = screens._comic_row.get_children().filter(func(child: Control) -> bool: return child.visible and child != screens.comic_page() and child != screens._results_pilot)
+	@warning_ignore("unsafe_method_access")
 	_t.check("no box of numbers stands beside the run's pictures", others.is_empty() and screens.find_children("*", "ScrollContainer", true, false).filter(func(node: Control) -> bool: return node.is_visible_in_tree()).is_empty(), str(others))
 	var comic: Control = screens.comic_page()
 	var floor_y: float = screens._screen().y - 8.0
@@ -240,6 +242,7 @@ func _tag_on_summary() -> void:
 	await _die_to_the_boss()
 	_game.flow.new_run()
 	await _frames(3)
+	@warning_ignore("unsafe_method_access")
 	_t.check("a new run clears the tip and the tag", _game.flow.death_tip == "" and screens.memo_text() == "",
 		"tip '%s', memo '%s'" % [_game.flow.death_tip, screens.memo_text()])
 	_game.combat.heft_override = -1.0
@@ -300,6 +303,7 @@ func _still_first() -> void:
 		"down at once %s, down three frames on %s" % [held, not screens.visible])
 	_game.run_moments._grabs_pending = 0
 	await _frames(2)
+	@warning_ignore("unsafe_method_access")
 	_t.check("and comes up once the still is read back", screens.visible and screens._body.text.contains(_game.flow.death_tip) and screens._actions.get_child_count() > 0,
 		"up %s, body '%s', actions %d" % [screens.visible, screens._body.text, screens._actions.get_child_count()])
 	_game.flow.new_run()

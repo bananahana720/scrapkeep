@@ -303,6 +303,7 @@ func _memo() -> void:
 	var said: PackedStringArray = screens.said_body().split("\n")
 	_t.check("the death screen reads cause, answer, how far, then the memo", said.size() == 4 and said[0] == flow.death_cause
 		and said[1] == flow.death_tip and said[3] == memo, " | ".join(said))
+	@warning_ignore("unsafe_method_access")
 	var words: Label = screens.find_child("ForemanMemo", true, false)
 	var ink: Color = UiTokens.HANDS[WORKS].ink
 	_t.check("the memo is set in the works' face and ink", words.get_theme_font("font") == UiFonts.face(WORKS) and words.get_theme_color("font_color") == ink)

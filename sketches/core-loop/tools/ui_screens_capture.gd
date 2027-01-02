@@ -237,14 +237,17 @@ func _reach_title() -> void:
 
 
 func _ready_title() -> bool:
+	@warning_ignore("unsafe_method_access")
 	return _game.flow.state_name() == "title" and _game.screens.button_for("quit") != null
 
 
 func _reach_pilots() -> void:
+	@warning_ignore("unsafe_method_access")
 	_game.flow.press_start()
 
 
 func _ready_pilots() -> bool:
+	@warning_ignore("unsafe_method_access")
 	return _game.flow.state_name() == "class_select" and _game.screens.roster_visible()
 
 

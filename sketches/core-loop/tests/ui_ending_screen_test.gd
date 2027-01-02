@@ -63,6 +63,7 @@ func _end_at(stage: int, won: bool) -> void:
 
 
 func _check_page(state: String) -> void:
+	@warning_ignore("unsafe_method_access")
 	var said: String = _game.screens.body_text()
 	_t.check(state + " says what broke the ball and how far the run got", said.contains("Slag press") and said.contains("Stage "), said)
 
