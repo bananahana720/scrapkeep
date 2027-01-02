@@ -80,6 +80,16 @@ func _run() -> void:
 	# checks below wait until it has settled by game time, not by frame count: a loaded machine runs fewer, longer frames, and the view then sat a pixel or two elsewhere each run.
 	await _settle(4.0)
 	var wcam: Camera3D = fx.camera.cam
+	# The box clip that the warnings' rectangles use: a box beside the camera that crosses the near plane, with nothing
+	# of it on screen, covers no part of the view, and one partly on screen covers some of it.
+	var origin := wcam.global_position
+	var view_all := Rect2(Vector2.ZERO, wcam.get_viewport().get_visible_rect().size)
+	for row: Array in [[AABB(Vector3(-40, -1, -5), Vector3(10, 2, 10)), false], [AABB(Vector3(-1, -1, -5), Vector3(40, 2, 10)), true]]:
+		var points: PackedVector2Array = PlayerFx._box_points(Transform3D(wcam.global_basis, origin), row[0], wcam)
+		var span := Rect2(points[0], Vector2.ZERO)
+		for pt in points:
+			span = span.expand(pt)
+		t.eq("a box across the near plane, on screen %s, covers the view so" % row[1], span.intersects(view_all), row[1])
 	# A rising damage number answers with its whole path.
 	var spot_px := wcam.unproject_position(ball + Vector3(3, 2, 0))
 	var layer = _game.hud.damage_numbers

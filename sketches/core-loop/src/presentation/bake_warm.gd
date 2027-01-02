@@ -1117,6 +1117,11 @@ func _step_combat_group(group_id: String) -> Node3D:
 			# Each further ring round the ball is a little wider, so each has a mesh of its own to make.
 			for i in Vfx.MAX_RINGS:
 				holder.add_child(Vfx.ring_view(i, Color.WHITE))
+			# A sign that turns to the camera is drawn first here, so the first one of a park does not stutter.
+			var sign_view := Label3D.new()
+			sign_view.text = "A"
+			sign_view.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			holder.add_child(sign_view)
 		"misc_reactor_sheet":
 			var sheet_mi := MeshInstance3D.new()
 			var sheet_quad := QuadMesh.new()
