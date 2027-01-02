@@ -1,6 +1,6 @@
 # smoke: fixed-fps=60 timeout=60s
 extends SceneTree
-# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _keep_promise _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props _find_room _room_for _stuck _over_elite _oval _posts_by _walks _edge_round
+# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _keep_promise _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props _find_room looks_for_room _wants_room _search_on _weigh _stuck _over_elite _oval _posts_by _walks _edge_round _along _moved
 # guards: src/combat/elite_affixes.gd hide_mark
 # guards: src/presentation/audio.gd _set_world_fact
 
@@ -23,7 +23,7 @@ extends SceneTree
 #       the bell, over an elite and over the pot. A change just before the payment is shown before it is paid. A third
 #       prize that comes or goes so moves the first aside or back and the row with it, its edge as wide on any mesh;
 #   (o) no hoop and nothing in it hangs in a slope, in a rock or in another elite: the row moves, and comes back once there
-#       is room again. At the edge of a rock, or with no room anywhere, it hangs still. A wide hoop is no deeper than a round one;
+#       is room again. At the edge of a rock, or with no room anywhere, it hangs still, and it searches a hoop a tick, once for each move of the player. A wide hoop is no deeper than a round one;
 #   (p) nor in a mast that is drawn without a body, and the row moves aside where such a post would hide more than one of its prizes.
 #       It comes back without them, and neither a machine that walks by nor the player's cable is a post;
 #   (m) each prize, whatever its shape, points its thinnest way at the player, and seen from where the player can be, no
@@ -910,14 +910,55 @@ func _by_two_posts(eye: Camera3D) -> void:
 					if (post.global_transform * post.mesh.get_aabb()).intersects_segment(eye.position, thing.get_center()) != null:
 						hidden.append(hoop.name)
 		_t.check("(p) a tower and a pier hide no prize, seen from side %d" % turn, hidden.is_empty(), str(hidden))
-		var apart := _seen()
-		for i in apart.size() - 1:
-			var one := apart[i]
-			var next := apart[i + 1]
-			var gap := (next.global_position - one.global_position).length() - (one.mesh.get_aabb().end.x + next.mesh.get_aabb().end.x) * one.global_basis.x.length()
-			_t.check("(p) and no hoop comes into its neighbour, seen from side %d" % turn, gap > 0.0, "%.2f m" % gap)
+		_t.check("(p) and no hoop comes into its neighbour, seen from side %d" % turn, _least_gap() > 0.0, "%.2f m" % _least_gap())
+	# A ring takes one hoop away. The others stay clear while they find their new places.
+	var astray := 0.0
+	for turn in 8:
+		_offer()
+		eye.position = place + Vector3(sin(TAU * turn / 8.0), 0.0, cos(TAU * turn / 8.0)) * 18.0 + Vector3.UP * 3.5
+		await _ticks(2 * SETTLES)
+		var still := _seen().slice(0, -1)
+		_ring_to(Vector3(0.0, 0.0, 200.0))
+		var start := PackedVector3Array(still.map(func(hoop: MeshInstance3D) -> Vector3: return hoop.global_position))
+		var before := start.duplicate()
+		var far: Array[float] = [0.0, 0.0]
+		for tick in SETTLES:
+			await _ticks(1)
+			for i in still.size():
+				var now: Vector3 = still[i].global_position
+				far[i] += now.distance_to(before[i])
+				before[i] = now
+		for i in still.size():
+			astray = maxf(astray, far[i] - before[i].distance_to(start[i]))
+		# The elite leaves, and its hoop comes back to a row that hangs aside.
+		_ctx.spawner.elites[0].free()
+		_ctx.spawner.elites.clear()
+		await _ticks(2 * SETTLES)
+		_t.check("(p) a hoop that comes back stays clear of its neighbour, seen from side %d" % turn, _seen().size() == 3 and _least_gap() > 0.0, "%d hoops, %.2f m" % [_seen().size(), _least_gap()])
+	# The row closing up may cost a little way, a swing back to the usual places and out again costs 8 m.
+	_t.check("(p) after a ring the hoops that stay do not swing back first", astray < 4.0, "%.2f m astray" % astray)
 	tower.free()
 	pier.free()
+
+
+# Between two hoops of the one row in sight.
+func _least_gap() -> float:
+	var apart := _seen()
+	var least := INF
+	for i in apart.size() - 1:
+		var one := apart[i]
+		var next := apart[i + 1]
+		least = minf(least, (next.global_position - one.global_position).length() - (one.mesh.get_aabb().end.x + next.mesh.get_aabb().end.x) * one.global_basis.x.length())
+	return least
+
+
+# For how many of so many ticks it looks for room.
+func _searches(ticks: int) -> int:
+	var busy := 0
+	for tick in ticks:
+		await _ticks(1)
+		busy += int(_bell.looks_for_room())
+	return busy
 
 
 func _still() -> void:
@@ -953,6 +994,11 @@ func _still() -> void:
 	rock.position = place
 	var lost: float = await _travel()
 	_t.check("(o) and so does one without room anywhere", lost < 0.1, "%.2f m" % lost)
+	_t.check("(o) and does not search again and again", await _searches(120) == 0)
+	eye.position += Vector3.RIGHT * 2.0
+	# Six heights, a hoop a tick.
+	var ticks: int = await _searches(60)
+	_t.check("(o) but once when the player has moved, a hoop a tick", ticks >= 6 * _seen().size() - 1 and ticks <= 6 * _seen().size(), "%d ticks for %d hoops" % [ticks, _seen().size()])
 	rock.free()
 	eye.free()
 	_ctx.build = usual

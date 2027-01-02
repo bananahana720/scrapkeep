@@ -106,6 +106,8 @@ const ROOM_ASIDES: Array[float] = [-10.0, -8.0, -6.0, -4.0, -2.0, 0.0, 2.0, 4.0,
 const REACH_MOST_M := 1000.0
 # A new place has this much to spare, so that a row at the edge of one does not go to and fro.
 const ROOM_SPARE_M := 0.5
+# The player and the row have not moved as long as they are so near to where they were.
+const SAME_PLACE_M := 0.5
 const SOLID_MASK := 1
 # What counts as a post: so tall, no wider, and so far before a row it can hide it.
 const POST_TALL_M := 4.0
@@ -134,12 +136,44 @@ const ACTIVE_STATES := ["offered"]
 const ACTIVE_SLUICE_STATES := ["warning", "flooding"]
 
 
+# Hoops that look for room together: the row of the bell, that of the pot, or the one over an elite.
+class Room:
+	var hoops: Array[MeshInstance3D] = []
+	var size := 1.0
+	var over_elite := false
+	# How far each hangs from its usual place: along the row and up.
+	var shift: Array[Vector2] = []
+	var looked := -INF
+	# What the last search began with. As long as it is the same, the answer is.
+	var eye := Vector3.INF
+	var middle := Vector3.INF
+	var saw: Array[float] = []
+	# The search: one hoop at one height each tick.
+	var nth := 0
+	var level := 0
+	var highest := 0.0
+	var near: Array[AABB] = []
+	var before: Array[AABB] = []
+	var costs: Array[PackedFloat64Array] = []
+	var froms: Array[PackedInt32Array] = []
+	var best: Array[Vector2] = []
+	var worst := 0
+	var reach := 0.0
+
+	static func of(these: Array[MeshInstance3D], scale: float, elite := false) -> Room:
+		var room := Room.new()
+		room.hoops = these
+		room.size = scale
+		room.over_elite = elite
+		return room
+
+
 class Elite:
 	var ref: WeakRef
 	var hoop: MeshInstance3D
 	# From its middle up to its hoop.
 	var up := 0.0
-	var shift: Array[Vector2] = []
+	var room: Room
 
 	func body() -> Node3D:
 		var held: Variant = ref.get_ref()
@@ -192,9 +226,9 @@ var _prize_of: Dictionary[MeshInstance3D, int] = {}
 var _wide_of: Dictionary[MeshInstance3D, float] = {}
 var _high_of: Dictionary[MeshInstance3D, float] = {}
 # How far up and along each row hangs from its usual place.
-var _bell_shift: Array[Vector2] = []
-var _pot_shift: Array[Vector2] = []
-var _room_looked := -INF
+var _bell_room: Room
+var _pot_room: Room
+var _searching: Room
 var _cords: Array[MeshInstance3D] = []
 var _bell_hoops: Array[MeshInstance3D] = []
 var _pot_hoops: Array[MeshInstance3D] = []
@@ -289,9 +323,9 @@ func clear() -> void:
 	_prize_of.clear()
 	_wide_of.clear()
 	_high_of.clear()
-	_bell_shift.clear()
-	_pot_shift.clear()
-	_room_looked = -INF
+	_bell_room = Room.of(_bell_hoops, HOOP_ON_BELL)
+	_pot_room = Room.of(_pot_hoops, HOOP_ON_POT)
+	_searching = null
 	_pot_hoops.clear()
 	_spilled.clear()
 	_lid = null
@@ -336,6 +370,7 @@ func _send_elite(body: EnemyBase) -> void:
 	var elite := Elite.new()
 	elite.ref = weakref(body)
 	elite.hoop = _bell_hoops.pop_back()
+	elite.room = Room.of([elite.hoop], HOOP_ON_ELITE, true)
 	# The hoop takes the place of the mark that every elite wears.
 	EliteAffixes.hide_mark(body)
 	elite.up = _top_of(body) + HOOP_OVER_M
@@ -1070,9 +1105,8 @@ func _along(middle: Vector3) -> Vector3:
 	return Vector3(along.x, 0.0, along.z).normalized()
 
 
-# How far this one hangs from its usual place: along the row and up.
-func _moved(middle: Vector3, shift: Array[Vector2], nth: int) -> Vector3:
-	return _along(middle) * shift[nth].x + Vector3.UP * shift[nth].y if nth < shift.size() else Vector3.ZERO
+func _moved(middle: Vector3, room: Room, nth: int) -> Vector3:
+	return _along(middle) * room.shift[nth].x + Vector3.UP * room.shift[nth].y if nth < room.shift.size() else Vector3.ZERO
 
 
 # From the first prize on: what is in the pot, then what the standing elites carry, then what the bell keeps.
@@ -1222,19 +1256,17 @@ func _pot_size() -> float:
 
 
 func _move_hoops(delta: float) -> void:
-	if _clock - _room_looked >= PRIZE_LOOK_S:
-		_room_looked = _clock
-		_find_room()
+	_find_room()
 	for i in _bell_hoops.size():
 		var at := _row_spot(_bell_hook(), i, _bell_hoops, HOOP_ON_BELL)
-		_move_hoop(_bell_hoops[i], at + _moved(_bell_hook(), _bell_shift, i), HOOP_ON_BELL, delta)
+		_move_hoop(_bell_hoops[i], at + _moved(_bell_hook(), _bell_room, i), HOOP_ON_BELL, delta)
 	for elite in _elites:
 		var body := elite.body()
 		if body != null:
-			_move_hoop(elite.hoop, _over_elite(elite) + _moved(_over_elite(elite), elite.shift, 0), HOOP_ON_ELITE, delta)
+			_move_hoop(elite.hoop, _over_elite(elite) + _moved(_over_elite(elite), elite.room, 0), HOOP_ON_ELITE, delta)
 	for i in _pot_hoops.size():
 		var at := _row_spot(_pot_hook(), i, _pot_hoops, HOOP_ON_POT)
-		_move_hoop(_pot_hoops[i], at + _moved(_pot_hook(), _pot_shift, i), HOOP_ON_POT, delta)
+		_move_hoop(_pot_hoops[i], at + _moved(_pot_hook(), _pot_room, i), HOOP_ON_POT, delta)
 	_tie_cords()
 	for hoop: MeshInstance3D in _spilled:
 		_drop_hoop(hoop, delta)
@@ -1245,91 +1277,161 @@ func _over_elite(elite: Elite) -> Vector3:
 	return elite.body().global_position + Vector3.UP * (elite.up + wider * WIDE_HIGHER)
 
 
+func looks_for_room() -> bool:
+	return _searching != null
+
+
+# One short step a tick, for one of them at a time, so that no frame waits for it.
 func _find_room() -> void:
+	if looks_for_room():
+		_search_on(_searching)
+		return
+	var rooms: Array[Room] = [_bell_room, _pot_room]
+	for elite in _elites:
+		rooms.append(elite.room)
+	var next := rooms[0]
+	for room in rooms:
+		if room.looked < next.looked:
+			next = room
+	if _clock - next.looked >= PRIZE_LOOK_S:
+		next.looked = _clock
+		if _wants_room(next):
+			_searching = next
+
+
+# Nobody, when it has left or has no body any more.
+func _elite_under(room: Room) -> Elite:
+	for elite in _elites:
+		if elite.room == room and elite.body() != null:
+			return elite
+	return null
+
+
+func _middle_of(room: Room) -> Vector3:
+	if room.over_elite:
+		return _over_elite(_elite_under(room))
+	return _bell_hook() if room == _bell_room else _pot_hook()
+
+
+func _usual_spot(room: Room, nth: int) -> Vector3:
+	return _middle_of(room) if room.over_elite else _row_spot(_middle_of(room), nth, room.hoops, room.size)
+
+
+func _bad_at(room: Room, nth: int, way: Vector2, spare: float) -> int:
+	return _stuck(room.hoops[nth], _usual_spot(room, nth) + _along(_middle_of(room)) * way.x + Vector3.UP * way.y, room.size, spare, room.near, room.before)
+
+
+# Is one of them not clear or away from its usual place, and has anything changed since the last search?
+func _wants_room(room: Room) -> bool:
+	var hidden := room.hoops.is_empty() or not room.hoops[0].visible
+	if hidden:
+		room.shift.clear()
+	if room.hoops.size() != room.shift.size():
+		# Those that stay keep their places until the search is done. A new one joins them as the
+		# last one hangs, or it would stand inside it.
+		var last := room.shift[-1] if not room.shift.is_empty() else Vector2.ZERO
+		var had := room.shift.size()
+		var _sized := room.shift.resize(room.hoops.size())
+		for nth in range(had, room.hoops.size()):
+			room.shift[nth] = last
+		room.eye = Vector3.INF
+	if hidden or (room.over_elite and _elite_under(room) == null):
+		return false
 	var spots: Array[Vector3] = []
-	for i in _bell_hoops.size():
-		spots.append(_row_spot(_bell_hook(), i, _bell_hoops, HOOP_ON_BELL))
-	_bell_shift = _room_for(_bell_hoops, _bell_hook(), spots, HOOP_ON_BELL, _bell_shift, [], true)
-	spots.clear()
-	for i in _pot_hoops.size():
-		spots.append(_row_spot(_pot_hook(), i, _pot_hoops, HOOP_ON_POT))
-	_pot_shift = _room_for(_pot_hoops, _pot_hook(), spots, HOOP_ON_POT, _pot_shift, [], true)
-	var taken: Array[AABB] = []
-	for elite in _elites:
-		if elite.body() != null:
-			taken.append(AABB(elite.body().global_position, Vector3.ZERO).grow(ELITE_WIDE_M * 0.5).expand(elite.body().global_position + Vector3.UP * elite.up))
-	for elite in _elites:
-		if elite.body() == null:
-			continue
-		var own := _elites.find(elite)
-		var others := taken.duplicate()
-		others.remove_at(mini(own, others.size() - 1))
-		var over: Array[Vector3] = [_over_elite(elite)]
-		var hoops: Array[MeshInstance3D] = [elite.hoop]
-		elite.shift = _room_for(hoops, over[0], over, HOOP_ON_ELITE, elite.shift, others, false)
+	for nth in room.hoops.size():
+		spots.append(_usual_spot(room, nth))
+	room.near = _posts_by(spots, _half_m(room.hoops[0]) * room.size)
+	room.before.clear()
+	if not room.over_elite:
+		room.before.assign(room.near)
+	else:
+		for elite in _elites:
+			var body := elite.body()
+			if body != null and elite.room != room:
+				room.near.append(AABB(body.global_position, Vector3.ZERO).grow(ELITE_WIDE_M * 0.5).expand(body.global_position + Vector3.UP * elite.up))
+	var worst := 0
+	var reach := 0.0
+	for nth in room.hoops.size():
+		worst += _bad_at(room, nth, room.shift[nth], 0.0)
+		reach += room.shift[nth].length()
+	if worst == 0 and reach < 0.01:
+		room.eye = Vector3.INF
+		return false
+	var saw: Array[float] = [worst, reach]
+	for nth in room.hoops.size():
+		saw.append_array([_bad_at(room, nth, Vector2.ZERO, ROOM_SPARE_M), _half_m(room.hoops[nth]), room.hoops[nth].rotation.z])
+	var camera := get_viewport().get_camera_3d()
+	var eye := camera.global_position if camera != null else Vector3.ZERO
+	var middle := _middle_of(room)
+	if saw == room.saw and eye.distance_to(room.eye) < SAME_PLACE_M and middle.distance_to(room.middle) < SAME_PLACE_M:
+		return false
+	room.saw = saw
+	room.eye = eye
+	room.middle = middle
+	room.worst = worst
+	room.reach = reach
+	room.best = room.shift.duplicate()
+	# It goes up for room only. To look past a post it goes along.
+	room.highest = INF if worst >= STUCK_COSTS else room.shift[0].y
+	room.level = 0
+	room.nth = 0
+	return true
 
 
 # The nearest places to the usual ones where these hoops and what they hold are clear of the rock and no post hides them from the
 # player, or the ones where most are. They go up together. Along the row each goes for itself, so that the row parts round
-# a post, but never past its neighbour.
-func _room_for(hoops: Array[MeshInstance3D], middle: Vector3, spots: Array[Vector3], size: float, now: Array[Vector2], taken: Array[AABB], seen: bool) -> Array[Vector2]:
-	var usual: Array[Vector2] = []
-	var _sized := usual.resize(hoops.size())
-	if hoops.is_empty() or not hoops[0].visible:
-		return usual
-	if now.size() != hoops.size():
-		now = usual
-	var along := _along(middle)
-	var posts := _posts_by(spots, _half_m(hoops[0]) * size)
-	var before: Array[AABB] = []
-	if seen:
-		before = posts
-	var near := taken + posts
-	var best := now
-	var worst := 0
-	var reach := 0.0
-	for i in hoops.size():
-		worst += _stuck(hoops[i], spots[i] + along * now[i].x + Vector3.UP * now[i].y, size, 0.0, near, before)
-		reach += now[i].length()
-	if worst == 0 and reach < 0.01:
-		return now
-	# It goes up for room only. To look past a post it goes along.
-	var highest := INF if worst >= STUCK_COSTS else now[0].y
-	for up in ROOM_UPS:
-		if up > highest or (worst == 0 and up * hoops.size() >= reach):
-			break
-		# For each hoop and each place of it, the best that it and those before it can do.
-		var costs: Array[PackedFloat64Array] = []
-		var froms: Array[PackedInt32Array] = []
-		for i in hoops.size():
-			var cost := PackedFloat64Array()
-			var from := PackedInt32Array()
-			var least := 0
-			for nth in ROOM_ASIDES.size():
-				if i > 0 and costs[i - 1][nth] < costs[i - 1][least]:
-					least = nth
-				var bad := _stuck(hoops[i], spots[i] + along * ROOM_ASIDES[nth] + Vector3.UP * up, size, ROOM_SPARE_M, near, before)
-				var _full := cost.append(bad * REACH_MOST_M + Vector2(ROOM_ASIDES[nth], up).length() + (costs[i - 1][least] if i > 0 else 0.0))
-				_full = from.append(least)
-			costs.append(cost)
-			froms.append(from)
-		var at := 0
-		for nth in ROOM_ASIDES.size():
-			if costs[-1][nth] < costs[-1][at]:
-				at = nth
-		var stuck := floori(costs[-1][at] / REACH_MOST_M)
-		var far := fmod(costs[-1][at], REACH_MOST_M)
-		if stuck < worst or (stuck == 0 and far < reach - 0.01):
-			worst = stuck
-			reach = far
-			best = usual.duplicate()
-			for i in range(hoops.size() - 1, -1, -1):
-				best[i] = Vector2(ROOM_ASIDES[at], up)
-				at = froms[i][at]
-			# There is room here, so it goes no higher to look past a post.
-			if worst > 0 and worst < STUCK_COSTS:
-				highest = up
-	return best
+# a post, but never past its neighbour. For each hoop and each place of it: the best that it and those before it can do.
+func _search_on(room: Room) -> void:
+	if room.hoops.size() != room.shift.size() or (room.over_elite and _elite_under(room) == null):
+		_searching = null
+		return
+	if room.nth == 0:
+		room.costs.clear()
+		room.froms.clear()
+	var up := ROOM_UPS[room.level]
+	var cost := PackedFloat64Array()
+	var from := PackedInt32Array()
+	var least := 0
+	for place in ROOM_ASIDES.size():
+		var sum := 0.0
+		if room.nth > 0:
+			if room.costs[-1][place] < room.costs[-1][least]:
+				least = place
+			sum = room.costs[-1][least]
+		var way := Vector2(ROOM_ASIDES[place], up)
+		var _full := cost.append(sum + _bad_at(room, room.nth, way, ROOM_SPARE_M) * REACH_MOST_M + way.length())
+		_full = from.append(least)
+	room.costs.append(cost)
+	room.froms.append(from)
+	room.nth += 1
+	if room.nth < room.hoops.size():
+		return
+	_weigh(room, up)
+	room.nth = 0
+	room.level += 1
+	if room.level == ROOM_UPS.size() or ROOM_UPS[room.level] > room.highest or (room.worst == 0 and ROOM_UPS[room.level] * room.hoops.size() >= room.reach):
+		room.shift = room.best
+		_searching = null
+
+
+# Is the best of this height better than what it has?
+func _weigh(room: Room, up: float) -> void:
+	var at := 0
+	for place in ROOM_ASIDES.size():
+		if room.costs[-1][place] < room.costs[-1][at]:
+			at = place
+	var stuck := floori(room.costs[-1][at] / REACH_MOST_M)
+	var far := fmod(room.costs[-1][at], REACH_MOST_M)
+	if stuck > room.worst or (stuck == room.worst and (stuck > 0 or far >= room.reach - 0.01)):
+		return
+	room.worst = stuck
+	room.reach = far
+	for nth in range(room.hoops.size() - 1, -1, -1):
+		room.best[nth] = Vector2(ROOM_ASIDES[at], up)
+		at = room.froms[nth][at]
+	# There is room here, so it goes no higher to look past a post.
+	if stuck > 0 and stuck < STUCK_COSTS:
+		room.highest = up
 
 
 # The masts and piers that are drawn near these spots or between them and the player. Most have no body to find them by.
