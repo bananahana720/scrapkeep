@@ -1093,8 +1093,6 @@ func _setup_gameplay_combat() -> void:
 
 func _setup_gameplay_build(staged: bool) -> void:
 	build = _module(_take_script(BUILD_PATH))
-	flow.piece_in_reach = build.racks.in_reach
-	combat.stall_near = build.racks.open_near
 	if staged and not test_mode and not AppShell.headless():
 		_ensure_bake_warm()
 		if world.park_stands(flow.waiting_stage()):
@@ -1146,6 +1144,7 @@ func _setup_gameplay_presentation() -> void:
 
 func _setup_gameplay_controls(staged: bool) -> void:
 	flow.bind_gameplay(ctx, beacon)
+	_bind_racks()
 	hud = _take_script(HUD_PATH).new()
 	hud.name = "Hud"
 	add_child(hud)
@@ -1303,6 +1302,12 @@ func _prepare_presentation() -> void:
 	presentation = _module(_take_script(PRESENTATION_PATH))
 	_wire_presentation_post(false)
 	_boot("flow")
+
+
+# The way out and the machines ask the racks what hangs near the ball, however the game was started.
+func _bind_racks() -> void:
+	flow.piece_in_reach = build.racks.in_reach
+	combat.stall_near = build.racks.open_near
 
 
 func _prepare_controls() -> void:
