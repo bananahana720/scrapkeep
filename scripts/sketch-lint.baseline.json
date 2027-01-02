@@ -3150,7 +3150,7 @@
     "sketches/core-loop/src/core/pilot_story.gd": 1,
     "sketches/core-loop/src/core/profile.gd": 2,
     "sketches/core-loop/src/core/progress.gd": 1,
-    "sketches/core-loop/src/core/run_state.gd": 3,
+    "sketches/core-loop/src/core/run_state.gd": 2,
     "sketches/core-loop/src/core/run_store.gd": 1,
     "sketches/core-loop/src/core/secrets.gd": 2,
     "sketches/core-loop/src/core/shift_board.gd": 2,

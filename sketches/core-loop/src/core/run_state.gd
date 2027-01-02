@@ -1121,6 +1121,26 @@ func remove_curse(curse_id: String, stacks := 1) -> int:
 	return next_stacks
 
 
+# The youngest curse loses one stack. False when there is none.
+func lift_curse() -> bool:
+	sync_curses()
+	if curses.is_empty():
+		return false
+	var key: String = curses.keys()[-1]
+	if remove_curse(key) == 0:
+		# A counter's curse is also written in the trade's own book, which would count it again.
+		for offer: Dictionary in trade_memory.get("seen", []):
+			if key == "trade_stage_%d" % int(offer.get("stage", 0)):
+				offer["curse_lifted"] = true
+		curses_changed.emit(curse_stacks(), key)
+	return true
+
+
+func _trade_curse(offer: Dictionary) -> bool:
+	var took: Dictionary = trade_memory.get("decisions", {})
+	return bool(offer.get("curse", false)) and not bool(offer.get("curse_lifted", false)) and bool(took.get(str(offer.stage), false))
+
+
 func clear_curses() -> void:
 	if curses.is_empty():
 		return
@@ -1135,7 +1155,7 @@ func record_blood_shrine_curse(tier := 1) -> int:
 func _trade_memory_curse_stacks() -> int:
 	var total := 0
 	for offer in trade_memory.get("seen", []):
-		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+		if _trade_curse(offer):
 			var stage_key := "trade_stage_%d" % int(offer.stage)
 			if curses.has(stage_key):
 				continue
@@ -1180,7 +1200,7 @@ func curse_ids() -> Array[String]:
 func active_curses() -> Array[String]:
 	var ids := curse_ids()
 	for offer in trade_memory.get("seen", []):
-		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+		if _trade_curse(offer):
 			var stage_key := "trade_stage_%d" % int(offer.stage)
 			if not stage_key in ids:
 				ids.append(stage_key)
@@ -1191,7 +1211,7 @@ func active_curses() -> Array[String]:
 func sync_curses() -> void:
 	var dirty := false
 	for offer in trade_memory.get("seen", []):
-		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+		if _trade_curse(offer):
 			var stage_key := "trade_stage_%d" % int(offer.stage)
 			if not curses.has(stage_key):
 				curses[stage_key] = {
