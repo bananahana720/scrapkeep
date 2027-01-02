@@ -39,7 +39,7 @@ extends RefCounted
 # one offered until it has been heard. carries: its line is chosen as the deed happens, is kept
 # into the next park and no further, and is not checked against where the ball is when it is said.
 # quiet_after: a moment with a gap of its own leaves at least this many seconds after a line of it.
-# keeps: it is over when it is told of and stays true a little longer, so after a long quiet it may wait for the landing.
+# keeps: it is over when it is told of and stays true a little longer, so it may wait for the landing.
 # on_ride: said only while water or a high throw takes the ball out of a park, where nobody fights. It sits out no rest, goes down
 # with the ride, and one that was cut off waits for another ride. One too long to be read before
 # a throw ends does not begin. own_story is the next step of what the pilot tells from run to run.

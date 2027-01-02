@@ -27,9 +27,10 @@ const BOSSES := ["brindle", "waking", "mind"]
 const OTHER_SIDE := MomentRows.OTHER_SIDE
 
 const REST_MIN := 30.0
-# Once nobody has said anything for this long, what just happened may wait out a flight or a card, this much longer.
-const LONG_QUIET := 45.0
+# Once the rest after a line is over, what just happened may wait out a flight or a card, this much longer.
 const LATE_S := 6.0
+# After this long without a word a second remark about the ball may follow the first.
+const LONG_QUIET := 45.0
 # A fight still counts as one for a moment after its last blow, and its own end is told of in that time.
 const FIGHT_LULL := 3.0
 const REST_SPREAD := 16
@@ -390,16 +391,16 @@ func _held_back(moment: String, scene: Dictionary) -> bool:
 
 
 # A run's first words are nobody's silence yet.
-func _long_quiet() -> bool:
-	return _since_said >= LONG_QUIET and _since_said < INF
+func _quiet_for(seconds: float) -> bool:
+	return _since_said >= seconds and _since_said < INF
 
 
-# After a long quiet a flight or a card that is up no longer costs a remark its turn. Only what is over and stays true
-# waits so (`keeps`).
+# Once the rest is over, a flight or a card that is up no longer costs a remark its turn. Only what is over and stays
+# true waits so (`keeps`).
 func _waits_for_landing(moment: String) -> bool:
 	var kept: Dictionary = _waiting[moment]
 	var late: float = kept["late"]
-	return _row_of(moment).has("keeps") and _long_quiet() and late < LATE_S and kept["why"] in ["air", "screen"]
+	return _row_of(moment).has("keeps") and _quiet_for(REST_MIN) and late < LATE_S and kept["why"] in ["air", "screen"]
 
 
 # The fight that a remark is about dies away while it waits. One that begins after a calm, or goes on past the lull, is
@@ -492,7 +493,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 		var why := ""
 		if _spent(moment, rule, scene):
 			why = "share"
-		elif _answered and _is_answer(rule) and not _long_quiet():
+		elif _answered and _is_answer(rule) and not _quiet_for(LONG_QUIET):
 			why = "answered"
 		elif owed and (moment == "pair_setup" or rule.get("greeting", false) \
 				or float(_waiting[moment].held) < float(rule.get("patient", 0.0))) \

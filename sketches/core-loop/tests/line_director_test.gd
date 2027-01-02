@@ -22,7 +22,7 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-keeps-farewell  a boss's last word follows the ball from park to park
 #   --plant-no-patience     a crew's word runs out during the fight that felled them
 #   --plant-spent-patience  a word whose patience a fight used up runs out in the quiet after the first words
-#   --plant-no-late-word    after a long quiet a flight or a card still costs a remark its turn
+#   --plant-no-late-word    after a rest a flight or a card still costs a remark its turn
 #   --plant-any-late-word   every remark waits for the landing, whatever it is and whatever happens meanwhile
 #   --plant-any-thing       a line points at a thing that is not there
 #   --plant-any-order       the opening is told in any order
@@ -267,7 +267,7 @@ class SpentPatience extends Director:
 
 
 class NoLateWord extends Director:
-	func _long_quiet() -> bool:
+	func _quiet_for(_seconds: float) -> bool:
 		return false
 
 
@@ -658,28 +658,28 @@ func _spent_patience() -> void:
 @warning_ignore_restore("return_value_discarded")
 
 
-# After a long quiet a remark that stays true waits for the landing or for a card to go, a few seconds and no more.
+# After a rest a remark that stays true waits for the landing or for a card to go, a few seconds and no more.
 @warning_ignore_start("return_value_discarded")
 func _late_words() -> void:
 	_t.eq("a fight dies away as long as the screen counts it", Director.FIGHT_LULL, WhyCallout.CALM_SECONDS)
 	var air := {"aloft": true}
 	var card := {"free": false, "free_fight": false, "free_urgent": false, "free_marks": false}
-	_t.eq("after a long quiet a remark waits for the landing", _after_a_wait("fight_over", 50.0, [[7.0, air]]), ["late"])
-	_t.eq("and for a card to go", _after_a_wait("fight_over", 50.0, [[7.0, card]]), ["late"])
-	_t.eq("but no longer than a few seconds", _after_a_wait("fight_over", 50.0, [[9.0, air]]), [])
-	_t.eq("not when somebody spoke a shorter while ago", _after_a_wait("fight_over", 40.0, [[4.0, air]]), [])
-	_t.eq("not when nobody has spoken in this run", _after_a_wait("fight_over", 50.0, [[4.0, air]], false), [])
-	_t.eq("not a remark that is soon no longer true", _after_a_wait("crew_rammed", 50.0, [[5.0, air]]), [])
-	_t.eq("nor one of a flight that another has followed", _after_a_wait("flight_long", 50.0, [[5.0, air]]), [])
-	_t.eq("nor one to an attack that is long over", _after_a_wait("near_miss", 50.0, [[5.0, air]]), [])
+	_t.eq("after a rest a remark waits for the landing", _after_a_wait("fight_over", 35.0, [[7.0, air]]), ["late"])
+	_t.eq("and for a card to go", _after_a_wait("fight_over", 35.0, [[7.0, card]]), ["late"])
+	_t.eq("but no longer than a few seconds", _after_a_wait("fight_over", 35.0, [[9.0, air]]), [])
+	_t.eq("not when somebody spoke a shorter while ago", _after_a_wait("fight_over", 25.0, [[4.0, air]]), [])
+	_t.eq("not when nobody has spoken in this run", _after_a_wait("fight_over", 35.0, [[4.0, air]], false), [])
+	_t.eq("not a remark that is soon no longer true", _after_a_wait("crew_rammed", 35.0, [[5.0, air]]), [])
+	_t.eq("nor one of a flight that another has followed", _after_a_wait("flight_long", 35.0, [[5.0, air]]), [])
+	_t.eq("nor one to an attack that is long over", _after_a_wait("near_miss", 35.0, [[5.0, air]]), [])
 	var bout_ends := {"aloft": true, "fighting": true}
-	_t.eq("the end of the fight it is about does not stop it", _after_a_wait("fight_over", 50.0, [[2.0, bout_ends], [3.0, air]]), ["late"])
-	_t.eq("but one that goes on does", _after_a_wait("fight_over", 50.0, [[5.0, bout_ends]]), [])
-	_t.eq("and the next one too", _after_a_wait("fight_over", 50.0, [[1.0, bout_ends], [2.0, air], [0.3, bout_ends]]), [])
-	_t.eq("not once a fight has begun", _after_a_wait("fight_over", 50.0, [[5.0, air], [0.3, {"aloft": true, "fighting": true}]]), [])
-	_t.eq("not once the ball was hit", _after_a_wait("fight_over", 50.0, [[5.0, air], [0.3, air]], true, true), [])
+	_t.eq("the end of the fight it is about does not stop it", _after_a_wait("fight_over", 35.0, [[2.0, bout_ends], [3.0, air]]), ["late"])
+	_t.eq("but one that goes on does", _after_a_wait("fight_over", 35.0, [[5.0, bout_ends]]), [])
+	_t.eq("and the next one too", _after_a_wait("fight_over", 35.0, [[1.0, bout_ends], [2.0, air], [0.3, bout_ends]]), [])
+	_t.eq("not once a fight has begun", _after_a_wait("fight_over", 35.0, [[5.0, air], [0.3, {"aloft": true, "fighting": true}]]), [])
+	_t.eq("not once the ball was hit", _after_a_wait("fight_over", 35.0, [[5.0, air], [0.3, air]], true, true), [])
 	var bout := {"aloft": true, "fighting": true, "boss": "brindle"}
-	_t.eq("a boss's own line waits in its fight too", _after_a_wait("boss_beat", 50.0, [[16.0, bout]], true, false, "brindle"), ["late"])
+	_t.eq("a boss's own line waits in its fight too", _after_a_wait("boss_beat", 35.0, [[16.0, bout]], true, false, "brindle"), ["late"])
 
 	var director := _director([_row("one", "near_miss"), _row("two", "flight_long")])
 	director.notice("near_miss")
