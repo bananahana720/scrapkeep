@@ -93,7 +93,7 @@ static func warm() -> bool:
 	return AppShell.headless() or _hold_files()
 
 
-# Files that the bowl and its steps load by themselves. Read beside the play and held here, they are there at once.
+# The big files that the bowl and its steps load by themselves. Read beside the play and held here, they are there at once.
 static func _hold_files() -> bool:
 	var files: Array = [(load("res://src/boss/arena.gd") as GDScript).get_script_constant_map()["KIT"], FOUNDRY_SHADER, FOUNDRY_AH, FOUNDRY_NR]
 	files.append_array(RecipeProps.base_paths("kicker_wedge"))
@@ -148,6 +148,7 @@ var _stone := {}
 var _fleet := {}
 var _paints := {}
 var _mast_paint: StandardMaterial3D
+var _wedge: Node3D
 var _ramps: Array[Transform3D] = []
 
 
@@ -249,8 +250,9 @@ func _rim_stones() -> void:
 func _phase_rim() -> void:
 	var phase_rim := SlagBowlPhaseRim.new()
 	phase_rim.name = "SlagBowlPhaseRim"
-	dressing.add_child(phase_rim)
+	# In the tree it shows its glow once as it enters, and for that it has to be whole.
 	phase_rim.build(_rim_mesh_cache)
+	dressing.add_child(phase_rim)
 
 
 # Tall drifting smoke plume atop the smelter chimney (118 deg, r=92, y=69 m; zero shadow/light cost).
@@ -685,7 +687,7 @@ func _surface_steps(arena: Node3D, view: MeshInstance3D) -> Array[Callable]:
 		"Ramp":
 			_ramps.append(view.transform * (view.get_meta(rules.WEDGE_FRAME) as Transform3D))
 			return [_paint.bind(view, "bowl_cast_ramps", 3)]
-		"Kicker": return [_paint.bind(view, "bowl_cast_ramps", 3), _kicker.bind(arena, view), _kicker_shells.bind(arena)]
+		"Kicker": return [_paint.bind(view, "bowl_cast_ramps", 3), _kicker.bind(arena, view), _kicker_shells]
 		"Mast": return [_mast_steel.bind(view), _mast_lamp.bind(view, float(rules.MAST_HEIGHT))]
 		"Crossbar": return [_mast_steel.bind(view), _boom_braces.bind(view)]
 	return []
@@ -893,13 +895,14 @@ func _kicker(arena: Node3D, view: MeshInstance3D) -> void:
 	holder.name = "KickerWedge"
 	holder.transform = view.transform * (view.get_meta((load("res://src/boss/arena.gd") as GDScript).WEDGE_FRAME) as Transform3D)
 	arena.add_child(holder, true)
+	_wedge = holder
 	RecipeProps.base("kicker_wedge", holder, Transform3D.IDENTITY)
 	view.visible = false
 
 
 # For the kicker that has just been put up.
-func _kicker_shells(arena: Node3D) -> void:
-	RecipeProps.shells("kicker_wedge", arena.get_child(-1) as Node3D, Transform3D.IDENTITY)
+func _kicker_shells() -> void:
+	RecipeProps.shells("kicker_wedge", _wedge, Transform3D.IDENTITY)
 
 
 class SlagBowlPhaseRim extends Node3D:
