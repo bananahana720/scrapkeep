@@ -121,7 +121,7 @@ func _height(id: String, row: Dictionary, node: Node) -> void:
 			low = minf(low, y)
 			high = maxf(high, y)
 	var height := high - low
-	var want: float = row.height_m
+	var want: float = row.height_m  # gone-name-ok
 	_t.check("%s stands within %d%% of %.2f m" % [id, int(HEIGHT_TOL * 100.0), want], absf(height - want) <= want * HEIGHT_TOL,
 		"%.3f m" % height)
 

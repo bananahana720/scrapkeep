@@ -7,7 +7,7 @@ const YardTable := preload("res://src/dev/yard_table.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const BashToyDefs := preload("res://src/boss/bash_toy_defs.gd")
+const Lockhouse := preload("res://src/boss/lockhouse_bash_toy.gd")
 const BossTarget := preload("res://src/boss/boss_target.gd")
 const GameContext := preload("res://src/core/context.gd")
 const Combat := preload("res://src/combat/combat.gd")
@@ -25,7 +25,7 @@ var run_seed := 1
 var lines: Array[String] = []
 var tally := {}
 var pack: Array[Node3D] = []
-var bash_toy: Node3D
+var bash_toy: Lockhouse
 
 var _clock := 0.0
 var _due := -1.0
@@ -34,7 +34,6 @@ var _names := {}
 var _states := {}
 var _speed := Vector3.ZERO
 var _key_was := {}
-var _bash_toy_id := ""
 
 
 static func hook(game_ref, id: String, seed_value := 1) -> Node:
@@ -104,7 +103,6 @@ func _clear() -> void:
 	if is_instance_valid(bash_toy):
 		bash_toy.queue_free()
 	bash_toy = null
-	_bash_toy_id = ""
 	pack.clear()
 	_names.clear()
 	_states.clear()
@@ -140,85 +138,55 @@ func _arrive() -> void:
 		pack.append(enemy)
 	if not _names.is_empty():
 		_note("pack stands", ", ".join(_names.values()))
-	var wanted_toy := String(row.get("bash_toy", ""))
-	if wanted_toy != "":
-		arrive_bash_toy(wanted_toy)
+	if row.has("bash_toy"):
+		_arrive_bash_toy()
 	game.remove_meta(WAIT)
 
 
-func arrive_bash_toy(id_or_alias: String) -> void:
-	var def := BashToyDefs.row(id_or_alias)
-	if def.is_empty():
-		return
-	if is_instance_valid(bash_toy):
-		for target: BossTarget in bash_toy.call("all_targets"):
-			var _gone := _names.erase(target.get_instance_id())
-		bash_toy.queue_free()
-		bash_toy = null
-	var toy := BashToyDefs.spawn(String(def["id"]))
-	if toy == null:
-		return
-	var at: Vector2 = Vector2(row.get("at", def["at"]))
+func _arrive_bash_toy() -> void:
+	var at: Vector2 = row["at"]
 	var ctx: GameContext = game.ctx
-	var combat: Combat = game.combat
+	var foot: Vector3 = ctx.terrain.call("drop_point", at.x, at.y, 0.0)
+	bash_toy = stand_bash_toy(game, foot, deg_to_rad(float(row["facing_yaw_deg"])), row)
+	for target: BossTarget in bash_toy.all_targets():
+		_names[target.get_instance_id()] = String(target.name)
+	var _h0 := bash_toy.state_changed.connect(func(from_s: String, to_s: String) -> void: _note("bash state", "%s -> %s" % [from_s, to_s]))
+	var _h1 := bash_toy.jackpot_triggered.connect(func(cyc: int, chunks: int, _kick: Vector3) -> void:
+		_note("jackpot", "cycle %d (-%d chunk)" % [cyc, chunks]))
+	var _h2 := bash_toy.bridge_dropped.connect(func(early: bool) -> void: _note("drawbridge", "early shortcut" if early else "locks opened"))
+	var _h3 := bash_toy.lock_notched.connect(func(side: String, notches: int, req: int) -> void: _note("lock notch", "%s %d/%d" % [side, notches, req]))
+	var _h4 := bash_toy.plate_changed.connect(func(pid: String, pst: String) -> void: _note("armor plate", "%s %s" % [pid, pst]))
+	var _h5 := bash_toy.turret_fired.connect(func(tid: String, _o: Vector3, _t: Vector3, stalled: bool) -> void:
+		_note("turret shot", "%s%s" % [tid, " (stalled)" if stalled else ""]))
+	_note("bash toy stands", "at %.0f, %.0f (7: state, 0: reset)" % [at.x, at.y])
+
+
+static func stand_bash_toy(game_ref: Node, foot: Vector3, yaw: float, spec: Dictionary) -> Lockhouse:
+	var ctx: GameContext = game_ref.get("ctx")
+	var combat: Combat = game_ref.get("combat")
+	var toy := Lockhouse.new()
+	toy.name = "LockhouseBashToy"
 	ctx.root.add_child(toy)
-	toy.global_position = ctx.terrain.call("drop_point", at.x, at.y, 0.0)
-	toy.rotation.y = deg_to_rad(float(row.get("facing_yaw_deg", def["facing_yaw_deg"])))
-	var fx: Variant = combat.effects if combat != null else null
-	var host: Node = game
-	toy.call("setup", row, ctx, host.call("audio"), fx)
-	if combat != null and combat.spatial_hash != null:
-		for target: BossTarget in toy.call("all_targets"):
-			target.track_movement(combat.spatial_hash)
-			_names[target.get_instance_id()] = String(target.name)
-	_connect_bash_toy_signals(toy)
-	bash_toy = toy
-	_bash_toy_id = String(def["id"])
-	_note("bash toy stands", "W%d %s at %.0f, %.0f (7: state, 8: world, 0: reset)" % [int(def["world"]), _bash_toy_id, at.x, at.y])
-
-
-func _connect_bash_toy_signals(toy: Node3D) -> void:
-	_hear(toy, "state_changed", func(from_s: String, to_s: String) -> void: _note("bash state", "%s -> %s" % [from_s, to_s]))
-	_hear(toy, "jackpot_triggered", func(cyc: int, chunks: int, _kick: Vector3) -> void:
-			_note("jackpot", "cycle %d (-%d chunk)" % [cyc, chunks]))
-	_hear(toy, "ramp_lowered", func(early: bool) -> void: _note("access ramp", "early shortcut" if early else "locks opened"))
-	_hear(toy, "bridge_dropped", func(early: bool) -> void: _note("drawbridge", "early shortcut" if early else "locks opened"))
-	_hear(toy, "lock_notched", func(side: String, notches: int, req: int) -> void: _note("lock notch", "%s %d/%d" % [side, notches, req]))
-	_hear(toy, "plate_changed", func(pid: String, pst: String) -> void: _note("armor plate", "%s %s" % [pid, pst]))
-	_hear(toy, "turret_fired", func(tid: String, _o: Vector3, _t: Vector3, stalled: bool) -> void:
-			_note("turret shot", "%s%s" % [tid, " (stalled)" if stalled else ""]))
-	_hear(toy, "tendon_snapped", func(tid: String, n: int, req: int) -> void: _note("tendon snap", "%s %d/%d" % [tid, n, req]))
-	_hear(toy, "cover_rearranged", func(form: String) -> void: _note("cover shift", form))
-	_hear(toy, "mode_shifted", func(from_m: String, to_m: String, dir: int) -> void: _note("loom mode", "%s -> %s (%+d)" % [from_m, to_m, dir]))
-	_hear(toy, "cross_draft_combo", func(cid: String, stays: int) -> void: _note("cross draft", "%s (%d/3)" % [cid, stays]))
-	_hear(toy, "thermal_shock", func(vid: String, shocks: int, hoops: int) -> void: _note("thermal shock", "%s #%d (%d hoops)" % [vid, shocks, hoops]))
-
-
-func _hear(toy: Node3D, signal_name: String, on: Callable) -> void:
-	if toy.has_signal(signal_name):
-		var _err := toy.connect(signal_name, on)
-
-
-func cycle_bash_toy_world() -> String:
-	var next_toy := BashToyDefs.next_id(_bash_toy_id)
-	arrive_bash_toy(next_toy)
-	return _bash_toy_id
+	toy.global_position = foot
+	toy.rotation.y = yaw
+	toy.setup(spec, ctx, game_ref.call("audio"), combat.effects)
+	for target: BossTarget in toy.all_targets():
+		target.track_movement(combat.spatial_hash)
+	return toy
 
 
 func _step_bash_toy_keys() -> void:
 	if not is_instance_valid(bash_toy):
 		return
-	for key: Key in [KEY_7, KEY_8, KEY_0]:
+	for key: Key in [KEY_7, KEY_0]:
 		var down := Input.is_physical_key_pressed(key)
 		var fresh := down and not bool(_key_was.get(key, false))
 		_key_was[key] = down
 		if fresh:
 			if key == KEY_7:
-				bash_toy.call("advance_preview_state")
-			elif key == KEY_8:
-				var _next := cycle_bash_toy_world()
-			elif key == KEY_0:
-				bash_toy.call("reset_state")
+				var _now := bash_toy.advance_preview_state()
+			else:
+				bash_toy.reset_state()
 
 
 # Side by side across the way in, those at the ends a step further back.

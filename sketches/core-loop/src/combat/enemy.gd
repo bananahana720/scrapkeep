@@ -1265,10 +1265,6 @@ func redirect_knock(direction: Vector3, speed: float, lift := 0.0) -> void:
 	_wake_struck()
 
 
-func is_field_capturable() -> bool:
-	return not _dead and not is_big_body() and not _Roster.is_boss_piece(kind) and weight < 50.0
-
-
 func apply_field_velocity(planar_vel: Vector3, lift_vel := 0.0, spin_rad_s := 0.0, hold_s := 0.12) -> void:
 	if _dead or not planar_vel.is_finite():
 		return
