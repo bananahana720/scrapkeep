@@ -11,6 +11,8 @@ const LineView := preload("res://src/presentation/line_view.gd")
 const Swing := preload("res://src/combat/flume_swing.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
+# From the middle of the collar to its edge, before it grows.
+const COLLAR_M := 0.34
 var t := T.new("flume_parting_test")
 var hz := Engine.physics_ticks_per_second
 var game
@@ -138,7 +140,7 @@ func _hold(phase: int) -> void:
 			# Nearer to the lens the line runs out, which is no swelling.
 			# It gets thin inside the collar, where nobody sees the step.
 			var middle := (corners[i] + corners[i + 1]) * 0.5
-			var hidden := middle.distance_to(shown.collar_at()) < 0.75
+			var hidden := middle.distance_to(shown.collar_at()) < COLLAR_M * shown.collar_size()
 			if not hidden and minf(wide, before) > 0.05 and shown.rope_share(middle) > 0.99:
 				jump = maxf(jump, maxf(wide, before) / minf(wide, before))
 			before = wide

@@ -189,6 +189,8 @@ var _knot_from := -1.0
 var _knot_at := -1.0
 var _collar_at := 0.0
 var _collar_step := 0.0
+# How far the line has settled after the warning began, 0 to 1.
+var _calm := 0.0
 var _clock := 0.0
 var _state := "searching"
 var _lock_age := 0.0
@@ -1210,6 +1212,10 @@ func collar_at() -> Vector3:
 	return _swage.global_position
 
 
+func collar_size() -> float:
+	return _swage.scale.x
+
+
 # Keep the fairlead, cast and sockets on the normal rig. Shape the same
 # ribbon the player is already watching, right down to its ink edge.
 func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
@@ -1218,17 +1224,19 @@ func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
 	var pulse := 0.0 if MotionPrefs.reduced_motion else _clock * 20.0
 	var reach := minf(BRIDLE_REACH, cable_origin.distance_to(cable_tip) * 0.5)
 	_collar_at = _share_at(points, reach)
-	_collar_step = _share_at(points, reach + KNOT_STEP_M) - _collar_at
 	var parting: float = fuse.parting()
-	var calm := minf(parting * 4.0, 1.0)
+	_calm = minf(parting * 4.0, 1.0)
 	for i in range(1, points.size() - 1):
 		var t := float(i) / (points.size() - 1)
 		if fuse.ready():
-			var wave := lerpf(1.0, smoothstep(_collar_at, _collar_at + KNOT_CALM, t), calm)
+			var wave := lerpf(1.0, smoothstep(_collar_at, _collar_at + KNOT_CALM, t), _calm)
 			points[i] += side * (0.36 * wave * sin(t * TAU * 4.0 - pulse) * sin(t * PI))
 		elif not fuse.taut:
 			points[i].y -= 1.7 * sin(t * PI)
 	var thickness: float = TAUT_RADIUS if fuse.taut or fuse.ready() else SLACK_RADIUS
+	# The waves have moved the line, and the collar stands on the line as it is drawn.
+	_collar_at = _share_at(points, reach)
+	_collar_step = _share_at(points, reach + KNOT_STEP_M) - _collar_at
 	_knot_at = _knot_place(points, parting)
 	_ribbon_points(mesh, points if _knot_at < 0.0 else _smooth(points), thickness, _cable_ink, Color.WHITE, fuse.heat, _knot_at)
 
@@ -1306,7 +1314,7 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 				# About to part: all of it is red at once, and a thick knot runs down it. The knot reaches the collar as it parts.
 				mesh.surface_set_color(EventKinds.role_color("hazard"))
 				var beyond := smoothstep(_collar_at - _collar_step, _collar_at + _collar_step, along)
-				width *= lerpf(KNOT_CORE, lerpf(1.2, KNOT, _swelling(along)), beyond)
+				width *= lerpf(lerpf(1.2, KNOT_CORE, _calm), lerpf(1.2, KNOT, _swelling(along)), beyond)
 			elif absf(front) < 0.055:
 				width *= 1.8
 		if ink != null:
