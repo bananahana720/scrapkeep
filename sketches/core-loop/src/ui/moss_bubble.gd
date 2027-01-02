@@ -170,6 +170,9 @@ func _ready() -> void:
 	_install_exchange_input.call_deferred()
 	_game.events.run_started.connect(_on_run_started)
 	_game.events.stage_entered.connect(_on_stage_entered)
+	# What Moss says about a new park is late once a cage in it is open. Whoever comes out speaks first.
+	var opened: Signal = _game.events.rescue_completed
+	var _heard := opened.connect(_on_rescue_completed)
 	_game.events.warden_sighted.connect(_on_warden_sighted)
 	_game.events.warden_engaged.connect(_on_warden_engaged)
 	_game.events.boss_arena_entered.connect(_on_boss_arena_entered)
@@ -239,6 +242,10 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_talk.clear()
 	if not retry:
 		InPieces.last(_queue_talk.bind(_arrival()))
+
+
+func _on_rescue_completed(_quest: String) -> void:
+	_talk.clear()
 
 
 func _begin_exchange(stage: int, retry := false) -> void:
