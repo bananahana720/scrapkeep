@@ -11,6 +11,7 @@ extends SceneTree
 # PLANT --plant-astray -> [what still stands is drawn where it was on the whole band, and the whole one is not]
 # PLANT --plant-cold -> [heat and loose reach the pieces]
 # PLANT --plant-all-nine -> [the end of a phase throws only what still stands]
+# PLANT --plant-landed-whole -> [the landing throws only what the last phase left standing]
 # PLANT --plant-unmended -> [a fight that begins again has every band whole]
 # PLANT --plant-other-band -> [each phase tears its own band and no other]
 
@@ -73,9 +74,12 @@ func _run() -> void:
 	_standing()
 	await _heat()
 	_burst()
+	_landing()
 	_mended()
 	_phases()
 	await _flight()
+	# It stands in no tree until the climb is lit.
+	fight.lamps.free()
 	fight.free()
 	player.free()
 	quit(t.verdict())
@@ -237,14 +241,45 @@ func _burst() -> void:
 	var _ok := t.eq("the end of a phase throws only what still stands", thrown, [9, 7, 1])
 
 
+static func _mesh_of(piece: Node) -> Mesh:
+	var view: MeshInstance3D = piece if piece is MeshInstance3D else piece.find_children("*", "MeshInstance3D", false, false)[0]
+	return view.mesh
+
+
+# The stone itself comes down: its landing begins the climb before it tells that the band goes.
+func _landing() -> void:
+	_fresh()
+	fight.begin(GreatBout.HOT)
+	for i in 2:
+		_tear("Band2", FROM[0], HARD, true)
+	var stood := _pieces("Band2").size()
+	var torn := _flying()
+	var bronze := _pieces("Band2").map(_mesh_of) + torn.map(_mesh_of)
+	if T.plant_active("--plant-landed-whole"):
+		var _heard := fight.bout.landed.connect(func(_at: Vector3) -> void: GreatShow.mend(skin))
+	fight.bout.state = GreatBout.THROWN
+	var rate := Engine.physics_ticks_per_second
+	for i in int(GreatBout.FLIGHT_S * 2.0) * rate:
+		if fight.bout.state == GreatBout.DONE:
+			break
+		fight.bout.step(1.0 / rate)
+	# The posts of the way out break as well, and their lumps are not of the band.
+	var thrown := _flying().filter(func(bit: RigidBody3D) -> bool: return _mesh_of(bit) in bronze).size() - torn.size()
+	var _ok := t.check("the landing throws only what the last phase left standing",
+		fight.bout.state == GreatBout.DONE and fight.phase == GreatBout.THROWN and stood < GreatShow.BAND_PIECES and thrown == stood, "%d stood, %d thrown" % [stood, thrown])
+
+
 func _mended() -> void:
 	var wrong: Array[String] = []
+	# The last one begins again after the climb, which itself mends nothing.
 	for which: int in [GreatBout.GROOVE, GreatBout.FREE, GreatBout.HOT, GreatBout.THROWN]:
 		_fresh()
 		for band in GreatStone.BANDS:
 			_tear(band, FROM[0], HARD, true)
 		fight.show.burst_band(skin, "Band4", Vector3.ZERO)
 		fight.begin(which)
+		if which == GreatBout.THROWN:
+			fight.begin(GreatBout.GROOVE)
 		if T.plant_active("--plant-unmended"):
 			_tear("Band2", FROM[0], LIGHT, false)
 		for band in GreatStone.BANDS:

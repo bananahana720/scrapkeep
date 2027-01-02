@@ -137,8 +137,8 @@ func _set_climb(rows: Array, turns: int) -> void:
 func begin(which: int, turns := int(_plan.climb_turns)) -> void:
 	var fights := which < GreatBout.THROWN
 	phase = which
-	GreatShow.mend(_skin)
 	if fights:
+		GreatShow.mend(_skin)
 		bout.begin(which)
 	_wake(bout, fights)
 	_wake(climb, not fights)
