@@ -270,8 +270,8 @@ func _choice(table: ParkTable) -> void:
 	var field: Object = build.get(&"scrap")
 	var wanted := chosen.piece
 	var given: ParkGiven = g.ctx.given
-	var told: Array[String] = []
-	var _p := bus.table_piece_paid.connect(func() -> void: told.append(table.rules.phase))
+	var fetched: Array[String] = []
+	var _p := bus.table_piece_paid.connect(func() -> void: fetched.append(table.rules.phase))
 	for peak in TableRules.PIECES:
 		var before := _panels_lying(field)
 		for _i in TableRules.PEAK_WRECKS:
@@ -300,7 +300,7 @@ func _choice(table: ParkTable) -> void:
 			var over := far.at + Vector3.UP * 3.0
 			table.thrown(over + Vector3.LEFT * 10.0, over + Vector3.RIGHT * 10.0)
 		_ok = t.eq("it is fetched once", table.rules.prize, "")
-		_ok = t.eq("and told, while the peak still runs", told.size() if told.all(func(at: String) -> bool: return at == TableRules.PEAK) else -1, peak + 1)
+		_ok = t.eq("and told, while the peak still runs", fetched.size() if fetched.all(func(at: String) -> bool: return at == TableRules.PEAK) else -1, peak + 1)
 		var after := _panels_lying(field)
 		_ok = t.check("peak %d drops the piece it showed, and a ball that rolls on has it" % (peak + 1), wanted in gained or (after.size() > before.size() and after.back() == wanted), "%s, then %s, for %s" % [before, after, wanted])
 		_paid = table.rules.end()
