@@ -42,7 +42,7 @@ const N8_LEAVES_ITS_FOLDER = new Map([
 const N8_CLEANERS = new Set(["rmSync", "claimState", "settleState"]);
 
 const N7_PKILL_EXCLUDED = new Set(["scripts/check-node-arch.mjs", ".agents/hooks/safety-gate.mjs"]);
-const N7_SCRIPT_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".sh", ".py"]);
+const N7_SCRIPT_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".sh", ".py"]);
 const N7_PKILL_F_RE = /\bpkill\b[^\n;|&]*\s-[a-zA-Z0-9]*f\b/;
 const N7_BLENDER_CPU_RE = /\bcycles\.device\s*=\s*["']CPU["']/;
 
@@ -173,13 +173,18 @@ const ALL_JS_SCAN_DIRS = [
   ".agents/hooks",
 ];
 
-const JS_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
+const JS_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts"]);
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "artifacts", "fixtures", "legacy"]);
 
 const ALLOWED_COMMENT_RE = /^\/\/\s*(?:oxlint-disable(?:-[a-z-]+)?\b|quirk:)/;
 
 function isTestFileName(name) {
-  return name.endsWith(".test.js") || name.endsWith(".test.mjs") || name.endsWith(".test.cjs");
+  return (
+    name.endsWith(".test.js") ||
+    name.endsWith(".test.mjs") ||
+    name.endsWith(".test.cjs") ||
+    name.endsWith(".test.ts")
+  );
 }
 
 function unquoteLiteral(raw) {
@@ -512,12 +517,433 @@ export function scanRuleN8(
   });
 }
 
-function isMethodShorthandBrace(tokens, braceIdx) {
+const TS_TYPE_PREFIX_KEYWORDS = new Set([
+  "readonly",
+  "keyof",
+  "typeof",
+  "infer",
+  "extends",
+  "is",
+  "asserts",
+]);
+
+const TS_TYPE_BLOCKERS = new Set([
+  ";",
+  "=",
+  "return",
+  "throw",
+  "await",
+  "yield",
+  "const",
+  "let",
+  "var",
+  "if",
+  "for",
+  "while",
+  "switch",
+  "case",
+  "catch",
+  "try",
+  "else",
+  "do",
+  "export",
+  "import",
+]);
+
+function angleOpenCount(tok) {
+  if (tok?.kind !== "OP") return 0;
+  if (tok.value === "<") return 1;
+  if (tok.value === "<<") return 2;
+  return 0;
+}
+
+function angleCloseCount(tok) {
+  if (tok?.kind !== "OP") return 0;
+  if (tok.value === ">") return 1;
+  if (tok.value === ">>") return 2;
+  if (tok.value === ">>>") return 3;
+  return 0;
+}
+
+function createFnHeaderState() {
+  return {
+    active: false,
+    headerAngle: 0,
+    headerBrace: 0,
+    parenDepth: 0,
+    seenParen: false,
+    inReturnType: false,
+    typeAngle: 0,
+    typeParen: 0,
+    typeBracket: 0,
+    typeBrace: 0,
+    expectTypeAtom: false,
+  };
+}
+
+function resetFnHeaderState(state) {
+  state.active = true;
+  state.headerAngle = 0;
+  state.headerBrace = 0;
+  state.parenDepth = 0;
+  state.seenParen = false;
+  state.inReturnType = false;
+  state.typeAngle = 0;
+  state.typeParen = 0;
+  state.typeBracket = 0;
+  state.typeBrace = 0;
+  state.expectTypeAtom = false;
+}
+
+function stepFnHeader(state, tok) {
+  if (!state.seenParen) {
+    if (tok.kind === "OP") {
+      if (tok.value === "{" || tok.value === "${") state.headerBrace++;
+      else if (tok.value === "}") state.headerBrace = Math.max(0, state.headerBrace - 1);
+      else if (state.headerBrace === 0) {
+        const opens = angleOpenCount(tok);
+        const closes = angleCloseCount(tok);
+        if (opens > 0) state.headerAngle += opens;
+        else if (closes > 0) state.headerAngle = Math.max(0, state.headerAngle - closes);
+        else if (state.headerAngle === 0 && tok.value === "(") {
+          state.seenParen = true;
+          state.parenDepth = 1;
+        }
+      }
+    }
+    return "none";
+  }
+  if (state.parenDepth > 0) {
+    if (tok.kind === "OP" && tok.value === "(") state.parenDepth++;
+    else if (tok.kind === "OP" && tok.value === ")") state.parenDepth--;
+    return "none";
+  }
+  if (!state.inReturnType) {
+    if (tok.kind === "OP" && tok.value === ":") {
+      state.inReturnType = true;
+      state.expectTypeAtom = true;
+      return "none";
+    }
+    if (tok.kind === "OP" && tok.value === "{") {
+      state.active = false;
+      return "fn-body";
+    }
+    if (tok.kind === "OP" && tok.value === ";") {
+      state.active = false;
+    }
+    return "none";
+  }
+  if (tok.kind === "OP" && tok.value === "{") {
+    if (
+      state.typeAngle === 0 &&
+      state.typeParen === 0 &&
+      state.typeBracket === 0 &&
+      state.typeBrace === 0 &&
+      !state.expectTypeAtom
+    ) {
+      state.active = false;
+      state.inReturnType = false;
+      return "fn-body";
+    }
+    state.typeBrace++;
+    state.expectTypeAtom = false;
+    return "type-brace";
+  }
+  if (tok.kind === "OP" && tok.value === "}") {
+    if (state.typeBrace > 0) state.typeBrace--;
+    state.expectTypeAtom = false;
+    return "none";
+  }
+  if (tok.kind === "OP" && tok.value === "(") {
+    state.typeParen++;
+    state.expectTypeAtom = true;
+    return "none";
+  }
+  if (tok.kind === "OP" && tok.value === ")") {
+    state.typeParen = Math.max(0, state.typeParen - 1);
+    state.expectTypeAtom = false;
+    return "none";
+  }
+  if (tok.kind === "OP" && tok.value === "[") {
+    state.typeBracket++;
+    state.expectTypeAtom = true;
+    return "none";
+  }
+  if (tok.kind === "OP" && tok.value === "]") {
+    state.typeBracket = Math.max(0, state.typeBracket - 1);
+    state.expectTypeAtom = false;
+    return "none";
+  }
+  const opens = angleOpenCount(tok);
+  if (opens > 0) {
+    state.typeAngle += opens;
+    state.expectTypeAtom = true;
+    return "none";
+  }
+  const closes = angleCloseCount(tok);
+  if (closes > 0) {
+    state.typeAngle = Math.max(0, state.typeAngle - closes);
+    state.expectTypeAtom = false;
+    return "none";
+  }
+  if (
+    tok.kind === "OP" &&
+    tok.value === ";" &&
+    state.typeAngle === 0 &&
+    state.typeParen === 0 &&
+    state.typeBracket === 0 &&
+    state.typeBrace === 0
+  ) {
+    state.active = false;
+    state.inReturnType = false;
+    return "none";
+  }
+  if (
+    tok.kind === "OP" &&
+    (tok.value === "|" ||
+      tok.value === "&" ||
+      tok.value === "=>" ||
+      tok.value === "?" ||
+      tok.value === ":" ||
+      tok.value === ",")
+  ) {
+    state.expectTypeAtom = true;
+    return "none";
+  }
+  if (tok.kind === "IDENT" && TS_TYPE_PREFIX_KEYWORDS.has(tok.value)) {
+    state.expectTypeAtom = true;
+    return "none";
+  }
+  state.expectTypeAtom = false;
+  return "none";
+}
+
+function isTypedBindingStart(tokens, startIdx) {
+  const before = tokens[startIdx - 1];
+  if (!before) return false;
+  if (before.kind === "IDENT" && DECL_KEYWORDS.has(before.value)) return true;
+  if (before.kind === "OP" && before.value === "(") return true;
+  if (before.kind !== "OP" || before.value !== ",") return false;
+  let paren = 0;
+  let brace = 0;
+  let bracket = 0;
+  for (let i = startIdx - 2; i >= 0; i--) {
+    const t = tokens[i];
+    if (t.kind === "OP") {
+      if (t.value === ")") paren++;
+      else if (t.value === "(") {
+        if (paren === 0) return true;
+        paren--;
+      } else if (t.value === "}") brace++;
+      else if (t.value === "{" || t.value === "${") {
+        if (brace === 0) return false;
+        brace--;
+      } else if (t.value === "]") bracket++;
+      else if (t.value === "[") {
+        if (bracket === 0) return false;
+        bracket--;
+      } else if (paren === 0 && brace === 0 && bracket === 0 && t.value === ";") {
+        return false;
+      }
+    } else if (
+      paren === 0 &&
+      brace === 0 &&
+      bracket === 0 &&
+      t.kind === "IDENT" &&
+      DECL_KEYWORDS.has(t.value)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function resolveAssignLhsIdx(tokens, assignIdx) {
+  if (!tokens[assignIdx - 1]) return assignIdx - 1;
+  let angle = 0;
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  for (let i = assignIdx - 1; i >= 0; i--) {
+    const tok = tokens[i];
+    if (tok.kind !== "OP") continue;
+    if (tok.value === ")") {
+      paren++;
+      continue;
+    }
+    if (tok.value === "(") {
+      if (paren === 0) break;
+      paren--;
+      continue;
+    }
+    if (tok.value === "]") {
+      bracket++;
+      continue;
+    }
+    if (tok.value === "[") {
+      if (bracket === 0) break;
+      bracket--;
+      continue;
+    }
+    if (tok.value === "}") {
+      brace++;
+      continue;
+    }
+    if (tok.value === "{" || tok.value === "${") {
+      if (brace === 0) break;
+      brace--;
+      continue;
+    }
+    const closeAngles = angleCloseCount(tok);
+    if (closeAngles > 0) {
+      angle += closeAngles;
+      continue;
+    }
+    const openAngles = angleOpenCount(tok);
+    if (openAngles > 0) {
+      if (angle < openAngles) break;
+      angle -= openAngles;
+      continue;
+    }
+    if (angle === 0 && paren === 0 && bracket === 0 && brace === 0) {
+      if (tok.value === ":") {
+        const candIdx = i - 1;
+        const cand = tokens[candIdx];
+        if (cand?.kind === "IDENT" && isTypedBindingStart(tokens, candIdx)) return candIdx;
+        if (cand?.kind === "OP" && cand.value === "}") {
+          const openBrace = findMatchingOpen(tokens, candIdx, "{", "}");
+          if (openBrace > 0 && isTypedBindingStart(tokens, openBrace)) return candIdx;
+        }
+        break;
+      }
+      if (tok.value === ";" || tok.value === "=") break;
+    }
+  }
+  return assignIdx - 1;
+}
+
+function canEndMethodReturnType(tok) {
+  if (!tok) return false;
+  if (tok.kind === "IDENT" || tok.kind === "STRING" || tok.kind === "NUMBER") return true;
+  if (tok.kind !== "OP") return false;
+  return (
+    tok.value === ">" ||
+    tok.value === ">>" ||
+    tok.value === ">>>" ||
+    tok.value === "]" ||
+    tok.value === "}" ||
+    tok.value === ")"
+  );
+}
+
+function findMethodCloseParen(tokens, braceIdx) {
   const prev = tokens[braceIdx - 1];
-  if (!prev || prev.kind !== "OP" || prev.value !== ")") return false;
-  const openParen = findMatchingOpen(tokens, braceIdx - 1, "(", ")");
+  if (!prev) return -1;
+  if (prev.kind === "OP" && prev.value === ")") return braceIdx - 1;
+  if (!canEndMethodReturnType(prev)) return -1;
+  let angle = 0;
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  for (let i = braceIdx - 1; i >= 0; i--) {
+    const tok = tokens[i];
+    if (tok.kind === "OP") {
+      if (tok.value === ")") {
+        paren++;
+        continue;
+      }
+      if (tok.value === "(") {
+        if (paren === 0) return -1;
+        paren--;
+        continue;
+      }
+      if (tok.value === "]") {
+        bracket++;
+        continue;
+      }
+      if (tok.value === "[") {
+        if (bracket === 0) return -1;
+        bracket--;
+        continue;
+      }
+      if (tok.value === "}") {
+        brace++;
+        continue;
+      }
+      if (tok.value === "{" || tok.value === "${") {
+        if (brace === 0) return -1;
+        brace--;
+        continue;
+      }
+      const closeAngles = angleCloseCount(tok);
+      if (closeAngles > 0) {
+        angle += closeAngles;
+        continue;
+      }
+      const openAngles = angleOpenCount(tok);
+      if (openAngles > 0) {
+        if (angle < openAngles) return -1;
+        angle -= openAngles;
+        continue;
+      }
+      if (angle === 0 && paren === 0 && bracket === 0 && brace === 0) {
+        if (tok.value === ":") {
+          const beforeColon = tokens[i - 1];
+          return beforeColon?.kind === "OP" && beforeColon.value === ")" ? i - 1 : -1;
+        }
+        if (TS_TYPE_BLOCKERS.has(tok.value)) return -1;
+      }
+    } else if (
+      angle === 0 &&
+      paren === 0 &&
+      bracket === 0 &&
+      brace === 0 &&
+      tok.kind === "IDENT" &&
+      TS_TYPE_BLOCKERS.has(tok.value)
+    ) {
+      return -1;
+    }
+  }
+  return -1;
+}
+
+function skipTypeParamsBack(tokens, idx) {
+  const closeAngles = angleCloseCount(tokens[idx]);
+  if (closeAngles === 0) return idx;
+  let angle = closeAngles;
+  let brace = 0;
+  let paren = 0;
+  let bracket = 0;
+  for (let i = idx - 1; i >= 0; i--) {
+    const tok = tokens[i];
+    if (tok.kind !== "OP") continue;
+    if (tok.value === "}") brace++;
+    else if (tok.value === "{" || tok.value === "${") brace = Math.max(0, brace - 1);
+    else if (tok.value === ")") paren++;
+    else if (tok.value === "(") paren = Math.max(0, paren - 1);
+    else if (tok.value === "]") bracket++;
+    else if (tok.value === "[") bracket = Math.max(0, bracket - 1);
+    else if (brace === 0 && paren === 0 && bracket === 0) {
+      const ca = angleCloseCount(tok);
+      if (ca > 0) angle += ca;
+      const oa = angleOpenCount(tok);
+      if (oa > 0) {
+        angle -= oa;
+        if (angle <= 0) return i - 1;
+      }
+    }
+  }
+  return -1;
+}
+
+function isMethodShorthandBrace(tokens, braceIdx) {
+  const closeParen = findMethodCloseParen(tokens, braceIdx);
+  if (closeParen < 0) return false;
+  const openParen = findMatchingOpen(tokens, closeParen, "(", ")");
   if (openParen <= 0) return false;
-  const before = tokens[openParen - 1];
+  const nameIdx = skipTypeParamsBack(tokens, openParen - 1);
+  if (nameIdx < 0) return false;
+  const before = tokens[nameIdx];
   if (!before) return false;
   if (before.kind === "IDENT") return !CONTROL_PARENS.has(before.value);
   if (before.kind === "STRING" || before.kind === "NUMBER") return true;
@@ -1273,11 +1699,11 @@ export function scanRuleN9Source(source, relPath, { tokens } = {}) {
     }
 
     if (assignIdx >= 0) {
-      const lhs = codeTokens[assignIdx - 1];
+      const lhsIdx = resolveAssignLhsIdx(codeTokens, assignIdx);
+      const lhs = codeTokens[lhsIdx];
       if (lhs?.kind === "OP" && lhs.value === "}") {
-        const openBrace = findMatchingOpen(codeTokens, assignIdx - 1, "{", "}");
-        const hasCheck =
-          openBrace >= 0 && destructuringHasStatusKey(codeTokens, openBrace, assignIdx - 1);
+        const openBrace = findMatchingOpen(codeTokens, lhsIdx, "{", "}");
+        const hasCheck = openBrace >= 0 && destructuringHasStatusKey(codeTokens, openBrace, lhsIdx);
         if (!hasCheck) {
           findings.push({
             rule: "N9",
@@ -1290,7 +1716,7 @@ export function scanRuleN9Source(source, relPath, { tokens } = {}) {
         continue;
       }
       if (lhs?.kind === "IDENT") {
-        const beforeLhs = codeTokens[assignIdx - 2];
+        const beforeLhs = codeTokens[lhsIdx - 1];
         if (beforeLhs?.kind === "OP" && (beforeLhs.value === "." || beforeLhs.value === "?.")) {
           continue;
         }
@@ -1322,9 +1748,7 @@ export function scanRuleN9Source(source, relPath, { tokens } = {}) {
   if (source.includes("detached")) {
     const scopeStack = [{ firstDetachedSpawn: null, firstSigHandler: null }];
     const braceStack = [];
-    let pendingFn = false;
-    let pendingFnParen = 0;
-    let seenFnParen = false;
+    const fnHeader = createFnHeaderState();
 
     const finishScope = (scope) => {
       if (
@@ -1351,27 +1775,19 @@ export function scanRuleN9Source(source, relPath, { tokens } = {}) {
         !isPropertyAccess(codeTokens, i) &&
         codeTokens[i + 1]?.value !== ":"
       ) {
-        pendingFn = true;
-        pendingFnParen = 0;
-        seenFnParen = false;
+        resetFnHeaderState(fnHeader);
         continue;
       }
-      if (pendingFn) {
-        if (tok.kind === "OP" && tok.value === "(") {
-          pendingFnParen++;
-          seenFnParen = true;
-        } else if (tok.kind === "OP" && tok.value === ")") {
-          pendingFnParen = Math.max(0, pendingFnParen - 1);
-        }
-      }
+      const fnAction = fnHeader.active ? stepFnHeader(fnHeader, tok) : "none";
 
       if (tok.kind === "OP" && (tok.value === "{" || tok.value === "${")) {
         let isFn = false;
         if (tok.value === "{") {
           const prev = codeTokens[i - 1];
-          if (pendingFn && seenFnParen && pendingFnParen === 0) {
+          if (fnAction === "fn-body") {
             isFn = true;
-            pendingFn = false;
+          } else if (fnAction === "type-brace") {
+            isFn = false;
           } else if (prev?.kind === "OP" && prev.value === "=>") {
             isFn = true;
           } else if (isMethodShorthandBrace(codeTokens, i)) {
@@ -1568,9 +1984,7 @@ export function scanRuleN10Source(source, relPath, { tokens } = {}) {
 
   if (source.includes("await")) {
     const stack = [];
-    let pendingFn = false;
-    let pendingFnParen = 0;
-    let seenFnParen = false;
+    const fnHeader = createFnHeaderState();
     let pendingMainGuard = false;
     let singleStmtMainGuardDepth = -1;
     let singleStmtStartIdx = -1;
@@ -1608,19 +2022,10 @@ export function scanRuleN10Source(source, relPath, { tokens } = {}) {
         !isPropertyAccess(codeTokens, i) &&
         codeTokens[i + 1]?.value !== ":"
       ) {
-        pendingFn = true;
-        pendingFnParen = 0;
-        seenFnParen = false;
+        resetFnHeaderState(fnHeader);
         continue;
       }
-      if (pendingFn) {
-        if (tok.kind === "OP" && tok.value === "(") {
-          pendingFnParen++;
-          seenFnParen = true;
-        } else if (tok.kind === "OP" && tok.value === ")") {
-          pendingFnParen = Math.max(0, pendingFnParen - 1);
-        }
-      }
+      const fnAction = fnHeader.active ? stepFnHeader(fnHeader, tok) : "none";
 
       if (
         !inFn() &&
@@ -1650,9 +2055,10 @@ export function scanRuleN10Source(source, relPath, { tokens } = {}) {
         let isMainGuard = false;
         if (tok.value === "{") {
           const prev = codeTokens[i - 1];
-          if (pendingFn && seenFnParen && pendingFnParen === 0) {
+          if (fnAction === "fn-body") {
             isFn = true;
-            pendingFn = false;
+          } else if (fnAction === "type-brace") {
+            isFn = false;
           } else if (prev?.kind === "OP" && prev.value === "=>") {
             isFn = true;
           } else if (isMethodShorthandBrace(codeTokens, i)) {

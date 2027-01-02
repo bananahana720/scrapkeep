@@ -60,6 +60,16 @@ test("the game is proven by a test of the game, the tools by a test of the tools
 test("the cloud's setup is a tool too: its change can be taken out", () => {
   assert.equal(isToolCode("tools/cloud/setup.sh"), true);
   assert.equal(isToolCode("tools/cloud/README.md"), false);
+  assert.equal(isToolCode("scripts/lib/exec.ts"), true);
+  assert.equal(isToolCode("scripts/lib/exec.test.ts"), false);
+  assert.deepEqual(
+    plan([change("scripts/lib/exec.ts", "a", "b"), change("scripts/lib/exec.test.ts", "", "")])
+      .tries,
+    ["scripts/lib/exec.test.ts"],
+  );
+  assert.deepEqual(readLines([{ text: "Check: scripts/lib/exec.test.ts", files: [] }]).checks, [
+    "scripts/lib/exec.test.ts",
+  ]);
 });
 
 test("new tests are tried first, then the quick ones; a deleted one is none", () => {

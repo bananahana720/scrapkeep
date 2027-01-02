@@ -15,11 +15,12 @@ const BLANK = {
 const BUILT =
   /^(?:Vector[234]i?|Color|Rect2i?|Basis|Quaternion|Transform[23]D|Projection|Plane|AABB|Callable|Signal|RID|NodePath|Packed\w+Array)$/;
 const HEAD_GD = /^(?:static )?func (\w+)\(.*\)(?: -> (.+?))?:[ \t]*(?:#.*)?$/gm;
-const HEAD_JS = /^(?:export )?(?:async )?function (\w+)\([\s\S]*?\) \{$/gm;
+const HEAD_JS =
+  /^(?:export )?(?:async )?function (\w+)(?:<[^>\n]+>)?\([\s\S]*?\)(?:: [^\n]+)? \{$/gm;
 
 const isGd = (file) => file.endsWith(".gd");
 const heads = (file, text) =>
-  isGd(file) || file.endsWith(".mjs")
+  isGd(file) || file.endsWith(".mjs") || file.endsWith(".ts")
     ? [...text.matchAll(isGd(file) ? HEAD_GD : HEAD_JS)].map((match) => ({
         name: match[1],
         gives: match[2] ?? "void",

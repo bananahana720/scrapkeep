@@ -546,4 +546,137 @@ test("Rule N11 bans hardcoded /home/<user> and /Users/<user> literals while allo
   assert.deepEqual(scanRuleN11Source(clean, "scripts/clean.mjs"), []);
   assert.deepEqual(scanRuleN11Source(bad, "scripts/lib/godot-runtime.mjs"), []);
   assert.deepEqual(scanRuleN11Source(bad, "scripts/planted.test.mjs"), []);
+  assert.deepEqual(scanRuleN11Source(bad, "scripts/planted.test.ts"), []);
+});
+
+test("TypeScript .ts and .test.ts files are classified and scanned across rules", () => {
+  assert.equal(scanRuleN6Source('const d = mkdtempSync("x");\n', "scripts/a.test.ts").length, 1);
+  assert.deepEqual(
+    scanRuleN6Source('const d = mkdtempSync("x"); try {} finally {}\n', "scripts/a.test.ts"),
+    [],
+  );
+  assert.equal(scanRuleN2Source("const b = process.env.GODOT_BIN;\n", "scripts/a.ts").length, 1);
+  assert.deepEqual(
+    scanRuleN8Source('const env = godotStateEnv("/tmp/x");\n', "scripts/a.test.ts"),
+    [],
+  );
+  assert.equal(scanRuleN3Source("// prose\nexport const x = 1;\n", "scripts/a.ts").length, 1);
+  assert.deepEqual(
+    scanRuleN3Source("// quirk: reason\nexport const x: number = 1;\n", "scripts/a.ts"),
+    [],
+  );
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "check-node-arch-ts-"));
+  try {
+    mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    writeFileSync(
+      path.join(tmp, "scripts", "bad.ts"),
+      'const b = process.env.GODOT_BIN;\nexecSync("pkill -f godot");\n',
+    );
+    writeFileSync(
+      path.join(tmp, "package.json"),
+      JSON.stringify({ scripts: { test: "node --test scripts/*.test.ts" } }),
+    );
+    writeFileSync(
+      path.join(tmp, "scripts", "ok.test.ts"),
+      'const b = process.env.GODOT_BIN;\nconst d = mkdtempSync("x");\n',
+    );
+    const { findings } = checkNodeArch(tmp);
+    const rules = new Set(findings.map((f) => `${f.rule}:${f.file}`));
+    assert.ok(rules.has("N2:scripts/bad.ts"), formatNodeArchFindings(findings));
+    assert.ok(!rules.has("N2:scripts/ok.test.ts"), formatNodeArchFindings(findings));
+    assert.ok(rules.has("N7:scripts/bad.ts"), formatNodeArchFindings(findings));
+    assert.ok(rules.has("N6:scripts/ok.test.ts"), formatNodeArchFindings(findings));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Rule N9 handles TypeScript typed LHS bindings on spawnSync", () => {
+  const checkedSimple = [
+    'import { spawnSync } from "node:child_process";',
+    "const raw: MyRes = spawnSync('echo', ['hi']);",
+    "if (raw.status !== 0) throw new Error('fail');",
+  ].join("\n");
+  assert.deepEqual(scanRuleN9Source(checkedSimple, "scripts/a.ts"), []);
+
+  const uncheckedGeneric = [
+    'import { spawnSync } from "node:child_process";',
+    "const raw: Readonly<SpawnSyncReturns<string>> = spawnSync('echo', ['hi']);",
+    "console.log(raw.stdout);",
+  ].join("\n");
+  assert.deepEqual(
+    scanRuleN9Source(uncheckedGeneric, "scripts/a.ts").map((f) => [f.rule, f.token]),
+    [["N9", "raw"]],
+  );
+
+  const uncheckedDestructured = [
+    'import { spawnSync } from "node:child_process";',
+    "const { stdout }: SpawnSyncReturns<string> = spawnSync('echo', ['hi']);",
+    "console.log(stdout);",
+  ].join("\n");
+  assert.deepEqual(
+    scanRuleN9Source(uncheckedDestructured, "scripts/a.ts").map((f) => [f.rule, f.token]),
+    [["N9", "spawnSync"]],
+  );
+
+  const checkedInlineObjType = [
+    'import { spawnSync } from "node:child_process";',
+    "const raw: { status: number | null; stdout: string } = spawnSync('echo', ['hi']);",
+    "if (raw.status !== 0) throw new Error('fail');",
+  ].join("\n");
+  assert.deepEqual(scanRuleN9Source(checkedInlineObjType, "scripts/a.ts"), []);
+});
+
+test("Rules N9 and N10 handle TypeScript return types with object braces and typed methods", () => {
+  const cleanTsAsync = [
+    "export async function runObj(): Promise<{ readonly ok: boolean }> {",
+    "  return { ok: await work() };",
+    "}",
+    "export async function runUnion(): Promise<{ ok: true } | { ok: false }> {",
+    "  return await work();",
+    "}",
+    "export async function runGeneric<T extends { id: string }>(x: T): Promise<Readonly<{ item: T }>> {",
+    "  return { item: await load(x) };",
+    "}",
+    "class Worker {",
+    "  async run(): Promise<void> {",
+    "    await work();",
+    "  }",
+    "  async fetch<T>(): Promise<{ readonly data: T }> {",
+    "    return { data: await get() };",
+    "  }",
+    "}",
+    "const obj = {",
+    "  async step(): Promise<boolean> {",
+    "    return await next();",
+    "  },",
+    "};",
+  ].join("\n");
+  assert.deepEqual(scanRuleN10Source(cleanTsAsync, "scripts/a.ts"), []);
+
+  const badTopLevelAwait = [
+    "export async function run(): Promise<{ ok: boolean }> {",
+    "  return { ok: true };",
+    "}",
+    "await work();",
+  ].join("\n");
+  assert.deepEqual(
+    scanRuleN10Source(badTopLevelAwait, "scripts/a.ts").map((f) => [f.rule, f.kind, f.line]),
+    [["N10", "top-level-await", 4]],
+  );
+
+  const badDetachedInTypedMethod = [
+    'import { spawn } from "node:child_process";',
+    "class Runner {",
+    "  launch(): { readonly pid: number } {",
+    "    const c = spawn('x', [], { detached: true });",
+    "    process.on('SIGTERM', () => c.kill());",
+    "    return { pid: c.pid ?? 0 };",
+    "  }",
+    "}",
+  ].join("\n");
+  assert.deepEqual(
+    scanRuleN9Source(badDetachedInTypedMethod, "scripts/a.ts").map((f) => [f.rule, f.token]),
+    [["N9", "spawn(detached)"]],
+  );
 });

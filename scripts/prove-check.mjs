@@ -41,11 +41,11 @@ export const MAX_TOTAL_MS = 300_000;
 const TIMINGS = "scripts/sketch-fast.timings.json";
 
 export const isGameTest = (file) => /^sketches\/core-loop\/tests\/[^/]+_test\.gd$/.test(file);
-export const isNodeTest = (file) => /^scripts\/.+\.test\.mjs$/.test(file);
+export const isNodeTest = (file) => /^scripts\/.+\.test\.(?:mjs|ts)$/.test(file);
 export const isGameCode = (file) =>
   /^sketches\/core-loop\/(?!tests\/|addons\/).+\.(?:gd|gdshader|gdshaderinc)$/.test(file);
 export const isToolCode = (file) =>
-  /^(?:scripts|tools\/cloud)\/.+\.(?:mjs|js|py|sh)$/.test(file) && !isNodeTest(file);
+  /^(?:scripts|tools\/cloud)\/.+\.(?:mjs|js|ts|py|sh)$/.test(file) && !isNodeTest(file);
 export const isGameData = (file) =>
   /^sketches\/core-loop\/(?:src\/.+\.(?:json|tscn|tres|heights)|assets\/park\/.+\.(?:json|tres|res|bin))$/.test(
     file,
@@ -90,7 +90,7 @@ export function bareCode(file, text) {
     .join("\n");
 }
 
-const CHECK_NAME = /^(?:sketch:lint|(?:\S*\/)?\w+_test(?:\.gd)?|scripts\/\S+\.test\.mjs)$/;
+const CHECK_NAME = /^(?:sketch:lint|(?:\S*\/)?\w+_test(?:\.gd)?|scripts\/\S+\.test\.(?:mjs|ts))$/;
 
 export function readLines(commits) {
   const found = { checks: [], excuses: [] };

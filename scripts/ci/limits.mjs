@@ -168,7 +168,7 @@ export function check(base, { cwd = REPO_ROOT } = {}) {
     ...WORKFLOWS.flatMap((file) =>
       jobsWithoutLimit(now(file)).map((job) => `${file}: job ${job} has no timeout-minutes`),
     ),
-    ...addedWaits(diff("*.test.mjs", "*.test.js", `${GAME_TESTS}*.gd`)).map(
+    ...addedWaits(diff("*.test.mjs", "*.test.js", "*.test.ts", `${GAME_TESTS}*.gd`)).map(
       (line) =>
         `waits for the clock: ${line}. Wait for the event, or say why at the end of the line: # waits: <why>, in JavaScript // quirk: waits: <why>`,
     ),

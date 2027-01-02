@@ -187,4 +187,11 @@ test("a new fixed wait in a test is red, one with its reason is not", () => {
   assert.equal(addedWaits(diff(`  ${"setTimeout"}(resolve, 500);`)).length, 1);
   assert.deepEqual(addedWaits(`-  ${wait}\n+    ${wait}\n`), []);
   assert.deepEqual(addedWaits(diff("const timer = setTimeout(() => child.kill(), 20_000);")), []);
+  const tsProblems = repo(({ cwd }) => {
+    writeFileSync(path.join(cwd, "scripts/new.test.ts"), `${wait}\n`);
+  });
+  assert.ok(
+    tsProblems.some((line) => /waits for the clock.*new\.test\.ts/.test(line)),
+    tsProblems.join("; "),
+  );
 });

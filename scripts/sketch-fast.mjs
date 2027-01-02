@@ -391,7 +391,8 @@ export function classify(paths) {
   const prefix = SKETCH + "/";
   for (const file of paths) {
     if (file.startsWith(prefix)) out.godot.push(file.slice(prefix.length).replace(/\.uid$/, ""));
-    else if (/\.(mjs|js)$/.test(file) && /^(scripts|tests|tools)\//.test(file)) out.node.push(file);
+    else if (/\.(mjs|js|ts)$/.test(file) && /^(scripts|tests|tools)\//.test(file))
+      out.node.push(file);
     else if (file.endsWith(".md")) out.docs.push(file);
     else out.other.push(file);
   }
@@ -1176,9 +1177,9 @@ export function isAncestorWithFetch(sha, { cwd = root, run = spawnSync } = {}) {
 
 export function nodeTestsFor(changedNode, allNodeTests, readText) {
   const picked = new Set();
-  for (const file of changedNode) if (/\.test\.(mjs|js)$/.test(file)) picked.add(file);
+  for (const file of changedNode) if (/\.test\.(mjs|js|ts)$/.test(file)) picked.add(file);
   const modules = changedNode
-    .filter((file) => !/\.test\.(mjs|js)$/.test(file))
+    .filter((file) => !/\.test\.(mjs|js|ts)$/.test(file))
     .map((file) => path.posix.basename(file));
   if (modules.length === 0) return [...picked].sort();
   for (const test of allNodeTests) {
@@ -2297,7 +2298,7 @@ export function knownFailingOverdueGate(
 export function uncommittedCode(status) {
   return status
     .split("\n")
-    .filter((line) => /\.(?:gd|gdshader|tscn|tres|json|mjs|js|py|sh)"?$/.test(line))
+    .filter((line) => /\.(?:gd|gdshader|tscn|tres|json|mjs|js|ts|py|sh)"?$/.test(line))
     .map((line) => line.slice(3))
     .filter((file) => !file.startsWith("artifacts/"));
 }
@@ -2775,7 +2776,7 @@ async function runMain(registerCleanup) {
     const isPrimaryShard = !options.shard || options.shard.index === 1;
     const pathNodeTests = nodeTestsForPaths(changed.godot);
     if (changed.node.length > 0 || pathNodeTests.length > 0) {
-      const all = git(["ls-files", "*.test.mjs", "*.test.js"])
+      const all = git(["ls-files", "*.test.mjs", "*.test.js", "*.test.ts"])
         .split("\n")
         .filter((file) => file && !file.startsWith(SKETCH) && !file.includes("node_modules"));
       let coveredByCi = [];
