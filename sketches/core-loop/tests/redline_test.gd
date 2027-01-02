@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Redline := preload("res://src/combat/redline.gd")
+const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 # A machine heavier than a fresh ball, so the ram rebounds.
 const HEAVY_KIND := "plated_brute"
@@ -217,7 +218,7 @@ func _run() -> void:
 		red.value = heat
 		_game.ctx.run.damage(10.0, "test")
 	var costs: Array = _hits.map(func(h: Array): return float(h[0]))
-	_check("a hit costs the same at any heat", costs.size() == 4 and costs.all(func(c: float): return is_equal_approx(c, 10.0)),
+	_check("a hit costs the same at any heat", costs.size() == 4 and costs.all(func(c: float): return is_equal_approx(c, 10.0 * ChallengeDials.blow_size())),
 		"10 damage at heat 0, 49, 70 and 100 cost %s" % str(costs))
 
 	# The redline buzz runs for COOK_OFF_S, and stops when redline ends without a blast (a stage
@@ -256,7 +257,7 @@ func _run() -> void:
 	red.tick(Redline.COOK_OFF_S + 0.1, SpeedTier.FAST, centre, 0.0)
 	var cook: Array = _hits.filter(func(h: Array): return h[1] == Redline.COOK_OFF_SOURCE)
 	_check("a cook-off takes its share of the hull", cook.size() == 1
-			and is_equal_approx(float(cook[0][0]), _game.ctx.run.max_hp * Redline.COOK_OFF_SELF_HULL),
+			and is_equal_approx(float(cook[0][0]), _game.ctx.run.max_hp * Redline.COOK_OFF_SELF_HULL * ChallengeDials.blow_size()),
 		"cook-off hits %s, max hull %.1f" % [str(cook), _game.ctx.run.max_hp])
 	_check("a cook-off without force still blasts", near.hp < near_before, "near lost %.1f" % (near_before - near.hp))
 
