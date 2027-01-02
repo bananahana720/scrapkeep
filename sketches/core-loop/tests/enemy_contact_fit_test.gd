@@ -36,7 +36,7 @@ const NEVER_REARS := ["mag_trapper"]
 # The Wardens that wear a body, each with the heights from his middle at which a ball meets him. One that is part of its
 # place, at the Dam and in the Flume, has neither body nor solid without that place.
 const WARDENS := [
-	{"family": "mind", "stage": 5, "mounting": "under_island", "heights": [-5.0, -1.0, 2.0]},
+	{"family": "mind", "stage": 5, "mounting": "under_island", "heights": [-7.5, -5.0, -1.0, 2.0]},
 	{"family": "mind", "stage": 6, "mounting": "spires", "heights": [-1.0, 3.0, 6.0]},
 	{"family": "swarm", "stage": 3, "mounting": "headframe", "heights": [-0.5, 2.0, 5.0]},
 	{"family": "swarm", "stage": 4, "mounting": "sinkhole", "heights": [-0.5, 2.0, 5.0]},

@@ -4,12 +4,12 @@ extends RefCounted
 # that drops takes its shape along. A mounting without a row keeps the plain drum.
 # Row: bone, centre in the bone's space, size, turn in degrees about the bone's Y.
 # Size: a number is a ball's radius and swells with the bone, a Vector2 a drum (radius, height) along the bone's Z, a Vector3 a box,
-# a list of Vector2 a body turned about the bone's Y, each entry a radius and its height.
+# a list of Vector2 a body turned about the bone's Y, each entry a radius and its height. With `true` behind it, it swells too.
 # Keep a drum upright and tilted parts boxes: ExceptionHold.clear_of reads a drum as standing.
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 
 const HAND := [
-	["Lens", Vector3(0.0, 0.0, 0.12), 1.5, 0.0],
+	["Lens", Vector3.ZERO, [Vector2(1.45, -1.38), Vector2(1.7, -0.4), Vector2(1.75, 0.2), Vector2(1.7, 1.3)], 0.0, true],
 	["LensMount", Vector3(0.0, 0.0, 3.27), Vector2(0.29, 3.5), 0.0],
 	["Stalk2", Vector3(0.0, 0.0, 1.34), Vector2(0.88, 5.32), 0.0],
 	["Stalk1", Vector3(0.0, 0.0, 1.2), Vector2(0.86, 5.6), 0.0],
@@ -36,6 +36,9 @@ const HIVE := [
 	["Hull", Vector3(0.0, -0.4, 0.0), [Vector2(0.6, 0.1), Vector2(2.1, 0.5), Vector2(3.0, 2.5), Vector2(3.3, 3.6), Vector2(3.3, 4.4),
 		Vector2(2.95, 5.4), Vector2(2.4, 6.3), Vector2(1.5, 7.1), Vector2(0.6, 7.5)], 0.0],
 ]
+# The small drones that crawl over the hull have bones of their own. Only their backs stand out of it.
+const DRONES := 8
+const DRONE := ["Drone%d", Vector3(0.0, -0.32, 0.1), 0.5, 0.0]
 const NECK := ["Yoke", Vector3.ZERO, [Vector2(1.2, -0.95), Vector2(0.9, 0.15), Vector2(0.35, 0.95)], 0.0]
 const SIDES := 16
 # In the Pit he waits under the deck and his neck comes up through its lid. A solid one would ram a ball that crosses it.
@@ -44,6 +47,7 @@ const ROWS := {"under_island": HAND, "spires": HAND, "headframe": HIVE, "sinkhol
 var _body: CharacterBody3D
 var _skeleton: Skeleton3D
 var _parts: Array[Dictionary] = []
+var _flock: Skeleton3D
 
 
 static func fits(mounting: String, skeleton: Skeleton3D) -> bool:
@@ -54,15 +58,25 @@ func _init(body: CharacterBody3D, mounting: String, skeleton: Skeleton3D) -> voi
 	_body = body
 	_skeleton = skeleton
 	for row in ROWS[mounting]:
-		var bone := skeleton.find_bone(row[0])
-		var size = row[2]
-		var turn := Basis(Vector3.UP, deg_to_rad(row[3]))
-		if size is Vector2:
-			turn = Basis(Vector3.RIGHT, PI * 0.5)
-		var shape := _shape(size)
-		_parts.append({"bone": bone, "at": Transform3D(turn, row[1]), "shape": shape, "radius": size if size is float else 0.0,
-			"rings": size if size is Array else [], "owner": Footprint.mount(body, Vector3.ZERO, shape)})
+		_add(skeleton, row)
+	if HIVE[0] in ROWS[mounting]:
+		for other: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
+			if other.find_bone(DRONE[0] % 0) >= 0:
+				_flock = other
+		for i in DRONES if _flock != null else 0:
+			_add(_flock, [DRONE[0] % i] + DRONE.slice(1))
 	follow()
+
+
+func _add(skeleton: Skeleton3D, row: Array) -> void:
+	var size = row[2]
+	var turn := Basis(Vector3.UP, deg_to_rad(row[3]))
+	if size is Vector2:
+		turn = Basis(Vector3.RIGHT, PI * 0.5)
+	var shape := _shape(size)
+	_parts.append({"skeleton": skeleton, "bone": skeleton.find_bone(row[0]), "at": Transform3D(turn, row[1]), "shape": shape,
+		"size": size, "swells": size is float or row.size() > 4, "swell": 1.0, "rings": size if size is Array else [],
+		"owner": Footprint.mount(_body, Vector3.ZERO, shape)})
 
 
 func release() -> void:
@@ -75,15 +89,26 @@ func follow() -> void:
 	if not is_instance_valid(_skeleton) or not _skeleton.is_inside_tree():
 		return
 	var to_body := _body.global_transform.affine_inverse() * _skeleton.global_transform
+	var flock_to_body := _body.global_transform.affine_inverse() * _flock.global_transform if is_instance_valid(_flock) else to_body
 	for part in _parts:
-		var pose: Transform3D = to_body * _skeleton.get_bone_global_pose(part.bone)
-		if part.shape is SphereShape3D:
-			var swell: float = part.radius * pose.basis.get_scale().x
-			if absf(part.shape.radius - swell) > 0.02:
-				part.shape.radius = swell
+		var skeleton: Skeleton3D = part.skeleton
+		var pose: Transform3D = (to_body if skeleton == _skeleton else flock_to_body) * skeleton.get_bone_global_pose(part.bone)
+		if part.swells:
+			_swell(part, pose.basis.get_scale().x)
 		pose = Transform3D(pose.basis.orthonormalized(), pose.origin) * (part.at as Transform3D)
 		if not _body.shape_owner_get_transform(part.owner).is_equal_approx(pose):
 			_body.shape_owner_set_transform(part.owner, pose)
+
+
+static func _swell(part: Dictionary, factor: float) -> void:
+	if absf(part.swell - factor) <= 0.015:
+		return
+	part.swell = factor
+	if part.shape is SphereShape3D:
+		part.shape.radius = part.size * factor
+		return
+	part.rings = part.size.map(func(ring: Vector2) -> Vector2: return ring * factor)
+	part.shape.points = _turned(part.rings)
 
 
 # Where this bone of the picture is now.
@@ -92,9 +117,13 @@ func place_of(bone: String) -> Transform3D:
 
 
 # The point of the picture nearest to this one, or INF without a part. A point inside a part is its own nearest.
+# The small drones don't count: a ball that passes near would come closest at each of them in turn, and a fight counts
+# a near miss once, where it is closest.
 func nearest(point: Vector3) -> Vector3:
 	var best := Vector3.INF
 	for part in _parts:
+		if part.skeleton != _skeleton:
+			continue
 		var place: Transform3D = _body.global_transform * _body.shape_owner_get_transform(part.owner)
 		var local := place.affine_inverse() * point
 		var shape: Shape3D = part.shape
@@ -134,12 +163,8 @@ static func _on_rings(local: Vector3, rings: Array) -> Vector3:
 
 static func _shape(size) -> Shape3D:
 	if size is Array:
-		var points := PackedVector3Array()
-		for ring: Vector2 in size:
-			for k in SIDES:
-				points.append(Vector3(ring.x, ring.y, 0.0).rotated(Vector3.UP, k * TAU / SIDES))
 		var turned := ConvexPolygonShape3D.new()
-		turned.points = points
+		turned.points = _turned(size)
 		return turned
 	if size is Vector3:
 		var box := BoxShape3D.new()
@@ -153,3 +178,11 @@ static func _shape(size) -> Shape3D:
 	var ball := SphereShape3D.new()
 	ball.radius = size
 	return ball
+
+
+static func _turned(rings: Array) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for ring: Vector2 in rings:
+		for k in SIDES:
+			points.append(Vector3(ring.x, ring.y, 0.0).rotated(Vector3.UP, k * TAU / SIDES))
+	return points
