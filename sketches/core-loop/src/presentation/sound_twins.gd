@@ -119,7 +119,7 @@ const ACT := [
 		"script": "res://src/combat/warden.gd", "fn": "_step_encounter", "token": "_load_ring.show_load("},
 	{"facts": ["ROWS:ultimate_ready", "UI_ROWS:ability_ready"], "traced": true, "what": "the slot's ready swell on the ability bar",
 		"script": "res://src/ui/ability_bar.gd", "fn": "update_slots", "token": "_pulses[id] = PULSE_SECONDS"},
-	{"facts": ["THREAT_ROWS:threat_instant", "THREAT_ROWS:threat_wave", "THREAT_ROWS:threat_projectile", "THREAT_ROWS:threat_lane"], "traced": true, "what": "a boss Hazard's floor mark, repainted each step in the shared threat grammar",
+	{"facts": ["THREAT_ROWS:threat_instant", "THREAT_ROWS:threat_wave", "THREAT_ROWS:threat_projectile", "THREAT_ROWS:threat_lane", "bank:strike_now"], "traced": true, "what": "a boss Hazard's floor mark, repainted each step in the shared threat grammar",
 		"script": "res://src/boss/hazard.gd", "fn": "step", "token": "_paint(reshaped or sliding)",
 		"also": [{"what": "the combat Telegraph's fill advanced each step (the Warden's pulse ring and the crews' telegraphs; audio.gd _warn_threat sounds both kinds)", "script": "res://src/combat/telegraph.gd", "fn": "step", "token": "set_progress(TelegraphRecord.phase_progress(age, warn_seconds))"}]},
 	{"facts": ["WORLD_ROWS:flood_rising", "WORLD_ROWS:trestle_groan", "WORLD_ROWS:lightning_charge", "WORLD_ROWS:ground_slump", "WORLD_ROWS:crust_crack"], "traced": true, "what": "the telegraph mark the natural family lays on the ground at the telegraph action",

@@ -63,7 +63,7 @@ const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
 	"warn_burrow", "warn_bore", "warn_belt", "warn_keg", "warn_stay", "warn_pour", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "warn_jaw", "warn_disc", "warn_tube", "warn_net", "warn_slab", "warn_ballast", "warn_hook", "warn_lens", "warn_vent", "warn_hammer", "warn_rack",
-	"lob_draw", "leave_spot",
+	"lob_draw", "leave_spot", "strike_now",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject", "tele_big_blow", "works_horn",
@@ -131,7 +131,7 @@ const TRIM_DB := {
 	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_keg": -11.5, "warn_stay": -9.5, "warn_pour": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
 	"warn_cut": -11.7, "warn_winch": -12.9, "warn_dive": -7.2,
 	"warn_tether": -6.8, "warn_flap": -12.6, "warn_reel": -6.0,
-	"warn_jaw": -6.9, "warn_disc": -13.3, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.1, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
+	"warn_jaw": -6.9, "warn_disc": -13.3, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.5, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
 	"flank_call": -6.0, "boil_rumble": -10.4,
 	"breach_crack": -4.0,
 	"sable_arpeggio": -3.0, "rivet_hihat_roll": -3.0, "kest_low_thump": -2.0, "tarn_latch_tear": -3.0, "tally_balance_due": -3.0, "cannon_recall": -3.0, "patch_splice_snap": -3.0,
@@ -147,6 +147,7 @@ const TRIM_DB := {
 	"near_whoosh": -6.0, "crit_ping": -5.0, "bomb_blast_1": 0.0, "bomb_blast_2": 0.0, "bomb_blast_3": 0.0, "blow_taken_1": -2.0, "blow_taken_2": -2.0, "hoist_nudge": -7.0, "hoist_prop_out": 0.0,
 	"pool_low_swell": -9.0, "pigs_loose": -7.0, "hoist_miss": -8.0, "hoist_struck": -5.0, "hoist_through": -4.0,
 	"lob_draw": -7.7,
+	"strike_now": -10.5,
 	# About 1.25 dB under the ball's hard blow. warning_under_blow_test asks for 1 dB, and takes differ by 0.05 dB.
 	"leave_spot": -10.4,
 	# Calculated, not yet measured: 3 and 1.5 dB under the ball's own boost.
@@ -1490,6 +1491,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warn_reel()
 		"warn_jaw":
 			return _warn_jaw()
+		"strike_now":
+			return _strike_now()
 		"warn_disc":
 			return _warn_disc()
 		"warn_tube":
@@ -2760,6 +2763,17 @@ static func _warn_jaw() -> PackedFloat32Array:
 	var parts := _on_times([0.0, 0.07, 0.36, 0.43], tooth, 0.9)
 	parts.append([_noise(0.2, 1300.0, 3200.0, 0.0, 0.16), Synth.seconds(0.48), 0.45])
 	parts.append([_knock(4200.0, 70, 3.1), Synth.seconds(0.94), 1.3])
+	return _mix(parts, true)
+
+
+# Two strokes on a thin steel edge, 55 ms apart, the second harder: tones that belong to no chord, over before the blow lands.
+const EDGE_TONES := [[2310.0, 1.0], [3170.0, 1.0], [4090.0, 0.8], [5230.0, 0.5]]
+static func _strike_now() -> PackedFloat32Array:
+	var parts := []
+	for stroke: Array in [[0.0, 0.55], [0.055, 1.0]]:
+		parts.append([_bite(5600.0, 2600.0, 0.02), Synth.seconds(stroke[0]), 1.2 * float(stroke[1])])
+		for tone: Array in EDGE_TONES:
+			parts.append([_tone(0.15, tone[0], tone[0], "sine", 22.0), Synth.seconds(stroke[0]), float(tone[1]) * float(stroke[1]) * 0.6])
 	return _mix(parts, true)
 
 

@@ -70,6 +70,7 @@ const BESIDE := {
 	"warn_tether": [5.0, 0.0, 1.0, false, 1.0],
 	"warn_reel": [5.0, 0.0, 1.0, false, 1.2],
 	"lob_draw": [1.3, 0.0, 1.0, true, 1.5],
+	"strike_now": [5.0, 0.0, 1.0, false, 0.5],
 	"sluice_valve_warning": [5.0, 0.0, 1.0, false, 1.0],
 	"rock_grind_dust_hiss": [5.0, 0.0, 1.0, false, 1.0],
 	"warn_burrow": [5.0, 0.0, 1.0, false, 1.0],
@@ -228,7 +229,7 @@ func _nearest_ones(ball: Vector3, blow: float) -> void:
 		var level := await _loudest(sound, say, 1.0, [sound], func() -> void: _audio.end_attack_warning(said["attack"], true))
 		print("%s in front and near: %.1f dB against the hard blow" % [sound, level - blow])
 		# Without the lift the takes would be of a farther, quieter warning.
-		var lifted: float = SfxBank.trim_db(sound) + SAID_DB + _audio.danger_distance_db(_audio.distance_db(at), true) + MixRows.WARNINGS["near_db"][sound]
+		var lifted: float = SfxBank.trim_db(sound) + SAID_DB + _audio.danger_distance_db(_audio.distance_db(at), true) + MixRows.WARNINGS["near_db"][sound] - _audio.ATTACK_CAMERA_DB
 		_t.check("%s is lifted in every take" % sound, _heard_db.all(func(took): return took.size() == 1 and absf(took[0] - lifted) < 0.05), "%s, wanted %.2f dB" % [_heard_db, lifted])
 		_t.check("%s in front and near stays %.0f dB under the hard blow" % [sound, UNDER_DB], level <= blow - UNDER_DB, "%+.1f dB" % (level - blow))
 		_not_lost("%s in front and near" % sound, level, blow)
