@@ -304,7 +304,7 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	var rolling := Vector3(0.0, 0.0, 22.0)
 	var caught := RideRail.find_nearest_rail(rails, Vector3(1.5, 12.2, 6.0), rolling, RideRail.RAIL_SNAP_RADIUS)
 	var _caught: bool = _t.check("a rail near the ball catches it", String(caught.get("id", "")) == "trestle_1", str(caught))
-	var _faster: bool = _t.near("and sends it off a fifth faster than it came", float(RideRail.rivet_grind(caught, Vector3(1.5, 12.2, 6.0), rolling.length(), 14.0).release_speed),
+	var _faster: bool = _t.near("and sends it off a fifth faster than it came", float(RideRail.rivet_grind(caught, Vector3(1.5, 12.2, 6.0), rolling.length(), 14.0).get("release_speed")),
 		rolling.length() * 1.2, 0.01)
 	var _missed: bool = _t.check("a rail out of reach does not", RideRail.find_nearest_rail(rails, Vector3(40.0, 12.0, 6.0), rolling, RideRail.RAIL_SNAP_RADIUS).is_empty())
 	var targets: Array = c.grapple_targets()
