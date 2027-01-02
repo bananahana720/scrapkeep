@@ -9,10 +9,8 @@
   "switchModelsOnFlag": false,
   "fallbackModel": [],
   "autoCompactEnabled": true,
+  "autoCompactWindow": 280000,
   "subagentPromptCacheTtl": "1h",
-  "env": {
-    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "25"
-  },
   "hooks": {
     "SessionStart": [
       {
