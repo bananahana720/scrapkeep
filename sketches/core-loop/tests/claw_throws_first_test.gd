@@ -54,6 +54,7 @@ func _run() -> void:
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
 		await _ram_and_throw(hz)
+		await _takes_the_next_throw(hz)
 	_game.free()
 	quit(_t.verdict())
 
@@ -94,7 +95,7 @@ func _ahead(metres: float) -> EnemyBase:
 	return enemy
 
 
-func _ram_and_throw(hz: int) -> void:
+func _rolls() -> void:
 	_source.hold = {}
 	for enemy: Node in get_nodes_in_group("enemy"):
 		enemy.remove_from_group("enemy")
@@ -104,6 +105,10 @@ func _ram_and_throw(hz: int) -> void:
 	_game.player.reset_to(START, Vector3.FORWARD * MPS)
 	_game.camera.snap(Vector3.FORWARD, 0.0)
 	await _wait(0.1)
+
+
+func _ram_and_throw(hz: int) -> void:
+	await _rolls()
 	var held := _ahead(20.0)
 	_source.press = {"special_pressed": true, "special_held": true}
 	_source.hold = {"special_held": true, "move": Vector2(0.0, 1.0)}
@@ -134,3 +139,35 @@ func _ram_and_throw(hz: int) -> void:
 	_source.press = {"fire_pressed": true, "fire_held": true}
 	await _wait(0.05)
 	_t.check("%d Hz, with an empty claw the press throws what the ball rams" % hz, _threw == [next], str(_threw))
+
+
+# The ball rams a machine, which then rides before it until the next throw. The clamp closes on that very one: it stays
+# before the ball, and the press throws it from the claw.
+func _takes_the_next_throw(hz: int) -> void:
+	await _rolls()
+	_source.hold = {"move": Vector2(0.0, 1.0)}
+	var ridden := _ahead(14.0)
+	var rides := false
+	for i in hz:
+		await physics_frame
+		var ring: RefCounted = (_game.combat as Combat).machine_throw.ringing
+		rides = ring != null and ring.get("enemy") == ridden and ring.get("held")
+		if rides:
+			break
+	_source.press = {"special_pressed": true, "special_held": true}
+	_source.hold = {"special_held": true, "move": Vector2(0.0, 1.0)}
+	await _wait(0.4)
+	_source.hold = {"move": Vector2(0.0, 1.0)}
+	var rolled: float = _game.player.planar_velocity().length()
+	_rammed.clear()
+	var farthest := 0.0
+	for i in int(0.5 * hz):
+		await physics_frame
+		farthest = maxf(farthest, ridden.global_position.distance_to(_game.player.ball_position()))
+	_t.check("%d Hz, the clamp takes the one that waits for the next throw" % hz, rides and _claw.holds(ridden), "rode %s, held %s" % [rides, _claw.holds(ridden)])
+	_t.check("%d Hz, and keeps it before the ball, which does not run into it" % hz, farthest < 5.5 and ridden not in _rammed and _game.player.planar_velocity().length() > rolled - 3.0,
+		"%.1f m away at most, rammed %s, %.1f to %.1f m/s" % [farthest, ridden in _rammed, rolled, _game.player.planar_velocity().length()])
+	_threw.clear()
+	_source.press = {"fire_pressed": true, "fire_held": true}
+	await _wait(0.05)
+	_t.check("%d Hz, and the press throws it from the claw" % hz, _claw.clamp_hurls.size() == 1 and _claw.clamp_hurls[0]["enemy"] == ridden and _threw.is_empty(), str(_threw))
