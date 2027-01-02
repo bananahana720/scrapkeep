@@ -1,5 +1,6 @@
 extends RigidBody3D
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -579,6 +580,8 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 			if fact[0] == "blink_used":
 				# On the far side, the old approach would score a hit as we leave.
 				_incoming = Vector3.INF
+				var ends: Array = fact[1]
+				BallStep.blinked(ends[0], ends[1])
 			kit_fact.emit(fact[0], fact[1])
 
 

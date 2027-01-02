@@ -6,6 +6,7 @@ extends Node3D
 # closed teal band. Four drop targets with the same colour stand round the mouth and fall as it is made. While the peak runs every light swells and shrinks.
 # Over an open shot hangs the piece it holds: the third shot of a chain decides which one the peak brings.
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const Context := preload("res://src/core/context.gd")
 const Director := preload("res://src/world/director.gd")
 const Horde := preload("res://src/world/horde.gd")
@@ -201,11 +202,14 @@ func _physics_process(delta: float) -> void:
 	var ball: Vector3 = _ctx.player.shown_position()
 	var before := _last_ball
 	_last_ball = ball
-	var rolled := before.is_finite() and before.distance_to(ball) <= PLACED_MPS * delta
+	var rolled := BallStep.rolled(before, ball, PLACED_MPS * delta)
 	var fast: bool = Vector2(ball.x - before.x, ball.z - before.z).length() >= TableRules.FAST_MPS * delta if rolled else false
+	var by_blink := BallStep.by_blink(before, ball, PLACED_MPS * delta)
 	for shot in _shots:
 		var inside := within(shot.at, ball)
-		if inside and fast and not shot.inside:
+		# A blink can enter a shot and leave it in the same step.
+		var entered := inside or by_blink and within(shot.at, Geometry3D.get_closest_point_to_segment(shot.at, before, ball))
+		if entered and fast and not shot.inside:
 			# A ball the park has thrown chose no shot, so it banks none.
 			if rules.banks(shot.id) and not _world().call(&"is_thrown") and _pays():
 				_bank(shot, ball)
