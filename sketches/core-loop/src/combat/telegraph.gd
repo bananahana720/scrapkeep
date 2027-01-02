@@ -50,9 +50,9 @@ var mechanic_tag := ""
 # The kind of the machine whose blow this marks (Roster), empty when nobody says.
 var struck_by := ""
 
-var _painter
+var _painter: Threat.Painter
 # The mark on the floor. Null for one that hangs in the air.
-var _light
+var _light: GroundLight
 var _flashed := false
 var lands_on_live := true
 # What lands here hurts nobody by landing: it cracks the ground and throws dust, without the red flash of a blow.
@@ -78,6 +78,9 @@ var _last_painted_age := -1.0
 # The landing of this blow as far as it is ready (landing_fit.gd). A mark that moves has none.
 var _landing: LandingFit
 var _landing_moves := false
+# The outlines the light shows and the landing was fitted to (_outline).
+var _shown := []
+var _fitted := []
 
 
 static func ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_radius: float, reach := 3.5,
@@ -358,7 +361,14 @@ func _landing_zone(zone: Dictionary, lit: bool) -> Dictionary:
 
 # While it warns, a mark that stays where it is gets its landing ready bit by bit.
 func _prepare_landing() -> void:
-	if _landing_moves or _painter == null or not _painter.same_ground or not lands_on_live or not is_hostile():
+	if _landing_moves or _painter == null or not _painter.same_ground or not lands_on_live:
+		return
+	var now := _outline()
+	if _landing != null and now == _fitted:
+		_landing.step()
+		return
+	_fitted = now
+	if not is_hostile():
 		return
 	var zone := descriptor()
 	if not Threat.lands(zone):
@@ -477,6 +487,7 @@ func set_lamplit() -> void:
 # The strip has no harm left in it: its light goes out. contains() still answers.
 func put_out() -> void:
 	_dark = true
+	_shown = []
 	_shine()
 
 
@@ -484,6 +495,7 @@ func put_out() -> void:
 func soften(strength: float) -> void:
 	if _light != null:
 		_light.strength = strength
+		_shown = []
 		_shine()
 
 
@@ -510,6 +522,7 @@ func begin_at(metres: float) -> void:
 	_from_m = metres
 	if _light != null:
 		_light.from_m = metres
+		_shown = []
 		_shine()
 
 
@@ -517,6 +530,7 @@ func begin_at(metres: float) -> void:
 func keep_low(metres: float) -> void:
 	if _light != null:
 		_light.low_m = metres
+		_shown = []
 		_shine()
 
 
@@ -610,9 +624,22 @@ func _meshed(marks: Array) -> Array:
 	return GroundLight.standing(marks)
 
 
+# All that descriptor() says apart from how far a warning has run. Two equal outlines are the same mark on the same ground.
+func _outline() -> Array:
+	return [center, dir, radius, length, width, half_angle, reach_up, type, shape, color, progress >= 1.0, _body_reach >= 0.0,
+		tall, aerial, air_only, has_flight, launch, bump, _own, _lamplit, _fine_lines, _ground_strike]
+
+
 func _shine() -> void:
 	if _light == null:
 		return
+	# A wave's front and a lamp's flicker move on their own.
+	if type != Threat.Type.WAVE and not _lamplit:
+		var now := _outline()
+		if now == _shown:
+			_light.fill_to(progress)
+			return
+		_shown = now
 	_light.visible = not _dark and (not _ground_strike or progress < 1.0)
 	_light.show_zone(descriptor(), _ground)
 
@@ -637,13 +664,12 @@ func _repaint() -> void:
 		else:
 			_painter.crowd_phase(length, width * 0.5, progress, remaining_warn())
 		return
-	var d := descriptor()
-	if _driven:
-		_painter.drive(Threat.drive(d))
-	else:
-		_painter.paint(_meshed(Threat.marks(d, true)), Threat.MOTION_LAYERS)
+	if not _driven:
+		_painter.paint(_meshed(Threat.marks(descriptor(), true)), Threat.MOTION_LAYERS)
 		_bound_stale = _bound_stale or _bound.size != Vector3.ZERO
-	var fill := Threat.fill_tint(d) if (type == Threat.Type.INSTANT and progress >= 1.0) else Color(0.0, 0.0, 0.0, 0.0)
+	elif _painter.has_motion():
+		_painter.drive(Threat.drive(descriptor()))
+	var fill := Threat.fill_tint(descriptor()) if (type == Threat.Type.INSTANT and progress >= 1.0) else Color(0.0, 0.0, 0.0, 0.0)
 	if fill != _fill_tint and (_painter.has_layer("fill") or (_light == null and not _driven and type == Threat.Type.INSTANT)):
 		_fill_tint = fill
 		_painter.tint("fill", fill)
