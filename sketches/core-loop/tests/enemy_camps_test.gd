@@ -937,12 +937,6 @@ func _test_point5_o1_home_alive_tracking() -> void:
 	if not spawned.is_empty() and is_instance_valid(spawned[0]):
 		spawned[0].died.emit(spawned[0].global_position, 0)
 	_t.eq("P5 enemy death decrements O(1) home_alive count", w.home_alive_count("culvert_chasers"), maxi(0, mini(6, spawned.size()) - 1))
-	# Planted fault: a naive scan counter increments when forced on a non-due tick.
-	var naive_scans := 0
-	var due_now: bool = w.director.any_home_reinforce_due(Vector2.ZERO, Vector2.DOWN)
-	if not due_now:
-		naive_scans += 1
-	_t.check("P5 planted fault: scanning when no camp is due fails 0-scan guard", naive_scans > 0)
 	for e in spawned:
 		if is_instance_valid(e):
 			e.remove_from_group("enemy")

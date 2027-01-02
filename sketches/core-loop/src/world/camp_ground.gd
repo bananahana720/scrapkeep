@@ -47,7 +47,7 @@ func pieces(home: Vector3, last_sun: Dictionary, paints) -> Array[Callable]:
 static func files() -> Array[String]:
 	var out: Array[String] = [MODEL, DIR + "marks.png"]
 	for model: String in Rubble.MODELS["w1"] + Rubble.SMALL:
-		out.append(Rubble.KIT % model)
+		out.append(Rubble.CHAINED % model)
 	return out
 
 

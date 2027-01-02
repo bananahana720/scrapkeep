@@ -20,6 +20,10 @@ const PIP := 3.0
 const PIP_GAP := float(UiTokens.GAP_XS)
 const PULSE_SECONDS := 0.18
 const PULSE_SCALE := 0.12
+# How long the column of a waiting tool burns when a good blow gave it time back, and how softly it rings: an octave
+# under the note it has when it is there.
+const GIVEN_S := 0.35
+const GIVEN_DB := -9.0
 # Semitones from the pilot's own ready sound, all of one chord, and the note of what is carried on the rack.
 const READY_NOTES := {AbilityState.WEAPON: -5, AbilityState.SPECIAL: 0, AbilityState.LINE: 4, AbilityState.SMASH: 7, AbilityState.MOVEMENT: 12}
 const RACK_NOTE := 9
@@ -371,16 +375,23 @@ func _hud_game() -> Variant:
 	return null
 
 
+func _ring_given(tool: String) -> void:
+	_ring(tool, GIVEN_DB, 0.5)
+
+
 # Every tool rings on a note of its own, so the ear knows which one is back.
 func _ring_ready(tool: String) -> void:
 	# The big one has a ring of its own (audio.gd).
-	if tool == AbilityState.ULTIMATE:
-		return
+	if tool != AbilityState.ULTIMATE:
+		_ring(tool, 0.0, 1.0)
+
+
+func _ring(tool: String, db: float, pitch: float) -> void:
 	var game = _hud_game()
 	var presentation = game.get("presentation") if game != null else null
 	var audio = presentation.get("audio") if presentation != null else null
 	if audio != null and audio.has_method("play"):
-		audio.play("ability_ready", 0.0, Harmony.ratio(READY_NOTES.get(tool, RACK_NOTE)), "UI")
+		audio.play("ability_ready", db, pitch * Harmony.ratio(READY_NOTES.get(tool, RACK_NOTE)), "UI")
 
 
 func hide_keys(glyphs: Array[String]) -> void:
@@ -452,7 +463,8 @@ func cooldown_refunded(record: Dictionary) -> void:
 	var slot := String(record.get("slot", ""))
 	if not slots.any(func(entry): return slot_name(entry) == slot):
 		return
-	_refund_pending[slot] = int(_refund_pending.get(slot, 0)) + 1
+	# One at a time: what comes while it burns plays once more after it.
+	_refund_pending[slot] = true
 
 
 func refund_flash_count() -> int:
@@ -467,22 +479,24 @@ func _step_refunds(delta: float) -> void:
 	var was_flashing := not _refund_flashes.is_empty()
 	var game = _hud_game()
 	var player = game.get("player") if game != null else null
-	var abilities = player.get("abilities") if player != null else null
+	var abilities: AbilityState = player.get("abilities") if player != null else null
 	if abilities != null:
-		for record in abilities.drain_refunds():
+		for record: Dictionary in abilities.drain_refunds():
 			cooldown_refunded(record)
 	for slot in _refund_flashes.keys():
 		_refund_flashes[slot] = maxf(0.0, float(_refund_flashes[slot]) - delta)
 		if _refund_flashes[slot] <= 0.0:
 			_refund_flashes.erase(slot)
-	for slot in _refund_pending.keys():
+	for slot: String in _refund_pending.keys():
+		if abilities != null and not abilities.waits(slot):
+			var _dropped := _refund_pending.erase(slot)
+			continue
 		if refund_flash_left(slot) > 0.0:
 			continue
-		_refund_flashes[slot] = PULSE_SECONDS
+		_refund_flashes[slot] = GIVEN_S
+		_ring_given(slot)
 		_refund_count += 1
-		_refund_pending[slot] -= 1
-		if _refund_pending[slot] <= 0:
-			_refund_pending.erase(slot)
+		var _played := _refund_pending.erase(slot)
 	if not _refund_flashes.is_empty() or was_flashing:
 		queue_redraw()
 
@@ -500,7 +514,7 @@ func shake_offset(slot: String) -> Vector2:
 
 # A refusal or a pulse is on its way in some slot.
 func stirring() -> bool:
-	return not _refusals.is_empty() or not _pulses.is_empty()
+	return not _refusals.is_empty() or not _pulses.is_empty() or not _refund_flashes.is_empty()
 
 
 func flash_color(slot: String) -> Color:

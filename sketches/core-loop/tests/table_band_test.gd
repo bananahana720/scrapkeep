@@ -38,6 +38,8 @@ class Table:
 	func shoot(id: String, thrown := false) -> void:
 		var before := rules.phase
 		if rules.shoot(id, thrown):
+			if rules.take_prize(id):
+				events.table_piece_paid.emit()
 			if thrown:
 				events.table_throw_paid.emit(rules.thrown_pay())
 			events.table_shot.emit(id, Vector3.ZERO, rules.mult)
@@ -117,6 +119,7 @@ func _run() -> void:
 	await _no_gap_after_the_parks_own_record()
 	await _banked_peak()
 	await _thrown_in_peak()
+	await _piece_in_peak()
 	await _one_long_loop()
 	quit(t.verdict())
 
@@ -638,6 +641,28 @@ func _thrown_in_peak() -> void:
 		_play(audio, 4.0)
 		_eq("a throw through a shot %s the peak %s" % ["in" if late else "before", "brings its cadence" if late else "brings none"],
 			[table.rules.phase, "return" in _names(_came(audio.ace, from))], ["", late])
+		await _close(game)
+
+
+# The ball fetches the piece, which is all that the peak pays. One that is left lying brings nothing.
+func _piece_in_peak() -> void:
+	for fetched: bool in [true, false]:
+		var game := _boot()
+		var audio := game.audio
+		var table := Table.new(game.events)
+		table.mode()
+		_play(audio, 2.5)
+		table.beat(TableRules.PEAK_WRECKS)
+		table.rules.bring("e")
+		_play(audio, 2.0)
+		table.shoot("e" if fetched else "d")
+		var _lost := table.rules.lose()
+		_play(audio, 2.0)
+		var from := audio.ace.clock
+		table.time_out()
+		_play(audio, 4.0)
+		_eq("a piece %s" % ("fetched in the peak brings its cadence" if fetched else "nobody fetches brings none"),
+			[table.rules.phase, "return" in _names(_came(audio.ace, from))], ["", fetched])
 		await _close(game)
 
 
