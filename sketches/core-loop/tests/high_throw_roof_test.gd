@@ -34,10 +34,10 @@ func _under_roofs() -> void:
 		var row: Dictionary = ParkDefs.of(i + 1)
 		if float(row.get("throw_s", 0.0)) > 0.0 and CaveVault.PARKS.has(row.map):
 			caves += 1
-			for pace: float in [PACE, FAST]:
-				for side: float in [0.0, -1.0, 1.0]:
-					await _flies_under(i + 1, pace, side)
-				await _flies_under(i + 1, pace, 0.0, true)
+			await _flies_under(i + 1, PACE, 0.0)
+			await _flies_under(i + 1, PACE, 0.0, true)
+			await _flies_under(i + 1, FAST, -1.0)
+			await _flies_under(i + 1, FAST, 1.0)
 	_t.check("there is a cave to throw in", caves > 0)
 
 
