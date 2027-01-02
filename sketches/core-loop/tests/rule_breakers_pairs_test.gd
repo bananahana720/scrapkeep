@@ -18,6 +18,8 @@ func _run() -> void:
 	near_wall.rotation.y = PI / 2.0
 	var side_wall := _block(_base + Vector3(0, 2, 17.0))
 	await _off_the_wall()
+	await _off_the_second_wall()
+	await _with_the_boulder()
 	await _past_the_falling()
 	near_wall.free()
 	side_wall.free()
@@ -77,6 +79,57 @@ func _off_the_wall() -> void:
 	_t.check("off: without a slam it ends by itself", wall.falling().is_empty() and not wall.lifted(), "")
 	_clear(left)
 	_drop("no_floor")
+	_drop("wrong_way_down")
+	await _ticks(3)
+
+
+# They come to a second wall faster than they are thrown off it, and still they turn round.
+func _off_the_second_wall() -> void:
+	var wall: Node3D = _hold("wrong_way_down")
+	for wait: float in [0.35, 0.45]:
+		await _still()
+		var pack := _row(4)
+		await _ticks(3)
+		wall.turn_down(_base + Vector3(16.9, 1, 0), Vector3.LEFT)
+		await _seconds(0.25)
+		wall.turn_down(_base + Vector3(0, 1, 15.9), Vector3.FORWARD)
+		await _seconds(wait)
+		wall.lift(30.0)
+		await _seconds(0.9)
+		_t.check("second: they are thrown off that one too", pack.all(func(enemy: Node3D) -> bool: return enemy.global_position.z < _base.z + 4.0), "")
+		for enemy: Node3D in pack:
+			enemy.set("hp", 9999.0)
+		_t.eq("second: and all are driven back", wall.drive(), 4)
+		await _seconds(1.6)
+		_t.check("second: from far out they still get there", _least(pack) > 60.0, "%.0f" % _least(pack))
+		wall.forget()
+		_clear(pack)
+		await _ticks(3)
+	_drop("wrong_way_down")
+
+
+# The boulder keeps out of it unless the ball sends it.
+func _with_the_boulder() -> void:
+	var wall: Node3D = _hold("wrong_way_down")
+	var pot: Node3D = _hold("the_pot")
+	await _still()
+	pot.take(_base + Vector3(6, 0, 8), 60)
+	await _seconds(0.6)
+	var pack := _row(4)
+	await _ticks(3)
+	wall.turn_down(_base + Vector3(16.9, 1, 0), Vector3.LEFT)
+	await _seconds(0.4)
+	wall.lift(30.0)
+	await _seconds(0.7)
+	for enemy: Node3D in pack:
+		enemy.set("hp", 9999.0)
+	wall.drive()
+	await _seconds(1.5)
+	_t.eq("boulder: it starts no game of its own", wall.volleys(), 0)
+	_t.check("boulder: and takes nothing off the blow", _least(pack) > 90.0, "%.0f" % _least(pack))
+	pot.forget()
+	_clear(pack)
+	_drop("the_pot")
 	_drop("wrong_way_down")
 	await _ticks(3)
 

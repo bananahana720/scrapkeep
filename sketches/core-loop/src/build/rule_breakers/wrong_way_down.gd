@@ -208,7 +208,7 @@ func _take_hold() -> void:
 
 # The boulder strikes a wall. True when it is in the game: then it flies back free.
 func meet_boulder(at: Vector3, normal: Vector3, speed: float, sent: bool) -> bool:
-	if not live() or speed < p("min_speed") or not sent and (_left <= 0.0 or _volleys > 0):
+	if not live() or speed < p("min_speed") or not sent and (_left <= 0.0 or _volleys > 0 or _thrown()):
 		return false
 	var again := _left > 0.0 and normal.dot(_wall) > SAME_WALL
 	if not again:
@@ -244,11 +244,24 @@ func lift(speed: float) -> bool:
 	_hit.clear()
 	_pull = 0.0
 	_left = 2.0 * speed / RISE_FALL + HOME_S
+	_turn_round(_wall * speed)
 	return true
+
+
+# A knock only counts if it is the stronger one, so what they have from their fall is taken off them first.
+func _turn_round(to: Vector3) -> void:
+	for enemy in _falling:
+		if throwable(enemy, p("most_weight")):
+			enemy.call("redirect_knock", to, to.length())
 
 
 func lifted() -> bool:
 	return _rise > 0.0
+
+
+# From the throw off the wall until they are home again the boulder stays out of it, unless the ball sends it.
+func _thrown() -> bool:
+	return _rise > 0.0 or not _driven.is_empty()
 
 
 # Back into the wall, all of it: how many that were. Each one strikes the harder the further out it was.
@@ -259,7 +272,9 @@ func drive() -> int:
 			_driven[enemy.get_instance_id()] = maxf(0.0, (enemy.global_position - _at).dot(_wall))
 	_rise = 0.0
 	_pull = 0.0
-	_left = HOME_S
+	var furthest: float = _driven.values().max() if not _driven.is_empty() else 0.0
+	_left = HOME_S + furthest / p("drive_speed")
+	_turn_round(-_wall * p("drive_speed"))
 	return _driven.size()
 
 
@@ -317,7 +332,7 @@ func _fall(speed: float) -> void:
 			var way := _down_from(enemy.global_position) if speed > 0.0 else _wall
 			enemy.call("knock", way + Vector3.UP * OFF_FLOOR, absf(speed) * weight(enemy))
 	var boulder := rules.boulder()
-	if boulder != null and _volleys == 0 and (boulder.global_position - _at).dot(_wall) > 0.0 and boulder.global_position.distance_to(_at) < p("radius") * 1.5:
+	if boulder != null and _volleys == 0 and not _thrown() and (boulder.global_position - _at).dot(_wall) > 0.0 and boulder.global_position.distance_to(_at) < p("radius") * 1.5:
 		boulder.call("fling", _down_from(boulder.global_position) * speed)
 
 
@@ -331,9 +346,13 @@ func _down_from(here: Vector3) -> Vector3:
 
 
 func _lay_shadows() -> void:
+	# An eye behind the wall looks through it: there the marks on it would hang before the picture.
+	var lens := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var seen := _left > 0.0 and lens != null and (lens.global_position - _at).dot(_wall) > 0.0
+	_mark.visible = seen
 	for i in _shadows.size():
 		var shadow := _shadows[i]
-		shadow.visible = _left > 0.0 and i < _falling.size() and not _hit.has(_falling[i].get_instance_id())
+		shadow.visible = seen and i < _falling.size() and not _hit.has(_falling[i].get_instance_id())
 		if shadow.visible:
 			var here := _falling[i].global_position
 			var high := maxf(0.0, (here - _at).dot(_wall))
