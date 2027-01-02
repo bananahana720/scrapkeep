@@ -1027,7 +1027,8 @@ func coming_arm(ball: Vector3, travel: Vector3) -> Dictionary:
 		return {}
 	var pace := absf(broom_rate()) * far
 	var left := maxf(0.0, BROOM_START - age) + maxf(0.0, _arm_reaches(ball) - BROOM_HALF / pace)
-	if left > BROOM_LEAD or travel.dot(ball.normalized().rotated(Vector3.UP, direction * PI * 0.5)) >= pace:
+	var spared := age + left - thrown <= DamageRule.BOSS_SPARES_S
+	if left > BROOM_LEAD or spared or travel.dot(ball.slide(Vector3.UP).normalized().rotated(Vector3.UP, direction * PI * 0.5)) >= pace:
 		return {}
 	return {"at": Vector3.BACK.rotated(Vector3.UP, broom) * far, "share": 1.0 - left / BROOM_LEAD}
 

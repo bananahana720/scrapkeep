@@ -64,7 +64,7 @@ func _run() -> void:
 	await _broom_heard_and_seen_past()
 	await _floor_goes_first()
 	_far_apart()
-	t.check("every check was reached", t.checks == 56, "%d of 56" % t.checks)
+	t.check("every check was reached", t.checks == 57, "%d of 57" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -306,7 +306,9 @@ func _broom_told() -> void:
 			told += int(not boss.coming_blow().is_empty())
 		t.check("a ball %.0f m out, where no strip lies, is told nothing" % far, told == 0 and hits.is_empty(), "%d ticks, %s" % [told, hits])
 	# It rolls round before the arm, a little faster than that or slower.
-	for pace in [1.15, 0.6]:
+	for way: Array in [[1.05, 18.0], [1.05, 8.0], [0.6, 18.0]]:
+		var pace: float = way[0]
+		var far: float = way[1]
 		await _first_strip(false)
 		var told := 0
 		var turn: float = f.broom + 0.5
@@ -317,13 +319,13 @@ func _broom_told() -> void:
 			if f.age >= Floors.BROOM_START:
 				turn += rate / Engine.physics_ticks_per_second
 			var out := Vector3.BACK.rotated(Vector3.UP, turn)
-			var spot: Vector3 = boss.arena_center() + out * 18.0
+			var spot: Vector3 = boss.arena_center() + out * far
 			spot.y = boss.ground_height_at(spot) + 1.0
-			ball.reset_to(spot, out.rotated(Vector3.UP, PI * 0.5) * rate * 18.0)
+			ball.reset_to(spot, out.rotated(Vector3.UP, PI * 0.5) * rate * far)
 			told += int(not boss.coming_blow().is_empty())
 			await physics_frame
 			ticks += 1
-		t.check("a ball that outruns the arm is told nothing" if pace > 1.0 else "one that is too slow for that is told", (told == 0 and hits.is_empty()) if pace > 1.0 else told > 0, "%d ticks, %s" % [told, hits])
+		t.check("a ball %.0f m out that just outruns the arm is told nothing" % far if pace > 1.0 else "one that is too slow for that is told", (told == 0 and hits.is_empty()) if pace > 1.0 else told > 0, "%d ticks, %s" % [told, hits])
 
 
 # Whoever looks elsewhere hears the side the broom comes from. It may stop right before the eye,
