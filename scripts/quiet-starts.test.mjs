@@ -85,7 +85,7 @@ const loud = (text) => startLists(code(text)).filter((list) => !silent(list));
 function tools() {
   const scripts = path.join(REPO_ROOT, "scripts");
   return readdirSync(scripts, { recursive: true })
-    .filter((file) => file.endsWith(".mjs") && !file.endsWith(".test.mjs"))
+    .filter((file) => /\.(?:mjs|ts)$/.test(file) && !/\.test\.(?:mjs|ts)$/.test(file))
     .map((file) => ({ file, text: readFileSync(path.join(scripts, file), "utf8") }));
 }
 

@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 
 import { isMain } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
-import { settleState } from "./lib/run-state.mjs";
+import { settleState } from "./lib/run-state.ts";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6|--camp [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--travel=4] [--hud] [--size=2560x1440] [--stay=600] [--tour="home 7; snap"] [--pilot=pylon_engineer] [--ball-look=forged]

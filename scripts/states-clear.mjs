@@ -3,7 +3,7 @@ import { existsSync, realpathSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import { isMain, parseCliArgs } from "./lib/cli.mjs";
-import { KEPT_MARK } from "./lib/run-state.mjs";
+import { KEPT_MARK } from "./lib/run-state.ts";
 import { findStates, gigabytes, inUse, measureState, statesDir } from "./lib/state-folders.mjs";
 
 const HELP = `npm run states:clear            lists the old private game folders of this checkout

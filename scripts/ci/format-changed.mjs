@@ -15,10 +15,10 @@ const FORMAT_ROOT_DIRS = [
   "project-guide/handoff/sitting-kit",
   ".agents/hooks",
 ];
-const JS_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
+const JS_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts"]);
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "artifacts", "fixtures"]);
 const JS_FILE =
-  /^(?:scripts|tests|tools|project-guide\/handoff\/sitting-kit|\.agents\/hooks)\/(?!fixtures\/).*\.(?:js|mjs|cjs)$/;
+  /^(?:scripts|tests|tools|project-guide\/handoff\/sitting-kit|\.agents\/hooks)\/(?!fixtures\/).*\.(?:js|mjs|cjs|ts)$/;
 
 export function allFormatTargets(cwd = root) {
   const found = [];
@@ -96,7 +96,7 @@ if (isMain(import.meta.url)) {
         : changedFilesSince(opts.base);
     const targets = filterFormatTargets(candidates);
     if (targets.length === 0) {
-      console.log("format-changed: 0 JS/MJS files to check");
+      console.log("format-changed: 0 JS/MJS/TS files to check");
       process.exitCode = 0;
     } else {
       const bin = path.join(

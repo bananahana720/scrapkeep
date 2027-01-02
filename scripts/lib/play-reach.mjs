@@ -3,7 +3,7 @@ import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, launch, local, userDir } from "./play-runtime.mjs";
-import { settleState } from "./run-state.mjs";
+import { settleState } from "./run-state.ts";
 
 export async function reach(stage, name) {
   const all = stage === "all";

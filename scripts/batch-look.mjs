@@ -9,7 +9,7 @@ import { gitExec } from "./lib/git.mjs";
 import { answers, changed, HIGH, LEVELS, paired, verdicts, WIDE } from "./lib/look-pairs.mjs";
 import { launch, played } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
-import { settleState } from "./lib/run-state.mjs";
+import { settleState } from "./lib/run-state.ts";
 
 const HOME = path.join(REPO_ROOT, "artifacts/local/batch-look");
 const TOOL = "sketches/core-loop/tools/batch_look.gd";

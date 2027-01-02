@@ -4,7 +4,7 @@ import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
-import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.ts";
 
 const root = REPO_ROOT;
 const sketch = path.join(root, "sketches/core-loop");

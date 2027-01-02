@@ -4,7 +4,7 @@ import { once } from "node:events";
 import path from "node:path";
 import { isMain } from "./lib/cli.mjs";
 import { copySave, launch, savePath, userDir } from "./lib/play-runtime.mjs";
-import { settleState } from "./lib/run-state.mjs";
+import { settleState } from "./lib/run-state.ts";
 
 const usage = `Usage: node scripts/run-arc.mjs <new folder> [--policy=skipper] [--seed=1] [--save=<folder>] [--minutes=90] [--self-play-...]
 The self-play bot plays the default game without a window. <folder>/arc.ndjson gets one row a second: health, armour, speed, machines near, words on screen. <folder>/play.log gets the bot's own words.`;

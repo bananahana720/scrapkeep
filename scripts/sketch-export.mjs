@@ -30,7 +30,7 @@ import {
   isolatedXdgStateEnv,
   resolveGodotBinary,
 } from "./lib/godot-runtime.mjs";
-import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.ts";
 
 const root = REPO_ROOT;
 const binary = resolveGodotBinary();

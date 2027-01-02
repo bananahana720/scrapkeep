@@ -11,7 +11,7 @@ import {
   requireGodotBinary,
 } from "./lib/godot-runtime.mjs";
 import { fps } from "./lib/play-input.mjs";
-import { claimState } from "./lib/run-state.mjs";
+import { claimState } from "./lib/run-state.ts";
 import { frames } from "./lib/play-movie.mjs";
 import { launch, local, root } from "./lib/play-runtime.mjs";
 

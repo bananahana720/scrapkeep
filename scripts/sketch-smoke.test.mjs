@@ -118,7 +118,7 @@ function copySmokeScripts(dir) {
   }
   cpSync(new URL("./lib", import.meta.url), path.join(dir, "scripts", "lib"), {
     recursive: true,
-    filter: (src) => !src.endsWith(".test.mjs"),
+    filter: (src) => !/\.test\.(?:mjs|ts)$/.test(src),
   });
 }
 

@@ -14,7 +14,7 @@ import {
   median,
   summarizeRun,
 } from "./checkpoint.mjs";
-import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.ts";
 
 export const MAX_WALL_MS = 60 * 60_000;
 export const MAX_FLAKE_RATE = 0.01;

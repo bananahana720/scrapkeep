@@ -64,7 +64,12 @@ import {
 } from "./ui-audit.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
-import { ENGINE_TESTS, discoverCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { ENGINE_TESTS, discoverCiTestFiles } from "./ci/node-tests.mjs";
+import {
+  assertShardSpec,
+  parseShardSpec,
+  shuffleDeterministic as shuffleFiles,
+} from "./lib/shard.ts";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
@@ -387,21 +392,7 @@ export function parseArgs(argv) {
     else if (arg === "--joined") options.joined = true;
     else if (arg === "--shard") {
       if (i + 1 >= argv.length) throw new Error("--shard requires INDEX/TOTAL");
-      const raw = argv[++i];
-      if (!/^\d+\/\d+$/.test(raw)) {
-        throw new Error(`--shard must be INDEX/TOTAL (for example 1/2); got "${raw}"`);
-      }
-      const [index, total] = raw.split("/").map(Number);
-      if (
-        !Number.isSafeInteger(index) ||
-        !Number.isSafeInteger(total) ||
-        index < 1 ||
-        total < 1 ||
-        index > total
-      ) {
-        throw new Error(`--shard ${raw} out of range`);
-      }
-      options.shard = { index, total };
+      options.shard = parseShardSpec(argv[++i], "1/2");
     } else if (arg === "--test") {
       if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
         throw new Error("--test requires a test name or glob");
@@ -432,7 +423,8 @@ export function classify(paths) {
   const prefix = SKETCH + "/";
   for (const file of paths) {
     if (file.startsWith(prefix)) out.godot.push(file.slice(prefix.length).replace(/\.uid$/, ""));
-    else if (/\.(mjs|js)$/.test(file) && /^(scripts|tests|tools)\//.test(file)) out.node.push(file);
+    else if (/\.(mjs|js|ts)$/.test(file) && /^(scripts|tests|tools)\//.test(file))
+      out.node.push(file);
     else if (file.endsWith(".md")) out.docs.push(file);
     else out.other.push(file);
   }
@@ -790,16 +782,7 @@ function sliceShardRows(rows, index, total) {
 
 export function shardLanePlan(lanePlan, shard, width = 1) {
   if (!shard) return lanePlan;
-  const { index, total } = shard;
-  if (
-    !Number.isInteger(total) ||
-    total < 1 ||
-    !Number.isInteger(index) ||
-    index < 1 ||
-    index > total
-  ) {
-    throw new Error(`--shard ${index}/${total} out of range`);
-  }
+  const { index, total } = assertShardSpec(shard);
   const parallel = sliceShardRows(lanePlan.parallel, index, total);
   const solo = sliceShardRows(lanePlan.solo, index, total);
   const parallelMs = parallel.reduce((sum, row) => sum + row.ms, 0);
@@ -856,18 +839,7 @@ export function dedupePlantJobs(jobs) {
 
 export function shardPlantJobs(jobs, shard = null, timings = {}) {
   const deduped = dedupePlantJobs(jobs);
-  if (shard) {
-    const { index, total } = shard;
-    if (
-      !Number.isInteger(total) ||
-      total < 1 ||
-      !Number.isInteger(index) ||
-      index < 1 ||
-      index > total
-    ) {
-      throw new Error(`--shard ${index}/${total} out of range`);
-    }
-  }
+  if (shard) assertShardSpec(shard);
   if (deduped.length === 0) return [];
   const total = shard ? shard.total : 1;
   const index = shard ? shard.index : 1;
@@ -1133,6 +1105,31 @@ export function nodeSkipLines(tap) {
   return skips.length ? [`  notes for node tests: ${skips.length} skipped`, ...skips] : [];
 }
 
+function tapFailureLines(tap) {
+  const out = [];
+  let inError = false;
+  let errorIndent = 0;
+  for (const line of String(tap ?? "").split("\n")) {
+    const trimmed = line.trim();
+    if (inError) {
+      const indent = line.length - line.trimStart().length;
+      if (!trimmed || indent > errorIndent) {
+        if (trimmed) out.push(line);
+        continue;
+      }
+      inError = false;
+    }
+    if (/^not ok|error:|location:/.test(trimmed)) {
+      out.push(line);
+      if (/^error:\s*\|/.test(trimmed)) {
+        inError = true;
+        errorIndent = line.length - line.trimStart().length;
+      }
+    }
+  }
+  return out.slice(0, 40).join("\n");
+}
+
 export function reportNodeStage(node, nodeTests, { stage, log }) {
   const skipped = nodeSkipLines(node.stdout);
   const ok = stage("node tests", node.status === 0, {
@@ -1141,14 +1138,7 @@ export function reportNodeStage(node, nodeTests, { stage, log }) {
     skipped: skipped.slice(1).map((line) => line.trim()),
   });
   for (const line of skipped) log(line);
-  if (!ok)
-    log(
-      (node.stdout || "")
-        .split("\n")
-        .filter((line) => /^not ok|error:|location:/.test(line.trim()))
-        .slice(0, 40)
-        .join("\n"),
-    );
+  if (!ok) log(tapFailureLines(node.stdout));
   return ok;
 }
 
@@ -1300,10 +1290,12 @@ export function isAncestorWithFetch(sha, { cwd = root, run = spawnSync } = {}) {
 }
 
 export function nodeTestsFor(changedNode, allNodeTests, readText) {
+  const existing = new Set(allNodeTests);
   const picked = new Set();
-  for (const file of changedNode) if (/\.test\.(mjs|js)$/.test(file)) picked.add(file);
+  for (const file of changedNode)
+    if (existing.has(file) && /\.test\.(mjs|js|ts)$/.test(file)) picked.add(file);
   const modules = changedNode
-    .filter((file) => !/\.test\.(mjs|js)$/.test(file))
+    .filter((file) => !/\.test\.(mjs|js|ts)$/.test(file))
     .map((file) => path.posix.basename(file));
   if (modules.length === 0) return [...picked].sort();
   for (const test of allNodeTests) {
@@ -2480,7 +2472,7 @@ export function knownFailingOverdueGate(
 export function uncommittedCode(status) {
   return status
     .split("\n")
-    .filter((line) => /\.(?:gd|gdshader|tscn|tres|json|mjs|js|py|sh)"?$/.test(line))
+    .filter((line) => /\.(?:gd|gdshader|tscn|tres|json|mjs|js|ts|py|sh)"?$/.test(line))
     .map((line) => line.slice(3))
     .filter((file) => !file.startsWith("artifacts/"));
 }
@@ -2869,7 +2861,9 @@ async function runMain(registerCleanup) {
     const changes = readChanges(diffBase, changed.godot);
     if (!options.shard || options.shard.index === 1) {
       const lost = guardFindings(index, known, changes, {
-        touched: touchedTests.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
+        touched: touchedTests.filter(
+          (rel) => index.files.has(rel) && !isBot(sourceOf(sketchDir, rel)),
+        ),
         isNew: newTests,
       });
       for (const test of touchedTests)
@@ -2978,7 +2972,7 @@ async function runMain(registerCleanup) {
   if (!namedMode) {
     const pathNodeTests = nodeTestsForPaths(changed.godot);
     if (changed.node.length > 0 || pathNodeTests.length > 0) {
-      const all = git(["ls-files", "*.test.mjs", "*.test.js"])
+      const all = git(["ls-files", "*.test.mjs", "*.test.js", "*.test.ts"])
         .split("\n")
         .filter((file) => file && !file.startsWith(SKETCH) && !file.includes("node_modules"));
       let coveredByCi = [];

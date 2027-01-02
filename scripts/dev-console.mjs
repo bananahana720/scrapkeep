@@ -27,7 +27,7 @@ import { CORES, enterQueue } from "./lib/queue.mjs";
 import { ensureStems } from "./stems-sync.mjs";
 import { buildVisualQaPack, decodePng } from "./visual-qa-pack.mjs";
 import { materializeSandbox, releaseSlotLock, validateSlotName } from "./worktree-sandbox.mjs";
-import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.ts";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const SKETCH_DIR = path.join(REPO_ROOT, "sketches", "core-loop");

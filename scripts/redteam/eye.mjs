@@ -20,7 +20,7 @@ import {
   readerBrief,
   readerPack,
 } from "./lib.mjs";
-import { claimState, KEEP_SWITCH, settleState } from "../lib/run-state.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "../lib/run-state.ts";
 
 const root = REPO_ROOT;
 const sketch = path.join(root, "sketches/core-loop");

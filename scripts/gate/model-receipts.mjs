@@ -1,11 +1,20 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isMain, parseKeyValueFlags, writeJsonAtomic } from "../lib/cli.mjs";
-import { gitExec } from "../lib/git.mjs";
-import { xdgDataHome } from "../lib/godot-runtime.mjs";
+import { isMain, parseKeyValueFlags, writeJsonAtomic } from "../lib/cli.ts";
+import { gitExec } from "../lib/git.ts";
+import { xdgDataHome } from "../lib/godot-runtime.ts";
+import { readOrRenderFormalConfig } from "./formal-configs.ts";
 
 export const FORMAL_DIR = "sketches/core-loop/formal";
 export const MANIFEST_REL = `${FORMAL_DIR}/sync-manifest.json`;
@@ -537,11 +546,12 @@ export function findJar(arg) {
   );
 }
 
-function runTlc({ java, jar, workers, minutes, models, spec, cfg }) {
+function runTlc({ java, jar, workers, minutes, models, spec, cfg, cfgText }) {
   const dir = mkdtempSync(join(tmpdir(), "model-receipt-"));
   try {
     copyFileSync(join(models, spec), join(dir, spec));
-    copyFileSync(join(models, cfg), join(dir, cfg));
+    if (cfgText !== undefined) writeFileSync(join(dir, cfg), cfgText, "utf8");
+    else copyFileSync(join(models, cfg), join(dir, cfg));
     const r = spawnSync(
       java,
       [
@@ -688,16 +698,24 @@ export function produce(id, { root, head, java, jar, workers, minutes, log = () 
       : git(root, ["diff", "--name-only", sync, "--", ...covered])
           .split("\n")
           .filter(Boolean);
-  const check = (cfg) => {
-    log(`${id}: TLC ${row.spec} ${cfg}`);
-    return runTlc({ java, jar, workers, minutes, models, spec: row.spec, cfg });
+  const loadCfgText = (cfg) => {
+    const text = readOrRenderFormalConfig(cfg, { root, modelsDir: models });
+    if (text === null) throw new Error(`${id}: missing formal config ${cfg}`);
+    return text;
   };
-  const real = row.real.map((r) => ({ ...r, parsed: check(r.cfg) }));
-  const plants = row.plants.map((p) => ({
-    ...p,
-    rules: cfgRules(readFileSync(join(models, p.cfg), "utf8")),
-    parsed: check(p.cfg),
-  }));
+  const check = (cfg, cfgText) => {
+    log(`${id}: TLC ${row.spec} ${cfg}`);
+    return runTlc({ java, jar, workers, minutes, models, spec: row.spec, cfg, cfgText });
+  };
+  const real = row.real.map((r) => ({ ...r, parsed: check(r.cfg, loadCfgText(r.cfg)) }));
+  const plants = row.plants.map((p) => {
+    const text = loadCfgText(p.cfg);
+    return {
+      ...p,
+      rules: cfgRules(text),
+      parsed: check(p.cfg, text),
+    };
+  });
   return buildReceipt({ head, real, plants, drift: { sync, files }, gaps: row.gaps });
 }
 

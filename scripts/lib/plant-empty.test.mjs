@@ -36,6 +36,16 @@ test("an emptied function gives back the blank of its type and loads", () => {
   assert.equal(blankOf("void"), "");
   const tool = "export function a(\n  b,\n  { c = 1 } = {},\n) {\n  return b;\n}\n";
   assert.match(emptied("a.mjs", tool, "a"), /\) \{\n {2}return;\n {2}return b;/);
+  const tsTool =
+    "export function format<T>(\n  x: T,\n): { readonly value: T } {\n  return { value: x };\n}\n";
+  assert.match(emptied("a.ts", tsTool, "format"), /: \{ readonly value: T \} \{\n {2}return;/);
+  assert.deepEqual(
+    addedFunctions(
+      [{ file: "scripts/lib/a.ts", old: "", now: tsTool }],
+      'import { format } from "./a.ts"; format(1);',
+    ),
+    [{ file: "scripts/lib/a.ts", name: "format", isNamed: true }],
+  );
 });
 
 const go = async (runs, functions = [{ name: "a", isNamed: true }]) => {

@@ -16,7 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-import { claimState, settleState } from "./lib/run-state.mjs";
+import { claimState, settleState } from "./lib/run-state.ts";
 import { toolArgs } from "./look-walk.mjs";
 import { checkStates } from "./preflight.mjs";
 import { statesClear, surveyStates } from "./states-clear.mjs";

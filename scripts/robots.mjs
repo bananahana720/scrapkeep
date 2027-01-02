@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { isMain, REPO_ROOT } from "./lib/cli.mjs";
 import { launch, played } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
-import { hasTrouble, settleState } from "./lib/run-state.mjs";
+import { hasTrouble, settleState } from "./lib/run-state.ts";
 
 const HELP = `Robot players roll through the parks without a screen and list the places where a ball gets caught.
 

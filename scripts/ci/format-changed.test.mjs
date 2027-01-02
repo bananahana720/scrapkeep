@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { changedFilesSince, filterFormatTargets, parseFormatArgs } from "./format-changed.mjs";
 
-test("filterFormatTargets keeps only existing JS/MJS files in supported roots", () => {
+test("filterFormatTargets keeps only existing JS/MJS/TS files in supported roots", () => {
   const existing = new Set([
     "scripts/ci/check-budget.mjs",
+    "scripts/lib/exec.ts",
     "tests/play.test.js",
     "project-guide/handoff/sitting-kit/serve.mjs",
     ".agents/hooks/safety-gate.mjs",
@@ -16,6 +17,7 @@ test("filterFormatTargets keeps only existing JS/MJS files in supported roots", 
     [
       "scripts/ci/check-budget.mjs",
       "scripts/ci/check-budget.mjs",
+      "scripts/lib/exec.ts",
       "tests/play.test.js",
       "project-guide/handoff/sitting-kit/serve.mjs",
       ".agents/hooks/safety-gate.mjs",
@@ -30,6 +32,7 @@ test("filterFormatTargets keeps only existing JS/MJS files in supported roots", 
     ".agents/hooks/safety-gate.mjs",
     "project-guide/handoff/sitting-kit/serve.mjs",
     "scripts/ci/check-budget.mjs",
+    "scripts/lib/exec.ts",
     "tests/play.test.js",
   ]);
 });

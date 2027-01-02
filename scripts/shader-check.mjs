@@ -5,7 +5,7 @@ import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
 import { renderErrors } from "./lib/render-errors.mjs";
-import { settleState } from "./lib/run-state.mjs";
+import { settleState } from "./lib/run-state.ts";
 import { sketchSources } from "./source-names.mjs";
 
 const HELP = `Has the graphics card compile shaders of the game, and fails when it refuses one.

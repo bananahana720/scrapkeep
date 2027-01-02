@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { CONTRACT_PACKS, matchContractPacks } from "./ci/contract-packs.mjs";
+import { FORMAL_CONFIGS_REL, listFormalConfigs, loadFormalConfigs } from "./gate/formal-configs.ts";
 import {
   FORMAL_DIR,
   MANIFEST_REL,
@@ -10,8 +11,8 @@ import {
   checkDrift,
   syncMovesWithoutFixtures,
 } from "./gate/model-receipts.mjs";
-import { REPO_ROOT, isMain, parseKeyValueFlags } from "./lib/cli.mjs";
-import { gitExec, gitOptional } from "./lib/git.mjs";
+import { REPO_ROOT, isMain, parseKeyValueFlags } from "./lib/cli.ts";
+import { gitExec, gitOptional } from "./lib/git.ts";
 
 const SPEC_NAME_RE = /^[A-Za-z0-9_]+\.tla$/;
 const SHA40_RE = /^[0-9a-f]{40}$/;
@@ -349,7 +350,6 @@ export function checkFormalSync({
   const diskTla = diskEntries.filter((name) => name.endsWith(".tla"));
   const diskCfg = diskEntries.filter((name) => name.endsWith(".cfg"));
   const diskTlaSet = new Set(diskTla);
-  const diskCfgSet = new Set(diskCfg);
 
   const manifestSpecs = new Set();
   const parsedBySpec = new Map();
@@ -516,17 +516,42 @@ export function checkFormalSync({
     }
   }
 
-  const parsedCfgByName = new Map();
+  const allCfgs = new Map();
+  const catalogAbs = path.join(root, FORMAL_CONFIGS_REL);
+  if (existsSync(catalogAbs)) {
+    try {
+      const catalog = loadFormalConfigs(root);
+      for (const item of listFormalConfigs(catalog)) {
+        allCfgs.set(item.cfgName, {
+          text: item.text,
+          file: `${FORMAL_CONFIGS_REL}#${item.cfgName}`,
+          owner: { spec: item.spec, modelId: item.modelId },
+        });
+      }
+    } catch (error) {
+      addError("CFG_PARITY", `failed to load ${FORMAL_CONFIGS_REL}: ${error.message}`, {
+        file: FORMAL_CONFIGS_REL,
+      });
+    }
+  }
   for (const cfgName of diskCfg) {
     const cfgRel = `${FORMAL_DIR}/models/${cfgName}`;
-    const owner = inferSpecForCfg(cfgName, rows);
+    allCfgs.set(cfgName, {
+      text: readFileSync(path.join(modelsDir, cfgName), "utf8"),
+      file: cfgRel,
+      owner: inferSpecForCfg(cfgName, rows),
+    });
+  }
+
+  const parsedCfgByName = new Map();
+  for (const [cfgName, { text, file: cfgRel, owner }] of allCfgs.entries()) {
     if (!owner || !manifestSpecs.has(owner.spec)) {
       addError("CFG_PARITY", `orphan TLC config "${cfgRel}" does not map to a manifested model`, {
         file: cfgRel,
       });
       continue;
     }
-    const parsedCfg = parseTlaCfg(readFileSync(path.join(modelsDir, cfgName), "utf8"));
+    const parsedCfg = parseTlaCfg(text);
     parsedCfgByName.set(cfgName, parsedCfg);
     if (!parsedCfg.hasSpecOrInit) {
       addError("CFG_SYMBOLS", `${cfgRel} is missing SPECIFICATION or INIT`, {
@@ -566,17 +591,16 @@ export function checkFormalSync({
   for (const [id, row] of Object.entries(rows ?? {})) {
     const parsedTla = parsedBySpec.get(row.spec);
     for (const real of row.real ?? []) {
-      if (!diskCfgSet.has(real.cfg)) {
-        addError(
-          "ROWS_PLANT_PARITY",
-          `model "${id}" real config "${real.cfg}" is missing on disk`,
-          { model: id, file: `${FORMAL_DIR}/models/${real.cfg}` },
-        );
+      if (!allCfgs.has(real.cfg)) {
+        addError("ROWS_PLANT_PARITY", `model "${id}" real config "${real.cfg}" is missing`, {
+          model: id,
+          file: `${FORMAL_DIR}/models/${real.cfg}`,
+        });
       }
     }
     for (const plant of row.plants ?? []) {
-      const cfgRel = `${FORMAL_DIR}/models/${plant.cfg}`;
-      if (!diskCfgSet.has(plant.cfg)) {
+      const cfgRel = allCfgs.get(plant.cfg)?.file ?? `${FORMAL_DIR}/models/${plant.cfg}`;
+      if (!allCfgs.has(plant.cfg)) {
         addError("ROWS_PLANT_PARITY", `model "${id}" plant config "${plant.cfg}" is missing`, {
           model: id,
           file: cfgRel,
@@ -676,7 +700,7 @@ export function checkFormalSync({
     summary: {
       models: manifestIds.length,
       specs: diskTla.length,
-      cfgs: diskCfg.length,
+      cfgs: allCfgs.size,
       coveredFiles: uniqueCoveredFiles.size,
       errors: errors.length,
     },

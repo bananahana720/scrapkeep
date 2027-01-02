@@ -71,6 +71,7 @@ import {
   idleWork,
   lanePool,
   nodeTestsFor,
+  reportNodeStage,
   selectStage1NodeTests,
   normalizeTestPattern,
   noVerdictRun,
@@ -535,6 +536,36 @@ test("node tests: changed tests plus tests importing a changed module by file na
     nodeTestsFor(["tests/c.test.js", "scripts/b.mjs"], all, (file) => texts[file]),
     ["tests/b.test.js", "tests/c.test.js"],
   );
+  assert.deepEqual(
+    nodeTestsFor(["scripts/deleted.test.mjs", "scripts/a.mjs"], all, (file) => texts[file]),
+    ["scripts/a.test.mjs"],
+  );
+});
+
+test("reportNodeStage preserves indented YAML error block lines on TAP failures", () => {
+  const logged = [];
+  const tap = [
+    "TAP version 13",
+    "not ok 1 - baseline proof",
+    "  ---",
+    "  location: '/repo/scripts/alpha.test.mjs:14:1'",
+    "  error: |-",
+    "    no-input baseline must have 0 false passes",
+    "",
+    "    1 !== 0",
+    "  code: 'ERR_ASSERTION'",
+    "  ...",
+  ].join("\n");
+  const ok = reportNodeStage({ status: 1, stdout: tap }, ["scripts/alpha.test.mjs"], {
+    stage: (_name, passed) => passed,
+    log: (line) => logged.push(line),
+  });
+  assert.equal(ok, false);
+  const out = logged.join("\n");
+  assert.match(out, /not ok 1 - baseline proof/);
+  assert.match(out, /no-input baseline must have 0 false passes/);
+  assert.match(out, /1 !== 0/);
+  assert.doesNotMatch(out, /ERR_ASSERTION/);
 });
 
 test("placeholder increase is per kind and place, so a fix elsewhere cannot hide a new one", () => {
@@ -3765,6 +3796,14 @@ test("--guards-only starts no game and takes no place in the queue, and a guards
       status ? ["::error title=tests say what they guard and what turns them red::1 to say"] : null,
     );
   }
+  run("rm", "-q", "sketches/core-loop/tests/one_test.gd");
+  run("-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "-m", "delete test");
+  const afterDelete = spawnSync(
+    process.execPath,
+    [path.join(repo, "scripts/sketch-fast.mjs"), "--guards-only", "--base", "HEAD~1"],
+    { cwd: repo, encoding: "utf8", env: { ...process.env, GODOT_BIN: "/no/engine" } },
+  );
+  assert.equal(afterDelete.status, 0, afterDelete.stderr + afterDelete.stdout);
   const workflow = readFileSync(path.join(scripts, "../.github/workflows/ci.yml"), "utf8");
   const lint = workflow.split(/^ {2}(?=\S)/m).find((job) => job.startsWith("lint:"));
   assert.match(lint, /sketch-fast\.mjs --guards-only --base "\$PR_BASE_SHA"/);

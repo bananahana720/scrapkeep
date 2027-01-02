@@ -4,9 +4,10 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { REPO_ROOT, isMain, runPool, writeJsonAtomic } from "./lib/cli.mjs";
-import { gitOptional } from "./lib/git.mjs";
-import { requireGodotBinary, withXdgDataHome } from "./lib/godot-runtime.mjs";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.ts";
+import { gitOptional } from "./lib/git.ts";
+import { requireGodotBinary, withXdgDataHome } from "./lib/godot-runtime.ts";
+import { createPrng, partitionContiguous, runPool, shuffleWith } from "./lib/shard.ts";
 
 const SKETCH = path.join(REPO_ROOT, "sketches", "core-loop");
 const HOME = path.join(REPO_ROOT, "artifacts", "local", "balance-sim");
@@ -64,24 +65,10 @@ export function parseArgs(argv) {
 }
 
 export function random(seed) {
-  let state = seed >>> 0 || 1;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  return createPrng(seed >>> 0 || 1);
 }
 
-function shuffled(list, next) {
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(next() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
+const shuffled = shuffleWith;
 
 const copies = (id, count) => Array(count).fill(id);
 export const mostOf = (item) => (item.most < 0 ? 15 : item.most);
@@ -302,8 +289,9 @@ async function playRows(godot, dir, rows, jobs, label) {
   const shards = [];
   for (const pilot of new Set(rows.map((row) => row.pilot))) {
     const mine = rows.filter((row) => row.pilot === pilot);
-    for (let at = 0; at < mine.length; at += SHARD_ROWS)
-      shards.push({ pilot, rows: mine.slice(at, at + SHARD_ROWS) });
+    for (const chunk of partitionContiguous(mine, SHARD_ROWS)) {
+      shards.push({ pilot, rows: chunk });
+    }
   }
   const results = await runPool(
     shards.map((shard, i) => async () => {

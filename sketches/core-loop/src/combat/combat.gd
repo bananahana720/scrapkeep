@@ -7626,6 +7626,26 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	_reset_cards()
 
 
+func reset_trial() -> void:
+	_start_attempt()
+	_line_load = {}
+	_escape = {}
+	escape_lane = {}
+	_reset_w52_state(true)
+	_pressure_chasers = 0
+	tally.reset()
+	rivet_turns.reset()
+	patch.reset()
+	sable.reset()
+	cannon_turns.reset()
+	if poles is StandingPoles:
+		var standing: StandingPoles = poles
+		standing.fold()
+	var ball: PlayerBall = ctx.player if ctx != null and ctx.player is PlayerBall else null
+	if ball != null:
+		ball.kit.cloaked = false
+
+
 func _start_attempt() -> void:
 	AttackBudget.reset_tree(get_tree())
 	last_player_hit = {}

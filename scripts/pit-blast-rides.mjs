@@ -1,13 +1,8 @@
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { REPO_ROOT, isMain, parseCliArgs, runPool } from "./lib/cli.mjs";
-import {
-  buildGodotStateEnv,
-  ensureGodotStateDirs,
-  requireGodotBinary,
-} from "./lib/godot-runtime.mjs";
+import { REPO_ROOT, isMain, parseCliArgs, runPool } from "./lib/cli.ts";
+import { withGodotRun } from "./lib/godot-runner.ts";
+import { requireGodotBinary } from "./lib/godot-runtime.ts";
 import { staleMaps } from "./park-bakes.mjs";
 
 const HELP = `Rides the Pit's blast with the real ball, headless, and prints every result as one report.
@@ -70,30 +65,23 @@ export const brokeHere = (log) =>
   /(SCRIPT ERROR|Parse Error)[^\n]*\n(?:[^\n]*\n){0,2}?[^\n]*pit_blast/.test(log);
 
 function runGodot(godot, args) {
-  const home = mkdtempSync(path.join(tmpdir(), "pit-blast-"));
-  const env = buildGodotStateEnv(home, { baseEnv: process.env });
-  ensureGodotStateDirs(env);
-  return new Promise((resolve) => {
-    const log = [];
-    const child = spawn(godot, args, { env, stdio: ["ignore", "pipe", "pipe"] });
-    const limit = setTimeout(() => child.kill("SIGKILL"), TIME_LIMIT_MS);
-    const finish = (code) => {
-      clearTimeout(limit);
-      rmSync(home, { recursive: true, force: true });
-      resolve({ code, log: Buffer.concat(log).toString() });
-    };
-    const read = (chunk) => {
-      log.push(chunk);
-      if (brokeHere(Buffer.concat(log).toString())) child.kill("SIGKILL");
-    };
-    child.stdout.on("data", read);
-    child.stderr.on("data", read);
-    child.on("error", (error) => {
-      log.push(Buffer.from(String(error)));
-      finish(1);
-    });
-    child.on("close", (code) => finish(code ?? 1));
-  });
+  return withGodotRun(
+    { label: "pit-blast", godotBin: godot, keep: false, cleanup: "always" },
+    async (ctx) => {
+      let seen = "";
+      const res = await ctx.run(args, {
+        timeoutMs: TIME_LIMIT_MS,
+        killSignal: "SIGKILL",
+        onOutput: (chunk) => {
+          seen += chunk;
+          if (brokeHere(seen)) return "kill";
+        },
+      });
+      if (res.ok) return { code: 0, log: seen || res.stdout + res.stderr };
+      const log = res.kind === "spawn_error" ? res.message : seen || res.stdout + res.stderr;
+      return { code: res.kind === "exit" ? res.code : 1, log };
+    },
+  );
 }
 
 async function main() {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { checkNodeArch, formatNodeArchFindings } from "./check-node-arch.mjs";
-import { checkPythonAsync, formatPythonFindings } from "./check-python.mjs";
+import { checkPythonAsync, formatPythonFindings } from "./check-python.ts";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { validateLocalMarkdownLinks } from "./lib/markdown.mjs";
 import { checkWorkflows } from "./workflow-check.mjs";

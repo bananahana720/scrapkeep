@@ -83,17 +83,24 @@ test("an empty include filter fails for every park file", () => {
   assert.ok(problems.length >= 30);
 });
 
-test("no shipped preset packs the run recorder", () => {
+test("no shipped preset packs dev, experimental, or the run recorder", () => {
   const recorder = readdirSync(path.join(sketch, "src/dev"))
     .filter((file) => file.startsWith("run_telemetry") && file.endsWith(".gd"))
     .map((file) => `src/dev/${file}`);
   assert.ok(recorder.includes("src/dev/run_telemetry.gd"));
+  const excludedSamples = [
+    ...recorder,
+    "src/dev/dev_console.gd",
+    "src/dev/pinball_toybox.tscn",
+    "src/experimental/encounter_engine.gd",
+    "assets/audio/experimental/sample.ogg",
+  ];
   const names = [...presetText.matchAll(/^name="(.*)"$/gm)].map((found) => found[1]);
   const filters = [...presetText.matchAll(/^exclude_filter=(.*)$/gm)].map((found) => found[1]);
   assert.deepEqual(names, ["Linux x64", "Linux x64 proof", "macOS"]);
   assert.equal(filters.length, names.length);
   for (const [i, filter] of filters.entries())
-    for (const file of recorder)
+    for (const file of excludedSamples)
       assert.ok(covered(file, filterList(filter)), `${names[i]} would pack ${file}`);
 });
 

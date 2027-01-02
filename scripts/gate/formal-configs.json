@@ -1,0 +1,1576 @@
+{
+  "run-always-ends": {
+    "spec": "RunFlow.tla",
+    "specification": "Spec",
+    "constants": {
+      "BusyRefuses": "TRUE",
+      "EndGuard": "TRUE",
+      "MaxRuns": "2",
+      "RunLast": "6",
+      "StageOutlastsSwipe": "TRUE",
+      "Stages": "2",
+      "Store": "TRUE",
+      "SwipeOwnsKeys": "TRUE",
+      "UntakeOnEnd": "TRUE",
+      "UntakeOnNewRun": "TRUE",
+      "UntakeOnRetry": "TRUE",
+      "VanishGuard": "TRUE"
+    },
+    "configs": {
+      "today-store.cfg": {
+        "invariants": [
+          "TypeOK",
+          "TakeNamesHeldPart",
+          "SeamOwned",
+          "EndsOnce",
+          "PickHeard",
+          "StampOnlySeam"
+        ],
+        "properties": [
+          "LaunchLands",
+          "WardenGoneOpens"
+        ]
+      },
+      "broken-vanish.cfg": {
+        "overrides": {
+          "VanishGuard": "FALSE"
+        },
+        "invariants": [
+          "TypeOK"
+        ],
+        "properties": [
+          "WardenGoneOpens"
+        ]
+      },
+      "broken-endguard.cfg": {
+        "overrides": {
+          "EndGuard": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "EndsOnce"
+        ]
+      }
+    }
+  },
+  "rewards-banked-once": {
+    "spec": "Rewards.tla",
+    "specification": "Spec",
+    "constants": {
+      "GrantSavesOnce": "TRUE",
+      "LedgerChecked": "TRUE",
+      "LegacyFromProfile": "TRUE",
+      "MaxCrashes": "2",
+      "MaxFails": "2",
+      "MaxGen": "6",
+      "OldRun": "TRUE",
+      "PayAgainstFile": "TRUE",
+      "Procs": "{p1}",
+      "ReconcileCopies": "\"ledger\"",
+      "SaveLock": "TRUE"
+    },
+    "constraint": "Bounded",
+    "configs": {
+      "rewards-today-one.cfg": {
+        "invariants": [
+          "TypeOK",
+          "AtMostOnce",
+          "NeverLost",
+          "LockInCall"
+        ]
+      },
+      "rewards-today-two-once.cfg": {
+        "overrides": {
+          "MaxCrashes": "1",
+          "MaxFails": "1",
+          "MaxGen": "5",
+          "Procs": "{p1, p2}"
+        },
+        "invariants": [
+          "TypeOK",
+          "AtMostOnce",
+          "LockInCall"
+        ]
+      },
+      "rewards-today-two-lost.cfg": {
+        "overrides": {
+          "MaxCrashes": "1",
+          "MaxGen": "5",
+          "Procs": "{p1, p2}"
+        },
+        "invariants": [
+          "TypeOK",
+          "NeverLost"
+        ]
+      },
+      "rewards-broken-ledger.cfg": {
+        "overrides": {
+          "LedgerChecked": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "AtMostOnce"
+        ]
+      },
+      "rewards-broken-midsave.cfg": {
+        "overrides": {
+          "GrantSavesOnce": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NeverLost"
+        ]
+      },
+      "rewards-broken-legacyrun.cfg": {
+        "overrides": {
+          "LegacyFromProfile": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NeverLost"
+        ]
+      },
+      "rewards-broken-stale.cfg": {
+        "overrides": {
+          "MaxCrashes": "1",
+          "MaxFails": "0",
+          "MaxGen": "5",
+          "PayAgainstFile": "FALSE",
+          "Procs": "{p1, p2}"
+        },
+        "invariants": [
+          "TypeOK",
+          "AtMostOnce"
+        ]
+      },
+      "rewards-broken-nolock.cfg": {
+        "overrides": {
+          "MaxCrashes": "1",
+          "MaxFails": "0",
+          "MaxGen": "5",
+          "Procs": "{p1, p2}",
+          "SaveLock": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "AtMostOnce"
+        ]
+      }
+    }
+  },
+  "hazards-hit-everyone": {
+    "spec": "HazardCycle.tla",
+    "specification": "Spec",
+    "constants": {
+      "BallTested": "TRUE",
+      "HitsEnemies": "TRUE",
+      "MinTell": "2",
+      "Places": "{\"p1\", \"p2\", \"p3\"}",
+      "RestTicks": "3",
+      "SeekNeedsStall": "TRUE",
+      "SeekOn": "TRUE",
+      "StormTicks": "10",
+      "StrikeWhereTold": "TRUE",
+      "TellGuard": "TRUE",
+      "TellTicks": "4"
+    },
+    "configs": {
+      "hazard-today.cfg": {
+        "invariants": [
+          "TypeOK",
+          "TellBeforeStrike",
+          "RollingNeverSought",
+          "StalledSought",
+          "EnemyStruck",
+          "BallOnlyWhereTold"
+        ]
+      },
+      "hazard-broken-notell.cfg": {
+        "overrides": {
+          "TellGuard": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "TellBeforeStrike"
+        ]
+      },
+      "hazard-broken-seekrolling.cfg": {
+        "overrides": {
+          "SeekNeedsStall": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "RollingNeverSought"
+        ]
+      },
+      "hazard-broken-strikeatball.cfg": {
+        "overrides": {
+          "StrikeWhereTold": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "TellBeforeStrike"
+        ]
+      },
+      "hazard-broken-skipenemies.cfg": {
+        "overrides": {
+          "HitsEnemies": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "EnemyStruck"
+        ]
+      },
+      "hazard-broken-noseek.cfg": {
+        "overrides": {
+          "SeekOn": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "StalledSought"
+        ]
+      },
+      "hazard-broken-hitanywhere.cfg": {
+        "overrides": {
+          "BallTested": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "BallOnlyWhereTold"
+        ]
+      }
+    }
+  },
+  "flood-never-held": {
+    "spec": "ParkFlood.tla",
+    "specification": "Spec",
+    "constants": {
+      "Cap": "2",
+      "CapGuard": "TRUE",
+      "EndNeedsClear": "TRUE",
+      "EndWhenSpent": "FALSE",
+      "Events": "{\"a\", \"b\", \"c\"}",
+      "Fill": "2",
+      "HoldCap": "TRUE",
+      "HoldTicks": "1",
+      "Live": "3",
+      "MaxLives": "2",
+      "SnapRise": "TRUE",
+      "StepPastExpiry": "TRUE",
+      "WaitUnderBall": "TRUE"
+    },
+    "configs": {
+      "flood-today-timed.cfg": {
+        "invariants": [
+          "TypeOK",
+          "FullWaterNeverHeld",
+          "FullWaterFreesItsSlot",
+          "NeverRisesUnderBall",
+          "NeverEndsUnderBall",
+          "WithinCap"
+        ],
+        "properties": [
+          "FloodEnds",
+          "AnnouncedLands",
+          "HoldEnds"
+        ]
+      },
+      "flood-today-noclock.cfg": {
+        "overrides": {
+          "Live": "0"
+        },
+        "invariants": [
+          "TypeOK",
+          "FullWaterNeverHeld",
+          "FullWaterFreesItsSlot",
+          "NeverRisesUnderBall",
+          "NeverEndsUnderBall",
+          "WithinCap"
+        ],
+        "properties": [
+          "AnnouncedLands",
+          "HoldEnds"
+        ]
+      },
+      "flood-today-longfill.cfg": {
+        "overrides": {
+          "Fill": "3",
+          "Live": "2"
+        },
+        "invariants": [
+          "TypeOK",
+          "FullWaterNeverHeld",
+          "FullWaterFreesItsSlot",
+          "NeverRisesUnderBall",
+          "NeverEndsUnderBall",
+          "WithinCap"
+        ],
+        "properties": [
+          "FloodEnds",
+          "AnnouncedLands",
+          "HoldEnds"
+        ]
+      },
+      "flood-broken-nosnap.cfg": {
+        "overrides": {
+          "SnapRise": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "FullWaterNeverHeld"
+        ]
+      },
+      "flood-broken-nosnap-slot.cfg": {
+        "overrides": {
+          "Live": "0",
+          "SnapRise": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "FullWaterFreesItsSlot"
+        ]
+      },
+      "flood-broken-nowait.cfg": {
+        "overrides": {
+          "WaitUnderBall": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NeverRisesUnderBall"
+        ]
+      },
+      "flood-broken-endunder.cfg": {
+        "overrides": {
+          "EndNeedsClear": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NeverEndsUnderBall"
+        ]
+      },
+      "flood-broken-nocap.cfg": {
+        "overrides": {
+          "CapGuard": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WithinCap"
+        ]
+      },
+      "flood-broken-nohold.cfg": {
+        "overrides": {
+          "HoldCap": "FALSE"
+        },
+        "invariants": [
+          "TypeOK"
+        ],
+        "properties": [
+          "HoldEnds"
+        ]
+      },
+      "flood-broken-endspent.cfg": {
+        "overrides": {
+          "EndWhenSpent": "TRUE",
+          "Fill": "3",
+          "Live": "2"
+        },
+        "invariants": [
+          "TypeOK",
+          "NeverEndsUnderBall"
+        ]
+      },
+      "flood-broken-endstop.cfg": {
+        "overrides": {
+          "StepPastExpiry": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "FullWaterNeverHeld"
+        ]
+      },
+      "flood-broken-endstop-hold.cfg": {
+        "overrides": {
+          "Fill": "3",
+          "Live": "2",
+          "StepPastExpiry": "FALSE"
+        },
+        "invariants": [
+          "TypeOK"
+        ],
+        "properties": [
+          "HoldEnds"
+        ]
+      }
+    }
+  },
+  "destructibles-safe": {
+    "spec": "Destructibles.tla",
+    "specification": "Spec",
+    "constants": {
+      "BlastNeedsIntact": "TRUE",
+      "BonusCap": "1",
+      "Bonuses": "{1, 2}",
+      "CapClamp": "TRUE",
+      "Classes": "{1, 2, 3}",
+      "ClearAim": "TRUE",
+      "CogCap": "1",
+      "ColliderOff": "TRUE",
+      "ConsCap": "1",
+      "CutLine": "TRUE",
+      "DropMount": "TRUE",
+      "MaxRetries": "2",
+      "RetryClearsDrops": "TRUE",
+      "RetryRestoresRun": "TRUE",
+      "ScrapCap": "3",
+      "TierA": "1",
+      "TierB": "3",
+      "UnfileOnShatter": "TRUE"
+    },
+    "configs": {
+      "destructibles-today.cfg": {
+        "invariants": [
+          "TypeOK",
+          "PaysOnce",
+          "RetryNoFarm",
+          "NoLineOnRubble",
+          "NoColliderAfterShatter",
+          "TierCapNeverStacks"
+        ]
+      },
+      "destructibles-broken-repay.cfg": {
+        "overrides": {
+          "BlastNeedsIntact": "FALSE",
+          "UnfileOnShatter": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "PaysOnce"
+        ]
+      },
+      "destructibles-broken-nocap.cfg": {
+        "overrides": {
+          "CapClamp": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "PaysOnce"
+        ]
+      },
+      "destructibles-broken-cutline.cfg": {
+        "overrides": {
+          "CutLine": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoLineOnRubble"
+        ]
+      },
+      "destructibles-broken-dismount.cfg": {
+        "overrides": {
+          "DropMount": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoLineOnRubble"
+        ]
+      },
+      "destructibles-broken-staleaim.cfg": {
+        "overrides": {
+          "ClearAim": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoLineOnRubble"
+        ]
+      },
+      "destructibles-broken-collider.cfg": {
+        "overrides": {
+          "ColliderOff": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoColliderAfterShatter"
+        ]
+      },
+      "destructibles-broken-retryfarm.cfg": {
+        "overrides": {
+          "RetryRestoresRun": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "RetryNoFarm"
+        ]
+      },
+      "destructibles-broken-keepdrops.cfg": {
+        "overrides": {
+          "RetryClearsDrops": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "RetryNoFarm"
+        ]
+      },
+      "destructibles-broken-tierstack.cfg": {
+        "overrides": {
+          "BonusCap": "2"
+        },
+        "invariants": [
+          "TypeOK",
+          "TierCapNeverStacks"
+        ]
+      }
+    }
+  },
+  "yard-lock-safe": {
+    "spec": "YardLock.tla",
+    "specification": "Spec",
+    "constants": {
+      "ArmedChecksEngaged": "TRUE",
+      "CashSpends": "TRUE",
+      "DeadSpends": "TRUE",
+      "ElifUnlock": "TRUE",
+      "EngagedUnlocks": "TRUE",
+      "FlowSpends": "TRUE",
+      "LockedYields": "TRUE",
+      "LongFlight": "TRUE",
+      "MaxEntries": "3",
+      "MaxRings": "3",
+      "MaxS": "5",
+      "MaxSOpens": "TRUE",
+      "OfferNeedsWin": "TRUE",
+      "OvertimeOn": "TRUE",
+      "RingCap": "TRUE",
+      "Stages": "2",
+      "Store": "TRUE",
+      "StrikeFrom": "{\"circle\", \"near\", \"ring\"}",
+      "UnlockDropsWall": "TRUE",
+      "UnlockSpends": "TRUE",
+      "Waves": "2"
+    },
+    "configs": {
+      "yardlock-today.cfg": {
+        "invariants": [
+          "TypeOK",
+          "WallOnlyWhileLocked",
+          "NoLockInWardenFight",
+          "YardPaysOnce",
+          "OvertimeOnlyAfterWin",
+          "StartCardOnce"
+        ],
+        "properties": [
+          "LockAlwaysOpens"
+        ]
+      },
+      "yardlock-today-nostore.cfg": {
+        "overrides": {
+          "Store": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WallOnlyWhileLocked",
+          "NoLockInWardenFight",
+          "YardPaysOnce",
+          "OvertimeOnlyAfterWin",
+          "StartCardOnce"
+        ],
+        "properties": [
+          "LockAlwaysOpens"
+        ]
+      },
+      "yardlock-broken-armedguard.cfg": {
+        "overrides": {
+          "ArmedChecksEngaged": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoLockInWardenFight"
+        ]
+      },
+      "yardlock-broken-lockedyields.cfg": {
+        "overrides": {
+          "EngagedUnlocks": "FALSE",
+          "LockedYields": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoLockInWardenFight"
+        ]
+      },
+      "yardlock-broken-flowspend.cfg": {
+        "overrides": {
+          "FlowSpends": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WallOnlyWhileLocked"
+        ]
+      },
+      "yardlock-broken-deadspends.cfg": {
+        "overrides": {
+          "DeadSpends": "FALSE",
+          "Store": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WallOnlyWhileLocked"
+        ]
+      },
+      "yardlock-broken-wall.cfg": {
+        "overrides": {
+          "UnlockDropsWall": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WallOnlyWhileLocked"
+        ]
+      },
+      "yardlock-broken-maxs.cfg": {
+        "overrides": {
+          "MaxSOpens": "FALSE"
+        },
+        "invariants": [
+          "TypeOK"
+        ],
+        "properties": [
+          "LockAlwaysOpens"
+        ]
+      },
+      "yardlock-broken-repay.cfg": {
+        "overrides": {
+          "UnlockSpends": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "YardPaysOnce"
+        ]
+      },
+      "yardlock-broken-elif.cfg": {
+        "overrides": {
+          "ElifUnlock": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "StartCardOnce"
+        ]
+      },
+      "yardlock-broken-offer.cfg": {
+        "overrides": {
+          "OfferNeedsWin": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "OvertimeOnlyAfterWin"
+        ]
+      },
+      "yardlock-broken-cash.cfg": {
+        "overrides": {
+          "CashSpends": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "OvertimeOnlyAfterWin"
+        ]
+      },
+      "yardlock-broken-ringcap.cfg": {
+        "overrides": {
+          "RingCap": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "OvertimeOnlyAfterWin"
+        ]
+      }
+    }
+  },
+  "earned-save-safe": {
+    "spec": "EarnedSave.tla",
+    "specification": "Spec",
+    "constants": {
+      "ClearFlushes": "TRUE",
+      "ClearKeepsOwed": "TRUE",
+      "Crashes": "FALSE",
+      "ExitLands": "FALSE",
+      "MaxFails": "1",
+      "MaxWrites": "4",
+      "NewRunFlushes": "TRUE",
+      "OwedOnExit": "TRUE",
+      "OwedOnResume": "TRUE",
+      "Quits": "TRUE",
+      "SpendOwed": "TRUE",
+      "SpendWrite": "TRUE"
+    },
+    "configs": {
+      "earnedsave-today.cfg": {
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      },
+      "earnedsave-today-inprocess.cfg": {
+        "overrides": {
+          "MaxFails": "2",
+          "Quits": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      },
+      "earnedsave-today-clearfail.cfg": {
+        "overrides": {
+          "ExitLands": "TRUE",
+          "MaxFails": "2"
+        },
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      },
+      "earnedsave-today-sustained.cfg": {
+        "overrides": {
+          "ExitLands": "TRUE",
+          "MaxFails": "3"
+        },
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      },
+      "earnedsave-broken-spendowed.cfg": {
+        "overrides": {
+          "SpendOwed": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      },
+      "earnedsave-broken-exitflush.cfg": {
+        "overrides": {
+          "OwedOnExit": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      },
+      "earnedsave-broken-resumeforce.cfg": {
+        "overrides": {
+          "MaxFails": "2",
+          "OwedOnResume": "FALSE",
+          "Quits": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      },
+      "earnedsave-broken-clearowed.cfg": {
+        "overrides": {
+          "ClearKeepsOwed": "FALSE",
+          "MaxFails": "3",
+          "Quits": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      },
+      "earnedsave-broken-spendwrite.cfg": {
+        "overrides": {
+          "MaxFails": "0",
+          "SpendWrite": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      },
+      "earnedsave-broken-clearflush.cfg": {
+        "overrides": {
+          "ClearFlushes": "FALSE",
+          "ExitLands": "TRUE",
+          "MaxFails": "2"
+        },
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      },
+      "earnedsave-broken-newrunflush.cfg": {
+        "overrides": {
+          "MaxFails": "2",
+          "NewRunFlushes": "FALSE",
+          "Quits": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "SaveOnce"
+        ]
+      }
+    }
+  },
+  "deferred-effects-safe": {
+    "spec": "DeferredEffects.tla",
+    "specification": "Spec",
+    "constants": {
+      "AttemptClearsBolts": "TRUE",
+      "AttemptClearsCast": "TRUE",
+      "AttemptClearsDefProc": "TRUE",
+      "AttemptClearsDetCord": "TRUE",
+      "AttemptClearsEcho": "TRUE",
+      "AttemptClearsGuards": "TRUE",
+      "AttemptClearsPike": "TRUE",
+      "BounceSpends": "TRUE",
+      "ChildDropsHoar": "TRUE",
+      "ChildSpendsPull": "TRUE",
+      "ChildSpendsSplit": "TRUE",
+      "ContactDropsMark": "TRUE",
+      "DeathDropsMark": "TRUE",
+      "DetCordBare": "TRUE",
+      "DrainStopsNestProc": "TRUE",
+      "EchoBare": "TRUE",
+      "HoarHeld": "TRUE",
+      "MaxAtt": "2",
+      "MaxShotBits": "3",
+      "PikeCapsBits": "TRUE",
+      "PikeNeedsWeapon": "TRUE",
+      "ProcCarriesNoBits": "TRUE",
+      "RakeNeedsWeapon": "TRUE",
+      "ReelBare": "TRUE",
+      "ShockBare": "TRUE",
+      "ShotSets": "{{\"pierce\", \"split\", \"pull\"}, {\"bounce\", \"split\", \"heat\"}}",
+      "TickInPlay": "TRUE",
+      "TollBare": "TRUE"
+    },
+    "configs": {
+      "deferred-today.cfg": {
+        "invariants": [
+          "TypeOK",
+          "ProcDepthOne",
+          "NoEchoAcrossAttempt",
+          "ShotBitsCap"
+        ]
+      },
+      "deferred-broken-ungated.cfg": {
+        "overrides": {
+          "TickInPlay": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoEchoAcrossAttempt"
+        ]
+      },
+      "deferred-broken-keepecho.cfg": {
+        "overrides": {
+          "AttemptClearsEcho": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoEchoAcrossAttempt"
+        ]
+      },
+      "deferred-broken-keepcast.cfg": {
+        "overrides": {
+          "AttemptClearsCast": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoEchoAcrossAttempt"
+        ]
+      },
+      "deferred-broken-keepguards.cfg": {
+        "overrides": {
+          "AttemptClearsGuards": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoEchoAcrossAttempt"
+        ]
+      },
+      "deferred-broken-keeppike.cfg": {
+        "overrides": {
+          "AttemptClearsPike": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoEchoAcrossAttempt"
+        ]
+      },
+      "deferred-broken-keepbolts.cfg": {
+        "overrides": {
+          "AttemptClearsBolts": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoEchoAcrossAttempt"
+        ]
+      },
+      "deferred-broken-keepdefproc.cfg": {
+        "overrides": {
+          "AttemptClearsDefProc": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoEchoAcrossAttempt"
+        ]
+      },
+      "deferred-broken-keepdetcord.cfg": {
+        "overrides": {
+          "AttemptClearsDetCord": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoEchoAcrossAttempt"
+        ]
+      },
+      "deferred-broken-rakeproc.cfg": {
+        "overrides": {
+          "RakeNeedsWeapon": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ProcDepthOne"
+        ]
+      },
+      "deferred-broken-pikeproc.cfg": {
+        "overrides": {
+          "PikeNeedsWeapon": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ProcDepthOne"
+        ]
+      },
+      "deferred-broken-procbits.cfg": {
+        "overrides": {
+          "ProcCarriesNoBits": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ProcDepthOne"
+        ]
+      },
+      "deferred-broken-echoagain.cfg": {
+        "overrides": {
+          "EchoBare": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ProcDepthOne"
+        ]
+      },
+      "deferred-broken-tollagain.cfg": {
+        "overrides": {
+          "TollBare": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ProcDepthOne"
+        ]
+      },
+      "deferred-broken-shockagain.cfg": {
+        "overrides": {
+          "ShockBare": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ProcDepthOne"
+        ]
+      },
+      "deferred-broken-reelagain.cfg": {
+        "overrides": {
+          "ReelBare": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ProcDepthOne"
+        ]
+      },
+      "deferred-broken-nestproc.cfg": {
+        "overrides": {
+          "DrainStopsNestProc": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ProcDepthOne"
+        ]
+      },
+      "deferred-broken-detcordagain.cfg": {
+        "overrides": {
+          "DetCordBare": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ProcDepthOne"
+        ]
+      },
+      "deferred-broken-childsplit.cfg": {
+        "overrides": {
+          "ChildSpendsSplit": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ShotBitsCap"
+        ]
+      },
+      "deferred-broken-childpull.cfg": {
+        "overrides": {
+          "ChildSpendsPull": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ShotBitsCap"
+        ]
+      },
+      "deferred-broken-childhoar.cfg": {
+        "overrides": {
+          "ChildDropsHoar": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ShotBitsCap"
+        ]
+      },
+      "deferred-broken-rebounce.cfg": {
+        "overrides": {
+          "BounceSpends": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ShotBitsCap"
+        ]
+      },
+      "deferred-broken-pikebits.cfg": {
+        "overrides": {
+          "PikeCapsBits": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ShotBitsCap"
+        ]
+      },
+      "deferred-broken-contactmark.cfg": {
+        "overrides": {
+          "ContactDropsMark": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ShotBitsCap"
+        ]
+      },
+      "deferred-broken-deathmark.cfg": {
+        "overrides": {
+          "DeathDropsMark": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "ShotBitsCap"
+        ]
+      }
+    }
+  },
+  "brindle-presses": {
+    "spec": "BrindleReel.tla",
+    "specification": "Spec",
+    "constants": {
+      "ChargeRestNormal": "1",
+      "ChargeRestReel": "1",
+      "ChargeRunMax": "2",
+      "ClampPhase2Reel": "TRUE",
+      "CraneNormal": "2",
+      "CraneReel": "4",
+      "KeepCuedPromise": "TRUE",
+      "MaxReelGap": "6",
+      "MinTellTenths": "6",
+      "PhaseFloor": "12",
+      "ReelAttacks": "TRUE",
+      "RespectTransition": "TRUE",
+      "SlagNormal": "8",
+      "SlagReel": "5",
+      "StunTicks": "3",
+      "TellGuard": "TRUE",
+      "TransTicks": "2"
+    },
+    "configs": {
+      "brindlereel-today.cfg": {
+        "invariants": [
+          "TypeOK",
+          "NoLongReelGap",
+          "TellFloor",
+          "NoTransitionCommit",
+          "CuedPromiseKept"
+        ]
+      },
+      "brindlereel-broken-stop.cfg": {
+        "overrides": {
+          "ReelAttacks": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoLongReelGap"
+        ]
+      },
+      "brindlereel-broken-unclamped.cfg": {
+        "overrides": {
+          "ClampPhase2Reel": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoLongReelGap"
+        ]
+      },
+      "brindlereel-broken-shorttell.cfg": {
+        "overrides": {
+          "TellGuard": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "TellFloor"
+        ]
+      },
+      "brindlereel-broken-transition.cfg": {
+        "overrides": {
+          "RespectTransition": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoTransitionCommit"
+        ]
+      },
+      "brindlereel-broken-dropcue.cfg": {
+        "overrides": {
+          "KeepCuedPromise": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "CuedPromiseKept"
+        ]
+      }
+    }
+  },
+  "sound-arbiter-safe": {
+    "spec": "SoundArbiter.tla",
+    "specification": "Spec",
+    "constants": {
+      "GuardDeathClearsUlt": "TRUE",
+      "GuardDeckArbiter": "TRUE",
+      "GuardDeckShotClean": "TRUE",
+      "GuardEpochTrim": "TRUE",
+      "GuardMelodyLease": "TRUE",
+      "GuardUltStack": "TRUE",
+      "GuardUnpinBoss": "TRUE",
+      "GuardWardenOverChamp": "TRUE"
+    },
+    "configs": {
+      "sound-today.cfg": {
+        "invariants": [
+          "TypeOK",
+          "WardenOwnsFightMusic",
+          "BossMusicInArena",
+          "BossFinaleWinsOverAll",
+          "UltimateRestoresChampion",
+          "DeathClearsUltFlight",
+          "OneMelodyNoClash",
+          "NoStaleTrim",
+          "DeckObeysArbiter",
+          "NoStaleShot"
+        ]
+      },
+      "sound-broken-warden-champ.cfg": {
+        "overrides": {
+          "GuardWardenOverChamp": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WardenOwnsFightMusic"
+        ]
+      },
+      "sound-broken-unpin-boss.cfg": {
+        "overrides": {
+          "GuardUnpinBoss": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "BossMusicInArena"
+        ]
+      },
+      "sound-broken-ult-champ.cfg": {
+        "overrides": {
+          "GuardUltStack": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "UltimateRestoresChampion"
+        ]
+      },
+      "sound-broken-death-ult.cfg": {
+        "overrides": {
+          "GuardDeathClearsUlt": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "DeathClearsUltFlight"
+        ]
+      },
+      "sound-broken-melody-clash.cfg": {
+        "overrides": {
+          "GuardMelodyLease": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "OneMelodyNoClash"
+        ]
+      },
+      "sound-broken-stale-trim.cfg": {
+        "overrides": {
+          "GuardEpochTrim": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoStaleTrim"
+        ]
+      },
+      "sound-broken-deck-arbiter.cfg": {
+        "overrides": {
+          "GuardDeckArbiter": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "DeckObeysArbiter"
+        ]
+      },
+      "sound-broken-stale-shot.cfg": {
+        "overrides": {
+          "GuardDeckShotClean": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoStaleShot"
+        ]
+      }
+    }
+  },
+  "weapon-cadence-safe": {
+    "spec": "WeaponCadence.tla",
+    "specification": "Spec",
+    "constants": {
+      "Mag": "2",
+      "FloorTicks": "2",
+      "BufferTicks": "1",
+      "ReloadTicks": "4",
+      "WindowOpen": "2",
+      "WindowClose": "2",
+      "RecoverTicks": "1",
+      "ChargeMax": "2",
+      "MaxPressure": "6",
+      "CastCost": "2",
+      "StampRefund": "1",
+      "MaxReadyBound": "4",
+      "GuardPlayGate": "TRUE",
+      "GuardBoundaryReset": "TRUE",
+      "AllowDirectTitleQuit": "TRUE",
+      "GuardTitleReset": "TRUE",
+      "GuardJamNoFreeze": "TRUE",
+      "GuardInterruptDropsHold": "TRUE",
+      "GuardPressNoRepeat": "TRUE",
+      "GuardProcIsolated": "TRUE",
+      "GuardEarlyPressSpends": "TRUE",
+      "GuardWindowOnce": "TRUE",
+      "GuardRefundBound": "TRUE",
+      "GuardSnapOnce": "TRUE",
+      "GuardDetLineConsumes": "TRUE",
+      "GuardSnapHoldLock": "TRUE",
+      "GuardBeatsNoRepeat": "TRUE",
+      "GuardBeatsOrder": "TRUE",
+      "GuardLockInterruptClears": "TRUE"
+    },
+    "configs": {
+      "weaponcadence-today.cfg": {
+        "invariants": [
+          "TypeOK",
+          "NoShotOutsidePlay",
+          "RestAfterBoundary",
+          "BoundedReadyAfterInterrupt",
+          "OneVolleyPerPress",
+          "WindowPaysAtMostOnce",
+          "RefundNeverExceedsSpend"
+        ]
+      },
+      "weaponcadence-broken-play-gate.cfg": {
+        "overrides": {
+          "GuardPlayGate": "FALSE",
+          "AllowDirectTitleQuit": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NoShotOutsidePlay"
+        ]
+      },
+      "weaponcadence-broken-boundary-reset.cfg": {
+        "overrides": {
+          "GuardBoundaryReset": "FALSE",
+          "AllowDirectTitleQuit": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "RestAfterBoundary"
+        ]
+      },
+      "weaponcadence-broken-title-reset.cfg": {
+        "overrides": {
+          "GuardTitleReset": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "RestAfterBoundary"
+        ]
+      },
+      "weaponcadence-broken-jam-freeze.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardJamNoFreeze": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "BoundedReadyAfterInterrupt"
+        ]
+      },
+      "weaponcadence-broken-interrupt-hold.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardInterruptDropsHold": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "BoundedReadyAfterInterrupt"
+        ]
+      },
+      "weaponcadence-broken-lock-stuck.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardLockInterruptClears": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "BoundedReadyAfterInterrupt"
+        ]
+      },
+      "weaponcadence-broken-hold-repeat.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardPressNoRepeat": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "OneVolleyPerPress"
+        ]
+      },
+      "weaponcadence-broken-beats-hold-repeat.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardBeatsNoRepeat": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "OneVolleyPerPress"
+        ]
+      },
+      "weaponcadence-broken-snap-hold-lock.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardSnapHoldLock": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "OneVolleyPerPress"
+        ]
+      },
+      "weaponcadence-broken-proc-touch.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardProcIsolated": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "OneVolleyPerPress"
+        ]
+      },
+      "weaponcadence-broken-early-mash.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardEarlyPressSpends": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WindowPaysAtMostOnce"
+        ]
+      },
+      "weaponcadence-broken-double-notch.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardWindowOnce": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WindowPaysAtMostOnce"
+        ]
+      },
+      "weaponcadence-broken-double-snap.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardSnapOnce": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WindowPaysAtMostOnce"
+        ]
+      },
+      "weaponcadence-broken-detline-double.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardDetLineConsumes": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WindowPaysAtMostOnce"
+        ]
+      },
+      "weaponcadence-broken-beats-skip.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardBeatsOrder": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "WindowPaysAtMostOnce"
+        ]
+      },
+      "weaponcadence-broken-refund.cfg": {
+        "overrides": {
+          "AllowDirectTitleQuit": "FALSE",
+          "GuardRefundBound": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "RefundNeverExceedsSpend"
+        ]
+      }
+    }
+  },
+  "economy-transaction-safe": {
+    "spec": "EconomyTransaction.tla",
+    "specification": "Spec",
+    "constants": {
+      "CheckAfford": "TRUE",
+      "ContractRewind": "TRUE",
+      "DocPreservesContracts": "TRUE",
+      "MaxCogs": "5",
+      "MaxCores": "1",
+      "MaxParts": "2",
+      "MaxRng": "1",
+      "MaxScrap": "2",
+      "MaxStage": "2",
+      "RngRewind": "TRUE",
+      "SellLessThanBuy": "TRUE",
+      "SettleOnceGuard": "TRUE"
+    },
+    "configs": {
+      "economy-today.cfg": {
+        "invariants": [
+          "TypeOK",
+          "NonNegativeBalances",
+          "NoInfiniteArbitrage",
+          "ContractAtMostOnce",
+          "RewindRestoresContracts",
+          "RewindRestoresRng",
+          "EntranceDocRoundTrip"
+        ]
+      },
+      "economy-broken-contract-rewind.cfg": {
+        "overrides": {
+          "ContractRewind": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NonNegativeBalances",
+          "NoInfiniteArbitrage",
+          "ContractAtMostOnce",
+          "RewindRestoresContracts",
+          "RewindRestoresRng",
+          "EntranceDocRoundTrip"
+        ]
+      },
+      "economy-broken-rng-rewind.cfg": {
+        "overrides": {
+          "RngRewind": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NonNegativeBalances",
+          "NoInfiniteArbitrage",
+          "ContractAtMostOnce",
+          "RewindRestoresContracts",
+          "RewindRestoresRng",
+          "EntranceDocRoundTrip"
+        ]
+      },
+      "economy-broken-negative-cogs.cfg": {
+        "overrides": {
+          "CheckAfford": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NonNegativeBalances",
+          "NoInfiniteArbitrage",
+          "ContractAtMostOnce",
+          "RewindRestoresContracts",
+          "RewindRestoresRng",
+          "EntranceDocRoundTrip"
+        ]
+      },
+      "economy-broken-arbitrage.cfg": {
+        "overrides": {
+          "SellLessThanBuy": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NonNegativeBalances",
+          "NoInfiniteArbitrage",
+          "ContractAtMostOnce",
+          "RewindRestoresContracts",
+          "RewindRestoresRng",
+          "EntranceDocRoundTrip"
+        ]
+      },
+      "economy-broken-double-settle.cfg": {
+        "overrides": {
+          "SettleOnceGuard": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NonNegativeBalances",
+          "NoInfiniteArbitrage",
+          "ContractAtMostOnce",
+          "RewindRestoresContracts",
+          "RewindRestoresRng",
+          "EntranceDocRoundTrip"
+        ]
+      },
+      "economy-broken-entrance-doc.cfg": {
+        "overrides": {
+          "DocPreservesContracts": "FALSE"
+        },
+        "invariants": [
+          "TypeOK",
+          "NonNegativeBalances",
+          "NoInfiniteArbitrage",
+          "ContractAtMostOnce",
+          "RewindRestoresContracts",
+          "RewindRestoresRng",
+          "EntranceDocRoundTrip"
+        ]
+      }
+    }
+  }
+}
