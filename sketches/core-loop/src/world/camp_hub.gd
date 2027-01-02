@@ -3,6 +3,7 @@ extends Node
 
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const Kit := preload("res://src/world/camp_kit.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
 const Ground := preload("res://src/world/camp_ground.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
@@ -815,6 +816,7 @@ func _place_bench_seat() -> void:
 			extra.free()
 		part.position = spec[1]
 		part.scale = Vector3.ONE * float(spec[2])
+		Kit.dress(part)
 		holder.add_child(part)
 
 
@@ -1157,7 +1159,9 @@ func _moss_bench_greet() -> void:
 	if game_obj != null and bool(game_obj.get("bot_driven")):
 		return
 	_quipped["moss"] = true
-	var idx := posmod(walks + crew_standing().size(), MOSS_BENCH_LINES.size())
+	# The last line speaks of the crew, so somebody has to be home for it.
+	var home := crew_standing().size()
+	var idx := posmod(walks + home, MOSS_BENCH_LINES.size() - (1 if home == 0 else 0))
 	_speak("moss", "camp.quip.moss", MOSS_BENCH_LINES[idx])
 
 

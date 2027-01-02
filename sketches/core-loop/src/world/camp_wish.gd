@@ -160,7 +160,7 @@ func _turn(delta: float) -> void:
 	_whirl *= pow(0.5, delta / WHIRL_HALF_S)
 	for id: String in _flashes:
 		var thing := _posts[id].get_node("Thing") as Node3D
-		if not WishThing.stands(id):
+		if not WishThing.turns(id):
 			WishThing.shine(_flashes[id], thing, WishThing.glint(_clock, still))
 			continue
 		if not still:
@@ -203,7 +203,7 @@ func _spin(_id: String) -> void:
 
 
 func _whistle(id: String) -> void:
-	hub.puff(_posts[id].position + Vector3.UP * (float(_posts[id].get_meta("pole")) - WishThing.DROP_M), PUFFS)
+	hub.puff(_posts[id].transform * (Vector3.UP * (float(_posts[id].get_meta("pole")) - WishThing.DROP_M)), PUFFS)
 	var audio = hub.game.audio()
 	if audio != null:
 		audio.play_at("bay_bell", _posts[id].global_position, 0.0, pitch(Wishes.mornings(hub.camp_store, id)), "SFX", "steam_whistle_rise")
@@ -213,7 +213,7 @@ func _ring_wish(id: String, db: float, rate: float, cue: String, puffs := 0) -> 
 	var post: Node3D = _posts[id]
 	var hub_obj: Object = hub
 	if puffs > 0:
-		hub_obj.call("puff", post.position + Vector3.UP * (float(post.get_meta("pole")) - WishThing.DROP_M), puffs)
+		hub_obj.call("puff", post.transform * (Vector3.UP * (float(post.get_meta("pole")) - WishThing.DROP_M)), puffs)
 	var game_obj: Object = hub_obj.get("game")
 	var audio_obj: Object = game_obj.call("audio") if game_obj != null else null
 	if audio_obj != null:
@@ -221,7 +221,7 @@ func _ring_wish(id: String, db: float, rate: float, cue: String, puffs := 0) -> 
 
 
 func _gauge(id: String) -> void:
-	_ring_wish(id, -7.0, 1.45, "bay_bell_ring", 3)
+	_ring_wish(id, -7.0, 1.45, "bay_bell_ring")
 
 
 func _horn(id: String) -> void:

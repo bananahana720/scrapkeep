@@ -183,6 +183,7 @@ func _own_rows() -> void:
 	hub.leave_walk()
 	profile.camp_set(Wishes.KEY, {})
 	await _frames(2)
+	await _all_home()
 
 
 # A thing in the place its row gives it, and in no other park.
@@ -275,7 +276,7 @@ func _season() -> void:
 	await _walk_past()
 	_t.check("thanks nobody heard are not said yet", not Wishes.thanked(profile, _who))
 	await _camp(true, _row.thanks)
-	if WishThing.stands(_who):
+	if WishThing.turns(_who):
 		await _whirls()
 	_t.check("once spoken they are", Wishes.thanked(profile, _who))
 	_t.eq("two walks after one run are one morning", Wishes.mornings(profile, _who), 1)
@@ -322,6 +323,27 @@ func _whirls() -> void:
 	_t.check("it turns by itself", far > 0.01, "%.3f" % far)
 	_t.check("and whirls when the ball rolls by", near > far * 2.5, "%.3f, %.3f by itself" % [near, far])
 	hub.leave_walk()
+	await _frames(2)
+
+
+# Everybody home with what they wished for: each has a corner, and a coat stand is no weather vane.
+func _all_home() -> void:
+	var profile: Object = _game.ctx.profile
+	for id: String in Wishes.ids():
+		Wishes.bring_home(profile, id)
+	var hub: Node = _game.camp_hub
+	hub.call("enter_walk")
+	await _frames(3)
+	var yard: Node3D = hub.get("root")
+	var standing: Array = hub.call("crew_standing")
+	var bare := standing.filter(func(id: String) -> bool: return not yard.has_node("Company_" + id))
+	var _corners: bool = _t.check("everybody who is home has a corner", standing.size() >= 6 and bare.is_empty(), "%s without, of %s" % [bare, standing])
+	for id: String in Wishes.ids().filter(func(id: String) -> bool: return WishThing.stands(id) and not WishThing.is_seat(id)):
+		var post: Node3D = yard.get_node("Wishes").call("post_of", id)
+		var turned := await _turned(post, Vector3(0.0, 1.2, 3.0))
+		var _still: bool = _t.check("%s: its thing turns only if the wind can take it" % id, turned > 0.01 if id == ON_TOP else turned < 0.001, "%.3f" % turned)
+	hub.call("leave_walk")
+	profile.call("camp_set", Wishes.KEY, {})
 	await _frames(2)
 
 

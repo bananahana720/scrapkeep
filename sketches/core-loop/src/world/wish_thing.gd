@@ -160,6 +160,11 @@ static func stands(id: String) -> bool:
 	return bool(Wishes.row(id).get("stands", false))
 
 
+# A cap with a blade turns in the wind on its pole. What only stands there does not.
+static func turns(id: String) -> bool:
+	return stands(id) and Wishes.row(id).get("does", "") == "spin"
+
+
 static func breeze(clock: float) -> float:
 	return BREEZE + GUST * sin(clock * 0.8) * sin(clock * 0.31 + 1.0)
 
@@ -398,7 +403,8 @@ func _process(delta: float) -> void:
 		nod(_stand, thing, _id, _clock)
 		return
 	if stands(_id):
-		thing.rotate_y(breeze(_clock) * delta)
+		if turns(_id):
+			thing.rotate_y(breeze(_clock) * delta)
 		return
 	thing.rotation = Vector3(SWAY * 0.6 * sin(_clock * TAU * SWAY_HZ * 0.7), 0.0, SWAY * sin(_clock * TAU * SWAY_HZ))
 
