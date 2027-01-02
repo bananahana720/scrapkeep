@@ -1,7 +1,7 @@
 extends MeshInstance3D
 
 # Shows which machines the next press throws, and when: a ring closes in on each and meets the ring round it on the beat.
-# A machine that Kest threw keeps its ring in the air: the next shot bursts it.
+# A machine that Kest or Patch threw keeps its ring in the air: the next shot bursts it or pulls it home.
 # Without music there is no beat, and the ring stands still.
 const Palette := preload("res://src/core/palette.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
