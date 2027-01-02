@@ -149,11 +149,12 @@ func _park(park: String) -> void:
 
 # The far land is lit by the park's own sun, or by what the park's row sets instead.
 func _own_sun(park: String, views: Array, sun: DirectionalLight3D) -> void:
-	var own: Dictionary = FarLand.ROWS[park].get("sun", {})
+	var row: Dictionary = FarLand.ROWS[park]
+	var own: Dictionary = row.get("sun", {})
 	var way := Basis.from_euler(own.rotation * (PI / 180.0)).z if own.has("rotation") else sun.global_basis.z
 	var far: ShaderMaterial = views.filter(func(view: MeshInstance3D) -> bool: return view.name == "Sky")[0].material_override
 	var got := [far.get_shader_parameter("sun_colour"), far.get_shader_parameter("sun_energy"), far.get_shader_parameter("sun_way")]
-	t.check(park + " far land takes its light from the park's sun, not a lamp in another view",
+	var _lit: bool = t.check(park + " far land takes its light from the park's sun, not a lamp in another view",
 		got == [own.get("colour", sun.light_color), own.get("energy", sun.light_energy), way], str(got))
 
 

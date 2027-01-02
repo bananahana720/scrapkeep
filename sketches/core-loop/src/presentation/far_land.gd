@@ -20,7 +20,7 @@ const SKIES := {"dawn": 0.6068, "morning": 0.5972, "noon": 0.5951, "afternoon": 
 const LATE := {"rotation": Vector3(-4.0, 110.0, 0.0), "colour": Color("ff8f4e"), "energy": 1.9}
 # land: the world's shared rings, turned by quarter turns and set at a height to suit the park. A park in the clouds has
 # no collar: its rock ends in the cloud, then pillars stand in it out to the ring's tables. air and haze: how thick
-# and of what tint its haze is.
+# and of what tint its haze is. haze_most: the brightest it gets before the sun.
 # home: where the middle of the place lies. sun: a sun of its own, where the place itself is already in shade.
 # Without land a park is closed all round, and only its openings show sky.
 # beds: the rock is the country of src/core/rock_beds.gd. lake: height of the drowned valley's water on that land. sea: height of the cloud sea.
@@ -29,7 +29,7 @@ const ROWS := {
 	"park_flume": {"land": "plateau", "sky": "morning", "turn": 1, "y": -92.0, "beds": true, "lake": 124.0},
 	"park_pit": {"land": "mine", "sky": "noon", "mined": true},
 	"park_sinkhole": {"sky": "afternoon"},
-	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00018, "haze": Color(1.05, 1.0, 0.94), "signs": true},
+	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00018, "haze": Color(1.05, 1.0, 0.94), "haze_most": 0.9, "signs": true},
 	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -32.0, "y": 290.0, "air": 0.00022, "haze": Color(1.08, 1.02, 0.97), "towers": true},
 	"hole": {"land": "plateau", "sky": "golden", "y": -162.0, "beds": true, "lake": 124.0},
 	"camp": {"land": "plateau", "sky": "evening", "y": -150.0, "beds": true, "home": Vector3(3000.0, 0.0, 3000.0), "sun": LATE},
@@ -486,6 +486,7 @@ func _spread_sea() -> void:
 		paint.set_shader_parameter("air_density", _row.air)
 		paint.set_shader_parameter("air_colours", Vector3(0.86, 1.0, 1.22))
 		paint.set_shader_parameter("air_tint", _row.haze)
+		paint.set_shader_parameter("air_most", _row.get("haze_most", 65504.0))
 		paint.set_shader_parameter("air_floor", _row.sea)
 		paint.set_shader_parameter("sea_banks", _maps.sea_banks)
 		paint.set_shader_parameter("air_dust", _row.air)
