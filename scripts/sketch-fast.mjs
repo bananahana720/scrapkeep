@@ -2647,7 +2647,9 @@ async function runMain(registerCleanup) {
     const changes = readChanges(diffBase, changed.godot);
     if (!options.shard || options.shard.index === 1) {
       const lost = guardFindings(index, known, changes, {
-        touched: touchedTests.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
+        touched: touchedTests.filter(
+          (rel) => index.files.has(rel) && !isBot(sourceOf(sketchDir, rel)),
+        ),
         isNew: newTests,
       });
       for (const test of touchedTests)

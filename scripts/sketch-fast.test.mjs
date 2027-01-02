@@ -3582,6 +3582,14 @@ test("--guards-only starts no game, and a guards line that names a gone function
     assert.equal(res.status, status, res.stderr + res.stdout);
     assert.doesNotMatch(res.stdout, /^selected /m);
   }
+  run("rm", "-q", "sketches/core-loop/tests/one_test.gd");
+  run("-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "-m", "delete test");
+  const afterDelete = spawnSync(
+    process.execPath,
+    [path.join(repo, "scripts/sketch-fast.mjs"), "--guards-only", "--base", "HEAD~1"],
+    { cwd: repo, encoding: "utf8", env: { ...process.env, GODOT_BIN: "/no/engine" } },
+  );
+  assert.equal(afterDelete.status, 0, afterDelete.stderr + afterDelete.stdout);
   const workflow = readFileSync(path.join(scripts, "../.github/workflows/ci.yml"), "utf8");
   const lint = workflow.split(/^ {2}(?=\S)/m).find((job) => job.startsWith("lint:"));
   assert.match(lint, /sketch-fast\.mjs --guards-only --base "\$PR_BASE_SHA"/);
