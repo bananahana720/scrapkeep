@@ -1,6 +1,6 @@
 # smoke: solo fixed-fps=60 timeout=360s
-# guards: src/core/park_first.gd leading
-# guards: src/world/park_lead.gd leading
+# guards: src/core/park_first.gd leading _follow _take _let_go _cost
+# guards: src/world/park_lead.gd leading offers _pass_stops _behind_rock
 # guards: src/core/flow.gd goal_stop
 extends SceneTree
 
