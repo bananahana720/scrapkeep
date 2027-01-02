@@ -924,14 +924,15 @@ func _by_two_posts(eye: Camera3D) -> void:
 		await _ticks(2 * SETTLES)
 		var still := _seen().slice(0, -1)
 		_ring_to(Vector3(0.0, 0.0, 200.0))
-		var start := still.map(func(hoop: MeshInstance3D) -> Vector3: return hoop.global_position)
+		var start := PackedVector3Array(still.map(func(hoop: MeshInstance3D) -> Vector3: return hoop.global_position))
 		var before := start.duplicate()
 		var far: Array[float] = [0.0, 0.0]
 		for tick in SETTLES:
 			await _ticks(1)
 			for i in still.size():
-				far[i] += still[i].global_position.distance_to(before[i])
-				before[i] = still[i].global_position
+				var now: Vector3 = still[i].global_position
+				far[i] += now.distance_to(before[i])
+				before[i] = now
 		for i in still.size():
 			astray = maxf(astray, far[i] - before[i].distance_to(start[i]))
 	# The row closing up may cost a little way, a swing back to the usual places and out again costs 8 m.
