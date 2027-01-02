@@ -106,7 +106,8 @@ signal table_throw_paid(pay: float)
 # The piece of the running peak was fetched.
 @warning_ignore("unused_signal")
 signal table_piece_paid()
-# The ball made a move of this kind and the chain has so many steps, or "" when a poor landing or a hit took its moves or its pot.
+# The ball made a move of this kind and the chain has so many steps, or "" when a poor landing or a hit took its moves, or "lost"
+# when a hit took its pot.
 @warning_ignore("unused_signal")
 signal table_move(kind: String, steps: int)
 signal pressure_changed(pressure: float)

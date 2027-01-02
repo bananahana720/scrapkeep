@@ -3529,7 +3529,7 @@ func _pay_piece() -> void:
 	if id == "":
 		return
 	ctx.run.companion = Companion.with_piece(ctx.run.companion, id)
-	if ctx.run.companion.get("sockets", []).size() < ctx.run.companion_seats():
+	if ctx.run.companion.get("sockets", []).size() < Companion.SOCKETS:
 		ctx.run.companion = Companion.reseat(ctx.run.companion, id)
 	_piece_paid = true
 	if _given() != null:
