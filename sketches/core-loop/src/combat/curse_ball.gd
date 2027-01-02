@@ -32,6 +32,8 @@ const CATCH := Tuning.RADIUS * 2.0 + 1.6
 const ROLLS := 6.0
 # Who meets it this far round from straight ahead of it meets its front, as a cosine.
 const FRONT := 0.5
+# Nobody is bitten who does not roll at it so fast.
+const MEETS_AT := 3.0
 # How fast the two have to close for its back to break.
 const BREAKS_AT := 9.0
 const BURST_M := 9.0
@@ -68,6 +70,11 @@ func reset() -> void:
 	_into = 0.0
 	_age = 0.0
 	_show(false)
+
+
+func new_run() -> void:
+	reset()
+	_rest = 0.0
 
 
 func live() -> bool:
@@ -115,7 +122,10 @@ static func meeting(to_ball: Vector3, way: Vector3, ball_way: Vector3) -> String
 	if to_ball.length() > (CATCH if front <= 0.0 else REACH):
 		return ""
 	if front > FRONT:
-		return "bite" if closes > 0.0 else ""
+		return "bite" if closes >= MEETS_AT else ""
+	# Whoever only grazes past its teeth, coming the other way, has not been behind it.
+	if front > 0.0 and way.normalized().dot(ball_way.normalized()) < -FRONT:
+		return ""
 	return "break" if closes + way.dot(aside) >= BREAKS_AT else ""
 
 
@@ -131,9 +141,10 @@ func _record(ball: Vector3, delta: float) -> void:
 func _meet(at: Vector3, way: Vector3, ball: Vector3, ball_way: Vector3) -> void:
 	match meeting(ball - at, way, ball_way):
 		"bite":
-			_go()
-			deal.call(DAMAGE)
+			# It is still there as the blow lands: a last one shows who dealt it.
+			deal.call(DAMAGE, at)
 			bit.emit(at)
+			_go()
 		"break":
 			_go()
 			var run: RunState = _ctx.get("run")
@@ -155,6 +166,8 @@ func _tell(at: Vector3, way: Vector3, ball: Vector3, delta: float) -> void:
 
 
 func _show(on: bool) -> void:
+	if on and not _body.visible:
+		_body.reset_physics_interpolation.call_deferred()
 	_body.visible = on
 	_marks.visible = on
 

@@ -38,6 +38,8 @@ func _what_a_meeting_is() -> void:
 		["across before it", Vector3(0.8, 0.0, -1.8), roll, Vector3.LEFT * SPEED, "bite"],
 		["across just behind its teeth", Vector3(2.0, 0.0, -0.9), roll, Vector3.LEFT * SPEED, "break"],
 		["across well behind it", Vector3(3.2, 0.0, 1.1), roll, Vector3.LEFT * SPEED, "break"],
+		["past its teeth, the other way", Vector3(2.1, 0.0, -0.6), roll, -roll, ""],
+		["it crosses a ball that drifts", ahead, roll, Vector3(8.0, 0.0, 1.0), ""],
 		["far before it", ahead * 3.0, roll, -roll, ""],
 		["across behind it, fast", Vector3(0.7, 0.0, 0.7), roll, Vector3.LEFT * 30.0 + roll, "break"],
 		["straight from behind, faster", -ahead, roll, ahead * 32.0, "break"],
@@ -63,7 +65,7 @@ func _in_the_game() -> void:
 	_player = game.get("player")
 	var combat: Combat = game.get("combat")
 	_curse = combat.curse_ball
-	_curse.deal = func(_amount: float) -> void: _bites += 1
+	_curse.deal = func(_amount: float, _at: Vector3) -> void: _bites += 1
 	var ctx: Object = game.get("ctx")
 	ctx.set("calm", false)
 	_roll(Vector3.FORWARD, 6.0)

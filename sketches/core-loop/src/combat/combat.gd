@@ -791,7 +791,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.run_started.connect(func(_class_id: String):
 		churn.reset(true)
 		boils.reset(true)
-		curse_ball.reset()
+		curse_ball.new_run()
 		_armour_known = {}
 		discovered = {}
 		discovery_log = []
@@ -7348,7 +7348,8 @@ func _on_player_blow(blow: Dictionary) -> void:
 
 
 # The player sees its front for a while and rolls into it, so speed is no armour here. It pushes nobody.
-func _curse_bites(amount: float) -> void:
+func _curse_bites(amount: float, at: Vector3) -> void:
+	_hit_from = at
 	_hit_heavy = true
 	_on_player_hit(amount, Vector3.ZERO, CurseBall.SOURCE)
 
