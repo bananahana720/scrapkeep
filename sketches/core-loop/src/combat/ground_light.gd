@@ -46,7 +46,7 @@ static var _drum: CylinderMesh
 static var _material: ShaderMaterial
 
 # What `_shape` works out, for a second light on the same zone to take over.
-const SHAPE_PARAMETERS := [&"middle", &"floor_near", &"floor_far", &"origin", &"extent", &"slope", &"ceiling"]
+const SHAPE_PARAMETERS := [&"middle", &"floor_near", &"floor_far", &"origin", &"extent", &"slope", &"ceiling", &"bottom", &"lean"]
 
 var _key := []
 var _reach := Reach.new()
@@ -227,6 +227,7 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 		front_half = 0.0 if MotionPrefs.reduced_motion else 1.0
 	set_instance_shader_parameter("own_ground", d.has("own"))
 	set_instance_shader_parameter("danger", Threat.stance(d["tone"]) == Threat.STANCE_HOSTILE)
+	set_instance_shader_parameter("big", d.has("big"))
 	if d.has("outline_only") or hollow:
 		share = 0.0
 	# A zone that stays dangerous stays full and its bars creep.
@@ -352,6 +353,8 @@ func _shape(d: Dictionary, ground: Callable) -> void:
 	set_instance_shader_parameter("extent", extent)
 	set_instance_shader_parameter("slope", slope)
 	set_instance_shader_parameter("ceiling", _reach.ceiling)
+	set_instance_shader_parameter("bottom", _reach.bottom)
+	set_instance_shader_parameter("lean", _reach.lean)
 
 	# The rim's dark line lies just outside the zone.
 	half += Vector2(0.3, 0.3)

@@ -29,6 +29,8 @@
 #define GATHER 8
 #define HATCH 9
 
+// Across the bars, seen from above.
+const vec2 SLANT = vec2(0.90, -0.44);
 // Metres from one slanted bar to the next.
 uniform float bar_pitch = 1.19;
 uniform float wash_alpha = 0.13;
@@ -41,6 +43,9 @@ uniform float danger_rim_px = 3.2;
 // But of a small mark far off it takes no more than this share of the way to the middle: the red has to stay.
 uniform float danger_rim_share = 0.28;
 uniform float danger_rim_alpha = 1.0;
+// The second rim of a boss's big blow: half its width, and how far it lies inside the outline.
+uniform float big_rim_m = 0.16;
+uniform float big_rim_in_m = 1.1;
 // A danger's bars grow broader far off, so that they never fall under this many pixels.
 uniform float danger_bar_px = 5.0;
 // Between the red bars of a danger lies the rim's dark, faint where it has still to fill: red is as bright as sand, so
@@ -49,7 +54,7 @@ uniform float danger_gap_alpha = 0.78;
 uniform float danger_wait_alpha = 0.42;
 
 float paint_bars(int kind, vec2 spot, float along, float across, float share, float px) {
-	float diag = (spot.x * 0.90 - spot.y * 0.44) / bar_pitch;
+	float diag = dot(spot, SLANT) / bar_pitch;
 	if (kind == SHOVE) {
 		// A body comes down this street: arrowheads along its way.
 		diag = (along + abs(across) * 0.9) / bar_pitch;
@@ -65,8 +70,7 @@ float paint_bars(int kind, vec2 spot, float along, float across, float share, fl
 
 // The same bars for a danger. `spot_px` is how far the spot moves over one pixel to the right (xy) and down (zw).
 float danger_bars(int kind, vec2 spot, vec4 spot_px, float along, float across, float share, float px) {
-	vec2 slant = vec2(0.90, -0.44);
-	float step_m = kind == SHOVE ? px : max(abs(dot(spot_px.xy, slant)), abs(dot(spot_px.zw, slant)));
+	float step_m = kind == SHOVE ? px : max(abs(dot(spot_px.xy, SLANT)), abs(dot(spot_px.zw, SLANT)));
 	float level = clamp(log2(max(step_m * danger_bar_px * 2.0 / bar_pitch, 0.001)), 0.0, 3.0);
 	float broad = exp2(floor(level));
 	float fine = paint_bars(kind, spot / broad, along / broad, across / broad, share, step_m / broad);
@@ -163,6 +167,17 @@ vec2 paint_kind(int kind, vec2 p, vec2 spot, float along, float across, float u,
 
 float danger_rim(float px, float half_m) {
 	return max(danger_rim_m, clamp(danger_rim_share * half_m, 1.6 * px, danger_rim_px * px));
+}
+
+// The big blow's second rim: red between two dark lines, a stride inside the first, so that shape alone tells it.
+// `left` is 0 where a sweep has passed.
+vec2 second_rim(vec2 paint, float d, float px, float half_m, float left) {
+	float line_w = max(big_rim_m, 1.6 * px);
+	float dark_w = line_w + danger_rim(px, half_m);
+	float off = abs(d + min(max(big_rim_in_m, 7.0 * px), 0.42 * half_m));
+	float line = left * (1.0 - smoothstep(line_w - px, line_w + px, off));
+	float dark = left * (1.0 - smoothstep(dark_w - px, dark_w + px, off)) * (1.0 - line);
+	return vec2(max(paint.x * (1.0 - dark), line * edge_alpha), max(paint.y * (1.0 - line), dark));
 }
 
 vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float u, float span,

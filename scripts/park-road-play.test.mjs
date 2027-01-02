@@ -6,8 +6,10 @@ import { REPO_ROOT } from "./lib/cli.mjs";
 
 const ROLLS_MPS = 15;
 const FAST_MPS = 24;
+const CLIMBS_MPS = 11;
 const NEAR_M = 40;
 const EMPTY_S = 8;
+const CLIMB_EMPTY_S = 6;
 const MOUTH_M = 6;
 const LONGEST_PIER_M = 20;
 const CLEAR_M = 12;
@@ -28,12 +30,31 @@ const ROADS = {
     [2, 323],
   ],
 };
+const CLIMBS = {
+  park_track: [
+    [
+      [14, -4],
+      [10, 64],
+    ],
+    [
+      [4, 306],
+      [-1, 400],
+    ],
+  ],
+};
+const PAIRS = [
+  ["park_flume", "spill_line", [ROLLS_MPS, FAST_MPS]],
+  ["park_track", "climb_line", [CLIMBS_MPS]],
+];
 
 const read = (file) => readFileSync(path.join(REPO_ROOT, "sketches/core-loop/src", file), "utf8");
 const parkOf = (id) => JSON.parse(read(`world/park/${id}.json`));
 const number = (file, name) =>
   Number(read(file).match(new RegExp(`^const ${name} := ([\\d.]+)$`, "m"))[1]);
 const apart = (a, b) => Math.hypot(a[0] - b[0], a.at(-1) - b.at(-1));
+
+const placeOf = (row) => row.at ?? row.slabs?.[0] ?? row.points[0];
+const unlitAt = (park) => [...(park.hung_rows ?? []), ...park.activity_rows].map(placeOf);
 
 function playedAt(id) {
   const park = parkOf(id);
@@ -43,9 +64,7 @@ function playedAt(id) {
     assert.ok(row, `${id}: the shot ${shot} has no row`);
     return row;
   });
-  return [...shots, ...(park.hung_rows ?? []), ...park.activity_rows].map(
-    (row) => row.at ?? row.slabs?.[0] ?? row.points[0],
-  );
+  return [...shots.map(placeOf), ...unlitAt(park)];
 }
 
 function gapTo(row, spot) {
@@ -56,7 +75,7 @@ function gapTo(row, spot) {
   return Math.hypot(Math.max(0, along), Math.max(0, across));
 }
 
-function longestEmptyS(road, places) {
+function longestEmptyS(road, places, mps) {
   let [empty, longest] = [0, 0];
   for (let i = 1; i < road.length; i++) {
     const [from, to] = [road[i - 1], road[i]];
@@ -64,7 +83,7 @@ function longestEmptyS(road, places) {
     for (let step = 0; step < steps; step++) {
       const at = from.map((value, axis) => value + ((to[axis] - value) * (step + 0.5)) / steps);
       const near = places.some((place) => apart(place, at) <= NEAR_M);
-      empty = near ? 0 : empty + apart(from, to) / steps / ROLLS_MPS;
+      empty = near ? 0 : empty + apart(from, to) / steps / mps;
       longest = Math.max(longest, empty);
     }
   }
@@ -73,10 +92,17 @@ function longestEmptyS(road, places) {
 
 for (const [id, road] of Object.entries(ROADS)) {
   test(`${id}: a rolling ball always has something to play with soon`, () => {
-    const empty = longestEmptyS(road, playedAt(id));
+    const empty = longestEmptyS(road, playedAt(id), ROLLS_MPS);
     assert.ok(empty <= EMPTY_S, `${empty.toFixed(1)} s with nothing within ${NEAR_M} m`);
   });
 }
+
+for (const [id, roads] of Object.entries(CLIMBS))
+  for (const road of roads)
+    test(`${id}: a ball climbing from ${road[0]} has something to play with soon, unlit`, () => {
+      const empty = longestEmptyS(road, unlitAt(parkOf(id)), CLIMBS_MPS);
+      assert.ok(empty <= CLIMB_EMPTY_S, `${empty.toFixed(1)} s with nothing within ${NEAR_M} m`);
+    });
 
 test("no pier or outcrop stands in the mouth of a lit shot", () => {
   const blocked = [];
@@ -102,29 +128,31 @@ test("no lit shot stands at a camp", () => {
   assert.deepEqual(crowded, []);
 });
 
-test("park_flume: the machine rammed low can be thrown at the high one on a beat", () => {
-  const rows = parkOf("park_flume").hung_rows ?? [];
-  const low = rows.find((row) => row.id === "spill_line_low");
-  const high = rows.find((row) => row.id === "spill_line_high");
-  assert.ok(low && high, "the pair is gone");
-  const reach = number("combat/machine_throw.gd", "REACH_M");
-  const ring = number("combat/machine_throw.gd", "RING_S");
-  const beat =
-    (number("presentation/harmony.gd", "STEP") *
-      number("presentation/harmony.gd", "STEPS_PER_BEAT")) /
-    number("presentation/harmony.gd", "RATE");
-  const yaw = (low.yaw_deg * Math.PI) / 180;
-  const [dx, dz] = [high.at[0] - low.at[0], high.at[1] - low.at[1]];
-  const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw);
-  const aside = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-  for (const slid of [-low.slides, 0, low.slides]) {
-    const inReach = ahead - Math.sqrt(reach ** 2 - (aside - slid) ** 2);
-    for (const mps of [ROLLS_MPS, FAST_MPS]) {
-      const open = Math.min(ring, ahead / mps) - Math.max(0, inReach / mps);
-      assert.ok(
-        open >= beat,
-        `${mps} m/s, ${slid} m aside: ${open.toFixed(2)} s, a beat is ${beat.toFixed(2)} s`,
-      );
+for (const [id, line, speeds] of PAIRS) {
+  test(`${id}: the machine rammed low can be thrown at the high one on a beat`, () => {
+    const rows = parkOf(id).hung_rows ?? [];
+    const low = rows.find((row) => row.id === `${line}_low`);
+    const high = rows.find((row) => row.id === `${line}_high`);
+    assert.ok(low && high, "the pair is gone");
+    const reach = number("combat/machine_throw.gd", "REACH_M");
+    const ring = number("combat/machine_throw.gd", "RING_S");
+    const beat =
+      (number("presentation/harmony.gd", "STEP") *
+        number("presentation/harmony.gd", "STEPS_PER_BEAT")) /
+      number("presentation/harmony.gd", "RATE");
+    const yaw = (low.yaw_deg * Math.PI) / 180;
+    const [dx, dz] = [high.at[0] - low.at[0], high.at[1] - low.at[1]];
+    const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+    const aside = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    for (const slid of [-low.slides, 0, low.slides]) {
+      const inReach = ahead - Math.sqrt(reach ** 2 - (aside - slid) ** 2);
+      for (const mps of speeds) {
+        const open = Math.min(ring, ahead / mps) - Math.max(0, inReach / mps);
+        assert.ok(
+          open >= beat,
+          `${mps} m/s, ${slid} m aside: ${open.toFixed(2)} s, a beat is ${beat.toFixed(2)} s`,
+        );
+      }
     }
-  }
-});
+  });
+}

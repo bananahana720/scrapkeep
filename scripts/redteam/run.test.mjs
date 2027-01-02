@@ -43,6 +43,8 @@ function buildFixture(scratch, { initGit = true } = {}) {
   writeFileSync(path.join(sketch, "project.godot"), "config_version=5\n");
   writeFileSync(path.join(repo, ".gitignore"), ".godot/\nartifacts/\n");
   cpSync(scriptsDir, path.join(repo, "scripts"), { recursive: true });
+  // quirk: the exported program here is a two-line shell script, which holds no pack to look into.
+  writeFileSync(path.join(repo, "scripts/export-pack-check.mjs"), "");
   if (initGit) {
     git(repo, "init", "-q", "-b", "trunk");
     git(repo, "add", "-A");

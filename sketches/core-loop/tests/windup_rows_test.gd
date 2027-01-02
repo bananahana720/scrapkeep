@@ -118,6 +118,9 @@ func _own_voices() -> void:
 			named[row["sound"]] = kind
 	for kind: String in ["pit_jaw", "mag_trapper", "dispatcher", "gap_net", "plated_brute", "ballast_heavy", "winch_drone", "mind_hand", "reactor_relic", "miniboss", "swarm_remnant"]:
 		_report("has a voice " + kind, WindupRows.ROWS[kind]["sound"] in named, "")
+	_report("has a voice chaser", WindupRows.ROWS["chaser"]["sound"] in named, "")
+	var crane: Dictionary = WindupRows.ROWS["rogue_crane"]
+	_report("the crane's sweep and its leaf sound apart", crane["sounds"]["E35"] != crane["sound"], str(crane))
 	var cue := {"ends_with_windup": true}
 	_report("a sound shorter than its wind-up waits", is_equal_approx(WindupRows.waits_s(cue, 1.85, 1.2), 0.65) and WindupRows.waits_s(cue, 1.0, 1.4) == 0.0, "")
 

@@ -6,9 +6,10 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const LATE_S := 0.12
 
+# `sounds` gives an attack a warning of its own, where one machine has two that ask for different ways out.
 # `general` names the attacks that keep the general warning of their mark: a charge is an engine that winds up.
 const ROWS := {
-	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E01": ["wind_s"]},
+	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "warn_lunge", "attacks": {"E01": ["wind_s"]},
 		"idle": {"style": "bob", "amplitude": 0.06, "beats": 3.0}, "death": {"style": "scatter", "parts": 4, "seconds": 0.5,
 			"shell": {"kit": "Rat", "split": 0.12, "size": 1.0, "paint": PackRat.PAINT[PackRat.BLUE]}}},
 	"lobber": {"color_role": "hazard", "shape": "cross", "sound": "lob_draw", "ends_with_windup": true, "attacks": {"E02": ["TELEGRAPH"]},
@@ -127,7 +128,7 @@ const ROWS := {
 	"gap_net": {"color_role": "hazard", "shape": "star", "sound": "warn_net", "ends_with_windup": true, "attacks": {"E33": ["warn_seconds"]},
 		"idle": {"style": "sway", "amplitude": 0.05, "beats": 3.0}, "death": {"style": "scatter", "parts": 5, "seconds": 0.5,
 			"shell": {"kit": "Winch", "split": 0.11, "size": 1.03, "paint": Color("53989b")}}},
-	"rogue_crane": {"color_role": "hazard", "shape": "wave", "sound": "warn_winch", "heard_from_body": true, "attacks": {"E34": ["wind_lane"], "E35": ["wind_ring"]},
+	"rogue_crane": {"color_role": "hazard", "shape": "wave", "sound": "warn_winch", "sounds": {"E35": "warn_leaf"}, "heard_from_body": true, "attacks": {"E34": ["wind_lane"], "E35": ["wind_ring"]},
 		"idle": {"style": "tick", "amplitude": 0.02, "beats": 4.0}, "death": {"style": "spin_down", "parts": 8, "seconds": 0.7,
 			"shell": {"kit": "Winch", "split": 0.13, "size": 1.61, "paint": Color("b77731")}}},
 	"rogue_skip": {"color_role": "hazard", "shape": "arrow", "sound": "none", "attacks": {"E36": ["wind_lane"], "E37": ["wind_ring"]},
@@ -153,8 +154,9 @@ static func row(kind: String, enemy: Object, attack: String) -> Dictionary:
 			return {}
 		lead += float(value)
 	var shape: String = EventKinds.attack_glyph(attack) if spec.attacks.size() > 1 else spec.shape
+	var own: Dictionary = spec.get("sounds", {})
 	return {"attack": attack, "phase": "none" if attack == EventKinds.NONE else "windup",
-		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": EventKinds.NONE if attack in spec.get("general", []) else spec.sound,
+		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": EventKinds.NONE if attack in spec.get("general", []) else String(own.get(attack, spec.sound)),
 		"heard_from_body": spec.get("heard_from_body", false), "ends_with_windup": spec.get("ends_with_windup", false)}
 
 

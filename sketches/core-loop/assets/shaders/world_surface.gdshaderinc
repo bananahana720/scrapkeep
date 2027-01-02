@@ -234,8 +234,10 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore, vec3 eye,
 	vec3 dx = dFdx(q);
 	vec3 dy = dFdy(q);
 	float pixel = max(length(dx), length(dy));
+	// A scan 23 m wide shows nothing of a step into the wall, so it is read once, on the face.
+	WorldScan fault = world_stone(world_beds.z, q + vec3(17.0, 5.2, -3.0), dx, dy, w, 23.0, 1.0 - breakage);
 #ifdef ROCK_DEPTH
-	Sunk carved = rock_sink(q, dx, dy, facet, w, breakage, cut, eye);
+	Sunk carved = rock_sink(q, dx, dy, facet, w, fault.ah.a, breakage, cut, eye);
 	bool across = w.x > w.z;
 	p += vec3(across ? 0.0 : carved.shift.x, -carved.shift.y, across ? carved.shift.x : 0.0);
 	shore.y -= carved.shift.y;
@@ -244,7 +246,6 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore, vec3 eye,
 	own_shade = vec2(carved.sunlit, carved.open);
 #endif
 	// Keep the continuous gradients of the uncut rock across UV jumps.
-	WorldScan fault = world_stone(world_beds.z, q + vec3(17.0, 5.2, -3.0), dx, dy, w, 23.0, 1.0 - breakage);
 	float h = bed + (fault.ah.a - 0.5) * 0.32 + 0.09 * (cut - 0.5);
 	float phase = h / world_beds.x;
 	vec4 strata = textureLod(world_bedding, vec2(phase, 0.25), 0.0);

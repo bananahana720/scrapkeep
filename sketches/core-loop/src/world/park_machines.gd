@@ -10,7 +10,7 @@ const RogueDirector := preload("res://src/world/rogue_director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const WARDEN_GUARDS := {Roster.SWARM: ["swarm_remnant", "lamp_swarm"]}
-const BOSS_SENDS := {"brindle": ["lobber"], "waking": ["crew_fitter"]}
+const BOSS_SENDS := {"brindle": ["lobber"]}
 
 
 static func kinds(row: Dictionary, stages, boss := "") -> Array:

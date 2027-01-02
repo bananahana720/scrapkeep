@@ -3,13 +3,16 @@
 # PLANT --plant=cancel -> [broken off it falls away within 30 ms]
 # PLANT --plant=grow -> [it is heard at the throw, steps back and grows until the hit]
 # PLANT --plant=short -> [it is heard to its end]
+# PLANT --plant=far -> [the whistle for a far mark that the ball will miss stands 12 dB back]
 # PLANT --plant=rank -> [first to land is in front]
 extends SceneTree
 
 # Rule: what will land on a place counts down to it. Its warning starts as far into the recording as the hit is near, so
 # the recording ends with the hit at any tick rate. It is heard at the throw, steps back, and from there it only grows.
 # The first to land is in front, two more stand back, the rest wait silently and nobody starts anew. One that is broken
-# off or batted back stops at once, and what flies back at its thrower says nothing.
+# off or batted back stops at once, and what flies back at its thrower says nothing. One that the ball will miss stands
+# back with distance, one that it will be in never does, and the whistle rises when the answer turns.
+const Audio := preload("res://src/presentation/audio.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LandingTimes := preload("res://src/presentation/landing_times.gd")
@@ -30,6 +33,7 @@ var _game
 var _audio
 var _ball := Vector3.ZERO
 var _plant := ""
+var _shared := Callable()
 
 
 func _initialize() -> void:
@@ -56,6 +60,9 @@ func _run() -> void:
 	await _frames(3)
 	_game.player.body().freeze = true
 	_ball = _game.player.shown_position()
+	# The growth is judged for a mark the ball will be in; _far_marks() gives the game its own answer back.
+	_shared = _game.ctx.mark_meets
+	_game.ctx.mark_meets = Callable()
 	var ticks := Engine.physics_ticks_per_second
 	for hz in RATES:
 		Engine.physics_ticks_per_second = hz
@@ -65,6 +72,7 @@ func _run() -> void:
 		await _broken(hz)
 	Engine.physics_ticks_per_second = ticks
 	await _several()
+	await _far_marks()
 	await _throwers()
 	_growth()
 	quit(_t.verdict())
@@ -208,6 +216,50 @@ func _several() -> void:
 	for ring in rings:
 		if is_instance_valid(ring):
 			ring.free()
+
+
+# The answer is the picture's (near_miss.gd will_meet); here it is given by hand, so that only the sound is judged.
+func _far_marks() -> void:
+	var level := func(gap_m: float, meets: bool, turns: bool, reach := 3.0) -> float:
+		await _clean()
+		var answer := {"meets": meets or _plant == "far"}
+		_game.ctx.mark_meets = func(_mark: Node, _within_s: float, _known_s: float) -> Dictionary:
+			return {"left": 1.0} if answer["meets"] else {}
+		var ring: Telegraph = Telegraph.ring(_game, _game.ctx.terrain, Threat.Type.PROJECTILE, _ball + Vector3(gap_m, 0.0, 0.0), reach)
+		ring.warn_seconds = 1.9
+		await _frames(60)
+		answer["meets"] = answer["meets"] or turns
+		await _frames(40)
+		var voices := _whistles()
+		var heard: float = voices[0]["db"] if voices.size() == 1 else NAN
+		ring.free()
+		return heard
+	var near: float = await level.call(20.0, true, false)
+	var far: float = await level.call(60.0, true, false)
+	var missed: float = await level.call(60.0, false, false)
+	# The ball hangs 16 m up in this test, so its edge comes near only with a wide mark.
+	var beside: float = await level.call(7.0, false, false, 12.0)
+	var turned: float = await level.call(60.0, false, true)
+	_game.ctx.mark_meets = _shared
+	var said := func(at: Vector3, reach: float) -> Array:
+		await _clean()
+		var ring: Telegraph = Telegraph.ring(_game, _game.ctx.terrain, Threat.Type.PROJECTILE, at, reach)
+		ring.warn_seconds = 1.9
+		await _frames(60)
+		var meets := _whistles().map(func(voice: Dictionary) -> bool: return voice["meets"])
+		ring.free()
+		return meets
+	var _ok1 := _t.eq("the game's own answer: yes around the ball", await said.call(_ball, 60.0), [true])
+	var _ok2 := _t.eq("the game's own answer: no for a mark far off its way", await said.call(_ball + Vector3(80.0, 0.0, 0.0), 3.0), [false])
+	var _ok3 := _t.near("the whistle for a far mark that the ball will be in is as loud as for a near one", far, near, 0.1)
+	var _ok4 := _t.near("the whistle for a far mark that the ball will miss stands 12 dB back", missed - near, MixRows.COUNTDOWNS[SOUND]["past"]["db"], 0.1)
+	var _ok5 := _t.near("one that lands right beside the ball stays whole", beside, near, 0.1)
+	var _ok6 := _t.near("it rises when the ball turns into the mark", turned, near, 0.1)
+
+
+func _whistles() -> Array[Dictionary]:
+	var audio: Audio = _audio
+	return audio.warning_voices().filter(func(voice: Dictionary) -> bool: return voice["sound"] == SOUND)
 
 
 # Every thrower in the table knows its own time.

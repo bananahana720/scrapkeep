@@ -67,6 +67,8 @@ var shot_passed: Callable
 # (from, to, wide, most) -> how many it met. Unset while there is no horde to hit.
 var crowd_struck: Callable
 var crowd_shot: Callable
+# The one answer to whether the ball will be in a mark as its blow lands, for the picture and the sound (near_miss.gd will_meet).
+var mark_meets: Callable
 var rng := RandomNumberGenerator.new()
 var calm := false
 var screen_busy: Node

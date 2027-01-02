@@ -1,5 +1,6 @@
 extends Node
 
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -294,6 +295,8 @@ const RELEASE_S := 0.06
 const RELEASE_DB_S := 700.0
 # An attack that is called off fades. One that strikes ends its warning at once, and that cut says so.
 const CALLED_OFF_S := 0.1
+# A named warning that is over more than this before the blow has the countdown beside it.
+const COUNT_ON_S := 0.3
 var _spatial_seq := 0
 var allow_spatial_without_live_output := false
 var _weather_bed_player: AudioStreamPlayer
@@ -2818,6 +2821,11 @@ func score_tune_wanted() -> String:
 	return ("warden-" if _warden_engaged else "roam-") + zone
 
 
+# The score plays a tune for something on the screen: a strong enemy, an event, a special.
+func plays_for_something() -> bool:
+	return radio_hold == "" and (_champion_hyped or _moment_playing != "" or _ult_armed)
+
+
 func moment_live() -> bool:
 	return TuneMoments.top(_moments, tune_available) != ""
 
@@ -3459,6 +3467,8 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		return false
 	if telegraph:
 		_focus()
+		if EventKinds.THREAT_ROWS.has(kind) and not _warns_far:
+			music_dsp.warn_gap()
 	if bus == "SFX":
 		_live_sfx += 1
 		_live_ranks[MixRows.rank_of(sound, telegraph)] += 1
@@ -3472,6 +3482,9 @@ const HEARD_NEAR_M := 10.0
 const HEARD_FAR_M := 45.0
 const HEARD_FAR_DB := -12.0
 const DANGER_FAR_DB := 4.0
+# An attack is warned of this much softer, and DANGER_FAR_DB more from afar, never less. It is what the engine's fade and
+# its dulling took from a sound at the ball, 9 m from the ordinary camera: a hard blow stays louder than any of them.
+const ATTACK_CAMERA_DB := 3.0
 const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
@@ -3597,14 +3610,18 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		use_pitch *= Harmony.ratio(live_key())
 	var dist_adj := 0.0
 	# Without rolloff a player still fades in a line from the camera to its `max_distance`, and dulls with its level. So a
-	# warning loses up to DANGER_FAR_DB by its distance from the ball, and that fade on top. One that keeps its level
-	# loses neither. All of them keep their side.
+	# danger loses up to DANGER_FAR_DB by its distance from the ball, and that fade on top. The warning of an attack has no
+	# such fade: 110 m away it was 13 dB softer, and lost in the band. One that keeps its level loses neither. All of
+	# them keep their side.
 	var keeps := MixRows.keeps_level(sound)
-	chosen.max_distance = 0.0 if keeps else SPATIAL_MAX_M
-	chosen.attenuation_filter_db = 0.0 if keeps else SPATIAL_DULL_DB
+	var unfaded := keeps or (is_danger and EventKinds.THREAT_ROWS.has(kind))
+	chosen.max_distance = 0.0 if unfaded else SPATIAL_MAX_M
+	chosen.attenuation_filter_db = 0.0 if unfaded else SPATIAL_DULL_DB
 	if is_danger:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 		dist_adj = _warning_distance_db(sound, at)
+		if unfaded and not keeps:
+			dist_adj -= ATTACK_CAMERA_DB
 	else:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		chosen.unit_size = SPATIAL_UNIT_M
@@ -3634,6 +3651,8 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		_log_gain(kind, sound, "duck", engine.clock, room)
 	if telegraph:
 		_focus()
+		if EventKinds.THREAT_ROWS.has(kind) and not _warns_far:
+			music_dsp.warn_gap()
 	if MixRows.MAKE_ROOM.has(sound):
 		_make_room(kind, sound)
 	_duck_for_sound(sound, priority)
@@ -4002,6 +4021,9 @@ func _on_node_added(node: Node) -> void:
 		node.attack_phase.connect(_on_enemy_attack_phase)
 	if node.has_method("threat_kind"):
 		_warn_threat.call_deferred(node)
+		var mark := node as Telegraph
+		if mark != null:
+			var _heard := mark.appeared.connect(_warn_threat.bind(node))
 
 
 func warn_threat_now(node) -> void:
@@ -4033,6 +4055,10 @@ func _warn_threat(node) -> void:
 	one["chief"] = Roster.is_warden_or_boss(_struck_by(threat))
 	if MixRows.COUNTDOWNS.has(row["sound"]):
 		one["lands"] = clock + LandingTimes.lands_in(threat)
+	# The mark of a blow alone knows where it lands and whether it still comes, so the last call goes by it, whoever
+	# has warned of the blow.
+	if has_pos and threat.has_method("seconds_until_hit") and threat.get("lands_dry") != true:
+		_warnings.expect(one)
 	var named := has_pos and _warnings.spoken_for(threat, at_pos, clock)
 	var attack_id := String(threat.get("attack_id")) if threat.get("attack_id") is String else ""
 	var warn_cue := EventKinds.attack_warn_cue(attack_id) if attack_id != "" else EventKinds.NONE
@@ -4040,7 +4066,10 @@ func _warn_threat(node) -> void:
 		named = not _say_warning(kind, warn_cue, at_pos, base_db, main_prio, one).is_empty()
 	var voice := {}
 	var sounded := named
-	if has_pos and (holds or not named):
+	var counts := named and one.has("lands") and _named_ends_early(threat, at_pos, float(one["lands"]))
+	if counts:
+		voice = _say_warning(kind, row["sound"], at_pos, base_db, main_prio, one)
+	elif has_pos and (holds or not named):
 		voice = _say_warning(kind, row["sound"], at_pos, base_db, main_prio, one, named)
 		sounded = not voice.is_empty()
 	elif not has_pos:
@@ -4070,6 +4099,12 @@ func _warn_threat(node) -> void:
 				lane_hums[threat.get_instance_id()] = voices.back() if not voices.is_empty() else -1
 		threat.went_live.connect(_release_threat.bind(threat, kind), CONNECT_ONE_SHOT)
 		threat.tree_exiting.connect(_end_hum.bind(threat.get_instance_id()), CONNECT_ONE_SHOT)
+
+
+# Whether the named warning of this attack falls silent well before the blow: then the countdown runs beside it.
+func _named_ends_early(threat: Node, at: Vector3, lands: float) -> bool:
+	var speaker := _spatial_voice(_warnings.named_voice(threat, at, clock).get("handle", {}))
+	return speaker != null and speaker.stream.get_length() + COUNT_ON_S < lands - clock
 
 
 # What a machine adds to the warning of its mark goes with a mark that is called off, like the warning itself.
@@ -4138,7 +4173,10 @@ func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority:
 	voice = _warnings.open(sound, at, one, clock, under)
 	_order_warnings()
 	voice["db"] = _warning_level(voice)
-	if not play_at(kind, at, db + float(voice["db"]), pitch, "SFX", sound, priority):
+	_warns_far = MixRows.warning_far_db(float(voice["gap"]), sound, voice["meets"]) < float(MixRows.WARNING_FAR["db"]) * 0.5
+	var sounds := play_at(kind, at, db + float(voice["db"]), pitch, "SFX", sound, priority)
+	_warns_far = false
+	if not sounds:
 		_warnings.close(voice)
 		return {}
 	voice["handle"] = _last_spatial_handle.duplicate()
@@ -4163,15 +4201,42 @@ func _warning_level(voice: Dictionary) -> float:
 	var grown := 0.0
 	if float(voice["lands"]) > 0.0:
 		grown = MixRows.countdown_db(voice["sound"], clock - float(voice["started"]), float(voice["lands"]) - float(voice["started"]))
-	return grown + MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"], voice["chief"], _fight_room)
+	var place := MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"], voice["chief"], _fight_room)
+	var far := MixRows.warning_far_db(float(voice["gap"]), voice["sound"], voice["meets"])
+	if voice["chief"]:
+		far = maxf(far, float(MixRows.WARNINGS["chief_back_db"]))
+	return grown + maxf(place, 0.0) + minf(minf(place, 0.0), far)
 
 
 func warning_voices() -> Array[Dictionary]:
 	return _warnings.voices()
 
 
+var _last_call_at := -100.0
+# Set while the warning of an attack that lands far off starts: the music makes no room for that one.
+var _warns_far := false
+
+
+# The last word before a blow: see MixRows.LAST_CALL.
+func _call_strikes() -> void:
+	if ctx == null or not is_instance_valid(ctx.player):
+		return
+	var ball: Node3D = ctx.player
+	if not ball.has_method("shown_position"):
+		return
+	var where: Vector3 = ball.call("shown_position")
+	var velocity: Vector3 = ball.call("planar_velocity")
+	for at in _warnings.strikes(clock, where, velocity):
+		if clock - _last_call_at < float(MixRows.LAST_CALL["apart_s"]):
+			continue
+		const KIND := "threat_projectile"
+		if play_at(KIND, at, 0.0, 1.0, "SFX", MixRows.LAST_CALL["sound"], int(EventKinds.THREAT_ROWS[KIND]["priority"])):
+			_last_call_at = clock
+
+
 func advance_warnings(delta: float) -> void:
 	_step_releases(delta)
+	_call_strikes()
 	if _warnings.voices().is_empty():
 		return
 	_order_warnings()
@@ -4205,6 +4270,26 @@ func _order_warnings() -> void:
 		func(voice: Dictionary) -> bool: return voice["handle"].is_empty() or _spatial_voice(voice["handle"]) != null)
 	for voice in broken:
 		_stop_held_voice(voice["handle"])
+	for voice in _warnings.voices():
+		if MixRows.keeps_level(voice["sound"]):
+			var attacks: Array = voice["attacks"]
+			voice["meets"] = attacks.any(_ball_meets)
+
+
+# The picture's own answer (near_miss.gd), so that the sign at the ball and the sound of a mark never disagree. An attack
+# whose mark cannot say so, as one in the air, counts as one the ball meets.
+func _ball_meets(one: Dictionary) -> bool:
+	var source: WeakRef = one["node"]
+	var mark: Node = source.get_ref() if source != null else null
+	var answer: Callable = ctx.mark_meets
+	if mark == null or not mark.has_method("descriptor") or not answer.is_valid():
+		return true
+	var hit: Dictionary = answer.call(mark, INF, maxf(0.0, float(one["lands"]) - clock))
+	var ball: Node3D = ctx.player
+	if not hit.is_empty() or bool(mark.call("contains", ball.call("shown_position"))):
+		return true
+	var what: Dictionary = mark.call("descriptor")
+	return bool(what.get("air", false))
 
 
 # One voice for several attackers is heard from the nearest.
@@ -4419,6 +4504,7 @@ func _connect_all(events) -> void:
 	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
 	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
 	var _thrown: Variant = _listen_optional(events, "machine_thrown", _on_machine_thrown)
+	var _loaded: Variant = _listen_optional(events, "machine_loaded", _on_machine_loaded)
 	var _cashed: Variant = _listen_optional(events, "overflow_cashed", _on_overflow_cashed)
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
@@ -7003,6 +7089,24 @@ func _is_futile(enemy: Node3D) -> bool:
 	return ctx != null and DullHit.futile(ctx, enemy)
 
 
+# What the hits of this picture have said, each kind with the force of its hardest. Many land in one, and the ear hears each
+# kind once: a second start of the same sound within its shortest gap is never let through. So the others of its kind are not
+# worked out at all, unless one is harder.
+var _said_hits := {}
+var _said_at := -1.0
+
+
+func _hit_is_said(kind: String, hard: bool, force: float) -> bool:
+	if _said_at != clock:
+		_said_at = clock
+		_said_hits.clear()
+	var saying := [kind, hard]
+	if force <= float(_said_hits.get(saying, -INF)):
+		return true
+	_said_hits[saying] = force
+	return false
+
+
 func _is_hard_blow(kind: String, force: float) -> bool:
 	return force >= MixRows.HARD_BLOW_FORCE and (kind in MixRows.BODY_STRIKES
 			or (kind == "pin" and clock - _hard_blow_at >= MixRows.THROWN_BLOW_GAP_S))
@@ -7020,21 +7124,23 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if hard:
 		_land_hard_blow()
 	_answer_armour(enemy, shot)
+	# The notes of a vault have no gap, each one rises.
+	var vault: bool = is_instance_valid(enemy) and enemy.get("kind") == "vault"
+	if not vault and _hit_is_said(kind, hard, force):
+		return
 	if kind == "synergy" or (_horde_on_cached and not hard and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
 			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
 			play("enemy_struck", -11.0, Harmony.ratio(syn_step), "SFX", "synergy_hit", -1, shot)
 		return
-	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
+	if vault:
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
-		return
-	# A hard blow has hushed the rest for itself, so the crowd never takes its place.
-	if not hard and not _admit_horde_event("enemy_struck", 1):
-		if kind in ["stomp", "ram", "slam"]:
-			_pay_beat(enemy, kind)
 		return
 	# A machine thrown this hard lands like the ball itself. A softer one is a small hit.
 	var contact := hard or kind in MixRows.BODY_STRIKES
+	# A horde lets few small sounds into one picture. The ball's own blow is never the one left out.
+	if not contact and not _admit_horde_event("enemy_struck", 1):
+		return
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0 + (Thunder.gun_db() if shot else 0.0)
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)
@@ -7552,6 +7658,11 @@ func _on_active_fired(active_id: String, _at: Vector3, _count: int) -> void:
 
 func _on_machine_thrown(_enemy: Node3D, _from: Vector3, _way: Vector3, in_time: bool) -> void:
 	var _voice: Variant = play("machine_thrown", 0.0, 1.0, "SFX", "throw_beat" if in_time else "throw_plain")
+
+
+# One step higher for each machine more.
+func _on_machine_loaded(_enemy: Node3D, count: int) -> void:
+	var _voice: Variant = play("machine_loaded", 0.0, pow(2.0, (count - 1) / 4.0))
 
 
 func _on_overflow_cashed(_active_id: String, pieces: int) -> void:

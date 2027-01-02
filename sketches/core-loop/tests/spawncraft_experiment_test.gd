@@ -2,8 +2,8 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Cards := preload("res://src/world/director_cards.gd")
-const PACK := Director.PackMuster.MAX_PACK
 
 var _t := T.new("spawncraft_experiment_test")
 
@@ -26,6 +26,14 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
+# The director sends six machines at most in one call (PackMuster.MAX_PACK), so a horde comes as packs.
+static func _send(d: Director, kind: String, count: int, ball: Vector2, heading: Vector2) -> int:
+	var queued := 0
+	for first in range(0, count, PackMuster.MAX_PACK):
+		queued += d.request_arrivals(kind, mini(PackMuster.MAX_PACK, count - first), ball, heading)
+	return queued
+
+
 static func _forward_share(points: Array[Vector2], ball: Vector2, heading: Vector2) -> float:
 	if points.is_empty():
 		return 0.0
@@ -34,6 +42,15 @@ static func _forward_share(points: Array[Vector2], ball: Vector2, heading: Vecto
 		if (p - ball).dot(heading) > 0.0:
 			ahead += 1
 	return float(ahead) / float(points.size())
+
+
+static func _mean_depth(points: Array[Vector2], ball: Vector2, heading: Vector2) -> float:
+	if points.is_empty():
+		return 0.0
+	var sum := 0.0
+	for p in points:
+		sum += (p - ball).dot(heading)
+	return sum / float(points.size())
 
 
 static func _mean_height(points: Array[Vector2], terrain) -> float:
@@ -78,6 +95,35 @@ func _baseline_wave(kind_count: int, ball: Vector2, heading: Vector2, taken: Arr
 	return out
 
 
+func _flat_wall_wave(kind_count: int, ball: Vector2, heading: Vector2, depth_m: float, taken: Array[Vector2]) -> Array[Vector2]:
+	var side := Vector2(-heading.y, heading.x)
+	var out: Array[Vector2] = []
+	for i in kind_count:
+		var col := i % 10
+		var row := i / 10
+		var at := ball + heading * (depth_m + float(row) * Director.PACK_SPREAD * 1.15) \
+			+ side * ((float(col) - 4.5) * Director.PACK_SPREAD * 1.1)
+		var ok := true
+		for other in taken:
+			if at.distance_to(other) < Director.PACK_SPREAD - 0.0001:
+				ok = false
+				break
+		if ok:
+			out.append(at)
+			taken.append(at)
+	return out
+
+
+static func _quadrant_coverage(points: Array[Vector2], ball: Vector2, heading: Vector2) -> int:
+	var side := Vector2(-heading.y, heading.x)
+	var seen := {}
+	for p in points:
+		var rel := p - ball
+		var q := (1 if rel.dot(heading) >= 0.0 else 0) * 2 + (1 if rel.dot(side) >= 0.0 else 0)
+		seen[q] = true
+	return seen.size()
+
+
 static func _mean_dist(points: Array[Vector2], ball: Vector2) -> float:
 	if points.is_empty():
 		return 0.0
@@ -92,19 +138,25 @@ func _compare_approaches() -> void:
 	var heading := Vector2.UP
 	var terrain := SlopedCanyonTerrain.new()
 
-	# A: each machine in a ring all round the ball.
+	# Approach A: Baseline 360-degree golden-angle radial scatter.
 	var taken_a: Array[Vector2] = []
-	var _chasers_a := _baseline_wave(PACK, ball, heading, taken_a)
-	var lobbers_a := _baseline_wave(PACK, ball, heading, taken_a)
+	var chasers_a := _baseline_wave(36, ball, heading, taken_a)
+	var lobbers_a := _baseline_wave(7, ball, heading, taken_a)
 	var wings_a := _baseline_wave(5, ball, heading, taken_a)
 
-	# C2: the places the director gives. It sends no more than a pack at once, however many are asked for.
+	# Approach B: Flat frontal wall (directional but no role depth / wing cohesion).
+	var taken_b: Array[Vector2] = []
+	var chasers_b := _flat_wall_wave(36, ball, heading, Director.MIN_GAP + 4.0, taken_b)
+	var lobbers_b := _flat_wall_wave(7, ball, heading, Director.MIN_GAP + 4.0, taken_b)
+	var wings_b := _flat_wall_wave(5, ball, heading, Director.MIN_GAP + 4.0, taken_b)
+
+	# Approach C2: Close-quarters 4-quadrant converging pincer ribbons + elevated overlook + tight wing.
 	var d := Director.new(7)
 	d.terrain = terrain
 	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
-	var q_chaser := d.request_arrivals("chaser", 36, ball, heading)
-	var q_lobber := d.request_arrivals("lobber", 7, ball, heading)
-	var q_wing := d.request_arrivals("swarm_remnant", 5, ball, heading)
+	var q_chaser := _send(d, "chaser", 36, ball, heading)
+	var q_lobber := _send(d, "lobber", 7, ball, heading)
+	var q_wing := _send(d, "swarm_remnant", 5, ball, heading)
 	var chasers_c: Array[Vector2] = []
 	var lobbers_c: Array[Vector2] = []
 	var wings_c: Array[Vector2] = []
@@ -117,21 +169,50 @@ func _compare_approaches() -> void:
 		elif k == "swarm_remnant":
 			wings_c.append(a["at"])
 
-	var side := Vector2(-heading.y, heading.x)
-	var left := chasers_c.filter(func(at: Vector2) -> bool: return (at - ball).dot(side) < 0.0).size()
+	var sep_a := _mean_depth(lobbers_a, ball, heading) - _mean_depth(chasers_a, ball, heading)
+	var sep_b := _mean_depth(lobbers_b, ball, heading) - _mean_depth(chasers_b, ball, heading)
+	var sep_c := _mean_depth(lobbers_c, ball, heading) - _mean_depth(chasers_c, ball, heading)
+	var quads_c := _quadrant_coverage(chasers_c, ball, heading)
+	var chaser_d_a := _mean_dist(chasers_a, ball)
 	var chaser_d_c := _mean_dist(chasers_c, ball)
-	_t.check("Approach C2 places a full pack of each",
-		q_chaser == PACK and q_lobber == PACK and q_wing == 5,
+
+	print("SPAWNCRAFT EXPERIMENT (36 chaser / 7 lobber / 5 swarm_remnant):")
+	print("  A baseline  | fwd=%.2f | quads=%d/4 | chaser_d=%.1fm | role_depth_sep=%+.1fm | wing_spread=%.1fm | lobber_h=%.1fm" % [
+		_forward_share(chasers_a, ball, heading), _quadrant_coverage(chasers_a, ball, heading), chaser_d_a, sep_a, _spread_radius(wings_a), _mean_height(lobbers_a, terrain)])
+	print("  B flat_wall | fwd=%.2f | quads=%d/4 | chaser_d=%.1fm | role_depth_sep=%+.1fm | wing_spread=%.1fm | lobber_h=%.1fm" % [
+		_forward_share(chasers_b, ball, heading), _quadrant_coverage(chasers_b, ball, heading), _mean_dist(chasers_b, ball), sep_b, _spread_radius(wings_b), _mean_height(lobbers_b, terrain)])
+	print("  C2 pincer   | fwd=%.2f | quads=%d/4 | chaser_d=%.1fm | role_depth_sep=%+.1fm | wing_spread=%.1fm | lobber_h=%.1fm" % [
+		_forward_share(chasers_c, ball, heading), quads_c, chaser_d_c, sep_c, _spread_radius(wings_c), _mean_height(lobbers_c, terrain)])
+
+	_t.check("Approach C2 places full 36+7+5 horde cleanly",
+		q_chaser == 36 and q_lobber == 7 and q_wing == 5,
 		"queued=%d/%d/%d" % [q_chaser, q_lobber, q_wing])
-	_t.check("Approach C2 puts chasers close, ahead of the ball and on both sides of its way",
-		left > 0 and left < chasers_c.size() and chaser_d_c <= 32.0 and _forward_share(chasers_c, ball, heading) >= 0.55,
-		"left=%d dist=%.1f fwd=%.2f" % [left, chaser_d_c, _forward_share(chasers_c, ball, heading)])
+	_t.check("Approach C2 keeps tight 4-quadrant close-quarters encirclement",
+		quads_c == 4 and chaser_d_c <= 32.0 and _forward_share(chasers_c, ball, heading) >= 0.55,
+		"quads=%d dist=%.1f fwd=%.2f" % [quads_c, chaser_d_c, _forward_share(chasers_c, ball, heading)])
+	_t.check("Approach C2 beats both baseline and flat wall on lobber-behind-ribbon depth",
+		sep_c >= 12.0 and sep_c > sep_a + 10.0 and sep_c > sep_b + 10.0,
+		"C2=%.1f A=%.1f B=%.1f" % [sep_c, sep_a, sep_b])
 	_t.check("Approach C2 clusters swarm_remnant wing tighter than baseline scatter",
 		_spread_radius(wings_c) < _spread_radius(wings_a) * 0.5,
 		"C2=%.1f A=%.1f" % [_spread_radius(wings_c), _spread_radius(wings_a)])
-	_t.check("Approach C2 claims higher terrain elevation for lobbers than baseline",
-		_mean_height(lobbers_c, terrain) > _mean_height(lobbers_a, terrain) + 1.0,
-		"C2=%.1f A=%.1f" % [_mean_height(lobbers_c, terrain), _mean_height(lobbers_a, terrain)])
+	_check_throwers_stand_high(terrain, ball, heading)
+
+
+# One whole pack of throwers, as the game sends it, against the same six scattered on an empty field.
+func _check_throwers_stand_high(terrain: SlopedCanyonTerrain, ball: Vector2, heading: Vector2) -> void:
+	var d := Director.new(7)
+	d.terrain = terrain
+	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
+	var sent := d.request_arrivals("lobber", PackMuster.MAX_PACK, ball, heading)
+	var stands: Array[Vector2] = []
+	for a in d.arrivals:
+		stands.append(a["at"])
+	var none: Array[Vector2] = []
+	var scattered := _mean_height(_baseline_wave(PackMuster.MAX_PACK, ball, heading, none), terrain)
+	var high := _mean_height(stands, terrain)
+	var _higher := _t.check("a pack of throwers claims higher ground than a scatter", sent == PackMuster.MAX_PACK and high > scattered + 1.0,
+		"%d sent, %.1f m up, scattered %.1f" % [sent, high, scattered])
 
 
 func _check_multi_role_packs() -> void:
@@ -204,10 +285,9 @@ func _check_zero_overlap_and_bounds() -> void:
 	var d := Director.new(33)
 	d.terrain = SlopedCanyonTerrain.new()
 	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
-	d.request_arrivals("chaser", 36, Vector2.ZERO, Vector2.UP)
-	d.request_arrivals("lobber", 7, Vector2.ZERO, Vector2.UP)
-	d.request_arrivals("swarm_remnant", 5, Vector2.ZERO, Vector2.UP)
-	d.request_arrivals("chaser", 24, Vector2.ZERO, Vector2.UP)
+	var sent := 0
+	for pack: Array in [["chaser", 36], ["lobber", 7], ["swarm_remnant", 5], ["chaser", 24]]:
+		sent += _send(d, String(pack[0]), int(pack[1]), Vector2.ZERO, Vector2.UP)
 	var overlaps := 0
 	var out_of_bounds := 0
 	for i in d.arrivals.size():
@@ -218,7 +298,7 @@ func _check_zero_overlap_and_bounds() -> void:
 			if a.distance_to(d.arrivals[j]["at"]) < Director.PACK_SPREAD - 0.001:
 				overlaps += 1
 	_t.check("stacked multi-wave horde keeps zero overlaps and stays in bounds",
-		overlaps == 0 and out_of_bounds == 0,
+		sent == d.arrivals.size() and overlaps == 0 and out_of_bounds == 0,
 		"total=%d overlaps=%d oob=%d" % [d.arrivals.size(), overlaps, out_of_bounds])
 
 
@@ -238,7 +318,7 @@ func _check_steep_cliff_rejection() -> void:
 	var d := Director.new(91)
 	d.terrain = cliff
 	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
-	var q_lob := d.request_arrivals("lobber", 7, Vector2.ZERO, Vector2.UP)
+	var q_lob := _send(d, "lobber", 7, Vector2.ZERO, Vector2.UP)
 	var floating := 0
 	for a in d.arrivals:
 		var p: Vector2 = a["at"]
@@ -252,4 +332,4 @@ func _check_steep_cliff_rejection() -> void:
 		if (hi - lo) > Director.MAX_OVERLOOK_SLOPE_M:
 			floating += 1
 	_t.check("overlook lobbers reject sheer mesa cliffs and perch on flat ground",
-		q_lob == PACK and floating == 0, "queued=%d floating=%d" % [q_lob, floating])
+		q_lob == 7 and floating == 0, "queued=%d floating=%d" % [q_lob, floating])

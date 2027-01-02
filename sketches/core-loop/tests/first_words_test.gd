@@ -4,7 +4,7 @@ extends SceneTree
 # What a park writes on the screen, and when (src/ui/first_words.gd, src/ui/hud.gd). Rules:
 # - before the first smash nothing is written; a danger warning and the keys for a ball that lies still do not count
 # - before it one voice speaks at most, and no second one begins within 6 s of the arrival, smash or not
-# - after it the park's name comes first, then the goal, then the foreman's note, one at a time
+# - after it, and never in a fight, the park's name comes first, then the goal, then the foreman's note, one at a time
 # - the goal does not come in a fight, unless that goes on for 40 s after the smash, or without one after those 25 s; then the line comes once. And it never stands on the screen together with the crew's hello
 # - who smashes nothing reads the goal after 25 s
 # - the first goal is read to its end, whatever the ball rolls past; a bigger card takes it down at once
@@ -213,7 +213,7 @@ func _planted() -> void:
 	_t.check("planted, a first goal cut off by the next one is found out", cut["shown_s"] < SAY_S - 0.1, "%.2f s" % cut["shown_s"])
 	var held := _stay(_bent("return goal_due() and _wanted_for", "return false and _wanted_for"), 90, 5.0, 70.0, INF, false, true)
 	_t.check("planted, a fight that holds the goal back for ever is found out", held["goal"].is_empty())
-	var early := _stay(_bent("return _name_left and _smashed", "return _name_left"), 90, 4.0, 40.0)
+	var early := _stay(_bent("return _name_left and _smashed and", "return _name_left and"), 90, 4.0, 40.0)
 	_t.check("planted, a name before the smash is found out", early["name"][0] < 3.9)
 
 
@@ -482,7 +482,7 @@ func _smash_and_fight() -> void:
 			_game.events.enemy_killed.emit(FIGHT, _game.player.shown_position() + Vector3.RIGHT * 200.0, 0))
 	var starts: Array = seen["starts"]
 	var first: Dictionary = seen["first"]
-	_t.check("after the smash the park's name comes first, alone", not starts.is_empty() and starts[0][0] > 3.0 and starts[0][0] < 6.0 and starts[0][1] == name, str(starts))
+	_t.check("the fight that began with the smash keeps the park's name off; then it comes first, alone", not starts.is_empty() and starts[0][0] > 12.0 and starts[0][0] < 15.0 and starts[0][1] == name, str(starts))
 	_t.check("the goal waits for the end of the fight", first.has("goal") and first["goal"][0] > 12.0, str(first.get("goal")))
 	_t.check("one at a time", seen["most"] == 1 and seen["talk_with_goal"] == 0, "%d at once, %d pictures with talk" % [seen["most"], seen["talk_with_goal"]])
 	var orders := starts.slice(1).map(func(row: Array) -> float: return row[0])
@@ -495,8 +495,8 @@ func _fight_without_end() -> void:
 		if clock > 1.0 and clock < 1.02:
 			_game.events.fight_phase_changed.emit(FIGHT, 2, 3)
 			_smash())
-	var goals: Array = seen["starts"].slice(1)
-	_t.check("in a fight that never stops the goal comes once, 40 s after the smash, and nothing after it", goals.size() == 1 and seen["first"].has("goal") and absf(goals[0][0] - 1.0 - FIGHT_GOAL_S) < 1.5 and seen["most"] == 1, str(seen["starts"]))
+	var goals: Array = seen["starts"]
+	_t.check("in a fight that never stops the goal comes once, 40 s after the smash, and nothing else, not the park's name either", goals.size() == 1 and seen["first"].has("goal") and absf(goals[0][0] - 1.0 - FIGHT_GOAL_S) < 1.5 and seen["most"] == 1, str(seen["starts"]))
 
 
 # A run that is cursed already when the ball arrives.

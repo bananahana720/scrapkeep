@@ -13,6 +13,8 @@ const LIFT := 0.2
 const SECONDARY_TELL_FLOOR := 0.60
 
 signal went_live
+# A mark that was laid ahead of time warns from now on.
+signal appeared
 
 enum Shape { RING, LANE, WEDGE }
 
@@ -55,7 +57,7 @@ var _painter
 var _light
 var _flashed := false
 var lands_on_live := true
-# What lands here hurts nobody by landing: it cracks the ground and throws dust, without the red flash of a blow.
+# What lands here hurts nobody by landing: it cracks the ground and throws dust, without the red flash and the last call of a blow.
 var lands_dry := false
 var _body_m := 0.0
 var _body_reach := -1.0
@@ -499,10 +501,13 @@ func stand_by() -> void:
 
 
 func appear() -> void:
+	var waited := not is_in_group("telegraph")
 	visible = true
 	add_to_group("telegraph")
 	if is_hostile():
 		add_to_group(Threat.GROUP)
+	if waited:
+		appeared.emit()
 
 
 # The blow has passed the first `metres` of a street: they are dark and no danger any more.

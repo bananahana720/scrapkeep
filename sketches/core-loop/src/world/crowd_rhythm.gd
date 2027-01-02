@@ -44,6 +44,9 @@ var spent := false
 var _waits := false
 var _left := 0.0
 var _shots_call := false
+# So long the fight has been over: nobody of a pack near or on the way, as the director counts it, and no blow to the ball.
+# A rest counts from there.
+var clear_s := 0.0
 # So many times as long the clock waits for the shots now.
 var _stretch := 1.0
 # Lies a shot of the park near enough to go for it? The park table says so every step.
@@ -91,6 +94,7 @@ func bring_forward() -> bool:
 
 # `share` is the part of full health a blow took.
 func hurt(share: float) -> void:
+	clear_s = 0.0
 	heat = minf(1.0, heat + maxf(0.0, share) * HURT_WEIGHT)
 
 
@@ -208,5 +212,6 @@ func _enter(next: Phase) -> void:
 		Phase.REST:
 			asked = false
 			_left = lerpf(REST_S.x, REST_S.y, clampf(heat / CALM, 0.0, 1.0)) if heat < CALM else REST_S.y
+			_left -= clear_s
 			_rolled = 0.0
 			_rest_s = 0.0
