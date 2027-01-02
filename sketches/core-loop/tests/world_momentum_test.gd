@@ -340,7 +340,10 @@ class ChurnContext extends RefCounted:
 	var tuning
 	var terrain = null
 	var run := {"stage": 1}
-	var flow = self
+	# Answered, not stored: a counted object that holds itself is never freed.
+	var flow: ChurnContext:
+		get:
+			return self
 
 	func in_stage() -> bool:
 		return true
@@ -362,7 +365,10 @@ class HungEvents extends RefCounted:
 
 class HungWorld extends RefCounted:
 	var player
-	var spawner = self
+	# Answered, not stored: a counted object that holds itself is never freed.
+	var spawner: HungWorld:
+		get:
+			return self
 	var events := HungEvents.new()
 	var body: HungBody
 	func spawn_enemy(_kind: String, _at: Vector3) -> Node3D:
