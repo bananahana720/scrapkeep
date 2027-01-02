@@ -296,6 +296,9 @@ func _draw(shape: Dictionary, now: float) -> void:
 			_ring_ticks(centre, radius, ticks, edge)
 			if look["cross"]:
 				_cross(centre)
+			# The same blow lands there too: each place has its own ring and its own ground.
+			for other: Vector3 in shape.get("also", []):
+				_draw(shape.merged({"centre": other, "also": []}, true), now)
 		"line":
 			var from: Vector3 = shape["from"]
 			var to: Vector3 = shape["to"]
