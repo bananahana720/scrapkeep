@@ -37,9 +37,17 @@ const HIVE := [
 		Vector2(2.95, 5.4), Vector2(2.4, 6.3), Vector2(1.5, 7.1), Vector2(0.6, 7.5)], 0.0],
 ]
 const NECK := ["Yoke", Vector3.ZERO, [Vector2(1.2, -0.95), Vector2(0.9, 0.15), Vector2(0.35, 0.95)], 0.0]
+# Its shells, which make a wheel when it curls. A ball meets the same shape by sums (warden_glaze.gd), shots meet these.
+const SHELLS := [
+	["Head", Vector3(0.0, 0.0, 0.7), Vector3(2.0, 1.7, 2.9), 0.0],
+	["Chest", Vector3(0.0, -0.8, 0.2), Vector3(3.8, 2.7, 2.4), 0.0],
+	["S3", Vector3(0.0, -0.8, 0.0), Vector3(3.8, 2.6, 3.8), 0.0],
+	["Hips", Vector3(0.0, -0.8, -0.1), Vector3(3.8, 2.7, 2.2), 0.0],
+	["Tail2", Vector3(0.0, -0.1, 0.0), Vector3(1.7, 1.3, 2.4), 0.0],
+]
 const SIDES := 16
 # In the Pit he waits under the deck and his neck comes up through its lid. A solid one would ram a ball that crosses it.
-const ROWS := {"under_island": HAND, "spires": HAND, "headframe": HIVE, "sinkhole": HIVE + [NECK]}
+const ROWS := {"under_island": HAND, "spires": HAND, "headframe": HIVE, "sinkhole": HIVE + [NECK], "yard": SHELLS}
 
 var _body: CharacterBody3D
 var _skeleton: Skeleton3D

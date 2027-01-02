@@ -27,6 +27,8 @@ const DT := 0.0125
 const A_SECOND := 80
 const WATCHED_S := 90.0
 const STEP := 1.0 / 30.0
+# One throw of the dice sends a handful of machines to some places, too few to compare two crowds. So many throws do.
+const THROWS := 24
 # Where the ball is while they wait for somebody: no one place is outside every map's quiet ground.
 const FROM := [Vector2(0, 300), Vector2(300, 0), Vector2(-300, 0), Vector2(0, -200)]
 
@@ -70,14 +72,19 @@ func _initialize() -> void:
 var _at_work := true
 
 
+func _sender(row: Dictionary, dice: int) -> Director:
+	var director := Director.new(dice)
+	director.author(row, ParkDefs)
+	director.use_row(row)
+	director.play_rect = Rect2(-600, -640, 1200, 1240)
+	return director
+
+
 # What a director sends in so many seconds, the ball at rest or rolling at `rolls`: every arrival with when and where it was
 # announced, whether the ball counted as near then, and how near a crew it was when it was announced and when it came.
 func _watch(row: Dictionary, host: Crews, from: Vector2, seconds: float, rolls := Vector2.ZERO, director: Director = null, big_fight := false) -> Dictionary:
 	if director == null:
-		director = Director.new(7)
-		director.author(row, ParkDefs)
-		director.use_row(row)
-		director.play_rect = Rect2(-600, -640, 1200, 1240)
+		director = _sender(row, 7)
 	var out := {"came": [], "said": [], "in_calm": 0, "off_m": INF, "calm_s": 0.0, "director": director}
 	var came_list: Array = out.came
 	var said_list: Array = out.said
@@ -192,9 +199,15 @@ func _check_standing(row: Dictionary, host: Crews) -> void:
 			times[said[0]] = true
 		var _r9 := _t.check("%d: the pack that waited comes once, and no second with it" % i, times.size() == 1, str(after.said))
 		# How many come depends on the ground there as well: as many as with nobody at work, or nearly.
-		var alone: int = Array(_watch(row, null, spot + away * 20.0, WATCHED_S).came).size()
-		var fight := _watch(row, host, spot + away * 20.0, WATCHED_S, Vector2.ZERO, null, not T.plant_active("--plant-quiet-beacon"))
-		var _r10 := _t.check("%d: in the big fight packs come to a ball near a crew, and arrive no nearer to the crew" % i, alone > 0 and Array(fight.came).size() >= alone * 0.7 and fight.off_m >= calm.in, "%d came, %d with no crew there, nearest %.1f m" % [Array(fight.came).size(), alone, fight.off_m])
+		var alone := 0
+		var beside := 0
+		var off_m := INF
+		for dice: int in THROWS:
+			alone += Array(_watch(row, null, spot + away * 20.0, WATCHED_S, Vector2.ZERO, _sender(row, dice)).came).size()
+			var fight := _watch(row, host, spot + away * 20.0, WATCHED_S, Vector2.ZERO, _sender(row, dice), not T.plant_active("--plant-quiet-beacon"))
+			beside += Array(fight.came).size()
+			off_m = minf(off_m, fight.off_m)
+		var _r10 := _t.check("%d: in the big fight packs come to a ball near a crew, and arrive no nearer to the crew" % i, alone > 0 and beside >= alone * 0.7 and off_m >= calm.in, "%d came, %d with no crew there, nearest %.1f m" % [beside, alone, off_m])
 		_at_work = true
 	_check_minds(host)
 

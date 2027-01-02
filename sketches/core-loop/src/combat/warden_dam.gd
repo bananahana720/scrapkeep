@@ -538,8 +538,25 @@ func on_chunk_lost(w, left: int) -> void:
 			_view.release(w.world_root, w.fleet.ctx.player, w.fleet.events())
 		return
 	_recoil = 1.0
+	if _view != null:
+		_tear(w, left)
 	count.lose_chunk()
 	_reset_sheet(w)
+
+
+# The rider's own way goes on into the blow, and so does the line they came on: it only looks and sounds harder.
+func _tear(boss: Object, left: int) -> void:
+	var crew: Object = boss.get("fleet")
+	var context: Object = crew.get("ctx")
+	var player: Object = context.get("player")
+	var ball: Object = player.call("body")
+	var all: int = boss.call("chunk_count")
+	var velocity: Vector3 = ball.get("linear_velocity")
+	var winch: Object = _view
+	var root: Object = context.get("root")
+	var park: Object = root.get("world") if root != null else null
+	var line: float = park.call("line_share") if park != null else 0.0
+	winch.call("tear", all - left, velocity, line)
 
 
 # Nothing stands between the player and the fall.
@@ -634,6 +651,25 @@ static func _events_of(boss: Object) -> GameEvents:
 # Water and timber push down the yard, steam away from its vent.
 static func strike_push(kind: String, away: Vector3) -> Vector3:
 	return away * 9.0 + Vector3.UP * 4.0 if kind == "steam" else Vector3(0, 3, -9)
+
+
+# His own signs, for the recorder of the runs: what is announced just now, and whether it would fall on this ball.
+func telegraphs(w: Variant, ball: Vector3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if vent.remaining > 0.0:
+		out.append({"id": hash(vent.centre), "covers": vent.reaches(ball)})
+	var rel := ball - foot(w)
+	if count.phase > 1 and count.time > 0.0 and count.time < Count.COUNT:
+		out.append({"id": hash(["water", count.turns]), "covers": Count.in_splash(rel)})
+	if count.phase == 2 and timber and count.time > 0.0 and count.time < Count.COUNT + TIMBER_TIME:
+		out.append({"id": hash(["timber", count.turns]), "covers": in_timber_way(rel)})
+	return out
+
+
+# Whether the timber rolls over this place, seen from the foot of the gate: the way of log_position, as wide as its blow.
+static func in_timber_way(rel: Vector3) -> bool:
+	var up := clampf((rel.z + 5.0) / (Count.RUN + 5.0), 0.0, 1.0)
+	return absf(rel.x) < 8.0 and rel.z > -12.0 and rel.z < Count.RUN + 7.0 and absf(rel.y - 1.0 - Count.RISE * up * up) < 3.5
 
 
 func _hurt(w, kind: String) -> void:

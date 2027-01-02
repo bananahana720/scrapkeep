@@ -45,7 +45,7 @@ export const VERIFIED_HALVES = [
     commit: "5cd419a8c",
     capture_commit: "5a5a0d916",
     verdict:
-      "PASS 4/4 sheets separated blind against beam-hidden controls (ahana RTX 4080, fresh Gemini 4 Neon high): dam-beam 8/8 poses visible, panels 7-8 at 150 m and 46 m read as translucent feathered light/glow with signage, concrete seams and rainbow visible through it (PF-28 cleared); flume-beam 5/8 poses 2-6 visible with penstock tower prominently visible at 50 m; controls 0/8",
+      "PASS 4/4 sheets separated blind against beam-hidden controls (Linux PC, RTX 4080, fresh Gemini 4 Neon high): dam-beam 8/8 poses visible, panels 7-8 at 150 m and 46 m read as translucent feathered light/glow with signage, concrete seams and rainbow visible through it (PF-28 cleared); flume-beam 5/8 poses 2-6 visible with penstock tower prominently visible at 50 m; controls 0/8",
     cite: "project-guide/handoff/shared/world1/map-audit.md (Wave 46B verification receipts); PR #1271",
   },
   {
@@ -55,7 +55,7 @@ export const VERIFIED_HALVES = [
     commit: "e3ca2506d",
     capture_commit: "e3ca2506d",
     verdict:
-      "PASS 14/14 exact blind reads (ahana RTX 4080, fresh Gemini 4 Neon high) across boil, lobber, slag and charge (inside, inside-plain, outside), stock yard-inside (NON_HOSTILE_WALL, CLEAR), and planted yard-hazard-control (AMBIGUOUS, hostile stripes caught blind)",
+      "PASS 14/14 exact blind reads (Linux PC, RTX 4080, fresh Gemini 4 Neon high) across boil, lobber, slag and charge (inside, inside-plain, outside), stock yard-inside (NON_HOSTILE_WALL, CLEAR), and planted yard-hazard-control (AMBIGUOUS, hostile stripes caught blind)",
     cite: "project-guide/handoff/shared/world1/map-audit.md (Wave 46B verification receipts)",
   },
   {
@@ -66,7 +66,7 @@ export const VERIFIED_HALVES = [
     commit: "5cd419a8c",
     capture_commit: "5a5a0d916",
     verdict:
-      "PASS 24/24 exact panel counts blind (ahana RTX 4080, fresh Gemini 4 Neon high): [3, 5, 2, 4, 3, 5] on dam and flume, [2, 4, 1, 3, 2, 4] on both 1-hidden controls (12/12 controls counted one short); re-shot at cf8d91461 with CrewLamps hidden and flume pose 2 unclipped",
+      "PASS 24/24 exact panel counts blind (Linux PC, RTX 4080, fresh Gemini 4 Neon high): [3, 5, 2, 4, 3, 5] on dam and flume, [2, 4, 1, 3, 2, 4] on both 1-hidden controls (12/12 controls counted one short); re-shot at cf8d91461 with CrewLamps hidden and flume pose 2 unclipped",
     cite: "project-guide/handoff/shared/world1/map-audit.md (Wave 46B verification receipts); PR #1271",
   },
   {

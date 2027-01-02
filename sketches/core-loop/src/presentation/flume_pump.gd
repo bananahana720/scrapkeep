@@ -1210,7 +1210,7 @@ func _burst_core() -> void:
 		stave.low = true
 		# All of them fly on ahead of the ball and aside, also those it met first: none falls between it and the lens, and the
 		# lens runs into none.
-		stave.speed = carried * STAVE_AHEAD + (out.slide(way) + way * absf(out.dot(way))) * STAVE_SPREAD + Vector3.UP * (STAVE_LIFT + 3.0 * row)
+		stave.speed = carried * STAVE_AHEAD + stave_way(out, way) * STAVE_SPREAD + Vector3.UP * (STAVE_LIFT + 3.0 * row)
 		stave.spin = Vector3(2.0 + i % 3, i % 5 - 2.0, 1.0 + i % 4)
 		var look := MeshInstance3D.new()
 		look.mesh = plate
@@ -1221,6 +1221,12 @@ func _burst_core() -> void:
 		stave.transform = Transform3D(Basis(Vector3.UP, yaw), out * 4.3 + Vector3.UP * (1.3 + STAVE.y * row))
 	_play("warden_gate_clunk", global_position + Vector3.UP * 2.0, 0.7, 8.0)
 	FxLibrary.burst(self, "slam_dust", global_position + Vector3.UP, 16, Palette.SLATE)
+
+
+# Where a plate that stands at `out` flies to: aside and on along `way`, never back. Broken from above while the ball does
+# not roll, the core has no such way (zero), and its plates fly off to all sides.
+static func stave_way(out: Vector3, way: Vector3) -> Vector3:
+	return out + way * (absf(out.dot(way)) - out.dot(way))
 
 
 # A place in metres round the pump's middle, for the models drawn SIZE times as large.

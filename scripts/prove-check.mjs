@@ -204,9 +204,12 @@ export function takeOut(root, base, code) {
       if (status === gone) rmSync(path.join(root, file), { force: true });
     const rest = code.filter(({ status }) => status !== gone).map(({ file }) => file);
     if (rest.length > 0)
-      execFileSync("git", ["restore", `--source=${ref}`, "--worktree", "--", ...rest], {
-        cwd: root,
-      });
+      // quirk: GitHub's job checks out a part of the tree, and git names a file outside it "not known".
+      execFileSync(
+        "git",
+        ["restore", `--source=${ref}`, "--worktree", "--ignore-skip-worktree-bits", "--", ...rest],
+        { cwd: root },
+      );
   };
   let isBack = false;
   move(base, "A");

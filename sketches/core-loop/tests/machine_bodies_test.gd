@@ -3,6 +3,7 @@ extends SceneTree
 # guards: src/combat/dispatcher.gd _build_tool
 # guards: src/combat/lobber.gd _step_attack proxy_transform setup
 # guards: src/combat/horde_skin.gd capture
+# guards: src/presentation/machine_body.gd built
 # The crew machines in assets/models/machines: what stands in the fight, that it changes nothing about
 # the fight, what a hit and a far view make of it, and that its parts come off and come back.
 
@@ -14,16 +15,21 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const LineCutter := preload("res://src/combat/line_cutter.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const AnchorCrew := preload("res://src/combat/anchor_crew.gd")
+const KiteDrone := preload("res://src/combat/kite_drone.gd")
+const AnchorChain := preload("res://src/combat/anchor_chain.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 const T := preload("res://tests/support/t.gd")
 const Shares := preload("res://tests/support/shares.gd")
 
 # The kinds whose fight each file plays twice. This one plays everything else.
-const FIGHTS := {
+const SHARES := {
 	"machine_bodies_test": [],
-	"machine_bodies_fight_test": ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew"],
-	"machine_bodies_fight_late_test": ["burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car"],
+	"machine_bodies_fight_test": ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "line_cutter"],
+	"machine_bodies_fight_late_test": ["burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "kite_drone", "anchor_crew"],
 }
 
 const NEAR_TRIANGLES := 10000
@@ -44,10 +50,13 @@ const ANSWERS := {
 	"lamp_swarm": ["wave", "hang"],
 	"prop_crew": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 	"pit_jaw": ["spent", "stumble", "hang"],
+	"line_cutter": ["wave", "hang"],
+	"kite_drone": ["wave", "hang"],
+	"anchor_crew": ["wave", "hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0, "tail_loader": 15.0, "toller": 15.0, "pourer": 15.0, "powder_car": 15.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0, "tail_loader": 15.0, "toller": 15.0, "pourer": 15.0, "powder_car": 15.0, "line_cutter": 20.0, "kite_drone": 15.0, "anchor_crew": 14.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
@@ -64,6 +73,8 @@ class YardGame extends Game:
 		return YardTable
 
 
+# So far the mast goes to and fro in all while the chain comes home, in radians.
+const MAST_WORKS := 1.0
 var _game
 var _t := T.new(Shares.suite(self))
 
@@ -128,9 +139,9 @@ func _until_windup(enemy, ticks: int) -> bool:
 func _run() -> void:
 	# Without this nothing plays headless, and every machine would stand at rest.
 	EnemyClips.headless = true
-	var fights: Array = FIGHTS.get(Shares.suite(self), [])
+	var fights: Array = SHARES.get(Shares.suite(self), [])
 	if fights.is_empty():
-		Shares.check_whole(_t, FIGHTS, MachineBody.BUILT)
+		Shares.check_whole(_t, SHARES, MachineBody.BUILT)
 		await _bodies()
 	for kind: String in fights:
 		await _same_fight(kind)
@@ -152,6 +163,15 @@ func _bodies() -> void:
 	await _held_in_the_air()
 	await _all_move()
 	await _throw()
+	await _throws_its_disc()
+	await _big_one_throws_no_bigger_disc()
+	await _throws_a_line_and_reloads()
+	await _sails_on_the_wind()
+	await _crest_sits_on_it()
+	await _drops_like_a_dart()
+	await _whirls_and_casts_its_anchor(false)
+	await _whirls_and_casts_its_anchor(true)
+	await _anchor_falls_back_when_broken_off()
 	await _interrupted()
 	await _reduced_motion()
 	_game.free()
@@ -425,6 +445,318 @@ func _throw() -> void:
 	var warned := await _until_windup(enemy, 600)
 	_t.check("it is loaded again when the next warning begins", warned and machine.parts().any(func(part): return part.name == "load"))
 	enemy.free()
+
+
+# The disc lies flat until the warning, then turns its face to the ball. While it flies the arm is empty and stays out.
+func _throws_its_disc() -> void:
+	var enemy: LineCutter = await _spawn("line_cutter", CLOSE.line_cutter)
+	enemy.next_attack = "boomerang"
+	var machine: MachineBody = enemy.machine
+	var bone := machine.skeleton.find_bone("CutterDisc")
+	var ball: Vector3 = _ball_at()
+	var to_ball := (ball - enemy.global_position).normalized()
+	var faced := {"rest": 0.0, "windup": 0.0}
+	var kept := true
+	var red := 0.0
+	var flew := 0
+	var doubled := 0
+	var launched := INF
+	var shown := INF
+	var hop := INF
+	for i in 480:
+		await physics_frame
+		if enemy.flying_disc() != null:
+			if flew == 0:
+				launched = machine.to_local(machine.mouth()).distance_to(Vector3.UP * (enemy.half_height + LineCutter.HEIGHT))
+			flew += 1
+			shown = minf(shown, enemy.flying_disc().global_basis.y.normalized().dot(to_ball))
+			doubled += int(machine.shows_load() or (flew > 3 and machine.clip != ("release" if enemy.returning_disc else "strike")))
+		elif flew > 0:
+			# On a slope the machine leans and the flight does not, so this too is measured as it stands.
+			hop = machine.to_local(machine.load_spot().origin).distance_to(Vector3.UP * (enemy.half_height + LineCutter.HEIGHT))
+			break
+		else:
+			kept = kept and machine.shows_load()
+			if faced.has(machine.clip):
+				# Up as the model has it: the bone itself lies over at rest.
+				var up := machine.skeleton.get_bone_global_rest(bone).basis.inverse() * Vector3.UP
+				var normal := ((machine.skeleton.global_transform * machine.skeleton.get_bone_global_pose(bone)).basis * up).normalized()
+				faced[machine.clip] = maxf(float(faced[machine.clip]), absf(normal.dot(to_ball)))
+			red = maxf(red, _red(enemy))
+	_says("the cutter's disc lies on its arm until it throws", kept and flew > 30, "%d ticks in the air" % flew)
+	_says("it turns its face to the ball in the warning", float(faced.windup) > 0.8 and float(faced.rest) < 0.4, str(faced))
+	_says("the lamp is red before the cutter throws", red > 0.99, str(red))
+	_says("in the air it shows the ball its face", flew > 0 and shown > 0.6, "%.2f" % shown)
+	_says("the arm lets go where the throw begins", launched < 0.25, "%.2f m off" % launched)
+	_says("while it flies there is no second one on the arm", doubled == 0, "%d ticks" % doubled)
+	_says("it comes home to an arm held up for it", hop < 0.4, "%.2f m from the air to the arm" % hop)
+	_says("the disc that came home lies on the arm again", machine.shows_load())
+	enemy.free()
+
+
+# The disc of a machine that leads a pack is as big in the air as on its arm.
+func _big_one_throws_no_bigger_disc() -> void:
+	var enemy: LineCutter = await _spawn("line_cutter", CLOSE.line_cutter)
+	enemy.take_rank({"size": 1.4})
+	enemy.next_attack = "boomerang"
+	var size := 0.0
+	for i in 480:
+		await physics_frame
+		if enemy.flying_disc() != null:
+			size = enemy.flying_disc().global_basis.get_scale().x
+			break
+	_says("a leader's disc is as big in the air as on its arm", absf(size - 1.4) < 0.01, "%.2f" % size)
+	enemy.free()
+
+
+# The throw that does not come back: the disc turns ever faster in the warning, the blow is held while it flies, and the
+# arm stays empty until it takes a new one.
+func _throws_a_line_and_reloads() -> void:
+	var enemy: LineCutter = await _spawn("line_cutter", CLOSE.line_cutter)
+	var machine: MachineBody = enemy.machine
+	enemy.next_attack = "line"
+	var spun := 0.0
+	var flew := 0
+	var held := 0
+	var empty := 0
+	for i in 480:
+		enemy.target.player.kit.hooked = flew == 0
+		await physics_frame
+		if machine.clip == "windup":
+			spun = maxf(spun, machine.spun())
+		if enemy.flying_disc() != null:
+			flew += 1
+			held += int(machine.clip == "strike")
+		elif flew > 0:
+			if machine.shows_load():
+				break
+			empty += 1
+	_says("the disc turns in the warning", spun > 1.0, "%.1f" % spun)
+	_says("the cutter holds the blow while its disc flies", flew > 30 and held >= flew - 2, "%d of %d ticks" % [held, flew])
+	_says("then its arm is empty for a while, and has a new one", empty > 30 and machine.shows_load(), "%d ticks" % empty)
+	enemy.free()
+
+
+func _sails_on_the_wind() -> void:
+	var enemy: KiteDrone = await _spawn("kite_drone", CLOSE.kite_drone)
+	var machine: MachineBody = enemy.machine
+	var swing := {"KiteWingR": 0.0, "KiteTail1": 0.0}
+	var from := {}
+	for i in 60:
+		await physics_frame
+		if machine.clip != "rest":
+			from.clear()
+			continue
+		for part: String in swing:
+			var turn := machine.skeleton.get_bone_pose_rotation(machine.skeleton.find_bone(part))
+			if not from.has(part):
+				from[part] = turn
+			var first: Quaternion = from[part]
+			swing[part] = maxf(float(swing[part]), first.angle_to(turn))
+	_says("the kite's wings beat and its tail waves", float(swing.KiteWingR) > 0.05 and float(swing.KiteTail1) > 0.1, str(swing))
+	enemy.bank = 0.4
+	await physics_frame
+	await physics_frame
+	_says("it lies over in a turn", machine.bank < -0.2, "%.2f" % machine.bank)
+	enemy.free()
+
+
+func _crest_sits_on_it() -> void:
+	for kind: String in ["line_cutter", "kite_drone", "anchor_crew"]:
+		var enemy := await _spawn(kind)
+		var seat := EliteAffixes.mount_y_for(kind, enemy.half_height)
+		var crest := Vector3.UP * seat
+		var up := Vector3.UP
+		var gap := INF
+		var machine: MachineBody = enemy.machine
+		var on_bone := EliteAffixes.mount_bone_for(kind)
+		if on_bone != "":
+			var riding := machine.bone_mount_transform(on_bone, seat, enemy.half_height)
+			crest = riding * (Vector3.UP * (seat + enemy.half_height))
+			up = riding.basis.y
+		var faces := machine.crowd_mesh(enemy.reaction_pivot as Node3D).get_faces()
+		for i in range(0, faces.size(), 3):
+			var hit: Variant = Geometry3D.segment_intersects_triangle(crest + up * 0.5, crest - up * 3.0, faces[i], faces[i + 1], faces[i + 2])
+			if hit is Vector3:
+				var spot: Vector3 = hit
+				gap = minf(gap, (crest - spot).dot(up))
+		_says("the elite crest of the %s stands on it" % kind, absf(gap) < 0.22, "%.2f m above it" % gap)
+		enemy.free()
+
+
+# The wings stand up for the warning and lie back for the drop. That is all one sees of it against the sky.
+func _drops_like_a_dart() -> void:
+	var enemy: KiteDrone = await _spawn("kite_drone", CLOSE.kite_drone)
+	var machine: MachineBody = enemy.machine
+	var wing := machine.skeleton.find_bone("KiteWingR")
+	var level := machine.skeleton.get_bone_global_pose(wing).basis.x
+	var high := 0.0
+	var drop := 0
+	var dart := 0
+	var seen := 0.0
+	for i in 480:
+		await physics_frame
+		if machine.clip == "windup":
+			high = maxf(high, rad_to_deg(level.angle_to(machine.skeleton.get_bone_global_pose(wing).basis.x)))
+		if enemy.state_name() == "live":
+			drop += 1
+			dart += int(machine.clip == "strike")
+			if drop == 20:
+				var ball: Vector3 = _ball_at()
+				var back := ((ball - enemy.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+				seen = _lamp_seen(machine, ball + back * 9.0 + Vector3.UP * 4.0)
+		elif drop > 0:
+			break
+	_says("the kite puts its wings up before it drops", high > 45.0, "%.0f degrees" % high)
+	_says("it is a dart for as long as it drops", drop > 30 and dart >= drop - 2, "%d of %d ticks" % [dart, drop])
+	_says("the one it drops on still sees its red lamp", seen > 0.6, "%.0f%% of the glass" % (seen * 100.0))
+	enemy.free()
+
+
+# Of the lamp glass that faces the eye, how much no other face of the posed skin covers, by area.
+func _lamp_seen(machine: MachineBody, eye: Vector3) -> float:
+	var body: MeshInstance3D = machine.skin
+	var bones := machine.skeleton
+	var faces := PackedVector3Array()
+	var glass: Array[int] = []
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		@warning_ignore("integer_division")
+		var each := joints.size() / verts.size()
+		var posed := PackedVector3Array()
+		for i in verts.size():
+			var bind := joints[i * each]
+			var bone := body.skin.get_bind_bone(bind)
+			if bone < 0:
+				bone = bones.find_bone(body.skin.get_bind_name(bind))
+			@warning_ignore("return_value_discarded")
+			posed.append(bones.global_transform * (bones.get_bone_global_pose(bone) * (body.skin.get_bind_pose(bind) * verts[i])))
+		for i: int in arrays[Mesh.ARRAY_INDEX]:
+			if body.get_active_material(surface) == WornPaint.glass() and faces.size() % 3 == 0:
+				glass.append(faces.size())
+			@warning_ignore("return_value_discarded")
+			faces.append(posed[i])
+	var facing := 0.0
+	var clear := 0.0
+	for g in glass:
+		var across := (faces[g + 2] - faces[g]).cross(faces[g + 1] - faces[g])
+		var middle := (faces[g] + faces[g + 1] + faces[g + 2]) / 3.0
+		var area := across.dot((eye - middle).normalized())
+		if area <= 0.0:
+			continue
+		facing += area
+		var from := middle.move_toward(eye, 0.002)
+		var covered := false
+		for i in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(from, eye, faces[i], faces[i + 1], faces[i + 2]) != null:
+				covered = true
+				break
+		if not covered:
+			clear += area
+	return clear / maxf(facing, 0.000001)
+
+
+# The anchor goes round over the mast in the warning, faster and faster, and leaves in the tick of the blow. It flies down
+# the lane, or to the ball, and comes home on its chain before the machine goes back to rest.
+func _whirls_and_casts_its_anchor(hits: bool) -> void:
+	var name_of := "on a ball" if hits else "past a ball"
+	var enemy: AnchorCrew = await _spawn("anchor_crew", CLOSE.anchor_crew)
+	var machine: MachineBody = enemy.machine
+	var hang := machine.skeleton.find_bone("AnchorChain")
+	var iron := machine.skeleton.find_bone("AnchorIron")
+	var mast := machine.skeleton.find_bone("AnchorMast")
+	var bowed := 0.0
+	var worked := 0.0
+	var rest_side := (machine.skeleton.get_bone_global_pose(iron).origin - machine.skeleton.get_bone_global_pose(hang).origin).normalized()
+	var high := -INF
+	var early := 0.0
+	var late := 0.0
+	var kept := true
+	var before := 0.0
+	var gap := INF
+	var farthest := 0.0
+	var out := 0
+	var doubled := 0
+	var jump := 0.0
+	var spot := Vector3.INF
+	var hung := Vector3.INF
+	var ball := _ball_at()
+	if hits:
+		enemy.prime_attack()
+	for i in 480:
+		await physics_frame
+		if enemy.attack_phase_now() == TelegraphRecord.PHASE_STARTUP:
+			if not hits and enemy.attack_progress() > 0.5:
+				_move_ball(ball + Vector3(0.0, 0.0, 9.0))
+			kept = kept and machine.shows_load()
+			hung = machine.load_spot().origin
+			var turned := machine.whirled() - before
+			before = machine.whirled()
+			if enemy.attack_progress() < 0.3:
+				early = maxf(early, turned)
+			else:
+				late = maxf(late, turned)
+			high = maxf(high, machine.skeleton.get_bone_global_pose(iron).origin.y)
+		elif enemy.chain().is_out():
+			var now := enemy.chain().anchor_spot()
+			if out == 0:
+				gap = now.distance_to(hung)
+			else:
+				jump = maxf(jump, now.distance_to(spot))
+			spot = now
+			out += 1
+			doubled += int(machine.shows_load())
+			farthest = maxf(farthest, now.distance_to(enemy.global_position))
+			var bow := machine.skeleton.get_bone_global_pose(mast).basis.y.angle_to(Vector3.UP)
+			worked += absf(bow - bowed) if out > 45 else 0.0
+			bowed = bow
+		elif out > 0:
+			break
+	_says("the anchor hangs at its side until the warning, %s" % name_of, rest_side.y < -0.95, str(rest_side))
+	_says("it goes round over the mast, faster and faster, %s" % name_of, kept and high > 4.0 and late > early * 2.0, "%.1f m up, %.2f then %.2f rad a tick" % [high, early, late])
+	_says("it leaves from where it was, %s" % name_of, gap < 2.0, "%.2f m off" % gap)
+	_says("it flies %s" % ("to the ball" if hits else "down the lane"), farthest > (10.0 if hits else 15.0) and jump < 3.0, "%.1f m, at most %.1f m a tick" % [farthest, jump])
+	_says("the mast works to and fro as it hauls, %s" % name_of, worked > MAST_WORKS, "%.2f rad in all" % worked)
+	_says("it is wound home and never drawn twice, %s" % name_of, out > 45 and out < 200 and doubled == 0 and machine.shows_load(), "%d ticks, twice in %d" % [out, doubled])
+	_move_ball(ball)
+	enemy.free()
+
+
+# A warning that is broken off lets the anchor fall. It ends up hanging at its side, without a jump on the way.
+func _anchor_falls_back_when_broken_off() -> void:
+	_says("a link that reaches past the mast is not thrown up", AnchorChain.droop(0.5, 1.0) == 1.0 and AnchorChain.droop(4.0, 1.0) >= 0.0, "%.1f m down" % AnchorChain.droop(4.0, 1.0))
+	var enemy: AnchorCrew = await _spawn("anchor_crew", CLOSE.anchor_crew)
+	var machine: MachineBody = enemy.machine
+	for i in 480:
+		if enemy.attack_phase_now() == TelegraphRecord.PHASE_STARTUP and enemy.attack_progress() > 0.7:
+			break
+		await physics_frame
+	enemy.break_attack()
+	var before := machine.whirled()
+	var jump := 0.0
+	for i in 170:
+		await physics_frame
+		jump = maxf(jump, absf(angle_difference(before, machine.whirled())))
+		before = machine.whirled()
+	_says("broken off, the anchor falls back to its side without a jump", jump < 0.3 and absf(before) < 0.25 and machine.shows_load(), "%.2f rad a tick, ends at %.2f" % [jump, before])
+	enemy.free()
+
+
+func _move_ball(to: Vector3) -> void:
+	@warning_ignore("unsafe_method_access")
+	_game.player.reset_to(to)
+
+
+func _says(what: String, ok: bool, saw := "") -> void:
+	@warning_ignore("return_value_discarded")
+	_t.check(what, ok, saw)
+
+
+func _ball_at() -> Vector3:
+	@warning_ignore("unsafe_method_access")
+	return _game.player.ball_position()
 
 
 # A blow that is broken off leaves neither the pose nor the red lamp standing.

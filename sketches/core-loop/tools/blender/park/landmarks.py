@@ -1,6 +1,6 @@
-"""Headless recipes for the six hero landmarks of the park stages (design-v3/park/LANDMARK-CARDS.md, the hero_landmark
-budget class): landmark_dam, landmark_penstock_tower, landmark_headframe, landmark_sinkhole, landmark_sky_island and
-landmark_spire. Each writes five GLBs: <id>.glb (base, with the <id>-col trimesh and the named empties),
+"""Headless recipes for the eight hero landmarks of the park stages (design-v3/park/LANDMARK-CARDS.md, the hero_landmark
+budget class): landmark_dam, landmark_penstock_tower, landmark_headframe, landmark_sinkhole, landmark_sky_island,
+landmark_spire, landmark_ridge_gate and landmark_top_station. Each writes five GLBs: <id>.glb (base, with the <id>-col trimesh and the named empties),
 <id>_detail1.glb and <id>_detail2.glb (detail shells, one draw each), <id>_mid.glb and <id>_far.glb (the hero_landmark
 mid and far views park_recipes.gd paths() names). landmark_sky_island also writes landmark_sky_island_tip.glb: the
 moving tip's collider alone, which nothing loads until the isle's tilt drives it (ISLE-TIP).
@@ -16,7 +16,8 @@ the Hanging Isle's tip is a moving harpoon anchor. Wave 15 (PW1) lowered the sta
 the hand from its tip on a tether.
 
 Files: the base GLB holds one drawn mesh named <id> (one surface per material slot, at most 6), separate drawn nodes
-where a part moves (the dam's gate_l and gate_r, origin on their hinges; the isle's tether, origin on the tip), the
+where a part moves (the dam's gate_l and gate_r, origin on their hinges; the headframe's sheave_l and sheave_r, origin on
+their hubs and turned so that their axle is an axis of the node; the isle's tether, origin on the tip), the
 "<id>-col-col" trimesh (Godot strips one -col, so it imports as <id>-col; park_recipes.gd makes it the trimesh and never
 draws it) and the empties sight_top, beam_root, warden_anchor, hp_0..hp_2 and each card's extras. Surfaces are named
 by runtime material slots; the resource slots (enamel, steel, stone, elastomer, glass) take their material from
@@ -43,6 +44,7 @@ import sys
 
 import bmesh
 import bpy
+from mathutils import Matrix
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -143,6 +145,8 @@ FRAMES = {
     "landmark_sinkhole": Frame((0, 350), 0.0, 0.0),
     "landmark_sky_island": Frame((0, 520), 200.0, 0.0),
     "landmark_spire": Frame((0, 470), -12.0, 0.0),
+    "landmark_ridge_gate": Frame((0, 540), 96.0, 0.0),
+    "landmark_top_station": Frame((0, 492), 112.0, 0.0),
 }
 
 
@@ -1135,7 +1139,7 @@ PIT_TOPS = ((6.0, 5.0), (-6.0, 5.0), (-6.0, -5.0), (6.0, -5.0))
 PIT_FOOT_Y, PIT_DECK_Y = -4.8, 104.5
 PIT_ROPE = (0.882, 0.0, 0.470)
 PIT_PERP = (-0.470, 0.0, 0.882)
-PIT_WHEEL_Y, PIT_WHEEL_R = 113.0, 7.0
+PIT_WHEEL_Y, PIT_WHEEL_R = 116.0, 9.0
 PIT_WELL = (6.0, 0.0, 38.0)
 PIT_DECK_BOX = ((-8.0, 40.0, 3.0), (8.0, 42.0, 27.0))
 PIT_HOUSE_ROW = ((-75.0, 215.0), -63.0, (44.0, 16.0, 26.0))
@@ -1305,8 +1309,8 @@ def build_pit_hoist_house(base, mid, far, colm):
     d0, d1, hq, floor = PIT_SLOT
     stone = base["stone"]
     st = base["steel"]
+    # Panes and lamp share the paint's draw, so the two turning wheels fit in the tower's six.
     en = base["enamel"]
-    gl = base["glass"]
     iron = col("iron")
     iron_hi = col("iron_hi")
     brick_a = pit_aged(lerp(col("oxide"), col("deep_red"), 0.35))
@@ -1436,7 +1440,7 @@ def build_pit_hoist_house(base, mid, far, colm):
             wy0, wy1 = y_brick + 0.65, 10.6
             hw_win = min(1.8, (xb - xa) * 0.28)
             w_out = lw_p + 0.18 * side
-            card(gl, [
+            card(en, [
                 _hoist_pt(hc, hax, haw, wx_mid - hw_win, wy0, w_out),
                 _hoist_pt(hc, hax, haw, wx_mid + hw_win, wy0, w_out),
                 _hoist_pt(hc, hax, haw, wx_mid + hw_win, wy1, w_out),
@@ -1580,7 +1584,7 @@ def build_pit_hoist_house(base, mid, far, colm):
     lamp_at = (axle_mid[0], y_eave - 2.3, axle_mid[2])
     beam(st, lamp_top, lamp_at, 0.10, 0.10, iron)
     frustum(st, (lamp_at[0], lamp_at[2]), 0.92, 0.34, lamp_at[1], lamp_at[1] + 0.55, 10, iron)
-    frustum(gl, (lamp_at[0], lamp_at[2]), 0.36, 0.30, lamp_at[1] - 0.55, lamp_at[1] + 0.02, 8, yellow)
+    frustum(en, (lamp_at[0], lamp_at[2]), 0.36, 0.30, lamp_at[1] - 0.55, lamp_at[1] + 0.02, 8, yellow)
 
     # 6. Brick chimney with iron tension bands at pit_stack().
     sc = pit_stack()
@@ -1639,6 +1643,50 @@ def build_pit_hoist_house(base, mid, far, colm):
         pit_dusted(surf, first, surf is stone)
 
 
+def _build_sheave_wheel(name, centre, axis, radius, rim_w, rim_d, spokes, segs, iron_col, hub_col, worn_col, start_angle=0.35):
+    """Build a single movable sheave wheel in a View named `name`, centred at `centre` in the plane across `axis`.
+    Continuous hollow rim ring (zero internal cap tris), its spokes, and one ~40-degree arc of worn bare steel
+    (no glow) so turning reads clearly from 860 m.
+    """
+    view = View(name)
+    s = view["steel"]
+    ax = sky.norm(axis)
+    u, v = frame(ax)
+    pt = lambda a, r: vadd(vadd(centre, u, r * math.cos(a)), v, r * math.sin(a))
+    # The worn arc covers ~40 degrees (rounded to nearest whole segment count >= 1).
+    worn_segs = max(1, int(round(segs * (40.0 / 360.0))))
+    r_in = radius - rim_w
+    r_out = radius
+    hd = rim_d * 0.5
+    # Emit each rim arc segment as a clean 4-face hollow box strip (outer, inner, +ax, -ax) without internal caps.
+    for i in range(segs):
+        a0 = start_angle + TAU * i / segs
+        a1 = start_angle + TAU * (i + 1) / segs
+        seg_col = worn_col if i < worn_segs else iron_col
+        o0f = vadd(pt(a0, r_out), ax, hd)
+        o1f = vadd(pt(a1, r_out), ax, hd)
+        o0b = vadd(pt(a0, r_out), ax, -hd)
+        o1b = vadd(pt(a1, r_out), ax, -hd)
+        i0f = vadd(pt(a0, r_in), ax, hd)
+        i1f = vadd(pt(a1, r_in), ax, hd)
+        i0b = vadd(pt(a0, r_in), ax, -hd)
+        i1b = vadd(pt(a1, r_in), ax, -hd)
+        s.poly([o0f, o1f, o1b, o0b], seg_col, up=sky.norm(vsub(pt(0.5 * (a0 + a1), 1.0), centre)))
+        s.poly([i0f, i0b, i1b, i1f], seg_col, up=sky.norm(vsub(centre, pt(0.5 * (a0 + a1), 1.0))))
+        s.poly([i0f, i1f, o1f, o0f], seg_col, up=ax)
+        s.poly([i0b, o0b, o1b, i1b], seg_col, up=vscale(ax, -1.0))
+    # Spokes connecting hub to rim.
+    spoke_w = max(0.42, rim_w * 0.5)
+    spoke_d = max(0.42, rim_d * 0.58)
+    for i in range(spokes):
+        a = start_angle + TAU * (i + 0.5) / spokes
+        beam(s, centre, pt(a, radius - rim_w * 0.75), spoke_w, spoke_d, iron_col, caps=False)
+    # Central hub drum.
+    hub_r = max(1.35, radius * 0.16)
+    tube(s, vadd(centre, ax, -rim_d * 0.72), vadd(centre, ax, rim_d * 0.72), hub_r, 8, hub_col)
+    return view
+
+
 def build_headframe():
     base, exempt, mid, far = View("landmark_headframe"), View("cradle"), View("landmark_headframe_mid"), View("landmark_headframe_far")
     colm = sky.Surf("landmark_headframe-col-col")
@@ -1679,11 +1727,15 @@ def build_headframe():
     axle_a = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, -5.4)
     axle_b = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, 5.4)
     tube(st, axle_a, axle_b, 0.45, 8, col("iron_hi"))
-    for s in (-1, 1):
+    # Bare steel where the rope has worn the rim. Not cream: that says "hit here" (docs/DESIGN.md).
+    worn = (0.36, 0.37, 0.38)
+    sheave_nodes = []
+    for s, nm in ((-1, "sheave_l"), (1, "sheave_r")):
         c = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 3.5)
-        wheel(st, c, PIT_PERP, PIT_WHEEL_R, 0.55, 10, 32, iron, col("copper"))
+        sheave_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 0.85, 0.80, 8, 27, iron, col("copper"), worn), c))
         for k in (-1, 1):
-            foot = vadd((c[0], dy1, c[2]), PIT_ROPE, k * 3.0)
+            # Foot stays outboard on the bearing plane (s * 4.9) so wheel clears A-frame at every rotation angle.
+            foot = vadd(vadd((c[0], dy1, c[2]), PIT_PERP, s * 1.4), PIT_ROPE, k * 3.2)
             beam(st, foot, vadd((c[0], PIT_WHEEL_Y - 0.6, c[2]), PIT_PERP, s * 1.4), 0.6, 0.6, iron)
         blk = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 5.0)
         box(st, (blk[0] - 0.7, PIT_WHEEL_Y - 0.9, blk[2] - 0.7), (blk[0] + 0.7, PIT_WHEEL_Y + 0.9, blk[2] + 0.7), col("copper"))
@@ -1723,11 +1775,10 @@ def build_headframe():
     for (f, t) in pit_back():
         beam(ms, f, t, 2.6, 2.6, iron)
     box(ms, (-8.0, dy0, -7.0), (8.0, dy1, 7.0), col("iron_hi"))
-    for s in (-1, 1):
+    mid_nodes = []
+    for s, nm in ((-1, "sheave_l"), (1, "sheave_r")):
         c = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 3.5)
-        u, v = frame(PIT_PERP)
-        ring = [vadd(vadd(c, u, PIT_WHEEL_R * math.cos(TAU * k / 16)), v, PIT_WHEEL_R * math.sin(TAU * k / 16)) for k in range(16)]
-        ms.ring_solid([vadd(p, PIT_PERP, -0.3) for p in ring], [vadd(p, PIT_PERP, 0.3) for p in ring], iron)
+        mid_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 0.85, 0.80, 8, 18, iron, iron, worn), c))
         hoist = vadd(vadd((75.0, 14.0, 40.0), PIT_ROPE, -12.0), PIT_PERP, s * 3.5)
         tube(ms, vadd(c, PIT_ROPE, PIT_WHEEL_R - 0.3), hoist, 0.3, 3, col("cable"))
     box(ms, PIT_DECK_BOX[0], PIT_DECK_BOX[1], col("steel"))
@@ -1741,11 +1792,17 @@ def build_headframe():
         for i in range(4):
             beam(fs, pit_leg(i, y), pit_leg((i + 1) % 4, y), 0.8, 0.8, iron, caps=False)
     box(fs, (-8.0, dy0, -7.0), (8.0, dy1, 7.0), iron)
-    for s in (-1, 1):
+    far_nodes = []
+    # The coarser views keep the axle and its legs: without them the wheels float above the deck.
+    for surf in (ms, fs):
+        tube(surf, axle_a, axle_b, 0.55, 6, col("iron_hi"))
+        for s in (-1, 1):
+            for k in (-1, 1):
+                foot = vadd(vadd((0.0, dy1, 0.0), PIT_PERP, s * 4.9), PIT_ROPE, k * 3.2)
+                beam(surf, foot, vadd((0.0, PIT_WHEEL_Y - 0.6, 0.0), PIT_PERP, s * 4.9), 0.7, 0.7, iron)
+    for s, nm in ((-1, "sheave_l"), (1, "sheave_r")):
         c = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 3.5)
-        u, v = frame(PIT_PERP)
-        ring = [vadd(vadd(c, u, PIT_WHEEL_R * math.cos(TAU * k / 12)), v, PIT_WHEEL_R * math.sin(TAU * k / 12)) for k in range(12)]
-        fs.ring_solid([vadd(p, PIT_PERP, -0.3) for p in ring], [vadd(p, PIT_PERP, 0.3) for p in ring], iron)
+        far_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 1.05, 0.90, 8, 18, iron, iron, worn), c))
 
     s1, s2 = sky.Surf("landmark_headframe_detail1"), sky.Surf("landmark_headframe_detail2")
     for k in range(len(levels)):
@@ -1776,10 +1833,12 @@ def build_headframe():
         for k in range(12):
             q = (sx * 8.05, 40.8, 4.0 + 2.0 * k)
             box(s2, vsub(q, (0.07, 0.07, 0.07)), vadd(q, (0.07, 0.07, 0.07)), col("copper_dk"))
-    empties = {"sight_top": (0.0, PIT_WHEEL_Y + PIT_WHEEL_R, 0.0), "beam_root": (0.0, PIT_WHEEL_Y + PIT_WHEEL_R, 0.0),
+    empties = {"sight_top": (0.0, 120.0, 0.0), "beam_root": (0.0, 120.0, 0.0),
                "warden_anchor": (0.0, 4.0, 0.0), "hoist_high": (0.0, 34.0, 0.0), "sheave_rope": (0.0, 110.0, 0.0)}
-    return {"base": base, "exempt": exempt, "col": colm, "nodes": [], "empties": empties, "mid": mid, "far": far,
-            "shells": (s1, s2), "shell_slot": "steel", "clear": CLEAR}
+    return {"base": base, "exempt": exempt, "col": colm, "nodes": sheave_nodes, "mid_nodes": mid_nodes, "far_nodes": far_nodes,
+            # headframe_rig.gd turns a wheel about the thinnest side of its own box, so that side must be its axle.
+            "yaws": dict.fromkeys(("sheave_l", "sheave_r"), math.atan2(PIT_PERP[0], PIT_PERP[2])),
+            "empties": empties, "mid": mid, "far": far, "shells": (s1, s2), "shell_slot": "steel", "clear": CLEAR}
 
 
 SINK_FLOOR = -100.0
@@ -3514,6 +3573,236 @@ def build_spire():
     }
 
 
+GATE_TOWER = (12.4, 27.0)
+GATE_HALF_Z = 7.0
+GATE_LEVELS = (0.0, 12.0, 24.0, 36.0, 48.0, 60.0, 72.0, 84.0)
+GATE_ARCH_Y = 31.0
+GATE_BEAM_Y = 88.6
+GATE_WHEEL_R = 8.0
+GATE_WHEEL_Y = 101.0
+GATE_WHEEL_X = 9.5
+BRICK, BRICK_DK, BRICK_LT = "7b5a49", "5b443b", "94735f"
+
+
+def gate_tower_box(sx, y):
+    """The plan of a tower at height y: its inner side stands straight, the other three lean in."""
+    t = max(0.0, y) / GATE_LEVELS[-1]
+    x0, x1 = GATE_TOWER[0], GATE_TOWER[1] - 5.0 * t
+    hz = GATE_HALF_Z - 1.6 * t
+    return (min(sx * x0, sx * x1), max(sx * x0, sx * x1), -hz, hz)
+
+
+def gate_ring(sx, y, out=0.0):
+    x0, x1, z0, z1 = gate_tower_box(sx, y)
+    return [(x0 - out, y, z0 - out), (x1 + out, y, z0 - out), (x1 + out, y, z1 + out), (x0 - out, y, z1 + out)]
+
+
+def gate_arch(s, half, y, rise, thick, hz, n, color):
+    """A round-headed arch between the two towers, one block to each of its n stones."""
+    at = lambda a, r: (math.cos(a) * (half + r), y + math.sin(a) * (rise + r))
+    for i in range(n):
+        a0, a1 = math.pi * i / n, math.pi * (i + 1) / n
+        ring = [at(a0, 0.0), at(a0, thick), at(a1, thick), at(a1, 0.0)]
+        s.ring_solid([(x, h, -hz) for x, h in ring], [(x, h, hz) for x, h in ring], shade(color, 1.0, (i, 71), 0.12))
+
+
+def build_ridge_gate():
+    """Two brick towers either side of the way through the ridge, a raised gate between them and its two rope wheels on top.
+    Nothing stands in the way itself: |x| < 12 under y 31 is open."""
+    rid = "landmark_ridge_gate"
+    base, mid, far = View(rid), View(rid + "_mid"), View(rid + "_far")
+    colm = sky.Surf(rid + "-col-col")
+    st, br = base["steel"], base["stone"]
+    iron, hi = col("iron"), col("iron_hi")
+    top = GATE_LEVELS[-1]
+    s1, s2 = sky.Surf(rid + "_detail1"), sky.Surf(rid + "_detail2")
+    for sx in (-1, 1):
+        colm.ring_solid(gate_ring(sx, -3.0), gate_ring(sx, top), col(BRICK))
+        for view in (mid, far):
+            view["stone"].ring_solid(gate_ring(sx, -3.0), gate_ring(sx, top), col(BRICK), (False, True))
+        for k in range(len(GATE_LEVELS) - 1):
+            y0, y1 = GATE_LEVELS[k], GATE_LEVELS[k + 1]
+            for m in range(3):
+                a, b = y0 + (y1 - y0) * m / 3 - (3.0 if k + m == 0 else 0.0), y0 + (y1 - y0) * (m + 1) / 3
+                br.ring_solid(gate_ring(sx, a), gate_ring(sx, b), shade((BRICK, BRICK_LT, BRICK)[m], 1.0 - 0.035 * k, (k, m, sx, 5), 0.09), (False, False))
+            br.ring_solid(gate_ring(sx, y1 - 1.0, 0.45), gate_ring(sx, y1, 0.45), shade(BRICK_DK, 1.0, (k, sx, 6), 0.08))
+            belt = gate_ring(sx, y0 + 6.0, 0.28), gate_ring(sx, y0 + 6.7, 0.28)
+            st.ring_solid(belt[0], belt[1], iron)
+            if k % 2 == 0:
+                mid["steel"].ring_solid(gate_ring(sx, y1 - 1.4, 0.5), gate_ring(sx, y1, 0.5), iron)
+            x0, x1, z0, z1 = gate_tower_box(sx, y0 + 6.0)
+            cx = (x0 + x1) / 2
+            if 0 < k < 6:
+                # A blind flue mouth in the face the way in looks at, and in the one behind.
+                for z in (z0 - 0.1, z1 + 0.1):
+                    n = (0.0, 0.0, -1.0 if z < 0 else 1.0)
+                    arch = [(cx - 1.7, y0 + 2.2, z), (cx + 1.7, y0 + 2.2, z)] + [
+                        (cx + 1.7 * math.cos(a), y0 + 5.0 + 1.7 * math.sin(a), z) for a in (0.0, 0.6, 1.2, 1.94, 2.54, math.pi)]
+                    br.poly(arch, col("241f1d"), up=n)
+                    for j in range(6):
+                        a0, a1 = math.pi * j / 6, math.pi * (j + 1) / 6
+                        pts = [(cx + r * math.cos(a), y0 + 5.0 + r * math.sin(a), z + n[2] * 0.12) for a, r in ((a0, 1.7), (a0, 2.5), (a1, 2.5), (a1, 1.7))]
+                        br.poly(pts, shade(BRICK_LT, 1.05, (j, k, 8), 0.08), up=n)
+        # The crown: three courses stepping out, then four short chimneys.
+        for m, out in enumerate((0.8, 1.5, 2.1)):
+            br.ring_solid(gate_ring(sx, top + m * 1.2, out), gate_ring(sx, top + m * 1.2 + 1.2, out), shade((BRICK_DK, BRICK, BRICK_LT)[m], 1.0, (m, sx, 9), 0.05))
+        x0, x1, z0, z1 = gate_tower_box(sx, top)
+        outer = x1 - 2.4 if sx > 0 else x0 + 2.4
+        for z in (-2.7, 2.7):
+            frustum(br, (outer, z), 1.7, 1.2, top + 3.6, top + 13.0, 10, shade(BRICK, 0.95, (z, sx), 0.06))
+            frustum(br, (outer, z), 1.6, 1.6, top + 12.4, top + 13.6, 10, col(BRICK_DK))
+            frustum(mid["stone"], (outer, z), 1.7, 1.2, top + 3.6, top + 13.6, 6, col(BRICK))
+            frustum(far["stone"], (outer, z), 1.8, 1.4, top, top + 13.6, 4, col(BRICK))
+        for view in (mid, far):
+            view["stone"].ring_solid(gate_ring(sx, top, 1.6), gate_ring(sx, top + 3.6, 2.1), col(BRICK_DK))
+        # Buttress on the bank side, and its cap.
+        bx = GATE_TOWER[1] - 1.0
+        br.ring_solid([(sx * bx, -3.0, -3.4), (sx * (bx + 7.0), -3.0, -3.4), (sx * (bx + 7.0), -3.0, 3.4), (sx * bx, -3.0, 3.4)],
+                      [(sx * (bx - 3.2), 44.0, -2.2), (sx * (bx - 1.0), 44.0, -2.2), (sx * (bx - 1.0), 44.0, 2.2), (sx * (bx - 3.2), 44.0, 2.2)], col(BRICK_DK))
+        # Guide rails the gate runs in, and a ladder up the inner face.
+        for z in (-3.0, 3.0):
+            beam(st, (sx * 12.1, 28.0, z), (sx * 12.1, top, z), 0.5, 0.5, hi, caps=False)
+        beam(s1, (sx * 17.0, 2.0, -GATE_HALF_Z - 0.5), (sx * 17.0, top, -GATE_HALF_Z + 1.2), 0.12, 0.12, hi, caps=False)
+    half = GATE_TOWER[0] + 0.3
+    for view, n in ((base, 18), (mid, 10), (far, 6)):
+        gate_arch(view["stone"], half - 1.3, GATE_ARCH_Y, 6.0, 2.4, 5.0, n, BRICK_LT)
+        box(view["stone"], (-half, GATE_ARCH_Y + 8.0, -4.4), (half, GATE_ARCH_Y + 10.5, 4.4), col(BRICK_DK))
+    # The raised gate: iron bars in a frame.
+    g0, g1 = GATE_ARCH_Y + 13.0, GATE_ARCH_Y + 37.0
+    for view in (base, mid, far):
+        s = view["steel"]
+        for y in (g0, g1):
+            beam(s, (-12.5, y, 0.0), (12.5, y, 0.0), 1.2, 1.2, iron)
+        for x in (-11.0, 11.0):
+            beam(s, (x, g0, 0.0), (x, g1, 0.0), 1.2, 1.2, iron)
+        for x in ((-8.8, -6.6, -4.4, -2.2, 0.0, 2.2, 4.4, 6.6, 8.8) if view is base else (-6.6, -2.2, 2.2, 6.6)):
+            beam(s, (x, g0 - (1.8 if view is base else 0.0), 0.0), (x, g1, 0.0), 0.5, 0.5, hi)
+        for y in ((g0 + 6.0, g0 + 12.0, g0 + 18.0) if view is base else (g0 + 12.0,)):
+            beam(s, (-11.0, y, 0.0), (11.0, y, 0.0), 0.7, 0.7, iron)
+        for z in (-3.4, 3.4):
+            beam(s, (-half - 3.0, GATE_BEAM_Y, z), (half + 3.0, GATE_BEAM_Y, z), 1.2, 2.6, iron)
+    for k in range(9):
+        x0, x1 = -half + 2 * half * k / 9, -half + 2 * half * (k + 1) / 9
+        beam(st, (x0, GATE_BEAM_Y + 1.0, -3.4 if k % 2 else 3.4), (x1, GATE_BEAM_Y + 1.0, 3.4 if k % 2 else -3.4), 0.4, 0.4, hi, caps=False)
+    # Bearings for the two wheels, and the ropes from each down to the gate and to a weight behind the tower.
+    nodes = []
+    for sx, name in ((-1, "sheave_l"), (1, "sheave_r")):
+        c = (sx * GATE_WHEEL_X, GATE_WHEEL_Y, 0.0)
+        view = View(name)
+        wheel(view["steel"], c, (0.0, 0.0, 1.0), GATE_WHEEL_R, 0.8, 8, 28, iron, col("copper"))
+        nodes.append((view, c))
+        for v in (mid, far):
+            n = 16 if v is mid else 10
+            tube(v["steel"], (c[0], c[1], -0.4), (c[0], c[1], 0.4), GATE_WHEEL_R, n, iron)
+            for z in (-3.0, 3.0):
+                beam(v["steel"], (c[0], GATE_BEAM_Y, z), (c[0], GATE_WHEEL_Y, z), 0.9, 0.9, iron)
+            box(v["steel"], (c[0] - 0.7, c[1] - 0.6, -3.2), (c[0] + 0.7, c[1] + 0.8, 3.2), iron)
+        for z in (-2.6, 2.6):
+            for dx in (-3.4, 3.4):
+                beam(st, (c[0] + dx, GATE_BEAM_Y + 1.0, z), (c[0], GATE_WHEEL_Y, z), 0.7, 0.7, iron)
+            box(st, (c[0] - 0.9, GATE_WHEEL_Y - 0.9, z - 0.5), (c[0] + 0.9, GATE_WHEEL_Y + 0.9, z + 0.5), col("copper"))
+        for v in (base, mid):
+            tube(v["steel"], (sx * 1.6, GATE_WHEEL_Y, 0.0), (sx * 1.6, g1, 0.0), 0.24, 4, col("cable"))
+    for sx in (-1, 1):
+        for k in range(20):
+            y = 4.0 + 4.0 * k
+            x0, x1, z0, _z1 = gate_tower_box(sx, y)
+            box(s1, ((x0 + x1) / 2 - 1.4, y, z0 - 0.62), ((x0 + x1) / 2 + 1.4, y + 0.25, z0 - 0.1), hi)
+        for k in range(46):
+            y = 2.0 + 80.0 * rnd(k, sx, 41)
+            x0, x1, z0, _z1 = gate_tower_box(sx, y)
+            x = x0 + 1.2 + (x1 - x0 - 2.4) * rnd(k, sx, 42)
+            box(s2, (x - 0.6, y, z0 - 0.12), (x + 0.6, y + 0.4, z0 + 0.3), shade(BRICK_LT, 1.05, (k, sx, 43), 0.15))
+    sight = (0.0, 110.0, 0.0)
+    return {"base": base, "exempt": View("none"), "col": colm, "nodes": nodes, "mid": mid, "far": far, "shells": (s1, s2),
+            "shell_slot": "stone", "clear": CLEAR,
+            "empties": {"sight_top": sight, "beam_root": sight, "warden_anchor": (0.0, 0.0, -60.0)}}
+
+
+STATION_FOOT = (64.0, 34.0, 50.0)
+STATION_TOP = (5.0, 92.0, 2.0)
+STATION_STAY = (30.0, 74.0, 122.0)
+STATION_WHEEL_Y = 86.0
+STATION_WHEEL_R = 9.0
+STATION_HOOK_Y = 47.0
+
+
+def build_top_station():
+    """A great frame leaning over the yard: two legs from the banks behind it, two stays to the hill, a rope wheel under its
+    head and an empty hook. It stands wholly outside the yard, so the floor under it is as open as it was."""
+    rid = "landmark_top_station"
+    base, mid, far = View(rid), View(rid + "_mid"), View(rid + "_far")
+    colm = sky.Surf(rid + "-col-col")
+    st, ps = base["steel"], base["poured"]
+    iron, hi = col("iron"), col("iron_hi")
+    leg = lambda sx, t: vlerp((sx * STATION_FOOT[0], STATION_FOOT[1], STATION_FOOT[2]), (sx * STATION_TOP[0], STATION_TOP[1], STATION_TOP[2]), t)
+    s1, s2 = sky.Surf(rid + "_detail1"), sky.Surf(rid + "_detail2")
+    for sx in (-1, 1):
+        foot = leg(sx, 0.0)
+        lattice(st, foot, leg(sx, 1.0), 2.6, 1.5, 18, iron, chord=0.8, lace=0.34)
+        lo, up = (foot[0] - 6.0, foot[1] - 12.0, foot[2] - 6.0), (foot[0] + 6.0, foot[1] + 3.0, foot[2] + 6.0)
+        for view in (base, mid):
+            box(view["poured"], lo, up, col("concrete_dk"))
+        box(ps, (lo[0] + 1.2, up[1], lo[2] + 1.2), (up[0] - 1.2, up[1] + 1.6, up[2] - 1.2), col("concrete"))
+        box(colm, lo, up, iron)
+        end = (sx * STATION_STAY[0], STATION_STAY[1], STATION_STAY[2])
+        lattice(st, end, leg(sx, 1.0), 1.5, 1.1, 14, iron, chord=0.5, lace=0.24)
+        box(ps, vsub(end, (4.0, 9.0, 4.0)), vadd(end, (4.0, 2.0, 4.0)), col("concrete_dk"))
+        beam(mid["steel"], foot, leg(sx, 1.0), 4.2, 4.2, iron)
+        beam(mid["steel"], end, leg(sx, 1.0), 2.4, 2.4, iron)
+        beam(far["steel"], foot, leg(sx, 1.0), 4.6, 4.6, iron)
+        beam(far["steel"], end, leg(sx, 1.0), 2.8, 2.8, iron)
+        for k in range(1, 18):
+            p = leg(sx, k / 18)
+            w = 2.6 - 1.1 * k / 18
+            box(s1, vsub(p, (0.5, 0.12, w)), vadd(p, (0.5, 0.12, w)), hi)
+        for k in range(40):
+            p = leg(sx, 0.03 + 0.94 * k / 40)
+            for z in (-2.2, 2.2):
+                box(s2, vadd(p, (-0.18, -0.18, z - 0.18)), vadd(p, (0.18, 0.18, z + 0.18)), col("copper_dk"))
+    for t in (0.34, 0.62, 0.84):
+        for view, w in ((base, 1.1), (mid, 1.4), (far, 1.8)):
+            beam(view["steel"], leg(-1, t), leg(1, t), w, w * 1.5, iron)
+    for t0, t1 in ((0.34, 0.62), (0.62, 0.84)):
+        for view in (base, mid):
+            beam(view["steel"], leg(-1, t0), leg(1, t1), 0.7, 0.7, hi, caps=False)
+            beam(view["steel"], leg(1, t0), leg(-1, t1), 0.7, 0.7, hi, caps=False)
+    # The head: a deck with a rail, and a small house with a roof whose windows are dark glass.
+    ty = STATION_TOP[1]
+    for view in (base, mid, far):
+        s = view["steel"]
+        box(s, (-9.0, ty, -7.0), (9.0, ty + 1.4, 9.0), hi)
+        box(s, (-5.0, ty + 1.4, -3.6), (5.0, ty + 8.0, 5.0), col("timber_dk"))
+        s.ring_solid([(-6.0, ty + 8.0, -4.6), (6.0, ty + 8.0, -4.6), (6.0, ty + 8.0, 6.0), (-6.0, ty + 8.0, 6.0)],
+                     [(-5.0, ty + 12.4, 0.5), (5.0, ty + 12.4, 0.5), (5.0, ty + 12.4, 0.9), (-5.0, ty + 12.4, 0.9)], iron)
+    for x in (-3.2, 0.0, 3.2):
+        box(base["glass"], (x - 1.0, ty + 3.2, -3.75), (x + 1.0, ty + 6.4, -3.5), col("c7bca2"))
+    for k in range(10):
+        x = -9.0 + 2.0 * k
+        beam(s1, (x, ty + 1.4, -7.0), (x, ty + 2.9, -7.0), 0.14, 0.14, hi, caps=False)
+    beam(s1, (-9.0, ty + 2.9, -7.0), (9.0, ty + 2.9, -7.0), 0.18, 0.18, hi, caps=False)
+    # The wheel under the head, its rope, the block and the empty hook.
+    c = (0.0, STATION_WHEEL_Y - 6.0, 0.0)
+    for view in (base, mid, far):
+        for x in (-1.8, 1.8):
+            beam(view["steel"], (x, ty + 0.2, 0.0), (x, c[1] - 1.0, 0.0), 0.8, 0.8, iron)
+        tube(view["steel"], vadd(c, (-1.9, 0.0, 0.0)), vadd(c, (1.9, 0.0, 0.0)), 0.5, 6, iron)
+    wheel(st, c, (1.0, 0.0, 0.0), STATION_WHEEL_R, 0.9, 10, 30, iron, col("copper"))
+    for view, n in ((mid, 16), (far, 10)):
+        tube(view["steel"], vadd(c, (-0.4, 0.0, 0.0)), vadd(c, (0.4, 0.0, 0.0)), STATION_WHEEL_R, n, iron)
+    for view, r in ((base, 0.2), (mid, 0.3), (far, 0.45)):
+        for z in (-STATION_WHEEL_R + 0.4, STATION_WHEEL_R - 0.4):
+            tube(view["steel"], (0.0, c[1], z), (0.0, STATION_HOOK_Y + 5.0, z * 0.16), r, 4, col("cable"))
+        box(view["steel"], (-1.6, STATION_HOOK_Y + 1.0, -2.0), (1.6, STATION_HOOK_Y + 5.4, 2.0), col("copper_dk"))
+    arc = [(0.0, STATION_HOOK_Y - 1.4 + 2.6 * math.cos(a), 2.6 * math.sin(a)) for a in [math.radians(20 + 34 * k) for k in range(7)]]
+    for a, b in zip(arc, arc[1:]):
+        beam(st, a, b, 0.9, 0.9, iron)
+    sight = (0.0, 104.0, 0.0)
+    return {"base": base, "exempt": View("none"), "col": colm, "nodes": [], "mid": mid, "far": far, "shells": (s1, s2),
+            "shell_slot": "steel", "clear": CLEAR,
+            "empties": {"sight_top": sight, "beam_root": sight, "warden_anchor": (24.0, 10.0, -26.0)}}
+
+
 BUILDERS = {
     "landmark_dam": build_dam,
     "landmark_penstock_tower": build_penstock_tower,
@@ -3521,6 +3810,8 @@ BUILDERS = {
     "landmark_sinkhole": build_sinkhole,
     "landmark_sky_island": build_sky_island,
     "landmark_spire": build_spire,
+    "landmark_ridge_gate": build_ridge_gate,
+    "landmark_top_station": build_top_station,
 }
 
 
@@ -3613,6 +3904,12 @@ def check_card(rid, spec):
         assert worst >= SPIRE_ARC_CLEAR, (rid, "flight arc clearance", worst)
         out["waist_r_m"] = round(waist, 3)
         out["arc_clear_m"] = round(worst, 3)
+    if rid == "landmark_ridge_gate":
+        way = [v for v in every if abs(v[0]) < GATE_TOWER[0] - 1.6 and v[1] < GATE_ARCH_Y]
+        assert not way, (rid, "geometry in the way through", way[:3])
+    if rid == "landmark_top_station":
+        yard = [v for v in every if math.hypot(v[0], v[2]) < 60.0 and v[1] < STATION_HOOK_Y - 5.0]
+        assert not yard, (rid, "geometry over the yard floor", yard[:3])
     if rid == "landmark_penstock_tower":
         F = FRAMES[rid]
         for wx, wz in FLUME_LINE_CROSSINGS:
@@ -3896,8 +4193,15 @@ def make_mesh(name, parts, parent, origin=(0.0, 0.0, 0.0), soft=None):
     return obj
 
 
-def export_glb(path, nodes, empties, soft=False, sharp=()):
+def turned(obj, yaw):
+    """Give a part its own frame: the node carries the yaw (radians about the height), the drawing stays where it was."""
+    obj.data.transform(Matrix.Rotation(-yaw, 4, "Z"))
+    obj.rotation_euler.z = yaw
+
+
+def export_glb(path, nodes, empties, soft=False, sharp=(), yaws=None):
     """nodes: [(name, parts, origin)]; empties: {name: local point}. Nodes named in sharp keep their edges.
+    yaws: {name: radians}, for a part the game turns about an axis of its own.
     Returns the measured row read back from the file."""
     common.reset()
     root = common.empty(Path(path).stem + "_root")
@@ -3907,12 +4211,18 @@ def export_glb(path, nodes, empties, soft=False, sharp=()):
     for name, parts, origin in nodes:
         if soft and name not in sharp and parts and all(slot is not None for _, slot in parts):
             make_mesh(name, parts, root, origin, soft=base_options if name == Path(path).stem else o)
+    yaws = yaws or {}
+    for obj in root.children:
+        if obj.name in yaws:
+            turned(obj, yaws[obj.name])
     if o is not None:
         bpy.context.view_layer.update()
         polish.bake(root, o)
     for name, parts, origin in nodes:
         if not (soft and name not in sharp and parts and all(slot is not None for _, slot in parts)):
-            make_mesh(name, parts, root, origin)
+            obj = make_mesh(name, parts, root, origin)
+            if name in yaws:
+                turned(obj, yaws[name])
     for name, loc in empties.items():
         common.empty(name, sky.xyz(loc), root)
     common.export(root, str(path))
@@ -3942,17 +4252,20 @@ def build(rid, out_dir, count_only=False):
             nodes.append((view.name, view.surfs(), origin))
     nodes.append((rid + "-col-col", [(spec["col"], None)], (0.0, 0.0, 0.0)))
     glb = {}
-    glb[rid] = export_glb(out / (rid + ".glb"), nodes, spec["empties"], soft=spec.get("soft", True), sharp=spec.get("sharp", ()))
+    glb[rid] = export_glb(out / (rid + ".glb"), nodes, spec["empties"], soft=spec.get("soft", True), sharp=spec.get("sharp", ()),
+                          yaws=spec.get("yaws"))
     for k, sh in enumerate(spec["shells"], start=1):
         name = "%s_detail%d" % (rid, k)
         glb[name] = export_glb(out / (name + ".glb"), [(name, [(sh, spec["shell_slot"])], (0.0, 0.0, 0.0))], {}, soft=spec.get("soft", True))
     for view_name in ("mid", "far"):
         name = "%s_%s" % (rid, view_name)
-        glb[name] = export_glb(out / (name + ".glb"), [(name, spec[view_name].surfs(), (0.0, 0.0, 0.0))], {})
+        extra_nodes = [(view.name, view.surfs(), origin) for view, origin in spec.get(view_name + "_nodes", [])]
+        glb[name] = export_glb(out / (name + ".glb"), [(name, spec[view_name].surfs(), (0.0, 0.0, 0.0))] + extra_nodes, {},
+                               yaws=spec.get("yaws"))
     for name, extra in spec.get("extra", {}).items():
         glb[name] = export_glb(out / (name + ".glb"), extra["nodes"], extra["empties"])
     b = glb[rid]
-    draws = sum(m["draws"] for m in (drawn(b) if spec.get("replace_base") else b["meshes"]).values())
+    draws = sum(m["draws"] for m in drawn(b).values())
     tris = sum(m["tris"] for m in b["meshes"].values())
     verts = sum(m["verts"] for m in b["meshes"].values())
     assert draws <= HERO["draws"] and tris <= HERO["tris"] and verts <= HERO["verts"], (rid, draws, tris, verts)
