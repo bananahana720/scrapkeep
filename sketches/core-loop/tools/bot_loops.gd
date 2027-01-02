@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const Overtime := preload("res://src/world/overtime.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 const BRAKE_ABOVE := 3.0
@@ -113,7 +114,7 @@ func _piece(delta: float) -> bool:
 
 func _bell(delta: float) -> bool:
 	var locks = _game.world.locks if _game.world != null else null
-	var overtime = locks.overtime if locks != null else null
+	var overtime: Overtime = locks.overtime if locks != null else null
 	if overtime != null and overtime.rings != _rings_told:
 		_rings_told = overtime.rings
 		_say("overtime bell: %d rings, %s" % [overtime.rings, overtime.state])
@@ -138,7 +139,7 @@ func _bell(delta: float) -> bool:
 	return true
 
 
-func _pot(overtime, delta: float) -> bool:
+func _pot(overtime: Overtime, delta: float) -> bool:
 	_pot_clock += delta
 	if _pot_clock > POT_S:
 		return false

@@ -529,6 +529,10 @@ func _alive(enemy) -> bool:
 	return enemy != null and is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead())
 
 
+func _ground(at: Vector3) -> float:
+	return ctx.terrain.height(at.x, at.z)
+
+
 static func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
@@ -703,7 +707,7 @@ func _build_props() -> void:
 
 
 func _build_floor_signifiers() -> void:
-	var yard_y: float = float(ctx.terrain.height(centre.x, centre.z)) + 0.18
+	var yard_y := _ground(centre) + 0.18
 	for i in MAX_RINGS:
 		var r := 6.0 + float(i) * 3.1
 		var ring_mesh := TorusMesh.new()
@@ -942,7 +946,7 @@ func _move_hoops(delta: float) -> void:
 
 func _drop_hoop(hoop: MeshInstance3D, delta: float) -> void:
 	var at := hoop.global_position
-	var ground: float = ctx.terrain.height(at.x, at.z)
+	var ground := _ground(at)
 	if at.y <= ground + SPILL_REST_M:
 		hoop.global_position.y = ground + SPILL_REST_M
 		return
