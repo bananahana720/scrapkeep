@@ -18,7 +18,7 @@ const ROLLS_MPS := 9.0
 # One step of the slowest rate counts as none.
 const SAME_S := 0.018
 
-var _t := T.new("crowd_warning_test")
+var _t := T.new("warning_in_iron_test")
 var _game
 var _began := {}
 var _took := {}
