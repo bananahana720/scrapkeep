@@ -993,26 +993,26 @@ func _marks() -> void:
 	_t.check("a leading line comes first, and only one of them", lines.size() == 2 and String(lines[0]).begins_with("small")
 		and lines[1] == "plain", str(lines))
 
-	var newer := [_row("old", "quiet_long", "tarn", {"needs": ["runs=0"]}), _row("new", "quiet_long", "tarn", {"family": "after:turn"}),
-		_row("t", "turn", "tarn")]
+	var newer := [_row("old", "quiet_long", "newcomer", {"needs": ["runs=0"]}), _row("new", "quiet_long", "newcomer", {"family": "after:turn"}),
+		_row("t", "turn", "newcomer")]
 	var changed := _director(newer)
 	changed.notice("turn")
-	_play(changed, 0.1, _scene({"pilot": "tarn", "facts": {"runs": 0}}))
-	_play(changed, 90.0, _scene({"pilot": "tarn", "facts": {"runs": 0}}))
+	_play(changed, 0.1, _scene({"pilot": "newcomer", "facts": {"runs": 0}}))
+	_play(changed, 90.0, _scene({"pilot": "newcomer", "facts": {"runs": 0}}))
 	changed.notice("quiet_long")
 	_t.eq("after the turn the changed line ties with a line that has a need",
 		changed._ranked(newer[1], "quiet_long", Director.MOMENTS.quiet_long).specific,
 		changed._ranked(newer[0], "quiet_long", Director.MOMENTS.quiet_long).specific)
 
-	var turning := [_row("t", "turn", "tarn"), _row("sorry", "quiet_long", "tarn", {"family": "before:turn"}),
-		_row("half", "quiet_long", "tarn", {"family": "after:turn"})]
+	var turning := [_row("t", "turn", "newcomer"), _row("sorry", "quiet_long", "newcomer", {"family": "before:turn"}),
+		_row("half", "quiet_long", "newcomer", {"family": "after:turn"})]
 	var after_turn := func(director: Director) -> Array:
 		director.notice("turn")
-		var spoken := _play(director, 0.1, _scene({"pilot": "tarn"}))
+		var spoken := _play(director, 0.1, _scene({"pilot": "newcomer"}))
 		for i in 2:
-			_play(director, 90.0, _scene({"pilot": "tarn"}))
+			_play(director, 90.0, _scene({"pilot": "newcomer"}))
 			director.notice("quiet_long")
-			spoken.append_array(_play(director, 0.1, _scene({"pilot": "tarn"})))
+			spoken.append_array(_play(director, 0.1, _scene({"pilot": "newcomer"})))
 		return spoken
 	_t.eq("before and after the turn", after_turn.call(_director(turning)), ["t", "half"])
 	# Asked once before the turn, once after it, and once more when the turn was cut short.
@@ -1020,18 +1020,18 @@ func _marks() -> void:
 	var in_order := []
 	for moment in ["quiet_long", "turn", "quiet_long"]:
 		asked.notice(moment)
-		in_order.append_array(_play(asked, 0.1, _scene({"pilot": "tarn"})))
-		_play(asked, 90.0, _scene({"pilot": "tarn"}))
+		in_order.append_array(_play(asked, 0.1, _scene({"pilot": "newcomer"})))
+		_play(asked, 90.0, _scene({"pilot": "newcomer"}))
 	_t.eq("what was said between two questions counts", in_order, ["sorry", "t", "half"])
 	var short := _director(turning)
 	short.notice("turn")
-	_play(short, 0.1, _scene({"pilot": "tarn"}))
-	_t.check("the turn counts once it is said", short._marked_out("tarn", "before:turn"))
+	_play(short, 0.1, _scene({"pilot": "newcomer"}))
+	_t.check("the turn counts once it is said", short._marked_out("newcomer", "before:turn"))
 	short.cut()
-	_t.check("and no longer when it is cut short", not short._marked_out("tarn", "before:turn"))
+	_t.check("and no longer when it is cut short", not short._marked_out("newcomer", "before:turn"))
 	var next := _director(turning, 7, {"t": 1, "half": 1}, 2)
 	next.notice("quiet_long")
-	_t.eq("and free again in the next run", _play(next, 0.1, _scene({"pilot": "tarn"})), ["sorry"])
+	_t.eq("and free again in the next run", _play(next, 0.1, _scene({"pilot": "newcomer"})), ["sorry"])
 
 
 # One line a pilot says at the knocked wall: before everything else, and not thrown away.
