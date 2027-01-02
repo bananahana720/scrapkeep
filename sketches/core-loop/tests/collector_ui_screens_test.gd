@@ -1,5 +1,6 @@
 extends SceneTree
 
+const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -108,14 +109,12 @@ func _run() -> void:
 	model.acquire("escape_vent")
 	model.assemble(["primer_coil", "escape_vent"])
 	game.run.companion = model.to_dict()
-	var panel = shop.companion_panel
-	panel.open()
+	var panel: CompanionPanel = shop.companion_panel
+	var _ok := _t.check("the companion panel opens", panel.open(), "")
 	_t.eq("both pieces are drawn", panel.socket_icons(), ["cmp_primer_coil", "cmp_escape_vent"])
-	var clear: Array = panel.find_children("*", "Button", true, false).filter(func(b): return b.text == "Clear sockets")
-	_t.eq("one clear action", clear.size(), 1)
-	if clear.size() == 1:
-		clear[0].pressed.emit()
-		_t.eq("both rings empty immediately", panel.socket_icons(), ["", ""])
+	panel.pick(0)
+	panel.pick(1)
+	_t.eq("a seated piece comes out when it is pressed", panel.socket_icons(), ["", ""])
 	panel.close()
 	game.free()
 	quit(_t.verdict())
