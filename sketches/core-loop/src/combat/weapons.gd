@@ -500,8 +500,8 @@ const CLOAK_CRIT := 2.0
 
 const PIN_MIN_SPEED := 6.0
 const PIN_RADIUS := 1.2
-# A machine that flies flies over what is further below it than this. No jump, claw or slope gets there, so what the
-# player aims at is still hit, whatever flung it. What is above is hit at any height, as a kite drone is.
+# A machine that was flung, and its wreck, flies over what is further below it than this. It is higher than an ordinary
+# jump, so what the player aims at from there is still hit. The main throw (MachineThrow) has no such limit.
 const PIN_HEIGHT := 20.0
 const PIN_BASE := 8.0
 const PIN_PER_SPEED := 0.5
