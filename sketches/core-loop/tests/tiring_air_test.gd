@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/world/contraptions.gd _show_air _build_thermal
+# guards: src/world/contraptions.gd step_typed rest_air
 # guards: src/world/dust_devil.gd _add
 # smoke: fixed-fps=90
 

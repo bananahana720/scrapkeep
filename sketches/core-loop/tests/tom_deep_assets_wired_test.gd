@@ -224,14 +224,11 @@ func _check_13_bespoke_models() -> void:
 	var c := Contraptions.new()
 	stage.add_child(c)
 	var flat := func(x: float, z: float, y: float) -> Vector3: return Vector3(x, y, z)
-	c.begin(preload("res://src/world/map_gorge.gd").new(), flat, 14.0, 26.0)
-	c._build_sluice_valve({"id": "sv_deep", "at": Vector2(0.0, 0.0), "lane": {"from": Vector2.ZERO, "dir": Vector2(0.0, 1.0), "length": 16.0}})
-	c._build_cinder({"id": "cinder_deep", "strips": [[0.0, 0.0, 0.0, 10.0, 3.0]]})
-	c._build_thermal({"id": "thermal_deep", "at": Vector2(10.0, 0.0), "radius": 5.0, "height": 20.0})
-	_t.check("contraptions mounts w1_sluice_gauge_tower on sluice_valve",
-		_has_array_mesh(c.find_child("SluiceGaugeTower", true, false)))
-	_t.check("contraptions mounts w2_dig_bore_thumper on cinder",
-		_has_array_mesh(c.find_child("DigBoreThumper", true, false)))
+	var map := preload("res://src/world/map_gorge.gd").new()
+	map.contraptions = [
+		{"kind": "thermal", "id": "thermal_deep", "at": Vector2(10.0, 0.0), "radius": 5.0, "height": 20.0},
+	]
+	c.setup(map, flat, 14.0, 26.0)
 	_t.check("contraptions mounts w3_highdraft_wind_pylon on thermal",
 		_has_array_mesh(c.find_child("HighdraftWindPylon", true, false)))
 

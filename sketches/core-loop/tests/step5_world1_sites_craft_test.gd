@@ -191,8 +191,6 @@ func _check_contraptions_world1_zero_prims() -> void:
 		{"kind": "valve", "id": "w1_valve", "at": Vector2(-30, 0),
 			"door": {"at": Vector2(-30, 14), "size": Vector3(10, 5, 1), "turn": 0.0},
 			"vent": {"at": Vector2(-42, 8), "radius": 5.0}},
-		{"kind": "sluice_valve", "id": "w1_sluice", "at": Vector2(-60, 0), "price": 8, "charge": 10.0,
-			"lane": {"from": Vector2(-60, 4), "to": Vector2(-60, 28), "half_width": 4.0}},
 		{"kind": "thermal", "id": "w1_thermal", "at": Vector2(90, 0), "radius": 5.0, "height": 40.0},
 	]
 	var c := Contraptions.new()
@@ -200,7 +198,7 @@ func _check_contraptions_world1_zero_prims() -> void:
 	c.setup(map, func(x: float, z: float, lift := 0.0): return Vector3(x, lift, z), 14.0, 26.0)
 	c._puff(Vector3(0, 4, 0), 3.0)
 	var prims := _prims_under(c)
-	t.check("World 1 skinned launchers, geysers, cables, grapple hooks, valves, sluice pay rings, thermals, and puffs build zero PrimitiveMesh",
+	t.check("World 1 skinned launchers, geysers, cables, grapple hooks, valves, thermals, and puffs build zero PrimitiveMesh",
 		prims.is_empty(), str(prims))
 	if ResourceLoader.exists(Contraptions.ZIP_RING_MODEL):
 		var ring := c.get_node_or_null("w1_cable_ShackleRing") as Node3D

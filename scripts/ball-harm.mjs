@@ -217,8 +217,6 @@ export const BALL_HARM = {
     [["src/world/park/park_schema.gd", "LEAD_HAZARD_S"]],
     "the ring that stays safe lights up before the fog comes down",
   ),
-  "src/world/contraptions.gd _apply_surge": mark("SURGE_MIN_WARN"),
-  "src/world/sluice_valves.gd _apply_wash": mark("WARN_MIN_S"),
   "src/world/death_leavings.gd _marked_hit": sign(
     "FALL_WARN_S",
     "the ring where the wreck comes down",

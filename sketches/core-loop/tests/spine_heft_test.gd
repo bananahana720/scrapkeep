@@ -77,16 +77,17 @@ func _physics_process(_delta: float) -> bool:
 
 
 func _mutator_checks() -> void:
-	var run = _game.run
+	var run: RunState = _game.run
 	run.add_scrap(60, Vector3.ZERO)
 	var want_heft: float = 1.0 + 60.0 * RunState.HEFT_PER_MASS
 	_report("add scrap", is_equal_approx(run.mass, 60.0) and is_equal_approx(run.heft(), want_heft) and run.scrap == 60,
 		"add_scrap(60): mass %.1f, heft %.3f (needs %.3f), wallet %d" % [run.mass, run.heft(), want_heft, run.scrap])
-	var spent: bool = run.spend_scrap(30)
-	_report("spend keeps mass", spent and is_equal_approx(run.mass, 60.0) and is_equal_approx(run.heft(), want_heft) and run.scrap == 30,
-		"spend_scrap(30): mass %.1f, heft %.3f, wallet %d" % [run.mass, run.heft(), run.scrap])
+	run.add_cogs(60)
+	var spent: bool = run.spend_cogs(30)
+	_report("spend keeps mass", spent and is_equal_approx(run.mass, 60.0) and is_equal_approx(run.heft(), want_heft) and run.cogs == 30,
+		"spend_cogs(30): mass %.1f, heft %.3f, cogs %d" % [run.mass, run.heft(), run.cogs])
 	var took: int = run.lose_scrap(20, Vector3.ZERO, "crane")
-	_report("lose scrap", is_equal_approx(run.mass, 40.0) and run.scrap == 10 and took == 20 and _counts["scrap_lost"] == 1,
+	_report("lose scrap", is_equal_approx(run.mass, 40.0) and run.scrap == 40 and took == 20 and _counts["scrap_lost"] == 1,
 		"lose_scrap(20): mass %.1f, wallet %d, returned %d, scrap_lost fired %d time(s)" % [run.mass, run.scrap, took, _counts["scrap_lost"]])
 	var before: float = run.heft()
 	run.add_part("dash_vane", "test")
@@ -99,7 +100,7 @@ func _mutator_checks() -> void:
 	_report("class change", class_before == 1 and run.heft_class() == 2 and _counts["heft_class_changed"] == 1,
 		"heft %.3f crossed 1.5: class %d to %d, heft_class_changed fired %d time(s) over the whole sequence" % [run.heft(), class_before, run.heft_class(), _counts["heft_class_changed"]])
 
-	run.lose_scrap(30, Vector3.ZERO, "crane")
+	var _dropped := run.lose_scrap(30, Vector3.ZERO, "crane")
 	_report("class drop", run.heft_class() == 1 and _counts["heft_class_dropped"] == 1 and _counts["heft_class_changed"] == 1,
 		"a theft took heft to %.3f: heft_class_dropped fired %d time(s), heft_class_changed still %d" % [run.heft(), _counts["heft_class_dropped"], _counts["heft_class_changed"]])
 	run.add_scrap(30, Vector3.ZERO)

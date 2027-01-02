@@ -1,7 +1,8 @@
 extends SceneTree
 # guards: src/world/way_vane.gd _init fits stand_on step
 # guards: src/world/cable_hoop.gd comes_wrong
-# guards: src/world/contraptions.gd step _build_cable
+# guards: src/world/contraptions.gd step step_typed
+# guards: src/world/contraption_base.gd create
 # guards: src/world/hoop_fade.gd fix_to_hoop
 
 # The arrow over a cable's hoop (src/world/way_vane.gd), as it is drawn and as it shines:

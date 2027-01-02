@@ -8,6 +8,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const Gorge := preload("res://src/world/map_gorge.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
@@ -65,27 +66,28 @@ func _run() -> void:
 
 
 func _check_break_at_cruise() -> void:
-	var c := Contraptions.new()
-	c.cruise = 20.0
-	root.add_child(c)
-	var make_wall := func(spec_extra: Dictionary) -> Dictionary:
-		var body := StaticBody3D.new()
-		c.add_child(body)
-		var spec := {"id": "w", "kind": "cracked_wall", "size": Vector3(10.0, 6.0, 1.4), "turn": 0.0}
-		for k in spec_extra:
-			spec[k] = spec_extra[k]
-		return {"spec": spec, "body": body, "home": Vector3.ZERO, "broken": false, "bite_body": null, "bite_collar": null}
+	var flat := func(x: float, z: float, lift := 0.0) -> Vector3: return Vector3(x, lift, z)
 	var kit := FakeKit.new()
-	var default_wall: Dictionary = make_wall.call({})
-	c.walls.append(default_wall)
-	c.step(0.016, Vector3(0.0, 0.0, 2.0), Vector3(0.0, 0.0, -c.cruise), kit, false)
+	var build_wall := func(spec_extra: Dictionary) -> Contraptions:
+		var c := Contraptions.new()
+		root.add_child(c)
+		var m := Gorge.new()
+		var spec := {"id": "w", "kind": "cracked_wall", "at": Vector2.ZERO, "size": Vector3(10.0, 6.0, 1.4), "turn": 0.0}
+		for k: Variant in spec_extra:
+			spec[k] = spec_extra[k]
+		m.contraptions = [spec]
+		c.setup(m, flat, 20.0, 26.0)
+		return c
+	var c_default: Contraptions = build_wall.call({})
+	var default_wall: Dictionary = c_default.walls[0]
+	c_default.step(0.016, Vector3(0.0, 2.4, 2.0), Vector3(0.0, 0.0, -c_default.cruise), kit, false)
 	t.check("cracked wall with no break_at_cruise breaks at cruise speed", bool(default_wall["broken"]), str(default_wall))
-	c.walls.clear()
-	var opt_out_wall: Dictionary = make_wall.call({"break_at_cruise": false})
-	c.walls.append(opt_out_wall)
-	c.step(0.016, Vector3(0.0, 0.0, 2.0), Vector3(0.0, 0.0, -c.cruise), kit, false)
+	c_default.free()
+	var c_opt_out: Contraptions = build_wall.call({"break_at_cruise": false})
+	var opt_out_wall: Dictionary = c_opt_out.walls[0]
+	c_opt_out.step(0.016, Vector3(0.0, 2.4, 2.0), Vector3(0.0, 0.0, -c_opt_out.cruise), kit, false)
 	t.check("planted: break_at_cruise=false holds at cruise speed", not bool(opt_out_wall["broken"]), str(opt_out_wall))
-	c.free()
+	c_opt_out.free()
 
 
 static func _unpaid_contraptions(park_id: String, rows: Array) -> Array:

@@ -17,7 +17,6 @@ const RelayStake := preload("res://src/world/relay_stake.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const BetCrate := preload("res://src/world/bet_crate.gd")
 const RadioCache := preload("res://src/world/radio_cache.gd")
-const SluiceValves := preload("res://src/world/sluice_valves.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
@@ -76,7 +75,6 @@ func _initialize() -> void:
 func _run() -> void:
 	_check_destructible_craft()
 	_check_device_states()
-	_check_sluice_valve_indicators()
 	_check_contraption_dial_beacon()
 	_check_state_helpers()
 	_check_wake_wobble()
@@ -197,23 +195,6 @@ func _check_device_states() -> void:
 	t.eq("bet crate spent_lost disables lantern emission", not bet._beacon_mat.emission_enabled, true)
 
 	stage.free()
-
-
-func _check_sluice_valve_indicators() -> void:
-	var sv := SluiceValves.new()
-	root.add_child(sv)
-	sv.build_from_specs([{"id": "sv_1", "at": Vector2.ZERO, "lane": {"from": Vector2.ZERO, "dir": Vector2(0, 1), "length": 16.0}}],
-		func(x: float, z: float, y: float) -> Vector3: return Vector3(x, y, z), 14.0, null)
-	var v := sv.valve_of("sv_1")
-	t.check("sluice valve carries pressure gauge and beacon lamp",
-		v.get("gauge_needle") != null and v.get("beacon_mat") != null)
-	var ready_col: Color = (v["beacon_mat"] as StandardMaterial3D).albedo_color
-	sv.yank("sv_1")
-	sv.step(0.1, Vector3(100, 0, 100), Vector3.ZERO, null, false)
-	var warn_col: Color = (v["beacon_mat"] as StandardMaterial3D).albedo_color
-	t.check("sluice valve warning beacon shifts from ready", warn_col != ready_col)
-	sv.clear_valves()
-	sv.free()
 
 
 func _check_contraption_dial_beacon() -> void:

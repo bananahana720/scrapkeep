@@ -91,7 +91,6 @@ const LOST_WORDS := {
 	"surge_run": "Surge lost",
 	"stocktake_yard": "Stocktake forfeit",
 	"stocktake_muster": "Stocktake forfeit",
-	"objective_limit": "Pickup expired",
 }
 
 const TAGS := {

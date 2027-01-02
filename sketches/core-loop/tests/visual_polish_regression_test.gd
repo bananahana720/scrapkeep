@@ -32,15 +32,10 @@ func _check_vfx_and_contraptions() -> void:
 	_t.eq("mod_announce_burst carries zero ink outline", float(Specs.SPECS["mod_announce_burst"].get("ink", 0.0)), 0.0)
 	_t.eq("DunkGlow ink constant is disabled", PlayerFx.DUNK_INK, 0.0)
 	var contraptions := Contraptions.new()
-	var freed_dev := Node3D.new()
-	var freed_haz := Node3D.new()
-	contraptions.sluice_valves.append({"device": freed_dev, "hazard": freed_haz, "state": "ready", "wheel": null})
 	root.add_child(contraptions)
-	freed_dev.free()
-	freed_haz.free()
 	root.remove_child(contraptions)
 	contraptions.free()
-	_t.check("contraptions _exit_tree handles previously freed device and hazard without error", true)
+	_t.check("contraptions _exit_tree exits cleanly without error", true)
 
 
 func _check_park_game() -> void:

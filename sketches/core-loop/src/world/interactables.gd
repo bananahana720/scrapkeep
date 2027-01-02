@@ -21,7 +21,7 @@ const RiskSites := preload("res://src/world/park/risk_sites.gd")
 # arm, fire  the sound register: `sound` is a baked stand-in, `sound_next` the cue W5 is
 #            to bake (SOUND-STORY registers). won and lost voice an outcome.
 # cost       what a device of the family may charge: "none", "cores" (this stage's bonus
-#            cores) or "scrap" (wallet scrap through run.spend_scrap(), which keeps mass,
+#            cores) or "cogs" (wallet cogs through run.spend_cogs(), which keeps mass,
 #            so paying never shrinks heft; only a telegraphed theft does).
 
 # E locks the nearest ready device inside FACING_DEG of the look and within LOCK_REACH,

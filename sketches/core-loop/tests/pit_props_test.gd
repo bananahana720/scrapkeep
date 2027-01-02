@@ -462,8 +462,8 @@ func _planted(flag: String, line: String, fault: String) -> GDScript:
 
 # Where the cart threw dust on its whole run. The ball rides along beside it, or stays far away.
 func _puffs(hz: float, pace: float, far: bool) -> Array[Vector3]:
-	var kind := _planted("--plant-puffs", "	if puff != l.data.puff:",
-			"	if puff != int((l.t - %f) / RAIL_ORE_EVERY_S):" % (1.0 / Engine.physics_ticks_per_second))
+	var kind := _planted("--plant-puffs", "		if puff != puff_index:",
+			"		if puff != int((t - %f) / RAIL_ORE_EVERY_S):" % (1.0 / Engine.physics_ticks_per_second))
 	var pieces := PuffLog.new()
 	root.add_child(pieces)
 	pieces.build({"destructible_rows": []}, {"no_visuals": true})

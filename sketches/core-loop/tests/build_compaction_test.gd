@@ -4,6 +4,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # Compaction (DEMO-SPEC, reconciled.json owner B): the shell is drawn from mass and
@@ -67,17 +68,18 @@ func _physics_process(_delta: float) -> bool:
 
 
 func _check_purchase() -> void:
-	var run = _game.run
+	var run: RunState = _game.run
 	run.add_scrap(120, Vector3.ZERO)
 	var chunks_before: int = _build.accretion.chunk_count()
 	var heft_before: float = run.heft()
 	var mass_before: float = run.mass
-	var spent: bool = run.spend_scrap(40)
+	run.add_cogs(120)
+	var spent: bool = run.spend_cogs(40)
 	run.add_part("slag_rounds", "fabricator")
 	_report("purchase compacts", spent and _build.accretion.chunk_count() >= chunks_before and is_equal_approx(run.heft(), heft_before)
-			and is_equal_approx(run.mass, mass_before) and run.scrap == 80,
-		"add_scrap(120) then a 40-scrap purchase (a part adds no heft under armour): chunks %d -> %d, heft %.3f -> %.3f, mass %.0f -> %.0f, wallet %d"
-			% [chunks_before, _build.accretion.chunk_count(), heft_before, run.heft(), mass_before, run.mass, run.scrap])
+			and is_equal_approx(run.mass, mass_before) and run.cogs == 80,
+		"add_scrap(120) then a 40-cog purchase (a part adds no heft under armour): chunks %d -> %d, heft %.3f -> %.3f, mass %.0f -> %.0f, cogs %d"
+			% [chunks_before, _build.accretion.chunk_count(), heft_before, run.heft(), mass_before, run.mass, run.cogs])
 
 
 func _start_theft() -> void:

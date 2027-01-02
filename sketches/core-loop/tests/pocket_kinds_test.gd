@@ -14,11 +14,11 @@ const PackMuster := preload("res://src/combat/pack_muster.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const KINDS := ["movement_course", "arena", "elite_arena", "objective_limit", "round_arena", "ambush", "scattered_marks"]
+const KINDS := ["arena", "elite_arena", "round_arena", "ambush"]
 const STAGES := ["park_dam", "park_test"]
 # Who joins the round arena, one more each round.
 const ROUND_KINDS := ["chaser", "lobber", "plated_brute"]
-const EXPECTED_CHECKS := 35
+const EXPECTED_CHECKS := 28
 const H := 1.0 / 60.0
 
 class Checks extends "res://tests/support/t.gd":
@@ -49,12 +49,12 @@ func _run() -> void:
 		var index := args.find("--only")
 		if index + 1 < args.size():
 			only = args[index + 1]
-		if not only in ["ladder", "ambush", "hazards", "exit", "recovery", "admission", "cues", "pay", "marks", "rounds", "combat_cues", "preview"]:
+		if not only in ["ladder", "ambush", "hazards", "exit", "recovery", "admission", "cues", "pay", "rounds", "combat_cues", "preview"]:
 			t.check("valid control selection", false, str(args))
 			quit(t.verdict())
 			return
 	var missing := KINDS.filter(func(k): return not Activities.RULES.has(k))
-	t.eq("all seven pocket kinds have fixed rules", missing, [])
+	t.eq("all four live pocket kinds have fixed rules", missing, [])
 	if not missing.is_empty():
 		t.eq("red-first expected check count", t.checks, 1)
 		quit(t.verdict())
@@ -68,12 +68,10 @@ func _run() -> void:
 		_ladder()
 		await _authored_pay()
 		await _combat()
-		_objectives()
 		_rounds()
 		_cues()
 		await _ambush()
 		await _hazards()
-		await _marks()
 		await _exit()
 	elif only == "combat_cues":
 		await _combat()
@@ -81,8 +79,6 @@ func _run() -> void:
 		_cues()
 	elif only == "rounds":
 		_rounds()
-	elif only == "marks":
-		await _marks()
 	elif only == "pay":
 		await _authored_pay()
 	elif only == "cues":
@@ -103,7 +99,7 @@ func _run() -> void:
 		game.run.set_max_hp(100.0)
 		await _combat()
 		_rounds()
-	var want: int = {"": EXPECTED_CHECKS, "ladder": 5, "ambush": 5, "hazards": 4, "exit": 5, "recovery": 12, "admission": 3, "cues": 3, "pay": 3, "marks": 5, "rounds": 8, "combat_cues": 13, "preview": 4}[only]
+	var want: int = {"": EXPECTED_CHECKS, "ladder": 5, "ambush": 5, "hazards": 4, "exit": 5, "recovery": 12, "admission": 3, "cues": 3, "pay": 3, "rounds": 8, "combat_cues": 13, "preview": 4}[only]
 	t.eq("expected check count", t.checks, want - 1)
 	for failure in t.failed_labels:
 		print("failed check: " + failure)
@@ -192,7 +188,7 @@ func _admission() -> void:
 				var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % stage))
 				pay_retained = pay_retained and built[1].pay == data.activity_rows[0].pay
 			acts.clear()
-	t.check("new kinds admitted through schema ParkMap and stage entry", admitted == 14 and pay_retained, "%d/14 substitutions across park_dam and park_test; authored pay retained" % admitted)
+	t.check("new kinds admitted through schema ParkMap and stage entry", admitted == 8 and pay_retained, "%d/8 substitutions across park_dam and park_test; authored pay retained" % admitted)
 
 
 func _preview() -> void:
@@ -225,8 +221,8 @@ func _preview() -> void:
 			s.view.near(ball)
 			hidden += int(s.done and s.view.status() == "")
 			acts.clear()
-	t.check("one resolved reward line before commitment, on the HUD and nowhere in the world", readable == 28, "%d/28 previews: seven kinds x default/common/rare/named; outside start ring and inside WORD_REACH; hidden beyond reach" % readable)
-	t.check("completed pockets drop their reward line", hidden == 28, "%d/28 completions stay silent after view.near" % hidden)
+	t.check("one resolved reward line before commitment, on the HUD and nowhere in the world", readable == 16, "%d/16 previews: four live kinds x default/common/rare/named; outside start ring and inside WORD_REACH; hidden beyond reach" % readable)
+	t.check("completed pockets drop their reward line", hidden == 16, "%d/16 completions stay silent after view.near" % hidden)
 
 
 func _ladder() -> void:
@@ -245,7 +241,7 @@ func _ladder() -> void:
 			if row.activity == "hold_the_relay":
 				continue
 			var previous := 0
-			for kind in KINDS.slice(0, 4):
+			for kind in ["arena", "elite_arena"]:
 				var admitted := _admitted(stage, kind, data.activity_rows.find(row), true)
 				if admitted.is_empty():
 					rise = false
@@ -261,7 +257,7 @@ func _ladder() -> void:
 					shown = shown and s.view.text.contains("Tier %d" % tier)
 					acts._finish(s, s.global_position)
 					var bundle: Array = s.pickup_parts.duplicate()
-					var expected_rarity := "common" if kind == "movement_course" else "rare"
+					var expected_rarity := "rare"
 					var actual := 1 if bundle.size() == 1 and Parts.rarity_of(bundle[0]) == "common" else bundle.size() + 1
 					equals_paid = equals_paid and bundle.all(func(part): return Parts.rarity_of(part) == expected_rarity and game.ctx.stages.part_in_play(part))
 					equals_paid = equals_paid and actual == tier
@@ -278,11 +274,11 @@ func _ladder() -> void:
 					s.pickup_taken = false
 				game.ctx.build.recompute()
 				count += 1
-		print("tier-rise stage file: %s; %d sites x four kinds x 20 seeds" % [path, data.activity_rows.size()])
+		print("tier-rise stage file: %s; %d sites x two live rungs x 20 seeds" % [path, data.activity_rows.size()])
 		acts.clear()
-	t.check("tier rises on both stage files", rise, "park_dam and park_test: every authored activity site, four ascending rungs")
-	t.check("shown-equals-paid over 20 seeds", equals_paid and checks == 560 and grants == 980, "%d chests / %d real part grants, expected 560/980 (seven authored sites with the dam incline cache)" % [checks, grants])
-	t.check("tier shown before commit", shown, "all 28 stands carry their reward tier")
+	t.check("tier rises on both stage files", rise, "park_dam and park_test: every authored activity site, ascending arena -> elite_arena rungs")
+	t.check("shown-equals-paid over 20 seeds", equals_paid and checks == 280 and grants == 420, "%d chests / %d real part grants, expected 280/420" % [checks, grants])
+	t.check("tier shown before commit", shown, "all 14 stands carry their reward tier")
 
 
 func _authored_pay() -> void:
@@ -336,7 +332,7 @@ func _authored_pay() -> void:
 					acts.clear()
 				game.ctx.build.recompute()
 				await physics_frame
-	t.check("authored pay overrides default bundles over 20 seeds", correct and cases == 1680, "%d/1680 cases, %d actual grants; both parks x seven kinds x three authored rows plus common/rare/named x 20 seeds; shown tier from resolved payout" % [cases, grants])
+	t.check("authored pay overrides default bundles over 20 seeds", correct and cases == 960, "%d/960 cases, %d actual grants; both parks x four live kinds x three authored rows plus common/rare/named x 20 seeds; shown tier from resolved payout" % [cases, grants])
 
 
 func _combat() -> void:
@@ -362,28 +358,6 @@ func _combat() -> void:
 			vanished = vanished and Activities._alive(members) == 0 and Activities._alive(s.pack) == 0 and s.done
 	t.check("elite death leaves zero pocket enemies within 1 s", vanished and arrivals == 3, "one physics frame after death; three accepted elites")
 	t.eq("elite arrivals per stage capped at three", arrivals, 3)
-	acts.clear()
-
-
-func _objectives() -> void:
-	var movement = _site("movement_course")
-	acts.step_pocket(movement, H, movement.global_position)
-	for point in movement.targets:
-		acts.step_pocket(movement, H, point)
-	t.check("movement course has no gate", movement.done and movement.pack.is_empty(), "course finishes from its rolling targets without enemies or a progression gate")
-	var objective = _site("objective_limit")
-	acts.step_pocket(objective, H, objective.global_position)
-	var ticks: int = objective.ticks
-	game.flow.state = game.flow.TITLE
-	acts._physics_process(H)
-	t.eq("objective does not count ticks outside stage", objective.ticks, ticks)
-	game.flow.state = game.flow.STAGE
-	acts.step_pocket(objective, H, objective.targets[0])
-	t.check("timed objective pickup pays", objective.done and objective.ticks == ticks + 1, "pickup reached before tick limit")
-	var late = _site("objective_limit")
-	for i in int(late.rule.limit_ticks) + 1:
-		acts.step_pocket(late, H, late.global_position)
-	t.check("timed objective fails at tick limit without pay", late.failed and not late.done and late.pickup == null, "integer objective ticks, no wall clock")
 	acts.clear()
 
 
@@ -495,16 +469,12 @@ func _cues() -> void:
 		valid_markers += int(targets.size() == 1 and targets[0].activity == s.rule.cue.view and EdgeMarkers.marker_color(targets[0]) == Rows.activity_color(s.rule.cue.view))
 		audio._last_start.clear()
 		var since: int = audio.cue_log_total
-		acts.step_pocket(s, H, s.targets[0] if kind == "scattered_marks" else s.global_position)
+		acts.step_pocket(s, H, s.global_position)
 		shared = shared and _phase_matches(s, "telegraph", audio, since, 1)
 		var clear_count := 0
 		var pay_count := 0
 		var clear_since: int = audio.cue_log_total
 		match kind:
-			"movement_course", "objective_limit", "scattered_marks":
-				for target in s.targets:
-					acts.step_pocket(s, H, target)
-				clear_count = 1
 			"arena", "elite_arena":
 				_kill(s.pack)
 				acts.step_pocket(s, H, s.global_position)
@@ -543,7 +513,7 @@ func _cues() -> void:
 		acts.clear()
 	game.events.activity_done.disconnect(listener)
 	markers.free()
-	t.check("sight and sound consume each kind's shared cue record", shared and valid_markers == 7 and completions.size() == 7, "%d/7 real marker targets; actual start, clear, pickup; exactly one shared clear per completion and no legacy cue; gameplay facts=%d" % [valid_markers, completions.size()])
+	t.check("sight and sound consume each kind's shared cue record", shared and valid_markers == 4 and completions.size() == 4, "%d/4 real marker targets; actual start, clear, pickup; exactly one shared clear per completion and no legacy cue; gameplay facts=%d" % [valid_markers, completions.size()])
 
 
 func _ambush() -> void:
@@ -606,63 +576,6 @@ func _hazards() -> void:
 	t.check("zero-hazard-after-clear in 100 percent", after == 0, "%d/120 hazards still damaging after clear" % after)
 
 
-func _marks() -> void:
-	var spacing := true
-	var far := true
-	var counts := true
-	var draws := 0
-	var count_histogram := {}
-	var disconnected := 0
-	var too_close := 0
-	var minimum_pair := INF
-	for stage in STAGES:
-		var g = graphs[stage]
-		var pool: Array = acts.mark_candidates(g)
-		var farthest := 0.0
-		for node in g.node_count():
-			var distance: float = g.d_spawn_node(node)
-			if (g.flags(node) & Graph.DOOR_OK) != 0 and is_finite(distance):
-				farthest = maxf(farthest, distance)
-		var far_cutoff: float = farthest / 2.0
-		print("independent far-half oracle: %s cutoff=%.3f m; objective-fit nodes with finite spawn paths" % [stage, far_cutoff])
-		var distance_cache := {}
-		var reach_cache := {}
-		for seed_value in 1000:
-			var marks: Array = acts.draw_marks(g, seed_value, pool)
-			count_histogram[marks.size()] = int(count_histogram.get(marks.size(), 0)) + 1
-			counts = counts and marks.size() >= 3 and marks.size() <= 4
-			for a in marks:
-				far = far and g.d_spawn_node(a) >= far_cutoff
-				if not distance_cache.has(a):
-					# Directed reachability proves each pair has a finite path; bounded
-					# Dijkstra independently detects every pair shorter than 80 m.
-					distance_cache[a] = g.search(PackedInt32Array([a]), false, 80.0)
-					reach_cache[a] = g.reach(PackedInt32Array([a]))
-				for b in marks:
-					if a != b:
-						var metres: float = distance_cache[a][b]
-						spacing = spacing and metres >= 80.0 and reach_cache[a][b] != 0
-						disconnected += int(reach_cache[a][b] == 0)
-						if is_finite(metres):
-							minimum_pair = minf(minimum_pair, metres)
-						too_close += int(metres < 80.0)
-			draws += 1
-		print("scattered marks: %s; 1000 seeded draws; %d candidates" % [stage, pool.size()])
-		await physics_frame
-	t.check("scattered marks count and path spacing", counts and spacing and draws == 2000, "2000 draws; counts=%s; disconnected=%d; under80=%d; smallest bounded pair=%s" % [count_histogram, disconnected, too_close, minimum_pair])
-	t.check("every scattered mark in far half by path", far, "distance from spawn >= half farthest reachable objective-fit node")
-	var s = _site("scattered_marks", Vector2(100, 100), {"graph": graphs.park_test})
-	var reverse_order: Array = s.targets.duplicate()
-	reverse_order.reverse()
-	for p in reverse_order:
-		acts.step_pocket(s, H, p)
-	var before := paid.size()
-	s.inside_pickup = false
-	acts._watch_pickup(s, s.global_position)
-	t.check("marks found in any order pay like a pocket", s.done and s.pickup_taken and paid.size() == before + 1 and Parts.rarity_of(paid.back()) == "rare", "reverse collection order grants one approved rare part and pocket scrap")
-	acts.clear()
-
-
 func _seal_stage(reusable = null) -> bool:
 	var flow = game.flow
 	if is_instance_valid(flow.warden) and flow.warden != reusable:
@@ -708,24 +621,24 @@ func _exit() -> void:
 		reusable.set_physics_process(false)
 		for seed_value in 1000:
 			game.ctx.rng.seed = seed_value
-			var s = _site("scattered_marks", Vector2(100, 100), {"graph": graphs[stage]})
+			var s = _site("arena", Vector2(100, 100), {"graph": graphs[stage]})
 			game.player.active_body().global_position = Vector3(-700, 0, -700)
 			var was_sealed := _seal_stage(reusable)
 			_break_stage(true)
-			var this_open: bool = was_sealed and game.flow.state == game.flow.GATES and not game.flow.sealed and not game.beacon.sealed and s.marks_taken == 0
+			var this_open: bool = was_sealed and game.flow.state == game.flow.GATES and not game.flow.sealed and not game.beacon.sealed and not s.done
 			open = open and this_open
 			opened += int(this_open)
 			acts.clear()
 			if seed_value % 20 == 19:
 				await physics_frame
 		reusable.queue_free()
-		print("ordinary exit path: %s; 1000 freshly sealed stages; real Warden reset alive, killed through RunState, zero marks" % stage)
-	t.check("exit-opens-with-zero-marks in 100 percent", open and opened == 2000, "%d/2000 normal Warden-death exits with no mark taken" % opened)
+		print("ordinary exit path: %s; 1000 freshly sealed stages; real Warden reset alive, killed through RunState, zero pockets cleared" % stage)
+	t.check("exit-opens-with-zero-pockets in 100 percent", open and opened == 2000, "%d/2000 normal Warden-death exits with no pocket cleared" % opened)
 	t.check("seeded exits use ordinary stage Warden deaths", warden_kills - before == 2000, "%d/2000 Warden kill facts across both parks" % (warden_kills - before))
 	for kind in KINDS:
 		_site(kind, Vector2(100, 100), {"graph": graphs.park_test})
 	var was_sealed := _seal_stage()
 	_break_stage()
-	t.check("exit opens with every pocket untouched", was_sealed and game.flow.state == game.flow.GATES and not game.flow.sealed and not game.beacon.sealed and acts.sites.all(func(s): return not s.done and s.marks_taken == 0), "all seven optional kinds remain unfinished after ordinary Warden death and activity processing")
+	t.check("exit opens with every pocket untouched", was_sealed and game.flow.state == game.flow.GATES and not game.flow.sealed and not game.beacon.sealed and acts.sites.all(func(s): return not s.done), "all four optional pocket kinds remain unfinished after ordinary Warden death and activity processing")
 	game.ctx.terrain.maps[index] = previous
 	acts.clear()
