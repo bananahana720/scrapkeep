@@ -318,6 +318,8 @@ var _gate_run_clock := 0.0
 var _gate_on_top := false
 var _island_gates := false
 var _rope_hand: RopeHand
+# Hooks no machine on the way: one drags it off the line it takes.
+var _keeps_to_way := false
 var _rope_cuts := -1
 var _rope_air := 0.0
 var _rope_sails := false
@@ -2957,12 +2959,14 @@ func _rope_fight(target: Node3D, delta: float) -> void:
 		_:
 			_goal = "roll to a wheel"
 			var fight: Islands = driver
-			if fight != null and (band == null or band.lines_up):
+			_keeps_to_way = fight != null and (band == null or band.lines_up)
+			if _keeps_to_way:
 				at = before_wheel(ball, at, Islands.WHEELS)
 			if fight != null and fight.threats() > 0 and _kit("boss_phrase"):
 				_through_phrase(at, fight.hanging(), delta)
 			else:
 				_act(at, null, delta)
+			_keeps_to_way = false
 
 
 # Where to roll for the wheel whose ring is at `mouth`: to the ring itself when the ball comes at it about along its
@@ -5006,7 +5010,7 @@ func _is_mind_weak_boss() -> bool:
 
 func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true) -> void:
 	var player = game.player
-	if policy == "completionist" and chain_hand_enabled and _chain_phase == "" and fight == null and not player.kit.mounted \
+	if policy == "completionist" and not _keeps_to_way and chain_hand_enabled and _chain_phase == "" and fight == null and not player.kit.mounted \
 			and player.state.grounded and player.verb_ready("harpoon") and not player.kit.hooked and not player.frozen() \
 			and player.abilities.casting == AbilityState.UNSTARTED and _kit("harpoon"):
 		var locked = player.kit.aim.get("body")
