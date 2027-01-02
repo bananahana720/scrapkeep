@@ -5083,7 +5083,7 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 				steer = planted
 	_specials(fight, false)
 	_drive(steer, aim, delta)
-	if slam_hand_enabled and policy in ["skipper", "completionist"] and _kit("slam"):
+	if slam_hand_enabled and policy == "skipper" and _kit("slam"):
 		if slam_hand == null:
 			slam_hand = BotSlam.new(self)
 		slam_hand.step(fight, delta)
