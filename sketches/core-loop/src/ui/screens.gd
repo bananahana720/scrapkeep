@@ -1408,7 +1408,9 @@ func radio_key(key: int) -> bool:
 			if focused.begins_with("t:"):
 				radio.nudge(radio.mixtape, focused.substr(2), -1 if key == KEY_COMMA else 1)
 		KEY_N:
-			var made: int = radio.new_mixtape()
+			# The key does what the button does, and the button waits for a song on the tape.
+			var button: Button = _radio.new_button
+			var made: int = radio.new_mixtape() if button.visible else -1
 			if made >= 0:
 				radio.mixtape = made
 		KEY_X:
