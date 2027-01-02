@@ -16,10 +16,13 @@ const STEAM_GONE := Color(0.8, 0.86, 0.95, 0.0)
 # What breaks flies in so many pieces, and lies there so long before it is gone.
 const BAND_PIECES := 9
 const PIECE_LIES_S := 7.0
+# What a push tears off the band that goes next, by how hard it was. The last piece waits for the end of the phase.
+const TORN_HARD := 0.6
 const PIECE_GOES_S := 1.2
 const PIECE_MASS := 0.2
 # As fast as the ball falls.
 const PIECE_FALLS := 2.6
+const TORN_SPARKS := Color(1.0, 0.36, 0.08)
 const BRICK_DUST := Color(0.40, 0.34, 0.31, 0.5)
 # A wall gives way where it is hit and then outward from there, so many metres a second. No piece waits longer than this.
 const CRACK_MPS := 34.0
@@ -272,20 +275,64 @@ func dust(at: Vector3, count: int, speed: float, way: Vector3, spread: float) ->
 	_puff(at, count, Vector2(4.0, 4.0), DUST, Color(DUST, 0.0), way, spread, Vector2(speed * 0.4, speed), 1.4)
 
 
+# A push tears pieces off the band at `hit`, where the ball struck. They fly up and aside, out of the ball's way.
+func tear_band(skin: Node3D, band: String, hit: Vector3, going: Vector3, strength: float, steamed: bool) -> void:
+	var whole: MeshInstance3D = skin.get_node(band)
+	if whole.get_child_count() == 0:
+		_part_band(whole)
+	var standing := whole.get_children()
+	standing.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_squared_to(hit) < b.global_position.distance_squared_to(hit))
+	var torn := 1 + int(strength >= TORN_HARD) + int(steamed)
+	var left := standing.size()
+	torn = mini(torn, maxi(mini(1, left - 1), int(left / 3.0)))
+	var to_ball := skin.global_position.direction_to(hit)
+	for part: MeshInstance3D in standing.slice(0, torn):
+		var at := part.global_transform
+		var out := (at.origin - skin.global_position).normalized()
+		var aside := (out.slide(to_ball) + Vector3.UP).normalized()
+		whole.remove_child(part)
+		part.transform = Transform3D.IDENTITY
+		_piece(part, part.mesh.get_aabb(), at, going * 0.6 + aside * chance.randf_range(13.0, 19.0), aside.cross(to_ball) * chance.randf_range(3.0, 6.0), 0.0)
+		_puff(at.origin, 24, Vector2(0.5, 0.5), TORN_SPARKS, Color(TORN_SPARKS, 0.0), aside, 50.0, Vector2(14.0, 30.0), 0.5)
+
+
+# The band stands there in its pieces from now on, so that each can go by itself. No layer draws the whole one.
+func _part_band(whole: MeshInstance3D) -> void:
+	for piece: Array in _sectors(whole.mesh):
+		var chip: Mesh = piece[0]
+		var part := _seen(chip)
+		part.position = piece[1]
+		part.layers = whole.layers
+		for how: StringName in [&"heat", &"loose"]:
+			part.set_instance_shader_parameter(how, whole.get_instance_shader_parameter(how))
+		whole.add_child(part)
+	whole.layers = 0
+
+
+# Every band whole again, for a fight that is tried again.
+static func mend(skin: Node3D) -> void:
+	for band in GreatStone.BANDS:
+		var whole: MeshInstance3D = skin.get_node(band)
+		for part: MeshInstance3D in whole.get_children():
+			whole.layers = maxi(whole.layers, part.layers)
+			part.free()
+
+
 # One band of the stone `skin` bursts from where it sat, and its pieces fly off the way the stone goes and outward.
 func burst_band(skin: Node3D, band: String, going: Vector3) -> void:
 	var view: MeshInstance3D = skin.get_node(band)
 	var middle := skin.global_position
-	var sectors := _sectors(view.mesh)
-	for piece: Array in sectors:
-		var at := view.global_transform * Transform3D(Basis.IDENTITY, piece[1])
+	if view.get_child_count() == 0:
+		_part_band(view)
+	for part: MeshInstance3D in view.get_children():
+		var at := part.global_transform
 		var out := (at.origin - middle).normalized()
-		var chip: Mesh = piece[0]
+		var chip := part.mesh
 		_piece(_seen(chip), chip.get_aabb(), at, going * 0.6 + (out + Vector3.UP * 0.35) * chance.randf_range(13.0, 21.0), out.cross(Vector3.UP) * chance.randf_range(2.0, 6.0), 0.0)
 	_shake(0.45, 0.5)
 	# Dry dust from under the bronze, and sparks where it tore.
 	_puff(middle, 50, Vector2(5.0, 5.0), DUST, Color(DUST, 0.0), Vector3.UP, 180.0, Vector2(8.0, 20.0), 1.2)
-	_puff(middle, 40, Vector2(0.5, 0.5), Color(1.0, 0.36, 0.08, 1.0), Color(1.0, 0.36, 0.08, 0.0), Vector3.UP, 180.0, Vector2(22.0, 42.0), 0.6)
+	_puff(middle, 40, Vector2(0.5, 0.5), TORN_SPARKS, Color(TORN_SPARKS, 0.0), Vector3.UP, 180.0, Vector2(22.0, 42.0), 0.6)
 	hear(middle, 5.0, 0.8, "crater_crump_sub_boom")
 
 
@@ -428,6 +475,9 @@ func _sectors(band: Mesh) -> Array:
 			var v := corners[i * 3 + k]
 			makers[own].set_normal(normals[v])
 			makers[own].set_color(colours[v])
+			# Where it was on the whole band, so that its grain stays when the band comes apart.
+			makers[own].set_uv(Vector2(points[v].x, points[v].y))
+			makers[own].set_uv2(Vector2(points[v].z, 2.0))
 			makers[own].add_vertex(points[v] - centres[own] / counts[own])
 	var out := []
 	for i in BAND_PIECES:

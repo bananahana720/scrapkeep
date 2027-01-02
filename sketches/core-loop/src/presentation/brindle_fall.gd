@@ -169,6 +169,11 @@ func frame_rout(victor: Callable) -> Marker3D:
 	return _mark
 
 
+# Where the wreck lies in the end.
+func resting_place() -> Vector3:
+	return _strike + _downhill * SKID
+
+
 func _exit_tree() -> void:
 	_release_camera()
 

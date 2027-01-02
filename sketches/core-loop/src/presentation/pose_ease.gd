@@ -61,15 +61,16 @@ func _lead() -> void:
 		return
 	var share := smoothstep(0.0, _seconds, at)
 	for bone in _bones:
-		_skeleton.set_bone_pose(bone, _between(_bones[bone], _skeleton.get_bone_pose(bone), share))
+		var to := _skeleton.get_bone_pose(bone)
+		if _has_size(_bones[bone]) and _has_size(to):
+			_skeleton.set_bone_pose(bone, _bones[bone].interpolate_with(to, share))
 	for node: Variant in _nodes.keys():
 		if is_instance_valid(node):
 			var part: Node3D = node
-			part.transform = _between(_nodes[part], part.transform, share)
+			if _has_size(_nodes[part]) and _has_size(part.transform):
+				part.transform = _nodes[part].interpolate_with(part.transform, share)
 
 
-# A part that is gone has no size, and no turn to blend.
-func _between(from: Transform3D, to: Transform3D, share: float) -> Transform3D:
-	if is_zero_approx(from.basis.determinant()) or is_zero_approx(to.basis.determinant()):
-		return to
-	return from.interpolate_with(to, share)
+# A part that is gone has no size, so it has no turn to blend or to set: the clip alone places it.
+func _has_size(pose: Transform3D) -> bool:
+	return not is_zero_approx(pose.basis.determinant())

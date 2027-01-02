@@ -15,10 +15,12 @@ const Toss := preload("res://src/boss/crate_toss.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const RIDE_S := 40.0
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 var _t := T.new("brindle_crate_iron_test")
 var _game
 var _boss
+var _hits := 0
 
 
 func _initialize() -> void:
@@ -35,6 +37,8 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.ctx.calm = true
 	Harness.start_run(_game)
+	@warning_ignore("unsafe_method_access")
+	_game.events.player_hit.connect(func(_amount: float, _source: String) -> void: _hits += 1)
 	for hz in [60, 90, 120]:
 		_ride(hz)
 	_nowhere()
@@ -83,8 +87,10 @@ func _ride(hz: int) -> void:
 	var moved := 0
 	var far := 0
 	var due := 0
+	var hits := 0
 	for radius in [14.0, 18.5, 22.0, 26.0, 31.0, 36.0, 41.0, 47.0]:
 		_enter()
+		_hits = 0
 		var angle := 0.4
 		var known := {}
 		var flying := []
@@ -131,11 +137,14 @@ func _ride(hz: int) -> void:
 			flying = flying.filter(func(row): return not row.has("landed"))
 		thrown += known.size()
 		# A ring holds his arm while it burns and just before. Over a ride that costs him less than a quarter of that for each crate.
+		hits += _hits
 		due += floori((RIDE_S - 6.0) / (Toss.PAUSE + 0.1 + (Rules.SLAG_LIVE + _boss.CRATE_BEFORE_IRON_S) * 0.25))
 	if _planted(hz, "--plant-held-back"):
 		thrown -= moved
+	# After each hit he spares the ball and waits with the next crate. Every pause spent on that is a crate less.
+	due -= ceili(hits * (DamageRule.BOSS_SPARES_S - Toss.WARN) / Toss.PAUSE)
 	_t.check("%d Hz no crate lands where iron burns or is about to" % hz, touched == 0, "%d steps" % touched)
-	_t.check("%d Hz a crate that finds iron moves aside and is not left out" % hz, moved >= 5 and thrown >= due, "%d of %d, %d moved" % [thrown, due, moved])
+	_t.check("%d Hz a crate that finds iron moves aside and is not left out" % hz, moved >= 5 and thrown >= due, "%d of %d, %d moved, %d hits" % [thrown, due, moved, hits])
 	_t.check("%d Hz a crate moves no farther than it has to" % hz, far == 0, "%d of %d" % [far, moved])
 
 
