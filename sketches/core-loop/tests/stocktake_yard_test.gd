@@ -21,7 +21,7 @@ const Dress := preload("res://src/world/stocktake_dress.gd")
 # (g) a ball destroyed inside forfeits a fresh yard;
 # (h) on a short rule whose count 2 is twice as strong, the yard's own count 2 machine has twice a plain machine's
 #     health, and leaving after it banks the core and cogs at the gate and three parts, each its own, on the pickup;
-# (i) across run seeds both rows are drawn, and one seed always draws the same row.
+# (i) across run seeds every row is drawn, and one seed always draws the same row.
 
 const SEED := 23
 const EXPECTED_CHECKS := 20
@@ -91,7 +91,7 @@ func _run() -> void:
 	_t.check("flag off: no yard is planned or built", _acts().survival_spec(map, "stocktake_yard").is_empty() and _site() == null, str(_acts().survival_spec(map, "stocktake_yard")))
 	_game.ctx.tuning.set_option("stocktake", "on")
 	var spec: Dictionary = _acts().survival_spec(map, "stocktake_yard")
-	_t.check("flag on: one of the dam's yard rows is drawn", spec.get("row", "") in ["shelf_yard", "slot_yard"], str(spec))
+	_t.check("flag on: the dam's yard row is drawn", spec.get("row", "") == "shelf_yard", str(spec))
 	await _fresh()
 	await _counts(spec)
 	await _fresh()
@@ -310,7 +310,7 @@ func _later_count() -> void:
 		"ended %s cores %d cogs %d scrap %d grades %s parts %s" % [_ended, cores_at_gate, cogs_at_gate, scrap_at_gate, grades, gained])
 
 
-# Across run seeds both of the dam's rows are drawn, and one seed always draws the same row.
+# Across run seeds every yard row is drawn, and one seed always draws the same row.
 func _rows(map) -> void:
 	var kept: int = _game.run.run_seed
 	var drawn := {}
@@ -323,7 +323,9 @@ func _rows(map) -> void:
 	_game.run.run_seed = kept
 	var rows: Array = drawn.keys()
 	rows.sort()
-	_t.check("both yard rows are drawn across run seeds, the same row for the same seed", steady and rows == ["shelf_yard", "slot_yard"], str(rows))
+	var laid: Array = map.survival_sites.filter(func(site: Dictionary) -> bool: return site["form"] == "yard").map(func(site: Dictionary) -> String: return site["row"])
+	laid.sort()
+	_t.check("every yard row of the map is drawn across run seeds, the same row for the same seed", steady and not laid.is_empty() and rows == laid, str(rows))
 	# A yard is open ground: no grapple anchor of the map's own fields stands in any yard row's ring, and the ring
 	# is clear of every fight, contraption, rise and edge (the PC stills of 14 Nov showed one ring full of saguaro posts, 14 by the map's plan).
 	var ring := float(load("res://src/world/activities.gd").RULES["stocktake_yard"]["ring"])

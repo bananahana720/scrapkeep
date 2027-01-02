@@ -490,8 +490,7 @@
   {"id": "dam_yard_stop", "kind": "stop", "at": [164, 552], "yaw_deg": -90, "beside": "glove", "beside_at": [161, 555]}
  ],
  "survival_rows": [
-  {"id": "shelf_yard", "form": "yard", "at": [44, -312]},
-  {"id": "slot_yard", "form": "yard", "at": [24, 112]}
+  {"id": "shelf_yard", "form": "yard", "at": [36, -307]}
  ],
  "rake_rows": [
   {"id": "headrace_rake", "at": [128, -222], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 10, "hangs": {"kind": "chaser", "up_m": 9}, "crew": "activity_camp_domes_camp", "feed": [[114, -262], [113, -255], [109.5, -248], [107.2, -243.5], [106.7, -240], [106.6, -236], [106.6, -223.6]]}
