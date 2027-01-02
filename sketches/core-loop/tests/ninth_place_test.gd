@@ -77,9 +77,6 @@ const KNOWN := {
 		"swarm_remnant": "it falls through the deck in the cheaper step",
 		"lamp_swarm": "it sinks through the deck in the cheaper step",
 	},
-	WARNING: {
-		"lobber": "the crew's clock runs ahead in the cheaper step, its warning is too short",
-	},
 }
 
 # combat.gd makes these itself, all others come from the fleet.
