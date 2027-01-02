@@ -1818,14 +1818,14 @@ func _line_target_alive() -> Node3D:
 
 func _publish_line(delta: float) -> void:
 	if _line_view is LineState.Transient:
-		var tr := _line_view as LineState.Transient
-		tr.hold_left = maxf(0.0, tr.hold_left - delta)
+		var trans := _line_view as LineState.Transient
+		trans.hold_left = maxf(0.0, trans.hold_left - delta)
 	if kit.line.is_hooked():
 		if _line_standing and kit.line_end != "":
 			_publish_end()
 		var live_line: LineState = kit.line
 		var target: Node3D = live_line.target_node()
-		if live_line.state_id() != _line_view.state_id() or target != _line_view.target_node():
+		if live_line.state_id() != _line_state or target != _line_view.target_node():
 			_emit_line_view(live_line, kit.anchor)
 		_line_anchor = kit.anchor
 		_line_pull = _pull_on(target)
@@ -1837,7 +1837,7 @@ func _publish_line(delta: float) -> void:
 	if _line_view is LineState.Transient and (_line_view as LineState.Transient).hold_left > 0.0:
 		return
 	var steady_view: LineState
-	var at := kit.aim.get("point", ball_position()) as Vector3
+	var at: Vector3 = kit.aim.get("point", ball_position())
 	if kit.rewind_left > 0.0:
 		steady_view = LineState.Rewinding.new()
 	elif not _frozen and kit.on(Augments.GRAPPLE) and _harpoon_refusal() == "":
@@ -2905,7 +2905,8 @@ func _kest_steep_face() -> Dictionary:
 		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + dir * reach, Augments.WORLD_MASK))
 		if hit.is_empty():
 			continue
-		var n: Vector3 = (hit["normal"] as Vector3).normalized()
+		var raw_n: Vector3 = hit["normal"]
+		var n: Vector3 = raw_n.normalized()
 		var tilt := absf(n.y)
 		if tilt < best_tilt:
 			best_tilt = tilt

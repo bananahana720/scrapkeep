@@ -160,7 +160,7 @@ func step(delta: float) -> void:
 	age += delta
 	if state == WARN and age >= warn_seconds:
 		state = LIVE
-		went_live.emit()
+		_emit_went_live()
 		land()
 	if state == LIVE and age >= warn_seconds + live_seconds:
 		state = DONE
@@ -245,7 +245,7 @@ func land() -> void:
 		# The grammar still cracks the ground and throws dust; the light is already full, and an
 		# instant is the only type it would fill as well.
 		d["type"] = Threat.Type.PROJECTILE
-	_flash_landing(d, centre.y, DRAW_LIFT)
+	var _flash: Node3D = _flash_landing(d, centre.y, DRAW_LIFT)
 
 
 func finish() -> void:

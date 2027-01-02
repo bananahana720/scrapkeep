@@ -106,7 +106,11 @@ func _cut_bound() -> void:
 	_bound = WarningBound.box(descriptor(), WarningBound.mesh_box(self))
 
 
-func _create_painter(origin: Vector3, heading_vec: Vector3, lift_m: float, d: Dictionary) -> Threat.Painter:
+func _emit_went_live() -> void:
+	went_live.emit()
+
+
+func _create_painter(origin: Vector3, heading_vec: Vector3, lift_m: float, d: Dictionary) -> void:
 	_driven = Threat.can_drive(d)
 	_painter = Threat.Painter.new()
 	_painter.floor_y = origin.y
@@ -116,7 +120,6 @@ func _create_painter(origin: Vector3, heading_vec: Vector3, lift_m: float, d: Di
 	_painter.heading = Vector2(heading_vec.x, heading_vec.z)
 	_painter.motion_class = str({Threat.Type.WAVE: "swept", Threat.Type.LANE: "run"}.get(type, "fill"))
 	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
-	return _painter
 
 
 func _mount_ground_light() -> void:

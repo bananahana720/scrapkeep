@@ -119,7 +119,7 @@ func step(state: DriverState, delta: float, weapon: String, pattern: Pattern,
 		for entry: Dictionary in pending_pulses:
 			var left: float = float(entry["delay"]) - delta
 			if left <= EPS:
-				var out: Dictionary = entry["shot"] as Dictionary
+				var out: Dictionary = entry["shot"]
 				out["weapon"] = weapon
 				shots.append(out)
 			else:

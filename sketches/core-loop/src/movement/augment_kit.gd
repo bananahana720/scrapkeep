@@ -618,7 +618,10 @@ func enter_planted(time: float, at: Vector3, normal: Vector3, exit_velocity: Vec
 	p.jump_queued = false
 	p.boost_queued = false
 	_snapshot_plant(p)
-	motion = p if time > 0.0 else MotionMode.Rolling.new()
+	if time > 0.0:
+		motion = p
+	else:
+		motion = MotionMode.Rolling.new()
 	return p
 
 

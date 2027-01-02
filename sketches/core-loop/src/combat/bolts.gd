@@ -342,14 +342,14 @@ class BoltRecord extends RefCounted:
 	static func from_dict(d: Dictionary) -> BoltRecord:
 		var rec := BoltRecord.new()
 		rec._dict = d
-		rec.origin = d.get("origin", Vector3.ZERO) as Vector3
+		rec.origin = d.get("origin", Vector3.ZERO)
 		rec.has_fired_from = d.has("fired_from")
 		if rec.has_fired_from:
-			rec.fired_from = d["fired_from"] as Vector3
-		rec.dir = d.get("dir", Vector3.FORWARD) as Vector3
-		rec.vel_dir = d.get("vel_dir", rec.dir) as Vector3
-		rec.right = d.get("right", Vector3.RIGHT) as Vector3
-		rec.up = d.get("up", Vector3.UP) as Vector3
+			rec.fired_from = d["fired_from"]
+		rec.dir = d.get("dir", Vector3.FORWARD)
+		rec.vel_dir = d.get("vel_dir", rec.dir)
+		rec.right = d.get("right", Vector3.RIGHT)
+		rec.up = d.get("up", Vector3.UP)
 		rec.speed = float(d.get("speed", 60.0))
 		rec.leg_v0 = float(d.get("leg_v0", rec.speed))
 		rec.max_dist = float(d.get("max_dist", 20.0))
@@ -358,7 +358,7 @@ class BoltRecord extends RefCounted:
 		rec.knock = float(d.get("knock", 0.0))
 		rec.has_color = d.has("color")
 		if rec.has_color:
-			rec.color = d["color"] as Color
+			rec.color = d["color"]
 		rec.kind = String(d.get("kind", ""))
 		rec.weapon_id = String(d.get("weapon_id", ""))
 		rec.has_source = d.has("source")
@@ -388,21 +388,22 @@ class BoltRecord extends RefCounted:
 		rec.skip_chain_bonus = int(d.get("skip_chain_bonus", 0))
 		rec.skip_home_turn = float(d.get("skip_home_turn", 0.0))
 		rec.skip_home_reach_m = float(d.get("skip_home_reach_m", RICOCHET_HOME_REACH))
-		rec.shown = d.get("shown", rec.origin) as Vector3
+		rec.shown = d.get("shown", rec.origin)
 		rec.travelled = float(d.get("travelled", 0.0))
 		rec.has_age = d.has("age")
 		rec.age = float(d.get("age", 0.0))
 		rec.leg_t = float(d.get("leg_t", 0.0))
 		rec.has_draw_origin = d.has("draw_origin")
 		if rec.has_draw_origin:
-			rec.draw_origin = d["draw_origin"] as Vector3
+			rec.draw_origin = d["draw_origin"]
 		rec.has_draw_offset = d.has("draw_offset")
 		if rec.has_draw_offset:
-			rec.draw_offset = d["draw_offset"] as Vector3
-		rec.line_from = d.get("line_from", rec.origin) as Vector3
+			rec.draw_offset = d["draw_offset"]
+		rec.line_from = d.get("line_from", rec.origin)
 		rec.mouth_side = int(d.get("mouth_side", -1))
 		rec.exclude = []
-		for ex: Variant in (d.get("exclude", []) as Array):
+		var ex_list: Array = d.get("exclude", [])
+		for ex: Variant in ex_list:
 			rec.exclude.append(int(ex))
 		rec.acts = int(d.get("acts", 0))
 		rec.draw_slot = int(d.get("draw_slot", -1))
@@ -412,10 +413,10 @@ class BoltRecord extends RefCounted:
 		rec.wp_pierce_used = bool(d.get("wp_pierce_used", false))
 		rec.has_face = d.has("face")
 		if rec.has_face:
-			rec.face = d["face"] as Vector3
+			rec.face = d["face"]
 		rec.spent_left = float(d.get("spent_left", SPENT_S))
 		rec.trail = float(d.get("trail", 0.0))
-		rec.trail_tone = d.get("trail_tone", Color.WHITE) as Color
+		rec.trail_tone = d.get("trail_tone", Color.WHITE)
 		rec.line_stay = float(d.get("line_stay", SPENT_S))
 		rec.line_left = float(d.get("line_left", SPENT_S))
 		rec.flight = _flight_from_dict(d)
@@ -569,18 +570,18 @@ class BoltRecord extends RefCounted:
 			var k := String(key)
 			var val: Variant = overrides[key]
 			match k:
-				"origin": origin = val as Vector3
+				"origin": origin = val
 				"fired_from":
-					fired_from = val as Vector3
+					fired_from = val
 					has_fired_from = true
-				"dir": dir = val as Vector3
+				"dir": dir = val
 				"speed": speed = float(val)
 				"max_dist": max_dist = float(val)
 				"damage": damage = float(val)
 				"radius": radius = float(val)
 				"knock": knock = float(val)
 				"color":
-					color = val as Color
+					color = val
 					has_color = true
 				"kind": kind = String(val)
 				"weapon_id": weapon_id = String(val)
@@ -605,16 +606,17 @@ class BoltRecord extends RefCounted:
 				"ricochet_home_reach": ricochet_home_reach = float(val)
 				"ricochet_home_turn": ricochet_home_turn = float(val)
 				"draw_origin":
-					draw_origin = val as Vector3
+					draw_origin = val
 					has_draw_origin = true
 					if not overrides.has("draw_offset"):
 						has_draw_offset = false
 				"draw_offset":
-					draw_offset = val as Vector3
+					draw_offset = val
 					has_draw_offset = true
 				"exclude":
 					exclude = []
-					for ex: Variant in (val as Array):
+					var ex_arr: Array = val
+					for ex: Variant in ex_arr:
 						exclude.append(int(ex))
 				"wave_amp":
 					if flight is LinearFlight:
@@ -782,7 +784,7 @@ class BoltRecord extends RefCounted:
 	func sync_from_dict() -> void:
 		has_face = _dict.has("face")
 		if has_face:
-			face = _dict["face"] as Vector3
+			face = _dict["face"]
 		max_dist = float(_dict.get("max_dist", max_dist))
 		travelled = float(_dict.get("travelled", travelled))
 		speed = float(_dict.get("speed", speed))
@@ -800,20 +802,20 @@ class BoltRecord extends RefCounted:
 		if _dict.has("ricochet_home"):
 			ricochet_home = bool(_dict["ricochet_home"])
 		if _dict.has("dir"):
-			dir = _dict["dir"] as Vector3
+			dir = _dict["dir"]
 		if _dict.has("vel_dir"):
-			vel_dir = _dict["vel_dir"] as Vector3
+			vel_dir = _dict["vel_dir"]
 		if _dict.has("right"):
-			right = _dict["right"] as Vector3
+			right = _dict["right"]
 		if _dict.has("up"):
-			up = _dict["up"] as Vector3
+			up = _dict["up"]
 		if _dict.has("origin"):
-			origin = _dict["origin"] as Vector3
+			origin = _dict["origin"]
 		if _dict.has("shown"):
-			shown = _dict["shown"] as Vector3
+			shown = _dict["shown"]
 		if _dict.has("color"):
 			has_color = true
-			color = _dict["color"] as Color
+			color = _dict["color"]
 		if _dict.has("bits"):
 			bits = int(_dict["bits"])
 		if _dict.has("spent"):
@@ -842,6 +844,7 @@ var retired := 0
 var fired := 0
 
 var _records: Array[BoltRecord] = []
+@warning_ignore("unused_private_class_variable")
 var _bolts: Array:
 	get:
 		var out: Array = []
@@ -990,8 +993,10 @@ static func warm_views() -> Array[Node3D]:
 
 static func _as_record(bolt: Variant) -> BoltRecord:
 	if bolt is BoltRecord:
-		return bolt as BoltRecord
-	return BoltRecord.from_dict(bolt as Dictionary)
+		var existing: BoltRecord = bolt
+		return existing
+	var d: Dictionary = bolt
+	return BoltRecord.from_dict(d)
 
 
 # The lines standing right now, the newest first, each from a muzzle to its contact with what is left of its time.
@@ -1055,12 +1060,16 @@ func ticks() -> Array:
 
 # What a hit of this bolt throws up has the pilot's own colour, whatever bits it carries.
 static func spark_tone(bolt: Variant) -> Color:
-	return _look_record(_as_record(bolt)).get("light", Palette.SAND) as Color
+	var c: Color = _look_record(_as_record(bolt)).get("light", Palette.SAND)
+	return c
 
 
 # What the bits in a bolt make of its colour wins; without any, the gun's own light.
 static func _light_tone(rec: BoltRecord) -> Color:
-	return (_look_record(rec)["light"] as Color) if ShotBits.count(rec.bits) < 1 else _tint_record(rec)
+	if ShotBits.count(rec.bits) < 1:
+		var c: Color = _look_record(rec)["light"]
+		return c
+	return _tint_record(rec)
 
 
 static func crowd_alpha(live_count: int) -> float:
@@ -1089,7 +1098,7 @@ func clear() -> void:
 
 
 func fire(bolt: Variant) -> void:
-	var rec: BoltRecord = bolt as BoltRecord if bolt is BoltRecord else BoltRecord.from_dict(bolt as Dictionary)
+	var rec: BoltRecord = _as_record(bolt)
 	if _records.size() >= MAX_LIVE:
 		_records.pop_front()
 		retired += 1
@@ -1107,7 +1116,7 @@ func fire(bolt: Variant) -> void:
 	rec.leg_v0 = rec.speed
 	rec.vel_dir = rec.dir
 	if rec.flight is CrescentFlight or rec.flight is PinchFlight:
-		rec.shown = eval_leg(rec, 0.0)["pos"] as Vector3
+		rec.shown = eval_leg(rec, 0.0)["pos"]
 	else:
 		rec.shown = rec.origin
 	rec.line_from = _line_from_record(rec)
@@ -1207,7 +1216,11 @@ static func split_children(parent: Variant, point: Vector3, struck_id: int, used
 
 static func _tint_record(rec: BoltRecord) -> Color:
 	var held: Array = ShotBits.names(rec.bits) if ShotBits.count(rec.bits) > 0 else []
-	return (ShotBits.TABLE[held[0]]["color"] as Color) if not held.is_empty() else (_look_record(rec).get("tone", rec.color) as Color)
+	if not held.is_empty():
+		var bit_color: Color = ShotBits.TABLE[held[0]]["color"]
+		return bit_color
+	var look_color: Color = _look_record(rec).get("tone", rec.color)
+	return look_color
 
 
 static func tint(bolt: Variant) -> Color:
@@ -1215,7 +1228,10 @@ static func tint(bolt: Variant) -> Color:
 
 
 static func _look_record(rec: BoltRecord) -> Dictionary:
-	return (LOOKS.get(rec.weapon_id, {}) as Dictionary) if rec.source == "weapon" else {}
+	if rec.source != "weapon":
+		return {}
+	var look: Dictionary = LOOKS.get(rec.weapon_id, {})
+	return look
 
 
 static func _width_record(rec: BoltRecord) -> float:
@@ -1301,6 +1317,21 @@ static func _dress_record(rec: BoltRecord) -> BoltDress:
 	return d
 
 
+static func _line_candidates(index: SpatialHash, from: Vector3, end: Vector3, bolt_radius: float, enemies: Variant) -> Array:
+	if index != null:
+		return index.query_line(from, end, bolt_radius)
+	var list: Array = enemies
+	return list
+
+
+static func _radius_candidates(targets: Variant, origin: Vector3, reach: float) -> Array:
+	if targets is SpatialHash:
+		var index: SpatialHash = targets
+		return index.query_radius(origin, reach, 0.0)
+	var list: Array = targets
+	return list
+
+
 func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Variant, shells: Array = []) -> void:
 	if _records.is_empty():
 		return
@@ -1327,8 +1358,8 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Variant, shel
 			var ev := eval_leg(rec, rec.leg_t)
 			rec.travelled = float(ev["s"])
 			rec.speed = float(ev["v"])
-			rec.vel_dir = ev["tangent"] as Vector3
-			to = ev["pos"] as Vector3
+			rec.vel_dir = ev["tangent"]
+			to = ev["pos"]
 		else:
 			to = (rec.flight as LinearFlight).step_position(rec, delta)
 		var end := to
@@ -1340,12 +1371,12 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Variant, shel
 			_wall_ray.to = to
 			var wall := space.intersect_ray(_wall_ray)
 			if not wall.is_empty():
-				end = wall["position"] as Vector3
-				normal = wall.get("normal", Vector3.ZERO) as Vector3
+				end = wall["position"]
+				normal = wall.get("normal", Vector3.ZERO)
 				wall_collider = wall.get("collider", null)
 				blocked = true
 		var bolt_radius: float = rec.radius
-		var candidates: Array = index.query_line(from, end, bolt_radius) if index != null else (enemies as Array)
+		var candidates: Array = _line_candidates(index, from, end, bolt_radius, enemies)
 		var left := from.distance_to(end) if blocked else rec.max_dist - before
 		var target := _first_enemy(from, end, bolt_radius, candidates, rec.exclude, left)
 		var shell := _first_shell(from, end, bolt_radius, shells)
@@ -1359,8 +1390,8 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Variant, shel
 		var stopped := false
 		var flown := end
 		while not target.is_empty():
-			var hit_enemy: Node3D = target["enemy"] as Node3D
-			var hit_point: Vector3 = target["point"] as Vector3
+			var hit_enemy: Node3D = target["enemy"]
+			var hit_point: Vector3 = target["point"]
 			var hit_part: String = String(target["part"])
 			var hit_id: int = hit_enemy.get_instance_id()
 			var acts := 0
@@ -1476,8 +1507,10 @@ func _spend_record(rec: BoltRecord, at: Vector3, flown: float) -> void:
 
 func _glance(bolt: Variant, at: Vector3, normal: Vector3, used: float, targets: Variant = []) -> bool:
 	if bolt is BoltRecord:
-		return _glance_record(bolt as BoltRecord, at, normal, used, targets)
-	var rec := BoltRecord.from_dict(bolt as Dictionary)
+		var existing: BoltRecord = bolt
+		return _glance_record(existing, at, normal, used, targets)
+	var d: Dictionary = bolt
+	var rec := BoltRecord.from_dict(d)
 	var ok := _glance_record(rec, at, normal, used, targets)
 	if ok:
 		rec.sync_to_dict()
@@ -1514,7 +1547,7 @@ func _glance_record(rec: BoltRecord, at: Vector3, normal: Vector3, used: float, 
 	if do_home:
 		var home_reach := rec.skip_home_reach_m if use_skip else rec.ricochet_home_reach
 		var home_turn := rec.skip_home_turn if use_skip else rec.ricochet_home_turn
-		var ricochet_pool: Array = (targets as SpatialHash).query_radius(lift_origin, home_reach, 0.0) if targets is SpatialHash else (targets as Array)
+		var ricochet_pool: Array = _radius_candidates(targets, lift_origin, home_reach)
 		if not ricochet_pool.is_empty():
 			var curved := _ricochet_curve(dir, lift_origin, ricochet_pool, rec.exclude, home_reach, home_turn)
 			if not curved.is_equal_approx(dir):
@@ -1568,9 +1601,11 @@ func _glance_record(rec: BoltRecord, at: Vector3, normal: Vector3, used: float, 
 
 func _flip_boomerang(bolt: Variant) -> void:
 	if bolt is BoltRecord:
-		_flip_boomerang_record(bolt as BoltRecord)
+		var existing: BoltRecord = bolt
+		_flip_boomerang_record(existing)
 		return
-	var rec := BoltRecord.from_dict(bolt as Dictionary)
+	var d: Dictionary = bolt
+	var rec := BoltRecord.from_dict(d)
 	_flip_boomerang_record(rec)
 	rec.sync_to_dict()
 
@@ -1815,8 +1850,9 @@ func _draw_lines() -> void:
 	if not _spent.is_empty():
 		for line: Dictionary in lines():
 			var way: Vector3 = line["to"] - line["from"]
+			var tone: Color = line["tone"]
 			_lines.set_instance_transform(drawn, Transform3D(Basis(Vector3.RIGHT * line["wide"], Vector3.UP, way), line["from"] + way * 0.5))
-			_lines.set_instance_color(drawn, Color((line["tone"] as Color).srgb_to_linear(), shows))
+			_lines.set_instance_color(drawn, Color(tone.srgb_to_linear(), shows))
 			_lines.set_instance_custom_data(drawn, Color(line["left"], maxf(2.0, LINE_PIXELS * line["wide"]), 1.0 if line["off_glass"] else 0.0, 0.0))
 			drawn += 1
 	if _lines.visible_instance_count != drawn:
@@ -1828,8 +1864,9 @@ func _draw_lights() -> void:
 		_light_view.visible_instance_count = _lights.size()
 	for i in _lights.size():
 		var light: Dictionary = _lights[i]
+		var tone: Color = light["tone"]
 		_light_view.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(MOUTH_SIZE.x, MOUTH_SIZE.y, 1.0)), light["at"]))
-		_light_view.set_instance_color(i, Color((light["tone"] as Color).srgb_to_linear(), 0.5 if reduce_flashes else 1.0))
+		_light_view.set_instance_color(i, Color(tone.srgb_to_linear(), 0.5 if reduce_flashes else 1.0))
 
 
 func _draw_bolts() -> void:

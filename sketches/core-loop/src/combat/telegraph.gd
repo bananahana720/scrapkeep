@@ -270,7 +270,7 @@ func set_progress(value: float) -> void:
 				return
 	_repaint()
 	if armed and progress >= 1.0:
-		went_live.emit()
+		_emit_went_live()
 	if progress >= 1.0 and not _flashed:
 		_flashed = true
 		if lands_on_live:

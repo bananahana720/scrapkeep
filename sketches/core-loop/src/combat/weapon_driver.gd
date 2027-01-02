@@ -120,7 +120,7 @@ func step(delta: float, intent: Object, weapon: String, pattern: Resource, rate_
 			_state.clear_buffer()
 	if not shots.is_empty():
 		_state.fire_seq += 1
-		var first_shot: Dictionary = shots[0] as Dictionary
+		var first_shot: Dictionary = shots[0]
 		_state.last_shot_kind = String(first_shot.get("kind", SHOT_PLAIN))
 	return shots
 
