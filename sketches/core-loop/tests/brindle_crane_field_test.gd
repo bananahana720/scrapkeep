@@ -510,7 +510,7 @@ func _check_floor(d: Dictionary, hz: int, i: int) -> void:
 	var stop: Vector3 = d.centre + Vector3(cos(d.a1), 0.0, sin(d.a1)) * d.r_out
 	for mark in Threat.static_marks(d):
 		for at in mark.tris:
-			ahead = ahead and mark.has("owner") and Vector2(at.x - stop.x, at.z - stop.z).length() < 1.5
+			ahead = ahead and mark.has("owner") and Vector2(at.x - stop.x, at.z - stop.z).length() < Threat.OWNER_IN + Threat.OWNER_HALF
 	var shape := "clears the spent floor up to the live edge" if d.live else "warns with one continuous sector"
 	_t.check("%d Hz arm %d %s" % [hz, i, shape], ahead and absf(area - expected) < expected * 0.005
 		and not marks.has("swept") and not marks.outline.has("period")

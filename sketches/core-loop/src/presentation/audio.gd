@@ -8189,6 +8189,7 @@ const CANNON_CUES := {
 	"cannon_recoil": {"row": "dashed"},
 	"cannon_smash": {"row": "slammed"},
 	"cannon_line": {"row": "line_skill_fired"},
+	"cannon_lost": {"row": "line_skill_fired"},
 	"cannon_line_live": {"row": "line_skill_fired"},
 	"cannon_peak": {"row": "ultimate_peak"},
 	"cannon_landing": {"row": "ultimate_landed"},
@@ -8229,9 +8230,12 @@ func _on_table_shot(_id: String, _at: Vector3, mult: int) -> void:
 	cannon_line(mult)
 
 
-# A move of the ball climbs the same phrase as a shot. Losing the moves falls silent.
+# A move of the ball climbs the same phrase as a shot. Losing the moves falls silent. A pot that a blow takes comes down
+# the phrase, note after note and an octave lower; one that is banked lands on all its notes at once.
 func _on_table_move(kind: String, steps: int) -> void:
-	if kind != "":
+	if kind == TableRules.LOST:
+		_cannon_cue("cannon_lost", _lost_notes(), 0.0, false)
+	elif kind != "":
 		cannon_line(steps)
 
 
@@ -8335,6 +8339,12 @@ func _on_table_piece_paid() -> void:
 	_table_paid = true
 
 
+static func _lost_notes() -> Array:
+	var notes := Harmony.motif_notes("cannon").map(func(note: int) -> int: return note - 12)
+	notes.reverse()
+	return notes
+
+
 func cannon_line(combo: int) -> void:
 	var notes := Harmony.motif_notes("cannon")
 	if combo < 5:
@@ -8387,7 +8397,7 @@ func _left_out(kind: String, sound: String, db: float) -> void:
 func skill_jobs(motif: String) -> Array:
 	var chimes := Harmony.motif_notes("cannon")
 	var cannon: Array = chimes.map(func(note): return ["chimes", [note], true])
-	cannon.append_array([["chimes", chimes, false], ["chimes", chimes.map(func(note): return int(note) + 12), false], ["chimes", chimes, true]])
+	cannon.append_array([["chimes", chimes, false], ["chimes", chimes.map(func(note): return int(note) + 12), false], ["chimes", chimes, true], ["chimes", _lost_notes(), false]])
 	var jobs: Array = []
 	var own: String = Harmony.motif(motif).get("skill_sounds", "")
 	match own:

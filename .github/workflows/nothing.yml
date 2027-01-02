@@ -1,0 +1,14 @@
+name: Nothing to run
+
+# A job that only takes a place in the line calls this. It needs no machine.
+on: workflow_call
+
+permissions: {}
+
+jobs:
+  nothing:
+    name: Nothing
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'
