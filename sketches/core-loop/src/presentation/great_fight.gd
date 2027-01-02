@@ -8,9 +8,12 @@ const GreatBout := preload("res://src/world/great_bout.gd")
 const GreatClimb := preload("res://src/world/great_climb.gd")
 const GreatGround := preload("res://src/world/great_ground.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
+const GreatStone := preload("res://src/presentation/great_stone.gd")
+const GreatPlace := preload("res://src/presentation/great_place.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
+const ClimbLamps := preload("res://src/presentation/climb_lamps.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # A phase begins, GreatBout.GROOVE to GreatBout.THROWN, by itself or by `begin`. THROWN is the climb.
@@ -24,12 +27,9 @@ signal daylight
 # The updraft has taken the ball through the opening.
 signal gone_up
 
-const POST := Color(0.62, 0.58, 0.52)
-const RING := Color(0.95, 0.66, 0.28)
 # Half the way between two posts, from middle to middle.
 const GATE_HALF := 9.5
 const POST_UP := 24.0
-const RING_WIDE := 2.6
 const UNDER_M := 3.0
 const MATE_LATE_S := 0.15
 const MATE_BESIDE_M := 3.0
@@ -39,14 +39,14 @@ var works := HeatWorks.new()
 var bout := GreatBout.new()
 var climb := GreatClimb.new()
 var rest := GreatRest.new()
+var place := GreatPlace.new()
 var show := GreatShow.new()
+var lamps := ClimbLamps.new()
 var player
 var _ground: GreatGround
 var _plan := {}
-var _skin: MeshInstance3D
-var _climb_skin: MeshInstance3D
-var _ring: MeshInstance3D
-var _mouths: Array[MeshInstance3D] = []
+var _skin: Node3D
+var _climb_skin: Node3D
 var _posts: Array[StaticBody3D] = []
 # Seconds since the updraft threw the second small ball, or below 0.
 var _mate_up := -1.0
@@ -61,6 +61,7 @@ func setup(player_ref, camera, audio, ground: GreatGround, plan: Dictionary) -> 
 	add_child(works)
 	var at := global_position
 	var land := func(x: float, z: float) -> float: return at.y + _ground.height(x - at.x, z - at.z)
+	works.land = land
 	works.setup(player, HeatWorks.laid(HeatWorks.rows_of(plan, at), land))
 	works.thrown.connect(func(_at: Vector3, _heat: float, v: Vector3) -> void: _throw(v))
 	var tuning: Object = player.tuning
@@ -68,9 +69,17 @@ func setup(player_ref, camera, audio, ground: GreatGround, plan: Dictionary) -> 
 	bout.gravity = rest.gravity
 	add_child(show)
 	show.setup(player, camera, audio)
+	add_child(place)
+	place.setup(ground, plan)
 	_set_bowl(plan.bout)
 	_set_climb(plan.climb, int(plan.climb_turns))
 	begin(GreatBout.GROOVE)
+
+
+# `open` says for each siding of the round below whether the great ball broke its arch open.
+func light_climb(open: Array[bool]) -> void:
+	lamps.stand(_ground.height, open)
+	add_child(lamps)
 
 
 func _set_bowl(plan: Dictionary) -> void:
@@ -84,7 +93,7 @@ func _set_bowl(plan: Dictionary) -> void:
 		show.pushed_off(strength, on_beat, steamed, player.shown_position().direction_to(to_global(bout.centre()))))
 	bout.opened.connect(_open_mouth)
 	bout.kindled.connect(func(at: Vector3) -> void: show.burst(to_global(at), HeatView.FIRE))
-	bout.thrown.connect(func(at: Vector3) -> void: show.burst(to_global(at), GreatShow.STEAM))
+	bout.thrown.connect(func(at: Vector3) -> void: show.throw_up(to_global(at), bout.body()))
 	bout.barred.connect(func(at: Vector3) -> void: show.burst(to_global(at), HeatView.CLAY))
 	bout.landed.connect(func(_at: Vector3) -> void:
 		show.camera.shake(0.8, 0.8)
@@ -92,12 +101,6 @@ func _set_bowl(plan: Dictionary) -> void:
 	bout.band_burst.connect(_lose_band)
 	bout.body().let_go.connect(_throw)
 	_skin = show.dress(bout.body())
-	_ring = MeshInstance3D.new()
-	_ring.mesh = _ring_mesh(float(plan.ring))
-	_ring.material_override = HeatView.paint(RING, 1.1)
-	add_child(_ring)
-	for mouth: Array in plan.mouths:
-		_mouths.append(_mouth_view(mouth))
 	for gate: Array in plan.gates:
 		var side := Vector3(gate[1], 0, -gate[0]).normalized() * GATE_HALF
 		for s: float in [-1.0, 1.0]:
@@ -118,6 +121,7 @@ func _set_climb(rows: Array, turns: int) -> void:
 	_climb_skin = show.dress(climb.body())
 	rest.daylight.connect(func() -> void:
 		show.let_day_in(to_global(climb.centre()))
+		place.let_day_in()
 		daylight.emit())
 	rest.drew_breath.connect(func() -> void: show.hear(to_global(climb.centre()), 3.0, 0.5, "steam_whistle_percussion_drop"))
 	rest.thrown.connect(func(v: Vector3) -> void:
@@ -140,9 +144,7 @@ func begin(which: int, turns := int(_plan.climb_turns)) -> void:
 	show.shut_day_out()
 	show.mate.visible = not fights
 	climb.reset(turns)
-	_ring.visible = which == GreatBout.GROOVE
-	for i in _mouths.size():
-		_mouths[i].visible = fights and bout.shut[i]
+	place.begin(which, bout.shut, 1.0 - float(turns) / int(_plan.climb_turns))
 	_bar_way_out(fights)
 	began.emit(which)
 
@@ -151,7 +153,7 @@ func begin(which: int, turns := int(_plan.climb_turns)) -> void:
 func _bar_way_out(barred: bool) -> void:
 	for post in _posts.slice(-2):
 		if not barred and post.visible:
-			show.shards(post.global_position, 8, POST, Vector3(3.0, 2.2, 2.4))
+			show.break_up(GreatPlace.POST, "Lump", post.global_transform, post.global_position + Vector3.FORWARD * 2.0, Vector3.BACK)
 		post.visible = barred
 		post.process_mode = Node.PROCESS_MODE_INHERIT if barred else Node.PROCESS_MODE_DISABLED
 
@@ -209,25 +211,26 @@ func _throw(v: Vector3) -> void:
 
 
 # It goes: the ball is taken along at its speed.
-func _push_up(_left: int, _strength: float, steamed: bool, carry: float) -> void:
+func _push_up(left: int, _strength: float, steamed: bool, carry: float) -> void:
 	var way := climb.way()
 	var speed: Vector3 = player.state.velocity
 	_throw(speed + way * maxf(0.0, carry - speed.dot(way)))
 	show.pushed_up(way, steamed)
+	place.climb(1.0 - float(left) / int(_plan.climb_turns))
 
 
 func _open_mouth(mouth: int, at: Vector3) -> void:
-	_mouths[mouth].visible = false
-	show.burst(to_global(at), HeatView.CLAY)
-	show.shards(to_global(at) + Vector3.UP * 8.0, 14, HeatView.CLAY, Vector3(2.4, 1.6, 1.2))
+	var door := place.doors[mouth].global_transform
+	place.open(mouth)
+	var hit := door * Vector3(0.0, 7.0, 0.0)
+	show.break_wall(place.lumps, door, Vector3(hit.x, maxf(hit.y, to_global(at).y), hit.z), -door.basis.z)
 
 
-func _lose_band(lost: int, at: Vector3) -> void:
-	show.shards(to_global(at) + Vector3.UP * 12.0, 10, GreatShow.BRONZE, Vector3(3.4, 0.4, 1.4))
-	show.burst(to_global(at), RING)
+func _lose_band(lost: int, _at: Vector3) -> void:
+	show.burst_band(_skin, GreatStone.BANDS[GreatStone.BANDS.size() - lost], bout.speed)
 	if lost < GreatBout.THROWN:
 		phase = lost
-		_ring.visible = false
+		place.begin(lost, bout.shut, 0.0)
 		began.emit(lost)
 
 
@@ -264,41 +267,9 @@ func _post(at: Vector3) -> StaticBody3D:
 	holder.shape = shape
 	body.add_child(holder)
 	var view := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 1.8
-	mesh.bottom_radius = 2.2
-	mesh.height = POST_UP
-	view.mesh = mesh
-	view.material_override = HeatView.paint(POST, 0.12)
+	view.mesh = GreatPlace.mesh_of(GreatPlace.POST, "Post")
+	view.material_override = GreatStone.FINISH
 	body.add_child(view)
 	add_child(body)
 	body.position = Vector3(at.x, _ground.height(at.x, at.z) + POST_UP / 3.0, at.z)
 	return body
-
-
-func _mouth_view(mouth: Array) -> MeshInstance3D:
-	var door := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 11.0
-	disc.bottom_radius = 11.0
-	disc.height = 3.0
-	door.mesh = disc
-	door.material_override = HeatView.paint(HeatView.CLAY, 0.25)
-	add_child(door)
-	var at := Vector3(mouth[0], _ground.height(mouth[0], mouth[1]) + 9.0, mouth[1]) * Vector3(1.05, 1.0, 1.05)
-	door.look_at_from_position(to_global(at), to_global(Vector3(0, at.y, 0)))
-	door.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-	return door
-
-
-# The worn ring on the floor, so the stone beside it says how far it is off.
-func _ring_mesh(ring: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in 181:
-		var out := Vector3(sin(TAU * i / 180.0), 0.0, cos(TAU * i / 180.0))
-		for r: float in [ring - RING_WIDE, ring + RING_WIDE]:
-			var at := out * r
-			st.set_normal(Vector3.UP)
-			st.add_vertex(at + Vector3.UP * (_ground.height(at.x, at.z) + 0.25))
-	return st.commit()

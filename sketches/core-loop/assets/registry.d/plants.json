@@ -130,7 +130,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "tris": 26000
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w1_juniper_a",
@@ -141,7 +145,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "tris": 26000
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w1_juniper_b",
@@ -174,7 +182,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w1_sagebrush_a",
@@ -185,7 +197,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w2_deadbrush_a",
@@ -196,7 +212,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w2_fern_a",
@@ -240,7 +260,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w1_bark_png",
@@ -383,7 +407,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w3_pine_b",
@@ -394,7 +422,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w3_cushion_a",

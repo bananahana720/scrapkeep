@@ -10463,6 +10463,252 @@
    }
   },
   {
+   "id": "kilns_bottle_kiln",
+   "path": "res://assets/models/kilns/bottle_kiln.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_bodies.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "Bottle kiln along the wall the ball touches: whole, its lining, seven belts, the torn edge and ten slabs of the burst one."
+   },
+   "exception": {
+    "tris": 37805,
+    "draws": 39
+   },
+   "exception_why": "One file holds every state of the kiln. In play near by: outside, inside and belts, or stump, torn edge and slabs, never all. Three kilns stand in a park."
+  },
+  {
+   "id": "kilns_bottle_kiln_lod1",
+   "path": "res://assets/models/kilns/bottle_kiln_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_bodies.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "The same from 60 m on."
+   },
+   "exception": {
+    "draws": 11
+   },
+   "exception_why": "Two halves, so the upper one can burst, each with its lining, in the six stuffs the kiln is made of."
+  },
+  {
+   "id": "kilns_bottle_kiln_lod2",
+   "path": "res://assets/models/kilns/bottle_kiln_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_bodies.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "The same from 150 m on."
+   },
+   "exception": {
+    "draws": 11
+   },
+   "exception_why": "Two halves, so the upper one can burst, each with its lining, in the six stuffs the kiln is made of."
+  },
+  {
+   "id": "kilns_dragon_end",
+   "path": "res://assets/models/kilns/dragon_end.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its upper end with five chimneys."
+   }
+  },
+  {
+   "id": "kilns_dragon_end_lod1",
+   "path": "res://assets/models/kilns/dragon_end_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its upper end with five chimneys. From 130 m on."
+   }
+  },
+  {
+   "id": "kilns_dragon_mouth",
+   "path": "res://assets/models/kilns/dragon_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its lower end."
+   }
+  },
+  {
+   "id": "kilns_dragon_mouth_lod1",
+   "path": "res://assets/models/kilns/dragon_mouth_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its lower end. From 130 m on."
+   }
+  },
+  {
+   "id": "kilns_dragon_step",
+   "path": "res://assets/models/kilns/dragon_step.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "A chamber of the great climbing kiln over the cut of its road."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Brick, soot, iron, glaze and embers are paints of one shader; all chambers are one MultiMesh for each."
+  },
+  {
+   "id": "kilns_dragon_step_lod1",
+   "path": "res://assets/models/kilns/dragon_step_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "A chamber of the great climbing kiln over the cut of its road. From 130 m on."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Brick, soot, iron, glaze and embers are paints of one shader; all chambers are one MultiMesh for each."
+  },
+  {
+   "id": "kilns_far_kiln",
+   "path": "res://assets/models/kilns/far_kiln.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/far_kiln.py",
+    "note": "A small climbing kiln on the crest of the crater, seen from the park; all of them are one MultiMesh."
+   }
+  },
+  {
+   "id": "kilns_glass_gather",
+   "path": "res://assets/models/kilns/glass_gather.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/glass_works.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/glass_gather.py",
+    "note": "Hot glass on a blowpipe in an iron trestle: the gather, the broken cup it leaves, the stand and one piece of a burst."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 18000,
+    "draws": 12
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
+  },
+  {
+   "id": "kilns_glass_hall",
+   "path": "res://assets/models/kilns/glass_hall.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/glass_works.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/glass_hall.py",
+    "note": "The glass hall from within: brick piers and cast-iron columns, pierced ribs, glazing bars, a pot furnace, a bench with its tools, shelves of crates, pipes and ware, and the lamps at the way out."
+   },
+   "exception": {
+    "tris": 40000,
+    "verts": 120000,
+    "draws": 27
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
+  },
+  {
+   "id": "kilns_hearth",
+   "path": "res://assets/models/kilns/hearth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/hearths.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/hearth.py",
+    "note": "A brick of a hearth's rim and 2 m of a fire bar, each near and far, and a coal hole with its lid laid back."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Five pieces that are laid each by themselves, in four stuffs."
+  },
+  {
+   "id": "kilns_kiln_wicket",
+   "path": "res://assets/models/kilns/kiln_wicket.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_door.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "A kiln's door bricked up for a firing, brick by brick, and the 30 lumps it breaks into."
+   },
+   "exception": {
+    "draws": 64,
+    "tris": 10500,
+    "verts": 24000
+   },
+   "exception_why": "One file holds the whole door and its lumps, never seen together. One such door stands in a park."
+  },
+  {
+   "id": "kilns_saggars",
+   "path": "res://assets/models/kilns/saggars.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/kiln_stuff.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/saggars.py",
+    "note": "Fire-clay boxes: lidded, open, cracked, half of one."
+   },
+   "exception": {
+    "draws": 9
+   },
+   "exception_why": "Four boxes in one file, each two or three draws; a stack holds eight of them."
+  },
+  {
+   "id": "kilns_salt_pan",
+   "path": "res://assets/models/kilns/salt_pan.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/salt_pans.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/salt_pan.py",
+    "note": "Salt pans: three plates of layered crust, a sluice plug in its frame, a wooden rake and a heap of raked salt."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 12000,
+    "draws": 18
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
+  },
+  {
+   "id": "kilns_yard_eye",
+   "path": "res://assets/models/kilns/yard_eye.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/glass_eye.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/yard_eye.py",
+    "note": "The bolted cast-iron ring of the round glass in the yard's floor, 9 cm proud at most."
+   },
+   "exception": {
+    "tris": 9000,
+    "verts": 27000,
+    "draws": 3
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
+  },
+  {
    "id": "lantern_beacon_detail1",
    "path": "res://assets/models/lantern_beacon_detail1.glb",
    "class": "detail",
@@ -19212,6 +19458,61 @@
    }
   },
   {
+   "id": "landmark_ridge_gate",
+   "path": "res://assets/models/park/landmark_ridge_gate.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_ridge_gate_detail1",
+   "path": "res://assets/models/park/landmark_ridge_gate_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_ridge_gate_detail2",
+   "path": "res://assets/models/park/landmark_ridge_gate_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_ridge_gate_far",
+   "path": "res://assets/models/park/landmark_ridge_gate_far.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_ridge_gate_mid",
+   "path": "res://assets/models/park/landmark_ridge_gate_mid.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
    "id": "landmark_sinkhole",
    "path": "res://assets/models/park/landmark_sinkhole.glb",
    "class": "hero_landmark",
@@ -19388,6 +19689,61 @@
    "provenance": {
     "recipe": "tools/blender/park/landmarks.py",
     "notes": "landmark_spire card of design-v3/park/LANDMARK-CARDS.md; built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_top_station",
+   "path": "res://assets/models/park/landmark_top_station.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_top_station_detail1",
+   "path": "res://assets/models/park/landmark_top_station_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_top_station_detail2",
+   "path": "res://assets/models/park/landmark_top_station_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_top_station_far",
+   "path": "res://assets/models/park/landmark_top_station_far.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_top_station_mid",
+   "path": "res://assets/models/park/landmark_top_station_mid.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
    }
   },
   {
@@ -39632,6 +39988,3786 @@
    }
   },
   {
+   "id": "dprop_kilns_brick_bits_a",
+   "path": "res://assets/models/park/props/kilns/brick_bits_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_bits variant a LOD0 (352 tris): Halves of brick kicked to the side of the way. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.7238,
+     0,
+     -0.6461
+    ],
+    "max": [
+     0.7238,
+     0.1792,
+     0.6461
+    ],
+    "size": [
+     1.4476,
+     0.1792,
+     1.2922
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_bits_a_lod1",
+   "path": "res://assets/models/park/props/kilns/brick_bits_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_bits variant a LOD1 (176 tris): Halves of brick kicked to the side of the way. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.7238,
+     0,
+     -0.6418
+    ],
+    "max": [
+     0.7238,
+     0.1757,
+     0.6396
+    ],
+    "size": [
+     1.4476,
+     0.1757,
+     1.2814
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_bits_a_lod2",
+   "path": "res://assets/models/park/props/kilns/brick_bits_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_bits variant a LOD2 (82 tris): Halves of brick kicked to the side of the way. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.7187,
+     0,
+     -0.6678
+    ],
+    "max": [
+     0.7204,
+     0.1695,
+     0.6548
+    ],
+    "size": [
+     1.4391,
+     0.1695,
+     1.3226
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_bits_b",
+   "path": "res://assets/models/park/props/kilns/brick_bits_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_bits variant b LOD0 (308 tris): Halves of brick kicked to the side of the way. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.6229,
+     0,
+     -0.5313
+    ],
+    "max": [
+     0.6229,
+     0.1695,
+     0.5313
+    ],
+    "size": [
+     1.2458,
+     0.1695,
+     1.0626
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_bits_b_lod1",
+   "path": "res://assets/models/park/props/kilns/brick_bits_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_bits variant b LOD1 (154 tris): Halves of brick kicked to the side of the way. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.6222,
+     0,
+     -0.5336
+    ],
+    "max": [
+     0.6218,
+     0.1641,
+     0.5273
+    ],
+    "size": [
+     1.244,
+     0.1641,
+     1.0609
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_bits_b_lod2",
+   "path": "res://assets/models/park/props/kilns/brick_bits_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_bits variant b LOD2 (72 tris): Halves of brick kicked to the side of the way. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.6462,
+     0,
+     -0.5316
+    ],
+    "max": [
+     0.6387,
+     0.1583,
+     0.5273
+    ],
+    "size": [
+     1.2849,
+     0.1583,
+     1.0589
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_pile_a",
+   "path": "res://assets/models/park/props/kilns/brick_pile_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_pile variant a LOD0 (1496 tris): New brick stacked crosswise, open enough that the night air cools the middle. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.1694,
+     0,
+     -0.8
+    ],
+    "max": [
+     1.1694,
+     1.325,
+     0.8
+    ],
+    "size": [
+     2.3388,
+     1.325,
+     1.6
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_pile_a_lod1",
+   "path": "res://assets/models/park/props/kilns/brick_pile_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_pile variant a LOD1 (748 tris): New brick stacked crosswise, open enough that the night air cools the middle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.1694,
+     0,
+     -0.8
+    ],
+    "max": [
+     1.1694,
+     1.325,
+     0.8
+    ],
+    "size": [
+     2.3388,
+     1.325,
+     1.6
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_pile_a_lod2",
+   "path": "res://assets/models/park/props/kilns/brick_pile_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_pile variant a LOD2 (280 tris): New brick stacked crosswise, open enough that the night air cools the middle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.1882,
+     0,
+     -0.8188
+    ],
+    "max": [
+     1.2033,
+     1.313,
+     0.8188
+    ],
+    "size": [
+     2.3915,
+     1.313,
+     1.6376
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_pile_b",
+   "path": "res://assets/models/park/props/kilns/brick_pile_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_pile variant b LOD0 (660 tris): New brick stacked crosswise, open enough that the night air cools the middle. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.9614,
+     0,
+     -0.64
+    ],
+    "max": [
+     0.9614,
+     0.755,
+     0.64
+    ],
+    "size": [
+     1.9228,
+     0.755,
+     1.28
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_pile_b_lod1",
+   "path": "res://assets/models/park/props/kilns/brick_pile_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_pile variant b LOD1 (330 tris): New brick stacked crosswise, open enough that the night air cools the middle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.9614,
+     0,
+     -0.64
+    ],
+    "max": [
+     0.9615,
+     0.7501,
+     0.64
+    ],
+    "size": [
+     1.9229,
+     0.7501,
+     1.28
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_pile_b_lod2",
+   "path": "res://assets/models/park/props/kilns/brick_pile_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_pile variant b LOD2 (124 tris): New brick stacked crosswise, open enough that the night air cools the middle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.9802,
+     0,
+     -0.6587
+    ],
+    "max": [
+     0.9953,
+     0.7435,
+     0.6587
+    ],
+    "size": [
+     1.9755,
+     0.7435,
+     1.3174
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_pile_c",
+   "path": "res://assets/models/park/props/kilns/brick_pile_c.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_pile variant c LOD0 (704 tris): New brick stacked crosswise, open enough that the night air cools the middle. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.0717,
+     0,
+     -0.9836
+    ],
+    "max": [
+     1.0717,
+     0.6959,
+     0.9836
+    ],
+    "size": [
+     2.1434,
+     0.6959,
+     1.9672
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_pile_c_lod1",
+   "path": "res://assets/models/park/props/kilns/brick_pile_c_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_pile variant c LOD1 (352 tris): New brick stacked crosswise, open enough that the night air cools the middle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.0717,
+     0,
+     -0.9801
+    ],
+    "max": [
+     1.0699,
+     0.6916,
+     0.9829
+    ],
+    "size": [
+     2.1416,
+     0.6916,
+     1.963
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_brick_pile_c_lod2",
+   "path": "res://assets/models/park/props/kilns/brick_pile_c_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "brick_pile variant c LOD2 (164 tris): New brick stacked crosswise, open enough that the night air cools the middle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.0694,
+     0,
+     -0.9808
+    ],
+    "max": [
+     1.0699,
+     0.6881,
+     0.9845
+    ],
+    "size": [
+     2.1393,
+     0.6881,
+     1.9653
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_broom_rack_a",
+   "path": "res://assets/models/park/props/kilns/broom_rack_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "broom_rack variant a LOD0 (2696 tris): Brooms hung by their handles so the bristles keep their shape, and a rake for the ash. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.35,
+     0,
+     -0.6052
+    ],
+    "max": [
+     1.35,
+     2.2829,
+     0.6052
+    ],
+    "size": [
+     2.7,
+     2.2829,
+     1.2104
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_broom_rack_a_lod1",
+   "path": "res://assets/models/park/props/kilns/broom_rack_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "broom_rack variant a LOD1 (1348 tris): Brooms hung by their handles so the bristles keep their shape, and a rake for the ash. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.35,
+     0,
+     -0.6052
+    ],
+    "max": [
+     1.35,
+     2.2829,
+     0.6052
+    ],
+    "size": [
+     2.7,
+     2.2829,
+     1.2104
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_broom_rack_a_lod2",
+   "path": "res://assets/models/park/props/kilns/broom_rack_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "broom_rack variant a LOD2 (404 tris): Brooms hung by their handles so the bristles keep their shape, and a rake for the ash. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.35,
+     0,
+     -0.5953
+    ],
+    "max": [
+     1.35,
+     2.2621,
+     0.5953
+    ],
+    "size": [
+     2.7,
+     2.2621,
+     1.1906
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_broom_rack_b",
+   "path": "res://assets/models/park/props/kilns/broom_rack_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "broom_rack variant b LOD0 (1616 tris): Brooms hung by their handles so the bristles keep their shape, and a rake for the ash. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0,
+     -0.6052
+    ],
+    "max": [
+     1,
+     2.2829,
+     0.6052
+    ],
+    "size": [
+     2,
+     2.2829,
+     1.2104
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_broom_rack_b_lod1",
+   "path": "res://assets/models/park/props/kilns/broom_rack_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "broom_rack variant b LOD1 (808 tris): Brooms hung by their handles so the bristles keep their shape, and a rake for the ash. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0,
+     -0.6052
+    ],
+    "max": [
+     1,
+     2.2829,
+     0.6052
+    ],
+    "size": [
+     2,
+     2.2829,
+     1.2104
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_broom_rack_b_lod2",
+   "path": "res://assets/models/park/props/kilns/broom_rack_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "broom_rack variant b LOD2 (240 tris): Brooms hung by their handles so the bristles keep their shape, and a rake for the ash. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.9856,
+     0,
+     -0.5951
+    ],
+    "max": [
+     0.9856,
+     2.2599,
+     0.5951
+    ],
+    "size": [
+     1.9712,
+     2.2599,
+     1.1902
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_casting_flask_a",
+   "path": "res://assets/models/park/props/kilns/casting_flask_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "casting_flask variant a LOD0 (812 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.175,
+     0,
+     -1.175
+    ],
+    "max": [
+     1.175,
+     1.0888,
+     1.175
+    ],
+    "size": [
+     2.35,
+     1.0888,
+     2.35
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_casting_flask_a_lod1",
+   "path": "res://assets/models/park/props/kilns/casting_flask_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "casting_flask variant a LOD1 (406 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.175,
+     0,
+     -1.175
+    ],
+    "max": [
+     1.175,
+     1.0881,
+     1.175
+    ],
+    "size": [
+     2.35,
+     1.0881,
+     2.35
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_casting_flask_a_lod2",
+   "path": "res://assets/models/park/props/kilns/casting_flask_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "casting_flask variant a LOD2 (148 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.2091,
+     0,
+     -1.175
+    ],
+    "max": [
+     1.1959,
+     1.0876,
+     1.1989
+    ],
+    "size": [
+     2.405,
+     1.0876,
+     2.3739
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_casting_flask_b",
+   "path": "res://assets/models/park/props/kilns/casting_flask_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "casting_flask variant b LOD0 (1384 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.4725,
+     0,
+     -0.895
+    ],
+    "max": [
+     1.4725,
+     1.1067,
+     0.895
+    ],
+    "size": [
+     2.945,
+     1.1067,
+     1.79
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_casting_flask_b_lod1",
+   "path": "res://assets/models/park/props/kilns/casting_flask_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "casting_flask variant b LOD1 (692 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4725,
+     0,
+     -0.895
+    ],
+    "max": [
+     1.4743,
+     1.1058,
+     0.895
+    ],
+    "size": [
+     2.9468,
+     1.1058,
+     1.79
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_casting_flask_b_lod2",
+   "path": "res://assets/models/park/props/kilns/casting_flask_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "casting_flask variant b LOD2 (204 tris): Half a mould in its iron rings, dried loam still in it, waiting for its other half. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4439,
+     0,
+     -0.9111
+    ],
+    "max": [
+     1.4638,
+     1.097,
+     0.911
+    ],
+    "size": [
+     2.9077,
+     1.097,
+     1.8221
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_clay_tub_a",
+   "path": "res://assets/models/park/props/kilns/clay_tub_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "clay_tub variant a LOD0 (2648 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.4953,
+     0,
+     -0.9405
+    ],
+    "max": [
+     1.4953,
+     1.0215,
+     0.9405
+    ],
+    "size": [
+     2.9906,
+     1.0215,
+     1.881
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_clay_tub_a_lod1",
+   "path": "res://assets/models/park/props/kilns/clay_tub_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "clay_tub variant a LOD1 (1324 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4953,
+     0,
+     -0.9405
+    ],
+    "max": [
+     1.4953,
+     1.0215,
+     0.9405
+    ],
+    "size": [
+     2.9906,
+     1.0215,
+     1.881
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_clay_tub_a_lod2",
+   "path": "res://assets/models/park/props/kilns/clay_tub_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "clay_tub variant a LOD2 (396 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.5066,
+     0,
+     -0.9518
+    ],
+    "max": [
+     1.5016,
+     1.0168,
+     0.9518
+    ],
+    "size": [
+     3.0082,
+     1.0168,
+     1.9036
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_clay_tub_b",
+   "path": "res://assets/models/park/props/kilns/clay_tub_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "clay_tub variant b LOD0 (2264 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.4953,
+     0,
+     -0.9405
+    ],
+    "max": [
+     1.4953,
+     1.0215,
+     0.9405
+    ],
+    "size": [
+     2.9906,
+     1.0215,
+     1.881
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_clay_tub_b_lod1",
+   "path": "res://assets/models/park/props/kilns/clay_tub_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "clay_tub variant b LOD1 (1132 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4953,
+     0,
+     -0.9405
+    ],
+    "max": [
+     1.4953,
+     1.0215,
+     0.9405
+    ],
+    "size": [
+     2.9906,
+     1.0215,
+     1.881
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_clay_tub_b_lod2",
+   "path": "res://assets/models/park/props/kilns/clay_tub_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "clay_tub variant b LOD2 (340 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.5066,
+     0,
+     -0.9518
+    ],
+    "max": [
+     1.5016,
+     1.0168,
+     0.9518
+    ],
+    "size": [
+     3.0082,
+     1.0168,
+     1.9036
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_coal_heap_a",
+   "path": "res://assets/models/park/props/kilns/coal_heap_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "coal_heap variant a LOD0 (684 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.75,
+     0,
+     -1.7061
+    ],
+    "max": [
+     1.75,
+     1.8243,
+     1.7061
+    ],
+    "size": [
+     3.5,
+     1.8243,
+     3.4122
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_coal_heap_a_lod1",
+   "path": "res://assets/models/park/props/kilns/coal_heap_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "coal_heap variant a LOD1 (341 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.75,
+     0,
+     -1.7061
+    ],
+    "max": [
+     1.75,
+     1.8145,
+     1.7061
+    ],
+    "size": [
+     3.5,
+     1.8145,
+     3.4122
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_coal_heap_a_lod2",
+   "path": "res://assets/models/park/props/kilns/coal_heap_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "coal_heap variant a LOD2 (89 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.7095,
+     0,
+     -1.6146
+    ],
+    "max": [
+     1.7298,
+     1.7954,
+     1.6146
+    ],
+    "size": [
+     3.4393,
+     1.7954,
+     3.2292
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_coal_heap_b",
+   "path": "res://assets/models/park/props/kilns/coal_heap_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "coal_heap variant b LOD0 (588 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.49,
+     0,
+     -1.2284
+    ],
+    "max": [
+     1.49,
+     1.817,
+     1.2284
+    ],
+    "size": [
+     2.98,
+     1.817,
+     2.4568
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_coal_heap_b_lod1",
+   "path": "res://assets/models/park/props/kilns/coal_heap_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "coal_heap variant b LOD1 (294 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.49,
+     0,
+     -1.2309
+    ],
+    "max": [
+     1.49,
+     1.8232,
+     1.2309
+    ],
+    "size": [
+     2.98,
+     1.8232,
+     2.4618
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_coal_heap_b_lod2",
+   "path": "res://assets/models/park/props/kilns/coal_heap_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "coal_heap variant b LOD2 (135 tris): Coal tipped beside the fire it feeds, a shovel standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4595,
+     0,
+     -1.2807
+    ],
+    "max": [
+     1.4789,
+     1.8055,
+     1.2807
+    ],
+    "size": [
+     2.9384,
+     1.8055,
+     2.5614
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_glaze_board_a",
+   "path": "res://assets/models/park/props/kilns/glaze_board_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "glaze_board variant a LOD0 (872 tris): Test tiles on a board, a row to a firing: grey green, tea brown and crackle white. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0,
+     -0.4414
+    ],
+    "max": [
+     1,
+     2.1057,
+     0.4414
+    ],
+    "size": [
+     2,
+     2.1057,
+     0.8828
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_glaze_board_a_lod1",
+   "path": "res://assets/models/park/props/kilns/glaze_board_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "glaze_board variant a LOD1 (436 tris): Test tiles on a board, a row to a firing: grey green, tea brown and crackle white. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0,
+     -0.4439
+    ],
+    "max": [
+     1,
+     2.1099,
+     0.444
+    ],
+    "size": [
+     2,
+     2.1099,
+     0.8879
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_glaze_board_a_lod2",
+   "path": "res://assets/models/park/props/kilns/glaze_board_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "glaze_board variant a LOD2 (164 tris): Test tiles on a board, a row to a firing: grey green, tea brown and crackle white. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0,
+     -0.4317
+    ],
+    "max": [
+     1,
+     2.1158,
+     0.4298
+    ],
+    "size": [
+     2,
+     2.1158,
+     0.8615
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_glaze_board_b",
+   "path": "res://assets/models/park/props/kilns/glaze_board_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "glaze_board variant b LOD0 (788 tris): Test tiles on a board, a row to a firing: grey green, tea brown and crackle white. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0,
+     -0.4414
+    ],
+    "max": [
+     1,
+     2.1057,
+     0.4414
+    ],
+    "size": [
+     2,
+     2.1057,
+     0.8828
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_glaze_board_b_lod1",
+   "path": "res://assets/models/park/props/kilns/glaze_board_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "glaze_board variant b LOD1 (394 tris): Test tiles on a board, a row to a firing: grey green, tea brown and crackle white. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0,
+     -0.4439
+    ],
+    "max": [
+     1,
+     2.1099,
+     0.444
+    ],
+    "size": [
+     2,
+     2.1099,
+     0.8879
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_glaze_board_b_lod2",
+   "path": "res://assets/models/park/props/kilns/glaze_board_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "glaze_board variant b LOD2 (148 tris): Test tiles on a board, a row to a firing: grey green, tea brown and crackle white. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0,
+     -0.4317
+    ],
+    "max": [
+     1,
+     2.1158,
+     0.4298
+    ],
+    "size": [
+     2,
+     2.1158,
+     0.8615
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_hand_barrow_a",
+   "path": "res://assets/models/park/props/kilns/hand_barrow_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "hand_barrow variant a LOD0 (1212 tris): A flat barrow parked with its handles up, ready for the next load. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.4775,
+     0,
+     -1.3061
+    ],
+    "max": [
+     0.4775,
+     1.0226,
+     1.3061
+    ],
+    "size": [
+     0.955,
+     1.0226,
+     2.6122
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_hand_barrow_a_lod1",
+   "path": "res://assets/models/park/props/kilns/hand_barrow_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "hand_barrow variant a LOD1 (606 tris): A flat barrow parked with its handles up, ready for the next load. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.4738,
+     0,
+     -1.3061
+    ],
+    "max": [
+     0.4738,
+     1.0267,
+     1.3139
+    ],
+    "size": [
+     0.9476,
+     1.0267,
+     2.62
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_hand_barrow_a_lod2",
+   "path": "res://assets/models/park/props/kilns/hand_barrow_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "hand_barrow variant a LOD2 (281 tris): A flat barrow parked with its handles up, ready for the next load. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.4578,
+     0,
+     -1.2968
+    ],
+    "max": [
+     0.4541,
+     1.0216,
+     1.3143
+    ],
+    "size": [
+     0.9119,
+     1.0216,
+     2.6111
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_hand_barrow_b",
+   "path": "res://assets/models/park/props/kilns/hand_barrow_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "hand_barrow variant b LOD0 (940 tris): A flat barrow parked with its handles up, ready for the next load. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.4775,
+     0,
+     -1.3061
+    ],
+    "max": [
+     0.4775,
+     0.8876,
+     1.3061
+    ],
+    "size": [
+     0.955,
+     0.8876,
+     2.6122
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_hand_barrow_b_lod1",
+   "path": "res://assets/models/park/props/kilns/hand_barrow_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "hand_barrow variant b LOD1 (470 tris): A flat barrow parked with its handles up, ready for the next load. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.4738,
+     0,
+     -1.3061
+    ],
+    "max": [
+     0.4738,
+     0.8838,
+     1.3093
+    ],
+    "size": [
+     0.9476,
+     0.8838,
+     2.6154
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_hand_barrow_b_lod2",
+   "path": "res://assets/models/park/props/kilns/hand_barrow_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "hand_barrow variant b LOD2 (274 tris): A flat barrow parked with its handles up, ready for the next load. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.4719,
+     0,
+     -1.3061
+    ],
+    "max": [
+     0.4719,
+     0.885,
+     1.3139
+    ],
+    "size": [
+     0.9438,
+     0.885,
+     2.62
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ladle_stand_a",
+   "path": "res://assets/models/park/props/kilns/ladle_stand_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ladle_stand variant a LOD0 (1404 tris): A pouring ladle resting in its fork, scraped clean, its long handles for two. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.9,
+     0,
+     -0.4414
+    ],
+    "max": [
+     1.9,
+     0.9587,
+     0.4414
+    ],
+    "size": [
+     3.8,
+     0.9587,
+     0.8828
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ladle_stand_a_lod1",
+   "path": "res://assets/models/park/props/kilns/ladle_stand_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ladle_stand variant a LOD1 (702 tris): A pouring ladle resting in its fork, scraped clean, its long handles for two. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.9,
+     0,
+     -0.4404
+    ],
+    "max": [
+     1.9,
+     0.9587,
+     0.4404
+    ],
+    "size": [
+     3.8,
+     0.9587,
+     0.8808
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ladle_stand_a_lod2",
+   "path": "res://assets/models/park/props/kilns/ladle_stand_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ladle_stand variant a LOD2 (210 tris): A pouring ladle resting in its fork, scraped clean, its long handles for two. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.9,
+     0,
+     -0.4481
+    ],
+    "max": [
+     1.9,
+     0.9534,
+     0.4481
+    ],
+    "size": [
+     3.8,
+     0.9534,
+     0.8962
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ladle_stand_b",
+   "path": "res://assets/models/park/props/kilns/ladle_stand_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ladle_stand variant b LOD0 (2172 tris): A pouring ladle resting in its fork, scraped clean, its long handles for two. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.9,
+     0,
+     -0.9293
+    ],
+    "max": [
+     1.9,
+     0.9587,
+     0.9293
+    ],
+    "size": [
+     3.8,
+     0.9587,
+     1.8586
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ladle_stand_b_lod1",
+   "path": "res://assets/models/park/props/kilns/ladle_stand_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ladle_stand variant b LOD1 (1086 tris): A pouring ladle resting in its fork, scraped clean, its long handles for two. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.9,
+     0,
+     -0.9275
+    ],
+    "max": [
+     1.9,
+     0.9587,
+     0.9282
+    ],
+    "size": [
+     3.8,
+     0.9587,
+     1.8557
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ladle_stand_b_lod2",
+   "path": "res://assets/models/park/props/kilns/ladle_stand_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ladle_stand variant b LOD2 (326 tris): A pouring ladle resting in its fork, scraped clean, its long handles for two. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.9,
+     0,
+     -0.9267
+    ],
+    "max": [
+     1.9,
+     0.9534,
+     0.9282
+    ],
+    "size": [
+     3.8,
+     0.9534,
+     1.8549
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_post_lamp_a",
+   "path": "res://assets/models/park/props/kilns/post_lamp_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "post_lamp variant a LOD0 (892 tris): A lamp on a post, hung low over the place where hands work. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.6726,
+     0,
+     -0.3498
+    ],
+    "max": [
+     0.6726,
+     3.4125,
+     0.3498
+    ],
+    "size": [
+     1.3452,
+     3.4125,
+     0.6996
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_post_lamp_a_lod1",
+   "path": "res://assets/models/park/props/kilns/post_lamp_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "post_lamp variant a LOD1 (446 tris): A lamp on a post, hung low over the place where hands work. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.672,
+     0,
+     -0.3506
+    ],
+    "max": [
+     0.6726,
+     3.4125,
+     0.3498
+    ],
+    "size": [
+     1.3446,
+     3.4125,
+     0.7004
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_post_lamp_a_lod2",
+   "path": "res://assets/models/park/props/kilns/post_lamp_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "post_lamp variant a LOD2 (210 tris): A lamp on a post, hung low over the place where hands work. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.6733,
+     0,
+     -0.3446
+    ],
+    "max": [
+     0.6706,
+     3.412,
+     0.3484
+    ],
+    "size": [
+     1.3439,
+     3.412,
+     0.693
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_post_lamp_b",
+   "path": "res://assets/models/park/props/kilns/post_lamp_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "post_lamp variant b LOD0 (1320 tris): A lamp on a post, hung low over the place where hands work. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.6783,
+     0,
+     -0.3511
+    ],
+    "max": [
+     0.6783,
+     2.5886,
+     0.3511
+    ],
+    "size": [
+     1.3566,
+     2.5886,
+     0.7022
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_post_lamp_b_lod1",
+   "path": "res://assets/models/park/props/kilns/post_lamp_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "post_lamp variant b LOD1 (660 tris): A lamp on a post, hung low over the place where hands work. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.6783,
+     0,
+     -0.3526
+    ],
+    "max": [
+     0.6783,
+     2.586,
+     0.3511
+    ],
+    "size": [
+     1.3566,
+     2.586,
+     0.7037
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_post_lamp_b_lod2",
+   "path": "res://assets/models/park/props/kilns/post_lamp_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "post_lamp variant b LOD2 (195 tris): A lamp on a post, hung low over the place where hands work. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.6785,
+     0,
+     -0.3541
+    ],
+    "max": [
+     0.6791,
+     2.5682,
+     0.3422
+    ],
+    "size": [
+     1.3576,
+     2.5682,
+     0.6963
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_pot_stack_a",
+   "path": "res://assets/models/park/props/kilns/pot_stack_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "pot_stack variant a LOD0 (1832 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.5,
+     0,
+     -0.65
+    ],
+    "max": [
+     1.5,
+     1.54,
+     0.65
+    ],
+    "size": [
+     3.0,
+     1.54,
+     1.3
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_pot_stack_a_lod1",
+   "path": "res://assets/models/park/props/kilns/pot_stack_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "pot_stack variant a LOD1 (916 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4885,
+     0,
+     -0.6385
+    ],
+    "max": [
+     1.4885,
+     1.5246,
+     0.6385
+    ],
+    "size": [
+     2.977,
+     1.5246,
+     1.277
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_pot_stack_a_lod2",
+   "path": "res://assets/models/park/props/kilns/pot_stack_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "pot_stack variant a LOD2 (267 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.5,
+     0,
+     -0.678
+    ],
+    "max": [
+     1.5,
+     1.509,
+     0.678
+    ],
+    "size": [
+     3.0,
+     1.509,
+     1.356
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_pot_stack_b",
+   "path": "res://assets/models/park/props/kilns/pot_stack_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "pot_stack variant b LOD0 (1908 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.5,
+     0,
+     -0.65
+    ],
+    "max": [
+     1.5,
+     1.54,
+     0.65
+    ],
+    "size": [
+     3.0,
+     1.54,
+     1.3
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_pot_stack_b_lod1",
+   "path": "res://assets/models/park/props/kilns/pot_stack_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "pot_stack variant b LOD1 (954 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4885,
+     0,
+     -0.6385
+    ],
+    "max": [
+     1.4885,
+     1.5246,
+     0.6385
+    ],
+    "size": [
+     2.977,
+     1.5246,
+     1.277
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_pot_stack_b_lod2",
+   "path": "res://assets/models/park/props/kilns/pot_stack_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "pot_stack variant b LOD2 (280 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.5,
+     0,
+     -0.678
+    ],
+    "max": [
+     1.5,
+     1.509,
+     0.678
+    ],
+    "size": [
+     3.0,
+     1.509,
+     1.356
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_pot_stack_c",
+   "path": "res://assets/models/park/props/kilns/pot_stack_c.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "pot_stack variant c LOD0 (836 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.5,
+     0,
+     -0.65
+    ],
+    "max": [
+     1.5,
+     1.46,
+     0.65
+    ],
+    "size": [
+     3.0,
+     1.46,
+     1.3
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_pot_stack_c_lod1",
+   "path": "res://assets/models/park/props/kilns/pot_stack_c_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "pot_stack variant c LOD1 (418 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4885,
+     0,
+     -0.6385
+    ],
+    "max": [
+     1.4885,
+     1.4446,
+     0.647
+    ],
+    "size": [
+     2.977,
+     1.4446,
+     1.2855
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_pot_stack_c_lod2",
+   "path": "res://assets/models/park/props/kilns/pot_stack_c_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "pot_stack variant c LOD2 (124 tris): Finished pots counted onto a plank, big ones at the foot, set aside to cool. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.5,
+     0,
+     -0.678
+    ],
+    "max": [
+     1.5,
+     1.3983,
+     0.6566
+    ],
+    "size": [
+     3.0,
+     1.3983,
+     1.3346
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rest_bench_a",
+   "path": "res://assets/models/park/props/kilns/rest_bench_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rest_bench variant a LOD0 (2488 tris): A bench with its kettle and as many cups as there are people on the shift. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.1,
+     0,
+     -0.25
+    ],
+    "max": [
+     1.1,
+     1.0817,
+     0.25
+    ],
+    "size": [
+     2.2,
+     1.0817,
+     0.5
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rest_bench_a_lod1",
+   "path": "res://assets/models/park/props/kilns/rest_bench_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rest_bench variant a LOD1 (1244 tris): A bench with its kettle and as many cups as there are people on the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.1,
+     0,
+     -0.25
+    ],
+    "max": [
+     1.1,
+     1.0817,
+     0.25
+    ],
+    "size": [
+     2.2,
+     1.0817,
+     0.5
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rest_bench_a_lod2",
+   "path": "res://assets/models/park/props/kilns/rest_bench_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rest_bench variant a LOD2 (372 tris): A bench with its kettle and as many cups as there are people on the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.0904,
+     0,
+     -0.2404
+    ],
+    "max": [
+     1.0904,
+     1.0757,
+     0.2404
+    ],
+    "size": [
+     2.1808,
+     1.0757,
+     0.4808
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rest_bench_b",
+   "path": "res://assets/models/park/props/kilns/rest_bench_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rest_bench variant b LOD0 (2296 tris): A bench with its kettle and as many cups as there are people on the shift. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.1,
+     0,
+     -0.25
+    ],
+    "max": [
+     1.1,
+     1.0817,
+     0.25
+    ],
+    "size": [
+     2.2,
+     1.0817,
+     0.5
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rest_bench_b_lod1",
+   "path": "res://assets/models/park/props/kilns/rest_bench_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rest_bench variant b LOD1 (1148 tris): A bench with its kettle and as many cups as there are people on the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.1,
+     0,
+     -0.25
+    ],
+    "max": [
+     1.1,
+     1.0817,
+     0.25
+    ],
+    "size": [
+     2.2,
+     1.0817,
+     0.5
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rest_bench_b_lod2",
+   "path": "res://assets/models/park/props/kilns/rest_bench_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rest_bench variant b LOD2 (344 tris): A bench with its kettle and as many cups as there are people on the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.0904,
+     0,
+     -0.2404
+    ],
+    "max": [
+     1.0904,
+     1.0757,
+     0.2404
+    ],
+    "size": [
+     2.1808,
+     1.0757,
+     0.4808
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rope_coil_a",
+   "path": "res://assets/models/park/props/kilns/rope_coil_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rope_coil variant a LOD0 (860 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.9883,
+     0,
+     -0.695
+    ],
+    "max": [
+     0.9883,
+     0.666,
+     0.695
+    ],
+    "size": [
+     1.9766,
+     0.666,
+     1.39
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rope_coil_a_lod1",
+   "path": "res://assets/models/park/props/kilns/rope_coil_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rope_coil variant a LOD1 (430 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.9911,
+     0,
+     -0.6979
+    ],
+    "max": [
+     0.9889,
+     0.6672,
+     0.6979
+    ],
+    "size": [
+     1.98,
+     0.6672,
+     1.3958
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rope_coil_a_lod2",
+   "path": "res://assets/models/park/props/kilns/rope_coil_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rope_coil variant a LOD2 (200 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.9911,
+     0,
+     -0.6993
+    ],
+    "max": [
+     0.9792,
+     0.6618,
+     0.6993
+    ],
+    "size": [
+     1.9703,
+     0.6618,
+     1.3986
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rope_coil_b",
+   "path": "res://assets/models/park/props/kilns/rope_coil_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rope_coil variant b LOD0 (1340 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.3358,
+     0,
+     -0.8614
+    ],
+    "max": [
+     1.3358,
+     0.7008,
+     0.8614
+    ],
+    "size": [
+     2.6716,
+     0.7008,
+     1.7228
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rope_coil_b_lod1",
+   "path": "res://assets/models/park/props/kilns/rope_coil_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rope_coil variant b LOD1 (670 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.3358,
+     0,
+     -0.8614
+    ],
+    "max": [
+     1.3358,
+     0.6984,
+     0.8614
+    ],
+    "size": [
+     2.6716,
+     0.6984,
+     1.7228
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_rope_coil_b_lod2",
+   "path": "res://assets/models/park/props/kilns/rope_coil_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "rope_coil variant b LOD2 (250 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.3295,
+     0,
+     -0.8642
+    ],
+    "max": [
+     1.3248,
+     0.6844,
+     0.864
+    ],
+    "size": [
+     2.6543,
+     0.6844,
+     1.7282
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_saggar_row_a",
+   "path": "res://assets/models/park/props/kilns/saggar_row_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "saggar_row variant a LOD0 (1980 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.8207,
+     0,
+     -0.8534
+    ],
+    "max": [
+     1.8207,
+     2.25,
+     0.8534
+    ],
+    "size": [
+     3.6414,
+     2.25,
+     1.7068
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_saggar_row_a_lod1",
+   "path": "res://assets/models/park/props/kilns/saggar_row_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "saggar_row variant a LOD1 (990 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.8207,
+     0,
+     -0.8534
+    ],
+    "max": [
+     1.8251,
+     2.247,
+     0.8607
+    ],
+    "size": [
+     3.6458,
+     2.247,
+     1.7141
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_saggar_row_a_lod2",
+   "path": "res://assets/models/park/props/kilns/saggar_row_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "saggar_row variant a LOD2 (296 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.8179,
+     0,
+     -0.8389
+    ],
+    "max": [
+     1.8164,
+     2.2435,
+     0.8653
+    ],
+    "size": [
+     3.6343,
+     2.2435,
+     1.7042
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_saggar_row_b",
+   "path": "res://assets/models/park/props/kilns/saggar_row_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "saggar_row variant b LOD0 (1048 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.2613,
+     0,
+     -0.8534
+    ],
+    "max": [
+     1.2613,
+     1.37,
+     0.8534
+    ],
+    "size": [
+     2.5226,
+     1.37,
+     1.7068
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_saggar_row_b_lod1",
+   "path": "res://assets/models/park/props/kilns/saggar_row_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "saggar_row variant b LOD1 (524 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.2613,
+     0,
+     -0.8534
+    ],
+    "max": [
+     1.2634,
+     1.37,
+     0.8538
+    ],
+    "size": [
+     2.5247,
+     1.37,
+     1.7072
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_saggar_row_b_lod2",
+   "path": "res://assets/models/park/props/kilns/saggar_row_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "saggar_row variant b LOD2 (156 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.2585,
+     0,
+     -0.8368
+    ],
+    "max": [
+     1.2518,
+     1.36,
+     0.8612
+    ],
+    "size": [
+     2.5103,
+     1.36,
+     1.698
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_saggar_row_c",
+   "path": "res://assets/models/park/props/kilns/saggar_row_c.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "saggar_row variant c LOD0 (1908 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -2.3807,
+     0,
+     -0.8534
+    ],
+    "max": [
+     2.3807,
+     1.81,
+     0.8534
+    ],
+    "size": [
+     4.7614,
+     1.81,
+     1.7068
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_saggar_row_c_lod1",
+   "path": "res://assets/models/park/props/kilns/saggar_row_c_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "saggar_row variant c LOD1 (954 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -2.3807,
+     0,
+     -0.8534
+    ],
+    "max": [
+     2.3847,
+     1.807,
+     0.8607
+    ],
+    "size": [
+     4.7654,
+     1.807,
+     1.7141
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_saggar_row_c_lod2",
+   "path": "res://assets/models/park/props/kilns/saggar_row_c_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "saggar_row variant c LOD2 (286 tris): Clay boxes in columns, the lid of the last one leaning where somebody looked in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -2.3779,
+     0,
+     -0.8313
+    ],
+    "max": [
+     2.3697,
+     1.7952,
+     0.8593
+    ],
+    "size": [
+     4.7476,
+     1.7952,
+     1.6906
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_salt_sacks_a",
+   "path": "res://assets/models/park/props/kilns/salt_sacks_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "salt_sacks variant a LOD0 (2156 tris): Raked salt in sacks, one open with the scoop left standing in it. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.2135,
+     0,
+     -0.879
+    ],
+    "max": [
+     1.2135,
+     1.1116,
+     0.879
+    ],
+    "size": [
+     2.427,
+     1.1116,
+     1.758
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_salt_sacks_a_lod1",
+   "path": "res://assets/models/park/props/kilns/salt_sacks_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "salt_sacks variant a LOD1 (1078 tris): Raked salt in sacks, one open with the scoop left standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.2149,
+     0,
+     -0.879
+    ],
+    "max": [
+     1.2135,
+     1.1116,
+     0.8785
+    ],
+    "size": [
+     2.4284,
+     1.1116,
+     1.7575
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_salt_sacks_a_lod2",
+   "path": "res://assets/models/park/props/kilns/salt_sacks_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "salt_sacks variant a LOD2 (322 tris): Raked salt in sacks, one open with the scoop left standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.2227,
+     0,
+     -0.8651
+    ],
+    "max": [
+     1.2101,
+     1.12,
+     0.8846
+    ],
+    "size": [
+     2.4328,
+     1.12,
+     1.7497
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_salt_sacks_b",
+   "path": "res://assets/models/park/props/kilns/salt_sacks_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "salt_sacks variant b LOD0 (1876 tris): Raked salt in sacks, one open with the scoop left standing in it. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.0156,
+     0,
+     -0.8312
+    ],
+    "max": [
+     1.0156,
+     1.1116,
+     0.8312
+    ],
+    "size": [
+     2.0312,
+     1.1116,
+     1.6624
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_salt_sacks_b_lod1",
+   "path": "res://assets/models/park/props/kilns/salt_sacks_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "salt_sacks variant b LOD1 (938 tris): Raked salt in sacks, one open with the scoop left standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.017,
+     0,
+     -0.8312
+    ],
+    "max": [
+     1.0156,
+     1.1116,
+     0.8307
+    ],
+    "size": [
+     2.0326,
+     1.1116,
+     1.6619
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_salt_sacks_b_lod2",
+   "path": "res://assets/models/park/props/kilns/salt_sacks_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "salt_sacks variant b LOD2 (280 tris): Raked salt in sacks, one open with the scoop left standing in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.0248,
+     0,
+     -0.8162
+    ],
+    "max": [
+     1.0151,
+     1.1113,
+     0.8385
+    ],
+    "size": [
+     2.0399,
+     1.1113,
+     1.6547
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_a",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherd_heap variant a LOD0 (688 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.4575,
+     0,
+     -1.4811
+    ],
+    "max": [
+     1.4575,
+     1.2725,
+     1.4811
+    ],
+    "size": [
+     2.915,
+     1.2725,
+     2.9622
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_a_lod1",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherd_heap variant a LOD1 (344 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4575,
+     0,
+     -1.455
+    ],
+    "max": [
+     1.4575,
+     1.2725,
+     1.4811
+    ],
+    "size": [
+     2.915,
+     1.2725,
+     2.9361
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_a_lod2",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherd_heap variant a LOD2 (200 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4575,
+     0,
+     -1.4482
+    ],
+    "max": [
+     1.4575,
+     1.2544,
+     1.4726
+    ],
+    "size": [
+     2.915,
+     1.2544,
+     2.9208
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_b",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherd_heap variant b LOD0 (568 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.0348,
+     0,
+     -1.0363
+    ],
+    "max": [
+     1.0348,
+     1.175,
+     1.0363
+    ],
+    "size": [
+     2.0696,
+     1.175,
+     2.0726
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_b_lod1",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherd_heap variant b LOD1 (284 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.0348,
+     0,
+     -1.0363
+    ],
+    "max": [
+     1.0432,
+     1.175,
+     1.0363
+    ],
+    "size": [
+     2.078,
+     1.175,
+     2.0726
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_b_lod2",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherd_heap variant b LOD2 (164 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.0277,
+     0,
+     -1.0363
+    ],
+    "max": [
+     1.0432,
+     1.1832,
+     1.0243
+    ],
+    "size": [
+     2.0709,
+     1.1832,
+     2.0606
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_c",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_c.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherd_heap variant c LOD0 (788 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.815,
+     0,
+     -1.925
+    ],
+    "max": [
+     1.815,
+     1.3917,
+     1.925
+    ],
+    "size": [
+     3.63,
+     1.3917,
+     3.85
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_c_lod1",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_c_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherd_heap variant c LOD1 (394 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.815,
+     0,
+     -1.9383
+    ],
+    "max": [
+     1.7786,
+     1.3857,
+     1.925
+    ],
+    "size": [
+     3.5936,
+     1.3857,
+     3.8633
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_c_lod2",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_c_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherd_heap variant c LOD2 (180 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.741,
+     0,
+     -1.8695
+    ],
+    "max": [
+     1.7786,
+     1.3604,
+     1.841
+    ],
+    "size": [
+     3.5196,
+     1.3604,
+     3.7105
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherds_a",
+   "path": "res://assets/models/park/props/kilns/sherds_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherds variant a LOD0 (1260 tris): A few sherds the broom has not come to yet. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.4063,
+     0,
+     -0.3687
+    ],
+    "max": [
+     0.4063,
+     0.155,
+     0.3687
+    ],
+    "size": [
+     0.8126,
+     0.155,
+     0.7374
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherds_a_lod1",
+   "path": "res://assets/models/park/props/kilns/sherds_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherds variant a LOD1 (630 tris): A few sherds the broom has not come to yet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.4069,
+     0,
+     -0.3682
+    ],
+    "max": [
+     0.4059,
+     0.155,
+     0.3684
+    ],
+    "size": [
+     0.8128,
+     0.155,
+     0.7366
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherds_a_lod2",
+   "path": "res://assets/models/park/props/kilns/sherds_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherds variant a LOD2 (188 tris): A few sherds the broom has not come to yet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.4091,
+     0,
+     -0.369
+    ],
+    "max": [
+     0.4076,
+     0.1464,
+     0.3685
+    ],
+    "size": [
+     0.8167,
+     0.1464,
+     0.7375
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherds_b",
+   "path": "res://assets/models/park/props/kilns/sherds_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherds variant b LOD0 (612 tris): A few sherds the broom has not come to yet. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.3999,
+     0,
+     -0.2749
+    ],
+    "max": [
+     0.3999,
+     0.1302,
+     0.2749
+    ],
+    "size": [
+     0.7998,
+     0.1302,
+     0.5498
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherds_b_lod1",
+   "path": "res://assets/models/park/props/kilns/sherds_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherds variant b LOD1 (306 tris): A few sherds the broom has not come to yet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.4018,
+     0,
+     -0.2724
+    ],
+    "max": [
+     0.3998,
+     0.1291,
+     0.2755
+    ],
+    "size": [
+     0.8016,
+     0.1291,
+     0.5479
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherds_b_lod2",
+   "path": "res://assets/models/park/props/kilns/sherds_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherds variant b LOD2 (92 tris): A few sherds the broom has not come to yet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.3968,
+     0,
+     -0.2833
+    ],
+    "max": [
+     0.4023,
+     0.1308,
+     0.2778
+    ],
+    "size": [
+     0.7991,
+     0.1308,
+     0.5611
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherds_c",
+   "path": "res://assets/models/park/props/kilns/sherds_c.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherds variant c LOD0 (1368 tris): A few sherds the broom has not come to yet. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -0.2543,
+     0,
+     -0.2856
+    ],
+    "max": [
+     0.2543,
+     0.1436,
+     0.2856
+    ],
+    "size": [
+     0.5086,
+     0.1436,
+     0.5712
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherds_c_lod1",
+   "path": "res://assets/models/park/props/kilns/sherds_c_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherds variant c LOD1 (684 tris): A few sherds the broom has not come to yet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.2544,
+     0,
+     -0.2848
+    ],
+    "max": [
+     0.2541,
+     0.1449,
+     0.2863
+    ],
+    "size": [
+     0.5085,
+     0.1449,
+     0.5711
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_sherds_c_lod2",
+   "path": "res://assets/models/park/props/kilns/sherds_c_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "sherds variant c LOD2 (204 tris): A few sherds the broom has not come to yet. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -0.2561,
+     0,
+     -0.2744
+    ],
+    "max": [
+     0.2569,
+     0.1459,
+     0.286
+    ],
+    "size": [
+     0.513,
+     0.1459,
+     0.5604
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_timber_rick_a",
+   "path": "res://assets/models/park/props/kilns/timber_rick_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "timber_rick variant a LOD0 (800 tris): Split wood for the long fires, bark side up, chocked at both ends. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.3587,
+     0,
+     -1.503
+    ],
+    "max": [
+     1.3587,
+     1.4538,
+     1.503
+    ],
+    "size": [
+     2.7174,
+     1.4538,
+     3.006
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_timber_rick_a_lod1",
+   "path": "res://assets/models/park/props/kilns/timber_rick_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "timber_rick variant a LOD1 (400 tris): Split wood for the long fires, bark side up, chocked at both ends. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.3587,
+     0,
+     -1.4915
+    ],
+    "max": [
+     1.3587,
+     1.4393,
+     1.4915
+    ],
+    "size": [
+     2.7174,
+     1.4393,
+     2.983
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_timber_rick_a_lod2",
+   "path": "res://assets/models/park/props/kilns/timber_rick_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "timber_rick variant a LOD2 (234 tris): Split wood for the long fires, bark side up, chocked at both ends. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.3587,
+     0,
+     -1.4915
+    ],
+    "max": [
+     1.3587,
+     1.4768,
+     1.4915
+    ],
+    "size": [
+     2.7174,
+     1.4768,
+     2.983
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_timber_rick_b",
+   "path": "res://assets/models/park/props/kilns/timber_rick_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "timber_rick variant b LOD0 (488 tris): Split wood for the long fires, bark side up, chocked at both ends. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.3899,
+     0,
+     -1.1624
+    ],
+    "max": [
+     1.3899,
+     1.1548,
+     1.1624
+    ],
+    "size": [
+     2.7798,
+     1.1548,
+     2.3248
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_timber_rick_b_lod1",
+   "path": "res://assets/models/park/props/kilns/timber_rick_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "timber_rick variant b LOD1 (244 tris): Split wood for the long fires, bark side up, chocked at both ends. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.3899,
+     0,
+     -1.153
+    ],
+    "max": [
+     1.3899,
+     1.1397,
+     1.153
+    ],
+    "size": [
+     2.7798,
+     1.1397,
+     2.306
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_timber_rick_b_lod2",
+   "path": "res://assets/models/park/props/kilns/timber_rick_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "timber_rick variant b LOD2 (111 tris): Split wood for the long fires, bark side up, chocked at both ends. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.3899,
+     0,
+     -1.1648
+    ],
+    "max": [
+     1.3899,
+     1.1913,
+     1.1122
+    ],
+    "size": [
+     2.7798,
+     1.1913,
+     2.277
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_tool_rack_a",
+   "path": "res://assets/models/park/props/kilns/tool_rack_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "tool_rack variant a LOD0 (1300 tris): Long tongs and pokers against a rail, longest at the back; the hot end always stands down. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.15,
+     0,
+     -0.6387
+    ],
+    "max": [
+     1.15,
+     2.6852,
+     0.6387
+    ],
+    "size": [
+     2.3,
+     2.6852,
+     1.2774
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_tool_rack_a_lod1",
+   "path": "res://assets/models/park/props/kilns/tool_rack_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "tool_rack variant a LOD1 (650 tris): Long tongs and pokers against a rail, longest at the back; the hot end always stands down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.15,
+     0,
+     -0.6387
+    ],
+    "max": [
+     1.15,
+     2.684,
+     0.6387
+    ],
+    "size": [
+     2.3,
+     2.684,
+     1.2774
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_tool_rack_a_lod2",
+   "path": "res://assets/models/park/props/kilns/tool_rack_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "tool_rack variant a LOD2 (304 tris): Long tongs and pokers against a rail, longest at the back; the hot end always stands down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.15,
+     0,
+     -0.6312
+    ],
+    "max": [
+     1.1384,
+     2.6708,
+     0.6405
+    ],
+    "size": [
+     2.2884,
+     2.6708,
+     1.2717
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_tool_rack_b",
+   "path": "res://assets/models/park/props/kilns/tool_rack_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "tool_rack variant b LOD0 (2012 tris): Long tongs and pokers against a rail, longest at the back; the hot end always stands down. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.153,
+     0,
+     -0.7294
+    ],
+    "max": [
+     1.153,
+     2.6852,
+     0.7294
+    ],
+    "size": [
+     2.306,
+     2.6852,
+     1.4588
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_tool_rack_b_lod1",
+   "path": "res://assets/models/park/props/kilns/tool_rack_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "tool_rack variant b LOD1 (1006 tris): Long tongs and pokers against a rail, longest at the back; the hot end always stands down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.153,
+     0,
+     -0.7294
+    ],
+    "max": [
+     1.153,
+     2.684,
+     0.7294
+    ],
+    "size": [
+     2.306,
+     2.684,
+     1.4588
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_tool_rack_b_lod2",
+   "path": "res://assets/models/park/props/kilns/tool_rack_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "tool_rack variant b LOD2 (378 tris): Long tongs and pokers against a rail, longest at the back; the hot end always stands down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.1373,
+     0,
+     -0.7219
+    ],
+    "max": [
+     1.1454,
+     2.67,
+     0.7401
+    ],
+    "size": [
+     2.2827,
+     2.67,
+     1.462
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ware_rack_a",
+   "path": "res://assets/models/park/props/kilns/ware_rack_a.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ware_rack variant a LOD0 (1716 tris): Boards of bowls drying on a rack, each board carried in by one pair of arms. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.95,
+     0,
+     -0.485
+    ],
+    "max": [
+     1.95,
+     2.5,
+     0.485
+    ],
+    "size": [
+     3.9,
+     2.5,
+     0.97
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ware_rack_a_lod1",
+   "path": "res://assets/models/park/props/kilns/ware_rack_a_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ware_rack variant a LOD1 (858 tris): Boards of bowls drying on a rack, each board carried in by one pair of arms. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.9469,
+     0,
+     -0.4725
+    ],
+    "max": [
+     1.9469,
+     2.475,
+     0.4725
+    ],
+    "size": [
+     3.8938,
+     2.475,
+     0.945
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ware_rack_a_lod2",
+   "path": "res://assets/models/park/props/kilns/ware_rack_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ware_rack variant a LOD2 (400 tris): Boards of bowls drying on a rack, each board carried in by one pair of arms. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.9588,
+     0,
+     -0.4725
+    ],
+    "max": [
+     1.9588,
+     2.5,
+     0.4725
+    ],
+    "size": [
+     3.9176,
+     2.5,
+     0.945
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ware_rack_b",
+   "path": "res://assets/models/park/props/kilns/ware_rack_b.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ware_rack variant b LOD0 (1536 tris): Boards of bowls drying on a rack, each board carried in by one pair of arms. Deterministic; polished and baked."
+   },
+   "bounds": {
+    "min": [
+     -1.45,
+     0,
+     -0.485
+    ],
+    "max": [
+     1.45,
+     2.9,
+     0.485
+    ],
+    "size": [
+     2.9,
+     2.9,
+     0.97
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ware_rack_b_lod1",
+   "path": "res://assets/models/park/props/kilns/ware_rack_b_lod1.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ware_rack variant b LOD1 (768 tris): Boards of bowls drying on a rack, each board carried in by one pair of arms. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4469,
+     0,
+     -0.4715
+    ],
+    "max": [
+     1.4469,
+     2.874,
+     0.4725
+    ],
+    "size": [
+     2.8938,
+     2.874,
+     0.944
+    ]
+   }
+  },
+  {
+   "id": "dprop_kilns_ware_rack_b_lod2",
+   "path": "res://assets/models/park/props/kilns/ware_rack_b_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/kilns.py",
+    "notes": "ware_rack variant b LOD2 (360 tris): Boards of bowls drying on a rack, each board carried in by one pair of arms. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.4588,
+     0,
+     -0.485
+    ],
+    "max": [
+     1.4588,
+     2.9,
+     0.485
+    ],
+    "size": [
+     2.9176,
+     2.9,
+     0.97
+    ]
+   }
+  },
+  {
    "id": "dprop_pit_assay_bench_a",
    "path": "res://assets/models/park/props/pit/assay_bench_a.glb",
    "class": "dress_prop",
@@ -49109,6 +53245,72 @@
    }
   },
   {
+   "id": "track_gnomon",
+   "path": "res://assets/models/park/track_gnomon.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a clay stair 15 m high with two marked arcs"
+   }
+  },
+  {
+   "id": "track_ladle_crane",
+   "path": "res://assets/models/park/track_ladle_crane.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a timber gantry of 34 m with a clay-lined ladle on chains"
+   }
+  },
+  {
+   "id": "track_mould",
+   "path": "res://assets/models/park/track_mould.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a clay bell mould in bronze straps, and the core of the next"
+   }
+  },
+  {
+   "id": "track_mouth",
+   "path": "res://assets/models/park/track_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a gateway of pale clay blocks over a siding, 22 m clear; size [6, 27, 42]"
+   }
+  },
+  {
+   "id": "track_seesaw",
+   "path": "res://assets/models/park/track_seesaw.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a bronze beam of 60 m on a clay cradle, its near end on the ground"
+   }
+  },
+  {
+   "id": "track_star_rings",
+   "path": "res://assets/models/park/track_star_rings.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "bronze rings within rings on a round clay table"
+   }
+  },
+  {
    "id": "tube_mouth_lip",
    "path": "res://assets/models/park/tube_mouth_lip.glb",
    "class": "landform",
@@ -53071,6 +57273,116 @@
    "exception_why": "One in the game, passed at a few metres; the moving parts are surfaces of their own."
   },
   {
+   "id": "great_mouth",
+   "path": "res://assets/models/world_four/great_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "the glazed brick that shuts a mouth 22 m wide, in one skin of 22 lumps, each on its own bone, and the dark behind them"
+   }
+  },
+  {
+   "id": "great_post",
+   "path": "res://assets/models/world_four/great_post.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "a stone post 24 m high in bronze bands, and the ten lumps it breaks into"
+   }
+  },
+  {
+   "id": "great_rim",
+   "path": "res://assets/models/world_four/great_rim.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "the arcade on the rim of the last bowl, in bays of 30 m: whole, and in one mesh the two that are rare, with its arch broken and a pier alone"
+   }
+  },
+  {
+   "id": "great_spout",
+   "path": "res://assets/models/world_four/great_spout.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "two leaning piers and the bronze trough of the water that fills the basin"
+   }
+  },
+  {
+   "id": "great_stack",
+   "path": "res://assets/models/world_four/great_stack.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "a brick chimney 62 m high in bronze hoops, with its flue down the slope"
+   }
+  },
+  {
+   "id": "great_vault",
+   "path": "res://assets/models/world_four/great_vault.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "a ribbed brick vault 160 m across, open on one side, with a round hole at its top"
+   }
+  },
+  {
+   "id": "track_bell",
+   "path": "res://assets/models/world_four/track_bell.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/bell_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a bell of one metre, its clapper, its gate and the cups on the gate's beam, each its own mesh"
+   }
+  },
+  {
+   "id": "track_brick",
+   "path": "res://assets/models/world_four/track_brick.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/sidings_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "one glazed brick of the wall that shuts a gateway, and the dark sheet between them"
+   }
+  },
+  {
+   "id": "track_great_ball",
+   "path": "res://assets/models/world_four/track_great_ball.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "res://src/presentation/great_stone.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "the great ball, 16 m across: stone, a mended crack, four riveted bands, each its own mesh"
+   }
+  },
+  {
+   "id": "track_points",
+   "path": "res://assets/models/world_four/track_points.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/sidings_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "the points of a siding: post, turning hand, a link of the tongue, its mark, a lamp on a rod and a flame, each its own mesh"
+   }
+  },
+  {
    "id": "w4_brush",
    "path": "res://assets/models/world_four/w4_brush.glb",
    "class": "enemy",
@@ -53078,7 +57390,7 @@
    "loader": "res://src/presentation/sweeper_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_world4_crews.py",
-    "note": "World 4 sweepers 6 m rotating round brush: smooth bronze hub, 36 uneven tapered bristle tufts reaching ground, twin-arm push yoke with rear casters."
+    "note": "World 4 sweepers 6 m rotating round brush: smooth bronze hub, 36 uneven tapered bristle tufts reaching ground, twin-arm push yoke with rear casters and an upper rail to hold it by when it is tipped up."
    }
   },
   {
@@ -53100,7 +57412,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_world4_crews.py",
-    "note": "World 4 stoker crew body: clay kiln-skittle, bronze joints/neck collar, ash sleeves, arched crown lantern rod, dark brown belly hopper."
+    "note": "World 4 stoker, one skin with a bone in each joint: hips, chest, head, swinging lamp, two-part arms and legs, hands, boots. The load it throws is a mesh of its own."
    }
   },
   {
@@ -53111,7 +57423,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_world4_crews.py",
-    "note": "World 4 stoker crew body carrying a coal shovel low at the side."
+    "note": "World 4 stoker as w4_stoker, with a shovel both hands hold."
    }
   },
   {
@@ -53122,7 +57434,18 @@
    "loader": "res://src/presentation/sweeper_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_world4_crews.py",
-    "note": "World 4 groove sweeper body: 1.9 m wide flared bristle skirt, clay torso, ash mantle, bronze hoop, brow lamp +4 cm forward, soft tail lamp."
+    "note": "World 4 groove sweeper, one skin with a bone in each joint: a swinging 1.9 m bristle skirt that shows the boots, hips, chest, head with a brow lamp, two-part arms and legs, hands."
+   }
+  },
+  {
+   "id": "w4_warden_glaze",
+   "path": "res://assets/models/world_four/w4_warden_glaze.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/glaze_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/glaze_warden.py",
+    "note": "The glazed four-legged Warden: one skinned body, four plates that come off whole, the flue's lid. Posed in code (glaze_pose.gd)."
    }
   },
   {
@@ -64655,7 +68978,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "tris": 26000
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w1_juniper_a",
@@ -64666,7 +68993,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "tris": 26000
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w1_juniper_b",
@@ -64721,7 +69052,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w1_reeds_a",
@@ -64743,7 +69078,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w1_saguaro_png",
@@ -64875,7 +69214,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w2_fern_a",
@@ -64941,7 +69284,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w3_cushion_a",
@@ -64963,7 +69310,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "plant_w3_pine_b",
@@ -64974,7 +69325,11 @@
    "provenance": {
     "recipe": "tools/blender/plants/models.py",
     "note": "Built from nothing, deterministic."
-   }
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
    "id": "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
@@ -71289,6 +75644,141 @@
   "dprop_islands_winch_drum_b",
   "dprop_islands_winch_drum_b_lod1",
   "dprop_islands_winch_drum_b_lod2",
+  "dprop_kilns_brick_bits_a",
+  "dprop_kilns_brick_bits_a_lod1",
+  "dprop_kilns_brick_bits_a_lod2",
+  "dprop_kilns_brick_bits_b",
+  "dprop_kilns_brick_bits_b_lod1",
+  "dprop_kilns_brick_bits_b_lod2",
+  "dprop_kilns_brick_pile_a",
+  "dprop_kilns_brick_pile_a_lod1",
+  "dprop_kilns_brick_pile_a_lod2",
+  "dprop_kilns_brick_pile_b",
+  "dprop_kilns_brick_pile_b_lod1",
+  "dprop_kilns_brick_pile_b_lod2",
+  "dprop_kilns_brick_pile_c",
+  "dprop_kilns_brick_pile_c_lod1",
+  "dprop_kilns_brick_pile_c_lod2",
+  "dprop_kilns_broom_rack_a",
+  "dprop_kilns_broom_rack_a_lod1",
+  "dprop_kilns_broom_rack_a_lod2",
+  "dprop_kilns_broom_rack_b",
+  "dprop_kilns_broom_rack_b_lod1",
+  "dprop_kilns_broom_rack_b_lod2",
+  "dprop_kilns_casting_flask_a",
+  "dprop_kilns_casting_flask_a_lod1",
+  "dprop_kilns_casting_flask_a_lod2",
+  "dprop_kilns_casting_flask_b",
+  "dprop_kilns_casting_flask_b_lod1",
+  "dprop_kilns_casting_flask_b_lod2",
+  "dprop_kilns_clay_tub_a",
+  "dprop_kilns_clay_tub_a_lod1",
+  "dprop_kilns_clay_tub_a_lod2",
+  "dprop_kilns_clay_tub_b",
+  "dprop_kilns_clay_tub_b_lod1",
+  "dprop_kilns_clay_tub_b_lod2",
+  "dprop_kilns_coal_heap_a",
+  "dprop_kilns_coal_heap_a_lod1",
+  "dprop_kilns_coal_heap_a_lod2",
+  "dprop_kilns_coal_heap_b",
+  "dprop_kilns_coal_heap_b_lod1",
+  "dprop_kilns_coal_heap_b_lod2",
+  "dprop_kilns_glaze_board_a",
+  "dprop_kilns_glaze_board_a_lod1",
+  "dprop_kilns_glaze_board_a_lod2",
+  "dprop_kilns_glaze_board_b",
+  "dprop_kilns_glaze_board_b_lod1",
+  "dprop_kilns_glaze_board_b_lod2",
+  "dprop_kilns_hand_barrow_a",
+  "dprop_kilns_hand_barrow_a_lod1",
+  "dprop_kilns_hand_barrow_a_lod2",
+  "dprop_kilns_hand_barrow_b",
+  "dprop_kilns_hand_barrow_b_lod1",
+  "dprop_kilns_hand_barrow_b_lod2",
+  "dprop_kilns_ladle_stand_a",
+  "dprop_kilns_ladle_stand_a_lod1",
+  "dprop_kilns_ladle_stand_a_lod2",
+  "dprop_kilns_ladle_stand_b",
+  "dprop_kilns_ladle_stand_b_lod1",
+  "dprop_kilns_ladle_stand_b_lod2",
+  "dprop_kilns_post_lamp_a",
+  "dprop_kilns_post_lamp_a_lod1",
+  "dprop_kilns_post_lamp_a_lod2",
+  "dprop_kilns_post_lamp_b",
+  "dprop_kilns_post_lamp_b_lod1",
+  "dprop_kilns_post_lamp_b_lod2",
+  "dprop_kilns_pot_stack_a",
+  "dprop_kilns_pot_stack_a_lod1",
+  "dprop_kilns_pot_stack_a_lod2",
+  "dprop_kilns_pot_stack_b",
+  "dprop_kilns_pot_stack_b_lod1",
+  "dprop_kilns_pot_stack_b_lod2",
+  "dprop_kilns_pot_stack_c",
+  "dprop_kilns_pot_stack_c_lod1",
+  "dprop_kilns_pot_stack_c_lod2",
+  "dprop_kilns_rest_bench_a",
+  "dprop_kilns_rest_bench_a_lod1",
+  "dprop_kilns_rest_bench_a_lod2",
+  "dprop_kilns_rest_bench_b",
+  "dprop_kilns_rest_bench_b_lod1",
+  "dprop_kilns_rest_bench_b_lod2",
+  "dprop_kilns_rope_coil_a",
+  "dprop_kilns_rope_coil_a_lod1",
+  "dprop_kilns_rope_coil_a_lod2",
+  "dprop_kilns_rope_coil_b",
+  "dprop_kilns_rope_coil_b_lod1",
+  "dprop_kilns_rope_coil_b_lod2",
+  "dprop_kilns_saggar_row_a",
+  "dprop_kilns_saggar_row_a_lod1",
+  "dprop_kilns_saggar_row_a_lod2",
+  "dprop_kilns_saggar_row_b",
+  "dprop_kilns_saggar_row_b_lod1",
+  "dprop_kilns_saggar_row_b_lod2",
+  "dprop_kilns_saggar_row_c",
+  "dprop_kilns_saggar_row_c_lod1",
+  "dprop_kilns_saggar_row_c_lod2",
+  "dprop_kilns_salt_sacks_a",
+  "dprop_kilns_salt_sacks_a_lod1",
+  "dprop_kilns_salt_sacks_a_lod2",
+  "dprop_kilns_salt_sacks_b",
+  "dprop_kilns_salt_sacks_b_lod1",
+  "dprop_kilns_salt_sacks_b_lod2",
+  "dprop_kilns_sherd_heap_a",
+  "dprop_kilns_sherd_heap_a_lod1",
+  "dprop_kilns_sherd_heap_a_lod2",
+  "dprop_kilns_sherd_heap_b",
+  "dprop_kilns_sherd_heap_b_lod1",
+  "dprop_kilns_sherd_heap_b_lod2",
+  "dprop_kilns_sherd_heap_c",
+  "dprop_kilns_sherd_heap_c_lod1",
+  "dprop_kilns_sherd_heap_c_lod2",
+  "dprop_kilns_sherds_a",
+  "dprop_kilns_sherds_a_lod1",
+  "dprop_kilns_sherds_a_lod2",
+  "dprop_kilns_sherds_b",
+  "dprop_kilns_sherds_b_lod1",
+  "dprop_kilns_sherds_b_lod2",
+  "dprop_kilns_sherds_c",
+  "dprop_kilns_sherds_c_lod1",
+  "dprop_kilns_sherds_c_lod2",
+  "dprop_kilns_timber_rick_a",
+  "dprop_kilns_timber_rick_a_lod1",
+  "dprop_kilns_timber_rick_a_lod2",
+  "dprop_kilns_timber_rick_b",
+  "dprop_kilns_timber_rick_b_lod1",
+  "dprop_kilns_timber_rick_b_lod2",
+  "dprop_kilns_tool_rack_a",
+  "dprop_kilns_tool_rack_a_lod1",
+  "dprop_kilns_tool_rack_a_lod2",
+  "dprop_kilns_tool_rack_b",
+  "dprop_kilns_tool_rack_b_lod1",
+  "dprop_kilns_tool_rack_b_lod2",
+  "dprop_kilns_ware_rack_a",
+  "dprop_kilns_ware_rack_a_lod1",
+  "dprop_kilns_ware_rack_a_lod2",
+  "dprop_kilns_ware_rack_b",
+  "dprop_kilns_ware_rack_b_lod1",
+  "dprop_kilns_ware_rack_b_lod2",
   "dprop_pit_assay_bench_a",
   "dprop_pit_assay_bench_a_lod1",
   "dprop_pit_assay_bench_a_lod2",
@@ -72080,9 +76570,15 @@
   "grapple_tarn_head",
   "grapple_tarn_line",
   "grapple_tarn_mount",
+  "great_mouth",
+  "great_post",
+  "great_rim",
   "great_room_deck",
   "great_room_deck_detail1",
   "great_room_deck_detail2",
+  "great_spout",
+  "great_stack",
+  "great_vault",
   "gyro_jammer_clips",
   "half_pipe_concrete",
   "half_pipe_concrete_detail1",
@@ -72301,6 +76797,23 @@
   "kicker_wedge_detail1",
   "kicker_wedge_detail2",
   "kicker_wedge_stripes",
+  "kilns_bottle_kiln",
+  "kilns_bottle_kiln_lod1",
+  "kilns_bottle_kiln_lod2",
+  "kilns_dragon_end",
+  "kilns_dragon_end_lod1",
+  "kilns_dragon_mouth",
+  "kilns_dragon_mouth_lod1",
+  "kilns_dragon_step",
+  "kilns_dragon_step_lod1",
+  "kilns_far_kiln",
+  "kilns_glass_gather",
+  "kilns_glass_hall",
+  "kilns_hearth",
+  "kilns_kiln_wicket",
+  "kilns_saggars",
+  "kilns_salt_pan",
+  "kilns_yard_eye",
   "kite_drone_clips",
   "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
   "lamp_curve_module",
@@ -72324,6 +76837,11 @@
   "landmark_penstock_tower_detail2",
   "landmark_penstock_tower_far",
   "landmark_penstock_tower_mid",
+  "landmark_ridge_gate",
+  "landmark_ridge_gate_detail1",
+  "landmark_ridge_gate_detail2",
+  "landmark_ridge_gate_far",
+  "landmark_ridge_gate_mid",
   "landmark_sinkhole",
   "landmark_sinkhole_detail1",
   "landmark_sinkhole_detail2",
@@ -72340,6 +76858,11 @@
   "landmark_spire_detail2",
   "landmark_spire_far",
   "landmark_spire_mid",
+  "landmark_top_station",
+  "landmark_top_station_detail1",
+  "landmark_top_station_detail2",
+  "landmark_top_station_far",
+  "landmark_top_station_mid",
   "lane_chute_a",
   "lane_chute_a_lod1",
   "lane_chute_a_lod2",
@@ -73626,6 +78149,16 @@
   "trace_wall_split_normal.png",
   "trace_wall_split_surface.png",
   "trace_washer",
+  "track_bell",
+  "track_brick",
+  "track_gnomon",
+  "track_great_ball",
+  "track_ladle_crane",
+  "track_mould",
+  "track_mouth",
+  "track_points",
+  "track_seesaw",
+  "track_star_rings",
   "tractor_seat",
   "trail_any_downbeat",
   "trail_atlas.png",
@@ -73939,6 +78472,7 @@
   "w4_stoker",
   "w4_stoker_shovel",
   "w4_sweeper",
+  "w4_warden_glaze",
   "waking_broom",
   "waking_chute",
   "waking_climb_bolt",

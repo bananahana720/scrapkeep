@@ -86,6 +86,7 @@ const SCENERY_PATHS := {
 	"spillway_scenery": "res://src/presentation/spillway_scenery.gd",
 	"dig_scenery": "res://src/presentation/dig_scenery.gd",
 	"highdraft_scenery": "res://src/presentation/highdraft_scenery.gd",
+	"embers_scenery": "res://src/presentation/embers_scenery.gd",
 }
 const FAR_LAND_PATH := "res://src/presentation/far_land.gd"
 const PARK_AHEAD_PATH := "res://src/presentation/park_ahead.gd"

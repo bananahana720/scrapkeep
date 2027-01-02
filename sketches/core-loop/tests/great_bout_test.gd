@@ -253,16 +253,18 @@ func _initialize() -> void:
 	for i in 120:
 		bout.step(1.0 / 90)
 	var jump := 0.0
-	var turned: Basis = bout.body().global_basis
+	var turned: Basis = bout.body().skin.global_basis
 	for i in 20 * 90:
 		if i % 300 == 0:
 			_run_at(hand, bout, bout.speed.cross(Vector3.UP), 28.0)
 		else:
 			hand.at.y = 500
 		bout.step(1.0 / 90)
-		jump = maxf(jump, turned.get_rotation_quaternion().angle_to(bout.body().global_basis.get_rotation_quaternion()) * 90.0)
-		turned = bout.body().global_basis
-	t.check("its skin never jerks, however it is pushed", jump < 10.0, "%.1f rad/s" % jump)
+		jump = maxf(jump, turned.get_rotation_quaternion().angle_to(bout.body().skin.global_basis.get_rotation_quaternion()) * 90.0)
+		turned = bout.body().skin.global_basis
+	# How fast its solid may turn with it is great_skin_test's.
+	t.check("the stone that is seen turns as it rolls", not turned.is_equal_approx(bout.global_basis))
+	var _seen: bool = t.check("its skin never jerks, however it is pushed", jump < 10.0, "%.1f rad/s" % jump)
 	hand.at.y = 500
 	for i in 120:
 		bout.step(1.0 / 90)
@@ -274,5 +276,5 @@ func _initialize() -> void:
 	hand.at = bout.centre() + bout.way() * (GreatBout.RADIUS + 1.0) + Vector3.DOWN * 5.0
 	hand.state.velocity = Vector3.ZERO
 	bout.step(1.0 / 90)
-	t.check("standing in its way throws you clear", hits.size() == 1 and pushes.is_empty() and hits[0].y > 10.0, str(hits))
+	var _clear := t.check("standing in its way throws you clear", hits.size() == 1 and pushes.is_empty() and hits[0].y > 10.0, str(hits))
 	quit(t.verdict())

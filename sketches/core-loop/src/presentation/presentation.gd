@@ -3,11 +3,15 @@ extends Node
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
+const SidingsView := preload("res://src/presentation/sidings_view.gd")
+const GreatRound := preload("res://src/world/great_round.gd")
 const PrizeView := preload("res://src/presentation/prize_view.gd")
 const HeatSounds := preload("res://src/presentation/heat_sounds.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const StokerView := preload("res://src/presentation/stoker_view.gd")
 const SweeperView := preload("res://src/presentation/sweeper_view.gd")
+const BellView := preload("res://src/presentation/bell_view.gd")
+const GrooveView := preload("res://src/presentation/groove_view.gd")
 const GreatView := preload("res://src/presentation/great_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const RamReady := preload("res://src/presentation/ram_ready.gd")
@@ -144,6 +148,7 @@ const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
 const CREW_HEARD_M := 55.0
 const CREW_FAINTER_M := 45.0
+const SHAKE_FELT_M := 170.0
 const CRATER_SCENERY := "res://src/presentation/crater_scenery.gd"
 
 
@@ -171,6 +176,16 @@ func _hear_crew(at: Vector3, db: float, pitch: float, sound: String) -> void:
 	var far := maxf(0.0, at.distance_to(here) - CREW_HEARD_M)
 	var sounds: Object = audio
 	sounds.call("play_at", "boss_phase_changed", here + (at - here).limit_length(CREW_HEARD_M), db - far / CREW_FAINTER_M, pitch, "SFX", sound)
+
+
+# Something heavy far away is hardly felt.
+func _shake_from(much: float, seconds: float, at: Vector3) -> void:
+	var player: Object = ctx.player
+	var camera: Object = ctx.camera
+	var here: Vector3 = player.call("shown_position")
+	var near := clampf(1.0 - at.distance_to(here) / SHAKE_FELT_M, 0.0, 1.0)
+	if near > 0.0:
+		camera.call("shake", much * near * near, seconds)
 
 
 func setup(ctx_ref, staged := false) -> void:
@@ -226,7 +241,7 @@ func setup(ctx_ref, staged := false) -> void:
 			drop_raised.call_deferred())
 		var heat_view := HeatView.new()
 		add_child(heat_view)
-		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
+		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works, Callable(ctx.terrain, "height")))
 		var heat_sounds := HeatSounds.new()
 		add_child(heat_sounds)
 		@warning_ignore("unsafe_method_access")
@@ -245,12 +260,25 @@ func setup(ctx_ref, staged := false) -> void:
 				view.show_signs(one.stone, _hear_crew, ctx.player.shown_position, Callable(ctx.terrain, "height"))
 				view.show_ball(ctx.camera.shake, one.roads)
 				SweeperView.new().show_crew(one.crew, _hear_crew, ctx.camera.shake, i + 1))
-		ctx.events.great_ball_rolls.connect(func(ball: Node3D) -> void:
+		ctx.events.great_ball_rolls.connect(func(ball: GreatRound) -> void:
 			var show := GreatShow.new()
 			ball.add_child(show)
 			show.setup(ctx.player, ctx.camera, audio)
 			show.follow(ball)
-			ball.flattened.connect(show.flattened))
+			var _flat := ball.flattened.connect(show.flattened)
+			var groove := GrooveView.new()
+			ball.add_child(groove)
+			groove.lay(ball.path, Callable(ctx.terrain, "height"))
+			# Its shadow runs before it, the grit hops and it rumbles, on the round and on every siding.
+			GreatView.new().show_signs(ball, _hear_crew, Callable(ctx.player, "shown_position"), Callable(ctx.terrain, "height")))
+		SignalLifetime.listen(self, ctx.events.sidings_laid, func(sidings: Node3D) -> void:
+			var points := SidingsView.new()
+			points.show_sidings(sidings, _hear_crew, _shake_from, Callable(ctx.terrain, "height"))
+			_points = points)
+		SignalLifetime.listen(self, ctx.events.bells_hung, func(bells: Node3D) -> void:
+			BellView.new().show_bells(bells, _hear_crew)
+			if is_instance_valid(_points):
+				_points.mark_bells(bells))
 		ctx.events.prizes_hung.connect(func(prizes: Node3D) -> void:
 			var show := PrizeView.new()
 			prizes.add_child(show)
@@ -547,6 +575,7 @@ func drop_raised() -> void:
 
 
 var _boils_wired := false
+var _points: SidingsView
 var _boil_marker := {}
 var _boil_marker_at := Vector3.ZERO
 

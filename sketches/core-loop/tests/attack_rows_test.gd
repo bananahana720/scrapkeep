@@ -7,6 +7,7 @@
 # ROWS hash 2004200126 -> 3928251352; overflow_cashed has a sound of its own; every older row as it was.
 # ROWS hash 3928251352 -> 1997578310; one new row, machine_thrown; every older row as it was.
 # ROWS hash 1997578310 -> 334390783; new rows for the park table: a shot, its phase, the end of a chain; every older row as it was.
+# ROWS hash 2364756559 -> 1315979718; one new row, sidings_laid; every older row as it was.
 # PLANT --plant-unused-warden -> [voices by reference]
 extends SceneTree
 # guards: src/presentation/arena_waking_machine.gd warm_models
@@ -18,7 +19,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 # The Wardens whose fights have blows of their own. Each names the rows it uses in ATTACK_IDS.
-const WARDEN_FIGHTS := [preload("res://src/combat/warden_islands.gd")]
+const WARDEN_FIGHTS := [preload("res://src/combat/warden_islands.gd"), preload("res://src/combat/warden_glaze.gd")]
 
 # The attack rows of ATTACK-READS.md (prerequisite A) are a frozen contract: one row per
 # attack ID the document names, all eight fields, an allegiance colour from the runtime
@@ -41,7 +42,8 @@ const DOC := "res://design-v3/research/attack-reads/ATTACK-READS.md"
 # THREAT_ROWS: a shot on its way counts down to the hit, so threat_projectile sounds as leave_spot.
 const THREAT_ROWS_HASH := 3044848514
 const FIELDS_HASH := 4081964357
-const ROWS_HASH := 334390783
+# ROWS again for the crews and the bells of a stage (crews_laid, bells_hung).
+const ROWS_HASH := 1315979718
 # E04 is the one enemy row whose committed lane differs from its roster row's telegraph
 # (the roster names the miniboss's leap, INSTANT).
 const ROSTER_TELEGRAPH_EXEMPT := ["E04"]
