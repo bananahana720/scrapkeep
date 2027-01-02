@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Flourish := preload("res://src/presentation/flourish_player.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
@@ -149,6 +150,10 @@ func _flying_into_the_arena_ends_the_ride() -> void:
 	while _game.flow.state_name() != "boss" and _clock < until:
 		await _settle(0.1)
 	await _settle(ScreenBusy.RIDE_TAIL + SLACK_S)
+	# His own name card may be up already: then he is the one who speaks.
+	var flourish: Node = _game.presentation.flourish
+	var screen: ScreenBusy = busy
+	var his: bool = screen.showing() == Flourish.SLOT and String(flourish.get("id")).ends_with("_arrival")
 	_t.check("in the arena the ride is over and a boss may speak",
-		_game.flow.state_name() == "boss" and not busy.held_back() and busy.open_to("test:boss", ScreenBusy.Rank.BOSS),
-		"flow %s, held back %s, on screen '%s'" % [_game.flow.state_name(), busy.held_back(), busy.showing()])
+		_game.flow.state_name() == "boss" and not busy.held_back() and (his or busy.open_to("test:boss", ScreenBusy.Rank.BOSS)),
+		"flow %s, held back %s, on screen '%s' (%s)" % [_game.flow.state_name(), busy.held_back(), busy.showing(), flourish.get("id")])

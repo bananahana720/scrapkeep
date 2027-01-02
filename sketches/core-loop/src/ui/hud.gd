@@ -1868,7 +1868,7 @@ func _title_for(stage: int) -> void:
 
 func _step_curse() -> void:
 	var now: bool = game.run != null and game.run.cursed()
-	# In a park its card comes after the name, once nothing else is up.
+	# In a park its card comes after the name, unless a fight holds the name back, once nothing else is up.
 	if now and not _cursed and _first_words_rule() \
 			and (first_words.still() or first_words.name_due() or launch_card.visible or _busy.showing() != ""):
 		return
@@ -1902,6 +1902,8 @@ func _step_first_words(delta: float) -> void:
 		_busy.view_first = ruled and (not first_words.view_over() or words_wait())
 	if not ruled:
 		return
+	var busy: ScreenBusy = _busy
+	first_words.fighting = busy.fighting()
 	if not game.opening.waits("title"):
 		first_words.step(delta)
 	if _busy.showing() == "moss" or game.presentation.flourish.speaking():
