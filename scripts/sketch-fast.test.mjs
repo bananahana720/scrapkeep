@@ -1205,6 +1205,26 @@ test("planted faults run in the lanes the tests leave free, and stop with them",
   assert.deepEqual(cut.results(), ["a"]);
 });
 
+test("a planted fault without a verdict plays once more, and one with a verdict does not", async () => {
+  const runs = [];
+  const plants = idleWork(["slow", "caught"], {
+    inLane: lanePool(2),
+    shouldStop: () => false,
+    run: async (job) => {
+      runs.push(job);
+      const first = runs.filter((one) => one === job).length === 1;
+      return { job, stopped: job === "slow" && first };
+    },
+  });
+  await plants.work();
+  await plants.again((row) => row.stopped === true);
+  assert.deepEqual(runs, ["slow", "caught", "slow"]);
+  assert.deepEqual(plants.results(), [
+    { job: "slow", stopped: false },
+    { job: "caught", stopped: false },
+  ]);
+});
+
 test("solo tests play beside others, and only a pass counts there: every other one is left to play alone", async () => {
   const rows = ["passes", "red", "slow", "script error"].map((name, at) => ({
     test: name,
