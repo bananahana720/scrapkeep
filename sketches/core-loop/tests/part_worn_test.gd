@@ -237,7 +237,7 @@ func _events() -> void:
 	# One more than the ball can hold (ONE) hides nothing. Of a part that stacks (COMMON) only the flying ones are missing.
 	for one: String in [ONE, COMMON]:
 		_none()
-		_game.run.add_part(one, "drop")
+		_gain(one)
 		await _frames(3)
 		_all_worn("%s: without a flight it is worn at once" % one)
 		var first := 1 if one == ONE else 2
@@ -292,6 +292,10 @@ func _lands(speed: float) -> void:
 
 func _drawn() -> String:
 	return "" if _game.interpolating() else ", drawn in ticks"
+
+
+func _gain(part_id: String) -> void:
+	_game.run.add_part(part_id, "drop")
 
 
 func _none() -> void:
@@ -408,7 +412,7 @@ func _covers(speed: float, side: float, thrown := false) -> void:
 		_none()
 		# Each time the ball wears more parts already, so the piece's place on the ring is somewhere else at the landing.
 		for i: int in WORN_BEFORE[turned]:
-			_game.run.add_part(COMMON, "drop")
+			_gain(COMMON)
 		_game.player.reset_to(_home, _way * 13.0)
 		_game.camera.snap(_way)
 		_src.hold = {"move": Vector2(0.0, 1.0)}
