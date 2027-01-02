@@ -1,4 +1,4 @@
-# smoke: bots timeout=1500s (eight bot children at once, the four Dig and Highdraft parks x two seeds, one stage each up to the driver's 240 s limit)
+# smoke: bots timeout=1500s (eight bot children, three at once, the four Dig and Highdraft parks x two seeds, one stage each up to the driver's 240 s limit)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -27,6 +27,8 @@ const T := preload("res://tests/support/t.gd")
 const STAGES := [3, 4, 5, 6]
 const SEEDS := [1, 2]
 const WALL_BUDGET := 1440.0
+# A whole game holds up to 2.2 GB, twice what ChildRuns reckons for a child.
+const GAMES_AT_ONCE := 3
 const PROP_AT_S := 15.0
 
 var _t := T.new("bot_world_arrivals_test")
@@ -73,7 +75,7 @@ func _parent() -> void:
 			jobs.append({"script": "res://tests/bot_world_arrivals_test.gd",
 				"home": home_base.path_join("s%d-%d" % [stage, seed_value]),
 				"args": ["--child", "--table=park", "--stage=%d" % stage, "--seed=%d" % seed_value]})
-	var results := ChildRuns.run(jobs, WALL_BUDGET)
+	var results := ChildRuns.run(jobs, WALL_BUDGET, GAMES_AT_ONCE)
 	var by_kind := {"lift_cage": {"announced": 0, "landed": 0}, "zipline_drop": {"announced": 0, "landed": 0}}
 	var caves := 0
 	var running := 0
