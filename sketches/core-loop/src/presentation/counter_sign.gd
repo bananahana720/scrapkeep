@@ -20,11 +20,17 @@ const THICK := 0.12
 const POST := 0.55
 # An elite's crown stands under it.
 const OVER_CROWN := 2.3
+# How high some machines reach over their middle, at size 1. There the post is longer, so that the ring clears them.
+const REACHES := {
+	"ballast_heavy": 3.18, "catch_trap": 2.0, "deflector": 2.74, "dispatcher": 3.36, "drill_crew": 1.88,
+	"line_cutter": 2.32, "lobber": 3.96, "mag_trapper": 3.41, "netcaster": 3.19, "pit_jaw": 0.26, "tail_loader": 1.32,
+}
 const TURN_RATE := 7.0
 const TIP_RATE := 14.0
 const SEEN_TO_M := 95.0
 
 var _machine: EnemyBase
+var _lift := POST
 var _face := MeshInstance3D.new()
 
 
@@ -50,8 +56,11 @@ static func mount(machine: EnemyBase, elite := false) -> Node3D:
 	var sign_node := new()
 	sign_node.name = NAME
 	sign_node._machine = machine
-	sign_node.position.y = Affixes.mount_y_for(machine.kind, machine.half_height / machine.body_size) * machine.body_size \
-		+ (OVER_CROWN if elite else 0.0)
+	# The machine's own scale carries the sign, so the heights are those of size 1.
+	var foot := Affixes.mount_y_for(machine.kind, machine.half_height / machine.body_size) + (OVER_CROWN if elite else 0.0)
+	var reaches: float = REACHES.get(machine.kind, foot)
+	sign_node.position.y = foot
+	sign_node._lift = maxf(POST, reaches - foot)
 	machine.add_child(sign_node)
 	return sign_node
 
@@ -68,7 +77,8 @@ func _ready() -> void:
 	var post := MeshInstance3D.new()
 	post.mesh = _post_mesh()
 	_face.mesh = _face_mesh()
-	_face.position.y = POST
+	post.scale.y = _lift / POST
+	_face.position.y = _lift
 	for part: MeshInstance3D in [post, _face]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visibility_range_end = SEEN_TO_M

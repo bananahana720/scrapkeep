@@ -4,18 +4,22 @@ extends SceneTree
 
 const Combat := preload("res://src/combat/combat.gd")
 const CounterSign := preload("res://src/presentation/counter_sign.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const Measurement := preload("res://tools/pattern_dps.gd")
 const Nemesis := preload("res://src/combat/nemesis.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# `--plant-stands` leaves the sign up while the machine warns, `--plant-first` has it in the first world too.
+# `--plant-stands` leaves the sign up while the machine warns, `--plant-first` has it in the first world too, `--plant-size` counts a
+# big machine's size twice.
 
 const STEP_S := 0.1
 const KIND := "burrower"
 # The first pilot, and a machine that is built against it.
 const PILOT := 0
+# A crew's leader.
+const BIG := 1.8
 const FOE := "plated_brute"
 # Crowds are what this pilot is weak against, and no crew of that world is one.
 const NO_FOE := [["runner_gunner", 3]]
@@ -104,12 +108,38 @@ func _in_the_game() -> void:
 		director.world = row[0]
 		var met := combat.spawn_enemy(String(row[1]), Measurement.BALL + Vector3.FORWARD * 20.0)
 		_ok = _t.eq("%s in world %d" % [row[1], row[0]], met.has_node(NodePath(CounterSign.NAME)), row[2])
+	director.world = Nemesis.FROM_WORLD
+	for kind: String in Nemesis.KIND_AXES:
+		# The burrower waits under the ground.
+		if kind in Nemesis.CROWDS or kind == KIND:
+			continue
+		var size := 2.25 if "--plant-size" in OS.get_cmdline_user_args() else 1.0
+		var big := combat.spawn_enemy(kind, Measurement.BALL + Vector3.FORWARD * 20.0, "", Vector3.INF, 1.0, 2, {"kind": kind, "size": BIG})
+		CounterSign.take_off(big)
+		var worn: CounterSign = CounterSign.mount(big as EnemyBase)
+		worn.position.y *= size
+		var top := _top_of(big)
+		var ring: Node3D = worn.get_child(1)
+		var from := worn.position.y + ring.position.y
+		_ok = _t.check("over a big %s the ring is clear of it, and near" % kind, from > top - 0.02 and from < top + 1.0,
+			"%.2f over %.2f" % [from, top])
+		big.queue_free()
 	var heights: Array[float] = []
 	for affix: String in ["", "rail"]:
 		var met := combat.spawn_enemy(FOE, Measurement.BALL + Vector3.FORWARD * 20.0, affix, Vector3.INF, 1.0, 2)
 		var worn: Node3D = met.get_node(NodePath(CounterSign.NAME))
 		heights.append(worn.position.y)
 	_ok = _t.near("an elite wears it over its crown", heights[1] - heights[0], CounterSign.OVER_CROWN, 0.3)
+
+
+# The highest point of what is drawn of it, over its middle, at size 1.
+func _top_of(machine: Node3D) -> float:
+	var top := 0.0
+	for part: MeshInstance3D in machine.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh != null and part.is_visible_in_tree() and not part.get_parent() is CounterSign:
+			var box := machine.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
+			top = maxf(top, box.end.y)
+	return top
 
 
 func _run_on(worn: CounterSign) -> void:
