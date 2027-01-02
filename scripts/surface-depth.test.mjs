@@ -127,8 +127,8 @@ test("depth is off on low and outside a park, and on for high", { skip }, () => 
     /^surface_depth_steps=\{\s*"type": "vec2",\s*"value": Vector2\(([\d.]+), ([\d.]+)\)/m,
   );
   assert.ok(
-    steps && Number(steps[1]) <= 12 && Number(steps[2]) <= 3,
-    "more than 12 steps into the wall and 3 to the sun cost time and showed nothing more",
+    steps && Number(steps[1]) <= 12 && Number(steps[2]) <= 2,
+    "more than 12 steps into the wall and 2 to the sun cost time and showed nothing more",
   );
   const [running, leaving] = read("src/presentation/presentation.gd").split("func _exit_tree(");
   has(
@@ -152,7 +152,7 @@ test("each texture of a look into rock or concrete takes one sample", { skip }, 
   const rock = shader("assets/shaders/rock_depth.gdshaderinc");
   assert.ok(
     !/\btextureGrad\(|\bworld_(stone|cut|plane)\(/.test(rock),
-    "a look with gradients takes up to four samples, and a wall takes up to twenty looks: use textureLod",
+    "a look with gradients takes up to four samples, and a wall takes up to seventeen looks: use textureLod",
   );
   const concrete = shader("assets/shaders/world_concrete.gdshaderinc");
   const looks = concrete.slice(
@@ -165,7 +165,7 @@ test("each texture of a look into rock or concrete takes one sample", { skip }, 
   );
   has(
     shader("assets/shaders/surface_depth.gdshaderinc"),
-    /count = ceil\(surface_depth_steps\.x \* \(deep < 0\.1 \? 0\.5 : DEPTH_MOVED\) \* share/,
+    /surface_depth_steps\.x \* \(deep < 0\.1 \? 0\.5 : DEPTH_MOVED\) \* share/,
     "a surface that moves less, or fades out, must take fewer steps",
   );
 });

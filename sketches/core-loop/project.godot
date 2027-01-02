@@ -221,7 +221,7 @@ surface_depth={
 }
 surface_depth_steps={
 "type": "vec2",
-"value": Vector2(12, 3)
+"value": Vector2(12, 2)
 }
 wear_slopes={
 "type": "sampler2D",

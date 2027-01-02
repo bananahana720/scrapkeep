@@ -35,7 +35,7 @@ func run() -> void:
 		screen.scaling_3d_scale = drawn.z
 		steps.append(Preset.relief_steps(screen))
 	screen.free()
-	check(steps == [Vector2(12, 3), Vector2(12, 3), Vector2(5, 1), Vector2(12, 3)], "fewer steps into a wall only where 2160 lines are drawn: %s" % [steps])
+	check(steps == [Vector2(12, 2), Vector2(12, 2), Vector2(5, 1), Vector2(12, 2)], "fewer steps into a wall only where 2160 lines are drawn: %s" % [steps])
 	for key in ["ambient", "sun", "fog", "sun_rotation", "fill"]:
 		check(not Preset.PRESETS.high.has(key) and not Preset.PRESETS.low.has(key), "presets hold no look number " + key)
 	check(not Preset.apply("unknown") and Preset.current == "high", "unknown preset preserves current configuration")
