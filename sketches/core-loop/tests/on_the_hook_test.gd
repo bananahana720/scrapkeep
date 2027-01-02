@@ -1,5 +1,6 @@
 # smoke: timeout=600s (every kind of machine on the hook)
 extends SceneTree
+# guards: src/world/director.gd _over_a_wall
 
 # An enemy on the hook does nothing but be on the hook, whatever kind it is. Each
 # kind is brought to an attack, hooked through the player's own grapple, and then
