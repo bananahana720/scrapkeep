@@ -42,6 +42,8 @@ const CRUSH_HARM := 240.0
 const MARK_S := 1.5
 ## The red stays this near the floor, off the face and the boulders that fall through it.
 const MARK_UP_M := 0.6
+## It begins this far in front of the block, clear of the face.
+const MARK_AHEAD_M := 0.3
 ## The picture runs on this long after the first shot: the dust thins out and the boulders sink in.
 const PICTURE_S := 6.0
 const CRANK_MID := Vector3(0.0, 1.0, 0.0)
@@ -480,9 +482,12 @@ func _mark_ground(f: Face, delta: float) -> void:
 	if not f.mark.visible:
 		f.mark.appear()
 		return
-	# Where the rock has been the danger is over.
 	if f.fired_s() > SLIDE_AT_S:
-		f.mark.begin_at(_run_front(f) + BALL_R)
+		if not _hurts(f):
+			_clear_mark(f)
+			return
+		# The loose rock hurts as far back as its wave is long. Behind that the danger is over.
+		f.mark.begin_at(maxf(0.0, _run_front(f) - RUN_WAVE_M - MARK_AHEAD_M))
 	f.mark.step(delta)
 
 
@@ -490,8 +495,8 @@ func _mark_ground(f: Face, delta: float) -> void:
 func _lay_mark(f: Face) -> void:
 	if _ctx.get("terrain") == null:
 		return
-	var foot := f.world(Vector3(0.0, 0.0, f.size.x + 0.3))
-	f.mark = Telegraph.secondary_lane(self, _ctx.terrain, Threat.Type.INSTANT, foot, f.basis.z, RUN_M, f.size.z, MARK_S + SLIDE_AT_S)
+	var foot := f.world(Vector3(0.0, 0.0, f.size.x + MARK_AHEAD_M))
+	f.mark = Telegraph.secondary_lane(self, _ctx.terrain, Threat.Type.INSTANT, foot, f.basis.z, RUN_M + BALL_R - MARK_AHEAD_M, f.size.z, MARK_S + SLIDE_AT_S)
 	# The rock's own dust is the blow.
 	f.mark.lands_on_live = false
 	f.mark.keep_low(MARK_UP_M)
@@ -514,7 +519,7 @@ func _run_out(f: Face, delta: float) -> void:
 		var p := f.local(point)
 		return absf(p.x) < f.size.z * 0.5 and p.z > lead - RUN_WAVE_M and p.z < lead + BALL_R \
 				and p.y < -f.size.y + 3.0 and p.y > -f.size.y - 3.0
-	if not f.ball_rides and _run_speed(f) > 2.0 and in_wave.call(_ball() - Vector3.UP * BALL_R):
+	if not f.ball_rides and _hurts(f) and in_wave.call(_ball() - Vector3.UP * BALL_R) and _in_mark(f, _ball()):
 		_ctx.player.add_external_accel(f.basis.z * RUN_PUSH)
 		if not f.ball_struck:
 			f.ball_struck = true
@@ -526,9 +531,19 @@ func _run_out(f: Face, delta: float) -> void:
 			func(_feet: Vector3) -> Vector3: return f.basis.z + Vector3.UP * 0.4)
 
 
+# The red is the promise: the rock hurts the ball no higher and no nearer to the block than it reaches.
+func _in_mark(f: Face, ball: Vector3) -> bool:
+	return f.mark == null or f.mark.contains(ball)
+
+
 static func _run_front(f: Face) -> float:
 	var u := clampf((f.fired_s() - SLIDE_AT_S) / RUN_S, 0.0, 1.0)
 	return RUN_M * u * (2.0 - u)
+
+
+# Rock that is almost at rest hurts nobody.
+static func _hurts(f: Face) -> bool:
+	return _run_speed(f) > 2.0
 
 
 static func _run_speed(f: Face) -> float:

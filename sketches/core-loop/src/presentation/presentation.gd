@@ -97,6 +97,14 @@ const ScreenCards := preload("res://src/core/screen_cards.gd")
 const BeatShake := preload("res://src/presentation/beat_shake.gd")
 const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const PitBlast := preload("res://src/world/pit_blast.gd")
+# What is heard of a rock face that is blasted, by what happens there.
+const BLAST_SOUNDS := {
+	"siren": ["sluice_warning", "sluice_siren_two_tone"],
+	"wound": ["sluice_warning", "sluice_siren_two_tone"],
+	"shot": ["slammed", "crater_crump_sub_boom"],
+	"slide": ["slammed", "rockfall_boom"],
+}
 
 
 # How long the lens has to see the ball over whole rock before things behind rock are left out again.
@@ -589,6 +597,9 @@ func _on_node_added(node: Node) -> void:
 		_read_windups.call_deferred(node)
 	if node.get_script() == PipeWorks and _is_ours(node):
 		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
+	var blasts := node as PitBlast
+	if blasts != null and _is_ours(node):
+		SignalLifetime.listen(blasts, blasts.moment, _on_blast_moment)
 	var hoist := node as PitHoistRig
 	if hoist != null:
 		SignalLifetime.listen(hoist, hoist.built, PitPlateGlass.lay.bind(hoist))
@@ -652,6 +663,11 @@ func _on_pressure_cue(cue: String, at: Vector3, seconds_until: float) -> Diction
 		"chevron", EventKinds.role_color("hazard"), "P1")
 	audio.play("threat_projectile", 0.0, 1.0, "SFX", cue)
 	return marker
+
+
+func _on_blast_moment(_id: String, what: String, at: Vector3) -> void:
+	if BLAST_SOUNDS.has(what):
+		audio.play_at(BLAST_SOUNDS[what][0], at, 0.0, 1.0, "SFX", BLAST_SOUNDS[what][1])
 
 
 func _on_boil_rumbled(at: Vector3, seconds_until: float) -> void:
