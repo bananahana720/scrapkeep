@@ -16,7 +16,8 @@ the Hanging Isle's tip is a moving harpoon anchor. Wave 15 (PW1) lowered the sta
 the hand from its tip on a tether.
 
 Files: the base GLB holds one drawn mesh named <id> (one surface per material slot, at most 6), separate drawn nodes
-where a part moves (the dam's gate_l and gate_r, origin on their hinges; the isle's tether, origin on the tip), the
+where a part moves (the dam's gate_l and gate_r, origin on their hinges; the headframe's sheave_l and sheave_r, origin on
+their hubs and turned so that their axle is an axis of the node; the isle's tether, origin on the tip), the
 "<id>-col-col" trimesh (Godot strips one -col, so it imports as <id>-col; park_recipes.gd makes it the trimesh and never
 draws it) and the empties sight_top, beam_root, warden_anchor, hp_0..hp_2 and each card's extras. Surfaces are named
 by runtime material slots; the resource slots (enamel, steel, stone, elastomer, glass) take their material from
@@ -1306,8 +1307,8 @@ def build_pit_hoist_house(base, mid, far, colm):
     d0, d1, hq, floor = PIT_SLOT
     stone = base["stone"]
     st = base["steel"]
-    en = base["steel"]
-    gl = base["glass"]
+    # Panes and lamp share the paint's draw, so the two turning wheels fit in the tower's six.
+    en = base["enamel"]
     iron = col("iron")
     iron_hi = col("iron_hi")
     brick_a = pit_aged(lerp(col("oxide"), col("deep_red"), 0.35))
@@ -1319,7 +1320,7 @@ def build_pit_hoist_house(base, mid, far, colm):
     oxide_sheet = pit_aged(shade("oxide", 0.72, (7, 3), 0.10))
     rust_sheet = pit_aged(shade("rust", 0.85, (11, 2), 0.10))
     yellow = col("amber")
-    before = [(s, len(s.v)) for s in (stone, st, mid["steel"], far["steel"])]
+    before = [(s, len(s.v)) for s in (stone, st, en, mid["steel"], far["steel"])]
 
     # Collider stays exact to the original house box so no route changes.
     pit_house_solid(colm, iron, iron, slot=False)
@@ -1437,7 +1438,7 @@ def build_pit_hoist_house(base, mid, far, colm):
             wy0, wy1 = y_brick + 0.65, 10.6
             hw_win = min(1.8, (xb - xa) * 0.28)
             w_out = lw_p + 0.18 * side
-            card(gl, [
+            card(en, [
                 _hoist_pt(hc, hax, haw, wx_mid - hw_win, wy0, w_out),
                 _hoist_pt(hc, hax, haw, wx_mid + hw_win, wy0, w_out),
                 _hoist_pt(hc, hax, haw, wx_mid + hw_win, wy1, w_out),
@@ -1581,7 +1582,7 @@ def build_pit_hoist_house(base, mid, far, colm):
     lamp_at = (axle_mid[0], y_eave - 2.3, axle_mid[2])
     beam(st, lamp_top, lamp_at, 0.10, 0.10, iron)
     frustum(st, (lamp_at[0], lamp_at[2]), 0.92, 0.34, lamp_at[1], lamp_at[1] + 0.55, 10, iron)
-    frustum(gl, (lamp_at[0], lamp_at[2]), 0.36, 0.30, lamp_at[1] - 0.55, lamp_at[1] + 0.02, 8, yellow)
+    frustum(en, (lamp_at[0], lamp_at[2]), 0.36, 0.30, lamp_at[1] - 0.55, lamp_at[1] + 0.02, 8, yellow)
 
     # 6. Brick chimney with iron tension bands at pit_stack().
     sc = pit_stack()
