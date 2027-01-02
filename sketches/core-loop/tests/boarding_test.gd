@@ -184,7 +184,7 @@ func _continue_as_tally(old: Dictionary) -> void:
 	_t.check("Tally's run ends", _game.run.over and not _game.flow.in_play(), _game.flow.state_name())
 	_game.screen_key(KEY_N)
 	filled = await _loaded(func(): return _game.flow.in_play())
-	_t.eq("New run goes to the first who can be chosen", _game.run.class_id() if _game.flow.in_play() else _game.flow.state_name(), _first())
+	_t.eq("New run goes on with Tally", _game.run.class_id() if _game.flow.in_play() else _game.flow.state_name(), TALLY)
 	_t.check("New run leaves no empty page", filled and _page() == null)
 	await _close()
 
@@ -203,7 +203,7 @@ func _launch_from_camp(old: Dictionary) -> void:
 	await _roll_to_gate()
 	_game.screen_key(KEY_SPACE)
 	filled = await _loaded(func(): return _game.flow.in_play()) and filled
-	_t.eq("Launch goes to the first who can be chosen", _game.run.class_id() if _game.flow.in_play() else _game.flow.state_name(), _first())
+	_t.eq("Launch goes on with Tally", _game.run.class_id() if _game.flow.in_play() else _game.flow.state_name(), TALLY)
 	_t.check("Launch leaves no empty page", filled and _page() == null)
 	await _close()
 
@@ -218,7 +218,3 @@ func _roll_to_gate() -> void:
 	_game.player.body().global_position = at
 	for i in 4:
 		await physics_frame
-
-
-func _first() -> String:
-	return ClassDef.all().filter(func(def): return def.body_ready)[0].id

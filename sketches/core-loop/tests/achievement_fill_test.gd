@@ -6,6 +6,7 @@ const Progress := preload("res://src/core/progress.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const MetaOptions := preload("res://src/core/meta_options.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 const PilotBlocks := preload("res://tests/support/pilot_blocks.gd")
@@ -80,9 +81,9 @@ func _tables() -> void:
 	# 2026-11-12 (feature-fit.md row 30): eleven paints for the record-only rows; was 51.
 	# 2026-12-09 (7th pilot Patch): paint_patch_slate and paint_patch_chalk join shared rows; was 62.
 	_t.eq("F1 sixty-four cosmetics", PilotBlocks.shared(Cosmetics.ids(), "res://src/core/cosmetics.gd").size(), 64)
-	# A pilot's "or" rule row (class_def.gd unlock) pays that pilot through the class row, so its own reward is empty.
+	# A pilot's "or" rule row (class_def.gd unlock) or an alt-loadout opener (meta_options.gd) pays through its own table, so its reward is empty.
 	var or_rows := ClassDef.all().filter(func(d): return d.unlock.has("or")).map(func(d): return ClassDef.unlock_row(String(d.unlock["or"])))
-	var empty := Achievements.ids().filter(func(id): return Achievements.reward_of(id).is_empty() and not or_rows.has(id))
+	var empty := Achievements.ids().filter(func(id): return Achievements.reward_of(id).is_empty() and not or_rows.has(id) and MetaOptions.alt_opened_by(String(id)) == "")
 	_t.eq("F1 no achievement has an empty reward", empty, [])
 
 

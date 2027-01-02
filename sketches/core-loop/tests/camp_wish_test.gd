@@ -144,11 +144,27 @@ func _own_rows() -> void:
 	for id: String in Wishes.ROWS:
 		profile.unlock_pilot(id)
 	var first := Wishes.open(profile)
+	var order: Array[String] = []
 	while Wishes.open(profile) != "":
-		_who = Wishes.open(profile)
-		await _own_place()
-		Wishes.bring_home(profile, _who)
-	profile.camp_set(Wishes.KEY, {})
+		var next_id := Wishes.open(profile)
+		order.append(next_id)
+		Wishes.bring_home(profile, next_id)
+	var prof_obj: Object = profile
+	var thing_obj: Object = _thing
+	prof_obj.call("camp_set", Wishes.KEY, {})
+	await _start()
+	for stage in range(1, StageDefs.COUNT + 1):
+		prof_obj.call("camp_set", Wishes.KEY, {})
+		_game.flow.enter_stage(stage, Vector3.ZERO, false)
+		await _frames(2)
+		for i in order.size():
+			_who = order[i]
+			if i > 0:
+				thing_obj.call("refresh")
+				await _frames(2)
+			await _check_own_stage(stage)
+			Wishes.bring_home(profile, _who)
+	prof_obj.call("camp_set", Wishes.KEY, {})
 	_game.flow.show_title()
 	await _frames(2)
 	var hub = _game.camp_hub
@@ -169,30 +185,26 @@ func _own_rows() -> void:
 
 
 # A thing in the place its row gives it, and in no other park.
-func _own_place() -> void:
+func _check_own_stage(stage: int) -> void:
 	var row := Wishes.row(_who)
-	await _start()
-	for stage in range(1, StageDefs.COUNT + 1):
-		_game.flow.enter_stage(stage, Vector3.ZERO, false)
-		await _frames(2)
-		var here: bool = String(_game.ctx.terrain.map().park.get("map", "")) == row["map"]
-		_t.check("%s: %s in the park of stage %d" % [_who, "it waits" if here else "nothing waits", stage], (_thing.waits_at() != null) == here)
-		if not here or _thing.waits_at() == null:
-			continue
-		var waits: Vector3 = _thing.waits_at()
-		_t.near("where its row says", Vector2(waits.x, waits.z).distance_to(row["at"]), 0.0, 0.1)
-		var room := PhysicsShapeQueryParameters3D.new()
-		room.shape = SphereShape3D.new()
-		room.shape.radius = CLEAR_M
-		room.transform.origin = waits + Vector3.UP * (CLEAR_M + 1.2)
-		var close: Array = _game.get_world_3d().direct_space_state.intersect_shape(room).filter(func(hit): return hit.collider.name != "Bite")
-		_t.check("with open air round it", close.is_empty(), str(close.map(func(hit): return hit.collider.get_path())))
-		_reach(_thing.hook_at())
-		_beside_a_machine(_thing.hook_at())
-		var with: float = await _roll_into(waits)
-		_t.eq("rolling into it takes it", Wishes.carried(_game.run), _who)
-		_t.near("at no cost in speed", with, await _roll_into(waits), 0.3)
-		Wishes.carry(_game.run, "")
+	var here: bool = String(_game.ctx.terrain.map().park.get("map", "")) == row["map"]
+	_t.check("%s: %s in the park of stage %d" % [_who, "it waits" if here else "nothing waits", stage], (_thing.waits_at() != null) == here)
+	if not here or _thing.waits_at() == null:
+		return
+	var waits: Vector3 = _thing.waits_at()
+	_t.near("where its row says", Vector2(waits.x, waits.z).distance_to(row["at"]), 0.0, 0.1)
+	var room := PhysicsShapeQueryParameters3D.new()
+	room.shape = SphereShape3D.new()
+	room.shape.radius = CLEAR_M
+	room.transform.origin = waits + Vector3.UP * (CLEAR_M + 1.2)
+	var close: Array = _game.get_world_3d().direct_space_state.intersect_shape(room).filter(func(hit): return hit.collider.name != "Bite")
+	_t.check("with open air round it", close.is_empty(), str(close.map(func(hit): return hit.collider.get_path())))
+	_reach(_thing.hook_at())
+	_beside_a_machine(_thing.hook_at())
+	var with: float = await _roll_into(waits)
+	_t.eq("rolling into it takes it", Wishes.carried(_game.run), _who)
+	_t.near("at no cost in speed", with, await _roll_into(waits), 0.3)
+	Wishes.carry(_game.run, "")
 
 
 func _beside(id: String) -> void:

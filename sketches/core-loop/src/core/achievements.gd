@@ -168,6 +168,8 @@ const ROWS := {
 		"where": {"kind": "patch_wire_found"}, "count": 3, "hidden": true, "beat": "Chalk marks led straight back to the bench. Patch kept the kettle warm.", "reward": {"pilot": "line_splicer"}},
 	"brindle_mark_patch": {"name": "Patch's Mark", "text": "Rout Brindle flying Patch.", "on": "enemy_killed",
 		"where": {"kind": "brindle"}, "pilot": "line_splicer", "count": 1, "reward": {"world": "1"}},
+	"ach_patch_switchyard": {"name": "Live Span", "text": "Land Switchyard on four machines at once.", "kit": "line_splicer",
+		"on": "ultimate_landed", "where": {"ultimate_id": "switchyard"}, "at_least": {"hits": 4}, "count": 1, "reward": {}},
 	"secret_paint_patch": {"name": "Patch's Second Coat", "text": "Win a run.", "on": "run_ended",
 		"where": {"won": true}, "count": 1, "hidden": true, "reward": {"cosmetic": "paint_patch_chalk"}},
 	# --- end line_splicer ---

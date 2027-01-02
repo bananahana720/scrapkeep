@@ -786,6 +786,36 @@ func _place_layout() -> void:
 		fx.name = row[1]
 		root.add_child(fx)
 		fx.position = yard.point(row[2], row[3])
+	_place_bench_seat()
+
+
+func _place_bench_seat() -> void:
+	var tent: Node3D = _pieces.get("camp_moss_stall")
+	if tent == null or root.has_node("MossBenchSeat"):
+		return
+	var holder := Node3D.new()
+	holder.name = "MossBenchSeat"
+	var seat_local := to_local_point(socket("camp_moss_stall", "seat").origin)
+	holder.transform = Layout.place(Vector3(seat_local.x, plaza_top(Vector2(seat_local.x, seat_local.z)), seat_local.z), tent.rotation.y)
+	root.add_child(holder)
+	for spec: Array in [
+		["res://assets/models/camp/people/low_stool.glb", Vector3.ZERO, 1.5],
+		["res://assets/models/camp/story/story_cup.glb", Vector3(0.45, 1.58, 1.42), 1.35],
+	]:
+		var path := String(spec[0])
+		if not ResourceLoader.exists(path):
+			continue
+		var scene := load(path) as PackedScene
+		if scene == null:
+			continue
+		var part := scene.instantiate() as Node3D
+		if part == null:
+			continue
+		for extra: Node in part.find_children("*", "CollisionObject3D", true, false) + part.find_children("*", "Light3D", true, false):
+			extra.free()
+		part.position = spec[1]
+		part.scale = Vector3.ONE * float(spec[2])
+		holder.add_child(part)
 
 
 func _seat(holder: Node3D) -> void:
@@ -819,6 +849,7 @@ func _build_stations() -> void:
 	if cabinet != null:
 		add_station("jukebox", cabinet.global_position + Vector3(0.0, 1.0, 0.0), "Jukebox", "key_j", 3.0, func(): screens.toggle_jukebox())
 	add_station("logbook", socket("camp_moss_stall", "interact").origin, "Logbook", "key_l", 3.0, func(): screens.toggle_logbook())
+	add_zone("moss_bench", socket("camp_moss_stall", "interact").origin, 5.5, _moss_bench_greet)
 	add_station("achieve", socket("camp_trophies", "interact").origin, "Trophy wall", "interact", ZONE_RADIUS, func(): screens.toggle_achievements())
 	add_station("radio", socket("camp_radio", "interact").origin, "Radio", "key_r", ZONE_RADIUS, func(): screens.toggle_radio())
 	add_station("dispatch", socket("camp_shift_board", "interact").origin, "Work orders", "interact", 3.5, screens.toggle_work_orders)
@@ -1109,6 +1140,25 @@ func _quip_from(class_id: String) -> void:
 		var reply_who := String(LoreRows.SPEAKERS.get(String(second["speaker"]), String(second["speaker"])))
 		words = "%s\n%s: %s" % [String(lines[0]["text"]), reply_who, String(second["text"])]
 	_speak(speaker, String(beat["id"]), words)
+
+
+const MOSS_BENCH_LINES: Array[String] = [
+	"Kettle's on. Logbook's open if you want to check what stayed standing.",
+	"Counted the bolts twice. You're still ahead on hardware, barely.",
+	"Bench is clear, tea is hot, and the Foreman's memos are still in the stove.",
+	"Crew's settling in. Even the stove stopped rattling at odd hours.",
+]
+
+
+func _moss_bench_greet() -> void:
+	if not walking or _quipped.has("moss") or _quip_hold > 0.0:
+		return
+	var game_obj: Object = game
+	if game_obj != null and bool(game_obj.get("bot_driven")):
+		return
+	_quipped["moss"] = true
+	var idx := posmod(walks + crew_standing().size(), MOSS_BENCH_LINES.size())
+	_speak("moss", "camp.quip.moss", MOSS_BENCH_LINES[idx])
 
 
 func _speak(speaker: String, row_id: String, words: String) -> void:
