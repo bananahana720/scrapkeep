@@ -241,12 +241,16 @@ func open_fold(id: String) -> void:
 func open_entry(id: String) -> void:
 	if _codex == null:
 		return
+	_see_entry(id)
+	_preview_entry(id)
+
+
+func _see_entry(id: String) -> void:
 	_codex.open_entry(id, _profile)
 	if rows.has(id):
 		_mark_new(rows[id], _codex.status(id, _profile) == "new")
 	for kind: String in groups:
 		_mark_new(groups[kind], kind != _group and _has_new(_codex.entries(kind, _profile)))
-	_preview_entry(id)
 
 
 func _preview_entry(id: String) -> void:
@@ -391,9 +395,14 @@ func _add_entries(listed: Array, most := HANDFUL) -> void:
 		var row := _add_row(id, entry.name if entry.known else entry.name + "   ○", _preview_entry.bind(id), open_entry.bind(id))
 		rows[id] = row
 		_mark_new(row, entry.status == "new")
+		if entry.status == "new":
+			# It was read while the row was in hand.
+			var _read_it := row.focus_exited.connect(_see_entry.bind(id))
 		if not entry.known:
 			row.add_theme_color_override("font_color", UiTokens.quiet())
 	_fold_rest(listed, shown)
+	if folds.has("more"):
+		_mark_new(folds["more"], _has_new(listed.slice(shown.size())))
 
 
 static func _has_new(listed: Array) -> bool:
@@ -665,6 +674,9 @@ func _scroll_to_focus() -> void:
 	var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if held != null and _list.is_ancestor_of(held):
 		_scroll.ensure_control_visible(held)
+		if held in groups.values():
+			# What came out below it is what was asked for.
+			_scroll.set_deferred("scroll_vertical", int(held.position.y))
 
 
 func _move(direction: int) -> void:

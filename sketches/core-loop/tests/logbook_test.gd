@@ -14,7 +14,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const LogbookPage := preload("res://src/ui/logbook_page.gd")
 const PAGE := "res://src/ui/logbook_page.gd"
 const KEYS := Profile.RUN_TALLY_KEYS
-const EXPECTED_CHECKS := 96
+const EXPECTED_CHECKS := 97
 
 # A full three-stage flow, as spine_run_log_test uses, with combat and boss doubles.
 class ScriptedGame extends Game:
@@ -94,13 +94,6 @@ func _check_page(codex, profile) -> void:
 	var page = load(PAGE).new()
 	root.add_child(page)
 	page.refresh(codex, profile)
-	var shown: LogbookPage = page
-	var reached := _reach(page)
-	_t.eq("SR12 page contains every registered entry", reached.size(), entries.size())
-	var _held := _t.eq("SR12 every press keeps the focus in the list", _lost, [])
-	var book: Codex = codex
-	var _all := _t.eq("SR12 every entry can be read", entries.filter(func(entry: Dictionary) -> bool: return reached.get(entry["id"]) != [entry["name"], book.entry_detail(entry["id"], profile)]), [])
-	shown.refresh(codex, profile)
 	_t.check("SR12 refresh does not mark entries viewed", not profile.is_seen(id))
 	_t.check("SR12 page shows status and marker", page.rows[id].icon != null and page.rows[id].accessibility_description == "new" and page.rows[id].text.contains(entries[0]["name"]))
 	before = profile._doc.duplicate(true)
@@ -116,6 +109,16 @@ func _check_page(codex, profile) -> void:
 	_t.check("SR12 repeat open is idempotent", not codex.open_entry(id, profile) and profile.seen_ids().count(id) == 1)
 	var reload := Profile.new(profile.path)
 	_t.check("SR12 viewed marker round-trips", reload.load_profile() and reload.is_seen(id) and codex.status(id, reload) == "available")
+	var shown: LogbookPage = page
+	var next: String = entries[1]["id"]
+	var _met: bool = codex.mark_discovered(next)
+	shown.refresh(codex, profile)
+	var reached := _reach(shown)
+	_t.eq("SR12 page contains every registered entry", reached.size(), entries.size())
+	var _held := _t.eq("SR12 every press keeps the focus in the list", _lost, [])
+	var book: Codex = codex
+	var _all := _t.eq("SR12 every entry can be read", entries.filter(func(entry: Dictionary) -> bool: return reached.get(entry["id"]) != [entry["name"], book.entry_detail(entry["id"], profile)]), [])
+	var _seen := _t.check("SR12 a find that was read by moving onto it is no longer new", profile.is_seen(next))
 	page.free()
 
 
