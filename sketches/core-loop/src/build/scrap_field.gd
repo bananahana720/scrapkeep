@@ -1401,6 +1401,8 @@ func _fall_now() -> void:
 
 # The single pieces of every burst that was only counted so far, in the order they fell in.
 func _make_pieces(queue: Array[Piece]) -> void:
+	if not queue.any(func(piece: Piece) -> bool: return piece.whole):
+		return
 	var out: Array[Piece] = []
 	for all in queue:
 		if not all.whole:
@@ -1439,8 +1441,7 @@ static func _units_over(i: int, pieces: int, amount: int) -> int:
 func _come_out(queue: Array[Piece], most: int) -> void:
 	if queue.is_empty() or most <= 0:
 		return
-	if queue.any(func(piece: Piece) -> bool: return piece.whole):
-		_make_pieces(queue)
+	_make_pieces(queue)
 	begin_batch()
 	var now := queue.slice(0, most)
 	queue.assign(queue.slice(most))
@@ -1484,6 +1485,7 @@ func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int, w
 
 func _lay_all() -> void:
 	_come_out(_to_fall, _to_fall.size())
+	_make_pieces(_to_burst)
 	_come_out(_to_burst, _to_burst.size())
 	_lay(_to_lay.size())
 
