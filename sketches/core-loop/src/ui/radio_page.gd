@@ -2,7 +2,6 @@ extends "res://src/ui/menu_page.gd"
 
 const Palette := preload("res://src/core/palette.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
@@ -40,16 +39,16 @@ var _suppress_focus_audio := false
 func _init() -> void:
 	name = "RadioPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER
-	add_theme_constant_override("separation", 12)
+	theme_type_variation = &"StackM"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tapes = HBoxContainer.new()
 	_tapes.alignment = BoxContainer.ALIGNMENT_CENTER
-	_tapes.add_theme_constant_override("separation", 8)
+	_tapes.theme_type_variation = &"RowS"
 	_tapes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_tapes)
 	var dial := HBoxContainer.new()
 	dial.alignment = BoxContainer.ALIGNMENT_CENTER
-	dial.add_theme_constant_override("separation", UiTokens.GAP_L)
+	dial.theme_type_variation = &"RowL"
 	add_child(dial)
 	dial.add_child(SignalTrace.new())
 	_station = UiDraw.label(UiTokens.LABEL, Palette.AMBER)
@@ -57,7 +56,7 @@ func _init() -> void:
 	dial.add_child(SignalTrace.new())
 	var body := HBoxContainer.new()
 	body.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.add_theme_constant_override("separation", 24)
+	body.theme_type_variation = &"RowXL"
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(body)
 	var crate_col := _column(body)
@@ -68,7 +67,7 @@ func _init() -> void:
 	var tape_col: VBoxContainer = tape_col_info["column"]
 	_tape_name = tape_col_info["head"]
 	var tape_head := HBoxContainer.new()
-	tape_head.add_theme_constant_override("separation", UiTokens.GAP_S)
+	tape_head.theme_type_variation = &"RowS"
 	tape_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tape_col.remove_child(_tape_name)
 	tape_head.add_child(_tape_name)
@@ -85,7 +84,7 @@ func _init() -> void:
 	add_child(credit_line)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 12)
+	buttons.theme_type_variation = &"RowM"
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(buttons)
 	new_button = ChoiceButton.new("new", "key_n", "New tape")
@@ -107,7 +106,7 @@ func _column(parent: Control) -> Dictionary:
 	PageShell.dress_hand_panel(frame, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
 	parent.add_child(frame)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
+	column.theme_type_variation = &"StackS"
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(column)
 	var head := UiDraw.label(UiTokens.BODY, UiTokens.TEXT)
@@ -118,7 +117,7 @@ func _column(parent: Control) -> Dictionary:
 	scroll.custom_minimum_size = CRATE
 	column.add_child(scroll)
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 4)
+	list.theme_type_variation = &"StackXS"
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(list)
 	return {"column": column, "head": head, "list": list}
@@ -364,11 +363,8 @@ class TrackRow extends Button:
 		alignment = HORIZONTAL_ALIGNMENT_LEFT
 		clip_text = true
 		text = "%s   %s" % [Radio.call_sign(station) if station != "" else "----", t.get("name", id)]
-		add_theme_font_override("font", UiFonts.bold())
-		add_theme_font_size_override("font_size", UiTokens.BODY)
+		theme_type_variation = &"RowButton"
 		var hand := UiTokens.Hand.FLEET if t.get("tier", "") == "legend" else UiTokens.Hand.KEEPER
 		PageShell.dress_hand_button(self, hand, id.hash(), Palette.AMBER if playing else UiTokens.LINE, UiTokens.GAP_XS, 1.5, UiTokens.GAP_XL, UiTokens.GAP_XL)
 		var words: Color = Palette.AMBER if playing else (UiTokens.quiet() if taped else Palette.SAND)
 		add_theme_color_override("font_color", words)
-		for key in ["font_hover_color", "font_pressed_color", "font_focus_color"]:
-			add_theme_color_override(key, UiTokens.TEXT)

@@ -35,13 +35,13 @@ var _suppress_focus_audio := false
 func _init() -> void:
 	name = "JukeboxPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER
-	add_theme_constant_override("separation", 16)
+	theme_type_variation = &"StackL"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_count = UiDraw.label(UiTokens.LABEL, Palette.AMBER)
 	add_child(_count)
 	var body := HBoxContainer.new()
 	body.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.add_theme_constant_override("separation", 24)
+	body.theme_type_variation = &"RowXL"
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(body)
 	deck = Turntable.new()
@@ -58,12 +58,12 @@ func _init() -> void:
 	crate.custom_minimum_size = Vector2(0.0, CRATE_H)
 	crate_frame.add_child(crate)
 	_shelves = HBoxContainer.new()
-	_shelves.add_theme_constant_override("separation", 12)
+	_shelves.theme_type_variation = &"RowM"
 	_shelves.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crate.add_child(_shelves)
 	for shelf in TuneRows.SHELVES.size():
 		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation", 4)
+		column.theme_type_variation = &"StackXS"
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_shelves.add_child(column)
 		column.add_child(UiDraw.label(UiTokens.BODY, SHELF_COLORS[shelf], TuneRows.SHELVES[shelf].to_upper()))
@@ -80,7 +80,7 @@ func _init() -> void:
 	add_child(credit_line)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 12)
+	buttons.theme_type_variation = &"RowM"
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(buttons)
 	play_button = ChoiceButton.new("play", "key_space", "Play")
@@ -224,8 +224,7 @@ class Sleeve extends Button:
 		custom_minimum_size = SLEEVE_SIZE
 		alignment = HORIZONTAL_ALIGNMENT_LEFT
 		clip_text = true
-		add_theme_font_override("font", UiFonts.bold())
-		add_theme_font_size_override("font_size", UiTokens.BODY)
+		theme_type_variation = &"RowButton"
 		set_state(false, false)
 
 	func set_state(is_found: bool, is_playing: bool) -> void:

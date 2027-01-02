@@ -18,7 +18,6 @@ const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const BallGauge := preload("res://src/ui/ball_gauge.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
@@ -543,7 +542,7 @@ func setup(game_ref, menu_profile = null) -> void:
 
 	_toasts = VBoxContainer.new()
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toasts.add_theme_constant_override("separation", 4)
+	_toasts.theme_type_variation = &"StackXS"
 	add_child(_toasts)
 	_toast_row = HBoxContainer.new()
 	_toast_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -552,17 +551,12 @@ func setup(game_ref, menu_profile = null) -> void:
 	_toasts.add_child(_toast_row)
 	_toast_plate = PanelContainer.new()
 	_toast_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var toast_style := UiDraw.instrument_plate(UiTokens.STEEL_FILL)
-	toast_style.content_margin_left = UiTokens.GAP_L
-	toast_style.content_margin_right = UiTokens.GAP_L
-	toast_style.content_margin_top = UiTokens.GAP_S
-	toast_style.content_margin_bottom = UiTokens.GAP_S
-	_toast_plate.add_theme_stylebox_override("panel", toast_style)
+	_toast_plate.theme_type_variation = &"HudToastPlate"
 	_toast_row.add_child(_toast_plate)
 	var toast_line := HBoxContainer.new()
 	toast_line.alignment = BoxContainer.ALIGNMENT_CENTER
 	toast_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_line.add_theme_constant_override("separation", 8)
+	toast_line.theme_type_variation = &"RowS"
 	_toast_plate.add_child(toast_line)
 	_toast_icon = OutlinedIcon.new()
 	_toast_icon.custom_minimum_size = Vector2(TOAST_ICON, TOAST_ICON)
@@ -816,19 +810,10 @@ func _build_ach_toast() -> void:
 	_ach_panel = PanelContainer.new()
 	_ach_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ach_panel.visible = false
-	var plate := UiTokens.nine_patch(UiTokens.Hand.KEEPER)
-	plate.texture_margin_left = 18.0
-	plate.texture_margin_right = 18.0
-	plate.texture_margin_top = 6.0
-	plate.texture_margin_bottom = 6.0
-	plate.content_margin_left = UiTokens.GAP_XXL
-	plate.content_margin_right = UiTokens.GAP_XXL
-	plate.content_margin_top = UiTokens.GAP_S
-	plate.content_margin_bottom = UiTokens.GAP_S
-	_ach_panel.add_theme_stylebox_override("panel", plate)
+	_ach_panel.theme_type_variation = &"HudAchPlate"
 	layer_node.add_child(_ach_panel)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.theme_type_variation = &"RowS"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ach_panel.add_child(row)
 	var star := OutlinedIcon.new()
@@ -849,7 +834,6 @@ func _build_ach_toast() -> void:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(words)
 	_ach_name = _label(ACH_FONT)
-	_ach_name.add_theme_color_override("font_color", UiTokens.TEXT)
 	words.add_child(_ach_name)
 	_ach_detail = _label(ACH_DETAIL_FONT)
 	_ach_detail.add_theme_color_override("font_color", UiTokens.quiet())
@@ -863,19 +847,10 @@ func _build_lore_pulse() -> void:
 	_lore_panel = PanelContainer.new()
 	_lore_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lore_panel.visible = false
-	var plate := UiTokens.nine_patch(UiTokens.Hand.KEEPER)
-	plate.texture_margin_left = 18.0
-	plate.texture_margin_right = 18.0
-	plate.texture_margin_top = 8.0
-	plate.texture_margin_bottom = 8.0
-	plate.content_margin_left = UiTokens.GAP_XL
-	plate.content_margin_right = UiTokens.GAP_XL
-	plate.content_margin_top = UiTokens.GAP_M
-	plate.content_margin_bottom = UiTokens.GAP_M
-	_lore_panel.add_theme_stylebox_override("panel", plate)
+	_lore_panel.theme_type_variation = &"HudLorePlate"
 	layer_node.add_child(_lore_panel)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.theme_type_variation = &"RowS"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lore_panel.add_child(row)
 	_lore_cap = KeycapView.new(Glyphs.notes(), Palette.SAND, 24.0)
@@ -1625,7 +1600,6 @@ func _show_toast(entry: Dictionary) -> void:
 	_toast = entry
 	var shown_color := Palette.LEDGER_CREAM
 	_toast_label.text = entry["text"]
-	_toast_label.add_theme_color_override("font_color", shown_color)
 	_toast_label.add_theme_font_size_override("font_size", TOAST_FONT.get(entry["priority"], TOAST_FONT[2]))
 	_toast_icon.visible = entry.has("kit")
 	_toast_icon.texture = entry.kit if entry.has("kit") else Icons.shape(entry["shape"])
@@ -2009,10 +1983,16 @@ func _stage_line(stage: int) -> String:
 
 func _label(font_size: int) -> Label:
 	var label := Label.new()
-	label.add_theme_font_override("font", UiFonts.bold())
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
-	label.add_theme_constant_override("outline_size", 6)
+	match font_size:
+		UiTokens.CAPTION:
+			label.theme_type_variation = &"HudLabelCaption"
+		UiTokens.BODY:
+			label.theme_type_variation = &"HudLabelBody"
+		UiTokens.LABEL:
+			label.theme_type_variation = &"HudLabelLabel"
+		_:
+			label.theme_type_variation = &"HudLabel"
+			label.add_theme_font_size_override("font_size", font_size)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
 
@@ -2948,17 +2928,12 @@ func _build_called_shot_cue() -> void:
 	_toasts.add_child(_called_shot_row)
 	var badge := PanelContainer.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var plate := UiTokens.nine_patch(UiTokens.Hand.FLEET)
-	plate.content_margin_left = UiTokens.GAP_XXL
-	plate.content_margin_right = UiTokens.GAP_XXL
-	plate.content_margin_top = UiTokens.GAP_L
-	plate.content_margin_bottom = UiTokens.GAP_L
-	badge.add_theme_stylebox_override("panel", plate)
+	badge.theme_type_variation = &"HudCallPlate"
 	_called_shot_row.add_child(badge)
 	var line := HBoxContainer.new()
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override("separation", UiTokens.GAP_S)
+	line.theme_type_variation = &"RowS"
 	badge.add_child(line)
 	_called_shot_cap = KeycapView.new(Glyphs.of("interact"), Palette.LEDGER_CREAM, 28.0)
 	line.add_child(_called_shot_cap)
@@ -3245,15 +3220,10 @@ func _build_sandbox_pill() -> void:
 	_sandbox_pill.name = "SandboxWeaponPill"
 	_sandbox_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sandbox_pill.visible = false
-	var box := UiTokens.plate(Palette.SLATE, 0)
-	box.content_margin_left = 14
-	box.content_margin_right = 16
-	box.content_margin_top = 8
-	box.content_margin_bottom = 8
-	_sandbox_pill.add_theme_stylebox_override("panel", box)
+	_sandbox_pill.theme_type_variation = &"HudSandboxPill"
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", UiTokens.GAP_M)
+	row.theme_type_variation = &"RowM"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sandbox_pill.add_child(row)
 	_sandbox_badge = SandboxBadge.new()

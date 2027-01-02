@@ -784,7 +784,7 @@ static func default_systems(tree: SceneTree, game: Node, plant: String) -> Dicti
 	var bar: int = audio.set_director.bar
 	checks.set_director = audio.set_director_on() and audio.set_director.read({}).bar == bar + 1
 	audio.set_director.reset()
-	var rig = game.build.field_rig
+	var rig: Object = game.build.field_rig
 	checks.jury_rig = rig != null and rig.has_method("ram") and rig.has_method("slam")
 	var posts: bool = not game.world.survey_posts.standing.is_empty()
 	game.flow.enter_stage(2, Vector3.ZERO, false)

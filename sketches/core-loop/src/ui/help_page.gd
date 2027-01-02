@@ -47,7 +47,7 @@ var _glyph_device := ""
 func _init() -> void:
 	name = "HelpPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER
-	add_theme_constant_override("separation", 24)
+	theme_type_variation = &"StackXL"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_plate = PanelContainer.new()
 	_goal_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -205,7 +205,7 @@ func _mechanics_row(ids: Array) -> HBoxContainer:
 	row.name = "MechanicsPictures%d" % (_rows.size() + 1)
 	for id in ids:
 		var card := VBoxContainer.new()
-		card.add_theme_constant_override("separation", 8)
+		card.theme_type_variation = &"StackS"
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var picture := MechanicsDiagram.new(id)
 		card.add_child(picture)
@@ -227,7 +227,7 @@ class RuleLine extends CreditsHint:
 func _rules_column() -> VBoxContainer:
 	var column := VBoxContainer.new()
 	column.name = "FieldRules"
-	column.add_theme_constant_override("separation", 12)
+	column.theme_type_variation = &"StackM"
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for rule in FieldNotes.FIELD_RULES:
 		var line := RuleLine.new()

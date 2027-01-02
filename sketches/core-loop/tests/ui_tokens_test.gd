@@ -70,6 +70,24 @@ func _theme_matches() -> void:
 			and a_np.texture.resource_path == b_np.texture.resource_path
 			and is_equal_approx(a_np.texture_margin_left, b_np.texture_margin_left)
 			and a_np.draw_center == b_np.draw_center)
+	for vname: String in [
+		"StackTight", "StackXS", "StackS", "StackM", "StackL", "StackXL",
+		"RowXS", "RowS", "RowM", "RowL", "RowXL", "RowXXXL",
+		"GridM", "GridXL", "FlowS", "FlowM",
+		"LabelDisplay", "LabelHeading", "LabelLabel", "LabelBody", "LabelCaption", "LabelMonoHeading",
+		"HudLabel", "HudLabelCaption", "HudLabelBody", "HudLabelLabel",
+		"RowButton", "RowButtonCaption", "ChoiceButtonHeading", "ChoiceButtonBody", "HandTabButton",
+		"MeterBar", "HudToastPlate", "HudAchPlate", "HudLorePlate", "HudCallPlate", "HudSandboxPill", "CopperSocket",
+	]:
+		var _b := _t.eq("%s variation base matches tokens" % vname, saved.get_type_variation_base(vname), made.get_type_variation_base(vname))
+		for cname in made.get_constant_list(vname):
+			var _c := _t.eq("%s %s constant matches tokens" % [vname, cname], saved.get_constant(cname, vname), made.get_constant(cname, vname))
+		for fsname in made.get_font_size_list(vname):
+			var _f := _t.eq("%s %s font_size matches tokens" % [vname, fsname], saved.get_font_size(fsname, vname), made.get_font_size(fsname, vname))
+		for colname in made.get_color_list(vname):
+			var _col := _t.eq("%s %s color matches tokens" % [vname, colname], saved.get_color(colname, vname), made.get_color(colname, vname))
+		for sbname in made.get_stylebox_list(vname):
+			var _sb := _t.check("%s %s stylebox saved" % [vname, sbname], saved.has_stylebox(sbname, vname))
 
 
 # A word in the world without a font of its own stands in the one family, not in the engine's face.

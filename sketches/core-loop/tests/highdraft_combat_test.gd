@@ -578,7 +578,9 @@ func _check_mind_ruling_cu_and_posture() -> void:
 		float(high_bolt["gain"]) > float(low_bolt["gain"]),
 		"low=%.4f high=%.4f" % [float(low_bolt["gain"]), float(high_bolt["gain"])])
 	_game.ctx.run.mass = (MonsterHeft.mind_threshold() + 1.0) * 450.0
-	mind_boss.latch_monster()
+	var warden_obj: Object = w
+	var posture_obj: Object = warden_obj.call("posture_model")
+	posture_obj.call("set_monster", bool(warden_obj.call("monster_build")))
 	_t.check("MindBoss preserves monster-build hold bypass",
 		not mind_boss.hold_active(), "hold_active=%s" % mind_boss.hold_active())
 	mind_boss.exit_arena()

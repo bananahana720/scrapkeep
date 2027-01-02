@@ -231,7 +231,150 @@ static func theme() -> Theme:
 		t.set_stylebox("panel", variation, nine_patch(which))
 		t.set_color("font_color", variation, row.ink)
 		t.set_color("font_outline_color", variation, Color(row.fill, 0.9))
+	_add_container_variations(t)
+	_add_typography_variations(t)
+	_add_control_variations(t)
 	return t
+
+
+static func _add_container_variations(t: Theme) -> void:
+	for pair: Array in [
+		["StackTight", 0], ["StackXS", GAP_XS], ["StackS", GAP_S],
+		["StackM", GAP_M], ["StackL", GAP_L], ["StackXL", GAP_XL],
+	]:
+		var vname: String = pair[0]
+		t.set_type_variation(vname, "VBoxContainer")
+		t.set_constant("separation", vname, int(pair[1]))
+	for pair: Array in [
+		["RowXS", GAP_XS], ["RowS", GAP_S], ["RowM", GAP_M],
+		["RowL", GAP_L], ["RowXL", GAP_XL], ["RowXXXL", GAP_XXXL],
+	]:
+		var vname: String = pair[0]
+		t.set_type_variation(vname, "HBoxContainer")
+		t.set_constant("separation", vname, int(pair[1]))
+	for spec: Array in [
+		["GridM", GAP_M, GAP_M],
+		["GridXL", GAP_XL, GAP_M],
+	]:
+		var gname: String = spec[0]
+		t.set_type_variation(gname, "GridContainer")
+		t.set_constant("h_separation", gname, int(spec[1]))
+		t.set_constant("v_separation", gname, int(spec[2]))
+	t.set_type_variation("FlowS", "HFlowContainer")
+	t.set_constant("h_separation", "FlowS", GAP_S)
+	t.set_type_variation("FlowM", "HFlowContainer")
+	t.set_constant("h_separation", "FlowM", GAP_M)
+	t.set_constant("v_separation", "FlowM", GAP_M)
+
+
+static func _add_typography_variations(t: Theme) -> void:
+	t.set_type_variation("LabelDisplay", "Label")
+	t.set_font_size("font_size", "LabelDisplay", DISPLAY)
+	t.set_type_variation("LabelHeading", "Label")
+	t.set_font_size("font_size", "LabelHeading", HEADING)
+	t.set_type_variation("LabelLabel", "Label")
+	t.set_font_size("font_size", "LabelLabel", LABEL)
+	t.set_type_variation("LabelBody", "Label")
+	t.set_font_size("font_size", "LabelBody", BODY)
+	t.set_color("font_color", "LabelBody", Palette.SAND)
+	t.set_constant("line_spacing", "LabelBody", GAP_XS)
+	t.set_type_variation("LabelCaption", "Label")
+	t.set_font_size("font_size", "LabelCaption", CAPTION)
+	t.set_color("font_color", "LabelCaption", Palette.SAND)
+	t.set_type_variation("LabelMonoHeading", "Label")
+	t.set_font("font", "LabelMonoHeading", UiFonts.mono())
+	t.set_font_size("font_size", "LabelMonoHeading", HEADING)
+	t.set_type_variation("HudLabel", "Label")
+	t.set_color("font_outline_color", "HudLabel", Color(0.0, 0.0, 0.0, 0.85))
+	t.set_constant("outline_size", "HudLabel", 6)
+	for pair: Array in [
+		["HudLabelCaption", CAPTION],
+		["HudLabelBody", BODY],
+		["HudLabelLabel", LABEL],
+	]:
+		var hname: String = pair[0]
+		t.set_type_variation(hname, "HudLabel")
+		t.set_font_size("font_size", hname, int(pair[1]))
+
+
+static func _add_control_variations(t: Theme) -> void:
+	t.set_type_variation("RowButton", "Button")
+	t.set_font_size("font_size", "RowButton", BODY)
+	t.set_color("font_color", "RowButton", Palette.SAND)
+	t.set_color("font_hover_color", "RowButton", TEXT)
+	t.set_color("font_pressed_color", "RowButton", TEXT)
+	t.set_color("font_focus_color", "RowButton", TEXT)
+	t.set_color("font_disabled_color", "RowButton", quiet())
+	t.set_type_variation("RowButtonCaption", "RowButton")
+	t.set_font_size("font_size", "RowButtonCaption", CAPTION)
+	t.set_constant("h_separation", "RowButtonCaption", GAP_M)
+	t.set_type_variation("ChoiceButtonHeading", "Button")
+	t.set_font_size("font_size", "ChoiceButtonHeading", HEADING)
+	t.set_type_variation("ChoiceButtonBody", "Button")
+	t.set_font_size("font_size", "ChoiceButtonBody", BODY)
+	t.set_type_variation("HandTabButton", "Button")
+	t.set_color("font_color", "HandTabButton", Palette.SAND)
+	t.set_color("font_hover_color", "HandTabButton", TEXT)
+	t.set_color("font_pressed_color", "HandTabButton", ACCENT)
+	t.set_color("font_focus_color", "HandTabButton", TEXT)
+	var meter_bg := StyleBoxFlat.new()
+	meter_bg.bg_color = INK.darkened(0.50)
+	var meter_fill := StyleBoxFlat.new()
+	meter_fill.bg_color = ACCENT
+	t.set_type_variation("MeterBar", "ProgressBar")
+	t.set_stylebox("background", "MeterBar", meter_bg)
+	t.set_stylebox("fill", "MeterBar", meter_fill)
+	var toast_plate := StyleBoxFlat.new()
+	toast_plate.bg_color = Color(STEEL_FILL, 0.99)
+	toast_plate.border_color = STEEL_EDGE
+	toast_plate.set_border_width_all(1)
+	toast_plate.set_corner_radius_all(RADIUS)
+	toast_plate.shadow_size = 2
+	toast_plate.shadow_color = Color(0.07, 0.055, 0.043, 0.92)
+	toast_plate.content_margin_left = GAP_L
+	toast_plate.content_margin_right = GAP_L
+	toast_plate.content_margin_top = GAP_S
+	toast_plate.content_margin_bottom = GAP_S
+	t.set_type_variation("HudToastPlate", "PanelContainer")
+	t.set_stylebox("panel", "HudToastPlate", toast_plate)
+	var ach_plate := nine_patch(Hand.KEEPER)
+	ach_plate.texture_margin_left = 18.0
+	ach_plate.texture_margin_right = 18.0
+	ach_plate.texture_margin_top = 6.0
+	ach_plate.texture_margin_bottom = 6.0
+	ach_plate.content_margin_left = GAP_XXL
+	ach_plate.content_margin_right = GAP_XXL
+	ach_plate.content_margin_top = GAP_S
+	ach_plate.content_margin_bottom = GAP_S
+	t.set_type_variation("HudAchPlate", "PanelContainer")
+	t.set_stylebox("panel", "HudAchPlate", ach_plate)
+	var lore_plate := nine_patch(Hand.KEEPER)
+	lore_plate.texture_margin_left = 18.0
+	lore_plate.texture_margin_right = 18.0
+	lore_plate.texture_margin_top = 8.0
+	lore_plate.texture_margin_bottom = 8.0
+	lore_plate.content_margin_left = GAP_XL
+	lore_plate.content_margin_right = GAP_XL
+	lore_plate.content_margin_top = GAP_M
+	lore_plate.content_margin_bottom = GAP_M
+	t.set_type_variation("HudLorePlate", "PanelContainer")
+	t.set_stylebox("panel", "HudLorePlate", lore_plate)
+	var call_plate := nine_patch(Hand.FLEET)
+	call_plate.content_margin_left = GAP_XXL
+	call_plate.content_margin_right = GAP_XXL
+	call_plate.content_margin_top = GAP_L
+	call_plate.content_margin_bottom = GAP_L
+	t.set_type_variation("HudCallPlate", "PanelContainer")
+	t.set_stylebox("panel", "HudCallPlate", call_plate)
+	var pill_plate := plate(Palette.SLATE, 0)
+	pill_plate.content_margin_left = 14
+	pill_plate.content_margin_right = 16
+	pill_plate.content_margin_top = GAP_S
+	pill_plate.content_margin_bottom = GAP_S
+	t.set_type_variation("HudSandboxPill", "PanelContainer")
+	t.set_stylebox("panel", "HudSandboxPill", pill_plate)
+	t.set_type_variation("CopperSocket", "PanelContainer")
+	t.set_stylebox("panel", "CopperSocket", plate(Palette.COPPER, EDGE))
 
 
 # Runs past its end a little and settles: how a card or a tile lands.

@@ -6,7 +6,6 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const Companion := preload("res://src/core/companion.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
@@ -43,7 +42,7 @@ var _practice := ""
 func _init() -> void:
 	name = "CampMenu"
 	alignment = BoxContainer.ALIGNMENT_CENTER
-	add_theme_constant_override("separation", 24)
+	theme_type_variation = &"StackXL"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lines_plate = PanelContainer.new()
 	_lines_plate.name = "CampLedgerPlate"
@@ -53,12 +52,12 @@ func _init() -> void:
 	add_child(_lines_plate)
 	_lines = VBoxContainer.new()
 	_lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	_lines.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	_lines.theme_type_variation = &"StackXS"
 	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lines_plate.add_child(_lines)
 	_buttons = HBoxContainer.new()
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	_buttons.add_theme_constant_override("separation", 16)
+	_buttons.theme_type_variation = &"RowL"
 	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_buttons)
 	_buttons.add_child(ChoiceButton.new("launch", "key_space", "Launch"))
@@ -74,7 +73,7 @@ func _init() -> void:
 	_strip = HBoxContainer.new()
 	_strip.name = "WalkStrip"
 	_strip.alignment = BoxContainer.ALIGNMENT_CENTER
-	_strip.add_theme_constant_override("separation", 24)
+	_strip.theme_type_variation = &"RowXL"
 	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_strip.visible = false
 	add_child(_strip)
@@ -220,8 +219,7 @@ func refresh(game) -> void:
 	for i in lines.size():
 		var label := Label.new()
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_override("font", UiFonts.bold())
-		label.add_theme_font_size_override("font_size", UiTokens.LABEL)
+		label.theme_type_variation = &"LabelLabel"
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var color: Color = Palette.AMBER
 		if i >= 1 and i <= pilots.size():

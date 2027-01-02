@@ -330,10 +330,6 @@ func _route(_elapsed: float) -> Vector3:
 	return Vector3.ZERO
 
 
-func latch_monster() -> void:
-	warden.posture_model().set_monster(warden.monster_build())
-
-
 func hold_active() -> bool:
 	return false
 

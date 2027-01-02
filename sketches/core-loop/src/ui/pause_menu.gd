@@ -3,7 +3,6 @@ extends CanvasLayer
 const InPieces := preload("res://src/core/in_pieces.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -91,21 +90,20 @@ func setup(game_ref) -> void:
 	_content = VBoxContainer.new()
 	_content.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_content.alignment = BoxContainer.ALIGNMENT_CENTER
-	_content.add_theme_constant_override("separation", 12)
+	_content.theme_type_variation = &"StackM"
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_content)
 	_note = Label.new()
 	_note.visible = false
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_note.add_theme_font_override("font", UiFonts.bold())
-	_note.add_theme_font_size_override("font_size", UiTokens.LABEL)
+	_note.theme_type_variation = &"LabelLabel"
 	_note.add_theme_color_override("font_color", Palette.SAND)
 	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(_note)
 	_list = VBoxContainer.new()
 	_list.name = "PauseRows"
 	_list.alignment = BoxContainer.ALIGNMENT_CENTER
-	_list.add_theme_constant_override("separation", UiTokens.GAP_M)
+	_list.theme_type_variation = &"StackM"
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(_list)
 	for spec in ROWS:

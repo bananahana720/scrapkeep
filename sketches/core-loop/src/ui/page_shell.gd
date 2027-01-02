@@ -2,7 +2,6 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Makers := preload("res://src/ui/makers.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 
@@ -404,8 +403,9 @@ static func tab_button(button_name: String, title: String, width: float, font_si
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.text = title
-	btn.add_theme_font_override("font", UiFonts.bold())
-	btn.add_theme_font_size_override("font_size", font_size)
+	btn.theme_type_variation = &"HandTabButton"
+	if font_size != UiTokens.LABEL:
+		btn.add_theme_font_size_override("font_size", font_size)
 	btn.custom_minimum_size = Vector2(width, UiTokens.TARGET)
 	var h_pad := float(UiTokens.GAP_XL) if hand == UiTokens.Hand.ROGUE else float(UiTokens.GAP_L)
 	dress_hand_button(btn, hand, serial, UiTokens.HANDS[hand].edge, UiTokens.GAP_XS if hand == UiTokens.Hand.KEEPER else UiTokens.GAP_S, 1.5 if hand == UiTokens.Hand.KEEPER else 2.0, h_pad, h_pad)
@@ -422,7 +422,6 @@ static func sync_tabs(tab_buttons: Dictionary, active_tab: String) -> void:
 		backing.active_tab = on
 		backing.sync()
 		btn.add_theme_color_override("font_color", Palette.AMBER if on else Palette.SAND)
-		btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
 		btn.queue_redraw()
 
 

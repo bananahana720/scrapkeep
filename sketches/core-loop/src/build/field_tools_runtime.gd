@@ -1,10 +1,12 @@
 extends RefCounted
 
+const Context := preload("res://src/core/context.gd")
 const Gear := preload("res://src/core/field_tools.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Elements := preload("res://src/build/elements.gd")
 
+@warning_ignore("unused_signal")
 signal reacted(words: String, at: Vector3)
 
 const PAIR_SECONDS := 2.0
@@ -15,7 +17,7 @@ const RELAY_BOLT := {
 	"knock": EventKinds.IMPACT["proc"]["knock"],
 }
 
-var _ctx: RefCounted
+var _ctx: Context
 var _charged_until := -1.0
 var _relay_ready := 0.0
 var _first: Dictionary = {}
@@ -24,9 +26,9 @@ var _vent_ready := 0.0
 var _reeled := false
 
 
-func setup(ctx: RefCounted) -> void:
+func setup(ctx: Context) -> void:
 	_ctx = ctx
-	ctx.player.swing_launched.connect(_on_swing)
+	var _conn := ctx.player.swing_launched.connect(_on_swing)
 
 
 func reset() -> void:
@@ -39,7 +41,7 @@ func reset() -> void:
 
 
 func is_enabled() -> bool:
-	return _ctx != null and _ctx.run != null and _ctx.flow.in_play()
+	return _ctx != null and _ctx.run != null and bool(_ctx.flow.call("in_play"))
 
 
 func relay_armed_left() -> float:
@@ -71,7 +73,7 @@ static func _live(hull: Dictionary) -> Node3D:
 	var body: Node3D = hull.body
 	if not body.is_inside_tree() or body.is_queued_for_deletion() or body.get("spawn_epoch") != hull.epoch:
 		return null
-	if body.has_method("is_dead") and body.is_dead():
+	if body.has_method("is_dead") and bool(body.call("is_dead")):
 		return null
 	return body
 
@@ -80,15 +82,16 @@ func ram(enemy: Node3D) -> void:
 	if not is_enabled() or not Gear.fitted(_ctx.run, Gear.RELAY) or not _pending.is_empty():
 		return
 	var now: float = _ctx.run.stage_time
-	if now + 0.000001 < _relay_ready or _ctx.spawner.pending_strike_source() == "disc_punt":
+	if now + 0.000001 < _relay_ready or String(_ctx.spawner.call("pending_strike_source")) == "disc_punt":
 		return
-	var hit: Dictionary = _ctx.spawner.pending_strike_result(enemy)
+	var hit: Dictionary = _ctx.spawner.call("pending_strike_result", enemy)
 	if hit.get("guarded", false) or (hit.get("contact", false) and float(hit.get("gain", 0.0)) <= 0.0):
 		return
 	if now > _charged_until + 0.000001:
 		_charged_until = now + PAIR_SECONDS
 		_first = _hull(enemy)
-		_ctx.spawner.effects.spark(_first.at + Vector3.UP * 0.5, Palette.ARC)
+		var fx: Object = _ctx.spawner.get("effects")
+		fx.call("spark", _first.at + Vector3.UP * 0.5, Palette.ARC)
 		_ctx.events.field_tool.emit(Gear.RELAY, "armed", _first.at)
 	elif not is_instance_valid(_first.body) or _first.body != enemy or _first.epoch != enemy.get("spawn_epoch"):
 		_pending = _hull(enemy)
@@ -104,13 +107,14 @@ func discharge() -> void:
 	var at: Vector3 = pair[0].at
 	var line: Vector3 = at - pair[1].at
 	var spawner: Node = _ctx.spawner
-	spawner.effects.arc(pair[1].at, at, Palette.ARC)
+	var fx: Object = spawner.get("effects")
+	fx.call("arc", pair[1].at, at, Palette.ARC)
 	var struck: Array = []
 	for hull: Dictionary in pair:
 		var enemy := _live(hull)
 		if enemy != null:
 			struck.append(enemy)
-			spawner.apply_kit_hit(enemy, RELAY_BOLT.kind, RELAY_BOLT.damage, line,
+			spawner.call("apply_kit_hit", enemy, RELAY_BOLT.kind, RELAY_BOLT.damage, line,
 				{"knock": RELAY_BOLT.knock * 0.5, "part": Gear.RELAY, "source": RELAY_BOLT.source})
 			if _pending.is_empty():
 				return
@@ -118,11 +122,11 @@ func discharge() -> void:
 	var bolt := RELAY_BOLT.duplicate()
 	bolt.chain_jumps -= struck.size()
 	bolt.exclude = struck
-	spawner.chain_from(null, at, bolt)
+	spawner.call("chain_from", null, at, bolt)
 	if _pending.is_empty():
 		return
 	_pending = {}
-	_ctx.build.apply_element("arc", at, Gear.RELAY)
+	_ctx.build.call("apply_element", "arc", at, Gear.RELAY)
 	_ctx.events.field_tool.emit(Gear.RELAY, "active", at)
 
 
@@ -133,7 +137,8 @@ func slam(at: Vector3) -> void:
 	if now + 0.000001 < _vent_ready:
 		return
 	_vent_ready = now + float(Elements.resolve("heat", "water").seconds)
-	_ctx.build.field.vent_steam(at, Gear.BELLOWS)
+	var field_node: Object = _ctx.build.get("field")
+	field_node.call("vent_steam", at, Gear.BELLOWS)
 	_ctx.events.field_tool.emit(Gear.BELLOWS, "active", at)
 
 

@@ -206,7 +206,7 @@ func _init() -> void:
 	add_child(back)
 	_build_preview()
 	_heft_strip = HBoxContainer.new()
-	_heft_strip.add_theme_constant_override("separation", 8)
+	_heft_strip.theme_type_variation = &"RowS"
 	_heft_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var heft_word := _label("HEFT", UiTokens.BODY)
 	_heft_strip.add_child(heft_word)
@@ -216,7 +216,6 @@ func _init() -> void:
 		pip.focus_mode = Control.FOCUS_NONE
 		pip.toggle_mode = true
 		pip.custom_minimum_size = Vector2(UiTokens.TARGET, UiTokens.TARGET)
-		pip.add_theme_font_override("font", UiFonts.bold())
 		PageShell.dress_hand_button(pip, UiTokens.Hand.KEEPER, 30 + i, Palette.COPPER, UiTokens.GAP_XS)
 		pip.mouse_entered.connect(_hover_heft.bind(i + 1))
 		pip.mouse_exited.connect(_hover_heft.bind(0))
@@ -225,16 +224,17 @@ func _init() -> void:
 		_heft_strip.add_child(pip)
 	add_child(_heft_strip)
 	_column = VBoxContainer.new()
-	_column.add_theme_constant_override("separation", 8)
+	_column.theme_type_variation = &"StackS"
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_column)
 	_pilot_strip = HBoxContainer.new()
-	_pilot_strip.add_theme_constant_override("separation", 4)
+	_pilot_strip.theme_type_variation = &"RowXS"
 	_pilot_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_column.add_child(_pilot_strip)
 	var pilot_row := ChoiceButton.new("pilot", "key_enter", "")
 	pilot_row.custom_minimum_size = Vector2(168.0, PORTRAIT)
-	pilot_row.add_theme_font_size_override("font_size", UiTokens.BODY)
+	pilot_row.remove_theme_font_size_override("font_size")
+	pilot_row.theme_type_variation = &"ChoiceButtonBody"
 	pilot_row.pressed.connect(_row_clicked.bind("pilot"))
 	rows["pilot"] = pilot_row
 	_pilot_strip.add_child(pilot_row)
@@ -244,15 +244,13 @@ func _init() -> void:
 		portrait.accessibility_name = String(def.display_name)
 		portrait.focus_mode = Control.FOCUS_NONE
 		portrait.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
-		portrait.add_theme_font_override("font", UiFonts.bold())
-		portrait.add_theme_font_size_override("font_size", UiTokens.LABEL)
 		portrait.mouse_entered.connect(_hover_portrait.bind(def.id))
 		portrait.mouse_exited.connect(_hover_clear)
 		portrait.pressed.connect(pick_pilot.bind(def.id))
 		_portraits[def.id] = portrait
 		_pilot_strip.add_child(portrait)
 	_slot_list = VBoxContainer.new()
-	_slot_list.add_theme_constant_override("separation", 4)
+	_slot_list.theme_type_variation = &"StackXS"
 	_slot_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_column.add_child(_slot_list)
 	for group in GROUPS:
@@ -337,11 +335,7 @@ func _slot_row() -> Button:
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.custom_minimum_size = Vector2(0.0, ROW_H)
 	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	row.add_theme_font_override("font", UiFonts.bold())
-	row.add_theme_font_size_override("font_size", UiTokens.BODY)
-	row.add_theme_color_override("font_color", Palette.SAND)
-	row.add_theme_color_override("font_hover_color", UiTokens.TEXT)
-	row.add_theme_color_override("font_focus_color", UiTokens.TEXT)
+	row.theme_type_variation = &"RowButton"
 	PageShell.dress_inset_row(row, false, UiTokens.GAP_XS)
 	return row
 
@@ -351,9 +345,17 @@ func _label(words: String, font_size: int) -> Label:
 	label.text = words
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", UiFonts.bold())
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", Palette.SAND)
+	match font_size:
+		UiTokens.CAPTION:
+			label.theme_type_variation = &"LabelCaption"
+		UiTokens.BODY:
+			label.theme_type_variation = &"LabelBody"
+		UiTokens.HEADING:
+			label.theme_type_variation = &"LabelHeading"
+			label.add_theme_color_override("font_color", Palette.SAND)
+		_:
+			label.add_theme_font_size_override("font_size", font_size)
+			label.add_theme_color_override("font_color", Palette.SAND)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
 
