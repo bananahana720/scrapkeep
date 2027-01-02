@@ -21,7 +21,11 @@ const CreditsHint := preload("res://src/ui/credits_hint.gd")
 signal back_requested
 
 const TABS := {"contracts": "Next run", "orders": "Orders", "licenses": "Licenses", "overrides": "Run rules"}
-const WIDTH := 980.0
+const WIDTH := 1152.0
+const LIST_WIDTH := 480.0
+const LICENSE_WIDTH := 640.0
+# A longer list shows this many rows and opens the rest at a press. A chosen row is never left out.
+const HANDFUL := 5
 const LEFT_TAB := [[{"cap": "key_q", "say": "Q"}], [{"cap": "pad_lb", "say": "LB"}]]
 const RIGHT_TAB := [[{"cap": "key_e", "say": "E"}], [{"cap": "pad_rb", "say": "RB"}]]
 const MARK := 22.0
@@ -30,7 +34,11 @@ var active_tab := "orders"
 var order_rows := {}
 var license_cards := {}
 var override_rows := {}
-var head_start_rows := {}
+# The row that opens what the handful left out: "more".
+var folds := {}
+var title: Label
+var detail: Label
+var pay: Label
 var tab_buttons := {}
 
 var _profile
@@ -38,6 +46,13 @@ var _sitting := false
 var _trouble: Label
 var _scroll: ScrollContainer
 var _body: VBoxContainer
+var _desk: Control
+var _plate: PanelContainer
+var _unfolded := false
+# What is taken says its task in its own row while the plate reads another one.
+var _taken := {}
+# The orders that stood chosen when the tab opened come first; a press does not move the rows under the cursor.
+var _ahead: Array = []
 var _focus_ring: Array[Control] = []
 var _suppress_focus_audio := false
 
@@ -73,27 +88,45 @@ func _init() -> void:
 	_trouble.visible = false
 	add_child(_trouble)
 
-	var plate := PanelContainer.new()
-	plate.name = "BodyPlate"
-	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	plate.custom_minimum_size = Vector2(WIDTH, 0.0)
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
-	add_child(plate)
+	var split := HBoxContainer.new()
+	split.name = "SplitView"
+	split.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_theme_constant_override("separation", UiTokens.GAP_M)
+	split.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(split)
 
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	plate.add_child(_scroll)
+	split.add_child(_scroll)
 
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("separation", UiTokens.GAP_S)
+	_body.add_theme_constant_override("separation", UiTokens.GAP_XS)
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scroll.add_child(_body)
+
+	_desk = Control.new()
+	_desk.custom_minimum_size = Vector2(WIDTH - LIST_WIDTH - UiTokens.GAP_M, 0.0)
+	_desk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	split.add_child(_desk)
+	_plate = PanelContainer.new()
+	_plate.name = "BodyPlate"
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XXL, UiTokens.GAP_XXL)
+	_desk.add_child(_plate)
+	var sheet := VBoxContainer.new()
+	sheet.add_theme_constant_override("separation", UiTokens.GAP_L)
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate.add_child(sheet)
+	title = _reading_label(sheet, UiTokens.HEADING, Palette.LEDGER_CREAM)
+	detail = _reading_label(sheet, UiTokens.LABEL, Palette.SAND)
+	detail.add_theme_constant_override("line_spacing", UiTokens.GAP_XS)
+	pay = _reading_label(sheet, UiTokens.LABEL, Palette.LEDGER_CREAM)
+	var _wide := _desk.resized.connect(_fit_plate)
+	var _high := _plate.minimum_size_changed.connect(_fit_plate)
 
 	back = ChoiceButton.new("back", "key_esc", "Back")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -103,7 +136,7 @@ func _init() -> void:
 	add_child(back)
 
 	var bottom_pad := Control.new()
-	bottom_pad.custom_minimum_size.y = UiTokens.GAP_L
+	bottom_pad.custom_minimum_size.y = UiTokens.GAP_S
 	bottom_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bottom_pad)
 
@@ -114,6 +147,19 @@ static func _tab_key(caps: Array) -> CreditsHint:
 	return key
 
 
+static func _reading_label(sheet: Control, font_size: int, ink: Color) -> Label:
+	var label := UiDraw.label(font_size, ink, "", HORIZONTAL_ALIGNMENT_LEFT)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet.add_child(label)
+	return label
+
+
+# The plate is as high as its words.
+func _fit_plate() -> void:
+	_plate.size = Vector2(_desk.size.x, 0.0)
+
+
 func _ready() -> void:
 	PageShell.hush_radio_toasts(self)
 
@@ -122,8 +168,8 @@ func refresh(profile, sitting := false) -> void:
 	_profile = profile
 	_sitting = sitting
 	if _profile != null:
-		WorkOrders.ensure_default_pin(_profile, _sitting)
-	_rebuild()
+		var _pins := WorkOrders.ensure_default_pin(_profile, _sitting)
+	_open_tab()
 
 
 func show_tab(tab_id: String) -> void:
@@ -131,10 +177,26 @@ func show_tab(tab_id: String) -> void:
 		return
 	var changed := tab_id != active_tab
 	active_tab = tab_id
-	_rebuild()
+	_open_tab()
 	focus_first()
 	if changed:
 		_play_ui("menu_move")
+
+
+func _open_tab() -> void:
+	_unfolded = false
+	_ahead = WorkOrders.active_ids(_profile)
+	_rebuild()
+
+
+func open_fold() -> void:
+	if not folds.has("more"):
+		return
+	var place := _focus_ring.find(folds["more"])
+	_unfolded = true
+	_rebuild()
+	# The first row that came out stands where the fold was.
+	_hold(_focus_ring[place])
 
 
 func step_tab(delta: int) -> void:
@@ -167,12 +229,9 @@ func press_order(order_id: String) -> bool:
 		changed = WorkOrders.pin(_profile, order_id, _sitting)
 	if changed and _profile.can_save:
 		_profile.save()
-	var focus_id := order_id
 	_rebuild()
-	if order_rows.has(focus_id) and is_instance_valid(order_rows[focus_id]):
-		_suppress_focus_audio = true
-		order_rows[focus_id].grab_focus()
-		_suppress_focus_audio = false
+	if order_rows.has(order_id):
+		_hold(order_rows[order_id])
 	else:
 		focus_first()
 	_play_ui("menu_confirm" if changed else "menu_back")
@@ -186,10 +245,8 @@ func press_override(code_id: String) -> bool:
 	if ok and _profile.can_save:
 		_profile.save()
 	_rebuild()
-	if override_rows.has(code_id) and is_instance_valid(override_rows[code_id]):
-		_suppress_focus_audio = true
-		override_rows[code_id].grab_focus()
-		_suppress_focus_audio = false
+	if override_rows.has(code_id):
+		_hold(override_rows[code_id])
 	_play_ui("menu_confirm" if ok else "menu_back")
 	return ok
 
@@ -201,10 +258,15 @@ func _rebuild() -> void:
 	order_rows.clear()
 	license_cards.clear()
 	override_rows.clear()
-	head_start_rows.clear()
+	folds.clear()
+	_taken.clear()
 	_focus_ring.clear()
+	_read("", "")
 
-	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL if active_tab == "contracts" else Control.SIZE_SHRINK_BEGIN
+	var board := active_tab == "contracts" and Makers.pages != ""
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL if board else Control.SIZE_SHRINK_BEGIN
+	_desk.visible = not board and active_tab != "licenses"
+	_scroll.custom_minimum_size.x = LIST_WIDTH if _desk.visible else (WIDTH if board else LICENSE_WIDTH)
 	match active_tab:
 		"contracts":
 			_show_contracts()
@@ -215,77 +277,158 @@ func _rebuild() -> void:
 		"overrides":
 			_build_overrides_body()
 	_scroll.scroll_vertical = 0
+	# A rebuilt list has no layout until the next frame, so the scroll follows then.
+	if is_inside_tree() and not get_tree().process_frame.is_connected(_scroll_to_focus):
+		var _later := get_tree().process_frame.connect(_scroll_to_focus, CONNECT_ONE_SHOT)
+
+
+func _scroll_to_focus() -> void:
+	# A list that became shorter keeps its old bar otherwise.
+	_scroll.queue_sort()
+	var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if held != null and _body.is_ancestor_of(held):
+		_scroll.ensure_control_visible(held)
+
+
+func _hold(btn: Control) -> void:
+	if not is_visible_in_tree():
+		return
+	_suppress_focus_audio = true
+	btn.grab_focus()
+	_suppress_focus_audio = false
+
+
+func _read(heading: String, words: String, pays := "") -> void:
+	title.text = heading
+	detail.text = words
+	pay.text = pays
+	pay.visible = pays != ""
+
+
+# The row under the cursor or the mouse is the one the plate reads; the first one is read at once.
+func _reads(btn: Button, heading: String, words: String, pays := "", taken := false) -> void:
+	if taken:
+		_taken[btn] = [heading, "%s\n%s" % [heading, words]]
+		btn.text = _taken[btn][1]
+		# It keeps the height of its task, or the rows below would jump away under the mouse.
+		var box := btn.get_theme_stylebox("normal")
+		var high := btn.get_theme_font("font").get_multiline_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT,
+			LIST_WIDTH - box.get_minimum_size().x, btn.get_theme_font_size("font_size")).y
+		btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, high + box.get_minimum_size().y)
+	var on_read := func() -> void:
+		_read(heading, words, pays)
+		for row: Button in _taken:
+			row.text = _taken[row][int(row != btn)]
+	var _focus := btn.focus_entered.connect(on_read)
+	var _mouse := btn.mouse_entered.connect(on_read)
+	if _focus_ring.size() == 1:
+		on_read.call()
 
 
 func _build_orders_body() -> void:
 	var active := WorkOrders.active_ids(_profile)
-	_body.add_child(_section_heading("Shift orders"))
+	_body.add_child(_section_heading("Shift"))
 	var shifts := WorkOrders.shift_offers(_profile, 0, _sitting)
 	# A taken order stays on the page until it is done or dropped, also when the offers have moved on.
 	for oid: String in active:
 		if WorkOrders.SHIFT_ORDERS.has(oid) and not oid in shifts:
 			shifts.push_front(oid)
-	for sid: String in shifts:
+	for sid: String in _ahead_first(shifts):
 		_add_order(sid, sid in active)
 
 	var crew := WorkOrders.listed_crew(_profile)
 	var done := crew.filter(func(oid: String) -> bool: return WorkOrders.completed(oid, _profile)).size()
-	_body.add_child(_section_heading("Crew orders   %d / %d" % [done, crew.size()]))
-	for raw_oid in crew:
-		var oid := String(raw_oid)
-		if oid in active or (not WorkOrders.completed(oid, _profile) and WorkOrders.unlocked(oid, _profile, _sitting)):
+	_body.add_child(_section_heading("Crew   %d / %d" % [done, crew.size()]))
+	var open := _ahead_first(crew.filter(func(oid: String) -> bool:
+		return oid in active or (not WorkOrders.completed(oid, _profile) and WorkOrders.unlocked(oid, _profile, _sitting))))
+	var left_out := 0
+	for i in open.size():
+		var oid: String = open[i]
+		# A fold for a single row would take the room of that row.
+		if _unfolded or i < HANDFUL or open.size() == HANDFUL + 1 or oid in active:
 			_add_order(oid, oid in active)
+		else:
+			left_out += 1
+	_add_fold(left_out)
+
+
+func _ahead_first(listed: Array) -> Array:
+	return listed.filter(func(oid: String) -> bool: return oid in _ahead) + listed.filter(func(oid: String) -> bool: return not oid in _ahead)
 
 
 func _add_order(oid: String, pinned: bool) -> void:
 	var row: Dictionary = WorkOrders.order(oid)
-	var state := "on" if pinned else "off"
-	var btn := _job_button(oid, "%s\n%s" % [String(row.get("name", oid)), String(row.get("text", ""))], state)
-	var pay := UiDraw.label(UiTokens.BODY, Palette.LEDGER_CREAM, _pay_words(row.get("pays", {})), HORIZONTAL_ALIGNMENT_RIGHT)
-	pay.name = "Pays"
-	btn.accessibility_description = ("chosen, " if pinned else "") + pay.text
-	btn.add_child(pay)
-	pay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pay.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	pay.offset_right = -UiTokens.GAP_L - MARK - UiTokens.GAP_L
-	_mark(btn, state)
-	btn.pressed.connect(press_order.bind(oid))
-	_body.add_child(btn)
+	var order_name: String = row.name
+	var deed: String = row.text
+	var pays := _pay_words(row.get("pays", {}))
+	var btn := _job_button(oid, order_name, deed, "on" if pinned else "off")
+	btn.accessibility_description = ("chosen, " if pinned else "") + pays
+	var _press := btn.pressed.connect(press_order.bind(oid))
 	order_rows[oid] = btn
-	_focus_ring.append(btn)
+	_reads(btn, order_name, deed, pays, pinned)
+
+
+func _add_fold(count: int) -> void:
+	if count == 0:
+		return
+	var btn := _list_button("more", "%d more" % count)
+	btn.add_theme_color_override("font_color", UiTokens.quiet())
+	var _press := btn.pressed.connect(func() -> void:
+		_play_ui("menu_confirm")
+		open_fold())
+	folds["more"] = btn
 
 
 # The mark on the right says how a row stands: an empty ring can be taken, a full one is taken, a lock waits.
-func _job_button(id: String, words: String, state: String) -> Button:
-	var btn := Button.new()
-	btn.name = id
-	btn.text = words
+func _job_button(id: String, heading: String, words: String, state: String, on_ink := Palette.AMBER) -> Button:
+	var btn := _list_button(id, heading)
+	btn.accessibility_name = "%s. %s" % [heading, words]
 	btn.accessibility_description = {"on": "chosen", "off": "", "locked": "locked"}[state]
-	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.focus_mode = Control.FOCUS_ALL
 	btn.disabled = state == "locked"
 	btn.mouse_default_cursor_shape = Control.CURSOR_ARROW if btn.disabled else Control.CURSOR_POINTING_HAND
-	btn.custom_minimum_size = Vector2(WIDTH - 56.0, UiTokens.TARGET)
-	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn.add_theme_font_override("font", UiFonts.bold())
-	btn.add_theme_font_size_override("font_size", UiTokens.BODY)
-	btn.add_theme_color_override("font_color", Palette.AMBER if state == "on" else Palette.SAND)
-	btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
-	btn.add_theme_color_override("font_focus_color", UiTokens.TEXT)
-	btn.add_theme_color_override("font_disabled_color", UiTokens.quiet())
-	PageShell.dress_inset_row(btn, state == "on", UiTokens.GAP_M)
-	btn.focus_entered.connect(func():
-		if not _suppress_focus_audio:
-			_play_ui("menu_move"))
+	btn.add_theme_color_override("font_color", on_ink if state == "on" else Palette.SAND)
+	_dress(btn, state == "on" and on_ink == Palette.AMBER)
+	_mark(btn, state, on_ink)
 	return btn
 
 
-func _mark(btn: Button, state: String) -> void:
+func _list_button(id: String, words: String) -> Button:
+	var btn := Button.new()
+	btn.name = id
+	btn.text = words
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.custom_minimum_size = Vector2(0.0, UiTokens.TARGET)
+	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	btn.add_theme_font_override("font", UiFonts.bold())
+	btn.add_theme_font_size_override("font_size", UiTokens.BODY)
+	btn.add_theme_color_override("font_color", Palette.SAND)
+	btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
+	btn.add_theme_color_override("font_focus_color", UiTokens.TEXT)
+	btn.add_theme_color_override("font_disabled_color", UiTokens.quiet())
+	_dress(btn, false)
+	var _focus := btn.focus_entered.connect(func() -> void:
+		if not _suppress_focus_audio:
+			_play_ui("menu_move"))
+	_body.add_child(btn)
+	_focus_ring.append(btn)
+	return btn
+
+
+# The words of a row end before its mark.
+static func _dress(btn: Button, chosen: bool) -> void:
+	PageShell.dress_inset_row(btn, chosen, UiTokens.GAP_S)
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		btn.get_theme_stylebox(state).content_margin_right = UiTokens.GAP_L * 2.0 + MARK
+
+
+func _mark(btn: Button, state: String, on_ink := Palette.AMBER) -> void:
 	var mark: Control
 	if state == "locked":
 		mark = Padlock.new()
 	else:
-		mark = _star("ring_dot" if state == "on" else "ring", state == "on")
+		mark = _ring(on_ink if state == "on" else Palette.SLATE, state == "on")
 	var old := btn.get_node_or_null("Mark")
 	if old != null:
 		old.free()
@@ -298,10 +441,10 @@ func _mark(btn: Button, state: String) -> void:
 	mark.offset_bottom = MARK * 0.5
 
 
-static func _star(shape: String, lit: bool) -> TextureRect:
+static func _ring(ink: Color, full: bool) -> TextureRect:
 	var icon := TextureRect.new()
-	icon.texture = Icons.shape(shape)
-	icon.modulate = Palette.AMBER if lit else Palette.SLATE
+	icon.texture = Icons.shape("ring_dot" if full else "ring")
+	icon.modulate = ink
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.custom_minimum_size = Vector2(MARK, MARK)
@@ -312,39 +455,35 @@ static func _star(shape: String, lit: bool) -> TextureRect:
 func _show_contracts() -> void:
 	var signed: Dictionary = ShiftBoard.next_contract(_profile)
 	_trouble.visible = false
-	for row in ShiftBoard.CONTRACT_OFFERS:
+	for row: Dictionary in ShiftBoard.CONTRACT_OFFERS:
 		var id: String = row.id
+		var heading: String = row.title
 		var open := ShiftBoard.contract_open(row, _profile)
 		var chosen: bool = signed.get("id") == id
-		var kit := Gear.for_world(row.world)
+		var kit: Dictionary = Gear.ROWS[Gear.for_world(row.world)]
+		var words: String = row.summary
+		if not open:
+			words = ShiftBoard.WORLD_RUNGS[ShiftBoard.VARIANT_GATES[row.variant]].text
+		elif Gear.recovered(_profile, Gear.for_world(row.world)):
+			words += "\n%s · %s" % [kit.name, kit.action]
+		else:
+			words += "\nRecover the %s to bring it on this job." % kit.name
+		var state := "on" if chosen else ("off" if open else "locked")
 		var btn := _body.get_node_or_null(id) as Button
 		if btn == null:
-			btn = _job_button(id, "", "off" if open else "locked")
+			btn = _job_button(id, heading, words, state)
+			var _press := btn.pressed.connect(_press_contract.bind(id))
+			_reads(btn, heading, words)
+		btn.accessibility_description = "Withdraw" if chosen else ("Sign" if open else "Locked")
+		if Makers.pages != "":
 			btn.custom_minimum_size.y = 126.0
 			btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			btn.icon = Icons.texture(Gear.ROWS[kit].icon)
-			btn.add_theme_constant_override("icon_max_width", 76)
-			btn.add_theme_constant_override("h_separation", UiTokens.GAP_XL)
-			btn.pressed.connect(_press_contract.bind(id))
-			_body.add_child(btn)
-			if open:
-				_focus_ring.append(btn)
-		var action := "Withdraw" if chosen else ("Sign" if open else "Locked")
-		var detail: String = row.summary
-		if not open:
-			detail = ShiftBoard.WORLD_RUNGS[ShiftBoard.VARIANT_GATES[row.variant]].text
-		elif Gear.recovered(_profile, kit):
-			detail += "\n%s · %s" % [Gear.ROWS[kit].name, Gear.ROWS[kit].action]
-		else:
-			detail += "\nRecover the %s to bring it on this job." % Gear.ROWS[kit].name
-		btn.text = "%s\n%s" % [row.title, detail]
-		btn.accessibility_description = action
-		if Makers.pages != "":
 			var board: Departures = Departures.on(btn)
-			board.announce(row.title, action, detail, btn.icon, open)
+			board.announce(heading, btn.accessibility_description, words, Icons.texture(kit.icon), open)
 			continue
+		_dress(btn, chosen)
 		btn.add_theme_color_override("font_color", Palette.AMBER if chosen else Palette.SAND)
-		_mark(btn, "on" if chosen else ("off" if open else "locked"))
+		_mark(btn, state)
 
 
 func _press_contract(id: String) -> void:
@@ -359,113 +498,72 @@ func _press_contract(id: String) -> void:
 	_play_ui("menu_back" if withdraw else "menu_confirm", "field_withdraw" if withdraw else "field_sign")
 
 
+# Nothing here can be pressed. A license that opens something, or has a stamp, is worth a line; the rest fold.
 func _build_licenses_body() -> void:
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", UiTokens.GAP_M)
-	grid.add_theme_constant_override("v_separation", UiTokens.GAP_M)
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_body.add_child(grid)
-	for maker in WorkOrders.LICENSES:
-		var card := _license_card(String(maker))
-		grid.add_child(card)
-		license_cards[String(maker)] = card
-		_focus_ring.append(card)
+	var told: Array[String] = []
+	var bare: Array[String] = []
+	for maker: String in WorkOrders.LICENSES:
+		if _license_pays(maker) != "" or WorkOrders.license_stamps(maker, _profile) > 0:
+			told.append(maker)
+		else:
+			bare.append(maker)
+	for maker in told + (bare if _unfolded or bare.size() == 1 else []):
+		_add_license(maker)
+	if not _unfolded and bare.size() > 1:
+		_add_fold(bare.size())
 
 
-func _license_card(maker: String) -> PanelContainer:
-	var stamps := WorkOrders.license_stamps(maker, _profile)
-	var tier := WorkOrders.license_tier(maker, _profile)
-	var card := PanelContainer.new()
-	card.name = "License_" + maker
-	card.focus_mode = Control.FOCUS_ALL
-	card.accessibility_description = "%d of %d stamps" % [mini(stamps, WorkOrders.LICENSE_STAMPS_MAX), WorkOrders.LICENSE_STAMPS_MAX]
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.custom_minimum_size = Vector2(440.0, 0.0)
-	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M,
-		Color(1.22, 1.12, 0.90, 1.0) if tier >= 3 else Color.WHITE)
-	PageShell.focus_ring_overlay(card)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", UiTokens.GAP_XS)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(col)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", UiTokens.GAP_S)
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(head)
-	var name_lbl := UiDraw.label(UiTokens.LABEL, Palette.AMBER if tier > 0 else Palette.SAND, String(MakerSets.SETS.get(maker, {}).get("name", maker.capitalize())), HORIZONTAL_ALIGNMENT_LEFT)
-	card.accessibility_name = name_lbl.text
-	var plaque := TextureRect.new()
-	var plaque_id := "lic_" + maker
-	plaque.texture = Icons.texture(plaque_id)
-	plaque.modulate = Icons.tint(plaque_id, Palette.AMBER if tier > 0 else Palette.SLATE)
-	plaque.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	plaque.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	plaque.custom_minimum_size = Vector2(24.0, 24.0)
-	plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(plaque)
-	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(name_lbl)
-	for t in range(1, WorkOrders.LICENSE_STAMPS_MAX + 1):
-		head.add_child(_star("star" if stamps >= t else "ring", stamps >= t))
-	var rungs: Dictionary = WorkOrders.LICENSES[maker]
-	for t in range(1, WorkOrders.LICENSE_STAMPS_MAX + 1):
-		var rung: Dictionary = rungs[t]
-		var pay := _pay_words(rung.get("pays", {}))
-		if pay == "":
-			continue
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", UiTokens.GAP_S)
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(line)
-		var words := UiDraw.label(UiTokens.BODY, Palette.SAND if tier >= t else UiTokens.quiet(), pay, HORIZONTAL_ALIGNMENT_LEFT)
-		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.add_child(words)
-		for _n in t:
-			line.add_child(_star("star", tier >= t))
-	return card
+func _add_license(maker: String) -> void:
+	var stamps := mini(WorkOrders.license_stamps(maker, _profile), WorkOrders.LICENSE_STAMPS_MAX)
+	var maker_name: String = MakerSets.SETS[maker].name
+	var line := UiDraw.label(UiTokens.BODY, Palette.ARC if stamps == WorkOrders.LICENSE_STAMPS_MAX else Palette.SAND,
+		"%s   %s%s" % [maker_name, "●".repeat(stamps) + "○".repeat(WorkOrders.LICENSE_STAMPS_MAX - stamps), _license_pays(maker)], HORIZONTAL_ALIGNMENT_LEFT)
+	line.name = "License_" + maker
+	line.focus_mode = Control.FOCUS_ALL
+	line.custom_minimum_size.y = UiTokens.TARGET
+	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	line.accessibility_description = "%d of %d stamps" % [stamps, WorkOrders.LICENSE_STAMPS_MAX]
+	line.add_theme_stylebox_override("normal", UiTokens.plate(Color.TRANSPARENT))
+	line.add_theme_stylebox_override("focus", UiTokens.plate(Palette.LEDGER_CREAM))
+	_body.add_child(line)
+	license_cards[maker] = line
+	_focus_ring.append(line)
+
+
+# One line for each rung that opens something, after as many stamps as it takes.
+static func _license_pays(maker: String) -> String:
+	var out := ""
+	for stamps in range(1, WorkOrders.LICENSE_STAMPS_MAX + 1):
+		var pays := _pay_words(WorkOrders.LICENSES[maker][stamps].get("pays", {}))
+		if pays != "":
+			out += "\n%s   %s" % ["●".repeat(stamps), pays]
+	return out
 
 
 func _build_overrides_body() -> void:
 	var active := MetaOptions.active_overrides(_profile, false, _sitting)
-	for raw_cid in WorkOrders.listed_codes(_profile, _sitting):
-		var cid := String(raw_cid)
+	for cid: String in WorkOrders.listed_codes(_profile, _sitting):
 		var row := MetaOptions.override_row(cid)
+		var heading: String = row.name
 		var open := MetaOptions.override_open(cid, _profile, _sitting)
 		var on: bool = cid in active
-		var words := String(row.get("text", "")) if open else _unlock_hint(row.get("unlock", {}))
-		var btn := _job_button(cid, "%s\n%s" % [String(row.get("name", cid)), words], "on" if on else ("off" if open else "locked"))
-		_mark(btn, "on" if on else ("off" if open else "locked"))
-		btn.pressed.connect(press_override.bind(cid))
-		_body.add_child(btn)
+		var words: String = row.text if open else _unlock_hint(row.get("unlock", {}))
+		var btn := _job_button(cid, heading, words, "on" if on else ("off" if open else "locked"), Palette.ARC)
+		var _press := btn.pressed.connect(press_override.bind(cid))
 		override_rows[cid] = btn
-		_focus_ring.append(btn)
+		_reads(btn, heading, words, "", on)
 
-	_body.add_child(_section_heading("Head starts"))
-	for mid in MetaOptions.ids():
-		var mrow := MetaOptions.row(mid)
+	# These work by themselves once earned, so they are one row that is only read.
+	var earned := 0
+	var lines := PackedStringArray()
+	for mid: String in MetaOptions.ids():
+		var start := MetaOptions.row(mid)
 		var open: bool = _profile != null and _profile.has_option(mid)
-		var box := HBoxContainer.new()
-		box.name = "HeadStart_" + mid
-		box.focus_mode = Control.FOCUS_ALL
-		box.add_theme_constant_override("separation", UiTokens.GAP_S)
-		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		PageShell.focus_ring_overlay(box)
-		if open:
-			box.add_child(_star("star", true))
-		else:
-			box.add_child(Padlock.new())
-		var desc := String(mrow.get("text", ""))
-		if not open:
-			desc = String(Achievements.row(String(mrow.get("grant", ""))).get("text", desc))
-		var lbl := UiDraw.label(UiTokens.BODY, Palette.SAND if open else UiTokens.quiet(), "%s   %s" % [String(mrow.get("name", mid)), desc], HORIZONTAL_ALIGNMENT_LEFT)
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.add_child(lbl)
-		_body.add_child(box)
-		head_start_rows[mid] = box
-		_focus_ring.append(box)
+		earned += int(open)
+		var words: String = start.text if open else Achievements.row(String(start.grant)).text
+		var _more := lines.append("%s %s\n%s" % ["●" if open else "○", start.name, words])
+	var starts := _list_button("HeadStarts", "Head starts   %d / %d" % [earned, lines.size()])
+	_reads(starts, "Head starts", "\n\n".join(lines))
 
 
 func _unlock_hint(unlock: Variant) -> String:
@@ -492,7 +590,7 @@ func _unlock_hint(unlock: Variant) -> String:
 	return joined.left(1).to_upper() + joined.substr(1) + "."
 
 
-func _pay_words(pays: Dictionary) -> String:
+static func _pay_words(pays: Dictionary) -> String:
 	var out: Array[String] = []
 	if pays.has("item"):
 		out.append("Opens %s" % Parts.display_name(String(pays["item"])))
@@ -514,7 +612,7 @@ func _pay_words(pays: Dictionary) -> String:
 
 
 func _section_heading(text: String) -> Label:
-	return UiDraw.label(UiTokens.BODY, Palette.AMBER, text, HORIZONTAL_ALIGNMENT_LEFT)
+	return UiDraw.label(UiTokens.BODY, Palette.SAND, text, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _move(direction: int) -> void:

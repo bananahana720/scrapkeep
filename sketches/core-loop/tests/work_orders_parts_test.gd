@@ -1,10 +1,11 @@
 extends SceneTree
 
-# guards: src/ui/work_orders_page.gd _build_orders_body _add_order _job_button _mark press_order
+# guards: src/ui/work_orders_page.gd _build_orders_body _add_order _add_fold _job_button _mark _reads press_order open_fold
 # guards: src/ui/work_orders_page.gd _build_overrides_body _show_contracts _press_contract _rebuild
 #
 # The work orders page built alone with a fresh profile. The Orders tab lists only what can be taken or is chosen,
-# each row with its deed, its pay and one mark that stand clear of each other; a pilot's order names the pilot;
+# each row with its mark clear of its words, and the plate reads the deed and the pay of the row in hand; a taken
+# order keeps its deed in its row meanwhile; a long list folds; a pilot's order names the pilot;
 # pressing a row changes the mark and what a reader is told; locked rows on the other tabs say what opens them; and
 # the save-failure line shows only after signing fails.
 
@@ -36,6 +37,7 @@ func _run() -> void:
 	await _listed_and_laid_out()
 	await _pressing()
 	await _fits()
+	await _folds()
 	await _chosen_stay_listed()
 	_pilots_named()
 	_license_cards()
@@ -79,7 +81,7 @@ func _takeable_or_chosen(profile: Profile) -> Array:
 
 # The number of finished crew orders the heading gives, or -1 when it gives none.
 func _counted(page: Page) -> int:
-	var count := RegEx.create_from_string("^Crew orders\\D*(\\d+)\\s*/\\s*\\d+")
+	var count := RegEx.create_from_string("^Crew\\D*(\\d+)\\s*/\\s*\\d+")
 	for node in page.find_children("*", "Label", true, false):
 		var found := count.search((node as Label).text)
 		if found:
@@ -102,7 +104,7 @@ func _listed_and_laid_out() -> void:
 		_t.eq("only orders that can be taken or are chosen are listed" + at, listed, _takeable_or_chosen(profile))
 		var faults: Array[String] = []
 		for id: String in page.order_rows:
-			var fault := _row_fault(page.order_rows[id], String(WorkOrders.order(id).text))
+			var fault := _row_fault(page, profile, id)
 			if fault != "":
 				faults.append("%s %s" % [id, fault])
 		@warning_ignore("return_value_discarded")
@@ -120,32 +122,32 @@ func _listed_and_laid_out() -> void:
 	page.free()
 
 
-# What is wrong with one order row as drawn, or nothing.
-func _row_fault(btn: Button, deed: String) -> String:
+# What is wrong with one order row as drawn and read, or nothing.
+func _row_fault(page: Page, profile: Profile, id: String) -> String:
+	var btn: Button = page.order_rows[id]
+	var deed: String = WorkOrders.order(id).text
 	if btn.disabled:
 		return "is disabled"
-	if not btn.is_visible_in_tree() or not btn.text.contains(deed):
-		return "does not show its deed"
-	var pay := btn.get_node_or_null("Pays") as Label
-	if pay == null or not pay.is_visible_in_tree() or pay.text == "":
-		return "does not show its pay"
 	var mark := btn.get_node_or_null("Mark") as Control
-	if mark == null or not mark.is_visible_in_tree():
+	if not btn.is_visible_in_tree() or mark == null or not mark.is_visible_in_tree():
 		return "has no mark"
-	var font := btn.get_theme_font("font")
-	var size := btn.get_theme_font_size("font_size")
-	var words_end := btn.global_position.x + btn.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
-	var widest := 0.0
-	for line in btn.text.split("\n"):
-		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
-	words_end += widest
-	var pay_font := pay.get_theme_font("font")
-	var pay_width := pay_font.get_string_size(pay.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pay.get_theme_font_size("font_size")).x
-	var pay_end := pay.get_global_rect().end.x
-	if words_end > pay_end - pay_width:
-		return "pay covers its words by %.0f px" % (words_end - pay_end + pay_width)
-	if pay_end > mark.get_global_rect().position.x:
-		return "pay covers its mark"
+	var box := btn.get_theme_stylebox("normal")
+	if btn.get_global_rect().end.x - box.get_margin(SIDE_RIGHT) > mark.get_global_rect().position.x:
+		return "may write over its mark"
+	if id in WorkOrders.active_ids(profile):
+		var other: Button = page.order_rows.values().filter(func(row: Button) -> bool: return row != btn)[0]
+		other.grab_focus()
+		if not btn.text.contains(deed):
+			return "is taken and hides its deed"
+		var high := btn.get_combined_minimum_size().y
+		btn.grab_focus()
+		if btn.get_combined_minimum_size().y != high:
+			return "changes its height in hand"
+	btn.grab_focus()
+	if not page.detail.is_visible_in_tree() or page.detail.text != deed or page.title.text != String(WorkOrders.order(id).name):
+		return "does not read its deed"
+	if not page.pay.is_visible_in_tree() or page.pay.text == "" or not btn.accessibility_description.contains(page.pay.text):
+		return "does not read its pay"
 	return ""
 
 
@@ -174,8 +176,8 @@ func _pressing() -> void:
 		for other: String in page.order_rows:
 			var other_row: Button = page.order_rows[other]
 			var told := other_row.accessibility_description
-			var pay := other_row.get_node_or_null("Pays") as Label
-			if pay == null or pay.text == "" or not told.contains(pay.text):
+			other_row.grab_focus()
+			if page.pay.text == "" or not told.contains(page.pay.text):
 				untold[other] = "pay"
 			if told.begins_with("chosen") != (other in WorkOrders.active_ids(profile)):
 				untold[other] = "chosen"
@@ -204,6 +206,38 @@ func _fits() -> void:
 		_t.check("%s fits at 1600x900 without scrolling" % tab,
 			need <= scroll.size.y + 0.5 and page.get_combined_minimum_size().y <= FULL.y,
 			"rows need %.0f of %.0f, page %.0f" % [need, scroll.size.y, page.get_combined_minimum_size().y])
+	page.free()
+
+
+# With every crew order open the list folds, never a taken one; the fold opens the rest and keeps the focus.
+func _folds() -> void:
+	var profile := _fresh(DIR + "folds.json")
+	var page := _page(profile)
+	page.refresh(profile, true)
+	var all := WorkOrders.available_crew(profile, true)
+	var last: String = all[-1]
+	@warning_ignore("return_value_discarded")
+	_t.check("a long list folds", page.folds.has("more") and not page.order_rows.has(last), "%s of %s" % [page.order_rows.keys(), all])
+	var took := page.press_order(last)
+	var ring: Button = page.order_rows.get(last)
+	@warning_ignore("return_value_discarded")
+	_t.check("an order taken from the fold stands in the list", took and ring != null and ring.has_focus())
+	page.show_tab("licenses")
+	page.show_tab("orders")
+	var crew := page.order_rows.keys().filter(func(id: String) -> bool: return WorkOrders.CREW_ORDERS.has(id))
+	@warning_ignore("return_value_discarded")
+	_t.eq("and first among its kind when the tab opens again", crew[0], last)
+	var fold: Button = page.folds["more"]
+	fold.grab_focus()
+	Push.key(root, KEY_ENTER)
+	await _settle_layout()
+	var focus := root.gui_get_focus_owner()
+	var list: ScrollContainer = page.find_children("*", "ScrollContainer", true, false)[0]
+	@warning_ignore("return_value_discarded")
+	_t.check("Enter on the fold lists every order that can be taken", page.folds.is_empty()
+		and all.all(func(id: String) -> bool: return page.order_rows.has(id)))
+	@warning_ignore("return_value_discarded")
+	_t.check("with the focus on the first that came out", focus in page.order_rows.values() and list.get_global_rect().grow(1.0).encloses(focus.get_global_rect()))
 	page.free()
 
 
@@ -281,6 +315,7 @@ func _license_cards() -> void:
 	var _settled := profile.settle("order:wo_moss_1")
 	var page := _page(profile)
 	page.show_tab("licenses")
+	page.open_fold()
 	var faults: Array[String] = []
 	for maker: String in WorkOrders.LICENSES:
 		var card: Control = page.license_cards[maker]
@@ -293,40 +328,40 @@ func _license_cards() -> void:
 	page.free()
 
 
-# A closed head start shows the drawn padlock, an open one a star.
+# The head starts are one row; the plate marks an earned one full and a closed one empty.
 func _head_starts() -> void:
 	var profile := _fresh(DIR + "starts.json")
 	var _opened := profile.open_option("pocket_key")
 	var page := _page(profile)
 	page.show_tab("overrides")
+	(page.find_child("HeadStarts", true, false) as Button).grab_focus()
 	var faults: Array[String] = []
 	var closed := 0
-	for id: String in page.head_start_rows:
-		var box: Control = page.head_start_rows[id]
-		var mark: Control = box.get_child(0)
+	for id: String in MetaOptions.ids():
 		var open := profile.has_option(id)
 		closed += int(not open)
-		if (mark is TextureRect) != open or mark.get_combined_minimum_size().x <= 0.0:
+		if not page.detail.text.contains("%s %s\n" % ["●" if open else "○", MetaOptions.row(id).name]):
 			faults.append(id)
 	@warning_ignore("return_value_discarded")
-	_t.check("closed head starts show a padlock", closed > 0 and faults.is_empty(), ", ".join(faults))
+	_t.check("closed head starts show an empty ring", closed > 0 and faults.is_empty(), ", ".join(faults))
 	page.free()
 
 
-# What is wrong with a row that should or should not be locked, or nothing. `opens` is the sentence a locked row owes.
-func _lock_fault(btn: Button, locked: bool, opens: String) -> String:
+# What is wrong with a row that should or should not be locked, or nothing. `opens` is the sentence its plate owes.
+func _lock_fault(page: Page, btn: Button, locked: bool, opens: String) -> String:
 	if btn == null:
 		return "is missing"
 	var mark := btn.get_node_or_null("Mark") as Control
 	if mark == null:
 		return "has no mark"
+	btn.grab_focus()
 	if btn.disabled != locked:
 		return "is disabled" if btn.disabled else "is not disabled"
 	# A ring is a TextureRect; the padlock is drawn by the page itself.
 	if (mark is TextureRect) == locked:
 		return "has no padlock" if locked else "has a padlock"
-	if locked and (opens.length() < 12 or not opens.ends_with(".") or opens == "Locked." or not btn.text.contains(opens)):
-		return "does not say what opens it: %s" % btn.text
+	if locked and (opens.length() < 12 or not opens.ends_with(".") or opens == "Locked." or page.detail.text != opens):
+		return "does not say what opens it: %s" % page.detail.text
 	return ""
 
 
@@ -340,8 +375,9 @@ func _locked_rows() -> void:
 		var btn: Button = page.override_rows[id]
 		var locked := not MetaOptions.override_open(id, profile)
 		locked_codes += int(locked)
-		var words := btn.text.get_slice("\n", 1)
-		var fault := _lock_fault(btn, locked, "" if words == String(MetaOptions.override_row(id).text) else words)
+		btn.grab_focus()
+		var words := page.detail.text
+		var fault := _lock_fault(page, btn, locked, "" if words == String(MetaOptions.override_row(id).text) else words)
 		if fault != "":
 			faults.append("%s %s" % [id, fault])
 	@warning_ignore("return_value_discarded")
@@ -353,7 +389,7 @@ func _locked_rows() -> void:
 		var locked := not ShiftBoard.contract_open(row, profile)
 		locked_jobs += int(locked)
 		var opens: String = ShiftBoard.WORLD_RUNGS[ShiftBoard.VARIANT_GATES[row.variant]].text if locked else ""
-		var fault := _lock_fault(page.find_child(row.id, true, false) as Button, locked, opens)
+		var fault := _lock_fault(page, page.find_child(row.id, true, false) as Button, locked, opens)
 		if fault != "":
 			faults.append("%s %s" % [row.id, fault])
 	@warning_ignore("return_value_discarded")

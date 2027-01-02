@@ -45,6 +45,8 @@ func _initialize() -> void:
 	_five_runs()
 	_no_stat_moves()
 	_round_trip()
+	# Focus works once the first frame has run.
+	await process_frame
 	_page()
 	quit(_t.verdict())
 
@@ -257,11 +259,11 @@ func _page() -> void:
 	root.add_child(page)
 	page.refresh(store)
 	page.show_tab("overrides")
-	_t.eq("the page has one row per node", page.head_start_rows.keys(), MetaOptions.ids())
-	var open: Label = page.head_start_rows.pocket_key.find_children("*", "Label", false, false)[0]
-	var shut: Label = page.head_start_rows.spare_reroll.find_children("*", "Label", false, false)[0]
+	(page.find_child("HeadStarts", true, false) as Button).grab_focus()
+	var said := page.detail.text
+	_t.eq("the page reads every node", MetaOptions.ids().filter(func(id: String) -> bool: return not said.contains(MetaOptions.row(id).name)), [])
 	var key := MetaOptions.row("pocket_key")
-	_t.check("an opened node shows its name and what it gives", open.text.contains(key.name) and open.text.contains(key.text))
+	_t.check("an opened node shows its name and what it gives", said.contains("● %s\n%s" % [key.name, key.text]))
 	var grant := Achievements.row(MetaOptions.row("spare_reroll").grant)
-	_t.check("a closed node shows its grant condition", shut.text.contains(grant.text))
+	_t.check("a closed node shows its grant condition", said.contains("○ %s\n%s" % [MetaOptions.row("spare_reroll").name, grant.text]))
 	page.free()

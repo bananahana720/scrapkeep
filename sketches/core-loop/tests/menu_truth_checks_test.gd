@@ -97,13 +97,9 @@ func _check_riveted_margins(game) -> void:
 		screens.toggle_work_orders()
 		await _frames(2)
 		var wo = screens.find_child("WorkOrdersPage", true, false)
-		wo.show_tab("licenses")
-		await _frames(2)
-		for maker in wo.license_cards:
-			var card: PanelContainer = wo.license_cards[maker]
-			var bad_card := check_frame_box("LicenseCard(%s)@%s" % [maker, res], card.get_theme_stylebox("panel"), UiTokens.Hand.KEEPER)
-			_t.check("LicenseCard(%s) clears rivets at %s" % [maker, res], bad_card.is_empty(), ", ".join(bad_card))
-			break
+		var plate: PanelContainer = wo.find_child("BodyPlate", true, false)
+		var bad_plate := check_frame_box("WorkOrdersPlate@%s" % res, plate.get_theme_stylebox("panel"), UiTokens.Hand.KEEPER)
+		_t.check("Work orders plate clears rivets at %s" % res, plate.is_visible_in_tree() and bad_plate.is_empty(), ", ".join(bad_plate))
 		Push.key(root, KEY_ESCAPE)
 		await _frames(1)
 	var planted_bad := StyleBoxFlat.new()
@@ -220,6 +216,7 @@ func _check_runover_and_copy(game) -> void:
 	var wo: WorkOrdersPage = game.screens.find_child("WorkOrdersPage", true, false)
 	wo.refresh(game.ctx.profile, false)
 	wo.show_tab("licenses")
+	wo.open_fold()
 	var labels := wo.find_children("*", "Label", true, false)
 	var plaque_hits := labels.filter(func(l): return String(l.text).to_lower().contains("camp plaque"))
 	_t.check("WorkOrdersPage Licenses tab omits fake Camp plaque reward", plaque_hits.is_empty(), str(plaque_hits.size()))
