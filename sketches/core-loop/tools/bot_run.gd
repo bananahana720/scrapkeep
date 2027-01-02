@@ -75,6 +75,8 @@ func _initialize() -> void:
 		printerr("bot_run: unknown --table=%s; use %s" % [_table(), ", ".join(Game.TABLES.keys() + [BEYOND])])
 		quit(2)
 		return
+	if _table() not in [Game.LAUNCH_TABLE, BEYOND]:
+		print("bot_run: CAUTION: --table=%s plays old maps that no player sees. Leave --table out to measure the game." % _table())
 	if _settings.has("pilot") and (String(_settings["pilot"]) == "" or BotDriver.class_index_for(0, String(_settings["pilot"])) < 0):
 		printerr("bot_run: unknown --pilot=%s; use pylon_engineer, runner_gunner, demolitions_caster, tarn, tally or remembered_cannon" % _settings["pilot"])
 		quit(2)
