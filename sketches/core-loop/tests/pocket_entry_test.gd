@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/world/world.gd _ensure_destructibles _release_destructibles
+# guards: src/world/world.gd _ensure_destructibles
 # guards: src/world/activities.gd clear
 # smoke: bots timeout=1800s
 
@@ -167,7 +167,12 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 	# This bare table has no list of things that break, as every park has: with one, the park's own step lets a ram reach a
 	# camp's machine. Each trial has a new one, or the machine that fell in the trial before would still lie there.
 	var world: World = game.world
-	world._release_destructibles(true)
+	var fallen: Node = game.ctx.destructibles
+	if fallen != null:
+		game.ctx.destructibles = null
+		game.player.bind_destructibles(null)
+		Callable(fallen, "teardown").call()
+		fallen.queue_free()
 	var pieces: Node = world._ensure_destructibles(game.ctx.terrain.map())
 	assert(is_instance_valid(pieces))
 	game.run.run_seed_override = seed_value
@@ -221,9 +226,10 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 					driver._act(s.global_position, null, H)
 		await physics_frame
 		elapsed += H
-	seen_telegraphs += driver._seen.size()
+	var seen := driver._seen.size()
+	seen_telegraphs += seen
 	evasions += driver._evaded.size()
-	var result := {"id": entry.id, "mode": mode, "seed": seed_value, "entry_damage": entry_damage, "cleared": s.done, "started": s.started, "spawned": s.spawn_positions.size(), "wave": s.wave, "round": s.round, "seconds": snappedf(elapsed, 0.01), "outcome": "cleared" if s.done else "capped" if game.run.alive() else "died", "hp": game.run.hp, "seen": driver._seen.size(), "control_placed": control_placed}
+	var result := {"id": entry.id, "mode": mode, "seed": seed_value, "entry_damage": entry_damage, "cleared": s.done, "started": s.started, "spawned": s.spawn_positions.size(), "wave": s.wave, "round": s.round, "seconds": snappedf(elapsed, 0.01), "outcome": "cleared" if s.done else "capped" if game.run.alive() else "died", "hp": game.run.hp, "seen": seen, "control_placed": control_placed}
 	acts.set_physics_process(false)
 	acts.clear()
 	game.combat._start_attempt()
