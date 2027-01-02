@@ -264,7 +264,7 @@ func _draw_slug(end: Vector3) -> void:
 # It begins at the gun wherever the ball is by now, and its near end runs out after the slug.
 func _lay_streak() -> void:
 	var left := _streak_left / STREAK_S
-	var from := _barrel.to_global(MOUTH).lerp(_streak_end, 1.0 - left)
+	var from := streak_start()
 	var way := _streak_end - from
 	_flash.visible = _streak_left > STREAK_S - FLASH_S
 	for i in _streaks.size():
@@ -279,7 +279,7 @@ func _lay_streak() -> void:
 
 # Where the near end of the trail is drawn now.
 func streak_start() -> Vector3:
-	return _streaks[0].global_position - _streaks[0].global_basis.y * 0.5
+	return _barrel.to_global(MOUTH).lerp(_streak_end, 1.0 - _streak_left / STREAK_S)
 
 
 # A ring round the ball that closes while the round waits, as the ring of No Floor closes on a jump: act before it shuts.
