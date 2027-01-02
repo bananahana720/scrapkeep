@@ -186,7 +186,7 @@ func _caches(park: Park) -> void:
 	var _ok3 := _t.check("a boost counts wherever the lock asks for it", unheard == 0, "%d did not" % unheard)
 	# Asked and boosted, seen on the other side, far off for a while, then in one step behind the front.
 	park.sprinting = true
-	for row: Array in [[-12.0, 60.0, 1, "before the front to behind it opens the cache"], [10.0, -60.0, 0, "behind the cache to inside it opens nothing"]]:
+	for row: Array in [[-60.0, 60.0, 1, "before the front to behind it opens the cache"], [10.0, -60.0, 0, "behind the cache to inside it opens nothing"]]:
 		var before := 0
 		for z: float in [10.0, row[0], row[1], row[1], row[1], -3.0]:
 			park.ball = site.to_global(Vector3(0.0, 1.0, z))
