@@ -2,8 +2,6 @@ extends SceneTree
 @warning_ignore_start("return_value_discarded", "unsafe_method_access", "integer_division", "unsafe_cast", "unused_signal")
 # guards: src/combat/cable_crew.gd _commit _go_live _live _bite flown
 # guards: src/combat/telegraph.gd contains _covers run_body descriptor
-# guards: src/combat/fleet.gd SCRIPTS
-# guards: src/combat/roster.gd ROWS
 
 # A machine hurts the ball only where and when its mark says so.
 # 1. Every machine in the roster strikes at balls of its own, all at once on one flat floor. From just before the mark is
