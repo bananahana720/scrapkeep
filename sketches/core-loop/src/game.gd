@@ -1865,9 +1865,6 @@ func overtime_active() -> bool:
 
 
 func camp_sandbox() -> Node:
-	# Before the menus stand there is nobody to ask, and asking would build them all at once.
-	if _menu_step < MENU_STEPS:
-		return null
 	var hub = camp_hub
 	if hub == null:
 		return null
