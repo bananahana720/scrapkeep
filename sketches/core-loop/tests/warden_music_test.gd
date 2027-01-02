@@ -167,7 +167,8 @@ func _rise_after_the_fall() -> void:
 		var drums: Array = band.voices.filter(func(v: Ace.Voice) -> bool: return v.stem == "drums" and v.guest.get("clip", "") == "build")
 		var _ok := t.check("%s's drums lead out of the relief" % park, band.section == "break" and first < 0.25 and last > 0.6, "%s first %.2f last %.2f" % [band.section, first, last])
 		var entry := int(band.clips["build"]["entry"])
-		_ok = t.eq("%s's drums keep the band's beat" % park, drums.map(func(v: Ace.Voice) -> bool: return absi(posmod(v.pos - entry - band.clock + band.origin + bar / 2, bar) - bar / 2) <= Ace.RATE / 100), [true])
+		var near := int(Ace.RATE * 0.01)
+		_ok = t.eq("%s's drums keep the band's beat" % park, drums.map(func(v: Ace.Voice) -> bool: return posmod(v.pos - entry - band.clock + band.origin + near, bar) <= 2 * near), [true])
 
 
 # The rendered relief from the moment the hit has rung out on: first the soft bed alone, about 5 dB under the level the
