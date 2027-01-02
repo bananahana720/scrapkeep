@@ -125,10 +125,11 @@ static func wear_left(left: Node3D) -> void:
 
 
 # While a stage is built: the paint this piece will wear once it is loose. A hidden twin stands in `parent`, so that the
-# engine makes the paint ready now and not in the middle of a fight.
-static func prepare(piece: Node3D, parent: Node3D) -> void:
+# engine makes the paint ready now and not in the middle of a fight. With a `size` it thins by that and not by its own.
+static func prepare(piece: Node3D, parent: Node3D, size := 0.0) -> void:
 	var views := views_of(piece)
-	var size := size_of(piece, views)
+	if size <= 0.0:
+		size = size_of(piece, views)
 	for view: GeometryInstance3D in views:
 		if not view is MeshInstance3D or view.mesh == null:
 			continue
