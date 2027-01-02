@@ -62,7 +62,7 @@ func _run() -> void:
 func _plant(line: String, fault: String) -> void:
 	var script: GDScript = KiteDrone
 	var planted := script.source_code.replace(line, fault)
-	_t.check("the fault is planted", planted != script.source_code)
+	var _told := _t.check("the fault is planted", planted != script.source_code)
 	script.source_code = planted
 	var _made := script.reload()
 
@@ -212,6 +212,9 @@ func _swoop(kite, hz: int) -> void:
 	_t.check("a jumping ball meets a live swoop with its wake", wake and is_instance_valid(kite) and nearest <= 2.25, detail)
 	_t.check("the swoop stays on the approach side of the ball", furthest < 0.0 and peak < gravity * duration, detail)
 	_completed += 1
+
+
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 
 
 # A dive strikes the ball in the open. With a wall between them it ends at the wall and hurts nobody.
