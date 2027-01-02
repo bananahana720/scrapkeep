@@ -75,8 +75,8 @@ func _run() -> void:
 			all.append_array(PARTS.map(func(part: String) -> String: return "%d %s" % [rate, part]))
 		told.sort()
 		all.sort()
-		_t.eq("the files together play every part at every rate once", told, all)
-		_t.eq("every planted fault names a part", PLANTED.values().filter(func(part: String) -> bool: return not part in PARTS), [])
+		var _whole := _t.eq("the files together play every part at every rate once", told, all)
+		var _named := _t.eq("every planted fault names a part", PLANTED.values().filter(func(part: String) -> bool: return not part in PARTS), [])
 		Shares.all_there(_t, SHARES.keys())
 	var faults := PLANTED.keys().filter(func(flag: String) -> bool: return T.plant_active(flag))
 	for part: String in PARTS.slice(share[1], share[2]):
