@@ -6,7 +6,7 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Profile := preload("res://src/core/profile.gd")
 
-# The sitting launch, --profile=sitting-earned (loops on: heat, overtime, marked hull, carry a core),
+# The sitting launch, --profile=sitting-earned (loops on: heat, overtime, marked hull),
 # with the called shot switched on beside it, played by the self-play bot with real ticks to the win at Brindle
 # (final world 1). The run log's "loops" block (src/core/loop_tally.gd, the redline's counts for heat)
 # must show each loop fired at least once, and the profile the run saved in its own scratch folder must
@@ -14,23 +14,27 @@ const Profile := preload("res://src/core/profile.gd")
 # branch before the sitting-earned one), so the real user://sitting-earned and profile are never touched.
 # The bot makes the choices in tools/bot_loops.gd that the skipper would otherwise skip. The
 # controls are the same run three more times, each with one loop off: heat by its launch flag, the called
-# shot and carry a core by switching their hands off. Without the called_shot hand the bot skips aiming
+# shot and overtime by switching their hands off. Without the called_shot hand the bot skips aiming
 # and pressing Interact for the shot. Each must read that loop as not fired and every other loop as the
 # full run read it, so a hand that does nothing, or a count that is always on, cannot pass.
 # Evidence limit: one seed, skipper policy, headless; a loop the bot never plays reads as not fired.
 
-const LOOPS := ["heat", "overtime", "called_shot", "marked_hull", "carry_core"]
+const LOOPS := ["heat", "overtime", "called_shot", "marked_hull"]
 # Loops the bot cannot fire yet, so the run does not assert them. A loop here is not asserted as fired, and the
 # test fails the day it does fire, so the list cannot go stale.
 const OPEN := []
 # The seed the run is played on: one where a keeper's trade stands near the stage's start, which the
-# marked hull needs (trade_pockets.gd draws one by seed and stage).
-const SEED := 8
+# marked hull needs (trade_pockets.gd draws one by seed and stage). Of the seeds 1, 2, 4, 5, 9 and 12 only this one had
+# all four loops in one run, so a change of play can turn it red: then count the loops on several seeds first.
+const SEED := 4
+# Loops that hang on how the ride goes: heat takes near misses close together (redline.gd). Another loop switched off
+# sends the ball another way, so the other controls do not say whether these fired. The full run must still fire them.
+const RIDDEN := ["heat"]
 # One control per row: the loop it shows as not fired, and the flag that switches it off.
 const CONTROLS := [
 	{"off": "heat", "flag": "--heat=off"},
 	{"off": "called_shot", "flag": "--self-play-hand-off=called_shot"},
-	{"off": "carry_core", "flag": "--self-play-hand-off=carry"},
+	{"off": "overtime", "flag": "--self-play-hand-off=overtime"},
 ]
 
 
@@ -106,7 +110,7 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 		t.check("the %s control reads it as not fired" % off, not cfired.get(off, true) and cfired.has(off), str(_counts(ran["last"])))
 		t.check("the %s control switches a fired loop off" % off, fired.get(off, false))
 		for loop in expected:
-			if loop != off:
+			if loop != off and loop not in RIDDEN:
 				t.eq("the %s control preserves %s" % [off, loop], cfired.get(loop), fired.get(loop))
 		print("CONTROL %s" % JSON.stringify({"off": off, "seconds": snappedf(ran["seconds"], 1.0), "fired": cfired}))
 

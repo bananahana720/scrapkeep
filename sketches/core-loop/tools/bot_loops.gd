@@ -2,6 +2,7 @@ extends RefCounted
 
 
 const Augments := preload("res://src/movement/augments.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const BRAKE_ABOVE := 3.0
 const TRADE_REACH := 12.0
@@ -9,11 +10,21 @@ const TRADE_S := 120.0
 const ROUTE_REACHED := 15.0
 const BELL_S := 85.0
 const POT_S := 30.0
-const PIECE_S := 150.0
-const CARRY_RINGS := 3
+# How near the Warden the ball stops for the yard's crew, as a share of the ring in which a stop calls it.
+const YARD_SHARE := 0.9
+const YARD_S := 20.0
+# A hot shell is rolled around the nearest machine at this distance, so that its blows just miss.
+const CIRCLE_M := 15.0
+const CIRCLE_NEAR_M := 60.0
+const CIRCLE_S := 60.0
+const SLAM_NEAR_M := 7.0
+# A mark is crossed when the ball is out on its far side this long before the blow.
+const CROSS_M := 7.0
+const CROSS_NEAR_M := 45.0
+const CROSS_SPARE_S := 0.15
 const LINE_HOME_TICKS := 4
 
-var hands := {"called_shot": true, "trade": true, "overtime": true, "carry": true}
+var hands := {"called_shot": true, "trade": true, "overtime": true, "heat": true}
 
 var _driver
 var _game
@@ -28,8 +39,13 @@ var _trade_said := -1
 var _press_gap := 0.0
 var _route_for := ""
 var _device_told := {}
-var _piece_clock := 0.0
-var _piece_stage := -1
+var _yard_clock := 0.0
+var _yard_stage := -1
+var _yard_state := ""
+var _heat_stage := -1
+var _heat_told := 0
+var _circle_s := 0.0
+var _blasts_told := 0
 var _rings_told := 0
 var _pot_said := -1
 var _cash_told := false
@@ -43,8 +59,22 @@ func _init(driver, game) -> void:
 
 func step(delta: float) -> void:
 	_called_shot(delta)
-	if hands["carry"]:
-		_game.run.stow_core()
+	_tell_heat()
+
+
+# Says it once a park when the shell gets hotter than before there, so a run without a blast shows how near it came.
+func _tell_heat() -> void:
+	var redline = _game.player.redline
+	if _heat_stage != _game.run.stage:
+		_heat_stage = _game.run.stage
+		_heat_told = 0
+		_circle_s = 0.0
+	if redline.detonations + redline.cook_offs > _blasts_told:
+		_say("heat: spent")
+	_blasts_told = redline.detonations + redline.cook_offs
+	if int(redline.value) / 10 > _heat_told:
+		_heat_told = int(redline.value) / 10
+		_say("heat: %.0f%s" % [redline.value, "" if is_instance_valid(_game.flow.warden) and not _game.flow.warden.is_dead() else ", the Warden is down"])
 
 
 func _called_shot(delta: float) -> void:
@@ -59,8 +89,6 @@ func _called_shot(delta: float) -> void:
 		_line_home = 0
 		return
 	if not hands["called_shot"]:
-		return
-	if hands["carry"] and _game.run.can_stow_core():
 		return
 	var warden = _game.flow.warden
 	if not is_instance_valid(warden):
@@ -82,13 +110,15 @@ func stage(delta: float) -> bool:
 	if not calling and _bell_mid_overtime():
 		if _bell(delta):
 			return true
+	if not calling and (_spend(delta) or _cross(delta)):
+		return true
 	if _driver.note().get("warden_engaged_s") != null:
 		return false
 	if _bell(delta):
 		return true
 	if _trade(delta):
 		return true
-	return _piece(delta)
+	return _circle(delta) or _yard(delta)
 
 
 func _bell_mid_overtime() -> bool:
@@ -97,18 +127,119 @@ func _bell_mid_overtime() -> bool:
 	return hands["overtime"] and overtime != null and overtime.state == "offered" and overtime.rings > 0 and not overtime.cashed
 
 
-func _piece(delta: float) -> bool:
-	if _piece_stage != _game.run.stage:
-		_piece_stage = _game.run.stage
-		_piece_clock = 0.0
-	if not hands["carry"] or not _game.run.companion.is_empty() or _piece_clock > PIECE_S:
+func _nearest(ball: Vector3, but_for: Node3D = null) -> Node3D:
+	var near: Node3D = null
+	var best := CIRCLE_NEAR_M
+	for enemy: Node3D in _game.get_tree().get_nodes_in_group("enemy"):
+		var off: float = Vector2(enemy.global_position.x - ball.x, enemy.global_position.z - ball.z).length()
+		if off < best and enemy != but_for and not enemy.is_dead():
+			best = off
+			near = enemy
+	return near
+
+
+# A full shell is spent on the nearest machine: a ram on the way, a slam on top of it.
+func _spend(delta: float) -> bool:
+	if not hands["heat"] or _game.player.redline.spend_left <= 0.0:
 		return false
-	if _piece_clock == 0.0:
-		for key in ["cracked_cache", "hauler_bounty"]:
-			_driver.skip_activity(key)
-		_say("piece: heading for the camp")
-	_piece_clock += delta
-	return _driver.activity_goal(delta)
+	var ball: Vector3 = _game.player.ball_position()
+	var near := _nearest(ball)
+	if near == null:
+		return false
+	_driver.set_goal("spend the heat")
+	_driver.act_toward(near.global_position, null, delta, near, false)
+	if Vector2(near.global_position.x - ball.x, near.global_position.z - ball.z).length() < SLAM_NEAR_M:
+		if _game.player.state.grounded:
+			_driver.source.press["jump_pressed"] = true
+		elif _game.player.state.velocity.y < BRAKE_ABOVE:
+			_driver.source.hold["brake_held"] = true
+	return true
+
+
+func _wants_heat() -> bool:
+	var redline = _game.player.redline
+	return hands["heat"] and redline.hot() and not redline.redline()
+
+
+# How long a mark still warns, 0 when its blow has come.
+func _warns_s(mark: Node3D) -> float:
+	if mark.has_method("is_live") and mark.is_live():
+		return 0.0
+	for clock: String in ["seconds_until_live", "remaining_warn"]:
+		if mark.has_method(clock):
+			return float(mark.call(clock))
+	return 0.0
+
+
+# A hot shell is filled by rolling through a danger mark and out again before the blow lands.
+func _cross(delta: float) -> bool:
+	var v: Vector3 = _game.player.planar_velocity()
+	if not _wants_heat() or v.length() < BRAKE_ABOVE or not _game.player.state.grounded:
+		return false
+	var ball: Vector3 = _game.player.ball_position()
+	var to := Vector3.INF
+	var soonest := INF
+	for mark: Node3D in _game.get_tree().get_nodes_in_group(Threat.GROUP):
+		var left := _warns_s(mark)
+		if left <= 0.0:
+			continue
+		var way := Vector3(mark.global_position.x - ball.x, 0.0, mark.global_position.z - ball.z)
+		var inside: bool = mark.contains(ball)
+		var dir := v.normalized() if inside else way.normalized()
+		var takes: float = ((0.0 if inside else way.length()) + CROSS_M) / maxf(v.length(), 1.0)
+		if way.length() > CROSS_NEAR_M or dir.dot(v.normalized()) < 0.5 or takes > left - CROSS_SPARE_S or takes >= soonest:
+			continue
+		soonest = takes
+		to = ball + dir * (way.length() + CROSS_M + 10.0)
+	if to == Vector3.INF:
+		return false
+	_driver.set_goal("through a danger mark")
+	_driver.act_toward(to, null, delta, null, false)
+	return true
+
+
+# Rolling fills the shell to a share only. What fills the rest is a blow that just misses a ball at speed.
+func _circle(delta: float) -> bool:
+	if not _wants_heat() or _circle_s > CIRCLE_S:
+		return false
+	var ball: Vector3 = _game.player.ball_position()
+	var near := _nearest(ball, _game.flow.warden)
+	if near == null:
+		return false
+	_circle_s += delta
+	_driver.set_goal("around a machine")
+	var out := Vector3(ball.x - near.global_position.x, 0.0, ball.z - near.global_position.z).normalized()
+	var v: Vector3 = _game.player.planar_velocity()
+	var side := 1.0 if out.cross(v).y >= 0.0 else -1.0
+	_driver.act_toward(near.global_position + out.rotated(Vector3.UP, side * 0.9) * CIRCLE_M, null, delta)
+	return true
+
+
+# The bell stands in a yard whose crew was beaten, and the crew comes for a ball that stops near the Warden.
+func _yard(delta: float) -> bool:
+	if _yard_stage != _game.run.stage:
+		_yard_stage = _game.run.stage
+		_yard_clock = 0.0
+	var locks = _game.world.locks if _game.world != null else null
+	if locks != null and locks.lock_state != _yard_state:
+		_yard_state = locks.lock_state
+		_say("yard: %s%s" % [_yard_state, ", won" if locks.lock_won else ""])
+	if not hands["overtime"] or locks == null or locks.lock_state != "armed" or not locks.offers_bell() or _yard_clock > YARD_S:
+		return false
+	# No crew lands while an event of the park runs.
+	var warden = _game.flow.warden
+	if not is_instance_valid(warden) or _game.world.activities.event_in_progress():
+		return false
+	var ball: Vector3 = _game.player.ball_position()
+	var to := Vector3(warden.global_position.x - ball.x, 0.0, warden.global_position.z - ball.z)
+	if to.length() > float(locks.lock_row().within_m) * YARD_SHARE or not _game.player.state.grounded:
+		return false
+	if _yard_clock == 0.0:
+		_say("yard: stopping for its crew")
+	_yard_clock += delta
+	_driver.set_goal("yard crew")
+	_driver.source.hold = {"brake_held": true}
+	return true
 
 
 func _bell(delta: float) -> bool:
@@ -120,13 +251,12 @@ func _bell(delta: float) -> bool:
 	if overtime != null and overtime.cashed and not _cash_told:
 		_cash_told = true
 		_say("overtime pot cashed: cores %d" % _game.run.bonus_cores)
-	var rings_wanted: int = CARRY_RINGS if hands["carry"] else 1
-	if not hands["overtime"] or overtime == null or overtime.state != "offered" or overtime.rings >= rings_wanted:
-		if hands["carry"] and overtime != null and overtime.state == "offered" and overtime.rings >= CARRY_RINGS:
-			return _pot(overtime, delta)
+	if not hands["overtime"] or overtime == null or overtime.state != "offered":
 		_bell_clock = 0.0
 		_pot_clock = 0.0
 		return false
+	if overtime.rings >= 1:
+		return _pot(overtime, delta)
 	_pot_clock = 0.0
 	_bell_clock += delta
 	if _bell_clock > BELL_S:

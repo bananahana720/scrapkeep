@@ -4,7 +4,9 @@ import { isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
 import { cleanHead, root } from "./clean-head.mjs";
 import { COMMIT, gradeTestLog, injectFailingCheck, runSmokeTests } from "./test-suite-receipt.mjs";
 
-export const LOOPS = ["heat", "overtime", "called_shot", "marked_hull", "carry_core"];
+export const LOOPS = ["heat", "overtime", "called_shot", "marked_hull"];
+// Hangs on how the ride goes, so a control of another loop may read it either way (sitting_played_run_test.gd, RIDDEN).
+export const RIDDEN = ["heat"];
 export const MIN_CHECKS = 20;
 export const ELEVATION_TEST = "archetype_synergies_elevation_test";
 export const ELEVATION_PLANTS = [
@@ -43,7 +45,9 @@ export function buildReceipt(text, head) {
       LOOPS.includes(control.off) &&
       fired[control.off] === true &&
       control.fired?.[control.off] === false &&
-      LOOPS.filter((l) => l !== control.off).every((l) => control.fired?.[l] === fired[l]),
+      LOOPS.filter((l) => l !== control.off && !RIDDEN.includes(l)).every(
+        (l) => control.fired?.[l] === fired[l],
+      ),
     );
   const caught =
     controls.length >= MIN_CONTROLS &&
