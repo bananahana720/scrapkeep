@@ -76,6 +76,7 @@ func _passes(kit, rail: Dictionary, rate: int) -> void:
 	_t.check("%d Hz: a sprint three metres beside the rail is not taken" % rate, not near["taken"], str(near))
 	var on := await _sprint(kit, middle + top, along, rate)
 	_t.check("%d Hz: a sprint along the rail and on it is taken" % rate, on["taken"], str(on))
+	@warning_ignore("return_value_discarded")
 	_t.check("%d Hz: put elsewhere, it is off the rail at once" % rate, _put_off(kit, rail))
 	_t.check("%d Hz: the rail never slows it" % rate, on["slowest"] >= SPEED - 0.5, str(on))
 
