@@ -68,7 +68,10 @@
 		{"id": "ring_lane", "at": [0, -214]},
 		"west_pan_10",
 		"box_yard",
-		{"id": "ash_road", "at": [-240, 190]}
+		{"id": "ash_road", "at": [-240, 190]},
+		{"id": "main_road", "at": [2, -35]},
+		{"id": "east_bend", "at": [88, -8]},
+		{"id": "west_bend", "at": [-104, -64]}
 	],
 	"park_track": [
 		"seesaw",

@@ -35,6 +35,7 @@ func _init() -> void:
 	frame.mesh = _cage()
 	frame.material_override = _iron()
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	frame.set_meta("no_shadow", true)
 	add_child(frame)
 	var bulb := MeshInstance3D.new()
 	bulb.name = "Glass"
@@ -42,6 +43,7 @@ func _init() -> void:
 	bulb.material_override = _glass
 	bulb.position = Vector3.UP * 0.46
 	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bulb.set_meta("no_shadow", true)
 	add_child(bulb)
 	_show(0.0)
 

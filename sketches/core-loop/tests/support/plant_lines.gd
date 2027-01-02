@@ -15,3 +15,11 @@ static func lay(plants: Dictionary) -> void:
 			script.source_code = script.source_code.replace(line, row[2])
 			@warning_ignore("return_value_discarded")
 			script.reload()
+
+
+# A planted play has to go red once, so it runs the first rate only. The plain play runs them all.
+static func rates(all: Array) -> Array:
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--plant-"):
+			return all.slice(0, 1)
+	return all

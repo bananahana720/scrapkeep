@@ -4,8 +4,10 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 
-# A big hit is two fifths of the 160 health a player usually has by this fight.
+# A big hit is two fifths of the 160 health a player usually has by this fight. An ordinary one costs a share of it, and the
+# first blows are ordinary.
 const BIG_HIT := 64.0
 
 var t := T.new("waking_attack_fight_test")
@@ -60,7 +62,7 @@ func _run() -> void:
 			continue
 		var told := tells.filter(func(tell): return tell[0] == kind and tell[2] < struck[0][2])
 		t.near("the mark of a %s stands for its full time" % kind, struck[0][2] - told[-1][2], Floors.TEETH_WARN if kind == "waking_bite" else Floors.SLAB_WARN, 0.02)
-		t.near("two fifths of the usual full health", struck[0][1], BIG_HIT, 0.01)
+		t.near("an ordinary %s costs its share of two fifths of the usual full health" % kind, struck[0][1], BIG_HIT * BigBlow.cost("waking", false), 0.01)
 	var close := INF
 	for i in range(1, hits.size()):
 		close = minf(close, hits[i][2] - hits[i - 1][2])
@@ -78,6 +80,6 @@ func _run() -> void:
 			break
 	t.check("broom catches an idle ball on its first pass", hits.size() >= 1 and hits[0][0] == "waking_broom", str(hits))
 	if hits.size() >= 1:
-		t.near("armour halves the marked hit", game.run.metrics["hull_damage"] - before, BIG_HIT * 0.5, 0.01)
+		t.near("armour halves the marked hit", game.run.metrics["hull_damage"] - before, BIG_HIT * BigBlow.cost("waking", false) * 0.5, 0.01)
 	game.free()
 	quit(t.verdict())

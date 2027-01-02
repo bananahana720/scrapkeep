@@ -29,9 +29,12 @@ const SmashKits := preload("res://src/world/smash_kits.gd")
 # - every other path that can bring an enemy into a park (outposts, altars, relays, pockets,
 #   yards, wards, haulers, yard locks, overtime, rising threat, waking machines) is handed
 #   strangers and an oversized pack, and still sends locals, six at most, one leader.
+# The seventh and eighth park borrow machines. MACHINES_FROM names the worlds theirs may come from, and their packs and held
+# machines are held to it just as strictly.
 # A path that spawns on its own instead of asking the muster fails here by name.
 # A machine that somebody holds (a crew at its work, on a rake, a cable or a launcher's roof) is part of the place. It has to
 # live there like any other, but it counts among the arrivals only once it is let go.
+# PLANT --plant-stranger-lent -> [park_track spine_line holds its own]
 # PLANT --plant-let-go -> [stage 1 arrivals on the ground]
 # PLANT --plant-stranger-held -> [holds its own]
 # PLANT --plant-second-shift -> [no Crown post is staffed by more than two]
@@ -40,6 +43,7 @@ const SmashKits := preload("res://src/world/smash_kits.gd")
 const STRANGERS := ["deflector", "splitter", "jolt_layer", "chaser", "burrower", "kite_drone", "linker", "lobber"]
 const DOOR_RULES := {"pocket": "enemy_camp", "ring": "ambush_altar", "relay": "hold_the_relay",
 	"outpost": "enemy_camp", "stocktake": "stocktake_yard", "hauler": "hauler_bounty"}
+const MACHINES_FROM := {"park_kilns": [4, 1, 2], "park_track": [3]}
 const SEEDS := 12
 const DIRECTOR_S := 240
 const LANDING_STEPS := 30
@@ -103,6 +107,14 @@ func _rows() -> void:
 		for kind in Roster.THREAT_REINFORCEMENTS.get(row.ancient, []):
 			_t.check("stage %d rising threat sends its own %s" % [i + 1, kind], PackMuster.lives(kind, int(row.world), i + 1), kind)
 		_placed(i + 1, row)
+	for map: String in MACHINES_FROM:
+		var lent := ParkDefs.ALL.filter(func(row: Dictionary) -> bool: return row.map == map)
+		var _found := _t.eq("%s is a park of the game" % map, lent.size(), 1)
+		for row: Dictionary in lent:
+			for pack: Dictionary in row.packs + [row.elite]:
+				_pack("%s %s" % [map, pack.id], pack.kinds, int(row.world), int(row.stage), 3, MACHINES_FROM[map])
+				var _priced := _t.check("%s %s has a price" % [map, pack.id], is_finite(Cards.cost(pack.kinds)), str(pack.kinds))
+			_placed(int(row.stage), row, MACHINES_FROM[map])
 	for drop: Dictionary in Dispatcher.ESCALATION:
 		_t.check("the dispatcher calls its own %s" % drop.kind, PackMuster.lives(drop.kind, int(Roster.row("dispatcher").world)), drop.kind)
 	for kind in Roster.ROWS:
@@ -123,7 +135,7 @@ static func _raw_spawns(dir: String) -> Dictionary:
 
 
 # Every machine a park's rows put down by name, held or in a lamp's clothes.
-func _placed(stage: int, row: Dictionary) -> void:
+func _placed(stage: int, row: Dictionary, worlds: Array = [int(row.world)]) -> void:
 	var park: Dictionary = ParkSchema.read_file("res://src/world/park/%s.json" % row.map).data
 	var held := {}
 	for post: Dictionary in park.get("crew_rows", []) + park.get("hung_rows", []):
@@ -142,13 +154,15 @@ func _placed(stage: int, row: Dictionary) -> void:
 			held["%s %d" % [camp.get("id", "race"), i]] = camp.kinds[i]
 	if T.plant_active("--plant-stranger-held") and not held.is_empty():
 		held[held.keys()[0]] = "kite_drone"
+	if T.plant_active("--plant-stranger-lent") and not held.is_empty():
+		held[held.keys()[0]] = "pit_jaw"
 	for id: String in held:
-		_t.check("stage %d %s holds its own %s" % [stage, id, held[id]], PackMuster.lives(held[id], int(row.world), stage), held[id])
+		_t.check("%s %s holds its own %s" % ["stage %d" % stage if worlds == [int(row.world)] else row.map, id, held[id]], _lives(held[id], worlds, stage), held[id])
 	for post: Dictionary in park.get("destructible_rows", []):
 		var kind := String(SmashKits.KITS.get(post.get("kit", ""), {}).get("walks", ""))
 		if kind != "":
 			_lamps += 1
-			_t.check("stage %d false lamp %s is its own %s" % [stage, post.id, kind], PackMuster.lives(kind, int(row.world), stage), kind)
+			_t.check("stage %d false lamp %s is its own %s" % [stage, post.id, kind], _lives(kind, worlds, stage), kind)
 
 
 # Those of the sent that came for the ball: all but the ones somebody holds.
@@ -156,8 +170,12 @@ static func _came(sent: Array) -> Array:
 	return sent.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]) and entry[0].get("hangs") != true)
 
 
-func _pack(label: String, kinds: Array, world: int, stage: int, least := 1) -> void:
-	var strangers := kinds.filter(func(kind) -> bool: return not PackMuster.lives(String(kind), world, stage))
+static func _lives(kind: String, worlds: Array, stage: int) -> bool:
+	return worlds.any(func(world: int) -> bool: return PackMuster.lives(kind, world, stage))
+
+
+func _pack(label: String, kinds: Array, world: int, stage: int, least := 1, worlds: Array = [world]) -> void:
+	var strangers := kinds.filter(func(kind) -> bool: return not _lives(String(kind), worlds, stage))
 	var leaders := PackMuster.ranks(kinds).filter(func(rank: Dictionary) -> bool: return rank.lead)
 	_t.check(label, strangers.is_empty() and kinds.size() >= least and kinds.size() <= PackMuster.MAX_PACK and leaders.size() == 1,
 		"%s; strangers %s, %d leaders" % [kinds, strangers, leaders.size()])

@@ -31,6 +31,12 @@ const STRIDE_M := 2.0
 const EDGE_ROOM_M := 1.5
 const BACK_AIR_S := 1.0
 const BALL_BELOW_M := 4.0
+# In a room: how far in and how far beside its middle they stand, and how far from its wall.
+const ROOM_IN_M := 3.0
+const ROOM_BESIDE_M := 3.8
+const ROOM_WALL_M := 1.2
+# A ball further off than this has left the room.
+const LEFT_M := 8.0
 
 enum { FLUNG, RUN, GO, GONE }
 
@@ -51,6 +57,9 @@ var _air_s := 1.0
 var _act_t := -1.0
 # Where they wait after being flung back. Vector3.INF while they run with the ball.
 var _spot := Vector3.INF
+var _in_room := false
+# When they began to run with the ball.
+var _from_t := 0.0
 
 
 # floor_at: how high the ground is at x, z. velocity: the ball's, as the cage breaks. look: where the camera faces.
@@ -80,7 +89,20 @@ func stand_back(home: Vector3) -> void:
 	var back := _firm(_firm(home, _way, out.length()), -_way, EDGE_ROOM_M)
 	if _firm(back, _across() * side, OUT_M).distance_to(back) < OUT_M - 0.5:
 		side = -side
-	_spot = _firm(back, _across() * side, OUT_M)
+	_fly_to(_firm(back, _across() * side, OUT_M))
+
+
+# After setup, for somebody who gets up in a room the ball has just broken into. door: the middle of the broken wall on
+# the ground. in_way: the way into the room. half_wide: half the width of the room. They land inside, to one side of the
+# ball and ahead of it, and wait there. If the ball leaves before they have done their one thing, they run after it.
+func get_up_in(door: Vector3, in_way: Vector3, half_wide: float) -> void:
+	_way = _flat(in_way).normalized()
+	_in_room = true
+	_fly_to(_firm(_firm(door, _way, ROOM_IN_M), _across() * side, clampf(half_wide - ROOM_WALL_M, CLEAR_M, ROOM_BESIDE_M)))
+
+
+func _fly_to(spot: Vector3) -> void:
+	_spot = spot
 	_air_s = BACK_AIR_S
 	vel = _flat(_spot - pos) / _air_s + Vector3.UP * ((_spot.y - pos.y) / _air_s + GRAVITY * _air_s * 0.5)
 	yaw = atan2(_way.x, _way.z)
@@ -156,7 +178,7 @@ func _flung(dt: float, ball: Vector3, level: Vector3) -> void:
 
 
 func _run(dt: float, ball: Vector3, level: Vector3) -> void:
-	if _act_t < 0.0:
+	if _act_t < 0.0 and (not _in_room or _flat(ball - pos).length() < LEFT_M):
 		_act_t = minf(_act_t + dt, 0.0)
 	var to := _flat(_place(ball) - pos)
 	var want := (level + to * 3.0).limit_length(RUN_MPS)
@@ -170,12 +192,16 @@ func _run(dt: float, ball: Vector3, level: Vector3) -> void:
 		_face(ball - pos, 14.0, dt)
 	else:
 		_face(_flat(vel), 9.0, dt)
-	if t > SHOW_S or (pos - ball).dot(_way) < -6.0:
+	if t - _from_t > SHOW_S or (pos - ball).dot(_way) < -6.0 and not _in_room:
 		state = GO
 
 
 # Where they landed. The ball is below the drop or far off: they do their one thing when it is up again, towards it.
 func _wait(dt: float, ball: Vector3) -> void:
+	if _in_room and act < 0.0 and _flat(ball - _spot).length() > LEFT_M:
+		_spot = Vector3.INF
+		_from_t = t
+		return
 	if _act_t < 0.0 and (ball.y > pos.y - BALL_BELOW_M or t > SHOW_S):
 		_act_t = minf(_act_t + dt, 0.0)
 	_walk(dt, (_flat(_spot - pos) * 3.0).limit_length(RUN_MPS), 70.0)
