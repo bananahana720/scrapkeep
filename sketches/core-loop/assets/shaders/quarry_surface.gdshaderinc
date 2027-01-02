@@ -132,11 +132,11 @@ vec4 quarry_wear_at(vec2 at, float metres, float pixel) {
 // What years of work leave on an open bench floor: the long scrapes of a blade, trodden pale ground beside ground where
 // the dust lies deeper, and broken stone in drifts. bare: 1 where nobody drives, a quarter on a road, 0 on a fall.
 // drift and clod: -0.5 to 0.5, patches of 6 and 1.4 metres that the ground has worked out already. They are all that is
-// left of this from some thirty metres on. Near, the blade went where drift is low and pushed the stones to where it is
-// high, so a pixel reads the tile for the one or the other.
-void quarry_wear(inout Surface s, vec3 p, float pixel, float drift, float clod, float bare) {
+// left of this from some forty metres on, where a pixel is over 5 centimetres wide (thin). Near, the blade went where
+// drift is low and pushed the stones to where it is high, so a pixel reads the tile for the one or the other.
+void quarry_wear(inout Surface s, vec3 p, float pixel, float thin, float drift, float clod, float bare) {
 	if (bare <= 0.0) { return; }
-	float fine = 1.0 - smoothstep(0.16, 0.34, pixel);
+	float fine = (1.0 - smoothstep(0.16, 0.34, pixel)) * (1.0 - smoothstep(0.03, 0.055, thin));
 	float trodden = 0.55 * drift + 0.25 * clod;
 	if (fine > 0.0) {
 		const mat2 turn = mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82));

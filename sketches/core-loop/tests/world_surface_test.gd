@@ -164,16 +164,19 @@ class Surface:
 	var occlusion := 1.0
 var wear_fields: Array
 var reads := 0
-var patches := FastNoiseLite.new()
-func _init() -> void:
-	patches.noise_type = FastNoiseLite.TYPE_VALUE
-	patches.frequency = 1.0
 func vec2(x, y): return Vector2(x, y)
 func vec3(x, y, z): return Vector3(x, y, z)
 func mat2(x, y): return Transform2D(x, y, Vector2.ZERO)
 func mix(a, b, t): return lerp(a, b, t)
 func normalize(v): return v.normalized()
-func world_patch(at): return 0.5 + 0.5 * patches.get_noise_2dv(at)
+func world_grain(cell):
+	var v := Vector3(fposmod(cell.x * 0.1031, 1.0), fposmod(cell.y * 0.1030, 1.0), fposmod(cell.x * 0.0973, 1.0))
+	v += Vector3.ONE * v.dot(Vector3(v.y, v.z, v.x) + Vector3.ONE * 33.33)
+	return fposmod((v.x + v.y) * v.z, 1.0)
+func world_patch(at):
+	var cell: Vector2 = at.floor()
+	var f := Vector2(smoothstep(0.0, 1.0, at.x - cell.x), smoothstep(0.0, 1.0, at.y - cell.y))
+	return lerpf(lerpf(world_grain(cell), world_grain(cell + Vector2(1, 0)), f.x), lerpf(world_grain(cell + Vector2(0, 1)), world_grain(cell + Vector2.ONE), f.x), f.y)
 func log2(x): return log(x) / log(2.0)
 func textureLod(levels, at, lod):
 	reads += 1
@@ -223,7 +226,9 @@ func _check_quarry_wear() -> void:
 	var wear: RefCounted = script.new()
 	wear.set("wear_fields", levels)
 	var surface: GDScript = script.get_script_constant_map()["Surface"]
-	for pixel: float in [0.01, 0.1, 0.5]:
+	# How long and how wide a pixel lies on the ground: at the ball, ahead of it, far ahead, and from a high lens.
+	for size: Vector2 in [Vector2(0.01, 0.006), Vector2(0.1, 0.02), Vector2(0.5, 0.045), Vector2(0.10, 0.08)]:
+		var pixel := size.x
 		var total := 0.0
 		var squares := 0.0
 		var untouched := true
@@ -234,24 +239,24 @@ func _check_quarry_wear() -> void:
 			var ground: RefCounted = surface.new()
 			var drift: float = wear.call("world_patch", Vector2(at.x, at.z) * 0.17) - 0.5
 			var clod: float = wear.call("world_patch", Vector2(at.x, at.z) * 0.71) - 0.5
-			wear.call("quarry_wear", ground, at, pixel, drift, clod, 1.0)
+			wear.call("quarry_wear", ground, at, pixel, size.y, drift, clod, 1.0)
 			var shade: Vector3 = ground.get("albedo")
 			var bright := shade.dot(Vector3(0.23, 0.68, 0.09))
 			total += bright
 			squares += bright * bright
 			if i < 200:
 				var road: RefCounted = surface.new()
-				wear.call("quarry_wear", road, at, pixel, drift, clod, 0.0)
+				wear.call("quarry_wear", road, at, pixel, size.y, drift, clod, 0.0)
 				untouched = untouched and road.get("albedo") == Vector3.ONE and road.get("normal") == Vector3.UP
 		var mean := total / 4000.0
 		var reads := float(wear.get("reads")) / 4000.0
-		var _ok0 := t.check("worn floor costs few texture reads, pixel %.2f m" % pixel, reads < 1.5 if pixel < 0.3 else reads == 0.0, "%.2f a pixel" % reads)
+		var _ok0 := t.check("worn floor costs few texture reads, pixel %s m" % size, reads < 1.5 if pixel < 0.3 and size.y < 0.05 else reads == 0.0, "%.2f a pixel" % reads)
 		var spread := sqrt(maxf(squares / 4000.0 - mean * mean, 0.0))
-		var _ok1 := t.near("worn floor keeps its brightness, pixel %.2f m" % pixel, mean, 1.0, 0.06)
-		var _ok2 := t.check("worn floor differs from place to place, pixel %.2f m" % pixel, spread > 0.03, "%.3f" % spread)
-		var _ok3 := t.check("where nothing is bare nothing is worn, pixel %.2f m" % pixel, untouched)
+		var _ok1 := t.near("worn floor keeps its brightness, pixel %s m" % size, mean, 1.0, 0.06)
+		var _ok2 := t.check("worn floor differs from place to place, pixel %s m" % size, spread > 0.03, "%.3f" % spread)
+		var _ok3 := t.check("where nothing is bare nothing is worn, pixel %s m" % size, untouched)
 	# How much of it each kind of ground gets: the last argument of the call.
-	var call_line := RegEx.create_from_string("quarry_wear\\(\\w+, \\w+, \\w+, \\w+, \\w+, (.+)\\);").search(_bare_text(MINE))
+	var call_line := RegEx.create_from_string("quarry_wear\\(\\w+, \\w+, \\w+, min\\(.+?\\)\\), \\w+, \\w+, (.+)\\);").search(_bare_text(MINE))
 	if not t.check("mine_ground() wears its floor", call_line != null):
 		return
 	var share := Expression.new()

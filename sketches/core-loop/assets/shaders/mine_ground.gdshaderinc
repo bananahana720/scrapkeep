@@ -239,7 +239,7 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade, float road, float
 		base.roughness -= 0.10 * groove;
 	}
 
-	quarry_wear(base, p, pixel, drift, clod, flat_ground * (1.0 - rim) * (1.0 - 0.75 * (1.0 - smoothstep(4.6, 7.8, lane * 5.5))));
+	quarry_wear(base, p, pixel, min(length(dx), length(dy)), drift, clod, flat_ground * (1.0 - rim) * (1.0 - 0.75 * (1.0 - smoothstep(4.6, 7.8, lane * 5.5))));
 
 	// Holes drilled for the next blast, in staggered rows along the lip, each in a cone of its own pale dust.
 	float drilled = worn.b * (1.0 - smoothstep(0.25, 0.70, pixel)) * flat_ground;
