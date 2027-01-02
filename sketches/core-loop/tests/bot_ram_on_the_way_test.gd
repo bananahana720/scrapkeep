@@ -1,4 +1,5 @@
 # smoke: fixed-fps=90 timeout=180s
+# slow: it waits out the robot's own clocks, 12 s of chase and 20 s of rest
 extends SceneTree
 # guards: tools/bot_driver.gd _ram_on_the_way _roam_on _throw_now _still_hands
 # guards: tools/skill_band.gd make
@@ -62,6 +63,10 @@ class Pilot extends BotDriver:
 		if _cast_phase == "":
 			_cast_slot = 2
 			_cast_phase = "click"
+
+	# start() would tell it the stage, but it would begin a new run as well.
+	func stands_in(stage: int) -> void:
+		_stage = stage
 
 	func made_a_hand() -> bool:
 		return _ram_hand != null
@@ -351,9 +356,8 @@ func _robot(from: Vector3, band := "newcomer", policy := "skipper") -> Pilot:
 
 
 func _seat(pilot: Pilot, from: Vector3) -> void:
-	# start() would tell it the stage, but it would begin a new run as well.
 	var flow: Flow = _game.flow
-	pilot._stage = flow.stage()
+	pilot.stands_in(flow.stage())
 	_player.source = pilot.source
 	_player.reset_to(from)
 	_game.camera.yaw = atan2(-_way.x, -_way.z)
