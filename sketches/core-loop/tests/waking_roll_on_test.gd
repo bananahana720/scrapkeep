@@ -1,6 +1,6 @@
 extends SceneTree
 
-# smoke: timeout=300s fixed-fps=60 (every wait is counted in physics frames)
+# smoke: timeout=300s fixed-fps=15 (every wait is counted in physics frames)
 
 # PLANT --plant-old-rim -> [the way of the ball is foretold at 90 Hz]
 

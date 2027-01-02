@@ -7,7 +7,8 @@ extends SceneTree
 # near a beacon, room asked for and used when the park is full of machines the ball has left, a second horde for a ball
 # that beats the first, one called in a full park that waits until there is room, a horde that goes on while
 # its groups are still to come, one group of it before a lit shot, only its first out of a camp, and no more elites in
-# a group than the park's elite row has.
+# a group than the park's elite row has. Between hordes those far off take none of the clock's places, and a ball that
+# stands facing a wall or a rim gets its groups whole, from another side.
 # guards: src/world/director.gd _timer_pack
 # guards: src/world/director.gd _send_wave
 # guards: src/world/director.gd _column_spot
@@ -17,6 +18,12 @@ extends SceneTree
 # guards: src/world/director.gd needs_room
 # guards: src/world/director.gd _step_rhythm
 # guards: src/world/director.gd _spot_before_a_shot
+# guards: src/world/director.gd _room_in_all
+# guards: src/world/director.gd _standing
+# PLANT --plant-far-counts -> [three stuck far off keep nobody from coming]: those far off take the clock's places
+# PLANT --plant-no-top -> [with many far off the clock fills the park to its most and no further]: only those near are counted
+# PLANT --plant-ahead-only -> [a ball that faces a wall or a rim gets every group whole]: a group looks only ahead
+# PLANT --plant-first-fit -> [a ball that faces a wall or a rim gets every group whole]: only its first must find a place
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
@@ -31,12 +38,27 @@ const AHEAD := Vector2(0.0, 1.0)
 const COARSE := 1.0 / 15.0
 const KILL_S := 3.0
 const NEXT_S := 240.0
+const STUCK := 3
+# Places where a ball that stands still once saw only ones and twos of a horde, as [park, ball].
+const WALLED_IN := [["park_islands", Vector2(0.0, -60.0)]]
+
+
+# Each fault as [what the director says, what it says with the fault].
+const FAULTS := {
+	"--plant-far-counts": [["CLOCK_ROOM - (alive_in_all - far_off)", "CLOCK_ROOM - alive_in_all"]],
+	"--plant-no-top": [["mini(HORDE_ROOM - alive_in_all, CLOCK_ROOM - (alive_in_all - far_off))", "CLOCK_ROOM - (alive_in_all - far_off)"]],
+	"--plant-ahead-only": [["for i in TRIES * 12:", "for i in TRIES * 6:"], ["var stand := _standing(spot, ball, many)", "var stand := many"]],
+	"--plant-first-fit": [["var stand := _standing(spot, ball, many)", "var stand := many"]],
+}
 
 var _t := T.new("horde_packs_test")
 var told := true
 
 
 func _initialize() -> void:
+	for flag: String in FAULTS:
+		if T.plant_active(flag):
+			_plant(FAULTS[flag])
 	_on_free_ground()
 	_in_the_parks()
 	_aside()
@@ -48,7 +70,17 @@ func _initialize() -> void:
 	_called_when_nearly_full()
 	_before_a_shot()
 	_out_of_camps()
+	_stuck_far_off()
+	_facing_a_wall()
 	quit(_t.verdict())
+
+
+func _plant(faults: Array) -> void:
+	var code: GDScript = Director
+	for fault: Array in faults:
+		told = _t.check("the fault is planted", code.source_code.contains(fault[0]))
+		code.source_code = code.source_code.replace(fault[0], fault[1])
+	code.reload()
 
 
 # A director with the park's own packs. Without `map` it stands on open ground: no park, no walls, no beacon.
@@ -478,3 +510,61 @@ func _out_of_camps() -> void:
 						later.append([row.map, String(home.id), k, order.size()])
 	told = _t.check("the first group of a horde may come out of a camp", first > 0, "%d did" % first)
 	told = _t.check("no later group does", later.is_empty(), "%d did: %s" % [later.size(), later.slice(0, 4)])
+
+
+# The clock before the first horde, with `near` machines by the ball and `far` that never come to it. Answers when its
+# first group was sent, INF if none was, and the most that lived or were on their way, near and in all.
+func _clock(row: Dictionary, seed_value: int, near: int, far: int) -> Dictionary:
+	var out := {"at_s": INF, "near": near, "all": near + far}
+	var director := _director(row, seed_value, false)
+	director.stage_time = 600.0
+	# By name: without the count of those far off this must turn red at its check, not at a script error.
+	director.set("far_off", far)
+	for i in roundi(Rhythm.FIRST_S.y / COARSE):
+		director.alive_in_all = near + far
+		near += director.advance(COARSE, near, Vector2.ZERO, Vector2.ZERO, AHEAD).size()
+		if director.rhythm.phase != Rhythm.Phase.BUILD:
+			break
+		var coming := director.arrivals.size()
+		if coming > 0:
+			out.at_s = minf(out.at_s, (i + 1) * COARSE)
+		out.near = maxi(out.near, near + coming)
+		out.all = maxi(out.all, near + far + coming)
+	return out
+
+
+func _stuck_far_off() -> void:
+	var near: int = Director.CLOCK_ROOM - STUCK
+	var came := 0
+	var unlike := []
+	var wrong := []
+	var fullest := 0
+	for row: Dictionary in ParkDefs.DEFS:
+		for seed_value in SEEDS:
+			var alone := _clock(row, seed_value, near, 0)
+			var stuck := _clock(row, seed_value, near, STUCK)
+			came += int(alone.at_s < INF)
+			if stuck.at_s != alone.at_s:
+				unlike.append([row.map, seed_value, alone.at_s, stuck.at_s])
+			for far: int in [6, 10, Director.HORDE_ROOM]:
+				var seen := _clock(row, seed_value, 0, far)
+				fullest = maxi(fullest, seen.all)
+				if seen.all > Director.HORDE_ROOM or seen.near > Director.CLOCK_ROOM:
+					wrong.append([row.map, seed_value, far, seen.near, seen.all])
+	told = _t.check("three stuck far off keep nobody from coming", came > 0 and unlike.is_empty(),
+		"with %d near somebody came in %d of %d, other with them in %d, as [park, seed, without, with]: %s" % [near, came, SEEDS * ParkDefs.DEFS.size(), unlike.size(), unlike.slice(0, 3)])
+	told = _t.check("with many far off the clock fills the park to its most and no further", fullest == Director.HORDE_ROOM and wrong.is_empty(),
+		"%d at most, %d wrong, as [park, seed, far, near, all]: %s" % [fullest, wrong.size(), wrong.slice(0, 3)])
+
+
+func _facing_a_wall() -> void:
+	var wrong := []
+	for place: Array in WALLED_IN:
+		var row: Dictionary = ParkDefs.DEFS.filter(func(def: Dictionary) -> bool: return def.map == place[0])[0]
+		for seed_value in SEEDS:
+			var seen := _horde(_director(row, seed_value, true), place[1], true)
+			var sizes := _sizes(seen.groups)
+			if sizes.is_empty() or sizes.min() < Director.HORDE_PACK.x or seen.sent < Director.HORDE_COUNT:
+				wrong.append([place[0], seed_value, seen.sent, sizes])
+	told = _t.check("a ball that faces a wall or a rim gets every group whole", wrong.is_empty(),
+		"%d of %d hordes wrong, as [park, seed, sent, groups]: %s" % [wrong.size(), SEEDS * WALLED_IN.size(), wrong.slice(0, 3)])

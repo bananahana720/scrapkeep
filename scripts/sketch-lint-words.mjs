@@ -152,11 +152,6 @@ export const SOURCES = [
     voice: true,
   },
   {
-    path: "src/presentation/machine_fx.gd",
-    read: "rows",
-    fields: ["break_word", "fall_word", "eject_word"],
-  },
-  {
     path: "src/world/events/stage_modifier.gd",
     read: "rows",
     fields: ["line", "word"],

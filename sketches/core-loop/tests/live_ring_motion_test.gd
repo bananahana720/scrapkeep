@@ -41,7 +41,7 @@ func _step_to(h: Node, age: float) -> void:
 
 func _run() -> void:
 	for look in ["clear", "classic"]:
-		Threat.set_haze(look == "clear")
+		Threat.set_look("haze" if look == "clear" else look)
 		var h := _ring()
 		_step_to(h, 1.0)
 		var early := _fill(h)
@@ -64,5 +64,5 @@ func _run() -> void:
 		_t.check("%s: contains() inside the hole" % look, not h.contains(Vector3(10.0, 0.0, 0.0)))
 		_t.check("%s: contains() beyond the rim" % look, not h.contains(Vector3(23.0, 0.0, 0.0)))
 		h.free()
-	Threat.set_haze(true)
+	Threat.set_look("haze")
 	quit(_t.verdict())

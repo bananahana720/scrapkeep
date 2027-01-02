@@ -4,7 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Context := preload("res://src/core/context.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
@@ -292,7 +292,7 @@ func _sounds() -> void:
 	for id in Kit.sfx_ids():
 		t.check("F: %s resolves in the audio bank" % id, SfxBank.has_recipe(id) and SfxBank.plays_own(id) and SfxBank.TRIM_DB.has(id), "")
 		var wav := SfxBank.stream(id)
-		var peak := Synth.wav_peak(wav)
+		var peak := WavPeak.of(wav)
 		var seconds := wav.data.size() / 2.0 / wav.mix_rate
 		t.check("F: %s renders a non-silent clip under 0.6 s" % id, peak >= 0.1 and seconds > 0.1 and seconds < 0.6, "peak %.3f, %.3f s" % [peak, seconds])
 		t.check("F: %s is not the fallback blip" % id, SfxBank.samples(id).size() != int(0.12 * SfxBank.RATE), "")

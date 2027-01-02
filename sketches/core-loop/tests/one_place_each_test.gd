@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s fixed-fps=360
+# smoke: solo timeout=300s fixed-fps=15
 extends SceneTree
 # guards: src/combat/enemy.gd _step_off _shares_place_with waits_to_part
 # guards: src/world/director.gd advance

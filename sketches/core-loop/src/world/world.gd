@@ -2403,6 +2403,7 @@ func director_held(dismiss_left := false) -> int:
 	var large := 0
 	var total := 0
 	var living := 0
+	var far_off := 0
 	director.yard_packs.clear()
 	director.close_packs.clear()
 	var limited: bool = director.limits_at(ball)
@@ -2421,6 +2422,7 @@ func director_held(dismiss_left := false) -> int:
 			continue
 		# Those at a post far from the ball belong to the park and take no place from the others.
 		living += int(not dead and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.HOLD_M))
+		far_off += int(not dead and enemy.has_meta("pack_seq") and spot.distance_to(ball) > LEFT_M)
 		if activities.keeps(enemy):
 			continue
 		total += 1
@@ -2438,6 +2440,7 @@ func director_held(dismiss_left := false) -> int:
 				large += 1
 	director.large_near = large
 	crowd.alive_in_all = living
+	crowd.far_off = far_off
 	return Director.held_count(held, total, director.total_cap())
 
 
@@ -2697,7 +2700,10 @@ func _step_director(delta: float) -> void:
 		_director_alive_cached = director_held(true)
 	_look_for_packs()
 	if director.needs_room(_director_alive_cached) or _director_scan_tick % 12 == 0 and pack_mind.horde_wants_room():
-		_director_alive_cached -= _make_room()
+		var gone := _make_room()
+		_director_alive_cached -= gone
+		pack_mind.alive_in_all -= gone
+		pack_mind.far_off -= gone
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
 	_step_camp_race(ball)

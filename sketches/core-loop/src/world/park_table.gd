@@ -130,6 +130,10 @@ var _judged_in := 0.0
 var _shown_time := -1
 var _pillar: MeshInstance3D
 var _pillar_through: MeshInstance3D
+# All parts of one form share it, so that the engine draws those of one colour in one go.
+var _post := CylinderMesh.new()
+var _lamp := SphereMesh.new()
+var _rail := BoxMesh.new()
 var _iron := _paint(Color(0.2, 0.2, 0.22))
 var _lamp_lit := _paint(Palette.LEDGER_CREAM)
 var _lamp_made := _paint(Palette.ARC)
@@ -154,6 +158,11 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 	name = "ParkTable"
 	top_level = true
 	_ctx = ctx_ref
+	_post.height = 1.0
+	_post.radial_segments = 10
+	_post.rings = 1
+	_lamp.radial_segments = 16
+	_lamp.rings = 8
 	var ids: Array[String] = []
 	var places: Array = row.shots
 	for place: Dictionary in places:
@@ -357,7 +366,9 @@ func _shoot(shot: Shot, by_throw := false) -> void:
 	if rules.take_prize(shot.id):
 		_pay_piece(shot)
 	if by_throw:
-		var _cogs: int = _ctx.build.call(&"give_cogs", shot.at, rules.thrown_pay())
+		var pay := rules.thrown_pay()
+		var _cogs: int = _ctx.build.call(&"give_cogs", shot.at, pay)
+		_ctx.events.table_throw_paid.emit(pay)
 	shot.flash = 1.0
 	_ctx.events.table_shot.emit(shot.id, shot.at, rules.mult)
 	_tell_phase(phase)
@@ -646,34 +657,27 @@ func _targets(shot: Shot) -> Array[Node3D]:
 		add_child(stand)
 		var target := Node3D.new()
 		stand.add_child(target)
-		var _p: MeshInstance3D = _part(target, CylinderMesh.new(), Vector3(0.22, TARGET_M + 1.0, 0.22), (TARGET_M - 1.0) * 0.5, _iron)
-		_p = _part(target, SphereMesh.new(), Vector3.ONE * LAMP_M, TARGET_M, _lamp_lit)
-		_p = _part(target, CylinderMesh.new(), Vector3(LAMP_M * 1.25, 0.25, LAMP_M * 1.25), TARGET_M - LAMP_M * 0.45, _iron)
+		var _p: MeshInstance3D = _part(target, _post, Vector3(0.22, TARGET_M + 1.0, 0.22), (TARGET_M - 1.0) * 0.5, _iron)
+		_p = _part(target, _lamp, Vector3.ONE * LAMP_M, TARGET_M, _lamp_lit)
+		_p = _part(target, _post, Vector3(LAMP_M * 1.25, 0.25, LAMP_M * 1.25), TARGET_M - LAMP_M * 0.45, _iron)
 		out.append(target)
 	# A rail from lamp to lamp makes one sign of the four. It falls with the post that carries it.
 	for i in TARGETS:
 		var here: Vector3 = (out[i].get_parent() as Node3D).position
 		var way: Vector3 = (out[(i + 1) % TARGETS].get_parent() as Node3D).position - here
-		var rail := _part(out[i], BoxMesh.new(), Vector3(RAIL_M, RAIL_M, way.length()), 0.0, _lamp_lit)
+		var rail := _part(out[i], _rail, Vector3(RAIL_M, RAIL_M, way.length()), 0.0, _lamp_lit)
 		rail.transform = Transform3D(Basis.looking_at(way) * Basis.from_scale(rail.scale), way * 0.5 + Vector3.UP * TARGET_M)
 		shot.rail_m.append(way.length())
 		shot.rails.append(rail)
 		var along := way.normalized()
 		for step in TableRules.MOST:
-			var lamp := _part(out[i], SphereMesh.new(), Vector3.ONE * STEP_LAMP_M, 0.0, _iron)
+			var lamp := _part(out[i], _lamp, Vector3.ONE * STEP_LAMP_M, 0.0, _iron)
 			lamp.position = way * 0.5 + along * STEP_GAP_M * (step - (TableRules.MOST - 1) * 0.5) + Vector3.UP * (TARGET_M - STEP_UNDER_M)
 			shot.steps.append(lamp)
 	return out
 
 
 func _part(on: Node3D, mesh: PrimitiveMesh, size: Vector3, up: float, paint: Material) -> MeshInstance3D:
-	if mesh is CylinderMesh:
-		(mesh as CylinderMesh).height = 1.0
-		(mesh as CylinderMesh).radial_segments = 10
-		(mesh as CylinderMesh).rings = 1
-	elif mesh is SphereMesh:
-		(mesh as SphereMesh).radial_segments = 16
-		(mesh as SphereMesh).rings = 8
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
 	view.scale = size

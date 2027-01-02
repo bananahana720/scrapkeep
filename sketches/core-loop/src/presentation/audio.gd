@@ -4426,6 +4426,7 @@ func _connect_all(events) -> void:
 	_table = bus.table_rises.connect(_on_table_rises)
 	_table = bus.table_move.connect(_on_table_move)
 	_table = bus.table_chain_ended.connect(_on_table_chain_ended)
+	_table = bus.table_throw_paid.connect(_on_table_throw_paid)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
 			play_at("pack_offshift", at))
@@ -8217,9 +8218,12 @@ func _on_table_move(kind: String, steps: int) -> void:
 # What the park's table does now, and how near its mode is to the peak. The band follows both.
 var _table_phase := ""
 var _table_share := 0.0
+# Whether the last chain paid or, in a peak, whether any part of it did: a banked pot and a throw through a shot count.
 var _table_paid := false
 # The table has let go of the band, whose own tune for this place is not back yet.
 var _table_owes := false
+# Whether a park's tune is one long loop, by its manifest.
+var _one_loop := {}
 
 
 # The mode answers with the whole phrase on the next beat, its peak with the same an octave up. The band builds through
@@ -8232,6 +8236,7 @@ func _on_table_phase(phase: String) -> void:
 		_band_to_table()
 	elif phase == TableRules.PEAK:
 		_table_share = 1.0
+		_table_paid = false
 		cannon_motif("cannon_peak", true, false, 12)
 		_drop_at_peak()
 	elif ace != null and ace.table != "":
@@ -8247,8 +8252,16 @@ func _on_table_rises(share: float) -> void:
 
 # Whether the band is the table's to lead. A Warden, a champion, a mini-boss, the radio and an ultimate come first.
 func _table_leads() -> bool:
-	return _table_phase != "" and not _moments.any(func(m: Dictionary) -> bool: return m.kind == "miniboss") \
+	return _table_phase != "" and not _park_is_one_loop() and not _moments.any(func(m: Dictionary) -> bool: return m.kind == "miniboss") \
 		and MusicArbiter.resolve(_arbiter_state())["owner"] in [MusicArbiter.OWNER_STAGE, MusicArbiter.OWNER_MOMENT]
+
+
+# A park whose tune is one long loop has no build or drop for the table to lead, so what plays there plays on.
+func _park_is_one_loop() -> bool:
+	var manifest := String(_music_row(_stage_now)["ace_manifest"])
+	if not _one_loop.has(manifest):
+		_one_loop[manifest] = AceSequencer.flat_of(manifest)
+	return _one_loop[manifest]
 
 
 func _plays_parks_band() -> bool:
@@ -8289,9 +8302,13 @@ func _give_back_from_table() -> void:
 
 # A chain that pays ends on the phrase as one chord. One that pays nothing just goes out.
 func _on_table_chain_ended(_mult: int, pay: float) -> void:
-	_table_paid = pay > 0.0
+	_table_paid = pay > 0.0 or (_table_paid and _table_phase == TableRules.PEAK)
 	if pay > 0.0:
 		cannon_motif("cannon_landing", false, true)
+
+
+func _on_table_throw_paid(pay: float) -> void:
+	_table_paid = _table_paid or pay > 0.0
 
 
 func cannon_line(combo: int) -> void:

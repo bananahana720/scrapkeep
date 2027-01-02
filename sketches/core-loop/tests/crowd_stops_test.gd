@@ -2,7 +2,12 @@ extends SceneTree
 @warning_ignore_start("unsafe_method_access", "untyped_declaration", "return_value_discarded")
 
 # A player who beats few machines used to meet more and more of them. The crowd stops growing at a number, and from
-# then on a pack that is far away and out of the picture leaves before the next one comes.
+# then on a pack that is far away and out of the picture leaves before the next one comes. Who makes room is off the count
+# of all that live in the same step, or the next group still finds the park full.
+# guards: src/world/world.gd _step_director
+# guards: src/world/world.gd _make_room
+# PLANT --plant-late-count -> [who makes room for a horde is off the count of all in the same step]: only the near count is told
+# PLANT --plant-late-far -> [and off the count of those far off]: that count waits for the next look round
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -35,8 +40,18 @@ var _at := Vector3.ZERO
 
 
 func _initialize() -> void:
+	if T.plant_active("--plant-late-count"):
+		_change(World, "		pack_mind.alive_in_all -= gone\n", "")
+	if T.plant_active("--plant-late-far"):
+		_change(World, "		pack_mind.far_off -= gone\n", "")
 	_limit()
 	_run.call_deferred()
+
+
+func _change(code: GDScript, was: String, now: String) -> void:
+	_t.check("the fault is planted", code.source_code.contains(was))
+	code.source_code = code.source_code.replace(was, now)
+	code.reload()
 
 
 func _limit() -> void:
@@ -210,7 +225,7 @@ func _left_for_a_horde() -> void:
 			if _game.world.director.alive_in_all >= MOST:
 				break
 			_pack(9400 + n, Vector3(cos(n * 2.4), 0.0, sin(n * 2.4)), NEAR_M, 1)
-		await _wait(0.6)
+		await _count_as_they_go(horde, 0.6)
 		if horde:
 			_t.eq("while a horde waits, a pack left far behind goes though the player sees it", _left(far), 0)
 		else:
@@ -219,6 +234,40 @@ func _left_for_a_horde() -> void:
 		_t.eq("%s: an elite one stays" % ("horde" if horde else "no horde"), _left(elite), 2)
 		_t.eq("%s: the elite of a mixed pack stays, and the others %s" % (["horde", "go"] if horde else ["no horde", "stay too"]),
 			[_left([mixed[0]]), _left(mixed.slice(1))], [1, 0 if horde else 2])
+
+
+# Waits, and holds the director's count against the machines themselves after every step in which some made room. Who
+# lands in a step is counted in the next one.
+func _count_as_they_go(horde: bool, seconds: float) -> void:
+	var steps := 0
+	var wrong := []
+	var wrong_far := []
+	for _i in int(seconds * Engine.physics_ticks_per_second):
+		var before := get_nodes_in_group("enemy").filter(_takes_a_place)
+		await _wait(0.0)
+		var left := before.filter(func(enemy) -> bool: return is_instance_valid(enemy) and not enemy.is_queued_for_deletion())
+		if left.size() == before.size():
+			continue
+		steps += 1
+		if _game.world.director.alive_in_all != left.size():
+			wrong.append([before.size(), left.size(), _game.world.director.alive_in_all])
+		var far := left.filter(_is_far).size()
+		if _game.world.director.far_off != far:
+			wrong_far.append([far, _game.world.director.far_off])
+	if horde:
+		_t.check("who makes room for a horde is off the count of all in the same step", steps > 0 and wrong.is_empty(),
+			"%d steps, wrong as [before, after, counted]: %s" % [steps, wrong])
+		_t.check("and off the count of those far off", wrong_far.is_empty(), "wrong as [far, counted]: %s" % [wrong_far])
+
+
+func _is_far(enemy) -> bool:
+	var spot: Vector3 = enemy.global_position
+	return enemy.has_meta("pack_seq") and Vector2(spot.x - _at.x, spot.z - _at.z).length() > World.LEFT_M
+
+
+func _takes_a_place(enemy) -> bool:
+	var spot: Vector3 = enemy.global_position
+	return not enemy.is_dead() and (enemy.has_meta("pack_seq") or Vector2(spot.x - _at.x, spot.z - _at.z).length() <= Director.HOLD_M)
 
 
 func _clear() -> void:

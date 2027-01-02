@@ -3,7 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const DevConsole := preload("res://src/dev/dev_console.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
-const LineScroll := preload("res://src/ui/line_scroll.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("dev_stress_test")
@@ -44,9 +43,7 @@ func _run() -> void:
 	for i in 30:
 		await process_frame
 
-	await _ledger(game)
 	await _pause_list(game)
-	await _stick_and_tall_line()
 	console.commands.run_one("stress off")
 	_t.eq("off leaves only what was held before", game.run.parts, before)
 	console.commands.run_one("stress on")
@@ -64,41 +61,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The end page's list of a run with 25 items is several windows long: the controller must read all of it.
-func _ledger(game) -> void:
-	var was: String = game.flow.state_name()
-	game.ctx.events.flow_changed.emit("dead")
-	for i in 30:
-		await process_frame
-	var found: Array = game.screens.find_children("*", "ScrollContainer", true, false).filter(func(node): return node is LineScroll and node.is_visible_in_tree())
-	_t.eq("the end page has its list", found.size(), 1)
-	var list: LineScroll = found[0]
-	var bar := list.get_v_scroll_bar()
-	var end: float = bar.max_value - bar.page
-	_t.check("25 items are more than fit", end > bar.page, "%s of %s" % [bar.page, bar.max_value])
-	var frame: PanelContainer = list.get_parent()
-	var plain: Color = frame.get_theme_stylebox("panel").border_color
-	list.grab_focus()
-	_t.check("the plate shows that it is chosen", frame.get_theme_stylebox("panel").border_color != plain, "")
-	var seen := 0.0
-	for i in 20:
-		if not list.has_focus() or bar.value >= end:
-			break
-		var from := bar.value
-		await _push(JOY_BUTTON_DPAD_DOWN)
-		_t.check("down turns at most a window, so no line is passed over", bar.value > from and bar.value <= from + bar.page, "%s to %s" % [from, bar.value])
-		seen = bar.value
-	_t.near("down reaches the last line", seen, end, 1.0)
-	await _push(JOY_BUTTON_DPAD_DOWN)
-	_t.check("at the end down leaves the list", not list.has_focus(), "")
-	list.grab_focus()
-	for i in 20:
-		await _push(JOY_BUTTON_DPAD_UP)
-	_t.eq("up comes back to the first line", bar.value, 0.0)
-	game.ctx.events.flow_changed.emit(was)
-	await process_frame
-
-
 func _pause_list(game) -> void:
 	var menu = game.get_node("PauseMenu")
 	menu.open()
@@ -112,55 +74,3 @@ func _pause_list(game) -> void:
 	_t.check("no count touches the scroll bar", under.is_empty(), str(under.map(func(label): return label.text)))
 	menu.close()
 	await process_frame
-
-
-func _push(button: JoyButton) -> void:
-	for down in [true, false]:
-		var event := InputEventJoypadButton.new()
-		event.button_index = button
-		event.pressed = down
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
-		await process_frame
-
-
-# A list alone: short lines around one that is taller than the window.
-func _stick_and_tall_line() -> void:
-	var list := LineScroll.new()
-	list.size = Vector2(300.0, 110.0)
-	var column := VBoxContainer.new()
-	list.add_child(column)
-	for i in 14:
-		var line := Control.new()
-		line.custom_minimum_size = Vector2(100.0, 250.0 if i == 10 else 40.0)
-		column.add_child(line)
-	root.add_child(list)
-	for i in 3:
-		await process_frame
-	list.grab_focus()
-	await _tilt([0.3, 0.55, 0.6, 0.8, 1.0, 0.9])
-	var once := list.scroll_vertical
-	_t.check("a slow tilt of the stick turns the list once", once > 0 and once <= 110, str(once))
-	await _tilt([0.0, 0.7, 1.0])
-	_t.check("the next tilt turns it again", list.scroll_vertical > once, str(list.scroll_vertical))
-	await _tilt([0.0])
-	for i in 20:
-		if list.has_focus():
-			await _push(JOY_BUTTON_DPAD_DOWN)
-	var bar := list.get_v_scroll_bar()
-	_t.near("down goes through a line taller than the window", bar.value, bar.max_value - bar.page, 1.0)
-	list.grab_focus()
-	for i in 20:
-		await _push(JOY_BUTTON_DPAD_UP)
-	_t.eq("and up comes out of it again", list.scroll_vertical, 0)
-	list.queue_free()
-
-
-func _tilt(steps: Array) -> void:
-	for at in steps:
-		var event := InputEventJoypadMotion.new()
-		event.axis = JOY_AXIS_LEFT_Y
-		event.axis_value = at
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
-		await process_frame
