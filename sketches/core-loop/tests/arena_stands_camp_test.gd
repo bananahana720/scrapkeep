@@ -279,17 +279,19 @@ func _cage() -> void:
 	var again = game.world.rescue.cage("rivet")
 	var kept := _scarf_state(again) if again != null else null
 	t.check("a retry keeps the scarf on the freed cage", again != null and again.spent and kept != null and kept.visible)
-	game.events.run_started.emit("pylon_engineer")
-	game.flow.enter_stage(1, Vector3.ZERO, false)
-	await process_frame
 	var rescue: Site = game.world.rescue
+	var shipped_guests: Callable = rescue.guests
+	rescue.guests = func(_map: String) -> Dictionary: return {}
+	var events: GameEvents = game.events
+	var flow: Flow = game.flow
+	events.run_started.emit("pylon_engineer")
+	flow.enter_stage(1, Vector3.ZERO, false)
+	await process_frame
 	@warning_ignore("return_value_discarded")
 	t.check("a pilot who is free is not caged again in a new run", rescue.cage("rivet") == null)
 	# With one of the park's neighbours in it the cage stands again, shut and without the scarf.
-	rescue.guests = func(_map: String) -> Dictionary: return {"kind": "weir_keeper", "who": "dam_judge"}
-	var events: GameEvents = game.events
+	rescue.guests = shipped_guests
 	events.run_started.emit("pylon_engineer")
-	var flow: Flow = game.flow
 	flow.enter_stage(1, Vector3.ZERO, false)
 	await process_frame
 	var fresh = game.world.rescue.cage("rivet")

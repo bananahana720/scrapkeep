@@ -101,6 +101,22 @@ func _watch(boss: Node, ground: Callable, mid: Vector3, ring: float, blocked: Ca
 				_bad[what] = _bad.get(what, 0) + 1
 			if i % (every * SENT_EACH) == 0:
 				_send(boss, found, mid)
+		if lifts != null:
+			_under_loads(lifts, ground, mid + Arena.dir(turn) * ring, mid + Arena.dir(turn) * 70.0, blocked)
+
+
+# Where his crane carries a load is up to the fight, and mostly it is nearer to the middle than a ball comes back. So each
+# load that hangs is held over the wanted place for as long as one question takes.
+func _under_loads(boss: Boss, ground: Callable, wanted: Vector3, fell: Vector3, blocked: Callable) -> void:
+	for hung: Boss.Works.Load in boss.works.loads:
+		if not hung.visible:
+			continue
+		var was := hung.global_position
+		hung.global_position = Vector3(wanted.x, was.y, wanted.z)
+		var found: Vector3 = wanted if T.plant_active("--plant-old-place") else boss.rescue_point(fell)
+		_met["load"] = _met.get("load", 0) + int("load" in blocked.call(_on(ground, wanted)))
+		_bad["load"] = _bad.get("load", 0) + int("load" in blocked.call(_on(ground, found)))
+		hung.global_position = was
 
 
 # Both ways round from the place it comes back to. The old way is straight along the ring.
@@ -151,6 +167,10 @@ func _mind_blocked(at: Vector3, mind: Mind) -> Array[String]:
 	if mind.active_hazards().any(func(mark: Hazard) -> bool: return mark.contains(at)):
 		why.append("mark")
 	return why
+
+
+static func _on(ground: Callable, at: Vector3) -> Vector3:
+	return Vector3(at.x, _high(ground, at), at.z)
 
 
 static func _high(ground: Callable, at: Vector3) -> float:

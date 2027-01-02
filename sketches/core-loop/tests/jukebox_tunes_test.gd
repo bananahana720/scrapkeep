@@ -20,8 +20,8 @@ const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 #     none, and two writers keep the union;
 #   - on the real game, the title theme heard at the title is filed, saved and announced
 #     on the HUD's record plate, once;
-#   - J on the camp opens the jukebox, which counts found records, shows a blank sleeve's
-#     hint, plays a found record (the band cuts to its track), refuses a blank one, sets
+#   - J on the camp opens the jukebox, which leaves an unheard record blank and says where to
+#     hear it, plays a found record (the band cuts to its track), refuses a blank one, sets
 #     the dial on 1 to 3, hears nothing new while it spins, and J lifts the needle and
 #     returns to the camp with the title theme queued;
 #   - every source kind plays its own track: menu, level, warden, boss, lounge and miniboss;
@@ -333,25 +333,23 @@ func _run() -> void:
 	_game.screen_key(KEY_J)
 	_t.check("J opens the jukebox", screens.jukebox_open() and not screens.walk_live())
 	var page = screens.jukebox_page()
-	var shelved := TuneRows.ids().filter(func(id): return not TuneRows.shut(id, _game.ctx.profile)).size()
-	_t.eq("the jukebox counts found records", page._count.text, "3 / %d" % shelved)
-	_t.eq("a blank sleeve reads ???", page.sleeve("boss-mind").text, "???")
+	_t.eq("a blank sleeve has no name on it", page.sleeve("boss-mind").text, "")
 	page.sleeve("boss-mind").grab_focus()
 	await _frames(1)
-	_t.check("a blank sleeve's note is its hint", page.note_text().ends_with(TuneRows.row("boss-mind")["where"]), page.note_text())
+	_t.check("a blank sleeve says where to hear it", page.note_text() == TuneRows.row("boss-mind")["where"], page.note_text())
 	_game.screen_key(KEY_SPACE)
 	_t.eq("a blank record does not play", audio.spinning, "")
 	_t.check("Space on the jukebox never launches", _game.flow.state_name() == "title")
 
 	page.sleeve("roam-1-1").grab_focus()
 	await _frames(1)
-	_t.check("a found sleeve's note is its sleeve line", page.note_text().ends_with(TuneRows.row("roam-1-1")["sleeve"]), page.note_text())
+	var heard: Button = page.sleeve("roam-1-1")
+	_t.check("a found sleeve has its name on it and nothing more is written", page.note_text() == "" and heard.text == TuneRows.row("roam-1-1")["name"], page.note_text())
 	_game.screen_key(KEY_SPACE)
 	_t.eq("Space plays the focused record", audio.spinning, "roam-1-1")
 	_t.eq("the band cuts to its track", [audio.engine.track, audio.engine.mode, audio.engine.theme],
 		["level", MusicEngine.PLAY, MusicRows.stage_theme("1-1")])
 	_t.eq("the deck shows it", page.deck.record.get("id", ""), "roam-1-1")
-	_t.eq("the play button reads Stop", page.play_button.text, "Stop")
 	_game.screen_key(KEY_1)
 	_t.eq("1 turns the dial to idle", audio.spin_detent, 0)
 	_t.check("and the band reads it", float(audio.engine.parameter_source.call()["threat"]) < 0.2)
@@ -365,9 +363,9 @@ func _run() -> void:
 	page.sleeve("boss-mind").grab_focus()
 	_game.screen_key(KEY_SPACE)
 	_t.eq("Space on a blank sleeve lifts the needle", audio.spinning, "")
-	page.sleeve("roam-1-1").grab_focus()
-	page.play_button.pressed.emit()
-	_t.eq("the Play button plays the focused record", audio.spinning, "roam-1-1")
+	heard.grab_focus()
+	heard.pressed.emit()
+	_t.eq("a click on a record plays it", audio.spinning, "roam-1-1")
 	_t.eq("and keeps focus on the sleeve", page.focused_id(), "roam-1-1")
 	_game.screen_key(KEY_SPACE)
 	_t.eq("Space again lifts the needle", audio.spinning, "")
@@ -419,7 +417,8 @@ func _run() -> void:
 		_t.check("the sitting opens it", not TuneRows.shut(b_side, fresh, true))
 		_t.check("nothing else is shut", TuneRows.ids().all(func(id): return id == b_side or not TuneRows.shut(id, fresh)))
 		var shut_read: Dictionary = page.reading(fresh)
-		_t.eq("shut, the B-side leaves the crate and the count", [b_side in shut_read["shown"], shut_read["total"]], [false, TuneRows.ROWS.size() - 1])
+		var left: Array = shut_read["shown"]
+		_t.eq("shut, the B-side alone leaves the crate", [b_side in left, left.size()], [false, TuneRows.ROWS.size() - 1])
 		var saved = _game.ctx.profile
 		_game.ctx.profile = fresh
 		audio._moments.clear()

@@ -3,6 +3,7 @@ extends Node
 signal snatch_swung(side: int)
 signal hurled
 
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -136,6 +137,11 @@ func _hold(enemy: Node3D) -> void:
 	var drop := _release.bind(enemy)
 	if not enemy.tree_exiting.is_connected(drop):
 		enemy.tree_exiting.connect(drop, CONNECT_ONE_SHOT)
+	# The body of a dead machine in a horde never leaves the tree: it is made ready again in the same step.
+	var dies := drop.unbind(2)
+	var machine := enemy as EnemyBase
+	if machine != null and not machine.died.is_connected(dies):
+		var _told := machine.died.connect(dies, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 # What the big move carries flies faster than a solid may meet the ball.
@@ -703,6 +709,9 @@ func _step_carry(held: Node3D, delta: float) -> void:
 	var over := sqrt(Weapons.CARRY_OFFSET * Weapons.CARRY_OFFSET - room * room)
 	seized["lift"] = move_toward(float(seized.get("lift", 0.0)), over, CARRY_LIFT_SPEED * delta)
 	var to: Vector3 = ball + aim * Weapons.CARRY_OFFSET + Vector3.UP * float(seized["lift"])
+	# A ram or a throw that ends meanwhile gives the machine back to the ball. It is still in the claw.
+	var carrier: PlayerBall = ctx.player
+	carrier.hold_ahead(held as PhysicsBody3D)
 	held.end_throw()
 	held.velocity = ((to - held.global_position) / maxf(delta, 0.001)).limit_length(90.0)
 	held.move_and_slide()
@@ -803,7 +812,7 @@ func _step_clamp_hurl(delta: float) -> void:
 	if not seized.is_empty():
 		var held = seized.get("enemy")
 		if not _alive(held):
-			seized = {}
+			_put_down()
 		elif carrying():
 			_step_carry(held, delta)
 		else:

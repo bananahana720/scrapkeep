@@ -43,10 +43,13 @@ const DOOR_S := 0.1
 const KEEP_CLEAR_GROUP := "speech_keep_clear"
 const KEEP_CLEAR_GAP := 8.0
 const SEAT_SPEED := 900.0
+const YIELD_S := 1.0 / 30.0
 const PLATE_AT := Vector2(6.0, 4.0)
 const EDGE_PAD_X := 12.0
 const PLATE_LEAD := CallerTile.SIDE - 8.0
 const PLATE_HEAD := 10.0
+# The box of a caller is never lower than the plate, or the plate would hang out of it beside one line of words.
+const PLATE_BOX := CallerTile.SIDE + PLATE_AT.y * 2.0
 const CALL_DEFER_FRESH_S := 12.0
 const CALL_BREATHE_S := 1.2
 const BEAT_PHASE_TOL := 0.14
@@ -87,6 +90,7 @@ var _gesture_clock := 0.0
 var _body := Vector2.ZERO
 var _seat_base := 0.0
 var _seated_y := -1.0
+var _yield_speed := SEAT_SPEED
 var _spin := 0.0
 var _pop := 1.0
 var _tween: Tween
@@ -176,6 +180,9 @@ func _ready() -> void:
 	_install_exchange_input.call_deferred()
 	_game.events.run_started.connect(_on_run_started)
 	_game.events.stage_entered.connect(_on_stage_entered)
+	# What Moss says about a new park is late once a cage in it is open. Whoever comes out speaks first.
+	var opened: Signal = _game.events.rescue_completed
+	var _heard := opened.connect(_on_rescue_completed)
 	_game.events.warden_sighted.connect(_on_warden_sighted)
 	_game.events.warden_engaged.connect(_on_warden_engaged)
 	_game.events.boss_arena_entered.connect(_on_boss_arena_entered)
@@ -226,6 +233,8 @@ func _on_run_started(_class_id: String) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	# What was told on the way is over before this park looks whether anybody has spoken in it yet.
+	end_of_the_way()
 	if not retry:
 		for clue in PilotStory.PATCH_ROGUES.values():
 			_calls_played.erase(clue)
@@ -245,6 +254,10 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_talk.clear()
 	if not retry:
 		InPieces.last(_queue_talk.bind(_arrival()))
+
+
+func _on_rescue_completed(_quest: String) -> void:
+	_talk.clear()
 
 
 func _begin_exchange(stage: int, retry := false) -> void:
@@ -268,7 +281,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 			_exchange.append(act_row)
 	var first_run: bool = stage == 1 and _game.screens != null and _game.screens.take_prologue()
 	if first_run:
-		_exchange.append(PrologueRows.ROWS[-1])
+		_exchange.append(PrologueRows.FIRST_WORDS)
 	var exchange_id := ""
 	for row in [] if first_run else LoreRows.ROWS:
 		if row["kind"] == "exchange" and row["zone"] == zone:
@@ -809,13 +822,18 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
-# While water carries the ball out of a park nobody fights and there is nothing to steer: a pilot may tell something.
+# While water or a high throw takes the ball out of a park, far from every fight, a pilot may tell something.
 func open_on_the_way() -> bool:
 	@warning_ignore("unsafe_cast")
 	var busy := _busy() as ScreenBusy
 	@warning_ignore("unsafe_method_access")
-	return busy != null and busy.showing() == "" and _game.flow.ride_carrying() and not get_tree().paused and not _close_up() \
-		and not _reading() and not visible and _exchange.is_empty() and not _intro_showing
+	return busy != null and busy.showing() == "" and _game.flow.on_the_way() and not get_tree().paused and not _close_up() \
+		and not _words_up() and not visible and _exchange.is_empty() and not _intro_showing
+
+
+# Whether an attack is being shown to the player.
+func warned() -> bool:
+	return WhyCallout.threat_live(get_tree() if is_inside_tree() else null)
 
 
 func tell_on_the_way(speaker: String, words: String) -> void:
@@ -855,7 +873,11 @@ func say_line(speaker: String, words: String, urgent := false, through_fight := 
 	_on_air = {"when": "low_hull"} if urgent else ({"through_fight": true} if through_fight else {})
 	if to_end:
 		_on_air.to_end = true
-	_present(speaker, words, 0.0 if MomentRows.VOICES.has(speaker) else _voice(speaker, words))
+	# A machine's chatter in a fight is read, not heard: no voice covers a danger.
+	var hushed := speaker.begins_with("fleet_") and _in_combat()
+	if hushed:
+		_end_voice()
+	_present(speaker, words, 0.0 if hushed else _voice(speaker, words))
 
 
 func in_combat() -> bool:
@@ -904,6 +926,14 @@ func _beat_release_ready() -> bool:
 func _reading() -> bool:
 	var presentation = _game.get("presentation")
 	return presentation != null and presentation.reading()
+
+
+# A crew's words that only wait for their card do not hold a pilot up on the way out: the park they are about is behind.
+func _words_up() -> bool:
+	@warning_ignore("unsafe_method_access")
+	var presentation: Variant = _game.get("presentation")
+	@warning_ignore("unsafe_method_access")
+	return presentation != null and presentation.speaking()
 
 
 func _call_up() -> bool:
@@ -969,6 +999,9 @@ func _tick_call(delta: float) -> void:
 	if combat:
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
+		if _tile.talking() and caller().begins_with("fleet_"):
+			_end_voice()
+			_tile.quiet()
 		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight") and not _stands():
 			hush()
 	else:
@@ -1151,6 +1184,9 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	_label.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_label.size = Vector2(TEXT_WIDTH, 0.0)
 	_body = Vector2(TEXT_WIDTH, _label.get_minimum_size().y + _head) + PAD * 2.0
+	var spare := maxf(0.0, PLATE_BOX - _body.y) if _lead > 0.0 else 0.0
+	_body.y += spare
+	_head += spare * 0.5
 	_label.position = Vector2(TAIL + _lead, _head) + PAD
 	size = Vector2(TAIL + _lead + _body.x + 12.0, _body.y + HAND * 3.5)
 	pivot_offset = Vector2(0.0, _body.y * 0.5)
@@ -1188,16 +1224,21 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 
 
 func _seat_caller(who: String, line: String, voice_s: float) -> String:
-	var shown := String(LoreRows.SPEAKERS.get(who, ""))
+	var shown := String(LoreRows.SPEAKERS.get(who, MomentRows.VOICES.get(who, "")))
 	CallerTile.reduced_motion = reduced_motion
 	if _game != null and _game.flow != null:
 		_tile.pilots = _game.flow.classes
-	var named := shown != "" and _tile.present(who, shown, voice_s)
+	# A machine or a neighbour is known by its sign, and outside a fight by its voice: one name less to read.
+	var tag := "" if MomentRows.VOICES.has(who) else shown
+	var named := shown != "" and _tile.present(who, tag, voice_s)
 	if not named:
 		_tile.clear()
 	_lead = PLATE_LEAD if named else 0.0
-	_head = PLATE_HEAD if named else 0.0
-	return LoreRows.spoken({"text": line}) if named else line
+	_head = PLATE_HEAD if named and tag != "" else 0.0
+	if not named:
+		return line
+	var stripped := LoreRows.spoken({"text": line})
+	return stripped.trim_prefix(shown + ": ") if stripped.begins_with(shown + ": ") else stripped
 
 
 func caller() -> String:
@@ -1273,6 +1314,9 @@ func _process(delta: float) -> void:
 		_flush_intro()
 	if not _holds_card():
 		_drop_line()
+		# It fades, and the words of a choice may come up meanwhile.
+		if visible:
+			_seat(delta)
 		return
 	if not visible:
 		return
@@ -1330,7 +1374,13 @@ func _seat(delta: float) -> void:
 	var rects := _kept_clear()
 	var limit := ScreenRegions.rect("prompts", get_viewport().get_visible_rect().size).position.y
 	var want := seat_y(_seat_base, Rect2(position.x, _seat_base, size.x, size.y), rects, limit)
-	position.y = move_toward(position.y, want, SEAT_SPEED * delta)
+	# A choice's words that come up over it have the place within a blink, however far it has to go.
+	var covers := Rect2(position, size)
+	if rects.any(func(kept: Rect2) -> bool: return kept.intersects(covers)):
+		_yield_speed = maxf(_yield_speed, absf(want - position.y) / YIELD_S)
+	else:
+		_yield_speed = SEAT_SPEED
+	position.y = move_toward(position.y, want, _yield_speed * delta)
 	_seated_y = position.y
 	if _stands():
 		return
@@ -1338,6 +1388,9 @@ func _seat(delta: float) -> void:
 	var seat := Rect2(position.x, want, size.x, size.y)
 	if not (_call_up() and _is_urgent_call(_on_air)) and rects.any(func(kept: Rect2): return kept.intersects(seat)):
 		_drop_line()
+		# No fade over those words.
+		if visible:
+			_clear_line()
 
 
 func _kept_clear() -> Array[Rect2]:

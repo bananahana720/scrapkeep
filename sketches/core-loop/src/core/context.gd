@@ -13,6 +13,8 @@ const RunLamps := preload("res://src/core/run_lamps.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
 const BallCarry := preload("res://src/core/ball_carry.gd")
 
+# Every blast of the player's that can break something. Who stands in a park hears it here.
+signal blast(at: Vector3, radius: float)
 
 var carry := BallCarry.new()
 var buffs: BuffLedger = BuffLedger.new():
@@ -115,6 +117,7 @@ func can_spawn() -> bool:
 
 
 func break_props(at: Vector3, radius: float, source: String) -> void:
+	blast.emit(at, radius)
 	if destructibles != null and is_instance_valid(destructibles):
 		destructibles.on_blast(at, radius, source, 1, run.heft_class() if run != null else -1)
 	strike_crowd(at, radius)

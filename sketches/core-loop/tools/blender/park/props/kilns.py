@@ -15,25 +15,25 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit
-from kit import C, shade, tint
+from kit import C, of, shade, tint
 
 K = kit.Kit("kilns", polish_opts={"detail": 1})
 
-CELADON = "8fae94"
-TEA = "6a4a30"
-CRACKLE = "d8d4c6"
-BISCUIT = "c3a07e"
-CLAY = "a27c5d"
-WET = "77604c"
-FIREBRICK = "b59a7c"
-BRICK = "845240"
-SALT = "dfe3e4"
-SACK = "a89a7c"
-COAL = "2b2c30"
-LAVA = "5a5e63"
-BRONZE = "6f5c3e"
+CELADON = of("plain", "8fae94")
+TEA = of("plain", "6a4a30")
+CRACKLE = of("plain", "d8d4c6")
+BISCUIT = of("stone", "c3a07e")
+CLAY = of("stone", "a27c5d")
+WET = of("stone", "77604c")
+FIREBRICK = of("stone", "b59a7c")
+BRICK = of("stone", "845240")
+SALT = of("stone", "dfe3e4")
+SACK = of("cloth", "a89a7c")
+COAL = of("stone", "2b2c30")
+LAVA = of("stone", "5a5e63")
+BRONZE = of("iron", "6f5c3e")
 IRON = C["iron"]
-STRAW = "a08c58"
+STRAW = of("leaf", "a08c58")
 WOOD = C["timber"]
 WOOD_D = C["timber_dark"]
 WOOD_G = C["timber_grey"]
@@ -50,7 +50,7 @@ def lathe(p, loc, outline, col, segs=10, rot=(0, 0, 0), style="flat"):
     faces = [part.bm.faces.new((low[i], low[(i + 1) % segs], high[(i + 1) % segs], high[i]))
              for low, high in zip(rows, rows[1:]) for i in range(segs)]
     faces += [part.bm.faces.new(rows[0][::-1]), part.bm.faces.new(rows[-1])]
-    part.paint(faces, "paint", p._paint_ok(col))
+    p.paint(part, faces, col)
     return faces
 
 

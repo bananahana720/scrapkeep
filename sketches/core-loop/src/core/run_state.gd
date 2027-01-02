@@ -813,12 +813,13 @@ func claim_big_hit() -> bool:
 
 
 # A boss's or machine's marked blow. `harder` is for a harder run or a glancing
-# touch; armour, parts and pilots still apply. False when the blow was refused.
-func big_hit(source: String, harder := 1.0) -> bool:
+# touch; armour, parts and pilots still apply. `share` is what it costs of the blow those make, caps and all.
+# False when the blow was refused.
+func big_hit(source: String, harder := 1.0, share := 1.0) -> bool:
 	if harder <= 0.0 or not claim_big_hit():
 		return false
 	var by = fight_body_hook.call() if fight_body_hook.is_valid() else null
-	damage(marked(harder), source, {"marked": true, "by": by, "from": by.global_position if by != null else Vector3.INF})
+	damage(marked(harder), source, {"marked": true, "share": share, "by": by, "from": by.global_position if by != null else Vector3.INF})
 	return true
 
 
@@ -830,7 +831,7 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return
 	if amount < SCRIPTED_KILL:
-		amount = _sized(amount)
+		amount = _sized(amount) * float(blow.get("share", 1.0))
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:
@@ -1065,6 +1066,26 @@ func remove_curse(curse_id: String, stacks := 1) -> int:
 	return next_stacks
 
 
+# The youngest curse loses one stack. False when there is none.
+func lift_curse() -> bool:
+	sync_curses()
+	if curses.is_empty():
+		return false
+	var key: String = curses.keys()[-1]
+	if remove_curse(key) == 0:
+		# A counter's curse is also written in the trade's own book, which would count it again.
+		for offer: Dictionary in trade_memory.get("seen", []):
+			if key == "trade_stage_%d" % int(offer.get("stage", 0)):
+				offer["curse_lifted"] = true
+		curses_changed.emit(curse_stacks(), key)
+	return true
+
+
+func _trade_curse(offer: Dictionary) -> bool:
+	var took: Dictionary = trade_memory.get("decisions", {})
+	return bool(offer.get("curse", false)) and not bool(offer.get("curse_lifted", false)) and bool(took.get(str(offer.stage), false))
+
+
 func clear_curses() -> void:
 	if curses.is_empty():
 		return
@@ -1079,7 +1100,7 @@ func record_blood_shrine_curse(tier := 1) -> int:
 func _trade_memory_curse_stacks() -> int:
 	var total := 0
 	for offer in trade_memory.get("seen", []):
-		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+		if _trade_curse(offer):
 			var stage_key := "trade_stage_%d" % int(offer.stage)
 			if curses.has(stage_key):
 				continue
@@ -1124,7 +1145,7 @@ func curse_ids() -> Array[String]:
 func active_curses() -> Array[String]:
 	var ids := curse_ids()
 	for offer in trade_memory.get("seen", []):
-		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+		if _trade_curse(offer):
 			var stage_key := "trade_stage_%d" % int(offer.stage)
 			if not stage_key in ids:
 				ids.append(stage_key)
@@ -1135,7 +1156,7 @@ func active_curses() -> Array[String]:
 func sync_curses() -> void:
 	var dirty := false
 	for offer in trade_memory.get("seen", []):
-		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+		if _trade_curse(offer):
 			var stage_key := "trade_stage_%d" % int(offer.stage)
 			if not curses.has(stage_key):
 				curses[stage_key] = {

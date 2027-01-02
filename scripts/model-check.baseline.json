@@ -421,15 +421,6 @@
     "sketches/core-loop/assets/models/park/props/crown/kite_pennant_a_lod2.glb": {
       "L35": 1
     },
-    "sketches/core-loop/assets/models/park/props/crown/kite_pennant_b.glb": {
-      "L33": 1
-    },
-    "sketches/core-loop/assets/models/park/props/crown/kite_pennant_b_lod1.glb": {
-      "L33": 1
-    },
-    "sketches/core-loop/assets/models/park/props/crown/kite_pennant_b_lod2.glb": {
-      "L33": 1
-    },
     "sketches/core-loop/assets/models/park/props/crown/kite_pennant_c_lod2.glb": {
       "L35": 1
     },
@@ -542,22 +533,18 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/crown/storm_station_a.glb": {
-      "L33": 2,
       "L35": 6
     },
     "sketches/core-loop/assets/models/park/props/crown/storm_station_a_lod1.glb": {
-      "L33": 2,
       "L35": 6
     },
     "sketches/core-loop/assets/models/park/props/crown/storm_station_a_lod2.glb": {
       "L35": 7
     },
     "sketches/core-loop/assets/models/park/props/crown/storm_station_b.glb": {
-      "L33": 2,
       "L35": 7
     },
     "sketches/core-loop/assets/models/park/props/crown/storm_station_b_lod1.glb": {
-      "L33": 2,
       "L35": 7
     },
     "sketches/core-loop/assets/models/park/props/crown/storm_station_b_lod2.glb": {
@@ -717,23 +704,18 @@
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_a.glb": {
-      "L33": 2,
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_a_lod1.glb": {
-      "L33": 2,
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_a_lod2.glb": {
-      "L33": 1,
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_b.glb": {
-      "L33": 1,
       "L35": 10
     },
     "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_b_lod1.glb": {
-      "L33": 1,
       "L35": 10
     },
     "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_b_lod2.glb": {
@@ -793,36 +775,19 @@
     "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_c_lod2.glb": {
       "L35": 10
     },
-    "sketches/core-loop/assets/models/park/props/dam/intake_gantry_a.glb": {
-      "L33": 2
-    },
-    "sketches/core-loop/assets/models/park/props/dam/intake_gantry_a_lod1.glb": {
-      "L33": 2
-    },
     "sketches/core-loop/assets/models/park/props/dam/intake_gantry_a_lod2.glb": {
-      "L33": 2,
       "L35": 6
     },
-    "sketches/core-loop/assets/models/park/props/dam/intake_gantry_b.glb": {
-      "L33": 2
-    },
-    "sketches/core-loop/assets/models/park/props/dam/intake_gantry_b_lod1.glb": {
-      "L33": 2
-    },
     "sketches/core-loop/assets/models/park/props/dam/intake_gantry_b_lod2.glb": {
-      "L33": 2,
       "L35": 7
     },
     "sketches/core-loop/assets/models/park/props/dam/keeper_bunting_b.glb": {
-      "L33": 6,
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/dam/keeper_bunting_b_lod1.glb": {
-      "L33": 6,
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/dam/keeper_bunting_b_lod2.glb": {
-      "L33": 6,
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/dam/laundry_line_a.glb": {
@@ -1072,23 +1037,18 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_a.glb": {
-      "L33": 2,
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_a_lod1.glb": {
-      "L33": 2,
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_a_lod2.glb": {
-      "L33": 1,
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_b.glb": {
-      "L33": 1,
       "L35": 10
     },
     "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_b_lod1.glb": {
-      "L33": 1,
       "L35": 10
     },
     "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_b_lod2.glb": {
@@ -1125,15 +1085,12 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/flume/keeper_bunting_b.glb": {
-      "L33": 6,
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/flume/keeper_bunting_b_lod1.glb": {
-      "L33": 6,
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/flume/keeper_bunting_b_lod2.glb": {
-      "L33": 6,
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/flume/milepost_c_lod2.glb": {
@@ -1623,27 +1580,21 @@
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/pit/ore_car_a.glb": {
-      "L33": 2,
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/pit/ore_car_a_lod1.glb": {
-      "L33": 2,
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/pit/ore_car_a_lod2.glb": {
-      "L33": 2,
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/pit/ore_car_b.glb": {
-      "L33": 2,
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/props/pit/ore_car_b_lod1.glb": {
-      "L33": 2,
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/props/pit/ore_car_b_lod2.glb": {
-      "L33": 2,
       "L35": 5
     },
     "sketches/core-loop/assets/models/park/props/pit/ore_heap_c.glb": {

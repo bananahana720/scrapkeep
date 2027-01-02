@@ -7,6 +7,7 @@ const RunState := preload("res://src/core/run_state.gd")
 const Profile := preload("res://src/core/profile.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const LineRows := preload("res://src/core/line_rows.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 const LineMemory := preload("res://src/core/line_memory.gd")
 
@@ -46,10 +47,19 @@ class Flow extends RefCounted:
 	var boss := false
 	var warden: Node3D
 	var launching := false
+	var thrown := false
 	var carried := false
+	# Seconds the throw still has.
+	var left := INF
+
+	func on_the_way_for() -> float:
+		return INF if carried else left
 
 	func leaving() -> bool:
-		return launching or carried
+		return launching or thrown or carried
+
+	func on_the_way() -> bool:
+		return thrown or carried
 
 	func ride_carrying() -> bool:
 		return carried
@@ -99,7 +109,10 @@ class Drawer extends RefCounted:
 	signal said(mood: String)
 	var lines: Array = []
 	var up := 0.0
+	# Seconds a line stays up.
+	var stays := 2.0
 	var fighting := false
+	var warns := false
 	# Seconds the crew's hello stays up to be read.
 	var hello := 0.0
 	var hello_cut := false
@@ -113,7 +126,7 @@ class Drawer extends RefCounted:
 
 	func say_line(speaker: String, words: String, _urgent := false, _through_fight := false, _to_end := false) -> void:
 		lines.append(words)
-		up = 2.0
+		up = stays
 		said.emit("call")
 
 	func open_on_the_way() -> bool:
@@ -121,6 +134,9 @@ class Drawer extends RefCounted:
 
 	func tell_on_the_way(speaker: String, words: String) -> void:
 		say_line(speaker, words)
+
+	func warned() -> bool:
+		return warns
 
 	func end_of_the_way() -> void:
 		up = 0.0
@@ -195,12 +211,15 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_flights()
 	_other_moments()
+	_bells()
+	_shipped_habit()
 	_over_runs()
 	_cut_off()
 	_opening()
 	_dry_warden()
 	_farewells()
 	_rides()
+	_spent_warning()
 	_saves()
 	for game in _games:
 		game.events.free()
@@ -209,7 +228,7 @@ func _initialize() -> void:
 
 # A morning's first words, openings and the word after a long quiet come unasked, and after one of
 # them another answer may have to wait its turn, so a game has their rows only when it asks.
-static func _rows(unasked := []) -> Array:
+static func _rows(unasked := [], story_words := 1) -> Array:
 	var rows: Array = []
 	for moment in ["flight_long", "flight_stupid", "near_miss", "quiet_long", "low_health", "same_hole",
 			"odd_win", "boss_beat", "rolled_past"]:
@@ -230,8 +249,13 @@ static func _rows(unasked := []) -> Array:
 		"needs": ["evening>=1", "not_yet=where"]})
 	rows.append({"id": "habit", "speaker": "fleet_chaser", "moment": "trick_repeated", "text": "habit", "words": 1,
 		"needs": ["move=ram", "step=notice"]})
+	for step: String in ["wrong", "stopped"]:
+		rows.append({"id": "habit." + step, "speaker": "fleet_chaser", "moment": "trick_repeated", "text": "habit." + step,
+			"words": 1, "needs": ["move=ram", "step=" + step]})
+	for i: int in 2:
+		rows.append({"id": "offshift.%d" % i, "speaker": "fleet_chaser", "moment": "pack_offshift", "text": "offshift", "words": 1})
 	for i in 3:
-		rows.append({"id": "own.%d" % i, "speaker": "sable", "moment": "own_story", "text": "own_story", "words": 1})
+		rows.append({"id": "own.%d" % i, "speaker": "sable", "moment": "own_story", "text": "own_story", "words": story_words})
 	for i in 5:
 		rows.append({"id": "open.%d" % i, "speaker": "sable", "moment": "opening", "text": "open.%d" % i, "words": 1,
 			"needs": ["runs=0"]})
@@ -249,7 +273,7 @@ func _profile(name: String) -> Profile:
 
 
 # A game at the start of a park: `run_of` shares a run with a game already made, as a resume does.
-func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked := []) -> Array:
+func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked := [], story_words := 1, shipped := false) -> Array:
 	var game := Game.new()
 	_games.append(game)
 	game.ctx.profile = profile
@@ -269,7 +293,7 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 		else (NoFarewell if T.plant_active("--plant-no-farewell") else Watch)))))).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
-	watch.setup(game, drawer, _rows(unasked))
+	watch.setup(game, drawer, _shipped_answers() if shipped else _rows(unasked, story_words))
 	game.events.stage_entered.emit(game.ctx.run.stage, false)
 	return [game, watch, drawer]
 
@@ -334,6 +358,125 @@ func _rides() -> void:
 	_play(rig, 30.0, 0.1)
 	@warning_ignore("return_value_discarded")
 	_t.eq("and one comes on the next ride, once", rig[2].lines, ["own_story"])
+	_throws()
+
+
+# So does a high throw out of a park, which is no ride: the line comes as it begins.
+func _throws() -> void:
+	for hz: float in HZ:
+		var rig := _game(_profile("throw%d" % int(hz)))
+		_settle(rig)
+		rig[0].flow.thrown = true
+		_play(rig, 0.2, 1.0 / hz)
+		var at_once: bool = rig[2].lines == ["own_story"] and rig[2].up > 0.0
+		rig[0].flow.thrown = false
+		_play(rig, 0.1, 1.0 / hz)
+		@warning_ignore("return_value_discarded")
+		_t.check("%d Hz: a high throw brings a line at once, and its end takes it down" % int(hz),
+			at_once and rig[2].up == 0.0, "%s, up %.2f s" % [rig[2].lines, rig[2].up])
+	_reads_in_time()
+	_warnings()
+
+
+# A throw with just enough time for a line brings it, and the line has been read when the throw is over. With a moment less
+# it does not begin. The water has all the time there is.
+@warning_ignore_start("return_value_discarded")
+func _reads_in_time() -> void:
+	const EDGE_S := 0.002
+	for hz: float in HZ:
+		for words: int in [1, 9, 12]:
+			var label := "%d Hz, %d words: " % [int(hz), words]
+			var read_s := Watch.READ_S + Watch.READ_WORD_S * words
+			var rig := _thrown_for(read_s + EDGE_S, words, hz)
+			_t.eq(label + "a line that can just be read begins", rig[2].lines, ["own_story"])
+			_t.check(label + "and was read when the throw ended", _told_story(rig), "")
+			rig = _thrown_for(read_s - EDGE_S, words, hz)
+			_t.eq(label + "one a moment too long does not", rig[2].lines, [])
+			rig = _thrown_for(read_s - EDGE_S, words, hz, true)
+			_t.eq(label + "on the water it does", rig[2].lines, ["own_story"])
+@warning_ignore_restore("return_value_discarded")
+
+
+# A throw, or the water, that has `left` seconds to go when the watch looks up first, played to its end.
+func _thrown_for(left: float, words: int, hz: float, water := false) -> Array:
+	var rig := _game(_profile("edge"), null, "pylon_engineer", [], words)
+	_settle(rig)
+	var flow: Flow = rig[0].flow
+	var drawer: Drawer = rig[2]
+	drawer.stays = INF
+	flow.carried = water
+	flow.thrown = not water
+	flow.left = left + ceilf(Watch.LOOK_S * hz) / hz
+	while flow.left > 0.0:
+		flow.left -= 1.0 / hz
+		_play(rig, 1.0 / hz, 1.0 / hz)
+	flow.carried = false
+	flow.thrown = false
+	_play(rig, 0.1, 1.0 / hz)
+	return rig
+
+
+func _told_story(rig: Array) -> bool:
+	var watch: Watch = rig[1]
+	var heard: Dictionary = watch.director.heard
+	return heard.keys().any(func(id: String) -> bool: return id.begins_with("own."))
+
+
+# A warning in the air goes before the line. On the water it changes nothing.
+@warning_ignore_start("return_value_discarded")
+func _warnings() -> void:
+	var rig := _game(_profile("warned"))
+	_settle(rig)
+	rig[2].warns = true
+	rig[0].flow.thrown = true
+	_play(rig, 0.5)
+	_t.eq("no line comes up in the air under a warning", rig[2].lines, [])
+	rig[2].warns = false
+	_play(rig, 0.5)
+	_t.check("it comes once the warning is gone", rig[2].lines == ["own_story"] and rig[2].up > 0.0, str(rig[2].lines))
+	rig[2].warns = true
+	_play(rig, 0.1)
+	_t.check("a warning takes it down", rig[2].up == 0.0, "up %.2f s" % rig[2].up)
+	rig[2].warns = false
+	_play(rig, 0.5)
+	_t.check("and it may come back", rig[2].lines == ["own_story", "own_story"] and rig[2].up > 0.0, str(rig[2].lines))
+	rig = _game(_profile("warned_ride"))
+	_settle(rig)
+	rig[2].warns = true
+	rig[0].flow.carried = true
+	_play(rig, 0.5)
+	_t.check("on the water a line comes under a warning all the same", rig[2].lines == ["own_story"] and rig[2].up > 0.0, str(rig[2].lines))
+@warning_ignore_restore("return_value_discarded")
+
+
+# The word about a low hull is said once in a world. After that a hit ends no greeting and keeps none back, until the next world.
+@warning_ignore_start("return_value_discarded")
+func _spent_warning() -> void:
+	var rig := _game(_profile("spent"))
+	_settle(rig)
+	var game: Game = rig[0]
+	var watch: Watch = rig[1]
+	var drawer: Drawer = rig[2]
+	var run: RunState = game.ctx.run
+	var hit := func() -> Array:
+		drawer.dismissed = 0
+		run.hp = run.max_hp * 0.2
+		game.events.player_hit.emit(1.0, "test")
+		return [drawer.dismissed, watch.danger_due()]
+	_t.eq("a hit at low hull ends a greeting and keeps others back", hit.call(), [1, true])
+	_play(rig, 30.0, 0.1)
+	_t.eq("its word is said", drawer.lines, ["low_health"])
+	_t.eq("the next hit in this world does neither", hit.call(), [0, false])
+	_play(rig, 30.0, 0.1)
+	_t.eq("and brings no word", drawer.lines, ["low_health"])
+	while ParkDefs.world_of(run.stage) == 1:
+		run.stage += 1
+	game.events.stage_entered.emit(run.stage, false)
+	_settle(rig)
+	_t.eq("in the next world it does both again", hit.call(), [1, true])
+	_play(rig, 30.0, 0.1)
+	_t.eq("and brings its word", drawer.lines, ["low_health"])
+@warning_ignore_restore("return_value_discarded")
 
 
 # A fast ball is on a Warden's ground in short visits, and a retry gives the Warden a new body.
@@ -467,6 +610,18 @@ func _other_moments() -> void:
 	habit[2].fighting = true
 	_play(habit, 0.2)
 	_t.check("the next crew met knows it", habit[2].lines.has("habit"), str(habit[2].lines))
+	# Two answers never follow each other, so a machine of another mind speaks in between.
+	for again: String in ["habit.wrong", "habit.stopped"]:
+		habit[2].fighting = false
+		_play(habit, 60.0, 0.1)
+		_tell(habit, "pack_offshift", "chaser")
+		_play(habit, 60.0, 0.1)
+		for bout_number: int in 3:
+			_ram_bout(habit)
+		habit[2].fighting = true
+		_play(habit, 0.2)
+		var said: Array = habit[2].lines
+		var _next: bool = _t.check("the same habit again gets the next answer: " + again, said.has(again), str(said))
 
 	var bout := _game(_profile("boss"))
 	_settle(bout)
@@ -475,6 +630,60 @@ func _other_moments() -> void:
 	bout[0].events.boss_phase_changed.emit(2, "")
 	_play(bout, 0.2)
 	_t.eq("a boss speaks at their turn, in the fight", bout[2].lines, ["boss_beat"])
+
+
+func _tell(rig: Array, happening: String, what: String) -> void:
+	var events: Object = rig[0].events
+	var _told: Error = events.emit_signal(happening, what, Vector3.ZERO)
+
+
+func _ram_bout(rig: Array) -> void:
+	var events: Object = rig[0].events
+	rig[2].fighting = true
+	_play(rig, 0.2)
+	var _told: Error = events.emit_signal("enemy_struck", null, "ram", 9.0)
+	rig[2].fighting = false
+	_play(rig, 12.0, 0.1)
+
+
+static func _shipped_answers() -> Array:
+	return LineRows.ROWS.filter(func(row: Dictionary) -> bool: return row["moment"] == "trick_repeated")
+
+
+# The game's own lines: nobody has one for the first step, and the second must still come.
+func _shipped_habit() -> void:
+	var rig := _game(_profile("shipped_habit"), null, "pylon_engineer", [], 1, true)
+	var combat := Combat.new()
+	combat.spatial_hash.near = [{"kind": "ramp_flipper"}]
+	rig[0].combat = combat
+	_play(rig, 120.0, 0.1)
+	for again: int in 2:
+		for bout_number: int in 3:
+			_ram_bout(rig)
+		_play(rig, 60.0, 0.1)
+		rig[2].fighting = true
+		_play(rig, 2.0, 0.1)
+	var said: Array = rig[2].lines
+	var answer: String = _shipped_answers().filter(func(row: Dictionary) -> bool: return row["id"] == "fleet.ramp_flipper.trick_repeated.7")[0]["text"]
+	var _answered: bool = _t.check("the game's own machines answer a habit met twice", said.has(answer), str(said))
+
+
+func _bells() -> void:
+	var rig := _game(_profile("bells"))
+	_settle(rig)
+	var run: Object = rig[0].ctx.run
+	_tell(rig, "world_fact", "bell_passed")
+	var _unrung: bool = _t.check("a bell rolled past is a bell not rung", RunFacts.happened(run, "bell_rung=false"))
+	_tell(rig, "world_fact", "overtime_rung")
+	var _wheel: bool = _t.check("a wheel that only sounds like it rings no bell", RunFacts.happened(run, "bell_rung=false"))
+	_tell(rig, "world_fact", "bell_rung")
+	var _rung: bool = _t.check("coming back to ring it counts", RunFacts.happened(run, "bell_rung"))
+	_tell(rig, "world_fact", "bell_passed")
+	var _kept: bool = _t.check("the next bell rolled past takes nothing back", RunFacts.happened(run, "bell_rung"))
+	_tell(rig, "pack_offshift", "chaser")
+	_play(rig, 0.2)
+	var said: Array = rig[2].lines
+	var _spoke: bool = _t.check("a machine off its shift may speak", said.has("offshift"), str(said))
 
 
 func _over_runs() -> void:

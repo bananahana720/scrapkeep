@@ -326,8 +326,9 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 		_since[moment] += delta
 	var hushed := _hushed()
 	for moment in _waiting.keys():
-		# Only what is held waits through a quiet, and its wait has not started.
-		if hushed:
+		# Only what is held waits through a quiet, and its wait has not started. Nor has a patient one's while the first
+		# words are still fresh: nothing may be said then, however long a fight had held it before.
+		if hushed or _first_words_hold(moment):
 			_waiting[moment].age = 0.0
 		elif _held_back(moment, scene):
 			_waiting[moment].held += delta
@@ -374,10 +375,15 @@ func _look_round(scene: Dictionary) -> void:
 		scene.erase("whole")
 
 
-# A patient moment's wait does not run while a fight, an opening still owed or just said, or a line on air holds it.
+# A patient moment's wait does not run while a fight, an opening still owed or a line on air holds it.
 func _held_back(moment: String, scene: Dictionary) -> bool:
 	return float(_waiting[moment].held) < float(MOMENTS[moment].get("patient", 0.0)) \
-		and (scene.get("fighting", false) or scene.get("speaking", false) or first_call_due(scene) or _since_said < _quiet_after_last())
+		and (scene.get("fighting", false) or scene.get("speaking", false) or first_call_due(scene))
+
+
+# The quiet that follows a pilot's first words.
+func _first_words_hold(moment: String) -> bool:
+	return _row_of(moment).has("patient") and _since_said < _quiet_after_last()
 
 
 # What stands in the way of any line at all, or "".
@@ -666,7 +672,13 @@ func _spent(moment: String, rule: Dictionary, scene: Dictionary) -> bool:
 		return true
 	if rule.get("boss", false) and _since_boss < BOSS_APART:
 		return true
-	return rule.has("per_act") and int(_used_in_act.get("%s/%d" % [moment, int(scene.get("act", 1))], 0)) >= int(rule.per_act)
+	return used_up(moment, int(scene.get("act", 1)))
+
+
+# Whether a moment has had all its words in this act.
+func used_up(moment: String, act: int) -> bool:
+	var rule: Dictionary = MOMENTS[moment]
+	return rule.has("per_act") and int(_used_in_act.get("%s/%d" % [moment, act], 0)) >= int(rule.per_act)
 
 
 func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictionary) -> bool:
@@ -711,6 +723,8 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 	if not rule.get("fixed", false) and _marked_out(speaker, String(row.get("family", ""))):
 		return false
 	if int(row.get("words", 0)) > int(rule.get("words", WORDS)) and not rule.get("first_call", false):
+		return false
+	if rule.get("on_ride", false) and int(row.get("words", 0)) > int(scene.get("ride_words", WORDS)):
 		return false
 	var follows := String(row.get("follows", ""))
 	if follows != "" and int(heard.get(follows, _run_no)) >= _run_no:

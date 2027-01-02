@@ -17,6 +17,9 @@ const SYLLABLES := 6.5
 const HOP := 4.0
 const TILT := 0.07
 const BARS := 3
+const MARK := 0.56
+# A machine's sign is its own outline from the side, so it needs more room than a sign of one shape.
+const MACHINE_MARK := 0.74
 const POP_IN := 0.16
 const TAG_INKS := [Color("121514"), Palette.LEDGER_CREAM]
 const TAG_TILT := -0.035
@@ -31,9 +34,18 @@ const CALLERS := {
 	"caisson_crew": {"hands": "keeper", "icon": "res_heft", "color": Palette.STEEL},
 	"roost_crew": {"hands": "keeper", "icon": "obj_gate", "color": Palette.SANDSTONE},
 	"crown_watch": {"hands": "keeper", "icon": "res_difficulty", "color": Palette.LEDGER_CREAM},
+	"dam_judge": {"hands": "keeper", "icon": "res_timer", "color": Palette.SANDSTONE},
+	"pit_diner": {"hands": "keeper", "icon": "res_scrap", "color": Palette.COPPER},
+	"rope_hand": {"hands": "keeper", "icon": "ab_sable_move", "color": Palette.STEEL},
 	"unsigned": {"hands": "keeper", "icon": "cls_patch", "color": Palette.STEEL},
 	"patch": {"hands": "keeper", "icon": "cls_patch", "color": Palette.TURQUOISE},
 	"brindle": {"hands": "fleet", "icon": "fac_fleet", "color": Palette.BRASS},
+	"fleet_chaser": {"hands": "fleet", "icon": "mch_chaser", "color": Palette.SAND},
+	"fleet_lobber": {"hands": "fleet", "icon": "mch_lobber", "color": Palette.MAST_STEEL},
+	"fleet_hooker": {"hands": "fleet", "icon": "mch_hooker", "color": Palette.STEEL},
+	"fleet_plated_brute": {"hands": "fleet", "icon": "mch_plated_brute", "color": Palette.SANDSTONE},
+	"fleet_mag_trapper": {"hands": "fleet", "icon": "mch_mag_trapper", "color": Palette.COPPER},
+	"fleet_ramp_flipper": {"hands": "fleet", "icon": "mch_ramp_flipper", "color": Palette.RUST},
 	"waking": {"hands": "works", "icon": "fac_reactor", "color": Palette.AMBER},
 	"mind": {"hands": "works", "icon": "fac_mind", "color": Palette.ANCIENT},
 }
@@ -141,7 +153,7 @@ func _draw() -> void:
 		_draw_hatch(color, live, beat)
 	else:
 		var icon := String(_look["icon"])
-		var mark := SIDE * 0.56
+		var mark := SIDE * (MACHINE_MARK if icon.begins_with("mch_") else MARK)
 		draw_texture_rect(Icons.texture(icon), Rect2(Vector2(-mark, -mark) * 0.5, Vector2(mark, mark)), false, Icons.tint(icon, color))
 		if _look["hands"] == "works":
 			var half := SIDE * 0.5 - EDGE

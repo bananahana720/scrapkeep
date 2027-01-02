@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
@@ -31,6 +32,7 @@ func _run() -> void:
 	_rows()
 	await _off()
 	await _on()
+	await _rolled_past()
 	quit(_t.verdict())
 
 
@@ -95,6 +97,24 @@ func _off() -> void:
 	await process_frame
 
 
+# In a game of its own, after the other: where the ball has been decides where the next ring's crew lands.
+func _rolled_past() -> void:
+	var game: Game = await _game(PackedStringArray(["--overtime=on"]))
+	var ot: Overtime = game.flow.gate.overtime
+	await _win_yard(game)
+	var at: Vector3 = ot.prop_at("bell")
+	var ball: PlayerBall = game.player
+	ball.reset_to(at + Vector3.UP * 15.0, Vector3.ZERO)
+	await _sim(0.1)
+	var _near: bool = _t.eq("a ball at the bell has not rolled past", _count("bell_passed"), 0)
+	for visit: int in 2:
+		ball.reset_to(at + Vector3(Overtime.PASS_FAR_M + 5.0, 80.0, 0.0), Vector3.ZERO)
+		await _sim(0.1)
+	var _passed: bool = _t.eq("one that leaves it unrung has, once", _count("bell_passed"), 1)
+	game.queue_free()
+	await process_frame
+
+
 func _on() -> void:
 	var game = await _game(PackedStringArray(["--overtime=on"]))
 	var ot: Overtime = game.flow.gate.overtime
@@ -114,6 +134,7 @@ func _on() -> void:
 	game.player.reset_to(at + Vector3(-1.0, 0.5, 0.0), Vector3(speed, 0.0, 0.0))
 	await _sim(0.1)
 	_t.eq("a ram rings it", ot.rings, 1)
+	var _told: bool = _t.eq("and the lines hear of it", _count("bell_rung"), 1)
 	var last: Array = LockRows.row("park_dam")["lock"]["waves"].back()
 	var crew: Array = ot.crew_alive()
 	_t.eq("one ring lands the last wave and a brute", crew.size(), last.size() + 1)

@@ -13,8 +13,7 @@ const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mod
 	"set_dressing": true, "air_motes": true, "air_streaks": true,
 	"material_ground": true, "material_rock": true, "material_dam": true,
 	"environment": {"ssao_radius": 0.55, "ssao_intensity": 1.25, "ssao_detail": 0.40},
-	"sun_properties": {"light_angular_distance": 0.0, "shadow_normal_bias": 0.65,
-		"directional_shadow_split_1": 0.18},
+	"sun_properties": {"light_angular_distance": 0.0, "directional_shadow_split_1": 0.18},
 	"sky_properties": {},
 }
 const PRESETS := {
@@ -342,7 +341,7 @@ static func _apply_world(world: Dictionary) -> void:
 	sun.light_energy = look.sun_energy
 	sun.directional_shadow_max_distance = spec.shadow_distance
 	sun.directional_shadow_mode = spec.shadow_mode
-	sun.shadow_normal_bias = 0.65
+	sun.shadow_normal_bias = 0.30
 	sun.directional_shadow_blend_splits = true
 	if viewport != null:
 		viewport.msaa_3d = spec.msaa

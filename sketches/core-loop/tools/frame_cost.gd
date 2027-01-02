@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Preset := preload("res://src/presentation/graphics_preset.gd")
 const Game := preload("res://src/game.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -8,7 +9,9 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 # What each group of things adds to one picture. The picture stands still, one group at a time is left out of it, and
 # what the engine then counts less is that group's cost: draw calls and triangles after culling and far levels, apart
 # for the picture itself and for its shadows. Only the drawing is switched, no node changes and no game code runs.
-# Counts are true on every machine. Times mean something only on a graphics card.
+# Counts are true on every machine, but for one gap: of a batch whose mesh has far levels the engine counts one copy.
+# The counting driver sees them all: "card_triangles" is everything it was asked for in one picture, every pass.
+# Times mean something only on a graphics card.
 
 const VISIBLE := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE
 const SHADOW := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW
@@ -25,8 +28,49 @@ const SETTLE := 3
 # several pictures and the fewest count; what comes and goes stands in "blinking_triangles" of the whole.
 const COUNTED := 4
 const ATTEMPTS := 4
-const KEYS := ["draws", "triangles", "shadow_draws", "shadow_triangles", "canvas_draws", "gpu_ms", "render_cpu_ms",
-	"frame_ms"]
+# Cheaper ways to draw the whole picture. With "looks" in the target file each is timed in turns with what the game does.
+const LOOKS := {
+	"edges: off": {"msaa": Viewport.MSAA_DISABLED},
+	"edges: 2 samples": {"msaa": Viewport.MSAA_2X},
+	"edges: 2 samples and SMAA": {"msaa": Viewport.MSAA_2X, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA},
+	"edges: SMAA alone": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA},
+	"edges: FXAA alone": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_FXAA},
+	"corner shade: off": {"ssao": false},
+	"corner shade: low": {"ssao_quality": RenderingServer.ENV_SSAO_QUALITY_LOW},
+	"corner shade: very low": {"ssao_quality": RenderingServer.ENV_SSAO_QUALITY_VERY_LOW},
+	"corner shade: low, one blur": {"ssao_quality": RenderingServer.ENV_SSAO_QUALITY_LOW, "ssao_blur": 1},
+	"sun shadows: off": {"sun": false},
+	"sun shadows: medium edge": {"filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM},
+	"sun shadows: low edge": {"filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
+	"sun shadows: very low edge": {"filter": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW},
+	"sun shadows: no blend": {"blend": false},
+	# What each saves beside the others: they share work.
+	"SMAA and low edge": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
+	"SMAA and no corner shade": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA, "ssao": false},
+	"SMAA, low edge, no corner shade": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": false},
+}
+const ROUNDS := 7
+const FILTER := "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"
+# A new edge for the sun's shadow throws away every finished drawing program, and a stand-in draws until the new ones are
+# there. The engine only tells when it asks for one, so a look is timed once it has asked for none for this long.
+const QUIET_MS := 1500
+const QUIET_WITHIN_MS := 15000
+const ASKED := [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]
+# What films() draws. "true" has more samples and four times the pixels: the picture every look tries to reach.
+const FILMED := {
+	"today": [],
+	"true": [],
+	"smaa": ["edges: SMAA alone"],
+	"fxaa": ["edges: FXAA alone"],
+	"lowsun": ["sun shadows: low edge"],
+	"nocorner": ["corner shade: off"],
+	"all": ["SMAA, low edge, no corner shade"],
+}
+const FILM_PICTURES := 8
+const FILM_SPEED := 25.0
+const KEYS := ["card_draws", "card_triangles", "draws", "triangles", "shadow_draws", "shadow_triangles", "canvas_draws",
+	"gpu_ms", "render_cpu_ms", "frame_ms"]
 
 var report := {}
 # Keeps the camera's heading against everything that turns it.
@@ -38,6 +82,8 @@ var _stage: int
 var _frames: int
 var _viewport: RID
 var _dearest: Array[Dictionary] = []
+var _shining: Array = []
+var _filter: int = ProjectSettings.get_setting(FILTER)
 
 
 func _init(tree: SceneTree, game: Game, stage: int, frames: int) -> void:
@@ -85,6 +131,108 @@ func take_apart() -> void:
 		row.merge({"stop": _dearest[i].stop, "turn": _dearest[i].turn})
 		pictures.append(row)
 	report.pictures = pictures
+
+
+# The picture stands still. Each look is drawn in turns with today's, so what slows the whole computer slows both.
+func compare() -> void:
+	_tree.paused = true
+	var _whole := await _count(CALM)
+	var rows := {}
+	for look: String in LOOKS:
+		var old: Array[float] = []
+		var new: Array[float] = []
+		var saved: Array[float] = []
+		var late := 0
+		for turn in ROUNDS:
+			# What slows down or speeds up all the while falls on both alike.
+			for mine: bool in [false, true] if turn % 2 == 0 else [true, false]:
+				var quiet := await _settle(_wear(LOOKS[look] if mine else {}))
+				var asked := _asked()
+				(new if mine else old).append(_time_of(await _count(_frames)))
+				late += int(not quiet or _asked() != asked)
+			saved.append(old[-1] - new[-1])
+		rows[look] = {"old_ms": old, "new_ms": new, "saved_ms": _middle(saved), "saved_least_ms": saved[1], "saved_most_ms": saved[-2], "late": late}
+		# What is known stays in the log if the run ends early.
+		print("look %s: %s" % [look, JSON.stringify(rows[look])])
+	var _quiet := await _settle(_wear({}))
+	report.looks = rows
+
+
+# The world stands still and the camera rolls past it at the speed of play, four ways, the same way for each look.
+func films(folder: String) -> void:
+	_tree.paused = true
+	var eye := _tree.root.get_camera_3d()
+	eye.top_level = true
+	var home := eye.global_transform
+	for look: String in FILMED:
+		var worn := {}
+		for part: String in FILMED[look]:
+			worn.merge(LOOKS[part])
+		if not await _settle(_wear(worn)):
+			push_warning("frame_cost: %s was filmed with unfinished programs" % look)
+		_tree.root.scaling_3d_scale = 2.0 if look == "true" else 1.0
+		for way in HEADINGS:
+			var turned := home.rotated_local(home.basis.inverse() * Vector3.UP, TAU * way / HEADINGS)
+			var ahead := (-turned.basis.z * Vector3(1, 0, 1)).normalized() * FILM_SPEED / 60.0
+			for picture in FILM_PICTURES:
+				eye.global_transform = turned.translated(ahead * picture)
+				for i in SETTLE if picture == 0 else 1:
+					await RenderingServer.frame_post_draw
+				var file := folder.path_join("film-%s-%d-%d.jpg" % [look, way, picture])
+				if _tree.root.get_texture().get_image().save_jpg(file, 0.97) != OK:
+					push_warning("frame_cost: %s was not kept" % file)
+	var _quiet := await _settle(_wear({}))
+	_tree.root.scaling_3d_scale = 1.0
+	print("films are in %s, the camera rolled %.1f m each way" % [folder, eye.global_position.distance_to(home.origin)])
+	eye.global_transform = home
+
+
+# Without a clock for the graphics card the whole picture's time has to do.
+static func _time_of(row: Dictionary) -> float:
+	return row.gpu_ms + row.render_cpu_ms if row.gpu_ms > 0.0 else row.frame_ms
+
+
+static func _asked() -> int:
+	return ASKED.reduce(func(sum: int, what: RenderingServer.RenderingInfo) -> int: return sum + RenderingServer.get_rendering_info(what), 0)
+
+
+# Waits until the picture is drawn with finished programs. Without new ones a few pictures are enough. False when the
+# engine never stopped asking.
+func _settle(anew: bool) -> bool:
+	var asked := _asked()
+	for i in SETTLE:
+		await RenderingServer.frame_post_draw
+	if not anew and _asked() == asked:
+		return true
+	var begun := Time.get_ticks_msec()
+	var last := begun
+	while Time.get_ticks_msec() - last < QUIET_MS and Time.get_ticks_msec() - begun < QUIET_WITHIN_MS:
+		await RenderingServer.frame_post_draw
+		if _asked() != asked:
+			asked = _asked()
+			last = Time.get_ticks_msec()
+	return Time.get_ticks_msec() - last >= QUIET_MS
+
+
+# What is not named is as the game's high setting has it. True when all programs are made anew.
+func _wear(look: Dictionary) -> bool:
+	var high: Dictionary = Preset.HIGH
+	_tree.root.msaa_3d = look.get("msaa", high.msaa)
+	_tree.root.screen_space_aa = look.get("screen_aa", Viewport.SCREEN_SPACE_AA_DISABLED)
+	for holder: WorldEnvironment in _tree.root.find_children("*", "WorldEnvironment", true, false):
+		holder.environment.ssao_enabled = look.get("ssao", high.ssao)
+	RenderingServer.environment_set_ssao_quality(look.get("ssao_quality", high.ssao_quality), true, 0.5, look.get("ssao_blur", 2), 50.0, 300.0)
+	var filter: int = look.get("filter", ProjectSettings.get_setting(FILTER))
+	var anew := filter != _filter
+	if anew:
+		_filter = filter
+		RenderingServer.directional_soft_shadow_filter_set_quality(filter)
+	if _shining.is_empty():
+		_shining = _suns()
+	for sun: DirectionalLight3D in _shining:
+		sun.shadow_enabled = look.get("sun", true)
+		sun.directional_shadow_blend_splits = look.get("blend", true)
+	return anew
 
 
 func _picture() -> Dictionary:
@@ -155,14 +303,18 @@ func _stand(at: Vector3, heading: Vector3) -> void:
 static func _most(views: Array[Dictionary], what: String) -> Dictionary:
 	var most := views[0]
 	for row in views:
-		if row[what] + row["shadow_" + what] > most[what] + most["shadow_" + what]:
+		if _asks(row, what) > _asks(most, what):
 			most = row
 	return most
 
 
+static func _asks(row: Dictionary, what: String) -> int:
+	return row["card_" + what] if row["card_" + what] > 0 else row[what] + row["shadow_" + what]
+
+
 static func _agree(one: Dictionary, other: Dictionary) -> bool:
 	return one.draws == other.draws and one.triangles == other.triangles and one.shadow_draws == other.shadow_draws \
-			and one.shadow_triangles == other.shadow_triangles
+			and one.shadow_triangles == other.shadow_triangles and one.card_triangles == other.card_triangles
 
 
 static func _plain(row: Dictionary) -> Dictionary:
@@ -185,9 +337,14 @@ func _count(frames: int) -> Dictionary:
 	var fewest := {}
 	var most := 0
 	var before := Time.get_ticks_usec()
+	var asked := _counted()
 	for i in frames:
 		await RenderingServer.frame_post_draw
 		var seen := _drawn()
+		var now := _counted()
+		seen.card_draws = now[0] - asked[0]
+		seen.card_triangles = now[1] - asked[1]
+		asked = now
 		most = maxi(most, seen.shadow_triangles)
 		for key: String in seen:
 			fewest[key] = mini(seen[key], fewest.get(key, seen[key]))
@@ -210,6 +367,12 @@ func _drawn() -> Dictionary:
 		"shadow_draws": _info(SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		"shadow_triangles": _info(SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
 		"canvas_draws": _info(CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)}
+
+
+# Draws and triangles the counting driver was asked for since the start. Nothing without it.
+func _counted() -> PackedInt64Array:
+	var path := OS.get_environment("COUNT_DRAWN")
+	return PackedInt64Array([0, 0]) if path == "" else FileAccess.get_file_as_bytes(path).to_int64_array()
 
 
 func _info(type: int, what: int) -> int:

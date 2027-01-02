@@ -68,7 +68,6 @@ const REND_PULL := 0.8
 const DRAG_SECONDS := 0.4
 const AIM_CONE_LENGTH := 5.0
 const AIM_CONE_HALF := 0.3
-const AIM_CONE_CLEAR := 1.3
 # How long a push off a wall is shown, and how far its arrow reaches: the first of a run, then every other.
 const FIRST_KICK := Vector2(0.6, 8.0)
 const KICK := Vector2(0.35, 6.0)
@@ -561,7 +560,7 @@ func bank_geometry() -> Dictionary:
 
 
 func _aim_cone(at: Vector3, dir: Vector3, length: float, more := {}) -> Dictionary:
-	var shape := {"kind": "cone", "aim": true, "apex": at, "dir": dir, "length": length, "half_angle": AIM_CONE_HALF, "clear": AIM_CONE_CLEAR}
+	var shape := {"kind": "cone", "aim": true, "apex": at, "dir": dir, "length": length, "half_angle": AIM_CONE_HALF, "clear": Indicator.TOOLS}
 	shape.merge(more, true)
 	return yours(shape)
 
@@ -872,6 +871,16 @@ func _leap_lands(body: Node3D) -> void:
 func hold_ahead(body: PhysicsBody3D) -> void:
 	var _taken_over: bool = _rolled_past.erase(body.get_instance_id())
 	exceptions.hold(body)
+
+
+# For a machine that rides along to be thrown: the ram that took it up is over, or its end would make it solid beside the
+# ball.
+func take_along(machine: PhysicsBody3D) -> void:
+	var id := machine.get_instance_id()
+	hold_ahead(machine)
+	if _crush_left.erase(id):
+		var _was: bool = _crushing.erase(id)
+		_rammed_left[id] = CRUSH_PASS
 
 
 # For one that falls out of the ball's way: the ram that is still going on is over, so that its end does not let go of
@@ -1657,6 +1666,16 @@ func _keep_slam(pressed: bool) -> void:
 	_slam_waits = false
 	if kit.on(Augments.SLAM) and not state.grounded:
 		kit.slam_buffer = FeelTuning.live().slam_buffer_s
+
+
+## The slam key that hurried the ball out of a park is no new press in the next one while it stays down.
+func slam_key_used() -> void:
+	_brake_was_held = intent.brake_held
+
+
+## A slam pressed while something carried the ball is still owed.
+func slam_waits() -> bool:
+	return _slam_waits
 
 
 func slam_key_busy() -> bool:
@@ -2489,11 +2508,6 @@ func _update_aim_cones(at: Vector3) -> void:
 		indicator.set_shape("bank", bank_geometry())
 	else:
 		indicator.clear("bank")
-	var vault_aim: Dictionary = kit.vault_aim if not kit.vault_aim.is_empty() else _kest_wall_aim
-	if not vault_aim.is_empty() and not _just_kicked(vault_aim["dir"]):
-		indicator.set_shape("vault", _aim_cone(at, vault_aim["dir"], AIM_CONE_LENGTH))
-	else:
-		indicator.clear("vault")
 	if kit.mounted and not kit.slingshot_aim.is_empty():
 		var fill: float = kit.slingshot_aim["fill"]
 		indicator.set_shape("slingshot", _aim_cone(at, kit.slingshot_aim["dir"], AIM_CONE_LENGTH * (1.0 + fill), {"fill": fill}))
@@ -2510,11 +2524,6 @@ func kick_shown() -> bool:
 	return not _kick.is_empty()
 
 
-# The push that is on the screen went this way, so an arrow that offers the same push stays away.
-func _just_kicked(way: Vector3) -> bool:
-	return not _kick.is_empty() and way.normalized().dot(_kick["dir"]) > 0.8
-
-
 func show_kick(way: Vector3) -> void:
 	var size := KICK if _kicked else FIRST_KICK
 	_kick = {"dir": way.normalized(), "age": 0.0, "life": size.x, "reach": size.y}
@@ -2526,10 +2535,9 @@ func _kick_arrow(at: Vector3) -> Dictionary:
 	var t := clampf(_kick["age"] / _kick["life"], 0.0, 1.0)
 	var near := Indicator.TOOLS
 	if MotionPrefs.reduced_motion:
-		return _aim_cone(at, _kick["dir"], _kick["reach"], {"solid": true, "clear": near})
+		return _aim_cone(at, _kick["dir"], _kick["reach"], {"brief": true})
 	var tip := lerpf(near + Indicator.HEAD.x, _kick["reach"], ease(minf(t * 3.0, 1.0), 0.4))
-	return _aim_cone(at, _kick["dir"], tip, {"solid": true,
-		"clear": lerpf(near, tip - Indicator.HEAD.x, smoothstep(0.45, 1.0, t))})
+	return _aim_cone(at, _kick["dir"], tip, {"brief": true, "clear": lerpf(near, tip - Indicator.HEAD.x, smoothstep(0.45, 1.0, t))})
 
 
 func _on_kit_fact(kind: String, args: Array) -> void:

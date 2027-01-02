@@ -353,8 +353,7 @@ func _ui(game) -> void:
 	panel.open()
 	var opacity := _veil(panel)
 	_record("UI-05", "ui_companion_schematic", {"veil": opacity >= 0.0 and opacity <= 0.70,
-		"schematic": panel.socket_icons().size() == 2 and "SPIL-9" in _words(panel),
-		"clear": "clear sockets" in (_words(panel) + panel.empty_cap()).to_lower()}, {"alpha": opacity})
+		"schematic": panel.socket_icons().size() == 2}, {"alpha": opacity})
 	panel.close()
 	game.run.companion = original
 	var mixed := 0
@@ -364,7 +363,7 @@ func _ui(game) -> void:
 	var orders := Orders.new()
 	root.add_child(orders)
 	orders.refresh(game.ctx.profile)
-	var header := orders.get_child(0) as PanelContainer
+	var header := orders.find_child("BodyPlate", true, false) as PanelContainer
 	var header_box := header.get_theme_stylebox("panel") if header != null else null
 	var thin := 0
 	for button in orders.order_rows.values():

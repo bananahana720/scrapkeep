@@ -275,6 +275,8 @@ func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: C
 			_swap = card.swap_button()
 			_swap.pressed.connect(func(): swap_requested.emit())
 		card.pressed.connect(func(): chosen.emit(i))
+		@warning_ignore("return_value_discarded")
+		card.focus_entered.connect(_ahead.point.bind(i))
 		_row.add_child(card)
 	_ahead.tell(ahead, cards().map(func(card: Control) -> float: return card.custom_minimum_size.x))
 	_show_parts(pick_depth)

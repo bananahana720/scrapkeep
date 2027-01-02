@@ -16,23 +16,23 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit
-from kit import C, mix, shade, tint
+from kit import C, mix, of, shade, tint
 
 K = kit.Kit("sinkhole")
 
-LENS = "e4e2d6"
-LIME = "cfc8b2"
-LIME_D = "a9a28c"
-LICHEN = "9aa284"
-FERN = "7b8a58"
-FERN_D = "58664a"
-STEEL = "365754"
-STEEL_D = shade("365754", 0.75)
-BASALT = "3d4140"
-PALE_PAINT = "e0d9c3"
-OXIDE = "9b513a"
-COPPER = "b77843"
-WET = "4a4234"
+LENS = of("plain", "e4e2d6")
+LIME = of("stone", "cfc8b2")
+LIME_D = of("stone", "a9a28c")
+LICHEN = of("leaf", "9aa284")
+FERN = of("leaf", "7b8a58")
+FERN_D = of("leaf", "58664a")
+STEEL = of("paint", "365754")
+STEEL_D = shade(of("paint", "365754"), 0.75)
+BASALT = of("stone", "3d4140")
+PALE_PAINT = of("paint", "e0d9c3")
+OXIDE = of("paint", "9b513a")
+COPPER = of("paint", "b77843")
+WET = of("stone", "4a4234")
 TAU = math.tau
 FLAT = math.pi / 2
 

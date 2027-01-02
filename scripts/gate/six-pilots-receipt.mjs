@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
-import { withoutTeardownNoise } from "../sketch-smoke.mjs";
+import { withoutTeardownNoise } from "../lib/exit-noise.mjs";
 import { cleanHead, root } from "./clean-head.mjs";
 import { parseSmokeLog } from "./shard.mjs";
 import {
