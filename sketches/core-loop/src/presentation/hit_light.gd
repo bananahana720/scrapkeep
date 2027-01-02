@@ -16,7 +16,7 @@ const GONE_S := 0.26
 const GAP_S := FlashGuard.MIN_PERIOD
 # Metres the light stands above the point struck, where the ball does not cover it.
 const LIFT_M := 0.9
-# A light this near the place struck is the one of that blow.
+# A light without a machine, this near the place struck, is the one of that blow.
 const SAME_M := 2.5
 ## By ImpactLook.CONTACT rank: a gun round, a hit, a heavy one, a wreck. `glow` is the soft heart's width in metres.
 const ROWS := [
@@ -242,7 +242,8 @@ func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.
 ## or as a new one. With no target left the light stands `at` where it was struck.
 func flare(target: Node3D, tint: Color, governed_alpha := 1.0, at := Vector3.INF) -> bool:
 	var strongest := ROWS.size() - 1
-	if live() and (_follow.get_ref() == target or (at.is_finite() and centre().distance_to(at) < SAME_M)):
+	var on: Object = _follow.get_ref() if live() else null
+	if live() and (on == target if on != null else at.is_finite() and centre().distance_to(at) < SAME_M):
 		_rank = strongest
 		_lamp.light_color = tint
 		_mat.set_shader_parameter("tint", Color(tint, 1.0))

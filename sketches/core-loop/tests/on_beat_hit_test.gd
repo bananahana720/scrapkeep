@@ -108,9 +108,13 @@ func _run() -> void:
 	bursts = fx.spawned.get("beat_burst", 0)
 	var gone := _target()
 	_game.combat.strike(gone, "ram", 20.0)
+	var stood: Vector3 = gone.global_position
 	gone.free()
 	await _frames(1)
 	t.eq("a foe freed on the hit's tick: the beat fact still arrives", fx.spawned.get("on_beat", 0) - beats_before, 1)
+	@warning_ignore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
+	t.check("a foe freed on the hit's tick: its light is over the place", _game.presentation.vfx.hit_light.centre().distance_to(stood) < 1.5,
+		"%.2f m off" % _game.presentation.vfx.hit_light.centre().distance_to(stood))
 	t.eq("a foe freed on the hit's tick: the light stands where it was struck", fx.spawned.get("beat_burst", 0) - bursts, 1)
 
 	# No music, no window: the beat never pays.
