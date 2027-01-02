@@ -783,7 +783,6 @@ jobs:
         shell: bash
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
-          SCRAPKEEP_TEST_GODOT: ${{ steps.setup-godot.outputs.test-godot }}
         run: node scripts/prove-check.mjs --godot --base "$PR_BASE_SHA"
 
   # A long test that guards what a pull request changes is played to its end, each on a machine of its own: one after

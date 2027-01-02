@@ -77,9 +77,15 @@ runs:
     - name: Name the engine for the tests
       id: test-engine
       shell: bash
+      env:
+        STOCK: ${{ runner.temp }}/scrapkeep-godot-${{ inputs.godot-version }}/Godot_v${{ inputs.godot-version }}_linux.x86_64
       run: |
+        # Both name their version and the commit of their source. One of another Godot is not used.
         engine="$HOME/.cache/scrapkeep-engine/godot-tests"
-        if "$engine" --version; then path="$engine"; else path=stock; fi
+        stock="$("$STOCK" --version)"
+        built="$("$engine" --version || true)"
+        printf 'stock: %s, test engine: %s\n' "$stock" "${built:-none}"
+        if [[ "${built/custom_build/official}" == "$stock" ]]; then path="$engine"; else path=stock; fi
         printf 'path=%s\n' "$path" >> "$GITHUB_OUTPUT"
         printf 'Game tests play on: %s\n' "$path" >> "$GITHUB_STEP_SUMMARY"
 
