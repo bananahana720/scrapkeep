@@ -10,13 +10,16 @@ const ROWS := [
 	{"speaker": "Moss", "text": "I packed two lunches. Bring them back for the other one."},
 ]
 
+# The first park says this to whoever has not read the three above.
+const FIRST_WORDS := {"speaker": "Moss", "text": "Our runner's missing. I packed them lunch anyway. Bring them home hungry."}
+
 const ACT_NOTES := {
 	2: [
-		{"speaker": "Dig crew", "text": "Something under the benches knocks twice before every drill cycle."},
+		{"speaker": "Dig crew", "text": "Something under the benches knocks twice before we drill. Go ask what it wants."},
 	],
 	3: [
-		{"speaker": "Roost crew", "text": "Every bearing on the chart ends at the Crown Spire, including north."},
-		{"speaker": "Moss", "text": "Supper's at the usual time. Bring them with you."},
+		{"speaker": "Roost crew", "text": "Every bearing on our chart ends at the Crown Spire. Even north. Fix north."},
+		{"speaker": "Moss", "text": "Supper's at the usual time. Bring our runner with you."},
 	],
 }
 
