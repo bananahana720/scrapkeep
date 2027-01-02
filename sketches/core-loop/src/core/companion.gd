@@ -416,17 +416,6 @@ static func with_piece(doc: Dictionary, id: String) -> Dictionary:
 	return model.to_dict()
 
 
-static func unseat(doc: Dictionary) -> Array:
-	var out := doc.duplicate(true)
-	var seated: Array = out.get("sockets", [])
-	if seated.size() < SOCKETS:
-		return [out, ""]
-	var piece := String(seated[-1])
-	seated.remove_at(seated.size() - 1)
-	out["sockets"] = seated
-	return [out, piece]
-
-
 static func reseat(doc: Dictionary, piece: String) -> Dictionary:
 	if piece == "" or doc.is_empty():
 		return doc

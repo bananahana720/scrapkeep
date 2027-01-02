@@ -15,31 +15,31 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit
-from kit import C, mix, shade, tint
+from kit import C, mix, of, shade, tint
 
 K = kit.Kit("islands", polish_opts={"detail": 1})
 
-ROPE = "7a6e58"
-ROPE_D = "574e3f"
-SLICK = "8c7e76"
-SLICK_D = "6f645d"
-PINE = "4d6840"
-PINE_D = "394f34"
-BARK = "6b4a38"
-WICKER = "6e6150"
-PATCH_A = "a39b86"
-PATCH_B = "8e8571"
-PATCH_C = "96937f"
-TIMBER = "6c5f4d"
-TIMBER_D = "4b4136"
-SAND = "b5a384"
-SAND_D = "9c8d73"
-SAND_P = "c9bb9f"
-OXIDE = "9b513a"
-BRASS = "d9b44a"
-PETROL = "365754"
-BONE = "d2c5a5"
-COPPER = "b77843"
+ROPE = of("cloth", "7a6e58")
+ROPE_D = of("cloth", "574e3f")
+SLICK = of("stone", "8c7e76")
+SLICK_D = of("stone", "6f645d")
+PINE = of("leaf", "4d6840")
+PINE_D = of("leaf", "394f34")
+BARK = of("wood", "6b4a38")
+WICKER = of("cloth", "6e6150")
+PATCH_A = of("cloth", "a39b86")
+PATCH_B = of("cloth", "8e8571")
+PATCH_C = of("cloth", "96937f")
+TIMBER = of("wood", "6c5f4d")
+TIMBER_D = of("wood", "4b4136")
+SAND = of("stone", "b5a384")
+SAND_D = of("stone", "9c8d73")
+SAND_P = of("stone", "c9bb9f")
+OXIDE = of("paint", "9b513a")
+BRASS = of("paint", "d9b44a")
+PETROL = of("paint", "365754")
+BONE = of("paint", "d2c5a5")
+COPPER = of("paint", "b77843")
 
 
 def rock(p, loc, r, col, rng, sq=0.7, style="round", sub=0):
@@ -142,7 +142,7 @@ def lookout_hut(p, v, rng):
     p.cyl(0.36, 0.05, (1.65, -D / 2 + 0.06, wz), C["iron_light"] if v != "c" else C["iron"], segs=16, rot=face, style="flat")
     p.box((0.9, 0.1, 0.7), (-1.55, -D / 2 - 0.35, z0 + 1.1), TIMBER_D, rot=(0, 0.04, 0.04))
     for k in range(4):
-        p.box((0.6 - 0.1 * (k % 2), 0.02, 0.05), (-1.55, -D / 2 - 0.42, z0 + 1.28 - k * 0.14), C["canvas"], style="flat")
+        p.box((0.6 - 0.1 * (k % 2), 0.02, 0.05), (-1.55, -D / 2 - 0.42, z0 + 1.28 - k * 0.14), of("paint", C["canvas"]), style="flat")
     p.beam((-1.95, -D / 2 - 0.35, z0), (-1.95, -D / 2 - 0.35, z0 + 1.08), 0.1, TIMBER_D)
     p.beam((-1.15, -D / 2 - 0.35, z0), (-1.15, -D / 2 - 0.35, z0 + 1.08), 0.1, TIMBER_D)
     top = z0 + ch
@@ -201,7 +201,7 @@ def basket(p, c, w, h, rng, tip=0.0, sag=0.0):
 @K.kind("balloon_basket_wreck", hero=True, tags=["wreck"], polish_opts={"detail": 2}, variants="abc",
         story="A patched envelope sagging over a wicker gondola; the stitching is in two hands, the second one braver.")
 def balloon_basket_wreck(p, v, rng):
-    pats = [PATCH_A, PATCH_B, PATCH_C, C["canvas"], SLICK]
+    pats = [PATCH_A, PATCH_B, PATCH_C, C["canvas"], of("cloth", SLICK)]
     env = mix(C["canvas"], ROPE, 0.22) if v != "c" else C["canvas_stain"]
     if v == "a":
         basket(p, (0, 0, 0), 1.9, 1.3, rng)
@@ -332,7 +332,7 @@ def net_bundle(p, v, rng):
         p.box((0.22, 0.03, 0.03), (d * math.cos(a), d * math.sin(a), 0.3 + 0.1 * rng.random()), ROPE_D, rot=(0, 0, rng.uniform(0, 3)), style="flat")
     for k in range(3 if v != "c" else 1):
         p.cyl(0.1, 0.16, (0.8 + 0.2 * k, -0.2 + 0.25 * k, 0.1), C["timber_pale"], segs=8, rot=(0, math.pi / 2, k), style="round")
-    p.rod((-0.9, 0.3, 0.07), (-0.55, 0.45, 0.09), 0.035, C["bone"], segs=5, r2=0.015)
+    p.rod((-0.9, 0.3, 0.07), (-0.55, 0.45, 0.09), 0.035, of("plain", C["bone"]), segs=5, r2=0.015)
     if v == "a":
         coil(p, (1.0, 0.8, 0), 0.32, ROPE, rng, turns=2, tube=0.04)
 
@@ -354,7 +354,7 @@ def mender_stool(p, v, rng):
                   0.07, TIMBER_D, segs=6, r2=0.06)
         p.torus(0.28, 0.025, (0, 0, 0.3), ROPE_D, major=12, minor=4, style="fine")
     if v == "a":
-        p.cyl(0.08, 0.14, (0.1, 0.05, h + 0.13), C["canvas"], segs=8, style="round")
+        p.cyl(0.08, 0.14, (0.1, 0.05, h + 0.13), of("plain", C["canvas"]), segs=8, style="round")
     bx, by = 0.95, 0.1
     p.box((1.0, 0.7, 0.08), (bx, by, 0.04), TIMBER_D, rot=(0, 0, 0.25 if v != "b" else 0.7), style="hard_smooth")
     for k in range(4):
@@ -379,7 +379,7 @@ def chart_post(p, v, rng):
         p.rod((0.34 * math.cos(a), 0.34 * math.sin(a), 0.05), (0.38 * math.cos(a), 0.38 * math.sin(a), h - 0.05), 0.04, shade(BARK, 0.8), segs=4)
     tz = h + 0.005
     tl = 0.0 if v != "b" else 0.25
-    p.cyl(0.36, 0.04, (0.0, 0.0, tz), C["canvas"] if v != "c" else C["canvas_dark"], segs=12, style="flat", rot=(tl, 0, 0))
+    p.cyl(0.36, 0.04, (0.0, 0.0, tz), of("plain", C["canvas"] if v != "c" else C["canvas_dark"]), segs=12, style="flat", rot=(tl, 0, 0))
     for k in range(4):
         p.box((0.5 - 0.06 * k, 0.018, 0.012), (0.0, -0.2 + k * 0.1, tz + 0.03), C["timber_grey"], style="flat",
               rot=(tl, 0, 0.0))
@@ -559,7 +559,7 @@ def patch_bolt(p, v, rng):
     p.cyl(0.065, 0.11, (0.16, 0.10, zr + 0.055), ROPE_D, segs=8, style="hard")
     p.cyl(0.082, 0.02, (0.16, 0.10, zr + 0.11), TIMBER_D, segs=8, style="hard")
     p.cyl(0.082, 0.02, (0.16, 0.10, zr + 0.01), TIMBER_D, segs=8, style="hard")
-    p.rod((-0.52, 0.28, zr + 0.02), (-0.22, 0.38, zr + 0.02), 0.014, C["bone"], segs=5)
+    p.rod((-0.52, 0.28, zr + 0.02), (-0.22, 0.38, zr + 0.02), 0.014, of("plain", C["bone"]), segs=5)
     if v == "c":
         # Folded patch-canvas swatch with stitched dark border, brass corner grommet & rolled offcut
         p.box((0.68, 0.48, 0.04), (-0.18, -0.02, zr + 0.02), PATCH_B, rot=(0, 0, 0.22), style="hard")

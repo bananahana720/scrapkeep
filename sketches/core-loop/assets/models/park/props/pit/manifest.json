@@ -626,7 +626,7 @@
      "tris": [
       1452,
       726,
-      214
+      270
      ],
      "radius": 0.966,
      "height": 1.477
@@ -661,11 +661,11 @@
       "res://assets/models/park/props/pit/ore_car_a_lod2.glb"
      ],
      "tris": [
-      13980,
-      6990,
-      2096
+      14844,
+      7422,
+      2226
      ],
-     "radius": 4.242,
+     "radius": 4.255,
      "height": 2.086
     },
     "b": {
@@ -675,9 +675,9 @@
       "res://assets/models/park/props/pit/ore_car_b_lod2.glb"
      ],
      "tris": [
-      11564,
-      5782,
-      1734
+      12428,
+      6214,
+      1864
      ],
      "radius": 3.52,
      "height": 2.662

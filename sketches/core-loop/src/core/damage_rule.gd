@@ -12,6 +12,9 @@ const BIG_HIT_SHARE := 0.2
 const ARMOUR_SHARE := 0.5
 # One strike, one hit: no two big hits land on the ball closer than this.
 const BIG_HIT_GAP_S := 0.8
+# A boss's blow takes about half of a bare ball's health, so two in a row would end a run over one mistake. After one
+# has hit, no other blow of that boss lands for this long: time to get away, strike back or reach some scrap.
+const BOSS_SPARES_S := 3.0
 # While a Warden or boss is awake nothing mends by itself. Every piece knocked off it gives this much of full health
 # back at once, and striking back wins part of the last blow back (`run_state.gd` strike_back).
 const FIGHT_MEND_SHARE := 0.0

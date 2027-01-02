@@ -27,7 +27,7 @@ stateDiagram-v2
   StageEntry --> StagePlay: Enter stage
   StagePlay --> WorkshopBay: Shop.enter()
   WorkshopBay --> StagePlay: Shop.leave()
-  WorkshopBay --> ShelfActions: Buy / Sell / Reroll / Weigh / Stow
+  WorkshopBay --> ShelfActions: Buy / Sell / Reroll / Weigh
   WorkshopBay --> FabricatorBench: Scrap / Press / Tri / Audit
   StagePlay --> TradePocket: Sign contract / Bid auction
   TradePocket --> StagePlay: Return to park
@@ -51,12 +51,12 @@ stateDiagram-v2
 | T1 | StageEntry | StagePlay | Enter stage | snapshot recorded | Stage begins with clean contracts & shop cache |
 | T2 | StagePlay | WorkshopBay | Shop.enter() | in stage play | Pause difficulty clock; stock & save 4 RNG streams once/stage |
 | T3 | WorkshopBay | StagePlay | Shop.leave() | inside bay | Resume difficulty clock; retain spent stock & reroll count |
-| T4 | WorkshopBay | ShelfActions | Buy / Sell / Reroll / Weigh / Stow | cogs >= price & cap OK | No negative wallet; sell_quote < buy price; carried_core <= 1 |
+| T4 | WorkshopBay | ShelfActions | Buy / Sell / Reroll / Weigh | cogs >= price & cap OK | No negative wallet; sell_quote < buy price |
 | T5 | WorkshopBay | FabricatorBench | Scrap / Press / Tri / Audit | held part or ingot / tri open | parts + ingots conserved; consumes _press_rng / _tri_rng |
 | T6 | StagePlay | TradePocket | Sign contract / Bid auction | alive & not yet signed/spent | Mutates RunState.trade_contracts (first-class, zero meta) |
 | T7 | TradePocket | StagePlay | Return to park | contract/auction updated | Overtime pending until stage clear; auction locked for stage |
 | T8 | StagePlay | StageClear | Clear beacon | stage objective met | Auto-settle Double Shift once (win payout or HP floor + curse) |
-| T9 | StageClear | StageEntry | enter_stage(n+1) | next stage ready | Deliver carried_core, reset trade_contracts & shop stock |
+| T9 | StageClear | StageEntry | enter_stage(n+1) | next stage ready | Reset trade_contracts & shop stock |
 | T10 | StagePlay | RetryRewind | Death / retry | has_snapshot() | RunState.restore() + Shop.rewind_stage() exact rollback |
 | T11 | RetryRewind | StageEntry | Replay stage deterministically | contracts & 4 RNGs restored | Re-sign contracts & replay press/audit/reroll identically |
 | T12 | StagePlay | QuitContinue | Save & Quit | validate_entrance_doc == '' | Serialize currencies, ingots & trade_contracts to JSON |
@@ -66,7 +66,7 @@ stateDiagram-v2
 
 | Invariant | Guarantee | TLA+ Model & Mutant | Property Suite | Source |
 | --- | --- | --- | --- | --- |
-| `NonNegativeBalances` | cogs, scrap, mass, parts, scrap_ingots, bonus_cores >= 0; carried_core in 0..1 | `EconomyTransaction.tla (mutant: economy-broken-negative-cogs.cfg)` | `economy_transaction_property_test.gd (_check_bounds)` | `sketches/core-loop/src/core/run_state.gd` |
+| `NonNegativeBalances` | cogs, scrap, mass, parts, scrap_ingots, bonus_cores >= 0 | `EconomyTransaction.tla (mutant: economy-broken-negative-cogs.cfg)` | `economy_transaction_property_test.gd (_check_bounds)` | `sketches/core-loop/src/core/run_state.gd` |
 | `NoInfiniteArbitrage` | Within-stage sell < buy, weigh trades finite mass, scrap/press conserves parts + ingots | `EconomyTransaction.tla (mutant: economy-broken-arbitrage.cfg)` | `economy_transaction_property_test.gd (_check_no_within_stage_arbitrage)` | `sketches/core-loop/src/build/shop.gd, fabricators.gd` |
 | `ContractAtMostOnce` | Double Shift settles at most once (only if signed); Scrap Auction spends at most once/stage | `EconomyTransaction.tla (mutant: economy-broken-double-settle.cfg)` | `economy_transaction_property_test.gd (_check_stateful_sequences)` | `sketches/core-loop/src/world/trade_pockets.gd` |
 | `RewindRestoresContracts` | RunState.restore() reverts first-class trade_contracts & authoritative scrap_ingots (no meta leak) | `EconomyTransaction.tla (mutant: economy-broken-contract-rewind.cfg)` | `economy_transaction_property_test.gd (_check_trade_contract_rewind_and_persistence)` | `sketches/core-loop/src/core/run_state.gd, trade_pockets.gd` |

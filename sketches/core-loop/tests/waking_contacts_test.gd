@@ -159,12 +159,18 @@ func _gauge() -> void:
 	t.check("no stagger gauge follows the drum", not boss.warden.has_node("WardenRing"))
 
 
+# After a hit it spares the ball for a while. Here every blow is measured as the first one.
+func _as_first() -> void:
+	f.thrown = -INF
+
+
 func _tools() -> void:
 	# The first attack waits until the player has met it, nine seconds at the most.
 	await _fresh(1, 9.5)
 	for speed: float in SPEEDS:
 		while f.bite_left > 0.0 or f.bite_rise > 0.0:
 			await physics_frame
+		_as_first()
 		f.next_attack = f.age + 0.05
 		await _seconds(1.0)
 		t.check("the drum holds its mark", f.bite_left > 0.0, "left %.2f" % f.bite_left)
@@ -176,6 +182,7 @@ func _tools() -> void:
 	for speed: float in SPEEDS:
 		ball.reset_to(_deck(Vector3.BACK * 18.0))
 		f.next_attack = f.age + 60.0
+		_as_first()
 		f.slab_due = true
 		await _seconds(0.9)
 		t.check("the slab holds its mark", f.debris_left > 0.0, "left %.2f" % f.debris_left)
@@ -184,6 +191,7 @@ func _tools() -> void:
 	await _fresh(3, 3.6)
 	for speed: float in SPEEDS:
 		# In the middle the arm does not reach the ball while it waits.
+		_as_first()
 		ball.reset_to(_deck(Vector3.ZERO))
 		await _seconds(2.1)
 		var arm := Vector3.BACK.rotated(Vector3.UP, f.broom)

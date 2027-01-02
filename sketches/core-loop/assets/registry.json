@@ -11455,6 +11455,42 @@
    }
   },
   {
+   "id": "machine_ballast_heavy.glb",
+   "path": "res://assets/models/machines/ballast_heavy.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in ballast_heavy.json"
+   }
+  },
+  {
+   "id": "machine_ballast_heavy_far.glb",
+   "path": "res://assets/models/machines/ballast_heavy_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_ballast_heavy_parts.glb",
+   "path": "res://assets/models/machines/ballast_heavy_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_boom_tender.glb",
    "path": "res://assets/models/machines/boom_tender.glb",
    "class": "enemy",
@@ -11661,6 +11697,42 @@
   {
    "id": "machine_foreman_parts.glb",
    "path": "res://assets/models/machines/foreman_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_gap_net.glb",
+   "path": "res://assets/models/machines/gap_net.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in gap_net.json"
+   }
+  },
+  {
+   "id": "machine_gap_net_far.glb",
+   "path": "res://assets/models/machines/gap_net_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_gap_net_parts.glb",
+   "path": "res://assets/models/machines/gap_net_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -27625,7 +27697,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/compressor_cart.txt, then Texture, Studio asset name 'air compressor cart 3d model', one of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 523fb19a37cc5264cde608f8f333504cc5541a3e305bf505c0bb5ef68eb63009"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/compressor_cart.txt, then Texture, Studio asset name 'air compressor cart 3d model', one of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 afc45300748f8a2803486caba552fee0390848f1e11fd7c1143d2e8ad6d8f3fa"
    },
    "accepted": true
   },
@@ -27665,7 +27737,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/compressor_cart.txt, then Texture, Studio asset name 'air compressor cart 3d model', one of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 463745ac55d53106ccf6198d186b2d3effc9b9ede8774ff74e1d8443758c17c4"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/compressor_cart.txt, then Texture, Studio asset name 'air compressor cart 3d model', one of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 bc985d2cd65d83856d32ace4a1185c60f277b8d626fde627d340278af90f7fa7"
    },
    "accepted": true
   },
@@ -27677,7 +27749,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/compressor_cart.txt, then Texture, Studio asset name 'air compressor cart 3d model', one of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 207ed23082d51ee4abf2ffb82af1d68fa80628542555f041febc1ae45bcec5a0"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/compressor_cart.txt, then Texture, Studio asset name 'air compressor cart 3d model', one of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 fc7444f482f9f9c16a82a25f9970cdc259ecea15038d4169806665c355e57a4b"
    },
    "accepted": true
   },
@@ -28585,7 +28657,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/gate_wheelhouse.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 fa6e194ee00d70de224cd7309cc586942e5e19d24b5b7ea823b9572cecd6e7a7"
+    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/gate_wheelhouse.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 f9266ad0452fa7e01a8b20ef271fed0b325955232b02c4ea9a683d10993a0513"
    },
    "accepted": true
   },
@@ -28625,7 +28697,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/gate_wheelhouse.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 74c623ce1b13f044b73585a34595ec582c07b3fbf95701f59bf8638a1e2af013"
+    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/gate_wheelhouse.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 b06ebaec3b3b9b5c13fba183d3a924942438eea0c1a0b7b06271b7eddb98b2fc"
    },
    "accepted": true
   },
@@ -28637,7 +28709,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/gate_wheelhouse.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 ab294d444a3db255e4119e6c6c67095331447350dd20c1d2b1940841f4eb3aa8"
+    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/gate_wheelhouse.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 6df7b9544e25530a0274d0031d6ad70619979405c5380960de0f521acd3a9fac"
    },
    "accepted": true
   },
@@ -29045,7 +29117,7 @@
    },
    "bounds": {
     "min": [
-     -7.258,
+     -7.2582,
      0,
      -1.9853
     ],
@@ -29055,7 +29127,7 @@
      1.9988
     ],
     "size": [
-     14.5268,
+     14.527,
      18.5032,
      3.9841
     ]
@@ -29881,7 +29953,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/mixer_wreck.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 6b86c3f7e30d7ed46f3dd1ac8f3630fd3fd576d89fea7d307e02413ec0c17c28"
+    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/mixer_wreck.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 f3347997c72ab62cdef92f121dfb8375202e914ab6c35d7921f4bcade24b3e66"
    },
    "accepted": true
   },
@@ -29921,7 +29993,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/mixer_wreck.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 60eeff5caffde416266361701a8c7421801fa5464d6fd51917478d27e2f7aa9b"
+    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/mixer_wreck.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 80344ca223ac66f2c2092d32e812a35e401bab5ac6fe4f82ed31829fec17e783"
    },
    "accepted": true
   },
@@ -29933,7 +30005,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/mixer_wreck.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 ccc2963c715a9889028fc81f5a918ab3830e551d8b7128c270e978afb7a67433"
+    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/mixer_wreck.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 50001e0f4a7fbf455292f06f7ec8c3589a23341503be04dc4c4b05aacb7a95ce"
    },
    "accepted": true
   },
@@ -31345,7 +31417,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/survey_tent.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 ec77891d443931610d6a78f95daaf3fed7167e9cf6879c6a8fe8b832b26e24cc"
+    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/survey_tent.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 b9824662d9d333adefa761bf0a57f620f4fe2c6fae2525ff61989d02ee9806e9"
    },
    "accepted": true
   },
@@ -31385,7 +31457,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/survey_tent.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 46924ec465223442977616c5c1cb470a174aa7f890b7bfa0026358472266a21b"
+    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/survey_tent.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 8b74413166db39ad8d8386e9e96e3dabaafbe83a68beeb8cbbae3f70fbff1aa7"
    },
    "accepted": true
   },
@@ -31397,7 +31469,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/survey_tent.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 0c49a7fff2eef6464d08446184dd0507747a31763195915834185ff632005af7"
+    "note": "Generated by Tripo (text-to-model v3.1, smart_low_poly) from tools/tripo/prompts/survey_tent.txt under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 2a185639f7601c6d6ce3407cc01973f27f19d76acb186d5d69a898ec835063b0"
    },
    "accepted": true
   },
@@ -32137,7 +32209,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'dock crane 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 4f574c79bf1b4a11fa56cd152cb4d20209355eef4259ffe6e5684b2eb4b2e69a"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'dock crane 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 6c96564f928475aec6da21949cf1d08b7b957f6e615e7f221095fd2d6ce7cc9e"
    },
    "accepted": true
   },
@@ -32177,7 +32249,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'dock crane 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 2f786201bfd842d9faaebc0c458b10545dd597abcdc757e18f6cf37904e14872"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'dock crane 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 efd6f74d51077e9d9420c223e35923643c82ec3b503ff7f85adaaabb1c992597"
    },
    "accepted": true
   },
@@ -32189,7 +32261,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'dock crane 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 0e4a0a8cfd1c8a0fd66e8633b78b72299a0ac85a606cd44f7e1f7b94e5cfef7a"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'dock crane 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 5c282998cb739bf0cb303b92ad416f65af0c4ffa97d510b8909d9cc91f92176e"
    },
    "accepted": true
   },
@@ -32266,12 +32338,12 @@
      -2.4821
     ],
     "max": [
-     6.8647,
+     6.8509,
      4.7553,
      2.4706
     ],
     "size": [
-     13.7266,
+     13.7128,
      4.7553,
      4.9527
     ]
@@ -34945,7 +35017,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'wooden rowboat 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 e2b7d57929faea3992e3d7b6be37c95f9341f47ec7b86b34895217a34b2cb510"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'wooden rowboat 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 ce71460807603f286df276058254e05a95311a4b750477d7a349935405ff433b"
    },
    "accepted": true
   },
@@ -34985,7 +35057,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'wooden rowboat 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 8e72a153b0319ce71f4ab4e9937d1ca33e8f62ae0728891a0352ae88ffadf222"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'wooden rowboat 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 350c525ad5b9daa9de867b920614078f2dcb367733491cc2cbaf18c3ac3960c1"
    },
    "accepted": true
   },
@@ -34997,7 +35069,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'wooden rowboat 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 34a5e88eb86101a664264ca7668976922b6dd97889739539d0cc36a6032cd1d4"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt, then Texture, Studio asset name 'wooden rowboat 3d model') under Tripo's paid terms (5.2: the outputs belong to whoever made them); fitted by tools/tripo/tripo_fit.py inside the authored bounds; LOD by decimation; faces snapped to the authored palette, no texture ships. sha256 8b762e569c66c5843929f3c2e18107fa56b4065f3d023e6c4447bfdfe54c330d"
    },
    "accepted": true
   },
@@ -35233,7 +35305,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/sluice_shed_wheel.txt, then Texture, Studio asset name 'water wheel shed 3d model', the third of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); it replaces the first generated shed, which had lost the big water wheel; fitted by tools/tripo/tripo_prop.py to the authored 5.65 m height, turned 90 degrees so the wheel stands at the front right as the authored wheel does; the texture left the wheel grey, so the wheel's faces are repainted rust red (--region); LOD by decimation; ten flat colours of its own, no texture ships. sha256 456e56e846338ddabb8772b62007228979afe06cc6ae8fcd703867c1aa794a9d"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/sluice_shed_wheel.txt, then Texture, Studio asset name 'water wheel shed 3d model', the third of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); it replaces the first generated shed, which had lost the big water wheel; fitted by tools/tripo/tripo_prop.py to the authored 5.65 m height, turned 90 degrees so the wheel stands at the front right as the authored wheel does; the texture left the wheel grey, so the wheel's faces are repainted rust red (--region); LOD by decimation; ten flat colours of its own, no texture ships. sha256 a7c5e59dd81b62e555bb4ca92da418f1c064a4661c92fcc079045cceb8af5558"
    },
    "accepted": true
   },
@@ -35273,7 +35345,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/sluice_shed_wheel.txt, then Texture, Studio asset name 'water wheel shed 3d model', the third of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); it replaces the first generated shed, which had lost the big water wheel; fitted by tools/tripo/tripo_prop.py to the authored 5.65 m height, turned 90 degrees so the wheel stands at the front right as the authored wheel does; the texture left the wheel grey, so the wheel's faces are repainted rust red (--region); LOD by decimation; ten flat colours of its own, no texture ships. sha256 e5eff0d5f116ccc5c13d074c0717f8ad2e8730e9e1ec01aabb7355f4b25a9aac"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/sluice_shed_wheel.txt, then Texture, Studio asset name 'water wheel shed 3d model', the third of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); it replaces the first generated shed, which had lost the big water wheel; fitted by tools/tripo/tripo_prop.py to the authored 5.65 m height, turned 90 degrees so the wheel stands at the front right as the authored wheel does; the texture left the wheel grey, so the wheel's faces are repainted rust red (--region); LOD by decimation; ten flat colours of its own, no texture ships. sha256 1af61427fb0b6517bc4f8c002a687c3644d598e0e75f06fdf2f66e71c937b9d4"
    },
    "accepted": true
   },
@@ -35285,7 +35357,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json) through src/presentation/model_variants.gd (--models=tripo)",
    "provenance": {
     "recipe": "tools/tripo/README.md",
-    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/sluice_shed_wheel.txt, then Texture, Studio asset name 'water wheel shed 3d model', the third of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); it replaces the first generated shed, which had lost the big water wheel; fitted by tools/tripo/tripo_prop.py to the authored 5.65 m height, turned 90 degrees so the wheel stands at the front right as the authored wheel does; the texture left the wheel grey, so the wheel's faces are repainted rust red (--region); LOD by decimation; ten flat colours of its own, no texture ships. sha256 54eaa2134038b55202b49de6126eb1d3d41b62ad8b477568902d80c6c6dfa210"
+    "note": "Generated in Tripo Studio (studio.tripo3d.ai, Smart Mesh, P2.0, text prompt tools/tripo/prompts/sluice_shed_wheel.txt, then Texture, Studio asset name 'water wheel shed 3d model', the third of four candidates) under Tripo's paid terms (5.2: the outputs belong to whoever made them); it replaces the first generated shed, which had lost the big water wheel; fitted by tools/tripo/tripo_prop.py to the authored 5.65 m height, turned 90 degrees so the wheel stands at the front right as the authored wheel does; the texture left the wheel grey, so the wheel's faces are repainted rust red (--region); LOD by decimation; ten flat colours of its own, no texture ships. sha256 8885a9bbf3fc28c750f3effd75b93811ce52f7d10ce3b5006f056a6ed606af62"
    },
    "accepted": true
   },
@@ -38050,12 +38122,12 @@
      -1.0785
     ],
     "max": [
-     1.1206,
+     1.1358,
      0.6185,
      1.0026
     ],
     "size": [
-     2.2443,
+     2.2595,
      0.6185,
      2.0811
     ]
@@ -45046,7 +45118,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant b LOD2 (214 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant b LOD2 (270 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -47123,21 +47195,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant a LOD0 (13980 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; polished and baked."
+    "notes": "ore_car variant a LOD0 (14844 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -2.9299,
+     -2.931,
      0,
      -3.4705
     ],
     "max": [
-     2.9299,
+     2.931,
      2.0863,
      3.4705
     ],
     "size": [
-     5.8598,
+     5.862,
      2.0863,
      6.941
     ]
@@ -47151,21 +47223,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant a LOD1 (6990 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ore_car variant a LOD1 (7422 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.9299,
+     -2.931,
      0,
      -3.4727
     ],
     "max": [
-     2.9299,
+     2.931,
      2.0848,
      3.4705
     ],
     "size": [
-     5.8598,
+     5.862,
      2.0848,
      6.9432
     ]
@@ -47179,22 +47251,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant a LOD2 (2096 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ore_car variant a LOD2 (2226 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.9154,
+     -2.9242,
      0,
      -3.4718
     ],
     "max": [
-     2.9185,
-     2.0771,
+     2.9196,
+     2.0766,
      3.4699
     ],
     "size": [
-     5.8339,
-     2.0771,
+     5.8438,
+     2.0766,
      6.9417
     ]
    }
@@ -47207,7 +47279,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant b LOD0 (11564 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; polished and baked."
+    "notes": "ore_car variant b LOD0 (12428 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -47235,7 +47307,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant b LOD1 (5782 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ore_car variant b LOD1 (6214 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -47245,13 +47317,13 @@
     ],
     "max": [
      3.0145,
-     2.6578,
-     2.471
+     2.6616,
+     2.4677
     ],
     "size": [
      6.029,
-     2.6578,
-     4.9387
+     2.6616,
+     4.9354
     ]
    }
   },
@@ -47263,7 +47335,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant b LOD2 (1734 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ore_car variant b LOD2 (1864 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -47273,12 +47345,12 @@
     ],
     "max": [
      3.023,
-     2.6489,
+     2.659,
      2.461
     ],
     "size": [
      6.0356,
-     2.6489,
+     2.659,
      4.9252
     ]
    }
@@ -49900,7 +49972,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant a LOD2 (291 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coat_hooks variant a LOD2 (366 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -51909,7 +51981,7 @@
     "min": [
      -0.7961,
      0,
-     -0.5265
+     -0.5258
     ],
     "max": [
      0.7939,
@@ -51919,7 +51991,7 @@
     "size": [
      1.59,
      1.4685,
-     1.0558
+     1.0551
     ]
    }
   },
@@ -51937,7 +52009,7 @@
     "min": [
      -0.7975,
      0,
-     -0.5265
+     -0.5258
     ],
     "max": [
      0.7939,
@@ -51947,7 +52019,7 @@
     "size": [
      1.5914,
      1.4764,
-     1.0478
+     1.0471
     ]
    }
   },
@@ -60859,6 +60931,17 @@
    }
   },
   {
+   "id": "dw_eye_drum_n",
+   "path": "res://assets/models/world_one/dw_eye_drum_n.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dam_winch.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_eye_drum_skin.py",
+    "note": "Relief of the whole drum at 2048x2048, baked from a detailed copy. The torn drum takes it too."
+   }
+  },
+  {
    "id": "dw_eye_drum_torn",
    "path": "res://assets/models/world_one/dw_eye_drum_torn.glb",
    "class": "park_large",
@@ -60879,6 +60962,17 @@
     "draws": 10
    },
    "exception_why": "Two states of the drum and two loose pieces in one file. At most one state and both pieces are drawn at once: 11,600 triangles in 7 draws."
+  },
+  {
+   "id": "dw_eye_drum_wear",
+   "path": "res://assets/models/world_one/dw_eye_drum_wear.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dam_winch.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_eye_drum_skin.py",
+    "note": "R how open a place lies, G how far its edge sticks out, 1024x1024, in the same unwrap."
+   }
   },
   {
    "id": "dw_gate_jamb",
@@ -76669,7 +76763,9 @@
   "dw_eye_drum_dw_dial_albedo",
   "dw_eye_drum_dw_dial_normal",
   "dw_eye_drum_dw_dial_roughness",
+  "dw_eye_drum_n",
   "dw_eye_drum_torn",
+  "dw_eye_drum_wear",
   "dw_gate_jamb",
   "dw_gate_leaf",
   "dw_ground_lamp",
@@ -77559,6 +77655,9 @@
   "machine_anchor_crew.glb",
   "machine_anchor_crew_far.glb",
   "machine_anchor_crew_parts.glb",
+  "machine_ballast_heavy.glb",
+  "machine_ballast_heavy_far.glb",
+  "machine_ballast_heavy_parts.glb",
   "machine_boom_tender.glb",
   "machine_boom_tender_far.glb",
   "machine_boom_tender_parts.glb",
@@ -77577,6 +77676,9 @@
   "machine_foreman.glb",
   "machine_foreman_far.glb",
   "machine_foreman_parts.glb",
+  "machine_gap_net.glb",
+  "machine_gap_net_far.glb",
+  "machine_gap_net_parts.glb",
   "machine_hooker.glb",
   "machine_hooker_far.glb",
   "machine_hooker_parts.glb",

@@ -3,6 +3,8 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const Surface := preload("res://src/presentation/character_surface.gd")
 const Site := preload("res://src/world/rescue_site.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Interactables := preload("res://src/world/interactables.gd")
@@ -34,7 +36,22 @@ func _coloured(node: Node) -> int:
 	return count
 
 
-func _cage_check(cage, pilot_file: String) -> void:
+# Every drawn part of a hand-built pilot carries one of the painted surfaces. What only casts the shadow is plain.
+func _painted(pilot: Node3D) -> bool:
+	var drawn := 0
+	for view: MeshInstance3D in pilot.find_children("*", "MeshInstance3D", true, false):
+		if not view.visible or view.mesh == null or view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			continue
+		for s in view.mesh.get_surface_count():
+			var mat := view.get_active_material(s) as ShaderMaterial
+			if mat == null or mat.shader not in Surface.SHADERS:
+				print("unpainted: %s %d %s" % [view.name, s, view.get_active_material(s)])
+				return false
+			drawn += 1
+	return drawn > 0
+
+
+func _cage_check(cage, pilot_id: String) -> void:
 	_check(cage != null, "real stage builds rescue cage")
 	if cage == null:
 		return
@@ -62,9 +79,9 @@ func _cage_check(cage, pilot_file: String) -> void:
 	var bodies: Array = cage.find_children("*", "CollisionObject3D", true, false)
 	_check(bodies.size() == 1 and bodies[0] is StaticBody3D and bodies[0].name == &"CageBars", "the cage's only physics body is its bars")
 	var pilot := cage.find_child("AnimatedPilot", true, false) as Node3D
-	_check(pilot != null and pilot.scene_file_path.ends_with(pilot_file), "correct existing pilot is seated")
+	_check(pilot != null and pilot.scene_file_path == CraftBall.model_of(pilot_id), "correct existing pilot is seated")
 	if pilot != null:
-		_check(_coloured(pilot) > 0, "pilot consumes vertex-colour materials")
+		_check(_painted(pilot), "every part of the pilot is drawn with its painted art")
 		_check(is_equal_approx(cage._pilot.rotation.y, PI), "pilot faces the gate opening")
 	_check(cage.family == "ally" and cage._signal.emission.is_equal_approx(Interactables.color("ally")), "ally role is retained")
 	_check(not cage.spent and not cage.breaking and cage._bars.visible, "locked gate is visible")
@@ -109,7 +126,7 @@ func _run() -> void:
 	game.events.rescue_completed.connect(func(quest: String): rescued.append(quest))
 	game.flow.press_start()
 	game.flow.choose_class(0)
-	for row in [[1, "rivet", "pilot_rivet_anim.glb"], [3, "dig", "pilot_kest_anim.glb"]]:
+	for row in [[1, "rivet", "runner_gunner"], [3, "dig", "demolitions_caster"]]:
 		game.world.rescue._done.clear()
 		game.flow.enter_stage(row[0], Vector3.ZERO, false)
 		await process_frame
