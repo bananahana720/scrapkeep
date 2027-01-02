@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: fixed-fps=15
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")

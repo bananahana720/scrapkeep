@@ -1,4 +1,4 @@
-# smoke: timeout=300s
+# smoke: timeout=300s fixed-fps=15
 # slow: seven falls and four sails over the open sky, each some seconds of game time
 extends SceneTree
 # guards: src/ui/first_steps.gd _teach_sail _falls_short
