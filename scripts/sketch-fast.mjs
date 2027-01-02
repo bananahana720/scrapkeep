@@ -109,16 +109,18 @@ export const COVER_PLANT_MS = 90_000;
 
 export const GITHUB_SLOWNESS = 1.68;
 
-const LOOK_MS = 60_000;
+const NO_ENGINE = "starts no engine";
+const VALUED = ["--base", "--budget", "--receipt", "--width", "--seed", "--pre"];
+const QUICK = ["--dry-run", "--list", "--guards-only"];
 
-// quirk: a run with no change to the game and no test starts no engine. It used to wait its turn for minutes to say so,
-// quirk: and so did one with nothing committed.
-// quirk: 2 is its refusal, as with nothing committed.
-export const playsNothing = ({ status, stdout }) =>
-  status === 2 ||
-  (status === 0 &&
-    /^selected 0 tests /m.test(stdout ?? "") &&
-    /^sketch:fast: \d+ changed paths \(0 sketch, /m.test(stdout ?? ""));
+// quirk: a run with no change to the game and no test starts no engine, and one with nothing committed is refused (2).
+// quirk: Both used to wait their turn for minutes to say so. The look fetches for --pre, so that one just waits.
+export function needsPlace(argv, look) {
+  if (argv.some((arg) => QUICK.includes(arg))) return false;
+  if (argv.includes("--pre")) return true;
+  const { status, stdout } = look(["--dry-run", ...argv]);
+  return !(status === 2 || (status === 0 && String(stdout).split("\n").includes(NO_ENGINE)));
+}
 
 // quirk: the recorded times are the PC's, so a pull request's budget in GitHub's seconds holds fewer of them.
 export const budgetMsOf = ({ budgetS, ciGodotOnly }) =>
@@ -359,6 +361,8 @@ export function parseArgs(argv) {
   let explicitBaseCheck = null;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+    if (VALUED.includes(arg) && (argv[i + 1] ?? "--").startsWith("--"))
+      throw new Error(`${arg} requires a value`);
     if (arg === "--base" && argv[i + 1]) options.base = argv[++i];
     else if (arg === "--budget" && argv[i + 1]) options.budgetS = Number(argv[++i]);
     else if (arg === "--dry-run") options.dryRun = true;
@@ -2948,26 +2952,9 @@ async function runMain(registerCleanup) {
     log(
       `no test names: ${selection.unmapped.slice(0, 8).join(", ")}${selection.unmapped.length > 8 ? ", ..." : ""}`,
     );
-  if (options.dryRun) {
-    for (const row of [...lanePlan.parallel, ...lanePlan.solo])
-      log(
-        `  ${(row.ms / 1000).toFixed(1)}s t${row.tier}${row.required ? " [required]" : ""} ${row.test} (${row.why})`,
-      );
-    for (const row of lanePlan.deferred) log(`  deferred t${row.tier} ${row.test}`);
-    for (const test of receipt.selection.bot_shards)
-      log(
-        `  bot shard ${test}${selection.shards.has(test) ? ` (${selection.shards.get(test)})` : ""}`,
-      );
-    process.exit(0);
-  }
-
-  let lint = null;
-  let placeholderPair = null;
-  let docs = null;
-  let node = null;
+  const isPrimaryShard = !options.shard || options.shard.index === 1;
   let nodeTests = [];
   if (!namedMode) {
-    const isPrimaryShard = !options.shard || options.shard.index === 1;
     const pathNodeTests = nodeTestsForPaths(changed.godot);
     if (changed.node.length > 0 || pathNodeTests.length > 0) {
       const all = git(["ls-files", "*.test.mjs", "*.test.js"])
@@ -2987,6 +2974,31 @@ async function runMain(registerCleanup) {
         isPrimaryShard,
       });
     }
+  }
+  const noGame =
+    !namedMode &&
+    lanePlan.parallel.length + lanePlan.solo.length === 0 &&
+    changed.godot.length === 0;
+  if (options.dryRun) {
+    for (const row of [...lanePlan.parallel, ...lanePlan.solo])
+      log(
+        `  ${(row.ms / 1000).toFixed(1)}s t${row.tier}${row.required ? " [required]" : ""} ${row.test} (${row.why})`,
+      );
+    for (const row of lanePlan.deferred) log(`  deferred t${row.tier} ${row.test}`);
+    for (const test of receipt.selection.bot_shards)
+      log(
+        `  bot shard ${test}${selection.shards.has(test) ? ` (${selection.shards.get(test)})` : ""}`,
+      );
+    if (noGame && !options.full && !nodeTests.some((file) => ENGINE_TESTS.includes(file)))
+      log(NO_ENGINE);
+    process.exit(0);
+  }
+
+  let lint = null;
+  let placeholderPair = null;
+  let docs = null;
+  let node = null;
+  if (!namedMode) {
     const checkPlaceholders = changed.godot.length > 0 && (!options.ciGodotOnly || isPrimaryShard);
     [lint, placeholderPair, docs, node] = await Promise.all([
       options.ciGodotOnly
@@ -3040,11 +3052,7 @@ async function runMain(registerCleanup) {
     }
   }
   if (node && !reportNodeStage(node, nodeTests, { stage, log })) finish();
-  if (
-    !namedMode &&
-    lanePlan.parallel.length + lanePlan.solo.length === 0 &&
-    changed.godot.length === 0
-  ) {
+  if (noGame) {
     stage("godot", true, { note: "no sketch change" });
     finish();
   }
@@ -3627,18 +3635,14 @@ if (isMain(import.meta.url)) {
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
   } else {
+    // quirk: a wrong word is said now and not after the wait.
+    parseArgs(process.argv.slice(2));
     const job = { cores: CORES.fast, kind: "headless", label: "fast" };
-    const quick = ["--dry-run", "--list", "--guards-only"];
-    if (!process.argv.some((arg) => quick.includes(arg)) && queueTicket(job)) {
-      const looked = spawnSync(
-        process.execPath,
-        [...process.execArgv, ...process.argv.slice(1), "--dry-run"],
-        { cwd: process.cwd(), encoding: "utf8", timeout: LOOK_MS },
-      );
-      if (playsNothing(looked))
-        console.log("sketch:fast: no game to play, so no place in the queue");
-      else await enterQueue(job);
-    }
+    const look = (args) =>
+      spawnSync(process.execPath, [...process.execArgv, process.argv[1], ...args], {
+        encoding: "utf8",
+      });
+    if (queueTicket(job) && needsPlace(process.argv.slice(2), look)) await enterQueue(job);
     main();
   }
 }
