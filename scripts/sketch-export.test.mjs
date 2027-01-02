@@ -19,6 +19,7 @@ import {
   BOSS_SMOKE,
   EXPORT_TEMPLATE_REL,
   bootFailures,
+  parkBootFault,
   bossSmokeCommand,
   bossSmokeFailures,
   bossSmokeLine,
@@ -110,6 +111,13 @@ test("boot output passes only with a ready ACE_CHECK and no error line", () => {
   assert.equal(bootFailures("SCRIPT ERROR: x\nACE_CHECK ready=true clips=9 streams=27").length, 1);
   assert.equal(bootFailures("ACE_CHECK ready=false clips=0 streams=0 missing=/x").length, 1);
   assert.equal(bootFailures("nothing").length, 1);
+});
+
+test("a start in the first park passes only without an error and with exit 0", () => {
+  const boot = (stderr, status = 0) => parkBootFault({ status, stdout: "a\n", stderr }, "linux");
+  assert.equal(boot("WARNING: x\n"), null);
+  assert.match(boot("ERROR: no ground\n"), /ERROR: no ground/);
+  assert.match(boot("", 1), /exit 1/);
 });
 
 test("release gate output passes only with exit 0 and a PASS line", () => {

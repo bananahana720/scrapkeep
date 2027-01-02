@@ -26,6 +26,7 @@ import {
   testGodot,
   userDataEnv,
 } from "./lib/godot-runtime.mjs";
+import { withoutTeardownNoise } from "./lib/exit-noise.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
@@ -34,11 +35,6 @@ const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
 export const binary = resolveGodotBinary();
 export const testEngine = testGodot(binary);
 const errorLine = /^(SCRIPT ERROR|ERROR|FAIL)\b/m;
-// quirk: headless Godot on macOS logs dummy-renderer RID/resource teardown noise at exit.
-const TEARDOWN_NOISE =
-  /^ERROR: \d+ (?:RID allocations of type '\w*RendererDummy\w*' were leaked|resources still in use) at exit\b.*\r?\n?/gm;
-export const withoutTeardownNoise = (output, platform = process.platform) =>
-  platform === "darwin" ? output.replace(TEARDOWN_NOISE, "") : output;
 const EXIT_LEAK =
   /^(?:WARNING: [^\n]*ObjectDB instances? [^\n]*leaked at exit|ERROR: \d+ resources? still in use at exit)/m;
 export const leakedAtExit = (output) => EXIT_LEAK.test(output ?? "");

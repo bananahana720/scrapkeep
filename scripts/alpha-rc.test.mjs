@@ -87,6 +87,7 @@ const allPass = {
   run: async () => ({ exit: 0, output: "[]" }),
   launch: async () => ({ status: "pass", note: "menu", ms: 900, output: "" }),
   find: () => null,
+  screen: { missing: null },
   log: () => {},
 };
 
@@ -130,6 +131,7 @@ test("with no inputs, frame time, red team and launch read not run, and the verd
     frametime: "not run",
     redteam: "not run",
     launch: "not run",
+    start: "not run",
   });
   assert.deepEqual(outcome, { verdict: "INCOMPLETE", exit: 2 });
   assert.match(page, /⬜ not run \| no --capture/);

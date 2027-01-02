@@ -807,9 +807,21 @@ static func file_samples(id: String, shift := 0) -> PackedFloat32Array:
 	var res: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) if ResourceLoader.exists(path) else null
 	if res is AudioStreamWAV:
 		var wav := res as AudioStreamWAV
-		if wav.format == AudioStreamWAV.FORMAT_16_BITS:
-			return _pcm16(wav.data, wav.stereo)
+		return _pcm16(wav.data, wav.stereo) if wav.format == AudioStreamWAV.FORMAT_16_BITS else unpacked(wav)
 	return PackedFloat32Array()
+
+
+# The samples of a sound Godot has packed (QOA). An exported game holds no .wav files, only these.
+static func unpacked(wav: AudioStreamWAV) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var _sized := out.resize(roundi(wav.get_length() * wav.mix_rate))
+	var playback := wav.instantiate_playback()
+	playback.start()
+	# A few frames more than it holds: the player's filter starts two frames late.
+	var heard := playback.mix_audio(AudioServer.get_mix_rate() / wav.mix_rate, out.size() + 4)
+	for i in mini(heard.size(), out.size()):
+		out[i] = (heard[i].x + heard[i].y) * 0.5
+	return out
 
 
 static func _pcm16(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
@@ -875,8 +887,8 @@ static func _load_baked_samples(id: String, step := Harmony.STEP, shift := 0, th
 		return _pcm16_baked(info["data"] as PackedByteArray, bool(info["stereo"]))
 	if ResourceLoader.exists(path):
 		var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
-		if is_instance_valid(wav) and wav.format == AudioStreamWAV.FORMAT_16_BITS:
-			return _pcm16_baked(wav.data, wav.stereo)
+		if is_instance_valid(wav):
+			return _pcm16_baked(wav.data, wav.stereo) if wav.format == AudioStreamWAV.FORMAT_16_BITS else unpacked(wav)
 	return PackedFloat32Array()
 
 
@@ -889,7 +901,7 @@ static func loop_stream(id: String) -> AudioStreamWAV:
 	var wav := stream(id).duplicate() as AudioStreamWAV
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() >> (2 if wav.stereo else 1)
+	wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 	return _cache_put(_streams, key, wav)
 
 
@@ -902,7 +914,7 @@ static func hum_stream() -> AudioStreamWAV:
 		wav = Synth.to_wav(samples("line_hum"))
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() >> (2 if wav.stereo else 1)
+	wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 	return _cache_put(_streams, "line_hum", wav)
 
 
