@@ -43,6 +43,21 @@ const SPREAD_GAIN := 16.0
 const SLAB_HEIGHT := 0.42
 const LEADING := 0.3
 const SCATTER_TILT := [16.0, 23.0, 30.0]
+# Before the dive the rack stands up on its noses, the last row first and the lead last, so the carved faces rise toward
+# the ball one row after another. Then every tail drops at once and that throws them forward.
+const STAND := 62.0
+const STAND_SECONDS := 0.34
+const STAND_OVER := 7.0
+const ROW_LATE := 0.2
+const DROP_SECONDS := 0.14
+const DIVE_NOSE := 13.0
+const CLIMB_NOSE := -34.0
+const TURN_MOST := 900.0
+# A broken rack falls out of line this quickly.
+const LOOSE_SECONDS := 0.12
+# How far the nose and the tail reach from the middle of the slab, and how low its floor lies.
+const NOSE := 0.74
+const TAIL := 0.37
 const SEAM_LIT := 2.2
 const SEAM_DIM := 0.3
 
@@ -56,6 +71,8 @@ var _seam_material: StandardMaterial3D
 var _seamless := false
 var _flight := Vector3.ZERO
 var _wing_state := -1
+var _nose := 0.0
+var _loose := 0.0
 static var _shared: Array = []
 static var _asset_warned := false
 static var _hazard_stripe: StandardMaterial3D
@@ -76,9 +93,11 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_seamless = false
 	_flight = Vector3.ZERO
 	_wing_state = -1
+	_nose = 0.0
+	_loose = 0.0
 	rotation = Vector3.ZERO
 	if _slab != null and is_instance_valid(_slab):
-		_slab.basis = Basis.IDENTITY
+		_slab.transform = Transform3D.IDENTITY
 		if _seam_material != null:
 			_seam_material.emission_energy_multiplier = FlashGuard.emit(SEAM_LIT)
 			_seam_material.albedo_color = Roster.ANCIENT_LIGHT
@@ -108,9 +127,11 @@ func reset_for_pool() -> void:
 	_seamless = false
 	_flight = Vector3.ZERO
 	_wing_state = -1
+	_nose = 0.0
+	_loose = 0.0
 	rotation = Vector3.ZERO
 	if _slab != null and is_instance_valid(_slab):
-		_slab.basis = Basis.IDENTITY
+		_slab.transform = Transform3D.IDENTITY
 	if _seam_material != null:
 		_seam_material.emission_energy_multiplier = FlashGuard.emit(SEAM_LIT)
 		_seam_material.albedo_color = Roster.ANCIENT_LIGHT
@@ -134,9 +155,64 @@ func set_seamless(on: bool) -> void:
 	if _seam_material != null:
 		_seam_material.emission_energy_multiplier = FlashGuard.emit(SEAM_DIM if on else SEAM_LIT)
 		_seam_material.albedo_color = Roster.ANCIENT_LIGHT.darkened(0.6) if on else Roster.ANCIENT_LIGHT
-	if _slab != null:
+
+
+# The whole rack is one attack: each drone of it is drawn whole and moves in every step while it strikes.
+func is_telegraphing() -> bool:
+	var rack: Swarm = swarm
+	return super.is_telegraphing() or (rack != null and rack.striking())
+
+
+## Until it dives it keeps its face to the ball, also when it backs away to its place. The rack asks it in every step,
+## for one that flies to its place in the shared table of a horde takes no steps of its own.
+func look_along(yaw: float) -> void:
+	if not _dead and _knocked_speed() < 1.0 and absf(angle_difference(rotation.y, yaw)) > 0.01:
+		_turn_body(yaw, 1.0 / SLOT_GAIN)
+
+
+## Turns the slab to where the attack stands. Degrees, nose down is positive.
+func strike_pose(delta: float, row: int) -> void:
+	if _dead or _slab == null:
+		return
+	var want := _nose_wanted(row)
+	var loose := 1.0 if _seamless else 0.0
+	if want == _nose and loose == _loose:
+		return
+	_nose = move_toward(_nose, want, TURN_MOST * delta)
+	_loose = move_toward(_loose, loose, delta / LOOSE_SECONDS)
+	_slab.transform = nose_transform(_nose)
+	if _loose > 0.0:
 		var heading := Vector3.RIGHT.rotated(Vector3.UP, float(index) * 2.4)
-		_slab.basis = Basis(heading, deg_to_rad(float(SCATTER_TILT[index % SCATTER_TILT.size()]))) if on else Basis.IDENTITY
+		_slab.basis *= Basis(heading, deg_to_rad(float(SCATTER_TILT[index % SCATTER_TILT.size()])) * _loose)
+
+
+func _nose_wanted(row: int) -> float:
+	var rack: Swarm = swarm
+	match rack.state:
+		Swarm.State.LOCKED:
+			return stand_at(rack.t, row, rack.rows.size())
+		Swarm.State.DIVING:
+			return DIVE_NOSE
+		Swarm.State.SCATTERED:
+			return 0.0
+	if rack.flying_high():
+		return CLIMB_NOSE * clampf(velocity.y / CLIMB, 0.0, 1.0)
+	return 0.0
+
+
+## The nose of a drone in this row, so many seconds after the lock.
+static func stand_at(t: float, row: int, row_count: int) -> float:
+	var up := clampf((t - ROW_LATE * (row_count - 1 - row)) / STAND_SECONDS, 0.0, 1.0)
+	var stood := STAND * smoothstep(0.0, 1.0, up) + STAND_OVER * sin(PI * up) * up
+	var drop := clampf((t - Swarm.LOCK_WARN + DROP_SECONDS) / DROP_SECONDS, 0.0, 1.0)
+	return lerpf(stood, DIVE_NOSE, drop * drop)
+
+
+# It turns on the ground, not through it.
+static func nose_transform(degrees: float) -> Transform3D:
+	var turn := deg_to_rad(degrees)
+	var reach := NOSE if turn > 0.0 else TAIL
+	return Transform3D(Basis(Vector3.RIGHT, turn), Vector3.UP * (reach * absf(sin(turn)) + HOVER * (cos(turn) - 1.0)))
 
 
 func _go_dark() -> void:
@@ -339,7 +415,11 @@ func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:
 			velocity = _round_the_ball(velocity)
 		_step_clear_of_iron()
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
-	if not is_proxy_rendered() and horizontal.length() > 0.5:
+	if is_proxy_rendered():
+		return
+	if swarm != null and swarm.state in [Swarm.State.FORMING, Swarm.State.LOCKED] and _knocked_speed() < 1.0:
+		return
+	if horizontal.length() > 0.5:
 		_turn_body(atan2(horizontal.x, horizontal.z), 1.0 / SLOT_GAIN)
 
 
