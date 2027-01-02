@@ -1,5 +1,6 @@
 extends Node
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const SeatedPose := preload("res://src/presentation/seated_pose.gd")
@@ -647,7 +648,7 @@ func paint(root: Node, tints: Dictionary) -> void:
 
 
 static func hide_placeholder(mi: GeometryInstance3D) -> void:
-	mi.layers = 0
+	PictureLayers.put(mi, 0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -870,7 +871,7 @@ func _fit(rec: Dictionary) -> void:
 	rec["look"] = look
 	var roll: Node = player.roll_node()
 	var rolling := roll.get_parent() as MeshInstance3D
-	rolling.layers = rec.layers
+	PictureLayers.put(rolling, rec.layers)
 	rolling.cast_shadow = rec.shadow
 	if look_changed:
 		var _gone: bool = rec.erase("cutaway_acc")
@@ -1684,7 +1685,7 @@ static func apply_replacements(scope: Node, source: Node, on: bool) -> int:
 			for v in visuals:
 				if v is VisualInstance3D and not v.has_meta("replace_layers"):
 					v.set_meta("replace_layers", v.layers)
-					v.layers = 0
+					PictureLayers.put(v, 0)
 		else:
 			if count <= 0:
 				continue
@@ -1693,7 +1694,7 @@ static func apply_replacements(scope: Node, source: Node, on: bool) -> int:
 				continue
 			for v in visuals:
 				if v is VisualInstance3D and v.has_meta("replace_layers"):
-					v.layers = int(v.get_meta("replace_layers"))
+					PictureLayers.put(v, int(v.get_meta("replace_layers")))
 					v.remove_meta("replace_layers")
 		changed += 1
 	return changed
@@ -2974,7 +2975,7 @@ class ChunkBatch extends InstanceBuffer:
 		if not chunk.is_queued_for_deletion():
 			chunk.mesh = loose_mesh
 			chunk.material_override = null
-			chunk.layers = 1
+			PictureLayers.put(chunk, 1)
 
 
 func dress_chunk(chunk: MeshInstance3D) -> void:
@@ -3088,18 +3089,18 @@ func _cap_accretion_meshes(aid: int) -> void:
 	var budget := MAX_ACCRETION_MESHES
 	if total <= budget:
 		for m in hardware:
-			m.layers = int(m.get_meta("hero_saved_layers", 1))
+			PictureLayers.put(m, int(m.get_meta("hero_saved_layers", 1)))
 		for m in feet:
-			m.layers = int(m.get_meta("hero_saved_layers", 1))
+			PictureLayers.put(m, int(m.get_meta("hero_saved_layers", 1)))
 		return
 	var keep_hw := mini(hardware.size(), budget)
 	var hw_start := hardware.size() - keep_hw
 	for i in hardware.size():
-		hardware[i].layers = int(hardware[i].get_meta("hero_saved_layers", 1)) if i >= hw_start else 0
+		PictureLayers.put(hardware[i], int(hardware[i].get_meta("hero_saved_layers", 1)) if i >= hw_start else 0)
 	var keep_feet := maxi(0, budget - keep_hw)
 	var feet_start := feet.size() - keep_feet
 	for i in feet.size():
-		feet[i].layers = int(feet[i].get_meta("hero_saved_layers", 1)) if i >= feet_start else 0
+		PictureLayers.put(feet[i], int(feet[i].get_meta("hero_saved_layers", 1)) if i >= feet_start else 0)
 
 
 func _tuck_chunks() -> void:
@@ -5126,7 +5127,7 @@ func _restore_warden(rec: Dictionary, keep_flights := false) -> void:
 		_restore_mast()
 	for item in rec.hidden:
 		if is_instance_valid(item.mesh):
-			item.mesh.layers = item.layers
+			PictureLayers.put(item.mesh, item.layers)
 			item.mesh.cast_shadow = item.shadow
 	if is_instance_valid(rec.warden):
 		rec.warden.remove_cracks(rec.cracks)
@@ -5179,7 +5180,7 @@ func _dress_mast(warden) -> void:
 				var visual := _mast_visual(beam, support, child)
 				visual.position = (start + end) * 0.5
 				visual.rotation.z = -atan2(end.x - start.x, end.y - start.y)
-		child.layers = 0
+		PictureLayers.put(child, 0)
 		child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return
 
@@ -5198,7 +5199,7 @@ func _mast_visual(mesh: Mesh, parent: Node3D, original: MeshInstance3D) -> MeshI
 	var visual := MeshInstance3D.new()
 	visual.mesh = mesh
 	visual.material_override = original.material_override
-	visual.layers = original.layers
+	PictureLayers.put(visual, original.layers)
 	visual.cast_shadow = original.cast_shadow
 	parent.add_child(visual)
 	return visual
@@ -5208,7 +5209,7 @@ func _restore_mast() -> void:
 	if _mast.is_empty():
 		return
 	if is_instance_valid(_mast.mesh):
-		_mast.mesh.layers = _mast.layers
+		PictureLayers.put(_mast.mesh, _mast.layers)
 		_mast.mesh.cast_shadow = _mast.shadow
 	if is_instance_valid(_mast.root):
 		_mast.root.get_parent().remove_child(_mast.root)
