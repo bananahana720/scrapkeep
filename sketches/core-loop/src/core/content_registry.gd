@@ -84,16 +84,16 @@ const TABLES := {
 }
 
 const GOLDEN_HASHES := {
-	"achievements.ROWS": "5ce815489896d1a5431ace4616d542bab526ea82ea252cd938a6bb2755e63fef",
+	"achievements.ROWS": "81fe615f0dd64a5108d44d76f9dbaf0b87cb793fc772367155daf092c371de28",
 	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
-	"event_kinds.ROWS": "af69d022d55393023c05220e62db28eb98ad0c38f751aa4b4f402fc6283b58b5",
+	"event_kinds.ROWS": "d2763314a41fcb57385cae1d5413093678a91d75a3ebfbd1f876b0ed23e2cdaf",
 	"event_kinds.LINE_ROWS": "e12a4f23c3424e0652113f27beea0fbb9b1cc6e18729c1d8a7983dd9f94eeee6",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
 	"event_kinds.CAUSE_ROWS": "0fe73f39536de2cfd33f1abd6ba55e3bd83f164e690d782e03623ff347b280cf",
 	"event_kinds.ACTIVITY_ROWS": "ab736212578df648cb9ada9464d066dcadbdd114aaebcf120b1f3200eae0b804",
 	"event_kinds.LOOT_ROWS": "b8994ab7c9c8120badb0585d58e11043533ce5fdc55ef45d6d9cea429d62d92c",
 	"event_kinds.UI_ROWS": "1f3ae0f77b95ab0f33dc6583e9e08857fb107ae3bebf87220068751771cad40a",
-	"event_kinds.WORLD_ROWS": "583876889fb70d37f0ceb39cf5e53492f08feba554befb7a74433efd4af497b9",
+	"event_kinds.WORLD_ROWS": "0411e8cfebf5ceeec0b9e0d36459bc26b4f77707bc71e71ece2bc235e3fcf267",
 	"event_kinds.THREAT_ROWS": "7535dd988e07386dff9f69f66ecee10c1b3581a64fd0b45723e24b1bd3f7e575",
 	"event_kinds.ATTACK_ROWS": "26bbf840a47371720b4c08c972a580dd8c0a8c991658029aed119d096d24deab",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
@@ -105,7 +105,7 @@ const GOLDEN_HASHES := {
 	"windup_rows.ROWS": "5179b9b5e76d86c031b852be3c37da670d19ffc2a60185a2b9b05732affdb380",
 	"upgrade_tree.TREES": "b35d691831bd700af0b0e339d009b1fe8f33b4136cc0838addc0c8169403b71e",
 	"upgrade_tree.WORLD_ONE_NODES": "142115c0a1d85b991b966155051361466d76392b45488bb5aa412a0c747c4ce7",
-	"combat.codex_entries.ENTRIES": "f1fe69153bd650c433d8f375882bc15d29ac50344cf556e240ad4406db2e02fa",
+	"combat.codex_entries.ENTRIES": "9ee6938417addd5d72d30f78c381488894c2bfa26ad2dc00aeefa57e3e859870",
 	"boss.codex_entries.ENTRIES": "a081856b137c9cb2987f6c3a6a0ae72b6ef260c9a566d483eae09392f9ac3139",
 	"boss.codex_entries.WAKING": "e464429160c35c5973c3326d00f96ae62fea3341b6ea26a6e711d19c3ae89c85",
 	"boss.codex_entries.MIND": "ec10394d18dfa3d1c3174a9578f92a8c92343f114b47e5ecfe4a59fe4fc5335c",

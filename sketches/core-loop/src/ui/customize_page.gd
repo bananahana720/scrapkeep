@@ -2,6 +2,7 @@ extends Control
 
 const Secrets := preload("res://src/core/secrets.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const MenuPage := preload("res://src/ui/menu_page.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const Achievements := preload("res://src/core/achievements.gd")
@@ -43,14 +44,12 @@ const ROW_H := 38.0
 const PORTRAIT := 48.0
 const HEFT_H := 64.0
 const HOVER_H := 58.0
-const SLIDE_SECONDS := 0.22
 const SWAP_SECONDS := 0.12
 const SWAP_FROM := 0.78
 const POP_SECONDS := 0.18
 const SHAKE_SECONDS := 0.15
 const SHAKE_PX := 3.0
 const HOP_SECONDS := 0.25
-const CROSSFADE_SECONDS := 0.08
 const SEEN_AFTER := 0.6
 const STEP_SECONDS := 0.4
 const CAM_DISTANCE := 3.6
@@ -190,9 +189,6 @@ class Card:
 func _init() -> void:
 	name = "CustomizePage"
 	top_level = true
-	offset_transform_enabled = true
-	# A press meets what the picture shows there, also in mid-slide: nothing unseen is ever pressed.
-	offset_transform_visual_only = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_backdrop = ColorRect.new()
 	_backdrop.color = Color(Palette.CHARCOAL, 0.94)
@@ -608,21 +604,12 @@ func open(profile, progress = null) -> void:
 	refresh()
 	focus("pilot")
 	if is_inside_tree():
-		_settle_page()
-		_page_tween = create_tween()
-		if reduced_motion:
-			modulate.a = 0.0
-			_page_tween.tween_property(self, "modulate:a", 1.0, CROSSFADE_SECONDS)
-		else:
-			offset_transform_position_ratio.x = 1.0
-			_page_tween.tween_property(self, "offset_transform_position_ratio:x", 0.0, SLIDE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-
-func _settle_page() -> void:
-	if _page_tween != null:
-		_page_tween.kill()
-	offset_transform_position_ratio = Vector2.ZERO
-	modulate.a = 1.0
+		if _page_tween != null:
+			_page_tween.kill()
+		modulate.a = 1.0 if reduced_motion else MenuPage.OPEN_FROM
+		if not reduced_motion:
+			_page_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			_page_tween.tween_property(self, "modulate:a", 1.0, MenuPage.OPEN_FADE)
 
 
 static func backfill(profile, progress) -> int:
@@ -958,7 +945,6 @@ func close() -> void:
 	hide()
 	if _viewport != null:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_settle_page()
 	if _camp != null:
 		_camp.page_closed()
 		if _camp.is_visible_in_tree() and not _camp.walk:

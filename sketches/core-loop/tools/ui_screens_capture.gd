@@ -7,9 +7,12 @@ const Achievements := preload("res://src/core/achievements.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 
 
 const SCREENS := [
+	{"name": "title", "group": "title", "reach": "_reach_title", "ready": "_ready_title", "what": "The title menu"},
+	{"name": "pilot-select", "group": "title", "reach": "_reach_pilots", "ready": "_ready_pilots", "what": "The pilot choice"},
 	{"name": "settings-display", "group": "title", "reach": "_reach_settings", "tab": 0, "ready": "_ready_settings", "what": "Settings from the title, Display tab"},
 	{"name": "settings-controls", "group": "title", "reach": "_reach_settings", "tab": 1, "ready": "_ready_settings", "what": "Settings from the title, Controls tab"},
 	{"name": "settings-look", "group": "title", "reach": "_reach_settings", "tab": 2, "ready": "_ready_settings", "what": "Settings from the title, Look tab"},
@@ -22,6 +25,7 @@ const SCREENS := [
 	{"name": "companion", "group": "title", "reach": "_reach_companion", "ready": "_ready_companion", "what": "The companion panel on the title"},
 	{"name": "hud-toast-card", "group": "run", "reach": "_reach_hud", "ready": "_ready_hud", "what": "The fight HUD with a toast and the kit card up"},
 	{"name": "build-readout", "group": "run", "reach": "_reach_readout", "ready": "_ready_readout", "what": "The Build popup listing three fitted parts"},
+	{"name": "pause", "group": "run", "reach": "_reach_pause", "ready": "_ready_pause", "what": "The pause menu beside a build of eight kinds of panel"},
 	{"name": "pause-settings", "group": "run", "reach": "_reach_pause_settings", "ready": "_ready_pause_settings", "what": "Settings opened from the pause menu"},
 	{"name": "death", "group": "run", "reach": "_reach_death", "ready": "_ready_death", "what": "The death screen"},
 	{"name": "summary-loss", "group": "run", "reach": "_reach_summary_loss", "ready": "_ready_summary", "what": "The run summary after a loss"},
@@ -170,7 +174,7 @@ func _save(index: int, name: String) -> Dictionary:
 	for y in range(0, image.get_height(), 24):
 		for x in range(0, image.get_width(), 24):
 			seen[image.get_pixel(x, y).to_html(false)] = true
-	var shot := {"screen": name, "file": file, "bytes": bytes, "colours": seen.size(), "flat": seen.size() < 8, "size": [image.get_width(), image.get_height()]}
+	var shot := {"screen": name, "file": file, "bytes": bytes, "colours": seen.size(), "flat": seen.size() < 8, "size": [image.get_width(), image.get_height()], "on_screen": WordBudget.clutter(root)}
 	_shots.append(shot)
 	return shot
 
@@ -227,6 +231,25 @@ func _fresh_run() -> void:
 
 func _pick_open() -> bool:
 	return _game.get_node("Workshop").pick.is_open()
+
+
+func _reach_title() -> void:
+	pass
+
+
+func _ready_title() -> bool:
+	@warning_ignore("unsafe_method_access")
+	return _game.flow.state_name() == "title" and _game.screens.button_for("quit") != null
+
+
+func _reach_pilots() -> void:
+	@warning_ignore("unsafe_method_access")
+	_game.flow.press_start()
+
+
+func _ready_pilots() -> bool:
+	@warning_ignore("unsafe_method_access")
+	return _game.flow.state_name() == "class_select" and _game.screens.roster_visible()
 
 
 func _reach_settings() -> void:
@@ -320,17 +343,34 @@ func _ready_readout() -> bool:
 	return button != null and button.popup_visible()
 
 
-func _reach_pause_settings() -> void:
+func _pause_menu() -> Node:
+	var game: Node = _game
+	return game.get_node("PauseMenu")
+
+
+func _reach_pause() -> void:
 	var ws = _game.get_node("Workshop")
 	while _pick_open():
 		ws.choose(0)
 		await _frames(20)
 	ws.close_all()
 	await _frames(20)
-	var menu = _game.get_node("PauseMenu")
-	menu.open()
+	var kinds: Array[String] = []
+	if _asked.has("pause"):
+		kinds.assign(["punch_rivet", "punch_rivet", "fin_plate", "splash_skirt", "ram_bumper", "vent_louvre", "winch_drum", "hull_tile", "rope_spool"])
+	var run: Object = _game.run
+	run.set("panels", kinds)
+	_pause_menu().call("open")
+
+
+func _ready_pause() -> bool:
+	return bool(_pause_menu().call("is_open"))
+
+
+func _reach_pause_settings() -> void:
+	await _reach_pause()
 	await _frames(20)
-	menu.press("settings")
+	_pause_menu().call("press", "settings")
 
 
 func _ready_pause_settings() -> bool:

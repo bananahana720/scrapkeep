@@ -28,8 +28,10 @@ const T := preload("res://tests/support/t.gd")
 # freed the choice is exactly the ones below. Tests, bots and the dev start still begin a run with anybody,
 # and a run that waits in a save goes on with whoever it belongs to.
 
-const CHOICE := ["pylon_engineer", "runner_gunner", "remembered_cannon"]
+const CHOICE := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "remembered_cannon"]
 const KEST := "demolitions_caster"
+# One who still waits, for what an older save may hold.
+const TALLY := "tally"
 const DIR := "user://pilot_choice_test/"
 
 var _t := T.new("pilot_choice_test")
@@ -61,7 +63,7 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_waiting = ClassDef.all().filter(func(def): return not def.body_ready)
 	var profile = _game.ctx.profile
-	_t.eq("four pilots wait for a body", _waiting.size(), 4)
+	_t.eq("two pilots wait for a body", _waiting.size(), 2)
 	for def in ClassDef.all():
 		profile.unlock_pilot(def.id)
 	for def in _waiting:
@@ -89,9 +91,9 @@ func _open_select() -> void:
 func _cards_and_keys() -> void:
 	await _open_select()
 	var cards: Array = _game.screens.class_cards()
-	_t.eq("everything freed offers exactly three", cards.map(func(c): return c.def.id), CHOICE)
+	_t.eq("everything freed offers exactly five", cards.map(func(c): return c.def.id), CHOICE)
 	_t.check("and none of them is locked", cards.all(func(c): return not c.locked))
-	_t.eq("the cards count one, two, three", cards.map(func(c): return c.key), ["key_1", "key_2", "key_3"])
+	_t.eq("the cards count one to five", cards.map(func(c): return c.key), ["key_1", "key_2", "key_3", "key_4", "key_5"])
 	for i in range(CHOICE.size(), 9):
 		_game.screen_key(KEY_1 + i)
 	_t.eq("no further number starts anybody", _game.flow.state_name(), "class_select")
@@ -111,12 +113,12 @@ func _names_nobody(where: String, text: String) -> void:
 
 func _pages(profile) -> void:
 	var read: Dictionary = CampMenu.reading(_game)
-	_t.eq("Camp counts the three", read["lines"][0], "3 / 3 pilots ready")
+	_t.eq("Camp counts the five", read["lines"][0], "5 / 5 pilots ready")
 	_names_nobody("Camp", "\n".join(read["lines"]))
 	var paint := CustomizePage.new()
 	root.add_child(paint)
 	paint.open(profile, _game.progress)
-	_t.eq("the paint page paints the three", ClassDef.all().map(func(def): return def.id).filter(paint.pick_pilot), CHOICE)
+	_t.eq("the paint page paints the five", ClassDef.all().map(func(def): return def.id).filter(paint.pick_pilot), CHOICE)
 	_t.eq("and has a portrait for each", paint.find_children("Portrait_*", "Button", true, false).map(func(b): return String(b.name).trim_prefix("Portrait_")), CHOICE)
 	paint.free()
 	var orders := WorkOrdersPage.new()
@@ -139,9 +141,9 @@ func _pages(profile) -> void:
 			_t.check("the trophy wall does not ask for %s" % id, not wall.rows.has(id))
 	var earned := Profile.new(DIR + "earned.json")
 	earned.load_profile()
-	earned.earn("brindle_mark_kest", 1.0)
+	earned.earn("brindle_mark_tally", 1.0)
 	wall.refresh(earned, _game.progress)
-	_t.check("an earned one stays on the wall", wall.rows.has("brindle_mark_kest"))
+	_t.check("an earned one stays on the wall", wall.rows.has("brindle_mark_tally"))
 	wall.free()
 
 
@@ -163,7 +165,7 @@ func _words() -> void:
 	_t.eq("the end of a shift shows an open lock beside these alone", ClassDef.all().map(func(def): return def.id).filter(MorningCard.shows_lock), CHOICE)
 
 
-# Everything the three can earn is earned. What only the four can open stays out of every offer.
+# Everything the five can earn is earned. What only the others can open stays out of every offer.
 func _parts() -> void:
 	var rich := Profile.new(DIR + "rich.json")
 	rich.load_profile()
@@ -181,10 +183,12 @@ func _parts() -> void:
 	for id in ShiftBoard.opened_items(rich):
 		Parts.opened_items[id] = true
 	_t.check("the shift board opens its other parts", Parts.opened_items.has("strike_pocket") and Parts.opened_items.has("reserve_tank"))
+	var of_jobs: Array[String] = ["ring_wave", "flywheel", "long_lane", "warhead_slug", "heavy_breech"]
+	var _told: bool = _t.check("and the parts of Kest's and Tarn's jobs", Parts.opened_items.has_all(of_jobs), str(Parts.opened_items.keys()))
 	for pilot in CHOICE:
 		var pool: Array = Parts.offer_pool(pilot, ItemGen.RARITIES)
 		_t.check("%s is offered an opened part" % pilot, pool.has("strike_pocket"))
-		for id in ["warhead_slug", "ring_wave", "salvage_drone", "flywheel", "long_lane", "heavy_breech"]:
+		for id in ["salvage_drone"]:
 			_t.check("%s is never offered %s" % [pilot, id], not pool.has(id))
 	Parts.opened_items = was
 
@@ -216,39 +220,40 @@ func _logbook() -> void:
 	codex.storage_dir = DIR
 	for entry in CombatCodex.all():
 		codex.declare(entry)
-	var kits: Array = CombatCodex.ENTRIES.filter(func(row): return row.has("kit")).map(func(row): return row["id"])
-	_t.eq("thirteen rows are about the moves of the four", kits.size(), 13)
+	var kits: Array = CombatCodex.ENTRIES.filter(func(row: Dictionary) -> bool: return ClassDef.waits_for_body(str(row.get("kit", "")))).map(func(row): return row["id"])
+	_t.eq("four rows are about the moves of those who wait", kits.size(), 4)
 	var page := LogbookPage.new()
 	root.add_child(page)
 	page.refresh(codex, fresh)
 	var listed: int = page.rows.size()
 	_t.check("the Logbook lists none of them", listed > 0 and not kits.any(func(id): return page.rows.has(id)))
 	_t.check("and counts none", _text_under(page).contains("0 of %d field entries" % listed))
-	codex.mark_known("kest_homecoming")
+	codex.mark_known("tally_eyeshade")
 	page.refresh(codex, fresh)
-	_t.check("one that was found is listed", page.rows.has("kest_homecoming") and _text_under(page).contains("1 of %d field entries" % (listed + 1)))
+	_t.check("one that was found is listed", page.rows.has("tally_eyeshade") and _text_under(page).contains("1 of %d field entries" % (listed + 1)))
 	page.show_tab("arcs")
 	for def in _waiting:
 		var cast := "patch" if def.id == "line_splicer" else String(def.id)
 		page.open_arc(cast)
 		_t.check("no chapter asks to fly %s" % def.display_name, not page.detail.text.contains("flying %s" % def.display_name) and not page.detail.text.contains("Fly %s" % def.display_name), page.detail.text)
-	_t.eq("Kest's card has the one chapter that is told", PilotStory.card_for(KEST, fresh)["total"], 1)
-	_t.eq("Sable's has all five", PilotStory.card_for("pylon_engineer", fresh)["total"], 5)
-	fresh.earn("dig_mark_kest", 1.0)
-	_t.eq("a chapter that was told stays", PilotStory.card_for(KEST, fresh)["punched"], 2)
+	_t.eq("Tally's card has the one chapter that is told", PilotStory.card_for(TALLY, fresh)["total"], 1)
+	for id: String in ["pylon_engineer", KEST, "tarn"]:
+		_t.eq("%s's has all five" % id, PilotStory.card_for(id, fresh)["total"], 5)
+	fresh.earn("dig_mark_tally", 1.0)
+	_t.eq("a chapter that was told stays", PilotStory.card_for(TALLY, fresh)["punched"], 2)
 	page.show_tab("pairs")
-	_t.check("a pairing has somebody who can ride", page.pair_rows.size() == 15 and not page.pair_rows.has("kest_tarn") and page.pair_rows.has("kest_sable"), str(page.pair_rows.keys()))
-	_t.check("and only those are counted", _text_under(page).contains("0 of 15 pilot pairings"))
-	codex.mark_known("pair.kest_tarn.3")
+	_t.check("a pairing has somebody who can ride", page.pair_rows.size() == 20 and not page.pair_rows.has("patch_tally") and page.pair_rows.has("kest_sable"), str(page.pair_rows.keys()))
+	_t.check("and only those are counted", _text_under(page).contains("0 of 20 pilot pairings"))
+	codex.mark_known("pair.patch_tally.3")
 	page.show_tab("pairs")
-	_t.check("a finished one is listed and counted", page.pair_rows.has("kest_tarn") and _text_under(page).contains("1 of 16 pilot pairings"))
+	_t.check("a finished one is listed and counted", page.pair_rows.has("patch_tally") and _text_under(page).contains("1 of 21 pilot pairings"))
 	page.free()
 	codex.free()
 
 
 # A paint nobody can wear is given and not announced.
 func _cards() -> void:
-	_t.eq("the Waking's card names no paint", Achievements.toast_text("waking_stilled"), "Waking Stilled")
+	var _named: bool = _t.check("the Waking's card names its paint once Tarn can wear it", Achievements.toast_text("waking_stilled").contains("New look"), Achievements.toast_text("waking_stilled"))
 	_t.check("another card still does", Achievements.toast_text("kills_1000").contains("New look"))
 	for pilot in Secrets.PAINT_ROWS:
 		var id: String = Secrets.PAINT_ROWS[pilot]
@@ -259,28 +264,28 @@ func _cards() -> void:
 	_t.check("the Waking still pays its paint into the save", _game.ctx.profile.has_cosmetic("paint_tarn_dig"))
 
 
-# An older save has one of the four pinned, and named as the last pilot.
+# An older save has the job of one who waits pinned, and named as the last pilot.
 func _orders_kept() -> void:
 	var path := DIR + "old.json"
 	var old := Profile.new(path)
 	old.load_profile()
 	for def in ClassDef.all():
 		old.unlock_pilot(def.id)
-	old.set_last_pilot(KEST)
-	old.camp_set(WorkOrders.CAMP_KEY, {"pinned": ["wo_kest_1"]})
+	old.set_last_pilot(TALLY)
+	old.camp_set(WorkOrders.CAMP_KEY, {"pinned": ["wo_tally_1"]})
 	_t.check("an older save is written", old.save(), old.last_error)
 	var profile := Profile.new(path)
 	profile.load_profile()
-	_t.eq("Kest's job is not shown", WorkOrders.active_ids(profile), [])
+	_t.eq("Tally's job is not shown", WorkOrders.active_ids(profile), [])
 	var pinned: Array = WorkOrders.ensure_default_pin(profile)
 	_t.check("another job takes the clip", pinned.size() == 1 and not WorkOrders.waits_for_body(pinned[0]), str(pinned))
 	WorkOrders.unpin(profile, pinned[0])
 	profile.save()
 	var again := Profile.new(path)
 	again.load_profile()
-	_t.check("the save still holds Kest's job", (again.camp_get(WorkOrders.CAMP_KEY)["pinned"] as Array).has("wo_kest_1"), str(again.camp_get(WorkOrders.CAMP_KEY)))
+	_t.check("the save still holds Tally's job", (again.camp_get(WorkOrders.CAMP_KEY)["pinned"] as Array).has("wo_tally_1"), str(again.camp_get(WorkOrders.CAMP_KEY)))
 	_t.check("and every freed pilot", ClassDef.all().all(func(def): return def.starter or again.has_pilot(def.id)))
-	_t.eq("and the last pilot", again.last_pilot(), KEST)
+	_t.eq("and the last pilot", again.last_pilot(), TALLY)
 
 
 func _starts() -> void:
@@ -311,16 +316,16 @@ func _starts() -> void:
 
 
 func _saved_run(profile) -> void:
-	_game.flow.launch_from_title(ClassDef.by_id(KEST))
+	_game.flow.launch_from_title(ClassDef.by_id(TALLY))
 	await _frames(2)
 	_game.run.add_cogs(7)
 	_game.flow.enter_stage(2, Vector3(0.0, 0.0, 14.0), false)
 	var id: String = _game.run.run_id
 	_game.flow.show_title()
 	await _frames(3)
-	_t.eq("Kest was the last pilot", profile.last_pilot(), KEST)
-	_t.eq("the next run goes to the first of the three", _game.gate_pilot().id, CHOICE[0])
-	_t.eq("Kest's own run is still offered", _game.gate_label(), "Continue as Kest")
-	_t.check("and goes on", _game.flow.resume_run() and _game.run.run_id == id and _game.run.class_id() == KEST and _game.run.stage == 2,
+	_t.eq("Tally was the last pilot", profile.last_pilot(), TALLY)
+	_t.eq("the next run goes to the first of the five", _game.gate_pilot().id, CHOICE[0])
+	_t.eq("Tally's own run is still offered", _game.gate_label(), "Continue as Tally")
+	_t.check("and goes on", _game.flow.resume_run() and _game.run.run_id == id and _game.run.class_id() == TALLY and _game.run.stage == 2,
 		"%s as %s in stage %d" % [_game.run.run_id, _game.run.class_id(), _game.run.stage])
-	_t.eq("Kest stays the last pilot in the save", profile.last_pilot(), KEST)
+	_t.eq("Tally stays the last pilot in the save", profile.last_pilot(), TALLY)

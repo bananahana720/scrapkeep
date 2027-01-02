@@ -41,7 +41,7 @@ var gives_way := Callable()
 var _way := Vector3.ZERO
 var _weight := 0.0
 var _big := false
-var _level := DamageRule.Hurt.LOT
+var _level := DamageRule.Hurt.LOT  # gone-name-ok
 var _age := SECONDS
 var _slid := false
 var _since_slid := INF
@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 # `way` points from the ball to where the blow came from, `weight` is what it cost. While one shows, only a
 # greater step or a dearer one of the same step takes its place. True when this one shows: from the next step on, which
 # knows where the ball is.
-func strike(way: Vector3, weight: float, big := false, level := DamageRule.Hurt.LOT) -> bool:
+func strike(way: Vector3, weight: float, big := false, level := DamageRule.Hurt.LOT) -> bool:  # gone-name-ok
 	if way.length_squared() < 0.0001 or (shown() and not _slid and (level < _level or (level == _level and weight <= _weight))):
 		return false
 	_way = way.normalized()
@@ -110,7 +110,7 @@ func shown() -> bool:
 
 
 static func seconds_of(level: int) -> float:
-	return SECONDS * (1.0 if level == DamageRule.Hurt.LOT else LITTLE_SECONDS)
+	return SECONDS * (1.0 if level == DamageRule.Hurt.LOT else LITTLE_SECONDS)  # gone-name-ok
 
 
 ## How long this one stays.
@@ -119,7 +119,7 @@ func seconds() -> float:
 
 
 func span() -> float:
-	return (BIG_SPAN if _big else SPAN) * (1.0 if _level == DamageRule.Hurt.LOT else LITTLE_SPAN)
+	return (BIG_SPAN if _big else SPAN) * (1.0 if _level == DamageRule.Hurt.LOT else LITTLE_SPAN)  # gone-name-ok
 
 
 # Its middle, as a direction from the ball on the screen.
@@ -173,7 +173,7 @@ func _draw() -> void:
 	if _slid:
 		_draw_slide(strength)
 		return
-	var lot := _level == DamageRule.Hurt.LOT
+	var lot := _level == DamageRule.Hurt.LOT  # gone-name-ok
 	var thick := 1.0 if lot else LITTLE_DEPTH
 	var colour := Palette.SLATE if _level == DamageRule.Hurt.NONE else Palette.HAZARD
 	var depth := maxf(_px * (BIG_DEPTH if _big else DEPTH), MIN_PX) * thick * lerpf(1.0, 0.6, _age / seconds())

@@ -3461,15 +3461,23 @@ func _make_bite_body(body_name: String, at: Vector3, radius: float, parent: Node
 	body.position = at
 	var col := CollisionShape3D.new()
 	# Only grapple rays read this volume. The device keeps its own physical shape.
-	var sphere := SphereMesh.new()
-	sphere.radius = radius
-	sphere.height = radius * 2.0
-	sphere.radial_segments = 8
-	sphere.rings = 3
-	col.shape = sphere.create_convex_shape()
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = bite_points(radius)
+	col.shape = hull
 	body.add_child(col)
 	parent.add_child(body)
 	return body
+
+
+# The corners of a round grip: two poles and three rings of eight. Counted here, because a hull made by the mesh itself
+# reads it back from the graphics card, and one that is not there yet comes back as a single point.
+static func bite_points(radius: float) -> PackedVector3Array:
+	var points := PackedVector3Array([Vector3.UP * radius, Vector3.DOWN * radius])
+	for ring: float in [0.25, 0.5, 0.75]:
+		var down := Vector3.UP.rotated(Vector3.RIGHT, PI * ring) * radius
+		for k in 8:
+			points += PackedVector3Array([down.rotated(Vector3.UP, TAU * k / 8.0)])
+	return points
 
 
 static func _set_bite_enabled(body: Variant, enabled: bool) -> void:

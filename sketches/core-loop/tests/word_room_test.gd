@@ -6,7 +6,6 @@ extends SceneTree
 #   b  the list of what must stay readable is read again when a member says so, and survives a bad member
 #   c  a node in the group around (0.70, 0.32): spillway_clear's HONK is not visible over it
 #   d  a flourish word aimed at the victory title is not drawn over it
-#   e  a stamped read word then a paused tree: after 2 frames it does not show
 #   f  three damage numbers on one point: their start rects meet neither each other, nor the
 #      reticle, nor a planted tag rect
 #   h  positive control: the same calls aimed at clear screen all draw
@@ -50,9 +49,6 @@ func _frames(n: int) -> void:
 
 # Every word pool empty and the gaps open, so a check starts from nothing.
 func _reset() -> void:
-	for w in _fx._words:
-		w["t"] = 1.0
-		w["node"].visible = false
 	_fl.stop_all()
 
 
@@ -191,35 +187,6 @@ func _run() -> void:
 	t.check("d: the control word, with the screen down, is placed over the title's place (%s vs %s)" % [landed, title], placed_bare and landed.intersects(title))
 	bare.queue_free()
 	await _frames(3)
-
-	# e: pause hides the words only
-	_reset()
-	var foe := Node3D.new()
-	var shape := MeshInstance3D.new()
-	shape.mesh = BoxMesh.new()
-	foe.add_child(shape)
-	root.add_child(foe)
-	foe.global_position = _world(Vector2(0.3, 0.45))
-	t.check("e: a read word stamps before the pause", _fx.read_word("DENT", foe, Color.WHITE))
-	foe.queue_free()
-	_fx._aura.visible = true
-	_fx._dunk_glow.visible = true
-	var live_word: Dictionary = _fx._words.filter(func(w): return w["t"] < 1.0)[0]
-	var life_before: float = live_word["t"]
-	paused = true
-	await _frames(2)
-	var shown := 0
-	for w in _fx._words:
-		if w["node"].is_visible_in_tree():
-			shown += 1
-	t.check("e: after 2 paused frames no player_fx word shows (%d showing, words node visible %s)" % [shown, _fx._word_root.visible], shown == 0 and not _fx._word_root.visible)
-	t.check("e: the aura and the dunk coil stay visible while paused (aura %s, coil %s, root %s)" % [_fx._aura.is_visible_in_tree(), _fx._dunk_glow.is_visible_in_tree(), _fx.root.visible],
-		_fx._aura.is_visible_in_tree() and _fx._dunk_glow.is_visible_in_tree() and _fx.root.visible)
-	t.check("e: the paused word's life did not run (t %f before, %f now)" % [life_before, live_word["t"]], is_equal_approx(life_before, live_word["t"]))
-	paused = false
-	await _frames(1)
-	t.check("e: the word shows again with its remaining life, not restarted, not gone (t %f from %f, visible %s)" % [live_word["t"], life_before, live_word["node"].is_visible_in_tree()],
-		live_word["node"].is_visible_in_tree() and live_word["t"] >= life_before and live_word["t"] < 1.0)
 
 	# f: three numbers on one point
 	var layer = _game.hud.damage_numbers

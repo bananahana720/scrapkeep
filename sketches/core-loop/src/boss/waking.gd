@@ -503,7 +503,7 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			if clock - _last_broom > 1.0:
 				_tell("missed")
 		_broom_side = side
-		if clock - _last_broom > DamageRule.BIG_HIT_GAP_S and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
+		if clock - _last_broom > DamageRule.BIG_HIT_GAP_S and floors.age - floors.thrown > DamageRule.BOSS_SPARES_S and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
 			_last_broom = clock
 			# It throws the ball ahead of itself, a little faster than it comes, so one pass strikes once.
 			var ahead := maxf(11.0, absf(floors.broom_rate()) * flat.length() + 2.0)
@@ -695,6 +695,9 @@ func _hurt(kind: String, push: Vector3) -> void:
 	if not active():
 		return
 	floors.thrown = floors.age
+	if kind == "broom":
+		floors.take_back()
+		_clear_blow()
 	ctx.player.add_velocity(DamageRule.shove(ctx.player.state.velocity, push))
 
 

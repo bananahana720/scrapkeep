@@ -10,6 +10,7 @@ const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const PilotVault := preload("res://src/presentation/pilot_vault.gd")
 const Mecha := preload("res://src/presentation/mecha_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const WeaponRecoil := preload("res://src/presentation/weapon_recoil.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const NODE_NAME := "PilotLiveliness"
@@ -24,7 +25,10 @@ const MAX_RECOIL_RAD := deg_to_rad(18.0)
 const GFORCE_MULT := 1.22
 const STEP_SMOOTH := 0.0
 const STEP_30 := 30.0
-const STEP_HZ := STEP_30
+# Pilots move smoothly, ears and tails too. The machines keep their steps.
+const STEP_HZ := STEP_SMOOTH
+# How far the levers slide towards the pilot for each radian that a shot pushes the hands.
+const YOKE_GIVE_M := 0.35
 const FIXED_SUBSTEP := 1.0 / 360.0
 const DOME_CLEARANCE_RADIUS_M := 0.94
 const VERLET_CHAINS := {
@@ -68,6 +72,7 @@ var _bounce := 0.0
 var _bounce_vel := 0.0
 var _recoil := 0.0
 var _recoil_vel := 0.0
+var _shot := WeaponRecoil.new()
 var _secondary_lag := 0.0
 var _secondary_vel := 0.0
 var _throttle := 0.0
@@ -200,6 +205,7 @@ func reset_state() -> void:
 	_bounce_vel = 0.0
 	_recoil = 0.0
 	_recoil_vel = 0.0
+	_shot.fade(1.0)
 	_secondary_lag = 0.0
 	_secondary_vel = 0.0
 	_throttle = 0.0
@@ -370,7 +376,8 @@ func _step_fixed_substep(
 	_recoil_vel += recoil_acc * h
 	_recoil = clampf(_recoil + _recoil_vel * h, -MAX_RECOIL_RAD, MAX_RECOIL_RAD)
 
-	var sec_drive := _bank * 0.85 + _bounce * 1.4 - _recoil * 0.9
+	_shot.step(h)
+	var sec_drive := _bank * 0.85 + _bounce * 1.4 - _pushed_back() * 0.9
 	var sec_acc := (sec_drive - _secondary_lag) * 82.0 - _secondary_vel * 9.0
 	_secondary_vel += sec_acc * h
 	_secondary_lag = clampf(_secondary_lag + _secondary_vel * h, -0.55, 0.55)
@@ -414,22 +421,22 @@ func _step_verlet_chains(h: float, prof: Dictionary) -> void:
 		var target := Vector2.ZERO
 		match chain_name:
 			"tail.01":
-				target = Vector2((_bounce * 0.25 - _recoil * 0.20) * tail_g, (sin(_phase * 1.5) * deg_to_rad(5.5) - _bank * 0.72) * tail_g)
+				target = Vector2((_bounce * 0.25 - _pushed_back() * 0.20) * tail_g, (sin(_phase * 1.5) * deg_to_rad(5.5) - _bank * 0.72) * tail_g)
 			"tail.02":
 				var p1: Vector2 = _verlet_pos.get("tail.01", Vector2.ZERO)
-				target = Vector2((_bounce * 0.35 - _recoil * 0.28) * tail_g + p1.x * 0.35, (sin(_phase * 1.5 - 0.55) * deg_to_rad(6.5) - _bank * 0.88) * tail_g + p1.y * 0.35)
+				target = Vector2((_bounce * 0.35 - _pushed_back() * 0.28) * tail_g + p1.x * 0.35, (sin(_phase * 1.5 - 0.55) * deg_to_rad(6.5) - _bank * 0.88) * tail_g + p1.y * 0.35)
 			"ear.L":
-				target = Vector2((_bounce * 0.55 - _recoil * 0.45) * ear_g, ((_secondary_lag * 0.65 + breath * deg_to_rad(3.0)) + _bank * 0.35) * ear_g)
+				target = Vector2((_bounce * 0.55 - _pushed_back() * 0.45) * ear_g, ((_secondary_lag * 0.65 + breath * deg_to_rad(3.0)) + _bank * 0.35) * ear_g)
 			"ear.R":
-				target = Vector2((_bounce * 0.55 - _recoil * 0.45) * ear_g, (-(_secondary_lag * 0.65 + breath * deg_to_rad(3.0)) + _bank * 0.35) * ear_g)
+				target = Vector2((_bounce * 0.55 - _pushed_back() * 0.45) * ear_g, (-(_secondary_lag * 0.65 + breath * deg_to_rad(3.0)) + _bank * 0.35) * ear_g)
 			"crest":
-				target = Vector2((_secondary_lag * 0.50 + absf(_recoil) * 0.85 + breath * deg_to_rad(2.5)) * crest_g, sway * crest_g * 0.5)
+				target = Vector2((_secondary_lag * 0.50 + absf(_pushed_back()) * 0.85 + breath * deg_to_rad(2.5)) * crest_g, sway * crest_g * 0.5)
 			"curl.L":
-				target = Vector2((_bounce * 0.32 - _recoil * 0.28) * ear_g, (_secondary_lag * 0.45 + sway + _bank * 0.25) * ear_g)
+				target = Vector2((_bounce * 0.32 - _pushed_back() * 0.28) * ear_g, (_secondary_lag * 0.45 + sway + _bank * 0.25) * ear_g)
 			"curl.R":
-				target = Vector2((_bounce * 0.32 - _recoil * 0.28) * ear_g, (-_secondary_lag * 0.45 + sway + _bank * 0.25) * ear_g)
+				target = Vector2((_bounce * 0.32 - _pushed_back() * 0.28) * ear_g, (-_secondary_lag * 0.45 + sway + _bank * 0.25) * ear_g)
 			"goggles":
-				target = Vector2(clampf((_bounce * 0.22 - _recoil * 0.16) * gog_g, -deg_to_rad(2.5), deg_to_rad(2.5)), 0.0)
+				target = Vector2(clampf((_bounce * 0.22 - _pushed_back() * 0.16) * gog_g, -deg_to_rad(2.5), deg_to_rad(2.5)), 0.0)
 
 		var tug: Vector2 = _tug.get(chain_name, Vector2.ZERO)
 		if tug != Vector2.ZERO:
@@ -508,6 +515,14 @@ func trigger_recoil(strength: float = 1.0) -> void:
 	_secondary_vel -= 1.8 * s
 
 
+## `way` is where the shot goes, in the world.
+func trigger_shot(weapon: String, way: Vector3, power := 1.0) -> void:
+	var skel := get_skeleton()
+	if is_reduced_motion() or skel == null:
+		return
+	_shot.shot(weapon, skel.global_basis.inverse() * way, power)
+
+
 func trigger_landing(impact: float = 1.0) -> void:
 	if is_reduced_motion():
 		return
@@ -543,6 +558,9 @@ func snapshot() -> Dictionary:
 		"lean": _lean,
 		"bounce": _bounce,
 		"recoil": _recoil,
+		"shot_hands": _shot.hands,
+		"shot_chest": _shot.chest,
+		"shot_head": _shot.head,
 		"secondary_lag": _secondary_lag,
 		"throttle": _throttle,
 		"substep_count": _substep_count,
@@ -600,6 +618,10 @@ func _apply_dome_cleared_chain(skel: Skeleton3D, chain_name: String, pitch_rad: 
 		_apply_world_axis_rotation(skel, chain_name, Vector3.RIGHT, pitch_rad * w * scale)
 
 
+func _pushed_back() -> float:
+	return _recoil + _shot.chest.x
+
+
 func _breath_signal() -> float:
 	return sin(_phase) * 0.72 + sin(_phase * 2.0 + 0.6) * 0.28
 
@@ -616,6 +638,7 @@ func _decay_to_zero(dt: float) -> void:
 	_bounce_vel = 0.0
 	_recoil = lerpf(_recoil, 0.0, k)
 	_recoil_vel = 0.0
+	_shot.fade(k)
 	_secondary_lag = lerpf(_secondary_lag, 0.0, k)
 	_secondary_vel = 0.0
 	_throttle = lerpf(_throttle, 0.0, k)
@@ -643,8 +666,8 @@ func _apply_cockpit_controls(weight: float) -> void:
 				var roll := clampf(_bank * 0.48 * weight, -deg_to_rad(10.0), deg_to_rad(10.0))
 				if _vault != null:
 					roll += _vault.yoke_roll() * weight
-				var pitch := clampf((_lean * 0.35 + _recoil * 0.45) * weight, -deg_to_rad(8.0), deg_to_rad(9.0))
-				node.transform = rest * Transform3D(Basis.from_euler(Vector3(pitch, 0.0, roll)), Vector3.ZERO)
+				var pitch := clampf((_lean * 0.35 + _recoil * 0.45 + _shot.hands.x * 0.6) * weight, -deg_to_rad(8.0), deg_to_rad(9.0))
+				node.transform = rest * Transform3D(Basis.from_euler(Vector3(pitch, _shot.hands.y * weight, roll)), Vector3(0.0, 0.0, _shot.hands.x * YOKE_GIVE_M * weight))
 			"throttle":
 				var throw_x := -(_throttle * deg_to_rad(32.0) + _recoil * 0.35) * weight
 				node.transform = rest * Transform3D(Basis(Vector3.RIGHT, throw_x), Vector3.ZERO)
@@ -758,21 +781,24 @@ func _pose_driving(skel: Skeleton3D, w: float, grip: Vector2) -> void:
 	var breath := _breath_signal() * w
 	var sway := sin(_phase * 0.5 + 0.9) * deg_to_rad(1.6) * w
 
-	var spine1_pitch := clampf((breath * deg_to_rad(2.2) - _lean * 0.22 + _bounce * 0.30 + _recoil * 0.90) * w, -deg_to_rad(6.0), deg_to_rad(18.0))
-	var spine2_pitch := clampf((breath * deg_to_rad(3.2) - _lean * 0.25 + _bounce * 0.38 + _recoil * 1.15) * w, -deg_to_rad(6.0), deg_to_rad(20.0)) - bow * w
-	var spine1_roll := clampf((_bank * 0.36 + sway * 0.5) * w, -deg_to_rad(10.0), deg_to_rad(10.0))
-	var spine2_roll := clampf((_bank * 0.44 + sway) * w, -deg_to_rad(11.0), deg_to_rad(11.0))
+	var spine1_pitch := clampf((breath * deg_to_rad(2.2) - _lean * 0.22 + _bounce * 0.30 + _recoil * 0.90 + _shot.chest.x * 0.8) * w, -deg_to_rad(12.0), deg_to_rad(18.0))
+	var spine2_pitch := clampf((breath * deg_to_rad(3.2) - _lean * 0.25 + _bounce * 0.38 + _recoil * 1.15 + _shot.chest.x) * w, -deg_to_rad(12.0), deg_to_rad(20.0)) - bow * w
+	var spine1_roll := clampf((_bank * 0.36 + sway * 0.5 + _shot.chest.z * 0.5) * w, -deg_to_rad(10.0), deg_to_rad(10.0))
+	var spine2_roll := clampf((_bank * 0.44 + sway + _shot.chest.z * 0.5) * w, -deg_to_rad(11.0), deg_to_rad(11.0))
 
 	_apply_world_axis_rotation(skel, "spine_01", Vector3.RIGHT, spine1_pitch)
 	_apply_world_axis_rotation(skel, "spine_01", Vector3.BACK, spine1_roll)
 	_apply_world_axis_rotation(skel, "spine_02", Vector3.RIGHT, spine2_pitch)
 	_apply_world_axis_rotation(skel, "spine_02", Vector3.BACK, spine2_roll)
+	_apply_world_axis_rotation(skel, "spine_02", Vector3.UP, _shot.chest.y * w)
+	# The head stays where it was for a moment and then comes after.
+	var nod := (_shot.head - _shot.chest) * w
 
 	var neck_yaw := _look_yaw * 0.38 * w
-	var head_yaw := _look_yaw * 0.62 * w
+	var head_yaw := _look_yaw * 0.62 * w + nod.y
 	var neck_pitch := clampf((-breath * deg_to_rad(1.2) + _look_pitch * 0.40 + _recoil * 0.50) * w, -deg_to_rad(5.0), deg_to_rad(16.0))
-	var head_pitch := clampf((-breath * deg_to_rad(1.6) + _look_pitch * 0.55 + _bounce * 0.18 + _recoil * 0.68) * w, -deg_to_rad(5.0), deg_to_rad(18.0))
-	var head_roll := (-_bank * 0.26) * w
+	var head_pitch := clampf((-breath * deg_to_rad(1.6) + _look_pitch * 0.55 + _bounce * 0.18 + _recoil * 0.68) * w + nod.x * 1.4, -deg_to_rad(8.0), deg_to_rad(18.0))
+	var head_roll := (-_bank * 0.26) * w + nod.z
 
 	_apply_world_axis_rotation(skel, "neck", Vector3.UP, neck_yaw)
 	_apply_world_axis_rotation(skel, "neck", Vector3.RIGHT, neck_pitch)
@@ -780,7 +806,7 @@ func _pose_driving(skel: Skeleton3D, w: float, grip: Vector2) -> void:
 	_apply_world_axis_rotation(skel, "head", Vector3.RIGHT, head_pitch)
 	_apply_world_axis_rotation(skel, "head", Vector3.BACK, head_roll)
 
-	var sh_lift := (breath * deg_to_rad(2.2) + _recoil * 0.35) * w
+	var sh_lift := (breath * deg_to_rad(2.2) + (_recoil + absf(_shot.hands.x)) * 0.35) * w
 	_apply_world_axis_rotation(skel, "shoulder.L", Vector3.BACK, sh_lift)
 	_apply_world_axis_rotation(skel, "shoulder.R", Vector3.BACK, -sh_lift)
 	var yoke_node = _controls.get("yoke")
@@ -789,8 +815,8 @@ func _pose_driving(skel: Skeleton3D, w: float, grip: Vector2) -> void:
 		_couple_arm_to_grip(skel, "upper_arm.L", "lower_arm.L", "hand.L", yxf * PilotGearKit.YOKE_GRIP_LOCAL_L, 0.98 * w * grip.x)
 		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", yxf * PilotGearKit.YOKE_GRIP_LOCAL_R, 0.98 * w * grip.y)
 	else:
-		_apply_world_axis_rotation(skel, "upper_arm.L", Vector3.RIGHT, (-_recoil * 0.35) * w)
-		_apply_world_axis_rotation(skel, "upper_arm.R", Vector3.RIGHT, (-_recoil * 0.35) * w)
+		_apply_world_axis_rotation(skel, "upper_arm.L", Vector3.RIGHT, (-(_recoil + _shot.hands.x) * 0.35) * w)
+		_apply_world_axis_rotation(skel, "upper_arm.R", Vector3.RIGHT, (-(_recoil + _shot.hands.x) * 0.35) * w)
 
 
 func _process_modification() -> void:

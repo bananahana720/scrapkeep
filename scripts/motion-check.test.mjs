@@ -191,6 +191,22 @@ test("an elbow that bends backwards is named with clip, joint and moment", () =>
   assert.match(fault.text, /^bend -\d/);
 });
 
+test("a hinge keeps to its own axis, its angles and its speed", () => {
+  const swing = (most) => ({ nod: { seconds: 1, moves: { head: (s) => most * smooth(s) } } });
+  const hinged = (hinges, most) =>
+    check(glb(swing(most)), {
+      model: "gate",
+      table: { families: {}, models: { gate: { hinges } } },
+    }).clips[0].faults.map((f) => `${f.kind} ${f.joint} ${f.how ?? ""}`.trim());
+  assert.deepEqual(hinged({ "hea*": { x: [0, 90], speed: 200 } }, 60), []);
+  assert.deepEqual(hinged({ head: { x: [0, 90] } }, 100), ["limit head x above"]);
+  assert.deepEqual(hinged({ head: { x: [0, 90] } }, -20), ["limit head x below"]);
+  assert.deepEqual(hinged({ head: { z: [0, 90] } }, 60), ["limit head x above"]);
+  assert.deepEqual(hinged({ head: { x: [0, 90], speed: 50 } }, 60), ["speed head"]);
+  assert.throws(() => hinged({ lid: { x: [0, 90] } }, 60), /no such part/);
+  assert.throws(() => hinged({ head: { x: [0, 9], y: [0, 9] } }, 60), /give one of/);
+});
+
 test("a joint that jumps for one key snaps, a fast blow over several keys does not", () => {
   const jump = { hit: { seconds: 1, moves: { "hand.L": (s) => (s > 0.5 ? 40 : 0) } } };
   assert.deepEqual(found(jump), ["hit snap hand.L turn"]);
