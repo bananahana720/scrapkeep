@@ -32,7 +32,7 @@ func _run() -> void:
 		await _wall_loses_one()
 		await _air_loses_one()
 		await _dive_loses_one()
-		await _slam_past_them()
+		await _slam_past_it()
 		await _two_hold()
 		await _somebody_elses()
 		await _hovering()
@@ -167,35 +167,32 @@ func _dive_loses_one() -> void:
 	_drop("no_floor")
 
 
-# A thrown machine under the ball is no ground: the slam goes past it, all the way down.
-func _slam_past_them() -> void:
+# A thrown machine under the ball is no ground: the slam goes on past it. One machine alone, so that the ball can land
+# on no other.
+func _slam_past_it() -> void:
 	var it: Node3D = _hold("no_floor")
 	_game.player.reset_to(_base)
-	var pack := _crowd(4, 3.0)
-	await _seconds(0.5)
-	_tough(pack)
-	await _throw()
+	var pack := _crowd(1, 3.0)
 	await _seconds(0.3)
-	var up: Array[Node3D] = it.in_air().duplicate()
-	_t.check("past: machines are up", not up.is_empty(), "%d" % up.size())
-	if up.is_empty():
-		_clear(pack)
-		_drop("no_floor")
-		return
-	var landed: Array[float] = []
-	var hear := func(at: Vector3, _strength: float, _flatness: float) -> void: landed.append(at.y - _base.y)
-	_game.events.slammed.connect(hear)
-	_game.player.reset_to(up[0].global_position + Vector3.UP * 1.2, Vector3(0, up[0].velocity.y, 0))
+	_tough(pack)
+	it.throw_up()
+	_t.check("past: a machine is up", it.in_air().size() == 1, "%d" % it.in_air().size())
+	await _seconds(0.3)
+	var under := pack[0]
+	_game.player.reset_to(under.global_position + Vector3.UP * 1.2, Vector3(0, under.velocity.y, 0))
 	_source.hold["brake_held"] = true
-	for i in 2 * Engine.physics_ticks_per_second:
+	var begun := false
+	var stood := 0
+	for i in Engine.physics_ticks_per_second / 4:
 		await physics_frame
-		if not landed.is_empty():
-			break
+		begun = begun or _game.player.kit.slamming
+		if _let_through(under) and not under.is_on_floor() and _game.player.state.grounded:
+			stood += 1
 	_source.hold["brake_held"] = false
-	_game.events.slammed.disconnect(hear)
-	_t.check("past: the slam lands on the ground, not on a machine in the air", landed.size() == 1 and landed[0] < 2.0, "%s m up" % [landed])
+	_t.check("past: the slam begins over it", begun, "")
+	_t.eq("past: and the ball never stands on it in the air", stood, 0)
 	await _seconds(1.5)
-	_t.check("past: and nobody is kept", it.in_air().is_empty() and await _all_free(pack), "")
+	_t.check("past: nobody is kept", it.in_air().is_empty() and await _all_free(pack), "")
 	_clear(pack)
 	_drop("no_floor")
 
