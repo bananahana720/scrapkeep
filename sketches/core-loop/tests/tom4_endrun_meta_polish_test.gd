@@ -284,19 +284,15 @@ func _test_radio_page() -> void:
 	radio.mixtapes[0]["ids"] = [takes[0]]
 	radio.station = Radio.LIVE
 	page.refresh(profile, radio)
-	_t.check("radio on_air indicator is off when not on mixtape", not page.on_air.live)
+	_t.check("the radio button is up while another station is on", not page.tune_button.button_pressed)
 
 	radio.station = Radio.MIXTAPE
 	radio.track = takes[0]
 	page.refresh(profile, radio)
-	_t.check("radio on_air indicator is live when tuned to mixtape", page.on_air.live)
+	_t.check("the radio button is down while the tape is on", page.tune_button.button_pressed)
 	_t.check("radio active TrackRow reflects playing state", page.tape_row(takes[0]).playing)
 
 	_set_reduced_motion(true)
-	page.on_air.set_live(true, takes[0])
-	var phase_before: float = page.on_air.phase
-	page.on_air._process(0.5)
-	_t.check("radio OnAirMeter holds static phase under reduced_motion", is_equal_approx(page.on_air.phase, phase_before))
 	page.visible = true
 	_t.check("radio open transition settles immediately under reduced_motion", is_equal_approx(page.modulate.a, 1.0))
 
