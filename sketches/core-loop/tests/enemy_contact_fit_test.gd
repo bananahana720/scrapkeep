@@ -146,7 +146,7 @@ func _warden(row: Dictionary) -> void:
 
 
 # A drone that leaves the hull takes no solid along, and gets it back where it sits down.
-func _drones_fly_off(mounting: String, warden) -> void:
+func _drones_fly_off(mounting: String, warden: Warden) -> void:
 	var skeletons: Array = warden.get_node("HeroWarden").find_children("*", "Skeleton3D", true, false)
 	var flock: Skeleton3D = skeletons.filter(func(s: Skeleton3D) -> bool: return s.find_bone("Drone0") >= 0)[0]
 	var bone := flock.find_bone("Drone0")
@@ -157,13 +157,14 @@ func _drones_fly_off(mounting: String, warden) -> void:
 		warden.wear_solid(skeletons.filter(func(s: Skeleton3D) -> bool: return s != flock)[0])
 		off.append(Array(warden.get_shape_owners()).filter(func(id: int) -> bool: return warden.is_shape_owner_disabled(id)).size())
 	# The plain drum is always off under a picture.
-	t.eq("warden %s: a drone is solid only on the hull" % mounting, off, [1, 2, 1])
+	var _ok := t.check("warden %s: a drone is solid only on the hull" % mounting, off == [1, 2, 1], str(off))
 
 
 # A ball that is still inside him when its time is up is put down clear of all of him.
-func _set_down_beside(mounting: String, warden) -> void:
-	var hold = game.player.exceptions
-	var ball: Node3D = game.player.body()
+func _set_down_beside(mounting: String, warden: Warden) -> void:
+	var player: PlayerBall = game.player
+	var hold: ExceptionHold = player.exceptions
+	var ball: Node3D = player.body()
 	var stood := ball.global_position
 	var inside := []
 	for k in 16:
@@ -179,8 +180,8 @@ func _set_down_beside(mounting: String, warden) -> void:
 		if not root.world_3d.direct_space_state.intersect_shape(query).is_empty():
 			inside.append(k)
 	# The next Warden turns to the ball, so it goes back to where it was.
-	game.player.reset_to(stood)
-	t.eq("warden %s: a ball set down beside him is clear of him" % mounting, inside, [])
+	player.reset_to(stood)
+	var _ok := t.check("warden %s: a ball set down beside him is clear of him" % mounting, inside.is_empty(), str(inside))
 
 
 # A full-size ball can pass under a raised tool even when the entire
