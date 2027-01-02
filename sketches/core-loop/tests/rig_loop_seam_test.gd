@@ -55,11 +55,9 @@ const LOOPS := [
 const KNOWN := {
 }
 
-const LOOP_SETTERS := ["boss/boss_model.gd", "boss/gale_loom_bash_toy.gd", "boss/hoist_maw_bash_toy.gd", "boss/kiln_heart_bash_toy.gd",
-	"boss/lockhouse_bash_toy.gd", "combat/linker.gd", "presentation/ambient_life.gd", "presentation/brindle_figure.gd",
+const LOOP_SETTERS := ["boss/boss_model.gd", "boss/lockhouse_bash_toy.gd", "combat/linker.gd", "presentation/ambient_life.gd", "presentation/brindle_figure.gd",
 	"presentation/craft_ball.gd", "presentation/hero_assets.gd", "presentation/highdraft_scenery.gd", "presentation/special_rig.gd"]
-const TOYS: Array[String] = ["res://src/boss/gale_loom_bash_toy.gd", "res://src/boss/hoist_maw_bash_toy.gd", "res://src/boss/kiln_heart_bash_toy.gd",
-	"res://src/boss/lockhouse_bash_toy.gd"]
+const TOYS: Array[String] = ["res://src/boss/lockhouse_bash_toy.gd"]
 const SCENERY_LOOPS := {"prop_sail.glb": ["wind", "wind_loop"], "prop_fan.glb": ["spin", "spin_loop"], "thermal_air.glb": ["rise", "rise_loop"]}
 const BrindleFigure := preload("res://src/presentation/brindle_figure.gd")
 
