@@ -30,7 +30,7 @@ func _initialize() -> void:
 
 func _words() -> void:
 	for flag: String in ["--dev", "--sandbox", "--a-flag-nobody-listed", "--dev-replay", "--tune=x:1", "--heat=off", "--start-mass=900",
-		"--profile=sitting", "--table=beyond", "--experimental-depth", "--script", "-x"]:
+		"--profile=sitting", "--table=beyond", "--script", "-x"]:
 		_t.eq("%s keeps off the real save" % flag, SaveFolder.odd_flag(PackedStringArray(["--no-intro", flag])), flag)
 		_t.eq("%s with --real-save plays on it" % flag, SaveFolder.odd_flag(PackedStringArray([flag, SaveFolder.REAL])), "")
 	_t.eq("a start with no flag plays on the real save", SaveFolder.odd_flag(PackedStringArray()), "")

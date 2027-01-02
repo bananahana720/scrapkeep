@@ -11,6 +11,7 @@ const Ground := preload("res://src/presentation/dam_ground.gd")
 const Glance := preload("res://src/presentation/dam_glance.gd")
 const Lesson := preload("res://src/presentation/dam_barrel.gd")
 const Shutter := preload("res://src/presentation/dam_shutter.gd")
+const Torn := preload("res://src/presentation/dam_torn.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
 const ReliefValve := preload("res://src/combat/relief_valve.gd")
@@ -104,6 +105,9 @@ var _ground := Ground.new()
 var _glance := Glance.new()
 var _lesson := Lesson.new()
 var _shutter := Shutter.new()
+var _torn := Torn.new()
+# His headlamps by side, each a shell and its glass.
+var _lamps: Array[Array] = []
 var _swings := Vector3.BACK
 var _shove := 1.0
 var _snap := 0.0
@@ -235,6 +239,11 @@ func build(w) -> void:
 	(clock.find_child("Lens_Back", true, false) as Node3D).visible = false
 	_core.add_child(_shutter)
 	_headlamps()
+	add_child(_torn)
+	var shell: Array[Node3D] = []
+	for kind: String in ["Drum*", "Dial*", "Hand*"]:
+		shell.append_array(clock.find_children(kind, "MeshInstance3D", true, false))
+	_torn.build(_core, shell, _coat, _face, _play)
 	_hang_valve()
 	var signals := _mount(_bar, SignalBox)
 	for i in 3:
@@ -274,8 +283,9 @@ func _hang_valve() -> void:
 # Beside the drum as the ball sees it, its foot in the shell and its wheel towards the ball.
 func _pose_valve(w: Object, driver: Object, dt: float) -> void:
 	var clock: Count = driver.get("count")
-	valve.visible = clock.phase > 1
 	var turns: bool = driver.call("valve_turns")
+	# Nothing new grows out of him while the blow still carries him, but a valve that can be shot is always seen.
+	valve.visible = clock.phase > 1 and (turns or not _torn.swings())
 	valve.turn(dt, turns)
 	var crew: Object = w.get("fleet")
 	if crew == null:
@@ -311,9 +321,11 @@ func _headlamps() -> void:
 	glass.height = LAMP_WIDE
 	for side in [-1.0, 1.0]:
 		var at := Vector3(SHOULDER.x * side, SHOULDER.y, 0.0)
-		_part(_heads, shell, at, _coat).rotation.x = PI * 0.5
+		var casing := _part(_heads, shell, at, _coat)
+		casing.rotation.x = PI * 0.5
 		var pane := _part(_heads, glass, at + Vector3.FORWARD * 0.95, _iron)
 		pane.rotation.x = PI * 0.5
+		_lamps.append([casing, pane])
 		_shells.append(pane)
 		PaintAhead.on(pane, _glass)
 
@@ -388,6 +400,8 @@ func pose(w, driver, dt: float) -> void:
 	elif not driver.riding:
 		sway = _flight(_shrugged)
 		_core.position = _core.position.lerp(Vector3(_aim * Count.PITCH, 9.0, 15.5), sway)
+	_torn.pose(dt)
+	_core.global_position = _torn.carried(_core.global_position)
 	_shake(c, dt)
 	_look_for(w, dt)
 	_pose_valve(w, driver, dt)
@@ -420,8 +434,9 @@ func pose(w, driver, dt: float) -> void:
 	var beat := 4 - c.lamps() if counting else 0
 	# Turn before the carriage finishes travelling, then face the approach.
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
-	_core.rotation.y = -0.72 * lead
-	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - 0.45 * _lesson.swing() - NOSE_UP * sway
+	_core.rotation.y = -0.72 * lead * _torn.settled()
+	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - 0.45 * _lesson.swing() - NOSE_UP * sway - _torn.tipped()
+	_core.rotation.z = _torn.lean()
 	if beat > 0 and beat != _beat:
 		var source := global_position + Vector3(base.x, 11, 20)
 		# Keep the bearing of the door, even past the mixer's 140 m cutoff.
@@ -449,7 +464,7 @@ func pose(w, driver, dt: float) -> void:
 		var cable := _cables[i]
 		var spool := _drums[i].global_position
 		# Anchor on the rear rim so the near cable clears oblique approaches.
-		var swivel := _core.global_position + Vector3((i * 2 - 1) * 2.7, 3.1, 2.7)
+		var swivel := _core.global_position + Vector3((i * 2 - 1) * 2.7, 3.1, 2.7).rotated(Vector3.BACK, _core.rotation.z)
 		var wire := swivel - spool
 		cable.global_transform = Transform3D(Basis.looking_at(wire).scaled_local(Vector3(1, 1, wire.length())), spool + wire * 0.5)
 		_claws[i].visible = c.phase < 3
@@ -576,6 +591,11 @@ func recoil(ball: Vector3, struck: bool, gate: int) -> void:
 	Fx.burst(self, "slam_dust", at + out * 4.6, 24, GREY, out, true)
 
 
+# Whether it still swings from a blow that did not count, or from a miss.
+func shrugs() -> bool:
+	return _shrugged < SHRUG
+
+
 static func _away(out: Vector3) -> Vector3:
 	var flat := Vector3(out.x, 0.0, out.z)
 	return Vector3.BACK if flat.length() < 0.1 else -flat.normalized()
@@ -610,6 +630,16 @@ func burst(at: Vector3) -> void:
 		_splash(at + Vector3.RIGHT * 4.0 * side, side)
 
 
+# A blow that counts and leaves him hanging: the `n`th piece goes, and the headlamp on that shoulder with it.
+# `line` is the share of a fine line the blow comes from.
+func tear(n: int, velocity: Vector3, line := 0.0) -> void:
+	_torn.tear(n, velocity, line)
+	_shutter.scale = Vector3(Torn.SLATS_LEFT, Torn.SLATS_LEFT, 1.0)
+	var shoulder := 1 if _torn.SIDE[n] < 90.0 else 0
+	for part: Node3D in _lamps[shoulder]:
+		part.visible = false
+
+
 # The last blow tears the drum off the face. It comes down beside the ball wherever the ball rolls meanwhile,
 # and its lamps go out one after the other. What is left of the machine goes when the river breaks through,
 # or with the park if the player leaves before.
@@ -631,6 +661,7 @@ func release(root: Node3D, player, events) -> void:
 	Fx.burst(self, "brass_spark", _core.global_position, 24, Color("ffc078"), Vector3.UP, true)
 	_heads.reparent(_core, true)
 	var from := _core.position
+	var askew := _core.rotation.z
 	var ball := [to_local(player.shown_position())]
 	var side := signf(from.x - ball[0].x) if absf(ball[0].x) < FALL_SIDE else -signf(ball[0].x)
 	if side == 0.0:
@@ -643,7 +674,7 @@ func release(root: Node3D, player, events) -> void:
 		var rest := Vector3(target.x + side * FALL_SIDE, 0.0, minf(target.z + FALL_AHEAD, FALL_LAST))
 		rest.y = _floor_under(to_global(rest)) + 3.2
 		_core.position = Vector3(lerpf(from.x, rest.x, sqrt(u)), lerpf(from.y, rest.y, u * u) + 5.0 * u * (1.0 - u), lerpf(from.z, rest.z, u))
-		_core.rotation = Vector3(-0.9 * u, _core.rotation.y, -side * 1.9 * u), 0.0, 1.0, FALL_SECONDS)
+		_core.rotation = Vector3(-0.9 * u, _core.rotation.y, lerpf(askew, -side * 1.9, u)), 0.0, 1.0, FALL_SECONDS)
 	fall.tween_callback(func():
 		_play("destructible_timber", _core.global_position, 0.6)
 		_play("warden_gate_refused", _core.global_position, 0.55)
@@ -651,6 +682,8 @@ func release(root: Node3D, player, events) -> void:
 	var dark := create_tween()
 	dark.tween_interval(FALL_SECONDS + 0.25)
 	for i in 2:
+		if not _shells[i].visible:
+			continue
 		dark.tween_callback(_put_out.bind([_shells[i]]))
 		dark.tween_interval(0.35)
 	dark.tween_callback(_put_out.bind(_eyes))

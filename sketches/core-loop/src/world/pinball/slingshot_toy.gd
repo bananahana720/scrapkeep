@@ -5,6 +5,7 @@ extends KineticToyBase
 ## force-ricocheting player Bolts with front-hemisphere homing and deflecting mortar shells.
 ## Local orientation: active elastic face lies along local X at z = 0, firing along local +Z.
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const SlingshotConfigScript := preload("res://src/world/pinball/slingshot_config.gd")
 const PinMath := preload("res://src/world/pinball/pinball_math.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
@@ -238,7 +239,7 @@ func _step_player(player: Node3D, face: Dictionary) -> void:
 	if not ball.is_finite():
 		return
 	var vel := _player_velocity(player)
-	var from := ball if _player_prev == Vector3.INF or _player_prev.distance_to(ball) > PinMath.SWEEP_MAX_M else _player_prev
+	var from := _player_prev if BallStep.rolled(_player_prev, ball, PinMath.SWEEP_MAX_M) else ball
 	_player_prev = ball
 
 	var a: Vector3 = face["a"]

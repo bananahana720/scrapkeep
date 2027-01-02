@@ -7,6 +7,7 @@ const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const BothLook := preload("res://src/ui/instruments/both_look.gd")
 const Needle := preload("res://src/ui/instruments/needle.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
@@ -280,6 +281,7 @@ func look_at_tools(delta: float) -> void:
 		tool.held = _bar.set_piece and tool.slot != AbilityState.ULTIMATE
 		tool.no = _bar.flash_color(tool.slot).a
 		tool.pulse = _bar.pulse_left(tool.entry["id"]) / AbilityBar.PULSE_SECONDS
+		tool.given = FlashGuard.info(_bar.refund_flash_left(tool.slot) / AbilityBar.GIVEN_S)
 		# One key at a time: the one the world waits for.
 		if asked != "":
 			tool.key = 1.0 if tool.slot == asked and not _game.hud.first_steps.key_at_thing() else 0.0

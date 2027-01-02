@@ -2,6 +2,7 @@ extends Control
 
 const Secrets := preload("res://src/core/secrets.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const MenuPage := preload("res://src/ui/menu_page.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const Achievements := preload("res://src/core/achievements.gd")
@@ -43,13 +44,12 @@ const ROW_H := 38.0
 const PORTRAIT := 48.0
 const HEFT_H := 64.0
 const HOVER_H := 58.0
-const SLIDE_SECONDS := 0.22
 const SWAP_SECONDS := 0.12
+const SWAP_FROM := 0.78
 const POP_SECONDS := 0.18
 const SHAKE_SECONDS := 0.15
 const SHAKE_PX := 3.0
 const HOP_SECONDS := 0.25
-const CROSSFADE_SECONDS := 0.08
 const SEEN_AFTER := 0.6
 const STEP_SECONDS := 0.4
 const CAM_DISTANCE := 3.6
@@ -114,6 +114,8 @@ var _look_key := ""
 var _distance := CAM_DISTANCE
 var _dragging := false
 var _spin_wait := 0.0
+var _page_tween: Tween
+var _grid_tween: Tween
 
 
 class Card:
@@ -122,6 +124,7 @@ class Card:
 	var state := "owned"
 	var tint := Palette.SAND
 	var words := ""
+	var _shake: Tween
 
 	func _init(card_id: String, card_state: String, card_tint: Color, card_words: String) -> void:
 		id = card_id
@@ -137,6 +140,15 @@ class Card:
 		add_theme_stylebox_override("hover", PageShell.button_nine_patch(UiTokens.Hand.KEEPER, "hover", UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S))
 		add_theme_stylebox_override("pressed", PageShell.button_nine_patch(UiTokens.Hand.KEEPER, "pressed", UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S))
 		add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+	# Drawn beside its place, never moved from it: the grid owns where a card stands.
+	func shake() -> void:
+		if _shake != null:
+			_shake.kill()
+		offset_transform_enabled = true
+		_shake = create_tween()
+		for dx: float in [SHAKE_PX, -SHAKE_PX, SHAKE_PX * 0.5, 0.0]:
+			_shake.tween_property(self, "offset_transform_position:x", dx, SHAKE_SECONDS / 4.0)
 
 	func caption() -> String:
 		return "" if state == "hidden" else words
@@ -493,9 +505,6 @@ func refresh_preview(animate := true) -> void:
 	_decal_view._apply_decal(_rec, decal)
 	_stamp.texture = decal.get("resource")
 	_stamp.modulate = decal.get("tint", Color.WHITE)
-	if reduced_motion and is_visible_in_tree():
-		_container.modulate.a = 0.4
-		create_tween().tween_property(_container, "modulate:a", 1.0, CROSSFADE_SECONDS)
 
 
 func _preview_trail(id: String) -> void:
@@ -595,12 +604,12 @@ func open(profile, progress = null) -> void:
 	refresh()
 	focus("pilot")
 	if is_inside_tree():
-		if reduced_motion:
-			modulate.a = 0.0
-			create_tween().tween_property(self, "modulate:a", 1.0, CROSSFADE_SECONDS)
-		else:
-			position.x = size.x
-			create_tween().tween_property(self, "position:x", 0.0, SLIDE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		if _page_tween != null:
+			_page_tween.kill()
+		modulate.a = 1.0 if reduced_motion else MenuPage.OPEN_FROM
+		if not reduced_motion:
+			_page_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			_page_tween.tween_property(self, "modulate:a", 1.0, MenuPage.OPEN_FADE)
 
 
 static func backfill(profile, progress) -> int:
@@ -820,15 +829,12 @@ func _leave_grid() -> void:
 		refresh_preview()
 
 
-func click_card(card) -> bool:
+func click_card(card: Card) -> bool:
 	_stop_intro()
 	if card.state in ["locked", "hidden"]:
 		_hover.text = hover_text(card)
 		if not reduced_motion and card.is_inside_tree():
-			var rest: Vector2 = card.position
-			var tween: Tween = card.create_tween()
-			for dx in [SHAKE_PX, -SHAKE_PX, SHAKE_PX * 0.5, 0.0]:
-				tween.tween_property(card, "position:x", rest.x + dx, SHAKE_SECONDS / 4.0)
+			card.shake()
 		return false
 	if not equip(_profile, Cosmetics.owner_for(pilot, slot), slot, card.id):
 		_notice.text = "Choice kept for this session. Save failed."
@@ -855,8 +861,12 @@ func _select_slot(id: String) -> void:
 	_build_cards()
 	if reduced_motion or not is_inside_tree():
 		return
-	_grid.modulate.a = 0.0
-	create_tween().tween_property(_grid, "modulate:a", 1.0, SWAP_SECONDS)
+	# A shallow dip, as a menu page opens with: held tabs never blink the cards away.
+	_grid.modulate.a = SWAP_FROM
+	if _grid_tween != null:
+		_grid_tween.kill()
+	_grid_tween = create_tween()
+	_grid_tween.tween_property(_grid, "modulate:a", 1.0, SWAP_SECONDS)
 
 
 func _hover_portrait(id: String) -> void:
@@ -935,8 +945,6 @@ func close() -> void:
 	hide()
 	if _viewport != null:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	position = Vector2.ZERO
-	modulate.a = 1.0
 	if _camp != null:
 		_camp.page_closed()
 		if _camp.is_visible_in_tree() and not _camp.walk:

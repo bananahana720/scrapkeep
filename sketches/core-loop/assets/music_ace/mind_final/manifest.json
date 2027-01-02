@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "b6a9d03b-5311-1241-0ec6-9cebcd08a0d5.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/renders/lab-round7-1/mind-final/b6a9d03b-5311-1241-0ec6-9cebcd08a0d5.wav",
-   "stretched": "/home/andrew/scratch/w16/phase/stretched/mind_final.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/renders/lab-round7-1/mind-final/b6a9d03b-5311-1241-0ec6-9cebcd08a0d5.wav",
+   "stretched": "local/scratch/w16/phase/stretched/mind_final.wav",
    "bpm_before": 141.96,
    "bpm_after": 142.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/mind_final/drums.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/mind_final/drums.wav",
      "sha256": "5866264b0fec1067a9c07acf31eab8449408401431a794a40ff58eb27dfb149a"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/mind_final/bass.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/mind_final/bass.wav",
      "sha256": "7b494cffa213e058470244a056711b5434d14b1b4505da2020619aa744def1fb"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/mind_final/other.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/mind_final/other.wav",
      "sha256": "da78ec6d43b089a041922f7dd9ebd5c2f7a908d92e78fc371a293d4d7e1dfc7f"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/mind_final/vocals.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/mind_final/vocals.wav",
      "sha256": "64ecac31c30e79ab5bf5e2e50af19ec152fae9c1e789813557558ac01118f3a4"
     }
    },

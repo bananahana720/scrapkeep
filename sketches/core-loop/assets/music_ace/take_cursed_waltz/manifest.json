@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-cursed-waltz-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-cursed-waltz-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_cursed_waltz.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-cursed-waltz-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_cursed_waltz.wav",
    "bpm_before": 151.3,
    "bpm_after": 151.3,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cursed_waltz/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cursed_waltz/drums.wav",
      "sha256": "d1b04bc8607e47daf24f2c57ac70d654fae5f5a2868470ea8b97ee2cc3201c98"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cursed_waltz/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cursed_waltz/bass.wav",
      "sha256": "eaba9fdbe2d2f393c990fd30b540ca21d68c4e9b333a7e44434102bbb0455f7d"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cursed_waltz/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cursed_waltz/other.wav",
      "sha256": "d8e9fcdf0de5881402790a7ea2b706e96560c924b53dfd1cf28aaf34ef6b6cd4"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cursed_waltz/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cursed_waltz/vocals.wav",
      "sha256": "20d5699de02cdf7158a3f02a0b9ce8680c6dc2082a68f1d0af056dbd261a5a86"
     }
    },

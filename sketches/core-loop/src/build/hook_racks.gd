@@ -5,6 +5,7 @@ extends Node3D
 # piece, near it, at any speed. The run's gift is free and is taken with the same key, from farther off on the way to it.
 # Nothing here has a body, so a rack never stops or turns the ball. Every price comes from ring_rows.gd.
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -632,7 +633,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 	_raise_near(ball)
 	var lens := get_viewport().get_camera_3d()
 	var eye := lens.global_position if lens != null else Vector3.INF
-	var from := ball if _last == Vector3.INF or _last.distance_to(ball) > SWEEP_MAX_M else _last
+	var from := _last if BallStep.rolled(_last, ball, SWEEP_MAX_M) else ball
 	_last = ball
 	for rack: Rack in racks.duplicate():
 		if rack.global_position.distance_squared_to(ball) > BUILD_M * BUILD_M:

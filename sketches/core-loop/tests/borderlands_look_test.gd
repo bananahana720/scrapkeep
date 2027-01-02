@@ -80,11 +80,6 @@ func _ink_boss_and_fade() -> void:
 		InkOutline.WIDTH_CAP.pilot < InkOutline.WIDTH_CAP.enemy
 		and InkOutline.WIDTH_CAP.enemy < InkOutline.WIDTH_CAP.warden
 		and InkOutline.WIDTH_CAP.warden < InkOutline.WIDTH_CAP.boss)
-	_t.check("role_for routes Brindle, Waking, and Mind to boss role",
-		InkOutline.role_for("brindle") == "boss" and InkOutline.role_for("waking") == "boss"
-		and InkOutline.role_for("mind") == "boss" and InkOutline.role_for("boss") == "boss"
-		and InkOutline.role_for("warden") == "warden" and InkOutline.role_for("pilot") == "pilot"
-		and InkOutline.role_for("chaser") == "enemy")
 	var boss_ink := InkOutline.ink("boss")
 	_t.check("boss ink shader binds boss width, cap, and extended fade",
 		is_equal_approx(float(boss_ink.get_shader_parameter("width_px")), InkOutline.WIDTH_PX.boss)

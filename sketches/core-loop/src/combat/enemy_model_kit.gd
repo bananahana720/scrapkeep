@@ -256,16 +256,22 @@ static func dress_painted(mat: StandardMaterial3D, tile := 1.6, triplanar := tru
 	mat.albedo_texture = Palette.painted_texture()
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if triplanar:
-		mat.uv1_triplanar = true
-		mat.uv1_scale = Vector3.ONE / maxf(0.1, tile)
+		_coat(mat, maxf(0.1, tile))
 	return mat
 
 
-# A finer grain of plate than dress_painted, for the small machines. It keeps the material's own texture filter.
+static func _coat(mat: StandardMaterial3D, metres: float) -> void:
+	# A lamp or a warning mark never wears: it would be read late. Smooth paint stays smooth.
+	if mat.normal_enabled and not mat.emission_enabled and mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+		Palette.machine_grain(mat, metres)
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / metres
+
+
+# A finer grain of plate than dress_painted, for the small machines.
 static func dress_plate(mat: StandardMaterial3D) -> StandardMaterial3D:
 	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
+	_coat(mat, 1.4)
 	return mat
 
 
@@ -295,6 +301,7 @@ static func dress_enamel(kind: String, paint: StandardMaterial3D) -> void:
 
 static func painted_material(metallic := 0.0, roughness := -1.0) -> StandardMaterial3D:
 	var painted := Palette.solid(Color.WHITE)
+	Palette.machine_grain(painted)
 	painted.vertex_color_use_as_albedo = true
 	if metallic != 0.0:
 		painted.metallic = metallic

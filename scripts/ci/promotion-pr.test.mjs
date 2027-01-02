@@ -231,7 +231,7 @@ function lintGuardProblems(text) {
     ) {
       problems.push("lint missing PR gone-names --pr check");
     }
-    if (!prBlock.includes('node scripts/ci/size-limits.mjs --base "$PR_BASE_SHA"')) {
+    if (!prBlock.includes('scripts/ci/size-limits.mjs --base "$PR_BASE_SHA" --may-fetch')) {
       problems.push("lint missing PR size-limits check");
     }
   }

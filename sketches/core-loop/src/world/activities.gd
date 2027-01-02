@@ -1,5 +1,6 @@
 extends Node3D
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
 const GroundRoom := preload("res://src/world/ground_room.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
@@ -4000,7 +4001,7 @@ func _open_through(s: Site) -> bool:
 # Whether the ball's way since the last tick crossed the line through the part, between the side walls and
 # below their top. A longer step than half the lane is a ball put down elsewhere, not a roll.
 func _rolled_past_part(s: Site, was: Vector3, ball: Vector3) -> bool:
-	if not _open_through(s) or was.distance_to(ball) > WALL_DEPTH * 0.5:
+	if not _open_through(s) or not BallStep.rolled(was, ball, WALL_DEPTH * 0.5):
 		return false
 	var line := s.to_local(s.pickup.global_position).z
 	var from := s.to_local(was)

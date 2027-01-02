@@ -3,6 +3,7 @@ extends Node3D
 # The ring lane: roll up the old spillway chute, fly off its lip, and go through one of three rings.
 # Rolling off the lip is all it takes to play. Nine balls make a game, and the ball is never moved for you.
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Records := preload("res://src/world/camp_records.gd")
@@ -134,7 +135,7 @@ func step(delta: float, at: Vector3) -> void:
 	if playing:
 		if not _in_air and (_since > LEAVE_S or Vector2(at.x, at.z).length() > LEAVE_M):
 			end_game(true)
-	if not from.is_finite() or from.distance_to(at) > 6.0:
+	if not BallStep.rolled(from, at, 6.0, _lane):
 		_in_air = false
 		return
 	if from.z > _lip.z and at.z <= _lip.z and absf(at.x - _lip.x) < LIP_X and at.y > _lip.y + LIP_Y[0] and at.y < _lip.y + LIP_Y[1]:

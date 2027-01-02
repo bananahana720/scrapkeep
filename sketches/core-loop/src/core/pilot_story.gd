@@ -195,7 +195,7 @@ const CHAPTERS := [
 		"title": "Unissued Claw",
 		"accepts": ["brindle_routed"],
 		"work_order": "wo_tarn_1", "alt_loadout": "", "hidden": false,
-		"note": "Tarn signed onto the roster the afternoon Brindle rolled out on his scooter. He brought a heavy Redjaw claw nobody on the books had ordered.",
+		"note": "Tarn came to the gate the afternoon Brindle left. He knocked so softly that nobody heard. He had been standing there since lunch.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -203,7 +203,7 @@ const CHAPTERS := [
 		"title": "Tarn's Mark",
 		"accepts": ["brindle_mark_tarn"],
 		"work_order": "", "alt_loadout": "alt_tarn_rend_drag", "hidden": false,
-		"note": "Brindle addressed the snarling machine while Tarn politely excused himself from the cockpit. The furnace hull folded cleanly on contact.",
+		"note": "Brindle shouted at the claw. Tarn let him finish. Then he asked Brindle to hold his cup, and folded the furnace.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.tarn_ch2_claw"],
 	},
 	{
@@ -211,7 +211,7 @@ const CHAPTERS := [
 		"title": "Weight Tier",
 		"accepts": ["dig_mark_tarn", "order:wo_tarn_2"],
 		"work_order": "wo_tarn_2", "alt_loadout": "alt_tarn_claw_rake", "hidden": false,
-		"note": "In the sinkhole, Tarn learned to rake on the backswing without cracking the timber shoring. The Dig crew lent him their biggest mallet.",
+		"note": "The Dig crew lent Tarn their biggest mallet. He mended eleven props with it and held it like a teaspoon.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -219,7 +219,7 @@ const CHAPTERS := [
 		"title": "Ring Out",
 		"accepts": ["order:wo_tarn_3", "ach_tarn_dragged"],
 		"work_order": "wo_tarn_3", "alt_loadout": "", "hidden": false,
-		"note": "Slab crews braced on the island rim expecting a duel. Tarn nudged them gently into the cloud net and called down to check they landed upright.",
+		"note": "The slab crews braced for a duel. Tarn nudged them into the cloud net, one by one, and wished each a good morning.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -227,7 +227,7 @@ const CHAPTERS := [
 		"title": "Quiet Duet",
 		"accepts": ["crown_mark_tarn"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "The Mind asked for a quiet duet above the storm. Tarn turned the claw idle down low and let the bass finish the bar.",
+		"note": "The Mind asked Tarn to keep quiet. He said no, quite loudly. Then he looked round to see who had said it.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -235,7 +235,7 @@ const CHAPTERS := [
 		"title": "Trunk Line",
 		"accepts": ["ledger_balanced", "isles_rescued"],
 		"work_order": "wo_tally_1", "alt_loadout": "", "hidden": false,
-		"note": "Tally walked into camp trailing copper jumper clips and an oxblood switchboard rig. She patched Moss's radio onto the Fleet trunk before sitting down.",
+		"note": "Tally came to camp with a switchboard on her back. She said hello to Moss, the radio, two chairs and the soup.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -243,7 +243,7 @@ const CHAPTERS := [
 		"title": "Tally's Mark",
 		"accepts": ["brindle_mark_tally"],
 		"work_order": "", "alt_loadout": "alt_tally_stamp_ink", "hidden": false,
-		"note": "Brindle tried to audit Tally's columns on the open wire. She shorted his dispatch bus with a Ghost Shift relay and kept the pressure reading.",
+		"note": "Brindle rang to threaten her. She kept him on the line for an hour. He asked to be put through to somebody worse.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -251,7 +251,7 @@ const CHAPTERS := [
 		"title": "Old Code",
 		"accepts": ["dig_mark_tally", "order:wo_tally_2"],
 		"work_order": "wo_tally_2", "alt_loadout": "alt_tally_link_double", "hidden": false,
-		"note": "Beneath the sinkhole, Tally traced a buried punch-code trunk carrying her own old routing header. Somebody had been borrowing her spare switchboard cards.",
+		"note": "Under the sinkhole Tally found an old line with her own voice still on it. She let it finish. It took a while.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.tally_ch3_trunk"],
 	},
 	{
@@ -259,7 +259,7 @@ const CHAPTERS := [
 		"title": "Counter Audit",
 		"accepts": ["order:wo_tally_3", "ach_tally_punch_tape"],
 		"work_order": "wo_tally_3", "alt_loadout": "", "hidden": false,
-		"note": "Ten jumper splices across the Crown relays left the Foreman routing packets to itself. Tally logged the loop with a clean tape punch.",
+		"note": "She wired the Foreman's line back to the Foreman. It has been telling itself to hurry up since Tuesday.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -267,7 +267,7 @@ const CHAPTERS := [
 		"title": "Final Patch",
 		"accepts": ["crown_mark_tally"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "Tally bridged the Crown trunk straight into Moss's camp switchboard. Every relay across three worlds now answers the crew's ring first.",
+		"note": "Every line in three worlds rings at camp now. Tally picks up two at a time and lets them meet each other.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{

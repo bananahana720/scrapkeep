@@ -6,6 +6,11 @@ extends RefCounted
 const Contact := preload("res://src/movement/contact.gd")
 const MARGIN := 0.25
 const FALLBACK := 1.5
+# A ball set down keeps this far from anything solid.
+const BERTH := 0.25
+
+# Finds the place beside a machine where there is room, as SafeReturn.place_beside does. The game gives it.
+var finds_place := Callable()
 
 var _ball: RigidBody3D
 var _radius: float
@@ -31,6 +36,12 @@ func hold(body: PhysicsBody3D) -> void:
 	if not _held.has(id):
 		_ball.add_collision_exception_with(body)
 		_held[id] = {"body": body, "rid": body.get_rid()}
+
+
+# For a body held in the air: the ball goes through it, so it is no ground to stand or to slam on either.
+func not_ground(body: PhysicsBody3D) -> void:
+	_held[body.get_instance_id()]["air"] = true
+	var _past: Variant = _ball.call("look_past", body.get_rid(), true)
 
 
 func release(body) -> void:
@@ -117,6 +128,8 @@ func _end(id: int) -> void:
 	if is_instance_valid(entry["body"]) and entry["body"].has_method("ball_is_clear"):
 		entry["body"].ball_is_clear()
 	if is_instance_valid(_ball):
+		if entry.has("air"):
+			var _past: Variant = _ball.call("look_past", entry["rid"], false)
 		PhysicsServer3D.body_remove_collision_exception(_ball.get_rid(), entry["rid"])
 
 
@@ -213,22 +226,35 @@ func _overlaps(body: PhysicsBody3D, node: Dictionary, margin := MARGIN) -> bool:
 	return false
 
 
+# Beside all of its shapes: a body of many parts has some far off its middle. In no rock and over no drop.
 func _set_beside(body: PhysicsBody3D) -> void:
 	var at := _ball.global_position
-	var reach := 0.0
+	var widest := 0.0
 	var centre: Vector3 = body.global_position
+	var parts: Array[Array] = []
 	for node in _shapes(body):
 		var shape = node.shape
+		var reach: float
 		if shape is CylinderShape3D or shape is CapsuleShape3D or shape is SphereShape3D:
-			reach = maxf(reach, shape.radius)
+			reach = shape.radius
 		else:
 			var box: AABB = shape.get_debug_mesh().get_aabb()
-			reach = maxf(reach, Vector2(box.size.x, box.size.z).length() * 0.5)
-		centre = node.global_transform.origin
+			reach = Vector2(box.size.x, box.size.z).length() * 0.5
+		if reach > widest:
+			widest = reach
+			centre = node.global_transform.origin
+		parts.append([node.global_transform.origin, reach])
 	var out := Vector3(at.x - centre.x, 0.0, at.z - centre.z)
 	if out.length() < 0.05:
 		var v := _ball.linear_velocity
 		out = Vector3(-v.x, 0.0, -v.z) if Vector2(v.x, v.z).length() > 0.1 else Vector3.BACK
-	out = out.normalized() * (reach + _radius + MARGIN)
-	var spot := Vector3(centre.x + out.x, at.y, centre.z + out.z)
-	_ball.teleport(spot, _ball.linear_velocity)
+	out = out.normalized()
+	var far := 0.0
+	for part in parts:
+		far = maxf(far, out.dot(part[0] - centre) + part[1])
+	out *= far + _radius + BERTH + MARGIN
+	var wish := Vector3(centre.x + out.x, at.y, centre.z + out.z)
+	var middle := Vector3(centre.x, at.y, centre.z)
+	if finds_place.is_valid():
+		wish = finds_place.call(_ball.get_world_3d().direct_space_state, at, wish, body, middle)
+	_ball.teleport(wish, _ball.linear_velocity)

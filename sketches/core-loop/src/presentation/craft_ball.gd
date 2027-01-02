@@ -8,6 +8,7 @@ const Surface := preload("res://src/presentation/character_surface.gd")
 const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const ShadowBody := preload("res://src/presentation/shadow_body.gd")
 const Mood := preload("res://src/presentation/craft_mood.gd")
 const Wind := preload("res://src/presentation/craft_wind.gd")
 const Crests := preload("res://src/presentation/pilot_crests.gd")
@@ -186,7 +187,7 @@ static func seat_pilot(pilot: String) -> Node3D:
 	for kind in FIGURE_ART:
 		art[kind] = load(ART % [stem, kind])
 	model.set_meta(Crests.HAND_BUILT_META, true)
-	var worn_by := Surface.dress(model, art, {"fur": lamps(), "gear": lamps(), "eye": lamps().merged(EYES.get(stem, {}))})
+	var worn_by := Surface.dress(model, art, {"fur": lamps(), "gear": lamps(), "eye": lamps().merged(EYES.get(stem, {}))}, true)
 	Mood.seat(model, worn_by.get("glow"))
 	Wind.seat(model, stem, worn_by.get("fur"))
 	seat_in_shell(model)
@@ -283,6 +284,7 @@ func build(stem: String, core: Node3D) -> void:
 			_seat_metal = mat
 		else:
 			_outside.append(mat)
+		ShadowBody.stand_in(view, view.mesh)
 	_hook = model.find_child("Hook", true, false) as Node3D
 	_arm = model.find_child("HookArm", true, false) as Node3D
 	_claw = model.find_child("HookClaw", true, false) as Node3D

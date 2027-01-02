@@ -2045,7 +2045,8 @@ func _trick_laid(row: Dictionary, drawn_m: float) -> Dictionary:
 	@warning_ignore("unsafe_method_access")
 	return _EliteAffixes.laid(row, global_position, _ball(), drawn_m, target.can_roll if target.has_method("can_roll") else Callable(),
 		target.planar_velocity() if target.has_method("planar_velocity") else Vector3.ZERO,
-		target.room_past if target.has_method("room_past") else Callable())
+		target.room_past if target.has_method("room_past") else Callable(),
+		(func(at: Vector3) -> float: return Telegraph.ground_under(terrain, at)) if terrain != null else Callable())
 
 
 # Something a pack does at its nest until one of them notices the ball. The
@@ -2211,7 +2212,10 @@ func _own_place(away: Vector3) -> Vector3:
 			continue
 		var side := off / gap if gap > 0.1 else away.cross(Vector3.UP) * (1.0 if _unit_serial > serial else -1.0)
 		push += side * (least - gap) * BACKS_OFF / APART_M
-	push -= away * minf(0.0, push.dot(away))
+	var inward := minf(0.0, push.dot(away))
+	push -= away * inward
+	# Pushed straight towards the stall it goes round, or it would stand in the other one until chance sets it free.
+	push -= push.normalized() * inward
 	var ball := (global_position - _ball()) * Vector3(1, 0, 1)
 	if ball.length() < ROUND_BALL_M:
 		push -= ball.normalized() * minf(0.0, push.dot(ball.normalized()))
@@ -2556,10 +2560,12 @@ func _committed() -> bool:
 
 # Its way with something solid square in front of it: along that, always to the same side, until it is past.
 # While the ball passes through it, it keeps the way that takes it off the ball.
+# In a quiet stall's room that side is the one that leads out. At the room's edge only its neighbours push it, and it gives way.
 func _round_block(way: Vector3, delta: float) -> Vector3:
 	var pace := Vector2(way.x, way.z).length()
+	var out := (global_position - _stall) * Vector3(1, 0, 1) if _stall.is_finite() else Vector3.ZERO
 	# One that steps off the ball walks the short way out, though a wall stands there.
-	if pace < 0.5 or _committed() or _off_ball:
+	if pace < 0.5 or _committed() or _off_ball or out.length() > _stall_room:
 		_skirt_left = 0.0
 		return way
 	_skirt_left -= delta
@@ -2571,6 +2577,8 @@ func _round_block(way: Vector3, delta: float) -> Vector3:
 			var wall := Vector3(hit.get_normal().x, 0.0, hit.get_normal().z)
 			if hit.get_normal().y < 0.5 and hit.get_collider() is StaticBody3D and -way.dot(wall.normalized()) > pace * SQUARE_ON:
 				_skirt = wall.normalized().cross(Vector3.UP if _unit_serial % 2 == 0 else Vector3.DOWN)
+				if _skirt.dot(out) < 0.0:
+					_skirt = -_skirt
 				_skirt_left = _skirt_next
 				_skirt_next = minf(_skirt_next * 2.0, SKIRT_S.y)
 				break
@@ -3126,6 +3134,7 @@ func _add_capsule(capsule_radius: float, capsule_height: float, color: Color) ->
 	add_child(shape)
 	_base_color = color
 	_material = Palette.solid(color)
+	Palette.machine_grain(_material)
 	# Lit as well: the small parts of a plain crew glow, and most kinds throw that crew away at once.
 	PaintKeep.hold_lit_and_unlit(_material)
 	var mesh := MeshInstance3D.new()
@@ -4454,6 +4463,11 @@ static func _is_custom_mid_script(script: Script) -> bool:
 ## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
 static func is_standard_far_script(script: Script) -> bool:
 	return not _is_one_of(script, OWN_FAR_MOVES)
+
+
+# It hovers or lives in the ground, so it sets its own height in every step.
+func keeps_height() -> bool:
+	return _is_one_of(get_script(), OFF_THE_GROUND)
 
 
 static func _is_one_of(script: Script, paths: Array) -> bool:

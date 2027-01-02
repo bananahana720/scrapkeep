@@ -4,6 +4,7 @@ extends Node3D
 # ball is kicked off to the side it was hit on. Every push goes through player.shove, which never takes speed.
 # A struck drum keeps its flag up. When all of them are up, the field throws its cogs ahead of the ball, once.
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const FenderView := preload("res://src/world/fender_view.gd")
 
 const DRUM_R := 1.7
@@ -109,7 +110,7 @@ func _physics_process(delta: float) -> void:
 
 # One tick. Returns the drums struck in it.
 func step(delta: float, ball: Vector3, velocity: Vector3) -> Array[int]:
-	var from := ball if _last == Vector3.INF or _last.distance_to(ball) > SWEEP_MAX_M else _last
+	var from := _last if BallStep.rolled(_last, ball, SWEEP_MAX_M) else ball
 	_last = ball
 	var struck: Array[int] = []
 	for i in _feet.size():

@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "secret-chip-keepers-s4101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/secret-chip-keepers-s4101.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/secret_chip_keepers.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/secret-chip-keepers-s4101.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/secret_chip_keepers.wav",
    "bpm_before": 150.0,
    "bpm_after": 150.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_chip_keepers/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_chip_keepers/drums.wav",
      "sha256": "394659a71b4dcb2ac7112764a65d6aa8bdb9b5fbc74cb62d3b46550d92ab9c81"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_chip_keepers/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_chip_keepers/bass.wav",
      "sha256": "cc1608e648b9c7a8cae8e82f799cad6f61f648b9232c899d384b3c6a4e067114"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_chip_keepers/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_chip_keepers/other.wav",
      "sha256": "c815ae9a893627c191c1ae3664f99ba720eb75924795cbe0c8c1c9b8dd06d69f"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_chip_keepers/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_chip_keepers/vocals.wav",
      "sha256": "fe29342ce7ec3753497d7de7e1a4f40bc71e69481fb1ce4e427fbd392091849a"
     }
    },
