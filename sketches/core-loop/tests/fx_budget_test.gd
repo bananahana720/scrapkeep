@@ -89,7 +89,9 @@ func _weapons() -> void:
 	var without := {"particles": 0, "nodes": 0, "draws": 0}
 	for id in Budget.ROWS:
 		if Budget.in_world(id, 1) and not Budget.ROWS[id].has("per") and not WEAPON_TODAY.has(id):
-			without[Budget.ROWS[id].unit] += Budget.ceiling(id)
+			var cost: Dictionary = Budget.ceilings(id)
+			for unit: String in cost:
+				without[unit] += int(cost[unit])
 	var worst: Dictionary = Budget.worst_case(1)
 	_t.check("world 1's worst case counts the weapon rows in every unit", int(worst.particles) == int(without.particles) + 12
 		and int(worst.draws) == int(without.draws) + 3 and int(worst.nodes) == int(without.nodes) + 8, "%s vs %s" % [worst, without])
