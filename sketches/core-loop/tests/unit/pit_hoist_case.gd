@@ -303,20 +303,20 @@ func _far_stones(t: T) -> void:
 		var mesh := Look.stone(turn)
 		var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var levels: Array = RenderingServer.mesh_get_surface(mesh.get_rid(), 0).get("lods", [])
-		t.eq("stone %d has its far shapes" % turn, levels.size(), Look.FAR_STONES.size())
+		var _ok1 := t.eq("stone %d has its far shapes" % turn, levels.size(), Look.FAR_STONES.size())
 		for splits: int in Look.FAR_STONES:
 			var allowed: float = Look.FAR_STONES[splits]
 			var name := "stone %d split %d times" % [turn, splits]
 			var found := levels.filter(func(level: Dictionary) -> bool: return is_equal_approx(level["edge_length"], allowed))
 			if found.size() != 1:
-				t.check(name + " is there", false, "%d levels at %.2f m" % [found.size(), allowed])
+				var _ok2 := t.check(name + " is there", false, "%d levels at %.2f m" % [found.size(), allowed])
 				continue
 			var far := _corners(points, found[0]["index_data"])
 			var most := 8 * int(pow(4, splits))
-			t.check(name + " has few triangles", far.size() >= 12 and far.size() <= most * 3, "%d corners of %d at most" % [far.size(), most * 3])
-			t.check(name + " is closed and faces outward", _open_edges(far) == 0 and _volume(far) > 0.0, "%d edges do not meet, volume %.2f" % [_open_edges(far), _volume(far)])
+			var _ok3 := t.check(name + " has few triangles", far.size() >= 12 and far.size() <= most * 3, "%d corners of %d at most" % [far.size(), most * 3])
+			var _ok4 := t.check(name + " is closed and faces outward", _open_edges(far) == 0 and _volume(far) > 0.0, "%d edges do not meet, volume %.2f" % [_open_edges(far), _volume(far)])
 			var off := _outline_gap(points, far) * WIDEST_STONE
-			t.check(name + " keeps its outline", off <= allowed, "%.3f m off, %.2f m allowed" % [off, allowed])
+			var _ok5 := t.check(name + " keeps its outline", off <= allowed, "%.3f m off, %.2f m allowed" % [off, allowed])
 
 
 func _corners(points: PackedVector3Array, indices: PackedByteArray) -> PackedVector3Array:
