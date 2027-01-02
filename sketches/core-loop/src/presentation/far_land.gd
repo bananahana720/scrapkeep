@@ -828,9 +828,14 @@ static func _find_sun(view: Viewport) -> DirectionalLight3D:
 		_searched_at = Engine.get_process_frames()
 		_sun_found = null
 		for light: DirectionalLight3D in view.find_children("*", "DirectionalLight3D", true, false):
-			if light.get_viewport() == view and light.get_node_or_null("GroundBounce") != null:
+			if light.get_viewport() == view and _is_sun(light):
 				_sun_found = light
 	return _sun_found
+
+
+# A park's sun carries the light the ground throws back. The closing pictures have a sun without one.
+static func _is_sun(light: DirectionalLight3D) -> bool:
+	return light.name == &"EndingSun" or light.get_node_or_null("GroundBounce") != null
 
 
 func follow_light() -> void:
@@ -841,7 +846,7 @@ func follow_light() -> void:
 		sun = _find_sun(get_viewport())
 	else:
 		var known = _seen[0].get_ref()
-		if known != null and known.get_node_or_null("GroundBounce") != null:
+		if known != null and _is_sun(known):
 			sun = known
 	if sun == null:
 		_seen.clear()

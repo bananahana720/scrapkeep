@@ -53,6 +53,7 @@ func _run() -> void:
 	other.free()
 	for park: String in FarLand.ROWS:
 		await _park(park)
+	await _ending_sun("park_sinkhole")
 	var strip := FarLand.bed_strip().get_image()
 	var off := 0.0
 	for i in strip.get_height():
@@ -129,6 +130,10 @@ func _park(park: String) -> void:
 		if row.has("sea") and String(view.name) in ["CloudSea", "Pillar", "Wide"]:
 			t.check("%s %s knows the shape of the cloud sea" % [park, view.name], view.material_override.get_shader_parameter("sea_shape") is Texture2DArray)
 	t.check(park + " a dust storm in the park reaches all the land and sky beyond it", clear.is_empty(), ", ".join(clear))
+	if row.has("haze_most"):
+		var unheld: Array = views.filter(func(view: MeshInstance3D) -> bool:
+			return String(view.name) in ["CloudSea", "Pillar", "Wide"] and view.material_override.get_shader_parameter("air_most") != row.haze_most)
+		var _held: bool = t.check(park + " holds its haze to the row's most on cloud and stone", unheld.is_empty(), str(unheld))
 	_own_sky(park, land, views, air)
 	_own_sun(park, views, sun)
 	yard.free()
@@ -145,6 +150,28 @@ func _park(park: String) -> void:
 	_inside(park, land, row)
 	_taken_apart(park, land, views)
 	stage.free()
+
+
+# The closing pictures have a view of their own, and its sun carries no GroundBounce.
+func _ending_sun(park: String) -> void:
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	root.add_child(view)
+	var stage := Node3D.new()
+	view.add_child(stage)
+	var sun := DirectionalLight3D.new()
+	sun.name = "EndingSun"
+	sun.light_color = Color(0.9, 0.5, 0.2)
+	stage.add_child(sun)
+	FarLand.stand(stage, park, Environment.new())
+	var land := stage.get_child(1)
+	for i in 3:
+		await process_frame
+	land.finish()
+	var sky := land.get_node_or_null("Sky") as MeshInstance3D
+	var got: Variant = (sky.material_override as ShaderMaterial).get_shader_parameter("sun_colour") if sky != null else null
+	var _lit: bool = t.check("far land in the closing pictures takes their sun", got == sun.light_color, str(got))
+	view.free()
 
 
 # The far land is lit by the park's own sun, or by what the park's row sets instead.
