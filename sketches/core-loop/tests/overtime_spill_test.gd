@@ -910,12 +910,7 @@ func _by_two_posts(eye: Camera3D) -> void:
 					if (post.global_transform * post.mesh.get_aabb()).intersects_segment(eye.position, thing.get_center()) != null:
 						hidden.append(hoop.name)
 		_t.check("(p) a tower and a pier hide no prize, seen from side %d" % turn, hidden.is_empty(), str(hidden))
-		var apart := _seen()
-		for i in apart.size() - 1:
-			var one := apart[i]
-			var next := apart[i + 1]
-			var gap := (next.global_position - one.global_position).length() - (one.mesh.get_aabb().end.x + next.mesh.get_aabb().end.x) * one.global_basis.x.length()
-			_t.check("(p) and no hoop comes into its neighbour, seen from side %d" % turn, gap > 0.0, "%.2f m" % gap)
+		_t.check("(p) and no hoop comes into its neighbour, seen from side %d" % turn, _least_gap() > 0.0, "%.2f m" % _least_gap())
 	# A ring takes one hoop away. The others stay clear while they find their new places.
 	var astray := 0.0
 	for turn in 8:
@@ -935,10 +930,26 @@ func _by_two_posts(eye: Camera3D) -> void:
 				before[i] = now
 		for i in still.size():
 			astray = maxf(astray, far[i] - before[i].distance_to(start[i]))
+		# The elite leaves, and its hoop comes back to a row that hangs aside.
+		_ctx.spawner.elites[0].free()
+		_ctx.spawner.elites.clear()
+		await _ticks(2 * SETTLES)
+		_t.check("(p) a hoop that comes back stays clear of its neighbour, seen from side %d" % turn, _seen().size() == 3 and _least_gap() > 0.0, "%d hoops, %.2f m" % [_seen().size(), _least_gap()])
 	# The row closing up may cost a little way, a swing back to the usual places and out again costs 8 m.
 	_t.check("(p) after a ring the hoops that stay do not swing back first", astray < 4.0, "%.2f m astray" % astray)
 	tower.free()
 	pier.free()
+
+
+# Between two hoops of the one row in sight.
+func _least_gap() -> float:
+	var apart := _seen()
+	var least := INF
+	for i in apart.size() - 1:
+		var one := apart[i]
+		var next := apart[i + 1]
+		least = minf(least, (next.global_position - one.global_position).length() - (one.mesh.get_aabb().end.x + next.mesh.get_aabb().end.x) * one.global_basis.x.length())
+	return least
 
 
 # For how many of so many ticks it looks for room.

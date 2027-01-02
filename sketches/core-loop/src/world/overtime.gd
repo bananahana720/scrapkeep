@@ -1327,12 +1327,13 @@ func _wants_room(room: Room) -> bool:
 	if hidden:
 		room.shift.clear()
 	if room.hoops.size() != room.shift.size():
-		# Those that stay keep their places until the search is done. A new one joins them at their height.
-		var high := Vector2(0.0, room.shift[0].y if not room.shift.is_empty() else 0.0)
+		# Those that stay keep their places until the search is done. A new one joins them as the
+		# last one hangs, or it would stand inside it.
+		var last := room.shift[-1] if not room.shift.is_empty() else Vector2.ZERO
 		var had := room.shift.size()
 		var _sized := room.shift.resize(room.hoops.size())
 		for nth in range(had, room.hoops.size()):
-			room.shift[nth] = high
+			room.shift[nth] = last
 		room.eye = Vector3.INF
 	if hidden or (room.over_elite and _elite_under(room) == null):
 		return false
