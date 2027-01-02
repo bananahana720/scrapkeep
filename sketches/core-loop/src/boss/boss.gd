@@ -816,7 +816,7 @@ func _aim_crane(h, i: int) -> void:
 	var bearing: float = atan2(to_ball.z, to_ball.x) if to_ball.length() > 0.5 else arena.angle_of(pivot)
 	var sweep := 1.0 if i == 0 else -1.0
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Works.sweep_band(to_ball.length()), bearing - sweep * Rules.CRANE_SPAN * 0.5,
-		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
+		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, _crane_warn(), Rules.CRANE_SWEEP)
 	h.hatched = true
 	h.tall = true  # The boom swings overhead and is not stopped by the lie of the ground.
 
@@ -933,14 +933,32 @@ func spares() -> bool:
 	return clock < _hit_at + DamageRule.BOSS_SPARES_S
 
 
-# The other arm is taken back while it still winds up, and nothing new is marked that would land too soon.
+# What still warns and would land too soon is taken back: the other arm, a ring, a bank. Nothing new is marked that would.
 func _hold_back() -> void:
 	var until := _hit_at + DamageRule.BOSS_SPARES_S
-	for i in 2:
-		var h = _cranes[i].get("hazard")
-		if is_instance_valid(h) and h.state == Hazard.WARN and clock + h.seconds_until_live() < until:
-			_stop_crane(i, 0.0)
-	_next_attack = maxf(_next_attack, until - (Rules.CRANE_WARN if phase == 1 else Rules.SLAG_WARN))
+	for mark: Hazard in hazards.filter(_lands_before.bind(until)):
+		var arm := _cranes.find_custom(func(c: Dictionary) -> bool: return c.get("hazard") == mark)
+		if arm >= 0:
+			_stop_crane(arm, 0.0)
+		elif mark is BankFlood or mark.attack_id.begins_with("slag_ring_"):
+			mark.finish()
+			mark.visible = false
+			mark.queue_free()
+	var warning := _crane_warn() if phase == 1 else _slag_warn(0, false)
+	_next_attack = maxf(_next_attack, until - warning)
+	if not _reprise.is_empty() and not _reprise["cued"]:
+		var later := maxf(0.0, until - _slag_warn(int(_reprise["turn"]), true) - float(_reprise["at"]))
+		_reprise["at"] += later
+		_reprise["cue_at"] += later
+		_next_attack += later
+
+
+func _lands_before(mark: Node, until: float) -> bool:
+	return is_instance_valid(mark) and mark is Hazard and mark.state == Hazard.WARN and clock + mark.seconds_until_live() < until
+
+
+func _crane_warn() -> float:
+	return ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN)
 
 
 # The ball's speed as far as it is the player's doing. What his own blow sends rolling knocks no load loose
