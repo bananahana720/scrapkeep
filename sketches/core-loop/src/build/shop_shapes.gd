@@ -12,7 +12,7 @@ const OWN := {
 	"rivet_seam": Palette.OLD_VERDIGRIS, "brace_frame": Palette.SLATE_INK, "frost_barb": Palette.ICE, "hairline_fracture": Palette.SLATE,
 	"pin_setter": Kit.OLD_COPPER, "static_burr": Palette.ARC, "halo_rig": Palette.LEDGER_CREAM, "patch_tether": Palette.COBALT,
 	"brass_drum": Palette.BRASS, "barrage_spring": Kit.OLD_COPPER, "glide_vane": Palette.DAWN_VIOLET, "echo_locator": Palette.OLD_VERDIGRIS,
-	"flywheel": Palette.SLATE_INK, "beacon_lamp": Kit.OLD_COPPER, "domino_wire": Palette.LEDGER_CREAM, "spring_shims": Kit.OLD_COPPER,
+	"flywheel": Palette.SLATE_INK, "domino_wire": Palette.LEDGER_CREAM, "spring_shims": Kit.OLD_COPPER,
 	"cushion_rail": Palette.OLD_VERDIGRIS, "yo_yo_reel": Palette.COBALT,
 }
 const BURR_SPIKES := 20
@@ -163,16 +163,6 @@ static func add(piece: Node3D, id: String, own: Material, brass: Material, cream
 				var out := Vector3.UP.rotated(Vector3.BACK, PI * i / 3.0) * 1.5
 				Kit.rod(piece, -out, out, 0.2, 0.2, brass)
 			Kit.rod(piece, Vector3(0.0, 0.0, -0.6), Vector3(0.0, 0.0, 0.6), 0.5, 0.5, dark)
-		"beacon_lamp":
-			# A lighthouse with its two beams.
-			Kit.tin(piece, 0.42, 0.85, 3.0, Vector3(0.0, -0.75, 0.0), cream)
-			for band: Vector2 in [Vector2(-1.55, 0.78), Vector2(-0.35, 0.6)]:
-				Kit.tin(piece, band.y - 0.04, band.y + 0.06, 0.6, Vector3(0.0, band.x, 0.0), own)
-			Kit.tin(piece, 0.8, 0.8, 0.2, Vector3(0.0, 0.8, 0.0), dark)
-			Kit.tin(piece, 0.42, 0.42, 0.7, Vector3(0.0, 1.2, 0.0), brass)
-			Kit.tin(piece, 0.05, 0.72, 0.65, Vector3(0.0, 1.85, 0.0), own)
-			for side: float in [-1.0, 1.0]:
-				Kit.rod(piece, Vector3(side * 0.4, 1.2, 0.0), Vector3(side * 2.1, 1.2, 0.0), 0.12, 0.6, cream)
 		"domino_wire":
 			# Three stones, the first already leaning on the next.
 			for i in 3:

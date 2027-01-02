@@ -155,7 +155,7 @@ func _check_tables_and_palette_contracts() -> void:
 	var evo_dormant := Parts.active_grapple_mutations(["live_line", "storm_mast"])
 	var evo_both_missing := Parts.active_grapple_mutations(["storm_mast"])
 	var evo_dup_dormant := Parts.active_grapple_mutations(["live_line", "storm_mast", "storm_mast"])
-	var evo_contested_fallback := Parts.active_grapple_mutations(["cache_key", "live_line", "storm_mast"])
+	var evo_contested_fallback := Parts.active_grapple_mutations(["salvage_drone", "live_line", "storm_mast"])
 	var evo_revived_sn := Parts.active_grapple_mutations([&"storm_mast", &"focus_lens", &"live_line"])
 	_t.check("dormant evolved parts stay invisible to active_grapple_mutations and restore when live",
 		String((evo_live.get("head", {}) as Dictionary).get("id", "")) == "live_bus"
@@ -822,11 +822,11 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 		and restored_charged,
 		"parts=%s slots=%s charged=%s" % [run.parts, restored_slots, restored_charged])
 
-	# Contested slot via normal shop sell falls back to live cache_key and restores on reacquire.
+	# Contested slot via normal shop sell falls back to live salvage_drone and restores on reacquire.
 	run.parts.clear()
 	_build.makers.reset()
 	_build.recompute(true)
-	run.add_part("cache_key", "gate")
+	run.add_part("salvage_drone", "gate")
 	run.add_part("focus_lens", "gate")
 	run.add_part("live_line", "gate")
 	var contested_before: String = String((_combat.active_grapple_mutations().get("head", {}) as Dictionary).get("id", ""))
@@ -837,7 +837,7 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 	run.add_part("focus_lens", "shop")
 	var contested_restored: String = String((_combat.active_grapple_mutations().get("head", {}) as Dictionary).get("id", ""))
 	_build.shop.leave()
-	_t.check("shop sell puts storm_mast dormant, falls back to cache_key dragnet_siphon, and restores on reacquire",
+	_t.check("shop sell puts storm_mast dormant, falls back to salvage_drone dragnet_siphon, and restores on reacquire",
 		bool(sold.get("ok", false)) and contested_before == "live_bus"
 		and contested_fallback == "dragnet_siphon" and chain_fallback == "dragnet_siphon"
 		and contested_restored == "live_bus",

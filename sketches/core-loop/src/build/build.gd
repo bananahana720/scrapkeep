@@ -12,7 +12,7 @@ const RingRows := preload("res://src/core/ring_rows.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const ElementField := preload("res://src/build/element_field.gd")
-const FieldRig := preload("res://src/build/field_rig.gd")
+const FieldToolsRuntime := preload("res://src/build/field_tools_runtime.gd")
 const Elements := preload("res://src/build/elements.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
@@ -103,7 +103,7 @@ var scrap
 var gates
 var racks
 var field
-var field_rig := FieldRig.new()
+var field_rig := FieldToolsRuntime.new()
 var accretion
 var pair_seat: PairSeat
 var waves: RamWave
@@ -2297,7 +2297,6 @@ func _physics_process(delta: float) -> void:
 	field_rig.discharge()
 	var ball: Vector3 = ctx.player.ball_position()
 	var speed: float = ctx.player.planar_velocity().length()
-	field_rig.step(delta, speed)
 	scrap.heft = ctx.run.heft()
 	if _shell_window > 0.0:
 		_shell_window -= delta

@@ -11,9 +11,6 @@ const Relics := preload("res://src/build/relics.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Worlds := preload("res://src/core/worlds.gd")
-const EnvTags := preload("res://src/build/env_tags.gd")
-const PartResource := preload("res://src/build/part_resource.gd")
-const JuryRigSynergies := preload("res://src/build/jury_rig_synergies.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Attachments := preload("res://src/build/attachments.gd")
 
@@ -538,16 +535,6 @@ const REDUNDANT_PAIR_BONDS := {
 		"name": "Hot Trace Line", "hook": "element_field", "element": "heat", "trigger": "on_hit",
 		"damage": 4.0, "text": "Long barrels ignite a second burn on impact.",
 	},
-	"long_winch": {
-		"id": "long_winch", "pair": ["long_spool", "grapple_coil"],
-		"name": "Long Winch", "hook": "grapple_verb", "trigger": "on_smash",
-		"damage": 8.0, "text": "A smash snaps the winch cable through nearby bots.",
-	},
-	"vent_snap": {
-		"id": "vent_snap", "pair": ["boost_coil", "vent_baffle"],
-		"name": "Vent Snap", "hook": "element_field", "element": "arc", "trigger": "on_speed_tier_up",
-		"damage": 6.0, "text": "Gaining a speed tier vents a damaging static ring.",
-	},
 	"double_seam": {
 		"id": "double_seam", "pair": ["rivet_plating", "rivet_seam"],
 		"name": "Double Seam", "hook": "trigger_bus", "trigger": "on_damage_taken",
@@ -604,7 +591,6 @@ const MAKER_STORIES := {
 	"rime_heart": "Sealed freeze vessel dragged out of Deep Lock Four.",
 	"scrap_gravity": "Heavy lode core that turns loose filings into shrapnel.",
 	"cap_relay": "Spillway bank cap wired to hold one extra surge.",
-	"vault_battery": "Moss jump pack kept dry in oiled canvas.",
 	"sprint_cell": "Cut from Moss yard sprinters after shift bell.",
 	"cloak_flask": "Chilled soot bottle sealed with Moss copper foil.",
 	"quick_spool": "Spillway return spring greased for short bays.",
@@ -627,7 +613,6 @@ const MAKER_STORIES := {
 	"heavy_breech": "Redjaw siege lock too thick for standard racks.",
 	"scrap_geyser": "Spillway relief valve tied right into the hopper.",
 	"echo_charge": "Mind Glass feedback loop that repeats loud commands.",
-	"feedback_loop": "Optic trigger tuned to hold smoke after a takedown.",
 	"momentum_thief": "Moss shock ratchet that turns hits into forward roll.",
 	"domino_wire": "Redjaw trip cable meant for cascading railyards.",
 	"hairline_fracture": "Stress-cracked Redjaw hammer that strikes twice.",
@@ -646,7 +631,6 @@ const MAKER_STORIES := {
 	"grapple_coil": "Waking line drum built to reach across dry docks.",
 	"tumbler_bearing": "Highdraft axle race packed with dry graphite.",
 	"slipstream": "Highdraft wind scoop honed on test towers.",
-	"anchor_spring": "Waking mooring coil that snaps launches upward.",
 	"jet_vent": "Roost louver duct wired directly to smoke valves.",
 	"low_rider": "Highdraft low-slung skid built for flat corners.",
 	"rivet_seam": "Fleet double-lap seam hammered down by hand.",
@@ -659,8 +643,6 @@ const MAKER_STORIES := {
 	"warden_ward": "Fleet watchman seal hammered after the first breach.",
 	"spare_frame": "Fleet emergency chassis kept welded to the keel.",
 	"magnet_coil": "Fleet crane winding that pulls bolts out of mud.",
-	"cache_key": "Fleet paymaster key clipped to scrap chutes.",
-	"beacon_lamp": "Spillway fog lens wired straight to hull power.",
 	"fast_hands": "Moss tool roll greased for quick bench swaps.",
 	"echo_locator": "Waking sonar ping tuned to buried vault doors.",
 	"synergy_lens": "Mind Glass split prism showing how parts answer.",
@@ -996,8 +978,6 @@ const PATTERN_PARTS := ["spiral_wave", "cross_split", "chain_arc"]
 const PATTERN_GUARANTEE_STAGE := 2
 const RUNG_FLOOR := 1
 
-const GENERATED_SHARE := 0.25
-
 const KITS := {
 	"pylon_engineer": {"skill": ["arc", "anchor"], "defence": ["arc", "anchor", "kinetic"]},
 	"runner_gunner": {"skill": ["speed"], "movement": ["speed"]},
@@ -1008,7 +988,7 @@ const KITS := {
 	"line_splicer": {"weapon": ["chain", "anchor"], "skill": ["arc", "chain"]},
 }
 const KIT_SHARE := 0.7
-const REST_OF_NEUTRAL := 0.15
+const REST_OF_NEUTRAL := 0.18
 const KIT_PART_CAP := 0.25
 const MOVEMENT_SHARE := 0.12
 const CLASS_MOVEMENT_SHARE := 0.06
@@ -1258,13 +1238,6 @@ static func reset_for_tests() -> void:
 	_answering_by_class.clear()
 	seams = {}
 	opened_items = {}
-	EnvTags.reset()
-	PartResource.reset()
-	JuryRigSynergies.reset()
-
-
-static func graduated_catalogue() -> Array[Resource]:
-	return JuryRigSynergies.all_catalogue()
 
 
 static func rows() -> Dictionary:
@@ -1329,8 +1302,7 @@ static func _base_row(part_id: String) -> Dictionary:
 		return _hotwired_spec(part_id)
 	if is_grapple_mutation_part(part_id):
 		return _grapple_mut_spec(part_id)
-	var generated := ItemGen.generated_row(part_id)
-	return _settled(generated) if not generated.is_empty() else generated
+	return {}
 
 
 static func level_problems(part_id: String, r: Dictionary) -> Array:
@@ -1443,8 +1415,7 @@ static func def(part_id: String) -> Resource:
 
 static func has(part_id: String) -> bool:
 	return all_rows().has(part_id) or EVOLVED.has(part_id) or EXPANSION_EVOLVED.has(part_id) or HOTWIRED.has(part_id) or Relics.is_relic(part_id) \
-		or is_grapple_mutation_part(part_id) \
-		or (ItemGen.is_generated(part_id) and not ItemGen.parse(part_id).is_empty())
+		or is_grapple_mutation_part(part_id)
 
 
 static func ids() -> Array:
@@ -1821,10 +1792,7 @@ static func _uncapped(class_id: String, pool: Array, offered: Dictionary) -> Arr
 
 
 static func _lean_slot(rng: RandomNumberGenerator, rarity: String, class_id: String, pool: Array,
-		offered: Dictionary, picks: Array, exclude: Array, nudge: Dictionary = {}) -> String:
-	if not listed_only() and rng.randf() < (1.0 - KIT_SHARE) * GENERATED_SHARE:
-		var recipe := ItemGen.roll_id(rng, rarity)
-		return "" if recipe in picks or recipe in exclude or offered.has(recipe) else recipe
+		offered: Dictionary, _picks: Array, _exclude: Array, nudge: Dictionary = {}) -> String:
 	var slot := slot_weights(rarity, class_id, pool, offered, nudge)
 	if slot["candidates"].is_empty():
 		return ""
@@ -1978,11 +1946,6 @@ static func _roll_core(rng: RandomNumberGenerator, spec: Dictionary) -> Array:
 				picks.append(slot)
 				pool.erase(slot)
 			continue
-		if not listed_only() and rng.randf() < GENERATED_SHARE:
-			var recipe := ItemGen.roll_id(rng, rarity)
-			if not recipe in picks and not recipe in exclude and not offered.has(recipe) and not stacked_out(recipe, held):
-				picks.append(recipe)
-			continue
 		var bucket: Array = pool.filter(func(key): return String(all_rows().get(key, {}).get("rarity", "common")) == rarity)
 		if bucket.is_empty():
 			bucket = pool
@@ -2027,7 +1990,7 @@ static func _roll_core(rng: RandomNumberGenerator, spec: Dictionary) -> Array:
 static func _keep_a_neutral(rng: RandomNumberGenerator, class_id: String, picks: Array, pool: Array,
 		offered: Dictionary, first: int) -> void:
 	if picks.size() < 2 or picks.any(func(key):
-			return key in NEUTRAL_SHELF or (not ItemGen.is_generated(key) and in_kit(class_id, key))):
+			return key in NEUTRAL_SHELF or in_kit(class_id, key)):
 		return
 	var shelf := _neutral_slot(class_id, pool.filter(func(key): return not key in picks), offered)
 	if shelf.is_empty():

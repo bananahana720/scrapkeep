@@ -149,16 +149,6 @@ func _check_w50_lookup_and_item_gen() -> void:
 		_t.check("Build found note recorded for %s" % k, mock._found.get("element:" + k, "") == String(row.get("found", "")))
 	build.free()
 
-	_t.check("ItemGen.ELEMENTS includes heat", "heat" in ItemGen.ELEMENTS)
-	_t.eq("ItemGen.ELEMENT_WORDS['heat'] is Heat", ItemGen.ELEMENT_WORDS.get("heat", ""), "Heat")
-	var heat_id := ItemGen.make_id("weapon", "common", "heat", "on_hit")
-	var parsed := ItemGen.parse(heat_id)
-	_t.eq("ItemGen.parse accepts heat element", parsed.get("element", ""), "heat")
-	var gen_row := ItemGen.generated_row(heat_id)
-	_t.check("ItemGen.generated_row builds heat item cleanly",
-		not gen_row.is_empty() and String(gen_row.get("name", "")).begins_with("Heat ")
-		and String(gen_row.get("effect", {}).get("element", "")) == "heat")
-
 
 func _check_parts_and_stat_words() -> void:
 	var all_ids := {}
@@ -170,7 +160,6 @@ func _check_parts_and_stat_words() -> void:
 		all_ids[String(id)] = true
 	for mid in Parts.GRAPPLE_MUTATIONS:
 		all_ids[Parts.GRAPPLE_MUTATION_PREFIX + String(mid)] = true
-	all_ids[ItemGen.make_id("weapon", "common", "heat", "on_hit")] = true
 
 	var missing_keys := {}
 	var bad_rows := []

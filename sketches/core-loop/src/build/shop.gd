@@ -5,7 +5,6 @@ const LoopTally := preload("res://src/core/loop_tally.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Items := preload("res://src/build/items.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
-const ItemGen := preload("res://src/build/item_gen.gd")
 const OddsReadout := preload("res://src/build/odds_readout.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
@@ -596,10 +595,8 @@ func _roll_one(rarities: Array, exclude: Array = []) -> String:
 	var picks: Array = Parts.roll(_rng, rarities, ctx.run.class_id(), ctx.run.parts, 1, exclude)
 	if not picks.is_empty():
 		return picks[0]
-	if Parts.listed_only():
-		var any: Array = Parts.roll(_rng, SHELF_RARITIES, ctx.run.class_id(), ctx.run.parts, 1, exclude)
-		return any[0] if not any.is_empty() else ""
-	return ItemGen.roll_id(_rng, rarities[0])
+	var any: Array = Parts.roll(_rng, SHELF_RARITIES, ctx.run.class_id(), ctx.run.parts, 1, exclude)
+	return any[0] if not any.is_empty() else ""
 
 
 func _roll_hook(exclude: Array = []) -> Dictionary:

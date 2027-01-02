@@ -41,7 +41,6 @@ func _run() -> void:
 	game.world.activities.finish_build()
 	_projection()
 	_meta()
-	_recipes()
 	_carry()
 	game.queue_free()
 	await process_frame
@@ -80,21 +79,6 @@ func _meta() -> void:
 	var story = Story.new()
 	for id in Story.pair_ids():
 		_check(story.next_pair_beat(id, profile).length() >= 10, "authored hint " + id)
-
-
-func _recipes() -> void:
-	var rig = game.build.field_rig
-	for world in [1, 2, 3]:
-		game.flow.enter_stage(game.ctx.stages.last_of(world), Vector3.ZERO, false)
-		_check(rig.recipes().size() >= 2 and not rig.select_recipe("missing"), "recipe options")
-		for recipe in rig.recipes():
-			_check(rig.select_recipe(recipe.id) and rig.equipped_parts() == recipe.parts, recipe.name)
-			var at: Vector3 = game.player.shown_position()
-			game.player.set_velocity_now(Vector3.RIGHT * 20.0)
-			game.events.dashed.emit(Vector3.RIGHT)
-			game.events.shot_fired.emit("test", at, at + Vector3.RIGHT)
-			rig.slam(at)
-			_check(rig.jury_chains() > 0 and rig.last_reaction != "", "live reaction " + recipe.name)
 
 
 func _carry() -> void:

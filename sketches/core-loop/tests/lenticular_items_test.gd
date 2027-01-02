@@ -137,7 +137,7 @@ func _initialize() -> void:
 		var pair := Synergies.callout(key)
 		var wire := RewardView.partner_wire({"part": pair.b, "held": [pair.a]})
 		t.check("the second part of %s lights up" % key, wire.get("link") == "lit", str(wire))
-	var wire_live_fallback := RewardView.partner_wire({"part": "beacon_lamp", "held": ["live_line", "storm_mast", "crush_guard"]})
+	var wire_live_fallback := RewardView.partner_wire({"part": "cap_relay", "held": ["live_line", "storm_mast", "crush_guard"]})
 	t.check("RewardView partner_wire skips dormant evolution to link live partner",
 		wire_live_fallback.get("link") == "lit" and wire_live_fallback.get("label") == "Pendulum Tesla"
 		and wire_live_fallback.get("partner_icon") == Parts.icon_of("crush_guard"), str(wire_live_fallback))

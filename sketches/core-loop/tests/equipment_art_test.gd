@@ -60,8 +60,6 @@ func _coverage() -> void:
 			["relic:", Relics.all_rows()], ["active:", Gadgets.ROWS], ["grapple_mut:", Parts.GRAPPLE_MUTATIONS]]:
 		for id in group[1]:
 			ids.append(group[0] + id)
-	for base in ItemGen.GENERATED_BASES:
-		ids.append(ItemGen.make_id(base, "common", "", "on_hit"))
 	var masks := {}
 	var sheets := {}
 	var failures := []
@@ -113,16 +111,6 @@ func _shelf() -> void:
 			crowded.append(id)
 	_t.check("each fitted part fits one short line", crowded.is_empty(), str(crowded))
 	_fitted_effects(offered.filter(func(id): return not id.begins_with("active:")))
-	for trigger in ItemGen.TEMPLATES:
-		for rarity in ItemGen.RARITIES:
-			var forged := ItemGen.make_id("weapon", rarity, "frost", trigger)
-			offered.append(forged)
-			var factory := PartCard.face({"id": forged})
-			var words: String = BuildReadout.describe([forged]).parts.front().text
-			var when: String = ItemGen.TRIGGER_WHEN[trigger].format(Parts.def(forged).effect).replace("rebound", "bounce")
-			if factory.get("stamps", []) != PackedStringArray(["el_frost", "trg_" + trigger]) or not when in words \
-					or words.split(" ", false).size() > BuildReadout.ROW_WORDS or not " ".join(factory.effect) in words:
-				missing.append("forged %s %s" % [trigger, words])
 	for id in offered:
 		var face := PartCard.face({"id": id, "part": id})
 		if face.get("effect", []).is_empty() or not _same(face.get("mark"), Marks.for_id(id)):
@@ -308,7 +296,7 @@ func _build() -> void:
 func _amounts() -> void:
 	for count in [
 		[["cap_relay"], "+1 special charge"], [["cap_relay", "cap_relay"], "+2 special charges"],
-		[["vault_battery"], "+1 extra vault charge"], [["orbital_flywheel"], "+1 satellite"],
+		[["orbital_flywheel"], "+1 satellite"],
 		[["chain_arc"], "+1 chain arc"], [["heavy_breech"], "+1 heavy breech"],
 		[["tempest_core"], "+2 spiral waves"],
 	]:
@@ -317,7 +305,7 @@ func _amounts() -> void:
 	var examples := {
 		"boomerang_spool": "100% damage", "long_lane": "+6%", "shock_liner": "80% of damage",
 		"spring_hull": "+15%", "prism_splitter": "3 rays", "overpressure": "+60%",
-		"scrap_armor": "+1 health per 50 heft", "debt_collector": "22 damage", "feedback_loop": "+0.4s",
+		"scrap_armor": "+1 health per 50 heft", "debt_collector": "22 damage",
 		"load_dividend": "Take a burden", "slag_furnace": "3.2 m", "basalt_ram": "24 damage",
 		"storm_capacitor": "+41.5%", "patch_tether": "+18%", "jet_vent": "+14 m/s", "brace_frame": "+20%",
 		"grapple_mut:sonic_snap_sling": "+12 m/s", "grapple_mut:tether_slam": "×2 crush",

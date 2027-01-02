@@ -92,7 +92,7 @@ func _validate_controls() -> void:
 		"an unknown earned row": func(rows): rows["clock_in"]["when"] = {"earned": "ach_nothing"},
 		"an unknown tune": func(rows): rows["lost_tape"]["when"] = {"tune": "no-such-tune"},
 		"a class-only item": func(rows):
-			rows["mark_sable"]["pays"] = {"item": "vault_battery"},
+			rows["mark_sable"]["pays"] = {"item": "grapple_coil"},
 		"a stamp word outside the list": func(rows): rows["clock_in"]["stamp"] = "APPROVED",
 		"a long hint": func(rows): rows["clock_in"]["text"] = "one two three four five six seven eight nine ten eleven twelve thirteen",
 	}

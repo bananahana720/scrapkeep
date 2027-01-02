@@ -132,4 +132,6 @@ func _loot_parity() -> void:
 	# beacon_lamp, so ids and rows go from 109 to 111 and the pools and seeded rolls can draw them. Was e2f90a54.
 	# 2027-01-02 re-pin: the four rule-breaking finds (ParkDefs.RULE_PARTS) join all_rows(), so the rare pools and the
 	# seeded rolls can draw them; ids and rows stay at 111. Was bf2f3ab8.
-	_check("loot parity", digest == "3cf4dd2b757e81d6f75ba958499125646b3901f6d43760d6a0332f08dbd14ffb", "digest matches the rule-breaking finds re-pin (2027-01-02, 111 ids/rows; throw finds pin was bf2f3ab8, 2026-12-31: two finds that change a throw, 111 ids/rows; Phase 2 pin was e2f90a54; W47-W50 pin was 84cf8b2e; W45-B2 U7 pin was 43ea16b3; U6 pin was b15787f4; W45-B1 pin was afa1d8cc; W20 pin was a7edaf46, W19 pin was afb3d540, SQ19b pin was 4f7ed07d, PC-POOL pin was 7bb9a5f9, SR9 pin was f45eadc3, GP5 pin was a443c521, RR1 pin was e65c5020)")
+	# Re-pin: retired dead procedural gen:* rolls and 5 zero-caller retired items (vault_battery, feedback_loop,
+	# anchor_spring, cache_key, beacon_lamp), moving ids/rows from 111 to 106 (keeping trunk RULE_PARTS); riveted_shell remains absent. Was 3cf4dd2b.
+	_check("loot parity", digest == "e08f24494c06f87dcd90a9199500800dde1efc836ca19e4732c05f66db27f688", "digest matches re-pin (106 ids/rows, authored-only rolls with RULE_PARTS; prior 111-row pin was 3cf4dd2b)")

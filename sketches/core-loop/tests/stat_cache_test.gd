@@ -211,12 +211,6 @@ func _all_ids() -> Array:
 	for key in Parts.EVOLVED.keys() + Parts.burdens():
 		if not key in ids:
 			ids.append(key)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5150
-	for i in 120:
-		var gen := ItemGen.roll_id(rng, ItemGen.RARITIES[i % 3])
-		if gen != "" and not gen in ids:
-			ids.append(gen)
 	return ids
 
 
@@ -226,7 +220,7 @@ func _ingredients(part_id: String) -> Array:
 
 func _check_declared_touches() -> void:
 	var ids := _all_ids()
-	var partners: Array = ids.filter(func(p): return not ItemGen.is_generated(p))
+	var partners: Array = ids.duplicate()
 	var tier_run := TierRun.new()
 	Parts.bind_run(tier_run)
 	var undeclared: Array = []

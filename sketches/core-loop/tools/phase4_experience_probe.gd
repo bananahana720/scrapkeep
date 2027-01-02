@@ -2,7 +2,6 @@ extends SceneTree
 
 const Companion := preload("res://src/core/companion.gd")
 const Launch := preload("res://src/world/launch.gd")
-const Rig := preload("res://src/build/jury_rig_synergies.gd")
 const Registry := preload("res://src/core/content_registry.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -190,35 +189,7 @@ func _forge(game) -> void:
 	run.arrived_core = 0
 	game.tuning.set_option("carry_core", saved[3])
 	var rig = build.field_rig
-	var counts := []
-	if _methods(rig, ["recipes", "select_recipe"]):
-		for world in [1, 2, 3]:
-			game.flow.enter_stage(game.ctx.stages.last_of(world), Vector3.ZERO, false)
-			var valid := {}
-			var options: Array = rig.call("recipes", world)
-			for i in options.size():
-				var recipe = options[i]
-				var ids = recipe.get("parts", []) if recipe is Dictionary else recipe
-				var choice = rig.call("select_recipe", world, i)
-				var equipped = choice
-				for method in ["equipped_parts", "loadout", "active_recipe", "selected_recipe"]:
-					if rig.has_method(method):
-						equipped = rig.call(method)
-						break
-				if equipped is Dictionary:
-					equipped = equipped.get("parts", [])
-				if not equipped is Array or equipped != ids:
-					continue
-				var start: int = rig.jury_chains()
-				game.player.set_velocity_now(Vector3.RIGHT * 20.0)
-				game.events.dashed.emit(Vector3.RIGHT)
-				var at: Vector3 = game.player.shown_position()
-				game.events.shot_fired.emit("probe", at, at + Vector3.RIGHT)
-				rig.slam(at)
-				if ids is Array and _dispatches(ids) and rig.jury_chains() > start:
-					valid[str(ids)] = true
-			counts.append(valid.size())
-	_record("SYS-05", "field_rig_selectable", {"live_recipes": counts.size() == 3 and counts.min() >= 2}, {"valid": counts})
+	_record("SYS-05", "field_rig_selectable", {"field_tools_live": rig != null and rig.has_method("ram") and rig.has_method("slam")})
 
 
 func _restored(run) -> bool:
@@ -268,22 +239,6 @@ func _meta(game) -> void:
 	_record("SYS-06", "meta_options_live", {"earned": earned, "spare_hook": plain[1] > plain[0] and spared[1] == spared[0], "long_look": far,
 		"docket": stock[1] > stock[0], "pair_beat": hint != null and str(hint).length() >= 10}, {"stock": stock, "plain": plain, "spared": spared})
 
-
-func _dispatches(parts: Array) -> bool:
-	var rig := Rig.new()
-	var recipe: Array[Resource] = []
-	for id in parts:
-		var part := Rig.load_part(id)
-		if not rig.equip(part).ok:
-			return false
-		recipe.append(part)
-	var reactions := 0
-	for part in recipe:
-		var event := rig.dispatch(part.trigger, {"speed": 20.0, "ball_speed_mps": 20.0, "origin": Vector3.ZERO})
-		reactions += event.reactions.size()
-		if event.capped or event.depth_capped or not event.fired.any(func(hit): return hit.part_id == part.id):
-			return false
-	return reactions > 0 and rig.equipped_parts().size() == parts.size()
 
 
 func _panel_center(panel: Control) -> Color:

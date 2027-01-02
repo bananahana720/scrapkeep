@@ -25,7 +25,6 @@ class Flat extends RefCounted:
 func _initialize() -> void:
 	_check_table()
 	_check_authored()
-	_check_generated()
 	_check_aliases()
 	await _check_stripe()
 	print("rarity_ladder_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -67,24 +66,6 @@ func _check_authored() -> void:
 	var kept: Dictionary = Parts._settled({"rarity": "relic", "name": "Hits", "punch": 5.0})
 	_report("scalar-only exclusion", settled["rarity"] == "common" and kept["rarity"] == "relic",
 		"a plain relic row settles to %s, a punching one stays %s" % [settled["rarity"], kept["rarity"]])
-
-
-func _check_generated() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4242
-	var bad: Array = []
-	for i in 200:
-		var id := ItemGen.roll_id(rng, ItemGen.RARITIES[i % 4])
-		# Every tenth recipe is an old saved id, so the alias path rides along.
-		if i % 10 == 0:
-			id = id.replace(":common:", ":uncommon:").replace(":relic:", ":rare_plus:")
-		var raw: Dictionary = ItemGen.generated_row(id)
-		var d: Resource = Parts.def(id)
-		if raw.is_empty() or d == null or not String(raw["rarity"]) in ItemGen.RARITIES or not d.rarity in ItemGen.RARITIES:
-			bad.append("%s %s" % [id, raw.get("rarity", "none")])
-		elif d.rarity != "common" and d.percentage_only():
-			bad.append("%s plain %s" % [id, d.rarity])
-	_report("generated rows", bad.is_empty(), "200 seeded recipes (seed 4242), every rarity one of four, none plain above common; bad %s" % [bad])
 
 
 func _check_aliases() -> void:

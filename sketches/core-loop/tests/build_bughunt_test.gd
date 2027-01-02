@@ -2,7 +2,6 @@ extends SceneTree
 
 const Build := preload("res://src/build/build.gd")
 const ItemEffects := preload("res://src/build/item_effects.gd")
-const ItemGen := preload("res://src/build/item_gen.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Triggers := preload("res://src/build/triggers.gd")
 const PartDef := preload("res://src/build/part_def.gd")
@@ -46,7 +45,6 @@ var _failures := 0
 func _process(_delta: float) -> bool:
 	_check_f001_item_hit_once()
 	_check_f002_brace_expires()
-	_check_f003_rare_base_stat()
 	_check_f004_one_slot_bait()
 	print("build_bughunt_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
@@ -95,15 +93,6 @@ func _check_f002_brace_expires() -> void:
 	_report("F002 expired brace clears", is_equal_approx(after_expiry, 0.2) and is_equal_approx(inside_window, 0.2),
 		"brace 0.8 at t=0, brace 0.2 at t=10 (window 1 s) -> share %.2f, expected 0.20; brace 0.1 at t=10.5 inside the window -> %.2f, expected 0.20 kept"
 			% [after_expiry, inside_window])
-
-
-func _check_f003_rare_base_stat() -> void:
-	var got := {}
-	for rarity in ["common", "rare", "relic"]:
-		got[rarity] = ItemGen.generated_row(ItemGen.make_id("weapon", rarity, "", "on_hit")).get("punch", -1.0)
-	var stat: Array = ItemGen.BASES["weapon"]["stat"]["punch"]
-	_report("F003 rare gets the middle stat", got["common"] == stat[0] and got["rare"] == stat[1] and got["relic"] == stat[2],
-		"generated weapon punch by rarity %s; expected common %.0f, rare %.0f, relic %.0f" % [got, stat[0], stat[1], stat[2]])
 
 
 func _check_f004_one_slot_bait() -> void:
