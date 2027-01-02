@@ -252,8 +252,9 @@ def kite_drone():
     m.pose("windup", KiteBasket=((0, -0.25, 0.30), (20, 0, 0)), KiteFrame=((0, 0, 0), (14, 0, 0)), KiteIron=((0, 0.18, -0.10), (10, 0, 0)),
            KiteWingL=((0, 0, 0), (0, 66, 50)), KiteWingR=((0, 0, 0), (0, -66, -50)),
            KiteTail0=((0, 0, 0), (-30, 0, 0)), KiteTail1=((0, 0, 0), (-26, 0, 0)), KiteTail2=((0, 0, 0), (-20, 0, 0)))
-    # Nose down, wings laid back along the boxes: a dart.
+    # Nose down, wings laid back along the boxes: a dart. The lamp stays up, or its own hood hides the red.
     m.pose("strike", KiteBasket=((0, 0.20, 0), (-42, 0, 0)), KiteFrame=((0, 0, 0), (-6, 0, 0)), KiteIron=((0, 0.30, -0.24), (0, 0, 0)),
+           Look=((0, 0, 0), (42, 0, 0)),
            KiteWingL=((0, 0, 0), (0, -14, 56)), KiteWingR=((0, 0, 0), (0, 14, -56)),
            KiteTail0=((0, 0, 0), (14, 0, 0)), KiteTail1=((0, 0, 0), (12, 0, 0)))
     m.pose("spent", KiteBasket=((0, 0, -0.05), (-8, 10, 0)), KiteFrame=((0, 0, 0), (8, 8, 0)), KiteIron=((0, 0, 0), (-24, 0, 0)),

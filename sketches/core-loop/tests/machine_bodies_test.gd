@@ -558,6 +558,7 @@ func _drops_like_a_dart() -> void:
 	var high := 0.0
 	var drop := 0
 	var dart := 0
+	var seen := 0.0
 	for i in 480:
 		await physics_frame
 		if machine.clip == "windup":
@@ -565,11 +566,59 @@ func _drops_like_a_dart() -> void:
 		if enemy.state_name() == "live":
 			drop += 1
 			dart += int(machine.clip == "strike")
+			if drop == 20:
+				var ball: Vector3 = _ball_at()
+				var back := ((ball - enemy.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+				seen = _lamp_seen(machine, ball + back * 9.0 + Vector3.UP * 4.0)
 		elif drop > 0:
 			break
 	_says("the kite puts its wings up before it drops", high > 45.0, "%.0f degrees" % high)
 	_says("it is a dart for as long as it drops", drop > 30 and dart >= drop - 2, "%d of %d ticks" % [dart, drop])
+	_says("the one it drops on still sees its red lamp", seen > 0.6, "%.0f%% of the glass" % (seen * 100.0))
 	enemy.free()
+
+
+# Of the lamp glass that faces the eye, how much no other face of the posed skin covers, by area.
+func _lamp_seen(machine: MachineBody, eye: Vector3) -> float:
+	var body: MeshInstance3D = machine.skin
+	var bones := machine.skeleton
+	var faces := PackedVector3Array()
+	var glass: Array[int] = []
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		@warning_ignore("integer_division")
+		var each := joints.size() / verts.size()
+		var posed := PackedVector3Array()
+		for i in verts.size():
+			var bind := joints[i * each]
+			var bone := body.skin.get_bind_bone(bind)
+			if bone < 0:
+				bone = bones.find_bone(body.skin.get_bind_name(bind))
+			posed.append(bones.global_transform * (bones.get_bone_global_pose(bone) * (body.skin.get_bind_pose(bind) * verts[i])))
+		for i: int in arrays[Mesh.ARRAY_INDEX]:
+			if body.get_active_material(surface) == WornPaint.glass() and faces.size() % 3 == 0:
+				glass.append(faces.size())
+			faces.append(posed[i])
+	var facing := 0.0
+	var clear := 0.0
+	for g in glass:
+		var across := (faces[g + 2] - faces[g]).cross(faces[g + 1] - faces[g])
+		var middle := (faces[g] + faces[g + 1] + faces[g + 2]) / 3.0
+		var area := across.dot((eye - middle).normalized())
+		if area <= 0.0:
+			continue
+		facing += area
+		var from := middle.move_toward(eye, 0.002)
+		var covered := false
+		for i in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(from, eye, faces[i], faces[i + 1], faces[i + 2]) != null:
+				covered = true
+				break
+		if not covered:
+			clear += area
+	return clear / maxf(facing, 0.000001)
 
 
 func _says(what: String, ok: bool, saw := "") -> void:
