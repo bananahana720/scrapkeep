@@ -282,8 +282,8 @@ func drawn_words() -> PackedStringArray:
 		words.append(accessibility_name)
 		for row in _comparisons:
 			words.append_array(PackedStringArray(row))
-		for gone in _ended:
-			words.append(String(gone["name"]))
+		for gone: Dictionary in _job()["ended"]:
+			words.append_array(PackedStringArray([gone["name"]]))
 	return words
 
 

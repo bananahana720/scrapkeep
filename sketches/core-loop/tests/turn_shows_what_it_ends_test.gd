@@ -19,7 +19,7 @@ const T := preload("res://tests/support/t.gd")
 # - its card, opened in the real picker, shows each of those the pilot holds, with its name and picture, struck
 #   out, says it aloud, and shows no other;
 # - the names fit their small posters;
-# - the upgrades in "dead_once" still work with their turn, in the running game, and are not named;
+# - no card shows an upgrade in "dead_once", and those a pilot holds when the turn comes work with it in the running game;
 # - a saved run keeps a pick that an earlier build offered in place of one of those.
 # PLANT --plant-no-path -> [turn_s_pass shows the held s_arc_nest]: the picker is told the pilot holds nothing
 

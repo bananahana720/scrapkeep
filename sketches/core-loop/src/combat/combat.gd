@@ -4823,8 +4823,8 @@ func _step_cannon(delta: float) -> void:
 	_step_cannon_exposure()
 	_step_cannon_recoil_airborne(delta)
 	_step_cannon_piton()
-	# A gun that loads by rolling loads as much faster as it would otherwise be called faster.
-	var load_rate: float = _rate(Weapons.CANNON_LANE) / float(Weapons.BASE[Weapons.CANNON_LANE]["rate"])
+	# What calls a lane faster loads a rolling gun faster; what calls it slower takes nothing from the load.
+	var load_rate := maxf(1.0, _rate(Weapons.CANNON_LANE) / float(Weapons.BASE[Weapons.CANNON_LANE]["rate"]))
 	_lane_rolled = minf(_lane_rolled + ctx.player.planar_velocity().length() * delta * load_rate, Weapons.LOAD_METRES)
 	_track_wake()
 	_step_cannon_paint()

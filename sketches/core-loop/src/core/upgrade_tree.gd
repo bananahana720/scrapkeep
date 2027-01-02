@@ -578,7 +578,7 @@ func _was_offered(node_id: String, depth: int) -> bool:
 	for n in turns.size():
 		if _pair_indices(class_id, list, depth, turns.slice(0, n)).any(func(i): return list[i]["id"] == node_id):
 			return true
-	return _pair_indices(class_id, list, depth, turns, true).any(func(i): return list[i]["id"] == node_id)
+	return index_of(class_id, node_id, world_one) in _pair_indices(class_id, list, depth, turns, true)
 
 
 # The held upgrades that a side of a turn makes useless.
