@@ -37,8 +37,9 @@ var _home := Vector2(float(PLAIN["stiffness"]), float(PLAIN["damping"]))
 var _side := 1.0
 
 
+## A card fires under its own name, and is stamped like the book it comes from.
 static func row(weapon: String) -> Dictionary:
-	return ROWS.get(weapon, PLAIN)
+	return ROWS.get(Weapons.LEDGER_READER if weapon in Weapons.CARDS else weapon, PLAIN)
 
 
 static func strength(kind: String) -> float:

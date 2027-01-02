@@ -34,6 +34,8 @@ func _run() -> void:
 			if a < b:
 				var gap: float = marks[a].distance_to(marks[b])
 				_check("%s and %s feel different" % [a, b], gap > 1.0)
+	for card: String in Weapons.CARDS:
+		_check(card + " is stamped like the ledger", WeaponRecoil.row(card) == WeaponRecoil.ROWS[Weapons.LEDGER_READER])
 	_heavy(marks)
 	_aim()
 	_on_the_pilot()
