@@ -85,20 +85,19 @@ func _page_moves() -> Array:
 	return get_processed_tweens().filter(func(t: Tween) -> bool: return t.is_valid())
 
 
-# How far the picture of the page is from its place, however the page moves it.
-func _aside(page: Control) -> float:
-	return page.position.x + page.offset_transform_position.x + page.offset_transform_position_ratio.x * page.size.x
-
-
 func _customize() -> void:
 	var page := Customize.new()
 	root.add_child(page)
 	var profile := Profile.new("")
 	page.open(profile)
-	var wide: float = page.size.x
-	_t.check("the page comes in from the side", _aside(page) > wide * 0.5, str(_aside(page)))
+	_t.check("the page stands in its place from the first picture", page.position == Vector2.ZERO and page.modulate.a < 1.0, "%s, %.2f" % [page.position, page.modulate.a])
+	var met := [0]
+	page.back.button_down.connect(func() -> void: met[0] += 1)
+	await process_frame
+	_press(page.back.position + page.back.size * 0.5)
+	_t.check("so a press in the fade meets its button", met[0] == 1, "met %d" % met[0])
 
-	# The slide stands at the same place after a tenth of a second, whatever the rate.
+	# The fade stands at the same place after a tenth of a second, whatever the rate.
 	var stands: Array[float] = []
 	for hz in RATES:
 		page.close()
@@ -106,24 +105,8 @@ func _customize() -> void:
 		for i in roundi(hz * 0.1):
 			for move: Tween in _page_moves():
 				move.custom_step(1.0 / hz)
-		stands.append(_aside(page))
-	_t.check("the slide is the same at 60, 90 and 120", stands.max() - stands.min() <= PX and stands.min() > 0.0, str(stands))
-
-	page.close()
-	_t.check("a page closed in mid-slide rests in its place with nothing moving", _aside(page) == 0.0 and _page_moves().is_empty(),
-		"%.0f px off, %d moving" % [_aside(page), _page_moves().size()])
-
-	page.open(profile)
-	await process_frame
-	await process_frame
-	var sliding := _aside(page)
-	var met := [0]
-	page.back.button_down.connect(func() -> void: met[0] += 1)
-	_press(page.back.position + page.back.size * 0.5)
-	_t.check("a press in mid-slide never meets a button that is not seen there", sliding > page.back.size.x and met[0] == 0, "%.0f px to go, met %d" % [sliding, met[0]])
-	await _frames(20)
-	_press(page.back.position + page.back.size * 0.5)
-	_t.check("the same press meets it once the page is there", met[0] == 1, "met %d" % met[0])
+		stands.append(page.modulate.a)
+	_t.check("the fade is the same at 60, 90 and 120", stands.max() - stands.min() <= 0.01 and stands.max() < 1.0, str(stands))
 	page.close()
 
 	page.open(profile)
@@ -209,12 +192,14 @@ func _emblem() -> void:
 			var flight: KitTransfer = pick.get_children().filter(func(c: Node) -> bool: return c is KitTransfer)[0]
 			var off := 0.0
 			var ticks := 0
+			var flew := 0
 			while pick.visible and ticks < hz:
 				ticks += 1
 				ball.at.x += 14.0 / hz
 				for move: Tween in _page_moves():
 					move.custom_step(1.0 / hz)
 				if flight.visible:
+					flew += 1
 					var falls_to := Vector2.INF
 					if "ball" in flight:
 						falls_to = flight.get("ball")
@@ -223,6 +208,7 @@ func _emblem() -> void:
 			_t.check("calm %s, %d Hz: the pick ends" % [calm, hz], not pick.visible and not flight.visible, "%d ticks" % ticks)
 			if calm:
 				continue
+			_t.check("%d Hz: the ball has time to answer, also without a socket to fly on to" % hz, absf(float(flew) / hz - KitTransfer.DURATION) <= 2.0 / hz, "%d ticks" % flew)
 			_t.check("%d Hz: the picture falls to where the ball is" % hz, off <= PX, "%.1f px beside it" % off)
 			var seen: Variant = flight.get("ball")
 			if flight.has_method("follow"):
