@@ -63,6 +63,7 @@ func _burst(world: int, hz: int) -> void:
 	var shut := T.plant_active("--plant-shut-floor")
 	if shut:
 		# The ball has to outlive a fight that lasts too long.
+		@warning_ignore("unsafe_method_access")
 		game.run.set_max_hp(100000.0)
 	var second_at := -1.0
 	for tick in hz * FIGHT_SECONDS:

@@ -45,6 +45,7 @@ func _run() -> void:
 	# Both planted faults are in the sign of the water, so their plays see that part alone.
 	if T.plant_active("--plant-no-call") or T.plant_active("--plant-always-swollen"):
 		await _way(await _again())
+		@warning_ignore("unsafe_method_access")
 		game.free()
 		quit(t.verdict())
 		return
