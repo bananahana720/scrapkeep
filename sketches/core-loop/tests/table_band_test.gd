@@ -96,6 +96,7 @@ func _run() -> void:
 		_on_the_seam(park)
 		_mode_in_the_cadence(park)
 		_broken_in_the_cadence(park)
+		_a_guard_apart(park)
 	await _landmark_waits()
 	await _landmark_in_the_cadence()
 	await _others_first()
@@ -315,6 +316,19 @@ func _mode_in_the_cadence(park: String) -> void:
 	band.start_table()
 	_to(band, 20.0)
 	_eq(park + ": a mode may start in the cadence of the last one", [_names(_came(band, from)), band.table, band.misses], [["pivot", "build"], Ace.TABLE_BUILDS, 0])
+
+
+# A Warden who is not in the fight yet may take knocks in a mode: his guard moves nothing until he takes the band.
+func _a_guard_apart(park: String) -> void:
+	var band := _band(park)
+	band.start_table()
+	_to(band, 3.0)
+	band.raise_table(0.8)
+	@warning_ignore("return_value_discarded")
+	band.follow_guard(0.0, false, false)
+	var at := band.follow_guard(0.0, false, true)
+	_to(band, 2.0)
+	_eq(park + ": a guard apart from the table leaves its band alone", [at, band.section, band.table], [-1, "telegraph", Ace.TABLE_BUILDS])
 
 
 # A Warden's gate that opens in the cadence, without a fight before it, still leads back to the park.

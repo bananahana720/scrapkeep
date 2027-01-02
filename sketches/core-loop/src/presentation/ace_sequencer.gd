@@ -873,7 +873,7 @@ static func guard_state(was: String, posture: float, staggered: bool) -> String:
 
 # from: the drop waits until this frame and then for an even part of a bar, per_bar of them to one.
 func follow_guard(posture: float, staggered: bool, landed: bool, from := -1, per_bar := 4) -> int:
-	if mode != "warden":
+	if mode != "warden" or table != "":
 		return -1
 	var state := guard_state(warden_state, posture, staggered)
 	if landed:
