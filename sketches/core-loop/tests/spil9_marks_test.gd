@@ -27,6 +27,11 @@ func _box(node: Node) -> AABB:
 	return box
 
 
+func _half_width(scene: Node) -> float:
+	var made := scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	return made.get_aabb().end.x
+
+
 func _pose(rig: Skeleton3D) -> Array:
 	var bone := rig.find_bone("BodyPose")
 	return [rig.get_bone_pose_position(bone), rig.get_bone_pose_rotation(bone), rig.get_bone_pose_scale(bone)]
@@ -102,6 +107,12 @@ func _run() -> void:
 		t.check("Mk III halo rings the first", halo3.get_center().distance_to(halo1.get_center()) < 0.05 and halo3.size.x > halo1.size.x, str(halo3))
 		var fins := _box(part["Mk2Fins"])
 		t.check("Mk II fins sweep out past both bumpers", fins.position.x < -0.7 and fins.end.x > 0.7 and fins.end.z > 0.4, str(fins))
+		var shell := (load("res://assets/models/companion/spil9_shell.glb") as PackedScene).instantiate()
+		var root_x := INF
+		for v: Vector3 in ((part["Mk2Fins"] as MeshInstance3D).mesh as Mesh).get_faces():
+			root_x = minf(root_x, absf(v.x))
+		t.check("Mk II fins grow out of the shell's sides", root_x < _half_width(shell) - 0.03, "%.3f against %.3f" % [root_x, _half_width(shell)])
+		shell.free()
 		var exhaust := _box(part["Mk4Exhaust"])
 		t.check("Mk IV exhaust sits behind the hull", exhaust.position.z > 0.3 and exhaust.end.z > hull.end.z, str(exhaust))
 		var crest := _box(part["Mk5CoreCrest"])
