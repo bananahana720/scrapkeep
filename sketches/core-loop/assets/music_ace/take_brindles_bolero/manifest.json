@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-brindles-bolero-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-brindles-bolero-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_brindles_bolero.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-brindles-bolero-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_brindles_bolero.wav",
    "bpm_before": 120.02,
    "bpm_after": 120.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_brindles_bolero/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_brindles_bolero/drums.wav",
      "sha256": "3ae40a8a82b7077ac5468eda7f83a8f871fba07c140dbb74517b958cc2dd97b6"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_brindles_bolero/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_brindles_bolero/bass.wav",
      "sha256": "e746040fb9e0a5038000b4c7a6fec283f35dd8851786f72bfd97c286dce45903"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_brindles_bolero/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_brindles_bolero/other.wav",
      "sha256": "9c3d56a47cc4484ff8ff1f0dc8addcfa1059c9bc5d21d1a9bca9c04865967b8d"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_brindles_bolero/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_brindles_bolero/vocals.wav",
      "sha256": "3134542dda3c6460a6e776f9adceb8997af35415875b08542e9a8907270c7c5c"
     }
    },

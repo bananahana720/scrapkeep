@@ -1685,12 +1685,16 @@ static func _lower_y(e: Dictionary, entries: Array, space: Rect2) -> float:
 	return maxf(maxf(float(e["col"].y) + NAME_DROP, space.position.y) + tallest + LOWER_GAP, under)
 
 
-# The width a sign has before it meets the next one at its own height.
+# The width a sign has before it meets the next one at its own height. Two gates share the way between them evenly. What is
+# for sale beside them shows little more than its name, so a gate gets all the way that this name leaves.
 static func _side_room(e: Dictionary, entries: Array, space: Rect2) -> float:
 	var room := space.size.x
 	for other: Dictionary in entries:
 		if other != e and bool(other.get("lowered", false)) == bool(e.get("lowered", false)):
-			room = minf(room, absf(float(other["col"].x) - float(e["col"].x)) - NAME_GAP)
+			var way := absf(float(other["col"].x) - float(e["col"].x)) - NAME_GAP
+			if other.get("over", false) and not e.get("over", false):
+				way = maxf(way, 2.0 * way - float(other["w1"]))
+			room = minf(room, way)
 	return room
 
 

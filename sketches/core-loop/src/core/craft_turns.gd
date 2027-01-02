@@ -9,7 +9,9 @@ const TOOL_OF := {"fire": "weapon", "boost": "movement", "cl_bay_2": "special", 
 
 # A pilot's craft turns once when a world falls. A turn is a pair, both sides change what the
 # buttons do, and both sides cost something. A pilot without rows here keeps the plain upgrades.
-# "dead" names the upgrades a side makes useless; the tree stops offering those.
+# "dead" names the upgrades a side makes useless; the tree stops offering those, and the card of the
+# side shows the ones the pilot holds, struck out. "dead_once" names those an earlier build listed: only a saved
+# run asks for them.
 # "press" is what makes the move happen, in order: a verb of bindings.gd or one of its actions. A side
 # without it works by rolling.
 const ROWS := {
@@ -29,7 +31,7 @@ const ROWS := {
 				"rig": "fence_post", "knob": {"live_fence": true}, "dead": []},
 			{"id": "turn_s_drum", "name": "Storm Drum", "effect": "Speed charges you. The first hit releases it.",
 				"key": "special", "icon": "ab_sable_special", "tags": ["burst", "mobility"],
-				"rig": "storm_drum", "knob": {"storm_drum": true}, "dead": ["s_echo_gauge", "s_live_wire"]},
+				"rig": "storm_drum", "knob": {"storm_drum": true}, "dead": [], "dead_once": ["s_echo_gauge", "s_live_wire"]},
 		]},
 		{"after_world": 3, "pair": [
 			{"id": "turn_s_ride", "name": "Ride the Wire", "effect": "Your wire is a road. Jump off far.",
@@ -121,7 +123,7 @@ const ROWS := {
 			{"id": "turn_c_load", "name": "One Big Shot", "effect": "Rolling loads the gun. Fire it once.",
 				"key": "weapon", "icon": "ab_cannon_weapon", "tags": ["ranged", "burst"],
 				"press": ["fire"], "rig": "shell_rack", "knob": {"lane_load": true},
-				"dead": ["c_quick_lane", "c_lane_fever", "c_plate_fever", "c_lane_tempo", "c_rush_fever"]},
+				"dead": [], "dead_once": ["c_quick_lane", "c_lane_fever", "c_plate_fever", "c_lane_tempo", "c_rush_fever"]},
 		]},
 		{"after_world": 2, "pair": [
 			{"id": "turn_c_back", "name": "Both Ways", "effect": "Every shot also fires behind you.",
@@ -207,10 +209,13 @@ static func tool(id: String, table: Dictionary = ROWS) -> String:
 	return ""
 
 
-static func dead(class_id: String, taken: Array, table: Dictionary = ROWS) -> Array:
+static func dead(class_id: String, taken: Array, table: Dictionary = ROWS, once := false) -> Array:
 	var out := []
 	for id in taken:
-		out.append_array(node(class_id, String(id), table).get("dead", []))
+		var side := node(class_id, String(id), table)
+		out.append_array(side.get("dead", []))
+		if once:
+			out.append_array(side.get("dead_once", []))
 	return out
 
 

@@ -1,5 +1,6 @@
 extends Node
 
+const Tuning := preload("res://src/movement/tuning.gd")
 const Companion := preload("res://src/core/companion.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
@@ -17,6 +18,7 @@ const Accretion := preload("res://src/build/accretion.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
 const RamWave := preload("res://src/build/ram_wave.gd")
 const TornTools := preload("res://src/build/torn_tools.gd")
+const RuleBreakers := preload("res://src/build/rule_breakers/rules.gd")
 const Parts := preload("res://src/build/parts.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
@@ -104,6 +106,7 @@ var accretion
 var pair_seat: PairSeat
 var waves: RamWave
 var torn_tools: TornTools
+var rules: RuleBreakers
 var panel_shell
 var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
@@ -114,6 +117,7 @@ const TABLE_CLEARED := "park_table_cleared"
 const LOOT := "loot"
 const LAID := "laid_scrap"
 const LYING := "lying"
+const BOULDER := "boulder"
 const RACKS := "racks"
 var _vaults_paid := 0
 var _overtimes_paid := 0
@@ -285,6 +289,7 @@ func setup(ctx_ref) -> void:
 	@warning_ignore("unsafe_method_access")
 	ctx.root.add_child(torn_tools)
 	torn_tools.setup(ctx)
+	rules = RuleBreakers.new(ctx)
 	panel_shell = PanelShell.new()
 	ctx.player.roll_node().add_child(panel_shell)
 	panel_shell.warm_views()
@@ -308,6 +313,8 @@ func setup(ctx_ref) -> void:
 		ctx.given.keep(LOOT, _loot_now)
 		ctx.given.keep(LAID, scrap.laid_gone)
 		ctx.given.keep(LYING, scrap.lying)
+		var given: ParkGiven = ctx.given
+		given.keep(BOULDER, rules.boulder_now)
 		ctx.given.keep(RACKS, racks.as_it_stands)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
@@ -472,6 +479,12 @@ func offer_mark(part_id: String) -> String:
 	if starts != "":
 		return "* starts %s *" % String(Synergies.row(starts).get("name", starts))
 	return ""
+
+
+# What the gun in hand fires in this step, before it leaves the barrel.
+func on_shots(shots: Array) -> void:
+	if rules != null:
+		rules.on_shots(shots)
 
 
 func enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
@@ -881,6 +894,7 @@ func recompute(immediate := false) -> void:
 		_recompute_panel_keys = panel_keys
 	if not same_parts:
 		effects.refresh(ctx.run.parts)
+		rules.sync(ctx.run.parts, func(id: String) -> Dictionary: return Parts.def(id).get("effect"))
 	var mass_hp: float = effects.mass_health(ctx.run.mass)
 	if ctx.run.armor_mode:
 		mass_hp = maxf(mass_hp, _mass_hp)
@@ -968,14 +982,19 @@ func shell_air_factor() -> float:
 	return factor
 
 
-func _second_wind_r6() -> bool:
+# The cards of these upgrades name the sharper steering in every world (world_one_cards.gd), so it stays in every world.
+func _card_steers(upgrade: String) -> bool:
 	var tree = ctx.player.tree if ctx != null and ctx.player != null else null
-	return tree != null and tree.world_one and "r_second_wind" in tree.picks
+	var tuning: Tuning = ctx.tuning if ctx != null else null
+	return tree != null and tuning.world_one() and upgrade in tree.picks
+
+
+func _second_wind_r6() -> bool:
+	return _card_steers("r_second_wind")
 
 
 func _smoke_trail_k5() -> bool:
-	var tree = ctx.player.tree if ctx != null and ctx.player != null else null
-	return tree != null and tree.world_one and "k_smoke_trail" in tree.picks
+	return _card_steers("k_smoke_trail")
 
 
 func _gliding() -> bool:
@@ -987,8 +1006,7 @@ func _sprinting() -> bool:
 
 
 func _face_runner_s4() -> bool:
-	var tree = ctx.player.tree if ctx != null and ctx.player != null else null
-	return tree != null and tree.world_one and "s_face_runner" in tree.picks
+	return _card_steers("s_face_runner")
 
 
 func _open_shell_window() -> void:
@@ -1343,7 +1361,7 @@ func _on_part_gained(part_id: String, source: String) -> void:
 	if d != null and d.effect.get("do", "") == "ballast":
 		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position(), 1.0)
 	if source not in ["duplicator_spool", "alt_loadout", "evolution"] and not Relics.is_relic(part_id) \
-			and not Parts.maxed(part_id, ctx.run.parts):
+			and not Parts.stacked_out(part_id, ctx.run.parts):
 		Consumables.try_clone_pickup(ctx, ctx.spawner, "part", part_id, ctx.player.ball_position())
 
 
@@ -1412,6 +1430,7 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 
 
 func _on_run_started(_class_id_value: String) -> void:
+	rules.forget()
 	_hit_count = 0
 	waves.clear()
 	_weld_scrap = 0
@@ -1467,6 +1486,7 @@ func _on_run_started(_class_id_value: String) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	rules.forget()
 	_director_cached = null
 	sync_relics()
 	_hotwire_restore(retry)
@@ -1508,6 +1528,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	racks.stand_as_left(_kept(RACKS))
 	_loot_as_left(_kept(LOOT))
 	recompute(true)
+	rules.boulder_as_left(_kept(BOULDER))
 	grant_evolutions(true)
 	InPieces.then(gates.stand_ready)
 
@@ -1637,7 +1658,7 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		scrap.end_batch()
 	else:
 		scrap.begin_batch()
-		scrap.drop(at, amount, scrap_rng, true)
+		scrap.drop(at, amount - rules.take_scrap(at, amount), scrap_rng, true)
 		scrap.drop_cogs(at, amount, true)
 		scrap.end_batch()
 	_drop_panel(kind, at)

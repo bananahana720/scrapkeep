@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-flume-gauge-house-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-flume-gauge-house-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_flume_gauge_house.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-flume-gauge-house-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_flume_gauge_house.wav",
    "bpm_before": 92.01,
    "bpm_after": 92.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_flume_gauge_house/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_flume_gauge_house/drums.wav",
      "sha256": "e4cdb41548fe970b1c99a7665aecc20822b8e56263ccd307ae2d6b499ca17c12"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_flume_gauge_house/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_flume_gauge_house/bass.wav",
      "sha256": "567cad53ad29d79db7e525b7d40b08b98860c63a9d1edb5334c80bf53c90afe3"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_flume_gauge_house/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_flume_gauge_house/other.wav",
      "sha256": "68a57e288b432bbb5cf9f8a86bf431e1325e7e24c9608ecc1f76e4bd12c82620"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_flume_gauge_house/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_flume_gauge_house/vocals.wav",
      "sha256": "05e6801fce9443e75a43fa00e5e8ba35e48e5f75b25f5fe21ce5558736c5855e"
     }
    },

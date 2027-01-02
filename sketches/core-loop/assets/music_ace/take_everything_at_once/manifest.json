@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-everything-at-once-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-everything-at-once-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_everything_at_once.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-everything-at-once-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_everything_at_once.wav",
    "bpm_before": 171.93,
    "bpm_after": 171.56,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_everything_at_once/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_everything_at_once/drums.wav",
      "sha256": "6e37cfb1ad154548062351d268a9e4db108c133699968d05f7edf16ef3bd6fae"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_everything_at_once/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_everything_at_once/bass.wav",
      "sha256": "e2851e2932115f0a01ec951116328d1f024d9fad13eb5421e477d45d974ccbf3"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_everything_at_once/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_everything_at_once/other.wav",
      "sha256": "433d042e01752889dedfb144499053b1508d1769b53dd6be3873386fd8124d1c"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_everything_at_once/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_everything_at_once/vocals.wav",
      "sha256": "bfbb8af05f2ca94115a0430bfd150ca88437235851ecd7d7c78baa54375867b7"
     }
    },

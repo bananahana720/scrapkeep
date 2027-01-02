@@ -431,11 +431,18 @@ func _shrugs(w) -> void:
 		if w.chunks_left() < 3:
 			break
 		await physics_frame
-	var shrug := 0.0
+	var winch: Object = view
+	var ball: Object = game.player
+	var shrugged := false
+	var on := 0.0
 	for i in hz / 2:
 		await physics_frame
-		shrug = maxf(shrug, view.wreck_at().z - w.family_point_at().z)
-	t.check("a blow that counts is not shrugged off", w.chunks_left() == 2 and shrug < 0.5, "%.1f m" % shrug)
+		shrugged = shrugged or bool(winch.call("shrugs"))
+		var drum: Vector3 = winch.call("wreck_at")
+		var at: Vector3 = ball.call("shown_position")
+		on = maxf(on, drum.z - at.z)
+	t.check("a blow that counts is not shrugged off", w.chunks_left() == 2 and not shrugged)
+	var _on := t.check("it carries the drum on before the rider, into the picture", on > 6.0, "%.1f m" % on)
 
 
 # The dial is free while water stands at a gate, and at no other time.

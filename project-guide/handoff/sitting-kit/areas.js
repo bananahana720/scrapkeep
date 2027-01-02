@@ -471,7 +471,7 @@ window.SITTING = {
           src: "DECISIONS.md section 5; older rulings",
         },
         {
-          text: "Four narrow 48-seed calibration tails remain tracked in OI-06 (ahana w46: w2:learner5 72.9%, w2:expert 83.3%, brindle 2 learner deaths <45 s, brindle:expertTop 95.8%; Batch E-5 Mac Studio 24-seed CRN: w2:learner5 66.7%, w2:expert 91.7%, w2:expertTop 100.0%, brindle 0/24 learner <45 s, brindle:expertTop 91.7%) without lowering any ruling cu floor.",
+          text: "Four narrow 48-seed calibration tails remain tracked in OI-06 (Linux PC w46: w2:learner5 72.9%, w2:expert 83.3%, brindle 2 learner deaths <45 s, brindle:expertTop 95.8%; Batch E-5 Mac Studio 24-seed CRN: w2:learner5 66.7%, w2:expert 91.7%, w2:expertTop 100.0%, brindle 0/24 learner <45 s, brindle:expertTop 91.7%) without lowering any ruling cu floor.",
           src: "STATE.md Wave 51; OPEN-INQUIRIES.md OI-06",
         },
       ],
@@ -500,7 +500,7 @@ window.SITTING = {
       where: [
         "Desktop app menu (.desktop launcher)",
         "All 9 stage and boss-arena transitions",
-        "Any stage on Linux PC (ahana)",
+        "Any stage on the Linux PC",
         "Main menu -> Quit -> relaunch",
       ],
       rulings: [

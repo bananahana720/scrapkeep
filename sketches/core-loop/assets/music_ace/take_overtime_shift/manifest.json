@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-overtime-shift-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-overtime-shift-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_overtime_shift.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-overtime-shift-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_overtime_shift.wav",
    "bpm_before": 124.01,
    "bpm_after": 124.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_overtime_shift/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_overtime_shift/drums.wav",
      "sha256": "c4c5e60248881331047c2d9c6be4baca1173f8f9c1981dce803345090e308f7b"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_overtime_shift/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_overtime_shift/bass.wav",
      "sha256": "812b53c2a831ccab434edfbbde682d20e7e7a318940e58d130f21948fe34bd38"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_overtime_shift/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_overtime_shift/other.wav",
      "sha256": "95fb2faa6920b6bc06b8c22529045854c24c14eaf764644031794c7de37bba69"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_overtime_shift/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_overtime_shift/vocals.wav",
      "sha256": "d593c39d9a3e5b6023c521f6028f23a2d44969dec0885bad89f1fc92ec46ab50"
     }
    },
