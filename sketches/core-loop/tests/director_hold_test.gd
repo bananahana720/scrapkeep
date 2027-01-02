@@ -42,9 +42,9 @@ func _initialize() -> void:
 	if T.plant_active("--plant-untold"):
 		var code: GDScript = World
 		var line := "	crowd.far_off = far_off\n"
-		t.check("the fault is planted", code.source_code.contains(line))
+		var _there := t.check("the fault is planted", code.source_code.contains(line))
 		code.source_code = code.source_code.replace(line, "")
-		code.reload()
+		var _ok := code.reload()
 	_rule()
 	_dam_opening()
 	_run.call_deferred()
@@ -81,10 +81,9 @@ func _far_off() -> void:
 		enemy.add_to_group("enemy")
 		root.add_child(enemy)
 	var _held := world.director_held()
-	# By name: a director that is not told must turn red here, not at a script error.
-	var told: Variant = world.director.get("far_off")
-	var _told := t.eq("the machines of a pack past LEFT_M are told as far off", told, 2)
-	var _all := t.eq("and all four are counted as living", world.director.alive_in_all, 4)
+	var crowd: Director = world.director
+	var _told := t.eq("the machines of a pack past LEFT_M are told as far off", crowd.far_off, 2)
+	var _all := t.eq("and all four are counted as living", crowd.alive_in_all, 4)
 
 
 func _elites_left_behind() -> void:
