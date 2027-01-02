@@ -568,7 +568,7 @@ static func _outline(points: PackedVector3Array, normals: PackedVector3Array, sp
 		for way in f:
 			if not found.has(way):
 				found[way] = _outermost(points, normals, way)
-			corners.append(found[way])
+			corners.append_array([found[way]])
 		if points[corners[0]] != points[corners[1]] and points[corners[1]] != points[corners[2]] and points[corners[2]] != points[corners[0]]:
 			out.append_array(corners)
 	return out
