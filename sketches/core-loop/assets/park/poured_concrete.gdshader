@@ -32,7 +32,7 @@ void fragment() {
 		discard;
 	}
 	vec3 n = normalize(world_normal);
-	Pour s = world_concrete(world, n);
+	Pour s = world_concrete(world, n, IN_SHADOW_PASS ? vec3(0.0) : world - CAMERA_POSITION_WORLD);
 
 	float high = max(COLOR.r, max(COLOR.g, COLOR.b));
 	float sat = (high - min(COLOR.r, min(COLOR.g, COLOR.b))) / max(high, 0.001);
@@ -83,4 +83,5 @@ void fragment() {
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;
+	depth_shade(s.sunlit, s.open, AO, AO_LIGHT_AFFECT);
 }

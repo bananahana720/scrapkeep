@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { REPO_ROOT } from "./lib/cli.mjs";
+
+const sketch = path.join(REPO_ROOT, "sketches", "core-loop");
+const skip = !existsSync(sketch);
+const read = (file) => readFileSync(path.join(sketch, file), "utf8");
+const shader = (file) => read(file).replace(/(?<!:)\/\/.*|\/\*[\s\S]*?\*\//g, "");
+const has = (text, pattern, message) => assert.ok(pattern.test(text), message);
+const WALLS = ["dam_concrete", "poured_concrete", "spillway_wall", "weir_apron"];
+
+function number(file, name) {
+  const found = shader(file).match(new RegExp(`const float ${name} = ([\\d.]+);`));
+  assert.ok(found, `${file} has no ${name}`);
+  return Number(found[1]);
+}
+
+// The way from the camera that a shader hands to its rock or concrete: undefined where it asks for no depth.
+function eyeWay(code) {
+  for (const call of code.matchAll(
+    /\bworld_(rock|concrete)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g,
+  )) {
+    const args = call[2].split(/,(?![^(]*\))/).map((arg) => arg.trim());
+    const eye = args[call[1] === "rock" ? 5 : 2];
+    if (eye && eye !== "vec3(0.0)") return eye;
+  }
+}
+
+test("only the four walls draw depth, never in a shadow, and all shade it", { skip }, () => {
+  const found = [];
+  for (const root of ["assets", "src"])
+    for (const name of readdirSync(path.join(sketch, root), { recursive: true })) {
+      if (!name.endsWith(".gdshader")) continue;
+      const code = shader(path.join(root, name));
+      const eye = eyeWay(code);
+      if (!eye) continue;
+      const wall = path.basename(name, ".gdshader");
+      found.push(wall);
+      has(
+        eye,
+        /^IN_SHADOW_PASS \? vec3\(0\.0\) : \w+ - CAMERA_POSITION_WORLD$/,
+        `${wall} must ask for no depth in the shadow pass`,
+      );
+      const shade = code.lastIndexOf("depth_shade(");
+      assert.ok(
+        shade > 0,
+        `${wall} draws depth but never calls depth_shade, so its hollows stay lit`,
+      );
+      assert.ok(
+        !/\bAO(_LIGHT_AFFECT)?\s*=/.test(code.slice(shade)),
+        `${wall} sets AO after depth_shade and loses the shade`,
+      );
+      if (/\bworld_rock\(/.test(code))
+        has(
+          code,
+          /^#define ROCK_DEPTH$[\s\S]*world_surface\.gdshaderinc/m,
+          `${wall} must define ROCK_DEPTH before it includes the rock`,
+        );
+    }
+  assert.deepEqual(
+    found.sort(),
+    WALLS,
+    "walls with drawn depth; ground that balls roll on gets none",
+  );
+});
+
+test("depth stays near the true face, fades out, and leaves flat ground alone", { skip }, () => {
+  const allowed = Number(
+    readFileSync(path.join(REPO_ROOT, "docs", "DESIGN.md"), "utf8").match(
+      /at most ([\d.]+) m from its drawing/,
+    )[1],
+  );
+  const concrete = "assets/shaders/world_concrete.gdshaderinc";
+  const rock = "assets/shaders/rock_depth.gdshaderinc";
+  const depth = "assets/shaders/surface_depth.gdshaderinc";
+  for (const [file, name] of [
+    [rock, "ROCK_DEEP"],
+    [concrete, "CONCRETE_DEEP"],
+  ]) {
+    const deep = number(file, name);
+    assert.ok(
+      deep > 0 && deep <= allowed,
+      `${name} is ${deep} m; a drawing may leave its solid by ${allowed} m`,
+    );
+    assert.ok(shader(file).includes(`return min(below, ${name});`), `${file} must stop at ${name}`);
+  }
+  assert.ok(
+    number(depth, "DEPTH_GONE_M") > number(depth, "DEPTH_FULL_M"),
+    "depth must be gone farther out than it is full",
+  );
+  has(
+    shader(concrete),
+    /share = depth_share\(eye\) \* depth_upright\(facet\.y\)/,
+    "concrete a ball can roll on gets no depth",
+  );
+  has(
+    shader(rock),
+    /share = depth_share\(eye\) \* depth_upright\(facet\.y\)/,
+    "rock a ball can roll on gets no depth",
+  );
+});
+
+test("depth is off on low and outside a park, and on for high", { skip }, () => {
+  const presets = read("src/presentation/graphics_preset.gd");
+  const levels = [...presets.matchAll(/"surface_depth": ([\d.]+)/g)].map((m) => Number(m[1]));
+  const low = presets.match(/"low": \{[^}]*"surface_depth": ([\d.]+)/);
+  assert.equal(Number(low?.[1]), 0, "the low preset must draw no depth");
+  assert.ok(
+    levels.length === 2 && levels[0] > 0 && levels[0] <= 1,
+    "the high preset must draw depth, at most in full",
+  );
+  has(
+    read("project.godot"),
+    /^surface_depth=\{\s*"type": "vec4",\s*"value": Vector4\(0, 0, 0, 0\)/m,
+    "depth must be off until the game sets it",
+  );
+  const [running, leaving] = read("src/presentation/presentation.gd").split("func _exit_tree(");
+  has(
+    running,
+    /global_shader_parameter_set\(&"surface_depth", relief\)/,
+    "the game must hand sun and depth to the shaders",
+  );
+  has(
+    leaving,
+    /global_shader_parameter_set\(&"surface_depth", Vector4\.ZERO\)/,
+    "depth must be reset when the game leaves",
+  );
+});

@@ -30,7 +30,7 @@ void fragment() {
 		discard;
 	}
 	vec3 n = normalize(world_normal);
-	Pour s = world_concrete(world, n);
+	Pour s = world_concrete(world, n, IN_SHADOW_PASS ? vec3(0.0) : world - CAMERA_POSITION_WORLD);
 	float chroma = max(COLOR.r, max(COLOR.g, COLOR.b)) - min(COLOR.r, min(COLOR.g, COLOR.b));
 	bool paint = chroma > 0.05 * max(COLOR.r, max(COLOR.g, COLOR.b));
 	// The dark of an opening is a hole, not paint: no pour shows through it.
@@ -91,5 +91,6 @@ void fragment() {
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;
+	depth_shade(s.sunlit, s.open, AO, AO_LIGHT_AFFECT);
 	EMISSION = ALBEDO * shade_fill * s.occlusion;
 }

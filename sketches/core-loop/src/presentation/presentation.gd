@@ -89,6 +89,7 @@ const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
 
 
 var _cliff_cut := Vector4.ZERO
+var _relief := Vector4.ZERO
 var _cliff_bank := Vector3.ZERO
 var _cliff_ground: Texture2D
 var _ground_pass := 0.0
@@ -453,6 +454,10 @@ func _process(_delta: float) -> void:
 	if rib != _rib_pass:
 		_rib_pass = rib
 		RenderingServer.global_shader_parameter_set(&"rib_pass", rib)
+	var relief := GraphicsPreset.relief_of(get_viewport())
+	if not relief.is_equal_approx(_relief):
+		_relief = relief
+		RenderingServer.global_shader_parameter_set(&"surface_depth", relief)
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
 	var bank := _bank_ahead() if _cliff_cut.w > 0.0 else Vector3.ZERO
@@ -494,6 +499,8 @@ func _exit_tree() -> void:
 		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
 	if _rib_pass > 0.0:
 		RenderingServer.global_shader_parameter_set(&"rib_pass", 0.0)
+	if _relief != Vector4.ZERO:
+		RenderingServer.global_shader_parameter_set(&"surface_depth", Vector4.ZERO)
 	if _cliff_cut.w > 0.0:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", Vector4.ZERO)
 	if _cliff_bank.z > 0.0:

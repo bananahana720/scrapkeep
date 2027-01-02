@@ -8,7 +8,7 @@ const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mod
 	"sdfgi": false, "ssil": false, "volumetric_fog": false,
 	"shadow_atlas": 4096, "sdfgi_rays": 1, "ssil_quality": 2,
 	"fog_volume_size": 64, "fog_volume_depth": 64,
-	"material_detail": true, "material_relief": true,
+	"material_detail": true, "material_relief": true, "surface_depth": 1.0,
 	"set_dressing": true, "air_motes": true, "air_streaks": true,
 	"material_ground": true, "material_rock": true, "material_dam": true,
 	"environment": {"ssao_radius": 0.55, "ssao_intensity": 1.25, "ssao_detail": 0.40},
@@ -19,7 +19,7 @@ const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mod
 const PRESETS := {
 	"high": HIGH,
 	"low": {"ssao": false, "glow": false, "shadow_distance": 95.0, "shadow_mode": 1,
-		"scenery_distance": 520.0, "lod_threshold": 4.0, "msaa": 1, "ssao_quality": 0, "air": false},
+		"scenery_distance": 520.0, "lod_threshold": 4.0, "msaa": 1, "ssao_quality": 0, "air": false, "surface_depth": 0.0},
 	"target": HIGH,
 }
 static var current := "high"
@@ -247,6 +247,13 @@ static func sun_of(viewport: Viewport) -> DirectionalLight3D:
 			if is_instance_valid(sun) and sun.is_inside_tree():
 				return sun
 	return null
+
+
+# What surface_depth.gdshaderinc reads: the way to the sun of this viewport, and how deep depth is drawn.
+static func relief_of(viewport: Viewport) -> Vector4:
+	var sun := sun_of(viewport)
+	var way := sun.global_basis.z if sun != null and sun.visible else Vector3.ZERO
+	return Vector4(way.x, way.y, way.z, PRESETS[current].surface_depth)
 
 
 # Each park brings its own scenery and takes it away again.

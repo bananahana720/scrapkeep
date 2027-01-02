@@ -215,6 +215,10 @@ wear_fields={
 "type": "sampler2D",
 "value": "res://assets/textures/wear/wear_fields.png"
 }
+surface_depth={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 wear_slopes={
 "type": "sampler2D",
 "value": "res://assets/textures/wear/wear_slopes.png"

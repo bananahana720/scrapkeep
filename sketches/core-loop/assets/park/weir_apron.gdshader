@@ -35,7 +35,7 @@ void fragment() {
 		discard;
 	}
 	vec3 n = normalize(world_normal);
-	Pour s = world_concrete(world, n);
+	Pour s = world_concrete(world, n, IN_SHADOW_PASS ? vec3(0.0) : world - CAMERA_POSITION_WORLD);
 	Surface soil = world_ground(world, vec3(0.0, 1.0, 0.0), vec4(0.0), 0.0);
 	float fine = world_patch(world.xz * 6.0) * 0.6 + world_patch(world.xz * 17.0) * 0.4;
 	if (front_sand_edge.w > 0.0) {
@@ -72,6 +72,7 @@ void fragment() {
 		AO = mix(s.occlusion, soil.occlusion, sand);
 		SPECULAR = 0.3;
 		AO_LIGHT_AFFECT = 0.3;
+		depth_shade(mix(s.sunlit, 1.0, sand), mix(s.open, 1.0, sand), AO, AO_LIGHT_AFFECT);
 	} else {
 		float chroma = max(COLOR.r, max(COLOR.g, COLOR.b)) - min(COLOR.r, min(COLOR.g, COLOR.b));
 		if (chroma > 0.05 * max(COLOR.r, max(COLOR.g, COLOR.b)) && COLOR.g > COLOR.r) {
@@ -97,5 +98,6 @@ void fragment() {
 		ROUGHNESS = mix(s.roughness, soil.roughness, max(sand, dust));
 		AO = mix(s.occlusion, soil.occlusion, sand);
 		SPECULAR = 0.3;
+		depth_shade(mix(s.sunlit, 1.0, sand), mix(s.open, 1.0, sand), AO, AO_LIGHT_AFFECT);
 	}
 }
