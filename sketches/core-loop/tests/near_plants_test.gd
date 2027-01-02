@@ -111,8 +111,8 @@ func _walk(when: String) -> float:
 					first = ", first %s at stop %d" % [step.name, stop]
 			seen += found.seen
 			handed += step.multimesh.visible_instance_count
-			all += step.plants().size() / NearPlants.STRIDE
-		most = maxf(most, float(handed) / all)
+			all += step.plants().size()
+		most = maxf(most, float(handed * NearPlants.STRIDE) / all)
 	for what: String in wrong:
 		_t.check("%s: no plant in reach is %s" % [when, what], wrong[what] == 0 and seen > 1000, "%d of %d%s" % [wrong[what], seen, first])
 	return most

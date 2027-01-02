@@ -63,6 +63,7 @@ func _park(terrain, stage: int, map, stands: Array) -> void:
 		if view is MeshInstance3D:
 			low = minf(low, view.get_aabb().position.y)
 		elif view is NearPlants:
+			@warning_ignore("integer_division")
 			grown += (view as NearPlants).plants().size() / NearPlants.STRIDE if String(view.name).ends_with("_0") else 0
 		elif view.has_meta("band") and (view.get_meta("band") as Vector3).x == 0.0:
 			grown += (view as MultiMeshInstance3D).multimesh.instance_count

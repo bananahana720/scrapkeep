@@ -255,7 +255,8 @@ func _knock(plant: Dictionary, row: Dictionary, velocity: Vector3) -> void:
 
 func _pose(parts: Array, xf: Transform3D) -> void:
 	for part: Array in parts:
-		var near := part[0] as NearPlants
+		var batch: Object = part[0]
+		var near := batch as NearPlants
 		if near != null:
 			near.move(part[1], xf)
 		else:
