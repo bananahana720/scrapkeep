@@ -11,14 +11,12 @@ const DISABLE_GUARD_RE =
 const SURFACE_BEGIN_RE = /^(\t*)([A-Za-z_][\w.]*)\.surface_begin\s*\(/;
 const SURFACE_BEGIN_GLOBAL_RE = /^(\t*)([A-Za-z_][\w.]*)\.surface_begin\s*\(/gm;
 const LAZY_OPEN_RE = /\bif\s+not\s+(?:_?\w*open\b|drew\b)/;
-const TAKE_OFF_VAR_GLOBAL_RE =
-  /^\t*var\s+([A-Za-z_]\w*)\b[^=\n]*=\s*[^\n]*\.take_off\s*\(/gm;
+const TAKE_OFF_VAR_GLOBAL_RE = /^\t*var\s+([A-Za-z_]\w*)\b[^=\n]*=\s*[^\n]*\.take_off\s*\(/gm;
 const NOT_INSIDE_TREE_RE =
   /^(\t*)if\b[^\n]*\bnot\s+([A-Za-z_]\w*)\.is_inside_tree\s*\(\s*\)\s*:(.*)$/;
 const NOT_INSIDE_TREE_GLOBAL_RE =
   /^(\t*)if\b[^\n]*\bnot\s+([A-Za-z_]\w*)\.is_inside_tree\s*\(\s*\)\s*:(.*)$/gm;
-const REMOVE_CHILD_RE =
-  /^(\t*)[^\n]*(?<![A-Za-z0-9_])remove_child\s*\(\s*([A-Za-z_]\w*)\s*\)/;
+const REMOVE_CHILD_RE = /^(\t*)[^\n]*(?<![A-Za-z0-9_])remove_child\s*\(\s*([A-Za-z_]\w*)\s*\)/;
 const REMOVE_CHILD_GLOBAL_RE =
   /^(\t*)[^\n]*(?<![A-Za-z0-9_])remove_child\s*\(\s*([A-Za-z_]\w*)\s*\)/gm;
 const FUNC_HEAD_RE = /^(?:static\s+)?func\s+/;
@@ -28,14 +26,12 @@ const CONTINUE_RE = /\bcontinue\b/;
 const ELSE_ELIF_RE = /^\t*(?:else|elif)\b/;
 const FIXED_POS_RANGE_RE = /^range\s*\(\s*[1-9]\d*\s*\)$/;
 const FIXED_POS_SIMPLE_RE = /^(?:[1-9]\d*|[A-Z][A-Z0-9_]*|\w+\s*\+\s*1)$/;
-const COL_RANGE_RE =
-  /^range\s*\(\s*(?:\d+\s*,\s*)?([A-Za-z_][\w.]*)\.size\s*\(\s*\)/;
+const COL_RANGE_RE = /^range\s*\(\s*(?:\d+\s*,\s*)?([A-Za-z_][\w.]*)\.size\s*\(\s*\)/;
 const COL_SIZE_RE = /^([A-Za-z_][\w.]*)\.size\s*\(\s*\)$/;
 const COL_IDENT_RE = /^([A-Za-z_][\w.]*)$/;
 
 const HOLD_FILE = "src/movement/exception_hold.gd";
-const BALL_EXCEPTION_RE =
-  /\b(?:\w*ball|body\(\))\.(?:add|remove)_collision_exception_with\s*\(/g;
+const BALL_EXCEPTION_RE = /\b(?:\w*ball|body\(\))\.(?:add|remove)_collision_exception_with\s*\(/g;
 const CARD_RE =
   /\.(?:texture_get_rd_texture|texture_get_format|texture_get_data|texture_get_data_async)\s*\(/g;
 // quirk: what only tools and tests look at may wait for the drawing.
@@ -141,9 +137,7 @@ function lintImmediateMesh(file, text, view) {
     }
     if (endIdx < 0) continue;
 
-    const directVertRe = new RegExp(
-      `\\b${escMesh}\\.surface_add_vertex\\s*\\(`,
-    );
+    const directVertRe = new RegExp(`\\b${escMesh}\\.surface_add_vertex\\s*\\(`);
     const helperRe = new RegExp(`\\b\\w+\\s*\\(\\s*${escMesh}\\b`);
     let unconditionallyDraws = false;
     const dynamicLoops = [];
@@ -166,8 +160,7 @@ function lintImmediateMesh(file, text, view) {
             if (!kLn.trim()) continue;
             const kind = INDENT_RE.exec(kLn)[0].length;
             if (kind <= ind) break;
-            if (kLn.includes("continue") && CONTINUE_RE.test(kLn))
-              loopHasContinue = true;
+            if (kLn.includes("continue") && CONTINUE_RE.test(kLn)) loopHasContinue = true;
           }
           const fixedPositive =
             iterExpr.startsWith("[") ||
@@ -249,14 +242,9 @@ function lintProcessModeDisabled(file, rel, text, view) {
     const lastPart = receiver.split(".").pop();
     const isBodyReceiver = BODY_RECEIVER_RE.test(receiver);
     if (!inSimDir && !isBodyReceiver) continue;
-    if (inSimDir && !isBodyReceiver && WARM_CONTAINER_RE.test(lastPart))
-      continue;
+    if (inSimDir && !isBodyReceiver && WARM_CONTAINER_RE.test(lastPart)) continue;
     let guarded = false;
-    for (
-      let j = Math.max(0, i - 5);
-      j <= Math.min(rawLines.length - 1, i + 3);
-      j++
-    ) {
+    for (let j = Math.max(0, i - 5); j <= Math.min(rawLines.length - 1, i + 3); j++) {
       if (DISABLE_GUARD_RE.test(view.codeAt(j))) {
         guarded = true;
         break;
@@ -289,9 +277,7 @@ function lintUnparentedQueueFree(file, text, view) {
       if (!ln.includes("take_off")) continue;
       const varName = tm[1];
       const esc = escapeRe(varName);
-      const addRe = new RegExp(
-        `(?<![A-Za-z0-9_])add_child\\s*\\(\\s*${esc}\\b`,
-      );
+      const addRe = new RegExp(`(?<![A-Za-z0-9_])add_child\\s*\\(\\s*${esc}\\b`);
       const qfRe = new RegExp(`\\b${esc}\\.queue_free\\s*\\(`);
       for (let j = i + 1; j < rawLines.length; j++) {
         const jRaw = rawLines[j];
@@ -367,11 +353,7 @@ function lintUnparentedQueueFree(file, text, view) {
       const target = remM[2];
       const qfRe = new RegExp(`\\b${escapeRe(target)}\\.queue_free\\s*\\(`);
       const afterRem = ln.slice(remM.index + remM[0].length);
-      if (
-        afterRem.includes(";") &&
-        afterRem.includes("queue_free") &&
-        qfRe.test(afterRem)
-      ) {
+      if (afterRem.includes(";") && afterRem.includes("queue_free") && qfRe.test(afterRem)) {
         findings.push({
           rule: "L71",
           path: file,
@@ -433,11 +415,7 @@ function lintCardReads(file, text, view) {
     let head = i;
     while (head > 0 && !FUNC_HEAD_RE.test(view.codeAt(head))) head--;
     const name = /func\s+(\w+)/.exec(view.codeAt(head))?.[1];
-    if (
-      name &&
-      new RegExp(`call_on_render_thread\\s*\\(\\s*${name}\\b`).test(text)
-    )
-      continue;
+    if (name && new RegExp(`call_on_render_thread\\s*\\(\\s*${name}\\b`).test(text)) continue;
     findings.push({
       rule: "L71",
       path: file,
@@ -450,16 +428,12 @@ function lintCardReads(file, text, view) {
 
 export function lintL71(file, rel, text) {
   const hasException =
-    text.includes("_collision_exception_with") &&
-    rel.startsWith("src/") &&
-    rel !== HOLD_FILE;
+    text.includes("_collision_exception_with") && rel.startsWith("src/") && rel !== HOLD_FILE;
   const hasSurface = text.includes("surface_begin");
   const hasDisable = text.includes("PROCESS_MODE_DISABLED");
   const hasQueueFree =
     text.includes("queue_free") &&
-    (text.includes("take_off") ||
-      text.includes("is_inside_tree") ||
-      text.includes("remove_child"));
+    (text.includes("take_off") || text.includes("is_inside_tree") || text.includes("remove_child"));
   const hasNull = text.includes("null)");
   const hasCard = rel.startsWith("src/") && text.includes(".texture_get_");
   const hasReadBack =

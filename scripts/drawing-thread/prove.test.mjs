@@ -6,10 +6,8 @@ import path from "node:path";
 import { test } from "node:test";
 
 const GOOD = "echo 'proof: 9 steps, 9 pictures'";
-const ERROR =
-  "echo 'ERROR: This function (finalize) can only be called from the render thread.'";
-const WAIT =
-  "echo 'WARNING: Call to x causing RenderingServer synchronizations on every frame.'";
+const ERROR = "echo 'ERROR: This function (finalize) can only be called from the render thread.'";
+const WAIT = "echo 'WARNING: Call to x causing RenderingServer synchronizations on every frame.'";
 
 function prove(plain, mended) {
   const home = mkdtempSync(path.join(os.tmpdir(), "drawing-thread-"));
@@ -44,15 +42,7 @@ test("the proof passes only when the mended engine is clean and the plain one is
   assert.equal(prove(faulty, GOOD), 0);
   assert.equal(prove(GOOD, GOOD), 1, "the plain engine does well too");
   assert.equal(prove(faulty, faulty), 1, "the mended engine prints an error");
-  assert.equal(
-    prove(faulty, `${GOOD}; ${WAIT}`),
-    1,
-    "the mended engine makes the game wait",
-  );
-  assert.equal(
-    prove(faulty, `${GOOD}; exit 134`),
-    1,
-    "the mended engine aborts on closing",
-  );
+  assert.equal(prove(faulty, `${GOOD}; ${WAIT}`), 1, "the mended engine makes the game wait");
+  assert.equal(prove(faulty, `${GOOD}; exit 134`), 1, "the mended engine aborts on closing");
   assert.equal(prove(faulty, "true"), 1, "the mended engine gave no answer");
 });
