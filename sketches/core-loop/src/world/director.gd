@@ -1209,7 +1209,7 @@ func on_free_side(spot: Vector2) -> bool:
 
 func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> bool:
 	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty() or not _comes(_next_pack, 1 if _next_pack == elite else 2):
-		_elite_owed = _elite_owed or not _next_pack.is_empty() and _next_pack == elite
+		_elite_owed = _elite_owed or not _next_pack.is_empty() and _next_pack == elite and _comers(elite) == 0
 		_next_pack = _draw_authored()
 		if _heavy:
 			var other := _draw_authored()

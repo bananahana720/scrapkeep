@@ -22,6 +22,11 @@ func _initialize() -> void:
 	var _broken := camp.break_home("ledge_lobbers")
 	_comes_on("a broken camp", "camp", camp)
 
+	var thin := _director()
+	thin.authored[0]["kinds"] = ["lobber", "chaser"]
+	var _half := thin.break_home("ledge_lobbers")
+	_comes_on("a camp that leaves one machine of a group", "camp", thin)
+
 	var limit := _director()
 	limit.crowd = {"large": ["plated_brute"], "large_max": 1}
 	limit.large_near = 1
@@ -47,7 +52,7 @@ func _director() -> Director:
 
 func _comes_on(why: String, blocked: String, director: Director) -> void:
 	var came := _play(director)
-	var _a := _t.check("%s blocks a group: others come to the end" % why, came.size() >= 12 and not came.has(blocked), " ".join(came))
+	var _a := _t.check("%s holds up no other group" % why, came.size() >= 12 and not came.has(blocked), " ".join(came))
 
 
 # The ids of the groups that come in two minutes in which nobody stays near the ball.
