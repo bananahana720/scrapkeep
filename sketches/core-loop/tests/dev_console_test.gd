@@ -10,6 +10,7 @@ const DevSession := preload("res://src/dev/dev_session.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const World := preload("res://src/world/world.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("dev_console_test")
@@ -535,7 +536,8 @@ func _test_session() -> void:
 	_t.check("queued enemies are absent at the start of the warning", session.exec("assert enemies 0").ok, "")
 	await session.tick(Engine.physics_ticks_per_second - 3)
 	_t.check("calm waits for the whole arrival warning", session.exec("assert enemies 0").ok, "")
-	await session.tick(6)
+	# They land one after the other.
+	await session.tick(6 + 2 * World.LAND_EVERY)
 	_t.check("explicit arrivals survive calm", session.exec("assert enemies 3").ok, "")
 	ball.freeze = false
 	_t.check("plain spawn still adds bodies immediately", session.exec("spawn chaser 2; assert enemies 5").ok, "")

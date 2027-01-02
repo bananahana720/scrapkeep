@@ -1,7 +1,7 @@
 extends SceneTree
 
 # W47-C1-CODE: Pocket Consumable Belt, 6 hardware cartridges, wordless HUD slot,
-# drop sources (Tier 3+ destructibles, cracked caches, secondary-counter kills, Moss's shop),
+# drop sources (Tier 3+ destructibles, cracked caches, secondary-counter kills),
 # B6 compliance (Foreman's Memo flat #D936B0 cartridge only, zero floor glow),
 # and W47-C2 catalyst_cartridge hook via events.consumable_used.
 
@@ -19,7 +19,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
-const Shop := preload("res://src/build/shop.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -581,24 +580,7 @@ func _check_drop_sources_and_shop() -> void:
 		and _combat.live_consumable_drops().size() == after_open_drops)
 	cache.queue_free()
 
-	# 5. Moss's shop stocks cheap cog cartridges & belt slot expansion without changing SHELF_SIZE == 3.
-	var shop: Shop = _build.shop
-	run.add_cogs(500)
-	shop.enter()
-	var shelf_offers: Array = shop.shelf_offers()
-	var cons_offers: Array = shop.consumable_offers()
-	var belt: Dictionary = shop.belt_offer()
-	var buy_belt: Dictionary = shop.buy_belt_slot()
-	var buy_c0: Dictionary = shop.buy_consumable(0)
-	var buy_c1: Dictionary = shop.buy_consumable(1)
-	shop.leave()
-	_t.check("Moss's shop keeps 3-tile shelf and sells consumables + 2-slot belt expansion for cogs",
-		shelf_offers.size() == Shop.SHELF_SIZE and cons_offers.size() == Shop.CONSUMABLE_STOCK_SIZE
-		and bool(belt["can"]) and bool(buy_belt["ok"]) and bool(buy_c0["ok"]) and bool(buy_c1["ok"])
-		and run.consumable_capacity() == 2 and run.consumables.size() == 2,
-		"shelf=%d cons=%d belt=%s buy_belt=%s c0=%s c1=%s cap=%d held=%s" % [shelf_offers.size(), cons_offers.size(), belt, buy_belt, buy_c0, buy_c1, run.consumable_capacity(), run.consumables])
-
-	# 6. RewardGate recognizes consumable & belt offers cleanly.
+	# 5. RewardGate recognizes consumable & belt offers cleanly.
 	var g_rec := Consumables.gate_record(Consumables.OFFER_PREFIX + Consumables.CAP_CHARGE)
 	var b_rec := Consumables.gate_record(Consumables.BELT_OFFER_ID)
 	_t.check("reward gate offer records build cleanly for cartridges and pocket belt",

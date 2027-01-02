@@ -11,6 +11,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -39,7 +40,9 @@ func _run() -> void:
 	_unit()
 	await _watched()
 	await _boot()
-	await _live("chaser", func(e): e._begin_windup(Vector3.FORWARD), 8.0, "LUNGE")
+	var lunge := func(e: Chaser) -> void: e.begin_lunge(Vector3.FORWARD * 8.0)
+	await _live("chaser", lunge, 8.0, "LUNGE", Vector3.RIGHT * 12.0)
+	await _live("chaser", lunge, 8.0, "LUNGE", Vector3.ZERO, true)
 	await _live("miniboss", func(e):
 		e._next_attack = 1
 		e._begin_attack(Vector3.FORWARD), 15.0, "CHARGE")
@@ -245,7 +248,7 @@ func _reach_pin(kind: String, enemy) -> void:
 	enemy.set_physics_process(false)
 	enemy._clear_telegraph()
 	if kind == "chaser":
-		enemy._begin_windup(Vector3.FORWARD)
+		enemy._begin_windup(Vector3.FORWARD * (enemy.radius + 1.4))
 	else:
 		# Since MG-11 the charge aims where a still ball is, not along the heading it is handed, so the ball
 		# waits ahead on the line the probes below use.
@@ -270,10 +273,12 @@ func _reach_pin(kind: String, enemy) -> void:
 		"advertised %.2f, hit inside then outside %s" % [advertised, results])
 
 
+# The chaser runs at a ball that is held with the speed of a ram, and at a still one. At a still one the run ends
+# with the blow (chaser.gd State.LUNGE), so the mark is gone before its reach has covered the ball for long.
 # A real enemy, the ball held `ahead` metres down its lane: on the first ticks of its run the
 # descriptor has a body short of the ball, the watch still stands in it with a way out, and the
 # dense band is not drawn; once the enemy's reach covers the ball the mark is gone.
-func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> void:
+func _live(kind: String, begin: Callable, ahead: float, run_state: String, rolls := Vector3.ZERO, blow_ends_it := false) -> void:
 	var enemy = await _on_an_open_run(kind, ahead)
 	var start: Vector3 = enemy.global_position
 	var ball_at := Vector3(start.x, start.y, start.z - ahead)
@@ -295,7 +300,7 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 	var near: Node = _game.combat.near_miss
 	for i in 240:
 		# Placed at rest, or a ball left rolling is led by the charge and stands outside its lane.
-		_game.player.reset_to(ball_at)
+		_game.player.reset_to(ball_at, rolls)
 		await physics_frame
 		var lane = enemy.telegraph()
 		if enemy.state == in_run and lane != null and not checked and enemy._clock > 0.02:
@@ -324,7 +329,7 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 	_t.check("%s: in the first ticks of its run the mark and way out stay and no dense band" % kind, early_ok)
 	_t.check("%s: once the run is over the mark is gone" % kind, cleared)
 	_t.check("%s: up on every sampled tick short of the reach (%d sampled)" % [kind, up_samples], up_samples >= 1 and up_ok)
-	_t.check("%s: down on every sampled tick the reach covers the ball, the lane still there (%d sampled)" % [kind, down_samples], down_samples >= 1 and down_ok)
+	_t.check("%s: down on every sampled tick the reach covers the ball, the lane still there (%d sampled)" % [kind, down_samples], (blow_ends_it or down_samples >= 1) and down_ok)
 	_t.check("%s: on every run tick the descriptor's body_reach is the owner's hit reach %.2f (%d sampled)" % [kind, want_reach, reach_samples], reach_samples >= 1 and reach_ok)
 	_reach_pin(kind, enemy)
 	if is_instance_valid(enemy):

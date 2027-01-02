@@ -46,8 +46,8 @@ const T := preload("res://tests/support/t.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 
 const SELF_PATH := "res://tests/way_out_test.gd"
-const PLACE_PARALLEL := 4
-const PLACE_TIMEOUT_S := 1200.0
+const PLACE_TIMEOUT_S := 900.0
+const SLICE_RIDE_CAP := 10
 const PLACE_ORDER: Array[String] = ["sinkhole", "pit", "dam", "flume", "brindle", "mind", "waking", "islands", "crown"]
 
 # won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall. "bolt"
@@ -122,12 +122,16 @@ var t := T.new("way_out_test")
 var game
 var offers: Array = []
 var pocket: StaticBody3D
+var _default_gates_playing: Callable = Callable()
+var _eye_query: PhysicsShapeQueryParameters3D = null
 var missed := 0
 var looked_s := 0.0
 var rides := 0
 var only_second := 0
 var dice := 1
 var planted := false
+var _slice_index := 0
+var _slice_count := 1
 
 
 func _initialize() -> void:
@@ -146,6 +150,11 @@ func _run() -> void:
 			places = [arg.trim_prefix("--place=")]
 		elif arg.begins_with("--rate="):
 			rates.assign([int(arg.trim_prefix("--rate="))])
+		elif arg.begins_with("--slice="):
+			var parts := arg.trim_prefix("--slice=").split("/")
+			if parts.size() == 2 and int(parts[1]) > 0:
+				_slice_index = clampi(int(parts[0]), 0, int(parts[1]) - 1)
+				_slice_count = int(parts[1])
 		elif arg.begins_with("--seed="):
 			dice = int(arg.trim_prefix("--seed="))
 		elif arg == "--sees":
@@ -159,23 +168,7 @@ func _run() -> void:
 	for place: String in places:
 		if not t.check(place + " has a row", PLACES.has(place)):
 			continue
-		var row: Dictionary = PLACES[place]
-		for hz: int in rates:
-			Engine.physics_ticks_per_second = hz
-			if row.has("sees") and not planted:
-				await _sees(place, hz)
-			if only_sees:
-				continue
-			if not row.get("twice", false):
-				for start: Array in STARTS + row.get("also", []):
-					for stick: String in start[3] if start.size() > 3 else STICKS.keys():
-						await _ride(place, hz, start, stick, [])
-				var cards := CARDS.slice(0, int(row.stage) - 1)
-				if row.won == "warden" and not cards.is_empty():
-					for stick: String in LOADED_STICKS:
-						await _ride(place, hz, LOADED, stick, cards)
-			if not planted:
-				await _twice(place, hz)
+		await _run_place(place, rates, only_sees)
 	if is_instance_valid(game):
 		game.free()
 	print("way_out_test: %d of %d rides with forward held went past the arches without a card" % [missed, rides])
@@ -183,7 +176,39 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _run_parallel(places: Array, rates: Array[int]) -> void:
+func _run_place(place: String, rates: Array[int], only_sees: bool) -> void:
+	var row: Dictionary = PLACES[place]
+	for hz: int in rates:
+		Engine.physics_ticks_per_second = hz
+		if row.has("sees") and not planted and _slice_index == 0:
+			await _sees(place, hz)
+		if only_sees:
+			continue
+		if not row.get("twice", false):
+			var plan := _place_rides(row)
+			for idx: int in plan.size():
+				if idx % _slice_count != _slice_index:
+					continue
+				var item: Dictionary = plan[idx]
+				await _ride(place, hz, item["start"], String(item["stick"]), item["cards"])
+		if not planted and _slice_index == 0:
+			await _twice(place, hz)
+
+
+static func _place_rides(row: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for start: Array in STARTS + row.get("also", []):
+		var sticks: Array = start[3] if start.size() > 3 else STICKS.keys()
+		for stick_val: Variant in sticks:
+			out.append({"start": start, "stick": String(stick_val), "cards": []})
+	var cards := CARDS.slice(0, int(row.stage) - 1)
+	if row.won == "warden" and not cards.is_empty():
+		for stick: String in LOADED_STICKS:
+			out.append({"start": LOADED, "stick": stick, "cards": cards})
+	return out
+
+
+func _parallel_jobs(places: Array, rates: Array[int]) -> Dictionary:
 	var ordered: Array[String] = []
 	for place: String in PLACE_ORDER:
 		if place in places:
@@ -194,18 +219,22 @@ func _run_parallel(places: Array, rates: Array[int]) -> void:
 			ordered.append(place)
 	var base_args: Array[String] = []
 	for arg: String in OS.get_cmdline_user_args():
-		if not arg.begins_with("--place=") and not arg.begins_with("--rate="):
+		if not arg.begins_with("--place=") and not arg.begins_with("--rate=") and not arg.begins_with("--slice="):
 			base_args.append(arg)
 	var jobs: Array[Dictionary] = []
 	var labels: Array[String] = []
 	for place: String in ordered:
 		var row: Dictionary = PLACES.get(place, {})
 		if not bool(row.get("twice", false)) and rates.size() > 1:
+			var slices := maxi(1, ceili(float(_place_rides(row).size()) / float(SLICE_RIDE_CAP)))
 			for hz: int in rates:
-				var args: Array[String] = ["--place=%s" % place, "--rate=%d" % hz]
-				args.append_array(base_args)
-				jobs.append({"script": SELF_PATH, "fps": 90, "args": args})
-				labels.append("%s %d Hz" % [place, hz])
+				for s: int in slices:
+					var args: Array[String] = ["--place=%s" % place, "--rate=%d" % hz]
+					if slices > 1:
+						args.append("--slice=%d/%d" % [s, slices])
+					args.append_array(base_args)
+					jobs.append({"script": SELF_PATH, "fps": 90, "args": args})
+					labels.append("%s %d Hz%s" % [place, hz, " (%d/%d)" % [s + 1, slices] if slices > 1 else ""])
 		else:
 			var args: Array[String] = ["--place=%s" % place]
 			if rates.size() == 1:
@@ -213,7 +242,15 @@ func _run_parallel(places: Array, rates: Array[int]) -> void:
 			args.append_array(base_args)
 			jobs.append({"script": SELF_PATH, "fps": 90, "args": args})
 			labels.append(place)
-	var results: Array = ChildRuns.run(jobs, PLACE_TIMEOUT_S, PLACE_PARALLEL)
+	return {"jobs": jobs, "labels": labels}
+
+
+func _run_parallel(places: Array, rates: Array[int]) -> void:
+	var plan := _parallel_jobs(places, rates)
+	var jobs: Array[Dictionary] = plan["jobs"]
+	var labels: Array[String] = plan["labels"]
+	var width := clampi(OS.get_processor_count(), 2, 8)
+	var results: Array = ChildRuns.run(jobs, PLACE_TIMEOUT_S, width)
 	for i: int in results.size():
 		var result: Dictionary = results[i]
 		var label: String = labels[i]
@@ -235,19 +272,43 @@ func _run_parallel(places: Array, rates: Array[int]) -> void:
 			int(result["code"]), bool(result["timed_out"]), verdict, errors.size()])
 
 
-func _begin(with: int) -> void:
-	if is_instance_valid(game):
-		game.free()
+func _begin(with: int, fresh_game := false) -> void:
+	if is_instance_valid(pocket):
+		pocket.free()
+		pocket = null
 	offers = []
-	game = Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	game.ctx.calm = true
-	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(1)
-	game.events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
+	if fresh_game and is_instance_valid(game):
+		game.free()
+		game = null
+	if not is_instance_valid(game):
+		game = Game.new()
+		game.test_mode = true
+		game.table = "park"
+		root.add_child(game)
+		var game_obj: Object = game
+		var build_obj: Object = game_obj.get(&"build")
+		var gates_obj: Object = build_obj.get(&"gates")
+		_default_gates_playing = gates_obj.get(&"playing")
+		game.ctx.calm = true
+		game.player.source = Intent.Scripted.new()
+		game.flow.press_start()
+		game.flow.choose_class(1)
+		game.events.reward_offered.connect(func(shown: Array) -> void: offers = shown.duplicate())
+	else:
+		var game_obj: Object = game
+		var build_obj: Object = game_obj.get(&"build")
+		var gates_obj: Object = build_obj.get(&"gates")
+		if _default_gates_playing.is_valid():
+			gates_obj.set(&"playing", _default_gates_playing)
+		var player_obj: Object = game_obj.get(&"player")
+		var src_obj: Object = player_obj.get(&"source")
+		src_obj.set(&"hold", {})
+		src_obj.set(&"press", {})
+		var run_obj: Object = game_obj.get(&"run")
+		run_obj.set(&"run_id", "")
+		var flow_obj: Object = game_obj.get(&"flow")
+		var classes: Array = flow_obj.get(&"classes")
+		flow_obj.call(&"_begin_run", classes[1], false)
 	seed(with)
 	game.ctx.rng.seed = with
 
@@ -419,7 +480,7 @@ func _twice(place: String, hz: int) -> void:
 	var row: Dictionary = PLACES[place]
 	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row.leads))
 	var start := [-16.0, 0.0, 21.0]
-	_begin(dice)
+	_begin(dice, true)
 	for visit in 2:
 		if game.run.over:
 			game.flow.new_run()
@@ -632,8 +693,10 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label
 func _past_what_stands(row: Dictionary, to: Vector3, was: float) -> float:
 	if row.won != "warden":
 		return 0.0
+	if _is_open(to):
+		return 0.0
 	var side := -1.0 if was < 0.0 else 1.0
-	for k in LOOKS:
+	for k in range(1, LOOKS):
 		for turn: float in [side * k * LOOK_STEP, -side * k * LOOK_STEP]:
 			if _is_open(to.rotated(Vector3.UP, turn)):
 				return turn
@@ -646,11 +709,12 @@ func _is_open(to: Vector3) -> bool:
 	var terrain_obj: Object = ctx_obj.get("terrain")
 	var floor_at := Callable(terrain_obj, "floor_height")
 	var space := root.world_3d.direct_space_state
-	var eye := PhysicsShapeQueryParameters3D.new()
-	var ball := SphereShape3D.new()
-	ball.radius = EYE_R
-	eye.shape = ball
-	eye.collision_mask = WORLD_MASK
+	if _eye_query == null:
+		_eye_query = PhysicsShapeQueryParameters3D.new()
+		var ball := SphereShape3D.new()
+		ball.radius = EYE_R
+		_eye_query.shape = ball
+		_eye_query.collision_mask = WORLD_MASK
 	var player_obj: Object = game_obj.get("player")
 	var at: Vector3 = player_obj.call("shown_position")
 	at.y = float(floor_at.call(at.x, at.z))
@@ -659,9 +723,9 @@ func _is_open(to: Vector3) -> bool:
 		next.y = float(floor_at.call(next.x, next.z))
 		if next.y - at.y > ROCK_M:
 			return false
-		eye.transform.origin = at + Vector3.UP * EYE_M
-		eye.motion = next - at
-		if space.cast_motion(eye)[0] < 1.0:
+		_eye_query.transform.origin = at + Vector3.UP * EYE_M
+		_eye_query.motion = next - at
+		if space.cast_motion(_eye_query)[0] < 1.0:
 			return false
 		at = next
 	return true

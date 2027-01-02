@@ -164,7 +164,7 @@ func _run() -> void:
 	var combat_obj: Object = game.get(&"combat")
 	var build_obj: Object = game.get(&"build")
 	var racks_obj: Object = build_obj.get(&"racks")
-	var _wired: bool = _t.check("staged boot wires flow.piece_in_reach and combat.stall_near to build racks",
+	var _linked: bool = _t.check("the way out and the machines can ask the racks after a staged boot",
 		racks_obj != null
 		and flow_obj.get(&"piece_in_reach") == Callable(racks_obj, &"in_reach")
 		and combat_obj.get(&"stall_near") == Callable(racks_obj, &"open_near"))
