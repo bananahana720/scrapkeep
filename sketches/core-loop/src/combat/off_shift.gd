@@ -36,6 +36,8 @@ const RESTS_TO := 120
 # And it rolls this far to either side, in steps that get finer, until a side of it carries it and not a tip.
 const ROLLS_TO := 40
 const ROLL_STEPS: Array[int] = [16, 8, 4, 2, 1]
+const LEANS: Array[int] = [2, -2, 4, -4, 6, -6, 8, -8]
+const LEAN_BY := 2
 # With its own middle higher over the ground than this it does not lie, it stands on what it carries. Then it rolls on,
 # as far as its side and a little over.
 const STANDS_M := 1.5
@@ -607,6 +609,8 @@ func _comes_to_rest(turn: Vector2) -> Vector2:
 			most = firm
 			best = Vector2i(0, degree)
 	best = _firmest_near(best, side, least, farthest)
+	if _topples(best, side) > 0.0:
+		best = _leaning(best, side, least, farthest)
 	if _stands(best, side) > STANDS_M:
 		least.x = -TIPS_TO
 		farthest.x = TIPS_TO
@@ -622,6 +626,22 @@ func _comes_to_rest(turn: Vector2) -> Vector2:
 					best = Vector2i(roll, degree)
 		best = _firmest_near(best, side, least, farthest)
 	return Vector2(deg_to_rad(best.x), deg_to_rad(best.y) * side)
+
+
+# Struck in the middle of a step it may have one corner shorter than the others. Then it lies on both its ends only with
+# a little roll, and the search from its straight poses stops before that.
+func _leaning(best: Vector2i, side: float, least: Vector2i, farthest: Vector2i) -> Vector2i:
+	var most := _firm(best, side)
+	for roll in LEANS:
+		for degree in range(least.y, farthest.y + 1, LEAN_BY):
+			var at := Vector2i(roll, degree)
+			var firm := _firm(at, side)
+			if firm > most:
+				most = firm
+				best = at
+		if _topples(best, side) <= 0.0:
+			break
+	return _firmest_near(best, side, least, farthest)
 
 
 func _firmest_near(best: Vector2i, side: float, least: Vector2i, farthest: Vector2i) -> Vector2i:
@@ -653,15 +673,26 @@ func _firm(degrees: Vector2i, side: float) -> float:
 	var turned := _turned(degrees, side)
 	var low := _lowest(turned, Vector3.UP)
 	var ends := Vector2(INF, -INF)
+	for at in _on_ground(turned, low):
+		var along := at.dot(_own.z)
+		ends = Vector2(minf(ends.x, along), maxf(ends.y, along))
+	return low - (turned * _middle).y - STANDING_COSTS * maxf(0.0, _stands(degrees, side) - STANDS_M) + WIDE_WORTH * minf(ends.y - ends.x, radius * 2.0) - TOPPLES * _topples(degrees, side)
+
+
+# How far its middle is from being over what touches the ground when it lies like that.
+func _topples(degrees: Vector2i, side: float) -> float:
+	var turned := _turned(degrees, side)
+	var low := _lowest(turned, Vector3.UP)
+	return _over_the_edge(_plumb(turned * _middle, low - half_height), _on_ground(turned, low))
+
+
+func _on_ground(turned: Basis, low: float) -> PackedVector3Array:
 	var down := PackedVector3Array()
 	for foot in _feet:
 		var at := turned * foot
 		if at.y + half_height < low + TOUCH_M:
 			down.append(at)
-			var along := at.dot(_own.z)
-			ends = Vector2(minf(ends.x, along), maxf(ends.y, along))
-	var middle := turned * _middle
-	return low - middle.y - STANDING_COSTS * maxf(0.0, _stands(degrees, side) - STANDS_M) + WIDE_WORTH * minf(ends.y - ends.x, radius * 2.0) - TOPPLES * _over_the_edge(_plumb(middle, low - half_height), down)
+	return down
 
 
 # Where a weight at the middle hangs straight down to the slope: on the side of the valley. Up is away from the slope here.

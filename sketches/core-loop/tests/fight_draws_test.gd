@@ -39,10 +39,14 @@ const RivalScrap := preload("res://src/combat/rival_scrap.gd")
 
 const STAGE := 2
 const WAIT_FRAMES := 3600
+const NUMBERED := "stencil_reference=128"
 
 var game
 var t := T.new("fight_draws_test")
 var warmed := {}
+var _shown := {}
+var _without_number := {}
+var _stood_before := {}
 
 
 class Warmer extends BakeWarm:
@@ -92,8 +96,12 @@ func _run() -> void:
 	warmed = warmer.show_all((["elite"] if "--plant-no-elites" in plants else []) + (["fx_loose"] if "--plant-no-loose" in plants else []) + (["brindle_status"] if "--plant-no-boss" in plants else []))
 	t.check("the warm-up shows its views", warmed.size() > 50, str(warmed.size()))
 
+	_learn(warmed)
+	# What the park itself is built of is drawn while it loads.
+	_stood_before = DrawKinds.of_tree(root)
 	_elites()
 	await _foreman()
+	_numbered("with a foreman and its crew")
 	_shell()
 	_load()
 	_wreck()
@@ -119,6 +127,30 @@ func _covered(what: String, node: Node, among := warmed) -> void:
 	var kinds := DrawKinds.of_tree(node)
 	var missing := kinds.keys().filter(func(kind: String) -> bool: return not among.has(kind))
 	t.check(what + " is in the warm-up", not kinds.is_empty() and missing.is_empty(), "%d of %d missing: %s" % [missing.size(), kinds.size(), missing])
+
+
+# What the warm-up has shown, and how it would read without the number.
+func _learn(shown: Dictionary) -> void:
+	for kind: String in shown:
+		_shown[kind] = true
+		_without_number[_plain(kind)] = true
+
+
+# A paint gets the number that keeps a danger mark off it (body_pixels.gd) when a body puts it on. Shown before that, it
+# is another paint to the driver. So whatever stands in the fight with the number and was only shown without it is named
+# here, also when no case above asks for it.
+func _numbered(when: String) -> void:
+	var late := {}
+	var seen := DrawKinds.of_tree(root)
+	for kind: String in seen:
+		if NUMBERED in kind and not _shown.has(kind) and not _stood_before.has(kind) and _without_number.has(_plain(kind)):
+			var view: Node = seen[kind]
+			late[String(view.get_path())] = kind
+	t.check("nothing got its number only in the fight, %s" % when, late.is_empty(), str(late))
+
+
+static func _plain(kind: String) -> String:
+	return " ".join(Array(kind.split(" ")).filter(func(word: String) -> bool: return not word.begins_with("stencil_")))
 
 
 # What the boss of this world brings out only in the middle of the fight.
@@ -235,6 +267,7 @@ func _torn() -> void:
 	if t.check("a rammed crane loses a piece", not pieces.is_empty()):
 		for piece: Variant in pieces:
 			_covered("a piece torn off a crane", piece)
+	_numbered("with a rammed crane")
 	@warning_ignore("unsafe_method_access")
 	crane.free()
 
@@ -259,6 +292,7 @@ func _scrap() -> void:
 	var chunk: MeshInstance3D = rider.get_children().filter(func(node) -> bool: return node is MeshInstance3D)[0]
 	t.check("it has no line round it", chunk.material_override.next_pass == null)
 	_covered("scrap that comes off the ball in a crowd", chunk)
+	_numbered("with scrap on the ball in a crowd")
 	# On the ball it is cut open toward the camera like everything else there.
 	BallLooks.ride("cutaway", rider)
 	_covered("scrap on the ball in a crowd", chunk)
@@ -403,6 +437,7 @@ func _opened(plant: bool) -> void:
 		var stood := BakeWarm.spawn_view(BakeWarm.kit_of(kind), root, game.player, game.ctx.spawner.get("ground"), kind)
 		await process_frame
 		BakeWarm.glow_warm(stood)
+		_learn(DrawKinds.of_tree(stood))
 		stood.free()
 		if plant:
 			HordeCover.reset_for_tests()
@@ -426,6 +461,7 @@ func _opened(plant: bool) -> void:
 	if t.check("a charged machine carries its sparks", rig != null):
 		for part: GeometryInstance3D in rig.find_children("*", "GeometryInstance3D", true, false):
 			t.check("the warm-up opens %s once" % part.name, HordeCover.is_ready(part))
+	_numbered("with one of each machine and what it throws")
 	# What the warm-up does not know, such as a Warden, gets its coat while it is still far from the lens.
 	HordeCover.reset_for_tests()
 	var warden = game.ctx.spawner.spawn_enemy("warden", game.ctx.terrain.beacon_point(STAGE))
