@@ -149,7 +149,7 @@ static func sound_ids() -> Array:
 	var ids := []
 	for kind in EventKinds.ROWS:
 		var id: String = EventKinds.ROWS[kind]["sound"]
-		if not id in ids:
+		if id != "" and not id in ids:
 			ids.append(id)
 	for kind in FALLBACK:
 		var id: String = FALLBACK[kind]["sound"]
