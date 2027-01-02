@@ -2178,12 +2178,19 @@ func can_work() -> bool:
 	return _work == null and not _dead and not is_telegraphing() and _elite_attack.is_empty()
 
 
-func start_work(scene: CampWork) -> void:
+# How far its front is turned from -z: a scene that says where it looks adds this.
+func front_yaw() -> float:
+	return 0.0
+
+
+# Gives back its front_yaw().
+func start_work(scene: CampWork) -> float:
 	_work = scene
 	_refresh_priority()
 	soa_dirty = true
 	set_lod_tier(LodTier.NEAR)
 	_sync_step_rate()
+	return front_yaw()
 
 
 func at_work() -> bool:

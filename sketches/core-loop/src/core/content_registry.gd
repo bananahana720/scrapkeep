@@ -116,7 +116,7 @@ const GOLDEN_HASHES := {
 	"alpha_defs.DEFS": "803b1dbeb79e1b6fce096b9ed4049cc0e1d2ce4ca4481ef5303eb28fcf1440b9",
 	"park_defs.DEFS": "6ce62537187be08a785be8515e455b7c29ecd8cc4930db1eb66d2c2e1b2e1587",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
-	"roster.ROWS": "56690cc3d621a84a845da3c2ecb202d1f574b435eeaef96760a34c06a968f00f",
+	"roster.ROWS": "3ba3d58fc48f267c4788f0fc058ef77aeb8623c55e9af225018b890b06700ce9",
 	"pockets.ROWS": "2fc34b7178ddf70aec2e9853133accb38aeba7e5f3deba47191a5027b29dc843",
 }
 

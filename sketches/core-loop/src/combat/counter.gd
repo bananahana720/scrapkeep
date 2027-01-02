@@ -1041,3 +1041,8 @@ func _settle_look() -> void:
 
 func _facing_yaw(to_ball: Vector3) -> float:
 	return atan2(to_ball.x, to_ball.z)
+
+
+# The same rule that turns it to the ball, so a scene and a fight never differ.
+func front_yaw() -> float:
+	return absf(_facing_yaw(Vector3.FORWARD))
