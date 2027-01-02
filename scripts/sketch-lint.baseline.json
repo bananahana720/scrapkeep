@@ -2786,6 +2786,7 @@
     "sketches/core-loop/tools/arrival_pictures.gd": 1,
     "sketches/core-loop/tools/asset_capture.gd": 1,
     "sketches/core-loop/tools/boss_smoke_crash.gd": 1,
+    "sketches/core-loop/tools/brindle_film.gd": 1,
     "sketches/core-loop/tools/camp_look.gd": 1,
     "sketches/core-loop/tools/capture_rig.gd": 1,
     "sketches/core-loop/tools/cliff_gate_export.gd": 1,
@@ -2803,6 +2804,7 @@
     "sketches/core-loop/tools/perf_bench.gd": 2,
     "sketches/core-loop/tools/pipes_drive.gd": 1,
     "sketches/core-loop/tools/pit_reads_film.gd": 1,
+    "sketches/core-loop/tools/pit_warden_stills.gd": 1,
     "sketches/core-loop/tools/player_fx_capture.gd": 1,
     "sketches/core-loop/tools/posture_sweep.gd": 1,
     "sketches/core-loop/tools/power_read.gd": 1,
@@ -2815,6 +2817,7 @@
     "sketches/core-loop/tools/ui_screens_capture.gd": 1,
     "sketches/core-loop/tools/w12_light_capture.gd": 1,
     "sketches/core-loop/tools/waking_moments.gd": 1,
+    "sketches/core-loop/tools/warden_wait_stills.gd": 1,
     "sketches/core-loop/tools/yard_run.gd": 1
   },
   "L64s": {

@@ -134,6 +134,7 @@ export const N10_EMPTY_CATCH_BASELINE = Object.freeze({
   "scripts/redteam/eye.mjs": 1,
   "scripts/redteam/lib.mjs": 1,
   "scripts/stems-sync.mjs": 2,
+  "scripts/turntable-dailies.mjs": 2,
   "scripts/waking-moments.mjs": 1,
   "scripts/worktree-sandbox.mjs": 4,
   "scripts/world2-tester.mjs": 1,
