@@ -83,7 +83,7 @@ test("each kind of limit is red when it goes up", () => {
       CI,
       "budget=$((260 *",
       "budget=$((450 *",
-      /game tests a machine picks in godot-affected.*260 -> 450/,
+      /game tests a machine picks \(seconds\): 260 -> 450/,
     ],
     [
       "scripts/sketch-fast.mjs",
@@ -158,7 +158,7 @@ test("no job of any workflow is without a limit, and a call counts only when the
 
 test("every limit the check reads is found in today's files", () => {
   assert.ok(Object.keys(workflowLimits(yaml)).length > 25);
-  assert.ok("game tests a machine picks in godot-affected (seconds)" in workflowLimits(yaml));
+  assert.ok("game tests a machine picks (seconds)" in workflowLimits(yaml));
   for (const [file, name] of [
     ["scripts/sketch-fast.mjs", "PULL_LONG_MS"],
     ["scripts/sketch-smoke.mjs", "MAX_BOT_TIMEOUT_MS"],

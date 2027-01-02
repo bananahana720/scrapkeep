@@ -60,9 +60,9 @@ export function workflowLimits(yaml) {
     ))
       limits[`check ${(quoted ?? plain).replace(/\$\{\{.*/, "")} (seconds)`] = Number(seconds);
     const picked = /^ +budget=\$\(\((\d+) \*/m.exec(text)?.[1];
-    if (picked) limits[`game tests a machine picks in ${name} (seconds)`] = Number(picked);
+    if (picked) limits["game tests a machine picks (seconds)"] = Number(picked);
     const batch = /\bbudget=(\d+); fi$/m.exec(text)?.[1];
-    if (batch) limits[`game tests of a batch in ${name} (seconds)`] = Number(batch);
+    if (batch) limits["game tests of a batch (seconds)"] = Number(batch);
   }
   return limits;
 }

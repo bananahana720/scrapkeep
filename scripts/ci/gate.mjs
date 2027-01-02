@@ -12,6 +12,9 @@ const isStagePromotion = (run) =>
 // quirk: not into main: its branch rule asks for this gate, and the green of a draft would still stand when it is marked ready.
 const isDraft = (run, outputs) => isPull(run) && outputs.draft === "true" && run.baseRef !== "main";
 
+const playsAffected = (run, outputs) =>
+  isPull(run) && outputs.godot === "true" && !isStagePromotion(run) && !isDraft(run, outputs);
+
 // quirk: this repeats the `if:` of every job in ci.yml on purpose, so an `if:` that goes wrong alone turns the gate red.
 export const JOB_RULES = {
   lint: {},
@@ -22,19 +25,18 @@ export const JOB_RULES = {
     asks: "ready",
     on: (run) => isPull(run) || (isPush(run) && run.ref === "refs/heads/t3/trunk"),
   },
+  "long-tests": { on: playsAffected },
   "godot-affected": {
     asks: "godot",
-    // quirk: on a pull request it starts only once the lint is green. A red lint keeps the gate red by itself.
-    after: "lint",
-    on: (run, outputs) =>
-      (isPull(run) || isPush(run)) && !isStagePromotion(run) && !isDraft(run, outputs),
+    // quirk: on a pull request it starts only once these are green. A red one keeps the gate red by itself.
+    after: ["lint", "long-tests"],
+    on: (run, outputs) => isPush(run) || playsAffected(run, outputs),
   },
   "godot-owed": {
-    after: "godot-affected",
-    on: (run, outputs) =>
-      isPull(run) && outputs.godot === "true" && !isStagePromotion(run) && !isDraft(run, outputs),
+    after: ["lint", "long-tests"],
+    on: playsAffected,
     // quirk: only the list itself may say that nothing is owed. No list is no pass.
-    idle: (needs) => needs["godot-affected"]?.outputs?.owed === "[]",
+    idle: (needs) => needs["long-tests"]?.outputs?.owed === "[]",
   },
   "godot-full": {
     on: (run) =>
@@ -48,8 +50,8 @@ export function jobWanted(name, run, outputs) {
 }
 
 const waitsFor = (name, run, needs) => {
-  const { after } = JOB_RULES[name];
-  return after && isPull(run) && needs[after]?.result !== "success" ? after : "";
+  const { after = [] } = JOB_RULES[name];
+  return isPull(run) ? after.find((other) => needs[other]?.result !== "success") : undefined;
 };
 
 export function judgeGate({ needs, run }) {

@@ -598,23 +598,100 @@ jobs:
           READY_BASE_SHA: ${{ steps.base.outputs.sha }}
         run: node scripts/ready.mjs --full --base "$READY_BASE_SHA"
 
+  # Which tests are too long for the shares below, and how much a share may play. It is known before the first game starts,
+  # so those tests start together with the shares and not after the last of them.
+  long-tests:
+    name: Name the long game tests
+    needs: changes
+    # A stage promotion (stage/* into main) diffs the whole wave against main: every wave-changed test is
+    # tier 0 and skips the budget, so the 10-minute cap trips. The local Wave Gate (and godot-full on
+    # merge_group / workflow_dispatch) already covers that range, and scripts/ci/gate.mjs accepts it skipped.
+    if: >-
+      github.event_name == 'pull_request'
+      && needs.changes.outputs.godot == 'true'
+      && !(github.base_ref == 'main' && startsWith(github.head_ref, 'stage/'))
+      && !(needs.changes.outputs.draft == 'true' && github.base_ref != 'main')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 3
+    outputs:
+      owed: ${{ steps.plan.outputs.owed }}
+      budget: ${{ steps.plan.outputs.budget }}
+      width: ${{ steps.plan.outputs.width }}
+    steps:
+      - name: Checkout (shallow, blobless, sparse)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          fetch-depth: 2
+          fetch-tags: false
+          sparse-checkout: |
+            /*
+            !/sketches/core-loop/assets/models/*
+            /sketches/core-loop/assets/models/park/
+            !/sketches/core-loop/assets/models/park/*
+            /sketches/core-loop/assets/models/park/anchor_*.glb
+            /sketches/core-loop/assets/models/park/liner_*.glb
+            /sketches/core-loop/assets/models/park/props/
+            !/sketches/core-loop/assets/models/park/props/*/*
+            /sketches/core-loop/assets/models/park/props/*/manifest.json
+            /sketches/core-loop/assets/models/**/*.import
+            !/sketches/core-loop/assets/models/**/*.glb.import
+            !/sketches/core-loop/assets/audio/
+            !/sketches/core-loop/assets/sky/
+            !/sketches/core-loop/assets/textures/
+            /sketches/core-loop/assets/textures/**/*.import
+            /sketches/core-loop/assets/textures/wear/
+            !/sketches/core-loop/assets/fonts/
+            !/sketches/core-loop/assets/concepts/
+            !/sketches/core-loop/assets/far/**/*.glb
+            !/sketches/core-loop/assets/far/**/*.webp
+            !/sketches/core-loop/assets/far/**/*.hdr
+            !/sketches/core-loop/assets/smoke/
+            !/sketches/core-loop/assets/ending/
+            !/sketches/core-loop/assets/crater/
+            !/sketches/core-loop/assets/arrival/
+            !/sketches/core-loop/assets/app/
+            !/sketches/core-loop/addons/*
+            /sketches/core-loop/addons/terrain_3d/
+            !/sketches/core-loop/addons/terrain_3d/*
+            /sketches/core-loop/addons/terrain_3d/src/
+          sparse-checkout-cone-mode: false
+          persist-credentials: true
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Plan the run as the shares will
+        id: plan
+        shell: bash
+        env:
+          GODOT_SHARDS: ${{ needs.changes.outputs.godot_shards }}
+        run: |
+          set -euo pipefail
+          # Measured on 37 runs of 31 Dec: 260 s a machine still find 39 of the 41 faults that 450 s found, with 61 % of
+          # the work, and every red run stays red. A batch (8 machines) runs before every join and keeps its 1800 s.
+          budget=$((260 * ${GODOT_SHARDS:-1}))
+          if [[ "${GODOT_SHARDS:-1}" -ge 8 ]]; then budget=1800; fi
+          width=4
+          node scripts/sketch-fast.mjs --guards-only --base "$PR_BASE_SHA" --budget "$budget" --width "$width" \
+            --owe "$RUNNER_TEMP/long-tests.json"
+          owed="$(node -p 'JSON.stringify(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).alone)' "$RUNNER_TEMP/long-tests.json")"
+          printf 'owed=%s\nbudget=%s\nwidth=%s\n' "$owed" "$budget" "$width" >> "$GITHUB_OUTPUT"
+
   godot-affected:
     # A push only fills the caches that pull requests read, and its name says so: no test runs then.
     name: ${{ github.event_name == 'push' && 'Godot caches for pull requests (no tests)' || format('Godot affected tests ({0}/{1})', matrix.shard, needs.changes.outputs.godot_shards) }}
-    needs: [changes, lint]
-    # A stage promotion (stage/* into main) diffs the whole wave against main: every wave-changed test is
-    # tier 0 and skips the budget, so the 10-minute cap trips. The local Wave Gate (and godot-full on
-    # merge_group / workflow_dispatch) already covers that range, and scripts/ci/gate.mjs accepts this job skipped.
+    needs: [changes, lint, long-tests]
     # A red lint asks for another push, and that one plays these tests again: 402 machine minutes of one day went that way.
     # The lint is done about half a minute after these machines used to start.
     if: >-
       !cancelled()
       && needs.changes.result == 'success'
-      && (github.event_name == 'push' || needs.lint.result == 'success')
       && needs.changes.outputs.godot == 'true'
-      && (github.event_name == 'pull_request' || github.event_name == 'push')
-      && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
-      && !(github.event_name == 'pull_request' && needs.changes.outputs.draft == 'true' && github.base_ref != 'main')
+      && (github.event_name == 'push'
+      || (github.event_name == 'pull_request' && needs.lint.result == 'success' && needs.long-tests.result == 'success'))
     concurrency:
       group: ${{ fromJson(needs.changes.outputs.places).games[strategy.job-index] }}
       queue: max
@@ -624,9 +701,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-    # Every shard ranks the same tests before it takes its part, so each of them gives the same list.
-    outputs:
-      owed: ${{ steps.affected.outputs.owed }}
     strategy:
       fail-fast: false
       matrix:
@@ -743,6 +817,9 @@ jobs:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
           GODOT_SHARDS: ${{ needs.changes.outputs.godot_shards }}
           MATRIX_SHARD: ${{ matrix.shard }}
+          PLAN_BUDGET: ${{ needs.long-tests.outputs.budget }}
+          PLAN_WIDTH: ${{ needs.long-tests.outputs.width }}
+          PLAN_OWED: ${{ needs.long-tests.outputs.owed }}
         run: |
           set -euo pipefail
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
@@ -750,16 +827,16 @@ jobs:
           if [[ "${GODOT_SHARDS:-1}" -gt 1 ]]; then
             shard_args=(--shard "${MATRIX_SHARD}/${GODOT_SHARDS}")
           fi
-          # Measured on 37 runs of 31 Dec: 260 s a machine still find 39 of the 41 faults that 450 s found, with 61 % of
-          # the work, and every red run stays red. A batch (8 machines) runs before every join and keeps its 1800 s.
-          budget=$((260 * ${GODOT_SHARDS:-1}))
-          if [[ "${GODOT_SHARDS:-1}" -ge 8 ]]; then budget=1800; fi
           if [[ "${GITHUB_HEAD_REF:-}" =~ ^claude/(join-)?batch- ]]; then shard_args+=(--joined); fi
           node scripts/ci/check-budget.mjs --label godot-affected --budget 1320 -- \
-            node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget "$budget" --width "$(nproc)" --ci-godot-only \
+            node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget "$PLAN_BUDGET" --width "$PLAN_WIDTH" --ci-godot-only \
               --owe "$RUNNER_TEMP/owed-full-runs.json" "${shard_args[@]}"
+          # Each share plans the whole run again before it takes its part. A test that only it finds too long plays nowhere.
           owed="$(node -p 'JSON.stringify(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).alone)' "$RUNNER_TEMP/owed-full-runs.json")"
-          printf 'owed=%s\n' "$owed" >> "$GITHUB_OUTPUT"
+          if [[ "$owed" != "$PLAN_OWED" ]]; then
+            echo "::error::this share finds other long tests ($owed) than the job that named them ($PLAN_OWED)"
+            exit 1
+          fi
 
       # A test that was stopped has shown nothing. This machine plays it alone
       # and to its end for this very commit, so a full run is seen and never claimed. No list, no pass.
@@ -783,18 +860,19 @@ jobs:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
         run: node scripts/prove-check.mjs --godot --base "$PR_BASE_SHA"
 
-  # A long test that guards what a pull request changes is played to its end, each on a machine of its own: one after
-  # another behind the affected tests they never fitted into that job's time.
+  # A long test that guards what a pull request changes is played to its end, each on a machine of its own, beside the
+  # shares: one after another behind them they never fitted into that job's time.
   godot-owed:
     name: Long game test to its end (${{ matrix.test }})
-    needs: [changes, godot-affected]
+    needs: [changes, lint, long-tests]
     if: >-
       !cancelled()
       && github.event_name == 'pull_request'
-      && needs.godot-affected.result == 'success'
-      && needs.godot-affected.outputs.owed != '[]'
+      && needs.lint.result == 'success'
+      && needs.long-tests.result == 'success'
+      && needs.long-tests.outputs.owed != '[]'
     concurrency:
-      group: ${{ fromJson(needs.changes.outputs.places).games[strategy.job-index] || format('run-{0}-long-{1}', github.run_id, strategy.job-index) }}
+      group: ${{ fromJson(needs.changes.outputs.places).long[strategy.job-index] || format('run-{0}-long-{1}', github.run_id, strategy.job-index) }}
       queue: max
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
@@ -803,7 +881,7 @@ jobs:
       # The other machines stay free for everyone else.
       max-parallel: 6
       matrix:
-        test: ${{ fromJson(needs.godot-affected.outputs.owed || '[""]') }}
+        test: ${{ fromJson(needs.long-tests.outputs.owed || '[""]') }}
     steps:
       - name: Name this week's repository file cache
         id: git-files-key
@@ -979,7 +1057,7 @@ jobs:
   ci-gate:
     # Into main the name stays the one that the branch rule asks for.
     name: ${{ needs.changes.outputs.carried && format('CI gate for a part of batch {0} (the batch plays its tests)', needs.changes.outputs.carried) || needs.changes.outputs.draft == 'true' && github.base_ref != 'main' && 'CI gate for a draft (the batch that joins it plays the affected Godot tests)' || 'CI gate' }}
-    needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-owed, godot-full]
+    needs: [changes, lint, docs, node-tests, model-check, godot-ready, long-tests, godot-affected, godot-owed, godot-full]
     # A newer push cancels this run. With always() the gate still waited for a free machine then, up to 21 minutes, and
     # the newer run waited behind it. Into main it stays: there the gate is a required check, and a skipped one passes.
     if: ${{ !cancelled() || github.base_ref == 'main' }}

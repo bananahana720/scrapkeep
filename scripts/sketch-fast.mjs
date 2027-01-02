@@ -139,7 +139,8 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --test <name>      run this test and no other; may be given more than once, * is a wildcard
   --list             print the tests a hand-in needs and start nothing
   --dry-run          print the plan and start nothing
-  --guards-only      only check that each changed test says what it guards; exit 1 if one does not (3 s, no game)
+  --guards-only      only check that each changed test says what it guards; exit 1 if one does not (3 s, no game).
+                     With --owe also name the tests that get a machine of their own, by the same plan as the run
   --budget <s>       seconds the run may take (default 900)
   --width <n>        how many games run at once
   --shard <i>/<n>    run one part of n
@@ -2879,7 +2880,7 @@ async function runMain(registerCleanup) {
         note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
       });
-      if (options.guardsOnly) finish();
+      if (options.guardsOnly && !options.owe) finish();
     }
     const parts = changedParts(changes);
     addFitting(selection.picked, rankTests(known, parts), {
@@ -2919,6 +2920,7 @@ async function runMain(registerCleanup) {
       log(
         `they guard what changed and are not in this run, so each is owed one to its end: ${all.join(", ")}`,
       );
+    if (options.guardsOnly) finish();
   }
   // quirk: a full run is for the test itself; each of its planted faults would take as long again.
   const changedTests = new Set(
