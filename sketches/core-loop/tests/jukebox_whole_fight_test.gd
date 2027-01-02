@@ -46,6 +46,7 @@ class FakeCtx:
 	var events: Node
 	var tuning: RefCounted = null
 	var run: RefCounted = null
+	var player: Node3D = null
 
 
 class Rig:
