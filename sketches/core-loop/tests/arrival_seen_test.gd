@@ -78,7 +78,12 @@ func _run() -> void:
 	t.check("nor may it strike when the game has not stepped it for a while", AttackBudget.clocked_out(behind))
 	behind.process_mode = Node.PROCESS_MODE_INHERIT
 	behind.global_position = _spot(1.0) + Vector3.UP
-	await _wait()
+	# Asked as soon as it is let in. It drives at the ball, and from the step it touches it on it may not strike for a
+	# second: the player has it in hand then (src/combat/machine_throw.gd).
+	for i in ceili(WAIT_S * Engine.physics_ticks_per_second):
+		await physics_frame
+		if behind.get_meta("arrival_state") == "live":
+			break
 	t.eq("it is once it has been in view itself", behind.get_meta("arrival_state"), "live")
 	t.check("and may strike then", not AttackBudget.clocked_out(behind))
 	front.queue_free()
