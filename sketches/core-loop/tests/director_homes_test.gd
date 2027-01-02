@@ -317,11 +317,12 @@ func _legacy_ring(d, park: bool) -> void:
 			var v := Vector2(0, 20) if i % 2 == 0 else Vector2.ZERO
 			var expected := _old_ring(rng, d.play_rect, ball, v, Vector2.DOWN, park and v.length() >= d.ROLLING_MS)
 			var actual: Vector2 = d.spawn_spot(ball, v, Vector2.DOWN)
-			# Park fallback rejects ring points in corridors and on walls over the ball; elsewhere it keeps today's ring.
+			# Park fallback rejects ring points in corridors, on walls over the ball and out of its reach; elsewhere it keeps today's ring.
 			if park:
 				_check_corridor(actual)
 				var point := {"at": [expected.x, expected.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
-				var expected_clear: bool = Walls.drop(d.terrain, expected, ball, 8) <= d.FALL_MOST_M
+				var expected_clear: bool = Walls.drop(d.terrain, expected, ball, 8) <= d.FALL_MOST_M \
+					and d.terrain.height(expected.x, expected.y) - d.terrain.height(ball.x, ball.y) <= d.CLIMB_MOST_M
 				for line in _lines:
 					for j in range(1, line.size()):
 						expected_clear = expected_clear and not ParkMap.footprint_contains(point, line[j - 1], CLEARANCE, line[j])

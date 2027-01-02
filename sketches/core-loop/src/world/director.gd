@@ -99,10 +99,13 @@ const AHEAD_RANGE := Vector2(60.0, 90.0)
 const FLANK_RANGE := Vector2(45.0, 70.0)
 const MIN_GAP := Footing.MIN_GAP
 const RIM_SEEK := 24.0
-# Nobody is set down where the way to the ball drops by more than this within two steps. The rim of the dam, 24 m over its
+# Nobody is set down where the way to the ball drops by more than this within WALL_STEPS. The rim of the dam, 24 m over its
 # beacon, is a way in.
 const FALL_MOST_M := 30.0
-const WALL_STEP_M := 4.0
+const WALL_STEP_M := 1.0
+const WALL_STEPS := 8
+# A group this far over the ball is out of its reach: it met one in five of those, and every second one on its own level.
+const CLIMB_MOST_M := 10.0
 const SLOPE_SAMPLE_M := 1.8
 const MAX_OVERLOOK_SLOPE_M := 2.0
 const MAX_GROUND_SLOPE_M := 2.8
@@ -1808,14 +1811,18 @@ func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
 	var ahead := spots_ahead(_corridors.pilot_lines(), ball, heading)
 	if ahead.is_empty():
 		return Vector2.INF
+	var high := Vector2.INF
 	for _i in TRIES:
 		var k := _rng.randi_range(0, ahead.size() - 1)
 		var along := heading if heading != Vector2.ZERO else (ahead[k] - ball).normalized()
 		var side := Vector2(-along.y, along.x) * (1.0 if _rng.randf() < 0.5 else -1.0)
 		var spot: Vector2 = ahead[k] + side * _rng.randf_range(LINE_SIDE.x, LINE_SIDE.y)
 		if play_rect.has_point(spot) and spot.distance_to(ball) >= MIN_GAP and _park_safe(spot, ball):
-			return spot
-	return Vector2.INF
+			if not _out_of_reach(spot, ball):
+				return spot
+			if high == Vector2.INF:
+				high = spot
+	return high
 
 
 func _contextual_pack_spot(at: Vector2, offset: Vector2, kind_name: String, ball: Vector2,
@@ -1981,18 +1988,16 @@ func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
 		return false
 	var sky := float(_park_map.sky_below())
 	var steps := ceili(spot.distance_to(ball) / WALL_STEP_M)
-	var before := INF
-	var last := INF
+	var way := PackedFloat32Array()
 	for i in steps + 1:
 		var on_way := spot.lerp(ball, float(i) / steps)
 		var h := float(terrain.height(on_way.x, on_way.y))
 		# Machines stop at the edge of the sky.
 		if h < sky:
 			return false
-		if before < INF and before - h > FALL_MOST_M:
+		way.append(h)
+		if way[maxi(0, i - WALL_STEPS)] - h > FALL_MOST_M:
 			return true
-		before = last
-		last = h
 	return false
 
 
@@ -2153,10 +2158,12 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 					return at
 			return Vector2.INF
 	var ahead := _one_side or _rng.randf() < AHEAD_SHARE or _park_map != null and velocity.length() >= ROLLING_MS
+	var high := Vector2.INF
 	if ahead and _park_map != null and _corridors != null:
 		var by_line := _line_spot(ball, heading)
-		if by_line != Vector2.INF:
+		if by_line != Vector2.INF and not _out_of_reach(by_line, ball):
 			return by_line
+		high = by_line
 	# A ball that looks at the free side, at a wall or at a crew has nowhere ahead for a group: it comes from another side then.
 	for i in TRIES * (4 if _park_map != null else 1):
 		if i == TRIES:
@@ -2173,5 +2180,12 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 		spot.x = clampf(spot.x, play_rect.position.x, play_rect.end.x)
 		spot.y = clampf(spot.y, play_rect.position.y, play_rect.end.y)
 		if spot.distance_to(ball) >= MIN_GAP and (_park_map == null or _park_safe(spot, ball)):
-			return spot
-	return Vector2.INF
+			if not _out_of_reach(spot, ball):
+				return spot
+			if high == Vector2.INF:
+				high = spot
+	return high
+
+
+func _out_of_reach(spot: Vector2, ball: Vector2) -> bool:
+	return _park_map != null and terrain != null and float(terrain.height(spot.x, spot.y)) - float(terrain.height(ball.x, ball.y)) > CLIMB_MOST_M
