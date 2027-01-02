@@ -114,10 +114,10 @@ const ROWS := {
 	"ore_bin": {"family": "workings", "budget": "landform"},
 	"ore_bin_row": {"family": "workings", "budget": "landform"},
 	"timber_portal": {"family": "workings", "budget": "detail"},
-	"lava_wash": {"family": "tunnels", "budget": "park_large"},
+	"lava_wash": {"family": "tunnels", "budget": "park_large", "trough": [4.0, 26.0]},
 	"lava_wash_short": {"family": "tunnels", "budget": "park_large"},
-	"gallery_wash": {"family": "caverns", "budget": "park_large"},
-	"drift_wash": {"family": "tunnels", "budget": "park_large"},
+	"gallery_wash": {"family": "caverns", "budget": "park_large", "trough": [4.0, 26.0]},
+	"drift_wash": {"family": "tunnels", "budget": "park_large", "trough": [4.0, 24.0]},
 	"skylight_lip": {"family": "tunnels", "budget": "park_large", "hull": true, "lies": true},
 	"tube_mouth_lip": {"family": "tunnels", "budget": "park_large"},
 	"breach_lip": {"family": "tunnels", "budget": "park_large"},
@@ -897,6 +897,9 @@ static func drape(node: Node3D, row: Dictionary, at_origin: Transform3D, ground:
 # share are read back from the graphics card only once.
 static func drape_jobs(node: Node3D, row: Dictionary, at_origin: Transform3D, ground: Callable, read := {}) -> Array[Drape]:
 	var jobs: Array[Drape] = []
+	# What the piece was modelled in, deep and wide. The trough of its row may be flatter and wider: taken off with the
+	# row's own shape, the piece's steep sides would stand as a false floor over the road.
+	var trough: Array = ROWS.get(String(row["recipe"]), {}).get("trough", [row["size"][1], row["size"][2]])
 	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
 		# The stamped ground carries the hot seam across overlapping troughs.
 		# Drawing their coplanar skins on top makes the seam flicker.
@@ -916,9 +919,11 @@ static func drape_jobs(node: Node3D, row: Dictionary, at_origin: Transform3D, gr
 		view.transform = Transform3D.IDENTITY
 		job.frame = row_transform(row, ground)
 		job.back = at_origin.affine_inverse()
-		job.width = float(row["size"][2])
-		job.depth = float(row["size"][1])
+		job.width = float(trough[1])
+		job.depth = float(trough[0])
 		job.stones = String(view.name).contains("_levee") or String(view.name).contains("_detail")
+		# The roughness of a bank is as high as the bank. Loose stones keep their size.
+		job.relief = 1.0 if job.stones else minf(1.0, float(row["size"][1]) / job.depth)
 		job.ground = ground
 		jobs.append(job)
 	return jobs
@@ -949,6 +954,7 @@ class Drape:
 	var back: Transform3D
 	var width := 0.0
 	var depth := 0.0
+	var relief := 1.0
 	var stones := false
 	var shown := true
 	var ground: Callable
@@ -967,7 +973,7 @@ class Drape:
 				var w := frame * v
 				w.y = float(ground.call(w.x, w.z))
 				beds[k] = w
-				v.y = w.y - frame.origin.y + p.y - Self.wash_profile(p.x, width, depth)
+				v.y = w.y - frame.origin.y + (p.y - Self.wash_profile(p.x, width, depth)) * relief
 				verts[k] = v
 			arrays[Mesh.ARRAY_VERTEX] = verts
 			if arrays[Mesh.ARRAY_INDEX] != null:
