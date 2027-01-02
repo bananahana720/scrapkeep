@@ -64,7 +64,7 @@ func _compare() -> void:
 	var jobs := []
 	for hz: int in RATES:
 		for part: String in SHARES[Shares.suite(self)]:
-			jobs.append({"script": "res://tests/smash_groups_test.gd", "home": base.path_join("%s-%d" % [part, hz]), "args": ["--hz=%d" % hz, "--part=" + part]})
+			jobs.append({"script": "res://tests/smash_groups_test.gd", "home": base.path_join("%s-%d" % [part, hz]), "fps": 15, "args": ["--hz=%d" % hz, "--part=" + part]})
 	var i := 0
 	for result: Dictionary in ChildRuns.run(jobs, 240.0):
 		var label: String = " ".join(jobs[i]["args"])

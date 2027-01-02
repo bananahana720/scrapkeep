@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { FULL_RUNS, exitOf, judgeRuns, readRuns, sayReds, saySha } from "./ci-state.mjs";
@@ -90,4 +91,15 @@ test("the failed jobs, not the cancelled ones, are asked for the words they wrot
   assert.deepEqual(sayReds(red, { spawn }), ["  Lint: lint:x: failed after 1.00 s"]);
   assert.equal(routes.length, 1);
   assert.match(routes[0], /\/check-runs\/11\/annotations/);
+});
+
+test("asking for help prints the usage and ends with 0", () => {
+  for (const flag of ["--help", "-h"]) {
+    const ran = spawnSync(process.execPath, ["scripts/ci-state.mjs", flag], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.match(ran.stdout, /^npm run ci:state -- /);
+  }
 });

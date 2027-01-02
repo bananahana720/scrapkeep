@@ -11,6 +11,7 @@ const Game := preload("res://src/game.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Horde := preload("res://src/world/horde.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const ParkTable := preload("res://src/world/park_table.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
@@ -225,7 +226,7 @@ func _in_park() -> void:
 		await physics_frame
 	_ok = t.eq("the third shot of a chain starts the mode and calls the horde", [table.rules.phase, called], [TableRules.MODE, [true]])
 	g.ctx.calm = true
-	_choice(table)
+	await _choice(table)
 	ChallengeDials.set_overrides({ParkTable.DIAL: 0.0})
 	await _enter()
 	told.clear()
@@ -253,7 +254,7 @@ func _thrower(table: ParkTable) -> void:
 	_world().set(&"ride", null)
 
 
-# The mode runs: the first shot started it. Beating the machines must drop what it showed (last: they may drop some of their own), and then every shot holds another.
+# The mode runs: the first shot started it. Beating the machines brings what it showed to a far one, the ball or a machine thrown through that one drops it (last: machines may drop some of their own), and then every shot holds another. One that nobody fetches is offered again.
 func _choice(table: ParkTable) -> void:
 	var chosen: ParkTable.Shot = table.shots()[0]
 	var shown: Array[String] = []
@@ -268,17 +269,65 @@ func _choice(table: ParkTable) -> void:
 	var bus: GameEvents = g.events
 	var field: Object = build.get(&"scrap")
 	var wanted := chosen.piece
+	var given: ParkGiven = g.ctx.given
+	var fetched: Array[String] = []
+	var _p := bus.table_piece_paid.connect(func() -> void: fetched.append(table.rules.phase))
 	for peak in TableRules.PIECES:
 		var before := _panels_lying(field)
 		for _i in TableRules.PEAK_WRECKS:
 			bus.enemy_killed.emit("test", chosen.at, 0)
+		var at_start := _panels_lying(field)
+		_ok = t.check("peak %d: the piece waits" % (peak + 1), not given.taken(ParkTable.PIECE % (peak + 1)))
+		var far := _holder(table)
+		var gained: Array[String] = []
+		if not t.check("one open shot holds it, and it is the farthest in reach", far != null and table.rules.lit(far.id) and far.piece == wanted and _farthest(table) == far):
+			return
+		if peak == 0:
+			for _i in int(TableRules.PEAK_S + 1.0) * Engine.physics_ticks_per_second:
+				await physics_frame
+			_ok = t.eq("a piece nobody fetched: every shot holds again what it held", [table.rules.phase, _panels_lying(field).size(), table.shots().map(func(s: ParkTable.Shot) -> String: return s.piece)], ["", at_start.size(), shown])
+			for i: int in [1, 2, 0]:
+				_ok = table.rules.shoot(table.shots()[i].id)
+			for _i in TableRules.PEAK_WRECKS:
+				bus.enemy_killed.emit("test", chosen.at, 0)
+			far = _holder(table)
+		if peak == 0:
+			var hear := func(id: String, _count: int, _at: Vector3, _jackpot: bool) -> void: gained.append(id)
+			var _h := bus.panel_gained.connect(hear)
+			var _v := await _roll_through(far.at, 30.0)
+			bus.panel_gained.disconnect(hear)
+		else:
+			var over := far.at + Vector3.UP * 3.0
+			table.thrown(over + Vector3.LEFT * 10.0, over + Vector3.RIGHT * 10.0)
+		_ok = t.eq("it is fetched once", table.rules.prize, "")
+		_ok = t.eq("and told, while the peak still runs", fetched.size() if fetched.all(func(at: String) -> bool: return at == TableRules.PEAK) else -1, peak + 1)
 		var after := _panels_lying(field)
-		_ok = t.check("peak %d drops the piece it showed" % (peak + 1), after.size() > before.size() and after.back() == wanted, "%s, then %s, for %s" % [before, after, wanted])
+		_ok = t.check("peak %d drops the piece it showed, and a ball that rolls on has it" % (peak + 1), wanted in gained or (after.size() > before.size() and after.back() == wanted), "%s, then %s, for %s" % [before, after, wanted])
 		_paid = table.rules.end()
 		for i: int in [1, 2, 3]:
 			_ok = table.rules.shoot(table.shots()[i].id)
 		wanted = table.shots()[3].piece
 	_ok = t.check("a park that has dropped all its pieces shows none", table.shots().all(func(s: ParkTable.Shot) -> bool: return s.piece == ""))
+
+
+func _holder(table: ParkTable) -> ParkTable.Shot:
+	for shot in table.shots():
+		if shot.id == table.rules.prize:
+			return shot
+	return null
+
+
+func _farthest(table: ParkTable) -> ParkTable.Shot:
+	var roller: PlayerBall = g.player
+	var ball := roller.shown_position()
+	var best: ParkTable.Shot = null
+	var most := 0.0
+	for shot in table.shots():
+		var away := Vector2(shot.at.x - ball.x, shot.at.z - ball.z).length()
+		if away <= ParkTable.PRIZE_FAR_M and away > most:
+			most = away
+			best = shot
+	return best
 
 
 func _panels_lying(field: Object) -> Array[String]:

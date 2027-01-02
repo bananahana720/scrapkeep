@@ -23,8 +23,14 @@ const STEP_PAY := 0.5
 const SHOT_PAY := 0.75
 # A machine thrown through makes the shot worth so many times more, and at once: a throw reaches 24 m, a ball any distance.
 const THROWN_PAY := 2.0
-# Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
+# A pot below this for each step of its shots can't be banked: a ball that crosses a made shot by chance would lose its
+# steps for little.
+const BANK_LEAST := 3.0
+# So many pieces for the build can be fetched in one park. After them a peak pays its chain alone.
 const PIECES := 2
+# A landing is good when the ball keeps this much of its level speed, and poor below the second.
+const LANDS_WELL := 0.9
+const LANDS_BADLY := 0.75
 
 const NONE := ""
 const MODE := "mode"
@@ -33,7 +39,9 @@ const PEAK := "peak"
 var ids: Array = []
 # The shots of the running chain, in the order they were made. They are dark until it ends.
 var chain: Array[String] = []
-# The shot that started the mode: what it shows is what the peak drops.
+# The open shot where the piece of the running peak waits, until it is made or the peak is over.
+var prize := ""
+# The shot that started the mode: what it shows is what the peak brings.
 var closed_by := ""
 # Every shot made in this park so far.
 var made := {}
@@ -43,6 +51,8 @@ var phase := NONE
 var phase_left_s := 0.0
 var wrecks := 0.0
 var pot := 0.0
+# The kinds of moves in the running chain. A throw on the beat spends them: so many machines that it hits fly on.
+var moves: Array[String] = []
 # The pay of the shots made since the last machine was beaten.
 var waits := 0.0
 var peaks := 0
@@ -73,18 +83,94 @@ func shoot(id: String, thrown := false) -> bool:
 	return true
 
 
+# The ball went through a shot that is made: the pot is safe, and the chain starts again from there. Its moves stay.
+func bank(id: String) -> float:
+	if not banks(id):
+		return 0.0
+	var pay := pot
+	pot = 0.0
+	mult = 1
+	chain = [id]
+	left_s = LINK_S
+	return pay
+
+
+func banks(id: String) -> bool:
+	return full_enough() and id in chain
+
+
+func full_enough() -> bool:
+	return mult > 0 and pot >= BANK_LEAST * mult
+
+
+# A blow that hurts takes what is not banked yet. The shots stay, and so does a mode or peak.
+func lose() -> float:
+	var lost := pot + waits
+	pot = 0.0
+	waits = 0.0
+	return lost
+
+
+# The ball did something with skill. Moves carry and shots pay: without a shot they bring no pay, and they start no mode.
+func move(kind: String) -> bool:
+	if kind in moves:
+		return false
+	moves.append(kind)
+	left_s = LINK_S
+	return true
+
+
+# A poor landing or a hit takes the moves. The shots stay.
+func spoil() -> bool:
+	var had := not moves.is_empty()
+	moves.clear()
+	return had
+
+
+func carried() -> int:
+	return moves.size()
+
+
+# A throw on the beat takes the moves along.
+func spend() -> int:
+	var out := moves.size()
+	moves.clear()
+	return out
+
+
+func steps() -> int:
+	return mini(mult + moves.size(), MOST)
+
+
 # What the shot made last pays at once when a machine was thrown through it.
 func thrown_pay() -> float:
 	return SHOT_PAY * mult * THROWN_PAY
 
 
-# The next shot decides what the peak drops.
+# The next shot decides what the peak brings.
 func decides(id: String) -> bool:
 	return phase == NONE and mult == MODE_SHOTS - 1 and lit(id)
 
 
-# Whether what a shot shows can still be won: any open one before the mode, the one that started it until the peak.
+# The peak brings its piece to this shot, which is open again.
+func bring(id: String) -> void:
+	prize = id
+	chain.erase(id)
+
+
+# The shot made just now held the piece of the peak.
+func take_prize(id: String) -> bool:
+	if prize == "" or id != prize:
+		return false
+	prize = ""
+	return true
+
+
+# Whether what a shot shows can still be won: any open one before the mode, the one that started it until the peak, then
+# the one that holds the prize.
 func offers(id: String) -> bool:
+	if phase == PEAK:
+		return id == prize
 	return id == closed_by if phase != NONE else lit(id)
 
 
@@ -92,7 +178,7 @@ func offers(id: String) -> bool:
 func wreck(worth: float, machines := 1.0) -> void:
 	if mult > 0:
 		left_s = minf(left_s + WRECK_S * machines, LINK_S)
-		pot += worth * STEP_PAY * float(mult - 1) + waits
+		pot += worth * STEP_PAY * float(steps() - 1) + waits
 		waits = 0.0
 	if phase == MODE:
 		wrecks += machines
@@ -110,17 +196,22 @@ func tick(delta: float, in_flight := false) -> float:
 		if phase_left_s <= 0.0:
 			return end()
 	# While the mode or its peak runs the chain holds: the player may fight.
-	if mult == 0 or phase != NONE or in_flight:
+	if steps() == 0 or phase != NONE or in_flight:
 		return 0.0
 	left_s -= delta
 	return end() if left_s <= 0.0 else 0.0
+
+
+# How near the running mode is to its peak, from 0 to 1. Without a mode it is 0.
+func peak_share() -> float:
+	return clampf(wrecks / PEAK_WRECKS, 0.0, 1.0) if phase == MODE else 0.0
 
 
 # How much of its time the running chain, mode or peak still has, from 1 down to 0. Without a chain it is 1.
 func time_share() -> float:
 	if phase != NONE:
 		return clampf(phase_left_s / (MODE_S if phase == MODE else PEAK_S), 0.0, 1.0)
-	return clampf(left_s / LINK_S, 0.0, 1.0) if mult > 0 else 1.0
+	return clampf(left_s / LINK_S, 0.0, 1.0) if steps() > 0 else 1.0
 
 
 func lit(id: String) -> bool:
@@ -140,5 +231,7 @@ func end() -> float:
 	mult = 0
 	left_s = 0.0
 	closed_by = ""
+	prize = ""
+	moves.clear()
 	chain.clear()
 	return pay

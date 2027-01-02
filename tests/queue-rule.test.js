@@ -15,7 +15,7 @@ const test1 = `${save} godot --headless --path sketches/core-loop -s res://tests
 
 const SELF_QUEUED = [
   "import-stamp.mjs import",
-  "sketch-fast.mjs --test a_test",
+  "sketch-fast.mjs --test unit_suite_test",
   "sketch-smoke.mjs",
   "dev-console.mjs run quit",
   "dev-console.mjs recipe combat-visual-check",

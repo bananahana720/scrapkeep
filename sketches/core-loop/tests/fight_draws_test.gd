@@ -397,7 +397,7 @@ func _opened(plant: bool) -> void:
 	var at: Vector3 = game.player.ball_position()
 	game.combat.set_process(false)
 	var charged: Node3D
-	for kind: String in ["boom_tender", "plated_brute", "gap_net", "burrower"]:
+	for kind: String in ["boom_tender", "plated_brute", "splitter", "burrower"]:
 		HordeCover.reset_for_tests()
 		# The game dresses a machine in ink one picture after it stands, and only then lights it.
 		var stood := BakeWarm.spawn_view(BakeWarm.kit_of(kind), root, game.player, game.ctx.spawner.get("ground"), kind)

@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-forget -> [tried again, it goes on at the phase it had come to]
+# PLANT --plant-unlit -> [with every arch of the round open all lamps of the climb burn, with one a third of them]
 # PLANT --plant-loud -> [the screen is empty from over the top on]
 # PLANT --plant-told -> [after it nothing is told: no pictures and no lines of the other worlds]
 
@@ -37,8 +38,21 @@ func _run() -> void:
 	game.events.boss_defeated.connect(func() -> void: said.append("won"))
 	game.events.moment_seen.connect(func(id: String, _detail: Dictionary) -> void: said.append(id))
 	t.check("the last stage of the world leads to it", flow.ctx.stages.is_world_last(LAST) and flow.ctx.stages.world_of(LAST) == 4)
+	var open := ["siding/wind", "siding/water", "siding/hoist"]
+	if T.plant_active("--plant-unlit"):
+		open.clear()
+	var given: Object = game.ctx.given
+	for id: String in open.slice(0, 1):
+		given.call("take", id)
 	flow.enter_boss(Vector3(0, 0, 20))
 	var boss = game.ctx.boss
+	var some: int = boss.fight.lamps.burning
+	for id: String in open:
+		given.call("take", id)
+	var arena: Object = boss
+	arena.call("enter_arena", Vector3(0, 0, 20))
+	var all: int = boss.fight.lamps.burning
+	var _lamps := t.check("with every arch of the round open all lamps of the climb burn, with one a third of them", some == 12 and all == 36, "%d and %d" % [some, all])
 	t.check("it is a boss like the others", BossContract.conforms(boss, BossContract.MODULE).is_empty(), str(BossContract.conforms(boss, BossContract.MODULE)))
 	t.check("the fight is on, from its first phase", boss.active() and boss.phase == 1 and flow.state == flow.BOSS and boss.pieces_left() == 4)
 	var floor_at: float = boss.ground_height_at(game.player.ball_position())
@@ -73,6 +87,8 @@ func _run() -> void:
 	t.check("through the hole the run is won, once", said == ["radio_back", "won"] and flow.state == flow.VICTORY and not boss.active(), str(said))
 	boss.exit_arena()
 	t.check("afterwards nothing of the fight is left", boss.fight == null)
+	for i: int in 12:
+		await process_frame
 	t.check("and so is the screen", game.hud.edge_markers.modulate.a == 1.0, str(game.hud.edge_markers.modulate.a))
 	if T.plant_active("--plant-told"):
 		game.run.stage = 6

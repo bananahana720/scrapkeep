@@ -139,6 +139,9 @@ test("L63 finds nothing in the game, and each planted fault", { skip: !existsSyn
     scripts: real(["src"], /\.gd$/),
   };
   assert.deepEqual(lintLayeredTextures(game), []);
+  // quirk: game.gd reaches this script by preloads, so a scan it preloads is read before the menu.
+  const iron = game.scripts.find((file) => file.rel === "src/presentation/riveted_iron.gd");
+  assert.doesNotMatch(iron.text, /preload\("[^"]+\/works_(?:ah|nr)\.webp"\)/);
   const plant = (list, rel, from, to) => {
     const files = game[list].map((file) =>
       file.rel === rel ? { ...file, text: file.text.replace(from, to) } : file,
@@ -148,7 +151,7 @@ test("L63 finds nothing in the game, and each planted fault", { skip: !existsSyn
   };
   const surfaces = "res://assets/textures/surfaces/";
   for (const [list, rel, from, to, count] of [
-    ["scripts", "src/presentation/riveted_iron.gd", `${surfaces}works_ah`, `${surfaces}worn_ah`, 1],
+    ["scripts", "src/presentation/trough_feet.gd", `${surfaces}works_ah`, `${surfaces}worn_ah`, 1],
     ["scripts", "src/core/worn_paint.gd", "BackgroundLoads.scan(", "load(", 1],
     [
       "scripts",

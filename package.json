@@ -10,6 +10,7 @@
     "format:check": "node scripts/ci/format-changed.mjs --all",
     "preflight": "node scripts/preflight.mjs",
     "ci:state": "node scripts/ci-state.mjs",
+    "batch:heads": "node scripts/ci/batch-heads.mjs",
     "hooks:install": "node scripts/hooks/install.mjs",
     "worktree:deps": "node scripts/ensure-node-modules.mjs",
     "prepare": "node scripts/hooks/install.mjs",

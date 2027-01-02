@@ -6,6 +6,8 @@ extends Node3D
 # All of it hangs, where that was not so from the start.
 signal hung
 
+# From the first of these metres on, a park's walls go over to a few broad flows (calm_rock.gdshaderinc).
+const CALM_FROM_M := {"park_kilns": Vector2(30, 130)}
 const Flora := preload("res://src/world/flora.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
@@ -20,6 +22,10 @@ const FRAME_USEC := 1500
 var _path := ""
 var _pack: Resource
 var _next := 0
+# What grows on the rock, once all of the rock hangs.
+var _plants: Flora
+# Ready and `hung` come together: a finish() between the two would leave whoever waits for `hung` waiting for good.
+var _whole := true
 var _paint := ShaderMaterial.new()
 
 
@@ -67,9 +73,11 @@ func start(map_id: String, threaded: bool) -> void:
 	# A park behind the menu or a pause goes on loading.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_paint.shader = load(PAINTS.get(ParkDefs.ROCK_OF.get(map_id, ""), ROCK))
+	_paint.set_shader_parameter("calm_from_m", CALM_FROM_M.get(map_id, Vector2.ZERO))
 	_path = "res://assets/park/%s/cliffs.res" % map_id
 	if threaded and ResourceLoader.exists(_path):
 		BackgroundLoads.request(_path)
+		_whole = false
 	else:
 		_pack = load(_path)
 		_path = ""
@@ -83,18 +91,21 @@ func set_solid(heights: Texture2D) -> void:
 
 
 func is_ready() -> bool:
-	return _path.is_empty() and _pack == null
+	return _whole
 
 
 # Hangs all that is left at once. A park that is shown now cannot wait for more frames.
 func finish() -> void:
-	var late := not is_ready()
+	var late := not _whole
 	if not _path.is_empty():
 		_pack = BackgroundLoads.take(_path)
 		_path = ""
 	if _pack != null:
 		_hang(-1)
+	if is_instance_valid(_plants):
+		_plants.finish()
 	set_process(false)
+	_whole = true
 	if late:
 		hung.emit()
 
@@ -105,9 +116,12 @@ func _process(_delta: float) -> void:
 			return
 		_pack = BackgroundLoads.take(_path)
 		_path = ""
-	_hang(Time.get_ticks_usec() + FRAME_USEC)
-	set_process(not is_ready())
-	if is_ready():
+	# The plants grow by themselves, each picture a few.
+	if not is_instance_valid(_plants):
+		_hang(Time.get_ticks_usec() + FRAME_USEC)
+	if _pack == null and (not is_instance_valid(_plants) or _plants.is_done()):
+		_whole = true
+		set_process(false)
 		hung.emit()
 
 
@@ -135,5 +149,5 @@ func _hang(until: int) -> void:
 		if until >= 0 and Time.get_ticks_usec() > until:
 			return
 	if _pack.has_meta(&"plants"):
-		Flora.perch(self, _pack.get_meta(&"plants"))
+		_plants = Flora.perch(self, _pack.get_meta(&"plants"), until >= 0)
 	_pack = null

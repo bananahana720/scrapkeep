@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s fixed-fps=360
+# smoke: solo timeout=600s fixed-fps=15
 extends SceneTree
 
 # A ball held still for twenty seconds beside an awake Warden, nine small machines

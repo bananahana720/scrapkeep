@@ -172,18 +172,13 @@ static func renew_prize(o: Dictionary, run: Variant) -> void:
 	if String(o.get("win_kind", "")) != "part" or String(o["win"]) == "":
 		return
 	var drawn := String(o["win"])
-	if not drawn in Parts.withheld() and not Parts.stacked_out(drawn, run.parts) and not _slot_taken(drawn, run.parts):
+	if not drawn in Parts.withheld() and not Parts.stacked_out(drawn, run.parts) and not Relics.slot_taken(drawn, run.parts):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run.run_seed, run.stage, o["kind"]])
 	o["win"] = _pick_part(int(o["part_tier"]), run, rng, [Parts.rarity_of(drawn)])
 	if String(o["win"]) == "":
 		o["win"] = _pick_part(int(o["part_tier"]), run, rng)
-
-
-# Of two relics for one slot only the first works.
-static func _slot_taken(part_id: String, held: Array) -> bool:
-	return Relics.is_relic(part_id) and Relics.held(held).has(Relics.slot_of(Relics.relic_of(part_id)))
 
 
 static func _pick_part(tier: int, run, rng: RandomNumberGenerator, rarities: Array = ItemGen.RARITIES) -> String:

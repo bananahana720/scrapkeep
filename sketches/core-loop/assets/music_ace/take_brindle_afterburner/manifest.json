@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "master.wav",
-   "source": "/home/andrew/scratch/w17/qp/remake/workB/cands/take-brindle-afterburner/s6304/master.wav",
-   "stretched": "/home/andrew/scratch/w17/qp/remake/workB/pack/stretched/take_brindle_afterburner.wav",
+   "source": "local/scratch/w17/qp/remake/workB/cands/take-brindle-afterburner/s6304/master.wav",
+   "stretched": "local/scratch/w17/qp/remake/workB/pack/stretched/take_brindle_afterburner.wav",
    "bpm_before": 148,
    "bpm_after": 148,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_brindle_afterburner/drums.wav",
+     "path": "local/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_brindle_afterburner/drums.wav",
      "sha256": "ed5db25da88edcb407ea506b69f0fab31576f1115236a7a9f699fee7a048440c"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_brindle_afterburner/bass.wav",
+     "path": "local/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_brindle_afterburner/bass.wav",
      "sha256": "52c188fe8e13dc5199eb474d7dc9cbb660de80bc07221b47faa728e5d55d7aef"
     },
     "other": {
-     "path": "/home/andrew/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_brindle_afterburner/other.wav",
+     "path": "local/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_brindle_afterburner/other.wav",
      "sha256": "ee53922691464c9e4676c971ac8824e52ef0688112d3fb5cce4fca2a3a6624b2"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_brindle_afterburner/vocals.wav",
+     "path": "local/scratch/w17/qp/remake/workB/pack/stems/htdemucs/take_brindle_afterburner/vocals.wav",
      "sha256": "b09c4a76991c4b7d84d48799a18f6e68315d4b0283f2521ade59eec08955370a"
     }
    },

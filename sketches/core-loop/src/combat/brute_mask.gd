@@ -201,7 +201,7 @@ func build(rig: Skeleton3D, skin: Skin) -> ArrayMesh:
 		_bind(LEFT_PAD if side < 0.0 else RIGHT_PAD)
 		_gauntlet()
 	_drop_hidden()
-	return _mesh(_joints, _weights, {"Alert": _gaze(true), "Clench": _gaze(false)})
+	return worn(_mesh(_joints, _weights, {"Alert": _gaze(true), "Clench": _gaze(false)}))
 
 
 func _gaze(alert: bool) -> Array:
@@ -281,7 +281,7 @@ func bare_ears(skin: Skin) -> ArrayMesh:
 		_side = side
 		_cast(BARE_EAR, -0.16, 0.42, IRON, 0.15, BRASS)
 		_leg()
-	return _mesh(_joints, _weights)
+	return worn(_mesh(_joints, _weights))
 
 
 # A bright ram between a dark cuff and a dark sleeve, from the boot up into the pot. The armour hid that the pot rears off its boots: without

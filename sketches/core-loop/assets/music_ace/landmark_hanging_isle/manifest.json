@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "landmark-hanging-isle-s4101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/landmark-hanging-isle-s4101.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/landmark_hanging_isle.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/landmark-hanging-isle-s4101.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/landmark_hanging_isle.wav",
    "bpm_before": 178.21,
    "bpm_after": 172.01,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_hanging_isle/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_hanging_isle/drums.wav",
      "sha256": "4f8bdc02fc5fe64d03100e01388994f7fd4c886f29ea6106e6acbe01a31be589"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_hanging_isle/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_hanging_isle/bass.wav",
      "sha256": "7ead182b363b63039941b3b50e84ebf8a71da8e0df541ecbddbf5d621d3554bd"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_hanging_isle/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_hanging_isle/other.wav",
      "sha256": "9b340c14f6adf0c315ef09eab13ee4376993fbf8a98d089739582c67ea71aa51"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/landmark_hanging_isle/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/landmark_hanging_isle/vocals.wav",
      "sha256": "f85d1f673e5dd026b1720810ddfa107e5901937dde06024884b46e9889e616c3"
     }
    },

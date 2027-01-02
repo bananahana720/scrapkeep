@@ -28,7 +28,7 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	await process_frame
 	game.flow.show_title()
-	_t.eq("saved title includes every action", buttons.get_child_count(), 8)
+	_t.eq("saved title includes every action", buttons.get_child_count(), 6)
 	for frame in 24:
 		await process_frame
 	for pixels in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]:

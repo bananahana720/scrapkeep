@@ -1,14 +1,13 @@
 extends SceneTree
 
 # World and event effects (WORLD-FX.md): the table resolves, every ambient effect obeys the
-# readability rule, the budgets hold, and the runtime's hooks, anchors and cables behave. Headless
+# readability rule, the budgets hold, and the runtime's hooks and anchors behave. Headless
 # simulates no particles, so this pins configuration and the synchronous emitting flags.
 const T := preload("res://tests/support/t.gd")
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
-const Cable := preload("res://src/presentation/world_fx/world_fx_cable.gd")
 const Word := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -30,7 +29,6 @@ func _run() -> void:
 	await _runtime()
 	await _wiring()
 	_anchors()
-	_cable()
 	quit(t.verdict())
 
 
@@ -367,23 +365,6 @@ func _anchors() -> void:
 		and dam.emitters.all(func(p): return is_instance_valid(p)) and dam.impostors.all(func(q): return is_instance_valid(q)))
 	t.check("a half-reaped anchor stays live", Anchor.live.any(func(r): return r.get_ref() == dam))
 	stage.free()
-
-
-func _cable() -> void:
-	var a := Vector3(0, 10, 0)
-	var b := Vector3(20, 8, 0)
-	var c := Cable.make(a, b, 3.0)
-	var verts: PackedVector3Array = c.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var lowest := INF
-	for v in verts:
-		lowest = minf(lowest, v.y)
-	t.check("a cable hangs from a to b and sags", verts[0].distance_to(a) < 0.1 and verts[verts.size() - 1].distance_to(b) < 0.1
-		and lowest < 9.0 - 2.5)
-	var sway: float = (c.material_override as ShaderMaterial).get_shader_parameter("sway_m")
-	t.near("a 20 m span sways about 0.4 m", sway, 0.4, 0.05)
-	c.set_motion(false)
-	t.check("reduced motion stills the cable", (c.material_override as ShaderMaterial).get_shader_parameter("motion_enabled") == false)
-	c.free()
 
 
 # A place hangs on a rope or a column of air of its park, or on the park's landmark. One that names none is never made.

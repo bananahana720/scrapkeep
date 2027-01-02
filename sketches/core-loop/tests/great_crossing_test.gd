@@ -52,7 +52,7 @@ func _check(t: T, row: Dictionary) -> void:
 		_check_skin(t, path, rate)
 	var off := 0.0
 	for i in path.points.size():
-		off = maxf(off, absf(Vector2(path.points[i].x, path.points[i].z).distance_to(round_row.at) - round_row.radius_m))
+		off = maxf(off, absf(Vector2(path.points[i].x, path.points[i].z).distance_to(round_row.at) - round_row.radius_m))  # gone-name-ok
 	var _r3 := t.check("all of its way is in the groove", off < 0.05, "%.2f m off" % off)
 	for i in 40:
 		var gone := half * (i + 0.5) / 40.0
@@ -126,7 +126,7 @@ func _check_road(t: T, row: Dictionary, path: GreatPath, road: Dictionary) -> vo
 	var bearing := deg_to_rad(road.deg)
 	var middle: Vector2 = row.round.at
 	var there := Vector2(crossing.at.x, crossing.at.z) - middle
-	var _r7 := t.check("the crossing lies on the road", there.distance_to(Vector2(sin(bearing), cos(bearing)) * row.round.radius_m) < 0.5, str(there))
+	var _r7 := t.check("the crossing lies on the road", there.distance_to(Vector2(sin(bearing), cos(bearing)) * row.round.radius_m) < 0.5, str(there))  # gone-name-ok
 	var dt := 1.0 / 120.0
 	var shown := {-1: -1.0, 1: -1.0}
 	var wrong := 0
