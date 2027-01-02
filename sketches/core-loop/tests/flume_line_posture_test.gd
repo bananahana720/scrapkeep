@@ -1,6 +1,7 @@
 # smoke: solo timeout=300s
 # PLANT --plant-stiff-flap -> [the flap at -30 lies down under a ball at 30 m/s]
 # PLANT --plant-hiding-stays -> [straight after the pump, a park whose Warden hides nothing shows its beacon]
+# guards: src/presentation/flume_pump.gd _detail
 extends SceneTree
 
 # The pump's line, horns and outlet, played by every pilot. The outlet turns a slow ball back, and a fast one knocks the
@@ -194,6 +195,7 @@ func _machine(view: View, w) -> void:
 	camera.global_position = origin + Vector3.LEFT * 70.0
 	view.pose(w, driver)
 	var low := ring.mesh
+	t.check("far bell keeps its sheet of plates", (bell.get_active_material(0) as BaseMaterial3D).albedo_texture != null)
 	t.check("far ring has fewer triangles", low.get_faces().size() < detail.get_faces().size())
 	t.near("offer survives the swap", ring.global_position.distance_to(driver.grip_point()), 0.0)
 	camera.global_position = origin + Vector3.LEFT * LOD_DISTANCE_M
@@ -202,6 +204,7 @@ func _machine(view: View, w) -> void:
 	camera.global_position = origin + Vector3.LEFT * 55.0
 	view.pose(w, driver)
 	t.eq("near ring comes back", ring.mesh, detail)
+	t.check("near bell keeps its sheet of plates", (bell.get_active_material(0) as BaseMaterial3D).albedo_texture != null)
 	camera.global_position = before
 	driver.swing.help_left = 0.0
 

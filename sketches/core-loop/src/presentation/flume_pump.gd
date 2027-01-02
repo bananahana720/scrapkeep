@@ -246,7 +246,8 @@ static func _paint(hex: String, glow := 0.0) -> StandardMaterial3D:
 	return mat
 
 
-# The sheet is multiplied with the colours the parts were painted in. The light finds rivets, chips and bare iron in it.
+# The sheet is multiplied with the colours the parts were painted in, and its relief shades them. No shine: a glint on the
+# bell would stand against the amber marks.
 static func _plated(steel: BaseMaterial3D) -> BaseMaterial3D:
 	var plates := steel.duplicate() as BaseMaterial3D
 	plates.albedo_texture = PLATES[0]
@@ -261,9 +262,12 @@ static func _plated(steel: BaseMaterial3D) -> BaseMaterial3D:
 	plates.metallic = 1.0
 	plates.metallic_texture = PLATES[2]
 	plates.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-	plates.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-	plates.metallic_specular = 0.35
 	return plates
+
+
+# Whether tools/plate_uv.py gave this surface its place on the sheet.
+static func _laid(mesh: Mesh, surface: int) -> bool:
+	return (mesh as ArrayMesh).surface_get_format(surface) & Mesh.ARRAY_FORMAT_TEX_UV != 0
 
 
 # Both exports have the same named pivots. Retain one hierarchy so a
@@ -293,8 +297,7 @@ func _mount(parent: Node3D, pair: Array, at := Vector3.ZERO, veiled := true) -> 
 				_steel.metallic_specular = 0.12
 				_steel.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 				_plates = _plated(_steel)
-			var laid: bool = piece.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_TEX_UV != 0
-			piece.set_surface_override_material(0, _plates if laid else _steel)
+			piece.set_surface_override_material(0, _plates if _laid(piece.mesh, 0) else _steel)
 		_near[piece] = piece.mesh
 		_far[piece] = _low_meshes[lod][piece.name]
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -312,7 +315,9 @@ func _detail(distance: float) -> void:
 	for piece in meshes:
 		piece.mesh = meshes[piece]
 		for i in _veils.get(piece, []).size():
-			piece.set_surface_override_material(i, null if far else _veils[piece][i])
+			# Far parts never turn to glass, so they all share one paint.
+			var distant: BaseMaterial3D = _plates if _laid(piece.mesh, i) else null
+			piece.set_surface_override_material(i, distant if far else _veils[piece][i])
 
 
 func _tower() -> void:
