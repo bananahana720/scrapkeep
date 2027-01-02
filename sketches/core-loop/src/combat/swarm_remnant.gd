@@ -195,6 +195,8 @@ func _nose_wanted(row: int) -> float:
 			return DIVE_NOSE
 		Swarm.State.SCATTERED:
 			return 0.0
+		Swarm.State.FORMING:
+			pass
 	if rack.flying_high():
 		return CLIMB_NOSE * clampf(velocity.y / CLIMB, 0.0, 1.0)
 	return 0.0

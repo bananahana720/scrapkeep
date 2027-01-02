@@ -203,6 +203,8 @@ func pose_name() -> String:
 			if share() < 1.0:
 				return "stumble" if stumbled() else "open"
 			return "crouch" if crouch() >= 1.0 else ""
+		Phase.NONE:
+			pass
 	return ""
 
 
@@ -213,6 +215,8 @@ func share() -> float:
 			return clampf(1.0 - _left / LEAN_S, 0.0, 1.0)
 		Phase.HOP:
 			return clampf(1.0 - _left / HOP_S, 0.0, 1.0)
+		Phase.NONE, Phase.OPEN:
+			pass
 	return clampf((OPEN_S - _left) / SWAY_S, 0.0, 1.0)
 
 

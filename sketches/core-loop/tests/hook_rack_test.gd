@@ -52,7 +52,7 @@ class OneSpot:
 	var ring_spots := []
 
 	func _init(at: Vector3) -> void:
-		ring_spots.append({"kind": HookRacks.LINE, "at": Vector2(at.x, at.z), "facing": Vector3.BACK})
+		ring_spots.append({"kind": HookRacks.LINE_SPOT, "at": Vector2(at.x, at.z), "facing": Vector3.BACK})
 
 	func map_for(_stage: int) -> OneSpot:
 		return self
@@ -210,10 +210,9 @@ func _start_next() -> void:
 			_hook = _rack.hooks[2 if kind == "repair" else 0]
 	if kind in ["swap", "beside"]:
 		run.add_part(OLD, "test")
-		_hook.row["id"] = _swap if kind == "swap" else _other
-		_hook.row["tier"] = 1
+		_hook.ware.id = _swap if kind == "swap" else _other
 	run.hp = run.max_hp * 0.4
-	_price = _rack.price(_hook.row) if _rack != null else 0
+	_price = _rack.price(_hook.ware) if _rack != null else 0
 	run.cogs = maxi(0, _price - 1) if kind == "poor" else _price + 25
 	_cogs = run.cogs
 	_hp = run.hp
@@ -258,15 +257,15 @@ func _start_turn() -> void:
 	_rack = _racks.hang_gift(at, Vector3(0.0, 0.0, 1.0), 1)
 	_rack.sells_next = true
 	var alone: bool = _racks.racks.size() == 1 and _racks.gift_waits() \
-		and _rack.hooks.all(func(hook) -> bool: return hook.row["kind"] == HookRacks.GIFT)
-	_report("the gift hangs alone first", alone, str(_rack.hooks.map(func(hook) -> String: return hook.row["kind"])))
+		and _rack.hooks.all(func(hook) -> bool: return hook.ware.kind == HookRacks.Ware.Kind.GIFT)
+	_report("the gift hangs alone first", alone, str(_rack.hooks.map(func(hook: HookRacks.Hook) -> String: return hook.ware.word())))
 	_game.player.reset_to(at + Vector3(0.0, 1.05, 20.0))
 	_source.hold = {}
 	_game.run.cogs = 0
 	_racks.step(at + Vector3(0.0, 1.05, 20.0), Vector3.ZERO, 0.0)
 	var free: bool = _game.run.cogs == 0 and _rack.hooks.all(func(hook) -> bool: return hook.lit == HookRacks.HOLES)
 	_report("an empty purse lights every hole of a gift", free, "purse %d, lit %s" % [_game.run.cogs, _rack.hooks.map(func(hook) -> int: return hook.lit)])
-	var sizes: Array = _rack.hooks.filter(func(hook) -> bool: return hook.row["id"] != "cogs").map(func(hook) -> float: return snappedf(_longest(hook.part.get_child(0)) * hook.part.get_child(0).scale.x, 0.01))
+	var sizes: Array = _rack.hooks.filter(func(hook) -> bool: return hook.ware.id != "cogs").map(func(hook) -> float: return snappedf(_longest(hook.part.get_child(0)) * hook.part.get_child(0).scale.x, 0.01))
 	_report("a small part hangs as big as a large one", sizes == [HookRacks.PART_M, HookRacks.PART_M], str(sizes))
 	_game.run.take_start_pick(2)
 	_wait = 0
@@ -282,7 +281,7 @@ func _longest(part: Node3D) -> float:
 
 
 func _judge_turn() -> void:
-	var kinds: Array = _racks.racks[0].hooks.map(func(hook) -> String: return hook.row["kind"]) if _racks.racks.size() == 1 else []
+	var kinds: Array = _racks.racks[0].hooks.map(func(hook: HookRacks.Hook) -> String: return hook.ware.word()) if _racks.racks.size() == 1 else []
 	_report("the held part is on the ball", "double_feed" in _game.run.parts, str(_game.run.parts))
 	var down: bool = not kinds.is_empty() and _racks.racks[0].hooks.all(func(hook) -> bool: return not hook.open or hook.hoist <= 0.0)
 	_report("then the paid pieces come down on the same rack", kinds == ["part", "part", "repair"] and down and not _racks.gift_waits(), str(kinds))
@@ -310,7 +309,7 @@ func _judge_tags() -> void:
 		_racks.clear()
 		var rack = _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1)
 		var hook = rack.hooks[0]
-		hook.row = {"kind": HookRacks.PART, "id": cases[name], "tier": 1, "fits": ""}
+		hook.ware = HookRacks.Ware.new(HookRacks.Ware.Kind.PART, cases[name])
 		_racks.step(rack.global_position + Vector3(0.0, 1.05, 30.0), Vector3.ZERO, 0.0)
 		var held: float = run.max_hp
 		var signs: int = hook.signs.get_child_count()
@@ -338,7 +337,7 @@ func _judge_tags() -> void:
 		for hook in _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1 + seed_step % 6).hooks:
 			_racks.step(hook.global_position + Vector3(0.0, 0.0, 30.0), Vector3.ZERO, 0.0)
 			if hook.old != "":
-				hung.append([hook.row["id"], tier.call(hook.row["id"]) >= tier.call(hook.old) or hook.health > 0.0])
+				hung.append([hook.ware.id, tier.call(hook.ware.id) >= tier.call(hook.old) or hook.health > 0.0])
 	var twins: Array = []
 	var stocks := {}
 	var pairs := 0
@@ -354,9 +353,9 @@ func _judge_tags() -> void:
 		_racks.clear()
 		var shown: Array = _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1 + seed_step % 6).hooks
 		pairs += 1
-		var pieces := shown.map(func(hook) -> String: return hook.row["id"])
+		var pieces := shown.map(func(hook) -> String: return hook.ware.id)
 		cells += int(pieces[2].begins_with("cell_"))
-		pockets[0] += int(shown[2].row["kind"] == HookRacks.POCKET)
+		pockets[0] += int(shown[2].ware.kind == HookRacks.Ware.Kind.POCKET)
 		var looks := {}
 		for hook in shown:
 			looks[_look(hook.part)] = true
@@ -364,11 +363,11 @@ func _judge_tags() -> void:
 		if looks.size() < pieces.size():
 			twins.append(pieces)
 		var second: Array = _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x + 60.0, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1 + seed_step % 6).hooks
-		var others := second.map(func(hook) -> String: return hook.row["id"])
+		var others := second.map(func(hook) -> String: return hook.ware.id)
 		if others.slice(0, 2).any(func(id: String) -> bool: return id in pieces):
 			twice.append([pieces, others])
 		bare += int(others.has(""))
-		pockets[1] += int(second[2].row["kind"] == HookRacks.POCKET)
+		pockets[1] += int(second[2].ware.kind == HookRacks.Ware.Kind.POCKET)
 	_report("a second rack in the park sells other parts, and its third hook is not empty either", twice.is_empty() and bare == 0, "%d of 60 share a part, %d bare: %s" % [twice.size(), bare, str(twice.slice(0, 2))])
 	_report("only one rack in a park sells the pocket", pockets == [30, 0], str(pockets))
 	_report("two parts of one shape never hang side by side", stocks.size() > 30 and cells + pockets[0] == 60 and twins.is_empty(), "%d racks, %d different, %d with a cell, %d with the pocket, alike: %s" % [pairs, stocks.size(), cells, pockets[0], str(twins)])
@@ -481,16 +480,16 @@ func _judge_trade() -> void:
 	_judge_pocket(at, far)
 	_racks.clear()
 	var rack = _racks.hang_shop(at, Vector3.BACK, 1)
-	var last = rack.hooks[2]
-	var cell: String = last.row["id"]
+	var last: HookRacks.Hook = rack.hooks[2]
+	var cell: String = last.ware.id
 	_racks.step(far, Vector3.ZERO, 0.0)
 	_report("a whole ball finds a charge cell on the last hook", cell.begins_with("cell_") and last.open and last.holes.size() == HookRacks.HOLES, "%s, open %s" % [cell, last.open])
 	run.hp = run.max_hp * 0.4
 	_racks.step(at + Vector3(0.0, 1.05, HookRacks.CHANGE_M - 5.0), Vector3.ZERO, 0.0)
-	var near: String = last.row["kind"]
+	var near: String = last.ware.word()
 	_racks.step(far, Vector3.ZERO, 0.0)
-	_report("a hurt ball finds the repair there, changed only from far off", near == HookRacks.PART and last.row["kind"] == HookRacks.REPAIR and last.open and last.holes.size() == HookRacks.HOLES,
-		"near %s, far %s" % [near, last.row["kind"]])
+	_report("a hurt ball finds the repair there, changed only from far off", near == "part" and last.ware.kind == HookRacks.Ware.Kind.REPAIR and last.open and last.holes.size() == HookRacks.HOLES,
+		"near %s, far %s" % [near, last.ware.word()])
 	profile.settle("ledger.found.1")
 	var before: int = _game.progress.leaves_returned()
 	Util.ram_hook(_game, last)
@@ -498,16 +497,16 @@ func _judge_trade() -> void:
 	profile.settle("ledger.found.2")
 	_game.events.boss_defeated.emit()
 	_report("a buy hands in a carried leaf", before == 0 and handed == 1 and last.part == null, "%d, then %d" % [before, handed])
-	var plain: Array = [rack.price(rack.hooks[0].row)]
+	var plain: Array = [rack.price(rack.hooks[0].ware)]
 	profile.earn("ach_meta_spare_reroll", 1.0)
 	_game.progress.reconcile_settled()
 	_racks.clear()
 	rack = _racks.hang_shop(at, Vector3.BACK, 1)
-	plain.append(rack.price(rack.hooks[0].row))
+	plain.append(rack.price(rack.hooks[0].ware))
 	for buys in [1, 2]:
 		rack.purchases = buys
-		plain.append(rack.price(rack.hooks[0].row))
-	_report("Spare Hook keeps the second buy at the first price", plain[1] == plain[2] and plain[3] == RingRows.part_price(1, int(rack.hooks[0].row["tier"]), 1), str(plain))
+		plain.append(rack.price(rack.hooks[0].ware))
+	_report("Spare Hook keeps the second buy at the first price", plain[1] == plain[2] and plain[3] == RingRows.part_price(1, HookRacks.Fabricators.tier_of(rack.hooks[0].ware.id), 1), str(plain))
 	_racks.lay_out(OneSpot.new(at), 1)
 	var off := at + Vector3(0.0, 1.05, HookRacks.BUILD_M * 1.5)
 	_racks.step(off, Vector3.ZERO, 0.0)
@@ -524,7 +523,7 @@ func _judge_trade() -> void:
 	var maker: String = _game.build.maker_target()
 	var made: Array = []
 	for hook in _racks.hang_shop(at, Vector3.BACK, 1).hooks.slice(0, 2):
-		made.append(HookRacks.Parts.maker_of(hook.row["id"]))
+		made.append(HookRacks.Parts.maker_of(hook.ware.id))
 	_report("Single Docket hangs the pinned maker", maker != "" and made == [maker, maker], "%s of %s" % [made, maker])
 	run.extra.erase("overrides")
 	_report("no dear piece before the last boss", RingRows.dear_price(6) == 0 and RingRows.part_price(1, 1, 1) == 480, "stage 6 %d, second buy %d" % [RingRows.dear_price(6), RingRows.part_price(1, 1, 1)])
@@ -536,35 +535,35 @@ func _judge_pocket(at: Vector3, far: Vector3) -> void:
 	var others := 0
 	run.hp = run.max_hp
 	for stage: int in [1, 3, 5]:
-		others += int(stand.hang_shop(at, Vector3.BACK, stage).hooks[2].row["kind"] == HookRacks.POCKET)
+		others += int(stand.hang_shop(at, Vector3.BACK, stage).hooks[2].ware.kind == HookRacks.Ware.Kind.POCKET)
 	var shop: HookRacks.Rack = stand.hang_shop(at, Vector3.BACK, 2)
 	var last: HookRacks.Hook = shop.hooks[2]
 	stand.step(far, Vector3.ZERO, 0.0)
-	_report("a whole ball finds the second pocket in every other park", others == 0 and last.row["kind"] == HookRacks.POCKET and last.open, "%d in between, then %s" % [others, last.row["kind"]])
+	_report("a whole ball finds the second pocket in every other park", others == 0 and last.ware.kind == HookRacks.Ware.Kind.POCKET and last.open, "%d in between, then %s" % [others, last.ware.word()])
 	run.hp = run.max_hp * 0.4
 	stand.step(far, Vector3.ZERO, 0.0)
-	var hurt: String = last.row["kind"]
+	var hurt: String = last.ware.word()
 	run.hp = run.max_hp
 	stand.step(far, Vector3.ZERO, 0.0)
-	_report("a hurt ball finds the repair there first", hurt == HookRacks.REPAIR and last.row["kind"] == HookRacks.POCKET, "%s, then %s" % [hurt, last.row["kind"]])
+	_report("a hurt ball finds the repair there first", hurt == "repair" and last.ware.kind == HookRacks.Ware.Kind.POCKET, "%s, then %s" % [hurt, last.ware.word()])
 	stand.lay_out(OneSpot.new(at), 2)
 	var _hung := stand.hang_shop(at, Vector3.BACK, 2)
 	var left: Variant = JSON.parse_string(JSON.stringify(stand.as_it_stands()))
 	stand.lay_out(OneSpot.new(at), 2)
 	stand.stand_as_left(left)
-	_report("the pocket still hangs when the run goes on", stand.racks.size() == 1 and stand.racks[0].hooks[2].row["kind"] == HookRacks.POCKET, "%d racks" % stand.racks.size())
+	_report("the pocket still hangs when the run goes on", stand.racks.size() == 1 and stand.racks[0].hooks[2].ware.kind == HookRacks.Ware.Kind.POCKET, "%d racks" % stand.racks.size())
 	stand.lay_out(null, 1)
 	shop = stand.hang_shop(at, Vector3.BACK, 2)
 	last = shop.hooks[2]
 	stand.step(far, Vector3.ZERO, 0.0)
-	var price: int = shop.price(last.row)
+	var price: int = shop.price(last.ware)
 	var purse: int = run.cogs
 	var slots: int = run.consumable_capacity()
 	Util.ram_hook(_game, last)
 	_report("a buy gives the second pocket for its price", slots == 1 and run.consumable_capacity() == 2 and purse - run.cogs == price and price > 0, "%d to %d pockets for %d of %d" % [slots, run.consumable_capacity(), purse - run.cogs, price])
 	stand.step(far, Vector3.ZERO, 0.0)
 	var again: HookRacks.Rack = stand.hang_shop(at, Vector3.BACK, 4)
-	_report("no rack sells it a second time", again.hooks[2].row["kind"] != HookRacks.POCKET and not last.open, String(again.hooks[2].row["kind"]))
+	_report("no rack sells it a second time", again.hooks[2].ware.kind != HookRacks.Ware.Kind.POCKET and not last.open, again.hooks[2].ware.word())
 	stand.lay_out(null, 1)
 	run.consumable_slots = 1
 
@@ -593,8 +592,9 @@ func _judge() -> void:
 		"buy", "early", "dear":
 			ok = ok and run.cogs == _cogs - _price and run.parts.size() == _parts.size() + 1 and HookRacks.TAKEN in _heard
 			if kind != "dear":
-				var again: int = _rack.price({"kind": "part", "tier": _hook.row["tier"]})
-				ok = ok and _price == RingRows.part_price(1, _hook.row["tier"]) and again == RingRows.part_price(1, _hook.row["tier"], 1)
+				var again: int = _rack.price(_hook.ware)
+				var tier := HookRacks.Fabricators.tier_of(_hook.ware.id)
+				ok = ok and _price == RingRows.part_price(1, tier) and again == RingRows.part_price(1, tier, 1)
 		"poor":
 			ok = ok and run.cogs == _cogs and not got and HookRacks.HELD in _heard and not HookRacks.TAKEN in _heard
 		"repair":

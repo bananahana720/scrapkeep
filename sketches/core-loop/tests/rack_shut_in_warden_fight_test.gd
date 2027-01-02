@@ -75,7 +75,7 @@ func _at(hz: int) -> void:
 	_game.player.reset_to(_under(rack, 0))
 	_game.run.cogs = COGS
 	await _steps(2)
-	var price: int = rack.price(_racks.on_the_key()) if not _racks.on_the_key().is_empty() else -1
+	var price: int = rack.price(_racks.on_the_key()) if _racks.on_the_key() != null else -1
 	var had: int = _game.run.parts.size()
 	_t.check("%d Hz: before the fight the use key buys" % hz, _racks.buy(), str(price))
 	_game.flow.begin_fight()

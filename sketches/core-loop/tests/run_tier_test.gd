@@ -740,7 +740,7 @@ func _continue_replay() -> void:
 			card.tier_button(0).pressed.emit()
 		t.check(label + " choice closes card", not card.showing())
 		var rack = game.build.racks.hang_gift(game.player.shown_position() + Vector3.RIGHT * 20.0, Vector3.FORWARD, 1)
-		t.eq(label + " the rack hangs the saved three", rack.hooks.map(func(hook): return hook.row["id"]), expected_options)
+		t.eq(label + " the rack hangs the saved three", rack.hooks.map(func(hook): return hook.ware.id), expected_options)
 	else:
 		t.check(label + " card stays hidden", not card.showing())
 		t.eq(label + " returns to stage without waiting", game.flow.state, Flow.STAGE)

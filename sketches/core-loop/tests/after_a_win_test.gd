@@ -223,7 +223,7 @@ func _stall(label: String) -> void:
 	_game.player.reset_to(_game.ctx.terrain.drop_point(near.x, near.z, 1.05), Vector3.ZERO)
 	await _run.ticks(_ticks(2.0))
 	t.check(label + ": the piece has come down for sale", hook.open and hook.hoist <= 0.0)
-	var price: int = rack.price(hook.row)
+	var price: int = rack.price(hook.ware)
 	_game.run.cogs = price + 60
 	var way: Vector3 = -rack.global_basis.z
 	await _rolls_at(hook, way)
@@ -250,7 +250,7 @@ func _stall(label: String) -> void:
 	await _rolls_at(hook, way)
 	_source.press["mount_pressed"] = true
 	await _run.ticks(3)
-	t.check(label + ": the key buys it", _game.run.cogs == 60 and rack.purchases == 1 and hook.row["id"] in _game.run.parts, "%d cogs left" % _game.run.cogs)
+	t.check(label + ": the key buys it", _game.run.cogs == 60 and rack.purchases == 1 and hook.ware.id in _game.run.parts, "%d cogs left" % _game.run.cogs)
 	t.check(label + ": and the gates stay as they were", _game.flow.state_name() == "gates" and _game.build.gates.beside.is_empty())
 
 

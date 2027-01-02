@@ -110,7 +110,7 @@ func _turned(label: PartName) -> void:
 				seat.call()
 	root.add_child(swing)
 	root.add_child(judge)
-	label.show_bought(RackWords.of({"id": PART}), PartName.UNREAD_SECONDS)
+	label.show_bought(RackWords.of_piece(PART), PartName.UNREAD_SECONDS)
 	while label.left > 0.0:
 		await process_frame
 	_t.check("it was up long enough to judge, also with the ball at the rim", judge.frames > 60 and judge.held > 5, "%d frames, %d at the rim" % [judge.frames, judge.held])
@@ -123,7 +123,7 @@ func _turned(label: PartName) -> void:
 
 # The ball crosses the whole picture, downwards and then low and sideways, two pixels at a time: the name may not jump.
 func _swept(label: PartName) -> void:
-	label.show_bought(RackWords.of({"id": PART}), PartName.UNREAD_SECONDS)
+	label.show_bought(RackWords.of_piece(PART), PartName.UNREAD_SECONDS)
 	label.left = 1.0
 	var down := _most(label, Vector2(label.size.x * 0.5, 0.0), Vector2(label.size.x * 0.5, label.size.y))
 	_t.check("the name never hops over the aim ring", down <= STEP_PX + 1.0, "%.0f px in one step" % down)

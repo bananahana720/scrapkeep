@@ -163,6 +163,8 @@ func _withdrawal() -> float:
 			return clampf(_warn_progress(), 0.0, 1.0)
 		Phase.LIVE:
 			return 1.0 - clampf(_t / live_seconds, 0.0, 1.0)
+		Phase.ROAM:
+			pass
 	return 0.0
 
 
@@ -174,6 +176,8 @@ func _phase_turn(withdrawal: float) -> float:
 		Phase.LIVE:
 			var age := 1.0 - withdrawal
 			return _wind_turn(1.0) + live_seconds * age * (35.5 - 16.55 * age)
+		Phase.ROAM:
+			pass
 	return _t * 2.4
 
 

@@ -475,6 +475,8 @@ func step(w, dt: float) -> void:
 			pilot.cut_line("vent")
 			_cue(w, "vent")
 			_hurt(w, "vent", rel.normalized())
+		Swing.Beat.NONE:
+			pass
 	if not swing.hooked and _offer_changed(w):
 		_offer(w)
 
@@ -588,6 +590,8 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 			_cue(w, "ride")
 			if w.fleet != null:
 				w.fleet.discover("flood_ride", ball)
+		Pressure.Wash.CLEAR:
+			pass
 
 
 # A torn cap is no goal any more and draws no mark.

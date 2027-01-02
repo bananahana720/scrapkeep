@@ -394,20 +394,20 @@ static func _hybrid(tree: SceneTree, game: Node, plant: String) -> Dictionary:
 	run.hp = run.max_hp * 0.5
 	run.cogs = 0
 	var rack = Util.hang_rack(game)
-	checks.three_hooks = rack.hooks.size() == 3 and rack.hooks[2].row["kind"] == "repair"
+	checks.three_hooks = rack.hooks.size() == 3 and rack.hooks[2].ware.id == ""
 	var held: Array = run.parts.duplicate()
 	Util.ram_hook(game, rack.hooks[0])
 	checks.too_poor = run.parts == held and run.cogs == 0 and rack.hooks[0].part != null
 	checks.leaves_stay = game.progress.leaves_returned() == 0
 	run.add_cogs(5000)
 	var before: int = run.cogs
-	var cost: int = rack.price(rack.hooks[2].row)
+	var cost: int = rack.price(rack.hooks[2].ware)
 	Util.ram_hook(game, rack.hooks[2])
 	checks.repair = is_equal_approx(run.hp, run.max_hp * (0.5 + 1.0 / 3.0)) and run.cogs == before - cost
 	checks.leaves = game.progress.leaves_returned() == 1
-	var part: String = rack.hooks[0].row["id"]
-	var first: int = rack.price(rack.hooks[0].row)
-	var next: Dictionary = rack.hooks[1].row.duplicate()
+	var part: String = rack.hooks[0].ware.id
+	var first: int = rack.price(rack.hooks[0].ware)
+	var next: RefCounted = rack.hooks[1].ware
 	var next_before: int = rack.price(next)
 	before = run.cogs
 	Util.ram_hook(game, rack.hooks[0])
@@ -419,7 +419,7 @@ static func _hybrid(tree: SceneTree, game: Node, plant: String) -> Dictionary:
 	checks.once = run.cogs == before - first
 	run.hp = run.max_hp
 	rack = Util.hang_rack(game)
-	var cell: String = rack.hooks[2].row["id"]
+	var cell: String = rack.hooks[2].ware.id
 	Util.ram_hook(game, rack.hooks[2])
 	checks.cell = cell.begins_with("cell_") and run.parts.has(cell)
 	game.build.racks.clear()

@@ -4,6 +4,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Game := preload("res://src/game.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
+const Ware := preload("res://src/build/ware.gd")
 
 # The cog wallet (CG1): scrap is mass and cogs are money, and neither moves the other.
 #   - a scrap piece the magnet takes raises mass and no cogs; a gear raises cogs and no mass;
@@ -166,7 +167,7 @@ func _start_fabricator() -> void:
 	_build.racks.clear()
 	var at: Vector3 = _game.ctx.terrain.drop_point(LANE_X, HOOP_Z, 0.0)
 	var rack = _build.racks.hang_shop(at, Vector3(0.0, 0.0, 1.0), int(_game.run.stage))
-	rack.hooks[0].row = {"kind": "part", "id": PART, "tier": Fabricators.tier_of(PART), "fits": ""}
+	rack.hooks[0].ware = Ware.new(Ware.Kind.PART, PART)
 	var off: Vector3 = rack.to_global(Vector3(rack.hooks[0].position.x, 0.0, 0.0)) - at
 	rack.global_position = at - Vector3(off.x, 0.0, off.z)
 	_fab = {"at": at, "facing": Vector3(0.0, 0.0, 1.0)}

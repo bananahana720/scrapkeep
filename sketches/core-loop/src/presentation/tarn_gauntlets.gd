@@ -298,6 +298,8 @@ func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: flo
 					gape += 0.37 * impact
 					yaw -= 0.37 * impact
 					cut = 1.86 if _stroke == Stroke.FINISH else 1.42
+				Stroke.REST:
+					pass
 		# Send the wrist out as the jaws open so the inner blade clears the ears.
 		var roll := clampf(swing * motion + stroke[index] * 0.57, -1.24, 1.24)
 		var extension := smoothstep(0.85, 1.65, absf(roll) + absf(gape) * motion)

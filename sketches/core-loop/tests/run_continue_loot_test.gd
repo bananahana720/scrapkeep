@@ -87,9 +87,9 @@ func _run() -> void:
 
 	# The rack sells one part.
 	var rack = await _c.selling()
-	var first: int = rack.price(rack.hooks[1].row)
+	var first: int = rack.price(rack.hooks[1].ware)
 	await _c.ram(rack.hooks[0])
-	_t.check("the next piece is dearer", rack.price(rack.hooks[1].row) > first, "%d, was %d" % [rack.price(rack.hooks[1].row), first])
+	_t.check("the next piece is dearer", rack.price(rack.hooks[1].ware) > first, "%d, was %d" % [rack.price(rack.hooks[1].ware), first])
 	var shelves: Dictionary = _c.shelves()
 	game.player.reset_to(game.ctx.terrain.spawn_point(1) + Vector3.UP * 2.0)
 	await _c.ticks(20)

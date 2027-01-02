@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HookRacks := preload("res://src/build/hook_racks.gd")
 const Companion := preload("res://src/core/companion.gd")
 const Launch := preload("res://src/world/launch.gd")
 const Rig := preload("res://src/build/jury_rig_synergies.gd")
@@ -147,14 +148,14 @@ func _forge(game) -> void:
 	run.hp = run.max_hp * 0.5
 	var rack_up = Util.hang_rack(game)
 	var hooks: Array = rack_up.hooks
-	var wares := hooks.map(func(hook) -> String: return hook.row["kind"])
+	var wares := hooks.map(func(hook: HookRacks.Hook) -> String: return hook.ware.word())
 	var held: Array = run.parts.duplicate()
 	var wallet: int = run.cogs
-	var quotes := hooks.map(func(hook) -> int: return rack_up.price(hook.row))
+	var quotes := hooks.map(func(hook) -> int: return rack_up.price(hook.ware))
 	_record("SYS-02", "hook_rack_wares", {"three_hooks": wares == ["part", "part", "repair"], "quoted": quotes.min() > 0,
 		"untouched": held == run.parts and wallet == run.cogs}, {"wares": wares, "prices": quotes})
 	_record("SYS-03", "hook_rack_tags", {"holes": hooks.all(func(hook) -> bool: return hook.holes.size() == 5),
-		"purse": hooks.all(func(hook) -> bool: return hook.lit == clampi(floori(5.0 * run.cogs / rack_up.price(hook.row)), 0, 5)),
+		"purse": hooks.all(func(hook) -> bool: return hook.lit == clampi(floori(5.0 * run.cogs / rack_up.price(hook.ware)), 0, 5)),
 		"no_words": rack_up.find_children("*", "Label3D", true, false).is_empty()})
 	_meta(game)
 	var rig = build.field_rig
@@ -193,10 +194,10 @@ func _meta(game) -> void:
 	var profile = game.ctx.profile
 	var growth := func() -> Array:
 		var rack = Util.hang_rack(game)
-		var row: Dictionary = rack.hooks[0].row
-		var before: int = rack.price(row)
+		var ware: RefCounted = rack.hooks[0].ware
+		var before: int = rack.price(ware)
 		rack.purchases = 1
-		return [before, rack.price(row)]
+		return [before, rack.price(ware)]
 	var plain: Array = growth.call()
 	for id in Meta.ids():
 		if Meta.row(id).effect in ["extra_reroll", "shelf_preview"]:
@@ -221,8 +222,8 @@ func _meta(game) -> void:
 		for sample in 8:
 			game.run.run_seed = 42 + sample
 			var target: String = game.build.maker_target()
-			for hook in Util.hang_rack(game).hooks:
-				matches += int(hook.row["kind"] == "part" and Parts.maker_of(hook.row["id"]) == target)
+			for hook: HookRacks.Hook in Util.hang_rack(game).hooks:
+				matches += int(hook.ware.word() == "part" and Parts.maker_of(hook.ware.id) == target)
 		game.run.run_seed = saved_seed
 		stock.append(matches)
 	game.run.extra.erase("overrides")

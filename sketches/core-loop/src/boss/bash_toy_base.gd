@@ -667,6 +667,8 @@ func _step_state_machine(delta: float, ball_pos: Vector3) -> void:
 				_set_state(State.IDLE, false)
 		State.COLLAPSED:
 			_ramp_solid = true
+		State.IDLE:
+			pass
 
 
 func _begin_rearm(ball_pos: Vector3) -> void:

@@ -1043,6 +1043,8 @@ func _pump(block := false) -> void:
 			_attach_step(-1 if block else Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
 			while _held and not block and phase == Phase.ATTACHING and not _shapes_on_their_way() and Time.get_ticks_usec() < until:
 				_attach_step(Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
+		Phase.IDLE, Phase.READY:
+			pass
 
 
 static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, x: float, z: float) -> float:

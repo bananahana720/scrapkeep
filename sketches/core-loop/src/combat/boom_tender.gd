@@ -580,6 +580,8 @@ func _pose() -> void:
 		Phase.LIVE:
 			reel = TAU * 3.0 * clampf(_t / BUOY_FLIGHT, 0.0, 1.0)
 			_lamp(FLOAT_OUT.size())
+		Phase.ROAM:
+			pass
 	_boom.rotation = Vector3(0.0, swing, 0.0)
 	_boom.position.y = -BOOM_DROP
 	if _reel != null:

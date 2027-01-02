@@ -248,6 +248,8 @@ func solid_pose() -> String:
 			return "windup" if attack_progress() > WOUND_UP else "rest"
 		Phase.LIVE:
 			return "strike"
+		Phase.ROAM:
+			pass
 	return "spent" if _spent_left > 0.0 else "rest"
 
 

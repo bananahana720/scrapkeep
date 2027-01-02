@@ -207,6 +207,8 @@ func step(delta: float) -> void:
 			_step_idle(delta)
 		Phase.FALLING:
 			_step_fall(delta)
+		Phase.DOWN:
+			pass
 	_step_skips(delta)
 
 

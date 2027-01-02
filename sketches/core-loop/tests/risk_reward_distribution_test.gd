@@ -169,7 +169,7 @@ func _racks_with_new_spillway(run: RunState, racks: HookRacks, held: Array[Strin
 		run.run_seed = 1000 + i
 		racks.clear()
 		if racks.hang_shop(Vector3.ZERO, Vector3.BACK, run.stage).hooks.any(func(hook: HookRacks.Hook) -> bool:
-			var id := String(hook.row["id"])
+			var id := hook.ware.id
 			return MakerSets.maker_of(id) == MakerSets.SPILLWAY and not id in held):
 			shown += 1
 	run.run_seed = own_seed

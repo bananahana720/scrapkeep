@@ -173,6 +173,8 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 			if to_ball.length() <= _radius() and ball_speed >= SCATTER_SPEED:
 				scatter(ball)
 				return
+		State.DIVING, State.SCATTERED:
+			pass
 	match state:
 		State.FORMING:
 			if to_ball.length() > 0.1:

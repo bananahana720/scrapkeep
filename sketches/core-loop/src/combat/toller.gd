@@ -167,6 +167,8 @@ func _pose() -> void:
 		Swing.FALLS:
 			turned = PI - _off_top(maxf(0.0, warn_seconds - _t))
 			_turning = -2.0 * PACE * cos(turned * 0.5)
+		Swing.RINGS_UP, Swing.RINGS_DOWN:
+			pass
 	var left := passed
 	while left > 0.0:
 		var dt := minf(left, STEP)

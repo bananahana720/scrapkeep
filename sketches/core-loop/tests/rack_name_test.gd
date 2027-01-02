@@ -22,6 +22,7 @@ const Items := preload("res://src/build/items.gd")
 const Parts := preload("res://src/build/parts.gd")
 const RackName := preload("res://src/ui/rack_name.gd")
 const RackWords := preload("res://src/ui/rack_words.gd")
+const Ware := preload("res://src/build/ware.gd")
 const Relics := preload("res://src/build/relics.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
@@ -136,7 +137,7 @@ func _judge_words() -> void:
 	ids[""] = true
 	var bad: Array = []
 	for id: String in ids:
-		var words := RackWords.of({"id": id})
+		var words := RackWords.of(Ware.new(Ware.Kind.REPAIR if id == "" else Ware.Kind.PART, id))
 		var count: int = words["effect"].split(" ", false).size()
 		if words["name"] == "" or count < 1 or count > 5 or words["mark"] == null:
 			bad.append([id, words["name"], words["effect"], words["mark"] != null])
@@ -148,7 +149,7 @@ func _judge_words() -> void:
 func _named(ball: Vector3, way: Vector3) -> int:
 	_racks.step(ball, way, 0.0)
 	var what: Dictionary = _racks.ahead()
-	return -1 if what.is_empty() else _rack.hooks.map(func(hook) -> Dictionary: return hook.row).find(what["row"])
+	return -1 if what.is_empty() else _rack.hooks.map(func(hook) -> Ware: return hook.ware).find(what["ware"])
 
 
 func _judge_heading() -> void:
@@ -168,7 +169,7 @@ func _judge_heading() -> void:
 		_named(from.call(30.0), -way)
 		var turning := Vector3(first, 0.0, 6.0).normalized() * SPEED
 		_t.eq("%s: the sign names the piece the ball turns to" % kind, _named(from.call(5.0, first * 0.4), turning), 0)
-		_t.check("%s: and the key takes that one, not the nearest" % kind, _racks.on_the_key() == _rack.hooks[0].row, str(_racks.on_the_key().get("id")))
+		_t.check("%s: and the key takes that one, not the nearest" % kind, _racks.on_the_key() == _rack.hooks[0].ware, str(_racks.on_the_key()))
 
 
 # The name stands clear of all five lights of its piece from the farthest place to the nearest, at a rack and beside the gates.
@@ -249,7 +250,7 @@ func _judge_aside(name_rect: Rect2) -> void:
 # On a piece the purse covers in part, so that both kinds of light hang there.
 func _judge_lights() -> void:
 	_hang("shop")
-	var dearest: int = _rack.hooks.map(func(hook) -> int: return _rack.price(hook.row)).max()
+	var dearest: int = _rack.hooks.map(func(hook) -> int: return _rack.price(hook.ware)).max()
 	_game.run.cogs = dearest * 3 / 5 + 1
 	_named(_foot() + Vector3(0.0, 1.05, -20.0), Vector3.BACK * SPEED)
 	var full := []
@@ -272,20 +273,20 @@ func _judge_lights() -> void:
 # The sign names the rise, and the next price is just that much higher.
 func _judge_rise() -> void:
 	_hang("shop")
-	var row: Dictionary = _rack.hooks[1].row
+	var ware: Ware = _rack.hooks[1].ware
 	var said := []
 	var real := []
 	for buys in 3:
 		_rack.purchases = buys
-		var before: int = _rack.price(row)
-		said.append(0 if T.plant_active("--plant-silent-rise") else _rack.rise(row))
+		var before: int = _rack.price(ware)
+		said.append(0 if T.plant_active("--plant-silent-rise") else _rack.rise(ware))
 		_rack.purchases = buys + 1
-		real.append(roundi((float(_rack.price(row)) / before - 1.0) * 100.0))
+		real.append(roundi((float(_rack.price(ware)) / before - 1.0) * 100.0))
 	_t.eq("the sign names the rise the next buy really brings", said, real)
 	_rack.purchases = 0
 	_rack.spared = 1
-	_t.eq("a buy that makes nothing dearer says nothing", _rack.rise(row), 0)
-	_t.eq("a gift and a dear piece never do", ["gift", "dear"].map(func(kind: String) -> int: return _rack.rise({"kind": kind, "id": "", "tier": 3})), [0, 0])
+	_t.eq("a buy that makes nothing dearer says nothing", _rack.rise(ware), 0)
+	_t.eq("a gift and a dear piece never do", [Ware.Kind.GIFT, Ware.Kind.DEAR].map(func(kind: Ware.Kind) -> int: return _rack.rise(Ware.new(kind))), [0, 0])
 
 
 func _hang(kind: String) -> void:
@@ -299,7 +300,7 @@ func _hang(kind: String) -> void:
 
 func _start_roll(kind: String) -> void:
 	_hang(kind)
-	_want = RackWords.of(_rack.hooks[1].row)
+	_want = RackWords.of(_rack.hooks[1].ware)
 	_seen_before = false
 	_key_seen = false
 	_seen_late = false
@@ -326,7 +327,7 @@ func _roll_done() -> bool:
 		_put_the_ball_under(plate)
 	if _racks.sold == _sold:
 		var lines: Array = [_want["name"], _want["effect"]]
-		lines.append("Free" if _phase == "gift" else "%d cogs, next +60%%, you have %d" % [_rack.price(_rack.hooks[1].row), _game.run.cogs])
+		lines.append("Free" if _phase == "gift" else "%d cogs, next +60%%, you have %d" % [_rack.price(_rack.hooks[1].ware), _game.run.cogs])
 		_seen_before = _seen_before or plate.visible and Array(plate.shown_lines()) == lines
 		if not _key_seen and plate.visible and plate.keycap != "":
 			_key_seen = true
@@ -338,7 +339,7 @@ func _roll_done() -> bool:
 		return _wait > 3 * Engine.physics_ticks_per_second
 	_since += 1
 	if _since == 0:
-		_t.check("%s: the rack names it no more from the tick of the hit" % _phase, _racks.ahead().is_empty(), str(_racks.ahead().get("row")))
+		_t.check("%s: the rack names it no more from the tick of the hit" % _phase, _racks.ahead().is_empty(), str(_racks.ahead().get("ware")))
 	_watch()
 	if _since == roundi(ANSWER_S * Engine.physics_ticks_per_second):
 		if _phase == "fight":

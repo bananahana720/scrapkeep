@@ -144,11 +144,11 @@ func _far(rack) -> void:
 
 
 func _ids(rack) -> Array:
-	return rack.hooks.map(func(hook) -> String: return hook.row["id"])
+	return rack.hooks.map(func(hook) -> String: return hook.ware.id)
 
 
 func _rows(rack) -> Array:
-	return rack.hooks.map(func(hook) -> Dictionary: return hook.row.duplicate(true))
+	return rack.hooks.map(func(hook: HookRacks.Hook) -> Dictionary: return hook.ware.to_doc())
 
 
 func _buy(hook) -> bool:
@@ -259,7 +259,7 @@ func _rack_follows() -> void:
 	rack.hooks[0].spin = Vector2.ZERO
 	_far(rack)
 	_t.eq("then the missing half takes the first hook", _ids(rack), [_second, before[1]["id"], before[2]["id"]])
-	_t.eq("it costs what its tier costs", rack.price(rack.hooks[0].row), rack.price({"kind": HookRacks.PART, "tier": HookRacks.Fabricators.tier_of(_second)}))
+	_t.eq("it costs what its tier costs", rack.price(rack.hooks[0].ware), rack.price(HookRacks.Ware.new(HookRacks.Ware.Kind.PART, _second)))
 	_run.add_part(_second, "guard")
 	_tick(rack, HookRacks.CHANGE_M - 5.0)
 	_t.eq("the pair closes, and near the ball it still hangs", _ids(rack)[0], _second)
@@ -290,12 +290,17 @@ func _rack_continues() -> void:
 	_run.meet_guard(PAIR)
 	_far(rack)
 	var kept = JSON.parse_string(JSON.stringify(_build.racks.as_it_stands()))
-	_build.racks.lay_out(null, 2)
-	_build.racks.stand_as_left(kept)
-	_t.eq("Continue hangs the half again", _ids(_build.racks.racks[0]), [_second] + before.slice(1))
-	_run.add_part(_second, "guard")
-	_far(_build.racks.racks[0])
-	_t.eq("and the part it stood in for still comes back", _ids(_build.racks.racks[0]), before)
+	var run: RunState = _run
+	# An older save holds the whole row of the part it stands in for, a new one its name.
+	for other: Variant in [before[0], {"kind": "part", "id": before[0], "tier": 1, "fits": ""}]:
+		var _gone := run.remove_part(_second)
+		kept["racks"][0]["hooks"][0]["row"]["instead_of"] = other
+		_build.racks.lay_out(null, 2)
+		_build.racks.stand_as_left(kept)
+		_t.eq("Continue hangs the half again", _ids(_build.racks.racks[0]), [_second] + before.slice(1))
+		_run.add_part(_second, "guard")
+		_far(_build.racks.racks[0])
+		_t.eq("and the part it stood in for still comes back", _ids(_build.racks.racks[0]), before)
 	kept["racks"][0]["hooks"][0]["row"]["instead_of"] = {"id": "nothing"}
 	_build.racks.lay_out(null, 2)
 	_build.racks.stand_as_left(kept)
@@ -310,7 +315,7 @@ func _two_racks() -> void:
 	_far(one)
 	_far(two)
 	_t.eq("the half hangs on one of two racks", (_ids(one) + _ids(two)).count(_second), 1)
-	var kept_out: String = one.hooks[0].row["instead_of"]["id"] if one.hooks[0].row.has("instead_of") else ""
+	var kept_out: String = one.hooks[0].ware.instead_of
 	var three = _build.racks.hang_shop(one.global_position + Vector3(80.0, 0.0, 0.0), Vector3.BACK, 2)
 	_t.check("and nobody sells the part it stands in for", kept_out != "" and not kept_out in _ids(two) + _ids(three), "%s of %s" % [kept_out, _ids(three)])
 

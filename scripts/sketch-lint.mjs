@@ -85,6 +85,7 @@ import {
   unusedPart,
 } from "./unused-names.mjs";
 import { lintFailedLoads, lintL71 } from "./runtime-footguns-check.mjs";
+import { enumsOf, lintEnumMatches } from "./enum-match-check.mjs";
 import { lintL72 } from "./sim-hygiene-check.mjs";
 import { lintL73, lintOwnEnd } from "./test-quality-check.mjs";
 
@@ -3817,6 +3818,9 @@ function lintPromises(directory, relative) {
     const text = readFileSync(path.join(parks, name), "utf8");
     findings.push(...lintDeviceRoom({ path: file, text }));
   }
+  const enumOf = enumsOf([...srcFiles, ...toolFiles]);
+  for (const file of [...srcFiles, ...toolFiles])
+    findings.push(...lintEnumMatches(file.path, file.rel, file.text, enumOf));
   const seenSrcRels = new Set();
   for (const file of srcFiles) {
     seenSrcRels.add(file.rel);

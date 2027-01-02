@@ -889,6 +889,8 @@ func _step_state_machine(delta: float, ball_pos: Vector3) -> void:
 				_lock_yaw_target = {"lock_l": 0.0, "lock_r": 0.0}
 				_posture.close()
 				_set_state(State.IDLE, false)
+		State.IDLE, State.COLLAPSED:
+			pass
 
 
 func _begin_rearm(ball_pos: Vector3) -> void:

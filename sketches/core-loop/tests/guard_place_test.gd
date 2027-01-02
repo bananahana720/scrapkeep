@@ -97,12 +97,12 @@ func _post(row: Dictionary, park) -> void:
 	_t.check(id + " has room to stand", root.world_3d.direct_space_state.intersect_shape(query, 1).is_empty())
 
 	var racks = _game.build.racks
-	var road: Array = park.ring_spots.filter(func(spot): return spot["kind"] == HookRacks.LINE)
+	var road: Array = park.ring_spots.filter(func(spot): return spot["kind"] == HookRacks.LINE_SPOT)
 	var road_at: Vector2 = road[0]["at"]
 	_game.run.start_pick = {}
 	_game.player.reset_to(_ground(road_at) + Vector3.UP * 1.05)
 	await _ticks(30)
-	var rack = racks.racks.filter(func(hung): return hung.kind == HookRacks.PART)
+	var rack = racks.racks.filter(func(hung): return hung.kind == HookRacks.Ware.Kind.PART)
 	if not _t.check("the park's rack hangs", rack.size() == 1, "%d" % racks.racks.size()):
 		return
 	var gap := _gap(rack[0], at)
@@ -115,11 +115,11 @@ func _post(row: Dictionary, park) -> void:
 	var guard = root.find_child("Guard_" + id, true, false)
 	if not _t.check(id + " stands in the park", guard != null and guard.state == PartGuard.WORN and guard.guard != null):
 		return
-	for hook in rack[0].hooks:
+	for hook: HookRacks.Hook in rack[0].hooks:
 		var stand: Vector3 = hook.at()
 		_game.player.reset_to(_ground(Vector2(stand.x, stand.z)) + Vector3.UP * 1.05)
 		await _ticks(roundi(BUY_S * Engine.physics_ticks_per_second / rack[0].hooks.size()))
-		_t.check(id + " sleeps while somebody buys " + String(hook.row["kind"]), not guard.guard.bounty_woken)
+		_t.check(id + " sleeps while somebody buys " + hook.ware.word(), not guard.guard.bounty_woken)
 
 	_t.check(id + " shows the part the right way round to a ball at the rack", _right_way_round(guard) > RIGHT_WAY, "%.2f" % _right_way_round(guard))
 

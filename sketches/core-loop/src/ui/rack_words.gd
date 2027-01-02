@@ -6,6 +6,7 @@ const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const OfferEffect := preload("res://src/ui/offer_effect.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Ware := preload("res://src/build/ware.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 
 const NAME_WORDS := 2
@@ -29,12 +30,25 @@ const SHORT := {
 }
 
 
-# {"name", "effect", "mark"} for a row on a hook.
-static func of(row: Dictionary) -> Dictionary:
-	var id := String(row["id"])
+# {"name", "effect", "mark"} for what hangs on a hook.
+static func of(ware: Ware) -> Dictionary:
+	match ware.kind:
+		Ware.Kind.POCKET:
+			return _plain(POCKET)
+		Ware.Kind.REPAIR:
+			return _plain(REPAIR)
+		Ware.Kind.PART, Ware.Kind.DEAR, Ware.Kind.GIFT:
+			pass
+	return of_piece(ware.id)
+
+
+static func of_piece(id: String) -> Dictionary:
 	if Parts.has(id):
 		return {"name": _first(Parts.display_name(id), NAME_WORDS), "effect": effect_of(id), "mark": EquipmentMarks.for_id(id)}
-	var plain: Dictionary = POCKET if row.get("kind", "") == "pocket" else REPAIR if id == "" else StartPicks.row(StartPicks.LISTS.keys()[0], id)
+	return _plain(StartPicks.row(StartPicks.LISTS.keys()[0], id))
+
+
+static func _plain(plain: Dictionary) -> Dictionary:
 	return {"name": plain["name"], "effect": plain["effect"], "mark": Icons.texture(plain["icon"])}
 
 

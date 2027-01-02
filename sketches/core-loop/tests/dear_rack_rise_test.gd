@@ -170,7 +170,7 @@ func _on_purpose(name: String, stage: int, home: Vector3, key: bool) -> void:
 	var start := Vector3(at.x, 0.0, at.z) - facing * PURPOSE_M
 	# A rack counts its wait only while a ball is within HookRacks.BUILD_M of it, as one that rolls back for the piece
 	# is long before it gets there: the ball waits in front of the piece, out of its reach, until it is for sale.
-	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
+	_game.run.cogs = rack.price(rack.hooks[0].ware) + SPARE_COGS
 	_place_ball(start, Vector3.ZERO, {})
 	await _ticks(roundi((HookRacks.HOIST_S + PURPOSE_WAIT_S) * hz))
 	if not _t.check("%s: the piece is for sale once a ball has waited in front of it" % name, rack.hooks[0].open,
@@ -194,7 +194,7 @@ func _on_purpose(name: String, stage: int, home: Vector3, key: bool) -> void:
 			break
 		if first >= 0 and i == first + 1:
 			@warning_ignore("unsafe_method_access")
-			told = "the key is on %s, taken by something else %s, open %s, state %s, %d cogs, ball %s, piece %s" % [_build.racks.on_the_key().get("id"),
+			told = "the key is on %s, taken by something else %s, open %s, state %s, %d cogs, ball %s, piece %s" % [_build.racks.on_the_key(),
 				_build.racks.key_busy, rack.hooks[0].open, _game.flow.state_name(), _game.run.cogs, ball, rack.hooks[0].at()]
 	if not key:
 		@warning_ignore("return_value_discarded")
@@ -221,7 +221,7 @@ func _passing(name: String, stage: int, home: Vector3) -> void:
 	if T.plant_active("--plant-for-sale-at-once"):
 		rack.hooks[0].wait = 0.0
 		rack.hooks[0].hoist = 0.0
-	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
+	_game.run.cogs = rack.price(rack.hooks[0].ware) + SPARE_COGS
 	var facing: Vector3 = -rack.global_basis.z
 	var spot: Vector3 = rack.hooks[0].at()
 	spot.y = 0.0
@@ -307,7 +307,7 @@ func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind:
 	if T.plant_active("--plant-for-sale-at-once"):
 		rack.hooks[0].wait = 0.0
 		rack.hooks[0].hoist = 0.0
-	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
+	_game.run.cogs = rack.price(rack.hooks[0].ware) + SPARE_COGS
 	var off := _flat(rack.hooks[0].at(), _game.player.shown_position())
 	var after_s := -1.0
 	var paid := -1.0
@@ -367,7 +367,7 @@ func _rise() -> void:
 
 func _dear():
 	for rack in _build.racks.racks:
-		if is_instance_valid(rack) and rack.kind == HookRacks.DEAR:
+		if is_instance_valid(rack) and rack.kind == HookRacks.Ware.Kind.DEAR:
 			return rack
 	return null
 

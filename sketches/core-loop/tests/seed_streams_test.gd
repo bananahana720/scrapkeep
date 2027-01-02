@@ -4,6 +4,7 @@ extends SceneTree
 # offers come from (session seed, run seed, stage), so how much of the shared stream the stage
 # before it spent, a retry, or a Continue does not change them; and the boost never recharges faster than its physics-safe floor.
 
+const HookRacks := preload("res://src/build/hook_racks.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -21,8 +22,8 @@ func _initialize() -> void:
 func _plan() -> Dictionary:
 	var fabs := []
 	var rack = game.build.racks.hang_shop(game.player.shown_position(), Vector3.BACK, game.run.stage)
-	for hook in rack.hooks:
-		fabs.append([hook.row["kind"], hook.row["id"]])
+	for hook: HookRacks.Hook in rack.hooks:
+		fabs.append([hook.ware.word(), hook.ware.id])
 	game.build.racks.clear()
 	var gate := []
 	var rng: RandomNumberGenerator = game.build._offer_rng("gates")

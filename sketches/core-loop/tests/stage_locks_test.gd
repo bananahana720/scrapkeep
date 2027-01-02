@@ -531,16 +531,16 @@ func _mended_before_the_warden(spot: String) -> void:
 	racks.step(at + Vector3(0.0, 1.0, -60.0), Vector3.ZERO, 0.0)
 	var rack = racks.racks.back()
 	_t.eq("the ball meets the rack it rolls to", rack.spot, spot)
-	_t.check("a skipped gift hangs here first", rack.kind == HookRacks.GIFT and run.start_pick_pending())
+	_t.check("a skipped gift hangs here first", rack.kind == HookRacks.Ware.Kind.GIFT and run.start_pick_pending())
 	ProbeUtil.ram_hook(game, rack.hooks[0])
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	var waited := 0.0
-	while racks.racks.back().kind == HookRacks.GIFT and waited < 10.0:
+	while racks.racks.back().kind == HookRacks.Ware.Kind.GIFT and waited < 10.0:
 		waited += tick
 		racks.step(at + Vector3(0.0, 1.0, 30.0), Vector3.ZERO, tick)
 	rack = racks.racks.back()
-	var last = rack.hooks[-1]
-	_t.check("then the repair comes down in its place", rack.kind != HookRacks.GIFT and last.row["kind"] == HookRacks.REPAIR, "%s after %.1f s" % [last.row["kind"], waited])
+	var last: HookRacks.Hook = rack.hooks[-1]
+	_t.check("then the repair comes down in its place", rack.kind != HookRacks.Ware.Kind.GIFT and last.ware.kind == HookRacks.Ware.Kind.REPAIR, "%s after %.1f s" % [last.ware.word(), waited])
 	while not last.open or last.hoist > 0.0:
 		waited += tick
 		if waited > 10.0:

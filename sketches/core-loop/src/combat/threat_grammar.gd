@@ -380,6 +380,8 @@ static func outline_width(d: Dictionary) -> float:
 			return edge_width(d) * SHELL_EDGE
 		Type.LANE:
 			return FINE_EDGE if d.has("fine_lines") else RAIL + DASH_HALF
+		Type.INSTANT, Type.WAVE:
+			pass
 	return edge_width(d)
 
 

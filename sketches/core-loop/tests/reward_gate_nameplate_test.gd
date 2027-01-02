@@ -20,6 +20,7 @@ extends SceneTree
 #   G  through the game: the speech bubble’s seat, and the hand-over from the gate's
 #      event to the take, in both orders and scrapless
 
+const Ware := preload("res://src/build/ware.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -689,11 +690,11 @@ func _game_part() -> void:
 
 	# The dear piece beside the gates has its name in the bubble's column: away with it for the seat, back again below.
 	var racks = game.ctx.build.racks
-	var dear: Array = racks.racks.filter(func(rack): return rack.kind == racks.DEAR)
+	var dear: Array = racks.racks.filter(func(rack): return rack.kind == Ware.Kind.DEAR)
 	_t.check("G. a dear piece hangs beside the gates", dear.size() == 1, "%d" % dear.size())
 	var dear_at: Vector3 = dear[0].global_position
 	var dear_facing: Vector3 = -dear[0].global_basis.z
-	var dear_id: String = dear[0].hooks[0].row["id"]
+	var dear_id: String = dear[0].hooks[0].ware.id
 	racks.clear()
 	for _i in 4:
 		await process_frame

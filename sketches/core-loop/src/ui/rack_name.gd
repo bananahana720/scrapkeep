@@ -56,10 +56,11 @@ func _process(_delta: float) -> void:
 		_off = false
 		_aside = 0.0
 		return
-	var named := [what["row"]["kind"], what["row"]["id"]]
+	var ware: RackWords.Ware = what["ware"]
+	var named := [ware.kind, ware.id]
 	if named != _named:
 		_named = named
-		var words := RackWords.of(what["row"])
+		var words := RackWords.of(ware)
 		_effect = words["effect"]
 		plate.set_parts(words["name"], _effect)
 		plate.set_mark(words["mark"])

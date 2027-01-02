@@ -147,7 +147,7 @@ func _racks(title: String, terrain, park_file: String) -> void:
 	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(park_file))["ring_rows"]
 	# The gift hangs only while there is one.
 	if not game.run.start_pick_pending():
-		rows = rows.filter(func(row: Dictionary) -> bool: return row["kind"] != HookRacks.GIFT)
+		rows = rows.filter(func(row: Dictionary) -> bool: return row["kind"] != HookRacks.GIFT_SPOT)
 	var from: Vector3 = game.player.ball_position()
 	for row: Dictionary in rows:
 		var beside: Vector3 = terrain.drop_point(float(row["at"][0]), float(row["at"][1]) - COMES_M, 1.5)

@@ -63,10 +63,10 @@ func _run() -> void:
 		await _c.ticks(1)
 	await _c.ticks(2)
 	var hung: Dictionary = game.build.gates.beside
-	_t.eq("it is named beside the gates", hung.get("id", ""), _c.racks("dear")[0].hooks[0].row["id"])
-	_t.eq("with its price", hung.get("price", 0), _c.racks("dear")[0].price(_c.racks("dear")[0].hooks[0].row))
+	_t.eq("it is named beside the gates", hung.get("id", ""), _c.racks("dear")[0].hooks[0].ware.id)
+	_t.eq("with its price", hung.get("price", 0), _c.racks("dear")[0].price(_c.racks("dear")[0].hooks[0].ware))
 	game.run.add_cogs(5000)
-	var relic: String = _c.racks("dear")[0].hooks[0].row["id"]
+	var relic: String = _c.racks("dear")[0].hooks[0].ware.id
 	await _c.ram(_c.racks("dear")[0].hooks[0])
 	_t.check("the relic is bought", _c.racks("dear")[0].purchases == 1 and relic in game.run.parts)
 	_t.eq("the cards still hang there", game.flow.state_name(), "gates")
@@ -81,7 +81,7 @@ func _run() -> void:
 		quit(_t.verdict())
 		return
 	await _c.ram(_c.racks("dear")[0].hooks[0])
-	_t.check("it stays sold", _c.racks("dear")[0].purchases == 1 and _c.racks("dear")[0].hooks[0].row["id"] == relic)
+	_t.check("it stays sold", _c.racks("dear")[0].purchases == 1 and _c.racks("dear")[0].hooks[0].ware.id == relic)
 	_t.eq("no second relic", _c.difference(before, _c.held()), "")
 
 	# One card is taken, the shell that makes a scrap save more health; a second visit offers none.

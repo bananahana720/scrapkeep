@@ -624,11 +624,11 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(rack_name)
 	if game.build != null:
 		rack_name.racks = game.build.racks
-		game.build.racks.bought.connect(func(row: Dictionary) -> void:
+		game.build.racks.bought.connect(func(ware: RackWords.Ware) -> void:
 			# In a fight the piece that flies onto the ball says it alone.
 			if _busy != null and _busy.fighting():
 				return
-			part_name.show_bought(RackWords.of(row)))
+			part_name.show_bought(RackWords.of(ware)))
 	part_name = PartName.new()
 	part_name.place = _seat_part_name
 	add_child(part_name)
@@ -1699,7 +1699,7 @@ func _name_blind_buy() -> void:
 	if _bought_unsaid.is_empty() or not flow.in_play() or busy.fighting() or busy.held_back():
 		return
 	var at_ball: PartName = part_name
-	at_ball.show_bought(RackWords.of({"id": _bought_unsaid.pop_front()}), PartName.UNREAD_SECONDS)
+	at_ball.show_bought(RackWords.of_piece(_bought_unsaid.pop_front()), PartName.UNREAD_SECONDS)
 
 
 func _trim_waiting_names() -> void:
@@ -1780,7 +1780,7 @@ func _say_won(part_id: String) -> void:
 		_name_part(part_id)
 		return
 	var label: PartName = part_name
-	label.show_bought(RackWords.of({"id": part_id}), PartName.UNREAD_SECONDS)
+	label.show_bought(RackWords.of_piece(part_id), PartName.UNREAD_SECONDS)
 
 
 func _name_part(part_id: String, blind_buy := false) -> void:

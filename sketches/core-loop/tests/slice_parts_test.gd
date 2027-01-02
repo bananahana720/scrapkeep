@@ -68,10 +68,9 @@ func _draw() -> Dictionary:
 	for seed_at in range(1, DRAWS + 1):
 		run.run_seed = seed_at
 		racks.clear()
-		for hook: HookRacks.Hook in racks.hang_shop(Vector3.ZERO, Vector3.BACK, 1).hooks:
+		for hook: HookRacks.Hook in racks.hang_shop(Vector3.ZERO, Vector3.BACK, 1).hooks.slice(0, -1):
 			# The last hook hangs what the ball lacks, a cell or a repair, whatever the table.
-			if not hook.row.get("last", false):
-				hung.append(String(hook.row["id"]))
+			hung.append(hook.ware.id)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_at
 		for bonus in 3:

@@ -668,6 +668,8 @@ func _model_pose(delta: float) -> void:
 		State.CUE:
 			t = clampf(_clock / FightPhases.CUE_LEAD, 0.0, 1.0)
 			fists = Vector3(0.0, 0.2, -0.5) * t
+		State.STALK, State.WEAK:
+			pass
 	var drop: float = lift if state == State.SLAM_LEAP else float(row.body) * HALF_HEIGHT * t + (lift if state == State.TURN else 0.0)
 	var body_basis := Basis(Vector3.RIGHT, float(row.lean) * t)
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const RunState := preload("res://src/core/run_state.gd")
+const Ware := preload("res://src/build/ware.gd")
 const StrikeField := preload("res://src/world/events/strike_field.gd")
 const LIES_NEAR_M := 45.0
 const BossHazard := preload("res://src/boss/hazard.gd")
@@ -4794,8 +4795,8 @@ func _chase_ware(delta: float, wanted: Callable, reach: float) -> bool:
 		_ring_skip[best["key"]] = true
 		return false
 	_goal = "ring %s" % String(best["kind"])
-	var on_key: Dictionary = game.build.racks.on_the_key()
-	if not on_key.is_empty() and on_key["id"] == best["id"] and on_key["kind"] == best["kind"]:
+	var on_key: Ware = game.build.racks.on_the_key()
+	if on_key != null and on_key.id == best["id"] and on_key.word() == best["kind"]:
 		source.press["mount_pressed"] = true
 	_drive_through_ring(best, ball, delta)
 	return true

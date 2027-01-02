@@ -2,6 +2,7 @@ extends RefCounted
 
 # Plays a park, closes the game and continues it: what every test of Continue inside a park needs.
 
+const HookRacks := preload("res://src/build/hook_racks.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
@@ -300,15 +301,15 @@ func selling():
 
 # The racks of this kind that hang. A rack comes up once the ball is near its place.
 func racks(kind: String) -> Array:
-	return game.build.racks.racks.filter(func(rack) -> bool: return rack.kind == kind)
+	return game.build.racks.racks.filter(func(rack) -> bool: return HookRacks.Ware.WORDS[rack.kind] == kind)
 
 
 # What every rack asks and shows, by its place.
 func shelves() -> Dictionary:
 	var out := {}
 	for rack in game.build.racks.racks:
-		out[str(rack.global_position.round())] = [rack.kind, rack.purchases, rack.hooks.map(func(hook) -> Array:
-			return [hook.row["kind"], hook.row["id"], hook.part == null or hook.spent, rack.price(hook.row)])]
+		out[str(rack.global_position.round())] = [rack.kind, rack.purchases, rack.hooks.map(func(hook: HookRacks.Hook) -> Array:
+			return [hook.ware.word(), hook.ware.id, hook.part == null or hook.spent, rack.price(hook.ware)])]
 	return out
 
 
