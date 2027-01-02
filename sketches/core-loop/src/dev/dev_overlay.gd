@@ -33,6 +33,8 @@ const IN_PX := 4.0
 const UNDER_PX := 1.0
 const PERF_LAYER := 89
 const PERF_FRAMES := 60
+# The slowest one in a hundred needs several hundred pictures to mean anything.
+const TAIL_FRAMES := 600
 const SPARK_SIZE := Vector2(120.0, 18.0)
 const SPARK_TOP_MS := 50.0
 const BUDGET_MS := 16.7
@@ -55,6 +57,8 @@ var _perf_plate: PanelContainer
 var _perf_text: Label
 var _spark: Control
 var _frame_ms := PackedFloat32Array()
+var _tail_ms := PackedFloat32Array()
+var _tail_at := 0
 var _last_frame := -1
 var _last_usec := 0
 var _reads: Array = []
@@ -560,6 +564,7 @@ func _build_perf() -> void:
 	add_child(_perf_layer)
 	_perf_plate = PanelContainer.new()
 	_perf_plate.name = "PerfStrip"
+	_perf_plate.visible = false
 	_perf_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(Palette.CHARCOAL, 0.72)
@@ -596,7 +601,14 @@ func _sync_perf() -> void:
 	if not is_instance_valid(_perf_plate):
 		return
 	var wanted := _perf_mode == "on" or (_perf_mode == "auto" and _hud_visible)
-	_perf_plate.visible = wanted and not _hide_perf
+	var shown := wanted and not _hide_perf
+	if shown == _perf_plate.visible:
+		return
+	_perf_plate.visible = shown
+	# Measuring costs a little itself. Touched only on a change: a tool may be measuring this screen already.
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), shown)
+	_tail_ms.clear()
+	_tail_at = 0
 
 
 func _sample_frame() -> void:
@@ -605,7 +617,10 @@ func _sample_frame() -> void:
 		return
 	var now := Time.get_ticks_usec()
 	if _last_frame >= 0 and _last_usec > 0:
-		_frame_ms.append(float(now - _last_usec) / 1000.0 / maxf(float(frame - _last_frame), 1.0))
+		var took := float(now - _last_usec) / 1000.0 / maxf(float(frame - _last_frame), 1.0)
+		_frame_ms.append(took)
+		if perf_visible():
+			_keep_tail(took)
 		while _frame_ms.size() > PERF_FRAMES:
 			_frame_ms.remove_at(0)
 	_last_frame = frame
@@ -617,9 +632,32 @@ func _sample_frame() -> void:
 		worst = maxf(worst, ms)
 	var tele := get_tree().get_nodes_in_group("telegraph").size()
 	var foes := get_tree().get_nodes_in_group("enemy").size()
-	_perf_text.text = "%d fps | %.1f ms | %d draws | %d/%d" % [Engine.get_frames_per_second(), worst,
-		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), foes, tele]
+	var view := get_viewport().get_viewport_rid()
+	_perf_text.text = "%d fps | %.1f ms, worst %.1f, slowest 1 %% %.1f | %d/%d\n%d draws | %.2f M triangles | graphics %.1f ms | step %.1f ms | textures %d MB" % [
+		Engine.get_frames_per_second(), slowest_share(_tail_ms, 0.5), worst, slowest_share(_tail_ms, 0.01), foes, tele,
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0,
+		RenderingServer.viewport_get_measured_render_time_gpu(view),
+		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0)]
 	_spark.queue_redraw()
+
+
+func _keep_tail(took: float) -> void:
+	if _tail_ms.size() < TAIL_FRAMES:
+		_tail_ms.append(took)
+		return
+	_tail_ms[_tail_at] = took
+	_tail_at = (_tail_at + 1) % TAIL_FRAMES
+
+
+# The time that this share of the pictures takes or exceeds: 0.01 is the slowest one in a hundred, 0.5 the middle.
+static func slowest_share(times: PackedFloat32Array, share: float) -> float:
+	if times.is_empty():
+		return 0.0
+	var sorted := times.duplicate()
+	sorted.sort()
+	return sorted[clampi(floori(sorted.size() * (1.0 - share)), 0, sorted.size() - 1)]
 
 
 func _draw_spark() -> void:

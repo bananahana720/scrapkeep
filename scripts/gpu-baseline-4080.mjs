@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { hardenGamescopeLaunch } from "./dev-console.mjs";
+import { hardenGamescopeLaunch, softwareVulkanEnv } from "./dev-console.mjs";
 import { BUDGET, HORDE_SCENES } from "./frametime-check.mjs";
 import { isMain, parseCliArgs, REPO_ROOT, writeJsonAtomic } from "./lib/cli.mjs";
 import { isolatedXdgStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
@@ -28,19 +28,44 @@ const targets = [
     return { id, stage, map: parks[stage - 1], packs, mobs };
   }),
 ];
+// What the player has before them, with the game's own camera: every park there is, and two fights.
+const rides = [
+  ...[...parks, "park_kilns", "park_track"].map((map, i) => ({
+    id: `ride_${map}`,
+    stage: i + 1,
+    map,
+    ride: true,
+    ...(i < parks.length ? {} : { table: "beyond" }),
+  })),
+  ...[6, 25].map((packs) => ({
+    id: `ride_fight_${packs * 4}`,
+    stage: 5,
+    map: "park_islands",
+    packs,
+    mobs: packs * 4,
+    ride: true,
+  })),
+];
 
 export function options(argv) {
   const { values: v } = parseCliArgs(argv, {
-    flags: ["dry-run", "keep-state"],
-    values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load"],
+    flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only"],
+    values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load", "census-frames"],
   });
-  const ids = v.only?.split(",") ?? targets.map((t) => t.id);
-  const selected = ids.map((id) => targets.find((t) => t.id === id));
+  const ride = v.ride || v["counts-only"];
+  const known = ride ? rides : targets;
+  const ids = v.only?.split(",") ?? known.map((t) => t.id);
+  const selected = ids.map((id) => known.find((t) => t.id === id));
   if (selected.includes(undefined) || new Set(ids).size !== ids.length)
-    throw new Error("Expected unique targets from " + targets.map((t) => t.id).join(", "));
-  const passes = Number(v.passes ?? 3),
-    warmup_s = Number(v["warmup-s"] ?? 4),
-    sample_s = Number(v["sample-s"] ?? 5),
+    throw new Error("Expected unique targets from " + known.map((t) => t.id).join(", "));
+  // Counting needs no card: no pixels, no warm-up, one picture for each part.
+  const anyCard = v["any-card"] || v["counts-only"];
+  const censusFrames = Number(v["census-frames"] ?? (v["counts-only"] ? 1 : 30));
+  if (!Number.isSafeInteger(censusFrames) || censusFrames < 1)
+    throw new Error("Invalid census frames");
+  const passes = Number(v.passes ?? (ride ? 1 : 3)),
+    warmup_s = Number(v["warmup-s"] ?? (v["counts-only"] ? 0 : 4)),
+    sample_s = Number(v["sample-s"] ?? (v["counts-only"] ? 1 : 5)),
     maxLoad = Number(v["max-load"] ?? Math.min(40, os.cpus().length));
   if (
     !Number.isSafeInteger(passes) ||
@@ -52,23 +77,74 @@ export function options(argv) {
   )
     throw new Error("Invalid pass count, duration or load limit");
   return {
-    targets: selected,
+    targets: selected.map((t) => ({
+      ...t,
+      ...(ride ? { census_frames: censusFrames } : {}),
+      ...(anyCard ? { any_card: true } : {}),
+      ...(v["counts-only"] ? { counts_only: true } : {}),
+    })),
     passes,
     warmup_s,
     sample_s,
     maxLoad,
     out: path.resolve(v.out ?? local),
     dryRun: v["dry-run"],
+    countsOnly: v["counts-only"],
   };
 }
 
-export function launch(dir) {
+// A computer without a card runs out of memory on the game's drawing programs. This driver stands before the software
+// one and draws nothing. The engine counts what it asks for, so its counts stay true.
+function countingDriver() {
+  const folder = path.join(REPO_ROOT, "artifacts/local/count-driver");
+  const library = path.join(folder, "count_driver.so");
+  const source = path.join(REPO_ROOT, "tools/cloud/count_driver.c");
+  mkdirSync(folder, { recursive: true });
+  const build = ["-shared", "-fPIC", "-fvisibility=hidden", "-O1", "-o", library, source, "-ldl"];
+  execFileSync("gcc", build, { stdio: "inherit" });
+  const file = path.join(folder, "count_driver.json");
+  writeJsonAtomic(file, {
+    file_format_version: "1.0.1",
+    ICD: { api_version: "1.4.354", library_arch: "64", library_path: library },
+  });
+  return { VK_DRIVER_FILES: file };
+}
+
+// Without the PC's own screen program: out of sight on a Mac, on a made-up screen on a Linux machine without a card.
+function plainLaunch(dir, env) {
+  const mac = process.platform === "darwin";
+  const hidden = ["--embedded", "--rendering-driver", "metal", "--debug"];
+  const game = [
+    ...(mac ? [...hidden, "--skip-breakpoints", "--ignore-error-breaks"] : []),
+    "--disable-vsync",
+    "--audio-driver",
+    "Dummy",
+    "--resolution",
+    "1920x1080",
+    "--path",
+    path.join(REPO_ROOT, "sketches/core-loop"),
+    "--script",
+    "res://tools/gpu_baseline.gd",
+    "--",
+    path.join(dir, "target.json"),
+  ];
+  if (mac) return { command: resolveGodotBinary(), args: game, env };
+  const screen = ["-a", "-s", "-screen 0 1920x1080x24"];
+  return {
+    command: "xvfb-run",
+    args: [...screen, resolveGodotBinary(), ...game],
+    env: softwareVulkanEnv(env),
+  };
+}
+
+export function launch(dir, { any_card: anyCard } = {}) {
   const env = isolatedXdgStateEnv(
     { ...process.env, HOME: path.join(dir, "home"), XDG_STATE_HOME: path.join(dir, "state") },
     dir,
   );
   env.DISABLE_GAMESCOPE_WSI = "1";
   env.XDG_CACHE_HOME = path.resolve(dir, "../..", "shared-cache");
+  if (anyCard) return plainLaunch(dir, env);
   return hardenGamescopeLaunch(
     {
       wrapper: "gamescope",
@@ -209,7 +285,7 @@ export function summarizeSample(sample, spec) {
   )
     throw new Error("Missing scene or drawn frames for " + spec.id);
   if (
-    !/RTX 4080\b/i.test(sample.adapter) ||
+    (!spec.any_card && !/RTX 4080\b/i.test(sample.adapter)) ||
     sample.profile !== "default" ||
     sample.preset !== "high" ||
     sample.max_fps !== 0 ||
@@ -250,6 +326,12 @@ export function summarizeSample(sample, spec) {
     gpu_ms: median(column("gpu_ms")),
     render_cpu_ms: median(column("render_cpu_ms")),
     physics_ms: physics.reduce((a, b) => a + b, 0) / frames.length,
+    physics_step_ms:
+      physics.reduce((a, b) => a + b, 0) /
+      Math.max(
+        1,
+        frames.reduce((sum, row) => sum + row.physics_ticks, 0),
+      ),
     p99_physics_ms: pct(physics, 0.99),
   };
 }
@@ -328,6 +410,93 @@ export async function measure(config, run, check = guardLoad) {
   return { passes, summary, failures };
 }
 
+const COST_KEYS = [
+  "draws",
+  "triangles",
+  "shadow_draws",
+  "shadow_triangles",
+  "gpu_ms",
+  "render_cpu_ms",
+];
+const SOFTWARE = /llvmpipe|lavapipe|swiftshader/i;
+
+// The dearest first: on a real card by the time the picture takes less without them, else by their share of the draw
+// calls and of the triangles, shadows included.
+export function rankParts({ parts, whole }, timed) {
+  const calls = whole.draws + whole.shadow_draws;
+  const triangles = whole.triangles + whole.shadow_triangles;
+  const share = (row) =>
+    ((row.draws + row.shadow_draws) / calls + (row.triangles + row.shadow_triangles) / triangles) /
+    2;
+  const weight = timed ? (row) => row.gpu_ms + row.render_cpu_ms : share;
+  return Object.entries(parts)
+    .map(([part, row]) => ({ part, ...row, share: share(row) }))
+    .filter((row) => row.share > 0.001 || (timed && weight(row) > 0.05))
+    .sort((a, b) => weight(b) - weight(a));
+}
+
+// The parts of one kind together: terrain, plants, props, machines, effects, the ball.
+export function groupParts(parts) {
+  const groups = {};
+  for (const [name, row] of Object.entries(parts)) {
+    const group = (groups[name.split("/")[0]] ??= Object.fromEntries(COST_KEYS.map((k) => [k, 0])));
+    for (const key of COST_KEYS) group[key] += row[key];
+  }
+  return groups;
+}
+
+function costTable(title, rows, timed) {
+  const line = (row) => [
+    row.part,
+    `${Math.round(row.share * 100)} %`,
+    ...COST_KEYS.slice(0, 4).map((key) => row[key]),
+    ...(timed ? [row.gpu_ms.toFixed(2), row.render_cpu_ms.toFixed(2)] : []),
+  ];
+  const head = [title, "Share", "Draw calls", "Triangles", "Shadow draw calls", "Shadow triangles"];
+  if (timed) head.push("GPU ms", "Render CPU ms");
+  return [
+    "",
+    `| ${head.join(" | ")} |`,
+    `|---|${"---:|".repeat(head.length - 1)}`,
+    ...rows.map((row) => `| ${line(row).join(" | ")} |`),
+  ];
+}
+
+function pictureMarkdown(picture, timed) {
+  const { whole, drift } = picture;
+  const from = picture.stop ? `From the ${picture.stop}, turned ${picture.turn}°` : "The fight";
+  const moved = timed ? ` and ${(drift.gpu_ms + drift.render_cpu_ms).toFixed(2)} ms` : "";
+  const rows = [
+    "",
+    `### ${from}`,
+    "",
+    `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls${moved}.`,
+    ...costTable("Group", rankParts({ parts: groupParts(picture.parts), whole }, timed), timed),
+    ...costTable("Part", rankParts(picture, timed).slice(0, 12), timed),
+  ];
+  if (!timed) return rows;
+  rows.push("", "| Whole picture without | GPU ms less | Render CPU ms less |", "|---|---:|---:|");
+  for (const [name, row] of Object.entries(picture.passes))
+    rows.push(`| ${name} | ${row.gpu_ms.toFixed(2)} | ${row.render_cpu_ms.toFixed(2)} |`);
+  return rows;
+}
+
+export function costMarkdown({ passes }) {
+  const rows = [];
+  // The pictures are taken apart in every pass; the first pass that came through is told here.
+  const samples = Object.assign({}, ...passes.map((pass) => pass.results).reverse());
+  for (const [id, sample] of Object.entries(samples)) {
+    if (!sample.cost) continue;
+    const timed = !SOFTWARE.test(sample.adapter);
+    const speed = timed
+      ? `${Math.round(1000 / sample.p50_ms)} FPS, middle ${sample.p50_ms.toFixed(1)} ms, slowest 1 % from ${sample.p99_ms.toFixed(1)} ms, ${sample.physics_step_ms.toFixed(2)} ms of calculation per step.`
+      : "Drawn without a card: counts only, no times.";
+    rows.push("", `## ${id}`, "", `${speed} Textures ${Math.round(sample.texture_mb)} MB.`);
+    for (const picture of sample.cost.pictures) rows.push(...pictureMarkdown(picture, timed));
+  }
+  return rows;
+}
+
 const failedLine = ({ id, pass, reason, kept }) =>
   `- ${id}, pass ${pass}: ${kept ? "numbers kept" : "nothing measured"}. ${reason}`;
 
@@ -336,7 +505,7 @@ export function markdown({ passes, summary, wallpaper_paused, failures = [] }) {
   const value = ({ median: mid, min, max }) => `${round(mid)} [${round(min)}–${round(max)}]`;
   const band = (ok) => (ok ? "pass" : "over");
   const rows = [
-    "# RTX 4080 baseline",
+    `# ${Object.values(passes[0]?.results ?? {})[0]?.adapter ?? "RTX 4080"} baseline`,
     "",
     `${passes.length} interleaved passes · 1920×1080 · default profile · high preset · wallpaper paused ${wallpaper_paused}`,
     "",
@@ -374,6 +543,7 @@ export function markdown({ passes, summary, wallpaper_paused, failures = [] }) {
         " |",
     );
   }
+  rows.push(...costMarkdown({ passes }));
   if (failures.length)
     rows.push(
       "",
@@ -398,6 +568,8 @@ function stopGroup(child, signal) {
 
 export async function withLock(signal, job, file = lockPath) {
   signal.throwIfAborted();
+  // A Mac has no flock, and no other measurement of ours waits for this lock there.
+  if (process.platform === "darwin") return job();
   const lock = spawn(
     "flock",
     ["--exclusive", "--timeout", "3600", file, "sh", "-c", "echo acquired; cat >/dev/null"],
@@ -421,12 +593,16 @@ export async function withLock(signal, job, file = lockPath) {
 
 const STATE_DIRS = ["home", "config", "state", "data"];
 
+// A ride takes the picture apart as well, and a computer without a card draws some pictures a second at most.
+const patience = (spec) => (spec.any_card ? 8 : spec.ride ? 2 : 1);
+
 async function capture(dir, spec, signal) {
   signal.throwIfAborted();
-  const { command, args, env } = launch(dir);
+  const { command, args, env } = launch(dir, spec);
+  if (spec.counts_only) Object.assign(env, countingDriver());
   mkdirSync(env.XDG_CACHE_HOME, { recursive: true });
   for (const key of STATE_DIRS) claimState(path.join(dir, key));
-  writeJsonAtomic(path.join(dir, "target.json"), spec);
+  writeJsonAtomic(path.join(dir, "target.json"), { ...spec, patience: patience(spec) });
   const child = spawn(command, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   for (const pipe of [child.stdout, child.stderr])
@@ -435,7 +611,7 @@ async function capture(dir, spec, signal) {
     });
   const deadline = AbortSignal.any([
     signal,
-    AbortSignal.timeout(Math.ceil((180 + spec.sample_s + spec.warmup_s) * 1000)),
+    AbortSignal.timeout(Math.ceil((180 + spec.sample_s + spec.warmup_s) * 1000 * patience(spec))),
   ]);
   const stop = () => stopGroup(child, "SIGKILL");
   deadline.addEventListener("abort", stop);
@@ -474,24 +650,32 @@ export function writeBaseline(dir, result) {
   writeFileSync(path.join(dir, "baseline.md"), markdown(result));
 }
 
+const anyLoad = () => ({ loadavg: os.loadavg() });
+
 async function main(config) {
   if (config.dryRun) {
-    const { command, args } = launch(path.join(local, "<run>", "<pass>", "<id>"));
+    const { command, args } = launch(
+      path.join(local, "<run>", "<pass>", "<id>"),
+      config.targets[0],
+    );
     console.log(JSON.stringify({ ...config, command, args }, null, 2));
     return;
   }
   return withInterrupts(async (signal) => {
-    await withLock(signal, async () => {
-      guardLoad(config.maxLoad);
+    // Counts do not care what else runs.
+    const alone = config.countsOnly ? (_signal, job) => job() : withLock;
+    await alone(signal, async () => {
+      if (!config.countsOnly) guardLoad(config.maxLoad);
       mkdirSync(local, { recursive: true });
       const revision = gitMetadata();
       const raw = mkdtempSync(path.join(local, "run-"));
       const socket = "/run/user/" + process.getuid() + "/omarchy-live-bg.sock";
       const result = await withWallpaperPaused(socket, async (wallpaper_paused) => {
-        const data = await measure(config, (spec, pass) => {
+        const run = (spec, pass) => {
           console.log(`Pass ${pass}/${config.passes} ${spec.id}`);
           return capture(path.join(raw, String(pass), spec.id), spec, signal);
-        });
+        };
+        const data = await measure(config, run, config.countsOnly ? anyLoad : guardLoad);
         return { ...revision, ...data, raw, config, wallpaper_paused };
       });
       signal.throwIfAborted();
