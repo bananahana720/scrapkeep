@@ -171,11 +171,22 @@ test("each texture of a look into rock or concrete takes one sample", { skip }, 
 });
 
 test("the run before the picture does not work out the stone", { skip }, () => {
+  const light = shader("assets/shaders/stone_light.gdshaderinc");
+  has(
+    light,
+    /normalize\(NORMAL \+ stone_lean/,
+    "light() must keep the dents and cracks that decals put into NORMAL",
+  );
+  has(light, /ROUGHNESS \+ stone_rougher/, "light() must keep the roughness that decals leave");
   // weir_apron lies flat and draws sand over its concrete: it still pays twice.
   for (const wall of WALLS.filter((name) => name !== "weir_apron")) {
     const code = shader(`assets/park/${wall}.gdshader`);
     has(code, /stone_light\.gdshaderinc/, `${wall} must light its stone in light()`);
-    has(code, /\bstone_normal = [\s\S]*\bstone_rough = /, `${wall} must hand its stone to light()`);
+    has(
+      code,
+      /\bNORMAL = [\s\S]*\bstone_face = NORMAL;[\s\S]*\bstone_lean = [^;]* - NORMAL;[\s\S]*\bstone_rougher = [^;]* - ROUGHNESS;/,
+      `${wall} must hand its stone to light()`,
+    );
     for (const [, name, value] of code.matchAll(/\b(NORMAL|ROUGHNESS) = ([^;]*);/g)) {
       assert.ok(
         !/\b(rock|stone|s)\.normal\b|\b(rock|stone)\.roughness\b/.test(value),

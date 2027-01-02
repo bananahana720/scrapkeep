@@ -99,8 +99,9 @@ void fragment() {
 	ALBEDO = s.albedo * min(1.0, max(COLOR.r, 0.35) + (paint ? 1.0 : 0.0));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = s.roughness;
-	stone_normal = (VIEW_MATRIX * vec4(s.normal, 0.0)).xyz;
-	stone_rough = s.roughness + (scanned - STONE_PLAIN_ROUGH) * clamp((s.roughness - 0.24) / (STONE_PLAIN_ROUGH - 0.24), 0.0, 1.0);
+	stone_face = NORMAL;
+	stone_lean = (VIEW_MATRIX * vec4(s.normal, 0.0)).xyz - NORMAL;
+	stone_rougher = s.roughness + (scanned - STONE_PLAIN_ROUGH) * clamp((s.roughness - 0.24) / (STONE_PLAIN_ROUGH - 0.24), 0.0, 1.0) - ROUGHNESS;
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;

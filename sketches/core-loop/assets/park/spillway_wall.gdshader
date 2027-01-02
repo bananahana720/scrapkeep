@@ -38,10 +38,11 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, ALBEDO + vec3(0.24, 0.21, 0.16), streak);
 	ALBEDO = mix(ALBEDO, vec3(0.096, 0.171, 0.063), moss);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
-	stone_normal = (VIEW_MATRIX * vec4(stone.normal, 0.0)).xyz;
+	stone_face = NORMAL;
+	stone_lean = (VIEW_MATRIX * vec4(stone.normal, 0.0)).xyz - NORMAL;
 	SPECULAR = STONE_SPECULAR;
 	ROUGHNESS = mix(STONE_PLAIN_ROUGH, 0.32, wet);
-	stone_rough = stone.roughness;
+	stone_rougher = stone.roughness - ROUGHNESS;
 	AO = stone.occlusion;
 	AO_LIGHT_AFFECT = 0.38;
 	depth_shade(shade.x, shade.y, AO, AO_LIGHT_AFFECT);

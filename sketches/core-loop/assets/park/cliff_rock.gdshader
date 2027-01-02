@@ -73,8 +73,9 @@ void fragment() {
 	AO = rock.occlusion;
 	NORMAL = lie;
 	ROUGHNESS = STONE_PLAIN_ROUGH;
-	stone_normal = (VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz;
-	stone_rough = rock.roughness;
+	stone_face = NORMAL;
+	stone_lean = (VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz - NORMAL;
+	stone_rougher = rock.roughness - ROUGHNESS;
 	SPECULAR = 0.3;
 	depth_shade(shade.x, shade.y, AO, AO_LIGHT_AFFECT);
 }
