@@ -42,8 +42,13 @@ const TAUT_MIN_PX := 16.0
 const TAUT_MAX_PX := 26.0
 const INK_PX := 2.4
 # A line about to part: how thick the knot on it is, and how far it reaches, as a share of the line.
-const KNOT := 3.0
+# It runs into the collar before the ball, where the line parts, and from there on only a thin core goes on.
+const KNOT := 2.3
 const KNOT_LENGTH := 0.16
+const KNOT_COLLAR := 1.7
+const KNOT_CORE := 0.45
+# That line is drawn with this many pieces for each of the others, so a swelling has no corners.
+const KNOT_FINE := 4
 # The knot starts at the far end of the rope that keeps this much of its width.
 const KNOT_SHARE := 0.75
 const BRIDLE_REACH := 2.7
@@ -177,6 +182,8 @@ var swing_arc: MeshInstance3D
 var _swing_arc_material: StandardMaterial3D
 
 var _knot_from := -1.0
+var _knot_at := -1.0
+var _collar_at := 0.0
 var _clock := 0.0
 var _state := "searching"
 var _lock_age := 0.0
@@ -940,6 +947,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		if not casting and driver != null and driver.has_method("line_fuse"):
 			_draw_fuse(mesh, pts, driver.line_fuse())
 		else:
+			_knot_at = -1.0
 			_ribbon_points(mesh, pts, cable_radius, _cable_ink)
 		if casting:
 			_bridle_reach = 0.0
@@ -1141,6 +1149,7 @@ func _draw_bridle(points: Array[Vector3], centre: Vector3, bank: Basis, sag: flo
 		_swage.global_position = joint
 		_swage.global_basis = Basis.looking_at(axis, Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT)
 		_fit_to_rope(_swage)
+		_swage.scale *= lerpf(1.0, KNOT_COLLAR, _swelling(_collar_at))
 		for angle in [-BRIDLE_ANGLE, BRIDLE_ANGLE]:
 			var root := fairlead_point(centre, _fairlead_yaw + angle, bank)
 			_ribbon(cable.mesh, root, joint, sag * 0.125, STAY_RADIUS, _cable_ink, 5)
@@ -1203,10 +1212,38 @@ func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
 		elif not fuse.taut:
 			points[i].y -= 1.7 * sin(t * PI)
 	var thickness: float = TAUT_RADIUS if fuse.taut or fuse.ready() else SLACK_RADIUS
-	_ribbon_points(mesh, points, thickness, _cable_ink, Color.WHITE, fuse.heat, _knot_place(points, fuse.parting()))
+	_collar_at = _share_at(points, minf(BRIDLE_REACH, cable_origin.distance_to(cable_tip) * 0.5))
+	_knot_at = _knot_place(points, fuse.parting())
+	_ribbon_points(mesh, points if _knot_at < 0.0 else _smooth(points), thickness, _cable_ink, Color.WHITE, fuse.heat, _knot_at)
 
 
-# Where the knot of a line about to part is, 0 at the ball and 1 at the hook, or -1 without one. Where the hook hangs over
+# Which share of the line's points lies within this many metres from the ball.
+static func _share_at(points: Array[Vector3], metres: float) -> float:
+	for i in range(1, points.size()):
+		var piece := points[i - 1].distance_to(points[i])
+		if metres <= piece:
+			return (i - 1 + metres / maxf(piece, 0.0001)) / (points.size() - 1)
+		metres -= piece
+	return 1.0
+
+
+# The same line through the same points, without corners.
+static func _smooth(points: Array[Vector3]) -> Array[Vector3]:
+	var fine: Array[Vector3] = []
+	var last := points.size() - 1
+	for i in last:
+		for part in KNOT_FINE:
+			fine.append(points[i].cubic_interpolate(points[i + 1], points[maxi(i - 1, 0)], points[mini(i + 2, last)], float(part) / KNOT_FINE))
+	fine.append(points[last])
+	return fine
+
+
+# How much of a knot's swelling is at this share of the line.
+func _swelling(along: float) -> float:
+	return 0.0 if _knot_at < 0.0 else smoothstep(KNOT_LENGTH, 0.0, absf(along - _knot_at))
+
+
+# Where the knot of a line about to part is, 0 at the ball and 1 at the hook, or -1 without one. It ends in the collar. Where the hook hangs over
 # the lens the rope runs out before it, so the knot starts at the far end of the rope that is still wide enough to see it.
 func _knot_place(points: Array[Vector3], parting: float) -> float:
 	if parting <= 0.0:
@@ -1217,7 +1254,7 @@ func _knot_place(points: Array[Vector3], parting: float) -> float:
 		while far > 1 and rope_share(points[far]) < KNOT_SHARE:
 			far -= 1
 		_knot_from = float(far) / (points.size() - 1)
-	return _knot_from * (1.0 - parting)
+	return lerpf(_knot_from, minf(_collar_at, _knot_from), parting)
 
 
 func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, ink: ImmediateMesh = null, tint := Color.WHITE, heat := -1.0, knot := -1.0) -> void:
@@ -1250,9 +1287,9 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 			var hot := EventKinds.role_color("amber").lightened(0.92 if front <= 0.06 else 0.0)
 			mesh.surface_set_color(hot if front >= 0.0 else EventKinds.role_color("live").lightened(TAUT_LIGHTEN))
 			if knot >= 0.0:
-				# About to part: all of it is red at once, and a thick knot runs down it. The knot reaches the ball as it parts.
+				# About to part: all of it is red at once, and a thick knot runs down it. The knot reaches the collar as it parts.
 				mesh.surface_set_color(EventKinds.role_color("hazard"))
-				width *= lerpf(1.2, KNOT, smoothstep(KNOT_LENGTH, 0.0, absf(along - knot)))
+				width *= lerpf(1.2, KNOT, _swelling(along)) * lerpf(KNOT_CORE, 1.0, smoothstep(0.0, _collar_at, along))
 			elif absf(front) < 0.055:
 				width *= 1.8
 		if ink != null:

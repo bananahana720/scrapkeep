@@ -103,6 +103,9 @@ func _hold(phase: int) -> void:
 	var unseen := 0
 	var beside := 0.0
 	var early := false
+	# The widest step in the drawn width from one piece to the next, and how far the knot ends from the collar.
+	var jump := 1.0
+	var short_of := INF
 	for tick in hz * 9:
 		await _frames(1)
 		var v: Vector3 = p.planar_velocity()
@@ -125,8 +128,13 @@ func _hold(phase: int) -> void:
 		var colours: PackedColorArray = drawn[Mesh.ARRAY_COLOR]
 		var thickest := 0
 		var most := 0.0
+		var before := 0.0
 		for i in range(0, corners.size(), 2):
 			var wide := corners[i].distance_to(corners[i + 1])
+			# Nearer to the lens the line runs out, which is no swelling.
+			if minf(wide, before) > 0.05 and line.rope_share((corners[i] + corners[i + 1]) * 0.5) > 0.99:
+				jump = maxf(jump, maxf(wide, before) / minf(wide, before))
+			before = wide
 			if wide > most:
 				most = wide
 				thickest = i
@@ -135,6 +143,7 @@ func _hold(phase: int) -> void:
 		knots.append(float(thickest) / (corners.size() - 2))
 		ends.append(_seen_end(corners))
 		unseen += int(knots[-1] > ends[-1])
+		short_of = ((corners[thickest] + corners[thickest + 1]) * 0.5).distance_to(line._swage.global_position)
 	t.eq(case + ": the line parts in the end", p.kit.line_end, "vent")
 	t.check(case + ": the warning comes 0.7 s ahead", began >= 0 and float(blew - began) / hz >= 0.7 - 1.5 / hz, "%.2f s" % (float(blew - began) / hz))
 	t.check(case + ": the whole line is red", red > 0 and plain <= red / 20, "%d red, %d not" % [red, plain])
@@ -142,7 +151,8 @@ func _hold(phase: int) -> void:
 		# In round 1 the whole line is in the picture, up to the wheel. In round 2 the wheel hangs over the lens.
 		t.check(case + ": the knot starts where the line comes into the picture", knots[1] > ends[1] - 0.2, "%.2f of the way, seen up to %.2f" % [knots[1], ends[1]])
 		t.eq(case + ": the knot is in the picture all the time", unseen, 0)
-		t.check(case + ": and is at the ball when it parts", knots[-1] < 0.1, "%.2f of the way" % knots[-1])
+		t.check(case + ": and is in the collar at the ball when it parts", short_of < 0.8, "%.1f m off, %.2f of the way" % [short_of, knots[-1]])
+		t.check(case + ": it swells without a step", jump < 1.3, "%.2f times as wide as its neighbour" % jump)
 		var back := 0
 		for i in range(1, knots.size()):
 			back += int(knots[i] > knots[i - 1] + 0.001)
