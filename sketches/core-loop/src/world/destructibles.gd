@@ -323,6 +323,7 @@ static func on_ground(row: Dictionary, height: Callable) -> Dictionary:
 
 # `given` names what the pieces work with. What it leaves out comes from its `ctx`, the running game.
 func build(rows: Array, given: Dictionary) -> void:
+	teardown()
 	_bind(given)
 	var taken := {}
 	for id: String in given.get("owned_ids", []):

@@ -218,6 +218,7 @@ func _machines(place: String) -> void:
 	t.check(place + " have their machines at work", parts.size() >= 5 and parts.values().all(func(nodes): return nodes.size() >= 2),
 		str(parts.keys().map(func(id): return "%s:%d" % [id, parts[id].size()])))
 	var moved := {}
+	var movers: Dictionary[String, Dictionary] = {}
 	var ticked := [0]
 	var on_tick := func(_turn: int, _late: bool): ticked[0] += 1
 	tick.struck.connect(on_tick)
@@ -229,7 +230,13 @@ func _machines(place: String) -> void:
 		var after := _poses(parts)
 		for id in parts:
 			moved[id] = int(moved.get(id, 0)) + int(before[id] != after[id])
+			var was: Array = before[id]
+			for part in was.size():
+				if was[part] != after[id][part]:
+					var own: Dictionary = movers.get_or_add(id, {})
+					own[part] = true
 	t.check(place + ": every machine moves with the tick", ticked[0] >= 4 and moved.values().all(func(n): return n > 60), str(moved))
+	var _two := t.check(place + ": with two parts or more", movers.size() == parts.size() and movers.values().all(func(own: Dictionary) -> bool: return own.size() >= 2), str(movers))
 	var far := _poses(parts)
 	eye.global_position = Vector3(0.0, 5000.0, 0.0)
 	tick.step(0.1)

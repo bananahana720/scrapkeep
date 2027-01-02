@@ -146,7 +146,8 @@ func _opaque(mod: Destructibles) -> bool:
 		if node.material_override != flying:
 			return false
 	for child in mod.get_children():
-		if String(child.name).begins_with("Intact_") and (child as MeshInstance3D).material_override != mat:
+		var mesh := child as MeshInstance3D
+		if mesh != null and not String(mesh.name).begins_with("CampDust") and mesh.material_override not in [mat, flying]:
 			return false
 	return true
 

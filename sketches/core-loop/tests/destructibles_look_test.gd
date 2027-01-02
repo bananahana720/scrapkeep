@@ -398,7 +398,7 @@ func _module_sounds() -> void:
 	real_ctx.run = RunState.new()
 	var wired := _make(_rows(2, func(i: int) -> int: return i + 1), {"ctx": real_ctx, "root": stub_root})
 	wired.on_blast(Vector3(3.0, 2.0, 0.0), 60.0, "test", 1, 5)
-	t.check("F: the game's audio plays via ctx.root.presentation.audio when no sfx key is given", "destructible_wood" in audio.heard and "destructible_scrap" in audio.heard, str(audio.heard))
+	t.check("F: the game's audio plays via ctx.root.presentation.audio when no sfx key is given", audio.heard.count("destructible_wood") == 1 and audio.heard.count("destructible_scrap") == 1, str(audio.heard))
 	wired.queue_free()
 	stub_root.queue_free()
 	audio.free()
