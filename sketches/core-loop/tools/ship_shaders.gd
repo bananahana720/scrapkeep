@@ -1,7 +1,9 @@
 extends SceneTree
 
-# godot --headless --path . --script res://tools/ship_shaders.gd [-- DIR]
-# Brings the materials the export reads up to date with the code, which needs no play, and adds the shader texts tools/unshipped_shaders.gd left in DIR.
+# godot --headless --path . --script res://tools/ship_shaders.gd -- --out=FILE
+# Writes the whole list of materials an export ships finished shaders for. Every export does this for itself.
+# godot --headless --path . --script res://tools/ship_shaders.gd -- DIR
+# Adds the shader texts tools/unshipped_shaders.gd left in DIR to the materials that only play shows.
 
 const Collector := preload("res://tools/code_materials.gd")
 
@@ -11,11 +13,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var at := OS.get_cmdline_user_args()[0]
 	var collector := Collector.new()
 	root.add_child(collector)
-	collector.bring_up_to_date()
-	for folder in OS.get_cmdline_user_args():
-		for file in DirAccess.get_files_at(folder):
-			collector.take_text(FileAccess.get_file_as_string(folder.path_join(file)))
+	if at.begins_with("--out="):
+		quit(0 if collector.save_whole(at.trim_prefix("--out=")) == OK else 1)
+		return
+	for file in DirAccess.get_files_at(at):
+		collector.take_text(FileAccess.get_file_as_string(at.path_join(file)))
 	collector.save()
 	quit()

@@ -6,6 +6,7 @@ import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { STEM_HASHES, stemHashMismatches } from "./audio-gate.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { LIST, writeWholeList } from "./lib/split-materials.mjs";
 import { configuredGodotBin, isolatedHomeAndDataEnv } from "./lib/godot-runtime.mjs";
 import {
   bootFailures,
@@ -314,6 +315,9 @@ async function main() {
   const swaps = [{ path: projectPath, text: astcProjectText(projectText) }];
   if (args.selfPlay)
     swaps.push({ path: presetPath, text: selfPlayPresetText(presetText, MAC_PRESET) });
+  // The export itself fills this one, and the swap puts the repository's own back.
+  const listPath = path.join(project, LIST);
+  swaps.push({ path: listPath, text: await readFile(listPath, "utf8") });
   // quirk: ASTC import rewrites tracked texture metadata alongside the disposable .godot cache.
   const tracked = run("git", ["-C", project, "ls-files", "-z", "--", "*.import"]);
   if (tracked.status !== 0) fail("cannot list import sidecars\n" + tracked.stderr);
@@ -330,6 +334,8 @@ async function main() {
       });
       if (imported.status !== 0)
         fail("editor import failed\n" + (imported.stdout + imported.stderr).slice(-2000));
+      const listed = writeWholeList({ run, binary, project, env, out: listPath });
+      console.log("materials to ship with finished shaders: " + listed);
       // quirk: The shader baker silently skips headless exports. Use the offscreen Metal editor.
       return run(
         binary,
