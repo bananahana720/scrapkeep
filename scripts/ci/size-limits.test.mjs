@@ -145,26 +145,40 @@ test("old work goes in as it is, also when a new commit touches its file", () =>
     assert.ok(check(start, { cwd, since: "2026-01-01T00:00:00Z" }).length > 0);
   }));
 
-test("a join of two sides that are each fine is fine, and a new commit that grows it after that is not", () => {
-  const js = (body) => `export function a(x) {\n${body}}\n`;
-  for (const [file, wrap, line] of [
-    [GAME, (body) => gd("a", body), "\tx += 1\n"],
-    [SCRIPT, js, "  x += 1;\n"],
-  ])
+// quirk: the middle has lines that no side touches, so git joins the two sides by itself.
+const sized = (file, first, last) => {
+  const line = file === GAME ? "\tx += 1\n" : "  x += 1;\n";
+  const body = `${line.repeat(first)}${line.replace("1", "2").repeat(60)}${line.repeat(last)}`;
+  return file === GAME ? gd("a", body) : `export function a(x) {\n${body}}\n`;
+};
+const NEW = "2027-01-06T00:00:00Z";
+const over = (base, cwd) => check(base, { cwd, since: "2027-01-03T00:00:00Z" }).length;
+
+for (const file of [GAME, SCRIPT])
+  test(`a join of two sides that are each fine is fine, and what somebody adds to it is not: ${file}`, () =>
     inHistory(({ cwd, git, commit }) => {
-      const when = "2026-01-06T00:00:00Z";
-      const sides = (first, last) =>
-        wrap(`${line.repeat(first)}${line.replace("1", "2").repeat(69)}${line.repeat(last)}`);
-      const range = { cwd, since: "2026-01-03T00:00:00Z" };
-      const start = commit(when, sides(1, 1), file);
-      const one = commit(when, sides(8, 1), file);
-      assert.equal(check(start, range).length, 0);
-      git(when, "checkout", "-q", "--detach", start);
-      commit(when, sides(1, 8), file);
-      assert.equal(check(start, range).length, 0);
-      git(when, "merge", "-q", "--no-edit", one);
-      assert.equal(check(start, range).length, 0);
-      commit(when, sides(8, 9), file);
-      assert.equal(check(start, range).length, 1);
-    });
-});
+      const start = commit(NEW, sized(file, 5, 5), file);
+      const one = commit(NEW, sized(file, 12, 5), file);
+      git(NEW, "checkout", "-q", "--detach", start);
+      const two = commit(NEW, sized(file, 5, 12), file);
+      git(NEW, "merge", "-q", "--no-edit", one);
+      assert.ok(git(NEW, "show", `HEAD:${file}`).split("\n").length > 82);
+      assert.equal(over(start, cwd), 0);
+      commit(NEW, sized(file, 12, 13), file);
+      assert.equal(over(start, cwd), 1, "a later commit");
+      git(NEW, "checkout", "-q", "--detach", two);
+      git(NEW, "merge", "-q", "--no-commit", one);
+      commit(NEW, sized(file, 12, 42), file);
+      assert.equal(git(NEW, "rev-list", "--count", "--merges", `${start}..HEAD`), "1");
+      assert.equal(over(start, cwd), 1, "in the join itself");
+    }));
+
+test("a side that went over the limit answers for it, also when the trunk holds a larger one", () =>
+  inHistory(({ cwd, git, commit }) => {
+    const start = commit(NEW, sized(GAME, 5, 5));
+    const trunk = commit(NEW, sized(GAME, 24, 5));
+    git(NEW, "checkout", "-q", "--detach", start);
+    commit(NEW, sized(GAME, 5, 22));
+    git(NEW, "merge", "-q", "--no-edit", trunk);
+    assert.equal(over(trunk, cwd), 1);
+  }));
