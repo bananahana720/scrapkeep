@@ -27,10 +27,11 @@ const OPEN := []
 # marked hull needs (trade_pockets.gd draws one by seed and stage). Of the seeds 4, 5, 7, 9 and 12 only this one had
 # all four loops in one run, so a change of play can turn it red: then count the loops on several seeds first.
 const SEED := 9
-# Loops that hang on how the ride goes: heat takes near misses close together (redline.gd). Another loop switched off
-# sends the ball another way, so the other controls do not say whether these fired. The full run must still fire them,
-# and the other controls must still show the heat on and fed.
-const RIDDEN := ["heat"]
+# Loops that hang on how the ride goes: heat takes near misses close together (redline.gd), and the bell rings only once the
+# yard's crew is beaten (stage_locks.gd). Another loop switched off sends the ball another way, so the other controls do
+# not say whether these fired. The full run must still fire them, and the other controls must still show the heat on and
+# fed, and the robot in the yard's fight.
+const RIDDEN := ["heat", "overtime"]
 # One control per row: the loop it shows as not fired, and the flag that switches it off.
 const CONTROLS := [
 	{"off": "heat", "flag": "--heat=off"},
@@ -119,6 +120,8 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 			var closing: Dictionary = ran["last"]
 			var fed: Dictionary = closing.get("redline", {})
 			_holds(t, "the %s control keeps the heat on and fed by near misses" % off, fed.get("mode", "") == "on" and int(fed.get("skims", 0)) > 0, str(fed))
+		if off != "overtime":
+			_holds(t, "the %s control fights for the yard's bell" % off, ran["text"].contains("hand yard: fighting"), _tail(ran["text"]))
 		print("CONTROL %s" % JSON.stringify({"off": off, "seconds": snappedf(ran["seconds"], 1.0), "fired": cfired}))
 
 
