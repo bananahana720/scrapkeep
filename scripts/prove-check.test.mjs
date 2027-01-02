@@ -14,6 +14,7 @@ import {
   readLines,
   takeOut,
 } from "./prove-check.mjs";
+import { GITHUB_SLOWNESS } from "./sketch-fast.mjs";
 
 const src = "sketches/core-loop/src/rig.gd";
 const own = "sketches/core-loop/tests/rig_test.gd";
@@ -45,12 +46,15 @@ test("a few quick checks a batch names are tried before a long one, which is sti
   const edited = { file: at("edited"), status: "M", old: "", now: "" };
   const quick = Array.from({ length: 12 }, (_, i) => `q${i}`);
   const text = `a\n\n${["long", ...quick].map((name) => `Check: ${name}_test`).join("\n")}`;
-  const ms = (file) => (file === at("long") ? 515_000 : 30_000);
+  const ms = (file) => (file === at("long") ? 515_000 : 17_000);
   const { tries } = planProof([lamp, edited], [{ text, files: [lamp.file] }], { ms });
   const order = [...quick.slice(0, 9), "long", ...quick.slice(9), "edited"];
   assert.deepEqual(tries, order.map(at));
   const before = tries.slice(0, tries.indexOf(at("long")));
-  assert.ok(before.reduce((sum, file) => sum + ms(file), 0) <= MAX_TOTAL_MS);
+  const onGithub = before.reduce((sum, file) => sum + ms(file) * GITHUB_SLOWNESS, 0);
+  assert.ok(onGithub <= MAX_TOTAL_MS);
+  const slower = planProof([lamp], [{ text, files: [lamp.file] }], { ms: (file) => ms(file) + 1 });
+  assert.equal(slower.tries[0], at("long"), "nothing over the limit moves forward");
 });
 
 test("code needs a check of its own, a named one or a reason", () => {

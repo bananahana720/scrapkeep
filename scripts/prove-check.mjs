@@ -36,7 +36,8 @@ With no such function to empty the test is let through, labelled WEAK, not prove
   --godot   only the checks that run the game`;
 
 const SKETCH = "sketches/core-loop";
-const QUICK_MS = 30_000;
+// quirk: the measured times are 1.68 times shorter than GitHub's (GITHUB_SLOWNESS in sketch-fast.mjs), so this is 29 s there.
+const QUICK_MS = 17_000;
 const QUICK_FIRST = 9;
 export const MAX_TRIES = 20 + QUICK_FIRST;
 export const MAX_TOTAL_MS = 300_000;
