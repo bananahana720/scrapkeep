@@ -1310,7 +1310,7 @@ func jukebox_key(key: int) -> bool:
 		KEY_J, KEY_ESCAPE:
 			toggle_jukebox()
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			if _jukebox.credit_line.focused():
+			if _another_button_holds(_jukebox.focused_id()):
 				return false
 			_spin_focused()
 		KEY_1, KEY_2, KEY_3:
@@ -1319,6 +1319,11 @@ func jukebox_key(key: int) -> bool:
 				audio.set_spin_detent(key - KEY_1)
 			_refresh_jukebox()
 	return true
+
+
+# Enter belongs to the button in focus: on a music page that may be no song at all.
+func _another_button_holds(song: String) -> bool:
+	return song == "" and get_viewport().gui_get_focus_owner() is Button
 
 
 # Plays or stops the record in focus, or the one spinning while focus is on no found record.
@@ -1394,7 +1399,7 @@ func radio_key(key: int) -> bool:
 			toggle_radio()
 			return true
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			if _radio.credit_line.focused():
+			if _another_button_holds(focused):
 				return false
 			if focused != "":
 				_radio_track(focused.substr(2), focused[0] == "t")

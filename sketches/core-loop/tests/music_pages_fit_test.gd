@@ -1,8 +1,12 @@
 extends SceneTree
+# guards: src/ui/jukebox_page.gd _lay_out
+# guards: src/ui/radio_page.gd _fill_crate
 
-# The jukebox and the radio page fit the screen at 1280x720 and 1920x1080 with every song heard, six tapes and a record
+# The jukebox and the radio page fit the screen at 1280x720, 1920x1080 and 1231x692 (text at 130 %) with every song heard, six tapes and a record
 # playing: each button outside a scroll list, and each list, lies wholly on screen, no two buttons overlap, and Back is
 # on the left half (notices come up on the right).
+# The jukebox opens one shelf at a time, names no shelf without a heard song, never folds away the song that plays and
+# keeps the focus through every press. The radio's long crate opens one station at a time and keeps the focus too.
 
 @warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 
@@ -14,7 +18,7 @@ const RadioTakes := preload("res://src/core/radio_takes.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
-const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080)]
+const SIZES: Array[Vector2i] = [Vector2i(1231, 692), Vector2i(1280, 720), Vector2i(1920, 1080)]
 const STORE := "user://music_pages_fit_test/"
 
 var _t := T.new("music_pages_fit_test")
@@ -51,6 +55,8 @@ func _run() -> void:
 		page.refresh(profile, radio)
 		await _fits("radio %dx%d" % [size.x, size.y], page, Vector2(size))
 	await _sleeve_names()
+	await _shelves(profile)
+	await _stations(profile)
 	await _radio_again(profile, radio)
 	for file: String in DirAccess.get_files_at(STORE):
 		DirAccess.remove_absolute(STORE.path_join(file))
@@ -78,6 +84,94 @@ func _sleeve_names() -> void:
 	_t.eq("a heard sleeve gives its name", named.accessibility_name, String(TuneRows.row(heard)["name"]))
 	jukebox.free()
 	await process_frame
+
+
+func _shelves(everything: Profile) -> void:
+	var some := Profile.new(STORE.path_join("some.json"))
+	var jukebox := JukeboxPage.new()
+	root.add_child(jukebox)
+	jukebox.refresh(some)
+	var wide := PackedStringArray()
+	for id: String in TuneRows.ids():
+		if _words_wide(jukebox.sleeve(id)) > JukeboxPage.ROW.x:
+			wide.append(jukebox.sleeve(id).text)
+	_t.check("every line on where to hear a song fits its row", wide.is_empty(), ", ".join(wide))
+	some.hear_tune("title")
+	jukebox.refresh(some)
+	jukebox.focus_first()
+	_t.eq("with songs of one shelf no shelf is named", _seen(jukebox.heads), [])
+	some.hear_tune("roam-1-1")
+	jukebox.refresh(some)
+	_t.eq("a shelf without a heard song is not named", _seen(jukebox.heads), ["Every Run", "Spillway Works"])
+	jukebox.folds["unheard"].grab_focus()
+	jukebox.folds["unheard"].pressed.emit()
+	_t.eq("the fold of unheard songs hands the focus to the first of them", jukebox.focused_id(), "summary-win")
+	jukebox.refresh(everything)
+	jukebox.focus_first()
+	var sizes: Array[int] = []
+	for shelf in jukebox.heads.size():
+		jukebox.heads[shelf].grab_focus()
+		jukebox.heads[shelf].pressed.emit()
+		await process_frame
+		sizes.append(_seen(TuneRows.ids().map(jukebox.sleeve)).size())
+		_t.check("shelf %d opens and keeps the focus" % shelf, jukebox.heads[shelf].has_focus())
+	_t.check("an open shelf shows a handful", sizes.min() >= 1 and sizes.max() <= JukeboxPage.HANDFUL + 1, str(sizes))
+	var last: String = TuneRows.on_shelf(0)[-1]["id"]
+	jukebox.refresh(everything, last)
+	_t.check("the song that plays shows on a shelf that is shut", jukebox.sleeve(last).visible)
+	jukebox.sleeve(last).grab_focus()
+	jukebox.refresh(everything, "")
+	_t.eq("and keeps the focus when it stops", jukebox.focused_id(), last)
+	jukebox.refresh(everything, last)
+	jukebox.focus_first()
+	_t.check("the shelf of the playing song opens first, with the song in it", jukebox.focused_id() == last and jukebox.sleeve("title").visible)
+	jukebox.free()
+	await process_frame
+
+
+func _stations(everything: Profile) -> void:
+	var radio := Radio.new()
+	var page := RadioPage.new()
+	root.add_child(page)
+	page.refresh(everything, radio)
+	page.focus_first()
+	_t.eq("a long crate opens as its stations", page.heads.size(), 7)
+	var station: String = page.heads.keys()[2]
+	page.heads[station].grab_focus()
+	page.heads[station].pressed.emit()
+	await _three_frames()
+	_t.check("a station opens and keeps the focus", page.heads[station].has_focus())
+	var songs := RadioTakes.on_station(station)
+	_t.check("with every song of it and none of another", songs.all(func(id: String) -> bool: return page.crate_row(id) != null)
+		and page.crate_row(RadioTakes.on_station(page.heads.keys()[0])[0]) == null)
+	page.refresh(everything, radio)
+	await _three_frames()
+	_t.check("a refresh leaves the focus on the station", page.heads[station].has_focus())
+	page.crate_row(songs[0]).grab_focus()
+	radio.add_to(0, songs[0])
+	page.refresh(everything, radio)
+	await _three_frames()
+	_t.eq("a song that goes on the tape keeps the focus", page.focused_id(), "c:" + String(songs[0]))
+	page.heads[station].pressed.emit()
+	await _three_frames()
+	_t.check("a second press shuts the station", page.crate_row(songs[0]) == null and page.heads[station].has_focus())
+	page.free()
+	await process_frame
+
+
+func _three_frames() -> void:
+	for i in 3:
+		await process_frame
+
+
+func _words_wide(row: Button) -> float:
+	var box := row.get_theme_stylebox("normal")
+	return box.content_margin_left + box.content_margin_right + row.get_theme_font("font").get_string_size(row.text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, row.get_theme_font_size("font_size")).x
+
+
+func _seen(rows: Array) -> Array:
+	return rows.filter(func(row: Button) -> bool: return row.visible).map(func(row: Button) -> String: return row.text)
 
 
 func _radio_again(profile: Profile, radio: Radio) -> void:

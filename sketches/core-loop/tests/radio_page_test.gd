@@ -8,7 +8,7 @@ const T := preload("res://tests/support/t.gd")
 # The radio's mixtapes at camp (design-v3/sound/RADIO.md): R on the camp opens the page; the
 # crate shows only found tracks; Space adds the focused crate track to the
 # tape and takes a tape track off; period moves a tape track down; N starts a new tape and 1
-# picks the first again; T tunes the radio to the tape; R goes back to the camp and saves. The
+# picks the first again; Enter on a button that is no track is left to that button; T tunes the radio to the tape; R goes back to the camp and saves. The
 # pause menu's Radio row turns the radio off and on.
 
 var _t := T.new("radio_page_test")
@@ -81,6 +81,9 @@ func _run() -> void:
 	_game.screen_key(KEY_SPACE)
 	await _frames(1)
 	_t.eq("Space on a tape track takes it off", radio.current_mixtape()["ids"], [a])
+	_t.eq("and the focus stays on the tape", page.focused_id(), "t:" + a)
+	page.back.grab_focus()
+	_t.check("Enter on Back is left to Back", not screens.radio_key(KEY_ENTER))
 	_game.screen_key(KEY_N)
 	_t.eq("N starts a new tape", [radio.mixtapes.size(), radio.mixtape], [2, 1])
 	_game.screen_key(KEY_1)

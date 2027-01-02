@@ -3,6 +3,7 @@ extends "res://src/ui/menu_page.gd"
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const Profile := preload("res://src/core/profile.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
@@ -13,6 +14,8 @@ const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
 const ROW := Vector2(440.0, 40.0)
 const ROWS_SHOWN := 10
 const ROW_GAP := 4
+# Up to two screens of songs are one list. A longer crate is its stations, and opens one at a time.
+const ONE_LIST := ROWS_SHOWN * 2
 
 signal track_chosen(id: String, on_tape: bool)
 signal tape_chosen(index: int)
@@ -21,6 +24,8 @@ var tune_button: Button
 var shuffle_button: Button
 var new_button: Button
 var credit_line: MusicCreditLine
+# One row for each station with a found song: a press opens it and closes the last, or shuts it again. Empty while the crate is one list.
+var heads: Dictionary[String, Button] = {}
 
 var _tapes: HBoxContainer
 var _crate: VBoxContainer
@@ -28,6 +33,11 @@ var _tape: VBoxContainer
 var _rows := {}
 var _tape_rows := {}
 var _on_air := ""
+var _station := ""
+var _songs: Array[String] = []
+var _taped: Array[String] = []
+# Where on the tape the focus last stood, for when that song is taken off.
+var _place := 0
 var _suppress_focus_audio := false
 
 
@@ -88,20 +98,22 @@ func _list(parent: Control) -> VBoxContainer:
 	return list
 
 
-static func reading(profile, radio) -> Dictionary:
-	var found: Array = []
-	for station in Radio.dial():
-		for id in RadioTakes.on_station(station):
+static func reading(profile: Profile, radio: Radio) -> Dictionary:
+	var found: Array[String] = []
+	for station: String in Radio.dial():
+		for id: String in RadioTakes.on_station(station):
 			if profile != null and profile.has_tune(id) and not id in found:
 				found.append(id)
-	for id in RadioTakes.all_ids():
+	for id: String in RadioTakes.all_ids():
 		if profile != null and profile.has_tune(id) and not id in found:
 			found.append(id)
 	return {"found": found, "tape": radio.mixtape, "ids": radio.current_mixtape()["ids"].duplicate()}
 
 
-func refresh(profile, radio) -> void:
+func refresh(profile: Profile, radio: Radio) -> void:
 	var read := reading(profile, radio)
+	_taped.assign(read["ids"] as Array)
+	_songs.assign(read["found"] as Array)
 	# Out of the row at once: for a frame with both sets the page would be too wide for the player's text size.
 	PageShell.clear_children(_tapes)
 	for i in radio.mixtapes.size():
@@ -109,43 +121,111 @@ func refresh(profile, radio) -> void:
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.set_pressed_no_signal(i == radio.mixtape)
-		b.pressed.connect(func():
+		var _pick := b.pressed.connect(func() -> void:
 			_play_ui("menu_confirm")
 			tape_chosen.emit(i))
 		_tapes.add_child(b)
-	new_button.disabled = radio.mixtapes.size() >= Radio.MAX_MIXTAPES
-	var tape_live: bool = radio.station == Radio.MIXTAPE
-	var active_track: String = String(radio.track) if tape_live else ""
-	_on_air = active_track
-	var focused := focused_id()
-	var tracks: Array = read["found"]
-	_show_credit(focused.substr(2) if focused != "" else (tracks[0] if not tracks.is_empty() else active_track))
-	_suppress_focus_audio = true
-	_fill(_crate, _rows, read["found"], false, read["ids"], active_track)
-	_fill(_tape, _tape_rows, read["ids"], true, read["ids"], active_track)
+	# One tape alone is no choice.
+	_tapes.visible = radio.mixtapes.size() > 1
+	var tape_live := radio.station == Radio.MIXTAPE
+	_on_air = radio.track if tape_live else ""
+	# A button shows while it has something to do.
+	new_button.visible = radio.mixtapes.size() < Radio.MAX_MIXTAPES and not _taped.is_empty()
+	shuffle_button.visible = _taped.size() > 1
+	tune_button.visible = tape_live or not _taped.is_empty()
 	tune_button.set_pressed_no_signal(tape_live)
+	var focused := focused_id()
+	_show_credit(focused.substr(2) if focused != "" else (_songs[0] if not _songs.is_empty() else _on_air))
+	if focused.begins_with("t:"):
+		_place = (_tape_rows[focused.substr(2)] as Control).get_index()
+	_suppress_focus_audio = true
+	_fill_crate()
+	_fill(_tape, _tape_rows, _taped, true)
+	# A full tape has no free place.
+	if _taped.size() < Radio.MAX_TRACKS:
+		_tape.add_child(EmptyPlace.new())
 	if focused != "":
 		focus(focused[0] == "t", focused.substr(2), true)
 	_suppress_focus_audio = false
 
 
-func _fill(list: VBoxContainer, rows: Dictionary, ids: Array, on_tape: bool, taped: Array, active_track := "") -> void:
-	PageShell.clear_children(list)
-	rows.clear()
-	for id in ids:
-		var row := TrackRow.new(id, id in taped and not on_tape, active_track != "" and id == active_track)
-		row.pressed.connect(func():
+# Opens one station of a long crate, or none for "". A short crate is one list, with nothing to open.
+func open_station(station: String) -> void:
+	_station = station
+	_fill_crate()
+
+
+func _fill_crate() -> void:
+	var held := ""
+	for station: String in heads:
+		if heads[station].has_focus():
+			held = station
+	PageShell.clear_children(_crate)
+	heads.clear()
+	_rows.clear()
+	if _songs.size() <= ONE_LIST:
+		_fill(_crate, _rows, _songs, false)
+		return
+	var by_station: Dictionary[String, Array] = {}
+	for id in _songs:
+		var station := RadioTakes.station_of(id)
+		if not by_station.has(station):
+			by_station[station] = []
+		by_station[station].append(id)
+	for station: String in by_station:
+		heads[station] = _head(station)
+		if station == _station:
+			_fill(_crate, _rows, by_station[station], false)
+	if heads.has(held):
+		_focus_row.call_deferred(heads[held], true)
+
+
+func _head(station: String) -> Button:
+	var btn := Button.new()
+	btn.text = Radio.station_name(station)
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.custom_minimum_size = ROW
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_override("font", UiFonts.bold())
+	btn.add_theme_font_size_override("font_size", UiTokens.LABEL)
+	btn.add_theme_color_override("font_color", Palette.SAND)
+	PageShell.dress_inset_row(btn, false, UiTokens.GAP_XS, UiTokens.GAP_L)
+	var _press := btn.pressed.connect(func() -> void:
+		_play_ui("menu_confirm")
+		open_station("" if station == _station else station)
+		_focus_row.call_deferred(heads[station], true)
+		# What came out below it is what was asked for.
+		_scroll_to.call_deferred(station))
+	var _focus := btn.focus_entered.connect(_sound_focus)
+	_crate.add_child(btn)
+	return btn
+
+
+func _scroll_to(station: String) -> void:
+	await get_tree().process_frame
+	if heads.has(station):
+		(_crate.get_parent() as ScrollContainer).scroll_vertical = int(heads[station].position.y)
+
+
+func _fill(list: VBoxContainer, rows: Dictionary, ids: Array, on_tape: bool) -> void:
+	if on_tape:
+		PageShell.clear_children(list)
+		rows.clear()
+	for id: String in ids:
+		var row := TrackRow.new(id, id in _taped and not on_tape, _on_air != "" and id == _on_air)
+		var _press := row.pressed.connect(func() -> void:
 			_play_ui("menu_confirm")
 			track_chosen.emit(id, on_tape))
-		row.focus_entered.connect(func():
+		var _read := row.focus_entered.connect(func() -> void:
 			_show_credit(id)
-			if not _suppress_focus_audio:
-				_play_ui("menu_move"))
+			_sound_focus())
 		list.add_child(row)
 		rows[id] = row
-	# A tape shows all the places it has; a crate with little in it shows that there is room.
-	for i in (Radio.MAX_TRACKS if on_tape else ROWS_SHOWN) - ids.size():
-		list.add_child(EmptyPlace.new())
+
+
+func _sound_focus() -> void:
+	if not _suppress_focus_audio:
+		_play_ui("menu_move")
 
 
 # A credited track shows its credit while focused; a credited track on the air keeps it up.
@@ -174,8 +254,11 @@ func focus(on_tape: bool, id: String, quiet := false) -> void:
 	var rows := _tape_rows if on_tape else _rows
 	if rows.has(id):
 		_focus_row.call_deferred(rows[id], quiet)
-	elif not _rows.is_empty():
-		_focus_row.call_deferred(_rows.values()[0], quiet)
+	elif on_tape and not rows.is_empty():
+		# The song is off the tape: the next one has its place.
+		_focus_row.call_deferred(rows.values()[mini(_place, rows.size() - 1)], quiet)
+	else:
+		_focus_row.call_deferred(_first_row(), quiet)
 
 
 func _focus_row(row, quiet := false) -> void:
@@ -188,10 +271,11 @@ func _focus_row(row, quiet := false) -> void:
 
 
 func focus_first() -> void:
-	if not _rows.is_empty():
-		_rows.values()[0].grab_focus()
-	else:
-		back.grab_focus()
+	_first_row().grab_focus()
+
+
+func _first_row() -> Control:
+	return _crate.get_child(0) if _crate.get_child_count() > 0 else back
 
 
 func crate_row(id: String) -> Button:
