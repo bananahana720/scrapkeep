@@ -1346,7 +1346,7 @@ func _show_wires() -> void:
 # Pulls home every machine of the player's that flies. Whether there was one.
 func _pull_all() -> bool:
 	var any := false
-	# Whom one of them has struck, and they themselves, none of this press strikes again.
+	# Whom one of them has struck (true), and they themselves (false), none of this press strikes again.
 	var met := {}
 	for id: int in _flying.keys():
 		var flight: Flight = _flying[id]
@@ -1373,7 +1373,7 @@ func _hits_the_beat() -> bool:
 
 func _pulls(id: int, hulk: Dictionary, worn: int, met: Dictionary, breaks_by: float) -> void:
 	var one := Return.new()
-	met[id] = true
+	met[id] = false
 	one.id = id
 	one.wreck = hulk
 	one.worn = worn + 1
@@ -1386,9 +1386,10 @@ func _pulls(id: int, hulk: Dictionary, worn: int, met: Dictionary, breaks_by: fl
 	returning.append(one)
 
 
-# Only what was pulled on the beat can be thrown again.
+# Only what was pulled on the beat can be thrown again, and only if that press struck somebody.
 func _is_home(one: Return) -> void:
-	if one.on_beat and one.worn <= WEARS_OUT and on() and (ringing == null or _beside.size() + 1 < _room()):
+	var struck: Dictionary = one.pulled
+	if one.on_beat and true in struck.values() and one.worn <= WEARS_OUT and on() and (ringing == null or _beside.size() + 1 < _room()):
 		_caught(one)
 	else:
 		_lost(one)

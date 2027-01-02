@@ -4,7 +4,7 @@ extends "res://tests/throw_finds_test.gd"
 # guards: src/combat/combat.gd _show_wire
 
 # What Patch throws hangs on a wire, and the next press of the gun pulls it home to where the ball is then. On its way it
-# strikes each machine on that line once. Pulled on the beat it rings again, three times at most, off the beat it is lost.
+# strikes each machine on that line once. Pulled on the beat and through somebody it rings again, three times at most, else it is lost.
 # A wall between cuts the wire. The ball keeps its speed, and what rides before it is spared.
 # PLANT --plant-no-pull -> [pulled on the beat it rings again]: every pilot throws as Sable does
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument")
@@ -23,6 +23,8 @@ const RETURNS := 3
 const FLOOR_UP_M := 200.0
 const FLOOR_M := 160.0
 const LEDGE_M := 6.0
+# So near that those of one throw, which fly side by side, meet one each.
+const IN_WAY_M := 2.5
 
 var _wires := 0
 var _shots := 0
@@ -85,19 +87,19 @@ func _plays(hz: int, weak: bool, label: String) -> void:
 	var wall := await _pull(hz, weak, {"stands": ON_LINE, "wall": 9.0})
 	_t.check(label + "a wall cuts the wire", wall.pulled == 1 and wall.hits == [0, 0] and not wall.rings and wall.over and wall.down, str(wall))
 	await _wears_out(hz, weak, label)
-	var high := await _pull(hz, weak, {"ledge": true})
+	var high := await _pull(hz, weak, {"ledge": true, "each": true})
 	_t.check(label + "it comes up to a ball that is %.0f m higher" % LEDGE_M, high.pulled == 1 and high.rings, str(high))
-	var three := await _pull(hz, weak, {"load": 3})
+	var three := await _pull(hz, weak, {"load": 3, "each": true})
 	_t.check(label + "a load of three comes home and rings", three.threw == [true, true, true] and three.pulled == 3 and three.load == 3, str(three))
-	_t.check(label + "and none of it strikes another", three.any_hit == 0, str(three))
+	_t.check(label + "and none of it strikes another", three.others == 0, str(three))
 	var stops := await _pull(hz, weak, {"clear_at": 8.0})
 	_t.check(label + "when play ends nothing is left hanging", stops.cleared and stops.over and stops.down and not stops.rings and stops.wires_after == 0, str(stops))
 
 
 # What is the same for a wreck and for a machine that lives.
 func _at_one_rate(hz: int) -> void:
-	var plain := await _pull(hz, false, {"rolls": true, "since": NEVER})
-	var pulls := await _pull(hz, false, {"rolls": true})
+	var plain := await _pull(hz, false, {"rolls": true, "since": NEVER, "each": true})
+	var pulls := await _pull(hz, false, {"rolls": true, "each": true})
 	var apart := 0.0
 	for i in mini(plain.going.size(), pulls.going.size()):
 		apart = maxf(apart, plain.going[i].distance_to(pulls.going[i]))
@@ -108,15 +110,17 @@ func _at_one_rate(hz: int) -> void:
 	_t.check("what rings before the ball is not struck, the other is", rides.hits == [1, 0], str(rides))
 	_t.check("and both are the next throw", rides.load == 2, str(rides))
 	# The second press comes less than 0.2 s after the first: hammering the gun is no answer to the beat.
-	var quick := await _pull(hz, false, {"far": 2.0})
-	_t.check("a pull right after the throw is not on the beat", quick.pulled == 1 and quick.over and not quick.rings, str(quick))
+	var quick := await _pull(hz, false, {"far": 2.0, "stands": ON_LINE})
+	_t.check("a pull right after the throw is not on the beat", quick.pulled == 1 and quick.hits == [1, 1] and quick.over and not quick.rings, str(quick))
+	var empty := await _pull(hz, false, {})
+	_t.check("pulled on the beat along an empty line it is lost", empty.pulled == 1 and empty.any_hit == 0 and empty.over and empty.down and not empty.rings, str(empty))
 	# Those it breaks on its way must not take its place.
 	var breaks := await _pull(hz, false, {"stands": [Vector2(4.0, 0.0), Vector2(8.0, 0.0), Vector2(12.0, 0.0)], "hp": 5.0, "toward": true})
 	_t.check("it rings again also when it broke three on its way", breaks.hits == [1, 1, 1] and breaks.rings, str(breaks))
 	# A machine that lives and two wrecks in one throw.
-	var mixed := await _pull(hz, false, {"load": 3, "mixed": true})
+	var mixed := await _pull(hz, false, {"load": 3, "mixed": true, "each": true})
 	_t.check("a machine and two wrecks of one throw come home and ring", mixed.pulled == 3 and mixed.load == 3, str(mixed))
-	_t.check("and the wrecks do not strike the machine", mixed.any_hit == 0, str(mixed))
+	_t.check("and the wrecks do not strike the machine", mixed.others == 0, str(mixed))
 	# Pulled right after the throw they still fly close side by side.
 	var close := await _pull(hz, false, {"load": 3, "mixed": true, "far": 2.0})
 	_t.check("nor right after the throw", close.pulled == 3 and close.any_hit == 0, str(close))
@@ -182,6 +186,14 @@ func _tough_at(at: Vector3, hp := 1000.0) -> Node3D:
 	return stands
 
 
+# One that stands, or hangs, on the line from there to the ball.
+func _in_its_way(from: Vector3) -> Node3D:
+	var stands := _tough_at(from)
+	stands.global_position = from + (_game.player.ball_position() - from).normalized() * IN_WAY_M
+	stands.force_update_transform()
+	return stands
+
+
 func _ledge_under(ball: Vector3) -> void:
 	_wall_across(ball, Vector3.BACK, Vector3.FORWARD)
 	var ledge := _walls.back() as Node3D
@@ -235,7 +247,7 @@ func _pull(hz: int, weak: bool, how: Dictionary) -> Dictionary:
 	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(60.0))
 	_wires = 0
 	await _press((from + way * 18.0 - _game.player.ball_position()).slide(Vector3.UP))
-	var out := {"pulled": 0, "rings": false, "load": 0, "hits": [], "any_hit": 0, "over": false, "down": false, "shots": 0, "wires_out": 0,
+	var out := {"pulled": 0, "rings": false, "load": 0, "hits": [], "any_hit": 0, "others": 0, "over": false, "down": false, "shots": 0, "wires_out": 0,
 		"wires_home": 0, "wires_after": 0, "cleared": false, "took": 0.0, "going": []}
 	var at := Vector3.INF
 	for i in hz:
@@ -251,7 +263,8 @@ func _pull(hz: int, weak: bool, how: Dictionary) -> Dictionary:
 	var ball: Vector3 = _game.player.ball_position()
 	var line := (ball - at).slide(Vector3.UP).normalized()
 	if not how.get("rolls", false):
-		line = line.rotated(Vector3.UP, deg_to_rad(40.0))
+		# Three fly side by side, and a line aside would lead one over the place of another.
+		line = line.rotated(Vector3.UP, deg_to_rad(0.0 if how.has("load") and how.has("each") else 40.0))
 	var aside := line.cross(Vector3.UP)
 	var place := func(to: Vector2) -> Vector3: return Vector3(at.x, ball.y, at.z) + line * to.x + aside * to.y
 	if not how.get("rolls", false):
@@ -262,6 +275,9 @@ func _pull(hz: int, weak: bool, how: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for to: Vector2 in how.get("stands", []):
 		ids.append(_tough_at(place.call(to), how.get("hp", 1000.0)).get_instance_id())
+	if how.get("each", false):
+		for n in int(how.get("load", 1)):
+			ids.append(_in_its_way(throws.flying(n).at()).get_instance_id())
 	if how.has("wall"):
 		_wall_across(place.call(Vector2(how["wall"], 0.0)), line, -line)
 		_walls.back().look_at(_walls.back().global_position + line)
@@ -312,6 +328,7 @@ func _pull(hz: int, weak: bool, how: Dictionary) -> Dictionary:
 	out.wires_after = _wires if out.cleared else 0
 	out.hits = ids.map(func(id: int) -> int: return _hit.count(id))
 	out.any_hit = _hit.size()
+	out.others = _hit.filter(func(id: int) -> bool: return not id in ids).size()
 	out.shots = _shots
 	out.down = _is_down(wreck)
 	_tear_down()
@@ -340,6 +357,7 @@ func _wears_out(hz: int, weak: bool, label: String) -> void:
 			break
 		# Every throw begins at the same place, or the last ones would leave the park.
 		_game.player.reset_to(start, Vector3.BACK * BANK_MPS)
+		var stands := _in_its_way(throws.flying(0).at())
 		_source.press = {"fire_pressed": true}
 		await physics_frame
 		await physics_frame
@@ -349,6 +367,7 @@ func _wears_out(hz: int, weak: bool, label: String) -> void:
 				break
 			await physics_frame
 		returns += int(_rings_again())
+		stands.free()
 		for i in int(0.1 * hz):
 			await physics_frame
 	_t.check(label + "it rings again three times and no more", returns == RETURNS and pulls == RETURNS + 1 and _threw.size() == RETURNS + 1,
