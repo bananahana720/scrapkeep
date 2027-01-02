@@ -165,6 +165,7 @@ func _planted_rows() -> void:
 		func(p): _row(p, "event_rows", "pool_flood")["route_change"]["closes"] = ["no_route"])
 	# An activity row's optional face is a nonzero [x, z].
 	_plant("zero activity face", "wash_camp", "type", func(p): p["activity_rows"][0]["face"] = [0, 0])
+	_plant("a cache with a wall that says it has no door", "wash_camp", "type", func(p): p["activity_rows"][0].merge({"activity": "cracked_cache", "doorless": true}, true))
 	_plant("activity face not a pair", "wash_camp", "type", func(p): p["activity_rows"][0]["face"] = "south")
 	# An activity pack names a kind spawn_enemy cannot make, or an enemy camp has no pack.
 	_plant("unknown activity pack kind", "wash_camp", "reference", func(p): p["activity_rows"][0]["pack"] = ["chaser", "lobbr"])

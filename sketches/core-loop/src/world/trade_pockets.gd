@@ -215,13 +215,13 @@ static func curse_tier(rng: RandomNumberGenerator) -> int:
 static func doors(map) -> Array:
 	var out := []
 	for row in map.park.activity_rows:
-		var apart: float = Placement.RING_M if row.get("doorless", false) else Placement.DOOR_DOOR_M
+		var apart: float = Placement.RING_M if "doorless" in row else Placement.DOOR_DOOR_M
 		out.append({"id": String(row.id), "at": Vector2(row.at[0], row.at[1]), "apart": apart})
 	for row in map.park.contraption_rows:
 		if row.has("door"):
-			out.append({"id": String(row.id), "at": Vector2(row.door.at[0], row.door.at[1])})
+			out.append({"id": String(row.id), "at": Vector2(row.door.at[0], row.door.at[1]), "apart": Placement.DOOR_DOOR_M})
 		elif row.get("cache") is Dictionary and row.cache.has("face"):
-			out.append({"id": String(row.id), "at": Vector2(row.at[0], row.at[1])})
+			out.append({"id": String(row.id), "at": Vector2(row.at[0], row.at[1]), "apart": Placement.DOOR_DOOR_M})
 	return out
 
 static func candidates(graph, map) -> PackedInt32Array:

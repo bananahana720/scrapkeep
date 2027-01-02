@@ -180,9 +180,11 @@ func _stop_at() -> Vector3:
 
 
 # Everything here that the lamp may show, as core/park_first.gd wants it told.
-func offers(road_at := _on_road(ctx.player.shown_position())) -> Array:
+func offers(road_at := Vector2.INF) -> Array:
 	var world = ctx.root.world
 	var ball: Vector3 = ctx.player.shown_position()
+	if not road_at.is_finite():
+		road_at = _on_road(ball)
 	var from: float = _graph.d_spawn(road_at)
 	var left: float = _graph.d_landmark(road_at)
 	var warden: Vector3 = ctx.flow.warden.global_position

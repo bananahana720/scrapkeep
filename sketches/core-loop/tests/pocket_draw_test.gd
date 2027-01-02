@@ -217,7 +217,7 @@ func _audit(graph, map, specs: Array, trade: Dictionary, from_line: PackedFloat3
 	var ids := {}
 	var doors: Array = Trade.doors(map)
 	if not trade.is_empty():
-		doors.append({"at": trade.at})
+		doors.append({"at": trade.at, "apart": Rules.DOOR_DOOR_M})
 	var sorted: Array = specs.duplicate()
 	sorted.sort_custom(func(a, b): return from_line[a.node] < from_line[b.node])
 	for spec in specs:
@@ -238,7 +238,7 @@ func _audit(graph, map, specs: Array, trade: Dictionary, from_line: PackedFloat3
 		for existing in doors:
 			var nearest := Vector2(clampf(existing.at.x, box.position.x, box.end.x), clampf(existing.at.y, box.position.y, box.end.y))
 			t.check("door-ring: entire drawn footprint outside 40m", nearest.distance_to(existing.at) > Rules.RING_M)
-			t.check("door to existing door minimum, and only the ring to a thing without a door", door.distance_to(existing.at) >= existing.get("apart", Rules.DOOR_DOOR_M))
+			t.check("door to existing door minimum, and only the ring to a thing without a door", door.distance_to(existing.at) >= existing["apart"])
 		for other in specs:
 			if other != spec:
 				var od: Vector2 = other.at + Vector2(other.interior.entrances[0].at[0], other.interior.entrances[0].at[1]).rotated(other.get("turn", 0) * PI * 0.5)

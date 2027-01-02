@@ -209,7 +209,8 @@ func _check_pocket_builds() -> void:
 
 func _check_pocket_draw_w2w3() -> void:
 	# 9764585995 stands the Pit's drawn rooms on its north-west bench, whose ground has room for 71.
-	# The Sinkhole fills 3 drawn slots too, on a 0.7 km2 floor that its routes mostly cover: its ground has room for 54.
+	# The Sinkhole fills 3 drawn slots too, on a 0.7 km2 floor that its routes mostly cover. It has room for 108:
+	# 71 in the west and 37 in the east, since its two things in the open keep only their ring clear.
 	# The Islands (ec135f37f3) and the Crown (53fe4a13f9) say in their files that they have no outer rooms: there none may stand.
 	var min_anchors := {"park_pit": 71, "park_sinkhole": 100}
 	for stage in [3, 4, 5, 6]:
