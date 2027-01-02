@@ -813,6 +813,7 @@ static func piece(part_id: String) -> Node3D:
 		var own_foot := TierMark.foot(rarity, mat)
 		if own_foot != null:
 			root.add_child(own_foot)
+		BodyPixels.mark_all(root)
 		return root
 	var shape := PartShapes.own_mesh(part_id)
 	if shape != null:
@@ -822,6 +823,7 @@ static func piece(part_id: String) -> Node3D:
 			shape_foot.scale = Vector3.ONE * FOOT_UNDER_SHAPE
 			root.add_child(shape_foot)
 			(root.get_node(SHAPE_NODE) as Node3D).position.y += SHAPE_ON_FOOT
+		BodyPixels.mark_all(root)
 		return root
 	var crafted := MeshInstance3D.new()
 	crafted.name = CRAFTED_NODE

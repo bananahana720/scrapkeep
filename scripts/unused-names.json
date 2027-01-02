@@ -111,11 +111,6 @@
   "src/presentation/weather_audio.gd": [
     "event_streams"
   ],
-  "src/presentation/world23_chunk_craft.gd": [
-    "DETAIL_TEX_PATH",
-    "_detail_tex",
-    "detail_texture"
-  ],
   "src/presentation/world_fx/world_fx.gd": [
     "live_ceiling"
   ],

@@ -17,12 +17,19 @@ const Roster := preload("res://src/combat/roster.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const CharacterSurface := preload("res://src/presentation/character_surface.gd")
+const Accretion := preload("res://src/build/accretion.gd")
+const Parts := preload("res://src/build/parts.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const SlagTongue := preload("res://src/combat/slag_tongue.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
+const CodeMaterials := preload("res://tools/code_materials.gd")
+const CodeMaterialList := preload("res://src/presentation/code_materials.gd")
+const WardenReactor := preload("res://src/combat/warden_reactor.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const EliteMaterials := preload("res://src/combat/elite_attachment_materials.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -33,6 +40,8 @@ const WARDENS: Array[Dictionary] = [{"family": "reactor", "stage": 1}, {"family"
 
 var _t := T.new("body_pixels_test")
 var _world := Node3D.new()
+# The bodies' shaders that the game writes as text.
+var _written := {}
 var _ball := Ball.new()
 
 
@@ -84,6 +93,8 @@ func _run() -> void:
 		await _machine("warden " + String(warden.family), BakeWarm.kit_of("warden"), warden.merged({"kind": "warden", "harpoon_anchor": true}))
 	await _bosses()
 	_pilot()
+	_worn_parts()
+	_shipped()
 	_ground()
 	_world.queue_free()
 	await process_frame
@@ -150,6 +161,38 @@ func _say_bare(what: String, body: Node3D) -> void:
 	_check(what + ": no paint of it takes the light", not parts.is_empty() and bare.is_empty(), ", ".join(bare))
 
 
+func _note_texts(parts: Array) -> void:
+	for part: GeometryInstance3D in parts:
+		for paint in BodyPixels.paints(part):
+			var look := paint as ShaderMaterial
+			if look != null and look.shader.resource_path == "" and look.shader.code.contains(BodyPixels.LINE):
+				_written[look.shader.code] = part.name
+
+
+# Every part the ball can wear, whichever way its shape is made.
+func _worn_parts() -> void:
+	var bare := PackedStringArray()
+	for id: String in Parts.ids():
+		var piece := Accretion.piece(id)
+		_world.add_child(piece)
+		if not _bare(piece.find_children("*", "GeometryInstance3D", true, false)).is_empty():
+			bare += PackedStringArray([id])
+	_check("no part that the ball wears takes the light", Parts.ids().size() > 20 and bare.is_empty(), ", ".join(bare))
+
+
+# An export translates a shader that is not in this list on the player's machine, and the picture stands still for it.
+func _shipped() -> void:
+	for shader: Shader in [InkOutline.ink("enemy"), EnemyModelKit.shared_archetype_material("burrow_basalt")].map(func(paint: ShaderMaterial) -> Shader: return paint.shader) + [EliteMaterials.shader(), WardenReactor.sheet_material().shader]:
+		_written[shader.code] = "a shared paint"
+	var listed := {}
+	for paint: Material in (load(CodeMaterials.OUT) as CodeMaterialList).materials:
+		var look := paint as ShaderMaterial
+		if look != null and look.shader != null:
+			listed[look.shader.code] = true
+	var missing := _written.keys().filter(func(code: String) -> bool: return not listed.has(code)).map(func(code: String) -> String: return _written[code])
+	_check("every body's shader is shipped as the game writes it", _written.size() > 2 and missing.is_empty(), "%d, missing for %s" % [_written.size(), missing])
+
+
 # Whether the light leaves out what this paint draws. What lets the ground through needs no number.
 static func _leaves_out(paint: Material) -> bool:
 	var own := paint as BaseMaterial3D
@@ -166,6 +209,7 @@ static func _lies(paint: Material) -> bool:
 
 
 func _bare(parts: Array) -> PackedStringArray:
+	_note_texts(parts)
 	var out := PackedStringArray()
 	for part: GeometryInstance3D in parts:
 		if part.get_meta(BodyPixels.GROUND, false):
