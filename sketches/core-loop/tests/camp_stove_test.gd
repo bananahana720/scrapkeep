@@ -57,4 +57,24 @@ func _run() -> void:
 		var still := _wait(2.0, 5.0, rate, false)
 		_t.check("%d: with reduced motion it hangs still" % rate, still.x - still.y < 0.001, str(still))
 		_stove.free()
+	_check_model()
 	quit(_t.verdict())
+
+
+# The model and the points the yard reads from it: the smoke comes out of the pipe, the door fills its hole.
+func _check_model() -> void:
+	var made: Node3D = (load("res://assets/models/camp/people/moss_place.glb") as PackedScene).instantiate()
+	var iron := made.find_child("camp_stove", true, false) as MeshInstance3D
+	var door := made.find_child("Door", true, false) as MeshInstance3D
+	var smoke := made.find_child("smoke", true, false) as Node3D
+	var mouth := AABB(smoke.position, Vector3.ZERO)
+	var found := false
+	for corner: Vector3 in iron.mesh.get_faces():
+		var at := iron.transform * corner
+		if at.y > 1.74:
+			mouth = mouth.expand(at) if found else AABB(at, Vector3.ZERO)
+			found = true
+	var _rises: bool = _t.check("the smoke rises from the mouth of the pipe", found and mouth.grow(0.1).has_point(smoke.position), "%s in %s" % [smoke.position, mouth])
+	var leaf := door.transform.origin + door.get_aabb().get_center()
+	var _fits: bool = _t.check("the door hangs in the front of the stove", (iron.transform * iron.get_aabb()).grow(0.05).has_point(leaf), str(leaf))
+	made.free()
