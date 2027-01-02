@@ -57,6 +57,8 @@ const SPECS := [
 	{"key": "harpoon_lock_deg", "label": "Harpoon lock (deg)", "min": 0.0, "max": 35.0, "step": 0.5, "value": 20.0},
 	{"key": "companion_stub", "label": "Companion stub pieces", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["off", "on"]},
 	{"key": "actives", "label": "Active slot", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
+	{"key": "crew", "label": "Tally's crew", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["off", "on"]},
+	{"key": "crew_button", "label": "Whistle on right click", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["special key", "on"]},
 	{"key": "profile", "label": "Launch set", "min": 0.0, "max": 2.0, "step": 1.0, "value": 0.0, "options": ["default", "sitting", "sitting-earned"]},
 	{"key": "harpoon_rewind", "label": "Harpoon rewind (s)", "min": 0.0, "max": 3.0, "step": 0.1, "value": 1.0},
 	{"key": "grip", "label": "Wall grip", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},

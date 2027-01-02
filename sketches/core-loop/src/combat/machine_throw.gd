@@ -74,6 +74,8 @@ const BURSTS := "bursts"
 const FETCHES := "fetches"
 # Tally's on the beat plants a beacon where it first strikes, or where it has run out (throw_beacon.gd), and flies on.
 const PLANTS := "plants"
+# What Tally throws gets up as a helper where it ends (tally_crew.gd).
+const RAISES := "raises"
 const BURST_M := 7.0
 const BURST_FEW := 2
 const BURST_MANY := 6
@@ -169,6 +171,8 @@ class Flight:
 	var returns := false
 	# Whether it plants a beacon where it ends.
 	var plants := false
+	# What it was, if it gets up as a helper where it ends.
+	var raises := {}
 	var worn := 0
 	var breaks := BREAKS[0]
 	var met := {}
@@ -197,6 +201,9 @@ var style: Callable
 var burst: Callable
 # Plants the beacon of a throw at a place.
 var plant: Callable
+# (enemy) -> what it was, and (what it was, at): it gets up there as a helper.
+var facts: Callable
+var recruit: Callable
 # () -> how many machines the next throw on the beat would send on, and the same, spent. Without a table in the park nobody sets them.
 var fly_on: Callable
 var take_fly_on: Callable
@@ -681,6 +688,7 @@ func _send_off(held: Ring, sight: Vector3, on_beat: bool, taken: Dictionary, mat
 		flight.back = held.back
 		flight.returns = held.side == 0.0 and on_beat and _style() == FETCHES
 		flight.plants = held.side == 0.0 and on_beat and _style() == PLANTS
+		flight.raises = facts.call(held.enemy) if _style() == RAISES else {}
 		flight.worn = held.worn
 		flight.sends = sends
 		flight.breaks = share
@@ -699,6 +707,7 @@ func _send_off(held: Ring, sight: Vector3, on_beat: bool, taken: Dictionary, mat
 		held.wreck["sends"] = sends
 		held.wreck["returns"] = held.side == 0.0 and on_beat and _style() == FETCHES
 		held.wreck["plants"] = held.side == 0.0 and on_beat and _style() == PLANTS
+		held.wreck["raises"] = held.wreck.get("was", {}) if _style() == RAISES else {}
 		held.wreck["worn"] = held.worn
 		held.wreck["breaks"] = share
 		if lob_s > 0.0:
@@ -736,6 +745,7 @@ func _flies_on(enemy: EnemyBase, flight: Flight) -> void:
 		hulk["sends"] = flight.sends
 		hulk["returns"] = flight.returns
 		hulk["plants"] = flight.plants
+		hulk["raises"] = flight.raises
 		hulk["worn"] = flight.worn
 		if flight.until == -INF:
 			hulk["left"] = 0.0
@@ -937,6 +947,9 @@ func has_hit(carrier: Node3D, victim: Node3D, speed: float) -> bool:
 		# Its wreck stays where it broke.
 		var _done: bool = _flying.erase(id)
 	strike.call(enemy, "pin", force)
+	if spent and not flight.raises.is_empty():
+		_recruits(enemy, flight)
+		return false
 	if not is_instance_valid(enemy) or enemy.is_dead():
 		return skips
 	if spent:
@@ -1009,6 +1022,11 @@ func _off(speed: Vector3, normal: Vector3, at: Vector3, met: Dictionary) -> Vect
 # Whether a wreck whose flight is over comes back to the ball and rings again. Only a throw on the beat does, only once,
 # and never while another one rings.
 func comes_back(hulk: Dictionary) -> bool:
+	var was: Dictionary = hulk.get("raises", {})
+	if not was.is_empty():
+		var _raised: bool = hulk.erase("raises")
+		recruit.call(was, hulk["at"])
+		return false
 	if hulk.get("plants", false):
 		var _planted: bool = hulk.erase("plants")
 		plant.call(hulk["at"])
@@ -1030,7 +1048,18 @@ func comes_back(hulk: Dictionary) -> bool:
 	return true
 
 
+# One that still lives when its flight ends changes sides there.
+func _recruits(enemy: EnemyBase, flight: Flight) -> void:
+	var at := enemy.global_position
+	if not enemy.is_dead():
+		var _dealt := enemy.take_damage(enemy.hp)
+	recruit.call(flight.raises, at)
+
+
 func _live_comes_back(enemy: EnemyBase, flight: Flight) -> void:
+	if enemy != null and not enemy.is_dead() and not flight.raises.is_empty():
+		_recruits(enemy, flight)
+		return
 	if enemy != null and not enemy.is_dead() and flight.plants:
 		plant.call(enemy.global_position)
 	if enemy != null and not enemy.is_dead() and flight.returns:
@@ -1148,6 +1177,31 @@ func _bring_back(delta: float) -> void:
 			enemy.velocity.y = flies.y
 		else:
 			one.wreck["vel"] = flies
+
+
+func has_room() -> bool:
+	return ringing == null or (not _is_far(ringing) and _beside.size() + 1 < _room())
+
+
+## A helper that came home rings as a machine that the ball rammed.
+func takes_up(hulk: Dictionary) -> void:
+	hulk["whole"] = true
+	hulk["rides"] = true
+	var one := Return.new()
+	one.id = hulk["of"]
+	one.wreck = hulk
+	_caught(one)
+
+
+## The machine nearest to the middle of the view, in reach of a throw and in sight, or null.
+func looked_at() -> Node3D:
+	var sight: Vector3 = looks.call()
+	return _nearest_to(sight, player.ball_position(), NEAR_LINE, {}, player.ball_position())
+
+
+## How fast what the player sends off flies.
+func sends_mps(on_beat: bool) -> float:
+	return _mps(on_beat)
 
 
 func _caught(one: Return) -> void:

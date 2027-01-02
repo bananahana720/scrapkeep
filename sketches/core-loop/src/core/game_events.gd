@@ -80,6 +80,11 @@ signal machine_loaded(enemy: Node3D, count: int)
 signal machine_thrown(enemy: Node3D, from: Vector3, way: Vector3, on_beat: bool)
 signal enemy_struck(enemy: Node3D, kind: String, force: float)
 signal shot_fired(weapon_id: String, from: Vector3, to: Vector3)
+# Tally called the crew: home, or at a machine, and so many heard it. None: nobody was there to hear.
+@warning_ignore("unused_signal")
+signal crew_called(home: bool, on_beat: bool, heard: int)
+@warning_ignore("unused_signal")
+signal crew_joined(at: Vector3)
 signal special_used(special_id: String, at: Vector3)
 signal strike_deflected(enemy: Node3D, kind: String, punch: float, plating: float)
 

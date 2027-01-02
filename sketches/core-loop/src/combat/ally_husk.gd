@@ -145,6 +145,8 @@ var takeovers_interrupted := 0
 var takeovers_completed := 0
 
 var _surge_window := 0.0
+# (unit, delta): whoever leads them, in place of their own head (tally_crew.gd). It may be empty.
+var leader := Callable()
 
 
 class HuskUnit extends Node3D:
@@ -189,8 +191,16 @@ class HuskUnit extends Node3D:
 	var lunge_dir := Vector3.FORWARD
 	var lunge_origin := Vector3.ZERO
 
+	# Before the ball, or thrown.
+	var in_hand := false
+	var flies: AllyHuskLook.CrewLook = null
+
 	var look: Dictionary = {}
 	var zone: AllyHuskLook.AllyZone = null
+
+
+	func faces(dir: Vector3, delta: float) -> void:
+		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(1.0, delta * 10.0))
 
 
 	func is_overclocked() -> bool:
@@ -316,6 +326,22 @@ func record_wreck(enemy: Node3D) -> Dictionary:
 	}
 	wrecks.append(entry)
 	return entry
+
+
+## What is known of a machine that could get up as a helper, or {}.
+static func facts_of(enemy: EnemyBase) -> Dictionary:
+	if enemy == null or not enemy.is_fleet_husk_eligible():
+		return {}
+	return {"kind": enemy.kind, "elite": bool(enemy.get_meta("elite_pack", false)) or enemy.has_meta("elite_affix"),
+		"radius": enemy.radius, "half_height": enemy.half_height}
+
+
+func raise_from(facts: Dictionary, at: Vector3) -> HuskUnit:
+	return _raise_wreck(facts.merged({"at": at}))
+
+
+func ground_at(at: Vector3) -> Vector3:
+	return _ground_point(at)
 
 
 func raise_in_radius(at: Vector3, radius: float) -> Array:
@@ -459,6 +485,10 @@ func step(delta: float, enemies: Array) -> void:
 				_free_husk(h)
 				continue
 
+		if leader.is_valid():
+			leader.call(h, delta)
+			kept.append(h)
+			continue
 		_step_husk_ai(h, delta, enemies, hc)
 		AllyHuskLook.update_husk_look(h.look, clampf(h.shift_left / SHIFT_SECONDS, 0.0, 1.0), h.is_overclocked(), delta)
 		kept.append(h)
@@ -471,9 +501,12 @@ func _raise_wreck(w: Dictionary) -> HuskUnit:
 	var cap := seat_cap()
 	if cost > cap:
 		return null
-	while seats_used() + cost > cap and not husks.is_empty():
-		var oldest: HuskUnit = husks.pop_front()
-		_free_husk(oldest)
+	while seats_used() + cost > cap:
+		var free := husks.filter(func(h: HuskUnit) -> bool: return not h.in_hand)
+		if free.is_empty():
+			return null
+		husks.erase(free[0])
+		_free_husk(free[0])
 	_free_marker(w)
 
 	var kind := String(w.get("kind", "chaser"))
@@ -503,7 +536,10 @@ func _raise_wreck(w: Dictionary) -> HuskUnit:
 	unit.position = at
 	ctx.root.add_child(unit)
 	unit.add_to_group(GROUP)
-	unit.look = AllyHuskLook.attach_husk_look(unit, kind, unit.body_radius, unit.half_height, elite)
+	if leader.is_valid():
+		unit.flies = AllyHuskLook.attach_crew_look(unit, kind, unit.body_radius, unit.half_height)
+	else:
+		unit.look = AllyHuskLook.attach_husk_look(unit, kind, unit.body_radius, unit.half_height, elite)
 	husks.append(unit)
 	raises_total += 1
 

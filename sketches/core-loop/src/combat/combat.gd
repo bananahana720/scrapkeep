@@ -96,6 +96,7 @@ const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const ThrowBeacon := preload("res://src/combat/throw_beacon.gd")
+const TallyCrew := preload("res://src/combat/tally_crew.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -295,6 +296,7 @@ var _pinned := {}
 var _hulks: Array = []
 var machine_throw := MachineThrow.new()
 var throw_beacon := ThrowBeacon.new()
+var crew := TallyCrew.new()
 var pins := 0
 var _proc_ready := {}
 var _echo := {}
@@ -2339,6 +2341,7 @@ func _physics_process(delta: float) -> void:
 	machine_throw.step(delta)
 	throw_beacon.step(delta)
 	machine_throw.quiet_the_gun()
+	crew.hears(delta)
 	if intent.fire_pressed and ctx.player.gun_silent():
 		_refuse_cast(AbilityState.WEAPON, "jammed")
 	if intent.fire_pressed and _carrying():
@@ -2431,6 +2434,7 @@ func _physics_process(delta: float) -> void:
 			if ally_husks.husks.size() == 1 and is_instance_valid(ally_husks.husks[0])
 			else enemies
 		)
+		ally_husks.leader = crew.moves if crew.on() else Callable()
 		ally_husks.step(delta, husk_enemies)
 	if orbitals != null:
 		if not horde_active or (tick & 1) == 1:
@@ -6871,9 +6875,34 @@ func _wire_throw() -> void:
 		if not under.is_empty():
 			throw_beacon.plant(under["position"])
 	machine_throw.hands_full = _carrying
-	machine_throw.style = func() -> String: return ctx.run.class_def.throws if ctx.run.class_def != null else ""
+	machine_throw.style = func() -> String: return MachineThrow.RAISES if crew.on() else ctx.run.class_def.throws if ctx.run.class_def != null else ""
+	_wire_crew()
 	var _heard := events.enemy_walled.connect(machine_throw.live_walled)
 	var _linked := events.enemy_struck.connect(_ring_rammed)
+
+
+func _wire_crew() -> void:
+	var helpers: AllyHusk = ally_husks
+	var ball: PlayerBall = ctx.player
+	var events: GameEvents = ctx.events
+	crew.player = ball
+	crew.tuning = ctx.tuning
+	crew.husks = helpers
+	crew.throws = machine_throw
+	crew.leads = func() -> bool: return ctx.run.class_def != null and ctx.run.class_def.leads_crew
+	crew.pin = _pin
+	crew.heft = heft
+	crew.near = func(at: Vector3, reach: float) -> Array: return spatial_hash.query_radius(at, reach, 2.5)
+	crew.carry = func(hulk: Dictionary) -> bool:
+		if _hulks_full():
+			return false
+		_hulks.append(hulk)
+		return true
+	machine_throw.facts = AllyHusk.facts_of
+	machine_throw.recruit = crew.raise
+	var _calls_heard := crew.called.connect(events.crew_called.emit)
+	var _up_heard := crew.joined.connect(events.crew_joined.emit)
+	ball.owns_right_click = crew.whistles_by_hook
 
 
 func _ring_rammed(enemy: Node3D, kind: String, _force: float) -> void:
@@ -6896,7 +6925,7 @@ func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> Dictionary:
 	if speed <= Weapons.PIN_MIN_SPEED or flat.length_squared() < 0.0001 or not is_instance_valid(enemy) or enemy.get("swarm") != null:
 		return {}
 	var hulk := {"at": enemy.global_position, "vel": flat.normalized() * speed, "radius": _hull(enemy), "of": enemy.get_instance_id(),
-		"left": Weapons.HULK_SECONDS, "hit": {enemy.get_instance_id(): true}, "mult": heft()}
+		"left": Weapons.HULK_SECONDS, "hit": {enemy.get_instance_id(): true}, "mult": heft(), "was": AllyHusk.facts_of(enemy as EnemyBase)}
 	_hulks.append(hulk)
 	_shows_wreck(enemy, hulk)
 	return hulk
@@ -7558,6 +7587,7 @@ func _on_player_died() -> void:
 	_clear_consumables_runtime()
 	if ally_husks != null:
 		ally_husks.reset()
+		crew.clear()
 	if orbitals != null:
 		orbitals.reset_attempt()
 	if relic_swaps != null: relic_swaps.reset()
@@ -7621,6 +7651,7 @@ func _start_attempt() -> void:
 	_clear_consumables_runtime()
 	if ally_husks != null:
 		ally_husks.reset()
+		crew.clear()
 	if orbitals != null:
 		orbitals.reset_attempt()
 	if relic_swaps != null: relic_swaps.reset()

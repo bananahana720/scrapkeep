@@ -104,6 +104,9 @@ var indicator: Node3D
 var intent := Intent.new()
 # Whether the player struck out in this tick, read before any tool takes the press for itself.
 var struck_out := false
+# A pilot whose right click is a move of their own (tally_crew.gd): the hook hears nothing, and this is true on the press.
+var owns_right_click := Callable()
+var called := false
 var source = Intent.Source.new()
 var drive_basis := Basis.IDENTITY
 # Where the player looks, for aim and facing. Null while the held keys are read in the view's own
@@ -1070,6 +1073,12 @@ func _physics_process(delta: float) -> void:
 	_step_drags(delta)
 	source.poll(intent)
 	struck_out = intent.strikes_out()
+	called = false
+	if owns_right_click.is_valid() and owns_right_click.call():
+		called = intent.harpoon_pressed
+		intent.harpoon_pressed = false
+		intent.harpoon_held = false
+		intent.harpoon_released = false
 	if _resting and (intent.move != Vector2.ZERO or intent.starts_a_move() or intent.special_pressed or intent.ultimate_pressed or intent.active_pressed or intent.winch_held):
 		_end_rest()
 	_route_slots(delta)
