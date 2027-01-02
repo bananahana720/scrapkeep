@@ -79,6 +79,11 @@ func _packed() -> void:
 	var starts := [["in an agent's shell", [], {"CLAUDECODE": "1"}], ["without sound", ["--audio-driver", "Dummy"], {}]]
 	for start: Array in starts:
 		_refused("the packed game %s, where the source ran," % start[0], ["--main-pack", pack] + start[1], start[2], game)
+	var played := _start(["--main-pack", pack], {}, game)
+	_t.check("the owner's own start of the packed game, where the source ran, plays on the real saves (exit %d, %s)" % [played.code, played.left],
+		played.code == 0 and "main.txt" in played.left)
+	_refused("a robot in the packed game, where the source ran,", ["--main-pack", pack, "--", "--self-play"], {}, game)
+	_refused("the packed game without a window, where the source ran,", ["--headless", "--main-pack", pack], {}, game)
 	DirAccess.remove_absolute(_mark)
 	for start: Array in starts:
 		var ran := _start(["--main-pack", pack] + start[1], start[2], game)
