@@ -178,6 +178,11 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit := FlowStates.ExitTransition.new()
+var _exit_ride: Variant:
+	get:
+		return _exit.exit_ride
+	set(value):
+		_exit.exit_ride = value
 # Whether a piece hangs within the ball's reach. The racks say so.
 var piece_in_reach := Callable()
 var _passed := PassedArches.new()
@@ -2744,6 +2749,6 @@ func _set_state(next: int) -> void:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):
 			_exit.exit_net = map.exit_net()
-			_exit.exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage), Callable(ctx.terrain, "height"))
+			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage), Callable(ctx.terrain, "height"))
 	phase = next_phase
 	ctx.events.flow_changed.emit(NAMES[next_phase])
