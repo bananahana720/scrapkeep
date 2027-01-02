@@ -388,6 +388,7 @@ func along_rail(ball: Vector3, aim: Dictionary) -> Dictionary:
 		p = plan(leg["to"], aim)
 	else:
 		p.merge({"to": leg["to"], "target": null, "beats": 0, "flight": 0.0, "legs": []}, true)
+		p.erase("hover")
 	_rail_reach = 0.0
 	p["path"] = "rail"
 	p["from"] = ball
