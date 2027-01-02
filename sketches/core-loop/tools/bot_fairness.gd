@@ -149,6 +149,11 @@ func _scan(mark: bool) -> Array:
 			var t = node.telegraph()
 			if t != null:
 				_add(out, ids, t, String(node.get("kind")), ball, mark)
+			# A Warden with a machine of his own has signs of his own.
+			var machine: Variant = node.get("mount_driver")
+			if machine is Object and machine.has_method("telegraphs") and not node.is_dead():
+				for row: Dictionary in machine.telegraphs(node, ball):
+					_add_row(out, ids, row["id"], "world", String(node.get("kind")), row["covers"], mark)
 	for child in game.get_children():
 		if child.is_queued_for_deletion():
 			continue
