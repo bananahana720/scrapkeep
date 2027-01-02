@@ -56,6 +56,8 @@ const TALK_FRESH_S := 12.0
 # A ball that rolls for this long after a line of the crew's talk could be read has rolled on, however slowly. A
 # shorter stop than ROLL_PAUSE_S is a bump on the way; one that stands longer has come back to listen.
 const ROLLS_ON_S := 5.0
+# A greeting that is held this long after it began is not taken up again: others have something to say.
+const GREET_FRESH_S := 30.0
 const ROLLING_MPS := 3.0
 const ROLL_PAUSE_S := 1.0
 
@@ -92,6 +94,10 @@ var _game
 var _exchange: Array = []
 var _exchange_index := 0
 var _exchange_held := false
+# The first line of a talk has been up for as long as it takes to read, and whether the player has gone on before that.
+var _opener_read := false
+var _leaves_talk := false
+var _greets_for := 0.0
 # Whether the line that was taken down last had been up long enough to be read.
 var _was_read := false
 var _zones_played := {}
@@ -244,7 +250,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 		return
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
-	if _waits() or _field_fight() or _reading() or _call_up():
+	if _waits() or _field_fight() or _reading() or _call_up() or not _unwarned():
 		_hello_due = stage
 		_hello_retry = retry
 		return
@@ -449,7 +455,7 @@ func _set_aside() -> bool:
 func _moved_on() -> void:
 	if not _intro_queue.is_empty() and _yields(_intro_queue[0]) and _intro_queue[0].get("aside", false):
 		_intro_queue.pop_front()
-	_end_exchange()
+	_leave_talk()
 
 
 func _on_card_lost(key: String) -> void:
@@ -536,12 +542,22 @@ func _show_exchange_line() -> void:
 
 func _advance_exchange() -> void:
 	_exchange_index += 1
-	if _exchange_index >= _exchange.size():
+	_opener_read = true
+	if _leaves_talk or _exchange_index >= _exchange.size():
 		_end_exchange()
 	elif not _voice_free():
 		_set_aside()
 	else:
 		_show_exchange_line()
+
+
+# Who drives, shoots or hooks on hears the first line to its end and nothing after it: it holds nobody up, and most balls
+# arrive shooting.
+func _leave_talk() -> void:
+	if _exchange.is_empty() or _opener_read:
+		_end_exchange()
+	else:
+		_leaves_talk = true
 
 
 func _end_exchange(flush := true) -> void:
@@ -550,6 +566,9 @@ func _end_exchange(flush := true) -> void:
 	_exchange.clear()
 	_exchange_index = 0
 	_exchange_held = false
+	_opener_read = false
+	_leaves_talk = false
+	_greets_for = 0.0
 	_clear_line()
 	if flush:
 		_flush_intro()
@@ -595,7 +614,7 @@ func _exchange_input(event: InputEvent) -> void:
 		_advance_exchange()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("cl_fire") or event.is_action_pressed("cl_harpoon"):
-		_end_exchange()
+		_leave_talk()
 
 
 func takes_interact() -> bool:
@@ -779,7 +798,7 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
-		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
+		and (not visible or urgent and _greets()) and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
 # While water carries the ball out of a park nobody fights and there is nothing to steer: a pilot may tell something.
@@ -911,7 +930,7 @@ func _call_may_speak(urgent := false, through_fight := false) -> bool:
 	if opening != null and opening.live:
 		return false
 	# Danger goes before a line that only waits its turn.
-	return not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
+	return (not visible or urgent and _greets()) and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
 
 
 func _deliver_call(row: Dictionary) -> void:
@@ -1179,14 +1198,27 @@ func caller() -> String:
 
 func _tick_turn() -> void:
 	if _exchange_held:
-		if _rolled_off():
+		if _opener_read and _rolled_off() or _greets_for > GREET_FRESH_S:
 			_end_exchange()
-		elif not _reading() and not _waits() and not _field_fight():
+		elif not _reading() and not _waits() and not _field_fight() and _unwarned():
 			_exchange_held = false
 			_show_exchange_line()
 		return
 	if visible and _reading() and (not _intro_showing or _yields(_intro_row)):
 		_set_aside()
+	elif visible and not _exchange.is_empty() and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
+		# A greeting makes way for a warning, and comes back once it is over.
+		var _aside := _set_aside()
+
+
+# No attack is shown, and none was a breath ago.
+func _unwarned() -> bool:
+	return _mark_quiet >= CALL_BREATHE_S and not WhyCallout.threat_live(get_tree() if is_inside_tree() else null)
+
+
+# A greeting's words are up. They give way to a danger call, and to nobody else who speaks.
+func _greets() -> bool:
+	return visible and mood == "exchange"
 
 
 func _rolled_off() -> bool:
@@ -1221,6 +1253,8 @@ func _process(delta: float) -> void:
 		_attack_s = maxf(0.0, _attack_s - delta)
 	_tick_call(delta)
 	_tick_talk(delta)
+	if not _exchange.is_empty() and tree != null and not tree.paused:
+		_greets_for += delta
 	_tick_turn()
 	if _hello_due > 0 and not _intro_showing and not _waits() and not _field_fight():
 		_begin_exchange(_hello_due, _hello_retry)
@@ -1237,8 +1271,9 @@ func _process(delta: float) -> void:
 	_seat(delta)
 	# A ball that rolls on ends the talk, but not before the line that is up could be read.
 	if not _exchange.is_empty() and _clock >= _hold and not get_tree().paused:
+		_opener_read = true
 		_count_rolling(delta)
-		if _rolled_off():
+		if _leaves_talk or _rolled_off():
 			_end_exchange()
 			return
 		if _words_wait():
