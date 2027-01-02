@@ -153,7 +153,7 @@ const WRECKS_KEPT := 8
 const GROUND_LOOKS_PER_STEP := 12
 # A Warden's hundreds of pieces come out over several steps, always ahead of the looks at the ground they wait for.
 const LAID_A_STEP := 48
-# What beaten machines drop comes out like that too: several beaten in one step must not stop the picture.
+# Everything else that falls comes out like that too: several things beaten in one step must not stop the picture.
 const BURST_A_STEP := 20
 const WORLD_MASK := 1
 const WORN_STEEL := Color("80838a")
@@ -173,7 +173,10 @@ var _fall_ends := 0.0
 var _looks: Array[PickupItem] = []
 # What a long line still has to lay: [is it a gear, its place, from where it bursts, its number].
 var _to_lay: Array[Array] = []
+# What beaten machines drop waits in `_to_burst`, what falls from anything else in `_to_fall`. That may be taken at once,
+# so it comes out first.
 var _to_burst: Array[Piece] = []
+var _to_fall: Array[Piece] = []
 var _ball_at := Vector3.INF
 var _ball_was := Vector3.INF
 static var _ground_plates := {}
@@ -1100,6 +1103,7 @@ func clear() -> void:
 	_looks.clear()
 	_to_lay.clear()
 	_to_burst.clear()
+	_to_fall.clear()
 	_ball_at = Vector3.INF
 	_ball_was = Vector3.INF
 	_sync_multimeshes()
@@ -1130,7 +1134,8 @@ func panel_value() -> int:
 # Vacuums pickups within `radius` of the line segment [from, to] toward `from` by `step_dist`,
 # marking them caught so the normal magnet pull completes collection without exposing _items/_caught.
 func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: float) -> int:
-	# What a beaten machine still drops waits before it may be pulled, so only the lines must be out.
+	# What a beaten machine still drops waits before it may be pulled, so only the rest must be out.
+	_come_out(_to_fall, _to_fall.size())
 	_lay(_to_lay.size())
 	var pulled := 0
 	for item in _items:
@@ -1345,8 +1350,6 @@ func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 			var angle := TAU * i / float(amount)
 			# Cogs take their places between the pieces'.
 			_queue(burst, at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), i + 97, i + 97, bursting).cogs = 1
-	if not bursting:
-		_come_out(_to_burst.size())
 
 
 func _new_burst(at: Vector3) -> Burst:
@@ -1364,17 +1367,17 @@ func _queue(burst: Burst, seed_at: Vector3, place: int, number: int, bursting: b
 	piece.number = number
 	if bursting and not MotionPrefs.reduced_motion:
 		piece.held_until = _fall_clock + HOLD_S
-	_to_burst.append(piece)
+	(_to_burst if bursting else _to_fall).append(piece)
 	return piece
 
 
-# The next `most` pieces of what was beaten.
-func _come_out(most: int) -> void:
-	if _to_burst.is_empty():
+# The next `most` pieces that wait in `queue`.
+func _come_out(queue: Array[Piece], most: int) -> void:
+	if queue.is_empty() or most <= 0:
 		return
 	begin_batch()
-	var now := _to_burst.slice(0, most)
-	_to_burst = _to_burst.slice(most)
+	var now := queue.slice(0, most)
+	queue.assign(queue.slice(most))
 	for piece: Piece in now:
 		var burst := piece.burst
 		if not burst.looked:
@@ -1387,8 +1390,12 @@ func _come_out(most: int) -> void:
 			item.was_held = true
 		if piece.units > 0:
 			_units[item] = piece.units
-		if burst.near and piece.held_until > 0.0:
-			_catch_held(item)
+		if burst.near:
+			if piece.held_until > 0.0:
+				_catch_held(item)
+			else:
+				_caught[item] = _catch_side(item)
+				_pulled(item)
 	_finish_drop()
 
 
@@ -1409,7 +1416,8 @@ func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int, w
 
 
 func _lay_all() -> void:
-	_come_out(_to_burst.size())
+	_come_out(_to_fall, _to_fall.size())
+	_come_out(_to_burst, _to_burst.size())
 	_lay(_to_lay.size())
 
 
@@ -1482,8 +1490,6 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator, bursting := fals
 			var piece := _queue(burst, at + offset, i, i, bursting)
 			if i + pieces < amount:
 				piece.units = floori(float(amount - 1 - i) / pieces)
-	if not bursting:
-		_come_out(_to_burst.size())
 
 
 func _finish_drop() -> void:
@@ -1765,7 +1771,9 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	_ball_at = ball
 	var flying := _fall_clock < _fall_ends
 	_fall_clock += delta
-	_come_out(BURST_A_STEP)
+	var falling := mini(_to_fall.size(), BURST_A_STEP)
+	_come_out(_to_fall, falling)
+	_come_out(_to_burst, BURST_A_STEP - falling)
 	_lay(LAID_A_STEP)
 	_look_down()
 	# The last tick past the end is told to the shader too, so nothing stays short of its place.
@@ -1783,9 +1791,10 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	var taken: Array[Vector3] = []
 	var reach := magnet_reach(ball_speed)
 	var home := (HOME_SPEED + ball_speed * HOME_OVER_BALL) * pull_scale()
-	for piece: Piece in _to_burst:
-		var burst := piece.burst
-		burst.near = burst.near or ball.distance_to(burst.at + Vector3.UP * FALL_FROM) < reach
+	for queue: Array[Piece] in [_to_fall, _to_burst]:
+		for piece: Piece in queue:
+			var burst := piece.burst
+			burst.near = burst.near or ball.distance_to(burst.at + Vector3.UP * FALL_FROM) < reach
 	var n_items := _items.size()
 	if motion_on:
 		if delta > 0.0 and n_items > 0:
