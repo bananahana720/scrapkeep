@@ -1,6 +1,6 @@
 # smoke: fixed-fps=60 timeout=60s
 extends SceneTree
-# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _keep_promise _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props _find_room _room_for _stuck _over_elite _oval _posts_by _walks _edge_round
+# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _keep_promise _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props _find_room looks_for_room _wants_room _search_on _weigh _stuck _over_elite _oval _posts_by _walks _edge_round _along _moved
 # guards: src/combat/elite_affixes.gd hide_mark
 # guards: src/presentation/audio.gd _set_world_fact
 
@@ -23,7 +23,7 @@ extends SceneTree
 #       the bell, over an elite and over the pot. A change just before the payment is shown before it is paid. A third
 #       prize that comes or goes so moves the first aside or back and the row with it, its edge as wide on any mesh;
 #   (o) no hoop and nothing in it hangs in a slope, in a rock or in another elite: the row moves, and comes back once there
-#       is room again. At the edge of a rock, or with no room anywhere, it hangs still. A wide hoop is no deeper than a round one;
+#       is room again. At the edge of a rock, or with no room anywhere, it hangs still, and it searches a hoop a tick, once for each move of the player. A wide hoop is no deeper than a round one;
 #   (p) nor in a mast that is drawn without a body, and the row moves aside where such a post would hide more than one of its prizes.
 #       It comes back without them, and neither a machine that walks by nor the player's cable is a post;
 #   (m) each prize, whatever its shape, points its thinnest way at the player, and seen from where the player can be, no
@@ -920,6 +920,15 @@ func _by_two_posts(eye: Camera3D) -> void:
 	pier.free()
 
 
+# For how many of so many ticks it looks for room.
+func _searches(ticks: int) -> int:
+	var busy := 0
+	for tick in ticks:
+		await _ticks(1)
+		busy += int(_bell.looks_for_room())
+	return busy
+
+
 func _still() -> void:
 	var usual := _ctx.build
 	_ctx.build = Shaped.new()
@@ -953,6 +962,11 @@ func _still() -> void:
 	rock.position = place
 	var lost: float = await _travel()
 	_t.check("(o) and so does one without room anywhere", lost < 0.1, "%.2f m" % lost)
+	_t.check("(o) and does not search again and again", await _searches(120) == 0)
+	eye.position += Vector3.RIGHT * 2.0
+	# Six heights, a hoop a tick.
+	var ticks: int = await _searches(60)
+	_t.check("(o) but once when the player has moved, a hoop a tick", ticks >= 6 * _seen().size() - 1 and ticks <= 6 * _seen().size(), "%d ticks for %d hoops" % [ticks, _seen().size()])
 	rock.free()
 	eye.free()
 	_ctx.build = usual
