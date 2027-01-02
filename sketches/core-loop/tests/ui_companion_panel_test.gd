@@ -6,6 +6,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
+const Profile := preload("res://src/core/profile.gd")
+const Workshop := preload("res://src/ui/workshop.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const Push := preload("res://tests/workshop/push.gd")
@@ -308,10 +310,12 @@ func _run() -> void:
 # Keys follow the page and not the order of finding, and the rings keep their places.
 func _check_places_and_rings(panel: Node, all: Array) -> void:
 	# Closing here writes the profile, and later checks read it.
-	var kept: Dictionary = _game.ctx.profile.companion().duplicate(true)
+	var shop: Workshop = _ws
+	var profile: Profile = _game.ctx.profile
+	var kept := profile.companion().duplicate(true)
 	panel.call("close")
 	_game.run.companion = _doc(Companion.DROP_ORDER, [])
-	var _ok := _t.check("opens with the pieces in drop order", _ws.open_companion(), "")
+	var _ok := _t.check("opens with the pieces in drop order", shop.open_companion(), "")
 	await _frames(2)
 	var drawn: Array[Button] = _piece_buttons(panel)
 	drawn.sort_custom(func(a: Button, b: Button) -> bool: return a.global_position.x < b.global_position.x if is_equal_approx(a.global_position.y, b.global_position.y) else a.global_position.y < b.global_position.y)
@@ -337,16 +341,16 @@ func _check_places_and_rings(panel: Node, all: Array) -> void:
 	_pick(panel, "ram_prow")
 	_ok = _t.check("with both full the left ring's piece comes out", _rings(panel) == _icons(panel, ["escape_rail", "ram_prow"]), str(_rings(panel)))
 	panel.call("close")
-	_ok = _t.check("opens again with both rings full", _ws.open_companion(), "")
+	_ok = _t.check("opens again with both rings full", shop.open_companion(), "")
 	await _frames(2)
 	var before: Array[String] = _rings(panel)
 	_pick(panel, "primer_coil")
 	var want: Array[String] = [before[1], _icons(panel, ["primer_coil"])[0]]
 	_ok = _t.check("after reopening the left ring's piece comes out", not before.has("") and _rings(panel) == want, "%s then %s" % [before, _rings(panel)])
 	panel.call("close")
-	_game.ctx.profile.set_companion(kept)
+	profile.set_companion(kept)
 	_game.run.companion = _doc(all, [])
-	_ok = _t.check("opens again with the rings empty", _ws.open_companion(), "")
+	_ok = _t.check("opens again with the rings empty", shop.open_companion(), "")
 	await _frames(2)
 
 
