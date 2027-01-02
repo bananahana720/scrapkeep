@@ -2789,12 +2789,15 @@ func _on_reward_chosen(_part_id: String) -> void:
 		return
 	var player = ctx.player
 	launch.gravity = ctx.tuning.f("gravity")
-	var velocity := Launch.launch_velocity(player.state.velocity, ctx.flow.exit_speed(), ctx.heading())
-	var start := Launch.rail_start(player.state.velocity)
+	@warning_ignore("unsafe_method_access")
+	var throw_s: float = ctx.flow.begin_throw()
+	var lift := Launch.lift_for(throw_s, launch.gravity)
+	var velocity := Launch.launch_velocity(player.state.velocity, ctx.flow.exit_speed(), ctx.heading(), lift)
+	var start := Launch.rail_start(player.state.velocity, lift)
 	if Vector2(start.x, start.z).length() < 0.5:
 		start = velocity
 	player.set_velocity_now(start)
-	launch.fire(player.ball_position(), velocity, start)
+	launch.fire(player.ball_position(), velocity, start, ctx.flow.LAUNCH_FLIGHT if throw_s > 0.0 else INF)
 	ctx.events.launched.emit(velocity)
 
 

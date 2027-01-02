@@ -158,7 +158,10 @@ func _seam_tests() -> void:
 	_game.events.reward_chosen.emit("bot")
 	var ticks := 0
 	var busy_seen := false
+	var on_the_way := false
 	while _game.run.stage == 1 and ticks < 200:
+		@warning_ignore("unsafe_method_access")
+		on_the_way = on_the_way or flow.on_the_way()
 		await physics_frame
 		ticks += 1
 		busy_seen = busy_seen or _take.busy()
@@ -170,6 +173,8 @@ func _seam_tests() -> void:
 		expect += 1
 	_t.check("a bot's launch plays no take", not busy_seen and not _take.busy(), "")
 	_t.check("a bot's launch cuts on the flight's last tick as on the base", absi(ticks - expect) <= 1, "%d ticks, base %d" % [ticks, expect])
+	@warning_ignore("return_value_discarded")
+	_t.check("a launch without a high throw leaves no time to speak", not on_the_way)
 	_t.check("a bot's events keep their order", order == ["launched", "cleared", "entered"], str(order))
 	_game.events.launched.disconnect(on_launched)
 	_game.events.stage_cleared.disconnect(on_cleared)

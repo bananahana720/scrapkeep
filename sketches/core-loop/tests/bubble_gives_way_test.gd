@@ -40,6 +40,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #   B2     an intro waits behind a hello that is waiting its own turn
 #   O1-O5  in a named fight the line that says what to do and the talk never stand together: the one that is up is read
 #          first, a danger call and a finished job excepted
+#   R3-R4  on a high throw out of a park a pilot may speak over a crew's ticket that only waits for its card, and not once
+#          the ticket can be read
+#   R5     the bubble knows of an attack that is being shown
 #   R1-R2  what is told while water carries the ball is up though cards are held back, and goes with the ride
 
 # PLANT --plant-no-line -> [W3b the Warden's line follows the hello]
@@ -51,6 +54,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const SETTLE_FRAMES := 12
 const DT := 0.1
 const LONG_S := 60.0
+# A park whose arches throw the ball high.
+const THROWS := 5
 const BEAT := "spillway_clear"
 
 class Plates extends Node:
@@ -490,6 +495,38 @@ func _on_the_way() -> void:
 	_bubble.end_of_the_way()
 	_t.check("R2 the end of the ride takes it down and frees the card", not _bubble.visible and busy.showing() == "",
 		"bubble '%s', holder '%s'" % [_bubble.text, busy.showing()])
+	_ticket_waits(busy)
 	_game.ctx.carry.ride("test", false)
 	busy.drop_all()
+
+# guards: src/presentation/presentation.gd speaking
+# guards: src/ui/moss_bubble.gd _words_up
+func _ticket_waits(busy: ScreenBusy) -> void:
+	var flow: Object = _game.flow
+	flow.state = flow.GATES
+	_game.events.launched.emit(Vector3.UP)
+	_t.check("R3a a plain launch leaves no time to speak", not _bubble.open_on_the_way())
+	_game.run.stage = THROWS
+	flow.begin_throw()
+	_t.check("R3b a high throw does", _bubble.open_on_the_way())
+	# The ride holds every card back, so the ticket's words wait.
+	_beat.play(BEAT)
+	_t.check("R3 a ticket nobody sees yet does not keep the pilot quiet",
+		_beat.reading() and not _beat.speaking() and _bubble.open_on_the_way(), "reading %s, speaking %s" % [_beat.reading(), _beat.speaking()])
+	_beat.stop_all()
+	_game.ctx.carry.ride("test", false)
+	busy.drop_all()
+	_beat.play(BEAT)
+	# Its words alone are asked about here, not the card's place on the screen.
+	busy.drop_all()
+	_t.check("R4 one that is being read does", _beat.speaking() and busy.showing() == "" and not _bubble.open_on_the_way(),
+		"speaking %s, holder '%s'" % [_beat.speaking(), busy.showing()])
+	_beat.stop_all()
+	var before: bool = _bubble.warned()
+	var mark := Node.new()
+	mark.add_to_group(Threat.GROUP)
+	_game.add_child(mark)
+	var during: bool = _bubble.warned()
+	mark.free()
+	_t.check("R5 an attack that is shown is a warning, until it is gone", not before and during and not _bubble.warned(), "before %s, during %s" % [before, during])
 @warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
