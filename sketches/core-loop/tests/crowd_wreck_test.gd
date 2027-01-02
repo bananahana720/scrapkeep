@@ -11,6 +11,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
@@ -69,7 +70,7 @@ func _run() -> void:
 
 func _stand(count: int) -> Array[Enemy]:
 	# A wreck that still flies from the crowd before breaks whom it meets, and that one would come apart first.
-	while not game.combat._hulks.is_empty():
+	for i in ceili(Weapons.HULK_SECONDS * Engine.physics_ticks_per_second) + 1:
 		await physics_frame
 	var ball: Vector3 = game.player.ball_position()
 	var pack: Array[Enemy] = []
