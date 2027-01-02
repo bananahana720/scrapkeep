@@ -70,7 +70,7 @@ const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"rock_grind_dust_hiss",
 	"sluice_valve_warning", "hour_bell_tap", "hour_bell"]
-const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_reclaim", "reclaim_tick", "scrap_tick", "cog_tick", "part_get", "core_socket", "found_chime", "gate_through",
+const KEYED_SOUNDS := ["curse_ball_near", "curse_ball_break", "panel_note", "panel_jackpot", "line_claw_drag", "armor_reclaim", "reclaim_tick", "scrap_tick", "cog_tick", "part_get", "core_socket", "found_chime", "gate_through",
 	"rivet_line_punch", "rivet_line_arrive",
 	"grapple_clink", "grapple_release", "pylon_plant", "beacon_hum", 
 	"enemy_arrive", "element_resolved", "ice_form", "vault_rise", "synergy_hit",
@@ -106,7 +106,7 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 
 const TRIM_DB := {
 	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -3.0, "land_tap": -7.0,
-	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0, "last_blow": 2.0,
+	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0, "curse_ball_near": -9.0, "curse_ball_break": -6.0, "last_blow": 2.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
 	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -7.0, "grapple_release": -11.0,
@@ -1116,6 +1116,17 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"timber_crack":
 			return _mix([[_fm(0.12, 820.0, 1.4, 2.2, 30.0, -4.0), 0, 1.0], [_noise(0.07, 2300.0, 1100.0, 42.0, 0.0008), 0, 1.3],
 				[_noise(0.06, 2000.0, 1200.0, 55.0, 0.0008), Synth.seconds(0.05), 0.9], [_noise(0.06, 1800.0, 1000.0, 60.0, 0.0008), Synth.seconds(0.115), 0.6]], true)
+		# The heart of the dark ball: a low roll on D with a fifth in it, and a short knock two octaves up, over the music's
+		# body and under the clicks of warnings.
+		"curse_ball_near":
+			return _mix([[_tone(0.3, _hz(45), _hz(38), "sine", 9.0), 0, 1.0], [_fm(0.3, _hz(50), 2.0, 1.3, 8.0), 0, 0.7],
+				[_tone(0.24, _hz(57), _hz(57), "sine", 9.0), 0, 0.7], [_noise(0.26, 420.0, 180.0, 9.0, 0.03), 0, 0.5],
+				[_fm(0.12, _hz(74), 1.0, 0.9, 22.0), 0, 0.9]])
+		# It breaks: one hard front, a low D that stays, and a chord of D that opens above it.
+		"curse_ball_break":
+			return _mix([[_noise(0.08, 2400.0, 700.0, 40.0, 0.0008), 0, 1.2], [_tone(0.42, _hz(50), _hz(38), "sine", 7.0), 0, 1.1],
+				[_fm(0.2, _hz(62), 1.41, 2.2, 16.0), 0, 0.9], [_fm(0.4, _hz(69), 2.0, 0.8, 8.0), Synth.seconds(0.03), 0.45],
+				[_fm(0.4, _hz(74), 2.0, 0.8, 8.0), Synth.seconds(0.05), 0.22], [_noise(0.3, 1500.0, 500.0, 10.0, 0.01), Synth.seconds(0.04), 0.35]], true)
 		"ball_blow":
 			return _mix([[_tone(0.08, 215.0, 150.0, "sine", 32.0), 0, 1.0], [_tone(0.07, 400.0, 290.0, "sine", 30.0), 0, 0.35],
 				[_noise(0.06, 1300.0, 700.0, 48.0, 0.0008), 0, 0.7]], true)

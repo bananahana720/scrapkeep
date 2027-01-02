@@ -89,7 +89,7 @@ const LANES := {
 	"warn": {"bus": "SfxWarn"},
 	"shots": {"bus": "SfxShots", "send": OTHERS_BUS},
 	"hits": {"bus": "SfxHits", "prefixes": ["destructible_"], "sounds": [
-		"hit_thwack", "ball_blow", "last_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "boss_weak_hit", "pin_double_thwack",
+		"hit_thwack", "ball_blow", "last_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "curse_ball_break", "boss_weak_hit", "pin_double_thwack",
 		"rebound_spring_snap", "shell_spring", "bat_return_clang", "zap_hum", "slag_sizzle",
 		"slam_boom", "core_slam", "smash_crack", "womp", "land_thud", "hop", "ride_ledge_scuff",
 		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
@@ -235,10 +235,14 @@ const MAKE_ROOM := {
 }
 
 
+# No enemy's warning, but it says where a danger is, so it gives way to none.
+const HOLDS_ROOM := ["curse_ball_near"]
+
+
 # `only` names who steps back. One that starts during the hold keeps its level, unless the row says `late`. With `blow_db` what the ball strikes steps back that far instead of
 # `db`: in a crowd one machine or another always warns, and the player's own hits would be turned down for the whole fight.
 static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
-	if sound == room_for or not MAKE_ROOM.has(room_for):
+	if sound == room_for or sound in HOLDS_ROOM or not MAKE_ROOM.has(room_for):
 		return 0.0
 	if MAKE_ROOM[room_for].has("only"):
 		return float(MAKE_ROOM[room_for]["db"]) if (sounding or MAKE_ROOM[room_for].get("late", false)) and sound in MAKE_ROOM[room_for]["only"] else 0.0

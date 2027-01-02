@@ -40,6 +40,7 @@ const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const Devices := preload("res://src/core/devices.gd")
+const CurseBall := preload("res://src/combat/curse_ball.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
 const WayOutPaint := preload("res://src/presentation/way_out_paint.gd")
 const Redline := preload("res://src/combat/redline.gd")
@@ -471,6 +472,7 @@ const CLIP_IDS := TallyKit.CLIP_IDS
 const INK_SECONDS := TallyKit.INK_SECONDS
 const INK_HEIGHT := TallyKit.INK_HEIGHT
 var near_miss
+var curse_ball: CurseBall
 var flail
 var ultimate
 var actives
@@ -604,6 +606,11 @@ func setup(ctx_ref) -> void:
 	boils = SiltBoil.new()
 	boils.setup(ctx, ground)
 	boils.deal = func(amount: float, shove: Vector3): _on_player_hit(amount, shove, "silt_boil")
+	curse_ball = CurseBall.new()
+	add_child(curse_ball)
+	curse_ball.setup(ctx)
+	curse_ball.deal = _curse_bites
+	curse_ball.burst = _curse_bursts
 	near_miss = NearMiss.new()
 	add_child(near_miss)
 	flail = Flail.new()
@@ -788,6 +795,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.run_started.connect(func(_class_id: String):
 		churn.reset(true)
 		boils.reset(true)
+		curse_ball.new_run()
 		_armour_known = {}
 		discovered = {}
 		discovery_log = []
@@ -2429,6 +2437,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			orbitals.step_pending_procs()
 	_step_deferred_procs()
+	curse_ball.step(delta)
 	if not horde_active or (tick + 1) % 4 == 0:
 		var trail_dt := delta * 4.0 if horde_active else delta
 		wear_trail.step(trail_dt, mid_range)
@@ -7378,6 +7387,25 @@ func _on_player_blow(blow: Dictionary) -> void:
 		LandingBook.landed()
 
 
+# The player sees its front for a while and rolls into it, so speed is no armour here. It pushes nobody.
+func _curse_bites(amount: float, at: Vector3) -> void:
+	_hit_from = at
+	_hit_heavy = true
+	_on_player_hit(amount, Vector3.ZERO, CurseBall.SOURCE)
+
+
+# A broken curse is a blow to every machine round it.
+func _curse_bursts(at: Vector3) -> void:
+	for node: Node3D in spatial_hash.query_radius(at, CurseBall.BURST_M, 2.0):
+		var enemy := node as EnemyBase
+		if enemy != null and not enemy.is_dead():
+			enemy.knock(Vector3.UP, CurseBall.BURST_TOSS)
+			enemy.last_damage_source = CurseBall.SOURCE
+			var _dealt := enemy.take_damage(CurseBall.BURST_DAMAGE)
+	var drawn: Effects = effects
+	drawn.ring(at, CurseBall.BURST_M, Palette.LEDGER_CREAM)
+
+
 func _wire_redline() -> void:
 	var redline = ctx.player.get("redline") if ctx.player != null else null
 	if redline == null:
@@ -7589,6 +7617,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_start_attempt()
 	churn.reset()
 	boils.reset()
+	curse_ball.reset()
 	_pressure_chasers = 0
 	_line_load = {}
 	_escape = {}

@@ -202,6 +202,11 @@ export const BALL_HARM = {
   ),
 
   "src/combat/combat.gd _on_player_hit": door(),
+  "src/combat/combat.gd _curse_bites": sign(
+    [["src/combat/curse_ball.gd", "WARN_S"]],
+    "red arrows on the ground run on before the dark ball, and it only hurts who rolls into its front",
+    { world: "curse_ball" },
+  ),
   "src/combat/combat.gd setup": sign(
     [["src/combat/silt_boil.gd", "WARN"]],
     "the ring where the ground boils up",
