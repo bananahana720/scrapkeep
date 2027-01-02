@@ -240,7 +240,7 @@
     {
       "id": "P4-UI-05",
       "slice": "4.1B",
-      "summary": "Companion 0.62 live-scene veil, SPIL-9 two-socket schematic header with piece icons, and explicit Clear sockets keycap button",
+      "summary": "Companion 0.62 live-scene veil, and a two-socket schematic header with piece icons",
       "probe_key": "ui_companion_schematic"
     },
     {

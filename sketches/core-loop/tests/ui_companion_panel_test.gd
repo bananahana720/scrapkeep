@@ -14,9 +14,9 @@ const T := preload("res://tests/support/t.gd")
 # The companion assembly screen (META-6). With --companion-stub on, one piece per family is
 # owned at run start. The screen opens from the workshop on the death screen, by M or the
 # pad's left bumper, or at a Salvage station during play. Picking seats a piece, a pair of
-# two families is accepted in either order, a third piece or a same-family pair is refused
-# with one line, U (pad Y) empties both sockets, and every change writes run.companion as
-# the model's to_dict. The escape corridor seated leaves the next zone's escape ready.
+# two families is accepted in either order. A piece takes the ring of its own family, else an
+# empty ring, else the left ring's piece comes out. Keys 1 to 8 pick the pieces as drawn,
+# U (pad Y) empties both sockets, and every change writes run.companion as the model's to_dict. The escape corridor seated leaves the next zone's escape ready.
 # The same key opens it on the run summary, the title and class select (where it edits the
 # profile's companion), never under an overlay or the
 # summary guard. Closing it outside play writes the profile, so the next run starts with it.
@@ -172,10 +172,10 @@ func _run() -> void:
 	Push.key(root, KEY_1)
 	await _frames(2)
 	_t.eq("vent then coil", _game.run.companion, want)
-	# A third kind goes in, and the one seated longest comes out.
+	# A third kind goes in, and the left ring's piece comes out.
 	Push.key(root, KEY_2)
 	await _frames(2)
-	_t.eq("a third kind takes the older seat", _game.run.companion, _doc(stub, ["primer_coil", "ram_prow"]))
+	_t.eq("a third kind puts the left ring's piece out", _game.run.companion, _doc(stub, ["primer_coil", "ram_prow"]))
 	Push.key(root, KEY_2)
 	Push.key(root, KEY_3)
 	await _frames(2)
@@ -230,6 +230,7 @@ func _run() -> void:
 	var page: Node = panel
 	var shown: Array[Node] = page.find_children("*", "Label", true, false)
 	_t.check("the 8th piece's effect is shown", shown.any(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text == effect), panel.screen_text())
+	await _check_places_and_rings(panel, all)
 	var veil_alpha: float = panel._veil.color.a
 	_t.check("the veil dims the live scene without hiding it", veil_alpha >= 0.50 and veil_alpha <= 0.70, str(panel._veil.color))
 	Push.key(root, KEY_1)
@@ -302,6 +303,68 @@ func _run() -> void:
 	_t.check("M opens nothing in a run", not panel.is_open() and not _ws.open_companion() and flow.in_play(), "state %s" % flow.state_name())
 	_game.queue_free()
 	quit(_t.verdict())
+
+
+# Keys follow the page and not the order of finding, and the rings keep their places.
+func _check_places_and_rings(panel: Node, all: Array) -> void:
+	# Closing here writes the profile, and later checks read it.
+	var kept: Dictionary = _game.ctx.profile.companion().duplicate(true)
+	panel.call("close")
+	_game.run.companion = _doc(Companion.DROP_ORDER, [])
+	var _ok := _t.check("opens with the pieces in drop order", _ws.open_companion(), "")
+	await _frames(2)
+	var drawn: Array[Button] = _piece_buttons(panel)
+	drawn.sort_custom(func(a: Button, b: Button) -> bool: return a.global_position.x < b.global_position.x if is_equal_approx(a.global_position.y, b.global_position.y) else a.global_position.y < b.global_position.y)
+	var names: Array[String] = []
+	for button: Button in drawn:
+		names.append(button.text)
+	var picked: Array[String] = []
+	for i in names.size():
+		Push.key(root, KEY_U)
+		Push.key(root, (KEY_1 + i) as Key)
+		await _frames(2)
+		var seated: Array = _game.run.companion["sockets"]
+		var id: String = seated[0] if seated.size() == 1 else ""
+		picked.append(String(Companion.row_of(id).get("name", "")))
+	_ok = _t.check("key n picks the nth piece as drawn", names.size() == 8 and picked == names, "picked %s, drawn %s" % [picked, names])
+	Push.key(root, KEY_U)
+	_pick(panel, "primer_coil")
+	_pick(panel, "escape_vent")
+	_pick(panel, "primer_mesh")
+	_ok = _t.check("the same kind takes the left ring in place", _rings(panel) == _icons(panel, ["primer_mesh", "escape_vent"]), str(_rings(panel)))
+	_pick(panel, "escape_rail")
+	_ok = _t.check("the same kind takes the right ring in place", _rings(panel) == _icons(panel, ["primer_mesh", "escape_rail"]), str(_rings(panel)))
+	_pick(panel, "ram_prow")
+	_ok = _t.check("with both full the left ring's piece comes out", _rings(panel) == _icons(panel, ["escape_rail", "ram_prow"]), str(_rings(panel)))
+	panel.call("close")
+	_ok = _t.check("opens again with both rings full", _ws.open_companion(), "")
+	await _frames(2)
+	var before: Array[String] = _rings(panel)
+	_pick(panel, "primer_coil")
+	var want: Array[String] = [before[1], _icons(panel, ["primer_coil"])[0]]
+	_ok = _t.check("after reopening the left ring's piece comes out", not before.has("") and _rings(panel) == want, "%s then %s" % [before, _rings(panel)])
+	panel.call("close")
+	_game.ctx.profile.set_companion(kept)
+	_game.run.companion = _doc(all, [])
+	_ok = _t.check("opens again with the rings empty", _ws.open_companion(), "")
+	await _frames(2)
+
+
+func _pick(panel: Node, id: String) -> void:
+	var model: Companion = panel.get("model")
+	panel.call("pick", model.owned.find(id))
+
+
+func _rings(panel: Node) -> Array[String]:
+	return panel.call("socket_icons")
+
+
+func _icons(panel: Node, ids: Array[String]) -> Array[String]:
+	var table: Dictionary = panel.get("PIECE_ICONS")
+	var out: Array[String] = []
+	for id: String in ids:
+		out.append(String(table[id]))
+	return out
 
 
 func _piece_buttons(panel: Node) -> Array[Button]:

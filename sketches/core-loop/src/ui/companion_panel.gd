@@ -14,7 +14,7 @@ signal closed
 
 const LAYER := 6
 const PIECE_W := 268.0
-const EFFECT_H := 54.0
+const EFFECT_H := 58.0
 const OPEN_FADE := 0.12
 const PIECE_ICONS := {"primer_coil": "cmp_primer_coil", "primer_mesh": "cmp_primer_mesh",
 	"ram_prow": "cmp_ram_prow", "ram_spring": "cmp_ram_spring", "escape_vent": "cmp_escape_vent",
@@ -160,7 +160,7 @@ func close() -> void:
 	closed.emit()
 
 
-# A seated piece comes out. Any other goes in, in place of its own kind, or of the one seated longest when both are full.
+# A seated piece comes out. Any other takes the ring of its own kind, or an empty ring, or else the left piece comes out.
 func pick(i: int) -> void:
 	if not _open or i < 0 or i >= model.owned.size():
 		return
@@ -169,12 +169,14 @@ func pick(i: int) -> void:
 	if staged.has(id):
 		staged.erase(id)
 	else:
-		for other: String in staged.duplicate():
-			if Companion.family_of(other) == Companion.family_of(id):
-				staged.erase(other)
-		while staged.size() >= Companion.SOCKETS:
-			staged.pop_front()
-		staged.append(id)
+		var families := staged.map(Companion.family_of)
+		var own := families.find(Companion.family_of(id))
+		if own >= 0:
+			staged[own] = id
+		else:
+			if staged.size() >= Companion.SOCKETS:
+				staged.remove_at(0)
+			staged.append(id)
 	_seat_staged()
 	_commit()
 	_play_ui("menu_confirm" if staged.has(id) else "menu_back")
@@ -222,10 +224,10 @@ func handle(event: InputEvent) -> bool:
 				turn(1)
 				return true
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
-				pick(event.physical_keycode - KEY_1)
+				_pick_place(event.physical_keycode - KEY_1)
 				return true
 			KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8:
-				pick(event.physical_keycode - KEY_KP_1)
+				_pick_place(event.physical_keycode - KEY_KP_1)
 				return true
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y:
 		empty_sockets()
@@ -262,6 +264,15 @@ func kinds() -> Array[PackedInt32Array]:
 			out.append(PackedInt32Array())
 		out[at[family]].append(i)
 	return out
+
+
+# The pieces as they are read on the page: line by line, from the left.
+func _pick_place(place: int) -> void:
+	var places := PackedInt32Array()
+	for line in kinds():
+		places.append_array(line)
+	if place < places.size():
+		pick(places[place])
 
 
 func step(direction: int) -> void:
@@ -316,7 +327,7 @@ func _piece(i: int) -> ChoiceButton:
 	if staged.has(id):
 		button.accessibility_description = "fitted"
 		for word: String in ["font_color", "font_hover_color", "font_focus_color"]:
-			button.add_theme_color_override(word, Palette.AMBER)
+			button.add_theme_color_override(word, Palette.ARC)
 	button.pressed.connect(pick.bind(i))
 	button.mouse_entered.connect(_look_at.bind(i))
 	return button
@@ -387,7 +398,7 @@ class Marks extends Control:
 				draw_arc(at, RADIUS, 0.0, TAU, 40, Color(Palette.COPPER, 0.7), 2.5, true)
 			else:
 				draw_circle(at, RADIUS, Color(Palette.CHARCOAL.darkened(0.35), 0.96))
-				draw_arc(at, RADIUS, 0.0, TAU, 40, Palette.AMBER, 3.0, true)
+				draw_arc(at, RADIUS, 0.0, TAU, 40, Palette.ARC, 3.0, true)
 				var side := RADIUS * 1.3
 				draw_texture_rect(Icons.texture(icon), Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side)), false, Icons.tint(icon, Palette.SAND))
 			x += RADIUS * 2.0 + GAP
