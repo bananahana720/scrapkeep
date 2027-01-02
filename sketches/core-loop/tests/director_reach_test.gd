@@ -61,6 +61,8 @@ static func _staged(row: Dictionary) -> Watched:
 	d.author(row, ParkDefs)
 	d.use_row(row)
 	d.breathers = []
+	# A horde's rest holds packs back on purpose. Here only the place counts.
+	d.rhythm = null
 	d.play_rect = Rect2(-800.0, -800.0, 1600.0, 1600.0)
 	# Every crew home awake, at a tier that reinforces.
 	d.spike = true
