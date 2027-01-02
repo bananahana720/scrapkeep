@@ -6811,8 +6811,12 @@ func wreck_hit(victim: Node3D, to: Vector3, speed: float, damage: float) -> void
 	strike(victim, "pin", damage)
 
 
+func wrecks_flying() -> int:
+	return _hulks.size()
+
+
 func _hulks_full() -> bool:
-	return _hulks.size() >= (4 if spatial_hash.size() > HORDE_NEAR_CAP else 12)
+	return wrecks_flying() >= (4 if spatial_hash.size() > HORDE_NEAR_CAP else 12)
 
 
 # A beaten machine shoved into a pack hits it like any other knocked one. False when enough bodies roll already.
