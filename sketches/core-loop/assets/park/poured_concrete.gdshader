@@ -83,6 +83,6 @@ void fragment() {
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;
-	// Painted signs stay as readable as they were.
+	// The relief throws no shade on a painted sign.
 	depth_shade(mix(1.0, s.sunlit, plain), mix(1.0, s.open, plain), AO, AO_LIGHT_AFFECT);
 }

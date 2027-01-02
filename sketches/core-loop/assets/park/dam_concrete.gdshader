@@ -46,7 +46,7 @@ void fragment() {
 		s.albedo = mix(COLOR.rgb * mix(1.0, clamp(grain, 0.55, 1.3), 0.7), s.albedo, flake * 0.8);
 	}
 	if (paint) {
-		// Signs stay as readable as they were.
+		// The relief throws no shade on a painted sign.
 		s.sunlit = s.open = 1.0;
 	}
 	if (abs(n.y) < 0.72) {

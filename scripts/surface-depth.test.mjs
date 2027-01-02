@@ -17,7 +17,6 @@ function number(file, name) {
   return Number(found[1]);
 }
 
-// The way from the camera that a shader hands to its rock or concrete: undefined where it asks for no depth.
 function eyeWay(code) {
   for (const call of code.matchAll(
     /\bworld_(rock|concrete)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g,
