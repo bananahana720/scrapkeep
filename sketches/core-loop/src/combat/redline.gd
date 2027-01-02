@@ -97,12 +97,6 @@ func is_hot() -> bool:
 	return hot()
 
 
-func heat_ratio() -> float:
-	if not on():
-		return 0.0
-	return clampf(value / MAX, 0.0, 1.0)
-
-
 func spend_bonus_mult() -> float:
 	if not is_hot():
 		return 1.0
@@ -124,10 +118,6 @@ func skim_boost_refund() -> float:
 
 func spend_boost_refund() -> float:
 	return SPEND_BOOST_REFUND_SHARE if on() else 0.0
-
-
-func has_hot_vent(tier: int) -> bool:
-	return is_hot() and tier >= SpeedTier.FAST
 
 
 func add_heat(amount: float) -> float:
@@ -272,18 +262,6 @@ func payoff_tier() -> String:
 			return "WARM"
 		_:
 			return "COOL"
-
-
-func risk_reward_snapshot() -> Dictionary:
-	return {
-		"band": band(),
-		"tier": payoff_tier(),
-		"heat_ratio": heat_ratio(),
-		"spend_mult": spend_bonus_mult(),
-		"fuse_left": fuse_left(),
-		"kettle_live": kettle_live(),
-		"boost_refund_s": skim_boost_refund(),
-	}
 
 
 func _set_value(next: float) -> void:

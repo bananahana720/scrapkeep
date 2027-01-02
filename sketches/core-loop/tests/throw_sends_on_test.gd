@@ -83,7 +83,7 @@ func _sends(hz: int, moves: int, since: float) -> Dictionary:
 			var beside := hit + aside * BESIDE_M
 			for at: Vector3 in [hit, beside, beside + aside.rotated(Vector3.UP, BESIDE) * BESIDE_M]:
 				var stands := _still(at)
-				# Else it is as strong as ever: the shot of the same press leaves it standing, the throw does not.
+				# The first is as weak as it comes, so that it ends of the throw. The others stay standing.
 				if _sturdy or ids.size() > 0:
 					stands.max_hp = 1000.0
 					stands.hp = 1000.0

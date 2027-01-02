@@ -39,6 +39,8 @@ const WARDEN_BODIES := {
 		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"]},
 	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint"},
 }
+const PoseEase := preload("res://src/presentation/pose_ease.gd")
+const WARDEN_AGAIN_S := 0.2
 const WARDEN_STEADY := ["idle", "active", "glide"]
 const WARDEN_BODY_BLENDS := {
 	"reactor": {"idle": 1.0, "pulse_warn": 0.5, "pulse": 0.1, "active": 0.5, "chunk_lost": 0.8, "chunk_lost_1": 0.8,
@@ -3573,7 +3575,8 @@ func start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
 			continue
 		# Told twice while it runs, Godot plays on: the second hit would show nothing. How he stands and works may go on.
 		if player.is_playing() and player.current_animation == clip and not clip in WARDEN_STEADY:
-			player.stop(true)
+			PoseEase.again(player, clip, WARDEN_AGAIN_S)
+			continue
 		player.play(clip, blend)
 
 

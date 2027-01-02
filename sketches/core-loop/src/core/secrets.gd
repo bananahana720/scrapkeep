@@ -156,12 +156,6 @@ const WORLD_CODEX := {1: ["spillway_turbine_seep", "spillway_shift_radio", "spil
 	"spillway_gallery_cache", "flume_weir_cache", "flume_grade_cache", "spillway_clock_door"],
 	2: ["dig_pit_seep", "dig_hoist_radio", "dig_cenote_seep", "dig_tube_radio",
 	"pit_adit_valve_cache", "pit_sealed_portal_cache", "sinkhole_crosscut_cache", "sinkhole_drift_valve_cache"]}
-const STAGE_WORLD_CODEX := {
-	1: ["spillway_turbine_seep", "spillway_shift_radio", "spillway_flume_seep", "spillway_crew_radio",
-		"spillway_gallery_cache", "flume_weir_cache", "flume_grade_cache", "spillway_clock_door"],
-	2: ["dig_pit_seep", "dig_hoist_radio", "dig_cenote_seep", "dig_tube_radio"],
-	3: ["highdraft_truss_seep", "highdraft_roost_radio", "highdraft_meander_seep", "highdraft_crown_radio"],
-}
 const WORLD_NAMES := {1: "Spillway", 2: "The Dig", 3: "The Highdraft"}
 
 
@@ -351,15 +345,6 @@ static func find_spot(id: String, seed: int, rows := {}) -> Dictionary:
 
 static func world_count(world: int, known: Callable) -> Dictionary:
 	var ids: Array = WORLD_CODEX.get(world, [])
-	var got := 0
-	for id in ids:
-		if known.call(id):
-			got += 1
-	return {"world": world, "name": WORLD_NAMES.get(world, "World %d" % world), "found": got, "total": ids.size()}
-
-
-static func stage_world_count(world: int, known: Callable) -> Dictionary:
-	var ids: Array = STAGE_WORLD_CODEX.get(world, [])
 	var got := 0
 	for id in ids:
 		if known.call(id):

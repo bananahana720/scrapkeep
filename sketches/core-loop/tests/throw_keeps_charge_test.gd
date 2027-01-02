@@ -5,6 +5,7 @@ extends "res://tests/throw_finds_test.gd"
 
 # A throw and a gun that charges. A dash that throws leaves a charge under way alone. A press of the gun that throws fires
 # nothing for a moment, and if it is still held after that, the charge begins. A tap that throws never fires.
+# A second tap soon after it, let go at once, is meant for the gun and fires.
 # PLANT --plant-any -> [a dash that throws lets no shot go and the charge grows on]: the gun is pressed with the dash, so the throw quiets it
 # PLANT --plant-loud -> [a tap that throws fires nothing]: the dial beat.throw_alone stands at 0
 
@@ -14,6 +15,8 @@ const AHEAD_M := 9.0
 const QUIET_S := 0.3
 const CHARGES_BY_S := 0.7
 const TAP_WATCH_S := 0.6
+# The second tap comes this long after the throw, well inside the quiet, and its shot no later than this after it.
+const AGAIN_S := 0.1
 
 var _shots := 0
 
@@ -33,6 +36,7 @@ func _all() -> void:
 		await _dash_throws(hz)
 		await _held_press_throws(hz)
 		await _tap_throws(hz)
+		await _second_tap_fires(hz)
 	_source.hold = {}
 	ChallengeDials.set_overrides({"beat.answer": 1.0, "beat.throw_alone": 1.0}, true)
 	# The engine aborts as it closes if this is still set.
@@ -106,3 +110,16 @@ func _tap_throws(hz: int) -> void:
 	_source.press = {"fire_pressed": true, "fire_held": true}
 	await _watch(hz, TAP_WATCH_S)
 	_t.check("%d Hz, a tap that throws fires nothing" % hz, _threw.size() == 1 and _shots == 0, "%d thrown, %d shots" % [_threw.size(), _shots])
+
+
+func _second_tap_fires(hz: int) -> void:
+	await _rings_at(hz, false)
+	_shots = 0
+	_source.press = {"fire_pressed": true, "fire_held": true}
+	await _watch(hz, AGAIN_S)
+	var early := _shots
+	var threw := _threw.size()
+	_source.press = {"fire_pressed": true, "fire_held": true}
+	await _watch(hz, AGAIN_S)
+	_t.check("%d Hz, a second tap soon after a tap that throws fires at once" % hz, threw == 1 and _threw.size() == 1 and early == 0 and _shots > 0,
+		"%d thrown, then %d, %d shots before it, %d after" % [threw, _threw.size(), early, _shots - early])

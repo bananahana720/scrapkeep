@@ -24,7 +24,8 @@ const MAX_RECOIL_RAD := deg_to_rad(18.0)
 const GFORCE_MULT := 1.22
 const STEP_SMOOTH := 0.0
 const STEP_30 := 30.0
-const STEP_HZ := STEP_30
+# Pilots move smoothly, ears and tails too. The machines keep their steps.
+const STEP_HZ := STEP_SMOOTH
 const FIXED_SUBSTEP := 1.0 / 360.0
 const DOME_CLEARANCE_RADIUS_M := 0.94
 const VERLET_CHAINS := {

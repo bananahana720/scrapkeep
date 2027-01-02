@@ -502,7 +502,7 @@ func _build_model() -> bool:
 	_material.vertex_color_use_as_albedo = true
 	_model_plate_material = _plate_material()
 	_model_plate_material.next_pass = BakeLook.edge_lift()
-	_core_material = EnemyModelKit.dress_painted(Palette.solid(Palette.VERDIGRIS))
+	_core_material = EnemyModelKit.dress_painted(Palette.solid(Palette.VERDIGRIS, 0.0, false))
 	for part in parts.meshes:
 		var mi := MeshInstance3D.new()
 		mi.name = part.name
