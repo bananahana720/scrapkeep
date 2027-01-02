@@ -24,7 +24,7 @@ const MOVES := {
 	"tarn": {"act": Act.GROWL, "word": "grrr", "line": "Sits on top. The machine growls for both of them.",
 		"clips": [[0.0, "drop_land", 1.0], [0.2, "slump", 0.6], [0.58, "big_cheer", 0.5, 0.5], [0.86, "drop_land", 1.0, 0.52]]},
 	"tally": {"act": Act.REWIRE, "word": "ZAP!", "line": "Taps the ball. Rewires the relay.",
-		"clips": [[0.0, "drop_land", 1.0], [0.2, "cast_line", 0.0], [0.42, "cast_line", 0.0, 0.0], [0.64, "cast_line", 0.0, 0.0], [0.88, "drop_land", 1.0]]},
+		"clips": [[0.0, "drop_land", 1.0], [0.2, "cast_line", 0.0, 0.3], [0.42, "cast_line", 0.0, 0.0], [0.64, "cast_line", 0.0, 0.0], [0.88, "drop_land", 1.0]]},
 	"remembered_cannon": {"act": Act.RISE, "word": "...hello.", "line": "Rises out very slowly. Waves once.",
 		"out": 0.5, "clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
 	"line_splicer": {"act": Act.SPLICE, "word": "SNAP!", "line": "Tugs the lead. Splices it live.",
