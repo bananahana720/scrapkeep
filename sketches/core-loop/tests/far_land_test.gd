@@ -132,7 +132,8 @@ func _park(park: String) -> void:
 	t.check(park + " a dust storm in the park reaches all the land and sky beyond it", clear.is_empty(), ", ".join(clear))
 	if row.has("haze_most"):
 		var unheld: Array = views.filter(func(view: MeshInstance3D) -> bool:
-			return String(view.name) in ["CloudSea", "Pillar", "Wide"] and view.material_override.get_shader_parameter("air_most") != row.haze_most)
+			var paint := view.material_override as ShaderMaterial
+			return String(view.name) in ["CloudSea", "Pillar", "Wide"] and paint.get_shader_parameter("air_most") != row.haze_most)
 		var _held: bool = t.check(park + " holds its haze to the row's most on cloud and stone", unheld.is_empty(), str(unheld))
 	_own_sky(park, land, views, air)
 	_own_sun(park, views, sun)
@@ -164,7 +165,7 @@ func _ending_sun(park: String) -> void:
 	sun.light_color = Color(0.9, 0.5, 0.2)
 	stage.add_child(sun)
 	FarLand.stand(stage, park, Environment.new())
-	var land := stage.get_child(1)
+	var land := stage.get_child(1) as FarLand
 	for i in 3:
 		await process_frame
 	land.finish()
