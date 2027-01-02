@@ -3,6 +3,7 @@ extends SceneTree
 # Rule: an attack that has called out keeps its warning until it lands or its recording is over, and the one that lands
 # first stands in front. Plays every order of a few attacks, up to a length, through the real audio director on a clock
 # of its own. How to read and change it: .claude/skills/verify-warnings-last/SKILL.md.
+# PLANT --plant-two-voices -> [two sides of mortars: every warning lasts]
 # guards: src/presentation/audio.gd _play_spatial
 # guards: src/presentation/warning_queue.gd order
 const Game := preload("res://src/game.gd")
@@ -195,8 +196,18 @@ func _small(sounds: Array) -> void:
 # As presentation.gd calls a mortar that draws.
 func _named(off: Vector3) -> String:
 	_count("lob_draw")
+	if T.plant_active("--plant-two-voices"):
+		_keep_one()
 	var one: Dictionary = _audio.attack_warning("lob_draw", _ball + off, LOB_S, null, 1.0, 0.0, true)
 	return _heard("lob_draw", one.get("handle", {}), LOB_S, null, one)
+
+
+# What a limit of two voices would do: a third call stops the oldest.
+func _keep_one() -> void:
+	var live: Array = _audio.spatial_slots().filter(func(slot: Dictionary) -> bool: return slot["sound"] == "lob_draw" and slot["player"].playing)
+	live.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["seq"]) < int(b["seq"]))
+	for slot: Dictionary in live.slice(0, maxi(0, live.size() - 1)):
+		slot["player"].stop()
 
 
 func _marked(kind: String, seconds: float) -> String:

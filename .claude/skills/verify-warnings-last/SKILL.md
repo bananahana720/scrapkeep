@@ -87,6 +87,8 @@ Then break the code on purpose and see it go red. These were all caught at the s
 | `audio.gd` `_play_spatial`: `>= maxi(1, limit - 1)` | the third mortar silences the first |
 | `audio.gd` `pick_spatial_slot`: `allow_blind_steal := true` | a crowd of small sounds takes a mortar's player |
 
+`-- --plant-two-voices` after the command shows a red run without touching the game.
+
 Put the line back, run again, and see the expected result.
 
 ## Not covered
