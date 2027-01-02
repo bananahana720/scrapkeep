@@ -1902,7 +1902,8 @@ func _step_first_words(delta: float) -> void:
 		_busy.view_first = ruled and (not first_words.view_over() or words_wait())
 	if not ruled:
 		return
-	first_words.fighting = _busy.call("fighting")
+	var busy: ScreenBusy = _busy
+	first_words.fighting = busy.fighting()
 	if not game.opening.waits("title"):
 		first_words.step(delta)
 	if _busy.showing() == "moss" or game.presentation.flourish.speaking():
