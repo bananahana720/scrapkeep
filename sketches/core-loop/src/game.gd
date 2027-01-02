@@ -2518,7 +2518,8 @@ func _step_going_on(frame_usec: int, quick_ms := 0) -> bool:
 	if first_draws != null and not _first_start:
 		if _looks == null:
 			_looks = ParkLooks.new()
-			_looks.quick_ms = quick_ms
+			if quick_ms > 0:
+				_looks.at_known_park(quick_ms)
 		var enough := _looks.enough(first_draws)
 		cover_park(false)
 		sync_holds()
