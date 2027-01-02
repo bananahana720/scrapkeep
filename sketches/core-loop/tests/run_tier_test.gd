@@ -21,13 +21,17 @@ const StartCard := preload("res://src/ui/start_pick_card.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const Cards := preload("res://src/world/director_cards.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 
 # No stored numbers of a whole run stand here. They turned red with every post of a park that was moved, on each platform on
 # its own, and nobody could tell a meant change from a fault. What they stood for is asked directly: the same seed gives the
-# same schedule and the same run, another seed gives another one, and tier 0 is exactly the game without tiers.
+# same schedule and the same run, in one start of the game and in two. Another seed gives another schedule. Tier 0 has the
+# cap, pace, pay and rare parts of its own row, and none of the worn elites that a harder tier sends from the first minute.
 # PLANT --plant-loose-seed -> [same seed, same schedule seed 0]
 # PLANT --plant-loose-seed -> [same seed, same whole run seed 0]
-# PLANT --plant-tier-leak -> [tier 0 is the game without tiers seed 0]
+# PLANT --plant-tier-leak -> [no worn elite comes early at tier 0 seed 0]
+# PLANT --plant-start-seed -> [two starts, same schedule seed 0]
+# PLANT --plant-start-seed -> [two starts, same whole run seed 0]
 const SEEDS := 20
 const LANES := 4
 const LEFT_OVER := 200
@@ -71,26 +75,40 @@ func _create_game() -> void:
 	game.table = "park"
 	root.add_child(game)
 
-# One game plays five seeds, one after the other: the start of a game costs half as much as a seed.
+# One game plays five seeds, one after the other: the start of a game costs half as much as a seed. With --short each plays one.
 func _parallel_runtime() -> void:
 	var jobs: Array[Dictionary] = []
 	for one in LANES:
 		var args := ["--section=runtime", "--lane=%d" % one]
-		for plant: String in ["--plant-loose-seed", "--plant-tier-leak"]:
+		for plant: String in ["--plant-loose-seed", "--plant-tier-leak", "--plant-start-seed", "--short"]:
 			if T.plant_active(plant):
 				args.append(plant)
 		jobs.append({"script": "res://tests/run_tier_test.gd", "args": args})
 	# This catches a hang, not a slow machine: a child takes about 7 minutes with four at a time on four slow cores.
 	var results := ChildRuns.run(jobs, 1200.0, LANES)
+	# What each child measured of a seed: its own ones, and the first one of the next lane once more.
+	var own := {}
+	var twins := {}
 	for i in results.size():
 		var result: Dictionary = results[i]
 		var summary := ChildRuns.summary(result)
 		for line in String(result.log).split("\n"):
 			if line.begins_with("MEASURE ") or line.ends_with("-> FAIL"):
 				print(line)
+			if line.begins_with("MEASURE "):
+				var row: Dictionary = JSON.parse_string(line.trim_prefix("MEASURE "))
+				if row.has("twin"):
+					twins[int(row.twin)] = [row.schedule0, row.run0]
+				else:
+					own[int(row.seed)] = [row.schedule0, row.tier0.hash]
 		var errors: Array = summary.errors
 		var good: bool = not result.timed_out and result.code == 0 and errors.is_empty()
 		t.check("runtime child %d of %d" % [i + 1, LANES], good, "exit=%s timeout=%s errors=%s" % [result.code, result.timed_out, errors])
+	# A number drawn once in each start would be the same all through one child, so two children have to agree.
+	for seed_value in LANES:
+		var both := own.has(seed_value) and twins.has(seed_value)
+		t.check("two starts, same schedule seed %d" % seed_value, both and own[seed_value][0] == twins[seed_value][0])
+		t.check("two starts, same whole run seed %d" % seed_value, both and own[seed_value][1] == twins[seed_value][1])
 
 func _hash(value) -> String:
 	var digest := HashingContext.new()
@@ -130,12 +148,15 @@ func _schedule(d, steps := 1200) -> Dictionary:
 		d.play_rect = d._park_map.play_rect
 	var schedule := []
 	var members := 0
+	var early := 0
 	for step in steps:
 		var due: Array = d.advance(0.5, 0, ball)
 		members += due.size()
+		if d.world < Director.DIG_WORLD and not EliteAffixes.normal_eligible(d.current_stage(), d.stage_time):
+			early += due.filter(func(spawn: Dictionary) -> bool: return spawn.has("affix")).size()
 		if not due.is_empty():
 			schedule.append([step, _without_pack(due)])
-	return {"schedule": schedule, "members": members, "cap": d.cap(), "interval": d.interval()}
+	return {"schedule": schedule, "members": members, "cap": d.cap(), "interval": d.interval(), "early": early}
 
 func _config(tier_value: int) -> Dictionary:
 	var tables: Dictionary = load("res://src/world/director_cards.gd").get_script_constant_map()
@@ -143,15 +164,14 @@ func _config(tier_value: int) -> Dictionary:
 	t.check("owning tier row %d exists" % tier_value, tiers.has(tier_value))
 	return tiers.get(tier_value, {"cap_weight": 1.0, "interval_weight": 1.0, "event_core_multiplier": 1.0, "rare_weight": 1.0})
 
-# With `tiers` off nobody tells the director a tier, as in a game that has none.
-func _component(seed_value: int, tier_value: int, tiers := true) -> Dictionary:
+func _component(seed_value: int, tier_value: int) -> Dictionary:
 	var stages := []
 	var members := 0
+	var early := 0
 	var config := _config(tier_value)
 	for row in Park.DEFS:
 		var d := Director.new(_rolled(seed_value))
-		if tiers:
-			d.set_run_tier_reader(func() -> int: return 1 if tier_value == 0 and T.plant_active("--plant-tier-leak") else tier_value)
+		d.set_run_tier_reader(func() -> int: return 1 if tier_value == 0 and T.plant_active("--plant-tier-leak") else tier_value)
 		d.use_row(row)
 		d.threat = row.threat
 		d.authored = row.packs
@@ -159,6 +179,7 @@ func _component(seed_value: int, tier_value: int, tiers := true) -> Dictionary:
 		d.elite_arrival = Park.ELITE_ARRIVAL
 		var measured := _schedule(d)
 		members += measured.members
+		early += measured.early
 		var last_tier := d.tier()
 		var coeff := d.difficulty_coefficient()
 		var coeff_bonus := int(floor(maxf(0.0, coeff - 1.0) * 6.0))
@@ -177,11 +198,13 @@ func _component(seed_value: int, tier_value: int, tiers := true) -> Dictionary:
 			pay["park_rows"] = _director_rows(d._park_map.park.park_rows)
 		stages.append({"stage": row.stage, "mode": d.mode, "schedule": measured.schedule,
 			"pay_rows": pay, "cap": measured.cap, "interval": measured.interval})
-	return {"hash": _hash(stages), "members": members}
+	return {"hash": _hash(stages), "members": members, "early": early}
 
-# The seed as it is, or with the plant one that nobody can give twice.
+# The seed as it is, or with a plant: one that nobody can give twice, or one that is another in each start of the game.
 func _rolled(seed_value: int) -> int:
 	_rolls += 1
+	if T.plant_active("--plant-start-seed"):
+		return seed_value + 100000 * OS.get_process_id()
 	return seed_value + (100000 * _rolls if T.plant_active("--plant-loose-seed") else 0)
 
 func _fresh_profile(won: bool):
@@ -297,7 +320,7 @@ func _parks_gone() -> void:
 func _runtime() -> void:
 	t.check("named pay cap is 1.5", RunTier.PAY_GAIN_CAP == 1.5)
 	for seed_value in SEEDS:
-		if (only_seed >= 0 and seed_value != only_seed) or (lane >= 0 and seed_value % LANES != lane):
+		if (only_seed >= 0 and seed_value != only_seed) or (lane >= 0 and seed_value % LANES != lane) or (T.plant_active("--short") and seed_value >= LANES):
 			continue
 		await _parks_gone()
 		var a := _component(seed_value, 0)
@@ -306,7 +329,7 @@ func _runtime() -> void:
 		var base: Dictionary = pair[0]
 		var hard: Dictionary = pair[1]
 		var _same := t.eq("same seed, same schedule seed %d" % seed_value, _component(seed_value, 0).hash, a.hash)
-		var _plain := t.eq("tier 0 is the game without tiers seed %d" % seed_value, _component(seed_value, 0, false).hash, a.hash)
+		t.check("no worn elite comes early at tier 0 seed %d" % seed_value, a.early == 0 and b.early > 0, "%d, and %d at tier 1" % [a.early, b.early])
 		t.check("another seed, another schedule seed %d" % seed_value, _component(seed_value + 1, 0).hash != a.hash)
 		# Played again from the start and on its own: no harder stage in between leaves anything behind.
 		await _parks_gone()
@@ -317,6 +340,12 @@ func _runtime() -> void:
 		t.check("pay cap seed %d" % seed_value, hard.pay / base.pay <= RunTier.PAY_GAIN_CAP)
 		print("MEASURE " + JSON.stringify({"seed": seed_value, "tier0": base, "tier1": hard, "ratio": hard.pay / base.pay,
 			"schedule0": a.hash, "schedule1": b.hash, "measure": "settled event bonus cores + rare parts / 2400 production draws; all six stages"}))
+	if lane >= 0:
+		await _parks_gone()
+		var twin := (lane + 1) % LANES
+		var schedule: Dictionary = _component(twin, 0)
+		var played: Dictionary = await _settle(twin, 0)
+		print("MEASURE " + JSON.stringify({"twin": twin, "schedule0": schedule.hash, "run0": played.hash}))
 
 func _card() -> void:
 	game.ctx.root.bot_driven = false
