@@ -164,10 +164,218 @@ var craft_turns: Array[String] = []
 var sails_out := false
 var _loaded_class_id := ""
 
-var _snapshot := {}
+var _snapshot: RunSnapshot = null
 var _heft_class := 1
-var _stage_starts := {}
+var _stage_starts: Dictionary = {}
 var _id_rng := RandomNumberGenerator.new()
+
+
+class RunSnapshot extends RefCounted:
+	var stage: int = 1
+	var max_hp: float = MAX_HP
+	var hp: float = MAX_HP
+	var scrap: int = 0
+	var mass: float = 0.0
+	var heft_class: int = 1
+	var wear_accum: float = 0.0
+	var bonus_cores: int = 0
+	var carried_core: int = 0
+	var core_seat: String = ""
+	var brew: int = 0
+	var brew_stage: int = 0
+	var cogs: int = 0
+	var earned_cogs: int = 0
+	var spent_cogs: int = 0
+	var parts: Array[String] = []
+	var panels: Array[String] = []
+	var consumables: Array[String] = []
+	var consumable_slots: int = CONSUMABLE_SLOTS_DEFAULT
+	var scrap_ingots: Dictionary = {}
+	var relics: Dictionary = {}
+	var kills: int = 0
+	var events_won: Array[String] = []
+	var hunts_hit: Array[String] = []
+	var sails_out: bool = false
+	var run_tier: int = 0
+	var event_core_grants: int = 0
+	var start_pick: Dictionary = {}
+	var trade_memory: Dictionary = {}
+	var trade_contracts: Dictionary = {}
+	var curses: Dictionary = {}
+	var pocket_draw_cache: Dictionary = {}
+	var part_offers: Dictionary = {}
+	var field_tools: Array = []
+	var hotwire: Dictionary = {}
+	var entry_position: Vector3 = Vector3.ZERO
+	var entry_velocity: Vector3 = Vector3.ZERO
+	var camera_yaw: float = 0.0
+
+	static func start_pick_from(value: Variant) -> Dictionary:
+		if typeof(value) != TYPE_DICTIONARY or (value as Dictionary).is_empty():
+			return {}
+		var options := []
+		for id in value.get("options", []):
+			options.append(String(id))
+		var pick := {"options": options, "rerolls_left": int(value.get("rerolls_left", 0)), "taken": String(value.get("taken", ""))}
+		if value.get("deferred", false) == true:
+			pick["deferred"] = true
+		return pick
+
+	static func sanitize_curses(raw: Variant) -> Dictionary:
+		var out := {}
+		if typeof(raw) != TYPE_DICTIONARY:
+			return out
+		for k in raw:
+			var key := String(k).strip_edges()
+			if key.is_empty():
+				continue
+			var val: Variant = raw[k]
+			if val is Dictionary:
+				var stacks := clampi(int(val.get("stacks", 0)), 0, CURSE_STACK_MAX)
+				if stacks <= 0:
+					continue
+				var src := String(val.get("source", "custom")).strip_edges()
+				if not src in CURSE_SOURCES:
+					src = "custom"
+				var tier := maxi(1, int(val.get("tier", 1)))
+				out[key] = {"stacks": stacks, "source": src, "tier": tier}
+			elif typeof(val) == TYPE_INT or typeof(val) == TYPE_FLOAT:
+				var stacks := clampi(int(val), 0, CURSE_STACK_MAX)
+				if stacks > 0:
+					out[key] = {"stacks": stacks, "source": "custom", "tier": 1}
+		return out
+
+	static func capture(run: RefCounted, pos: Vector3, vel: Vector3, yaw: float) -> RunSnapshot:
+		var s := RunSnapshot.new()
+		s.stage = run.stage
+		s.max_hp = run.max_hp
+		s.hp = run.hp
+		s.scrap = run.scrap
+		s.mass = run.mass
+		s.heft_class = run._heft_class
+		s.wear_accum = run._wear_accum
+		s.bonus_cores = run.bonus_cores
+		s.carried_core = run.carried_core
+		s.core_seat = run.core_seat
+		s.brew = run.brew
+		s.brew_stage = run.brew_stage
+		s.cogs = run.cogs
+		s.earned_cogs = run.earned_cogs
+		s.spent_cogs = run.spent_cogs
+		s.parts.assign(run.parts)
+		s.panels.assign(run.panels)
+		s.consumables.assign(run.consumables)
+		s.consumable_slots = run.consumable_slots
+		s.scrap_ingots = Fabricators.ingots_to_doc(run)
+		s.relics = run.relics.duplicate()
+		s.kills = run.kills
+		s.events_won.assign(run.events_won)
+		s.hunts_hit.assign(run.hunts_hit)
+		s.sails_out = run.sails_out
+		s.run_tier = run.run_tier
+		s.event_core_grants = run.event_core_grants
+		s.start_pick = run.start_pick.duplicate(true)
+		s.trade_memory = run.trade_memory.duplicate(true)
+		s.trade_contracts = run.trade_contracts.duplicate(true)
+		s.curses = run.curses.duplicate(true)
+		s.pocket_draw_cache = run.pocket_draw_cache.duplicate(true)
+		s.part_offers = run.part_offers.duplicate()
+		s.field_tools = FieldTools.active(run)
+		s.hotwire = (run.extra.get("hotwire", {}) as Dictionary).duplicate(true)
+		s.entry_position = pos
+		s.entry_velocity = vel
+		s.camera_yaw = yaw
+		return s
+
+	func clone() -> RunSnapshot:
+		var s := RunSnapshot.new()
+		s.stage = stage
+		s.max_hp = max_hp
+		s.hp = hp
+		s.scrap = scrap
+		s.mass = mass
+		s.heft_class = heft_class
+		s.wear_accum = wear_accum
+		s.bonus_cores = bonus_cores
+		s.carried_core = carried_core
+		s.core_seat = core_seat
+		s.brew = brew
+		s.brew_stage = brew_stage
+		s.cogs = cogs
+		s.earned_cogs = earned_cogs
+		s.spent_cogs = spent_cogs
+		s.parts.assign(parts)
+		s.panels.assign(panels)
+		s.consumables.assign(consumables)
+		s.consumable_slots = consumable_slots
+		s.scrap_ingots = scrap_ingots.duplicate(true)
+		s.relics = relics.duplicate()
+		s.kills = kills
+		s.events_won.assign(events_won)
+		s.hunts_hit.assign(hunts_hit)
+		s.sails_out = sails_out
+		s.run_tier = run_tier
+		s.event_core_grants = event_core_grants
+		s.start_pick = start_pick.duplicate(true)
+		s.trade_memory = trade_memory.duplicate(true)
+		s.trade_contracts = trade_contracts.duplicate(true)
+		s.curses = curses.duplicate(true)
+		s.pocket_draw_cache = pocket_draw_cache.duplicate(true)
+		s.part_offers = part_offers.duplicate()
+		s.field_tools = field_tools.duplicate(true)
+		s.hotwire = hotwire.duplicate(true)
+		s.entry_position = entry_position
+		s.entry_velocity = entry_velocity
+		s.camera_yaw = camera_yaw
+		return s
+
+	func apply_to(run: RefCounted) -> void:
+		run.part_offers = part_offers.duplicate()
+		run.pocket_draw_cache = pocket_draw_cache.duplicate(true)
+		run.trade_memory = trade_memory.duplicate(true)
+		run.trade_contracts = trade_contracts.duplicate(true)
+		run.curses = RunSnapshot.sanitize_curses(curses)
+		run.stage = stage
+		run.max_hp = max_hp
+		run.hp = hp
+		run.scrap = scrap
+		run.cogs = cogs
+		run.spent_cogs = spent_cogs
+		run.earned_cogs = earned_cogs
+		run.mass = mass
+		run.bonus_cores = bonus_cores
+		if run.carried_core > carried_core:
+			run.end_ride()
+		run.carried_core = carried_core
+		run.core_seat = core_seat
+		run.brew = brew
+		run.brew_stage = brew_stage
+		run.parts.assign(parts)
+		run.panels.assign(panels)
+		run.consumables.assign(consumables)
+		run.consumable_slots = clampi(consumable_slots, CONSUMABLE_SLOTS_DEFAULT, CONSUMABLE_SLOTS_MAX)
+		if not scrap_ingots.is_empty():
+			Fabricators.ingots_from_doc(run, scrap_ingots)
+		else:
+			Fabricators.reset_ingots(run)
+		run.relics = relics.duplicate()
+		run.kills = kills
+		run.sails_out = sails_out
+		run.events_won.assign(events_won)
+		run.hunts_hit.assign(hunts_hit)
+		FieldTools.restore(run, field_tools)
+		if hotwire.is_empty():
+			run.extra.erase("hotwire")
+		else:
+			run.extra["hotwire"] = hotwire.duplicate(true)
+		run.start_pick = RunSnapshot.start_pick_from(start_pick)
+		run.run_tier = run_tier
+		run.event_core_grants = event_core_grants
+		if run.armor_mode:
+			run._heft_class = heft_class
+			run._wear_accum = wear_accum
+		else:
+			run._heft_class = run.heft_class()
 
 
 func _init(events_ref = null, session_seed = null) -> void:
@@ -301,7 +509,7 @@ func begin(chosen_class: Resource) -> void:
 	retries = 0
 	over = false
 	anomalies.clear()
-	_snapshot = {}
+	_snapshot = null
 	_wear_accum = 0.0
 	_tier_closed = false
 	_caught = false
@@ -496,10 +704,10 @@ func lab_run_tier(value: int) -> void:
 
 func _keep_run_tier(value: int) -> void:
 	run_tier = value
-	if not _snapshot.is_empty():
-		_snapshot["run_tier"] = value
+	if _snapshot != null:
+		_snapshot.run_tier = value
 	if _stage_starts.has(stage):
-		_stage_starts[stage]["run_tier"] = value
+		(_stage_starts[stage] as RunSnapshot).run_tier = value
 
 
 func add_event_core(at: Vector3) -> void:
@@ -787,17 +995,6 @@ func take_hung_gift(id: String) -> bool:
 	return true
 
 
-static func _start_pick_from(value) -> Dictionary:
-	if typeof(value) != TYPE_DICTIONARY or (value as Dictionary).is_empty():
-		return {}
-	var options := []
-	for id in value.get("options", []):
-		options.append(String(id))
-	var pick := {"options": options, "rerolls_left": int(value.get("rerolls_left", 0)), "taken": String(value.get("taken", ""))}
-	if value.get("deferred", false) == true:
-		pick["deferred"] = true
-	return pick
-
 
 func set_max_hp(value: float) -> void:
 	var gained := maxf(0.0, value - max_hp)
@@ -895,14 +1092,8 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	var before := hp
 	hp = _after_hit(amount)
 	var hull := before - hp
-	_try_death_save()
 	since_damage = 0.0
-	_open_wound(hull, blow.get("by"))
-	_tell(amount, source, blow, amount, hull)
-	_try_escape_window()
-	events.player_hit.emit(amount, source)
-	if hp <= 0.0:
-		events.player_died.emit()
+	_finish_hit(amount, source, blow, amount, hull)
 
 
 # The hurt dial's blow. A bigger dial never lifts one past GROWN_BLOW_SHARE of full health: a third past armour.
@@ -967,9 +1158,13 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 		metrics["hull_damage"] += hp - after
 		hp = after
 	var hull := before - hp
+	_finish_hit(amount, source, blow, left, hull, absorbed)
+
+
+func _finish_hit(amount: float, source: String, blow: Dictionary, lost: float, hull: float, armoured := 0.0) -> void:
 	_try_death_save()
 	_open_wound(hull, blow.get("by"))
-	_tell(amount, source, blow, left, hull, absorbed)
+	_tell(amount, source, blow, lost, hull, armoured)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
@@ -1271,30 +1466,6 @@ func curse_summary() -> Dictionary:
 	}
 
 
-static func _sanitize_curses(raw) -> Dictionary:
-	var out := {}
-	if typeof(raw) != TYPE_DICTIONARY:
-		return out
-	for k in raw:
-		var key := String(k).strip_edges()
-		if key.is_empty():
-			continue
-		var val = raw[k]
-		if val is Dictionary:
-			var stacks := clampi(int(val.get("stacks", 0)), 0, CURSE_STACK_MAX)
-			if stacks <= 0:
-				continue
-			var src := String(val.get("source", "custom")).strip_edges()
-			if not src in CURSE_SOURCES:
-				src = "custom"
-			var tier := maxi(1, int(val.get("tier", 1)))
-			out[key] = {"stacks": stacks, "source": src, "tier": tier}
-		elif typeof(val) == TYPE_INT or typeof(val) == TYPE_FLOAT:
-			var stacks := clampi(int(val), 0, CURSE_STACK_MAX)
-			if stacks > 0:
-				out[key] = {"stacks": stacks, "source": "custom", "tier": 1}
-	return out
-
 
 func enter_stage(index: int) -> void:
 	if index != stage:
@@ -1321,59 +1492,25 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 	stage_time = 0.0
 	_wound_left = 0.0
 	_big_hit_wait = 0.0
-	_snapshot = {
-		"stage": stage,
-		"trade_memory": trade_memory.duplicate(true),
-		"trade_contracts": trade_contracts.duplicate(true),
-		"curses": curses.duplicate(true),
-		"pocket_draw_cache": pocket_draw_cache.duplicate(true),
-		"part_offers": part_offers.duplicate(),
-		"max_hp": max_hp,
-		"hp": hp,
-		"scrap": scrap,
-		"earned_cogs": earned_cogs,
-		"spent_cogs": spent_cogs,
-		"cogs": cogs,
-		"mass": mass,
-		"heft_class": _heft_class,
-		"wear_accum": _wear_accum,
-		"bonus_cores": bonus_cores,
-		"carried_core": carried_core,
-		"core_seat": core_seat,
-		"brew": brew,
-		"brew_stage": brew_stage,
-		"parts": parts.duplicate(),
-		"panels": panels.duplicate(),
-		"consumables": consumables.duplicate(),
-		"consumable_slots": consumable_slots,
-		"scrap_ingots": Fabricators.ingots_to_doc(self),
-		"relics": relics.duplicate(),
-		"kills": kills,
-		"events_won": events_won.duplicate(),
-		"hunts_hit": hunts_hit.duplicate(),
-		FieldTools.RUN_KEY: FieldTools.active(self),
-		"hotwire": (extra.get("hotwire", {}) as Dictionary).duplicate(true),
-		"start_pick": start_pick.duplicate(true),
-		"run_tier": run_tier,
-		"event_core_grants": event_core_grants,
-		"entry_position": entry_position,
-		"entry_velocity": entry_velocity,
-		"camera_yaw": camera_yaw,
-		"sails_out": sails_out,
-	}
+	_snapshot = RunSnapshot.capture(self, entry_position, entry_velocity, camera_yaw)
 	if not _stage_starts.has(stage):
-		_stage_starts[stage] = _snapshot.duplicate(true)
+		_stage_starts[stage] = _snapshot.clone()
 
 
 func set_snapshot_entry(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: float) -> void:
-	for record in [_snapshot, _stage_starts.get(stage, {})]:
-		if record.is_empty() or record["stage"] != stage:
+	var records: Array[RunSnapshot] = []
+	if _snapshot != null:
+		records.append(_snapshot)
+	if _stage_starts.has(stage):
+		records.append(_stage_starts[stage] as RunSnapshot)
+	for record: RunSnapshot in records:
+		if record.stage != stage:
 			continue
-		if record == _snapshot or record["entry_position"] == Vector3.ZERO:
-			record["entry_position"] = entry_position
-			record["entry_velocity"] = entry_velocity
-			record["camera_yaw"] = camera_yaw
-			record["pocket_draw_cache"] = pocket_draw_cache.duplicate(true)
+		if record == _snapshot or record.entry_position == Vector3.ZERO:
+			record.entry_position = entry_position
+			record.entry_velocity = entry_velocity
+			record.camera_yaw = camera_yaw
+			record.pocket_draw_cache = pocket_draw_cache.duplicate(true)
 	_pocket_draw_entrance_doc.clear()
 	_pocket_draw_entrance_doc.merge(PocketDraw.to_doc(pocket_draw_cache))
 
@@ -1385,15 +1522,19 @@ func has_stage_start(index: int) -> bool:
 func use_stage_start(index: int) -> bool:
 	if not _stage_starts.has(index):
 		return false
-	_snapshot = (_stage_starts[index] as Dictionary).duplicate(true)
+	_snapshot = (_stage_starts[index] as RunSnapshot).clone()
 	return true
 
 
 func has_snapshot() -> bool:
-	return not _snapshot.is_empty()
+	return _snapshot != null
 
 
 func snapshot_value(key: String) -> Variant:
+	if _snapshot == null:
+		return null
+	if key == FieldTools.RUN_KEY:
+		return _snapshot.field_tools
 	return _snapshot.get(key)
 
 
@@ -1403,47 +1544,8 @@ func restore() -> void:
 	cleared = false
 	landed = false
 	_tier_closed = false
-	part_offers = _snapshot.get("part_offers", {}).duplicate()
-	pocket_draw_cache = (_snapshot.get("pocket_draw_cache", pocket_draw_cache) as Dictionary).duplicate(true)
-	trade_memory = (_snapshot.get("trade_memory", TradePockets.memory()) as Dictionary).duplicate(true)
-	trade_contracts = (_snapshot.get("trade_contracts", {}) as Dictionary).duplicate(true)
-	curses = _sanitize_curses(_snapshot.get("curses", {}))
-	stage = _snapshot["stage"]
-	max_hp = _snapshot["max_hp"]
-	hp = _snapshot["hp"]
-	scrap = _snapshot["scrap"]
-	_restore_cogs(_snapshot)
-	mass = _snapshot["mass"]
-	bonus_cores = _snapshot["bonus_cores"]
-	if carried_core > int(_snapshot.get("carried_core", 0)):
-		end_ride()
-	carried_core = int(_snapshot.get("carried_core", 0))
-	core_seat = String(_snapshot.get("core_seat", ""))
-	brew = int(_snapshot.get("brew", 0))
-	brew_stage = int(_snapshot.get("brew_stage", 0))
-	parts.assign(_snapshot["parts"])
-	panels.assign(_snapshot.get("panels", []))
-	consumables.assign(_snapshot.get("consumables", []))
-	consumable_slots = clampi(int(_snapshot.get("consumable_slots", CONSUMABLE_SLOTS_DEFAULT)), CONSUMABLE_SLOTS_DEFAULT, CONSUMABLE_SLOTS_MAX)
-	if _snapshot.has("scrap_ingots"):
-		Fabricators.ingots_from_doc(self, _snapshot["scrap_ingots"])
-	else:
-		Fabricators.reset_ingots(self)
-	relics = (_snapshot.get("relics", {}) as Dictionary).duplicate()
-	kills = _snapshot["kills"]
-	sails_out = bool(_snapshot.get("sails_out", false))
-	events_won.assign(_snapshot["events_won"])
-	hunts_hit.assign(_snapshot.get("hunts_hit", []))
-	FieldTools.restore(self, _snapshot.get(FieldTools.RUN_KEY, []))
-	var hotwire: Dictionary = _snapshot.get("hotwire", {})
-	if hotwire.is_empty():
-		extra.erase("hotwire")
-	else:
-		extra["hotwire"] = hotwire.duplicate(true)
+	_snapshot.apply_to(self)
 	hunts_met = {}
-	start_pick = _start_pick_from(_snapshot.get("start_pick", {}))
-	run_tier = int(_snapshot.get("run_tier", 0))
-	event_core_grants = int(_snapshot.get("event_core_grants", 0))
 	_parts_ref = Parts
 	_parts_ref.bind_run(self)
 	stage_time = 0.0
@@ -1454,11 +1556,6 @@ func restore() -> void:
 	_big_hit_wait = 0.0
 	retries += 1
 	over = false
-	if armor_mode:
-		_heft_class = int(_snapshot.get("heft_class", raw_heft_class(heft())))
-		_wear_accum = float(_snapshot.get("wear_accum", 0.0))
-	else:
-		_heft_class = heft_class()
 
 
 func tallies() -> Dictionary:
@@ -1506,20 +1603,16 @@ const ENTRANCE_KEYS := {
 const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "hunts_met": "strs", "hunts_hit": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool", "owed_picks": "dict", "ultimate_charge": "num"}
 
 
-func to_entrance_doc(tree = null) -> Dictionary:
+func to_entrance_doc(tree: Variant = null) -> Dictionary:
 	if tree != null:
 		tree_picks.assign(tree.picks)
 		tree_allowed = int(tree.allowed)
 		if "turns" in tree:
 			craft_turns.assign(tree.turns)
 		tree_late_skipped = tree.has_method("late_skipped") and tree.late_skipped()
-	var pos := Vector3.ZERO
-	var vel := Vector3.ZERO
-	var yaw := 0.0
-	if not _snapshot.is_empty():
-		pos = _snapshot["entry_position"]
-		vel = _snapshot["entry_velocity"]
-		yaw = _snapshot["camera_yaw"]
+	var pos: Vector3 = _snapshot.entry_position if _snapshot != null else Vector3.ZERO
+	var vel: Vector3 = _snapshot.entry_velocity if _snapshot != null else Vector3.ZERO
+	var yaw: float = _snapshot.camera_yaw if _snapshot != null else 0.0
 	var spent := {}
 	for w in retries_spent:
 		spent[str(int(w))] = int(retries_spent[w])
@@ -1568,8 +1661,8 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		"run_tallies": tallies(),
 		"seen_wardens": _seen_wardens.keys(),
 		"pocket_draw_cache": _pocket_draw_entrance_doc,
-		"part_offers": _snapshot.get("part_offers", part_offers).duplicate(),
-		"trade_memory": TradePockets.to_doc(_snapshot.get("trade_memory", trade_memory)),
+		"part_offers": (_snapshot.part_offers if _snapshot != null else part_offers).duplicate(),
+		"trade_memory": TradePockets.to_doc(_snapshot.trade_memory if _snapshot != null else trade_memory),
 	}, true)
 	if sails_out:
 		doc["sails_out"] = true
@@ -1597,7 +1690,7 @@ func to_entrance_doc(tree = null) -> Dictionary:
 	return doc
 
 
-func to_cleared_doc(tree, launch_velocity: Vector3) -> Dictionary:
+func to_cleared_doc(tree: Variant, launch_velocity: Vector3) -> Dictionary:
 	cleared = true
 	var doc := to_entrance_doc(tree)
 	doc["cleared"] = true
@@ -1622,7 +1715,7 @@ const PARK_ONLY := {"stage_time": "num", "tier_closed": "bool", "companion_salva
 
 
 # The run as it stands inside a park: today's values in the form of an entrance document, and what only a park knows.
-func to_now_doc(tree) -> Dictionary:
+func to_now_doc(tree: Variant) -> Dictionary:
 	var was := cleared
 	var doc := to_cleared_doc(tree, Vector3.ZERO)
 	cleared = was
@@ -1634,7 +1727,7 @@ func to_now_doc(tree) -> Dictionary:
 	}}
 
 
-static func validate_now_doc(doc) -> String:
+static func validate_now_doc(doc: Variant) -> String:
 	if not doc is Dictionary or not doc.get("run") is Dictionary or not doc.get("park") is Dictionary:
 		return "not a run inside a park"
 	for key in PARK_ONLY:
@@ -1649,7 +1742,7 @@ static func validate_now_doc(doc) -> String:
 func take_up_now(doc: Dictionary) -> bool:
 	if validate_now_doc(doc) != "" or String(doc.run.run_id) != run_id or int(doc.run.stage) != stage:
 		return false
-	var entrance := _snapshot
+	var entrance: RunSnapshot = _snapshot
 	var starts := _stage_starts
 	var spent := death_save_spent
 	var tries := retries_spent
@@ -1686,7 +1779,7 @@ static func _whole_numbers(from: Dictionary) -> Dictionary:
 	return out
 
 
-static func _entrance_kind_ok(value, kind: String) -> bool:
+static func _entrance_kind_ok(value: Variant, kind: String) -> bool:
 	var t := typeof(value)
 	var is_num := t == TYPE_INT or t == TYPE_FLOAT
 	match kind:
@@ -1720,7 +1813,7 @@ static func _entrance_kind_ok(value, kind: String) -> bool:
 	return false
 
 
-static func validate_entrance_doc(doc) -> String:
+static func validate_entrance_doc(doc: Variant) -> String:
 	if typeof(doc) != TYPE_DICTIONARY:
 		return "entrance doc is not a Dictionary"
 	if not doc.has("schema"):
@@ -1853,7 +1946,7 @@ static func _entrance_range_error(doc: Dictionary) -> String:
 	return ""
 
 
-func from_entrance_doc(doc) -> bool:
+func from_entrance_doc(doc: Variant) -> bool:
 	if validate_entrance_doc(doc) != "":
 		return false
 	escape_window_left = 0.0
@@ -1916,7 +2009,7 @@ func from_entrance_doc(doc) -> bool:
 	for pair_id in doc.get("hunts_met", []):
 		hunts_met[pair_id] = true
 	hunts_hit.assign(doc.get("hunts_hit", []))
-	start_pick = _start_pick_from(doc.get("start_pick", {}))
+	start_pick = RunSnapshot.start_pick_from(doc.get("start_pick", {}))
 	run_tier = int(doc.get("run_tier", 0))
 	event_core_grants = int(doc.get("event_core_grants", 0))
 	_parts_ref = Parts
@@ -1939,8 +2032,8 @@ func from_entrance_doc(doc) -> bool:
 	pocket_draw_cache = PocketDraw.from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}
 	trade_memory = TradePockets.from_doc(doc.trade_memory) if doc.has("trade_memory") else TradePockets.memory()
 	trade_contracts = TradePockets.contracts_from_doc(doc["trade_contracts"]) if doc.has("trade_contracts") else {}
-	curses = _sanitize_curses(doc.get("curses", {}))
-	_snapshot = {}
+	curses = RunSnapshot.sanitize_curses(doc.get("curses", {}))
+	_snapshot = null
 	snapshot(Vector3(p[0], p[1], p[2]), Vector3(v[0], v[1], v[2]), float(doc["camera_yaw"]))
 	return true
 

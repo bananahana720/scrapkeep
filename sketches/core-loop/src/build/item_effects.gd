@@ -541,8 +541,6 @@ func note_pin(victim: Node3D, damage: float) -> void:
 
 
 func resolve_globals(c) -> void:
-	if c.kind == Triggers.Kind.ON_DAMAGE_TAKEN:
-		_soften(c)
 	if c.kind == Triggers.Kind.ON_HIT and _armed_hit > 0.0 and c.enemy != null and c.base_proc > 0.0:
 		var bonus: float = _armed_hit
 		_armed_hit = 0.0
@@ -580,7 +578,7 @@ func resolve_entry_ready(entry: Dictionary, c, draw: float) -> void:
 
 
 func resolve(c, draw: float) -> void:
-	if c.kind == Triggers.Kind.ON_DAMAGE_TAKEN or (c.kind == Triggers.Kind.ON_HIT and _armed_hit > 0.0 and c.enemy != null and c.base_proc > 0.0):
+	if c.kind == Triggers.Kind.ON_HIT and _armed_hit > 0.0 and c.enemy != null and c.base_proc > 0.0:
 		resolve_globals(c)
 	for entry in by_kind.get(c.kind, []):
 		resolve_entry(entry, c, draw)
@@ -738,11 +736,6 @@ func _apply(id: String, d: Resource, fx: Dictionary, c, power: float, draw: floa
 			build.field.zap_line(ctx.player.ball_position(), near[0].global_position)
 			build.item_hit(near[0], c.amount * power, "arc")
 			return true
-		"heal_back":
-			if ctx.run.armor_mode:
-				return false
-			ctx.run.soften(c.amount * fx.get("share", 1.0))
-			return true
 		"brace":
 			if c.kind == Triggers.Kind.ON_LAND and c.amount < fx.get("min_impact", 0.0):
 				return false
@@ -759,15 +752,6 @@ func _apply(id: String, d: Resource, fx: Dictionary, c, power: float, draw: floa
 				"stacks": 1,
 				"max_stacks": 1,
 			})
-			return true
-		"floor_hp":
-			if ctx.run.armor_mode:
-				return false
-			var floor_hp: float = ctx.run.max_hp * fx.get("floor", 0.2)
-			if _ward_used or not ctx.run.alive() or ctx.run.hp >= floor_hp:
-				return false
-			_ward_used = true
-			ctx.run.heal(floor_hp - ctx.run.hp)
 			return true
 		"bonus_scrap":
 			if not ctx.flow.in_stage():
@@ -843,18 +827,6 @@ func death_save_hull() -> float:
 			_count(part_id)
 	return maxf(1.0, build.ctx.run.max_hp * floor_share)
 
-
-func _soften(c) -> void:
-	var ctx = build.ctx
-	if not ctx.run.alive():
-		return
-	if ctx.run.armor_mode:
-		return
-	var share: float = damage_reduction
-	if _clock < _brace_until and (_brace_source == "" or c.source == _brace_source):
-		share = 1.0 - (1.0 - share) * (1.0 - _brace_share)
-	if share > 0.0:
-		ctx.run.soften(c.amount * share)
 
 
 func _burst(at: Vector3, radius: float, damage: float, element: String, min_impact: float, c) -> bool:
