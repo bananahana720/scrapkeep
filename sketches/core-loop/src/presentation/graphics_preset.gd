@@ -256,6 +256,15 @@ static func relief_of(viewport: Viewport) -> Vector4:
 	return Vector4(way.x, way.y, way.z, PRESETS[current].surface_depth)
 
 
+# Steps into a wall and towards the sun (surface_depth_steps). Timed on the slowest machine we aim at, twelve and three
+# cost 0.5 ms at 1080 lines and 2 ms at 2160, and the smaller the pixels the less a step is seen.
+static func relief_steps(viewport: Viewport) -> Vector2:
+	# The pixels drawn. The visible rectangle counts in units of the menus, which stay the same on a sharper screen.
+	var drawn: Vector2i = viewport.get(&"size")
+	var lines := drawn.y * viewport.scaling_3d_scale
+	return Vector2(12.0, 3.0).lerp(Vector2(5.0, 1.0), clampf((lines - 1440.0) / 720.0, 0.0, 1.0)).round()
+
+
 # Each park brings its own scenery and takes it away again.
 static func _drop_gone_scenery() -> void:
 	_scenery = _scenery.filter(func(w): return w.get_ref() != null)
