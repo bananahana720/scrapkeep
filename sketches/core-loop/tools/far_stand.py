@@ -29,6 +29,12 @@ LOOK_SIDE, LOOK_M = 53, 4400
 # and how far beside its middle water falls (tools/far_signs.py).
 MINE = (2, 352.0, -72.0, -1066.0, 20.7, 0.9, 0.8)
 FALL = (533.0, -660.0, 16.0)
+# What stands straight ahead at the far end of the Hanging Isle's bowl: a peak, its shoulder and a needle behind them. From
+# the first lip the fins and the landmark hide them, so CALM holds. They are three of a far group that another hides,
+# by their place in stand(), and two others are a little smaller, so the view from the bowl costs what it did.
+PEAK = {73: (0, -12.0, -40.0, 1196.0, 200.0, 1.1, 1.04), 74: (7, -98.0, -42.0, 1228.0, 15.0, 1.1, 1.0),
+        71: (3, -84.0, -44.0, 1700.0, 40.0, 0.9, 1.0)}
+SMALLER = {7: 1.53, 17: 1.13}
 
 
 def unpacked(path):
@@ -104,6 +110,11 @@ def stand(park, seed):
                     break
     if park == "park_islands":
         out.append(MINE)
+        for i, row in PEAK.items():
+            assert out[i][0] == row[0], "the groups moved: pick three hidden ones again"
+            out[i] = row
+        for i, scale in SMALLER.items():
+            out[i] = (*out[i][:5], scale, out[i][6])
     return np.array(out, np.float32)
 
 

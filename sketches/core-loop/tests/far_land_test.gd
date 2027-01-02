@@ -4,6 +4,7 @@ extends SceneTree
 # exist, inside the draw budget, with nothing to bump into, and a stage that goes away while they load leaves cleanly.
 # PLANT --plant-signs-adrift -> [the mine behind the first lip stands on its rock]
 # PLANT --plant-day-sky-at-night -> [park_dam sky beyond the park is a night shift's own]
+# PLANT --plant-no-peak -> [a peak stands straight ahead at the far end of the bowl]
 # Evidence limit: headless, so no shader is compiled and no picture is judged here.
 
 const T := preload("res://tests/support/t.gd")
@@ -259,6 +260,8 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 		if near < OPEN_AIR:
 			in_the_way.append("%.0v %.0f m" % [view.position, near])
 	t.check(park + " keeps the air between its decks free of far stone", in_the_way.is_empty(), ", ".join(in_the_way))
+	if park == "park_islands":
+		_peak(pillars)
 	var count := {}
 	for view: MeshInstance3D in views:
 		count[view.mesh] = 0
@@ -281,6 +284,26 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 			worst = maxi(worst, drawn)
 	camera.free()
 	t.check(park + " keeps its distance in budget whichever way one looks", worst > 0 and worst <= MOST_HIGH_TRIANGLES, "%d triangles" % worst)
+
+
+# From the far end of the bowl a peak stands straight ahead, and the first look keeps its sky clear of it.
+func _peak(pillars: Array) -> void:
+	if "--plant-no-peak" in OS.get_cmdline_user_args():
+		for view: MeshInstance3D in pillars:
+			if Vector2(view.position.x, view.position.z - 1200.0).length() < 200.0:
+				view.position.y -= 300.0
+	var ahead := -90.0
+	var first := -90.0
+	for view: MeshInstance3D in pillars:
+		for corner: Vector3 in view.global_transform * view.mesh.get_faces():
+			var bowl := corner - Vector3(0, 52, 512)
+			if absf(atan2(bowl.x, bowl.z)) <= deg_to_rad(4.0):
+				ahead = maxf(ahead, rad_to_deg(atan2(bowl.y, Vector2(bowl.x, bowl.z).length())))
+			var look := corner - Vector3(0, 102, -704)
+			if absf(atan2(look.x, look.z)) <= deg_to_rad(14.5):
+				first = maxf(first, rad_to_deg(atan2(look.y, Vector2(look.x, look.z).length())))
+	t.check("a peak stands straight ahead at the far end of the bowl", ahead >= 9.0, "%.1f degrees up" % ahead)
+	t.check("the first look keeps its sky clear of the peak", first <= 5.0, "%.1f degrees up" % first)
 
 
 # The turning wheel and the falling water: only where the row asks for them, seated in the stone, and out of reach.
