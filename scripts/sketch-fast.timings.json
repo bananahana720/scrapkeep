@@ -1403,6 +1403,7 @@
     "tests/pilot_antics_test.gd": 10417,
     "tests/pilot_baseline_ratio_test.gd": 600,
     "tests/pilot_cannon_asset_test.gd": 200,
+    "tests/pilot_card_parts_test.gd": 8000,
     "tests/pilot_choice_test.gd": 34702,
     "tests/pilot_clip_contacts_test.gd": 600,
     "tests/pilot_clip_controls_test.gd": 100,
