@@ -1,0 +1,34 @@
+{
+ "name": "stone_scatter",
+ "to": "park/props/islands/stone_scatter",
+ "wide": 2.5,
+ "triangles": 5000,
+ "near_m": 2.5,
+ "states": {
+  "a": {
+   "sink": 0.08
+  },
+  "b": {
+   "scale": [
+    -1.25,
+    1.2,
+    0.85
+   ],
+   "turn": [
+    0,
+    0,
+    70
+   ],
+   "sink": 0.14
+  },
+  "c": {
+   "scale": 1.02,
+   "turn": [
+    0,
+    0,
+    200
+   ],
+   "sink": 0.24
+  }
+ }
+}

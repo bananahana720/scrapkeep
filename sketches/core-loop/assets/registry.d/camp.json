@@ -184,7 +184,12 @@
    "loader": "src/world/camp_hub.gd",
    "provenance": {
     "recipe": "tools/blender/camp/pet.py",
-    "note": "Camp hub kit (storyboard 7, hub ring). Authored procedurally in this repository from kit.Surface parts (tools/blender/camp/_camp.py); no imported mesh, texture or scan. assets/models/camp/camp.PROVENANCE.txt. sha256 16c38fbe1f7bf326c228b314ff06d2cdc2ca83cff8e4964c6f621ea01d27c7f0"
+    "note": "Camp hub kit (storyboard 7, hub ring). Authored procedurally in this repository from kit.Surface parts (tools/blender/camp/_camp.py); no imported mesh, texture or scan. assets/models/camp/camp.PROVENANCE.txt. sha256 16c38fbe1f7bf326c228b314ff06d2cdc2ca83cff8e4964c6f621ea01d27c7f0",
+    "part": {
+     "name": "Body",
+     "recipe": "tools/tripo/models/camp_pet.json",
+     "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+    }
    }
   },
   {
@@ -372,6 +377,39 @@
    "provenance": {
     "recipe": "tools/blender/camp/stations.py",
     "note": "Camp hub kit (storyboard 7, hub ring). Authored procedurally in this repository from kit.Surface parts (tools/blender/camp/_camp.py); no imported mesh, texture or scan. assets/models/camp/camp.PROVENANCE.txt. sha256 2978f512e44fd9510ae9f1d088d7e9fea097c386c043cc6f71992f08b044770e"
+   }
+  },
+  {
+   "id": "camp_pet_color",
+   "path": "res://assets/models/camp/camp_pet_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_hub.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_pet.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "camp_pet_normal",
+   "path": "res://assets/models/camp/camp_pet_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_hub.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_pet.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "camp_pet_orm",
+   "path": "res://assets/models/camp/camp_pet_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_hub.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_pet.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    }
   }
  ]
