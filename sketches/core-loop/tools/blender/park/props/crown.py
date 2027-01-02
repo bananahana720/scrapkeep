@@ -14,21 +14,20 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit
-from kit import C, mix, shade, tint
+from kit import C, mix, of, shade, tint
 
 K = kit.Kit("crown")
 
 C.update({
-    "ochre": "b49d6a", "ochre_dark": "857248", "ochre_pale": "cdb98a",
-    "sage": "9aa58a", "sage_dark": "6f7d5f", "sage_pale": "b9c2a8",
-    "oxide": mix("9b513a", "c9c1ae", 0.64), "oxide_dark": mix("74402f", "a79e83", 0.5),
-    "brass": "d9b44a",
-    "petrol": "365754", "copper": "b77843",
-    "glass": "aaa496", "glass_dark": "8c8678", "chalk": "ece6d2",
-    "flower": "c8b865", "slate": "2f3634", "steam": "cfccc2",
+    **of("cloth", {"ochre": "b49d6a", "ochre_dark": "857248", "ochre_pale": "cdb98a"}),
+    **of("leaf", {"sage": "9aa58a", "sage_dark": "6f7d5f", "sage_pale": "b9c2a8", "flower": "c8b865"}),
+    "oxide": mix(of("paint", "9b513a"), "c9c1ae", 0.64), "oxide_dark": mix(of("paint", "74402f"), "a79e83", 0.5),
+    **of("paint", {"brass": "d9b44a", "petrol": "365754", "copper": "b77843"}),
+    **of("plain", {"glass": "aaa496", "glass_dark": "8c8678", "chalk": "ece6d2", "steam": "cfccc2"}),
+    **of("stone", {"slate": "2f3634"}),
 })
 C.update({"timber": shade(C["timber"], 1.14), "timber_dark": shade(C["timber_dark"], 1.15),
-          "timber_pale": shade(C["timber_pale"], 1.04), "sage": "a3ad8f", "sage_dark": "7a8a66"})
+          "timber_pale": shade(C["timber_pale"], 1.04), **of("leaf", {"sage": "a3ad8f", "sage_dark": "7a8a66"})})
 PETROL, PETROL_LT, COPPER = C["petrol"], shade(C["petrol"], 1.3), C["copper"]
 OXIDE, CHAR, BRASS = C["oxide"], C["charcoal"], C["brass"]
 TAU = math.tau
@@ -290,7 +289,7 @@ def billing_booth(p, v, rng):
     p.box((0.2, 0.05, 0.28), (-W / 2 + 0.06, -D / 2 - 0.1, 1.8), BRASS, style="hard_smooth")
     p.box((0.1, 1.0, 1.9), (-W / 2 - 0.07, 0.2, 1.25), tint(C["oxide_dark"], rng), style="hard_smooth")
     p.cyl(0.35, 0.5, (-W / 2 - 0.95, -0.6, 0.55), C["timber"], segs=10, style="hard_smooth")
-    p.cyl(0.09, 0.15, (-W / 2 - 0.95, -0.55, 0.88), C["sage_pale"], segs=10, style="round")
+    p.cyl(0.09, 0.15, (-W / 2 - 0.95, -0.55, 0.88), of("paint", C["sage_pale"]), segs=10, style="round")
     if v == "b":
         p.ico(0.8, (0.5, 0.4, H + 1.0), C["canvas_dark"], scale=(1.6, 1.0, 0.18), rot=(0.4, 0, 0.1), style="soft")
         p.box((1.5, 0.28, 0.08), (-1.0, -D / 2 - 1.1, 0.12), C["timber_grey"], rot=(0, 0, 0.35))
@@ -326,20 +325,20 @@ def storm_station(p, v, rng):
             a = TAU * k / 3 + 0.5
             ex, ey = mx + 0.9 * math.cos(a), my + 0.9 * math.sin(a)
             p.rod((mx, my, tip[2] + 0.1), (ex, ey, tip[2] + 0.1), 0.06, COPPER)
-            p.uv(0.3, (ex, ey, tip[2] + 0.2), C["canvas"], scale=(1, 1, 0.8), u=10, v=6, style="round")
-            p.ring(0.18, 0.3, 0.06, (ex, ey, tip[2] + 0.34), C["canvas_dark"], segs=10)
+            p.uv(0.3, (ex, ey, tip[2] + 0.2), of("paint", C["canvas"]), scale=(1, 1, 0.8), u=10, v=6, style="round")
+            p.ring(0.18, 0.3, 0.06, (ex, ey, tip[2] + 0.34), of("paint", C["canvas_dark"]), segs=10)
         vz = 3.3
         bend = 0.0 if v == "a" else 0.5
         p.rod((mx + 0.8, my - 0.3, vz), (mx - 0.8, my + 0.3, vz - bend * 0.4), 0.06, COPPER)
-        p.prism([(0, 0), (0.7, 0.35), (0.7, -0.35)], 0.05, (mx + 0.95, my - 0.36, vz), C["canvas_dark"], rot=(0, 0, 0.45), style="flat")
-        p.prism([(0, 0), (0.6, 0.4), (0.6, -0.4), (0.0, 0.0)], 0.05, (mx - 1.0, my + 0.35, vz - bend * 0.4), C["canvas"], rot=(0, 0, 0.45 + math.pi), style="flat")
+        p.prism([(0, 0), (0.7, 0.35), (0.7, -0.35)], 0.05, (mx + 0.95, my - 0.36, vz), of("paint", C["canvas_dark"]), rot=(0, 0, 0.45), style="flat")
+        p.prism([(0, 0), (0.6, 0.4), (0.6, -0.4), (0.0, 0.0)], 0.05, (mx - 1.0, my + 0.35, vz - bend * 0.4), of("paint", C["canvas"]), rot=(0, 0, 0.45 + math.pi), style="flat")
         if v == "b":
-            p.uv(0.3, (mx + 1.2, my - 1.4, 0.35), C["canvas"], scale=(1, 1, 0.8), u=10, v=6, style="round")
+            p.uv(0.3, (mx + 1.2, my - 1.4, 0.35), of("paint", C["canvas"]), scale=(1, 1, 0.8), u=10, v=6, style="round")
     dx, dy, dz = 1.5, -1.6, 1.95
     face = (math.pi / 2, 0, 0)
     p.beam((dx, dy + 0.05, 0.45), (dx, dy + 0.05, dz - 0.7), 0.3, C["timber_dark"], h=0.3)
     p.cyl(0.95, 0.22, (dx, dy, dz), CHAR, segs=20, rot=face, style="hard_smooth", jit=0.004)
-    p.cyl(0.8, 0.1, (dx, dy - 0.12, dz), C["canvas"] if v != "b" else C["canvas_dark"], segs=20, rot=face, style="hard_smooth", jit=0.004)
+    p.cyl(0.8, 0.1, (dx, dy - 0.12, dz), of("paint", C["canvas"] if v != "b" else C["canvas_dark"]), segs=20, rot=face, style="hard_smooth", jit=0.004)
     for k in range(11):
         a = math.radians(210 - 24 * k)
         r0, r1 = 0.6, 0.74 if k % 5 == 0 else 0.68
@@ -350,8 +349,8 @@ def storm_station(p, v, rng):
     p.box((1.4, 0.12, 0.5), (dx, dy - 0.05, dz - 1.2), C["slate"], style="hard_smooth", jit=0.004)
     for k, w in enumerate((0.22, 0.22, 0.22)):
         p.box((w, 0.06, 0.28), (dx - 0.4 + 0.4 * k, dy - 0.13, dz - 1.2), C["chalk"], style="fine", jit=0.002)
-    p.cyl(0.26, 0.5, (-1.4, -1.1, 0.95), C["sage_pale"] if v != "b" else C["glass_dark"], segs=10, style="round")
-    p.box((0.7, 0.5, 0.07), (-0.6, -1.3, 0.97), C["canvas_stain"], rot=(0, 0, 0.5))
+    p.cyl(0.26, 0.5, (-1.4, -1.1, 0.95), of("plain", C["sage_pale"] if v != "b" else C["glass_dark"]), segs=10, style="round")
+    p.box((0.7, 0.5, 0.07), (-0.6, -1.3, 0.97), of("plain", C["canvas_stain"]), rot=(0, 0, 0.5))
     if v == "b":
         tarp(p, (0.4, 0.9, 2.65), (1.4, 0.9, 0.18), C["canvas_dark"], rng, rot=(0, 0, 0.3))
 
@@ -448,7 +447,7 @@ def hammock_rig(p, v, rng):
         p.rod(q, (w[0], w[1], w[2] - 0.0), 0.03, C["ochre"], segs=4)
     mid_z = h - sag - 0.1
     tarp(p, (0, 0.25, mid_z + 0.12), (3.0, 1.1, 0.34), C["canvas"], rng, rot=(0, 0, 0))
-    p.ico(0.5, (-0.5, 0.25, mid_z + 0.4), C["sage_pale"], scale=(1.6, 0.8, 0.5), style="soft", subdiv=2)
+    p.ico(0.5, (-0.5, 0.25, mid_z + 0.4), of("cloth", C["sage_pale"]), scale=(1.6, 0.8, 0.5), style="soft", subdiv=2)
     if v == "b":
         p.ico(0.35, (0.6, 0.3, mid_z + 0.3), C["ochre_dark"], scale=(1.6, 0.9, 0.5), subdiv=0, style="round")
 
@@ -584,7 +583,7 @@ def watch_stool(p, v, rng):
         p.cyl(0.4, 0.34, (0, 0, 0.4), C["timber"], segs=10, rot=(math.pi / 2, 0, 0.3), style="hard")
         p.cyl(0.46, 0.08, (0.2, -0.17, 0.4), C["timber_pale"], segs=10, rot=(math.pi / 2, 0, 0.3), style="hard")
         p.cyl(0.38, 0.1, (1.0, 0.6, 0.3), C["timber_dark"], segs=10, rot=(math.pi / 2, 0, 0.6), style="hard")
-        p.cyl(0.11, 0.42, (-0.9, -0.6, 0.12), C["sage"], segs=10, rot=(0, math.pi / 2, 0.8), style="round")
+        p.cyl(0.11, 0.42, (-0.9, -0.6, 0.12), of("paint", C["sage"]), segs=10, rot=(0, math.pi / 2, 0.8), style="round")
         tarp(p, (0.4, 0.9, 0.18), (1.5, 1.1, 0.25), C["canvas"], rng, rot=(0, 0, 0.4))
         return
     p.cyl(0.55, 0.14, (0, 0, 0.07), C["timber_dark"], segs=10, style="hard")
@@ -592,12 +591,12 @@ def watch_stool(p, v, rng):
     p.cyl(0.55, 0.16, (0, 0, 0.82), tint(C["timber_pale"], rng), segs=12, style="hard")
     if v == "a":
         tarp(p, (0.35, 0.1, 0.9), (1.5, 1.4, 0.45), C["canvas"], rng, rot=(0, 0.15, 0.3))
-        p.cyl(0.13, 0.46, (-0.15, -0.2, 1.1), C["sage"], segs=10, style="round")
-        p.cyl(0.14, 0.14, (-0.15, -0.2, 1.4), C["sage_dark"], segs=10, style="round")
+        p.cyl(0.13, 0.46, (-0.15, -0.2, 1.1), of("paint", C["sage"]), segs=10, style="round")
+        p.cyl(0.14, 0.14, (-0.15, -0.2, 1.4), of("paint", C["sage_dark"]), segs=10, style="round")
     else:
         tarp(p, (1.0, 0.6, 0.12), (1.8, 1.2, 0.2), C["canvas_dark"], rng, rot=(0, 0, 0.6))
-        p.cyl(0.13, 0.46, (-0.15, -0.2, 1.1), C["sage"], segs=10, style="round")
-        p.torus(0.1, 0.03, (-0.15, -0.2, 1.34), C["sage_dark"])
+        p.cyl(0.13, 0.46, (-0.15, -0.2, 1.1), of("paint", C["sage"]), segs=10, style="round")
+        p.torus(0.1, 0.03, (-0.15, -0.2, 1.34), of("paint", C["sage_dark"]))
     p.torus(0.2, 0.05, (-0.9, -0.7, 0.07), C["ochre"], major=12, minor=5)
 
 
@@ -628,7 +627,7 @@ def dish_stones(p, v, rng):
         tops.append(top_z)
     if v == "a":
         x, y, _ = spots[0]
-        p.cyl(0.082, 0.068, (x + 0.04, y, tops[0] + 0.032), C["ochre_pale"], segs=10, style="hard")
+        p.cyl(0.082, 0.068, (x + 0.04, y, tops[0] + 0.032), of("plain", C["ochre_pale"]), segs=10, style="hard")
         # One smooth pale river cobble resting flat beside the dishes (no stacked steam balls).
         river_stone(0.95, -0.35, 0.24, 0.52, 0.02, shade(C["sandstone_pale"], 0.94), u=10, vv=5)
     elif v == "b":
@@ -672,7 +671,7 @@ def rope_fence(p, v, rng):
         for t in (0.25, 0.5, 0.75):
             x = -L / 2 + L * t
             sg = 0.3 * 4 * t * (1 - t)
-            p.box((0.14, 0.04, 0.3), (x, 0, h - 0.15 - sg - 0.2), C["canvas"] if t != 0.5 else C["sage_pale"], rot=(0, 0, 0.1), style="fine")
+            p.box((0.14, 0.04, 0.3), (x, 0, h - 0.15 - sg - 0.2), C["canvas"] if t != 0.5 else of("cloth", C["sage_pale"]), rot=(0, 0, 0.1), style="fine")
     elif v == "b":
         rope(p, (-L / 2, 0, h - 0.15), (L / 2 + 0.35, 0, h - 0.15), 0.045, C["ochre"], sag=0.7, n=8)
         rope(p, (-L / 2, 0, h - 0.55), (0.3, 0.3, 0.12), 0.045, C["ochre"], sag=0.2, n=6)
@@ -693,7 +692,7 @@ def storm_lantern(p, v, rng):
 
     def lantern(x, y, z, rot=(0, 0, 0)):
         p.cyl(0.24, 0.1, (x, y, z), CHAR, segs=10, rot=rot, style="hard")
-        p.cyl(0.21, 0.42, (x, y, z + 0.26), C["sage_pale"] if v != "b" else C["glass_dark"], segs=10, rot=rot, style="round")
+        p.cyl(0.21, 0.42, (x, y, z + 0.26), of("plain", C["sage_pale"] if v != "b" else C["glass_dark"]), segs=10, rot=rot, style="round")
         p.cyl(0.11, 0.1, (x, y, z + 0.5), CHAR, segs=10, r2=0.18, rot=rot, style="hard")
         p.torus(0.14, 0.03, (x, y, z + 0.62), CHAR, rot=rot, major=10, minor=4)
         for k in range(4):
@@ -703,7 +702,7 @@ def storm_lantern(p, v, rng):
     p.cyl(0.4, 0.14, (0, 0, 0.07), C["concrete"], segs=10, style="hard")
     if fall:
         p.beam((0, 0, 0.15), (1.3, 0.5, 0.35), 0.2, C["timber_dark"], h=0.2)
-        p.torus(0.25, 0.05, (1.3, 0.5, 0.35), C["timber_dark"], rot=(0.3, 0, 0), major=10, minor=5)
+        p.torus(0.25, 0.05, (1.3, 0.5, 0.35), of("cloth", C["timber_dark"]), rot=(0.3, 0, 0), major=10, minor=5)
         lantern(-0.3, -0.7, 0.2, rot=(0, math.pi / 2, 0.4))
         return
     p.beam((0, 0, 0.1), (0, 0, H), 0.2, tint(C["timber_dark"], rng), h=0.2)
@@ -765,9 +764,9 @@ def rabbitbrush(p, v, rng):
     n = {"a": 7, "b": 6, "c": 6}[v]
     bark = mix(C["timber_dark"], C["timber_grey"], 0.45 if dry else 0.15)
     leaf = mix(C["dry_grass"], C["sage_dark"], 0.32) if dry else C["sage"]
-    leaf_hi = mix(C["ochre_pale"], C["sage"], 0.35) if dry else C["sage_pale"]
+    leaf_hi = mix(of("leaf", C["ochre_pale"]), C["sage"], 0.35) if dry else C["sage_pale"]
     # Dusty root collar & wedged stones anchor the shrub flat to z=0.
-    p.ico(0.28, (0, 0, 0.04), mix(C["timber_grey"], C["ochre_dark"], 0.35),
+    p.ico(0.28, (0, 0, 0.04), mix(of("stone", C["timber_grey"]), C["ochre_dark"], 0.35),
           scale=(1.45, 1.35, 0.28), subdiv=0, style="flat", jit=0.025)
     for k in range(3):
         a = TAU * k / 3 + rng.uniform(-0.3, 0.3)
@@ -787,7 +786,7 @@ def rabbitbrush(p, v, rng):
         a = TAU * k / (4 if not dry else 3) + rng.uniform(-0.25, 0.25)
         r = rng.uniform(0.12, 0.22)
         p.ico(rng.uniform(0.24, 0.30), (r * math.cos(a), r * math.sin(a), rng.uniform(0.18, 0.28)),
-              tint(C["sage_dark"] if not dry else mix(C["timber_grey"], C["sage_dark"], 0.4), rng, 0.1),
+              tint(C["sage_dark"] if not dry else mix(of("leaf", C["timber_grey"]), C["sage_dark"], 0.4), rng, 0.1),
               scale=(1.3, 1.1, 0.68), rot=(0.1, -0.06, a), subdiv=0, style="round", jit=0.022)
     # Crooked two-segment woody branches carrying layered foliage tufts and seated flower plumes.
     wind_x = 0.16 if dry else 0.05
@@ -821,7 +820,7 @@ def rabbitbrush(p, v, rng):
         if dry:
             if k % 2 == 0:
                 p.ico(0.12, (tip[0] + 0.03, tip[1], tip[2] + 0.07),
-                      tint(mix(C["ochre_dark"], C["dry_grass"], 0.45), rng, 0.1),
+                      tint(mix(of("leaf", C["ochre_dark"]), C["dry_grass"], 0.45), rng, 0.1),
                       scale=(1.15, 0.9, 0.62), rot=(0, 0.24, a), subdiv=0, style="round", jit=0.015)
         elif k % 2 == 0:
             p.ico(0.16, (tip[0] + 0.02, tip[1], tip[2] + 0.09),
@@ -877,18 +876,19 @@ def kite_pennant(p, v, rng):
         p.prism([(0, 0.0), (1.5, 0.12), (1.5, 0.52), (1.2, 0.26), (0, 0.5)], 0.04, (0.1, 0.0, H - 0.1),
                 col, rot=(math.pi / 2, 0, 0.0), style="flat")
         p.prism([(0, 0.0), (1.5, 0.12), (1.5, 0.52), (1.2, 0.26), (0, 0.5)], 0.04, (0.1, 0.0, H - 0.1),
-                C["sage"], rot=(math.pi / 2, 0, 0.0), style="flat") if False else None
-        p.box((0.5, 0.05, 0.12), (0.5, 0.0, H - 0.35), C["sage_dark"], style="fine")
+                of("cloth", C["sage"]), rot=(math.pi / 2, 0, 0.0), style="flat") if False else None
+        p.box((0.5, 0.05, 0.12), (0.5, 0.0, H - 0.35), of("cloth", C["sage_dark"]), style="fine")
     else:
         p.prism([(0, 0.0), (0.45, 0.0), (0.45, -1.0), (0.22, -0.8), (0, -1.0)], 0.04, (0.12, 0.0, H - 0.05),
                 col, rot=(math.pi / 2, 0, 0), style="flat")
-        p.box((0.45, 0.05, 0.12), (0.34, 0.0, H - 0.35), C["sage_dark"], style="fine")
+        p.box((0.45, 0.05, 0.12), (0.34, 0.0, H - 0.35), of("cloth", C["sage_dark"]), style="fine")
 
 
 HANDS = {
-    "slate": "6e7378", "slate_dark": "4d5257", "slate_pale": "93979a",
-    "glove": "b59a6a", "glove_worn": "9c8458", "card": "e2dccb", "chalk": "e8e6dc",
-    "board": "33393a", "scorch": "302a26",
+    **of("stone", {"slate": "6e7378", "slate_dark": "4d5257", "slate_pale": "93979a"}),
+    **of("cloth", {"glove": "b59a6a", "glove_worn": "9c8458"}),
+    **of("plain", {"card": "e2dccb", "chalk": "e8e6dc", "scorch": "302a26"}),
+    **of("paint", {"board": "33393a"}),
 }
 
 
