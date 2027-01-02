@@ -259,6 +259,8 @@ func setup(owner) -> void:
 	blade.ball_at = func() -> Vector3: return ctx.player.shown_position()
 	add_child(blade)
 	process_physics_priority = 10
+	if ctx.player != null:
+		SignalWire.listen(ctx.player, "put_elsewhere", _leave_rail)
 	ctx.events.run_started.connect(func(_pilot: String):
 		_shrugs = 0
 		_entry_shrugs = 0
@@ -587,6 +589,11 @@ func _end_rail_ride(arrived: bool) -> void:
 	_rail_regrab_cd = 0.45
 	if ctx != null and ctx.player != null and ctx.player.indicator != null:
 		ctx.player.indicator.clear("rivet_rail")
+
+
+func _leave_rail() -> void:
+	if not rail_ride.is_empty():
+		_end_rail_ride(false)
 
 
 func _step_pulses(delta: float) -> void:
