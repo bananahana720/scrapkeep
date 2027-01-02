@@ -623,7 +623,7 @@ func setup(ctx_ref) -> void:
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
 	_wire_redline()
 	var events: GameEvents = ctx.events
-	var _heard := events.near_miss.connect(func(_kind: String, at: Vector3) -> void: _give_time_back(at))
+	var _heard := events.near_miss.connect(_on_near_miss)
 	if not ctx.events.player_blow.is_connected(_on_player_blow):
 		ctx.events.player_blow.connect(_on_player_blow)
 	if _arc_mark_mesh == null:
@@ -1309,6 +1309,10 @@ func _good_blow(kind: String, cls: String, force: float) -> bool:
 	var tuning: Tuning = ctx.tuning
 	return cls == "drop_or_slam" or kind in CONTACT_KINDS and cls == "ram_or_contact" \
 		and SpeedTier.of(force, tuning.tier_cruise()) >= SpeedTier.FAST
+
+
+func _on_near_miss(_kind: String, at: Vector3) -> void:
+	_give_time_back(at)
 
 
 # What keeps the ball in the fight brings its next move closer.

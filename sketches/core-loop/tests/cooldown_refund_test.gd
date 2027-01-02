@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 # the game: a ram at full roll, a slam and a near miss give time back. A slow bump, a shot, an item and being hit do not.
 # `--plant-hurt` gives time back for being hit as well.
 
-const DT := 1.0 / 60.0
+const DT := 0.02
 const STORM_S := 60.0
 const FULL_ROLL := 30.0
 const BUMP := 9.0

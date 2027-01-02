@@ -1,6 +1,8 @@
 extends SceneTree
 # F6 2026-10-04: magnet_break and the Warden cap stomp are gone with the plating fight.
 
+const AbilityState := preload("res://src/core/ability_state.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Game := preload("res://src/game.gd")
@@ -222,10 +224,12 @@ func _w9_tricks() -> void:
 	var hit: Callable = Callable(_combat, "strike")
 	var _told: Variant = hit.call(striker, "ram", 30.0)
 	_report("strike_back", "strike_back" in _combat.discovered, "a ram on the machine that just hit the ball wins health back (%.1f open)" % open)
-	_game.player.abilities.refill()
-	_game.player.abilities.spend("line")
-	_game.events.near_miss.emit("threat_instant", home)
-	_report("time_back", _combat.discovered.has("time_back"), "a near miss while the line waits brings it closer")
+	var abilities: AbilityState = _game.player.abilities
+	abilities.refill()
+	var _spent := abilities.spend(AbilityState.LINE)
+	var bus: GameEvents = _game.events
+	bus.near_miss.emit("threat_instant", home)
+	_report("time_back", "time_back" in _combat.discovered, "a near miss while the line waits brings it closer")
 
 	var cutter: Node3D = _w9_spawn("line_cutter", home + Vector3(-10.0, 0.0, 8.0))
 	cutter._warn(_w9_to(cutter))

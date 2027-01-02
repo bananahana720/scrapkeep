@@ -3177,7 +3177,7 @@
     "sketches/core-loop/src/combat/warden_swarm.gd": 1,
     "sketches/core-loop/src/combat/warden.gd": 4,
     "sketches/core-loop/src/combat/weapons.gd": 2,
-    "sketches/core-loop/src/core/ability_state.gd": 3,
+    "sketches/core-loop/src/core/ability_state.gd": 2,
     "sketches/core-loop/src/core/achievements.gd": 1,
     "sketches/core-loop/src/core/ambient_kinds.gd": 2,
     "sketches/core-loop/src/core/bindings.gd": 1,

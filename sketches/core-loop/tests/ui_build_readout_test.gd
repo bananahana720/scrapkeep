@@ -447,7 +447,7 @@ func _check_refunds() -> void:
 	var bar = _game.hud.ability_bar
 	abilities.refill()
 	var slot := "line"
-	abilities.spend(slot)
+	var _spent := abilities.spend(slot)
 	var before: int = bar.refund_flash_count()
 	var granted: float = abilities.give_back()
 	bar.step(0.0)
