@@ -12,16 +12,6 @@
   "places": [
     {
       "mount": "recipe",
-      "set": "landmark_spire",
-      "landmark": "spire",
-      "local": [
-        0,
-        145,
-        0
-      ]
-    },
-    {
-      "mount": "recipe",
       "set": "hd_cable",
       "contraption": "raft_line"
     }

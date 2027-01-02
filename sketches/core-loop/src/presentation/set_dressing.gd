@@ -1113,7 +1113,7 @@ func _process(delta: float) -> void:
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
 	# The next park keeps its plan until entry. Only a pending build here needs every frame.
-	if (_prot_hidden or not visible) and not _dress_when_planned and _batch_queue.is_empty() and root != null and bool(root.get_meta("horde_active", false)):
+	if (_prot_hidden or not visible) and not _dress_when_planned and _batch_queue.is_empty() and root != null and bool(root.get_meta("crowd_paced", false)):
 		_sd_idle_accum += delta
 		if _sd_idle_accum + 1.0e-8 < 0.10:
 			return
@@ -1147,7 +1147,7 @@ func _work(delta: float) -> void:
 	_sd_last_pframe = pf
 	_sd_since_refresh += 1
 	var tree := get_tree() if is_inside_tree() else null
-	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("crowd_paced", false))
 	var do_refresh := ((not ran_phys and _sd_since_refresh >= 3) or _sd_since_refresh >= 6) if horde_on else (Engine.get_process_frames() % 3 == 0)
 	if do_refresh:
 		_sd_since_refresh = 0

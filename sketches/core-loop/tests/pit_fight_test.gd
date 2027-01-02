@@ -9,6 +9,7 @@ extends SceneTree
 # Before all that, balls roll over the lid he waits under, and nobody is hit.
 # `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- fast`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry`, `-- blows` or `-- fight` runs one part.
 
+const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 const Shares := preload("res://tests/support/shares.gd")
 const Game := preload("res://src/game.gd")
@@ -1064,12 +1065,15 @@ func _whole_fight() -> void:
 	_fresh()
 	var opened := [false]
 	game.events.flow_changed.connect(func(state: String): opened[0] = opened[0] or state == "gates")
+	var run_now: RunState = game.run
 	var phases := {}
 	var rolls := 0
 	var lift: Dictionary = game.world.contraptions[3].lifts.filter(func(l: Dictionary) -> bool: return l["spec"]["id"] == "tipple_lift")[0]
 	var hook := {}
 	var last_part := []
 	while is_instance_valid(warden) and not warden.is_dead() and pit.hoist.phase < Hoist.Phase.FALLING and rolls < 16:
+		# Each piece he loses can work the build out again, and that gives the ball its own small hull back.
+		run_now.set_max_hp(99999.0)
 		phases[pit.hoist.phase] = true
 		var run := await _throw(rolls % pit.rig.skips.size(), 24.0, 0.0, "roll" if pit.hoist.phase == Hoist.Phase.PROP else "slam", true)
 		rolls += 1

@@ -21,8 +21,13 @@ const STEP_PAY := 0.5
 # more of it. At four times this, a round of all shots paid twice as much as a fight. It waits for the next machine beaten in the chain, so that circling
 # an empty park pays nothing.
 const SHOT_PAY := 0.75
+# A machine thrown through makes the shot worth so many times more, and at once: a throw reaches 24 m, a ball any distance.
+const THROWN_PAY := 2.0
 # Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
 const PIECES := 2
+# A landing is good when the ball keeps this much of its level speed, and poor below the second.
+const LANDS_WELL := 0.9
+const LANDS_BADLY := 0.75
 
 const NONE := ""
 const MODE := "mode"
@@ -31,6 +36,8 @@ const PEAK := "peak"
 var ids: Array = []
 # The shots of the running chain, in the order they were made. They are dark until it ends.
 var chain: Array[String] = []
+# The shot that started the mode: what it shows is what the peak drops.
+var closed_by := ""
 # Every shot made in this park so far.
 var made := {}
 var mult := 0
@@ -39,6 +46,8 @@ var phase := NONE
 var phase_left_s := 0.0
 var wrecks := 0.0
 var pot := 0.0
+# The kinds of moves in the running chain. A throw on the beat spends them: so many machines that it hits fly on.
+var moves: Array[String] = []
 # The pay of the shots made since the last machine was beaten.
 var waits := 0.0
 var peaks := 0
@@ -48,8 +57,8 @@ func _init(shot_ids: Array) -> void:
 	ids = shot_ids
 
 
-# A ball went through a shot at speed. False when it is no new one in this chain.
-func shoot(id: String) -> bool:
+# A ball went through a shot at speed, or a thrown machine did. False when it is no new one in this chain.
+func shoot(id: String, thrown := false) -> bool:
 	if not id in ids or id in chain:
 		return false
 	chain.append(id)
@@ -58,20 +67,64 @@ func shoot(id: String) -> bool:
 		chain = [id]
 	made[id] = true
 	mult = mini(mult + 1, MOST)
-	waits += SHOT_PAY * mult
+	if not thrown:
+		waits += SHOT_PAY * mult
 	left_s = LINK_S
 	if phase == NONE and mult >= MODE_SHOTS:
 		phase = MODE
 		phase_left_s = MODE_S
 		wrecks = 0.0
+		closed_by = id
 	return true
+
+
+# The ball did something with skill. Moves carry and shots pay: without a shot they bring no pay, and they start no mode.
+func move(kind: String) -> bool:
+	if kind in moves:
+		return false
+	moves.append(kind)
+	left_s = LINK_S
+	return true
+
+
+# A poor landing or a hit takes the moves. The shots stay.
+func spoil() -> bool:
+	var had := not moves.is_empty()
+	moves.clear()
+	return had
+
+
+# A throw on the beat takes the moves along.
+func spend() -> int:
+	var out := moves.size()
+	moves.clear()
+	return out
+
+
+func steps() -> int:
+	return mini(mult + moves.size(), MOST)
+
+
+# What the shot made last pays at once when a machine was thrown through it.
+func thrown_pay() -> float:
+	return SHOT_PAY * mult * THROWN_PAY
+
+
+# The next shot decides what the peak drops.
+func decides(id: String) -> bool:
+	return phase == NONE and mult == MODE_SHOTS - 1 and lit(id)
+
+
+# Whether what a shot shows can still be won: any open one before the mode, the one that started it until the peak.
+func offers(id: String) -> bool:
+	return id == closed_by if phase != NONE else lit(id)
 
 
 # `machines` is below 1 for the light ones of a horde.
 func wreck(worth: float, machines := 1.0) -> void:
 	if mult > 0:
 		left_s = minf(left_s + WRECK_S * machines, LINK_S)
-		pot += worth * STEP_PAY * float(mult - 1) + waits
+		pot += worth * STEP_PAY * float(steps() - 1) + waits
 		waits = 0.0
 	if phase == MODE:
 		wrecks += machines
@@ -88,7 +141,7 @@ func tick(delta: float) -> float:
 		if phase_left_s <= 0.0:
 			return end()
 	# While the mode or its peak runs the chain holds: the player may fight.
-	if mult == 0 or phase != NONE:
+	if steps() == 0 or phase != NONE:
 		return 0.0
 	left_s -= delta
 	return end() if left_s <= 0.0 else 0.0
@@ -98,7 +151,7 @@ func tick(delta: float) -> float:
 func time_share() -> float:
 	if phase != NONE:
 		return clampf(phase_left_s / (MODE_S if phase == MODE else PEAK_S), 0.0, 1.0)
-	return clampf(left_s / LINK_S, 0.0, 1.0) if mult > 0 else 1.0
+	return clampf(left_s / LINK_S, 0.0, 1.0) if steps() > 0 else 1.0
 
 
 func lit(id: String) -> bool:
@@ -117,5 +170,7 @@ func end() -> float:
 	waits = 0.0
 	mult = 0
 	left_s = 0.0
+	closed_by = ""
+	moves.clear()
 	chain.clear()
 	return pay

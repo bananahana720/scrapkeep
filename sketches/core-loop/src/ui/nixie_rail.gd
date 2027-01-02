@@ -202,7 +202,7 @@ func _process(delta: float) -> void:
 		return
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
-	if root != null and bool(root.get_meta("horde_active", false)) and delta > 0.0:
+	if root != null and bool(root.get_meta("crowd_paced", false)) and delta > 0.0:
 		_nixie_horde_accum += delta
 		if _nixie_horde_accum < 0.024:
 			return

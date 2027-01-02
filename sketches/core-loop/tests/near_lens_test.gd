@@ -470,6 +470,8 @@ func _patch_goes(kind: String) -> void:
 	var machine: Enemy = _game.combat.spawn_enemy(kind, _game.player.shown_position() + Vector3(6.0, 1.0, 0.0))
 	machine.process_mode = Node.PROCESS_MODE_DISABLED
 	var patch: SalvageCast.Contacts = machine.get_node("TreadContacts")
+	# Behind eight others the crowd's own step finds this one in the air, where it has no patch.
+	_game.combat.set_physics_process(false)
 	if T.plant_active("--plant=patch") or T.plant_active("--plant=pops"):
 		for link: Dictionary in machine.get_signal_connection_list("lens_left"):
 			machine.disconnect("lens_left", link.callable)
@@ -494,6 +496,7 @@ func _patch_goes(kind: String) -> void:
 	var _left := _t.check("%s: gone at the lens, it leaves no dark patch on the ground" % kind, not seen[1])
 	var _with := _t.check("%s: its patch shrinks and grows as it fades" % kind, off < 0.01 and between >= 4, "%.2f apart at most, %d pictures on the way" % [off, between])
 	var _kept := _t.check("%s: drawn, it has its patch" % kind, seen[0] and seen[2], str(seen))
+	_game.combat.set_physics_process(true)
 	machine.queue_free()
 	await physics_frame
 @warning_ignore_restore("unsafe_method_access")

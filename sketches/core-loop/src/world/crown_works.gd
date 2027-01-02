@@ -5,6 +5,7 @@ extends Node3D
 const Parts := preload("res://src/world/crown_parts.gd")
 const Cargo := preload("res://src/world/crown_cargo.gd")
 const Crews := preload("res://src/world/crown_crews.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const RunOut := preload("res://src/world/run_out.gd")
@@ -299,7 +300,7 @@ func step(delta: float) -> void:
 		_sheet.collision_layer = 1
 	if _lowered and _draw:
 		for i in _tails.size():
-			_tails[i].rotation.x = sin(_time * 2.3 + i * PI) * 0.85
+			_tails[i].rotation.x = 0.0 if MotionPrefs.reduced_motion else sin(_time * 2.3 + i * PI) * 0.85
 
 
 # Each remaining tie carries one share of the load. The corner catches

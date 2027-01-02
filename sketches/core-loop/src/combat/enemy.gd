@@ -70,6 +70,16 @@ const KNOCK_DECAY := 16.0
 const FAR_DOWN := 8
 # A hit shows on a machine that thinks this seldom in every third step.
 const HIT_SHOWN_STEPS := 3
+# How far ahead of its hull one in the middle rank sees a wall, and how long one that takes every step keeps to it.
+# It is asked every tenth step.
+const WALL_SEEN_M := 2.0
+const WALL_KEPT_M := 3.0
+# So far from the ground's own height a floor is a built one. On a steep slope a round hull stands up to half of it off.
+const BUILT_M := 0.8
+# A floor so much higher than the ground under it is a built one. It is looked for from so far over a head, this far ahead.
+const FLOOR_OVER_M := 0.3
+const FLOOR_LOOK_M := 1.0
+const FLOOR_AHEAD_M := 1.5
 # A machine that is bowled over comes back up with this many radians per second in the mean.
 const ROLL_BACK_RATE := 16.0
 const FLOOR_RESCUE := 30.0
@@ -162,6 +172,11 @@ const OWN_FAR_MOVES := [
 	"res://src/combat/dispatcher.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
 	"res://src/combat/rogue.gd", "res://src/combat/swarm_remnant.gd", "res://src/combat/vault.gd",
 	"res://src/combat/winch_drone.gd",
+]
+# These hover or live in the ground. All others stand on what is built.
+const OFF_THE_GROUND := [
+	"res://src/combat/burrower.gd", "res://src/combat/kite_drone.gd", "res://src/combat/lamp_swarm.gd", "res://src/combat/pit_jaw.gd",
+	"res://src/combat/swarm_remnant.gd", "res://src/combat/winch_drone.gd",
 ]
 static var _attack_serial := 0
 static var _variables_by_script := {}
@@ -450,6 +465,7 @@ var _spatial_cx := SPATIAL_UNSET
 var _spatial_cz := SPATIAL_UNSET
 var _spatial_inv_cell := 0.125
 var _standard_far_move := true
+var _built_floors := true
 var _steers_far_mesh: Node3D = null
 var _lod_mode := LodStepMode.NATIVE
 # Compatibility getters for subclasses (kite_drone.gd).
@@ -474,6 +490,9 @@ var _shoulder_tick := -1
 var _parting_since := -1
 var _lod_horde_rank := 0
 var _lod_horde_active := false
+# In the middle rank though it stands close: it is drawn as itself, limbs and all.
+var _whole := false
+var _asked_at := Vector3.ZERO
 var _lod_shadow_state := -1
 var _lod_last_step_tick := -1
 var _lod_manual_frame := -1
@@ -724,9 +743,9 @@ func _update_reaction(delta: float) -> void:
 	var tilt := Transform3D.IDENTITY
 	var turn := Transform3D.IDENTITY
 	if _gait != null and reaction_pivot != null and not _dead:
-		var walking := is_on_floor() and _knocked_speed() < 1.0
+		var walking := _on_its_feet() and _knocked_speed() < 1.0
 		# A crew machine lays itself on the slope.
-		_gait.step(delta, self, velocity, half_height / body_size, walking, get_floor_normal() if walking and machine == null else Vector3.UP, radius / body_size)
+		_gait.step(delta, self, velocity, half_height / body_size, walking, _footing_normal() if walking and machine == null else Vector3.UP, radius / body_size)
 		tilt = _gait.tilt
 		turn = _gait.turn
 	if reaction_pivot != null and not _dead:
@@ -872,6 +891,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 		_has_proxy_transform_method = has_method("proxy_transform")
 		_has_custom_mid_stride = _is_custom_mid_script(get_script())
 		_standard_far_move = is_standard_far_script(get_script())
+		_built_floors = not _is_one_of(get_script(), OFF_THE_GROUND)
 	spawn_epoch += 1
 	_dead = false
 	_hitstop_frozen = false
@@ -1109,6 +1129,13 @@ func knock(direction: Vector3, force: float) -> void:
 	knocks += 1
 	_apply_knock(direction, force)
 	soa_dirty = true
+	_wake_struck()
+
+
+# Struck or thrown it takes every step again, walls and all, from this one on.
+func _wake_struck() -> void:
+	if _whole and lod_tier == LodTier.MID:
+		set_lod_tier(LodTier.NEAR)
 	if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
 		_resume_lod_physics()
 
@@ -1137,8 +1164,7 @@ func redirect_knock(direction: Vector3, speed: float, lift := 0.0) -> void:
 	_knock = Vector3(dir.x * speed, maxf(_knock.y, maxf(lift, speed * 0.2)), dir.z * speed)
 	_track_knocked()
 	soa_dirty = true
-	if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
-		_resume_lod_physics()
+	_wake_struck()
 
 
 func is_field_capturable() -> bool:
@@ -1153,8 +1179,7 @@ func apply_field_velocity(planar_vel: Vector3, lift_vel := 0.0, spin_rad_s := 0.
 	_field_spin = spin_rad_s
 	_field_left = maxf(_field_left, hold_s)
 	soa_dirty = true
-	if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
-		_resume_lod_physics()
+	_wake_struck()
 
 
 func clear_field_velocity() -> void:
@@ -1562,8 +1587,7 @@ func take_damage(amount: float) -> float:
 		_die()
 	else:
 		flash()
-		if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
-			_resume_lod_physics()
+		_wake_struck()
 	return removed
 
 
@@ -1891,6 +1915,7 @@ func reset_for_pool() -> void:
 	_lod_separation = Vector3.ZERO
 	_lod_horde_rank = 0
 	_lod_horde_active = false
+	_whole = false
 	if is_instance_valid(_clips):
 		_clips.set_physics_process(false)
 	_disconnect_dynamic_signals()
@@ -2198,7 +2223,7 @@ func _way_back(away: Vector3) -> Vector3:
 
 # Asked before an attack begins. True while it stands in another machine and has not waited its most.
 func waits_to_part() -> bool:
-	if lod_tier != LodTier.NEAR or _shares_place_with() == null:
+	if not drawn_near() or _shares_place_with() == null:
 		_parting_since = -1
 		return false
 	if _parting_since < 0:
@@ -2343,6 +2368,12 @@ func _settle_in_iron(from: Vector3, before: Vector3) -> void:
 	_fresh_near = false
 	if iron_exit.inside != was_inside:
 		soa_dirty = true
+
+
+# A machine that no sweep has moved yet has met no floor: it stands upright.
+func _footing_normal() -> Vector3:
+	var up := get_floor_normal()
+	return up if up != Vector3.ZERO else Vector3.UP
 
 
 # The outer ranks are moved without a sweep, so is_on_floor() still tells what the last sweep found, or nothing at all.
@@ -3339,7 +3370,7 @@ func _lod_base_step(dt: float, shown := 0.0) -> void:
 	if lod_tier == LodTier.FAR:
 		return
 	_step_arrival(dt)
-	if lod_tier == LodTier.MID:
+	if lod_tier == LodTier.MID and not _whole:
 		if is_telegraphing() or kind == "lobber":
 			_facts_poll()
 		return
@@ -3613,6 +3644,78 @@ func apply_outline_lod(near_outline: bool) -> void:
 			_material.next_pass = _ink_70m
 
 
+func is_whole() -> bool:
+	return _whole
+
+
+# Close enough to be seen in full, also if it takes the crowd's steps: its limbs, its shadow and its attacks are all there.
+func drawn_near() -> bool:
+	return lod_tier == LodTier.NEAR or _whole
+
+
+func stay_whole(on: bool) -> void:
+	if _whole == on:
+		return
+	_whole = on
+	if on and lod_tier != LodTier.NEAR:
+		set_proxy_rendered(false)
+	if lod_tier == LodTier.MID:
+		_apply_near_looks()
+		_animate_clips(on)
+
+
+# What the middle rank leaves out and nobody near the ball may lack: a wall, a tube, a throw, a fall, an attack,
+# its own way in.
+func needs_whole_step() -> bool:
+	return is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _needs_active_physics() or is_big_body() or not _arrival_ready or hangs or _falls or _knocked_speed() >= 1.0 or _in_tube() or _off_the_ground() or _wall_ahead()
+
+
+func _in_tube() -> bool:
+	return _in_tube_cb.is_valid() and _in_tube_cb.call(global_position)
+
+
+# The crowd's step knows only the ground's height. On a deck, a roof or under the ground a machine finds its own floor.
+func _off_the_ground() -> bool:
+	return _built_floors and terrain != null and absf(global_position.y - half_height - _ground_below(global_position)) > BUILT_M
+
+
+# On a bank it still stands on the ground, and the ground would take it down through the deck that begins there.
+func _floor_ahead(way: Vector3) -> bool:
+	if not _built_floors or terrain == null:
+		return false
+	for ahead: float in [0.0, FLOOR_AHEAD_M]:
+		var at := global_position + way * ahead
+		var ground := _ground_below(at)
+		var from := maxf(at.y, ground) + half_height + FLOOR_LOOK_M
+		if from <= ground + FLOOR_OVER_M:
+			continue
+		var down := PhysicsRayQueryParameters3D.create(Vector3(at.x, from, at.z), Vector3(at.x, ground + FLOOR_OVER_M, at.z), 1)
+		if not get_world_3d().direct_space_state.intersect_ray(down).is_empty():
+			return true
+	return false
+
+
+func _wall_ahead() -> bool:
+	var at := global_position
+	# One a wall holds goes nowhere, but it knows where it wants to go. In the middle rank only the table knows that.
+	var way := _lod_steer if lod_tier == LodTier.NEAR else at - _asked_at
+	_asked_at = at
+	way.y = 0.0
+	if way.length_squared() < 0.0001:
+		return _floor_ahead(Vector3.ZERO)
+	if _floor_ahead(way.normalized()):
+		return true
+	var reach := radius + (WALL_KEPT_M if lod_tier == LodTier.NEAR else WALL_SEEN_M)
+	var ray := PhysicsRayQueryParameters3D.create(at, at + way.normalized() * reach, 1)
+	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _apply_near_looks() -> void:
+	var near := drawn_near()
+	apply_shadow_lod(near and _casts_shadow() and (not _lod_horde_active or _lod_horde_rank < 2))
+	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 3))
+
+
 func set_lod_tier(next_tier: int) -> void:
 	if next_tier == lod_tier:
 		return
@@ -3633,7 +3736,7 @@ func set_lod_tier(next_tier: int) -> void:
 	_cache_lod_nodes()
 	var near := lod_tier == LodTier.NEAR
 	var far := lod_tier == LodTier.FAR
-	set_proxy_rendered(not (near or _is_priority or is_telegraphing()))
+	set_proxy_rendered(not (near or _whole or _is_priority or is_telegraphing()))
 	if far and is_instance_valid(_status_rig):
 		_status_rig.visible = false
 	collision_layer = 0
@@ -3645,8 +3748,7 @@ func set_lod_tier(next_tier: int) -> void:
 	for col in _lod_colliders:
 		if is_instance_valid(col):
 			col.disabled = far
-	apply_shadow_lod(near and _casts_shadow() and (not _lod_horde_active or _lod_horde_rank < 2))
-	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 3))
+	_apply_near_looks()
 	_sync_step_rate()
 
 
@@ -3687,7 +3789,7 @@ func _sync_step_rate(resume := false) -> void:
 	var attacking := is_telegraphing()
 	var near := lod_tier == LodTier.NEAR
 	var animate := attacking or _is_priority or (near and (not _lod_horde_active or _lod_horde_rank < 3))
-	_animate_clips(animate)
+	_animate_clips(animate or ((near or _whole) and not _lod_horde_active))
 	if _afar and near and not attacking and _afar_from != Engine.get_physics_frames():
 		animate = false
 	if attacking and is_proxy_rendered():
@@ -3709,7 +3811,7 @@ func _sync_step_rate(resume := false) -> void:
 
 # A crew machine that is drawn whole never stands frozen among others that move.
 func _animate_clips(wanted: bool) -> void:
-	var animate := wanted or (machine != null and lod_tier == LodTier.NEAR and not is_proxy_rendered())
+	var animate := wanted or (machine != null and drawn_near() and not is_proxy_rendered())
 	if is_instance_valid(_clips) and _clips.is_physics_processing() != animate:
 		_clips.set_physics_process(animate)
 
@@ -3743,10 +3845,8 @@ func set_lod_horde_context(rank: int, horde_active: bool, force := false) -> voi
 	_status_dense = horde_active
 	if lod_tier == LodTier.FAR:
 		return
-	if lod_tier == LodTier.NEAR:
-		if _casts_shadow():
-			apply_shadow_lod(not horde_active or rank < 2)
-		apply_outline_lod(not horde_active or rank < 3)
+	if drawn_near():
+		_apply_near_looks()
 	_sync_step_rate()
 
 
@@ -3849,7 +3949,7 @@ func _spaced_approach(desired: Vector3, tick: int) -> Vector3:
 
 # The crowd's bulk step knows the ground by its height alone. Near open sky and in a tube a machine takes its own steps.
 func _floor_is_height() -> bool:
-	return _standard_far_move and (_sky_line == -INF or on_firm_ground()) and not (_in_tube_cb.is_valid() and _in_tube_cb.call(global_position))
+	return _standard_far_move and (_sky_line == -INF or on_firm_ground()) and not _in_tube()
 
 
 # In a park over open sky: far enough from every edge that its step cannot reach one. The bulk step asks again whenever
@@ -4140,7 +4240,7 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 		return
 	_lod_pending_dt += elapsed
 	if not due:
-		if not _react_row.is_empty() and (slot_tick + _unit_serial) % HIT_SHOWN_STEPS == 0 and lod_tier == LodTier.NEAR:
+		if not _react_row.is_empty() and (slot_tick + _unit_serial) % HIT_SHOWN_STEPS == 0 and drawn_near():
 			_update_reaction(maxf(0.0, _lod_pending_dt - _shown_dt))
 			_shown_dt = _lod_pending_dt
 		_lod_motion_dt = 0.0
@@ -4308,12 +4408,16 @@ static func _is_custom_mid_script(script: Script) -> bool:
 
 ## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
 static func is_standard_far_script(script: Script) -> bool:
+	return not _is_one_of(script, OWN_FAR_MOVES)
+
+
+static func _is_one_of(script: Script, paths: Array) -> bool:
 	var cur := script
 	while cur != null:
-		if cur.resource_path in OWN_FAR_MOVES:
-			return false
+		if cur.resource_path in paths:
+			return true
 		cur = cur.get_base_script()
-	return true
+	return false
 
 
 func is_proxy_rendered() -> bool:
@@ -4582,7 +4686,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			if _status_arc_mesh != null:
 				_status_arc_mesh.clear_surfaces()
 		return
-	if is_proxy_rendered() or lod_tier != LodTier.NEAR or (_status_dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 10):
+	if is_proxy_rendered() or not drawn_near() or (_status_dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 10):
 		if is_instance_valid(_status_rig):
 			_status_rig.visible = false
 		return

@@ -178,6 +178,15 @@ test("a reason speaks for the files of its own commit and for those it names", (
   assert.equal(state({ text: "a\n\nNo-check: only the look", files: [src] }, readme), "excused");
 });
 
+test("a named test of the tools is not asked when no tool changes", () => {
+  const messages = ["fix\n\nCheck: scripts/a.test.mjs"];
+  const game = change(own, "", "", "A");
+  const tool = change("scripts/a.mjs", "a = 1;", "a = 2;");
+  assert.deepEqual(plan([wheel, game], messages).tries, [own]);
+  assert.deepEqual(plan([wheel, game, tool], messages).tries, ["scripts/a.test.mjs", own]);
+  assert.deepEqual(plan([wheel], messages).tries, ["scripts/a.test.mjs"]);
+});
+
 test("a park map is code, and its repair is proven by its test", () => {
   const map = change("sketches/core-loop/src/world/park/park_flume.json", "", "");
   const bake = change("sketches/core-loop/assets/park/park_flume/cliffs.res", "", "");

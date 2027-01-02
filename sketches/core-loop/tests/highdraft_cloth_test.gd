@@ -14,7 +14,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 
 const STAGE := 5
 const BOWL := "Sheet_net_bowl_deck_"
-const SHEETS := 12
+const SHEETS := 13
 const SINKS_M := 0.4
 const SHARES := [Vector3(1, 0, 0), Vector3(0.5, 0.5, 0), Vector3(0, 0.5, 0.5), Vector3(0.5, 0, 0.5), Vector3.ONE / 3.0]
 

@@ -157,8 +157,8 @@ func _run() -> void:
 		game.add_child(actor)
 		actor.add_to_group("enemy")
 		crowd.append(actor)
-	var prior = root.get_meta("horde_active") if root.has_meta("horde_active") else null
-	root.set_meta("horde_active", true)
+	var prior = root.get_meta("crowd_paced") if root.has_meta("crowd_paced") else null
+	root.set_meta("crowd_paced", true)
 	for hz in [60, 90, 120]:
 		for actor in crowd:
 			actor.global_position = enemy.global_position
@@ -172,7 +172,7 @@ func _run() -> void:
 		check(not dressing.visible, "hidden dressing skips projection while the next park waits at %d Hz" % hz)
 		dressing._process(1.0 / hz)
 		check(dressing.visible, "clearing the crowd restores scenery within a tenth of a second at %d Hz" % hz)
-	root.set_meta("horde_active", prior)
+	root.set_meta("crowd_paced", prior)
 	dressing.sync_camera(cam)
 	check(dressing.visible, "a crowd behind the camera does not erase the park")
 	for actor in crowd:

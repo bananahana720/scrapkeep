@@ -300,7 +300,7 @@ func _process(delta: float) -> void:
 	if pool == null or not visible:
 		return
 	var tree := get_tree() if is_inside_tree() else null
-	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("crowd_paced", false))
 	var tick_step := TICK_S * 2.0 if horde_on else TICK_S
 	_since += delta
 	if _since >= tick_step:
