@@ -171,28 +171,6 @@ static func _commit_surfaces(surfaces: Dictionary, order: Array[String]) -> Arra
 	return mesh
 
 
-static func sandstone_plaza_mesh(radius: float, thickness: float, segments := 96) -> ArrayMesh:
-	var key := "plaza_%.2f_%.2f_%d" % [radius, thickness, segments]
-	if _mesh_cache.has(key):
-		return _mesh_cache[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half_t := thickness * 0.5
-	var bevel_r := maxf(radius - 0.55, radius * 0.96)
-	var bevel_y := half_t - 0.35
-	var profile := [
-		[-half_t, 0.0, _vc(0.06, 0.72)],
-		[-half_t, radius, _vc(0.08, 0.76)],
-		[bevel_y, radius, _vc(0.18, 0.42)],
-		[half_t, bevel_r, _vc(0.54, 0.14)],
-		[half_t, 0.0, _vc(0.12, 0.16)],
-	]
-	_add_lathe(st, profile, segments, 0.04, Transform3D.IDENTITY)
-	var mesh := _commit_surfaces({"sandstone_plaza": st}, ["sandstone_plaza"])
-	_mesh_cache[key] = mesh
-	return mesh
-
-
 static func turntable_pedestal_mesh(top_r: float, bottom_r: float, height: float, segments := 48) -> ArrayMesh:
 	var key := "turntable_%.2f_%.2f_%.2f_%d" % [top_r, bottom_r, height, segments]
 	if _mesh_cache.has(key):
@@ -226,27 +204,6 @@ static func turntable_material() -> ShaderMaterial:
 		1.4,
 		0.08,
 	)
-
-
-static func perimeter_berm_mesh(ground_r: float, segments: int, height: float, depth: float, stagger_m: float) -> ArrayMesh:
-	var key := "berm_%.1f_%d_%.2f_%.2f_%.2f" % [ground_r, segments, height, depth, stagger_m]
-	if _mesh_cache.has(key):
-		return _mesh_cache[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var chord := TAU * ground_r / float(segments) * 1.08
-	var c_flat := _vc(0.14, 0.22)
-	var c_edge := _vc(0.66, 0.12)
-	var c_bot := _vc(0.08, 0.76)
-	for i in segments:
-		var angle := TAU * float(i) / float(segments)
-		var tall := height + stagger_m * float(i % 2)
-		var at := Vector3(sin(angle) * (ground_r - depth * 0.5), tall * 0.5, -cos(angle) * (ground_r - depth * 0.5))
-		var xf := Transform3D(Basis(Vector3.UP, -angle), at)
-		_add_bevel_box(st, Vector3.ZERO, Vector3(chord, tall, depth), 0.72, 0.12, xf, c_flat, c_edge, c_bot)
-	var mesh := _commit_surfaces({"sandstone_berm": st}, ["sandstone_berm"])
-	_mesh_cache[key] = mesh
-	return mesh
 
 
 static func ring_post_mesh(height := 2.2) -> ArrayMesh:
