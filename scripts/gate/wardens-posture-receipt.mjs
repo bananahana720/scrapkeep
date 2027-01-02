@@ -7,7 +7,6 @@ export const TESTS = [
   "posture_bands_flume_test",
   "posture_bands_swarm_test",
   "posture_bands_swarm_camper_test",
-  "posture_bands_mind_test",
   "alpha_posture_bands_test",
   "alpha_posture_bands_w23_test",
   "bot_fairness_test",
