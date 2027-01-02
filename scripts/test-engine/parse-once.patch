@@ -252,7 +252,7 @@ index 1973bfe..a91060f 100644
  		if (Variant::has_utility_function(name)) {
  			parser->push_warning(p_identifier, GDScriptWarning::SHADOWED_GLOBAL_IDENTIFIER, p_context, name, "built-in function");
 diff --git a/modules/gdscript/gdscript_cache.cpp b/modules/gdscript/gdscript_cache.cpp
-index efa4ff3..9b1be58 100644
+index efa4ff3..9021422 100644
 --- a/modules/gdscript/gdscript_cache.cpp
 +++ b/modules/gdscript/gdscript_cache.cpp
 @@ -35,10 +35,15 @@
@@ -271,26 +271,28 @@ index efa4ff3..9b1be58 100644
  GDScriptParserRef::Status GDScriptParserRef::get_status() const {
  	return status;
  }
-@@ -65,6 +70,46 @@ GDScriptAnalyzer *GDScriptParserRef::get_analyzer() {
+@@ -65,6 +70,48 @@ GDScriptAnalyzer *GDScriptParserRef::get_analyzer() {
  	return analyzer;
  }
  
 +bool GDScriptCache::shares_parsers() {
-+	return !Engine::get_singleton()->is_editor_hint();
++	return !singleton->cleared && !Engine::get_singleton()->is_editor_hint();
 +}
 +
 +void GDScriptCache::release_shared_parsers() {
-+	if (singleton == nullptr) {
++	// Most frames have nothing to let go, and then none waits for a thread that is compiling.
++	if (singleton == nullptr || !singleton->has_shared_parsers.is_set()) {
 +		return;
 +	}
 +	MutexLock lock(singleton->mutex);
-+	if (singleton->shared_parsers.is_empty() || singleton->shared_parser_users.get() > 0) {
++	if (singleton->shared_parser_users.get() > 0) {
 +		return;
 +	}
 +	// Parsers refer to each other in circles, so each one lets go of its tree by itself. The map is empty before the first
 +	// one goes, because a parser that goes may ask for it.
 +	HashMap<String, Ref<GDScriptParserRef>> released(std::move(singleton->shared_parsers));
 +	singleton->shared_parsers.clear();
++	singleton->has_shared_parsers.clear();
 +	for (KeyValue<String, Ref<GDScriptParserRef>> &E : released) {
 +		E.value->clear();
 +	}
@@ -309,7 +311,7 @@ index efa4ff3..9b1be58 100644
 +	MutexLock lock(singleton->mutex);
 +	Error err = OK;
 +	shared = get_parser(p_path, GDScriptParserRef::PARSED, err);
-+	if (shared.is_valid() && (err != OK || shared->solving || shared->get_source_hash() != p_source.hash() || shared->raise_status(GDScriptParserRef::FULLY_SOLVED) != OK)) {
++	if (shared.is_valid() && (err != OK || shared->solving || shared->get_source_hash() != p_source.hash() || shared->raise_status(GDScriptParserRef::FULLY_SOLVED) != OK || shared->get_analyzer()->resolve_dependencies() != OK)) {
 +		shared.unref();
 +	}
 +	return shared;
@@ -318,7 +320,7 @@ index efa4ff3..9b1be58 100644
  Error GDScriptParserRef::raise_status(Status p_new_status) {
  	ERR_FAIL_COND_V(clearing, ERR_BUG);
  	ERR_FAIL_COND_V(parser == nullptr && status != EMPTY, ERR_BUG);
-@@ -73,6 +118,8 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
+@@ -73,6 +120,8 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
  		return OK;
  	}
  
@@ -327,7 +329,7 @@ index efa4ff3..9b1be58 100644
  	while (result == OK && p_new_status > status) {
  		switch (status) {
  			case EMPTY: {
-@@ -104,11 +151,13 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
+@@ -104,11 +153,13 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
  				result = get_analyzer()->resolve_body();
  			} break;
  			case FULLY_SOLVED: {
@@ -341,17 +343,18 @@ index efa4ff3..9b1be58 100644
  	return result;
  }
  
-@@ -236,6 +285,9 @@ Ref<GDScriptParserRef> GDScriptCache::get_parser(const String &p_path, GDScriptP
+@@ -236,6 +287,10 @@ Ref<GDScriptParserRef> GDScriptCache::get_parser(const String &p_path, GDScriptP
  		ref.instantiate();
  		ref->path = p_path;
  		singleton->parser_map[p_path] = ref.ptr();
 +		if (shares_parsers()) {
 +			singleton->shared_parsers[p_path] = ref;
++			singleton->has_shared_parsers.set();
 +		}
  	}
  	r_error = ref->raise_status(p_status);
  
-@@ -249,6 +301,11 @@ bool GDScriptCache::has_parser(const String &p_path) {
+@@ -249,6 +304,11 @@ bool GDScriptCache::has_parser(const String &p_path) {
  
  void GDScriptCache::remove_parser(const String &p_path) {
  	MutexLock lock(singleton->mutex);
@@ -363,7 +366,7 @@ index efa4ff3..9b1be58 100644
  
  	if (singleton->parser_map.has(p_path)) {
  		GDScriptParserRef *parser_ref = singleton->parser_map[p_path];
-@@ -495,6 +552,7 @@ void GDScriptCache::clear() {
+@@ -495,6 +555,7 @@ void GDScriptCache::clear() {
  	}
  
  	parser_map_refs.clear();
@@ -372,7 +375,7 @@ index efa4ff3..9b1be58 100644
  	singleton->full_gdscript_cache.clear();
  	singleton->static_gdscript_cache.clear();
 diff --git a/modules/gdscript/gdscript_cache.h b/modules/gdscript/gdscript_cache.h
-index 7a96442..624f57e 100644
+index 7a96442..45dd078 100644
 --- a/modules/gdscript/gdscript_cache.h
 +++ b/modules/gdscript/gdscript_cache.h
 @@ -61,6 +61,7 @@ private:
@@ -383,18 +386,19 @@ index 7a96442..624f57e 100644
  
  	friend class GDScriptCache;
  	friend class GDScript;
-@@ -86,6 +87,10 @@ class GDScriptCache {
+@@ -86,6 +87,11 @@ class GDScriptCache {
  	// String key is full path.
  	HashMap<String, GDScriptParserRef *> parser_map;
  	HashMap<String, Vector<ObjectID>> abandoned_parser_map;
 +	// Outside of the editor, a script is parsed and analyzed once: what its dependents ask for, what it is compiled from
 +	// and what its exports are read from is one tree. They are all let go at the end of the frame.
 +	HashMap<String, Ref<GDScriptParserRef>> shared_parsers;
++	SafeFlag has_shared_parsers;
 +	SafeNumeric<uint32_t> shared_parser_users;
  	HashMap<String, Ref<GDScript>> shallow_gdscript_cache;
  	HashMap<String, Ref<GDScript>> full_gdscript_cache;
  	HashMap<String, Ref<GDScript>> static_gdscript_cache;
-@@ -128,6 +133,16 @@ public:
+@@ -128,6 +134,16 @@ public:
  	static void add_static_script(Ref<GDScript> p_script);
  	static void remove_static_script(const String &p_fqcn);
  
