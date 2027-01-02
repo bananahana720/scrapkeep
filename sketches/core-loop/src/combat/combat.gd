@@ -1128,7 +1128,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	if "big_scale" in enemy:
 		enemy.hit_player.connect(func(_amount: float, _shove: Vector3):
 			_hit_big = enemy.big_scale
-			_hit_named = enemy.big_name
+			_hit_named = (enemy as EnemyBase).big_name
 			_hit_body = enemy
 			_hit_from = enemy.global_position if enemy.big_scale > 0.0 else Vector3.INF)
 	enemy.hit_player.connect(_on_player_hit.bind(kind))
@@ -7015,9 +7015,11 @@ func _warn_no_director() -> void:
 func _watch_ball() -> void:
 	var player = ctx.player
 	var mounted: bool = player.kit.mounted
-	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
+	var ball: Vector3 = player.shown_position()
+	var big_fight: bool = ctx.flow != null and ctx.flow.big_fight_on()
+	LandingBook.watch(ball, player.state.velocity.length(), mounted, ctx.run.stage, big_fight)
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
-	if ctx.flow != null and ctx.flow.big_fight_on() and _wardens_mark_covers(player.shown_position()):
+	if big_fight and _wardens_mark_covers(ball):
 		AttackBudget.yield_to_warden()
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
@@ -7037,8 +7039,8 @@ func _wardens_mark_covers(ball: Vector3) -> bool:
 	for mark: Node in get_tree().get_nodes_in_group(Threat.GROUP):
 		if str(mark.get("struck_by")) == "warden" and not mark.is_queued_for_deletion() and mark.has_method("contains") and bool(mark.call("contains", ball)):
 			return true
-	var warden: Variant = ctx.flow.warden
-	if not is_instance_valid(warden) or warden.is_dead():
+	var warden: EnemyBase = ctx.flow.warden if is_instance_valid(ctx.flow.warden) else null
+	if warden == null or warden.is_dead():
 		return false
 	var machine: Object = warden.get("mount_driver")
 	if machine == null or not machine.has_method("telegraphs"):
