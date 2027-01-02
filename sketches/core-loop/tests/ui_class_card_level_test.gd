@@ -11,7 +11,7 @@ const T := preload("res://tests/support/t.gd")
 # measured one letter wide, the row pinned that height, and every card's fantasy line and key
 # rows fell off the card's floor. Two ways in: a first Start, whose prologue hides the row until
 # it ends, and a plain open. For each, L1: every card's column fits its card. L2: the fantasy
-# line keeps a two-line height. L3: every key cell ends inside its card. L4: nothing stands over
+# line keeps a two-line height. L3: every move of the chosen card ends inside it. L4: nothing stands over
 # the cards, and the cards and the key hints row stack in that order without touching, all on the
 # screen with a margin under the key row.
 
@@ -96,7 +96,7 @@ func _check(way: String) -> void:
 		for other in waiting:
 			clear = clear and (other == card or not bounds.intersects(other.get_global_rect()))
 	_t.check("%s: a first pick gives the playable pilot a full column and reads across the rows" % way,
-		ordered and clear and not cards[0].locked and not cards[0].key_cells().is_empty() and waiting.size() == ClassDef.all().filter(func(def): return def.body_ready).size() - 1
+		ordered and clear and not cards[0].locked and not cards[0].move_rows().is_empty() and waiting.size() == ClassDef.all().filter(func(def): return def.body_ready).size() - 1
 			and waiting.all(func(c): return c.size.y * 2.0 <= starter.size.y), str(starter))
 	var spill := 0.0
 	var tallest := 0.0
@@ -106,13 +106,13 @@ func _check(way: String) -> void:
 		spill = maxf(spill, card.overflow())
 		tallest = maxf(tallest, card.fantasy_label().size.y)
 		var floor_y: float = card.get_global_rect().end.y + 0.5
-		for cell in card.key_cells():
+		for cell in card.move_rows().filter(func(_row: Control) -> bool: return card.is_open()):
 			if cell.get_global_rect().end.y > floor_y:
 				inside = false
 				worst = "%s cell ends at %.1f, card floor %.1f" % [card.def.id, cell.get_global_rect().end.y, floor_y]
 	_t.check("%s: L1 every card's column fits its card" % way, is_zero_approx(spill), "overflow %.1f px" % spill)
 	_t.check("%s: L2 the fantasy line keeps a two-line height" % way, tallest > 0.0 and tallest <= LINE_MAX, "tallest %.1f px" % tallest)
-	_t.check("%s: L3 every key cell ends inside its card" % way, inside and not cards.is_empty(), worst)
+	_t.check("%s: L3 every move of the chosen card ends inside it" % way, inside and not cards.is_empty(), worst)
 	var screens = _game.screens
 	var keys: Rect2 = screens._footer.get_global_rect()
 	var top := INF

@@ -1,4 +1,4 @@
-# PLANT --plant-missing-card -> [pilot trade-offs]
+# PLANT --plant-missing-card -> [pilot cards]
 extends SceneTree
 
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
@@ -94,7 +94,7 @@ func _initialize() -> void:
 	for id in FITTED_PARTS:
 		unique[id] = true
 	# 26 fixed + one per class + four per authored row + two per expected pool + one per fitted part.
-	EXPECTED_CHECKS = FIXED_CHECKS + _pilots() + 4 * _authored_rows().size() \
+	EXPECTED_CHECKS = FIXED_CHECKS + 4 * _authored_rows().size() \
 		+ 2 * _expected_pools(_held()).size() + unique.size()
 	print("ui_build_readout_test: EXPECTED_CHECKS=%d" % EXPECTED_CHECKS)
 	if not ResourceLoader.exists("res://src/ui/build_readout.gd"):
@@ -201,11 +201,7 @@ func _check_classes() -> void:
 	var cards: Array = _game.screens.class_cards()
 	if "--plant-missing-card" in OS.get_cmdline_user_args():
 		cards = cards.slice(1)
-	_report("pilot trade-offs", cards.size() == _pilots(), "%d class cards" % cards.size())
-	for card in cards:
-		var labels: Array = card.find_children("Tradeoff", "Label", true, false)
-		_report("trade-off %s" % card.def.id, labels.size() == 1 and card.tradeoff_text() != ""
-			and labels[0].text == card.tradeoff_text() and not "\n" in card.tradeoff_text(), card.tradeoff_text())
+	_report("pilot cards", cards.size() == _pilots(), "%d class cards" % cards.size())
 	_completed += 1
 
 

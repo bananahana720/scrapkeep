@@ -83,4 +83,4 @@ func _lay_out() -> void:
 	for card in get_children():
 		var x := roundf(left[card.column])
 		card.position.x = x
-		card.set_width(roundf(left[card.column + 1] - _gap) - x)
+		card.set_room(roundf(left[card.column + 1] - _gap) - x, _shares[card.column])

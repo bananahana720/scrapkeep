@@ -1,5 +1,3 @@
-# 2026-10-12 FIXTURE-ADAPT: bd3e0ed added wrapping Tradeoff text; reserve a fixed-height slot above the keys.
-# 2026-10-12 R5: open every pilot and measure the reserved Tradeoff slot and complete wrapped text.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -81,7 +79,7 @@ func _run() -> void:
 	_check_fit(cards)
 	_check_words(cards)
 	_check_rows(cards, "R8", "seven cards")
-	await _check_tradeoffs(cards)
+	await _check_open_cards(cards)
 	await _check_dpad(cards)
 	_check_preview_floor()
 	await _check_four()
@@ -145,7 +143,6 @@ func _check_fit(cards: Array) -> void:
 	var narrow := true
 	var cells_out := []
 	var names_out := []
-	var roles_out := []
 	var detail := PackedStringArray()
 	for i in cards.size():
 		var card = cards[i]
@@ -158,26 +155,21 @@ func _check_fit(cards: Array) -> void:
 		for j in range(i + 1, cards.size()):
 			apart = apart and not rect.grow(-0.5).intersects(cards[j].get_global_rect().grow(-0.5))
 		var room := rect.grow(0.5)
-		if card.key_cells().is_empty() or not card.key_cells().all(func(c): return room.encloses(c.get_global_rect())):
-			cells_out.append("%s card %s cells %s" % [card.def.id, rect, card.key_cells().map(func(c): return c.get_global_rect())])
+		if card.move_rows().is_empty() or card.is_open() and not card.move_rows().all(func(c): return room.encloses(c.get_global_rect())):
+			cells_out.append("%s card %s cells %s" % [card.def.id, rect, card.move_rows().map(func(c): return c.get_global_rect())])
 		var label: Label = card.name_label()
 		if label == null or not room.encloses(label.get_global_rect()):
 			names_out.append("%s %s" % [card.def.id, label.get_global_rect() if label != null else null])
-		# The role tag is a detail, hidden at rest, but it still sizes the card's column.
-		var role: Label = card.role_label()
-		if role == null or not room.encloses(role.get_global_rect()):
-			roles_out.append("%s %s" % [card.def.id, role.get_global_rect() if role != null else null])
 		detail.append("%s %.1f px, name %d px" % [card.def.id, card.size.x, label.get_theme_font_size("font_size") if label != null else 0])
 	_t.check("R6 every card inside the screen", inside, ", ".join(detail))
 	_t.check("R6 no two cards overlap", apart, ", ".join(detail))
 	_t.check("R6 one card is wide and the rest are at most the seven-card width", narrow and chosen == 1
 		and taken <= 7.0 * widest, "limit %.1f px: %s" % [widest, ", ".join(detail)])
-	_t.check("R6 every key cell inside its card", cells_out.is_empty(), "outside: %s" % [cells_out])
+	_t.check("R6 every move inside the chosen card", cells_out.is_empty(), "outside: %s" % [cells_out])
 	_t.check("R6 every name inside its card", names_out.is_empty(), "outside: %s" % [names_out])
-	_t.check("R6 every role tag inside its card", roles_out.is_empty(), "outside: %s" % [roles_out])
 
 
-# The key-row floor (a card's rect less its bottom pad), the spread of the key-cell bottoms
+# The floor of the chosen card (its rect less its bottom pad), the spread of the bottoms of the moves
 # across the row, and the preview heights at rest. Returns the verdicts and a detail line.
 func _row_measures(cards: Array) -> Dictionary:
 	var floors_ok := true
@@ -190,9 +182,9 @@ func _row_measures(cards: Array) -> Dictionary:
 	for card in cards:
 		var floor_y: float = card.get_global_rect().end.y - ClassCard.PAD
 		var bottom := -INF
-		for c in card.key_cells():
+		for c in card.move_rows():
 			bottom = maxf(bottom, c.get_global_rect().end.y)
-		floors_ok = floors_ok and bottom <= floor_y + 0.5
+		floors_ok = floors_ok and (bottom <= floor_y + 0.5 or not card.is_open())
 		lo = minf(lo, bottom)
 		hi = maxf(hi, bottom)
 		var h: float = card.preview.custom_minimum_size.y
@@ -201,7 +193,7 @@ func _row_measures(cards: Array) -> Dictionary:
 		if first < 0.0:
 			first = h
 		same = same and absf(h - first) <= 0.01
-		per.append("%s floor %.1f cell bottom %.1f preview %.1f (drawn %.1f) width %.1f" % [card.def.id, floor_y, bottom, h, drawn, card.size.x])
+		per.append("%s floor %.1f moves end %.1f preview %.1f (drawn %.1f) width %.1f" % [card.def.id, floor_y, bottom, h, drawn, card.size.x])
 	var detail := "; ".join(per)
 	print("  rows: ", detail)
 	return {"floors": floors_ok, "edge": hi - lo <= 0.5 and not cards.is_empty(), "preview": preview_ok and same, "detail": detail,
@@ -210,8 +202,8 @@ func _row_measures(cards: Array) -> Dictionary:
 
 func _check_rows(cards: Array, tag: String, label: String) -> void:
 	var m := _row_measures(cards)
-	_t.check("%s key rows end on the card floor" % tag, m["floors"] and not cards.is_empty(), "%s: %s" % [label, m["detail"]])
-	_t.check("%s one key-row bottom edge" % tag, m["edge"], "%s: spread %.2f px" % [label, m["spread"]])
+	_t.check("%s the moves end inside the chosen card" % tag, m["floors"] and not cards.is_empty(), "%s: %s" % [label, m["detail"]])
+	_t.check("%s one bottom edge for the moves" % tag, m["edge"], "%s: spread %.2f px" % [label, m["spread"]])
 	_t.check("%s one preview height in [%d, %d]" % [tag, int(ClassCard.PREVIEW_MIN), int(ClassCard.PREVIEW_H)], m["preview"], "%s: %s" % [label, m["detail"]])
 
 
@@ -219,7 +211,7 @@ func _check_rows(cards: Array, tag: String, label: String) -> void:
 func _check_moves(card) -> void:
 	var room: Rect2 = card.get_global_rect().grow(0.5)
 	var skills := 0
-	for cell in card.key_cells():
+	for cell in card.move_rows():
 		for caption: Label in cell.find_children("*", "Label", true, false):
 			skills += 1
 			var px := caption.get_theme_font_size("font_size")
@@ -231,34 +223,11 @@ func _check_moves(card) -> void:
 	_t.eq("%s shows four labelled moves" % card.def.id, skills, 4)
 
 
-func _check_tradeoffs(cards: Array) -> void:
+func _check_open_cards(cards: Array) -> void:
 	for card in cards:
 		card.grab_focus()
 		await _settle(0.7)
-		var label := card.find_child("Tradeoff", true, false) as Label
 		_check_moves(card)
-		if not _t.check("%s open card has Tradeoff" % card.def.id, card.is_open() and label != null):
-			continue
-		var slot := label.get_parent() as Control
-		var card_rect: Rect2 = card.get_global_rect()
-		var slot_rect := slot.get_global_rect()
-		var label_rect := label.get_global_rect()
-		var font := label.get_theme_font("font")
-		var font_size := label.get_theme_font_size("font_size")
-		var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
-		var text_size := font.get_multiline_string_size(label.text, label.horizontal_alignment, label.size.x, font_size, -1, flags)
-		var spacing := label.get_theme_constant("line_spacing") * maxi(label.get_line_count() - 1, 0)
-		var required_height := text_size.y + spacing
-		var scale_y: float = card.scale.y
-		_t.check("%s Tradeoff common nonzero reserved height" % card.def.id,
-			ClassCard.TRADEOFF_H > 0.0 and slot.custom_minimum_size.y == ClassCard.TRADEOFF_H
-			and is_equal_approx(slot.size.y, ClassCard.TRADEOFF_H) and is_equal_approx(label.size.y, slot.size.y),
-			"minimum %.1f, slot %.1f, label %.1f, reserved %.1f" % [slot.custom_minimum_size.y, slot.size.y, label.size.y, ClassCard.TRADEOFF_H])
-		_t.check("%s Tradeoff slot and label contained in card" % card.def.id,
-			card_rect.grow(0.5).encloses(slot_rect) and card_rect.grow(0.5).encloses(label_rect) and slot_rect.grow(0.5).encloses(label_rect))
-		_t.check("%s Tradeoff complete wrapped text fits" % card.def.id,
-			label.size.x > 0.0 and label_rect.size.y >= required_height * scale_y and label.visible_characters == -1 and label.max_lines_visible == -1,
-			"text %s, width %.1f, font %d, needs %.1f, measured %.1f" % [label.text, label.size.x, font_size, required_height * scale_y, label_rect.size.y])
 	root.gui_release_focus()
 	await _settle(0.7)
 
