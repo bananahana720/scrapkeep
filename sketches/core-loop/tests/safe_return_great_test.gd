@@ -1,8 +1,7 @@
 extends "res://tests/support/safe_return_case.gd"
+# smoke: fixed-fps=90
 # guards: src/boss/safe_return.gd place way
 # guards: src/presentation/great_boss.gd rescue_point rescue_velocity may_set_down
-
-# smoke: fixed-fps=90
 
 # The last boss, in its bowl and on its climb.
 

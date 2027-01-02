@@ -1,8 +1,7 @@
 extends "res://tests/support/safe_return_case.gd"
+# smoke: fixed-fps=90
 # guards: src/boss/safe_return.gd place way
 # guards: src/boss/boss.gd rescue_point rescue_velocity may_set_down
-
-# smoke: fixed-fps=90
 
 # The first boss: a ball that comes back lands beside what stands there, and rolls on round the bowl the way it was going.
 

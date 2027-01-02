@@ -1,12 +1,11 @@
 extends "res://tests/support/safe_return_case.gd"
+# smoke: fixed-fps=15
+# slow: every attack of five phases is waited out in game time
 # guards: src/boss/safe_return.gd place clear_of
 # guards: src/boss/boss.gd may_set_down
 # guards: src/boss/mind.gd may_set_down
 # guards: src/boss/bank_flood.gd will_burn
 # guards: src/boss/hazard.gd will_burn
-
-# smoke: fixed-fps=15
-# slow: every attack of five phases is waited out in game time
 
 # PLANT --plant-old-place -> [the first boss: never in a pour that burns or will]
 # PLANT --plant-old-place -> [the first boss: never beside him or in his lane]
