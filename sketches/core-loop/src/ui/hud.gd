@@ -668,7 +668,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, boss_spot, why_callout, damage_numbers, pickup_lines])
 	_strike_ring = StrikeRing.new()
 	add_child(_strike_ring)
-	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
+	_quiet_pieces.assign([_toasts, why_callout, damage_numbers, part_name])
 
 	_build_sandbox_pill()
 	_build_ach_toast()

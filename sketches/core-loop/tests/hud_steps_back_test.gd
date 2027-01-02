@@ -1,6 +1,7 @@
 extends SceneTree
 # guards: src/ui/hud.gd _step_back quiet _step_ride _clear_for_scene
 # guards: src/ui/instruments/dash_look.gd _with_tools
+# guards: src/ui/instruments/both_look.gd alone
 
 const Game := preload("res://src/game.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -10,6 +11,9 @@ const Flow := preload("res://src/core/flow.gd")
 const Carry := preload("res://src/core/ball_carry.gd")
 const Ctx := preload("res://src/core/context.gd")
 const GaugeFace := preload("res://src/ui/instruments/gauge_face.gd")
+const BothLook := preload("res://src/ui/instruments/both_look.gd")
+const DashLook := preload("res://src/ui/instruments/dash_look.gd")
+const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The upgrade cards, a ride and a boss's scene each clear a part of the display. It goes and comes back in steps, not
@@ -99,6 +103,19 @@ func _cards() -> void:
 	await _wait(SOON)
 	_t.eq("after the cards they are back", _seen("_instruments"), 1.0)
 	paused = false
+	_hud.quiet(true)
+	await _wait(SOON)
+	_hud.quiet(false)
+	await _wait(SOON)
+	var heading: CanvasItem = _hud.get("_heading")
+	_t.check("the job line comes back also when the game ran on meanwhile", heading.is_visible_in_tree() and _seen("_instruments") == 1.0)
+	var look := BothLook.new()
+	root.add_child(look)
+	look.fade(0.5, false)
+	look.alone(Reading.new(), 1.0)
+	var dash: CanvasItem = look.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is DashLook)[0]
+	_t.eq("at Camp the gauge stands whole, also after a run that ended with the ball behind it", dash.modulate.a, 1.0)
+	look.free()
 
 
 func _two_at_once() -> void:
