@@ -8,6 +8,10 @@ const ROLLS_MPS = 15;
 const FAST_MPS = 24;
 const NEAR_M = 40;
 const EMPTY_S = 8;
+const MOUTH_M = 6;
+// Longer rows are trestles and banks that the ball rolls through or along.
+const ONE_BODY_M = 20;
+const SOLID = ["grind_line", "anchor_field"];
 const ROADS = {
   park_flume: [
     [67, 211],
@@ -19,6 +23,8 @@ const ROADS = {
   ],
   park_crown: [
     [116, 174],
+    [72, 194],
+    [23, 220],
     [2, 323],
   ],
 };
@@ -42,6 +48,14 @@ function playedAt(id) {
   );
 }
 
+function gapTo(row, spot) {
+  const yaw = ((row.yaw_deg ?? 0) * Math.PI) / 180;
+  const [dx, dz] = [spot[0] - row.at[0], spot[1] - row.at[1]];
+  const along = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) - row.size[0] / 2;
+  const across = Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) - row.size[2] / 2;
+  return Math.hypot(Math.max(0, along), Math.max(0, across));
+}
+
 function longestEmptyS(road, places) {
   let [empty, longest] = [0, 0];
   for (let i = 1; i < road.length; i++) {
@@ -63,6 +77,17 @@ for (const [id, road] of Object.entries(ROADS)) {
     assert.ok(empty <= EMPTY_S, `${empty.toFixed(1)} s with nothing within ${NEAR_M} m`);
   });
 }
+
+test("no pier or outcrop stands in the mouth of a lit shot", () => {
+  const blocked = [];
+  for (const [id, shots] of Object.entries(JSON.parse(read("world/table_shots.json"))))
+    for (const shot of shots.filter((one) => one.at))
+      for (const row of parkOf(id).park_rows.filter(
+        (one) => SOLID.includes(one.element) && Math.max(one.size[0], one.size[2]) <= ONE_BODY_M,
+      ))
+        if (gapTo(row, shot.at) < MOUTH_M) blocked.push(`${id} ${shot.id}: ${row.id}`);
+  assert.deepEqual(blocked, []);
+});
 
 test("park_flume: the machine rammed low can be thrown at the high one on a beat", () => {
   const rows = parkOf("park_flume").hung_rows ?? [];
