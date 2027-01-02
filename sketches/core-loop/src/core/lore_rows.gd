@@ -943,8 +943,8 @@ const CAMP_EXCHANGES := [
 		"requires_chapter": "runner_gunner.ch3",
 		"pilots": ["runner_gunner", "demolitions_caster"],
 		"lines": [
-			{"speaker": "rivet", "text": "The Dig benches echo straight down. Good acoustics for a fast line."},
-			{"speaker": "kest", "text": "You ran past three seismic pins without blinking. I counted them."},
+			{"speaker": "rivet", "text": "Knocked on the Dig. It knocked back."},
+			{"speaker": "kest", "text": "That was me. Three knocks. Well, four."},
 		],
 	},
 	{
@@ -1000,7 +1000,7 @@ const CAMP_EXCHANGES := [
 		"lines": [
 			{"speaker": "moss", "text": "Mind stamped HIRED and took a bench. Supper is actually on time."},
 			{"speaker": "tally", "text": "Trunk lines are quiet. First clean circuit since the Spillway flooded."},
-			{"speaker": "rivet", "text": "Visor up for stew. Nobody mention the extra plate."},
+			{"speaker": "rivet", "text": "There's an extra plate. I counted. Leave it there."},
 		],
 	},
 ]
@@ -1012,9 +1012,9 @@ const CAMP_QUIPS_BY_CHAPTER := {
 		5: ["That second mug's clean. I cleaned it. It was clean.", "Left my card blank. Somebody small can fill it in."],
 	},
 	"runner_gunner": {
-		2: ["Brindle audited my speed. Came up short by two gears.", "Good footing past the dam now. Keep the line straight."],
-		4: ["Wind tries to bend the rail up top. Let it try.", "Heard the Crown masts hum. Clear path straight through."],
-		5: ["Visor up for one shift. Camp looks smaller than it sounds.", "Never clocked out, still here for supper. Fair trade."],
+		2: ["Brindle wanted a statement. Gave him one. No.", "That furnace has a lovely low note. Shame about the owner."],
+		4: ["Wind's out of tune up there. Told it so.", "Roost tuned a cable for me. Didn't know what to say."],
+		5: ["Said good morning to everybody. Took till noon.", "Door's off. Mind the draught."],
 	},
 	"demolitions_caster": {
 		2: ["Measured Brindle's charge twice. Still committed half a beat early.", "Good smoke over the Spillway. Hardly hesitated at all."],

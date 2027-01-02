@@ -114,7 +114,7 @@ const CHAPTERS := [
 		"title": "Never Clocked Out",
 		"accepts": ["rivet_rescued"],
 		"work_order": "wo_rivet_1", "alt_loadout": "", "hidden": false,
-		"note": "Rivet stepped out of the Spillway cage already checking rail clearance by ear. Nobody admitted locking the latch from the inside.",
+		"note": "The cage at the Spillway was latched from the inside. Rivet handed Moss the key, said nothing, and went back for his oil can.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -122,7 +122,7 @@ const CHAPTERS := [
 		"title": "Rivet's Mark",
 		"accepts": ["brindle_mark_rivet"],
 		"work_order": "", "alt_loadout": "alt_rivet_point_blank", "hidden": false,
-		"note": "Brindle audited a record with zero misses and lost his furnace floor in the process. Rivet kept the calibration lens for close work.",
+		"note": "Brindle's audit of Rivet runs to nine pages. Under remarks by the accused it says no. Rivet kept the furnace lens for close work.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -130,7 +130,7 @@ const CHAPTERS := [
 		"title": "True Seam",
 		"accepts": ["dig_mark_rivet", "order:wo_rivet_2"],
 		"work_order": "wo_rivet_2", "alt_loadout": "", "hidden": false,
-		"note": "Down in the Dig dark, Rivet steered purely by the ring of copper benches under his shell. Every cut landed dead centre on the seam.",
+		"note": "Rivet found the seam in the dark by knocking on it. The Dig knocked back, to be friendly. He stood there a good while after.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.rivet_ch3_seam"],
 	},
 	{
@@ -138,7 +138,7 @@ const CHAPTERS := [
 		"title": "Rail Over Wind",
 		"accepts": ["ach_rivet_line_true", "order:wo_rivet_3"],
 		"work_order": "wo_rivet_3", "alt_loadout": "", "hidden": false,
-		"note": "Highdraft crosswinds bend every cable except the one Rivet drives straight down the line. He still claims the storm sounded slightly flat.",
+		"note": "Rivet told the Roost their longest cable was flat. They tuned it all afternoon. He listened to the whole thing and said thanks, out loud.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -146,7 +146,7 @@ const CHAPTERS := [
 		"title": "Visor Up",
 		"accepts": ["crown_mark_rivet"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "The Mind asked to see who listened so closely. Rivet flipped the visor up for three seconds, nodded once, and rolled down for supper.",
+		"note": "Moss has put a bell by Rivet's place at supper, in case he wants to say something. Last night he rang it for the salt.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
