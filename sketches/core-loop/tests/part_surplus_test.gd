@@ -104,7 +104,7 @@ func _drawn(run: RunState) -> void:
 			if Parts.stacked_out(id, run.parts):
 				full.append("far cache %s" % id)
 		for turn: int in 90:
-			var id := StakeDevices._pick_part(1 + turn % 3, run, rng)
+			var id := String(StakeDevices.make_offer("trade_chest", 1 + turn % 3, "cogs", run, rng)["win"])
 			if Parts.stacked_out(id, run.parts):
 				full.append("stake %s" % id)
 	run.class_def = was
