@@ -4,7 +4,6 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Consumables := preload("res://src/build/consumables.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
@@ -37,7 +36,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_test_bindings_and_story_and_lore()
-	_test_run_state_ingots_and_overrides()
+	_test_run_state_overrides()
 	_test_work_orders_and_progress_habits()
 	await _test_live_game_wiring()
 	quit(_t.verdict())
@@ -105,7 +104,7 @@ func _test_bindings_and_story_and_lore() -> void:
 		"ANCHOR_FLARE headline clean of sky-grapple jargon")
 
 
-func _test_run_state_ingots_and_overrides() -> void:
+func _test_run_state_overrides() -> void:
 	var ev := preload("res://src/core/game_events.gd").new()
 	var run := RunState.new(ev, 42)
 	var def = preload("res://src/core/class_def.gd").by_id("pylon_engineer")
@@ -116,22 +115,6 @@ func _test_run_state_ingots_and_overrides() -> void:
 		"RunState.override_on exposes code_glass_rail effects")
 	_check(is_equal_approx(run.base_max_hp(), normal_hp * 0.5),
 		"hull_half halves base_max_hp")
-
-	Fabricators.ingots_from_doc(run, {"1": 2, "2": 1, "3": 0})
-	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
-	Fabricators.ingots_from_doc(run, {"1": 5, "2": 3, "3": 1})
-	run.restore()
-	var restored_ingots := Fabricators.scrap_ingots(run)
-	_check(int(restored_ingots.get(1, 0)) == 2 and int(restored_ingots.get(2, 0)) == 1,
-		"RunState.restore rewinds scrap_ingots to checkpoint")
-
-	var doc := run.to_entrance_doc(null)
-	_check(doc.has("scrap_ingots") and RunState.validate_entrance_doc(doc) == "",
-		"Entrance doc with scrap_ingots validates cleanly")
-	var bad_doc := doc.duplicate(true)
-	bad_doc["scrap_ingots"] = {"1": -1}
-	_check(RunState.validate_entrance_doc(bad_doc) != "",
-		"Negative scrap_ingots in entrance doc rejected")
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 777
@@ -218,7 +201,7 @@ func _test_live_game_wiring() -> void:
 
 	game.run.bonus_cores = 1
 	var empty_dice: Dictionary = game.combat.use_consumable(Consumables.SCRAP_DICE)
-	_check(int(empty_dice.get("rerolled_gates", 0)) == 0 and int(empty_dice.get("rerolled_shop", 0)) == 0
+	_check(int(empty_dice.get("rerolled_gates", 0)) == 0
 		and String(empty_dice.get("cost", "")) == "none" and int(game.run.bonus_cores) == 1,
 		"Audit Die charges 0 fee when 0 offers reroll")
 
@@ -301,11 +284,6 @@ func _test_live_game_wiring() -> void:
 	var rapid_p: Resource = game.combat._patterns.get(Weapons.RAPID_LASER)
 	var hot: int = int(game.combat.weapon_driver.hot_reload_cylinder(Weapons.RAPID_LASER, rapid_p))
 	_check(hot > 0, "WeaponDriver.hot_reload_cylinder loads hot rounds")
-
-	game.run.extra["overrides"] = ["code_open_manifest"]
-	game.build.shop.stocked_for = []
-	game.build.shop.enter()
-	_check(game.build.shop.shelf.is_empty(), "code_open_manifest keeps shop shelves shut")
 
 	var alt_pool := Relics.eligible("pylon_engineer", {}, null, 1, true)
 	_check(alt_pool.size() > Relics.eligible("pylon_engineer", {}, null, 1, false).size(),

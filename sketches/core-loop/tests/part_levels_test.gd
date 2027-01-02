@@ -21,16 +21,16 @@ const StakeDevices := preload("res://src/world/stake_devices.gd")
 #    level 3; the same draws at level 2 do show levelled parts (the control).
 # 4. Stake devices: a trade chest's part win, drawn when every tier-1 part is held (the
 #    fallback to held parts), never names a part at level 3; at level 2 it does (the control).
-# 5. Card builders: the reward gate, fabricator and shop card functions read an offered part
+# 5. Card builders: the reward gate card function reads an offered part
 #    only through Parts.offer_def and offer_headline; a planted Parts.def( is caught.
 # 6. A driven run: two Hot Rivets give level 2's numbers to the tuning, and an offer of a held
 #    part names the level it would reach.
 
 const DRAWS := 200
 const SEED := 15
-# The offer shapes the sources use: a gate pair, a fabricator or vault single, a shop shelf.
+# The offer shapes the sources use: a gate pair, a fabricator or vault single, three at once.
 const SHAPES := [["gate", 2], ["single", 1], ["shelf", 3]]
-const EXPECTED_REPORTS := 14
+const EXPECTED_REPORTS := 13
 # Andrew's ruling (2026-10-16): levels stay on these three neutral shelf parts.
 const LEVELLED := ["hot_rivets", "rivet_plating", "magnet_spool"]
 
@@ -206,7 +206,6 @@ func _check_offers() -> void:
 # Parts.def( or Parts.headline(, which give level 1.
 const CARD_BUILDERS := {
 	"res://src/build/reward_gates.gd": ["_build_offer_record"],
-	"res://src/build/shop.gd": ["_offer"],
 }
 const LEVEL_ONE_READS := ["Parts.def(", "Parts.headline("]
 
@@ -301,7 +300,6 @@ func _check_driven_run() -> void:
 		"two Hot Rivets: weapon_damage x%.4f (level 2 x%.2f), punch %s; offer marks %s / %s / %s"
 			% [damage, want, _build.punch_bonus(), [plain], [one], [two]])
 	var ball: Vector3 = _game.player.ball_position()
-	var shelf: Dictionary = _build.shop._offer("hot_rivets", false, 0)
 	# The gates open only where the ball's way has a clear place in view; the cards are the same whichever way that is.
 	var offers: Array = []
 	for eighth in 8:
@@ -312,8 +310,6 @@ func _check_driven_run() -> void:
 	var first: Resource = Parts.def("rivet_plating")
 	var card: Dictionary = offers[0] if offers.size() == 2 else {}
 	var fresh: Dictionary = offers[1] if offers.size() == 2 else {}
-	_report("the shop card shows the level it would give", shelf.get("text", "") == next.text,
-		"holding two Hot Rivets: shop card %s (level 3: %s)" % [[shelf.get("text", "")], next.text])
 	_report("an offer card shows the level it would give", card.get("text", "") == next.text
 		and is_equal_approx(float(card.get("punch", 0.0)), next.punch) and ("+%d punch" % int(next.punch)) in String(card.get("headline", ""))
 		and fresh.get("text", "") == first.text,
