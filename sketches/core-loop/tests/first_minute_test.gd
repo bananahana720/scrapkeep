@@ -12,8 +12,9 @@ const T := preload("res://tests/support/t.gd")
 # The first minute of a new player, through the launch take, with a ball that never stops. Moss's
 # hello is the first thing said: the crew's ticket is left out, and nothing is held for it. The pilot's own first line follows
 # after the first run's own rest, however late that falls, and nothing else is said in between or in the first
-# START_S. The next run has the ticket.
+# START_S after the arrival. The next run has the ticket.
 
+# The pilot's line may come fifteen seconds after the arrival and keeps fifteen quiet after it (moment_rows.gd, "opening").
 const START_S := 30.0
 const LOST_AFTER_S := 150.0
 const STEP := 1.0 / 30.0
@@ -23,6 +24,7 @@ const PUSH := 12.0
 var _t := T.new("first_minute_test")
 var _game
 var _clock := 0.0
+var _arrived_on := 0
 var _said: Array = []
 var _picked: Array = []
 var _ticket_words: Array = []
@@ -105,16 +107,17 @@ func _run() -> void:
 	_game.screens.prologue_enabled = false
 	_game.bot_driven = false
 	_game.launch_take.force_live = true
-	_bubble().said.connect(func(mood: String): _said.append({"at": _clock, "mood": mood, "text": _bubble().text}))
+	_bubble().said.connect(func(mood: String): _said.append({"at": _clock, "since_arrival": (Engine.get_process_frames() - _arrived_on) / 60.0, "mood": mood, "text": _bubble().text}))
 	_game.ctx.lines.director.picked.connect(func(id: String, moment: String): _picked.append({"at": _clock, "id": id, "moment": moment}))
 
+	_game.events.stage_entered.connect(func(_stage: int, _retry: bool): _arrived_on = Engine.get_process_frames())
 	await _start_run()
 	_clock = 0.0
 	while _clock < LOST_AFTER_S and (_clock < START_S or _opening().is_empty()):
 		await _play_frame()
 
 	var first: Dictionary = _said[0] if not _said.is_empty() else {}
-	var early := _said.filter(func(line): return line.at < START_S)
+	var early := _said.filter(func(line): return line.since_arrival < START_S)
 	var opening := _opening()
 	_t.check("the first thing said to a new player is Moss's hello", first.get("mood", "") == "exchange" and String(first.get("text", "")).begins_with("Moss: ")
 		and first.at < START_S, "first %s" % [first])

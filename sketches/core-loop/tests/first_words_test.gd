@@ -306,7 +306,7 @@ func _run() -> void:
 	_line = _game.hud.find_children("*", "Control", true, false).filter(func(n): return n is ObjectiveView)[0]
 	if T.plays("whole stays"):
 		await _whole_stays()
-	if T.plays("lamp"):
+	if T.plays("lamp") or T.plant_active("--plant-deaf-words"):
 		await _lamp_in_the_game()
 	quit(_t.verdict())
 
