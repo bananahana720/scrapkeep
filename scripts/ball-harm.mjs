@@ -67,6 +67,7 @@ export const BALL_HARM = {
   "src/combat/enemy.gd _step_elite_attack": mark([["src/combat/elite_affixes.gd", "warn_seconds"]]),
   "src/combat/foreman.gd _complete_overtime": mark("OVERTIME_WARN"),
   "src/combat/gap_net.gd _live": sign("SHOCK_WARN", "the net itself crackles before it is live"),
+  "src/combat/gap_net.gd _shock_below": mark(["PRIMARY_WARN", "SHOCK_WARN"]),
   "src/combat/hooker.gd _strike_whip": mark("WHIP_WARN"),
   "src/combat/jolt_layer.gd _live_whip": mark("WHIP_WARN"),
   "src/combat/kite_drone.gd _live": mark(["PRIMARY_WARN", "SWOOP_WARN"], { hits: 2 }),
@@ -133,6 +134,13 @@ export const BALL_HARM = {
     [["src/combat/dam_vent.gd", "WARNING"]],
     "the vent's own mark fills",
   ),
+  "src/combat/warden_glaze.gd _blow": mark([
+    ["src/combat/glaze_phrase.gd", "CROSS_WARN_S"],
+    ["src/combat/glaze_phrase.gd", "TAIL_WARN_S"],
+    ["src/combat/glaze_phrase.gd", "curl"],
+    ["src/combat/glaze_phrase.gd", "thrown"],
+    ["src/combat/glaze_phrase.gd", "breath"],
+  ]),
   "src/combat/warden_flume.gd _hurt": door(),
   "src/combat/warden_flume.gd step": sign(
     [["src/combat/flume_swing.gd", "LAST_STRAND"]],

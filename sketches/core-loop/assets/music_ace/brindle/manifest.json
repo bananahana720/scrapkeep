@@ -20,20 +20,20 @@
   "calm": {
    "take": "162116b0-7dda-6e95-17d2-4be5ae407871",
    "seed": 1203,
-   "render": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-calm/162116b0-7dda-6e95-17d2-4be5ae407871.wav",
+   "render": "artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-calm/162116b0-7dda-6e95-17d2-4be5ae407871.wav",
    "trim_samples": 246144,
    "timing": "authored guard-bar target, unverified",
    "stems": {
     "drums": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/162116b0-7dda-6e95-17d2-4be5ae407871/162116b0-7dda-6e95-17d2-4be5ae407871.drums.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/162116b0-7dda-6e95-17d2-4be5ae407871/162116b0-7dda-6e95-17d2-4be5ae407871.drums.wav",
      "sha256": "9247218a5a9032e7fc64605f892cbc8ccbcc3ced35345fa1a04c87692bdb0034"
     },
     "bass": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/162116b0-7dda-6e95-17d2-4be5ae407871/162116b0-7dda-6e95-17d2-4be5ae407871.bass.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/162116b0-7dda-6e95-17d2-4be5ae407871/162116b0-7dda-6e95-17d2-4be5ae407871.bass.wav",
      "sha256": "4d0bf29d41cde7963f5c564d2b86a6cb81a107bc1ff63c9fe2f818827ac2dbdc"
     },
     "other": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/162116b0-7dda-6e95-17d2-4be5ae407871/162116b0-7dda-6e95-17d2-4be5ae407871.other.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/162116b0-7dda-6e95-17d2-4be5ae407871/162116b0-7dda-6e95-17d2-4be5ae407871.other.wav",
      "sha256": "7028052172b6cabff9dd360702a099f8edae37775e6999f3d0dd0b5f4408cd6b"
     }
    }
@@ -41,20 +41,20 @@
   "travel": {
    "take": "266f0a36-83bf-3412-fba4-5729d01bee72",
    "seed": 1203,
-   "render": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-travel/266f0a36-83bf-3412-fba4-5729d01bee72.wav",
+   "render": "artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-travel/266f0a36-83bf-3412-fba4-5729d01bee72.wav",
    "trim_samples": 246144,
    "timing": "authored guard-bar target, unverified",
    "stems": {
     "drums": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/266f0a36-83bf-3412-fba4-5729d01bee72/266f0a36-83bf-3412-fba4-5729d01bee72.drums.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/266f0a36-83bf-3412-fba4-5729d01bee72/266f0a36-83bf-3412-fba4-5729d01bee72.drums.wav",
      "sha256": "3807a08ca13be4f0a230c96206b739c82412be5de97360d76cb5030e9ddbe8bd"
     },
     "bass": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/266f0a36-83bf-3412-fba4-5729d01bee72/266f0a36-83bf-3412-fba4-5729d01bee72.bass.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/266f0a36-83bf-3412-fba4-5729d01bee72/266f0a36-83bf-3412-fba4-5729d01bee72.bass.wav",
      "sha256": "e835783177dd04b64921ac5455138301e6238a8995b2d1f192b566356cb327b1"
     },
     "other": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/266f0a36-83bf-3412-fba4-5729d01bee72/266f0a36-83bf-3412-fba4-5729d01bee72.other.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/266f0a36-83bf-3412-fba4-5729d01bee72/266f0a36-83bf-3412-fba4-5729d01bee72.other.wav",
      "sha256": "ad8d1b351c26fda22810fdca4fb7db1ae9044022325fd089c8db26891e122523"
     }
    }
@@ -62,20 +62,20 @@
   "pivot": {
    "take": "5bc177dc-ffcd-d690-2cbd-6dd86cd222c1",
    "seed": 1203,
-   "render": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-pivot/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1.wav",
+   "render": "artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-pivot/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1.wav",
    "trim_samples": 246144,
    "timing": "authored guard-bar target, unverified",
    "stems": {
     "drums": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1.drums.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1.drums.wav",
      "sha256": "c6e255420eeedbc4b052823c4a3cc0d22135fee958139b55b77bc17c0f010c76"
     },
     "bass": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1.bass.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1.bass.wav",
      "sha256": "eacab4e53b5c571f6e205d1d04059442d182569b36d5ea75b8c96da58e4a3821"
     },
     "other": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1.other.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1/5bc177dc-ffcd-d690-2cbd-6dd86cd222c1.other.wav",
      "sha256": "3ebe8b23c27ca711d2f3ca31ee559d64460bab3bfe81d4ae990075f8de08545c"
     }
    }
@@ -83,20 +83,20 @@
   "build": {
    "take": "8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed",
    "seed": 1203,
-   "render": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-build/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed.wav",
+   "render": "artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-build/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed.wav",
    "trim_samples": 328192,
    "timing": "authored guard-bar target, unverified",
    "stems": {
     "drums": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed.drums.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed.drums.wav",
      "sha256": "385347f3af5f6f9ad38a1669664fa2f25f7b444369c701d5de49c483d554efef"
     },
     "bass": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed.bass.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed.bass.wav",
      "sha256": "fefae1e61f6e07739d296195309a067bcb613d5949e3df4e150715dff8ed6135"
     },
     "other": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed.other.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed/8cb6fafa-f4d0-73ae-23a5-449b8ebe75ed.other.wav",
      "sha256": "8c31c1cba10550c37d7c7522b1df8dc343c2dda866481b1220bcf61e059a9998"
     }
    }
@@ -104,20 +104,20 @@
   "telegraph": {
    "take": "f1dc7bcf-6a21-c277-cc64-d61528eb5e47",
    "seed": 1203,
-   "render": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-telegraph/f1dc7bcf-6a21-c277-cc64-d61528eb5e47.wav",
+   "render": "artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-telegraph/f1dc7bcf-6a21-c277-cc64-d61528eb5e47.wav",
    "trim_samples": 328192,
    "timing": "authored guard-bar target, unverified",
    "stems": {
     "drums": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/f1dc7bcf-6a21-c277-cc64-d61528eb5e47/f1dc7bcf-6a21-c277-cc64-d61528eb5e47.drums.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/f1dc7bcf-6a21-c277-cc64-d61528eb5e47/f1dc7bcf-6a21-c277-cc64-d61528eb5e47.drums.wav",
      "sha256": "861994852ae8ac9259b18fae0f15cc5797a1beb78db409b5b94f1271a73aad9e"
     },
     "bass": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/f1dc7bcf-6a21-c277-cc64-d61528eb5e47/f1dc7bcf-6a21-c277-cc64-d61528eb5e47.bass.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/f1dc7bcf-6a21-c277-cc64-d61528eb5e47/f1dc7bcf-6a21-c277-cc64-d61528eb5e47.bass.wav",
      "sha256": "ecb59e2bb5f2fdedf78da88599bfa076c56e469ab58b8379f7262c981d8d52a4"
     },
     "other": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/f1dc7bcf-6a21-c277-cc64-d61528eb5e47/f1dc7bcf-6a21-c277-cc64-d61528eb5e47.other.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/f1dc7bcf-6a21-c277-cc64-d61528eb5e47/f1dc7bcf-6a21-c277-cc64-d61528eb5e47.other.wav",
      "sha256": "c0f0c0ed31998c727398d11c1b3f290a0a82f3dc084079e9b454458473a61810"
     }
    }
@@ -125,20 +125,20 @@
   "open": {
    "take": "53f47b53-2b66-efbb-5e96-ff9cdef0726e",
    "seed": 1203,
-   "render": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-open/53f47b53-2b66-efbb-5e96-ff9cdef0726e.wav",
+   "render": "artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-open/53f47b53-2b66-efbb-5e96-ff9cdef0726e.wav",
    "trim_samples": 328192,
    "timing": "authored guard-bar target, unverified",
    "stems": {
     "drums": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/53f47b53-2b66-efbb-5e96-ff9cdef0726e/53f47b53-2b66-efbb-5e96-ff9cdef0726e.drums.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/53f47b53-2b66-efbb-5e96-ff9cdef0726e/53f47b53-2b66-efbb-5e96-ff9cdef0726e.drums.wav",
      "sha256": "21867c2972412de79af0f04db99716a7b9135f8191a6b36440bd8a6e13d9898c"
     },
     "bass": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/53f47b53-2b66-efbb-5e96-ff9cdef0726e/53f47b53-2b66-efbb-5e96-ff9cdef0726e.bass.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/53f47b53-2b66-efbb-5e96-ff9cdef0726e/53f47b53-2b66-efbb-5e96-ff9cdef0726e.bass.wav",
      "sha256": "699445d6899ca68cf8e8d01366c6b21be34fa0c0aa56ad983c2a2fa2b520b952"
     },
     "other": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/53f47b53-2b66-efbb-5e96-ff9cdef0726e/53f47b53-2b66-efbb-5e96-ff9cdef0726e.other.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/53f47b53-2b66-efbb-5e96-ff9cdef0726e/53f47b53-2b66-efbb-5e96-ff9cdef0726e.other.wav",
      "sha256": "d092394928887032651d54e3718bf4aae94adcf359e0cb8a42a8640dac820010"
     }
    }
@@ -146,20 +146,20 @@
   "drop": {
    "take": "030368e2-1032-484e-0b32-1b82a3f8c7f2",
    "seed": 1203,
-   "render": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-drop/030368e2-1032-484e-0b32-1b82a3f8c7f2.wav",
+   "render": "artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-drop/030368e2-1032-484e-0b32-1b82a3f8c7f2.wav",
    "trim_samples": 328192,
    "timing": "authored guard-bar target, unverified",
    "stems": {
     "drums": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/030368e2-1032-484e-0b32-1b82a3f8c7f2/030368e2-1032-484e-0b32-1b82a3f8c7f2.drums.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/030368e2-1032-484e-0b32-1b82a3f8c7f2/030368e2-1032-484e-0b32-1b82a3f8c7f2.drums.wav",
      "sha256": "4dc5bae4e35a6ecb75981e2f9d41ae229f521520976bb9b1b4c16c6f2796c5a1"
     },
     "bass": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/030368e2-1032-484e-0b32-1b82a3f8c7f2/030368e2-1032-484e-0b32-1b82a3f8c7f2.bass.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/030368e2-1032-484e-0b32-1b82a3f8c7f2/030368e2-1032-484e-0b32-1b82a3f8c7f2.bass.wav",
      "sha256": "7df8c08ff5a253794de577432e81041b9e7f343a18431fa70efe4d585d1ab876"
     },
     "other": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/030368e2-1032-484e-0b32-1b82a3f8c7f2/030368e2-1032-484e-0b32-1b82a3f8c7f2.other.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/030368e2-1032-484e-0b32-1b82a3f8c7f2/030368e2-1032-484e-0b32-1b82a3f8c7f2.other.wav",
      "sha256": "43b7588d8e787ff6e6c57d6a6687283f87a9d154a4ded64c16d85a7c2e581c73"
     }
    }
@@ -167,20 +167,20 @@
   "cadence": {
    "take": "1f3ad1b9-53de-894b-ebcb-22423f83f6be",
    "seed": 1203,
-   "render": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-cadence/1f3ad1b9-53de-894b-ebcb-22423f83f6be.wav",
+   "render": "artifacts/local/alpha/push/w1/D8/out/renders/brindle/phase1-cadence/1f3ad1b9-53de-894b-ebcb-22423f83f6be.wav",
    "trim_samples": 328192,
    "timing": "authored guard-bar target, unverified",
    "stems": {
     "drums": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/1f3ad1b9-53de-894b-ebcb-22423f83f6be/1f3ad1b9-53de-894b-ebcb-22423f83f6be.drums.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/1f3ad1b9-53de-894b-ebcb-22423f83f6be/1f3ad1b9-53de-894b-ebcb-22423f83f6be.drums.wav",
      "sha256": "d91811a1e37896c552d3e814252878c56b4710c42750ad2328a291a1e9702fb1"
     },
     "bass": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/1f3ad1b9-53de-894b-ebcb-22423f83f6be/1f3ad1b9-53de-894b-ebcb-22423f83f6be.bass.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/1f3ad1b9-53de-894b-ebcb-22423f83f6be/1f3ad1b9-53de-894b-ebcb-22423f83f6be.bass.wav",
      "sha256": "f990dc042a5930a4b4c282be8e15428c318ddb3e9a994e3b2b17ac9f3ad78fb8"
     },
     "other": {
-     "path": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/1f3ad1b9-53de-894b-ebcb-22423f83f6be/1f3ad1b9-53de-894b-ebcb-22423f83f6be.other.wav",
+     "path": "artifacts/local/alpha/push/w1/D8/out/stems/htdemucs/1f3ad1b9-53de-894b-ebcb-22423f83f6be/1f3ad1b9-53de-894b-ebcb-22423f83f6be.other.wav",
      "sha256": "93ffc73fdfc245b670631608f198672d194c7c5290eabf5d3487cd4e6407e5e6"
     }
    }

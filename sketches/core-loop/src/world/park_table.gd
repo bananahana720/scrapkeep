@@ -9,8 +9,11 @@ extends Node3D
 const Context := preload("res://src/core/context.gd")
 const Director := preload("res://src/world/director.gd")
 const Horde := preload("res://src/world/horde.gd")
+const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const TableRows := preload("res://src/world/table_rows.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 
@@ -53,6 +56,16 @@ const FLASH_S := 0.35
 const BEAT_S := 0.5
 # A called horde comes from where the ball rolls to, so that it is met and not left behind.
 const AHEAD_M := 400.0
+# What counts as a move: how long a flight or a ride along a steep bank lasts, and how fast the ball leaves a slam. A jump
+# on the flat lasts 1.0 s and is none.
+const AIR_S := 1.25
+const BANK_S := 0.5
+const SLAM_MPS := 20.0
+const SLAM_FLAT := 0.7
+# A landing or a slam is judged this long after the touch.
+const JUDGED_S := 0.25
+const FLIGHT := "air"
+const SLAM := "slam"
 const ROLLS_MPS := 3.0
 
 # One place and what is drawn there. Without a picture the lights are missing.
@@ -85,6 +98,13 @@ var _clock := 0.0
 # The mode that runs has not had its horde yet.
 var _owes_horde := false
 var _shown_steps := -1
+var _counts_moves := false
+# Seconds in the air, and the level speed there last.
+var _air_s := 0.0
+var _air_mps := 0.0
+# The move that is judged soon, and when.
+var _judged := ""
+var _judged_in := 0.0
 var _shown_time := -1
 var _iron := _paint(Color(0.2, 0.2, 0.22))
 var _lamp_lit := _paint(Palette.LEDGER_CREAM)
@@ -103,7 +123,7 @@ static func rows_in(park: Dictionary) -> Array:
 	if ChallengeDials.f(DIAL) <= 0.0:
 		return []
 	var places := TableRows.shots_of(park)
-	return [] if places.is_empty() else [{"shots": places}]
+	return [] if places.is_empty() else [{"shots": places, "map": park.get("map", "")}]
 
 
 func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
@@ -128,6 +148,9 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 	_deal(draw)
 	_show(0.0)
 	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
+	_counts_moves = ChallengeDials.f("park.moves") > 0.0 and TableRows.counts_moves(String(row.get("map", "")))
+	if _counts_moves:
+		_hear_moves()
 	var horde: Horde = _world().get(&"horde")
 	var _mown := horde.horde_mown.connect(_on_mown)
 
@@ -158,6 +181,8 @@ func _physics_process(delta: float) -> void:
 			_shoot(shot)
 		# A slow ball that speeds up inside has still not made the shot: it has to come in fast.
 		shot.inside = inside
+	if _counts_moves:
+		_judge(delta)
 	var combat := _ctx.spawner
 	if combat != null and combat.has_method(&"thrown_flown"):
 		var flown: Array[PackedVector3Array] = combat.call(&"thrown_flown", delta)
@@ -175,6 +200,75 @@ func _physics_process(delta: float) -> void:
 	_tell_phase(phase)
 	_call_owed(ball)
 	_show(delta)
+
+
+# The chain from 0 to 1, for whoever wants to show how well the ball came in. 0 when none runs.
+func line_share() -> float:
+	return float(rules.steps()) / TableRules.MOST
+
+
+func _hear_moves() -> void:
+	var bus := _ctx.events
+	SignalLifetime.listen(self, bus.near_miss, func(_kind: String, _at: Vector3) -> void: _move("miss"))
+	SignalLifetime.listen(self, bus.grapple_released, _move.bind("hook"))
+	SignalLifetime.listen(self, bus.dismounted, func(velocity: Vector3) -> void:
+		if velocity.slide(Vector3.UP).length() >= TableRules.FAST_MPS:
+			_move("wall", 0.0))
+	SignalLifetime.listen(self, bus.vault_kicked, func(_at: Vector3, _speed: float) -> void: _move("wall"))
+	SignalLifetime.listen(self, bus.carved, func(_at: Vector3, seconds: float, _speed: float) -> void:
+		if seconds >= BANK_S:
+			_move("bank"))
+	SignalLifetime.listen(self, bus.slammed, func(_at: Vector3, _strength: float, flatness: float) -> void:
+		if flatness < SLAM_FLAT:
+			_judged = SLAM
+			_judged_in = JUDGED_S)
+	SignalLifetime.listen(self, bus.player_hit, func(_amount: float, _source: String) -> void: _spoil())
+	SignalLifetime.listen(self, _ctx.player.put_elsewhere, func() -> void:
+		_air_s = 0.0
+		_judged = "")
+	var throws: Variant = _ctx.spawner.get(&"machine_throw") if _ctx.spawner != null else null
+	if throws is MachineThrow:
+		var thrower: MachineThrow = throws
+		thrower.fly_on = func() -> int: return rules.moves.size()
+		thrower.take_fly_on = rules.spend
+
+
+func _level_mps() -> float:
+	return _ctx.player.planar_velocity().length()
+
+
+func _move(kind: String, least := TableRules.FAST_MPS) -> void:
+	if _ctx.flow.call(&"in_stage") and _level_mps() >= least and rules.move(kind):
+		_ctx.events.table_move.emit(kind, rules.steps())
+
+
+func _spoil() -> void:
+	if rules.spoil():
+		_ctx.events.table_move.emit("", rules.steps())
+
+
+# A long flight counts once the ball has landed and kept its speed.
+func _judge(delta: float) -> void:
+	var ball: PlayerBall = _ctx.player
+	if _judged != "":
+		_judged_in -= delta
+		if _judged_in <= 0.0:
+			var kept := _level_mps() / maxf(_air_mps, 0.1)
+			if _judged == SLAM:
+				_move(SLAM, SLAM_MPS)
+			elif kept >= TableRules.LANDS_WELL:
+				_move(FLIGHT)
+			elif kept < TableRules.LANDS_BADLY:
+				_spoil()
+			_judged = ""
+	if ball.state.grounded or ball.kit.hooked or ball.kit.mounted:
+		if _air_s >= AIR_S and ball.state.grounded and _judged == "":
+			_judged = FLIGHT
+			_judged_in = JUDGED_S
+		_air_s = 0.0
+	elif _judged == "":
+		_air_s += delta
+		_air_mps = _level_mps()
 
 
 static func within(at: Vector3, ball: Vector3) -> bool:
@@ -308,11 +402,12 @@ func _call_owed(ball: Vector3) -> void:
 # What the chain is worth and how long it lasts can be read at every open gate, where the player looks anyway.
 func _show_chain() -> void:
 	var time := ceili(rules.time_share() * RAIL_STEPS)
-	if rules.mult != _shown_steps:
-		_shown_steps = rules.mult
+	var steps := rules.steps()
+	if steps != _shown_steps:
+		_shown_steps = steps
 		for shot in _shots:
 			for i in shot.steps.size():
-				shot.steps[i].material_override = _lamp_made if i % TableRules.MOST < rules.mult else _iron
+				shot.steps[i].material_override = _lamp_made if i % TableRules.MOST < steps else _iron
 	if time != _shown_time:
 		_shown_time = time
 		for shot in _shots:

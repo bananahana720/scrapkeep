@@ -91,6 +91,7 @@ const OTHER_THINGS := ["combat/ball_sense.gd:sense", "world/wish_thing.gd:_take"
 	"world/events/perch_relay.gd:step"]
 # Steam that throws a glowing ball, and the great ball that throws whoever stands in its way. These tests drive them.
 const HELD_ELSEWHERE := {
+	"build/rule_breakers/no_floor.gd:throw_up": "rule_breakers_test",
 	"world/world.gd:_lay_heat": "heat_works_test",
 	"world/world.gd:_roll_great_ball": "great_round_test",
 	"world/world.gd:_set_crews_to_work": "crews_test",
@@ -437,6 +438,7 @@ func _run() -> void:
 
 
 # `file:function` of every call that pushes the ball, the player's own moves aside. A push written as call("add_velocity") counts too.
+# The title's sign carries the menu, and the scrap field carries scrap: neither holds the ball.
 func _find_places() -> Dictionary:
 	var found := {}
 	var pushes := RegEx.create_from_string("\\.(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\\(|\\bcall(_deferred)?\\(\"(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\"")
@@ -449,7 +451,7 @@ func _find_places() -> Dictionary:
 			var head := declares.search(line)
 			if head != null:
 				inside = head.get_string(2)
-			var code := String(line).get_slice("#", 0).replace("DamageRule.shove(", "").replace(".scrap.carry(", "")
+			var code := String(line).get_slice("#", 0).replace("DamageRule.shove(", "").replace(".scrap.carry(", "").replace("_sign.carry(", "")
 			if pushes.search(code) == null:
 				continue
 			var place := "%s:%s" % [rel, inside]

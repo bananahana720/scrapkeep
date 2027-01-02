@@ -21,6 +21,9 @@ signal part_gained(part_id: String, source: String)
 # Set while part_gained is told of a part still flying to the ball: what shows or sounds at the ball waits this long
 # (SignalWire.listen_part_shown). The part itself works at once.
 var part_on_its_way_s := 0.0
+# One more than the part can hold: it went for cogs instead.
+@warning_ignore("unused_signal")
+signal part_surplus(part_id: String, cogs: int)
 signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
 # A hunted pair (build/hunts.gd): one half is held, its guard is behind, both halves are held.
@@ -97,6 +100,9 @@ signal table_phase(phase: String)
 signal table_rises(share: float)
 @warning_ignore("unused_signal")
 signal table_chain_ended(mult: int, pay: float)
+# The ball made a move of this kind and the chain has so many steps, or "" when a poor landing or a hit took its moves.
+@warning_ignore("unused_signal")
+signal table_move(kind: String, steps: int)
 signal pressure_changed(pressure: float)
 signal threat_rose(tier: int)
 
@@ -217,10 +223,22 @@ signal crews_laid(crews: Node3D)
 signal great_ball_rolls(ball: Node3D)
 # Prizes hang in the open of a stage. `prizes` is a HungPrizes and goes with the stage.
 signal prizes_hung(prizes: Node3D)
+# The bells of a stage hang in their gates. `bells` is a world/track_bells.gd and goes with the stage.
+signal bells_hung(bells: Node3D)
+# The great ball's sidings, with their points and walls. `sidings` is a world/great_sidings.gd and goes with the great ball.
+signal sidings_laid(sidings: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal
 var lunch_eaten: Signal
+
+
+func hang_bells(bells: Node3D) -> void:
+	bells_hung.emit(bells)
+
+
+func lay_sidings(sidings: Node3D) -> void:
+	sidings_laid.emit(sidings)
 
 
 func lay_crews(crews: Node3D) -> void:

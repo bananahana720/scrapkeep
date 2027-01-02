@@ -19,7 +19,7 @@
  "sources": {
   "calm": {
    "take": "boss-mind-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-mind-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-mind-current.wav",
    "render_sha256": "f059b44c209b661f534a4fb12bece983975bce3abee6145d292e5c6c3aeb6435",
    "tempo_read": 129.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -27,19 +27,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/drums.wav",
       "sha256": "5914a8959d8e82114809b843f24894906142dd943487dd88aa559c8214887c27"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/bass.wav",
       "sha256": "8e41134981a002b606f7b2ee5631dc65b545ae30f6b32aedf7658dfe81a5f74b"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/other.wav",
       "sha256": "cd4ef1819a4e365cf33aa9565cb93d92e9f35114958dde067b50b4a2cbce0ba7"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/vocals.wav",
       "sha256": "2db4b57083dc2f8a9c477073d9c2251805e546bde1a9dff512481d3b7384cd97"
      }
     }
@@ -47,7 +47,7 @@
   },
   "travel": {
    "take": "boss-mind-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-mind-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-mind-current.wav",
    "render_sha256": "f059b44c209b661f534a4fb12bece983975bce3abee6145d292e5c6c3aeb6435",
    "tempo_read": 129.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -55,19 +55,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/drums.wav",
       "sha256": "5914a8959d8e82114809b843f24894906142dd943487dd88aa559c8214887c27"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/bass.wav",
       "sha256": "8e41134981a002b606f7b2ee5631dc65b545ae30f6b32aedf7658dfe81a5f74b"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/other.wav",
       "sha256": "cd4ef1819a4e365cf33aa9565cb93d92e9f35114958dde067b50b4a2cbce0ba7"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/vocals.wav",
       "sha256": "2db4b57083dc2f8a9c477073d9c2251805e546bde1a9dff512481d3b7384cd97"
      }
     }
@@ -75,7 +75,7 @@
   },
   "pivot": {
    "take": "boss-mind-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-mind-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-mind-spiced.wav",
    "render_sha256": "12148be94bcd0147244a2763ef90ceb867be0566ec8b0141ec09f2f49208939c",
    "tempo_read": 129.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -83,19 +83,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/drums.wav",
       "sha256": "c114e03118b417246b5bf7385cad2bf995036c8105657cf5788bd2bb9033a73e"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/bass.wav",
       "sha256": "fc6962292e7e566275fc41895df887be5b2dafd09cd1c381a10ef3c9849e1ab9"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/other.wav",
       "sha256": "f9960880b97a562dd651296665f204575f0b42f0ea0e9e0f84d7449640c1aaf2"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/vocals.wav",
       "sha256": "6d4ba6476a0a49c32bbd44a92709e3dca6063f5ec7cdf627c43ac63cfab27e35"
      }
     }
@@ -103,7 +103,7 @@
   },
   "build": {
    "take": "boss-mind-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-mind-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-mind-spiced.wav",
    "render_sha256": "12148be94bcd0147244a2763ef90ceb867be0566ec8b0141ec09f2f49208939c",
    "tempo_read": 129.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -111,19 +111,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/drums.wav",
       "sha256": "c114e03118b417246b5bf7385cad2bf995036c8105657cf5788bd2bb9033a73e"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/bass.wav",
       "sha256": "fc6962292e7e566275fc41895df887be5b2dafd09cd1c381a10ef3c9849e1ab9"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/other.wav",
       "sha256": "f9960880b97a562dd651296665f204575f0b42f0ea0e9e0f84d7449640c1aaf2"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/vocals.wav",
       "sha256": "6d4ba6476a0a49c32bbd44a92709e3dca6063f5ec7cdf627c43ac63cfab27e35"
      }
     }
@@ -131,7 +131,7 @@
   },
   "telegraph": {
    "take": "boss-mind-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-mind-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-mind-spiced.wav",
    "render_sha256": "12148be94bcd0147244a2763ef90ceb867be0566ec8b0141ec09f2f49208939c",
    "tempo_read": 129.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -139,19 +139,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/drums.wav",
       "sha256": "c114e03118b417246b5bf7385cad2bf995036c8105657cf5788bd2bb9033a73e"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/bass.wav",
       "sha256": "fc6962292e7e566275fc41895df887be5b2dafd09cd1c381a10ef3c9849e1ab9"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/other.wav",
       "sha256": "f9960880b97a562dd651296665f204575f0b42f0ea0e9e0f84d7449640c1aaf2"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/vocals.wav",
       "sha256": "6d4ba6476a0a49c32bbd44a92709e3dca6063f5ec7cdf627c43ac63cfab27e35"
      }
     }
@@ -159,7 +159,7 @@
   },
   "open": {
    "take": "boss-mind-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-mind-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-mind-spiced.wav",
    "render_sha256": "12148be94bcd0147244a2763ef90ceb867be0566ec8b0141ec09f2f49208939c",
    "tempo_read": 129.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -167,19 +167,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/drums.wav",
       "sha256": "c114e03118b417246b5bf7385cad2bf995036c8105657cf5788bd2bb9033a73e"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/bass.wav",
       "sha256": "fc6962292e7e566275fc41895df887be5b2dafd09cd1c381a10ef3c9849e1ab9"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/other.wav",
       "sha256": "f9960880b97a562dd651296665f204575f0b42f0ea0e9e0f84d7449640c1aaf2"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/vocals.wav",
       "sha256": "6d4ba6476a0a49c32bbd44a92709e3dca6063f5ec7cdf627c43ac63cfab27e35"
      }
     }
@@ -187,7 +187,7 @@
   },
   "drop": {
    "take": "boss-mind-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-mind-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-mind-spiced.wav",
    "render_sha256": "12148be94bcd0147244a2763ef90ceb867be0566ec8b0141ec09f2f49208939c",
    "tempo_read": 129.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -195,19 +195,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/drums.wav",
       "sha256": "c114e03118b417246b5bf7385cad2bf995036c8105657cf5788bd2bb9033a73e"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/bass.wav",
       "sha256": "fc6962292e7e566275fc41895df887be5b2dafd09cd1c381a10ef3c9849e1ab9"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/other.wav",
       "sha256": "f9960880b97a562dd651296665f204575f0b42f0ea0e9e0f84d7449640c1aaf2"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-spiced/vocals.wav",
       "sha256": "6d4ba6476a0a49c32bbd44a92709e3dca6063f5ec7cdf627c43ac63cfab27e35"
      }
     }
@@ -215,7 +215,7 @@
   },
   "cadence": {
    "take": "boss-mind-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/boss-mind-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/boss-mind-current.wav",
    "render_sha256": "f059b44c209b661f534a4fb12bece983975bce3abee6145d292e5c6c3aeb6435",
    "tempo_read": 129.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -223,19 +223,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/drums.wav",
       "sha256": "5914a8959d8e82114809b843f24894906142dd943487dd88aa559c8214887c27"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/bass.wav",
       "sha256": "8e41134981a002b606f7b2ee5631dc65b545ae30f6b32aedf7658dfe81a5f74b"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/other.wav",
       "sha256": "cd4ef1819a4e365cf33aa9565cb93d92e9f35114958dde067b50b4a2cbce0ba7"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/boss-mind-current/vocals.wav",
       "sha256": "2db4b57083dc2f8a9c477073d9c2251805e546bde1a9dff512481d3b7384cd97"
      }
     }

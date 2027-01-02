@@ -34,7 +34,12 @@ def read_document(path):
     return document
 
 
-def fold(root):
+def only_in_the_list(folded, row):
+    """What somebody wrote into registry.json alone. A fold would lose it without a word."""
+    return sorted(key for key in folded if key not in row)
+
+
+def fold(root, check=False):
     registry = root / "assets/registry.json"
     document = read_document(registry)
     previous = document.get("fragment_ids", [])
@@ -76,9 +81,15 @@ def fold(root):
         if identity not in previous:
             insert(row, "registry.json")
     fragment_ids = []
+    before = {asset_id(row): row for row in document["assets"]}
     for fragment in sorted((root / "assets/registry.d").glob("*.json")):
         for row in read_document(fragment)["assets"]:
-            insert(row, fragment.name, check_glb=True)
+            # A check reads the lists alone. Some machines that run it have no models.
+            insert(row, fragment.name, check_glb=not check)
+            lost = only_in_the_list(before.get(asset_id(row), {}), row)
+            if lost:
+                raise ValueError(f"{asset_id(row)}: {', '.join(lost)} stands in registry.json only and would be lost. "
+                                 f"Write it into {fragment.name}, or take it out of registry.json too")
             fragment_ids.append(asset_id(row))
     document["assets"] = sorted(rows.values(), key=lambda row: (row["path"], asset_id(row)))
     if fragment_ids:
@@ -87,6 +98,10 @@ def fold(root):
         document.pop("fragment_ids", None)
     rendered = json.dumps(document, indent=1, ensure_ascii=False) + "\n"
     if registry.read_text(encoding="utf-8") != rendered:
+        if check:
+            changed = sorted(key for key in before.keys() | rows.keys() if before.get(key) != rows.get(key))
+            raise ValueError(f"registry.json is not what the fragments say: {', '.join(changed[:8]) or 'its order'}. "
+                             "Change the fragment, then fold")
         mode = registry.stat().st_mode & 0o777
         temporary = None
         try:
@@ -106,9 +121,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent,
                         help="core-loop project root (defaults to this script's project)")
+    parser.add_argument("--check", action="store_true", help="write nothing, fail where registry.json differs from its fragments")
     args = parser.parse_args()
     try:
-        count, fragments = fold(args.root.resolve())
+        count, fragments = fold(args.root.resolve(), args.check)
     except (ValueError, OSError) as error:
         print(f"fold_registry: ERROR {error}", file=sys.stderr)
         return 1
