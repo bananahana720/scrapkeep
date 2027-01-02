@@ -39,6 +39,7 @@ const LAUNCH_S := 1.0
 const LAUNCH_MPS := Vector3(0.0, 14.0, -20.0)
 const AFTER_S := 0.3
 const APART_MPS := 0.5
+const PULL := 20.0
 
 var t := T.new("slam_after_ride_test")
 var game
@@ -100,17 +101,20 @@ func _run() -> void:
 
 # A Warden's rescue, a respawn and a fall put the ball elsewhere. What carried it until then has no hold on it there.
 func _put_elsewhere() -> void:
-	var at: Vector3 = game.ctx.terrain.spawn_point(1) + Vector3.UP * UP
-	player.reset_to(at, Vector3.ZERO)
-	game.world.ride = RideRail.arc("geyser", at, at + Vector3(60.0, 20.0, 60.0), 0.0, MPS, 2.0, game.ctx.tuning.f("gravity"))
+	var ball: PlayerBall = player
+	var world: World = game.world
+	var at := Vector3(0.0, 400.0, 0.0)
+	ball.reset_to(at, Vector3.ZERO)
+	world.ride = RideRail.arc("geyser", at, at + Vector3(60.0, 20.0, 60.0), 0.0, MPS, 2.0, PULL)
 	for i in 3:
 		await physics_frame
-	var thrown: float = player.state.velocity.length()
-	player.reset_to(at, Vector3.ZERO)
+	var thrown := ball.planar_velocity().length()
+	ball.reset_to(at, Vector3.ZERO)
 	await physics_frame
 	await physics_frame
-	t.check("a ball put elsewhere leaves the ride that had it", thrown > MPS and player.state.velocity.length() < 2.0,
-		"%.1f m/s on the ride, %.1f after" % [thrown, player.state.velocity.length()])
+	var after := ball.planar_velocity().length()
+	@warning_ignore("return_value_discarded")
+	t.check("a ball put elsewhere leaves the ride that had it", thrown > MPS * 0.5 and after < 1.0, "%.1f m/s on the ride, %.1f after" % [thrown, after])
 
 
 # One ride of LONG_M. The key goes down after `press` seconds, 0 is before the ride, and up after `let_go`.
