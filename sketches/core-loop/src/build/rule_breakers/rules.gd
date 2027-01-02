@@ -61,7 +61,8 @@ func hold(enemy: Node3D, part_id: String) -> void:
 			var _gone := _holders.erase(id)
 	var by: Array = _holders.get_or_add(enemy.get_instance_id(), [])
 	var through: ExceptionHold = _ctx.player.exceptions
-	if by.is_empty() and through.holding(enemy) and not through.releasing(enemy) and not through.lent(enemy):
+	if by.is_empty() and through.holding(enemy) and not through.releasing(enemy) and not through.lent(enemy) \
+			and not _ctx.player.rolls_past(enemy):
 		by.append(OTHERS)
 	if not part_id in by:
 		by.append(part_id)
