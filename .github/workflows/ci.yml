@@ -509,7 +509,7 @@ jobs:
         id: git-files-key
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          mkdir -p "$RUNNER_TEMP/git-files/pack" "$RUNNER_TEMP/git-files-new/pack"
           printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
       # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
@@ -522,10 +522,19 @@ jobs:
           key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
           restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v2-{1}-', runner.os, github.base_ref) || '' }}
 
+      # What the branch has added since that week began. Without it every machine asks git for each of those files again.
+      - name: Restore the repository files that are newer
+        id: git-files-new
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files-new
+          key: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:
-          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files:${{ runner.temp }}/git-files-new
         with:
           filter: blob:none
           fetch-depth: 2
@@ -533,11 +542,10 @@ jobs:
           persist-credentials: true
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+        run: printf '%s\n' "$FILES_DIR" "$FILES_DIR-new" >> .git/objects/info/alternates
 
       - name: Ensure base commit for diff
         id: base
@@ -604,23 +612,100 @@ jobs:
           READY_BASE_SHA: ${{ steps.base.outputs.sha }}
         run: node scripts/ready.mjs --full --base "$READY_BASE_SHA"
 
+  # Which tests are too long for the shares below, and how much a share may play. It is known before the first game starts,
+  # so those tests start together with the shares and not after the last of them.
+  long-tests:
+    name: Name the long game tests
+    needs: changes
+    # A stage promotion (stage/* into main) diffs the whole wave against main: every wave-changed test is
+    # tier 0 and skips the budget, so the 10-minute cap trips. The local Wave Gate (and godot-full on
+    # merge_group / workflow_dispatch) already covers that range, and scripts/ci/gate.mjs accepts it skipped.
+    if: >-
+      github.event_name == 'pull_request'
+      && needs.changes.outputs.godot == 'true'
+      && !(github.base_ref == 'main' && startsWith(github.head_ref, 'stage/'))
+      && !(needs.changes.outputs.draft == 'true' && github.base_ref != 'main')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 3
+    outputs:
+      owed: ${{ steps.plan.outputs.owed }}
+      budget: ${{ steps.plan.outputs.budget }}
+      width: ${{ steps.plan.outputs.width }}
+    steps:
+      - name: Checkout (shallow, blobless, sparse)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          fetch-depth: 2
+          fetch-tags: false
+          sparse-checkout: |
+            /*
+            !/sketches/core-loop/assets/models/*
+            /sketches/core-loop/assets/models/park/
+            !/sketches/core-loop/assets/models/park/*
+            /sketches/core-loop/assets/models/park/anchor_*.glb
+            /sketches/core-loop/assets/models/park/liner_*.glb
+            /sketches/core-loop/assets/models/park/props/
+            !/sketches/core-loop/assets/models/park/props/*/*
+            /sketches/core-loop/assets/models/park/props/*/manifest.json
+            /sketches/core-loop/assets/models/**/*.import
+            !/sketches/core-loop/assets/models/**/*.glb.import
+            !/sketches/core-loop/assets/audio/
+            !/sketches/core-loop/assets/sky/
+            !/sketches/core-loop/assets/textures/
+            /sketches/core-loop/assets/textures/**/*.import
+            /sketches/core-loop/assets/textures/wear/
+            !/sketches/core-loop/assets/fonts/
+            !/sketches/core-loop/assets/concepts/
+            !/sketches/core-loop/assets/far/**/*.glb
+            !/sketches/core-loop/assets/far/**/*.webp
+            !/sketches/core-loop/assets/far/**/*.hdr
+            !/sketches/core-loop/assets/smoke/
+            !/sketches/core-loop/assets/ending/
+            !/sketches/core-loop/assets/crater/
+            !/sketches/core-loop/assets/arrival/
+            !/sketches/core-loop/assets/app/
+            !/sketches/core-loop/addons/*
+            /sketches/core-loop/addons/terrain_3d/
+            !/sketches/core-loop/addons/terrain_3d/*
+            /sketches/core-loop/addons/terrain_3d/src/
+          sparse-checkout-cone-mode: false
+          persist-credentials: true
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Plan the run as the shares will
+        id: plan
+        shell: bash
+        env:
+          GODOT_SHARDS: ${{ needs.changes.outputs.godot_shards }}
+        run: |
+          set -euo pipefail
+          # Measured on 37 runs of 31 Dec: 260 s a machine still find 39 of the 41 faults that 450 s found, with 61 % of
+          # the work, and every red run stays red. A batch (8 machines) runs before every join and keeps its 1800 s.
+          budget=$((260 * ${GODOT_SHARDS:-1}))
+          if [[ "${GODOT_SHARDS:-1}" -ge 8 ]]; then budget=1800; fi
+          width=4
+          node scripts/sketch-fast.mjs --guards-only --base "$PR_BASE_SHA" --budget "$budget" --width "$width" \
+            --owe "$RUNNER_TEMP/long-tests.json"
+          owed="$(node -p 'JSON.stringify(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).alone)' "$RUNNER_TEMP/long-tests.json")"
+          printf 'owed=%s\nbudget=%s\nwidth=%s\n' "$owed" "$budget" "$width" >> "$GITHUB_OUTPUT"
+
   godot-affected:
     # A push only fills the caches that pull requests read, and its name says so: no test runs then.
     name: ${{ github.event_name == 'push' && 'Godot caches for pull requests (no tests)' || format('Godot affected tests ({0}/{1})', matrix.shard, needs.changes.outputs.godot_shards) }}
-    needs: [changes, lint]
-    # A stage promotion (stage/* into main) diffs the whole wave against main: every wave-changed test is
-    # tier 0 and skips the budget, so the 10-minute cap trips. The local Wave Gate (and godot-full on
-    # merge_group / workflow_dispatch) already covers that range, and scripts/ci/gate.mjs accepts this job skipped.
+    needs: [changes, lint, long-tests]
     # A red lint asks for another push, and that one plays these tests again: 402 machine minutes of one day went that way.
     # The lint is done about half a minute after these machines used to start.
     if: >-
       !cancelled()
       && needs.changes.result == 'success'
-      && (github.event_name == 'push' || needs.lint.result == 'success')
       && needs.changes.outputs.godot == 'true'
-      && (github.event_name == 'pull_request' || github.event_name == 'push')
-      && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
-      && !(github.event_name == 'pull_request' && needs.changes.outputs.draft == 'true' && github.base_ref != 'main')
+      && (github.event_name == 'push'
+      || (github.event_name == 'pull_request' && needs.lint.result == 'success' && needs.long-tests.result == 'success'))
     concurrency:
       group: ${{ fromJson(needs.changes.outputs.places).games[strategy.job-index] }}
       queue: max
@@ -630,9 +715,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-    # Every shard ranks the same tests before it takes its part, so each of them gives the same list.
-    outputs:
-      owed: ${{ steps.affected.outputs.owed }}
     strategy:
       fail-fast: false
       matrix:
@@ -642,7 +724,7 @@ jobs:
         id: git-files-key
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          mkdir -p "$RUNNER_TEMP/git-files/pack" "$RUNNER_TEMP/git-files-new/pack"
           printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
       # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
@@ -655,10 +737,19 @@ jobs:
           key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
           restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v2-{1}-', runner.os, github.base_ref) || '' }}
 
+      # What the branch has added since that week began. Without it every machine asks git for each of those files again.
+      - name: Restore the repository files that are newer
+        id: git-files-new
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files-new
+          key: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:
-          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files:${{ runner.temp }}/git-files-new
         with:
           filter: blob:none
           fetch-depth: 2
@@ -666,18 +757,17 @@ jobs:
           persist-credentials: true
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+        run: printf '%s\n' "$FILES_DIR" "$FILES_DIR-new" >> .git/objects/info/alternates
 
       - name: Collect repository files for the cache
         if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: cp .git/objects/pack/pack-* "$FILES_DIR/pack/"
+        run: find .git/objects/pack "$FILES_DIR-new/pack" -name 'pack-*' -exec cp -t "$FILES_DIR/pack/" {} +
 
       - name: Save repository file cache
         if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
@@ -685,6 +775,28 @@ jobs:
         with:
           path: ${{ runner.temp }}/git-files
           key: ${{ steps.git-files.outputs.cache-primary-key }}
+
+      # Git has just downloaded what neither cache holds. From 25 MB on it is worth keeping: a few times a day.
+      - name: Collect the newer repository files
+        id: newer
+        if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          NEW_DIR: ${{ runner.temp }}/git-files-new
+        run: |
+          mb="$(du -sm .git/objects/pack | cut -f1)"
+          echo "$mb MB of repository files came from git"
+          if [[ "$mb" -ge 25 ]]; then
+            cp .git/objects/pack/pack-* "$NEW_DIR/pack/"
+            echo "keep=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save the newer repository files
+        if: steps.newer.outputs.keep == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files-new
+          key: ${{ steps.git-files-new.outputs.cache-primary-key }}
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -749,6 +861,9 @@ jobs:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
           GODOT_SHARDS: ${{ needs.changes.outputs.godot_shards }}
           MATRIX_SHARD: ${{ matrix.shard }}
+          PLAN_BUDGET: ${{ needs.long-tests.outputs.budget }}
+          PLAN_WIDTH: ${{ needs.long-tests.outputs.width }}
+          PLAN_OWED: ${{ needs.long-tests.outputs.owed }}
         run: |
           set -euo pipefail
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
@@ -756,16 +871,16 @@ jobs:
           if [[ "${GODOT_SHARDS:-1}" -gt 1 ]]; then
             shard_args=(--shard "${MATRIX_SHARD}/${GODOT_SHARDS}")
           fi
-          # Measured on 37 runs of 31 Dec: 260 s a machine still find 39 of the 41 faults that 450 s found, with 61 % of
-          # the work, and every red run stays red. A batch (8 machines) runs before every join and keeps its 1800 s.
-          budget=$((260 * ${GODOT_SHARDS:-1}))
-          if [[ "${GODOT_SHARDS:-1}" -ge 8 ]]; then budget=1800; fi
           if [[ "${GITHUB_HEAD_REF:-}" =~ ^claude/(join-)?batch- ]]; then shard_args+=(--joined); fi
           node scripts/ci/check-budget.mjs --label godot-affected --budget 1320 -- \
-            node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget "$budget" --width "$(nproc)" --ci-godot-only \
+            node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget "$PLAN_BUDGET" --width "$PLAN_WIDTH" --ci-godot-only \
               --owe "$RUNNER_TEMP/owed-full-runs.json" "${shard_args[@]}"
+          # Each share plans the whole run again before it takes its part. A test that only it finds too long plays nowhere.
           owed="$(node -p 'JSON.stringify(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).alone)' "$RUNNER_TEMP/owed-full-runs.json")"
-          printf 'owed=%s\n' "$owed" >> "$GITHUB_OUTPUT"
+          if [[ "$owed" != "$PLAN_OWED" ]]; then
+            echo "::error::this share finds other long tests ($owed) than the job that named them ($PLAN_OWED)"
+            exit 1
+          fi
 
       # A test that was stopped has shown nothing. This machine plays it alone
       # and to its end for this very commit, so a full run is seen and never claimed. No list, no pass.
@@ -789,18 +904,19 @@ jobs:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
         run: node scripts/prove-check.mjs --godot --base "$PR_BASE_SHA"
 
-  # A long test that guards what a pull request changes is played to its end, each on a machine of its own: one after
-  # another behind the affected tests they never fitted into that job's time.
+  # A long test that guards what a pull request changes is played to its end, each on a machine of its own, beside the
+  # shares: one after another behind them they never fitted into that job's time.
   godot-owed:
     name: Long game test to its end (${{ matrix.test }})
-    needs: [changes, godot-affected]
+    needs: [changes, lint, long-tests]
     if: >-
       !cancelled()
       && github.event_name == 'pull_request'
-      && needs.godot-affected.result == 'success'
-      && needs.godot-affected.outputs.owed != '[]'
+      && needs.lint.result == 'success'
+      && needs.long-tests.result == 'success'
+      && needs.long-tests.outputs.owed != '[]'
     concurrency:
-      group: ${{ fromJson(needs.changes.outputs.places).games[strategy.job-index] || format('run-{0}-long-{1}', github.run_id, strategy.job-index) }}
+      group: ${{ fromJson(needs.changes.outputs.places).long[strategy.job-index] || format('run-{0}-long-{1}', github.run_id, strategy.job-index) }}
       queue: max
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
@@ -812,13 +928,13 @@ jobs:
       # The other machines stay free for everyone else.
       max-parallel: 6
       matrix:
-        test: ${{ fromJson(needs.godot-affected.outputs.owed || '[""]') }}
+        test: ${{ fromJson(needs.long-tests.outputs.owed || '[""]') }}
     steps:
       - name: Name this week's repository file cache
         id: git-files-key
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          mkdir -p "$RUNNER_TEMP/git-files/pack" "$RUNNER_TEMP/git-files-new/pack"
           printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
       # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
@@ -831,10 +947,19 @@ jobs:
           key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
           restore-keys: ${{ runner.os }}-git-files-v2-${{ github.base_ref }}-
 
+      # What the branch has added since that week began. Without it every machine asks git for each of those files again.
+      - name: Restore the repository files that are newer
+        id: git-files-new
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files-new
+          key: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:
-          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files:${{ runner.temp }}/git-files-new
         with:
           filter: blob:none
           fetch-depth: 2
@@ -842,11 +967,10 @@ jobs:
           persist-credentials: true
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+        run: printf '%s\n' "$FILES_DIR" "$FILES_DIR-new" >> .git/objects/info/alternates
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -913,7 +1037,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          mkdir -p "$RUNNER_TEMP/git-files/pack" "$RUNNER_TEMP/git-files-new/pack"
           base="${MERGE_BASE_REF#refs/heads/}"
           base="${base:-${BASE_REF:-$REF_NAME}}"
           printf 'base=%s\n' "$base" >> "$GITHUB_OUTPUT"
@@ -928,10 +1052,19 @@ jobs:
           key: ${{ runner.os }}-git-files-v2-${{ steps.git-files-key.outputs.base }}-${{ steps.git-files-key.outputs.week }}
           restore-keys: ${{ runner.os }}-git-files-v2-${{ steps.git-files-key.outputs.base }}-
 
+      # What the branch has added since that week began. Without it every machine asks git for each of those files again.
+      - name: Restore the repository files that are newer
+        id: git-files-new
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files-new
+          key: ${{ runner.os }}-git-files-new-v1-${{ steps.git-files-key.outputs.base }}-${{ steps.git-files-key.outputs.week }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-git-files-new-v1-${{ steps.git-files-key.outputs.base }}-${{ steps.git-files-key.outputs.week }}-
+
       - name: Checkout (shallow, blobless)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:
-          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files:${{ runner.temp }}/git-files-new
         with:
           filter: blob:none
           fetch-depth: 1
@@ -939,11 +1072,10 @@ jobs:
           persist-credentials: false
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+        run: printf '%s\n' "$FILES_DIR" "$FILES_DIR-new" >> .git/objects/info/alternates
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -995,7 +1127,7 @@ jobs:
   ci-gate:
     # Into main the name stays the one that the branch rule asks for.
     name: ${{ needs.changes.outputs.carried && format('CI gate for a part of batch {0} (the batch plays its tests)', needs.changes.outputs.carried) || needs.changes.outputs.draft == 'true' && github.base_ref != 'main' && 'CI gate for a draft (the batch that joins it plays the affected Godot tests)' || 'CI gate' }}
-    needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-owed, godot-full]
+    needs: [changes, lint, docs, node-tests, model-check, godot-ready, long-tests, godot-affected, godot-owed, godot-full]
     # A newer push cancels this run. With always() the gate still waited for a free machine then, up to 21 minutes, and
     # the newer run waited behind it. Into main it stays: there the gate is a required check, and a skipped one passes.
     if: ${{ !cancelled() || github.base_ref == 'main' }}
