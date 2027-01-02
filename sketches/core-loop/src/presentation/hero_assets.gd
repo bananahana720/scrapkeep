@@ -163,6 +163,9 @@ const WEAPON_NODE := "Weapon"
 const DEFAULT_CLASS := "pylon_engineer"
 const CHUNKS_PATH := "res://assets/models/chunks.glb"
 const GATE_PATH := "res://assets/models/reward_gate.glb"
+# The plate behind a gate's mark: its width in the model, and how far behind the mark it stands.
+const GATE_PLATE_M := 1.47
+const GATE_PLATE_BACK_M := 0.5
 const CHUNK_BANDS := [[12, "small"], [24, "medium"], [Accretion.MAX_CHUNKS, "large"]]
 const MAX_ACCRETION_MESHES := 24
 const TUCK_FROM := -0.15
@@ -3127,7 +3130,9 @@ func _dress_gate(gate) -> void:
 			var plate := MeshInstance3D.new()
 			plate.name = "HeroPlate" + String(child.name).trim_prefix("Glyph")
 			plate.mesh = plate_mesh
-			plate.position = (child as Sprite3D).position + Vector3(0.0, 0.0, -0.14)
+			# As large as its mark, and far enough behind that the mark never cuts into it as it turns to the camera.
+			plate.position = (child as Sprite3D).position + Vector3(0.0, 0.0, -GATE_PLATE_BACK_M)
+			plate.scale = Vector3.ONE * RewardGates.GLYPH_SEEN_M / GATE_PLATE_M
 			gate.add_child(plate)
 			paint(plate, tints)
 

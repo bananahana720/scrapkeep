@@ -119,11 +119,13 @@ const WAY_STEP := 6.0
 const RUN_IN := 12.0
 const RUN_OUT := 6.0
 const SLOT_LINE_DROP := 1.5
-# The marks of a gate stand on its top bar beside the topper: what kind of part on the left, when it works on the right,
-# its element outside that. Large enough to read from 40 m, low enough to stay whole in the picture to 23 m.
-const GLYPH_M := 2.6
-const GLYPH_UP_M := 1.55
-const GLYPH_X: Array[float] = [-2.25, 2.25, 4.9]
+# The marks of a gate stand on its beam, inside the rail over it, beside the topper: what kind of part on the left, when
+# it works on the right, its element outside the rail. GLYPH_M across with the clear edge of the picture, GLYPH_SEEN_M
+# without it. Large enough to read from 40 m, low enough to stay whole in the picture to 23 m.
+const GLYPH_M := 2.3
+const GLYPH_SEEN_M := 2.0
+const GLYPH_UP_M := 1.6
+const GLYPH_X: Array[float] = [-2.1, 2.1, 4.45]
 const NAME_DROP := 6.0
 const NAME_GAP := 12.0
 const NAME_HOLD := 32.0

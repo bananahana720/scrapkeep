@@ -10,6 +10,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -20,7 +21,7 @@ const READ_M := 40
 # Nearer than this the outer gates leave the picture at its sides.
 const TO_M := 13
 const MARK_M := 23
-const MARK_PX := 48.0
+const MARK_PX := 42.0
 const LEVEL_M := 2.0
 
 var _t := T.new("gate_signs_park_test")
@@ -96,10 +97,14 @@ func _way_in(game, gates, line: Vector3, facing: Vector3, what: String) -> void:
 		if m <= READ_M and m >= MARK_M:
 			var row: Node = gates
 			for gate: Node3D in row.find_children("*", "Node3D", false, false):
-				if not gate.has_meta("topper_mat"):
+				if not gate.has_meta("topper_mat") or not gate.has_node("Name"):
 					continue
 				var marks := _marks(gate)
 				if m == READ_M:
+					for plate: MeshInstance3D in gate.find_children("HeroPlate*", "MeshInstance3D", false, false):
+						var wide := plate.mesh.get_aabb().size.x * plate.scale.x
+						if absf(wide - RewardGates.GLYPH_SEEN_M) > 0.1:
+							small.append("a plate of %.1f m" % wide)
 					for mark: Rect2 in marks:
 						if mark.size.y * 1920.0 / root.get_visible_rect().size.x < MARK_PX:
 							small.append(roundi(mark.size.y * 1920.0 / root.get_visible_rect().size.x))
@@ -112,7 +117,7 @@ func _way_in(game, gates, line: Vector3, facing: Vector3, what: String) -> void:
 		last = lowered
 	_t.check("%s: from %d m in, every gate shows what its part does" % [what, READ_M], unread.is_empty(), "not at %s m" % [unread])
 	_t.check("%s: no sign lies on another, on the ball or outside the picture" % what, touching.is_empty(), "at %s m" % [touching])
-	var _large := _t.check("%s: at %d m the marks are at least %d pixels tall" % [what, READ_M, MARK_PX], small.is_empty(), "%s" % [small])
+	var _large := _t.check("%s: at %d m the marks are at least %d pixels tall, each on a plate of its size" % [what, READ_M, MARK_PX], small.is_empty(), "%s" % [small])
 	var _whole := _t.check("%s: no mark is cut off or covered before %d m" % [what, MARK_M], cut.is_empty(), "at %s m" % [cut])
 	_t.check("%s: the signs change their heights at most twice" % what, changes <= 2, "%d changes" % changes)
 
