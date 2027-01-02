@@ -286,7 +286,9 @@ func alive() -> int:
 
 ## The blades cut now.
 func blades_down() -> bool:
-	return holds() and not _falters and _local >= 0 and Figures.blades_down(_local)
+	# They come up before anybody turns.
+	return holds() and not _falters and _local >= 0 and Figures.blades_down(_local) \
+		and (Figures.blades_down(_next) or clock.share() < MOVE_FROM)
 
 
 ## One step. The caller says where the ball is and how fast it goes.
@@ -321,8 +323,10 @@ func draw(_delta: float) -> void:
 	var up := 0.0
 	if _falters or at < 0 or not Figures.blades_down(at):
 		up = 1.0
-		if at >= 0 and Figures.blades_down(_next):
+		if not _falters and at >= 0 and Figures.blades_down(_next):
 			up = 1.0 - smoothstep(MOVE_FROM, 1.0, share)
+	elif not Figures.blades_down(_next):
+		up = smoothstep(MOVE_FROM - 0.15, MOVE_FROM, share)
 	_paint.set_shader_parameter("beat_share", share)
 	for paint: ShaderMaterial in [_steel, _ground_paint, _dust_paint]:
 		paint.set_shader_parameter("beat_share", share)
@@ -435,7 +439,7 @@ func dangers(within_s: float, ball: Vector3, speed: Vector3) -> Array[Danger]:
 					_tell_blade(out, i, here, next, from, speed)
 		from += clock.long
 		here = next
-		next += 1
+		next = next if _nobody_turns(next, ball, speed) else next + 1
 	return out
 
 
@@ -467,7 +471,7 @@ func _danger(i: int, edge: Array[Vector3], pace: Vector3, sets_off: float, from:
 	one.height = BLADE_THICK_M
 	one.live_from = from
 	one.live_until = until
-	one.owner = leader
+	one.owner = leader if is_instance_valid(leader) else null
 	return one
 
 
@@ -608,17 +612,19 @@ func _eased() -> float:
 # Nobody turns in the ball's face. While it is about to ride in, or is among them, they hold the last pose before the
 # turn and step on the spot, so what the player has read stays true until they are through.
 func _waits(ball: Vector3, speed: Vector3) -> bool:
-	if _next < 0 or not Figures.blades_down(_next) or Figures.blades_down(_next + 1) or _held >= HOLD_BEATS:
-		_held = 0
-		return false
-	var off := Vector3(ball.x - _at.x, 0.0, ball.z - _at.z)
-	var flat := Vector3(speed.x, 0.0, speed.z)
-	var nears := off.dot(flat) < 0.0 and off.length() < REACH_M + flat.length() * HOLD_FOR_S
-	if not (nears or off.length() < REACH_M):
+	if _held >= HOLD_BEATS or not _nobody_turns(_next, ball, speed):
 		_held = 0
 		return false
 	_held += 1
 	return true
+
+
+func _nobody_turns(beat: int, ball: Vector3, speed: Vector3) -> bool:
+	if beat < 0 or not Figures.blades_down(beat) or Figures.blades_down(beat + 1):
+		return false
+	var off := Vector3(ball.x - _at.x, 0.0, ball.z - _at.z)
+	var flat := Vector3(speed.x, 0.0, speed.z)
+	return off.length() < REACH_M or off.dot(flat) < 0.0 and off.length() < REACH_M + flat.length() * HOLD_FOR_S
 
 
 func _standing(i: int) -> bool:
@@ -745,6 +751,9 @@ func _run_wild(delta: float, ball: Vector3, speed: Vector3) -> void:
 		if mode == LOOSE:
 			_x[i] += _dx[i] * delta
 			_z[i] += _dz[i] * delta
+			# A few of them in each step look where the ground is.
+			if (i + Engine.get_physics_frames()) % 8 == 0:
+				_y[i] = _floor_at(i)
 			var off := Vector3(_x[i], _y[i] + BODY_M, _z[i]) - ball
 			if off.length_squared() <= reach * reach and speed.length() > BOWL_MPS:
 				_throw(i, speed * _rng.randf_range(0.7, 1.15) + off * 4.0 + Vector3.UP * 5.0, 0.0)

@@ -28,14 +28,14 @@ const LOOKS := 15
 const PLAN_EVERY := 5
 const TOUCH := 1.3
 
-# Name, who steers, figure, speed, metres to the right of the middle.
+# Name, who steers, figure, speed, metres to the right of the middle, and how far past it the film ends.
 const FILM := [
-	["1-first-warning", "straight", Figures.FILES, 22.0, -5.0],
-	["2-clean-dodge", "reads", Figures.COMBS, 30.0, 3.0],
-	["3-hit", "straight", Figures.FILES, 30.0, 6.0],
-	["4-ram", "leader", Figures.FILES, 30.0, -5.0],
-	["5-throw", "leader", Figures.RING, 30.0, 0.0],
-	["6-densest", "reads", Figures.RING, 30.0, 8.0],
+	["1-first-warning", "straight", Figures.FILES, 22.0, -5.0, -6.0],
+	["2-clean-dodge", "reads", Figures.FILES, 30.0, 5.0, 6.0],
+	["3-hit", "straight", Figures.FILES, 30.0, 6.0, 4.0],
+	["4-ram", "leader", Figures.FILES, 30.0, -6.0, 26.0],
+	["5-throw", "leader", Figures.COMBS, 30.0, 0.0, 30.0],
+	["6-densest", "reads", Figures.RING, 30.0, 8.0, 10.0],
 ]
 
 
@@ -103,6 +103,7 @@ func _film() -> void:
 		_settings["who"] = row[1]
 		_host.only = row[2]
 		_settings["lane"] = str(row[4])
+		_settings["past"] = str(row[5])
 		var from := Engine.get_process_frames()
 		var saw := await _pass(0, row[3])
 		RenderingServer.render_loop_enabled = false
@@ -178,7 +179,7 @@ func _pass(n: int, speed: float) -> Dictionary:
 		cuts = maxi(cuts, crowd.cuts)
 		mown = maxi(mown, crowd.fallen)
 		var ball: Vector3 = _game.player.ball_position()
-		if (ball - middle).dot(WAY) > (6.0 if _settings.has("film") else 32.0):
+		if (ball - middle).dot(WAY) > float(_settings.get("past", "32")):
 			kept = _game.player.state.velocity.length() / speed
 			break
 		if _settings.has("film"):

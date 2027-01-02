@@ -151,7 +151,7 @@ func _call(ball: Vector3, speed: Vector3) -> void:
 		var at := found.global_position
 		if _muster(_ground(at), _flat_way(ball, at), found):
 			return
-	elif not _ctx.build.call(&"horde_active"):
+	if not _ctx.build.call(&"horde_active"):
 		return
 	var heading: Vector3 = Vector3(speed.x, 0.0, speed.z).normalized() if speed.length() > 6.0 else _ctx.heading()
 	for turn: float in [0.0, 0.3, -0.3, 0.6, -0.6]:
@@ -237,7 +237,7 @@ func _mind_leader(delta: float) -> void:
 		_headless -= delta
 		if _headless <= 0.0:
 			crowd.break_up(_fell_from)
-	elif _leader == null and not _baton.leads():
+	elif _leader_id == 0 or not crowd.holds():
 		return
 	elif not is_instance_valid(_leader) or _leader.is_dead() or _leader.knocked_speed() > KNOCKED_MPS:
 		_lose_leader(_baton.global_position, HEADLESS_S)
@@ -270,8 +270,13 @@ func _take_flown(delta: float) -> void:
 			var _fell := crowd.run_over(way[0].lerp(way[1], share), speed, FLOWN_WIDE_M)
 
 
+# A wreck comes without its machine. Then it is the leader's only if he has just been struck.
+func _is_leader(enemy: Node3D) -> bool:
+	return _headless > 0.0 if enemy == null else enemy.get_instance_id() == _leader_id
+
+
 func _on_thrown(enemy: Node3D, from: Vector3, way: Vector3, on_beat: bool) -> void:
-	if not crowd.holds() or _leader_id == 0 or (enemy != null and enemy.get_instance_id() != _leader_id):
+	if not crowd.holds() or _leader_id == 0 or not _is_leader(enemy):
 		return
 	if _headless <= 0.0:
 		_lose_leader(from, FLOWN_S)
