@@ -103,6 +103,10 @@ step(
   existsSync(exe) ? [] : ["no executable"],
 );
 step(
+  "export holds every file",
+  run(process.execPath, [path.join(root, "scripts/export-pack-check.mjs"), "--pack=" + exe]),
+);
+step(
   "boot 300 frames",
   run(exe, ["--headless", "--quit-after", "300"], {
     cwd: outDir,
