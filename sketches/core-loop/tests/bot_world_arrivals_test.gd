@@ -42,7 +42,8 @@ var _counter_serial := 0
 var _facts := {"announced": [], "started": [], "forms": [], "prop_drops": 0}
 var _prop
 var _prop_placed := false
-var _arrival_id := ""
+# Every arrival that the park has a row for, the switched-off ones too.
+var _arrivals: Array[String] = []
 var _map_id := ""
 
 
@@ -97,8 +98,7 @@ func _parent() -> void:
 		_t.check("%s carries its world's arrival" % label, kind == ("lift_cage" if int(data.stage) <= 4 else "zipline_drop"), kind)
 		if bool(data.arrival_runs):
 			running += int(data.arrival_announced)
-		else:
-			_t.check("%s: an arrival that is switched off stays away" % label, not data.arrival_announced and not data.arrival_landed)
+		_t.check("%s: an arrival that is switched off stays away" % label, (data.came_though_off as Array).is_empty(), str(data.came_though_off))
 		if by_kind.has(kind):
 			by_kind[kind].announced += int(data.arrival_announced)
 			by_kind[kind].landed += int(data.arrival_landed)
@@ -127,11 +127,12 @@ func _physics_process(delta: float) -> bool:
 		_game.events.event_started.connect(func(id): _facts.started.append(String(id)))
 		_game.events.world_fact.connect(func(kind, _at): if not _facts.forms.has(String(kind)): _facts.forms.append(String(kind)))
 		return false
-	if _arrival_id == "" and _game.ctx.terrain.map() != null and "park" in _game.ctx.terrain.map():
-		for row in _game.ctx.terrain.map().park.get("event_rows", []):
+	if _arrivals.is_empty() and _game.ctx.terrain.map() != null and "park" in _game.ctx.terrain.map():
+		var park: Dictionary = _game.ctx.terrain.map().park
+		_map_id = String(park.get("map", ""))
+		for row: Dictionary in park.get("event_rows", []):
 			if row.family == "fleet":
-				_arrival_id = row.id
-				_map_id = String(_game.ctx.terrain.map().park.get("map", ""))
+				_arrivals.append(String(row.id))
 				_facts["arrival_kind"] = row.kind
 	_seconds += delta
 	_watch_ball()
@@ -182,8 +183,12 @@ func _place_prop() -> void:
 func _finish() -> void:
 	_done = true
 	var fleet = _fleet()
+	var runs := _arrivals.filter(func(id: String) -> bool: return ParkEvents.answers(_map_id, id))
+	var announced := _arrivals.filter(func(id: String) -> bool: return _facts.announced.has(id))
+	var landed := _arrivals.filter(func(id: String) -> bool: return _facts.started.has(id))
 	var report := {"stage": _stage, "seed": _seed, "seconds": snappedf(_seconds, 0.1), "arrival_kind": _facts.get("arrival_kind", ""),
-		"arrival_runs": ParkEvents.answers(_map_id, _arrival_id), "arrival_announced": _facts.announced.has(_arrival_id), "arrival_landed": _facts.started.has(_arrival_id),
+		"arrival_runs": not runs.is_empty(), "arrival_announced": not announced.is_empty(), "arrival_landed": not landed.is_empty(),
+		"came_though_off": (announced + landed).filter(func(id: String) -> bool: return id not in runs),
 		"forms": _facts.forms, "cave_ins": fleet.cave_ins.falls_started if fleet != null else -1,
 		"cave_in_hits": fleet.cave_ins.balls_hit if fleet != null else -1,
 		"cages_dropped": fleet.cages_dropped if fleet != null else -1, "lines_cut": fleet.lines_cut if fleet != null else -1,
