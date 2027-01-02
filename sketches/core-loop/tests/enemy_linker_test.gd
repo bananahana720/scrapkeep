@@ -16,6 +16,7 @@ const Linker := preload("res://src/combat/linker.gd")
 
 const TICK := 1.0 / 60.0
 const LIMIT := 10.0
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 var _game
 var _combat
@@ -242,8 +243,8 @@ func _check_relink() -> void:
 	_report("relinks when its partner dies", _linker.partner == _lobber and _linker.braced and _combat.guard_of(_lobber) == _linker,
 		"partner %s braced %s in %.1f s" % [_linker.partner.get("kind") if _linker.partner != null else "none", _linker.braced, _clock])
 	_linker.take_damage(99999.0)
-	_report("a dead linker guards nothing", _combat.guard_of(_lobber) == null and not _combat.enemy_ledger.has_any_guards(),
-		"%d entries left" % _combat.enemy_ledger.entries.size())
+	_report("a dead linker guards nothing", _combat.guard_of(_lobber) == null and not _ledger_of(_combat).has_any_guards(),
+		"%d entries left" % _ledger_of(_combat).entries.size())
 	_report("never warns or attacks", not _warned_ever, "a telegraph seen: %s" % _warned_ever)
 	# Two Linkers beside one heavy partner and one light one: only one may hold the heavy one.
 	_place(_ball_at)
@@ -267,8 +268,8 @@ func _check_one_per_partner() -> void:
 func _check_freed_partner() -> void:
 	var holder: Node3D = _linker if _linker.partner == null or not is_instance_valid(_linker.partner) else _second
 	var stale := 0
-	for id in _combat.enemy_ledger.entries:
-		if _combat.enemy_ledger.entries[id].guard_linker != null and not is_instance_valid(instance_from_id(id)):
+	for id in _ledger_of(_combat).entries:
+		if _ledger_of(_combat).entries[id].guard_linker != null and not is_instance_valid(instance_from_id(id)):
 			stale += 1
 	_report("a freed partner leaves no guard", stale == 0, "%d stale guards; holder partner %s" % [stale, holder.partner])
 	_next()
@@ -279,3 +280,9 @@ func _finish() -> bool:
 	print("enemy_linker_test: %s" % ("PASS" if ok else "FAIL"))
 	quit(0 if ok else 1)
 	return true
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

@@ -1222,7 +1222,7 @@
     "sketches/core-loop/src/combat/catch_trap.gd": 1,
     "sketches/core-loop/src/combat/chaser.gd": 8,
     "sketches/core-loop/src/combat/churn_ground.gd": 3,
-    "sketches/core-loop/src/combat/combat.gd": 177,
+    "sketches/core-loop/src/combat/combat.gd": 172,
     "sketches/core-loop/src/combat/consumables_runtime.gd": 9,
     "sketches/core-loop/src/combat/counter.gd": 7,
     "sketches/core-loop/src/combat/creature_counter.gd": 3,

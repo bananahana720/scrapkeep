@@ -14,6 +14,8 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const T := preload("res://tests/support/t.gd")
 const DT := 1.0 / 60.0
 const HOME := Vector3(0.0, 101.5, 0.0)
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
+const _M2bCannon := preload("res://src/combat/cannon_kit.gd")
 var _t := T.new("cannon_ultimate_test")
 var _game
 var _combat
@@ -75,7 +77,7 @@ func _run() -> void:
 func _reset(id := "cannon_fire_mission") -> void:
 	_ult._abort("stage")
 	_combat._free_cannon()
-	_combat.enemy_ledger.clear_exposure()
+	_ledger_of(_combat).clear_exposure()
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.remove_from_group("enemy")
 		enemy.queue_free()
@@ -257,10 +259,10 @@ func _cases() -> void:
 	_t.check("exposure has a visible mark", foe.has_node("CannonExposure"))
 	_combat._clock += 2.499
 	_combat._step_cannon_exposure()
-	_t.check("mark lasts the full exposure window", _combat.enemy_ledger.is_exposed(foe.get_instance_id(), _combat._clock))
+	_t.check("mark lasts the full exposure window", _ledger_of(_combat).is_exposed(foe.get_instance_id(), _combat._clock))
 	_combat._clock += 0.0011
 	_combat._step_cannon_exposure()
-	_t.check("mark ends at the window", not _combat.enemy_ledger.is_exposed(foe.get_instance_id(), _combat._clock))
+	_t.check("mark ends at the window", not _ledger_of(_combat).is_exposed(foe.get_instance_id(), _combat._clock))
 	await _reset()
 	foe = _enemy(target + Vector3.UP)
 	Callable(_ult, "start").call(p.duplicate(true))
@@ -270,9 +272,21 @@ func _cases() -> void:
 	# Its landing alone takes 60, so its families hit too. They play no note of the Recital by themselves.
 	_t.eq("Recital starts at lane, also after a set piece", [_combat._recital_index, float(str(foe.get("hp"))) < 100000.0 - 90.0], [0, true])
 	for family in MindAttacks.FAMILIES:
-		_combat.cannon.recital(family, target)
+		_cannon_of(_combat).recital(family, target)
 	_t.check("ordered family hits discover Recital", _combat.discovered.has("cannon_recital"))
 	_t.eq("Recital resets after its completion", _combat._recital_index, 0)
 	var node_ids: Array = UpgradeTree.nodes("remembered_cannon").map(func(node): return node["id"])
 	_t.check("movement ops stay in the Cannon tree", node_ids.size() == 30 and node_ids.all(func(id): return String(id).begins_with("c_")))
 	_t.check("no Cannon movement node enters another pilot tree", UpgradeTree.TREES.keys().all(func(id): return id == "remembered_cannon" or UpgradeTree.nodes(id).all(func(node): return not node_ids.has(node["id"]))))
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l
+
+
+func _cannon_of(host: Variant) -> _M2bCannon:
+	var obj: Object = host
+	var ck: _M2bCannon = obj.get("cannon")
+	return ck

@@ -30,7 +30,7 @@ var clock := 0.0
 var arc_tick := 0.0
 var droop := 0.0
 var rig: Node3D = null
-var parts: Dictionary = {}
+var parts: Dictionary[String, MeshInstance3D] = {}
 var arc_mesh: ImmediateMesh = null
 var arc_rng := RandomNumberGenerator.new()
 
@@ -43,7 +43,7 @@ func set_external(status_id: String, on: bool) -> void:
 	if on:
 		external[status_id] = true
 	else:
-		external.erase(status_id)
+		var _erased := external.erase(status_id)
 
 
 func set_externals(statuses: Dictionary, is_dense: bool) -> void:
@@ -89,7 +89,7 @@ func release_to_pool(pool: HordePool) -> void:
 
 func update_state(dt: float, own_flags: Dictionary, line_held: bool, hang_share: float) -> bool:
 	var merged := external.duplicate()
-	for k in own_flags:
+	for k: String in own_flags:
 		merged[k] = true
 	active = merged
 	var want_droop := 0.0 if line_held else (1.0 if bool(active.get("stagger", false)) else hang_share)
@@ -120,7 +120,7 @@ func sync_visuals(dt: float, parent: Node3D, pool: HordePool, dims: Vector3, low
 	_sync_frost(frost_on)
 	_sync_arc(dt, arc_on, low_prio_rank, dims, motion_on, energy_scale)
 	_sync_slag(slag_on, low_prio_rank, dims.y / dims.z, motion_on, energy_scale)
-	var stagger_fracture := parts.get("stagger_fracture") as MeshInstance3D
+	var stagger_fracture: MeshInstance3D = parts.get("stagger_fracture")
 	if stagger_fracture != null:
 		stagger_fracture.visible = stagger_on
 
@@ -147,14 +147,14 @@ func pose_transform(half_height: float, body_size: float, motion_on: bool) -> Tr
 
 
 func _sync_frost(frost_on: bool) -> void:
-	var frost_collar := parts.get("frost_collar") as MeshInstance3D
+	var frost_collar: MeshInstance3D = parts.get("frost_collar")
 	if frost_collar != null:
 		frost_collar.visible = frost_on
 		if frost_on:
 			var fmat := frost_collar.material_override as StandardMaterial3D
 			if fmat != null:
 				fmat.emission_energy_multiplier = FlashGuard.info(0.75)
-	var frost_glaze := parts.get("frost_glaze") as MeshInstance3D
+	var frost_glaze: MeshInstance3D = parts.get("frost_glaze")
 	if frost_glaze != null:
 		frost_glaze.visible = frost_on and not dense
 		if frost_glaze.visible:
@@ -164,14 +164,14 @@ func _sync_frost(frost_on: bool) -> void:
 
 
 func _sync_arc(dt: float, arc_on: bool, low_prio_rank: int, dims: Vector3, motion_on: bool, energy_scale: float) -> void:
-	var arc_horns := parts.get("arc_horns") as MeshInstance3D
+	var arc_horns: MeshInstance3D = parts.get("arc_horns")
 	if arc_horns != null:
 		arc_horns.visible = arc_on
 		if arc_on:
 			var amat := arc_horns.material_override as StandardMaterial3D
 			if amat != null:
 				amat.emission_energy_multiplier = FlashGuard.info(1.8)
-	var arc_lines := parts.get("arc_lines") as MeshInstance3D
+	var arc_lines: MeshInstance3D = parts.get("arc_lines")
 	var arc_lines_on := arc_on and not (low_prio_rank >= 3)
 	if arc_lines == null:
 		return
@@ -188,7 +188,7 @@ func _sync_arc(dt: float, arc_on: bool, low_prio_rank: int, dims: Vector3, motio
 
 
 func _sync_slag(slag_on: bool, low_prio_rank: int, norm_half_h: float, motion_on: bool, energy_scale: float) -> void:
-	var slag_seams := parts.get("slag_seams") as MeshInstance3D
+	var slag_seams: MeshInstance3D = parts.get("slag_seams")
 	if slag_seams != null:
 		slag_seams.visible = slag_on
 		if slag_on:
@@ -200,7 +200,7 @@ func _sync_slag(slag_on: bool, low_prio_rank: int, norm_half_h: float, motion_on
 
 
 func _sync_slag_extras(slag_on: bool, low_prio_rank: int, norm_half_h: float, motion_on: bool) -> void:
-	var target_chevron := parts.get("target_chevron") as MeshInstance3D
+	var target_chevron: MeshInstance3D = parts.get("target_chevron")
 	if target_chevron != null:
 		var show_chev := slag_on and not (low_prio_rank >= 4)
 		target_chevron.visible = show_chev
@@ -209,7 +209,7 @@ func _sync_slag_extras(slag_on: bool, low_prio_rank: int, norm_half_h: float, mo
 			target_chevron.position.y = norm_half_h + 0.78 + bob
 			if motion_on:
 				target_chevron.rotation.y = clock * 1.4
-	var heat_wisp := parts.get("heat_wisp") as MeshInstance3D
+	var heat_wisp: MeshInstance3D = parts.get("heat_wisp")
 	if heat_wisp != null:
 		heat_wisp.visible = slag_on and not dense
 		if heat_wisp.visible:
@@ -240,16 +240,16 @@ func _acquire_or_create_rig(parent: Node3D, pool: HordePool, radius: float, r: f
 		rig = pooled_rig
 		parent.add_child(pooled_rig)
 		parts = {
-			"frost_collar": pooled_rig.get_node_or_null("FrostRimeCollar"),
-			"frost_glaze": pooled_rig.get_node_or_null("FrostRimGlaze"),
-			"arc_horns": pooled_rig.get_node_or_null("GalvanicSparks"),
-			"arc_lines": pooled_rig.get_node_or_null("ArcFilaments"),
-			"slag_seams": pooled_rig.get_node_or_null("SlagMoltenSeams"),
-			"target_chevron": pooled_rig.get_node_or_null("ExposedTargetChevron"),
-			"heat_wisp": pooled_rig.get_node_or_null("SlagHeatWisp"),
-			"stagger_fracture": pooled_rig.get_node_or_null("StaggerFractureChevron"),
+			"frost_collar": pooled_rig.get_node_or_null("FrostRimeCollar") as MeshInstance3D,
+			"frost_glaze": pooled_rig.get_node_or_null("FrostRimGlaze") as MeshInstance3D,
+			"arc_horns": pooled_rig.get_node_or_null("GalvanicSparks") as MeshInstance3D,
+			"arc_lines": pooled_rig.get_node_or_null("ArcFilaments") as MeshInstance3D,
+			"slag_seams": pooled_rig.get_node_or_null("SlagMoltenSeams") as MeshInstance3D,
+			"target_chevron": pooled_rig.get_node_or_null("ExposedTargetChevron") as MeshInstance3D,
+			"heat_wisp": pooled_rig.get_node_or_null("SlagHeatWisp") as MeshInstance3D,
+			"stagger_fracture": pooled_rig.get_node_or_null("StaggerFractureChevron") as MeshInstance3D,
 		}
-		var arc_node := parts.get("arc_lines") as MeshInstance3D
+		var arc_node: MeshInstance3D = parts.get("arc_lines")
 		arc_mesh = arc_node.mesh as ImmediateMesh if arc_node != null else null
 		_rescale(r, h)
 		return
@@ -321,8 +321,8 @@ func _rescale(r: float, h: float) -> void:
 		["heat_wisp", Vector3(r * 0.85, h * 0.65, r * 0.85), Vector3(0.0, h * 0.55, 0.0)],
 		["stagger_fracture", Vector3.ONE * clampf(r * 1.15, 0.95, 1.75), Vector3(0.0, h * 0.95, -r * 0.65)],
 	]
-	for spec in specs:
-		var node_part := parts.get(String(spec[0])) as Node3D
+	for spec: Array in specs:
+		var node_part: Node3D = parts.get(String(spec[0]))
 		if node_part == null:
 			continue
 		node_part.scale = spec[1]
@@ -452,7 +452,7 @@ static func warm_views(colors: Dictionary) -> Array[Node3D]:
 		[crack_fracture_mesh(), "stagger_fracture"],
 	]
 	var out: Array[Node3D] = []
-	for s in specs:
+	for s: Array in specs:
 		var mi := MeshInstance3D.new()
 		mi.mesh = s[0]
 		mi.material_override = status_mat(String(s[1]), colors)
@@ -505,9 +505,10 @@ static func _append_loft(st: SurfaceTool, rings: Array, cap_bottom := true, cap_
 	if rings.size() < 2:
 		return
 	var centers: Array[Vector3] = []
-	for r in rings:
+	for r: Array[Vector3] in rings:
 		centers.append(_ring_center(r))
-	var n: int = (rings[0] as Array).size()
+	var first_ring: Array = rings[0]
+	var n: int = first_ring.size()
 	for i in range(rings.size() - 1):
 		var r0: Array[Vector3] = rings[i]
 		var r1: Array[Vector3] = rings[i + 1]
@@ -664,7 +665,7 @@ static func arc_horns_mesh() -> ArrayMesh:
 		return _arc_horns_mesh_cache
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var pts: Array[Vector3] = [
 			Vector3(side * 0.92, -0.22, 0.0),
 			Vector3(side * 1.24, 0.08, 0.08),
@@ -699,10 +700,10 @@ static func target_chevron_mesh() -> ArrayMesh:
 		return _target_chevron_mesh_cache
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for entry in [[0.0, Vector3.BACK], [PI * 0.5, Vector3.RIGHT]]:
+	for entry: Array in [[0.0, Vector3.BACK], [PI * 0.5, Vector3.RIGHT]]:
 		var rot := Basis(Vector3.UP, float(entry[0]))
 		var normal: Vector3 = entry[1]
-		for tier in [0.0, 0.30]:
+		for tier: float in [0.0, 0.30]:
 			var pts: Array[Vector3] = [
 				rot * Vector3(-0.46, 0.34 + tier, 0.0),
 				rot * Vector3(0.0, 0.0 + tier, 0.0),

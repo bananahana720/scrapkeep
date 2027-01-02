@@ -30,6 +30,7 @@ class EnemyCombatState extends RefCounted:
 	var shred_idle: float = 0.0
 	var has_shred: bool = false
 	var guard_linker: Node3D = null
+	var has_guard: bool = false
 	var exposed_until: float = -INF
 	var exposed_window: float = 0.0
 	var exposed_verb: String = ""
@@ -50,7 +51,7 @@ class EnemyCombatState extends RefCounted:
 		return not has_primed and not has_prow and not has_clamped and not has_mark \
 			and heat_glow == -INF and heat_ready == -INF and not boss_add \
 			and not pendulum_zapped and not has_pulled and not has_reel \
-			and not has_shred and guard_linker == null and not has_exposed and not has_arc
+			and not has_shred and not has_guard and not has_exposed and not has_arc
 
 
 var entries: Dictionary[int, EnemyCombatState] = {}
@@ -79,7 +80,7 @@ func _ensure(id: int) -> EnemyCombatState:
 
 func _prune(id: int, s: EnemyCombatState) -> void:
 	if s != null and s.is_empty():
-		entries.erase(id)
+		var _erased := entries.erase(id)
 
 
 # --- Primed (Conductive Primer) ------------------------------------------------
@@ -400,11 +401,14 @@ func decay_shred(delta: float, grace: float, hold_decay: float, rest_decay: floa
 # --- Guards (Linker) -----------------------------------------------------------
 func set_guard(partner_id: int, linker: Node3D) -> void:
 	var s := _ensure(partner_id)
-	if s.guard_linker == null and linker != null:
+	var valid := is_instance_valid(linker)
+	if not s.has_guard and valid:
+		s.has_guard = true
 		_guard_count += 1
-	elif s.guard_linker != null and linker == null:
+	elif s.has_guard and not valid:
+		s.has_guard = false
 		_guard_count -= 1
-	s.guard_linker = linker
+	s.guard_linker = linker if valid else null
 	_prune(partner_id, s)
 
 
@@ -412,7 +416,12 @@ func guard_raw(id: int) -> Node3D:
 	if _guard_count == 0:
 		return null
 	var s: EnemyCombatState = entries.get(id)
-	return s.guard_linker if s != null else null
+	if s == null or not s.has_guard:
+		return null
+	if not is_instance_valid(s.guard_linker):
+		set_guard(id, null)
+		return null
+	return s.guard_linker
 
 
 func has_any_guards() -> bool:
@@ -422,11 +431,12 @@ func has_any_guards() -> bool:
 func erase_guard_for_linker(partner_id: int, linker: Node3D) -> void:
 	if partner_id == 0:
 		for id: int in entries.keys():
-			if entries[id].guard_linker == linker:
+			var s_all: EnemyCombatState = entries.get(id)
+			if s_all != null and s_all.has_guard and (not is_instance_valid(s_all.guard_linker) or s_all.guard_linker == linker):
 				set_guard(id, null)
 		return
 	var s: EnemyCombatState = entries.get(partner_id)
-	if s != null and s.guard_linker == linker:
+	if s != null and s.has_guard and (not is_instance_valid(s.guard_linker) or s.guard_linker == linker):
 		set_guard(partner_id, null)
 
 
@@ -460,7 +470,7 @@ func drop_exposure(id: int, release_mark := true) -> void:
 	var s: EnemyCombatState = entries.get(id)
 	if s == null or not s.has_exposed:
 		return
-	if release_mark:
+	if release_mark and is_instance_valid(s.exposed_mark):
 		_release_mark_node(s.exposed_mark, false)
 	s.has_exposed = false
 	s.exposed_until = -INF
@@ -473,9 +483,11 @@ func drop_exposure(id: int, release_mark := true) -> void:
 
 func acquire_pooled_arc_mark() -> MeshInstance3D:
 	while not _arc_mark_pool.is_empty():
-		var pooled: MeshInstance3D = _arc_mark_pool.pop_back()
-		if is_instance_valid(pooled) and not pooled.is_queued_for_deletion():
-			return pooled
+		var raw: Variant = _arc_mark_pool.pop_back()
+		if is_instance_valid(raw):
+			var pooled: MeshInstance3D = raw
+			if not pooled.is_queued_for_deletion():
+				return pooled
 	return null
 
 
@@ -502,7 +514,7 @@ func set_arc_live(id: int, live_until: float, jumps: int) -> MeshInstance3D:
 		return null
 	s.arc_live_until = live_until
 	s.arc_jumps = jumps
-	return s.arc_mark
+	return s.arc_mark if is_instance_valid(s.arc_mark) else null
 
 
 func is_arc_marked(id: int, clock: float) -> bool:
@@ -524,7 +536,8 @@ func spend_live_arc(id: int, clock: float) -> int:
 		return 0
 	var s: EnemyCombatState = entries[id]
 	s.arc_live_until = -INF
-	_hide_live_belt(s.arc_mark)
+	if is_instance_valid(s.arc_mark):
+		_hide_live_belt(s.arc_mark)
 	return s.arc_jumps
 
 
@@ -550,8 +563,9 @@ func drop_arc_mark(id: int) -> void:
 	var s: EnemyCombatState = entries.get(id)
 	if s == null or not s.has_arc:
 		return
-	_hide_live_belt(s.arc_mark)
-	_release_mark_node(s.arc_mark, true)
+	if is_instance_valid(s.arc_mark):
+		_hide_live_belt(s.arc_mark)
+		_release_mark_node(s.arc_mark, true)
 	s.has_arc = false
 	s.arc_until = -INF
 	s.arc_window = 0.0
@@ -604,7 +618,7 @@ func _step_one_arc(id: int, s: EnemyCombatState, clock: float, alive: bool) -> v
 		return
 	if is_instance_valid(s.arc_mark) and s.arc_window > 0.0:
 		s.arc_mark.set_instance_shader_parameter("left", left / s.arc_window)
-	if s.arc_live_until <= clock:
+	if s.arc_live_until <= clock and is_instance_valid(s.arc_mark):
 		_hide_live_belt(s.arc_mark)
 
 
@@ -661,8 +675,22 @@ func clear_all() -> void:
 
 
 func dispose_pool() -> void:
-	clear_all()
-	for mark in _arc_mark_pool:
-		if is_instance_valid(mark):
+	for s: EnemyCombatState in entries.values():
+		if is_instance_valid(s.exposed_mark) and s.exposed_mark.get_parent() == null:
+			s.exposed_mark.free()
+		if is_instance_valid(s.arc_mark) and s.arc_mark.get_parent() == null:
+			s.arc_mark.free()
+	entries.clear()
+	_shred_count = 0
+	_guard_count = 0
+	_exposed_count = 0
+	_arc_count = 0
+	_pendulum_count = 0
+	_pulled_count = 0
+	_reel_count = 0
+	_boss_add_count = 0
+	for raw: Variant in _arc_mark_pool:
+		if is_instance_valid(raw):
+			var mark: Node = raw
 			mark.free()
 	_arc_mark_pool.clear()

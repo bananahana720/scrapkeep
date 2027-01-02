@@ -24,6 +24,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const T := preload("res://tests/support/t.gd")
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 const BIG := 1.0e9
 const TOL := 1.0e-4
@@ -76,7 +77,7 @@ func _physics_process(_delta: float) -> bool:
 		_t.check("the fraction is declared once on combat", _fraction > 0.0 and _fraction < 1.0,
 			"ARC_MARK_FRACTION %s" % [consts.get("ARC_MARK_FRACTION")])
 		_t.check("the window is declared once on combat", _seconds > 0.0, "ARC_MARK_SECONDS %s" % [consts.get("ARC_MARK_SECONDS")])
-		if _combat.enemy_ledger == null or _fraction <= 0.0 or _seconds <= 0.0:
+		if _ledger_of(_combat) == null or _fraction <= 0.0 or _seconds <= 0.0:
 			_t.eq("every check ran", _t.checks + 1, EXPECTED_CHECKS)
 			quit(_t.verdict())
 			return true
@@ -102,7 +103,7 @@ func _setup() -> void:
 
 
 func _row(enemy: Node3D) -> Dictionary:
-	var s = _combat.enemy_ledger.state_of(enemy.get_instance_id())
+	var s: _M2bLedger.EnemyCombatState = _ledger_of(_combat).state_of(enemy.get_instance_id())
 	if s == null or not s.has_arc:
 		return {}
 	return {"kind": "arc", "id": s.id, "until": s.arc_until, "window": s.arc_window, "radius": s.arc_radius, "mark": s.arc_mark}
@@ -140,7 +141,7 @@ func _run_instant_checks() -> void:
 	var row := _row(marked)
 	_t.check("the arc mark is its own entry kind in the one _exposed table",
 		not row.is_empty() and row.get("kind", "") == "arc" and int(row.get("id", 0)) == marked.get_instance_id()
-			and not _combat.enemy_ledger.is_exposed(marked.get_instance_id(), _combat._clock),
+			and not _ledger_of(_combat).is_exposed(marked.get_instance_id(), _combat._clock),
 		"row %s" % [row])
 	_t.near("the mark lasts the declared window", float(row.get("until", 0.0)) - _combat._clock, _seconds)
 	var arc_again := _mark(marked)
@@ -185,15 +186,15 @@ func _run_instant_checks() -> void:
 	_t.near("a plate-exposed dummy takes BRACE_MULT from a contact", ram_plate, ram_base * MindAttacks.BRACE_MULT, TOL * ram_base)
 	_t.near("a plate-exposed dummy takes base damage from a projectile", shot_plate, shot_base, TOL * shot_base)
 	_t.near("a plate-exposed dummy takes base damage from an area", area_plate, area_base, TOL * area_base)
-	var p_st = _combat.enemy_ledger.state_of(plated.get_instance_id())
+	var p_st: _M2bLedger.EnemyCombatState = _ledger_of(_combat).state_of(plated.get_instance_id())
 	_t.check("the plate row keeps its key and carries no arc kind", p_st != null and p_st.has_exposed and not p_st.has_arc,
 		"exposed %s arc %s" % [p_st != null and p_st.has_exposed, p_st != null and p_st.has_arc])
 	_mark(plated)
 	var both := _dealt(plated, "ram", 20.0, "")
 	calls += 2
 	_t.near("plate and arc on one dummy multiply as two rows", both, ram_base * MindAttacks.BRACE_MULT * _mult(), TOL * ram_base)
-	_t.check("plate and arc rows coexist on one dummy", _combat.enemy_ledger.is_exposed(plated.get_instance_id(), _combat._clock) and not _row(plated).is_empty(),
-		"plate %s arc %s" % [_combat.enemy_ledger.is_exposed(plated.get_instance_id(), _combat._clock), not _row(plated).is_empty()])
+	_t.check("plate and arc rows coexist on one dummy", _ledger_of(_combat).is_exposed(plated.get_instance_id(), _combat._clock) and not _row(plated).is_empty(),
+		"plate %s arc %s" % [_ledger_of(_combat).is_exposed(plated.get_instance_id(), _combat._clock), not _row(plated).is_empty()])
 
 	# 6: one door pass and one enemy_struck per strike call.
 	door.trace_on = false
@@ -300,3 +301,9 @@ func _clear() -> void:
 			e.remove_from_group("enemy")
 			e.queue_free()
 	_spawned.clear()
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

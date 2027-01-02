@@ -45,6 +45,7 @@ const NUMBERS := {
 	"second_bell": ["1s", "50%"], "long_leash": ["8s", "4s"],
 }
 const GAUGE_PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "remembered_cannon"]
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 var _t
 var _game
@@ -397,7 +398,7 @@ func _check_barbed_reel() -> void:
 	var arcs: Array = _combat.effects._arcs
 	_t.check("a short arc is drawn in the pilot's colour", not arcs.is_empty() and arcs[arcs.size() - 1]["color"] == _player.class_color(), "")
 	_t.eq("the jump emits no harpoon_smashed of its own", _smashed, 1)
-	_t.check("the jump's strike is never a reel impact, so nothing is pending", not _combat.enemy_ledger.has_any_reel_hits(), str(_combat.enemy_ledger.has_any_reel_hits()))
+	_t.check("the jump's strike is never a reel impact, so nothing is pending", not _ledger_of(_combat).has_any_reel_hits(), str(_ledger_of(_combat).has_any_reel_hits()))
 	_t.check("planted control: SYNERGY is no reel impact while a ram on the landing is",
 		not _combat.is_reel_impact(Combat.SYNERGY, true) and _combat.is_reel_impact("ram", true), "")
 	# A second harpoon_smashed with no new reel-in impact jumps nothing.
@@ -796,3 +797,9 @@ func _check_leash() -> void:
 	_t.eq("the bite fires the same line, fraction and multiplier with the leash", bite_leash, bite_plain)
 	_hold([])
 	_t.near("the leash scale is 1 without the item", _combat.leash_scale(), 1.0, 0.0)
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

@@ -14,6 +14,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
+const _M2bKest := preload("res://src/combat/kest_kit.gd")
 
 const DEVICES_PATH := "res://src/core/devices.gd"
 const SEED := 8008
@@ -302,7 +303,7 @@ func _check_live_thrown() -> void:
 	var over := 0
 	var mismatch := 0
 	for i in 10:
-		_combat.ultimate.throw_sticky(landing + Vector3(0.0, 0.0, float(i) * 0.4))
+		_kest_of(_combat).throw_sticky(landing + Vector3(0.0, 0.0, float(i) * 0.4))
 		if _combat.sticky.live().size() > _devices().cap("sticky"):
 			over += 1
 		if _devices().count("sticky") != _combat.sticky.live().size():
@@ -609,3 +610,9 @@ func _check_run_end_empty(label: String, ids: Dictionary, booms: int) -> void:
 		_t.eq("%s %s refill count zero" % [label, kind], _devices().refilling(kind), 0)
 		_t.eq("%s %s ledger id absent" % [label, kind], _devices().kind_of(ids[kind]), "")
 	_t.eq("%s never detonates" % label, booms, 0)
+
+
+func _kest_of(host: Variant) -> _M2bKest:
+	var obj: Object = host
+	var k: _M2bKest = obj.get("ultimate")
+	return k

@@ -1,11 +1,16 @@
 extends "res://src/combat/ultimate.gd"
 
 const Sticky := preload("res://src/combat/sticky.gd")
+const CombatHost := preload("res://src/combat/combat_host.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const GameContext := preload("res://src/core/context.gd")
 const Devices := preload("res://src/core/devices.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const Indicator := preload("res://src/movement/indicator.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const WeaponFeelProfile := preload("res://src/core/weapon_feel_profile.gd")
 const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
@@ -676,170 +681,190 @@ func refresh_fuse_trace(seconds := Weapons.KEST_FUSE_TRACE_HOLD_S) -> void:
 
 
 func step_fuse_trace(delta: float, is_kest: bool, scan_fn: Callable) -> void:
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
 	if not is_kest:
 		trace_left = 0.0
 		if not _trace_cleared:
 			_trace_cleared = true
 			last_trace = {}
-			var hfx_c: Variant = combat.hero_fx()
+			var hfx_c: Node = c.hero_fx()
 			if hfx_c != null:
-				hfx_c.clear_kest_fuse_trace()
+				hfx_c.call("clear_kest_fuse_trace")
 		return
 	trace_left = maxf(0.0, trace_left - delta)
-	var wg: Variant = ctx.player.abilities.gauge(AbilityState.WEAPON)
-	var drawing: bool = (wg != null and wg.charging) or bool(ctx.player.air_draw_active)
+	var abilities: AbilityState = gctx.player.abilities
+	var wg: AbilityState.Gauge = abilities.gauge(AbilityState.WEAPON)
+	var drawing: bool = (wg != null and wg.charging) or bool(gctx.player.air_draw_active)
 	if not drawing and trace_left <= 0.0:
 		if not _trace_cleared:
 			_trace_cleared = true
-			var hfx_c: Variant = combat.hero_fx()
+			var hfx_c: Node = c.hero_fx()
 			if hfx_c != null:
-				hfx_c.clear_kest_fuse_trace()
+				hfx_c.call("clear_kest_fuse_trace")
 		return
 	_trace_cleared = false
 	last_trace = scan_fn.call()
-	var hfx: Variant = combat.hero_fx()
+	var hfx: Node = c.hero_fx()
 	if hfx != null:
-		hfx.set_kest_fuse_trace(last_trace)
+		hfx.call("set_kest_fuse_trace", last_trace)
 
 
-func step_sticky_weapon(intent: Variant, delta: float, shots: Array = []) -> void:
-	var abilities: AbilityState = ctx.player.abilities
-	var gauge: Variant = abilities.gauge(AbilityState.WEAPON)
+func step_sticky_weapon(intent: Intent, delta: float, shots: Array = []) -> void:
+	var gctx: GameContext = ctx
+	var abilities: AbilityState = gctx.player.abilities
+	var gauge: AbilityState.Gauge = abilities.gauge(AbilityState.WEAPON)
 	if gauge == null:
 		return
-	var p: Resource = _lob_pattern()
+	var p: Pattern = _lob_pattern()
 	if p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
 		_step_lob_snap(abilities, gauge, p, intent, delta, shots)
 		return
 	if not gauge.charging and (intent.fire_pressed or intent.fire_held) and abilities.ready(AbilityState.WEAPON):
 		gauge.begin()
+	var ind: Indicator = gctx.player.indicator
 	if not gauge.charging:
-		ctx.player.indicator.clear("weapon")
-		ctx.player.indicator.clear("landing")
+		ind.clear("weapon")
+		ind.clear("landing")
 		return
 	if not gauge.step(delta, intent.fire_held):
 		_draw_throw(_throw_landing(gauge.fraction()))
 		return
-	var landing := _throw_landing(gauge.fired_fraction)
-	_draw_throw(landing)
-	if _cancel_if_blocked(abilities, landing):
+	var drop_info := _throw_landing(gauge.fired_fraction)
+	_draw_throw(drop_info)
+	if _cancel_if_blocked(abilities, drop_info):
 		return
-	abilities.spend(AbilityState.WEAPON)
-	throw_sticky(landing["point"])
+	var _spent := abilities.spend(AbilityState.WEAPON)
+	throw_sticky(drop_info["point"])
 
 
-func _step_lob_snap(abilities: AbilityState, gauge: Variant, p: Resource, intent: Variant, delta: float, shots: Array) -> void:
+func _step_lob_snap(abilities: AbilityState, gauge: AbilityState.Gauge, p: Pattern, intent: Intent, delta: float, shots: Array) -> void:
 	if _handle_lob_snap_shots(abilities, gauge, shots):
 		return
-	var snap: Dictionary = combat.weapon_driver.state_snapshot()
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
+	var snap: Dictionary = c.weapon_driver.state_snapshot()
 	var snap_locked: bool = bool(snap.get("snap_locked", false))
 	var can_open: bool = abilities.ready(AbilityState.WEAPON) and not snap_locked \
-		and (float(p.floor_s) <= 0.601 or float(snap.get("cooldown", 0.0)) <= 0.0)
+		and (p.floor_s <= 0.601 or float(snap.get("cooldown", 0.0)) <= 0.0)
 	var want_open: bool = intent.fire_pressed or (intent.fire_held and not snap_locked) or bool(snap.get("buffered", false))
 	if not gauge.charging and want_open and can_open:
-		combat.weapon_driver.consume_buffer()
+		c.weapon_driver.consume_buffer()
 		gauge.begin()
-	combat.weapon_driver.set_lob_charging(gauge.charging)
+	c.weapon_driver.set_lob_charging(gauge.charging)
+	var ind: Indicator = gctx.player.indicator
 	if not gauge.charging:
-		ctx.player.indicator.clear("weapon")
-		ctx.player.indicator.clear("landing")
+		ind.clear("weapon")
+		ind.clear("landing")
 		return
 	var held_before: float = gauge.held
 	var primer_hot: bool = bool(snap.get("primer_hot", false))
 	if not gauge.step(delta, intent.fire_held):
-		combat.weapon_driver.set_lob_charging(gauge.charging)
+		c.weapon_driver.set_lob_charging(gauge.charging)
 		_draw_throw(_throw_landing(gauge.fraction(), gauge.held), gauge.fraction(), primer_hot)
 		return
-	combat.weapon_driver.set_lob_charging(false)
-	var landing := _throw_landing(gauge.fired_fraction, held_before)
-	_draw_throw(landing, gauge.fired_fraction, primer_hot)
-	if _cancel_if_blocked(abilities, landing):
+	c.weapon_driver.set_lob_charging(false)
+	var drop_info := _throw_landing(gauge.fired_fraction, held_before)
+	_draw_throw(drop_info, gauge.fired_fraction, primer_hot)
+	if _cancel_if_blocked(abilities, drop_info):
 		return
-	abilities.spend(AbilityState.WEAPON)
-	var tok: int = combat.weapon_driver.commit_lob_throw(1.0, primer_hot, not ctx.player.state.on_floor())
-	throw_sticky(landing["point"], tok, bool(landing.get("tail_drop", false)), gauge.fired_fraction, primer_hot)
+	var _spent := abilities.spend(AbilityState.WEAPON)
+	var tok: int = c.weapon_driver.commit_lob_throw(1.0, primer_hot, not gctx.player.state.on_floor())
+	throw_sticky(drop_info["point"], tok, bool(drop_info.get("tail_drop", false)), gauge.fired_fraction, primer_hot)
 
 
-func _handle_lob_snap_shots(abilities: AbilityState, gauge: Variant, shots: Array) -> bool:
+func _handle_lob_snap_shots(abilities: AbilityState, gauge: AbilityState.Gauge, shots: Array) -> bool:
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
+	var ind: Indicator = gctx.player.indicator
+	var st: Sticky = c.sticky_host()
 	for shot: Dictionary in shots:
 		var skind := String(shot.get("kind", ""))
 		if skind == WeaponDriver.SHOT_SNAP or skind == WeaponDriver.SHOT_SNAP_AIRBURST:
 			if gauge.charging:
-				gauge.cancel()
-			ctx.player.indicator.clear("weapon")
-			ctx.player.indicator.clear("landing")
+				var _cancelled := gauge.cancel()
+			ind.clear("weapon")
+			ind.clear("landing")
 			var tok: int = int(shot.get("token", 0))
-			var targets: Array = []
-			for c: Dictionary in combat.sticky.live():
-				if tok <= 0 or int(c.get("snap_token", 0)) == tok:
-					targets.append(c)
-			for c in targets:
-				detonate(combat.sticky.take(c), true, shot)
+			var targets: Array[Dictionary] = []
+			for charge_item: Dictionary in st.live():
+				if tok <= 0 or int(charge_item.get("snap_token", 0)) == tok:
+					targets.append(charge_item)
+			for charge_item: Dictionary in targets:
+				detonate(st.take(charge_item), true, shot)
 			return true
 		if skind == WeaponDriver.SHOT_MISFIRE:
 			if gauge.charging:
-				gauge.cancel()
-			combat.weapon_driver.set_lob_charging(false)
-			ctx.player.indicator.clear("weapon")
-			ctx.player.indicator.clear("landing")
-			abilities.spend(AbilityState.WEAPON)
+				var _cancelled := gauge.cancel()
+			c.weapon_driver.set_lob_charging(false)
+			ind.clear("weapon")
+			ind.clear("landing")
+			var _spent := abilities.spend(AbilityState.WEAPON)
 			var dud_land := _throw_landing(0.0, 0.0)
 			throw_sticky(dud_land["point"], 0, true, 0.0, false, float(shot.get("damage_mult", 0.70)))
 			return true
 	return false
 
 
-func _cancel_if_blocked(abilities: AbilityState, landing: Dictionary) -> bool:
-	if bool(landing["blocked"]):
-		ctx.player.indicator.collapse("weapon")
-		ctx.player.indicator.collapse("landing")
-		ctx.events.gauge_cancelled.emit(abilities.id_of(AbilityState.WEAPON), "blocked")
+func _cancel_if_blocked(abilities: AbilityState, drop_info: Dictionary) -> bool:
+	var gctx: GameContext = ctx
+	var ind: Indicator = gctx.player.indicator
+	if bool(drop_info["blocked"]):
+		ind.collapse("weapon")
+		ind.collapse("landing")
+		gctx.events.gauge_cancelled.emit(abilities.id_of(AbilityState.WEAPON), "blocked")
 		return true
-	ctx.player.indicator.clear("weapon")
-	ctx.player.indicator.clear("landing")
+	ind.clear("weapon")
+	ind.clear("landing")
 	return false
 
 
 func _throw_origin() -> Vector3:
-	return ctx.player.ball_position() + combat.flat_aim() * MUZZLE + Vector3.UP * 0.6
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
+	return gctx.player.ball_position() + c.flat_aim() * MUZZLE + Vector3.UP * 0.6
 
 
-func _lob_pattern() -> Resource:
-	var abilities: AbilityState = ctx.player.abilities
-	return combat.pattern_of(abilities.cap(AbilityState.WEAPON, "pattern", abilities.id_of(AbilityState.WEAPON)))
+func _lob_pattern() -> Pattern:
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
+	var abilities: AbilityState = gctx.player.abilities
+	return c.pattern_of(String(abilities.cap(AbilityState.WEAPON, "pattern", abilities.id_of(AbilityState.WEAPON))))
 
 
 func _throw_landing(f: float, held_s := -1.0) -> Dictionary:
-	var p: Resource = _lob_pattern()
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
+	var p: Pattern = _lob_pattern()
 	var tail_drop := false
 	var flat: Vector3
 	if p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
 		var hold_time := held_s if held_s >= 0.0 else f * Weapons.STICKY_CHARGE_MAX
-		var ride: bool = combat.knob("blast_ride")
+		var ride: bool = bool(c.knob("blast_ride"))
 		if hold_time < (Weapons.RIDE_TAP_S if ride else Weapons.STICKY_TAIL_HOLD_S):
 			tail_drop = true
-			var pv: Vector3 = ctx.player.planar_velocity()
-			var tail_dir: Vector3 = -pv.normalized() if pv.length() > 0.5 else -combat.flat_aim()
-			flat = ctx.player.ball_position() + tail_dir * Weapons.STICKY_TAIL_OFFSET
+			var pv: Vector3 = gctx.player.planar_velocity()
+			var tail_dir: Vector3 = -pv.normalized() if pv.length() > 0.5 else -c.flat_aim()
+			flat = gctx.player.ball_position() + tail_dir * Weapons.STICKY_TAIL_OFFSET
 			if ride:
 				return {"point": flat + Vector3.DOWN * 0.6, "blocked": false, "tail_drop": true}
 		else:
-			var reach := AbilityState.Gauge.scaled(f, 0.0, p.range_m * ctx.tuning.mod("weapon_range"))
-			flat = ctx.player.ball_position() + combat.flat_aim() * reach
+			var reach := AbilityState.Gauge.scaled(f, 0.0, p.range_m * gctx.tuning.mod("weapon_range"))
+			flat = gctx.player.ball_position() + c.flat_aim() * reach
 	else:
-		var reach := AbilityState.Gauge.scaled(f, Weapons.STICKY_THROW_MIN, p.range_m * ctx.tuning.mod("weapon_range"))
-		flat = ctx.player.ball_position() + combat.flat_aim() * reach
-	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
+		var reach := AbilityState.Gauge.scaled(f, Weapons.STICKY_THROW_MIN, p.range_m * gctx.tuning.mod("weapon_range"))
+		flat = gctx.player.ball_position() + c.flat_aim() * reach
+	var space: PhysicsDirectSpaceState3D = gctx.root.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(flat + Vector3.UP * 30.0, flat + Vector3.DOWN * 60.0, 1))
 	if hit.is_empty():
 		return {"point": flat + Vector3.DOWN * 0.9, "blocked": true, "tail_drop": tail_drop}
 	return {"point": hit["position"], "blocked": false, "tail_drop": tail_drop}
 
 
-static func sticky_ballistic_opts_from(origin: Vector3, feel: WeaponFeelProfile, landing: Vector3, frac: float, primer_hot: bool) -> Dictionary:
+static func sticky_ballistic_opts_from(origin: Vector3, feel: WeaponFeelProfile, drop_at: Vector3, frac: float, primer_hot: bool) -> Dictionary:
 	var pace := lerpf(feel.sticky_speed_range.x, feel.sticky_speed_range.y, clampf(frac, 0.0, 1.0)) * (1.25 if primer_hot else 1.0)
-	var flight := clampf(origin.distance_to(landing) / pace, 0.2, 1.4)
-	var vel := (landing - origin) / flight + Vector3.UP * (0.5 * float(feel.gravity_mps2) * flight)
+	var flight := clampf(origin.distance_to(drop_at) / pace, 0.2, 1.4)
+	var vel := (drop_at - origin) / flight + Vector3.UP * (0.5 * float(feel.gravity_mps2) * flight)
 	return {
 		"velocity": vel, "gravity": float(feel.gravity_mps2), "bounces": int(feel.skip_bounces),
 		"restitution": float(feel.sticky_restitution), "stick_normal_y": float(feel.sticky_stick_normal_y),
@@ -848,107 +873,121 @@ static func sticky_ballistic_opts_from(origin: Vector3, feel: WeaponFeelProfile,
 	}
 
 
-func _draw_throw(landing: Dictionary, frac := -1.0, primer_hot := false) -> void:
-	var at: Vector3 = landing["point"]
-	var blocked: bool = landing["blocked"]
+func _draw_throw(drop_info: Dictionary, frac := -1.0, primer_hot := false) -> void:
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
+	var at: Vector3 = drop_info["point"]
+	var blocked: bool = bool(drop_info["blocked"])
 	var feel: WeaponFeelProfile = WeaponFeelRegistry.profile_for(Weapons.STICKY_CHARGE)
 	var origin := _throw_origin()
 	var pts: PackedVector3Array
-	if feel != null and bool(feel.recoil_ballistics_enabled) and not bool(landing.get("tail_drop", false)) and frac >= 0.0:
+	if feel != null and bool(feel.recoil_ballistics_enabled) and not bool(drop_info.get("tail_drop", false)) and frac >= 0.0:
 		var bopts := sticky_ballistic_opts_from(origin, feel, at, frac, primer_hot)
 		pts = Sticky.arc_points_ballistic(origin, bopts["velocity"], float(bopts["flight"]), float(bopts["gravity"]))
 	else:
 		pts = Sticky.arc_points(origin, at)
-	ctx.player.indicator.set_shape("weapon", ctx.player.yours({"kind": "arc", "points": pts, "blocked": blocked}))
-	ctx.player.indicator.set_shape("landing", ctx.player.yours({"kind": "ring", "centre": at,
-		"radius": float(_lob_pattern().bolt_radius) * float(combat.mass_radius_scale()), "blocked": blocked}))
+	var ind: Indicator = gctx.player.indicator
+	ind.set_shape("weapon", gctx.player.yours({"kind": "arc", "points": pts, "blocked": blocked}))
+	ind.set_shape("landing", gctx.player.yours({"kind": "ring", "centre": at,
+		"radius": _lob_pattern().bolt_radius * c.mass_radius_scale(), "blocked": blocked}))
 
 
-func throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false, frac := 0.5, primer_hot := false, dmg_mult := 1.0) -> void:
-	var p: Resource = _lob_pattern()
-	var ability_lob: int = ctx.player.abilities.cap(AbilityState.WEAPON, "lob", 1)
-	var count: int = maxi(ability_lob, int(p.count) if p != null else 1)
+func throw_sticky(drop_at: Vector3, snap_token := 0, tail_drop := false, frac := 0.5, primer_hot := false, dmg_mult := 1.0) -> void:
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
+	var st: Sticky = c.sticky_host()
+	var devs: Devices = c.devices_host()
+	var p: Pattern = _lob_pattern()
+	var abilities: AbilityState = gctx.player.abilities
+	var ability_lob: int = int(abilities.cap(AbilityState.WEAPON, "lob", 1))
+	var count: int = maxi(ability_lob, p.count if p != null else 1)
 	var origin := _throw_origin()
-	var crit: bool = combat.cloak_left > 0.0
-	var damage: float = float(p.damage) * float(combat.damage_mod(Weapons.STICKY_CHARGE)) * float(combat.cloak_shot()) * dmg_mult
-	var ring: float = float(p.bolt_radius) * float(combat.mass_radius_scale())
+	var crit: bool = c.cloak_left > 0.0
+	var damage: float = p.damage * c.damage_mod(Weapons.STICKY_CHARGE) * c.cloak_shot() * dmg_mult
+	var ring: float = p.bolt_radius * c.mass_radius_scale()
 	var radius: float = ring * (Weapons.RAIN_RADIUS if ability_lob > 1 else 1.0)
 	if ability_lob > 1:
 		damage *= Weapons.RAIN_DAMAGE / float(ability_lob)
-	var live_cap: int = int(p.max_live) if (p != null and int(p.max_live) > 0) else int(combat.knob("sticky_max_live"))
-	if combat.sticky.waits:
+	var live_cap: int = p.max_live if (p != null and p.max_live > 0) else int(c.knob("sticky_max_live"))
+	if st.waits:
 		live_cap = Sticky.WAIT_LIVE
-	combat.devices.set_cap(Devices.STICKY, live_cap if combat.sticky.waits else live_cap * count)
+	devs.set_cap(Devices.STICKY, live_cap if st.waits else live_cap * count)
 	var feel: WeaponFeelProfile = WeaponFeelRegistry.profile_for(Weapons.STICKY_CHARGE)
 	var use_bal := feel != null and bool(feel.recoil_ballistics_enabled) and not tail_drop
-	var eff_win: Vector2 = combat.weapon_driver.state_snapshot().get("window_range", p.window_s if p != null else Vector2.ZERO)
+	var eff_win: Vector2 = c.weapon_driver.state_snapshot().get("window_range", p.window_s if p != null else Vector2.ZERO)
 	var scatter_r: float = ring if ability_lob > 1 else minf(ring * 0.55, 1.4)
-	_spawn_sticky_volley(origin, landing, count, scatter_r, damage, radius, crit, snap_token, tail_drop, frac, primer_hot, p, feel, use_bal, eff_win)
+	_spawn_sticky_volley(origin, drop_at, count, scatter_r, damage, radius, crit, snap_token, tail_drop, frac, primer_hot, p, feel, use_bal, eff_win)
 	if feel != null and bool(feel.recoil_ballistics_enabled):
-		var aim_fwd: Vector3 = ctx.aim_forward()
-		var throw_dir: Vector3 = aim_fwd.normalized() if aim_fwd.length_squared() > 0.01 else combat.flat_aim()
-		var _kick: Variant = combat.apply_weapon_recoil(feel, throw_dir, {"kind": WeaponDriver.SHOT_THROW, "primer_hot": primer_hot})
-	combat.volleys += 1
-	combat.last_shot = {"weapon_id": Weapons.STICKY_CHARGE, "from": origin, "to": landing, "point": landing,
-		"blocked": false, "bolts": count, "volley": combat.volleys, "radius": radius, "tail_drop": tail_drop,
+		var aim_fwd: Vector3 = gctx.aim_forward()
+		var throw_dir: Vector3 = aim_fwd.normalized() if aim_fwd.length_squared() > 0.01 else c.flat_aim()
+		var _kick := c.apply_weapon_recoil(feel, throw_dir, {"kind": WeaponDriver.SHOT_THROW, "primer_hot": primer_hot})
+	c.volleys += 1
+	c.last_shot = {"weapon_id": Weapons.STICKY_CHARGE, "from": origin, "to": drop_at, "point": drop_at,
+		"blocked": false, "bolts": count, "volley": c.volleys, "radius": radius, "tail_drop": tail_drop,
 		"primer_hot": primer_hot, "misfire": dmg_mult < 0.99}
 	refresh_fuse_trace()
-	ctx.events.shot_fired.emit(Weapons.STICKY_CHARGE, origin, landing)
+	gctx.events.shot_fired.emit(Weapons.STICKY_CHARGE, origin, drop_at)
 
 
-func _spawn_sticky_volley(origin: Vector3, landing: Vector3, count: int, scatter_r: float, damage: float, radius: float,
+func _spawn_sticky_volley(origin: Vector3, drop_at: Vector3, count: int, scatter_r: float, damage: float, radius: float,
 		crit: bool, snap_token: int, tail_drop: bool, frac: float, primer_hot: bool,
-		p: Resource, feel: WeaponFeelProfile, use_bal: bool, eff_win: Vector2) -> void:
-	var clock: float = combat.clock_now()
+		p: Pattern, feel: WeaponFeelProfile, use_bal: bool, eff_win: Vector2) -> void:
+	var c: CombatHost = combat
+	var st: Sticky = c.sticky_host()
+	var devs: Devices = c.devices_host()
+	var clock: float = c.clock_now()
 	for i in count:
-		var live: Array = combat.sticky.live()
-		if live.size() >= combat.devices.cap(Devices.STICKY):
-			var oldest: Dictionary = combat.sticky.take(live[0])
-			if not combat.sticky.waits:
+		var live: Array = st.live()
+		if live.size() >= devs.cap(Devices.STICKY):
+			var oldest: Dictionary = st.take(live[0])
+			if not st.waits:
 				detonate(oldest)
-		var spot := landing
+		var spot := drop_at
 		if count > 1:
 			var angle := TAU * float(i) / float(count)
-			spot = landing + Vector3(cos(angle), 0.0, sin(angle)) * scatter_r
+			spot = drop_at + Vector3(cos(angle), 0.0, sin(angle)) * scatter_r
 		var bopts := sticky_ballistic_opts_from(origin, feel, spot, frac, primer_hot) if use_bal else {}
-		var thrown: Dictionary = combat.sticky.throw(origin, spot, damage, radius, combat.knob("sticky_fuse"), crit,
-			combat.knob("sticky_reach"), clock, combat.knob("sticky_ride"), tail_drop, bopts)
+		var thrown: Dictionary = st.throw(origin, spot, damage, radius, float(c.knob("sticky_fuse")), crit,
+			float(c.knob("sticky_reach")), clock, float(c.knob("sticky_ride")), tail_drop, bopts)
 		thrown["_source"] = "weapon"
 		if snap_token > 0 and p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
-			thrown["snap_mult"] = float(p.window_mult)
-			if combat.sticky.waits:
-				combat.weapon_driver.notify_lob_charge_gone(snap_token)
+			thrown["snap_mult"] = p.window_mult
+			if st.waits:
+				c.weapon_driver.notify_lob_charge_gone(snap_token)
 			else:
-				combat.sticky.set_snap_cue(thrown, eff_win, snap_token)
-		if tail_drop and combat.knob("blast_ride"):
-			detonate(combat.sticky.take(thrown))
+				st.set_snap_cue(thrown, eff_win, snap_token)
+		if tail_drop and bool(c.knob("blast_ride")):
+			detonate(st.take(thrown))
 
 
-func detonate(charge: Dictionary, snapped := false, snap_shot := {}) -> void:
+func detonate(charge: Dictionary, is_snapped := false, snap_shot := {}) -> void:
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
 	var at: Vector3 = charge["pos"]
-	var stats := _detonate_stats(charge, snapped, snap_shot)
+	var stats := _detonate_stats(charge, is_snapped, snap_shot)
 	var radius: float = float(stats["radius"])
 	var damage: float = float(stats["damage"])
 	var knock: float = float(stats["knock"])
 	var charge_src: String = String(charge["_source"]) if charge.has("_source") else "weapon"
 	var on_metal := _apply_detonate_hits(charge, at, radius, damage, knock, charge_src)
-	combat.show_detonate_rings(at, radius, snapped)
+	c.show_detonate_rings(at, radius, is_snapped)
 	if charge_src != "item_proc":
-		combat.effects.blast(at, radius, "metal" if on_metal else String(combat.stuff_under(at)))
-	ctx.break_props(at, radius, "sticky")
-	ctx.events.sticky_detonated.emit(at, charge["crit"])
-	if charge_src != "item_proc" and combat.synergy_live("pack_relay"):
-		combat.trigger_pack_relay(at, "sticky")
+		c.effects_host().blast(at, radius, "metal" if on_metal else c.stuff_under(at))
+	gctx.break_props(at, radius, "sticky")
+	gctx.events.sticky_detonated.emit(at, bool(charge["crit"]))
+	if charge_src != "item_proc" and c.synergy_live("pack_relay"):
+		var _relayed := c.trigger_pack_relay(at, "sticky")
 	rocket_jump(at)
-	combat.start_cloak()
-	_after_detonate_chain(charge, at, snapped)
+	c.start_cloak()
+	_after_detonate_chain(charge, at, is_snapped)
 
 
-func _detonate_stats(charge: Dictionary, snapped: bool, snap_shot: Dictionary) -> Dictionary:
+func _detonate_stats(charge: Dictionary, is_snapped: bool, snap_shot: Dictionary) -> Dictionary:
+	var c: CombatHost = combat
 	var radius: float = float(charge["radius"])
 	var damage: float = float(charge["damage"])
 	var knock: float = float(Weapons.BASE[Weapons.STICKY_CHARGE]["knock"])
-	if snapped:
+	if is_snapped:
 		if not snap_shot.is_empty() and String(snap_shot.get("kind", "")) == WeaponDriver.SHOT_SNAP_AIRBURST:
 			damage *= float(snap_shot.get("damage_mult", Weapons.STICKY_SNAP_MULT))
 			radius *= float(snap_shot.get("radius_mult", Weapons.STICKY_SNAP_RADIUS_MULT))
@@ -957,74 +996,81 @@ func _detonate_stats(charge: Dictionary, snapped: bool, snap_shot: Dictionary) -
 			damage *= float(charge.get("snap_mult", Weapons.STICKY_SNAP_MULT))
 			radius *= Weapons.STICKY_SNAP_RADIUS_MULT
 			knock *= Weapons.STICKY_SNAP_KNOCK_MULT
-	if combat.knob("blast_ride") and not charge.has("_kest_cast"):
+	if bool(c.knob("blast_ride")) and not charge.has("_kest_cast"):
 		damage *= Weapons.RIDE_DAMAGE
-	var clock: float = combat.clock_now()
-	if combat.knob("sticky_grow"):
+	var clock: float = c.clock_now()
+	if bool(c.knob("sticky_grow")):
 		damage *= 1.0 + Weapons.GROW_PER_SECOND * minf(Weapons.GROW_MAX_SECONDS, clock - float(charge.get("born", clock)))
 	if bool(charge.get("relay_overclock", false)):
-		damage *= 1.55 if combat.evolution_live("command_grid") else 1.35
+		damage *= 1.55 if c.evolution_live("command_grid") else 1.35
 	return {"radius": radius, "damage": damage, "knock": knock}
 
 
 func _apply_detonate_hits(charge: Dictionary, at: Vector3, radius: float, damage: float, knock: float, charge_src: String) -> bool:
+	var c: CombatHost = combat
 	var on_metal := false
 	var reach := radius * (1.0 + AbilityState.FORGIVENESS)
-	var candidates: Array = combat.spatial_hash.query_line(at, at, reach) if combat.spatial_hash.size() > 0 else combat.enemies_pool()
-	var clock: float = combat.clock_now()
-	for enemy in candidates:
-		if enemy.is_dead():
+	var candidates: Array = c.spatial_hash.query_line(at, at, reach) if c.spatial_hash.size() > 0 else c.enemies_pool()
+	var clock: float = c.clock_now()
+	for enemy: Node3D in candidates:
+		if bool(enemy.call("is_dead")):
 			continue
-		var gap := Footprint.body_gap(enemy, at, float(combat.hull_of(enemy)))
+		var gap := Footprint.body_gap(enemy, at, c.hull_of(enemy))
 		if gap > reach:
 			continue
 		var dealt := damage
 		if float(enemy.get("plating") if enemy.get("plating") != null else 0.0) > 0.0:
-			dealt *= float(combat.knob("sticky_breach"))
+			dealt *= float(c.knob("sticky_breach"))
 		on_metal = on_metal or gap < STUFF_REACH
-		if combat.enemy_ledger.is_marked(enemy.get_instance_id(), clock):
+		if c.enemy_ledger.is_marked(enemy.get_instance_id(), clock):
 			dealt *= Weapons.MARK_BONUS
 		if charge.has("_kest_cast"):
-			blast_hit(charge, enemy, dealt, at)
+			var _bh := blast_hit(charge, enemy, dealt, at)
 		else:
-			combat.hit_target(enemy, "sticky", dealt, enemy.global_position - at, knock, "", charge_src)
+			c.hit_target(enemy, "sticky", dealt, enemy.global_position - at, knock, "", charge_src)
 	return on_metal
 
 
-func _after_detonate_chain(charge: Dictionary, at: Vector3, snapped: bool) -> void:
+func _after_detonate_chain(charge: Dictionary, at: Vector3, is_snapped: bool) -> void:
+	var c: CombatHost = combat
+	var st: Sticky = c.sticky_host()
 	var tok: int = int(charge.get("snap_token", 0))
-	if tok > 0 and not snapped:
+	if tok > 0 and not is_snapped:
 		var still_live := false
-		for other in combat.sticky.charges:
+		for other: Dictionary in st.charges:
 			if int(other.get("snap_token", 0)) == tok:
 				still_live = true
 				break
 		if not still_live:
-			combat.weapon_driver.notify_lob_charge_gone(tok)
-	var chain_r := float(combat.knob("sticky_chain"))
+			c.weapon_driver.notify_lob_charge_gone(tok)
+	var chain_r := float(c.knob("sticky_chain"))
 	if chain_r <= 0.0:
 		return
-	var live: Array = combat.sticky.charges.duplicate()
+	var live: Array = st.charges.duplicate()
 	live.append_array(caught_charges())
-	for other in live:
+	for other: Dictionary in live:
 		var inert: bool = bool(other["_inert"]) if other.has("_inert") else false
-		if inert or (not combat.sticky.charges.has(other) and not caught_charges().has(other)):
+		if inert or (not st.charges.has(other) and not caught_charges().has(other)):
 			continue
-		if (other["pos"] as Vector3).distance_to(at) <= chain_r:
-			detonate(combat.sticky.take(other) if combat.sticky.charges.has(other) else take_charge(other))
+		var other_pos: Vector3 = other["pos"]
+		if other_pos.distance_to(at) <= chain_r:
+			detonate(st.take(other) if st.charges.has(other) else take_charge(other))
 
 
 func rocket_jump(at: Vector3) -> void:
-	var player: Variant = ctx.player
-	if not player.abilities.cap(AbilityState.MOVEMENT, "rocket", false) or rocket_left > 0.0:
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
+	var player: PlayerBall = gctx.player
+	var abilities: AbilityState = player.abilities
+	if not bool(abilities.cap(AbilityState.MOVEMENT, "rocket", false)) or rocket_left > 0.0:
 		return
-	if not player.intent.jump_held and not combat.knob("rocket_auto"):
+	if not player.intent.jump_held and not bool(c.knob("rocket_auto")):
 		return
 	var away: Vector3 = player.ball_position() - at
 	var reach := away.length()
 	if reach > Weapons.ROCKET_REACH:
 		return
-	if combat.knob("blast_ride"):
+	if bool(c.knob("blast_ride")):
 		_ride_blast(at)
 		return
 	var dir := ((away.normalized() if reach > 0.01 else Vector3.ZERO) + Vector3.UP).normalized()
@@ -1033,38 +1079,43 @@ func rocket_jump(at: Vector3) -> void:
 	var gain := maxf(0.0, speed - v.dot(dir))
 	player.add_external_accel(dir * gain / get_physics_process_delta_time())
 	rocket_left = AbilityState.floored(Weapons.ROCKET_COOLDOWN, rocket_cooldown_scale)
-	ctx.events.rocket_jumped.emit(at, speed)
+	gctx.events.rocket_jumped.emit(at, speed)
 
 
 func _ride_blast(at: Vector3) -> void:
-	var player: Variant = ctx.player
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
+	var player: PlayerBall = gctx.player
 	var v: Vector3 = player.state.velocity
 	var flat: Vector3 = player.planar_velocity()
-	var way: Vector3 = flat.normalized() if flat.length() > 1.0 else combat.flat_aim()
+	var way: Vector3 = flat.normalized() if flat.length() > 1.0 else c.flat_aim()
 	var dir := (way + Vector3.UP * Weapons.RIDE_LIFT).normalized()
 	var along := v.dot(dir)
 	var speed := maxf(along, minf(Augments.LAUNCH_CEILING, maxf(Weapons.ROCKET_MIN, along + Weapons.RIDE_PUSH)))
 	player.add_external_accel(dir * (speed - along) / get_physics_process_delta_time())
 	player.keep_chain()
 	rocket_left = AbilityState.floored(Weapons.RIDE_COOLDOWN, rocket_cooldown_scale)
-	ctx.events.rocket_jumped.emit(at, speed)
+	gctx.events.rocket_jumped.emit(at, speed)
 
 
 func on_demo_slammed(at: Vector3) -> void:
-	if not ctx.flow.in_play():
+	var c: CombatHost = combat
+	var gctx: GameContext = ctx
+	if not bool(gctx.flow.call("in_play")):
 		return
-	var heading: Vector3 = ctx.player.planar_velocity()
+	var heading: Vector3 = gctx.player.planar_velocity()
 	var turn := atan2(heading.z, heading.x) if heading.length() > 0.5 else 0.0
-	var count: int = combat.knob("mini_count")
-	var scale := clampf(ctx.player.kit.slam_landed / Weapons.DIVE_FALL, 1.0, Weapons.DIVE_MAX) if combat.knob("slam_fall_scale") else 1.0
-	var linger: float = combat.knob("mini_linger")
-	var mass_scale: float = combat.mass_radius_scale()
-	var clock: float = combat.clock_now()
+	var count: int = int(c.knob("mini_count"))
+	var scale := clampf(gctx.player.kit.slam_landed / Weapons.DIVE_FALL, 1.0, Weapons.DIVE_MAX) if bool(c.knob("slam_fall_scale")) else 1.0
+	var linger: float = float(c.knob("mini_linger"))
+	var mass_scale: float = c.mass_radius_scale()
+	var clock: float = c.clock_now()
+	var st: Sticky = c.sticky_host()
 	for i in count:
 		var angle := turn + TAU * float(i) / float(count)
 		var spot := at + Vector3(cos(angle), 0.0, sin(angle)) * Weapons.MINI_SPREAD * sqrt(scale)
-		var slam_charge: Dictionary = combat.sticky.drop(spot, Weapons.MINI_DAMAGE * scale * float(combat.damage_mod(Weapons.STICKY_CHARGE)),
+		var slam_charge: Dictionary = st.drop(spot, Weapons.MINI_DAMAGE * scale * c.damage_mod(Weapons.STICKY_CHARGE),
 			Weapons.MINI_RADIUS * sqrt(scale) * mass_scale,
 			linger if linger > 0.0 else Weapons.MINI_FUSE, 0.0 if linger > 0.0 else Weapons.MINI_ARM,
-			combat.knob("sticky_reach"), clock)
+			float(c.knob("sticky_reach")), clock)
 		slam_charge["_source"] = "drop_or_slam"

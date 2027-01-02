@@ -31,6 +31,8 @@ const T := preload("res://tests/support/t.gd")
 
 const DT := 1.0 / 60.0
 const EXPECTED_CHECKS := 47
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
+const _M2bCannon := preload("res://src/combat/cannon_kit.gd")
 
 var _t := T.new("w47_h2_heroes_test")
 var _game
@@ -113,7 +115,7 @@ func _switch_pilot(class_id: String, at: Vector3) -> void:
 	_combat._free_cannon()
 	_combat.bolts.clear()
 	_combat.sticky.clear()
-	_combat.enemy_ledger.clear_all()
+	_ledger_of(_combat).clear_all()
 	var def: Resource = ClassDef.by_id(class_id)
 	_game.run.class_def = def
 	_game.run.mass = 0.0
@@ -433,7 +435,7 @@ func _test_cannon() -> void:
 
 	# Latch piton to world anchor -> Stake mode.
 	_player.grapple_to(piton_pt, Vector3.BACK, null)
-	_t.eq("World grapple arms Cannon Explosive Piton Stake", _combat.cannon.piton_staked(), true)
+	_t.eq("World grapple arms Cannon Explosive Piton Stake", _cannon_of(_combat).piton_staked(), true)
 	# Firing cannon_recoil while staked cancels recoil velocity kick!
 	_player.state.velocity = Vector3(0.0, 4.0, -25.0)
 	_combat._on_cannon_dashed(Vector3.FORWARD)
@@ -536,10 +538,22 @@ func _test_hygiene_and_resets() -> void:
 	_combat._reset_w47_h2_state()
 	_t.check("W47-H2 state resets cleanly with zero residue",
 		not _combat.cannon_recoil_airborne()
-		and _combat.cannon.piton.is_empty()
+		and _cannon_of(_combat).piton.is_empty()
 		and _combat.last_cannon_piton.is_empty()
 		and _combat.last_cannon_recoil_reset.is_empty()
 		and _claw.seized.is_empty()
 		and _claw.clamp_hurls.is_empty()
 		and _claw.beat3_lunge.is_empty()
 		and _claw.pendulum_guard.is_empty())
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l
+
+
+func _cannon_of(host: Variant) -> _M2bCannon:
+	var obj: Object = host
+	var ck: _M2bCannon = obj.get("cannon")
+	return ck

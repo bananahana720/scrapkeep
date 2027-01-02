@@ -1,4 +1,4 @@
-extends Node
+extends "res://src/combat/combat_host.gd"
 
 const RunState := preload("res://src/core/run_state.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
@@ -15,6 +15,7 @@ const CodexEntries := preload("res://src/combat/codex_entries.gd")
 const Context := preload("res://src/core/context.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
@@ -221,7 +222,6 @@ var bolts
 var _judged := {}
 var effects
 var ground
-var volleys := 0
 var _pike_count := 0
 var _pike_last := -INF
 var _strips: Array = []
@@ -232,15 +232,12 @@ var _wake_frame := -1
 var last_strip := {}
 var last_reel_arc := {}
 var last_bell := {}
-var last_shot := {}
-var last_burst := {}
 var heft_override := -1.0
 var deflections := 0
 var discovered := {}
 var discovery_log: Array = []
 var _ledger := {}
 var _warden_slam_hits := 0
-var enemy_ledger := EnemyCombatLedger.new()
 var _forced_source := ""
 var _by_hand := false
 var _timed_until := -1.0
@@ -249,7 +246,6 @@ var stage_defs = null
 
 var _patterns := {}
 var _part_map := {}
-var weapon_driver := WeaponDriver.new()
 var _sweep_sign := 1.0
 var _pinch_hits := {}
 var _pinch_seq := 0
@@ -283,7 +279,6 @@ var sticky
 var devices
 var wear_trail
 var last_committed := {}
-var cloak_left := 0.0
 var cloak_at := Vector3.ZERO
 var _rocket_left: float:
 	get:
@@ -442,7 +437,6 @@ var tally := TallyKit.new()
 var patch := PatchKit.new()
 var sable := SableKit.new()
 var rivet_turns := RivetTurns.new()
-var cannon_turns := CannonTurns.new()
 var consumables := ConsumablesRuntime.new()
 var bay: int:
 	get:
@@ -559,7 +553,6 @@ var _pressure_chasers := 0
 var _reinforcement_tier := 0
 var churn
 var boils
-var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
 var view_cover := HordeCover.new()
 var near_lens := HordeCover.NearLens.new()
@@ -850,6 +843,9 @@ func setup(ctx_ref) -> void:
 		escape_lane = {}
 		_free_cannon()
 		_cannon_count = 0
+		_walk = {}
+		_wake = {}
+		_recital_index = 0
 		_reset_cards()
 		_line_load = {}
 		_cast_pending = {}
@@ -2060,14 +2056,14 @@ func guard_of(enemy: Node3D) -> Node3D:
 	if enemy == null or not is_instance_valid(enemy):
 		return null
 	var linker := enemy_ledger.guard_raw(enemy.get_instance_id())
-	if linker == null or not is_instance_valid(linker) or not linker.guarding(enemy):
+	if linker == null or not is_instance_valid(linker) or not bool(linker.call("guarding", enemy)):
 		return null
 	return linker
 
 
 func guard(partner: Node3D, linker: Node3D) -> bool:
 	var held := enemy_ledger.guard_raw(partner.get_instance_id())
-	if held != null and held != linker and is_instance_valid(held) and held.holds_partner(partner):
+	if held != null and held != linker and is_instance_valid(held) and bool(held.call("holds_partner", partner)):
 		return false
 	enemy_ledger.set_guard(partner.get_instance_id(), linker)
 	return true
@@ -2075,7 +2071,7 @@ func guard(partner: Node3D, linker: Node3D) -> bool:
 
 func guard_holder(enemy: Node3D) -> Node3D:
 	var held := enemy_ledger.guard_raw(enemy.get_instance_id())
-	return held if held != null and is_instance_valid(held) and held.holds_partner(enemy) else null
+	return held if held != null and is_instance_valid(held) and bool(held.call("holds_partner", enemy)) else null
 
 
 func unguard(partner: Node3D, linker: Node3D) -> void:
@@ -2314,7 +2310,7 @@ func _physics_process(delta: float) -> void:
 		if pike_row.is_empty() or _clock - _pike_last >= float(pike_row.get("idle_s", 3.0)):
 			_pike_count = 0
 			_clear_buff("pike")
-	ultimate.tick_rocket(delta)
+	_kest().tick_rocket(delta)
 	_tick_cloak(delta)
 	_tick_upgrades(delta)
 	_step_micro_mutations(delta)
@@ -4154,7 +4150,7 @@ func reel_burst(anchor: Vector3, fraction: float, mult: float) -> void:
 	_reel_burst(anchor, fraction, mult)
 
 
-func pattern_of(weapon: String) -> Resource:
+func pattern_of(weapon: String) -> Pattern:
 	return _patterns.get(weapon, null)
 
 
@@ -4263,8 +4259,8 @@ func floor_hit(at: Vector3) -> Dictionary:
 	return _floor_hit(at)
 
 
-func knob(name: String) -> Variant:
-	return _knob(name)
+func knob(key: String) -> Variant:
+	return _knob(key)
 
 
 func rate_of(weapon: String) -> float:
@@ -4308,8 +4304,9 @@ func stuff_under(at: Vector3) -> String:
 	return _stuff_under(at)
 
 
-func hero_fx() -> Variant:
-	return _hero_fx()
+func hero_fx() -> Node:
+	var h: Node = _hero_fx()
+	return h
 
 
 func synergy_live(id: String) -> bool:
@@ -4324,8 +4321,8 @@ func step_exposure() -> void:
 	_step_cannon_exposure()
 
 
-func show_detonate_rings(at: Vector3, radius: float, snapped: bool) -> void:
-	if snapped:
+func show_detonate_rings(at: Vector3, radius: float, is_snapped: bool) -> void:
+	if is_snapped:
 		effects.ring(at, radius * 0.88, Palette.SAND)
 		effects.ring(at, radius, Palette.AMBER)
 	else:
@@ -4338,6 +4335,35 @@ func has_posture_hook(enemy: Node3D) -> bool:
 
 func apply_posture_hit(enemy: Node3D, judged: Dictionary) -> void:
 	enemy._apply_posture(judged)
+
+
+func in_ring_target(centre: Vector3, radius: float, enemy: Node3D) -> bool:
+	return in_ring(centre, radius, enemy)
+
+
+func bolts_host() -> Bolts:
+	var b: Bolts = bolts
+	return b
+
+
+func effects_host() -> Effects:
+	var fx: Effects = effects
+	return fx
+
+
+func sticky_host() -> Sticky:
+	var st: Sticky = sticky
+	return st
+
+
+func devices_host() -> Devices:
+	var devs: Devices = devices
+	return devs
+
+
+func _kest() -> KestKit:
+	var k: KestKit = ultimate
+	return k
 
 
 func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock: float, part := "", source := "", impact := "", chip := CHIP,
@@ -4396,8 +4422,8 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 	return first_jump
 
 
-func _knob(name: String) -> Variant:
-	return ctx.player.tree.knob(name)
+func _knob(key: String) -> Variant:
+	return ctx.player.tree.knob(key)
 
 
 func _clear_input_buffers() -> void:
@@ -4494,10 +4520,11 @@ func _try_instant_slot(slot: String, pressed: bool, had_buffer: bool, ready_now:
 	return false
 
 
-func _begin_gauge_slot(slot: String, id: String, gauge, pressed: bool, had_buffer: bool, cfg: Dictionary) -> void:
+func _begin_gauge_slot(slot: String, id: String, gauge: AbilityState.Gauge, pressed: bool, had_buffer: bool, cfg: Dictionary) -> void:
 	var can_start := bool(cfg["can_start"])
 	if pressed and not can_start:
-		_buffer_or_refuse(slot, float((cfg["wait"] as Callable).call()), cfg["on_refuse"])
+		var wait_fn: Callable = cfg["wait"]
+		_buffer_or_refuse(slot, float(wait_fn.call()), cfg["on_refuse"])
 	var auto := bool(cfg.get("auto", false))
 	if not ((pressed or had_buffer or auto) and can_start):
 		return
@@ -4511,11 +4538,11 @@ func _begin_gauge_slot(slot: String, id: String, gauge, pressed: bool, had_buffe
 		gauge.held = gauge.charge_max
 
 
-func _step_ability_slot(slot: String, id: String, gauge, pressed: bool, held: bool,
+func _step_ability_slot(slot: String, id: String, gauge: AbilityState.Gauge, pressed: bool, held: bool,
 		cancel_pressed: bool, step_dt: float, had_buffer: bool, cfg: Dictionary) -> Dictionary:
 	if gauge.charging and (pressed or cancel_pressed):
 		_slot_buffers[slot] = 0.0
-		gauge.cancel()
+		var _cancelled := gauge.cancel()
 		ctx.player.indicator.collapse(slot)
 		ctx.events.gauge_cancelled.emit(id, "cancel")
 		return {"fired": false}
@@ -4858,11 +4885,11 @@ func cannon_ground_reader() -> Callable:
 
 
 func cannon_hazard_sets() -> int:
-	return cannon.hazards.size()
+	return _cannon.size()
 
 
 func fire_cannon_family(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, overrides := {}) -> void:
-	cannon.commit(family, target, centre, radius, damage, "special", false, overrides)
+	var _committed := cannon.commit(family, target, centre, radius, damage, "special", false, overrides)
 
 
 func _commit_cannon(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, source: String,
@@ -5612,8 +5639,8 @@ func _boost(seconds: float) -> void:
 		ctx.player.grant_immunity(_overdrive)
 
 
-func _step_sticky_weapon(intent, delta: float, shots: Array = []) -> void:
-	ultimate.step_sticky_weapon(intent, delta, shots)
+func _step_sticky_weapon(intent: Intent, delta: float, shots: Array = []) -> void:
+	_kest().step_sticky_weapon(intent, delta, shots)
 
 
 func mass_radius_scale() -> float:
@@ -5622,16 +5649,16 @@ func mass_radius_scale() -> float:
 	return 1.0 + MASS_K_RADIUS * clampf(ctx.run.mass / MASS_K_SATURATION, 0.0, 1.0)
 
 
-func _detonate(charge: Dictionary, snapped := false, snap_shot := {}) -> void:
-	ultimate.detonate(charge, snapped, snap_shot)
+func _detonate(charge: Dictionary, is_snapped := false, snap_shot := {}) -> void:
+	_kest().detonate(charge, is_snapped, snap_shot)
 
 
 func _rocket_jump(at: Vector3) -> void:
-	ultimate.rocket_jump(at)
+	_kest().rocket_jump(at)
 
 
 func _on_demo_slammed(at: Vector3) -> void:
-	ultimate.on_demo_slammed(at)
+	_kest().on_demo_slammed(at)
 
 
 func _on_blink(from: Vector3, to: Vector3) -> void:
@@ -5713,7 +5740,8 @@ func _on_proc_fact(kind: String) -> void:
 		if _clock < float(_proc_ready.get(key, -INF)):
 			continue
 		_proc_ready[key] = _clock + float(proc["gap"])
-		(_actions[proc["do"]] as Callable).call(float(proc.get("scale", 1.0)))
+		var action: Callable = _actions[proc["do"]]
+		action.call(float(proc.get("scale", 1.0)))
 
 
 func _proc_actions() -> Dictionary:
@@ -5733,11 +5761,11 @@ func _proc_actions() -> Dictionary:
 	}
 
 
-func _grant_special(abilities) -> void:
+func _grant_special(abilities: AbilityState) -> void:
 	abilities.grant(abilities.pool_of(AbilityState.SPECIAL))
 
 
-func _refund_special(abilities, scale: float) -> void:
+func _refund_special(abilities: AbilityState, scale: float) -> void:
 	if scale <= 0.0:
 		return
 	var pool: String = abilities.pool_of(AbilityState.SPECIAL)
@@ -6030,7 +6058,7 @@ func _wire_throw() -> void:
 
 
 func _ring_rammed(enemy: Node3D, kind: String, _force: float) -> void:
-	if kind == "ram" and enemy is EnemyBase:
+	if kind == "ram" and enemy is EnemyBase and not _carrying():
 		machine_throw.rammed(enemy as EnemyBase)
 
 
@@ -8139,7 +8167,7 @@ func _reset_w47_h1_state() -> void:
 	last_kinetic_arc = {}
 	last_ricochet = {}
 	if ultimate != null:
-		ultimate.reset_trace()
+		_kest().reset_trace()
 	var hfx = _hero_fx()
 	if hfx != null:
 		hfx.clear()
@@ -8445,12 +8473,12 @@ func _play_rivet_klang_ping(at: Vector3) -> void:
 func refresh_kest_fuse_trace(seconds := Weapons.KEST_FUSE_TRACE_HOLD_S) -> void:
 	if ctx == null or ctx.run == null or ctx.run.class_def == null or ctx.run.class_def.id != "demolitions_caster":
 		return
-	ultimate.refresh_fuse_trace(seconds)
+	_kest().refresh_fuse_trace(seconds)
 
 
 func _step_kest_fuse_trace(delta: float, enemies: Array) -> void:
 	var is_kest: bool = ctx != null and ctx.run != null and ctx.run.class_def != null and ctx.run.class_def.id == "demolitions_caster"
-	ultimate.step_fuse_trace(delta, is_kest, func() -> Dictionary:
+	_kest().step_fuse_trace(delta, is_kest, func() -> Dictionary:
 		var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 		var eye: Vector3 = ctx.player.ball_position() + Vector3.UP * 0.65
 		var forward: Vector3 = ctx.aim_forward()

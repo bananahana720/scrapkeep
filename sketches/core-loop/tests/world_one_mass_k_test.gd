@@ -21,6 +21,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const AugmentKit := preload("res://src/movement/augment_kit.gd")
 const MASSES := [0.0, 450.0, 990.0]
 const LANDING := Vector3(6.0, 0.0, 6.0)
+const _M2bKest := preload("res://src/combat/kest_kit.gd")
 
 class Body:
 	var linear_velocity := Vector3.ZERO
@@ -122,7 +123,7 @@ func _throw(mass: float) -> Dictionary:
 	_game.run.mass = mass
 	_combat.sticky.clear()
 	_combat.cloak_left = 0.0
-	_combat.ultimate.throw_sticky(LANDING)
+	_kest_of(_combat).throw_sticky(LANDING)
 	return _combat.sticky.live()[0]
 
 
@@ -256,3 +257,9 @@ func _blink_check() -> void:
 	var c: float = _rec["moved990"]
 	_check("blink distance equal", a > 1.0 and absf(a - b) < 0.05 and absf(b - c) < 0.05,
 		"blink moved %.3f / %.3f / %.3f m at mass 0 / 450 / 990" % [a, b, c])
+
+
+func _kest_of(host: Variant) -> _M2bKest:
+	var obj: Object = host
+	var k: _M2bKest = obj.get("ultimate")
+	return k

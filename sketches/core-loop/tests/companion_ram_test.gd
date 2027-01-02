@@ -14,6 +14,7 @@ const Chaser := preload("res://src/combat/chaser.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RAM := 20.0
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 var _t := T.new("companion_ram_test")
 var _game
@@ -271,9 +272,9 @@ func _check_death_prune() -> void:
 	var e := _spawn("chaser", Vector3(0, 0, -4))
 	var id := e.get_instance_id()
 	_spawner().strike(e, "ram", RAM)
-	_t.check("death: prow stagger recorded", _spawner().enemy_ledger.state_of(id) != null and _spawner().enemy_ledger.state_of(id).has_prow)
+	_t.check("death: prow stagger recorded", _ledger_of(_spawner()).state_of(id) != null and _ledger_of(_spawner()).state_of(id).has_prow)
 	e.take_damage(float(e.hp) + 1.0)
-	_t.check("death: the kill erases the stagger", e.is_dead() and (_spawner().enemy_ledger.state_of(id) == null or not _spawner().enemy_ledger.state_of(id).has_prow))
+	_t.check("death: the kill erases the stagger", e.is_dead() and (_ledger_of(_spawner()).state_of(id) == null or not _ledger_of(_spawner()).state_of(id).has_prow))
 	_clear()
 
 
@@ -283,5 +284,11 @@ func _check_run_reset() -> void:
 	_spawner().strike(e, "ram", RAM)
 	_t.check("run: staggered before run_started", _spawner().prow_staggered(e))
 	_game.events.run_started.emit("rivet")
-	_t.check("run: run_started clears the stagger", not _spawner().prow_staggered(e) and _spawner().enemy_ledger.entries.is_empty())
+	_t.check("run: run_started clears the stagger", not _spawner().prow_staggered(e) and _ledger_of(_spawner()).entries.is_empty())
 	_clear()
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

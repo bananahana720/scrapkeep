@@ -8,6 +8,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const EnemyCombatLedger := preload("res://src/combat/enemy_combat_state.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
@@ -489,8 +490,9 @@ func _test_combat_cleanup_p0_3() -> void:
 		and not combat._bite_pending and not game.player.indicator.shapes.has(Combat.FAULT_LAYER))
 
 	# (c) Both _start_attempt() AND run_started clear _guards, _cast_pending, _bite_pending, _pike_count, _pike_last, verb items.
+	var ledger: EnemyCombatLedger = combat.enemy_ledger
 	for mode in ["attempt", "run_started"]:
-		combat.enemy_ledger.set_guard(12345, combat)
+		ledger.set_guard(12345, game.player)
 		combat._cast_pending = {"slot": "special", "id": "x", "fire": Callable()}
 		combat._bite_pending = true
 		combat._pike_count = 4
@@ -502,7 +504,7 @@ func _test_combat_cleanup_p0_3() -> void:
 		else:
 			game.events.run_started.emit("pylon_engineer")
 		_t.check("P0 #3c (%s): clears _guards, _cast_pending, _bite_pending, pike, verb items" % mode,
-			not combat.enemy_ledger.has_any_guards() and combat._cast_pending.is_empty() and not combat._bite_pending
+			not ledger.has_any_guards() and combat._cast_pending.is_empty() and not combat._bite_pending
 			and combat._pike_count == 0 and combat._pike_last == -INF
 			and combat._strips.is_empty() and combat._bells.is_empty())
 
@@ -515,16 +517,17 @@ func _test_combat_cleanup_p0_3() -> void:
 func _test_combat_door_caps_mark_free_p0_4() -> void:
 	var game = await _calm_game()
 	var combat = game.combat
+	var ledger: EnemyCombatLedger = combat.enemy_ledger
 	var enemy := _spawn_chaser(game, game.player.ball_position() + Vector3(0.0, 0.0, -5.0))
 	combat._cannon_expose(enemy, 0.5, "plate")
 	var id := enemy.get_instance_id()
 	var mark: Node = enemy.get_node_or_null("CannonExposure")
-	var st: Variant = combat.enemy_ledger.state_of(id)
+	var st: EnemyCombatLedger.EnemyCombatState = ledger.state_of(id)
 	_t.check("P0 #4 precondition: CannonExposure attached and tracked", mark != null and st != null and st.has_exposed)
 	# Expire exposure on clock without stepping _step_cannon_exposure, then hit with contact so _door_caps prunes it.
 	combat._clock += 1.0
 	combat.strike(enemy, "ram", 5.0)
-	var after_st: Variant = combat.enemy_ledger.state_of(id)
+	var after_st: EnemyCombatLedger.EnemyCombatState = ledger.state_of(id)
 	_t.check("P0 #4: _door_caps erased _exposed entry", after_st == null or not after_st.has_exposed)
 	_t.check("P0 #4: _door_caps detached and queued mark for deletion",
 		enemy.get_node_or_null("CannonExposure") == null and mark.is_queued_for_deletion())

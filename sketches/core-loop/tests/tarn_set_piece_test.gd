@@ -97,7 +97,7 @@ func _run() -> void:
 	_t.check("boss and Warden never tow", _claw.tow.is_empty())
 	_t.eq("snatch moves neither protected body", [boss.global_position, warden.global_position], original)
 	_land("redjaw_rend", ball)
-	_t.eq("landing marks neither protected body", [_combat.enemy_ledger.is_clamped(boss.get_instance_id(), _combat._clock), _combat.enemy_ledger.is_clamped(warden.get_instance_id(), _combat._clock)], [false, false])
+	_t.eq("landing marks neither protected body", [_ledger_of(_combat).is_clamped(boss.get_instance_id(), _combat._clock), _ledger_of(_combat).is_clamped(warden.get_instance_id(), _combat._clock)], [false, false])
 	_t.check("whole set piece respects posture cap", warden.posture() <= 45.0)
 	_t.eq("landing moves neither protected body", [boss.global_position, warden.global_position], original)
 
@@ -110,7 +110,7 @@ func _run() -> void:
 	_t.eq("landing hits carried body", result[0], 1)
 	_t.near("carried landing is x1.25", float(result[1]), 75.0)
 	_t.check("landing knock is inward", (light._knock as Vector3).dot(ball - light.global_position) > 0.0)
-	_t.near("landing mark lasts 3s", _combat.enemy_ledger.state_of(light.get_instance_id()).clamped_until - _combat._clock, 3.0)
+	_t.near("landing mark lasts 3s", _ledger_of(_combat).state_of(light.get_instance_id()).clamped_until - _combat._clock, 3.0)
 	_t.check("landing releases tow", _claw.tow.is_empty())
 
 	await _fresh()
@@ -124,7 +124,7 @@ func _run() -> void:
 	_t.eq("rake leaves centre gap clear", _hits(gap), [])
 	_t.eq("rake leaves outside strip clear", _hits(outside), [])
 	_t.check("rake knock points inward", (inside._knock as Vector3).dot(ball + Vector3.RIGHT * 6.0 - inside.global_position) > 0.0)
-	_t.near("rake mark lasts 1.5s", _combat.enemy_ledger.state_of(inside.get_instance_id()).clamped_until - _combat._clock, 1.5)
+	_t.near("rake mark lasts 1.5s", _ledger_of(_combat).state_of(inside.get_instance_id()).clamped_until - _combat._clock, 1.5)
 	_t.check("renderer gets exact committed geometry", _claw._rakes.all(func(r): return _player.indicator.shapes[r["layer"]] == r["shape"]))
 	_claw.step(2.01)
 	_t.eq("rake drawing expires after 2s", _claw._rakes.size(), 0)
@@ -157,7 +157,7 @@ func _run() -> void:
 	_t.near("ult_radius widens vice by two more", float(_claw._vice["radius"]), 10.0)
 	var landed := _land("vice_leap", anchor)
 	_t.eq("Vice Leap landing reaches its thrown catch", landed[0], 1)
-	_t.near("Vice Leap mark lasts four seconds", _combat.enemy_ledger.state_of(light.get_instance_id()).clamped_until - _combat._clock, 4.0)
+	_t.near("Vice Leap mark lasts four seconds", _ledger_of(_combat).state_of(light.get_instance_id()).clamped_until - _combat._clock, 4.0)
 	_player.tree._knobs.clear()
 
 	await _fresh()
