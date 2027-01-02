@@ -39,7 +39,7 @@ func _run() -> void:
 	_unit()
 	await _watched()
 	await _boot()
-	await _live("chaser", func(e): e._begin_windup(Vector3.FORWARD), 8.0, "LUNGE")
+	await _live("chaser", func(e): e._begin_windup(Vector3.FORWARD * 8.0), 8.0, "LUNGE", Vector3.RIGHT * 12.0)
 	await _live("miniboss", func(e):
 		e._next_attack = 1
 		e._begin_attack(Vector3.FORWARD), 15.0, "CHARGE")
@@ -270,10 +270,12 @@ func _reach_pin(kind: String, enemy) -> void:
 		"advertised %.2f, hit inside then outside %s" % [advertised, results])
 
 
+# The chaser's ball keeps the speed of a ram while it is held: on a slower one the run ends with the blow
+# (chaser.gd State.LUNGE), and its lane ends just past where it aims.
 # A real enemy, the ball held `ahead` metres down its lane: on the first ticks of its run the
 # descriptor has a body short of the ball, the watch still stands in it with a way out, and the
 # dense band is not drawn; once the enemy's reach covers the ball the mark is gone.
-func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> void:
+func _live(kind: String, begin: Callable, ahead: float, run_state: String, rolls := Vector3.ZERO) -> void:
 	var enemy = await _on_an_open_run(kind, ahead)
 	var start: Vector3 = enemy.global_position
 	var ball_at := Vector3(start.x, start.y, start.z - ahead)
@@ -295,7 +297,7 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 	var near: Node = _game.combat.near_miss
 	for i in 240:
 		# Placed at rest, or a ball left rolling is led by the charge and stands outside its lane.
-		_game.player.reset_to(ball_at)
+		_game.player.reset_to(ball_at, rolls)
 		await physics_frame
 		var lane = enemy.telegraph()
 		if enemy.state == in_run and lane != null and not checked and enemy._clock > 0.02:
