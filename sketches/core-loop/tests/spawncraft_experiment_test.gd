@@ -78,16 +78,6 @@ func _baseline_wave(kind_count: int, ball: Vector2, heading: Vector2, taken: Arr
 	return out
 
 
-static func _quadrant_coverage(points: Array[Vector2], ball: Vector2, heading: Vector2) -> int:
-	var side := Vector2(-heading.y, heading.x)
-	var seen := {}
-	for p in points:
-		var rel := p - ball
-		var q := (1 if rel.dot(heading) >= 0.0 else 0) * 2 + (1 if rel.dot(side) >= 0.0 else 0)
-		seen[q] = true
-	return seen.size()
-
-
 static func _mean_dist(points: Array[Vector2], ball: Vector2) -> float:
 	if points.is_empty():
 		return 0.0
@@ -127,14 +117,15 @@ func _compare_approaches() -> void:
 		elif k == "swarm_remnant":
 			wings_c.append(a["at"])
 
-	var sides_c := _quadrant_coverage(chasers_c, ball, heading)
+	var side := Vector2(-heading.y, heading.x)
+	var left := chasers_c.filter(func(at: Vector2) -> bool: return (at - ball).dot(side) < 0.0).size()
 	var chaser_d_c := _mean_dist(chasers_c, ball)
 	_t.check("Approach C2 places a full pack of each",
 		q_chaser == PACK and q_lobber == PACK and q_wing == 5,
 		"queued=%d/%d/%d" % [q_chaser, q_lobber, q_wing])
 	_t.check("Approach C2 puts chasers close, ahead of the ball and on both sides of its way",
-		sides_c >= 2 and chaser_d_c <= 32.0 and _forward_share(chasers_c, ball, heading) >= 0.55,
-		"quarters=%d dist=%.1f fwd=%.2f" % [sides_c, chaser_d_c, _forward_share(chasers_c, ball, heading)])
+		left > 0 and left < chasers_c.size() and chaser_d_c <= 32.0 and _forward_share(chasers_c, ball, heading) >= 0.55,
+		"left=%d dist=%.1f fwd=%.2f" % [left, chaser_d_c, _forward_share(chasers_c, ball, heading)])
 	_t.check("Approach C2 clusters swarm_remnant wing tighter than baseline scatter",
 		_spread_radius(wings_c) < _spread_radius(wings_a) * 0.5,
 		"C2=%.1f A=%.1f" % [_spread_radius(wings_c), _spread_radius(wings_a)])
