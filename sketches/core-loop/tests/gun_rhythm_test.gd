@@ -12,12 +12,15 @@ const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
 const SHOT_EVERY_S := 0.25
-const GUN := ["shot_click", "cadence_sable_bolt", "cadence_sable_full", "cadence_cannon_rail", "cadence_cannon_barrage", "weapon_zap"]
+const GUN := ["shot_click", "cadence_sable_bolt", "cadence_sable_full", "cadence_cannon_rail", "cadence_cannon_barrage", "weapon_zap",
+	"wf_rivet_shot", "wf_kest_lob", "wf_tarn_shear", "wf_tally_stamp", "wf_cannon_pulse", "wf_patch_fork"]
+const SLOW_SHOT_EVERY_S := 0.6
 
 var _t := T.new("gun_rhythm_test")
 var _game
 var _audio
 var _done := false
+var _weapon := ""
 
 
 func _initialize() -> void:
@@ -34,7 +37,7 @@ func _process(_delta: float) -> bool:
 	_audio.sound_ready = true
 	_hold(Weapons.FORKED_LEAD)
 	_shoot()
-	_t.eq("outside a fight a shot is the full sound", _gun_cues().map(func(c): return c[1]), ["weapon_zap"])
+	_t.eq("outside a fight a shot is the full sound", _gun_cues().map(func(c): return c[1]), ["wf_patch_fork"])
 	_game.ctx.events.flow_changed.emit("stage")
 	_game.ctx.events.pressure_changed.emit(0.5)
 	_t.check("the pressure makes it a fight", _audio.mix_state() in MixRows.FIGHT_STATES, _audio.mix_state())
@@ -49,12 +52,13 @@ func _process(_delta: float) -> bool:
 
 
 func _hold(weapon: String) -> void:
+	_weapon = weapon
 	_game.ctx.spawner.weapon_driver = WeaponDriver.new()
 	_game.ctx.spawner.weapon_driver.sync_pattern(weapon, Weapons.base(weapon))
 
 
 func _shoot() -> void:
-	_game.ctx.events.shot_fired.emit("test", Vector3.ZERO, Vector3.FORWARD)
+	_game.ctx.events.shot_fired.emit(_weapon, Vector3.ZERO, Vector3.FORWARD)
 
 
 func _gun_cues() -> Array:
@@ -62,14 +66,14 @@ func _gun_cues() -> Array:
 
 
 # `seconds` of steady fire, one frame after another. -> [second, cue row, place between two beats 0..1]
-func _fire(hz: int, seconds: float, shots := true) -> Array:
+func _fire(hz: int, seconds: float, shots := true, every_s := SHOT_EVERY_S) -> Array:
 	var out := []
 	var next := 0.0
 	for i in roundi(seconds * hz):
 		_audio.cue_log.clear()
 		var at := float(i) / hz
 		if shots and at >= next:
-			next += SHOT_EVERY_S
+			next += every_s
 			_shoot()
 		_audio.tend_gun()
 		var beat: int = _audio.grid_unit(1)
@@ -98,11 +102,17 @@ func _stream(hz: int) -> void:
 
 
 func _own_voices() -> void:
-	for row in [[Weapons.ARC_CASTER, "cadence_sable_bolt"], [Weapons.PYLON_TURRET, "cadence_sable_bolt"], [Weapons.CANNON_LANE, "cadence_cannon_rail"], [Weapons.CLAW_SWEEP, "shot_click"]]:
+	for row in [[Weapons.ARC_CASTER, "cadence_sable_bolt"], [Weapons.PYLON_TURRET, "cadence_sable_bolt"], [Weapons.CANNON_LANE, "cadence_cannon_rail"], [Weapons.CLAW_SWEEP, "wf_tarn_shear"],
+			[Weapons.RAPID_LASER, "wf_rivet_shot"], [Weapons.LEDGER_READER, "wf_tally_stamp"], [Weapons.STICKY_CHARGE, "wf_kest_lob"]]:
 		_hold(row[0])
 		_pause()
 		var heard := _fire(60, 3.0).map(func(one): return one[1][1])
 		_t.check("%s: one sound for the first shot, clicks after it" % row[0], heard[0] == row[1] and heard.size() > 3 and heard.slice(1).all(func(id): return id == "shot_click"), str(heard))
+	for weapon: String in MixRows.GUN["slow"]:
+		_hold(weapon)
+		_pause()
+		var told := _fire(60, 3.0, true, SLOW_SHOT_EVERY_S).map(func(one): return one[1][1])
+		_t.check("%s: every shot of a slow gun is heard whole, and no click between two" % weapon, told.size() == 5 and told.all(func(id): return id == told[0] and id != "shot_click"), str(told))
 	_hold(Weapons.CANNON_LANE)
 	_pause()
 	_audio.cue_log.clear()

@@ -736,8 +736,8 @@ func _test_recoil_momentum_and_live_modes() -> void:
 	for _i in 20:
 		await physics_frame
 	var old_shots: Array = await _fire(game, scripted)
-	_check("an Old mode shot reverts to legacy weapon_zap",
-		old_shots.size() >= 1 and String(old_shots[0][1]) == "weapon_zap" and not bool(combat.weapon_driver.state_snapshot()["mechanical_mode"]),
+	_check("an Old mode shot keeps the gun's own sound, without the mechanism",
+		old_shots.size() >= 1 and String(old_shots[0][1]) == "wf_rivet_shot" and not bool(combat.weapon_driver.state_snapshot()["mechanical_mode"]),
 		str(old_shots))
 
 	game.queue_free()

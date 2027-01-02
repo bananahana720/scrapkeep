@@ -320,10 +320,15 @@ const FIGHT_PARTS := {
 }
 # The player's own gun in a fight is a part of the rhythm, whoever holds it.
 #   own        by the weapon's trigger: the sounds it makes with every shot. A shot plays one of them or the click, never both
+#   voices     by the weapon, for a gun without `own`: the sound of its first shot, so the pilots differ by ear, at `voice_db`
+#   slow       guns that take their time between two shots: a pause of `slow_pause_s` is enough, so each of them is heard
 #   pause_s    the first shot after a pause this long is clear, at `first_db`, and has `clear_s` to itself
 #   stream_db  the shots after it are one soft click a beat, on the eighth between two beats
 #   ready      what tells the player to act now: it is heard at `ready_db`, and the click next to it stays away
 const GUN := {"own": {"tap_charge": ["cadence_sable_bolt"], "lock": ["cadence_cannon_rail", "cadence_cannon_barrage"]},
+	"voices": {"rapid_laser": "wf_rivet_shot", "sticky_charge": "wf_kest_lob", "claw_sweep": "wf_tarn_shear",
+		"ledger_reader": "wf_tally_stamp", "cannon_lane": "wf_cannon_pulse", "forked_lead": "wf_patch_fork"},
+	"slow": ["sticky_charge", "claw_sweep", "ledger_reader", "cannon_lane"], "slow_pause_s": 0.35, "voice_db": -1.5,
 	"pause_s": 0.9, "first_db": -3.0, "clear_s": 0.3, "stream_db": -6.0, "ready_db": -3.0,
 	"ready": ["cadence_rivet_notch_open", "cadence_sable_full", "cadence_kest_window", "cadence_tarn_window", "cadence_tally_beat", "cadence_cannon_lock"]}
 # A sound that comes again within `pause_s` and says the same. The first after a pause is always whole (again.gd).
@@ -336,6 +341,12 @@ const GUN := {"own": {"tap_charge": ["cadence_sable_bolt"], "lock": ["cadence_ca
 # Never a warning, and never a sound of being hurt.
 const AGAIN := {
 	"weapon_zap": {"pause_s": 0.9, "free": 1, "step_db": -1.0, "least_db": -3.0, "sway_db": 3.0, "sway_st": 1.2, "road": true},
+	"wf_rivet_shot": {"pause_s": 0.9, "free": 1, "step_db": -1.5, "least_db": -4.5, "sway_db": 3.0, "sway_st": 1.2, "road": true},
+	"wf_kest_lob": {"pause_s": 0.9, "sway_db": 1.5, "sway_st": 1.0, "road": true},
+	"wf_tarn_shear": {"pause_s": 0.9, "sway_db": 1.5, "sway_st": 1.0, "road": true},
+	"wf_tally_stamp": {"pause_s": 0.9, "sway_db": 1.5, "sway_st": 0.8, "road": true},
+	"wf_cannon_pulse": {"pause_s": 0.9, "sway_db": 1.5, "sway_st": 0.8, "road": true},
+	"wf_patch_fork": {"pause_s": 0.9, "free": 1, "step_db": -1.0, "least_db": -3.0, "sway_db": 3.0, "sway_st": 1.2, "road": true},
 	"cadence_sable_bolt": {"pause_s": 0.9, "free": 1, "step_db": -2.0, "least_db": -6.0, "sway_db": 3.0, "sway_st": 1.0, "road": true},
 	"cadence_sable_full": {"pause_s": 0.9, "free": 1, "step_db": -1.0, "least_db": -2.0, "sway_db": 4.0, "road": true},
 	"boost_whoosh": {"pause_s": 3.0, "free": 1, "step_db": -2.0, "least_db": -4.0, "sway_db": 2.0, "sway_st": 1.0, "road": true},
