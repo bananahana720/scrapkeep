@@ -46,9 +46,8 @@ test(
   },
 );
 
-// headframe_rig.gd turns each wheel about the thinnest side of its own mesh box, through its node's origin.
 test(
-  "each headframe wheel is flat across one side of its box, with its hub on the node's origin",
+  "each headframe wheel is flat across one side of its box, with its hub on the node's origin, as headframe_rig.gd turns it",
   { skip },
   () => {
     const faults = [];
@@ -70,11 +69,10 @@ test(
         const axle = box.indexOf(Math.min(...box));
         const across = [0, 1, 2].filter((axis) => axis !== axle);
         const seen = `${file} ${name}: box ${box.map((n) => n.toFixed(2)).join(" x ")} m`;
-        // A disc leaning off its mesh axes fills the thin side too, and would wobble as it turns.
         if (box[axle] >= 0.1 * Math.min(...across.map((a) => box[a])))
-          faults.push(`${seen}, tilted`);
+          faults.push(`${seen}, tilted: it would wobble as it turns`);
         if (across.some((a) => Math.abs(low[a] + high[a]) / 2 >= 0.01 * box[a]))
-          faults.push(`${seen}, hub off its origin`);
+          faults.push(`${seen}, hub off its origin: it would swing`);
       }
     }
     assert.deepEqual(faults, []);
