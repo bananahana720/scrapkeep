@@ -303,7 +303,7 @@ func _ask(piece: Node3D, views: Array, out: Dictionary) -> void:
 			for paint in _paints(view):
 				if gone > 0.0 and Cover.kept(view, paint, gone * 0.98, eye) > 0.0:
 					out.near = "%s drawn %.1f m from the lens, ball at %.1f m, it is %.1f m long" % [view.name, gone, arm, size]
-				if Cover.kept(view, paint, whole, eye) < Cover.kept(view, paint, FAR_M, eye):
+				if Cover.kept(view, paint, whole, eye) < (Cover.kept(view, paint, FAR_M, eye) if _see_through(paint) else 1.0):
 					out.near = "%s pale at %.1f m, ball at %.1f m" % [view.name, whole, arm]
 	_look(ARMS[0])
 	_lens.global_transform = Transform3D(Basis.IDENTITY, eye)
@@ -329,6 +329,10 @@ func _middle(piece: Node3D, views: Array) -> Vector3:
 		var box: AABB = home * view.global_transform * view.get_aabb()
 		all = all.merge(box) if all.has_surface() else box
 	return all.get_center()
+
+
+static func _see_through(paint: Material) -> bool:
+	return paint is BaseMaterial3D and (paint as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 
 
 static func _paints(view: GeometryInstance3D) -> Array:
@@ -708,6 +712,8 @@ func _hoist() -> Array:
 func _hung(load_node: Node3D) -> Array:
 	var rope := load_node.get_node_or_null("Rope")
 	if rope != null:
+		var thins: bool = _paints(rope).all(func(paint: Material) -> bool: return paint != null and LoosePaint.fade_of(paint).y > LoosePaint.LENS_FADE.y)
+		var _told: bool = _t.check("its rope thins too", thins)
 		rope.free()
 	return [load_node]
 
@@ -721,7 +727,7 @@ func _ore_load(hung: bool) -> Array:
 func _jar() -> Array:
 	var jar := Node3D.new()
 	_yard.add_child(jar)
-	PerchPhrase.dress_jar(jar)
+	PerchPhrase.new(null, null).dress_jar(jar)
 	return _hung(jar)
 
 
@@ -737,9 +743,9 @@ func _hung_all() -> void:
 			if file.ends_with(".gd") and "HungLoad.pose(" in FileAccess.get_file_as_string(dir.path_join(file)):
 				found.append(file)
 	found.sort()
-	_t.eq("every load that hangs on a rope is looked at here", found, LETS_DOWN.keys())
+	var _all: bool = _t.eq("every load that hangs on a rope is looked at here", found, LETS_DOWN.keys())
 	var ways := _ways()
-	_t.check("and each has its way", LETS_DOWN.values().all(func(way: String) -> bool: return ways.has(way)), str(LETS_DOWN))
+	var _each: bool = _t.check("and each has its way", LETS_DOWN.values().all(func(way: String) -> bool: return ways.has(way)), str(LETS_DOWN))
 
 
 func _stone(broken: bool) -> Array:

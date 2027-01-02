@@ -53,7 +53,7 @@ const IN_REACTION := 0.75
 
 # How far an arm follows the yoke, and a hand that throws a lever: that one gets there wherever the clip has left it.
 const FOLLOWS := Vector2(0.628318, 0.733038)
-const REACHES := Vector2(PI, PI)
+const REACHES := Vector2(1.0472, 1.0472)
 # So long before the throw the hand sets out from where the clip has it.
 const SETS_OUT_S := 0.12
 var gforce_mult := GFORCE_MULT

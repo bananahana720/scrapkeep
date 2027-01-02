@@ -92,12 +92,12 @@ func _weapons() -> void:
 	var asked := {"particles": 0, "nodes": 0, "draws": 0, "pieces": 0}
 	for id: String in Budget.ROWS:
 		var row: Dictionary = Budget.ROWS[id]
-		_t.check("%s counts in more than one unit, so its units stand here too" % id, not row.has("more") or WEAPON_TODAY.has(id))
+		var _stands: bool = _t.check("%s counts in more than one unit, so its units stand here too" % id, not row.has("more") or WEAPON_TODAY.has(id))
 		if Budget.in_world(id, 1) and not row.has("per"):
 			var cost: Dictionary = WEAPON_TODAY[id] if WEAPON_TODAY.has(id) else {row.unit: Budget.ceiling(id)}
 			for unit: String in cost:
 				asked[unit] += int(cost[unit])
-	_t.eq("world 1's worst case counts the weapon rows in every unit", Budget.worst_case(1), asked)
+	var _counted: bool = _t.eq("world 1's worst case counts the weapon rows in every unit", Budget.worst_case(1), asked)
 
 
 # What flies out of the weapons is many pieces in few draws: as many nodes as it has draws, however many pieces fly.
@@ -109,7 +109,7 @@ func _casings_are_no_nodes() -> void:
 	var pieces := 0
 	for view: Node in views:
 		pieces += (view as MultiMeshInstance3D).multimesh.instance_count if view is MultiMeshInstance3D else 0
-	_t.eq("the weapons' casings are its nodes and pieces", {"draws": views.size(), "pieces": pieces}, WEAPON_TODAY.weapon_eject)
+	var _built: bool = _t.eq("the weapons' casings are its nodes and pieces", {"draws": views.size(), "pieces": pieces}, WEAPON_TODAY.weapon_eject)
 	eject.free()
 
 

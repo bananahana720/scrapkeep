@@ -91,9 +91,9 @@ func _run() -> void:
 	_camp(game, acts, "flume", "loose_trigger")
 	for later in ["park_pit", "park_sinkhole", "park_islands"]:
 		var rows: Array = Map.new("res://src/world/park/%s.json" % later).park.activity_rows.filter(func(row): return row.activity == "enemy_camp")
-		var named: Array = rows.filter(func(row: Dictionary) -> bool: return String(row.pay.get("named", "")) != "")
+		var named: Array = rows.filter(_names_a_part)
 		t.check("%s's authored camp keeps its named part" % later, named.size() == 1, str(rows))
-		t.check("%s: a further camp pays a part of a rarity" % later, rows.all(func(row: Dictionary) -> bool: return row in named or not (row.pay.get("rarities", []) as Array).is_empty()), str(rows))
+		var _pays: bool = t.check("%s: a further camp pays a part of a rarity" % later, rows.all(_pays_a_part), str(rows))
 	# The Crown's four camps are the parts of its one job, and each pays a part of the kind its row names.
 	var crown: Array = Map.new("res://src/world/park/park_crown.json").park.activity_rows.filter(func(row): return row.activity == "enemy_camp")
 	if T.plant_active("--plant-unpaid-camp"):
@@ -149,3 +149,14 @@ func _camp(game, acts, label: String, was: String) -> void:
 	t.check("the %s camp pays a common part every run" % label, common, str(paid))
 	t.check("the %s camp's part changes from run to run" % label, paid.size() >= 4, "%d parts over %d runs: %s" % [paid.size(), RUN_IDS, str(paid)])
 	t.check("the %s camp no longer always pays %s" % [label, was], int(paid.get(was, 0)) < RUN_IDS, str(paid))
+
+
+static func _names_a_part(row: Dictionary) -> bool:
+	var pay: Dictionary = row.pay
+	return String(pay.get("named", "")) != ""
+
+
+static func _pays_a_part(row: Dictionary) -> bool:
+	var pay: Dictionary = row.pay
+	var rarities: Array = pay.get("rarities", [])
+	return _names_a_part(row) or not rarities.is_empty()

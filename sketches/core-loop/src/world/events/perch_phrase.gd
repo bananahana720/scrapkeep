@@ -14,6 +14,7 @@ signal fed(from: Vector3, to: Vector3)
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const Ballast := preload("res://src/combat/island_ballast.gd")
 const Mind := preload("res://src/combat/warden_mind.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const HungLoad := preload("res://src/combat/hung_load.gd")
@@ -80,6 +81,9 @@ var jars_shot := 0
 var dazed := false
 
 var _hand: Hand
+var _plates: Mesh
+var _wire: Mesh
+var _wire_paint: Material
 var _bolt: Strike
 var _keep_off: Array[Vector3] = []
 var _post := Vector3.INF
@@ -350,13 +354,16 @@ func _make_jar(at: Vector3) -> Node3D:
 
 
 # All that is drawn of a jar.
-static func dress_jar(jar: Node3D) -> void:
+func dress_jar(jar: Node3D) -> void:
 	_fill_jar(jar)
+	var wire := Look.view(_wire, _wire_paint)
+	wire.name = "Rope"
+	jar.add_child(wire)
 	HungLoad.dress(jar)
 
 
 # While the place is built: the paints of a jar near the lens are made now and not with the first throw.
-static func ready_jar(parent: Node3D) -> void:
+func ready_jar(parent: Node3D) -> void:
 	if AppShell.headless():
 		return
 	var jar := Node3D.new()
@@ -365,16 +372,18 @@ static func ready_jar(parent: Node3D) -> void:
 	jar.free()
 
 
-static func _fill_jar(jar: Node3D) -> void:
+func _fill_jar(jar: Node3D) -> void:
 	var glass := Parts.centred("charge_jar", JAR_SITS / JAR_SCALE)
 	glass.scale = Vector3.ONE * JAR_SCALE
 	jar.add_child(glass)
-	var targets := Look.view(Look.bucket_plates(), null)
+	# Every jar shares them, so that no throw makes a paint of its own.
+	if _plates == null:
+		_plates = Look.bucket_plates()
+		_wire = Look.hang_rope_mesh()
+		_wire_paint = Ballast.scanned("w1_mooring_rope", 0.0, Look.HANG_ROPE)
+	var targets := Look.view(_plates, null)
 	targets.scale = Vector3.ONE * TARGETS
 	jar.add_child(targets)
-	var wire := Look.view(Look.hang_rope_mesh(), null)
-	wire.name = "Rope"
-	jar.add_child(wire)
 
 
 func _step_strike(strike: Dictionary, delta: float) -> void:
