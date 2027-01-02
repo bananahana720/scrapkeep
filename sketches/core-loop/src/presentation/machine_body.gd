@@ -97,6 +97,8 @@ const SPIN_TOP := 26.0
 const SAILS := {"kite_drone": {"wing": "KiteWing", "tail": "KiteTail"}}
 const SWOOPS := ["strike", "spent"]
 const BITES_M := 0.2
+# So fast the drawing comes back to its body at most when it is caught in the middle of that, in metres per second.
+const EASES := 14.0
 const WING_BEAT := 0.11
 const WING_RATE := 4.2
 const TAIL_WAVE := 0.26
@@ -314,6 +316,8 @@ var _rolls_on := Vector3.ZERO
 var _rolling := false
 var _was_at := Vector3.ZERO
 var _lift := 0.0
+# The ground a dive ends on: its slope in x and z, its height in the world in y.
+var _skims := Vector3.INF
 var _yaw := 0.0
 # The ground's normal as it stands on it now, and what of the enemy touches the ground.
 var _up := Vector3.UP
@@ -728,6 +732,7 @@ func settle() -> void:
 	_up = Vector3.UP
 	_rolling = false
 	_lift = 0.0
+	_skims = Vector3.INF
 	transform = _upright()
 	skeleton.position = _seat
 	show_wear(0.0)
@@ -1506,7 +1511,11 @@ func _rock_lift(delta: float) -> float:
 	var hung: bool = enemy.hangs or _answer == "hang"
 	if hung or (upright and not _rolling):
 		_rolling = false
-		_lift = _off_the_ground(pivot) if SAILS.has(kind) and not hung and _pose in SWOOPS else 0.0
+		if SAILS.has(kind) and not hung and _pose in SWOOPS:
+			_lift = _off_the_ground(pivot, delta)
+		else:
+			_lift = move_toward(_lift, 0.0, EASES * delta) if SAILS.has(kind) else 0.0
+			_skims = Vector3.INF
 		return _lift
 	var stands_on := Vector3(-_up.x / _up.y, _feet - _gap(), -_up.z / _up.y)
 	var here: Vector3 = enemy.global_position
@@ -1540,8 +1549,17 @@ func _rock_lift(delta: float) -> float:
 
 # A dive ends with the middle of the machine close to the ground, and the machine hangs lower than that. So the drawing
 # stops with its iron in the ground, while the fight goes on with the body where it was.
-func _off_the_ground(pivot: Node3D) -> float:
-	var ground := _ground_below(Vector3(0.0, -GROUND_SEEK_M / enemy.scale.y, 0.0))
+func _off_the_ground(pivot: Node3D, delta: float) -> float:
+	var here := enemy.global_position.y
+	var size := enemy.scale.y
+	var ground := _ground_below(Vector3(0.0, -GROUND_SEEK_M / size, 0.0))
+	ground.y = here + ground.y * size
+	# Over an edge the ground is there in one tick and gone in the next, so what it skims over follows no faster than this.
+	if _skims.is_finite():
+		var turn := Vector2(_skims.x, _skims.z).move_toward(Vector2(ground.x, ground.z), GROUND_TURN * delta)
+		ground = Vector3(turn.x, move_toward(_skims.y, ground.y, GROUND_RISE * delta), turn.y)
+	_skims = ground
+	ground.y = (ground.y - here) / size
 	return maxf(0.0, _deep_under(pivot.transform * transform * Transform3D(Basis.IDENTITY, _seat), ground) - BITES_M)
 
 
