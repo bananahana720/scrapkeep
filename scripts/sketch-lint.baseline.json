@@ -1305,7 +1305,7 @@
     "sketches/core-loop/src/combat/swing_arc.gd": 2,
     "sketches/core-loop/src/combat/tally_kit.gd": 32,
     "sketches/core-loop/src/combat/tarn_claw.gd": 30,
-    "sketches/core-loop/src/combat/telegraph.gd": 14,
+    "sketches/core-loop/src/combat/telegraph.gd": 12,
     "sketches/core-loop/src/combat/terrain_faces.gd": 3,
     "sketches/core-loop/src/combat/threat_batch_pool.gd": 2,
     "sketches/core-loop/src/combat/threat_grammar.gd": 22,
