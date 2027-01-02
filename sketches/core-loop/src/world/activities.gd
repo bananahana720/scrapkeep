@@ -976,6 +976,10 @@ func _step_pending_guests(blocking: bool) -> void:
 			remain.append(item)
 			continue
 		FindKit.attach_guest_pilot(rack, pid, info["color"], hero)
+		var place: Site = site
+		if place.has_meta("wakes_late"):
+			place.remove_meta("wakes_late")
+			_wake_sleeper(place)
 	_pending_guests = remain
 
 
@@ -1844,7 +1848,9 @@ func _dress_find(s: Site) -> void:
 	if room != Vector3.ZERO:
 		back = room.z - 0.1
 		fit = minf(1.0, (room.x - 0.2) / FindKit.RACK_WIDTH_M)
-	if f.has("workshop") and FindKit.workshop(s, f, Vector3.FORWARD * back, ctx, fit):
+	var game: Object = ctx
+	var sleeper := "line_splicer" if PilotStory.patch_sleeps_in(id, game.get("profile")) else ""
+	if f.has("workshop") and FindKit.workshop(s, f, Vector3.FORWARD * back, ctx, fit, sleeper):
 		s.name = "Find_" + id
 		var bench := FindKit.BENCH_DEPTH * fit
 		_wall_body(s, Vector3(WALL_HALF_W * 2.0 * fit, WALL_HEIGHT + WALL_SINK, bench),
@@ -3654,7 +3660,26 @@ func _found(s: Site) -> void:
 	if ctx.get("codex") != null:
 		ctx.codex.mark_discovered(s.row_id if wire else Secrets.find_entry(s.row_id).codex.id, s.pedestal)
 	if wire:
+		var game: Object = ctx
+		var was_free := PilotStory.patch_is_free(game.get("profile"))
 		ctx.events.world_fact.emit(s.row_id, s.pedestal)
+		if not was_free and PilotStory.patch_is_free(game.get("profile")):
+			_wake_sleeper(s)
+
+
+# The last of the wire rooms: whoever lay in it comes out to the ball, as from a cage. A body that is still being read
+# from disk gets up once it is there: the ball does not wait for it.
+func _wake_sleeper(s: Site) -> void:
+	var root: Node = ctx.root
+	var presentation := root.get_node_or_null("Presentation")
+	var people: Node = presentation.get("neighbours") if presentation != null else null
+	var woken := FindKit.wake(s) if people != null else {}
+	if woken.is_empty():
+		s.set_meta("wakes_late", true)
+	else:
+		var room := SecretFronts.room_of(s.get_meta("front_state", {}))
+		var half_wide := room.x * 0.5 if room != Vector3.ZERO else WALL_HALF_W
+		people.call("let_out_in_room", woken.body, woken.animator, "patch", s.global_position, -s.global_basis.z, half_wide)
 
 
 func _spawn_bounty(s: Site) -> void:

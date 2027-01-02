@@ -474,7 +474,7 @@ func _test_combat_cleanup_p0_3() -> void:
 		and combat._escape.is_empty() and combat.escape_lane.is_empty() and combat._line_load.is_empty())
 
 	# (b) player_died clears _strips, _bells, _aftershocks, _rakes, _line_load, _cast_pending, _bite_pending.
-	combat._strips.append({"layer": "verb_strip_99", "until": combat._clock + 5.0, "struck": {}, "shape": {"kind": "line", "from": Vector3.ZERO, "to": Vector3.FORWARD, "width": 2.0}, "damage": 10.0, "knock": 4.0, "hits": 0})
+	combat.strips.append({"layer": "verb_strip_99", "until": combat._clock + 5.0, "struck": {}, "shape": {"kind": "line", "from": Vector3.ZERO, "to": Vector3.FORWARD, "width": 2.0}, "damage": 10.0, "knock": 4.0, "hits": 0})
 	combat._bells.append({"layer": "second_bell_99", "at": combat._clock + 0.1, "mode": "pulse", "damage": 10.0, "limit": -1, "knock": 6.0, "breaks": false, "shape": game.player.yours({"kind": "ring", "centre": Vector3.ZERO, "radius": 4.0})})
 	combat._aftershocks.append({"at": Vector3.ZERO, "radius": 5.0, "damage": 20.0, "born": combat._clock, "due": combat._clock + 0.1})
 	combat._draw_aftershock()
@@ -484,7 +484,7 @@ func _test_combat_cleanup_p0_3() -> void:
 	combat._bite_pending = true
 	game.events.player_died.emit()
 	_t.check("P0 #3b: player_died clears deferred queues and indicator layers",
-		combat._strips.is_empty() and combat._bells.is_empty() and combat._aftershocks.is_empty()
+		combat.strips.is_empty() and combat._bells.is_empty() and combat._aftershocks.is_empty()
 		and combat._rakes.is_empty() and combat._line_load.is_empty() and combat._cast_pending.is_empty()
 		and not combat._bite_pending and not game.player.indicator.shapes.has(Combat.FAULT_LAYER))
 
@@ -495,7 +495,7 @@ func _test_combat_cleanup_p0_3() -> void:
 		combat._bite_pending = true
 		combat._pike_count = 4
 		combat._pike_last = 12.0
-		combat._strips.append({"layer": "verb_strip_98", "until": combat._clock + 5.0, "struck": {}, "shape": {}, "damage": 1.0, "knock": 1.0, "hits": 0})
+		combat.strips.append({"layer": "verb_strip_98", "until": combat._clock + 5.0, "struck": {}, "shape": {}, "damage": 1.0, "knock": 1.0, "hits": 0})
 		combat._bells.append({"layer": "second_bell_98", "at": combat._clock + 5.0, "mode": "pulse", "damage": 1.0, "limit": -1, "knock": 1.0, "breaks": false, "shape": {}})
 		if mode == "attempt":
 			combat._start_attempt()
@@ -504,7 +504,7 @@ func _test_combat_cleanup_p0_3() -> void:
 		_t.check("P0 #3c (%s): clears _guards, _cast_pending, _bite_pending, pike, verb items" % mode,
 			combat._guards.is_empty() and combat._cast_pending.is_empty() and not combat._bite_pending
 			and combat._pike_count == 0 and combat._pike_last == -INF
-			and combat._strips.is_empty() and combat._bells.is_empty())
+			and combat.strips.is_empty() and combat._bells.is_empty())
 
 	game.free()
 	await process_frame
