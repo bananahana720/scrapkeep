@@ -9,6 +9,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Parts := preload("res://src/build/parts.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const Relics := preload("res://src/build/relics.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
@@ -165,21 +166,24 @@ static func make_offer(device_kind: String, tier: int, pay: String, run, rng: Ra
 	return o
 
 
-# The prize was drawn when the device was built. If the ball has since filled up on that part, or a hunt keeps it back,
-# another one with as many stars takes its place, of the same rarity where there is one. Ask before anything is paid.
+# The prize was drawn when the device was built. Where it has become one that does the ball no good, another with as many
+# stars takes its place, of the same rarity where there is one. Ask before anything is paid.
 static func renew_prize(o: Dictionary, run: Variant) -> void:
 	if String(o.get("win_kind", "")) != "part" or String(o["win"]) == "":
 		return
 	var drawn := String(o["win"])
-	var luck := hash([run.run_seed, run.stage, o["kind"]])
-	o["win"] = Parts.without_withheld([drawn], run.class_id(), run.parts, luck)[0]
-	if not Parts.stacked_out(String(o["win"]), run.parts):
+	if not drawn in Parts.withheld() and not Parts.stacked_out(drawn, run.parts) and not _slot_taken(drawn, run.parts):
 		return
 	var rng := RandomNumberGenerator.new()
-	rng.seed = luck
+	rng.seed = hash([run.run_seed, run.stage, o["kind"]])
 	o["win"] = _pick_part(int(o["part_tier"]), run, rng, [Parts.rarity_of(drawn)])
 	if String(o["win"]) == "":
 		o["win"] = _pick_part(int(o["part_tier"]), run, rng)
+
+
+# Of two relics for one slot only the first works.
+static func _slot_taken(part_id: String, held: Array) -> bool:
+	return Relics.is_relic(part_id) and Relics.held(held).has(Relics.slot_of(Relics.relic_of(part_id)))
 
 
 static func _pick_part(tier: int, run, rng: RandomNumberGenerator, rarities: Array = ItemGen.RARITIES) -> String:

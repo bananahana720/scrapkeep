@@ -82,6 +82,21 @@ func _run() -> void:
 		t.eq("surge lead bonus", run.cogs - before, 260 if fast else 160)
 		game.player.reset_to(Vector3.ZERO)
 		acts.clear()
+	# The altar's prize lies there, and the ball fills up on it before it is picked up with its curse.
+	var late := acts.spawn("ambush_altar")
+	var spot := Vector3(100, 10, 100)
+	acts.complete(late, spot)
+	var first: String = late.pickup_part
+	while not Parts.stacked_out(first, run.parts) and run.parts.size() < 99:
+		run.parts.append(first)
+	paid.clear()
+	var wallet: int = run.cogs
+	game.player.reset_to(spot)
+	acts.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
+	t.check("a prize that became one too many gives way to another of its rarity", Parts.stacked_out(first, run.parts) and not paid.is_empty() and paid[0][0] != first
+		and Parts.rarity_of(String(paid[0][0])) == Parts.rarity_of(first), "%s, paid %s" % [first, paid])
+	t.eq("and pays no cogs for a part too many", run.cogs - wallet, int(late.rule.pay.get("cogs")))
+	acts.clear()
 	var overtime := preload("res://src/world/overtime.gd").new()
 	var gains := []
 	for rings in 4:

@@ -3919,8 +3919,16 @@ func _roll_many(id: String, rarities: Array, count: int) -> Array:
 
 
 # A prize is dealt when its place wakes and stays unnamed until taken: a hunt opened since may withhold it.
+# A prize that lay there while the ball filled up on it gives way to another of its rarity. One that the site names stays.
 func _paid(s: Site, part_id: String) -> String:
-	return Parts.without_withheld([part_id], ctx.run.class_id(), ctx.run.parts, hash([ctx.run.run_seed, ctx.run.stage, _luck_id(s)]))[0]
+	var luck := hash([ctx.run.run_seed, ctx.run.stage, _luck_id(s)])
+	var part := String(Parts.without_withheld([part_id], ctx.run.class_id(), ctx.run.parts, luck)[0])
+	if not Parts.stacked_out(part, ctx.run.parts) or pay_table(s)["named"] != "":
+		return part
+	var rng := RandomNumberGenerator.new()
+	rng.seed = luck
+	var others := Parts.roll(rng, [Parts.rarity_of(part)], ctx.run.class_id(), ctx.run.parts, 1)
+	return part if others.is_empty() else String(others[0])
 
 
 func _watch_pickup(s: Site, ball: Vector3) -> void:
