@@ -14,7 +14,7 @@ const PUFFS := 9
 const FIRST_OFF := 0.16
 const CLOSER := -0.6
 # What a thing can do in Camp, by the name its row gives.
-const DOES := {"whistle": "_whistle", "spin": "_spin", "sit": "_sit"}
+const DOES := {"whistle": "_whistle", "spin": "_spin", "sit": "_sit", "gauge": "_gauge", "horn": "_horn", "bell": "_bell", "peg": "_peg"}
 # How long somebody takes to put their whole weight on a seat of their own, in seconds.
 const SIT_S := 6.0
 # A ball sets a thing on a pole whirling each time it rolls by: radians a second at first, and how long until half of it is gone.
@@ -160,7 +160,7 @@ func _turn(delta: float) -> void:
 	_whirl *= pow(0.5, delta / WHIRL_HALF_S)
 	for id: String in _flashes:
 		var thing := _posts[id].get_node("Thing") as Node3D
-		if not WishThing.stands(id):
+		if not WishThing.turns(id):
 			WishThing.shine(_flashes[id], thing, WishThing.glint(_clock, still))
 			continue
 		if not still:
@@ -202,8 +202,42 @@ func _spin(_id: String) -> void:
 	_whirl = WHIRL
 
 
+# Where a thing lets its steam off: at its own top, which hangs clear of the post.
+func mouth(id: String) -> Vector3:
+	var post: Node3D = _posts[id]
+	var thing := post.get_node_or_null("Thing") as Node3D
+	return post.transform * (thing.position if thing != null else Vector3.UP * float(post.get_meta("pole")))
+
+
 func _whistle(id: String) -> void:
-	hub.puff(_posts[id].position + Vector3.UP * (float(_posts[id].get_meta("pole")) - WishThing.DROP_M), PUFFS)
+	hub.puff(mouth(id), PUFFS)
 	var audio = hub.game.audio()
 	if audio != null:
 		audio.play_at("bay_bell", _posts[id].global_position, 0.0, pitch(Wishes.mornings(hub.camp_store, id)), "SFX", "steam_whistle_rise")
+
+
+func _ring_wish(id: String, db: float, rate: float, cue: String, puffs := 0) -> void:
+	var post: Node3D = _posts[id]
+	var hub_obj: Object = hub
+	if puffs > 0:
+		hub_obj.call("puff", mouth(id), puffs)
+	var game_obj: Object = hub_obj.get("game")
+	var audio_obj: Object = game_obj.call("audio") if game_obj != null else null
+	if audio_obj != null:
+		audio_obj.call("play_at", "bay_bell", post.global_position, db, rate, "SFX", cue)
+
+
+func _gauge(id: String) -> void:
+	_ring_wish(id, -7.0, 1.45, "bay_bell_ring")
+
+
+func _horn(id: String) -> void:
+	_ring_wish(id, -2.0, 0.72, "steam_whistle_rise", 6)
+
+
+func _bell(id: String) -> void:
+	_ring_wish(id, -4.0, 0.92, "bay_bell_ring")
+
+
+func _peg(id: String) -> void:
+	_ring_wish(id, -9.0, 1.25, "guard_creak")

@@ -58,7 +58,7 @@ const LADEN := 0.18
 const SIT_M := 0.27
 const PLATE_M := 0.03
 
-static var _edge: StandardMaterial3D
+static var _edges := {}
 
 var ctx
 var _id := ""
@@ -160,6 +160,11 @@ static func stands(id: String) -> bool:
 	return bool(Wishes.row(id).get("stands", false))
 
 
+# A cap with a blade turns in the wind on its pole. What only stands there does not.
+static func turns(id: String) -> bool:
+	return stands(id) and Wishes.row(id).get("does", "") == "spin"
+
+
 static func breeze(clock: float) -> float:
 	return BREEZE + GUST * sin(clock * 0.8) * sin(clock * 0.31 + 1.0)
 
@@ -175,6 +180,13 @@ static func view(id: String, room: Vector3, clean := false, on_ball := false) ->
 	var model := scene.instantiate() as Node3D
 	_disarm(model)
 	Kit.dress(model, clean, on_ball)
+	var coat := String(Wishes.row(id).get("coat", ""))
+	if coat != "" and Kit.MATERIALS.has(coat):
+		var dressed: Material = Kit.carried(coat) if on_ball else Kit.polished(coat) if clean else Kit.material(coat)
+		for mesh_view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for i in mesh_view.mesh.get_surface_count():
+				if mesh_view.get_surface_override_material(i) == null:
+					mesh_view.set_surface_override_material(i, dressed)
 	var box := AABB()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var at := Transform3D.IDENTITY
@@ -238,20 +250,23 @@ static func _down(thing: Node3D, part: float) -> Vector3:
 
 # The same shape a little larger, seen only where it stands out behind the thing.
 static func add_edge(thing: Node3D) -> void:
-	if _edge == null:
-		_edge = SalvageMesh.paint(true)
-		_edge.albedo_color = EDGE
-		_edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_edge.vertex_color_use_as_albedo = false
-		_edge.cull_mode = BaseMaterial3D.CULL_FRONT
-		_edge.grow = true
-		_edge.grow_amount = EDGE_M
+	# The edge grows in the file's own metres, and the thing was drawn to fit.
+	var grown := snappedf(EDGE_M / maxf((thing.get_child(0) as Node3D).scale.x, 0.01), 0.005)
+	if not _edges.has(grown):
+		var edge := SalvageMesh.paint(true)
+		edge.albedo_color = EDGE
+		edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		edge.vertex_color_use_as_albedo = false
+		edge.cull_mode = BaseMaterial3D.CULL_FRONT
+		edge.grow = true
+		edge.grow_amount = grown
+		_edges[grown] = edge
 	for mesh: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_overlay = _edge
+		mesh.material_overlay = _edges[grown]
 
 
 static func reset_for_tests() -> void:
-	_edge = null
+	_edges = {}
 
 
 # Four thin points, full in the middle and gone at their ends.
@@ -321,12 +336,18 @@ func hook_at() -> Vector3:
 
 func _clear() -> void:
 	_id = ""
-	for part in [_bite, _stand]:
+	for part: Node in [_bite, _stand]:
 		if is_instance_valid(part):
+			if part.get_parent() == self:
+				remove_child(part)
 			part.queue_free()
 	_bite = null
 	_stand = null
 	_star = null
+
+
+func refresh() -> void:
+	_enter()
 
 
 func _enter() -> void:
@@ -382,7 +403,8 @@ func _process(delta: float) -> void:
 		nod(_stand, thing, _id, _clock)
 		return
 	if stands(_id):
-		thing.rotate_y(breeze(_clock) * delta)
+		if turns(_id):
+			thing.rotate_y(breeze(_clock) * delta)
 		return
 	thing.rotation = Vector3(SWAY * 0.6 * sin(_clock * TAU * SWAY_HZ * 0.7), 0.0, SWAY * sin(_clock * TAU * SWAY_HZ))
 

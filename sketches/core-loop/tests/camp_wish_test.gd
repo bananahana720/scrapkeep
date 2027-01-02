@@ -105,6 +105,7 @@ func _run() -> void:
 	_view()
 	_paints()
 	_lamps()
+	_edge_widths()
 	_edges()
 	_leaning()
 	_calmly()
@@ -144,11 +145,27 @@ func _own_rows() -> void:
 	for id: String in Wishes.ROWS:
 		profile.unlock_pilot(id)
 	var first := Wishes.open(profile)
+	var order: Array[String] = []
 	while Wishes.open(profile) != "":
-		_who = Wishes.open(profile)
-		await _own_place()
-		Wishes.bring_home(profile, _who)
-	profile.camp_set(Wishes.KEY, {})
+		var next_id := Wishes.open(profile)
+		order.append(next_id)
+		Wishes.bring_home(profile, next_id)
+	var prof_obj: Object = profile
+	var thing_obj: Object = _thing
+	prof_obj.call("camp_set", Wishes.KEY, {})
+	await _start()
+	for stage in range(1, StageDefs.COUNT + 1):
+		prof_obj.call("camp_set", Wishes.KEY, {})
+		_game.flow.enter_stage(stage, Vector3.ZERO, false)
+		await _frames(2)
+		for i in order.size():
+			_who = order[i]
+			if i > 0:
+				thing_obj.call("refresh")
+				await _frames(2)
+			await _check_own_stage(stage)
+			Wishes.bring_home(profile, _who)
+	prof_obj.call("camp_set", Wishes.KEY, {})
 	_game.flow.show_title()
 	await _frames(2)
 	var hub = _game.camp_hub
@@ -166,33 +183,30 @@ func _own_rows() -> void:
 	hub.leave_walk()
 	profile.camp_set(Wishes.KEY, {})
 	await _frames(2)
+	await _all_home()
 
 
 # A thing in the place its row gives it, and in no other park.
-func _own_place() -> void:
+func _check_own_stage(stage: int) -> void:
 	var row := Wishes.row(_who)
-	await _start()
-	for stage in range(1, StageDefs.COUNT + 1):
-		_game.flow.enter_stage(stage, Vector3.ZERO, false)
-		await _frames(2)
-		var here: bool = String(_game.ctx.terrain.map().park.get("map", "")) == row["map"]
-		_t.check("%s: %s in the park of stage %d" % [_who, "it waits" if here else "nothing waits", stage], (_thing.waits_at() != null) == here)
-		if not here or _thing.waits_at() == null:
-			continue
-		var waits: Vector3 = _thing.waits_at()
-		_t.near("where its row says", Vector2(waits.x, waits.z).distance_to(row["at"]), 0.0, 0.1)
-		var room := PhysicsShapeQueryParameters3D.new()
-		room.shape = SphereShape3D.new()
-		room.shape.radius = CLEAR_M
-		room.transform.origin = waits + Vector3.UP * (CLEAR_M + 1.2)
-		var close: Array = _game.get_world_3d().direct_space_state.intersect_shape(room).filter(func(hit): return hit.collider.name != "Bite")
-		_t.check("with open air round it", close.is_empty(), str(close.map(func(hit): return hit.collider.get_path())))
-		_reach(_thing.hook_at())
-		_beside_a_machine(_thing.hook_at())
-		var with: float = await _roll_into(waits)
-		_t.eq("rolling into it takes it", Wishes.carried(_game.run), _who)
-		_t.near("at no cost in speed", with, await _roll_into(waits), 0.3)
-		Wishes.carry(_game.run, "")
+	var here: bool = String(_game.ctx.terrain.map().park.get("map", "")) == row["map"]
+	_t.check("%s: %s in the park of stage %d" % [_who, "it waits" if here else "nothing waits", stage], (_thing.waits_at() != null) == here)
+	if not here or _thing.waits_at() == null:
+		return
+	var waits: Vector3 = _thing.waits_at()
+	_t.near("where its row says", Vector2(waits.x, waits.z).distance_to(row["at"]), 0.0, 0.1)
+	var room := PhysicsShapeQueryParameters3D.new()
+	room.shape = SphereShape3D.new()
+	room.shape.radius = CLEAR_M
+	room.transform.origin = waits + Vector3.UP * (CLEAR_M + 1.2)
+	var close: Array = _game.get_world_3d().direct_space_state.intersect_shape(room).filter(func(hit): return hit.collider.name != "Bite")
+	_t.check("with open air round it", close.is_empty(), str(close.map(func(hit): return hit.collider.get_path())))
+	_reach(_thing.hook_at())
+	_beside_a_machine(_thing.hook_at())
+	var with: float = await _roll_into(waits)
+	_t.eq("rolling into it takes it", Wishes.carried(_game.run), _who)
+	_t.near("at no cost in speed", with, await _roll_into(waits), 0.3)
+	Wishes.carry(_game.run, "")
 
 
 func _beside(id: String) -> void:
@@ -262,7 +276,7 @@ func _season() -> void:
 	await _walk_past()
 	_t.check("thanks nobody heard are not said yet", not Wishes.thanked(profile, _who))
 	await _camp(true, _row.thanks)
-	if WishThing.stands(_who):
+	if WishThing.turns(_who):
 		await _whirls()
 	_t.check("once spoken they are", Wishes.thanked(profile, _who))
 	_t.eq("two walks after one run are one morning", Wishes.mornings(profile, _who), 1)
@@ -309,6 +323,32 @@ func _whirls() -> void:
 	_t.check("it turns by itself", far > 0.01, "%.3f" % far)
 	_t.check("and whirls when the ball rolls by", near > far * 2.5, "%.3f, %.3f by itself" % [near, far])
 	hub.leave_walk()
+	await _frames(2)
+
+
+# Everybody home with what they wished for: each has a corner, and a coat stand is no weather vane.
+func _all_home() -> void:
+	var profile: Object = _game.ctx.profile
+	for id: String in Wishes.ids():
+		Wishes.bring_home(profile, id)
+	var hub: Node = _game.camp_hub
+	hub.call("enter_walk")
+	await _frames(3)
+	var yard: Node3D = hub.get("root")
+	var standing: Array = hub.call("crew_standing")
+	var bare := standing.filter(func(id: String) -> bool: return not yard.has_node("Company_" + id))
+	var _corners: bool = _t.check("everybody who is home has a corner", standing.size() >= 6 and bare.is_empty(), "%s without, of %s" % [bare, standing])
+	for id: String in Wishes.ids().filter(func(id: String) -> bool: return WishThing.stands(id) and not WishThing.is_seat(id)):
+		var post: Node3D = yard.get_node("Wishes").call("post_of", id)
+		var turned := await _turned(post, Vector3(0.0, 1.2, 3.0))
+		var _still: bool = _t.check("%s: its thing turns only if the wind can take it" % id, turned > 0.01 if id == ON_TOP else turned < 0.001, "%.3f" % turned)
+	var post_at: Node3D = yard.get_node("Wishes").call("post_of", WHO)
+	var mouth: Vector3 = yard.get_node("Wishes").call("mouth", WHO)
+	var hung: Vector3 = post_at.transform * (post_at.get_node("Thing") as Node3D).position
+	var off := Vector2(mouth.x - post_at.position.x, mouth.z - post_at.position.z).length()
+	var _steam: bool = _t.check("the whistle's steam leaves the whistle, clear of its post", mouth.distance_to(hung) < 0.05 and off > 0.4, "%.2f m from the post" % off)
+	hub.call("leave_walk")
+	profile.call("camp_set", Wishes.KEY, {})
 	await _frames(2)
 
 
@@ -389,6 +429,21 @@ func _lamps() -> void:
 		_t.eq("its lamp shines, rubbed bright or not", wears.get("camp_bulb"), Kit.material("bulb"))
 		_t.eq("and its iron is as it should be", wears.get("camp_iron"), Kit.polished("iron") if clean else Kit.material("iron"))
 		thing.free()
+
+
+# A big thing drawn small kept an edge too thin to hold together.
+func _edge_widths() -> void:
+	var off := ""
+	for id: String in Wishes.ids().filter(func(id: String) -> bool: return WishThing.glints(id)):
+		var thing := WishThing.view(id, WishThing.ROOM)
+		WishThing.add_edge(thing)
+		var scaled := (thing.get_child(0) as Node3D).scale.x
+		for mesh: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+			var wide := (mesh.material_overlay as StandardMaterial3D).grow_amount * scaled
+			if absf(wide - WishThing.EDGE_M) > 0.005:
+				off += "%s %.3f m " % [id, wide]
+		thing.free()
+	var _even: bool = _t.check("the bright edge is as wide on every wish", off == "", off)
 
 
 func _edges() -> void:
