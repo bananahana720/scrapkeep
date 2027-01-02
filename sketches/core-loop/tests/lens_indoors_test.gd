@@ -55,7 +55,7 @@ func _run() -> void:
 	crate.mesh.size = Vector3(5, 3, 4)
 	var crates := Destructibles.new()
 	world.add_child(crates)
-	crates.build([{"id": "crate", "tier": 2, "at": [400, 1.5, 0], "size": [5, 3, 4], "visual": crate}], null)
+	crates.build([{"id": "crate", "tier": 2, "at": [400, 1.5, 0], "size": [5, 3, 4], "visual": crate}], {})
 	crates.finish_build()
 	var crate_body := crates.body_of("crate")
 	var hung: Variant = crate_body.get_meta("picture", null)

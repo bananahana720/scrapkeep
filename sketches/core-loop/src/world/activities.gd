@@ -2706,7 +2706,7 @@ func _camp_destructibles() -> Variant:
 		return existing
 	var fallback := Destructibles.new()
 	fallback.name = "CampActivityDestructibles"
-	fallback.build({"destructible_rows": []}, {"ctx": ctx, "root": self, "no_visuals": not ParkTerrain.draw_regions})
+	fallback.build([], {"ctx": ctx, "root": self, "no_visuals": not ParkTerrain.draw_regions})
 	return fallback
 
 

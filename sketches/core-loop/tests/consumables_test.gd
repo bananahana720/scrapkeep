@@ -213,14 +213,14 @@ func _check_cap_charge() -> void:
 	var res: Dictionary = _combat.use_consumable()
 	await _sim(2)
 	var loot_once := dest.loot()
-	var paid_once: int = dest.consumables_paid()
+	var paid_once := dest.paid()
 	# Firing a second cap_charge on the already shattered wall must NOT double-pay (Destructibles.tla).
 	_game.ctx.run.add_consumable(Consumables.CAP_CHARGE)
 	_combat.use_consumable()
 	await _sim(1)
 	var loot_twice := dest.loot()
 	_t.check("cap_charge shatters Tier 5 destructible at Heft I and pays strictly once",
-		dest.state_of("tier5_wall_test") == "shattered" and loot_once == loot_twice and dest.consumables_paid() == paid_once)
+		dest.state_of("tier5_wall_test") == "shattered" and loot_once == loot_twice and dest.paid() == paid_once)
 	_t.check("cap_charge strips Plated Brute outer plate",
 		plates_before > 0 and brute.plates == 0 and int(res.get("stripped", 0)) >= 1)
 	_game.ctx.destructibles = prev_dest

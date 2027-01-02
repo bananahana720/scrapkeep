@@ -8,6 +8,7 @@ extends SceneTree
 # PLANT --plant-hard-edge -> [the dust ends nowhere in a straight line]
 # PLANT --plant-wood -> [the broken stone is the stone of the foot]
 
+const Seen := preload("res://tests/support/breakables_seen.gd")
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -96,14 +97,14 @@ func _stage(host: Node3D) -> void:
 
 
 func _look(host: Node3D, pieces: Node, post: Node3D, lens: Camera3D, ball: MeshInstance3D, at: Vector3, way: Vector3) -> void:
-	var dust := pieces.find_child("CampDustPool", true, false) as Node3D
-	if not t.check("the post raises dust", dust != null and dust.get_children().any(func(cloud: Node3D) -> bool: return cloud.visible)):
+	var dust := Seen.pool(pieces, "CampDust")
+	if not t.check("the post raises dust", dust.any(func(cloud: Node3D) -> bool: return cloud.visible)):
 		return
 	# Only the dust is measured.
 	post.visible = false
 	RenderingServer.global_shader_parameter_set("horde_clear_effects", true)
 	if T.plant_active("--plant-hard-edge"):
-		for cloud: MeshInstance3D in dust.get_children():
+		for cloud: MeshInstance3D in dust:
 			var hard := cloud.material_override.duplicate() as ShaderMaterial
 			hard.shader = Shader.new()
 			hard.shader.code = (cloud.material_override as ShaderMaterial).shader.code.replace(" * soft", "")
@@ -119,7 +120,7 @@ func _look(host: Node3D, pieces: Node, post: Node3D, lens: Camera3D, ball: MeshI
 		lens.look_at_from_position(here - way * 8.0 + Vector3.UP * 3.0, here + Vector3.UP)
 		RenderingServer.global_shader_parameter_set("horde_sight_ball", Vector4(here.x, here.y, here.z, BALL_R))
 		if T.plant_active("--plant-in-the-way"):
-			for cloud: MeshInstance3D in dust.get_children():
+			for cloud: MeshInstance3D in dust:
 				(cloud.material_override as ShaderMaterial).set_shader_parameter("clear_ball", false)
 				cloud.position = here - way * 3.0
 		await RenderingServer.frame_post_draw
@@ -128,11 +129,14 @@ func _look(host: Node3D, pieces: Node, post: Node3D, lens: Camera3D, ball: MeshI
 		var with := root.get_texture().get_image()
 		# The same picture without it. Nothing moves meanwhile.
 		paused = true
-		dust.visible = false
+		var shown := dust.filter(func(cloud: Node3D) -> bool: return cloud.visible)
+		for cloud: Node3D in shown:
+			cloud.hide()
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var bare := root.get_texture().get_image()
-		dust.visible = true
+		for cloud: Node3D in shown:
+			cloud.show()
 		paused = false
 		var row := _measure(with, bare)
 		if OS.get_environment("OUT_DIR") != "":

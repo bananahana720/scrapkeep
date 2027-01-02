@@ -117,7 +117,7 @@ func _shortcuts(map_id: String, w: Dictionary, graph) -> void:
 # One ball tick at `speed` toward the row's face from 2 m off it, at `heft_class`: the piece's state after.
 func _ram(row: Dictionary, heft_class: int, speed: float) -> String:
 	var pieces := Destructibles.new()
-	pieces.build({"destructible_rows": [row]}, {"root": root, "no_visuals": true, "cruise": cruise})
+	pieces.build([row], {"root": root, "no_visuals": true, "cruise": cruise})
 	var at := DW._v3(row["at"])
 	var normal: Vector3 = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))) * Vector3(0.0, 0.0, 1.0)
 	var ball := at + normal * (float(row["size"][2]) * 0.5 + 2.0)

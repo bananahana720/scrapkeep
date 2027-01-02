@@ -172,9 +172,10 @@ func _stand(script: Script, row: Dictionary) -> Array:
 
 
 func _go(made: Array, seconds: float, hz := Engine.physics_ticks_per_second) -> void:
+	var pieces: Destructibles = made[2]
 	for i in roundi(seconds * hz):
 		made[1].player.at += made[1].player.state.velocity / hz
-		made[2].advance_clock(1.0 / hz)
+		pieces.on_ball(Vector3.UP * 1000.0, Vector3.ZERO, 1, 1.0 / hz)
 		made[0]._physics_process(1.0 / hz)
 		made[0]._process(1.0 / hz)
 

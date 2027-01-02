@@ -48,13 +48,14 @@ var _started := false
 var _done := false
 
 
-class FakeTuning extends RefCounted:
+class FakeTuning extends "res://src/movement/tuning.gd":
 	var cruise := 10.0
 	func f(key: String) -> float:
 		return cruise if key == "cruise" else 0.0
 
 
 class FakeBuild extends RefCounted:
+	var scrap: Object
 	var is_scrapless := false
 	func scrapless() -> bool:
 		return is_scrapless
@@ -426,8 +427,8 @@ func _check_destructibles() -> void:
 		{"root": root, "no_visuals": true, "combat": fc, "enemies": func() -> Array: return [e1, e2]})
 	mod.on_blast(Vector3.ZERO, 3.0, "test", 1, 1)
 	_t.check("Destructibles._shrapnel skips enemy killed mid-loop",
-		fc.struck == [e1] and e2.knocks == 0 and mod.shrapnel_hits() == 1,
-		"struck=%d e2_knocks=%d hits=%d" % [fc.struck.size(), e2.knocks, mod.shrapnel_hits()])
+		fc.struck == [e1] and e2.knocks == 0,
+		"struck=%d e2_knocks=%d" % [fc.struck.size(), e2.knocks])
 	# Planted control: both enemies alive -> both struck.
 	e2.dead = false
 	fc.struck.clear()
@@ -436,8 +437,8 @@ func _check_destructibles() -> void:
 		{"root": root, "no_visuals": true, "combat": fc, "enemies": func() -> Array: return [e1, e2]})
 	mod_ctrl.on_blast(Vector3.ZERO, 3.0, "test", 1, 1)
 	_t.check("planted control: both live enemies are struck by shrapnel",
-		fc.struck.size() == 2 and e2.knocks == 1 and mod_ctrl.shrapnel_hits() == 2,
-		"struck=%d e2_knocks=%d hits=%d" % [fc.struck.size(), e2.knocks, mod_ctrl.shrapnel_hits()])
+		fc.struck.size() == 2 and e2.knocks == 1,
+		"struck=%d e2_knocks=%d" % [fc.struck.size(), e2.knocks])
 	mod.teardown()
 	mod.free()
 	mod_ctrl.teardown()

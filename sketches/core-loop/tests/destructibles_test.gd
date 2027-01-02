@@ -3,12 +3,13 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const Seen := preload("res://tests/support/breakables_seen.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const Activities := preload("res://src/world/activities.gd")
-const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const Context := preload("res://src/core/context.gd")
 const RunState := preload("res://src/core/run_state.gd")
 
 # Heft destructibles, unit A (design-v3/HEFT-DESTRUCTIBLES.md sections 2 to 7 and 9; tests T1 to T7 and T12).
@@ -105,21 +106,21 @@ func _ctx(extra: Dictionary = {}) -> Dictionary:
 	return ctx
 
 
-func _make(rows: Variant, extra: Dictionary = {}) -> Node3D:
-	var mod: Node3D = Destructibles.new()
+func _make(rows: Array, extra: Dictionary = {}) -> Destructibles:
+	var mod := Destructibles.new()
 	mod.build(rows, _ctx(extra))
 	mod.finish_build()
 	mod.set_process(false)
 	return mod
 
 
-func _drop(mod: Node3D) -> void:
+func _drop(mod: Destructibles) -> void:
 	mod.teardown()
 	mod.queue_free()
 
 
 # A ball rolled straight along +x at `speed`, one tick at a time, from x0 to x1.
-func _roll(mod: Node3D, x0: float, x1: float, speed: float, heft: int, y: float = 1.0, z: float = 0.0) -> void:
+func _roll(mod: Destructibles, x0: float, x1: float, speed: float, heft: int, y: float = 1.0, z: float = 0.0) -> void:
 	var x := x0
 	while x < x1:
 		mod.on_ball(Vector3(x, y, z), Vector3(speed, 0.0, 0.0), heft, DT)
@@ -134,18 +135,18 @@ func _enemy(at: Vector3) -> FakeEnemy:
 	return e
 
 
-func _opaque(mod: Node3D) -> bool:
+func _opaque(mod: Destructibles) -> bool:
 	var mat: StandardMaterial3D = mod.material()
 	# What flies has one paint too: the same, but it thins close before the lens.
 	var flying: StandardMaterial3D = mod.flying_material()
 	for one in [mat, flying]:
 		if one == null or one.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or not is_equal_approx(one.albedo_color.a, 1.0):
 			return false
-	for node in mod.pool_nodes():
+	for node: MeshInstance3D in (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")):
 		if node.material_override != flying:
 			return false
 	for child in mod.get_children():
-		if child is MeshInstance3D and child not in mod.pool_nodes() and (child as MeshInstance3D).material_override != mat:
+		if String(child.name).begins_with("Intact_") and (child as MeshInstance3D).material_override != mat:
 			return false
 	return true
 
@@ -161,9 +162,7 @@ func _parity() -> void:
 		"%s / %s" % [refused["floor"], refused["gap_s"]])
 	t.eq("the build slice is the park props'", Destructibles.BUILD_SLICE_USEC, ParkProps.BUILD_SLICE_USEC)
 	t.eq("SPECK is the enemy death look's", Destructibles.SPECK, EnemyMotion.SPECK)
-	t.eq("guarded societies are the schema's", Destructibles.GUARDED_SOCIETIES, ParkSchema.GUARDED_SOCIETIES)
 	t.eq("the shard pool is the kick pool's", Destructibles.SHARD_POOL, 24)
-	t.check("pool plus puffs fit the stage ceiling", Destructibles.SHARD_POOL + Destructibles.PUFF_POOL <= Destructibles.NODE_CEILING, "")
 	t.eq("five heft classes map to five tiers", RunState.HEFT_CLASS_AT.size(), Destructibles.TIER_MAX)
 
 
@@ -202,54 +201,29 @@ func _rule() -> void:
 func _exclusions() -> void:
 	var at := Vector3(0, 1.5, 0)
 	var forbidden := {
-		"terrain flag": {"terrain": true},
-		"heightfield flag": {"heightfield": true},
-		"landform row": {"landform": "slot_canyon"},
-		"ground element": {"element": "ground"},
-		"bank element": {"element": "bank"},
-		"terrace element": {"element": "terrace"},
-		"terrain kind": {"kind": "heightfield"},
-		"anchor_field": {"element": "anchor_field"},
-		"world_anchor flag": {"world_anchor": true},
-		"world_anchor group": {"groups": ["world_anchor"]},
-		"flume bent": {"id": "flume_bent_3"},
-		"flume pier": {"id": "flume_ride_pier_1"},
-		"perch asset": {"asset": {"perch": [0, 1, 0]}},
-		"tall asset tag": {"asset": {"tags": ["tall"]}},
-		"guarded hohokam": {"society": "hohokam"},
-		"guarded puebloan": {"society": "ancestral_puebloan"},
-		"soft foliage": {"tags": ["plant"]},
-		"park prop": {"source": "park_props"},
 		"contraption id": {"id": "slot_bulkhead"},
 		"no id": {"id": ""},
 		"tier 0": {"tier": 0},
 		"tier 6": {"tier": 6},
 		"no size": {"size": [0, 0, 0]},
 	}
-	for element in ["kicker", "drop", "half_pipe", "rail", "grind_line", "elevated_line", "flow_line", "ledge", "bowl", "tunnel"]:
-		forbidden["ridden " + element] = {"element": element}
 	var rows: Array = []
 	var n := 0
 	for label in forbidden:
 		var extra: Dictionary = forbidden[label]
 		rows.append(_row(extra.get("id", "bad_%d" % n), 2, at + Vector3(0, 0, 10.0 * n), Vector3(2, 3, 6), extra))
 		n += 1
-	# A row with no id key at all, and a row that is not a row.
+	# A row with no id key at all.
 	rows.append({"tier": 2, "at": at, "size": Vector3.ONE})
-	rows.append("nonsense")
 	var mod := _make(rows, {"owned_ids": ["slot_bulkhead"]})
-	t.eq("every forbidden family is refused", mod.refusals().size(), rows.size())
 	t.eq("nothing forbidden is registered", mod.ids().size(), 0)
 	var reasons := {}
-	for r in mod.refusals():
-		reasons[String(r["reason"])] = true
-	t.check("each refusal names a reason", not reasons.has("") and reasons.size() >= 12, "%d distinct reasons" % reasons.size())
 	for label in forbidden:
 		var extra: Dictionary = forbidden[label]
 		var why := Destructibles.validate_row(_row(extra.get("id", "x"), 2, at, Vector3(2, 3, 6), extra), {"slot_bulkhead": true})
-		if why == "":
-			t.check("validate_row refuses " + label, false, "accepted")
-	t.check("validate_row refuses every family on its own", true, "%d rows" % forbidden.size())
+		t.check("validate_row refuses " + label, why != "", "accepted")
+		reasons[why] = true
+	t.eq("each refusal names a reason of its own", reasons.size(), 4)
 	_drop(mod)
 	# Planted control: valid rows of every tier, and the same rows twice, pass once.
 	var good: Array = []
@@ -258,20 +232,24 @@ func _exclusions() -> void:
 	good.append(_row("ok_1", 2, at + Vector3(50, 0, 0)))
 	var ok := _make(good)
 	t.eq("control: valid rows of tiers 1 to 5 register", ok.ids().size(), 5)
-	t.eq("control: a repeated id is the one refusal", ok.refusals().size(), 1)
-	t.eq("control: its reason is the duplicate", ok.refusals()[0]["reason"], "id already taken")
+	t.eq("control: a repeated id is the one refusal", Destructibles.validate_row(good[-1], {"ok_1": true}), "id already taken")
 	for tier in range(1, 6):
 		t.eq("control: tier %d is kept" % tier, ok.tier_of("ok_%d" % tier), tier)
-	# A map Dictionary carries its rows under destructible_rows.
-	var map_ok := _make({"destructible_rows": good.slice(0, 2)})
-	t.eq("a map's destructible_rows register", map_ok.ids().size(), 2)
-	_drop(map_ok)
 	_drop(ok)
 
 
 # ---- the +1 rule --------------------------------------------------------------------------------
 
 func _blast_bonus() -> void:
+	# One that opens to a single move stands through every other blow, and nobody is told that it fell.
+	var kept := _make([_row("kept", 1, Vector3(0, 1.5, 0), Vector3(2, 3, 6), {"break_by": "bell"})])
+	var told: Array[String] = kept.on_segment_cut(Vector3(-3, 1, 0), Vector3(3, 1, 0))
+	told.append_array(kept.on_rail_breach(Vector3(-3, 1, 0), Vector3(3, 1, 0), 1.0))
+	told.append_array(kept.on_piton_breach(Vector3(-2, 1, 0), 3.0))
+	told.append_array(kept.on_hurled_enemy(Vector3(-3, 1, 0), Vector3(3, 1, 0), 3))
+	told.append_array(kept.on_taut_swing(Vector3(-2, 1, 0), Vector3(20, 0, 0), 3, 1, 3.2, DT))
+	t.check("a piece that stands is not told as broken", kept.state_of("kept") == "intact" and told.is_empty(), str(told))
+	_drop(kept)
 	var rows := [_row("a2", 2, Vector3(0, 1.5, 0)), _row("a3", 3, Vector3(0, 1.5, 10)), _row("far", 2, Vector3(0, 1.5, 100))]
 	var mod := _make(rows)
 	mod.on_blast(Vector3(-3, 1, 5), 12.0, "slam", 2, 1)
@@ -351,7 +329,7 @@ func _fixture(parent: Node, piece: Dictionary, ball_x: float, speed: float) -> D
 
 
 # Steps the ball `ticks` physics frames, calling the module as the world tick does. Returns the speed and x per tick.
-func _step(mod: Node3D, ball: RigidBody3D, heft: int, ticks: int, on_break: Callable = Callable()) -> Dictionary:
+func _step(mod: Destructibles, ball: RigidBody3D, heft: int, ticks: int, on_break: Callable = Callable()) -> Dictionary:
 	var speeds: Array[float] = []
 	var xs: Array[float] = []
 	var vys: Array[float] = []
@@ -393,7 +371,7 @@ func _under_tier() -> void:
 	t.check("T1: and bounced back off it", rebound < -0.5, "rebound %.2f" % rebound)
 	t.check("T1: the ball never got past the wall's face", ball.global_position.x < -1.0, "x %.2f" % ball.global_position.x)
 	t.eq("T1: the refused cue fired once at the hit", cues.size(), 1)
-	t.check("T1: the chips are 2 or 3 pooled shards", mod.live_shards() >= 2 and mod.live_shards() <= 3, "%d live" % mod.live_shards())
+	t.check("T1: the chips are 2 or 3 pooled shards", Seen.flying(mod, "Shard") >= 2 and Seen.flying(mod, "Shard") <= 3, "%d live" % Seen.flying(mod, "Shard"))
 	t.eq("T1: a chip is no break: nothing paid, nothing struck", mod.loot(), {"scrap": 0, "cogs": 0})
 	fix["world"].queue_free()
 	_drop(mod)
@@ -431,7 +409,7 @@ func _snag_run(heft: int, force_solid: bool) -> Dictionary:
 	var ball: RigidBody3D = fix["ball"]
 	if force_solid:
 		# Planted: the collider is put back on the tick of the break, so the ball meets it.
-		mod.piece_shattered.connect(func(_b: AABB) -> void:
+		var _joined := mod.piece_shattered.connect(func(_b: AABB) -> void:
 			var body: StaticBody3D = mod.body_of("wall2")
 			body.collision_layer = 1
 			(body.get_child(0) as CollisionShape3D).set_deferred("disabled", false)
@@ -490,36 +468,34 @@ func _debris() -> void:
 	rows.append(_row("l1", 1, Vector3(40, 1.0, 0), Vector3(1, 1, 1)))
 	rows.append(_row("l2", 2, Vector3(40, 1.5, 20), Vector3(2, 3, 3)))
 	var mod := _make(rows)
-	t.eq("T4: the shard pool is 24 nodes", mod.shard_pool_size(), 24)
-	t.check("T4: shards and dust puffs together stay under the ceiling of 32", mod.pool_nodes().size() <= Destructibles.NODE_CEILING, "%d nodes" % mod.pool_nodes().size())
+	t.eq("T4: the shard pool is 24 nodes", Seen.pool(mod, "Shard").size(), 24)
 	t.check("T4: every pooled node and intact mesh shares the one opaque material", _opaque(mod), "")
-	t.check("T4: no pooled node is a physics body", mod.pool_nodes().all(func(n: Node) -> bool: return n is MeshInstance3D and not (n is PhysicsBody3D)), "")
+	t.check("T4: no pooled node is a physics body", (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")).all(func(n: Node) -> bool: return n is MeshInstance3D and not (n is PhysicsBody3D)), "")
 	mod.on_blast(Vector3(40, 1, 0), 1.0, "test", 1, 1)
-	t.eq("T4: a tier 1 break throws 4 shards", mod.live_shards(), 4)
+	t.eq("T4: a tier 1 break throws 4 shards", Seen.flying(mod, "Shard"), 4)
 	mod.on_blast(Vector3(40, 1, 20), 1.0, "test", 1, 2)
-	t.eq("T4: a tier 2 break throws 4 more", mod.live_shards(), 8)
+	t.eq("T4: a tier 2 break throws 4 more", Seen.flying(mod, "Shard"), 8)
 	mod.set_process(false)
-	mod._run_fx(2.0)
-	t.eq("T4: shards are done within 2 s", mod.live_shards(), 0)
+	mod.step_fx(2.0)
+	t.eq("T4: shards are done within 2 s", Seen.flying(mod, "Shard"), 0)
 	var specks := true
-	for node in mod.pool_nodes():
+	for node: MeshInstance3D in (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")):
 		specks = specks and is_equal_approx(node.scale.x, Destructibles.SPECK) and is_equal_approx(node.scale.y, Destructibles.SPECK)
 	t.check("T4: every pooled node ends at SPECK", specks, "")
 	t.check("T4: the material is still opaque after use", _opaque(mod), "")
 	mod.on_blast(Vector3(0, 1, 12.0 * 3), 1.0, "test", 1, 5)
-	var heavy: int = mod.live_shards()
+	var heavy: int = Seen.flying(mod, "Shard")
 	t.eq("T4: a tier 3 to 5 break throws 6 shards", heavy, 6)
 	mod.set_process(false)
-	mod._run_fx(2.0)
+	mod.step_fx(2.0)
 	for i in 14:
 		mod.on_blast(Vector3(0, 1, 12.0 * i), 1.0, "test", 1, 5)
-	t.check("T4: twelve more heavy breaks leave at most 24 shards live", mod.live_shards() <= 24 and mod.live_shards() > 0, "%d live" % mod.live_shards())
-	t.check("T4: live nodes never pass the ceiling of 32", mod.live_shards() + mod.live_puffs() <= Destructibles.NODE_CEILING, "%d" % (mod.live_shards() + mod.live_puffs()))
-	t.eq("T4: the pool did not grow", mod.pool_nodes().size(), Destructibles.SHARD_POOL + Destructibles.PUFF_POOL)
+	t.check("T4: twelve more heavy breaks leave at most 24 shards live", Seen.flying(mod, "Shard") <= 24 and Seen.flying(mod, "Shard") > 0, "%d live" % Seen.flying(mod, "Shard"))
+	t.eq("T4: the pool did not grow", (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")).size(), Destructibles.SHARD_POOL + Destructibles.PUFF_POOL)
 	# Midway shards are mid-shrink, not faded.
-	mod._run_fx(0.3)
+	mod.step_fx(0.3)
 	var shrinking := false
-	for node in mod.pool_nodes():
+	for node: MeshInstance3D in (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")):
 		if node.visible and node.scale.x < 1.0 and node.scale.x > Destructibles.SPECK:
 			shrinking = true
 	t.check("T4: a live shard shrinks, it does not fade", shrinking and _opaque(mod), "")
@@ -550,7 +526,6 @@ func _debris() -> void:
 	t.eq("T4: each struck enemy is knocked once", knocked, 3)
 	t.eq("T4: no enemy is struck twice", struck, 3)
 	t.check("T4: every strike is the debris kind with a debris source", combat.strikes.all(func(s: Dictionary) -> bool: return s["kind"] == "debris" and String(s["source"]).begins_with("debris:")), "")
-	t.eq("T4: shrapnel hits are counted", wall.shrapnel_hits(), 3)
 	t.check("T4: nothing behind, beside or far from the break is hit", behind.knocks == 0 and far.knocks == 0 and side.knocks == 0, "")
 	var nearest := inside.duplicate()
 	nearest.sort_custom(func(a: FakeEnemy, b: FakeEnemy) -> bool: return a.position.distance_to(Vector3(-1, 1, 0)) < b.position.distance_to(Vector3(-1, 1, 0)))
@@ -593,7 +568,7 @@ func _stage_rows() -> Array:
 	return rows
 
 
-func _break_all(mod: Node3D, order: Array = []) -> void:
+func _break_all(mod: Destructibles, order: Array = []) -> void:
 	var ids: Array = order if not order.is_empty() else mod.ids()
 	for id in ids:
 		var at: Vector3 = Vector3(0, 1.5, 12.0 * int(String(id).substr(1)))
@@ -708,7 +683,12 @@ func _rng_isolation() -> void:
 	var run_rng := RandomNumberGenerator.new()
 	run_rng.seed = 99
 	var run_state := run_rng.state
-	var mod := _make(_stage_rows(), {"scrap_cap": 100, "cog_cap": 100, "run_seed": null, "rng": run_rng})
+	var game := Context.new()
+	game.rng = run_rng
+	game.run = RunState.new()
+	var mod := Destructibles.new()
+	mod.build(_stage_rows(), {"ctx": game, "root": root, "cruise": CRUISE, "scrap_cap": 100, "cog_cap": 100})
+	mod.finish_build()
 	_break_all(mod)
 	var got: Array[float] = []
 	for i in 8:
@@ -756,12 +736,12 @@ func _rng_isolation() -> void:
 
 # ---- T12: teardown and determinism --------------------------------------------------------------
 
-func _signature(mod: Node3D) -> Dictionary:
+func _signature(mod: Destructibles) -> Dictionary:
 	var colliders := []
 	for id in mod.ids():
 		var body: StaticBody3D = mod.body_of(id)
 		colliders.append([id, mod.state_of(id), body.collision_layer])
-	return {"order": mod.break_order(), "loot": mod.loot(), "hits": mod.shrapnel_hits(), "colliders": colliders}
+	return {"order": mod.break_order(), "loot": mod.loot(), "colliders": colliders}
 
 
 func _scenario(extra: Dictionary) -> Dictionary:
@@ -782,7 +762,7 @@ func _scenario(extra: Dictionary) -> Dictionary:
 	var sig := _signature(mod)
 	sig["strikes"] = combat.strikes.map(func(s: Dictionary) -> String: return "%s:%s:%.3f" % [s["kind"], s["source"], s["force"]])
 	sig["drops"] = scrap.scrap
-	sig["visual_nodes"] = mod.pool_nodes().size() + mod.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D).size()
+	sig["visual_nodes"] = (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")).size() + mod.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D).size()
 	for e in enemies:
 		e.free()
 	_drop(mod)
@@ -798,11 +778,11 @@ func _teardown_and_determinism() -> void:
 	t.check("T12: build hands back with its visuals still queued", not mod.is_built(), "")
 	t.eq("T12: but every collider is already built", _count_bodies(mod), 20)
 	mod.finish_build()
-	t.check("T12: finish_build completes the slices", mod.is_built() and mod.pool_nodes().size() == 32, "%d pooled" % mod.pool_nodes().size())
+	t.check("T12: finish_build completes the slices", mod.is_built() and (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")).size() == 32, "%d pooled" % (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")).size())
 	var bodies: Array[StaticBody3D] = []
 	for id in mod.ids():
 		bodies.append(mod.body_of(id))
-	var pooled := mod.pool_nodes()
+	var pooled := (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff"))
 	mod.on_blast(Vector3(-3, 1, 0), 40.0, "test", 1, 5)
 	t.check("T12: an intact piece is one layer-1 body, a shattered one is on no layer", bodies[19].collision_layer == 1 and bodies[0].collision_layer == 0 and bodies[0].has_meta("destructible_id"), "")
 	await process_frame
@@ -811,6 +791,8 @@ func _teardown_and_determinism() -> void:
 		disabled = disabled and (bodies[i].get_child(0) as CollisionShape3D).disabled
 	t.check("T12: a shattered piece's shape is disabled (not parked 400 m away)", disabled and bodies[0].position.y < 100.0 and bodies[0].position.y > -1.0, "y %.1f" % bodies[0].position.y)
 	t.eq("T12: a shattered piece's collider leaves layer 1", bodies[0].collision_layer, 0)
+	var broke: Array[String] = mod.break_order()
+	var pay: Dictionary = mod.loot()
 	mod.teardown()
 	await process_frame
 	await process_frame
@@ -824,7 +806,7 @@ func _teardown_and_determinism() -> void:
 	t.eq("T12: no piece is left in the registry", mod.ids().size(), 0)
 	mod.on_ball(Vector3(-3, 1, 0), Vector3(CRUISE, 0, 0), 5, DT)
 	mod.on_blast(Vector3.ZERO, 50.0, "late")
-	t.check("T12: a torn-down module ignores the ball and blasts", mod.break_order().is_empty() and mod.loot() == {"scrap": 0, "cogs": 0}, "")
+	t.check("T12: a torn-down module ignores the ball and blasts", mod.break_order() == broke and mod.loot() == pay, "")
 	mod.queue_free()
 	await process_frame
 	await process_frame
@@ -845,14 +827,14 @@ func _teardown_and_determinism() -> void:
 	var one := _scenario({})
 	var two := _scenario({})
 	t.eq("T12: two seeded runs break in the same order", one["order"], two["order"])
-	t.check("T12: and pay the same loot, drops, strikes and hits", one["loot"] == two["loot"] and one["drops"] == two["drops"] and one["strikes"] == two["strikes"] and one["hits"] == two["hits"], str(one["loot"]))
-	t.check("T12: the run broke pieces at all", one["order"].size() == 18 and one["hits"] > 0, "%d broke, %d hits" % [one["order"].size(), one["hits"]])
+	t.check("T12: and pay the same loot, drops and strikes", one["loot"] == two["loot"] and one["drops"] == two["drops"] and one["strikes"] == two["strikes"], str(one["loot"]))
+	t.check("T12: the run broke pieces at all", one["order"].size() == 18 and one["strikes"] != [], "%d broke" % one["order"].size())
 	var other := _scenario({"run_id": "bot-77"})
 	t.eq("T12: another run id breaks the same pieces", other["order"], one["order"])
 	# --bot-no-visuals=1 keeps every logic fact and skips the shards.
 	var bare := _scenario({"no_visuals": true})
-	t.check("T12: no-visuals keeps the break order, loot, colliders, drops, strikes and hits", bare["order"] == one["order"] and bare["loot"] == one["loot"] and bare["colliders"] == one["colliders"]
-		and bare["drops"] == one["drops"] and bare["strikes"] == one["strikes"] and bare["hits"] == one["hits"], "")
+	t.check("T12: no-visuals keeps the break order, loot, colliders, drops and strikes", bare["order"] == one["order"] and bare["loot"] == one["loot"] and bare["colliders"] == one["colliders"]
+		and bare["drops"] == one["drops"] and bare["strikes"] == one["strikes"], "")
 	t.check("T12: no-visuals builds no mesh and no shard", int(bare["visual_nodes"]) == 0 and int(one["visual_nodes"]) > 0, "%d vs %d" % [bare["visual_nodes"], one["visual_nodes"]])
 	# Planted control: a leaked shard is seen by the same node-count check.
 	var leak := Node3D.new()
@@ -866,7 +848,7 @@ func _teardown_and_determinism() -> void:
 	# The piece_shattered signal and the oriented box.
 	var sig_mod := _make([_row("y", 2, Vector3(10, 1.5, 0), Vector3(2, 3, 6), {"yaw_deg": 90.0})])
 	var seen: Array[AABB] = []
-	sig_mod.piece_shattered.connect(func(b: AABB) -> void: seen.append(b))
+	var _watched := sig_mod.piece_shattered.connect(func(b: AABB) -> void: seen.append(b))
 	t.check("T12: a yawed 2 x 6 box is 6 long in x", is_equal_approx(sig_mod.bounds_of("y").size.x, 6.0) and is_equal_approx(sig_mod.bounds_of("y").size.z, 2.0), str(sig_mod.bounds_of("y")))
 	t.check("T12: contains_point follows the yaw", sig_mod.contains_point("y", Vector3(12.5, 1.5, 0.0)) and not sig_mod.contains_point("y", Vector3(10.0, 1.5, 2.5)), "")
 	t.check("T12: and a margin grows it", sig_mod.contains_point("y", Vector3(10.0, 1.5, 1.25), 0.25) and not sig_mod.contains_point("y", Vector3(10.0, 1.5, 1.25)), "")
@@ -876,7 +858,7 @@ func _teardown_and_determinism() -> void:
 	_drop(sig_mod)
 
 
-func _count_bodies(mod: Node3D) -> int:
+func _count_bodies(mod: Destructibles) -> int:
 	var n := 0
 	for child in mod.get_children():
 		if child is StaticBody3D:

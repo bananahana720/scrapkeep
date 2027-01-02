@@ -6,6 +6,8 @@ extends SceneTree
 # PLANT --plant-early-needle -> [needles strike on the tick at 60 Hz]: needles pick their moment without asking
 # PLANT --plant-deaf -> [the tick gives way within two frames]: the tick is not told of the beat
 # PLANT --plant-blind -> [no late tick comes in the seconds before it]: a ball that stands near a beat's place does not put a late tick off
+const Seen := preload("res://tests/support/breakables_seen.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -181,11 +183,11 @@ func _standing_beat() -> void:
 # The moving parts of every machine at work, by its id.
 func _parts() -> Dictionary:
 	var out := {}
-	var pieces = g.ctx.destructibles
+	var pieces: Destructibles = g.ctx.destructibles
 	for home in g.world.director.homes:
 		var id := "camp_" + String(home.id)
 		if pieces.has_piece(id):
-			out[id] = pieces.parts_at_work(id)
+			out[id] = Seen.picture(pieces, id).find_children("*", "Node3D", true, false)
 	return out
 
 

@@ -1055,7 +1055,7 @@ func _stand_destructibles(map, park_rows: Array, standing: Dictionary, rows: Arr
 	var look: Dictionary = preload("res://src/world/guide_marks.gd").WORLD_LOOKS.get(ctx.stages.world_of(ctx.run.stage), {})
 	pieces.plain_iron_tint = look.get("plain_iron", null)
 	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
-	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
+	pieces.build(plain, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds(),
 		"height": Callable(terrain, "height") if terrain != null else Callable()})
 	InPieces.then(func(): _join_destructibles(map, park_rows, standing, rows, pieces))
@@ -1114,7 +1114,7 @@ func _ensure_destructibles(map) -> Variant:
 		return existing
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
-	pieces.build({"destructible_rows": []}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
+	pieces.build([], {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
@@ -1650,7 +1650,7 @@ func flatten_home(home_id: String, silent: bool) -> void:
 		if silent:
 			pieces.settle_broken(piece_id)
 		else:
-			pieces.hit_piece(piece_id, "slam", pieces.max_hp_of(piece_id) * 4.0, pieces.bounds_of(piece_id).get_center(), Vector3.DOWN, 20.0, true, "fall")
+			pieces.hit_piece(piece_id, "slam", INF, pieces.bounds_of(piece_id).get_center(), Vector3.DOWN, 20.0, true, "fall")
 			return
 	if director != null:
 		director.break_home(home_id)

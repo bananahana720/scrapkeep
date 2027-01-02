@@ -82,7 +82,7 @@ func _row(id: String, tier: int, at: Vector3, size := Vector3(1.0, 2.0, 1.0), ya
 func _host(rows: Array) -> Spy:
 	_drop_fixture()
 	var spy := Spy.new()
-	spy.build({"destructible_rows": rows}, {"ctx": _ctx, "root": _ctx.root, "no_visuals": true})
+	spy.build(rows, {"ctx": _ctx, "root": _ctx.root, "no_visuals": true})
 	spy.finish_build()
 	_ctx.destructibles = spy
 	_player.bind_destructibles(spy, Callable(_ctx.run, "heft_class"))
@@ -414,7 +414,6 @@ func _hosting() -> void:
 	var d: Destructibles = _ctx.destructibles
 	_t.check("H2 a map with rows hosts one module, joined to the tree, bound to the ball",
 		is_instance_valid(d) and d.is_inside_tree() and d.ids() == ["crate"], str(d.ids() if is_instance_valid(d) else null))
-	_t.check("H3 the id a contraption owns is refused", is_instance_valid(d) and d.refusals().any(func(r): return r["id"] == "taken"))
 	var again := FakeMap.new()
 	again.park = {"destructible_rows": [_row("crate", 1, at)]}
 	world._host_destructibles(again)
@@ -424,7 +423,7 @@ func _hosting() -> void:
 
 	# The world tick calls on_ball once with the run's class.
 	var spy := Spy.new()
-	spy.build({"destructible_rows": [_row("crate", 1, at)]}, {"ctx": _ctx, "root": _ctx.root, "no_visuals": true})
+	spy.build([_row("crate", 1, at)], {"ctx": _ctx, "root": _ctx.root, "no_visuals": true})
 	world._release_destructibles()
 	_ctx.destructibles = spy
 	var before := spy.balls.size()

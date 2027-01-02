@@ -1944,7 +1944,7 @@ const L15_SRC_HZ_BASELINE = {
   "src/presentation/work_machines.gd": 1,
   "src/presentation/world_fx/world_fx.gd": 2,
   "src/world/activities.gd": 1,
-  "src/world/destructibles.gd": 2,
+  "src/world/destructibles.gd": 1,
   "src/world/pit_props.gd": 2,
   "src/world/scene_set.gd": 1,
 };

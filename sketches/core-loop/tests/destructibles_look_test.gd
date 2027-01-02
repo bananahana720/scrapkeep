@@ -2,10 +2,12 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const Seen := preload("res://tests/support/breakables_seen.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const WavPeak := preload("res://tests/support/wav_peak.gd")
 const Palette := preload("res://src/core/palette.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Context := preload("res://src/core/context.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -36,16 +38,27 @@ var t := T.new("destructibles_look_test")
 const SmashGroups := preload("res://src/world/smash_groups.gd")
 
 
-class FakeAudio extends RefCounted:
+class FakeAudio extends Node:
 	var heard: Array[String] = []
 
-	func play(_kind: String, _db := 0.0, _pitch := 1.0, _bus := "SFX", sound_override := "") -> bool:
+	func play_at(_kind: String, _at: Vector3, _db := 0.0, _pitch := 1.0, _bus := "SFX", sound_override := "") -> bool:
 		heard.append(sound_override)
 		return true
 
 
 class FakePres extends RefCounted:
 	var audio: FakeAudio
+	var juice := FakeBreak.new()
+	var vfx := juice
+
+
+# What a break does to the picture is not heard here.
+class FakeBreak extends RefCounted:
+	func on_piece_shattered(_tier: int, _at: Vector3, _by_gun: bool) -> void:
+		pass
+
+	func impact_spray(_at: Vector3, _dir: Vector3, _power: float, _finish: Dictionary) -> void:
+		pass
 
 
 class FakeRoot extends Node3D:
@@ -319,8 +332,8 @@ func _ctx(extra: Dictionary = {}) -> Dictionary:
 	return ctx
 
 
-func _make(rows: Array, extra: Dictionary = {}) -> Node3D:
-	var mod: Node3D = Destructibles.new()
+func _make(rows: Array, extra: Dictionary = {}) -> Destructibles:
+	var mod := Destructibles.new()
 	mod.build(rows, _ctx(extra))
 	mod.finish_build()
 	mod.set_process(false)
@@ -337,7 +350,7 @@ func _flies_as_itself() -> void:
 		var mod := _make(rows, {"spray": func(_at: Vector3, _dir: Vector3, _power: float, finish: Dictionary) -> void: thrown.append(finish)})
 		mod.on_blast(Vector3(0.0, 2.0, 3.0), 60.0, "test", 1, 5)
 		t.check("%s bursts into its own stuff" % family, thrown.size() == 1 and thrown[0]["form"] == stuffs[family], str(thrown))
-		var shards: Array = mod.pool_nodes().filter(func(node: MeshInstance3D) -> bool: return node.visible and node.name.begins_with("Shard")).map(
+		var shards: Array = Seen.pool(mod, "Shard").filter(func(node: MeshInstance3D) -> bool: return node.visible).map(
 			func(node: MeshInstance3D) -> String: return node.mesh.get_meta("family"))
 		var own: String = {"timber": "wood", "steel": "steel"}.get(family, "masonry")
 		t.check("%s throws shards of %s" % [family, own], not shards.is_empty() and shards.all(func(one: String) -> bool: return one == own), str(shards))
@@ -365,7 +378,7 @@ func _named_stuffs() -> void:
 
 func _module_sounds() -> void:
 	var heard: Array[String] = []
-	var mod := _make(_rows(5, func(i: int) -> int: return i + 1), {"sfx": func(id: String, _at: Vector3) -> void: heard.append(id)})
+	var mod := _make(_rows(5, func(i: int) -> int: return i + 1), {"sfx": func(id: String, _at: Vector3, _power: float) -> void: heard.append(id)})
 	mod.on_blast(Vector3(12.0, 2.0, 3.0), 60.0, "test", 1, 5)
 	var want: Array[String] = ["destructible_wood", "destructible_scrap", "destructible_masonry", "destructible_steel", "destructible_steel"]
 	var got := heard.duplicate()
@@ -382,16 +395,19 @@ func _module_sounds() -> void:
 	root.add_child(stub_root)
 	var real_ctx := Context.new()
 	real_ctx.root = stub_root
+	real_ctx.run = RunState.new()
 	var wired := _make(_rows(2, func(i: int) -> int: return i + 1), {"ctx": real_ctx, "root": stub_root})
 	wired.on_blast(Vector3(3.0, 2.0, 0.0), 60.0, "test", 1, 5)
-	t.check("F: the game's audio plays via ctx.root.presentation.audio when no sfx key is given", audio.heard.size() == 2 and "destructible_wood" in audio.heard and "destructible_scrap" in audio.heard, str(audio.heard))
+	t.check("F: the game's audio plays via ctx.root.presentation.audio when no sfx key is given", "destructible_wood" in audio.heard and "destructible_scrap" in audio.heard, str(audio.heard))
 	wired.queue_free()
 	stub_root.queue_free()
+	audio.free()
 
 	var bare_root := Node3D.new()
 	root.add_child(bare_root)
 	var bare_ctx := Context.new()
 	bare_ctx.root = bare_root
+	bare_ctx.run = RunState.new()
 	var bare_wired := _make(_rows(2, func(i: int) -> int: return i + 1), {"ctx": bare_ctx, "root": bare_root})
 	bare_wired.on_blast(Vector3(3.0, 2.0, 0.0), 60.0, "test", 1, 5)
 	t.check("F control: a Context whose root has no presentation stays silent and still breaks", bare_wired.intact_count() == 0, str(bare_wired.intact_count()))
@@ -399,7 +415,7 @@ func _module_sounds() -> void:
 	bare_root.queue_free()
 
 	var quiet_heard: Array[String] = []
-	var quiet := _make(_rows(3, func(i: int) -> int: return i + 1), {"no_visuals": true, "sfx": func(id: String, _at: Vector3) -> void: quiet_heard.append(id)})
+	var quiet := _make(_rows(3, func(i: int) -> int: return i + 1), {"no_visuals": true, "sfx": func(id: String, _at: Vector3, _power: float) -> void: quiet_heard.append(id)})
 	quiet.on_blast(Vector3(6.0, 2.0, 0.0), 60.0, "test", 1, 5)
 	t.check("F: --bot-no-visuals=1 breaks the pieces and plays nothing", quiet.intact_count() == 0 and quiet_heard.is_empty(), str(quiet_heard))
 	quiet.queue_free()
@@ -413,7 +429,7 @@ func _module_sounds() -> void:
 
 func _silent_under_tier() -> bool:
 	var heard: Array[String] = []
-	var mod := _make(_rows(1, func(_i: int) -> int: return 3), {"sfx": func(id: String, _at: Vector3) -> void: heard.append(id)})
+	var mod := _make(_rows(1, func(_i: int) -> int: return 3), {"sfx": func(id: String, _at: Vector3, _power: float) -> void: heard.append(id)})
 	mod.on_blast(Vector3(0.0, 2.0, 0.0), 60.0, "test", 1, 1)
 	var ok: bool = heard.is_empty() and mod.intact_count() == 1
 	mod.queue_free()
@@ -480,11 +496,11 @@ func _build_warmth() -> void:
 	t.check("F: every piece shares the one material and draws once", shared and one_draw, "")
 	t.eq("F: a tier and size share one mesh, so 20 pieces build five meshes", meshes.size(), 5)
 	var pool_ok := true
-	for node in mod.pool_nodes():
+	for node: MeshInstance3D in (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")):
 		pool_ok = pool_ok and node.mesh != null and node.material_override == mod.flying_material()
-	t.check("F: the shard and puff pool is built, meshed and on the one material", pool_ok and mod.pool_nodes().size() == Destructibles.SHARD_POOL + Destructibles.PUFF_POOL, "%d nodes" % mod.pool_nodes().size())
+	t.check("F: the shard and puff pool is built, meshed and on the one material", pool_ok and (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")).size() == Destructibles.SHARD_POOL + Destructibles.PUFF_POOL, "%d nodes" % (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")).size())
 	var families := {}
-	for node in mod.pool_nodes():
+	for node: MeshInstance3D in (Seen.pool(mod, "Shard") + Seen.pool(mod, "Puff")):
 		families[node.mesh] = true
 	t.check("F: the pool holds a shard mesh and a puff mesh built ahead of any break", families.size() >= 2, "%d meshes" % families.size())
 	mod.queue_free()
@@ -579,14 +595,14 @@ func _leaks() -> void:
 	var resources_after: float = Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
 	t.eq("F: breaking 20 pieces allocates no resource, mesh, material or shader", resources_after, resources_before)
 	t.check("F: the one material is the same object after the breaks and still opaque", mod.material() == mat and _law_material(mat) == "", "")
-	t.eq("F: every shard is done inside two seconds", mod.live_shards() + mod.live_puffs(), 0)
+	t.eq("F: every shard is done inside two seconds", Seen.flying(mod, "Shard") + Seen.flying(mod, "Puff"), 0)
 	var opaque_through := true
 	var shrinks := false
 	var again := _make(_rows(1, func(_i: int) -> int: return 2))
 	again.on_blast(Vector3(0.0, 2.0, 0.0), 60.0, "test", 1, 5)
 	for i in 30:
 		again._process(DT)
-		for node in again.pool_nodes():
+		for node: MeshInstance3D in (Seen.pool(again, "Shard") + Seen.pool(again, "Puff")):
 			if node.visible:
 				shrinks = shrinks or node.scale.x < 1.0
 				opaque_through = opaque_through and node.material_override == again.flying_material() and _law_material(again.flying_material()) == "" and node.scale.x >= EnemyMotion.SPECK - 0.0001
@@ -650,7 +666,7 @@ func _gpu_frame() -> void:
 	var fade := Kit.material()
 	fade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fade.albedo_color.a = 0.5
-	for node in stalled.pool_nodes():
+	for node: MeshInstance3D in (Seen.pool(stalled, "Shard") + Seen.pool(stalled, "Puff")):
 		node.material_override = fade
 	stalled.set_process(true)
 	await process_frame

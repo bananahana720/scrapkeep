@@ -15,6 +15,7 @@ const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const Seen := preload("res://tests/support/breakables_seen.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
@@ -477,7 +478,7 @@ func _shard() -> Array:
 	things.finish_build()
 	things.hit_piece("box", "ram", 9999.0, Vector3(0.0, 1.0, 1.0), Vector3.FORWARD, 20.0)
 	things.on_ball(Vector3(0.0, 1.0, 1.0), Vector3.FORWARD * 30.0, 4)
-	return things.pool_nodes().filter(func(one: MeshInstance3D) -> bool: return one.visible)
+	return (Seen.pool(things, "Shard") + Seen.pool(things, "Puff")).filter(func(one: MeshInstance3D) -> bool: return one.visible)
 
 
 func _fight() -> Fight:

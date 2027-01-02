@@ -31,7 +31,7 @@ func _run() -> void:
 	var dress := func(_kind: String) -> Material: return StandardMaterial3D.new()
 	var pieces := Destructibles.new()
 	root.add_child(pieces)
-	pieces.build({"destructible_rows": []}, {"no_visuals": true})
+	pieces.build([], {"no_visuals": true})
 	for row: Dictionary in park.chute_rows:
 		var chute := FlumeChute.new()
 		root.add_child(chute)

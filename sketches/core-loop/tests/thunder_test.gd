@@ -175,10 +175,10 @@ func _broken(what: String, how: Callable) -> Array:
 	await _quiet()
 	var at: Vector3 = _game.player.shown_position() + FAR
 	var pieces := Destructibles.new()
-	pieces.build({"destructible_rows": [
+	pieces.build([
 		{"id": "camp", "tier": 3, "at": at, "size": Vector3(2.0, 3.0, 2.0), "hp": 1.0, "sets_off": ["next"]},
 		{"id": "next", "tier": 3, "at": at + FAR, "size": Vector3(2.0, 3.0, 2.0), "hp": 1.0},
-	]}, {"root": _game, "weight": _juice.on_piece_shattered})
+	], {"root": _game, "weight": _juice.on_piece_shattered})
 	pieces.finish_build()
 	how.call(pieces, at)
 	t.eq("%s breaks the piece" % what, pieces.intact_count(), 0)
