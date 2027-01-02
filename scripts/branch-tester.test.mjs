@@ -236,6 +236,30 @@ test("a whole run looks twice at what is not green, and then at the trunk below"
   assert.equal(nextPart(wholeRun({ ...open, again }, { onTrunk: true })), null);
 });
 
+test("many reds are repeated in groups, and a lost group hides only its own tests", () => {
+  const names = Array.from({ length: 30 }, (_, i) => `t${i}_test`);
+  const run = wholeRun({ [firstPart]: part({ red: names }) });
+  const lost = "again 2/3";
+  const played = [];
+  for (let next; (next = nextPart(run)) && played.length < 20;) {
+    played.push(next);
+    run.parts[next.part] =
+      next.part === lost
+        ? part({ lost: true })
+        : part({ [next.at === "base" ? "green" : "red"]: next.names });
+  }
+  const named = (at) => played.filter((row) => row.at === at).flatMap((row) => row.names);
+  assert.ok(played.every((row) => row.names.length <= 12));
+  assert.deepEqual(named("merge").sort(), [...names].sort());
+  const missing = played.find((row) => row.part === lost).names;
+  assert.deepEqual(named("base").sort(), names.filter((name) => !missing.includes(name)).sort());
+  assert.match(wholeVerdict(run).description, /^20 of \d+ new red/);
+  const [bad, ...good] = played.filter((row) => row.at === "base");
+  for (const row of good) run.parts[row.part] = part({ red: row.names });
+  run.parts[bad.part] = part({ stopped: bad.names, lost: true });
+  assert.equal(wholeVerdict(run).state, "error");
+});
+
 test("a share of a run ends with its own parts and counts only those", () => {
   const mine = myParts("2/3");
   const share = "2/3";
@@ -255,7 +279,7 @@ test("a whole run blames a branch only for what its trunk passes, and never hide
   const twice = { [firstPart]: part({ red: ["a_test"] }), again };
   assert.equal(state({ ...twice, base: part({ green: ["a_test"] }) }), "failure");
   assert.equal(state({ ...twice, base: part({ red: ["a_test"] }) }), "success");
-  assert.equal(state({ ...twice, base: part({ lost: true }) }), "error");
+  assert.equal(state({ ...twice, base: part({ stopped: ["a_test"], lost: true }) }), "error");
   assert.equal(
     state({ ...twice, again: part({ stopped: ["a_test"] }), base: part({ green: ["a_test"] }) }),
     "error",

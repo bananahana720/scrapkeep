@@ -174,18 +174,35 @@ export function partResult(receipt, { sha }) {
   return found;
 }
 
+// quirk: reds are repeated one at a time. Many of them take hours, and a part that runs into its limit tells of none of them.
+// quirk: they are dealt out in turns, because the slow ones stand together.
+const REPEATS = 12;
+function repeats(kind, names) {
+  const of = Math.ceil(names.length / REPEATS);
+  return Array.from({ length: of }, (_, k) => ({
+    part: of === 1 ? kind : `${kind} ${k + 1}/${of}`,
+    names: names.filter((_name, i) => i % of === k),
+  }));
+}
+
+function repeated(run, kind) {
+  const rows = Object.keys(run.parts).filter((part) => part.split(" ")[0] === kind);
+  const all = (key) => rows.flatMap((part) => run.parts[part][key]);
+  return { green: all("green"), red: all("red"), stopped: all("stopped") };
+}
+
 export function nextPart(run) {
   const mine = myParts(run.share);
   const part = mine.find((name) => !run.parts[name]);
   if (part) return { part, at: "merge" };
   const first = mine.map((name) => run.parts[name]);
   const open = first.flatMap((row) => [...row.red, ...row.stopped]);
-  if (open.length && !run.parts.again) return { part: "again", names: open, at: "merge" };
-  const again = run.parts.again;
-  const left = [...(again?.red ?? []), ...(again?.stopped ?? [])];
-  if (left.length && !run.onTrunk && !run.parts.base)
-    return { part: "base", names: left, at: "base" };
-  return null;
+  const again = repeats("again", open).find((row) => !run.parts[row.part]);
+  if (again) return { ...again, at: "merge" };
+  if (run.onTrunk) return null;
+  const { red, stopped } = repeated(run, "again");
+  const base = repeats("base", [...red, ...stopped]).find((row) => !run.parts[row.part]);
+  return base ? { ...base, at: "base" } : null;
 }
 
 export const wholeContext = (share = "0/1") =>
@@ -220,27 +237,26 @@ export function sharesVerdict(rows, share) {
 }
 
 export function wholeVerdict(run) {
-  const { again, base } = run.parts;
+  const [again, base] = [repeated(run, "again"), repeated(run, "base")];
   const lost = Object.values(run.parts).filter((row) => row.lost).length;
   const mine = myParts(run.share);
   const count = mine.flatMap((name) => {
     const row = run.parts[name];
     return [...row.green, ...row.red, ...row.stopped];
   }).length;
-  const onTrunk = new Set(base?.red ?? []);
-  const unsure = new Set(base?.stopped ?? []);
+  const onTrunk = new Set(base.red);
+  const unsure = new Set(base.stopped);
   const first = mine.map((name) => run.parts[name]);
   const once = new Set(first.flatMap((row) => row.red));
-  const green = new Set(again?.green ?? []);
+  const green = new Set(again.green);
   const open = first.flatMap((row) => [...row.red, ...row.stopped]);
   const left = open.filter((name) => !green.has(name) && !onTrunk.has(name));
-  const isRed = (name) => once.has(name) && again?.red.includes(name) && !unsure.has(name);
+  const isRed = (name) => once.has(name) && again.red.includes(name) && !unsure.has(name);
   const red = left.filter(isRed);
   const silent = left.filter((name) => !isRed(name));
   const named = (names) =>
     names.slice(0, 2).join(", ") + (names.length > 2 ? ` and ${names.length - 2} more` : "");
-  // quirk: without the look at the trunk nobody knows whose red it is.
-  if (red.length && !base?.lost) {
+  if (red.length) {
     const word = run.onTrunk ? "red" : "new red";
     return {
       state: "failure",
@@ -777,7 +793,13 @@ function makeTester(flags) {
       }
       if (found) run.parts[part] = found;
       else if (run.tries[part] >= TRIES)
-        run.parts[part] = { green: [], red: [], stopped: [], lost: true };
+        // quirk: without the look at the trunk nobody knows whose red it is, so its tests count as stopped.
+        run.parts[part] = {
+          green: [],
+          red: [],
+          stopped: next.at === "base" ? names : [],
+          lost: true,
+        };
       keepRun(sha, run);
       const old = readdirSync(logs)
         .sort()
