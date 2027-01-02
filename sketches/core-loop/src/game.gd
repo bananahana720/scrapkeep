@@ -726,6 +726,11 @@ func _prepare_menu_ui() -> void:
 	_boot("menu_ui")
 
 
+# A robot that presses Play while the park still loads. Where everything loads at once there is no such moment.
+func _plays_early() -> bool:
+	return _booted_in_steps and not test_mode and _launch_flag("--self-play") and _launch_flag("--live-early-play")
+
+
 func _prepare_menu_title() -> void:
 	_menu_ready = true
 	flow.show_title()
@@ -737,7 +742,7 @@ func _prepare_menu_title() -> void:
 	if _booted_in_steps:
 		_begin_gameplay_bg_load()
 	_start_menu_music()
-	if not test_mode and _launch_flag("--self-play") and _launch_flag("--live-early-play"):
+	if _plays_early():
 		_start_self_play()
 
 
@@ -1125,7 +1130,7 @@ func _finish_gameplay_ready() -> void:
 			_restore_title()
 	if screens != null:
 		screens.sync_play_waiting(false, 1.0)
-	if _launch_flag("--self-play") and not test_mode and not _launch_flag("--live-early-play"):
+	if _launch_flag("--self-play") and not test_mode and not _plays_early():
 		_start_self_play()
 	if _launch_flag(SITTING_NOTES_FLAG) and not test_mode:
 		var sitting_notes: Node = load(SITTING_NOTES_PATH).new()
@@ -1133,7 +1138,8 @@ func _finish_gameplay_ready() -> void:
 		add_child(sitting_notes)
 	if dev and not test_mode:
 		load("res://src/dev/dev_console.gd").hook(self)
-	if not yard_row().is_empty():
+	# A tool without a picture opens its yard itself (yard.gd open).
+	if _booted_in_steps and not yard_row().is_empty():
 		load(YARD_PATH).hook(self, yard_row(), int(AppShell.flag_value("--yard-seed=", "1", true)))
 		return
 	if _pending_pilot >= 0:
