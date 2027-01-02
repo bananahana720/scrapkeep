@@ -23,14 +23,14 @@ const CAPTION_PAD := 3.5
 const EMPTY_CAPTION := "Page left blank. The pen is in the log, under the kettle."
 
 const LOSS_CARDS := [
-	"Freeze frame on the dent. Moss already put the kettle on.",
-	"A lone copper bolt rolled back to camp before the pilot did.",
+	"There's a new dent. Moss already put the kettle on.",
+	"One copper bolt rolled back to camp before the pilot did.",
 	"Yard crew swept the track in three minutes. New record, same broom.",
-	"The accident report came in triplicate. It now sits under a leaky valve.",
-	"Dispatch recommends less momentum next shift. The crew disagrees.",
-	"Shift closed early on account of gravity. Same gate tomorrow.",
-	"Somebody played one sad note on the horn. They were asked to stop.",
-	"The kettle boiled over. Camp agrees that was the worst part of the day.",
+	"The accident report has one box for the cause. Moss wrote yes.",
+	"Dispatch recommends less speed next shift. Nobody has told the ball.",
+	"Shift closed early on account of gravity.",
+	"Somebody started a sad song. Nobody knew the second verse.",
+	"The kettle boiled over as well. They're still talking about the kettle.",
 ]
 
 const WIN_STAMPS := [

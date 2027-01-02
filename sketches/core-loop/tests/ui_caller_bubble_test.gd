@@ -140,10 +140,10 @@ func _run() -> void:
 	var bubble_node: MossBubble = _bubble
 	var tile_node: CallerTile = tile
 	bubble_node.say_line("dam_judge", "Clean jump.")
-	var judge_ok: bool = bubble_node.caller() == "dam_judge" and tile_node.visible and tile_node.hands() == "keeper" and label.text == "Clean jump." and bubble_node.text == "Railing hand: Clean jump."
+	var judge_ok: bool = bubble_node.caller() == "dam_judge" and tile_node.visible and tile_node.hands() == "keeper" and label.text == "Clean jump." and bubble_node.text == "Railing hand: Clean jump." and tile_node.caller_name == ""
 	bubble_node.say_line("fleet_chaser", "Lane clear.")
-	var chaser_ok: bool = bubble_node.caller() == "fleet_chaser" and tile_node.visible and tile_node.hands() == "fleet" and label.text == "Lane clear." and bubble_node.text == "Chaser: Lane clear."
-	var _b14: bool = _t.check("B14 neighbour and fleet machine voices raise their plates and strip duplicate names", judge_ok and chaser_ok,
+	var chaser_ok: bool = bubble_node.caller() == "fleet_chaser" and tile_node.visible and tile_node.hands() == "fleet" and label.text == "Lane clear." and bubble_node.text == "Chaser: Lane clear." and tile_node.caller_name == ""
+	var _b14: bool = _t.check("B14 a neighbour and a machine show their sign and their words, and no name", judge_ok and chaser_ok,
 		"judge (%s), chaser '%s' (%s)" % [judge_ok, label.text, chaser_ok])
 	var audio_node: Node = _game.presentation.audio
 	audio_node.set("sound_ready", true)

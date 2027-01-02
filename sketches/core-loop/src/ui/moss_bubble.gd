@@ -1199,11 +1199,13 @@ func _seat_caller(who: String, line: String, voice_s: float) -> String:
 	CallerTile.reduced_motion = reduced_motion
 	if _game != null and _game.flow != null:
 		_tile.pilots = _game.flow.classes
-	var named := shown != "" and _tile.present(who, shown, voice_s)
+	# A machine or a neighbour is known by its sign, and outside a fight by its voice: one name less to read.
+	var tag := "" if MomentRows.VOICES.has(who) else shown
+	var named := shown != "" and _tile.present(who, tag, voice_s)
 	if not named:
 		_tile.clear()
 	_lead = PLATE_LEAD if named else 0.0
-	_head = PLATE_HEAD if named else 0.0
+	_head = PLATE_HEAD if named and tag != "" else 0.0
 	if not named:
 		return line
 	var stripped := LoreRows.spoken({"text": line})
