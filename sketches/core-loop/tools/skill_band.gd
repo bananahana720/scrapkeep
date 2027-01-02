@@ -11,7 +11,7 @@ const BANDS := {
 	# the cards are read, and each Warden is only rammed until the player has seen what else there is to do.
 	"newcomer": {"reaction_first": 0.60, "reaction_last": 0.60, "read_first": 0.65, "read_last": 0.80,
 		"window_first": 0.0, "window_last": 0.0, "learn_attempts": 4, "kit": "base",
-		"reaction_spread": 0.2, "aim_off_deg": 5.0, "look_s": 3.0, "cards_s": 8.0, "guess_s": 20.0},
+		"reaction_spread": 0.2, "aim_off_deg": 5.0, "look_s": 3.0, "cards_s": 8.0, "guess_s": 20.0, "rams": true},
 }
 
 const BASE_VERBS := ["special", "line_cast", "plant", "harpoon", "weak_points", "ultimate"]
@@ -28,6 +28,8 @@ var cards_s := 0.0
 var guess_s := 0.0
 # Takes a run-up along a cable before it goes through the ring, where others go straight for the ring.
 var lines_up := false
+# Whether it rams the machines on its road and throws them (bot_ram_hand.gd).
+var rams := false
 
 var _spread := 0.0
 var _seed := 1
@@ -60,6 +62,7 @@ static func make(band_name: String, attempt_number: int, seed_value: int) -> Var
 	band._spread = float(row.get("reaction_spread", 0.0))
 	band.aim_off = deg_to_rad(float(row.get("aim_off_deg", 0.0)))
 	band.look_s = float(row.get("look_s", 0.0))
+	band.rams = bool(row.get("rams", false))
 	band.cards_s = float(row.get("cards_s", 0.0))
 	band.guess_s = float(row.get("guess_s", 0.0))
 	band._seed = seed_value
