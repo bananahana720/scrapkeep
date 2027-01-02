@@ -26,6 +26,9 @@ const FIXTURE_FILE := "res://tests/fixtures/park_props/park_dam.json"
 const FIXTURE_MAP := "park_dam"
 const MIN_KINDS := 12
 const SYNTHETIC_VIGNETTES := 60
+# Groups that stood on a worn road before the check came. Take one out when it moves; add none.
+const STILL_ON_A_ROAD: Array[String] = ["low_brittle_rebar_42", "low_slump_bags_70", "low_tool_roll_72", "survey_station_112",
+	"low_slump_bags_154", "low_peg_line_view_2", "ore_pile_east_1", "yard_a"]
 
 const ISLAND_ROW := {"element": "sky_island", "recipe": "scatter"}
 
@@ -143,6 +146,29 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 				meets += 1
 				break
 	_t.eq("%s: no litter footprint meets a vignette prop's" % id, meets, 0)
+	# No hand-placed prop stands on a worn road (the row's wear_rows).
+	var map: ParkMap = world["map"]
+	if map.park.has("wear_rows"):
+		var on_road: Array = []
+		var roads: Array = map.park["wear_rows"]
+		for road: Dictionary in roads:
+			var points: Array = road.get("points", [])
+			var bends := PackedVector2Array()
+			for point: Array in points:
+				var pair := PackedFloat32Array(point)
+				var _full: bool = bends.append(Vector2(pair[0], pair[1]))
+			var width: float = road.get("width_m", 0.0)
+			for prop: Dictionary in vignette:
+				if String(prop["vignette"]) in STILL_ON_A_ROAD:
+					continue
+				var pos: Vector3 = prop["pos"]
+				var at: Vector2 = Vector2(pos.x, pos.z)
+				for i: int in points.size() - 1:
+					var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, bends[i], bends[i + 1])
+					if at.distance_to(near) < width * 0.5:
+						on_road.append([prop["vignette"], prop["kind"], road["id"]])
+						break
+		var _off_roads: bool = _t.eq("%s: no vignette prop stands on a worn road" % id, on_road, [])
 	var max_float := 0.0
 	for inst: Dictionary in list:
 		max_float = maxf(max_float, inst["float_m"])
