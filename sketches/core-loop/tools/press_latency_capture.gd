@@ -437,9 +437,9 @@ func _menu() -> void:
 	if _wanted("help_back"):
 		await _case({"name": "help_back", "kind": "key", "code": KEY_ESCAPE, "setup_key": KEY_H}, "menu", Callable(self, "_title_idle"))
 	if _wanted("title_to_pilots"):
-		await _case({"name": "title_to_pilots", "kind": "key", "code": KEY_SPACE, "undo": KEY_ESCAPE}, "menu", Callable(self, "_title_idle"))
+		await _case({"name": "title_to_pilots", "kind": "key", "code": KEY_P, "undo": KEY_ESCAPE}, "menu", Callable(self, "_title_idle"))
 	if _wanted("pilots_back"):
-		await _case({"name": "pilots_back", "kind": "key", "code": KEY_ESCAPE, "setup_key": KEY_SPACE}, "menu", Callable(self, "_title_idle"))
+		await _case({"name": "pilots_back", "kind": "key", "code": KEY_ESCAPE, "setup_key": KEY_P}, "menu", Callable(self, "_title_idle"))
 	if _wanted("pilot_move"):
 		await _pilot_move_case()
 	await _drop_game()

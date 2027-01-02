@@ -16,6 +16,8 @@ const KINDS := [
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
 ]
 const WARM_LIMIT_S := 300.0
+const MENU_LIMIT_S := 60.0
+const PRESS_GAP_S := 0.5
 const ROCKET_FRAMES := 8
 const PARK_FRAMES := 60
 
@@ -73,19 +75,11 @@ func _press(key: Key) -> void:
 func _route() -> void:
 	while game.has_meta(&"intro_hold"):
 		await get_tree().process_frame
-	await _press(KEY_SPACE)
-	while game.flow.state_name() != "class_select":
-		await get_tree().process_frame
-	while game.run == null:
-		await get_tree().process_frame
-	game.run.run_seed_override = 1
-	while not game.screens.roster_visible():
-		await RenderingServer.frame_post_draw
-	while game.screens.prologue_showing():
-		await get_tree().create_timer(0.5).timeout
-		await _press(KEY_E)
-	await get_tree().create_timer(1.0).timeout
-	await _press(KEY_1)
+	print("CROSSING_MENU n=%d" % _frames)
+	if not await _begin_run():
+		print("CROSSING_FAIL no run had begun after %d s in the menu, which stands at %s" % [MENU_LIMIT_S, game.flow.state_name()])
+		get_tree().quit(1)
+		return
 	await _play(1)
 	var cold := "--plant-cold" in OS.get_cmdline_user_args()
 	if not cold:
@@ -140,6 +134,22 @@ func _ride_out() -> void:
 	game.flow.unseal()
 	game.build.gates.close()
 	game.events.reward_chosen.emit("")
+
+
+# A menu can miss a key that comes while it is still opening, so each key is pressed until the menu has moved on.
+func _begin_run() -> bool:
+	var began := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - began < MENU_LIMIT_S * 1000.0:
+		var state: String = game.flow.state_name()
+		if state == "title":
+			await _press(KEY_P)
+		elif state != "class_select":
+			return true
+		elif game.run != null and game.screens.roster_visible():
+			game.run.run_seed_override = 1
+			await _press(KEY_E if game.screens.prologue_showing() else KEY_1)
+		await get_tree().create_timer(PRESS_GAP_S).timeout
+	return false
 
 
 func _play(stage: int) -> void:
