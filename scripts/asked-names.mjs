@@ -546,8 +546,12 @@ export function stillAsked(
       const text = texts.get(asker);
       if (!naming.get(name).has(asker) || !text.includes(loadedBy)) continue;
       if (asker === file || declaring.get(asker).has(name) || !ask.test(text)) continue;
-      // quirk: the same word in a bought-in plugin is its own, often compiled, method unless it asks this very script.
-      const foreign = asker.startsWith(addons) && !file.startsWith(addons);
+      // quirk: the same word in a bought-in plugin that never mentions our script is its own, often compiled, method.
+      const foreign =
+        asker.startsWith(addons) &&
+        !file.startsWith(addons) &&
+        !text.includes(path.posix.basename(file)) &&
+        !(klass && new RegExp(`\\b${klass}\\b`).test(text));
       const receivers = [...aliases(asker, file), ...(klass && !moved ? [klass] : [])];
       text.split("\n").forEach((line, index) => {
         if (!ask.test(line)) return;
