@@ -147,3 +147,16 @@ test("depth is off on low and outside a park, and on for high", { skip }, () => 
     "depth must be reset when the game leaves",
   );
 });
+
+test("each look into the rock stays one sample", { skip }, () => {
+  const rock = shader("assets/shaders/rock_depth.gdshaderinc");
+  assert.ok(
+    !/\btextureGrad\(|\bworld_(stone|cut|plane)\(/.test(rock),
+    "a look with gradients takes up to four samples, and a pixel takes up to ten looks: use textureLod",
+  );
+  has(
+    shader("assets/shaders/surface_depth.gdshaderinc"),
+    /count = ceil\(surface_depth_steps\.x \* DEPTH_MOVED \* share/,
+    "a surface that moves less, or fades out, must take fewer steps",
+  );
+});

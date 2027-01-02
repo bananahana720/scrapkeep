@@ -53,7 +53,8 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	vec3 along = sight - n * dot(sight, n);
 	float full = deep * share * DEPTH_MOVED;
 	vec2 slant = vec2(dot(along, u), dot(along, v)) / into * full;
-	float count = ceil(surface_depth_steps.x * mix(1.0, 0.27, smoothstep(DEPTH_FLATTEST, 0.85, into)));
+	// A way a third as long needs a third of the steps, and one that fades out needs fewer too.
+	float count = ceil(surface_depth_steps.x * DEPTH_MOVED * share * mix(1.0, 0.27, smoothstep(DEPTH_FLATTEST, 0.85, into)));
 	float stride = 1.0 / count;
 	float ray = 0.0;
 	float gap = depth_below(at, site) / deep;
@@ -63,9 +64,12 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 		ray += stride;
 		gap = depth_below(at + slant * ray, site) / deep - ray;
 	}
-	// Between the last step outside the stone and the first one in it. The line between them is a guess: try it once.
-	if (gap < 0.0) {
-		float back = stride * before / max(before - gap, 1e-5);
+	// Between the last step outside the stone and the first one in it. The line between them is a guess: try it once,
+	// unless the whole way is so short that the guess is off by a centimetre or two.
+	float back = stride * before / max(before - gap, 1e-5);
+	if (gap < 0.0 && DEPTH_MOVED < 0.5) {
+		ray += back - stride;
+	} else if (gap < 0.0) {
 		float tried = ray - stride + back;
 		float miss = depth_below(at + slant * tried, site) / deep - tried;
 		ray = miss > 0.0 ? mix(tried, ray, miss / max(miss - gap, 1e-5)) : mix(ray - stride, tried, before / max(before - miss, 1e-5));
@@ -81,12 +85,13 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	// Where the sun only grazes the wall, an edge that leans into it would shine like a ring around every hole.
 	slope *= min(1.0, mix(0.15, 1.6, smoothstep(0.05, 0.4, abs(up))) / max(length(slope), 1e-4));
 	float sunlit = 1.0;
+	float climbs = DEPTH_MOVED < 0.5 ? ceil(surface_depth_steps.y * 0.6) : surface_depth_steps.y;
 	if (up > 0.02 && here > 0.002) {
 		vec3 rise = surface_depth.xyz - n * up;
 		vec2 climb = vec2(dot(rise, u), dot(rise, v)) / max(up, 0.16) * here;
 		float covered = 0.0;
-		for (float i = 1.0; i <= surface_depth_steps.y; i += 1.0) {
-			float t = (i - 0.35) / surface_depth_steps.y;
+		for (float i = 1.0; i <= climbs; i += 1.0) {
+			float t = (i - 0.35) / climbs;
 			float over = here * (1.0 - t) - depth_below(there + climb * share * t, site);
 			covered = max(covered, over / (0.12 * deep + 0.25 * here * t));
 		}
