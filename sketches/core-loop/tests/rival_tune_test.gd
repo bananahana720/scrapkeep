@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const Flow := preload("res://src/core/flow.gd")
 const RadioDeck := preload("res://src/presentation/radio_deck.gd")
 const Rival := preload("res://src/combat/rival.gd")
@@ -17,6 +18,7 @@ const T := preload("res://tests/support/t.gd")
 # The crane is the one the game makes. Only its health is set. A record found in the fight does not take its tune away.
 
 const CRANE := "rogue_crane"
+const OTHER := "miniboss"
 const OPENING := "anthem-gate-crane"
 const HARDER := {1: "anthem-gate-crane-dancehall", 2: "anthem-gate-crane-heavy"}
 # The share of its health at which each fight is over.
@@ -33,7 +35,7 @@ var _audio: Audio
 
 func _initialize() -> void:
 	LeadIn.install()
-	for id: String in [OPENING] + HARDER.values():
+	for id: String in [OPENING, OTHER, OTHER + "-heavy"] + HARDER.values():
 		LeadIn.stand_in(id, 0)
 	_run.call_deferred()
 
@@ -41,11 +43,45 @@ func _initialize() -> void:
 func _run() -> void:
 	for meeting: int in HARDER:
 		await _fight(meeting)
+	await _beside_another()
 	LeadIn.uninstall()
 	quit(_t.verdict())
 
 
-func _fight(meeting: int) -> void:
+# Another miniboss stands beside the crane, called before or after it. Each turns its own music, and the other's still
+# turns when the crane has gone.
+func _beside_another() -> void:
+	for crane_first: bool in [false, true]:
+		var game := await _in_park()
+		var kinds := [CRANE, OTHER] if crane_first else [OTHER, CRANE]
+		var fighters := {}
+		for kind: String in kinds:
+			var one: Node3D = _spawner(game).spawn_enemy(kind, Vector3(30.0 * fighters.size(), 40.0, 0.0))
+			one.set_physics_process(false)
+			fighters[kind] = one
+			_hold(1.0)
+		var crane: Rival = fighters[CRANE]
+		crane.meet(1)
+		crane.hp = crane.max_hp * lerpf(ENDS_AT[1], 1.0, 0.45)
+		await _look()
+		_hold(HOLD_S)
+		var heard: Array[String] = [_pack()]
+		(fighters[OTHER if crane_first else CRANE] as Node3D).free()
+		_hold(HOLD_S)
+		heard.append(_pack())
+		var events: GameEvents = game.events
+		events.fight_phase_changed.emit(OTHER, 2, 2)
+		_hold(HOLD_S)
+		heard.append(_pack())
+		var want: Array[String] = [HARDER[1], OTHER, OTHER + "-heavy"]
+		if crane_first:
+			want = [OTHER, HARDER[1], HARDER[1]]
+		var _told := _t.eq("with another miniboss called %s the crane each turns its own music" % ("after" if crane_first else "before"), heard, want)
+		game.queue_free()
+		await process_frame
+
+
+func _in_park() -> Game:
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -58,11 +94,23 @@ func _fight(meeting: int) -> void:
 	game.ctx.calm = true
 	Harness.start_run(game)
 	var flow: Flow = game.flow
-	var deck: RadioDeck = game.radio_deck
 	flow.enter_stage(2, Vector3.ZERO, false)
 	_hold(HOLD_S)
-	var spawner: Combat = game.ctx.spawner
-	var crane: Rival = spawner.spawn_enemy(CRANE, Vector3(0.0, 40.0, 0.0))
+	return game
+
+
+func _spawner(game: Game) -> Combat:
+	return game.ctx.spawner
+
+
+func _pack() -> String:
+	return String(_audio.music_state()["pack"])
+
+
+func _fight(meeting: int) -> void:
+	var game := await _in_park()
+	var deck: RadioDeck = game.radio_deck
+	var crane: Rival = _spawner(game).spawn_enemy(CRANE, Vector3(0.0, 40.0, 0.0))
 	crane.set_physics_process(false)
 	crane.meet(meeting)
 	var heard: Array[String] = []
@@ -73,7 +121,7 @@ func _fight(meeting: int) -> void:
 		if left == 0.45:
 			var _new := deck.find(FOUND)
 		_hold(HOLD_S)
-		heard.append(String(_audio.music_state()["pack"]))
+		heard.append(_pack())
 	var _same := _t.eq("meeting %d: the harder half begins at the half of this fight, with its own tune" % meeting,
 		heard, [OPENING, OPENING, HARDER[meeting], HARDER[meeting]] as Array[String])
 	game.queue_free()

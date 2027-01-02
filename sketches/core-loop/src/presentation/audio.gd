@@ -393,6 +393,7 @@ var _parameter_armour_entered := false
 var _parameter_armour_arena_entered := false
 # The share of a rival's fight that is left when its music turns to the harder half.
 const RIVAL_TURNS_AT := 0.5
+var _rival: Node3D
 var _miniboss: Node3D
 var _park_cues := {}
 var _park_transport_snapshot := {}
@@ -2824,7 +2825,7 @@ func moment_live() -> bool:
 	return TuneMoments.top(_moments, tune_available) != ""
 
 
-# A miniboss's own tune is on: a record found in its fight waits for its turn.
+# A miniboss's own tune is on: a record found in its fight is not put on. It is on its station from then on.
 var miniboss_plays: bool:
 	get: return _moments.any(func(m: Dictionary) -> bool: return m.kind == "miniboss" and tune_available.call(String(m.id)))
 
@@ -5776,6 +5777,8 @@ func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
 		play("enemy_spawned", 3.0 if boss else 0.0, Harmony.ratio(-5.0) if boss else 1.0)
 	if boss:
 		_miniboss = enemy
+		if enemy != null and enemy.has_method("fight_left"):
+			_rival = enemy
 	if boss and sound_ready and radio_hold == "":
 		engine.begin_miniboss()
 	if boss and enemy != null:
@@ -7727,10 +7730,15 @@ func _on_fight_phase(fight_id: String, phase: int, _phases: int) -> void:
 		return
 	if phase < 2 or PhaseMusic.BOSS_SYNTH_THEME.has(fight_id):
 		return
+	_turn_miniboss(fight_id, null)
+
+
+# The music of this miniboss's fight turns to its harder half.
+func _turn_miniboss(fight_id: String, enemy: Node3D) -> void:
 	var arriving := {}
 	for m in _moments:
 		if m.kind == "miniboss" and m.fight_id == fight_id:
-			var harder := _harder_tune(fight_id, _miniboss)
+			var harder := _harder_tune(fight_id, enemy)
 			if harder != "" and harder != m.id:
 				m.id = harder
 				arriving[harder] = _START_PHASE
@@ -7742,7 +7750,7 @@ func _on_fight_phase(fight_id: String, phase: int, _phases: int) -> void:
 func _harder_tune(kind: String, enemy: Node3D) -> String:
 	var tune := "miniboss" + PhaseMusic.HEAVY
 	if Rogue.ROWS.has(kind):
-		var met := is_instance_valid(enemy) and enemy.has_method("harder_anthem") and String(enemy.get("kind")) == kind
+		var met := enemy != null and enemy.has_method("harder_anthem")
 		tune = String(enemy.call("harder_anthem")) if met else String(Rogue.ROWS[kind]["anthem_heavy"])
 	return tune if tune_available.call(tune) else ""
 
@@ -7755,13 +7763,13 @@ func _read_harder_ahead(kind: String, enemy: Node3D) -> void:
 
 # A rival has no second phase: it leaves, or comes back for the whole fight. Its music turns at the half of each.
 func _tend_rival_tune() -> void:
-	if not is_instance_valid(_miniboss) or not _miniboss.has_method("fight_left") or _miniboss.get("leaving") == true:
+	if not is_instance_valid(_rival) or _rival.get("leaving") == true:
 		return
-	var kind := String(_miniboss.get("kind"))
-	if float(_miniboss.call("fight_left")) <= RIVAL_TURNS_AT:
-		_on_fight_phase(kind, 2, 2)
-	elif _miniboss.get("started") == true:
-		_read_harder_ahead(kind, _miniboss)
+	var kind := String(_rival.get("kind"))
+	if _rival.get("started") == true:
+		_read_harder_ahead(kind, _rival)
+	if float(_rival.call("fight_left")) <= RIVAL_TURNS_AT:
+		_turn_miniboss(kind, _rival)
 
 
 func _on_attack_cued(_fight_id: String, attack_id: String, seconds_until: float) -> void:
