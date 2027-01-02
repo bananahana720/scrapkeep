@@ -177,6 +177,7 @@ const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const ContactHold := preload("res://src/core/contact_hold.gd")
 const Thunder := preload("res://src/core/thunder.gd")
 const TornTools := preload("res://src/build/torn_tools.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
@@ -510,6 +511,7 @@ func _reset() -> void:
 	ImpactLook.reset_for_tests()
 	WaveCross.reset_for_tests()
 	MotionPrefs.reset_for_tests()
+	ContactHold.reset_for_tests()
 	Thunder.reset_for_tests()
 	TornTools.reset_for_tests()
 	UiTokens.reduced_motion = false

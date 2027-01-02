@@ -8,6 +8,7 @@ How Scrapkeep moves, reads, looks and sounds, and how to prove it. Read this bef
 
 - Never slow, stop, steer, hold or place a rolling or turning ball. Press a slow or stopped ball harder instead.
 - Never touch the player's camera aim. The picture may kick or lean; where a shot lands may not move.
+- One blow is one event: picture, lens, pad, light and sound start on its own physics tick, and each channel gets one call. `contact_hold.gd` alone says how long a machine stands, every comfort slider works in a straight line down to nothing (the pad stays still below what a hand can feel), and `tools/impact_trace.gd` prints it all in milliseconds.
 - A fixed solid lower than the ball lies flush (at most 0.10 m proud), or leaves the ball at least 95 % of its speed, or gives way. Even a low upright edge throws a fast ball up, so give it a run-out that ends under the floor.
 - What you touch is what you see: a solid is at most 0.4 m from its drawing.
 - Speed is never the mistake. A hazard that moves along with the player must be fair at full speed.

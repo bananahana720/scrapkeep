@@ -3208,7 +3208,7 @@
     "sketches/core-loop/src/dev/dev_session.gd": 1,
     "sketches/core-loop/src/dev/frame_arrivals.gd": 1,
     "sketches/core-loop/src/game.gd": 5,
-    "sketches/core-loop/src/movement/chase_camera.gd": 8,
+    "sketches/core-loop/src/movement/chase_camera.gd": 5,
     "sketches/core-loop/src/movement/contact.gd": 1,
     "sketches/core-loop/src/movement/harpoon.gd": 1,
     "sketches/core-loop/src/movement/player_ball.gd": 1,

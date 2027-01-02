@@ -2065,17 +2065,19 @@ func hit_stop(seconds: float) -> void:
 	_stop_ticks_left = maxi(1, roundi(held * Engine.physics_ticks_per_second))
 
 
-func localized_hit_stop(seconds: float, targets: Array = [], impact_dir := Vector3.ZERO, impact_at := Vector3.ZERO, shear := false) -> void:
+# Holds these machines for just so long: ContactHold has said how long that is.
+func localized_hit_stop(seconds: float, targets: Array = []) -> void:
 	if seconds <= 0.0 or not flow.in_play():
 		return
-	var held := clampf(seconds * 1.45, 0.054, HIT_STOP_MAX)
+	var held := minf(seconds, HIT_STOP_MAX)
 	for target in targets:
 		if target is Node and is_instance_valid(target) and target != player:
 			_freeze_target(target, held)
-	if camera != null and impact_dir.length_squared() > 0.0001:
-		camera.kick(impact_dir.normalized(), 0.22 if shear else 0.14)
-	if shear and presentation != null and presentation.vfx != null and impact_at != Vector3.ZERO:
-		presentation.vfx.burst("sparks", impact_at, Color(0.95, 0.78, 0.34), 10)
+
+
+## How many struck machines stand still right now.
+func machines_held() -> int:
+	return _frozen_targets.size()
 
 
 func _freeze_target(target: Node, seconds: float) -> void:
