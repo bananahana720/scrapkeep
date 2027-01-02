@@ -262,14 +262,14 @@ async function main() {
       }
     const sums = {};
     for (const stage of [1, 3]) {
-      const here = runs.filter((run) => run.stage === stage);
-      const good = here.filter((run) => run.held);
+      const park = runs.filter((run) => run.stage === stage);
+      const good = park.filter((run) => run.held);
       if (good.length === 0) continue;
       // quirk: the engine as it is may spoil the same thing so often that it would count as usual.
       const mended = good.filter((run) => run.driver === "mended");
       const same = yardstick((mended.length > 0 ? mended : good).map((run) => run.held));
       say(`YARDSTICK stage ${stage}: ${same.size} different contents`);
-      for (const run of here) {
+      for (const run of park) {
         judge(run, same, sums);
         const odd = run.held ? unlike(run, good) : [];
         const gone = run.held ? lost(same, run.held) : { spoiled: [], absent: [] };
