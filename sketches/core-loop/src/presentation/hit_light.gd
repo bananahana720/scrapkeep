@@ -16,6 +16,8 @@ const GONE_S := 0.26
 const GAP_S := FlashGuard.MIN_PERIOD
 # Metres the light stands above the point struck, where the ball does not cover it.
 const LIFT_M := 0.9
+# A light without a machine, this near the place struck, is the one of that blow.
+const SAME_M := 2.5
 ## By ImpactLook.CONTACT rank: a gun round, a hit, a heavy one, a wreck. `glow` is the soft heart's width in metres.
 const ROWS := [
 	{"reach": 2.4, "energy": 2.0, "glow": 0.9},
@@ -220,11 +222,13 @@ func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.
 	_rank = rank
 	_peak = FlashGuard.info(governed_alpha)
 	_follow = weakref(target)
-	_offset = (at - target.global_position if at.is_finite() else Vector3.ZERO) + Vector3.UP * LIFT_M
+	var stands := target.global_position if target != null else at
+	_offset = (at - stands if at.is_finite() else Vector3.ZERO) + Vector3.UP * LIFT_M
+	_lamp.global_position = stands + _offset
 	_lamp.light_color = tint
 	_mat.set_shader_parameter("tint", Color(tint, 1.0))
 	_mark_mat.set_shader_parameter("tint", Color(tint, 1.0))
-	var struck := target.global_position + _offset - Vector3.UP * LIFT_M
+	var struck := stands + _offset - Vector3.UP * LIFT_M
 	_marked = ball_at.is_valid() and struck.distance_to(ball_at.call()) > MARK_FAR_M
 	_lamp.visible = true
 	_glow.visible = true
@@ -235,17 +239,18 @@ func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.
 
 
 ## The ball's blow landed on the beat, or a pin streak: the strongest light, on the one already burning on `target`
-## or as a new one.
-func flare(target: Node3D, tint: Color, governed_alpha := 1.0) -> bool:
+## or as a new one. With no target left the light stands `at` where it was struck.
+func flare(target: Node3D, tint: Color, governed_alpha := 1.0, at := Vector3.INF) -> bool:
 	var strongest := ROWS.size() - 1
-	if live() and _follow.get_ref() == target:
+	var on: Object = _follow.get_ref() if live() else null
+	if live() and (on == target if on != null else at.is_finite() and centre().distance_to(at) < SAME_M):
 		_rank = strongest
 		_lamp.light_color = tint
 		_mat.set_shader_parameter("tint", Color(tint, 1.0))
 		_mark_mat.set_shader_parameter("tint", Color(tint, 1.0))
 		_draw()
 		return true
-	return show_on(target, {"rank": strongest}, tint, governed_alpha)
+	return show_on(target, {"rank": strongest}, tint, governed_alpha, at if target == null else Vector3.INF)
 
 
 func clear() -> void:
@@ -311,8 +316,8 @@ func _draw() -> void:
 	var target: Node3D = _follow.get_ref()
 	if target != null and target.is_inside_tree():
 		_lamp.global_position = target.global_position + _offset
-		_glow.global_position = _lamp.global_position
-		_mark.global_position = _lamp.global_position - Vector3.UP * LIFT_M
+	_glow.global_position = _lamp.global_position
+	_mark.global_position = _lamp.global_position - Vector3.UP * LIFT_M
 	if _marked and ball_at.is_valid():
 		_mark_mat.set_shader_parameter("ball_world", ball_at.call())
 		_mark_mat.set_shader_parameter("alpha", _peak * left)
