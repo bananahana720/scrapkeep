@@ -1,0 +1,760 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/world_rock.gdshader" id="1_oxr7x"]
+[ext_resource type="Shader" path="res://assets/park/crown_spire.gdshader" id="2_w6pcj"]
+[ext_resource type="Shader" path="res://assets/park/crown_crack.gdshader" id="3_kivuq"]
+[ext_resource type="Shader" path="res://src/world/hoop_fade_depth.gdshader" id="4_6oc0s"]
+[ext_resource type="Shader" path="res://assets/shaders/clear_view_prop.gdshader" id="5_3etef"]
+[ext_resource type="Shader" path="res://assets/shaders/far_tower.gdshader" id="6_ue3xd"]
+[ext_resource type="Shader" path="res://assets/shaders/craft_master_weathering.gdshader" id="7_8op2y"]
+[ext_resource type="Shader" path="res://src/presentation/arena_mind_face.gdshader" id="8_viehj"]
+[ext_resource type="Script" path="res://src/presentation/first_meshes.gd" id="9_gcxyg"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_oxr7x"]
+cull_mode = 2
+vertex_color_use_as_albedo = true
+distance_fade_mode = 2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_w6pcj"]
+render_priority = 0
+shader = ExtResource("1_oxr7x")
+shader_parameter/lens_fade = null
+shader_parameter/loose = null
+shader_parameter/painted = null
+shader_parameter/foot_m = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kivuq"]
+render_priority = 0
+shader = ExtResource("2_w6pcj")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_6oc0s"]
+render_priority = 0
+shader = ExtResource("3_kivuq")
+shader_parameter/lamp = null
+shader_parameter/lamp_deep = null
+shader_parameter/light = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_3etef"]
+render_priority = 0
+shader = ExtResource("4_6oc0s")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ue3xd"]
+transparency = 1
+vertex_color_use_as_albedo = true
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8op2y"]
+transparency = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_viehj"]
+render_priority = 0
+shader = ExtResource("5_3etef")
+shader_parameter/lens_fade = null
+shader_parameter/clear_m = null
+shader_parameter/slender = null
+shader_parameter/paint = null
+shader_parameter/glow = null
+shader_parameter/energy = null
+shader_parameter/rough = null
+shader_parameter/metal = null
+shader_parameter/rim = null
+shader_parameter/rim_tint = null
+shader_parameter/relief = null
+shader_parameter/vertex_paint = null
+shader_parameter/vertex_srgb = null
+shader_parameter/triplanar = null
+shader_parameter/double_sided = null
+shader_parameter/unlit = null
+shader_parameter/tile = null
+shader_parameter/offset = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gcxyg"]
+transparency = 1
+vertex_color_use_as_albedo = true
+
+[sub_resource type="Shader" id="Shader_a4tjo"]
+code = "
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+
+uniform sampler2D weave_alb : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D weave_nrm : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D weave_rgh : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float sheet_span = 27.0;
+uniform float sheet_width = 28.0;
+uniform bool draw_chevrons = true;
+
+varying vec3 local_pos;
+varying vec3 local_nrm;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(127.1, 311.7));
+	p += dot(p, p + 34.5);
+	return fract(p.x * p.y);
+}
+
+float soft_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, p - i);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float seam_line(float d, float hw, float px) {
+	return (1.0 - smoothstep(hw, hw + px, abs(d))) * clamp(hw * 2.0 / px, 0.0, 1.0);
+}
+
+void vertex() {
+	local_pos = VERTEX;
+	local_nrm = NORMAL;
+}
+
+void fragment() {
+	// local_pos is centred on the slab: along=0 at entry hinge (+X), along=sheet_span at launch lip (-X).
+	float along = sheet_span * 0.5 - local_pos.x;
+	float across = local_pos.z;
+	float half_w = sheet_width * 0.5;
+	vec2 muv = vec2(across, along);
+	vec2 px = max(fwidth(muv), vec2(0.002));
+
+	// Raw weathered linen canvas sampled from scanned sailcloth weave (matched to deck tone so cream chevrons pop at 40 m).
+	vec3 raw_tex = texture(weave_alb, muv * 0.22).rgb;
+	float grime = soft_noise(muv * 0.14) * 0.65 + soft_noise(muv * 0.45) * 0.35;
+	float strip_id = floor((across + half_w) / 4.66);
+	vec3 linen = mix(vec3(0.45, 0.38, 0.28), vec3(0.60, 0.52, 0.39), raw_tex.r);
+	linen *= mix(0.90, 1.07, hash21(vec2(strip_id, 4.0)));
+	linen *= mix(0.84, 1.08, grime);
+
+	// Double stitched seams along both outer edges, hinge, outer lip, and panel joints.
+	float edge_side = half_w - abs(across);
+	float edge_end = min(along, sheet_span - along);
+	float edge_hem = (1.0 - smoothstep(0.0, 0.55, edge_side)) + (1.0 - smoothstep(0.0, 0.55, edge_end));
+	edge_hem = clamp(edge_hem, 0.0, 1.0);
+	linen = mix(linen, linen * 0.62, edge_hem * 0.65);
+
+	float thread_px = max(px.x, px.y);
+	float seam = seam_line(edge_side - 0.16, 0.045, thread_px);
+	seam = max(seam, seam_line(edge_side - 0.42, 0.04, thread_px));
+	seam = max(seam, seam_line(edge_end - 0.16, 0.045, thread_px));
+	seam = max(seam, seam_line(edge_end - 0.42, 0.04, thread_px));
+	for (float ps = -4.67; ps <= 4.68; ps += 4.67) {
+		seam = max(seam, seam_line(across - ps, 0.045, px.x));
+		seam = max(seam, seam_line(across - ps - 0.18, 0.03, px.x));
+	}
+	// Dashed running stitch break along seams.
+	float dash = step(0.32, fract((along + across) * 2.1));
+	vec3 thread_col = vec3(0.26, 0.21, 0.16);
+	linen = mix(linen, thread_col, seam * mix(0.35, 0.85, dash));
+
+	// Center rolling wear path where balls travel along the sheet.
+	float track = exp(-pow(across / 4.2, 2.0)) * smoothstep(0.4, 3.0, along);
+	float scuff = soft_noise(vec2(across * 1.4, along * 0.12));
+	linen *= 1.0 - track * (0.20 + 0.16 * scuff);
+
+	// Broad hand-painted cream chevrons stretched along the throw direction (-X), worn down the middle.
+	if (draw_chevrons && local_nrm.y > 0.5) {
+		float w_half = 6.6;
+		float mask = 0.0;
+		float halo = 0.0;
+		float wobble = (soft_noise(muv * 0.55) - 0.5) * 0.42 + (soft_noise(muv * 1.9) - 0.5) * 0.16;
+		for (int ci = 0; ci < 3; ci++) {
+			float tip = 8.4 + float(ci) * 7.8;
+			float sweep = along - (tip - abs(across) * 1.18);
+			float band = smoothstep(-3.15 + wobble, -2.72 + wobble, sweep)
+				* (1.0 - smoothstep(-0.18 + wobble, 0.18 + wobble, sweep));
+			float edge = smoothstep(-3.55 + wobble, -3.10 + wobble, sweep)
+				* (1.0 - smoothstep(0.15 + wobble, 0.55 + wobble, sweep));
+			float side_cut = 1.0 - smoothstep(w_half - 0.35, w_half + 0.15, abs(across));
+			mask = max(mask, band * side_cut);
+			halo = max(halo, edge * side_cut);
+		}
+		// Subtle hand-brushed dark charcoal outline under the cream paint for sunlit 40 m contrast.
+		linen = mix(linen, linen * 0.58, halo * (1.0 - mask) * 0.72);
+		// Hand-worn scuffs rubbing away part of the cream paint right down the ball track.
+		float rub = track * smoothstep(0.28, 0.82, soft_noise(vec2(across * 1.85, along * 0.18)));
+		mask *= (1.0 - rub * 0.48);
+		vec3 cream_paint = vec3(0.99, 0.95, 0.83) * mix(0.94, 1.04, soft_noise(muv * 0.9));
+		linen = mix(linen, cream_paint, mask * 0.96);
+	}
+
+	ALBEDO = linen;
+	NORMAL_MAP = texture(weave_nrm, muv * 0.22).rgb;
+	NORMAL_MAP_DEPTH = 0.75;
+	ROUGHNESS = mix(0.88, 0.74, track) * mix(0.85, 1.08, texture(weave_rgh, muv * 0.22).r);
+	SPECULAR = 0.18;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_evsf1"]
+render_priority = 0
+shader = SubResource("Shader_a4tjo")
+shader_parameter/sheet_span = null
+shader_parameter/sheet_width = null
+shader_parameter/draw_chevrons = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_60fli"]
+normal_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2o43s"]
+shading_mode = 0
+distance_fade_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yrngg"]
+cull_mode = 2
+vertex_color_use_as_albedo = true
+uv1_triplanar = true
+distance_fade_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wyhpf"]
+transparency = 4
+cull_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ij5v4"]
+cull_mode = 2
+vertex_color_use_as_albedo = true
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_us4ho"]
+transparency = 4
+cull_mode = 2
+vertex_color_use_as_albedo = true
+emission_enabled = true
+
+[sub_resource type="Shader" id="Shader_8uu22"]
+code = "shader_type spatial;
+render_mode cull_disabled;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.94;
+	METALLIC = 0.0;
+	float warmth = clamp((COLOR.r - COLOR.b - 0.015) * 3.8, 0.0, 1.0);
+	EMISSION = vec3(1.0, 0.66, 0.20) * warmth * 1.15;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ktd7t"]
+render_priority = 0
+shader = SubResource("Shader_8uu22")
+
+[sub_resource type="Shader" id="Shader_xbs6p"]
+code = "shader_type spatial;
+render_mode cull_disabled;
+float coal(vec2 p) {
+	vec3 q = fract(p.xyx * vec3(0.1031, 0.11369, 0.13787));
+	q += dot(q, q.yzx + 19.19);
+	return fract((q.x + q.y) * q.z);
+}
+float grain(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+	return mix(mix(coal(i), coal(i+vec2(1,0)), f.x),
+		mix(coal(i+vec2(0,1)), coal(i+vec2(1)), f.x), f.y);
+}
+void fragment() {
+	vec2 p = vec2(UV.x * 2.6 - 1.3, UV.y);
+	float dust = grain(p * 13.0);
+	float scar = grain(p * vec2(3.5, 1.7));
+	float sweep = grain(vec2(13.2, p.y * 0.44));
+	float width = 0.04 + 1.05 * sweep + 0.56 * (scar - 0.5) + 0.28 * (dust - 0.5);
+	float edge = abs(p.x + 0.25 * (grain(vec2(5.0, p.y * 0.9)) - 0.5));
+	if (edge > min(1.23, width) || sweep + 0.22 * scar < 0.32) { discard; }
+	float ash = smoothstep(0.05, 0.72, edge) * 0.54 + dust * 0.32;
+	ALBEDO = mix(vec3(0.014, 0.015, 0.018), vec3(0.145, 0.148, 0.155), ash);
+	ROUGHNESS = 1.0;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ufjrg"]
+render_priority = 0
+shader = SubResource("Shader_xbs6p")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_veq6v"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mean4"]
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jsao4"]
+transparency = 1
+blend_mode = 1
+depth_draw_mode = 2
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_caym6"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_qsbsc"]
+render_priority = 0
+shader = ExtResource("6_ue3xd")
+shader_parameter/sun_way = null
+shader_parameter/sun_colour = null
+shader_parameter/sun_energy = null
+shader_parameter/sky_colour = null
+shader_parameter/sky_energy = null
+shader_parameter/fill_way = null
+shader_parameter/fill_colour = null
+shader_parameter/fill_energy = null
+shader_parameter/sky_turn = null
+shader_parameter/sky_level = null
+shader_parameter/own_sky = null
+shader_parameter/own_top = null
+shader_parameter/own_horizon = null
+shader_parameter/own_recolor = null
+shader_parameter/own_highlight = null
+shader_parameter/own_energy = null
+shader_parameter/air_tint = null
+shader_parameter/air_density = null
+shader_parameter/air_colours = null
+shader_parameter/air_dust = null
+shader_parameter/air_dust_top = null
+shader_parameter/air_floor = null
+shader_parameter/air_most = null
+shader_parameter/park_fog = null
+shader_parameter/park_fog_colour = null
+shader_parameter/park_fog_sun = null
+shader_parameter/park_sun_way = null
+shader_parameter/sea_level = null
+shader_parameter/sea_wind = null
+shader_parameter/lights = null
+shader_parameter/window_colour = null
+shader_parameter/clock_colour = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2puwv"]
+render_priority = 0
+shader = ExtResource("7_8op2y")
+shader_parameter/use_world_space = null
+shader_parameter/use_vertex_masks = null
+shader_parameter/use_prop_paint = null
+shader_parameter/triplanar_sharpness = null
+shader_parameter/detail_tile_metres = null
+shader_parameter/macro_scale = null
+shader_parameter/uv_warp_strength = null
+shader_parameter/stochastic_rotation_mode = null
+shader_parameter/has_detail_tex = null
+shader_parameter/detail_tex_strength = null
+shader_parameter/detail_chroma_keep = null
+shader_parameter/base_albedo = null
+shader_parameter/secondary_albedo = null
+shader_parameter/macro_color_mix = null
+shader_parameter/base_roughness = null
+shader_parameter/base_metallic = null
+shader_parameter/base_specular = null
+shader_parameter/oil_sheen_strength = null
+shader_parameter/oil_sheen_roughness = null
+shader_parameter/edge_wear_albedo = null
+shader_parameter/edge_wear_strength = null
+shader_parameter/edge_wear_metallic = null
+shader_parameter/edge_wear_roughness = null
+shader_parameter/auto_curvature_weight = null
+shader_parameter/grime_albedo = null
+shader_parameter/rust_albedo = null
+shader_parameter/grime_strength = null
+shader_parameter/grime_roughness = null
+shader_parameter/grime_metallic = null
+shader_parameter/rust_mix = null
+shader_parameter/foot_grime_height = null
+shader_parameter/foot_grime_strength = null
+shader_parameter/cavity_ao_strength = null
+shader_parameter/dust_albedo = null
+shader_parameter/dust_strength = null
+shader_parameter/dust_slope_min = null
+shader_parameter/dust_roughness = null
+shader_parameter/normal_relief = null
+shader_parameter/roughness_variation = null
+shader_parameter/emissive_color = null
+shader_parameter/emissive_secondary_color = null
+shader_parameter/emissive_gradient_mix = null
+shader_parameter/emissive_energy = null
+shader_parameter/emissive_pulse_speed = null
+shader_parameter/emissive_pulse_amount = null
+shader_parameter/reduce_flashes = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jq8ep"]
+render_priority = 0
+shader = ExtResource("8_viehj")
+shader_parameter/enamel = null
+shader_parameter/chapter = null
+shader_parameter/bare = null
+shader_parameter/rust = null
+shader_parameter/lane = null
+shader_parameter/lane_half = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q3o5l"]
+transparency = 1
+cull_mode = 2
+vertex_color_use_as_albedo = true
+
+[sub_resource type="Shader" id="Shader_kumfg"]
+code = "shader_type spatial;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
+
+uniform vec3 core_color : source_color = vec3(0.95, 0.98, 1.0);
+uniform vec3 arc_color : source_color = vec3(0.55, 0.94, 0.85);
+uniform float fade_alpha = 1.0;
+uniform float energy = 3.2;
+
+void fragment() {
+	float pulse = 0.86 + 0.14 * sin(TIME * 28.0 + UV.y * 18.0);
+	float edge = clamp(1.0 - abs(UV.x * 2.0 - 1.0), 0.0, 1.0);
+	vec3 col = mix(arc_color, core_color, smoothstep(0.15, 0.85, edge));
+	ALBEDO = col * energy * pulse;
+	ALPHA = clamp(fade_alpha * (0.55 + 0.45 * edge), 0.0, 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_yk3j3"]
+render_priority = 0
+shader = SubResource("Shader_kumfg")
+shader_parameter/core_color = null
+shader_parameter/arc_color = null
+shader_parameter/fade_alpha = null
+shader_parameter/energy = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6pgya"]
+emission_enabled = true
+normal_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+uv1_triplanar = true
+uv1_world_triplanar = true
+uv2_triplanar = true
+uv2_world_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6260d"]
+cull_mode = 2
+emission_enabled = true
+
+[resource]
+script = ExtResource("9_gcxyg")
+materials = Array[Material]([SubResource("StandardMaterial3D_oxr7x"), SubResource("ShaderMaterial_w6pcj"), SubResource("ShaderMaterial_kivuq"), SubResource("ShaderMaterial_6oc0s"), SubResource("ShaderMaterial_3etef"), SubResource("StandardMaterial3D_ue3xd"), SubResource("StandardMaterial3D_8op2y"), SubResource("ShaderMaterial_viehj"), SubResource("StandardMaterial3D_gcxyg"), SubResource("ShaderMaterial_evsf1"), SubResource("ShaderMaterial_evsf1"), SubResource("StandardMaterial3D_60fli"), SubResource("StandardMaterial3D_oxr7x"), SubResource("StandardMaterial3D_2o43s"), SubResource("StandardMaterial3D_yrngg"), SubResource("StandardMaterial3D_2o43s"), SubResource("StandardMaterial3D_wyhpf"), SubResource("StandardMaterial3D_ij5v4"), SubResource("StandardMaterial3D_us4ho"), SubResource("ShaderMaterial_ktd7t"), SubResource("ShaderMaterial_ufjrg"), SubResource("StandardMaterial3D_veq6v"), SubResource("StandardMaterial3D_mean4"), SubResource("StandardMaterial3D_jsao4"), SubResource("StandardMaterial3D_jsao4"), SubResource("StandardMaterial3D_caym6"), SubResource("ShaderMaterial_qsbsc"), SubResource("ShaderMaterial_2puwv"), SubResource("ShaderMaterial_jq8ep"), SubResource("StandardMaterial3D_q3o5l"), SubResource("ShaderMaterial_yk3j3"), SubResource("StandardMaterial3D_6pgya"), SubResource("StandardMaterial3D_6260d")])
+surfaces = Array[Dictionary]([{
+"aabb": AABB(-4.529422, 0.98032856, -0.50770855, 1.1889234, 2.1394506, 0.13329643),
+"attribute_data": PackedByteArray(91, 75, 54, 255, 91, 75, 54, 255, 91, 75, 54, 255),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 121, 4, 156, 95, 54, 212, 255, 255, 255, 255, 255, 255, 54, 212, 210, 16, 0, 0, 0, 0, 54, 212, 24, 140, 38, 102, 24, 140, 38, 102, 24, 140, 38, 102)
+}, {
+"aabb": AABB(-6.0001163, -8, 0, 11.99999, 7.9998655, 1e-05),
+"format": 34896613383,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 255, 191, 0, 64, 255, 191, 0, 64, 255, 191, 0, 64)
+}, {
+"aabb": AABB(-8.250172, 68.99604, -5.2503777, 3.7500572, 22.49981, 8.250206),
+"attribute_data": PackedByteArray(0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(255, 255, 174, 170, 0, 0, 187, 249, 151, 153, 0, 0, 23, 93, 76, 249, 0, 0, 255, 255, 255, 255, 112, 249, 127, 176, 140, 123, 223, 175, 200, 122, 36, 176, 98, 123)
+}, {
+"aabb": AABB(0.0019863844, 1, 12.636379, 0.71992815, 1.5962274, 0.51268387),
+"attribute_data": PackedByteArray(15, 12, 25, 255, 0, 0, 56, 255, 15, 12, 25, 255, 255, 255, 56, 255, 15, 12, 25, 255, 0, 0, 250, 253),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 255, 255, 162, 140, 255, 255, 0, 0, 255, 255, 162, 140, 117, 113, 255, 255, 0, 0, 44, 133, 255, 255, 0, 128, 255, 255, 0, 128, 255, 255, 0, 128)
+}, {
+"aabb": AABB(-4.6999993, -2.3841858e-07, -0.42, 9.399999, 0.21000004, 0.056269348),
+"attribute_data": PackedByteArray(151, 135, 112, 255, 151, 135, 112, 255, 151, 135, 112, 255),
+"format": 34359742479,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(101, 102, 150, 192, 0, 0, 128, 180, 61, 10, 215, 190, 101, 102, 150, 64, 0, 0, 128, 52, 61, 10, 215, 190, 101, 102, 150, 192, 48, 10, 87, 62, 231, 58, 186, 190, 242, 228, 255, 255, 138, 95, 109, 131, 242, 228, 255, 255, 138, 95, 109, 131, 242, 228, 255, 255, 138, 95, 109, 131)
+}, {
+"aabb": AABB(-4.6999993, -2.3841858e-07, -0.42, 9.399999, 0.21000004, 0.056269348),
+"attribute_data": PackedByteArray(151, 135, 112, 255, 151, 135, 112, 255, 151, 135, 112, 255),
+"format": 34359742479,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(101, 102, 150, 192, 0, 0, 128, 180, 61, 10, 215, 190, 101, 102, 150, 64, 0, 0, 128, 52, 61, 10, 215, 190, 101, 102, 150, 192, 48, 10, 87, 62, 231, 58, 186, 190, 242, 228, 255, 255, 138, 95, 109, 131, 242, 228, 255, 255, 138, 95, 109, 131, 242, 228, 255, 255, 138, 95, 109, 131)
+}, {
+"aabb": AABB(-1.3411045e-05, 0.43999338, -0.18850005, 0.7620893, 0.44000673, 1e-05),
+"attribute_data": PackedByteArray(255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 255, 255, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 205, 147, 99, 187, 0, 0, 255, 255, 255, 191, 0, 64, 255, 191, 0, 64, 255, 191, 0, 64)
+}, {
+"aabb": AABB(-0.68, 2.783106, 0.44619203, 1.36, 0.018764734, 0.021163285),
+"attribute_data": PackedByteArray(127, 105, 79, 255, 127, 105, 79, 255, 127, 105, 79, 255),
+"format": 34359742479,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(123, 20, 46, 191, 105, 30, 50, 64, 72, 115, 228, 62, 123, 20, 46, 63, 218, 81, 51, 64, 50, 73, 239, 62, 123, 20, 46, 63, 105, 30, 50, 64, 72, 115, 228, 62, 255, 127, 38, 60, 166, 37, 241, 151, 255, 127, 38, 60, 166, 37, 241, 151, 255, 127, 38, 60, 166, 37, 241, 151)
+}, {
+"aabb": AABB(-0.525, -1.09, 0.02000001, 1.05, 0.004999995, 0.004999995),
+"attribute_data": PackedByteArray(153, 200, 232, 255, 153, 200, 232, 255, 153, 200, 232, 255),
+"format": 34359742479,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(102, 102, 6, 191, 31, 133, 139, 191, 16, 215, 163, 60, 102, 102, 6, 63, 72, 225, 138, 191, 208, 204, 204, 60, 102, 102, 6, 63, 31, 133, 139, 191, 16, 215, 163, 60, 255, 127, 255, 63, 170, 42, 84, 149, 255, 127, 255, 63, 170, 42, 84, 149, 255, 127, 255, 63, 170, 42, 84, 149)
+}, {
+"aabb": AABB(-13.5, 0.18, -14, 27, 1e-05, 28),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 42, 63, 0, 0, 0, 0, 171, 170, 170, 62, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 88, 193, 236, 81, 56, 62, 0, 0, 96, 65, 0, 0, 88, 65, 236, 81, 56, 62, 0, 0, 96, 193, 0, 0, 88, 65, 236, 81, 56, 62, 0, 0, 96, 65, 255, 127, 255, 127, 255, 255, 255, 191, 255, 255, 255, 255, 0, 0, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191)
+}, {
+"aabb": AABB(-0.75, -0.21728325, 14, 0.25, 0.21728516, 3.25),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 191, 0, 0, 0, 182, 0, 0, 96, 65, 128, 190, 46, 191, 128, 127, 94, 190, 0, 0, 138, 65, 0, 0, 64, 191, 0, 0, 0, 54, 0, 0, 96, 65, 255, 127, 249, 247, 132, 8, 187, 191, 255, 127, 249, 247, 132, 8, 187, 191, 255, 127, 249, 247, 132, 8, 186, 191)
+}, {
+"aabb": AABB(0.09899495, 0, -0.5, 0.041005053, 0.09899495, 1),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 62, 0, 0, 0, 0, 0, 0, 0, 62, 0, 0, 128, 63),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(41, 92, 15, 62, 0, 0, 0, 0, 0, 0, 0, 191, 221, 189, 202, 61, 221, 189, 202, 61, 0, 0, 0, 191, 221, 189, 202, 61, 221, 189, 202, 61, 0, 0, 0, 63, 255, 255, 0, 128, 255, 127, 255, 191, 255, 191, 255, 191, 84, 85, 84, 213, 255, 191, 255, 191, 84, 85, 84, 213)
+}, {
+"aabb": AABB(1.3081475, 0, 0, 1.6418525, 1e-05, 1.3081475),
+"attribute_data": PackedByteArray(127, 105, 79, 255, 0, 0, 0, 0, 0, 0, 128, 63, 127, 105, 79, 255, 0, 0, 0, 0, 0, 0, 128, 63, 127, 105, 79, 255, 0, 0, 0, 0, 0, 0, 128, 63),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(205, 204, 236, 63, 0, 0, 0, 0, 0, 0, 0, 128, 97, 113, 167, 63, 0, 0, 0, 0, 97, 113, 167, 63, 205, 204, 60, 64, 0, 0, 0, 0, 0, 0, 0, 128, 0, 128, 0, 0, 255, 255, 255, 191, 0, 128, 0, 0, 255, 255, 255, 191, 0, 128, 0, 0, 255, 255, 255, 191)
+}, {
+"aabb": AABB(-0.98749185, -0.24, -1.3591503, 2.5852542, 0.48000002, 0.9326582),
+"attribute_data": PackedByteArray(255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(255, 255, 255, 255, 141, 230, 46, 253, 0, 0, 255, 255, 0, 0, 98, 232, 190, 227, 0, 0, 255, 255, 46, 253, 127, 32, 55, 202, 184, 81, 250, 227, 127, 32, 55, 202)
+}, {
+"aabb": AABB(0, 1.6, 0, 1e-05, 1e-05, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 170, 61, 0, 0, 0, 0, 171, 170, 42, 62, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 205, 204, 204, 63, 0, 0, 0, 0, 0, 0, 0, 0, 205, 204, 204, 63, 0, 0, 0, 0, 0, 0, 0, 0, 205, 204, 204, 63, 0, 0, 0, 0, 255, 127, 182, 178, 255, 255, 255, 191, 165, 159, 136, 169, 255, 255, 108, 215, 207, 182, 136, 169, 255, 255, 146, 232)
+}, {
+"aabb": AABB(0, 0.35, 0.024999999, 0.043301273, 1e-05, 0.025000002),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 170, 61, 0, 0, 0, 0, 171, 170, 42, 62, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 51, 51, 179, 62, 205, 204, 76, 61, 205, 204, 204, 60, 51, 51, 179, 62, 172, 92, 49, 61, 173, 92, 49, 61, 51, 51, 179, 62, 204, 204, 204, 60, 255, 127, 182, 178, 255, 255, 255, 191, 165, 159, 136, 169, 255, 255, 108, 215, 207, 182, 136, 169, 255, 255, 146, 232)
+}, {
+"aabb": AABB(-0.525, -1.09, 0.02000001, 1.05, 0.004999995, 0.004999995),
+"attribute_data": PackedByteArray(153, 200, 232, 255, 153, 200, 232, 255, 153, 200, 232, 255),
+"format": 34359742479,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(102, 102, 6, 191, 31, 133, 139, 191, 16, 215, 163, 60, 102, 102, 6, 63, 72, 225, 138, 191, 208, 204, 204, 60, 102, 102, 6, 63, 31, 133, 139, 191, 16, 215, 163, 60, 255, 127, 255, 63, 170, 42, 84, 149, 255, 127, 255, 63, 170, 42, 84, 149, 255, 127, 255, 63, 170, 42, 84, 149)
+}, {
+"aabb": AABB(-0.09058666, 0.411926, -0.24999997, 0.33807403, 0.09058663, 0.49999997),
+"attribute_data": PackedByteArray(24, 39, 43, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 65, 62, 18, 29, 32, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 192, 13, 63, 0, 0, 65, 62, 19, 31, 35, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 128, 45, 63, 0, 0, 115, 62),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(128, 133, 185, 189, 247, 231, 210, 62, 0, 0, 128, 62, 51, 51, 51, 62, 234, 206, 228, 62, 254, 255, 127, 190, 84, 109, 125, 62, 171, 164, 0, 63, 254, 255, 127, 190, 11, 155, 242, 228, 255, 255, 255, 191, 37, 81, 37, 209, 255, 255, 255, 191, 255, 63, 255, 191, 255, 255, 255, 191)
+}, {
+"aabb": AABB(-0.24748737, 0.57500005, -0.16, 0.55059624, 0.42248732, 0.12),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 10, 62, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 240, 61),
+"format": 34359742519,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(84, 109, 125, 190, 85, 91, 127, 63, 10, 215, 35, 190, 22, 49, 155, 62, 52, 51, 19, 63, 10, 215, 35, 190, 22, 49, 155, 62, 52, 51, 19, 63, 10, 215, 35, 189, 255, 63, 255, 191, 255, 255, 255, 191, 37, 209, 37, 81, 255, 255, 255, 191, 37, 209, 37, 81, 255, 255, 255, 191)
+}, {
+"aabb": AABB(-2.0354404, 0.37998992, -2.910019, 0.039440036, 0.9399877, 1e-05),
+"attribute_data": PackedByteArray(30, 30, 30, 255, 0, 0, 255, 255, 30, 30, 30, 255, 0, 0, 204, 204, 30, 30, 30, 255, 0, 0, 101, 230),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 255, 127, 252, 127, 0, 0, 0, 0, 255, 255, 0, 128, 255, 255, 0, 128, 255, 255, 0, 128)
+}, {
+"aabb": AABB(-15.286934, 32.966278, -535.18384, 2.5738678, 0.23741913, 1.7479858),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 0, 67, 120, 178, 63),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(72, 151, 116, 193, 150, 208, 4, 66, 60, 180, 5, 196, 184, 104, 75, 193, 120, 221, 3, 66, 196, 203, 5, 196, 159, 111, 113, 193, 71, 245, 3, 66, 229, 91, 5, 196, 0, 128, 255, 255, 0, 0, 255, 191, 0, 128, 255, 255, 0, 0, 255, 191, 0, 128, 255, 255, 0, 0, 255, 191)
+}, {
+"aabb": AABB(-1.3600075, -0.92, 1.0699924, 0.03997016, 0.009995282, 0.010003805),
+"attribute_data": PackedByteArray(67, 25, 2, 255, 67, 25, 2, 255, 67, 25, 2, 255),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 64, 220, 255, 255, 255, 255, 255, 255, 64, 220, 255, 255, 0, 0, 0, 0, 64, 220, 37, 111, 112, 95, 37, 111, 112, 95, 37, 111, 112, 95)
+}, {
+"aabb": AABB(-0.1, 0.16576461, -0.1, 0.2, 1e-05, 0.2),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 42, 63, 0, 0, 0, 0, 171, 170, 170, 62, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(205, 204, 204, 189, 51, 190, 41, 62, 205, 204, 204, 61, 205, 204, 204, 61, 51, 190, 41, 62, 205, 204, 204, 189, 205, 204, 204, 61, 51, 190, 41, 62, 205, 204, 204, 61, 255, 127, 255, 127, 255, 255, 255, 191, 255, 255, 255, 255, 0, 0, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191)
+}, {
+"aabb": AABB(-1.3, 0, -0.49, 2.6, 1e-05, 0.98),
+"attribute_data": PackedByteArray(0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(102, 102, 166, 63, 0, 0, 0, 0, 72, 225, 250, 62, 102, 102, 166, 191, 0, 0, 0, 0, 72, 225, 250, 62, 102, 102, 166, 63, 0, 0, 0, 0, 72, 225, 250, 190, 0, 128, 255, 255, 255, 255, 255, 191, 0, 128, 255, 255, 255, 255, 255, 191, 0, 128, 255, 255, 255, 255, 255, 191)
+}, {
+"aabb": AABB(-2.5, -0.27164826, 1.7, 0.8333334, 0.19387054, 0.5666666),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 42, 62, 0, 0, 0, 0, 171, 170, 42, 62, 171, 170, 42, 62),
+"format": 34359738385,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 32, 192, 236, 73, 159, 189, 154, 153, 217, 63, 85, 85, 213, 191, 123, 188, 132, 190, 154, 153, 217, 63, 85, 85, 213, 191, 123, 21, 139, 190, 17, 17, 17, 64)
+}, {
+"aabb": AABB(-0.5, 0.5, -0.5, 1, 1e-05, 1),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 42, 63, 0, 0, 0, 0, 171, 170, 170, 62, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 191, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 191, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 255, 127, 255, 127, 255, 255, 255, 191, 255, 255, 255, 255, 0, 0, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191)
+}, {
+"aabb": AABB(927.44324, -90.389984, 1585.323, 49.207275, 116.74516, 20.839233),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(94, 220, 103, 68, 172, 199, 180, 194, 109, 128, 200, 68, 162, 41, 116, 68, 103, 215, 210, 65, 86, 42, 198, 68, 21, 118, 104, 68, 56, 30, 205, 65, 49, 197, 200, 68, 105, 2, 71, 217, 239, 92, 61, 152, 105, 2, 71, 217, 239, 92, 61, 152, 105, 2, 71, 217, 239, 92, 61, 152)
+}, {
+"aabb": AABB(2.18, -0.918, -0.058000002, 1e-05, 1.836, 0.116000004),
+"attribute_data": PackedByteArray(35, 112, 0, 255, 105, 145, 109, 189, 12, 2, 107, 63, 35, 112, 0, 255, 105, 145, 109, 61, 12, 2, 107, 63, 35, 112, 0, 255, 105, 145, 109, 61, 12, 2, 107, 191),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(31, 133, 11, 64, 12, 2, 107, 63, 105, 145, 109, 61, 31, 133, 11, 64, 12, 2, 107, 63, 105, 145, 109, 189, 31, 133, 11, 64, 12, 2, 107, 191, 105, 145, 109, 189, 255, 255, 0, 128, 255, 255, 0, 0, 255, 255, 0, 128, 255, 255, 0, 0, 255, 255, 0, 128, 255, 255, 0, 0)
+}, {
+"aabb": AABB(-0.5, 0.5, -0.5, 1, 1e-05, 1),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 42, 63, 0, 0, 0, 0, 171, 170, 170, 62, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 191, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 191, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 255, 127, 255, 127, 255, 255, 255, 191, 255, 255, 255, 255, 0, 0, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191)
+}, {
+"aabb": AABB(-0.5, 0.5, -0.5, 1, 1e-05, 1),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 42, 63, 0, 0, 0, 0, 171, 170, 170, 62, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 191, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 191, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 255, 127, 255, 127, 255, 255, 255, 191, 255, 255, 255, 255, 0, 0, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191)
+}, {
+"aabb": AABB(624.45, 149.64444, -380.32666, 2.8960571, 15.555557, 0.32666016),
+"format": 34359738369,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(205, 28, 28, 68, 51, 51, 37, 67, 0, 0, 190, 195, 192, 143, 28, 68, 250, 164, 21, 67, 208, 41, 190, 195, 38, 214, 28, 68, 250, 164, 21, 67, 208, 41, 190, 195)
+}, {
+"aabb": AABB(0.063747644, -0.3252691, -0.36804742, 0.020759702, 0.3252691, 0.7664191),
+"attribute_data": PackedByteArray(255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 128, 51, 63, 0, 0, 132, 62, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 64, 50, 63, 0, 128, 140, 62, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 192, 38, 63, 0, 0, 174, 62),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(224, 79, 141, 61, 0, 0, 0, 0, 96, 247, 203, 62, 32, 142, 130, 61, 92, 66, 52, 190, 182, 112, 188, 190, 48, 18, 173, 61, 172, 137, 166, 190, 172, 137, 38, 62, 203, 204, 255, 127, 203, 76, 255, 191, 9, 236, 36, 65, 209, 178, 255, 191, 88, 209, 25, 97, 59, 107, 255, 191)
+}, {
+"aabb": AABB(-0.14, 0.05, 0, 0.28, 0.95, 1e-05),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 41, 92, 15, 62, 205, 204, 76, 61, 0, 0, 0, 0, 41, 92, 15, 190, 205, 204, 76, 61, 0, 0, 0, 0, 255, 127, 255, 127, 255, 127, 0, 128, 255, 127, 255, 127, 255, 127, 0, 128, 255, 127, 255, 127, 255, 127, 0, 128)
+}])

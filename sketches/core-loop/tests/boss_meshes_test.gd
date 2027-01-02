@@ -3,7 +3,7 @@ extends SceneTree
 # guards: src/presentation/bake_warm.gd src/presentation/first_meshes.gd tools/boss_meshes.gd assets/generated/boss_meshes_waking.tres
 # What a boss's arena adds is asked of the driver while the park before it loads, or the entrance waits for all of it.
 # A look that is new in the arena: godot --headless --path . --script res://tools/boss_meshes.gd
-# Planted: bake_warm.gd without its "boss_meshes" row -> FAIL on "the park before a boss asks for it once".
+# Planted: bake_warm.gd without its "meshes" row -> FAIL on "the park before a boss asks for it once".
 # Planted: bake_warm.gd without its "boss_paints" steps -> FAIL on "every paint is read before the first mesh is asked for".
 
 const Game := preload("res://src/game.gd")
@@ -68,7 +68,7 @@ func _run() -> void:
 	root.add_child(warm)
 	warm.set_process(false)
 	warm.queue_stage_extras(WORLD)
-	var step := "boss_meshes:" + FirstMeshes.of_boss(kind)
+	var step := "meshes:" + FirstMeshes.of_boss(kind)
 	_t.check("a park without a boss does not ask for it", step not in warm.extra_queue_tags())
 	warm.queue_stage_extras(WORLD, "", kind)
 	warm.queue_stage_extras(WORLD, "", kind)

@@ -1,0 +1,1323 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Shader" path="res://assets/park/spillway_channel.gdshader" id="1_5u3qo"]
+[ext_resource type="Shader" path="res://assets/park/poured_concrete.gdshader" id="2_vxdb4"]
+[ext_resource type="Shader" path="res://assets/materials/dig_mechanical/steel.gdshader" id="3_843ya"]
+[ext_resource type="Shader" path="res://assets/park/crib_timber.gdshader" id="4_y5u4b"]
+[ext_resource type="Shader" path="res://src/world/guide_lamp.gdshader" id="5_4vekx"]
+[ext_resource type="Shader" path="res://src/world/guide_lamp_depth.gdshader" id="6_l4gb7"]
+[ext_resource type="Shader" path="res://src/world/guide_lamp_fade.gdshader" id="7_f4glx"]
+[ext_resource type="Shader" path="res://src/world/guide_bumper.gdshader" id="8_b8ivx"]
+[ext_resource type="Shader" path="res://src/world/guide_bumper_fade.gdshader" id="9_lxyts"]
+[ext_resource type="Shader" path="res://assets/shaders/world_rock.gdshader" id="10_k7mbs"]
+[ext_resource type="Shader" path="res://assets/shaders/ring_line.gdshader" id="11_xfshx"]
+[ext_resource type="Shader" path="res://assets/park/spillway_chute.gdshader" id="12_8ngyc"]
+[ext_resource type="Shader" path="res://assets/park/spillway_wall.gdshader" id="13_g0b1i"]
+[ext_resource type="Shader" path="res://assets/shaders/brindle_floodlights.gdshader" id="14_qmbha"]
+[ext_resource type="Shader" path="res://assets/shaders/brindle_shower.gdshader" id="15_3kbja"]
+[ext_resource type="Shader" path="res://assets/park/foundry_pour.gdshader" id="16_m301i"]
+[ext_resource type="Script" path="res://src/presentation/first_meshes.gd" id="17_gtu30"]
+
+[sub_resource type="Shader" id="Shader_5u3qo"]
+code = "shader_type spatial;
+#include \"res://assets/shaders/world_surface.gdshaderinc\"
+#include \"res://assets/shaders/sun_floor.gdshaderinc\"
+varying vec3 v_vertex;
+varying vec3 w_normal;
+uniform sampler2D noise_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+
+#include \"res://assets/shaders/chase_clearance.gdshaderinc\"
+global uniform float chase_pass;
+#include \"res://assets/shaders/rib_window.gdshaderinc\"
+uniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform sampler2D lining_cover : filter_linear, repeat_disable, hint_default_black;
+void vertex() {
+	v_vertex = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	w_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	if (IN_SHADOW_PASS) {
+		VERTEX -= inverse(mat3(MODEL_MATRIX)) * INV_VIEW_MATRIX[2].xyz * sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	}
+}
+
+void fragment() {
+	vec4 color_map = vec4(1.0);
+	// What is left out
+	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
+	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
+	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
+	// A lining lies here, see CliffSkin.linings(). It opens only before the ball, and there this ground stays whole under it.
+	if (textureLod(lining_cover, on_mask, 0.0).r > 0.9 && (IN_SHADOW_PASS || !chase_may_open(VERTEX, VIEW_MATRIX))) { discard; }
+	// Light and shadow fall on the ground where it is, not where LINING_LINE draws it: there it is in the shadow of the stone.
+	if (textureLod(lining_cover, on_mask, 0.0).r > 0.0) { LIGHT_VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz; }
+	float lies = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW_MATRIX[1].xyz));
+	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
+		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
+		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
+		float bank_dist_sq = dot(ray_to_bank, ray_to_bank);
+		if (dot(ray_to_bank, ray_to_ball) > bank_dist_sq) {
+			vec3 area = cross(ray_to_bank, ray_to_ball);
+			if (dot(area, area) < bank_dist_sq * horde_sight_ball.w * horde_sight_ball.w) { discard; }
+		}
+		// A lens on its way through the ground: what lies before the ball is gone before the lens gets there.
+		float bank_share = dot(ray_to_bank, ray_to_ball) / max(dot(ray_to_ball, ray_to_ball), 0.01);
+		if (chase_pass * (1.0 - smoothstep(0.75, 0.9, bank_share)) > fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))))) { discard; }
+		if (lies < 0.7 && rib_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, SCREEN_UV, FRAGCOORD.xy)) { discard; }
+	}
+// The bed of a wash dries from the outside in. The last trickle leaves
+// cracked silt. The heavier pebbles stop in bars just above it.
+vec3 p = v_vertex;
+vec3 face = normalize(w_normal);
+vec3 facet = world_facet(p, face);
+vec4 field = world_deposit_at(p);
+float wear = smoothstep(0.035, 0.29, 1.0 - max(color_map.r, max(color_map.g, color_map.b)));
+vec4 masks = world_deposit_masks(p, field, 0.63 * wear);
+float grain = world_patch(p.xz * 2.1);
+float bar = world_patch(p.xz * vec2(0.25, 0.16));
+float shore = field.a + 1.86 * (bar - 0.5) + 0.71 * (grain - 0.5);
+float slope = smoothstep(0.08, 0.38, field.b);
+float channel = 1.0 - smoothstep(3.5, 8.5, shore);
+float silt = (1.0 - smoothstep(0.32, 1.94, shore)) * (1.0 - slope);
+float pebbles = channel * (1.0 - silt) * (0.4 + 0.47 * bar + 0.23 * grain);
+masks.a = max(masks.a, silt);
+masks.g = max(masks.g, pebbles);
+float damp = (1.0 - smoothstep(0.37, 3.75, shore)) * (0.57 + 0.24 * bar) * (1.0 - masks.r);
+Surface floor_scan = world_ground(p, face, masks, damp);
+// Follow the wash onto the wall where the ground in front of it flattens.
+// water_marks in the shared finish supplies the weir's wet line and lime.
+vec4 apron = world_deposit_at(p + vec3(face.x, 0.0, face.z) * 4.0);
+float toe = (1.0 - smoothstep(0.12, 0.56, apron.b)) * (1.0 - smoothstep(1.5, 6.0, apron.a));
+Surface wall_scan = world_rock(p, face, 0.67, toe * (0.36 + 0.27 * bar));
+float bank = 1.0 - smoothstep(0.48, 0.75, facet.y + 0.24 * (floor_scan.occlusion - wall_scan.occlusion));
+vec3 dust = mix(vec3(1.04, 1.0, 0.95), vec3(1.34, 1.26, 1.18), wear);
+float paint = smoothstep(0.04, 0.28, max(color_map.g, color_map.b) - color_map.r);
+vec3 tread = floor_scan.albedo * dust * mix(color_map.rgb, vec3(0.94), paint);
+ALBEDO = mix(tread, wall_scan.albedo, bank);
+NORMAL = normalize(mat3(VIEW_MATRIX) * mix(floor_scan.normal, wall_scan.normal, bank));
+NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+NORMAL_MAP_DEPTH = 0.0;
+ROUGHNESS = mix(floor_scan.roughness, wall_scan.roughness, bank);
+SPECULAR = 0.28;
+AO = mix(floor_scan.occlusion, wall_scan.occlusion, bank);
+AO_LIGHT_AFFECT = 0.38;
+
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vxdb4"]
+render_priority = 0
+shader = SubResource("Shader_5u3qo")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_843ya"]
+render_priority = 0
+shader = ExtResource("1_5u3qo")
+shader_parameter/concrete = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y5u4b"]
+cull_mode = 2
+distance_fade_mode = 2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_4vekx"]
+render_priority = 0
+shader = ExtResource("2_vxdb4")
+shader_parameter/concrete_cream = null
+shader_parameter/lens_fade = null
+shader_parameter/tint_color = null
+shader_parameter/slab_joints = null
+shader_parameter/blown_sand = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_l4gb7"]
+vertex_color_use_as_albedo = true
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+distance_fade_mode = 2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_f4glx"]
+render_priority = 0
+shader = ExtResource("3_843ya")
+shader_parameter/tile_metres = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_b8ivx"]
+render_priority = 0
+shader = ExtResource("4_y5u4b")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lxyts"]
+cull_mode = 2
+vertex_color_use_as_albedo = true
+emission_enabled = true
+distance_fade_mode = 2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_k7mbs"]
+render_priority = 0
+shader = ExtResource("5_4vekx")
+shader_parameter/steel_color = null
+shader_parameter/bulb_base = null
+shader_parameter/run_phase = null
+shader_parameter/pulse_amp = null
+shader_parameter/emit_peak = null
+shader_parameter/emit_idle = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_xfshx"]
+render_priority = 0
+shader = ExtResource("6_l4gb7")
+shader_parameter/steel_color = null
+shader_parameter/bulb_base = null
+shader_parameter/run_phase = null
+shader_parameter/pulse_amp = null
+shader_parameter/emit_peak = null
+shader_parameter/emit_idle = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8ngyc"]
+render_priority = 0
+shader = ExtResource("7_f4glx")
+shader_parameter/steel_color = null
+shader_parameter/bulb_base = null
+shader_parameter/run_phase = null
+shader_parameter/pulse_amp = null
+shader_parameter/emit_peak = null
+shader_parameter/emit_idle = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_g0b1i"]
+render_priority = 0
+shader = ExtResource("8_b8ivx")
+shader_parameter/run_phase = null
+shader_parameter/pulse_amp = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_qmbha"]
+render_priority = 0
+shader = ExtResource("9_lxyts")
+shader_parameter/run_phase = null
+shader_parameter/pulse_amp = null
+
+[sub_resource type="Shader" id="Shader_3kbja"]
+code = "shader_type spatial;
+render_mode diffuse_burley;
+#include \"res://assets/shaders/env_weathering.gdshaderinc\"
+
+global uniform float water_flow_scale;
+
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform vec4 tint_color : source_color = vec4(1.14, 1.12, 1.08, 1.0);
+uniform float tile_metres = 7.5;
+uniform float normal_strength = 0.85;
+uniform float base_roughness = 0.92;
+uniform float base_metallic = 0.0;
+// 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water,
+// 6 brick_infill, 7 window_glass, 8 teal_paint, 9 hot_steel, 10 soot,
+// 11 flat_paint, 14 timber, 15 mooring_rope,
+// 16 canal_timber.
+uniform int kind_id = 0;
+
+varying vec3 w_pos;
+varying vec3 w_nrm;
+#ifdef RIDES_PIECE
+varying vec3 t_pos;
+varying vec3 t_nrm;
+varying mat3 t_turn;
+#endif
+
+vec3 _sample_tri_rgb(sampler2D tex, vec3 p, vec3 w) {
+	vec3 acc = vec3(0.0);
+	if (w.x > 0.04) { acc += texture(tex, p.zy).rgb * w.x; }
+	if (w.y > 0.04) { acc += texture(tex, p.xz).rgb * w.y; }
+	if (w.z > 0.04) { acc += texture(tex, p.xy).rgb * w.z; }
+	return acc;
+}
+
+float _sample_tri_r(sampler2D tex, vec3 p, vec3 w) {
+	float acc = 0.0;
+	if (w.x > 0.04) { acc += texture(tex, p.zy).r * w.x; }
+	if (w.y > 0.04) { acc += texture(tex, p.xz).r * w.y; }
+	if (w.z > 0.04) { acc += texture(tex, p.xy).r * w.z; }
+	return acc;
+}
+
+vec3 _sample_tri_nrm_delta(sampler2D tex, vec3 p, vec3 w, vec3 sn) {
+	vec3 acc = vec3(0.0);
+	if (w.x > 0.04) {
+		vec3 nx = texture(tex, p.zy).xyz * 2.0 - 1.0;
+		acc += vec3(0.0, nx.y, nx.x * sn.x) * w.x;
+	}
+	if (w.y > 0.04) {
+		vec3 ny = texture(tex, p.xz).xyz * 2.0 - 1.0;
+		acc += vec3(ny.x, 0.0, ny.y * sn.y) * w.y;
+	}
+	if (w.z > 0.04) {
+		vec3 nz = texture(tex, p.xy).xyz * 2.0 - 1.0;
+		acc += vec3(nz.x * sn.z, nz.y, 0.0) * w.z;
+	}
+	return acc;
+}
+
+void vertex() {
+	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	w_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+#ifdef RIDES_PIECE
+	t_pos = VERTEX + float(INSTANCE_ID) * vec3(3.7, 0.0, 1.9);
+	t_nrm = NORMAL;
+	t_turn = MODEL_NORMAL_MATRIX;
+#endif
+}
+
+#include \"res://assets/shaders/chase_clearance.gdshaderinc\"
+#include \"res://assets/shaders/loose_fade.gdshaderinc\"
+
+void fragment() {
+	if (!IN_SHADOW_PASS && (lens_cut(VERTEX, FRAGCOORD.xy) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
+	vec3 wp = w_pos;
+	vec3 wn = normalize(w_nrm);
+#ifdef RIDES_PIECE
+	vec3 tp = t_pos;
+	vec3 tn = normalize(t_nrm);
+#else
+	vec3 tp = wp;
+	vec3 tn = wn;
+#endif
+	vec3 an = abs(tn);
+	vec3 w = pow(an, vec3(5.0));
+	w /= max(w.x + w.y + w.z, 0.0001);
+	vec3 sn = vec3(tn.x >= 0.0 ? 1.0 : -1.0, tn.y >= 0.0 ? 1.0 : -1.0, tn.z >= 0.0 ? 1.0 : -1.0);
+	vec2 plane = w.y > 0.5 ? tp.xz : (w.x > w.z ? tp.zy : tp.xy);
+	float upright = clamp(1.0 - abs(wn.y), 0.0, 1.0);
+	float inv_tile = 1.0 / max(tile_metres, 0.5);
+	vec3 sp = tp * inv_tile;
+
+	if (kind_id == 5) {
+		float drift = TIME * max(water_flow_scale, 0.25) * 0.42;
+		vec3 sp_a = sp + vec3(0.0, drift * 1.4, -drift);
+		vec3 sp_b = sp * 1.65 + vec3(drift * 0.35, drift * 2.1, -drift * 1.35);
+		vec3 water_a = _sample_tri_rgb(albedo_tex, sp_a, w);
+		vec3 water_b = _sample_tri_rgb(albedo_tex, sp_b, w);
+		vec3 col = mix(water_a, water_b, 0.42) * mix(vec3(1.0), COLOR.rgb, 0.35) * tint_color.rgb;
+		float foam_ridge = smoothstep(0.58, 0.86, env_luma(water_a) * 0.65 + env_luma(water_b) * 0.55);
+		col = mix(vec3(0.06, 0.30, 0.34), col, 0.78);
+		col = mix(col, vec3(0.76, 0.90, 0.88), foam_ridge * 0.55);
+		vec3 bump = _sample_tri_nrm_delta(normal_tex, sp_a, w, sn) * (normal_strength * 0.42);
+		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn + bump), 0.0)).xyz);
+		ALBEDO = col;
+		ROUGHNESS = clamp(mix(base_roughness, 0.52, foam_ridge), 0.18, 0.65);
+		METALLIC = base_metallic;
+		AO = 1.0;
+	} else {
+		vec3 tex_alb = _sample_tri_rgb(albedo_tex, sp, w);
+		float tex_r = _sample_tri_r(rough_tex, sp, w);
+		// Dust settles where the tile is darker than its surroundings: joints, checks, pits.
+		float around = env_luma(textureLod(albedo_tex, plane * inv_tile, 5.0).rgb);
+		float low = smoothstep(0.02, 0.35, (around - env_luma(tex_alb)) / max(around, 0.02));
+		float bump_fade = env_footprint_fade(wp, inv_tile * 1.2, 0.25, 1.35);
+		vec3 wn_lit = wn;
+		if (bump_fade > 0.04) {
+			vec3 bump = _sample_tri_nrm_delta(normal_tex, sp, w, sn) * (normal_strength * 0.34 * bump_fade);
+#ifdef RIDES_PIECE
+			bump = t_turn * bump;
+#endif
+			wn_lit = normalize(wn + bump);
+			NORMAL = normalize((VIEW_MATRIX * vec4(wn_lit, 0.0)).xyz);
+		}
+
+		vec3 vc = COLOR.rgb;
+		if (kind_id == 4) {
+			vc = env_compress_midtone(vc, 0.16, 0.42, 0.14);
+		}
+		vec3 alb = vc * tex_alb * tint_color.rgb;
+		float micro = env_micro_grain(tp, 1.6);
+		float ao_val = 1.0;
+
+		if (kind_id == 2 || kind_id == 3) {
+			alb = env_top_dust(alb, wn.y, 0.55 * low);
+		} else if (kind_id == 6) {
+			// Powerhouse brick: the baked bond and mortar, times the vertex-colour tide line and batch.
+			alb = env_top_dust(alb, wn.y, 0.60 * low);
+			ao_val = clamp(0.88 + 0.12 * env_luma(tex_alb), 0.68, 1.0);
+		} else if (kind_id == 7) {
+			// Wired industrial window glass.
+			alb = mix(alb, vec3(0.56, 0.68, 0.72), 0.22);
+		} else if (kind_id == 8) {
+			alb = env_top_dust(alb, wn.y, 0.50 * low);
+			ao_val = clamp(0.90 + 0.10 * env_luma(tex_alb), 0.58, 1.0);
+		} else if (kind_id == 9) {
+			alb = env_top_dust(alb, wn.y, 0.45 * low);
+		} else if (kind_id == 10 || kind_id == 11) {
+			// Soot and flat paint: matte, no dust.
+		} else if (kind_id == 14 || kind_id == 16) {
+			// Timber. Wetness and water lines are painted on the pieces, never read from world height.
+			alb = env_top_dust(alb, wn.y, 0.60 * low);
+			ao_val = clamp(0.86 + 0.6 * env_luma(tex_alb), 0.70, 1.0);
+		} else if (kind_id == 15) {
+			// Pale dry 3-strand mooring rope: helical UV-mapped strands.
+			alb = COLOR.rgb * texture(albedo_tex, UV).rgb * tint_color.rgb;
+			tex_r = texture(rough_tex, UV).r;
+			ao_val = clamp(0.82 + 0.18 * env_luma(alb), 0.58, 1.0);
+		} else {
+			// Concrete (0), landmark (1), canyon curb (4).
+			alb = env_top_dust(alb, wn.y, 0.60 * low);
+		}
+		ALBEDO = alb * (0.96 + micro * 0.05);
+		ROUGHNESS = clamp(base_roughness * mix(0.72, 1.12, tex_r), 0.36, 0.98);
+		METALLIC = base_metallic;
+		AO = ao_val;
+		AO_LIGHT_AFFECT = 0.34;
+	}
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_m301i"]
+render_priority = 0
+shader = SubResource("Shader_3kbja")
+shader_parameter/tint_color = null
+shader_parameter/tile_metres = null
+shader_parameter/normal_strength = null
+shader_parameter/base_roughness = null
+shader_parameter/base_metallic = null
+shader_parameter/kind_id = null
+shader_parameter/lens_fade = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gtu30"]
+transparency = 1
+cull_mode = 2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_iowx0"]
+render_priority = 0
+shader = ExtResource("10_k7mbs")
+shader_parameter/lens_fade = null
+shader_parameter/loose = null
+shader_parameter/painted = null
+shader_parameter/foot_m = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vd7ff"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="Shader" id="Shader_2g77o"]
+code = "shader_type spatial;
+#define RIDES_PIECE
+render_mode diffuse_burley;
+#include \"res://assets/shaders/env_weathering.gdshaderinc\"
+
+global uniform float water_flow_scale;
+
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform vec4 tint_color : source_color = vec4(1.14, 1.12, 1.08, 1.0);
+uniform float tile_metres = 7.5;
+uniform float normal_strength = 0.85;
+uniform float base_roughness = 0.92;
+uniform float base_metallic = 0.0;
+// 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water,
+// 6 brick_infill, 7 window_glass, 8 teal_paint, 9 hot_steel, 10 soot,
+// 11 flat_paint, 14 timber, 15 mooring_rope,
+// 16 canal_timber.
+uniform int kind_id = 0;
+
+varying vec3 w_pos;
+varying vec3 w_nrm;
+#ifdef RIDES_PIECE
+varying vec3 t_pos;
+varying vec3 t_nrm;
+varying mat3 t_turn;
+#endif
+
+vec3 _sample_tri_rgb(sampler2D tex, vec3 p, vec3 w) {
+	vec3 acc = vec3(0.0);
+	if (w.x > 0.04) { acc += texture(tex, p.zy).rgb * w.x; }
+	if (w.y > 0.04) { acc += texture(tex, p.xz).rgb * w.y; }
+	if (w.z > 0.04) { acc += texture(tex, p.xy).rgb * w.z; }
+	return acc;
+}
+
+float _sample_tri_r(sampler2D tex, vec3 p, vec3 w) {
+	float acc = 0.0;
+	if (w.x > 0.04) { acc += texture(tex, p.zy).r * w.x; }
+	if (w.y > 0.04) { acc += texture(tex, p.xz).r * w.y; }
+	if (w.z > 0.04) { acc += texture(tex, p.xy).r * w.z; }
+	return acc;
+}
+
+vec3 _sample_tri_nrm_delta(sampler2D tex, vec3 p, vec3 w, vec3 sn) {
+	vec3 acc = vec3(0.0);
+	if (w.x > 0.04) {
+		vec3 nx = texture(tex, p.zy).xyz * 2.0 - 1.0;
+		acc += vec3(0.0, nx.y, nx.x * sn.x) * w.x;
+	}
+	if (w.y > 0.04) {
+		vec3 ny = texture(tex, p.xz).xyz * 2.0 - 1.0;
+		acc += vec3(ny.x, 0.0, ny.y * sn.y) * w.y;
+	}
+	if (w.z > 0.04) {
+		vec3 nz = texture(tex, p.xy).xyz * 2.0 - 1.0;
+		acc += vec3(nz.x * sn.z, nz.y, 0.0) * w.z;
+	}
+	return acc;
+}
+
+void vertex() {
+	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	w_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+#ifdef RIDES_PIECE
+	t_pos = VERTEX + float(INSTANCE_ID) * vec3(3.7, 0.0, 1.9);
+	t_nrm = NORMAL;
+	t_turn = MODEL_NORMAL_MATRIX;
+#endif
+}
+
+#include \"res://assets/shaders/chase_clearance.gdshaderinc\"
+#include \"res://assets/shaders/loose_fade.gdshaderinc\"
+
+void fragment() {
+	if (!IN_SHADOW_PASS && (lens_cut(VERTEX, FRAGCOORD.xy) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
+	vec3 wp = w_pos;
+	vec3 wn = normalize(w_nrm);
+#ifdef RIDES_PIECE
+	vec3 tp = t_pos;
+	vec3 tn = normalize(t_nrm);
+#else
+	vec3 tp = wp;
+	vec3 tn = wn;
+#endif
+	vec3 an = abs(tn);
+	vec3 w = pow(an, vec3(5.0));
+	w /= max(w.x + w.y + w.z, 0.0001);
+	vec3 sn = vec3(tn.x >= 0.0 ? 1.0 : -1.0, tn.y >= 0.0 ? 1.0 : -1.0, tn.z >= 0.0 ? 1.0 : -1.0);
+	vec2 plane = w.y > 0.5 ? tp.xz : (w.x > w.z ? tp.zy : tp.xy);
+	float upright = clamp(1.0 - abs(wn.y), 0.0, 1.0);
+	float inv_tile = 1.0 / max(tile_metres, 0.5);
+	vec3 sp = tp * inv_tile;
+
+	if (kind_id == 5) {
+		float drift = TIME * max(water_flow_scale, 0.25) * 0.42;
+		vec3 sp_a = sp + vec3(0.0, drift * 1.4, -drift);
+		vec3 sp_b = sp * 1.65 + vec3(drift * 0.35, drift * 2.1, -drift * 1.35);
+		vec3 water_a = _sample_tri_rgb(albedo_tex, sp_a, w);
+		vec3 water_b = _sample_tri_rgb(albedo_tex, sp_b, w);
+		vec3 col = mix(water_a, water_b, 0.42) * mix(vec3(1.0), COLOR.rgb, 0.35) * tint_color.rgb;
+		float foam_ridge = smoothstep(0.58, 0.86, env_luma(water_a) * 0.65 + env_luma(water_b) * 0.55);
+		col = mix(vec3(0.06, 0.30, 0.34), col, 0.78);
+		col = mix(col, vec3(0.76, 0.90, 0.88), foam_ridge * 0.55);
+		vec3 bump = _sample_tri_nrm_delta(normal_tex, sp_a, w, sn) * (normal_strength * 0.42);
+		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn + bump), 0.0)).xyz);
+		ALBEDO = col;
+		ROUGHNESS = clamp(mix(base_roughness, 0.52, foam_ridge), 0.18, 0.65);
+		METALLIC = base_metallic;
+		AO = 1.0;
+	} else {
+		vec3 tex_alb = _sample_tri_rgb(albedo_tex, sp, w);
+		float tex_r = _sample_tri_r(rough_tex, sp, w);
+		// Dust settles where the tile is darker than its surroundings: joints, checks, pits.
+		float around = env_luma(textureLod(albedo_tex, plane * inv_tile, 5.0).rgb);
+		float low = smoothstep(0.02, 0.35, (around - env_luma(tex_alb)) / max(around, 0.02));
+		float bump_fade = env_footprint_fade(wp, inv_tile * 1.2, 0.25, 1.35);
+		vec3 wn_lit = wn;
+		if (bump_fade > 0.04) {
+			vec3 bump = _sample_tri_nrm_delta(normal_tex, sp, w, sn) * (normal_strength * 0.34 * bump_fade);
+#ifdef RIDES_PIECE
+			bump = t_turn * bump;
+#endif
+			wn_lit = normalize(wn + bump);
+			NORMAL = normalize((VIEW_MATRIX * vec4(wn_lit, 0.0)).xyz);
+		}
+
+		vec3 vc = COLOR.rgb;
+		if (kind_id == 4) {
+			vc = env_compress_midtone(vc, 0.16, 0.42, 0.14);
+		}
+		vec3 alb = vc * tex_alb * tint_color.rgb;
+		float micro = env_micro_grain(tp, 1.6);
+		float ao_val = 1.0;
+
+		if (kind_id == 2 || kind_id == 3) {
+			alb = env_top_dust(alb, wn.y, 0.55 * low);
+		} else if (kind_id == 6) {
+			// Powerhouse brick: the baked bond and mortar, times the vertex-colour tide line and batch.
+			alb = env_top_dust(alb, wn.y, 0.60 * low);
+			ao_val = clamp(0.88 + 0.12 * env_luma(tex_alb), 0.68, 1.0);
+		} else if (kind_id == 7) {
+			// Wired industrial window glass.
+			alb = mix(alb, vec3(0.56, 0.68, 0.72), 0.22);
+		} else if (kind_id == 8) {
+			alb = env_top_dust(alb, wn.y, 0.50 * low);
+			ao_val = clamp(0.90 + 0.10 * env_luma(tex_alb), 0.58, 1.0);
+		} else if (kind_id == 9) {
+			alb = env_top_dust(alb, wn.y, 0.45 * low);
+		} else if (kind_id == 10 || kind_id == 11) {
+			// Soot and flat paint: matte, no dust.
+		} else if (kind_id == 14 || kind_id == 16) {
+			// Timber. Wetness and water lines are painted on the pieces, never read from world height.
+			alb = env_top_dust(alb, wn.y, 0.60 * low);
+			ao_val = clamp(0.86 + 0.6 * env_luma(tex_alb), 0.70, 1.0);
+		} else if (kind_id == 15) {
+			// Pale dry 3-strand mooring rope: helical UV-mapped strands.
+			alb = COLOR.rgb * texture(albedo_tex, UV).rgb * tint_color.rgb;
+			tex_r = texture(rough_tex, UV).r;
+			ao_val = clamp(0.82 + 0.18 * env_luma(alb), 0.58, 1.0);
+		} else {
+			// Concrete (0), landmark (1), canyon curb (4).
+			alb = env_top_dust(alb, wn.y, 0.60 * low);
+		}
+		ALBEDO = alb * (0.96 + micro * 0.05);
+		ROUGHNESS = clamp(base_roughness * mix(0.72, 1.12, tex_r), 0.36, 0.98);
+		METALLIC = base_metallic;
+		AO = ao_val;
+		AO_LIGHT_AFFECT = 0.34;
+	}
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lnlhg"]
+render_priority = 0
+shader = SubResource("Shader_2g77o")
+shader_parameter/tint_color = null
+shader_parameter/tile_metres = null
+shader_parameter/normal_strength = null
+shader_parameter/base_roughness = null
+shader_parameter/base_metallic = null
+shader_parameter/kind_id = null
+shader_parameter/lens_fade = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_asxqs"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_o1x78"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 1
+billboard_keep_scale = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_odowb"]
+transparency = 4
+cull_mode = 2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_3v1kn"]
+render_priority = 0
+shader = ExtResource("11_xfshx")
+shader_parameter/colour = null
+shader_parameter/edge_colour = null
+shader_parameter/shown = null
+shader_parameter/mesh_m = null
+shader_parameter/least_px = null
+shader_parameter/most_m = null
+shader_parameter/gone_m = null
+shader_parameter/full_m = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xp47f"]
+cull_mode = 2
+shading_mode = 0
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7w1no"]
+transparency = 1
+shading_mode = 0
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="Shader" id="Shader_ylspr"]
+code = "shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+
+uniform vec4 base_albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform bool use_vertex_color = false;
+uniform vec3 surface_glow = vec3(0.0);
+uniform bool use_glow_mask = false;
+uniform float glow_mask_adds = 0.0;
+uniform sampler2D glow_mask : source_color, hint_default_white, filter_nearest;
+uniform bool mask_reaction = false;
+uniform vec2 lens_fade;
+global uniform vec4 horde_sight_ball;
+global uniform bool horde_clear_effects;
+uniform bool loose_scrap = false;
+uniform float surface_opacity = 1.0;
+// How much stays of a machine that goes near the lens, and whether it is about to strike.
+instance uniform vec2 near_kept : instance_index(8) = vec2(1.0, 0.0);
+varying flat vec3 ball_view;
+uniform bool use_painted_tex = true;
+uniform bool use_uv_atlas = false;
+uniform bool use_own_uv = false;
+uniform vec4 own_uv = vec4(1.0, 1.0, 0.0, 0.0);
+uniform bool use_finish_rows = false;
+uniform sampler2D finish_rows : hint_default_white, filter_nearest;
+uniform sampler2D painted_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform float tex_scale = 0.5;
+uniform float mat_roughness = 0.8;
+uniform float mat_metallic = 0.0;
+uniform float mat_specular = 0.5;
+uniform bool single_pass_outline = false;
+uniform vec4 ink_color : source_color = vec4(0.08, 0.09, 0.11, 1.0);
+uniform float ink_rim_power = 2.6;
+uniform float ink_fade_from = 48.0;
+uniform float ink_fade_to = 70.0;
+
+instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
+// The place a hit struck, in the world, and how far round it the cream reaches. No reach paints all of it.
+instance uniform vec4 inst_flash_spot : instance_index(10) = vec4(0.0);
+instance uniform vec4 inst_emit_color = vec4(0.0, 0.0, 0.0, 0.0);
+instance uniform float inst_emit_energy = 0.0;
+// 0 is the paint as issued. Towards 1 it flakes off in patches down to worn steel,
+// from the blow outwards and never more than about half of it.
+instance uniform float inst_bare = 0.0;
+// Where the blow landed, in the space of the mesh, and how far the flaking goes.
+instance uniform vec4 inst_blow = vec4(0.0, 0.0, 0.0, 1.0);
+instance uniform float inst_dim = 0.0;
+// The old crew number under the paint: its middle in the space of the mesh and half its
+// height, then the number itself and which axes of the mesh are sideways and up (1 to 6).
+instance uniform vec4 inst_stencil : instance_index(9) = vec4(0.0);
+instance uniform vec3 inst_number : instance_index(10) = vec3(0.0);
+uniform sampler2D digits : filter_linear_mipmap_anisotropic, repeat_disable;
+
+varying vec3 v_local_pos;
+varying vec3 v_local_nrm;
+
+vec3 mesh_axis(float code) {
+	vec3 axis = vec3(0.0);
+	int i = int(code + 0.5) - 1;
+	axis[i < 3 ? i : i - 3] = i < 3 ? 1.0 : -1.0;
+	return axis;
+}
+
+void vertex() {
+	v_local_pos = VERTEX;
+	v_local_nrm = NORMAL;
+	ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+}
+
+void fragment() {
+	float view_dist = length(VERTEX);
+	float coverage = smoothstep(lens_fade.x, lens_fade.y, view_dist) * near_kept.x * surface_opacity;
+	// Armour opens in front. Flying scrap also shows through the cage from behind.
+	bool occludes = loose_scrap ? horde_clear_effects : VERTEX.z > ball_view.z;
+	if (horde_sight_ball.w > 0.0 && occludes) {
+		vec3 offset = VERTEX - ball_view;
+		vec3 across = offset - VIEW * dot(offset, VIEW);
+		float radius_sq = horde_sight_ball.w * horde_sight_ball.w;
+		coverage = min(coverage, smoothstep(radius_sq, 2.25 * radius_sq, dot(across, across)));
+	}
+	// The light sees it whole: its shadow says that something stands there.
+	if (coverage < 1.0 && !IN_SHADOW_PASS) {
+		// A fixed screen-door pattern keeps the hull in the opaque pass.
+		float threshold = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		if (coverage <= threshold) {
+			discard;
+		}
+	}
+	vec3 col = base_albedo.rgb;
+	if (use_vertex_color) {
+		col *= COLOR.rgb;
+	}
+	vec2 finish = vec2(1.0);
+	if (use_uv_atlas) {
+		ivec2 size = textureSize(painted_tex, 0);
+		ivec2 at = clamp(ivec2(UV * vec2(size)), ivec2(0), size - ivec2(1));
+		col *= texelFetch(painted_tex, at, 0).rgb;
+		finish = texture(finish_rows, UV).gb;
+	} else {
+		if (use_finish_rows) {
+			finish = texture(finish_rows, UV).gb;
+		}
+		if (use_own_uv) {
+			col *= texture(painted_tex, UV * own_uv.xy + own_uv.zw).rgb;
+		} else if (use_painted_tex) {
+			vec3 w = abs(v_local_nrm);
+			w = w / max(w.x + w.y + w.z, 0.0001);
+			vec3 p = v_local_pos * tex_scale;
+			vec3 sx = texture(painted_tex, p.yz).rgb;
+			vec3 sy = texture(painted_tex, p.xz).rgb;
+			vec3 sz = texture(painted_tex, p.xy).rgb;
+			col *= (sx * w.x + sy * w.y + sz * w.z);
+		}
+	}
+	float gone = 0.0;
+	if (inst_bare > 0.0) {
+		vec3 q = v_local_pos * 4.4;
+		q += 0.6 * sin(q.yzx * 2.7);
+		float flake = 0.5 + 0.2 * (sin(q.x * 1.7 + 2.0 * sin(q.y * 1.3)) + sin(q.z * 2.1 + 2.0 * sin(q.x * 1.1 + q.y)))
+			+ 0.1 * sin(q.x * 7.3 + q.z * 5.1) * sin(q.y * 6.7 - q.z * 4.3);
+		float away = min(1.0, distance(v_local_pos, inst_blow.xyz) / inst_blow.w);
+		float loose = mix(0.68, 0.30, away) * smoothstep(0.0, 0.5, inst_bare * 2.0 - away * 1.5);
+		gone = smoothstep(-0.015, 0.015, loose - flake);
+		// Always darker than the paint around it. What is nearly black keeps its paint.
+		float light = dot(col, vec3(0.30, 0.59, 0.11));
+		gone *= smoothstep(0.03, 0.045, light);
+		col = mix(col, clamp(light * 0.5, 0.024, 0.15) * vec3(1.32, 0.93, 0.68), gone);
+		if (inst_stencil.w > 0.0) {
+			vec3 side = mesh_axis(inst_number.y);
+			vec3 up = mesh_axis(inst_number.z);
+			float facing = dot(normalize(v_local_nrm), side);
+			vec3 off = (v_local_pos - inst_stencil.xyz) / inst_stencil.w;
+			vec2 spot = vec2(dot(off, cross(up, side * sign(facing))), dot(off, up));
+			// The paint over it lets go in a ragged patch, and the patch is bare metal.
+			float edge = max(abs(spot.x) - 1.45, abs(spot.y) - 1.15) + 0.22 * sin(spot.x * 5.1 + 2.0 * sin(spot.y * 3.7)) * sin(spot.y * 6.3 + spot.x);
+			float bared = (1.0 - smoothstep(-0.03, 0.03, edge)) * step(0.5, abs(facing)) * smoothstep(0.35, 0.75, inst_bare);
+			vec2 plate = vec2(spot.x / 2.4 + 0.5, spot.y * 0.5 + 0.5);
+			float ink = 0.0;
+			if (plate.x > 0.0 && plate.x < 1.0 && plate.y > 0.0 && plate.y < 1.0) {
+				float place = floor(plate.x * 2.0);
+				float digit = mod(floor(inst_number.x / (place < 1.0 ? 10.0 : 1.0)), 10.0);
+				ink = smoothstep(0.35, 0.65, texture(digits, vec2((digit + fract(plate.x * 2.0)) / 10.0, 1.0 - plate.y)).r);
+				ink *= 0.45 + 0.35 * flake;
+			}
+			gone = max(gone, bared);
+			col = mix(col, mix(vec3(0.062, 0.044, 0.032), vec3(0.50, 0.44, 0.33), ink), bared);
+		}
+	}
+	if (inst_dim > 0.0) {
+		// Eyes and marks painted to look lit go out with the lamps: red and orange turn to cold slag.
+		float hot = smoothstep(0.45, 0.8, (col.r - col.b) / max(col.r, 0.001)) * smoothstep(0.10, 0.28, col.r);
+		col = mix(col, vec3(0.035, 0.033, 0.034) + 0.10 * dot(col, vec3(0.30, 0.59, 0.11)), hot * inst_dim * 0.94);
+		// And nothing on it is bright any more: a white eye that is not lit is a grey one.
+		col *= mix(1.0, min(1.0, 0.16 / max(dot(col, vec3(0.30, 0.59, 0.11)), 0.001)), inst_dim);
+	}
+	float reaction = mask_reaction ? COLOR.a : 1.0;
+	float struck = 1.0;
+	if (inst_flash_spot.w > 0.0) {
+		vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		struck = 1.0 - smoothstep(inst_flash_spot.w * 0.7, inst_flash_spot.w, distance(at, inst_flash_spot.xyz));
+	}
+	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction * struck);
+	if (single_pass_outline) {
+		float dist_fade = 1.0 - smoothstep(ink_fade_from, ink_fade_to, view_dist);
+		float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade * (1.0 - 0.8 * gone);
+		col = mix(col, ink_color.rgb, contour * 0.92);
+	}
+	ALBEDO = col;
+	// Only the visor warns. A strike also catches the dimly reflective armour.
+	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);
+	vec3 glow = surface_glow;
+	if (use_glow_mask) {
+		vec3 lit = texture(glow_mask, UV).rgb;
+		glow = glow_mask_adds > 0.0 ? glow + lit * glow_mask_adds : glow * lit;
+	}
+	EMISSION = (glow + inst_emit_color.rgb * (inst_emit_energy * light_mask * struck)) * (1.0 - inst_dim);
+	ROUGHNESS = mat_roughness * finish.x;
+	// Old dull metal takes light from the sky, so a wreck never turns into a black lump.
+	METALLIC = mat_metallic * finish.y * (1.0 - 0.85 * gone);
+	SPECULAR = mat_specular;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nr1s5"]
+render_priority = 0
+shader = SubResource("Shader_ylspr")
+shader_parameter/base_albedo = null
+shader_parameter/use_vertex_color = null
+shader_parameter/surface_glow = null
+shader_parameter/use_glow_mask = null
+shader_parameter/glow_mask_adds = null
+shader_parameter/mask_reaction = null
+shader_parameter/lens_fade = null
+shader_parameter/loose_scrap = null
+shader_parameter/surface_opacity = null
+shader_parameter/use_painted_tex = null
+shader_parameter/use_uv_atlas = null
+shader_parameter/use_own_uv = null
+shader_parameter/own_uv = null
+shader_parameter/use_finish_rows = null
+shader_parameter/tex_scale = null
+shader_parameter/mat_roughness = null
+shader_parameter/mat_metallic = null
+shader_parameter/mat_specular = null
+shader_parameter/single_pass_outline = null
+shader_parameter/ink_color = null
+shader_parameter/ink_rim_power = null
+shader_parameter/ink_fade_from = null
+shader_parameter/ink_fade_to = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_om44b"]
+render_priority = 0
+shader = ExtResource("12_8ngyc")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vhfll"]
+render_priority = 0
+shader = ExtResource("13_g0b1i")
+shader_parameter/wet_level_m = null
+shader_parameter/travertine = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_k12lt"]
+render_priority = 0
+shader = ExtResource("14_qmbha")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nr5wg"]
+render_priority = 0
+shader = ExtResource("15_3kbja")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mvgi3"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xngyx"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+disable_fog = true
+vertex_color_use_as_albedo = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_adqpw"]
+vertex_color_use_as_albedo = true
+emission_enabled = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bqm7w"]
+render_priority = 0
+shader = ExtResource("16_m301i")
+shader_parameter/rim = null
+shader_parameter/jag_top = null
+shader_parameter/front_mps = null
+shader_parameter/front_jag = null
+shader_parameter/seconds = null
+shader_parameter/open_heat = null
+shader_parameter/brightness = null
+shader_parameter/dry = null
+
+[sub_resource type="Shader" id="Shader_7jqu7"]
+code = "shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+uniform sampler2D foam_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform vec3 foam_hi : source_color = vec3(0.89, 0.91, 0.83);
+uniform vec3 foam_mid : source_color = vec3(0.36, 0.63, 0.61);
+uniform vec3 foam_ink : source_color = vec3(0.16, 0.21, 0.23);
+uniform float alpha_scale = 0.28;
+uniform float phase = 0.0;
+uniform float motion = 1.0;
+
+void fragment() {
+	float t = TIME * 0.26 * motion + phase;
+	vec2 p = UV * 2.0 - 1.0;
+	float rad = (1.0 - smoothstep(0.10, 0.94, length(p))) * (1.0 - smoothstep(0.62, 0.98, UV.y));
+	vec2 uv_a = UV * vec2(1.8, 1.4) + vec2(t * 0.34, -t * 0.22);
+	vec2 uv_b = UV * vec2(2.8, 2.0) + vec2(-t * 0.18, -t * 0.30);
+	float foam = texture(foam_map, uv_a).g * 0.64 + texture(foam_map, uv_b).g * 0.36;
+	float field = smoothstep(0.10, 0.62, foam) * rad;
+	float near_fade = smoothstep(1.8, 5.2, length(VERTEX));
+	float raw_z = texture(scene_depth, SCREEN_UV).r;
+	float soft_depth = 1.0;
+	if (raw_z > 0.00001) {
+		vec4 view_p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_z, 1.0);
+		float scene_dist = -view_p.z / max(view_p.w, 0.00001);
+		soft_depth = smoothstep(0.0, 3.2, scene_dist + VERTEX.z);
+	}
+	float hi_t = smoothstep(0.18, 0.74, field + (1.0 - UV.y) * 0.18);
+	vec3 col = mix(foam_mid, foam_hi * vec3(1.05, 1.04, 1.0), hi_t);
+	ALBEDO = col;
+	ALPHA = clamp(field * (0.44 + alpha_scale * 0.72) * near_fade * soft_depth, 0.0, 0.62);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2l6hg"]
+render_priority = 0
+shader = SubResource("Shader_7jqu7")
+shader_parameter/foam_hi = null
+shader_parameter/foam_mid = null
+shader_parameter/foam_ink = null
+shader_parameter/alpha_scale = null
+shader_parameter/phase = null
+shader_parameter/motion = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ur5v0"]
+transparency = 1
+cull_mode = 2
+vertex_color_use_as_albedo = true
+normal_enabled = true
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blsu4"]
+transparency = 2
+alpha_scissor_threshold = 0.5
+alpha_antialiasing_mode = 0
+cull_mode = 2
+
+[resource]
+script = ExtResource("17_gtu30")
+materials = Array[Material]([SubResource("ShaderMaterial_vxdb4"), SubResource("ShaderMaterial_843ya"), SubResource("StandardMaterial3D_y5u4b"), SubResource("ShaderMaterial_4vekx"), SubResource("StandardMaterial3D_l4gb7"), SubResource("ShaderMaterial_f4glx"), SubResource("StandardMaterial3D_y5u4b"), SubResource("ShaderMaterial_b8ivx"), SubResource("StandardMaterial3D_lxyts"), SubResource("ShaderMaterial_k7mbs"), SubResource("ShaderMaterial_xfshx"), SubResource("ShaderMaterial_8ngyc"), SubResource("ShaderMaterial_g0b1i"), SubResource("ShaderMaterial_qmbha"), SubResource("ShaderMaterial_m301i"), SubResource("StandardMaterial3D_gtu30"), SubResource("ShaderMaterial_iowx0"), SubResource("StandardMaterial3D_vd7ff"), SubResource("ShaderMaterial_lnlhg"), SubResource("StandardMaterial3D_asxqs"), SubResource("ShaderMaterial_m301i"), SubResource("StandardMaterial3D_o1x78"), SubResource("StandardMaterial3D_odowb"), SubResource("ShaderMaterial_lnlhg"), SubResource("ShaderMaterial_3v1kn"), SubResource("StandardMaterial3D_xp47f"), SubResource("StandardMaterial3D_7w1no"), SubResource("ShaderMaterial_nr1s5"), SubResource("ShaderMaterial_om44b"), SubResource("ShaderMaterial_vhfll"), SubResource("ShaderMaterial_k12lt"), SubResource("ShaderMaterial_nr5wg"), SubResource("StandardMaterial3D_mvgi3"), SubResource("StandardMaterial3D_xngyx"), SubResource("StandardMaterial3D_adqpw"), SubResource("ShaderMaterial_bqm7w"), SubResource("ShaderMaterial_2l6hg"), SubResource("ShaderMaterial_4vekx"), SubResource("ShaderMaterial_m301i"), SubResource("StandardMaterial3D_ur5v0"), SubResource("ShaderMaterial_b8ivx"), SubResource("StandardMaterial3D_blsu4")])
+surfaces = Array[Dictionary]([{
+"aabb": AABB(-548, 114.819244, -782, 2, 1e-05, 2),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 9, 196, 116, 163, 229, 66, 0, 128, 67, 196, 0, 128, 8, 196, 116, 163, 229, 66, 0, 128, 67, 196, 0, 128, 8, 196, 116, 163, 229, 66, 0, 0, 67, 196, 243, 180, 255, 255, 236, 28, 10, 157, 0, 128, 255, 255, 0, 0, 255, 191, 230, 43, 230, 254, 124, 70, 64, 138)
+}, {
+"aabb": AABB(-18, 20.049698, -73, 1.7995872, 0.015903473, 2.7112503),
+"attribute_data": PackedByteArray(160, 116, 63, 255, 160, 116, 63, 255, 160, 116, 63, 255),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 224, 255, 255, 255, 0, 0, 0, 0, 224, 255, 255, 255, 255, 255, 255, 255, 243, 255, 237, 191, 32, 0, 237, 191, 32, 0, 249, 191, 84, 0)
+}, {
+"aabb": AABB(-3.9000165, 7.779922, -0.00012269616, 0.23996711, 0.22007751, 1e-05),
+"attribute_data": PackedByteArray(75, 97, 80, 255, 75, 97, 80, 255, 75, 97, 80, 255),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 255, 191, 0, 64, 255, 191, 0, 64, 255, 191, 0, 64)
+}, {
+"aabb": AABB(-6.5411234, 1.725861, -78.1, 0.5411234, 1e-05, 1),
+"attribute_data": PackedByteArray(148, 148, 148, 255, 0, 0, 0, 0, 0, 0, 32, 65, 148, 148, 148, 255, 16, 135, 10, 63, 0, 0, 32, 65, 148, 148, 148, 255, 88, 148, 16, 63, 0, 0, 32, 65),
+"format": 34359738399,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(226, 80, 209, 192, 3, 233, 220, 63, 51, 51, 156, 194, 0, 0, 192, 192, 3, 233, 220, 63, 51, 51, 156, 194, 0, 0, 192, 192, 3, 233, 220, 63, 51, 51, 154, 194, 0, 128, 255, 255, 0, 0, 255, 191, 0, 128, 255, 255, 0, 0, 255, 191, 0, 128, 255, 255, 0, 0, 255, 191)
+}, {
+"aabb": AABB(-11.280264, 0, -19.350311, 22.559875, 13.649867, 1e-05),
+"attribute_data": PackedByteArray(1, 1, 0, 255, 0, 0, 12, 181, 1, 1, 0, 255, 253, 255, 0, 0, 1, 1, 0, 255, 0, 0, 0, 0),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(5.640242, 4.8253503, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 255, 255, 0, 128, 255, 255, 0, 128, 255, 255, 0, 128)
+}, {
+"aabb": AABB(-14.308992, 1.0998847, -15.650017, 0.5389843, 1e-05, 0.74183273),
+"attribute_data": PackedByteArray(55, 15, 5, 255, 210, 4, 0, 0, 55, 15, 5, 255, 0, 0, 38, 8, 55, 15, 5, 255, 125, 3, 9, 5),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(7.154575, 5.8250246, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(255, 255, 0, 0, 0, 0, 255, 63, 0, 0, 0, 0, 255, 255, 255, 63, 57, 185, 0, 0, 50, 158, 255, 63, 0, 0, 0, 128, 0, 0, 0, 128, 0, 0, 0, 128)
+}, {
+"aabb": AABB(11.559686, 3.7, -8.310498, 0.05031395, 1.8199961, 1e-05),
+"attribute_data": PackedByteArray(3, 4, 5, 255, 113, 255, 50, 153, 3, 4, 5, 255, 255, 255, 0, 0, 3, 4, 5, 255, 113, 255, 0, 0),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(5.805, 0.76034003, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 255, 255, 0, 128, 255, 255, 0, 128, 255, 255, 0, 128)
+}, {
+"aabb": AABB(3.3331463, 0.14062874, -5.5816207, 0.10329604, 0.18479754, 0.16032028),
+"attribute_data": PackedByteArray(79, 62, 44, 214, 79, 62, 44, 214, 79, 62, 44, 214),
+"format": 34359738383,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(172, 238, 91, 64, 251, 0, 16, 62, 163, 156, 178, 192, 100, 59, 87, 64, 251, 0, 16, 62, 75, 123, 173, 192, 69, 82, 85, 64, 70, 158, 166, 62, 139, 195, 174, 192, 117, 202, 108, 147, 78, 88, 235, 193, 117, 202, 108, 147, 78, 88, 235, 193, 117, 202, 108, 147, 78, 88, 235, 193)
+}, {
+"aabb": AABB(17.93412, 90.06, 117.77291, 1.2245884, 1e-05, 1.2000046),
+"attribute_data": PackedByteArray(85, 255, 11, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 128, 116, 63, 0, 0, 0, 63, 85, 255, 11, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 63, 85, 255, 11, 255, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 63),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(20, 121, 143, 65, 184, 30, 180, 66, 187, 139, 235, 66, 9, 69, 153, 65, 184, 30, 180, 66, 106, 117, 237, 66, 20, 121, 143, 65, 184, 30, 180, 66, 34, 242, 237, 66, 0, 128, 255, 255, 255, 255, 255, 191, 0, 128, 255, 255, 255, 255, 255, 191, 0, 128, 255, 255, 255, 255, 255, 191)
+}, {
+"aabb": AABB(-0.15, 0.020000003, 0.22, 0.3, 0.23999998, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255),
+"format": 34359738383,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(154, 153, 25, 190, 12, 215, 163, 60, 174, 71, 97, 62, 154, 153, 25, 62, 12, 215, 163, 60, 174, 71, 97, 62, 154, 153, 25, 62, 184, 30, 133, 62, 174, 71, 97, 62, 255, 127, 255, 127, 255, 127, 0, 128, 255, 127, 255, 127, 255, 127, 0, 128, 255, 127, 255, 127, 255, 127, 0, 128)
+}, {
+"aabb": AABB(-0.15, 0.020000003, 0.22, 0.3, 0.23999998, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255),
+"format": 34359738383,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(154, 153, 25, 190, 12, 215, 163, 60, 174, 71, 97, 62, 154, 153, 25, 62, 12, 215, 163, 60, 174, 71, 97, 62, 154, 153, 25, 62, 184, 30, 133, 62, 174, 71, 97, 62, 255, 127, 255, 127, 255, 127, 0, 128, 255, 127, 255, 127, 255, 127, 0, 128, 255, 127, 255, 127, 255, 127, 0, 128)
+}, {
+"aabb": AABB(-0.15, 0.020000003, 0.22, 0.3, 0.23999998, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255),
+"format": 34359738383,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(154, 153, 25, 190, 12, 215, 163, 60, 174, 71, 97, 62, 154, 153, 25, 62, 12, 215, 163, 60, 174, 71, 97, 62, 154, 153, 25, 62, 184, 30, 133, 62, 174, 71, 97, 62, 255, 127, 255, 127, 255, 127, 0, 128, 255, 127, 255, 127, 255, 127, 0, 128, 255, 127, 255, 127, 255, 127, 0, 128)
+}, {
+"aabb": AABB(0.19416408, -0.1880913, -0.41, 0.06472136, 0.18809131, 0.38),
+"attribute_data": PackedByteArray(24, 28, 27, 255, 24, 28, 27, 255, 24, 28, 27, 255),
+"format": 34359738383,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(143, 194, 117, 62, 127, 174, 14, 50, 133, 235, 209, 190, 243, 210, 70, 62, 63, 116, 16, 190, 133, 235, 209, 190, 162, 140, 132, 62, 1, 155, 64, 190, 152, 194, 245, 188, 161, 44, 21, 155, 180, 136, 173, 176, 161, 44, 21, 155, 180, 136, 173, 176, 161, 44, 21, 155, 180, 136, 173, 176)
+}, {
+"aabb": AABB(0.19416408, -0.1880913, -0.41, 0.06472136, 0.18809131, 0.38),
+"attribute_data": PackedByteArray(24, 28, 27, 255, 24, 28, 27, 255, 24, 28, 27, 255),
+"format": 34359738383,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(143, 194, 117, 62, 127, 174, 14, 50, 133, 235, 209, 190, 243, 210, 70, 62, 63, 116, 16, 190, 133, 235, 209, 190, 162, 140, 132, 62, 1, 155, 64, 190, 152, 194, 245, 188, 161, 44, 21, 155, 180, 136, 173, 176, 161, 44, 21, 155, 180, 136, 173, 176, 161, 44, 21, 155, 180, 136, 173, 176)
+}, {
+"aabb": AABB(-426.08264, 117.19504, -619.73376, 2.1365967, 1.2991028, 2.3428955),
+"attribute_data": PackedByteArray(102, 96, 94, 255, 102, 96, 94, 255, 102, 96, 94, 255),
+"format": 34359738383,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(148, 10, 213, 195, 0, 253, 236, 66, 246, 238, 26, 196, 24, 249, 211, 195, 220, 99, 234, 66, 115, 102, 26, 196, 173, 26, 212, 195, 0, 253, 236, 66, 4, 89, 26, 196, 26, 236, 239, 195, 243, 178, 154, 180, 26, 236, 239, 195, 243, 178, 154, 180, 26, 236, 239, 195, 243, 178, 154, 180)
+}, {
+"aabb": AABB(-433.01514, 109.15, -615.8121, 2.0302734, 1e-05, 3.9509277),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 128, 63, 147, 68, 254, 62),
+"format": 34359738385,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(16, 126, 215, 195, 205, 76, 218, 66, 249, 243, 25, 196, 240, 129, 216, 195, 205, 76, 218, 66, 7, 140, 25, 196, 174, 147, 215, 195, 205, 76, 218, 66, 29, 247, 24, 196)
+}, {
+"aabb": AABB(-5.62, 0.09000015, 3.5949998, 11.24, 0.07999992, 0.08000016),
+"attribute_data": PackedByteArray(0, 0, 93, 255, 0, 0, 93, 255, 0, 0, 93, 255),
+"format": 34359742479,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(10, 215, 179, 192, 0, 82, 184, 61, 122, 20, 102, 64, 10, 215, 179, 64, 128, 20, 46, 62, 51, 51, 107, 64, 10, 215, 179, 64, 0, 82, 184, 61, 122, 20, 102, 64, 255, 127, 255, 63, 170, 42, 84, 149, 255, 127, 255, 63, 170, 42, 84, 149, 255, 127, 255, 63, 170, 42, 84, 149)
+}, {
+"aabb": AABB(-200.72603, 69.2, -461.51932, 2.9354858, 1e-05, 3.6177063),
+"attribute_data": PackedByteArray(244, 158, 30, 158, 244, 158, 30, 158, 244, 158, 30, 158),
+"format": 34359738377,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(97, 202, 69, 195, 102, 102, 138, 66, 247, 130, 230, 195, 166, 168, 70, 195, 102, 102, 138, 66, 121, 194, 230, 195, 221, 185, 72, 195, 102, 102, 138, 66, 104, 243, 228, 195)
+}, {
+"aabb": AABB(-0.5, 0.5, -0.5, 1, 1e-05, 1),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 42, 63, 0, 0, 0, 0, 171, 170, 170, 62, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 191, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 191, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63, 255, 127, 255, 127, 255, 255, 255, 191, 255, 255, 255, 255, 0, 0, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191)
+}, {
+"aabb": AABB(-0.5, -0.5, 0, 1, 1, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 63, 0, 0, 0, 191, 0, 0, 0, 0, 0, 0, 0, 191, 0, 0, 0, 191, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 0, 255, 127, 255, 127, 255, 255, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191)
+}, {
+"aabb": AABB(0.1902113, -1.6, 0, 0.076084524, 0.08000004, 0.086524755),
+"attribute_data": PackedByteArray(205, 204, 204, 61, 0, 0, 0, 0, 192, 198, 194, 61, 144, 37, 253, 60, 237, 87, 8, 62, 228, 51, 49, 61),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(205, 204, 76, 62, 205, 204, 204, 191, 0, 0, 0, 0, 192, 198, 66, 62, 205, 204, 204, 191, 144, 37, 125, 61, 237, 87, 136, 62, 92, 143, 194, 191, 228, 51, 177, 61, 245, 186, 77, 68, 129, 78, 77, 170, 245, 186, 77, 68, 129, 78, 77, 170, 245, 186, 77, 68, 129, 78, 77, 170)
+}, {
+"aabb": AABB(-0.5, -0.5, 0, 1, 1, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 63, 0, 0, 0, 191, 0, 0, 0, 0, 0, 0, 0, 191, 0, 0, 0, 191, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 0, 255, 127, 255, 127, 255, 255, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191)
+}, {
+"aabb": AABB(-0.14250764, 0.813, 0.054330308, 0.016458884, 1e-05, 0.005510986),
+"attribute_data": PackedByteArray(3, 241, 146, 73, 53, 206, 237, 29, 233, 155, 180, 5),
+"format": 34896613399,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(255, 255, 0, 0, 0, 0, 8, 67, 198, 137, 0, 0, 66, 215, 133, 69, 0, 0, 0, 0, 255, 255, 161, 70, 124, 220, 181, 137, 131, 219, 94, 141, 141, 219, 177, 145)
+}, {
+"aabb": AABB(-1.03, 0, 1.03, 2.06, 0.18, 1e-05),
+"attribute_data": PackedByteArray(24, 16, 11, 255, 0, 0, 0, 0, 0, 0, 128, 63, 24, 16, 11, 255, 0, 0, 0, 0, 0, 0, 128, 63, 24, 16, 11, 255, 0, 0, 0, 0, 0, 0, 128, 63),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(10, 215, 131, 191, 0, 0, 0, 0, 10, 215, 131, 63, 10, 215, 131, 191, 236, 81, 56, 62, 10, 215, 131, 63, 10, 215, 131, 63, 0, 0, 0, 0, 10, 215, 131, 63, 255, 127, 255, 127, 255, 255, 255, 63, 255, 127, 255, 127, 255, 255, 255, 63, 255, 127, 255, 127, 255, 255, 255, 63)
+}, {
+"aabb": AABB(29.7, 0, 0, 0.23999977, 1e-05, 1e-05),
+"attribute_data": PackedByteArray(204, 204, 204, 255, 0, 0, 128, 191, 0, 0, 0, 0, 204, 204, 204, 255, 154, 153, 25, 191, 0, 0, 0, 0, 204, 204, 204, 255, 154, 153, 25, 63, 0, 0, 0, 0),
+"format": 34359742489,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(154, 153, 237, 65, 0, 0, 0, 0, 0, 0, 0, 0, 123, 20, 238, 65, 0, 0, 0, 0, 0, 0, 0, 0, 31, 133, 239, 65, 0, 0, 0, 0, 0, 0, 0, 0)
+}, {
+"aabb": AABB(3.66, 0, 0, 0.27999997, 1e-05, 0.5142732),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 171, 170, 170, 60, 0, 0, 128, 63),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(113, 61, 106, 64, 0, 0, 0, 0, 0, 0, 0, 0, 246, 40, 124, 64, 0, 0, 0, 0, 0, 0, 0, 0, 179, 0, 122, 64, 0, 0, 0, 0, 105, 167, 3, 63, 0, 128, 255, 255, 0, 0, 255, 191, 0, 128, 255, 255, 0, 0, 255, 191, 0, 128, 255, 255, 0, 0, 255, 191)
+}, {
+"aabb": AABB(0.8551203, -0.08, 0, 0.054879725, 0.16, 0.31123832),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(195, 245, 104, 63, 10, 215, 163, 189, 0, 0, 0, 0, 42, 233, 90, 63, 10, 215, 163, 189, 161, 90, 159, 62, 42, 233, 90, 63, 10, 215, 163, 61, 161, 90, 159, 62, 206, 236, 255, 127, 78, 109, 89, 190, 206, 236, 255, 127, 78, 109, 89, 190, 206, 236, 255, 127, 78, 109, 89, 190)
+}, {
+"aabb": AABB(3.66, 0, 0, 0.27999997, 1e-05, 0.5142732),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 171, 170, 170, 60, 0, 0, 128, 63),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(113, 61, 106, 64, 0, 0, 0, 0, 0, 0, 0, 0, 246, 40, 124, 64, 0, 0, 0, 0, 0, 0, 0, 0, 179, 0, 122, 64, 0, 0, 0, 0, 105, 167, 3, 63, 0, 128, 255, 255, 0, 0, 255, 191, 0, 128, 255, 255, 0, 0, 255, 191, 0, 128, 255, 255, 0, 0, 255, 191)
+}, {
+"aabb": AABB(-2.3314476, 24.89714, 16.989471, 0.7682419, 1.0675201, 0.7400665),
+"attribute_data": PackedByteArray(217, 58, 40, 255, 0, 0, 0, 0, 214, 58, 62, 255, 0, 0, 69, 23, 186, 58, 16, 255, 153, 25, 0, 0),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(20, 149, 255, 255, 255, 255, 70, 231, 255, 255, 0, 0, 0, 0, 204, 231, 0, 0, 255, 255, 11, 198, 56, 231, 105, 137, 127, 0, 128, 109, 177, 7, 17, 138, 132, 1)
+}, {
+"aabb": AABB(-23.706005, 0.2475165, 59.337166, 1.6214142, 0.042836174, 0.97707367),
+"attribute_data": PackedByteArray(101, 114, 164, 255, 0, 0, 0, 0, 0, 0, 0, 0, 101, 110, 164, 255, 0, 0, 0, 0, 0, 0, 0, 0, 101, 109, 164, 255, 0, 0, 0, 0, 0, 0, 0, 0),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(66, 15, 177, 193, 27, 169, 148, 62, 200, 65, 113, 66, 230, 165, 189, 193, 61, 244, 130, 62, 127, 211, 112, 66, 62, 173, 176, 193, 247, 116, 125, 62, 66, 89, 109, 66, 221, 173, 154, 175, 255, 255, 255, 63, 108, 96, 223, 156, 255, 255, 255, 63, 126, 234, 33, 196, 255, 255, 255, 191)
+}, {
+"aabb": AABB(49.572243, 1.49625, -6.526309, 2.3782654, 1.0937499, 4.34534),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 170, 62, 0, 0, 0, 0, 171, 170, 170, 62, 205, 204, 76, 62),
+"format": 34359738385,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(250, 73, 70, 66, 31, 133, 191, 63, 134, 215, 208, 192, 69, 207, 71, 66, 31, 133, 191, 63, 0, 149, 11, 192, 82, 205, 79, 66, 143, 194, 37, 64, 82, 42, 17, 192)
+}, {
+"aabb": AABB(-0.5, -0.5, 0, 1, 1, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 63, 0, 0, 0, 191, 0, 0, 0, 0, 0, 0, 0, 191, 0, 0, 0, 191, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 0, 255, 127, 255, 127, 255, 255, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191)
+}, {
+"aabb": AABB(0, 0, -0.97, 1e-05, 0.05196153, 0.09000003),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 171, 170, 42, 62, 0, 0, 0, 0, 171, 170, 170, 62),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 128, 0, 0, 0, 0, 174, 71, 97, 191, 0, 0, 0, 128, 157, 213, 84, 61, 195, 245, 104, 191, 0, 0, 0, 128, 156, 213, 84, 61, 236, 81, 120, 191, 255, 127, 255, 127, 0, 0, 255, 191, 255, 127, 37, 209, 0, 0, 255, 191, 217, 174, 255, 255, 0, 0, 255, 191)
+}, {
+"aabb": AABB(0.716533, 0, 0, 0.13932586, 0.06, 0.084294744),
+"attribute_data": PackedByteArray(242, 63, 7, 0, 242, 63, 7, 0, 255, 114, 20, 132),
+"format": 34359738377,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(236, 81, 56, 63, 0, 0, 0, 0, 0, 0, 0, 0, 181, 110, 55, 63, 0, 0, 0, 0, 59, 136, 144, 61, 145, 25, 91, 63, 143, 194, 117, 61, 185, 162, 172, 61)
+}, {
+"aabb": AABB(-0.4523879, -0.2962742, 1.55, 0.09013787, 0.22627416, 0.012250066),
+"attribute_data": PackedByteArray(213, 17, 3, 255, 214, 120, 57, 190, 43, 92, 15, 189, 213, 17, 3, 255, 99, 159, 103, 190, 230, 65, 19, 190, 213, 17, 3, 255, 9, 48, 99, 190, 64, 177, 23, 190),
+"format": 34359738399,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(214, 120, 185, 190, 43, 92, 143, 189, 102, 102, 198, 63, 99, 159, 231, 190, 230, 65, 147, 190, 102, 102, 198, 63, 9, 48, 227, 190, 64, 177, 151, 190, 207, 247, 199, 63, 194, 234, 67, 51, 140, 157, 69, 166, 194, 234, 67, 51, 140, 157, 69, 166, 194, 234, 67, 51, 140, 157, 69, 166)
+}, {
+"aabb": AABB(0, 0, 0, 1, 1e-05, 1),
+"format": 34359738369,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63)
+}, {
+"aabb": AABB(0, 0.9238795, 0, 0.38268343, 0.076120496, 0.14644662),
+"attribute_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 62, 0, 0, 128, 61, 0, 0, 0, 62),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 21, 239, 195, 62, 94, 131, 108, 63, 0, 0, 0, 0, 243, 4, 181, 62, 94, 131, 108, 63, 26, 246, 21, 62, 0, 128, 255, 255, 195, 106, 255, 63, 124, 165, 129, 218, 121, 110, 93, 60, 199, 159, 12, 211, 130, 90, 255, 63)
+}, {
+"aabb": AABB(-11.280264, 0, -19.350311, 22.559875, 13.649867, 1e-05),
+"attribute_data": PackedByteArray(1, 1, 0, 255, 0, 0, 12, 181, 1, 1, 0, 255, 253, 255, 0, 0, 1, 1, 0, 255, 0, 0, 0, 0),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(5.640242, 4.8253503, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 255, 255, 0, 128, 255, 255, 0, 128, 255, 255, 0, 128)
+}, {
+"aabb": AABB(-14.308992, 1.0998847, -15.650017, 0.5389843, 1e-05, 0.74183273),
+"attribute_data": PackedByteArray(55, 15, 5, 255, 210, 4, 0, 0, 55, 15, 5, 255, 0, 0, 38, 8, 55, 15, 5, 255, 125, 3, 9, 5),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(7.154575, 5.8250246, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(255, 255, 0, 0, 0, 0, 255, 63, 0, 0, 0, 0, 255, 255, 255, 63, 57, 185, 0, 0, 50, 158, 255, 63, 0, 0, 0, 128, 0, 0, 0, 128, 0, 0, 0, 128)
+}, {
+"aabb": AABB(11.559686, 3.7, -8.310498, 0.05031395, 1.8199961, 1e-05),
+"attribute_data": PackedByteArray(3, 4, 5, 255, 113, 255, 50, 153, 3, 4, 5, 255, 255, 255, 0, 0, 3, 4, 5, 255, 113, 255, 0, 0),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(5.805, 0.76034003, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 255, 255, 0, 128, 255, 255, 0, 128, 255, 255, 0, 128)
+}, {
+"aabb": AABB(-2.780079, 0, -13.780095, 5.5600295, 27.659906, 1e-05),
+"attribute_data": PackedByteArray(52, 39, 27, 255, 52, 39, 27, 255, 52, 39, 27, 255),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 255, 191, 0, 64, 255, 191, 0, 64, 255, 191, 0, 64)
+}, {
+"aabb": AABB(-0.0325, -0.0325, 0, 0.065, 0.065, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray(184, 30, 5, 61, 184, 30, 5, 189, 0, 0, 0, 0, 184, 30, 5, 189, 184, 30, 5, 189, 0, 0, 0, 0, 184, 30, 5, 61, 184, 30, 5, 61, 0, 0, 0, 0, 255, 127, 255, 127, 255, 255, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191, 255, 127, 255, 127, 255, 255, 255, 191)
+}])

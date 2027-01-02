@@ -264,6 +264,11 @@ const EXTRA_MATS_PER_FRAME := 4
 const EXTRA_CLIPS_PER_FRAME := 4
 const EXTRA_CPU_ITEMS_PER_FRAME := 8
 const PREFETCH_AHEAD := 4
+# So many of a list go to the driver in one picture while somebody looks, once it has shown that it knows them already.
+# Each is about five compiles, and physics needs the same threads.
+const TOGETHER_MOST := 8
+# An answer after so many pictures did not have to wait for a compile.
+const AT_ONCE_PICTURES := 3
 const OUT_OF_SIGHT := Vector3(0.0, -10000.0, 0.0)
 
 static var _warm := {}
@@ -274,6 +279,8 @@ static var _firsts_done := false
 static var _kept: Array[Material] = []
 static var _glows: Array[Material] = []
 static var _stage_kept: Array[Material] = []
+# Headless runs do all that a drawn game does here, so that a tool or a test sees what stands ready for a fight.
+static var _as_drawn := false
 
 var ctx
 var _queue: Array = []
@@ -283,8 +290,8 @@ var _first_queue: Array = []
 var _shown: Array[Node3D] = []
 var _scheduled := {}
 var _extra_queue: Array = []
-# What the boss after this park adds, and the meshes that ask the driver for it. The file keeps their materials.
-var _boss_meshes: FirstMeshes
+# The lists asked for so far. Each keeps its materials, and those keep what the driver made.
+var _lists: Array[FirstMeshes] = []
 var _asked_meshes: Array[RID] = []
 var _pending_stage := 0
 var _first_total := 0
@@ -298,6 +305,12 @@ var _shown_frame := -1
 var _undrawn := false
 var _waits := false
 var _shown_covered := false
+# What the driver had been asked for before the views in `_shown` were hung up.
+var _compiles_before := 0
+# The driver knew all of the last ones.
+var _known := false
+var _together := 1
+var _asked_frame := -1
 # Asked for behind the cover of a first start. They stand until the driver is done.
 var _parked: Array[Node3D] = []
 var _piece_mat: StandardMaterial3D
@@ -313,6 +326,29 @@ static func reset_for_tests() -> void:
 	_kept.clear()
 	_glows.clear()
 	_stage_kept.clear()
+	_as_drawn = false
+
+
+static func play_as_drawn() -> void:
+	_as_drawn = true
+
+
+static func _drawn() -> bool:
+	return _as_drawn or not AppShell.headless()
+
+
+static func _live() -> bool:
+	return _drawn() and not SimClock.ticks
+
+
+# Everything the driver was ever asked for, but for the second, tuned versions, which no picture waits for.
+static func _compiles() -> int:
+	return int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)
+		+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))
+
+
+static func _frame() -> int:
+	return Engine.get_process_frames() if AppShell.headless() else Engine.get_frames_drawn()
 
 
 static func hook(ctx_ref) -> void:
@@ -324,10 +360,10 @@ static func hook(ctx_ref) -> void:
 	node.ctx = ctx_ref
 	ctx_ref.root.add_child(node)
 	ctx_ref.events.stage_entered.connect(node._on_stage_entered)
-	if not AppShell.headless() and not SimClock.ticks:
+	if _live():
 		ctx_ref.events.boss_arena_entered.connect(Threat.Painter.prepare_lane.bind(node))
 		ctx_ref.events.boss_arena_entered.connect(node.queue_ending)
-	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state_name() in ["title", "class_select"]:
+	if _live() and ctx_ref.flow != null and ctx_ref.flow.state_name() in ["title", "class_select"]:
 		node._queue_stage_extras(0)
 		# Fetch the first park's models as the deck comes together.
 		var world: int = ctx_ref.stages.world_of(1)
@@ -361,6 +397,7 @@ func prepare_first_park() -> void:
 	# for that point and submit the shared views under the deck instead.
 	_preparing = true
 	var row: Dictionary = ctx.stages.of(1)
+	_ask_lists_up_to(1)
 	queue_row_extras(row, ctx.stages.world_of(1))
 	if not _firsts_done and _first_queue.is_empty():
 		_first_queue = firsts()
@@ -391,7 +428,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		_ahead_materials.clear()
 	if SimClock.ticks and not Terrain.threaded_in_bot_runs:
 		return
-	if not AppShell.headless() and not SimClock.ticks:
+	if _live():
 		# A direct start can select another stage in the same frame.
 		_pending_stage = stage
 		set_process(true)
@@ -403,7 +440,7 @@ func _queue_stage(stage: int) -> void:
 	for row in ctx.stages.DEFS:
 		if row["stage"] == stage:
 			var world := int(row.get("world", 0))
-			var live_pacing: bool = not AppShell.headless() and not SimClock.ticks
+			var live_pacing: bool = _live()
 			# The horde pool drops its distant models between fights.
 			var pool := HordePool.for_root(ctx.root) as HordePool if live_pacing else null
 			var boss := ""
@@ -438,10 +475,33 @@ func _queue_stage(stage: int) -> void:
 				if kit != null and not _queue.has(kit):
 					_queue.append(kit)
 			if live_pacing:
+				_ask_lists_up_to(stage)
 				queue_row_extras(row, world, boss)
+				_ask_list(_map_of(stage + 1))
 			if not is_warmed():
 				set_process(true)
 			return
+
+
+# What a park draws is asked for while the park before it is played. Who starts further on asks for all lists until there.
+func _ask_lists_up_to(stage: int) -> void:
+	for at in range(1, stage + 1):
+		_ask_list(_map_of(at), true)
+
+
+func _ask_list(map_id: String, soon := false) -> void:
+	var path := FirstMeshes.of_park(map_id)
+	if map_id == "" or _scheduled.has(path) or not ResourceLoader.exists(path):
+		return
+	_scheduled[path] = true
+	_extra_queue.append({"kind": "meshes", "path": path, "soon": soon})
+
+
+func _map_of(stage: int) -> String:
+	for row: Dictionary in ctx.stages.DEFS:
+		if row["stage"] == stage:
+			return String(row.get("map", ""))
+	return ""
 
 
 # The kind this script still has to stand for, or nothing.
@@ -513,7 +573,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 		_extra_queue.append({"kind": "flood"})
 	if boss != "" and not _scheduled.has("boss_meshes_" + boss):
 		_scheduled["boss_meshes_" + boss] = true
-		_extra_queue.append({"kind": "boss_meshes", "path": FirstMeshes.of_boss(boss)})
+		_extra_queue.append({"kind": "meshes", "path": FirstMeshes.of_boss(boss)})
 	if needs_vent and extra_glbs.has(VENT_GLB) and not _scheduled.has("extra_vent"):
 		_scheduled["extra_vent"] = true
 		_extra_queue.append({"kind": "vent"})
@@ -685,26 +745,32 @@ func _step_extra(step: Dictionary) -> Node3D:
 			if not _held.has(gp) and ResourceLoader.exists(gp):
 				_held[gp] = load(gp)
 			return null
-		"boss_meshes":
-			# What the arena adds is asked for after all that this park needs itself, one kind of mesh at a time.
+		"meshes":
+			# One kind of mesh at a time. What a later place needs comes after all that this park needs itself.
 			if ResourceLoader.exists(String(step["path"])):
-				_boss_meshes = _held.get(String(step["path"]), null)
-				if _boss_meshes == null:
-					_boss_meshes = load(String(step["path"]))
-				var count := _boss_meshes.surfaces.size()
+				var list: FirstMeshes = _held.get(String(step["path"]), null)
+				if list == null:
+					list = load(String(step["path"]))
+				_lists.append(list)
+				var count := list.surfaces.size()
+				var steps: Array[Dictionary] = []
 				for i in range(0, count, EXTRA_MATS_PER_FRAME):
-					_extra_queue.append({"kind": "boss_paints", "from": i, "to": mini(i + EXTRA_MATS_PER_FRAME, count)})
+					steps.append({"kind": "mesh_paints", "of": list, "from": i, "to": mini(i + EXTRA_MATS_PER_FRAME, count)})
 				for i in count:
-					_extra_queue.append({"kind": "boss_mesh", "id": i})
+					steps.append({"kind": "mesh", "of": list, "id": i})
+				if step.get("soon", false):
+					_extra_queue = steps + _extra_queue
+				else:
+					_extra_queue.append_array(steps)
 			return null
-		"boss_paints":
+		"mesh_paints":
+			var list: FirstMeshes = step["of"]
 			for i in range(int(step["from"]), int(step["to"])):
-				_boss_meshes.read_paint(i)
-			_line.ask_again()
+				list.read_paint(i)
 			return null
-		"boss_mesh":
-			_asked_meshes.append(_boss_meshes.ask(int(step["id"])))
-			_line.ask_again()
+		"mesh":
+			var list: FirstMeshes = step["of"]
+			_asked_meshes.append(list.ask(int(step["id"])))
 			return null
 		"paint":
 			# Never drawn: standing in the world is enough for the shader to compile, off the frame.
@@ -1217,7 +1283,7 @@ func _prefetch_paths() -> void:
 		if item is String and _request_threaded(item):
 			return
 	for step in _extra_queue:
-		if step.kind in ["glb", "glb_hold", "active", "elite", "boss_meshes"] and _request_threaded(step.path):
+		if step.kind in ["glb", "glb_hold", "active", "elite", "meshes"] and _request_threaded(step.path):
 			return
 
 
@@ -1287,7 +1353,7 @@ static func warm_mind_shaders() -> void:
 	if _warm.has("mind_shaders_cpu"):
 		return
 	_warm["mind_shaders_cpu"] = true
-	if not AppShell.headless():
+	if _drawn():
 		ArenaMindDress.prepare()
 		MindDress.prepare()
 	ArenaMindDress.warm_kit()
@@ -1313,7 +1379,7 @@ static func settle() -> void:
 func _process(_delta: float) -> void:
 	if _switched_off():
 		return
-	var live: bool = not AppShell.headless() and not SimClock.ticks
+	var live: bool = _live()
 	if _pending_stage > 0:
 		var first := _preparing
 		_preparing = false
@@ -1333,7 +1399,7 @@ func _process(_delta: float) -> void:
 			BackgroundLoads.drop(path)
 		_loading.erase(path)
 
-	_advance_shown(live, Engine.get_frames_drawn())
+	_advance_shown(live, _frame())
 	if not _shown.is_empty():
 		return
 	if not _parked.is_empty() and not _asking():
@@ -1343,14 +1409,20 @@ func _process(_delta: float) -> void:
 		return
 	if live and ((not _preparing and BuildBudget.priority_active()) or not BuildBudget.has_room(2000)):
 		return
-	if live and not _asking() and not _line.answers():
+	if live and (not _asking() or _asked_frame != -1) and not _line.answers():
+		return
+	if _asked_frame != -1:
+		_together = mini(_together * 2, TOGETHER_MOST) if _frame() - _asked_frame <= AT_ONCE_PICTURES else 1
+		_asked_frame = -1
+	if not _extra_queue.is_empty() and _queue.is_empty() and _first_queue.is_empty() and _asks_list():
 		return
 
 	# CPU work can share a slice. Limit draws separately because creating
 	# a mesh can be cheap even when its first driver compilation is costly.
 	var step_t0 := Time.get_ticks_usec()
 	var asking := _asking()
-	var batch: bool = asking or (live and not _preparing and (get_viewport().disable_3d or _under_a_cover()))
+	var batch: bool = asking or (live and (_known or not _preparing and (get_viewport().disable_3d or _under_a_cover())))
+	_compiles_before = _compiles()
 	while not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
 		var holder: Node3D
 		if not _queue.is_empty():
@@ -1378,7 +1450,7 @@ func _process(_delta: float) -> void:
 			if holder != null:
 				_position_extra_holder(holder)
 		if holder != null:
-			_show_holder(holder, live, Engine.get_frames_drawn())
+			_show_holder(holder, live, _frame())
 		if not batch or (_shown.size() >= PREFETCH_AHEAD and not asking) or Time.get_ticks_usec() - step_t0 >= 2000:
 			break
 	if live:
@@ -1387,9 +1459,30 @@ func _process(_delta: float) -> void:
 		set_process(false)
 
 
+# Puts the next part of a list to the driver, if one is up. All its paints first: a mesh waits for the shader of its
+# paint, and the picture with it.
+func _asks_list() -> bool:
+	var kind: String = _extra_queue[0].kind
+	if kind != "mesh_paints" and kind != "mesh":
+		return false
+	var from := Time.get_ticks_usec()
+	var hidden := _asking() or get_viewport().disable_3d or _under_a_cover()
+	var asked := 0
+	while not _extra_queue.is_empty() and _extra_queue[0].kind == kind and (hidden or asked < _together) and Time.get_ticks_usec() - from < 2000:
+		var _none := _step_extra(_extra_queue.pop_front())
+		asked += 1
+	# Behind a cover the rest need not wait for the meshes.
+	if kind == "mesh_paints" or not hidden:
+		_line.ask_again()
+		_asked_frame = _frame()
+	if _live():
+		BuildBudget.record(Time.get_ticks_usec() - from)
+	return true
+
+
 # The title warms before there is a cover at all.
 func _under_a_cover() -> bool:
-	return ctx.root.launch_take != null and ctx.root.launch_take.holds_ball()
+	return ctx != null and ctx.root != null and ctx.root.launch_take != null and ctx.root.launch_take.holds_ball()
 
 
 func _show_holder(holder: Node3D, live: bool, frame: int) -> void:
@@ -1417,12 +1510,15 @@ func _advance_shown(live: bool, frame: int) -> void:
 			return
 		if _undrawn:
 			_undrawn = false
-			_line.ask_again()
-			_waits = true
+			_known = _compiles() == _compiles_before
+			if not _known:
+				_line.ask_again()
+				_waits = true
 		if _waits and not _line.answers():
 			return
 		_waits = false
 
+	_compiles_before = _compiles()
 	var debris: Array[Node3D] = []
 	for holder in _shown:
 		if holder.has_meta("spawn_warm"):
@@ -1564,7 +1660,7 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			var path := HeroAssets.CHUNKS_PATH
 			if ResourceLoader.exists(path) and not _held.has(path):
 				_held[path] = load(path)
-			if not AppShell.headless():
+			if _drawn():
 				if ResourceLoader.exists(path):
 					var ha := HeroAssets.new()
 					var chunk_mesh := ha.mesh_named(path, "chunk_small_0")

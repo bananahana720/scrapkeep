@@ -9,6 +9,8 @@ const Materials := preload("res://tools/code_materials.gd")
 
 var file := FirstMeshes.new()
 var _kinds := {}
+# Mesh, surface and material that were looked at. To ask a material for its kind takes long.
+var _seen := {}
 
 
 func kinds() -> Dictionary:
@@ -31,16 +33,25 @@ func take_files(paths: PackedStringArray) -> void:
 # Every mesh that stands under `top`, with the material it wears there.
 func take_views(top: Node) -> void:
 	for view: GeometryInstance3D in top.find_children("*", "GeometryInstance3D", true, false):
-		var mesh: Mesh = null
-		var single := view as MeshInstance3D
-		var many := view as MultiMeshInstance3D
-		var cloud := view as GPUParticles3D
-		if single != null:
-			mesh = single.mesh
-		elif many != null and many.multimesh != null:
-			mesh = many.multimesh.mesh
-		elif cloud != null:
-			mesh = cloud.draw_pass_1
+		take_view(view)
+
+
+func take_view(view: GeometryInstance3D) -> void:
+	var drawn: Array[Mesh] = []
+	var single := view as MeshInstance3D
+	var many := view as MultiMeshInstance3D
+	var cloud := view as GPUParticles3D
+	var puffs := view as CPUParticles3D
+	if single != null:
+		drawn.append(single.mesh)
+	elif many != null and many.multimesh != null:
+		drawn.append(many.multimesh.mesh)
+	elif cloud != null:
+		for i in cloud.draw_passes:
+			drawn.append(cloud.get_draw_pass_mesh(i))
+	elif puffs != null:
+		drawn.append(puffs.mesh)
+	for mesh in drawn:
 		if mesh == null:
 			continue
 		for i in mesh.get_surface_count():
@@ -49,9 +60,15 @@ func take_views(top: Node) -> void:
 				paint = single.get_active_material(i)
 			elif paint == null:
 				paint = mesh.surface_get_material(i)
-			while paint != null:
-				_take(mesh, i, paint)
-				paint = paint.next_pass
+			for worn: Material in [paint, view.material_overlay]:
+				while worn != null:
+					_take(mesh, i, worn)
+					worn = worn.next_pass
+
+
+# A material whose switches changed since it was seen is looked at again.
+func look_again() -> void:
+	_seen.clear()
 
 
 # These are left out.
@@ -75,6 +92,10 @@ func take(mesh: ArrayMesh) -> void:
 func _take(any: Mesh, i: int, paint: Material) -> void:
 	if paint == null or any is PointMesh or (any is ArrayMesh and (any as ArrayMesh).surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES):
 		return
+	var pair := "%d %d %d" % [any.get_instance_id(), i, paint.get_instance_id()]
+	if _seen.has(pair):
+		return
+	_seen[pair] = true
 	# Two that differ only in their pictures have the same shader.
 	paint = Materials.bare(paint)
 	# The engine lays out the shapes of its own itself.
