@@ -85,7 +85,7 @@ func _warned(kind: String, ahead: int) -> Array[float]:
 	_whole_steps = 0
 	_steps = 0
 	var from := [-1]
-	unit.attack_phase.connect(func(facts: Dictionary) -> void:
+	var _heard := unit.attack_phase.connect(func(facts: Dictionary) -> void:
 		if facts.phase == "windup":
 			from[0] = Engine.get_physics_frames()
 			if ahead > 0 and T.plant_active("--plant=late"):
