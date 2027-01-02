@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
+stencil_mode write, compare_always, 128;
 
 // Painted steel with a skin of its own: relief, creases and edges are baked from a detailed model onto UV, and
 // everything finer comes from the shared tiles. For the few things that are seen from close by and fill the picture.
