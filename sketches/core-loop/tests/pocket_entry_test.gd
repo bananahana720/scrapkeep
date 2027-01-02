@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/world.gd _ensure_destructibles _release_destructibles
+# guards: src/world/activities.gd clear
 # smoke: bots timeout=1800s
 
 const T := preload("res://tests/support/t.gd")

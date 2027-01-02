@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/dev/dev_turntable.gd build_catalog _enumerate_ui_screens
 
 const Game := preload("res://src/game.gd")
 const DevConsole := preload("res://src/dev/dev_console.gd")
