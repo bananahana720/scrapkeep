@@ -340,8 +340,8 @@ const PARKS := [
 	{"map": "park_crown", "packs": PACKS_CROWN_BASE, "readiness_ring": false},
 ]
 
-# Stages that are being built. `in_run` keeps a row out of every run, of the title and of all that loads for them: only
-# ALL has it. `--table=beyond` puts them behind the last stage to try them. A finished stage loses the field.
+# The stages behind the first six. A launch plays them (game.gd, LAUNCH_BEYOND) and so does `--table=beyond`;
+# `--table=park` ends before them. `in_run` false marks those rows: only ALL has them in every table.
 const BEYOND_BASE := {"world": 4, "threat": 1.4, "big_hit": 1.6, "in_run": false, "music": {"theme": 2, "ace": "highdraft_crown"},
 	"warden_family": "mind", "unlock_base": 4, "ancient": "mind_hand", "event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0,
 	"beacon_seconds": 25.0, "beacon_radius": 30.0, "warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
