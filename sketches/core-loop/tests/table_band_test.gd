@@ -121,6 +121,7 @@ func _run() -> void:
 	await _thrown_in_peak()
 	await _piece_in_peak()
 	await _one_long_loop()
+	await _a_hit_in_the_band()
 	quit(t.verdict())
 
 
@@ -362,6 +363,22 @@ func _broken_in_the_cadence(park: String) -> void:
 
 
 # ---- The game's Audio ----
+
+# The band plays from its recordings: a hard blow pushes its bass and its tune back, and not its drums.
+func _a_hit_in_the_band() -> void:
+	var game := _boot()
+	var audio := game.audio
+	var machine := Node3D.new()
+	root.add_child(machine)
+	audio.stand_in_device()
+	audio.engine.band_muted = true
+	game.events.enemy_struck.emit(machine, "ram", 200.0)
+	var now := audio.music_dsp.snapshot()
+	var stems: Array = now["stems_db"]
+	_eq("a hard blow makes its room in the recorded band's stems", [audio.band_on_players(), stems.size(), stems.all(func(db: float) -> bool: return db < -3.0), now["kick_db"]], [true, 2, true, 0.0])
+	machine.queue_free()
+	await _close(game)
+
 
 func _boot() -> Rig:
 	var game := Rig.new()

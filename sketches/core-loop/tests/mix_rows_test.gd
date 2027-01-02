@@ -315,6 +315,7 @@ func _fight_mix() -> void:
 		audio.music_dsp.step_moments(10.0)
 		_game.ctx.events.enemy_struck.emit(machine, blow[0], blow[1])
 		_check("a %s of %.0f opens the lows: %s" % blow, (open.call() < 0.0) == blow[2], str(open.call()))
+	_room_for_a_hit(audio, machine, kick)
 	machine.queue_free()
 	var rest := AudioServer.get_bus_index(MixRows.REST_BUS)
 	var master := AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) as AudioEffectCompressor
@@ -448,6 +449,37 @@ func _beside_a_recorder(audio, fresh: Callable) -> void:
 
 
 # The same sound, struck by the ball and by a shot, takes two lanes; what breaks or dies stays with the ball's hits.
+# The harder the hit, the deeper the hole, and blow after blow leaves the music standing for most of the time. In a
+# recorded band the tune and the bass step back and the drums play on.
+func _room_for_a_hit(audio, machine: Node3D, kick: Dictionary) -> void:
+	var dsp = audio.music_dsp
+	var depth := func(kind: String, force: float) -> float:
+		dsp.step_moments(10.0)
+		_game.ctx.events.enemy_struck.emit(machine, kind, force)
+		return snappedf(dsp.snapshot()["kick_db"], 0.01)
+	var depths: Array = [MixRows.HARD_BLOW_FORCE, 90.0, kick["full_force"], 400.0].map(func(force): return depth.call("ram", force))
+	_check("a harder ram makes more room, up to a limit", depths[0] == kick["least_db"] and depths[1] < depths[0] and depths[2] < depths[1] and depths[2] == kick["db"] and depths[3] == depths[2], str(depths))
+	_check("a machine thrown hard makes room as a ram does", depth.call("pin", 90.0) == depths[1] and depth.call("pin", 30.0) == 0.0)
+	dsp.step_moments(10.0)
+	var opened := 0
+	var low_s := 0.0
+	for i in 400:
+		if i % 10 == 0 and dsp.kick(kick, 0.3):
+			opened += 1
+		low_s += 0.01 if dsp.snapshot()["kick_db"] < -0.5 else 0.0
+		dsp.step_moments(0.01)
+	_check("hit after hit for 4 s opens it twice a second at most, and for less than half of the time", opened <= 8 and opened >= 7 and low_s < 2.0, "%d times, %.2f s" % [opened, low_s])
+	dsp.step_moments(10.0)
+	_check("a much harder hit right behind a light one still gets its room", dsp.kick(kick, 0.0) and not dsp.kick(kick, 0.2) and dsp.kick(kick, 1.0) and not dsp.kick(kick, 1.0))
+	dsp.step_moments(10.0)
+	var band := func() -> Array: return dsp.snapshot()["stems_db"].map(func(db): return snappedf(db, 0.01))
+	_check("in a recorded band its bass steps back furthest and then its tune", dsp.kick(kick, 1.0, true) and band.call()[0] == kick["db"] and band.call()[1] < -3.0 and dsp.snapshot()["kick_db"] == 0.0, str(band.call()))
+	_check("and its drums play on", kick["stems"].keys() == ["AceBass", "AceOther"] and AudioServer.get_bus_effect_count(AudioServer.get_bus_index("AceDrums")) == 1)
+	dsp.step_moments(float(kick["hold_s"]) + float(kick["back_s"]) + 0.001)
+	_check("then the band is whole", band.call() == [0.0, 0.0], str(band.call()))
+	dsp.step_moments(10.0)
+
+
 func _causes(audio, fresh: Callable) -> void:
 	var enemy := Node3D.new()
 	_game.add_child(enemy)

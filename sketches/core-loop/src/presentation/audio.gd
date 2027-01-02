@@ -1087,6 +1087,7 @@ func _make_buses() -> void:
 		lpf.resonance = 0.707
 		AudioServer.add_bus_effect(idx, lpf)
 		AudioServer.set_bus_effect_enabled(idx, 0, false)
+	music_dsp.setup_stems(MixRows.FIGHT_MIXES["room"]["kick"]["stems"])
 	_fight_mix_set = ""
 	tend_fight_mix()
 	_apply_volumes()
@@ -3108,11 +3109,13 @@ func _duck_for_moment(kind: String, hold_s: float, amount := 0.6) -> void:
 		_duck(amount, hold_s)
 
 
-# The player's own hard hit takes the place of the music's lows for its blow.
-func _kick_music(share: float, from: String) -> void:
+# The player's own hard hit takes the music's place for its blow, the more the harder it is.
+func _kick_music(strength: float, from: String) -> void:
 	var row: Dictionary = fight_mix().get("kick", {})
-	if not row.is_empty() and share >= float(row[from]):
-		music_dsp.kick(row)
+	if row.is_empty() or strength < float(row[from]):
+		return
+	var full := float(row["full_force"]) if from == "force_from" else 1.0
+	var _opened := music_dsp.kick(row, clampf(inverse_lerp(float(row[from]), full, strength), 0.0, 1.0), band_on_players())
 
 
 func _duck(amount: float, hold_seconds: float) -> void:
@@ -7001,11 +7004,12 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	_struck_by_shot = shot
 	if _is_futile(enemy):
 		return
+	var hard := force >= MixRows.HARD_BLOW_FORCE and kind in MixRows.HEAVY_STRIKES
 	if kind in ["stomp", "ram", "slam"]:
 		_ball_blow_at = clock
 		_chain_ball_hit()
-		if force >= MixRows.HARD_BLOW_FORCE:
-			_land_hard_blow()
+	if hard:
+		_land_hard_blow()
 	_answer_armour(enemy, shot)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
@@ -7019,12 +7023,13 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		if kind in ["stomp", "ram", "slam"]:
 			_pay_beat(enemy, kind)
 		return
-	var contact := kind in ["stomp", "ram", "slam"]
+	# A machine thrown this hard lands like the ball itself. A softer one is a small hit.
+	var contact := hard or kind in ["stomp", "ram", "slam"]
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0 + (Thunder.gun_db() if shot else 0.0)
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)
 	var sound := "" if contact or not _in_fight() else MixRows.LIGHT_HIT
-	if contact and force >= MixRows.HARD_BLOW_FORCE and _in_fight() and MixRows.HARD_BLOW["own_pitch"]:
+	if hard and _in_fight() and MixRows.HARD_BLOW["own_pitch"]:
 		play("enemy_struck", db, 1.0, "SFX", sound, -1, shot)
 	elif _on_posture_fight(enemy):
 		play("enemy_struck", db, _posture_note_ratio(enemy), "SFX", sound, -1, shot)
