@@ -386,6 +386,9 @@ test("only the affected tests play on the test engine, and every other game job 
     play.indexOf("compare.mjs") > 0 && play.indexOf("compare.mjs") < play.indexOf("cache/save@"),
     "an engine is kept only after it has played",
   );
+  const tests = /\n {2}TESTS: >-\n((?: {4}.*\n)+)/.exec(builder)[1].trim().split(/\s+/);
+  assert.ok(tests.length >= 12);
+  for (const name of tests) assert.ok(read(`sketches/core-loop/tests/${name}.gd`), name);
   assert.match(builder, /\n {2}push:\n {4}branches: \[t3\/trunk\]\n/);
   assert.doesNotMatch(
     setup,

@@ -3369,6 +3369,8 @@ async function runMain(registerCleanup) {
     log(
       `  ${result.test}: ${kind}${ledger ? " (a known-failing ledger flake: green on a later head run)" : ""}${newChecks.length ? ` (new failing checks: ${newChecks.join("; ")})` : ""}`,
     );
+    if (kind === "flaky" && testEngine.binary !== binary)
+      log(`  ${result.test}: red on the test engine and green on stock, so look at both logs`);
     if (kind === "stopped") return;
     if (kind === "no-verdict") noVerdict.push(result.test);
     else if (kind === "flaky") {
