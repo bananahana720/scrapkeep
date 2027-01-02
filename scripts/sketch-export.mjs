@@ -23,6 +23,7 @@ import {
   writeImportStamp,
 } from "./import-stamp.mjs";
 import { bakeKey, clearStaleBakes, keepBakes } from "./lib/bake-stamp.mjs";
+import { firstError } from "./lib/exit-noise.mjs";
 import { stageProject } from "./lib/split-materials.mjs";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import {
@@ -151,6 +152,15 @@ export function bootFailures(output) {
   if (!check) failures.push("no ACE_CHECK line in the boot output");
   else if (check[1] !== "true") failures.push("the sequencer reported the stems not ready");
   return failures;
+}
+
+export const PARK_BOOT = ["--headless", "--table=park", "--quit-after", "600"];
+
+export function parkBootFault({ status, stdout, stderr }, platform = process.platform) {
+  const said = stdout + stderr;
+  const error = firstError(said, platform);
+  if (status === 0 && !error) return null;
+  return `park table boot exit ${status}\n${error ?? ""}\n${said.slice(-1000)}`;
 }
 
 export function releaseGateFailures(output, status) {
@@ -844,23 +854,9 @@ async function main() {
       if (boot.status !== 0) failures.push("boot exit " + boot.status);
       if (failures.length > 0) fail(failures.join("; ") + "\n" + bootOutput.slice(-2000));
 
-      const parkBoot = run(exe, ["--headless", "--table=park", "--quit-after", "600"], {
-        cwd: outDir,
-        env: xdgEnv,
-      });
-      const parkText = parkBoot.stdout + parkBoot.stderr;
-      const parkErrors = parkText
-        .split("\n")
-        .filter((line) => /^(SCRIPT ERROR|ERROR)\b/.test(line));
-      if (parkBoot.status !== 0 || parkErrors.length > 0)
-        fail(
-          "park table boot exit " +
-            parkBoot.status +
-            "\n" +
-            parkErrors.join("\n") +
-            "\n" +
-            parkText.slice(-1000),
-        );
+      const park = run(exe, PARK_BOOT, { cwd: outDir, env: xdgEnv });
+      const parkFault = parkBootFault(park);
+      if (parkFault) fail(parkFault);
       const held = run(process.execPath, [packCheck, "--pack=" + exe]);
       if (held.status !== 0) fail((held.stdout + held.stderr).slice(-4000));
       console.log(held.stdout.trim());

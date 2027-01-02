@@ -120,10 +120,28 @@ export function emptySigns({ names, text }) {
   });
 }
 
-export function librariesMissing({ names, text }, beside) {
+// quirk: a Mac app keeps its pack in Resources and its libraries in Frameworks, beside the folder of its program.
+export function macPack(program) {
+  const resources = path.join(path.dirname(program), "../Resources");
+  return path.join(
+    resources,
+    readdirSync(resources).find((name) => name.endsWith(".pck")),
+  );
+}
+
+function besideProgram(pack) {
+  const folder = path.dirname(pack);
+  if (path.basename(folder) === "Resources")
+    return { system: "macos", beside: readdirSync(path.join(folder, "../Frameworks")) };
+  return pack.endsWith(".pck") ? null : { system: "linux", beside: readdirSync(folder) };
+}
+
+export function librariesMissing({ names, text }, { system, beside }) {
   return [...names].filter((name) => {
     if (!name.endsWith(".gdextension")) return false;
-    const libraries = [...text(name).matchAll(/^linux\.[^=]*=\s*"([^"]+)"/gm)];
+    const libraries = [
+      ...text(name).matchAll(new RegExp(`^${system}\\.[^=]*=\\s*"([^"]+)"`, "gm")),
+    ];
     return !libraries.some(([, library]) => beside.includes(path.posix.basename(library)));
   });
 }
@@ -166,12 +184,12 @@ export function checkPack(pack, { root = REPO_ROOT, out }) {
   const project = path.join(root, SKETCH);
   const files = gitExec(["ls-files", "-z"], { cwd: project }).split("\0").filter(Boolean);
   const opened = openPack(pack);
-  const program = !pack.endsWith(".pck");
+  const libraries = besideProgram(pack);
   const gone = [
     ...missingFromPack({ files, names: opened.names }),
     ...wordBreaksMissing(opened.names),
     ...emptySigns(opened).map((name) => `what ${name} points to`),
-    ...(program ? librariesMissing(opened, readdirSync(path.dirname(pack))) : []).map(
+    ...(libraries ? librariesMissing(opened, libraries) : []).map(
       (name) => `the library of ${name}, beside the program`,
     ),
   ];

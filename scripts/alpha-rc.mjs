@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { missingTools } from "./player-start.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { gitRun } from "./lib/git.mjs";
 import { freshXdgProfileEnv, withoutGodotBin } from "./lib/godot-runtime.mjs";
@@ -40,6 +41,7 @@ export const STEP_IDS = [
   "frametime",
   "redteam",
   "launch",
+  "start",
 ];
 
 export function parseArgs(argv) {
@@ -190,6 +192,13 @@ export function buildPlan(args, git, { find } = {}) {
       inline: "launch",
       appimage: appimage.path,
       needs: appimage.needs ?? null,
+    },
+    {
+      id: "start",
+      label: "AppImage played into the first park",
+      criterion: "opens from the app menu",
+      ...script("player-start.mjs", `--program=${appimage.path}`),
+      needs: appimage.needs ?? missingTools() ?? null,
     },
   ];
   for (const step of plan) if (args.skip.has(step.id)) step.needs = "skipped with --skip";

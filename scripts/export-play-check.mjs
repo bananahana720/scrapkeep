@@ -1,17 +1,9 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
-import { checkPack, godot, probeDifferences } from "./export-pack-check.mjs";
+import { checkPack, godot, macPack, probeDifferences } from "./export-pack-check.mjs";
 import { firstError } from "./lib/exit-noise.mjs";
 import { launch, played, userDir } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
@@ -106,16 +98,6 @@ function build(out) {
   return program;
 }
 
-// quirk: a Mac app keeps its pack in Resources, beside the folder of its program.
-function packOf(program) {
-  const resources = path.join(path.dirname(program), "../Resources");
-  if (!existsSync(resources)) return program;
-  return path.join(
-    resources,
-    readdirSync(resources).find((name) => name.endsWith(".pck")),
-  );
-}
-
 async function play(out, program, game, save) {
   if (save) cpSync(save, path.join(userDir(out), `self-play-${SAVE_NAME}`), { recursive: true });
   const child = launch(out, {
@@ -155,7 +137,9 @@ async function main() {
   console.log(out);
   const program = values.program ? path.resolve(values.program) : build(out);
   console.log(`program: ${program}`);
-  const { problems } = checkPack(packOf(program), { out });
+  const { problems } = checkPack(process.platform === "darwin" ? macPack(program) : program, {
+    out,
+  });
   console.log(`files: ${problems.length ? "FAIL" : "all there"}`);
   for (const problem of problems.slice(0, 40)) console.log(`  ${problem}`);
   let bad = problems.length;

@@ -21,6 +21,7 @@ import {
   metalCacheCount,
   musicToShip,
   isUniversal,
+  narrowLibraries,
   parseArgs,
   templatesDir,
 } from "./sketch-export-mac.mjs";
@@ -329,5 +330,23 @@ test("swapFilesProblem refuses to start when a swapped file differs from git", (
     assert.doesNotMatch(problem, /export_presets/);
   } finally {
     rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("every library of the app must be built for both kinds of Mac", () => {
+  const frameworks = mkdtempSync(path.join(os.tmpdir(), "mac-libraries-"));
+  try {
+    writeFileSync(path.join(frameworks, "libswarm.dylib"), "");
+    mkdirSync(path.join(frameworks, "libground.framework"));
+    const ground = path.join(frameworks, "libground.framework/libground");
+    const narrow = (groundSays, status = 0) =>
+      narrowLibraries(frameworks, (file) =>
+        file === ground ? { status, stdout: groundSays } : { status: 0, stdout: "x86_64 arm64\n" },
+      );
+    assert.deepEqual(narrow("x86_64 arm64\n"), []);
+    assert.deepEqual(narrow("arm64\n"), ["libground.framework"]);
+    assert.deepEqual(narrow("x86_64 arm64\n", 1), ["libground.framework"]);
+  } finally {
+    rmSync(frameworks, { recursive: true, force: true });
   }
 });

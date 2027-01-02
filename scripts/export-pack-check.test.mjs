@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
   emptySigns,
   librariesMissing,
+  macPack,
   missingFromPack,
   openPack,
   probeDifferences,
@@ -108,10 +109,28 @@ test("a whole pack lacks nothing, and each file taken out of it is named", () =>
 });
 
 test("a library must stand beside the program", () => {
-  assert.deepEqual(librariesMissing(asPack(SHIPPED), ["game", "libground.so"]), []);
-  assert.deepEqual(librariesMissing(asPack(SHIPPED), ["game"]), [
+  const linux = (...beside) => ({ system: "linux", beside });
+  assert.deepEqual(librariesMissing(asPack(SHIPPED), linux("game", "libground.so")), []);
+  assert.deepEqual(librariesMissing(asPack(SHIPPED), linux("game")), [
     "addons/ground/ground.gdextension",
   ]);
+});
+
+test("a Mac app needs the libraries for a Mac, and its pack is found in Resources", () => {
+  const text =
+    '[libraries]\nlinux.release.x86_64 = "res://bin/libground.so"\nmacos.release = "res://bin/libground.framework"';
+  const pack = asPack({ "ground.gdextension": text });
+  const mac = (...beside) => librariesMissing(pack, { system: "macos", beside });
+  assert.deepEqual(mac("libground.framework"), []);
+  assert.deepEqual(mac("libground.so"), ["ground.gdextension"]);
+  const app = mkdtempSync(path.join(os.tmpdir(), "mac-pack-"));
+  try {
+    for (const folder of ["MacOS", "Resources"]) mkdirSync(path.join(app, folder));
+    writeFileSync(path.join(app, "Resources/Game.pck"), "");
+    assert.equal(macPack(path.join(app, "MacOS/Game")), path.join(app, "Resources/Game.pck"));
+  } finally {
+    rmSync(app, { recursive: true, force: true });
+  }
 });
 
 test("a probe line that only the source prints is a difference, and a silent probe is no pass", () => {

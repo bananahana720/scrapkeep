@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
+import { macPack } from "./export-pack-check.mjs";
 import { STEM_HASHES, stemHashMismatches } from "./audio-gate.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { configuredGodotBin, isolatedHomeAndDataEnv } from "./lib/godot-runtime.mjs";
@@ -12,6 +13,8 @@ import {
   copyNotices,
   defaultStemsFrom,
   missingStems,
+  PARK_BOOT,
+  parkBootFault,
   parsePresets,
   selfPlayPresetText,
   trackedManifests,
@@ -23,7 +26,7 @@ const stemRoot = path.join(project, "assets/music_ace");
 export const MAC_PRESET = "macOS";
 const SHIPPED_PRESET = "Linux x64";
 export const APP_NAME = "Scrapkeep.app";
-const STEPPER = "libhorde_stepper.macos.template_release.universal.dylib";
+const packCheck = path.join(root, "scripts/export-pack-check.mjs");
 const TEMPLATE_VERSION = "4.7.2.stable";
 const errorLine = /^(SCRIPT ERROR|ERROR)\b/m;
 
@@ -139,6 +142,16 @@ export function stampFailures(output, sha) {
 export function isUniversal(archs) {
   const slices = archs.trim().split(/\s+/);
   return slices.includes("arm64") && slices.includes("x86_64");
+}
+
+// quirk: a framework is a folder that holds the library under its own name.
+export function narrowLibraries(frameworks, lipo) {
+  const names = readdirSync(frameworks).filter((name) => /\.(dylib|framework)$/.test(name));
+  return names.filter((name) => {
+    const inside = name.endsWith(".framework") ? path.basename(name, ".framework") : "";
+    const { status, stdout } = lipo(path.join(frameworks, name, inside));
+    return status !== 0 || !isUniversal(stdout);
+  });
 }
 
 export function metalCacheCount(output) {
@@ -364,11 +377,13 @@ async function main() {
   if (!baked)
     fail("no Metal shader cache files were packed, see " + path.join(outDir, "export.log"));
   console.log("Metal shader cache files packed: " + baked);
-  const stepper = path.join(app, "Contents/Frameworks", STEPPER);
-  const slices = run("lipo", ["-archs", stepper]);
-  if (slices.status !== 0 || !isUniversal(slices.stdout))
-    fail("missing universal swarm library: " + stepper + "\n" + slices.stderr);
   const exe = appExecutable(app);
+  const narrow = narrowLibraries(path.join(app, "Contents/Frameworks"), (file) =>
+    run("lipo", ["-archs", file]),
+  );
+  if (narrow.length) fail("not built for both kinds of Mac:\n" + narrow.join("\n"));
+  const held = run(process.execPath, [packCheck, "--pack=" + macPack(exe)], { env });
+  if (held.status !== 0) fail("the app lacks files\n" + held.stdout + held.stderr);
   if (args.selfPlay) {
     const rules = "scripts/challenge/fairness.json";
     await cp(path.join(root, rules), path.join(outDir, rules));
@@ -407,6 +422,11 @@ async function main() {
   failures.push(...stampFailures(bootText, sha));
   if (boot.status !== 0) failures.push("boot exit " + boot.status);
   if (failures.length > 0) fail(failures.join("; ") + "\n" + bootText.slice(-2000));
+  const parkHome = path.join(outDir, "park-home");
+  await mkdir(parkHome, { recursive: true });
+  const parkEnv = isolatedHomeAndDataEnv(parkHome, process.env);
+  const parkFault = parkBootFault(run(exe, PARK_BOOT, { cwd: outDir, env: parkEnv }));
+  if (parkFault) fail(parkFault);
 
   await writeFile(
     path.join(outDir, "BUILD.txt"),
