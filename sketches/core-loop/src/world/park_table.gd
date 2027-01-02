@@ -345,7 +345,9 @@ func _shoot(shot: Shot, by_throw := false) -> void:
 	if rules.take_prize(shot.id):
 		_pay_piece(shot)
 	if by_throw:
-		var _cogs: int = _ctx.build.call(&"give_cogs", shot.at, rules.thrown_pay())
+		var pay := rules.thrown_pay()
+		var _cogs: int = _ctx.build.call(&"give_cogs", shot.at, pay)
+		_ctx.events.table_throw_paid.emit(pay)
 	shot.flash = 1.0
 	_ctx.events.table_shot.emit(shot.id, shot.at, rules.mult)
 	_tell_phase(phase)

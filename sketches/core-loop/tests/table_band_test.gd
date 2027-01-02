@@ -35,9 +35,11 @@ class Table:
 	func _init(bus: GameEvents) -> void:
 		events = bus
 
-	func shoot(id: String) -> void:
+	func shoot(id: String, thrown := false) -> void:
 		var before := rules.phase
-		if rules.shoot(id):
+		if rules.shoot(id, thrown):
+			if thrown:
+				events.table_throw_paid.emit(rules.thrown_pay())
 			events.table_shot.emit(id, Vector3.ZERO, rules.mult)
 			_tell(before)
 
@@ -114,6 +116,7 @@ func _run() -> void:
 	await _the_parks_own_record()
 	await _no_gap_after_the_parks_own_record()
 	await _banked_peak()
+	await _thrown_in_peak()
 	await _one_long_loop()
 	quit(t.verdict())
 
@@ -611,6 +614,30 @@ func _banked_peak() -> void:
 		_play(audio, 4.0)
 		_eq("a pot banked %s the peak %s" % ["in" if late else "before", "brings its cadence" if late else "brings none"],
 			[paid > 0.0, table.rules.phase, "return" in _names(_came(audio.ace, from))], [true, "", late])
+		await _close(game)
+
+
+# A machine thrown through a shot is all that the peak pays. One thrown before the peak says nothing about it.
+func _thrown_in_peak() -> void:
+	for late: bool in [true, false]:
+		var game := _boot()
+		var audio := game.audio
+		var table := Table.new(game.events)
+		table.mode()
+		_play(audio, 2.5)
+		if not late:
+			table.shoot("d", true)
+		table.beat(TableRules.PEAK_WRECKS)
+		_play(audio, 2.0)
+		if late:
+			table.shoot("d", true)
+		var _lost := table.rules.lose()
+		_play(audio, 2.0)
+		var from := audio.ace.clock
+		table.time_out()
+		_play(audio, 4.0)
+		_eq("a throw through a shot %s the peak %s" % ["in" if late else "before", "brings its cadence" if late else "brings none"],
+			[table.rules.phase, "return" in _names(_came(audio.ace, from))], ["", late])
 		await _close(game)
 
 
