@@ -7670,7 +7670,7 @@ func _gun_shot(pitch: float, own_voice := "", slow := false) -> void:
 	_gun_pitch = pitch
 	_gun_told = paused
 	var own: Array = MixRows.GUN["own"].get(String(_weapon_cadence().get("trigger", "")), [])
-	var voice: String = _gun_voice if _gun_voice in own else (own_voice if own.is_empty() else own[0])
+	var voice: String = _gun_voice if _gun_voice in own else (own_voice if own_voice != "" or own.is_empty() else own[0])
 	_gun_voice = ""
 	if not paused:
 		return

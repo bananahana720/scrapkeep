@@ -14,7 +14,7 @@ const RATES := [60, 90, 120]
 const SHOT_EVERY_S := 0.25
 const GUN := ["shot_click", "cadence_sable_bolt", "cadence_sable_full", "cadence_cannon_rail", "cadence_cannon_barrage", "weapon_zap",
 	"wf_rivet_shot", "wf_kest_lob", "wf_tarn_shear", "wf_tally_stamp", "wf_cannon_pulse", "wf_patch_fork"]
-const SLOW_SHOT_EVERY_S := 0.6
+const SLOW_SHOT_EVERY_S := 0.3
 
 var _t := T.new("gun_rhythm_test")
 var _game
@@ -102,7 +102,7 @@ func _stream(hz: int) -> void:
 
 
 func _own_voices() -> void:
-	for row in [[Weapons.ARC_CASTER, "cadence_sable_bolt"], [Weapons.PYLON_TURRET, "cadence_sable_bolt"], [Weapons.CANNON_LANE, "cadence_cannon_rail"], [Weapons.CLAW_SWEEP, "wf_tarn_shear"],
+	for row in [[Weapons.ARC_CASTER, "cadence_sable_bolt"], [Weapons.PYLON_TURRET, "cadence_sable_bolt"], [Weapons.CANNON_LANE, "wf_cannon_pulse"], [Weapons.CLAW_SWEEP, "wf_tarn_shear"],
 			[Weapons.RAPID_LASER, "wf_rivet_shot"], [Weapons.LEDGER_READER, "wf_tally_stamp"], [Weapons.STICKY_CHARGE, "wf_kest_lob"]]:
 		_hold(row[0])
 		_pause()
@@ -112,7 +112,7 @@ func _own_voices() -> void:
 		_hold(weapon)
 		_pause()
 		var told := _fire(60, 3.0, true, SLOW_SHOT_EVERY_S).map(func(one): return one[1][1])
-		_t.check("%s: every shot of a slow gun is heard whole, and no click between two" % weapon, told.size() == 5 and told.all(func(id): return id == told[0] and id != "shot_click"), str(told))
+		_t.check("%s: every shot of a slow gun is heard whole, and no click between two" % weapon, told.size() == 10 and told.all(func(id): return id == told[0] and id != "shot_click"), str(told))
 	_hold(Weapons.CANNON_LANE)
 	_pause()
 	_audio.cue_log.clear()
