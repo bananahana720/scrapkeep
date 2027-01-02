@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { isMain, REPO_ROOT } from "./lib/cli.mjs";
+import { claimState, settleState } from "./lib/run-state.mjs";
 import { requireGodotBinary, withXdgDataHome } from "./lib/godot-runtime.mjs";
 
 const HELP = `The swap test: does each pilot do best with their own way to play?
@@ -25,7 +26,6 @@ export function rowsOf(log) {
   return [...log.matchAll(/^swap \| (\{.*\})$/gm)].map((found) => JSON.parse(found[1]));
 }
 
-/** One cell for each pilot and way: what the seeds say together. */
 export function table(rows, seconds) {
   const cells = {};
   for (const row of rows) {
@@ -58,7 +58,6 @@ export function table(rows, seconds) {
   );
 }
 
-/** The way that beats most machines for a pilot. */
 export function bestWay(ways) {
   return Object.entries(ways).sort((a, b) => b[1].perMinute - a[1].perMinute)[0][0];
 }
@@ -66,7 +65,7 @@ export function bestWay(ways) {
 function play(job, folder, godot) {
   return new Promise((resolve) => {
     const home = path.join(folder, "saves", job.name);
-    mkdirSync(home, { recursive: true });
+    claimState(home);
     const args = [
       "--headless",
       "--fixed-fps",
@@ -92,10 +91,12 @@ function play(job, folder, godot) {
     child.on("close", () => {
       clearTimeout(limit);
       writeFileSync(path.join(folder, `${job.name}.log`), log);
+      const sound = log.includes("swap done") && !/SCRIPT ERROR/.test(log);
+      settleState(home, { ok: sound, text: log });
       resolve({
         job,
         rows: rowsOf(log),
-        sound: log.includes("swap done") && !/SCRIPT ERROR/.test(log),
+        sound,
       });
     });
   });
