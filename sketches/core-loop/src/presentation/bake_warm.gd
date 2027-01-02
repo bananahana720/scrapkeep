@@ -1707,14 +1707,6 @@ static func kind_of(kit: Script) -> String:
 	return kit.resource_path.get_file().get_basename()
 
 
-static func held_has(path: String) -> bool:
-	return _held.has(path)
-
-
-func queue_items() -> Array:
-	return _queue.duplicate()
-
-
 func is_warmed() -> bool:
 	return is_asked() and _parked.is_empty()
 
