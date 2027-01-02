@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js scripts/*.test.mjs scripts/lib/*.test.mjs scripts/lib/*.test.ts scripts/gate/*.test.mjs scripts/gauntlet/*.test.mjs scripts/ci/*.test.mjs scripts/challenge/*.test.mjs scripts/redteam/*.test.mjs scripts/hooks/*.test.mjs scripts/engine-starter/*.test.mjs project-guide/handoff/sitting-kit/*.test.mjs",
+    "test": "node --test tests/*.test.js scripts/*.test.mjs scripts/*.test.ts scripts/lib/*.test.mjs scripts/lib/*.test.ts scripts/gate/*.test.mjs scripts/gauntlet/*.test.mjs scripts/ci/*.test.mjs scripts/challenge/*.test.mjs scripts/redteam/*.test.mjs scripts/hooks/*.test.mjs scripts/engine-starter/*.test.mjs project-guide/handoff/sitting-kit/*.test.mjs",
     "lint:js": "oxlint -c scripts/ci/oxlint.json scripts tests tools project-guide/handoff/sitting-kit .agents/hooks",
     "format": "node scripts/ci/format-changed.mjs --all --write",
     "format:check": "node scripts/ci/format-changed.mjs --all",
@@ -15,7 +15,7 @@
     "prepare": "node scripts/hooks/install.mjs",
     "check:project": "node scripts/check-project.mjs",
     "check:node-arch": "node scripts/check-node-arch.mjs",
-    "check:python": "node scripts/check-python.mjs",
+    "check:python": "node scripts/check-python.ts",
     "check:docs": "node scripts/check-docs.mjs",
     "check:doubles": "node scripts/double-keys.mjs",
     "check:briefs": "node scripts/brief-check.mjs",

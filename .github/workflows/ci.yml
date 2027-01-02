@@ -34,6 +34,9 @@ env:
   GODOT_VERSION: '4.7.2-stable'
   GODOT_ZIP_SHA512: '9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65'
   GODOT_BIN_SHA256: '8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e'
+  RUFF_VERSION: '0.17.5'
+  RUFF_TAR_SHA256_X64: '7d261fc981a784668e19e9fa6ad437bfd95b67f2dc263fc1eab87d54d72fcc90'
+  RUFF_TAR_SHA256_ARM64: '4d959d4322a8cd3effe11e9fc6743da1dbb41cd0b2476e433b6e6bfd9a69b626'
   # A pull request is checked out as its merge into today's trunk, so that commit's first parent is what it is compared
   # with. GitHub's own pull_request.base.sha can be days old, and then the trunk's new files count as the change's.
   PR_BASE_SHA: HEAD^1
@@ -151,6 +154,39 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore ruff binary cache
+        id: ruff-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/scrapkeep-ruff-${{ env.RUFF_VERSION }}
+          key: ${{ runner.os }}-${{ runner.arch }}-ruff-${{ env.RUFF_VERSION }}-${{ env.RUFF_TAR_SHA256_X64 }}
+
+      - name: Install pinned ruff on cache miss and add to PATH
+        shell: bash
+        env:
+          RUFF_DIR: ${{ runner.temp }}/scrapkeep-ruff-${{ env.RUFF_VERSION }}
+          CACHE_HIT: ${{ steps.ruff-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          if [[ "$CACHE_HIT" != "true" || ! -x "$RUFF_DIR/ruff" ]]; then
+            mkdir -p "$RUFF_DIR"
+            case "$(uname -m)" in
+              x86_64) target="x86_64-unknown-linux-gnu"; sha="$RUFF_TAR_SHA256_X64" ;;
+              aarch64|arm64) target="aarch64-unknown-linux-gnu"; sha="$RUFF_TAR_SHA256_ARM64" ;;
+              *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
+            esac
+            archive="$RUFF_DIR/ruff.tar.gz"
+            curl --fail --silent --show-error --location --retry 3 \
+              --output "$archive" \
+              "https://github.com/astral-sh/ruff/releases/download/${RUFF_VERSION}/ruff-${target}.tar.gz"
+            printf '%s  %s\n' "$sha" "$archive" | sha256sum --check --quiet
+            tar -xzf "$archive" --strip-components=1 -C "$RUFF_DIR" "ruff-${target}/ruff"
+            rm -f "$archive"
+            chmod 0755 "$RUFF_DIR/ruff"
+          fi
+          printf '%s\n' "$RUFF_DIR" >> "$GITHUB_PATH"
+          "$RUFF_DIR/ruff" --version
 
       - name: Check TLA+ formal sync manifest (budget 5s)
         run: |
@@ -348,6 +384,39 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore ruff binary cache
+        id: ruff-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/scrapkeep-ruff-${{ env.RUFF_VERSION }}
+          key: ${{ runner.os }}-${{ runner.arch }}-ruff-${{ env.RUFF_VERSION }}-${{ env.RUFF_TAR_SHA256_X64 }}
+
+      - name: Install pinned ruff on cache miss and add to PATH
+        shell: bash
+        env:
+          RUFF_DIR: ${{ runner.temp }}/scrapkeep-ruff-${{ env.RUFF_VERSION }}
+          CACHE_HIT: ${{ steps.ruff-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          if [[ "$CACHE_HIT" != "true" || ! -x "$RUFF_DIR/ruff" ]]; then
+            mkdir -p "$RUFF_DIR"
+            case "$(uname -m)" in
+              x86_64) target="x86_64-unknown-linux-gnu"; sha="$RUFF_TAR_SHA256_X64" ;;
+              aarch64|arm64) target="aarch64-unknown-linux-gnu"; sha="$RUFF_TAR_SHA256_ARM64" ;;
+              *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
+            esac
+            archive="$RUFF_DIR/ruff.tar.gz"
+            curl --fail --silent --show-error --location --retry 3 \
+              --output "$archive" \
+              "https://github.com/astral-sh/ruff/releases/download/${RUFF_VERSION}/ruff-${target}.tar.gz"
+            printf '%s  %s\n' "$sha" "$archive" | sha256sum --check --quiet
+            tar -xzf "$archive" --strip-components=1 -C "$RUFF_DIR" "ruff-${target}/ruff"
+            rm -f "$archive"
+            chmod 0755 "$RUFF_DIR/ruff"
+          fi
+          printf '%s\n' "$RUFF_DIR" >> "$GITHUB_PATH"
+          "$RUFF_DIR/ruff" --version
 
       - name: Detect Ubuntu release for apt cache key
         if: matrix.shard == 1
