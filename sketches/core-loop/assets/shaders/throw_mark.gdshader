@@ -12,11 +12,14 @@ uniform float closes = 0.0;
 uniform float met = 0.0;
 uniform float shows = 1.0;
 uniform float size = 1.5;
+// 1 where it marks a place: it lies on the ground there.
+uniform float lies = 0.0;
 
 void vertex() {
 	vec3 at = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
 	MODELVIEW_MATRIX = mat4(1.0);
-	VERTEX = at + vec3((UV.x - 0.5) * 2.0 * size, (0.5 - UV.y) * 2.0 * size, 0.0);
+	vec2 to = vec2(UV.x - 0.5, 0.5 - UV.y) * 2.0 * size;
+	VERTEX = at + mix(vec3(to, 0.0), (VIEW_MATRIX * vec4(to.x, 0.0, -to.y, 0.0)).xyz, lies);
 }
 
 float band(float r, float at, float wide) {
