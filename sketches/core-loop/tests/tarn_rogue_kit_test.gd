@@ -6,6 +6,7 @@ extends SceneTree
 # takes speed from a rolling ball; a whole blow that hits gives the claw line back; going out winds the next one;
 # and the dial says which button has the claw line and which the hook.
 
+@warning_ignore_start("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_call_argument", "unsafe_cast")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -64,9 +65,9 @@ func _boot() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
-	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	_game.presentation.juice.hit_stop_sink = func(_stop: float) -> void: pass
 	_blow_out = _game.combat.blow_out
-	_blow_out.blew.connect(func(_at: Vector3, _radius: float, wind: float, hits: int): _blows.append([wind, hits]))
+	_blow_out.blew.connect(func(_where: Vector3, _radius: float, wind: float, hits: int) -> void: _blows.append([wind, hits]))
 	await _ticks(5)
 	_spot = _ground(Vector3.ZERO)
 	# Level from side to side, and no steeper than a gentle slope along the way the ball rolls.
@@ -211,8 +212,8 @@ func _claw_back() -> void:
 	_t.check("a whole blow at nobody keeps the claw line spent", got[0] >= BlowOut.WHOLE and got[1] == 0
 			and not _player.abilities.ready(AbilityState.MOVEMENT), "wind and hits %s" % [got])
 	_fresh()
-	var round := [Vector3(0.0, 0.0, 3.0), Vector3(3.0, 0.0, 0.0)]
-	_machines(round)
+	var about := [Vector3(0.0, 0.0, 3.0), Vector3(3.0, 0.0, 0.0)]
+	_machines(about)
 	await _ticks(5)
 	got = await _blow_spent()
 	_t.check("a whole blow that hits gives the claw line back", got[0] == 1.0 and got[1] > 0
@@ -221,7 +222,7 @@ func _claw_back() -> void:
 	# The first blow hurled them off: stand new ones in reach of a weak one.
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
-	_machines(round)
+	_machines(about)
 	_player.reset_to(_spot)
 	await _ticks(3)
 	got = await _blow_spent()

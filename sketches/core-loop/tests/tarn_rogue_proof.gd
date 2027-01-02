@@ -11,7 +11,7 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # --mix=guns: machines that shoot and strike more.
 # --pack=N: how many stand together. --health=X: their health times this.
 # --kit=old|rogue --play=NAME --seconds=N --luck=FIRST_SEED --trials=N --crowd=N
-@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument")
+@warning_ignore_start("integer_division", "unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
@@ -229,8 +229,6 @@ func _think(who: String, field: Array) -> void:
 	var ready: bool = player.abilities.ready(AbilityState.MOVEMENT)
 	var reach: float = _game.combat.blow_out.radius() if _rogue else 5.0
 	var close := _near(field, ball, reach * 0.9)
-	# A hand waits for the middle of the crowd: as many in reach as stand round the one it goes for.
-	var full_house := maxi(2, roundi(_near(field, goal.global_position, reach * 0.9) * 0.8))
 	match who:
 		"rogue":
 			if not _rogue:
@@ -263,8 +261,8 @@ func _think(who: String, field: Array) -> void:
 			if ready and to.length() > 5.0:
 				press[claw] = true
 		"circles":
-			var round := look.cross(Vector3.UP)
-			wish = (round + look * clampf((to.length() - CIRCLE_M) / 8.0, -1.0, 1.0)).normalized()
+			var along := look.cross(Vector3.UP)
+			wish = (along + look * clampf((to.length() - CIRCLE_M) / 8.0, -1.0, 1.0)).normalized()
 			if close >= 1 or rings:
 				press["fire_pressed"] = true
 		"rams":

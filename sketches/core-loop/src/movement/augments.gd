@@ -356,7 +356,9 @@ static func _blink_clear(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQu
 static func _claw_pull(kit, tuning, intent, aim: Basis, body_state) -> void:
 	if not kit.on(CLAW_PULL) or not (intent.movement_pressed or kit.movement_buffer > 0.0):
 		return
-	if kit.knob("claw_leap") or (kit.leaps() and is_instance_valid(kit.leap_aim)):
+	var moves: AbilityState = kit.abilities
+	var leaps: bool = moves.cap(AbilityState.MOVEMENT, "leaps", false)
+	if kit.knob("claw_leap") or (leaps and is_instance_valid(kit.leap_aim)):
 		_claw_leap(kit, tuning, body_state)
 		return
 	if not kit.abilities.spend(AbilityState.MOVEMENT):
@@ -374,7 +376,7 @@ static func _claw_pull(kit, tuning, intent, aim: Basis, body_state) -> void:
 			pull = to_plant.normalized()
 	var speed := maxf(Vector2(v.x, v.z).length(), tuning.f("dash_impulse") * CLAW_PULL_SCALE)
 	var velocity := pull * speed
-	velocity.y = maxf(pull.y * speed, maxf(v.y, kit.abilities.cap(AbilityState.MOVEMENT, "lift")) if kit.leaps() else CLAW_PULL_LIFT)
+	velocity.y = maxf(pull.y * speed, maxf(v.y, moves.cap(AbilityState.MOVEMENT, "lift")) if leaps else CLAW_PULL_LIFT)
 	body_state.linear_velocity = velocity
 	kit.facts.append(["dashed", [dir]])
 

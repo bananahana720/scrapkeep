@@ -10,6 +10,10 @@ extends Node
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Context := preload("res://src/core/context.gd")
+const Effects := preload("res://src/combat/effects.gd")
+const Indicator := preload("res://src/movement/indicator.gd")
+const MachineThrow := preload("res://src/combat/machine_throw.gd")
+const Pattern := preload("res://src/combat/pattern.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
@@ -43,14 +47,14 @@ func setup(ctx_ref: Context, combat_ref: Node) -> void:
 	name = "BlowOut"
 	ctx = ctx_ref
 	combat = combat_ref
-	ctx.events.machine_thrown.connect(_thrown)
+	SignalLifetime.listen(self, ctx.events.machine_thrown, _thrown)
 	SignalLifetime.listen(self, ctx.events.stage_entered, func(_stage: int, _retry: bool) -> void: reset())
 	SignalLifetime.listen(self, ctx.events.stage_content_cleared, func(_reason: String) -> void: reset())
-	ctx.events.player_died.connect(reset)
+	SignalLifetime.listen(self, ctx.events.player_died, reset)
 
 
 func fitted() -> bool:
-	return ctx.player.abilities.cap(AbilityState.WEAPON, "blows_out", false)
+	return _moves().cap(AbilityState.WEAPON, "blows_out", false)
 
 
 func reset() -> void:
@@ -58,7 +62,7 @@ func reset() -> void:
 	_wound = 0.0
 	_far = 0.0
 	_rest = 0.0
-	ctx.player.indicator.clear(LAYER)
+	_marks().clear(LAYER)
 
 
 # 0 right after a blow, 1 when the next one is whole.
@@ -77,15 +81,23 @@ func step(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	if _from.is_finite():
 		var far := (ball - _from).slide(Vector3.UP).length()
-		_wound += maxf(0.0, far - _far) * (Weapons.OVERDRIVE_RATE if combat.in_frenzy() else 1.0)
+		_wound += maxf(0.0, far - _far) * (Weapons.OVERDRIVE_RATE if combat.call("in_frenzy") else 1.0)
 		_far = maxf(_far, far)
 	if ctx.player.intent.fire_pressed:
 		_blow(ball, 1.0)
 	_show_reach(ball)
 
 
-func _pattern() -> Resource:
-	return combat.pattern_of(Weapons.CLAW_SWEEP)
+func _moves() -> AbilityState:
+	return ctx.player.abilities
+
+
+func _marks() -> Indicator:
+	return ctx.player.indicator
+
+
+func _pattern() -> Pattern:
+	return combat.call("pattern_of", Weapons.CLAW_SWEEP)
 
 
 func _share(key: String) -> float:
@@ -104,35 +116,40 @@ func _blow(at: Vector3, most: float) -> void:
 	var wound := wind()
 	var reach := radius()
 	# A half wound blow has a quarter of the force: two of them are no match for a whole one.
-	var force: float = lerpf(DAMAGE.x, DAMAGE.y * most, wound * wound) * _share("damage") * float(_pattern().count) * combat.damage_mod(Weapons.CLAW_SWEEP)
+	var force: float = lerpf(DAMAGE.x, DAMAGE.y * most, wound * wound) * _share("damage") * float(_pattern().count) * float(combat.call("damage_mod", Weapons.CLAW_SWEEP))
 	var knock := lerpf(KNOCK.x, KNOCK.y, wound * wound) * _share("knock")
 	_rest = AGAIN_S
 	_from = ctx.player.ball_position()
 	_wound = 0.0
 	_far = 0.0
 	var hits := 0
-	for enemy: Node3D in combat.nearest_enemies(at, reach, 64):
-		if combat.machine_throw.has(enemy.get_instance_id()) or (enemy.has_method("is_dead") and enemy.is_dead()):
+	var throws: MachineThrow = combat.get("machine_throw")
+	var near: Array[Node3D] = combat.call("nearest_enemies", at, reach, 64)
+	for enemy in near:
+		if throws.has(enemy.get_instance_id()) or (enemy.has_method("is_dead") and enemy.call("is_dead")):
 			continue
 		hits += 1
-		if (enemy.has_method("fight") and enemy.call("fight") == "posture") or combat.target_class(enemy) == "boss":
-			combat.strike(enemy, "claw", force, "", "weapon")
+		if (enemy.has_method("fight") and enemy.call("fight") == "posture") or combat.call("target_class", enemy) == "boss":
+			var _struck: Variant = combat.call("strike", enemy, "claw", force, "", "weapon")
 			continue
 		var away := (enemy.global_position - at).slide(Vector3.UP)
-		combat.apply_kit_hit(enemy, "claw", force, away.normalized() + Vector3.UP * LIFT, {"knock": knock, "source": "weapon", "impact": "slam"})
+		combat.call("apply_kit_hit", enemy, "claw", force, away.normalized() + Vector3.UP * LIFT, {"knock": knock, "source": "weapon", "impact": "slam"})
 	ctx.break_props(at, reach, "claw_sweep")
-	combat.effects.ring(at, reach, ctx.player.class_color())
-	combat.effects.shockwave(at, reach, ctx.player.class_color())
-	ctx.events.shot_fired.emit(Weapons.CLAW_SWEEP, at, at + combat.flat_aim() * reach)
+	var drawn: Effects = combat.get("effects")
+	drawn.ring(at, reach, ctx.player.class_color())
+	drawn.shockwave(at, reach, ctx.player.class_color())
+	var aim: Vector3 = combat.call("flat_aim")
+	ctx.events.shot_fired.emit(Weapons.CLAW_SWEEP, at, at + aim * reach)
 	if hits > 0 and wound >= WHOLE:
-		ctx.player.abilities.grant(AbilityState.MOVEMENT)
+		_moves().grant(AbilityState.MOVEMENT)
 	if hits > 0:
 		ctx.player.keep_chain()
 	blew.emit(at, reach, wound, hits)
 
 
 func _show_reach(ball: Vector3) -> void:
-	if combat.nearest_enemies(ball, SHOWN_M, 1).is_empty():
-		ctx.player.indicator.clear(LAYER)
+	var near: Array[Node3D] = combat.call("nearest_enemies", ball, SHOWN_M, 1)
+	if near.is_empty():
+		_marks().clear(LAYER)
 		return
-	ctx.player.indicator.set_shape(LAYER, ctx.player.yours({"kind": "ring", "centre": ball, "radius": radius(), "full_radius": RADIUS.y, "fill": wind()}))
+	_marks().set_shape(LAYER, ctx.player.yours({"kind": "ring", "centre": ball, "radius": radius(), "full_radius": RADIUS.y, "fill": wind()}))
