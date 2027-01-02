@@ -343,7 +343,7 @@ static func _apply_world(world: Dictionary) -> void:
 	sun.directional_shadow_max_distance = spec.shadow_distance
 	sun.directional_shadow_mode = spec.shadow_mode
 	sun.shadow_normal_bias = 0.65
-	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_blend_splits = false
 	if viewport != null:
 		viewport.msaa_3d = spec.msaa
 		viewport.mesh_lod_threshold = spec.lod_threshold
