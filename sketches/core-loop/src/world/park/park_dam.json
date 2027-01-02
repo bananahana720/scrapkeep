@@ -490,7 +490,8 @@
   {"id": "dam_yard_stop", "kind": "stop", "at": [164, 552], "yaw_deg": -90, "beside": "glove", "beside_at": [161, 555]}
  ],
  "survival_rows": [
-  {"id": "shelf_yard", "form": "yard", "at": [36, -307]}
+  {"id": "shelf_yard", "form": "yard", "at": [36, -307]},
+  {"id": "slot_yard", "form": "yard", "at": [-78, 210]}
  ],
  "rake_rows": [
   {"id": "headrace_rake", "at": [128, -222], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 10, "hangs": {"kind": "chaser", "up_m": 9}, "crew": "activity_camp_domes_camp", "feed": [[114, -262], [113, -255], [109.5, -248], [107.2, -243.5], [106.7, -240], [106.6, -236], [106.6, -223.6]]}
@@ -568,7 +569,7 @@
   {"id": "dam_relay_drums", "tier": 1, "at": [44.0, 120.51, -264.0], "size": [1.2, 1.1, 1.2], "yaw_deg": 0.0},
   {"id": "dam_relay_shanty", "tier": 2, "at": [-36.0, 108.43, 12.0], "size": [2.8, 2.4, 2.4], "yaw_deg": 0.0},
   {"id": "dam_relay_wall", "tier": 3, "at": [-11.0, 124.62, -331.0], "size": [3.6, 2.6, 1.1], "yaw_deg": 0.0},
-  {"id": "dam_shelf_yard_crates", "tier": 1, "at": [24.0, 123.26, -320.0], "size": [1.4, 1.0, 1.4], "yaw_deg": 0.0},
+  {"id": "dam_shelf_yard_crates", "tier": 1, "at": [20.0, 123.36, -322.0], "size": [1.4, 1.0, 1.4], "yaw_deg": 0.0},
   {"id": "dam_shelf_yard_barricade", "tier": 2, "at": [92.0, 123.29, -308.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 90.0},
   {"id": "dam_slot_yard_shanty", "tier": 2, "at": [-30.0, 105.37, 85.0], "size": [2.8, 2.4, 2.4], "yaw_deg": 0.0},
   {"id": "dam_slot_yard_tank", "tier": 3, "at": [-16.0, 104.59, 109.0], "size": [2.6, 2.8, 2.6], "yaw_deg": 0.0},
