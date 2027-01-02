@@ -266,7 +266,8 @@ func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: C
 		child.queue_free()
 	_swap = null
 	for i in nodes.size():
-		var card := TreeCard.new(nodes[i], "key_%d" % (i + 1), color, pick_depth, _world_one(), _shell(), TreeCard.WorldOneCards.SET_PIECE_LINES, class_id, offer_kind)
+		var card := TreeCard.new(nodes[i], "key_%d" % (i + 1), color, pick_depth, _world_one(), _shell(), TreeCard.WorldOneCards.SET_PIECE_LINES, class_id, offer_kind,
+			TreeCard.UpgradeTree.ended_by(class_id, String(nodes[i]["id"]), path))
 		var tool := CraftTurns.tool(card.node_id())
 		if tool != "" and _hud() != null:
 			card.tool_sign = _hud().tool_sign(tool)

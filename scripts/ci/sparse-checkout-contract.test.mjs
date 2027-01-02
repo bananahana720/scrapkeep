@@ -169,6 +169,7 @@ const CONTRACTS = {
       "scripts/lib/motion-against.mjs",
       "scripts/lib/motion-measure.mjs",
       "scripts/lib/motion-rigs.mjs",
+      "scripts/lib/say-red.mjs",
       "scripts/ci/check-budget.mjs",
       "sketches/core-loop/assets/registry.json",
       "sketches/core-loop/assets/models/park/props/dam/barrel.glb",

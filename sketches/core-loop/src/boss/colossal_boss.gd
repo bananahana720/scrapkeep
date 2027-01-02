@@ -504,13 +504,13 @@ func rescue_point(near = null) -> Vector3:
 # The free place nearest to `wish`. A boss with a place of its own for a ball that comes back asks here with that one.
 func safe_place(wish: Vector3) -> Vector3:
 	return SafeReturn.place(pad.get_world_3d().direct_space_state, wish, pad.global_position, may_set_down,
-		warden.global_position if is_instance_valid(warden) else pad.global_position)
+		warden.global_position if is_instance_valid(warden) else pad.global_position, active_hazards())
 
 
 func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
 	if not is_instance_valid(pad):
 		return rolling.slide(Vector3.UP)
-	return SafeReturn.way(pad.get_world_3d().direct_space_state, landing, rolling, pad.global_position)
+	return SafeReturn.way(pad.get_world_3d().direct_space_state, landing, rolling, pad.global_position, active_hazards())
 
 
 # Whether a ball may come down at this point of the floor now. A boss adds what the physics cannot show: parts that are on

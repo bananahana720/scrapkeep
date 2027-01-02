@@ -53,6 +53,7 @@ import {
   batchTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
+import { sayRed } from "./lib/say-red.mjs";
 import { isNamed, judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { findLedgerXpasses, readLedger, xpassLines } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
@@ -134,6 +135,7 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --base-check       also run a red test at the base; --no-base-check never does
   --receipt <name>   name of the result file (default fast)
   --ci-godot-only    leave the Node stages to CI
+  --joined           a batch of finished pull requests: a slow new test is named, not red
   --owe <file>       write the tests that still need a full run into this file; only for a caller that plays it next
   --full <file>      play the tests of that file alone and to their end; exit 1 or 124 if one does not pass,
                      but a test that fails the same checks at the base is named and not counted
@@ -336,6 +338,7 @@ export function parseArgs(argv) {
     shuffle: false,
     seed: null,
     ciGodotOnly: false,
+    joined: false,
     shard: null,
     pre: [],
     tests: [],
@@ -360,6 +363,7 @@ export function parseArgs(argv) {
     else if (arg === "--no-batch") options.batch = false;
     else if (arg === "--shuffle") options.shuffle = true;
     else if (arg === "--ci-godot-only") options.ciGodotOnly = true;
+    else if (arg === "--joined") options.joined = true;
     else if (arg === "--shard") {
       if (i + 1 >= argv.length) throw new Error("--shard requires INDEX/TOTAL");
       const raw = argv[++i];
@@ -1021,15 +1025,23 @@ function labelOf(lines, at) {
   return lines[at].replace(/->\s*FAIL.*$/, "").trim();
 }
 
+// quirk: Godot names an unnamed node by a counter ("@Node3D@8317") that differs in every run; a second one is counted.
 export function failingChecks(output) {
-  return [
-    ...new Set(
-      output
-        .replace(/\r/g, "")
-        .split("\n")
-        .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
-    ),
-  ].sort();
+  const labels = new Set(
+    output
+      .replace(/\r/g, "")
+      .split("\n")
+      .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
+  );
+  const seen = new Map();
+  return [...labels]
+    .map((label) => {
+      const name = label.replace(/(@\w+@)\d+/g, "$1");
+      if (name === label) return label;
+      seen.set(name, (seen.get(name) ?? 0) + 1);
+      return seen.get(name) === 1 ? name : `${name} (${seen.get(name)})`;
+    })
+    .sort();
 }
 
 const TOLD_REDS = 12;
@@ -1359,6 +1371,14 @@ export function slowNewTests(results, isNew, sourceOfTest, options) {
     .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > limitMs)
     .filter(({ test }) => !/^# slow: \S+/m.test(sourceOfTest(test)))
     .map(({ test, ms }) => `${test} took ${Math.round(ms / 1000)} s`);
+}
+
+// quirk: GitHub's machines differ in speed; red over this in a batch costs everybody in it a whole new run.
+export function slowTestsVerdict(slow, { joined, ciGodotOnly }) {
+  if (slow.length === 0) return { ok: true };
+  const limitS = Math.round(newTestLimitMs({ ciGodotOnly }) / 1000);
+  const ask = `${slow.join(", ")}; ${limitS} s is the limit, or say why near its top: # slow: <why>`;
+  return joined ? { ok: true, note: `only reported in a batch: ${ask}` } : { ok: false, note: ask };
 }
 
 export function guardFindings(index, known, changes, { touched, isNew }) {
@@ -2496,7 +2516,10 @@ async function runMain(registerCleanup) {
     receipt.stages.push({ name, ok, ms: Date.now() - started, ...detail });
     const word = ok ? "PASS" : detail.no_verdict ? "NO VERDICT" : "FAIL";
     log(`${word} ${name}${detail.note ? ` (${detail.note})` : ""}`);
-    if (!ok) receipt.ok = false;
+    if (!ok) {
+      receipt.ok = false;
+      sayRed(name, detail.note ?? "");
+    }
     return ok;
   };
   let baseTree = null;
@@ -2828,7 +2851,7 @@ async function runMain(registerCleanup) {
           lost.push(
             `${test}: nothing ever runs ${flag}; add "# PLANT ${flag} -> [the check it turns red]"`,
           );
-      for (const line of lost) log(`  ${line}`);
+      for (const line of lost) log(`  to say: ${line}`);
       stage("tests say what they guard and what turns them red", lost.length === 0, {
         note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
@@ -3486,11 +3509,8 @@ async function runMain(registerCleanup) {
   }
   if (!namedMode && results.some(({ test }) => newTests.has(test))) {
     const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test), options);
-    stage("new tests are quick", slow.length === 0, {
-      note: slow.length
-        ? `${slow.join(", ")}; ${Math.round(newTestLimitMs(options) / 1000)} s is the limit, or say why near its top: # slow: <why>`
-        : undefined,
-    });
+    const { ok, note } = slowTestsVerdict(slow, options);
+    stage("new tests are quick", ok, { note });
   }
   if (prRed) {
     log(prRed.tail);
@@ -3596,7 +3616,7 @@ if (isMain(import.meta.url)) {
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
   } else {
-    if (!process.argv.some((arg) => arg === "--dry-run" || arg === "--list")) {
+    if (!process.argv.some((arg) => ["--dry-run", "--list", "--guards-only"].includes(arg))) {
       await enterQueue({ cores: CORES.fast, kind: "headless", label: "fast" });
     }
     main();
