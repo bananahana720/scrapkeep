@@ -10,6 +10,7 @@ extends SceneTree
 const AceStub := preload("res://tools/support/ace_stub.gd")
 const AudioDirector := preload("res://src/presentation/audio.gd")
 const Game := preload("res://src/game.gd")
+const Recording := preload("res://src/presentation/recording.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 # Taken before a hit makes its room, behind the filter that is always first on these buses.
 const BEFORE := {"drums_before": "AceDrums", "bass_before": "AceBass", "tune_before": "AceOther"}
@@ -40,6 +41,9 @@ func _initialize() -> void:
 	if not _out.is_absolute_path():
 		printerr("hit_room: needs -- --out=<absolute folder>")
 		quit(2)
+		return
+	if not Recording.may_start(true):
+		quit(Recording.REFUSED)
 		return
 	_run.call_deferred()
 

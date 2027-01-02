@@ -15,6 +15,7 @@ const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const Recording := preload("res://src/presentation/recording.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -538,6 +539,8 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Audio"
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if not Engine.get_write_movie_path().is_empty():
+		Recording.film_starts()
 	_make_buses()
 	live_output = AudioServer.get_driver_name() != "Dummy" or not Engine.get_write_movie_path().is_empty()
 	bakes_ahead = _drawn_with_workers()
@@ -8088,7 +8091,7 @@ func _apply_volumes() -> void:
 			continue
 		var level := float(volumes.get(bus, volumes["SFX"]))
 		AudioServer.set_bus_volume_linear(index, level * db_to_linear(BUSES[bus] + float(mix_db.get(bus, 0.0))))
-		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music") or (stillness and bus in ["Music", "Ambient"]))
+		AudioServer.set_bus_mute(index, muted or ((radio_silenced or Recording.music_off) and bus == "Music") or (stillness and bus in ["Music", "Ambient"]))
 
 
 func set_muted(on: bool) -> void:
