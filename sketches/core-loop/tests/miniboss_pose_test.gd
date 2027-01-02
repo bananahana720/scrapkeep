@@ -32,7 +32,7 @@ func _run() -> void:
 	var at := Vector3(-100.0, 0.0, -90.0)
 	at.y = terrain.height(at.x, at.z) + Miniboss.HALF_HEIGHT
 	var before := root.find_children("*", "MeshInstance3D", true, false)
-	var boss = _game.ctx.spawner.spawn_enemy("miniboss", at)
+	var boss: Miniboss = _game.ctx.spawner.spawn_enemy("miniboss", at)
 	boss.set_physics_process(false)
 	# Its floor ring hangs on the world, so "worn" is every mesh the spawn added.
 	var worn := root.find_children("*", "MeshInstance3D", true, false).filter(func(node: Node) -> bool: return not before.has(node))
@@ -86,8 +86,8 @@ func _run() -> void:
 	_t.check("VX7-1 vent ring", ring_gap <= 0.1, "vent ring %.3f m from the core socket" % ring_gap)
 	var crowns := EliteAffixes.IDS.map(func(id: String) -> Mesh: return EliteAffixes.crown_mesh(id))
 	var badges := worn.filter(func(node: MeshInstance3D) -> bool: return node.mesh in crowns).map(func(node: Node) -> String: return node.name)
-	_t.check("no elite badge", crowns.all(is_instance_valid) and badges.is_empty(), "%d meshes worn, elite crests among them %s" % [worn.size(), badges])
-	_t.check("ring never amber", tints.size() > 1 and amber.is_empty(), "%d ring colours seen, amber in %s" % [tints.size(), amber])
+	var _no_badge := _t.check("no elite badge", crowns.all(is_instance_valid) and badges.is_empty(), "%d meshes worn, elite crests among them %s" % [worn.size(), badges])
+	var _no_amber := _t.check("ring never amber", tints.size() > 1 and amber.is_empty(), "%d ring colours seen, amber in %s" % [tints.size(), amber])
 	boss.phase = 1
 	boss.state = Miniboss.State.STALK
 	boss._clock = 0.0
