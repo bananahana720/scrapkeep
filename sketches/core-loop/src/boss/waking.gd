@@ -178,6 +178,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 func exit_arena() -> void:
 	_still(false)
 	_lens.let_go()
+	_lens = Lens.new()
 	if is_instance_valid(_arena_dress):
 		_arena_dress.release_lights()
 	for node in [_arena_dress, _sieve]:
@@ -191,23 +192,32 @@ func exit_arena() -> void:
 	_floor_bodies.clear()
 	_clear_strips()
 	_clear_blow()
+	attacks.clear()
 	floors = null
 	_dropped_at = -INF
 	_drop_height = 0.0
 	_last_broom = -INF
+	_rolls_on = -1
+	_rolls_best = 0.0
+	_rolls_asked = 0.0
 	_last_chip = -INF
 	_told_slow.clear()
+	_open_said = false
 	_swing_pass = -1
 	_struck_at = -INF
 	_breath = 0.0
 	_behind = false
 	_landed_at = -INF
 	_from_bank = false
+	rim.let_go()
 	_passed.clear()
+	_broom_side = 0.0
 	_finale = Finale.new()
 	_promised = false
 	_left = false
+	_blow_spent = false
 	_falling = false
+	_last_speed = 0.0
 	_slam = Vector3.INF
 	_phases = null
 	_motion = AttackRupture.Motion.new()
