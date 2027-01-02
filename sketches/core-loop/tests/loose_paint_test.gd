@@ -184,6 +184,7 @@ func _rule() -> void:
 		var paint := LoosePaint.of(plain, LoosePaint.clearance(size)) as StandardMaterial3D
 		_look(INF)
 		_t.check("%.1f m: gone nearer than its own size" % size, paint.distance_fade_min_distance >= minf(size, LoosePaint.LARGEST_M), str(paint.distance_fade_min_distance))
+		@warning_ignore("return_value_discarded")
 		_t.check("%.1f m: the dotted zone is narrow" % size, paint.distance_fade_max_distance - paint.distance_fade_min_distance <= 0.7, str(paint.distance_fade_max_distance - paint.distance_fade_min_distance))
 		for arm: float in ARMS:
 			_look(arm)
@@ -387,6 +388,7 @@ func _left_behind() -> void:
 
 
 # Broken off, a machine's parts go dull. One that lives does not.
+@warning_ignore_start("return_value_discarded")
 func _goes_dull() -> void:
 	_yard = Node3D.new()
 	root.add_child(_yard)
@@ -402,6 +404,7 @@ func _goes_dull() -> void:
 	var code := FileAccess.get_file_as_string("res://assets/shaders/worn_surface.gdshader")
 	_t.check("the worn paint declares inst_dim and mixes by it", code.contains("instance uniform float inst_dim") and code.contains("mix(col, dull, inst_dim)"))
 	_yard.free()
+@warning_ignore_restore("return_value_discarded")
 
 
 # Five ancient machines arrive 0.9 to 2.7 m from the eye, and once more from 5 m on. Without a screen no particle flies, so

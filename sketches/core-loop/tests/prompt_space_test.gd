@@ -132,7 +132,7 @@ func _run() -> void:
 
 
 # The ultimate's keys stand at the foot of the picture, in its middle, above a gauge there.
-func _at_the_foot(t: T, prompts, game: Play, viewport: SubViewport) -> void:
+func _at_the_foot(t: T, prompts: KeyGlyphs, game: Play, viewport: SubViewport) -> void:
 	viewport.size = Vector2i(1600, 900)
 	game.hud.gauges = [Rect2(700.0, 840.0, 200.0, 60.0)]
 	for phase: String in KeyGlyphs.ULTIMATE_EXITS:
@@ -140,6 +140,7 @@ func _at_the_foot(t: T, prompts, game: Play, viewport: SubViewport) -> void:
 		prompts.shown.clear()
 		prompts.shown.append(KeyGlyphs.ULTIMATE_EXITS[phase])
 		var rect: Rect2 = prompts.word_rects()[0]
+		@warning_ignore("return_value_discarded")
 		t.check("the %s key stands at the foot, clear of the gauge" % phase, absf(rect.get_center().x - 800.0) < 2.0 and rect.end.y > 780.0 and rect.end.y <= 840.0, str(rect))
 	game.hud.gauges = []
 
