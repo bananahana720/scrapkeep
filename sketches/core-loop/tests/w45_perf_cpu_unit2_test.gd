@@ -191,7 +191,7 @@ func _winding_up() -> void:
 	remnant.kind = "swarm_remnant"
 	remnant.swarm = FakeSwarm.new()
 	_t.check("hunting remnant is not winding up", not remnant.winding_up())
-	remnant.swarm.state = FakeSwarm.State.LOCKED  # gone-name-ok
+	remnant.swarm.state = FakeSwarm.State.LOCKED
 	_t.check("locked remnant is winding up", remnant.winding_up())
 	remnant.kind = "chaser"
 	_t.check("a lock on another kind is not a wind-up", not remnant.winding_up())
