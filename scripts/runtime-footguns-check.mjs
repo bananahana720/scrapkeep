@@ -38,7 +38,7 @@ const BALL_EXCEPTION_RE =
   /\b(?:\w*ball|body\(\))\.(?:add|remove)_collision_exception_with\s*\(/g;
 const CARD_RE =
   /\.(?:texture_get_rd_texture|texture_get_format|texture_get_data|texture_get_data_async)\s*\(/g;
-// What only tools and tests look at may wait for the drawing.
+// quirk: what only tools and tests look at may wait for the drawing.
 const READ_BACK_RE = /\.get_instance_shader_parameter\s*\(/g;
 const MAY_READ_BACK = /^src\/(?:dev\/|combat\/threat_grammar\.gd$)/;
 const HAS_NULL_RE = /\.(?:has|find|count)\s*\(\s*null\s*\)/g;
