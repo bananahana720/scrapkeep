@@ -376,7 +376,20 @@ func bind_run_moments() -> void:
 	game.run_moments.page_ready.connect(_show_comic_page)
 
 
+# Under the loading card the title opens on its name and Play alone, once its yard stands. A menu that came up before the
+# yard keeps every choice: a player may already be using it.
+func _open_compact() -> void:
+	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
+	if not stage_live or not game.has_meta(&"intro_hold") or game.flow.continue_ready or game.flow.saved_run_cause != "":
+		return
+	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
+	if not reduced:
+		_set_compact_title(true)
+
+
 func on_title_stage_ready() -> void:
+	if _state == "title" and not game.use_staged_boot():
+		_open_compact()
 	if _dawn_backdrop.visible and _boarding < 0:
 		_dawn_fade = create_tween()
 		_dawn_fade.tween_property(_dawn_backdrop, "modulate:a", 0.0, PICTURE_FADE_S)
@@ -651,10 +664,7 @@ func _on_flow_changed(state: String) -> void:
 			_action("settings", "key_g", "Settings")
 			_action("help", "key_h", "Help")
 			_action("quit", "key_esc", "Quit")
-			var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
-			var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
-			if stage_live and game.has_meta(&"intro_hold") and not game.flow.continue_ready and game.flow.saved_run_cause == "" and not reduced:
-				_set_compact_title(true)
+			_open_compact()
 			_stamp()
 			_announce_ready()
 			if game.flow.saved_run_cause != "":
