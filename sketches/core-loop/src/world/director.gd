@@ -743,6 +743,10 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	_timer -= delta
 	if rhythm != null:
 		_step_rhythm(delta, alive_count + due.size(), ball, velocity, forward, home_alive, quiet)
+	if away:
+		# The rhythm stands still at the arches. Where the win found it building, its groups would go on for as long as the player chooses.
+		_timer = maxf(_timer, 0.0)
+		return due
 	_limited = limits_at(ball)
 	_lull = 0.0 if strike_near or not charging or close_packs.size() >= int(beacon_crowd.get("groups", 0)) else _lull + delta
 	if not quiet and yard_full():
@@ -832,7 +836,7 @@ func _rhythm_held() -> bool:
 	return away or _others_rule()
 
 
-# At a gate the rhythm stands still too, but nobody else sends machines there: its rest still keeps them out.
+# At a gate the rhythm stands still too, and nobody else sends machines there.
 func _others_rule() -> bool:
 	return charging or paused or not _held_by.is_empty() or fighting
 
@@ -946,7 +950,7 @@ static func holds(kind: String, at: Vector2, ball: Vector2) -> bool:
 # may go for it. A crowd the clock itself holds this small keeps every machine, so nobody comes who would not have come
 # before.
 func needs_room(alive_count: int) -> bool:
-	if mode != "interval" or paused or _breathing or _timer > ROOM_S or yard_full():
+	if mode != "interval" or paused or away or _breathing or _timer > ROOM_S or yard_full():
 		return false
 	var then: int = alive_count + arrivals.size() + (1 if _next_pack.is_empty() else _next_pack["kinds"].size())
 	return then <= asked_crowd() and (then > cap() or then - alive_count > _room_in_all())
