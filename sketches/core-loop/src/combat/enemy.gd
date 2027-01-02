@@ -274,6 +274,10 @@ var _reel_left := 0.0
 var _slow_left := 0.0
 var _slow := 0.0
 var _knockdown_left := 0.0
+# Tipped over towards what is down for it now, as it is drawn: which way, how long still, and how far over it is.
+var _tip_way := Vector3.ZERO
+var _tip_left := 0.0
+var _gone_over := 0.0
 var _rally_left := 0.0
 # A spot a fight wants nobody standing by, how near is too near, and the pace of walking out of it.
 const WALK_OFF := 9.0
@@ -402,6 +406,9 @@ var _line_lean_from := 0.0
 var _line_lean_time := LINE_EASE
 const LINE_LEAN := 10.0
 const LINE_EASE := 0.15
+const TIP_S := 0.22
+const TIP_UP_S := 0.35
+const TIP_DEG := 82.0
 var idle_offset := Vector3.ZERO
 var _idle_pose := Basis.IDENTITY
 const IDLE_FADE_OUT := 0.12
@@ -753,7 +760,7 @@ func _update_reaction(delta: float) -> void:
 		if _line_lean != 0.0 and is_instance_valid(target):
 			lean_pose = Quaternion(_reaction_axis(_reaction_ball() - global_position), deg_to_rad(LINE_LEAN) * _line_lean)
 		var status_xform := _status_pose_transform()
-		var next_xform := tilt * Transform3D(Basis(lean_pose * _react_pose), Vector3.ZERO) * turn * status_xform * Transform3D(_idle_pose, idle_offset)
+		var next_xform := _over_pose(delta) * tilt * Transform3D(Basis(lean_pose * _react_pose), Vector3.ZERO) * turn * status_xform * Transform3D(_idle_pose, idle_offset)
 		if reaction_pivot.transform != next_xform:
 			reaction_pivot.transform = next_xform
 
@@ -1111,6 +1118,30 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	var push := direction if direction.length_squared() > 0.0001 else Vector3.UP
 	knock(push, force)
 	react("stagger", push, false, true)
+
+
+# It tips over its edge towards `way`, all of it at once, and lies so until `seconds` after the last call.
+func tip_over(way: Vector3, seconds: float) -> void:
+	if _dead:
+		return
+	if way.dot(_tip_way) < 0.9:
+		_gone_over = 0.0
+	_tip_way = way
+	_tip_left = seconds
+	_knockdown_left = maxf(_knockdown_left, seconds)
+	var _pivot := _visual_parent()
+	_wake_struck()
+
+
+func _over_pose(delta: float) -> Transform3D:
+	_tip_left = maxf(0.0, _tip_left - delta)
+	_gone_over = move_toward(_gone_over, 1.0 if _tip_left > 0.0 else 0.0, delta / (TIP_S if _tip_left > 0.0 else TIP_UP_S))
+	if _gone_over <= 0.0:
+		return Transform3D.IDENTITY
+	# Slow off its feet, then faster: that is a fall and not a push.
+	var over := _gone_over * _gone_over if _tip_left > 0.0 else smoothstep(0.0, 1.0, _gone_over)
+	var edge := ((global_basis.inverse() * _tip_way).slide(Vector3.UP).normalized() * radius + Vector3.DOWN * half_height) / body_size
+	return Transform3D(Basis.IDENTITY, edge) * Transform3D(Basis(Quaternion(_reaction_axis(_tip_way), deg_to_rad(TIP_DEG) * over)), -edge)
 
 
 func is_knocked_down() -> bool:
@@ -1818,6 +1849,8 @@ func reset_for_pool() -> void:
 	basis = Basis.IDENTITY
 	_clear_rank()
 	_knockdown_left = 0.0
+	_tip_left = 0.0
+	_gone_over = 0.0
 	_shunned = Vector3.INF
 	stand_back(Vector3.INF, 0.0)
 	_lod_shadow_state = -1
@@ -3374,7 +3407,7 @@ func _lod_base_step(dt: float, shown := 0.0) -> void:
 		if is_telegraphing() or kind == "lobber":
 			_facts_poll()
 		return
-	if _lod_horde_active and _lod_mode == LodStepMode.NATIVE and lod_tier == LodTier.NEAR and not _is_priority and _react_row.is_empty() and _line_lean == 0.0 and not is_telegraphing() and not _needs_active_physics():
+	if _lod_horde_active and _lod_mode == LodStepMode.NATIVE and lod_tier == LodTier.NEAR and not _is_priority and _react_row.is_empty() and _line_lean == 0.0 and _gone_over == 0.0 and not is_telegraphing() and not _needs_active_physics():
 		var stride := 6 if _lod_horde_rank >= 6 else 3
 		var slot := (Engine.get_physics_frames() + _unit_serial) % stride
 		if slot == 0:
@@ -4643,7 +4676,8 @@ func _own_status_flags() -> Dictionary:
 	if _soaked_left > 0.0:
 		out["frost"] = true
 	var stun_on := _has_stun_prop and float(get("stun_left")) > 0.0
-	if stun_on or _knockdown_left > 0.0 or (_has_staggered_method and bool(call("staggered"))) or _line_lean != 0.0:
+	# One that lies over shows it by lying over.
+	if stun_on or _knockdown_left > 0.0 and _tip_left <= 0.0 or (_has_staggered_method and bool(call("staggered"))) or _line_lean != 0.0:
 		out["stagger"] = true
 	return out
 

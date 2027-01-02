@@ -1126,7 +1126,7 @@ const EXPANSION_PARTS := {
 		"stack": "capped", "cap": 1,
 		"effect": {"do": "rule", "min_speed": 12.0, "seconds": 1.2, "rest": 3.0, "walls": 3, "radius": 20.0, "most": 10,
 			"most_weight": 2.0, "fall_speed": 22.0, "speed_up": 0.6, "swing_speed": 0.25, "pull_every": 0.2,
-			"blow": 14.0, "blow_per_speed": 0.9, "swing_blow": 0.5},
+			"blow": 14.0, "blow_per_speed": 0.9, "swing_blow": 0.5, "volley_seconds": 3.2, "volley_blow": 0.25},
 	},
 	"no_floor": {
 		"maker": "moss", "touches": "jump", "base": "utility", "name": "No Floor",

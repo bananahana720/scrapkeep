@@ -4,6 +4,9 @@ extends "res://tests/support/rule_breakers_yard.gd"
 # The Pot keeps its promises: the ball rolls on through its boulder, the scrap in it is paid, and the other rule-breaking
 # items throw it about. Taken off, they leave the game as it was.
 
+# A wide level place, with nothing for the boulder to bank off.
+const LEVEL := Vector2(14.0, -385.0)
+
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -13,6 +16,8 @@ func _run() -> void:
 	await _stand("rule_breakers_pot_test")
 	await _pot()
 	await _together()
+	await _squash()
+	await _driven_down()
 	await _close()
 
 
@@ -90,7 +95,7 @@ func _together() -> void:
 	pot.take(_base + Vector3(0, 0, 4), 500)
 	await _ticks(3)
 	wall.turn_down(_base + Vector3(0, 1, 16.9), Vector3(0, 0, -1))
-	await _ticks(3)
+	await _seconds(0.2)
 	_t.check("both: the boulder falls onto the wall too", pot.speed.z > 10.0, "%.1f m/s" % pot.speed.z)
 	pot.speed = Vector3.ZERO
 	wall.forget()
@@ -100,3 +105,88 @@ func _together() -> void:
 	for id: String in ["the_pot", "wrong_way_down", "no_floor"]:
 		_drop(id)
 	_t.check("both: taken off, nothing is left on the ball", _game.player.pod_mount().get_children().all(func(node: Node) -> bool: return node.is_queued_for_deletion() or not (node.name.contains("PlumbLine") or node.name.contains("SpringCollar"))), "")
+
+
+# The boulder and a wall: each ram that sends it back keeps the wall down, and a boulder nobody rams ends it.
+func _squash() -> void:
+	var pot: Node3D = _hold("the_pot")
+	var wall: Node3D = _hold("wrong_way_down")
+	var yard := _base
+	_base = _game.ctx.terrain.drop_point(LEVEL.x, LEVEL.y, 1.1)
+	var block := _block(_base + Vector3(18.0, 2, 0))
+	block.rotation.y = PI / 2.0
+	await _still()
+	pot.take(_base + Vector3(9, 0, 0), 500)
+	await _seconds(0.8)
+	# They come for the ball, so they stand there only now.
+	var pack := _crowd(5, 2.5, Vector3(13.0, 0, 0))
+	for enemy: Node3D in pack:
+		enemy.hp = 9999.0
+	await _serve(pot)
+	_t.eq("squash: a rammed boulder turns the wall it strikes", wall.swings(), 1)
+	_t.eq("squash: that is the first volley", wall.volleys(), 1)
+	_t.check("squash: the pack falls to it", wall.falling().size() >= 3, "%d" % wall.falling().size())
+	await _ticks(20)
+	_t.check("squash: the boulder comes back free", pot.speed.x < -10.0, "%.1f m/s" % pot.speed.x)
+	await _seconds(0.3)
+	var left: float = pack.map(func(enemy: Node3D) -> float: return enemy.hp).min()
+	await _serve(pot)
+	_t.eq("squash: sent again in time it goes on", wall.volleys(), 2)
+	await _ticks(8)
+	_t.check("squash: and shakes them off the wall", pack.any(func(enemy: Node3D) -> bool: return enemy.velocity.x < -6.0), "")
+	await _seconds(0.9)
+	_t.check("squash: they fall on it again", pack.map(func(enemy: Node3D) -> float: return enemy.hp).min() < left, "")
+	pot.speed = Vector3(25, 0, 0)
+	pot.global_position = _base + Vector3(12, 1, 0)
+	await _seconds(0.4)
+	_t.eq("squash: one that nobody rammed is no volley", wall.volleys(), 2)
+	await _seconds(wall.p("volley_seconds"))
+	_t.eq("squash: too late and the wall lets go", wall.falling().size(), 0)
+	await _serve(pot)
+	_t.eq("squash: and then it rests", wall.volleys(), 0)
+	await _seconds(wall.p("rest"))
+	pot.forget()
+	pot.take(_base + Vector3(9, 0, 0), 500)
+	pot.hoops = 1
+	await _seconds(0.4)
+	await _serve(pot)
+	await _ticks(3)
+	_t.eq("squash: the last hoop goes off on the wall", pot.worth, 0)
+	block.free()
+	_clear(pack)
+	_drop("wrong_way_down")
+	_drop("the_pot")
+	_base = yard
+
+
+# Rams it at the wall, and waits until it is there.
+func _serve(pot: Node3D) -> void:
+	if pot.worth <= 0:
+		pot.take(_base + Vector3(9, 0, 0), 500)
+	pot.global_position = _base + Vector3(9, pot.radius(), 0)
+	pot.speed = Vector3.ZERO
+	_game.player.reset_to(_base + Vector3(9.0 - pot.radius() - 1.3, 0, 0), Vector3(24, 0, 0))
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		if pot.worth <= 0 or pot.speed.x < 0.0:
+			break
+	_game.player.reset_to(_base + Vector3(-6, 0, 0))
+
+
+func _driven_down() -> void:
+	var pot: Node3D = _hold("the_pot")
+	var rod: Node3D = _hold("ramrod")
+	await _still()
+	pot.take(_base + Vector3(0, 0, 6), 500)
+	await _seconds(0.9)
+	_game.player.reset_to(_base + Vector3(0, 0, 6.0 - pot.radius() - 1.3), Vector3(0, 0, 24))
+	await _ticks(3)
+	_t.check("both: ramming the boulder loads the gun", rod.loaded(), "")
+	pot.global_position = _base + Vector3(0, 14, 9)
+	pot.smash(Vector3.DOWN * 30.0)
+	await _ticks(5)
+	_t.check("both: driven down it holds until it lands", pot.worth > 0, "")
+	await _seconds(0.7)
+	_t.eq("both: and goes off there", pot.worth, 0)
+	_drop("the_pot")
+	_drop("ramrod")
