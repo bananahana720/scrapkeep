@@ -313,6 +313,12 @@ const ENTRIES := [
 		"text": "Ram at speed, slam or time a shot on the machine that hit you within 8 seconds. You win back most of that blow. An elite, a Warden or a boss pays for any blow.",
 	},
 	{
+		"id": "time_back", "name": "Time Back",
+		"hint": "The ball that stays in the fight moves again sooner.",
+		"clue": "a waiting move + a ram at speed, a slam or a near miss",
+		"text": "Ram at speed, slam, or leave a blow at the last moment. Each takes 1 second off your movement and your line while they wait, up to half of each wait.",
+	},
+	{
 		"id": "armour_plated", "name": "Plated",
 		"hint": "Some crews shrug off a plain hit.",
 		"clue": "any hit on a plated crew",
@@ -448,6 +454,7 @@ const DETECTORS := {
 	"set_piece_cash_in": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"set_piece_breakout": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"strike_back": {"kind": "", "script": "res://src/combat/combat.gd"},
+	"time_back": {"kind": "", "script": "res://src/combat/combat.gd"},
 	"armour_plated": {"kind": "drill_crew", "script": "res://src/combat/combat.gd"},
 	"armour_wet": {"kind": "chaser", "script": "res://src/combat/combat.gd"},
 	"cannon_lane_charge": {"kind": "", "script": "res://src/combat/combat.gd"},
