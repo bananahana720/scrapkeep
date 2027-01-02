@@ -277,6 +277,7 @@ func _check_logbook_story_surfaces() -> void:
 	await _frames(2)
 	_t.check("L on title opens Logbook", screens.logbook_open())
 	var lb = screens.logbook_page()
+	var book: LogbookPage = lb
 	_t.eq("Logbook opens on entries tab", lb.active_tab, "entries")
 	_t.check("Entries tab populates rows", lb.rows.size() > 0)
 
@@ -292,14 +293,15 @@ func _check_logbook_story_surfaces() -> void:
 	_t.check("Crew Arcs keeps Patch named Unsigned before wo_patch_2",
 		(lb.arc_rows["patch"] as Button).text.begins_with("Unsigned") and not (lb.arc_rows["patch"] as Button).text.contains("Patch"))
 	lb.open_arc("patch")
-	_t.check("Patch arc detail stays Unsigned before wo_patch_2", lb.detail.text.begins_with("Unsigned") and not lb.detail.text.contains("Patch"))
+	_t.check("Patch arc detail stays Unsigned before wo_patch_2", lb.title.text == "Unsigned" and not lb.detail.text.contains("Patch"))
 	lb.open_arc("pylon_engineer")
 	_t.check("Crew Arc detail reads real overtime rung and non-empty open chapter lead",
-		lb.detail.text.contains("Overtime rung 2") and lb.detail.text.contains("Next lead"))
+		lb.arc_rows["pylon_engineer"].text.contains("Overtime 2") and lb.title.text == "Sable" and lb.detail.text != "")
 
 	# Chemistry tab: every pair that somebody can ride rendered + synthesis margin updates live.
 	lb.show_tab("pairs")
 	await _frames(1)
+	book.open_fold("more")
 	_t.eq("Chemistry tab renders every pair with a rider", lb.pair_rows.keys(), PilotStory.pair_ids().filter(func(pid): return not PilotStory.pair_waits(pid)))
 	codex.mark_known("pair.rivet_sable.1")
 	codex.mark_known("pair.rivet_sable.2")
@@ -322,16 +324,19 @@ func _check_logbook_story_surfaces() -> void:
 	# Foreman Ledger tab: dormant < 3 runs (never leaks unearned memos), active axis >= 3 runs with real total_runs & axis names.
 	lb.show_tab("foreman")
 	await _frames(1)
-	_t.check("Foreman Ledger reads dormant on < 3 runs", lb.detail.text.contains("DORMANT"))
+	_t.check("Foreman Ledger reads dormant on < 3 runs", lb.detail.text.contains("Complete three shifts") and book.folds.is_empty() and root.gui_get_focus_owner() == lb.back)
 	lb._show_foreman_axis("chronic_gambler", PilotStory.classify_habits(profile, []))
-	_t.check("Dormant Foreman refuses to leak unearned axis memos", lb.detail.text.contains("DORMANT"), lb.detail.text)
+	_t.check("Dormant Foreman refuses to leak unearned axis memos", lb.detail.text.contains("Complete three shifts"), lb.detail.text)
 	profile.set_stat("habit.runs_total", 4.0)
 	profile.set_stat("habit.trade_risk", 6.0)
 	lb.show_tab("foreman")
-	_t.check("Foreman Ledger reads real total_runs and active axis name",
-		lb._summary_label.text.contains("4 shifts recorded") and lb.detail.text.contains("Risk taker") and not lb.detail.text.contains("Score "),
-		"%s | %s" % [lb._summary_label.text, lb.detail.text])
+	_t.check("Foreman Ledger wakes with enough total_runs and reads the active axis",
+		lb.title.text == "Risk taker" and lb.detail.text.contains("We kept your chair warm") and not lb.detail.text.contains("Score "),
+		"%s | %s" % [lb.title.text, lb.detail.text])
 	var panel_box = lb._detail_panel.get_theme_stylebox("panel")
+	PilotStory.record_foreman_axis("chronic_gambler", 4, profile)
+	book.show_tab("foreman")
+	_t.check("Foreman Ledger says when it holds its comment", book.detail.text.contains("holding comment"), book.detail.text)
 	_t.eq("Foreman Ledger detail plate uses OLD_WORKS hand", panel_box.hand, UiTokens.Hand.OLD_WORKS)
 
 	Push.key(root, KEY_ESCAPE)

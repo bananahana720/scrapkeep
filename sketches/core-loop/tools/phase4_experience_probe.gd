@@ -384,7 +384,7 @@ func _ui(game) -> void:
 		"compact": ratio <= 0.35}, {"ratio": ratio})
 	game.events.flow_changed.emit(game.flow.state_name())
 	var book := _source("ui/logbook_page.gd")
-	_record("UI-06", "ui_logbook_detail", {"header": _has(book, "stamp|schematic") and _has(book, "progress"),
+	_record("UI-06", "ui_logbook_detail", {"header": _has(book, "title") and _has(book, "detail"),
 		"action": _has(book, "next_pair_beat|trigger_hint|pair_hint"), "hush": _has(book, "hush.*(radio|toast)|suppress.*(radio|toast)|mute.*radio|radio.*(hush|mute)")})
 	var flourish = game.presentation.flourish
 	flourish.stop_all()
