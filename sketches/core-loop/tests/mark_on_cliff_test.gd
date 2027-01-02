@@ -52,6 +52,8 @@ func _initialize() -> void:
 func _run() -> void:
 	root.add_child(_world)
 	_cliff()
+	_brink()
+	_between()
 	_wall()
 	_bank()
 	quit(_t.verdict())
@@ -86,6 +88,33 @@ func _cliff() -> void:
 			if grade < 10.0:
 				_at("%s, %.1f m down the face" % [face, down], mark, ground, EDGE + down / grade, 0.0, down < Reach.CLIMB_M)
 		mark.free()
+
+
+# A mark half a metre from a step stands on level ground: what lies over the step is another floor.
+func _brink() -> void:
+	for grade: float in [1000.0, 4.0]:
+		var ground := Drop.new(grade, CLIFF_M)
+		for near: float in [0.1, 0.5, 0.9]:
+			var above := _ring(ground, Vector3(EDGE - near, 0.0, 0.0), 5.0)
+			_at("%.1f m before a drop of grade %d, on the ledge" % [near, grade], above, ground, EDGE - near - 4.0, 0.0, true)
+			_at("%.1f m before a drop of grade %d, at the foot" % [near, grade], above, ground, EDGE + CLIFF_M / grade + 0.8, 0.0, false)
+			above.free()
+			var foot := EDGE + CLIFF_M / grade
+			var below := _ring(ground, Vector3(foot + near, -CLIFF_M, 0.0), 5.0)
+			_at("%.1f m before a step of grade %d, on the floor" % [near, grade], below, ground, foot + near + 4.0, 0.0, true)
+			_at("%.1f m before a step of grade %d, on top" % [near, grade], below, ground, EDGE - 0.8, 0.0, false)
+			below.free()
+
+
+# A ring half way up a wall lies on the wall and not on the ground at its ends.
+func _between() -> void:
+	var ground := Drop.new(4.0, CLIFF_M)
+	var mark := _ring(ground, Vector3(EDGE + 1.5, ground.height(EDGE + 1.5, 0.0), 0.0), 5.0)
+	_at("half way up a wall, in the middle", mark, ground, EDGE + 1.5, 0.0, true)
+	_at("half way up a wall, along it", mark, ground, EDGE + 1.5, 4.0, true)
+	_at("half way up a wall, on top", mark, ground, EDGE - 1.5, 0.0, false)
+	_at("half way up a wall, at the foot", mark, ground, EDGE + CLIFF_M / 4.0 + 1.5, 0.0, false)
+	mark.free()
 
 
 func _wall() -> void:

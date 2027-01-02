@@ -375,7 +375,7 @@ func _live_boomerang(lane: Node3D) -> bool:
 		_disc.global_position = _launch.lerp(_boom_apex, frac) + side * sin(frac * PI) * BOOMERANG_WIDTH * 0.5
 		var along: float = (_disc.global_position - lane.center).dot(_boom_dir)
 		lane.run_body(along, BOOMERANG_WIDTH * 0.5)
-		if not _boom_cut_done and player != null and lane.contains(ball) and (ball - lane.center).dot(_boom_dir) <= along + Tuning.RADIUS:
+		if not _boom_cut_done and player != null and lane.contains(ball) and absf((ball - lane.center).dot(_boom_dir) - along) <= BOOMERANG_WIDTH * 0.5:
 			if player.kit.hooked and not player.kit.gliding and _over_gap(ball):
 				_boom_cut_done = true
 				player.cut_line("line_cutter")

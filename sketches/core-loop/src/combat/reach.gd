@@ -5,7 +5,8 @@ extends RefCounted
 #
 # A blow's floor is taken along its middle line: the centre of a disc, the middle of a street or a
 # slice. A disc aimed at a ball up a wall therefore lies up there with it, and its floor leans as
-# that wall does (`lean`): it covers the wall all round its middle. A street or a slice
+# that wall does (`lean`): it covers the wall all round its middle, and nothing that lies more than
+# CLIMB_M off that plane, such as the ground on top or at the foot. A street or a slice
 # walks its floor out from where it starts, and a wall it runs into does not lift that floor.
 # Above the floor, a wall is reached no higher than CLIMB_M. Ground gentle enough to roll up as
 # floor is never cut, but a ledge is: flat ground more than CLIMB_M above both the floor and the
@@ -72,9 +73,6 @@ func lay(d: Dictionary, ground: Callable, many := Callable()) -> void:
 		if from == to:
 			lean = _leaning(ground)
 		if lean != Vector2.ZERO:
-			var rise := lean.length() * float(d["r_out"]) + CLIMB_M
-			ceiling = posts[0] + rise
-			bottom = posts[0] - rise
 			return
 		var ends_at := _ends(d, ground, many)
 		ceiling = ends_at.y + CLIMB_M
@@ -158,9 +156,17 @@ static func _stride(level: float, height: float, climb: float) -> float:
 	return level + climb if height - level <= CLIMB_M else level
 
 
-# How the wall under a disc's middle leans. Zero where the middle stands on ground that is no wall.
+# How the wall under a disc's middle leans. Zero where the middle stands on ground that is no wall, and beside a step:
+# there the ground rises on one side only, so the gentler of both sides counts.
 func _leaning(ground: Callable) -> Vector2:
-	var rise := _rise(from, LEAN_M, ground)
+	var here := float(ground.call(from))
+	var rise := Vector2.ZERO
+	for axis in 2:
+		var aside := Vector3(LEAN_M, 0.0, 0.0) if axis == 0 else Vector3(0.0, 0.0, LEAN_M)
+		var ahead := float(ground.call(from + aside)) - here
+		var behind := here - float(ground.call(from - aside))
+		if ahead * behind > 0.0:
+			rise[axis] = signf(ahead) * minf(absf(ahead), absf(behind)) / LEAN_M
 	return rise.limit_length(LEAN_MOST) if rise.length() > WALL_GRADE else Vector2.ZERO
 
 
@@ -254,6 +260,8 @@ func reaches(point: Vector3, ground: Callable) -> bool:
 	var under := floor_at(point)
 	if absf(height - under) <= CLIMB_M or under >= UNCUT:
 		return true
+	if lean != Vector2.ZERO:
+		return false
 	var bank := CLIMB_M + WALL_GRADE * aside(point)
 	if height > ceiling or height < bottom or height - maxf(under, from.y) > bank or minf(under, from.y) - height > bank:
 		return false
@@ -262,12 +270,12 @@ func reaches(point: Vector3, ground: Callable) -> bool:
 
 
 # The height paint takes over `point`, where the ground there stands `height` high: the ground
-# itself, or no higher than CLIMB_M over the floor where the blow does not reach that far.
+# itself, or no further than CLIMB_M over or under the floor where the blow does not reach that far.
 func held(point: Vector3, height: float, ground: Callable) -> float:
 	var under := floor_at(point)
-	if height - under <= CLIMB_M or reaches(point, ground):
+	if absf(height - under) <= CLIMB_M or reaches(point, ground):
 		return height
-	return under + CLIMB_M
+	return under + signf(height - under) * CLIMB_M
 
 
 # `held` for many points and their heights. Without `many` the slopes are read point by point from `ground`.
@@ -293,6 +301,8 @@ func held_many(points: PackedVector2Array, heights: PackedFloat64Array, ground: 
 		if heights[i] - under > CLIMB_M:
 			high.append(i)
 			floors.append(under)
+		elif under - heights[i] > CLIMB_M:
+			heights[i] = held(Vector3(points[i].x, 0.0, points[i].y), heights[i], ground)
 	if high.is_empty():
 		return heights
 	# Those up a wall or a bank also need the slope they stand on.

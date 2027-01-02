@@ -47,4 +47,6 @@ static func takes(light: GeometryInstance3D, ground: Callable, at: Vector3) -> b
 	var bottom: float = light.get_instance_shader_parameter("bottom")
 	var drop := minf(floor_y, origin.y) - surface > climb.x + grade * p.distance_to(from + line * share)
 	var under := floor_y < 90000.0 and floor_y - surface > climb.x
+	if (light.get_instance_shader_parameter("lean") as Vector2) != Vector2.ZERO and absf(surface - floor_y) > climb.x:
+		return false
 	return not (ledge or over and (upright < climb.y or surface > ceiling) or under and (drop or upright < climb.y or surface < bottom))

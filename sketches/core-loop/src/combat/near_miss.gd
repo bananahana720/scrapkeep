@@ -20,6 +20,8 @@ const HELD_STEP := 0.5
 # straight roll says little. Once shown it stays over a gap of LED_HOLD_S.
 const LED_S := 1.0
 const LED_HOLD_S := 0.12
+# Before this share of its warning the pace of a mark is a guess (telegraph.gd seconds_until_hit).
+const PACE_KNOWN := 0.1
 
 
 class Watch:
@@ -52,6 +54,8 @@ var ground_on: Callable
 var ground: Callable
 # The ball's whole velocity, and how hard it falls. Without it the ball is taken to roll on the level.
 var moving: Callable
+# Whether the ball lies on something. Without it the ball is taken to lie on the ground alone.
+var rests: Callable
 var falls := 0.0
 # The way a held pull lets the ball go, zero while the ball is on none.
 var line: Callable
@@ -239,8 +243,13 @@ static func _sooner(one: Dictionary, other: Dictionary) -> Dictionary:
 func _leads_into(w: Watch, at: Vector3, course: Vector3) -> Dictionary:
 	if Vector2(course.x, course.z).length() < 1.0 and absf(course.y) < 1.0:
 		return {}
+	if not w.node.has_method("seconds_until_hit") or float(w.node.call(&"seconds_until_hit", _clock - w.seen_at)) > LED_S:
+		return {}
 	var d: Dictionary = w.node.call(&"descriptor")
-	if bool(d.get("air", false)) or bool(d.get("live", false)) or not w.node.has_method("seconds_until_hit"):
+	if bool(d.get("air", false)) or bool(d.get("live", false)):
+		return {}
+	# A mark that is only driven by its progress says nothing of its time yet.
+	if float(d.get("progress", 0.0)) <= PACE_KNOWN and float(w.node.get("warn_seconds")) <= 0.0:
 		return {}
 	var left: float = w.node.call(&"seconds_until_hit", _clock - w.seen_at)
 	if _front_of(d) < INF:
@@ -257,6 +266,9 @@ func _rolled(at: Vector3, course: Vector3, seconds: float) -> Vector3:
 	var then := at + course * seconds
 	if not ground.is_valid():
 		then.y = at.y
+		return then
+	# It lies on a deck that the ground's heights do not know, and goes on along it.
+	if rests.is_valid() and bool(rests.call()) and at.y - Tuning.RADIUS - float(ground.call(at.x, at.z)) > AIR_M:
 		return then
 	then.y = maxf(then.y - 0.5 * falls * seconds * seconds, float(ground.call(then.x, then.z)) + Tuning.RADIUS)
 	return then

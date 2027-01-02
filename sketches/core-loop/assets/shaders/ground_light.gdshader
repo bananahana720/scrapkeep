@@ -142,6 +142,10 @@ void fragment() {
 	if (face.y < climb.y && (over > climb.x || (cut && over < -climb.x))) {
 		discard;
 	}
+	// A disc on a wall lies on the plane of that wall alone.
+	if (dot(lean, lean) > 0.0 && abs(over) > climb.x) {
+		discard;
+	}
 	if (own_ground && (face.y < climb.y || abs(height) > climb.x)) {
 		discard;
 	}
