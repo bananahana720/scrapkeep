@@ -462,6 +462,9 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # Without an import cache the first import takes up to 20 minutes by itself.
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Name this week's repository file cache
         id: git-files-key
@@ -538,6 +541,13 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
             ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
 
+      # This pull request sits on another one's branch, so GitHub gave it main's import at best: 10 to 17 minutes of work.
+      - name: Take the trunk's import instead of main's
+        if: github.event_name == 'pull_request' && github.base_ref != 't3/trunk' && github.base_ref != 'main' && steps.import-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/trunk-import.mjs sketches/core-loop
+
       - name: Setup pinned Godot and validate import cache
         id: setup-godot
         uses: ./.github/actions/setup-godot
@@ -575,6 +585,9 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean import on a push takes up to 20 minutes by itself.
     timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -643,6 +656,13 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
             ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
 
+      # This pull request sits on another one's branch, so GitHub gave it main's import at best: 10 to 17 minutes of work.
+      - name: Take the trunk's import instead of main's
+        if: github.event_name == 'pull_request' && github.base_ref != 't3/trunk' && github.base_ref != 'main' && steps.import-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/trunk-import.mjs sketches/core-loop
+
       - name: Setup pinned Godot and validate import cache
         id: setup-godot
         uses: ./.github/actions/setup-godot
@@ -659,6 +679,22 @@ jobs:
         with:
           path: sketches/core-loop/.godot
           key: ${{ steps.import-cache.outputs.cache-primary-key }}
+
+      # The same import once more, as a file that a pull request on any branch can read (scripts/ci/trunk-import.mjs).
+      - name: Pack the import for pull requests on other branches
+        continue-on-error: true
+        if: github.event_name == 'push' && github.ref == 'refs/heads/t3/trunk' && steps.import-cache.outputs.cache-hit != 'true'
+        run: tar --zstd -C sketches/core-loop -cf "$RUNNER_TEMP/import.tar.zst" .godot
+
+      - name: Keep the import for pull requests on other branches
+        continue-on-error: true
+        if: github.event_name == 'push' && github.ref == 'refs/heads/t3/trunk' && steps.import-cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: godot-import-trunk
+          path: ${{ runner.temp }}/import.tar.zst
+          compression-level: 0
+          retention-days: 7
 
       - name: Run affected Godot tests
         if: github.event_name == 'pull_request'

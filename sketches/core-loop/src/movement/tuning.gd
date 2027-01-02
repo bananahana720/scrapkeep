@@ -195,8 +195,7 @@ const FLAGS := {
 }
 
 
-const SITTING_SET := {"heat": "on", "overtime": "on", "marked-hull": "on",
-	"carry-core": "on"}
+const SITTING_SET := {"heat": "on", "overtime": "on", "marked-hull": "on"}
 
 
 func apply_args(args: PackedStringArray, when := "") -> Dictionary:

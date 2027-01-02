@@ -163,7 +163,7 @@ func _handoff(hz: int) -> void:
 		for i in HOLDS.size():
 			var w := wardens[i]
 			var c := counters[i]
-			var held: bool = elapsed < [0.0, 0.054, 0.08][i] - 0.00000001
+			var held: bool = elapsed < [0.0, 0.02, 0.08][i] - 0.00000001
 			if not w.is_hitstop_frozen():
 				w.step_live(dt)
 				w.set_physics_process(false)

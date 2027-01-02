@@ -13,6 +13,7 @@ const World := preload("res://src/world/world.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Dials := preload("res://src/core/challenge_dials.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkTable := preload("res://src/world/park_table.gd")
 
 var _t := T.new("crowd_rhythm_test")
 
@@ -49,6 +50,7 @@ func _initialize() -> void:
 	_dial()
 	_after_rest()
 	_told()
+	_shots_out_of_reach()
 	quit(_t.verdict())
 
 
@@ -390,6 +392,57 @@ func _after_rest() -> void:
 			came += director.arrivals.size() + due.size() - before
 			most = maxi(most, came)
 	told = _t.check("a rest does not end in a rush", since < INF and most <= 4, "%d" % most)
+
+
+# Seconds from the start of a build until its sign, after `hordes` hordes. The ball is in reach of a shot for the first
+# `reach_s` seconds of it.
+func _build_s(hz: int, hordes: int, shots: bool, reach_s: float, call_it := false) -> float:
+	var rhythm := Rhythm.new(7)
+	if shots:
+		rhythm.shots_call()
+	var step := 1.0 / hz
+	if hordes > 0:
+		for next: int in [Rhythm.Phase.REST, Rhythm.Phase.BUILD]:
+			for _i in 200 * hz:
+				if rhythm.phase == next:
+					break
+				rhythm.advance(step, false, 0.0)
+	if call_it:
+		rhythm.shot_in_reach = reach_s > 0.0
+		var _taken := rhythm.bring_forward()
+	var ticks := 0
+	while rhythm.phase == Rhythm.Phase.BUILD and ticks < 200 * hz:
+		rhythm.shot_in_reach = ticks * step < reach_s
+		rhythm.advance(step, false, 0.0)
+		ticks += 1
+	return ticks * step
+
+
+# Where no shot can be reached to call the horde, the clock waits as it does in a park without shots.
+func _shots_out_of_reach() -> void:
+	for hz: int in [60, 90, 120]:
+		for hordes: int in [0, 1]:
+			var label := "%d Hz, after %d hordes: " % [hz, hordes]
+			var longer := Rhythm.SHOTS_WAIT if hordes > 0 else Rhythm.SHOTS_FIRST
+			var plain := _build_s(hz, hordes, false, INF)
+			var out := _build_s(hz, hordes, true, 0.0)
+			var near := _build_s(hz, hordes, true, INF)
+			var left := _build_s(hz, hordes, true, plain)
+			told = _t.near(label + "out of reach the clock waits as without shots", out, plain, 2.5 / hz)
+			told = _t.near(label + "in reach it leaves time for a call", near, plain * longer, 3.5 / hz)
+			told = _t.check(label + "a ball that leaves the shots midway waits something between", left > plain + 1.0 and left < near - 1.0, "%.2f s between %.2f and %.2f" % [left, plain, near])
+			told = _t.check(label + "a called horde does not wait, in reach or not", _build_s(hz, hordes, true, 0.0, true) <= 1.5 / hz and _build_s(hz, hordes, true, INF, true) <= 1.5 / hz, "")
+	var full := Rhythm.new(7)
+	full.shots_call()
+	full.shot_in_reach = false
+	full.left_over(3, true)
+	var ticks := 0
+	while full.phase == Rhythm.Phase.BUILD and ticks < 10 * 60:
+		full.advance(1.0 / 60.0, false, 0.0)
+		ticks += 1
+	told = _t.near("out of reach, a horde that found no room still waits WAIT_S", ticks / 60.0, Rhythm.WAIT_S, 0.05)
+	var step := (ParkTable as GDScript).source_code.get_slice("rhythm.shots_call()", 1).get_slice("\nfunc ", 0)
+	told = _t.check("the park table says every step whether a shot is in reach", step.contains("\tcrowd.rhythm.shot_in_reach = _shots.any("), "")
 
 
 class Ground:

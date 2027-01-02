@@ -261,7 +261,7 @@ const WORLD_FINDS := {
 	},
 	"sinkhole_caisson_radio": {
 		"world": 2, "map": "park_sinkhole", "kind": "radio", "front": "caisson_plate", "housing": "w2_column_nook",
-		"spots": [{"site": "bore_apron", "at": [135, 165], "face": [-1, 0]}, {"site": "great_room", "at": [-50, -68], "face": [1, 0]}],
+		"spots": [{"site": "bore_apron", "at": [132, 165], "face": [-1, 0]}, {"site": "great_room", "at": [-50, -68], "face": [1, 0]}],
 		"name": "Deep Tube Signal",
 		"log": "Radio check: test carrier repeats every forty seconds inside the sealed bore apron. Signal stronger underground.",
 		"codex": {"id": "dig_tube_radio", "category": "world", "name": "Forty-Second Carrier",
