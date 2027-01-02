@@ -38,6 +38,8 @@ func _run() -> void:
 	await _comes_later()
 	await _few_places()
 	await _out_of_marks()
+	await _past_a_wide_wall()
+	await _off_the_way_in()
 	quit(_t.verdict())
 
 
@@ -154,6 +156,32 @@ func _out_of_marks() -> void:
 		var _out_of := _t.check("a ball set back beside a mark that lies across its way is turned out of it, as fast as before",
 			hot == 0 and is_equal_approx(going.length(), 15.0) and mark.will_burn(Vector3(side * 8.0, 1.0, RING)), "%s, %d of 40 points burn" % [going, hot])
 		mark.free()
+
+
+# So wide that the first places tried all face it. The machine stands where the farthest of them is the wanted place.
+func _past_a_wide_wall() -> void:
+	for wide: float in [12.0, 18.0, 24.0]:
+		await _clear()
+		var _wall := _block(Vector3(0.0, 0.0, RING - 5.0), Vector3(wide, 8.0, 1.0))
+		await physics_frame
+		var at := _place()
+		var _past := _t.check("with a wall %d m wide on the way in it goes past its end" % roundi(wide),
+			absf(at.x) > wide * 0.5 + Tuning.RADIUS or at.z < 0.0, str(at))
+
+
+# A mark across the way in, and a ball that rolls nearly straight at it. Both ways along the ring are free.
+func _off_the_way_in() -> void:
+	await _clear()
+	var mark := Hazard.new()
+	mark.commit_lane("inwards", Hazard.Threat.Type.LANE, Vector3(-30.0, 0.0, RING - 7.0), Vector3.RIGHT, 0.0, 60.0, 3.0, 3.0, 1.0, 1.0)
+	for lean: float in [0.0, 20.0, -20.0, 45.0, -45.0, 90.0]:
+		var going := SafeReturn.way(root.world_3d.direct_space_state, WISH, Vector3(0.0, 0.0, -15.0).rotated(Vector3.UP, deg_to_rad(lean)), Vector3.ZERO, [mark])
+		var hot := 0
+		for i in 20:
+			hot += int(mark.will_burn(Vector3(0.0, 1.0, RING) + going.normalized() * 0.5 * i))
+		var _off := _t.check("a ball that rolls %d degrees off the way in is turned out of the mark on it" % roundi(lean),
+			hot == 0 and is_equal_approx(going.length(), 15.0), "%s, %d of 20 points burn" % [going, hot])
+	mark.free()
 
 
 func _place(allowed := func(_at: Vector3) -> bool: return true) -> Vector3:
