@@ -6,7 +6,7 @@
 # guards: src/world/park_table.gd _on_blow
 # guards: src/world/park_table.gd _show_cog
 # guards: src/world/park_table.gd _place_back
-# guards: src/world/park_table.gd _leap_off
+# guards: src/world/park_table.gd _leap
 # guards: src/world/park_table.gd _show_lost
 extends SceneTree
 
@@ -15,6 +15,7 @@ extends SceneTree
 # banked, a blow takes pot and waits. In the park: only a fast ball banks, a thrown machine does not, a blow that hurts
 # takes the pot, one that armour stops takes nothing, and cogs hang over the made shots only while there is a pot to bank.
 # A dark cog and a cream one have rims of two colours, and only a pot that a blow takes leaps off the ball.
+# A banked one comes in to the ball the same way. Neither is left hanging when the stage ends.
 # Evidence limit: whether a player sees the cogs and weighs them is for a drawn run and a player.
 
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
@@ -152,7 +153,18 @@ func _in_park() -> void:
 	_ok = t.check("a thrown machine through a made shot banks nothing", told.is_empty() and rules.pot == pot and rules.mult == 2 and _cogs_had() == before, str(told))
 
 	before = _cogs_had()
-	await _roll(shot.at, FAST)
+	_launch(shot.at, FAST)
+	for _i in 50:
+		if not told.is_empty():
+			break
+		await physics_frame
+	await _wait(2)
+	var off := _leapt(table)
+	var far := _gap(off)
+	await _wait(20)
+	_ok = t.check("one cog comes in to the ball", off.size() == 1 and _leaping(table) == 1 and _gap(off) < far - 0.5, "%d, %.1f m then %.1f m" % [off.size(), far, _gap(off)])
+	await _wait(int(ParkTable.LOST_S * Engine.physics_ticks_per_second))
+	_ok = t.eq("and is gone when it is in", _leaping(table), 0)
 	var due := int(round(pot * float((g.flow.call(&"stage_def") as Dictionary).get("kill_scrap", 1.0))))
 	if t.check("a fast ball through it banks, once", told.size() == 1, str(told)):
 		_ok = t.check("for the steps reached and the whole pot", told[0][0] == 2 and is_equal_approx(told[0][1], pot), "%s for %s" % [told, pot])
@@ -214,15 +226,30 @@ func _in_park() -> void:
 	pot = rules.pot
 	run.damage(5.0, "test")
 	_ok = t.check("a blow takes the pot where no moves count", pot > 0.0 and rules.pot == 0.0, str(rules.pot))
+
+	# The stage ends while the cog of a lost pot is still in the air.
+	rules.wreck(20.0)
+	await _wait(30)
+	run.damage(5.0, "test")
+	await _wait(5)
+	table = _table()
+	var flew := _leaping(table)
+	run.damage(RunState.SCRIPTED_KILL, "test")
+	await _wait(5)
+	_ok = t.check("none is left drawn when the stage ends", flew == 1 and not bool(g.flow.call(&"in_stage")) and _leaping(table) == 0, "%d, then %d in %s" % [flew, _leaping(table), g.flow.call(&"state_name")])
 	g.free()
 
 
 # Rolls the ball from the left across the middle of a shot.
 func _roll(at: Vector3, mps: float, back := 13.0) -> void:
+	_launch(at, mps, back)
+	await _wait(50)
+
+
+func _launch(at: Vector3, mps: float, back := 13.0) -> void:
 	var from := at + Vector3.LEFT * back
 	from.y = float(g.world.get(&"terrain").call(&"height", from.x, from.z)) + 1.2
 	g.player.reset_to(from, Vector3.RIGHT * mps)
-	await _wait(50)
 
 
 func _wait(frames: int) -> void:
@@ -239,13 +266,21 @@ func _rim_of(shot: ParkTable.Shot) -> Color:
 	return ((shot.cog.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
 
 
-# Drawn cogs that hang at no shot, so near the ball.
-func _leaping(table: ParkTable, within_m := INF) -> int:
+# Drawn cogs that hang at no shot.
+func _leapt(table: ParkTable) -> Array:
 	var hung := table.shots().map(func(s: ParkTable.Shot) -> MeshInstance3D: return s.cog)
-	var ball: Vector3 = g.player.shown_position()
 	return table.get_children().filter(func(n: Node) -> bool:
 		var view := n as MeshInstance3D
-		return view != null and view.visible and view.mesh == table.shots()[0].cog.mesh and not view in hung and view.position.distance_to(ball) <= within_m).size()
+		return view != null and view.visible and view.mesh == table.shots()[0].cog.mesh and not view in hung)
+
+
+# How far the first of them is from the ball.
+func _gap(cogs: Array) -> float:
+	return (cogs[0] as MeshInstance3D).position.distance_to(g.player.shown_position()) if not cogs.is_empty() else INF
+
+
+func _leaping(table: ParkTable, within_m := INF) -> int:
+	return _leapt(table).filter(func(view: MeshInstance3D) -> bool: return view.position.distance_to(g.player.shown_position()) <= within_m).size()
 
 
 # Cogs taken and cogs lying.

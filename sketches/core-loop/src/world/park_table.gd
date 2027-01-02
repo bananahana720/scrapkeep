@@ -79,7 +79,7 @@ const COG_FALLS_S := 0.45
 const RIM_WIDE_M := 0.4
 const COG_GLOW := 0.9
 # The player looks at the ball and not at a far shot: what a blow takes also leaps off the ball, as the brass cogs are
-# that lie about, and is gone.
+# that lie about, and is gone. What is banked comes back to the ball the same way.
 const LOST_S := 0.7
 const LOST_SHARE := 0.25
 const LOST_LEAPS_MPS := Vector2(6.0, 9.0)
@@ -132,6 +132,7 @@ var _cog_m := 0.0
 var _fallen := 0.0
 var _lost: MeshInstance3D
 var _lost_s := INF
+var _comes_home := false
 var _lost_from := Vector3.ZERO
 var _lost_way := Vector3.ZERO
 var _lost_m := 0.0
@@ -193,6 +194,8 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 		_pillar = _make_pillar()
 		_lost = _cog()
 		_lost.material_override = Palette.solid(Palette.BRASS, PIECE_GLOW)
+	for paint: StandardMaterial3D in [_cog_cream, _rim_dark]:
+		Palette.fade_scenery(paint)
 	_show(0.0)
 	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
 	_counts_moves = ChallengeDials.f("park.moves") > 0.0 and TableRows.counts_moves(String(row.get("map", "")))
@@ -214,6 +217,9 @@ func shots() -> Array[Shot]:
 func _physics_process(delta: float) -> void:
 	if not _ctx.flow.call(&"in_stage"):
 		_last_ball = Vector3.INF
+		if _lost != null:
+			_lost.visible = false
+			_lost_s = INF
 		return
 	var crowd: Director = _world().get(&"director")
 	if crowd.rhythm != null:
@@ -307,17 +313,19 @@ func _on_blow(blow: Dictionary) -> void:
 	var lost := rules.lose()
 	if lost > 0.0:
 		_fallen = maxf(_fallen, 0.01)
-		_leap_off()
+		_leap(false)
 	if rules.spoil() or lost > 0.0:
 		_ctx.events.table_move.emit("", rules.steps())
 
 
-func _leap_off() -> void:
+func _leap(home: bool) -> void:
+	_comes_home = home
 	# As wide as the cogs at the shots were, at the scale of the ball.
 	_lost_m = _cog_m * LOST_SHARE
 	_lost_s = 0.0 if _lost_m > 0.0 else INF
 	_lost_from = _ctx.player.shown_position()
-	var rolls := _ctx.player.planar_velocity()
+	# What comes home stays with the ball; what is lost has only the speed it had.
+	var rolls := Vector3.ZERO if home else _ctx.player.planar_velocity()
 	# To the side, so that the way ahead stays clear.
 	_lost_way = rolls + _ctx.heading().cross(Vector3.UP).normalized() * LOST_LEAPS_MPS.x
 
@@ -328,10 +336,13 @@ func _show_lost(delta: float) -> void:
 		return
 	_lost_s += delta
 	var box := _lost.mesh.get_aabb()
-	var at := _lost_from + _lost_way * _lost_s + Vector3.UP * (LOST_LEAPS_MPS.y * _lost_s - LOST_FALLS * 0.5 * _lost_s * _lost_s)
+	# The way home is the way off, backwards.
+	var gone_s := maxf(0.0, LOST_S - _lost_s) if _comes_home else _lost_s
+	var from := _ctx.player.shown_position() if _comes_home else _lost_from
+	var at := from + _lost_way * gone_s + Vector3.UP * (LOST_LEAPS_MPS.y * gone_s - LOST_FALLS * 0.5 * gone_s * gone_s)
 	var turned := Basis(Vector3.UP, _clock * 5.0) * Basis(Vector3.RIGHT, _clock * 7.0)
-	# It shrinks as it goes, so that it covers no machine for long.
-	var size := _lost_m / box.get_longest_axis_size() * maxf(0.01, 1.0 - pow(_lost_s / LOST_S, 2.0))
+	# It is smaller the farther it is, so that it covers no machine for long.
+	var size := _lost_m / box.get_longest_axis_size() * maxf(0.01, 1.0 - pow(gone_s / LOST_S, 2.0))
 	_lost.transform = Transform3D(turned.scaled(Vector3.ONE * size), at)
 
 
@@ -342,6 +353,7 @@ func _pays() -> bool:
 func _bank(shot: Shot, ball: Vector3) -> void:
 	var reached := rules.mult
 	var pay := rules.bank(shot.id)
+	_leap(true)
 	var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)
 	shot.flash = 1.0
 	_ctx.events.table_chain_ended.emit(reached, pay)
