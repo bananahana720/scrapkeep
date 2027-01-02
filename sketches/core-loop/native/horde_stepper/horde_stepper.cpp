@@ -7,7 +7,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <type_traits>
+#include <unordered_map>
 #include <vector>
 
 void refuse_tool_start_on_real_saves(); // save_lock.cpp
@@ -71,6 +73,7 @@ constexpr float WINCH_HOVER           = 5.5f;
 constexpr float WINCH_CLIMB           = 4.0f;
 constexpr float NEAR_MAX_SLOPE        = 1.7320508f;
 constexpr float PI_F                  = 3.14159265358979323846f;
+constexpr double DEG_D = 3.14159265358979323846 / 180.0;
 constexpr double TAU_D                = 6.28318530717958647692;
 
 // Event codes returned to GDScript as [index_or_bid, code] pairs
@@ -1480,7 +1483,7 @@ static void call_step_tick(void *, GDExtensionClassInstancePtr p_inst,
 	r_err->error = GDEXTENSION_CALL_OK;
 }
 
-static void reg_method(const char *name, GDExtensionClassMethodCall fn,
+static void reg_method(const GDStringName *of_class, const char *name, GDExtensionClassMethodCall fn,
 		const std::vector<GDExtensionVariantType> &arg_types,
 		GDExtensionVariantType ret_type) {
 	GDStringName sn_name = make_sn(name);
@@ -1513,13 +1516,15 @@ static void reg_method(const char *name, GDExtensionClassMethodCall fn,
 	mi.default_argument_count = 0;
 	mi.default_arguments = nullptr;
 
-	g_api.register_method(g_library, &g_sn_class, &mi);
+	g_api.register_method(g_library, of_class, &mi);
 
 	for (auto &an : arg_names) g_api.dtor_sn(&an);
 	g_api.dtor_str(&str_empty);
 	g_api.dtor_sn(&sn_empty);
 	g_api.dtor_sn(&sn_name);
 }
+
+#include "machine_poser.inc"
 
 static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel p_level) {
 	if (p_level != GDEXTENSION_INITIALIZATION_SCENE) return;
@@ -1545,6 +1550,8 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 	g_api.mb_set_rotation        = bind_mb("Node3D", "set_rotation", 3460891852);
 	g_api.mb_get_rotation        = bind_mb("Node3D", "get_rotation", 3360562783);
 	g_api.mb_is_on_floor         = bind_mb("CharacterBody3D", "is_on_floor", 36873697);
+	g_mb_bone_position           = bind_mb("Skeleton3D", "set_bone_pose_position", 1530502735);
+	g_mb_bone_rotation           = bind_mb("Skeleton3D", "set_bone_pose_rotation", 2823819782);
 
 	GDExtensionClassCreationInfo6 ci = {};
 	ci.is_virtual = 0;
@@ -1555,7 +1562,7 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 	ci.free_instance_func = horde_free;
 	g_api.register_class6(g_library, &g_sn_class, &g_sn_parent, &ci);
 
-	reg_method("set_heightfield", call_set_heightfield, {
+	reg_method(&g_sn_class, "set_heightfield", call_set_heightfield, {
 		GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY,
 		GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY,
 		GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY,
@@ -1565,12 +1572,12 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
-	reg_method("height_at", call_height_at, {
+	reg_method(&g_sn_class, "height_at", call_height_at, {
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 	}, GDEXTENSION_VARIANT_TYPE_FLOAT);
 
-	reg_method("sync_slot", call_sync_slot, {
+	reg_method(&g_sn_class, "sync_slot", call_sync_slot, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_INT,
@@ -1580,58 +1587,58 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
-	reg_method("move_slot", call_move_slot, {
+	reg_method(&g_sn_class, "move_slot", call_move_slot, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
-	reg_method("set_slot_rank", call_set_slot_rank, {
+	reg_method(&g_sn_class, "set_slot_rank", call_set_slot_rank, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
-	reg_method("set_slot_sep", call_set_slot_sep, {
+	reg_method(&g_sn_class, "set_slot_sep", call_set_slot_sep, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
-	reg_method("set_slot_shoulder", call_set_slot_shoulder, {
+	reg_method(&g_sn_class, "set_slot_shoulder", call_set_slot_shoulder, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
-	reg_method("set_slot_target", call_set_slot_target, {
+	reg_method(&g_sn_class, "set_slot_target", call_set_slot_target, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
-	reg_method("set_slot_flags", call_set_slot_flags, {
+	reg_method(&g_sn_class, "set_slot_flags", call_set_slot_flags, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
-	reg_method("read_slot_flush", call_read_slot_flush, {
+	reg_method(&g_sn_class, "read_slot_flush", call_read_slot_flush, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
 
-	reg_method("read_slot_state", call_read_slot_state, {
+	reg_method(&g_sn_class, "read_slot_state", call_read_slot_state, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
 
-	reg_method("read_positions", call_read_positions, {
+	reg_method(&g_sn_class, "read_positions", call_read_positions, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
 
-	reg_method("read_snap_positions", call_read_snap_positions, {
+	reg_method(&g_sn_class, "read_snap_positions", call_read_snap_positions, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
 
-	reg_method("step_tick", call_step_tick, {
+	reg_method(&g_sn_class, "step_tick", call_step_tick, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 		GDEXTENSION_VARIANT_TYPE_INT,
@@ -1647,12 +1654,17 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 		GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY,
 		GDEXTENSION_VARIANT_TYPE_ARRAY,
 	}, GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY);
+
+	register_machine_poser();
 }
 
 static void deinitialize_level(void * /*userdata*/, GDExtensionInitializationLevel p_level) {
 	if (p_level != GDEXTENSION_INITIALIZATION_SCENE) return;
 	g_api.dtor_sn(&g_sn_class);
 	g_api.dtor_sn(&g_sn_parent);
+	g_api.dtor_sn(&g_sn_poser);
+	delete g_poser_kinds;
+	g_poser_kinds = nullptr;
 }
 
 } // namespace
