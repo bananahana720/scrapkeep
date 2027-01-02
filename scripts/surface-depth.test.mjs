@@ -215,9 +215,10 @@ test("the ground of a park gives the run before the picture its plain face", { s
     "the drawn ground must end with GROUND_ONCE, or the card works its paint out twice",
   );
   has(ground, /_paint_of\(banks\), paint, GROUND_ONCE\]/, "loose ground must end with GROUND_ONCE");
-  has(
-    shader("assets/park/pit_strata.gdshaderinc"),
-    /#define GROUND_MIRROR\(/,
-    "the pools of the pit must tell their face and roughness, or they no longer mirror the sky",
-  );
+  for (const paint of ["pit_strata", "highdraft_ground"])
+    has(
+      shader(`assets/park/${paint}.gdshaderinc`),
+      /#define GROUND_MIRROR\(/,
+      `standing water in ${paint} must tell its own roughness, or it no longer mirrors the sky`,
+    );
 });
