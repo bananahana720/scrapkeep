@@ -437,6 +437,7 @@ func _run() -> void:
 
 
 # `file:function` of every call that pushes the ball, the player's own moves aside. A push written as call("add_velocity") counts too.
+# The title's sign carries the menu, and the scrap field carries scrap: neither holds the ball.
 func _find_places() -> Dictionary:
 	var found := {}
 	var pushes := RegEx.create_from_string("\\.(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\\(|\\bcall(_deferred)?\\(\"(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\"")
@@ -449,7 +450,7 @@ func _find_places() -> Dictionary:
 			var head := declares.search(line)
 			if head != null:
 				inside = head.get_string(2)
-			var code := String(line).get_slice("#", 0).replace("DamageRule.shove(", "").replace(".scrap.carry(", "")
+			var code := String(line).get_slice("#", 0).replace("DamageRule.shove(", "").replace(".scrap.carry(", "").replace("_sign.carry(", "")
 			if pushes.search(code) == null:
 				continue
 			var place := "%s:%s" % [rel, inside]
