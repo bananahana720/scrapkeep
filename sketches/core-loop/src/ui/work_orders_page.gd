@@ -305,7 +305,7 @@ func _read(heading: String, words: String, pays := "") -> void:
 	pay.visible = pays != ""
 
 
-# The row under the cursor or the mouse is the one the plate reads; the first one is read at once.
+# The plate reads the row that holds the focus, so Enter always acts on what it says; the first one is read at once.
 func _reads(btn: Button, heading: String, words: String, pays := "", taken := false) -> void:
 	if taken:
 		_taken[btn] = [heading, "%s\n%s" % [heading, words]]
@@ -320,7 +320,6 @@ func _reads(btn: Button, heading: String, words: String, pays := "", taken := fa
 		for row: Button in _taken:
 			row.text = _taken[row][int(row != btn)]
 	var _focus := btn.focus_entered.connect(on_read)
-	var _mouse := btn.mouse_entered.connect(on_read)
 	if _focus_ring.size() == 1:
 		on_read.call()
 
@@ -376,6 +375,7 @@ func _add_fold(count: int) -> void:
 	var _press := btn.pressed.connect(func() -> void:
 		_play_ui("menu_confirm")
 		open_fold())
+	var _focus := btn.focus_entered.connect(_read.bind("", ""))
 	folds["more"] = btn
 
 
@@ -411,6 +411,11 @@ func _list_button(id: String, words: String) -> Button:
 	var _focus := btn.focus_entered.connect(func() -> void:
 		if not _suppress_focus_audio:
 			_play_ui("menu_move"))
+	# Only a mouse that moves takes the focus: one that rests over the list may not steal it when the rows are rebuilt.
+	var _mouse := btn.gui_input.connect(func(event: InputEvent) -> void:
+		var motion := event as InputEventMouseMotion
+		if motion != null and motion.relative != Vector2.ZERO and not btn.has_focus():
+			btn.grab_focus())
 	_body.add_child(btn)
 	_focus_ring.append(btn)
 	return btn
@@ -563,6 +568,8 @@ func _build_overrides_body() -> void:
 		var words: String = start.text if open else Achievements.row(String(start.grant)).text
 		var _more := lines.append("%s %s\n%s" % ["●" if open else "○", start.name, words])
 	var starts := _list_button("HeadStarts", "Head starts   %d / %d" % [earned, lines.size()])
+	starts.accessibility_description = "\n".join(lines)
+	starts.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	_reads(starts, "Head starts", "\n\n".join(lines))
 
 

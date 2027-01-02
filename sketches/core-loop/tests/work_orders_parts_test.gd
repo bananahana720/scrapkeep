@@ -1,13 +1,14 @@
 extends SceneTree
 
-# guards: src/ui/work_orders_page.gd _build_orders_body _add_order _add_fold _job_button _mark _reads press_order open_fold
+# guards: src/ui/work_orders_page.gd _build_orders_body _add_order _add_fold _job_button _list_button _mark _reads press_order open_fold
 # guards: src/ui/work_orders_page.gd _build_overrides_body _show_contracts _press_contract _rebuild
 #
 # The work orders page built alone with a fresh profile. The Orders tab lists only what can be taken or is chosen,
 # each row with its mark clear of its words, and the plate reads the deed and the pay of the row in hand; a taken
 # order keeps its deed in its row meanwhile; a long list folds; a pilot's order names the pilot;
 # pressing a row changes the mark and what a reader is told; locked rows on the other tabs say what opens them; and
-# the save-failure line shows only after signing fails.
+# the save-failure line shows only after signing fails. The plate reads the row with the focus, which a moving mouse
+# takes and a resting one does not.
 
 const Page := preload("res://src/ui/work_orders_page.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -39,6 +40,8 @@ func _run() -> void:
 	await _fits()
 	await _folds()
 	await _chosen_stay_listed()
+	await _plate_follows_focus("orders")
+	await _plate_follows_focus("overrides")
 	_pilots_named()
 	_license_cards()
 	_locked_rows()
@@ -290,6 +293,87 @@ func _chosen_stay_listed() -> void:
 	@warning_ignore("return_value_discarded")
 	_t.check("a crew order was taken that only a sitting opens", taken and not WorkOrders.unlocked(crew, profile))
 	await _check_chosen(page, profile, crew, "a crew order from a sitting")
+	page.free()
+
+
+# A zero `relative` is the mouse resting: what the engine sends when rows are rebuilt under it.
+func _mouse_to(control: Control, relative := Vector2(8.0, 8.0)) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = control.get_global_rect().get_center()
+	motion.global_position = motion.position
+	motion.relative = relative
+	root.push_input(motion, true)
+
+
+func _tab_rows(page: Page, tab: String) -> Dictionary:
+	return page.order_rows if tab == "orders" else page.override_rows
+
+
+func _row_name(tab: String, id: String) -> String:
+	return String((WorkOrders.order(id) if tab == "orders" else MetaOptions.override_row(id)).name)
+
+
+func _taken_ids(profile: Profile, tab: String) -> Array:
+	var ids: Array = WorkOrders.active_ids(profile) if tab == "orders" else MetaOptions.active_overrides(profile, false, true)
+	return ids.duplicate()
+
+
+# The plate names the row with the focus, and Enter acts on that row, wherever the mouse has gone or rests.
+func _plate_follows_focus(tab: String) -> void:
+	var profile := _fresh("%shand-%s.json" % [DIR, tab])
+	var page := _page(profile)
+	page.refresh(profile, true)
+	page.show_tab(tab)
+	await _settle_layout()
+	var ids: Array = _tab_rows(page, tab).keys()
+	var first: String = ids[0]
+	var far: String = ids[mini(4, ids.size() - 1)]
+	var near: String = ids[ids.find(far) - 1]
+	(_tab_rows(page, tab)[first] as Button).grab_focus()
+	_mouse_to(_tab_rows(page, tab)[far])
+	_mouse_to(page.find_child("BodyPlate", true, false) as Control)
+	await _settle_layout()
+	var focus := root.gui_get_focus_owner()
+	var said := page.title.text
+	@warning_ignore("return_value_discarded")
+	_t.check("%s: a moving mouse takes the focus" % tab, focus == _tab_rows(page, tab)[far], str(focus))
+	var held: Variant = _tab_rows(page, tab).find_key(focus)
+	@warning_ignore("return_value_discarded")
+	_t.check("%s: the plate names the row with the focus" % tab, held != null and said == _row_name(tab, str(held)),
+		"plate %s, focus %s" % [said, held])
+	var named := ""
+	for id: String in ids:
+		if _row_name(tab, id) == said:
+			named = id
+	var before := _taken_ids(profile, tab)
+	Push.key(root, KEY_ENTER)
+	await _settle_layout()
+	var after := _taken_ids(profile, tab)
+	@warning_ignore("return_value_discarded")
+	_t.check("%s: Enter changes the row the plate named" % tab, named != "" and (named in before) != (named in after),
+		"plate %s, %s then %s" % [said, before, after])
+	_mouse_to(_tab_rows(page, tab)[far])
+	Push.key(root, KEY_UP)
+	before = _taken_ids(profile, tab)
+	Push.key(root, KEY_ENTER)
+	await _settle_layout()
+	_mouse_to(_tab_rows(page, tab)[far], Vector2.ZERO)
+	await _settle_layout()
+	after = _taken_ids(profile, tab)
+	focus = root.gui_get_focus_owner()
+	@warning_ignore("return_value_discarded")
+	_t.check("%s: Enter takes the keyboard's row under a parked mouse" % tab, (near in before) != (near in after),
+		"%s: %s then %s" % [near, before, after])
+	@warning_ignore("return_value_discarded")
+	_t.check("%s: focus and plate stay with it after the rebuild" % tab,
+		focus == _tab_rows(page, tab).get(near) and page.title.text == _row_name(tab, near),
+		"plate %s, focus %s, wants %s" % [page.title.text, _tab_rows(page, tab).find_key(focus), near])
+	if tab == "orders":
+		(_tab_rows(page, tab).values()[-1] as Button).grab_focus()
+		Push.key(root, KEY_DOWN)
+		@warning_ignore("return_value_discarded")
+		_t.check("the plate is empty on the fold", page.folds.has("more") and root.gui_get_focus_owner() == page.folds["more"]
+			and page.title.text == "" and page.detail.text == "", "plate %s" % page.title.text)
 	page.free()
 
 
