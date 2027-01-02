@@ -46,8 +46,10 @@ func _run() -> void:
 func _second_try(game: Game, world: int) -> void:
 	var who: String = WORLDS[world]
 	# No walk through the park of that world: the arena asks only for its stage.
-	game.run.stage = game.ctx.stages.call("last_of", world)
-	game.flow.call("enter_boss", Vector3.ZERO)
+	var stages: Object = game.ctx.stages
+	var flow: Node = game.flow
+	game.run.stage = stages.call("last_of", world)
+	flow.call("enter_boss", Vector3.ZERO)
 	var boss: Node = Harness.module(game, world)
 	var script: Script = boss.get_script()
 	if not _t.check("world %d is the %s" % [world, who], script.resource_path == "res://src/boss/%s.gd" % who):
