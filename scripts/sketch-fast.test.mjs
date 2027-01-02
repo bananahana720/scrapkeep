@@ -34,6 +34,7 @@ import {
   mergedBranch,
   carriedPrs,
   failingChecks,
+  toldReds,
   hygieneFindings,
   addFitting,
   guardFindings,
@@ -407,6 +408,22 @@ test("a failing check keeps its name when what it measured runs over several lin
   const output =
     "[first] fine -> PASS\n[what the win brings is the same] \n quick { 1 }\n slow  { 2 } -> FAIL\n[open]\nWARNING: x\nplain 3 -> FAIL\n";
   assert.deepEqual(failingChecks(output), ["plain 3", "what the win brings is the same"]);
+});
+
+test("a red run tells each red check with what it measured, or why none is red, within limits", () => {
+  const told = (output) => toldReds({ output, reason: "exit 1" });
+  assert.deepEqual(told("[a] fine -> PASS\n[b] median 48.5 s -> FAIL\r\n"), [
+    "[b] median 48.5 s -> FAIL",
+  ]);
+  assert.deepEqual(told("[same]\n quick { 1 }\n slow { 2 } -> FAIL\n"), [
+    "[same] quick { 1 } slow { 2 } -> FAIL",
+  ]);
+  assert.deepEqual(told("[a] fine -> PASS\n"), ["no check is red: exit 1"]);
+  const many = told(
+    Array.from({ length: 20 }, (_, i) => `[c${i}] ${"x".repeat(999)} -> FAIL`).join("\n"),
+  );
+  assert.deepEqual([many.length, many.at(-1)], [13, "and 8 more"]);
+  assert.ok(many[0].length <= 300 && many[0].endsWith("-> FAIL"), many[0]);
 });
 
 test("hygiene fails added symlinks, root files and new top-level folders only", () => {
@@ -1626,6 +1643,7 @@ process.exit(bad ? 1 : 0);
       assert.equal(run.status, 1, run.stdout + run.stderr);
       assert.match(run.stdout, expected);
       assert.match(run.stdout, /isolated_test.gd: pr-red/);
+      assert.match(run.stdout, /^ {2}red in tests\/isolated_test\.gd head: \[isolated\] -> FAIL$/m);
       assert.match(run.stdout, /a warning, not red\): isolated_test$/m);
     }
     writeFileSync(path.join(sketch, ".godot/script-error"), "");

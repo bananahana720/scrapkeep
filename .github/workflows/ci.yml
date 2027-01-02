@@ -650,7 +650,7 @@ jobs:
           code=0
           node scripts/sketch-fast.mjs --full "$RUNNER_TEMP/owed-full-runs.json" --base "$PR_BASE_SHA" --receipt full \
             | tee "$RUNNER_TEMP/full-runs.log" || code=$?
-          grep -E '^(PASS|FAIL|NO VERDICT) tests/|FULL RUN|base-red' "$RUNNER_TEMP/full-runs.log" >> "$GITHUB_STEP_SUMMARY" || true
+          grep -E '^(PASS|FAIL|NO VERDICT) tests/|FULL RUN|base-red|^  red in ' "$RUNNER_TEMP/full-runs.log" >> "$GITHUB_STEP_SUMMARY" || true
           exit "$code"
 
       - name: Prove the check of this change in the game (change taken out, the check has to turn red)
