@@ -1,6 +1,6 @@
 extends SceneTree
 # guards: src/world/lens_watch.gd _process
-# guards: src/presentation/ground_traces.gd show_from
+# guards: src/presentation/ground_traces.gd
 # guards: src/presentation/weapon_eject_fx.gd spawn_for_shot _step_pool
 # guards: src/presentation/hero_assets.gd _heft_layers _forget_layers
 # guards: src/presentation/world_fx/world_fx_anchor.gd _rest_or_wake
