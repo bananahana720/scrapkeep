@@ -428,8 +428,9 @@ func _test_reinforce_and_pressure() -> void:
 		str(seeds), base_total, new_total, door_spawns, over_base, over_new])
 	_t.check("camp reinforce emits from camp door", door_spawns > 0, str(door_spawns))
 	_t.check("total spawns do not exceed baseline on same seeds", new_total <= base_total, "%d vs %d" % [new_total, base_total])
-	# The fullest moment of two different runs says little. What a camp's door must keep is the limit on the crowd.
-	_t.check("with the camp's door the crowd never passes its limit", over_new <= 0, "at most %d over" % over_new)
+	# The fullest moment of two different runs says little. What a camp's door must keep is the limit on who is called.
+	# Nobody lands here: two machines stand, and those on their way are added to them.
+	_t.check("two standing and those on their way never pass the crowd's limit", over_new <= 0, "at most %d over" % over_new)
 
 	# max_alive respected
 	var d_cap := Director.new(77)
