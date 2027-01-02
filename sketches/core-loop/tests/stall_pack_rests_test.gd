@@ -6,6 +6,9 @@ extends SceneTree
 # that leads out. One right behind another steps aside at once. Before, one walked up and down a wall for ten seconds,
 # came free late and shoved the whole pack along.
 const Game := preload("res://src/game.gd")
+const Flow := preload("res://src/core/flow.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -28,6 +31,8 @@ const CREEPS_MPS := 0.5
 var t := T.new("stall_pack_rests_test")
 var game: Game
 var ground: Terrain
+var combat: Combat
+var ball: PlayerBall
 var spot := Vector3.ZERO
 var held := false
 
@@ -46,15 +51,18 @@ func _run() -> void:
 	game.table = "park"
 	root.add_child(game)
 	game.ctx.calm = true
-	game.player.source = Intent.Scripted.new()
+	var flow: Flow = game.flow
+	combat = game.combat
+	ball = game.player
+	ball.source = Intent.Scripted.new()
 	ground = game.ctx.terrain
-	game.combat.stall_near = func(_at: Vector3, _reach: float) -> Vector3: return spot
-	game.flow.press_start()
-	game.flow.choose_class(1)
+	combat.stall_near = func(_at: Vector3, _reach: float) -> Vector3: return spot
+	flow.press_start()
+	flow.choose_class(1)
 	await _wait(0.5)
-	game.flow.unseal()
+	flow.unseal()
 	await _wait(2.0)
-	spot = game.player.ball_position()
+	spot = ball.ball_position()
 	held = true
 	for turn in 2:
 		await _past_a_wall(turn)
@@ -71,12 +79,12 @@ func _wait(seconds: float) -> void:
 # The ball rests beside the stall.
 func _tick() -> void:
 	if held:
-		game.player.reset_to(spot, Vector3.ZERO)
+		ball.reset_to(spot, Vector3.ZERO)
 	await physics_frame
 
 
 func _machine(kind: String, x: float, z: float) -> EnemyBase:
-	var one: EnemyBase = game.combat.spawn_enemy(kind, ground.drop_point(x, z, 1.5))
+	var one: EnemyBase = combat.spawn_enemy(kind, ground.drop_point(x, z, 1.5))
 	one.max_hp = 1.0e6
 	one.hp = 1.0e6
 	return one
