@@ -64,7 +64,7 @@ const SILENT := {
 		"moss.gave_away.18", "moss.gave_away.19",
 		"moss.gave_away.8", "moss.gave_away.9", "patch.gave_away.2", "rivet.gave_away.2",
 		"sable.back_again.20", "sable.back_again.7", "sable.gave_away.18",
-		"sable.gave_away.3", "sable.gave_away.4", "sable.gave_away.5", "tally.gave_away.101", "tally.gave_away.103",
+		"sable.gave_away.3", "sable.gave_away.4", "sable.gave_away.5", "tally.gave_away.103",
 		"tally.gave_away.2", "tarn.gave_away.2", "tarn.gave_away.6",
 	],
 	"nothing sends the moment": [
