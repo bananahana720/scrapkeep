@@ -1,0 +1,12 @@
+{
+  "callouts_seen": [
+    "lore.prologue",
+    "tip_active"
+  ],
+  "discoveries_seen": [],
+  "glyph_uses": {
+    "boost": 30,
+    "roll": 1,
+    "ultimate": 1
+  }
+}
