@@ -84,9 +84,6 @@ const YARD_M := 110.0
 const STRIKE_M := 60.0
 # A machine of a pack this close still counts as with the ball: packs land up to 90 m away and drive the rest.
 const PACK_NEAR_M := 100.0
-# A ball that keeps every machine of a horde this far off for a while has outrun it: no more of them come, and its rest
-# begins once the last ones to land have had as long to get nearer.
-const OUTRUN_M := 50.0
 const LULL_S := 6.0
 # A machine that cannot walk counts for the limit only as far as the longest shot of its kind reaches, a lobber's.
 const FIXED_REACH_M := 75.0
@@ -169,10 +166,6 @@ var close_packs: Array[int] = []
 var _breathing := false
 var strike_near := false
 var pack_near := false
-# One of them is within OUTRUN_M. Without one for LEFT_BEHIND_S the horde is outrun.
-var _pack_holds := false
-var _outrun_s := 0.0
-var _landed_s := 0.0
 # Null: groups come on the clock alone.
 var rhythm: CrowdRhythm = null
 ## No fight here: the player picks a gate or flies to the next park.
@@ -756,9 +749,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 
 ## A living machine of a pack stands at `spot`.
 func tell_pack(spot: Vector2, ball: Vector2) -> void:
-	var far := spot.distance_to(ball)
-	pack_near = pack_near or far <= PACK_NEAR_M
-	_pack_holds = _pack_holds or far <= OUTRUN_M
+	pack_near = pack_near or spot.distance_to(ball) <= PACK_NEAR_M
 
 
 ## The next horde comes now, from the side of `at`. False while none can.
@@ -808,11 +799,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	_last_ball = ball
 	if quiet:
 		rhythm.rest_here()
-	_outrun_s = 0.0 if _pack_holds or rhythm.phase != CrowdRhythm.Phase.FADE else _outrun_s + delta
-	_pack_holds = false
-	_landed_s = _landed_s + delta if arrivals.is_empty() else 0.0
-	var packs_near := pack_near and minf(_outrun_s, _landed_s) < CrowdRhythm.LEFT_BEHIND_S
-	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), packs_near or light_near or not arrivals.is_empty())
+	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or light_near or not arrivals.is_empty())
 	var groups := rhythm.take_call()
 	if groups <= 0:
 		_send_wave(delta, alive, ball, velocity, forward, home_alive)
@@ -852,7 +839,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 
 # One more group of the horde that is on, ahead of the ball, unless the park is full.
 func _send_wave(delta: float, alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive: Dictionary) -> void:
-	if _waves <= 0 or not horde_strikes() or _outrun_s >= CrowdRhythm.LEFT_BEHIND_S:
+	if _waves <= 0 or not horde_strikes():
 		return
 	_wave_left -= delta
 	_limited = limits_at(ball)

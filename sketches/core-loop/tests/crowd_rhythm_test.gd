@@ -50,8 +50,6 @@ func _initialize() -> void:
 	_dial()
 	_after_rest()
 	_told()
-	_outrun()
-	_outrun_with_waves()
 	_shots_out_of_reach()
 	quit(_t.verdict())
 
@@ -394,67 +392,6 @@ func _after_rest() -> void:
 			came += director.arrivals.size() + due.size() - before
 			most = maxi(most, came)
 	told = _t.check("a rest does not end in a rush", since < INF and most <= 4, "%d" % most)
-
-
-# Once a horde fades, a ball that keeps all of it more than OUTRUN_M off has outrun it after LEFT_BEHIND_S.
-# What is near, still drives in or strikes holds the fade.
-func _outrun() -> void:
-	var cap := 6 * 60
-	# How far off the pack starts, how fast it drives in, whether one strikes, the phase.
-	var rows := [[70.0, 0.0, false, Rhythm.Phase.FADE], [85.0, 9.0, false, Rhythm.Phase.FADE],
-		[40.0, 0.0, false, Rhythm.Phase.FADE], [55.0, 0.0, true, Rhythm.Phase.FADE], [70.0, 0.0, false, Rhythm.Phase.HORDE]]
-	var lasted: Array[int] = []
-	for row: Array in rows:
-		var director := Director.new(5)
-		director.rhythm = Rhythm.new(5)
-		var phase: int = row[3]
-		for _i in 200 * 60:
-			if director.rhythm.phase == phase:
-				break
-			director.rhythm.advance(1.0 / 60.0, false, 0.0, false, director.rhythm.phase == Rhythm.Phase.HORDE)
-		# Nobody is in the air: the call of the horde itself is taken here.
-		var _called := director.rhythm.take_call()
-		var at: float = row[0]
-		var closes: float = row[1]
-		var ticks := 0
-		while director.rhythm.phase == phase and ticks < cap:
-			director.pack_near = false
-			director.strike_near = row[2]
-			at = maxf(10.0, at - closes / 60.0)
-			director.tell_pack(Vector2(at, 0.0), Vector2.ZERO)
-			var _due := director.advance(1.0 / 60.0, 0)
-			ticks += 1
-		lasted.append(ticks)
-	told = _t.near("a pack kept 70 m off is outrun after LEFT_BEHIND_S", lasted[0] / 60.0, Rhythm.LEFT_BEHIND_S, 0.1)
-	told = _t.eq("driving in from 90 m, 40 m off, striking, and in the horde itself: it holds", lasted.slice(1), [cap, cap, cap, cap])
-
-
-# Waves come every four seconds and land before the ball. One that is in the air as the horde counts as outrun lands and
-# has its own four seconds, and none is sent after it. A ball that lets one come near has the whole horde again.
-func _outrun_with_waves() -> void:
-	for meets: bool in [false, true]:
-		var director := _in_horde()
-		var sent: Array[float] = []
-		var landed := 0.0
-		var ended := 0.0
-		for i in 60 * 60:
-			var at := (i + 1) / 60.0
-			var before := director.arrivals.size()
-			director.pack_near = false
-			director.tell_pack(Vector2(10.0 if meets or at < Rhythm.HORDE_MOST_S else 70.0, 0.0), Vector2.ZERO)
-			var due := director.advance(1.0 / 60.0, 0)
-			if director.arrivals.size() + due.size() > before:
-				sent.append(at)
-			if not due.is_empty():
-				landed = at
-			if director.rhythm.phase == Rhythm.Phase.REST:
-				ended = at
-				break
-		if meets:
-			told = _t.eq("a horde that is met sends all its waves", sent.size(), Director.WAVES)
-		else:
-			told = _t.check("an outrun one sends none after its four seconds", sent[-1] <= Rhythm.HORDE_MOST_S + Rhythm.LEFT_BEHIND_S, str(sent))
-			told = _t.near("and its last machines have four seconds of their own", ended - landed, Rhythm.LEFT_BEHIND_S, 0.1)
 
 
 # Seconds from the start of a build until its sign, after `hordes` hordes. The ball is in reach of a shot for the first
