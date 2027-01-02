@@ -44,7 +44,7 @@ func _raise() -> void:
 	var picture := DrawnBetween.new()
 	picture.drawn = [_crowd.draw]
 	root.add_child(picture)
-	physics_frame.connect(_tick)
+	var _ticks := physics_frame.connect(_tick)
 
 
 func _tick() -> void:

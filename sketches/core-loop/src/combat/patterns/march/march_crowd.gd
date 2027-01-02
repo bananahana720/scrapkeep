@@ -88,7 +88,7 @@ class Pose:
 enum { NONE, MARCHES, LOOSE, FLIES, LIES }
 
 var clock := Clock.new()
-var figure := Figures.FILES
+var figure: int = Figures.FILES
 ## The heavy machine that beats time, or null. The figure stands round it and breaks when it goes.
 var leader: Node3D
 ## Counted since the figure was called.
@@ -147,11 +147,11 @@ func _init() -> void:
 	name = "MarchCrowd"
 	for field: String in ["_x", "_y", "_z", "_dx", "_dy", "_dz", "_yaw", "_turn", "_spin", "_left"]:
 		var column: PackedFloat32Array = get(field)
-		column.resize(LIMIT)
+		var _sized := column.resize(LIMIT)
 		set(field, column)
-	_mode.resize(LIMIT)
-	_wild_now.resize(LIMIT * FLOATS)
-	_wild_before.resize(LIMIT * FLOATS)
+	var _modes := _mode.resize(LIMIT)
+	var _wild_sized := _wild_now.resize(LIMIT * FLOATS)
+	var _before_sized := _wild_before.resize(LIMIT * FLOATS)
 	_paint.shader = STEPPING
 	_steel.shader = STEPPING
 	_steel.set_shader_parameter("is_blade", true)
@@ -499,7 +499,7 @@ func _open_posts() -> PackedByteArray:
 	var spots := PackedVector2Array()
 	for i: int in _many:
 		var post := _post(i, 0)
-		spots.append(Vector2(post.x, post.y))
+		var _put := spots.append(Vector2(post.x, post.y))
 	var grounds: PackedFloat64Array = _heights.call(spots)
 	var knee := PhysicsShapeQueryParameters3D.new()
 	var shape := SphereShape3D.new()

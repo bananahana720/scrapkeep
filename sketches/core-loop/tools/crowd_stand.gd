@@ -90,7 +90,7 @@ func _scene() -> Node3D:
 	return scene_in(root)
 
 
-static func scene_in(root: Node) -> Node3D:
+static func scene_in(under: Node) -> Node3D:
 	var sky := WorldEnvironment.new()
 	sky.environment = Environment.new()
 	sky.environment.background_mode = Environment.BG_COLOR
@@ -112,8 +112,8 @@ static func scene_in(root: Node) -> Node3D:
 	ball.mesh = shell
 	ball.material_override = _paint(Color("4a4f55"))
 	for thing: Node3D in [sun, ground, ball]:
-		root.add_child(thing)
-	root.add_child(sky)
+		under.add_child(thing)
+	under.add_child(sky)
 	return ball
 
 

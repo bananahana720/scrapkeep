@@ -166,7 +166,7 @@ func _call(ball: Vector3, speed: Vector3) -> void:
 func _fights() -> bool:
 	if AttackBudget.at_peace():
 		return false
-	var state: String = _ctx.flow.state_name()
+	var state: String = _ctx.flow.call(&"state_name")
 	return state == "stage"
 
 
