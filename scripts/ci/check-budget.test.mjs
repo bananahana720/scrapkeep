@@ -137,3 +137,30 @@ test("a short check is too slow only when a second measurement is too; a long on
   assert.deepEqual(go(900, [901], [null]), { exit: 1, runs: 1, warned: false });
   assert.deepEqual(go(900, [899]), { exit: 0, runs: 1, warned: false });
 });
+
+test("on GitHub a failed or too slow step says so in an error line, a passing one does not", (t) => {
+  const before = process.env.GITHUB_ACTIONS;
+  t.after(() => {
+    if (before === undefined) delete process.env.GITHUB_ACTIONS;
+    else process.env.GITHUB_ACTIONS = before;
+  });
+  process.env.GITHUB_ACTIONS = "true";
+  const said = (status, seconds) => {
+    let clock = 0;
+    const lines = [];
+    runWithBudget(["--label", "x", "--budget", "5", "--", "cmd"], {
+      spawn: () => {
+        clock += seconds * 1000;
+        return { status, signal: null };
+      },
+      now: () => clock,
+      summaryPath: null,
+      log: (line) => lines.push(line),
+      errLog: () => {},
+    });
+    return lines.filter((line) => line.startsWith("::error"));
+  };
+  assert.deepEqual(said(1, 1), ["::error title=x::failed after 1.00 s"]);
+  assert.deepEqual(said(0, 6), ["::error title=x::took 6.00 s, 5 s is the limit"]);
+  assert.deepEqual(said(0, 1), []);
+});

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/director.gd _whose_turn
+# guards: src/combat/pack_muster.gd cast
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -40,6 +42,7 @@ const DOOR_RULES := {"pocket": "enemy_camp", "ring": "ambush_altar", "relay": "h
 	"outpost": "enemy_camp", "stocktake": "stocktake_yard", "hauler": "hauler_bounty"}
 const SEEDS := 12
 const DIRECTOR_S := 240
+const LANDED_TICKS := 30
 # The only places that may put a body down without asking the muster, and how often:
 # bosses, wardens, vaults, site rogues, pieces of another machine, and the two doors
 # the muster itself uses. And the Crown's posts: two workers at a machine who defend
@@ -385,9 +388,14 @@ func _live_director(stage: int, world: int, doubled := false) -> void:
 	for arrival in d.arrivals:
 		arrival["left"] = 0.0
 	_game.world.set_physics_process(true)
-	await physics_frame
-	await physics_frame
+	# They land one after the other.
+	var coming: Array = d.arrivals
+	for i in LANDED_TICKS:
+		await physics_frame
+		if coming.is_empty():
+			break
 	_game.world.set_physics_process(false)
+	var _landed := _t.check("stage %d the whole pack has landed" % stage, coming.is_empty(), "%d on their way" % coming.size())
 	d.paused = false
 	if T.plant_active("--plant-let-go"):
 		for entry in _spawned:
