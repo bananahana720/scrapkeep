@@ -102,6 +102,7 @@ const SHARES := {
 	"way_out_sinkhole_3_test": [["sinkhole", 60, 2], ["sinkhole", 90, 2]],
 }
 const LEAVE_S := 20.0
+const HELD_S := 60.0
 const LAND_S := 15.0
 const REST_S := 20.0
 const REST_MS := 1.0
@@ -395,6 +396,7 @@ func _nail(row: Dictionary, at: Vector3) -> void:
 	game.player.reset_to(at)
 	if row.won != "warden":
 		game.flow.play_out = 1.0
+		game.flow._victory_left = HELD_S
 
 
 func _rests() -> bool:
