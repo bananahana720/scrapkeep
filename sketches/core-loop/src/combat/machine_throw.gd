@@ -197,8 +197,8 @@ func wrecked(enemy: EnemyBase, hulk: Dictionary) -> void:
 
 
 func _ring(enemy: EnemyBase, hulk: Dictionary) -> void:
-	# A machine that rang and is wrecked now rings on as its wreck.
-	var since := ringing.since if ringing != null and ringing.id == enemy.get_instance_id() else _clock
+	# The player has had something to throw since the first of them: the same machine, or one whose place this one takes.
+	var since := ringing.since if ringing != null else _clock
 	_let_go()
 	ringing = Ring.new()
 	ringing.since = since
@@ -439,10 +439,13 @@ func sends_next() -> int:
 
 
 # A thrown machine, alive or as the wreck `hulk`, has just hit `victim`. While its throw still has some to send, that one
-# flies on as hard as the first, and may send on the next.
+# flies on nearly as hard, and may send on the next.
 func sends_on(carrier: Node3D, hulk: Dictionary, victim: Node3D, to: Vector3, speed: float) -> void:
 	var flight: Flight = _flying.get(carrier.get_instance_id()) if carrier != null else null
-	var sends: Sends = flight.sends if flight != null else hulk.get("sends")
+	_spend(flight.sends if flight != null else hulk.get("sends"), carrier.get_instance_id() if carrier != null else int(hulk.get("of", 0)), victim, to, speed)
+
+
+func _spend(sends: Sends, by: int, victim: Node3D, to: Vector3, speed: float) -> void:
 	var enemy := victim as EnemyBase
 	if sends == null or sends.left <= 0 or enemy == null or not enemy.lets_through() or to.slide(Vector3.UP).length() < 0.01:
 		return
@@ -452,7 +455,7 @@ func sends_on(carrier: Node3D, hulk: Dictionary, victim: Node3D, to: Vector3, sp
 			return
 		ringing = null
 	sends.left -= 1
-	_send_on(enemy, carrier.get_instance_id() if carrier != null else int(hulk.get("of", 0)), to, speed, sends)
+	_send_on(enemy, by, to, speed, sends)
 
 
 func _send_on(enemy: EnemyBase, by: int, to: Vector3, speed: float, sends: Sends) -> void:
@@ -479,6 +482,8 @@ func _send_on(enemy: EnemyBase, by: int, to: Vector3, speed: float, sends: Sends
 		flight.until = _clock + FLIES_S
 		flight.met[by] = true
 		_flying[id] = flight
+		if not enemy.died.is_connected(_ended):
+			var _told := enemy.died.connect(_ended.bind(enemy).unbind(2), CONNECT_ONE_SHOT)
 		return
 	var hulk: Dictionary = wreck.call(enemy, way, mps)
 	if not hulk.is_empty():
@@ -712,7 +717,7 @@ func lobs(hulk: Dictionary, delta: float) -> bool:
 	hulk["left"] = FLIES_S
 	if share >= 1.0 or not wall.is_empty():
 		var _down: bool = hulk.erase("lob")
-		_lands(at, lob["mps"], hulk["heft"], not hulk["once"], hulk["hit"])
+		_lands(at, lob["mps"], hulk["heft"], not hulk["once"], hulk["hit"], hulk.get("sends"), int(hulk.get("of", 0)))
 		hulk["left"] = 0.0
 	return true
 
@@ -728,7 +733,7 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 	var weighs: float = heft.call()
 	# Its body comes to rest beside the one it fell on.
 	var at := enemy.global_position
-	_lands(flight.lands_at if _is_down_at(at, flight.lands_at) else at, speed, weighs, flight.on_beat, {enemy.get_instance_id(): true})
+	_lands(flight.lands_at if _is_down_at(at, flight.lands_at) else at, speed, weighs, flight.on_beat, {enemy.get_instance_id(): true}, flight.sends, enemy.get_instance_id())
 	enemy.end_throw()
 	strike.call(enemy, "pin", pin_damage(speed) * weighs)
 	if is_instance_valid(enemy):
@@ -736,7 +741,7 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 
 
 # What a lobbed machine does where it lands. Off the beat only the nearest one feels it.
-func _lands(at: Vector3, speed: float, weighs: float, on_beat: bool, met: Dictionary) -> void:
+func _lands(at: Vector3, speed: float, weighs: float, on_beat: bool, met: Dictionary, sends: Sends, by: int) -> void:
 	var near: Array[Node3D] = []
 	for other: Node3D in player.get_tree().get_nodes_in_group("enemy"):
 		if not met.has(other.get_instance_id()) and other.global_position.distance_to(at) <= LOB_M and _feels(other) and _is_open(at, other.global_position):
@@ -744,6 +749,8 @@ func _lands(at: Vector3, speed: float, weighs: float, on_beat: bool, met: Dictio
 	near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(at) < b.global_position.distance_to(at))
 	for other: Node3D in near.slice(0, LOB_MOST if on_beat else 1):
 		pin.call(other, other.global_position - at, speed, weighs * (BEAT_HITS if on_beat else 1.0))
+		if is_instance_valid(other):
+			_spend(sends, by, other, other.global_position - at, speed)
 	walled.call(null, at, Vector3.UP, speed)
 
 

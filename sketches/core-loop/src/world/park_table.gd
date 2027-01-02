@@ -223,6 +223,9 @@ func _hear_moves() -> void:
 			_judged = SLAM
 			_judged_in = JUDGED_S)
 	SignalLifetime.listen(self, bus.player_hit, func(_amount: float, _source: String) -> void: _spoil())
+	SignalLifetime.listen(self, _ctx.player.put_elsewhere, func() -> void:
+		_air_s = 0.0
+		_judged = "")
 	var throws: Variant = _ctx.spawner.get(&"machine_throw") if _ctx.spawner != null else null
 	if throws is MachineThrow:
 		var thrower: MachineThrow = throws
