@@ -19,6 +19,9 @@ const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 
 const MODELS := "res://assets/models/world_one/"
 const Eye := preload(MODELS + "dw_eye_drum.glb")
+const EyeRelief := preload(MODELS + "dw_eye_drum_n.png")
+const EyeSkin := preload(MODELS + "dw_eye_drum_wear.png")
+const BakedEnamel := preload("res://assets/shaders/baked_enamel.gdshader")
 const Rail := preload(MODELS + "dw_rail.glb")
 const Carriage := preload(MODELS + "dw_carriage.glb")
 const CableDrum := preload(MODELS + "dw_cable_drum.glb")
@@ -83,7 +86,9 @@ var valve := ReliefValve.new()
 # The warning that sounds for the steam to come.
 var _whistle := {}
 var _coat := _paint(COAT)
-var _face := _paint(FACE)
+# The drum's own skin: the same paint, with relief and wear baked onto it.
+var _skin_coat := _skin(COAT)
+var _skin_face := _skin(FACE)
 var _glass := _paint("fff1cf", BEAM)
 var _heads := Node3D.new()
 var _shells: Array[MeshInstance3D] = []
@@ -150,6 +155,15 @@ static func _paint(hex: String, glow := 0.0) -> StandardMaterial3D:
 		mat.emission_enabled = true
 		mat.emission = mat.albedo_color
 		mat.emission_energy_multiplier = FlashGuard.emit(glow)
+	return mat
+
+
+static func _skin(hex: String) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = BakedEnamel
+	mat.set_shader_parameter("coat", Color(hex))
+	mat.set_shader_parameter("relief", EyeRelief)
+	mat.set_shader_parameter("skin", EyeSkin)
 	return mat
 
 
@@ -230,9 +244,9 @@ func build(w) -> void:
 	var clock := _mount(_core, Eye)
 	for piece: MeshInstance3D in clock.find_children("*", "MeshInstance3D", true, false):
 		if piece.name.begins_with("Drum"):
-			piece.material_override = _coat
+			piece.material_override = _skin_coat
 		elif piece.name.begins_with("Dial"):
-			piece.material_override = _face
+			piece.material_override = _skin_face
 		elif piece.name.begins_with("Hand"):
 			piece.material_override = _iron
 	_eyes.append(clock.find_child("Lens_Front", true, false))
@@ -243,7 +257,7 @@ func build(w) -> void:
 	var shell: Array[Node3D] = []
 	for kind: String in ["Drum*", "Dial*", "Hand*"]:
 		shell.append_array(clock.find_children(kind, "MeshInstance3D", true, false))
-	_torn.build(_core, shell, _coat, _face, _play)
+	_torn.build(_core, shell, _skin_coat, _skin_face, _play)
 	_hang_valve()
 	var signals := _mount(_bar, SignalBox)
 	for i in 3:

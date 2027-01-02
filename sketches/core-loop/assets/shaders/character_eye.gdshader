@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 128;
 
 #include "res://assets/shaders/character_surface.gdshaderinc"
 

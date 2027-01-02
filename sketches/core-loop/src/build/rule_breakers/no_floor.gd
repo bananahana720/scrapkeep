@@ -210,7 +210,7 @@ func _spike() -> void:
 	_up.clear()
 	var boulder := rules.boulder()
 	if boulder != null and flat(boulder.global_position - spot).length() <= p("catch_radius") and boulder.global_position.y > spot.y + 4.0:
-		boulder.call("fling", flat(spot - boulder.global_position) + Vector3.DOWN * p("spike_speed"))
+		boulder.call("smash", flat(spot - boulder.global_position) + Vector3.DOWN * p("spike_speed"))
 	sound("dash_whoosh", 0.0, 0.7)
 
 

@@ -23,9 +23,6 @@ func _initialize() -> void:
 	run.scrap = 150
 	run.mass = 240.0
 	run.bonus_cores = 2
-	run.carried_core = 1
-	run.core_seat = "left"
-	run.arrived_core = 1
 	run.brew = 2
 	run.brew_stage = 2
 	run.cogs = 9
@@ -82,9 +79,6 @@ func _initialize() -> void:
 	_t.eq("scrap resets to 0", run.scrap, 0)
 	_t.near("mass resets to 0.0", run.mass, 0.0)
 	_t.eq("bonus_cores resets to 0", run.bonus_cores, 0)
-	_t.eq("carried_core resets to 0", run.carried_core, 0)
-	_t.eq("core_seat resets to empty", run.core_seat, "")
-	_t.eq("arrived_core resets to 0", run.arrived_core, 0)
 	_t.eq("brew resets to 0", run.brew, 0)
 	_t.eq("brew_stage resets to 0", run.brew_stage, 0)
 	_t.eq("cogs resets to 0", run.cogs, 0)

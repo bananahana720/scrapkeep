@@ -35,6 +35,8 @@ const LANDS_BADLY := 0.75
 const NONE := ""
 const MODE := "mode"
 const PEAK := "peak"
+# The word for a pot that a blow took.
+const LOST := "lost"
 
 var ids: Array = []
 # The shots of the running chain, in the order they were made. They are dark until it ends.

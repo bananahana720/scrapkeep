@@ -2,6 +2,7 @@ extends "res://src/dev/ground_yard.gd"
 # The round with the brush crew in grey cubes: `agent-play.mjs start --ground sweepers`. Key 0 starts the lane again, 9 is the next
 # lane, 7 the next seed. The cubes are presentation/sweeper_view.gd, what they do is world/sweepers.gd.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -50,7 +51,7 @@ func _lay() -> Array:
 	var _landed := crew.landed.connect(func(off: float) -> void: _tell("down on the brush, %.1f m from its middle" % off))
 	for view in get_children():
 		if view is MeshInstance3D:
-			(view as MeshInstance3D).layers |= SHADED
+			PictureLayers.put((view as MeshInstance3D), (view as MeshInstance3D).layers | SHADED)
 	GreatView.new().show_signs(stone, _show.hear, game.player.shown_position, height, SHADED)
 	_new_crew()
 	return rows
@@ -65,7 +66,7 @@ func _new_crew() -> void:
 	_crew_view = SweeperView.new()
 	_crew_view.show_crew(crew, _show.hear, game.camera.shake, seed_value)
 	for part: VisualInstance3D in _crew_view.find_children("*", "MeshInstance3D", true, false):
-		part.layers |= SHADED
+		PictureLayers.put(part, part.layers | SHADED)
 
 
 func _next_ground() -> void:

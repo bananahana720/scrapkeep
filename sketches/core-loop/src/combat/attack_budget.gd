@@ -41,11 +41,14 @@ const ALLY_LAST_META := "ally_attack_budget_last"
 const ALLY_START := 2
 const ALLY_LATE := 3
 const ALLY_MIN_GAP := 0.25
+const NEXT_UP := 3
 const HEAD_META := "_attack_budget_head"
 const ALLY_HEAD_META := "_attack_budget_ally_head"
 
 static var _spatial_query := Callable()
 static var _head_cache := {}
+static var _next := []
+static var _next_frame := -1
 static var _volley_count := 0
 static var _hold_until := -INF
 static var _peace_until := -INF
@@ -57,6 +60,8 @@ static var _strikes := {}
 static func _reset() -> void:
 	_spatial_query = Callable()
 	_head_cache.clear()
+	_next = []
+	_next_frame = -1
 	_volley_count = 0
 	_hold_until = -INF
 	_peace_until = -INF
@@ -69,6 +74,8 @@ static func _reset() -> void:
 
 static func reset_tree(tree: SceneTree) -> void:
 	_head_cache.clear()
+	_next = []
+	_next_frame = -1
 	_volley_count = 0
 	_hold_until = -INF
 	_peace_until = -INF
@@ -424,6 +431,23 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 			best_ticket = ticket
 	_head_cache[meta_key] = [root_id, frame, best.get_instance_id()]
 	return best == unit
+
+
+# Its turn is among the next ones, or its landing is booked. A booking is kept to a twentieth of a second, a beat of the
+# music passes as fast, and whoever misses one holds up all behind it: until its blow such a machine must not wait for the
+# crowd's turn. More than the first, as the one behind it has to be ready when its own turn comes.
+static func is_next(unit: Node) -> bool:
+	return LandingBook.has_booked(unit) or unit.is_in_group(WAITING) and unit in _next_up(unit.get_tree())
+
+
+static func _next_up(tree: SceneTree) -> Array:
+	var frame := Engine.get_physics_frames()
+	if _next_frame != frame:
+		_next_frame = frame
+		var line := tree.get_nodes_in_group(WAITING).map(func(unit: Node) -> Array: return _ticket_for(unit, WAITING))
+		line.sort_custom(_before)
+		_next = line.slice(0, NEXT_UP).map(func(ticket: Array) -> Node: return ticket[1])
+	return _next
 
 
 static func _invalidate_head(tree: SceneTree, meta_key: String, unit: Node = null) -> void:

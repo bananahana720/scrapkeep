@@ -172,9 +172,9 @@ export const ECONOMY_REWIND_MODEL = {
       id: "T4",
       from: "WorkshopBay",
       to: "ShelfActions",
-      label: "Buy / Sell / Reroll / Weigh / Stow",
+      label: "Buy / Sell / Reroll / Weigh",
       guard: "cogs >= price & cap OK",
-      effect: "No negative wallet; sell_quote < buy price; carried_core <= 1",
+      effect: "No negative wallet; sell_quote < buy price",
       kind: "workshop",
     },
     {
@@ -219,7 +219,7 @@ export const ECONOMY_REWIND_MODEL = {
       to: "StageEntry",
       label: "enter_stage(n+1)",
       guard: "next stage ready",
-      effect: "Deliver carried_core, reset trade_contracts & shop stock",
+      effect: "Reset trade_contracts & shop stock",
       kind: "normal",
     },
     {
@@ -262,7 +262,7 @@ export const ECONOMY_REWIND_MODEL = {
   invariants: [
     {
       name: "NonNegativeBalances",
-      guarantee: "cogs, scrap, mass, parts, scrap_ingots, bonus_cores >= 0; carried_core in 0..1",
+      guarantee: "cogs, scrap, mass, parts, scrap_ingots, bonus_cores >= 0",
       tla: "EconomyTransaction.tla (mutant: economy-broken-negative-cogs.cfg)",
       property: "economy_transaction_property_test.gd (_check_bounds)",
       source: "sketches/core-loop/src/core/run_state.gd",

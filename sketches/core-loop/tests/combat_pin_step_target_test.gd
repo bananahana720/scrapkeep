@@ -1,10 +1,12 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 
 # A Brindle piece in combat's enemy array has no weight and is never pinnable: _pin_step
 # skips it, leaves it where it is, and still pins a real enemy that lies behind it.
+# guards: src/combat/combat.gd _pin_step
 
 
 class FakeBoss:
@@ -80,6 +82,16 @@ func _run() -> void:
 		"boss target moved %s" % [target.global_position - before])
 	_check("real victim pinned", victim.knocks == knocks_before + 1 and combat.pins > pins_before,
 		"victim knocks %d -> %d, pins %d -> %d" % [knocks_before, victim.knocks, pins_before, combat.pins])
+	# One that flies high over another does not touch it; down a slope it still hits.
+	target.free()
+	var thrown := carrier as EnemyBase
+	for rise: float in [10.0, 3.6]:
+		await _sim(1.5)
+		thrown.global_position = victim.global_position + Vector3(-2.5, rise, 0.0)
+		var was: int = combat.pins
+		thrown.knock(Vector3.RIGHT, 16.0 * thrown.weight)
+		await _sim(0.05)
+		_check("thrown %.1f m above it" % rise, thrown.knocked_speed() > 8.0 and (combat.pins > was) == (rise < 6.0), "%.0f m/s, pins %d -> %d" % [thrown.knocked_speed(), was, combat.pins])
 	print("combat_pin_step_target_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
 	quit(1 if _failures > 0 else 0)

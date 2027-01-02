@@ -21,7 +21,7 @@ const WATCH_S := 9.0
 # How far the end of a part goes from one side to the other, at least.
 const SWINGS_M := 0.12
 # The lengths of the parts from where they turn, for that.
-const ARM_M := {"anchor_crew": 3.0, "gap_net": 1.8, "lobber": 3.5, "dispatcher": 2.7, "foreman": 2.6, "drill_crew": 3.1, "prop_crew": 3.0, "tail_loader": 0.7}
+const ARM_M := {"anchor_crew": 3.0, "ballast_heavy": 1.55, "gap_net": 1.8, "lobber": 3.5, "dispatcher": 2.7, "foreman": 2.6, "drill_crew": 3.1, "prop_crew": 3.0, "tail_loader": 0.7}
 
 
 class Crew extends CharacterBody3D:
@@ -49,6 +49,12 @@ class Crew extends CharacterBody3D:
 
 	func state_name() -> String:
 		return ""
+
+	func on_its_feet() -> bool:
+		return is_on_floor()
+
+	func pose_ticks() -> int:
+		return 1
 
 
 var _t := T.new("machine_waits_test")

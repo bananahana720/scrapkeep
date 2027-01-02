@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 128;
 
 // Everything hammered, cast or sewn onto a pilot's ball. COLOR is the coat and its kind:
 // 0 paint on steel, 1/8 bare steel, 2/8 brass and copper, 3/8 glaze, 4/8 leather, 5/8 a burning bulb.

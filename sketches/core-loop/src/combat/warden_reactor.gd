@@ -20,6 +20,7 @@ static func sheet_material(alpha := SHEET_ALPHA, is_live := true) -> ShaderMater
 	if _sheet_shader == null:
 		_sheet_shader = Shader.new()
 		_sheet_shader.code = """shader_type spatial;
+stencil_mode write, compare_always, 128;
 render_mode unshaded, cull_disabled, depth_draw_opaque;
 uniform vec3 deep_col : source_color = vec3(0.08, 0.28, 0.30);
 uniform vec3 mid_col : source_color = vec3(0.16, 0.44, 0.45);

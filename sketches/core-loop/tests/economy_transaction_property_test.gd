@@ -26,9 +26,7 @@ const STEPS := 30
 
 
 class StubTuning extends RefCounted:
-	func option(key: String) -> String:
-		if key == "carry_core":
-			return "on"
+	func option(_key: String) -> String:
 		return ""
 
 
@@ -96,8 +94,6 @@ func _check_bounds(run: RunState, label: String, violations: Array[String]) -> v
 		violations.append("%s: negative mass %.3f" % [label, run.mass])
 	if run.bonus_cores < 0:
 		violations.append("%s: negative bonus_cores %d" % [label, run.bonus_cores])
-	if run.carried_core < 0 or run.carried_core > 1:
-		violations.append("%s: carried_core %d outside 0..1" % [label, run.carried_core])
 	if run.consumables.size() > run.consumable_capacity():
 		violations.append("%s: consumables %d > cap %d" % [label, run.consumables.size(), run.consumable_capacity()])
 	if run.consumable_slots < RunState.CONSUMABLE_SLOTS_DEFAULT or run.consumable_slots > RunState.CONSUMABLE_SLOTS_MAX:
@@ -205,16 +201,8 @@ func _check_stateful_sequences() -> void:
 					shop_ops += 1
 					if bool(res["ok"]) and shop.rerolls_left != rerolls_before - 1:
 						violations.append("%s: rerolls_left did not decrement" % tag)
-				5: # earn cogs
+				5, 6: # earn cogs
 					run.add_cogs(20)
-				6: # stow core
-					if not shop.inside:
-						shop.enter()
-					var cores_before := run.bonus_cores
-					var res := shop.stow_core()
-					shop_ops += 1
-					if bool(res["ok"]) and (run.carried_core != 1 or run.bonus_cores != cores_before - 1):
-						violations.append("%s: stow_core state mismatch" % tag)
 				7: # scrap part to ingot (conserves parts + ingots)
 					if not shop.inside:
 						shop.enter()

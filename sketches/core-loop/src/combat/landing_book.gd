@@ -169,6 +169,12 @@ static func entry_of(unit: Object, slot := MAIN) -> Dictionary:
 	return _entries.get(_key(unit, slot), {})
 
 
+# Asking leaves no number behind, so whoever asks for a whole crowd does not change who asked first.
+static func has_booked(unit: Object) -> bool:
+	var numbers: Dictionary = _numbers.get(MAIN, {})
+	return _entries.has(numbers.get(unit.get_instance_id(), 0))
+
+
 # Books the earliest tick at least `lead` seconds off that no other hit is near,
 # for an attack that will wait for it.
 static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:

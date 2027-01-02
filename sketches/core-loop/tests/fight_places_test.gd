@@ -1,5 +1,6 @@
 # smoke: solo timeout=600s fixed-fps=15
 extends SceneTree
+# guards: src/combat/horde_soa.gd _rerank_roster
 
 # In the real game: eight chasers, run by their own code, round a ball beside an awake Warden, with
 # the ball held still, rolling and fast, and once in a flooded yard. A few seconds on, no more of them
