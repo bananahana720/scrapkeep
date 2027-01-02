@@ -104,8 +104,8 @@ func _sends(hz: int, moves: int, since: float) -> Dictionary:
 func _keeps_the_ring() -> void:
 	_clear_away()
 	var throws: MachineThrow = _game.combat.machine_throw
-	var held := _still(_spot("open") + Vector3(0.0, 0.0, 9.0))
-	# Close enough to the ball to join what it carries.
+	# Close enough to the ball to be carried.
+	var held := _still(_game.player.ball_position() + Vector3(0.0, 0.0, 9.0))
 	var other := _still(_game.player.ball_position() + Vector3(4.0, 0.0, 0.0))
 	var hulk := {"sends": MachineThrow.Sends.new()}
 	hulk["sends"].left = 1

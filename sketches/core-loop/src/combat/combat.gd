@@ -6990,7 +6990,7 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 				if to.length() - float(hulk["radius"]) - _hull(victim) > Weapons.PIN_RADIUS or to.normalized().dot(heading) < 0.5:
 					continue
 				hulk["hit"][victim.get_instance_id()] = true
-				_pin(victim, to, speed, float(hulk["mult"]), float(hulk.get("breaks", CHIP)))
+				_pin(victim, to, speed, float(hulk["mult"]), MachineThrow.breaks_of(hulk))
 				machine_throw.sends_on(null, hulk, victim, to, speed)
 				if "once" in hulk and hulk["once"]:
 					hulk["left"] = 0.0

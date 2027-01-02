@@ -123,6 +123,8 @@ class Flight:
 	var sends: Sends
 	var breaks := BREAKS[0]
 	var met := {}
+	# The machines of the same throw. It passes through them.
+	var mates := {}
 	# When a lobbed one is down, or 0.
 	var lands := 0.0
 	var lands_at := Vector3.ZERO
@@ -210,7 +212,11 @@ func _ring_of(id: int) -> Ring:
 
 
 func clear() -> void:
-	_let_go()
+	# None rolls off: combat ends here.
+	for ring in _all():
+		_falls(ring)
+	_beside.clear()
+	ringing = null
 	_flying.clear()
 	# Combat moves no wreck now, so none may hang in the air.
 	for hulk in sent:
@@ -228,13 +234,18 @@ func rammed(enemy: EnemyBase) -> void:
 		return
 	if _has_room_for(enemy):
 		_joins(enemy, {})
-	elif ringing == null or _room() == 1 or (_beside.is_empty() and ringing.id == enemy.get_instance_id()):
+	elif ringing == null or _room() == 1 or _is_far(ringing) or (_beside.is_empty() and ringing.id == enemy.get_instance_id()):
 		_ring(enemy, {})
 		_keep(ringing)
 
 
 func _has_room_for(enemy: EnemyBase) -> bool:
-	return ringing != null and _beside.size() + 1 < _room() and _ring_of(enemy.get_instance_id()) == null
+	return ringing != null and not _is_far(ringing) and _beside.size() + 1 < _room() and _ring_of(enemy.get_instance_id()) == null
+
+
+# One that is still on its way back cannot be thrown yet, so the next one takes its place.
+func _is_far(ring: Ring) -> bool:
+	return ring.at().distance_to(player.ball_position()) > FAR_M
 
 
 # One more for the same throw. The ring starts anew, but it is shorter for each machine: still a beat or two.
@@ -359,6 +370,9 @@ func _falls(ring: Ring, rolls_off := false) -> void:
 		ring.wreck["left"] = Weapons.HULK_SECONDS if rolls_off else 0.0
 		if rolls_off:
 			ring.wreck["vel"] = _aside(ring.wreck["at"]) * ASIDE_MPS
+			# What an earlier throw gave it is over.
+			for given: String in ["sends", "breaks"]:
+				var _had: bool = ring.wreck.erase(given)
 		var _rode: bool = ring.wreck.erase("rides")
 	var _whole: bool = ring.wreck.erase("whole")
 
@@ -392,7 +406,7 @@ func step(delta: float) -> void:
 		return
 	if ringing.left <= 0.0:
 		_let_go()
-	elif player.struck_out and ringing.at().distance_to(player.ball_position()) <= FAR_M:
+	elif player.struck_out and not _is_far(ringing):
 		_throw(line)
 	else:
 		for ring in _all():
@@ -492,6 +506,7 @@ func _throw(sight: Vector3) -> void:
 	var taken := {}
 	for ring in all:
 		taken[ring.id] = true
+	var mates := taken.duplicate()
 	var sends := Sends.new()
 	if on_beat and take_fly_on.is_valid():
 		sends.left = take_fly_on.call()
@@ -505,7 +520,7 @@ func _throw(sight: Vector3) -> void:
 	var share := BREAKS[all.size() - 1] if on_beat else BREAKS[0]
 	for ring in all:
 		if ring.side == 0.0 or on_beat:
-			var at := _send_off(ring, sight.rotated(Vector3.UP, -FAN * ring.side), on_beat, taken, sends, share, tough if lives > 0.0 else null)
+			var at := _send_off(ring, sight.rotated(Vector3.UP, -FAN * ring.side), on_beat, taken, mates, sends, share, tough if lives > 0.0 else null)
 			if ring.side == 0.0 and at is EnemyBase:
 				tough = at
 				lives = tough.hp
@@ -517,7 +532,7 @@ func _throw(sight: Vector3) -> void:
 
 
 # Gives back the machine that it goes for, or null.
-func _send_off(held: Ring, sight: Vector3, on_beat: bool, taken: Dictionary, sends: Sends, share: float, all_at: Node3D) -> Node3D:
+func _send_off(held: Ring, sight: Vector3, on_beat: bool, taken: Dictionary, mates: Dictionary, sends: Sends, share: float, all_at: Node3D) -> Node3D:
 	var from := held.at()
 	var target := all_at if all_at != null else _nearest_to(sight, player.ball_position(), NEAR_LINE, taken)
 	if target != null:
@@ -536,6 +551,7 @@ func _send_off(held: Ring, sight: Vector3, on_beat: bool, taken: Dictionary, sen
 		flight.back = held.back
 		flight.sends = sends
 		flight.breaks = share
+		flight.mates = mates
 		flight.going = way * speed
 		flight.until = _clock + maxf(FLIES_S, lob_s + CATCH_UP_S)
 		flight.lands = _clock + lob_s if lob_s > 0.0 else 0.0
@@ -543,7 +559,7 @@ func _send_off(held: Ring, sight: Vector3, on_beat: bool, taken: Dictionary, sen
 		_flying[held.id] = flight
 	else:
 		var _rode: bool = held.wreck.erase("rides")
-		held.wreck["hit"] = {held.id: true}
+		held.wreck["hit"] = mates.duplicate()
 		# A wreck flies in a straight line, so up or down a slope it needs the height of what it goes for.
 		var climbs := _climb(to) if target != null else 0.0
 		_send(held.wreck, (way + Vector3.UP * climbs) * speed, on_beat)
@@ -583,9 +599,10 @@ func _flies_on(enemy: EnemyBase, flight: Flight) -> void:
 		hulk["back"] = flight.back
 		hulk["sends"] = flight.sends
 		hulk["breaks"] = flight.breaks
+		var met: Dictionary = hulk["hit"]
+		met.merge(flight.mates)
 		if _style() == SKIPS or (flight.sends != null and flight.sends.any):
 			# Its wreck does not hit the same ones again.
-			var met: Dictionary = hulk["hit"]
 			met.merge(flight.met)
 		if _style() == SKIPS:
 			hulk["skips"] = flight.met.size()
@@ -716,7 +733,11 @@ func hits(carrier: Node3D) -> float:
 	return weighs * (BEAT_HITS if flight.on_beat else 1.0)
 
 
-# How much of its hit gets through armour that holds.
+# How much of its hit gets through armour that holds: for a wreck, and for one that lives.
+static func breaks_of(hulk: Dictionary) -> float:
+	return hulk.get("breaks", BREAKS[0])
+
+
 func breaks(carrier: Node3D) -> float:
 	var flight: Flight = _flying.get(carrier.get_instance_id())
 	return flight.breaks if flight != null else BREAKS[0]
@@ -736,7 +757,7 @@ func has_hit(carrier: Node3D, victim: Node3D, speed: float) -> bool:
 	var skips := flight.on_beat and _style() == SKIPS
 	var spent := not flight.on_beat or (skips and flight.met.size() >= SKIP_MOST)
 	if skips and not spent:
-		flight.going = _skip_from(enemy.global_position, flight.going, flight.met.merged({id: true}))
+		flight.going = _skip_from(enemy.global_position, flight.going, flight.met.merged(flight.mates).merged({id: true}))
 	if spent:
 		# Its wreck stays where it broke.
 		var _done: bool = _flying.erase(id)
@@ -978,7 +999,8 @@ func _feels(other: Node3D) -> bool:
 	return not other.has_method("fight") or other.call("fight") != "posture"
 
 
-# A live one that skips is thrown anew at every machine, and must not meet the same one twice.
+# A live one that skips is thrown anew at every machine, and must not meet the same one twice. Machines of one throw do
+# not hit each other.
 func has_met(carrier: Node3D, victim: Node3D) -> bool:
 	var flight: Flight = _flying.get(carrier.get_instance_id())
-	return flight != null and flight.met.has(victim.get_instance_id())
+	return flight != null and (flight.met.has(victim.get_instance_id()) or flight.mates.has(victim.get_instance_id()))
