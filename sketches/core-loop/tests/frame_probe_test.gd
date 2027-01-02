@@ -7,7 +7,8 @@ extends SceneTree
 
 const FrameProbe := preload("res://tools/frame_probe.gd")
 const T := preload("res://tests/support/t.gd")
-const PLAIN := 50
+const CHAINS := 10
+const PLAIN := CHAINS * 5
 
 
 class Draws extends Node:
@@ -32,10 +33,10 @@ func _initialize() -> void:
 
 	# PLAIN nodes with nothing to run, three levels deep: ten chains of five.
 	var deepest: Array[Node] = []
-	for i in PLAIN / 5:
+	for _i in CHAINS:
 		var top := _plain(game)
 		var mid := _plain(top)
-		for j in 3:
+		for _j in 3:
 			deepest.append(_plain(mid))
 	deepest[0].get_parent().add_child(Draws.new())
 	game.get_child(1).add_child(Steps.new())
@@ -45,8 +46,8 @@ func _initialize() -> void:
 	var probe := FrameProbe.new()
 	probe.watch(game, "", false)
 	var markers := _markers(game)
-	t.check("one watcher for each node with work of its own, none for the %d without" % PLAIN, markers == 3, "%d Marker children" % markers)
-	t.check("the probe counts the same", probe.get("watchers") == 3, "watchers %s" % str(probe.get("watchers")))
+	var _seen := t.check("one watcher for each node with work of its own, none for the %d without" % PLAIN, markers == 3, "%d Marker children" % markers)
+	_seen = t.check("the probe counts the same", probe.get("watchers") == 3, "watchers %s" % str(probe.get("watchers")))
 	probe.write()
 	quit(t.verdict())
 
