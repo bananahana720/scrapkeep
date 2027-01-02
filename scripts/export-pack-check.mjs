@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync, openSync, readdirSync, readSync } from "node:fs";
 import path from "node:path";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
 import { globToRegExp } from "./lib/fs-walk.mjs";
@@ -25,10 +25,8 @@ export const NOT_SHIPPED = [
   "design-*",
   "perf-lab/*",
   "formal/*",
-  "native/*",
-  "addons/*",
-  "assets/music_ace/*",
   "licenses/*",
+  "assets/music_ace/*",
   "NOTICE",
   "project.godot",
   "export_presets.cfg",
@@ -40,20 +38,34 @@ export const NOT_SHIPPED = [
   "*.recipe.py",
   // quirk: the export gets one file for each of its materials (scripts/lib/split-materials.mjs).
   "assets/generated/code_materials.tres",
-  "src/dev/*",
+  // quirk: the libraries stand beside the program; librariesMissing asks for them.
+  "addons/*/bin/*",
+  "addons/terrain_3d/brushes/*",
+  "addons/terrain_3d/menu/*.txt",
+  "addons/terrain_3d/LICENSE.txt",
+  "addons/terrain_3d/plugin.cfg",
+  "native/*/bin/*",
+  "native/*.cpp",
+  "native/*.h",
+  "native/*.map",
+  "native/*/SConstruct",
+  "src/dev/run_telemetry*.gd",
+  "src/dev/sandbox_*.gd",
+  "src/dev/grounds/*",
 ];
 
 const MAGIC = "GDPC";
 
-export function packNames(file) {
+// quirk: an entry's text is read only when asked for, so a pack of 1.5 GB costs no memory.
+export function openPack(file) {
   const fd = openSync(file, "r");
+  const read = (at, length) => {
+    const bytes = Buffer.alloc(length);
+    if (readSync(fd, bytes, 0, length, at) !== length) throw new Error(`${file} is cut short`);
+    return bytes;
+  };
   try {
     const { size } = fstatSync(fd);
-    const read = (at, length) => {
-      const bytes = Buffer.alloc(length);
-      if (readSync(fd, bytes, 0, length, at) !== length) throw new Error(`${file} is cut short`);
-      return bytes;
-    };
     let start = 0;
     if (read(0, 4).toString("latin1") !== MAGIC) {
       const tail = read(size - 12, 12);
@@ -63,45 +75,57 @@ export function packNames(file) {
     const head = read(start, 40);
     const format = head.readUInt32LE(4);
     if (format < 3 || format > 4) throw new Error(`${file} has pack format ${format}, not 3 or 4`);
+    const base = start + Number(head.readBigUInt64LE(24));
     let at = start + Number(head.readBigUInt64LE(32));
     const count = read(at, 4).readUInt32LE(0);
     at += 4;
-    const names = new Set();
+    const entries = new Map();
     for (let i = 0; i < count; i++) {
       const length = read(at, 4).readUInt32LE(0);
-      const name = read(at + 4, length)
-        .toString("utf8")
-        .replace(/\0+$/, "");
-      names.add(name.replace(/^res:\/\//, ""));
-      // quirk: behind the name stand offset, size, checksum and flags.
+      const row = read(at + 4, length + 16);
+      const name = row.toString("utf8", 0, length).replace(/\0+$/, "");
+      entries.set(name.replace(/^res:\/\//, ""), {
+        at: base + Number(row.readBigUInt64LE(length)),
+        size: Number(row.readBigUInt64LE(length + 8)),
+      });
+      // quirk: behind the size stand a checksum of 16 bytes and the flags.
       at += 4 + length + 8 + 8 + 16 + 4;
     }
-    return names;
-  } finally {
+    const text = (name) => {
+      const entry = entries.get(name);
+      return read(entry.at, entry.size).toString("utf8");
+    };
+    return { names: new Set(entries.keys()), text, close: () => closeSync(fd) };
+  } catch (error) {
     closeSync(fd);
+    throw error;
   }
 }
 
-export function importedCopies(importText) {
-  const list = /^dest_files=\[(.*)\]$/m.exec(importText)?.[1] ?? "";
-  return [...list.matchAll(/"res:\/\/([^"]+)"/g)].map((match) => match[1]);
-}
-
-export function missingFromPack({ files, names, readImport, notShipped = NOT_SHIPPED }) {
+export function missingFromPack({ files, names, notShipped = NOT_SHIPPED }) {
   const free = notShipped.map((pattern) => globToRegExp(pattern));
-  const missing = [];
-  for (const file of files) {
-    if (free.some((pattern) => pattern.test(file))) continue;
-    if (file.endsWith(".import")) {
-      const copies = importedCopies(readImport(file));
-      if (copies.length > 0 && !copies.some((copy) => names.has(copy)))
-        missing.push(`${file.slice(0, -".import".length)} (its imported copy)`);
-      continue;
-    }
+  return files.filter((file) => {
+    if (file.endsWith(".import") || free.some((pattern) => pattern.test(file))) return false;
     const held = [file, `${file}.import`, `${file}.remap`, file.replace(/\.gd$/, ".gdc")];
-    if (!held.some((name) => names.has(name))) missing.push(file);
-  }
-  return missing;
+    return !held.some((name) => names.has(name));
+  });
+}
+
+// quirk: an .import or a .remap in the pack only says where the real file stands, once for each kind of graphics card.
+export function emptySigns({ names, text }) {
+  return [...names].filter((name) => {
+    if (!/\.(import|remap)$/.test(name)) return false;
+    const targets = [...text(name).matchAll(/^path(?:\.\w+)?="res:\/\/([^"]+)"/gm)];
+    return targets.length > 0 && !targets.some(([, target]) => names.has(target));
+  });
+}
+
+export function librariesMissing({ names, text }, beside) {
+  return [...names].filter((name) => {
+    if (!name.endsWith(".gdextension")) return false;
+    const libraries = [...text(name).matchAll(/^linux\.[^=]*=\s*"([^"]+)"/gm)];
+    return !libraries.some(([, library]) => beside.includes(path.posix.basename(library)));
+  });
 }
 
 export function probeDifferences(source, pack) {
@@ -115,7 +139,7 @@ function godot(out, name, args, options = {}) {
   const state = path.join(out, `state-${name}`);
   claimState(state);
   const env = godotStateEnv(state, { baseEnv: process.env, linkTemplates: name === "export" });
-  const result = spawnSync(requireGodotBinary(), ["--headless", ...args], {
+  const result = spawnSync(requireGodotBinary(), args, {
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
     timeout: 600_000,
@@ -132,17 +156,24 @@ function godot(out, name, args, options = {}) {
 export function checkPack(pack, { root = REPO_ROOT, out }) {
   const project = path.join(root, SKETCH);
   const files = gitExec(["ls-files", "-z"], { cwd: project }).split("\0").filter(Boolean);
-  const names = packNames(pack);
-  const readImport = (file) => readFileSync(path.join(project, file), "utf8");
-  const missing = missingFromPack({ files, names, readImport });
+  const opened = openPack(pack);
+  const program = !pack.endsWith(".pck");
+  const gone = [
+    ...missingFromPack({ files, names: opened.names }),
+    ...emptySigns(opened).map((name) => `what ${name} points to`),
+    ...(program ? librariesMissing(opened, readdirSync(path.dirname(pack))) : []).map(
+      (name) => `the library of ${name}, beside the program`,
+    ),
+  ];
+  opened.close();
   const probe = ["--script", path.join(root, "scripts/export-pack-probe.gd")];
-  const source = godot(out, "source", ["--path", project, ...probe]);
-  const packed = godot(out, "pack", ["--main-pack", pack, ...probe], { cwd: out });
+  const source = godot(out, "source", ["--headless", "--path", project, ...probe]);
+  const packed = godot(out, "pack", ["--headless", "--main-pack", pack, ...probe], { cwd: out });
   const problems = [
-    ...missing.map((file) => `missing from the export: ${file}`),
+    ...gone.map((file) => `missing from the export: ${file}`),
     ...probeDifferences(source, packed),
   ];
-  return { problems, held: names.size, files: files.length };
+  return { problems, held: opened.names.size, files: files.length };
 }
 
 function main() {
@@ -156,7 +187,14 @@ function main() {
   mkdirSync(out, { recursive: true });
   const pack = args.pack ? path.resolve(args.pack) : path.join(out, "game.pck");
   if (!args.pack)
-    godot(out, "export", ["--path", path.join(REPO_ROOT, SKETCH), "--export-pack", PRESET, pack]);
+    godot(out, "export", [
+      "--headless",
+      "--path",
+      path.join(REPO_ROOT, SKETCH),
+      "--export-pack",
+      PRESET,
+      pack,
+    ]);
   const { problems, held, files } = checkPack(pack, { out });
   for (const problem of problems) console.log(`  ${problem}`);
   console.log(

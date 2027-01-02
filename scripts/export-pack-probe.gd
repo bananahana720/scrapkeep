@@ -9,6 +9,6 @@ func _initialize() -> void:
 	for id in bank.LOOPED:
 		var loop: AudioStreamWAV = bank.loop_stream(id)
 		print("PROBE loop %s %.3f s" % [id, float(loop.loop_end) / loop.mix_rate])
-	for id in bank.FILE_SOUNDS:
+	for id in bank.FILE_SOUNDS.keys() + bank.EVENT_CUES + bank.STINGER_BEATS.keys():
 		print("PROBE sound %s %d samples" % [id, bank.samples(id).size()])
 	quit()

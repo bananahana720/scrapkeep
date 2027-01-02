@@ -4,27 +4,35 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
-  importedCopies,
+  emptySigns,
+  librariesMissing,
   missingFromPack,
-  packNames,
+  openPack,
   probeDifferences,
 } from "./export-pack-check.mjs";
 
-function packOf(names, { before = 0 } = {}) {
+function packOf(files, { before = 0 } = {}) {
   const head = Buffer.alloc(112);
   head.write("GDPC", 0, "latin1");
   head.writeUInt32LE(4, 4);
-  head.writeBigUInt64LE(112n, 32);
+  const texts = Object.values(files).map((text) => Buffer.from(text));
+  const body = Buffer.concat(texts);
+  head.writeBigUInt64LE(112n, 24);
+  head.writeBigUInt64LE(BigInt(112 + body.length), 32);
   const count = Buffer.alloc(4);
-  count.writeUInt32LE(names.length);
-  const rows = names.map((name) => {
-    const padded = Buffer.alloc(Math.ceil((name.length + 1) / 4) * 4);
-    padded.write(name);
-    const length = Buffer.alloc(4);
-    length.writeUInt32LE(padded.length);
-    return Buffer.concat([length, padded, Buffer.alloc(36)]);
+  count.writeUInt32LE(texts.length);
+  let at = 0;
+  const rows = Object.keys(files).map((name, i) => {
+    const length = Math.ceil((name.length + 1) / 4) * 4;
+    const row = Buffer.alloc(4 + length + 36);
+    row.writeUInt32LE(length);
+    row.write(name, 4);
+    row.writeBigUInt64LE(BigInt(at), 4 + length);
+    row.writeBigUInt64LE(BigInt(texts[i].length), 12 + length);
+    at += texts[i].length;
+    return row;
   });
-  const pack = Buffer.concat([head, count, ...rows]);
+  const pack = Buffer.concat([head, body, count, ...rows]);
   if (!before) return pack;
   const tail = Buffer.alloc(12);
   tail.writeBigUInt64LE(BigInt(pack.length));
@@ -32,57 +40,77 @@ function packOf(names, { before = 0 } = {}) {
   return Buffer.concat([Buffer.alloc(before, 1), pack, tail]);
 }
 
-test("packNames reads a bare pack and one inside a program, and refuses anything else", () => {
+test("openPack reads a bare pack and one inside a program, and refuses anything else", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "export-pack-check-"));
   try {
     const file = path.join(dir, "game");
-    const names = ["src/game.gdc", "assets/far/a.glb.import"];
+    const files = { "src/game.gdc": "code", "assets/far/a.glb.import": "where it stands" };
     for (const options of [{}, { before: 4096 }]) {
-      writeFileSync(file, packOf(names, options));
-      assert.deepEqual([...packNames(file)], names);
+      writeFileSync(file, packOf(files, options));
+      const pack = openPack(file);
+      assert.deepEqual([...pack.names], Object.keys(files));
+      assert.equal(pack.text("assets/far/a.glb.import"), "where it stands");
+      pack.close();
     }
     writeFileSync(file, Buffer.alloc(200, 1));
-    assert.throws(() => packNames(file), /holds no Godot pack/);
-    writeFileSync(file, packOf(names).subarray(0, 140));
-    assert.throws(() => packNames(file), /cut short/);
+    assert.throws(() => openPack(file), /holds no Godot pack/);
+    writeFileSync(file, packOf(files).subarray(0, 140));
+    assert.throws(() => openPack(file), /cut short/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-const IMPORT =
-  'dest_files=["res://.godot/imported/a.s3tc.ctex", "res://.godot/imported/a.etc2.ctex"]';
-const files = [
-  "src/game.gd",
-  "src/game.gd.uid",
-  "main.tscn",
-  "assets/a.png",
-  "assets/a.png.import",
-  "assets/park/graph.bin",
-  "tests/game_test.gd",
-  "assets/a.LICENSE.txt",
-];
-const whole = [
-  "src/game.gdc",
-  "main.tscn.remap",
-  "assets/a.png.import",
-  ".godot/imported/a.s3tc.ctex",
-  "assets/park/graph.bin",
-];
-const missing = (names) =>
-  missingFromPack({ files, names: new Set(names), readImport: () => IMPORT });
+const asPack = (files) => ({ names: new Set(Object.keys(files)), text: (name) => files[name] });
+const without = (files, name) =>
+  Object.fromEntries(Object.entries(files).filter(([n]) => n !== name));
+const SHIPPED = {
+  "src/game.gdc": "",
+  "main.tscn.remap": '[remap]\npath="res://.godot/exported/main.scn"',
+  ".godot/exported/main.scn": "",
+  "assets/a.png.import":
+    '[remap]\npath.s3tc="res://.godot/imported/a.s3tc.ctex"\npath.etc2="res://.godot/imported/a.etc2.ctex"',
+  ".godot/imported/a.s3tc.ctex": "",
+  "assets/park/graph.bin": "",
+  "addons/ground/ground.gdextension":
+    '[libraries]\nlinux.release.x86_64 = "res://addons/ground/bin/libground.so"',
+};
 
 test("a whole pack lacks nothing, and each file taken out of it is named", () => {
-  assert.deepEqual(importedCopies(IMPORT), [
-    ".godot/imported/a.s3tc.ctex",
-    ".godot/imported/a.etc2.ctex",
+  const files = [
+    "src/game.gd",
+    "src/game.gd.uid",
+    "main.tscn",
+    "assets/a.png",
+    "assets/a.png.import",
+    "assets/park/graph.bin",
+    "addons/ground/ground.gdextension",
+    "addons/ground/bin/libground.so",
+    "tests/game_test.gd",
+    "assets/a.LICENSE.txt",
+  ];
+  const found = (pack) => [
+    ...missingFromPack({ files, names: asPack(pack).names }),
+    ...emptySigns(asPack(pack)),
+  ];
+  assert.deepEqual(found(SHIPPED), []);
+  for (const [name, named] of Object.entries({
+    "src/game.gdc": "src/game.gd",
+    "main.tscn.remap": "main.tscn",
+    ".godot/exported/main.scn": "main.tscn.remap",
+    "assets/a.png.import": "assets/a.png",
+    ".godot/imported/a.s3tc.ctex": "assets/a.png.import",
+    "assets/park/graph.bin": "assets/park/graph.bin",
+    "addons/ground/ground.gdextension": "addons/ground/ground.gdextension",
+  }))
+    assert.deepEqual(found(without(SHIPPED, name)), [named]);
+});
+
+test("a library must stand beside the program", () => {
+  assert.deepEqual(librariesMissing(asPack(SHIPPED), ["game", "libground.so"]), []);
+  assert.deepEqual(librariesMissing(asPack(SHIPPED), ["game"]), [
+    "addons/ground/ground.gdextension",
   ]);
-  assert.deepEqual(missing(whole), []);
-  const without = (name) => missing(whole.filter((held) => held !== name));
-  assert.deepEqual(without("src/game.gdc"), ["src/game.gd"]);
-  assert.deepEqual(without("main.tscn.remap"), ["main.tscn"]);
-  assert.deepEqual(without("assets/park/graph.bin"), ["assets/park/graph.bin"]);
-  assert.deepEqual(without(".godot/imported/a.s3tc.ctex"), ["assets/a.png (its imported copy)"]);
 });
 
 test("a probe line that only the source prints is a difference, and a silent probe is no pass", () => {
