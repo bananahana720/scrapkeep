@@ -9,19 +9,24 @@ extends RefCounted
 static func put(view: VisualInstance3D, layers: int) -> void:
 	if view.layers == layers:
 		return
-	var seen := view.is_inside_tree() and view.is_visible_in_tree()
-	if seen:
-		RenderingServer.instance_set_visible(view.get_instance(), false)
+	_leave_lamps(view)
 	view.layers = layers
-	if seen:
-		RenderingServer.instance_set_visible(view.get_instance(), true)
+	_come_back(view)
 
 
 # Only what the engine draws. The layers of `view` stay what the scene wants.
 static func draw(view: VisualInstance3D, layers: int) -> void:
-	var seen := view.is_inside_tree() and view.is_visible_in_tree()
-	if seen:
-		RenderingServer.instance_set_visible(view.get_instance(), false)
+	_leave_lamps(view)
 	RenderingServer.instance_set_layer_mask(view.get_instance(), layers)
-	if seen:
+	_come_back(view)
+
+
+# Also one that the scene calls hidden: while a parent is being hidden, the engine hears of its children last.
+static func _leave_lamps(view: VisualInstance3D) -> void:
+	if view.is_inside_tree():
+		RenderingServer.instance_set_visible(view.get_instance(), false)
+
+
+static func _come_back(view: VisualInstance3D) -> void:
+	if view.is_inside_tree() and view.is_visible_in_tree():
 		RenderingServer.instance_set_visible(view.get_instance(), true)
