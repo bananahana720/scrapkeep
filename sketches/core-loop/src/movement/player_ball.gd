@@ -873,6 +873,16 @@ func hold_ahead(body: PhysicsBody3D) -> void:
 	exceptions.hold(body)
 
 
+# For a machine that rides along to be thrown: the ram that took it up is over, or its end would make it solid beside the
+# ball.
+func take_along(machine: PhysicsBody3D) -> void:
+	var id := machine.get_instance_id()
+	hold_ahead(machine)
+	if _crush_left.erase(id):
+		var _was: bool = _crushing.erase(id)
+		_rammed_left[id] = CRUSH_PASS
+
+
 # For one that falls out of the ball's way: the ram that is still going on is over, so that its end does not let go of
 # this hold, and it is not rammed again before the ball is past it.
 func roll_past(machine: PhysicsBody3D) -> void:
