@@ -40,7 +40,7 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-func _check_live_camp_bodies(director, dest, label: String, ignore_id := "") -> Array[String]:
+func _check_live_camp_bodies(director, dest, _label: String, ignore_id := "") -> Array[String]:
 	var missing: Array[String] = []
 	for home in director.live_homes():
 		var hid := String(home["id"])
@@ -383,7 +383,6 @@ func _test_reinforce_and_pressure() -> void:
 	var door_spawns := 0
 	var max_p_base := 0.0
 	var max_p_new := 0.0
-	var map_id := "park_dam"
 	var def: Dictionary = ParkDefs.of(1)
 	var pos := Vector2(128.0, -149.0) # up the canal from the chasers' camp (in HOME_WINDOW)
 	var fwd := Vector2(0.0, 1.0)

@@ -120,7 +120,7 @@ func _run() -> void:
 
 
 # The strongest light means the ball's own blow landed on the beat, or a pin streak. One row per caller.
-func _who_gets_the_beats_light(audio, fx) -> void:
+func _who_gets_the_beats_light(_audio: Variant, fx) -> void:
 	var vfx = _game.presentation.vfx
 	var strongest: int = vfx.hit_light.ROWS.size() - 1
 	for row in [["ram", true], ["stomp", true], ["slam", true], ["sticky", false], ["cannon", false], ["turret", false]]:

@@ -134,7 +134,7 @@ func _run() -> void:
 	if not await _start():
 		quit(1)
 		return
-	await _direct_damage()
+	_direct_damage()
 	await _charge_lands()
 	await _charge_cancelled()
 	await _bar_and_stagger()

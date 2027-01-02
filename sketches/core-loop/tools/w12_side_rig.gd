@@ -53,7 +53,7 @@ func _place_balls(_subject: String, scene_root: Node3D, _fresh: Node3D, gap: flo
 
 
 func _extra_side_shots(_subject: String, _cam: Camera3D, _today: Node3D, _fresh: Node3D, _ref: Image, _heroes: Array, _balls: Array[MeshInstance3D], _view: Dictionary, _out: String, _tag: String) -> void:
-	pass
+	await process_frame
 
 
 func _build_subject(_subject: String, _today: Node3D, _fresh: Node3D, _args: Dictionary, _scene_root: Node3D, _gap: float) -> int:

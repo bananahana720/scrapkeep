@@ -95,7 +95,7 @@ func _stage(host: Node3D) -> void:
 	host.add_child(ground)
 
 
-func _look(host: Node3D, pieces: Node, post: Node3D, lens: Camera3D, ball: MeshInstance3D, at: Vector3, way: Vector3) -> void:
+func _look(_host: Node3D, pieces: Node, post: Node3D, lens: Camera3D, ball: MeshInstance3D, at: Vector3, way: Vector3) -> void:
 	var dust := pieces.find_child("CampDustPool", true, false) as Node3D
 	if not t.check("the post raises dust", dust != null and dust.get_children().any(func(cloud: Node3D) -> bool: return cloud.visible)):
 		return

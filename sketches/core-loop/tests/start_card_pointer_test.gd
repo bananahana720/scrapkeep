@@ -104,7 +104,7 @@ func _send(event: InputEvent) -> void:
 	await _frames(2)
 
 
-func _key(code: int) -> InputEventKey:
+func _key(code: Key) -> InputEventKey:
 	var key := InputEventKey.new()
 	key.pressed = true
 	key.keycode = code
@@ -157,7 +157,7 @@ func _fresh() -> void:
 	t.check("fresh: the card goes and look stays", not card.showing() and game.captured)
 
 
-func _pad(button: int) -> InputEventJoypadButton:
+func _pad(button: JoyButton) -> InputEventJoypadButton:
 	var press := InputEventJoypadButton.new()
 	press.pressed = true
 	press.button_index = button

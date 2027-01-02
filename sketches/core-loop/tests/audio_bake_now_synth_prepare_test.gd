@@ -42,7 +42,7 @@ func _run() -> void:
 	while game.flow == null:
 		await process_frame
 
-	await _check_ace_to_synth_bake_now(game)
+	_check_ace_to_synth_bake_now(game)
 	await _check_ace_synth_ace_toggle(game)
 
 	root.remove_child(game)

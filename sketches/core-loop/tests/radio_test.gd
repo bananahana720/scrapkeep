@@ -188,7 +188,6 @@ func _run() -> void:
 	_t.check("a run is in play", _game.flow.in_play(), _game.flow.state_name())
 	var station := _content_station()
 	var a := _first_take_on(station)
-	var b := _first_take_on(station, [a])
 	profile.hear_tune(a)
 	deck.tune(station)
 	await _frames(2)
@@ -287,7 +286,7 @@ func _run() -> void:
 	# 2026-10-17 (stage/alpha-w16): spots now cover several parks, so count only the dam's cache takes that have one.
 	var dam_spotted := RadioTakes.takes().filter(func(t): return (t["found"].get("on") == "cache" and t["found"].get("park") == "park_dam"
 		and RadioCache.spots().has(String(t["id"])))).size()
-	_t.eq("one with no spot is not", RadioCache.wanted("park_dam", func(id): return false, {}).size(), dam_spotted)
+	_t.eq("one with no spot is not", RadioCache.wanted("park_dam", func(_id: Variant): return false, {}).size(), dam_spotted)
 	var cache = RadioCache.new()
 	cache.take_id = cache_take
 	cache.deck = deck

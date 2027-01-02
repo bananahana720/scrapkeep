@@ -352,7 +352,7 @@ func _foot() -> void:
 				await physics_frame
 				least = minf(least, ball.state.velocity.length())
 				var here := _rel()
-				if absf(Vector2(here.x, here.z).length() - f.radius_at(f.ramp_angle(here))) > Floors.RAMP_WIDTH * 0.5 + 0.8:
+				if absf(Vector2(here.x, here.z).length() - Floors.radius_at(f.ramp_angle(here))) > Floors.RAMP_WIDTH * 0.5 + 0.8:
 					free = true
 					break
 			t.check("the foot turns a ball aside at %.0f m/s, %+.0f m off the middle" % [speed, off],
@@ -385,7 +385,7 @@ func _slant() -> void:
 				if tick == 20:
 					_stop("slant")
 				least = minf(least, ball.state.velocity.length())
-				over = over or f.ramp_angle(here) < 3.0 and Vector2(here.x, here.z).length() > f.radius_at(f.ramp_angle(here)) + 10.5
+				over = over or f.ramp_angle(here) < 3.0 and Vector2(here.x, here.z).length() > Floors.radius_at(f.ramp_angle(here)) + 10.5
 			source.hold = {}
 			t.check("the outer wall leads a ball round at %.0f m/s, %.0f degrees aslant" % [speed, slant], not over and least > speed * 0.2, "over %s, slowest %.1f" % [over, least])
 

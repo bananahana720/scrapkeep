@@ -64,7 +64,7 @@ func _on_spawned(enemy: Node3D, _kind: String) -> void:
 	_badge(enemy)
 
 
-func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
+func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.has_meta("armour_read") or DullHit.futile(ctx, enemy):
 		return
 	var read := String(enemy.get_meta("armour_read"))

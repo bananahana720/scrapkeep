@@ -64,7 +64,7 @@ var wedged = WedgeRescue.new()
 const START_CARD_TOP := 160.0
 const BRIEFING_CENTRE := 0.6
 var beacon
-var state := TITLE
+var state: int = TITLE
 var classes: Array[Resource] = []
 var beacon_seconds_override := -1.0
 var force_warden := false

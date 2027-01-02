@@ -480,7 +480,7 @@ func _check_foreman_memo() -> void:
 		"cost=%s hp=%.2f max=%.2f" % [res2.get("cost", ""), run.hp, run.max_hp])
 
 	# Expire memo and verify ordinary enemies resume cleanly.
-	_combat._memo_left = 0.01
+	_combat.consumables.memo_left = 0.01
 	await _sim(3)
 	_t.check("foreman_memo unfreezes surviving ordinary enemies on expiry",
 		c1.process_mode != Node.PROCESS_MODE_DISABLED and c2.process_mode != Node.PROCESS_MODE_DISABLED)

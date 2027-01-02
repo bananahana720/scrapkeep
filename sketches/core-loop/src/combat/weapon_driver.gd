@@ -408,7 +408,7 @@ func arm_instant_max_charge(duration_s := Weapons.VAULT_INSTANT_CHARGE_S) -> voi
 
 
 func reset(pattern: Resource = null) -> void:
-	_cooldown = 0.0
+	set_cooldown_s(0.0)
 	_recover_s = 0.0
 	_press_held = false
 	_hold_s = 0.0

@@ -38,7 +38,6 @@ class LegacyGame extends "res://src/game.gd":
 var _game
 var _boss
 var _failures := 0
-var _ticks := 0
 var _phase := "start"
 var _cleared: Array[String] = []
 var _rescue := {}

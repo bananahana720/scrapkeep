@@ -36,7 +36,7 @@ const POOL_SPRAY := Color("56646a")
 const POOL_GLINT := Color(0.70, 0.82, 0.90)
 const DRIP_S := 0.6
 
-var kind := SAND
+var kind: int = SAND
 var point := Vector3.ZERO
 var normal := Vector3.UP
 var contact := false

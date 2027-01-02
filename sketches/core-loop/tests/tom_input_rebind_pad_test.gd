@@ -43,7 +43,7 @@ func _restore_actions() -> void:
 			InputMap.action_add_event(action, event)
 
 
-func _rebind_key(action: String, keycode: int) -> void:
+func _rebind_key(action: String, keycode: Key) -> void:
 	var preserved: Array[InputEvent] = []
 	for event in InputMap.action_get_events(action):
 		if not (event is InputEventKey or event is InputEventMouseButton):
@@ -57,7 +57,7 @@ func _rebind_key(action: String, keycode: int) -> void:
 		InputMap.action_add_event(action, event)
 
 
-func _key_event(keycode: int, pressed := true) -> InputEventKey:
+func _key_event(keycode: Key, pressed := true) -> InputEventKey:
 	var ev := InputEventKey.new()
 	ev.keycode = keycode
 	ev.physical_keycode = keycode

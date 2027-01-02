@@ -76,7 +76,7 @@ func _planted() -> void:
 	for text in PLANTED:
 		t.check("planted base text is flagged: %s" % text, not hits(text).is_empty(), str(hits(text)))
 	t.check("a plain line is not flagged", hits("Pick 3 and click while a line stands. You whip round the anchor.").is_empty())
-	var long_line := " ".join(range(SENTENCE_WORDS + 1).map(func(i): return "word"))
+	var long_line := " ".join(range(SENTENCE_WORDS + 1).map(func(_i: Variant): return "word"))
 	t.check("planted: a sentence of %d words is flagged" % (SENTENCE_WORDS + 1), not hits(long_line).is_empty())
 
 

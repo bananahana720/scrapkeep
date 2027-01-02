@@ -245,7 +245,7 @@ func _synergy() -> void:
 	build.sheet.transformers.append("wrecking_ball")
 	build._rams.clear()
 	var a := _machine(at)
-	var b := _machine(at + Vector3(1.5, 0.0, 0.0))
+	var _b := _machine(at + Vector3(1.5, 0.0, 0.0))
 	_struck.clear()
 	_combat.strike(a, Combat.DEBRIS, 30.0, "", "debris:s1")
 	_t.check("synergy the bus carries the debris strike", _kinds() == [Combat.DEBRIS], str(_kinds()))

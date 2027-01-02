@@ -83,7 +83,7 @@ func _scenery_stands() -> void:
 	t.check("the title's scenery stands before anything is counted", dressing.is_built(), "after %d ticks" % waited)
 
 
-func _play(i: int) -> void:
+func _play(_i: int) -> void:
 	game.flow.press_start()
 	# The same pilot each time, so the runs can be laid beside each other.
 	game.flow.choose_class(0)

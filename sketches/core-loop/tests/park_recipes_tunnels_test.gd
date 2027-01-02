@@ -391,7 +391,6 @@ func _check_chain() -> void:
 	var publish := func(kind: String, at: Vector3) -> void: _facts.append([kind, at])
 	_facts.clear()
 	var at := Transform3D(Basis.IDENTITY, Vector3(0, 0, 0))
-	var first_xf := at
 	var ring_ok := true
 	var ring_detail := ""
 	var prev_ring: Array = []

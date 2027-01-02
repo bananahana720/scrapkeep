@@ -516,7 +516,7 @@ func _step_warning(h: Hauler, delta: float, ball_pos: Vector3, ball_vel: Vector3
 	_discharge(h, ball_pos, ball_vel, planar, live_cruise)
 
 
-func _discharge(h: Hauler, ball_pos: Vector3, ball_vel: Vector3, planar: float, live_cruise: float) -> void:
+func _discharge(h: Hauler, ball_pos: Vector3, _ball_vel: Vector3, planar: float, live_cruise: float) -> void:
 	var tele := h.telegraph
 	var origin := h.node.global_position
 	var struck := {}

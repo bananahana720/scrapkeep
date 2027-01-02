@@ -41,7 +41,7 @@ func _sets() -> Dictionary:
 func _initialize() -> void:
 	var sets := _sets()
 	var names := OS.get_cmdline_user_args()
-	var wrong := OK
+	var wrong: int = OK
 	for key: String in sets:
 		if names.is_empty() or key in names:
 			wrong = maxi(wrong, _bake(key, sets[key]))

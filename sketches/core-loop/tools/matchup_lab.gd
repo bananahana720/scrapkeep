@@ -147,7 +147,6 @@ var _kinds: Array = []
 var _table_id := "park"
 var _seeds: Array[int] = []
 var _answer_plan := {}
-var _out_rows: Array = []
 
 var _pilot := ""
 var _kind := ""
@@ -971,7 +970,7 @@ static func gate_hard(table: Dictionary) -> Dictionary:
 	return {"ok": missing.is_empty() and not (table["pilots"] as Array).is_empty(), "missing": missing}
 
 
-static func grade_answers(table: Dictionary, answer_results: Array, plan: Dictionary, cap: float, seeds_per_cell: int, enabled := true) -> Dictionary:
+static func grade_answers(table: Dictionary, answer_results: Array, plan: Dictionary, cap: float, _seeds_per_cell: int, enabled := true) -> Dictionary:
 	var out := {}
 	for cell in table["hard"]:
 		var key := cell_key(cell["pilot"], cell["kind"])

@@ -254,11 +254,6 @@ var _pinch_hits := {}
 var _pinch_seq := 0
 var _prev_mech_seq := 0
 var _sandbox_firing := false
-var _cooldown: float:
-	get:
-		return weapon_driver.cooldown_s()
-	set(value):
-		weapon_driver.set_cooldown_s(value)
 var _overdrive := 0.0
 var _mounted_boost_left := 0.0
 var _last_flight_breaks_props := false
@@ -458,11 +453,6 @@ var _overclock_left: float:
 		return consumables.overclock_left
 	set(value):
 		consumables.overclock_left = value
-var _memo_left: float:
-	get:
-		return consumables.memo_left
-	set(value):
-		consumables.memo_left = value
 const TALLY_PIECES := TallyKit.TALLY_PIECES
 const PUNCH_TAPE_CASTS := TallyKit.PUNCH_TAPE_CASTS
 const BOOKS_SETTLES := TallyKit.BOOKS_SETTLES

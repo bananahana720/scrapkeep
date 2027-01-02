@@ -245,7 +245,6 @@ func _spec_rise(variant: int, u: float) -> float:
 # rectangle-occupancy limits, and three arena-facing runs. Returns the number of failed rules.
 func _form_failures(local: PackedVector3Array, indices: PackedInt32Array, levels: Array, min_span: float, toward: Vector2) -> int:
 	var bad := 0
-	var spans_of := []
 	for y in levels:
 		var poly := _section(local, indices, y)
 		if poly.size() < 3:
@@ -275,7 +274,7 @@ func _form_failures(local: PackedVector3Array, indices: PackedInt32Array, levels
 	return bad
 
 
-func _crown_form(crown: Dictionary, xf: Transform3D) -> int:
+func _crown_form(crown: Dictionary, _xf: Transform3D) -> int:
 	var arrays := Scenery.crown_mesh(crown).surface_get_arrays(0)
 	var local: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]

@@ -54,7 +54,7 @@ const BAND_FOOT_M := 0.6
 const BAND_M := 0.62
 const HOOP_M := 0.2
 
-var state := WAITING
+var state: int = WAITING
 var shape := "disc"
 var style := "steel"
 var fallen := false
@@ -188,7 +188,7 @@ func _weld() -> void:
 
 
 # Three planked faces, the shape sawn out of each, around one lantern. It reads from every side.
-func _lantern_box(tint: Color) -> Node3D:
+func _lantern_box(_tint: Color) -> Node3D:
 	var box := Node3D.new()
 	box.name = "Plate"
 	var side := _width * SignMeshes.BOARD_MARGIN

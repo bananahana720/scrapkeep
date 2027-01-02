@@ -64,7 +64,7 @@ enum { REST, RACE, WAITS, BEATEN, LAP, FALLEN, HOME }
 
 const KNOCKS := ["cartwheel", "spin", "leap", "nose"]
 
-var state := REST
+var state: int = REST
 var pos := Vector3.ZERO
 var yaw := 0.0
 # Nose down is positive, leaning to its right is positive.

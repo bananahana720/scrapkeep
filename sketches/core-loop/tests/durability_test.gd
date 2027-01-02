@@ -377,7 +377,6 @@ func _item_and_arena_checks() -> void:
 	var run = _game.run
 	var build = _game.build
 	var flow = _game.flow
-	var ball: Vector3 = _game.player.ball_position()
 	run.grant_start_mass(500.0)
 	run.hp = run.max_hp
 	# A light armoured hit fires the hit event and posts ON_DAMAGE_TAKEN to the items; scrap
@@ -405,7 +404,6 @@ func _item_and_arena_checks() -> void:
 	run.add_part("deflect_plate", "test")
 	build.recompute()
 	var glanced := 0
-	var mass_free := true
 	for i in 200:
 		var before: float = run.mass
 		run.damage(1.0 / ChallengeDials.blow_size(), "test")

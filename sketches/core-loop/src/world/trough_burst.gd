@@ -81,7 +81,7 @@ var _stay := 0
 
 class Loose extends RefCounted:
 	var node: Node3D
-	var kind := STAVE
+	var kind: int = STAVE
 	var speed: Vector3
 	var spin: Vector3
 	# A hoop only: how it stood, which way along the trough it falls, how far over it is and how fast that grows.

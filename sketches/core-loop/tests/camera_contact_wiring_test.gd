@@ -29,7 +29,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _settle(game) -> void:
+func _settle(_game: Variant) -> void:
 	for i in SETTLE_FRAMES:
 		await physics_frame
 		await process_frame

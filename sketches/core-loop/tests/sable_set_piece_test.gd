@@ -20,7 +20,6 @@ var _combat
 var _stakes
 var _home := Vector3.ZERO
 var _release := Vector3.ZERO
-var _apex_hits := 0
 
 
 func _initialize() -> void:

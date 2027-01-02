@@ -2115,7 +2115,7 @@ func _on_armor_hit(_removed: float, spill: int, _source: String) -> void:
 	_redraw()
 
 
-func _step_armor(ball: Vector3, delta: float) -> void:
+func _step_armor(_ball: Vector3, delta: float) -> void:
 	var run = ctx.run
 	run.mitigation = effects.damage_reduction
 	run.brace_hook = effects.brace_share_for

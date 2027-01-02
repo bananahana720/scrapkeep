@@ -68,7 +68,7 @@ func _run() -> void:
 	await _ball_stays_framed()
 	await _two_owners()
 	await _pillar()
-	await _unstepped()
+	_unstepped()
 	await _ship()
 	await _grunt()
 	await _warden()

@@ -367,7 +367,6 @@ func _hold_charge(level: float) -> void:
 # Sable's charge halo (wave 46 3D blueprint section 3.2), through the real weapon record and events.
 func _sable_halo(fx) -> void:
 	var ChargeHalo := load("res://src/presentation/charge_halo.gd")
-	var Weapons := load("res://src/combat/weapons.gd")
 	var cadence: Dictionary = fx.weapon_cadence()
 	t.check("Sable's weapon is a tap-charge weapon, so she wears the halo", PlayerFx.halo_pilot(cadence), str(cadence.get("trigger")))
 	t.check("frost is ice blue, never the old works' green", PlayerFx.ELEMENT_COLORS["frost"] == Palette.ICE and PlayerFx.ELEMENT_COLORS["frost"] != Palette.ANCIENT)

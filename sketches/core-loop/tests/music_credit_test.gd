@@ -153,7 +153,7 @@ func _run() -> void:
 	await _jukebox(profile)
 	await _radio_page(profile)
 	await _help()
-	await _chip()
+	_chip()
 	await _cards()
 	MusicCredit.reset_for_tests()
 	for file in DirAccess.get_files_at(STORE):

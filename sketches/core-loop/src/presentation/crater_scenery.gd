@@ -28,7 +28,6 @@ const THROAT_R := 9.0
 const SEED := 1122
 
 var _surface: WorldSurface
-var _pieces := {}
 var _batches := {}
 var _plumes: Array[ShaderMaterial] = []
 var _smoke: GPUParticles3D

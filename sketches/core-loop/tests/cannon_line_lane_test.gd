@@ -86,7 +86,7 @@ func _lane_at(latched: bool) -> Dictionary:
 	target.process_mode = Node.PROCESS_MODE_DISABLED
 	var before: float = target.hp
 	var from := _struck.size()
-	_game.combat._cooldown = 0.0
+	_game.combat.weapon_driver.set_cooldown_s(0.0)
 	_game.combat.weapon_driver.reset()
 	_game.combat._free_cannon()
 	player.abilities.refill()
@@ -134,7 +134,7 @@ func _forced_at(hang_m: float) -> Dictionary:
 	target.max_hp = 100000.0
 	target.hp = 100000.0
 	target.process_mode = Node.PROCESS_MODE_DISABLED
-	_game.combat._cooldown = 0.0
+	_game.combat.weapon_driver.set_cooldown_s(0.0)
 	_game.combat.weapon_driver.reset()
 	_game.combat._free_cannon()
 	player.abilities.refill()

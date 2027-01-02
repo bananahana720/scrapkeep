@@ -496,7 +496,7 @@ void fragment() {
 	return mat
 
 
-func _slag_tongues(arena: Node3D, bank: MeshInstance3D, rules: GDScript) -> void:
+func _slag_tongues(_arena: Node3D, bank: MeshInstance3D, rules: GDScript) -> void:
 	# Two real 3D solidified slag tongues (3-6 cm thick) seated proud below pour spouts at 15 and 165 deg.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

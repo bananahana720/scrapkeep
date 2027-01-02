@@ -43,7 +43,7 @@ const STICK_MIN := 0.2
 
 var game
 var enabled := false
-var phase := OFF
+var phase: int = OFF
 var card: MorningCard
 var hit: LastHit
 var slip: MorningSlip

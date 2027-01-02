@@ -31,7 +31,6 @@ var _audio
 var _step := 0
 var _last_us := 0
 var _frame_ms: Array = []
-var _timing_rows := ""
 var _main_thread_load_ms := 0.0
 
 
@@ -43,9 +42,9 @@ func _initialize() -> void:
 		quit(0)
 		return
 	var t0 := Time.get_ticks_usec()
-	var loaded := Ace.new()
+	var _loaded := Ace.new()
 	_main_thread_load_ms = (Time.get_ticks_usec() - t0) / 1000.0
-	loaded = null
+	_loaded = null
 	_events = GameEvents.new()
 	root.add_child(_events)
 	_ctx = Ctx.new()

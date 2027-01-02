@@ -33,7 +33,6 @@ var _phase := "boot"
 var _wait := 0
 var _free := 0
 var _word: Label3D
-var _hidden_words := 0
 var _name := ""
 var _slot := ""
 var _chain: Array = []

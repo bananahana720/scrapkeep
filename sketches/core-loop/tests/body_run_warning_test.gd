@@ -105,18 +105,18 @@ func _watched() -> void:
 	await physics_frame
 	var track: Array = []
 	for mode in 2:
-		track.append(await _scenario(mode == 1, false))
+		track.append(_scenario(mode == 1, false))
 	_t.eq("the near-miss award lands on the same tick with and without a running body", track[1]["fired_at"], track[0]["fired_at"])
 	_t.eq("and pays exactly one near miss", track[1]["fired"], 1)
 	_t.check("the plain lane drops its mark at the live tick (today's behaviour)", track[0]["held"] == 0)
 	_t.check("the running body keeps the mark and a way out while it runs", track[1]["held"] >= 2 and track[1]["way_ok"])
-	var hit: Dictionary = await _scenario(true, true)
+	var hit: Dictionary = _scenario(true, true)
 	_t.eq("a hit then a shove pays no near miss", hit["fired"], 0)
-	var arrival: Dictionary = await _arrival(true)
+	var arrival: Dictionary = _arrival(true)
 	_t.check("the ball stays in the lane: the mark is up on every tick the body is short of its reach", arrival["samples_up"] >= 10 and arrival["all_up"])
 	_t.check("and is down on every tick once the reach covers the ball, the lane still live", arrival["samples_down"] >= 10 and arrival["all_down"])
 	_t.check("the arrival ran past the 0.25 s grace, so a done watch holds the mark too", arrival["up_ticks"] > int(0.25 * 60.0))
-	var plain: Dictionary = await _arrival(false)
+	var plain: Dictionary = _arrival(false)
 	_t.check("planted: the same track on a lane with no body never holds a mark", plain["samples_up"] >= 10 and plain["none_up"])
 
 

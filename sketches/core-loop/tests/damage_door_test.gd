@@ -250,7 +250,7 @@ func _owner_state() -> Dictionary:
 		"tree_picks": Array(run.tree_picks).duplicate(), "companion": run.companion.duplicate(true)}
 
 
-func _check_respawn(combat, door) -> void:
+func _check_respawn(combat, _door: Variant) -> void:
 	var flow = _game.flow
 	var run = _game.ctx.run
 	# A held part makes "unchanged" mean something; an empty inventory stays empty trivially.

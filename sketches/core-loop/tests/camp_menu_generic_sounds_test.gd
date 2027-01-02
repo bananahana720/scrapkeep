@@ -158,7 +158,7 @@ func _menu_cues(audio, from: int) -> Array:
 
 
 # A pad button held for a few frames, as a thumb holds it.
-func _press(button: int) -> void:
+func _press(button: JoyButton) -> void:
 	for pressed in [true, false]:
 		var event := InputEventJoypadButton.new()
 		event.button_index = button

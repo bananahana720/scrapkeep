@@ -64,7 +64,7 @@ func _run() -> void:
 	_check_challenge_stakes_and_quick_breaks()
 	await _check_four_element_chemistry()
 	await _check_new_actives()
-	await _check_isaac_consumables_and_trade_contracts()
+	_check_isaac_consumables_and_trade_contracts()
 	await _check_salvage_magnet_companion()
 
 	Consumables._reset()

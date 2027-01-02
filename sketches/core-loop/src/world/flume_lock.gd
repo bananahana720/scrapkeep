@@ -11,7 +11,6 @@ var _jaws: Array[MeshInstance3D] = []
 var _grates: Array[MeshInstance3D] = []
 var _spray: Shower
 var _side := 1.0
-var _st: SurfaceTool
 
 
 static func mount(works: Works, spent: bool) -> void:

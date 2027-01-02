@@ -43,7 +43,7 @@ func _run() -> void:
 		await _check_nest(id)
 	await _check_wall("sink_crust_east", -90.0)
 	await _check_short_cut()
-	await _check_lamp()
+	_check_lamp()
 	await _check_walker()
 	await _check_reap()
 	_game.queue_free()

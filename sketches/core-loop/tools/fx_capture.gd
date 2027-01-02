@@ -169,7 +169,6 @@ func _burst_shot(vfx, kind: String) -> void:
 
 func _moment_shot(vfx, id: String) -> void:
 	var at := Vector3(0.0, 0.6, 0.0)
-	var used: Array = []
 	for pool in vfx._fx.values():
 		for p: GPUParticles3D in pool:
 			p.preprocess = p.lifetime * freeze

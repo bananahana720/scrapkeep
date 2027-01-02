@@ -77,9 +77,8 @@ func _meta() -> void:
 	game.progress.reconcile_settled()
 	_check(game.progress.has_extra_reroll(), "earned spare hook")
 	_check(Meta.open_earned(profile).is_empty() and profile.option_ids().count("spare_reroll") == 1, "one grant")
-	var story = Story.new()
 	for id in Story.pair_ids():
-		_check(story.next_pair_beat(id, profile).length() >= 10, "authored hint " + id)
+		_check(Story.next_pair_beat(id, profile).length() >= 10, "authored hint " + id)
 
 
 func _recipes() -> void:

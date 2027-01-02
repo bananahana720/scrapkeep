@@ -99,7 +99,7 @@ func snap_damage(scale := 1.0) -> float:
 	return ActiveFx.scaled_damage(ctx, BASE_DAMAGE, scale)
 
 
-func fire(rack, row: Dictionary, bonus: int) -> int:
+func fire(_rack: Variant, _row: Dictionary, bonus: int) -> int:
 	return _deploy(bonus, 1.0)
 
 
@@ -151,7 +151,6 @@ func step(delta: float) -> void:
 		if is_instance_valid(buoy_node):
 			(buoy_node as Node3D).rotate_y(delta * 5.0)
 		var at: Vector3 = b["at"]
-		var r: float = float(b["radius"])
 		for enemy in combat.get_tree().get_nodes_in_group("enemy"):
 			if not is_instance_valid(enemy) or enemy.is_dead():
 				continue

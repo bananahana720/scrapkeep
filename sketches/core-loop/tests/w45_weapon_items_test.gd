@@ -30,7 +30,6 @@ var _player
 var _source := Intent.Scripted.new()
 var _steps := []
 var _index := 0
-var _ticks := 0
 var _booted := false
 
 

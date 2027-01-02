@@ -205,7 +205,7 @@ func _check_bites(id: String, node: Node3D) -> void:
 # --- (d) ---------------------------------------------------------------------------------------------------------
 
 # Down-rays from just above each water vertex to the collider below: [depths], and the water's y spread.
-func _pool_depths(node: Node3D, water: MeshInstance3D) -> Dictionary:
+func _pool_depths(_node: Node3D, water: MeshInstance3D) -> Dictionary:
 	var space := root.get_world_3d().direct_space_state
 	var arrays := water.mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -357,7 +357,6 @@ func _track(ball: RigidBody3D, tracker: Dictionary, active: bool) -> void:
 
 func _check_rolls(world: Node3D, placed: Dictionary) -> void:
 	var rolls := {}
-	var i := 0
 	for id in RECIPES:
 		var node: Node3D = placed[id]
 		var size: Array = RECIPES[id]["size"]
@@ -365,7 +364,6 @@ func _check_rolls(world: Node3D, placed: Dictionary) -> void:
 		var length: float = size[0]
 		if node == null:
 			rolls[id] = null
-			i += 1
 			continue
 		var x0 := node.position.x
 		# An approach plank on the ground before the lip, so the ball arrives rolling at y 0.
@@ -378,7 +376,6 @@ func _check_rolls(world: Node3D, placed: Dictionary) -> void:
 		var ball := _ball(world, Vector3(x0, Tuning.RADIUS + 0.02, -lead + 2.0), Vector3(0, 0, APPROACH_SPEED))
 		rolls[id] = {"ball": ball, "tracker": {"run": 0, "worst": 0, "frames": 0}, "done": false, "x0": x0, "length": length,
 			"exit_speed": 0.0, "min_y": 0.0, "end_frame": -1, "end_y": 0.0}
-		i += 1
 	for f in ROLL_FRAMES:
 		for id in rolls:
 			var r = rolls[id]

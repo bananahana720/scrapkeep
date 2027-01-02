@@ -220,7 +220,6 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 		if not took:
 			return "NO CARD from the %s: %s" % ["arch" if row.won == "warden" else "gate", game.flow.state_name()]
 	# Gates that wait for a pick hold a hall's clock, up to the boss's own limit.
-	var held := _gates_hold(row)
 	var leave_s := _leave_s(row)
 	var middle := _middle(row)
 	var at := _spot(row, middle + way * start[0] + way.cross(Vector3.UP) * start[1] + Vector3(beside_m.x, 0.0, beside_m.y))

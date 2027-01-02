@@ -2307,7 +2307,7 @@ static func _box_connect_kicker(graph: AStar2D, k: Dictionary, lip_id: int, land
 					break
 
 
-func _build_climb_graph(from: Vector3, to: Vector3, g: Dictionary, slopes: Array) -> Dictionary:
+func _build_climb_graph(_from: Vector3, _to: Vector3, g: Dictionary, slopes: Array) -> Dictionary:
 	var terrain = game.ctx.terrain
 	var lo: Vector2 = g["lo"]
 	var nx: int = g["nx"]

@@ -266,8 +266,6 @@ var _surge_fov := 0.0
 var _locked := false
 var _boss_reach := false
 var _framing_subject: Node3D
-var _pitch_bias: float:
-	get: return arm.bias if arm != null else 0.0
 var _sight: Node3D
 var _sight_arm: ChaseArm
 var _sight_lead := Vector3.ZERO

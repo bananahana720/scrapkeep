@@ -98,7 +98,7 @@ const TRAIL_M := 60.0
 # Pushed aside it comes round this fast at most, in radians a second. All at once, its skin would fling whoever touches it.
 const COME_ROUND := 4.0
 
-var state := GROOVE
+var state: int = GROOVE
 # The same for everything that rolls here. Whoever sets this up gives the ball's own.
 var gravity: float = Tuning.new().f("gravity")
 # Asked before it throws anybody. A blow that does not count throws nobody.

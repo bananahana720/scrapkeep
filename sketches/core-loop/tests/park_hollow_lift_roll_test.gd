@@ -541,7 +541,6 @@ func _roll(rim: Vector3, dir: Vector3, length: float, cruise: float, place: floa
 	var plate_first := false
 	var fire_touch := false
 	var fire_low := INF
-	var y_met := 0.0
 	var low_at := 0.0
 	var ball_low := 0.0
 	var plate_low := 0.0
@@ -558,7 +557,6 @@ func _roll(rim: Vector3, dir: Vector3, length: float, cruise: float, place: floa
 			before = speed
 		if met < 0.0 and s >= touch_in:
 			met = _cycle_at()
-			y_met = ball.y
 			plate_over = lift.global_position.y + _bounds_y(true) - rim_ground
 		if s >= touch_in and s <= RUN_M + length + PAST_M:
 			var plate := false

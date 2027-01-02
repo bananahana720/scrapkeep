@@ -200,7 +200,7 @@ func _run() -> void:
 	late.free()
 
 	await _test_structured_and_fight(game, console)
-	await _test_inspect_and_assertions(game, console)
+	_test_inspect_and_assertions(game, console)
 	await _test_visual_probes_and_camp(game, console)
 	await _test_agent(console)
 
@@ -294,7 +294,7 @@ func _test_structured_and_fight(game, console) -> void:
 	_t.check("unfreeze resumes", not paused, "")
 
 
-func _test_inspect_and_assertions(game, console) -> void:
+func _test_inspect_and_assertions(_game: Variant, console) -> void:
 	var insp: DevInspect = console.inspect
 	_t.check("DevInspect is mounted", insp != null and insp.is_inside_tree(), "")
 	insp.clear_events()

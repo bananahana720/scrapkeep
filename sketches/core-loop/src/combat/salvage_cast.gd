@@ -261,7 +261,7 @@ func _ring(center: float, height: float, width: float, radius: float, sides := 8
 	return outline
 
 
-func _cast(outline: Array[Vector2], back: float, front: float, paint: int, bevel := 0.0, edge := STEEL) -> void:
+func _cast(outline: Array[Vector2], back: float, front: float, paint: int, bevel := 0.0, edge: int = STEEL) -> void:
 	var base := PackedVector3Array()
 	var lip := PackedVector3Array()
 	var center := Vector2.ZERO

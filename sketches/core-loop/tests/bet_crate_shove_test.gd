@@ -22,7 +22,6 @@ const CUT_AWAY := preload("res://assets/shaders/clear_view_prop.gdshader")
 const SKIN_M := 0.12
 
 var _bets := 0
-var _knocks := 0
 
 
 func _initialize() -> void:

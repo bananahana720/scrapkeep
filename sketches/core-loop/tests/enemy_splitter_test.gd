@@ -138,7 +138,6 @@ func _run() -> void:
 	pod = game.combat.spawn_enemy("splitter_pod", game.ctx.terrain.drop_point(ball.x + 12.0, ball.z, 1.2))
 	hits.clear()
 	pod.hit_player.connect(func(amount: float, _shove: Vector3): hits.append(amount))
-	var dodged := false
 	var escape: Vector3 = game.ctx.terrain.drop_point(ball.x - 20.0, ball.z, 1.05)
 	for frame in 600:
 		if not is_instance_valid(pod) or pod.is_dead():

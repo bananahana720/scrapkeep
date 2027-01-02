@@ -173,7 +173,6 @@ class Sparks extends Control:
 		var colors := PackedColorArray()
 		var wind := _clock * 0.46 if _calm else _clock
 		var count := 58 if _calm else 84
-		var glows := PackedColorArray()
 		for index in count:
 			var depth := fmod(index * 0.618, 1.0)
 			var phase := fmod(index * 0.391 + wind * (0.14 + 0.42 * depth), 1.0)

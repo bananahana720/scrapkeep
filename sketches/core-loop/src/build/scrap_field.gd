@@ -1201,7 +1201,6 @@ func _fold_panels(host: MeshInstance3D = null) -> void:
 	if host == null:
 		return
 	var host_stack: Array = _panel_stacks.get(host, []).duplicate()
-	var has_jackpot := bool(_panels[host].get("jackpot", false))
 	var removed := 0
 	var to_remove: Array[int] = []
 	for j in n:
@@ -1209,14 +1208,10 @@ func _fold_panels(host: MeshInstance3D = null) -> void:
 		if old == host or not _panels.has(old) or _caches.has(old) or _caught.has(old):
 			continue
 		var old_entry: Dictionary = _panels[old]
-		if bool(old_entry.get("jackpot", false)):
-			has_jackpot = true
 		host_stack.append({"id": String(old_entry["id"]), "jackpot": bool(old_entry["jackpot"])})
 		if not _panel_stacks.is_empty() and _panel_stacks.has(old):
 			for extra in _panel_stacks[old]:
 				var extra_dict := extra as Dictionary
-				if bool(extra_dict.get("jackpot", false)):
-					has_jackpot = true
 				host_stack.append(extra_dict)
 		_forget(old)
 		_spatial_remove(old)

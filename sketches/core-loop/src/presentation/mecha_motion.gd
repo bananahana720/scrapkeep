@@ -510,7 +510,6 @@ func _step_row(index: int, delta: float, facts: Dictionary) -> void:
 	var node = row.node
 	if not _alive(node):
 		return
-	var start: Dictionary = row.start
 	var value := _row_value(row, facts)
 	if bool(row["is_pulse"]):
 		value = 1.0 if _row_hits(index, row, value) > 0 else 0.0

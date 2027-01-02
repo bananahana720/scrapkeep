@@ -234,7 +234,7 @@ func _press(event: InputEvent) -> void:
 	Input.flush_buffered_events()
 
 
-func _key(code: int, pressed: bool) -> InputEventKey:
+func _key(code: Key, pressed: bool) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
 	event.keycode = code
@@ -387,7 +387,7 @@ func _readers() -> void:
 
 func _pad(button: int, pressed: bool) -> InputEventJoypadButton:
 	var event := InputEventJoypadButton.new()
-	event.button_index = button
+	event.button_index = button as JoyButton
 	event.pressed = pressed
 	return event
 

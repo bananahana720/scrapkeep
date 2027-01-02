@@ -434,7 +434,6 @@ func _hostile_cases() -> void:
 	_wipe()
 	_game = await _boot()
 	await _begin(_game, 0)
-	var good := FileAccess.get_file_as_string(PATH)
 	var good_doc := _disk()
 	_tear(_game)
 	var invalid_doc: Dictionary = good_doc.duplicate(true)

@@ -441,7 +441,7 @@ func _on_screen(page: Control) -> bool:
 	return rect.size.y > 200.0 and rect.position.y >= 0.0 and rect.end.y <= page.get_viewport().get_visible_rect().size.y + 1.0
 
 
-func _pad(button: int) -> InputEventJoypadButton:
+func _pad(button: JoyButton) -> InputEventJoypadButton:
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
 	event.pressed = true

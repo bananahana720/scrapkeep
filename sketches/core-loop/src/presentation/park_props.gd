@@ -1081,7 +1081,6 @@ static func check_one(inst: Dictionary, c: Context) -> Array:
 	var p := Vector2(pos.x, pos.z)
 	var r: float = inst["radius"]
 	var height: float = inst["height"]
-	var hero: bool = String(inst["class"]) == HERO
 	var tall: bool = tier_of(inst) == "tall"
 	var fail := func(rule: String, detail: String) -> void:
 		out.append({"vignette": inst["vignette"], "kind": inst["kind"], "pos": pos, "rule": rule, "detail": detail})

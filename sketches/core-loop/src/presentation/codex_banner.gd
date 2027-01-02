@@ -331,7 +331,7 @@ static func card_hold(line: String) -> float:
 	return minf(CARD_HOLD + CARD_WORD_HOLD * extra, CARD_HOLD_MAX)
 
 
-func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
+func _apply_style(style: String, _entry: Dictionary, kind: String) -> void:
 	_style_name = style
 	var card := style == "card"
 	_style.content_margin_top = 6 if card else 10

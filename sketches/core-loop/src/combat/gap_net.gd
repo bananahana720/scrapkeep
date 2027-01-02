@@ -286,7 +286,7 @@ func _build_post_b() -> void:
 	post.global_position = post_b + Vector3.UP * POST_HEIGHT * 0.5
 
 
-func _wants_attack(to_ball: Vector3) -> bool:
+func _wants_attack(_to_ball: Vector3) -> bool:
 	return _live_nets() > 0 and _nearest_net_distance() <= attack_range
 
 

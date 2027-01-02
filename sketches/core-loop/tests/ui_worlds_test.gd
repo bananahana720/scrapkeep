@@ -35,7 +35,6 @@ var _wait := 0
 var _checked_five := false
 var _checked_dead := false
 var _checked_victory := false
-var _victory_seen := false
 var _three_i := 0
 var _three_entered := false
 var _three_world := 1

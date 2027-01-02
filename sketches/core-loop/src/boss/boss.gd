@@ -771,7 +771,7 @@ func _step_patience(delta: float, ball: Vector3) -> void:
 		_next_attack = clock
 
 
-func _commit_crane(i: int, ball: Vector3) -> bool:
+func _commit_crane(i: int, _ball: Vector3) -> bool:
 	var c: Dictionary = _cranes[i]
 	if c.has("hazard") and is_instance_valid(c["hazard"]) and not c["hazard"].is_done():
 		return false

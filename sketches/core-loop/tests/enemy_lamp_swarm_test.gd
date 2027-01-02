@@ -137,7 +137,7 @@ func _run() -> void:
 	t.check("LS-5 cruise ball not lured", unit.lured_ticks == settled and unit.phase == unit.Phase.LIVE,
 		"lured_ticks %d -> %d" % [settled, unit.lured_ticks])
 	game.player.set_velocity_now(Vector3.RIGHT * 1.2 * cruise)
-	await _ram(unit)
+	_ram(unit)
 	await physics_frame
 	await physics_frame
 	t.check("LS-6 cruise ram scatters", unit.scatters == 1 and unit.phase == unit.Phase.ROAM,

@@ -720,7 +720,7 @@ func _build_show() -> void:
 	_show_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_show_environment.ambient_light_color = WorldLook.TITLE.ambient
 	_show_environment.ambient_light_energy = WorldLook.TITLE.energy
-	_show_environment.tonemap_mode = WorldGrade.BASE.tonemap_mode
+	_show_environment.tonemap_mode = WorldGrade.TONEMAP_MODE
 	_show_environment.tonemap_agx_white = WorldGrade.BASE.tonemap_agx_white
 	_show_environment.tonemap_exposure = WorldLook.TITLE.exposure
 	_show_environment.tonemap_agx_contrast = WorldLook.TITLE.contrast

@@ -1293,7 +1293,7 @@ func _draw() -> void:
 	_draw_hand(Vector2(0.0, _body.y + HAND * 1.8), edge)
 
 
-func _draw_hand(at: Vector2, edge: Color) -> void:
+func _draw_hand(at: Vector2, _edge: Color) -> void:
 	var t := clampf(_gesture_clock / GESTURE_SECONDS, 0.0, 1.0)
 	if gesture == "" or t >= 1.0:
 		return

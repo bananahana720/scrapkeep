@@ -137,7 +137,6 @@ static func title_text(p: Dictionary) -> String:
 	var title := String(p.get("title", ""))
 	if title != "":
 		return title.to_upper()
-	var who := String(p.get("pilot_name", ""))
 	return "SCRAPKEEP"
 
 

@@ -96,7 +96,7 @@ func _edit(bake: GDScript) -> void:
 
 # The tube row (at [100, 300], size [200, 30, 16], yaw -10, hole true) marks every 2 m cell whose
 # centre lies in its footprint, counted here with this test's own geometry.
-func _holes(bake: GDScript, dir: String, tube_holes: int) -> void:
+func _holes(_bake: GDScript, dir: String, tube_holes: int) -> void:
 	var holes := FileAccess.get_file_as_bytes(dir + "/holes.bin")
 	if not t.eq("holes.bin is one byte per 2 m cell (%s)" % dir, holes.size(), CELLS * CELLS):
 		return
@@ -125,7 +125,7 @@ func _holes(bake: GDScript, dir: String, tube_holes: int) -> void:
 	t.eq("under.bin has one float per hole cell (%s)" % dir, FileAccess.get_file_as_bytes(dir + "/under.bin").size(), 4 * want * tube_holes)
 
 
-func _stamps(bake: GDScript, stamps: GDScript) -> void:
+func _stamps(_bake: GDScript, stamps: GDScript) -> void:
 	var raw := FileAccess.open_compressed(BAKED + "/ground.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if not t.check("ground.bin opens as zstd", raw != null):
 		return

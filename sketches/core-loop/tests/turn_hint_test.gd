@@ -48,7 +48,6 @@ var _lessons
 var _profile
 var _source := Intent.Scripted.new()
 var _in_front := false
-var _opened := 0
 var _saves := 0
 var _crowded := 0
 var _searched := 0

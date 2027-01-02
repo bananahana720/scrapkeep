@@ -388,7 +388,7 @@ func _wire() -> void:
 		_evolutions = 0
 		_mote_arrive.clear()
 		refresh_might())
-	events.part_gained.connect(func(id: String, _source: String):
+	events.part_gained.connect(func(_id: String, _source: String):
 		_mote_arrive[min(ctx.run.parts.size() - 1, MOTES - 1) if ctx.run != null else 0] = 0.0
 		refresh_might())
 	events.heft_class_changed.connect(_on_heft_up)
@@ -427,7 +427,7 @@ static func rout_owns_hit(enemy: Node3D) -> bool:
 	return not enemy.visible and enemy.get("kind") == "brindle_scooter"
 
 
-func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
+func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
 	if DullHit.futile(ctx, enemy):
 		return
 	_mote_flare = 1.0
@@ -444,7 +444,6 @@ func _boon(at: Vector3) -> void:
 	_last_boon = _clock
 	var p: GPUParticles3D = _boons[_boon_next]
 	_boon_next = (_boon_next + 1) % _boons.size()
-	var pm := p.process_material as ParticleProcessMaterial
 	if not p.visible:
 		p.visible = true
 	FxLibrary.fire(p, "", "", boon_count(might), at, _glow(heat_tint(dominant_color()), 1.1 + 0.7 * heat_k(might)))

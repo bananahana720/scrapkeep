@@ -34,7 +34,7 @@ const UNDER_M := 3.0
 const MATE_LATE_S := 0.15
 const MATE_BESIDE_M := 3.0
 
-var phase := GreatBout.GROOVE
+var phase: int = GreatBout.GROOVE
 var works := HeatWorks.new()
 var bout := GreatBout.new()
 var climb := GreatClimb.new()

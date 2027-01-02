@@ -92,7 +92,7 @@ func _scene(path: String) -> Node:
 
 
 # The collider extent and view count of a placed recipe.
-func _placed(id: String, row: Dictionary, parent: Node3D) -> Dictionary:
+func _placed(_id: String, row: Dictionary, parent: Node3D) -> Dictionary:
 	var node := ParkRecipes.place(row, parent)
 	var shapes := node.find_children("*", "CollisionShape3D", true, false).filter(func(s): return s.get_parent() is StaticBody3D)
 	var box := AABB()

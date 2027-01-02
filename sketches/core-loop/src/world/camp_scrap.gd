@@ -149,7 +149,7 @@ static func _pipes(kit: Kit, rng: RandomNumberGenerator, foot: Callable) -> void
 	kit.tube(Vector3(x, foot.call(x, -1.0) + 0.46, -1.7), Vector3(x - 0.5, foot.call(x, 0.8) + 0.44, 0.9), 0.52, 0.47, "plate", 20, true)
 
 
-static func _reel(kit: Kit, rng: RandomNumberGenerator, foot: Callable) -> void:
+static func _reel(kit: Kit, _rng: RandomNumberGenerator, foot: Callable) -> void:
 	const R := 1.35
 	var y: float = foot.call(0.0, 0.0) + R - 0.06
 	for x: float in [-0.62, 0.62]:
@@ -185,7 +185,7 @@ static func _rails(kit: Kit, rng: RandomNumberGenerator, foot: Callable) -> void
 	kit.solid_box(Vector3(2.2, 0.7, 6.2), Transform3D(Basis.IDENTITY, Vector3(0.0, 0.35, 0.0)))
 
 
-static func _drums(kit: Kit, rng: RandomNumberGenerator, foot: Callable) -> void:
+static func _drums(kit: Kit, _rng: RandomNumberGenerator, foot: Callable) -> void:
 	for k in 4:
 		var at := Vector3([0.0, 1.0, 0.45, -1.35][k], 0.0, [0.0, 0.25, -0.9, 0.9][k])
 		at.y = foot.call(at.x, at.z)
@@ -197,7 +197,7 @@ static func _drums(kit: Kit, rng: RandomNumberGenerator, foot: Callable) -> void
 			kit.tube(base + axis * (t - 0.02), base + axis * (t + 0.02), 0.455, 0.4, "iron", 22)
 
 
-static func _wheel(kit: Kit, rng: RandomNumberGenerator, foot: Callable) -> void:
+static func _wheel(kit: Kit, _rng: RandomNumberGenerator, foot: Callable) -> void:
 	# A sheave from a headframe, leaning on what is left of its bearing.
 	var lean := Transform3D(Basis(Vector3.RIGHT, -0.32), Vector3(0.0, foot.call(0.0, 0.0) + 1.55, 0.0))
 	_wheel_at(kit, lean, 1.75, "iron")

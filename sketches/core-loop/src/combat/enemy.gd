@@ -468,10 +468,7 @@ var _standard_far_move := true
 var _built_floors := true
 var _steers_far_mesh: Node3D = null
 var _lod_mode := LodStepMode.NATIVE
-# Compatibility getters for subclasses (kite_drone.gd).
-var _lod_physics_paused: bool:
-	get:
-		return _lod_mode != LodStepMode.NATIVE
+# Compatibility getter for subclasses (kite_drone.gd).
 var _lod_manual_tick: bool:
 	get:
 		return _lod_mode == LodStepMode.MANUAL_TICK
@@ -3727,7 +3724,7 @@ func set_lod_tier(next_tier: int) -> void:
 	if lod_tier == LodTier.FAR:
 		# Reacquire a heading as soon as the distant proxy returns.
 		_lod_last_step_tick = -1
-	lod_tier = next_tier
+	lod_tier = next_tier as LodTier
 	iron_exit.stop(self)
 	_fresh_near = next_tier == LodTier.NEAR
 	if next_tier == LodTier.FAR:

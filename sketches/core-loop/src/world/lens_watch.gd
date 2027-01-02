@@ -15,9 +15,9 @@ const AFTER_LENS := 100
 
 static var _the_one: Node
 static var _ball := Vector3.INF
+static var _ready_paints := {}
 
 var _rows: Array[Dictionary] = []
-var _ready_paints := {}
 
 
 static func reset_for_tests() -> void:
@@ -25,6 +25,7 @@ static func reset_for_tests() -> void:
 		_the_one.free()
 	_the_one = null
 	_ball = Vector3.INF
+	_ready_paints.clear()
 
 
 # INF where there is no ball.
@@ -53,9 +54,9 @@ static func ready_paint(member: Node, mesh: Mesh, paint: Material, kind: Object,
 	var key := [kind, over]
 	for i in mesh.get_surface_count():
 		key.append((mesh as ArrayMesh).surface_get_format(i))
-	if watch._ready_paints.has(key):
+	if _ready_paints.has(key):
 		return
-	watch._ready_paints[key] = true
+	_ready_paints[key] = true
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
 	if over:
@@ -76,6 +77,7 @@ static func count() -> Vector2i:
 static func _in(member: Node) -> Node:
 	if not is_instance_valid(_the_one):
 		_the_one = new()
+		_ready_paints.clear()
 		_the_one.name = "LensWatch"
 		# After the lens has got its place, and after what it wakes has had its turn: that looks at once when it is woken.
 		_the_one.process_priority = AFTER_LENS + 1

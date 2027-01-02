@@ -132,7 +132,7 @@ func _validate_controls() -> void:
 
 
 # Facts that meet one grant row each, from that row's own where (so a row edit moves the script).
-func _meet(bus, run: FakeRun, node_id: String) -> void:
+func _meet(bus, _run: FakeRun, node_id: String) -> void:
 	var grant := Achievements.row(String(MetaOptions.row(node_id)["grant"]))
 	for i in int(grant.get("count", 1)):
 		match String(grant["on"]):

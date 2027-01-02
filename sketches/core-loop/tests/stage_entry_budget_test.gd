@@ -199,9 +199,9 @@ func _run() -> void:
 	_t.check("stage 1's park props finished building before stage 2's plan", stage_props.is_built(), "%d frames" % built_wait)
 	# A slow frame just before the build (a spin of 0.1 s or more), so the frames after it step physics several times
 	# before any _process (the 4080's case in row 26b): the wait below must still see both plans started.
-	var spun := 0
+	var _spun := 0
 	for i in CATCH_UP_SPIN:
-		spun += i
+		_spun += i
 	await physics_frame
 	# Stage 2's reads all count from here: none may start before it.
 	_t.check("stage 2 was not prepared before its far reads are counted", not terrain.is_ready(2))

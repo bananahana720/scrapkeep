@@ -62,7 +62,7 @@ func _physics_process(_delta: float) -> bool:
 		_game.ctx.calm = true
 		_game.run.set_max_hp(99999.0)
 		_game.events.activity_done.connect(func(id: String, at: Vector3): print("activity_done %s at (%.0f, %.0f) t %.2f" % [id, at.x, at.z, _t / 90.0]))
-		_game.events.verb_failed.connect(func(verb: String, reason: String, at: Vector3): print("verb_failed %s %s t %.2f" % [verb, reason, _t / 90.0]))
+		_game.events.verb_failed.connect(func(verb: String, reason: String, _at: Vector3): print("verb_failed %s %s t %.2f" % [verb, reason, _t / 90.0]))
 		var dir := (_to - _from).normalized()
 		_game.player.body().global_position = _game.ctx.terrain.drop_point(_from.x, _from.y, 1.0)
 		_game.player.set_velocity_now(Vector3(dir.x, 0.0, dir.y) * cruise * _start, "probe")

@@ -25,8 +25,8 @@ func _run() -> void:
 	await _with_cards_open()
 	await _in_a_warden_fight()
 	await _way_out_open()
-	await _save_unreadable()
-	await _not_offered()
+	_save_unreadable()
+	_not_offered()
 	_c.close()
 	quit(_t.verdict())
 

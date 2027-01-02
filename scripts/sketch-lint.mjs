@@ -1567,7 +1567,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/set_dressing.gd:_broken_rock",
   "src/presentation/set_dressing.gd:_route_warned",
   "src/presentation/sfx_bank.gd:_cache_lock",
-  "src/presentation/sfx_bank.gd:_lock",
   "src/presentation/site_markers.gd:_materials",
   "src/presentation/site_markers.gd:_meshes",
   "src/presentation/spillway_scenery.gd:_prop_shaders",

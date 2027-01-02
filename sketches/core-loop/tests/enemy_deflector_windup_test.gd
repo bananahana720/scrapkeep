@@ -319,5 +319,5 @@ func _run() -> void:
 	await _cycle()
 	await _interruptions()
 	await _clipped_death()
-	await _invariance()
+	_invariance()
 	quit(_t.verdict())

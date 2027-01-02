@@ -238,14 +238,14 @@ func _falling() -> void:
 	_t.eq("C3-2 grounded is not falling", cam.active_profiles(), [])
 	state.grounded = false
 	state.velocity = Vector3(0.0, FALL_V, 0.0)
-	var previous: float = cam._pitch_bias
+	var previous: float = cam.arm.bias
 	var worst_step := 0.0
 	for i in 120:
 		cam._process(DT)
-		worst_step = maxf(worst_step, absf(cam._pitch_bias - previous))
-		previous = cam._pitch_bias
+		worst_step = maxf(worst_step, absf(cam.arm.bias - previous))
+		previous = cam.arm.bias
 	_t.eq("C3-2 below -8 m/s airborne is falling", cam.active_profiles(), ["falling"])
-	_t.check("C3-2 the arm pitches down", cam._pitch_bias < -0.2, "bias %.3f" % cam._pitch_bias)
+	_t.check("C3-2 the arm pitches down", cam.arm.bias < -0.2, "bias %.3f" % cam.arm.bias)
 	_t.check("C3-2 no frame snaps the pitch", worst_step <= BIAS_STEP, "largest step %.4f, allowed %.4f" % [worst_step, BIAS_STEP])
 	_t.check("C3-2 the arm lengthens to 12", absf(cam.arm.spring_length - 12.0) < 0.05, "arm %.3f" % cam.arm.spring_length)
 	_t.eq("C3-2 pitch and yaw are unchanged in the fall", [cam.pitch, cam.yaw], [pitch_before, yaw_before])
@@ -255,9 +255,9 @@ func _falling() -> void:
 	worst_step = 0.0
 	for i in 180:
 		cam._process(DT)
-		worst_step = maxf(worst_step, absf(cam._pitch_bias - previous))
-		previous = cam._pitch_bias
-	_t.check("C3-2 the pitch returns after landing without a snap", absf(cam._pitch_bias) < 0.005 and worst_step <= BIAS_STEP, "bias %.4f, largest step %.4f" % [cam._pitch_bias, worst_step])
+		worst_step = maxf(worst_step, absf(cam.arm.bias - previous))
+		previous = cam.arm.bias
+	_t.check("C3-2 the pitch returns after landing without a snap", absf(cam.arm.bias) < 0.005 and worst_step <= BIAS_STEP, "bias %.4f, largest step %.4f" % [cam.arm.bias, worst_step])
 	_t.eq("C3-2 pitch and yaw are unchanged after landing", [cam.pitch, cam.yaw], [pitch_before, yaw_before])
 	_t.check("C3-2 aim_forward matches before and after", cam.aim_forward().is_equal_approx(aim_before), "before %s after %s" % [aim_before, cam.aim_forward()])
 	cam.free()
@@ -292,13 +292,13 @@ func _lock() -> void:
 	cam.set_lock(Vector3(5.0, 2.0, -30.0))
 	_step(cam, 120)
 	_t.check("C3-4 lock widens the lens", cam.cam.fov > fov_before + 2.9, "fov %.2f from %.2f" % [cam.cam.fov, fov_before])
-	_t.near("C3-4 lock lifts the arm (its pitch bias)", cam._pitch_bias, -0.21, 0.002)
+	_t.near("C3-4 lock lifts the arm (its pitch bias)", cam.arm.bias, -0.21, 0.002)
 	_t.check("C3-4 lock reaches the arm out to 12 m", cam.arm.spring_length > 11.5, "%.2f" % cam.arm.spring_length)
 	_t.eq("C3-4 yaw is untouched", cam.yaw, yaw)
 	cam.set_lock(null)
 	_step(cam, 240)
 	_t.eq("C3-4 null releases the row", cam.active_profiles(), [])
-	_t.check("C3-4 lens and pitch return", absf(cam.cam.fov - fov_before) < 0.05 and absf(cam._pitch_bias) < 0.002, "fov %.2f, bias %.4f" % [cam.cam.fov, cam._pitch_bias])
+	_t.check("C3-4 lens and pitch return", absf(cam.cam.fov - fov_before) < 0.05 and absf(cam.arm.bias) < 0.002, "fov %.2f, bias %.4f" % [cam.cam.fov, cam.arm.bias])
 	cam.free()
 
 
@@ -312,13 +312,13 @@ func _combined() -> void:
 	_t.eq("C3-5 falling and locked are both active", cam.active_profiles(), ["falling", "locked"])
 	_t.check("C3-5 arm is the largest", absf(cam.arm.spring_length - 12.0) < 0.05, "arm %.3f" % cam.arm.spring_length)
 	_t.near("C3-5 fov add is the largest (6)", cam._fov_add, 6.0, 0.02)
-	_t.near("C3-5 pitch bias is the sum (-0.21 - 0.21), held at the -0.21 limit", cam._pitch_bias, -0.21, 0.002)
+	_t.near("C3-5 pitch bias is the sum (-0.21 - 0.21), held at the -0.21 limit", cam.arm.bias, -0.21, 0.002)
 	cam.shake(2.0)
 	cam._process(DT)
 	_t.check("C3-5 shake cap is the smallest (1.2)", cam._shake <= 1.2001, "shake %.3f" % cam._shake)
 	cam.set_boss_reach(true)
 	_step(cam, 400)
-	_t.near("C3-5 three rows sum the bias (-0.35), held at the -0.21 limit", cam._pitch_bias, -0.21, 0.002)
+	_t.near("C3-5 three rows sum the bias (-0.35), held at the -0.21 limit", cam.arm.bias, -0.21, 0.002)
 	cam.shake(2.0)
 	cam._process(DT)
 	_t.check("C3-5 the boss row lowers the cap to 0.6", cam._shake <= 0.6001, "shake %.3f" % cam._shake)
@@ -326,5 +326,5 @@ func _combined() -> void:
 	state.grounded = true
 	cam.set_lock(null)
 	_step(cam, 400)
-	_t.near("C3-5 boss alone leaves its own bias", cam._pitch_bias, 0.07, 0.002)
+	_t.near("C3-5 boss alone leaves its own bias", cam.arm.bias, 0.07, 0.002)
 	cam.free()

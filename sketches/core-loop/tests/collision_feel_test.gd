@@ -167,7 +167,6 @@ func _enemy_cases() -> void:
 	enemy.knock(Vector3(1, 0, 0.6), 22.0 * float(enemy.weight))
 	var along_before := 22.0 * 0.6 / Vector3(1, 0, 0.6).length()
 	await _ticks(0.05)
-	var through: bool = false
 	for i in 40:
 		await physics_frame
 		if not walls.is_empty():

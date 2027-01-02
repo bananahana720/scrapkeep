@@ -983,7 +983,6 @@ func _bank_stun_check(boss, centre: Vector3) -> void:
 		var stray := 0
 		var rest_min := INF
 		var ram_gap := 0.0
-		var outward: bool = scene[4] == 0.0
 		for i in 40:
 			_game.run.heal(1000.0)
 			var from := _park_ship(boss, centre, centre + Vector3(scene[1], 0.0, 0.0))

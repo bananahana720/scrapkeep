@@ -460,7 +460,6 @@ func _gates_part() -> void:
 	gates._ball = _cam.position
 	await process_frame
 	var out_set := _named(gates)
-	var edge := out_set
 	var edge_d := 30.0
 	var out_d := 30.0
 	while out_d < 260.0:
@@ -471,7 +470,6 @@ func _gates_part() -> void:
 		var out_now := _named(gates)
 		if out_now.size() < out_set.size():
 			break
-		edge = out_now
 		edge_d = out_d
 		out_set = out_now
 	_cam.position = Vector3(0.0, 8.0, -100.0 + edge_d)

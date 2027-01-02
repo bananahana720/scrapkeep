@@ -203,7 +203,7 @@ static func live_cap_for_action(action: String, fallback: String) -> String:
 			if ev is InputEventKey:
 				var code: int = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
 				if code != KEY_NONE:
-					return "key_" + OS.get_keycode_string(code).to_lower().replace(" ", "_")
+					return "key_" + OS.get_keycode_string(code as Key).to_lower().replace(" ", "_")
 			elif ev is InputEventMouseButton:
 				if ev.button_index == MOUSE_BUTTON_LEFT:
 					return "key_lmb"
@@ -339,17 +339,17 @@ static func decode(text: String) -> Array:
 			var index := token.substr(6).to_int()
 			if index > 0:
 				var click := InputEventMouseButton.new()
-				click.button_index = index
+				click.button_index = index as MouseButton
 				event = click
 		elif token.begins_with("pad:") and token.substr(4).is_valid_int():
 			var index := token.substr(4).to_int()
 			if index >= 0 and index < JOY_BUTTON_SDL_MAX:
 				var pad := InputEventJoypadButton.new()
-				pad.button_index = index
+				pad.button_index = index as JoyButton
 				event = pad
 		elif token.begins_with("axis:") and token.substr(5).is_valid_int() and token.substr(5).to_int() in TRIGGER_AXES:
 			var trigger := InputEventJoypadMotion.new()
-			trigger.axis = token.substr(5).to_int()
+			trigger.axis = token.substr(5).to_int() as JoyAxis
 			trigger.axis_value = 1.0
 			event = trigger
 		if event != null:

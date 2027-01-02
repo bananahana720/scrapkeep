@@ -412,7 +412,6 @@ func _check_ground_rows(kit: Dictionary) -> void:
 	# Candidate points on a grid in the row's frame (x across half.x, y along half.y), world = centre + local.rotated(-yaw).
 	var inner := []
 	var edge5 := []
-	var outer := []
 	for iy in range(-int(half.y) + 12, int(half.y) - 12, 20):
 		for ix in [-1, 1]:
 			edge5.append(centre + Vector2(ix * (half.x - 5.0), iy).rotated(-yaw))
@@ -748,7 +747,6 @@ func _only_rules(rules: Array, points: Array, kit: Dictionary, c, ground: Callab
 func _check_controls(world: Dictionary, kit: Dictionary, c) -> void:
 	var map = world["map"]
 	var ground: Callable = world["ground"]
-	var bench := _planted(kit, "fix_bench", Vector2.ZERO, ground)
 	var key: String = c.lines.keys()[0]
 	var line: PackedVector2Array = c.lines[key]
 	var mid := (line[0] + line[1]) * 0.5
@@ -958,7 +956,7 @@ const CAM_SPEC := {"arm": 9.0, "pitch": -0.30, "up": 0.8, "fov_deg": 72.5, "aspe
 
 
 # The audit's decision statics: parse_open, open_reason, the real-frustum cone, the probe set and the file's ground rows.
-func _check_open_decisions(world: Dictionary, kit: Dictionary, c) -> void:
+func _check_open_decisions(world: Dictionary, kit: Dictionary, _c: Variant) -> void:
 	var map = world["map"]
 	var ground: Callable = world["ground"]
 	var bad := {"0:0:30": 1, "0:0:30:bogus": 1, "1:2:30:runout:": 1}
@@ -1233,8 +1231,6 @@ func _check_branches(map, kit: Dictionary, c, ground: Callable) -> void:
 		for dist in [20.0, 22.0, 24.0]:
 			for k in 36:
 				camp_points.append(camp + Vector2.from_angle(k * TAU / 36.0) * dist)
-	var two_m := func(inst: Dictionary) -> void:
-		inst["height"] = 2.0
 	var none := func(_inst: Dictionary) -> void:
 		pass
 	var steep := func(inst: Dictionary) -> void:
@@ -1393,7 +1389,7 @@ func _check_synthetic(file: Dictionary, kit: Dictionary, world: Dictionary) -> v
 
 # prepare() is what the worker runs: it equals the plain expansion and lists every mesh the build reads, but reads none
 # (a mesh loaded on a worker races the headless renderer, thread_guard.gd); the main thread reads them.
-func _check_prepare(file: Dictionary, kit: Dictionary, world: Dictionary, list: Array) -> void:
+func _check_prepare(_file: Dictionary, _kit: Dictionary, world: Dictionary, list: Array) -> void:
 	ParkProps.file_overrides[FIXTURE_MAP] = FIXTURE_FILE
 	ParkProps.release_shared()
 	var out := ParkProps.prepare(FIXTURE_MAP, world["map"], world["ground"], world["stage"], false)

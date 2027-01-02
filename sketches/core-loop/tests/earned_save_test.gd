@@ -111,7 +111,7 @@ func _run() -> void:
 	await _frames(3)
 	_t.check("a new run starts with the save unspent", not _game.run.death_save_spent and _game.flow.state_name() == "stage",
 		"spent %s, flow %s" % [_game.run.death_save_spent, _game.flow.state_name()])
-	await _kill_twice_again("armour damage", true)
+	_kill_twice_again("armour damage", true)
 
 	# (b) a stage retry does not refund; save and Continue keep the flag.
 	_game.flow.new_run()

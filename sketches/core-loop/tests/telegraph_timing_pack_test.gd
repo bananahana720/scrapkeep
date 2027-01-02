@@ -315,7 +315,6 @@ func _measure(kind: String) -> Dictionary:
 	var drawn := {}
 	var tele: Node3D = null
 	var shell = null
-	var control := -1.0
 	for f in FRAME_LIMIT:
 		await physics_frame
 		var now := Engine.get_physics_frames()

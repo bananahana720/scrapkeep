@@ -145,7 +145,6 @@ func _run() -> void:
 
 func _check() -> void:
 	var events = _game.events
-	var at := Vector3.ZERO
 	# A run opens with a comic beat's card (check 10), the stage's name and the driving lesson: they
 	# have been read. The hello waited for them too (bubble_gives_way_test) and takes the bubble now.
 	ClearScreen.cards(_game)

@@ -503,7 +503,7 @@ func _card(holes: int, down: float) -> void:
 	card.position = Yard.CARD_AT - Vector3.UP * (CARD_IN + down * CARD_DOWN)
 
 
-func _step_ball(delta: float, motion: bool) -> void:
+func _step_ball(_delta: float, motion: bool) -> void:
 	var dip := 0.0
 	for k in _tins.size():
 		var lands: float = SHORT_LANDS[k] if _short else TINS[k][2]

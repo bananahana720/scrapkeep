@@ -613,28 +613,31 @@ func _reset_input() -> void:
 			key.key_label = code
 			key.pressed = false
 			Input.parse_input_event(key)
-	for btn in range(MOUSE_BUTTON_LEFT, MOUSE_BUTTON_XBUTTON2 + 1):
-		if Input.is_mouse_button_pressed(btn):
+	for btn: int in range(MOUSE_BUTTON_LEFT, MOUSE_BUTTON_XBUTTON2 + 1):
+		var mouse_btn := btn as MouseButton
+		if Input.is_mouse_button_pressed(mouse_btn):
 			var click := InputEventMouseButton.new()
-			click.button_index = btn
+			click.button_index = mouse_btn
 			click.pressed = false
 			Input.parse_input_event(click)
 	var devices := {0: true}
 	for device in Input.get_connected_joypads():
 		devices[device] = true
 	for device in devices:
-		for btn in range(JOY_BUTTON_SDL_MAX):
-			if Input.is_joy_button_pressed(device, btn):
+		for btn: int in range(JOY_BUTTON_SDL_MAX):
+			var joy_btn := btn as JoyButton
+			if Input.is_joy_button_pressed(device, joy_btn):
 				var pad := InputEventJoypadButton.new()
 				pad.device = device
-				pad.button_index = btn
+				pad.button_index = joy_btn
 				pad.pressed = false
 				Input.parse_input_event(pad)
-		for axis in range(JOY_AXIS_MAX):
-			if absf(Input.get_joy_axis(device, axis)) > 0.001:
+		for axis: int in range(JOY_AXIS_MAX):
+			var joy_axis := axis as JoyAxis
+			if absf(Input.get_joy_axis(device, joy_axis)) > 0.001:
 				var motion := InputEventJoypadMotion.new()
 				motion.device = device
-				motion.axis = axis
+				motion.axis = joy_axis
 				motion.axis_value = 0.0
 				Input.parse_input_event(motion)
 	for action in InputMap.get_actions():

@@ -45,7 +45,7 @@ func _run() -> void:
 	var pilots: Array = ClassDef.all()
 	_t.check("there are pilots to try", pilots.size() >= 7, str(pilots.size()))
 	for i in pilots.size():
-		await _start(pilots[i].id)
+		_start(pilots[i].id)
 		await _stage(1)
 		var caches := _caches()
 		var rows := caches.map(func(s): return s.row_id)

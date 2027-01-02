@@ -338,7 +338,6 @@ static var _voice_clips := {}
 static var _samples := {}
 static var _shift := 0
 static var _theme := 0
-static var _lock := Mutex.new()
 static var _bake_ctx := {}
 const THEMED := ["synergy_fanfare"]
 static var _streams := {}

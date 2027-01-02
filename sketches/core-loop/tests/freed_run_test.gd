@@ -165,7 +165,7 @@ func _comes_back_from_a_hanging_cage() -> void:
 		var ball := Vector3(0.0, 1.0, 12.0)
 		var v := Vector3(0.0, 0.0, 14.0)
 		run.setup(Vector3(0.0, 1.0, 14.0), ball, v, edge)
-		if not _t.plant_active("plant_nohome"):
+		if not T.plant_active("plant_nohome"):
 			run.stand_back(Vector3.ZERO)
 		var lowest := INF
 		var landed := INF

@@ -388,7 +388,7 @@ func _run() -> void:
 	await process_frame
 
 	# 5c. The no-card path never holds.
-	var plain_boot = _card(false)
+	var _plain_boot: Variant = _card(false)
 	var plain_game = await _wait_for_game()
 	var plain_stage = plain_game.presentation.title_stage
 	_t.check("the in-place path sets no hold", not plain_game.has_meta(&"intro_hold") and not plain_stage.intro_hold)

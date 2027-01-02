@@ -158,7 +158,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _pad(button: int) -> InputEventJoypadButton:
+func _pad(button: JoyButton) -> InputEventJoypadButton:
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
 	event.pressed = true

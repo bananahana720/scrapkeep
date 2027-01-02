@@ -38,7 +38,7 @@ func _saved() -> SettingsStore:
 	return SettingsStore.new(_game.storage_dir)
 
 
-func _button(button: int) -> void:
+func _button(button: JoyButton) -> void:
 	for pressed in [true, false]:
 		var event := InputEventJoypadButton.new()
 		event.button_index = button
@@ -46,7 +46,7 @@ func _button(button: int) -> void:
 		root.push_input(event)
 
 
-func _pull(axis: int, value: float) -> void:
+func _pull(axis: JoyAxis, value: float) -> void:
 	var event := InputEventJoypadMotion.new()
 	event.axis = axis
 	event.axis_value = value
@@ -209,13 +209,13 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _pad(button: int) -> InputEventJoypadButton:
+func _pad(button: JoyButton) -> InputEventJoypadButton:
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
 	return event
 
 
-func _trigger(axis: int) -> InputEventJoypadMotion:
+func _trigger(axis: JoyAxis) -> InputEventJoypadMotion:
 	var event := InputEventJoypadMotion.new()
 	event.axis = axis
 	return event

@@ -34,7 +34,7 @@ static func key(root: Window, code: Key) -> void:
 		root.push_input(event)
 
 
-static func pad(root: Window, button: int) -> void:
+static func pad(root: Window, button: JoyButton) -> void:
 	for pressed in [true, false]:
 		var event := InputEventJoypadButton.new()
 		event.button_index = button

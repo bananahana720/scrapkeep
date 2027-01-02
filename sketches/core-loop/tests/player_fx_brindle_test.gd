@@ -44,7 +44,6 @@ func _run() -> void:
 	# The boss walks the ship along its route every frame (requisition.move_to), by game time, so how far it has
 	# gone when the tries start depends on the machine's load, and so do the hull's screen rects. Hold it still.
 	_game.boss.process_mode = Node.PROCESS_MODE_DISABLED
-	var fx = _game.presentation.player_fx
 	var ship: Node3D = _game.boss.ship
 	var cam: Camera3D = _game.camera.cam
 	t.check("Brindle's model loaded over the primitives", ship.model != null)

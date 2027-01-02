@@ -905,7 +905,6 @@ func _plan_cart(l: Load) -> void:
 func _fly_cart(l: Load) -> void:
 	var plan: Dictionary = l.data.plan
 	var fwd := l.fwd()
-	var side := l.basis.x
 	var at: Vector3
 	var pitch := 0.0
 	var t := l.t

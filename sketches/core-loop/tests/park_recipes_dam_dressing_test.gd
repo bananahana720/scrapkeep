@@ -147,7 +147,7 @@ func _col_nodes(scene: Node) -> int:
 	return n
 
 
-func _check_files(id: String, budget: String, row_recipe: bool) -> void:
+func _check_files(id: String, budget: String, _row_recipe: bool) -> void:
 	var base := _scene(DIR + id + ".glb")
 	if not _t.check("(a) %s.glb exists and loads" % id, base != null):
 		return

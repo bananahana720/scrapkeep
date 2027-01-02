@@ -69,7 +69,7 @@ var force_live := false
 var reduced_motion := false
 # The park or the boss it leads to.
 var bound_for := ""
-var phase := IDLE
+var phase: int = IDLE
 var shown_ms := 0
 var _t := 0.0
 var _on_cover := Callable()

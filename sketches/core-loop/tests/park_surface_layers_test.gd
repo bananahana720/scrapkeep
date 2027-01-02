@@ -215,7 +215,7 @@ func _off_ground(linings: Dictionary, ground: Callable) -> Dictionary:
 	return out
 
 
-func _check_solid(game: Node, linings: Dictionary) -> void:
+func _check_solid(_game: Node, linings: Dictionary) -> void:
 	var space := root.world_3d.direct_space_state
 	for lining: String in linings:
 		var points: PackedVector3Array = linings[lining]

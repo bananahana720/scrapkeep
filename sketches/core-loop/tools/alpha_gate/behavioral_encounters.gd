@@ -207,13 +207,11 @@ static func _measure_contract_state(
 			await Util.step_physics(tree, 1)
 			var ball_v2 := Vector2(origin.x, origin.z)
 			var elite_arrivals := 0
-			var total_arrivals := 0
 			var affixed_arrivals := 0
 			for _step in 24:
 				dir.advance(1.5, 0, ball_v2, Vector2.ZERO, Vector2(0.0, -1.0))
 				if not dir.arrivals.is_empty():
 					for arr in dir.arrivals:
-						total_arrivals += 1
 						if bool(arr.get("elite", false)):
 							elite_arrivals += 1
 						if String(arr.get("affix", "")) != "":

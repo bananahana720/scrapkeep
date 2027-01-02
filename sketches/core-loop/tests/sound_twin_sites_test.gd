@@ -56,7 +56,7 @@ func _run() -> void:
 	for i in 8:
 		await physics_frame
 	_stirring_and_siren(game)
-	await _kettle_drawn(game)
+	_kettle_drawn(game)
 	_rogue_cue(game)
 	_crane_warns(game)
 	await _whistle(game)

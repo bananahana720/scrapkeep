@@ -323,7 +323,7 @@ func _still_first() -> void:
 	await _frames(5)
 
 
-func _hold(code: int, down: bool) -> void:
+func _hold(code: Key, down: bool) -> void:
 	var key := InputEventKey.new()
 	key.keycode = code
 	key.physical_keycode = code
@@ -368,7 +368,7 @@ func _latch_cue() -> void:
 	_t.eq("a pad button draws its cap", Screens.latch_cue_parts("pad_a")[1], {"cap": "pad_a", "say": Keycap.label("pad_a")})
 
 
-func _key(code: int, pressed := true) -> void:
+func _key(code: Key, pressed := true) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
 	event.keycode = code

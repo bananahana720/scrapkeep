@@ -567,5 +567,5 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	var crosswind := clampf(velocity.dot(global_basis.x) / walk_speed, -1.0, 1.0)
 	_bank = lerpf(_bank, -0.42 * crosswind, 1.0 - exp(-12.0 * delta))
 	_move_hover(delta, climb)
-	if _lod_physics_paused and not _lod_manual_tick and lod_tier != LodTier.FAR and target != null and _in_play():
+	if _lod_mode != LodStepMode.NATIVE and not _lod_manual_tick and lod_tier != LodTier.FAR and target != null and _in_play():
 		_watch_air_ram()

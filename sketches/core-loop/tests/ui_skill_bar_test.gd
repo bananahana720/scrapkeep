@@ -374,7 +374,7 @@ func _open_pause() -> void:
 	menu.open()
 
 
-func _key(code: int, pressed: bool) -> void:
+func _key(code: Key, pressed: bool) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
 	event.keycode = code

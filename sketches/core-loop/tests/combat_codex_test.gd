@@ -202,7 +202,6 @@ func _w9_settle() -> void:
 
 func _w9_tricks() -> void:
 	var ctx = _game.ctx
-	var fleet = _combat.fleet
 	var home: Vector3 = _game.player.ball_position()
 
 	var rig: Node3D = _w9_spawn("drill_crew", home + Vector3(10.0, 0.0, 6.0))

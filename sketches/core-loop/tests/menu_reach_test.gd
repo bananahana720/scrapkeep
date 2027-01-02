@@ -41,7 +41,7 @@ func _check(name: String, scope: Node, showing: bool) -> void:
 # and the jukebox's own Play button still works while the link holds focus.
 func _check_credit(name: String, scope: Node, showing: bool) -> void:
 	var start: Control = _kit.first_focus()["start"]
-	await _check(name, scope, showing)
+	_check(name, scope, showing)
 	var link := Screens.credit_link(scope)
 	var all := Screens.focusables(scope)
 	_t.check("%s: the stick reaches the credit link" % name, link != null and all.has(link), Screens.label(link) if link != null else "no link")
@@ -91,7 +91,7 @@ func _visit_extended() -> int:
 	if not camp_buttons.is_empty():
 		camp_buttons[0].grab_focus()
 	await process_frame
-	await _check("camp menu strip", screens._camp, screens._camp.visible and not screens._camp.walk)
+	_check("camp menu strip", screens._camp, screens._camp.visible and not screens._camp.walk)
 	count += 1
 
 	var customize = screens._camp.customize
@@ -112,7 +112,7 @@ func _visit_extended() -> int:
 	await process_frame
 	customize.focus("pilot")
 	await process_frame
-	await _check("customize page", customize, customize.visible)
+	_check("customize page", customize, customize.visible)
 	count += 1
 	customize.close()
 	screens._camp.visible = false
@@ -138,13 +138,13 @@ func _visit_extended() -> int:
 	if root.gui_get_focus_owner() != null:
 		root.gui_get_focus_owner().release_focus()
 	await process_frame
-	await _check("start card", card, card.showing())
+	_check("start card", card, card.showing())
 	count += 1
 	card.hide_card()
 	await process_frame
 
 	var picker: Control = await _kit.open_enemy_picker()
-	await _check("camp enemy picker", picker if picker != null else screens, picker != null and picker.is_visible_in_tree())
+	_check("camp enemy picker", picker if picker != null else screens, picker != null and picker.is_visible_in_tree())
 	count += 1
 	await _kit.close_enemy_picker(picker)
 	return count

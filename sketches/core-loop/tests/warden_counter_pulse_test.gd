@@ -24,8 +24,6 @@ const DT := 1.0 / 90.0
 const STAGE := 3
 var _t := T.new("warden_counter_pulse_test")
 var _game
-var _hits: Array = []
-var _vents: Array = []
 
 
 func _initialize() -> void:
@@ -81,7 +79,7 @@ func _run() -> void:
 
 	var twice := await _stagger(dials, true, 4.0)
 	_t.check("at most one counter per stagger", twice["counters"] == 1 and twice["hits"].size() == 1, str(twice))
-	var again := await _stagger_twice(dials)
+	var again := _stagger_twice(dials)
 	_t.check("a second stagger gets its own counter", again == 2, str(again))
 
 	_t.check("the stagger length is unchanged by the counter", off["ticks"] == on["ticks"] and off["ticks"] == away["ticks"], "%s vs %s" % [off["ticks"], on["ticks"]])

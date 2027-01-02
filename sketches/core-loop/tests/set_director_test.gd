@@ -135,7 +135,6 @@ func _swap_and_breath() -> void:
 	# Every phrase ends on a move: with June held out by a warning, the turnarounds walk the moves.
 	var b := SetDirector.new()
 	var plans := _run(b, {"pressure": 0.5, "fight": "closed", "warning": true}, SetDirector.PHRASE_BARS * 4)
-	var turns := plans.filter(func(p): return p.bar % SetDirector.PHRASE_BARS == SetDirector.PHRASE_BARS - 1)
 	var moved := plans.filter(func(p): return p.move != "hold")
 	t.eq("under a warning a fight's phrases end on a breakdown, every other phrase", moved.map(func(p): return [p.bar, p.move]), [[7, "breakdown"], [23, "breakdown"]])
 	t.check("each takes sound away", moved.all(func(p): return p.answer == "" and p.trims.values().all(func(g): return g < 1.0)), str(moved))

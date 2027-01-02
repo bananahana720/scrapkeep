@@ -42,7 +42,7 @@ func _game(flags: PackedStringArray):
 	game.player.source = Intent.Scripted.new()
 	game.player.tuning.apply_args(flags)
 	_facts = []
-	game.events.world_fact.connect(func(kind: String, at: Vector3): _facts.append(kind))
+	game.events.world_fact.connect(func(kind: String, _at: Vector3): _facts.append(kind))
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	for i in 8:

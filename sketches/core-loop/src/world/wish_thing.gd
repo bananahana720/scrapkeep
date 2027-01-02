@@ -102,7 +102,7 @@ static func post(parent: Node3D, at: Transform3D, id: String, pole := POST_M) ->
 
 
 # What somebody did to make a seat stay up there: three struts at the pole's foot, and an iron strap round them.
-static func _brace(kit, pole: float) -> void:
+static func _brace(kit, _pole: float) -> void:
 	for k in 3:
 		var out := Vector3(sin(k * TAU / 3.0 + 0.4), 0.0, cos(k * TAU / 3.0 + 0.4))
 		kit.bar(out * 0.62 - Vector3.UP * 0.05, out * 0.05 + Vector3.UP * 0.85, 0.11, 0.07, "plank")

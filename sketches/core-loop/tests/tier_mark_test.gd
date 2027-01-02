@@ -94,20 +94,18 @@ func _check_pieces() -> void:
 	for id in Parts.EVOLVED:
 		if not by_rarity.has("evolved") and Parts.def(id) != null:
 			by_rarity["evolved"] = id
-	var acc := Accretion.new()
 	var bad := []
 	for r in ItemGen.RARITIES:
 		if not by_rarity.has(r):
 			bad.append("no %s part" % r)
 			continue
-		var piece: Node3D = acc.piece(by_rarity[r])
+		var piece: Node3D = Accretion.piece(by_rarity[r])
 		var feet := piece.find_children("Foot_*", "Node3D", false, false)
 		var want := "" if r == "common" else "Foot_" + TierMark.shape_of(r)
 		var got := "" if feet.is_empty() else String(feet[0].name)
 		if got != want:
 			bad.append("%s %s: %s, want %s" % [r, by_rarity[r], got, want])
 		piece.free()
-	acc.free()
 	_t.check("each ball piece stands on its rung's foot", bad.is_empty(), "%s; bad %s" % [by_rarity, bad])
 
 

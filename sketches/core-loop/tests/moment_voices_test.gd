@@ -208,7 +208,7 @@ class NamedWarden:
 
 # The name follows the variant: the dam's Warden is the Gate Warden, the flume's
 # is the Pump Warden its card names. Returns what the plate and summary read.
-func _read_names(table: Dictionary) -> Dictionary:
+func _read_names(_table: Dictionary) -> Dictionary:
 	var out := {}
 	for stage in [{"id": "dam", "variant": ""}, {"id": "flume", "variant": "meltdown"}]:
 		var w := NamedWarden.new()

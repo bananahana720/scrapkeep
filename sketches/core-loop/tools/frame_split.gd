@@ -1,10 +1,10 @@
 extends RefCounted
 
 
-var _phys_start := 0
+var phys_start := 0
 var _phys_us := 0
 var _tick_max_us := 0
-var _proc_start := 0
+var proc_start := 0
 var _proc_us := 0
 var _pre_draw := 0
 var _post_draw := 0
@@ -25,8 +25,8 @@ class PhysHead:
 		process_physics_priority = -2147483648
 
 	func _physics_process(_delta: float) -> void:
-		split._phys_start = Time.get_ticks_usec()
-		split._event("phys_head", split._phys_start)
+		split.phys_start = Time.get_ticks_usec()
+		split._event("phys_head", split.phys_start)
 
 
 class PhysTail:
@@ -38,7 +38,7 @@ class PhysTail:
 
 	func _physics_process(_delta: float) -> void:
 		var now := Time.get_ticks_usec()
-		var span: int = now - split._phys_start
+		var span: int = now - split.phys_start
 		split._event("phys_tail", now)
 		split._phys_us += span
 		split._tick_max_us = maxi(split._tick_max_us, span)
@@ -66,9 +66,9 @@ class ProcHead:
 		process_priority = -2147483648
 
 	func _process(_delta: float) -> void:
-		split._proc_start = Time.get_ticks_usec()
-		split._pre_proc_us += split._proc_start - split._frame_start
-		split._event("proc_head", split._proc_start)
+		split.proc_start = Time.get_ticks_usec()
+		split._pre_proc_us += split.proc_start - split._frame_start
+		split._event("proc_head", split.proc_start)
 
 
 class ProcTail:
@@ -81,7 +81,7 @@ class ProcTail:
 	func _process(_delta: float) -> void:
 		split._proc_end = Time.get_ticks_usec()
 		split._event("proc_tail", split._proc_end)
-		split._proc_us += split._proc_end - split._proc_start
+		split._proc_us += split._proc_end - split.proc_start
 
 
 func watch(tree: SceneTree, record_events := false) -> void:

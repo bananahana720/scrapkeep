@@ -94,7 +94,7 @@ func _hold(at: Vector3) -> void:
 
 # Waits, on a safe spot, until the attack is marked. The mark, or null.
 func _marked(attack: Array) -> Node3D:
-	await _fresh(attack[1])
+	_fresh(attack[1])
 	var wait: Vector3 = boss.arena_center() + Vector3.RIGHT * 14.0
 	if attack[1] == 4:
 		wait = boss.arena_center() + f.ramp_at(1.3)
@@ -164,7 +164,7 @@ func _stand_beside(attack: Array) -> void:
 # lie flat, so a rolling ball is over them, not in them: ask for the angle.
 func _broom() -> void:
 	for turn in [0.0, 0.5, 0.97]:
-		await _fresh(3)
+		_fresh(3)
 		var at: Vector3 = boss.arena_center() + Floors.spoke(1).rotated(Vector3.UP, turn * Floors.ARC) * 18.0
 		var marked := -1
 		var lit := false
@@ -185,7 +185,7 @@ func _broom() -> void:
 func _broom_ends() -> void:
 	for inside in [0.2, -0.2]:
 		for out in [Floors.BROOM_OUT + Tuning.RADIUS - inside, Floors.BROOM_IN - Tuning.RADIUS + inside]:
-			await _fresh(3)
+			_fresh(3)
 			var at: Vector3 = boss.arena_center() + Floors.spoke(1).rotated(Vector3.UP, 0.5 * Floors.ARC) * out
 			for i in roundi((Floors.BROOM_START + TAU / Floors.BROOM_RATE) * Engine.physics_ticks_per_second):
 				await _hold(at)
@@ -198,7 +198,7 @@ func _broom_ends() -> void:
 # Whoever looks elsewhere hears the side the broom comes from. It may stop right before the eye,
 # and a cart may lie there: both open up to the ball.
 func _broom_heard_and_seen_past() -> void:
-	await _fresh(3)
+	_fresh(3)
 	var strips := {}
 	var wrong := 0
 	for i in 8 * Engine.physics_ticks_per_second:
@@ -235,7 +235,7 @@ func _covers(mark, at: Vector3) -> bool:
 
 # The floor breaks under a blow that is already marked. The mark goes with the floor.
 func _floor_goes_first() -> void:
-	await _fresh(2)
+	_fresh(2)
 	for i in Floors.LEAVES:
 		f.leaves[i] = Floors.TORN
 		f.repairs.append(i)

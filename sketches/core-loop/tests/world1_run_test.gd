@@ -139,7 +139,7 @@ func _initialize() -> void:
 # One pilot's rows, [what, ok, detail] each, from its goes in order (one, or two when the pilot
 # died on the first). Milestones, skills, stage order and the save read the last go; an error line
 # and the watch's findings read every go.
-func _judge(pilot: String, goes: Array) -> Array:
+func _judge(_pilot: String, goes: Array) -> Array:
 	var rows := []
 	var run: Dictionary = goes[-1]
 	var text: String = run["text"]

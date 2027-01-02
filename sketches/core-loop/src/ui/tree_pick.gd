@@ -250,7 +250,7 @@ func read_parts() -> void:
 		_parts.pressed.emit()
 
 
-func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: Color, offer_kind := TreeCard.UpgradeTree.OFFER_PAIR, ahead := []) -> void:
+func open(class_id: String, pick_depth: int, nodes: Array, _path: Array, color: Color, offer_kind := TreeCard.UpgradeTree.OFFER_PAIR, ahead := []) -> void:
 	_generation += 1
 	_open = true
 	_pad_ready = false

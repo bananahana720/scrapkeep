@@ -1323,7 +1323,6 @@ func crane(row: Dictionary, built: Node3D) -> void:
 	var far := float(row["travel_z"][1]) + 4.0
 	var frame := Iron.new(_dice)
 	for rail: float in rails:
-		var inward := Vector3(signf(float(rails[0]) + float(rails[1]) - rail * 2.0), 0.0, 0.0)
 		_girder(frame, Vector3(rail, rail_y - 0.7, near), Vector3(rail, rail_y - 0.7, far))
 		for end: float in [near, far]:
 			var foot := Vector3(rail, 0.1, end)

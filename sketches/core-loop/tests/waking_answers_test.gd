@@ -31,7 +31,7 @@ func _run() -> void:
 	await _says_open()
 	await _crew()
 	await _slow_rolls()
-	await _help()
+	_help()
 	await _found()
 	t.check("every check was reached", t.checks == 27, "%d of 27" % t.checks)
 	game.free()

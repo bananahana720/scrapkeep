@@ -549,7 +549,6 @@ func _let_go(hz: int) -> void:
 				v -= flat * maxf(0.0, v.dot(dir) - sqrt(90.0 * maxf(0.0, dist - 6.0)))
 				if dist > rope:
 					v += flat * (maxf(0.0, -v.dot(dir)) + (dist - rope) * 12.0)
-				var spin := Vector2(at.x, at.z).normalized().cross(Vector2(v.x, v.z))
 				if s.taut and not turning:
 					turning = true
 					booms.engage(at, v)

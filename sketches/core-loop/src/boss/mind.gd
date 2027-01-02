@@ -6,6 +6,7 @@ extends "res://src/boss/colossal_boss.gd"
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
+const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const MindBeat := preload("res://src/boss/mind_beat.gd")
@@ -143,6 +144,7 @@ var _arena_dress
 var _hidden_stage_nodes: Array = []
 var _disabled_colliders: Array = []
 var _paused_viewports: Array = []
+var _opening := OpeningBeat.new()
 var _phases: FightPhases
 var _armed_phase := 0
 var _cycle := 0
@@ -401,7 +403,7 @@ func _restore_stage_behind_arena() -> void:
 	for entry in _paused_viewports:
 		var vp: SubViewport = entry["vp"]
 		if is_instance_valid(vp):
-			vp.render_target_update_mode = int(entry["mode"])
+			vp.render_target_update_mode = int(entry["mode"]) as SubViewport.UpdateMode
 	_paused_viewports.clear()
 
 

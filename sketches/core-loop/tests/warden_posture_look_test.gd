@@ -198,7 +198,7 @@ func _run() -> void:
 	await _seconds(0.3)
 	await _levels()
 	await _open_and_close()
-	await _ring_and_badge()
+	_ring_and_badge()
 	_game.free()
 	quit(_t.verdict())
 
