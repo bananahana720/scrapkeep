@@ -482,7 +482,7 @@ func _on_the_way() -> void:
 	busy.drop_all()
 	_beat.stop_all()
 	ClearScreen.now(_game)
-	busy._ride_tail = LONG_S
+	_game.ctx.carry.ride("test", true)
 	_bubble.tell_on_the_way("moss", "Test words.")
 	_bubble._process(DT)
 	_t.check("R1 a line told on the way is up while riding, though cards are held back",
@@ -490,5 +490,6 @@ func _on_the_way() -> void:
 	_bubble.end_of_the_way()
 	_t.check("R2 the end of the ride takes it down and frees the card", not _bubble.visible and busy.showing() == "",
 		"bubble '%s', holder '%s'" % [_bubble.text, busy.showing()])
-	busy._ride_tail = 0.0
+	_game.ctx.carry.ride("test", false)
+	busy.drop_all()
 @warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
