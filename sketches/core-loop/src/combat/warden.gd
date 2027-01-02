@@ -37,6 +37,9 @@ const GUARD_OFFSET := 9.0
 const GUARD_RACK_POSTURE := 25.0
 const COUNTER_WARN := 0.8
 # Every metre that this ring is wider than the smallest takes the ball so much longer to roll out of.
+# What the ring gains with each break, up to two, and with his kind.
+const COUNTER_GROWS_M := 0.75
+const COUNTER_BONUS_M := {"meltdown": 2.0, "brood": 1.0, "choir": 1.5}
 const COUNTER_WARN_PER_M := 0.07
 const COUNTER_DAMAGE := [5.0, 7.0, 7.0, 9.0, 9.0, 11.0]
 const FAMILY_POINT_RADIUS := 1.3
@@ -946,8 +949,7 @@ func _step_counter(delta: float) -> void:
 	_counter_time = 0.0
 	counters += 1
 	var escalation := mini(2, BossPosture.CHUNKS - chunks_left())
-	var reach_bonus := {"meltdown": 2.0, "brood": 1.0, "choir": 1.5}
-	var radius_m := CORE_RADIUS + 0.75 * escalation + float(reach_bonus.get(variant, 0.0))
+	var radius_m := CORE_RADIUS + COUNTER_GROWS_M * escalation + float(COUNTER_BONUS_M.get(variant, 0.0))
 	_counter_len = counter_telegraph(stage) + (radius_m - CORE_RADIUS) * COUNTER_WARN_PER_M
 	_counter_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, radius_m)
 	_counter_ring.struck_by = kind

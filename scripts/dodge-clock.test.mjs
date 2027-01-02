@@ -58,6 +58,33 @@ test("an old value turns its own attack red, and no other", () => {
   }
 });
 
+// quirk: each of these once stood in a row as a typed number, so the game could change and the check stay green.
+test("a number that the game changes reaches its row", () => {
+  const roguePath = "src/combat/rogue.gd";
+  const affixes = "src/combat/elite_affixes.gd";
+  for (const [rel, now, old] of [
+    [roguePath, /("whip": \{.*"radius": )9\.0/, "$118.0"],
+    [roguePath, /"bpm": 150\.0/, '"bpm": 220.0'],
+    ["src/boss/boss_rules.gd", /^const CRANE_BAND := .*$/m, "const CRANE_BAND := Vector2(3, 40)"],
+    ["src/boss/boss_rules.gd", /^const CRANE_SWEEP := .*$/m, "const CRANE_SWEEP := 0.4"],
+    [
+      "src/boss/boss_rules.gd",
+      /^const FURNACE_CLOSE_BAND := .*$/m,
+      "const FURNACE_CLOSE_BAND := Vector2(5.5, 30.0)",
+    ],
+    // quirk: fair in the whole warning, unfair in what the aim leaves of it.
+    ["src/boss/crate_toss.gd", /^const RADIUS := .*$/m, "const RADIUS := 7.5"],
+    ["src/boss/requisition.gd", /^const HULL := .*$/m, "const HULL := Vector3(19.0, 5.0, 14.0)"],
+    ["src/boss/mind_attacks.gd", /^const HAND_HALF := .*$/m, "const HAND_HALF := 9.0"],
+    ["src/combat/warden.gd", /"meltdown": 2\.0/, '"meltdown": 25.0'],
+    ["src/core/challenge_dials.gd", /("warden\.counter_telegraph_by_stage": \[)0\.8/, "$10.6"],
+    ["src/combat/roster.gd", /("plated_brute": \{.*)"lead_size"/, '$1"size_gone"'],
+    [affixes, /"warn_seconds": 0\.8,/, '"warn_seconds": SOON,'],
+    [affixes, /^\t"rail": \{/m, "\trail = {"],
+  ])
+    assert.notDeepEqual(red(withOld(rel, now, old)), [], `${rel} ${old}`);
+});
+
 test("a place that hurts without a row, and a row without a place, turn red", () => {
   const key = "src/combat/hooker.gd _strike_whip";
   const { [key]: _row, ...rows } = DODGES;
