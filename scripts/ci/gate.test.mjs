@@ -75,7 +75,6 @@ function wiringProblems(text) {
 
 // quirk: GitHub's own startsWith ignores case.
 const functions = {
-  cancelled: () => false,
   startsWith: (text, start) =>
     String(text ?? "")
       .toLowerCase()
