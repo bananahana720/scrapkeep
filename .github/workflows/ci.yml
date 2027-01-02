@@ -262,6 +262,7 @@ jobs:
             /scripts/motion-check.mjs
             /scripts/motion-known.json
             /scripts/motion-limits.json
+            /scripts/stoker-models.test.mjs
             /scripts/lib/cli.mjs
             /scripts/lib/fs-walk.mjs
             /scripts/lib/glb-motion.mjs
@@ -275,6 +276,8 @@ jobs:
             /sketches/core-loop/src/presentation/spillway_scenery.gd
             /sketches/core-loop/src/presentation/dig_scenery.gd
             /sketches/core-loop/src/world/enemy_camp_bodies.gd
+            /sketches/core-loop/src/presentation/stoker_view.gd
+            /sketches/core-loop/src/world/crew_defs.gd
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -290,6 +293,9 @@ jobs:
 
       - name: No model moves worse than scripts/motion-known.json lists (budget 60s)
         run: node scripts/ci/check-budget.mjs --label motion-assets --budget 60 -- node --test scripts/motion-assets.test.mjs
+
+      - name: The cart crew's models fit the code that moves them (budget 10s)
+        run: node scripts/ci/check-budget.mjs --label stoker-models --budget 10 -- node --test scripts/stoker-models.test.mjs
 
   node-tests:
     name: Node unit tests (${{ matrix.shard }}/2)
