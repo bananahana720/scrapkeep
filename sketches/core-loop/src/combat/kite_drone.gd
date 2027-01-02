@@ -303,7 +303,7 @@ func _live(delta: float) -> bool:
 		var ball := _real_ball()
 		if not _swoop_hit and player != null and player.state.grounded \
 				and player.speed_tier() < SpeedTier.CRUISE and ring.contains(ball) \
-				and ball.distance_to(global_position) <= 3.0:
+				and ball.distance_to(global_position) <= 3.0 and _met(global_position, ball).is_empty():
 			_swoop_hit = true
 			hit_player.emit(SWOOP_DAMAGE, _swoop_dir * 4.0 + Vector3.UP * 5.0)
 		return _t < SWOOP_LIVE
@@ -316,7 +316,7 @@ func _live(delta: float) -> bool:
 		_landed = true
 		ring.set_progress(1.0)
 		var ball := _real_ball()
-		if not _walled and ring.contains(ball):
+		if ring.contains(ball) and _met(global_position, ball).is_empty():
 			var dir := ball - global_position
 			dir.y = 0.0
 			dir = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
@@ -433,7 +433,7 @@ func flight_endpoint(from: Vector3, to: Vector3) -> Vector3:
 	return from.lerp(stop, clear)
 
 
-# It flies into no wall and through no floor. Behind a wall the ball is safe from it.
+# It flies into no wall and through no floor. What stands between it and the ball when it lands keeps the ball safe.
 func _short_of_built(from: Vector3, to: Vector3) -> Vector3:
 	var way := (to - from).normalized()
 	if way == Vector3.ZERO:
