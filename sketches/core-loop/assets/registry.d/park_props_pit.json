@@ -2836,7 +2836,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant b LOD2 (214 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant b LOD2 (270 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [

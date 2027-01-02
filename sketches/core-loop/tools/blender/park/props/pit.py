@@ -15,27 +15,27 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit
-from kit import C, mix, shade, tint
+from kit import C, mix, of, shade, tint
 from mathutils import Matrix
 
 K = kit.Kit("pit", polish_opts={"detail": 1})
 
-OCHRE = "365754"
-OCHRE_DARK = shade("365754", 0.8)
-OXIDE = "9b513a"
-OXIDE_DARK = shade("9b513a", 0.78)
-HOST = "7d8678"
-HOST_DARK = "5e6a60"
-TAILS = "d8d2c0"
-TAILS_DARK = "bdb7a2"
-VEIN = "365754"
-TYRE = "2b2f2e"
-GLASS = "2e3836"
-HEMP = "8e8060"
-TIN = "a9a99a"
-SAGE = "7f8f68"
-SAGE_DARK = "5f6f4c"
-SAGE_PALE = "98a27c"
+OCHRE = of("paint", "365754")
+OCHRE_DARK = shade(of("paint", "365754"), 0.8)
+OXIDE = of("paint", "9b513a")
+OXIDE_DARK = shade(of("paint", "9b513a"), 0.78)
+HOST = of("stone", "7d8678")
+HOST_DARK = of("stone", "5e6a60")
+TAILS = of("stone", "d8d2c0")
+TAILS_DARK = of("stone", "bdb7a2")
+VEIN = of("stone", "365754")
+TYRE = of("tar", "2b2f2e")
+GLASS = of("plain", "2e3836")
+HEMP = of("cloth", "8e8060")
+TIN = of("iron", "a9a99a")
+SAGE = of("leaf", "7f8f68")
+SAGE_DARK = of("leaf", "5f6f4c")
+SAGE_PALE = of("leaf", "98a27c")
 
 
 def soft_ico(p, radius, loc, color, **kw):
@@ -63,15 +63,29 @@ def rot_x(y, z, theta):
     return (y * math.cos(theta) - z * math.sin(theta), y * math.sin(theta) + z * math.cos(theta))
 
 
-def bursage(p, x, y, z, s, rng, dry=False, lean=False):
+def weeds(p, x, y, z, s, rng, dry=False):
+    """The soft round weeds that stand against a machine or a rack."""
+    base = C["dry_grass"] if dry else SAGE
+    for k in range(4):
+        a = k * 1.9 + rng.uniform(0, 1)
+        soft_ico(p, 0.3 * s, (x + math.cos(a) * 0.22 * s, y + math.sin(a) * 0.22 * s, z + 0.18 * s + 0.05 * k * s),
+                 tint(base if k % 2 else (SAGE_PALE if not dry else of("leaf", "b0a674")), rng, 0.07),
+                 scale=(1.0, 1.0, 0.75), style="soft")
+    for k in range(3):
+        a = k * 2.3 + 0.4
+        p.rod((x, y, z + 0.1 * s), (x + math.cos(a) * 0.3 * s, y + math.sin(a) * 0.3 * s, z + 0.65 * s),
+              0.018 * s, C["dry_grass"], segs=5)
+
+
+def bursage(p, x, y, z, s, rng, dry=False):
     """A dusty desert bursage mound: woody root collar, overlapping irregular sage-olive foliage lobes,
     and forked dry twigs emerging from the sides (never pale spheres with vertical toothpicks)."""
-    low_col = "5c593c" if dry else "546246"
-    mid_col = "8b8252" if dry else SAGE
-    hi_col = "a89e6c" if dry else SAGE_PALE
+    low_col = of("leaf", "5c593c") if dry else of("leaf", "546246")
+    mid_col = of("leaf", "8b8252") if dry else SAGE
+    hi_col = of("leaf", "a89e6c") if dry else SAGE_PALE
     # Grounded dusty base collar anchoring shrub to terrain
-    p.cyl(0.46 * s, 0.14 * s, (x, y, z + 0.06 * s), tint("6a5c44", rng, 0.08), segs=6, r2=0.34 * s, style="hard")
-    n_lobes = 5 if lean else 6
+    p.cyl(0.46 * s, 0.14 * s, (x, y, z + 0.06 * s), tint(of("wood", "6a5c44"), rng, 0.08), segs=6, r2=0.34 * s, style="hard")
+    n_lobes = 5
     for k in range(n_lobes):
         a = k * (math.tau / n_lobes) + rng.uniform(-0.28, 0.28)
         rad_out = (0.08 if k == 0 else rng.uniform(0.16, 0.28)) * s
@@ -81,25 +95,25 @@ def bursage(p, x, y, z, s, rng, dry=False, lean=False):
                  tint(col, rng, 0.09), scale=(1.22, 0.96, 0.68), rot=(rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), a),
                  subdiv=1, style="round", jit=0.032 * s)
     # Short forked woody twig tips angled outward from the shrub crown
-    for k in range(3 if lean else 4):
-        a = k * (math.tau / (3 if lean else 4)) + rng.uniform(-0.3, 0.3)
+    for k in range(3):
+        a = k * (math.tau / 3) + rng.uniform(-0.3, 0.3)
         b_pt = (x + math.cos(a) * 0.14 * s, y + math.sin(a) * 0.14 * s, z + 0.16 * s)
         m_pt = (x + math.cos(a) * 0.34 * s, y + math.sin(a) * 0.34 * s, z + 0.42 * s)
         t_pt = (x + math.cos(a + 0.35) * 0.44 * s, y + math.sin(a + 0.35) * 0.44 * s, z + 0.56 * s)
-        p.rod(b_pt, m_pt, 0.026 * s, "6e6046", segs=4, r2=0.016 * s, style="hard")
-        p.rod(m_pt, t_pt, 0.016 * s, "877858", segs=4, r2=0.008 * s, style="hard")
+        p.rod(b_pt, m_pt, 0.026 * s, of("wood", "6e6046"), segs=4, r2=0.016 * s, style="hard")
+        p.rod(m_pt, t_pt, 0.016 * s, of("wood", "877858"), segs=4, r2=0.008 * s, style="hard")
 
 
 def cholla(p, x, y, z, s, rng, arms=2, lean=False):
     """A jointed jumping cholla cactus: corky woody root collar, bowed ribbed segments separated by
     narrow dark pinch joints, and raised spine-band rings (never smooth pipe elbows capped with balls)."""
-    col = "6d7c54"
-    col_hi = "87956a"
-    joint_col = "4a4d34"
+    col = of("leaf", "6d7c54")
+    col_hi = of("leaf", "87956a")
+    joint_col = of("leaf", "4a4d34")
     top = z + 0.92 * s
     segs = 6 if lean else 7
     # Corky woody root collar anchored cleanly to z=0
-    p.cyl(0.16 * s, 0.16 * s, (x, y, z + 0.07 * s), "655640", segs=6, r2=0.11 * s, style="hard")
+    p.cyl(0.16 * s, 0.16 * s, (x, y, z + 0.07 * s), of("leaf", "655640"), segs=6, r2=0.11 * s, style="hard")
     # Main trunk built from two slightly bowed, pinched segments
     mid_t = (x + 0.04 * s, y - 0.02 * s, z + 0.48 * s)
     top_t = (x + 0.02 * s, y + 0.03 * s, top)
@@ -107,7 +121,7 @@ def cholla(p, x, y, z, s, rng, arms=2, lean=False):
     p.cyl(0.068 * s, 0.05 * s, mid_t, joint_col, segs=segs, style="hard")
     p.rod(mid_t, top_t, 0.105 * s, col_hi, segs=segs, r2=0.085 * s, style="hard")
     for frac in (0.28, 0.68):
-        p.cyl(0.118 * s, 0.03 * s, (x + 0.02 * s, y, z + 0.92 * s * frac), "b4b28a", segs=segs, style="hard")
+        p.cyl(0.118 * s, 0.03 * s, (x + 0.02 * s, y, z + 0.92 * s * frac), of("leaf", "b4b28a"), segs=segs, style="hard")
     for k in range(arms):
         a = k * math.pi + 0.8 + rng.uniform(-0.25, 0.25)
         sx = z + 0.46 * s + 0.14 * k * s
@@ -117,7 +131,7 @@ def cholla(p, x, y, z, s, rng, arms=2, lean=False):
         p.rod(start, mid, 0.072 * s, col, segs=6, r2=0.088 * s, style="hard")
         p.cyl(0.056 * s, 0.045 * s, mid, joint_col, segs=6, style="hard")
         p.rod(mid, end, 0.088 * s, tint(col_hi, rng, 0.07), segs=6, r2=0.070 * s, style="hard")
-        p.cyl(0.098 * s, 0.028 * s, (end[0] * 0.85 + mid[0] * 0.15, end[1] * 0.85 + mid[1] * 0.15, end[2] - 0.14 * s), "b4b28a", segs=6, style="hard")
+        p.cyl(0.098 * s, 0.028 * s, (end[0] * 0.85 + mid[0] * 0.15, end[1] * 0.85 + mid[1] * 0.15, end[2] - 0.14 * s), of("leaf", "b4b28a"), segs=6, style="hard")
 
 
 def rock(p, x, y, z, r, rng, vein=False, col=HOST):
@@ -184,7 +198,7 @@ def haul_truck(p, v, rng):
         p.torus(1.2, 0.45, (5.7, 1.3, 0.45), TYRE, rot=(0.12, 0, 0.4), major=16, minor=8, style="round")
         p.cyl(0.85, 0.2, (5.7, 1.3, 0.35), OXIDE_DARK, segs=10, style="hard")
     p.box((2.4, 2.8, 1.4), (-1.3, -4.0, 2.9), body, style="hard")
-    p.box((2.5, 0.35, 1.2), (-1.3, -5.5, 2.6), "d2c5a5", style="hard")
+    p.box((2.5, 0.35, 1.2), (-1.3, -5.5, 2.6), of("paint", "d2c5a5"), style="hard")
     for k in range(7):
         p.box((0.16, 0.12, 0.9), (-2.2 + k * 0.3, -5.72, 2.65), C["charcoal"], style="fine")
     p.box((3.6, 0.6, 0.35), (-0.1, -5.9, 1.45), C["iron"], style="hard")
@@ -230,7 +244,7 @@ def haul_truck(p, v, rng):
     fy, fz = -0.8, 1.9
     uy, uz = bp(-0.8, hz - 0.1)
     for sx in (-1.4, 1.4):
-        p.rod((sx, fy, fz), (sx, uy, uz), 0.2, "b77843", segs=8)
+        p.rod((sx, fy, fz), (sx, uy, uz), 0.2, of("paint", "b77843"), segs=8)
         p.rod((sx, fy, fz), (sx, fy + (uy - fy) * 0.45, fz + (uz - fz) * 0.45), 0.28, C["iron"], segs=8)
     p.box((0.9, 0.4, 0.4), (-3.0, 0.2, 0.2), C["timber_dark"], rot=(0, 0, 0.1))
     p.box((0.9, 0.4, 0.4), (3.0, -2.4, 0.2), C["timber_dark"], rot=(0, 0, -0.1))
@@ -245,8 +259,8 @@ def haul_truck(p, v, rng):
             p.box((0.05, 0.5, 1.0), (-2.74, -2.8 + k * 1.6, hz + 0.8), OXIDE_DARK, style="fine")
             p.box((0.05, 0.5, 1.0), (2.74, -2.8 + k * 1.6, hz + 0.8), OXIDE_DARK, style="fine")
         for k, (bx, by) in enumerate(((-1.0, 1.0), (0.9, -1.0), (0.0, 2.8), (-0.8, -3.0))):
-            bursage(p, bx, by, hz + 0.4, 1.7, rng)
-        bursage(p, 3.6, 4.4, 0.0, 1.2, rng)
+            weeds(p, bx, by, hz + 0.4, 1.7, rng)
+        weeds(p, 3.6, 4.4, 0.0, 1.2, rng)
         soft_ico(p, 1.0, (0, 6.0, 0.25), TAILS_DARK, scale=(2.2, 1.4, 0.35), style="soft")
 
 
@@ -276,7 +290,7 @@ def drill_rig_wreck(p, v, rng):
     p.box((1.8, 2.0, 2.0), (1.4, -1.6, 2.8), OCHRE_DARK if v == "b" else OCHRE, style="hard")
     p.box((1.6, 0.1, 0.9), (1.4, -2.65, 3.1), GLASS, style="fine")
     p.box((0.1, 1.2, 0.9), (2.3, -1.6, 3.1), GLASS, style="fine")
-    p.box((2.0, 2.2, 0.25), (1.4, -1.6, 3.9), "d2c5a5", style="hard")
+    p.box((2.0, 2.2, 0.25), (1.4, -1.6, 3.9), of("paint", "d2c5a5"), style="hard")
     p.cyl(0.35, 1.8, (-2.2, -1.6, 2.2), C["iron_light"], segs=10, style="round")
     p.cyl(0.25, 1.0, (-2.2, -1.6, 3.3), C["iron"], segs=8, style="round")
     mz = 4.65
@@ -303,9 +317,9 @@ def drill_rig_wreck(p, v, rng):
                 q = tuple(a_pt[i] + (b_pt[i] - a_pt[i]) * t for i in range(3))
                 p.box((1.2, 0.28, 1.1), q, shade(OXIDE, 0.85), rot=(ang, 0, 0), style="hard")
         p.cyl(0.55, 0.9, (0.0, 3.6, 4.5), C["iron"], segs=10, rot=(math.pi / 2, 0, 0), style="hard")
-        bursage(p, 1.8, -4.2, 0.0, 1.8, rng)
-        bursage(p, -2.4, -4.8, 0.0, 1.4, rng, dry=True)
-        bursage(p, 4.2, 2.0, 0.0, 1.5, rng)
+        weeds(p, 1.8, -4.2, 0.0, 1.8, rng)
+        weeds(p, -2.4, -4.8, 0.0, 1.4, rng, dry=True)
+        weeds(p, 4.2, 2.0, 0.0, 1.5, rng)
     for k in range(4):
         p.rod((-4.9 + 0.0 * k, -2.5 + k * 0.28, 0.2), (-4.9, 2.4 + k * 0.1, 0.2), 0.11, C["iron_light"], segs=8)
     for k, (rx, ry) in enumerate(((-4.2, -3.9), (4.6, -3.4), (-3.8, 4.2), (3.9, 4.3))):
@@ -360,8 +374,8 @@ def rope_drum_wagon(p, v, rng):
     p.beam((0, -3.5, 0.35), (0.6, -7.2, 0.18), 0.3, C["timber_dark"], h=0.28)
     p.box((0.8, 0.4, 0.4), (2.5, -4.2, 0.2), C["timber_dark"], rot=(0, 0, 0.2))
     if v == "b":
-        bursage(p, -3.6, 3.2, 0.0, 1.6, rng)
-        bursage(p, 3.0, 0.5, 0.0, 1.2, rng, dry=True)
+        weeds(p, -3.6, 3.2, 0.0, 1.6, rng)
+        weeds(p, 3.0, 0.5, 0.0, 1.2, rng, dry=True)
         p.box((0.9, 1.6, 0.18), (-4.0, 1.0, 0.1), C["timber_grey"], rot=(0, 0, 0.5))
     pebbles(p, "rope_drum_wagon_" + v, rng, 5.0)
 
@@ -373,7 +387,7 @@ def shift_bell(p, v, rng):
         p.cyl(0.3, 1.4, (0, 0, 0.7), C["timber_dark"], segs=8, r2=0.26, style="hard")
         p.cyl(0.5, 0.2, (0, 0, 0.5), C["timber_dark"], segs=8, r2=0.3, style="hard")
         p.box((0.9, 0.5, 0.2), (0, 0, 1.45), C["timber"], style="hard")
-        p.cyl(0.68, 0.7, (0, 0, 1.95), "b77843", segs=14, r2=0.3, style="hard")
+        p.cyl(0.68, 0.7, (0, 0, 1.95), of("paint", "b77843"), segs=14, r2=0.3, style="hard")
         p.ring(0.58, 0.8, 0.12, (0, 0, 1.62), C["iron_light"], segs=14, style="hard")
         soft_ico(p, 0.2, (0, 0, 1.55), OXIDE_DARK, style="soft")
         p.cyl(0.14, 0.2, (0, 0, 2.38), C["iron_light"], segs=8, style="hard")
@@ -384,7 +398,7 @@ def shift_bell(p, v, rng):
         p.cyl(0.38, 0.5, (1.0, -0.2, 0.38), C["iron"], segs=12, r2=0.2, rot=(0, math.pi / 2 - 0.15, 0.4), style="hard")
         p.ring(0.3, 0.46, 0.1, (0.72, -0.12, 0.38), C["iron_light"], segs=12, rot=(0, math.pi / 2 - 0.15, 0.4), style="hard")
         p.box((0.9, 0.25, 0.22), (-0.9, 0.3, 0.14), C["timber_dark"], rot=(0, 0, 0.5), style="hard")
-        bursage(p, -0.4, -0.7, 0.0, 0.9, rng)
+        weeds(p, -0.4, -0.7, 0.0, 0.9, rng)
     cx, cy = (-0.2, -1.2) if v == "a" else (1.8, 0.9)
     for k, rad in enumerate((0.55, 0.38, 0.21)):
         p.torus(rad, 0.07, (cx, cy, 0.07 + 0.03 * k), tint(HEMP, rng, 0.06), major=10, minor=4)
@@ -396,7 +410,7 @@ def shift_bell(p, v, rng):
 @K.kind("lunch_shelf", tags=["soft"], variants="ab",
         story="A pit-head shelf where the crew left their lunch pails, a mug, a folded jacket.")
 def lunch_shelf(p, v, rng):
-    cols = (TIN, "b8b099", "8f9a8a", TIN, "a89b7e")
+    cols = (TIN, of("iron", "b8b099"), of("iron", "8f9a8a"), TIN, of("iron", "a89b7e"))
     for x in (-1.05, 1.05):
         p.box((0.22, 0.28, 1.25), (x, 0.3, 0.62), C["timber_dark"], style="hard")
     p.box((2.5, 0.12, 0.7), (0, 0.4, 0.82), C["timber"], style="hard")
@@ -404,8 +418,8 @@ def lunch_shelf(p, v, rng):
         p.box((2.5, 0.65, 0.12), (0, 0.05, 0.65), C["timber_pale"], style="hard")
         for k, (px, ps) in enumerate(((-1.0, 0.9), (-0.48, 1.05), (0.1, 0.8), (0.6, 0.95), (1.0, 0.85))):
             pail(p, px, 0.05 + 0.04 * (k % 2), 0.71, cols[k], rng, lid=(k in (1, 4)), s=ps)
-        p.cyl(0.07, 0.1, (1.15, -0.28, 0.76), C["canvas_dark"], segs=8, style="hard")
-        p.torus(0.045, 0.012, (1.22, -0.28, 0.76), C["canvas_dark"], rot=(math.pi / 2, 0, 0), major=8, minor=4)
+        p.cyl(0.07, 0.1, (1.15, -0.28, 0.76), of("plain", C["canvas_dark"]), segs=8, style="hard")
+        p.torus(0.045, 0.012, (1.22, -0.28, 0.76), of("plain", C["canvas_dark"]), rot=(math.pi / 2, 0, 0), major=8, minor=4)
         soft_ico(p, 0.3, (0.0, -0.1, 0.35), C["canvas"], scale=(1.5, 1.0, 0.45), rot=(0, 0, 0.3), style="soft")
         p.box((2.5, 0.5, 0.1), (0, 0.05, 0.22), C["timber_pale"], style="hard")
     else:
@@ -440,16 +454,16 @@ def assay_bench(p, v, rng):
         p.cyl(0.26, 0.05, (ex, 0.05, ez - 0.32 - (0.1 if sx * tilt > 0 else 0)), C["iron_light"], segs=12, style="hard")
     soft_ico(p, 0.1, (-0.25, 0.05, 1.74), C["iron"], style="round")
     for k in range(3):
-        p.cyl(0.11, 0.2, (0.6 + k * 0.26, -0.22, 1.06), ["b8b099", "8f9a8a", "a89b7e"][k], segs=8, style="hard")
+        p.cyl(0.11, 0.2, (0.6 + k * 0.26, -0.22, 1.06), of("plain", ["b8b099", "8f9a8a", "a89b7e"][k]), segs=8, style="hard")
     rock(p, 0.75, 0.2, 0.96, 0.17, rng, vein=True)
     rock(p, 1.0, 0.18, 0.96, 0.13, rng)
     p.box((0.2, 0.2, 1.1), (-1.0, 0.58, 0.55), C["timber_dark"], style="hard")
     tl = 0.0 if v == "a" else 0.12
     p.box((0.95, 0.1, 0.62), (-1.0, 0.52, 1.1), C["timber_pale"], rot=(0, tl, 0), style="hard")
-    p.box((0.8, 0.04, 0.48), (-1.0, 0.45, 1.1), C["canvas"], rot=(0, tl, 0), style="fine")
+    p.box((0.8, 0.04, 0.48), (-1.0, 0.45, 1.1), of("plain", C["canvas"]), rot=(0, tl, 0), style="fine")
     for k in range(4):
         p.box((0.6 - 0.1 * (k % 2), 0.03, 0.04), (-1.0, 0.42, 1.25 - k * 0.11), C["charcoal"], rot=(0, tl, 0), style="flat")
-    p.cyl(0.08, 0.12, (0.3, -0.25, 1.02), C["canvas_dark"], segs=8, style="hard")
+    p.cyl(0.08, 0.12, (0.3, -0.25, 1.02), of("plain", C["canvas_dark"]), segs=8, style="hard")
 
 
 @K.kind("ore_cart_stub", tags=["machine"], variants="abc",
@@ -474,7 +488,7 @@ def ore_cart_stub(p, v, rng):
             rot=(math.pi / 2, roll, 0), style="hard")
     if v != "b":
         for sx in (-0.84, 0.84):
-            p.box((0.12, 1.62, 0.14), (sx, 0, 1.1), "d2c5a5", style="hard")
+            p.box((0.12, 1.62, 0.14), (sx, 0, 1.1), of("paint", "d2c5a5"), style="hard")
         for sy in (-0.76, 0.76):
             p.box((1.78, 0.12, 0.14), (0, sy, 1.1), shade(body, 0.8), style="hard")
     for sy in (-0.5, 0.5):
@@ -492,8 +506,8 @@ def ore_cart_stub(p, v, rng):
         rock(p, -0.8, -2.2, 0.0, 0.35, rng, vein=True)
     else:
         soft_ico(p, 0.8, (0, 0, 1.08), C["soil"], scale=(1.0, 0.9, 0.45), subdiv=1, style="hard", jit=0.05)
-        bursage(p, 0.0, -0.1, 1.05, 1.1, rng)
-        bursage(p, 0.5, 0.35, 1.0, 0.8, rng, dry=True)
+        weeds(p, 0.0, -0.1, 1.05, 1.1, rng)
+        weeds(p, 0.5, 0.35, 1.0, 0.8, rng, dry=True)
 
 
 @K.kind("water_tank", tags=["machine"], variants="ab",
@@ -510,8 +524,8 @@ def water_tank(p, v, rng):
     p.cyl(1.3, 1.0, (0, 0, zt + 0.5), shade(OCHRE, 1.05), segs=12, rot=(0, tilt, 0), style="hard")
     p.uv(1.3, (0, 0, zt + 1.0), shade(OCHRE, 1.05), scale=(1, 1, 0.35), u=12, v=4, rot=(0, tilt, 0), style="hard")
     for z in (0.15, 0.85):
-        p.ring(1.28, 1.38, 0.1, (0, 0, zt + z), "b77843", segs=12, style="hard", rot=(0, tilt, 0))
-    p.cyl(0.35, 0.25, (0, 0, zt + 1.42), "d2c5a5", segs=10, style="hard")
+        p.ring(1.28, 1.38, 0.1, (0, 0, zt + z), of("paint", "b77843"), segs=12, style="hard", rot=(0, tilt, 0))
+    p.cyl(0.35, 0.25, (0, 0, zt + 1.42), of("paint", "d2c5a5"), segs=10, style="hard")
     p.cyl(0.14, 0.5, (1.3, 0, zt + 0.12), C["iron"], segs=8, rot=(0, math.pi / 2, 0), style="round")
     for k in range(3):
         p.box((0.06, 0.05, 0.9), (-1.32, 0.0, zt + 0.5 + k * 0.0), OXIDE_DARK, rot=(0, 0, k * 0.5), style="fine")
@@ -519,7 +533,7 @@ def water_tank(p, v, rng):
     p.box((0.9, 0.9, 0.6), (hx, hy, 0.3), C["timber_dark"], style="hard")
     p.cyl(0.55, 0.5, (hx, hy, 0.95), C["iron"], segs=12, rot=(0, math.pi / 2, 0), style="hard")
     for sx in (-1, 1):
-        p.cyl(0.7, 0.06, (hx + sx * 0.3, hy, 0.95), "b77843", segs=12, rot=(0, math.pi / 2, 0), style="hard")
+        p.cyl(0.7, 0.06, (hx + sx * 0.3, hy, 0.95), of("paint", "b77843"), segs=12, rot=(0, math.pi / 2, 0), style="hard")
     p.cyl(0.66, 0.5, (hx, hy, 0.95), C["cable"], segs=12, rot=(0, math.pi / 2, 0), style="hard")
     for k in range(3):
         p.torus(0.66, 0.05, (hx - 0.15 + k * 0.15, hy, 0.95), shade(C["cable"], 1.5), rot=(0, math.pi / 2, 0), major=10, minor=3, style="flat")
@@ -527,7 +541,7 @@ def water_tank(p, v, rng):
     for a, b in zip(pts, pts[1:]):
         p.rod(a, b, 0.09, C["cable"], segs=6)
     if v == "b":
-        bursage(p, -2.1, 1.6, 0.0, 1.2, rng)
+        weeds(p, -2.1, 1.6, 0.0, 1.2, rng)
     pebbles(p, "water_tank_" + v, rng, 3.0)
 
 
@@ -537,15 +551,15 @@ def bench_sign(p, v, rng):
     def numeral(cx, cz, rot_back=0.0):
         t, w = 0.08, 0.28
         for dz in (-0.3, 0.0, 0.3):
-            p.box((w, 0.05, t), (cx, -0.13, cz + dz), C["canvas"], style="fine")
+            p.box((w, 0.05, t), (cx, -0.13, cz + dz), of("paint", C["canvas"]), style="fine")
         for dz in (-0.15, 0.15):
-            p.box((t, 0.05, 0.3), (cx + w / 2 - t / 2, -0.13, cz + dz), C["canvas"], style="fine")
+            p.box((t, 0.05, 0.3), (cx + w / 2 - t / 2, -0.13, cz + dz), of("paint", C["canvas"]), style="fine")
     if v == "a":
         p.box((0.28, 0.28, 0.8), (0, 0.15, 0.4), C["timber_dark"], style="hard")
         p.box((1.9, 0.16, 0.95), (0, 0.0, 0.95), C["timber_dark"], style="hard")
         p.box((1.75, 0.04, 0.8), (0, -0.1, 0.95), HOST_DARK, style="hard")
         for k in range(5):
-            p.box((0.1, 0.03, 0.22), (-0.78 + k * 0.17, -0.13, 1.1), C["canvas"], style="fine")
+            p.box((0.1, 0.03, 0.22), (-0.78 + k * 0.17, -0.13, 1.1), of("paint", C["canvas"]), style="fine")
         numeral(0.45, 0.95)
         p.cyl(0.4, 0.3, (0.55, 0.15, 0.15), HOST, segs=8, r2=0.35, style="hard")
         for rx, ry, rr in ((-0.8, 0.5, 0.25), (0.9, 0.4, 0.2)):
@@ -554,11 +568,11 @@ def bench_sign(p, v, rng):
         p.box((1.9, 0.9, 0.16), (0, 0, 0.1), C["timber_dark"], rot=(0.0, 0.05, 0.2), style="hard")
         p.box((1.75, 0.8, 0.04), (0, 0, 0.2), HOST_DARK, rot=(0.0, 0.05, 0.2), style="hard")
         for k in range(5):
-            p.box((0.1, 0.2, 0.03), (-0.6 + k * 0.17, -0.1 + k * 0.03, 0.23), C["canvas"], style="fine")
+            p.box((0.1, 0.2, 0.03), (-0.6 + k * 0.17, -0.1 + k * 0.03, 0.23), of("paint", C["canvas"]), style="fine")
         p.box((0.25, 0.25, 0.5), (1.5, 0.7, 0.18), C["timber_dark"], rot=(0.2, 1.1, 0.4), style="hard")
         soft_ico(p, 0.3, (-0.9, 0.6, 0.15), TAILS, scale=(1.4, 1.0, 0.5), style="soft")
         rock(p, 0.9, -0.7, 0.0, 0.3, rng, vein=True)
-        bursage(p, -1.3, -0.6, 0.0, 0.7, rng, dry=True)
+        weeds(p, -1.3, -0.6, 0.0, 0.7, rng, dry=True)
 
 
 @K.kind("timber_lagging", tags=["soft"], variants="abc",
@@ -580,8 +594,8 @@ def timber_lagging(p, v, rng):
         p.cyl(0.14, 1.6, (1.4 - 0.2 * k, -1.0 + k * 0.4 + (0.2 if v != "a" else 0), 0.16), tint(C["timber_dark"], rng), segs=8,
               rot=(0, math.pi / 2, a), style="hard")
     if v == "c":
-        bursage(p, 0.1, 0.1, 0.4, 1.3, rng)
-        bursage(p, -0.8, -0.7, 0.0, 0.9, rng, dry=True)
+        weeds(p, 0.1, 0.1, 0.4, 1.3, rng)
+        weeds(p, -0.8, -0.7, 0.0, 0.9, rng, dry=True)
     elif v == "a":
         sack(p, -1.5, 0.9, 0.0, 0.9, C["canvas_dark"], rng)
     else:
@@ -598,7 +612,7 @@ def windsock(p, v, rng):
         p.cyl(0.2, 0.16, (0, 0, 2.7), C["iron_light"], segs=8, style="hard")
         p.box((1.2, 0.14, 0.14), (0.5, 0, 2.7), C["iron"], style="hard")
         p.torus(0.34, 0.035, (1.15, 0, 2.7), C["iron"], rot=(0, math.pi / 2, 0), major=10, minor=4)
-        for k, col in enumerate((C["canvas"], C["charcoal"], C["canvas"], C["sandstone"], C["canvas"])):
+        for k, col in enumerate((C["canvas"], of("cloth", C["charcoal"]), C["canvas"], of("cloth", C["sandstone"]), C["canvas"])):
             r1 = 0.33 - k * 0.045
             p.cyl(r1, 0.3, (1.3 + k * 0.3, 0, 2.7), col, segs=10, r2=r1 - 0.045, rot=(0, math.pi / 2, 0), style="hard")
         for rx, ry, rr in ((-0.6, 0.5, 0.25), (0.5, -0.5, 0.2)):
@@ -607,10 +621,10 @@ def windsock(p, v, rng):
         p.cyl(0.38, 0.5, (0, 0, 0.25), HOST, segs=8, r2=0.34, style="hard")
         p.cyl(0.14, 1.2, (0, 0, 0.9), C["iron"], segs=8, r2=0.12, style="hard")
         p.cyl(0.13, 2.0, (1.3, -0.6, 0.15), C["iron"], segs=8, r2=0.1, rot=(0, math.pi / 2, 0.45), style="hard")
-        for k, col in enumerate((C["canvas"], C["charcoal"], C["canvas"], C["sandstone"], C["canvas"])):
+        for k, col in enumerate((C["canvas"], of("cloth", C["charcoal"]), C["canvas"], of("cloth", C["sandstone"]), C["canvas"])):
             r1 = 0.2 - k * 0.025
             p.cyl(r1, 0.22, (2.3 + k * 0.2, -0.8 + k * 0.05, 0.2), col, segs=10, r2=r1 - 0.025, rot=(0, math.pi / 2, 0.2), style="hard")
-        bursage(p, 0.5, 0.8, 0.0, 0.9, rng, dry=True)
+        weeds(p, 0.5, 0.8, 0.0, 0.9, rng, dry=True)
 
 
 @K.kind("rock_bucket", tags=["plant"], variants="ab",
@@ -668,7 +682,7 @@ def core_trays(p, v, rng):
                   tint(HOST_DARK, rng, 0.08), segs=8, rot=(math.pi / 2, 0, rng.uniform(0, 3)), style="hard")
             if j % 2:
                 p.box((0.03, 0.2, 0.025), (-0.2 + j * 0.3, -1.0, 0.17), VEIN, style="flat")
-        bursage(p, 1.5, 0.9, 0.0, 0.9, rng)
+        weeds(p, 1.5, 0.9, 0.0, 0.9, rng)
     pebbles(p, "core_trays_" + v, rng, 1.6)
 
 
@@ -677,18 +691,18 @@ def core_trays(p, v, rng):
 def bursage_kind(p, v, rng):
     p.cyl(0.7, 0.22, (0, 0, 0.11), C["soil"], segs=8, r2=0.55, style="hard")
     if v == "a":
-        bursage(p, 0, 0, 0.0, 1.5, rng, lean=True)
-        bursage(p, 0.7, 0.5, 0.0, 1.0, rng, lean=True)
-        bursage(p, -0.6, 0.6, 0.0, 0.9, rng, lean=True)
+        bursage(p, 0, 0, 0.0, 1.5, rng)
+        bursage(p, 0.7, 0.5, 0.0, 1.0, rng)
+        bursage(p, -0.6, 0.6, 0.0, 0.9, rng)
     elif v == "b":
-        bursage(p, 0, 0, 0.0, 1.6, rng, dry=True, lean=True)
-        bursage(p, -0.7, -0.4, 0.0, 1.1, rng, lean=True)
+        bursage(p, 0, 0, 0.0, 1.6, rng, dry=True)
+        bursage(p, -0.7, -0.4, 0.0, 1.1, rng)
         for k in range(3):
-            p.rod((0.0, 0.0, 0.2), (rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), 1.1 + 0.1 * k), 0.015, "b0a674", segs=5)
+            p.rod((0.0, 0.0, 0.2), (rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), 1.1 + 0.1 * k), 0.015, of("leaf", "b0a674"), segs=5)
     else:
-        bursage(p, 0, 0, 0.0, 1.0, rng, dry=True, lean=True)
-        bursage(p, 0.8, -0.3, 0.0, 1.2, rng, lean=True)
-        bursage(p, -0.7, 0.5, 0.0, 0.8, rng, lean=True)
+        bursage(p, 0, 0, 0.0, 1.0, rng, dry=True)
+        bursage(p, 0.8, -0.3, 0.0, 1.2, rng)
+        bursage(p, -0.7, 0.5, 0.0, 0.8, rng)
         rock(p, 0.2, 0.9, 0.0, 0.3, rng, vein=True)
 
 
@@ -705,15 +719,16 @@ def cholla_kind(p, v, rng):
         for k in range(4):
             a = rng.uniform(0, 3)
             x, y = rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.6)
-            p.cyl(0.1, 0.5, (x, y, 0.1), "8c9a72", segs=6, rot=(0, math.pi / 2, a), style="hard")
-            soft_ico(p, 0.11, (x + math.cos(a) * 0.27, y - math.sin(a) * 0.27, 0.1), "a9ae88", scale=(1, 1, 0.8), style="flat", subdiv=2)
+            p.cyl(0.1, 0.5, (x, y, 0.1), of("leaf", "8c9a72"), segs=6, rot=(0, math.pi / 2, a), style="hard")
+            soft_ico(p, 0.11, (x + math.cos(a) * 0.27, y - math.sin(a) * 0.27, 0.1), of("leaf", "a9ae88"), scale=(1, 1, 0.8), style="flat", subdiv=2)
         cholla(p, 0.0, 0.0, 0.0, 0.9, rng, arms=1, lean=True)
         rock(p, 0.7, 0.5, 0.0, 0.25, rng)
 
 P = {
-    "ochre": "b98a4a", "ochre_dark": "8f6a3c", "oxide": "9a6448", "host": "7f8670",
-    "host_dark": "5f6656", "streak": "4f8a7c", "tin": "a3a59c", "tin_dark": "7c7f78",
-    "hat": "6f8f9a", "denim": "4d5f72", "char": "2e2a26", "ash": "8a857a",
+    **of("stone", {"ochre": "b98a4a", "ochre_dark": "8f6a3c", "oxide": "9a6448", "host": "7f8670",
+                    "host_dark": "5f6656", "streak": "4f8a7c", "ash": "8a857a"}),
+    **of("iron", {"tin": "a3a59c", "tin_dark": "7c7f78"}),
+    **of("paint", {"hat": "6f8f9a"}), **of("cloth", {"denim": "4d5f72"}), **of("tar", {"char": "2e2a26"}),
 }
 
 
@@ -839,7 +854,7 @@ def change_house(p, v, rng):
     p.cyl(0.07, 0.34, (-0.3, -d / 2 - 0.85, 0.76), C["verdigris"], segs=10, style="round")
     p.ico(0.25, (w / 2 + 0.18, -d / 2 + 0.3, 1.7), C["canvas"], scale=(0.8, 0.7, 1.2), style="round")
     for k in range(2):
-        p.ico(0.13, (0.55 + k * 0.22, -d / 2 - 0.45, 0.42), C["soil"], scale=(1.0, 2.0, 1.1), style="round")
+        p.ico(0.13, (0.55 + k * 0.22, -d / 2 - 0.45, 0.42), of("cloth", C["soil"]), scale=(1.0, 2.0, 1.1), style="round")
 
 
 @K.kind("drill_rig", hero=True, tags=["machine"], variants="ab", polish_opts={"detail": 2},
@@ -1045,10 +1060,10 @@ def notice_post(p, v, rng):
     bx = math.sin(lean) * board_z
     p.box((1.1, 0.06, 0.62), (bx, -0.1, board_z), tint(C["timber_pale"], rng, 0.04), rot=(0, lean, 0.03 if v == "a" else -0.12), style="hard_smooth")
     for k in range(3 if v == "a" else 2):
-        p.box((0.32, 0.015, 0.4), (bx - 0.32 + k * 0.34, -0.14, board_z - 0.02), rng.choice([C["bone"], C["canvas"], C["canvas_stain"]]),
+        p.box((0.32, 0.015, 0.4), (bx - 0.32 + k * 0.34, -0.14, board_z - 0.02), of("plain", rng.choice([C["bone"], C["canvas"], C["canvas_stain"]])),
               rot=(0, lean, rng.uniform(-0.12, 0.12)), style="flat")
     if v == "b":
-        p.box((0.33, 0.015, 0.42), (0.6, -0.4, 0.02), C["canvas_stain"], rot=(math.pi / 2, 0, 0.6), style="flat")
+        p.box((0.33, 0.015, 0.42), (0.6, -0.4, 0.02), of("plain", C["canvas_stain"]), rot=(math.pi / 2, 0, 0.6), style="flat")
 
 
 @K.kind("saguaro_bones", tags=["plant"], variants="abc", polish_opts={"detail": 1},
@@ -1101,7 +1116,7 @@ def prickly_pear(p, v, rng):
     if v == "b":
         for k in range(4):
             a = rng.uniform(0, math.tau)
-            p.ico(0.06, (0.35 * math.cos(a), 0.35 * math.sin(a), 0.9 + rng.uniform(0, 0.2)), "8a6a7a", style="round")
+            p.ico(0.06, (0.35 * math.cos(a), 0.35 * math.sin(a), 0.9 + rng.uniform(0, 0.2)), of("leaf", "8a6a7a"), style="round")
 
 
 @K.kind("fire_ring", tags=["soft"], variants="ab", polish_opts={"detail": 1},
@@ -1119,9 +1134,9 @@ def fire_ring(p, v, rng):
     p.cyl(0.32, 0.06, (-1.1, -0.4, 0.2), C["iron"], segs=16, r2=0.24, rot=(0.6, 0, 0.4), style="round")
     if v == "b":
         p.cyl(0.24, 1.3, (0.4, 1.35, 0.24), C["canvas_dark"], segs=12, rot=(0, math.pi / 2, 0.15), style="round")
-        p.torus(0.25, 0.03, (0.0, 1.35, 0.24), C["timber_dark"], rot=(0, math.pi / 2, 0.15), major=10, minor=4)
-        p.uv(0.2, (-0.9, 0.9, 0.12), C["timber_dark"], scale=(1.0, 1.0, 0.6), u=10, v=6, style="round")
-        p.cyl(0.36, 0.03, (-0.9, 0.9, 0.03), C["timber_dark"], segs=14, style="round")
+        p.torus(0.25, 0.03, (0.0, 1.35, 0.24), of("cloth", C["timber_dark"]), rot=(0, math.pi / 2, 0.15), major=10, minor=4)
+        p.uv(0.2, (-0.9, 0.9, 0.12), of("cloth", C["timber_dark"]), scale=(1.0, 1.0, 0.6), u=10, v=6, style="round")
+        p.cyl(0.36, 0.03, (-0.9, 0.9, 0.03), of("cloth", C["timber_dark"]), segs=14, style="round")
     else:
         p.ico(0.3, (0.1, 1.2, 0.15), C["canvas"], scale=(1.1, 0.8, 0.5), style="round")
 
