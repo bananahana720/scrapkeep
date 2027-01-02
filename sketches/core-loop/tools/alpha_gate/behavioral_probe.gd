@@ -10,6 +10,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const BehavioralMutations := preload("res://tools/alpha_gate/behavioral_mutations.gd")
 const BehavioralEncounters := preload("res://tools/alpha_gate/behavioral_encounters.gd")
 
+const TornTools := preload("res://src/build/torn_tools.gd")
 const ABILITY_SLOTS := ["weapon", "movement", "special", "smash", "line", "ultimate"]
 
 const SETTLE_S := 1.5
@@ -101,6 +102,11 @@ static func reset_trial_arena(
 		game.run.shield = 0.0
 	if game.build != null and game.build.field != null and game.build.field.has_method("clear"):
 		game.build.field.clear()
+	# The ball wears the tools of machines an earlier trial wrecked, and its next stomp fires them.
+	var build: Object = game.get("build")
+	var torn_tools: TornTools = build.get("torn_tools") if build != null else null
+	if torn_tools != null:
+		torn_tools.clear()
 	if game.ctx.buffs != null and game.ctx.buffs.has_method("clear"):
 		game.ctx.buffs.clear()
 	if game.combat != null:
