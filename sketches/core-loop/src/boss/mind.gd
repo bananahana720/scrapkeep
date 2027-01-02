@@ -1171,7 +1171,8 @@ func _enter_phase(next: int) -> void:
 	elif phase >= 3:
 		guard.gloves = 1
 		gloves.keep_one()
-	_slow_for = 0.0
+	# A ball that lies still through the break is walked up to at once. One that rolls starts the count anew.
+	_slow_for = COMES_AFTER
 	_comes = false
 	if phase == LAST_PHASE:
 		_loose_since = 0.0
