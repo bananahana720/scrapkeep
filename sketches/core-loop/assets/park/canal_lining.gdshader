@@ -9,6 +9,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // come through.
 
 #include "res://assets/shaders/world_concrete.gdshaderinc"
+#define STONE_BURLEY
+#include "res://assets/shaders/stone_light.gdshaderinc"
 
 // The centreline of the canal.
 uniform float canal_x = 128.0;
@@ -465,8 +467,12 @@ void fragment() {
 	}
 
 	ALBEDO = albedo;
-	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(normal), 0.0)).xyz);
-	ROUGHNESS = roughness;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	// The polished track holds a little of the sky.
+	ROUGHNESS = mix(STONE_PLAIN_ROUGH, 0.45, track * 0.85);
+	stone_face = NORMAL;
+	stone_lean = normalize((VIEW_MATRIX * vec4(normalize(normal), 0.0)).xyz) - NORMAL;
+	stone_rougher = roughness - ROUGHNESS;
 	SPECULAR = 0.3;
 	AO = occlusion;
 	AO_LIGHT_AFFECT = 0.3;

@@ -181,7 +181,9 @@ test(
       "light() must keep the dents and cracks that decals put into NORMAL",
     );
     has(light, /ROUGHNESS \+ stone_rougher/, "light() must keep the roughness that decals leave");
-    for (const wall of WALLS.filter((name) => name !== "weir_apron")) {
+    for (const wall of [...WALLS, "crag_rock", "canal_lining"].filter(
+      (name) => name !== "weir_apron",
+    )) {
       const code = shader(`assets/park/${wall}.gdshader`);
       has(code, /stone_light\.gdshaderinc/, `${wall} must light its stone in light()`);
       has(
@@ -191,7 +193,7 @@ test(
       );
       for (const [, name, value] of code.matchAll(/\b(NORMAL|ROUGHNESS) = ([^;]*);/g)) {
         assert.ok(
-          !/\b(rock|stone|s)\.normal\b|\b(rock|stone)\.roughness\b/.test(value),
+          !/\b(rock|stone|s)\.normal\b|\b(rock|stone)\.roughness\b|^roughness$/.test(value),
           `${wall} gives ${name} what the stone's scans say, so the card works out the stone twice`,
         );
         if (/\bs\.roughness\b/.test(value))
@@ -204,3 +206,18 @@ test(
     }
   },
 );
+
+test("the ground of a park gives the run before the picture its plain face", { skip }, () => {
+  const ground = shader("src/world/park/park_terrain.gd");
+  has(
+    ground,
+    /banks\.code \+ GROUND_RELIEF \+ GROUND_ONCE/,
+    "the drawn ground must end with GROUND_ONCE, or the card works its paint out twice",
+  );
+  has(ground, /_paint_of\(banks\), paint, GROUND_ONCE\]/, "loose ground must end with GROUND_ONCE");
+  has(
+    shader("assets/park/pit_strata.gdshaderinc"),
+    /#define GROUND_MIRROR\(/,
+    "the pools of the pit must tell their face and roughness, or they no longer mirror the sky",
+  );
+});

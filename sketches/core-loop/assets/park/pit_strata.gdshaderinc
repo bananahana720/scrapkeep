@@ -54,3 +54,5 @@ SPECULAR = mix(0.26, 0.62, shine.w * (1.0 - rock));
 EMISSION = shine.rgb * (1.0 - rock);
 AO = mix(loose.occlusion, cut.occlusion, rock);
 AO_LIGHT_AFFECT = 0.46 * (1.0 - shine.w);
+// A pool mirrors the sky by the plain face and roughness, see GROUND_ONCE in park_terrain.gd.
+#define GROUND_MIRROR(n, roughness) mine_pool_mirror(p, n, roughness)
