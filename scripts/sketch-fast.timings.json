@@ -1659,6 +1659,7 @@
     "tests/set_dressing_test.gd": 10600,
     "tests/set_piece_lines_test.gd": 700,
     "tests/set_piece_warm_test.gd": 3744,
+    "tests/settings_fit_test.gd": 940,
     "tests/settings_rows_test.gd": 5700,
     "tests/shell_accent_test.gd": 500,
     "tests/shell_break_test.gd": 238,

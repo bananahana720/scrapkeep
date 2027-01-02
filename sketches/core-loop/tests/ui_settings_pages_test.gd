@@ -5,6 +5,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
+const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const Push := preload("res://tests/workshop/push.gd")
@@ -123,7 +125,7 @@ func _run() -> void:
 	# S3-2: the page from pause.
 	Push.click(root, menu.row("settings"))
 	await _settle(0.5)
-	var page = menu.settings_page()
+	var page: SettingsPages = menu.settings_page()
 	var page_words: int = WordBudget.count(menu)["hud"]
 	_t.check("S3-2 the settings row opens the page", menu.settings_open() and page.visible and not menu.row("resume").visible, "open %s" % menu.settings_open())
 	_t.check("S3-2 the page reads within %d words" % PAGE_BUDGET, page_words <= PAGE_BUDGET, "%d words" % page_words)
@@ -131,8 +133,7 @@ func _run() -> void:
 	# Re-pinned 2026-10-10 (wave 13 unit B2, design-v3/SKILL-BAR.md section 6): the special's row
 	# retired; the pick's three keys and the ultimate each have a row.
 	_t.eq("S3-2 the page rows", page.rows.keys().filter(func(id): return not id.begins_with("pad_") and not id in ["stick_sensitivity", "invert_y", "stick_deadzone", "mouse_sensitivity", "mouse_invert_y", "aim_assist"]),
-		["fullscreen", "quality", "view_add", "vsync", "frame_limit", "frame_smoothing", "wide_picture", "reset_display", "move_forward", "move_left", "move_back", "move_right", "jump", "fire", "harpoon", "winch", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact", "reset", "roll", "look", "reset_look", "overall", "music", "effects", "muted", "reset_sound", "shake", "rumble", "hitstop", "punch", "ceremony", "reset_feel", "text_size", "colour_help", "reduced_motion", "reduce_flashes", "reset_comfort", "back"])
-	_t.check("S3-2 roll and look are fixed", page.row("roll").disabled and page.row("look").disabled, "fixed")
+		["fullscreen", "quality", "view_add", "vsync", "frame_limit", "frame_smoothing", "wide_picture", "reset_display", "move_forward", "move_left", "move_back", "move_right", "jump", "fire", "harpoon", "winch", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact", "reset", "reset_look", "overall", "music", "effects", "muted", "reset_sound", "shake", "rumble", "hitstop", "punch", "ceremony", "reset_feel", "text_size", "colour_help", "reduced_motion", "reduce_flashes", "reset_comfort", "back"])
 	_t.check("S3-2 the page holds the pause", paused and _game.pause_toggled(), "paused %s" % paused)
 	Push.key(root, KEY_S)
 	_t.eq("S3-6 W and S move the page's focus", page.focused_id(), "quality")
@@ -141,6 +142,12 @@ func _run() -> void:
 	down.pressed = true
 	root.push_input(down)
 	_t.eq("S3-6 a pad's down moves it too (Display holds fullscreen, quality and field of view first)", page.focused_id(), "view_add")
+	page.focus("back")
+	Push.key(root, KEY_RIGHT)
+	var _ok := _t.eq("S3-6 right on Back focuses the page's Reset", page.focused_id(), "reset_display")
+	page.focus("reset_display")
+	Push.key(root, KEY_LEFT)
+	_ok = _t.eq("S3-6 left on Reset focuses Back", page.focused_id(), "back")
 	Push.key(root, KEY_ESCAPE)
 	await _settle(0.5)
 	_t.check("S3-2 Esc goes back to the first page with Settings focused", not menu.settings_open() and menu.is_open() and menu.focused_id() == "settings" and menu.row("resume").visible, "focus %s" % menu.focused_id())
@@ -168,15 +175,17 @@ func _run() -> void:
 
 	# S3-4: Taken and cancel.
 	page.press("boost")
+	_ok = _t.eq("S3-4 a waiting cap says so to a screen reader", page.row("boost").accessibility_description, "waiting for a key")
 	Push.key(root, KEY_CTRL)
-	_t.check("S3-4 a key another verb holds is Taken and changes nothing", page.row("boost").text.contains("Taken") and _has_key("cl_boost", KEY_SHIFT) and not _has_key("cl_boost", KEY_CTRL) and _saved().binding("cl_boost") == "", "text %s" % page.row("boost").text)
-	_t.eq("S3-4 the line under it names the holder and what to do", page.notice_text(), "Brake / slam uses that key. Press the cap again for another, or move Brake / slam first.")
+	_t.check("S3-4 a key another verb holds is Taken and changes nothing", (page.row("boost") as ChoiceButton).text.contains("Taken") and _has_key("cl_boost", KEY_SHIFT) and not _has_key("cl_boost", KEY_CTRL) and _saved().binding("cl_boost") == "", "text %s" % (page.row("boost") as ChoiceButton).text)
+	_ok = _t.eq("S3-4 a refused key leaves no waiting description", page.row("boost").accessibility_description, "")
+	_t.eq("S3-4 the line under it names the holder", page.notice_text(), "Brake / slam uses that key.")
 	Push.key(root, KEY_DOWN)
 	Push.key(root, KEY_UP)
-	_t.check("S3-4 moving the focus keeps the refusal and its line", page.row("boost").alert and page.notice_text().begins_with("Brake / slam uses"), "alert %s line %s" % [page.row("boost").alert, page.notice_text()])
+	_t.check("S3-4 moving the focus keeps the refusal and its line", (page.row("boost") as ChoiceButton).alert and page.notice_text().begins_with("Brake / slam uses"), "alert %s line %s" % [(page.row("boost") as ChoiceButton).alert, page.notice_text()])
 	page.press("jump")
 	Push.key(root, KEY_P)
-	_t.check("S3-4 P is held by pause, so jump reads Taken and keeps G", page.row("jump").text.contains("Taken") and _has_key("cl_jump", KEY_G) and not _has_key("cl_jump", KEY_P), "text %s" % page.row("jump").text)
+	_t.check("S3-4 P is held by pause, so jump reads Taken and keeps G", (page.row("jump") as ChoiceButton).text.contains("Taken") and _has_key("cl_jump", KEY_G) and not _has_key("cl_jump", KEY_P), "text %s" % (page.row("jump") as ChoiceButton).text)
 	_t.check("S3-4 the line names P by the word the player knows", page.notice_text().begins_with("Pause uses"), page.notice_text())
 	page.press("jump")
 	Push.key(root, KEY_ESCAPE)

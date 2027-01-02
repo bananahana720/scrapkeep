@@ -5,7 +5,6 @@ const NONE := -1
 const OFF := 0
 const ON := 1
 const PIP_R := 9.0
-const LABEL_H := 28.0
 const SWITCH := Vector2(44.0, 24.0)
 const CHEVRON := 7.0
 const CHEVRON_W := 44.0
@@ -13,7 +12,7 @@ const CHEVRON_W := 44.0
 var words := ""
 var value := ""
 var pip := NONE
-var stacked := false
+var in_line := false
 var _lower := false
 
 
@@ -22,11 +21,10 @@ func _init(action_id := "", key_id := "", row_words := "") -> void:
 	words = row_words
 
 
-func stack() -> void:
-	stacked = true
+# The name at the left, what it is set to at the right.
+func set_in_line() -> void:
+	in_line = true
 	alignment = HORIZONTAL_ALIGNMENT_LEFT
-	add_theme_font_size_override("font_size", UiTokens.BODY)
-	custom_minimum_size.y = LABEL_H + UiTokens.TARGET
 	_plates()
 	if _backing != null:
 		_backing.sync()
@@ -49,47 +47,21 @@ func take_lower() -> bool:
 
 
 func chevron_rect(direction: int) -> Rect2:
-	if not stacked or value == "" or disabled:
+	if not in_line or value == "" or disabled:
 		return Rect2()
-	var field := field_rect()
-	var right := field.end.x - _inset() + CHEVRON
-	return Rect2(right - CHEVRON_W * (2.0 if direction < 0 else 1.0), field.position.y, CHEVRON_W, field.size.y)
+	var right := size.x - _inset() + CHEVRON
+	return Rect2(right - CHEVRON_W * (2.0 if direction < 0 else 1.0), 0.0, CHEVRON_W, size.y)
 
 
 func _inset() -> float:
 	return float(UiTokens.GAP_XXL) + 4.0 if hand == UiTokens.Hand.ROGUE else float(UiTokens.GAP_XL)
 
 
-func plate_rect() -> Rect2:
-	return field_rect()
-
-
-func field_rect() -> Rect2:
-	if not stacked:
-		return Rect2(Vector2.ZERO, size)
-	return Rect2(0.0, LABEL_H, size.x, size.y - LABEL_H)
-
-
 func _plates() -> void:
-	if stacked:
-		for pair in [["normal", _edge(), 0, false],
-				["hover", UiTokens.TEXT if _edge() == UiTokens.LINE else _edge(), 0, false],
-				["pressed", UiTokens.ACCENT, 0, false],
-				["focus", UiTokens.TEXT, 0, false],
-				["disabled", UiTokens.disabled(UiTokens.LINE), 0, false]]:
-			var box := UiTokens.plate(pair[1], pair[2], pair[3])
-			box.border_color = Color.TRANSPARENT
-			box.expand_margin_top = -LABEL_H
-			box.content_margin_left = 0.0
-			box.content_margin_right = 0.0
-			box.content_margin_top = 0.0
-			box.content_margin_bottom = UiTokens.TARGET
-			add_theme_stylebox_override(pair[0], box)
-		return
 	if key != "":
 		super()
 		return
-	var left := PAD * 1.5
+	var left := _inset() if in_line else PAD * 1.5
 	add_theme_stylebox_override("normal", _transparent_plate(UiTokens.LINE, left))
 	add_theme_stylebox_override("hover", _transparent_plate(Palette.SAND, left))
 	add_theme_stylebox_override("pressed", _transparent_plate(Palette.AMBER, left))
@@ -119,8 +91,8 @@ func drawn_words() -> PackedStringArray:
 
 
 func _draw() -> void:
-	if stacked:
-		_draw_field()
+	if in_line:
+		_draw_state()
 		return
 	if key != "":
 		super()
@@ -145,33 +117,19 @@ func _draw() -> void:
 	draw_string(font, Vector2(edge - UiFonts.width(value, UiTokens.LABEL), baseline), value, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.LABEL, ink)
 
 
-func _draw_field() -> void:
-	var field := field_rect()
-	var mid := field.position.y + field.size.y * 0.5
-	var ink := UiTokens.disabled(UiTokens.TEXT) if disabled else UiTokens.TEXT
-	var inset := _inset()
-	var x := inset
+func _draw_state() -> void:
+	var mid := size.y * 0.5
+	var ink := UiTokens.TEXT
 	if pip != NONE:
-		var track := Rect2(Vector2(x, mid - SWITCH.y * 0.5), SWITCH)
+		var track := Rect2(Vector2(size.x - _inset() - SWITCH.x, mid - SWITCH.y * 0.5), SWITCH)
 		var r := SWITCH.y * 0.5
 		var on := pip == ON
 		_capsule(track, ink if on else Color(UiTokens.INK, 0.0), ink)
-		var knob := Vector2(track.end.x - r if on else track.position.x + r, mid)
-		draw_circle(knob, r - 5.0, UiTokens.INK if on else ink)
-		var sfont := UiFonts.bold()
-		var sbase := mid + (sfont.get_ascent(UiTokens.BODY) - sfont.get_descent(UiTokens.BODY)) * 0.5
-		draw_string(sfont, Vector2(track.end.x + 12.0, sbase), "On" if on else "Off", HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.BODY, ink)
-		return
-	if waiting:
-		_draw_dots_at(Vector2(x, mid))
-		return
-	var font := UiFonts.bold()
-	var baseline := mid + (font.get_ascent(UiTokens.LABEL) - font.get_descent(UiTokens.LABEL)) * 0.5
-	if value != "":
-		draw_string(font, Vector2(x, baseline), value, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.LABEL, ink)
-	if disabled:
-		_padlock(Vector2(field.end.x - inset - 16.0, mid - 9.0), ink)
+		draw_circle(Vector2(track.end.x - r if on else track.position.x + r, mid), r - 5.0, UiTokens.INK if on else ink)
 	elif value != "":
+		var font := UiFonts.bold()
+		var baseline := mid + (font.get_ascent(UiTokens.LABEL) - font.get_descent(UiTokens.LABEL)) * 0.5
+		draw_string(font, Vector2(chevron_rect(-1).position.x - UiTokens.GAP_S - UiFonts.width(value, UiTokens.LABEL), baseline), value, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.LABEL, ink)
 		for direction: int in [-1, 1]:
 			_chevron(Vector2(chevron_rect(direction).get_center().x + CHEVRON * 0.5 * direction, mid), direction, ink)
 
@@ -192,14 +150,3 @@ func _capsule(rect: Rect2, fill: Color, edge: Color) -> void:
 func _chevron(tip: Vector2, direction: int, ink: Color) -> void:
 	var back := tip - Vector2(CHEVRON * direction, 0.0)
 	draw_polyline(PackedVector2Array([back + Vector2(0.0, -CHEVRON), tip, back + Vector2(0.0, CHEVRON)]), ink, 2.5)
-
-
-func _padlock(at: Vector2, ink: Color) -> void:
-	draw_arc(at + Vector2(8.0, 7.0), 5.0, PI, TAU, 12, ink, 2.5)
-	draw_rect(Rect2(at + Vector2(1.0, 7.0), Vector2(14.0, 11.0)), ink)
-
-
-func _draw_dots_at(at: Vector2) -> void:
-	var lit := 3 if _less_motion() else int(_dots * 3.0) % 3 + 1
-	for i in 3:
-		draw_circle(at + Vector2(6.0 + i * 14.0, 0.0), 4.0, UiTokens.ACCENT if i < lit else UiTokens.disabled(UiTokens.ACCENT))
