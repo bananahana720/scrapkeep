@@ -51,8 +51,6 @@
         "sketches/core-loop/src/combat/combat.gd",
         "sketches/core-loop/src/world/world.gd",
         "sketches/core-loop/src/world/camp_hub.gd",
-        "sketches/core-loop/src/world/camp_trial.gd",
-        "sketches/core-loop/src/world/camp_ring.gd",
         "sketches/core-loop/src/world/event_director.gd",
         "sketches/core-loop/src/world/activities.gd",
         "sketches/core-loop/src/world/ambush_altar.gd",

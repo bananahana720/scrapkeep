@@ -88,11 +88,8 @@ func _camp_records() -> void:
 		var profile := Profile.new(path)
 		var ok := profile.load_profile()
 		var records := CampRecords.new(profile)
-		var best := records.trial_best_ms()
 		var skee := records.skee_best()
-		var ghost := records.ghost()
-		_t.check("camp %s loads and reads without error" % [camp], ok and best >= 0 and skee >= 0 and ghost is PackedVector3Array,
-			"best %d skee %d" % [best, skee])
+		_t.check("camp %s loads and reads without error" % [camp], ok and skee >= 0, "skee %d" % skee)
 
 
 func _radio_types() -> void:

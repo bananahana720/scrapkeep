@@ -87,7 +87,8 @@ export function renderUnknownConstants(errors, sketch = DEFAULT_SKETCH) {
   ].join("\n");
 }
 
-const MEMBER = /^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:static\s+)?(?:const|var|func|signal)\s+(\w+)/gm;
+const MEMBER =
+  /^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:static\s+)?(?:const|var|func|signal|class)\s+(\w+)/gm;
 const members = (text) => {
   const code = bare(text);
   return new Set([...[...code.matchAll(MEMBER)].map((match) => match[1]), ...enumValues(code)]);
