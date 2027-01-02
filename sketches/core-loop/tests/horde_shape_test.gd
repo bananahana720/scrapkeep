@@ -35,7 +35,10 @@ extends SceneTree
 # PLANT --plant-bare-rest -> [a horde that has sent everybody rests within 8 s when its last 4 stay 60 to 90 m away]: they keep it on, as before
 # PLANT --plant-bare-way -> [and not before nobody was within 50 m for 3 s]: the time a pack is on its way counts too
 # PLANT --plant-bare-far -> [and it lands where the ball has a target at once, the first of each pack 36 to 46 m away]: as far off as any other
+# PLANT --plant-bare-now -> [before a ball at 30 m/s too both packs land whole, 30 to 66 m from it]: no lead for the ball's way
+# PLANT --plant-camp-gaps -> [with any two camps of a park broken a horde still begins with a whole pack]: the broken ones keep their places
 # guards: src/world/horde_shape.gd wanted
+# guards: src/world/director.gd _horde_pack
 # guards: src/world/director.gd _bare
 # guards: src/world/horde_shape.gd room_for
 # guards: src/world/horde_shape.gd waits_for_first
@@ -69,6 +72,9 @@ const BARE_S := 3.0
 # Then a pack lands this near: 36 to 44 m ahead, and up to 9 m to the side.
 const BARE_FROM_M := 36.0
 const BARE_TO_M := 46.0
+# Measured as they land: a pack is up to 22 m deep, and one comes a moment after the other.
+const LANDS_FROM_M := 30.0
+const LANDS_TO_M := 66.0
 # A horde left behind ends 4 s later.
 const REST_SOON_S := 8.0
 const FAR_OFF: Array[float] = [60.0, 70.0, 80.0, 90.0]
@@ -109,6 +115,8 @@ const PLANTS := {
 	"--plant-bare-close": ["res://src/world/director.gd", "FIGHT_M := 50.0", "FIGHT_M := 40.0"],
 	"--plant-bare-rest": ["res://src/world/director.gd", "(pack_near and not left)", "pack_near"],
 	"--plant-bare-far": ["res://src/world/director.gd", "var far := BARE_AHEAD if _bare() else HORDE_AHEAD", "var far := HORDE_AHEAD"],
+	"--plant-bare-now": ["res://src/world/director.gd", "ball + velocity * ARRIVAL if _bare() else ball", "ball"],
+	"--plant-camp-gaps": ["res://src/world/director.gd", "func _may_come(kind: String) -> bool:\n", "func _may_come(kind: String) -> bool:\n	if true:\n		return true\n"],
 	"--plant-bare-way": ["res://src/world/director.gd", "if _pack_fights or not arrivals.is_empty() else", "if _pack_fights else"],
 }
 # Where a ball stood, the way it faced in degrees and the seed. Without the look for a place for all, the first of each
@@ -263,6 +271,7 @@ func _initialize() -> void:
 	_room()
 	_asks_for_room()
 	_in_the_parks()
+	_with_broken_camps()
 	_out_of_a_camp()
 	quit(_t.verdict())
 
@@ -376,6 +385,26 @@ func _far_ones_hold_nothing_up() -> void:
 			rest_s += STEP
 		if began or field.came < Director.HORDE_COUNT or rest_s > REST_SOON_S or rest_s < BARE_S - STEP * 2.0:
 			on.append([field.came, snappedf(rest_s, 0.01)])
+	for mps: float in [10.0, 20.0, 30.0]:
+		var short := []
+		for field: Field in _fields():
+			field.let_up(FEW + 1)
+			field.velocity = AHEAD * mps
+			field.near.clear()
+			var sent := 0
+			var steps := 0
+			var landed := []
+			while (sent == 0 or not field.director.arrivals.is_empty()) and steps * STEP < BARE_S * 4.0:
+				field.park(FAR_OFF)
+				field.step()
+				steps += 1
+				for pack: Array in field.sent:
+					sent += pack.size()
+				for at: Vector2 in field.near:
+					landed.append(snappedf(at.distance_to(field.ball), 0.1))
+			if landed.size() != sent or sent < Director.HORDE_PACK.x * 2 or landed.min() < LANDS_FROM_M or landed.max() > LANDS_TO_M:
+				short.append([sent, landed])
+		_none_wrong("before a ball at %d m/s too both packs land whole, %d to %d m from it" % [int(mps), int(LANDS_FROM_M), int(LANDS_TO_M)], short)
 	_none_wrong("with %d left who stay 60 to 90 m away the peak comes, within a second after %d s" % [FEW + 1, int(BARE_S)], late)
 	_none_wrong("and not before nobody was within %d m for %d s" % [int(CLOSE_M), int(BARE_S)], early)
 	_none_wrong("and it lands where the ball has a target at once, the first of each pack %d to %d m away" % [int(BARE_FROM_M), int(BARE_TO_M)], far_off)
@@ -518,6 +547,36 @@ func _in_the_parks() -> void:
 				wrong.append([pose, director.arrivals.size()])
 		var _told := _t.check("%s: a whole pack from every pose" % map_id, not poses.is_empty() and wrong.is_empty(),
 			"%d of %d got fewer than 5, as [pose, machines]: %s" % [wrong.size(), poses.size(), wrong.slice(0, 4)])
+
+
+# The places of those who no longer come go to others.
+func _with_broken_camps() -> void:
+	var wrong := []
+	var tried := 0
+	for row: Dictionary in ParkDefs.DEFS:
+		var map_id: String = row["map"]
+		var map: RefCounted = Director.read_park(map_id)["map"]
+		var camps := Director.new(0)
+		camps.use_row(row)
+		var ids: Array = camps.homes.map(func(home: Dictionary) -> String: return home["id"])
+		for pose: Vector4i in POSES.get(map_id, []):
+			for one in ids.size():
+				for other in range(one, ids.size()):
+					var director := Director.new(pose.w)
+					director.author(row, ParkDefs)
+					director.use_row(row)
+					director.threat = row["threat"]
+					director.play_rect = map.get("play_rect")
+					director.rhythm = Rhythm.new(pose.w)
+					for id: String in [ids[one], ids[other]]:
+						var _broken := director.break_home(id)
+					var ball := Vector2(pose.x, pose.y)
+					var _called := director.call_horde(ball)
+					var _due := director.advance(STEP, 0, ball, Vector2.ZERO, Vector2.from_angle(deg_to_rad(pose.z)))
+					tried += 1
+					if not Field._whole(director.arrivals.size()):
+						wrong.append([map_id, ids[one], ids[other], director.arrivals.size()])
+	_none_wrong("with any two camps of a park broken a horde still begins with a whole pack", wrong if tried > 0 else ["none tried"])
 
 
 # Every camp of the parks in turn has its crew ready as the horde is called, with the ball on either side of it.

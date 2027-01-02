@@ -79,7 +79,8 @@ const HORDE_PACK := Vector2i(5, 7)
 # Between hordes the clock stops here, or the next horde would find no room for its first group.
 const CLOCK_ROOM := HORDE_ROOM - HORDE_PACK.x
 const HORDE_AHEAD := Vector2(50.0, 80.0)
-# With no target near the ball the next group lands this close: from farther off some never find a way to it.
+# With no target near the ball the next group lands this close to where the ball will be by then. From farther off some
+# never find a way to it, and a machine that would land on the ball does not come.
 const BARE_AHEAD := Vector2(36.0, 44.0)
 const HORDE_STEP_M := 3.6
 const HORDE_ZIGZAG_M := 3.0
@@ -1373,7 +1374,8 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 		kinds = _horde_pack(kinds, clampi(room - _leaves_free, HORDE_PACK.x, HORDE_PACK.y))
 	if room < kinds.size():
 		return false
-	var at := _horde_spot(ball, _heading(velocity, forward), kinds.size()) if _heavy and not _limited else spawn_spot(ball, velocity, forward)
+	var by_then := ball + velocity * ARRIVAL if _bare() else ball
+	var at := _horde_spot(by_then, _heading(velocity, forward), kinds.size()) if _heavy and not _limited else spawn_spot(ball, velocity, forward)
 	if at == Vector2.INF:
 		return true
 	var queued := _place_pack(at, kinds, ball, _next_pack == elite, room)
@@ -1392,14 +1394,18 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 
 
 # Rows of the park joined until they are as many as a group of a horde, `most` at the most, the heavy ones at the far
-# end. The machines of the elite row stand behind all others.
+# end. The machines of the elite row stand behind all others. Nobody whose camp is broken takes a place.
 func _horde_pack(kinds: Array, most: int) -> Array:
-	var out := kinds.duplicate()
+	var out := kinds.duplicate() if _next_pack == elite else kinds.filter(_may_come)
+	var own_many := out.size()
 	var pool := _with_comers(authored)
+	if not pool.any(func(p: Dictionary) -> bool: return (p["kinds"] as Array).any(_may_come)):
+		return kinds
 	while out.size() < HORDE_PACK.x:
-		out.append_array(pool[_rng.randi_range(0, pool.size() - 1)]["kinds"])
+		var row: Array = pool[_rng.randi_range(0, pool.size() - 1)]["kinds"]
+		out.append_array(row.filter(_may_come))
 	out = out.slice(0, most)
-	var own: Array = out.slice(0, kinds.size()) if _next_pack == elite else []
+	var own: Array = out.slice(0, own_many) if _next_pack == elite else []
 	out = out.slice(own.size())
 	out.sort_custom(func(a: String, b: String) -> bool: return Cards.cost([a]) < Cards.cost([b]))
 	return out + own
@@ -1478,6 +1484,11 @@ func _comers(pack: Dictionary) -> int:
 				continue
 		out += 1
 	return out
+
+
+func _may_come(kind: String) -> bool:
+	var comes := kind if dial_stage <= 0 else PackMuster.stand_in(kind, world, dial_stage)
+	return Roster.built(comes) and (_park_map == null or not _kind_stopped(KIND_NAMES.find(comes)))
 
 
 # Whether so many of the group may come, or all of a smaller one.
