@@ -62,9 +62,10 @@ test("a name that is only moved or still kept by someone is not reported", () =>
     {
       ...USERS,
       "src/base.gd": "const UNUSED := 0\n",
-      "src/other.gd": "class_name Other\nenum { RISING }\nfunc tick():\n\tpass\n",
-      "src/cycle.gd": "const RISING := 2\nfunc tick():\n\tpass\n",
-      "tests/enum_test.gd": "func run(o):\n\to.tick()\n\tprint(Other.RISING)\n",
+      "src/other.gd":
+        "class_name Other\nenum { RISING }\nclass Ring:\n\tpass\nfunc tick():\n\tpass\n",
+      "src/cycle.gd": "const RISING := 2\nconst Ring := 3\nfunc tick():\n\tpass\n",
+      "tests/enum_test.gd": "func run(o):\n\to.tick()\n\tprint(Other.RISING, Other.Ring)\n",
     },
     ({ write, asked }) => {
       write({

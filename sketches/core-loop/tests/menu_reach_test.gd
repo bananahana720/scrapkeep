@@ -1,7 +1,5 @@
 extends SceneTree
 
-# PLANT --plant-shut-picker -> [camp enemy picker: is the screen showing]
-
 const Screens := preload("res://tests/support/menu_screens.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const T := preload("res://tests/support/t.gd")
@@ -145,10 +143,6 @@ func _visit_extended() -> int:
 	card.hide_card()
 	await process_frame
 
-	var picker: Control = await _kit.open_enemy_picker()
-	await _check("camp enemy picker", picker if picker != null else screens, picker != null and picker.is_visible_in_tree())
-	count += 1
-	await _kit.close_enemy_picker(picker)
 	return count
 
 

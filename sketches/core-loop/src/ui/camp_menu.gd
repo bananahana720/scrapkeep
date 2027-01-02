@@ -37,7 +37,6 @@ var _strip: HBoxContainer
 var _buttons: HBoxContainer
 var _companion: Button
 var _walk_keys: Control
-var _practice := ""
 
 
 func _init() -> void:
@@ -101,16 +100,6 @@ static func walk_hints() -> Array:
 
 func walk_words() -> String:
 	return _walk_keys.text()
-
-
-func practice_hint(line: String) -> void:
-	if line == _practice:
-		return
-	_practice = line
-	var told := [] if line == "" else [{"say": line}, {"say": "·"}]
-	_walk_keys.setup(told + LEAVE_HINT, told + LEAVE_HINT_PAD)
-	if line != "":
-		_walk_keys.custom_minimum_size.x = maxf(_walk_keys.custom_minimum_size.x, 440.0)
 
 
 func set_walk(on: bool) -> void:

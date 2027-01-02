@@ -118,6 +118,13 @@ describe("a name the other side removed", () => {
     });
   });
 
+  it("is not raised when an enum still has it as a value", () => {
+    joined(["\tgame.take(Kind.sell)"], ({ dir, commit }) => {
+      commit("kinds", { "src/kinds.gd": ["enum Kind {", "\tbuy, # {", "\tsell = 4,", "}"] });
+      assert.deepEqual(goneNames(dir, { base: "ORIG_HEAD" }), []);
+    });
+  });
+
   it("leaves a line that was already broken on the side that removed it", () => {
     repo(({ dir, git, commit }) => {
       commit("base", { "src/build.gd": BUILD, "src/user.gd": ["extends Node"] });

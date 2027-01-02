@@ -256,7 +256,6 @@ var _sweep_sign := 1.0
 var _pinch_hits := {}
 var _pinch_seq := 0
 var _prev_mech_seq := 0
-var _sandbox_firing := false
 var _cooldown: float:
 	get:
 		return weapon_driver.cooldown_s()
@@ -2273,15 +2272,13 @@ func _physics_process(delta: float) -> void:
 	if ctx == null:
 		return
 	var playing: bool = ctx.flow.in_play()
-	ctx.camera.shoulder_target = 1.0 if (playing or _sandbox_firing) and ctx.player.kit.mounted else 0.0
+	ctx.camera.shoulder_target = 1.0 if playing and ctx.player.kit.mounted else 0.0
 	var seen: Context = ctx
 	seen.tell_camera(playing)
 	if not playing or ctx.run.class_def == null:
 		machine_throw.clear()
 		throw_beacon.clear()
 	if not playing:
-		if _sandbox_firing and ctx.run.class_def != null:
-			_step_sandbox_weapons(delta)
 		return
 	if ctx.run.class_def == null:
 		return
@@ -2680,113 +2677,6 @@ func _rate(weapon: String) -> float:
 func reset_recoil_state() -> void:
 	_sweep_sign = 1.0
 	_pinch_hits.clear()
-
-
-func set_weapon_feel_mode(next_mode: String) -> String:
-	var res := WeaponFeelRegistry.set_mode(next_mode)
-	var weapon := active_weapon()
-	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(weapon))
-	reset_recoil_state()
-	return res
-
-
-var _sandbox_saved_class: Resource = null
-var _sandbox_has_saved_class := false
-
-
-func equip_sandbox_pilot(class_def: Resource) -> void:
-	var flying: Bolts = bolts
-	var charges: Sticky = sticky
-	if ctx == null or ctx.run == null or ctx.player == null:
-		return
-	if class_def == null:
-		set_sandbox_firing(false)
-		if _sandbox_has_saved_class:
-			ctx.run.class_def = _sandbox_saved_class
-			if _sandbox_saved_class != null:
-				var saved_pilot: PlayerBall = ctx.player
-				saved_pilot.fit_class(_sandbox_saved_class)
-			_sandbox_saved_class = null
-			_sandbox_has_saved_class = false
-			_rebuild_patterns()
-		return
-	if not _sandbox_has_saved_class:
-		_sandbox_saved_class = ctx.run.class_def
-		_sandbox_has_saved_class = true
-	ctx.run.class_def = class_def
-	var new_pilot: PlayerBall = ctx.player
-	new_pilot.fit_class(class_def)
-	flying.clear()
-	charges.clear()
-	_clear_cannon_paint()
-	_free_cannon()
-	reset_recoil_state()
-	weapon_driver.reset()
-	_rebuild_patterns()
-	var w := active_weapon()
-	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(w) if w != "" else null)
-
-
-func set_sandbox_firing(active: bool) -> void:
-	var flying: Bolts = bolts
-	var charges: Sticky = sticky
-	if _sandbox_firing == active:
-		return
-	_sandbox_firing = active
-	if not active:
-		flying.clear()
-		charges.clear()
-		_clear_cannon_paint()
-		_free_cannon()
-		reset_recoil_state()
-		weapon_driver.reset()
-
-
-func _step_sandbox_weapons(delta: float) -> void:
-	var flying: Bolts = bolts
-	var charges: Sticky = sticky
-	_clock += delta
-	var intent: Variant = ctx.player.intent
-	var weapon := active_weapon()
-	if weapon == "" or not _patterns.has(weapon):
-		return
-	var held: AbilityState = ctx.player.abilities
-	var is_cards: bool = held.cap(AbilityState.WEAPON, "cards", null) != null
-	var is_lane: bool = not is_cards and held.cap(AbilityState.WEAPON, "family", "") == "lane"
-	var is_lob: bool = not is_cards and not is_lane and held.cap(AbilityState.WEAPON, "lob", 0) > 0
-	var p: Resource = _patterns.get(weapon)
-	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
-	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(weapon))
-	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate,
-		_weapon_step_context(weapon, p, cadence_rate))
-	_handle_mech_events(weapon)
-	if is_cards:
-		_step_cards(delta, shots)
-	elif is_lane:
-		_step_cannon_paint()
-		for shot: Dictionary in shots:
-			_fire_cannon_lane(weapon, shot)
-	elif is_lob:
-		_step_sticky_weapon(intent, delta, shots)
-	else:
-		for shot: Dictionary in shots:
-			_fire(weapon, "weapon", shot)
-	if is_lob:
-		var wsnap: Dictionary = weapon_driver.state_snapshot()
-		var snap_tok: int = int(wsnap.get("snap_token", 0))
-		if snap_tok > 0:
-			charges.sync_snap_state(snap_tok, String(wsnap.get("window", "")))
-	_step_cannon(delta)
-	var sandbox_enemies: Array = get_tree().get_nodes_in_group("enemy")
-	var world_root: Node3D = ctx.root
-	var space: PhysicsDirectSpaceState3D = world_root.get_world_3d().direct_space_state
-	if flying.live() > 0:
-		flying.step(delta, space, sandbox_enemies, [])
-	if not charges.charges.is_empty():
-		for charge: Dictionary in charges.step(delta, space, sandbox_enemies):
-			_detonate(charge)
-	else:
-		var _still := charges.step(delta, null, [])
 
 
 func _handle_mech_events(weapon: String) -> void:

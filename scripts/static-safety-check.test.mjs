@@ -275,5 +275,6 @@ test("L83: a function copied word for word is refused on all but the first file"
   const found = ["L83", "b.gd", 1, "the same function stands in a.gd:2; share it"];
   assert.deepEqual(at(plain, inner), [found]);
   assert.deepEqual(at(plain, plain.replace("v9 := 9", "v9 := 8")), []);
+  assert.deepEqual(at(plain, plain.replace("\tvar v9", "\t\tvar v9")), []);
   assert.deepEqual(at(plain.replace(/.*v9.*\n/, ""), inner.replace(/.*v9.*\n/, "")), []);
 });

@@ -1277,10 +1277,9 @@ function functionBodies(text) {
       let indent = 0;
       while (lines[j].charCodeAt(indent) === 9) indent++;
       if (indent <= head[1].length) break;
-      body.push(code);
+      body.push("\t".repeat(indent - head[1].length) + code.replace(/[ \t]+/g, " "));
     }
-    if (body.length >= COPY_MIN_LINES)
-      bodies.push({ line: i + 1, body: body.join("\n").replace(/[ \t]+/g, " ") });
+    if (body.length >= COPY_MIN_LINES) bodies.push({ line: i + 1, body: body.join("\n") });
   }
   return bodies;
 }
