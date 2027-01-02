@@ -411,6 +411,12 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 	return best == unit
 
 
+# Its turn is the next one, or its landing is booked. A booking is kept to a twentieth of a second, and whoever misses one
+# holds up all behind it: until its blow such a machine must decide in every step.
+static func is_next(unit: Node) -> bool:
+	return LandingBook.has_booked(unit) or unit.is_in_group(WAITING) and _is_head(unit, unit.get_tree(), WAITING, HEAD_META)
+
+
 static func _invalidate_head(tree: SceneTree, meta_key: String, unit: Node = null) -> void:
 	if tree == null or tree.root == null or not _head_cache.has(meta_key):
 		return

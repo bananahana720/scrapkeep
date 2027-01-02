@@ -6,6 +6,7 @@ const FULL_STEPS := 8
 # So near to the ball each does, however many they are: here they touch it, hold it and make way for it.
 const FULL_WITHIN_M := 8.0
 const EnemyBase := preload("res://src/combat/enemy.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 # TURNED of ground_squares.gd: a square of the ground that is split from its north-west to its south-east corner.
@@ -1032,7 +1033,7 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 			near_used += 1
 		elif near_used + whole_used < near_cap and (d2 <= near_p2 or ((prev == EnemyBase.LodTier.NEAR or eb.is_whole()) and d2 <= near_d2)):
 			rank_now = near_used + whole_used
-			if near_used < full_cap or d2 < full_d2 or eb.needs_whole_step():
+			if near_used < full_cap or d2 < full_d2 or eb.needs_whole_step() or AttackBudget.is_next(eb):
 				next_tier = EnemyBase.LodTier.NEAR
 				near_used += 1
 			else:
