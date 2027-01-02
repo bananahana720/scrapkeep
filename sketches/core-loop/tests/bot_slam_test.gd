@@ -8,13 +8,15 @@ extends SceneTree
 #   one        one machine, a gun that needs no pressure: not worth a jump
 #   dry, full  one machine and a gun that runs on pressure: a slam when it is empty, none while it is full
 #   traversal  a robot that measures ways never slams
-# Then the hand alone is asked once, with the ball held in the air above two machines:
-#   free       nothing else wants the air and the Warden is just out of range: it slams, so the next three can
-#   warden     the same place with the Warden near, and no target named: no slam
-#   jump       another hand has chosen a jump, or holds one, in this tick: its keys stay as they were, and no slam
+# Then the hand alone is asked, all in one tick, with the ball in the air above two machines (_in_the_air):
+#   free       nothing else wants the air and the Warden is just out of range: it slams
+#   the rest   one thing at a time speaks against it: a Warden near by, or one of the reasons in BotDriver.air_is_taken().
+#              The keys stay as they were, and once that one thing is gone the same hand slams. A Warden on a mount is a
+#              reason only between the first blow and its fall.
 
 const Game := preload("res://src/game.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
+const YardMap := preload("res://src/dev/yard_map.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Combat := preload("res://src/combat/combat.gd")
@@ -28,7 +30,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const BotSlam := preload("res://tools/bot_slam.gd")
 const T := preload("res://tests/support/t.gd")
-const EXPECTED_CHECKS := 32
+const EXPECTED_CHECKS := 43
 
 const RATES := [60, 90]
 const START := Vector2(0.0, -62.0)
@@ -47,6 +49,26 @@ const HP := 1000000.0
 class YardGame extends Game:
 	func _chosen_table() -> Variant:
 		return YardTable
+
+
+# The yard with rising air over the place where the hand is asked.
+class RisingMap extends YardMap:
+	var contraptions: Array[Dictionary] = [{"kind": "thermal", "at": START, "radius": 6.0}]
+
+
+# The yard has no Warden. This stands where one would.
+class WardenStandIn extends Node3D:
+	var mount_driver: RefCounted = null
+
+
+# A robot that can be put in the middle of something. Gives back what was there before.
+class PosedDriver extends BotDriver:
+	func pose(state: Dictionary) -> Dictionary:
+		var before := {}
+		for member: String in state:
+			before[member] = get(member)
+			set(member, state[member])
+		return before
 
 
 var _t := T.new("bot_slam_test")
@@ -69,7 +91,7 @@ func _run() -> void:
 		await _stays_down("off", hz, 2)
 		await _stays_down("one", hz, 1)
 		await _stays_down("traversal", hz, 2)
-	await _asked_in_the_air()
+	await _in_the_air()
 	await _boot("tally", {"dry": "skipper", "full": "skipper"})
 	_check("the second pilot's gun runs on pressure", _pressure_row() != null)
 	for hz: int in RATES:
@@ -172,40 +194,71 @@ func _stays_down(label: String, hz: int, count: int) -> void:
 	_check("%s at %d Hz: no slam" % [label, hz], _landings.is_empty(), str(_landings))
 
 
-func _asked_in_the_air() -> void:
-	var stick := {"move": Vector2(0.0, 1.0)}
-	var slam := stick.merged({"brake_held": true})
-	await _asks("free", WARDEN_FAR_M, {}, stick, slam)
-	await _asks("warden", WARDEN_NEAR_M, {}, stick, stick)
-	await _asks("jump pressed", WARDEN_FAR_M, {"jump_pressed": true}, stick, stick)
-	var held := stick.merged({"jump_held": true})
-	await _asks("jump held", WARDEN_FAR_M, {}, held, held)
-
-
-# The keys of a new robot after its slam hand had one tick, with the ball in the air between two machines.
-func _asks(label: String, warden_m: float, press: Dictionary, hold: Dictionary, want: Dictionary) -> void:
+func _in_the_air() -> void:
 	var player := _player()
 	player.source = BotDriver.new(_game, "skipper", 1).source
+	player.kit.set_on("glide", true)
 	var middle: Vector3 = _terrain().drop_point(START.x, START.y, 1.05)
 	await _stand(middle, Vector3.RIGHT, 2)
 	player.reset_to(middle + Vector3.UP * UP_M)
 	await physics_frame
 	await physics_frame
-	var ball := player.ball_position()
-	# The yard has no Warden. Something stands in for it just while the hand looks.
-	var warden := Node3D.new()
+	var climb: Array[Vector3] = [middle]
+	var fights := {"warden_engaged_s": 1.0}
+	var broken := {"warden_engaged_s": 1.0, "warden_broken_s": 2.0}
+	_asks("free", {"slams": true})
+	_asks("Warden near", {"warden_m": WARDEN_NEAR_M})
+	_asks("jump pressed", {"press": {"jump_pressed": true}})
+	_asks("jump held", {"hold": {"jump_held": true}})
+	_asks("brake held", {"hold": {"brake_held": true}})
+	_asks("recovering", {"pose": {"_fight_phase": "recover"}})
+	_asks("climbing", {"pose": {"_fight_climb": climb}})
+	_asks("walls ignored", {"pose": {"_ignore_walls": true}})
+	_asks("offers open", {"pose": {"_offers": [{}]}})
+	_asks("plate ahead", {"pose": {"_plate_hand": {"rect": Rect2()}}})
+	_asks("rising air", {"map": RisingMap.new()})
+	_asks("mounted Warden fights", {"mounted": true, "pose": {"_note": fights}})
+	_asks("mounted Warden not engaged", {"mounted": true, "slams": true})
+	_asks("mounted Warden broken", {"mounted": true, "pose": {"_note": broken}, "slams": true})
+	_asks("Warden without a mount fights", {"pose": {"_note": fights}, "slams": true})
+
+
+# What a new slam hand does to the keys with one thing set up, and, where it stands down, once that thing is gone.
+func _asks(label: String, row: Dictionary) -> void:
+	var stick := {"move": Vector2(0.0, 1.0)}
+	var slam := [{}, stick.merged({"brake_held": true})]
+	var press: Dictionary = row.get("press", {})
+	var hold: Dictionary = stick.merged(row.get("hold", {}))
+	var slams: bool = row.get("slams", false)
+	var ball := _player().ball_position()
+	var terrain := _terrain()
+	var map := terrain.map()
+	var warden := WardenStandIn.new()
 	_game.add_child(warden)
-	warden.global_position = ball + Vector3.BACK * warden_m
+	warden.global_position = ball + Vector3.BACK * float(row.get("warden_m", WARDEN_FAR_M))
+	if row.has("mounted"):
+		warden.mount_driver = RefCounted.new()
 	_flow().warden = warden
-	var driver := BotDriver.new(_game, "skipper", 1)
+	terrain.maps[terrain.stage - 1] = row.get("map", map)
+	var hand := BotSlam.new()
+	var driver := PosedDriver.new(_game, "skipper", 1)
+	var before := driver.pose(row.get("pose", {}))
+	var first := _keys_after(hand, driver, press, hold)
+	terrain.maps[terrain.stage - 1] = map
+	warden.global_position = ball + Vector3.BACK * WARDEN_FAR_M
+	var _posed := driver.pose(before)
+	var then := slam if slams else _keys_after(hand, driver, {}, stick)
+	_flow().warden = null
+	warden.queue_free()
+	_check("in the air, %s: %s" % [label, "slams" if slams else "stands down, then slams"],
+		not _player().state.grounded and first == (slam if slams else [press, hold]) and then == slam, "%s, then %s" % [first, then])
+
+
+func _keys_after(hand: BotSlam, driver: BotDriver, press: Dictionary, hold: Dictionary) -> Array:
 	driver.source.press = press.duplicate()
 	driver.source.hold = hold.duplicate()
-	BotSlam.new().step(driver, 1.0 / Engine.physics_ticks_per_second)
-	_flow().warden = null
-	var keys := [driver.source.press, driver.source.hold]
-	_check("%s in the air: the keys after the slam hand" % label, not player.state.grounded and keys == [press, want],
-		"up %.1f m, warden %.1f m, keys %s, want %s" % [ball.y - middle.y, warden.global_position.distance_to(ball), keys, [press, want]])
-	warden.queue_free()
+	hand.step(driver, 1.0 / Engine.physics_ticks_per_second)
+	return [driver.source.press, driver.source.hold]
 
 
 # One robot rolls at its goal for a few seconds, past machines that stand still beside the way.
