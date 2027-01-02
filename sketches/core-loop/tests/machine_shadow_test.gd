@@ -11,6 +11,7 @@ extends SceneTree
 # PLANT --plant-bodiless -> [prop_crew: one body casts for the skin]
 # PLANT --plant-cast -> [prop_crew: the skin does not cast]
 # PLANT --plant-drawn -> [prop_crew: no second drawn part]
+# PLANT --plant-stale -> [prop_crew: its shape was made from this model]
 # PLANT --plant-small -> [prop_crew: the shadow is as large as the skin]
 # PLANT --plant-bones -> [prop_crew: each bone carries as much of the shadow]
 # PLANT --plant-whole -> [prop_crew: the shadow is cheap from afar]
@@ -19,6 +20,7 @@ extends SceneTree
 
 const Enemy := preload("res://src/combat/enemy.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const Bake := preload("res://tools/machine_shadow_bake.gd")
 const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const T := preload("res://tests/support/t.gd")
@@ -84,6 +86,10 @@ func _look(kind: String, machine: MachineBody, enemy: Enemy, yard: Node3D) -> vo
 	var drawn := skin.find_children("*", "GeometryInstance3D", true, false)
 	t.check("%s: no second drawn part" % kind, drawn.is_empty(), "%d under the skin" % drawn.size())
 	_look_at_mesh(kind, skin.mesh, _planted_mesh(kind, mesh))
+	var fresh := Bake.welded(skin.mesh).surface_get_arrays(0)
+	if kind == PLANTED and T.plant_active("--plant-stale"):
+		fresh[Mesh.ARRAY_VERTEX][0] += Vector3.UP * 0.01
+	t.check("%s: its shape was made from this model" % kind, fresh == mesh.surface_get_arrays(0), "run tools/machine_shadow_bake.gd")
 	if not one:
 		return
 	var body: Node3D = bodies[0]
@@ -163,7 +169,7 @@ func _planted_mesh(kind: String, mesh: ArrayMesh) -> ArrayMesh:
 		return out
 	var steps := ImporterMesh.new()
 	steps.add_surface(Mesh.PRIMITIVE_TRIANGLES, made)
-	steps.generate_lods(60.0, 0.0, [])
+	steps.generate_lods(Bake.SPLIT_DEG, 0.0, [])
 	return steps.get_mesh()
 
 
