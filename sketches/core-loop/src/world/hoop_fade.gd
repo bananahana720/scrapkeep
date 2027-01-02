@@ -173,8 +173,11 @@ static func fix_to_hoop(ring: Node3D, part: MeshInstance3D, at: int) -> Material
 	return _join(ring.get_node(^"HoopFade"), part)["faded"][at]
 
 
+# Hands back the entry of the last view in it.
 static func _join(ctrl: Node, part: Node3D) -> Dictionary:
-	return ctrl._take(part)
+	ctrl._take(part)
+	var entries: Array[Dictionary] = ctrl.get("_entries")
+	return entries.back()
 
 
 # The hoop of a cable that takes nobody is dark, also while it thins.
@@ -229,8 +232,7 @@ func _fade_material_for(src: Material) -> Material:
 	return _fade_mats[key]
 
 
-# Hands back the entry of the last view it found.
-func _take(part: Node3D) -> Dictionary:
+func _take(part: Node3D) -> void:
 	for node: Node in [part] + part.find_children("*", "MeshInstance3D", true, false):
 		var view := node as MeshInstance3D
 		if view == null or view.mesh == null:
@@ -250,7 +252,6 @@ func _take(part: Node3D) -> Dictionary:
 		})
 		if is_inside_tree():
 			_make_ready(_entries.back())
-	return {} if _entries.is_empty() else _entries.back()
 
 
 func show_only(seen: float) -> void:
