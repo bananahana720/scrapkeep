@@ -11,6 +11,7 @@ extends SceneTree
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const ParkTable := preload("res://src/world/park_table.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
@@ -69,10 +70,16 @@ func _in_park() -> void:
 	var with_moves := await _flights()
 	told.clear()
 	await _put_back()
+	_ok = t.check("in the first park a throw asks the table", _asks_table())
 	ChallengeDials.set_overrides({"park.moves": 0.0})
 	told.clear()
 	var without := await _fly(18.0)
 	_ok = t.eq("with the dial at 0 nothing counts", told, [])
+	ChallengeDials.set_overrides({"park.moves": 1.0})
+	var _in: Variant = g.flow.call(&"enter_stage", 2, Vector3.ZERO, true)
+	for _i in 5:
+		await physics_frame
+	_ok = t.check("in the next park it asks no table that is gone", not _asks_table())
 	_ok = t.check("the ball rolls as it does without them", with_moves.is_equal_approx(without), "%s against %s" % [with_moves, without])
 	g.free()
 
@@ -122,6 +129,11 @@ func _fly(up: float, steps := 150) -> Vector3:
 	for _i in steps:
 		await physics_frame
 	return g.player.state.velocity
+
+
+func _asks_table() -> bool:
+	var throws: MachineThrow = g.ctx.spawner.get(&"machine_throw")
+	return throws.fly_on.is_valid()
 
 
 func _table() -> ParkTable:

@@ -94,6 +94,10 @@ func spoil() -> bool:
 	return had
 
 
+func carried() -> int:
+	return moves.size()
+
+
 # A throw on the beat takes the moves along.
 func spend() -> int:
 	var out := moves.size()
