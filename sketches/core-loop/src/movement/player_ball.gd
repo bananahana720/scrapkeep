@@ -883,6 +883,11 @@ func roll_past(machine: PhysicsBody3D) -> void:
 	var _timed: bool = _crush_left.erase(id)
 
 
+# Whether the ball only holds it until it is past it.
+func rolls_past(machine: Node3D) -> bool:
+	return _rolled_past.has(machine.get_instance_id())
+
+
 # The ball is past it. One that a claw has taken meanwhile stays the claw's.
 func rolled_past(id: int) -> void:
 	if _rolled_past.erase(id) and is_instance_id_valid(id):
