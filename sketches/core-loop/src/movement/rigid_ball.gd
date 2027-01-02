@@ -247,17 +247,14 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		return
 
 	var delta := body_state.step
-	gravity_scale = tuning.f("gravity") / 9.8
+	gravity_scale = tuning.physics.gravity / 9.8
 	state.velocity = body_state.linear_velocity
 	var origin := body_state.transform.origin
 	_watch_bumps(body_state, origin, delta)
 	Rules.tick_grip(state, tuning, delta)
 	Rules.tick_steer(state, delta)
-	if tuning.on("legacy_spin_probe"):
-		_probe.global_transform = body_state.transform
-	else:
-		_probe.global_transform = Transform3D(Basis.IDENTITY, origin)
-		Rules.aim_probe(_probe, state, tuning)
+	_probe.global_transform = Transform3D(Basis.IDENTITY, origin)
+	Rules.aim_probe(_probe, state, tuning)
 	var take_speed := Rules.grip_speed(state, tuning)
 	if not state.grounded and state.coyote <= 0.0 and kit != null and (kit.on(Augments.VAULT) or kit.slamming):
 		take_speed = INF
@@ -282,18 +279,18 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		wish = Rules.wish_direction(intent, drive_basis, state)
 		if wish != Vector3.ZERO:
 			var head := Rules.drive_head(state, tuning, wish) * Rules.drive_scale(state, tuning, intent)
-			_turn_up(body_state, Vector3.UP.cross(wish) * tuning.f("rigid_torque") * head, flying)
-			body_state.apply_central_force(wish * tuning.f("drive_accel") * 0.3 * mass * head)
+			_turn_up(body_state, Vector3.UP.cross(wish) * tuning.physics.rigid_torque * head, flying)
+			body_state.apply_central_force(wish * tuning.physics.drive_accel * 0.3 * mass * head)
 			var side := Rules.side_push(state, tuning, wish, Rules.level_way(intent, drive_basis), intent.move) * Rules.drive_scale(state, tuning, intent)
 			if side != Vector3.ZERO and not ground_steers:
-				_turn_up(body_state, Vector3.UP.cross(side) * tuning.f("rigid_torque"), flying)
-				body_state.apply_central_force(side * tuning.f("drive_accel") * 0.3 * mass)
+				_turn_up(body_state, Vector3.UP.cross(side) * tuning.physics.rigid_torque, flying)
+				body_state.apply_central_force(side * tuning.physics.drive_accel * 0.3 * mass)
 
 		if intent.brake_held and state.grounded:
 			body_state.apply_central_force(-state.velocity.normalized() * FeelTuning.live().brake_resistance * mass)
 			body_state.angular_velocity *= pow(0.92, delta * 90.0)
 		elif state.grounded:
-			body_state.apply_central_force(-state.velocity.normalized() * tuning.f("rolling_resistance") * mass)
+			body_state.apply_central_force(-state.velocity.normalized() * tuning.physics.rolling_resistance * mass)
 
 		if not state.grounded:
 			body_state.apply_central_impulse(Rules.over_speed_drag(state, tuning, delta) * mass)
@@ -483,7 +480,7 @@ func _take_big_touch(body_state: PhysicsDirectBodyState3D) -> void:
 			_swept_by[body.get_instance_id()] = _swept_by.get(body.get_instance_id(), false) or _submitted.dot(n) < -Contact.MIN_CLOSING
 	if shoves.is_empty():
 		return
-	var out: Vector3 = _submitted + Vector3.DOWN * tuning.f("gravity") * body_state.step
+	var out: Vector3 = _submitted + Vector3.DOWN * tuning.physics.gravity * body_state.step
 	var ways := shoves.keys()
 	ways.sort()
 	for n in ways:

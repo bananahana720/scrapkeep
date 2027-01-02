@@ -357,7 +357,7 @@ func speed_tier() -> int:
 
 
 func speed_fraction() -> float:
-	return SpeedTier.fraction(state.velocity.length(), tuning.f("cruise"))
+	return SpeedTier.fraction(state.velocity.length(), tuning.physics.cruise)
 
 
 func planar_velocity() -> Vector3:
@@ -836,7 +836,7 @@ func leap_offered() -> Node3D:
 # Whether a leap gets to this machine without giving up speed for the climb. The one already marked may be a
 # little steeper, so its ring does not flicker at the limit.
 func leap_carries(body: Node3D) -> bool:
-	var leap := Augments.leap_velocity(body.global_position - ball_position(), state.velocity, tuning.f("gravity"))
+	var leap := Augments.leap_velocity(body.global_position - ball_position(), state.velocity, tuning.physics.gravity)
 	return absf(leap.y) <= (Augments.LEAP_KEEP_RISE if body == leap_offered() else Augments.LEAP_RISE)
 
 
@@ -993,7 +993,7 @@ func cut_line(cause := "hold") -> void:
 
 
 func grapple_range() -> float:
-	return tuning.f("rope_range")
+	return tuning.physics.rope_range
 
 
 func active_line_id() -> String:
@@ -1060,7 +1060,7 @@ func _physics_process(delta: float) -> void:
 	_step_kest_air_draw(delta)
 	_rigid.drive_basis = drive_basis
 	_rigid.seen_basis = seen_basis
-	state.refresh_tier(tuning.f("cruise"))
+	state.refresh_tier(tuning.physics.cruise)
 	if _was_hooked and not kit.hooked:
 		events.grapple_released.emit()
 	_was_hooked = kit.hooked
@@ -1097,7 +1097,7 @@ func _tick_speed_bank(delta: float) -> void:
 	var slide_start := intent.brake_held and not _speed_bank_brake_held
 	_speed_bank_move_held = moving
 	_speed_bank_brake_held = intent.brake_held
-	var cruise: float = tuning.f("cruise")
+	var cruise: float = tuning.physics.cruise
 	if _frozen or kit.hooked or Augments.holding(kit) or in_set_piece():
 		_clear_speed_bank()
 		_speed_bank_rest_ticks = 0
@@ -2735,7 +2735,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		refresh_air()
 		kit.rewind_left = 0.0
 		state.impact = maxf(state.impact, -before.y)
-		var out: Vector3 = _rigid.stomp_exit(before, tuning.f("jump_speed") * 0.95)
+		var out: Vector3 = _rigid.stomp_exit(before, tuning.physics.jump_speed * 0.95)
 		if not Augments.holding(kit) and (not state.velocity.is_equal_approx(out) or not _rigid.launched_clear(normal)):
 			set_velocity_now(out)
 		enemy.knock(away * 0.6 + Vector3.DOWN * 0.2, 7.0 * _landing_mult)
@@ -2847,7 +2847,7 @@ func _level(normal: Vector3) -> Vector3:
 
 
 func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, away: Vector3) -> void:
-	var out := Contact.rebound_velocity(before, _level(normal) if _is_side(normal, before) else normal, tuning.f("jump_speed"),
+	var out := Contact.rebound_velocity(before, _level(normal) if _is_side(normal, before) else normal, tuning.physics.jump_speed,
 		Contact.share_back(ball_position() - enemy.global_position, state.contact_normal))
 	if _rigid.launched_clear(normal):
 		out = state.velocity
@@ -2878,7 +2878,7 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 func _bounces_back(before: Vector3, normal: Vector3) -> void:
 	if Augments.holding(kit) or not _rigid.is_unlaunched():
 		return
-	set_velocity_now(Contact.rebound_velocity(before, _level(normal), tuning.f("jump_speed"), _rigid.physics_material_override.bounce))
+	set_velocity_now(Contact.rebound_velocity(before, _level(normal), tuning.physics.jump_speed, _rigid.physics_material_override.bounce))
 
 
 # The ball has just rammed this machine and flies away from it. The engine may report that touch once more a few steps
@@ -2974,7 +2974,7 @@ func _step_kest_air_draw(delta: float) -> void:
 	if drawing and air_draw_left > 0.0:
 		air_draw_active = true
 		air_draw_left = maxf(0.0, air_draw_left - delta)
-		add_external_accel(Vector3.UP * tuning.f("gravity") * (1.0 - Tuning.KEST_AIR_DRAW_GRAVITY))
+		add_external_accel(Vector3.UP * tuning.physics.gravity * (1.0 - Tuning.KEST_AIR_DRAW_GRAVITY))
 	else:
 		air_draw_active = false
 
@@ -2998,7 +2998,7 @@ func _step_kest_wall_kick(delta: float) -> void:
 	var look: Vector3 = -view_basis().z
 	var along := look - n * look.dot(n)
 	var dir := (Vector3.UP * 0.78 + n * 0.48 + (along.normalized() * 0.35 if along.length_squared() > 0.01 else Vector3.ZERO)).normalized()
-	var jump_spd: float = tuning.f("jump_speed")
+	var jump_spd: float = tuning.physics.jump_speed
 	var incoming: float = state.velocity.length()
 	var speed := minf(Tuning.KEST_WALL_KICK_CAP, maxf(jump_spd * Tuning.KEST_WALL_KICK_MULT, incoming * 1.15))
 	var launch := dir * speed

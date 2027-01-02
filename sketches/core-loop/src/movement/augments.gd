@@ -241,7 +241,7 @@ static func _vault(kit, state, tuning, aim: Basis, body_state) -> void:
 		return
 	var incoming: float = body_state.linear_velocity.length()
 	var dir := eject_direction(face["normal"], aim)
-	var speed := vault_exit(incoming, tuning.f("jump_speed"), kit.knob("vault_gain"))
+	var speed := vault_exit(incoming, tuning.physics.jump_speed, kit.knob("vault_gain"))
 	if kit.mass_on:
 		speed = maxf(speed, incoming)
 	kit.vault_aim = {"point": face["point"], "normal": face["normal"], "dir": dir, "speed": speed + mass_room(kit, speed)}
@@ -288,7 +288,7 @@ static func _sprint(kit, state, tuning, intent, aim: Basis, body_state, step: fl
 			kit.sprinting = false
 		elif not state.grounded and kit.knob("sprint_float") < 1.0:
 			var v: Vector3 = body_state.linear_velocity
-			v.y += tuning.f("gravity") * (1.0 - kit.knob("sprint_float")) * step
+			v.y += tuning.physics.gravity * (1.0 - kit.knob("sprint_float")) * step
 			body_state.linear_velocity = v
 	elif (intent.movement_pressed or kit.movement_buffer > 0.0) and kit.abilities.spend(AbilityState.MOVEMENT):
 		kit.movement_buffer = 0.0
@@ -329,7 +329,7 @@ static func _blink(kit, tuning, intent, aim: Basis, body_state) -> void:
 	var travel := reach * (safe[0] if safe.size() > 0 else 1.0)
 	var to := from + lift + dir * _blink_clear(body_state.get_space_state(), query, dir, travel)
 	body_state.transform = Transform3D(body_state.transform.basis, to)
-	var speed := maxf(Vector2(v.x, v.z).length(), tuning.f("dash_impulse"))
+	var speed := maxf(Vector2(v.x, v.z).length(), tuning.physics.dash_impulse)
 	body_state.linear_velocity = Vector3(dir.x * speed, maxf(v.y, 0.0), dir.z * speed)
 	kit.facts.append(["blink_used", [from, to]])
 	kit.facts.append(["dashed", [dir]])
@@ -372,7 +372,7 @@ static func _claw_pull(kit, tuning, intent, aim: Basis, body_state) -> void:
 		var to_plant: Vector3 = (hit["position"] as Vector3) - from
 		if to_plant.length_squared() > 0.0001:
 			pull = to_plant.normalized()
-	var speed := maxf(Vector2(v.x, v.z).length(), tuning.f("dash_impulse") * CLAW_PULL_SCALE)
+	var speed := maxf(Vector2(v.x, v.z).length(), tuning.physics.dash_impulse * CLAW_PULL_SCALE)
 	var velocity := pull * speed
 	velocity.y = maxf(pull.y * speed, CLAW_PULL_LIFT)
 	body_state.linear_velocity = velocity
@@ -393,7 +393,7 @@ static func _claw_leap(kit, tuning, body_state) -> void:
 		return
 	kit.movement_buffer = 0.0
 	var to: Vector3 = body.global_position - body_state.transform.origin
-	body_state.linear_velocity = leap_velocity(to, body_state.linear_velocity, tuning.f("gravity"))
+	body_state.linear_velocity = leap_velocity(to, body_state.linear_velocity, tuning.physics.gravity)
 	kit.leap_body = body
 	kit.leap_left = LEAP_S
 	kit.facts.append(["dashed", [Vector3(to.x, 0.0, to.z).normalized()]])
@@ -408,7 +408,7 @@ static func _surge(kit, tuning, intent, aim: Basis, body_state) -> void:
 	var v: Vector3 = body_state.linear_velocity
 	var planar := Vector2(v.x, v.z).length()
 	var dir := Vector3(v.x, 0.0, v.z) / planar if planar > SURGE_MIN_SPEED else _flat_forward(aim, v)
-	var speed := maxf(planar, tuning.f("dash_impulse") * SURGE_SCALE)
+	var speed := maxf(planar, tuning.physics.dash_impulse * SURGE_SCALE)
 	body_state.linear_velocity = Vector3(dir.x * speed, v.y, dir.z * speed)
 	kit.facts.append(["dashed", [dir]])
 
@@ -421,7 +421,7 @@ static func _recoil(kit, tuning, intent, aim: Basis, body_state) -> void:
 	kit.movement_buffer = 0.0
 	var v: Vector3 = body_state.linear_velocity
 	var dir := _flat_forward(aim, v)
-	var speed := maxf(Vector2(v.x, v.z).length(), tuning.f("dash_impulse") * RECOIL_SCALE)
+	var speed := maxf(Vector2(v.x, v.z).length(), tuning.physics.dash_impulse * RECOIL_SCALE)
 	body_state.linear_velocity = Vector3(dir.x * speed, maxf(v.y, RECOIL_LIFT), dir.z * speed)
 	kit.facts.append(["dashed", [dir]])
 
@@ -450,7 +450,7 @@ static func commit_smash(kit, tuning, velocity: Vector3) -> void:
 		return
 	kit.line_state = LINE_SMASH
 	kit.smash_left = SMASH_MAX
-	kit.smash_floor = maxf(velocity.length(), tuning.f("harpoon_smash_speed"))
+	kit.smash_floor = maxf(velocity.length(), tuning.physics.harpoon_smash_speed)
 	kit.slamming = false
 
 
@@ -577,13 +577,13 @@ static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 		return
 	if v.y >= 0.0:
 		if kit.climbs_on_sail():
-			v.y += tuning.f("gravity") * (1.0 - SAIL_CLIMB_GRAVITY) * step
+			v.y += tuning.physics.gravity * (1.0 - SAIL_CLIMB_GRAVITY) * step
 			body_state.linear_velocity = v
 		return
 	# The engine has already pulled a full step of gravity into the velocity, so hand
 	# part of it back instead of fighting it with an opposing force.
-	v.y += tuning.f("gravity") * (1.0 - tuning.f("glide_gravity")) * step
-	var trade: float = maxf(0.0, -v.y) * clampf(tuning.f("glide_lift") * step, 0.0, 1.0)
+	v.y += tuning.physics.gravity * (1.0 - tuning.physics.glide_gravity) * step
+	var trade: float = maxf(0.0, -v.y) * clampf(tuning.physics.glide_lift * step, 0.0, 1.0)
 	v.y += trade
 	v += _flat_forward(aim, v) * trade
 	body_state.linear_velocity = v
@@ -599,7 +599,7 @@ static func spend_slam(kit) -> void:
 
 static func _slam(kit, state, tuning, intent, view: Basis, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
-	var top: float = tuning.f("slam_speed")
+	var top: float = tuning.physics.slam_speed
 	if kit.slamming:
 		if state.grounded:
 			kit.slamming = false
@@ -630,17 +630,17 @@ static func _slam(kit, state, tuning, intent, view: Basis, body_state, step: flo
 
 static func _plant(kit, state, tuning, view: Basis, body_state) -> void:
 	var n: Vector3 = state.contact_normal
-	var flat := pow(clampf(n.dot(Vector3.UP), 0.0, 1.0), tuning.f("slam_flat_exp"))
+	var flat := pow(clampf(n.dot(Vector3.UP), 0.0, 1.0), tuning.physics.slam_flat_exp)
 	var hit: Vector3 = kit.slam_velocity
 	var into := hit.dot(n)
 	var exit := hit - n * into
 	var downhill := Vector3.DOWN - n * Vector3.DOWN.dot(n)
 	if downhill.length_squared() > 0.000001:
-		exit += downhill.normalized() * maxf(0.0, -into) * tuning.f("slam_downhill")
+		exit += downhill.normalized() * maxf(0.0, -into) * tuning.physics.slam_downhill
 	kit.plant_exit = exit * (1.0 - flat)
 	kit.plant_normal = n
 	kit.plant_at = body_state.transform.origin
-	kit.plant_time = tuning.f("slam_anchor_max") * flat
+	kit.plant_time = tuning.physics.slam_anchor_max * flat
 	kit.plant_total = kit.plant_time
 	kit.plant_jump = false
 	kit.plant_boost = false
@@ -804,7 +804,7 @@ static func _pass(kit, state, tuning, intent, aim: Basis, body_state) -> void:
 	var normal: Vector3 = spot["normal"]
 	var key := face_key(spot["point"], normal)
 	var fresh: bool = not key in kit.pass_faces
-	var speed := maxf(incoming, pass_speed(incoming, tuning.f("jump_speed")) if fresh else 0.0)
+	var speed := maxf(incoming, pass_speed(incoming, tuning.physics.jump_speed) if fresh else 0.0)
 	if kit.mass_on and fresh:
 		speed += mass_spend(kit, speed)
 	kit.pass_fresh = fresh
@@ -893,7 +893,7 @@ static func _roll_off(kit, tuning, intent, aim: Basis, keys: Basis, space: Physi
 			way = _side_along(kit, aim, Vector3.UP.cross(out), space)
 		way = way.normalized()
 	var had: float = kit.mount_along.dot(way)
-	return way * maxf(maxf(had, minf(kit.mount_banked, tuning.f("cruise"))), MOUNT_ROLL_MIN)
+	return way * maxf(maxf(had, minf(kit.mount_banked, tuning.physics.cruise)), MOUNT_ROLL_MIN)
 
 
 # With the keys straight into the wall the ball goes on the way it came along it. If it came in almost
@@ -919,7 +919,7 @@ static func _dismount(kit, velocity: Vector3) -> void:
 
 
 static func _slingshot(kit, tuning, aim: Basis, fraction := 0.0) -> Vector3:
-	var speed := maxf(tuning.f("jump_speed"), kit.mount_banked * tuning.f("slingshot_keep") + tuning.f("slingshot_boost"))
+	var speed := maxf(tuning.physics.jump_speed, kit.mount_banked * tuning.physics.slingshot_keep + tuning.physics.slingshot_boost)
 	speed *= AbilityState.Gauge.scaled(fraction, 1.0, SLINGSHOT_FULL)
 	return mount_exit_direction(kit.mount_normal, aim, kit.hemmed_in) * speed
 
@@ -1044,7 +1044,7 @@ static func _run_along(kit, tuning, intent, body_state, step: float) -> void:
 	if not kit.anchor_body.draws_hook() or (speed > 1.0 and to_anchor.dot(v) <= 0.0):
 		kit.drop_line("passed")
 	elif intent.harpoon_held and speed > 1.0:
-		body_state.linear_velocity = v + v / speed * clampf(tuning.f("reel_speed") - speed, 0.0, tuning.f("reel_force") * step)
+		body_state.linear_velocity = v + v / speed * clampf(tuning.physics.reel_speed - speed, 0.0, tuning.physics.reel_force * step)
 
 
 # The line is tight and sits on something that does not give: the world, a post or a Warden. A rope that already
@@ -1074,7 +1074,7 @@ static func _ride_sling(kit, tuning, pull: bool, aim: Basis, body_state, step: f
 	if kit.sling_closing and (dist <= SLING_NEAR or (closing <= 0.0 and dist <= SLING_WIDE)):
 		var stood = kit.anchor_body.get("out")
 		var out: Vector3 = stood if stood is Vector3 else Vector3.UP
-		var speed := pass_speed(v.length(), tuning.f("jump_speed"))
+		var speed := pass_speed(v.length(), tuning.physics.jump_speed)
 		if out.y < WALKABLE_Y:
 			v = mount_exit_direction(out, aim, kit.hemmed_in) * speed
 		else:
@@ -1166,7 +1166,7 @@ static func _ride(kit, tuning, pull: bool, body_state, step: float, carried: Vec
 	var outward := -(v - carried).dot(dir)
 	if outward > 0.0:
 		v += dir * outward
-	v += dir * (dist - kit.rope) * tuning.f("rope_spring")
+	v += dir * (dist - kit.rope) * tuning.physics.rope_spring
 	body_state.linear_velocity = v
 
 
@@ -1178,7 +1178,7 @@ const ARRIVE_BRAKE := 3.0
 static func _arrive(tuning, body_state, step: float, dir: Vector3, dist: float, carried: Vector3, floor_rope := Tuning.ANCHOR_MIN_ROPE) -> void:
 	var v: Vector3 = body_state.linear_velocity
 	var closing := (v - carried).dot(dir)
-	var pull: float = tuning.f("reel_force")
+	var pull: float = tuning.physics.reel_force
 	var cap := sqrt(2.0 * pull * maxf(0.0, dist - floor_rope))
 	if closing > cap:
 		body_state.linear_velocity = v - dir * minf(closing - cap, ARRIVE_BRAKE * pull * step)
@@ -1193,7 +1193,7 @@ static func _follow(kit, tuning, origin: Vector3) -> bool:
 	if kit.line_state == LINE_LATCHED and anchor_line(body):
 		kit.anchor = body.anchor_point(kit.anchor)
 	var dist := origin.distance_to(kit.anchor)
-	if dist > BREAK_STRETCH * tuning.f("rope_range"):
+	if dist > BREAK_STRETCH * tuning.physics.rope_range:
 		kit.drop_line("out_of_reach")
 		return false
 	if kit.line_state == LINE_LATCHED and not anchor_line(body) and not kit.grip in ["pole", "flail"]:
@@ -1213,7 +1213,7 @@ static func _winch_body(kit, tuning, body_state, step: float, stop := 0.0) -> vo
 	var dir := to_anchor / dist
 	var v: Vector3 = body_state.linear_velocity
 	if dist > stop:
-		var gain := clampf(tuning.f("reel_speed") - v.dot(dir), 0.0, tuning.f("reel_force") * step)
+		var gain := clampf(tuning.physics.reel_speed - v.dot(dir), 0.0, tuning.physics.reel_force * step)
 		v += dir * gain
 	kit.rope = maxf(maxf(MIN_ROPE, stop), minf(kit.rope, dist))
 	body_state.linear_velocity = v

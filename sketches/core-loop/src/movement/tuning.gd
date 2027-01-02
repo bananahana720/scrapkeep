@@ -28,7 +28,6 @@ const SPECS := [
 	{"key": "slam_downhill", "label": "Slam downhill", "min": 0.0, "max": 1.5, "step": 0.05, "value": 0.50},
 	{"key": "slingshot_keep", "label": "Slingshot keep", "min": 0.0, "max": 1.5, "step": 0.05, "value": 0.85},
 	{"key": "slingshot_boost", "label": "Slingshot boost", "min": 0.0, "max": 20.0, "step": 0.5, "value": 6.0},
-	{"key": "legacy_spin_probe", "label": "Legacy spin probe (v2)", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "toggle": true},
 	{"key": "scrap_mode", "label": "Scrap mode", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "armor"]},
 	{"key": "wear", "label": "Scrap wear", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "start_mass", "label": "Start mass", "min": 0.0, "max": 3000.0, "step": 10.0, "value": 0.0},
@@ -143,6 +142,7 @@ static func bank_share(row: Dictionary, u: float) -> float:
 		return 0.0
 	return pow((1.0 - u) / (1.0 - hold), float(row["exp"]))
 
+var physics: PhysicsTuning = PhysicsTuning.new()
 var _values := {}
 var _specs_by_key := {}
 var _mods := {}
@@ -273,6 +273,9 @@ func wear_on() -> bool:
 
 
 func f(key: String) -> float:
+	var cached: Variant = physics.lookup(key)
+	if typeof(cached) != TYPE_NIL:
+		return float(cached)
 	return float(_values[key]) * float(_mods.get(key, 1.0))
 
 
@@ -286,6 +289,7 @@ func tier_cruise() -> float:
 
 func set_mod(key: String, multiplier: float) -> void:
 	_mods[key] = multiplier
+	_sync_physics_key(key)
 
 
 func mod(key: String) -> float:
@@ -296,6 +300,7 @@ func clear_mods() -> void:
 	_mods.clear()
 	_adds.clear()
 	boost_cooldown_scale = 1.0
+	_sync_physics()
 
 
 func set_add(key: String, amount: float) -> void:
@@ -307,7 +312,7 @@ func add(key: String) -> float:
 
 
 func harpoon_rewind() -> float:
-	return f("harpoon_rewind") / maxf(mod("harpoon_recovery"), 0.001)
+	return physics.harpoon_rewind / maxf(mod("harpoon_recovery"), 0.001)
 
 
 func boost_cooldown() -> float:
@@ -318,6 +323,7 @@ func set_value(key: String, value: float) -> void:
 	if _specs_by_key.has(key):
 		var spec: Dictionary = _specs_by_key[key]
 		_values[key] = clampf(value, spec["min"], spec["max"])
+		_sync_physics_key(key)
 
 
 func on(key: String) -> bool:
@@ -346,3 +352,14 @@ func reset() -> void:
 		_values[spec["key"]] = spec["value"]
 	for key in _launch:
 		_values[key] = _launch[key]
+	_sync_physics()
+
+
+func _sync_physics_key(key: String) -> void:
+	if _values.has(key):
+		physics.sync_key(key, float(_values[key]) * float(_mods.get(key, 1.0)))
+
+
+func _sync_physics() -> void:
+	for key: String in _values:
+		physics.sync_key(key, float(_values[key]) * float(_mods.get(key, 1.0)))
