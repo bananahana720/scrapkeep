@@ -4,6 +4,7 @@ extends SceneTree
 # the struck machine stands still for as long as ContactHold says, and the hit-stop slider shortens that in a straight
 # line down to nothing; the lens is kicked once for one blow, whoever sends it; a gun's recoil follows the shake slider
 # in a straight line; every gun keeps its own weight on the two motors of the pad; one switch calms every channel.
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument", "untyped_declaration", "inferred_declaration")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const CountingCamera := preload("res://tools/support/counting_camera.gd")

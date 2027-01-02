@@ -282,6 +282,7 @@ func _clip_finish() -> void:
 	quit(0 if pass_clip else 1)
 
 
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument", "untyped_declaration", "inferred_declaration")
 # A fight as it was filmed, every effect at once: the numbered pictures smash_film.gd and throw_film.gd leave in a
 # folder, by the same measure as the clip. Needs no display.
 func _score_film(dir: String, fps: float) -> int:
@@ -299,6 +300,7 @@ func _score_film(dir: String, fps: float) -> int:
 	for row in rows:
 		print("  part %d of the screen: %.0f/s, light %.3f to %.3f" % [row["region"], row["flashes_per_second"], row["luminance_min"], row["luminance_max"]])
 	return 0 if passed else 1
+@warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument", "untyped_declaration", "inferred_declaration")
 
 
 func _score(from: float, to: float) -> Array:

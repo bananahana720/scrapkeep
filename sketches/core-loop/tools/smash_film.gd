@@ -109,6 +109,7 @@ func _main() -> void:
 	await _film(spot[0], spot[1])
 
 
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument", "untyped_declaration", "inferred_declaration")
 func _in_the_yard() -> void:
 	var yard: Node = Yard.hook(_game, "one_hooker")
 	while yard.pack.is_empty(): await process_frame
@@ -129,6 +130,7 @@ func _film(base: Vector2, d: Vector2) -> void:
 	f.close()
 	print("FILMED ", _shot, " pictures")
 	quit(0)
+@warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument", "untyped_declaration", "inferred_declaration")
 
 
 func _smashes(base: Vector2, d: Vector2) -> void:
