@@ -316,7 +316,6 @@ func _check_kits(fixture_kit: Dictionary) -> void:
 	var bad_tris := []
 	var bad_colour := []
 	var bad_perch := []
-	var turned := []
 	var variants := 0
 	for name in kits:
 		bad_perch.append_array(_perch_errors(kits[name], name))
@@ -332,23 +331,22 @@ func _check_kits(fixture_kit: Dictionary) -> void:
 				if row.get("pictured", false):
 					for lod: String in row["lod"]:
 						if _inward(_raw_mesh(lod)) > 0.1:
-							turned.append(lod)
+							bad_colour.append(lod + " is lit from the wrong side")
 				ParkProps.style_view(probe)
 				bad_colour.append_array(ParkProps.colour_errors(probe.mesh, label, probe))
 				probe.free()
 	_t.check("%d kit variants read" % variants, variants > 0)
 	_t.eq("LOD triangles: LOD0 in the class floor and cap, LOD1 40 to 75%, LOD2 10 to 75% (props at least 40)", bad_tris.slice(0, 4), [])
-	_t.eq("every kit LOD0 mesh has ARRAY_COLOR and a vertex-colour material", bad_colour.slice(0, 4), [])
+	_t.eq("every kit LOD0 mesh has ARRAY_COLOR and a vertex-colour material, or pictures and its light on the right side", bad_colour.slice(0, 4), [])
 	_t.eq("every perch is three finite numbers inside the variant's bounds and at least 6 m up", bad_perch.slice(0, 4), [])
 	# Planted: the budget and perch checks must catch a bad row, and a mesh whose imported material ignores COLOR_0 must fail.
-	_t.eq("no pictured prop is lit from the wrong side", turned, [])
 	var box := BoxMesh.new().get_mesh_arrays()
 	box[Mesh.ARRAY_NORMAL] = PackedVector3Array(Array(box[Mesh.ARRAY_NORMAL]).map(func(n: Vector3) -> Vector3: return -n))
 	var turned_box := ArrayMesh.new()
 	turned_box.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box)
-	_t.check("planted: a box with its normals turned in fails, a right one passes", _inward(turned_box) > 0.9 and _inward(BoxMesh.new()) < 0.1)
-	_t.check("planted: LOD0 under the hero floor fails", not _tri_errors("p", ParkProps.HERO, [5000, 2500, 750], false).is_empty())
-	_t.check("planted: a prop of 9,000 triangles fails without pictures and passes with them", not _tri_errors("p", ParkProps.PROP, [9000, 4000, 990], false).is_empty() and _tri_errors("p", ParkProps.PROP, [9000, 4000, 990], false, true).is_empty())
+	_t.check("planted: LOD0 under the hero floor, a prop of 9,000 triangles without pictures and a box lit from inside fail; the same prop with pictures and a right box pass",
+		not _tri_errors("p", ParkProps.HERO, [5000, 2500, 750], false).is_empty() and not _tri_errors("p", ParkProps.PROP, [9000, 4000, 990], false).is_empty()
+		and _tri_errors("p", ParkProps.PROP, [9000, 4000, 990], false, true).is_empty() and _inward(turned_box) > 0.9 and _inward(BoxMesh.new()) < 0.1)
 	_t.check("planted: LOD1 at 80% fails", not _tri_errors("p", ParkProps.PROP, [1000, 800, 150], false).is_empty())
 	_t.check("planted: LOD2 over LOD1 fails", not _tri_errors("p", ParkProps.PROP, [1000, 500, 520], false).is_empty())
 	_t.check("planted: LOD2 at 80% fails", not _tri_errors("p", ParkProps.PROP, [1000, 500, 800], false).is_empty())

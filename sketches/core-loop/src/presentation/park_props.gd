@@ -1612,7 +1612,8 @@ static func warm_finishes(holder: Node3D, mesh: Mesh, map_id: String) -> void:
 	# One batch for each finish, each with a mesh that has what its shader reads.
 	var batched := {false: mesh}
 	for probe in probe_variants_of(kit):
-		var pictured := bool(kit["kinds"][probe["kind"]]["variants"][probe["v"]].get("pictured", false))
+		var row: Dictionary = kit["kinds"][probe["kind"]]["variants"][probe["v"]]
+		var pictured := bool(row.get("pictured", false))
 		if batched.get(pictured, mesh) != mesh:
 			continue
 		var sample := _mesh(_lod_paths(kit, probe)[0])
@@ -1623,6 +1624,9 @@ static func warm_finishes(holder: Node3D, mesh: Mesh, map_id: String) -> void:
 			break
 	_finish(null)
 	for mat: ShaderMaterial in _material.values():
+		# The finishes of a park before this one stay in _material, and this one may have no prop with pictures.
+		if mat.shader == PICTURED and not batched.has(true):
+			continue
 		var single := MeshInstance3D.new()
 		single.mesh = batched[true] if mat.shader == PICTURED else mesh
 		single.material_override = mat
@@ -1661,7 +1665,7 @@ static func _picture_errors(mesh: Mesh, label: String, mat: ShaderMaterial) -> A
 	if mesh.get_surface_count() != 1:
 		errors.append("%s has %d surfaces, and its pictures are for one" % [label, mesh.get_surface_count()])
 	for need: int in [Mesh.ARRAY_FORMAT_TEX_UV, Mesh.ARRAY_FORMAT_TANGENT]:
-		if not mesh.surface_get_format(0) & need:
+		if not (mesh as ArrayMesh).surface_get_format(0) & need:
 			errors.append("%s lacks the %s its pictures need" % [label, "layout" if need == Mesh.ARRAY_FORMAT_TEX_UV else "tangents"])
 	for picture: String in ["picture", "relief", "stuff"]:
 		if not mat.get_shader_parameter(picture) is Texture2D:
