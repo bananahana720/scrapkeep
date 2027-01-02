@@ -15,10 +15,10 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const RunHabit := preload("res://src/core/run_habit.gd")
 const RAM_MPS := 24.0
 const AWAY_M := 6.0
-# Each pilot's own timed shot, as the gun hands it over.
+# What each gun hands over for a timed shot. Sable's has only the full charge, Patch's has none, Kest and Rivet follow below.
+const HOT := {"kind": Driver.SHOT_PLAIN, "overclock_skilled": true}
 const TIMED := {
-	"pylon_engineer": {"kind": Driver.SHOT_CHARGED, "charge": 0.6, "overclock_skilled": true},
-	"runner_gunner": {"kind": Driver.SHOT_PLAIN, "overclock_skilled": true},
+	"pylon_engineer": {"kind": Driver.SHOT_CHARGED, "charge": 1.0},
 	"tarn": {"kind": Driver.SHOT_BEAT_3, "beat": 3},
 	"tally": {"kind": Driver.SHOT_STAMP, "paid": true},
 	"remembered_cannon": {"kind": Driver.SHOT_RAIL},
@@ -51,6 +51,7 @@ func _all() -> void:
 	for hz: int in _rates():
 		Engine.physics_ticks_per_second = hz
 		await _pilots(hz)
+		await _rivet(hz)
 		await _kest(hz)
 		await _shots(hz)
 		await _once(hz)
@@ -139,7 +140,32 @@ func _pilots(hz: int) -> void:
 		await _yard()
 		await _shoot(TIMED[pilot])
 		# Tarn's third blow throws him at the machine, so his mark may be set off already.
-		_t.check("%d Hz: a timed shot marks its machine (%s)" % [hz, pilot], not _told.is_empty() and not _told[0], "%s, %.0f hp" % [_told, _marked.hp])
+		_t.check("%d Hz: %s marks its machine (%s)" % [hz, "a full charge" if pilot == "pylon_engineer" else "a timed shot", pilot], not _told.is_empty() and not _told[0], "%s, %.0f hp" % [_told, _marked.hp])
+
+
+# He empties his gun with real presses and presses again as the reload opens. His gun calls that shot a plain one.
+func _rivet(hz: int) -> void:
+	_fit("runner_gunner")
+	for in_time: bool in [false, true]:
+		await _yard()
+		var ball: Vector3 = _game.player.ball_position()
+		_stand(_marked, ball.x, ball.z + AWAY_M)
+		var hands: Intent.Scripted = _game.player.source
+		var opened := false
+		for i in hz * 6:
+			var window := String(_game.combat.weapon_driver.state_snapshot().get("window", ""))
+			if window == Driver.WINDOW_OPEN:
+				opened = true
+				if in_time:
+					hands.press = {"fire_pressed": true}
+			elif opened:
+				break
+			elif window != Driver.WINDOW_WAITING and i % 2 == 0:
+				hands.press = {"fire_pressed": true}
+			await physics_frame
+		await _wait_s(0.2)
+		_t.check("%d Hz: Rivet %s" % [hz, "presses as his reload opens, and that shot marks" if in_time else "lets his reload pass, and nothing marks"],
+			opened and (_left() > 2.0) == in_time and _marked.hp < 9000.0, "%.2f s, %.0f hp" % [_left(), _marked.hp])
 
 
 # Her timed shot is the press that sets a lying charge off.
@@ -163,7 +189,7 @@ func _kest(hz: int) -> void:
 func _shots(hz: int) -> void:
 	var label := "%d Hz: " % hz
 	_fit("runner_gunner")
-	var timed: Dictionary = TIMED["runner_gunner"]
+	var timed: Dictionary = HOT
 	var plain := {"kind": Driver.SHOT_PLAIN}
 	await _yard()
 	await _shoot(plain)
@@ -227,7 +253,7 @@ func _guarded(hz: int) -> void:
 	await _yard()
 	Brace.fit(_marked, _game.combat, _game.player, RunHabit.SHOT, false)
 	_marked.crowd_model_root().look_at(_game.player.ball_position(), Vector3.UP, true)
-	await _shoot(TIMED["runner_gunner"])
+	await _shoot(HOT)
 	# The run's own sparks may take 2 from it, the shot would take 12.
 	_t.check(label + "a shot on steel marks nothing", _left() == 0.0 and _marked.hp > 8990.0, "%.0f hp" % _marked.hp)
 

@@ -5515,7 +5515,6 @@ func _on_charge_bounced(at: Vector3) -> void:
 	sparks.spark(at, ClassDef.KEST_COLOR)
 
 
-# Nothing touches it now, so neither shot nor ram is used up on it.
 static func _is_down(body: Node) -> bool:
 	return bool(body.call("is_dead"))
 
@@ -5525,7 +5524,7 @@ static func _dealt_of(hit: Dictionary) -> float:
 	return float(result.get("dealt", 0.0))
 
 
-# Every machine the lightning leaps to takes what the rammed one took, so a fast ram is what pays.
+# Every machine the lightning leaps to takes the ram's damage as lightning, so a fast ram is what pays.
 func _ram_the_live_mark(enemy: Node3D, at: Vector3, dealt: float, jumps: int) -> void:
 	var sparks: Effects = effects
 	sparks.ring(at, 2.4, Palette.ARC)

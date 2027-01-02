@@ -1,7 +1,7 @@
 extends RefCounted
 
 # A timed shot marks the machine it hits. The next ram on it, or on one close by, sets the mark off: lightning leaps
-# to three machines around it, and each takes what the rammed one took. So good timing with the gun is paid by rolling in, never by standing off.
+# to three machines around it, with the damage of the ram. So good timing with the gun is paid by rolling in, never by standing off.
 # This holds the marks and draws them. Combat says when a shot hits, when a ram lands and what the lightning does.
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -43,7 +43,7 @@ class Mark:
 	var on: Node3D
 
 
-# One pull of the trigger. Everything it lets fly shares this, and the first machine hit spends it.
+# One shot. Everything it lets fly shares this, and the first machine hit spends it.
 class Shot:
 	var jumps := 0
 
