@@ -966,8 +966,7 @@ function labelOf(lines, at) {
   return lines[at].replace(/->\s*FAIL.*$/, "").trim();
 }
 
-// quirk: Godot names a node without a name by a counter ("@Node3D@8317") that differs from run to run. The
-// counter goes, and a second such node with the same failure is counted, so one more still reads as new.
+// quirk: Godot names an unnamed node by a counter ("@Node3D@8317") that differs in every run; a second one is counted.
 export function failingChecks(output) {
   const labels = new Set(
     output
