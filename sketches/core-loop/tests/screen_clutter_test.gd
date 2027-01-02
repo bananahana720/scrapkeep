@@ -43,7 +43,7 @@ func _frames(count: int) -> void:
 
 
 # The fault to catch: a box holding a number and what it counts, twice over.
-func _plant_stat_boxes() -> Node:
+func _plant_stat_boxes(layer: Node) -> Node:
 	var row := HBoxContainer.new()
 	row.position = Vector2(40.0, 40.0)
 	for words: String in ["Stage", "Time"]:
@@ -55,8 +55,7 @@ func _plant_stat_boxes() -> Node:
 			column.add_child(label)
 		box.add_child(column)
 		row.add_child(box)
-	var screens: CanvasLayer = _game.screens
-	screens.add_child(row)
+	layer.add_child(row)
 	return row
 
 
@@ -64,7 +63,11 @@ func _page(page: String, buttons: Array[String]) -> void:
 	await _frames(SETTLE_FRAMES)
 	var plant: Node = null
 	if T.plant_active("--plant-stat-box"):
-		plant = _plant_stat_boxes()
+		# The screens hide themselves during a run (screens.gd, MENU_STATES), so behind the pause menu nothing on them counts.
+		var layer: Node = _game.screens
+		if page == "pause":
+			layer = _game.get_node("PauseMenu")
+		plant = _plant_stat_boxes(layer)
 		await _frames(2)
 	var seen: Dictionary = WordBudget.clutter(root)
 	var cap: Dictionary = CAPS[page]
