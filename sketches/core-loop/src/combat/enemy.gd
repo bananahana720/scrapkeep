@@ -74,6 +74,9 @@ const HIT_SHOWN_STEPS := 3
 # It is asked every tenth step.
 const WALL_SEEN_M := 2.0
 const WALL_KEPT_M := 3.0
+const WALL_UP := 0.5
+# Between two times it is asked it goes no farther than this. Whoever is farther off was put there.
+const UNASKED_M := 4.0
 # So far from the ground's own height a floor is a built one. On a steep slope a round hull stands up to half of it off.
 const BUILT_M := 0.8
 # A floor so much higher than the ground under it is a built one. It is looked for from so far over a head, this far ahead.
@@ -3699,15 +3702,36 @@ func _wall_ahead() -> bool:
 	var at := global_position
 	# One a wall holds goes nowhere, but it knows where it wants to go. In the middle rank only the table knows that.
 	var way := _lod_steer if lod_tier == LodTier.NEAR else at - _asked_at
+	var from := _asked_at
 	_asked_at = at
 	way.y = 0.0
+	# It was asked at `from` as well, and no step since then has looked for walls.
+	if _whole and lod_tier == LodTier.MID and from.distance_to(at) < UNASKED_M and _wall_between(from, at):
+		global_position = from
+		_asked_at = from
+		soa_dirty = true
+		return true
+	# Along a wall there is none ahead, but the next step may turn to the ball.
+	if target != null and _wall_between(at, at + _flat_to_ball().normalized() * _sees_walls_m()):
+		return true
 	if way.length_squared() < 0.0001:
 		return _floor_ahead(Vector3.ZERO)
-	if _floor_ahead(way.normalized()):
-		return true
-	var reach := radius + (WALL_KEPT_M if lod_tier == LodTier.NEAR else WALL_SEEN_M)
-	var ray := PhysicsRayQueryParameters3D.create(at, at + way.normalized() * reach, 1)
-	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	return _floor_ahead(way.normalized()) or not _met(at, at + way.normalized() * _sees_walls_m()).is_empty()
+
+
+func _sees_walls_m() -> float:
+	return radius + (WALL_KEPT_M if lod_tier == LodTier.NEAR else WALL_SEEN_M)
+
+
+# A slope it can walk up is none.
+func _wall_between(from: Vector3, to: Vector3) -> bool:
+	var hit := _met(from, to)
+	var up: Vector3 = hit.get("normal", Vector3.UP)
+	return up.y < WALL_UP
+
+
+func _met(from: Vector3, to: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
 
 
 func _apply_near_looks() -> void:
