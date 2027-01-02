@@ -3043,7 +3043,40 @@
    "loader": "src/core/ambient_kinds.gd",
    "provenance": {
     "recipe": "tools/blender/ambient/prospector.py",
-    "note": "Ambient life kit (issue #149, wave 17). Authored procedurally in this repository from soft ellipsoids, capsules and swept tubes (tools/blender/ambient/_life.py), one skinned mesh, one vertex-colour material, clips idle, move and react baked in; palette, height and triangle band read from src/core/ambient_kinds.gd; no imported mesh, texture or scan. assets/models/ambient/ambient.PROVENANCE.txt. sha256 4ac602f901efdae45402dd6912cd236005c28e10b611f6bc5719f0fc37de6b97"
+    "note": "Generated with Tripo H3.5 in January 2027 from a picture of a kneeling old badger in a felt hat, made there too. Made under Tripo's paid terms (5.2: the outputs belong to whoever made them). Pan and hammer are drawn by hand in Blender. The skin kept in tools/blender/ambient/skins/prospector.glb is that model at 10,036 triangles with colour, normals, roughness and shade baked at 2k; the recipe gives it joints and the clips idle, move and react. sha256 0c9d5976a4f32c9ebc2ec502dc07ca8f37dcd97eb8cf8a811f02001924c533ba"
+   }
+  },
+  {
+   "id": "ambient_prospector_t_color",
+   "path": "res://assets/models/ambient/prospector_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/prospector.py",
+    "note": "A picture inside prospector.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ambient_prospector_t_normal",
+   "path": "res://assets/models/ambient/prospector_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/prospector.py",
+    "note": "A picture inside prospector.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "ambient_prospector_t_orm",
+   "path": "res://assets/models/ambient/prospector_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/ambient_kinds.gd",
+   "provenance": {
+    "recipe": "tools/blender/ambient/prospector.py",
+    "note": "A picture inside prospector.glb as Godot writes it out beside the model."
    }
   },
   {
@@ -74840,6 +74873,9 @@
   "ambient_net_weaver",
   "ambient_pit_burro",
   "ambient_prospector",
+  "ambient_prospector_t_color",
+  "ambient_prospector_t_normal",
+  "ambient_prospector_t_orm",
   "ambient_puddle_toad",
   "ambient_tube_bat",
   "ambient_weir_keeper",
