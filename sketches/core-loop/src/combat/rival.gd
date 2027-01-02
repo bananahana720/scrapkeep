@@ -70,7 +70,8 @@ var _lean := 0.0
 var _lean_way := Vector3.FORWARD
 var _in_reach := 0.0
 var _out_of_reach := 0.0
-var _met_for := 0.0
+# Seconds of this meeting since the two are at it.
+var met_for := 0.0
 var _on_ground_for := 0.0
 var _rolled_for := 0.0
 var _hold_left := 0.0
@@ -119,9 +120,9 @@ func _watch(delta: float) -> void:
 	started = started or _may_start()
 	if leaving or not started:
 		return
-	_met_for += delta
+	met_for += delta
 	_hold_the_rest(delta)
-	if (meeting == 1 and _met_for >= MEETING_S) or (place.has("ends_past_z") and _ball().z > float(place.ends_past_z)):
+	if (meeting == 1 and met_for >= MEETING_S) or (place.has("ends_past_z") and _ball().z > float(place.ends_past_z)):
 		break_off()
 
 
@@ -348,7 +349,7 @@ func fight_left() -> float:
 
 # Half of what this fight asks is done, or half the time of a meeting has gone: a slow fight gets its harder half too.
 func in_harder_half() -> bool:
-	return fight_left() <= HARDER_HALF or _met_for >= MEETING_S * HARDER_HALF
+	return fight_left() <= HARDER_HALF or met_for >= MEETING_S * HARDER_HALF
 
 
 # It is met twice, so the harder half of the second fight may have a tune of its own.

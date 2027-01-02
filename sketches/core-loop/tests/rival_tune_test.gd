@@ -138,8 +138,8 @@ func _slow_fight(meeting: int) -> void:
 	crane.meet(meeting)
 	crane.started = true
 	var heard: Array[String] = []
-	for seconds: float in [Rival.MEETING_S * 0.45, Rival.MEETING_S * 0.1]:
-		crane._watch(seconds)
+	for share: float in [0.45, 0.55]:
+		crane.met_for = Rival.MEETING_S * share
 		await _look()
 		_hold(HOLD_S)
 		heard.append(_pack())
