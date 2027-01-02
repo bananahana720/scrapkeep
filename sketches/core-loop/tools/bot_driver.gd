@@ -2135,7 +2135,7 @@ func _approach(s, ball: Vector3) -> Vector3:
 		_climb_for = s.id
 		_climb.clear()
 		if climb_thinker != null:
-			climb_thinker.asks.erase("site")
+			climb_thinker.take_back("site")
 		_route.clear()
 		if engage_by > ENGAGE_BY:
 			_route = _graph_path(ball, at)
@@ -2211,7 +2211,7 @@ func climb_grid_start(from: Vector3, to: Vector3) -> Dictionary:
 	var hi := Vector2(maxf(from.x, to.x), maxf(from.z, to.z)) + Vector2.ONE * CLIMB_PAD
 	var nx := int(ceilf((hi.x - lo.x) / CLIMB_STEP)) + 1
 	var nz := int(ceilf((hi.y - lo.y) / CLIMB_STEP)) + 1
-	return {"map": game.ctx.terrain.map(), "lo": lo, "hi": hi, "nx": nx, "nz": nz, "hx": 2 * nx - 1, "hz": 2 * nz - 1,
+	return {"map": _land_now(), "lo": lo, "hi": hi, "nx": nx, "nz": nz, "hx": 2 * nx - 1, "hz": 2 * nz - 1,
 		"half": PackedFloat32Array(), "kickers": [], "mouths": []}
 
 
@@ -2526,14 +2526,19 @@ func climb_search(from: Vector3, to: Vector3) -> Callable:
 
 # The ball has rolled on since the robot asked.
 func climb_from(_asked: Vector3) -> Vector3:
-	return game.player.ball_position()
+	var player: PlayerBall = game.player
+	return player.ball_position()
+
+
+func _land_now() -> RefCounted:
+	return game.ctx.terrain.map()
 
 
 # The two corners of the map to make, or nothing when the one we have reaches far enough.
 func climb_need(from: Vector3, to: Vector3) -> Array:
 	var lo_need := Vector2(minf(from.x, to.x), minf(from.z, to.z))
 	var hi_need := Vector2(maxf(from.x, to.x), maxf(from.z, to.z))
-	if not _climb_cache.is_empty() and _climb_cache["map"] == game.ctx.terrain.map():
+	if not _climb_cache.is_empty() and _climb_cache["map"] == _land_now():
 		var clo: Vector2 = _climb_cache["lo"]
 		var chi: Vector2 = _climb_cache["hi"]
 		if lo_need.x >= clo.x + 8.0 and lo_need.y >= clo.y + 8.0 and hi_need.x <= chi.x - 8.0 and hi_need.y <= chi.y - 8.0:
@@ -3964,7 +3969,7 @@ func _fight_way_up(ball: Vector3, at: Vector3, delta: float) -> Vector3:
 func _drop_fight_way() -> void:
 	_fight_climb.clear()
 	if climb_thinker != null:
-		climb_thinker.asks.erase("fight")
+		climb_thinker.take_back("fight")
 
 
 func _kicker_jump(ball: Vector3) -> void:

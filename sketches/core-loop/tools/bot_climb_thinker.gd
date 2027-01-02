@@ -39,7 +39,7 @@ class Job extends RefCounted:
 
 	func fetch() -> void:
 		if _id != -1:
-			WorkerThreadPool.wait_for_task_completion(_id)
+			var _failed := WorkerThreadPool.wait_for_task_completion(_id)
 			_id = -1
 
 
@@ -56,6 +56,10 @@ func forget() -> void:
 	if _way != null:
 		_left.append(_way)
 		_way = null
+
+
+func take_back(who: String) -> void:
+	var _was_asked := asks.erase(who)
 
 
 func want_map(driver: BotDriver, from: Vector3, to: Vector3) -> void:
@@ -107,7 +111,7 @@ func _hand_over(driver: BotDriver) -> void:
 	var found: Array = _way.made
 	_way = null
 	if is_same(asks.get(_way_for), _way_ask):
-		asks.erase(_way_for)
+		take_back(_way_for)
 		driver.take_way(_way_for, driver.decode_climb_ids(found[0], found[1]))
 
 
