@@ -66,7 +66,7 @@ func _shoot(dir: Vector3, bolt_radius: float, machines: Array) -> Array:
 
 
 func _test_far_machines_are_not_asked() -> void:
-	var machines: Array = []
+	var machines: Array[Counted] = []
 	for i in FAR_MACHINES:
 		machines.append(_machine(Vector3.FORWARD.rotated(Vector3.UP, TAU * i / FAR_MACHINES) * (12.0 + i)))
 	var near := _machine(Vector3.FORWARD * 2.0)
@@ -74,10 +74,10 @@ func _test_far_machines_are_not_asked() -> void:
 	var hits := _shoot(Vector3.FORWARD, 0.25, machines)
 	var asked := 0
 	for i in FAR_MACHINES:
-		asked += (machines[i] as Counted).asked
-	_t.eq("far machines asked whether they are dead", asked, 0)
-	_t.eq("the near machine behind them in the list is hit", hits, [[near, ""]])
-	for machine: Counted in machines:
+		asked += machines[i].asked
+	var _far := _t.eq("far machines asked whether they are dead", asked, 0)
+	var _near := _t.eq("the near machine behind them in the list is hit", hits, [[near, ""]])
+	for machine in machines:
 		machine.free()
 
 
@@ -103,5 +103,5 @@ func _edge(label: String, dir: Vector3, bolt_radius: float, reach: float, machin
 		for weak: Dictionary in machine.weak:
 			weak["at"] = at
 		var want: Array = [] if out > 0.0 else [[machine, "" if machine.weak.is_empty() else "vent"]]
-		_t.eq("%s, a hair %s" % [label, "too far" if out > 0.0 else "inside"], _shoot(dir, bolt_radius, [machine]), want)
+		var _told := _t.eq("%s, a hair %s" % [label, "too far" if out > 0.0 else "inside"], _shoot(dir, bolt_radius, [machine]), want)
 	machine.free()

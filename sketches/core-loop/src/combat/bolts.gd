@@ -1011,7 +1011,8 @@ func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, candidates: Ar
 	for enemy in candidates:
 		if not is_instance_valid(enemy):
 			continue
-		var machine := enemy as EnemyBase
+		var body: Node3D = enemy
+		var machine := body as EnemyBase
 		# Most machines stand nowhere near the bolt, so they are let go before anything else is asked of them.
 		# A weak point may hang far from its machine, so one that shows any is always looked at in full.
 		if machine != null:
@@ -1020,7 +1021,6 @@ func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, candidates: Ar
 				continue
 		if enemy.is_dead() or (not exclude.is_empty() and enemy.get_instance_id() in exclude):
 			continue
-		var body: Node3D = enemy
 		var centre := body.global_position
 		var mid_d2 := centre.distance_squared_to(mid)
 		var weak_list: Array = machine.weak_points() if machine != null else enemy.weak_points()
