@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s fixed-fps=360
+# smoke: solo timeout=600s fixed-fps=15
 extends SceneTree
 
 # In the real game: eight chasers, run by their own code, round a ball beside an awake Warden, with

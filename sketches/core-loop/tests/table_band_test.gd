@@ -6,6 +6,7 @@ extends SceneTree
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 const WardenMusic := preload("res://src/presentation/warden_music.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
@@ -34,9 +35,11 @@ class Table:
 	func _init(bus: GameEvents) -> void:
 		events = bus
 
-	func shoot(id: String) -> void:
+	func shoot(id: String, thrown := false) -> void:
 		var before := rules.phase
-		if rules.shoot(id):
+		if rules.shoot(id, thrown):
+			if thrown:
+				events.table_throw_paid.emit(rules.thrown_pay())
 			events.table_shot.emit(id, Vector3.ZERO, rules.mult)
 			_tell(before)
 
@@ -51,6 +54,13 @@ class Table:
 			_tell(before)
 			if rules.phase == TableRules.MODE:
 				events.table_rises.emit(rules.peak_share())
+
+	func bank(id: String) -> float:
+		var reached := rules.mult
+		var pay := rules.bank(id)
+		if pay > 0.0:
+			events.table_chain_ended.emit(reached, pay)
+		return pay
 
 	# The time of the mode or the peak is over.
 	func time_out() -> void:
@@ -105,6 +115,9 @@ func _run() -> void:
 	await _no_gap_after_a_warden()
 	await _the_parks_own_record()
 	await _no_gap_after_the_parks_own_record()
+	await _banked_peak()
+	await _thrown_in_peak()
+	await _one_long_loop()
 	quit(t.verdict())
 
 
@@ -578,6 +591,83 @@ func _no_gap_after_the_parks_own_record() -> void:
 	audio.radio_release()
 	_eq("no silence after the park's own Warden record", [_silence(audio, 4.0), audio.ace.mode], [0, "level"])
 	await _close(game)
+
+
+# The pot is banked late in the peak and no machine is beaten after it: the chain ends with nothing, but the peak paid.
+# One that is banked before the peak says nothing about it.
+func _banked_peak() -> void:
+	for late: bool in [true, false]:
+		var game := _boot()
+		var audio := game.audio
+		var table := Table.new(game.events)
+		table.mode()
+		_play(audio, 2.5)
+		table.beat(TableRules.PEAK_WRECKS - (0 if late else 1))
+		_play(audio, 2.0)
+		var paid := table.bank("a")
+		if not late:
+			table.beat(1)
+			var _lost := table.rules.lose()
+			_play(audio, 2.0)
+		var from := audio.ace.clock
+		table.time_out()
+		_play(audio, 4.0)
+		_eq("a pot banked %s the peak %s" % ["in" if late else "before", "brings its cadence" if late else "brings none"],
+			[paid > 0.0, table.rules.phase, "return" in _names(_came(audio.ace, from))], [true, "", late])
+		await _close(game)
+
+
+# A machine thrown through a shot is all that the peak pays. One thrown before the peak says nothing about it.
+func _thrown_in_peak() -> void:
+	for late: bool in [true, false]:
+		var game := _boot()
+		var audio := game.audio
+		var table := Table.new(game.events)
+		table.mode()
+		_play(audio, 2.5)
+		if not late:
+			table.shoot("d", true)
+		table.beat(TableRules.PEAK_WRECKS)
+		_play(audio, 2.0)
+		if late:
+			table.shoot("d", true)
+		var _lost := table.rules.lose()
+		_play(audio, 2.0)
+		var from := audio.ace.clock
+		table.time_out()
+		_play(audio, 4.0)
+		_eq("a throw through a shot %s the peak %s" % ["in" if late else "before", "brings its cadence" if late else "brings none"],
+			[table.rules.phase, "return" in _names(_came(audio.ace, from))], ["", late])
+		await _close(game)
+
+
+# A park whose tune is one long loop keeps it through a mode and a peak. Only the parks beyond the last stage have one.
+func _one_long_loop() -> void:
+	ParkDefs.reset(ParkDefs.PARKS, true)
+	var game := _boot()
+	var audio := game.audio
+	game.flow.enter_stage(7, Vector3.ZERO, false)
+	_play(audio, 4.0)
+	var from := audio.ace.clock
+	var table := Table.new(game.events)
+	table.mode()
+	var silent := _silence(audio, 3.0)
+	table.beat(TableRules.PEAK_WRECKS)
+	silent += _silence(audio, 3.0)
+	table.time_out()
+	silent += _silence(audio, 4.0)
+	_eq("a park of one long loop plays on through the table's mode", [audio.ace.flat, silent, _came(audio.ace, from)], [true, 0, []])
+	audio.begin_moment("jukebox", "bay_jukebox", "secret-after-hours")
+	_play(audio, 3.0)
+	var jukebox := _pack(audio)
+	table = Table.new(game.events)
+	table.mode()
+	_play(audio, 3.0)
+	table.time_out()
+	_play(audio, 4.0)
+	_eq("and so does a jukebox tune there", [jukebox, _pack(audio)], ["secret_after_hours", "secret_after_hours"])
+	await _close(game)
+	ParkDefs.reset()
 
 
 # Steps of 1024 frames in which the band can't be heard.

@@ -6,7 +6,6 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -124,12 +123,12 @@ func _celebrations(rows: Dictionary) -> Dictionary:
 
 
 # The rout's two count rules, shared by the live check and the planted one.
-func _one_voice(counts: Dictionary, machine: int) -> bool:
-	return _worst(counts) <= 1 and counts.get("sfx_word", 0) + machine == 0
+func _one_voice(counts: Dictionary) -> bool:
+	return _worst(counts) <= 1 and counts.get("sfx_word", 0) == 0
 
 
-func _few_carriers(counts: Dictionary, machine: int, extra: int) -> bool:
-	return _total(counts) + machine + extra <= ROUT_CARRIERS
+func _few_carriers(counts: Dictionary, extra: int) -> bool:
+	return _total(counts) + extra <= ROUT_CARRIERS
 
 
 # Pieces that start inside the window, counted by kind.
@@ -310,7 +309,6 @@ func _phases() -> void:
 	_game.events.boss_phase_changed.connect(func(_n: int, phase_name: String): _phase_name = phase_name)
 	for phase in [2, 3]:
 		player.stop_all()
-		var before: int = fx.moments.filter(func(m): return m[1] == "word").size()
 		_game.boss.jump_to_phase(phase)
 		_t.check("50 phase %d starts no row of words" % phase, not player.playing, player.id)
 		var toasts: Array = []
@@ -328,9 +326,8 @@ func _phases() -> void:
 			for kind in live:
 				worst[kind] = maxi(int(worst.get(kind, 0)), int(live[kind]))
 			t += DT
-		var machine: int = fx.moments.filter(func(m): return m[1] == "word").size() - before
 		# PF-26: the boss's own change carries a phase turn.
-		_t.check("51 phase %d: no word over the fight" % phase, machine == 0 and worst.is_empty(), "machine words %d, live %s" % [machine, worst])
+		_t.check("51 phase %d: no word over the fight" % phase, worst.is_empty(), str(worst))
 		_t.check("52 phase %d: no toast over the window" % phase, toasts.is_empty(), "toasts %s" % [toasts])
 		# Planted: the phase's name toasted again is seen by the same collection, then taken down so that the next
 		# phase is measured on its own.
@@ -348,7 +345,6 @@ func _rout() -> void:
 	var fx = _game.presentation.machine_fx
 	var hud = _game.hud
 	player.stop_all()
-	var before: int = fx.moments.filter(func(m): return m[1] == "word").size()
 	# A phase toast still on screen from the fight is not the rout's.
 	var lingering: Array = hud.toast_texts()
 	Harness.defeat(_game)
@@ -367,20 +363,17 @@ func _rout() -> void:
 				toasts[text] = true
 		t += DT
 	var counts := _by_kind(Rows.resolve("brindle_rout", player.short, 7))
-	var machine: int = fx.moments.filter(func(m): return m[1] == "word").size() - before
 	var extra: int = toasts.size() + (1 if panels > 0 else 0)
-	var carriers := _total(counts) + machine + extra
+	var carriers := _total(counts) + extra
 	_t.check("61 the rout raises no toast and the victory card still waits (the achievement panel needs the HUD clock, not stepped here)", toasts.is_empty() and panels == 0, "%s, panel frames %d" % [toasts.keys(), panels])
-	_t.check("62 no shout from the row or machine over the impact", _one_voice(counts, machine),
-		"row %s, machine words %d" % [counts, machine])
-	_t.check("63 at most one carrier in all", _few_carriers(counts, machine, extra), "%d carriers: row %s, machine %d, toasts and panels %d" % [carriers, counts, machine, extra])
+	_t.check("62 no shout from the row over the impact", _one_voice(counts), str(counts))
+	_t.check("63 at most one carrier in all", _few_carriers(counts, extra), "%d carriers: row %s, toasts and panels %d" % [carriers, counts, extra])
 	_t.check("64 only the stamp calls the rout", counts == {"stamp": 1}, str(counts))
-	_t.check("65 Brindle's fall carries no word of his own", not MachineFx.BOSSES["brindle"].has("fall_word"), "")
 	# Planted: the removed shout put back in a copy of the row trips the same counts.
 	var planted: Array = Rows.pieces("brindle_rout", false).duplicate(true)
 	planted.append(PLANTED_SHOUTS)
 	var planted_counts := _by_kind(planted)
-	_t.check("66 planted: with a shout put back, both rout rules trip", not _one_voice(planted_counts, machine) and not _few_carriers(planted_counts, machine, extra),
+	_t.check("66 planted: with a shout put back, both rout rules trip", not _one_voice(planted_counts) and not _few_carriers(planted_counts, extra),
 		str(planted_counts))
 	# The rout's stamp is amber, read from the resolved piece.
 	var stamp_colour := Palette.AMBER

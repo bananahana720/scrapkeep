@@ -3,6 +3,7 @@
 # guards: src/world/table_rules.gd banks
 # guards: src/world/table_rules.gd lose
 # guards: src/world/park_table.gd _bank
+# guards: src/world/park_table.gd _shoot
 # guards: src/world/park_table.gd _on_blow
 # guards: src/world/park_table.gd _show_cog
 extends SceneTree
@@ -115,6 +116,8 @@ func _in_park() -> void:
 		g.free()
 		return
 	var _e: Variant = g.events.table_chain_ended.connect(func(reached: int, pay: float) -> void: told.append([reached, pay, _cogs_had()]))
+	var paid: Array[float] = []
+	var _p: Variant = g.events.table_throw_paid.connect(func(pay: float) -> void: paid.append(pay))
 	var _b: Variant = g.events.player_blow.connect(func(blow: Dictionary) -> void: blows.append(float(blow.lost)))
 	var shot := table.shots()[3]
 	var other := table.shots()[4]
@@ -143,6 +146,7 @@ func _in_park() -> void:
 	var high: Vector3 = shot.at + Vector3.UP * 3.0
 	var before := _cogs_had()
 	table.thrown(high + Vector3.LEFT * 10.0, high + Vector3.RIGHT * 10.0)
+	_ok = t.eq("nor does it pay for the throw", paid, [])
 	_ok = t.check("a thrown machine through a made shot banks nothing", told.is_empty() and rules.pot == pot and rules.mult == 2 and _cogs_had() == before, str(told))
 
 	before = _cogs_had()
@@ -200,6 +204,12 @@ func _in_park() -> void:
 	pot = rules.pot
 	run.damage(5.0, "test")
 	_ok = t.check("a blow takes the pot where no moves count", pot > 0.0 and rules.pot == 0.0, str(rules.pot))
+
+	# The band asks for this at the end of a peak.
+	high = _table().shots()[0].at + Vector3.UP * 3.0
+	before = _cogs_had()
+	_table().thrown(high + Vector3.LEFT * 10.0, high + Vector3.RIGHT * 10.0)
+	_ok = t.check("a machine thrown through an open shot pays at once and tells it", paid == [rules.thrown_pay()] and _cogs_had() > before, "%s, cogs %d to %d" % [paid, before, _cogs_had()])
 	g.free()
 
 
@@ -220,13 +230,17 @@ func _hanging(table: ParkTable) -> Array:
 	return table.shots().filter(func(s: ParkTable.Shot) -> bool: return s.cog != null and s.cog.visible).map(func(s: ParkTable.Shot) -> String: return s.id)
 
 
-# Cogs taken and cogs lying.
+# Cogs taken, cogs lying and cogs still to come out: the field lets only so many fall in one step.
 func _cogs_had() -> int:
 	var field: Object = g.ctx.build.get(&"scrap")
 	var lying: Dictionary = field.get(&"_cogs")
 	var out: int = g.ctx.run.get(&"cogs")
 	for item: Variant in lying:
 		out += int(lying[item])
+	for queue: StringName in [&"_to_fall", &"_to_burst"]:
+		var waiting: Array = field.get(queue)
+		for piece: Object in waiting:
+			out += int(piece.get(&"cogs"))
 	return out
 
 

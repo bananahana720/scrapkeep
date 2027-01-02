@@ -5,6 +5,7 @@ extends Node3D
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
+const Spring := preload("res://src/core/spring.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -146,6 +147,9 @@ const LAMP_RATE := Vector2(14.0, 5.0)
 const SWING_AT := 0.86
 const LEAN := 0.022
 const LEAN_MAX := 0.16
+# The hardest push it feels, in metres a second each second, and the most speed that one tick can take or give.
+const PUSH_MAX := 30.0
+const JERK_MAX := PUSH_MAX / 90.0
 const TREMBLE := 0.010
 const STRAIN := 0.045
 const STRAIN_LIFT := 0.1
@@ -280,6 +284,7 @@ var _tug := 0.0
 # So far its drum has turned, in radians, told by whoever pays out the chain.
 var reeled := 0.0
 var _lean_speed := Vector2.ZERO
+var _push_room := JERK_MAX
 # How much of its waiting it shows, 0 to 1.
 var _waits := 0.0
 var _chip := -1.0
@@ -705,6 +710,7 @@ func settle() -> void:
 	_tug = 0.0
 	reeled = 0.0
 	_lean_speed = Vector2.ZERO
+	_push_room = JERK_MAX
 	_waits = 0.0
 	_load = 1.0
 	_throws_at = 1.0
@@ -933,7 +939,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_tick = delta
 	_stand_on_ground(delta)
-	_travel(delta)
+	travel(delta)
 	var next := _choose(delta)
 	if next != _pose:
 		# A warning that ends out of the blue has no blow under way: that starts from where the machine is drawn.
@@ -1324,7 +1330,7 @@ func _aim() -> void:
 
 
 # Wheels turn with the ground they cover. The body leans back when it pulls away and nods when it stops.
-func _travel(delta: float) -> void:
+func travel(delta: float) -> void:
 	var at := enemy.global_position
 	if _last_at == Vector3.INF or delta <= 0.0:
 		_last_at = at
@@ -1342,12 +1348,23 @@ func _travel(delta: float) -> void:
 			var turned: float = FREE_SPIN * delta if free else step.z / _row.rolls[i]
 			_wheels[i] = fposmod(_wheels[i] + turned, TAU)
 	var speed := -step.z / delta
-	var push := clampf((speed - _speed) / delta, -30.0, 30.0) if _last_at != Vector3.INF else 0.0
+	# A stop within one tick pushes as hard at every frame rate.
+	_push_room = minf(_push_room + PUSH_MAX * delta, JERK_MAX)
+	var change := clampf(speed - _speed, -_push_room, _push_room)
+	_push_room -= absf(change)
+	var push := change / delta
 	_speed = speed
 	var sway := EnemyMotion.motion_scale
 	var want := Vector2(push * LEAN, 0.0) * sway
-	_lean_speed += ((want - _lean) * TURN_SPRING - _lean_speed * (SPRUNG_DAMP if _sprung_bone >= 0 else TURN_DAMP)) * minf(delta, 1.0 / 30.0)
-	_lean = (_lean + _lean_speed * delta).limit_length(LEAN_MAX)
+	var swing := Spring.over(TURN_SPRING, SPRUNG_DAMP if _sprung_bone >= 0 else TURN_DAMP, delta)
+	var gap := _lean - want
+	_lean = (want + gap * swing.x + _lean_speed * swing.y).limit_length(LEAN_MAX)
+	_lean_speed = gap * swing.z + _lean_speed * swing.w
+
+
+# How far it leans on its springs, forward and sideways, in radians.
+func leaning() -> Vector2:
+	return _lean
 
 
 # How fast it is drawn driving, forward.
