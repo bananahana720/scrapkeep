@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "ffc5f55e26796f58df9c354f74587536be59dfc8a699a77260c92d266e318fbf",
+  "bake_sha256": "bdb19490d0b46d0e81a691fa576de493af646f35543b9ae2ef2fc5145752d3dc",
   "beacon_ok": true,
   "breaches": [
     {
@@ -24,7 +24,7 @@
   "bytes": 946842,
   "edges": 305105,
   "files": {
-    "deposits.bin": "82d5d7a49accc8cf1ab28938a7d09d1246d2da78fea4d2e6ff4a2b8566a84df2"
+    "deposits.bin": "5c0c2ccfdcdac50855c00e0188d274d3dedcf8e95e9007e2cc586c9f469ee327"
   },
   "first_failed": "",
   "flags": {
@@ -43,7 +43,7 @@
   "longest_est_m": 2458,
   "map": "park_sinkhole",
   "nodes": 40423,
-  "park_sha256": "acfc396a43b2d618ef14db7c34bf6cad65e86ed5bfba4e6ad250fb57fa26b173",
+  "park_sha256": "aa30ab9e0b4806714e93119eef14d18c2a5d644dadfb4279efc4a438d1b955a5",
   "pockets": [
     {
       "clear_ring": [],
@@ -157,14 +157,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 155,
-      "d_spawn": 962,
-      "detour_m": 71,
+      "d_landmark": 140,
+      "d_spawn": 963,
+      "detour_m": 58,
       "door_at": [
-        64,
-        224
+        48,
+        232
       ],
-      "door_m": 71,
+      "door_m": 58,
       "flags": [
         "open",
         "door_ok",

@@ -20,6 +20,9 @@ extends SceneTree
 #         under cruise and broke it 0 of 18 times. The seep now stands mid-deck (120, 530) facing north.
 #   back  as above, but also behind both side walls (the first-win rooms keep the centreline).
 #
+# road  In a park that lists its roads, no room stands in one (ROAD_M): a cache moved out from under a cliff once
+#       narrowed the Sinkhole's road out, and a ball in its lane fell from 20 to 3 m/s on the side wall.
+#
 # Planted: two faces on the edge of a drop fail the mouth check; the radio's first slot_fin_far draft, square
 # north beside the fin, fails the side-wall back check; a hidden room on the Dam's west rim that faced
 # the canyon, its back to the rim wall, fails the back check; so does a face under one of the Flume's cliffs, and one
@@ -37,6 +40,12 @@ const RISE_M := 4.0
 const BACK_M := 20.0
 const RUN_M := 16.0
 const CLIMB_M := 2.0
+# How far a room's corner may reach over the edge of a road, where the floor already curves up to the wall.
+const ROAD_M := 1.0
+# A road opens into a hall at its ends, and a room may stand there: nobody rolls on past it.
+const ROAD_END_M := 12.0
+# The cache that stood in the road out.
+const OLD_BALCONY := Vector2(71.0, 222.0)
 # Faces that must fail, in the ground as it is: two on the edge of a drop, one under a cliff, one before a cliff.
 const EDGES: Array[Vector2] = [Vector2(-260.0, -500.0), Vector2(-240.0, 80.0)]
 const UNDER_CLIFF := Vector2(-300.0, -180.0)
@@ -91,10 +100,11 @@ func _run() -> void:
 			var rise := _rise(game, at, face)
 			_t.check("%s %s opens onto reachable ground" % [map_id, row["row"]], rise <= RISE_M,
 				"ground rises %.1f m within %.0f m of its face %s" % [rise, NEAR_M, face])
+			_clear_of_roads(m.park, "%s %s" % [map_id, row["row"]], at, face)
 			var back := _back_rise(game, at, face)
 			_t.check("%s %s stands clear of a ledge above" % [map_id, row["row"]], back <= RISE_M,
 				"ground rises %.1f m within %.0f m behind its back wall" % [back, BACK_M])
-		spots += _secret_spots(game, map_id)
+		spots += _secret_spots(game, map_id, m.park)
 		if map_id == "park_dam":
 			for edge in EDGES:
 				var drop := _drop(game, edge, Vector2(0.0, 1.0))
@@ -103,6 +113,9 @@ func _run() -> void:
 			_t.check("planted: the radio's slot_fin_far draft fails the side-wall back check", fin > RISE_M, "%.1f m" % fin)
 			var rim := _back_rise(game, _front(OLD_RIM), _face(OLD_RIM), true)
 			_t.check("planted: the west rim's room facing the canyon fails the back check", rim > RISE_M, "%.1f m" % rim)
+		if map_id == "park_sinkhole":
+			var over := _over_road(m.park, OLD_BALCONY, Vector2(1.0, -1.0).normalized())
+			_t.check("planted: the cache that stood in the road out fails the road check", over > ROAD_M, "%.1f m" % over)
 		if map_id == "park_flume":
 			var north := _rise(game, AT_CLIFF, Vector2(0.0, -1.0))
 			_t.check("planted: a face turned to a cliff fails", north > RISE_M, "%.1f m" % north)
@@ -145,7 +158,7 @@ func _back_rise(game, at: Vector2, face: Vector2, sides := false) -> float:
 
 # Every secret spot on this park from the tables: each find's spots, the timed door and the first-win
 # rooms (a room has no face of its own, so it takes the cache rule's).
-func _secret_spots(game, map_id: String) -> int:
+func _secret_spots(game, map_id: String, park: Dictionary) -> int:
 	var rows := []
 	var finds := Secrets.all_finds()
 	for id: String in finds:
@@ -171,6 +184,7 @@ func _secret_spots(game, map_id: String) -> int:
 		var rise := _rise(game, at, face)
 		_t.check("%s %s opens onto reachable ground" % [map_id, row["name"]], rise <= RISE_M,
 			"ground rises %.1f m within %.0f m of its face %s" % [rise, NEAR_M, face])
+		_clear_of_roads(park, "%s %s" % [map_id, row["name"]], at, face)
 		var back := _back_rise(game, at, face, not row.get("room", false))
 		_t.check("%s %s stands clear of a ledge above" % [map_id, row["name"]], back <= RISE_M,
 			"ground rises %.1f m within %.0f m behind its back wall" % [back, BACK_M])
@@ -178,6 +192,46 @@ func _secret_spots(game, map_id: String) -> int:
 		_t.check("%s %s has a level run-up" % [map_id, row["name"]], drop <= CLIMB_M,
 			"ground lies %.1f m below its floor within %.0f m of its face %s" % [drop, RUN_M, face])
 	return rows.size()
+
+
+func _clear_of_roads(park: Dictionary, what: String, at: Vector2, face: Vector2) -> void:
+	var over := _over_road(park, at, face)
+	if over > -INF:
+		_t.check("%s stands beside the roads" % what, over <= ROAD_M, "%.1f m over the edge" % over)
+
+
+# How far the room with its face at `at` reaches over the edge of the nearest road; -INF where the park lists none.
+func _over_road(park: Dictionary, at: Vector2, face: Vector2) -> float:
+	var side := Vector2(-face.y, face.x)
+	var over := -INF
+	for road: Dictionary in _roads(park):
+		var points: Array = road["points"]
+		var start := Vector2(points[0][0], points[0][1])
+		var end := Vector2(points[-1][0], points[-1][1])
+		for i in points.size() - 1:
+			var from := Vector2(points[i][0], points[i][1])
+			var to := Vector2(points[i + 1][0], points[i + 1][1])
+			for deep: float in [0.0, Activities.WALL_DEPTH * 0.5, Activities.WALL_DEPTH]:
+				for lane: float in [-Activities.WALL_HALF_W, 0.0, Activities.WALL_HALF_W]:
+					var p := at - face * deep + side * lane
+					if minf(p.distance_to(start), p.distance_to(end)) < ROAD_END_M:
+						continue
+					over = maxf(over, float(road["half_m"]) - p.distance_to(Geometry2D.get_closest_point_to_segment(p, from, to)))
+	return over
+
+
+func _roads(node: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if node is Dictionary:
+		var row: Dictionary = node
+		if row.has("half_m") and row.has("points"):
+			out.append(row)
+		for key: Variant in row:
+			out.append_array(_roads(row[key]))
+	elif node is Array:
+		for item: Variant in node as Array:
+			out.append_array(_roads(item))
+	return out
 
 
 # Where the room's face stands: the spot moved CACHE_LANE_OFFSET out along its face (activities.gd).
