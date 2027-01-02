@@ -2,6 +2,7 @@
 extends SceneTree
 # guards: src/ui/hud.gd confirm_kit _tools _process
 
+const KitArrival := preload("res://src/ui/kit_arrival.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Cards := preload("res://src/core/trees/world_one_cards.gd")
@@ -202,7 +203,7 @@ func _process(_delta: float) -> bool:
 		"held":
 			if _wait == 3:
 				var open: bool = _ws.pick.is_open()
-				var seal = _ws.pick.prize()
+				var seal: KitArrival = _ws.pick.prize()
 				_report("the cards come down as instruments clear", open and paused and seal.opening() and seal.is_visible_in_tree() and _game.hud.ability_bar.get_parent().modulate.a == 0.0,
 					"open %s, opening %s" % [open, seal.opening()])
 				_slot = String(_ws.pick.cards()[0].node.key)
