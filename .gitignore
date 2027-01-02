@@ -3,7 +3,8 @@ dist/
 .private/
 .env
 .env.*
-artifacts/local/
+artifacts/*
+!artifacts/README.md
 npm-debug.log*
 .DS_Store
 __pycache__/
@@ -18,7 +19,6 @@ leads.lock
 .claude/worktrees/
 native/.godot/
 native/**/*.import
-artifacts/anim-pilot/
 
 # Command receipts written by the pstack capture tool
 .pstack/
