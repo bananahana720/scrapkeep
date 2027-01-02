@@ -1,4 +1,5 @@
 import os from "node:os";
+import { parseShardSpec, partitionRoundRobin } from "../lib/shard.ts";
 import fairnessLines from "./fairness.json" with { type: "json" };
 
 export const PILOTS = [
@@ -236,10 +237,7 @@ function base(def, col, i, persona, wardenPersona, parkPersona, doc = null, tune
 
 export function shardJobs(jobs, spec) {
   if (!spec) return jobs;
-  const m = /^(\d+)\/(\d+)$/.exec(spec);
-  if (!m || Number(m[1]) < 1 || Number(m[1]) > Number(m[2]))
-    throw new Error("--shard must be i/n with 1 <= i <= n");
-  return jobs.filter((_, k) => k % Number(m[2]) === Number(m[1]) - 1);
+  return partitionRoundRobin(jobs, parseShardSpec(spec, "1/3"));
 }
 
 export function botArgs(job, out) {

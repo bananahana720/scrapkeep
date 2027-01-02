@@ -62,7 +62,12 @@ import {
 } from "./ui-audit.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
-import { ENGINE_TESTS, discoverCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { ENGINE_TESTS, discoverCiTestFiles } from "./ci/node-tests.mjs";
+import {
+  assertShardSpec,
+  parseShardSpec,
+  shuffleDeterministic as shuffleFiles,
+} from "./lib/shard.ts";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
@@ -348,21 +353,7 @@ export function parseArgs(argv) {
     else if (arg === "--ci-godot-only") options.ciGodotOnly = true;
     else if (arg === "--shard") {
       if (i + 1 >= argv.length) throw new Error("--shard requires INDEX/TOTAL");
-      const raw = argv[++i];
-      if (!/^\d+\/\d+$/.test(raw)) {
-        throw new Error(`--shard must be INDEX/TOTAL (for example 1/2); got "${raw}"`);
-      }
-      const [index, total] = raw.split("/").map(Number);
-      if (
-        !Number.isSafeInteger(index) ||
-        !Number.isSafeInteger(total) ||
-        index < 1 ||
-        total < 1 ||
-        index > total
-      ) {
-        throw new Error(`--shard ${raw} out of range`);
-      }
-      options.shard = { index, total };
+      options.shard = parseShardSpec(argv[++i], "1/2");
     } else if (arg === "--test") {
       if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
         throw new Error("--test requires a test name or glob");
@@ -744,16 +735,7 @@ function sliceShardRows(rows, index, total) {
 
 export function shardLanePlan(lanePlan, shard, width = 1) {
   if (!shard) return lanePlan;
-  const { index, total } = shard;
-  if (
-    !Number.isInteger(total) ||
-    total < 1 ||
-    !Number.isInteger(index) ||
-    index < 1 ||
-    index > total
-  ) {
-    throw new Error(`--shard ${index}/${total} out of range`);
-  }
+  const { index, total } = assertShardSpec(shard);
   const parallel = sliceShardRows(lanePlan.parallel, index, total);
   const solo = sliceShardRows(lanePlan.solo, index, total);
   const parallelMs = parallel.reduce((sum, row) => sum + row.ms, 0);
@@ -810,18 +792,7 @@ export function dedupePlantJobs(jobs) {
 
 export function shardPlantJobs(jobs, shard = null, timings = {}) {
   const deduped = dedupePlantJobs(jobs);
-  if (shard) {
-    const { index, total } = shard;
-    if (
-      !Number.isInteger(total) ||
-      total < 1 ||
-      !Number.isInteger(index) ||
-      index < 1 ||
-      index > total
-    ) {
-      throw new Error(`--shard ${index}/${total} out of range`);
-    }
-  }
+  if (shard) assertShardSpec(shard);
   if (deduped.length === 0) return [];
   const total = shard ? shard.total : 1;
   const index = shard ? shard.index : 1;

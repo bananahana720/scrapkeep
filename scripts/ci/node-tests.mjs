@@ -4,8 +4,14 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
-import { REPO_ROOT, isMain } from "../lib/cli.mjs";
-import { globToRegExp } from "../lib/fs-walk.mjs";
+import { REPO_ROOT, isMain } from "../lib/cli.ts";
+import { globToRegExp } from "../lib/fs-walk.ts";
+import {
+  deriveShardSeed,
+  parseShardSpec as parseSharedShardSpec,
+  partitionWeighted,
+  shuffleDeterministic,
+} from "../lib/shard.ts";
 
 const root = REPO_ROOT;
 
@@ -81,30 +87,11 @@ export function discoverCiTestFiles(baseDir = root, excluded = EXCLUDED_TEST_SET
 }
 
 export function shuffleFiles(files, seed) {
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const copy = [...files];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(next() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
+  return shuffleDeterministic(files, seed);
 }
 
 export function parseShardSpec(shard) {
-  if (!/^\d+\/\d+$/.test(shard)) {
-    throw new Error(`--shard must be INDEX/TOTAL (for example 1/2); got "${shard}"`);
-  }
-  const [index, total] = shard.split("/").map(Number);
-  if (index < 1 || total < 1 || index > total) {
-    throw new Error(`--shard ${shard} out of range`);
-  }
-  return { index, total };
+  return parseSharedShardSpec(shard, "1/2");
 }
 
 export const FFMPEG_TESTS = Object.freeze([
@@ -184,29 +171,11 @@ export function estimateFileMs(file, hints = DURATION_HINTS_MS) {
 }
 
 export function partitionDurationShards(files, total, hints = DURATION_HINTS_MS) {
-  const shards = Array.from({ length: total }, () => ({ totalMs: 0, files: [] }));
-  const ranked = files
-    .map((file, order) => ({ file, order, ms: estimateFileMs(file, hints) }))
-    .sort((a, b) => b.ms - a.ms || a.order - b.order);
-  const pinned = [];
-  const rest = [];
-  for (const item of ranked) {
-    if (FFMPEG_TEST_SET.has(item.file)) pinned.push(item);
-    else rest.push(item);
-  }
-  for (const item of pinned) {
-    shards[0].files.push(item.file);
-    shards[0].totalMs += item.ms;
-  }
-  for (const item of rest) {
-    let lightest = shards[0];
-    for (let i = 1; i < shards.length; i++) {
-      if (shards[i].totalMs < lightest.totalMs) lightest = shards[i];
-    }
-    lightest.files.push(item.file);
-    lightest.totalMs += item.ms;
-  }
-  return shards;
+  return partitionWeighted(
+    files.map((file) => ({ item: file, weight: estimateFileMs(file, hints) })),
+    total,
+    { tieBreak: "input-order", pinToFirst: (file) => FFMPEG_TEST_SET.has(file) },
+  ).map((shard) => ({ totalMs: shard.totalWeight, files: shard.items }));
 }
 
 export function selectShardFiles(
@@ -224,8 +193,7 @@ export function selectShardFiles(
   const { index, total } = parseShardSpec(shard);
   const shardFiles = partitionDurationShards(files, total, hints)[index - 1].files;
   if (!shuffle) return shardFiles;
-  const shardSeed = ((seed ?? 1) ^ Math.imul(index, 0x9e3779b1)) >>> 0;
-  return shuffleFiles(shardFiles, shardSeed);
+  return shuffleFiles(shardFiles, deriveShardSeed(seed ?? 1, index));
 }
 
 export function buildNodeTestArgs(

@@ -2,54 +2,44 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { REPO_ROOT, isMain } from "../lib/cli.mjs";
+import { REPO_ROOT, isMain } from "../lib/cli.ts";
+import {
+  computeShardStats,
+  parseShardSpec,
+  partitionWeighted,
+  shuffleDeterministic,
+} from "../lib/shard.ts";
 import { isBot, testScripts } from "../sketch-smoke.mjs";
-import { shuffleFiles } from "./node-tests.mjs";
 
 const root = REPO_ROOT;
 const DEFAULT_SKETCH = "sketches/core-loop";
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
 export const FALLBACK_MS = 10_000;
 
-function compareCodePoint(a, b) {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
 export function packDurationShards(items, shardCount) {
-  if (!Number.isInteger(shardCount) || shardCount < 1) {
-    throw new Error(`shardCount must be a positive integer; got ${shardCount}`);
-  }
-  const shards = Array.from({ length: shardCount }, (_, index) => ({
-    index: index + 1,
-    totalMs: 0,
-    tests: [],
+  return partitionWeighted(
+    items.map((item) => ({ item: item.name, weight: item.ms, key: item.name })),
+    shardCount,
+    { tieBreak: "key" },
+  ).map((shard) => ({
+    index: shard.index,
+    totalMs: shard.totalWeight,
+    tests: shard.items,
   }));
-  const sorted = [...items].sort((a, b) => b.ms - a.ms || compareCodePoint(a.name, b.name));
-  for (const item of sorted) {
-    let lightest = shards[0];
-    for (let i = 1; i < shards.length; i++) {
-      if (shards[i].totalMs < lightest.totalMs) lightest = shards[i];
-    }
-    lightest.tests.push(item.name);
-    lightest.totalMs += item.ms;
-  }
-  return shards;
 }
 
 export function shardStats(shards) {
-  const totals = shards.map((s) => s.totalMs);
-  const sum = totals.reduce((a, b) => a + b, 0);
-  const max = totals.length > 0 ? Math.max(...totals) : 0;
-  const min = totals.length > 0 ? Math.min(...totals) : 0;
-  const avg = shards.length > 0 ? sum / shards.length : 0;
+  const stats = computeShardStats(
+    shards.map((s) => ({ index: s.index, totalWeight: s.totalMs, items: s.tests })),
+  );
   return {
-    shardCount: shards.length,
-    totalTests: shards.reduce((a, s) => a + s.tests.length, 0),
-    totalMs: sum,
-    minMs: min,
-    maxMs: max,
-    avgMs: Math.round(avg),
-    imbalanceRatio: avg > 0 ? Number((max / avg).toFixed(3)) : 1,
+    shardCount: stats.shardCount,
+    totalTests: stats.totalItems,
+    totalMs: stats.totalWeight,
+    minMs: stats.minWeight,
+    maxMs: stats.maxWeight,
+    avgMs: stats.avgWeight,
+    imbalanceRatio: stats.imbalanceRatio,
   };
 }
 
@@ -104,18 +94,12 @@ if (isMain(import.meta.url)) {
     const opts = parseArgs(process.argv.slice(2));
     const items = loadNonBotTests();
     if (opts.shard) {
-      if (!/^\d+\/\d+$/.test(opts.shard)) {
-        throw new Error(`--shard must be INDEX/TOTAL (for example 1/4); got "${opts.shard}"`);
-      }
-      const [index, total] = opts.shard.split("/").map(Number);
-      if (index < 1 || total < 1 || index > total) {
-        throw new Error(`--shard ${opts.shard} out of range`);
-      }
+      const { index, total } = parseShardSpec(opts.shard, "1/4");
       const shards = packDurationShards(items, total);
       let tests = shards[index - 1].tests;
       if (opts.shuffle) {
         const seed = opts.seed ?? (Date.now() & 0xffffffff) >>> 0;
-        tests = shuffleFiles(tests, seed);
+        tests = shuffleDeterministic(tests, seed);
       }
       console.log(tests.join(","));
     } else {
