@@ -3,6 +3,7 @@ extends SceneTree
 # Rule: an export ships a finished shader for everything the game draws with. What the code has, the export reads for
 # itself; the file in the repository holds the rest, one of each kind. What does not change the shader, such as a note
 # on a material, makes no new kind. A label counts by its switches.
+# guards: src/world/park/park_terrain.gd ground_shaders loose_ground_material
 # PLANT --plant-left-out -> [every shader file, ground and effect of the game is on the list an export makes]
 # PLANT --plant-old-ground -> [the file holds no ground: the export reads today's]
 
