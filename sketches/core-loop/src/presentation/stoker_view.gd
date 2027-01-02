@@ -585,8 +585,9 @@ func _hurl_pose(view: Dictionary, body: CrewBody) -> void:
 func _lay_shovel(view: Dictionary, one: Dictionary, body: CrewBody, delta: float) -> void:
 	if view.lies <= 0.0:
 		body.lay("Shovel", body.held)
-		view.drop = body.root * body.held
-		view.shovel = view.drop.basis.get_rotation_quaternion()
+		var held := body.root * body.held
+		view.drop = held
+		view.shovel = held.basis.get_rotation_quaternion()
 		return
 	var over: Vector3 = view.over
 	var beside := Vector3.UP.cross(over).normalized()
