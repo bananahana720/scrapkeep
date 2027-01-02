@@ -53,6 +53,13 @@ class Table:
 			if rules.phase == TableRules.MODE:
 				events.table_rises.emit(rules.peak_share())
 
+	func bank(id: String) -> float:
+		var reached := rules.mult
+		var pay := rules.bank(id)
+		if pay > 0.0:
+			events.table_chain_ended.emit(reached, pay)
+		return pay
+
 	# The time of the mode or the peak is over.
 	func time_out() -> void:
 		var before := rules.phase
@@ -106,6 +113,7 @@ func _run() -> void:
 	await _no_gap_after_a_warden()
 	await _the_parks_own_record()
 	await _no_gap_after_the_parks_own_record()
+	await _banked_peak()
 	await _one_long_loop()
 	quit(t.verdict())
 
@@ -580,6 +588,30 @@ func _no_gap_after_the_parks_own_record() -> void:
 	audio.radio_release()
 	_eq("no silence after the park's own Warden record", [_silence(audio, 4.0), audio.ace.mode], [0, "level"])
 	await _close(game)
+
+
+# The pot is banked late in the peak and no machine is beaten after it: the chain ends with nothing, but the peak paid.
+# One that is banked before the peak says nothing about it.
+func _banked_peak() -> void:
+	for late: bool in [true, false]:
+		var game := _boot()
+		var audio := game.audio
+		var table := Table.new(game.events)
+		table.mode()
+		_play(audio, 2.5)
+		table.beat(TableRules.PEAK_WRECKS - (0 if late else 1))
+		_play(audio, 2.0)
+		var paid := table.bank("a")
+		if not late:
+			table.beat(1)
+			var _lost := table.rules.lose()
+			_play(audio, 2.0)
+		var from := audio.ace.clock
+		table.time_out()
+		_play(audio, 4.0)
+		_eq("a pot banked %s the peak %s" % ["in" if late else "before", "brings its cadence" if late else "brings none"],
+			[paid > 0.0, table.rules.phase, "return" in _names(_came(audio.ace, from))], [true, "", late])
+		await _close(game)
 
 
 # A park whose tune is one long loop keeps it through a mode and a peak. Only the parks beyond the last stage have one.

@@ -8217,6 +8217,7 @@ func _on_table_move(kind: String, steps: int) -> void:
 # What the park's table does now, and how near its mode is to the peak. The band follows both.
 var _table_phase := ""
 var _table_share := 0.0
+# Whether the last chain paid or, in a peak, whether any part of it did: a pot that was banked counts.
 var _table_paid := false
 # The table has let go of the band, whose own tune for this place is not back yet.
 var _table_owes := false
@@ -8234,6 +8235,7 @@ func _on_table_phase(phase: String) -> void:
 		_band_to_table()
 	elif phase == TableRules.PEAK:
 		_table_share = 1.0
+		_table_paid = false
 		cannon_motif("cannon_peak", true, false, 12)
 		_drop_at_peak()
 	elif ace != null and ace.table != "":
@@ -8299,7 +8301,7 @@ func _give_back_from_table() -> void:
 
 # A chain that pays ends on the phrase as one chord. One that pays nothing just goes out.
 func _on_table_chain_ended(_mult: int, pay: float) -> void:
-	_table_paid = pay > 0.0
+	_table_paid = pay > 0.0 or (_table_paid and _table_phase == TableRules.PEAK)
 	if pay > 0.0:
 		cannon_motif("cannon_landing", false, true)
 
