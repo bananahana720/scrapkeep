@@ -166,7 +166,8 @@ func _scan(mark: bool) -> Array:
 		for h in boss_hazards.call():
 			if is_instance_valid(h) and h.has_method("contains"):
 				_add(out, ids, h, "boss", ball, mark, String(h.get("attack_id")))
-	if mark and _seen.size() > 64:
+	# A warning that went and comes back counts from its return.
+	if mark:
 		for id in _seen.keys():
 			if not ids.has(id):
 				_seen.erase(id)
