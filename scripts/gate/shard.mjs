@@ -46,8 +46,8 @@ import {
   testScripts,
   testTimeoutMs,
   timeScale,
-  withoutTeardownNoise,
 } from "../sketch-smoke.mjs";
+import { withoutTeardownNoise } from "../lib/exit-noise.mjs";
 import {
   checkImportStamp,
   godotIdentity,

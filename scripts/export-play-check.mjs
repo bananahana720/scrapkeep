@@ -12,6 +12,7 @@ import {
 import path from "node:path";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
 import { checkPack, godot, probeDifferences } from "./export-pack-check.mjs";
+import { firstError } from "./lib/exit-noise.mjs";
 import { launch, played, userDir } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import { stageProject } from "./lib/split-materials.mjs";
@@ -44,8 +45,8 @@ const OLD_SAVE_PLAY = [
 ];
 
 // quirk: a release program prints no SCRIPT ERROR, so such a fault shows only as a line that is missing or other.
-export function gameFaults({ log, code }, goal) {
-  const error = log.match(/^(?:SCRIPT ERROR|SHADER ERROR|ERROR): .*$/m)?.[0];
+export function gameFaults({ log, code }, goal, platform = process.platform) {
+  const error = firstError(log, platform);
   return [
     ...(error ? [`says ${error}`] : []),
     ...(goal.test(log) ? [] : [`never said ${goal}`]),
