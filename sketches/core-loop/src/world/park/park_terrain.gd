@@ -1796,7 +1796,7 @@ func _attach_step(deadline: int) -> void:
 	phase = Phase.READY
 	set_process(false)
 	if _build != null and is_instance_valid(_build.surface):
-		_build.surface.send_again()
+		_build.surface.call(&"send_again")
 	built.emit()
 
 
