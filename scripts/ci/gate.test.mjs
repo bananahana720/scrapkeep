@@ -364,6 +364,29 @@ test("every job that holds a machine for long waits for a place in the line, and
     );
 });
 
+test("a machine that reads the week's repository files also reads the newer ones, and only a push writes them", () => {
+  const readers = Object.entries(readJobs(workflow)).filter(([, block]) =>
+    block.includes("-git-files-v2-"),
+  );
+  assert.equal(readers.length, 4);
+  for (const [name, block] of readers) {
+    assert.match(block, /restore-keys: \$\{\{ runner\.os \}\}-git-files-new-v1-/, name);
+    assert.match(
+      block,
+      /GIT_ALTERNATE_OBJECT_DIRECTORIES: (\S+ \S+ \}\}\/git-files):\1-new\n/,
+      name,
+    );
+    assert.match(
+      block,
+      /"\$FILES_DIR" "\$FILES_DIR-new" >> \.git\/objects\/info\/alternates/,
+      name,
+    );
+  }
+  const { "godot-affected": affected } = readJobs(workflow);
+  const collect = affected.split(/\n {6}- /).find((step) => step.includes("id: newer"));
+  assert.match(collect, /\n {8}if: github\.event_name == 'push' && /);
+});
+
 test("whether it is a draft is asked of GitHub when the run starts, and no answer is red", () => {
   const step = readJobs(workflow)
     .changes.split(/\n {6}- /)

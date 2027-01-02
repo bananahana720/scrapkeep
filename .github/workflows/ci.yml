@@ -509,7 +509,7 @@ jobs:
         id: git-files-key
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          mkdir -p "$RUNNER_TEMP/git-files/pack" "$RUNNER_TEMP/git-files-new/pack"
           printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
       # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
@@ -522,10 +522,19 @@ jobs:
           key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
           restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v2-{1}-', runner.os, github.base_ref) || '' }}
 
+      # What the branch has added since that week began. Without it every machine asks git for each of those files again.
+      - name: Restore the repository files that are newer
+        id: git-files-new
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files-new
+          key: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:
-          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files:${{ runner.temp }}/git-files-new
         with:
           filter: blob:none
           fetch-depth: 2
@@ -533,11 +542,10 @@ jobs:
           persist-credentials: true
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+        run: printf '%s\n' "$FILES_DIR" "$FILES_DIR-new" >> .git/objects/info/alternates
 
       - name: Ensure base commit for diff
         id: base
@@ -642,7 +650,7 @@ jobs:
         id: git-files-key
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          mkdir -p "$RUNNER_TEMP/git-files/pack" "$RUNNER_TEMP/git-files-new/pack"
           printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
       # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
@@ -655,10 +663,19 @@ jobs:
           key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
           restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v2-{1}-', runner.os, github.base_ref) || '' }}
 
+      # What the branch has added since that week began. Without it every machine asks git for each of those files again.
+      - name: Restore the repository files that are newer
+        id: git-files-new
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files-new
+          key: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:
-          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files:${{ runner.temp }}/git-files-new
         with:
           filter: blob:none
           fetch-depth: 2
@@ -666,18 +683,17 @@ jobs:
           persist-credentials: true
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+        run: printf '%s\n' "$FILES_DIR" "$FILES_DIR-new" >> .git/objects/info/alternates
 
       - name: Collect repository files for the cache
         if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: cp .git/objects/pack/pack-* "$FILES_DIR/pack/"
+        run: find .git/objects/pack "$FILES_DIR-new/pack" -name 'pack-*' -exec cp -t "$FILES_DIR/pack/" {} +
 
       - name: Save repository file cache
         if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key == ''
@@ -685,6 +701,28 @@ jobs:
         with:
           path: ${{ runner.temp }}/git-files
           key: ${{ steps.git-files.outputs.cache-primary-key }}
+
+      # Git has just downloaded what neither cache holds. From 25 MB on it is worth keeping: a few times a day.
+      - name: Collect the newer repository files
+        id: newer
+        if: github.event_name == 'push' && steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          NEW_DIR: ${{ runner.temp }}/git-files-new
+        run: |
+          mb="$(du -sm .git/objects/pack | cut -f1)"
+          echo "$mb MB of repository files came from git"
+          if [[ "$mb" -ge 25 ]]; then
+            cp .git/objects/pack/pack-* "$NEW_DIR/pack/"
+            echo "keep=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save the newer repository files
+        if: steps.newer.outputs.keep == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files-new
+          key: ${{ steps.git-files-new.outputs.cache-primary-key }}
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -815,7 +853,7 @@ jobs:
         id: git-files-key
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          mkdir -p "$RUNNER_TEMP/git-files/pack" "$RUNNER_TEMP/git-files-new/pack"
           printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
       # The files of an earlier checkout, as git packs: git then downloads only what is new since. The key names the
@@ -828,10 +866,19 @@ jobs:
           key: ${{ runner.os }}-git-files-v2-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}
           restore-keys: ${{ runner.os }}-git-files-v2-${{ github.base_ref }}-
 
+      # What the branch has added since that week began. Without it every machine asks git for each of those files again.
+      - name: Restore the repository files that are newer
+        id: git-files-new
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files-new
+          key: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-git-files-new-v1-${{ github.base_ref || github.ref_name }}-${{ steps.git-files-key.outputs.week }}-
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:
-          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files:${{ runner.temp }}/git-files-new
         with:
           filter: blob:none
           fetch-depth: 2
@@ -839,11 +886,10 @@ jobs:
           persist-credentials: true
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+        run: printf '%s\n' "$FILES_DIR" "$FILES_DIR-new" >> .git/objects/info/alternates
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -903,7 +949,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/git-files/pack"
+          mkdir -p "$RUNNER_TEMP/git-files/pack" "$RUNNER_TEMP/git-files-new/pack"
           base="${MERGE_BASE_REF#refs/heads/}"
           base="${base:-${BASE_REF:-$REF_NAME}}"
           printf 'base=%s\n' "$base" >> "$GITHUB_OUTPUT"
@@ -918,10 +964,19 @@ jobs:
           key: ${{ runner.os }}-git-files-v2-${{ steps.git-files-key.outputs.base }}-${{ steps.git-files-key.outputs.week }}
           restore-keys: ${{ runner.os }}-git-files-v2-${{ steps.git-files-key.outputs.base }}-
 
+      # What the branch has added since that week began. Without it every machine asks git for each of those files again.
+      - name: Restore the repository files that are newer
+        id: git-files-new
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files-new
+          key: ${{ runner.os }}-git-files-new-v1-${{ steps.git-files-key.outputs.base }}-${{ steps.git-files-key.outputs.week }}-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-git-files-new-v1-${{ steps.git-files-key.outputs.base }}-${{ steps.git-files-key.outputs.week }}-
+
       - name: Checkout (shallow, blobless)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:
-          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files:${{ runner.temp }}/git-files-new
         with:
           filter: blob:none
           fetch-depth: 1
@@ -929,11 +984,10 @@ jobs:
           persist-credentials: false
 
       - name: Keep the cached repository files readable for later git commands
-        if: steps.git-files.outputs.cache-matched-key != ''
         shell: bash
         env:
           FILES_DIR: ${{ runner.temp }}/git-files
-        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+        run: printf '%s\n' "$FILES_DIR" "$FILES_DIR-new" >> .git/objects/info/alternates
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
