@@ -70,7 +70,7 @@ const FLUME_ROWS := [
 	{"id": "trestle", "name": "Trestle Span", "rect": [-780, -280, 1300, 500], "grade": "flume_trestle"},
 	{"id": "headhouse", "name": "Headhouse Overlook", "rect": [-780, 220, 1300, 560], "grade": "flume_headhouse"},
 ]
-const EXPECTED_CHECKS := 91
+const EXPECTED_CHECKS := 92
 
 var _t := T.new("world_look_acts_test")
 
@@ -329,7 +329,8 @@ static func double_whole(levels: Array) -> float:
 
 
 func _hand_overs() -> void:
-	for spec in [["hero", true, false], ["prop", false, false], ["prop at the lowest preset", false, true]]:
+	for spec in [["hero", [44.0, 129.0, 450.0], ParkProps.HERO_MARGIN_M], ["prop", [14.0, 34.0, 200.0], ParkProps.PROP_MARGIN_M],
+			["prop that never shows its middle version", [34.0, 34.0, 200.0], ParkProps.PROP_MARGIN_M], ["prop at the lowest preset", [10.0, 30.0, 200.0], ParkProps.PROP_MARGIN_M]]:
 		var levels := ParkProps.levels(spec[1], spec[2])
 		var ghost := first_ghost(levels)
 		var twice := double_whole(levels)
@@ -340,9 +341,9 @@ func _hand_overs() -> void:
 	var old := [[0.0, 70.0, 0.0, 8.0], [70.0, 180.0, 8.0, 8.0], [180.0, 450.0, 8.0, 8.0]]
 	_t.check("planted: the old cross-fade (both levels half drawn at 70 m) fails", first_ghost(old) > 0.0 and first_ghost(old) < 70.0
 		and is_equal_approx(level_alpha(old[0], 70.0), 0.5) and is_equal_approx(level_alpha(old[1], 70.0), 0.5))
-	var hero := ParkProps.levels(true)
-	_t.check("the hero hand-overs stay at 70 and 180 m, the next level whole one margin before",
-		hero[0][1] == 70.0 and hero[1][1] == 180.0 and hero[1][0] + hero[1][2] == 70.0 - ParkProps.HERO_MARGIN_M and hero[2][0] + hero[2][2] == 180.0 - ParkProps.HERO_MARGIN_M)
+	var hero := ParkProps.levels([44.0, 129.0, 450.0], ParkProps.HERO_MARGIN_M)
+	_t.check("the next level is whole one margin before the last one goes",
+		hero[0][1] == 44.0 and hero[1][1] == 129.0 and hero[1][0] + hero[1][2] == 44.0 - ParkProps.HERO_MARGIN_M and hero[2][0] + hero[2][2] == 129.0 - ParkProps.HERO_MARGIN_M)
 
 
 class AuraFixture extends "res://src/presentation/player_fx.gd":

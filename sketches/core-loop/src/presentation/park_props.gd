@@ -44,7 +44,7 @@ const LINE_REACH_M := 64.0
 const KICK_MARGIN_M := 8.0
 const KICK_RUNOUT_M := 40.0
 const LITTER_CHUNK_M := 96.0
-const PROP_CHUNK_M := 96.0
+const PROP_CHUNK_M := 32.0
 const LITTER_SCALE_MIN := 0.9
 const LITTER_SCALE_MAX := 1.15
 const LITTER_GAP_RATIO := 0.5
@@ -59,8 +59,12 @@ const LOW_GROUND_ELEMENTS := ["flow_line", "bowl", "drop", "sky_island"]
 const LITTER_BAND_MIN_M := 6.0
 const LITTER_BAND_MAX_M := 64.0
 
-const HERO_RANGES := [[0.0, 70.0], [54.0, 180.0], [164.0, 450.0]]
-const PROP_RANGES := [[0.0, 35.0], [29.0, 90.0], [84.0, 200.0]]
+# A prop takes its middle version where it is 1/3.4 of its distance in size, and its far one where it is a tenth: about 100
+# pixels high on a 1080p screen. Nothing changes nearer than NEAREST_M.
+const CHANGES := [3.4, 10.0]
+const NEAREST_M := [10.0, 30.0]
+const HERO_END_M := 450.0
+const PROP_END_M := 200.0
 const LITTER_RANGE := [0.0, 70.0]
 const HERO_MARGIN_M := 8.0
 const PROP_MARGIN_M := 3.0
@@ -1255,6 +1259,7 @@ static func job_steps(job: Dictionary, kit: Dictionary, low: bool) -> Array:
 		for members: Array in groups.values():
 			far_members.append_array(members)
 	var merge := FarMerge.new(far_members)
+	var far_from := changes_at(far_members, merge.centre, 1, low)
 	var far_paths := []
 	for key in keys:
 		var members: Array = groups[key]
@@ -1263,8 +1268,9 @@ static func job_steps(job: Dictionary, kit: Dictionary, low: bool) -> Array:
 		if job["litter"]:
 			steps.append(["litter", func(holder: Node3D): _batch(holder, "Litter_" + String(key), _mesh(lods[1]), members, first, 1, LITTER_RANGE, PROP_MARGIN_M, true)])
 			continue
+		var ends := [minf(changes_at(members, merge.centre, 0, low), far_from), far_from, PROP_END_M]
 		for lod in 2:
-			steps.append(["batch", func(holder: Node3D): _batch(holder, "%s_L%d" % [key, lod], _mesh(lods[lod]), members, first, lod, _range(PROP_RANGES[lod], low, lod), PROP_MARGIN_M, false, merge.centre)])
+			steps.append(["batch", func(holder: Node3D): _batch(holder, "%s_L%d" % [key, lod], _mesh(lods[lod]), members, first, lod, levels(ends, PROP_MARGIN_M)[lod], PROP_MARGIN_M, false, merge.centre)])
 		if not lods[2] in far_paths:
 			far_paths.append(lods[2])
 	for path: String in far_paths:
@@ -1273,7 +1279,7 @@ static func job_steps(job: Dictionary, kit: Dictionary, low: bool) -> Array:
 		for start in range(0, far_members.size(), MERGE_CHUNK):
 			var chunk := far_members.slice(start, start + MERGE_CHUNK)
 			steps.append(["merge", func(_h: Node3D): _merge_far(merge, chunk, kit)])
-		steps.append(["upload", func(holder: Node3D): _merged_far(holder, merge, far_members[0], _range(PROP_RANGES[2], low, 2))])
+		steps.append(["upload", func(holder: Node3D): _merged_far(holder, merge, far_members[0], levels([0.0, far_from, PROP_END_M], PROP_MARGIN_M)[2])])
 	return steps
 
 
@@ -1302,20 +1308,21 @@ static func prepare(id: String, park_map, ground: Callable, stage: int, low: boo
 	return {"kit": kit, "list": list, "paths": mesh_paths(list, kit, low), "errors": []}
 
 
-static func _range(base: Array, low: bool, lod: int) -> Array:
-	if not low:
-		return base
-	var end := float(base[1]) * LOW_RANGE_SCALE if lod < 2 else float(base[1])
-	var begin := 0.0 if lod == 0 else float(PROP_RANGES[lod - 1][1]) * LOW_RANGE_SCALE - 2.0 * PROP_MARGIN_M
-	return [begin, end]
+# How far from `centre` the version `lod` of these props ends. A batch changes as one, so the one that reaches furthest decides.
+static func changes_at(members: Array, centre: Vector3, lod: int, low := false) -> float:
+	var end := 0.0
+	for inst: Dictionary in members:
+		var size := maxf(2.0 * float(inst["radius"]), float(inst["height"]))
+		var own := maxf(float(NEAREST_M[lod]), float(CHANGES[lod]) * size * (LOW_RANGE_SCALE if low else 1.0))
+		end = maxf(end, own + centre.distance_to(inst["pos"] as Vector3))
+	return end
 
 
-static func levels(hero: bool, low := false) -> Array:
+# From where to where each version shows, and how far it fades at both. The next one is whole before the last one goes.
+static func levels(ends: Array, margin: float) -> Array:
 	var out := []
-	for lod in 3:
-		var span: Array = HERO_RANGES[lod] if hero else _range(PROP_RANGES[lod], low, lod)
-		var margin := HERO_MARGIN_M if hero else PROP_MARGIN_M
-		out.append([float(span[0]), float(span[1]), margin if lod > 0 else 0.0, margin])
+	for lod in ends.size():
+		out.append([maxf(0.0, float(ends[lod - 1]) - 2.0 * margin) if lod > 0 else 0.0, float(ends[lod]), margin if lod > 0 else 0.0, margin])
 	return out
 
 
@@ -1371,6 +1378,8 @@ static func _all_generated(lods: Array) -> bool:
 static func _hero(holder: Node3D, inst: Dictionary, kit: Dictionary) -> void:
 	var lods := _lod_paths(kit, inst)
 	var tr := _transform(inst)
+	var at: Vector3 = inst["pos"]
+	var ends := [maxf(3.0 * HERO_MARGIN_M, changes_at([inst], at, 0)), changes_at([inst], at, 1), HERO_END_M]
 	for lod in 3:
 		var mesh := _mesh(lods[lod])
 		if mesh == null:
@@ -1380,7 +1389,7 @@ static func _hero(holder: Node3D, inst: Dictionary, kit: Dictionary) -> void:
 		view.mesh = mesh
 		view.transform = tr
 		view.custom_aabb = PropKicks.centred_bounds(mesh.get_aabb(), Vector3.ZERO)
-		_ranges(view, HERO_RANGES[lod], HERO_MARGIN_M)
+		_ranges(view, levels(ends, HERO_MARGIN_M)[lod], HERO_MARGIN_M)
 		_tag(view, inst, lod, lod == 0)
 		holder.add_child(view)
 
