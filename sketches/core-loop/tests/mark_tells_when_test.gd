@@ -1,5 +1,5 @@
 extends SceneTree
-@warning_ignore_start("return_value_discarded")
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "integer_division")
 # guards: src/combat/near_miss.gd at_ball will_meet _leads_into _aside _out_after _open _rolled _sooner
 # guards: src/combat/chaser.gd _begin_vault _step_vault
 # guards: src/combat/bola_thrower.gd _warn_progress _live
@@ -272,12 +272,12 @@ func _meets(hz: int) -> void:
 		if watch.standing_in() >= 0.0:
 			break
 		var soon := _met(watch, mark, NearMiss.LED_S)
-		var sign := watch.at_ball()
-		both += int(not soon.is_empty() and not sign.is_empty())
-		if soon.is_empty() != sign.is_empty() or soon.get("left") != sign.get("left") or soon.get("source") != sign.get("source") or soon.get("run") != sign.get("run"):
-			apart.append([i, soon, sign])
+		var told := watch.at_ball()
+		both += int(not soon.is_empty() and not told.is_empty())
+		if soon.is_empty() != told.is_empty() or soon.get("left") != told.get("left") or soon.get("source") != told.get("source") or soon.get("run") != told.get("run"):
+			apart.append([i, soon, told])
 	_t.eq("%d Hz, a throw 55 m ahead: ticks in which it is not known" % hz, gaps, 0)
-	_t.check("%d Hz, a throw 55 m ahead: the sign at the ball says the same" % hz, both > hz / 2 and apart.is_empty(), "%d ticks alike, apart %s" % [both, apart.slice(0, 1)])
+	_t.check("%d Hz, a throw 55 m ahead: the told at the ball says the same" % hz, both > hz / 2 and apart.is_empty(), "%d ticks alike, apart %s" % [both, apart.slice(0, 1)])
 	mark.free()
 	ball.at = BALL
 	for row: Array in [["8 m beside the way", Vector3(55.0, 0.0, 8.0)], ["that the ball will be past", Vector3(25.0, 0.0, 0.0)]]:
@@ -372,13 +372,13 @@ func _ways(hz: int, aside: float, swing: float, rolls: Callable, other: Telegrap
 		watch.step(1.0 / hz)
 		if watch.standing_in() >= 0.0:
 			break
-		var sign := watch.at_ball()
-		if sign.is_empty():
+		var told := watch.at_ball()
+		if told.is_empty():
 			continue
 		seen["signs"] += 1
 		seen["crossed"] += int(was * ball.at.z < 0.0)
 		was = ball.at.z
-		var way: Vector3 = sign.get("dir", Vector3.ZERO)
+		var way: Vector3 = told.get("dir", Vector3.ZERO)
 		if not seen["ways"].any(func(known: Vector3) -> bool: return known.distance_to(way) < 0.01):
 			seen["ways"].append(way.snappedf(0.001))
 	watch.free()
