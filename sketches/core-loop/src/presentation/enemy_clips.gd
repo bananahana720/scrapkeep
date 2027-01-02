@@ -20,8 +20,12 @@ const W3_CLIP_KINDS := ["line_cutter", "anchor_crew", "kite_drone", "ballast_hea
 const BOSS_CLIP_KINDS := ["warden", "mind_hand"]
 const ROGUE_CLIP_KINDS := ["rogue_crane", "rogue_skip", "rogue_tender"]
 const CLIPS := ["idle", "move", "windup", "attack", "hit", "death"]
-const HARD := ["windup", "attack", "hit", "death"]
 const BLEND := 0.15
+# How long a move takes over from the one before it. A warning starts where its clock says, and a blow that it takes itself
+# shows at once. Its own blow is about half there in the first tick, so it still lands with its hit.
+const BLENDS := {"windup": 0.0, "attack": 0.04, "hit": 0.0, "death": 0.0}
+# A part that turns less than this into a blow goes there at once.
+const JUMP := deg_to_rad(20.0)
 const HIT_RELEASE := 0.125
 const MOVE_MIN := 0.8
 const JOINT_PREFIX := "Clip_"
@@ -203,6 +207,11 @@ var _attack_plant := -1
 var _load_joints: Array[WindupPoses.LoadJoint] = []
 var _sampled_render_frame := -1
 var _blend_left := 0.0
+var _blend_s := BLEND
+var _fresh := false
+var _at_once := PackedByteArray()
+# The time this tick covers. In a big crowd one tick stands for two.
+var _step_s := 0.0
 var _idle_clock := 0.0
 var _rolled := 0.0
 var _last_at := Vector3.INF
@@ -744,6 +753,7 @@ var _horde_clip_accum := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	_step_s = delta
 	if _off_shift != null:
 		_rest(delta)
 		return
@@ -800,6 +810,7 @@ func _physics_process(delta: float) -> void:
 		if ((Engine.get_physics_frames() + slot_id) & 1) != 0:
 			return
 		delta = _horde_clip_accum
+		_step_s = delta
 		_horde_clip_accum = 0.0
 	else:
 		_horde_clip_accum = 0.0
@@ -896,8 +907,21 @@ func _set_clip(next: String) -> void:
 		_proc_from = _proc_pose
 	else:
 		_from = _poses.duplicate()
-	_blend_left = 0.0 if next in HARD else BLEND
+	_blend_s = BLENDS.get(next, BLEND)
+	_blend_left = _blend_s
+	_fresh = true
+	_at_once.fill(0)
 	clip = next
+
+
+func _turn_between(a: Transform3D, b: Transform3D) -> float:
+	return a.basis.get_rotation_quaternion().angle_to(b.basis.get_rotation_quaternion())
+
+
+# Most of the way at first, then it settles without a stop.
+func _blended() -> float:
+	var left := _blend_left / _blend_s
+	return 1.0 - left * left
 
 
 func _sample_procedural(clip_name: String, seconds: float, weight: float) -> void:
@@ -907,8 +931,8 @@ func _sample_procedural(clip_name: String, seconds: float, weight: float) -> voi
 	var pose := Transform3D.IDENTITY.interpolate_with(target, clampf(weight, 0.0, 1.0)) if weight < 1.0 else target
 	var mix := 1.0
 	if _blend_left > 0.0:
-		_blend_left = maxf(0.0, _blend_left - get_physics_process_delta_time())
-		mix = 1.0 - _blend_left / BLEND
+		_blend_left = maxf(0.0, _blend_left - _step_s)
+		mix = _blended()
 	if mix < 1.0:
 		pose = _proc_from.interpolate_with(pose, mix)
 	_proc_pose = pose
@@ -1042,9 +1066,12 @@ func _sample(clip_name: String, seconds: float, weight: float) -> void:
 		_loc_pos[_attack_plant].y = maxf(_loc_pos[_attack_plant].y, rest_origins[_attack_plant].y)
 	var mix := 1.0
 	if _blend_left > 0.0:
-		_blend_left = maxf(0.0, _blend_left - get_physics_process_delta_time())
-		mix = 1.0 - _blend_left / BLEND
+		_blend_left = maxf(0.0, _blend_left - _step_s)
+		mix = _blended()
 	var blending := mix < 1.0
+	var fresh_blow := blending and clip_name == "attack" and _fresh
+	_fresh = false
+	var _sized := _at_once.resize(count)
 	var weighted := weight < 1.0
 	for i in count:
 		var scl := _loc_scl[i]
@@ -1054,7 +1081,9 @@ func _sample(clip_name: String, seconds: float, weight: float) -> void:
 		var pose := Transform3D(b, _loc_pos[i])
 		if weighted:
 			pose = bone_rests[i].interpolate_with(pose, weight)
-		if blending and i < _from.size():
+		if fresh_blow and i < _from.size():
+			_at_once[i] = int(_turn_between(_from[i], pose) < JUMP)
+		if blending and i < _from.size() and _at_once[i] == 0:
 			pose = (_from[i] as Transform3D).interpolate_with(pose, mix)
 		_poses[i] = pose
 	_apply()

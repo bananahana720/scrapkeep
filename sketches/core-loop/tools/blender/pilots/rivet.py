@@ -3,6 +3,7 @@
 blender -b -P rivet.py -- sew jacket|trousers <out glb>           hangs the clothes, a minute or two each
 blender -b -P rivet.py -- <old pilot glb> <out glb> [texture size]
 Writes <out>.glb and beside it <out>_{fur_c,fur_f,gear_c,gear_n,gear_m}.png.
+python3 reclip.py rivet_moves <out glb>                           his own moves, last: the old model brings stiffer ones
 """
 import math
 import os

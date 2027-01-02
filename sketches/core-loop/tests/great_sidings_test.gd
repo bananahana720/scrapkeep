@@ -104,11 +104,11 @@ func _run() -> void:
 		_roll(on, 75.0)
 		var hit: bool = broke.size() == 1 and broke[0].which == which and absf(broke[0].front) < 1.0 and broke[0].ahead > 0.95 and broke[0].speed > 25.0
 		var _c4 := t.check("the great ball breaks the wall as it reaches it", hit, str(broke))
-		var _c5 := t.check("nothing of it stays in the way, and the run remembers", on.sidings[which].wall == null and given == [GreatSidings.name_of(id)] and on.open_count() == 1)
+		var _c5 := t.check("nothing of it stays in the way, and the run remembers", on.sidings[which].wall == null and given == [GreatSidings.name_of(id)] and _open_count(on) == 1)
 		var _c6 := t.check("then it is back on its round", on.stone.ways.on(on.stone.clock)[0] == -1)
 		on.stone.free()
 		var again := _laid(ball)
-		var _c7 := t.check("an arch that was opened before in this run stays open", again.sidings[which].open and again.open_count() == 1)
+		var _c7 := t.check("an arch that was opened before in this run stays open", again.sidings[which].open and _open_count(again) == 1)
 		again.stone.free()
 
 	given.clear()
@@ -121,6 +121,10 @@ func _run() -> void:
 	_drops(ball)
 	ball.free()
 	quit(t.verdict())
+
+
+func _open_count(on: GreatSidings) -> int:
+	return on.sidings.filter(func(one: GreatSidings.Place) -> bool: return one.open).size()
 
 
 func _last_counts(on: GreatSidings) -> void:
@@ -139,7 +143,7 @@ func _runs_out(on: GreatSidings, lap: float) -> void:
 	_roll(on, 21.0)
 	var _c9 := t.check("when its time is over the points go back", on.set_now() == -1 and not on.lies_for(2))
 	_roll(on, lap)
-	var _c10 := t.check("and the great ball rolls on by", on.open_count() == 0)
+	var _c10 := t.check("and the great ball rolls on by", _open_count(on) == 0)
 	on.stone.free()
 
 

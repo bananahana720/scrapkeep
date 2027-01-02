@@ -103,6 +103,21 @@ jobs:
             node scripts/ci/affected.mjs --full --github-output "$GITHUB_OUTPUT"
           fi
 
+      # A batch carries the commits its text names. Newer work on one of those branches is told and holds nothing back.
+      - name: Every commit a batch names is inside it
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ "$HEAD_REF" =~ ^claude/(join-)?batch- ]]; then
+            node scripts/ci/batch-heads.mjs "$PR_NUMBER"
+          fi
+
   lint:
     name: Lint & project checks
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -183,7 +198,7 @@ jobs:
             node scripts/ci/check-budget.mjs --label asked-names --budget 5 -- node scripts/asked-names.mjs --base "$PR_BASE_SHA"
             node scripts/ci/check-budget.mjs --label gone-names --budget 5 -- node scripts/gone-names.mjs --base "$PR_BASE_SHA" --pr
             node scripts/ci/check-budget.mjs --label limits --budget 5 -- node scripts/ci/limits.mjs --base "$PR_BASE_SHA"
-            node scripts/ci/check-budget.mjs --label size-limits --budget 20 -- node scripts/ci/size-limits.mjs --base "$PR_BASE_SHA"
+            node scripts/ci/check-budget.mjs --label size-limits --budget 20 -- node scripts/ci/size-limits.mjs --base "$PR_BASE_SHA" --may-fetch
             node scripts/ci/check-budget.mjs --label test-guards --budget 15 -- node scripts/sketch-fast.mjs --guards-only --base "$PR_BASE_SHA"
           fi
           # One lint in two calls, each with the 5 s of its own: the first only reads, the second judges both halves.

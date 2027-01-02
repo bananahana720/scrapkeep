@@ -21,7 +21,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..");
 const sketch = path.join(repo, "sketches/core-loop");
 const tool = path.join(sketch, "tools/budget_audit.mjs");
-const budgetFile = path.join(sketch, "assets/asset_budgets.json");
 const sha = (f) => createHash("sha256").update(fs.readFileSync(f)).digest("hex");
 
 const budgets = {
@@ -326,33 +325,129 @@ test("the real registry audits clean with every counted category nonzero", () =>
   );
 });
 
+function pngHeader(width, height) {
+  const buf = Buffer.alloc(24);
+  buf.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  buf.writeUInt32BE(13, 8);
+  buf.write("IHDR", 12, "latin1");
+  buf.writeUInt32BE(width, 16);
+  buf.writeUInt32BE(height, 20);
+  return buf;
+}
+
+function webpVp8xHeader(width, height) {
+  const buf = Buffer.alloc(30);
+  buf.write("RIFF", 0, "latin1");
+  buf.writeUInt32LE(22, 4);
+  buf.write("WEBP", 8, "latin1");
+  buf.write("VP8X", 12, "latin1");
+  buf.writeUIntLE(width - 1, 24, 3);
+  buf.writeUIntLE(height - 1, 27, 3);
+  return buf;
+}
+
+function withFixtureRoot(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "budget-audit-"));
+  try {
+    const assetsDir = path.join(dir, "sketches/core-loop/assets");
+    const modelsDir = path.join(assetsDir, "models");
+    const texDir = path.join(assetsDir, "textures");
+    fs.mkdirSync(modelsDir, { recursive: true });
+    fs.mkdirSync(texDir, { recursive: true });
+    fs.writeFileSync(path.join(modelsDir, "pilot_test_anim.glb"), skinned(2, [1.0]));
+    fs.writeFileSync(path.join(modelsDir, "enemy_test.glb"), skinned(2, [0.5]));
+    fs.writeFileSync(path.join(modelsDir, "prop_test.glb"), skinned(0, []));
+    fs.writeFileSync(path.join(texDir, "tex_test.png"), pngHeader(64, 64));
+    fs.writeFileSync(
+      path.join(assetsDir, "registry.json"),
+      JSON.stringify({
+        assets: [
+          { id: "pilot_test", path: "res://assets/models/pilot_test_anim.glb", class: "pilot" },
+          { id: "enemy_test", path: "res://assets/models/enemy_test.glb", class: "enemy" },
+          { id: "prop_test", path: "res://assets/models/prop_test.glb", class: "prop" },
+          { id: "tex_test", path: "res://assets/textures/tex_test.png", class: "texture" },
+        ],
+      }),
+    );
+    const fixtureBudgets = {
+      classes: {
+        pilot: { tris: 1000, verts: 1000, draws: 2, set_by: "test" },
+        enemy: { tris: 1000, verts: 1000, draws: 2, set_by: "test" },
+        prop: { tris: 1000, verts: 1000, draws: 2, set_by: "test" },
+      },
+      texture: { max_side: 2048 },
+    };
+    const fixtureBudgetFile = path.join(assetsDir, "asset_budgets.json");
+    fs.writeFileSync(fixtureBudgetFile, JSON.stringify(fixtureBudgets));
+    return fn(dir, fixtureBudgetFile, fixtureBudgets);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 test("the CLI exits 0, prints median, p90 and reference rows, and edits no budget file", () => {
-  const before = sha(budgetFile);
-  const child = spawnSync(process.execPath, [tool], { cwd: repo, encoding: "utf8" });
-  assert.equal(child.status, 0, child.stdout + child.stderr);
-  assert.match(child.stdout, /median/);
-  assert.match(child.stdout, /p90/);
-  assert.match(child.stdout, /Risk of Rain 2/);
-  assert.match(child.stdout, /Gunfire Reborn/);
-  assert.match(child.stdout, /Roboquest/);
-  assert.match(child.stdout, /per whole character/i);
-  assert.equal(sha(budgetFile), before);
+  withFixtureRoot((dir, fixtureBudgetFile) => {
+    const before = sha(fixtureBudgetFile);
+    const child = spawnSync(process.execPath, [tool, "--root", dir], {
+      cwd: repo,
+      encoding: "utf8",
+    });
+    assert.equal(child.status, 0, child.stdout + child.stderr);
+    assert.match(child.stdout, /median/);
+    assert.match(child.stdout, /p90/);
+    assert.match(child.stdout, /Risk of Rain 2/);
+    assert.match(child.stdout, /Gunfire Reborn/);
+    assert.match(child.stdout, /Roboquest/);
+    assert.match(child.stdout, /per whole character/i);
+    assert.equal(sha(fixtureBudgetFile), before);
+  });
 });
 
 test("the CLI exits 1 on a planted empty category", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "budget-audit-"));
-  try {
-    const b = JSON.parse(fs.readFileSync(budgetFile, "utf8"));
-    b.classes.ghost = { tris: 1, verts: 1, draws: 1, set_by: "planted" };
+  withFixtureRoot((dir, _fixtureBudgetFile, fixtureBudgets) => {
+    const b = {
+      ...fixtureBudgets,
+      classes: {
+        ...fixtureBudgets.classes,
+        ghost: { tris: 1, verts: 1, draws: 1, set_by: "planted" },
+      },
+    };
     const f = path.join(dir, "budgets.json");
     fs.writeFileSync(f, JSON.stringify(b));
-    const child = spawnSync(process.execPath, [tool, "--budgets", f], {
+    const child = spawnSync(process.execPath, [tool, "--root", dir, "--budgets", f], {
       cwd: repo,
       encoding: "utf8",
     });
     assert.equal(child.status, 1, child.stdout);
     assert.match(child.stdout + child.stderr, /ghost.*no assets/);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  });
+});
+
+test("texture header reads preserve WebP slice division and reject truncated headers", () => {
+  withFixtureRoot((dir) => {
+    const assetsDir = path.join(dir, "sketches/core-loop/assets");
+    const texDir = path.join(assetsDir, "textures");
+    const stackFile = path.join(texDir, "stack.webp");
+    fs.writeFileSync(stackFile, Buffer.concat([webpVp8xHeader(1024, 512), Buffer.alloc(1024)]));
+    fs.writeFileSync(
+      `${stackFile}.import`,
+      '[remap]\nimporter="2d_array_texture"\n[params]\nslices/horizontal=4\nslices/vertical=2\n',
+    );
+    fs.writeFileSync(path.join(texDir, "trunc.png"), pngHeader(64, 64).subarray(0, 16));
+    fs.writeFileSync(path.join(texDir, "trunc.webp"), webpVp8xHeader(64, 64).subarray(0, 20));
+    fs.writeFileSync(
+      path.join(assetsDir, "registry.json"),
+      JSON.stringify({
+        assets: [
+          { id: "stack", path: "res://assets/textures/stack.webp", class: "texture" },
+          { id: "trunc_png", path: "res://assets/textures/trunc.png", class: "texture" },
+          { id: "trunc_webp", path: "res://assets/textures/trunc.webp", class: "texture" },
+        ],
+      }),
+    );
+    const measured = measureRegistry(dir);
+    assert.equal(measured[0].texture_side, 256);
+    assert.equal(measured[1].texture_side, 0);
+    assert.equal(measured[2].texture_side, 0);
+  });
 });

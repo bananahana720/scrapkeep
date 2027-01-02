@@ -777,7 +777,7 @@ func _model_lstar(ground: float, layers: Array) -> float:
 
 
 func _check_haze() -> void:
-	Threat.set_haze(false)
+	Threat.set_look("classic")
 	var classic_drive = Threat.drive(_descriptor_for(Threat.Type.LANE))
 	var classic_hits := {}
 	var classic_nodes := _haze_nodes()
@@ -787,7 +787,7 @@ func _check_haze() -> void:
 	for i in classic_nodes.size():
 		classic_marks[i] = Threat.all_marks(classic_nodes[i].descriptor())
 		classic_nodes[i].free()
-	Threat.set_haze(true)
+	Threat.set_look("haze")
 	# Both drives are read with no other mark standing: a crowd of marks thins a new mark's lines.
 	var drive_same: bool = Threat.drive(_descriptor_for(Threat.Type.LANE)) == classic_drive
 	var hits_same := true
@@ -837,4 +837,4 @@ func _check_haze() -> void:
 			% [hits_same, lines_same, Threat.HAZE_FILL, fills_red, fills_seen, no_stripes, lines_above, alive, solid_alpha, drive_same])
 	for node in nodes:
 		node.free()
-	Threat.set_haze(false)
+	Threat.set_look("classic")
