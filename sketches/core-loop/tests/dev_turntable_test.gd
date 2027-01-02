@@ -3,6 +3,13 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const DevConsole := preload("res://src/dev/dev_console.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const Roster := preload("res://src/combat/roster.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const Worlds := preload("res://src/core/worlds.gd")
+const Rogue := preload("res://src/combat/rogue.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("dev_turntable_test")
@@ -10,6 +17,45 @@ var _t := T.new("dev_turntable_test")
 
 func _initialize() -> void:
 	_run.call_deferred()
+
+
+# The catalogue holds each row of the game's own lists once, and nothing else. What was added to the game yesterday is in it
+# today, so no number stands here.
+func _check_rows(cat: Dictionary, counts: Dictionary) -> void:
+	var boss_ids: Array = Worlds.ROWS.map(func(row: Dictionary) -> String: return String(row["boss"]))
+	var want := {
+		"pilots": ClassDef.all().map(func(def: ClassDef) -> String: return String(def.id)),
+		"enemies": Roster.ROWS.keys() + Rogue.ROWS.keys(),
+		"affixes": EliteAffixes.ROWS.keys(),
+		"actives": ActiveDefs.ROWS.keys(),
+	}
+	for kind: String in want:
+		var ids := _ids(cat, kind)
+		var listed: Array = (want[kind] as Array).map(func(id: Variant) -> String: return String(id))
+		ids.sort()
+		listed.sort()
+		_t.eq("catalog %s are the game's own" % kind, ids, listed)
+	var parks: Array = ParkDefs.PARKS.map(func(row: Dictionary) -> String: return String(row["map"]))
+	var spaces := _ids(cat, "spaces")
+	_t.check("catalog spaces hold every park, each world's arena, the camp and the crater",
+		parks.all(func(id: String) -> bool: return id in spaces) and "camp" in spaces and "meteor_crater" in spaces
+		and spaces.size() == parks.size() + boss_ids.size() + 2, str(spaces))
+	for def: Dictionary in ParkDefs.DEFS:
+		var rows: Array = cat["wardens"]
+		_t.check("catalog has the Warden of %s" % def["map"], rows.any(func(row: Dictionary) -> bool:
+			return row["family"] == def.get("warden_family", "") and row["variant"] == def.get("warden_variant", "")))
+	for boss: String in boss_ids:
+		_t.check("catalog has the phases of %s" % boss, "%s:p1" % boss in _ids(cat, "bosses"))
+	for kind: String in counts:
+		var ids := _ids(cat, kind)
+		var once := {}
+		for id: String in ids:
+			once[id] = true
+		_t.check("catalog counts its %s, none of them twice" % kind, int(counts[kind]) == ids.size() and once.size() == ids.size() and not ids.is_empty(), str(ids))
+
+
+func _ids(cat: Dictionary, kind: String) -> Array:
+	return (cat[kind] as Array).map(func(row: Dictionary) -> String: return String(row["id"]))
 
 
 func _run() -> void:
@@ -28,14 +74,7 @@ func _run() -> void:
 	_t.check("catalog succeeds", bool(cat_res.get("ok", false)), String(cat_res.get("text", "")))
 	var cat: Dictionary = cat_res.get("data", {})
 	var counts: Dictionary = cat.get("counts", {})
-	_t.eq("catalog spaces = 11", int(counts.get("spaces", 0)), 11)
-	_t.eq("catalog pilots = 7", int(counts.get("pilots", 0)), 7)
-	_t.eq("catalog enemies = 39", int(counts.get("enemies", 0)), 39)
-	_t.eq("catalog affixes = 12", int(counts.get("affixes", 0)), 12)
-	_t.eq("catalog wardens = 6", int(counts.get("wardens", 0)), 6)
-	_t.eq("catalog bosses = 12", int(counts.get("bosses", 0)), 12)
-	_t.eq("catalog actives = 8", int(counts.get("actives", 0)), 8)
-	_t.eq("catalog ui_screens = 20", int(counts.get("ui_screens", 0)), 20)
+	_check_rows(cat, counts)
 
 	var bad_cat: Dictionary = cmds.run_one_detailed("catalog nonsense")
 	_t.check("unknown catalog kind fails", not bool(bad_cat.get("ok", true)), "")
@@ -134,6 +173,15 @@ func _run() -> void:
 
 	var ui_bad: Dictionary = cmds.run_one_detailed("ui does_not_exist")
 	_t.check("ui unknown rejects", not bool(ui_bad.get("ok", true)), "")
+
+	cmds.run_one("run 1")
+	await process_frame
+	for id: String in _ids(cat, "enemies"):
+		cmds.run_one("clear hard")
+		await process_frame
+		var shown: Dictionary = cmds.run_one_detailed("spawn %s 1" % id)
+		var standing: Array = console.fight.living()
+		_t.check("the machine %s can be shown" % id, bool(shown.get("ok", false)) and not standing.is_empty(), String(shown.get("text", "")))
 
 	game.queue_free()
 	await process_frame
