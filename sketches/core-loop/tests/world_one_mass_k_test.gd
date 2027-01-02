@@ -136,7 +136,7 @@ func _slam(mass: float) -> Array:
 
 func _ring(mass: float) -> float:
 	_game.run.mass = mass
-	_combat._draw_throw({"point": LANDING, "blocked": false})
+	_kest_of(_combat)._draw_throw({"point": LANDING, "blocked": false})
 	return float(_player.indicator.last_shape["landing"]["radius"])
 
 
@@ -171,8 +171,8 @@ func _radii(on: bool) -> void:
 			"throw x%.4f x%.4f, slam x%.4f x%.4f" % [throws[1] / throws[0], throws[2] / throws[0], slams[1] / slams[0], slams[2] / slams[0]])
 	else:
 		_check("flag off equals base", throws[0] == throws[1] and throws[1] == throws[2] and slams[0] == slams[1] and slams[1] == slams[2]
-			and is_equal_approx(throws[0], _combat._lob_pattern().bolt_radius) and is_equal_approx(slams[0], Weapons.MINI_RADIUS),
-			"throw %s slam %s, base %.2f and %.2f" % [throws, slams, _combat._lob_pattern().bolt_radius, Weapons.MINI_RADIUS])
+			and is_equal_approx(throws[0], _kest_of(_combat)._lob_pattern().bolt_radius) and is_equal_approx(slams[0], Weapons.MINI_RADIUS),
+			"throw %s slam %s, base %.2f and %.2f" % [throws, slams, _kest_of(_combat)._lob_pattern().bolt_radius, Weapons.MINI_RADIUS])
 
 
 # The blast's hit test reads the committed radius: one chaser just inside and one just outside
