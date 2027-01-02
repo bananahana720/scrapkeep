@@ -24,6 +24,7 @@ const SETTLE := 3
 # The shadows of some lamps are drawn again only in some pictures, also while the game is held. So a part is counted over
 # several pictures and the fewest count; what comes and goes stands in "blinking_triangles" of the whole.
 const COUNTED := 4
+const ATTEMPTS := 4
 const KEYS := ["draws", "triangles", "shadow_draws", "shadow_triangles", "canvas_draws", "gpu_ms", "render_cpu_ms",
 	"frame_ms"]
 
@@ -84,15 +85,20 @@ func _picture() -> Dictionary:
 	var parts := _parts()
 	var rows := {}
 	for key: String in parts:
-		# Some things live on while the game is held. Each part is held against a picture taken shortly before it.
-		if rows.size() % 8 == 7:
-			whole = await _count(maxi(_frames, COUNTED))
+		# Some things live on while the game is held. A part counts only between two whole pictures that agree.
 		var views: Array = parts[key]
-		_show(views, false)
-		var row := _less(whole, await _count(maxi(_frames, COUNTED)))
+		var row := {}
+		for attempt in ATTEMPTS:
+			_show(views, false)
+			row = _less(whole, await _count(maxi(_frames, COUNTED)))
+			_show(views, true)
+			var again := await _count(maxi(_frames, COUNTED))
+			row.unsteady = not _agree(whole, again)
+			whole = again
+			if not row.unsteady:
+				break
 		row.things = views.size()
 		rows[key] = row
-		_show(views, true)
 	var passes := {"shadows of the sun": await _without(_suns(), "shadow_enabled", false, whole),
 		"shadows of lamps": await _without([_tree.root], "positional_shadow_atlas_size", 0, whole)}
 	if _frames > 1:
@@ -140,6 +146,11 @@ static func _most(views: Array[Dictionary], what: String) -> Dictionary:
 		if row[what] + row["shadow_" + what] > most[what] + most["shadow_" + what]:
 			most = row
 	return most
+
+
+static func _agree(one: Dictionary, other: Dictionary) -> bool:
+	return one.draws == other.draws and one.triangles == other.triangles and one.shadow_draws == other.shadow_draws \
+			and one.shadow_triangles == other.shadow_triangles
 
 
 static func _plain(row: Dictionary) -> Dictionary:

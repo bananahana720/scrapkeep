@@ -420,8 +420,11 @@ func _active() -> bool:
 		var row: Dictionary = game.flow.boss_row(game.run.world)
 		return game.flow.boss_active and game.ctx.boss.active() and row.kind == spec.boss and game.ctx.boss.get_script().resource_path == row.script
 	var props = game.presentation.park_props
+	# The last two parks have no file of props, so only the ground knows which park it is.
+	var terrain: Terrain = game.ctx.terrain
+	var ground: Dictionary = terrain.map_for(stage).get("park")
 	return game.flow.state_name() in ["stage", "beacon"] and props.is_built() and props.is_visible_in_tree() \
-			and (props.map_id == spec.map or spec.get("table") == "beyond") and LoadSlot.living(slots) == int(spec.get("mobs", 0)) \
+			and ground.get("map") == spec.map and (props.map_id == spec.map or spec.get("table") == "beyond") and LoadSlot.living(slots) == int(spec.get("mobs", 0)) \
 			and (slots.is_empty() or get_node_count_in_group("enemy") >= int(spec.mobs))
 
 

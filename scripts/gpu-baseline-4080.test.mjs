@@ -601,4 +601,12 @@ test("the cost page gives times only for a real card", () => {
   assert.match(mac, /\| Shadow triangles \| Frame ms \|\n/);
   assert.match(mac, /\| glow \| 1\.50 \|/);
   assert.doesNotMatch(mac, /GPU ms/);
+  assert.doesNotMatch(mac, /NOT RELIABLE/);
+  const shed = picture.parts["props/Shed"];
+  shed.unsteady = true;
+  assert.match(page("Apple M1", 0), /NOT RELIABLE: 1 parts/);
+  delete shed.unsteady;
+  shed.shadow_triangles = 1500;
+  assert.match(page("Apple M1", 0), /NOT RELIABLE: 0 parts.* hold 130 %/);
+  shed.shadow_triangles = 500;
 });

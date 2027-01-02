@@ -468,6 +468,12 @@ function pictureMarkdown(picture, times) {
   const moved = times.length ? ` and ${total(drift, times).toFixed(2)} ms` : "";
   const sum = (what) =>
     Object.values(picture.parts).reduce((all, row) => all + row[what] + row[`shadow_${what}`], 0);
+  const held = (sum("triangles") / (whole.triangles + whole.shadow_triangles)) * 100;
+  const unsteady = Object.values(picture.parts).filter((row) => row.unsteady).length;
+  const doubt =
+    unsteady || held > 105
+      ? ` NOT RELIABLE: ${unsteady} parts were counted while the picture changed by itself, and the parts hold ${Math.round(held)} % of it.`
+      : "";
   const blink = whole.blinking_triangles
     ? ` Some shadows are drawn again only now and then: up to ${whole.blinking_triangles} triangles more.`
     : "";
@@ -477,7 +483,7 @@ function pictureMarkdown(picture, times) {
     "",
     `### ${from}`,
     "",
-    `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}`,
+    `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls, ${drift.triangles + drift.shadow_triangles} triangles${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}${doubt}`,
     ...costTable("Group", rankParts({ parts: groupParts(picture.parts), whole }, times), times),
     ...costTable("Part", rankParts(picture, times).slice(0, 12), times),
   ];
@@ -509,7 +515,8 @@ const failedLine = ({ id, pass, reason, kept }) =>
 
 export function markdown({ passes, summary, wallpaper_paused, failures = [] }) {
   const round = (n) => Number(n.toFixed(3));
-  const value = ({ median: mid, min, max }) => `${round(mid)} [${round(min)}–${round(max)}]`;
+  const value = (row) =>
+    row ? `${round(row.median)} [${round(row.min)}–${round(row.max)}]` : "no clock";
   const band = (ok) => (ok ? "pass" : "over");
   const rows = [
     `# ${Object.values(passes[0]?.results ?? {})[0]?.adapter ?? "RTX 4080"} baseline`,
@@ -538,7 +545,7 @@ export function markdown({ passes, summary, wallpaper_paused, failures = [] }) {
             r.primitives,
             r.physics_ms,
             r.p99_physics_ms,
-            r.gpu_ms,
+            r.gpu_ms.max > 0 ? r.gpu_ms : null,
             r.render_cpu_ms,
             r.max_ms,
             r.over_33_ms,
