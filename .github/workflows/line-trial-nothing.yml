@@ -1,0 +1,9 @@
+name: Line trial nothing
+on: workflow_call
+permissions: {}
+jobs:
+  nothing:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'

@@ -1,0 +1,43 @@
+name: Line trial
+on:
+  push:
+    branches: [claude/project-thread-ih1i49-engine]
+    paths: [.github/workflows/line-trial.yml, .github/workflows/line-trial-nothing.yml]
+permissions:
+  contents: read
+jobs:
+  sleeper:
+    strategy:
+      matrix:
+        n: [1, 2]
+    uses: ./.github/workflows/line-trial-sleep.yml
+    with:
+      n: ${{ matrix.n }}
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      carried: ${{ steps.a.outputs.carried }}
+    steps:
+      - id: a
+        run: sleep 40; echo 'carried=[1]' >> "$GITHUB_OUTPUT"
+  take-over:
+    needs: list
+    strategy:
+      matrix:
+        number: ${{ fromJson(needs.list.outputs.carried) }}
+    concurrency:
+      group: line-trial-${{ matrix.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/line-trial-nothing.yml
+  queued:
+    strategy:
+      matrix:
+        n: [1, 2, 3]
+    concurrency:
+      group: ${{ fromJson('["line-q-1","line-q-1","line-q-1"]')[strategy.job-index] }}
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: sleep 5; date
