@@ -31,7 +31,7 @@ const REST_MIN := 30.0
 const LONG_QUIET := 45.0
 const LATE_S := 6.0
 # A fight still counts as one for a moment after its last blow, and its own end is told of in that time.
-const FIGHT_LULL := preload("res://src/ui/why_callout.gd").CALM_SECONDS
+const FIGHT_LULL := 3.0
 const REST_SPREAD := 16
 const QUIET_ACT := 4
 const HIT_QUIET := 1.0

@@ -44,6 +44,7 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-old-count       the count of lines told is taken once and kept
 #   --plant-drops-the-beat  a scene's quiet swallows the boss's phase line too
 
+const WhyCallout := preload("res://src/ui/why_callout.gd")
 const HZ := [60.0, 90.0, 120.0]
 const RUNS := 200
 const RUN_S := 900.0
@@ -660,6 +661,7 @@ func _spent_patience() -> void:
 # After a long quiet a remark that stays true waits for the landing or for a card to go, a few seconds and no more.
 @warning_ignore_start("return_value_discarded")
 func _late_words() -> void:
+	_t.eq("a fight dies away as long as the screen counts it", Director.FIGHT_LULL, WhyCallout.CALM_SECONDS)
 	var air := {"aloft": true}
 	var card := {"free": false, "free_fight": false, "free_urgent": false, "free_marks": false}
 	_t.eq("after a long quiet a remark waits for the landing", _after_a_wait("fight_over", 50.0, [[7.0, air]]), ["late"])
