@@ -3247,7 +3247,7 @@ async function runMain(registerCleanup) {
       `sketch:fast shuffling ${lanePlan.parallel.length} parallel tests with seed=${shuffleSeed}`,
     );
   }
-  const { beside, alone } = options.full
+  const { beside, alone: needMachine } = options.full
     ? { beside: [], alone: lanePlan.solo }
     : shareTheMachine(lanePlan.solo, (test) => sourceOf(sketchDir, test));
   const queue = [
@@ -3306,7 +3306,9 @@ async function runMain(registerCleanup) {
       const row = rows[0] ?? queue.shift();
       const result = await godot(sketchDir, row.test, limitFor(row.test));
       if (row.beside && !result.ok && !result.killed) {
-        log(`  ${row.test} red beside other tests (${result.reason}); it runs alone for its verdict`);
+        log(
+          `  ${row.test} red beside other tests (${result.reason}); it runs alone for its verdict`,
+        );
         redBeside.push(row);
         receipt.beside.reruns.push({ test: row.test, reason: result.reason });
       } else await handle(result);
@@ -3354,7 +3356,7 @@ async function runMain(registerCleanup) {
     }),
   ]);
   if (bootFailed) finish();
-  for (const row of [...redBeside, ...alone]) {
+  for (const row of [...redBeside, ...needMachine]) {
     if (shouldStop()) break;
     await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
