@@ -697,6 +697,13 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
   assert.throws(() => parseArgs(["--shard", "0/2"]), /out of range/);
   assert.throws(() => parseArgs(["--shard", "3/2"]), /out of range/);
   assert.throws(() => parseArgs(["--width", "0"]), /positive integer/);
+  assert.equal(parseArgs(["--guards-only", "--base", "x"]).guardsOnly, true);
+  for (const playing of [
+    ["--test", "a_test"],
+    ["--shard", "1/2"],
+    ["--full", "a.txt"],
+  ])
+    assert.throws(() => parseArgs([...playing, "--guards-only"]), /plays no game/);
   assert.deepEqual(parseArgs(["--test", "a_test", "--test", "b_*"]), {
     base: "origin/t3/trunk",
     budgetS: 900,
