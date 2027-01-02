@@ -251,7 +251,7 @@ func _settle(seed_value: int, tier_value: int) -> Dictionary:
 		threat += measured.threat
 		cores += measured.cores
 		rare += measured.rare
-		await process_frame
+		await _parks_gone()
 	return _pay_result(stages, threat, cores, rare)
 
 func _settle_pair(seed_value: int) -> Array:
@@ -282,11 +282,11 @@ func _settle_pair(seed_value: int) -> Array:
 			threat[tier_value] += measured.threat
 			cores[tier_value] += measured.cores
 			rare[tier_value] += measured.rare
-		await process_frame
+		await _parks_gone()
 	return [_pay_result(rows[0], threat[0], cores[0], rare[0]), _pay_result(rows[1], threat[1], cores[1], rare[1])]
 
-# A park that was left is taken apart a little in each picture. Here six are left within a few pictures, so they pile up
-# to gigabytes unless somebody waits.
+# A park that was left is taken apart a little in each picture. Here each is left after one picture, so they pile up to
+# gigabytes unless somebody waits.
 func _parks_gone() -> void:
 	for i in 600:
 		if Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) < LEFT_OVER:
