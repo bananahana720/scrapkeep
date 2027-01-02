@@ -5085,8 +5085,8 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 	_drive(steer, aim, delta)
 	if slam_hand_enabled and policy == "skipper" and _kit("slam"):
 		if slam_hand == null:
-			slam_hand = BotSlam.new(self)
-		slam_hand.step(fight, delta)
+			slam_hand = BotSlam.new()
+		slam_hand.step(self, fight, delta)
 	if boss_weak_active and player.kit.on("blink") and not _blink_safe_in_boss(steer, [], fight):
 		source.press.erase("shift_pressed")
 		source.press.erase("movement_pressed")

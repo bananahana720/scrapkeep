@@ -20,20 +20,16 @@ const JUMP_LEAD_S := 0.35
 const SLAM_LEAD_S := 0.12
 const RETRY_S := 1.0
 
-var driver: BotDriver
 var _wait := 0.0
 var _jumped_s := INF
 
 
-func _init(driver_ref: BotDriver) -> void:
-	driver = driver_ref
-
-
-func step(fight: Node3D, delta: float) -> void:
+# The driver owns this hand and is only lent to it: kept here, the two would hold each other for ever.
+func step(driver: BotDriver, fight: Node3D, delta: float) -> void:
 	_wait -= delta
 	_jumped_s += delta
 	var player: PlayerBall = driver.game.player
-	if driver.fights_boss() or _at_warden(fight) or player.kit.hooked or player.kit.mounted or player.frozen() or player.in_set_piece() \
+	if driver.fights_boss() or _at_warden(driver, fight) or player.kit.hooked or player.kit.mounted or player.frozen() or player.in_set_piece() \
 			or player.kit.slamming or player.abilities.casting != AbilityState.UNSTARTED:
 		return
 	var for_this := _jumped_s < RETRY_S
@@ -41,13 +37,13 @@ func step(fight: Node3D, delta: float) -> void:
 		return
 	var ball := player.ball_position()
 	if player.state.grounded:
-		if not for_this and player.verb_ready("jump") and _crowd_at(ball + player.planar_velocity() * JUMP_LEAD_S) >= (1 if _dry() else CROWD):
+		if not for_this and player.verb_ready("jump") and _crowd_at(driver, ball + player.planar_velocity() * JUMP_LEAD_S) >= (1 if _dry(driver) else CROWD):
 			driver.source.press["jump_pressed"] = true
 			_jumped_s = 0.0
 			_wait = RETRY_S
 		return
 	var up := ball.y - driver.ground_under(ball).y
-	if up < LEAST_UP_M or _crowd_at(ball + player.planar_velocity() * SLAM_LEAD_S) < 1:
+	if up < LEAST_UP_M or _crowd_at(driver, ball + player.planar_velocity() * SLAM_LEAD_S) < 1:
 		return
 	driver.source.press["jump_pressed"] = false
 	driver.source.hold["jump_held"] = false
@@ -57,13 +53,13 @@ func step(fight: Node3D, delta: float) -> void:
 
 
 # A gun that lives on pressure and has too little for a shot.
-func _dry() -> bool:
+func _dry(driver: BotDriver) -> bool:
 	var player: PlayerBall = driver.game.player
 	var abilities: AbilityState = player.abilities
 	return abilities.cap(AbilityState.WEAPON, "pressure", null) != null and not abilities.ready(AbilityState.WEAPON)
 
 
-func _crowd_at(at: Vector3) -> int:
+func _crowd_at(driver: BotDriver, at: Vector3) -> int:
 	var player: PlayerBall = driver.game.player
 	var reach := player.slam_radius() * REACH_SHARE
 	var floor_y := driver.ground_under(at).y
@@ -77,7 +73,7 @@ func _crowd_at(at: Vector3) -> int:
 	return near
 
 
-func _at_warden(fight: Node3D) -> bool:
+func _at_warden(driver: BotDriver, fight: Node3D) -> bool:
 	var player: PlayerBall = driver.game.player
 	return is_instance_valid(fight) and fight == driver.game.flow.warden \
 		and fight.global_position.distance_to(player.ball_position()) < WARDEN_M

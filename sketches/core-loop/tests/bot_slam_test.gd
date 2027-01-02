@@ -67,8 +67,18 @@ func _run() -> void:
 		await _slams("dry", hz, 1)
 		await _stays_down("full", hz, 1)
 	_same("check count", _t.checks, EXPECTED_CHECKS)
+	await _close()
 	quit(_t.verdict())
 
+
+# The robots hold the game, so both go: what is left at the exit is an error line, and that is a red test.
+func _close() -> void:
+	_robots.clear()
+	_foes.clear()
+	_game.queue_free()
+	_game = null
+	for i in 3:
+		await process_frame
 
 
 func _check(label: String, ok: bool, detail := "") -> void:
