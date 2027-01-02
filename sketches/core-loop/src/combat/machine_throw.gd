@@ -4,7 +4,7 @@ extends RefCounted
 # The first press after that, a shot, a slam or a dash, throws it where the player looks. On a beat of the music it flies
 # faster, hits harder and goes through everything on its way. Off the beat it stops in the first machine it meets.
 # Without a press its wreck flies where the ram sent it, as ever, and then rides before the ball until the ring ends.
-# Another machine rammed meanwhile joins it, up to MOST, and each one leaves less time. On the beat they all fly, side by
+# Another machine rammed or broken close by meanwhile joins it, up to MOST, and each one leaves less time. On the beat they all fly, side by
 # side. Off the beat only the first does, and the others fall away.
 # Two finds change the way it flies, not how hard it hits: it bounces off a wall once, or a throw on the beat comes back once.
 # Nothing here touches the ball or the aim.
@@ -27,6 +27,8 @@ const FAR_M := 24.0
 # A machine wrecked this near before the rolling ball rings as a rammed one does.
 const NEAR_M := 20.0
 const BEFORE := 0.2
+# While the player has one already, only what breaks this near joins it.
+const JOIN_M := 10.0
 const ROLLS_MPS := 3.0
 # A blow that counts as a ram but came from farther than this, such as a blast, rings nothing.
 const TOUCHES_M := 3.0
@@ -81,6 +83,7 @@ class Ring:
 	var enemy: EnemyBase
 	var id := 0
 	var wreck := {}
+	# Of several, the one before the ball counts for all.
 	var left := 0.0
 	# Whether it rides before the ball and is no obstacle for it.
 	var held := false
@@ -179,6 +182,10 @@ func carried(place: int) -> Ring:
 	return _beside[place - 1] if place <= _beside.size() else null
 
 
+func carries(id: int) -> bool:
+	return _ring_of(id) != null
+
+
 static func _room() -> int:
 	return clampi(int(ChallengeDials.f("beat.load")), 1, MOST)
 
@@ -216,7 +223,7 @@ func rammed(enemy: EnemyBase) -> void:
 	if not on() or not enemy.lets_through() or enemy.is_dead() or enemy.global_position.distance_to(player.ball_position()) > Tuning.RADIUS + enemy.radius + TOUCHES_M:
 		return
 	if _has_room_for(enemy):
-		_joins(enemy)
+		_joins(enemy, {})
 	elif ringing == null or _room() == 1 or (_beside.is_empty() and ringing.id == enemy.get_instance_id()):
 		_ring(enemy, {})
 		_keep(ringing)
@@ -227,12 +234,15 @@ func _has_room_for(enemy: EnemyBase) -> bool:
 
 
 # One more for the same throw. The ring starts anew, but it is shorter for each machine: still a beat or two.
-func _joins(enemy: EnemyBase) -> void:
+func _joins(enemy: EnemyBase, hulk: Dictionary) -> void:
 	var one := Ring.new()
 	one.since = _clock
 	one.enemy = enemy
 	one.id = enemy.get_instance_id()
 	one.side = -_beside[0].side if not _beside.is_empty() else _side_of(enemy.global_position)
+	if not hulk.is_empty():
+		one.wreck = hulk
+		hulk["whole"] = true
 	_beside.append(one)
 	ringing.left = MusicBeat.past_a_beat(RING_S / (_beside.size() + 1))
 	for ring in _all():
@@ -261,10 +271,10 @@ func _keep(ring: Ring) -> void:
 func takes(enemy: EnemyBase) -> bool:
 	if not on() or enemy == null or not enemy.lets_through() or enemy.body_stays():
 		return false
-	# What falls to a blow never takes the place of what the player carries.
-	if _room() > 1 and ringing != null and _ring_of(enemy.get_instance_id()) == null:
-		return false
 	var to := enemy.global_position - player.ball_position()
+	# What falls to a blow never takes the place of what the player carries. It joins, if there is room.
+	if _room() > 1 and ringing != null and _ring_of(enemy.get_instance_id()) == null and (to.length() > JOIN_M or not _has_room_for(enemy)):
+		return false
 	var way := player.state.velocity.slide(Vector3.UP)
 	return to.length() <= NEAR_M and way.length() > ROLLS_MPS and to.slide(Vector3.UP).normalized().dot(way.normalized()) >= BEFORE
 
@@ -276,6 +286,8 @@ func wrecked(enemy: EnemyBase, hulk: Dictionary) -> void:
 	var ring := _ring_of(enemy.get_instance_id())
 	if ring != null and not _beside.is_empty():
 		_is_wreck(ring, hulk)
+	elif _has_room_for(enemy) and enemy.global_position.distance_to(player.ball_position()) <= JOIN_M:
+		_joins(enemy, hulk)
 	elif ringing == null or ring != null or _room() == 1:
 		_ring(enemy, hulk)
 

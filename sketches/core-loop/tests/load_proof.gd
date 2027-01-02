@@ -23,6 +23,7 @@ const LONG_M := 110.0
 const ROLLS_MPS := 24.0
 
 var _trials := 2
+var _load := 3.0
 var _tempo := 172.0
 var _source := Hands.Scripted.new()
 var _fell := Callable()
@@ -53,10 +54,11 @@ func _all() -> void:
 	_trials = int(_word("--trials=", str(_trials)))
 	_tempo = float(_word("--tempo=", str(_tempo)))
 	_game.combat.heft_override = 1.0
+	_load = float(_word("--load=", "3"))
 	Engine.physics_ticks_per_second = 60
 	MusicBeat.heard = _heard
 	_game.player.source = _source
-	ChallengeDials.set_overrides({"beat.load": float(_word("--load=", "3"))}, true)
+	ChallengeDials.set_overrides({"beat.load": _load}, true)
 	for field: String in FIELDS:
 		for who: String in PLAYERS:
 			if _word("--field=", field) == field and _word("--player=", who) == who:
@@ -109,7 +111,7 @@ func _plays(who: String, field: String) -> void:
 	_source.hold = {}
 	var per := float(_trials)
 	print("PROOF load %d, %s field, %s: broke %.1f (%s), rams %.1f, throws %.1f, on the beat %.1f, machines thrown %.1f, brutes broken %.1f, damage to brutes %.0f, speed at the end %.1f" % [
-		int(ChallengeDials.f("beat.load")), field, who, sum["broke"] / per, str(sum["by"]), sum["rams"] / per, sum["throws"] / per, sum["beat"] / per, sum["flew"] / per, sum["heavy"] / per, sum["hurt"] / per, sum["slow"] / per])
+		int(_load), field, who, sum["broke"] / per, str(sum["by"]), sum["rams"] / per, sum["throws"] / per, sum["beat"] / per, sum["flew"] / per, sum["heavy"] / per, sum["hurt"] / per, sum["slow"] / per])
 	_t.check("%s played in the %s field" % [who, field], sum["rams"] > 0)
 
 
@@ -143,7 +145,7 @@ func _play_once(who: String, apart: float, brutes: bool, luck_seed: int, sum: Di
 	var rang: Variant = null
 	var count := 0
 	var shot := 0.0
-	for i in int(PLAY_S * 60.0):
+	for i in int(PLAY_S * Engine.physics_ticks_per_second):
 		await physics_frame
 		var now := _clock()
 		var ring: RefCounted = throws.ringing
@@ -185,7 +187,7 @@ func _ahead(field: Array, ball: Vector3, least: float, most: float) -> Node3D:
 	var best: Node3D = null
 	var nearest := most
 	for enemy: Variant in field:
-		if not _stands(enemy) or _game.combat.machine_throw.call("_ring_of", enemy.get_instance_id()) != null:
+		if not _stands(enemy) or _game.combat.machine_throw.carries(enemy.get_instance_id()):
 			continue
 		var to: Vector3 = (enemy.global_position - ball).slide(Vector3.UP)
 		if to.z > 0.0 and to.length() > least and to.length() < nearest and absf(to.x) < to.z * 1.2:

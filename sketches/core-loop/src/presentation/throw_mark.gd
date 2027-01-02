@@ -57,6 +57,6 @@ func _process(_delta: float) -> void:
 	global_position = held.at()
 	_paint.set_shader_parameter("size", maxf(held.radius(), 0.8) * WIDE)
 	_paint.set_shader_parameter("closes", closing())
-	_paint.set_shader_parameter("sends", float(throws.sends_next()))
+	_paint.set_shader_parameter("sends", float(throws.sends_next()) if place == 0 else 0.0)
 	_paint.set_shader_parameter("met", 1.0 if MusicBeat.on_time() else 0.0)
-	_paint.set_shader_parameter("shows", clampf(held.left / LAST_S, 0.0, 1.0))
+	_paint.set_shader_parameter("shows", clampf(throws.ringing.left / LAST_S, 0.0, 1.0))

@@ -4,6 +4,7 @@ extends SceneTree
 # the machine at a row of three. One picture for each tenth of a second into --pictures.
 # --off: the press comes half a beat late. --wreck: the ram wrecks the machine, so its wreck is thrown.
 # --moves=2: the ball brings so many moves, and machines stand beside the row that only those sent on can reach.
+# --load: two more machines stand in the ball's way, so that it throws three.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -93,8 +94,12 @@ func _run() -> void:
 		await physics_frame
 	var first := _machine(FROM.x + 14.0, FROM.y)
 	var row: Array[Node3D] = []
+	var loads := "--load" in OS.get_cmdline_user_args()
+	var more: Array[Node3D] = []
+	if loads:
+		more = [_machine(FROM.x + 20.0, FROM.y), _machine(FROM.x + 26.0, FROM.y)]
 	for n in 3:
-		row.append(_machine(FROM.x + 36.0 + 4.0 * n, FROM.y + 8.0 + 2.6 * n))
+		row.append(_machine(FROM.x + (46.0 if loads else 36.0) + 4.0 * n, FROM.y + 8.0 + 2.6 * n))
 	if _moves >= 0:
 		_bring_moves(row)
 	if "--wreck" in OS.get_cmdline_user_args():
@@ -113,6 +118,9 @@ func _run() -> void:
 			_since = 0.1
 			if is_instance_valid(first):
 				first.set_physics_process(true)
+		for enemy: Variant in more:
+			if is_instance_valid(enemy) and enemy.hp < enemy.max_hp:
+				enemy.set_physics_process(true)
 		if met >= 0 and not pressed:
 			for enemy in row:
 				if is_instance_valid(enemy):
@@ -122,7 +130,14 @@ func _run() -> void:
 				pressed = true
 				_source.press = {"fire_pressed": true}
 				print("PRESSED at picture %d" % [floori(i / EVERY)])
-		if i % int(EVERY) == 0 and i > 12:
+		if i % int(EVERY) == 0 and i > 12 and met >= 0 and i <= met + 84:
+			if loads:
+				print("CARRIES at picture %d: %s" % [floori(i / EVERY), range(3).filter(func(n: int) -> bool: return _game.combat.machine_throw.carried(n) != null).size()])
+			# --count only tells how many it carries, and draws nothing.
+			if "--count" in OS.get_cmdline_user_args():
+				if i > met + 130:
+					break
+				continue
 			RenderingServer.render_loop_enabled = true
 			await RenderingServer.frame_post_draw
 			var _saved := root.get_texture().get_image().save_jpg(_pictures.path_join("%03d.jpg" % [floori(i / EVERY)]), 0.9)

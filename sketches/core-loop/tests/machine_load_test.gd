@@ -37,6 +37,7 @@ func _all() -> void:
 			_t.check(label + "each one leaves less time", idle.lasts.size() == 3 and idle.lasts[0] > idle.lasts[1] and idle.lasts[1] >= idle.lasts[2], str(idle.lasts))
 			_t.check(label + "but a beat is always in it", idle.lasts.all(func(left: float) -> bool: return left >= 1.2 / 3.0), str(idle.lasts))
 			_t.check(label + "they ride apart, and none behind the ball", idle.apart > 1.5 and idle.behind == 0, "%.1f m, %d steps behind" % [idle.apart, idle.behind])
+			_t.check(label + "each wears its mark", idle.marks == 3, "%d marks" % idle.marks)
 			_t.check(label + "without a press all are let go", idle.threw.is_empty() and idle.left == 0, "%s, %d left" % [idle.threw, idle.left])
 			var beat := await _loads(hz, 0.0, true)
 			_t.check(label + "on the beat all three fly", beat.threw == [true, true, true], str(beat.threw))
@@ -49,6 +50,10 @@ func _all() -> void:
 		_t.check("%d Hz: one machine on the beat does not end a brute" % hz, one.threw == [true] and not one.ends, str(one))
 		_t.check("%d Hz: three do" % hz, three.threw == [true, true, true] and three.ends, str(three))
 		await _hammered(hz)
+		for far: float in [7.0, 15.0]:
+			var has := await _breaks_near(hz, far)
+			_t.check("%d Hz: a machine that a blow breaks %.0f m ahead %s" % [hz, far, "joins" if far < 10.0 else "does not take the place of the first"],
+				has == ([true, true] if far < 10.0 else [true, false]), str(has))
 	MusicBeat.heard = Callable()
 
 
@@ -60,12 +65,46 @@ func _hammered(hz: int) -> void:
 	_t.check("%d Hz: a hammered key does not find the beat" % hz, not out.threw.is_empty() and not true in out.threw, str(out.threw))
 
 
+# The ball carries one machine, and a blow ends another ahead. Whether it still has the first, and has the other too.
+func _breaks_near(hz: int, far: float) -> Array:
+	_game.player.reset_to(_spot("open"))
+	_clear_away()
+	var spot := _spot("open")
+	var first := _still(spot + Vector3(0.0, 0.0, 9.0))
+	first.hp = 5.0
+	var id := first.get_instance_id()
+	for i in 2:
+		await physics_frame
+	var throws: RefCounted = _game.combat.machine_throw
+	_game.player.reset_to(spot, Vector3(0.0, 0.0, RAM_MPS))
+	for i in hz:
+		await physics_frame
+		if throws.carries(id):
+			break
+	for i in int(0.3 * hz):
+		await physics_frame
+	var other := _still(_game.player.ball_position() + Vector3(0.0, 0.0, far))
+	var other_id := other.get_instance_id()
+	_game.combat.strike(other, "slam", 500.0)
+	return [throws.carries(id), throws.carries(other_id)]
+
+
 # The ball carries `count` machines and throws them on the beat at a brute ahead.
 func _at_a_brute(hz: int, count: int) -> Dictionary:
 	_count = count
 	var out := await _loads(hz, 0.0, true)
 	_count = 0
 	return {"threw": out.threw, "ends": not is_instance_valid(_brute) or _brute.is_dead(), "hp": _brute.hp if is_instance_valid(_brute) else 0.0}
+
+
+# How many of the carried machines wear a mark in the picture.
+func _marks(has: Array) -> int:
+	var worn := 0
+	for mark: Node in _game.find_children("ThrowMark*", "MeshInstance3D", true, false):
+		mark._process(0.0)
+		var shows: float = mark.material_override.get_shader_parameter("shows")
+		worn += int(mark.visible and shows > 0.5 and has.any(func(one: RefCounted) -> bool: return one.at().distance_to(mark.global_position) < 0.1))
+	return worn
 
 
 func _still_brute(at: Vector3) -> Node3D:
@@ -93,7 +132,7 @@ func _loads(hz: int, since: float, press: bool) -> Dictionary:
 	_since_beat = since
 	_threw.clear()
 	var throws: RefCounted = _game.combat.machine_throw
-	var out := {"most": 0, "told": [] as Array[int], "lasts": [] as Array[float], "apart": INF, "behind": 0, "going": Vector3.ZERO, "left": -1, "threw": []}
+	var out := {"most": 0, "told": [] as Array[int], "lasts": [] as Array[float], "apart": INF, "behind": 0, "going": Vector3.ZERO, "left": -1, "threw": [], "marks": 0}
 	var told := func(_e: Node3D, count: int) -> void: out.told.append(count)
 	_game.events.machine_loaded.connect(told)
 	_game.player.reset_to(spot, Vector3(0.0, 0.0, RAM_MPS))
@@ -115,6 +154,7 @@ func _loads(hz: int, since: float, press: bool) -> Dictionary:
 		if full < 0:
 			continue
 		if i >= full + int(0.25 * hz) and has.size() == 3:
+			out.marks = maxi(out.marks, _marks(has))
 			for n in 3:
 				out.apart = minf(out.apart, (has[n].at() as Vector3).distance_to(has[(n + 1) % 3].at()))
 				out.behind += int(has[n].at().z < _game.player.ball_position().z)
