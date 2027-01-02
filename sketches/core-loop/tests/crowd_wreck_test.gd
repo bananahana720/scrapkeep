@@ -68,6 +68,9 @@ func _run() -> void:
 
 
 func _stand(count: int) -> Array[Enemy]:
+	# A wreck that still flies from the crowd before breaks whom it meets, and that one would come apart first.
+	while game.combat.wrecks_flying() > 0:
+		await physics_frame
 	var ball: Vector3 = game.player.ball_position()
 	var pack: Array[Enemy] = []
 	for i in count:

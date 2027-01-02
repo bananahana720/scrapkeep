@@ -99,6 +99,8 @@ const SPLICE_RUN := 6.0
 const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [Vector3(-1.7, -0.3, 0.6), 0.65],
 	[Vector3(0.4, 1.9, -0.9), 0.45], [Vector3(-0.8, 1.2, 1.5), 0.35], [Vector3(0.9, -1.0, 1.6), 0.5],
 	[Vector3(0.2, -0.4, -2.0), 0.6], [Vector3(-1.4, 2.3, -0.5), 0.25], [Vector3(1.5, -1.6, -1.1), 0.3]]
+# How wide it is for the lens. Its stones turn another way each time, and measured it would be 4.7 to 5.3 m.
+const LOAD_M := 5.0
 const HEAP := [[Vector3(0.0, 1.7, 0.0), 0.9], [Vector3(0.8, 1.7, 0.5), 0.6], [Vector3(-0.7, 1.75, 0.6), 0.6],
 	[Vector3(0.1, 1.7, -0.9), 0.65], [Vector3(-0.8, 1.7, -0.4), 0.5], [Vector3(0.2, 2.4, 0.1), 0.45]]
 const PLANKS := 15
@@ -259,14 +261,20 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 # Everything of it that will fly has its paint made now. Made as it breaks, the driver met it there for the first time
 # and the picture stood still for a second just before the Warden fell.
 func _ready_loose() -> void:
-	var flies: Array[Node3D] = [_leaves[0], props[0], Look.view(_splinter, _look.timber()), Look.view(_bucket_stave, _look.skip_iron()),
-		Look.view(_bucket, _look.skip_iron()), Look.view(_bucket_plates, null), Look.view(Look.hang_rope_mesh(), _look.rope()), _look.loose_stone(1.8, 0)]
+	var flies: Array[Node3D] = [_leaves[0], props[0], Look.view(_splinter, _look.timber()), Look.view(_bucket_stave, _look.skip_iron())]
 	for radius: float in BITS:
 		flies.append(_look.loose_stone(radius, 0))
 	for piece in flies:
 		LoosePaint.prepare(piece, self)
 		if not piece.is_inside_tree():
 			piece.free()
+	# A load thins as a whole, so its parts wear other paints than the same parts alone.
+	var shards := _shards
+	for hung: bool in [true, false]:
+		var pile := _heap(hung)
+		HungLoad.prepare(pile, self, 0.0 if hung else LOAD_M)
+		pile.free()
+	_shards = shards
 
 
 func plate_lies() -> bool:
@@ -896,6 +904,12 @@ func make_rock(radius: float) -> Node3D:
 # A falling load of ore: separate broken pieces with sky between them, never one smooth lump.
 # One that hangs is heaped in a sinker's bucket with cream plates on it, under its rope.
 func make_load(hung := false) -> Node3D:
+	var pile := _heap(hung)
+	HungLoad.dress(pile, 0.0 if hung else LOAD_M)
+	return pile
+
+
+func _heap(hung: bool) -> Node3D:
 	var pile := Node3D.new()
 	add_child(pile)
 	if hung:
@@ -910,7 +924,6 @@ func make_load(hung := false) -> Node3D:
 		var rock := make_rock(piece[1])
 		rock.reparent(pile, false)
 		rock.position = piece[0]
-	HungLoad.dress(pile)
 	return pile
 
 

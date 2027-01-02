@@ -546,6 +546,9 @@ func _watch_leaving() -> void:
 	@warning_ignore("unsafe_method_access")
 	_leaving = _game.flow.has_method("on_the_way") and _game.flow.on_the_way() and (_game.flow.ride_carrying() or not _drawer.warned())
 	if _leaving and not was:
+		# The park a greeting is about is behind, so what is left of it does not hold the pilot up.
+		@warning_ignore("unsafe_method_access")
+		_drawer.dismiss_exchange()
 		notice("own_story")
 	elif was and not _leaving:
 		@warning_ignore("unsafe_method_access")
