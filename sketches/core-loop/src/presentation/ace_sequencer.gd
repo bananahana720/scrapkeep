@@ -316,6 +316,15 @@ func _make_kicks(guest: Dictionary, known: Dictionary) -> void:
 	}
 
 
+# Whether the pack at manifest_path is one long loop without sections, read from its manifest alone.
+static func flat_of(manifest_path: String, sidecar_dir := "") -> bool:
+	var path := resolve_manifest(manifest_path, sidecar_dir)
+	if path == "":
+		return false
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return bool(pack.get("flat", false))
+
+
 # The build_frames of the pack at manifest_path, read from its manifest without loading the pack.
 static func build_frames_of(manifest_path: String, sidecar_dir := "") -> int:
 	var path := resolve_manifest(manifest_path, sidecar_dir)

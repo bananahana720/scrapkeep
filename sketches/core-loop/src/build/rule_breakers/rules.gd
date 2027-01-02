@@ -66,6 +66,7 @@ func hold(enemy: Node3D, part_id: String) -> void:
 	if not part_id in by:
 		by.append(part_id)
 	_ctx.player.hold_ahead(enemy)
+	through.not_ground(enemy)
 
 
 # Asked in every step an item holds machines: whoever held one before may have given it back, as the ball's own ram does.
@@ -76,6 +77,7 @@ func keep_hold(list: Array[Node3D]) -> void:
 			var by: Array = _holders.get(enemy.get_instance_id(), [])
 			by.erase(OTHERS)
 			_ctx.player.hold_ahead(enemy)
+			through.not_ground(enemy)
 
 
 func let_go(enemy: Node3D, part_id: String) -> void:

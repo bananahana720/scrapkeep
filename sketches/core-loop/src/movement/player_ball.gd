@@ -1317,6 +1317,11 @@ func _swallow_for_set_piece() -> void:
 	intent.ultimate_pressed = ultimate_pressed
 
 
+## The gun does not hear this tick's fire button: the press did something else.
+func hold_fire() -> void:
+	_clear_fire()
+
+
 func _clear_fire() -> void:
 	intent.fire_pressed = false
 	intent.fire_held = false

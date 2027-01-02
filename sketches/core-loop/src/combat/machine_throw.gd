@@ -27,6 +27,9 @@ const TOUCHES_M := 3.0
 const PLAIN_MPS := 6.0
 const BEAT_MPS := 13.0
 const LEAST_MPS := 18.0
+# One press, one answer: the gun is quiet for so long after a throw. Its shot would be there first, wreck the machine the
+# throw goes for, and the throw would fly through an empty place.
+const QUIET_S := 0.3
 const BEAT_HITS := 2.5
 const LIFT_MPS := 2.0
 const ASIDE_MPS := 14.0
@@ -134,6 +137,7 @@ var _flying := {}
 # The thrown wrecks that still fly.
 var sent: Array[Dictionary] = []
 var _clock := 0.0
+var _thrown_at := -INF
 var _wall := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WALLS)
 
 
@@ -157,6 +161,7 @@ func flown(delta: float) -> Array[PackedVector3Array]:
 
 func clear() -> void:
 	_let_go()
+	_thrown_at = -INF
 	_flying.clear()
 	# Combat moves no wreck now, so none may hang in the air.
 	for hulk in sent:
@@ -335,15 +340,33 @@ func _along(delta: float, sight: Vector3) -> Vector3:
 	return rolls + ((place - ringing.at()) / CATCH_UP_S).limit_length(CATCH_UP_MPS)
 
 
+## The press that threw a machine fires nothing for a moment. Held for longer, it counts as a press of the gun from then on.
+## A throw by any other move leaves the gun alone, or a charge under way would go off or be lost.
+func quiet_the_gun() -> void:
+	if _thrown_at == -INF:
+		return
+	if _clock - _thrown_at < QUIET_S:
+		player.hold_fire()
+		return
+	_thrown_at = -INF
+	if player.intent.fire_held:
+		player.intent.fire_pressed = true
+
+
 func _throw(sight: Vector3) -> void:
+	if player.intent.fire_pressed and ChallengeDials.f("beat.throw_alone") > 0.0:
+		_thrown_at = _clock
 	var held := ringing
 	var from := held.at()
 	var on_beat := MusicBeat.on_time()
-	var target := _nearest_to(sight, player.ball_position(), NEAR_LINE, {ringing.id: true})
+	var target := _nearest_to(sight, player.ball_position(), NEAR_LINE, {ringing.id: true}, from)
 	var to := (target.global_position if target != null else player.ball_position() + sight.slide(Vector3.UP).normalized() * STRAIGHT_M) - from
 	var way := to.slide(Vector3.UP).normalized()
 	var speed := maxf(LEAST_MPS, player.state.velocity.slide(Vector3.UP).length() + (BEAT_MPS if on_beat else PLAIN_MPS))
 	var lob_s := _lob_takes(to) if target != null and _style() == LOBS else 0.0
+	if target != null and lob_s == 0.0:
+		to = _will_be(target, from, speed) - from
+		way = to.slide(Vector3.UP).normalized()
 	var sends := Sends.new()
 	if on_beat and take_fly_on.is_valid():
 		sends.left = take_fly_on.call()
@@ -472,10 +495,10 @@ func _send_on(enemy: EnemyBase, by: int, to: Vector3, speed: float, sends: Sends
 	var not_these := {}
 	not_these[id] = true
 	not_these[by] = true
-	var target := _nearest_to(way, at, ON_LINE, not_these)
+	var target := _nearest_to(way, at, ON_LINE, not_these, at)
 	var climbs := 0.0
 	if target != null:
-		var line := target.global_position - at
+		var line := _will_be(target, at, maxf(LEAST_MPS, speed * ON_SHARE)) - at
 		way = line.slide(Vector3.UP).normalized()
 		climbs = _climb(line)
 	var mps := maxf(LEAST_MPS, speed * ON_SHARE)
@@ -504,7 +527,8 @@ func _send_on(enemy: EnemyBase, by: int, to: Vector3, speed: float, sends: Sends
 
 
 # The machine nearest to the line from `from` along `line`, if one stands within `within` of it and in reach.
-func _nearest_to(line: Vector3, from: Vector3, within: float, but: Dictionary) -> Node3D:
+# With `flies_from` only one that a throw from there reaches, with no wall or step before it.
+func _nearest_to(line: Vector3, from: Vector3, within: float, but: Dictionary, flies_from := Vector3.INF) -> Node3D:
 	var best: Node3D = null
 	var nearest := within
 	var flat := line.slide(Vector3.UP)
@@ -513,10 +537,32 @@ func _nearest_to(line: Vector3, from: Vector3, within: float, but: Dictionary) -
 		if but.has(other.get_instance_id()) or to.length() > REACH_M or to.length() < 1.0 or not meets.call(other):
 			continue
 		var off := flat.angle_to(to)
-		if off < nearest:
+		if off < nearest and (flies_from == Vector3.INF or _style() == LOBS or not leads() or _is_open(flies_from, other.global_position)):
 			nearest = off
 			best = other
 	return best
+
+
+static func leads() -> bool:
+	return ChallengeDials.f("beat.leads") > 0.0
+
+
+# Where a machine that walks on stands when a throw from `from` gets there.
+func _will_be(target: Node3D, from: Vector3, speed: float) -> Vector3:
+	var at := target.global_position
+	var walker := target as CharacterBody3D
+	if walker == null or not leads():
+		return at
+	# What was thrown slows down on its way.
+	var left := speed * speed - 2.0 * EnemyBase.KNOCK_DECAY * at.distance_to(from)
+	var takes_s := (speed - sqrt(left)) / EnemyBase.KNOCK_DECAY if left > 0.0 else FLIES_S
+	takes_s = minf(takes_s, FLIES_S)
+	var goes := walker.velocity.slide(Vector3.UP)
+	var knocked := target as EnemyBase
+	if knocked == null or not knocked.is_knocked():
+		return at + goes * takes_s
+	takes_s = minf(takes_s, goes.length() / EnemyBase.KNOCK_DECAY)
+	return at + goes * takes_s - goes.normalized() * EnemyBase.KNOCK_DECAY * takes_s * takes_s * 0.5
 
 
 # How hard this live machine hits another, times as hard as one that was only knocked.
