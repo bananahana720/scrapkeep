@@ -50,8 +50,8 @@ func _run() -> void:
 func _check_damage_numbers() -> void:
 	_t.check("heat colour matches ff7a29 and all_types covers 4 elements",
 		DamageNumbers.HEAT_COLOUR == Color("ff7a29")
-		and DamageNumbers.all_types().size() == 4
-		and "heat" in DamageNumbers.all_types()
+		and DamageNumbers.ALL_TYPES.size() == 4
+		and "heat" in DamageNumbers.ALL_TYPES
 		and DamageNumbers.effect_colour("heat", "player") == Color("ff7a29")
 		and DamageNumbers.effect_colour("heat", "player", true) == Palette.BRASS
 		and DamageNumbers.effect_colour("heat", "monster") == EventKinds.juice("player_hit")["color"])
@@ -102,13 +102,13 @@ func _check_damage_numbers() -> void:
 	var kept_heat := layer.shown().any(func(n): return n["key"] == "e1" and n["type"] == "heat")
 	var start_e1 := layer.start_rect(layer._numbers[0])
 	_t.check("heat numbers respect MAX_VISIBLE and keep-clear rects",
-		layer.visible_count() == DamageNumbers.MAX_VISIBLE
+		layer.shown().size() == DamageNumbers.MAX_VISIBLE
 		and paths.size() == DamageNumbers.MAX_VISIBLE
 		and kept_heat
 		and not start_e1.intersects(reticle))
 	layer.step(0.05)
 	layer.clear()
-	_t.eq("damage_numbers clear empties state", layer.visible_count(), 0)
+	_t.eq("damage_numbers clear empties state", layer.shown().size(), 0)
 	layer.queue_free()
 
 

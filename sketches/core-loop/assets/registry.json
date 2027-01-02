@@ -11353,6 +11353,42 @@
    }
   },
   {
+   "id": "machine_anchor_crew.glb",
+   "path": "res://assets/models/machines/anchor_crew.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in anchor_crew.json"
+   }
+  },
+  {
+   "id": "machine_anchor_crew_far.glb",
+   "path": "res://assets/models/machines/anchor_crew_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_anchor_crew_parts.glb",
+   "path": "res://assets/models/machines/anchor_crew_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_boom_tender.glb",
    "path": "res://assets/models/machines/boom_tender.glb",
    "class": "enemy",
@@ -70924,25 +70960,11 @@
    }
   },
   {
-   "id": "salvage_corrosive_brine_mask.png",
-   "path": "res://assets/textures/pbr/salvage_corrosive_brine_mask.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "res://src/presentation/experimental_audio_bank.gd"
-  },
-  {
-   "id": "salvage_pitted_iron_mask.png",
-   "path": "res://assets/textures/pbr/salvage_pitted_iron_mask.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "res://src/presentation/experimental_audio_bank.gd"
-  },
-  {
    "id": "salvage_slag_crust_mask.png",
    "path": "res://assets/textures/pbr/salvage_slag_crust_mask.png",
    "class": "texture",
    "ships": true,
-   "loader": "res://src/presentation/experimental_audio_bank.gd"
+   "loader": "res://src/world/kiln_stuff.gd"
   },
   {
    "id": "w1_brick_albedo.png",
@@ -77184,6 +77206,9 @@
   "lunch_tin_string",
   "lunch_tin_string_lod1",
   "lunch_tin_string_lod2",
+  "machine_anchor_crew.glb",
+  "machine_anchor_crew_far.glb",
+  "machine_anchor_crew_parts.glb",
   "machine_boom_tender.glb",
   "machine_boom_tender_far.glb",
   "machine_boom_tender_parts.glb",
@@ -77937,9 +77962,7 @@
   "sable_gear_m.webp",
   "sable_gear_n.webp",
   "sable_stake",
-  "salvage_corrosive_brine_mask.png",
   "salvage_heroes_sheet.jpg",
-  "salvage_pitted_iron_mask.png",
   "salvage_slag_crust_mask.png",
   "sand_ground_albedo",
   "sand_ground_ao",

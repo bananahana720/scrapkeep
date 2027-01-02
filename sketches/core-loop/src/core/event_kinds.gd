@@ -73,6 +73,7 @@ const ROWS := {
 	"event_progress": {"group": "event", "color": Palette.VERDIGRIS, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"table_shot": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "chevron", "sound": "special_fire", "hud": "", "objective": "", "priority": 1},
 	"table_phase": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "special_fire", "hud": "", "objective": "", "priority": 1},
+	"table_rises": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"table_chain_ended": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ultimate_land", "hud": "", "objective": "", "priority": 0},
 	"table_move": {"group": "event", "color": Palette.ARC, "shape": "chevron", "sound": "special_fire", "hud": "", "objective": "", "priority": 0},
 	"launched": {"group": "flow", "color": Palette.AMBER, "shape": "arrow", "sound": "launch_roar", "hud": "", "objective": "Hold your line", "priority": 3},
@@ -219,6 +220,8 @@ const JUICE := {
 	"harpoon_bit": {"fx": {"latch_ring": 24, "latch_halo": 24, "latch_pulse": 12}},
 	"surge_burst": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"surge_loose": {"fx": {"slam_dust": 14}},
+	"cage_side_torn": {"fx": {"brass_spark": 14}},
+	"cage_side_sticks": {"fx": {"crack_debris": 14, "slam_dust": 10}},
 	"pigs_loose": {"fx": {"slam_dust": 14}},
 	"rake_load_landed": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"fuel_drum_blew": {"fx": {"crack_debris": 14, "slam_dust": 10}},
@@ -512,6 +515,7 @@ const WEIGHT_EXEMPT := {
 	"table_shot": "World, interaction and activity rows own their contextual glyph and sound.",
 	"table_move": "World, interaction and activity rows own their contextual glyph and sound.",
 	"table_phase": "World, interaction and activity rows own their contextual glyph and sound.",
+	"table_rises": "The band tells it, so it has no impact and no cue of its own.",
 	"table_chain_ended": "Reward and economy ladders own the cue; rewards never stop time.",
 }
 
@@ -1192,6 +1196,8 @@ const WORLD_ROWS := {
 	"hoist_prop_out": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_prop_out", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_through": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_through", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"caisson_vent": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whistle", "sound_next": "boiler_falling_pure", "hud": "", "objective": "", "priority": 1},
+	"cage_side_torn": {"group": "event", "color": Palette.STEEL, "shape": "burst", "sound": "chain_crash", "sound_next": "destructible_steel", "hud": "", "objective": "", "priority": 2},
+	"cage_side_sticks": {"group": "event", "color": Palette.STEEL, "shape": "burst", "sound": "slam_boom", "sound_next": "clank", "hud": "", "objective": "", "priority": 2},
 	"relief_valve": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "valve_chance", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"relief_valve_shut": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "valve_womp_hiss", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"pool_swell": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "boost_whoosh", "sound_next": "pool_low_swell", "hud": "", "objective": "", "priority": 1},

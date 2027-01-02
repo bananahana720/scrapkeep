@@ -134,7 +134,7 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 		for at in secret_spots(String(map.park.map)):
 			keep_out.append({"at": at, "radius": Placement.RING_M})
 		for site in RogueDirector.read_sites(String(map.park.map)).get("miniboss_sites", []):
-			keep_out.append({"at": Vector2(site.at[0], site.at[1]), "radius": float(site.radius_m)})
+			keep_out.append({"at": Vector2(site.at[0], site.at[1]), "radius": float(site.radius_m)})  # gone-name-ok
 	for n in range(Graph.SIDE * Graph.SIDE):
 		var f: int = graph.flags(n)
 		if f & Graph.DOOR_OK == 0 or f & (Graph.LINE | Graph.WARDEN | Graph.GUARDED | Graph.UNDER | Graph.DECK) != 0:
