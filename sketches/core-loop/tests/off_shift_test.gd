@@ -1,16 +1,18 @@
+# smoke: solo
 extends SceneTree
 # guards: src/presentation/audio.gd _connect_all
-# PLANT --plant-company -> [nothing of the lamp_swarm hangs about the ball]
-# PLANT --plant-box-gap -> [the gap to a long part is the one to its metal]
 
 # A beaten heavy machine stays where it fell, harmless, and never costs the
 # ball any speed. A light one leaves parts that roll on, within a fixed number.
 # PLANT --plant-afloat -> [ballast_heavy lies on the ground]
 # PLANT --plant-upright -> [ballast_heavy is much lower than it stood]
-# PLANT --plant-hover -> [a piece that is cleared away stays on the ground]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
+# One run of all of it takes too long. The second file plays what the ball feels of the wrecks, the third how far a wreck
+# is shoved, the last how wrecks and their pieces go.
+const FILES := ["off_shift_test", "off_shift_ball_test", "off_shift_late_test", "off_shift_pieces_test"]
 const Roster := preload("res://src/combat/roster.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -65,7 +67,7 @@ class Crowd extends RefCounted:
 
 var game
 var ball: Vector3
-var t := T.new("off_shift_test")
+var t := T.new(Shares.suite(self))
 
 
 func _initialize() -> void:
@@ -75,6 +77,11 @@ func _initialize() -> void:
 func _frames(seconds: float) -> void:
 	for i in ceili(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
+
+
+# Left alone it rolls 300 m down through the park and breaks machines there, whose parts would count here.
+func _ball_back() -> void:
+	game.player.reset_to(ball)
 
 
 func _run() -> void:
@@ -98,6 +105,25 @@ func _run() -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05))
 	await _frames(1.0)
 	ball = game.player.shown_position()
+	var share := Shares.mine(self, FILES)
+	if share == 0:
+		Shares.all_there(t, FILES, 4)
+		await _first_wrecks()
+	elif share == 1:
+		await _ball_among_wrecks()
+	elif share == 2:
+		await _shoved_wrecks()
+	else:
+		await _wrecks_go()
+	game.events.stage_content_cleared.emit("arena")
+	await _frames(0.05)
+	t.check("the next place starts empty", OffShift.standing(self).is_empty())
+	EnemyClips.headless = false
+	EnemyMotion.headless_idle = false
+	quit(t.verdict())
+
+
+func _first_wrecks() -> void:
 	for kind in APART:
 		t.check("%s flies apart" % kind, OffShift.manner_of(kind) == "")
 	for kind in Roster.ROWS:
@@ -109,14 +135,23 @@ func _run() -> void:
 		await _lies_on_the_ground(kind)
 	await _falls_where_no_ground_is()
 	await _paint_comes_off()
+
+
+func _ball_among_wrecks() -> void:
 	for kind in ["plated_brute", "ballast_heavy"]:
 		await _ball_keeps_speed(kind)
 	await _never_throws_a_resting_ball()
 	await _nothing_trails_the_ball()
+
+
+func _shoved_wrecks() -> void:
 	await _stands_where_it_fell()
 	await _leaves_a_spent_ball()
 	await _bump_at_every_rate()
 	await _shoved_into_a_pack()
+
+
+func _wrecks_go() -> void:
 	await _signs_off_last()
 	await _never_too_many()
 	await _light_parts()
@@ -124,12 +159,6 @@ func _run() -> void:
 	await _shed_while_alive()
 	await _crew_machines()
 	await _crew_machine_ends()
-	game.events.stage_content_cleared.emit("arena")
-	await _frames(0.05)
-	t.check("the next place starts empty", OffShift.standing(self).is_empty())
-	EnemyClips.headless = false
-	EnemyMotion.headless_idle = false
-	quit(t.verdict())
 
 
 # A net machine walks to the nearest rim by itself. Where the ground is asked for, it is put back.
@@ -586,8 +615,7 @@ func _signs_off_last() -> void:
 
 
 func _shed_while_alive() -> void:
-	# Left alone it rolls 300 m down through the park and breaks machines there, whose parts would count here.
-	game.player.reset_to(ball)
+	_ball_back()
 	var enemy = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
 	await _frames(0.3)
 	var part: String = enemy.machine.parts()[0].name if enemy.machine != null else "fin"
@@ -725,6 +753,7 @@ func _cleared_on_the_ground() -> void:
 
 
 func _light_parts() -> void:
+	_ball_back()
 	var rolled := false
 	var most := 0
 	for i in 14:
@@ -740,5 +769,6 @@ func _light_parts() -> void:
 	t.check("a light machine leaves a wheel that rolls", rolled)
 	t.check("loose parts keep to their number", most > 10 and most <= EnemyMotion.LIVE_PARTS, str(most))
 	t.check("a light machine leaves nobody standing", OffShift.standing(self).is_empty())
+	_ball_back()
 	await _frames(4.0)
 	t.check("the parts are swept up", EnemyMotion.live_parts() == 0, str(EnemyMotion.live_parts()))

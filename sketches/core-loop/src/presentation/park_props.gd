@@ -75,7 +75,8 @@ static var _meshes := {}
 static var _cache_owner := ""
 static var _far_sources := {}
 static var far_reads := 0
-const WEATHERING := preload("res://assets/shaders/craft_master_weathering.gdshader")
+# Reads from each vertex colour what the face is made of.
+const SURFACE := preload("res://assets/shaders/park_prop.gdshader")
 static var _material := {}
 
 
@@ -1576,10 +1577,7 @@ static func _finish(base: BaseMaterial3D) -> ShaderMaterial:
 	var key := [paint, rough, metal]
 	if not _material.has(key):
 		var mat := ShaderMaterial.new()
-		mat.shader = WEATHERING
-		mat.set_shader_parameter("use_vertex_masks", false)
-		mat.set_shader_parameter("use_prop_paint", true)
-		mat.set_shader_parameter("auto_curvature_weight", 0.90)
+		mat.shader = SURFACE
 		mat.set_shader_parameter("base_metallic", metal)
 		mat.set_shader_parameter("base_roughness", rough)
 		mat.set_shader_parameter("base_albedo", paint)
@@ -1624,9 +1622,8 @@ static func colour_errors(mesh: Mesh, label := "mesh", view: GeometryInstance3D 
 		if not mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
 			errors.append("%s surface %d has no ARRAY_COLOR" % [label, surface])
 		var material: Material = override if override != null else mesh.surface_get_material(surface)
-		if material is ShaderMaterial and material.shader == WEATHERING:
-			if material.get_shader_parameter("use_prop_paint") and not material.get_shader_parameter("use_vertex_masks"):
-				continue
+		if material is ShaderMaterial and material.shader == SURFACE:
+			continue
 		if not material is BaseMaterial3D or not (material as BaseMaterial3D).vertex_color_use_as_albedo:
 			errors.append("%s surface %d material does not use vertex colour as albedo" % [label, surface])
 	return errors
@@ -1703,7 +1700,7 @@ func _process(_delta: float) -> void:
 		last_process_frame = Engine.get_process_frames()
 		return
 	_entry_skip_frame = -1
-	var horde_on := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false))
+	var horde_on := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("crowd_paced", false))
 	var slice_budget := 800 if horde_on else BUILD_SLICE_USEC
 	var free_budget := 400 if horde_on else FREE_SLICE_USEC
 	if not _dying.is_empty():

@@ -140,6 +140,7 @@ var _phase_windups := {}
 var _windups_shown := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
+const SURPLUS_CARD := "surplus:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
 const CREW_HEARD_M := 55.0
@@ -721,6 +722,7 @@ func wire_optional() -> void:
 	if events.has_signal("synergy_discovered") and not events.is_connected("synergy_discovered", _on_synergy):
 		events.connect("synergy_discovered", _on_synergy)
 	SignalWire.listen_part_shown(events, _on_part)
+	SignalWire.listen(events, "part_surplus", _on_part_surplus)
 	var build = ctx.get("build")
 	if build != null and build.has_signal("set_completed") and not build.set_completed.is_connected(_on_set_completed):
 		build.set_completed.connect(_on_set_completed)
@@ -772,7 +774,7 @@ func _on_synergy(id: String, category: String, first_time: bool) -> void:
 	if not auto_banner or (not first_time and not banner.cards):
 		return
 	var root_node = ctx.get("root") if ctx != null else null
-	if Engine.is_in_physics_frame() and root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
+	if Engine.is_in_physics_frame() and root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false)):
 		_show_synergy_banner.call_deferred(id, category, first_time)
 		return
 	_show_synergy_banner(id, category, first_time)
@@ -798,6 +800,18 @@ func _on_part(part_id: String, source: String) -> void:
 	banner.show_discovery(words["title"], "part", words["detail"], "Found", RewardCeremony.FIND_CARD + part_id, "part_gained")
 
 
+# One more than the ball can hold went for cogs. Said each time, or the piece would seem to be lost.
+func _on_part_surplus(part_id: String, paid: int) -> void:
+	if auto_banner and paid > 0:
+		var words := surplus_card(part_id, paid)
+		var card: CodexBanner = banner
+		card.show_discovery(words["title"], "part", words["detail"], "One too many", SURPLUS_CARD + part_id, "part_gained", null, true)
+
+
+static func surplus_card(part_id: String, paid: int) -> Dictionary:
+	return {"title": Parts.display_name(part_id), "detail": "You hold all it can give. It paid %d cogs." % paid}
+
+
 static func part_card(part_id: String) -> Dictionary:
 	var row := Parts.row(part_id)
 	return {"title": String(row.get("name", Parts.display_name(part_id))),
@@ -808,7 +822,7 @@ func _on_set_completed(set_id: String, title: String, text: String, color: Color
 	if not auto_banner:
 		return
 	var root_node = ctx.get("root") if ctx != null else null
-	if Engine.is_in_physics_frame() and root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
+	if Engine.is_in_physics_frame() and root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false)):
 		_show_set_banner.call_deferred(set_id, title, text, color)
 		return
 	_show_set_banner(set_id, title, text, color)

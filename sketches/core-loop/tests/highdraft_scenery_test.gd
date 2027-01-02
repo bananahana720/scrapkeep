@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/park/deck_ground.gd on_road
+# PLANT --plant-mast-on-road -> [crown park: no mast, rim tile or end wall stands across a road]
 
 const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -20,6 +22,8 @@ const Worlds := preload("res://src/core/worlds.gd")
 # fit checks; no render, no light, no feel claim.
 
 const DIR := "res://assets/models/highdraft/"
+const CROWN_PARK := {"DEFS": [{"stage": 1, "world": 3, "map": "park_crown"}]}
+const RIGGING := ["HdMasts", "HdCanvasEdges", "HdDeckEdges", "HdCanvasEnds"]
 
 class ProbeTerrain extends "res://src/world/terrain.gd":
 	func _init(map_script: GDScript) -> void:
@@ -365,9 +369,60 @@ func _cloud_deck() -> void:
 	_t.check("cloud: the material is cached and the task claimed", Scenery._cloud_material() == Scenery._cloud and Scenery._cloud_task == -1)
 
 
+# The shipped crown park: the ground outline of every placed mast, rim tile and end wall keeps off every road's own strip.
+# Read from the placed pieces and the park rows, never from DeckGround.on_road().
+func _roads_stay_open() -> void:
+	var scene := Node3D.new()
+	root.add_child(scene)
+	var terrain := Terrain.new(CROWN_PARK)
+	@warning_ignore("missing_await")
+	terrain.build(scene)
+	var map: RefCounted = terrain.map_for(1)
+	var park: Dictionary = map.get("park")
+	var scenery := Scenery.build_park(terrain.geometry_root(1), map, null, terrain.ground_callable(1))
+	var roads := {}
+	for row: Dictionary in park["park_rows"]:
+		if String(row.get("stamp", "")) == "lay":
+			var line := PackedVector2Array()
+			for point: Array in row["lay"]["path"]:
+				@warning_ignore("return_value_discarded")
+				line.append(Vector2(point[0], point[1]))
+			roads[row["id"]] = Geometry2D.offset_polyline(line, float(row["size"][2]) * 0.5, Geometry2D.JOIN_ROUND, Geometry2D.END_BUTT)
+	var across: Array[String] = []
+	var kinds := 0
+	var pieces := 0
+	for kind: String in RIGGING:
+		var holder := scenery.find_child(kind, true, false)
+		var views := holder.get_children() if holder != null else []
+		kinds += int(not views.is_empty())
+		for view: MultiMeshInstance3D in views:
+			var box := view.multimesh.mesh.get_aabb()
+			var placements: Array = view.get_meta("placements")
+			if kind == "HdMasts" and T.plant_active("--plant-mast-on-road"):
+				placements = placements + [Transform3D(Basis.IDENTITY, Vector3(118.0, 78.0, -60.0))]
+			for placed: Transform3D in placements:
+				pieces += 1
+				var corners := PackedVector2Array()
+				for i in 8:
+					var corner := placed * box.get_endpoint(i)
+					@warning_ignore("return_value_discarded")
+					corners.append(Vector2(corner.x, corner.z))
+				var outline := Geometry2D.convex_hull(corners)
+				for id: String in roads:
+					for strip: PackedVector2Array in roads[id]:
+						if not Geometry2D.intersect_polygons(outline, strip).is_empty():
+							across.append("%s at (%.0f, %.0f) on %s" % [kind, placed.origin.x, placed.origin.z, id])
+	@warning_ignore("return_value_discarded")
+	_t.check("crown park: all four kinds of rigging and the roads are there to measure", kinds == RIGGING.size() and not roads.is_empty(), "%d kinds, %d pieces, %d roads" % [kinds, pieces, roads.size()])
+	@warning_ignore("return_value_discarded")
+	_t.check("crown park: no mast, rim tile or end wall stands across a road", across.is_empty(), ", ".join(across))
+	scene.free()
+
+
 func _run() -> void:
 	_zone("highdraft", Highdraft)
 	_zone("crown", Crown)
+	_roads_stay_open()
 	_fallback()
 	_hook_and_environment()
 	_anchor_reads()

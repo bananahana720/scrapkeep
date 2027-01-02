@@ -41,5 +41,9 @@ func step(delta: float, ball: Vector3) -> bool:
 	if remaining > 0.000001:
 		return false
 	remaining = 0.0
+	return reaches(ball)
+
+
+func reaches(ball: Vector3) -> bool:
 	var offset := ball - centre
 	return offset.y < HEIGHT and Vector2(offset.x, offset.z).length_squared() <= RADIUS * RADIUS

@@ -22,6 +22,8 @@ const BLAST_START := 0.4
 const FULL_HITS := 2
 const MOST_HITS := 4
 const CROWDED := 0.34
+# What is knocked off these has the colour of the ground of that place, if `ground_at` knows it.
+const EARTH := ["rock", "sand"]
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 # One row per layer of what flies. "streak" lies along its flight, "tumble" turns over, "puff" is soft and faces the eye.
@@ -70,6 +72,10 @@ var _thrown: Array = []
 var _now := 0.0
 var _side := 1.0
 var _rng := RandomNumberGenerator.new()
+
+
+# Takes a place, gives the colour of its ground, clear where that is not known.
+var ground_at := Callable()
 
 
 func _init() -> void:
@@ -169,6 +175,8 @@ func _throw(stuff: String, at: Vector3, many_of: String, times: float, way: Call
 	last.clear()
 	last_tones.clear()
 	_hits += 1
+	if own.a <= 0.0 and stuff in EARTH and ground_at.is_valid():
+		own = ground_at.call(at)
 	for row: Dictionary in THROWN.get(stuff, []):
 		if int(row[many_of]) == 0:
 			continue

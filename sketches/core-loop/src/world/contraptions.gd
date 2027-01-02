@@ -1646,7 +1646,7 @@ var _contr_accum := 0.0
 func _process(delta: float) -> void:
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
-	if _puffs.is_empty() and root != null and bool(root.get_meta("horde_active", false)):
+	if _puffs.is_empty() and root != null and bool(root.get_meta("crowd_paced", false)):
 		_contr_accum += delta
 		if _contr_accum < 0.032:
 			return

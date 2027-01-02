@@ -40,6 +40,7 @@ import { lintSignalRed } from "./signal-red.mjs";
 import { COLOUR_KEEPS_RULES, lintColourKeeps } from "./colour-keeps.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { lintBallHarm } from "./ball-harm.mjs";
 import { lintPlaceBus } from "./place-bus.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
 import { lintGrain, lintLensOrder } from "./near-lens-paint.mjs";
@@ -3885,6 +3886,7 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
     ...lintColourKeeps(godotFiles, read),
     ...lintOldLook(godotFiles, read),
     ...lintPlaceBus(godotFiles, read),
+    ...lintBallHarm(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
     ...lintLayeredTextures({
       imports: imports.map(inside),

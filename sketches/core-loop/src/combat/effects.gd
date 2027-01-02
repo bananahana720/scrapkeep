@@ -352,6 +352,11 @@ func watch_ball(ball_at: Callable) -> void:
 		_weight.ball_at = ball_at
 
 
+func watch_ground(ground_at: Callable) -> void:
+	if _chips != null:
+		_chips.ground_at = ground_at
+
+
 func shockwave(at: Vector3, radius: float, color: Color) -> void:
 	_add_flair({"kind": "quake", "at": at, "radius": radius, "color": color}, PAYOFF_ALPHA, PAYOFF_LIFE, PAYOFF_CAP)
 

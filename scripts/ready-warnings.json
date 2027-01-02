@@ -7860,7 +7860,6 @@
   "src/core/devices.gd: Variable \"v\" has no static type.": 1,
   "src/core/dust_rows.gd: Casting \"Variant\" to \"Color\" is unsafe.": 1,
   "src/core/dust_rows.gd: Casting \"Variant\" to \"Rect2\" is unsafe.": 1,
-  "src/core/dust_rows.gd: The method \"get()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 1,
   "src/core/even_fade.gd: The local function parameter \"gone\" is shadowing an already-declared function at line N in the current class.": 1,
   "src/core/event_kinds.gd: \"for\" iterator variable \"id\" has no static type.": 1,
   "src/core/event_kinds.gd: \"for\" iterator variable \"row\" has no static type.": 1,

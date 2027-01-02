@@ -112,6 +112,8 @@ const WARDEN_FIGHT := "warden"
 
 
 const PRESSURE_STEP := 0.05
+# What the part that lives on speed takes from a ball that stands.
+const STALL_HP_PER_S := 6.0
 const MINIBOSS_KIND := "miniboss"
 const MINIBOSS_FALLBACK := "chaser"
 const ROGUE_CLEARANCE := 4.8
@@ -1899,6 +1901,11 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 				ctx.codex.mark_known(page["id"])
 
 
+# Whether the net under the park has nothing to do with the ball right now.
+func net_waits() -> bool:
+	return catch_net != null and catch_net.state in [CatchNet.IDLE, CatchNet.FALLING]
+
+
 # A machine that went through the net does not come back, however it got there.
 func _lose_the_fallen(below: float) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
@@ -1924,7 +1931,7 @@ func _step_cut_governor(delta: float, _ball: Vector3, velocity: Vector3) -> void
 			_cut_gov_air_refilled = true
 	if ctx.run.override_on("stall_drains_hull") and ctx.player.state.grounded and flat_speed < cruise * 0.25:
 		if ctx.flow == null or not ctx.flow.start_pick_open():
-			ctx.run.damage(6.0 * delta, "cut_governor")
+			ctx.run.damage(STALL_HP_PER_S * delta, "cut_governor")
 
 
 func _on_park_warden_engaged(_stage: int) -> void:
@@ -2767,6 +2774,11 @@ func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 # Whether a cable of the park pulls the ball, not a launcher's arc or the water.
 func on_cable() -> bool:
 	return is_instance_valid(ride) and ride.mode == RideRail.LINE
+
+
+# Whether a geyser or another launcher of the park has thrown the ball and it still flies.
+func is_thrown() -> bool:
+	return is_instance_valid(ride) and ride.mode == RideRail.ARC
 
 
 # Who jumps off a cable, or rides along one in another way, is not caught again by its ring or by the next wheel's.
