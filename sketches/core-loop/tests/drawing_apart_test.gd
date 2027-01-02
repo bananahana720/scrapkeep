@@ -53,6 +53,11 @@ class Lake extends StillLake:
 	func _process(_delta: float) -> void:
 		pass
 
+	# A lake that never builds its mirror keeps these four outside the tree.
+	func let_go() -> void:
+		for twins: Node in [_roof_twins, _ball, _standing, _still]:
+			twins.free()
+
 	func _wading_room() -> AABB:
 		return AABB(Vector3.ZERO, Vector3.ONE)
 
@@ -185,4 +190,5 @@ func _lake() -> void:
 		for frame in 4:
 			await process_frame
 	print("LAKE ", lake.heard)
+	lake.let_go()
 	lake.free()
