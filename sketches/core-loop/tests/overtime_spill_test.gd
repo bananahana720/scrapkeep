@@ -916,6 +916,26 @@ func _by_two_posts(eye: Camera3D) -> void:
 			var next := apart[i + 1]
 			var gap := (next.global_position - one.global_position).length() - (one.mesh.get_aabb().end.x + next.mesh.get_aabb().end.x) * one.global_basis.x.length()
 			_t.check("(p) and no hoop comes into its neighbour, seen from side %d" % turn, gap > 0.0, "%.2f m" % gap)
+	# A ring takes one hoop away. The others stay clear while they find their new places.
+	var astray := 0.0
+	for turn in 8:
+		_offer()
+		eye.position = place + Vector3(sin(TAU * turn / 8.0), 0.0, cos(TAU * turn / 8.0)) * 18.0 + Vector3.UP * 3.5
+		await _ticks(2 * SETTLES)
+		var still := _seen().slice(0, -1)
+		_ring_to(Vector3(0.0, 0.0, 200.0))
+		var start := still.map(func(hoop: MeshInstance3D) -> Vector3: return hoop.global_position)
+		var before := start.duplicate()
+		var far: Array[float] = [0.0, 0.0]
+		for tick in SETTLES:
+			await _ticks(1)
+			for i in still.size():
+				far[i] += still[i].global_position.distance_to(before[i])
+				before[i] = still[i].global_position
+		for i in still.size():
+			astray = maxf(astray, far[i] - before[i].distance_to(start[i]))
+	# The row closing up may cost a little way, a swing back to the usual places and out again costs 8 m.
+	_t.check("(p) after a ring the hoops that stay do not swing back first", astray < 4.0, "%.2f m astray" % astray)
 	tower.free()
 	pier.free()
 

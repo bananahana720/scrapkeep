@@ -1289,12 +1289,14 @@ func _find_room() -> void:
 	var rooms: Array[Room] = [_bell_room, _pot_room]
 	for elite in _elites:
 		rooms.append(elite.room)
+	var next := rooms[0]
 	for room in rooms:
-		if _clock - room.looked >= PRIZE_LOOK_S:
-			room.looked = _clock
-			if _wants_room(room):
-				_searching = room
-			return
+		if room.looked < next.looked:
+			next = room
+	if _clock - next.looked >= PRIZE_LOOK_S:
+		next.looked = _clock
+		if _wants_room(next):
+			_searching = next
 
 
 # Nobody, when it has left or has no body any more.
@@ -1322,9 +1324,15 @@ func _bad_at(room: Room, nth: int, way: Vector2, spare: float) -> int:
 # Is one of them not clear or away from its usual place, and has anything changed since the last search?
 func _wants_room(room: Room) -> bool:
 	var hidden := room.hoops.is_empty() or not room.hoops[0].visible
-	if hidden or room.hoops.size() != room.shift.size():
+	if hidden:
 		room.shift.clear()
+	if room.hoops.size() != room.shift.size():
+		# Those that stay keep their places until the search is done. A new one joins them at their height.
+		var high := Vector2(0.0, room.shift[0].y if not room.shift.is_empty() else 0.0)
+		var had := room.shift.size()
 		var _sized := room.shift.resize(room.hoops.size())
+		for nth in range(had, room.hoops.size()):
+			room.shift[nth] = high
 		room.eye = Vector3.INF
 	if hidden or (room.over_elite and _elite_under(room) == null):
 		return false
