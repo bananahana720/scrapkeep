@@ -34,19 +34,29 @@ function validateGodotAffectedBudget(job, minBudgetS) {
 }
 
 test("godot-affected skips stage promotion pull requests into main", () => {
-  const job = jobBlock("godot-affected");
-  assert.match(job, /github\.event\.pull_request\.base\.ref == 'main'/);
-  assert.match(job, /startsWith\(github\.event\.pull_request\.head\.ref, 'stage\/'\)/);
+  const names = jobBlock("long-tests");
   assert.match(
-    job,
-    /&& !\(github\.event_name == 'pull_request' && .*base\.ref == 'main' && .*startsWith/,
+    names,
+    /&& !\(github\.base_ref == 'main' && startsWith\(github\.head_ref, 'stage\/'\)\)/,
+  );
+  // The shares of a pull request start only behind the job that is skipped for a promotion.
+  assert.match(
+    jobBlock("godot-affected"),
+    /\(github\.event_name == 'pull_request' && needs\.lint\.result == 'success' && needs\.long-tests\.result == 'success'\)/,
   );
 });
 
 test("godot-affected still runs on ordinary pull requests and pushes", () => {
+  assert.match(
+    jobBlock("long-tests"),
+    /if: >-\n\s+github\.event_name == 'pull_request'\n\s+&& needs\.changes\.outputs\.godot == 'true'/,
+  );
   const job = jobBlock("godot-affected");
   assert.match(job, /needs\.changes\.outputs\.godot == 'true'/);
-  assert.match(job, /github\.event_name == 'pull_request' \|\| github\.event_name == 'push'/);
+  assert.match(
+    job,
+    /&& \(github\.event_name == 'push'\n\s+\|\| \(github\.event_name == 'pull_request'/,
+  );
 });
 
 test("godot-affected budget matches sketch-fast default and leaves 180s job timeout headroom", () => {
@@ -112,7 +122,7 @@ test("workflow concurrency isolates pushes by run_id and godot-affected wires CI
     job,
     /fromJson\(github\.event_name == 'push' && '\[1\]' \|\| needs\.changes\.outputs\.godot_matrix\)/,
   );
-  assert.match(job, /--width "\$\(nproc\)"/);
+  assert.match(job, /--width "\$PLAN_WIDTH"/);
   assert.match(job, /--ci-godot-only/);
   assert.doesNotMatch(job, /--no-base-check/);
   assert.match(job, /--shard "\$\{MATRIX_SHARD\}\/\$\{GODOT_SHARDS\}"/);
