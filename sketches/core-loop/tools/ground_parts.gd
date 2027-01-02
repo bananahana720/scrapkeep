@@ -33,6 +33,7 @@ static func run(game: Node, _terrain: Variant, words: PackedStringArray) -> Stri
 	if key.is_empty():
 		return "failed: no sun with a shadow is in this picture"
 	var blends: bool = key[0].directional_shadow_blend_splits
+	var blur: float = key[0].shadow_blur
 	var quality: int = ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality")
 	var msaa := tree.root.msaa_3d
 	var soften := func(how: int) -> void: RenderingServer.directional_soft_shadow_filter_set_quality(how)
@@ -47,6 +48,11 @@ static func run(game: Node, _terrain: Variant, words: PackedStringArray) -> Stri
 		"as it is": func(_on: bool) -> void: pass,
 		"sun: one shadow ring read, not two": func(on: bool) -> void: blend.call(blends and not on),
 		"sun: 8 soft reads a ring, not 16": func(on: bool) -> void: soften.call(3 if on else quality),
+		"sun: 8 reads in one ring, blur 1.35": func(on: bool) -> void:
+			soften.call(3 if on else quality)
+			blend.call(blends and not on)
+			for s: DirectionalLight3D in key:
+				s.shadow_blur = 1.35 if on else blur,
 		"sun: one hard read": func(on: bool) -> void:
 			soften.call(0 if on else quality)
 			blend.call(blends and not on),
