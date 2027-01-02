@@ -1,5 +1,9 @@
 extends RefCounted
 
+const Audio := preload("res://src/presentation/audio.gd")
+const Presentation := preload("res://src/presentation/presentation.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const StrikeField := preload("res://src/world/events/strike_field.gd")
 const LIES_NEAR_M := 45.0
@@ -253,6 +257,9 @@ const ACTIVE_RANGE := 32.0
 const ACTIVE_RETRY := 0.5
 
 var game
+# bot_run.gd --wall-clock=1 asks for the clock of the machine.
+static var wall_clock := false
+
 var policy := "skipper"
 var seed_value := 1
 var profile := ""
@@ -532,9 +539,28 @@ func _init(game_ref, policy_name: String, seed_number: int) -> void:
 	var named: String = PROFILES.get(policy_name, policy_name)
 	policy = named if named in POLICIES else "skipper"
 	seed_value = seed_number
+	_repeat_by_seed()
 	class_index = class_index_for(seed_number)
 	rng.seed = hash([policy, seed_number])
 	_tree_rng.seed = hash(["tree", seed_number])
+
+
+# One seed plays one game: the run draws its luck from the seed, and time is counted in steps, not by the clock of the
+# machine. A caller that gives the run a seed of its own keeps it, and a drawn game keeps the real clock.
+func _repeat_by_seed() -> void:
+	if AppShell.headless() and not wall_clock and not SimClock.ticks:
+		SimClock.ticks = true
+		# A robot that comes some steps after its game finds music that ran by the machine's clock.
+		if "presentation" in game and game["presentation"] is Presentation:
+			var presentation: Presentation = game["presentation"]
+			var audio: Audio = presentation.audio
+			if audio != null:
+				audio.clock_changed()
+	# A test's stand-in has a run of another kind.
+	if "run" in game and game["run"] is RunState:
+		var run: RunState = game["run"]
+		if run.run_seed_override == null:
+			run.run_seed_override = seed_value
 
 
 func start(resume := false) -> void:
