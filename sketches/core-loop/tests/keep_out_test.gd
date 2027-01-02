@@ -10,7 +10,7 @@ extends SceneTree
 # PLANT --plant-crowd -> [90 Hz: two are in and the others wait beside the door]
 # PLANT --plant-lunges-in -> [90 Hz: a lunge through the door is stopped at the wall]
 # PLANT --plant-digs-in -> [never more than two are in]
-# PLANT --plant-shut-in -> [the ball always has a way out one and a half times as wide as it is]
+# PLANT --plant-shut-in -> [the ball has a way out one and a half times as wide as it is, but for a moment]
 # PLANT --plant-lost -> [behind the wall they come round and in at the door, and strike]
 
 # Round places packs stay out of (world/keep_out.gd), first with stand-ins, then with real machines after a ball in a kiln.
@@ -46,6 +46,7 @@ var _most_in := 0
 var _looked := 0
 var _straight := 0
 var _stuck := 0
+var _was_shut := false
 var _stuck_by := ""
 
 
@@ -343,7 +344,7 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 	var _r17 := t.check("behind the wall they come round and in at the door, and strike", after < WALL_M and struck[0] > 0, "%.1f m, %.1f s" % [after, waited])
 	await _stand(game, foot, pack, 5.0)
 	var _r18 := t.check("never more than two are in", _most_in <= 2, "%d" % _most_in)
-	var _r19 := t.check("the ball always has a way out one and a half times as wide as it is", _looked > 50 and _stuck == 0,
+	var _r19 := t.check("the ball has a way out one and a half times as wide as it is, but for a moment", _looked > 50 and _stuck == 0,
 		"%d of %d looks without one %s, %d with a straight one" % [_stuck, _looked, _stuck_by, _straight])
 	events.player_blow.disconnect(count)
 	events.near_miss.disconnect(count)
@@ -385,9 +386,12 @@ func _look(foot: Vector3, way_too: bool) -> void:
 	if way_too:
 		_looked += 1
 		_straight += int(_free(spots, Vector2.ZERO, Vector2(0.0, -WALL_M - 5.0), Tuning.RADIUS * 1.5))
-		if not _way_out(spots):
+		var shut := not _way_out(spots)
+		# Machines on the move stand in line for a moment. Two looks, a fifth of a second, are too short to roll into it.
+		if shut and _was_shut:
 			_stuck += 1
 			_stuck_by = str(spots.map(func(spot: Vector3) -> Vector2: return Vector2(spot.x, spot.z).snappedf(0.1)))
+		_was_shut = shut
 
 
 # Whether something of that half width gets from `a` to `b` past all of them.

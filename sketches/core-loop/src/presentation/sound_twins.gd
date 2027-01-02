@@ -422,7 +422,7 @@ const NOT_ACT := [
 	{"why": "echo of the player's own ram on a cage: it sways and rings, or bursts apart, as it sounds (rescue_site.gd _ring, _burst)", "traced": true,
 		"facts": ["site:rescue_site.gd:top:clank", "site:rescue_site.gd:top:destructible_steel"]},
 	{"why": "a quiet row: nothing plays it, it hands a stage's new thing to the view that draws it (presentation.gd)", "traced": true,
-		"facts": ["ROWS:heat_laid", "ROWS:crews_laid", "ROWS:great_ball_rolls", "ROWS:prizes_hung"]},
+		"facts": ["ROWS:heat_laid", "ROWS:crews_laid", "ROWS:great_ball_rolls", "ROWS:prizes_hung", "ROWS:bells_hung"]},
 	{"why": "a menu move, confirm or back: the page in use shows it, and audio.gd's one frame step (menu_sounds.gd) fires all three for every page", "traced": true,
 		"facts": ["site:audio.gd:_step_menu_sounds:menu_move", "site:audio.gd:_step_menu_sounds:menu_confirm", "site:audio.gd:_step_menu_sounds:menu_back"]},
 	{"why": "the morning card's stamp: the hole appears in the card in the same moment", "traced": true,

@@ -57,6 +57,8 @@ const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 const FIRED := ["boss/boss.gd", "boss/waking.gd", "combat/caisson_rig.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
 	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd", "presentation/great_boss.gd", "world/events/perch_phrase.gd", "world/great_round.gd"]
 const DAMAGE_ONLY := ["boss/mind.gd", "combat/warden_islands.gd"]
+# Driven in a test of its own, with the same bounds.
+const ELSEWHERE := {"combat/warden_glaze.gd": "glaze_warden_test"}
 # The great ball throws whoever is in front of it aside, so it turns them. What they rolled along their own way stays all the same.
 const STONE_SPEEDS := [8.0, 14.0, 24.0, 34.0]
 const STONE_STAGE := 8
@@ -152,7 +154,7 @@ func _check_every_hitter_is_driven() -> void:
 	var found: Array = sources.keys().filter(func(file: String) -> bool:
 		return not _calls(sources[file], "deal_big_hit(").is_empty() or not _calls(sources[file], ".big_hit(").is_empty())
 	_t.check("there are machines with marked blows", not found.is_empty())
-	_t.eq("each machine with a marked blow is driven here", found.filter(func(file: String) -> bool: return file not in FIRED and file not in DAMAGE_ONLY), [])
+	_t.eq("each machine with a marked blow is driven here", found.filter(func(file: String) -> bool: return file not in FIRED and file not in DAMAGE_ONLY and file not in ELSEWHERE), [])
 	for file in DAMAGE_ONLY:
 		_t.check("%s still only takes health" % file, file in found and not PUSHES.any(func(push: String) -> bool: return String(sources[file]).contains(push)))
 

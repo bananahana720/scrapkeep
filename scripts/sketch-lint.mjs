@@ -3039,6 +3039,9 @@ const velocitySites = new Map(
     "src/combat/ultimate.gd:_begin_flight": ["Ultimate takes off"],
     "src/combat/ultimate.gd:_fly": ["Ultimate steers in flight"],
     "src/combat/ultimate.gd:_land": ["Ultimate releases into a roll"],
+    "src/combat/warden_glaze.gd:_send": [
+      "The glazed Warden's flank, its wheel and its steam send the ball on, never slower",
+    ],
     "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
     "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
     "src/presentation/great_fight.gd:_throw": [
