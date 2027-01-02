@@ -260,7 +260,7 @@ func _read(offers: Array) -> Dictionary:
 					top.y = maxf(top.y, _marks().view_rect(root.get_visible_rect().size).position.y + 64.0 * mark.scale)
 				# An arch whose middle still shows at the very side of the picture has its lamp at the side of the free part.
 				if root.get_visible_rect().has_point(cam.unproject_position(offer.at + Vector3.UP * EdgeMarkers.ARCH_MIDDLE_M)):
-					var free: Rect2 = _marks().view_rect(root.get_visible_rect().size)
+					var free := EdgeMarkers.view_rect(root.get_visible_rect().size)
 					top.x = clampf(top.x, free.position.x, free.end.x)
 				if foot.distance_to(top) < best:
 					best = foot.distance_to(top)
