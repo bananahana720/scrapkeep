@@ -2669,6 +2669,7 @@ var _hud_fast_accum := 0.0
 # In every picture: the red wedge runs up to the ball as the blow lands, and a held one jumps. It comes as soon as the
 # roll leads into a mark, also one below the picture.
 func _step_danger(playing: bool) -> void:
+	@warning_ignore("unsafe_method_access")
 	var danger: Dictionary = game.combat.near_miss.at_ball() if playing else {}
 	danger_mark.show_run(danger.get("run", -1.0))
 	if playing:

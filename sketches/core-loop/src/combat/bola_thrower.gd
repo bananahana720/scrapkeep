@@ -100,11 +100,11 @@ func _live(_delta: float) -> bool:
 		if not _bola.top_level:
 			_take_flight()
 		_bola.global_position = Threat.flight_point(_launch, ring.center, _bump, _t / FLIGHT)
-		ring.set_progress((warn_seconds + _t) / (warn_seconds + FLIGHT))
+		(ring as Telegraph).set_progress((warn_seconds + _t) / (warn_seconds + FLIGHT))
 		return true
 	if not _landed:
 		_landed = true
-		ring.set_progress(1.0)
+		(ring as Telegraph).set_progress(1.0)
 		_bola.top_level = false
 		_bola.position = Vector3(0.0, CREW_HALF + 1.1, 0.0)
 		_bola.basis = _seat() * Basis(Vector3.UP, _spin)

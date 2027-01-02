@@ -903,7 +903,7 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 	_sweep()
 	if _check_air_parry():
 		return
-	ring.set_progress((VAULT_WINDUP + _clock) / (VAULT_WINDUP + VAULT_FLIGHT))
+	(ring as Telegraph).set_progress((VAULT_WINDUP + _clock) / (VAULT_WINDUP + VAULT_FLIGHT))
 	if _clock >= VAULT_FLIGHT:
 		var real_ball := _real_ball()
 		if not _landed and ring.contains(real_ball):

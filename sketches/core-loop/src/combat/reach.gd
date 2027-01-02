@@ -162,9 +162,9 @@ func _leaning(ground: Callable) -> Vector2:
 	var here := float(ground.call(from))
 	var rise := Vector2.ZERO
 	for axis in 2:
-		var aside := Vector3(LEAN_M, 0.0, 0.0) if axis == 0 else Vector3(0.0, 0.0, LEAN_M)
-		var ahead := float(ground.call(from + aside)) - here
-		var behind := here - float(ground.call(from - aside))
+		var step := Vector3(LEAN_M, 0.0, 0.0) if axis == 0 else Vector3(0.0, 0.0, LEAN_M)
+		var ahead := float(ground.call(from + step)) - here
+		var behind := here - float(ground.call(from - step))
 		if ahead * behind > 0.0:
 			rise[axis] = signf(ahead) * minf(absf(ahead), absf(behind)) / LEAN_M
 	return rise.limit_length(LEAN_MOST) if rise.length() > WALL_GRADE else Vector2.ZERO

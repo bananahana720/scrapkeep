@@ -467,7 +467,7 @@ func _live(_delta: float) -> bool:
 	var horiz := _skim_origin + _skim_dir * along
 	var ground_y := Telegraph.ground_under(terrain, horiz) + half_height
 	global_position = Vector3(horiz.x, ground_y + sin(frac * PI) * WALL_SKIM_ARC_H, horiz.z)
-	tele.run_body(along, WALL_SKIM_REACH)
+	(tele as Telegraph).run_body(along, WALL_SKIM_REACH)
 	if not _skim_hit:
 		var player = _player()
 		var ball := _real_ball()

@@ -1,5 +1,6 @@
 extends Node
 
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -4013,8 +4014,9 @@ func _on_node_added(node: Node) -> void:
 		node.attack_phase.connect(_on_enemy_attack_phase)
 	if node.has_method("threat_kind"):
 		_warn_threat.call_deferred(node)
-		if node.has_signal("appeared"):
-			node.appeared.connect(_warn_threat.bind(node))
+		var mark := node as Telegraph
+		if mark != null:
+			var _heard := mark.appeared.connect(_warn_threat.bind(node))
 
 
 func warn_threat_now(node) -> void:

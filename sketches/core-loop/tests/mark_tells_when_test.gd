@@ -1,4 +1,5 @@
 extends SceneTree
+@warning_ignore_start("return_value_discarded")
 # guards: src/combat/near_miss.gd at_ball _leads_into _rolled _sooner
 # guards: src/combat/chaser.gd _begin_vault _step_vault
 # guards: src/combat/bola_thrower.gd _warn_progress _live
@@ -388,7 +389,8 @@ func _blow(unit: Node3D, kind: String, away: float, body: Callable, up: float) -
 		if body.is_valid() and mark != null:
 			var ball := _ball.ball_position()
 			var d := mark.descriptor()
-			seen["real_m"] = ((body.call() as Vector3) - mark.center).dot(mark.dir)
+			var there: Vector3 = body.call()
+			seen["real_m"] = (there - mark.center).dot(mark.dir)
 			seen["short_m"] = (ball - mark.center).dot(mark.dir) - float(seen["real_m"])
 			seen["body_m"] = float(d.get("body_m", INF))
 			# A body that the mark knows nothing of is given its own half width.

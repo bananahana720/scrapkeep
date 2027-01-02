@@ -32,10 +32,11 @@ static func takes(light: GeometryInstance3D, ground: Callable, at: Vector3) -> b
 	var far: Vector4 = light.get_instance_shader_parameter("floor_far")
 	var from := Vector2(middle.x, middle.y)
 	var line := Vector2(middle.z, middle.w) - from
+	var lean: Vector2 = light.get_instance_shader_parameter("lean")
 	var share := clampf((p - from).dot(line) / maxf(line.length_squared(), 0.0001), 0.0, 1.0)
 	var posts := [near.x, near.y, near.z, near.w, far.x, far.y, far.z, far.w]
 	var i := mini(int(share * 7.0), 6)
-	var floor_y := lerpf(posts[i], posts[i + 1], share * 7.0 - i) + (light.get_instance_shader_parameter("lean") as Vector2).dot(p - from)
+	var floor_y := lerpf(posts[i], posts[i + 1], share * 7.0 - i) + lean.dot(p - from)
 	var dx := float(ground.call(at + Vector3(0.5, 0.0, 0.0))) - float(ground.call(at - Vector3(0.5, 0.0, 0.0)))
 	var dz := float(ground.call(at + Vector3(0.0, 0.0, 0.5))) - float(ground.call(at - Vector3(0.0, 0.0, 0.5)))
 	var upright := 1.0 / sqrt(1.0 + dx * dx + dz * dz)
@@ -47,6 +48,6 @@ static func takes(light: GeometryInstance3D, ground: Callable, at: Vector3) -> b
 	var bottom: float = light.get_instance_shader_parameter("bottom")
 	var drop := minf(floor_y, origin.y) - surface > climb.x + grade * p.distance_to(from + line * share)
 	var under := floor_y < 90000.0 and floor_y - surface > climb.x
-	if (light.get_instance_shader_parameter("lean") as Vector2) != Vector2.ZERO and absf(surface - floor_y) > climb.x:
+	if lean != Vector2.ZERO and absf(surface - floor_y) > climb.x:
 		return false
 	return not (ledge or over and (upright < climb.y or surface > ceiling) or under and (drop or upright < climb.y or surface < bottom))

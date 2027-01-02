@@ -1,4 +1,5 @@
 extends SceneTree
+@warning_ignore_start("return_value_discarded")
 # guards: src/combat/reach.gd lay reaches _leaning _ends floor_at
 # guards: src/combat/telegraph.gd contains
 # guards: src/combat/ground_light.gd _shape

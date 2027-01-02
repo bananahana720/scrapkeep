@@ -310,14 +310,14 @@ func _live(_delta: float) -> bool:
 		_throw_disc()
 		_disc.global_position = Threat.flight_point(_launch, _target, _bump, _t / FLIGHT)
 		_spin_disc(SPIN_RATE)
-		ring.set_progress((warn_seconds + _t) / (warn_seconds + FLIGHT))
+		(ring as Telegraph).set_progress((warn_seconds + _t) / (warn_seconds + FLIGHT))
 		@warning_ignore("unsafe_method_access")
 		_was_on_mark = _was_on_mark or ring.contains(_real_ball())
 		return true
 	if _landed:
 		return false
 	_landed = true
-	ring.set_progress(1.0)
+	(ring as Telegraph).set_progress(1.0)
 	_rest_disc(false)
 	throws += 1
 	var player = _player()
@@ -373,9 +373,10 @@ func _live_boomerang(lane: Node3D) -> bool:
 		var frac := clampf(_t / BOOMERANG_OUT, 0.0, 1.0)
 		var side := _boom_dir.cross(Vector3.UP).normalized()
 		_disc.global_position = _launch.lerp(_boom_apex, frac) + side * sin(frac * PI) * BOOMERANG_WIDTH * 0.5
-		var along: float = (_disc.global_position - lane.center).dot(_boom_dir)
-		lane.run_body(along, BOOMERANG_WIDTH * 0.5)
-		if not _boom_cut_done and player != null and lane.contains(ball) and absf((ball - lane.center).dot(_boom_dir) - along) <= BOOMERANG_WIDTH * 0.5:
+		var mark := lane as Telegraph
+		var along := (_disc.global_position - mark.center).dot(_boom_dir)
+		mark.run_body(along, BOOMERANG_WIDTH * 0.5)
+		if not _boom_cut_done and player != null and lane.contains(ball) and absf((ball - mark.center).dot(_boom_dir) - along) <= BOOMERANG_WIDTH * 0.5:
 			if player.kit.hooked and not player.kit.gliding and _over_gap(ball):
 				_boom_cut_done = true
 				player.cut_line("line_cutter")

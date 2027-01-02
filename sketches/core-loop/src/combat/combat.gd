@@ -631,6 +631,7 @@ func setup(ctx_ref) -> void:
 	near_miss.ground_on = _ball_has_ground
 	near_miss.moving = func() -> Vector3: return ctx.player.state.velocity
 	near_miss.rests = func() -> bool: return ctx.player.state.grounded
+	@warning_ignore("unsafe_method_access")
 	near_miss.falls = ctx.tuning.f("gravity")
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)

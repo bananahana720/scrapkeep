@@ -667,6 +667,7 @@ func _on_pressure_cue(cue: String, at: Vector3, seconds_until: float) -> Diction
 
 func _on_blast_moment(_id: String, what: String, at: Vector3) -> void:
 	if BLAST_SOUNDS.has(what):
+		@warning_ignore("unsafe_method_access")
 		audio.play_at(BLAST_SOUNDS[what][0], at, 0.0, 1.0, "SFX", BLAST_SOUNDS[what][1])
 
 
