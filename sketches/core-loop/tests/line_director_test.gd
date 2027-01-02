@@ -1222,17 +1222,38 @@ func _facts() -> void:
 		_t.check("fact does not hold: %s" % need, not RunFacts.holds(facts, need))
 
 
-# Play almost never gives 40 quiet seconds, so a crew must have something to say about what the ball does.
+# Play almost never gives 40 quiet seconds: a crew's own rows must get said about what the ball does.
 func _crews_answer() -> void:
+	var cases: Array = [["near_miss", {}], ["flight_long", {}], ["flight_stupid", {"into": "wall"}],
+		["odd_win", {"cause": "hazard"}], ["same_hole", {"count": 3}], ["beat_felt", {}]]
+	for flag: String in ["untouched", "hit_hard", "slam", "hook"]:
+		var detail := {"count": 3, "untouched": false, "hit_hard": false, "slam": false, "hook": false}
+		detail[flag] = true
+		cases.append(["fight_over", detail])
 	for crew: String in Director.CREWS:
-		var moments: Array = LineRows.ROWS.filter(func(row: Dictionary) -> bool: return row.speaker == crew) \
-				.map(func(row: Dictionary) -> String: return row.moment)
-		for moment: String in ["fight_over", "near_miss", "flight_long", "flight_stupid", "odd_win", "same_hole", "beat_felt"]:
-			@warning_ignore("return_value_discarded")
-			_t.check("%s has a line for %s" % [crew, moment], moment in moments)
+		var mine: Array = LineRows.ROWS.filter(func(row: Dictionary) -> bool: return row.speaker == crew)
+		var acts: Array = mine[0].get("act", [1])
+		var scene := _scene({"crew": crew, "act": acts[0], "free_marks": true})
+		for case: Array in cases:
+			for boss: String in ["", "waking"]:
+				var director := _director(mine)
+				director.notice(case[0], case[1])
+				@warning_ignore("return_value_discarded")
+				_t.eq("%s lines for %s %s, boss '%s'" % [crew, case[0], case[1], boss],
+					_play(director, 0.1, scene.merged({"boss": boss}, true)).size(), 1 if boss == "" else 0)
+		var both: Array = mine.filter(func(row: Dictionary) -> bool: return row.moment == "same_hole" and row.has("needs"))
+		both.append(_row("pilot.line", "same_hole", "sable"))
+		var said := {}
+		for seed_of_run in 20:
+			var director := _director(both, seed_of_run)
+			director.notice("same_hole", {"count": 3})
+			for id: String in _play(director, 0.1, scene):
+				said[id == "pilot.line"] = true
 		@warning_ignore("return_value_discarded")
-		_t.check("%s keeps under half its lines for quiet_long" % crew, moments.count("quiet_long") * 2 < moments.size(),
-			"%d of %d" % [moments.count("quiet_long"), moments.size()])
+		_t.eq("%s with a need and the pilot are both heard for same_hole" % crew, said.size(), 2)
+		var quiet := mine.filter(func(row: Dictionary) -> bool: return row.moment == "quiet_long").size()
+		@warning_ignore("return_value_discarded")
+		_t.check("%s keeps under half its lines for quiet_long" % crew, quiet * 2 < mine.size(), "%d of %d" % [quiet, mine.size()])
 
 
 func _shipped_rows() -> void:

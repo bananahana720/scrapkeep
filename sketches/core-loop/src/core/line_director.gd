@@ -648,7 +648,8 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 			return false
 	elif speaker in PILOTS and speaker != pilot:
 		return false
-	if speaker in CREWS and speaker != scene.get("crew", ""):
+	# A crew is at work in its park, never in the arena behind it.
+	if speaker in CREWS and (speaker != scene.get("crew", "") or scene.get("boss", "") != ""):
 		return false
 	if speaker in BOSSES and speaker != scene.get("boss", "") and not (speaker in MomentRows.ROAMING and row.has("thing")):
 		return false
@@ -759,7 +760,8 @@ func _odds(moment: String, scene: Dictionary) -> bool:
 
 func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:
 	var last := int(heard.get(row.id, -1))
-	var specific: int = (row.get("needs", []) as Array).size()
+	# No ask of a crew's own puts it before the pilot: between the two the draw decides.
+	var specific: int = 0 if String(row.speaker) in CREWS else (row.get("needs", []) as Array).size()
 	if "after:turn" in String(row.get("family", "")).split(";", false):
 		specific += 1
 	for key in ["place", "pilot", "follows", "thing"]:
