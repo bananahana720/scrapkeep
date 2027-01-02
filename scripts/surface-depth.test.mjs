@@ -148,15 +148,24 @@ test("depth is off on low and outside a park, and on for high", { skip }, () => 
   );
 });
 
-test("each look into the rock stays one sample", { skip }, () => {
+test("each texture of a look into rock or concrete takes one sample", { skip }, () => {
   const rock = shader("assets/shaders/rock_depth.gdshaderinc");
   assert.ok(
     !/\btextureGrad\(|\bworld_(stone|cut|plane)\(/.test(rock),
-    "a look with gradients takes up to four samples, and a pixel takes up to ten looks: use textureLod",
+    "a look with gradients takes up to four samples, and a wall takes up to twenty looks: use textureLod",
+  );
+  const concrete = shader("assets/shaders/world_concrete.gdshaderinc");
+  const looks = concrete.slice(
+    concrete.indexOf("float depth_below("),
+    concrete.indexOf("return min(below, CONCRETE_DEEP)"),
+  );
+  assert.ok(
+    looks.includes("textureLod(") && !looks.includes("textureGrad("),
+    "a look into concrete with gradients takes up to four samples: use textureLod",
   );
   has(
     shader("assets/shaders/surface_depth.gdshaderinc"),
-    /count = ceil\(surface_depth_steps\.x \* DEPTH_MOVED \* share/,
+    /count = ceil\(surface_depth_steps\.x \* \(deep < 0\.1 \? 0\.5 : DEPTH_MOVED\) \* share/,
     "a surface that moves less, or fades out, must take fewer steps",
   );
 });

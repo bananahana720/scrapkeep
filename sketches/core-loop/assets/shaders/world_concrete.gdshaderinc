@@ -42,6 +42,7 @@ struct Pour {
 // The deepest the wall is broken, in metres.
 const float CONCRETE_DEEP = 0.07;
 const float SPALL_M = 7.3;
+const float GRAVEL_M = 0.83;
 
 // What breaks the face of a wall near one spot, in metres along and up the wall.
 struct DepthSite {
@@ -55,14 +56,13 @@ struct DepthSite {
 	// A point of the crack, how it leans there, and its half width: zero for no crack.
 	vec4 crack;
 	float crumbles;
-	vec2 dx;
-	vec2 dy;
+	// The blur of the stained scan, the flakes and the gravel: one for both ways, so that each look takes one sample.
+	vec3 blur;
 };
 
 // Where a wall has spalled: the face has burst off in plates a hand or two wide and the stones in it lie bare.
 // 0 on the face, 1 from a few fingers inside the break on.
-vec2 concrete_spall(vec2 at, vec2 dx, vec2 dy, float crumbles) {
-	vec4 field = textureGrad(wear_fields, at / SPALL_M, dx / SPALL_M, dy / SPALL_M);
+vec2 concrete_spall(vec4 field, float crumbles) {
 	float gone = 0.72 * field.r + 0.28 * field.a - crumbles;
 	return smoothstep(vec2(0.0), vec2(0.02, 0.1), vec2(gone));
 }
@@ -70,11 +70,11 @@ vec2 concrete_spall(vec2 at, vec2 dx, vec2 dy, float crumbles) {
 // Metres below the face of a wall.
 float depth_below(vec2 at, DepthSite site) {
 	vec2 turn = vec2(1.0, -1.0) / STAINED_M;
-	float scan = textureGrad(works_ah, vec3(at * turn + site.scan_from, STAINED), site.dx * turn, site.dy * turn).a;
+	float scan = textureLod(works_ah, vec3(at * turn + site.scan_from, STAINED), site.blur.x).a;
 	float below = 0.014 * (1.0 - scan);
-	vec2 spall = concrete_spall(at, site.dx, site.dy, site.crumbles);
+	vec2 spall = concrete_spall(textureLod(wear_fields, at / SPALL_M, site.blur.y), site.crumbles);
 	if (spall.x > 0.0) {
-		float gravel = textureGrad(wear_fields, at / 0.83, site.dx / 0.83, site.dy / 0.83).g;
+		float gravel = textureLod(wear_fields, at / GRAVEL_M, site.blur.z).g;
 		below += spall.x * (0.035 * spall.y + 0.025 * (1.0 - gravel) + 0.01);
 	}
 	below = max(below, 0.03 * site.lift_open * (1.0 - smoothstep(0.003, 0.012 + 0.03 * scan, abs(at.y - site.lift_y))));
@@ -136,11 +136,15 @@ DepthSite concrete_site(vec2 at, vec2 dx, vec2 dy) {
 	float plug = world_grain(tie + 4.0);
 	vec2 crack = concrete_crack(column, at.y);
 	float lean = crack.y > 0.0 ? (concrete_crack(column, at.y + 0.05).x - crack.x) / 0.05 : 0.0;
+	// Between the long and the short side of the pixel: sharper than the long one alone, steadier than the short one.
+	float wide = 0.25 * log2(max(dot(dx, dx) * dot(dy, dy), 1e-20));
+	vec2 wear = vec2(textureSize(wear_fields, 0)) / vec2(SPALL_M, GRAVEL_M);
+	vec3 blur = wide + log2(vec3(float(textureSize(works_ah, 0).x) / STAINED_M, wear));
 	return DepthSite(vec2(world_grain(vec2(column, lift) + 17.0) * 3.0, world_grain(vec2(lift, column))),
 			line * LIFT_M - wavy + at.y, smoothstep(0.3, 0.8, world_patch(vec2(at.x * 0.31, line * 3.7))),
 			BLOCK_M * (floor(at.x / BLOCK_M) + 0.5),
 			vec2(tie.x * TIE_M, (lift + 0.72) * LIFT_M), step(0.3, plug) * (0.0275 + 0.01 * plug),
-			vec4(crack.x, at.y, lean, 0.011 * crack.y), concrete_crumbles(at), dx, dy);
+			vec4(crack.x, at.y, lean, 0.011 * crack.y), concrete_crumbles(at), blur);
 }
 
 // `eye` runs from the camera to p. Zero where no depth is wanted: in a shadow pass, and wherever balls roll.
@@ -247,9 +251,9 @@ Pour world_concrete(vec3 p, vec3 n, vec3 eye) {
 		albedo = mix(albedo, vec3(0.70, 0.68, 0.61), crust * 0.6);
 		roughness = mix(roughness, 0.95, crust);
 		// Where the face has burst off: fresh, paler grey, the gravel of the mix in it, and damp dirt in the deepest of it.
-		float spall = concrete_spall(face, dx, dy, concrete_crumbles(face)).x;
+		float spall = concrete_spall(textureGrad(wear_fields, face / SPALL_M, dx / SPALL_M, dy / SPALL_M), concrete_crumbles(face)).x;
 		if (spall > 0.0) {
-			float gravel = textureGrad(wear_fields, face / 0.83, dx / 0.83, dy / 0.83).g;
+			float gravel = textureGrad(wear_fields, face / GRAVEL_M, dx / GRAVEL_M, dy / GRAVEL_M).g;
 			vec3 stones = mix(vec3(0.235, 0.205, 0.175), vec3(0.50, 0.465, 0.41), gravel);
 			albedo = mix(albedo, stones * (0.85 + 0.3 * world_patch(face * 23.0)), spall * 0.9);
 			roughness = mix(roughness, 0.96, spall);

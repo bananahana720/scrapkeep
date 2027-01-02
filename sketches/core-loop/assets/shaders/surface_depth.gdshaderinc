@@ -53,8 +53,10 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	vec3 along = sight - n * dot(sight, n);
 	float full = deep * share * DEPTH_MOVED;
 	vec2 slant = vec2(dot(along, u), dot(along, v)) / into * full;
-	// A way a third as long needs a third of the steps, and one that fades out needs fewer too.
-	float count = ceil(surface_depth_steps.x * DEPTH_MOVED * share * mix(1.0, 0.27, smoothstep(DEPTH_FLATTEST, 0.85, into)));
+	// A short way into the stone needs fewer steps, no second try and two looks at the sun in place of three. One that fades
+	// out needs fewer steps too. Joints and holes in concrete are narrow, so it takes more steps than its depth asks for.
+	bool brief = deep * DEPTH_MOVED < 0.15;
+	float count = ceil(surface_depth_steps.x * (deep < 0.1 ? 0.5 : DEPTH_MOVED) * share * mix(1.0, 0.27, smoothstep(DEPTH_FLATTEST, 0.85, into)));
 	float stride = 1.0 / count;
 	float ray = 0.0;
 	float gap = depth_below(at, site) / deep;
@@ -67,7 +69,7 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	// Between the last step outside the stone and the first one in it. The line between them is a guess: try it once,
 	// unless the whole way is so short that the guess is off by a centimetre or two.
 	float back = stride * before / max(before - gap, 1e-5);
-	if (gap < 0.0 && DEPTH_MOVED < 0.5) {
+	if (gap < 0.0 && brief) {
 		ray += back - stride;
 	} else if (gap < 0.0) {
 		float tried = ray - stride + back;
@@ -85,7 +87,7 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	// Where the sun only grazes the wall, an edge that leans into it would shine like a ring around every hole.
 	slope *= min(1.0, mix(0.15, 1.6, smoothstep(0.05, 0.4, abs(up))) / max(length(slope), 1e-4));
 	float sunlit = 1.0;
-	float climbs = DEPTH_MOVED < 0.5 ? ceil(surface_depth_steps.y * 0.6) : surface_depth_steps.y;
+	float climbs = brief ? ceil(surface_depth_steps.y * 0.6) : surface_depth_steps.y;
 	if (up > 0.02 && here > 0.002) {
 		vec3 rise = surface_depth.xyz - n * up;
 		vec2 climb = vec2(dot(rise, u), dot(rise, v)) / max(up, 0.16) * here;
