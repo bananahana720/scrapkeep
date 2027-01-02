@@ -24,6 +24,8 @@ const PRESETS := {
 	"target": HIGH,
 }
 static var current := "high"
+# Eight soft reads reach two steps of the shadow map at a blur of 1, sixteen reached three. This gives most of it back.
+const SUN_BLUR := 1.35
 const SCENERY_ROOM := 256
 static var _worlds: Array = []
 static var _scenery: Array = []
@@ -337,13 +339,13 @@ static func _apply_world(world: Dictionary) -> void:
 	sun.light_color = look.sun_color
 	sun.directional_shadow_split_1 = 0.18
 	sun.light_angular_distance = 0.0
-	sun.shadow_blur = 1.0
+	sun.shadow_blur = SUN_BLUR
 	_apply_fill(sun, look)
 	sun.light_energy = look.sun_energy
 	sun.directional_shadow_max_distance = spec.shadow_distance
 	sun.directional_shadow_mode = spec.shadow_mode
 	sun.shadow_normal_bias = 0.65
-	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_blend_splits = false
 	if viewport != null:
 		viewport.msaa_3d = spec.msaa
 		viewport.mesh_lod_threshold = spec.lod_threshold
