@@ -621,7 +621,8 @@ func _fade(show: bool) -> void:
 		_root.modulate.a = 0.94
 		_tween.tween_property(_root, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		return
-	_tween.tween_property(_root, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	# The game runs again already: the cover goes fastest at first, so no danger hides behind it.
+	_tween.tween_property(_root, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tween.chain().tween_callback(_finish_close)
 
 
