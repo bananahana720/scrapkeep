@@ -9,8 +9,11 @@ extends SceneTree
 #   (d) the card names it each time, with what it paid;
 #   (e) the shop takes no cogs for one, on any of its three shelves;
 #   (f) the tape that doubles the next part is not spent on a last copy; after the run's end nothing is paid or said to be;
-#   (g) a rack sells the last copy that fits, and shuts the hook once the ball is full.
+#   (g) a rack sells the last copy that fits, and shuts the hook once the ball is full;
+#   (h) no stake and no far cache draws a part that the ball is full of.
 
+const Activities := preload("res://src/world/activities.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -24,6 +27,7 @@ const Player := preload("res://src/movement/player_ball.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Shop := preload("res://src/build/shop.gd")
+const StakeDevices := preload("res://src/world/stake_devices.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("part_surplus_test")
@@ -81,9 +85,30 @@ func _run() -> void:
 	_shop(game)
 	_rack(game)
 	_doubled(game)
+	_drawn(run)
 	run.parts.clear()
 	game.free()
 	quit(_t.verdict())
+
+
+# One copy of every part: what holds no more than one is full, and the prizes drawn now are others.
+func _drawn(run: RunState) -> void:
+	var was: Resource = run.class_def
+	var full: Array[String] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for pilot: ClassDef in ClassDef.all():
+		run.class_def = pilot
+		run.parts.assign(Parts.ids())
+		for id: String in Activities.far_pool(pilot.id, run.parts):
+			if Parts.stacked_out(id, run.parts):
+				full.append("far cache %s" % id)
+		for turn: int in 90:
+			var id := String(StakeDevices.make_offer("trade_chest", 1 + turn % 3, "cogs", run, rng)["win"])
+			if Parts.stacked_out(id, run.parts):
+				full.append("stake %s" % id)
+	run.class_def = was
+	_t.check("(h) no stake or far cache draws a part the ball is full of", full.is_empty(), str(full.slice(0, 6)))
 
 
 func _said(game: Game) -> void:
