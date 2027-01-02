@@ -1935,6 +1935,20 @@ export function lanePool(width) {
 }
 
 // quirk: a quarter of the time only one of four lanes had a test left, so the planted faults go there, not after it.
+const READS_A_CLOCK =
+  /\bget_ticks_(?:msec|usec)\b|\bget_unix_time|\bPerformance\.|\bcpu_(?:ms|seconds)\b|^#\s*smoke:.*\b(?:wall[ -]time|measures)\b/m;
+
+// quirk: a solo test that reads no clock shares the machine; a red it earns there counts only if it is red alone too.
+export function shareTheMachine(solo, sourceOfTest) {
+  const beside = solo.filter((row) => !READS_A_CLOCK.test(sourceOfTest(row.test)));
+  return {
+    beside: beside
+      .map((row) => ({ ...row, alone: true, beside: true }))
+      .sort((a, b) => b.ms - a.ms || a.test.localeCompare(b.test)),
+    alone: solo.filter((row) => !beside.includes(row)),
+  };
+}
+
 export function idleWork(jobs, { inLane, shouldStop, run }) {
   const waiting = [...jobs];
   const done = new Map();
@@ -3233,9 +3247,15 @@ async function runMain(registerCleanup) {
       `sketch:fast shuffling ${lanePlan.parallel.length} parallel tests with seed=${shuffleSeed}`,
     );
   }
-  const queue = options.shuffle
-    ? shuffleFiles(lanePlan.parallel, shuffleSeed)
-    : [...lanePlan.parallel];
+  const { beside, alone } = options.full
+    ? { beside: [], alone: lanePlan.solo }
+    : shareTheMachine(lanePlan.solo, (test) => sourceOf(sketchDir, test));
+  const queue = [
+    ...(options.shuffle ? shuffleFiles(lanePlan.parallel, shuffleSeed) : lanePlan.parallel),
+    ...beside,
+  ];
+  const redBeside = [];
+  receipt.beside = { tests: beside.length, reruns: [] };
   receipt.batch = { on: options.batch, batches: 0, tests: 0, reruns: [] };
   const canBatch = (row) =>
     options.batch &&
@@ -3285,7 +3305,11 @@ async function runMain(registerCleanup) {
       }
       const row = rows[0] ?? queue.shift();
       const result = await godot(sketchDir, row.test, limitFor(row.test));
-      await handle(result);
+      if (row.beside && !result.ok && !result.killed) {
+        log(`  ${row.test} red beside other tests (${result.reason}); it runs alone for its verdict`);
+        redBeside.push(row);
+        receipt.beside.reruns.push({ test: row.test, reason: result.reason });
+      } else await handle(result);
     }
   }
   const judgePlant = async (job) => {
@@ -3330,7 +3354,7 @@ async function runMain(registerCleanup) {
     }),
   ]);
   if (bootFailed) finish();
-  for (const row of lanePlan.solo) {
+  for (const row of [...redBeside, ...alone]) {
     if (shouldStop()) break;
     await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
