@@ -9,6 +9,11 @@ const MusicCredit := preload("res://src/presentation/music_credit.gd")
 
 
 const PLAN_EVERY := 0.25
+# A song found while the score plays a tune for something on the screen (a strong enemy, an event, a special) is filed at
+# once, but its card and the song itself wait together until that tune is over and the park's own has had this long.
+# Else three tunes come within a second. After WAIT_MOST_S it waits no longer. A cache the ball touched never waits.
+const SETTLED_S := 8.0
+const WAIT_MOST_S := 60.0
 const SILENT_STATES := ["stage", "beacon", "gates", "launch", "boss", "dead"]
 
 var game
@@ -25,6 +30,10 @@ var _after_song := false
 var _tick_accum := 0.0
 var _pending_takes_by_sig := {}
 var _pending_takes_profile = null
+# Found songs that are not yet announced, and how long each has waited.
+var _waiting: Array[String] = []
+var _waited := 0.0
+var _settled := SETTLED_S
 
 
 func _sync_pending_takes() -> void:
@@ -134,6 +143,36 @@ func find(id: String) -> bool:
 		return false
 	_pending_takes_by_sig.clear()
 	var t := RadioTakes.take(id)
+	if String(t["found"].get("on", "")) != "cache" and (_score_busy() or not _waiting.is_empty()):
+		if _waiting.is_empty():
+			_waited = 0.0
+			_settled = 0.0
+		_waiting.append(id)
+	else:
+		_announce(id)
+	game.events.radio_take_found.emit(id, String(t["tier"]), String(t["found"].get("on", "")))
+	_save()
+	return true
+
+
+func _score_busy() -> bool:
+	return _audio != null and _audio.has_method("plays_for_something") and bool(_audio.plays_for_something())
+
+
+func _tend_waiting(delta: float) -> void:
+	if _waiting.is_empty():
+		return
+	_waited += delta
+	_settled = 0.0 if _score_busy() else _settled + delta
+	if _settled >= SETTLED_S or _waited >= WAIT_MOST_S:
+		var id: String = _waiting.pop_front()
+		_waited = 0.0
+		_settled = 0.0
+		_announce(id)
+
+
+func _announce(id: String) -> void:
+	var t := RadioTakes.take(id)
 	if game.hud != null and game.hud.has_method("take_found"):
 		game.hud.take_found(String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]),
 			MusicCredit.line(MusicCredit.of_track(id)))
@@ -142,10 +181,7 @@ func find(id: String) -> bool:
 	var before := radio.station
 	if radio.premiere(id, context()) and radio.station != before and dial != null and not game.opening.live:
 		dial.swell()
-	game.events.radio_take_found.emit(id, String(t["tier"]), String(t["found"].get("on", "")))
-	_save()
 	_plan_now()
-	return true
 
 
 func _place_caches() -> void:
@@ -273,6 +309,7 @@ func context() -> Dictionary:
 func _process(delta: float) -> void:
 	if not is_live():
 		return
+	_tend_waiting(delta)
 	_plan_left -= delta
 	_tick_accum += delta
 	if _tick_accum < 0.05 and _plan_left > 0.0 and delta > 0.0:

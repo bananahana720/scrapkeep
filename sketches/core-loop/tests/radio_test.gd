@@ -9,6 +9,7 @@ const Profile := preload("res://src/core/profile.gd")
 const RadioCache := preload("res://src/world/radio_cache.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
+const Deck := preload("res://src/presentation/radio_deck.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The pilot radio (Andrew 2026-10-17 20:02Z: a persistent HUD radio to switch, auto, skip and
@@ -258,6 +259,7 @@ func _run() -> void:
 			c = String(t["id"])
 			break
 	_t.check("a take with a one-shot rule exists", c != "")
+	_found_while_busy(deck, audio, profile, [a, b, c, station])
 	var rule: Dictionary = RadioTakes.take(c)["found"]
 	var args: Dictionary = rule.get("where", {}).duplicate()
 	deck.bus_signal(String(rule["on"]), args)
@@ -337,3 +339,31 @@ func _run() -> void:
 	audio._flush_flow()
 	_t.eq("a death hands the music back", [audio.radio_hold, audio.spinning], ["", ""])
 	quit(_t.verdict())
+
+
+# Found while the score plays for a strong enemy: filed at once, card and song together once that tune is over.
+func _found_while_busy(deck, audio, profile, known: Array) -> void:
+	var late := ""
+	for t in RadioTakes.takes():
+		if not String(t["id"]) in known and t["found"].get("on") != "cache" and not profile.has_tune(String(t["id"])) and not String(t["station"]) in known:
+			late = String(t["id"])
+			break
+	_t.check("another take is left to find", late != "")
+	var station_before: String = deck.radio.station
+	var hold_before: String = audio.radio_hold
+	deck.radio.tune(Radio.LIVE)
+	deck._plan_now()
+	var card := func() -> bool: return _game.hud.tune_waiting().any(func(t): return String(t).begins_with(String(RadioTakes.take(late)["name"])))
+	audio._champion_hyped = true
+	deck.find(late)
+	_t.check("a song found in a strong enemy's tune is filed", profile.has_tune(late))
+	deck._process(Deck.SETTLED_S + 1.0)
+	_t.eq("its song and its card wait for that tune", [audio.radio_hold, card.call()], ["", false])
+	audio._champion_hyped = false
+	deck._process(Deck.SETTLED_S - 1.0)
+	_t.eq("and for the park's own to settle", [audio.radio_hold, card.call()], ["", false])
+	deck._process(2.0)
+	_t.eq("then both come together", [audio.radio_hold, card.call()], [late, true])
+	deck.radio.tune(station_before)
+	deck._plan_now()
+	_t.eq("the radio is as before", audio.radio_hold != "", hold_before != "")

@@ -2818,6 +2818,11 @@ func score_tune_wanted() -> String:
 	return ("warden-" if _warden_engaged else "roam-") + zone
 
 
+# The score plays a tune for something on the screen: a strong enemy, an event, a special.
+func plays_for_something() -> bool:
+	return radio_hold == "" and (_champion_hyped or _moment_playing != "" or _ult_armed)
+
+
 func moment_live() -> bool:
 	return TuneMoments.top(_moments, tune_available) != ""
 
