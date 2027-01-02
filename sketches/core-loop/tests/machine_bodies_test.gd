@@ -15,6 +15,9 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const LineCutter := preload("res://src/combat/line_cutter.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 const T := preload("res://tests/support/t.gd")
@@ -23,8 +26,8 @@ const Shares := preload("res://tests/support/shares.gd")
 # The kinds whose fight each file plays twice. This one plays everything else.
 const SHARES := {
 	"machine_bodies_test": [],
-	"machine_bodies_fight_test": ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew"],
-	"machine_bodies_fight_late_test": ["burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car"],
+	"machine_bodies_fight_test": ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "line_cutter"],
+	"machine_bodies_fight_late_test": ["burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "kite_drone"],
 }
 
 const NEAR_TRIANGLES := 10000
@@ -45,10 +48,12 @@ const ANSWERS := {
 	"lamp_swarm": ["wave", "hang"],
 	"prop_crew": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 	"pit_jaw": ["spent", "stumble", "hang"],
+	"line_cutter": ["wave", "hang"],
+	"kite_drone": ["wave", "hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0, "tail_loader": 15.0, "toller": 15.0, "pourer": 15.0, "powder_car": 15.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0, "tail_loader": 15.0, "toller": 15.0, "pourer": 15.0, "powder_car": 15.0, "line_cutter": 20.0, "kite_drone": 15.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
@@ -153,6 +158,12 @@ func _bodies() -> void:
 	await _held_in_the_air()
 	await _all_move()
 	await _throw()
+	await _throws_its_disc()
+	await _big_one_throws_no_bigger_disc()
+	await _throws_a_line_and_reloads()
+	await _sails_on_the_wind()
+	await _crest_sits_on_it()
+	await _drops_like_a_dart()
 	await _interrupted()
 	await _reduced_motion()
 	_game.free()
@@ -426,6 +437,216 @@ func _throw() -> void:
 	var warned := await _until_windup(enemy, 600)
 	_t.check("it is loaded again when the next warning begins", warned and machine.parts().any(func(part): return part.name == "load"))
 	enemy.free()
+
+
+# The disc lies flat until the warning, then turns its face to the ball. While it flies the arm is empty and stays out.
+func _throws_its_disc() -> void:
+	var enemy: LineCutter = await _spawn("line_cutter", CLOSE.line_cutter)
+	enemy.next_attack = "boomerang"
+	var machine: MachineBody = enemy.machine
+	var bone := machine.skeleton.find_bone("CutterDisc")
+	var ball: Vector3 = _ball_at()
+	var to_ball := (ball - enemy.global_position).normalized()
+	var faced := {"rest": 0.0, "windup": 0.0}
+	var kept := true
+	var red := 0.0
+	var flew := 0
+	var doubled := 0
+	var launched := INF
+	var shown := INF
+	for i in 480:
+		await physics_frame
+		if enemy.flying_disc() != null:
+			if flew == 0:
+				launched = machine.to_local(machine.mouth()).distance_to(Vector3.UP * (enemy.half_height + LineCutter.HEIGHT))
+			flew += 1
+			shown = minf(shown, enemy.flying_disc().global_basis.y.normalized().dot(to_ball))
+			doubled += int(machine.shows_load() or (flew > 3 and machine.clip != "strike"))
+		elif flew > 0:
+			break
+		else:
+			kept = kept and machine.shows_load()
+			if faced.has(machine.clip):
+				# Up as the model has it: the bone itself lies over at rest.
+				var up := machine.skeleton.get_bone_global_rest(bone).basis.inverse() * Vector3.UP
+				var normal := ((machine.skeleton.global_transform * machine.skeleton.get_bone_global_pose(bone)).basis * up).normalized()
+				faced[machine.clip] = maxf(float(faced[machine.clip]), absf(normal.dot(to_ball)))
+			red = maxf(red, _red(enemy))
+	_says("the cutter's disc lies on its arm until it throws", kept and flew > 30, "%d ticks in the air" % flew)
+	_says("it turns its face to the ball in the warning", float(faced.windup) > 0.8 and float(faced.rest) < 0.4, str(faced))
+	_says("the lamp is red before the cutter throws", red > 0.99, str(red))
+	_says("in the air it shows the ball its face", flew > 0 and shown > 0.6, "%.2f" % shown)
+	_says("the arm lets go where the throw begins", launched < 0.25, "%.2f m off" % launched)
+	_says("while it flies there is no second one on the arm", doubled == 0, "%d ticks" % doubled)
+	_says("the disc that came home lies on the arm again", machine.shows_load())
+	enemy.free()
+
+
+# The disc of a machine that leads a pack is as big in the air as on its arm.
+func _big_one_throws_no_bigger_disc() -> void:
+	var enemy: LineCutter = await _spawn("line_cutter", CLOSE.line_cutter)
+	enemy.take_rank({"size": 1.4})
+	enemy.next_attack = "boomerang"
+	var size := 0.0
+	for i in 480:
+		await physics_frame
+		if enemy.flying_disc() != null:
+			size = enemy.flying_disc().global_basis.get_scale().x
+			break
+	_says("a leader's disc is as big in the air as on its arm", absf(size - 1.4) < 0.01, "%.2f" % size)
+	enemy.free()
+
+
+# The throw that does not come back: the disc turns ever faster in the warning, the blow is held while it flies, and the
+# arm stays empty until it takes a new one.
+func _throws_a_line_and_reloads() -> void:
+	var enemy: LineCutter = await _spawn("line_cutter", CLOSE.line_cutter)
+	var machine: MachineBody = enemy.machine
+	enemy.next_attack = "line"
+	var spun := 0.0
+	var flew := 0
+	var held := 0
+	var empty := 0
+	for i in 480:
+		enemy.target.player.kit.hooked = flew == 0
+		await physics_frame
+		if machine.clip == "windup":
+			spun = maxf(spun, machine.spun())
+		if enemy.flying_disc() != null:
+			flew += 1
+			held += int(machine.clip == "strike")
+		elif flew > 0:
+			if machine.shows_load():
+				break
+			empty += 1
+	_says("the disc turns in the warning", spun > 1.0, "%.1f" % spun)
+	_says("the cutter holds the blow while its disc flies", flew > 30 and held >= flew - 2, "%d of %d ticks" % [held, flew])
+	_says("then its arm is empty for a while, and has a new one", empty > 30 and machine.shows_load(), "%d ticks" % empty)
+	enemy.free()
+
+
+func _sails_on_the_wind() -> void:
+	var enemy: KiteDrone = await _spawn("kite_drone", CLOSE.kite_drone)
+	var machine: MachineBody = enemy.machine
+	var swing := {"KiteWingR": 0.0, "KiteTail1": 0.0}
+	var from := {}
+	for i in 60:
+		await physics_frame
+		if machine.clip != "rest":
+			from.clear()
+			continue
+		for part: String in swing:
+			var turn := machine.skeleton.get_bone_pose_rotation(machine.skeleton.find_bone(part))
+			if not from.has(part):
+				from[part] = turn
+			var first: Quaternion = from[part]
+			swing[part] = maxf(float(swing[part]), first.angle_to(turn))
+	_says("the kite's wings beat and its tail waves", float(swing.KiteWingR) > 0.05 and float(swing.KiteTail1) > 0.1, str(swing))
+	enemy.bank = 0.4
+	await physics_frame
+	await physics_frame
+	_says("it lies over in a turn", machine.bank < -0.2, "%.2f" % machine.bank)
+	enemy.free()
+
+
+func _crest_sits_on_it() -> void:
+	for kind: String in ["line_cutter", "kite_drone"]:
+		var enemy := await _spawn(kind)
+		var crest := Vector3.UP * EliteAffixes.mount_y_for(kind, enemy.half_height)
+		var gap := INF
+		var machine: MachineBody = enemy.machine
+		var faces := machine.crowd_mesh(enemy.reaction_pivot as Node3D).get_faces()
+		for i in range(0, faces.size(), 3):
+			var hit: Variant = Geometry3D.segment_intersects_triangle(crest + Vector3.UP * 0.5, crest + Vector3.DOWN * 3.0, faces[i], faces[i + 1], faces[i + 2])
+			if hit is Vector3:
+				var spot: Vector3 = hit
+				gap = minf(gap, crest.y - spot.y)
+		_says("the elite crest of the %s stands on it" % kind, absf(gap) < 0.22, "%.2f m above it" % gap)
+		enemy.free()
+
+
+# The wings stand up for the warning and lie back for the drop. That is all one sees of it against the sky.
+func _drops_like_a_dart() -> void:
+	var enemy: KiteDrone = await _spawn("kite_drone", CLOSE.kite_drone)
+	var machine: MachineBody = enemy.machine
+	var wing := machine.skeleton.find_bone("KiteWingR")
+	var level := machine.skeleton.get_bone_global_pose(wing).basis.x
+	var high := 0.0
+	var drop := 0
+	var dart := 0
+	var seen := 0.0
+	for i in 480:
+		await physics_frame
+		if machine.clip == "windup":
+			high = maxf(high, rad_to_deg(level.angle_to(machine.skeleton.get_bone_global_pose(wing).basis.x)))
+		if enemy.state_name() == "live":
+			drop += 1
+			dart += int(machine.clip == "strike")
+			if drop == 20:
+				var ball: Vector3 = _ball_at()
+				var back := ((ball - enemy.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+				seen = _lamp_seen(machine, ball + back * 9.0 + Vector3.UP * 4.0)
+		elif drop > 0:
+			break
+	_says("the kite puts its wings up before it drops", high > 45.0, "%.0f degrees" % high)
+	_says("it is a dart for as long as it drops", drop > 30 and dart >= drop - 2, "%d of %d ticks" % [dart, drop])
+	_says("the one it drops on still sees its red lamp", seen > 0.6, "%.0f%% of the glass" % (seen * 100.0))
+	enemy.free()
+
+
+# Of the lamp glass that faces the eye, how much no other face of the posed skin covers, by area.
+func _lamp_seen(machine: MachineBody, eye: Vector3) -> float:
+	var body: MeshInstance3D = machine.skin
+	var bones := machine.skeleton
+	var faces := PackedVector3Array()
+	var glass: Array[int] = []
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		@warning_ignore("integer_division")
+		var each := joints.size() / verts.size()
+		var posed := PackedVector3Array()
+		for i in verts.size():
+			var bind := joints[i * each]
+			var bone := body.skin.get_bind_bone(bind)
+			if bone < 0:
+				bone = bones.find_bone(body.skin.get_bind_name(bind))
+			@warning_ignore("return_value_discarded")
+			posed.append(bones.global_transform * (bones.get_bone_global_pose(bone) * (body.skin.get_bind_pose(bind) * verts[i])))
+		for i: int in arrays[Mesh.ARRAY_INDEX]:
+			if body.get_active_material(surface) == WornPaint.glass() and faces.size() % 3 == 0:
+				glass.append(faces.size())
+			@warning_ignore("return_value_discarded")
+			faces.append(posed[i])
+	var facing := 0.0
+	var clear := 0.0
+	for g in glass:
+		var across := (faces[g + 2] - faces[g]).cross(faces[g + 1] - faces[g])
+		var middle := (faces[g] + faces[g + 1] + faces[g + 2]) / 3.0
+		var area := across.dot((eye - middle).normalized())
+		if area <= 0.0:
+			continue
+		facing += area
+		var from := middle.move_toward(eye, 0.002)
+		var covered := false
+		for i in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(from, eye, faces[i], faces[i + 1], faces[i + 2]) != null:
+				covered = true
+				break
+		if not covered:
+			clear += area
+	return clear / maxf(facing, 0.000001)
+
+
+func _says(what: String, ok: bool, saw := "") -> void:
+	@warning_ignore("return_value_discarded")
+	_t.check(what, ok, saw)
+
+
+func _ball_at() -> Vector3:
+	@warning_ignore("unsafe_method_access")
+	return _game.player.ball_position()
 
 
 # A blow that is broken off leaves neither the pose nor the red lamp standing.

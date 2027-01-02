@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://8g1q0bspjors"
-path="res://.godot/imported/w4_stoker.glb-83be7db5e951d1d85ceb78d578714505.scn"
+uid="uid://qplothjwbu3"
+path="res://.godot/imported/w4_stoker_2.glb-4d347dc9e7cbe09d003863fbdd9179cc.scn"
 
 [deps]
 
-source_file="res://assets/models/world_four/w4_stoker.glb"
-dest_files=["res://.godot/imported/w4_stoker.glb-83be7db5e951d1d85ceb78d578714505.scn"]
+source_file="res://assets/models/world_four/w4_stoker_2.glb"
+dest_files=["res://.godot/imported/w4_stoker_2.glb-4d347dc9e7cbe09d003863fbdd9179cc.scn"]
 
 [params]
 

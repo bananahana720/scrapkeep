@@ -327,6 +327,8 @@ func _step_attack(step_dt: float) -> void:
 	if recovering():
 		_stand_down()
 		recover_left = maxf(0.0, recover_left - step_dt)
+		# However long it lay on the ground, it warns in full once it is up.
+		_clock = minf(_clock, DRAWS_AT)
 		_show_charge(0.0)
 		return
 	if charge <= 0.0:

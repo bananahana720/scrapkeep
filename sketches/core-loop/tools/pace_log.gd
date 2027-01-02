@@ -64,6 +64,8 @@ func _physics_process(delta: float) -> bool:
 func _before_game_free() -> void:
 	super()
 	if _pace != null:
+		# A run ends inside the step that held its last blow, before that step's rows are written.
+		_tell_blows()
 		for id in _machines:
 			_note("stands", _machines[id])
 		_put({"k": "end", "outcome": _driver.outcome})

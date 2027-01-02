@@ -13,6 +13,9 @@ const MorningCard := preload("res://src/ui/morning_card.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
+const LastPart := preload("res://src/build/last_part.gd")
+const LeftDays := preload("res://src/core/left_days.gd")
+const Parts := preload("res://src/build/parts.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -31,6 +34,7 @@ const T := preload("res://tests/support/t.gd")
 #   M11 the facts of the new run hold the morning, the last killer and its park.
 #   M12 the card's words stay readable for ten seconds of the run that rolls, with what went and what stayed, and
 #      one press of the notes key brings them back for as long as it is held.
+#   M13 the card sends the next pilot for the part that was left only when that pilot can wear it.
 #   M8 the thing that did it is the nearest of its kind, and what is off screen has no loop.
 
 const DIR := "user://next_morning_test/"
@@ -115,6 +119,27 @@ func _to_rolling(eager: bool) -> float:
 	return spent
 
 
+func _fetch() -> void:
+	var pilot: String = _game.run.class_def.id
+	var own := ""
+	var other := ""
+	for part: String in Parts.ids():
+		var only := str(Parts.row(part).get("class_id", ""))
+		if only == pilot and LastPart.pick([part]) == part:
+			own = part
+		elif only != "" and only != pilot and LastPart.pick([part]) == part:
+			other = part
+	var morning: NextMorning = _morning
+	@warning_ignore_start("return_value_discarded")
+	for part: String in ["long_barrel", own, other]:
+		LeftDays.put(_game.ctx, LastPart.row_of([part], "park_dam", Vector3.ZERO))
+		var said := morning.last_words()
+		_t.eq("M13 %s for %s" % [part, pilot], said.get("fetch", ""), "" if part == other else Parts.display_name(part))
+		_t.eq("M13 and %s stays where it lies" % part, LastPart.read(LeftDays.row(_game.ctx)).get("part"), part)
+	@warning_ignore_restore("return_value_discarded")
+	LeftDays.take_back(_game.ctx)
+
+
 func _run() -> void:
 	await _boot()
 	_game.flow.launch_from_title(_game.flow.classes[0])
@@ -134,6 +159,7 @@ func _run() -> void:
 	_t.check("M2 and where", place["map"] == String(_game.flow.stage_def().get("map", "")) and place["map"] != "" and place["at"].distance_to(spot) < 0.5,
 		"%s, ball %s" % [place, spot])
 
+	_fetch()
 	_t.check("M4 the world stands still", paused and _morning.holding())
 	_t.check("M4 the page is away", not _game.screens.visible)
 	_broken()

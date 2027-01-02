@@ -5,6 +5,7 @@ extends Node3D
 
 const Arena := preload("res://src/boss/arena.gd")
 const SafeReturn := preload("res://src/boss/safe_return.gd")
+const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatBody := preload("res://src/world/great_body.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
 const GreatFight := preload("res://src/presentation/great_fight.gd")
@@ -203,7 +204,8 @@ func rescue_point() -> Vector3:
 	if fight == null:
 		return Vector3.INF
 	var from := fight.start(phase - 1, true)
-	return SafeReturn.place(fight.get_world_3d().direct_space_state, from[0], from[0] + from[1] * RESCUE_AHEAD, may_set_down, fight.stone_at())
+	return SafeReturn.place(fight.get_world_3d().direct_space_state, from[0], from[0] + from[1] * RESCUE_AHEAD, may_set_down.bind(fight.shadow()),
+		fight.stone_at())
 
 
 func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
@@ -213,9 +215,9 @@ func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
 	return SafeReturn.way(fight.get_world_3d().direct_space_state, landing, rolling, from[0] + from[1] * RESCUE_AHEAD)
 
 
-# Whether a ball may come down at this point of the ground now.
-func may_set_down(at: Vector3) -> bool:
-	return at.distance_to(fight.stone_at()) > GreatBody.RADIUS + STONE_CLEAR
+# Whether a ball may come down at this point of the ground now: clear of the stone, and of the shadow on the way it takes next.
+func may_set_down(at: Vector3, shadow: Array[Dictionary]) -> bool:
+	return at.distance_to(fight.stone_at()) > GreatBody.RADIUS + STONE_CLEAR and not GreatBall.in_shadow(fight.bout.to_local(at), shadow)
 
 
 func _physics_process(_delta: float) -> void:

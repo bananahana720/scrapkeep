@@ -357,6 +357,8 @@ func _hover(delta: float, desired: Vector3) -> void:
 	var next_x := pos.x + horizontal.x * delta
 	var next_z := pos.z + horizontal.z * delta
 	var ground: float = terrain.height(next_x, next_z) if terrain != null else pos.y - HOVER
+	if lod_tier == LodTier.NEAR and pos.y - ground > HOVER + BUILT_M:
+		ground = maxf(ground, _over_deck(Vector3(next_x, pos.y, next_z)))
 	_apply_hover(delta, horizontal, ground)
 
 
@@ -396,7 +398,7 @@ func soa_finish_swarm_scatter_fast(slot_tick: int, elapsed: float, move_dt: floa
 
 # A rack that has called its dive flies it with every step, all of it.
 func needs_whole_step() -> bool:
-	return super() or swarm != null and swarm.state in [swarm.State.LOCKED, swarm.State.DIVING]
+	return super() or swarm != null and swarm.state in [swarm.State.LOCKED, swarm.State.DIVING] or _over_deck(global_position) > -INF
 
 
 func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:
