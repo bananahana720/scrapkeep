@@ -19,6 +19,7 @@ const StruckCream := preload("res://src/combat/struck_cream.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const ShellQueue := preload("res://src/combat/shell_queue.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
@@ -551,6 +552,18 @@ func seated_clips() -> Node:
 	return _clips
 
 
+# The way its wreck flies, for one that has not come apart yet. Those go before the ones that only fall.
+var _flies := {}
+
+
+func follow_hulk(hulk: Dictionary) -> void:
+	if ShellQueue.goes_first(self):
+		_flies = hulk
+	elif is_instance_valid(_clips):
+		@warning_ignore("unsafe_method_access")
+		_clips.follow_hulk(hulk)
+
+
 func set_windup_fact_progress(progress: float) -> void:
 	_flush_soa_clocks()
 	_atk = {"instance": 0, "row": "", "owner": kind, "phase": _TelegraphRecord.PHASE_STARTUP,
@@ -648,13 +661,23 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_visual_parent()
 
 
+# Of the many that one blow strikes only the first is dented at once, the others in their own next step.
+static var _dent_tick := -1
+
+
 func on_reaction_hit(hit: String, _force: float) -> void:
 	note_player_bait(hit)
 	if is_instance_valid(_clips) and _impact_look.has("beat"):
 		_clips.hold_contact(_impact_look.beat.hold)
 		if Thunder.on and Thunder.is_ball(hit) and _impact_look.through and int(_impact_look.beat.rank) >= 2 and _clips.has_method("dent"):
-			@warning_ignore("unsafe_method_access")
-			_clips.dent(_impact_look.at, global_position - _reaction_ball(), radius)
+			var tick := Engine.get_physics_frames()
+			if tick == _dent_tick:
+				@warning_ignore("unsafe_method_access")
+				_clips.dent_soon(_impact_look.at, global_position - _reaction_ball(), radius)
+			else:
+				@warning_ignore("unsafe_method_access")
+				_clips.dent(_impact_look.at, global_position - _reaction_ball(), radius)
+			_dent_tick = tick
 	if _reaction_handed:
 		_reaction_handed = false
 		return
@@ -1732,8 +1755,24 @@ func _die() -> void:
 		else:
 			queue_free()
 		return
-	shed_shell()
+	if _goes_at_once() or not ShellQueue.waits(self, _come_apart.bind(_death_direction(), _wreck())):
+		shed_shell()
+		died.emit(global_position, scrap_value)
+		queue_free()
+		return
+	set_physics_process(false)
 	died.emit(global_position, scrap_value)
+
+
+# Only a crew machine that nobody has hold of may stand a few ticks longer: it keeps still at the start of its last second.
+func _goes_at_once() -> bool:
+	return keeps_body or ringed_out or not is_instance_valid(machine) or not EnemyClips.active() or not is_ordinary_kind(kind)
+
+
+func _come_apart(late: float, dir: Vector3, wreck: Dictionary) -> void:
+	_shed(dir, wreck, late)
+	if not _flies.is_empty():
+		follow_hulk(_flies)
 	queue_free()
 
 
@@ -1759,12 +1798,14 @@ func dies_in_crowd() -> bool:
 # A falling roof keeps its crew node alive until the danger has passed.
 # The pieces leave the body immediately in either case.
 func shed_shell() -> void:
-	var dir := _death_direction()
+	_shed(_death_direction(), _wreck(), 0.0)
+
+
+func _shed(dir: Vector3, wreck: Dictionary, late: float) -> void:
 	var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
-	var wreck := _wreck()
 	if is_instance_valid(machine) and not ringed_out:
 		_clips = EnemyClips.last_second(self)
-	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land, wreck)):
+	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land, wreck, late)):
 		EnemyMotion.scatter(self, kind, dir, land, 0.0, wreck)
 	if not ringed_out and is_ordinary_kind(kind):
 		EnemyMotion.pop_shift_tag(self, kind, dir, land)
@@ -5317,6 +5358,7 @@ static func _heat_wisp_mesh() -> ArrayMesh:
 
 static func reset_for_tests() -> void:
 	_knocked_watch.clear()
+	_dent_tick = -1
 	_crack_fracture_mesh_cache = null
 	_frost_collar_mesh_cache = null
 	_frost_glaze_mesh_cache = null

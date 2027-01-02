@@ -322,6 +322,8 @@ var _hold := 0.0
 var _struck_at := Vector3.ZERO
 # What a hard blow of the ball left: {bone, part, folds, at, way, wide}, on that bone, and how crooked the head sits.
 var _dent := {}
+# A blow whose dent is still to be made: where it struck, which way and how wide, in the machine's own measure.
+var _dent_due := []
 var _askew := Quaternion.IDENTITY
 
 
@@ -722,6 +724,7 @@ func settle() -> void:
 	_stirs.clear()
 	_askew = Quaternion.IDENTITY
 	_dent.clear()
+	_dent_due.clear()
 	skin.set_instance_shader_parameter("inst_dent", Vector4.ZERO)
 	_up = Vector3.UP
 	_rolling = false
@@ -978,6 +981,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
+	if not _dent_due.is_empty():
+		var stand := skeleton.global_transform
+		var blow := _dent_due
+		_dent_due = []
+		dent(stand * (blow[0] as Vector3), stand.basis * (blow[1] as Vector3), blow[2])
 	_write()
 	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift(delta)
 	_hold_still(delta)
@@ -1713,33 +1721,31 @@ func dent(at: Vector3, way: Vector3, radius: float) -> void:
 	_write()
 
 
+# For the many that one blow strikes: the dent shows after the machine's own next step.
+func dent_soon(at: Vector3, way: Vector3, radius: float) -> void:
+	if not is_physics_processing():
+		dent(at, way, radius)
+		return
+	var into := skeleton.global_transform.affine_inverse()
+	_dent_due = [into * at, into.basis * way, radius]
+
+
 # The metal nearest to a place on the machine: {bone, at, wide} on that bone. A corner or an edge gives way first.
 # Only the big sheets take a dent. A wheel, a tool, a lamp or a rod behind them keeps its shape, so the metal that
 # carries one holds: near it the dent is small, or it lands a little further off, but always on the side that was struck.
 func _metal_at(spot: Vector3, way: Vector3, wide: float) -> Dictionary:
-	var sheets := []
-	var biggest := 0.0
-	for part: Array in _row.outline:
-		var bone_name := skeleton.get_bone_name(part[0])
-		if part[0] == _head_bone or not _is_sheet(bone_name):
-			continue
-		var points: PackedVector3Array = part[1]
-		var box := AABB(points[0], Vector3.ZERO)
-		for point in points:
-			box = box.expand(point)
-		sheets.append([part[0], points, box.get_volume(), box.get_center()])
-		biggest = maxf(biggest, box.get_volume())
+	# Every machine of a kind has the same sheets.
+	if not _row.has("sheets"):
+		_row["sheets"] = _big_sheets()
 	var best := {}
 	var least := INF
 	var deck: float = DECK.get(kind, -INF)
-	for sheet: Array in sheets:
-		if float(sheet[2]) < biggest * DENT.sheet:
-			continue
+	for sheet: Array in _row.sheets:
 		var bone: int = sheet[0]
 		var into := skeleton.get_bone_global_pose(bone).affine_inverse()
 		var local := into * spot
 		var inward := into.basis * way
-		var middle: Vector3 = sheet[3]
+		var middle: Vector3 = sheet[2]
 		var mounts := _mounts_on(bone)
 		for point: Vector3 in sheet[1]:
 			if (point - middle).dot(inward) > 0.0:
@@ -1754,6 +1760,22 @@ func _metal_at(spot: Vector3, way: Vector3, wide: float) -> Dictionary:
 				least = cost
 				best = {"bone": bone, "at": point, "wide": held}
 	return best
+
+
+# The sheets that take a dent: [bone, its outermost points, its middle].
+func _big_sheets() -> Array:
+	var sheets := []
+	var biggest := 0.0
+	for part: Array in _row.outline:
+		if part[0] == _head_bone or not _is_sheet(skeleton.get_bone_name(part[0])):
+			continue
+		var points: PackedVector3Array = part[1]
+		var box := AABB(points[0], Vector3.ZERO)
+		for point in points:
+			box = box.expand(point)
+		sheets.append([part[0], points, box.get_center(), box.get_volume()])
+		biggest = maxf(biggest, box.get_volume())
+	return sheets.filter(func(sheet: Array) -> bool: return float(sheet[3]) >= biggest * DENT.sheet)
 
 
 # Where other parts are fixed to this one, in its own measure. What it only carries to throw is not fixed.
@@ -1823,7 +1845,7 @@ func _hold_still(delta: float) -> void:
 
 
 # What it leaves behind is not its own business.
-func die(_direction: Vector3, _land := Callable(), _wreck := {}) -> bool:
+func die(_direction: Vector3, _land := Callable(), _wreck := {}, _late := 0.0) -> bool:
 	return false
 
 

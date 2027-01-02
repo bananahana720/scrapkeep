@@ -1210,7 +1210,8 @@ func strike_mult(_enemy: Node3D, _kind: String, cls: String) -> float:
 		var bonus := float(fx.pocket_aura_bonus(held_consumable)) if fx != null and fx.has_method("pocket_aura_bonus") else (0.18 if held_consumable else 0.0)
 		if bonus > 0.0:
 			mult *= 1.0 + bonus
-	if has_w50_cross_synergy("heavy_dividend"):
+	# It pays by the burden, so without one there is nothing to look up.
+	if _burden_count() > 0 and has_w50_cross_synergy("heavy_dividend"):
 		var row := Synergies.cross_system_row_read("heavy_dividend")
 		var per := float(row.get("per_burden", 0.12))
 		var cap := float(row.get("cap_bonus", 0.60))
