@@ -194,6 +194,11 @@ export const PATH_RULES = [
     ],
   },
   {
+    name: "packed surface scans",
+    match: /^assets\/textures\/surfaces\//,
+    tests: ["tests/world_surface_test.gd"],
+  },
+  {
     // quirk: an anchor's solid boxes were measured from its model and live in a table of their own.
     name: "anchor solids",
     match: /^assets\/models\/park\/anchor_[^/]+\.glb$|^src\/world\/park\/anchors\//,
