@@ -267,10 +267,10 @@ func _edge() -> void:
 	var ball := Ball.new()
 	ball.shown = Vector3(0, level + 0.9, 165)
 	var lake := _lake(ball)
-	for i in 500:
+	# A worker draws the line in real time, so no number of frames is enough on a fast computer: a line that
+	# never comes runs into the time limit of the test.
+	while not lake.has_node("Edge"):
 		lake._process(0.01)
-		if lake.has_node("Edge"):
-			break
 		await process_frame
 	t.check("the shore has its strip", lake.has_node("Edge"))
 	if lake.has_node("Edge"):
@@ -408,10 +408,8 @@ func _cave() -> void:
 	eye.current = true
 	lake.mirror_cave(cave)
 	await process_frame
-	for i in 500:
+	while not lake.has_node("Mirror/Roof/Cave"):
 		lake._process(0.01)
-		if lake.has_node("Mirror/Roof/Cave"):
-			break
 		await process_frame
 	var twins := lake.get_node("Mirror/Roof").get_children().filter(func(rock: Node) -> bool: return rock.name != "Banks")
 	t.check("a shaft of light stands in the mirror", lake.get_node("Mirror/Still").has(cave.get_node("SkylightShaft_3").get_instance_id()))

@@ -246,6 +246,11 @@ static func is_relic(part_id: String) -> bool:
 	return relic_of(part_id) != ""
 
 
+# Of two relics for one slot only the first works.
+static func slot_taken(part_id: String, parts: Array) -> bool:
+	return is_relic(part_id) and held(parts).has(slot_of(relic_of(part_id)))
+
+
 static func held(parts: Array) -> Dictionary:
 	var out := {}
 	for part_id in parts:

@@ -29,9 +29,10 @@ const REFUSED_FLOOR := 0.4
 const REFUSED_GAP_S := 3.0
 const CONTACT_M := BALL_RADIUS + 0.5
 const DROP_GAP_M := 0.35
-## A floor gives way this many ticks of fall before the drawn ball would touch it. The drawn ball
-## trails the physics ball, and a slam that touches the floor is anchored there, above the hole.
-const DROP_LEAD_TICKS := 7.0
+## A floor gives way this long before the drawn ball would touch it. The drawn ball trails the physics ball, and a
+## slam that touches the floor is anchored there, above the hole. In seconds, not ticks: the slam ends as the floor
+## opens, and one that ended a metre earlier on a slow clock fell slower and missed the slide below.
+const DROP_LEAD_S := 0.07
 const HEADING_COS := 0.5
 const JUMP_RESET_M := 20.0
 const CAMP_BASE_HIT := 90.0
@@ -803,10 +804,6 @@ func live_dust_clouds() -> int:
 	return _live_of(_dust_clouds)
 
 
-func live_sparks() -> int:
-	return _spray_calls
-
-
 func spray_calls() -> int:
 	return _spray_calls
 
@@ -958,7 +955,7 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 	_have_prev = true
 	if _pieces.is_empty():
 		return
-	_land_on(ball_pos, velocity, heft_class, dt)
+	_land_on(ball_pos, velocity, heft_class)
 	var flat_v := Vector3(velocity.x, 0.0, velocity.z)
 	var flat := flat_v.length()
 	if velocity.is_zero_approx():
@@ -1242,9 +1239,9 @@ func _live_cruise() -> float:
 
 # A row's `drop_mps` makes its piece a floor: a ball rolls over it, and one that comes down on it at
 # that speed or faster goes through. A slam reaches it as any blast does.
-func _land_on(ball_pos: Vector3, velocity: Vector3, heft: int, dt: float) -> void:
+func _land_on(ball_pos: Vector3, velocity: Vector3, heft: int) -> void:
 	var down := -velocity.y
-	var fall := maxf(0.0, down) * dt * DROP_LEAD_TICKS + DROP_GAP_M
+	var fall := maxf(0.0, down) * DROP_LEAD_S + DROP_GAP_M
 	for p in _near(ball_pos, ball_pos, BALL_RADIUS + fall):
 		if not p.intact or p.drop_mps <= 0.0 or down < p.drop_mps:
 			continue

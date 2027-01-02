@@ -1,6 +1,7 @@
 extends SceneTree
 
 # tools/asset_capture.gd: black modes, frozen state, camera table and the pair refusal, on a small scene.
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Cap := preload("res://tools/asset_capture.gd")
 const Cams := preload("res://tools/capture_cameras.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
@@ -55,7 +56,7 @@ func _run() -> void:
 	var part_b := _mesh("PartB", Vector3(2, 1, 0))
 	var glass := _mesh("Glass", Vector3(0, 2, 0))
 	var unseen := _mesh("Unseen", Vector3(4, 1, 0))
-	unseen.layers = 0
+	PictureLayers.put(unseen, 0)
 	for n in [part_a, part_b, glass, unseen]:
 		subject.add_child(n)
 	var ground := _mesh("Ground", Vector3(0, -1, 0))

@@ -476,7 +476,7 @@ def empty_hook(k, rng):
 
 def boot(p, spec, side, m, rng):
     """One boot, toe to -y, its sole on z = 0, laid out by m."""
-    n, leather = 14, spec["leather"]
+    n, leather = 9, spec["leather"]
     high, slump = spec["high"], rng.uniform(-0.02, 0.02)
     foot = []
     for y, w, h, low in ((0.075, 0.026, 0.055, 0.03), (0.062, 0.036, 0.085, 0.022), (0.02, 0.040, 0.118, 0.022), (-0.04, 0.041, 0.112, 0.022),
@@ -485,7 +485,7 @@ def boot(p, spec, side, m, rng):
         foot.append([m @ Vector((math.cos(a) * w + side * 0.012 * (y < -0.08), y, mid + math.sin(a) * (h - low) / 2)) for a in (math.tau * i / n for i in range(n))])
     loft(p, foot, [blend(shade(leather, 0.9), DUST, d) for d in (0.35, 0.3, 0.22, 0.25, 0.4, 0.5, 0.55, 0.55)])
     shaft = []
-    steps = 7
+    steps = 5
     for k in range(steps):
         v = k / (steps - 1)
         z, r = 0.075 + (high - 0.075) * v, 0.041 + 0.008 * v + 0.004 * math.sin(k * 2.4)
@@ -507,7 +507,7 @@ def boot(p, spec, side, m, rng):
     if spec.get("sock"):
         cuff = [[m @ (Vector((slump, 0.034, high - 0.02 + q)) + Vector((math.cos(a) * w, math.sin(a) * w * 1.1, 0.012 * math.sin(3 * a)))) for a in (math.tau * i / n for i in range(n))]
                 for q, w in ((0.0, 0.043), (0.035, 0.050), (0.028, 0.060), (-0.035, 0.060))]
-        loft(p, cuff, [spec["sock"], shade(spec["sock"], 1.1), spec["sock"], shade(spec["sock"], 0.7)], close=False)
+        loft(p, cuff[::-1], [shade(spec["sock"], 0.7), spec["sock"], shade(spec["sock"], 1.1), spec["sock"]], close=False)
 
 
 BLACK, TAN, OXBLOOD = (0.10, 0.09, 0.085), (0.42, 0.27, 0.15), (0.24, 0.11, 0.08)
@@ -608,7 +608,7 @@ def sheet(p, x, wide, z0, z1, lift, colour, slip):
     n = waves * 4
     for flip in (False, True):
         rows = []
-        for z in (z0 + slip, (z0 + z1) / 2 + slip, z1 + slip):
+        for z in (z0 + slip, z1 + slip):
             rows.append([p.bm.verts.new(at(x - wide / 2 + wide * i / n, roof_y(z) + lift + 0.017 * math.sin(math.tau * i / 4) - (0.004 if flip else 0), z)) for i in range(n + 1)])
         for a, b in zip(rows, rows[1:]):
             for i in range(n):
@@ -646,8 +646,8 @@ def roofs(rng):
     for k in range(PLACES):
         p = out[min(2, int((place_x(k) + 7.0) / 4.667))]
         x = place_x(k)
-        p.rod("sluice_iron", at(x, BEAM_Y - 0.02, -0.11), at(x, BEAM_Y - 0.02, 0.11), 0.022, 8, IRON)
-        p.rod("sluice_iron", at(x + 0.05, BEAM_Y + 0.06, -0.12), at(x + 0.05, BEAM_Y + 0.06, -0.17), 0.075, 12, shade(IRON, 1.2))
+        p.rod("sluice_iron", at(x, BEAM_Y - 0.02, -0.11), at(x, BEAM_Y - 0.02, 0.11), 0.022, 6, IRON)
+        p.rod("sluice_iron", at(x + 0.05, BEAM_Y + 0.06, -0.12), at(x + 0.05, BEAM_Y + 0.06, -0.17), 0.075, 10, shade(IRON, 1.2))
     return out
 
 
@@ -664,12 +664,12 @@ def rails(rng):
                 continue
             z = -DEEP + 0.23
             p.rod("sluice_iron", at(x, 1.42, z - 0.02), at(x, 1.45, z + 0.09), 0.014, 6, IRON)
-            p.rod("sluice_iron", at(x + 0.10, 1.43, z - 0.01), at(x + 0.10, 1.43, z + 0.012), 0.036, 12, BRASS)
+            p.rod("sluice_iron", at(x + 0.10, 1.43, z - 0.01), at(x + 0.10, 1.43, z + 0.012), 0.036, 8, BRASS)
             c = Part("chain_%02d" % k)
             ends.append((c, at(x + 0.05, BEAM_Y + 0.02, -0.16)))
-            chain(c, at(x, 1.44, z + 0.06), at(x + 0.05, BEAM_Y + 0.02, -0.16), shade(RUSTED, 0.75), 0.095, 0.0085)
+            chain(c, at(x, 1.44, z + 0.06), at(x + 0.05, BEAM_Y + 0.02, -0.16), shade(RUSTED, 0.75), 0.13, 0.0105)
             slack = 0.55 if k < HUNG else 0.18
-            chain(c, at(x - 0.02, 1.42, z + 0.07), at(x - 0.03, 1.42 - slack, z + 0.05), shade(RUSTED, 0.75), 0.095, 0.0085)
+            chain(c, at(x - 0.02, 1.42, z + 0.07), at(x - 0.03, 1.42 - slack, z + 0.05), shade(RUSTED, 0.75), 0.13, 0.0105)
         out.append(p)
     return out, ends
 

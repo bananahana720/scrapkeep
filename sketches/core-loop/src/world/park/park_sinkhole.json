@@ -239,7 +239,7 @@
   {"id": "east_chamber_bounty", "activity": "hauler_bounty", "site": "east_chamber", "at": [185, 34], "pack": [], "pay": {"rarities": ["common", "rare"]}},
   {"id": "west_chamber_cache", "activity": "cracked_cache", "site": "west_chamber", "at": [-226, -18], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "malpais_ridge_relay", "activity": "hold_the_relay", "site": "lava_channel_18", "at": [-108, -388], "pack": [], "pay": {"rarities": ["common", "rare"]}},
-  {"id": "caisson_balcony_cache", "activity": "cracked_cache", "site": "main_tube_lower_9", "at": [50.8, 230.2], "face": [1, -1], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
+  {"id": "caisson_balcony_cache", "activity": "cracked_cache", "site": "main_tube_lower_9", "at": [51, 233], "face": [0, -1], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "spill_rows": [
   {"at": [-370,-54], "up_deg": -90.9, "wall_m": 45, "notch_m": -10.2, "wide_m": 46.7, "cone_m": 0, "bend": true},
@@ -356,6 +356,8 @@
   {"id": "malpais_cinder_bowl", "form": "muster", "at": [-225, -170]}
  ],
  "fall_rows": [
+  {"id": "sink_saddle_set_1", "kind": "shoring_set", "at": [-64, -212], "yaw_deg": 0},
+  {"id": "sink_saddle_set_2", "kind": "shoring_set", "at": [-64, -178], "yaw_deg": 0},
   {"id": "great_roof_crew", "kind": "roof_slab", "at": [-50, -6], "yaw_deg": 60, "group": "great_roof", "posts": [[-1.6, -34], [1.6, -15], [14, -33], [27, -19], [-19, -27], [-16, -4]], "needs": 2, "falls_on": "roof_prop_crew"},
   {"id": "great_roof_east", "kind": "roof_slab", "at": [37, -35], "yaw_deg": -40, "group": "great_roof", "needs": 2},
   {"id": "sink_logs_1", "kind": "log_rick", "at": [-33, -27], "yaw_deg": 15.0, "roll_m": 48},
@@ -375,6 +377,12 @@
   {"id": "sink_set_9", "kind": "shoring_set", "at": [166, 157], "yaw_deg": -30}
  ],
  "destructible_rows": [
+  {"id": "sink_way_lamp_1", "kit": "lamp_post", "at": [-71, -286], "yaw_deg": 90},
+  {"id": "sink_way_lamp_2", "kit": "lamp_post", "at": [-57, -286], "yaw_deg": -90},
+  {"id": "sink_way_lamp_3", "kit": "lamp_post", "at": [-71, -222], "yaw_deg": 90},
+  {"id": "sink_way_lamp_4", "kit": "lamp_post", "at": [-57, -222], "yaw_deg": -90},
+  {"id": "sink_way_lamp_5", "kit": "lamp_post", "at": [-71, -150], "yaw_deg": 90},
+  {"id": "sink_way_lamp_6", "kit": "lamp_post", "at": [-57, -150], "yaw_deg": -90},
   {"id": "sink_lamp_1", "kit": "lamp_post", "at": [-6, -9], "yaw_deg": 14.9},
   {"id": "sink_lamp_2", "kit": "lamp_post", "at": [-18, -4], "yaw_deg": 18.4},
   {"id": "sink_lamp_3", "kit": "lamp_post", "at": [-29, 2], "yaw_deg": 12.1},

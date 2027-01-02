@@ -126,18 +126,18 @@ func _set_speed_tier(tier: int) -> void:
 func _check_pillar1_pure() -> void:
 	var r := Redline.new()
 	_t.check("redline off heat_ratio is 0 and not hot",
-		is_equal_approx(r.heat_ratio(), 0.0) and not r.is_hot() and is_equal_approx(r.spend_bonus_mult(), 1.0),
-		"ratio=%.2f hot=%s mult=%.2f" % [r.heat_ratio(), r.is_hot(), r.spend_bonus_mult()])
+		is_equal_approx(r.value / Redline.MAX, 0.0) and not r.is_hot() and is_equal_approx(r.spend_bonus_mult(), 1.0),
+		"ratio=%.2f hot=%s mult=%.2f" % [r.value / Redline.MAX, r.is_hot(), r.spend_bonus_mult()])
 	r.set_mode(Redline.ON)
 	_t.check("can_skim requires >= CRUISE", not r.can_skim(SpeedTier.WALK) and r.can_skim(SpeedTier.CRUISE), "")
 	r.add_heat(Redline.HOT_AT)
 	_t.check("redline hot accessors at HOT_AT",
-		is_equal_approx(r.heat_ratio(), 0.5) and r.is_hot() and is_equal_approx(r.spend_bonus_mult(), Redline.HOT_SPEND_MIN_MULT)
+		is_equal_approx(r.value / Redline.MAX, 0.5) and r.is_hot() and is_equal_approx(r.spend_bonus_mult(), Redline.HOT_SPEND_MIN_MULT)
 		and is_equal_approx(BuildSheet.redline_spend_mult(r), Redline.HOT_SPEND_MIN_MULT),
-		"ratio=%.2f mult=%.2f" % [r.heat_ratio(), r.spend_bonus_mult()])
+		"ratio=%.2f mult=%.2f" % [r.value / Redline.MAX, r.spend_bonus_mult()])
 	r.add_heat(Redline.MAX)
 	_t.check("redline at MAX returns 1.75x spend bonus and positive boost refund",
-		is_equal_approx(r.heat_ratio(), 1.0) and is_equal_approx(r.spend_bonus_mult(), Redline.REDLINE_SPEND_MULT)
+		is_equal_approx(r.value / Redline.MAX, 1.0) and is_equal_approx(r.spend_bonus_mult(), Redline.REDLINE_SPEND_MULT)
 		and r.skim_boost_refund() > 0.0 and r.spend_boost_refund() > 0.0,
 		"mult=%.2f skim=%.2f spend=%.2f" % [r.spend_bonus_mult(), r.skim_boost_refund(), r.spend_boost_refund()])
 	var d := Dunk.new()

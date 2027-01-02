@@ -25,6 +25,7 @@ const SCREENS := [
 	{"name": "companion", "group": "title", "reach": "_reach_companion", "ready": "_ready_companion", "what": "The companion panel on the title"},
 	{"name": "hud-toast-card", "group": "run", "reach": "_reach_hud", "ready": "_ready_hud", "what": "The fight HUD with a toast and the kit card up"},
 	{"name": "build-readout", "group": "run", "reach": "_reach_readout", "ready": "_ready_readout", "what": "The Build popup listing three fitted parts"},
+	{"name": "pause", "group": "run", "reach": "_reach_pause", "ready": "_ready_pause", "what": "The pause menu beside a build of eight kinds of panel"},
 	{"name": "pause-settings", "group": "run", "reach": "_reach_pause_settings", "ready": "_ready_pause_settings", "what": "Settings opened from the pause menu"},
 	{"name": "death", "group": "run", "reach": "_reach_death", "ready": "_ready_death", "what": "The death screen"},
 	{"name": "summary-loss", "group": "run", "reach": "_reach_summary_loss", "ready": "_ready_summary", "what": "The run summary after a loss"},
@@ -342,17 +343,34 @@ func _ready_readout() -> bool:
 	return button != null and button.popup_visible()
 
 
-func _reach_pause_settings() -> void:
+func _pause_menu() -> Node:
+	var game: Node = _game
+	return game.get_node("PauseMenu")
+
+
+func _reach_pause() -> void:
 	var ws = _game.get_node("Workshop")
 	while _pick_open():
 		ws.choose(0)
 		await _frames(20)
 	ws.close_all()
 	await _frames(20)
-	var menu = _game.get_node("PauseMenu")
-	menu.open()
+	var kinds: Array[String] = []
+	if _asked.has("pause"):
+		kinds.assign(["punch_rivet", "punch_rivet", "fin_plate", "splash_skirt", "ram_bumper", "vent_louvre", "winch_drum", "hull_tile", "rope_spool"])
+	var run: Object = _game.run
+	run.set("panels", kinds)
+	_pause_menu().call("open")
+
+
+func _ready_pause() -> bool:
+	return bool(_pause_menu().call("is_open"))
+
+
+func _reach_pause_settings() -> void:
+	await _reach_pause()
 	await _frames(20)
-	menu.press("settings")
+	_pause_menu().call("press", "settings")
 
 
 func _ready_pause_settings() -> bool:

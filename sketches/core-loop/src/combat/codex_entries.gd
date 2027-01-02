@@ -313,6 +313,12 @@ const ENTRIES := [
 		"text": "Ram at speed, slam or time a shot on the machine that hit you within 8 seconds. You win back most of that blow. An elite, a Warden or a boss pays for any blow.",
 	},
 	{
+		"id": "time_back", "name": "Time Back",
+		"hint": "The ball that stays in the fight moves again sooner.",
+		"clue": "a waiting move + a ram at speed, a slam or a near miss",
+		"text": "Ram at speed, slam, or leave a blow at the last moment. Each takes 1 second off your movement and your line while they wait, up to half of each wait.",
+	},
+	{
 		"id": "armour_plated", "name": "Plated",
 		"hint": "Some crews shrug off a plain hit.",
 		"clue": "any hit on a plated crew",
@@ -410,7 +416,7 @@ const DETECTORS := {
 	"boom_strike": {"kind": "boom_tender", "script": "res://src/combat/boom_tender.gd"},
 	"shield_vault": {"kind": "deflector", "script": "res://src/combat/deflector.gd"},
 	"awaiting_operator": {"kind": "swarm_remnant", "script": "res://src/combat/fleet.gd"},
-	"plate_drop": {"kind": "crew_fitter", "script": "res://src/boss/waking.gd"},
+	"plate_drop": {"kind": "waking", "script": "res://src/boss/waking.gd"},
 	"what_it_learned": {"kind": "mind_hand", "script": "res://src/combat/fleet.gd"},
 	"burrow_lane": {"kind": "burrower", "script": "res://src/combat/burrower.gd"},
 	"bore_breach": {"kind": "drill_crew", "script": "res://src/combat/drill_crew.gd"},
@@ -448,6 +454,7 @@ const DETECTORS := {
 	"set_piece_cash_in": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"set_piece_breakout": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"strike_back": {"kind": "", "script": "res://src/combat/combat.gd"},
+	"time_back": {"kind": "", "script": "res://src/combat/combat.gd"},
 	"armour_plated": {"kind": "drill_crew", "script": "res://src/combat/combat.gd"},
 	"armour_wet": {"kind": "chaser", "script": "res://src/combat/combat.gd"},
 	"cannon_lane_charge": {"kind": "", "script": "res://src/combat/combat.gd"},
@@ -470,8 +477,6 @@ const DETECTORS := {
 # player who already has it.
 const DETECTOR_PENDING := []
 const RETIRED := ["slag_hop", "choir_switch"]
-# Machines of a park that no run reaches yet. Their pages wait for it.
-const NOT_YET := ["pourer"]
 
 const FLAVOUR := {
 	"shell_return": {"speaker": "pump_crew", "text": "Stamped return to sender at forty metres per second."},
@@ -534,8 +539,7 @@ static func all() -> Array:
 		entry["unlisted"] = row["id"] in DETECTOR_PENDING or row["id"] in RETIRED
 		# "kit" is the pilot whose move the row is about.
 		var kind := String(DETECTORS.get(entry["id"], {}).get("kind", ""))
-		entry["unmet"] = PackMuster.homeless(kind) or kind in NOT_YET \
-			or ClassDef.waits_for_body(String(row.get("kit", "")))
+		entry["unmet"] = PackMuster.homeless(kind) or ClassDef.waits_for_body(String(row.get("kit", "")))
 		out.append(entry)
 	return out
 

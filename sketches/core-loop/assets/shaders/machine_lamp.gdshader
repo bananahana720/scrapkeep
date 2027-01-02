@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
+stencil_mode write, compare_always, 128;
 
 // The burning glass of a machine's lamp: an even light, no halo. Warm while it looks, red for a blow.
 #include "res://assets/shaders/ball_sight.gdshaderinc"

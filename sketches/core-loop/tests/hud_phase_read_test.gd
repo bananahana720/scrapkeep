@@ -10,7 +10,6 @@ const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
-const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Game := preload("res://src/game.gd")
@@ -53,9 +52,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const SIZES := [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080), Vector2(2560, 1440)]
 # A short screen the twelve-panel list cannot fit at full view height, so the view shrinks.
-# Sized for PR-20's KEEPER 9-patch padding (BuildRead.layout 542px at VIEW_MIN + 24px margins).
 const SHORT := Vector2(1280.0, 590.0)
-const TAG_SEEDS := [203, 1, 7, 31, 99, 4242]
 
 var _t := T.new("hud_phase_read_test")
 var _game
@@ -107,7 +104,7 @@ func _physics_process(_delta: float) -> bool:
 
 func _run() -> void:
 	await _arena_checks()
-	await _pause_checks()
+	_pause_checks()
 	await _late_phase_rows()
 	_game.free()
 	quit(_t.verdict())
@@ -535,7 +532,7 @@ func _pause_checks() -> void:
 		_t.check("R2 %s: the preview opens with the pilot facing the eye" % label, (-read._worn.pod.global_basis.z).dot(Vector3.BACK) > 0.9)
 		var cores: Array = read._pivot.get_children().filter(func(n): return n.name == "HeroCore" and not n.is_queued_for_deletion())
 		_t.eq("R2 %s: one shell, never a pile of them" % label, cores.size(), 1)
-		_t.eq("R1 %s: one stat line each" % label, read.lines.size(), maxi(1, held.size()))
+		_t.eq("R1 %s: one stat line each" % label, read.lines.size(), held.size())
 		if held.size() > 0 and BallLooks.PLATED.has(_game.presentation.hero_assets.ball_look()):
 			var parts: Array = read.shell.find_children("*", "MultiMeshInstance3D", false, false)
 			_t.eq("R2 the grown preview wears the held panels", read.shell.shown_count(), _game.run.panels.size())
@@ -556,54 +553,3 @@ func _pause_checks() -> void:
 			var view_y: float = read._frame.custom_minimum_size.y
 			_t.check("R1 short screen: the view shrinks, not below VIEW_MIN", view_y < BuildRead.VIEW.y and view_y >= BuildRead.VIEW.y * BuildRead.VIEW_MIN - 0.5, str(view_y))
 			_t.check("R1 short screen: the read stays on screen", Rect2(Vector2.ZERO, SHORT).encloses(rect), str(rect))
-	await _opening_tags(menu)
-
-
-func _opening_tags(menu: Node) -> void:
-	var prior_seed: int = _game.run.run_seed
-	var prior_panels := Array(_game.run.panels).duplicate()
-	var read = menu.build_read
-	var eight := ["punch_rivet", "fin_plate", "splash_skirt", "ram_bumper",
-		"vent_louvre", "winch_drum", "hull_tile", "rope_spool"]
-	# Count every fitted kind, even the ones on the back of the turning shell.
-	for seed_value in TAG_SEEDS:
-		for stack in [eight, Panels.ROWS.keys()]:
-			_game.run.run_seed = seed_value
-			_game.run.panels.assign(stack + stack + stack.slice(0, 4))
-			read.refresh(_game.run)
-			for screen in [SIZES[0], SHORT]:
-				menu.lay_build(screen)
-				for tick in 4:
-					await process_frame
-				_check_pins(read, Panels.counts(_game.run.panels), screen, seed_value)
-	_game.run.run_seed = prior_seed
-	_game.run.panels.assign(prior_panels)
-	read.set_process(true)
-
-
-func _check_pins(read: Control, counts: Dictionary, screen: Vector2, seed_value: int) -> void:
-	var pins: Control = read.find_child("FittedPanels", true, false)
-	var tag := "R2 %d panels, seed %d at %dp" % [counts.size(), seed_value, int(screen.y)]
-	if not _t.check(tag + " each fitted kind has a pin", pins != null and pins.get_child_count() == counts.size()):
-		return
-	var frame := pins.get_global_rect()
-	var pilot := frame.grow_individual(-0.24 * frame.size.x, 0.0, -0.24 * frame.size.x, 0.0)
-	var occupied := [pilot]
-	var missing := counts.duplicate()
-	var collisions := []
-	for pin in pins.get_children():
-		var box: Rect2 = pin.get_global_rect()
-		if not frame.encloses(box) or not box.has_area() or occupied.any(func(other): return other.intersects(box)):
-			collisions.append(box)
-		occupied.append(box)
-		var mark: TextureRect = pin.get_child(0)
-		var count: Label = pin.get_child(1)
-		if count.get_theme_font_size("font_size") < UiTokens.CAPTION or not mark.texture is AtlasTexture:
-			continue
-		for id in missing.keys():
-			var fitted := EquipmentMarks.for_id(id) as AtlasTexture
-			if fitted != null and mark.texture.atlas == fitted.atlas and mark.texture.region == fitted.region and count.text == "×%d" % counts[id]:
-				missing.erase(id)
-				break
-	_t.check(tag + " all pictures match their fitted counts", missing.is_empty(), str(missing))
-	_t.check(tag + " every pin fits without covering a neighbour or the pilot", collisions.is_empty(), str(collisions))

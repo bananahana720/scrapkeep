@@ -76,6 +76,7 @@ const ROWS := {
 	"table_rises": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"table_chain_ended": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ultimate_land", "hud": "", "objective": "", "priority": 0},
 	"table_throw_paid": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"table_piece_paid": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"table_move": {"group": "event", "color": Palette.ARC, "shape": "chevron", "sound": "special_fire", "hud": "", "objective": "", "priority": 0},
 	"launched": {"group": "flow", "color": Palette.AMBER, "shape": "arrow", "sound": "launch_roar", "hud": "", "objective": "Hold your line", "priority": 3},
 	"pressure_changed": {"group": "event", "color": Palette.RUST, "shape": "wave", "sound": "music_pressure", "hud": "", "objective": "", "priority": 0},
@@ -161,6 +162,7 @@ const ROWS := {
 	"line_skill_fired": {"group": "combat", "color": Palette.SAND, "shape": "burst", "sound": "line_bite", "sound_next": "motif_line", "hud": "", "objective": "", "priority": 1},
 	"line_skill_expired": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "dry_tick", "hud": "", "objective": "", "priority": 1},
 	"machine_thrown": {"group": "combat", "color": Palette.ARC, "shape": "arrow", "sound": "throw_plain", "hud": "", "objective": "", "priority": 1},
+	"machine_loaded": {"group": "combat", "color": Palette.SAND, "shape": "ring", "sound": "clank", "hud": "", "objective": "", "priority": 1},
 	"active_fired": {"group": "combat", "color": Palette.AMBER, "shape": "burst", "sound": "active_scrap_rocket", "hud": "", "objective": "", "priority": 1},
 	"active_heat": {"group": "combat", "color": Palette.AMBER, "shape": "burst", "sound": "active_cutting_torch_heat", "hud": "", "objective": "", "priority": 1},
 	"ultimate_ready": {"group": "combat", "color": Palette.ARC, "shape": "ring", "sound": "found_chime", "sound_next": "ultimate_ready", "hud": "", "objective": "", "priority": 1},
@@ -392,6 +394,7 @@ const WEIGHTED := {
 
 const WEIGHT_EXEMPT := {
 	"line_skill_fired": "The line skill's bite; its landed strike is enemy_struck.",
+	"machine_loaded": "The ram that took it is enemy_struck; this only counts the load.",
 	"machine_thrown": "The throw's own cue; what the machine strikes on its way is enemy_struck.",
 	"active_fired": "The active's launch cue; its landed strikes are enemy_struck.",
 	"active_heat": "A building heat tick under the active's sound row; it lands no hit, its cut is enemy_struck.",
@@ -518,8 +521,23 @@ const WEIGHT_EXEMPT := {
 	"table_phase": "World, interaction and activity rows own their contextual glyph and sound.",
 	"table_rises": "The band tells it, so it has no impact and no cue of its own.",
 	"table_throw_paid": "The shot's own row has the cue; the band only keeps it for the end of the peak.",
+	"table_piece_paid": "The shot's own row has the cue; the band only keeps it for the end of the peak.",
 	"table_chain_ended": "Reward and economy ladders own the cue; rewards never stop time.",
 }
+
+
+# They preload this file in turn, so they are loaded at their first use, and only then.
+static var _scripts := {}
+
+
+static func reset_for_tests() -> void:
+	_scripts.clear()
+
+
+static func _script(path: String) -> Variant:
+	if not _scripts.has(path):
+		_scripts[path] = load(path)
+	return _scripts[path]
 
 
 static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
@@ -533,7 +551,7 @@ static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
 			strength = damage / 30.0
 		"death_parts":
 			var kind := String(args.get("kind", ""))
-			var windup = load("res://src/presentation/windup_rows.gd")
+			var windup = _script("res://src/presentation/windup_rows.gd")
 			var parts := int(windup.ROWS.get(kind, {}).get("death", {}).get("parts", 4))
 			var massive := parts >= 8 or bool(args.get("elite", false))
 			weight = "climax" if kind == "warden" else ("massive" if massive else ("heavy" if parts >= 5 else "hit"))
@@ -548,18 +566,21 @@ static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
 			var lost := maxi(int(args.get("chunks_lost", 0)), 0)
 			weight = "massive" if bool(args.get("staggered", false)) else ("heavy" if lost > 0 else "none")
 			if lost > 0:
-				var posture = load("res://src/combat/boss_posture.gd")
+				var posture = _script("res://src/combat/boss_posture.gd")
 				strength = float(lost) / posture.CHUNKS
 	strength = clampf(float(args.get("strength", strength)), 0.0, 1.0)
 	var profile: Dictionary = WEIGHT[weight]
 	var allegiance := String(entry.get("allegiance", "motion" if String(ROWS.get(fact, {}).get("group", "")) == "movement" or fact == "launched" else "reward"))
 	var stop := 0.0
 	if profile.stop_ms is String:
-		var juice_script = load("res://src/presentation/juice.gd")
+		var juice_script = _script("res://src/presentation/juice.gd")
+		@warning_ignore("unsafe_method_access")
 		stop = juice_script.stop_ms_for(damage, bool(args.get("crit", false)), profile.stop_ms == "heavy")
 	else:
 		stop = float(profile.stop_ms)
-	var rows_script = load("res://src/presentation/rows.gd")
+	var rows_script = _script("res://src/presentation/rows.gd")
+	@warning_ignore("unsafe_method_access")
+	var sound: Variant = rows_script.sound(fact)
 	return {
 		"fact": fact, "weight": weight, "allegiance": allegiance, "strength": strength,
 		"stop_ms": stop if allegiance == "player" else 0.0,
@@ -567,7 +588,7 @@ static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
 		"kick": 0.0 if allegiance == "hostile" else float(profile.kick) * strength,
 		"punch_fov": float(profile.punch_fov) * strength, "fx_scale": float(profile.fx_scale),
 		"body": String(profile.body), "body_ratio": pow(2.0, float(profile.body_st) / 12.0), "body_db": 0.0,
-		"visual": String(entry.get("visual", "")), "sound": rows_script.sound(fact),
+		"visual": String(entry.get("visual", "")), "sound": sound,
 	}
 
 
@@ -577,11 +598,6 @@ static func juice(kind: String) -> Dictionary:
 
 static func impact(kind: String) -> Dictionary:
 	return IMPACT.get(kind, IMPACT_FALLBACK)
-
-
-## A gun round or thrown scrap: no stop, and nothing large drawn over the machine it lands on.
-static func is_light_hit(kind: String) -> bool:
-	return impact(kind).stop == "none"
 
 
 static func force_class(weight: float) -> Dictionary:
@@ -1236,6 +1252,9 @@ const WORLD_ROWS := {
 	"yard_won": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "found_chime", "sound_next": "yard_bells", "hud": "", "objective": "", "priority": 2},
 	"overtime_offered": {"group": "event", "color": Palette.BRASS, "shape": "ring", "sound": "overtime_offer", "hud": "", "objective": "", "priority": 1},
 	"overtime_rung": {"group": "event", "color": Palette.BRASS, "shape": "burst", "sound": "overtime_ring", "hud": "", "objective": "", "priority": 2},
+	"overtime_filled": {"group": "event", "color": Palette.BRASS, "shape": "ring", "sound": "overtime_fill", "hud": "", "objective": "", "priority": 2},
+	# danger: the hit that spilled the pot
+	"overtime_spilled": {"group": "event", "color": Palette.HAZARD, "shape": "burst", "sound": "overtime_spill", "hud": "", "objective": "", "priority": 2},
 	"overtime_paid": {"group": "event", "color": Palette.BRASS, "shape": "star", "sound": "overtime_pay", "hud": "", "objective": "", "priority": 2},
 	"sluice_warning": {"group": "event", "color": Palette.HAZARD, "shape": "arrow", "sound": "threat_whistle", "sound_next": "sluice_valve_warning", "hud": "", "objective": "", "priority": 2},
 	"call_window": {"group": "event", "color": Palette.BRASS, "shape": "square", "sound": "found_chime", "sound_next": "call_tick", "hud": "", "objective": "", "priority": 1},

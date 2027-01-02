@@ -87,13 +87,6 @@ func _run() -> void:
 	_late_prize(acts, game.run, game.player, paid, "", "rare")
 	# Nothing else of this one's rarity can be had: what comes is of a rarity that the altar pays.
 	_late_prize(acts, game.run, game.player, paid, "spare_frame", "")
-	var overtime := preload("res://src/world/overtime.gd").new()
-	var gains := []
-	for rings in 4:
-		overtime.rings = rings
-		gains.append(overtime.next_reward())
-	t.eq("increment at each bell", gains, ["+PANEL", "+RARE", "+RARE +CORE", ""])
-	overtime.free()
 	game.free()
 	quit(t.verdict())
 

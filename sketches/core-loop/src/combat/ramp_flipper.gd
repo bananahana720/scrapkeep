@@ -100,7 +100,7 @@ func _build_tool() -> void:
 	_plate = MeshInstance3D.new()
 	if parts.is_empty():
 		_plate.mesh = CraftGeo.bevel_box(Vector3(PLATE_RADIUS * 1.6, 0.18, PLATE_RADIUS * 1.6), 0.06)
-		_plate.material_override = Palette.hazard_stripe()
+		_plate.material_override = Palette.hazard_stripe().duplicate()
 	else:
 		_plate.name = "RampPlate"
 		_plate.mesh = parts["plate"]

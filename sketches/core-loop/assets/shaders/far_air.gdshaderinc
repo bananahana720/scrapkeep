@@ -18,6 +18,8 @@ uniform vec3 air_colours = vec3(0.62, 1.0, 1.85);
 uniform float air_dust = 0.00003;
 uniform float air_dust_top = 170.0;
 uniform float air_floor = 0.0;
+// The brightest the haze gets, for a park whose low sun would otherwise wash the far rock before it out to white.
+uniform float air_most = 65504.0;
 // The park's own fog, as the engine lays it over near scenery. Weather thickens it.
 uniform float park_fog = 0.0;
 uniform vec3 park_fog_colour = vec3(0.0);
@@ -65,7 +67,13 @@ vec3 air_light(vec3 toward) {
 		sum += w;
 	}
 	c /= sum;
-	return own_look(c / max(1.0 - 0.35 * max(c.r, max(c.g, c.b)), 0.2), 0.0) * sky_level * air_tint;
+	c = own_look(c / max(1.0 - 0.35 * max(c.r, max(c.g, c.b)), 0.2), 0.0) * sky_level * air_tint;
+	// It nears that ceiling slowly and keeps its colour.
+	float peak = max(c.r, max(c.g, c.b));
+	float knee = 0.6 * air_most;
+	float more = max(peak - knee, 0.0);
+	float held = min(peak, knee) + more * (air_most - knee) / (more + air_most - knee);
+	return c * (held / max(peak, 0.0001));
 }
 
 // Lays the park's fog over a colour. Close by it thickens like the engine's fog, so land and

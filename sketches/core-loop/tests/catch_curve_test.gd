@@ -55,7 +55,7 @@ func _compare() -> void:
 			args.append("--full")
 		if _only != "":
 			args.append("--row=" + _only)
-		return {"script": "res://tests/catch_curve_test.gd", "home": base.path_join(str(hz)), "args": args})
+		return {"script": "res://tests/catch_curve_test.gd", "home": base.path_join(str(hz)), "fps": 15, "args": args})
 	var i := 0
 	for result: Dictionary in ChildRuns.run(jobs, 1200.0 if _full else 360.0):
 		for line in String(result["log"]).split("\n"):

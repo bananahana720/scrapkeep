@@ -224,6 +224,7 @@ static func torn_view() -> MeshInstance3D:
 	view.mesh = _box_mesh(Vector3.ONE)
 	view.material_override = _dress_painted(Palette.solid(Palette.RUST), 1.6)
 	LoosePaint.wear_view(view, 1.0)
+	BodyPixels.mark_part(view)
 	return view
 
 

@@ -8,6 +8,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 #include "res://assets/shaders/world_concrete.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#define STONE_BURLEY
+#include "res://assets/shaders/stone_light.gdshaderinc"
 
 // The wall faces away from the afternoon sun; what the sky and the canyon floor throw back.
 uniform float shade_fill = 0.16;
@@ -30,7 +32,7 @@ void fragment() {
 		discard;
 	}
 	vec3 n = normalize(world_normal);
-	Pour s = world_concrete(world, n);
+	Pour s = world_concrete(world, n, IN_SHADOW_PASS ? vec3(0.0) : world - CAMERA_POSITION_WORLD);
 	float chroma = max(COLOR.r, max(COLOR.g, COLOR.b)) - min(COLOR.r, min(COLOR.g, COLOR.b));
 	bool paint = chroma > 0.05 * max(COLOR.r, max(COLOR.g, COLOR.b));
 	// The dark of an opening is a hole, not paint: no pour shows through it.
@@ -38,13 +40,22 @@ void fragment() {
 	if (hollow) {
 		s.albedo = COLOR.rgb;
 		s.normal = n;
-		s.roughness = 0.9;
 	} else if (paint) {
 		// Sprayed on: the joints and runs of the wall still read through it, and it has flaked.
 		float grain = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) / 0.44;
 		float flake = smoothstep(0.74, 0.82, world_patch(world.xy * 1.7) * 0.6 + world_patch(world.xy * 0.31) * 0.5);
 		s.albedo = mix(COLOR.rgb * mix(1.0, clamp(grain, 0.55, 1.3), 0.7), s.albedo, flake * 0.8);
 	}
+	if (paint) {
+		// The relief throws no shade on a painted sign.
+		s.sunlit = s.open = 1.0;
+	}
+	// Water makes it smooth from here on. What the scan adds to that is for light() alone.
+	float scanned = hollow ? 0.9 : s.roughness;
+	s.roughness = STONE_PLAIN_ROUGH;
+	// The water runs down the face, not down the relief: the first run must not need the relief.
+	s.along = abs(n.x) > abs(n.z) ? world.z : world.x;
+	s.up = world.y;
 	if (abs(n.y) < 0.72) {
 		concrete_streak(s, 98.8, 9.0, 0.95);
 		concrete_streak(s, 95.6, 16.0, 0.55);
@@ -86,10 +97,14 @@ void fragment() {
 	s.albedo *= 1.0 - 0.35 * damp;
 	s.roughness = mix(s.roughness, 0.45, damp);
 	ALBEDO = s.albedo * min(1.0, max(COLOR.r, 0.35) + (paint ? 1.0 : 0.0));
-	NORMAL = normalize((VIEW_MATRIX * vec4(s.normal, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = s.roughness;
+	stone_face = NORMAL;
+	stone_lean = (VIEW_MATRIX * vec4(s.normal, 0.0)).xyz - NORMAL;
+	stone_rougher = s.roughness + (scanned - STONE_PLAIN_ROUGH) * clamp((s.roughness - 0.24) / (STONE_PLAIN_ROUGH - 0.24), 0.0, 1.0) - ROUGHNESS;
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;
+	depth_shade(s.sunlit, s.open, AO, AO_LIGHT_AFFECT);
 	EMISSION = ALBEDO * shade_fill * s.occlusion;
 }

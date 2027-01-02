@@ -9,7 +9,9 @@ const HELP = `node scripts/ci/limits.mjs --base <ref>
 Red when a change gives a check more time, or lets a test wait for the clock.
 A higher limit is Andrew's to give: the row in scripts/ci/limits-raised.tsv names the message with their yes.`;
 
-export const WORKFLOWS = [".github/workflows/ci.yml", ".github/workflows/let-go.yml"];
+export const WORKFLOWS = ["ci", "let-go", "batch-first", "nothing"].map(
+  (name) => `.github/workflows/${name}.yml`,
+);
 const RAISED = "scripts/ci/limits-raised.tsv";
 const CONSTANTS = {
   "scripts/sketch-fast.mjs": ["NEW_TEST_MAX_MS", "PULL_LONG_MS", "PULL_LIMIT_MS"],
@@ -24,11 +26,17 @@ const CONSTANTS = {
 const GAME_TESTS = "sketches/core-loop/tests/";
 const HEADER_RE = /^[-+]#\s*smoke:.*\btimeout=(\d+)s/;
 
+// quirk: GitHub refuses a limit on a job that calls a workflow. The jobs of the called file have theirs, so it has to be read too.
+const callsReadWorkflow = (text) => WORKFLOWS.includes(/^ {4}uses: \.\/(\S+)$/m.exec(text)?.[1]);
+
 // quirk: a job without its own limit gets GitHub's 6 hours.
 export const jobsWithoutLimit = (yaml) =>
   jobBlocks(yaml)
     .filter(
-      ({ text }) => !/^ {4}timeout-minutes: \d+$/m.test(text) && !/^ {4}if: false$/m.test(text),
+      ({ text }) =>
+        !/^ {4}timeout-minutes: \d+$/m.test(text) &&
+        !/^ {4}if: false$/m.test(text) &&
+        !callsReadWorkflow(text),
     )
     .map(({ name }) => name);
 

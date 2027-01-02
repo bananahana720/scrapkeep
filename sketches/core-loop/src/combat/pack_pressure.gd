@@ -27,9 +27,7 @@ const LEAD_TELL_NONE := 0.6
 const LEAD_SOLVE_STEPS := 3
 # A ball that a run would have to chase for longer than this has got away. It is not led.
 const LEAD_CHASE_S := 1.5
-const STALL_PRESS_SPEED := 4.5
-const STALL_PRESS_RANGE := 26.0
-const STALL_PRESS_MAX_MULT := 1.16
+const ROLLING_SPEED := 4.5
 # How far from the ball a machine waits for its turn in a big fight, how far off
 # it may stand, and the way ahead of a rolling ball that it does not walk into.
 const WAIT_M := 9.0
@@ -241,22 +239,6 @@ static func observe_tick(v: Vector3, dt: float, cruise := 0.0, fresh := false) -
 	_have_heading = true
 
 
-static func stall_press_mult(target, from: Vector3) -> float:
-	if target == null or not target.has_method("planar_velocity") or not target.has_method("ball_position"):
-		return 1.0
-	var pv: Vector3 = target.planar_velocity()
-	var speed := Vector2(pv.x, pv.z).length()
-	if speed >= STALL_PRESS_SPEED:
-		return 1.0
-	var at: Vector3 = target.ball_position()
-	var dx := at.x - from.x
-	var dz := at.z - from.z
-	if dx * dx + dz * dz > STALL_PRESS_RANGE * STALL_PRESS_RANGE:
-		return 1.0
-	var stall_t := 1.0 - clampf(speed / STALL_PRESS_SPEED, 0.0, 1.0)
-	return lerpf(1.0, STALL_PRESS_MAX_MULT, stall_t)
-
-
 static func is_harpooned_by(enemy: Node, player) -> bool:
 	if enemy == null or player == null or not is_instance_valid(player):
 		return false
@@ -286,7 +268,7 @@ static func elbow_room(desired: Vector3, at: Vector3, target, pace: float, room:
 	var away := out / far
 	var go := desired
 	var speed := v.length()
-	if speed >= STALL_PRESS_SPEED:
+	if speed >= ROLLING_SPEED:
 		var heading := v / speed
 		var ahead := out.dot(heading)
 		var across := out - heading * ahead

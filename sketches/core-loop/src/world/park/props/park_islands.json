@@ -2085,8 +2085,8 @@
       "id": "i018",
       "template": "stair_marker",
       "at": [
-        -150.0,
-        -60.0
+        -136.0,
+        -2.0
       ],
       "yaw_deg": 78.0,
       "near": "loom_deck"
@@ -2105,8 +2105,8 @@
       "id": "i020",
       "template": "patchwork_rock",
       "at": [
-        -110.0,
-        -52.0
+        -94.0,
+        -26.0
       ],
       "yaw_deg": 40.0,
       "near": "loom_deck"
@@ -2135,8 +2135,8 @@
       "id": "i025",
       "template": "stone_nook",
       "at": [
-        24.0,
-        -62.0
+        26.0,
+        -30.0
       ],
       "yaw_deg": 142.0,
       "near": "loom_deck"
@@ -2145,8 +2145,8 @@
       "id": "i026",
       "template": "pine_cairn",
       "at": [
-        -90.0,
-        -70.0
+        -106.0,
+        -48.0
       ],
       "yaw_deg": -152.0,
       "near": "loom_deck"
@@ -2165,8 +2165,8 @@
       "id": "i028",
       "template": "cobble_pair",
       "at": [
-        -44.0,
-        -60.0
+        -46.0,
+        -40.0
       ],
       "yaw_deg": -24.0,
       "near": "loom_deck"
@@ -2185,8 +2185,8 @@
       "id": "i030",
       "template": "tuft_cairn",
       "at": [
-        37.0,
-        -60.0
+        62.0,
+        -30.0
       ],
       "yaw_deg": 28.0,
       "near": "loom_deck"
@@ -2205,10 +2205,10 @@
       "id": "i032",
       "template": "mooring_spares",
       "at": [
-        -250.0,
-        -66.0
+        -261.0,
+        -77.0
       ],
-      "yaw_deg": -153.0,
+      "yaw_deg": 27.0,
       "near": "mooring_mesa"
     },
     {
@@ -2374,6 +2374,6 @@
     ],
     "seed": 5
   },
-  "pin": 1162948409,
-  "notes": "ground_rows are the flat decks and the slope row each one sits on (park_islands.json); the open sky between them takes no props."
+  "pin": 487393610,
+  "notes": "ground_rows are the flat decks and the slope row each one sits on (park_islands.json); the open sky between them takes no props. The road breaks off south of the landing strip (z -77 to -59), so props near it stand on loom_deck, 8 m or more from its edge."
 }

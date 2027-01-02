@@ -214,6 +214,7 @@ func _build_tool() -> void:
 	_plate.mesh = parts["plates"]
 	var enamel := _plate_material(_rim_mask())
 	BruteMask.finish(enamel, parts["enamel"])
+	BruteMask.wear_coat(enamel)
 	_plate.material_override = enamel
 	_visual_parent().add_child(_plate)
 	_plate.skin = _crew.skin
@@ -240,6 +241,7 @@ static func _parts() -> Dictionary:
 	var scene := (load("res://assets/models/world_one/enemy_plated_brute.glb") as PackedScene).instantiate()
 	var charcoal := EnemyModelKit.dress_plate(Palette.solid(Palette.CHARCOAL))
 	var painted := Palette.solid(Color.WHITE)
+	Palette.machine_grain(painted)
 	painted.vertex_color_use_as_albedo = true
 	var flash := -1
 	var source := scene.find_child("BruteBody", true, false) as MeshInstance3D
@@ -251,6 +253,7 @@ static func _parts() -> Dictionary:
 	var ears := BruteMask.new().bare_ears(skin)
 	var ear_paint := Palette.solid(PLATE_CLOSED, 0.0, false)
 	BruteMask.finish(ear_paint, enamel)
+	BruteMask.wear_coat(ear_paint)
 	ears.surface_set_material(0, ear_paint)
 	for surface in body.get_surface_count():
 		var surface_material := body.surface_get_material(surface)

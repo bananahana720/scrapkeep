@@ -7,6 +7,9 @@ extends Node
 # --reject-ahead changes the ball's health in flight, so what was built ahead of it is thrown away at entry.
 # --list names everything drawn for the first time from the ride on, to find what a failing count is made of.
 
+const Combat := preload("res://src/combat/combat.gd")
+const Flow := preload("res://src/core/flow.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 
 const KINDS := [
@@ -16,7 +19,10 @@ const KINDS := [
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
 ]
 const WARM_LIMIT_S := 300.0
+const MENU_LIMIT_S := 60.0
+const PRESS_GAP_S := 0.5
 const ROCKET_FRAMES := 8
+const SETTLE_FRAMES := 30
 const PARK_FRAMES := 60
 
 var game: Node
@@ -73,19 +79,12 @@ func _press(key: Key) -> void:
 func _route() -> void:
 	while game.has_meta(&"intro_hold"):
 		await get_tree().process_frame
-	await _press(KEY_SPACE)
-	while game.flow.state_name() != "class_select":
-		await get_tree().process_frame
-	while game.run == null:
-		await get_tree().process_frame
-	game.run.run_seed_override = 1
-	while not game.screens.roster_visible():
-		await RenderingServer.frame_post_draw
-	while game.screens.prologue_showing():
-		await get_tree().create_timer(0.5).timeout
-		await _press(KEY_E)
-	await get_tree().create_timer(1.0).timeout
-	await _press(KEY_1)
+	print("CROSSING_MENU n=%d" % _frames)
+	var flow: Flow = game.flow
+	if not await _begin_run(flow):
+		print("CROSSING_FAIL no run had begun after %d s in the menu, which stands at %s" % [MENU_LIMIT_S, flow.state_name()])
+		get_tree().quit(1)
+		return
 	await _play(1)
 	var cold := "--plant-cold" in OS.get_cmdline_user_args()
 	if not cold:
@@ -99,17 +98,23 @@ func _route() -> void:
 				return
 			await get_tree().process_frame
 		print("CROSSING_WARM n=%d" % _frames)
-		await _draw_frames(30)
+		await _draw_frames(SETTLE_FRAMES)
 	var rack = game.build.active_rack()
 	while rack.active_id == "":
 		await get_tree().process_frame
 	rack.rack(ActiveDefs.STARTER)
 	var before := _seen
-	print("CROSSING_ROCKET fired=%s" % rack.press())
+	print("CROSSING_ROCKET refused='%s'" % rack.press())
 	while rack.winding > 0.0:
 		await get_tree().process_frame
 	await _draw_frames(ROCKET_FRAMES)
 	var rocket := _seen - before
+	# A player rides on with the weight that the beaten Warden gave. Coming only at the entry, it changes the ball, and
+	# everything that was built ahead in flight is thrown away.
+	var run: RunState = game.get("run")
+	var combat: Combat = game.get("combat")
+	run.lift_weight(combat.weight_after_warden(run.stage))
+	await _draw_frames(SETTLE_FRAMES)
 	before = _seen
 	game.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 		if stage == 2 and not _entered:
@@ -140,6 +145,22 @@ func _ride_out() -> void:
 	game.flow.unseal()
 	game.build.gates.close()
 	game.events.reward_chosen.emit("")
+
+
+# A menu can miss a key that comes while it is still opening, so each key is pressed until the menu has moved on.
+func _begin_run(flow: Flow) -> bool:
+	var began := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - began < MENU_LIMIT_S * 1000.0:
+		var state := flow.state_name()
+		if state == "title":
+			await _press(KEY_P)
+		elif state != "class_select":
+			return true
+		elif game.run != null and game.screens.roster_visible():
+			game.run.run_seed_override = 1
+			await _press(KEY_E if game.screens.prologue_showing() else KEY_1)
+		await get_tree().create_timer(PRESS_GAP_S).timeout
+	return false
 
 
 func _play(stage: int) -> void:

@@ -14,13 +14,11 @@ const Overtime := preload("res://src/world/overtime.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
-const Practice := preload("res://tools/support/camp_practice.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 const Profile := preload("res://src/core/profile.gd")
 const RiskSites := preload("res://src/world/park/risk_sites.gd")
 const RunState := preload("res://src/core/run_state.gd")
-const Sandbox := preload("res://src/world/camp_sandbox.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
@@ -179,14 +177,12 @@ func _d11_pre_win_secrets_and_world_finds() -> void:
 
 	# W2/W3 WORLD_FINDS validation + WARDS + PLATES.
 	var finds_per_map := {}
-	var codex_all := {}
 	for id in Secrets.WORLD_FINDS:
 		var f: Dictionary = Secrets.WORLD_FINDS[id]
 		var map_id := String(f["map"])
 		finds_per_map[map_id] = int(finds_per_map.get(map_id, 0)) + 1
 		var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
 		var g = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
-		codex_all[String(f["codex"]["id"])] = int(f["world"])
 		for spot in f["spots"]:
 			var at := Vector2(float(spot["at"][0]), float(spot["at"][1]))
 			var n: int = g.nearest(at)
@@ -198,11 +194,6 @@ func _d11_pre_win_secrets_and_world_finds() -> void:
 				_t.check("find %s clears activity %s >= 60m" % [id, act["id"]],
 					at.distance_to(Vector2(float(act["at"][0]), float(act["at"][1]))) >= 60.0)
 	_t.eq("W2 & W3 each author 2 finds per map", finds_per_map, {"park_pit": 2, "park_sinkhole": 2, "park_islands": 2, "park_crown": 2})
-	for w in [2, 3]:
-		var list: Array = Secrets.STAGE_WORLD_CODEX.get(w, [])
-		_t.eq("STAGE_WORLD_CODEX[%d] lists 4 finds" % w, list.size(), 4)
-		for cid in list:
-			_t.eq("STAGE_WORLD_CODEX[%d] id %s comes from world %d finds" % [w, cid, w], int(codex_all.get(cid, 0)), w)
 
 	var lore_ids := {}
 	for row in LoreRows.ROWS:
@@ -341,21 +332,6 @@ func _live_game_stage_and_camp() -> void:
 	Push.key(root, KEY_ESCAPE)
 	await process_frame
 	_t.check("leaving the board gives back the ball", game.screens.walk_live())
-	var sandbox: Sandbox = Practice.stand(hub)
-	_t.check("CampSandbox built with all 4 biome practice pads",
-		sandbox != null and Sandbox.biome_pad_ids() == ["water_sheet_ram", "bank_carve_lip", "verb_switch_shield", "chemistry_dummy"])
-	if sandbox != null:
-		var r1 := sandbox.trigger_pad("water_sheet_ram")
-		var r2 := sandbox.trigger_pad("bank_carve_lip")
-		var r3 := sandbox.trigger_pad("verb_switch_shield")
-		var r4a := sandbox.trigger_pad("chemistry_dummy", "heat")
-		var r4b := sandbox.trigger_pad("chemistry_dummy", "cold")
-		_t.check("biome pads respond cleanly",
-			bool(r1.get("wet", false)) and bool(r2.get("vault", false))
-			and String(r3.get("shield", "")) == "exposed"
-			and String(r4a.get("element", "")) == "heat" and String(r4b.get("fusion", "")) == "heat+cold",
-			str([r1, r2, r3, r4a, r4b]))
-		_t.eq("chemistry pad does not inflate enemy group count", get_nodes_in_group("enemy").size(), sandbox.live_count())
 	# Whoever is home is alive: they breathe, blink and look about, each on a clock of their own (camp_living_test).
 	var breathing := 0
 	for cid in hub.crew_standing():

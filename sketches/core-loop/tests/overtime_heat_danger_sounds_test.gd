@@ -17,8 +17,8 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 # one danger registry (SfxBank.DANGER_SOUNDS). Cue decisions are read from audio.cue_log, so this
 # is the director's choice, not a listen.
 
-const OVERTIME_ROWS := ["overtime_offered", "overtime_rung", "overtime_paid"]
-const NEW_SOUNDS := ["overtime_offer", "overtime_ring", "overtime_pay", "heat_rise", "heat_cool"]
+const OVERTIME_ROWS := ["overtime_offered", "overtime_rung", "overtime_filled", "overtime_spilled", "overtime_paid"]
+const NEW_SOUNDS := ["overtime_offer", "overtime_ring", "overtime_fill", "overtime_spill", "overtime_pay", "heat_rise", "heat_cool"]
 # Pressure and charge cues that warn of a hit and are played outside windup_rows.gd.
 const OTHER_WARNINGS := ["flank_call", "boil_rumble"]
 
@@ -63,7 +63,7 @@ func _overtime(t) -> void:
 		var sound := Rows.heard(EventKinds.world_row(kind))
 		t.check("%s plays a sound no other row plays" % kind, not heard.has(sound) and not own.has(sound) and sound != "found_chime", sound)
 		own[sound] = true
-	t.eq("looped over the three overtime rows", looped, 3)
+	t.eq("looped over the five overtime rows", looped, 5)
 	t.check("overtime sounds are not the arena or gate sounds", not own.has("yard_bells") and not own.has("call_tick") and not own.has("call_success"))
 
 

@@ -172,9 +172,9 @@ export const ECONOMY_REWIND_MODEL = {
       id: "T4",
       from: "WorkshopBay",
       to: "ShelfActions",
-      label: "Buy / Sell / Reroll / Weigh / Stow",
+      label: "Buy / Sell / Reroll / Weigh",
       guard: "cogs >= price & cap OK",
-      effect: "No negative wallet; sell_quote < buy price; carried_core <= 1",
+      effect: "No negative wallet; sell_quote < buy price",
       kind: "workshop",
     },
     {
@@ -219,7 +219,7 @@ export const ECONOMY_REWIND_MODEL = {
       to: "StageEntry",
       label: "enter_stage(n+1)",
       guard: "next stage ready",
-      effect: "Deliver carried_core, reset trade_contracts & shop stock",
+      effect: "Reset trade_contracts & shop stock",
       kind: "normal",
     },
     {
@@ -262,7 +262,7 @@ export const ECONOMY_REWIND_MODEL = {
   invariants: [
     {
       name: "NonNegativeBalances",
-      guarantee: "cogs, scrap, mass, parts, scrap_ingots, bonus_cores >= 0; carried_core in 0..1",
+      guarantee: "cogs, scrap, mass, parts, scrap_ingots, bonus_cores >= 0",
       tla: "EconomyTransaction.tla (mutant: economy-broken-negative-cogs.cfg)",
       property: "economy_transaction_property_test.gd (_check_bounds)",
       source: "sketches/core-loop/src/core/run_state.gd",
@@ -272,8 +272,8 @@ export const ECONOMY_REWIND_MODEL = {
       guarantee:
         "Within-stage sell < buy, weigh trades finite mass, scrap/press conserves parts + ingots",
       tla: "EconomyTransaction.tla (mutant: economy-broken-arbitrage.cfg)",
-      property: "economy_transaction_property_test.gd (_check_no_within_stage_arbitrage)",
-      source: "sketches/core-loop/src/build/shop.gd, fabricators.gd",
+      property: "economy_transaction_property_test.gd (_check_stateful_sequences)",
+      source: "sketches/core-loop/src/build/fabricators.gd",
     },
     {
       name: "ContractAtMostOnce",
@@ -297,8 +297,8 @@ export const ECONOMY_REWIND_MODEL = {
       guarantee:
         "Shop.rewind_stage() restores _rng, _cons_rng, _tri_rng, and _press_rng for bit-identical replay",
       tla: "EconomyTransaction.tla (mutant: economy-broken-rng-rewind.cfg)",
-      property: "economy_transaction_property_test.gd (_check_shop_rng_rewind_determinism)",
-      source: "sketches/core-loop/src/build/shop.gd",
+      property: "none: the shop left the game",
+      source: "none: the shop left the game",
     },
     {
       name: "EntranceDocRoundTrip",

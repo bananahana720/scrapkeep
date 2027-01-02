@@ -8,12 +8,12 @@ import { addedFunctions, emptied, plantEmpty } from "./lib/plant-empty.mjs";
 import { judgeLooks } from "./looked-lines.mjs";
 import { parsePlantDirectives } from "./plant-lines.mjs";
 
-const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --godot]
+const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --lint | --godot | --ask]
 
 Proves that a change to game or tool code has a check. It takes the change out, keeps the tests, and runs the check:
 it has to turn red. The change comes back in afterwards, also when a run is stopped with Ctrl-C.
 
-The check is a test this change adds or edits; one that notices is enough. Is the code covered by an older one, name it in a commit message:
+The check is a test this change adds or edits; one that notices is enough. Named ones go first, and the first nine quick ones of them before the others. Is the code covered by an older one, name it in a commit message:
   Check: tests/warden_solid_test.gd
   Check: scripts/sketch-lint.test.mjs
   Check: sketch:lint
@@ -33,11 +33,20 @@ functions that the change adds do nothing, one after the other. It fails when it
 With no such function to empty the test is let through, labelled WEAK, not proven.
 
   --node    only the checks that run without the game, and the questions whether there is a check and who looked
-  --godot   only the checks that run the game`;
+  --lint    only the sketch lint: on GitHub only the lint job has every file it reads
+  --godot   only the checks that run the game
+  --ask     run nothing, only say what the commit messages still have to say before the work is handed over`;
 
 const SKETCH = "sketches/core-loop";
-export const MAX_TRIES = 20;
+// quirk: the measured times are 1.68 times shorter than GitHub's (GITHUB_SLOWNESS in sketch-fast.mjs), so this is 29 s there.
+const QUICK_MS = 17_000;
+const QUICK_FIRST = 9;
+export const MAX_TRIES = 20 + QUICK_FIRST;
 export const MAX_TOTAL_MS = 300_000;
+// quirk: GitHub's job has 45 minutes, its tests come first, and a job that runs over is cancelled without a word.
+export const MAX_STEP_MS = 25 * 60_000;
+// quirk: kept aside for the planted faults, or a check that is red for a name alone would pass because the time was gone.
+export const PLANTS_MS = 5 * 60_000;
 const TIMINGS = "scripts/sketch-fast.timings.json";
 
 export const isGameTest = (file) => /^sketches\/core-loop\/tests\/[^/]+_test\.gd$/.test(file);
@@ -171,7 +180,17 @@ export function planProof(
       (a, b) => Number(b.status === "A") - Number(a.status === "A") || ms(a.file) - ms(b.file),
     )
     .map(({ file }) => file);
-  return { state: "own", code, bare, why, tries: [...new Set([...named, ...tries])] };
+  // quirk: one that notices is enough, and a batch names dozens in no order, some of them nine minutes long and played twice.
+  // quirk: so a few quick ones go first: few enough that the time for the next one is still there when none notices.
+  const quickOnes = named.filter((name) => ms(name) <= QUICK_MS).slice(0, QUICK_FIRST);
+  return {
+    state: "own",
+    code,
+    bare,
+    why,
+    quick: quickOnes,
+    tries: [...new Set([...quickOnes, ...named, ...tries])],
+  };
 }
 
 const few = (files) => {
@@ -250,11 +269,20 @@ function changedFiles(root, base) {
   }));
 }
 
-export async function prove(tries, { runOne, takeOutChange, log, limitMs = MAX_TOTAL_MS }) {
+// quirk: one play never lasts past the end of the step.
+export const playMs = (ownMs, until, now = Date.now()) =>
+  Math.max(1000, Math.min(ownMs, until - now));
+
+export async function prove(
+  tries,
+  { runOne, takeOutChange, log, quick = [], limitMs = MAX_TOTAL_MS, isLate = () => false },
+) {
   const seen = [];
   let spent = 0;
+  let spentQuick = 0;
   for (const name of tries.slice(0, MAX_TRIES)) {
-    if (spent > limitMs) break;
+    // quirk: the quick ones have time of their own, or they would take the turn of a slow one that notices.
+    if (spent - spentQuick > limitMs || isLate()) break;
     const putBack = takeOutChange();
     let without;
     try {
@@ -263,6 +291,7 @@ export async function prove(tries, { runOne, takeOutChange, log, limitMs = MAX_T
       putBack();
     }
     spent += without.ms;
+    if (quick.includes(name)) spentQuick += without.ms;
     const verdict = judgeRun(without);
     const red = without.checks?.length ? `: ${without.checks.slice(0, 2).join("; ")}` : "";
     if (verdict === "green" || verdict === "slow") {
@@ -274,8 +303,13 @@ export async function prove(tries, { runOne, takeOutChange, log, limitMs = MAX_T
     }
     const withIt = await runOne(name);
     spent += withIt.ms;
+    if (quick.includes(name)) spentQuick += withIt.ms;
     if (!withIt.ok) {
-      log(`  ${name} is red with the change too, so it proves nothing`);
+      log(
+        withIt.timedOut
+          ? `  ${name} ran out of time with the change, so it proves nothing`
+          : `  ${name} is red with the change too, so it proves nothing`,
+      );
       seen.push({ name, proven: false });
       continue;
     }
@@ -291,8 +325,17 @@ export async function prove(tries, { runOne, takeOutChange, log, limitMs = MAX_T
   return { isProven, isWeak, seen, spent };
 }
 
+const HALVES = ["node", "lint", "godot"];
+
+// quirk: which job of GitHub plays a check. The node job lacks baked park files, so the lint would be red there for that.
+export const halfOf = (name) =>
+  isGameTest(name) ? "godot" : name === "sketch:lint" ? "lint" : "node";
+
 async function main(argv) {
-  const { values } = parseCliArgs(argv, { flags: ["help", "node", "godot"], values: ["base"] });
+  const { values } = parseCliArgs(argv, {
+    flags: ["help", "node", "lint", "godot", "ask"],
+    values: ["base"],
+  });
   if (values.help) {
     console.log(HELP);
     return 0;
@@ -301,9 +344,10 @@ async function main(argv) {
   const base = gitExec(["merge-base", values.base ?? "origin/t3/trunk", "HEAD"], { cwd: root });
   const files = changedFiles(root, base);
   const commits = rangeCommits(base, { cwd: root });
-  const looks = values.godot
-    ? { ok: true, says: [] }
-    : judgeLooks(files, rangeCommits(base, { cwd: root, merges: true }), bareCode);
+  const looks =
+    values.godot || values.lint
+      ? { ok: true, says: [] }
+      : judgeLooks(files, rangeCommits(base, { cwd: root, merges: true }), bareCode);
   for (const say of looks.says) console.log(say);
   if (looks.notSeen > 0 && process.env.GITHUB_ACTIONS)
     console.log(`::warning title=Not checked by eye::${looks.notSeen} file(s), see the log`);
@@ -333,21 +377,20 @@ async function proveCode(values, { root, base, files, commits }) {
     console.log(`prove-check pass: No-check: ${plan.say}`);
     return 0;
   }
+  if (values.ask) return 0;
   const isGameTouched = files.some(({ file }) => file.startsWith(`${SKETCH}/`));
   if (values.node && plan.tries.some(isGameTest) && !isGameTouched) {
     console.log("prove-check fail: a change to the tools needs a check that runs without the game");
     return 1;
   }
   const tries = plan.tries.filter((name) =>
-    values.node ? !isGameTest(name) : values.godot ? isGameTest(name) : true,
+    HALVES.some((half) => values[half]) ? values[halfOf(name)] : true,
   );
   if (tries.length === 0) {
     const tools = plan.bare.filter(({ file }) => isToolCode(file)).map(({ file }) => file);
     if (values.node && tools.length > 0)
       console.log(`  no check without the game comes with ${tools.join(", ")}`);
-    console.log(
-      `prove-check pass here: ${plan.tries.length} check(s) are proven by the other half`,
-    );
+    console.log(`prove-check pass here: ${plan.tries.length} check(s) are proven by another job`);
     return 0;
   }
   const dirty = execFileSync(
@@ -372,6 +415,7 @@ async function proveCode(values, { root, base, files, commits }) {
   const { pullTimeoutMs, runGodot } = tries.some(isGameTest)
     ? await import("./sketch-fast.mjs")
     : {};
+  let until = Date.now() + MAX_STEP_MS - PLANTS_MS;
   const runOne = (name) => {
     if (name === "sketch:lint")
       return runNode(
@@ -381,13 +425,20 @@ async function proveCode(values, { root, base, files, commits }) {
       );
     if (!isGameTest(name)) return runNode(root, ["--test", "--test-reporter=tap", name], 60_000);
     const source = readFileSync(path.join(root, name), "utf8");
-    return runGodot(path.join(root, SKETCH), name.slice(SKETCH.length + 1), pullTimeoutMs(source));
+    return runGodot(
+      path.join(root, SKETCH),
+      name.slice(SKETCH.length + 1),
+      playMs(pullTimeoutMs(source), until),
+    );
   };
   const { isProven, isWeak, seen, spent } = await prove(tries, {
     runOne,
     takeOutChange: () => (putBack = takeOut(root, base, plan.code)),
     log: console.log,
+    quick: plan.quick,
+    isLate: () => Date.now() > until,
   });
+  until += PLANTS_MS;
   const seconds = Math.round(spent / 1000);
   if (isProven) {
     const { name } = seen.find((row) => row.proven);
@@ -416,7 +467,7 @@ async function proveCode(values, { root, base, files, commits }) {
           return (putBack = () => writeFileSync(whole, text));
         },
         log: console.log,
-        limitMs: MAX_TOTAL_MS - spent,
+        limitMs: until - Date.now(),
       })
     : "none";
   if (answer === "red") {
@@ -439,7 +490,7 @@ async function proveCode(values, { root, base, files, commits }) {
   const left = tries.length - seen.length;
   if (left > 0)
     console.log(
-      `  ${left} more not tried; put the one that notices in a "Check:" line, it goes first`,
+      `  ${left} more not tried; put the one that notices in a "Check:" line, those go first`,
     );
   console.log(
     `prove-check fail in ${seconds} s: with the change taken out, nothing turns red. Make the test notice it, or write "No-check: <why>" in a commit message`,

@@ -25,6 +25,12 @@ const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const StatusMarks := preload("res://src/presentation/status_marks.gd")
+const RunState := preload("res://src/core/run_state.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const CounterSign := preload("res://src/presentation/counter_sign.gd")
+const Director := preload("res://src/world/director.gd")
+const CurseBall := preload("res://src/combat/curse_ball.gd")
+const CurseBallLook := preload("res://src/presentation/curse_ball_look.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const ThrowMark := preload("res://src/presentation/throw_mark.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
@@ -92,7 +98,12 @@ const BeatShake := preload("res://src/presentation/beat_shake.gd")
 const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
 
 
+# How long the lens has to see the ball over whole rock before things behind rock are left out again.
+const COVER_RESTS_S := 0.3
+var _cover_rests := COVER_RESTS_S
 var _cliff_cut := Vector4.ZERO
+var _relief := Vector4.ZERO
+var _relief_steps := Vector2.ZERO
 var _cliff_bank := Vector3.ZERO
 var _cliff_ground: Texture2D
 var _ground_pass := 0.0
@@ -145,7 +156,7 @@ var _windups_shown := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const SURPLUS_CARD := "surplus:"
-const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
+const PILOT_IMPULSE_EVENTS := ["player_hit", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
 const CREW_HEARD_M := 55.0
 const CREW_FAINTER_M := 45.0
@@ -206,6 +217,8 @@ func setup(ctx_ref, staged := false) -> void:
 	juice = Juice.new()
 	add_child(juice)
 	juice.setup(ctx)
+	_curse_look = CurseBallLook.new()
+	add_child(_curse_look)
 	if staged:
 		await get_tree().process_frame
 	vfx = Vfx.new()
@@ -320,9 +333,10 @@ func setup(ctx_ref, staged := false) -> void:
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
 	armour_marks.setup(ctx)
-	var throw_mark := ThrowMark.new()
-	add_child(throw_mark)
-	throw_mark.setup(ctx.spawner.machine_throw)
+	for place in ThrowMark.MachineThrow.MOST:
+		var throw_mark := ThrowMark.new()
+		add_child(throw_mark)
+		throw_mark.setup(ctx.spawner.machine_throw, place)
 	warning_lamps = WarningLamps.new()
 	add_child(warning_lamps)
 	warning_lamps.setup(ctx)
@@ -451,6 +465,12 @@ func reading() -> bool:
 	return flourish != null and flourish.reading()
 
 
+# As reading, but only while the words are really on the screen.
+func speaking() -> bool:
+	@warning_ignore("unsafe_method_access")
+	return flourish != null and flourish.speaking()
+
+
 func close_up() -> bool:
 	return flourish != null and flourish.close_up()
 
@@ -482,12 +502,31 @@ func _process(_delta: float) -> void:
 	if rib != _rib_pass:
 		_rib_pass = rib
 		RenderingServer.global_shader_parameter_set(&"rib_pass", rib)
+	var relief := GraphicsPreset.relief_of(get_viewport())
+	if not relief.is_equal_approx(_relief):
+		_relief = relief
+		RenderingServer.global_shader_parameter_set(&"surface_depth", relief)
+	var steps := GraphicsPreset.relief_steps(get_viewport())
+	if steps != _relief_steps:
+		_relief_steps = steps
+		RenderingServer.global_shader_parameter_set(&"surface_depth_steps", steps)
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
+	_leave_out_behind_rock(_delta, passes > 0.0 or rib > 0.0)
 	var bank := _bank_ahead() if _cliff_cut.w > 0.0 else Vector3.ZERO
 	if bank != _cliff_bank:
 		_cliff_bank = bank
 		RenderingServer.global_shader_parameter_set(&"cliff_bank", bank)
+
+
+# Rock that opens lets the player see what is behind it, so then all of it has to be drawn.
+func _leave_out_behind_rock(delta: float, opens: bool) -> void:
+	@warning_ignore("unsafe_method_access")
+	var whole: bool = _last_eye.is_finite() and not opens and _cliff_cut.w <= 0.0 and ctx.camera.sees_ball()
+	_cover_rests = maxf(_cover_rests - delta, 0.0) if whole else COVER_RESTS_S
+	var view := get_viewport()
+	if view != null and view.use_occlusion_culling != (_cover_rests <= 0.0):
+		view.use_occlusion_culling = _cover_rests <= 0.0
 
 
 # What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
@@ -519,10 +558,14 @@ func _bank_ahead() -> Vector3:
 
 func _exit_tree() -> void:
 	_indoors.show_all()
+	if get_viewport() != null:
+		get_viewport().use_occlusion_culling = false
 	if _ground_pass > 0.0:
 		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
 	if _rib_pass > 0.0:
 		RenderingServer.global_shader_parameter_set(&"rib_pass", 0.0)
+	if _relief != Vector4.ZERO:
+		RenderingServer.global_shader_parameter_set(&"surface_depth", Vector4.ZERO)
 	if _cliff_cut.w > 0.0:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", Vector4.ZERO)
 	if _cliff_bank.z > 0.0:
@@ -575,6 +618,7 @@ func drop_raised() -> void:
 		raised_pipe_works = null
 
 
+var _curse_look: CurseBallLook
 var _boils_wired := false
 var _points: SidingsView
 var _boil_marker := {}
@@ -715,6 +759,9 @@ func _physics_process(delta: float) -> void:
 		_boils_wired = true
 		ctx.spawner.boils.rumbled.connect(_on_boil_rumbled)
 		ctx.spawner.boils.quelled.connect(_on_boil_quelled)
+		var curse: CurseBall = ctx.spawner.curse_ball
+		_curse_look.setup(curse, ctx.player, audio)
+		var _wired := curse.broke.connect(juice.on_curse_broke)
 	var active := {}
 	for enemy in get_tree().get_nodes_in_group("windup_subject"):
 		if enemy.get("kind") not in ["warden", "swarm_remnant"] or not enemy.has_method("is_dead") or enemy.is_dead():
@@ -748,6 +795,7 @@ func wire_optional() -> void:
 	var events = ctx.events
 	if not events.is_connected("enemy_spawned", _on_enemy_windups):
 		events.connect("enemy_spawned", _on_enemy_windups)
+	SignalWire.listen(events, "enemy_spawned", _sign_counter)
 	if events.has_signal("synergy_discovered") and not events.is_connected("synergy_discovered", _on_synergy):
 		events.connect("synergy_discovered", _on_synergy)
 	SignalWire.listen_part_shown(events, _on_part)
@@ -762,6 +810,7 @@ func wire_optional() -> void:
 			events.connect(signal_name, _dismiss_banner.unbind(argc) if argc > 0 else _dismiss_banner)
 	if not events.is_connected("flow_changed", _on_flow_changed):
 		events.connect("flow_changed", _on_flow_changed)
+	SignalWire.listen(events, "shot_fired", hero_assets.pilot_shot)
 	for signal_name in PILOT_IMPULSE_EVENTS:
 		if events.has_signal(signal_name) and not _impulse_wired.has(signal_name):
 			_impulse_wired[signal_name] = true
@@ -775,6 +824,16 @@ func _on_enemy_windups(enemy: Node3D, _kind: String) -> void:
 	var fighter := enemy as Enemy
 	if fighter != null and not fighter.noticed.is_connected(_on_noticed):
 		var _error := fighter.noticed.connect(_on_noticed.bind(enemy))
+
+
+func _sign_counter(enemy: Node3D, kind: String) -> void:
+	var run: RunState = ctx.run
+	var pilot: ClassDef = run.class_def
+	var root: Node = ctx.root
+	var world := root.get_node_or_null("World")
+	var director: Director = world.get("director") if world != null else null
+	if pilot != null and director != null:
+		CounterSign.dress(enemy, pilot.id, kind, director.world)
 
 
 # The one that saw or heard you calls out. Whom it tells says nothing: one call for a pack.

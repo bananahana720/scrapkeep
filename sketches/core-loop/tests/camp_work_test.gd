@@ -1,6 +1,6 @@
 # PLANT --plant-throw -> [a ball that meets the one on the barrel is not thrown]
 # PLANT --plant-saved-fall -> [chaser and chaser: nobody drops like a stone when the ball is noticed, 90 Hz]
-# smoke: timeout=600s (every trade at 60, 90 and 120 Hz)
+# smoke: timeout=600s fixed-fps=15 (every trade at 60, 90 and 120 Hz)
 extends SceneTree
 # guards: src/world/world.gd _step_camp_posts _read_maps _on_stage_entered
 # guards: src/combat/enemy.gd _turn_body should_step_lod _lod_base_step

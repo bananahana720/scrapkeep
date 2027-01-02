@@ -29,7 +29,6 @@ const Palette := preload("res://src/core/palette.gd")
 const Triggers := preload("res://src/build/triggers.gd")
 const ItemEffects := preload("res://src/build/item_effects.gd")
 const RunClock := preload("res://src/build/run_clock.gd")
-const Shop := preload("res://src/build/shop.gd")
 const Lanes := preload("res://src/build/lanes.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -47,6 +46,9 @@ const TradePockets := preload("res://src/world/trade_pockets.gd")
 
 
 const GATE_CHOICES := 2
+# The rarities of the part that a second and a third ring add.
+const OVERTIME_TABLES := [["rare"], ["rare", "relic"]]
+const OVERTIME_ACTIVES := ["rare", "relic"]
 const SHELL_SCRAP_PER_HP := 5.0
 const SHELL_AIR_FACTOR := 0.75
 const RIVETED_SHELL := "riveted_shell"
@@ -121,6 +123,8 @@ const BOULDER := "boulder"
 const RACKS := "racks"
 var _vaults_paid := 0
 var _overtimes_paid := 0
+# What the yard's pot shows: drawn when the bell is offered and paid as it was shown.
+var _overtime_shown: OvertimeDraw = null
 var called_shot: Node3D
 var panel_overflow := 0
 var panel_effective := {}
@@ -140,7 +144,6 @@ var _shot_by_live := {}
 var bus
 var effects
 var clock
-var shop
 var lanes
 var makers
 var _next_modifiers := {}
@@ -259,7 +262,7 @@ func setup(ctx_ref) -> void:
 	@warning_ignore("unsafe_method_access")
 	gates.launched = func() -> bool: return ctx.player.in_launch()
 	SignalWire.listen(ctx.events, "boosted", gates.ball_dashed)
-	SignalWire.listen(ctx.events, "blink_used", gates.ball_blinked)
+	SignalWire.listen(ctx.events, "blink_used", gates.ball_dashed)
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
 	if ctx.player != null and ctx.player.has_signal("put_elsewhere"):
@@ -296,7 +299,6 @@ func setup(ctx_ref) -> void:
 	bus = Triggers.Bus.new()
 	effects = ItemEffects.new(self)
 	clock = RunClock.new()
-	shop = Shop.new(ctx, self)
 	racks = HookRacks.new()
 	racks.name = "HookRacks"
 	ctx.root.add_child(racks)
@@ -1477,7 +1479,6 @@ func _on_run_started(_class_id_value: String) -> void:
 	_sync_scrap_flags()
 	_apply_route()
 	_grant_companion_stub()
-	shop.reset_run()
 	lanes.reset()
 	dropper.reset()
 	kill_log.clear()
@@ -1491,7 +1492,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	sync_relics()
 	_hotwire_restore(retry)
 	if retry:
-		shop.rewind_stage()
 		_fired.clear()
 	gates.close()
 	field.clear()
@@ -1504,6 +1504,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	lanes.reset()
 	_vaults_paid = 0
 	_overtimes_paid = 0
+	_overtime_shown = null
 	loot_rng.seed = hash([LOOT_SEED, ctx.flow.run_key(), stage, "loot"])
 	panel_rng.seed = hash([ctx.flow.run_key(), stage, "panels"])
 	scrap_rng.seed = hash([ctx.flow.run_key(), stage, "scrap"])
@@ -1740,35 +1741,118 @@ func table_cleared() -> void:
 	given.take(TABLE_CLEARED)
 
 
+# One prize a ring, as it is drawn: a panel, a rare part, and a better part that comes with a core.
+class OvertimeDraw:
+	var rng: RandomNumberGenerator
+	var stage := 0
+	var panel := ""
+	var parts: Array[String] = []
+	# What the third ring puts in the active slot, or nothing.
+	var active := ""
+	var whole := false
+
+	func _init(from: RandomNumberGenerator, at_stage: int, pilot: String) -> void:
+		rng = from
+		stage = at_stage
+		panel = Panels.draw(rng, pilot)
+
+
+func _overtime_part(drawn: OvertimeDraw, nth: int) -> String:
+	var picks: Array = Parts.roll_high_impact(drawn.rng, OVERTIME_TABLES[nth], _class_id(), ctx.run.parts, 1, drawn.parts, ctx.run.part_offers, drawn.stage, nth == 1,
+		ctx.player.tree if ctx.player != null else null)
+	return String(picks[0]) if not picks.is_empty() else ""
+
+
+# One that has come into the pilot's hands since it was shown is swapped for another.
+func _overtime_active(drawn: OvertimeDraw) -> String:
+	if not drawn.whole:
+		drawn.whole = true
+		drawn.active = active_offer_for_channel("vault", OVERTIME_ACTIVES, drawn.rng, true)
+	var rack: Object = active_rack()
+	if rack == null:
+		return ""
+	var held: Array = rack.call("held")
+	if drawn.active == "" or ActiveOffers.active_of(drawn.active) not in held:
+		return drawn.active
+	var rows: Dictionary = rack.call("rows")
+	var others := ActiveOffers.pool(rows, OVERTIME_ACTIVES, held)
+	return ActiveOffers.offer_id(String(others[drawn.rng.randi_range(0, others.size() - 1)])) if not others.is_empty() else ""
+
+
+func _overtime_stage() -> int:
+	return ctx.flow.stage()
+
+
+# The shapes of what one, two and three rings add to the yard's pot, ring by ring. It pays these.
+func overtime_shapes() -> Array[Array]:
+	if scrapless():
+		return []
+	var drawn := OvertimeDraw.new(_offer_rng("overtime_%d" % (_overtimes_paid + 1)), _overtime_stage(), _class_id())
+	_overtime_shown = drawn
+	_settle_overtime(drawn)
+	return _overtime_look(drawn)
+
+
+# The shapes anew once what the pot pays has changed, because the pilot got one of the prizes elsewhere. Otherwise nothing.
+func overtime_changed() -> Array[Array]:
+	var drawn := _overtime_shown
+	if drawn == null or drawn.stage != _overtime_stage():
+		return []
+	var parts := drawn.parts.duplicate()
+	var active := drawn.active
+	_settle_overtime(drawn)
+	return _overtime_look(drawn) if parts != drawn.parts or active != drawn.active else ([] as Array[Array])
+
+
+# Draws what is missing for so many rings and swaps what would no longer help.
+func _settle_overtime(drawn: OvertimeDraw, rings := OVERTIME_TABLES.size() + 1) -> void:
+	for i in mini(rings - 1, OVERTIME_TABLES.size()):
+		if i >= drawn.parts.size():
+			drawn.parts.append(_overtime_part(drawn, i))
+		elif drawn.parts[i] != "" and (Parts.stacked_out(drawn.parts[i], ctx.run.parts) or Relics.slot_taken(drawn.parts[i], ctx.run.parts)):
+			drawn.parts[i] = _overtime_part(drawn, i)
+	if rings > OVERTIME_TABLES.size():
+		drawn.active = _overtime_active(drawn)
+
+
+func _overtime_look(drawn: OvertimeDraw) -> Array[Array]:
+	var hooks: HookRacks = racks
+	var out: Array[Array] = [[ScrapField.ground_plate(drawn.panel)]]
+	for i in OVERTIME_TABLES.size():
+		out.append([hooks.hung_mesh(drawn.parts[i])] if drawn.parts[i] != "" else [])
+	out[2].append(hooks.hung_mesh("core"))
+	if drawn.active != "":
+		out[2].append(ActiveOffers.shape_of(ActiveOffers.active_of(drawn.active)))
+	return out
+
+
 # In hand, the panel goes straight to the pilot instead of on the ground.
 func overtime_paid(at: Vector3, rings: int, finds: Array = [], in_hand := false) -> void:
 	if scrapless() or rings <= 0:
 		return
 	_overtimes_paid += 1
-	var stage: int = ctx.flow.stage()
-	var rng := _offer_rng("overtime_%d" % _overtimes_paid)
+	var stage := _overtime_stage()
+	var shown := _overtime_shown
+	_overtime_shown = null
+	var drawn := shown if shown != null and shown.stage == stage else OvertimeDraw.new(_offer_rng("overtime_%d" % _overtimes_paid), stage, _class_id())
+	var rng := drawn.rng
 	var tree = ctx.player.tree if ctx.player != null else null
-	var panel := Panels.draw(rng, _class_id())
 	if in_hand:
-		grant_panel(panel)
+		grant_panel(drawn.panel)
 	else:
-		scrap.drop_panel(at, panel)
-	var rares := (1 if rings >= 2 else 0) + (1 if rings >= 3 else 0)
-	for i in rares:
-		var is_top := rings >= 3 and i == rares - 1
-		var table: Array = ["rare", "relic"] if is_top else ["rare"]
-		var picks: Array = Parts.roll_high_impact(rng, table, _class_id(), ctx.run.parts, 1, [], ctx.run.part_offers, stage, is_top, tree)
-		if not picks.is_empty():
-			ctx.run.add_part(picks[0], "overtime")
+		scrap.drop_panel(at, drawn.panel)
+	_settle_overtime(drawn, rings)
+	for part: String in drawn.parts.slice(0, rings - 1):
+		if part != "":
+			ctx.run.add_part(part, "overtime")
 	for rarity in finds:
 		var found: Array = Parts.roll_high_impact(rng, [rarity], _class_id(), ctx.run.parts, 1, [], ctx.run.part_offers, stage, rarity == "relic", tree)
 		if not found.is_empty():
 			ctx.run.add_part(found[0], "overtime")
 	if rings >= 3:
 		ctx.run.add_core("overtime", at)
-		var active := active_offer_for_channel("vault", ["rare", "relic"], rng, true)
-		if active != "":
-			active_rack().take(active, ctx.player.ball_position())
+		if drawn.active != "":
+			active_rack().take(drawn.active, ctx.player.ball_position())
 
 
 func _rib_mult(at: Vector3) -> float:

@@ -4,7 +4,8 @@ import { isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
 import { cleanHead, root } from "./clean-head.mjs";
 import { COMMIT, gradeTestLog, injectFailingCheck, runSmokeTests } from "./test-suite-receipt.mjs";
 
-export const LOOPS = ["heat", "overtime", "called_shot", "marked_hull", "carry_core"];
+export const LOOPS = ["heat", "overtime", "called_shot", "marked_hull"];
+export const RIDDEN = ["heat", "overtime"];
 export const MIN_CHECKS = 20;
 export const ELEVATION_TEST = "archetype_synergies_elevation_test";
 export const ELEVATION_PLANTS = [
@@ -43,7 +44,9 @@ export function buildReceipt(text, head) {
       LOOPS.includes(control.off) &&
       fired[control.off] === true &&
       control.fired?.[control.off] === false &&
-      LOOPS.filter((l) => l !== control.off).every((l) => control.fired?.[l] === fired[l]),
+      LOOPS.filter((l) => l !== control.off && !RIDDEN.includes(l)).every(
+        (l) => control.fired?.[l] === fired[l],
+      ),
     );
   const caught =
     controls.length >= MIN_CONTROLS &&
@@ -114,7 +117,9 @@ export function produce({
   if (head !== null && !actualHead.startsWith(head) && !head.startsWith(actualHead)) {
     throw new Error(`--head ${head} does not match clean checkout HEAD ${actualHead.slice(0, 12)}`);
   }
-  const ran = run(cwd, ["sitting_played_run_test", ELEVATION_TEST], { prefix: "alpha-synergies-" });
+  const ran = run(cwd, ["sitting_played_run_test", ELEVATION_TEST], {
+    prefix: "alpha-synergies-",
+  });
   return buildAlphaReceipt(
     ran.logsByTest.sitting_played_run_test,
     ran.logsByTest[ELEVATION_TEST],

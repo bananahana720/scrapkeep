@@ -18,6 +18,8 @@ const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const MindBelow := preload("res://src/boss/mind_below.gd")
 const MindHands := preload("res://src/boss/mind_hands.gd")
 const MindBells := preload("res://src/boss/mind_bells.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const Habits := preload("res://src/combat/habits.gd")
@@ -29,9 +31,11 @@ const TAKEOVER_COOLDOWN := 9.0
 const TAKEOVER_RANGE := 42.0
 
 const MARK := 2
+# Its big blow is marked a count sooner, and no count before it is missed.
+const BIG_MARK := 1
 const BANG := 4
 const OPEN_COUNTS := [3, 3, 3]
-# From the second round on it answers a blow that counted: its foot is marked, and on the first count that is at least
+# It answers a blow that counted: its foot is marked, and on the first count that is at least
 # this far off the gloves clap shut there. One blow and away. Nothing is marked before the blow, where a ball is asked to come.
 const CLAP_COUNTS := 1.5
 const CLAPS_FROM := 2
@@ -91,7 +95,7 @@ const SLAP_AT := deg_to_rad(55.0)
 const SLAP_RANGE := MindAttacks.LOOSE_REACH
 # How far round from where it faces the last glove can still slap.
 const SLAP_ROUND := deg_to_rad(145.0)
-const SLAP_REST := 0.9
+const SLAP_REST := 0.5
 const LOOSE_WARN := 1.0
 # How far ahead of the ball the shadow of the clock's hand comes to a stop.
 const HANDS_AHEAD := 20.0
@@ -159,8 +163,10 @@ var _aim := Vector3.FORWARD
 var _loose_since := 0.0
 var _step_off := Vector3.FORWARD
 var _slap_rest := 0.0
+var big_blow := BigBlow.new()
+var _mark_at := MARK
 # The last strike landed, so the next one goes wide.
-var _hit_at := -INF
+var hit_at := -INF
 var _opened_in := 0
 var _behind := false
 var _leaning := 0.0
@@ -283,6 +289,11 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	phase = 1
 	_takeover_husk = null
 	_takeover_cd = 3.0
+	landings.clear()
+	attack_count = 0
+	takeovers_started = 0
+	takeovers_interrupted = 0
+	takeovers_completed = 0
 	_cycle = 0
 	_armed_phase = 0
 	_struck = false
@@ -290,13 +301,24 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_late = 0.0
 	_blow_at = -INF
 	_clang_at = -INF
-	_hit_at = -INF
+	hit_at = -INF
+	big_blow = BigBlow.new()
+	_mark_at = MARK
 	_opened_in = 0
 	_plate_left = 0.0
 	if not ctx.events.strike_deflected.is_connected(_on_bounced):
 		ctx.events.strike_deflected.connect(_on_bounced)
+	_aim = Vector3.FORWARD
+	_loose_since = 0.0
+	_step_off = Vector3.FORWARD
+	_slap_rest = 0.0
 	_behind = false
 	_leaning = 0.0
+	_whip = 0.0
+	_went = Vector3.ZERO
+	_bend = 0.0
+	_slow_for = 0.0
+	_comes = false
 	guard = MindGuard.new()
 	rest = MindRest.new()
 	beat = MindBeat.new()
@@ -671,10 +693,10 @@ func _step_clock(delta: float) -> void:
 	for count in beat.step(delta):
 		_on_count(count)
 	bells.step(beat.position, beat.seconds, ctx.player.ball_position())
-	if beat.running and beat.count() < MARK:
+	if beat.running and beat.count() < _mark_at:
 		hand.track(ctx.player.ball_position(), delta)
 	elif beat.running and beat.count() < BANG:
-		hand.cock(_aim, (beat.position - MARK) / (BANG - MARK))
+		hand.cock(_aim, (beat.position - _mark_at) / (BANG - _mark_at))
 	if beat.held() and guard_open():
 		warden.open_guard((BANG + OPEN_COUNTS[phase - 1] - beat.position) * beat.seconds + GUARD_PAD)
 	elif hand.lying() and not guard_open():
@@ -696,10 +718,20 @@ func _on_count(count: int) -> void:
 				guard.end_cycle(_struck)
 			_cycle += 1
 			_struck = false
-			if phase == 3 and (_cycle % 2 == 0 or ball_slow()):
+			_mark_at = BIG_MARK if big_blow.due() else MARK
+			if phase == 3 and _mark_at == MARK and (_cycle % 2 == 0 or ball_slow()):
 				beat.drop()
-		MARK:
+		_mark_at:
 			_commit_hand()
+			if _mark_at == MARK and _hand_marked():
+				bells.mark(_aim, MARK, BANG, _ball())
+		MARK:
+			# The big one's lane has followed the ball until now. If it never lay, an ordinary one comes.
+			if not _hand_marked():
+				_mark_at = MARK
+				_commit_hand()
+			if _hand_marked():
+				bells.mark(_aim, MARK, BANG, _ball())
 		BANG:
 			_open()
 		BANG + 1:
@@ -763,16 +795,36 @@ func _step_bend(delta: float) -> void:
 func _commit_hand() -> void:
 	var ball := _ball()
 	var center := _hub()
-	var warn := (BANG - MARK) * beat.seconds
-	var out := _way_ahead(center, warn) if phase >= 2 else way_ahead(center, ball, ball)
+	var warn := (BANG - _mark_at) * beat.seconds
+	var out := _hand_way(warn)
 	_aim = out if out != Vector3.ZERO else hand.heading
-	bells.mark(_aim, MARK, BANG, ball)
-	_lay(MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn), ball, MARK, BANG)
+	# A clap may have hit only just before. Then the hand comes down without a blow.
+	if not _may_strike(warn):
+		return
+	var lane := MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn)
+	lane["half"] = float(lane["half"]) * BigBlow.wider(_mark_at == BIG_MARK)
+	_lay(lane, ball, _mark_at, BANG, _swing_hand if _mark_at == BIG_MARK else Callable())
+
+
+# Whether the blow of the hand that is on its way still lies marked: a hit takes it back.
+func _hand_marked() -> bool:
+	return attacks.any(func(attack: Dictionary) -> bool: return attack["to"] == BANG and not attack["landed"])
+
+
+func _hand_way(warn: float) -> Vector3:
+	return _way_ahead(_hub(), warn) if phase >= 2 else way_ahead(_hub(), _ball(), _ball())
+
+
+func _swing_hand(h: Hazard) -> void:
+	var out := _hand_way(h.seconds_until_live())
+	if out != Vector3.ZERO:
+		_aim = out
+	h.heading = _aim
 
 
 # Whether a strike that takes this long to land comes late enough after the last hit.
 func _may_strike(warn: float) -> bool:
-	return clock + warn >= _hit_at + SPARES_FOR
+	return clock + warn >= hit_at + SPARES_FOR
 
 
 # After a hit the strikes that are still on their way are taken back: their marks go out and the glove returns to its guard.
@@ -781,6 +833,8 @@ func _take_back() -> void:
 		if not attack["landed"]:
 			attack["hazards"][0].queue_free()
 			attacks.erase(attack)
+			if attack["to"] == BANG:
+				bells.quiet()
 
 
 # Whether a strike that comes down now meets the ball while it is live. The glove aims in the moment the hand lands.
@@ -1004,10 +1058,17 @@ func _step_loose(delta: float) -> void:
 		warden.open_guard(GUARD_PAD)
 	elif guard_open():
 		warden.close_guard()
-	if attacks.is_empty() and not listens() and _slap_rest <= 0.0 and _may_strike(LOOSE_WARN) and not _behind and to.length() < SLAP_RANGE:
+	var big := big_blow.due()
+	var warn := LOOSE_WARN + BigBlow.longer(big)
+	if attacks.is_empty() and not listens() and _slap_rest <= 0.0 and _may_strike(warn) and not _behind and to.length() < SLAP_RANGE:
 		_slap_rest = SLAP_REST
 		var from := Vector3(warden.global_position.x, _top(), warden.global_position.z)
-		_lay(MindAttacks.glove_slap(from, _slap_way(_way_ahead(from, LOOSE_WARN)), LOOSE_WARN, MindAttacks.LOOSE_REACH), ball, -1, -1)
+		_lay(MindAttacks.glove_slap(from, _slap_way(_way_ahead(from, warn)), warn, MindAttacks.LOOSE_REACH), ball, -1, -1,
+			_swing_slap if big else Callable())
+
+
+func _swing_slap(h: Hazard) -> void:
+	h.heading = _slap_way(_way_ahead(h.centre, h.seconds_until_live()))
 
 
 # The last glove slaps where the ball is going, as far round as its arm goes. Behind the machine it cannot reach.
@@ -1016,22 +1077,35 @@ func _slap_way(to: Vector3) -> Vector3:
 	return gloves.facing.rotated(Vector3.UP, clampf(turn, -SLAP_ROUND, SLAP_ROUND))
 
 
-# Puts one mark on the floor. Between two counts it follows the clock, so it lands on the beat and not near it.
-func _lay(d: Dictionary, ball: Vector3, from: int, to: int) -> void:
+# Puts one mark on the floor. The big one is given how it follows the ball.
+# Between two counts it follows the clock, so it lands on the beat and not near it.
+func _lay(d: Dictionary, ball: Vector3, from: int, to: int, follow := Callable()) -> void:
+	var big := follow.is_valid()
 	attack_count += 1
-	var h = MindAttacks.build(d)
+	big_blow.marked(big)
+	var h: Hazard = MindAttacks.build(d)
+	h.big = big
 	h.struck_by = String(_row()["kind"])
 	h.ground = Callable(self, "ground_height_at")
 	h.tall = true  # The hand and the gloves come down from above, on the bank as on the floor.
+	if big:
+		h.take_aim(h.warn_seconds / float(to - from) if to >= 0 else BigBlow.LONGER_S, follow)
 	ctx.root.add_child(h)
-	AttackRupture.attach(h, d["family"])
-	MindDress.attach_contact(h)
-	attacks.append({"hazards": [h], "family": String(d["family"]), "landed": false, "aimed": h.contains(ball), "from": from, "to": to,
+	if not big:
+		_dress_mark(h, d["family"])
+	attacks.append({"hazards": [h], "family": String(d["family"]), "landed": false, "bare": big, "aimed": h.contains(ball), "from": from, "to": to,
 		"out": Vector2(ball.x - h.centre.x, ball.z - h.centre.z).length()})
 	ctx.events.boss_attack_telegraphed.emit(String(d["id"]), h.warn_seconds)
+	if big:
+		BigBlow.sound(_sound(), h.centre)
 	var ledger: Dictionary = ctx.run.get_meta("boss_attacks", {})
 	ledger[d["family"]] = int(ledger.get(d["family"], 0)) + 1
 	ctx.run.set_meta("boss_attacks", ledger)
+
+
+func _dress_mark(h: Hazard, family: String) -> void:
+	AttackRupture.attach(h, family)
+	MindDress.attach_contact(h)
 
 
 func _step_attacks() -> void:
@@ -1052,18 +1126,23 @@ func _step_attacks() -> void:
 			var share := clampf((beat.position - attack["from"]) / float(attack["to"] - attack["from"]), 0.0, 1.0)
 			gone = h.warn_seconds * share - h.age
 		h.step(maxf(0.0, gone))
+		var mark: Hazard = h
+		if attack["bare"] and not mark.aiming():
+			attack["bare"] = false
+			attack["aimed"] = mark.contains(ball)
+			_dress_mark(mark, attack["family"])
 		if h.is_live() and not attack["landed"] and h.contains(ball):
 			attack["landed"] = true
-			_hit_at = clock
+			hit_at = clock
 			landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
-			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
+			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase), BigBlow.cost("mind", h.big))
 		attack["over"] = h.is_live() and attack.get("brief", false)
 		if h.is_done():
 			h.queue_free()
 			attacks.erase(attack)
 			if attack["aimed"] and not attack["landed"]:
 				_discover("mind_" + String(attack["family"]), ball)
-	if _hit_at == clock:
+	if hit_at == clock:
 		_take_back()
 
 
@@ -1171,7 +1250,8 @@ func _enter_phase(next: int) -> void:
 	elif phase >= 3:
 		guard.gloves = 1
 		gloves.keep_one()
-	_slow_for = 0.0
+	# A ball that lies still through the break is walked up to at once. One that rolls starts the count anew.
+	_slow_for = COMES_AFTER
 	_comes = false
 	if phase == LAST_PHASE:
 		_loose_since = 0.0

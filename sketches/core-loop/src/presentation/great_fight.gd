@@ -90,7 +90,9 @@ func _set_bowl(plan: Dictionary) -> void:
 	bout.struck.connect(_throw)
 	bout.pushed.connect(func(strength: float, on_beat: bool, steamed: bool, v: Vector3) -> void:
 		_throw(v)
-		show.pushed_off(strength, on_beat, steamed, player.shown_position().direction_to(to_global(bout.centre()))))
+		var hit: Vector3 = player.shown_position()
+		show.pushed_off(strength, on_beat, steamed, hit.direction_to(to_global(bout.centre())))
+		show.tear_band(_skin, _next_band(phase + 1), hit, bout.speed, strength, steamed))
 	bout.opened.connect(_open_mouth)
 	bout.kindled.connect(func(at: Vector3) -> void: show.burst(to_global(at), HeatView.FIRE))
 	bout.thrown.connect(func(at: Vector3) -> void: show.throw_up(to_global(at), bout.body()))
@@ -136,6 +138,7 @@ func begin(which: int, turns := int(_plan.climb_turns)) -> void:
 	var fights := which < GreatBout.THROWN
 	phase = which
 	if fights:
+		GreatShow.mend(_skin)
 		bout.begin(which)
 	_wake(bout, fights)
 	_wake(climb, not fights)
@@ -232,8 +235,13 @@ func _open_mouth(mouth: int, at: Vector3) -> void:
 	show.break_wall(place.lumps, door, Vector3(hit.x, maxf(hit.y, to_global(at).y), hit.z), -door.basis.z)
 
 
+# The band that goes at the end of this phase, 1 to 3.
+func _next_band(ends: int) -> String:
+	return GreatStone.BANDS[GreatStone.BANDS.size() - ends]
+
+
 func _lose_band(lost: int, _at: Vector3) -> void:
-	show.burst_band(_skin, GreatStone.BANDS[GreatStone.BANDS.size() - lost], bout.speed)
+	show.burst_band(_skin, _next_band(lost), bout.speed)
 	if lost < GreatBout.THROWN:
 		phase = lost
 		place.begin(lost, bout.shut, 0.0)

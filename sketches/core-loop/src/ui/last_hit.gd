@@ -6,6 +6,7 @@ extends Control
 # The camera stays where the player left it.
 # Was a way out of the mark open (world/open_way.gd), an arrow in teal shows it on the ground once the loop is closed.
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Palette := preload("res://src/core/palette.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const CutOut := preload("res://src/ui/cut_out.gd")
@@ -35,8 +36,6 @@ const FLAT := 0.08
 const UNDER_BALL := 3.0
 const FLOOR_REACH := 2.6
 const BALL_REACH := 1.7
-# These are no thing in the world: the ball's own heat, and what sits on it.
-const ITS_OWN := ["heat_cook_off", "cut_governor"]
 # A thing this far over the edge, in shares of its loop, still counts as in the picture.
 const LOOP_OVER := 0.4
 # The pencil overshoots where it began, as a hand does.
@@ -192,7 +191,7 @@ func _measure(source: String) -> void:
 		var own = _body.get("radius")
 		for root: Node in _body.figure() if _body.has_method("figure") else [_body]:
 			_cut_out(root, maxf(0.5, float(own)) if own is float else 1.0)
-	elif source in ITS_OWN:
+	elif source in DamageRule.ITS_OWN:
 		kind = SELF
 		for root in _ball():
 			_cut_out(root, 1.0)

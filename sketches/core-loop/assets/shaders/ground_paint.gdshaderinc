@@ -41,6 +41,9 @@ uniform float danger_rim_px = 3.2;
 // But of a small mark far off it takes no more than this share of the way to the middle: the red has to stay.
 uniform float danger_rim_share = 0.28;
 uniform float danger_rim_alpha = 1.0;
+// The second rim of a boss's big blow: half its width, and how far it lies inside the outline.
+uniform float big_rim_m = 0.16;
+uniform float big_rim_in_m = 1.1;
 // A danger's bars grow broader far off, so that they never fall under this many pixels.
 uniform float danger_bar_px = 5.0;
 // Between the red bars of a danger lies the rim's dark, faint where it has still to fill: red is as bright as sand, so
@@ -163,6 +166,17 @@ vec2 paint_kind(int kind, vec2 p, vec2 spot, float along, float across, float u,
 
 float danger_rim(float px, float half_m) {
 	return max(danger_rim_m, clamp(danger_rim_share * half_m, 1.6 * px, danger_rim_px * px));
+}
+
+// The big blow's second rim: red between two dark lines, a stride inside the first, so that shape alone tells it.
+// `left` is 0 where a sweep has passed.
+vec2 second_rim(vec2 paint, float d, float px, float half_m, float left) {
+	float line_w = max(big_rim_m, 1.6 * px);
+	float dark_w = line_w + danger_rim(px, half_m);
+	float off = abs(d + min(max(big_rim_in_m, 7.0 * px), 0.42 * half_m));
+	float line = left * (1.0 - smoothstep(line_w - px, line_w + px, off));
+	float dark = left * (1.0 - smoothstep(dark_w - px, dark_w + px, off)) * (1.0 - line);
+	return vec2(max(paint.x * (1.0 - dark), line * edge_alpha), max(paint.y * (1.0 - line), dark));
 }
 
 vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float u, float span,

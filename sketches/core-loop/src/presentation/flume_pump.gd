@@ -146,6 +146,8 @@ const WHISTLE := [preload(PUMP + "whistle.glb"), preload(PUMP + "whistle_lod60.g
 const OUTLET := [preload(PUMP + "outlet.glb"), preload(PUMP + "outlet_lod60.glb")]
 const BOOM := [preload(PUMP + "boom.glb"), preload(PUMP + "boom_lod60.glb")]
 const HORN := [preload(PUMP + "horn.glb"), preload(PUMP + "horn_lod60.glb")]
+const SHEET := "res://assets/textures/plates/plates_"
+const PLATES: Array[Texture2D] = [preload(SHEET + "albedo.png"), preload(SHEET + "normal.png"), preload(SHEET + "orm.png")]
 const LAMP := [preload(PUMP + "lamp.glb"), preload(PUMP + "lamp_lod60.glb")]
 
 var _iron := _paint("34444a")
@@ -153,6 +155,9 @@ var _grip := _paint("ffe375", 0.58)
 var _hot := _paint("ffb02e", 0.85)
 var _danger := _paint(Palette.HAZARD.to_html(false), 0.85)
 var _steel: BaseMaterial3D
+# The same steel with the sheet of riveted plates over it, for the parts that were laid out for it.
+var _plates: BaseMaterial3D
+var _plated_parts: Dictionary[MeshInstance3D, bool] = {}
 var _rig := Node3D.new()
 var _lid := Node3D.new()
 var _frame := Node3D.new()
@@ -242,6 +247,25 @@ static func _paint(hex: String, glow := 0.0) -> StandardMaterial3D:
 	return mat
 
 
+# The sheet is multiplied with the colours the parts were painted in, and its relief shades them. No shine: a glint on the
+# bell would stand against the amber marks.
+static func _plated(steel: BaseMaterial3D) -> BaseMaterial3D:
+	var plates := steel.duplicate() as BaseMaterial3D
+	plates.albedo_texture = PLATES[0]
+	plates.normal_enabled = true
+	plates.normal_texture = PLATES[1]
+	plates.ao_enabled = true
+	plates.ao_texture = PLATES[2]
+	plates.ao_light_affect = 0.3
+	plates.roughness = 1.0
+	plates.roughness_texture = PLATES[2]
+	plates.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	plates.metallic = 1.0
+	plates.metallic_texture = PLATES[2]
+	plates.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	return plates
+
+
 # Both exports have the same named pivots. Retain one hierarchy so a
 # distance change cannot reset the lamps, the broken pipe or the flying lid.
 func _mount(parent: Node3D, pair: Array, at := Vector3.ZERO, veiled := true) -> Node3D:
@@ -268,7 +292,11 @@ func _mount(parent: Node3D, pair: Array, at := Vector3.ZERO, veiled := true) -> 
 				_steel.roughness = 0.86
 				_steel.metallic_specular = 0.12
 				_steel.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-			piece.set_surface_override_material(0, _steel)
+				_plates = _plated(_steel)
+			# tools/plate_uv.py gave the plated parts their place on the sheet, and the wheel and the lamps none.
+			if (piece.mesh as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FORMAT_TEX_UV:
+				_plated_parts[piece] = true
+			piece.set_surface_override_material(0, _plates if piece in _plated_parts else _steel)
 		_near[piece] = piece.mesh
 		_far[piece] = _low_meshes[lod][piece.name]
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -286,7 +314,9 @@ func _detail(distance: float) -> void:
 	for piece in meshes:
 		piece.mesh = meshes[piece]
 		for i in _veils.get(piece, []).size():
-			piece.set_surface_override_material(i, null if far else _veils[piece][i])
+			# Far parts never turn to glass, so they all share one paint. The arrows at the foot have UVs too, but wear no sheet.
+			var distant: BaseMaterial3D = _plates if i == 0 and piece in _plated_parts else null
+			piece.set_surface_override_material(i, distant if far else _veils[piece][i])
 
 
 func _tower() -> void:

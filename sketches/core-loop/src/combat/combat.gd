@@ -40,6 +40,7 @@ const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const Devices := preload("res://src/core/devices.gd")
+const CurseBall := preload("res://src/combat/curse_ball.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
 const WayOutPaint := preload("res://src/presentation/way_out_paint.gd")
 const Redline := preload("res://src/combat/redline.gd")
@@ -94,6 +95,7 @@ const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
+const ThrowBeacon := preload("res://src/combat/throw_beacon.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -222,7 +224,8 @@ var ground
 var volleys := 0
 var _pike_count := 0
 var _pike_last := -INF
-var _strips: Array = []
+# The wires, rails and strips that lie on the ground now.
+var strips: Array = []
 var _bells: Array = []
 var _verb_serial := 0
 var _reel_hits := {}
@@ -253,7 +256,6 @@ var _sweep_sign := 1.0
 var _pinch_hits := {}
 var _pinch_seq := 0
 var _prev_mech_seq := 0
-var _sandbox_firing := false
 var _cooldown: float:
 	get:
 		return weapon_driver.cooldown_s()
@@ -292,6 +294,7 @@ var rocket_cooldown_scale := 1.0
 var _pinned := {}
 var _hulks: Array = []
 var machine_throw := MachineThrow.new()
+var throw_beacon := ThrowBeacon.new()
 var pins := 0
 var _proc_ready := {}
 var _echo := {}
@@ -471,6 +474,7 @@ const CLIP_IDS := TallyKit.CLIP_IDS
 const INK_SECONDS := TallyKit.INK_SECONDS
 const INK_HEIGHT := TallyKit.INK_HEIGHT
 var near_miss
+var curse_ball: CurseBall
 var flail
 var ultimate
 var actives
@@ -496,6 +500,8 @@ var _hit_body: Node = null
 # The blow comes from a horde's leader: speed is no armour against it.
 var _hit_heavy := false
 var last_impact := {}
+# The tick of the last one: all that a slam strikes, it strikes in one.
+var _time_given_at := -1
 var _cloud := {}
 var _sentry := {}
 var _pulse_left := 0.0
@@ -602,6 +608,11 @@ func setup(ctx_ref) -> void:
 	boils = SiltBoil.new()
 	boils.setup(ctx, ground)
 	boils.deal = func(amount: float, shove: Vector3): _on_player_hit(amount, shove, "silt_boil")
+	curse_ball = CurseBall.new()
+	add_child(curse_ball)
+	curse_ball.setup(ctx)
+	curse_ball.deal = _curse_bites
+	curse_ball.burst = _curse_bursts
 	near_miss = NearMiss.new()
 	add_child(near_miss)
 	flail = Flail.new()
@@ -622,6 +633,8 @@ func setup(ctx_ref) -> void:
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
 	_wire_redline()
+	var events: GameEvents = ctx.events
+	var _heard := events.near_miss.connect(_on_near_miss)
 	if not ctx.events.player_blow.is_connected(_on_player_blow):
 		ctx.events.player_blow.connect(_on_player_blow)
 	if _arc_mark_mesh == null:
@@ -784,6 +797,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.run_started.connect(func(_class_id: String):
 		churn.reset(true)
 		boils.reset(true)
+		curse_ball.new_run()
 		_armour_known = {}
 		discovered = {}
 		discovery_log = []
@@ -1291,12 +1305,38 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		_take_wreck(eb)
 	if _by_hand:
 		_strike_back(enemy, kind, String(hit["cls"]), force)
+		var result: Dictionary = hit["result"]
+		if bool(result["full"]) and kind in CONTACT_KINDS and _good_blow(kind, String(hit["cls"]), force):
+			_give_time_back(struck_at)
 	_by_hand = outer
 	if live_jumps > 0:
 		_ram_the_live_mark(enemy, struck_at, _dealt_of(hit), live_jumps)
 	_judged = hit["result"]
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
+
+
+# A slam, or a ram at full roll.
+func _good_blow(kind: String, cls: String, force: float) -> bool:
+	var tuning: Tuning = ctx.tuning
+	return cls == "drop_or_slam" or kind in CONTACT_KINDS and cls == "ram_or_contact" \
+		and SpeedTier.of(force, tuning.tier_cruise()) >= SpeedTier.FAST
+
+
+func _on_near_miss(_kind: String, at: Vector3) -> void:
+	_give_time_back(at)
+
+
+# What keeps the ball in the fight brings its next move closer. One blow pays once, however many machines it strikes.
+func _give_time_back(at: Vector3) -> void:
+	var tick := Engine.get_physics_frames()
+	if tick == _time_given_at:
+		return
+	var player: PlayerBall = ctx.player
+	var abilities: AbilityState = player.abilities
+	if abilities.give_back() > 0.0:
+		_time_given_at = tick
+		_discover("time_back", at)
 
 
 # A ram at full roll, a slam or a timed or fully charged shot wins the last blow back. Plain fire does not: only what
@@ -1306,9 +1346,7 @@ func _strike_back(enemy: Node3D, kind: String, cls: String, force: float) -> voi
 	if run.wound() <= 0.0 or not is_instance_valid(enemy):
 		return
 	var shot := cls == "weapon"
-	var tuning: Tuning = ctx.tuning
-	var fast := kind in CONTACT_KINDS and cls == "ram_or_contact" and SpeedTier.of(force, tuning.tier_cruise()) >= SpeedTier.FAST
-	if shot and _timed_until < _clock or not shot and cls != "drop_or_slam" and not fast:
+	if shot and _timed_until < _clock or not shot and not _good_blow(kind, cls, force):
 		return
 	var heavy := bool(enemy.get_meta("elite_pack", false)) or enemy.has_method("is_big_body") and bool(enemy.call("is_big_body"))
 	if run.strike_back(enemy, heavy) <= 0.0:
@@ -2234,14 +2272,13 @@ func _physics_process(delta: float) -> void:
 	if ctx == null:
 		return
 	var playing: bool = ctx.flow.in_play()
-	ctx.camera.shoulder_target = 1.0 if (playing or _sandbox_firing) and ctx.player.kit.mounted else 0.0
+	ctx.camera.shoulder_target = 1.0 if playing and ctx.player.kit.mounted else 0.0
 	var seen: Context = ctx
 	seen.tell_camera(playing)
 	if not playing or ctx.run.class_def == null:
 		machine_throw.clear()
+		throw_beacon.clear()
 	if not playing:
-		if _sandbox_firing and ctx.run.class_def != null:
-			_step_sandbox_weapons(delta)
 		return
 	if ctx.run.class_def == null:
 		return
@@ -2300,6 +2337,7 @@ func _physics_process(delta: float) -> void:
 	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
 	# Before any tool goes off, or the same press would wreck the machine that it is to throw.
 	machine_throw.step(delta)
+	throw_beacon.step(delta)
 	machine_throw.quiet_the_gun()
 	if intent.fire_pressed and ctx.player.gun_silent():
 		_refuse_cast(AbilityState.WEAPON, "jammed")
@@ -2401,6 +2439,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			orbitals.step_pending_procs()
 	_step_deferred_procs()
+	curse_ball.step(delta)
 	if not horde_active or (tick + 1) % 4 == 0:
 		var trail_dt := delta * 4.0 if horde_active else delta
 		wear_trail.step(trail_dt, mid_range)
@@ -2514,6 +2553,7 @@ func _clear_lod_roster() -> void:
 
 
 func _step_horde_lod(delta: float, enemies: Array) -> void:
+	EnemyBase.crowded = horde_lod_enabled and enemies.size() > CrowdPace.FROM
 	if not horde_lod_enabled or enemies.size() <= 8:
 		if _lod_candidates.is_empty() and enemies.size() == _lod_last_count:
 			return
@@ -2637,117 +2677,6 @@ func _rate(weapon: String) -> float:
 func reset_recoil_state() -> void:
 	_sweep_sign = 1.0
 	_pinch_hits.clear()
-
-
-func set_weapon_feel_mode(next_mode: String) -> String:
-	var res := WeaponFeelRegistry.set_mode(next_mode)
-	var weapon := active_weapon()
-	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(weapon))
-	reset_recoil_state()
-	return res
-
-
-func toggle_weapon_feel_mode() -> String:
-	return set_weapon_feel_mode(WeaponFeelRegistry.MODE_OLD if WeaponFeelRegistry.is_new() else WeaponFeelRegistry.MODE_NEW)
-
-
-var _sandbox_saved_class: Resource = null
-var _sandbox_has_saved_class := false
-
-
-func equip_sandbox_pilot(class_def: Resource) -> void:
-	var flying: Bolts = bolts
-	var charges: Sticky = sticky
-	if ctx == null or ctx.run == null or ctx.player == null:
-		return
-	if class_def == null:
-		set_sandbox_firing(false)
-		if _sandbox_has_saved_class:
-			ctx.run.class_def = _sandbox_saved_class
-			if _sandbox_saved_class != null:
-				var saved_pilot: PlayerBall = ctx.player
-				saved_pilot.fit_class(_sandbox_saved_class)
-			_sandbox_saved_class = null
-			_sandbox_has_saved_class = false
-			_rebuild_patterns()
-		return
-	if not _sandbox_has_saved_class:
-		_sandbox_saved_class = ctx.run.class_def
-		_sandbox_has_saved_class = true
-	ctx.run.class_def = class_def
-	var new_pilot: PlayerBall = ctx.player
-	new_pilot.fit_class(class_def)
-	flying.clear()
-	charges.clear()
-	_clear_cannon_paint()
-	_free_cannon()
-	reset_recoil_state()
-	weapon_driver.reset()
-	_rebuild_patterns()
-	var w := active_weapon()
-	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(w) if w != "" else null)
-
-
-func set_sandbox_firing(active: bool) -> void:
-	var flying: Bolts = bolts
-	var charges: Sticky = sticky
-	if _sandbox_firing == active:
-		return
-	_sandbox_firing = active
-	if not active:
-		flying.clear()
-		charges.clear()
-		_clear_cannon_paint()
-		_free_cannon()
-		reset_recoil_state()
-		weapon_driver.reset()
-
-
-func _step_sandbox_weapons(delta: float) -> void:
-	var flying: Bolts = bolts
-	var charges: Sticky = sticky
-	_clock += delta
-	var intent: Variant = ctx.player.intent
-	var weapon := active_weapon()
-	if weapon == "" or not _patterns.has(weapon):
-		return
-	var held: AbilityState = ctx.player.abilities
-	var is_cards: bool = held.cap(AbilityState.WEAPON, "cards", null) != null
-	var is_lane: bool = not is_cards and held.cap(AbilityState.WEAPON, "family", "") == "lane"
-	var is_lob: bool = not is_cards and not is_lane and held.cap(AbilityState.WEAPON, "lob", 0) > 0
-	var p: Resource = _patterns.get(weapon)
-	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
-	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(weapon))
-	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate,
-		_weapon_step_context(weapon, p, cadence_rate))
-	_handle_mech_events(weapon)
-	if is_cards:
-		_step_cards(delta, shots)
-	elif is_lane:
-		_step_cannon_paint()
-		for shot: Dictionary in shots:
-			_fire_cannon_lane(weapon, shot)
-	elif is_lob:
-		_step_sticky_weapon(intent, delta, shots)
-	else:
-		for shot: Dictionary in shots:
-			_fire(weapon, "weapon", shot)
-	if is_lob:
-		var wsnap: Dictionary = weapon_driver.state_snapshot()
-		var snap_tok: int = int(wsnap.get("snap_token", 0))
-		if snap_tok > 0:
-			charges.sync_snap_state(snap_tok, String(wsnap.get("window", "")))
-	_step_cannon(delta)
-	var sandbox_enemies: Array = get_tree().get_nodes_in_group("enemy")
-	var world_root: Node3D = ctx.root
-	var space: PhysicsDirectSpaceState3D = world_root.get_world_3d().direct_space_state
-	if flying.live() > 0:
-		flying.step(delta, space, sandbox_enemies, [])
-	if not charges.charges.is_empty():
-		for charge: Dictionary in charges.step(delta, space, sandbox_enemies):
-			_detonate(charge)
-	else:
-		var _still := charges.step(delta, null, [])
 
 
 func _handle_mech_events(weapon: String) -> void:
@@ -3284,7 +3213,7 @@ func _lay_strip(item: String, from: Vector3, to: Vector3, width: float, damage: 
 		"until": _clock + life, "struck": {}, "hits": 0, "source": "item_proc", "bits": 0,
 		"shape": shape}
 	ctx.player.indicator.set_shape(strip["layer"], strip["shape"])
-	_strips.append(strip)
+	strips.append(strip)
 	_strike_strip(strip)
 	last_strip = strip
 	return strip
@@ -3307,13 +3236,13 @@ func _strike_strip(strip: Dictionary, enemies = null) -> void:
 
 
 func _step_verb_items(enemies = null) -> void:
-	if _strips.is_empty() and _bells.is_empty():
+	if strips.is_empty() and _bells.is_empty():
 		return
-	if not _strips.is_empty():
-		for strip in _strips.duplicate():
+	if not strips.is_empty():
+		for strip in strips.duplicate():
 			if _clock >= float(strip["until"]):
 				ctx.player.indicator.clear(String(strip["layer"]))
-				_strips.erase(strip)
+				strips.erase(strip)
 			else:
 				_strike_strip(strip, enemies)
 	if not _bells.is_empty():
@@ -3325,9 +3254,9 @@ func _step_verb_items(enemies = null) -> void:
 
 func _clear_verb_items() -> void:
 	if ctx != null and ctx.player != null and ctx.player.indicator != null:
-		for record in _strips + _bells:
+		for record in strips + _bells:
 			ctx.player.indicator.clear(String(record["layer"]))
-	_strips.clear()
+	strips.clear()
 	_bells.clear()
 	_reel_hits = {}
 	_reel_frame = -1
@@ -6826,9 +6755,11 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			elif not _pinnable(victim) or victim.get("weight") == null:
 				continue
 			var to: Vector3 = victim.global_position - carrier.global_position
+			var drop := -to.y
 			to.y = 0.0
 			var reach := _hull(carrier) + _hull(victim) + Weapons.PIN_RADIUS
-			if to.length_squared() > reach * reach:
+			var over := drop > maxf(reach, Weapons.PIN_HEIGHT) and not machine_throw.is_thrown(carrier)
+			if over or to.length_squared() > reach * reach:
 				continue
 			if to.normalized().dot(heading) < 0.5:
 				continue
@@ -6836,7 +6767,7 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			if _pinned.has(key) or machine_throw.has_met(carrier, victim):
 				continue
 			_pinned[key] = _clock
-			_pin(victim, to, speed, machine_throw.hits(carrier))
+			_pin(victim, to, speed, machine_throw.hits(carrier), machine_throw.breaks(carrier))
 			machine_throw.sends_on(carrier, {}, victim, to, speed)
 			var skips := machine_throw.has_hit(carrier, victim, speed)
 			pins_now += 1
@@ -6844,13 +6775,25 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 				break
 
 
-func _pin(victim: Node3D, to: Vector3, speed: float, mult := 1.0) -> void:
+# A thrown machine that Kest bursts in the air. Close to the ball it lifts it as any blast of Kest's does.
+func _burst_thrown(at: Vector3, on_beat: bool) -> void:
+	var context: GameContext = ctx
+	var shows: Effects = effects
+	shows.ring(at, MachineThrow.BURST_M, Palette.ARC if on_beat else ClassDef.KEST_COLOR)
+	# Less smoke than reach, or it would hide whom the blast left standing.
+	shows.blast(at, MachineThrow.BURST_M * 0.55, "metal")
+	context.break_props(at, MachineThrow.BURST_M, "sticky")
+	context.events.sticky_detonated.emit(at, on_beat)
+	_rocket_jump(at)
+
+
+func _pin(victim: Node3D, to: Vector3, speed: float, mult := 1.0, chip := CHIP) -> void:
 	var damage := MachineThrow.pin_damage(speed) * mult
 	pins += 1
 	ctx.events.enemy_pinned.emit(victim, damage)
 	victim.knock(to + Vector3.UP * 0.2, speed * Weapons.PIN_CARRY * float(victim.weight))
 	victim.flash()
-	strike(victim, "pin", damage)
+	strike(victim, "pin", damage, "", "", "", chip)
 	if is_instance_valid(victim) and victim.is_dead():
 		var hulk := bowl_hulk(victim, to, speed * Weapons.PIN_CARRY)
 		if not hulk.is_empty() and machine_throw.takes(victim as EnemyBase):
@@ -6908,9 +6851,22 @@ func _wire_throw() -> void:
 	machine_throw.heft = heft
 	machine_throw.meets = func(enemy: Node3D) -> bool: return _pinnable(enemy) and enemy.get("weight") != null
 	machine_throw.tell = events.machine_thrown.emit
+	machine_throw.tell_load = events.machine_loaded.emit
 	machine_throw.find = func(effect: String) -> bool: return not _verb(effect).is_empty()
 	machine_throw.walled = events.enemy_walled.emit
 	machine_throw.pin = _pin
+	machine_throw.burst = _burst_thrown
+	throw_beacon.player = ctx.player
+	throw_beacon.effects = effects
+	throw_beacon.tally = tally
+	throw_beacon.spares = machine_throw.has
+	throw_beacon.taps = machine_throw.taps
+	machine_throw.plant = func(at: Vector3) -> void:
+		# Nobody could roll over one that hangs over an abyss.
+		var under := _floor_hit(at + Vector3.UP)
+		if not under.is_empty():
+			throw_beacon.plant(under["position"])
+	machine_throw.hands_full = _carrying
 	machine_throw.style = func() -> String: return ctx.run.class_def.throws if ctx.run.class_def != null else ""
 	var _heard := events.enemy_walled.connect(machine_throw.live_walled)
 	var _linked := events.enemy_struck.connect(_ring_rammed)
@@ -6944,9 +6900,8 @@ func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> Dictionary:
 
 # The body goes the way of its wreck, also when a later blow turned that.
 func _shows_wreck(enemy: Node3D, hulk: Dictionary) -> void:
-	var clips := (enemy as EnemyBase).seated_clips() if enemy is EnemyBase else null
-	if is_instance_valid(clips):
-		clips.follow_hulk(hulk)
+	if enemy is EnemyBase:
+		(enemy as EnemyBase).follow_hulk(hulk)
 
 
 func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
@@ -6991,11 +6946,12 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 				if victim.get("swarm") != null:
 					continue
 				var to: Vector3 = victim.global_position - at
+				var above: bool = -to.y > Weapons.PIN_HEIGHT and "thrown" not in hulk
 				to.y = 0.0
-				if to.length() - float(hulk["radius"]) - _hull(victim) > Weapons.PIN_RADIUS or to.normalized().dot(heading) < 0.5:
+				if above or to.length() - float(hulk["radius"]) - _hull(victim) > Weapons.PIN_RADIUS or to.normalized().dot(heading) < 0.5:
 					continue
 				hulk["hit"][victim.get_instance_id()] = true
-				_pin(victim, to, speed, float(hulk["mult"]))
+				_pin(victim, to, speed, float(hulk["mult"]), MachineThrow.breaks_of(hulk))
 				machine_throw.sends_on(null, hulk, victim, to, speed)
 				if "once" in hulk and hulk["once"]:
 					hulk["left"] = 0.0
@@ -7339,6 +7295,25 @@ func _on_player_blow(blow: Dictionary) -> void:
 		LandingBook.landed()
 
 
+# The player sees its front for a while and rolls into it, so speed is no armour here. It pushes nobody.
+func _curse_bites(amount: float, at: Vector3) -> void:
+	_hit_from = at
+	_hit_heavy = true
+	_on_player_hit(amount, Vector3.ZERO, CurseBall.SOURCE)
+
+
+# A broken curse is a blow to every machine round it.
+func _curse_bursts(at: Vector3) -> void:
+	for node: Node3D in spatial_hash.query_radius(at, CurseBall.BURST_M, 2.0):
+		var enemy := node as EnemyBase
+		if enemy != null and not enemy.is_dead():
+			enemy.knock(Vector3.UP, CurseBall.BURST_TOSS)
+			enemy.last_damage_source = CurseBall.SOURCE
+			var _dealt := enemy.take_damage(CurseBall.BURST_DAMAGE)
+	var drawn: Effects = effects
+	drawn.ring(at, CurseBall.BURST_M, Palette.LEDGER_CREAM)
+
+
 func _wire_redline() -> void:
 	var redline = ctx.player.get("redline") if ctx.player != null else null
 	if redline == null:
@@ -7550,6 +7525,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_start_attempt()
 	churn.reset()
 	boils.reset()
+	curse_ball.reset()
 	_pressure_chasers = 0
 	_line_load = {}
 	_escape = {}
@@ -7614,6 +7590,7 @@ func _start_attempt() -> void:
 	_pinned.clear()
 	_hulks.clear()
 	machine_throw.clear()
+	throw_beacon.clear()
 	pins = 0
 	_echo = {}
 	_marks = {}
@@ -7852,12 +7829,6 @@ static func _part_synergy_info(part_id: String) -> Dictionary:
 	if d == null:
 		return {}
 	return {"tags": d.tags, "bits": d.bits}
-
-
-func active_cross_synergies(extra := {}) -> Array:
-	if ctx == null or ctx.run == null:
-		return []
-	return Synergies.cross_system_active(ctx.run.parts, Callable(self, "_part_synergy_info"), _synergy_context(extra))
 
 
 func micro_mutation_count(part_id: String) -> int:

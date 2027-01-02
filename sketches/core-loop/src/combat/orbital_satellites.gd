@@ -492,17 +492,6 @@ func has_w50_cross_synergy(id: String, extra := {}) -> bool:
 	return Synergies.cross_system_awake(id, ctx.run.parts, Callable(self, "_part_info"), context)
 
 
-func active_w50_cross_synergies(extra := {}) -> Array:
-	if ctx == null or ctx.run == null:
-		return []
-	var context := w50_synergy_context(extra)
-	var out: Array = []
-	for id in Synergies.CROSS_SYSTEM_W50:
-		if Synergies.cross_system_awake(id, ctx.run.parts, Callable(self, "_part_info"), context):
-			out.append(id)
-	return out
-
-
 static func _part_info(part_id: String) -> Dictionary:
 	var d: Resource = Parts.def(part_id)
 	if d == null:
@@ -1210,7 +1199,8 @@ func strike_mult(_enemy: Node3D, _kind: String, cls: String) -> float:
 		var bonus := float(fx.pocket_aura_bonus(held_consumable)) if fx != null and fx.has_method("pocket_aura_bonus") else (0.18 if held_consumable else 0.0)
 		if bonus > 0.0:
 			mult *= 1.0 + bonus
-	if has_w50_cross_synergy("heavy_dividend"):
+	# It pays by the burden, so without one there is nothing to look up.
+	if _burden_count() > 0 and has_w50_cross_synergy("heavy_dividend"):
 		var row := Synergies.cross_system_row_read("heavy_dividend")
 		var per := float(row.get("per_burden", 0.12))
 		var cap := float(row.get("cap_bonus", 0.60))

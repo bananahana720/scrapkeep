@@ -398,8 +398,28 @@ func _park_step() -> bool:
 				_jobs.append(func() -> void:
 					view.mirror_cave(_scenery)
 					_fx.lamp_centres.append_array(view.shore_lamps))
+			if _vault != null:
+				_shade_jobs()
 			_phase = 8
 	return _phase < 8 or not _jobs.is_empty()
+
+
+const SHADE_EACH := 60
+
+
+# Rocks, litter and plants under the roof, a handful to a step. The ground itself keeps its shadow: where the roof
+# meets a wall, the wall is what stands between a thing and the sun.
+func _shade_jobs() -> void:
+	var park := _scenery.get_parent()
+	var vault := _vault
+	_jobs.append(func() -> void:
+		var views: Array[Node] = []
+		for label: String in ["Ground", "ParkRows", "Flora", "DigScenery"]:
+			var root := park.get_node_or_null(label)
+			if root != null:
+				views.append_array(root.find_children("*", "MultiMeshInstance3D" if label == "Ground" else "GeometryInstance3D", true, false))
+		for i in range(0, views.size(), SHADE_EACH):
+			_jobs.append(vault.shade.bind(views.slice(i, i + SHADE_EACH))))
 
 
 const PARK_RIM_ROWS := {"bank": ["open_pit", "tailings_bench"], "terrace": ["open_pit", "tailings_bench"],
@@ -1785,9 +1805,9 @@ const BASALT_CLIFFS := [
 	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -100.6), "floor": Vector2(-26.6, -97.0), "yaw": 0.0, "scale": 1.0},
 	# East of the way out, on the same hill. It gets lower with the hill, whose last 8 m stay bare: there it is under 4 m high.
 	{"kind": "basalt_cliff_b", "at": Vector2(28.6, -100.6), "floor": Vector2(28.6, -97.0), "yaw": 0.0, "scale": 1.0},
-	# Two free stands in the west of the great room. A ball rolls round each, and between them over 40 m of open floor.
+	# Two free stands in the west of the great room. A ball rolls round each, and between them lie some 28 m of open floor.
 	# The second is smaller and turned 65 degrees, so the two do not look like one rock twice.
-	{"kind": "basalt_stand_a", "at": Vector2(-134.0, -22.0), "floor": Vector2(-134.0, -22.0), "yaw": 1.2, "scale": 1.0},
+	{"kind": "basalt_stand_a", "at": Vector2(-88.0, -10.0), "floor": Vector2(-88.0, -10.0), "yaw": 1.2, "scale": 1.0},
 	{"kind": "basalt_stand_a", "at": Vector2(-109.0, 30.0), "floor": Vector2(-109.0, 30.0), "yaw": 0.07, "scale": 0.8},
 ]
 

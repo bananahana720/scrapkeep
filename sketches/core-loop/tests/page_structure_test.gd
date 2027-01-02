@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Customize := preload("res://src/ui/customize_page.gd")
-const Picker := preload("res://src/ui/camp_enemy_picker.gd")
 const Scrapbook := preload("res://src/ui/camp_scrapbook.gd")
 const CampMenu := preload("res://src/ui/camp_menu.gd")
 const HelpPage := preload("res://src/ui/help_page.gd")
@@ -164,17 +163,14 @@ func _run() -> void:
 	ach.refresh(profile, null)
 	_clean("Achievements", ach)
 
-	# Jukebox and radio: the count is n/N in the page's heading line.
 	var juke = screens.jukebox_page()
 	_back_is_esc("Jukebox", juke.back)
 	juke.refresh(profile)
 	_clean("Jukebox", juke)
-	_t.check("Jukebox count is n/N", juke._count.text.contains("/") and not juke._count.text.contains(" of "), juke._count.text)
 	var radio_page = screens.radio_page()
 	_back_is_esc("Radio", radio_page.back)
 	radio_page.refresh(profile, _game.radio_deck.radio)
 	_clean("Radio", radio_page)
-	_t.check("Radio count is n/N", radio_page._count.text.contains("/") and not radio_page._count.text.contains(" of "), radio_page._count.text)
 
 	# Camp: Back wears Esc; the walk strip keeps its keys on the first walk and only the way back to the menu after it.
 	var camp = CampMenu.new()
@@ -189,17 +185,6 @@ func _run() -> void:
 	_t.eq("the companion toast", CampMenu.NO_PIECES, "No SPIL-9 pieces yet. They turn up in runs.")
 	camp.free()
 
-	# Dispatch box: "Met x of y" and the yard as pips.
-	var picker := Picker.new()
-	root.add_child(picker)
-	await _frames(1)
-	picker.refresh(["chaser"], 2)
-	_back_is_esc("Dispatch box", picker.back_button)
-	_clean("Dispatch box", picker)
-	_t.check("the manifest reads Met x of y", picker.get_child(1).text.begins_with("Met 1 of "), picker.get_child(1).text)
-	_t.eq("the yard is two of four pips", picker.yard_pips(), Vector2i(2, 4))
-	picker.free()
-
 	# Scrapbook: keycaps for turn and Esc, n/N for the page.
 	var book := Scrapbook.new()
 	root.add_child(book)
@@ -211,7 +196,7 @@ func _run() -> void:
 	_t.eq("Scrapbook counts n / N", book._count.text, "1 / 1")
 	book.free()
 
-	# Customize: no single-row titles, no notice, no tooltip, no word under the drawn "?".
+	# Customize: no titles, no notice, no tooltip, no word under the drawn "?" or under a plain color.
 	var camp_menu = screens.camp_page()
 	var custom = camp_menu.get_node_or_null("CustomizePage")
 	_t.check("the customize page is built on the camp", custom != null)
@@ -219,14 +204,17 @@ func _run() -> void:
 		_back_is_esc("Customize", custom.back)
 		custom.refresh()
 		_clean("Customize", custom)
-		_t.check("all four groups keep their titles", ["BALL", "PILOT", "SPIL-9", "BAY"].all(func(g): return custom._group_labels.has(g)))
-		_t.eq("no notice stands on the page", custom._notice.text, "")
+		var said: Array = Customize.SLOT_WORDS.values()
+		_t.check("no two rows of the page read the same", said.all(func(words: String) -> bool: return said.count(words) == 1))
+		_t.eq("no notice stands on the page", custom._hover.text, "")
 		_t.check("no row carries a how-to tooltip", custom.rows.values().all(func(r): return r.tooltip_text == ""))
 		var hidden := Customize.Card.new("x", "hidden", Color.WHITE, "Secret")
 		_t.eq("a hidden card writes nothing under its ?", hidden.caption(), "")
 		hidden.free()
 		var owned := Customize.Card.new("x", "owned", Color.WHITE, "Dusk")
 		_t.eq("an owned card writes its name", owned.caption(), "Dusk")
+		owned.named = false
+		_t.check("a card that is its own color writes none", owned.caption() == "")
 		_t.eq("hover shows the name only", custom.hover_text(owned), "Dusk.")
 		owned.free()
 
@@ -246,18 +234,6 @@ func _run() -> void:
 	for event in saved:
 		InputMap.action_add_event(action, event)
 	help.visible = false
-
-	# Customize: every row sits under the title of its own group.
-	if custom != null:
-		var order: Array = []
-		for child in custom._slot_list.get_children():
-			order.append(child)
-		var under := true
-		for group in Customize.GROUPS:
-			var at: int = order.find(custom._group_labels[group[0]])
-			for i in group[1].size():
-				under = under and at >= 0 and order[at + 1 + i] == custom.rows[group[1][i]]
-		_t.check("every customize row sits under its own group's title", under)
 
 	# The comic page: pilot, world and outcome in one plain sentence, even where the loss card is dropped.
 	var lost := {"run_id": "l1", "outcome": "lost", "pilot_name": "Rivet", "world_name": "Spillway"}

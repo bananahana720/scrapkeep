@@ -22,6 +22,10 @@ const ROUND_M := 20.0
 const ROUND_NEAR_M := 300.0
 # A stop this near when the lamp moves on is one the ball has as good as reached: it leads nowhere.
 const AT_STOP_M := 20.0
+# This far above all ground a ball without a road below it goes by the nearest one, looked for only this near: past the
+# middle of a gap it is nearer to what comes than to what it left.
+const SKY_M := 20.0
+const SKY_ROAD_M := 48.0
 
 var ctx
 var _choice: ParkFirst
@@ -33,6 +37,8 @@ var _half := ""
 # but rock can still stand before a thing of the park.
 var _stops := GoalStops.new()
 var _left_behind_s := 0.0
+# The road the lamp reckons from where none begins under the ball: the last one below it, or over open sky the nearest.
+var _road_at := Vector2.INF
 # Nothing has been looked at in this stay yet.
 var _fresh := true
 
@@ -70,6 +76,7 @@ func begin(map_id: String, row: Dictionary) -> void:
 	_stops = GoalStops.new(row.get("stops", ctx.terrain.map().goal_stops) if _choice != null else [])
 	_left_behind_s = 0.0
 	_fresh = true
+	_road_at = Vector2.INF
 	ctx.flow.lead_to(Vector3.INF, _choice != null)
 
 
@@ -83,7 +90,7 @@ func _physics_process(delta: float) -> void:
 	var player: PlayerBall = ctx.player
 	var ball := player.shown_position()
 	var warden_m: float = ball.distance_to(ctx.flow.warden.global_position)
-	var left: float = _graph.d_landmark(_ground(ball))
+	var left: float = _graph.d_landmark(_on_road(ball))
 	var part: Dictionary = ctx.flow.gate.second_part() if ctx.flow.gate != null else {}
 	var met: bool = _choice.meet(warden_m)
 	var open := offers()
@@ -97,7 +104,7 @@ func _physics_process(delta: float) -> void:
 			var was: String = _choice.leading().get("key", "")
 			_choice.look({"at": ball, "velocity": player.planar_velocity(), "steers": player.drive_heading(), "left": left,
 				"warden_m": warden_m, "fight": _fight_on(), "waits": not part.is_empty(),
-				"behind_rock": _behind_rock.bind(ball)}, open)
+				"behind_rock": _behind_rock.bind(_on_road(ball))}, open)
 			if was != "" and was != _choice.leading().get("key", "") and _stops.at().is_finite() \
 					and _stops.at().distance_to(_ground(ball)) < AT_STOP_M:
 				_stops.skip()
@@ -143,11 +150,11 @@ func _fight_on() -> bool:
 
 # Not far, but by road a long way round. A guard comes down to the ball. The first thing of a stay, and the Islands', may lie farther
 # off than this; there the row's `aside_m` rules most of it out.
-func _behind_rock(offer: Dictionary, ball: Vector3) -> bool:
-	var straight := _ground(ball).distance_to(_ground(offer.at))
+func _behind_rock(offer: Dictionary, from: Vector2) -> bool:
+	var straight := from.distance_to(_ground(offer.at))
 	if offer.kind == "guard" or straight > ROUND_NEAR_M:
 		return false
-	return not RoadWithin.holds(_graph, _ground(ball), _ground(offer.at), straight * ROUND_SHARE + ROUND_M)
+	return not RoadWithin.holds(_graph, from, _ground(offer.at), straight * ROUND_SHARE + ROUND_M)
 
 
 # A stop is done when the ball has been in its box, and dropped when the ball has rolled past it by another way.
@@ -168,15 +175,16 @@ func _stop_before(lead: Dictionary) -> bool:
 
 func _stop_at() -> Vector3:
 	var at := _stops.at()
-	return Vector3(at.x, ctx.terrain.height(at.x, at.y), at.y)
+	return Vector3(at.x, _height(at), at.y)
 
 
 # Everything here that the lamp may show, as core/park_first.gd wants it told.
 func offers() -> Array:
 	var world = ctx.root.world
 	var ball: Vector3 = ctx.player.shown_position()
-	var from: float = _graph.d_spawn(_ground(ball))
-	var left: float = _graph.d_landmark(_ground(ball))
+	var road_at := _on_road(ball)
+	var from: float = _graph.d_spawn(road_at)
+	var left: float = _graph.d_landmark(road_at)
 	var warden: Vector3 = ctx.flow.warden.global_position
 	var out := []
 	for site in world.activities.on_offer():
@@ -211,6 +219,30 @@ func offers() -> Array:
 		offer.road = maxf(ball.distance_to(offer.at), maxf(absf(offer.left - left), gone if is_finite(gone) else 0.0))
 		offer.warden_m = warden.distance_to(offer.at)
 	return out
+
+
+func _height(at: Vector2) -> float:
+	return ctx.terrain.height(at.x, at.y)
+
+
+func _nearest_road(here: Vector2) -> Vector2:
+	var best := _road_at
+	var best_m := SKY_ROAD_M
+	for node: int in _graph.disc_nodes(here, SKY_ROAD_M):
+		var away := here.distance_to(Vector2(_graph.px[node], _graph.pz[node]))
+		if away < best_m and is_finite(_graph.d_landmark_node(node)):
+			best = Vector2(_graph.px[node], _graph.pz[node])
+			best_m = away
+	return best
+
+
+func _on_road(ball: Vector3) -> Vector2:
+	var here := _ground(ball)
+	if is_finite(_graph.d_landmark(here)):
+		_road_at = here
+	elif ball.y - _height(here) > SKY_M:
+		_road_at = _nearest_road(here)
+	return _road_at if _road_at.is_finite() else here
 
 
 # Whether the road from the arrival comes to the front wall before it comes to the back.

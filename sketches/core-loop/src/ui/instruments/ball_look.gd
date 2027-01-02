@@ -228,6 +228,7 @@ static func tell_tube(mat: ShaderMaterial, tool: Reading.Tool) -> void:
 	mat.set_shader_parameter("burns", ToolFace.burn(tool))
 	mat.set_shader_parameter("pulse", maxf(tool.pulse, tool.called * 0.5))
 	mat.set_shader_parameter("called", tool.called)
+	mat.set_shader_parameter("given", tool.given)
 
 
 # A material samples the whole sheet a sign is cut from, so it is told which part.

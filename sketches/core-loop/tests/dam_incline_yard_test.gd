@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=300s
+# smoke: timeout=300s fixed-fps=15
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

@@ -251,7 +251,8 @@ func _fallback_body() -> void:
 	var lamp := MeshInstance3D.new()
 	lamp.name = "DispatcherFallbackLamp"
 	lamp.mesh = EnemyBossCraft.brindle_cockpit_console(Vector3(0.5, 0.5, 0.5))
-	_signal_material = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 0.0))
+	# It lights up as a signal, so it wears no old paint.
+	_signal_material = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 0.0, false))
 	lamp.material_override = _signal_material
 	lamp.position = Vector3(0.0, 1.6, 0.0)
 	pivot.add_child(lamp)

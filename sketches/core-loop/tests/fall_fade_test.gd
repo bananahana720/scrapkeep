@@ -28,7 +28,7 @@ const DARK_MOST_S := 0.5
 const TOLD_S := 0.15
 # In the Dam: on the basin floor, and behind its east wall, where no way leads back.
 const FLOOR_AT := Vector2(0.0, 545.0)
-const BEHIND_AT := Vector2(326.0, 660.0)
+const BEHIND_AT := Vector2(345.0, 660.0)
 # On the road in, where no Warden wakes.
 const ROAD_AT := Vector2(128.0, -330.0)
 

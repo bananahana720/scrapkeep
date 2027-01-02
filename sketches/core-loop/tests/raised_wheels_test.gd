@@ -33,7 +33,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var wheels := ACCEPTED.keys()
 	var results: Array = ChildRuns.run(wheels.map(func(id: String) -> Dictionary:
-		return {"script": "res://tools/cable_count.gd", "args": ["--stage=5", "--hz=90", "--parts=wants", "--only=" + id]}), WALL_S, CHILDREN)
+		return {"script": "res://tools/cable_count.gd", "fps": 15, "args": ["--stage=5", "--hz=90", "--parts=wants", "--only=" + id]}), WALL_S, CHILDREN)
 	for i in wheels.size():
 		var rows := []
 		for line in String(results[i]["log"]).split("\n"):

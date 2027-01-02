@@ -4,6 +4,7 @@ const Thunder := preload("res://src/core/thunder.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
+const ContactHold := preload("res://src/core/contact_hold.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -514,7 +515,12 @@ func hit() -> void:
 		_hit_age = 0.0
 
 
+func contact_held_s() -> float:
+	return _contact_hold
+
+
 func hold_contact(seconds: float) -> void:
+	seconds = ContactHold.picture(seconds)
 	if _dying or seconds <= 0.0 or clip in ["windup", "attack"] or EnemyMotion.motion_scale <= 0.0:
 		return
 	_contact_hold = seconds
@@ -527,7 +533,7 @@ static func last_second(body: Node3D) -> Node:
 	var pivot := body.get("reaction_pivot") as Node3D
 	if not active() or pivot == null:
 		return null
-	var driver: Node = (load("res://src/presentation/enemy_clips.gd") as GDScript).new()
+	var driver: Node = new()
 	driver.name = "LastSecond"
 	driver.kind = String(body.get("kind"))
 	driver.enemy = body
@@ -539,7 +545,8 @@ static func last_second(body: Node3D) -> Node:
 var _land := Callable()
 
 
-func die(direction: Vector3, land := Callable(), wreck := {}) -> bool:
+# `late` is how long ago the blow fell, for one that had to wait its turn.
+func die(direction: Vector3, land := Callable(), wreck := {}, late := 0.0) -> bool:
 	_land = land
 	_wreck = wreck
 	var pivot := get_parent() as Node3D
@@ -565,9 +572,9 @@ func die(direction: Vector3, land := Callable(), wreck := {}) -> bool:
 		branch.reparent(_holder)
 	_dying = true
 	_death_direction = direction
-	_death_age = 0.0
+	_death_age = late
 	_split_at = EnemyMotion.split_time(kind)
-	_contact_hold = minf(ImpactLook.CONTACT.heavy.hold, _split_at * 0.68) if EnemyMotion.motion_scale > 0.0 else 0.0
+	_contact_hold = ContactHold.picture(minf(ImpactLook.CONTACT.heavy.hold, _split_at * 0.68)) if EnemyMotion.motion_scale > 0.0 else 0.0
 	_set_clip("death")
 	return true
 
@@ -652,7 +659,9 @@ func follow_hulk(hulk: Dictionary) -> void:
 		return
 	# Combat owns the path that can still hit other enemies. Only the detached art rolls.
 	_hulk = hulk
+	# One that waited its turn has begun to fall. It turns over along its way over the ground.
 	var velocity: Vector3 = hulk["vel"]
+	velocity.y = 0.0
 	_death_direction = velocity.normalized()
 	_launch_height = clampf(velocity.length() * 0.11, 0.75, 3.2)
 	_launch_from = _holder.global_position
@@ -709,9 +718,9 @@ func _roll_hulk(progress: float) -> void:
 	var at: Vector3 = _hulk["at"]
 	var release := minf(_split_at, 0.135)
 	var gone := (at - _launch_from).dot(_death_direction)
-	var share := smoothstep(_contact_hold, release, _death_age) if _contact_hold > 0.0 and _death_age < release else 1.0
+	var share := smoothstep(_contact_hold, release, _death_age) if EnemyMotion.motion_scale > 0.0 and _death_age < release else 1.0
 	var length := 2.0 * float(_hulk["radius"])
-	var fold := Thunder.fold(gone, gone * share, length, _folded) if _contact_hold > 0.0 else 0.0
+	var fold := Thunder.fold(gone, gone * share, length, _folded) if EnemyMotion.motion_scale > 0.0 else 0.0
 	_folded = maxf(_folded, fold)
 	if fold > 0.0:
 		# The ball stays outside: the near side is where the blow has got to, the rest is squeezed up behind it.

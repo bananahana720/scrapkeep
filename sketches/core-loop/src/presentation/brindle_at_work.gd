@@ -61,13 +61,6 @@ func _was_hooked() -> bool:
 	return not RunFacts.happened(ctx.run, "brindle_hooked=false")
 
 
-# Shows the other version of him on the spot: coat, moves and ticket.
-func set_hooked(hooked: bool) -> void:
-	_hooked = hooked
-	if figure != null:
-		_take_up_work()
-
-
 func _enter(stage: int) -> void:
 	_leave()
 	_stage = stage

@@ -627,7 +627,7 @@ func _start() -> void:
 			game.flow.enter_stage(_from, Vector3.ZERO, false)
 		if _boss:
 			if _from == 2:
-				for _i in 64:
+				for _i in 160:
 					if Arena.warm_ahead():
 						break
 			game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))

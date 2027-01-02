@@ -72,7 +72,10 @@ signal mounted(at: Vector3, banked_speed: float)
 signal dismounted(velocity: Vector3)
 
 signal enemy_spawned(enemy: Node3D, kind: String)
-# The player threw the machine that the ball rammed last. `enemy` is null once its wreck is all there is.
+# The ball carries this many rammed machines now.
+@warning_ignore("unused_signal")
+signal machine_loaded(enemy: Node3D, count: int)
+# The player threw a machine that the ball carries. `enemy` is null once its wreck is all there is.
 @warning_ignore("unused_signal")
 signal machine_thrown(enemy: Node3D, from: Vector3, way: Vector3, on_beat: bool)
 signal enemy_struck(enemy: Node3D, kind: String, force: float)
@@ -103,7 +106,11 @@ signal table_chain_ended(mult: int, pay: float)
 # A machine thrown through an open shot paid at once. The chain runs on.
 @warning_ignore("unused_signal")
 signal table_throw_paid(pay: float)
-# The ball made a move of this kind and the chain has so many steps, or "" when a poor landing or a hit took its moves or its pot.
+# The piece of the running peak was fetched.
+@warning_ignore("unused_signal")
+signal table_piece_paid()
+# The ball made a move of this kind and the chain has so many steps, or "" when a poor landing or a hit took its moves, or "lost"
+# when a hit took its pot.
 @warning_ignore("unused_signal")
 signal table_move(kind: String, steps: int)
 signal pressure_changed(pressure: float)

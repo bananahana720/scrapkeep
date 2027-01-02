@@ -1,0 +1,625 @@
+# smoke: fixed-fps=60 timeout=60s
+extends SceneTree
+# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _keep_promise _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props
+# guards: src/combat/elite_affixes.gd hide_mark
+# guards: src/presentation/audio.gd _set_world_fact
+
+# The bell's stake, on flat ground with stand-ins for the ball and the machines:
+#   (a) a ring fills nothing, an elite's fall fills the pot by one, and the pot stays shut while an elite stands;
+#   (b) the bell takes another ring only while an elite stands, and by ramming only once the ball has been away;
+#   (c) one ring is safe; from the second on a hit that lands spills it all, until the last elite has fallen
+#       or left. The ball's own harm spills nothing;
+#   (d) a hoop that a hit can cost is red and tipped, a safe one brass and level;
+#   (e) the music counts the rings, and a spill ends its count;
+#   (f) each hoop carries what its ring adds, to its elite and on to the pot. When an elite leaves, the first prizes are
+#       the ones in play again. A spill throws them out in their hoops, and after a while they are gone. A third prize in
+#       one hoop hangs over the first, clear of both, and large enough to tell what it is;
+#   (g) a cord ties each hoop that was rung to the pot, never red as an attack is, until the pot is spilled or paid;
+#   (h) a prize without a shape leaves its hoop empty and the bell as good as ever;
+#   (i) an elite's hoop hangs over all that is seen of it, in the place of the mark that elites wear, which is hidden;
+#   (j) the elites of one yard land well apart, and every wave lands on the same spots as the first;
+#   (k) each cord has a dark edge, wider than the cord and behind it;
+#   (l) once the pot would pay something else, the hoops show that within half a second, each ring's in its own hoop, on
+#       the bell, over an elite and over the pot. A change just before the payment is shown before it is paid.
+
+const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
+const Audio := preload("res://src/presentation/audio.gd")
+const Context := preload("res://src/core/context.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Overtime := preload("res://src/world/overtime.gd")
+const Palette := preload("res://src/core/palette.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const T := preload("res://tests/support/t.gd")
+
+const LOCK := {"overtime": {"flow": [0.0, 0.0, 1.0]}, "radius_m": 26.0, "waves": [["chaser"]]}
+const FULL_LOCK := {"overtime": {"flow": [0.0, 0.0, 1.0]}, "radius_m": 26.0, "waves": [["chaser", "chaser", "lobber", "lobber"]]}
+# Two neighbours in a row are a little farther from each other.
+const ELITES_APART_M := 7.0
+# So many ticks and a hoop hangs where it belongs.
+const SETTLES := 90
+# Half a second.
+const SHOWN_SOON := 30
+const FAR := Vector3(0.0, 1.0, -60.0)
+
+
+class Ground:
+	var stage := 1
+
+	func drop_point(x: float, z: float, up: float) -> Vector3:
+		return Vector3(x, up, z)
+
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
+
+class Ball:
+	var tuning := Tuning.new()
+	var at := FAR
+
+	func ball_position() -> Vector3:
+		return at
+
+	func planar_velocity() -> Vector3:
+		return Vector3.RIGHT * tuning.tier_cruise() * 1.3
+
+
+class Foe:
+	extends EnemyBase
+	var down := false
+
+	func _ready() -> void:
+		pass
+
+	func _physics_process(_delta: float) -> void:
+		pass
+
+	func is_dead() -> bool:
+		return down
+
+	func fall() -> void:
+		down = true
+		died.emit(global_position, 0)
+
+	# A low body, a crown well over it and the mark of an elite on top.
+	func dress() -> void:
+		var hull := CollisionShape3D.new()
+		hull.shape = BoxShape3D.new()
+		add_child(hull)
+		_wear("Crown", 3.0)
+		_wear("EliteMark", 6.0)
+
+	func _wear(called: String, up: float) -> void:
+		var part := MeshInstance3D.new()
+		part.name = called
+		part.mesh = BoxMesh.new()
+		part.position.y = up
+		add_child(part)
+
+
+class Spawner:
+	extends Node3D
+	var elites: Array[Foe] = []
+	# Where each machine came down, in order.
+	var landed: Array[Vector3] = []
+
+	func spawn_enemy(kind: String, at: Vector3) -> Node3D:
+		var foe := Foe.new()
+		add_child(foe)
+		foe.global_position = at
+		landed.append(at)
+		if kind == Overtime.ELITE_KIND:
+			foe.dress()
+			elites.append(foe)
+		return foe
+
+
+class Run:
+	var stage := 1
+	var run_seed := 1
+	var loop_tally := {}
+
+
+class Build:
+	var paid: Array[int] = []
+	var bare := false
+	var with_active := false
+
+	func overtime_shapes() -> Array[Array]:
+		var third: Array[Mesh] = [_shape("three"), _shape("core")]
+		if with_active:
+			third.append(_shape("active"))
+		return [[null if bare else _shape("one")], [_shape("two")], third]
+
+	func _shape(called: String) -> Mesh:
+		var mesh := BoxMesh.new()
+		mesh.resource_name = called
+		return mesh
+
+	func overtime_paid(_at: Vector3, count: int) -> void:
+		paid.append(count)
+
+
+# One whose prizes can change after the offer.
+class Changing:
+	extends Build
+	# What the prizes are called from now on, until it has been told.
+	var change := ""
+	var look := Callable()
+	var seen_at_payment := {}
+
+	func overtime_changed() -> Array[Array]:
+		if change == "":
+			return []
+		var called := change
+		change = ""
+		return [[_shape("%s one" % called)], [_shape("%s two" % called)], [_shape("%s three" % called)]]
+
+	func overtime_paid(at: Vector3, count: int) -> void:
+		super(at, count)
+		seen_at_payment = look.call()
+
+
+class Ctx:
+	var terrain := Ground.new()
+	var player := Ball.new()
+	var events := GameEvents.new()
+	var spawner := Spawner.new()
+	var run := Run.new()
+	var build := Build.new()
+
+	func can_spawn() -> bool:
+		return true
+
+
+var _t := T.new("overtime_spill_test")
+var _ctx: Ctx
+var _bell: Overtime
+var _facts: Array[String] = []
+
+
+func _initialize() -> void:
+	if not _t.refused:
+		_run.call_deferred()
+
+
+@warning_ignore_start("return_value_discarded")
+func _run() -> void:
+	_ctx = Ctx.new()
+	_ctx.player.tuning.apply_args(PackedStringArray(["--overtime=on"]))
+	root.add_child(_ctx.events)
+	root.add_child(_ctx.spawner)
+	_bell = Overtime.new()
+	root.add_child(_bell)
+	_bell.setup(_ctx)
+	_ctx.events.world_fact.connect(func(kind: String, _at: Vector3) -> void: _facts.append(kind))
+	_one_ring()
+	_spill()
+	_last_fall()
+	await _all_gone()
+	await _hoops()
+	await _prizes()
+	_third_prize()
+	await _prizes_after_one_left()
+	await _thrown()
+	await _cords()
+	await _no_shape()
+	await _over_its_head()
+	_apart()
+	_edges()
+	await _changed()
+	await _ram()
+	_music()
+	quit(_t.verdict())
+
+
+func _offer(lock := LOCK) -> void:
+	_ctx.spawner.elites.clear()
+	_ctx.spawner.landed.clear()
+	_ctx.build.paid.clear()
+	_facts.clear()
+	_ctx.player.at = FAR
+	_bell.offer(Vector3.ZERO, 0.0, lock)
+
+
+func _hit(lost: float, source := "ram") -> void:
+	_ctx.events.player_blow.emit({"amount": 5.0, "lost": lost, "hull": lost, "armoured": 0.0, "source": source, "from": FAR, "side": FAR,
+		"attack": "", "by": null, "marked": false, "shove": Vector3.ZERO, "frame": Engine.get_physics_frames()})
+
+
+func _pot() -> Array:
+	return [_bell.state, _bell.rings, _bell.filled]
+
+
+func _one_ring() -> void:
+	_offer()
+	_t.check("the bell takes a first ring", _bell.ring() and _ctx.spawner.elites.size() == 1)
+	_t.eq("(a) a ring fills nothing", _pot(), ["offered", 1, 0])
+	_hit(5.0)
+	_t.eq("(c) a hit after one ring spills nothing", _pot(), ["offered", 1, 0])
+	_ctx.spawner.elites[0].fall()
+	_t.eq("(a) the elite's fall fills the pot by one", _pot(), ["offered", 1, 1])
+	_t.check("(b) no ring once no elite stands", not _bell.ring() and _bell.rings == 1)
+	_t.check("(a) then the pot pays what fell", _bell.cash() and _ctx.build.paid == [1], str(_ctx.build.paid))
+
+
+func _spill() -> void:
+	_offer()
+	_t.check("(b) the bell takes a second ring while an elite stands", _bell.ring() and _bell.ring())
+	_ctx.spawner.elites[0].fall()
+	_t.check("(a) the pot is shut while an elite stands", not _bell.cash() and _ctx.build.paid.is_empty(), str(_pot()))
+	_hit(0.0)
+	_t.eq("(c) a deflected hit spills nothing", _pot(), ["offered", 2, 1])
+	for source: String in DamageRule.ITS_OWN:
+		_hit(5.0, source)
+		_t.eq("(c) the ball's own %s spills nothing" % source, _pot(), ["offered", 2, 1])
+	_hit(5.0)
+	_t.eq("(c) a hit from the second ring on spills it all", [_bell.state, _bell.filled], ["spent", 0])
+	_hit(5.0)
+	_t.eq("(c) and says so once", _facts.count("overtime_spilled"), 1)
+	_ctx.spawner.elites[1].fall()
+	_t.check("(c) a spilled pot fills and pays no more", not _bell.cash() and _bell.filled == 0 and not _bell.ring())
+
+
+func _last_fall() -> void:
+	_offer()
+	_t.check("the bell takes three rings", _bell.ring() and _bell.ring() and _bell.ring() and not _bell.ring())
+	for elite in _ctx.spawner.elites:
+		elite.fall()
+	_hit(5.0)
+	_t.eq("(c) after the last fall a hit spills nothing", _pot(), ["offered", 3, 3])
+	_t.check("(a) and the pot pays all three", _bell.cash() and _ctx.build.paid == [3], str(_ctx.build.paid))
+
+
+func _all_gone() -> void:
+	_offer()
+	_t.check("two rings before both elites leave", _bell.ring() and _bell.ring())
+	for elite in _ctx.spawner.elites:
+		elite.free()
+	_ctx.spawner.elites.clear()
+	await _ticks(2)
+	_t.eq("elites that left give their rings back", _pot(), ["offered", 0, 0])
+	_t.check("and the bell takes a ring again", _bell.ring())
+	_hit(5.0)
+	_t.eq("(c) a hit after that single ring spills nothing", _pot(), ["offered", 1, 0])
+
+
+func _hoops() -> void:
+	_offer()
+	await _ticks(2)
+	_t.eq("(d) before a ring every hoop is safe", _looks(), ["safe", "safe", "safe"])
+	_bell.ring()
+	await _ticks(10)
+	_t.eq("(d) after one ring those on the bell are at stake", _looks(), ["at stake", "at stake", "safe"])
+	_bell.ring()
+	await _ticks(10)
+	_t.eq("(d) after two every hoop is", _looks(), ["at stake", "at stake", "at stake"])
+	for elite in _ctx.spawner.elites:
+		elite.fall()
+	await _ticks(10)
+	_t.eq("(d) round a pot that pays they are safe", _looks().slice(1), ["safe", "safe"])
+
+
+func _looks() -> Array[String]:
+	var looks: Array[String] = []
+	for node in _bell.find_children("OvertimeHoop*", "MeshInstance3D", true, false):
+		var hoop := node as MeshInstance3D
+		var mat := hoop.material_override as StandardMaterial3D
+		var tipped := not is_zero_approx(hoop.rotation.z)
+		if mat.albedo_color.is_equal_approx(Palette.HAZARD) and tipped:
+			looks.append("at stake")
+		elif mat.albedo_color.is_equal_approx(Palette.BRASS) and not tipped:
+			looks.append("safe")
+		else:
+			looks.append("%s, turned %s" % [mat.albedo_color, hoop.rotation])
+	return looks
+
+
+func _prizes() -> void:
+	_offer()
+	await _ticks(2)
+	_t.eq("(f) the bell holds a prize a ring", _carried(), {"bell": ["core three", "one", "two"]})
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	_t.eq("(f) each elite takes its ring's", _carried(), {"bell": ["core three"], "elite 1": ["one"], "elite 2": ["two"]})
+	_ctx.spawner.elites[1].fall()
+	await _ticks(SETTLES)
+	_t.eq("(f) and it goes to the pot as that one falls", _carried(), {"bell": ["core three"], "elite 1": ["one"], "pot": ["two"]})
+	_ctx.spawner.elites[0].fall()
+	await _ticks(SETTLES)
+	_t.eq("(f) both are in the pot that pays", _carried(), {"pot": ["one", "two"]})
+
+
+func _third_prize() -> void:
+	_ctx.build.with_active = true
+	_offer()
+	_ctx.build.with_active = false
+	var places := {}
+	for hoop in _seen():
+		for prize: MeshInstance3D in hoop.get_children():
+			places[prize.mesh.resource_name] = prize.transform * prize.mesh.get_aabb()
+	_t.check("(f) a hoop holds three prizes", places.has_all(["three", "core", "active"]), str(places.keys()))
+	var second: AABB = places.get("core", AABB())
+	var third: AABB = places.get("active", AABB())
+	var first: AABB = places.get("three", AABB())
+	_t.check("(f) the third hangs over the first", third.position.y > first.end.y, "%s, %s" % [third, first])
+	_t.check("(f) and clear of the second", third.has_volume() and not third.intersects(second), "%s, %s" % [third, second])
+	_t.check("(f) at more than half the first's size", third.size.x > 0.5 * first.size.x, "%s, %s" % [third, first])
+
+
+func _prizes_after_one_left() -> void:
+	_offer()
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	_ctx.spawner.elites[0].free()
+	_ctx.spawner.elites.remove_at(0)
+	await _ticks(SETTLES)
+	_t.eq("(f) the one that stays carries the first prize", _carried(), {"bell": ["core three", "two"], "elite 1": ["one"]})
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	_t.eq("(f) and the next ring sends the second", _carried(), {"bell": ["core three"], "elite 1": ["one"], "elite 2": ["two"]})
+	_ctx.spawner.elites[1].fall()
+	_ctx.spawner.elites[0].free()
+	_ctx.spawner.elites.clear()
+	await _ticks(SETTLES)
+	_t.eq("(f) a pot that pays one holds the first", [_carried(), _bell.pays()], [{"pot": ["one"]}, true])
+
+
+func _thrown() -> void:
+	_offer()
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	_ctx.spawner.elites[0].fall()
+	await _ticks(SETTLES)
+	_hit(5.0)
+	await _ticks(roundi(Overtime.SPILL_LIES_S * Engine.physics_ticks_per_second))
+	var lie := _seen()
+	_t.check("(f) a spill leaves the prizes on the ground in their hoops", lie.size() == 2 and lie.all(func(hoop: MeshInstance3D) -> bool:
+		return hoop.global_position.y < 1.0), str(lie.map(func(hoop: MeshInstance3D) -> Vector3: return hoop.global_position)))
+	_t.eq("(f) both of them", lie.map(_prize_in), ["two", "one"])
+	await _ticks(6 * Engine.physics_ticks_per_second)
+	_t.eq("(f) and later they are gone", _seen().size(), 0)
+
+
+func _cords() -> void:
+	_offer()
+	await _ticks(2)
+	_t.eq("(g) no cord before a ring", _tied(), {})
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	_t.eq("(g) one ring ties its hoop alone", _tied(), {"one": "brass"})
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	_t.eq("(g) the second ties both, and neither is red", _tied(), {"one": "brass", "two": "brass"})
+	_ctx.spawner.elites[0].fall()
+	await _ticks(SETTLES)
+	_t.eq("(g) also the one of an elite that fell", _tied(), {"one": "brass", "two": "brass"})
+	_ctx.spawner.elites[1].fall()
+	await _ticks(SETTLES)
+	_t.eq("(g) and in a pot that pays", _tied(), {"one": "brass", "two": "brass"})
+	_t.check("the pot pays", _bell.cash())
+	await _ticks(2)
+	_t.eq("(g) no cord after the payment", _tied(), {})
+	_offer()
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	_t.eq("(g) all three rings can be tied", [_bell.ring(), await _tied_soon()], [true, ["core three", "one", "two"]])
+	_hit(5.0)
+	await _ticks(2)
+	_t.eq("(g) no cord after a spill", _tied(), {})
+
+
+func _no_shape() -> void:
+	_ctx.build.bare = true
+	_offer()
+	_ctx.build.bare = false
+	await _ticks(2)
+	_t.eq("(h) only the hoop without a shape is empty", _carried(), {"bell": ["", "core three", "two"]})
+	_t.check("(h) the bell, the pot and the sluice stand", ["bell", "pot", "sluice"].all(func(id: String) -> bool: return _bell.prop_at(id) != Vector3.INF))
+	_t.check("(h) and it rings", _bell.ring() and _bell.rings == 1)
+
+
+func _over_its_head() -> void:
+	_offer()
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	var elite := _ctx.spawner.elites[0]
+	var crown := elite.get_node("Crown") as MeshInstance3D
+	var mark := elite.get_node("EliteMark") as MeshInstance3D
+	var hoops: Array[MeshInstance3D] = _seen().filter(func(seen: MeshInstance3D) -> bool: return _prize_in(seen) == "one")
+	_t.eq("(i) one hoop rides over the elite", hoops.size(), 1)
+	var hoop: AABB = hoops[0].global_transform * hoops[0].mesh.get_aabb()
+	var head := (crown.global_transform * crown.mesh.get_aabb()).end.y
+	_t.check("(i) it hangs clear of what the elite wears", hoop.position.y > head, "hoop from %.2f, head to %.2f" % [hoop.position.y, head])
+	_t.check("(i) and the elite's own mark is hidden", not mark.is_visible_in_tree())
+	_t.check("(i) so the hoop takes its place, not one above it", hoop.position.y < mark.global_position.y, "hoop from %.2f, mark at %.2f" % [hoop.position.y, mark.global_position.y])
+
+
+func _apart() -> void:
+	_offer(FULL_LOCK)
+	var waves: Array[Array] = []
+	var came: Array[Vector3] = []
+	for i in Overtime.MAX_RINGS:
+		_ctx.spawner.landed.clear()
+		_t.check("(j) the bell rings for a full crew", _bell.ring())
+		var spots := _ctx.spawner.landed.duplicate()
+		spots.sort()
+		waves.append(spots)
+		came.append(_ctx.spawner.elites[-1].global_position)
+	_t.eq("(j) a wave is its crew and the elite", waves[0].size(), 5)
+	for i in range(1, waves.size()):
+		var same := waves[i].size() == waves[0].size()
+		for k in mini(waves[i].size(), waves[0].size()):
+			var spot: Vector3 = waves[i][k]
+			same = same and spot.distance_to(waves[0][k]) < 0.01
+		_t.check("(j) wave %d lands on the spots of the first" % (i + 1), same, "%s, first %s" % [waves[i], waves[0]])
+	for pair: Array in [[0, 1], [0, 2], [1, 2]]:
+		var far := came[pair[0]].distance_to(came[pair[1]])
+		_t.check("(j) elites %d and %d land apart" % [pair[0] + 1, pair[1] + 1], far >= ELITES_APART_M, "%.1f m" % far)
+
+
+func _changed() -> void:
+	var usual := _ctx.build
+	var build := Changing.new()
+	build.look = _carried
+	_ctx.build = build
+	_offer()
+	await _ticks(2)
+	build.change = "new"
+	await _ticks(SHOWN_SOON)
+	_t.eq("(l) the bell shows what changed", _carried(), {"bell": ["new one", "new three", "new two"]})
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	_ctx.spawner.elites[0].fall()
+	await _ticks(SETTLES)
+	build.change = "newer"
+	await _ticks(SHOWN_SOON)
+	_t.eq("(l) so do the pot, an elite and the bell, each its own", _carried(), {"pot": ["newer one"], "elite 2": ["newer two"], "bell": ["newer three"]})
+	_ctx.spawner.elites[1].fall()
+	await _ticks(SETTLES)
+	build.change = "last"
+	_t.check("(l) the pot pays right after a change", _bell.cash() and build.paid == [2], str(build.paid))
+	_t.eq("(l) and its hoops showed that first", build.seen_at_payment, {"pot": ["last one", "last two"]})
+	_offer()
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	_ctx.spawner.elites[1].fall()
+	build.change = "late"
+	await _ticks(SETTLES)
+	_t.eq("(l) no prize trades hoops when the second elite falls first", _carried(), {"pot": ["late two"], "elite 1": ["late one"], "bell": ["late three"]})
+	_ctx.build = usual
+
+
+func _edges() -> void:
+	_offer()
+	var cords := _bell.find_children("OvertimeCord*", "MeshInstance3D", true, false).filter(func(cord: Node) -> bool:
+		return not cord.get_parent().is_queued_for_deletion())
+	_t.eq("(k) a cord a ring", cords.size(), Overtime.MAX_RINGS)
+	for cord: MeshInstance3D in cords:
+		_t.check("(k) %s has a dark edge" % cord.name, cord.get_children().any(_edges_it.bind(cord.mesh.get_aabb().size)))
+
+
+# Only its far sides are drawn: a whole dark box would hide the cord.
+func _edges_it(node: Node, cord: Vector3) -> bool:
+	var edge := node as MeshInstance3D
+	if edge == null or not edge.visible:
+		return false
+	var mat := edge.material_override as StandardMaterial3D
+	var wide := edge.transform * edge.mesh.get_aabb()
+	return mat != null and mat.albedo_color.is_equal_approx(Palette.CHARCOAL) and mat.cull_mode == BaseMaterial3D.CULL_FRONT \
+		and wide.size.x > cord.x and wide.size.y > cord.y
+
+
+func _tied_soon() -> Array:
+	await _ticks(SETTLES)
+	var prizes := _tied().keys()
+	prizes.sort()
+	return prizes
+
+
+# The cords in sight, by the prize in the hoop at one end. The other end has to be at the pot.
+func _tied() -> Dictionary:
+	var tied := {}
+	var pot := _bell.prop_at("pot")
+	for node in _bell.find_children("OvertimeCord*", "MeshInstance3D", true, false):
+		var cord := node as MeshInstance3D
+		if not cord.is_visible_in_tree():
+			continue
+		var half := cord.global_basis.z * 0.5
+		var ends: Array[Vector3] = [cord.global_position - half, cord.global_position + half]
+		var prize := "no hoop"
+		for hoop in _seen():
+			for i in 2:
+				var mouth := ends[1 - i]
+				if ends[i].distance_to(hoop.global_position) < 0.1 and Vector2(mouth.x - pot.x, mouth.z - pot.z).length() < 0.1:
+					prize = _prize_in(hoop)
+		var mat := cord.material_override as StandardMaterial3D
+		tied[prize] = "brass" if mat.albedo_color.is_equal_approx(Palette.BRASS) else str(mat.albedo_color)
+	return tied
+
+
+# Rings, and has the new elite stand there.
+func _ring_to(at: Vector3) -> void:
+	_t.check("the bell rings", _bell.ring())
+	_ctx.spawner.elites[-1].global_position = at
+
+
+func _seen() -> Array[MeshInstance3D]:
+	var seen: Array[MeshInstance3D] = []
+	for node in _bell.find_children("OvertimeHoop*", "MeshInstance3D", true, false):
+		var hoop := node as MeshInstance3D
+		if hoop.is_visible_in_tree():
+			seen.append(hoop)
+	return seen
+
+
+func _prize_in(hoop: MeshInstance3D) -> String:
+	var names: Array[String] = []
+	for prize: MeshInstance3D in hoop.get_children():
+		names.append(prize.mesh.resource_name)
+	names.sort()
+	return " ".join(names)
+
+
+# The prizes in sight, by what their hoop hangs over.
+func _carried() -> Dictionary:
+	var places := {"bell": _bell.prop_at("bell"), "pot": _bell.prop_at("pot")}
+	for i in _ctx.spawner.elites.size():
+		places["elite %d" % (i + 1)] = _ctx.spawner.elites[i].global_position
+	var carried := {}
+	for hoop in _seen():
+		var nearest := ""
+		var least := INF
+		for place: String in places:
+			var spot: Vector3 = places[place]
+			var far := Vector2(spot.x - hoop.global_position.x, spot.z - hoop.global_position.z).length()
+			if far < least:
+				least = far
+				nearest = place
+		var there: Array = carried.get_or_add(nearest, [])
+		there.append(_prize_in(hoop))
+		there.sort()
+	return carried
+
+
+func _music() -> void:
+	var ctx := Context.new()
+	ctx.events = _ctx.events
+	var audio := Audio.new()
+	root.add_child(audio)
+	audio.setup(ctx)
+	audio.ace = AceSequencer.new("")
+	_offer()
+	_t.check("two rings for the music", _bell.ring() and _bell.ring())
+	_t.eq("(e) the music counts the rings", audio.set_room(0)["overtime_ring"], 2)
+	_hit(5.0)
+	_t.eq("(e) a spill ends its count", audio.set_room(0)["overtime_ring"], 0)
+
+
+func _ram() -> void:
+	_offer()
+	var at := _bell.prop_at("bell")
+	# Away from the pot and the sluice.
+	var out := Vector3(at.x, 0.0, at.z).normalized()
+	await _roll(at)
+	_t.eq("(b) a ram rings the bell", _bell.rings, 1)
+	await _roll(at + out * (Overtime.BELL_CLEAR_M - 1.0))
+	await _roll(at)
+	_t.eq("(b) a bounce off it does not ring again", _bell.rings, 1)
+	await _roll(at + out * (Overtime.BELL_CLEAR_M + 1.0))
+	await _roll(at)
+	_t.eq("(b) a ram from farther off does", _bell.rings, 2)
+
+
+# The ball is there for longer than the bell's own pause between two touches.
+func _roll(to: Vector3) -> void:
+	_ctx.player.at = to
+	await _ticks(ceili((Overtime.TOUCH_GAP_S + 0.1) * Engine.physics_ticks_per_second))
+
+
+func _ticks(count: int) -> void:
+	for i in count:
+		await physics_frame

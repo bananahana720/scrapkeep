@@ -12,6 +12,7 @@ Cheek_1, Face_1, Cheek_2, Face_2 the two pieces, where they sat on the drum.
 
 Run:
   python3 sketches/core-loop/tools/blender/world_one/dw_eye_drum_torn.py
+after dw_eye_drum_skin.py, whose unwrap it takes over.
 """
 import math
 import os
@@ -20,6 +21,8 @@ import sys
 import bmesh
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.geometry import barycentric_transform
 from mathutils.noise import noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -40,6 +43,8 @@ JAG = 0.32
 FINE = 1.7
 LIP = 0.55
 LIP_OVER = 0.9
+# Off the picture: the shader takes it for bare iron. The inside of the shell and every torn edge lie here.
+BARE_UV = (-1.0, -1.0)
 
 
 def polar(deg, r):
@@ -79,6 +84,9 @@ def cutter(first, last, name):
     bm.to_mesh(mesh)
     bm.free()
     obj = bpy.data.objects.new(name, mesh)
+    layer = mesh.uv_layers.new(name="UVMap")
+    for k in range(len(mesh.loops)):
+        layer.data[k].uv = BARE_UV
     bpy.context.scene.collection.objects.link(obj)
     return obj
 
@@ -150,6 +158,52 @@ def bend(obj, how, longest, where=lambda x, y: True):
     # The blade brings a slot of its own, which nothing wears.
     while len(obj.data.materials) > 1:
         obj.data.materials.pop()
+
+
+def skin_of_whole():
+    """The unwrap of the whole drum, by piece: its triangles, and where each lies on the baked picture."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(common.MODELS, "world_one", "dw_eye_drum.glb"), merge_vertices=False)
+    came = [o for o in bpy.data.objects if o not in before]
+    out = {}
+    for kind in ("Drum", "Dial"):
+        corners, uvs = [], []
+        for o in [o for o in came if o.type == "MESH" and o.name.split(".")[0].startswith(kind)]:
+            uv = o.data.uv_layers[0].data
+            o.data.calc_loop_triangles()
+            for t in o.data.loop_triangles:
+                corners.append([o.matrix_world @ o.data.vertices[v].co for v in t.vertices])
+                uvs.append([Vector((*uv[k].uv, 0.0)) for k in t.loops])
+        tree = BVHTree.FromPolygons([c for tri in corners for c in tri], [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(corners))])
+        out[kind] = (tree, corners, uvs)
+    for o in came:
+        bpy.data.objects.remove(o)
+    return out
+
+
+def wear_skin(obj, skin):
+    """Every face takes the place on the picture of the whole drum's face it lies on. A face that the whole drum does
+    not have, the inside of the open shell, stays bare."""
+    tree, corners, uvs = skin
+    mesh = obj.data
+    while mesh.uv_layers:
+        mesh.uv_layers.remove(mesh.uv_layers[0])
+    layer = mesh.uv_layers.new(name="UVMap")
+    bare = 0
+    for face in mesh.polygons:
+        mid = obj.matrix_world @ face.center
+        best = None
+        for _at, way, i, off in tree.find_nearest_range(mid, 0.03):
+            if abs(way.dot(face.normal)) > 0.98 and (best is None or off < best[0]):
+                best = (off, i)
+        for k in face.loop_indices:
+            if best is None:
+                layer.data[k].uv = BARE_UV
+                continue
+            at = obj.matrix_world @ mesh.vertices[mesh.loops[k].vertex_index].co
+            layer.data[k].uv = barycentric_transform(at, *corners[best[1]], *uvs[best[1]])[:2]
+        bare += best is None
+    print("SKIN", obj.name, len(mesh.polygons), "faces,", bare, "not on the whole drum")
 
 
 def near_tear(x, y, lines):
@@ -254,6 +308,9 @@ def main():
     whole._build_dial_disc(face, -whole.DIAL_Z, sign_z=-1.0)
     whole._build_dial_disc(face, whole.DIAL_Z, sign_z=1.0)
     dial = dw.finish_dw(face, parent=root, weather=False)
+    skins = skin_of_whole()
+    wear_skin(hull, skins["Drum"])
+    wear_skin(dial, skins["Dial"])
     blades = {n: cutter(a, b, "cut_%d" % n) for n, (a, b) in CHEEKS.items()}
     # The second hole runs into the first, so no sliver is left standing between them.
     over = cutter(CHEEKS[2][0] - 12, CHEEKS[2][1], "cut_over")

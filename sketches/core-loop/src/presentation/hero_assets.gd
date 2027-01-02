@@ -1,5 +1,6 @@
 extends Node
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const SeatedPose := preload("res://src/presentation/seated_pose.gd")
@@ -37,8 +38,10 @@ const WARDEN_BODIES := {
 	"swarm": {"body": "res://assets/models/warden_swarm.glb", "kits": ["res://assets/models/warden_swarm_kit_drones.glb"],
 		"point": "WeakPoint", "hang": "Suspension", "grips": ["Grip0", "Grip1", "Grip2"],
 		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"]},
-	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint"},
+	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint", "loses_fingers": true},
 }
+const PoseEase := preload("res://src/presentation/pose_ease.gd")
+const WARDEN_AGAIN_S := 0.2
 const WARDEN_STEADY := ["idle", "active", "glide"]
 const WARDEN_BODY_BLENDS := {
 	"reactor": {"idle": 1.0, "pulse_warn": 0.5, "pulse": 0.1, "active": 0.5, "chunk_lost": 0.8, "chunk_lost_1": 0.8,
@@ -99,6 +102,8 @@ const WardenMind := preload("res://src/combat/warden_mind.gd")
 const MindGestures := preload("res://src/presentation/mind_gestures.gd")
 const MIND_LENS_BONES := ["Lens", "LensIris", "SmallLens0", "SmallLens1", "SmallLens2", "SmallLens3", "SmallLens4"]
 const MIND_EASE_S := 0.3
+# A finger the ball strikes breaks at this joint, and its root stays on him.
+const TORN_FROM := "Finger%s_1"
 const MIND_FLIGHT_CLIPS := ["takeoff", "glide", "land", "knocked_down"]
 const MANTLE_MOUNTS := {
 	"MountBody": "Body", "MountVent0": "Vent0", "MountVent1": "Vent1", "MountVent2": "Vent2",
@@ -118,6 +123,7 @@ const MechaMotion := preload("res://src/presentation/mecha_motion.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
+const WeaponRecoil := preload("res://src/presentation/weapon_recoil.gd")
 const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const COCKPIT_CONTROLS := {"yoke": "YokeRig", "gauges": "GaugeCluster", "throttle": "ThrottleLever", "pedal_l": "PedalL", "pedal_r": "PedalR"}
@@ -133,6 +139,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentation.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const Surface := preload("res://src/presentation/character_surface.gd")
 const ShellRelief := preload("res://src/presentation/shell_relief.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const PILOTS := {
@@ -164,6 +171,9 @@ const WEAPON_NODE := "Weapon"
 const DEFAULT_CLASS := "pylon_engineer"
 const CHUNKS_PATH := "res://assets/models/chunks.glb"
 const GATE_PATH := "res://assets/models/reward_gate.glb"
+# The plate behind a gate's mark: its width in the model, and how far behind the mark it stands.
+const GATE_PLATE_M := 1.47
+const GATE_PLATE_BACK_M := 0.5
 const CHUNK_BANDS := [[12, "small"], [24, "medium"], [Accretion.MAX_CHUNKS, "large"]]
 const MAX_ACCRETION_MESHES := 24
 const TUCK_FROM := -0.15
@@ -188,6 +198,7 @@ const AIR_CUE_NAME := "AirCue"
 const PAINT_TAKE := 0.6
 const PAINT_LIFT := 1.2
 const PAINT_SHADER := """shader_type spatial;
+stencil_mode write, compare_always, 128;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform vec4 paint_tint : source_color = vec4(1.0);
 uniform vec4 lift : source_color = vec4(1.0);
@@ -250,6 +261,9 @@ var _rig_warm_tags: Array[String] = []
 var _warden_stroke_state := {}
 var _warden_loading := false
 var _pilot_loading := {}
+# The pictures a figure wears: asked for with its model, and kept so that seating it reads nothing from disk.
+var _art_loading := {}
+var _pilot_art := {}
 const WARDEN_STROKE_BUDGET_USEC := 2500
 var profile = null
 static var _paint_shaders := {}
@@ -638,7 +652,7 @@ func paint(root: Node, tints: Dictionary) -> void:
 
 
 static func hide_placeholder(mi: GeometryInstance3D) -> void:
-	mi.layers = 0
+	PictureLayers.put(mi, 0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -649,19 +663,49 @@ func pilot_model(pilot_id: String) -> String:
 
 func has_pilot_scene(pilot_id: String) -> bool:
 	var path := pilot_model(pilot_id)
-	return path != "" and (_scenes.has(path) or ResourceLoader.has_cached(path))
+	return path != "" and (_scenes.has(path) or ResourceLoader.has_cached(path)) and _art_of(pilot_id).all(ResourceLoader.has_cached)
+
+
+func _art_of(pilot_id: String) -> Array[String]:
+	return CraftBall.art_paths(pilot_id) if CraftBall.worn(ball_look(), pilot_id) else [] as Array[String]
 
 
 func request_pilot_scene(pilot_id: String) -> void:
+	for art in _art_of(pilot_id):
+		if not _pilot_art.has(art) and ResourceLoader.exists(art):
+			BackgroundLoads.claim(_art_loading, art)
 	var path := pilot_model(pilot_id)
-	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path) or AppShell.headless():
+	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path):
 		return
 	if ResourceLoader.exists(path):
 		BackgroundLoads.request(path)
 		_pilot_loading[path] = true
 
 
+# Behind the cover, for somebody the run may still meet: reads what they wear and grows their fur, which takes a tenth
+# of a second. In play they are seated at once.
+func ready_figure(pilot_id: String) -> void:
+	if not CraftBall.worn(ball_look(), pilot_id):
+		return
+	var figure := _packed(pilot_model(pilot_id))
+	if figure == null:
+		return
+	var bare := figure.instantiate() as Node3D
+	var grown := Surface.is_grown(bare)
+	bare.free()
+	if grown:
+		return
+	for art in _art_of(pilot_id):
+		_pilot_art[art] = load(art)
+	CraftBall.seat_pilot(pilot_id).free()
+
+
 func poll_pilot_scene(pilot_id: String) -> bool:
+	for art in _art_of(pilot_id):
+		if _art_loading.has(art):
+			if BackgroundLoads.status(art) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return false
+			_pilot_art[art] = BackgroundLoads.take_claimed(_art_loading, art)
 	var path := pilot_model(pilot_id)
 	if path.is_empty() or _scenes.has(path):
 		return true
@@ -685,6 +729,7 @@ func _drop_hero_loads() -> void:
 	for path: String in _pilot_loading.keys():
 		BackgroundLoads.drop(path)
 	_pilot_loading.clear()
+	BackgroundLoads.drop_claims(_art_loading)
 
 
 func _clear_warden_stroke_state() -> void:
@@ -861,7 +906,7 @@ func _fit(rec: Dictionary) -> void:
 	rec["look"] = look
 	var roll: Node = player.roll_node()
 	var rolling := roll.get_parent() as MeshInstance3D
-	rolling.layers = rec.layers
+	PictureLayers.put(rolling, rec.layers)
 	rolling.cast_shadow = rec.shadow
 	if look_changed:
 		var _gone: bool = rec.erase("cutaway_acc")
@@ -1221,6 +1266,7 @@ func kest_fuse_material(bright: bool) -> ShaderMaterial:
 		return _materials[key]
 	var mat := ShaderMaterial.new()
 	mat.shader = _paint_shader("kest_fuse", """shader_type spatial;
+stencil_mode write, compare_always, 128;
 uniform vec4 class_color : source_color = vec4(1.0);
 uniform float strength = 0.5;
 instance uniform float fuse_glow = 0.2;
@@ -1674,7 +1720,7 @@ static func apply_replacements(scope: Node, source: Node, on: bool) -> int:
 			for v in visuals:
 				if v is VisualInstance3D and not v.has_meta("replace_layers"):
 					v.set_meta("replace_layers", v.layers)
-					v.layers = 0
+					PictureLayers.put(v, 0)
 		else:
 			if count <= 0:
 				continue
@@ -1683,7 +1729,7 @@ static func apply_replacements(scope: Node, source: Node, on: bool) -> int:
 				continue
 			for v in visuals:
 				if v is VisualInstance3D and v.has_meta("replace_layers"):
-					v.layers = int(v.get_meta("replace_layers"))
+					PictureLayers.put(v, int(v.get_meta("replace_layers")))
 					v.remove_meta("replace_layers")
 		changed += 1
 	return changed
@@ -2495,6 +2541,19 @@ static func bind_cockpit(live: SkeletonModifier3D, pod: Node3D) -> void:
 	live.bind_cockpit_controls(controls)
 
 
+## The face answers every shot alike. The body takes it as that weapon pushes.
+func pilot_shot(weapon: String, from: Vector3, to: Vector3) -> void:
+	var fleet: Object = _combat_cached if is_instance_valid(_combat_cached) else null
+	var last: Dictionary = fleet.get("last_shot") if fleet != null and "last_shot" in fleet else {}
+	var power := WeaponRecoil.strength(String(last.get("kind", "plain")))
+	for rec: Dictionary in _players.values():
+		var live: PilotLiveliness = rec.get("liveliness")
+		if is_instance_valid(live):
+			live.trigger_shot(weapon, to - from, power)
+		if is_instance_valid(rec.get("pilot")):
+			var _seen := PilotReactions.drive_reaction(rec["pilot"], "shot_fired", String(rec.get("class", "")))
+
+
 func pilot_impulse(event: String) -> int:
 	var moved := 0
 	for rec in _players.values():
@@ -2951,7 +3010,7 @@ class ChunkBatch extends InstanceBuffer:
 		if not chunk.is_queued_for_deletion():
 			chunk.mesh = loose_mesh
 			chunk.material_override = null
-			chunk.layers = 1
+			PictureLayers.put(chunk, 1)
 
 
 func dress_chunk(chunk: MeshInstance3D) -> void:
@@ -3065,18 +3124,18 @@ func _cap_accretion_meshes(aid: int) -> void:
 	var budget := MAX_ACCRETION_MESHES
 	if total <= budget:
 		for m in hardware:
-			m.layers = int(m.get_meta("hero_saved_layers", 1))
+			PictureLayers.put(m, int(m.get_meta("hero_saved_layers", 1)))
 		for m in feet:
-			m.layers = int(m.get_meta("hero_saved_layers", 1))
+			PictureLayers.put(m, int(m.get_meta("hero_saved_layers", 1)))
 		return
 	var keep_hw := mini(hardware.size(), budget)
 	var hw_start := hardware.size() - keep_hw
 	for i in hardware.size():
-		hardware[i].layers = int(hardware[i].get_meta("hero_saved_layers", 1)) if i >= hw_start else 0
+		PictureLayers.put(hardware[i], int(hardware[i].get_meta("hero_saved_layers", 1)) if i >= hw_start else 0)
 	var keep_feet := maxi(0, budget - keep_hw)
 	var feet_start := feet.size() - keep_feet
 	for i in feet.size():
-		feet[i].layers = int(feet[i].get_meta("hero_saved_layers", 1)) if i >= feet_start else 0
+		PictureLayers.put(feet[i], int(feet[i].get_meta("hero_saved_layers", 1)) if i >= feet_start else 0)
 
 
 func _tuck_chunks() -> void:
@@ -3128,7 +3187,9 @@ func _dress_gate(gate) -> void:
 			var plate := MeshInstance3D.new()
 			plate.name = "HeroPlate" + String(child.name).trim_prefix("Glyph")
 			plate.mesh = plate_mesh
-			plate.position = (child as Sprite3D).position + Vector3(0.0, 0.0, -0.14)
+			# As large as its mark, and far enough behind that the mark never cuts into it as it turns to the camera.
+			plate.position = (child as Sprite3D).position + Vector3(0.0, 0.0, -GATE_PLATE_BACK_M)
+			plate.scale = Vector3.ONE * RewardGates.GLYPH_SEEN_M / GATE_PLATE_M
 			gate.add_child(plate)
 			paint(plate, tints)
 
@@ -3420,6 +3481,10 @@ func _dress_warden_body(warden) -> void:
 			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel, rec.zinc)
 			for piece: Dictionary in rec.pieces:
 				WonPieces.stand_ready(piece.mesh, warden)
+	elif "loses_fingers" in WARDEN_BODIES[kind] and rec.skeleton != null:
+		rec.pieces = _loose_fingers(rec.skeleton, rec.materials.ancient_enamel)
+		for piece: Dictionary in rec.pieces:
+			WonPieces.stand_ready(piece.mesh, warden)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
@@ -3573,7 +3638,8 @@ func start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
 			continue
 		# Told twice while it runs, Godot plays on: the second hit would show nothing. How he stands and works may go on.
 		if player.is_playing() and player.current_animation == clip and not clip in WARDEN_STEADY:
-			player.stop(true)
+			PoseEase.again(player, clip, WARDEN_AGAIN_S)
+			continue
 		player.play(clip, blend)
 
 
@@ -3788,6 +3854,10 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 			var player: AnimationPlayer = rec.players[0]
 			if player.has_animation(clip):
 				entry = {"pose": _clip_end_pose(player.get_animation(clip), rec.skeleton, bones)}
+			if rec.has("pieces") and _at_ball(rec.warden):
+				var torn_from: Skeleton3D = rec.skeleton
+				entry["torn"] = torn_from.find_bone(TORN_FROM % digit)
+				_fly_piece(rec.warden, rec.pieces[n - 1])
 			rec.dark.append(finger.seam)
 	entry["clip"] = clip
 	rec.lost.append(entry)
@@ -3803,14 +3873,7 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 # Of every ring he can lose, the cells that fly on with the ball. Cut while he hangs there, so no blow waits for it.
 func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D, zinc: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var view: MeshInstance3D = null
-	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
-		if part.skin != null:
-			view = part
-	var coat := WonPieces.coat_of(enamel, LOOSE_M)
-	coat.emission = Palette.LEDGER_CREAM
-	PaintKeep.hold(coat)
-	var worn := {enamel: coat}
+	var worn := {enamel: _loose_coat(enamel)}
 	for ring: String in WARDEN_BODIES.swarm.shed_rings:
 		var bones: Array[String] = []
 		var spots := PackedVector3Array()
@@ -3821,19 +3884,50 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D, zinc: bool) -> Ar
 			faces += spots[-1].slide(Vector3.UP)
 			for part in skel.get_bone_children(cell):
 				bones.append(skel.get_bone_name(part))
-		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat, zinc)
-		var lamps := {}
-		for i in mesh.get_surface_count():
-			var lamp := mesh.surface_get_material(i) as StandardMaterial3D
-			if lamp == null or lamp == coat:
-				continue
-			if not worn.has(lamp):
-				worn[lamp] = WonPieces.coat_of(lamp, LOOSE_M)
-				PaintKeep.hold(worn[lamp])
-			mesh.surface_set_material(i, worn[lamp])
-			lamps[lamp] = worn[lamp]
-		out.append({"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps})
+		out.append(_loose_piece(skel, bones, spots, faces, enamel, worn, zinc))
 	return out
+
+
+# Of each finger the hand can lose, in the order he loses them, what breaks off at the joint.
+func _loose_fingers(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var worn := {enamel: _loose_coat(enamel)}
+	for finger: Dictionary in MIND_CHUNK_FINGERS:
+		var joint := skel.find_bone(TORN_FROM % String(finger.seam).right(1))
+		var bones: Array[String] = [skel.get_bone_name(joint)]
+		for tip in skel.get_bone_children(joint):
+			bones.append(skel.get_bone_name(tip))
+		# It lies across the picture, so that it turns over end over end.
+		out.append(_loose_piece(skel, bones, PackedVector3Array(), Vector3.RIGHT, enamel, worn, false))
+	return out
+
+
+static func _loose_coat(enamel: StandardMaterial3D) -> StandardMaterial3D:
+	var coat := WonPieces.coat_of(enamel, LOOSE_M)
+	coat.emission = Palette.LEDGER_CREAM
+	PaintKeep.hold(coat)
+	return coat
+
+
+# `worn`: for each of his paints the copy that his loose pieces wear. It grows with what a piece needs.
+static func _loose_piece(skel: Skeleton3D, bones: Array[String], spots: PackedVector3Array, faces: Vector3, enamel: StandardMaterial3D, worn: Dictionary, zinc: bool) -> Dictionary:
+	var view: MeshInstance3D = null
+	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
+		if part.skin != null:
+			view = part
+	var coat: StandardMaterial3D = worn[enamel]
+	var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat, zinc)
+	var lamps := {}
+	for i in mesh.get_surface_count():
+		var lamp := mesh.surface_get_material(i) as StandardMaterial3D
+		if lamp == null or lamp == coat:
+			continue
+		if not worn.has(lamp):
+			worn[lamp] = WonPieces.coat_of(lamp, LOOSE_M)
+			PaintKeep.hold(worn[lamp])
+		mesh.surface_set_material(i, worn[lamp])
+		lamps[lamp] = worn[lamp]
+	return {"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps}
 
 
 # Whether the ball is at him. The pit's Warden can lose a piece to the hook or to his own fall, far from the ball: nothing
@@ -3899,6 +3993,7 @@ func _hold_body(id: int) -> void:
 			_seams_out(rec)
 		"mind":
 			_hold_mind(rec, current, falling)
+			_keep_torn(rec)
 
 
 # The wreck of the zinc Warden keeps the cells he wore, where the clip would throw them all off; a few tear away (_throw_cells).
@@ -3964,6 +4059,14 @@ func _seams_out(rec: Dictionary) -> void:
 	for i in lamps.size():
 		if rec.lain * lamps.size() >= HIVE_LAMPS_OUT_S * i:
 			rec.skeleton.set_bone_pose_scale(lamps[i], Vector3.ZERO)
+
+
+# What is torn off stays off, whatever his clips and his signs do with the finger.
+func _keep_torn(rec: Dictionary) -> void:
+	var skel: Skeleton3D = rec.skeleton
+	for entry: Dictionary in rec.lost:
+		if entry.has("torn"):
+			skel.set_bone_pose_scale(entry.torn, Vector3.ZERO)
 
 
 func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
@@ -5059,7 +5162,7 @@ func _restore_warden(rec: Dictionary, keep_flights := false) -> void:
 		_restore_mast()
 	for item in rec.hidden:
 		if is_instance_valid(item.mesh):
-			item.mesh.layers = item.layers
+			PictureLayers.put(item.mesh, item.layers)
 			item.mesh.cast_shadow = item.shadow
 	if is_instance_valid(rec.warden):
 		rec.warden.remove_cracks(rec.cracks)
@@ -5112,7 +5215,7 @@ func _dress_mast(warden) -> void:
 				var visual := _mast_visual(beam, support, child)
 				visual.position = (start + end) * 0.5
 				visual.rotation.z = -atan2(end.x - start.x, end.y - start.y)
-		child.layers = 0
+		PictureLayers.put(child, 0)
 		child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return
 
@@ -5131,7 +5234,7 @@ func _mast_visual(mesh: Mesh, parent: Node3D, original: MeshInstance3D) -> MeshI
 	var visual := MeshInstance3D.new()
 	visual.mesh = mesh
 	visual.material_override = original.material_override
-	visual.layers = original.layers
+	PictureLayers.put(visual, original.layers)
 	visual.cast_shadow = original.cast_shadow
 	parent.add_child(visual)
 	return visual
@@ -5141,7 +5244,7 @@ func _restore_mast() -> void:
 	if _mast.is_empty():
 		return
 	if is_instance_valid(_mast.mesh):
-		_mast.mesh.layers = _mast.layers
+		PictureLayers.put(_mast.mesh, _mast.layers)
 		_mast.mesh.cast_shadow = _mast.shadow
 	if is_instance_valid(_mast.root):
 		_mast.root.get_parent().remove_child(_mast.root)

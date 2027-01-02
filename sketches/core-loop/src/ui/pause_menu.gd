@@ -13,7 +13,6 @@ const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
 const SettingRow := preload("res://src/ui/setting_row.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
-const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const LAYER := 6
@@ -46,7 +45,7 @@ var store
 
 var _root: Control
 var _content: VBoxContainer
-var _menu_frame: PanelContainer
+var _list: VBoxContainer
 var _note: Label
 var _page
 var _in_settings := false
@@ -103,26 +102,23 @@ func setup(game_ref) -> void:
 	_note.add_theme_color_override("font_color", Palette.SAND)
 	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(_note)
-	_menu_frame = PanelContainer.new()
-	_menu_frame.name = "PauseDeckPlate"
-	_menu_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_menu_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(_menu_frame, UiTokens.Hand.ROGUE, UiTokens.GAP_XXL, UiTokens.GAP_XL)
-	_content.add_child(_menu_frame)
-	var rows_box := VBoxContainer.new()
-	rows_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	rows_box.add_theme_constant_override("separation", UiTokens.GAP_M)
-	rows_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_menu_frame.add_child(rows_box)
+	_list = VBoxContainer.new()
+	_list.name = "PauseRows"
+	_list.alignment = BoxContainer.ALIGNMENT_CENTER
+	_list.add_theme_constant_override("separation", UiTokens.GAP_M)
+	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content.add_child(_list)
 	for spec in ROWS:
 		var row_key := _key_for_row(spec)
 		var row: ChoiceButton = SettingRow.new(spec["id"], row_key, spec["words"]) if spec["id"] in VALUE_ROWS \
 			else ChoiceButton.new(spec["id"], row_key, spec["words"])
 		row.set_hand(UiTokens.Hand.ROGUE)
+		# Every key still works; only the way out is worth a picture of one.
+		row.bare = spec["id"] != "resume"
 		row.custom_minimum_size.x = WIDTH
 		row.pressed.connect(press.bind(spec["id"]))
 		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		rows_box.add_child(row)
+		_list.add_child(row)
 		_rows[spec["id"]] = row
 		_order.append(spec["id"])
 	build_read = BuildRead.new()
@@ -393,8 +389,7 @@ func _show_run_rows() -> void:
 
 func _enter_settings() -> void:
 	_in_settings = true
-	if _menu_frame != null:
-		_menu_frame.visible = false
+	_list.visible = false
 	for id in _order:
 		_rows[id].visible = false
 	build_read.visible = false
@@ -408,8 +403,7 @@ func _leave_settings(focus_settings: bool) -> void:
 		return
 	_in_settings = false
 	_page.visible = false
-	if _menu_frame != null:
-		_menu_frame.visible = true
+	_list.visible = true
 	for id in _order:
 		_rows[id].visible = true
 	build_read.visible = true
@@ -440,7 +434,7 @@ func column_width() -> float:
 	var width := WIDTH
 	for id in _order:
 		width = maxf(width, _rows[id].get_combined_minimum_size().x)
-	return width + _menu_frame.get_theme_stylebox("panel").get_minimum_size().x
+	return width
 
 
 func read(id: String) -> Dictionary:

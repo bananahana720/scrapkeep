@@ -580,8 +580,9 @@ def export_all():
     _export_glb(os.path.join(glb_dir, "w4_brush.glb"))
 
 
-if MODE == "views":
-    render_views()
-    check_tris()
-elif MODE == "export":
-    export_all()
+if __name__ == "__main__":
+    if MODE == "views":
+        render_views()
+        check_tris()
+    elif MODE == "export":
+        export_all()

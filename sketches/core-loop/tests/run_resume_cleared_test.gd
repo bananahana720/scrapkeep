@@ -14,7 +14,7 @@ const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 #   (a) a quit at the gates is before the exit: Continue replays the stage's entrance, so the
 #       stage's pickups cannot pay twice, and the gate pair comes back the same;
 #   (b) a quit in the flight continues at the next entrance with the stage's earnings, the gate
-#       part, the live trade memory and the stowed core landed as one of that stage's cores;
+#       part, and the live trade memory;
 #       stage_cleared fires once, and a pick the bay already opened is not opened again;
 #   (c) a Warden that vanishes, launched with no bay visit: the Continue opens the owed pick;
 #   (d) after the world's last stage, a quit in the boss fight continues in the arena with that
@@ -98,7 +98,7 @@ func _resume() -> bool:
 
 
 func _run() -> void:
-	# Stage 1: earn, mark the trade memory, stow a core, break the Warden.
+	# Stage 1: earn, mark the trade memory, break the Warden.
 	_game = _boot()
 	await _frames(2)
 	_game.flow.press_start()
@@ -113,12 +113,11 @@ func _run() -> void:
 	run.companion = model.to_dict()
 	run.add_core("test", Vector3.ZERO)
 	run.add_core("test", Vector3.ZERO)
-	var stowed: bool = run.stow_core()
 	run.add_part("boost_coil", "test")
 	run.add_cogs(321)
 	run.trade_memory["risk_taken"] = true
-	_report("stage 1 holds a Warden", _game.flow.sealed and is_instance_valid(_game.flow.warden) and stowed,
-		"sealed %s, stowed %s" % [_game.flow.sealed, stowed])
+	_report("stage 1 holds a Warden", _game.flow.sealed and is_instance_valid(_game.flow.warden),
+		"sealed %s" % _game.flow.sealed)
 	_break(_game)
 	await _frames(3)
 	var offer: Array = _offer_ids(_game)
@@ -139,7 +138,6 @@ func _run() -> void:
 	run.companion = model.to_dict()
 	run.add_core("test", Vector3.ZERO)
 	run.add_core("test", Vector3.ZERO)
-	run.stow_core()
 	run.add_part("boost_coil", "test")
 	run.add_cogs(321)
 	run.trade_memory["risk_taken"] = true
@@ -156,14 +154,14 @@ func _run() -> void:
 	_game.codex.mark_known("loaded_line")
 	_game.events.launched.emit(FLIGHT)
 	await _frames(1)
-	var earned := {"cogs": run.cogs, "parts": Array(run.parts), "seat": run.core_seat, "picks": Array(tree.picks)}
+	var earned := {"cogs": run.cogs, "parts": Array(run.parts), "picks": Array(tree.picks)}
 	disk = _disk()
 	_report("the launch saves the cleared stage", _game.flow.state_name() == "launch" and bool(disk.get("cleared", false))
 		and int(disk.get("stage", 0)) == 1 and int(disk.get("cogs", -1)) == earned["cogs"] and Array(disk.get("parts", [])) == earned["parts"]
-		and earned["parts"].has(gate_part) and int(disk.get("carried_core", 0)) == 1 and bool(disk.get("pick_opened", false))
+		and earned["parts"].has(gate_part) and bool(disk.get("pick_opened", false))
 		and bool(disk.get("trade_memory", {}).get("risk_taken", false)),
-		"flow %s; disk cleared %s stage %s cogs %s parts %s carried %s pick_opened %s risk %s; earned %s" % [_game.flow.state_name(),
-			disk.get("cleared"), disk.get("stage"), disk.get("cogs"), disk.get("parts"), disk.get("carried_core"),
+		"flow %s; disk cleared %s stage %s cogs %s parts %s pick_opened %s risk %s; earned %s" % [_game.flow.state_name(),
+			disk.get("cleared"), disk.get("stage"), disk.get("cogs"), disk.get("parts"),
 			disk.get("pick_opened"), disk.get("trade_memory", {}).get("risk_taken"), earned])
 	_game.free()
 
@@ -187,11 +185,8 @@ func _run() -> void:
 		and bool(run.trade_memory.get("risk_taken", false)) and _cleared_count == 1,
 		"resumed %s at stage %d, flow %s, cogs %d parts %s picks %s risk %s, stage_cleared %d; earned %s" % [resumed, run.stage,
 			_game.flow.state_name(), run.cogs, Array(run.parts), Array(tree.picks), run.trade_memory.get("risk_taken"), _cleared_count, earned])
-	_report("the stowed core lands and the bay's pick is not opened twice", run.carried_core == 0 and run.arrived_core == 1
-		and run.bonus_cores == 1 and int(tree.allowed) == allowed and int(disk.get("arrived_core", 0)) == 1
-		and not disk.get("cleared", false) and not disk.has("carried_core"),
-		"carried %d arrived %d bonus %d, tree allowed %d (saved %d); disk arrived %s cleared %s carried %s" % [run.carried_core,
-			run.arrived_core, run.bonus_cores, int(tree.allowed), allowed, disk.get("arrived_core"), disk.get("cleared"), disk.get("carried_core")])
+	_report("no core is left and the bay's pick is not opened twice", run.bonus_cores == 0 and int(tree.allowed) == allowed and not disk.get("cleared", false),
+		"bonus %d, tree allowed %d (saved %d); disk cleared %s" % [run.bonus_cores, int(tree.allowed), allowed, disk.get("cleared")])
 
 	var bad_marks := disk.duplicate(true)
 	bad_marks["codex_run"] = {"seen": ["loaded_line", false], "found": []}

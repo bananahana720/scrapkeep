@@ -87,6 +87,8 @@ func _run() -> void:
 	t.check("through the hole the run is won, once", said == ["radio_back", "won"] and flow.state == flow.VICTORY and not boss.active(), str(said))
 	boss.exit_arena()
 	t.check("afterwards nothing of the fight is left", boss.fight == null)
+	for i: int in 12:
+		await process_frame
 	t.check("and so is the screen", game.hud.edge_markers.modulate.a == 1.0, str(game.hud.edge_markers.modulate.a))
 	if T.plant_active("--plant-told"):
 		game.run.stage = 6

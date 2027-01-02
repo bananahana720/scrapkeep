@@ -53,13 +53,14 @@ const MACHINE_MOUNT_Y := {
 	"line_cutter": 0.68,
 	"anchor_crew": 3.09,
 	"kite_drone": 1.42,
-	"ballast_heavy": 1.88,
-	"gap_net": 3.78,
+	"ballast_heavy": 0.66,
+	"gap_net": 3.02,
 }
 # Kinds whose bolted attachment rides on a moving body bone instead of the static hull.
 const MOUNT_BONE := {
 	"ramp_flipper": "RampPlate",
 	"anchor_crew": "AnchorMast",
+	"gap_net": "NetMast",
 }
 
 
@@ -528,6 +529,13 @@ static func _point_plate(tool: SurfaceTool, on: Transform3D, wide: float, high: 
 			tool.set_normal(on.basis * out)
 			tool.set_uv(Vector2(corners[c].x + corners[c].z, corners[c].y))
 			tool.add_vertex(on * corners[c])
+
+
+# For one that wears another sign over its head.
+static func hide_mark(body: Node3D) -> void:
+	var mark := body.find_child("EliteMark", true, false) as Node3D
+	if mark != null:
+		mark.visible = false
 
 
 static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius := 1.8, half_height := 1.6, flash_guarded := false, mount_y := INF) -> Node3D:

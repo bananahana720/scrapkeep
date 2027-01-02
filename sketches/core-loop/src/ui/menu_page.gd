@@ -6,6 +6,7 @@ const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const OPEN_FADE := 0.12
+const OPEN_FROM := 0.78
 
 var back: Button
 var audio: Variant = null
@@ -27,7 +28,7 @@ func _play_open_transition() -> void:
 	if UiTokens.reduced_motion:
 		modulate.a = 1.0
 		return
-	modulate.a = 0.78
+	modulate.a = OPEN_FROM
 	_open_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var _fade := _open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
 

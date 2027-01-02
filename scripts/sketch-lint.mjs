@@ -41,6 +41,7 @@ import { COLOUR_KEEPS_RULES, lintColourKeeps } from "./colour-keeps.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
 import { lintBallHarm } from "./ball-harm.mjs";
+import { lintPictureLayers } from "./picture-layers.mjs";
 import { lintPlaceBus } from "./place-bus.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
 import { lintGrain, lintLensOrder } from "./near-lens-paint.mjs";
@@ -62,6 +63,7 @@ import {
 } from "./symbol-integrity-check.mjs";
 import {
   lintColourMeanings,
+  lintCopiedFunctions,
   lintIdentityValue,
   lintNewWorldCost,
   lintEventRows,
@@ -129,6 +131,7 @@ const COUNT_BASELINED_RULES = [
   "L71",
   "L72",
   "L73",
+  "L83",
   ...Object.values(COLOUR_KEEPS_RULES),
 ];
 const MAX_QUARANTINE = 0;
@@ -776,6 +779,59 @@ function findUnsafePlaceHelpers(maskedLines) {
     if (unsafeIndices.length > 0) helpers.set(fnName, unsafeIndices);
   }
   return helpers;
+}
+
+// quirk: an export skips every assert, and its folders list imported files as NAME.import and packed ones as NAME.remap.
+// quirk: these files list only .json, a folder of the player's, or the music.
+export const FOLDER_READERS = [
+  "src/core/content_registry.gd",
+  "src/core/scrapbook_store.gd",
+  "src/game.gd",
+  "src/presentation/music_credit.gd",
+  "src/presentation/park_assets.gd",
+  "src/world/pockets/pocket_library.gd",
+];
+const debugOnly =
+  /\b(?:OS\.is_debug_build\(\)|EngineDebugger\b|OS\.has_feature\(\s*["'](?:debug|release|template)\w*["'])/;
+const folderRead = /\bDirAccess\.(?:open|get_files_at|get_directories_at)\(/;
+const assertWork =
+  /(?:\.|\b)(?:connect|append|append_array|assign|clear|emit|erase|insert|_?load\w*|make_dir\w*|merge|pop_\w+|push_\w+|remove\w*|resize|save\w*|set|start|store_\w+|add_\w+|set_\w+)\s*\(/;
+
+function assertsAt(masked) {
+  return [...masked.matchAll(/\bassert\s*\(/g)].map(({ index, 0: call }) => {
+    let end = index + call.length;
+    for (let open = 1; end < masked.length && open > 0; end++)
+      open += masked[end] === "(" ? 1 : masked[end] === ")" ? -1 : 0;
+    const line = masked.slice(0, index).split("\n").length;
+    return { line, inside: masked.slice(index + call.length, end) };
+  });
+}
+
+export function lintExportOnly(file, rel, text) {
+  if (!rel.startsWith("src/") || rel.startsWith("src/dev/")) return [];
+  if (!/assert|DirAccess|is_debug_build|has_feature|EngineDebugger/.test(text)) return [];
+  const masked = maskGdStringsAndComments(text);
+  const raw = text.split("\n");
+  const working = new Set(
+    assertsAt(masked)
+      .filter(({ inside }) => assertWork.test(inside))
+      .map(({ line }) => line),
+  );
+  return masked.split("\n").flatMap((line, i) => {
+    const said = [];
+    if (working.has(i + 1))
+      said.push("an exported game skips the whole assert: do the work before it");
+    if (
+      debugOnly.test(line.includes("has_feature") ? raw[i] : line) &&
+      rel !== "src/core/game_events.gd"
+    )
+      said.push("this runs only in a debug build, so the player's game does something else");
+    if (folderRead.test(line) && !FOLDER_READERS.includes(rel))
+      said.push(
+        "an exported game's folders list NAME.import and NAME.remap: use ResourceLoader.list_directory, or add the file to FOLDER_READERS when it lists only .json or user://",
+      );
+    return said.map((message) => finding("export-only", file, i + 1, message));
+  });
 }
 
 export function lintL9(file, text, rel = "") {
@@ -1443,6 +1499,106 @@ export function lintL13(file, rel, text) {
     );
 }
 
+const CROWD_BASE = "src/combat/enemy.gd";
+const STEP_READ = String.raw`(?:[\w.]+\.)?get_physics_process_delta_time\(\)`;
+const ENGINE_STEPS = new Set(["_notification", "_physics_process"]);
+
+function crowdScripts(files) {
+  const byRel = new Map(files.map((file) => [file.rel, file]));
+  const reaches = (rel, seen) => {
+    if (rel === CROWD_BASE) return true;
+    const base = byRel.get(rel)?.text.match(/^extends\s+"res:\/\/([^"]+\.gd)"/m)?.[1];
+    return Boolean(base) && !seen.has(base) && reaches(base, seen.add(rel));
+  };
+  return files.filter((file) => file.rel.startsWith("src/combat/") && reaches(file.rel, new Set()));
+}
+
+function functionBodies(text) {
+  const bodies = new Map();
+  let body = null;
+  text.split("\n").forEach((raw, index) => {
+    const code = stripGdLineComment(raw).trimEnd();
+    const name = code.match(/^(?:static\s+)?func\s+(\w+)/)?.[1];
+    if (name) bodies.set(name, (body = []));
+    else if (/^\S/.test(code)) body = null;
+    else if (body && code) body.push({ code, number: index + 1 });
+  });
+  return bodies;
+}
+
+function drawingFunctions(bodies) {
+  const drawing = new Set([...bodies.keys()].filter((name) => name.startsWith("_pose")));
+  const callers = (name) => {
+    const use = new RegExp(String.raw`(?:(?<![\w.])|\bself\.)${name}\b`);
+    return [...bodies.keys()].filter(
+      (other) => other !== name && bodies.get(other).some((line) => use.test(line.code)),
+    );
+  };
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const name of bodies.keys()) {
+      if (drawing.has(name)) continue;
+      const from = callers(name);
+      if (from.length && from.every((other) => drawing.has(other))) {
+        drawing.add(name);
+        grew = true;
+      }
+    }
+  }
+  return drawing;
+}
+
+function countsByStep(code, locals) {
+  if (!/[+-]/.test(code)) return false;
+  const span = `(?:${[STEP_READ, ...[...locals].map((name) => String.raw`(?<![\w.])${name}\b`)].join("|")})`;
+  // quirk: Divided by the step, a push becomes the force of one step.
+  const line = code.replace(
+    new RegExp(String.raw`/\s*(?:maxf\(\s*)?${span}(?:\s*,[^()]*\))?`, "g"),
+    "/ 1",
+  );
+  const added = line.match(/(?<![\w.])[\w.]+\s*[+-]=(.*)$/);
+  if (added) return new RegExp(span).test(added[1]);
+  const set = line.match(/^\s*([\w.]+)\s*=(?!=)(.*)$/);
+  if (!set) return false;
+  const own = String.raw`(?<![\w.])${set[1].replaceAll(".", "\\.")}\b`;
+  const times = String.raw`(?:[\w.]+\s*\*\s*)?`;
+  return new RegExp(
+    String.raw`${own}\s*[+-]\s*${times}${span}|${span}(?:\s*\*\s*[\w.]+)?\s*\+\s*${own}`,
+  ).test(set[2]);
+}
+
+// quirk: A machine in a crowd decides only every few steps and gets the whole span as `delta`. A clock counted by
+// quirk: get_physics_process_delta_time() on that path takes the whole span for one step, and runs that much too slowly.
+export function lintL82(files) {
+  const local = new RegExp(
+    String.raw`^\s*(?:var\s+)?(\w+)\s*(?::\s*float\s*)?:?=\s*(?:(?:maxf|minf)\(\s*)?${STEP_READ}(?:\s*,.*\))?\s*$`,
+  );
+  return crowdScripts(files).flatMap((file) => {
+    if (!file.text.includes("get_physics_process_delta_time")) return [];
+    const bodies = functionBodies(file.text);
+    const drawing = drawingFunctions(bodies);
+    const found = [];
+    for (const [name, body] of bodies) {
+      if (drawing.has(name) || ENGINE_STEPS.has(name)) continue;
+      const locals = new Set();
+      for (const { code, number } of body) {
+        const read = code.match(local);
+        if (read) locals.add(read[1]);
+        else if (countsByStep(code, locals))
+          found.push(
+            finding(
+              "L82",
+              file.path,
+              number,
+              `${name}() counts time by one physics step, but in a crowd one decision spans many; count the delta the decision was given`,
+            ),
+          );
+      }
+    }
+    return found;
+  });
+}
+
 export const L14_STATIC_VAR_BASELINE = new Set([
   "src/boss/arena.gd:_ahead_bowl",
   "src/boss/arena.gd:_looks_warm",
@@ -1774,9 +1930,7 @@ export const L15_HZ_BASELINE = {
   "tests/camera_aim_rest_test.gd": 1,
   "tests/camera_glance_test.gd": 1,
   "tests/camera_tight_test.gd": 1,
-  "tests/camp_ring_test.gd": 1,
   "tests/camp_skee_test.gd": 1,
-  "tests/camp_trial_test.gd": 1,
   "tests/cannon_ultimate_test.gd": 1,
   "tests/cast_motion_test.gd": 1,
   "tests/challenge_dials_brindle_test.gd": 2,
@@ -3419,6 +3573,7 @@ function lintScripts(sketch) {
     findings.push(...lintL6(file.path, rel, file.text));
     findings.push(...lintL8(file.path, rel, file.text));
     findings.push(...lintL9(file.path, file.text, rel));
+    findings.push(...lintExportOnly(file.path, rel, file.text));
     findings.push(...lintL10(file.path, rel, file.text));
     findings.push(
       ...lintL11(file.path, rel, file.text, ID_COMPARE_LEGACY, ID_COMPARE_OWNERS, canonicalIds),
@@ -3610,9 +3765,11 @@ function lintTests(sketch, { skipModelCheck = false, trackedFiles = null } = {})
       [...testFiles, ...toolFiles].map((file) => [file.path.slice(relative.length + 1), file.text]),
     );
     const scripts = [...texts.keys()].filter((rel) => rel.endsWith(".gd"));
-    for (const { rule, rel, line, message, unconditional } of lintNames(scripts, (name) =>
-      texts.get(name),
-    ))
+    const read = (name) => texts.get(name);
+    for (const { rule, rel, line, message, unconditional } of [
+      ...lintNames(scripts, read),
+      ...lintPictureLayers(scripts, read, maskGdStringsAndComments),
+    ])
       findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
     findings.push(...lintOldMaps(testFiles, toolFiles, relative, scriptFiles));
   }
@@ -3826,6 +3983,8 @@ function lintPromises(directory, relative) {
     findings.push(...lintL72(file.path, file.rel, file.text));
   }
   findings.push(...lintL15SrcBaseline(seenSrcRels, relative));
+  findings.push(...lintL82(srcFiles));
+  findings.push(...lintCopiedFunctions(srcFiles));
   const metaState = collectMetaSymmetryState({ srcFiles, toolFiles });
   const prodDeadState = collectProdDeadState({ srcFiles, toolFiles, sceneFiles });
   const sums = {
@@ -3883,6 +4042,7 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
     ...lintColourKeeps(godotFiles, read),
     ...lintOldLook(godotFiles, read),
     ...lintPlaceBus(godotFiles, read),
+    ...lintPictureLayers(godotFiles, read, maskGdStringsAndComments),
     ...lintBallHarm(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
     ...lintLayeredTextures({

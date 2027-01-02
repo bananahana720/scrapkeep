@@ -136,7 +136,7 @@ func _build_tool() -> void:
 		_base_color = Color.WHITE
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
-		Palette.surface_grain(_material)
+		Palette.machine_grain(_material)
 		_jaw = Node3D.new()
 		_jaw.name = "PitJawPivot"
 		_visual_parent().add_child(_jaw)
@@ -306,6 +306,11 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	super(delta, desired)
 
 
+# In the ground it digs. Above it walks like any other.
+func _moves_own_way() -> bool:
+	return phase != Phase.ROAM or _flush or _leave_t < LEAVE_S
+
+
 # Back the way it came, or behind a ball that rolls on; sideways where the ground there does not serve.
 func _leave() -> void:
 	var here := _floor_point(global_position)
@@ -318,6 +323,7 @@ func _leave() -> void:
 		if absf(to.y - here.y) <= STEP and not _kept_off(to):
 			_leave_to = to
 			_leave_t = 0.0
+			soa_dirty = true
 			_dug_from = here
 			_jaw.top_level = true
 			_seat_jaw()
@@ -354,6 +360,7 @@ func _dig(to: Vector3, progress: float) -> void:
 # Level with the floor nothing rolls against it.
 func _set_flush(value: bool) -> void:
 	_flush = value
+	soa_dirty = true
 	set_collision_layer_value(3, not value and not is_dead())
 
 

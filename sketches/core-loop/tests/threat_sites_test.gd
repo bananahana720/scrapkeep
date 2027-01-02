@@ -28,6 +28,8 @@ const AUDIT := {
 	# mounted World 1 reactor splashes add overheat ring (INSTANT), flume jet lane (LANE), and dam
 	# vent ring (INSTANT) before the slag lane and pulse/counter rings.
 	"res://src/combat/warden.gd": ["LANE", "INSTANT", "INSTANT", "INSTANT", "INSTANT", "INSTANT"],
+	# The glazed Warden's fan, his lane and the low ring.
+	"res://src/combat/warden_glaze.gd": ["INSTANT", "LANE", "INSTANT"],
 	"res://src/combat/projectile.gd": ["PROJECTILE"],
 	# 2026-11-12 (FX-03): the phase beat's harmless previews come first in source order, a bone slag ring and a bone charge lane.
 	"res://src/boss/boss.gd": ["INSTANT", "LANE", "WAVE", "INSTANT", "INSTANT", "LANE", "LANE"],

@@ -85,6 +85,11 @@ func _initialize() -> void:
 	t.check("active_curses includes trade_stage_2", "trade_stage_2" in trade_run.active_curses(), str(trade_run.active_curses()))
 	trade_run.sync_curses()
 	t.eq("sync_curses keeps stack count deduplicated", trade_run.curse_stacks(), 2)
+	var _first := t.check("lift_curse takes one stack", trade_run.lift_curse() and trade_run.curse_stacks() == 1, str(trade_run.curses))
+	var _last := t.check("and the last one", trade_run.lift_curse() and trade_run.curse_stacks() == 0, str(trade_run.curses))
+	trade_run.sync_curses()
+	var _stays := t.check("a lifted curse does not come back out of the trade's book",
+		not trade_run.cursed() and trade_run.active_curses().is_empty() and not trade_run.lift_curse(), str(trade_run.trade_memory))
 
 	# Build.damage_mult & sync_curses wire RunState curse_damage_bonus into Tuning weapon_damage.
 	var cursed_run := _make_run(303)

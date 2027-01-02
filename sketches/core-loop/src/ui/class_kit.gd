@@ -59,25 +59,18 @@ const WORDS := {
 	"harpoon": "harpoon line",
 	"boost": "boost",
 	"bank_shot": "bank shot", "bank_arc": "bank arc", "cable_run": "cable run", "ball_lightning": "ball lightning", "outpost": "outpost",
-	"tradeoff_pylon_engineer": "Strong anchors, needs a surface.",
 	"line_drive": "line drive", "rail_vault": "rail vault", "foundry_cutter": "foundry cutter", "prism_cutter": "prism cutter", "juggernaut_drive": "juggernaut drive",
-	"tradeoff_runner_gunner": "Ignores knockback, still takes damage.",
 	"cable_charge": "cable charge", "cable_cluster": "cable cluster", "windhover": "hovering mortar",
 	"air_raid": "air raid", "minelayer": "minelayer",
-	"tradeoff_demolitions_caster": "Delayed blasts, needs fuse timing.",
 	"claw_drag": "claw drag", "claw_whirl": "claw whirl", "redjaw_rend": "redjaw rend", "rake_run": "rake run", "vice_leap": "vice leap",
-	"tradeoff_tarn": "Heavy claws, must fight close.",
 	"plate_audit": "audit trail", "plate_flywheel": "flywheel throw",
-	"tradeoff_tally": "Big payoff, must keep rolling.",
 	"cannon_lane_charge": "lane charge",
 	"cannon_fire_mission": "fire mission",
 	"cannon_creeping_barrage": "creeping barrage",
 	"cannon_plate_mortar": "plate mortar",
-	"tradeoff_remembered_cannon": "Long lanes, needs machines lined up.",
 	"forked_lead": "forked lead", "wire_skip": "wire skip",
 	"cross_connect": "cross connect", "ground_fault": "ground fault",
 	"jumper_splice": "jumper splice", "switchyard": "switch yard",
-	"tradeoff_line_splicer": "Hook again before the ring empties.",
 }
 
 const EXTRAS := {
@@ -97,10 +90,6 @@ const FANTASY := {
 	"remembered_cannon": "Fire downrange. Throws land like shells.",
 	"line_splicer": "Hook twice. String live wire.",
 }
-
-const DIFFICULTY := {"pylon_engineer": 3, "runner_gunner": 1, "demolitions_caster": 2, "tarn": 2, "tally": 3,
-	"remembered_cannon": 3, "line_splicer": 2}
-const DIFFICULTY_MAX := 3
 
 
 static func _verb_key(verb: String, live: bool) -> String:
@@ -214,16 +203,3 @@ static func fantasy(def) -> String:
 	var pitch: String = def.pitch
 	var stop := pitch.find(". ")
 	return pitch.left(stop + 1) if stop >= 0 else pitch
-
-
-static func difficulty(def) -> int:
-	return DIFFICULTY.get(def.id, 2) if def != null else 0
-
-
-static func role_line(def) -> String:
-	var species := String(def.species)
-	return species.left(1).to_upper() + species.substr(1) if species != "" else String(def.role)
-
-
-static func tradeoff(def) -> String:
-	return WORDS.get("tradeoff_" + String(def.id), "") if def != null else ""

@@ -220,6 +220,12 @@ export const PATH_RULES = [
     tests: ["tests/park_anchors_test.gd"],
   },
   {
+    // quirk: a machine's shadow has a shape of its own, made from the model by tools/machine_shadow_bake.gd.
+    name: "machine shadows",
+    match: /^assets\/models\/machines\/[^/]+\.(?:glb|res)$|^tools\/machine_shadow_bake\.gd$/,
+    tests: ["tests/machine_shadow_test.gd"],
+  },
+  {
     name: "isle tip solid",
     match: /^assets\/models\/park\/landmark_sky_island(?:_tip)?\.glb$/,
     tests: ["tests/isle_tip_solid_test.gd"],
@@ -676,7 +682,11 @@ export function addFitting(
       tier: 2,
       ...prior,
       fits: count,
-      why: prior?.required ? prior.why : `fits the change best, place ${count}`,
+      // quirk: plan() never leaves out a changed test, and it knows one only by this word.
+      why:
+        prior?.required || prior?.why === "changed"
+          ? prior.why
+          : `fits the change best, place ${count}`,
     });
   }
   return count;
@@ -715,6 +725,7 @@ export function plan({
   bots: knownBots = () => false,
   allowBots = false,
   tooLong = () => false,
+  apart = () => false,
 }) {
   const bots = (row) =>
     row.required !== true &&
@@ -728,8 +739,12 @@ export function plan({
   const longRows = rows.filter(
     (row) => !bots(row) && !row.required && row.why !== "changed" && tooLong(row.test),
   );
+  // quirk: a changed test is never left out; one that outlasts this run is handed to a machine of its own.
+  const aloneRows = rows.filter(
+    (row) => !bots(row) && !row.required && row.why === "changed" && apart(row.test),
+  );
   const runnable = rows
-    .filter((row) => !bots(row) && !longRows.includes(row))
+    .filter((row) => !bots(row) && !longRows.includes(row) && !aloneRows.includes(row))
     .sort(
       (a, b) =>
         priorityRank(a) - priorityRank(b) ||
@@ -761,6 +776,7 @@ export function plan({
     parallel: kept.filter((row) => !solo(row.test)).sort(parallelOrder),
     solo: kept.filter((row) => solo(row.test)).sort(soloOrder),
     deferred,
+    alone: aloneRows.map((row) => row.test).sort(),
     bots: botRows.map((row) => row.test).sort(),
     estimateMs: Math.round(spent),
   };
@@ -987,6 +1003,9 @@ export function settleLedgerFlake(verdict, runs) {
   if (runs.some((run) => run.ok)) return { kind: "flaky", newChecks: [], ledger: true };
   return { ...verdict, ledgerRuns: runs.length };
 }
+
+// quirk: where a full run follows, a second try beside other games only loses time: in 56 jobs it ended 0 of 15 tests.
+export const oneStopIsFinal = ({ full = null, owe = null }) => full !== null || owe !== null;
 
 export async function confirmFailure({
   first,
@@ -1434,7 +1453,8 @@ function readTimings() {
 export function timingsFromReceipt(receipt) {
   const tests = {};
   for (const row of receipt.results ?? []) {
-    if (!row.ok) continue;
+    // quirk: beside other games a solo test takes up to twice its time.
+    if (!row.ok || row.beside) continue;
     const text = String(row.test ?? row.label ?? "");
     const match = /(?:^|res:\/\/)(tests\/[^ ]+\.gd)$/.exec(text);
     const name = match ? match[1] : /^[a-z0-9_]+$/.test(text) ? `tests/${text}.gd` : null;
@@ -2071,8 +2091,37 @@ export function idleWork(jobs, { inLane, shouldStop, run }) {
         });
       }
     },
+    async again(isOpen) {
+      for (const job of jobs)
+        if (done.has(job) && isOpen(done.get(job)) && !shouldStop()) done.set(job, await run(job));
+    },
     results: () => jobs.filter((job) => done.has(job)).map((job) => done.get(job)),
   };
+}
+
+// quirk: a solo test used to hold a whole machine, for 40 % of the time a batch spent on its tests. Beside other games
+// quirk: only its pass counts. Whatever else comes out is thrown away, and the test plays alone afterwards.
+// quirk: measured on GitHub, they took 1.5 to 2.2 times as long beside three others, on the same work. So a test that
+// quirk: would outlast its limit alone outlasts this one too. The extra time is only for a test that had company.
+export const BESIDE_LIMIT = 1.5;
+
+export function soloBeside(rows, { inLane, shouldStop, run, passed, log, doubt = () => null }) {
+  const done = new Set();
+  const longestFirst = [...rows].sort((a, b) => b.ms - a.ms);
+  const { work } = idleWork(longestFirst, {
+    inLane,
+    shouldStop,
+    run: async (row) => {
+      const result = await run(row);
+      const why = result.ok ? doubt(row, result) : result.reason;
+      if (!why) {
+        done.add(row);
+        await passed({ ...result, beside: true });
+      } else if (!result.killed)
+        log(`  ${row.test} did not pass beside other games (${why}); it plays alone next`);
+    },
+  });
+  return { work, left: () => rows.filter((row) => !done.has(row)) };
 }
 
 export function cacheableBaseRun(run) {
@@ -2644,7 +2693,11 @@ async function runMain(registerCleanup) {
     writeJsonAtomic(file, receipt);
     log(`receipt ${file}`);
     if (options.owe)
-      writeJsonAtomic(path.resolve(options.owe), { head: headSha, tests: receipt.owed ?? [] });
+      writeJsonAtomic(path.resolve(options.owe), {
+        head: headSha,
+        tests: receipt.owed ?? [],
+        alone: receipt.owed_alone ?? [],
+      });
     const onlyUnjudged = !receipt.ok && receipt.stages.every((row) => row.ok || row.no_verdict);
     log(
       `sketch:fast ${onlyUnjudged ? "NO VERDICT" : receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.`,
@@ -2883,6 +2936,9 @@ async function runMain(registerCleanup) {
       solo: (test) => isSolo(sourceOf(sketchDir, test)),
       bots: (test) => isBot(sourceOf(sketchDir, test)),
       tooLong,
+      apart: (test) =>
+        options.owe !== null &&
+        outlastsPull(sourceOf(sketchDir, test), timings[test], PULL_LIMIT_MS),
     });
     const shares = shareFiles(known.rows.map(({ test, text }) => [test, text]));
     const all = guardedButUnplayed({
@@ -2893,8 +2949,12 @@ async function runMain(registerCleanup) {
         !isBot(sourceOf(sketchDir, test)) &&
         (shares.has(test) || timings[test] > FIT_MAX_MS || tooLong(test)),
     });
-    const { index: part, total } = options.shard ?? { index: 1, total: 1 };
-    receipt.owed = all.filter((_, at) => at % total === part - 1);
+    // quirk: every shard sees the same list here, and the workflow gives each of these tests a machine of its own.
+    receipt.owed_alone = [...new Set([...lanePlan.alone, ...all])];
+    if (lanePlan.alone.length)
+      log(
+        `they changed and are too long for this run, so each gets its own: ${lanePlan.alone.join(", ")}`,
+      );
     if (all.length)
       log(
         `they guard what changed and are not in this run, so each is owed one to its end: ${all.join(", ")}`,
@@ -3270,7 +3330,7 @@ async function runMain(registerCleanup) {
     return confirmFailure({
       first,
       baseCheck: options.baseCheck,
-      stoppedIsFinal: options.full !== null,
+      stoppedIsFinal: oneStopIsFinal(options),
       rerunHead: () => {
         log(`  rerunning ${first.test}${solo ? " alone" : ""} (${first.reason})`);
         return godot(sketchDir, first.test, timeoutMs);
@@ -3303,6 +3363,7 @@ async function runMain(registerCleanup) {
       signal: result.signal ?? null,
       failing: (result.checks ?? []).length,
       ms: result.ms,
+      ...(result.beside ? { beside: true } : {}),
       reason: cut ? "lane stopped" : result.reason,
       stopped: cut,
       quarantined,
@@ -3442,6 +3503,25 @@ async function runMain(registerCleanup) {
     };
   };
   const plants = idleWork(plantWork.jobs, { inLane, shouldStop, run: judgePlant });
+  const beside = soloBeside(options.ciGodotOnly ? lanePlan.solo : [], {
+    inLane,
+    shouldStop,
+    run: (row) =>
+      runGodot(sketchDir, row.test, limitFor(row.test) * BESIDE_LIMIT).then(keepRed("beside")),
+    // quirk: games only get fewer here, so company at the end means company all along.
+    doubt: (row, { ms }) => {
+      if (ms > limitFor(row.test) && running.size === 0) return "over its limit, without company";
+      const slow = slowNewTests(
+        [{ test: row.test, ok: true, ms }],
+        newTests,
+        (test) => sourceOf(sketchDir, test),
+        options,
+      );
+      return slow.length > 0 ? "long for a new test, and only its time alone counts" : null;
+    },
+    passed: handle,
+    log,
+  });
   const bootPromise = runBootHere
     ? runBootTask({
         inLane,
@@ -3457,16 +3537,26 @@ async function runMain(registerCleanup) {
     : Promise.resolve({ ok: true, killed: false });
   await Promise.all([
     bootPromise,
-    ...Array.from({ length: Math.min(width, queue.length + plantWork.jobs.length) }, async () => {
+    ...Array.from({ length: width }, async () => {
       await worker();
+      await beside.work();
       await plants.work();
     }),
   ]);
   if (bootFailed) finish();
-  for (const row of lanePlan.solo) {
+  const alone = options.ciGodotOnly && !shouldStop() ? beside.left() : lanePlan.solo;
+  if (options.ciGodotOnly && lanePlan.solo.length > 0 && !shouldStop()) {
+    receipt.played_again_alone = alone.map((row) => row.test);
+    log(
+      `solo tests: ${lanePlan.solo.length - alone.length} of ${lanePlan.solo.length} passed beside other games${alone.length ? `; again alone: ${receipt.played_again_alone.join(", ")}` : ""}`,
+    );
+  }
+  for (const row of alone) {
     if (shouldStop()) break;
     await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
+  // quirk: a planted fault that ran out of time beside other games has shown nothing yet, so it plays once more, alone.
+  if (options.ciGodotOnly) await plants.again((row) => row.stopped === true);
   receipt.results = results;
   receipt.quarantined = results
     .filter((row) => row.quarantined)
@@ -3521,8 +3611,13 @@ async function runMain(registerCleanup) {
       xpasses: receipt.ledger_xpasses,
     });
   }
-  if (!namedMode && results.some(({ test }) => newTests.has(test))) {
-    const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test), options);
+  // quirk: a new test that is played elsewhere for its length has to say why it is slow as well.
+  const judged = [
+    ...results,
+    ...(lanePlan.alone ?? []).map((test) => ({ test, ok: true, ms: PULL_LIMIT_MS })),
+  ];
+  if (!namedMode && judged.some(({ test }) => newTests.has(test))) {
+    const slow = slowNewTests(judged, newTests, (test) => sourceOf(sketchDir, test), options);
     const { ok, note } = slowTestsVerdict(slow, options);
     stage("new tests are quick", ok, { note });
   }
@@ -3536,7 +3631,7 @@ async function runMain(registerCleanup) {
     receipt.owed = [...new Set([...(receipt.owed ?? []), ...noVerdict])];
     const told = options.full
       ? "no end even in a full run, so nothing is shown. Split them"
-      : "stopped at the time limit twice. This is open, not harmless: split them or show a full run";
+      : `stopped at the time limit${options.owe === null ? " twice" : ""}. This is open, not harmless: split them or show a full run`;
     stage("tests", options.owe !== null, {
       note: `${told}: ${noVerdict.join(", ")}`,
       no_verdict: true,

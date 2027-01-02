@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+stencil_mode write, compare_always, 128;
 
 // Anything people built and wore out. The mesh says what each face is made of
 // (tools/blender/machines/kit.py), the scans say what that looks like, and nothing here knows where

@@ -17,6 +17,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const PinHash := preload("res://tests/support/pin_hash.gd")
 const LitterKits := preload("res://src/presentation/litter_kits.gd")
 
+# 2027-01-02 stages 2 and 4 re-recorded: four hidden places moved clear of cliffs take their scatter keep-outs and ground along; the others unchanged.
 # 2026-12-31 stages 5 and 6 re-recorded: new things to smash, two decks and four posts join the scatter keep-out; stages 1 to 4 unchanged.
 # Stage -> [map, batch count], from the 7dbdebae builder; the hashes below are the old exact pins.
 # 2026-11-23 stage 1 re-recorded (E1-05b, w46/e1-05b-pump-yard-shelf on stage/alpha-w46 6286c6007): the Pump Yard shelf
@@ -78,12 +79,13 @@ const LitterKits := preload("res://src/presentation/litter_kits.gd")
 # 2026-12-31 stage 4 re-recorded: eight swells of old lava stand on the flat floor and keep the loose rubble off; the others unchanged.
 # 2026-12-31 stage 3 re-recorded: crests and banked turns on the flat pit floor give 33 more loose pieces a seat.
 # 2026-12-31 stage 4 again: the trenches by the great room are wider and shallower, so 873 loose pieces lie there now, 15 fewer than before the swells and the trenches.
+# 2027-01-02 stage 5 re-recorded: the road breaks off over a gap, so the ground and its litter moved. 1816 pieces, 1845 before, none in the air.
 const PINS := {
 	1: ["park_dam", 940],
 	2: ["park_flume", 1226],
 	3: ["park_pit", 1043],
 	4: ["park_sinkhole", 873],
-	5: ["park_islands", 770],
+	5: ["park_islands", 802],
 	6: ["park_crown", 618],
 }
 

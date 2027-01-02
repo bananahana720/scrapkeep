@@ -1,6 +1,6 @@
 # PLANT --plant-shake -> [two about equally near: the lamp stays with one]
 extends SceneTree
-# smoke: solo timeout=300s
+# smoke: solo timeout=300s fixed-fps=15
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

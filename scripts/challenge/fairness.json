@@ -21,6 +21,6 @@
     "mind_rush": ["mind_rush_"],
     "mind_plate": ["mind_plate_"]
   },
-  "worldCauses": ["lightning", "impact", "boiler_burst", "reactor_blow", "flood", "cave_in", "works_surge", "caisson_jet", "great_ball"],
+  "worldCauses": ["lightning", "impact", "boiler_burst", "reactor_blow", "flood", "cave_in", "works_surge", "caisson_jet", "great_ball", "curse_ball"],
   "unownedSources": ["warden", "warden_counter", "vault", "silt_boil", "mind_hand"]
 }

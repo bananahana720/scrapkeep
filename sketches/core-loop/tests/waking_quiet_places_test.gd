@@ -6,7 +6,7 @@ extends "res://tests/waking_foot_test.gd"
 # PLANT --plant-no-slab -> [no place on the first three floors is left alone for long]
 
 # How long a ball can stand still on the first three floors of the Waking before something comes for it: in the middle,
-# on the ring of the plates and at the rim, forty seconds each. On the third floor the broom passing over it counts.
+# on the ring of the plates and at the rim, forty seconds each. On the third floor the broom hitting it or passing over it counts.
 # No slab of the third floor falls where a strip of the broom is lit.
 # Evidence limit: a ball that does nothing. An open floor is left out: it calls with its bell and its lit rings.
 
@@ -22,6 +22,9 @@ var crossed := 0
 
 func _judge() -> void:
 	game.events.boss_attack_telegraphed.connect(func(_id: String, _seconds: float) -> void: _came())
+	# The arm throws the ball ahead of itself, so a ball it hits is often never passed.
+	@warning_ignore("unsafe_method_access")
+	game.events.player_hit.connect(func(_amount: float, _source: String) -> void: _came())
 	var quiet: Array[String] = []
 	for floor_number: int in [1, 2, 3]:
 		for place: Array in [["the middle", 0.0], ["the ring", 18.0], ["the rim", 31.0]]:

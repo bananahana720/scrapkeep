@@ -254,6 +254,7 @@ func _physics_process(delta: float) -> bool:
 		if _settings.has("fight-limit"):
 			_driver.fight_limit = float(_settings["fight-limit"])
 		_driver.chain_hand_enabled = String(_settings.get("chain-hand", "1")) != "0"
+		_driver.slam_hand_enabled = String(_settings.get("slam-hand", "1")) != "0"
 		if _settings.has("late-offer"):
 			var late := String(_settings["late-offer"])
 			if late not in ["take", "skip"]:

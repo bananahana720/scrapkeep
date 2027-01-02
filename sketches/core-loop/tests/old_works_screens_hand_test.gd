@@ -7,14 +7,12 @@ const Palette := preload("res://src/core/palette.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
-const AchievementsPage := preload("res://src/ui/achievements_page.gd")
 const StartPickCard := preload("res://src/ui/start_pick_card.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const DeathCause := preload("res://src/core/death_cause.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
-const ShiftBoard := preload("res://src/core/shift_board.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Game := preload("res://src/game.gd")
@@ -27,9 +25,6 @@ const T := preload("res://tests/support/t.gd")
 #     crew's, stays off it; the card fades in a straight line;
 #   - the Foreman's loss memo on the death screen and the summary stands under the cause and its answer,
 #     in the works' face and ink, with no plate round it;
-#   - the shift board is a Keeper frame with mono flap rows that settle
-#     in a straight line (at once with less motion), the Keepers' chalk over it, and a three-hole timecard
-#     stamped HIRED on a row that signed on a pilot; PAID appears nowhere on it;
 #   - every old-works frame here has no fastener, no tape and no lean, carries the uranium-green seam, and
 #     wears no mint, brass or purple; purple is the Kindness's alone and none of these surfaces is it (the
 #     Kindness's own prompt stands in the world, activities.gd);
@@ -42,7 +37,7 @@ const T := preload("res://tests/support/t.gd")
 const RECT := Rect2(Vector2(10.0, 10.0), Vector2(360.0, 80.0))
 const KEEPER := UiTokens.Hand.KEEPER
 const WORKS := UiTokens.Hand.OLD_WORKS
-const SURFACES := ["launch_card.gd", "achievements_page.gd", "screens.gd"]
+const SURFACES := ["launch_card.gd", "screens.gd"]
 const SWEPT := ["start_pick_card.gd", "customize_page.gd", "controls_diagram.gd", "field_notes.gd"]
 
 var _t := T.new("old_works_screens_hand_test")
@@ -137,7 +132,6 @@ func _run() -> void:
 	await _launch_card()
 	await _boot()
 	await _memo()
-	await _shift_board()
 	_kindness_sources()
 	await _off_mint()
 	_words()
@@ -315,69 +309,6 @@ func _memo() -> void:
 	screens._on_flow_changed("dead")
 	_t.check("with no crew note the Foreman logs nothing", screens.memo_text() == "" and not words.is_visible_in_tree(), screens.said_body())
 	flow.death_cause = ""
-
-
-func _shift_board() -> void:
-	var profile = _game.ctx.profile
-	for rung in ShiftBoard.RUNGS.values():
-		if String(rung.stamp) == "HIRED":
-			profile.earn(String(rung.when.earned), 1700000000)
-	var page = AchievementsPage.new()
-	root.add_child(page)
-	UiTokens.reduced_motion = false
-	page.refresh(profile, null)
-	var frame: PanelContainer = page.get_node("ShiftBoardFrame")
-	_t.eq("the shift board's frame is a lawful Keeper plate", _keeper_faults(frame.get_theme_stylebox("panel")), [])
-	var board: Node = frame.get_node("ShiftBoard")
-	var flaps: Array = [board.get_node("Count"), board.get_node("Card")]
-	var chalk: Label = board.get_node("Next")
-	for flap in flaps:
-		_t.check("%s is a flap row in the Keepers' mono face on a flap cell" % flap.name, flap.get_theme_font("font") == UiFonts.face(KEEPER, true)
-			and flap.has_theme_stylebox_override("normal") and flap.get_theme_color("font_color") == UiTokens.HANDS[KEEPER].ink)
-		var cell: StyleBoxFlat = flap.get_theme_stylebox("normal")
-		_t.check("%s's words hold 4.5:1 on its cell" % flap.name, UiTokens.contrast(UiTokens.HANDS[KEEPER].ink, cell.bg_color) >= 4.5,
-			"%.2f" % UiTokens.contrast(UiTokens.HANDS[KEEPER].ink, cell.bg_color))
-		var font: Font = flap.get_theme_font("font")
-		var missing := Array(flap.text.split("")).filter(func(ch: String): return ch != "" and not font.has_char(ch.unicode_at(0)))
-		_t.eq("%s's face has every glyph it shows" % flap.name, missing, [])
-	_t.check("the next rung is the Keepers' chalk over the board", chalk.get_theme_font("font") == UiFonts.face(KEEPER)
-		and chalk.get_theme_color("font_color") == UiTokens.HANDS[KEEPER].ink and not chalk.has_theme_stylebox_override("normal"))
-	_t.check("the chalk holds 4.5:1 on the cast fill", UiTokens.contrast(UiTokens.HANDS[KEEPER].ink, UiTokens.HANDS[KEEPER].fill) >= 4.5)
-	# The flaps settle in a straight line: halfway through, the first row shows half its letters.
-	_t.check("with motion on the flaps start unsettled", flaps[0].visible_ratio == 0.0 and page._flaps != null)
-	page._flaps.custom_step(AchievementsPage.FLAP_SECONDS * 0.5)
-	_t.near("halfway through, the first flap row is half settled (a straight line)", flaps[0].visible_ratio, 0.5, 0.05)
-	page._flaps.custom_step(AchievementsPage.FLAP_SECONDS * 2.0)
-	_t.check("then every flap row stands settled", flaps.all(func(f): return f.visible_ratio == 1.0))
-	UiTokens.reduced_motion = true
-	page.refresh(profile, null)
-	var settled := [frame.get_node("ShiftBoard/Count"), frame.get_node("ShiftBoard/Card")]
-	_t.check("with less motion the flaps stand settled at once", settled.all(func(f): return f.visible_ratio == 1.0) and page._flaps == null)
-	UiTokens.reduced_motion = false
-	var carded := []
-	var stamped := []
-	for id in page.rows:
-		var row: Control = page.rows[id]
-		if row.has_node("Timecard"):
-			carded.append(id)
-	for rung in ShiftBoard.RUNGS.values():
-		if String(rung.stamp) == "HIRED":
-			stamped.append(String(rung.when.earned))
-	carded.sort()
-	stamped.sort()
-	_t.eq("every row that signed on a pilot, and only those, carries a HIRED timecard", carded, stamped)
-	var texts := []
-	_texts(page, texts)
-	_t.check("PAID is Tally's alone: the board never says it", not texts.any(func(s: String): return s.contains("PAID")) and AchievementsPage.HIRED == "HIRED")
-	page.queue_free()
-	await _frames(1)
-
-
-func _texts(node: Node, out: Array) -> void:
-	if node is Label:
-		out.append((node as Label).text)
-	for child in node.get_children():
-		_texts(child, out)
 
 
 # None of these surfaces is the Kindness, so none names its purple or asks for its seam.

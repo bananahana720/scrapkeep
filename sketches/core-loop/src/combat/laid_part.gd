@@ -69,7 +69,7 @@ func _hides(part: MeshInstance3D, eye: Vector3, ball: Vector3, thin: bool) -> bo
 static func _paint(part: MeshInstance3D, half_size: Vector2, rim: float, round_rim: bool) -> bool:
 	for i in part.mesh.get_surface_count():
 		var own := part.get_active_material(i) as BaseMaterial3D
-		if own == null or own.albedo_texture != null:
+		if own == null or (own.albedo_texture != null and own.albedo_texture != Palette.COAT_TINT):
 			return false
 		var paint := ShaderMaterial.new()
 		paint.shader = SHADER

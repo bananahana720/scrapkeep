@@ -37,6 +37,8 @@ const OVER := 1.2
 const POST_NEAR := 1.0
 const EDGE_GUARD := 1.5
 const RESCAN := 1.0
+# Where it found no edge it looks again every RESCAN, this many of the sixteen directions in one step.
+const LOOKS := 2
 const SLAM_RADIUS := 5.0
 const SLAM_REACH := 2.5
 const SLAM_DAMAGE := 12.0
@@ -54,6 +56,8 @@ const TUG_LENGTH := 16.0
 const TUG_WIDTH := 3.4
 const TUG_PULL_ACCEL := 14.0
 const CATAPULT_KNOCK := 24.0
+# It does not lift its slab to pull: it digs in and leans back on its line.
+const TUG_POSES := {"windup": "clench", "strike": "fling", "spent": "clench"}
 
 var ring_outs := 0
 var reeled := 0
@@ -75,6 +79,9 @@ var stands_in := POST_IN
 var spent_left := 0.0
 
 var _scan := 0.0
+var _looked := 0
+var _looks_from := Vector3.ZERO
+var _seen := {}
 var _slab: MeshInstance3D
 var _body: MeshInstance3D
 var _body_rest_y := 0.0
@@ -104,6 +111,11 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -145,7 +157,6 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		return
 	_scan -= delta
 	if _scan <= 0.0:
-		_scan = RESCAN
 		_read_rim()
 	_watch_stake()
 	_watch_footing()
@@ -161,6 +172,10 @@ func _light_lens(delta: float) -> void:
 		add_child(_lens)
 	var hold: Node3D = _body if _body != null else _visual_parent()
 	var front := Basis.from_scale(Vector3.ONE * LENS_SIZE)
+	if machine != null:
+		var body: EnemyClips.MachineBody = machine
+		_lens.shine(Transform3D(hold.global_basis * front, body.socket_at("Chest")), on, delta)
+		return
 	_lens.shine(hold.global_transform * Transform3D(front, LENS_AT), on, delta)
 
 
@@ -191,7 +206,7 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 
 
 func _watch_footing() -> void:
-	if is_on_floor() and _knocked_speed() < 1.0:
+	if _on_its_feet() and _knocked_speed() < 1.0:
 		perch_y = global_position.y
 		perch_at = global_position
 	elif perch_y != INF and global_position.y < perch_y - RING_DROP:
@@ -218,8 +233,21 @@ func _rings_out(_grounded: bool) -> bool:
 
 func _read_rim() -> void:
 	if not rim.is_empty():
+		_scan = RESCAN
 		return
-	rim = IslandEdge.nearest_break(terrain, global_position, SEEK, RIM_DROP)
+	if beached:
+		if _looked == 0:
+			_looks_from = global_position
+			_seen = {}
+		var upto := mini(_looked + LOOKS, IslandEdge.DIRECTIONS)
+		_seen = IslandEdge.look_for_breaks(terrain, _looks_from, SEEK, RIM_DROP, _looked, upto, _seen)
+		_looked = upto % IslandEdge.DIRECTIONS
+		if _looked != 0:
+			return
+		rim = IslandEdge.best_break(_seen)
+	else:
+		rim = IslandEdge.nearest_break(terrain, global_position, SEEK, RIM_DROP)
+	_scan = RESCAN
 	if not rim.is_empty():
 		stands_in = post_in(terrain, rim)
 		EdgeRail.raise(world_root, terrain, rim, self, holds.player if holds != null else null)
@@ -291,7 +319,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
-	if not is_on_floor():
+	if not _on_its_feet():
 		return false
 	if next_attack == "counter_tug" and not beached:
 		return to_ball.length() <= TUG_LENGTH
@@ -312,6 +340,9 @@ func _commit(to_ball: Vector3) -> Node3D:
 	var is_tug := _use_counter_tug()
 	_counter_tug = is_tug
 	next_attack = ""
+	if machine != null:
+		var body: EnemyClips.MachineBody = machine
+		body.play_instead(TUG_POSES if is_tug else {})
 	if is_tug:
 		warn_seconds = TUG_WARN
 		live_seconds = TUG_LIVE

@@ -43,6 +43,7 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SteelRope := preload("res://src/world/steel_rope.gd")
 const HoopFade := preload("res://src/world/hoop_fade.gd")
+const WayVane := preload("res://src/world/way_vane.gd")
 
 
 class ContraptionBiteBody extends StaticBody3D:
@@ -1215,6 +1216,11 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if grapple_auto or grapple_release:
 			facts.append({"kind": "fact", "fact": "cable_grapple_chained", "at": c["from"]})
 		riding = true
+	# Once it is known whether a cable takes the ball: no arrow calls a ball that rides or hangs on the hoop by its hook.
+	for c in cables:
+		var vane: WayVane = c["vane"]
+		if vane != null:
+			vane.step(delta, ball, velocity, not riding and not c["still"] and not c["bite_was_hooked"])
 	for v in valves:
 		var opened: bool = v["open"]
 		_step_valve(v, delta, ball, planar, kit, facts)
@@ -2440,6 +2446,13 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var lamps: Node3D
 	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		lamps = guide_marks.cable(String(spec["id"]), from, to, spec)
+	var vane: WayVane = null
+	# A `hung` ring has no room over it.
+	if not spec.get("hung", false) and WayVane.fits(from, to):
+		vane = WayVane.new(from, to, float(spec["radius"]), clampi(_world_for_map(map), 1, 3))
+		add_child(vane)
+		if ring != null:
+			vane.stand_on(ring)
 	# What hangs at the end thins before the lens and the ball: with the mast, or by itself where none stands.
 	var holds: Node3D = clamp_node
 	if mast_sy > 0.0:
@@ -2455,7 +2468,7 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		car.name = String(spec["id"]) + "_Car"
 		car.setup(from, to, spec["car"])
 		add_child(car)
-	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "shunned": 0.0, "bite_body": bite_body, "bite_collar": collar,
+	return {"spec": spec, "still": false, "lamps": lamps, "vane": vane, "ring": ring, "from": from, "to": to, "rest": 0.0, "shunned": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false, "car": car}
 
 
@@ -3448,15 +3461,23 @@ func _make_bite_body(body_name: String, at: Vector3, radius: float, parent: Node
 	body.position = at
 	var col := CollisionShape3D.new()
 	# Only grapple rays read this volume. The device keeps its own physical shape.
-	var sphere := SphereMesh.new()
-	sphere.radius = radius
-	sphere.height = radius * 2.0
-	sphere.radial_segments = 8
-	sphere.rings = 3
-	col.shape = sphere.create_convex_shape()
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = bite_points(radius)
+	col.shape = hull
 	body.add_child(col)
 	parent.add_child(body)
 	return body
+
+
+# The corners of a round grip: two poles and three rings of eight. Counted here, because a hull made by the mesh itself
+# reads it back from the graphics card, and one that is not there yet comes back as a single point.
+static func bite_points(radius: float) -> PackedVector3Array:
+	var points := PackedVector3Array([Vector3.UP * radius, Vector3.DOWN * radius])
+	for ring: float in [0.25, 0.5, 0.75]:
+		var down := Vector3.UP.rotated(Vector3.RIGHT, PI * ring) * radius
+		for k in 8:
+			points += PackedVector3Array([down.rotated(Vector3.UP, TAU * k / 8.0)])
+	return points
 
 
 static func _set_bite_enabled(body: Variant, enabled: bool) -> void:
