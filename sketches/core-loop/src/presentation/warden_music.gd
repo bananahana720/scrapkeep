@@ -145,7 +145,7 @@ static func row(theme: String) -> Dictionary:
 	form = form.duplicate(true)
 	for section: String in form["guests"]:
 		for guest: Dictionary in form["guests"][section]:
-			if guest["pack"] == OWN:
+			if String(guest["pack"]) == OWN:
 				guest["pack"] = theme
 	return form
 

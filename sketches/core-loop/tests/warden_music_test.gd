@@ -198,11 +198,12 @@ func _bed_after_the_fall() -> void:
 			t.check(park + " still lies in the breath", band.section == "break")
 		var mean := func(levels: Array) -> float: return levels.reduce(func(a, b): return a + b) / levels.size()
 		var alone: float = mean.call(beds[0])
-		var soft: float = mean.call((beds[0] as Array).slice(0, 3))
-		var risen: float = mean.call((beds[0] as Array).slice(8))
+		var alone_bed: Array = beds[0]
+		var soft: float = mean.call(alone_bed.slice(0, 3))
+		var risen: float = mean.call(alone_bed.slice(8))
 		t.check(park + " has a soft bed after the fall", soft <= roll - 2.4 and soft >= roll - 7.5,
 			"rolling %.1f bed %.1f" % [roll, soft])
-		var _rises := t.check(park + " climbs out of it", risen >= soft + 1.5 and risen <= roll + 1.0, "bed %.1f risen %.1f rolling %.1f, each quarter bar %s" % [soft, risen, roll, (beds[0] as Array).map(func(v: float) -> float: return snappedf(v, 0.1))])
+		var _rises := t.check(park + " climbs out of it", risen >= soft + 1.5 and risen <= roll + 1.0, "bed %.1f risen %.1f rolling %.1f, each quarter bar %s" % [soft, risen, roll, alone_bed.map(func(v: float) -> float: return snappedf(v, 0.1))])
 		# -34 here is the -36 LUFS of the game, whose fader and hits lie on top.
 		var low: float = beds.map(func(levels): return levels.min()).min()
 		t.check(park + " keeps its bed under a card and a call, without a hole", low >= -34.0 and beds.slice(1).all(func(levels): return absf(mean.call(levels) - alone) < 0.5),
