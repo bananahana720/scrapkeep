@@ -162,9 +162,12 @@ func _over_the_edge(land: String) -> void:
 	_t.check("%s: stopping it is this run's job" % land, "hauler_bounty" in _game.world.locks.job_remaining())
 	_done.clear()
 	var gone := [false]
-	var on_gone := func(kind: String, _at: Vector3):
-		gone[0] = gone[0] or kind == hauler.kind
-		if T.plant_active("--plant-crate-falls"):
+	# Others may go over the edge after it, when it is freed already. So this keeps its name and not the machine.
+	var its_kind: String = hauler.kind
+	var on_gone := func(kind: String, _at: Vector3): gone[0] = gone[0] or kind == its_kind
+	if T.plant_active("--plant-crate-falls"):
+		on_gone = func(kind: String, _at: Vector3):
+			gone[0] = gone[0] or kind == its_kind
 			# It is kept twice: the carrier lets go of it on the ground, and what falls into open sky lands on a deck.
 			hauler.ringed_out = false
 			var rule: Dictionary = s.rule
