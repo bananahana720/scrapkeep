@@ -712,6 +712,8 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 		return false
 	if int(row.get("words", 0)) > int(rule.get("words", WORDS)) and not rule.get("first_call", false):
 		return false
+	if rule.get("on_ride", false) and int(row.get("words", 0)) > int(scene.get("ride_words", WORDS)):
+		return false
 	var follows := String(row.get("follows", ""))
 	if follows != "" and int(heard.get(follows, _run_no)) >= _run_no:
 		return false
