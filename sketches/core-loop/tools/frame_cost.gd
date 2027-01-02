@@ -42,6 +42,10 @@ const LOOKS := {
 	"sun shadows: low edge": {"filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
 	"sun shadows: very low edge": {"filter": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW},
 	"sun shadows: no blend": {"blend": false},
+	# What each saves beside the others: they share work.
+	"SMAA and low edge": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
+	"SMAA and no corner shade": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA, "ssao": false},
+	"SMAA, low edge, no corner shade": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": false},
 }
 const ROUNDS := 7
 # What films() draws. "true" has more samples and four times the pixels: the picture every look tries to reach.
@@ -52,7 +56,7 @@ const FILMED := {
 	"fxaa": ["edges: FXAA alone"],
 	"lowsun": ["sun shadows: low edge"],
 	"nocorner": ["corner shade: off"],
-	"all": ["edges: SMAA alone", "sun shadows: low edge", "corner shade: off"],
+	"all": ["SMAA, low edge, no corner shade"],
 }
 const FILM_PICTURES := 8
 const FILM_SPEED := 25.0
