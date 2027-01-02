@@ -55,10 +55,9 @@ static func closing() -> float:
 
 
 func _process(delta: float) -> void:
-	var held := throws.carried(place)
-	var bursts := held == null and throws.ringing == null
-	if bursts:
-		held = throws.to_burst(place)
+	# What flies comes first, as it does for the press. What rings meanwhile gets its mark after that.
+	var bursts := throws.to_burst(0) != null
+	var held := throws.to_burst(place) if bursts else throws.carried(place)
 	visible = held != null and (held.lives() or not held.wreck.is_empty())
 	if not visible:
 		_marks = null

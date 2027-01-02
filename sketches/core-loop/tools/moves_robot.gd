@@ -217,14 +217,14 @@ func _physics_process(delta: float) -> bool:
 # Kest: it bursts what flies as soon as that is among the machines. A skilled one waits for the beat or the last of them.
 func _is_among_them(throwing: Object) -> bool:
 	var places: Array[Vector3] = []
-	for hulk: Dictionary in throwing.sent:
-		if hulk.has("thrown"):
-			places.append(hulk["at"])
-	for id: int in throwing._flying:
-		if is_instance_id_valid(id):
-			places.append(instance_from_id(id).global_position)
+	var thrown := {}
+	while throwing.flying(places.size()) != null:
+		var flies: Object = throwing.flying(places.size())
+		places.append(flies.at())
+		if flies.lives():
+			thrown[flies.enemy] = true
 	for at in places:
-		var near := get_nodes_in_group("enemy").filter(func(foe: Node3D) -> bool: return not foe.is_dead() and not throwing._flying.has(foe.get_instance_id()) and foe.global_position.distance_to(at) <= BURSTS_AT_M)
+		var near := get_nodes_in_group("enemy").filter(func(foe: Node3D) -> bool: return not foe.is_dead() and not thrown.has(foe) and foe.global_position.distance_to(at) <= BURSTS_AT_M)
 		if near.size() >= 2 or (not near.is_empty() and (_average() or MusicBeat.on_time())):
 			return true
 	return false

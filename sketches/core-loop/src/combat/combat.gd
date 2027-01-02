@@ -6846,11 +6846,13 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 
 # A thrown machine that Kest bursts in the air. Close to the ball it lifts it as any blast of Kest's does.
 func _burst_thrown(at: Vector3, on_beat: bool) -> void:
-	effects.ring(at, MachineThrow.BURST_M, Palette.AMBER if on_beat else ClassDef.KEST_COLOR)
+	var context: GameContext = ctx
+	var shows: Effects = effects
+	shows.ring(at, MachineThrow.BURST_M, Palette.ARC if on_beat else ClassDef.KEST_COLOR)
 	# Less smoke than reach, or it would hide whom the blast left standing.
-	effects.blast(at, MachineThrow.BURST_M * 0.55, "metal")
-	ctx.break_props(at, MachineThrow.BURST_M, "sticky")
-	ctx.events.sticky_detonated.emit(at, on_beat)
+	shows.blast(at, MachineThrow.BURST_M * 0.55, "metal")
+	context.break_props(at, MachineThrow.BURST_M, "sticky")
+	context.events.sticky_detonated.emit(at, on_beat)
 	_rocket_jump(at)
 
 

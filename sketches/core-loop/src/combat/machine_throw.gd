@@ -1024,8 +1024,11 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 
 ## What the next shot of Kest's would burst, this place of it, or null. Nobody else's shot does.
 func to_burst(place: int) -> Ring:
-	if _style() != BURSTS:
-		return null
+	return flying(place) if _style() == BURSTS else null
+
+
+## This place of what was thrown and still flies, or null.
+func flying(place: int) -> Ring:
 	var at := place
 	for id: int in _flying:
 		var enemy := instance_from_id(id) as EnemyBase if is_instance_id_valid(id) else null
@@ -1049,6 +1052,11 @@ func to_burst(place: int) -> Ring:
 func _burst_all() -> bool:
 	var on_beat := MusicBeat.on_time()
 	var any := false
+	# Nobody feels two bursts of one press, and what rides before the ball feels none: it is the next throw.
+	var spared := {}
+	for ring in _all():
+		if ring.lives():
+			spared[ring.enemy.get_instance_id()] = true
 	for id: int in _flying.keys():
 		# The burst before may have wrecked this one. Then it is among the wrecks below.
 		var flight: Flight = _flying.get(id)
@@ -1057,7 +1065,7 @@ func _burst_all() -> bool:
 			continue
 		any = true
 		var _done: bool = _flying.erase(id)
-		_bursts(enemy.global_position, on_beat, flight.met.merged(flight.mates).merged({id: true}), flight.breaks)
+		_bursts(enemy.global_position, on_beat, flight.met.merged(flight.mates).merged({id: true}), spared, flight.breaks)
 		enemy.end_throw()
 		var weighs: float = heft.call()
 		strike.call(enemy, "pin", pin_damage(BURST_MPS) * weighs * BEAT_HITS)
@@ -1066,16 +1074,17 @@ func _burst_all() -> bool:
 			continue
 		any = true
 		var met: Dictionary = hulk["hit"]
-		_bursts(hulk["at"], on_beat, met, breaks_of(hulk))
+		_bursts(hulk["at"], on_beat, met, spared, breaks_of(hulk))
 		hulk["left"] = 0.0
 		var _over: bool = hulk.erase("thrown")
 		breaks_up(hulk)
 	return any
 
 
-func _bursts(at: Vector3, on_beat: bool, met: Dictionary, breaks_by: float) -> void:
+func _bursts(at: Vector3, on_beat: bool, met: Dictionary, spared: Dictionary, breaks_by: float) -> void:
 	var weighs: float = heft.call()
-	for other in _around(at, BURST_M, met).slice(0, BURST_MANY if on_beat else BURST_FEW):
+	for other: Node3D in _around(at, BURST_M, met.merged(spared)).slice(0, BURST_MANY if on_beat else BURST_FEW):
+		spared[other.get_instance_id()] = true
 		pin.call(other, other.global_position - at, BURST_MPS, weighs * (BEAT_HITS if on_beat else 1.0), breaks_by)
 	burst.call(at, on_beat)
 
