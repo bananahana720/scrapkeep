@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Audio := preload("res://src/presentation/audio.gd")
+const Presentation := preload("res://src/presentation/presentation.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -546,10 +548,12 @@ func _repeat_by_seed() -> void:
 	if AppShell.headless() and not wall_clock and not SimClock.ticks:
 		SimClock.ticks = true
 		# A robot that comes some steps after its game finds music that ran by the machine's clock.
-		var presentation: Variant = game.get("presentation")
-		if presentation != null and presentation.get("audio") != null:
-			presentation.audio.clock_changed()
-	var run: RunState = game.get("run") as RunState
+		var presentation: Presentation = game["presentation"] if "presentation" in game else null
+		if presentation != null:
+			var audio: Audio = presentation.audio
+			if audio != null:
+				audio.clock_changed()
+	var run: RunState = game["run"] if "run" in game else null
 	if run != null and run.run_seed_override == null:
 		run.run_seed_override = seed_value
 
