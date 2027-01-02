@@ -308,7 +308,7 @@ func _build_model() -> void:
 			if slot == "fleet_paint":
 				mesh.set_surface_override_material(i, _material)
 			elif slot == "requisition_tag" and mesh.name == "LinkerCable":
-				_cable_material = EnemyModelKit.dress_plate(Palette.solid(Color.WHITE))
+				_cable_material = EnemyModelKit.dress_plate(Palette.solid(Color.WHITE, 0.0, false))
 				_cable_material.vertex_color_use_as_albedo = true
 				Palette.brass_finish(_cable_material)
 				mesh.set_surface_override_material(i, _cable_material)

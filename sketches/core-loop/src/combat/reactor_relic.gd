@@ -121,6 +121,7 @@ static func _parts() -> Array:
 		return []
 	var scene := packed.instantiate()
 	var painted := Palette.solid(Color.WHITE)
+	Palette.machine_grain(painted)
 	painted.vertex_color_use_as_albedo = true
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
