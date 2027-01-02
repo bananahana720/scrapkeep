@@ -26,6 +26,7 @@ const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const CurseBall := preload("res://src/combat/curse_ball.gd")
+const CurseBallLook := preload("res://src/presentation/curse_ball_look.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const ThrowMark := preload("res://src/presentation/throw_mark.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
@@ -207,6 +208,8 @@ func setup(ctx_ref, staged := false) -> void:
 	juice = Juice.new()
 	add_child(juice)
 	juice.setup(ctx)
+	_curse_look = CurseBallLook.new()
+	add_child(_curse_look)
 	if staged:
 		await get_tree().process_frame
 	vfx = Vfx.new()
@@ -576,6 +579,7 @@ func drop_raised() -> void:
 		raised_pipe_works = null
 
 
+var _curse_look: CurseBallLook
 var _boils_wired := false
 var _points: SidingsView
 var _boil_marker := {}
@@ -622,16 +626,6 @@ func _on_boil_quelled(_at: Vector3) -> void:
 
 
 # Each turn of the dark ball is heard from where it is, so a player who looks elsewhere knows it comes.
-func _on_curse_coming(at: Vector3) -> void:
-	@warning_ignore("unsafe_method_access")
-	var _heard: bool = audio.play_at("world_fact", at, 0.0, 0.7, "SFX", "boil_rumble")
-
-
-func _on_curse_broke(at: Vector3) -> void:
-	@warning_ignore("unsafe_method_access")
-	var _heard: bool = audio.play_at("world_fact", at, 0.0, 0.9, "SFX", "shatter")
-
-
 func _on_windup_phase(facts: Dictionary, enemy: Node) -> void:
 	if facts.is_empty():
 		return
@@ -728,8 +722,8 @@ func _physics_process(delta: float) -> void:
 		ctx.spawner.boils.rumbled.connect(_on_boil_rumbled)
 		ctx.spawner.boils.quelled.connect(_on_boil_quelled)
 		var curse: CurseBall = ctx.spawner.curse_ball
-		var _wired := curse.coming.connect(_on_curse_coming)
-		var _too := curse.broke.connect(_on_curse_broke)
+		_curse_look.setup(curse, ctx.player, audio)
+		var _wired := curse.broke.connect(juice.on_curse_broke)
 	var active := {}
 	for enemy in get_tree().get_nodes_in_group("windup_subject"):
 		if enemy.get("kind") not in ["warden", "swarm_remnant"] or not enemy.has_method("is_dead") or enemy.is_dead():

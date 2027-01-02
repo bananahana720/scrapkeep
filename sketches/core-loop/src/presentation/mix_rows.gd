@@ -82,7 +82,7 @@ const LANES := {
 	"warn": {"bus": "SfxWarn"},
 	"shots": {"bus": "SfxShots", "send": OTHERS_BUS},
 	"hits": {"bus": "SfxHits", "prefixes": ["destructible_"], "sounds": [
-		"hit_thwack", "ball_blow", "last_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "boss_weak_hit", "pin_double_thwack",
+		"hit_thwack", "ball_blow", "last_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "curse_ball_break", "boss_weak_hit", "pin_double_thwack",
 		"rebound_spring_snap", "shell_spring", "bat_return_clang", "zap_hum", "slag_sizzle",
 		"slam_boom", "core_slam", "smash_crack", "womp", "land_thud", "hop", "ride_ledge_scuff",
 		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",

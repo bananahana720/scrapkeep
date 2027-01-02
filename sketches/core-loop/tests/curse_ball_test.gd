@@ -5,11 +5,15 @@ extends SceneTree
 const Combat := preload("res://src/combat/combat.gd")
 const CurseBall := preload("res://src/combat/curse_ball.gd")
 const Measurement := preload("res://tools/pattern_dps.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
+const Look := preload("res://src/presentation/curse_ball_look.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
-# `--plant-behind` lets it bite whoever it catches up, `--plant-stays` has it lift nothing.
+# `--plant-behind` lets it bite whoever it catches up, `--plant-stays` has it lift nothing, `--plant-teeth` draws teeth on
+# its back as well, `--plant-late` marks its way no further for who rolls at it.
 
 const PILOT := 0
 const TICK := 0.05
@@ -24,6 +28,9 @@ var _bites := 0
 
 func _initialize() -> void:
 	_what_a_meeting_is()
+	_its_shape_says_it()
+	_it_climbs_as_it_nears()
+	_it_is_seen_in_time()
 	_in_the_game.call_deferred()
 
 
@@ -52,6 +59,51 @@ func _what_a_meeting_is() -> void:
 		if "--plant-behind" in OS.get_cmdline_user_args() and row[0] == rows[1][0]:
 			ball_way = -ball_way
 		var _ok := _t.eq(String(row[0]), CurseBall.meeting(row[1], row[2], ball_way), row[4])
+
+
+# Teeth stand where it bites and nowhere else, and nearly as wide as that.
+func _its_shape_says_it() -> void:
+	var widest := 0.0
+	var aside := 0.0
+	for vertex: Vector3 in Look.teeth().get_faces():
+		# What is at the shell: the points reach past it.
+		if vertex.length() > 1.05:
+			continue
+		if "--plant-teeth" in OS.get_cmdline_user_args():
+			vertex.z = absf(vertex.z)
+		widest = maxf(widest, vertex.angle_to(Vector3.FORWARD))
+		aside = maxf(aside, vertex.z)
+	var bites := acos(CurseBall.FRONT)
+	var _ok := _t.check("no tooth stands outside of what bites", widest <= bites + 0.06, "%.2f of %.2f" % [widest, bites])
+	_ok = _t.check("and they reach nearly to its edge", widest >= bites - 0.15, "%.2f of %.2f" % [widest, bites])
+	_ok = _t.check("none points from its back", aside <= 0.0)
+
+
+func _it_climbs_as_it_nears() -> void:
+	var before := -1
+	for metres: float in [Look.HEARD_M, 20.0, 12.0, 4.0]:
+		var step: int = Look.RUNGS[Look.rung(metres)]
+		var _ok := _t.check("at %d m it sounds higher than further off" % metres, step > before)
+		_ok = _t.check("on a note of D minor", (Harmony.HOME + step) % 12 in [2, 5, 9])
+		before = step
+	for sound: String in [Look.NEAR_SOUND, "curse_ball_break"]:
+		var _ok := _t.check("%s follows the music's key" % sound, sound in SfxBank.KEYED_SOUNDS)
+		_ok = _t.check("%s is no enemy's warning" % sound, sound not in SfxBank.DANGER_SOUNDS)
+
+
+# Two that roll at each other meet no sooner than WARN_S after the first mark, and the line is long enough for it.
+func _it_is_seen_in_time() -> void:
+	var way := Vector3.FORWARD * 22.0
+	for comes: float in [0.0, 11.0, 22.0, 33.0]:
+		var marked := CurseBall.warns_ahead(way, -way.normalized() * comes)
+		if "--plant-late" in OS.get_cmdline_user_args():
+			marked = CurseBall.WARN_S
+		var left := marked * way.length() / (way.length() + comes)
+		var _long := _t.check("rolled at with %d m/s it warns long enough" % comes, left >= CurseBall.WARN_S - 0.01, "%.2f s" % left)
+	var _ok := _t.near("who rolls away changes nothing", CurseBall.warns_ahead(way, way), CurseBall.WARN_S, 0.01)
+	_ok = _t.check("its line is long enough", CurseBall.WARN_S * CurseBall.FURTHER < CurseBall.LAG_S)
+	_ok = _t.near("near, it is as large as what bites", Look.drawn_size(Look.TRUE_M), 1.0, 0.001)
+	_ok = _t.check("from afar it is drawn larger", Look.drawn_size(40.0) > 1.8)
 
 
 func _in_the_game() -> void:

@@ -365,6 +365,21 @@ func on_prop_kicked(at: Vector3, mode: String, speed: float, stuff: String) -> v
 
 
 # A bell swings, a log rolls, a needle whirls or washing flaps.
+# A curse breaks: as much as the ball's heaviest ram, and a ring as wide as what it knocks over.
+func on_curse_broke(at: Vector3) -> void:
+	_thump(at, 0.8, 14, "enemy_struck")
+	request_shake(0.45, 0.35, "enemy_struck")
+	rumble("ram")
+	if vfx != null:
+		var drawn: Node = vfx
+		drawn.call(&"impact_shockwave", at, 40.0, Vector3.UP, Palette.LEDGER_CREAM, "break_ring")
+		drawn.call(&"burst", "debris", at, Palette.CHARCOAL, 12)
+		drawn.call(&"burst", "fountain", at, Palette.LEDGER_CREAM, 20)
+	if audio != null:
+		var voice: Node = audio
+		voice.call(&"play_at", "world_fact", at, 0.0, 1.0, "SFX", "curse_ball_break")
+
+
 func on_scene_struck(at: Vector3, kind: String, speed: float, pitch: float) -> void:
 	var row: Dictionary = EventKinds.juice("scene_struck")[kind]
 	if audio != null:
