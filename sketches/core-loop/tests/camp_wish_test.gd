@@ -342,6 +342,11 @@ func _all_home() -> void:
 		var post: Node3D = yard.get_node("Wishes").call("post_of", id)
 		var turned := await _turned(post, Vector3(0.0, 1.2, 3.0))
 		var _still: bool = _t.check("%s: its thing turns only if the wind can take it" % id, turned > 0.01 if id == ON_TOP else turned < 0.001, "%.3f" % turned)
+	var post_at: Node3D = yard.get_node("Wishes").call("post_of", WHO)
+	var mouth: Vector3 = yard.get_node("Wishes").call("mouth", WHO)
+	var hung: Vector3 = post_at.transform * (post_at.get_node("Thing") as Node3D).position
+	var off := Vector2(mouth.x - post_at.position.x, mouth.z - post_at.position.z).length()
+	var _steam: bool = _t.check("the whistle's steam leaves the whistle, clear of its post", mouth.distance_to(hung) < 0.05 and off > 0.4, "%.2f m from the post" % off)
 	hub.call("leave_walk")
 	profile.call("camp_set", Wishes.KEY, {})
 	await _frames(2)
