@@ -175,6 +175,13 @@ static func view(id: String, room: Vector3, clean := false, on_ball := false) ->
 	var model := scene.instantiate() as Node3D
 	_disarm(model)
 	Kit.dress(model, clean, on_ball)
+	var coat := String(Wishes.row(id).get("coat", ""))
+	if coat != "" and Kit.MATERIALS.has(coat):
+		var dressed: Material = Kit.carried(coat) if on_ball else Kit.polished(coat) if clean else Kit.material(coat)
+		for mesh_view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for i in mesh_view.mesh.get_surface_count():
+				if mesh_view.get_surface_override_material(i) == null:
+					mesh_view.set_surface_override_material(i, dressed)
 	var box := AABB()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var at := Transform3D.IDENTITY
@@ -321,12 +328,18 @@ func hook_at() -> Vector3:
 
 func _clear() -> void:
 	_id = ""
-	for part in [_bite, _stand]:
+	for part: Node in [_bite, _stand]:
 		if is_instance_valid(part):
+			if part.get_parent() == self:
+				remove_child(part)
 			part.queue_free()
 	_bite = null
 	_stand = null
 	_star = null
+
+
+func refresh() -> void:
+	_enter()
 
 
 func _enter() -> void:
