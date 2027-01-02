@@ -103,10 +103,10 @@ func _it_climbs_as_it_nears() -> void:
 		for metres: float in [84.0, 46.0, 34.0, 24.0, 12.0, 6.0]:
 			var ear := metres + back
 			var arrives := minf(Look.lift_db(metres, ear) - Look.TAKEN_DB + linear_to_db(18.0 / ear), 3.0) + linear_to_db(1.0 - ear / 140.0)
-			var _ok := _t.check("from %d m it is not fainter than from further off" % metres, arrives >= arrived - 0.01, "%.1f dB" % arrives)
+			var _louder := _t.check("from %d m it is not fainter than from further off" % metres, arrives >= arrived - 0.01, "%.1f dB" % arrives)
 			first = arrives if arrived == -INF else first
 			arrived = arrives
-		var _ok := _t.check("from afar it is not lost, and near it is clearly louder", absf(arrived - first - 5.5) <= 1.5, "%.1f dB" % (arrived - first))
+		var _clear := _t.check("from afar it is not lost, and near it is clearly louder", absf(arrived - first - 5.5) <= 1.5, "%.1f dB" % (arrived - first))
 	var _heard := _t.check("its heart starts before its marks reach the ball", Look.HEARD_S > CurseBall.WARN_S + 0.4)
 	var _loud := _t.check("near, it is clearly louder than from afar", Look.LOUD_DB[1] - Look.LOUD_DB[0] >= 4.0)
 	_loud = _t.eq("no warning takes its level away", MixRows.room_db("warn_keg", Look.NEAR_SOUND, false), 0.0)
@@ -119,10 +119,10 @@ func _it_climbs_as_it_nears() -> void:
 func _it_keeps_aside() -> void:
 	for head: Vector3 in [Vector3.UP, Vector3.LEFT, Vector3.DOWN]:
 		for off: Vector3 in [Vector3.ZERO, Vector3(0.3, 0.2, 1.1)]:
-			var at := Look.aside(off, Vector3.ZERO, head, Vector3.BACK)
+			var at := Look.kept_off(off, Vector3.ZERO, head, Vector3.BACK)
 			var _ok := _t.check("nearer than it may be, it moves aside", at.length() >= Look.SPACE_M - 0.01)
 			_ok = _t.near("and stays on what it rolls on", at.dot(head), off.dot(head), 0.01)
-	var _far := _t.near("further off, it stays", Look.aside(Vector3.BACK * 5.0, Vector3.ZERO, Vector3.UP, Vector3.RIGHT).z, 5.0, 0.001)
+	var _far := _t.near("further off, it stays", Look.kept_off(Vector3.BACK * 5.0, Vector3.ZERO, Vector3.UP, Vector3.RIGHT).z, 5.0, 0.001)
 
 
 # Two that roll at each other meet no sooner than WARN_S after the first mark, and the line is long enough for it.

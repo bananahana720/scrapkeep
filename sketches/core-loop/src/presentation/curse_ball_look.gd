@@ -107,7 +107,7 @@ static func taken_by(to_camera: float) -> float:
 
 
 # Moved aside from a ball that is nearer than SPACE_M, along what it stands on.
-static func aside(at: Vector3, ball: Vector3, head: Vector3, side: Vector3) -> Vector3:
+static func kept_off(at: Vector3, ball: Vector3, head: Vector3, side: Vector3) -> Vector3:
 	var off := at - ball
 	if off.length() >= SPACE_M:
 		return at
@@ -133,7 +133,7 @@ func _process(delta: float) -> void:
 	var stands := _curse.stands()
 	_aside = move_toward(_aside, 0.0 if _curse.rolls() else 1.0, delta / ASIDE_S)
 	var turned := stands.basis.orthonormalized()
-	stands.origin = stands.origin.lerp(aside(stands.origin, _player.shown_position(), turned.y, turned.x), _aside)
+	stands.origin = stands.origin.lerp(kept_off(stands.origin, _player.shown_position(), turned.y, turned.x), _aside)
 	var to_ball := _player.shown_position() - stands.origin
 	var size := drawn_size(to_ball.length())
 	global_transform = Transform3D(stands.basis * size, stands.origin + stands.basis.y.normalized() * (size - 1.0))
