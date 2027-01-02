@@ -66,7 +66,8 @@ without this account's files.
                        and the status for every game test stays open until all shares are in.
                        Without --whole let only one computer test a repository: all post to the same status
   --trunk              with --whole: leave the pull requests alone and play only the trunk, each day as it stood at
-                       midnight UTC, so that computers with a share each play one commit. Posts nothing
+                       18:00 UTC the day before, so that computers with a share each play the same commit. Posts
+                       nothing
   --ac-only            start nothing while this computer runs on its battery
 
 In <folder>: a file named "off" pauses it; mirror.git holds the commits, packages the npm packages of the trunk, and work
@@ -211,9 +212,12 @@ export function nextPart(run) {
 }
 
 // quirk: computers that share a run look at different minutes. The newest trunk would give each a commit of its own.
+// quirk: a commit keeps the time it was made and is often pushed hours later, so the day ends well before it is asked for.
+const PUSH_DELAY_MS = 6 * 3_600_000;
 export const trunkOfDay = (git, now = Date.now()) => {
-  const midnight = `${new Date(now).toISOString().slice(0, 10)}T00:00:00Z`;
-  return git("rev-list", "-1", "--first-parent", `--before=${midnight}`, TRUNK_REF).trim();
+  const midnight = Date.parse(new Date(now).toISOString().slice(0, 10));
+  const end = new Date(midnight - PUSH_DELAY_MS).toISOString();
+  return git("rev-list", "-1", "--first-parent", `--before=${end}`, TRUNK_REF).trim();
 };
 
 // quirk: without the look at the trunk nobody knows whose red it is, so its tests count as stopped.
@@ -495,7 +499,8 @@ function parseFlags(argv) {
   flags.slots = Number(flags.slots);
   if (flags.only) flags.only = Number(flags.only);
   if (flags.parts && !flags.whole) throw new Error("--parts needs --whole");
-  if (flags.trunk && !flags.whole) throw new Error("--trunk needs --whole");
+  if (flags.trunk && (!flags.whole || flags.only))
+    throw new Error("--trunk needs --whole and goes without --only");
   myParts(flags.parts);
   if (!/^[\w.-]+\/[\w.-]+$/.test(flags.repo ?? "") || !flags.dir || !flags.godot)
     throw new Error("--repo, --dir and --godot are needed; see --help");
@@ -832,7 +837,8 @@ function makeTester(flags) {
   };
 
   const pickWhole = () => {
-    const runs = readRuns();
+    const all = Object.entries(readRuns());
+    const runs = Object.fromEntries(all.filter(([, run]) => !flags.trunk || !run.number));
     const pull = pickRun(flags.trunk ? [] : openPulls(), { runs, repo: flags.repo, putOff });
     if (pull) return pull;
     const sha = trunkTip();

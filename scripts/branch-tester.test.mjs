@@ -176,12 +176,14 @@ test("an unfinished run that was dealt out another way is begun anew", () => {
 
 test("the trunk alone is asked for only where whole runs are played", () => {
   const argv = ["scripts/branch-tester.mjs", "--repo", "o/r", "--dir", "/nowhere", "--trunk"];
-  const said = spawnSync(process.execPath, [...argv, "--godot", "/none"], {
-    cwd: REPO_ROOT,
-    encoding: "utf8",
-  });
-  assert.notEqual(said.status, 0);
-  assert.match(said.stderr, /--trunk needs --whole/);
+  for (const more of [[], ["--whole", "--only", "7"]]) {
+    const said = spawnSync(process.execPath, [...argv, "--godot", "/none", ...more], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    });
+    assert.notEqual(said.status, 0);
+    assert.match(said.stderr, /--trunk needs --whole and goes without --only/);
+  }
 });
 
 test("the trunk of a day is the same commit at every hour", () =>
@@ -196,13 +198,14 @@ test("the trunk of a day is the same commit at every hour", () =>
       const args = ["commit-tree", tree.trim(), "-m", "x", ...parents.flatMap((p) => ["-p", p])];
       return execFileSync("git", args, { cwd: dir, encoding: "utf8", env }).trim();
     };
-    const old = commit("2026-01-01T20:00:00Z");
-    const side = commit("2026-01-01T23:00:00Z", old);
-    const merge = commit("2026-01-02T09:00:00Z", old, side);
+    const old = commit("2026-01-01T10:00:00Z");
+    const side = commit("2026-01-01T12:00:00Z", old);
+    // quirk: a merge made just before midnight may be pushed after it.
+    const merge = commit("2026-01-01T23:58:00Z", old, side);
     git("update-ref", "refs/heads/t3/trunk", merge);
     const at = (time) => trunkOfDay(git, Date.parse(time));
     assert.equal(at("2026-01-02T00:00:01Z"), old);
-    assert.equal(at("2026-01-02T23:59:59Z"), old, "a later merge or its branch was taken");
+    assert.equal(at("2026-01-02T23:59:59Z"), old, "a late merge or its branch was taken");
     assert.equal(at("2026-01-03T00:00:01Z"), merge);
     assert.equal(at("2026-01-01T12:00:00Z"), "");
   }));
@@ -489,7 +492,10 @@ writeFileSync("artifacts/local/receipts/fast-x.json", JSON.stringify({ head, ok:
 process.exit(1);
 `,
     );
-    sh("src", "git init -q -b t3/trunk . && git add . && git commit -qm base");
+    sh(
+      "src",
+      "git init -q -b t3/trunk . && git add . && GIT_COMMITTER_DATE=2026-01-01T00:00:00Z git commit -qm base",
+    );
     sh(
       "src",
       "git push -q ../origin t3/trunk && git switch -qc branch && echo a > new && git add new",
@@ -558,6 +564,7 @@ if (words.includes("POST")) {
         {
           encoding: "utf8",
           env: { PATH: `${path.join(dir, "bin")}:${process.env.PATH}`, HOME: dir },
+          timeout: 120_000,
         },
       );
     answer(pull(7, { head: { sha: head, repo: { full_name: repo } } }));
@@ -648,8 +655,16 @@ if (words.includes("POST")) {
 
     const fresh = { updated_at: new Date().toISOString() };
     answer(pull(7, { head: { sha: head, repo: { full_name: repo } }, ...fresh }));
+    sh(
+      "src",
+      'git push -q ../origin "$(git commit-tree "HEAD^{tree}" -p HEAD^1 -m today):refs/heads/t3/trunk"',
+    );
     // quirk: without --only the program never ends by itself.
-    for (const name of ["posted", "whole.json", "results.tsv"]) rmSync(path.join(dir, name));
+    for (const name of ["posted", "results.tsv"]) rmSync(path.join(dir, name));
+    const left = JSON.parse(readFileSync(path.join(dir, "whole.json"), "utf8"));
+    assert.equal(left[head].number, 7);
+    left[head] = { ...left[head], done: false };
+    writeFileSync(path.join(dir, "whole.json"), JSON.stringify(left));
     tool("queue", '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n');
     const trunk = spawnSync(
       "sh",
@@ -670,7 +685,7 @@ if (words.includes("POST")) {
       },
     );
     const row = readFileSync(path.join(dir, "results.tsv"), "utf8").split("\t");
-    assert.deepEqual(row.slice(1, 3), ["trunk", sh("origin", "git rev-parse t3/trunk")]);
+    assert.deepEqual(row.slice(1, 3), ["trunk", sh("src", "git rev-parse t3/trunk^1")]);
     assert.ok(!existsSync(path.join(dir, "posted")), trunk.stdout);
 
     answer(pull(7));
