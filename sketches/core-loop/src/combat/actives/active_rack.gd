@@ -13,6 +13,9 @@ const REFUSE_COOLING := "cooling"
 const REFUSE_JAMMED := "jammed"
 const PICKUP := 2.5
 const REARM := 4.0
+const DROP_LONG_M := 2.6
+const DROP_WIDE_M := 1.5
+const DROP_SLANT := 0.6
 
 var ctx
 var combat
@@ -314,67 +317,64 @@ static func reset_for_tests() -> void:
 	pass
 
 
-static func build_drop_pod_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hull := Color(0.62, 0.64, 0.66)
-	var core := Color(1.0, 1.0, 1.0)
-	var cap := Color(0.45, 0.46, 0.48)
-	var sides := 6
-	var levels := [
-		[-0.68, 0.16, cap],
-		[-0.48, 0.42, hull],
-		[-0.18, 0.54, core],
-		[0.18, 0.54, core],
-		[0.48, 0.42, hull],
-		[0.68, 0.16, cap],
-	]
-	for i in sides:
-		var a0 := TAU * float(i) / float(sides)
-		var a1 := TAU * float(i + 1) / float(sides)
-		var d0 := Vector3(cos(a0), 0.0, sin(a0))
-		var d1 := Vector3(cos(a1), 0.0, sin(a1))
-		for k in levels.size() - 1:
-			var l0: Array = levels[k]
-			var l1: Array = levels[k + 1]
-			var p00 := d0 * float(l0[1]) + Vector3(0.0, float(l0[0]), 0.0)
-			var p01 := d1 * float(l0[1]) + Vector3(0.0, float(l0[0]), 0.0)
-			var p10 := d0 * float(l1[1]) + Vector3(0.0, float(l1[0]), 0.0)
-			var p11 := d1 * float(l1[1]) + Vector3(0.0, float(l1[0]), 0.0)
-			var c: Color = l1[2]
-			st.set_color(c); st.add_vertex(p00)
-			st.set_color(c); st.add_vertex(p01)
-			st.set_color(c); st.add_vertex(p11)
-			st.set_color(c); st.add_vertex(p00)
-			st.set_color(c); st.add_vertex(p11)
-			st.set_color(c); st.add_vertex(p10)
-		st.set_color(cap); st.add_vertex(Vector3(0.0, 0.72, 0.0))
-		st.set_color(cap); st.add_vertex(d1 * 0.16 + Vector3(0.0, 0.68, 0.0))
-		st.set_color(cap); st.add_vertex(d0 * 0.16 + Vector3(0.0, 0.68, 0.0))
-		st.set_color(cap); st.add_vertex(Vector3(0.0, -0.72, 0.0))
-		st.set_color(cap); st.add_vertex(d0 * 0.16 + Vector3(0.0, -0.68, 0.0))
-		st.set_color(cap); st.add_vertex(d1 * 0.16 + Vector3(0.0, -0.68, 0.0))
-	st.generate_normals()
-	return st.commit()
+# What lies there to be swapped: the item itself, as big as the eye needs at speed, over a ring in the colour of its rarity.
+static func drop_view(row: Dictionary) -> Node3D:
+	var view := Node3D.new()
+	view.name = "DropView"
+	var tint: Color = ItemGen.RARITY.get(ItemGen.resolve_rarity(String(row.get("rarity", "rare"))), ItemGen.RARITY["rare"])["color"]
+	var ring := MeshInstance3D.new()
+	ring.name = "Ring"
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 0.86
+	hoop.outer_radius = 1.0
+	hoop.rings = 24
+	hoop.ring_segments = 6
+	ring.mesh = hoop
+	ring.position.y = -0.85
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.material_override = Palette.solid(tint, 0.45)
+	view.add_child(ring)
+	var item: Node3D = row["kind"].instantiate_model()
+	item.name = "Item"
+	var box := bounds(item)
+	var sides := [box.size.x, box.size.y, box.size.z]
+	sides.sort()
+	var long: float = sides[2]
+	var wide: float = sides[1]
+	var grow := minf(DROP_LONG_M / long, DROP_WIDE_M / wide)
+	# A long thing that lies flat is a thin line from the side, so it stands at a slant.
+	var slant := Basis(Vector3.RIGHT, DROP_SLANT) if box.size.z > 1.5 * box.size.y else Basis.IDENTITY
+	item.transform = Transform3D(slant.scaled(Vector3.ONE * grow), slant * -box.get_center() * grow) * item.transform
+	view.add_child(item)
+	return view
+
+
+static func bounds(root: Node3D) -> AABB:
+	var box := AABB()
+	var views: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		views.append(root)
+	for view: MeshInstance3D in views:
+		var at := Transform3D.IDENTITY
+		var node: Node3D = view
+		while node != null:
+			at = node.transform * at
+			node = node.get_parent_node_3d() if node != root else null
+		var part := at * view.get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	return box
 
 
 func _drop_node(id: String, at: Vector3) -> Node3D:
 	if combat == null or not combat.is_inside_tree():
 		return null
 	var row := _row(id)
-	var tint: Color = ItemGen.RARITY.get(ItemGen.resolve_rarity(String(row.get("rarity", "rare"))), ItemGen.RARITY["rare"])["color"]
 	var node := Node3D.new()
 	node.name = "DroppedActive"
 	node.set_meta("active_id", id)
 	combat.add_child(node)
 	node.global_position = at + Vector3.UP * 1.2
-	var pod := MeshInstance3D.new()
-	pod.name = "ActiveModulePod"
-	pod.mesh = build_drop_pod_mesh()
-	pod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var old_works := id in ["glass_lance", "lift_pulse"]
-	pod.material_override = ActiveFx.hardware_material(tint, 0.45, old_works)
-	node.add_child(pod)
+	node.add_child(drop_view(row))
 	var label := WorldPrompt.new()
 	label.name = "Prompt"
 	label.set_equipment(ActiveOffers.offer_id(id))

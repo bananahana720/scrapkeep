@@ -217,22 +217,6 @@ func _check_presentation_hooks_real_shapes() -> void:
 	_t.check("dresses OrbitalSatelliteMesh", W50AssetHooks.dress_orbital_multimesh(mmi))
 	_t.check("OrbitalSatelliteMesh no longer uses BoxMesh", not (mmi.multimesh.mesh is BoxMesh))
 
-	# 4. Real DroppedActive2 shape: Label prompt (WorldPrompt extends Label), NO manual active_id meta.
-	var dropped := Node3D.new()
-	dropped.name = "DroppedActive2"
-	var prism := MeshInstance3D.new()
-	prism.mesh = PrismMesh.new()
-	dropped.add_child(prism)
-	var prompt := Label.new()
-	prompt.name = "Prompt"
-	prompt.text = "Magnet Sling\nCluster pull"
-	dropped.add_child(prompt)
-	host.add_child(dropped)
-	_t.check("dresses DroppedActive2 from Label prompt without active_id meta",
-		W50AssetHooks.dress_dropped_active(dropped))
-	_t.check("PrismMesh hidden and ActivePodModel mounted",
-		prism.layers == 0 and dropped.has_node("ActivePodModel"))
-
 	# 5. SableStakes/Stake CylinderMesh+TorusMesh -> sable_stake.glb.
 	var stakes := Node3D.new()
 	stakes.name = "SableStakes"

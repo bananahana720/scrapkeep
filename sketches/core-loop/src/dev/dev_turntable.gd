@@ -7,8 +7,6 @@ const Roster := preload("res://src/combat/roster.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
-const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
-const ActiveRack := preload("res://src/combat/actives/active_rack.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
@@ -19,7 +17,6 @@ const Screens := preload("res://src/ui/screens.gd")
 const CampScrapbook := preload("res://src/ui/camp_scrapbook.gd")
 const Companion := preload("res://src/core/companion.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
-const ItemGen := preload("res://src/build/item_gen.gd")
 
 const STUDIO_BG_SRGB := Color(0.50, 0.50, 0.50)
 const STUDIO_FLOOR_SRGB := Color(0.41, 0.41, 0.41)
@@ -699,24 +696,7 @@ func _build_active_studio_prop(id: String) -> Node3D:
 		return null
 	var root := Node3D.new()
 	root.name = "ActiveStudio_%s" % id
-	var kind_script = row.get("kind")
-	var model: Node3D = null
-	if kind_script != null and kind_script.has_method("instantiate_model"):
-		model = kind_script.instantiate_model()
-	elif kind_script != null and kind_script.has_method("build_buoy_mesh"):
-		var mi := MeshInstance3D.new()
-		mi.mesh = kind_script.build_buoy_mesh()
-		var tint: Color = ItemGen.RARITY.get(ItemGen.resolve_rarity(String(row.get("rarity", "rare"))), ItemGen.RARITY["rare"])["color"]
-		mi.material_override = ActiveFx.hardware_material(tint, 0.45, false)
-		model = mi
-	else:
-		var pod := MeshInstance3D.new()
-		pod.mesh = ActiveRack.build_drop_pod_mesh()
-		var tint: Color = ItemGen.RARITY.get(ItemGen.resolve_rarity(String(row.get("rarity", "rare"))), ItemGen.RARITY["rare"])["color"]
-		pod.material_override = ActiveFx.hardware_material(tint, 0.45, id in ["glass_lance", "lift_pulse"])
-		model = pod
-	if model != null:
-		root.add_child(model)
+	root.add_child(row["kind"].instantiate_model())
 	return root
 
 

@@ -104,6 +104,7 @@ const Rogue := preload("res://src/combat/rogue.gd")
 const Rival := preload("res://src/combat/rival.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
+const ActiveRack := preload("res://src/combat/actives/active_rack.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const LiftPulse := preload("res://src/combat/actives/lift_pulse.gd")
@@ -888,11 +889,8 @@ func _step_extra(step: Dictionary) -> Node3D:
 		"combat_group":
 			return _step_combat_group(String(step["id"]))
 		"active":
-			var model: Node3D = ActiveDefs.ROWS[step["id"]].kind.instantiate_model()
-			if model == null:
-				return null
 			var holder := _make_extra_holder("active")
-			holder.add_child(model)
+			holder.add_child(ActiveRack.drop_view(ActiveDefs.row(String(step["id"]))))
 			for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
 				if view.mesh == null:
 					continue
