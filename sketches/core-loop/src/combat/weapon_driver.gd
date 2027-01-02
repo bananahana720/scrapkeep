@@ -41,8 +41,6 @@ const SHOT_BARRAGE := "barrage"
 const SHOT_PHASE_SNAP := "phase_snap"
 const SHOT_SHORT_CIRCUIT := "short_circuit"
 
-var _shown_in := -1
-var _shown_state := {}
 var _weapon := ""
 var _trigger: String = Pattern.DEFAULT_TRIGGER
 var _feel_profile: WeaponFeelProfile = null
@@ -515,16 +513,6 @@ func _phase_gap() -> float:
 	if _rhythm_range.x > 0.0 and _rhythm_t < _rhythm_range.x:
 		return clampf(1.0 - _rhythm_t / _rhythm_range.x, 0.0, 1.0)
 	return clampf((_rhythm_t - _rhythm_range.y) / maxf(_rhythm_s - _rhythm_range.y, 0.05), 0.2, 1.0)
-
-
-# For those who draw it: all of them see the same state in a picture, and it is put together once. Only for reading, and
-# only from _process: it changes in the steps before.
-func shown_state() -> Dictionary:
-	var picture := Engine.get_process_frames()
-	if picture != _shown_in:
-		_shown_in = picture
-		_shown_state = state_snapshot()
-	return _shown_state
 
 
 func state_snapshot() -> Dictionary:

@@ -352,13 +352,8 @@ static func _hook_points(space: PhysicsDirectSpaceState3D, from: Vector3, forwar
 	for beside: Vector2 in POINT_LOOKS:
 		if beside.length() < within_deg:
 			looks.append((forward + right * tan(deg_to_rad(beside.x)) + up * tan(deg_to_rad(beside.y))).normalized())
-	# Nothing further from the ball than the rope reaches counts, so no look goes further than that.
-	var furthest := reach * (1.0 + BEYOND)
-	var look := PhysicsRayQueryParameters3D.create(from, from, Augments.WORLD_MASK | Augments.GRAPPLE_HANDLE_MASK | Augments.STAKE_MASK)
-	var long := minf(Augments.AIM_CAST, from.distance_to(ball) + furthest + 1.0)
 	for i in looks.size():
-		look.to = from + looks[i] * long
-		var aim := _hook_point(space, look, looks[i], ball, furthest)
+		var aim := _hook_point(space, from, looks[i], ball, reach * (1.0 + BEYOND))
 		if aim.is_empty():
 			continue
 		var reached: bool = ball.distance_to(aim.point) <= reach
@@ -374,9 +369,10 @@ static func _hook_points(space: PhysicsDirectSpaceState3D, from: Vector3, forwar
 
 # The stake, handle, cable eye or post along one look, or nothing. A beam or a leg that nobody
 # marked as a hook point never beats an enemy.
-static func _hook_point(space: PhysicsDirectSpaceState3D, look: PhysicsRayQueryParameters3D, forward: Vector3, ball: Vector3,
+static func _hook_point(space: PhysicsDirectSpaceState3D, from: Vector3, forward: Vector3, ball: Vector3,
 		reach: float) -> Dictionary:
-	var hit := space.intersect_ray(look)
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + forward * Augments.AIM_CAST,
+		Augments.WORLD_MASK | Augments.GRAPPLE_HANDLE_MASK | Augments.STAKE_MASK))
 	if hit.is_empty():
 		return {}
 	var body := hit.collider as Node3D

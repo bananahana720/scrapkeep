@@ -2306,7 +2306,7 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 	if rig == null or not is_instance_valid(rig):
 		return
 	var driver = _live_weapon_driver()
-	var snap: Dictionary = driver.shown_state() if driver != null else {}
+	var snap: Dictionary = driver.state_snapshot() if driver != null else {}
 	if rig.has_method("apply_feel_profile"):
 		var wid := String(snap.get("weapon", ""))
 		rig.call("apply_feel_profile", preload("res://src/core/weapon_feel_registry.gd").profile_for(wid) if wid != "" else null)

@@ -14,7 +14,6 @@ extends RefCounted
 
 const HOLD_MS := 30_000
 const HOLD_FRAMES := 60
-const LOOK_FRAMES := 30
 # More than this may wait only with a warning: letting one go early is what crashes.
 const WAITING_BYTES_EXPECTED := 256 * 1024 * 1024
 # Never let go. Scripts and materials name these inside themselves (lint L63), so a pool thread that reads one of those
@@ -156,11 +155,7 @@ static func is_over(since: Vector2i) -> bool:
 	return gone.x >= HOLD_MS and gone.y >= HOLD_FRAMES
 
 
-# Half a minute is counted here, so a look at every picture would find nothing new. A late look only holds longer, and
-# whoever takes a waiting texture again ends its wait at once (again).
 static func _step() -> void:
-	if Engine.get_process_frames() % LOOK_FRAMES != 0:
-		return
 	step(now().x, now().y)
 
 

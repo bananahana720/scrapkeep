@@ -2897,7 +2897,7 @@ func _process(delta: float) -> void:
 		reticle.gauge_color = tint
 		var combat = game.get("combat")
 		var driver = combat.get("weapon_driver") if combat != null else null
-		reticle.cadence = driver.shown_state() if driver != null else {}
+		reticle.cadence = driver.state_snapshot() if driver != null else {}
 		reticle.cadence_color = tint
 		_step_ultimate(tint)
 		nixie_rail.set_piece = ability_bar.set_piece
