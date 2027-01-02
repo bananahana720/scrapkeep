@@ -30,10 +30,7 @@ const N8_FOLDER_MAKERS = new Set([
   "withXdgDataHome",
 ]);
 const N8_LEAVES_ITS_FOLDER = new Map([
-  [
-    "scripts/challenge/proc.mjs",
-    "only builds the settings; gates, run and pack-pressure settle the folder",
-  ],
+  ["scripts/challenge/proc.mjs", "only builds the settings; gates and run settle the folder"],
   ["scripts/frametime-check.mjs", "a later run takes the folder's shader cache with --home"],
   ["scripts/live-loading.mjs", "a later run takes the folder's shader cache with --warm-from"],
   ["scripts/sketch-appimage.mjs", "installs into the player's own folder"],
@@ -124,7 +121,6 @@ export const N10_EMPTY_CATCH_BASELINE = Object.freeze({
   "scripts/gate/display-run.mjs": 1,
   "scripts/gate/stand-ins-receipt.mjs": 1,
   "scripts/gauntlet/page.mjs": 1,
-  "scripts/gpu-baseline-4080.mjs": 1,
   "scripts/hooks/install.mjs": 1,
   "scripts/lib/play-movie.mjs": 1,
   "scripts/lib/queue.mjs": 1,
@@ -134,14 +130,12 @@ export const N10_EMPTY_CATCH_BASELINE = Object.freeze({
   "scripts/redteam/eye.mjs": 1,
   "scripts/redteam/lib.mjs": 1,
   "scripts/stems-sync.mjs": 2,
-  "scripts/turntable-dailies.mjs": 2,
   "scripts/waking-moments.mjs": 1,
   "scripts/worktree-sandbox.mjs": 4,
   "scripts/world2-tester.mjs": 1,
 });
 
 export const N10_TOP_LEVEL_AWAIT_BASELINE = Object.freeze({
-  "scripts/agent-play-gap.mjs": 2,
   "scripts/challenge/gates.mjs": 1,
   "scripts/challenge/run.mjs": 2,
   "scripts/check-docs.mjs": 1,
@@ -151,7 +145,6 @@ export const N10_TOP_LEVEL_AWAIT_BASELINE = Object.freeze({
   "scripts/pickups-seen.mjs": 1,
   "scripts/redteam/run.mjs": 4,
   "scripts/roof-frames.mjs": 1,
-  "scripts/test-engine/compare.mjs": 1,
 });
 
 const N11_EXEMPT = new Set(["scripts/lib/godot-runtime.mjs", ARCH_CHECKER_SELF]);
