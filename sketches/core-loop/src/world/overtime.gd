@@ -4,8 +4,8 @@ extends Node3D
 # fills the pot by a step. While an elite stands the bell takes the next ring and the pot is shut; once none stands the
 # bell is done and the pot can be taken. One ring is safe: a hit costs its health and no more. From the second ring on
 # everything is at stake until the last elite falls: one hit that lands spills the whole pot and ends the bell.
-# One brass hoop is one ring. It hangs on the bell, rides over the elite it sent, and flies round the pot when that one
-# falls. The hoops still on the bell are gone as soon as it takes no more. A steel lid shuts the pot, and the line on the
+# One brass hoop is one ring, and in it stands what that ring adds to the pot. It hangs over the bell, rides over the
+# elite it sent, and flies over the pot when that one falls. A cord ties every hoop that was rung to the pot. The hoops still on the bell are gone as soon as it takes no more. A steel lid shuts the pot, and the line on the
 # ground leads to it only while it pays. A red, tipped hoop is one that a hit can cost: those left on the bell after the first
 # ring, and every hoop from the second on. A spill drops them all to the ground.
 
@@ -64,21 +64,34 @@ const SPILL_OUT_M_S := 5.0
 const SPILL_UP_M_S := 6.0
 const SPILL_FALL := 22.0
 const SPILL_REST_M := 0.2
+const SPILL_LIES_S := 2.5
+const SPILL_SINKS := 1.5
+const SPILL_GONE_M := 4.5
 const OVERTIME_SEQ := 910000
 const WAVE_CROSS_HOLD_S := 1.5
 const HOOP_INNER_M := 0.62
 const HOOP_OUTER_M := 0.80
-const HOOP_LOW_M := 0.9
-const HOOP_STEP_M := 0.5
-const HOOP_ON_BELL := 1.3
-const HOOP_ON_ELITE := 2.0
+# The row of hoops over the bell and over the pot, side by side as the camera sees them.
+const ROW_OVER_BELL_M := 5.8
+const ROW_OVER_LID_M := 1.1
+const ROW_GAP := 2.0
+# Every prize is drawn this wide, times its share.
+const PRIZE_WIDE_M := 4.4
+const PRIZE_SIZE := 0.38
+const CORD_M := 0.14
+const PRIZE_UP := 0.85
+const SECOND_SIZE := 0.17
+const SECOND_ASIDE := Vector3(0.75, 0.4, 0.0)
+const HOOP_ON_BELL := 1.7
+const HOOP_ON_ELITE := 2.2
 const HOOP_OVER_M := 0.9
-const HOOP_ON_POT := 2.1
+const HOOP_ON_POT := 2.2
 const HOOP_RATE := 9.0
 # A hoop that a hit can cost is tipped and sways; a safe one lies level.
 const HOOP_TIPS := 0.5
 const HOOP_SWAYS := 4.0
-const POT_GROWS := 0.42
+const HOOP_TURNS := 0.45
+const POT_GROWS := 0.12
 const LID_UP_M := 4.25
 const LID_RADIUS_M := 1.1
 const WATER_ALPHA := 0.45
@@ -137,8 +150,12 @@ var _water_mat: StandardMaterial3D
 var _water_rim: MeshInstance3D
 var _water_rim_mat: StandardMaterial3D
 var _pot_next: MeshInstance3D
+# What each ring adds to the pot, as meshes.
+var _prizes: Array[Array] = []
+var _cords: Array[MeshInstance3D] = []
 var _bell_hoops: Array[MeshInstance3D] = []
 var _pot_hoops: Array[MeshInstance3D] = []
+var _spilled_at := 0.0
 # The hoops of a spilled pot, each with its speed.
 var _spilled: Dictionary[MeshInstance3D, Vector3] = {}
 var _lid: MeshInstance3D
@@ -224,6 +241,7 @@ func clear() -> void:
 	_bell_swing_t = 0.0
 	_pot_pop = 0.0
 	_bell_hoops.clear()
+	_cords.clear()
 	_pot_hoops.clear()
 	_spilled.clear()
 	_lid = null
@@ -293,6 +311,7 @@ func _on_player_blow(blow: Dictionary) -> void:
 
 
 func _spill() -> void:
+	_spilled_at = _clock
 	var loose := _pot_hoops.duplicate()
 	for elite in _elites:
 		loose.append(elite.hoop)
@@ -319,6 +338,7 @@ func _step_elites() -> void:
 		_elites.remove_at(i)
 		rings -= 1
 		_staked = _staked and rings > 0
+		_lay_prizes()
 		_dress_pot()
 		changed.emit(state, rings)
 
@@ -337,8 +357,9 @@ func cash() -> bool:
 		return false
 	state = "spent"
 	cashed = true
-	if ctx.get("build") != null and ctx.build.has_method("overtime_paid"):
-		ctx.build.overtime_paid(_pot.global_position, filled)
+	var build := _build()
+	if build != null and build.has_method("overtime_paid"):
+		var _paid: Variant = build.call("overtime_paid", _pot.global_position, filled)
 	ctx.events.world_fact.emit("overtime_paid", _pot.global_position)
 	if _pot != null:
 		_pot.visible = false
@@ -347,6 +368,10 @@ func cash() -> bool:
 	_dress_pot()
 	changed.emit(state, rings)
 	return true
+
+
+func _build() -> Object:
+	return ctx.get("build")
 
 
 func open_sluice() -> bool:
@@ -587,9 +612,25 @@ func _build_props() -> void:
 		b_mat.metallic = 0.78
 		hoop.material_override = b_mat
 		_props.add_child(hoop)
-		hoop.global_position = _bell_hook(i)
+		hoop.global_position = _row_spot(_bell_hook(), i, MAX_RINGS, HOOP_ON_BELL)
 		hoop.scale = Vector3.ONE * HOOP_ON_BELL
 		_bell_hoops.append(hoop)
+
+	for i in MAX_RINGS:
+		var cord := MeshInstance3D.new()
+		cord.name = "OvertimeCord%d" % (i + 1)
+		var strip := BoxMesh.new()
+		strip.size = Vector3(CORD_M, CORD_M, 1.0)
+		cord.mesh = strip
+		cord.material_override = Palette.solid(Palette.BRASS, FlashGuard.emit(0.4))
+		cord.visible = false
+		_props.add_child(cord)
+		_cords.append(cord)
+	_prizes = []
+	var build := _build()
+	if build != null and build.has_method("overtime_shapes"):
+		_prizes = build.call("overtime_shapes")
+	_lay_prizes()
 
 	_pot_post = Node3D.new()
 	_pot_post.name = "PotPost"
@@ -922,8 +963,44 @@ func _animate_props(delta: float) -> void:
 		_pot_glow_mat.emission_energy_multiplier = FlashGuard.spike(base_e, base_e + 0.55 * pulse)
 
 
-func _bell_hook(nth: int) -> Vector3:
-	return _bell.global_position + Vector3.UP * (HOOP_LOW_M + HOOP_STEP_M * nth)
+func _bell_hook() -> Vector3:
+	return _bell.global_position + Vector3.UP * ROW_OVER_BELL_M
+
+
+func _pot_hook() -> Vector3:
+	return _pot_post.global_position + Vector3.UP * (LID_UP_M * _pot_size() + ROW_OVER_LID_M)
+
+
+func _row_spot(middle: Vector3, nth: int, of: int, size: float) -> Vector3:
+	var eye := get_viewport().get_camera_3d()
+	var along := eye.global_basis.x if eye != null else Vector3.RIGHT
+	return middle + Vector3(along.x, 0.0, along.z).normalized() * (float(nth) - (of - 1) * 0.5) * size * ROW_GAP
+
+
+# From the first prize on: what is in the pot, then what the standing elites carry, then what the bell keeps.
+func _lay_prizes() -> void:
+	var hoops: Array[MeshInstance3D] = _pot_hoops.duplicate()
+	for elite in _elites:
+		hoops.append(elite.hoop)
+	var left: Array[MeshInstance3D] = _bell_hoops.duplicate()
+	left.reverse()
+	hoops.append_array(left)
+	for i in mini(hoops.size(), _prizes.size()):
+		for old: Node in hoops[i].get_children():
+			old.free()
+		for nth in _prizes[i].size():
+			var prize := MeshInstance3D.new()
+			prize.name = "Prize%d" % (nth + 1)
+			prize.mesh = _prizes[i][nth]
+			var size := PRIZE_SIZE if nth == 0 else SECOND_SIZE
+			var box := prize.mesh.get_aabb()
+			var wide := box.get_longest_axis_size()
+			# A flat one stands on its edge.
+			if box.get_shortest_axis_index() == Vector3.AXIS_Y:
+				prize.rotation.x = PI * 0.5
+			prize.scale = Vector3.ONE * size * PRIZE_WIDE_M / maxf(wide, 0.01)
+			prize.position = Vector3.UP * PRIZE_UP if nth == 0 else SECOND_ASIDE
+			hoops[i].add_child(prize)
 
 
 func _pot_size() -> float:
@@ -932,24 +1009,48 @@ func _pot_size() -> float:
 
 func _move_hoops(delta: float) -> void:
 	for i in _bell_hoops.size():
-		_move_hoop(_bell_hoops[i], _bell_hook(i), HOOP_ON_BELL, delta)
+		_move_hoop(_bell_hoops[i], _row_spot(_bell_hook(), i, _bell_hoops.size(), HOOP_ON_BELL), HOOP_ON_BELL, delta)
 	for elite in _elites:
 		var body := elite.body()
 		if body != null:
 			_move_hoop(elite.hoop, body.global_position + Vector3.UP * elite.up, HOOP_ON_ELITE, delta)
 	for i in _pot_hoops.size():
-		_move_hoop(_pot_hoops[i], _pot_post.global_position + Vector3.UP * (HOOP_LOW_M + HOOP_STEP_M * i) * _pot_size(),
-			HOOP_ON_POT * _pot_size(), delta)
+		_move_hoop(_pot_hoops[i], _row_spot(_pot_hook(), i, _pot_hoops.size(), HOOP_ON_POT), HOOP_ON_POT, delta)
+	_tie_cords()
 	for hoop: MeshInstance3D in _spilled:
 		_drop_hoop(hoop, delta)
 
 
+# From the mouth of the pot to every hoop that belongs to it: red together, lost together.
+func _tie_cords() -> void:
+	var tied: Array[MeshInstance3D] = []
+	if state == "offered":
+		tied.assign(_pot_hoops)
+		for elite in _elites:
+			tied.append(elite.hoop)
+	var mouth := _pot_post.global_position + Vector3.UP * LID_UP_M * _pot_size()
+	for i in _cords.size():
+		var cord := _cords[i]
+		cord.visible = i < tied.size()
+		if not cord.visible:
+			continue
+		var way := tied[i].global_position - mouth
+		cord.global_position = mouth + way * 0.5
+		if way.length() > 0.1:
+			cord.look_at(tied[i].global_position, Vector3.UP if absf(way.normalized().y) < 0.99 else Vector3.RIGHT)
+		cord.scale = Vector3(1.0, 1.0, maxf(way.length(), 0.1))
+		# danger: a hit that lands on the ball now costs what hangs on this cord
+		_tint(cord, Palette.HAZARD if at_stake() else Palette.BRASS)
+
+
 func _drop_hoop(hoop: MeshInstance3D, delta: float) -> void:
 	var at := hoop.global_position
-	var ground := _ground(at)
+	# What is lost lies there for a moment and sinks, so that nobody runs after it.
+	var ground := _ground(at) - maxf(0.0, _clock - _spilled_at - SPILL_LIES_S) * SPILL_SINKS
 	if at.y <= ground + SPILL_REST_M:
 		hoop.global_position.y = ground + SPILL_REST_M
-		hoop.rotation = Vector3.ZERO
+		hoop.rotation.z = 0.0
+		hoop.visible = _ground(at) - ground < SPILL_GONE_M
 		return
 	_spilled[hoop].y -= SPILL_FALL * delta
 	hoop.global_position = at + _spilled[hoop] * delta
@@ -958,7 +1059,7 @@ func _drop_hoop(hoop: MeshInstance3D, delta: float) -> void:
 func _dye(hoop: MeshInstance3D, risky: bool) -> void:
 	# danger: a hit that lands on the ball now costs this hoop
 	_tint(hoop, Palette.HAZARD if risky else Palette.BRASS)
-	hoop.rotation.x = HOOP_TIPS if risky else 0.0
+	hoop.rotation.z = HOOP_TIPS if risky else 0.0
 
 
 func _tint(hoop: MeshInstance3D, color: Color) -> void:
@@ -971,8 +1072,9 @@ func _move_hoop(hoop: MeshInstance3D, to: Vector3, size: float, delta: float) ->
 	var share := 1.0 if MotionPrefs.reduced_motion else 1.0 - exp(-HOOP_RATE * delta)
 	hoop.global_position = hoop.global_position.lerp(to, share)
 	hoop.scale = hoop.scale.lerp(Vector3.ONE * size, share)
-	if not MotionPrefs.reduced_motion:
-		hoop.rotation.y = _clock * HOOP_SWAYS
+	var eye := get_viewport().get_camera_3d()
+	var facing := eye.global_rotation.y if eye != null else 0.0
+	hoop.rotation.y = facing + (0.0 if MotionPrefs.reduced_motion else sin(_clock * HOOP_SWAYS) * HOOP_TURNS)
 
 
 func _dress_pot() -> void:

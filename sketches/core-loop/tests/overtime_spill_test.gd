@@ -1,6 +1,6 @@
 # smoke: fixed-fps=60 timeout=60s
 extends SceneTree
-# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye
+# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _drop_hoop _tie_cords
 # guards: src/presentation/audio.gd _set_world_fact
 
 # The bell's stake, on flat ground with stand-ins for the ball and the machines:
@@ -9,7 +9,10 @@ extends SceneTree
 #   (c) one ring is safe; from the second on a hit that lands spills it all, until the last elite has fallen
 #       or left. The ball's own harm spills nothing;
 #   (d) a hoop that a hit can cost is red and tipped, a safe one brass and level;
-#   (e) the music counts the rings, and a spill ends its count.
+#   (e) the music counts the rings, and a spill ends its count;
+#   (f) each hoop carries what its ring adds, to its elite and on to the pot. When an elite leaves, the first prizes are
+#       the ones in play again. A spill throws them out in their hoops, and after a while they are gone;
+#   (g) a cord ties each hoop that was rung to the pot, red while a hit can cost it, until the pot is spilled or paid.
 
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const Audio := preload("res://src/presentation/audio.gd")
@@ -23,6 +26,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const LOCK := {"overtime": {"flow": [0.0, 0.0, 1.0]}, "radius_m": 26.0, "waves": [["chaser"]]}
+# So many ticks and a hoop hangs where it belongs.
+const SETTLES := 90
 const FAR := Vector3(0.0, 1.0, -60.0)
 
 
@@ -87,6 +92,14 @@ class Run:
 class Build:
 	var paid: Array[int] = []
 
+	func overtime_shapes() -> Array[Array]:
+		return [[_shape("one")], [_shape("two")], [_shape("three"), _shape("core")]]
+
+	func _shape(called: String) -> Mesh:
+		var mesh := BoxMesh.new()
+		mesh.resource_name = called
+		return mesh
+
 	func overtime_paid(_at: Vector3, count: int) -> void:
 		paid.append(count)
 
@@ -129,6 +142,10 @@ func _run() -> void:
 	_last_fall()
 	await _all_gone()
 	await _hoops()
+	await _prizes()
+	await _prizes_after_one_left()
+	await _thrown()
+	await _cords()
 	await _ram()
 	_music()
 	quit(_t.verdict())
@@ -225,7 +242,7 @@ func _looks() -> Array[String]:
 	for node in _bell.find_children("OvertimeHoop*", "MeshInstance3D", true, false):
 		var hoop := node as MeshInstance3D
 		var mat := hoop.material_override as StandardMaterial3D
-		var tipped := not is_zero_approx(hoop.rotation.x)
+		var tipped := not is_zero_approx(hoop.rotation.z)
 		if mat.albedo_color.is_equal_approx(Palette.HAZARD) and tipped:
 			looks.append("at stake")
 		elif mat.albedo_color.is_equal_approx(Palette.BRASS) and not tipped:
@@ -233,6 +250,158 @@ func _looks() -> Array[String]:
 		else:
 			looks.append("%s, turned %s" % [mat.albedo_color, hoop.rotation])
 	return looks
+
+
+func _prizes() -> void:
+	_offer()
+	await _ticks(2)
+	_t.eq("(f) the bell holds a prize a ring", _carried(), {"bell": ["core three", "one", "two"]})
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	_t.eq("(f) each elite takes its ring's", _carried(), {"bell": ["core three"], "elite 1": ["one"], "elite 2": ["two"]})
+	_ctx.spawner.elites[1].fall()
+	await _ticks(SETTLES)
+	_t.eq("(f) and it goes to the pot as that one falls", _carried(), {"bell": ["core three"], "elite 1": ["one"], "pot": ["two"]})
+	_ctx.spawner.elites[0].fall()
+	await _ticks(SETTLES)
+	_t.eq("(f) both are in the pot that pays", _carried(), {"pot": ["one", "two"]})
+
+
+func _prizes_after_one_left() -> void:
+	_offer()
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	_ctx.spawner.elites[0].free()
+	_ctx.spawner.elites.remove_at(0)
+	await _ticks(SETTLES)
+	_t.eq("(f) the one that stays carries the first prize", _carried(), {"bell": ["core three", "two"], "elite 1": ["one"]})
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	_t.eq("(f) and the next ring sends the second", _carried(), {"bell": ["core three"], "elite 1": ["one"], "elite 2": ["two"]})
+	_ctx.spawner.elites[1].fall()
+	_ctx.spawner.elites[0].free()
+	_ctx.spawner.elites.clear()
+	await _ticks(SETTLES)
+	_t.eq("(f) a pot that pays one holds the first", [_carried(), _bell.pays()], [{"pot": ["one"]}, true])
+
+
+func _thrown() -> void:
+	_offer()
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	_ctx.spawner.elites[0].fall()
+	await _ticks(SETTLES)
+	_hit(5.0)
+	await _ticks(roundi(Overtime.SPILL_LIES_S * Engine.physics_ticks_per_second))
+	var lie := _seen()
+	_t.check("(f) a spill leaves the prizes on the ground in their hoops", lie.size() == 2 and lie.all(func(hoop: MeshInstance3D) -> bool:
+		return hoop.global_position.y < 1.0), str(lie.map(func(hoop: MeshInstance3D) -> Vector3: return hoop.global_position)))
+	_t.eq("(f) both of them", lie.map(_prize_in), ["two", "one"])
+	await _ticks(6 * Engine.physics_ticks_per_second)
+	_t.eq("(f) and later they are gone", _seen().size(), 0)
+
+
+func _cords() -> void:
+	_offer()
+	await _ticks(2)
+	_t.eq("(g) no cord before a ring", _tied(), {})
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	_t.eq("(g) one ring ties its hoop alone", _tied(), {"one": "safe"})
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	_t.eq("(g) the second puts both cords at stake", _tied(), {"one": "at stake", "two": "at stake"})
+	_ctx.spawner.elites[0].fall()
+	await _ticks(SETTLES)
+	_t.eq("(g) also the one of an elite that fell", _tied(), {"one": "at stake", "two": "at stake"})
+	_ctx.spawner.elites[1].fall()
+	await _ticks(SETTLES)
+	_t.eq("(g) a pot that pays is safe", _tied(), {"one": "safe", "two": "safe"})
+	_t.check("the pot pays", _bell.cash())
+	await _ticks(2)
+	_t.eq("(g) no cord after the payment", _tied(), {})
+	_offer()
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	await _ticks(SETTLES)
+	_t.eq("(g) all three rings can be tied", [_bell.ring(), await _tied_soon()], [true, ["core three", "one", "two"]])
+	_hit(5.0)
+	await _ticks(2)
+	_t.eq("(g) no cord after a spill", _tied(), {})
+
+
+func _tied_soon() -> Array:
+	await _ticks(SETTLES)
+	var prizes := _tied().keys()
+	prizes.sort()
+	return prizes
+
+
+# The cords in sight, by the prize in the hoop at one end. The other end has to be at the pot.
+func _tied() -> Dictionary:
+	var tied := {}
+	var pot := _bell.prop_at("pot")
+	for node in _bell.find_children("OvertimeCord*", "MeshInstance3D", true, false):
+		var cord := node as MeshInstance3D
+		if not cord.is_visible_in_tree():
+			continue
+		var half := cord.global_basis.z * 0.5
+		var ends: Array[Vector3] = [cord.global_position - half, cord.global_position + half]
+		var prize := "no hoop"
+		for hoop in _seen():
+			for i in 2:
+				var mouth := ends[1 - i]
+				if ends[i].distance_to(hoop.global_position) < 0.1 and Vector2(mouth.x - pot.x, mouth.z - pot.z).length() < 0.1:
+					prize = _prize_in(hoop)
+		var mat := cord.material_override as StandardMaterial3D
+		tied[prize] = "at stake" if mat.albedo_color.is_equal_approx(Palette.HAZARD) \
+			else "safe" if mat.albedo_color.is_equal_approx(Palette.BRASS) else str(mat.albedo_color)
+	return tied
+
+
+# Rings, and has the new elite stand there.
+func _ring_to(at: Vector3) -> void:
+	_t.check("the bell rings", _bell.ring())
+	_ctx.spawner.elites[-1].global_position = at
+
+
+func _seen() -> Array[MeshInstance3D]:
+	var seen: Array[MeshInstance3D] = []
+	for node in _bell.find_children("OvertimeHoop*", "MeshInstance3D", true, false):
+		var hoop := node as MeshInstance3D
+		if hoop.is_visible_in_tree():
+			seen.append(hoop)
+	return seen
+
+
+func _prize_in(hoop: MeshInstance3D) -> String:
+	var names: Array[String] = []
+	for prize: MeshInstance3D in hoop.get_children():
+		names.append(prize.mesh.resource_name)
+	names.sort()
+	return " ".join(names)
+
+
+# The prizes in sight, by what their hoop hangs over.
+func _carried() -> Dictionary:
+	var places := {"bell": _bell.prop_at("bell"), "pot": _bell.prop_at("pot")}
+	for i in _ctx.spawner.elites.size():
+		places["elite %d" % (i + 1)] = _ctx.spawner.elites[i].global_position
+	var carried := {}
+	for hoop in _seen():
+		var nearest := ""
+		var least := INF
+		for place: String in places:
+			var spot: Vector3 = places[place]
+			var far := Vector2(spot.x - hoop.global_position.x, spot.z - hoop.global_position.z).length()
+			if far < least:
+				least = far
+				nearest = place
+		var there: Array = carried.get_or_add(nearest, [])
+		there.append(_prize_in(hoop))
+		there.sort()
+	return carried
 
 
 func _music() -> void:
