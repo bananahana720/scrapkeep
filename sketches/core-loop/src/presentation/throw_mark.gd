@@ -12,8 +12,8 @@ const WIDE := 2.0
 const LAST_S := 0.25
 # One more that joins may break far ahead: its mark flies there from the first one, so the throw is seen to reach for it.
 const REACHES_S := 0.2
-# The middle of the ball is so high over the ground.
-const LIES_M := 0.8
+# The mark of a place lies so high over the ground.
+const LIES_M := 0.15
 
 var throws: MachineThrow
 # Which machine of the load this one marks, 0 for the one before the ball.
@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 	# What flies comes first, as it does for the press. What rings meanwhile gets its mark after that.
 	var bursts := throws.to_burst(0) != null
 	var held := throws.to_burst(place) if bursts else throws.carried(place)
-	var comes := throws.coming() if place == 0 and held == null else null
+	var comes := throws.coming() if held == null and (place == 0 or throws.carried(place - 1) != null) else null
 	if comes != null:
 		_marks = null
 		_shows_place(comes)
@@ -93,7 +93,7 @@ func _process(delta: float) -> void:
 func _shows_place(comes: MachineThrow.Return) -> void:
 	show()
 	_paint.set_shader_parameter("lies", 1.0)
-	global_position = comes.to + Vector3.DOWN * LIES_M
+	global_position = comes.ground + Vector3.UP * LIES_M
 	_paint.set_shader_parameter("size", MachineThrow.CATCH_M * 2.0)
 	_paint.set_shader_parameter("closes", 1.0 - comes.left / comes.takes)
 	_paint.set_shader_parameter("sends", 0.0)
