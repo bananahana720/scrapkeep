@@ -443,6 +443,13 @@ test("one failed view does not throw the measured ones away", () =>
         () => viewOutcome(dir, spec, result),
         (error) => error.view && said.test(error.message) && error.sample.id === "park_dam",
       );
+    const fence = "ERROR: Timeout waiting for fence\n";
+    const hidden = viewOutcome(dir, spec, { code: 0, log: fence + fence, timedOut: false });
+    assert.equal(hidden.fence_timeouts, 2);
+    assert.throws(
+      () => viewOutcome(dir, spec, { code: 0, log: fence + late, timedOut: false }),
+      /unpair geometries/,
+    );
     rmSync(path.join(dir, "frames.json"));
     assert.throws(
       () => viewOutcome(dir, spec, { code: 0, log: "", timedOut: false }),
@@ -598,6 +605,11 @@ test("the cost page gives times only for a real card", () => {
   assert.doesNotMatch(timed, /counts only/);
   assert.match(timed, /hold 80 % of the draws and 80 % of the triangles/);
   const mac = page("Apple M1", 0);
+  assert.doesNotMatch(mac, /Don't trust/);
+  picture.eye = "(1.0, 2.0, 3.0)";
+  picture.looks = "(0.00, -0.30, -0.95)";
+  assert.match(page("Apple M1", 0), /Camera at \(1\.0, 2\.0, 3\.0\), looking along/);
+  delete picture.eye;
   assert.match(mac, /\| Shadow triangles \| Frame ms \|\n/);
   assert.match(mac, /\| glow \| 1\.50 \|/);
   assert.doesNotMatch(mac, /GPU ms/);

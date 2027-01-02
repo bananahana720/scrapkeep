@@ -271,7 +271,9 @@ func _survey() -> void:
 	var spawn := terrain.spawn_point(stage)
 	var beacon := terrain.beacon_point(stage)
 	var back := Vector3(spawn.x - beacon.x, 0, spawn.z - beacon.z).normalized()
-	var stops := {"start": spawn, "way": spawn.lerp(beacon, OVERLOOK_SHARE.get(spec.map, 0.5)), "goal": beacon + back * 22}
+	# In a fight the camera turns with it, so each machine would count another view. There it holds the heaviest one.
+	cost.held = not slots.is_empty()
+	var stops := {"fight": anchor} if cost.held else {"start": spawn, "way": spawn.lerp(beacon, OVERLOOK_SHARE.get(spec.map, 0.5)), "goal": beacon + back * 22}
 	for stop: String in stops:
 		stops[stop] = _ground(stops[stop])
 	await cost.survey(stops, -back)
@@ -391,7 +393,7 @@ func _physics_process(delta: float) -> bool:
 			game.player.reset_to(anchor)
 			ball = anchor
 		var nearest: Node3D = game.combat.nearest_enemy(ball, 40.0)
-		if nearest != null:
+		if nearest != null and not (ride and cost != null and cost.held):
 			game.camera.snap(nearest.global_position - ball)
 	return false
 
@@ -496,7 +498,7 @@ func _sample() -> void:
 			return
 		if now < warm_until:
 			return
-		if ride and slots.is_empty() and not surveyed:
+		if ride and not surveyed:
 			RenderingServer.frame_post_draw.disconnect(_sample)
 			_survey.call_deferred()
 			return

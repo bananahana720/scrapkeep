@@ -483,6 +483,7 @@ function pictureMarkdown(picture, times) {
     "",
     `### ${from}`,
     "",
+    ...(picture.eye ? [`Camera at ${picture.eye}, looking along ${picture.looks}.`, ""] : []),
     `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls, ${drift.triangles + drift.shadow_triangles} triangles${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}${doubt}`,
     ...costTable("Group", rankParts({ parts: groupParts(picture.parts), whole }, times), times),
     ...costTable("Part", rankParts(picture, times).slice(0, 12), times),
@@ -505,6 +506,11 @@ export function costMarkdown({ passes }) {
       ? `${Math.round(1000 / sample.p50_ms)} FPS, middle ${sample.p50_ms.toFixed(1)} ms, slowest 1 % from ${sample.p99_ms.toFixed(1)} ms, ${sample.physics_step_ms.toFixed(2)} ms of calculation per step.`
       : "Drawn without a card: counts only, no times.";
     rows.push("", `## ${id}`, "", `${speed} Textures ${Math.round(sample.texture_mb)} MB.`);
+    if (sample.fence_timeouts)
+      rows.push(
+        "",
+        `Note: the engine waited too long for a picture ${sample.fence_timeouts} times, as it does out of sight on a Mac. Don't trust the frame times.`,
+      );
     for (const picture of sample.cost.pictures) rows.push(...pictureMarkdown(picture, times));
   }
   return rows;
@@ -641,13 +647,17 @@ async function capture(dir, spec, signal) {
   }
 }
 
+// quirk: out of sight on a Mac the system holds pictures back, and the engine reports the wait. Counts stay true.
+const HIDDEN_MAC = /timeout waiting for fence/i;
 // quirk: Godot can print an ERROR only as it shuts down, after the frames are written.
 export function viewOutcome(dir, spec, { code, log, timedOut }) {
   let sample;
   try {
     sample = JSON.parse(readFileSync(path.join(dir, "frames.json"), "utf8"));
   } catch {}
-  const error = /^(?:SCRIPT ERROR|ERROR):.*/m.exec(log)?.[0];
+  const errors = [...log.matchAll(/^(?:SCRIPT ERROR|ERROR):.*/gm)].map(([line]) => line);
+  const error = errors.find((line) => !HIDDEN_MAC.test(line));
+  const late = errors.filter((line) => HIDDEN_MAC.test(line)).length;
   const wrong = timedOut
     ? "ran past its time limit"
     : code !== 0 || error
@@ -655,6 +665,7 @@ export function viewOutcome(dir, spec, { code, log, timedOut }) {
       : sample
         ? null
         : "no frames were written";
+  if (sample && late) sample.fence_timeouts = late;
   if (!wrong) return sample;
   throw viewFailure(`Capture failed for ${spec.id} (${wrong}), see ${dir}/run.log`, sample);
 }
