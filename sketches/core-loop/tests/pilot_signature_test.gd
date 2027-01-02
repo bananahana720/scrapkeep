@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/active_fx.gd _process
+# guards: src/presentation/tarn_gauntlets.gd step
 
 const Augments := preload("res://src/movement/augments.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -6,6 +8,7 @@ const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Signature := preload("res://src/presentation/pilot_signature.gd")
 const TarnClaw := preload("res://src/combat/tarn_claw.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
+const Vanes := preload("res://src/presentation/active_fx.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("pilot_signature_test")
@@ -27,6 +30,28 @@ class Player:
 
 	func planar_velocity() -> Vector3:
 		return state.velocity.slide(Vector3.UP)
+
+
+# A run with nothing aboard, seen by a camera turned away from the pod.
+class EmptyRun extends Player:
+	var panels := []
+	var parts := []
+	var relics := {}
+
+	func in_play() -> bool:
+		return true
+
+	func alive() -> bool:
+		return true
+
+	func is_visible_in_tree() -> bool:
+		return true
+
+	func active_synergies() -> Array:
+		return []
+
+	func yaw_basis() -> Basis:
+		return Basis(Vector3.UP, 0.5)
 
 
 class Combat extends Node:
@@ -59,6 +84,7 @@ func _process(_delta: float) -> bool:
 	_check_tools(context)
 	_check_splice(context)
 	_check_contacts()
+	_check_cast()
 	_t.check("retiring pilot disconnects gestures", events.shot_fired.get_connections().is_empty() and claw.snatch_swung.get_connections().is_empty())
 	combat.free()
 	events.free()
@@ -611,3 +637,46 @@ func _check_tarn(context: Dictionary, claw: TarnClaw) -> void:
 	rig.step(0.12)
 	_t.check("reduced motion keeps pose without trails", absf(right.rotation.z) < 0.4 and not right.get_node("Rake").visible)
 	record.pod.free()
+
+
+# The arms show for a moment on a cast. The claws must already sit at the camera's sides and stay there.
+func _check_cast() -> void:
+	var events := GameEvents.new()
+	var empty := EmptyRun.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	var parent := world
+	for part in ["Presentation", "PanelFx"]:
+		var child := Node3D.new()
+		child.name = part
+		parent.add_child(child)
+		parent = child
+	var vanes := Vanes.new()
+	parent.add_child(vanes)
+	vanes.setup({"events": events, "player": empty, "camera": empty, "flow": empty, "run": empty, "build": empty})
+	vanes.set_process(false)
+	var record := _shell("tarn")
+	record.player = empty
+	record.pod.rotation.y = -0.6
+	Signature.fit(record, {"root": world, "events": events})
+	var rig := record.pod.get_node("PilotSignature") as Signature
+	var bank := record.pod.get_node("CarrierBank") as Node3D
+	var seats := []
+	var shown := []
+	for wait: float in [0.0, 0.1, 1.0]:
+		if wait == 0.1:
+			events.active_fired.emit("lift_pulse", Vector3.ZERO, 1)
+		vanes._process(wait)
+		# No time passes for the claws, so only their carriage can move them.
+		rig.step(0.0)
+		shown.append(vanes.visible)
+		for claw: String in ["Redjaw_L", "Redjaw_R"]:
+			seats.append(((bank.get_node(claw) as Node3D).global_position - bank.global_position) * empty.yaw_basis())
+	_t.eq("a cast on an empty run shows the arms briefly", shown, [false, true, false])
+	var jump := 0.0
+	for index in range(2, seats.size()):
+		jump = maxf(jump, (seats[index] as Vector3).distance_to(seats[index % 2]))
+	_t.check("claws stay put through a cast", jump < 0.001, "moved %.2f m" % jump)
+	record.pod.free()
+	world.free()
+	events.free()
