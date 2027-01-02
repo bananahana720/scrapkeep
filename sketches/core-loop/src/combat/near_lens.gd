@@ -517,8 +517,9 @@ static func _knows(part: GeometryInstance3D) -> bool:
 		paint = (part as MeshInstance3D).get_active_material(0)
 	elif paint == null and part is MultiMeshInstance3D and part.multimesh != null and part.multimesh.mesh != null:
 		paint = part.multimesh.mesh.surface_get_material(0)
-	if paint is ShaderMaterial and paint.shader != null:
-		return _asks_for_it(paint.shader)
+	var own := paint as ShaderMaterial
+	if own != null and own.shader != null:
+		return _asks_for_it(own.shader)
 	return paint is BaseMaterial3D
 
 

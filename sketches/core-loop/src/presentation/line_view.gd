@@ -1516,7 +1516,7 @@ func _draw_latch(kit, ball: Vector3, delta: float) -> void:
 			var frac := Harpoon.pole_countdown_fraction(kit)
 			var pole_r := collar_radius * collar_scale * (1.25 + 0.35 * frac)
 			_arc(mesh, kit.anchor, pole_r, eye, frac)
-		var grace_frac := Harpoon.chain_grace_fraction(player.get("chain"))
+		var grace_frac := Harpoon.chain_grace_fraction(player)
 		if grace_frac > 0.0:
 			_arc(mesh, kit.anchor, collar_radius * collar_scale * 1.48, eye, grace_frac)
 

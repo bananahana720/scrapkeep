@@ -41,7 +41,7 @@ static func set_ball(at: Vector3) -> void:
 # From `a` to `b` in the world, in the tree and standing still.
 static func join(member: Node, a: Vector3, b: Vector3, reach_m: float, hides_ball: bool) -> void:
 	var watch := _in(member)
-	watch._eye = Vector3.INF
+	watch.set(&"_eye", Vector3.INF)
 	watch._rows.append({"member": member, "a": a, "b": b, "reach": reach_m, "hides": hides_ball, "near": false})
 
 

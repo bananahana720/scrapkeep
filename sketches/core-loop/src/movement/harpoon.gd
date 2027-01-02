@@ -726,7 +726,8 @@ static func pole_countdown_fraction(kit: AugmentKit) -> float:
 
 
 # How much of the time is left in which the next hook still counts to the chain.
-static func chain_grace_fraction(chain: Variant) -> float:
+static func chain_grace_fraction(player: Object) -> float:
+	var chain: Variant = player.get("chain")
 	return clampf(chain.grace_left / CHAIN_GRACE_S, 0.0, 1.0) if chain != null else 0.0
 
 

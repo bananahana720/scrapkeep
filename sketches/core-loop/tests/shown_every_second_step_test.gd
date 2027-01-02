@@ -50,7 +50,7 @@ func _paint() -> void:
 		var told := Flora.gives_way_to()
 		_t.check("picture %d: the paints have the ball's last place" % i, told == Vector4(i * 3 + 2, 50.0, 0.0, 1.0), str(told))
 	holder.free()
-	_t.eq("plants that have gone give way to no ball", Flora.gives_way_to(), Vector4.ZERO)
+	var _gone: bool = _t.eq("plants that have gone give way to no ball", Flora.gives_way_to(), Vector4.ZERO)
 
 
 func _sign() -> void:

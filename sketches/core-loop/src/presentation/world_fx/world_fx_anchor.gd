@@ -173,7 +173,9 @@ func _rest_or_wake() -> void:
 
 
 func _pulses() -> bool:
-	return emitters.any(func(p: GPUParticles3D) -> bool: return Specs.SPECS[p.get_meta("world_fx")].has("pulse"))
+	return emitters.any(func(p: GPUParticles3D) -> bool:
+		var row: Dictionary = Specs.SPECS[p.get_meta("world_fx")]
+		return row.has("pulse"))
 
 
 func _wants(p: GPUParticles3D) -> bool:

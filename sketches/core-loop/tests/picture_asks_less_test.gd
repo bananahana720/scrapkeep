@@ -154,7 +154,7 @@ func _watch() -> void:
 			wrong += int(member.near != member.due)
 		if wrong > 0:
 			break
-	_t.check("a watch that sleeps answers like one that looks at every row", wrong == 0 and turns > 200, "%d wrong, %d turns" % [wrong, turns])
+	var _r1: bool = _t.check("a watch that sleeps answers like one that looks at every row", wrong == 0 and turns > 200, "%d wrong, %d turns" % [wrong, turns])
 	for member in members:
 		LensWatch.leave(member)
 		member.free()
@@ -198,7 +198,7 @@ func _far_lines() -> void:
 			wrong += int(line.visible != due.visible or (due.visible and (line.modulate.a != due.modulate.a or line.size != due.size)))
 		if wrong > 0:
 			break
-	_t.check("far lines stand as if they were asked in every picture", wrong == 0 and seen > 100 and hidden > 100,
+	var _r2: bool = _t.check("far lines stand as if they were asked in every picture", wrong == 0 and seen > 100 and hidden > 100,
 		"%d wrong, %d shown, %d not" % [wrong, seen, hidden])
 	lines.free()
 	fresh.free()
@@ -224,21 +224,21 @@ func _thrown_out() -> void:
 			if T.plant_active("--plant-shot-unheard"):
 				fx.set_process(false)
 			if T.plant_active("--plant-one-too-many"):
-				var items: Array = fx.get(&"_hw_items")
+				var items: Array[Dictionary] = fx.get(&"_hw_items")
 				items.append(items[0].duplicate() if not items.is_empty() else {})
 			woke = woke and fx.is_processing()
 			most = maxi(most, fx.live_count())
 			await process_frame
 			drawn = drawn and _drawn(fx) == fx.live_count()
-	_t.check("a shot wakes what it throws out", woke)
-	_t.check("never more than the pool holds, and all of it is drawn", most > WeaponEjectFx.POOL_HW and most <= WeaponEjectFx.POOL_TOTAL and drawn,
+	var _r3: bool = _t.check("a shot wakes what it throws out", woke)
+	var _r4: bool = _t.check("never more than the pool holds, and all of it is drawn", most > WeaponEjectFx.POOL_HW and most <= WeaponEjectFx.POOL_TOTAL and drawn,
 		"%d at most, of %d" % [most, WeaponEjectFx.POOL_TOTAL])
 	for i in 120:
 		await process_frame
 		drawn = drawn and _drawn(fx) == fx.live_count()
 	if T.plant_active("--plant-awake-for-nothing"):
 		fx.set_process(true)
-	_t.check("with nothing in the air it sleeps", slept and drawn and not fx.is_processing() and fx.live_count() == 0 and _drawn(fx) == 0)
+	var _r5: bool = _t.check("with nothing in the air it sleeps", slept and drawn and not fx.is_processing() and fx.live_count() == 0 and _drawn(fx) == 0)
 	fx.free()
 	MotionPrefs.reduced_motion = calm
 
@@ -252,6 +252,7 @@ func _far_place() -> void:
 	root.add_child(fx)
 	var place := Anchor.make("still_lake")
 	root.add_child(place)
+	var voice: AudioStreamPlayer3D = place.get(&"sound")
 	var near := Vector3(0.0, 0.0, 4.0)
 	var far := Vector3(0.0, 0.0, 400.0)
 	var sounds: Array[bool] = []
@@ -261,15 +262,15 @@ func _far_place() -> void:
 		fx.prepare_view()
 		if T.plant_active("--plant-place-unheard"):
 			place.set_process(false)
-			(place.get(&"sound") as AudioStreamPlayer3D).stop()
+			voice.stop()
 		if T.plant_active("--plant-far-awake"):
 			place.set_process(true)
 		for i in 3:
 			await process_frame
 		awake.append(place.is_processing())
-		sounds.append((place.get(&"sound") as AudioStreamPlayer3D).playing)
-	_t.check("a far place sleeps", not awake[0] and not awake[2] and not sounds[2], "%s" % [awake])
-	_t.check("a place sounds again when the lens comes back", awake[1] and awake[3] and sounds[1] and sounds[3], "%s" % [sounds])
+		sounds.append(voice.playing)
+	var _r6: bool = _t.check("a far place sleeps", not awake[0] and not awake[2] and not sounds[2], "%s" % [awake])
+	var _r7: bool = _t.check("a place sounds again when the lens comes back", awake[1] and awake[3] and sounds[1] and sounds[3], "%s" % [sounds])
 	place.free()
 	fx.free()
 
@@ -285,7 +286,7 @@ static func _part(label: String) -> MeshInstance3D:
 func _worn(pod: Node3D) -> String:
 	var _bank := HeroAssets.update_carrier_bank(pod, TILT.normalized(), 0.1)
 	if T.plant_active("--plant-old-layers"):
-		for heard in pod.child_order_changed.get_connections():
+		for heard: Dictionary in pod.child_order_changed.get_connections():
 			pod.child_order_changed.disconnect(heard["callable"])
 	return pod.get_meta("bank_hull")["key"]
 
@@ -297,28 +298,28 @@ func _layers() -> void:
 	pod.add_child(ring)
 	var first := _part("HeftC2")
 	pod.add_child(first)
-	_t.eq("one layer is seen", _worn(pod), "1")
+	var _r8: bool = _t.eq("one layer is seen", _worn(pod), "1")
 	var second := _part("HeftC3")
 	second.visible = false
 	pod.add_child(second)
-	_t.eq("a layer that came is seen", _worn(pod), "10")
+	var _r9: bool = _t.eq("a layer that came is seen", _worn(pod), "10")
 	second.visible = true
-	_t.eq("and that it shows", _worn(pod), "11")
+	var _r10: bool = _t.eq("and that it shows", _worn(pod), "11")
 	ring.add_child(_part("HeftC3"))
-	_t.eq("so is one on the ring", _worn(pod), "111")
+	var _r11: bool = _t.eq("so is one on the ring", _worn(pod), "111")
 	pod.remove_child(second)
 	second.free()
-	_t.eq("one that went is not", _worn(pod), "11")
+	var _r12: bool = _t.eq("one that went is not", _worn(pod), "11")
 	pod.remove_child(first)
 	var other := _part("HeftC4")
 	other.visible = false
 	pod.add_child(other)
-	_t.eq("one that took the place of another is seen", _worn(pod), "01")
+	var _r13: bool = _t.eq("one that took the place of another is seen", _worn(pod), "01")
 	first.free()
 	root.remove_child(pod)
 	root.add_child(pod)
 	pod.add_child(_part("HeftC5"))
-	_t.eq("one that came after the shell moved is seen", _worn(pod), "011")
+	var _r14: bool = _t.eq("one that came after the shell moved is seen", _worn(pod), "011")
 	pod.free()
 
 
@@ -332,6 +333,6 @@ func _long_arm() -> void:
 	_lens.look_at_from_position(Vector3(0.0, 3.0, 7.0), Vector3(0.0, 5.0, 0.0))
 	var near := NearLens.new()
 	near.step([body], _lens, Vector3.UP, 1.0)
-	_t.check("a Warden off the line goes when its arm fills the middle of the picture", near.gone(body), str(near.kept(body)))
+	var _r15: bool = _t.check("a Warden off the line goes when its arm fills the middle of the picture", near.gone(body), str(near.kept(body)))
 	near.clear()
 	body.free()
