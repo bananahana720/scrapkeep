@@ -46,7 +46,11 @@ const INK_PX := 2.4
 const KNOT := 2.3
 const KNOT_LENGTH := 0.16
 const KNOT_COLLAR := 1.7
-const KNOT_CORE := 0.45
+const KNOT_CORE := 0.4
+# How far to each side of the collar's middle the line changes from thick to thin: inside the collar, where nobody sees it.
+const KNOT_STEP_M := 0.3
+# Over which share of the line behind the collar its waves grow: a straight line runs through the collar.
+const KNOT_CALM := 0.25
 # That line is drawn with this many pieces for each of the others, so a swelling has no corners.
 const KNOT_FINE := 4
 # The knot starts at the far end of the rope that keeps this much of its width.
@@ -184,6 +188,7 @@ var _swing_arc_material: StandardMaterial3D
 var _knot_from := -1.0
 var _knot_at := -1.0
 var _collar_at := 0.0
+var _collar_step := 0.0
 var _clock := 0.0
 var _state := "searching"
 var _lock_age := 0.0
@@ -1211,14 +1216,18 @@ func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
 	cable.material_override = _fuse_material
 	var side := _line_lens().global_basis.y
 	var pulse := 0.0 if MotionPrefs.reduced_motion else _clock * 20.0
+	var reach := minf(BRIDLE_REACH, cable_origin.distance_to(cable_tip) * 0.5)
+	_collar_at = _share_at(points, reach)
+	_collar_step = _share_at(points, reach + KNOT_STEP_M) - _collar_at
+	var calm := minf(fuse.parting() * 4.0, 1.0)
 	for i in range(1, points.size() - 1):
 		var t := float(i) / (points.size() - 1)
 		if fuse.ready():
-			points[i] += side * (0.36 * sin(t * TAU * 4.0 - pulse) * sin(t * PI))
+			var wave := lerpf(1.0, smoothstep(_collar_at, _collar_at + KNOT_CALM, t), calm)
+			points[i] += side * (0.36 * wave * sin(t * TAU * 4.0 - pulse) * sin(t * PI))
 		elif not fuse.taut:
 			points[i].y -= 1.7 * sin(t * PI)
 	var thickness: float = TAUT_RADIUS if fuse.taut or fuse.ready() else SLACK_RADIUS
-	_collar_at = _share_at(points, minf(BRIDLE_REACH, cable_origin.distance_to(cable_tip) * 0.5))
 	_knot_at = _knot_place(points, fuse.parting())
 	_ribbon_points(mesh, points if _knot_at < 0.0 else _smooth(points), thickness, _cable_ink, Color.WHITE, fuse.heat, _knot_at)
 
@@ -1295,7 +1304,8 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 			if knot >= 0.0:
 				# About to part: all of it is red at once, and a thick knot runs down it. The knot reaches the collar as it parts.
 				mesh.surface_set_color(EventKinds.role_color("hazard"))
-				width *= lerpf(1.2, KNOT, _swelling(along)) * lerpf(KNOT_CORE, 1.0, smoothstep(0.0, _collar_at, along))
+				var beyond := smoothstep(_collar_at - _collar_step, _collar_at + _collar_step, along)
+				width *= lerpf(KNOT_CORE, lerpf(1.2, KNOT, _swelling(along)), beyond)
 			elif absf(front) < 0.055:
 				width *= 1.8
 		if ink != null:

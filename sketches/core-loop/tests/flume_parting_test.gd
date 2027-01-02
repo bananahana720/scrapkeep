@@ -106,6 +106,9 @@ func _hold(phase: int) -> void:
 	# The widest step in the drawn width from one piece to the next, and how far the knot ends from the collar.
 	var jump := 1.0
 	var short_of := INF
+	# Between the collar and the ball only a thin core goes on, straight.
+	var core := 0.0
+	var bent := 0.0
 	for tick in hz * 9:
 		await _frames(1)
 		var v: Vector3 = p.planar_velocity()
@@ -133,7 +136,10 @@ func _hold(phase: int) -> void:
 		for i in range(0, corners.size(), 2):
 			var wide := corners[i].distance_to(corners[i + 1])
 			# Nearer to the lens the line runs out, which is no swelling.
-			if minf(wide, before) > 0.05 and shown.rope_share((corners[i] + corners[i + 1]) * 0.5) > 0.99:
+			# It gets thin inside the collar, where nobody sees the step.
+			var middle := (corners[i] + corners[i + 1]) * 0.5
+			var hidden := middle.distance_to(shown.collar_at()) < 0.75
+			if not hidden and minf(wide, before) > 0.05 and shown.rope_share(middle) > 0.99:
 				jump = maxf(jump, maxf(wide, before) / minf(wide, before))
 			before = wide
 			if wide > most:
@@ -144,6 +150,16 @@ func _hold(phase: int) -> void:
 		knots.append(float(thickest) / (corners.size() - 2))
 		ends.append(_seen_end(corners))
 		unseen += int(knots[-1] > ends[-1])
+		var from := (corners[0] + corners[1]) * 0.5
+		var reach := from.distance_to(shown.collar_at())
+		core = 0.0
+		for i in range(0, corners.size(), 2):
+			var at := (corners[i] + corners[i + 1]) * 0.5
+			if at.distance_to(from) > reach - 0.4:
+				break
+			core = maxf(core, corners[i].distance_to(corners[i + 1]) / most)
+			if knots.size() > hz / 5:
+				bent = maxf(bent, at.distance_to(Geometry3D.get_closest_point_to_segment(at, from, shown.collar_at())))
 		short_of = ((corners[thickest] + corners[thickest + 1]) * 0.5).distance_to(shown.collar_at())
 	t.eq(case + ": the line parts in the end", p.kit.line_end, "vent")
 	t.check(case + ": the warning comes 0.7 s ahead", began >= 0 and float(blew - began) / hz >= 0.7 - 1.5 / hz, "%.2f s" % (float(blew - began) / hz))
@@ -154,6 +170,8 @@ func _hold(phase: int) -> void:
 		t.eq(case + ": the knot is in the picture all the time", unseen, 0)
 		t.check(case + ": and is in the collar at the ball when it parts", short_of < 0.8, "%.1f m off, %.2f of the way" % [short_of, knots[-1]])
 		var _smooth := t.check(case + ": it swells without a step", jump < 1.3, "%.2f times as wide as its neighbour" % jump)
+		var _thin := t.check(case + ": behind the collar it is thin at once", core > 0.0 and core < 0.35, "%.2f of the knot's width" % core)
+		var _straight := t.check(case + ": and runs straight to the ball", bent < 0.06, "%.2f m off" % bent)
 		var back := 0
 		for i in range(1, knots.size()):
 			back += int(knots[i] > knots[i - 1] + 0.001)
