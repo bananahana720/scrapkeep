@@ -510,7 +510,7 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_last_broom = clock
 			# It throws the ball ahead of itself, a little faster than it comes, so one pass strikes once.
 			var ahead := maxf(11.0, absf(floors.broom_rate()) * flat.length() + 2.0)
-			_hurt("broom", along.rotated(Vector3.UP, floors.direction * PI * 0.5) * ahead + Vector3.UP * 4.0, false)
+			_hurt("broom", along.rotated(Vector3.UP, floors.direction * PI * 0.5) * ahead + Vector3.UP * 4.0)
 
 
 func _blow_point(bite: bool) -> Vector3:
@@ -696,7 +696,7 @@ func _out_of(bite: bool, flat: Vector3) -> Vector3:
 	return away.normalized() * 9.0 + Vector3.UP * 5.0
 
 
-func _hurt(kind: String, push: Vector3, big: bool) -> void:
+func _hurt(kind: String, push: Vector3, big := false) -> void:
 	if not ctx.run.big_hit("waking_" + kind, ChallengeDials.damage("waking", 1.0, phase), BigBlow.cost("waking", big)):
 		_trace("spared_" + kind)
 		return
