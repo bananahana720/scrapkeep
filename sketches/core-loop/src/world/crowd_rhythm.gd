@@ -42,6 +42,8 @@ var asked := false
 var spent := false
 var _left := 0.0
 var _shots_call := false
+# So long nobody has been near the ball already, as the director tells it. A rest counts from there.
+var clear_s := 0.0
 # So many times as long the clock waits for the shots now.
 var _stretch := 1.0
 # Lies a shot of the park near enough to go for it? The park table says so every step.
@@ -199,5 +201,6 @@ func _enter(next: Phase) -> void:
 		Phase.REST:
 			asked = false
 			_left = lerpf(REST_S.x, REST_S.y, clampf(heat / CALM, 0.0, 1.0)) if heat < CALM else REST_S.y
+			_left -= clear_s
 			_rolled = 0.0
 			_rest_s = 0.0
