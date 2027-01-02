@@ -25,6 +25,7 @@ const SHORT := {
 	"barbed_reel": "Harpoon smashes arc onward", "boomerang_spool": "Shots come back once", "slag_furnace": "Every fifth kill drops slag",
 	"cushion_rail": "Throws bounce off one wall", "yo_yo_reel": "Beat throws come back once",
 	"basalt_ram": "Breaking walls cracks the ground", "storm_capacitor": "Air hits charge your landing",
+	"wrong_way_down": "Machines fall onto hit walls", "no_floor": "Jump a slam, lift machines", "ramrod": "Rams load a heavy shot", "the_pot": "Scrap becomes a boulder",
 }
 
 

@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "secret-dig-dub-s4102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/secret-dig-dub-s4102.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/secret_dig_dub.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/secret-dig-dub-s4102.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/secret_dig_dub.wav",
    "bpm_before": 140.02,
    "bpm_after": 140.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_dig_dub/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_dig_dub/drums.wav",
      "sha256": "a63c883445bbcd6e2d3f8d0eb7f7e253351e936305db26e0896bba78845e5c9a"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_dig_dub/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_dig_dub/bass.wav",
      "sha256": "a4ac32a454e81ad928bc38c025b5d49d48d94a364aaa6f3703679c818b95c7a6"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_dig_dub/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_dig_dub/other.wav",
      "sha256": "7588601cd9e1dd2eb3d28265c0753456ab3a5078778b2b863c881e5d61d35777"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/secret_dig_dub/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/secret_dig_dub/vocals.wav",
      "sha256": "0284e608aba708645308e9954629c9abeffbc6db170c06976724d507b8a7d603"
     }
    },

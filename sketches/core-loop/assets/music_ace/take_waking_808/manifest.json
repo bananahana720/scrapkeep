@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-waking-808-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-waking-808-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_waking_808.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-waking-808-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_waking_808.wav",
    "bpm_before": 129.0,
    "bpm_after": 129.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_waking_808/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_waking_808/drums.wav",
      "sha256": "32a96bc5aaa79271ce1dc255f1505bbaa9b6cf41e0e4a1f91d47f94fd07d74d8"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_waking_808/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_waking_808/bass.wav",
      "sha256": "2ae56fcda866f456da15d89893118cbd627ce704c39ffb7316b44033e30effa9"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_waking_808/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_waking_808/other.wav",
      "sha256": "55f554fe6417571b66be008988e14f472b95ba529cffb59f910cc2060666a6c0"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_waking_808/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_waking_808/vocals.wav",
      "sha256": "72c63059daa564f776dc27f3f532dde22ffe5a81eff697788cd218e6579b7ea0"
     }
    },

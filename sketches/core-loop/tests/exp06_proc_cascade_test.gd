@@ -13,7 +13,6 @@ const ElementField := preload("res://src/build/element_field.gd")
 const Elements := preload("res://src/build/elements.gd")
 const EnvTags := preload("res://src/build/env_tags.gd")
 const JuryRigSynergies := preload("res://src/build/jury_rig_synergies.gd")
-const LiveRunBridge := preload("res://src/build/live_run_bridge.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const DustSquall := preload("res://src/world/dust_squall.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
@@ -404,13 +403,6 @@ func _test_graduation_and_tres() -> void:
 	_t.check("14 graduated .tres parts loaded", cat.size() == 14, "got %d" % cat.size())
 	var errs := JuryRigSynergies.validate_all_catalogues()
 	_t.check("JuryRigSynergies catalogue validates clean", errs.is_empty(), "errs=%s" % str(errs))
-
-	var bridge := LiveRunBridge.new()
-	var cfg := bridge.configure_stage(1, 1234, 1.0, null, {"start_ambience": false})
-	_t.check("LiveRunBridge in src/build configures stage", int(cfg.get("stage_index", 0)) == 1,
-		"got %s" % str(cfg))
-	bridge.teardown()
-	bridge.free()
 
 
 func _test_c4_unified_chemistry_and_reset() -> void:

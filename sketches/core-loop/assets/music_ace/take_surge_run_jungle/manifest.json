@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-surge-run-jungle-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-surge-run-jungle-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_surge_run_jungle.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-surge-run-jungle-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_surge_run_jungle.wav",
    "bpm_before": 176.01,
    "bpm_after": 176.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_surge_run_jungle/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_surge_run_jungle/drums.wav",
      "sha256": "f31e33fd8079027315ba43ceb5c4470995bfcf8993d569fc31ca4da7d2188d31"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_surge_run_jungle/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_surge_run_jungle/bass.wav",
      "sha256": "a91f13a3e67efc355b4d34f4c62fcd66c459def5124207178b8824a748b5a420"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_surge_run_jungle/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_surge_run_jungle/other.wav",
      "sha256": "07d7acfc18e39ff4f1e7f5acc04e77daa8b86d99a099512af23c882683e6105a"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_surge_run_jungle/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_surge_run_jungle/vocals.wav",
      "sha256": "5ce34a96f0447381c024b574a57ac21ae0f380cf3a59bf42afa8f852caa24078"
     }
    },

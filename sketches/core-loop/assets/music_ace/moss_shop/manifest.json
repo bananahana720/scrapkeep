@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "moss-shop-s4102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/moss-shop-s4102.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/moss_shop.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/moss-shop-s4102.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/moss_shop.wav",
    "bpm_before": 112.0,
    "bpm_after": 112.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/moss_shop/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/moss_shop/drums.wav",
      "sha256": "961d7df1a2ecdbad3f6fbe3631ca44527186e0ab079079a9d330a049f58731ae"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/moss_shop/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/moss_shop/bass.wav",
      "sha256": "8b015db3d0da5767ad0f0a736c83e78f7b522420e3423dfd32eaa55fe5109960"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/moss_shop/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/moss_shop/other.wav",
      "sha256": "8c3e406f339740b9893ec4fab8bdf67253221ebf708bbe23722154924e0d31f7"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/moss_shop/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/moss_shop/vocals.wav",
      "sha256": "e8b34a0672e6887b549d4d0729bcca19ad173082e8b10daf2c29daf57a47eef0"
     }
    },

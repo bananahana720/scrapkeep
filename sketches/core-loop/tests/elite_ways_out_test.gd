@@ -8,10 +8,12 @@ extends SceneTree
 # PLANT --plant-blind -> [cave_tremor of a hooker, a wall behind: the ball that follows the arrow gets out]
 # PLANT --plant-turn-back -> [cave_tremor of a hooker, in the open, rolling at it: the ball that follows the arrow gets out]
 # PLANT --plant-small-ring -> [cave_tremor of a hooker, a wall behind: a ball that stands, or goes another way, is hit]
+# PLANT --plant-climb -> [cave_tremor of a hooker, on a bank: the ball that follows the arrow gets out]
 #
 # The mark of an elite's trick lies on the ball and leaves one way out. A ball that starts from its brakes SEEN_S after the
 # mark and steers where the arrow points gets out of it without a boost: in the open, with a wall behind it or beside it,
 # and in a corner. One that stands is hit, and so is one that goes as far any other way out of a light machine's mark.
+# On a bank with the machine below it, the way back is a climb that a ball is not up in time: another way is open there.
 # A ball that already rolls has its way out ahead of it, or as near to its roll as one is open.
 # The armoured machine stands so near that its body shuts the way at it. `--all` plays every trick in every place.
 
@@ -20,6 +22,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Affixes := preload("res://src/combat/elite_affixes.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const PlantLines := preload("res://tests/support/plant_lines.gd")
 const T := preload("res://tests/support/t.gd")
 const SEEN_S := 0.35
 const WAIT_S := 3.0
@@ -33,6 +36,9 @@ const PLACES := {
 	"in a corner": [-PI * 0.25, PI * 0.25],
 	"in a dead end that opens aslant": [-PI * 0.75, -PI * 0.25, PI * 0.75],
 }
+# A bank of the first park that rises by about 18 degrees, and the way up it.
+const BANK := Vector2(129.6, -391.0)
+const BANK_UP := Vector3.FORWARD
 # Speeds straight at the machine, in the open.
 const ROLLS: Array[float] = [3.0, 5.0, 8.0]
 
@@ -44,6 +50,7 @@ var walls: Array[Node] = []
 
 
 func _initialize() -> void:
+	PlantLines.lay({"--plant-climb": ["res://src/combat/elite_affixes.gd", "if climbs > CLIMB:", "if false:"]})
 	_run.call_deferred()
 
 
@@ -87,6 +94,12 @@ func _cases() -> void:
 			if row.has("lean") and not id in Affixes.IDS and row.telegraph != Affixes.Threat.Type.LANE:
 				for speed: float in ROLLS:
 					await _case(id, "hooker", "in the open", speed)
+	@warning_ignore("unsafe_method_access")
+	ball = game.ctx.terrain.drop_point(BANK.x, BANK.y, 1.05)
+	back = BANK_UP
+	for id: String in Affixes.ROWS:
+		if Affixes.row(id).has("lean") and not id in Affixes.IDS:
+			await _case(id, "hooker", "on a bank")
 
 
 func _clear() -> void:
@@ -219,6 +232,7 @@ func _judge(said: String, _id: String, rolls: float, age: int, stood: bool, othe
 		"%d ticks, hits %s, it went %s" % [age, hits, (end - start).rotated(Vector3.UP, -0.3).snappedf(0.1)])
 	if rolls > 0.0:
 		return
+	# The bank bends the ball's path downhill, so the same path turned round is no way that a ball takes there.
 	@warning_ignore("return_value_discarded")
-	t.check("%s: a ball that stands, or goes another way, is hit" % said, stood and (others.is_empty() or kind == "plated_brute"),
+	t.check("%s: a ball that stands, or goes another way, is hit" % said, stood and (others.is_empty() or kind == "plated_brute" or back == BANK_UP),
 		"stands %s, ways that miss %s" % [stood, others])

@@ -58,7 +58,7 @@ Fix it, then do steps 2 to 4 again from the start; the old pictures prove nothin
 
 ## 6. Report
 
-Say "ready", or ask for a reader, only after `npm run ci:state -- <pull request>` says green. Red or not done: say that instead, with the names it prints, and say which of them are red on the trunk too.
+Say "ready", or ask for a reader, only after `gh pr checks <pull request>` is green; a draft stays a draft. Red or not done: say that instead, with the names it prints, and say which of them are red on the trunk too.
 
 Say what you played, which pictures you opened and what they show, and what you did not check. Hand over a before-and-after picture. If the look changed, the commit message says who looked, on one line: `Looked: <role>, <what, which moments>`, or `Not-looked: <why>`; a role, never a name, because the messages are public. If the work must be judged, give it to a reviewer who did not build it, with the pictures and the commit, not with your opinion.
 

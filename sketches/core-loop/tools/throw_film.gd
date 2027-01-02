@@ -3,6 +3,7 @@ extends SceneTree
 # Pictures of a throw from the player's camera: the ball rams a machine, the mark closes in, a press on the beat throws
 # the machine at a row of three. One picture for each tenth of a second into --pictures.
 # --off: the press comes half a beat late. --wreck: the ram wrecks the machine, so its wreck is thrown.
+# --moves=2: the ball brings so many moves, and machines stand beside the row that only those sent on can reach.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -10,6 +11,7 @@ const Yard := preload("res://src/dev/yard.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
 
 const FROM := Vector2(-55.0, -30.0)
@@ -28,6 +30,7 @@ var _game: Game
 var _source := Intent.Scripted.new()
 var _pictures := ""
 var _off := false
+var _moves := -1
 var _since := 0.0
 
 
@@ -37,6 +40,7 @@ func _initialize() -> void:
 		match arg.get_slice("=", 0):
 			"--pictures": _pictures = arg.get_slice("=", 1)
 			"--off": _off = true
+			"--moves": _moves = int(arg.get_slice("=", 1))
 	RenderingServer.render_loop_enabled = false
 	_run.call_deferred()
 
@@ -49,6 +53,21 @@ func _machine(x: float, z: float) -> Node3D:
 	var enemy: Node3D = _game.combat.spawn_enemy("chaser", _spot(x, z, 1.0))
 	enemy.set_physics_process(false)
 	return enemy
+
+
+func _bring_moves(row: Array[Node3D]) -> void:
+	var throws: MachineThrow = _game.combat.machine_throw
+	throws.fly_on = func() -> int: return _moves
+	throws.take_fly_on = func() -> int:
+		var out := _moves
+		_moves = 0
+		return out
+	for n in 4:
+		var side := 1.0 if n % 2 == 0 else -1.0
+		var beside := _machine(FROM.x + 46.0 + 5.0 * n, FROM.y + 11.0 + 2.6 * n + 5.0 * side)
+		beside.set_physics_process(true)
+	for enemy in row:
+		enemy.set_physics_process(true)
 
 
 func _run() -> void:
@@ -76,6 +95,8 @@ func _run() -> void:
 	var row: Array[Node3D] = []
 	for n in 3:
 		row.append(_machine(FROM.x + 36.0 + 4.0 * n, FROM.y + 8.0 + 2.6 * n))
+	if _moves >= 0:
+		_bring_moves(row)
 	if "--wreck" in OS.get_cmdline_user_args():
 		first.hp = 5.0
 	await physics_frame

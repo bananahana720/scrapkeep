@@ -53,7 +53,6 @@ const BATCH2_PART_RESOURCE_PATHS: Array[String] = [
 
 var env_tags: RefCounted = null
 var heat := 0.0
-var hull_cooked_total := 0.0
 var heft_bonus_left_s := 0.0
 var heft_bonus_tiers := 0
 
@@ -140,7 +139,6 @@ func _init(env_tags_ref: RefCounted = null) -> void:
 
 func clear() -> void:
 	heat = 0.0
-	hull_cooked_total = 0.0
 	heft_bonus_left_s = 0.0
 	heft_bonus_tiers = 0
 	_equipped.clear()
@@ -234,7 +232,6 @@ func step(dt: float, ball_speed_mps: float, ball_pos: Vector3 = Vector3.ZERO) ->
 	if band == BAND_REDLINE and ball_speed_mps < STALL_SPEED_MPS:
 		var stall_ratio := clampf(1.0 - (ball_speed_mps / STALL_SPEED_MPS), 0.25, 1.0)
 		cook_damage = COOK_DPS_STALLED * stall_ratio * dt
-		hull_cooked_total += cook_damage
 
 	var cool_rate := AIRFLOW_COOL_STALL
 	if ball_speed_mps >= CRUISE_MPS:

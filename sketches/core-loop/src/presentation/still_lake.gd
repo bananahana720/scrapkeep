@@ -246,8 +246,12 @@ func _in_picture(lens: Camera3D) -> bool:
 
 # The ball's parts come and go with its build, so they are asked again now and then.
 func _ball_parts() -> Array:
-	return _player.find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool:
-			return part.mesh != null and part.layers & 1 and (part.global_transform * part.get_aabb()).get_longest_axis_size() >= BALL_PART_M)
+	return _player.find_children("*", "MeshInstance3D", true, false).filter(mirrors)
+
+
+# A body that only casts a shadow is not seen, so the water does not show it.
+static func mirrors(part: MeshInstance3D) -> bool:
+	return part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and part.mesh != null and bool(part.layers & 1) and (part.global_transform * part.get_aabb()).get_longest_axis_size() >= BALL_PART_M
 
 
 func _follow_ball(delta: float) -> void:

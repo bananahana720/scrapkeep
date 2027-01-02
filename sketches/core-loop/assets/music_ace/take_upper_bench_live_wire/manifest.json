@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-upper-bench-live-wire-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-upper-bench-live-wire-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_upper_bench_live_wire.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-upper-bench-live-wire-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_upper_bench_live_wire.wav",
    "bpm_before": 138.0,
    "bpm_after": 138.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_live_wire/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_live_wire/drums.wav",
      "sha256": "caa066cb42127ee0e56722016f6e4620b49e5d382a7a31a20d170df4b5acabb9"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_live_wire/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_live_wire/bass.wav",
      "sha256": "d2bd735899a85def2058f1a2c1b8e8ef03044025e0c5842b7e33b0d32b73b023"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_live_wire/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_live_wire/other.wav",
      "sha256": "f913b7285835b3c7b4a8f9effbe66e13bc3988ccf39fef5a5e3a09b5d1fbea09"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_live_wire/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_live_wire/vocals.wav",
      "sha256": "92736d565c533eacfac96da41516ec6f93fdf3e9001b7e95e448fa19a97c1bca"
     }
    },

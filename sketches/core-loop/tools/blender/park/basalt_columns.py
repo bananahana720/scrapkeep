@@ -14,7 +14,7 @@ Materials:
   - Single vertex color attribute COLOR_0 only: r = soil/clinker cap mask, g = damp base, b = crevice AO.
 
 Run:
-  nice -n 10 /home/andrew/.local/bin/blender --background --threads 2 --python-exit-code 1 \
+  nice -n 10 ~/.local/bin/blender --background --threads 2 --python-exit-code 1 \
     --python sketches/core-loop/tools/blender/park/basalt_columns.py -- [--out DIR] [--only ID[,ID]]
 """
 import argparse

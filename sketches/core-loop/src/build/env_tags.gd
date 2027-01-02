@@ -3,9 +3,6 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 
-signal tag_applied(payload: Dictionary)
-signal reaction_triggered(event: Dictionary)
-
 const TAG_ELECTRIFIED: StringName = &"electrified"
 const TAG_BURNING: StringName = &"burning"
 const TAG_SLAG_COATED: StringName = &"slag_coated"
@@ -170,23 +167,8 @@ const REACTIONS := {
 	},
 }
 
-var _clock := 0.0
 var _next_zone_id := 1
-var _next_tag_serial := 1
 var _zones: Array[Dictionary] = []
-var _actors: Dictionary = {}
-var _in_pass := false
-var _active_queue: Array[Dictionary] = []
-var _active_depth := 0
-var _stats := {
-	"applied": 0,
-	"reactions": 0,
-	"depth_capped": 0,
-	"budget_capped": 0,
-	"duplicate_refused": 0,
-	"reentrant_queued": 0,
-	"max_depth_seen": 0,
-}
 
 
 static func reset() -> void:
@@ -258,84 +240,8 @@ static func _same_emitter(src_a: String, src_b: String) -> bool:
 
 
 func clear() -> void:
-	_clock = 0.0
 	_next_zone_id = 1
-	_next_tag_serial = 1
 	_zones.clear()
-	_actors.clear()
-	_in_pass = false
-	_active_queue.clear()
-	_active_depth = 0
-	_stats = {
-		"applied": 0,
-		"reactions": 0,
-		"depth_capped": 0,
-		"budget_capped": 0,
-		"duplicate_refused": 0,
-		"reentrant_queued": 0,
-		"max_depth_seen": 0,
-	}
-
-
-func clock() -> float:
-	return _clock
-
-
-func stats() -> Dictionary:
-	return _stats.duplicate(true)
-
-
-func active_zone_count() -> int:
-	return _zones.size()
-
-
-func active_zones() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for z in _zones:
-		out.append(z.duplicate(true))
-	return out
-
-
-func register_actor(actor_id: String, pos: Vector3, radius_m: float = 1.0, meta: Dictionary = {}) -> void:
-	if actor_id == "":
-		return
-	var existing_tags: Dictionary = _actors[actor_id]["tags"] if _actors.has(actor_id) else {}
-	_actors[actor_id] = {
-		"id": actor_id,
-		"pos": pos,
-		"radius_m": maxf(radius_m, 0.1),
-		"tags": existing_tags,
-		"meta": meta.duplicate(true),
-	}
-
-
-func update_actor(actor_id: String, pos: Vector3) -> void:
-	if _actors.has(actor_id):
-		_actors[actor_id]["pos"] = pos
-
-
-func unregister_actor(actor_id: String) -> void:
-	_actors.erase(actor_id)
-
-
-func actor_tags(actor_id: String) -> Array[StringName]:
-	var out: Array[StringName] = []
-	if not _actors.has(actor_id):
-		return out
-	var tags_map: Dictionary = _actors[actor_id]["tags"]
-	for tag_name in CANONICAL_TAGS:
-		if tags_map.has(tag_name) and float(tags_map[tag_name]["expires"]) > _clock:
-			out.append(tag_name)
-	return out
-
-
-func actor_tag_serial(actor_id: String, tag: StringName) -> int:
-	if not _actors.has(actor_id):
-		return 0
-	var tags_map: Dictionary = _actors[actor_id]["tags"]
-	if not tags_map.has(tag) or float(tags_map[tag]["expires"]) <= _clock:
-		return 0
-	return int(tags_map[tag].get("serial", 0))
 
 
 func zones_at(point: Vector3, radius_m: float = 0.0, tag_filter: StringName = &"") -> Array[Dictionary]:
@@ -360,18 +266,7 @@ func zones_at(point: Vector3, radius_m: float = 0.0, tag_filter: StringName = &"
 	return out
 
 
-func tags_at(point: Vector3, radius_m: float = 0.0) -> Array[StringName]:
-	var seen := {}
-	for z in zones_at(point, radius_m):
-		seen[z["tag"]] = true
-	var out: Array[StringName] = []
-	for tag_name in CANONICAL_TAGS:
-		if seen.has(tag_name):
-			out.append(tag_name)
-	return out
-
-
-func apply_tag(payload: Dictionary, target_actor_id: String = "", create_zone: bool = true) -> Dictionary:
+func apply_tag(payload: Dictionary) -> Dictionary:
 	var problems := validate_payload(payload)
 	if not problems.is_empty():
 		return {"ok": false, "problems": problems, "reactions": [], "max_depth_reached": 0, "capped": false}
@@ -385,53 +280,26 @@ func apply_tag(payload: Dictionary, target_actor_id: String = "", create_zone: b
 		float(payload["ttl_s"])
 	)
 
-	if _in_pass:
-		var next_depth := _active_depth + 1
-		_stats["reentrant_queued"] += 1
-		if next_depth > MAX_CASCADE_DEPTH:
-			_stats["depth_capped"] += 1
-			return {"ok": true, "deferred": false, "capped": true, "reactions": [], "max_depth_reached": _active_depth}
-		_active_queue.append({
-			"payload": root_payload,
-			"target_actor_id": target_actor_id,
-			"create_zone": create_zone,
-			"depth": next_depth,
-		})
-		return {"ok": true, "deferred": true, "capped": false, "reactions": [], "max_depth_reached": next_depth}
-
-	_in_pass = true
-	_active_queue = [{
-		"payload": root_payload,
-		"target_actor_id": target_actor_id,
-		"create_zone": create_zone,
-		"depth": 0,
-	}]
+	var queue: Array[Dictionary] = [{"payload": root_payload, "depth": 0}]
 	var reactions_out: Array[Dictionary] = []
 	var emitted_zones: Array[int] = []
 	var pass_resolved := {}
 	var max_depth_reached := 0
 	var capped := false
 
-	while not _active_queue.is_empty():
-		var item: Dictionary = _active_queue.pop_front()
+	while not queue.is_empty():
+		var item: Dictionary = queue.pop_front()
 		var depth: int = int(item["depth"])
 		if depth > MAX_CASCADE_DEPTH:
-			_stats["depth_capped"] += 1
 			capped = true
 			continue
-		_active_depth = depth
 		max_depth_reached = maxi(max_depth_reached, depth)
-		_stats["max_depth_seen"] = maxi(int(_stats["max_depth_seen"]), depth)
 
 		var p: Dictionary = item["payload"]
 		var tag: StringName = p["tag"]
 		var origin: Vector3 = p["origin"]
 		var radius_m: float = float(p["radius_m"])
-		var actor_id: String = String(item["target_actor_id"])
-		var make_zone: bool = bool(item["create_zone"])
 
-		_stats["applied"] += 1
-		var step_reactions: Array[Dictionary] = []
 		var consumed_incoming := false
 		var budget_hit := false
 
@@ -449,25 +317,21 @@ func apply_tag(payload: Dictionary, target_actor_id: String = "", create_zone: b
 			var subject_key := "zone:%d" % int(z["zone_id"])
 			var guard_key := "%s|%s" % [subject_key, String(row["id"])]
 			if pass_resolved.has(guard_key):
-				_stats["duplicate_refused"] += 1
 				continue
 			if reactions_out.size() >= MAX_REACTIONS_PER_PASS:
-				_stats["budget_capped"] += 1
 				capped = true
 				budget_hit = true
 				break
 			pass_resolved[guard_key] = true
 			var ev := _build_reaction_event(row, tag, z["tag"], origin.lerp(z["origin"], 0.5),
-				p, subject_key, depth, "", String(z.get("source_id", "")))
+				p, subject_key, depth, String(z.get("source_id", "")))
 			reactions_out.append(ev)
-			step_reactions.append(ev)
-			_stats["reactions"] += 1
 			var consumes: Array = row.get("consumes", [])
 			if consumes.has(z["tag"]):
 				consumed_zone_ids[int(z["zone_id"])] = true
 			if consumes.has(tag):
 				consumed_incoming = true
-			_enqueue_derived(_active_queue, row, ev, p, depth)
+			_enqueue_derived(queue, row, ev, p, depth)
 
 		if not consumed_zone_ids.is_empty():
 			var kept: Array[Dictionary] = []
@@ -476,69 +340,12 @@ func apply_tag(payload: Dictionary, target_actor_id: String = "", create_zone: b
 					kept.append(z)
 			_zones = kept
 
-		var actor_ids: Array[String] = []
-		if not budget_hit:
-			actor_ids = _matching_actor_ids(origin, radius_m, actor_id)
-		for aid in actor_ids:
-			var actor: Dictionary = _actors[aid]
-			var tags_map: Dictionary = actor["tags"]
-			var existing_tags := actor_tags(aid)
-			var actor_consumed_incoming := false
-			for existing in existing_tags:
-				var existing_src := String(tags_map.get(existing, {}).get("source_id", ""))
-				if _same_emitter(String(p["source_id"]), existing_src):
-					continue
-				var row := lookup_reaction(tag, existing)
-				if row.is_empty():
-					continue
-				var subject_key := "actor:%s" % aid
-				var guard_key := "%s|%s" % [subject_key, String(row["id"])]
-				if pass_resolved.has(guard_key):
-					_stats["duplicate_refused"] += 1
-					continue
-				if reactions_out.size() >= MAX_REACTIONS_PER_PASS:
-					_stats["budget_capped"] += 1
-					capped = true
-					budget_hit = true
-					break
-				pass_resolved[guard_key] = true
-				var ev := _build_reaction_event(row, tag, existing, actor["pos"], p, subject_key, depth, aid, existing_src)
-				reactions_out.append(ev)
-				step_reactions.append(ev)
-				_stats["reactions"] += 1
-				var consumes: Array = row.get("consumes", [])
-				if consumes.has(existing):
-					tags_map.erase(existing)
-				if consumes.has(tag):
-					actor_consumed_incoming = true
-				_enqueue_derived(_active_queue, row, ev, p, depth)
-			if not actor_consumed_incoming and float(p["ttl_s"]) > 0.0:
-				var serial := _next_tag_serial
-				_next_tag_serial += 1
-				tags_map[tag] = {
-					"expires": _clock + float(p["ttl_s"]),
-					"intensity": float(p["intensity"]),
-					"source_id": String(p["source_id"]),
-					"serial": serial,
-				}
-			if budget_hit:
-				break
-
-		if make_zone and actor_id == "" and not consumed_incoming and float(p["ttl_s"]) > 0.0:
+		if not consumed_incoming and float(p["ttl_s"]) > 0.0:
 			var zid := _store_zone(p)
 			emitted_zones.append(zid)
 
-		tag_applied.emit(p.duplicate(true))
-		for ev in step_reactions:
-			reaction_triggered.emit(ev.duplicate(true))
-
 		if budget_hit:
-			_active_queue.clear()
 			break
-
-	_active_queue.clear()
-	_active_depth = 0
-	_in_pass = false
 
 	return {
 		"ok": true,
@@ -552,18 +359,12 @@ func apply_tag(payload: Dictionary, target_actor_id: String = "", create_zone: b
 func step(dt: float) -> void:
 	if dt <= 0.0:
 		return
-	_clock += dt
 	var alive_zones: Array[Dictionary] = []
 	for z in _zones:
 		z["ttl_s"] = float(z["ttl_s"]) - dt
 		if float(z["ttl_s"]) > 0.0:
 			alive_zones.append(z)
 	_zones = alive_zones
-	for aid in _actors:
-		var tags_map: Dictionary = _actors[aid]["tags"]
-		for tag_name in tags_map.keys():
-			if float(tags_map[tag_name]["expires"]) <= _clock:
-				tags_map.erase(tag_name)
 
 
 func _store_zone(p: Dictionary) -> int:
@@ -604,34 +405,9 @@ func _matching_zone_indices(origin: Vector3, radius_m: float) -> Array[int]:
 	return out
 
 
-func _matching_actor_ids(origin: Vector3, radius_m: float, explicit_actor_id: String) -> Array[String]:
-	var out: Array[String] = []
-	if explicit_actor_id != "":
-		if _actors.has(explicit_actor_id):
-			out.append(explicit_actor_id)
-		return out
-	var pairs: Array[Dictionary] = []
-	for aid in _actors:
-		var actor: Dictionary = _actors[aid]
-		var reach := radius_m + float(actor["radius_m"])
-		var dist_sq := (actor["pos"] as Vector3).distance_squared_to(origin)
-		if dist_sq <= reach * reach:
-			pairs.append({"id": String(aid), "dist_sq": dist_sq})
-	pairs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var da: float = a["dist_sq"]
-		var db: float = b["dist_sq"]
-		if not is_equal_approx(da, db):
-			return da < db
-		return String(a["id"]) < String(b["id"])
-	)
-	for item in pairs:
-		out.append(String(item["id"]))
-	return out
-
-
 func _build_reaction_event(row: Dictionary, incoming: StringName, existing: StringName,
-		at: Vector3, payload: Dictionary, subject_key: String, depth: int, actor_id: String = "",
-		existing_source_id: String = "") -> Dictionary:
+		at: Vector3, payload: Dictionary, subject_key: String, depth: int,
+		existing_source_id: String) -> Dictionary:
 	var intensity := float(payload["intensity"])
 	return {
 		"reaction_id": row["id"],
@@ -654,7 +430,6 @@ func _build_reaction_event(row: Dictionary, incoming: StringName, existing: Stri
 		"source_id": String(payload["source_id"]),
 		"existing_source_id": existing_source_id,
 		"subject_key": subject_key,
-		"actor_id": actor_id,
 		"depth": depth,
 	}
 
@@ -666,7 +441,6 @@ func _enqueue_derived(queue: Array[Dictionary], row: Dictionary, ev: Dictionary,
 		return
 	var next_depth := depth + 1
 	if next_depth > MAX_CASCADE_DEPTH:
-		_stats["depth_capped"] += 1
 		return
 	var derived_payload := make_payload(
 		derived_tag,
@@ -678,7 +452,5 @@ func _enqueue_derived(queue: Array[Dictionary], row: Dictionary, ev: Dictionary,
 	)
 	queue.append({
 		"payload": derived_payload,
-		"target_actor_id": "",
-		"create_zone": true,
 		"depth": next_depth,
 	})
