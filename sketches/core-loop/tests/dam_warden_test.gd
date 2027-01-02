@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s
+# smoke: solo timeout=300s fixed-fps=15
 extends SceneTree
 # guards: src/core/flow.gd physics_step
 # guards: src/core/beacon.gd advance fraction
@@ -12,6 +12,7 @@ const Dam := preload("res://src/combat/warden_dam.gd")
 const Flume := preload("res://src/combat/warden_flume.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
+const PlantLines := preload("res://tests/support/plant_lines.gd")
 const T := preload("res://tests/support/t.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
@@ -24,6 +25,8 @@ var phases := []
 
 
 func _initialize() -> void:
+	if t.refused:
+		return
 	_run.call_deferred()
 
 
@@ -39,6 +42,12 @@ func _run() -> void:
 	game.flow.choose_class(1)
 	await physics_frame
 	await physics_frame
+	# Both planted faults are in the sign of the water, so their plays see that part alone.
+	if T.plant_active("--plant-no-call") or T.plant_active("--plant-always-swollen"):
+		await _way(await _again())
+		game.free()
+		quit(t.verdict())
+		return
 	_sight_lines()
 	var bulb := game.beacon.get_node("FresnelCore") as MeshInstance3D
 	# The centre ride passes within a metre of this bulb at full charge.
@@ -94,7 +103,7 @@ func _run() -> void:
 	t.check("new stage resets the count", d != next and d.count.lane == 0 and not d.count.broken and d.count.phase == 1)
 	await _wakes(w)
 	var rate := Engine.physics_ticks_per_second
-	for hz in [60, 90, 120]:
+	for hz: int in PlantLines.rates([60, 90, 120]):
 		Engine.physics_ticks_per_second = hz
 		await _passes(hz)
 	Engine.physics_ticks_per_second = rate

@@ -50,6 +50,7 @@ const FloodCycle := preload("res://src/world/flood_cycle.gd")
 const Overtime := preload("res://src/world/overtime.gd")
 const ChurnGround := preload("res://src/combat/churn_ground.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const PlantLines := preload("res://tests/support/plant_lines.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
@@ -417,7 +418,7 @@ func _run() -> void:
 			stale.append(place)
 	t.check("every driver still has its place", stale.is_empty(), str(stale))
 	var original := Engine.physics_ticks_per_second
-	for hz in RATES:
+	for hz in PlantLines.rates(RATES):
 		Engine.physics_ticks_per_second = hz
 		for place in PLACES:
 			await _measure(String(place), PLACES[place], hz)
