@@ -505,7 +505,7 @@ func _causes(audio, fresh: Callable) -> void:
 	for mix: Array in [["room", "shots"], ["old", "hits"]]:
 		fresh.call(mix[0])
 		for cause: Array in [["ram", "hits"], ["rocket", mix[1]], ["slam", "hits"], ["arc", mix[1]], ["pin", "hits"], ["debris", "hits"]]:
-			var got: String = lane_after.call("enemy_struck", "hit_thwack", func(): events.enemy_struck.emit(enemy, cause[0], 30.0))
+			var got: String = lane_after.call("enemy_struck", "ball_blow" if cause[0] in MixRows.BODY_STRIKES else "hit_thwack", func(): events.enemy_struck.emit(enemy, cause[0], 30.0))
 			_check("%s: a %s sounds in the lane %s" % [mix[0], cause[0], cause[1]], got == cause[1], got)
 			got = lane_after.call("strike_deflected", "clank", func(): events.strike_deflected.emit(enemy, cause[0], 1.0, 4.0))
 			_check("%s: the ring of a %s off armour is a small sound" % [mix[0], cause[0]], got == "rest", got)

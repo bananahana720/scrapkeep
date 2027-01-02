@@ -4,7 +4,6 @@ const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 const Thunder := preload("res://src/core/thunder.gd")
 const TornTools := preload("res://src/build/torn_tools.gd")
-const ChainTune := preload("res://src/presentation/chain_tune.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
@@ -19,10 +18,10 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 #   c  the ball's own hits always do: a wreck more than a knock, and never more than with the switch off
 #   d  four wrecks of the ball close together break a crowd, once; three do not, and four of a gun do not
 #   i  a charge grows with each machine it wrecks, also with one that was swung or thrown, and a gun's wrecks never do
-#   e  each hit of a chain plays the next note of the tune, a pack hit at once is one hit, and a pause starts it again
-#   j  the ball holds the melody while its tune or the band's answer runs, and lets go after
+#   e  a chain counts its hits: a pack hit at once is one hit, and a pause starts it again. No hit has a note on it, only steel
+#   j  the ball holds the melody while a chain long enough for the band's answer or the answer itself runs, and lets go after
 #   f  a blow the player takes and a near miss feel the same either way
-#   h  a warning or the switch takes back the band's answer
+#   h  a warning, the switch or a new hit takes back the band's answer
 #   g  the quiet after a crowd never reaches a warning, and the crowd's hush ends
 
 @warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
@@ -279,7 +278,7 @@ func _later(hz: int) -> void:
 # The band's answer comes after a long chain, and a warning, the switch or a new try takes it back.
 func _answer(hz: int) -> void:
 	_audio.engine.mode = MusicEngine.PLAY
-	for how in ["nothing", "a warning", "the switch"]:
+	for how in ["nothing", "a warning", "the switch", "a new hit"]:
 		_audio.clock += 10.0
 		_links(hz, [0.0, 0.5, 0.5, 0.5])
 		_audio.clock += Thunder.CHAIN_S + 0.1
@@ -292,6 +291,8 @@ func _answer(hz: int) -> void:
 			Thunder.on = false
 			_audio.tend_ball_chain()
 			Thunder.on = true
+		elif how == "a new hit":
+			_audio.chain_ball_hit()
 		t.eq("h %d: %s calls it off" % [hz, how], _audio.answer_due() == 0, how != "nothing")
 
 
@@ -303,7 +304,7 @@ func _melody(hz: int) -> void:
 	_audio.engine.clock += 60 * Harmony.RATE
 	t.check("j %d: at first nobody holds the melody" % hz, not _audio.ball_sings())
 	_links(hz, [0.0, 0.5, 0.5, 0.5])
-	t.check("j %d: the ball does while its tune runs" % hz, _audio.ball_sings())
+	t.check("j %d: the ball does while its long chain runs" % hz, _audio.ball_sings())
 	_audio.clock += Thunder.CHAIN_S + 0.1
 	_audio.tend_ball_chain()
 	t.check("j %d: and while the band answers it" % hz, _audio.answer_due() > 0 and _audio.ball_sings())
@@ -323,33 +324,30 @@ func _crowds(hz: int) -> void:
 	Thunder.on = true
 
 
-# The links that hits this far apart make, each after a clock that moves in steps of the game.
+# How long the chain is after each of the hits this far apart, each after a clock that moves in steps of the game.
 func _links(hz: int, gaps: Array) -> Array:
 	var out := []
 	var target := _machine(900.0, 0)
 	_audio.ball_chain = 0
 	_audio.clock += 10.0
+	_audio.cue_log.clear()
 	for gap in gaps:
 		for i in roundi(gap * hz):
 			_audio.clock += 1.0 / hz
-		_audio.cue_log.clear()
 		_audio.clear_sound_gap()
 		_game.ctx.events.enemy_struck.emit(target, "ram", 24.0)
-		out.append(_audio.cue_log.filter(func(row): return String(row[1]).contains(ChainTune.SOLO)).map(func(row): return row[1]))
+		out.append(_audio.ball_chain)
 	target.queue_free()
 	return out
 
 
 func _chain(hz: int) -> void:
-	var tune: String = Harmony.CLASS_MOTIFS[0]
-	var want := [[]]
-	for links in range(2, 6):
-		want.append([SfxBank.grid_note_id(ChainTune.SOLO, ChainTune.note(tune, links))])
-	t.eq("e %d: five hits play the tune" % hz, _links(hz, [0.0, 0.5, 0.5, 1.0, 2.0]), want)
-	t.eq("e %d: a pack hit at once is one hit" % hz, _links(hz, [0.0, 0.034, 0.034]), [[], [], []])
-	t.eq("e %d: a pause starts it again" % hz, _links(hz, [0.0, 0.5, 3.0, 0.5]), [[], want[1], [], want[1]])
+	t.eq("e %d: five hits are a chain of five" % hz, _links(hz, [0.0, 0.5, 0.5, 1.0, 2.0]), [1, 2, 3, 4, 5])
+	t.eq("e %d: and none has a note on it" % hz, _audio.cue_log.filter(func(row): return String(row[1]).begins_with(SfxBank.GRID_NOTE)), [])
+	t.eq("e %d: a pack hit at once is one hit" % hz, _links(hz, [0.0, 0.034, 0.034]), [1, 1, 1])
+	t.eq("e %d: a pause starts it again" % hz, _links(hz, [0.0, 0.5, 3.0, 0.5]), [1, 2, 1, 2])
 	Thunder.on = false
-	t.eq("e %d: off, there is no tune" % hz, _links(hz, [0.0, 0.5, 0.5]), [[], [], []])
+	t.eq("e %d: off, there is no chain" % hz, _links(hz, [0.0, 0.5, 0.5]), [0, 0, 0])
 	Thunder.on = true
 
 

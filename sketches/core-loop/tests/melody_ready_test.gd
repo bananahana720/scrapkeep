@@ -1,11 +1,16 @@
 extends SceneTree
 
 const AceStub := preload("res://tests/support/ace_stub.gd")
+const AudioDirector := preload("res://src/presentation/audio.gd")
+const ChainTune := preload("res://src/presentation/chain_tune.gd")
 const Game := preload("res://src/game.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
+const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const SetDirector := preload("res://src/presentation/set_director.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const T := preload("res://tests/support/t.gd")
+const Thunder := preload("res://src/core/thunder.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # A melody made from notes (an answer of the set, a pilot's quote) never makes the picture wait, and the player hears it.
@@ -14,6 +19,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 #           its key and not its chords, so any other bar could put the notes over a chord they were not written for
 #   key     a melody made for one key is never heard over another
 #   yields  it is never heard over a warning, a drop, a change of the fight or after the band has stopped
+#   chain   a chain of rams is steel alone. Once it is over the band plays the pilot's tune, made for the song's key before
+#           it is due, and a note that is not made is left out
 #   freed   what was made ahead and not asked for is let go
 # Workers are waited for or their work is thrown away on purpose, so no check depends on how fast this machine is.
 
@@ -52,6 +59,7 @@ func _run() -> void:
 		_ahead()
 		_later()
 		_engine_rule()
+		_chain()
 		_yields()
 	_audio.engine.settle_stingers()
 	game.queue_free()
@@ -204,6 +212,57 @@ func _yields() -> void:
 		ace.pending = was
 
 
+@warning_ignore_start("return_value_discarded")
+func _chain() -> void:
+	var audio: AudioDirector = _audio
+	var engine := audio.engine
+	var old := audio.ace.key_at(engine.clock)
+	for shift: int in [0, 3, 5]:
+		audio.ace.key_log.append([engine.clock, old + shift])
+		_forget()
+		audio.warm_grid_key()
+		while audio.warm_next_note():
+			pass
+		MusicEngine.settle_stingers()
+		_clear_logs()
+		var made: int = Synth.made_on_game_thread
+		_rams(5)
+		_pump_past(engine.clock + int(Thunder.CHAIN_S * Harmony.RATE))
+		t.eq("key +%d: no note is heard while the rams go on" % shift, _solo(), 0)
+		audio.clock += Thunder.CHAIN_S + 0.1
+		audio.tend_ball_chain()
+		_pump_past(engine.clock + audio.ace.grid_bar * 3)
+		t.eq("key +%d: then the band plays the whole tune" % shift, _solo(), ChainTune.tune(audio.pilot_tune()).size())
+		t.eq("key +%d: and no note of it was left out or made while the picture waits" % shift, [_notes(), Synth.made_on_game_thread - made], [[], 0])
+	audio.clock += WARNING_OVER_S
+	_forget()
+	_clear_logs()
+	engine.warm_stingers = true
+	var id := SfxBank.grid_note_id(ChainTune.SOLO, ChainTune.notes(audio.pilot_tune())[0])
+	var at: int = engine.clock + audio.grid_unit(4)
+	engine.schedule_stinger_at(id, at)
+	_forget()
+	_pump_past(at)
+	t.eq("a note that is not made is left out", [_started(id), _notes()], [[], [["melody_left_out", at, id]]])
+	audio.ace.key_log.append([engine.clock, old])
+
+
+func _rams(count: int) -> void:
+	var audio: AudioDirector = _audio
+	audio.ball_chain = 0
+	audio.clock += WARNING_OVER_S
+	for _i in count:
+		audio.clock += 0.4
+		_pump_past(audio.engine.clock + int(0.4 * Harmony.RATE))
+		audio.chain_ball_hit()
+
+
+func _solo() -> int:
+	var audio: AudioDirector = _audio
+	return audio.engine.stinger_starts.filter(func(s: Array) -> bool: return String(s[0]).contains(ChainTune.SOLO)).size()
+
+
+@warning_ignore_restore("return_value_discarded")
 # A section the sequencer has booked, two bars off, without a voice of its own.
 func _on_its_way(section: String) -> Dictionary:
 	var at: int = _audio.ace.clock + 2 * _audio.ace.grid_bar

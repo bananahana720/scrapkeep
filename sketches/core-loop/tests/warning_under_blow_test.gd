@@ -152,7 +152,7 @@ func _run() -> void:
 	var hard := func() -> void:
 		if _plant != "mute":
 			_game.events.enemy_struck.emit(struck, "ram", MixRows.HARD_BLOW_FORCE + 5.0)
-	var blow := await _loudest("the hard blow", hard, 0.8, ["ball_blow", "womp"])
+	var blow := await _loudest("the hard blow", hard, 0.8, ["ball_blow", "blow_weight"])
 	await _measure(ball, blow, hard)
 	_t.check("the mix is held through every take", _strayed == 0, "%d steps outside it" % _strayed)
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
@@ -271,7 +271,7 @@ func _before_the_fight(ball: Vector3, hard: Callable) -> void:
 	_strayed = strayed
 	_t.check("the mix is no longer that of a fight", _audio.fight_room() == 0.0, _audio.mix_state())
 	_t.check("no music, weather or surroundings play into the takes", ["Music", "Ambient"].all(func(bus): return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus)) < SILENCE_DB))
-	var blow := await _loudest("the hard blow before the fight's mix", hard, 0.8, ["womp"])
+	var blow := await _loudest("the hard blow before the fight's mix", hard, 0.8, ["blow_weight"])
 	for sound: String in MixRows.WARNINGS["near_db"]:
 		var said := {}
 		var say := func() -> void:

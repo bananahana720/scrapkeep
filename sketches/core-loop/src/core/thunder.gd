@@ -2,7 +2,7 @@ extends RefCounted
 
 # The ball owns the thunder: a gun, a turret or a spark moves neither camera nor pad and sounds softer,
 # and a bomb only shakes the camera a little. The ball's own hits come in three steps:
-# it knocks a machine, it wrecks one, it breaks a crowd. Each hit of a chain plays the next note of the pilot's tune.
+# it knocks a machine, it wrecks one, it breaks a crowd. No note lies on a hit: the band plays the pilot's tune when a long chain is over.
 # Danger, damage and the Warden's own moments are not touched. Every strength of it is a number in this file.
 # A start with FLAG, or F2 in a developer's start, brings back the old feel to compare.
 
@@ -44,12 +44,10 @@ const SET_UP := {"steps": 1, "sound": "armor_crack", "db": -1.0, "pitch": 1.0, "
 # A chain of ball hits lives this long after its last one. Machines hit within `gap_s` are one hit.
 const CHAIN_S := 2.5
 const CHAIN_GAP_S := 0.09
-# From this many hits on the band plays the rest of the tune when the chain ends.
+# From this many hits on the band plays the pilot's tune when the chain ends.
 const ANSWER_FROM := 4
-const TUNE_DB := 6.0
-const TUNE_WARNED_DB := -8.0
-const ANSWER_DB := 4.0
-# This long after a warning a note is softer and the answer is left out.
+const ANSWER_DB := -1.0
+# This long after a warning the answer is left out.
 const ANSWER_CLEAR_S := 1.5
 
 static var on := true

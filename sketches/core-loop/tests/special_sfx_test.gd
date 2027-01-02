@@ -38,6 +38,8 @@ const EXPECTED := [
 	"deep_beat", "beat_shake_w1_1", "beat_shake_w1_2", "beat_shake_w2_1", "beat_shake_w2_2", "beat_shake_w3_1",
 	"beat_shake_w3_2", "beat_shake_w4_1", "beat_shake_w4_2",
 ]
+# The ball's blows, layered from recordings of metal. Each has four takes at one level: the name, then _2 to _4.
+const METAL: Array[String] = ["ball_blow", "ball_blow_hard", "blow_weight", "big_weight", "line_bite", "grapple_clink", "throw_plain", "pin_double_thwack"]
 # Made, not played: for the ballast heavy and the gap net, which warn and strike with the shared warnings. A sound that
 # something plays goes over to the list above.
 const NOT_PLAYED := ["ballast_brace_tell", "ballast_brace_slam", "gap_net_charge_tell", "gap_net_charge_live"]
@@ -56,8 +58,11 @@ func _initialize() -> void:
 		listed.erase("hoist_miss")
 	if _plant == "extra":
 		listed.append("planted_sound")
-	var missing := (EXPECTED + NOT_PLAYED).filter(func(id): return not id in listed)
-	var extra := listed.filter(func(id): return not id in EXPECTED + NOT_PLAYED)
+	var expected := EXPECTED + NOT_PLAYED
+	for blow in METAL:
+		expected.append_array([blow, blow + "_2", blow + "_3", blow + "_4"])
+	var missing := expected.filter(func(id): return not id in listed)
+	var extra := listed.filter(func(id): return not id in expected)
 	_t.check("no expected sound is missing", missing.is_empty(), str(missing))
 	_t.check("no sound is there that nobody expects", extra.is_empty(), str(extra))
 	# A sound that no row and no line of the game names is a fact of the bank alone.
@@ -70,7 +75,7 @@ func _initialize() -> void:
 		SfxBank.samples("field_sign") != SfxBank.samples("field_withdraw"))
 	for id in ids:
 		_t.check("%s has a recipe" % id, SfxBank.has_recipe(id))
-		_t.check("%s has a trim" % id, SfxBank.TRIM_DB.has(id))
+		_t.check("%s has a trim" % id, SfxBank.TRIM_DB.has(SfxBank.take_of(id)))
 		var buf: PackedFloat32Array = SfxBank.samples(id)
 		_t.check("%s is not silent" % id, Synth.peak(buf) > 0.5, "peak %.2f, %d samples" % [Synth.peak(buf), buf.size()])
 		_t.check("%s is under 4 s" % id, buf.size() < Synth.seconds(4.0))

@@ -591,6 +591,10 @@ static func _sound_ids() -> Array:
 	for id in SfxBank.TRIM_DB:
 		if not id in ids:
 			ids.append(id)
+	for takes: Array in SfxBank.TAKES.values():
+		for id: String in takes:
+			if not id in ids:
+				ids.append(id)
 	for id in SfxBank.motif_cue_ids():
 		if not id in ids:
 			ids.append(id)
@@ -616,10 +620,6 @@ static func _sound_ids() -> Array:
 				ids.append(SfxBank.grid_note_id(whip[0], midi))
 	for midi in [DUNK_STORED_MIDI, DUNK_SPENT_MIDI]:
 		ids.append(SfxBank.grid_note_id(DUNK_VOICE, midi))
-	for class_id: String in Harmony.CLASS_MOTIFS:
-		for midi in ChainTune.notes(class_id):
-			if not SfxBank.grid_note_id(ChainTune.SOLO, midi) in ids:
-				ids.append(SfxBank.grid_note_id(ChainTune.SOLO, midi))
 	for midi in DEATH_FALL:
 		ids.append(SfxBank.grid_note_id(DEATH_FALL_VOICE, midi))
 	return ids
@@ -1492,8 +1492,8 @@ func _process(delta: float) -> void:
 	var paused := tree != null and tree.paused
 	if is_inside_tree() and not (_horde_on_cached and ran_phys_poll and _flow_state == "stage" and not paused):
 		_step_menu_sounds()
-	if not _warm_grid_pending.is_empty() and (not _horde_on_cached or not ran_phys_poll):
-		engine.warm_stinger(String(_warm_grid_pending.pop_back()), engine.clock)
+	if not _horde_on_cached or not ran_phys_poll:
+		var _made := warm_next_note()
 	var step_dt := delta
 	var accum_cap := (0.110 if (live_output and phys_ticks >= 2) else 0.045) if ran_phys_poll else 0.014
 	# A read ends when a worker gets to it, so on the tick clock it must not move the beat the music is pumped on.
@@ -1538,7 +1538,7 @@ func _process(delta: float) -> void:
 		_tend_kill_streak()
 		tend_ball_chain()
 	if slow_poll:
-		_warm_grid_key()
+		warm_grid_key()
 	if not _notes.is_empty():
 		_play_due_notes()
 	if not _opening.is_empty():
@@ -3425,6 +3425,24 @@ func rising_air(loud: float) -> void:
 	_air_loud = loud
 
 
+# Which take of each blow was last.
+var _take_was := {}
+# The hard blow that is told now is a thrown machine's, not the ball's.
+var _thrown_lands := false
+
+
+# A blow of steel is another take of it than last time. The rest is what the bank says.
+func _voice_of(sound: String, pitch: float) -> Dictionary:
+	if not SfxBank.TAKES.has(sound):
+		return SfxBank.resolve(sound, pitch)
+	var blow := sound
+	if sound == "ball_blow" and clock == _hard_blow_at:
+		blow = "pin_double_thwack" if _thrown_lands else "ball_blow_hard"
+	var takes: Array = SfxBank.TAKES[blow]
+	_take_was[blow] = (int(_take_was.get(blow, -1)) + _pitch_rng.randi_range(1, takes.size() - 1)) % takes.size()
+	return {"id": takes[_take_was[blow]], "pitch": pitch}
+
+
 # `shot`: the sound is of what a shot hit, not the ball; it takes the shots' lane.
 func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "", priority_override := -1, shot := false) -> bool:
 	var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
@@ -3438,7 +3456,7 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		return false
 	db += float(_told["db"])
 	pitch *= float(_told["pitch"])
-	var tier := SfxBank.resolve(sound, pitch)
+	var tier := _voice_of(sound, pitch)
 	db += story_duck_db(kind)
 	var priority := Rows.priority(kind) if priority_override < 0 else priority_override
 	_sound_priority[sound] = priority
@@ -3591,7 +3609,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	if not is_instance_valid(chosen):
 		return false
 	var crowd_adj := _crowd_db(kind, sound)
-	var tier := SfxBank.resolve(sound, pitch)
+	var tier := _voice_of(sound, pitch)
 	var use_pitch := float(tier["pitch"])
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
 		use_pitch *= Harmony.ratio(live_key())
@@ -6570,7 +6588,7 @@ func _warm_landing(rung: int) -> void:
 			engine.warm_stinger(_pilot_quote_id(), at, false, grid_unit(4))
 
 
-func _warm_grid_key() -> void:
+func warm_grid_key() -> void:
 	var motif: String = _motif if _motif != "" else Harmony.CLASS_MOTIFS[0]
 	var now := "%d:%s" % [engine.stinger_key(engine.clock), motif]
 	if now == _grid_key:
@@ -6585,12 +6603,22 @@ func _warm_grid_key() -> void:
 	if row.has("band") and not row["cells"].is_empty():
 		var last: Array = row["cells"][row["cells"].size() - 1]
 		ids.append(SfxBank.grid_note_id(String(row["band"]), int(last[1]) + int(row.get("band_octave", 0))))
+	for midi in ChainTune.notes(motif):
+		ids.append(SfxBank.grid_note_id(ChainTune.SOLO, midi))
 	if _horde_on_cached:
 		_warm_grid_pending = ids
 		return
 	_warm_grid_pending.clear()
 	for id in ids:
 		engine.warm_stinger(id, engine.clock)
+
+
+# Makes one of the notes that the new key still waits for; false when none is left.
+func warm_next_note() -> bool:
+	if _warm_grid_pending.is_empty():
+		return false
+	engine.warm_stinger(String(_warm_grid_pending.pop_back()), engine.clock)
+	return true
 
 
 func _tend_kill_streak() -> void:
@@ -7016,9 +7044,13 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var hard := _is_hard_blow(kind, force)
 	if kind in MixRows.BODY_STRIKES:
 		_ball_blow_at = clock
-		_chain_ball_hit()
+		chain_ball_hit()
 	if hard:
 		_land_hard_blow()
+		_thrown_lands = kind == "pin"
+		# Its small landing has just begun in this same moment. The hard one takes its place.
+		if _thrown_lands and _in_fight():
+			stop("pin_double_thwack")
 	_answer_armour(enemy, shot)
 	if kind == "synergy" or (_horde_on_cached and not hard and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
@@ -7039,12 +7071,17 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)
 	var sound := "" if contact or not _in_fight() else MixRows.LIGHT_HIT
+	# The first ram of a fight lands before its mix is in. It is the same metal. On a Warden the steps of its guard are heard instead.
+	if contact and not _in_fight() and not _on_posture_fight(enemy):
+		sound = "ball_blow"
+		if hard and _thrown_lands:
+			stop("pin_double_thwack")
 	if hard and _in_fight() and MixRows.HARD_BLOW["own_pitch"]:
-		play("enemy_struck", db, 1.0, "SFX", sound, -1, shot)
+		play("enemy_struck", db, MixRows.blow_pitch(force), "SFX", sound, -1, shot)
 	elif _on_posture_fight(enemy):
 		play("enemy_struck", db, _posture_note_ratio(enemy), "SFX", sound, -1, shot)
 	else:
-		play("enemy_struck", db, (1.0 if contact else 1.15) * _warden_ladder(enemy), "SFX", sound, -1, shot)
+		play("enemy_struck", db, (MixRows.blow_pitch(force) if contact else 1.15) * _warden_ladder(enemy), "SFX", sound, -1, shot)
 	if contact:
 		_kick_music(force, "force_from")
 	if contact and _live_sfx_voices() < 6:
@@ -7065,24 +7102,21 @@ var ball_chain := 0
 var _ball_chain_at := -100.0
 
 
-func _pilot_tune() -> String:
+func pilot_tune() -> String:
 	return _motif if _motif != "" else Harmony.CLASS_MOTIFS[0]
 
 
-# The first hit of a chain says nothing more than it did. Each one after it is the next note of the pilot's tune.
-func _chain_ball_hit() -> void:
+# No note ever lies on a hit: steel alone is heard there. A new hit also ends the tune the band plays for the chain before.
+func chain_ball_hit() -> void:
 	if not Thunder.on:
 		return
 	var gap := clock - _ball_chain_at
 	if gap < Thunder.CHAIN_GAP_S:
 		return
+	if answer_due() > 0:
+		_hush_answer()
 	ball_chain = ball_chain + 1 if gap <= Thunder.CHAIN_S else 1
 	_ball_chain_at = clock
-	var midi := ChainTune.note(_pilot_tune(), ball_chain)
-	if midi >= 0:
-		var under := Thunder.TUNE_WARNED_DB if clock - _warned_at < Thunder.ANSWER_CLEAR_S else 0.0
-		@warning_ignore("return_value_discarded")
-		play("enemy_struck", Thunder.TUNE_DB + under, Harmony.ratio(live_key()), "SFX", SfxBank.grid_note_id(ChainTune.SOLO, midi))
 
 
 # The notes of the band's answer that may still be due.
@@ -7102,10 +7136,10 @@ func _hush_answer() -> void:
 
 # Whether the ball's own hits hold the melody now, or the band still answers them.
 func ball_sings() -> bool:
-	return Thunder.on and ((ball_chain > 0 and clock - _ball_chain_at <= Thunder.CHAIN_S) or (answer_due() > 0 and engine.clock < _answer_until))
+	return Thunder.on and ((ball_chain >= Thunder.ANSWER_FROM and clock - _ball_chain_at <= Thunder.CHAIN_S) or (answer_due() > 0 and engine.clock < _answer_until))
 
 
-# When a long chain is over, the band plays what is left of the tune, on the beat. A warning just before leaves it out.
+# When a long chain is over, the band plays the pilot's tune for it, on the beat. A warning just before leaves it out.
 func tend_ball_chain() -> void:
 	@warning_ignore("unsafe_method_access")
 	if answer_due() > 0 and not (Thunder.on and engine.mode == MusicEngine.PLAY and ctx.flow != null and ctx.flow.in_play()):
@@ -7120,7 +7154,7 @@ func tend_ball_chain() -> void:
 		return
 	var start := next_grid(2)
 	_answer_ids.clear()
-	for cell: Array in ChainTune.answer(_pilot_tune(), links):
+	for cell: Array in ChainTune.tune(pilot_tune()):
 		_answer_ids.append(SfxBank.grid_note_id(ChainTune.SOLO, int(cell[1])))
 		_answer_until = start + (int(cell[0]) + 1) * grid_unit(4)
 		_note_at("enemy_struck", ChainTune.SOLO, int(cell[1]), start + int(cell[0]) * grid_unit(4), Thunder.ANSWER_DB)
