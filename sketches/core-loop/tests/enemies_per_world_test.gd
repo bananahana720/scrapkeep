@@ -388,8 +388,9 @@ func _live_director(stage: int, world: int, doubled := false) -> void:
 	await physics_frame
 	await physics_frame
 	# They come down one by one.
+	var director: Director = d
 	for i in Engine.physics_ticks_per_second:
-		if not d.still_landing():
+		if not director.still_landing():
 			break
 		await physics_frame
 	_game.world.set_physics_process(false)
