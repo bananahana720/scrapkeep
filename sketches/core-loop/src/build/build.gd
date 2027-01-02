@@ -263,7 +263,7 @@ func setup(ctx_ref) -> void:
 	@warning_ignore("unsafe_method_access")
 	gates.launched = func() -> bool: return ctx.player.in_launch()
 	SignalWire.listen(ctx.events, "boosted", gates.ball_dashed)
-	SignalWire.listen(ctx.events, "blink_used", gates.ball_blinked)
+	SignalWire.listen(ctx.events, "blink_used", gates.ball_dashed)
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
 	if ctx.player != null and ctx.player.has_signal("put_elsewhere"):
