@@ -12,6 +12,7 @@ const Rubble := preload("res://src/world/park/far_stones.gd")
 # One park of each kind of stone first, the others only while a model has not turned up.
 const PARKS := ["park_kilns", "park_pit", "park_crown", "park_dam", "park_flume", "park_islands", "park_sinkhole", "park_track"]
 const TIGHT_M := 0.02
+const Plain := preload("res://src/world/park/rubble.gd")
 
 var t := T.new("rubble_shapes_test")
 
@@ -34,6 +35,7 @@ func _initialize() -> void:
 				_check_shapes(model, mesh)
 		if map_id == PARKS[0]:
 			_check_lots(map_id, views)
+			_check_same_stones(map_id, views)
 		stones.free()
 	_ok = t.check("every model with a coarser shape was found in a park", wanted.is_empty(), str(wanted.keys()))
 	Rubble.reset_for_tests()
@@ -148,7 +150,24 @@ func _check_lots(map_id: String, views: Array[Node]) -> void:
 			for axis in 3:
 				largest = maxf(largest, Vector3(places[k + axis], places[k + 4 + axis], places[k + 8 + axis]).length())
 		var bias := 1.0 if T.plant_active("--plant-unbiased") else view.lod_bias
-		if largest <= 0.0 or bias < largest - 0.001:
+		if largest <= 0.0 or absf(bias - largest) > 0.001:
 			short.append("%.2f for a stone of %.2f" % [bias, largest])
 	var _ok := t.check("%s: every lot of large stones says how large its largest is" % map_id, lots > 10 and short.is_empty(),
 		"%d lots, %d short %s" % [lots, short.size(), short.slice(0, 2)])
+
+
+# Lot by lot the near shape is the one rubble.gd hangs there.
+func _check_same_stones(map_id: String, views: Array[Node]) -> void:
+	var plain := Plain.new()
+	root.add_child(plain)
+	plain.start(map_id, false)
+	var others: Array[Node] = plain.find_children("*", "MultiMeshInstance3D", false, false)
+	var wrong := 0
+	for i in mini(views.size(), others.size()):
+		var mine: Mesh = (views[i] as MultiMeshInstance3D).multimesh.mesh
+		var its: Mesh = (others[i] as MultiMeshInstance3D).multimesh.mesh
+		if mine.get_faces() != its.get_faces():
+			wrong += 1
+	var _same := t.check("%s: near the eye every lot has the stones it had" % map_id, views.size() == others.size() and wrong == 0,
+		"%d of %d lots differ" % [wrong, views.size()])
+	plain.free()

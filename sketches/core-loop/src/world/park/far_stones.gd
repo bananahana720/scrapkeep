@@ -35,6 +35,31 @@ const COARSER: Dictionary[String, PackedScene] = {
 static var _both := {}
 
 
+# The lots that still wait for their two shapes, by model.
+var _waiting_lots: Dictionary[String, Array] = {}
+
+
+func start(map_id: String, threaded: bool, with_stands := false) -> void:
+	super(map_id, threaded, with_stands)
+	if threaded:
+		var _error := get_tree().process_frame.connect(_shape_next)
+		return
+	while not _waiting_lots.is_empty():
+		_shape_next()
+
+
+# One model in a frame, because building its shapes takes some two milliseconds. Until then its lots are drawn in full.
+func _shape_next() -> void:
+	if _waiting_lots.is_empty():
+		if is_ready():
+			get_tree().process_frame.disconnect(_shape_next)
+		return
+	var model: String = _waiting_lots.keys()[0]
+	for view: MultiMeshInstance3D in _waiting_lots[model]:
+		view.multimesh.mesh = _shapes(model)
+	var _gone := _waiting_lots.erase(model)
+
+
 func _hang(chunk: Dictionary) -> void:
 	var at := get_child_count()
 	super(chunk)
@@ -46,9 +71,12 @@ func _hang(chunk: Dictionary) -> void:
 		var model: String = _name_of(_world, set_id.x)
 		if not COARSER.has(model):
 			continue
-		view.multimesh.mesh = _shapes(model)
-		# It reckons the pixel for stones of one metre, so a lot says how large its largest is.
-		view.lod_bias = _largest(view.multimesh.buffer)
+		if not _waiting_lots.has(model):
+			_waiting_lots[model] = []
+		_waiting_lots[model].append(view)
+		# The engine reckons the pixel for stones of one metre, so a lot says how large its largest is. Read from the chunk: asking
+		# the multimesh for its buffer makes the game wait for the graphics card.
+		view.lod_bias = _largest(chunk.sets[set_id])
 
 
 static func _largest(places: PackedFloat32Array) -> float:
