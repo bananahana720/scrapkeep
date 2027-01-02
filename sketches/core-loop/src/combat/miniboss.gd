@@ -803,6 +803,7 @@ static func hazard_stripe() -> StandardMaterial3D:
 		_hazard_stripe.uv1_triplanar = true
 		_hazard_stripe.uv1_scale = Vector3.ONE / (Threat.STRIPE_PITCH * sqrt(2.0))
 		_hazard_stripe.roughness = 0.6
+		BodyPixels.mark(_hazard_stripe)
 	return _hazard_stripe
 
 
