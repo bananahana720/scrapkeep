@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Screens := preload("res://src/ui/screens.gd")
+const RadioPage := preload("res://src/ui/radio_page.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const T := preload("res://tests/support/t.gd")
@@ -43,7 +45,7 @@ func _frames(n: int) -> void:
 func _run() -> void:
 	await _frames(3)
 	var profile = _game.ctx.profile
-	var screens = _game.screens
+	var screens: Screens = _game.screens
 	var radio = _game.radio_deck.radio
 	var takes := RadioTakes.take_ids()
 	var a: String = takes[0]
@@ -57,7 +59,7 @@ func _run() -> void:
 	await _put_in("radio")
 	_game.screen_key(KEY_R)
 	_t.check("R opens the mixtapes", screens.radio_open() and not screens.walk_live())
-	var page = screens.radio_page()
+	var page: RadioPage = screens.radio_page()
 	_t.check("the crate holds found tracks", page.crate_row(a) != null and page.crate_row(b) != null and page.crate_row("roam-1-1") != null)
 	_t.check("and never an unfound one", page.crate_row(takes[2]) == null)
 	page.crate_row(b).grab_focus()

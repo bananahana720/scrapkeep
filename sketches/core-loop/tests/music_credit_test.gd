@@ -224,7 +224,7 @@ func _jukebox(profile) -> void:
 	page.open_fold("unheard")
 	page.sleeve(CREDITED).grab_focus()
 	await _frames(1)
-	_t.eq("a marked record not found yet can take the focus", page.focused_id(), CREDITED)
+	var _held := _t.eq("a marked record not found yet can take the focus", page.focused_id(), CREDITED)
 	_t.eq("a marked record not found yet shows no credit", page.credit_text(), "")
 	page.queue_free()
 

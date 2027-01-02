@@ -31,7 +31,7 @@ var _tapes: HBoxContainer
 var _crate: VBoxContainer
 var _tape: VBoxContainer
 var _rows := {}
-var _tape_rows := {}
+var _tape_rows: Dictionary[String, TrackRow] = {}
 var _on_air := ""
 var _station := ""
 var _songs: Array[String] = []
@@ -112,8 +112,10 @@ static func reading(profile: Profile, radio: Radio) -> Dictionary:
 
 func refresh(profile: Profile, radio: Radio) -> void:
 	var read := reading(profile, radio)
-	_taped.assign(read["ids"] as Array)
-	_songs.assign(read["found"] as Array)
+	var taped: Array = read["ids"]
+	var found: Array = read["found"]
+	_taped.assign(taped)
+	_songs.assign(found)
 	# Out of the row at once: for a frame with both sets the page would be too wide for the player's text size.
 	PageShell.clear_children(_tapes)
 	for i in radio.mixtapes.size():
@@ -137,7 +139,7 @@ func refresh(profile: Profile, radio: Radio) -> void:
 	var focused := focused_id()
 	_show_credit(focused.substr(2) if focused != "" else (_songs[0] if not _songs.is_empty() else _on_air))
 	if focused.begins_with("t:"):
-		_place = (_tape_rows[focused.substr(2)] as Control).get_index()
+		_place = _tape_rows[focused.substr(2)].get_index()
 	_suppress_focus_audio = true
 	_fill_crate()
 	_fill(_tape, _tape_rows, _taped, true)

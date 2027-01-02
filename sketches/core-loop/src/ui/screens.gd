@@ -1310,9 +1310,10 @@ func jukebox_key(key: int) -> bool:
 		KEY_J, KEY_ESCAPE:
 			toggle_jukebox()
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			if _another_button_holds(_jukebox.focused_id()):
+			var record: String = _jukebox.focused_id()
+			if _another_button_holds(record):
 				return false
-			_spin_focused()
+			_spin_focused(record)
 		KEY_1, KEY_2, KEY_3:
 			var audio = _audio()
 			if audio != null:
@@ -1327,8 +1328,7 @@ func _another_button_holds(song: String) -> bool:
 
 
 # Plays or stops the record in focus, or the one spinning while focus is on no found record.
-func _spin_focused() -> void:
-	var id: String = _jukebox.focused_id()
+func _spin_focused(id: String) -> void:
 	var audio = _audio()
 	if audio != null and audio.spinning != "" and not _jukebox.is_found(id):
 		id = audio.spinning

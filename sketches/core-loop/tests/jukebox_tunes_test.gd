@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Screens := preload("res://src/ui/screens.gd")
+const JukeboxPage := preload("res://src/ui/jukebox_page.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const TuneEar := preload("res://src/presentation/tune_ear.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -301,7 +303,7 @@ func _run() -> void:
 	audio.bake_now()
 	await _frames(2)
 	var profile = _game.ctx.profile
-	var screens = _game.screens
+	var screens: Screens = _game.screens
 	var hud = _game.hud
 
 	# The title theme heard at the title: filed, saved, announced once.
@@ -332,7 +334,7 @@ func _run() -> void:
 	_t.check("the jukebox station shows its prompt", _game.camp_hub.card_for("jukebox") != null)
 	_game.screen_key(KEY_J)
 	_t.check("J opens the jukebox", screens.jukebox_open() and not screens.walk_live())
-	var page = screens.jukebox_page()
+	var page: JukeboxPage = screens.jukebox_page()
 	var unheard := "warden-1-1"
 	page.open_shelf(1)
 	page.open_fold("unheard")

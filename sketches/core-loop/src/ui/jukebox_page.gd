@@ -145,7 +145,8 @@ func refresh(profile: Profile, playing := "", detent := 2, sitting := false) -> 
 	_found.clear()
 	for id: String in read["found"]:
 		_found[id] = true
-	_shown.assign(read["shown"] as Array)
+	var shown: Array = read["shown"]
+	_shown.assign(shown)
 	_playing = playing
 	for id: String in _sleeves:
 		_sleeves[id].set_state(_found.has(id), id == playing)
