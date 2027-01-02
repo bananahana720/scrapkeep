@@ -98,7 +98,7 @@ func _parent() -> void:
 		_t.check("%s carries its world's arrival" % label, kind == ("lift_cage" if int(data.stage) <= 4 else "zipline_drop"), kind)
 		if bool(data.arrival_runs):
 			running += int(data.arrival_announced)
-		_t.check("%s: an arrival that is switched off stays away" % label, (data.came_though_off as Array).is_empty(), str(data.came_though_off))
+		_t.eq("%s: an arrival that is switched off stays away" % label, str(data.came_though_off), "[]")
 		if by_kind.has(kind):
 			by_kind[kind].announced += int(data.arrival_announced)
 			by_kind[kind].landed += int(data.arrival_landed)
@@ -184,8 +184,8 @@ func _finish() -> void:
 	_done = true
 	var fleet = _fleet()
 	var runs := _arrivals.filter(func(id: String) -> bool: return ParkEvents.answers(_map_id, id))
-	var announced := _arrivals.filter(func(id: String) -> bool: return _facts.announced.has(id))
-	var landed := _arrivals.filter(func(id: String) -> bool: return _facts.started.has(id))
+	var announced := _arrivals.filter(func(id: String) -> bool: return id in _facts.announced)
+	var landed := _arrivals.filter(func(id: String) -> bool: return id in _facts.started)
 	var report := {"stage": _stage, "seed": _seed, "seconds": snappedf(_seconds, 0.1), "arrival_kind": _facts.get("arrival_kind", ""),
 		"arrival_runs": not runs.is_empty(), "arrival_announced": not announced.is_empty(), "arrival_landed": not landed.is_empty(),
 		"came_though_off": (announced + landed).filter(func(id: String) -> bool: return id not in runs),
