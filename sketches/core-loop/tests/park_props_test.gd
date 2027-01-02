@@ -153,6 +153,10 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 		var roads: Array = map.park["wear_rows"]
 		for road: Dictionary in roads:
 			var points: Array = road.get("points", [])
+			var bends := PackedVector2Array()
+			for point: Array in points:
+				var pair := PackedFloat32Array(point)
+				bends.append(Vector2(pair[0], pair[1]))
 			var width: float = road.get("width_m", 0.0)
 			for prop: Dictionary in vignette:
 				if String(prop["vignette"]) in STILL_ON_A_ROAD:
@@ -160,7 +164,7 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 				var pos: Vector3 = prop["pos"]
 				var at: Vector2 = Vector2(pos.x, pos.z)
 				for i: int in points.size() - 1:
-					var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, ParkProps._pair(points[i]), ParkProps._pair(points[i + 1]))
+					var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, bends[i], bends[i + 1])
 					if at.distance_to(near) < width * 0.5:
 						on_road.append([prop["vignette"], prop["kind"], road["id"]])
 						break
