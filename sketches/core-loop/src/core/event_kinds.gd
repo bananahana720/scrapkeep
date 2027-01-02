@@ -524,6 +524,20 @@ const WEIGHT_EXEMPT := {
 }
 
 
+# They preload this file in turn, so they are loaded at their first use, and only then.
+static var _scripts := {}
+
+
+static func reset_for_tests() -> void:
+	_scripts.clear()
+
+
+static func _script(path: String) -> Variant:
+	if not _scripts.has(path):
+		_scripts[path] = load(path)
+	return _scripts[path]
+
+
 static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
 	var entry: Dictionary = WEIGHTED.get(fact, {})
 	var weight := String(entry.get("class", "none"))
@@ -535,7 +549,7 @@ static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
 			strength = damage / 30.0
 		"death_parts":
 			var kind := String(args.get("kind", ""))
-			var windup = load("res://src/presentation/windup_rows.gd")
+			var windup = _script("res://src/presentation/windup_rows.gd")
 			var parts := int(windup.ROWS.get(kind, {}).get("death", {}).get("parts", 4))
 			var massive := parts >= 8 or bool(args.get("elite", false))
 			weight = "climax" if kind == "warden" else ("massive" if massive else ("heavy" if parts >= 5 else "hit"))
@@ -550,18 +564,21 @@ static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
 			var lost := maxi(int(args.get("chunks_lost", 0)), 0)
 			weight = "massive" if bool(args.get("staggered", false)) else ("heavy" if lost > 0 else "none")
 			if lost > 0:
-				var posture = load("res://src/combat/boss_posture.gd")
+				var posture = _script("res://src/combat/boss_posture.gd")
 				strength = float(lost) / posture.CHUNKS
 	strength = clampf(float(args.get("strength", strength)), 0.0, 1.0)
 	var profile: Dictionary = WEIGHT[weight]
 	var allegiance := String(entry.get("allegiance", "motion" if String(ROWS.get(fact, {}).get("group", "")) == "movement" or fact == "launched" else "reward"))
 	var stop := 0.0
 	if profile.stop_ms is String:
-		var juice_script = load("res://src/presentation/juice.gd")
+		var juice_script = _script("res://src/presentation/juice.gd")
+		@warning_ignore("unsafe_method_access")
 		stop = juice_script.stop_ms_for(damage, bool(args.get("crit", false)), profile.stop_ms == "heavy")
 	else:
 		stop = float(profile.stop_ms)
-	var rows_script = load("res://src/presentation/rows.gd")
+	var rows_script = _script("res://src/presentation/rows.gd")
+	@warning_ignore("unsafe_method_access")
+	var sound: Variant = rows_script.sound(fact)
 	return {
 		"fact": fact, "weight": weight, "allegiance": allegiance, "strength": strength,
 		"stop_ms": stop if allegiance == "player" else 0.0,
@@ -569,7 +586,7 @@ static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
 		"kick": 0.0 if allegiance == "hostile" else float(profile.kick) * strength,
 		"punch_fov": float(profile.punch_fov) * strength, "fx_scale": float(profile.fx_scale),
 		"body": String(profile.body), "body_ratio": pow(2.0, float(profile.body_st) / 12.0), "body_db": 0.0,
-		"visual": String(entry.get("visual", "")), "sound": rows_script.sound(fact),
+		"visual": String(entry.get("visual", "")), "sound": sound,
 	}
 
 

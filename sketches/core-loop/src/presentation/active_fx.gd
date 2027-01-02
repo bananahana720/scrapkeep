@@ -234,6 +234,9 @@ func _on_struck(target: Node3D, kind: String, _force: float) -> void:
 
 
 func _contact(kind: String, form: String, target: Node3D, at: Vector3) -> void:
+	# Of many hits in one picture most come too late for this. That is asked first, it is the quickest.
+	if _relay.full() if _relaying() else _clock < _relay_ready:
+		return
 	if MotionPrefs.reduced_motion or DullHit.futile(ctx, target):
 		return
 	if not _relaying():

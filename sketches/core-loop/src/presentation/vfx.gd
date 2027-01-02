@@ -1287,12 +1287,15 @@ func beat_light(enemy: Node3D, tint := Palette.LEDGER_CREAM, at := Vector3.INF) 
 
 
 func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_light == null or DullHit.futile(ctx, enemy):
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_light == null:
 		return
 	var look := ImpactLook.current(enemy)
 	var beat: Dictionary = look.get("beat", ImpactLook.CONTACT.none)
 	if look.get("crit", false) and beat.rank == ImpactLook.CONTACT.heavy.rank:
 		beat = ImpactLook.CONTACT.wreck
+	# Of many hits in one picture only a stronger one changes the light.
+	if not hit_light.takes(int(beat.rank)) or DullHit.futile(ctx, enemy):
+		return
 	var tint := Palette.LEDGER_CREAM
 	if not look.is_empty() and look.finish.form in [ImpactLook.Form.SPARK, ImpactLook.Form.ICE]:
 		tint = look.finish.color
