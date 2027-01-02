@@ -404,7 +404,7 @@ func _goes_dull() -> void:
 	# Without a screen a batch keeps no colours, so the rule itself is asked.
 	var fresh := HordePool.dulled(Color.RED, 0.0)
 	var old := HordePool.dulled(Color.RED, 0.5)
-	_t.check("a crowd's splinters start in their paint and lose it", fresh == Color.RED and old.s < 0.01 and old.get_luminance() > 0.1, "%s, then %s" % [fresh, old])
+	_t.check("a crowd's splinters start in their paint and lose it", fresh == Color.RED and old.s < 0.01 and old.get_luminance() > 0.1 and old.get_luminance() < fresh.get_luminance(), "%s, then %s" % [fresh, old])
 	var code := FileAccess.get_file_as_string("res://assets/shaders/worn_surface.gdshader")
 	_t.check("the worn paint declares inst_dim and mixes by it", code.contains("instance uniform float inst_dim") and code.contains("mix(col, dull, inst_dim)"))
 	_yard.free()
