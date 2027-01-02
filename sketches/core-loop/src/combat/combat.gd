@@ -6848,6 +6848,14 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 				break
 
 
+# What Patch threw hangs on a wire.
+func _show_wire(from: Vector3, to: Vector3) -> void:
+	var shows: Effects = effects
+	shows.beam(from, to, ClassDef.PATCH_COLOR, 0.05)
+	if Engine.get_physics_frames() % 6 == 0:
+		shows.arc(from, to, ClassDef.PATCH_COLOR)
+
+
 # A thrown machine that Kest bursts in the air. Close to the ball it lifts it as any blast of Kest's does.
 func _burst_thrown(at: Vector3, on_beat: bool) -> void:
 	var context: GameContext = ctx
@@ -6929,6 +6937,7 @@ func _wire_throw() -> void:
 	machine_throw.walled = events.enemy_walled.emit
 	machine_throw.pin = _pin
 	machine_throw.burst = _burst_thrown
+	machine_throw.wire = _show_wire
 	throw_beacon.player = ctx.player
 	throw_beacon.effects = effects
 	throw_beacon.tally = tally

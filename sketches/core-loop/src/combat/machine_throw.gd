@@ -72,6 +72,15 @@ const BURSTS := "bursts"
 const FETCHES := "fetches"
 # Tally's on the beat plants a beacon where it first strikes, or where it has run out (throw_beacon.gd), and flies on.
 const PLANTS := "plants"
+# What Patch throws hangs on a wire, and the next shot pulls it home through whoever stands on the line to the ball. Pulled
+# on the beat it rings again, as often as Tarn's.
+const PULLS := "pulls"
+const PULL_MPS := 45.0
+# So near the ball it is home, and a wire tears after so long.
+const HOME_M := 3.5
+const PULL_S := 2.0
+# It strikes what it passes so near, hull to hull.
+const PULL_WIDE_M := 1.2
 const BURST_M := 7.0
 const BURST_FEW := 2
 const BURST_MANY := 6
@@ -149,6 +158,10 @@ class Return:
 	var left := 0.0
 	var takes := 0.0
 	var worn := 0
+	# Patch's comes straight home and strikes. Whom it met since it was pulled, null for one of Tarn's.
+	var pulled: Variant = null
+	var on_beat := false
+	var breaks := 0.0
 
 	func lives() -> bool:
 		var enemy := instance_from_id(id) as EnemyBase if is_instance_id_valid(id) else null
@@ -193,6 +206,8 @@ var pin: Callable
 var style: Callable
 # (at) -> what a burst looks like and does besides its hits.
 var burst: Callable
+# (from, to) the wire of Patch's in this step.
+var wire: Callable
 # Plants the beacon of a throw at a place.
 var plant: Callable
 # () -> how many machines the next throw on the beat would send on, and the same, spent. Without a table in the park nobody sets them.
@@ -310,7 +325,12 @@ func rammed(enemy: EnemyBase) -> void:
 
 
 func _has_room_for(enemy: EnemyBase) -> bool:
-	return ringing != null and not _is_far(ringing) and _beside.size() + 1 < _room() and _ring_of(enemy.get_instance_id()) == null
+	return ringing != null and not _is_far(ringing) and _beside.size() + 1 + _due() < _room() and _ring_of(enemy.get_instance_id()) == null
+
+
+# How many were pulled on the beat and come home to be thrown again: their places are kept.
+func _due() -> int:
+	return returning.filter(func(one: Return) -> bool: return one.on_beat).size()
 
 
 # One that is still on its way back cannot be thrown yet, so the next one that the ball rams takes its place.
@@ -351,6 +371,12 @@ func _keep(ring: Ring) -> void:
 # Whether a machine that ends here is the player's to throw.
 func takes(enemy: EnemyBase) -> bool:
 	if not on() or enemy == null or not enemy.lets_through() or enemy.body_stays():
+		return false
+	# One that Patch pulls home comes on as a wreck, wherever a blow breaks it. Until it is there, nothing takes its place.
+	var back := _returns_of(enemy)
+	if back != null and back.pulled != null:
+		return true
+	if ringing == null and _due() >= _room():
 		return false
 	var to := enemy.global_position - player.ball_position()
 	# What falls to a blow never takes the place of what the player carries. It joins, if there is room.
@@ -469,7 +495,9 @@ func step(delta: float) -> void:
 			if is_instance_id_valid(id):
 				_live_comes_back(instance_from_id(id) as EnemyBase, flight)
 	_bring_back(delta)
-	if _style() == BURSTS and player.intent.fire_pressed and _burst_all():
+	if _style() == PULLS:
+		_show_wires()
+	if player.intent.fire_pressed and (_style() == BURSTS and _burst_all() or _style() == PULLS and _pull_all()):
 		# The same press starts no charge and throws nothing else.
 		_thrown_at = _clock
 		return
@@ -1072,6 +1100,9 @@ func _returns_of(enemy: EnemyBase) -> Return:
 
 func _arrives(one: Return) -> void:
 	returning.erase(one)
+	if one.pulled != null:
+		_is_home(one)
+		return
 	if player.ball_position().slide(Vector3.UP).distance_to(one.to.slide(Vector3.UP)) <= CATCH_M and (ringing == null or _beside.size() + 1 < _room()):
 		_caught(one)
 	else:
@@ -1102,7 +1133,7 @@ func _ground_at(place: Vector3) -> Vector3:
 
 ## Where a machine comes back to Tarn and how much of its way is done, or null if none does.
 func coming() -> Return:
-	return returning[0] if not returning.is_empty() else null
+	return returning[0] if not returning.is_empty() and returning[0].pulled == null else null
 
 
 func _bring_back(delta: float) -> void:
@@ -1113,6 +1144,9 @@ func _bring_back(delta: float) -> void:
 		one.left -= delta
 		var enemy := instance_from_id(one.id) as EnemyBase if one.wreck.is_empty() else null
 		var at: Vector3 = enemy.global_position if enemy != null else one.wreck["at"]
+		if one.pulled != null:
+			_comes_home(one, enemy, at, delta)
+			continue
 		if one.left <= 0.0:
 			_arrives(one)
 			continue
@@ -1268,9 +1302,9 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 		_live_comes_back(enemy, flight)
 
 
-## What the next shot of Kest's would burst, this place of it, or null. Nobody else's shot does.
+## What the next shot of Kest's would burst or of Patch's pull home, this place of it, or null. Nobody else's shot does.
 func to_burst(place: int) -> Ring:
-	return flying(place) if _style() == BURSTS else null
+	return flying(place) if _style() in [BURSTS, PULLS] else null
 
 
 ## This place of what was thrown and still flies, or null.
@@ -1292,6 +1326,93 @@ func flying(place: int) -> Ring:
 				return flies
 			at -= 1
 	return null
+
+
+func _show_wires() -> void:
+	var place := 0
+	while true:
+		var flies := flying(place)
+		if flies == null:
+			break
+		wire.call(player.ball_position(), flies.at())
+		place += 1
+	for one in returning:
+		if one.lives():
+			wire.call(player.ball_position(), (instance_from_id(one.id) as EnemyBase).global_position)
+		elif not one.wreck.is_empty():
+			wire.call(player.ball_position(), one.wreck["at"])
+
+
+# Pulls home every machine of the player's that flies. Whether there was one.
+func _pull_all() -> bool:
+	var any := false
+	# Whom one of them has struck, and they themselves, none of this press strikes again.
+	var met := {}
+	for id: int in _flying.keys():
+		var flight: Flight = _flying[id]
+		var enemy := instance_from_id(id) as EnemyBase if is_instance_id_valid(id) else null
+		if enemy == null or enemy.is_dead():
+			continue
+		any = true
+		var _done: bool = _flying.erase(id)
+		enemy.end_throw()
+		_pulls(id, {}, flight.worn, met, flight.breaks)
+	for hulk: Dictionary in sent.duplicate():
+		if not hulk.has("thrown") or float(hulk["left"]) <= 0.0:
+			continue
+		any = true
+		sent.erase(hulk)
+		_pulls(int(hulk["of"]), hulk, int(hulk.get("worn", 0)), met, breaks_of(hulk))
+	return any
+
+
+func _pulls(id: int, hulk: Dictionary, worn: int, met: Dictionary, breaks_by: float) -> void:
+	var one := Return.new()
+	met[id] = true
+	one.id = id
+	one.wreck = hulk
+	one.worn = worn + 1
+	one.left = PULL_S
+	one.takes = PULL_S
+	one.pulled = met
+	one.on_beat = MusicBeat.on_time()
+	one.breaks = breaks_by
+	_rides_back(one)
+	returning.append(one)
+
+
+# Only what was pulled on the beat can be thrown again.
+func _is_home(one: Return) -> void:
+	if one.on_beat and one.worn <= WEARS_OUT and on() and (ringing == null or _beside.size() + 1 < _room()):
+		_caught(one)
+	else:
+		_lost(one)
+
+
+# One step of the way home. It goes for where the ball is now, so the ball draws the line, and strikes each on it once.
+func _comes_home(one: Return, enemy: EnemyBase, at: Vector3, delta: float) -> void:
+	var to := player.ball_position() + Vector3.UP * OVER_M - at
+	if to.length() <= HOME_M:
+		_arrives(one)
+		return
+	if one.left <= 0.0 or not _is_open(player.ball_position(), at):
+		returning.erase(one)
+		_lost(one)
+		return
+	var flies := to.normalized() * PULL_MPS
+	if enemy != null:
+		enemy.knockdown(one.left, Vector3.UP, 0.01)
+		enemy.lead_through_air(flies, 0.05)
+	else:
+		one.wreck["vel"] = flies
+	var met: Dictionary = one.pulled
+	var weighs: float = heft.call()
+	for other: Node3D in _around(at, PULL_WIDE_M + PULL_MPS * delta + 1.5, met):
+		var near := Geometry3D.get_closest_point_to_segment(other.global_position, at, at + flies * delta)
+		if near.distance_to(other.global_position) > PULL_WIDE_M + float(other.get("radius")) or carries(other.get_instance_id()):
+			continue
+		met[other.get_instance_id()] = true
+		pin.call(other, flies, PULL_MPS, weighs * (BEAT_HITS if one.on_beat else 1.0), one.breaks)
 
 
 # Bursts every machine of the player's that flies. Whether there was one.

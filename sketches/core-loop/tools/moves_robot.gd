@@ -18,6 +18,7 @@ const RINGS_S := 1.0
 const LEAPS_FROM_MPS := 17.0
 const CLEAR_M := 30.0
 const WATCHES_S := 0.6
+const PULLS_AFTER_S := 0.3
 const BURSTS_AT_M := 5.0
 const SECOND_LEAP := 24
 const AVERAGE := 0.5
@@ -88,6 +89,9 @@ var _caught := 0
 var _beacon := false
 var _near_beacon := false
 var _beacons := 0
+var _pulls := 0
+var _struck_before := 0
+var _struck_home := 0
 var _taken := 0
 # How many presses threw one machine at least, two, three.
 var _presses := {}
@@ -238,6 +242,9 @@ func _physics_process(delta: float) -> bool:
 	_note_returns(throwing)
 	# Tarn: a player who is good goes to the place where the machine comes down. An average one does in half of the cases.
 	_note_beacon()
+	if not throws.is_empty() and not throwing.returning.is_empty() and throws.back().struck.size() > _struck_before:
+		_struck_home += throws.back().struck.size() - _struck_before
+		_struck_before = throws.back().struck.size()
 	if throwing.coming() != null and (not _average() or _returns % 2 == 0):
 		var to: Vector3 = (throwing.coming().to - ball.ball_position()).slide(Vector3.UP)
 		if to.length() > 2.0:
@@ -258,6 +265,11 @@ func _physics_process(delta: float) -> bool:
 		for key: String in ["fire_held", "fire_pressed"]:
 			src.hold.erase(key)
 			src.press.erase(key)
+		# Patch: it pulls what flies home on the next beat. An average one does as soon as it struck or is late.
+		if setting("STYLE", "") == "pulls" and not throws.is_empty() and throwing.flying(0) != null and clock - throws.back().at_s > PULLS_AFTER_S and (MusicBeat.on_time() or _average()):
+			src.press["fire_pressed"] = true
+			_pulls += 1
+			_struck_before = throws.back().struck.size()
 		if setting("STYLE", "") == "bursts" and not throws.back().bursts and _is_among_them(throwing):
 			src.press["fire_pressed"] = true
 			throws.back().bursts = true
@@ -357,6 +369,7 @@ func _leap() -> void:
 
 
 func _report() -> void:
+	print("PULLS %d, struck on the way home %d" % [_pulls, _struck_home])
 	print("BEACONS %d, rolled over %d, machines in a press %s" % [_beacons, _taken, _presses])
 	print("RETURNS %d, caught %d" % [_returns, _caught])
 	super()

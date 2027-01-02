@@ -1185,6 +1185,13 @@ func apply_field_velocity(planar_vel: Vector3, lift_vel := 0.0, spin_rad_s := 0.
 	_wake_struck()
 
 
+## Leads it through the air, up and down too. What a blow gave it before is over.
+func lead_through_air(vel: Vector3, hold_s: float) -> void:
+	_knock = Vector3.ZERO
+	apply_field_velocity(vel, 0.0, 0.0, hold_s)
+	velocity.y = vel.y
+
+
 func clear_field_velocity() -> void:
 	_field_vel = Vector3.ZERO
 	_field_lift = 0.0
