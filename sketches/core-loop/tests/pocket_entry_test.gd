@@ -6,6 +6,8 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Activities := preload("res://src/world/activities.gd")
 const World := preload("res://src/world/world.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -167,13 +169,15 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 	# This bare table has no list of things that break, as every park has: with one, the park's own step lets a ram reach a
 	# camp's machine. Each trial has a new one, or the machine that fell in the trial before would still lie there.
 	var world: World = game.world
+	var player: PlayerBall = game.player
+	var land: Terrain = game.ctx.terrain
 	var fallen: Node = game.ctx.destructibles
 	if fallen != null:
 		game.ctx.destructibles = null
-		game.player.bind_destructibles(null)
+		player.bind_destructibles(null)
 		Callable(fallen, "teardown").call()
 		fallen.queue_free()
-	var pieces: Node = world._ensure_destructibles(game.ctx.terrain.map())
+	var pieces: Node = world._ensure_destructibles(land.map())
 	assert(is_instance_valid(pieces))
 	game.run.run_seed_override = seed_value
 	game.run.begin(game.run.class_def)
