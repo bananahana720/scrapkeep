@@ -63,7 +63,7 @@ const SLACK := {
 	"pit_jaw": [{"name": "PitJawA", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.2, 0.9)}, {"name": "PitJawB", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.2, 0.9)}],
 	"anchor_crew": [{"name": "HostileHook", "turn": Vector3(-1.1, 0.0, 0.0)}],
 	"ballast_heavy": [{"name": "BallastBrakes", "turn": Vector3(-0.4, 0.0, 0.0), "at": Vector3(0.5, 1.0, 0.5)}],
-	"gap_net": [{"name": "GapNetBatten", "turn": Vector3(0.0, 0.0, 0.9), "at": Vector3(0.0, 0.5, 0.5)}],
+	"gap_net": [{"name": "NetArmL", "turn": Vector3(0.0, 0.0, 0.9)}, {"name": "NetArmR", "turn": Vector3(0.0, 0.0, -0.9)}, {"name": "GapNetBatten", "turn": Vector3(0.0, 0.0, 0.9), "at": Vector3(0.0, 0.5, 0.5)}],
 }
 # What is made to dig in: it goes into the ground and does not hold the body up.
 const DIGS_IN := {"anchor_crew": "Flukes"}
