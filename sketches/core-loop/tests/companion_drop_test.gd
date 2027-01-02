@@ -86,7 +86,7 @@ func _run() -> void:
 	_t.eq("a new stage entry pays the ram prow", _owned(), ["escape_vent", "ram_prow"])
 	if T.plant_active("--plant-no-seat"):
 		_game.run.companion["sockets"] = []
-	_t.eq("a found piece takes a free seat, and none that is taken", _game.run.companion["sockets"].size(), _game.run.companion_seats())
+	_t.eq("a found piece takes a free seat, and none that is taken", _game.run.companion["sockets"].size(), Companion.SOCKETS)
 	flow._end_run(false)
 	await _frames(2)
 	_t.eq("the profile holds both pieces", _game.ctx.profile.companion().get("owned", []), ["escape_vent", "ram_prow"])

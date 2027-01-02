@@ -16,13 +16,14 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
+const KeyRoom := preload("res://src/ui/key_room.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
 
 
 const TEXT_WIDTH := 330.0
 const FONT := UiTokens.BODY
-const PAD := Vector2(24.0, 18.0)
+const PAD := Vector2(24.0, 16.0)
 const TAIL := 28.0
 const MAX_EXASPERATION := 5
 const SLOT := "moss"
@@ -170,6 +171,8 @@ func _init() -> void:
 func _ready() -> void:
 	_game = get_parent().game
 	add_to_group(ScreenCards.GROUP)
+	@warning_ignore("return_value_discarded")
+	get_viewport().size_changed.connect(_keep_side)
 	_install_exchange_input.call_deferred()
 	_game.events.run_started.connect(_on_run_started)
 	_game.events.stage_entered.connect(_on_stage_entered)
@@ -1129,7 +1132,6 @@ func hush(spoken := false) -> void:
 
 
 func _say(line: String, fact: String, mood_now: String, level: float, grumbles: bool, hand: String, who := "", voice_s := 0.0) -> void:
-	position = Vector2(EDGE_PAD_X, get_viewport().get_visible_rect().size.y * 0.30)
 	var words := _seat_caller(who, line, voice_s)
 	# A box without words is never drawn.
 	if words.strip_edges() == "":
@@ -1152,6 +1154,7 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	_label.position = Vector2(TAIL + _lead, _head) + PAD
 	size = Vector2(TAIL + _lead + _body.x + 12.0, _body.y + HAND * 3.5)
 	pivot_offset = Vector2(0.0, _body.y * 0.5)
+	position = _free_seat()
 	_hold = HOLD_BASE + HOLD_PER_WORD * line.split(" ", false).size()
 	_fading = false
 	_mark_leaving(false)
@@ -1291,6 +1294,32 @@ func _process(delta: float) -> void:
 		if _hold <= 0.0:
 			hush(true)
 	queue_redraw()
+
+
+# Where the words may stand: high at the left or the right edge, over the heads of the machines and clear of the ball.
+static func seats(screen: Vector2, box: Vector2) -> Array[Rect2]:
+	var y := ScreenRegions.rect("toasts", screen).position.y
+	return [Rect2(Vector2(EDGE_PAD_X, y), box), Rect2(Vector2(screen.x - EDGE_PAD_X - box.x, y), box)]
+
+
+# The left one, unless a machine that reaches that high stands behind it. The line keeps its side until it is gone.
+func _free_seat() -> Vector2:
+	var places := seats(get_viewport().get_visible_rect().size, Vector2(size.x, _body.y))
+	var cam := get_viewport().get_camera_3d()
+	@warning_ignore("unsafe_method_access")
+	var player: Object = _game.get("player")
+	if cam == null or player == null:
+		return places[0].position
+	var ball: Vector3 = player.call("shown_position")
+	var taken := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
+	var spot := KeyRoom.pick(places, 0, taken)
+	return places[spot if spot >= 0 else KeyRoom.least(places, taken, [ScreenRegions.ball_box(cam, ball)])].position
+
+
+# The picture changed its shape or its text size under a standing line: the line stays at its own edge.
+func _keep_side() -> void:
+	if visible:
+		position = seats(get_viewport().get_visible_rect().size, Vector2(size.x, _body.y))[int(position.x > EDGE_PAD_X)].position
 
 
 func _seat(delta: float) -> void:
