@@ -187,7 +187,7 @@
   {"id": "siphon_camp", "activity": "enemy_camp", "site": "the_siphon", "at": [-21.76, 169.76], "pack": ["lobber", "lobber", "lobber"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["lobber", "winch_drone", "lobber"]}]},
   {"id": "trestle_cache", "activity": "cracked_cache", "site": "canal_country_low", "at": [5, -215], "face": [0, 1], "pack": [], "pay": {"rarities": ["rare"]}, "extra": "card_2"},
   {"id": "weir_surge", "activity": "surge_run", "site": "butte_gap", "at": [-229, -197], "pack": [], "pay": {"rarities": ["common", "rare"]}, "extra": "card_2", "trough": "trough_big"},
-  {"id": "bend_cache", "activity": "cracked_cache", "site": "trestle_hollow", "at": [249, 147], "face": [-1, 0], "pack": [], "pay": {"rarities": ["rare"]}},
+  {"id": "bend_cache", "activity": "cracked_cache", "site": "trestle_hollow", "at": [244, 149], "face": [-1, 0], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "bench_bounty", "activity": "hauler_bounty", "site": "canal_country_grade", "at": [88, 9], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "ambush_altar", "pack": ["chaser", "lobber", "lobber"]}]}
  ],
  "spill_rows": [
