@@ -1,4 +1,6 @@
 extends "res://tests/support/safe_return_case.gd"
+# guards: src/boss/safe_return.gd place way
+# guards: src/presentation/great_boss.gd rescue_point rescue_velocity may_set_down
 
 # smoke: fixed-fps=90
 

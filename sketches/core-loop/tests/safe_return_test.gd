@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/boss/safe_return.gd place way
 
 # PLANT --plant-no-answer -> [a part that is not solid yet is kept clear of, and is solid a second later]
 
