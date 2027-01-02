@@ -112,7 +112,7 @@ func _pitches(force: float) -> Array:
 # it goes through is not a row of thuds.
 func _thrown(audio: Audio) -> void:
 	for crowd: bool in [false, true]:
-		audio.set_horde_for_tests(crowd)
+		audio.clear_crowd_for_tests(crowd)
 		var said := " in a big crowd" if crowd else ""
 		audio.music_dsp.step_moments(10.0)
 		var _ok := _t.eq("a machine thrown hard is one thud%s" % said, _hit(HARD * 2.0, 0.0, 10.0, "pin").size(), 1)
@@ -121,7 +121,7 @@ func _thrown(audio: Audio) -> void:
 		_ok = _t.eq("a ram right behind it is one%s" % said, _hit(HARD * 2.0, 0.0, 0.1).size(), 1)
 		_ok = _t.eq("a soft throw is none%s" % said, _hit(HARD - 1.0, 0.0, 10.0, "pin").size(), 0)
 		_ok = _t.eq("and hushes nothing%s" % said, audio.blow_hush_db(), 0.0)
-	audio.set_horde_for_tests(false)
+	audio.clear_crowd_for_tests()
 
 
 func _pitch() -> void:

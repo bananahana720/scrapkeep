@@ -3221,16 +3221,13 @@ func reset_room_for_tests() -> void:
 	_restore_roomed()
 
 
-# A crowd whose sounds of this tick are all taken.
-func set_horde_for_tests(on: bool) -> void:
-	_horde_tick_id = int(Engine.get_process_frames())
-	_horde_on_cached = on
-	_horde_sfx_count = HORDE_SFX_TICK_CAP if on else 0
-
-
-func clear_crowd_for_tests() -> void:
+# No sounds alive. With "full", a big crowd whose sounds of this tick are all taken.
+func clear_crowd_for_tests(full := false) -> void:
 	_live_sfx_voices()
 	_live_ranks.fill(0)
+	_horde_tick_id = int(Engine.get_process_frames()) if full else -1
+	_horde_on_cached = full
+	_horde_sfx_count = HORDE_SFX_TICK_CAP if full else 0
 
 
 # The headless audio driver starts no effect voices: a test hands in a real player, and null when it is done.
