@@ -1,6 +1,7 @@
 // The valley the great ball rolls round: old grey lava for walls, and between them burnt clay. The colour of the ground says
-// what it is, from above too: the roads are trodden pale, salt lies in the low ground and in a
-// line at each height where the water stood for a while, so that lines close round the basin, and the clay is redder the higher it lies.
+// what it is, from above too: the roads are trodden pale, and salt lies in the low ground and in
+// a line at each height where the water stood for a while. The clay is ochre, deeper the higher it lies, and never red: that
+// is the colour of a warning.
 vec3 p = v_vertex;
 vec3 face = normalize(w_normal);
 vec3 facet = world_facet(p, face);
@@ -18,7 +19,7 @@ float floor_value = dot(floor_scan.albedo, vec3(0.30, 0.59, 0.11));
 float wall_value = dot(wall_scan.albedo, vec3(0.30, 0.59, 0.11));
 float patchy = smoothstep(-0.14, 0.14, broad.r - mean.r + 0.4 * (grain.g - mean.g));
 float high = smoothstep(6.0, 78.0, p.y);
-vec3 clay = mix(vec3(0.330, 0.245, 0.165), vec3(0.330, 0.150, 0.080), high) * mix(0.80, 1.06, patchy);
+vec3 clay = mix(vec3(0.350, 0.250, 0.145), vec3(0.325, 0.190, 0.082), high) * mix(0.80, 1.06, patchy);
 float trodden = smoothstep(0.035, 0.29, 1.0 - max(color_map.r, max(color_map.g, color_map.b)));
 vec3 ground_colour = clay * clamp(0.45 + 1.9 * floor_value, 0.5, 1.35) * (0.9 + 0.2 * grain.b);
 // The water sank in steps. Its line is as thick as it stood deep there, so it is thin on a bank and broad on a flat.
