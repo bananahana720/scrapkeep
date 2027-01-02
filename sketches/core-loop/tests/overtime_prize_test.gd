@@ -19,7 +19,6 @@ extends SceneTree
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const Build := preload("res://src/build/build.gd")
-const CuttingTorch := preload("res://src/combat/actives/cutting_torch.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
@@ -394,22 +393,31 @@ func _every_shape() -> void:
 	_burns()
 
 
+# The flame can be seen through at its rim, is white within and burns out of the narrow end, beyond all that is solid.
 func _burns() -> void:
-	var path := "res://assets/models/actives/%s.glb" % ActiveOffers.SHAPES["cutting_torch"]
-	var model := (load(path) as PackedScene).instantiate()
-	var cold := (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-	model.free()
-	var lit := ActiveOffers.shape_of("cutting_torch")
-	var kept := 0
-	var flames := 0
-	for i in lit.get_surface_count():
-		if i < cold.get_surface_count():
-			kept += int(lit.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] == cold.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+	var torch := ActiveOffers.shape_of("cutting_torch")
+	var solid := AABB()
+	var flame := AABB()
+	var rim := 0
+	var white := 0
+	var edged := 0
+	for i in torch.get_surface_count():
+		var arrays := torch.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var box := AABB(points[0], Vector3.ZERO)
+		for point in points:
+			box = box.expand(point)
+		if arrays[Mesh.ARRAY_COLOR] == null:
+			solid = solid.merge(box) if solid.has_volume() else box
 			continue
-		var mat := lit.surface_get_material(i) as StandardMaterial3D
-		flames += int(mat != null and mat.albedo_color.is_equal_approx(CuttingTorch.COLOR))
-	_t.check("(e) the torch hangs whole and lit", kept == cold.get_surface_count() and flames > 0 and lit.get_aabb().position.z < cold.get_aabb().position.z,
-		"%d of %d surfaces, %d flames" % [kept, cold.get_surface_count(), flames])
+		flame = box
+		for tint: Color in arrays[Mesh.ARRAY_COLOR]:
+			rim += int(tint.a < 0.02 and tint.b > tint.r)
+			white += int(tint.a > 0.9 and tint.r > 0.95)
+			edged += int(tint.a >= 0.99)
+	_t.check("(e) the torch hangs lit, its flame white within and soft at the rim", rim > 0 and white > 0, "%d, %d" % [rim, white])
+	_t.check("(e) no part of the flame gets a dark edge", edged == 0, str(edged))
+	_t.check("(e) the flame is slim and burns beyond the tip", flame.position.z < solid.position.z - 0.3 and flame.size.z < solid.size.z * 0.4, "%s, %s" % [flame, solid])
 
 
 # The active whose shape hangs in the third hoop, or nothing.

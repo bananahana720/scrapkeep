@@ -1,6 +1,6 @@
 # smoke: fixed-fps=60 timeout=60s
 extends SceneTree
-# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _keep_promise _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props _find_room _room_for _stuck _over_elite _oval
+# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _keep_promise _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props _find_room _room_for _stuck _over_elite _oval _posts_by _walks _edge_round
 # guards: src/combat/elite_affixes.gd hide_mark
 # guards: src/presentation/audio.gd _set_world_fact
 
@@ -24,6 +24,8 @@ extends SceneTree
 #       prize that comes or goes so moves the first aside or back and the row with it, its edge as wide on any mesh;
 #   (o) no hoop and nothing in it hangs in a slope, in a rock or in another elite: the row moves, and comes back once there
 #       is room again. At the edge of a rock, or with no room anywhere, it hangs still. A wide hoop is no deeper than a round one;
+#   (p) nor in a mast that is drawn without a body, and the row moves aside where such a post would hide more than one of its prizes.
+#       It comes back without them, and a machine that walks by is no post;
 #   (m) each prize, whatever its shape, points its thinnest way at the player, and seen from where the player can be, no
 #       prize over the bell or over the pot covers another, nor does the near rim of its hoop cross one;
 #   (n) a pair that comes while its hoop rides tipped over an elite stands within that hoop and clear of the head, wherever
@@ -260,6 +262,7 @@ func _run() -> void:
 	await _outlines()
 	await _pair_over_a_head()
 	await _room()
+	await _posts()
 	await _still()
 	await _ram()
 	_music()
@@ -390,12 +393,12 @@ func _third_prize() -> void:
 	_ctx.build.with_active = false
 	await _ticks(SETTLES)
 	var places := {}
-	var edge: StandardMaterial3D = null
+	var edge: ShaderMaterial = null
 	for hoop in _seen():
 		for prize: MeshInstance3D in hoop.get_children():
 			places[prize.mesh.resource_name] = prize.transform * prize.mesh.get_aabb()
 			if prize.mesh.resource_name == "active":
-				edge = prize.material_overlay as StandardMaterial3D
+				edge = _edge_of(prize)
 	_t.check("(f) a hoop holds three prizes", places.has_all(["three", "core", "active"]), str(places.keys()))
 	var first: AABB = places.get("three", AABB())
 	var second: AABB = places.get("core", AABB())
@@ -403,7 +406,7 @@ func _third_prize() -> void:
 	_t.check("(f) the third is as large as the first", third.has_volume() and third.size.is_equal_approx(first.size), "%s, %s" % [third, first])
 	_t.check("(f) and clear of both", not third.intersects(second) and not third.intersects(first), "%s, %s, %s" % [third, second, first])
 	_t.check("(f) the two share the middle of the hoop", is_zero_approx(third.get_center().x + first.get_center().x), "%s, %s" % [third, first])
-	_t.check("(f) it has a dark edge", edge != null and edge.albedo_color.is_equal_approx(Palette.CHARCOAL) and edge.grow and edge.grow_amount > 0.0 and edge.cull_mode == BaseMaterial3D.CULL_FRONT)
+	_t.check("(f) it has a dark edge", edge != null and edge.get_shader_parameter("tint") == Palette.CHARCOAL and edge.get_shader_parameter("wide") > 0.0 and edge.get_shader_parameter("behind") > 0.0)
 	_clear_row("at the bell")
 	# The third ring's hoop comes to lie between the other two.
 	for i in Overtime.MAX_RINGS:
@@ -704,7 +707,7 @@ func _pair_changed() -> void:
 				if prize.mesh.resource_name == "new three":
 					aside = prize.position.x
 				elif prize.mesh.resource_name == "active":
-					edge_m = (prize.material_overlay as StandardMaterial3D).grow_amount * prize.scale.x
+					edge_m = _edge_of(prize).get_shader_parameter("wide") * prize.scale.x
 		var pair := mesh_m > 0.0
 		_t.check("(l) the first hangs %s" % ("aside of a third of %.1f m" % mesh_m if pair else "in the middle again"), aside > 0.8 if pair else is_zero_approx(aside), str(aside))
 		_t.check("(l) and the row is %s" % ("wider" if pair else "as it was"), _row_m() > alone + 0.5 if pair else absf(_row_m() - alone) < 0.01, "%.2f m, alone %.2f m" % [_row_m(), alone])
@@ -742,6 +745,14 @@ func _pair_over_a_head() -> void:
 	var pair: float = low.get("active core new three", -INF)
 	_t.check("(n) a wide hoop hangs no lower than a narrow one", pair > low.get("new one", INF) - 0.01, str(low))
 	_ctx.build = usual
+
+
+# What draws the dark edge of a prize: whole copies of the same shape all round it.
+func _edge_of(prize: MeshInstance3D) -> ShaderMaterial:
+	var edge := prize.get_node_or_null("Edge") as MultiMeshInstance3D
+	if edge == null or edge.multimesh.mesh != prize.mesh or edge.multimesh.instance_count < 8:
+		return null
+	return edge.material_override as ShaderMaterial
 
 
 func _room() -> void:
@@ -815,6 +826,62 @@ func _travel() -> float:
 	for i in hoops.size():
 		far -= hoops[i].global_position.distance_to(start[i])
 	return far
+
+
+# A mast as it stands in a yard: drawn, but without a body.
+func _mast(at: Vector3, wide: float, on: Node = root) -> MeshInstance3D:
+	var mast := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(wide, 22.0, wide)
+	mast.mesh = box
+	# Without a screen the renderer knows no size of a mesh.
+	mast.custom_aabb = box.get_aabb()
+	on.add_child(mast)
+	mast.global_position = at
+	return mast
+
+
+func _posts() -> void:
+	var usual := _ctx.build
+	_ctx.build = Shaped.new()
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.make_current()
+	_offer()
+	var place := _bell.prop_at("bell")
+	for turn in 8:
+		var way := Vector3(sin(TAU * turn / 8.0), 0.0, cos(TAU * turn / 8.0))
+		eye.position = place + way * 20.0 + Vector3.UP * 3.5
+		await _ticks(SETTLES)
+		var usual_at := _seen()[0].global_position
+		var inside := _mast(place + Vector3(-6.4, 0.0, 2.9), 5.4)
+		await _ticks(SETTLES)
+		var box := inside.global_transform * inside.mesh.get_aabb()
+		var stuck := _seen().filter(func(hoop: MeshInstance3D) -> bool: return _boxes(hoop).any(box.intersects))
+		_t.check("(p) no hoop hangs in a mast without a body, seen from side %d" % turn, stuck.is_empty(), str(stuck))
+		inside.free()
+		var post := _mast(place + way * 6.0, 2.3)
+		await _ticks(SETTLES)
+		box = post.global_transform * post.mesh.get_aabb()
+		var moved := _seen()[0].global_position - usual_at
+		var hidden := 0
+		for hoop in _seen():
+			for thing: AABB in _boxes(hoop).slice(1):
+				hidden += int(box.intersects_segment(eye.position, thing.get_center()) != null)
+		_t.check("(p) a post hides one prize of the row at the most, seen from side %d" % turn, hidden <= 1, "%d, moved %s" % [hidden, moved])
+		_t.check("(p) and the row is still by its bell", moved.length() < 6.5, str(moved))
+		post.free()
+		await _ticks(SETTLES)
+		_t.check("(p) without them the row hangs as usual", _seen()[0].global_position.distance_to(usual_at) < 0.1, "%s, %s" % [_seen()[0].global_position, usual_at])
+		var giant := CharacterBody3D.new()
+		giant.collision_layer = 0
+		root.add_child(giant)
+		_mast(place + way * 6.0, 2.3, giant)
+		await _ticks(MOVES)
+		_t.check("(p) what walks by is no post", _seen()[0].global_position.distance_to(usual_at) < 0.1, str(_seen()[0].global_position))
+		giant.free()
+	eye.free()
+	_ctx.build = usual
 
 
 func _still() -> void:

@@ -101,10 +101,20 @@ const WIDE_HIGHER := 0.35
 const HOOP_UNDER_M := 0.5
 # Where a hoop or its prizes would be in the rock, the row goes up or along to the nearest place where all of it has room.
 const ROOM_UPS: Array[float] = [0.0, 1.5, 3.0, 4.5, 6.0, 8.0]
-const ROOM_ASIDES: Array[float] = [0.0, 3.0, -3.0, 6.0, -6.0]
+const ROOM_ASIDES: Array[float] = [0.0, 2.0, -2.0, 4.0, -4.0, 6.0, -6.0]
 # A new place has this much to spare, so that a row at the edge of one does not go to and fro.
 const ROOM_SPARE_M := 0.5
 const SOLID_MASK := 1
+# What counts as a post: so tall, no wider, and so far before a row it can hide it.
+const POST_TALL_M := 4.0
+const POST_WIDE_M := 7.0
+const POST_BEFORE_M := 16.0
+# A place is this much worse for a hoop that is stuck than for a part of a prize that a post hides.
+const STUCK_COSTS := 100
+# The parts of a prize's width that are looked at for that.
+const SEEN_PARTS: Array[float] = [-0.3, 0.0, 0.3]
+const EDGE := preload("res://assets/shaders/prize_edge.gdshader")
+const EDGE_COPIES := 8
 const ELITE_WIDE_M := 3.0
 const HOOP_ON_POT := 2.2
 const HOOP_RATE := 9.0
@@ -1083,7 +1093,7 @@ func _fill_hoop(hoop: MeshInstance3D, which: int) -> void:
 		var box := prize.mesh.get_aabb()
 		prize.basis = _broad_side(box.size).scaled(Vector3.ONE * (SECOND_SIZE if nth == 1 else PRIZE_SIZE) * PRIZE_WIDE_M / maxf(box.get_longest_axis_size(), 0.01))
 		if nth == 2:
-			prize.material_overlay = _edge_round(PRIZE_EDGE_M / prize.scale.x)
+			prize.add_child(_edge_round(prize))
 		hoop.add_child(prize)
 		hung[nth] = prize
 	var wide := 0.0
@@ -1161,12 +1171,26 @@ func _stand(prize: MeshInstance3D, x: float, foot: float, front: float) -> void:
 	prize.position = Vector3(x - box.get_center().x, foot - box.position.y, front - box.end.z)
 
 
-func _edge_round(metres: float) -> StandardMaterial3D:
-	var dark := Palette.unshaded(Palette.CHARCOAL)
-	dark.cull_mode = BaseMaterial3D.CULL_FRONT
-	dark.grow = true
-	dark.grow_amount = metres
-	return dark
+# The same shape in the dark, eight times around it and behind it. A grown shell falls apart: its faces share no corners.
+func _edge_round(prize: MeshInstance3D) -> MultiMeshInstance3D:
+	var dark := ShaderMaterial.new()
+	dark.shader = EDGE
+	dark.set_shader_parameter("tint", Palette.CHARCOAL)
+	dark.set_shader_parameter("wide", PRIZE_EDGE_M / prize.scale.x)
+	dark.set_shader_parameter("behind", _deep_m(prize) / prize.scale.x)
+	dark.set_shader_parameter("copies", float(EDGE_COPIES))
+	var copies := MultiMesh.new()
+	copies.transform_format = MultiMesh.TRANSFORM_3D
+	copies.mesh = prize.mesh
+	copies.instance_count = EDGE_COPIES
+	for i in EDGE_COPIES:
+		copies.set_instance_transform(i, Transform3D.IDENTITY)
+	var edge := MultiMeshInstance3D.new()
+	edge.name = "Edge"
+	edge.multimesh = copies
+	edge.material_override = dark
+	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return edge
 
 
 # What the pilot got elsewhere since the offer can change what the pot pays. Then the hoops show that.
@@ -1213,11 +1237,11 @@ func _find_room() -> void:
 	var spots: Array[Vector3] = []
 	for i in _bell_hoops.size():
 		spots.append(_row_spot(_bell_hook(), i, _bell_hoops, HOOP_ON_BELL))
-	_bell_shift = _room_for(_bell_hoops, spots, HOOP_ON_BELL, _bell_shift, [])
+	_bell_shift = _room_for(_bell_hoops, spots, HOOP_ON_BELL, _bell_shift, [], true)
 	spots.clear()
 	for i in _pot_hoops.size():
 		spots.append(_row_spot(_pot_hook(), i, _pot_hoops, HOOP_ON_POT))
-	_pot_shift = _room_for(_pot_hoops, spots, HOOP_ON_POT, _pot_shift, [])
+	_pot_shift = _room_for(_pot_hoops, spots, HOOP_ON_POT, _pot_shift, [], true)
 	var taken: Array[AABB] = []
 	for elite in _elites:
 		if elite.body() != null:
@@ -1230,18 +1254,24 @@ func _find_room() -> void:
 		others.remove_at(mini(own, others.size() - 1))
 		var over: Array[Vector3] = [_over_elite(elite)]
 		var hoops: Array[MeshInstance3D] = [elite.hoop]
-		elite.shift = _room_for(hoops, over, HOOP_ON_ELITE, elite.shift, others)
+		elite.shift = _room_for(hoops, over, HOOP_ON_ELITE, elite.shift, others, false)
 
 
 # The nearest place to the usual one where all these hoops and what they hold are clear of the rock, or the one where most are.
-func _room_for(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float, now: Vector3, taken: Array[AABB]) -> Vector3:
+# A row also goes where no post stands before it.
+func _room_for(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float, now: Vector3, taken: Array[AABB], seen: bool) -> Vector3:
 	if hoops.is_empty() or not hoops[0].visible:
 		return Vector3.ZERO
 	var along := hoops[0].global_basis.x.normalized()
 	if spots.size() > 1:
 		along = (spots[-1] - spots[0]).normalized()
+	var posts := _posts_by(spots, _half_m(hoops[0]) * size)
+	var before: Array[AABB] = []
+	if seen:
+		before = posts
+	var near := taken + posts
 	var best := now
-	var fewest := _stuck(hoops, spots, size, now, 0.0, taken)
+	var fewest := _stuck(hoops, spots, size, now, 0.0, near, before)
 	if fewest == 0 and now.is_zero_approx():
 		return now
 	var fits := fewest == 0
@@ -1254,7 +1284,10 @@ func _room_for(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float,
 		var shift := Vector3.UP * way.y + Vector3(along.x, 0.0, along.z) * way.x
 		if fits and shift.length() >= now.length() - 0.01:
 			continue
-		var stuck := _stuck(hoops, spots, size, shift, ROOM_SPARE_M, taken)
+		# It goes up for room only. To look past a post it goes along.
+		if way.y > now.y and fewest < STUCK_COSTS:
+			continue
+		var stuck := _stuck(hoops, spots, size, shift, ROOM_SPARE_M, near, before, 1 if fits else fewest)
 		if stuck < fewest or (fits and stuck == 0):
 			if stuck == 0:
 				return shift
@@ -1263,8 +1296,39 @@ func _room_for(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float,
 	return best
 
 
-# How many of them are not clear: of anything solid, of the ground under them or of another elite.
-func _stuck(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float, shift: Vector3, spare: float, taken: Array[AABB]) -> int:
+# The masts and piers that are drawn near these spots or between them and the player. Most have no body to find them by.
+func _posts_by(spots: Array[Vector3], half: float) -> Array[AABB]:
+	var room := AABB(spots[0], Vector3.ZERO)
+	for spot in spots:
+		room = room.expand(spot)
+	var eye := get_viewport().get_camera_3d()
+	if eye != null:
+		var middle := room.get_center()
+		room = room.expand(middle + (eye.global_position - middle).limit_length(POST_BEFORE_M))
+	room = room.grow(half + ROOM_ASIDES.max())
+	var posts: Array[AABB] = []
+	for id in RenderingServer.instances_cull_aabb(room, get_world_3d().scenario):
+		var drawn := instance_from_id(id) as MeshInstance3D
+		if drawn == null or drawn.mesh == null or _props.is_ancestor_of(drawn):
+			continue
+		var box := drawn.global_transform * drawn.mesh.get_aabb()
+		if box.size.y >= POST_TALL_M and maxf(box.size.x, box.size.z) <= POST_WIDE_M and not _walks(drawn):
+			posts.append(box)
+	return posts
+
+
+func _walks(part: Node) -> bool:
+	while part != null:
+		if part is CharacterBody3D or part is RigidBody3D:
+			return true
+		part = part.get_parent()
+	return false
+
+
+# How far they are from clear: of anything solid, of the ground under them, of another elite or a post, and, far less bad, of
+# a post before them. It stops counting at enough.
+func _stuck(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float, shift: Vector3, spare: float, taken: Array[AABB], before: Array[AABB], enough := 1000) -> int:
+	var eye := get_viewport().get_camera_3d()
 	var space := _props.get_world_3d().direct_space_state
 	var stuck := 0
 	for i in hoops.size():
@@ -1290,7 +1354,15 @@ func _stuck(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float, sh
 			query.transform = at
 			query.collision_mask = SOLID_MASK
 			free = space.intersect_shape(query, 1).is_empty()
-		stuck += int(not free)
+		stuck += 0 if free else STUCK_COSTS
+		if stuck >= enough:
+			return stuck
+		if eye != null and not before.is_empty():
+			for prize: Node in hoops[i].get_children():
+				var thing := (prize as MeshInstance3D).transform * (prize as MeshInstance3D).mesh.get_aabb()
+				for side in SEEN_PARTS:
+					var part := spots[i] + shift + stands * (thing.get_center() + Vector3.RIGHT * side * thing.size.x) * size
+					stuck += int(before.any(func(post: AABB) -> bool: return post.grow(spare).intersects_segment(eye.global_position, part) != null))
 	return stuck
 
 
