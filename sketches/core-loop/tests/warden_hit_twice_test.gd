@@ -1,5 +1,5 @@
 extends SceneTree
-# A Warden that is hit again in the middle of an answer answers again from its start; what loops goes on without a jump.
+# A Warden that is hit again in the middle of an answer answers again from its start; how he stands and works goes on without a jump.
 # guards: src/presentation/hero_assets.gd start_body_clip
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
@@ -29,15 +29,14 @@ func _run() -> void:
 		var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
 		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		var rec := {"body_kind": kind, "players": [player]}
-		player.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
-		for clip: String in [answer, "idle"]:
+		for clip: String in [answer, "idle", "active"]:
 			hero.start_body_clip(rec, clip)
 			player.advance(0.2)
 			hero.start_body_clip(rec, clip)
 			player.advance(0.0)
 			var at := player.current_animation_position
-			var want := 0.2 if clip == "idle" else 0.0
-			var _ok := _t.check("%s: %s %s" % [kind, clip, "goes on" if clip == "idle" else "starts again"], absf(at - want) < 0.01, "%.2f s" % at)
+			var want := 0.0 if clip == answer else 0.2
+			var _ok := _t.check("%s: %s %s" % [kind, clip, "starts again" if clip == answer else "goes on"], absf(at - want) < 0.01, "%.2f s" % at)
 		body.free()
 	hero.free()
 	quit(_t.verdict())

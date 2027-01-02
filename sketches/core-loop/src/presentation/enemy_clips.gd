@@ -22,8 +22,8 @@ const ROGUE_CLIP_KINDS := ["rogue_crane", "rogue_skip", "rogue_tender"]
 const CLIPS := ["idle", "move", "windup", "attack", "hit", "death"]
 const BLEND := 0.15
 # How long a move takes over from the one before it. A warning starts where its clock says, and a blow that it takes itself
-# shows at once. Its own blow is half there in the first picture, so it still lands with its hit.
-const BLENDS := {"windup": 0.0, "attack": 0.05, "hit": 0.0, "death": 0.0}
+# shows at once. Its own blow is about half there in the first tick, so it still lands with its hit.
+const BLENDS := {"windup": 0.0, "attack": 0.04, "hit": 0.0, "death": 0.0}
 # A part that turns less than this into a blow goes there at once.
 const JUMP := deg_to_rad(20.0)
 const HIT_RELEASE := 0.125

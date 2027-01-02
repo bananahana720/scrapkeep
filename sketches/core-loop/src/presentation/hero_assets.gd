@@ -38,6 +38,7 @@ const WARDEN_BODIES := {
 		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"]},
 	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint"},
 }
+const WARDEN_STEADY := ["idle", "active", "glide"]
 const WARDEN_BODY_BLENDS := {
 	"reactor": {"idle": 1.0, "pulse_warn": 0.5, "pulse": 0.1, "active": 0.5, "chunk_lost": 0.8, "chunk_lost_1": 0.8,
 		"chunk_lost_2": 0.8, "chunk_lost_3": 0.8, "shrug": 0.2, "gates_open": 0.3, "pour": 0.3, "final_quiet": 2.0},
@@ -3563,8 +3564,8 @@ func start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
 		if backwards:
 			player.play_backwards(clip, blend)
 			continue
-		# Told twice while it runs, Godot plays on: the second hit would show nothing. A loop may go on.
-		if player.is_playing() and player.current_animation == clip and player.get_animation(clip).loop_mode == Animation.LOOP_NONE:
+		# Told twice while it runs, Godot plays on: the second hit would show nothing. How he stands and works may go on.
+		if player.is_playing() and player.current_animation == clip and not clip in WARDEN_STEADY:
 			player.stop(true)
 		player.play(clip, blend)
 

@@ -1,5 +1,6 @@
 extends SceneTree
-# What swings on a machine or a prop swings the same at 60, 90 and 120 pictures a second, and in a crowd that ticks half as often.
+# What swings on a machine or a prop swings the same at 60, 90 and 120 pictures a second, and with
+# the longer ticks of a crowd. That a crowd does tick so can't be seen without a window.
 # guards: src/presentation/prop_motion_rig.gd _step_part
 # guards: src/presentation/machine_body.gd travel
 # guards: src/presentation/enemy_clips.gd _sample_procedural

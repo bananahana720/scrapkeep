@@ -131,7 +131,7 @@ const LEAN := 0.022
 const LEAN_MAX := 0.16
 # The hardest push it feels, in metres a second each second, and the most speed that one tick can take or give.
 const PUSH_MAX := 30.0
-const JERK_MAX := 0.5
+const JERK_MAX := PUSH_MAX / 90.0
 const TREMBLE := 0.010
 const STRAIN := 0.045
 const STRAIN_LIFT := 0.1
@@ -254,6 +254,7 @@ var _lean := Vector2.ZERO
 var bank := 0.0
 var _spin := 0.0
 var _lean_speed := Vector2.ZERO
+var _push_room := JERK_MAX
 # How much of its waiting it shows, 0 to 1.
 var _waits := 0.0
 var _chip := -1.0
@@ -671,6 +672,7 @@ func settle() -> void:
 	bank = 0.0
 	_spin = 0.0
 	_lean_speed = Vector2.ZERO
+	_push_room = JERK_MAX
 	_waits = 0.0
 	_load = 1.0
 	_throws_at = 1.0
@@ -1234,8 +1236,10 @@ func travel(delta: float) -> void:
 			_wheels[i] = fposmod(_wheels[i] + turned, TAU)
 	var speed := -step.z / delta
 	# A stop within one tick pushes as hard at every frame rate.
-	var most := maxf(PUSH_MAX * delta, JERK_MAX)
-	var push := clampf(speed - _speed, -most, most) / delta
+	_push_room = minf(_push_room + PUSH_MAX * delta, JERK_MAX)
+	var change := clampf(speed - _speed, -_push_room, _push_room)
+	_push_room -= absf(change)
+	var push := change / delta
 	_speed = speed
 	var sway := EnemyMotion.motion_scale
 	var want := Vector2(push * LEAN, 0.0) * sway

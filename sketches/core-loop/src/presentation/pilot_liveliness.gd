@@ -799,6 +799,8 @@ func _process_modification() -> void:
 		return
 	_hold_handle(skel)
 	if is_reduced_motion():
+		_tug.clear()
+		_parent_was.clear()
 		return
 	var w := liveliness_weight * driving_weight()
 	var grip := Vector2.ONE
