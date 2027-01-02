@@ -1400,7 +1400,7 @@ func _slag_id(turn: int) -> String:
 # The outer ring lies over two wheels and the way to them, so it never comes on the short warning.
 func _slag_warn(turn: int, cued: bool) -> float:
 	if cued and turn % 3 != OUTER_RING:
-		return maxf(0.9, FightPhases.CUED_WARN)
+		return maxf(Rules.CUED_WARN, FightPhases.CUED_WARN)
 	return ChallengeDials.tell("brindle", Rules.SLAG_WARN, Hazard.MIN_WARN)
 
 
@@ -1684,7 +1684,7 @@ func _commit_charge(cued := false) -> void:
 	var from: Vector3 = ship.global_position
 	var h = _new_hazard()
 	if cued:
-		h.warn_floor = maxf(0.9, FightPhases.CUED_WARN)
+		h.warn_floor = maxf(Rules.CUED_WARN, FightPhases.CUED_WARN)
 		h.cued = true
 	_charge = {"state": CHARGE_BRACE, "hazard": h, "from": from, "travelled": 0.0, "cued": cued}
 	_draw_lane(h, _charge_line(_charge_warn(cued)))
@@ -1703,7 +1703,7 @@ func _commit_charge(cued := false) -> void:
 
 
 static func _charge_warn(cued: bool) -> float:
-	return maxf(0.9, FightPhases.CUED_WARN) if cued else ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN)
+	return maxf(Rules.CUED_WARN, FightPhases.CUED_WARN) if cued else ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN)
 
 
 # Stands him where he is with nothing left of the last run, `timer` seconds before the next one.

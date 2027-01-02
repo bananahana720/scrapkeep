@@ -19,10 +19,10 @@ const AREA := Rect2(-480, -480, 960, 1120)
 # So far above the park that nothing of it is near.
 const UP_M := 400.0
 const RESCUE_DEPTH := 40.0
+const SOURCE := GreatBout.GreatBall.CAUSE
 # A ball that is set back goes round a point this far ahead on its way, and stays this clear of the stone's skin.
 const RESCUE_AHEAD := 20.0
 const STONE_CLEAR := 6.0
-const SOURCE := "great_ball"
 const BANDS := 4
 # The drums are the last of the band to go.
 const LEAVES: Array[String] = ["other", "bass", "drums"]
