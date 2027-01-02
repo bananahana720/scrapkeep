@@ -17,8 +17,10 @@ import {
   CONTEXT,
   PARTS,
   PICK,
+  REPEATS,
   WHOLE_CONTEXT,
   keptRuns,
+  lostPart,
   myParts,
   nextPart,
   nodeFolder,
@@ -28,6 +30,7 @@ import {
   sandboxProfile,
   sharesVerdict,
   testCommand,
+  trunkOfDay,
   verdictOf,
   wholeContext,
   wholeVerdict,
@@ -159,10 +162,50 @@ test("the status for every game test is green only when every share is", () => {
   assert.ok(!half.context.startsWith(WHOLE_CONTEXT), "a share is named like the whole");
 });
 
-test("an unfinished run that does not say its share is begun anew", () => {
-  const runs = { a: { parts: {} }, b: { parts: {}, share: "0/1" }, c: { done: true } };
-  assert.deepEqual(Object.keys(keptRuns(runs)), ["b", "c"]);
+test("an unfinished run that was dealt out another way is begun anew", () => {
+  const share = "0/1";
+  const runs = {
+    a: { parts: {}, repeats: REPEATS },
+    b: { parts: {}, share },
+    c: { parts: {}, share, repeats: REPEATS + 1 },
+    d: { parts: {}, share, repeats: REPEATS },
+    e: { done: true },
+  };
+  assert.deepEqual(Object.keys(keptRuns(runs)), ["d", "e"]);
 });
+
+test("the trunk alone is asked for only where whole runs are played", () => {
+  const argv = ["scripts/branch-tester.mjs", "--repo", "o/r", "--dir", "/nowhere", "--trunk"];
+  const said = spawnSync(process.execPath, [...argv, "--godot", "/none"], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+  });
+  assert.notEqual(said.status, 0);
+  assert.match(said.stderr, /--trunk needs --whole/);
+});
+
+test("the trunk of a day is the same commit at every hour", () =>
+  inWorkshop((dir) => {
+    const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+    git("init", "-q", ".");
+    const commit = (date, ...parents) => {
+      const env = { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date };
+      for (const who of ["AUTHOR", "COMMITTER"])
+        Object.assign(env, { [`GIT_${who}_NAME`]: "a", [`GIT_${who}_EMAIL`]: "a@b" });
+      const tree = execFileSync("git", ["mktree"], { cwd: dir, encoding: "utf8", input: "" });
+      const args = ["commit-tree", tree.trim(), "-m", "x", ...parents.flatMap((p) => ["-p", p])];
+      return execFileSync("git", args, { cwd: dir, encoding: "utf8", env }).trim();
+    };
+    const old = commit("2026-01-01T20:00:00Z");
+    const side = commit("2026-01-01T23:00:00Z", old);
+    const merge = commit("2026-01-02T09:00:00Z", old, side);
+    git("update-ref", "refs/heads/t3/trunk", merge);
+    const at = (time) => trunkOfDay(git, Date.parse(time));
+    assert.equal(at("2026-01-02T00:00:01Z"), old);
+    assert.equal(at("2026-01-02T23:59:59Z"), old, "a later merge or its branch was taken");
+    assert.equal(at("2026-01-03T00:00:01Z"), merge);
+    assert.equal(at("2026-01-01T12:00:00Z"), "");
+  }));
 
 test("shares are refused where every computer would post to one status", () => {
   const argv = [
@@ -245,7 +288,7 @@ test("many reds are repeated in groups, and a lost group hides only its own test
     played.push(next);
     run.parts[next.part] =
       next.part === lost
-        ? part({ lost: true })
+        ? lostPart(next)
         : part({ [next.at === "base" ? "green" : "red"]: next.names });
   }
   const named = (at) => played.filter((row) => row.at === at).flatMap((row) => row.names);
@@ -256,7 +299,7 @@ test("many reds are repeated in groups, and a lost group hides only its own test
   assert.match(wholeVerdict(run).description, /^20 of \d+ new red/);
   const [bad, ...good] = played.filter((row) => row.at === "base");
   for (const row of good) run.parts[row.part] = part({ red: row.names });
-  run.parts[bad.part] = part({ stopped: bad.names, lost: true });
+  run.parts[bad.part] = lostPart(bad);
   assert.equal(wholeVerdict(run).state, "error");
 });
 
@@ -603,7 +646,33 @@ if (words.includes("POST")) {
     assert.match(readFileSync(path.join(dir, "posted"), "utf8"), /state=error/);
     assert.equal(moved.stdout.split(" shard 1/30 starts").length, 2, "a new merge began it anew");
 
-    rmSync(path.join(dir, "posted"));
+    const fresh = { updated_at: new Date().toISOString() };
+    answer(pull(7, { head: { sha: head, repo: { full_name: repo } }, ...fresh }));
+    // quirk: without --only the program never ends by itself.
+    for (const name of ["posted", "whole.json", "results.tsv"]) rmSync(path.join(dir, name));
+    tool("queue", '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n');
+    const trunk = spawnSync(
+      "sh",
+      [
+        "-c",
+        '"$@" & n=0; while [ $n -lt 600 ] && ! [ -e results.tsv ]; do sleep 0.1; n=$((n+1)); done; kill $!',
+        "sh",
+        process.execPath,
+        ...[path.join(REPO_ROOT, "scripts/branch-tester.mjs"), "--repo", repo, "--dir", dir],
+        ...["--godot", process.execPath, "--queue", path.join(dir, "bin/queue")],
+        ...["--sandbox", path.join(dir, "bin/sandbox"), "--from", path.join(dir, "origin")],
+        ...["--whole", "--trunk", "--parts", "0/10"],
+      ],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        env: { PATH: `${path.join(dir, "bin")}:${process.env.PATH}`, HOME: dir },
+      },
+    );
+    const row = readFileSync(path.join(dir, "results.tsv"), "utf8").split("\t");
+    assert.deepEqual(row.slice(1, 3), ["trunk", sh("origin", "git rev-parse t3/trunk")]);
+    assert.ok(!existsSync(path.join(dir, "posted")), trunk.stdout);
+
     answer(pull(7));
     const stale = run();
     assert.match(stale.stderr, /no merge of/);

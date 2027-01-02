@@ -65,6 +65,8 @@ without this account's files.
                        commit; 0,1/3 on the one and 2/3 on the other play all. Each posts for its own parts,
                        and the status for every game test stays open until all shares are in.
                        Without --whole let only one computer test a repository: all post to the same status
+  --trunk              with --whole: leave the pull requests alone and play only the trunk, each day as it stood at
+                       midnight UTC, so that computers with a share each play one commit. Posts nothing
   --ac-only            start nothing while this computer runs on its battery
 
 In <folder>: a file named "off" pauses it; mirror.git holds the commits, packages the npm packages of the trunk, and work
@@ -139,9 +141,12 @@ export function myParts(text = "0/1") {
 // quirk: what has begun is finished, or hourly pushes would leave every run without an answer.
 export const isBatch = (title) => /^Batch\b/i.test(title ?? "");
 
-// quirk: a run begun before shares were kept dealt its tests out another way. Finished now, it would leave some out.
+// quirk: a run begun by a program that dealt its tests or its repeats out another way is begun anew. Finished now, it
+// quirk: would leave some out or blame the branch for a look at the trunk that gave no result.
 export const keptRuns = (runs) =>
-  Object.fromEntries(Object.entries(runs).filter(([, run]) => run.done || run.share));
+  Object.fromEntries(
+    Object.entries(runs).filter(([, run]) => run.done || (run.share && run.repeats === REPEATS)),
+  );
 
 export function pickRun(pulls, { runs = {}, ...options }) {
   const now = options.now ?? Date.now();
@@ -176,7 +181,7 @@ export function partResult(receipt, { sha }) {
 
 // quirk: reds are repeated one at a time. Many of them take hours, and a part that runs into its limit tells of none of them.
 // quirk: they are dealt out in turns, because the slow ones stand together.
-const REPEATS = 12;
+export const REPEATS = 12;
 function repeats(kind, names) {
   const of = Math.ceil(names.length / REPEATS);
   return Array.from({ length: of }, (_, k) => ({
@@ -204,6 +209,20 @@ export function nextPart(run) {
   const base = repeats("base", [...red, ...stopped]).find((row) => !run.parts[row.part]);
   return base ? { ...base, at: "base" } : null;
 }
+
+// quirk: computers that share a run look at different minutes. The newest trunk would give each a commit of its own.
+export const trunkOfDay = (git, now = Date.now()) => {
+  const midnight = `${new Date(now).toISOString().slice(0, 10)}T00:00:00Z`;
+  return git("rev-list", "-1", "--first-parent", `--before=${midnight}`, TRUNK_REF).trim();
+};
+
+// quirk: without the look at the trunk nobody knows whose red it is, so its tests count as stopped.
+export const lostPart = ({ at, names = [] }) => ({
+  green: [],
+  red: [],
+  stopped: at === "base" ? names : [],
+  lost: true,
+});
 
 export const wholeContext = (share = "0/1") =>
   myParts(share).length === PARTS.length
@@ -468,6 +487,7 @@ function parseFlags(argv) {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--no-post") flags.post = false;
     else if (argv[i] === "--whole") flags.whole = true;
+    else if (argv[i] === "--trunk") flags.trunk = true;
     else if (argv[i] === "--ac-only") flags.acOnly = true;
     else if (names[argv[i]] && argv[i + 1]) flags[names[argv[i]]] = argv[++i];
     else throw new Error(`unknown flag: ${argv[i]}`);
@@ -475,6 +495,7 @@ function parseFlags(argv) {
   flags.slots = Number(flags.slots);
   if (flags.only) flags.only = Number(flags.only);
   if (flags.parts && !flags.whole) throw new Error("--parts needs --whole");
+  if (flags.trunk && !flags.whole) throw new Error("--trunk needs --whole");
   myParts(flags.parts);
   if (!/^[\w.-]+\/[\w.-]+$/.test(flags.repo ?? "") || !flags.dir || !flags.godot)
     throw new Error("--repo, --dir and --godot are needed; see --help");
@@ -750,7 +771,7 @@ function makeTester(flags) {
     git("init", "-q", "--bare", mirror);
     const from = flags.from ?? `https://github.com/${flags.repo}`;
     git("fetch", "-q", "--no-tags", from, `+${TRUNK_REF}:${TRUNK_REF}`);
-    return git("rev-parse", TRUNK_REF).trim();
+    return (flags.trunk && trunkOfDay(git)) || git("rev-parse", TRUNK_REF).trim();
   };
 
   // quirk: GitHub makes a new merge whenever the trunk moves. A run keeps the merge it began with, or it would never end.
@@ -760,7 +781,8 @@ function makeTester(flags) {
     git("update-ref", `${RUN_REFS}/${sha}`, commits.merge);
     const { number, title } = pull;
     const share = flags.parts ?? "0/1";
-    return { ...commits, number, title, share, onTrunk: !number, parts: {}, tries: {} };
+    const about = { number, title, share, repeats: REPEATS, onTrunk: !number };
+    return { ...commits, ...about, parts: {}, tries: {} };
   };
 
   // quirk: one part a call, so that other jobs in the queue never wait long and a newer batch is seen soon.
@@ -792,14 +814,7 @@ function makeTester(flags) {
         say(`  ${said ?? why ?? "no result"}`);
       }
       if (found) run.parts[part] = found;
-      else if (run.tries[part] >= TRIES)
-        // quirk: without the look at the trunk nobody knows whose red it is, so its tests count as stopped.
-        run.parts[part] = {
-          green: [],
-          red: [],
-          stopped: next.at === "base" ? names : [],
-          lost: true,
-        };
+      else if (run.tries[part] >= TRIES) run.parts[part] = lostPart(next);
       keepRun(sha, run);
       const old = readdirSync(logs)
         .sort()
@@ -818,7 +833,7 @@ function makeTester(flags) {
 
   const pickWhole = () => {
     const runs = readRuns();
-    const pull = pickRun(openPulls(), { runs, repo: flags.repo, putOff });
+    const pull = pickRun(flags.trunk ? [] : openPulls(), { runs, repo: flags.repo, putOff });
     if (pull) return pull;
     const sha = trunkTip();
     return runs[sha]?.done ? null : { head: { sha } };
