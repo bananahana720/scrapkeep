@@ -12,6 +12,8 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const Fight := preload("res://src/combat/pit_fight.gd")
+const HungLoad := preload("res://src/combat/hung_load.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Ore := preload("res://src/combat/pit_ore_fall.gd")
 
 const RATES := [60, 90, 120]
@@ -405,24 +407,29 @@ func _again(hz: int) -> void:
 # A ball on its run-up to a ramp, in the quiet between two rocks: a load hangs beside it, off the ramp.
 func _lone_load() -> void:
 	_fresh(false)
-	var rig: Node3D = pit.rig
-	var bearings: Array = pit.rig.bearings
+	var said: T = t
+	var fight: Fight = pit
+	var rig := fight.rig
+	var ball: PlayerBall = player
+	var bearings: Array = rig.bearings
 	var empty: Array[Array] = []
 	for skip: int in bearings.size():
 		var out: Vector3 = bearings[skip]
 		for r: int in range(44, 126, 6):
 			for off: float in [-6.0, 0.0, 6.0]:
-				player.reset_to(rig.global_position + out * r + out.cross(Vector3.UP) * off + Vector3.UP, -out * GROUND_SPEED)
+				ball.reset_to(rig.global_position + out * r + out.cross(Vector3.UP) * off + Vector3.UP, -out * GROUND_SPEED)
 				var ore := Ore.new(rig, warden)
 				ore.step(Ore.GAP[Hoist.Phase.SKIP], true, Hoist.Phase.SKIP)
 				ore.step(Ore.ALONE[Hoist.Phase.SKIP], true, Hoist.Phase.SKIP)
+				# Where the ball is once the load is down on its rope.
+				var there := ball.ball_position() - out * GROUND_SPEED * HungLoad.HANGS * HungLoad.WARN
 				var hung := ore.hanging()
 				var at: Vector3 = hung.get("at", Vector3.ZERO)
-				var clear: Vector3 = pit.rig.beside_ramps(at, Ore.RADIUS)
-				if hung.is_empty() or clear.distance_to(at) > 0.01 or (at - player.ball_position()).slide(Vector3.UP).length() > IN_REACH:
+				var clear: Vector3 = rig.beside_ramps(at, Ore.RADIUS)
+				if hung.is_empty() or clear.distance_to(at) > 0.01 or (at - there).slide(Vector3.UP).length() > IN_REACH:
 					empty.append([skip, r, off])
 				ore.clear()
-	t.check("in the quiet between two rocks a load hangs beside every run-up, off the ramp and in reach of a shot", empty.is_empty(), "none from %s" % str(empty.slice(0, 6)))
+	var _ok := said.check("in the quiet between two rocks a load hangs beside every run-up, off the ramp and in reach of a shot", empty.is_empty(), "none from %s" % str(empty.slice(0, 6)))
 
 
 # While the first piece stands every load comes down beside the ramps, wherever on the way up the ball is.

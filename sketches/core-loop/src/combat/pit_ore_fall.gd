@@ -270,8 +270,8 @@ func _hang(phase: int) -> void:
 	var short := ball.move_toward(_warden.global_position, HungLoad.NEAR)
 	var places := HungLoad.places(ball, _warden.global_position, RADIUS + 1.0, BESIDE)
 	places.append_array(HungLoad.places(ball, short, RADIUS + 1.0, BESIDE))
-	var clear := places.filter(func(at: Vector3) -> bool: return _place(at, phase) == at)
-	for at: Vector3 in clear + places:
+	var off_ramp := places.filter(func(at: Vector3) -> bool: return _place(at, phase) == at)
+	for at: Vector3 in off_ramp + places:
 		var under := _place(at, phase)
 		if _unmarked(under):
 			_mark(under, HungLoad.WARN, true)
