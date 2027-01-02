@@ -75,6 +75,8 @@ class Ring:
 	var held := false
 	# Whether it came back once already.
 	var back := false
+	# When it began to ring.
+	var since := 0.0
 
 	func lives() -> bool:
 		return is_instance_valid(enemy) and not enemy.is_dead()
@@ -195,8 +197,11 @@ func wrecked(enemy: EnemyBase, hulk: Dictionary) -> void:
 
 
 func _ring(enemy: EnemyBase, hulk: Dictionary) -> void:
+	# A machine that rang and is wrecked now rings on as its wreck.
+	var since := ringing.since if ringing != null and ringing.id == enemy.get_instance_id() else _clock
 	_let_go()
 	ringing = Ring.new()
+	ringing.since = since
 	ringing.enemy = enemy
 	ringing.id = enemy.get_instance_id()
 	ringing.wreck = hulk
@@ -441,6 +446,11 @@ func sends_on(carrier: Node3D, hulk: Dictionary, victim: Node3D, to: Vector3, sp
 	var enemy := victim as EnemyBase
 	if sends == null or sends.left <= 0 or enemy == null or not enemy.lets_through() or to.slide(Vector3.UP).length() < 0.01:
 		return
+	if ringing != null and ringing.id == enemy.get_instance_id():
+		# One that rang before this hit is the player's own next throw. One that it wrecked just now flies.
+		if ringing.since < _clock:
+			return
+		ringing = null
 	sends.left -= 1
 	_send_on(enemy, carrier.get_instance_id() if carrier != null else int(hulk.get("of", 0)), to, speed, sends)
 
@@ -470,9 +480,6 @@ func _send_on(enemy: EnemyBase, by: int, to: Vector3, speed: float, sends: Sends
 		flight.met[by] = true
 		_flying[id] = flight
 		return
-	if ringing != null and ringing.id == id:
-		# It flies now instead of waiting for the next press.
-		ringing = null
 	var hulk: Dictionary = wreck.call(enemy, way, mps)
 	if not hulk.is_empty():
 		var _rode: bool = hulk.erase("rides")
@@ -604,6 +611,7 @@ func comes_back(hulk: Dictionary) -> bool:
 		return false
 	var _over: bool = hulk.erase("thrown")
 	ringing = Ring.new()
+	ringing.since = _clock
 	ringing.id = hulk["of"]
 	ringing.wreck = hulk
 	hulk["back"] = true

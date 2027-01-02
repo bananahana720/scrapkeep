@@ -7,6 +7,7 @@ extends "res://tests/machine_throw_test.gd"
 # stands in the throw's way, another to the side behind it, where only the first one can reach it. Off the beat the moves
 # are kept. The throw leaves the ball alone.
 
+const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const BESIDE_M := 12.0
 const BESIDE := deg_to_rad(17.0)
 
@@ -46,6 +47,7 @@ func _all() -> void:
 			_t.check(label + "the ball rolls as without", moves.going.distance_to(plain.going) < 0.6, "%s and %s" % [moves.going, plain.going])
 			var off := await _sends(hz, 1, BEAT_S * 0.5)
 			_t.check(label + "off the beat the moves are kept", off.first and not off.beside and off.taken == 0, str(off))
+	_keeps_the_ring()
 	# The engine aborts as it closes if this is still set.
 	MusicBeat.heard = Callable()
 
@@ -95,3 +97,25 @@ func _sends(hz: int, moves: int, since: float) -> Dictionary:
 		if i > met + due + int(1.5 * hz):
 			break
 	return {"first": not ids.is_empty() and ids[0] in _hit, "beside": ids.size() > 1 and ids[1] in _hit, "last": ids.size() > 2 and ids[2] in _hit, "taken": _taken, "going": going}
+
+
+# The machine that rings for the next press is not sent off by the last throw.
+func _keeps_the_ring() -> void:
+	_clear_away()
+	var throws: MachineThrow = _game.combat.machine_throw
+	var held := _still(_spot("open") + Vector3(0.0, 0.0, 9.0))
+	var ring := MachineThrow.Ring.new()
+	ring.id = held.get_instance_id()
+	ring.enemy = held
+	ring.since = -1.0
+	var hulk := {"sends": MachineThrow.Sends.new()}
+	hulk["sends"].left = 1
+	throws.ringing = ring
+	throws.sends_on(null, hulk, held, Vector3.BACK, RAM_MPS)
+	_t.check("the one that rings stays for the next press", throws.ringing == ring and hulk["sends"].left == 1)
+	throws.wrecked(held, {})
+	throws.sends_on(null, hulk, held, Vector3.BACK, RAM_MPS)
+	_t.check("and as a wreck too", throws.ringing != null and hulk["sends"].left == 1)
+	throws.ringing.since = INF
+	throws.sends_on(null, hulk, held, Vector3.BACK, RAM_MPS)
+	_t.check("one that this hit made ring is sent on", throws.ringing == null and hulk["sends"].left == 0)
