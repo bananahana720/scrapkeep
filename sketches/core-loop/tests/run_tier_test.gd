@@ -107,8 +107,8 @@ func _parallel_runtime() -> void:
 	# A number drawn once in each start would be the same all through one child, so two children have to agree.
 	for seed_value in LANES:
 		var both := own.has(seed_value) and twins.has(seed_value)
-		t.check("two starts, same schedule seed %d" % seed_value, both and own[seed_value][0] == twins[seed_value][0])
-		t.check("two starts, same whole run seed %d" % seed_value, both and own[seed_value][1] == twins[seed_value][1])
+		var _schedules := t.check("two starts, same schedule seed %d" % seed_value, both and own[seed_value][0] == twins[seed_value][0])
+		var _runs := t.check("two starts, same whole run seed %d" % seed_value, both and own[seed_value][1] == twins[seed_value][1])
 
 func _hash(value) -> String:
 	var digest := HashingContext.new()
@@ -142,7 +142,7 @@ static func _without_pack(due: Array) -> Array:
 		kept.append(copy)
 	return kept
 
-func _schedule(d, steps := 1200) -> Dictionary:
+func _schedule(d: Director, steps := 1200) -> Dictionary:
 	var ball: Vector2 = d._park_map.beacon if d._park_map != null else Vector2.ZERO
 	if d._park_map != null:
 		d.play_rect = d._park_map.play_rect
@@ -329,7 +329,7 @@ func _runtime() -> void:
 		var base: Dictionary = pair[0]
 		var hard: Dictionary = pair[1]
 		var _same := t.eq("same seed, same schedule seed %d" % seed_value, _component(seed_value, 0).hash, a.hash)
-		t.check("no worn elite comes early at tier 0 seed %d" % seed_value, a.early == 0 and b.early > 0, "%d, and %d at tier 1" % [a.early, b.early])
+		var _plain := t.check("no worn elite comes early at tier 0 seed %d" % seed_value, a.early == 0 and b.early > 0, "%d, and %d at tier 1" % [a.early, b.early])
 		t.check("another seed, another schedule seed %d" % seed_value, _component(seed_value + 1, 0).hash != a.hash)
 		# Played again from the start and on its own: no harder stage in between leaves anything behind.
 		await _parks_gone()
