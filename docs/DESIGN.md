@@ -44,6 +44,7 @@ Ram a machine, then throw it where you look. What the player must read each time
 - **On the beat** all of them fly and go through what they meet. They spread, each at a machine of its own, but as many as it takes go for a tough one. Two or three together break armour that one alone only scratches. So a quick throw is for the crowd and a full load is for the heavy one.
 - **Off the beat** the first one flies and stops in what it meets, and the others roll off. A press counts as on the beat only if none came in the 0.2 s before it: hammering a key is no timing.
 - Who never presses still gets something: what the ball carried rolls aside and hits what stands there. But it breaks fewer machines than a throw does.
+- **Tally's crew (the dial `crew`, off for now):** what Tally throws gets up where it ends and waits for a call. A tag sends it at a machine, a whistle brings it home through what stands between. A helper wears a flag on a whip, its lamps are out, and dots on the ground lead from it to the ball.
 
 The dial `beat.load` at 1 takes the load out. `machine_load_test.gd` holds these rules, `load_proof.gd` plays four kinds of player against each other.
 
