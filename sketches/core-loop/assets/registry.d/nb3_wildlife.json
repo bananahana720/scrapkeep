@@ -105,12 +105,12 @@
   {
    "path": "res://assets/models/ambient/weir_keeper.glb",
    "kind": "weir_keeper",
-   "tris": 4998,
-   "verts": 4644,
+   "tris": 10022,
+   "verts": 8260,
    "draws": 1,
    "joints": 9,
-   "sha256": "c997e7b6bbb359aa7f2865a6342b856cc6059f7df4a83b6cb0aa55374ad060b6",
-   "reference": "NB3 PR-01B ambient_weir_keeper_ref.png"
+   "sha256": "320e0b34af28887c928d296fe4afeb493ba81ec224b799da852fd61e78a4aecf",
+   "reference": "tools/blender/ambient/skins/weir_keeper.glb"
   }
  ]
 }
