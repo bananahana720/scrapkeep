@@ -23,6 +23,8 @@ const SlagTongue := preload("res://src/combat/slag_tongue.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # The thrown net of src/combat/netcaster.gd is known by this.
@@ -208,7 +210,18 @@ func _ground() -> void:
 	post.material_override = scenery
 	BodyPixels.mark_part(post)
 	_check("a body wears a copy of what is on scenery too, and the scenery takes the light", _leaves_out(post.material_override) and not _leaves_out(scenery), "")
+	FlashGuard.on = true
+	BodyPixels.mark_part(post)
+	var next := MeshInstance3D.new()
+	next.material_override = scenery
+	BodyPixels.mark_part(next)
+	var copy := next.material_override as ShaderMaterial
+	_check("the copy is one for all, and softer when the player asks for that", copy == post.material_override and copy.get_shader_parameter("reduce_flashes") == true, "")
+	FlashGuard.on = false
+	next.free()
 	post.free()
+	var once := BodyPixels.for_ground(WornPaint.SHADER)
+	_check("a second machine with heaped earth makes no new shader", once != WornPaint.SHADER and BodyPixels.for_ground(once) == once, "")
 	_check("a floor takes the light", not _leaves_out(StandardMaterial3D.new()), "")
 	var glass := StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

@@ -6,6 +6,7 @@ extends RefCounted
 # What a machine lays down on the ground, such as a ramp's plate, a net or slag, has no such line: the mark goes on over it.
 # Who reads and writes the other numbers: threat_grammar.gd FILL_STENCIL (1 to 64), lens_line_mask.gdshader (96).
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const NUMBER := 128
 
@@ -55,6 +56,9 @@ static func mark_all(body: Node3D) -> void:
 
 # The same shader for what lies on the ground.
 static func for_ground(shader: Shader) -> Shader:
+	# The paint is shared, so the next machine hands over what this one made.
+	if not shader.code.contains(LINE):
+		return shader
 	if not _lit.has(shader):
 		var made := Shader.new()
 		made.code = shader.code.replace(LINE, "")
@@ -74,7 +78,14 @@ static func _copy(paint: Material) -> Material:
 		var made := paint.duplicate() as ShaderMaterial
 		made.shader = _body_shader
 		_copies[paint] = made
+	sync_flashes(FlashGuard.on)
 	return _copies[paint]
+
+
+# The makers of this paint tell it of the player's setting. They do not know the copies.
+static func sync_flashes(reduced: bool) -> void:
+	for made: ShaderMaterial in _copies.values():
+		made.set_shader_parameter("reduce_flashes", reduced)
 
 
 static func paints(part: GeometryInstance3D) -> Array[Material]:
