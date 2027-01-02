@@ -41,6 +41,8 @@ const BOSS_APART := 20.0
 # The rest after a line that was taken down before it could be read.
 const CUT_REST := 3.0
 const PAIR_ODDS := 3
+# Where a crew and somebody else could both answer, the crew has the word one time in this many.
+const CREW_SHARE := 3
 # How a row says that it belongs to a first run.
 const FIRST_RUN := ["runs=0", "pilot_runs=0"]
 # Facts counted here, from what this run has heard: the lines that asked for each.
@@ -474,6 +476,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 	if candidates.any(func(c): return MOMENTS[c.moment].get("before_greetings", false)):
 		candidates = candidates.filter(func(c): return not MOMENTS[c.moment].get("greeting", false))
 	_let_lead(candidates)
+	_share_with_crew(candidates)
 	candidates.sort_custom(_before)
 	var best: Dictionary = candidates[0]
 	var row: Dictionary = best.row
@@ -540,6 +543,24 @@ func _let_lead(candidates: Array) -> void:
 		var c: Dictionary = candidates[i]
 		if leading.has(c.row.speaker) and MOMENTS[c.moment].get("quiet", false) and not _leads_quiet(c.row):
 			candidates.remove_at(i)
+
+
+# Who speaks comes before what is said: of a moment that a crew and others could answer, only one side's lines stay,
+# so neither wins by having more of them. A side with nothing new gives way, and a leading line nobody ever heard is not put off.
+func _share_with_crew(candidates: Array) -> void:
+	for moment: String in _waiting:
+		var crew := candidates.filter(func(c: Dictionary) -> bool: return c.moment == moment and c.row.speaker in CREWS)
+		var others := candidates.filter(func(c: Dictionary) -> bool: return c.moment == moment and not c.row.speaker in CREWS)
+		if crew.is_empty() or others.is_empty():
+			continue
+		var fresh := func(c: Dictionary) -> bool: return c.fresh
+		var crews_turn := posmod(hash([_run_seed, moment, _said]), CREW_SHARE) == 0
+		if crew.any(fresh) != others.any(fresh):
+			crews_turn = crew.any(fresh)
+		elif crew.any(func(c: Dictionary) -> bool: return c.last < 0 and _leads_quiet(c.row)):
+			crews_turn = true
+		for c: Dictionary in others if crews_turn else crew:
+			candidates.erase(c)
 
 
 static func _leads_quiet(row: Dictionary) -> bool:
@@ -651,7 +672,8 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 			return false
 	elif speaker in PILOTS and speaker != pilot:
 		return false
-	if speaker in CREWS and speaker != scene.get("crew", ""):
+	# A crew is at work in its park, never in the arena behind it.
+	if speaker in CREWS and (speaker != scene.get("crew", "") or scene.get("boss", "") != ""):
 		return false
 	if speaker in BOSSES and speaker != scene.get("boss", "") and not (speaker in MomentRows.ROAMING and row.has("thing")):
 		return false

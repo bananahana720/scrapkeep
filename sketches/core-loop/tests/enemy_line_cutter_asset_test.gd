@@ -1,9 +1,11 @@
 # 2026-10-12, W13 smoke triage: class c re-pin for 5b903a3, bbe53ec, 17429d6.
 # counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
+# PLANT --plant-old-body -> [the machine is the body]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Cutter := preload("res://src/combat/line_cutter.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_three/enemy_line_cutter.glb"
 const BASE_CONSTS := {"FLIGHT": 1.1, "HP": 38.0, "STING": 4.0, "HEIGHT": 2.2, "SPIN_RATE": 0.9, "RING_RADIUS": 2.6, "RING_REACH": 40.0}
@@ -91,7 +93,27 @@ func _geometry(scene: Node3D) -> void:
 		t.check("measured socket " + pair[0], marker != null and marker.position.is_equal_approx(pair[1]))
 
 
+# What stands in the parks: the crew machine, with the same collider as the body it replaced.
+func _met_by_the_player() -> void:
+	MachineBody.enabled = not T.plant_active("--plant-old-body")
+	var world := Node3D.new()
+	root.add_child(world)
+	var unit := Cutter.new()
+	world.add_child(unit)
+	unit.setup(null, null, world, Callable(), 1.0, {"kind": "line_cutter"})
+	unit.set_physics_process(false)
+	var is_machine := t.check("the machine is the body", unit.machine != null)
+	if is_machine:
+		var hull := (unit.find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D).shape as CapsuleShape3D
+		@warning_ignore("return_value_discarded")
+		t.check("it keeps its collider", hull != null and is_equal_approx(hull.radius, 0.8) and is_equal_approx(hull.height, 2.2))
+	world.free()
+
+
 func _run() -> void:
+	_met_by_the_player()
+	# The crew from the GLB still stands behind the "machines off" switch. The rest is about that one.
+	MachineBody.enabled = false
 	var packed := load(GLB) as PackedScene
 	t.check("GLB loads", packed != null)
 	if packed == null:
