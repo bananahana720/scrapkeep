@@ -2,6 +2,7 @@
 # 2026-10-12 R3: CUSTOMIZE.md:29 says "never the tumbling Core lattice"; :458 requires panel/ring fallback.
 extends SceneTree
 
+const Palette := preload("res://src/core/palette.gd")
 const Game := preload("res://src/game.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Customize := preload("res://src/ui/customize_page.gd")
@@ -121,32 +122,11 @@ func _run() -> void:
 	var body = _game.presentation.get_node("CompanionBody")
 	_t.eq("seat real SPIL-9 for run", body.seat_for_capture("primer_coil", "ram_prow"), "")
 	await _frames(5)
-	var companion_meshes: Array = view._meshes(body._model)
-	var source_mesh: Mesh = companion_meshes[0].mesh
+	var hull: MeshInstance3D = body._model.find_child("Shell", true, false)
 	view._process(0.016)
-	var painted := 0
-	var hull_vertices := 0
-	var other_vertices := 0
-	var changed_rgb := 0
-	for mesh in companion_meshes:
-		for surface in mesh.mesh.get_surface_count():
-			var mat := mesh.get_active_material(surface) as ShaderMaterial
-			if mat == null or mat.resource_name != "CompanionPaint":
-				continue
-			painted += 1
-			_t.eq("CUS-6 real paint material tint on SPIL-9", mat.get_shader_parameter("paint_tint"), (load("res://assets/cosmetics/paints/companion_paint_night.tres") as StandardMaterial3D).albedo_color)
-			var colors: PackedColorArray = mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]
-			var originals: PackedColorArray = source_mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]
-			for i in colors.size():
-				if colors[i].a > 0.99:
-					hull_vertices += 1
-				else:
-					other_vertices += 1
-				if not Vector3(colors[i].r, colors[i].g, colors[i].b).is_equal_approx(Vector3(originals[i].r, originals[i].g, originals[i].b)):
-					changed_rgb += 1
-	_t.check("CUS-6 companion enamel has selected material", painted > 0)
-	_t.check("only Hull and Deck receive paint", hull_vertices > 0 and other_vertices > 0, "hull %d, other %d" % [hull_vertices, other_vertices])
-	_t.eq("companion RGB stays baked before tint", changed_rgb, 0)
+	var painted := hull.material_override as ShaderMaterial
+	_t.eq("CUS-6 real paint material tint on SPIL-9", painted.get_shader_parameter("paint_tint"), (load("res://assets/cosmetics/paints/companion_paint_night.tres") as StandardMaterial3D).albedo_color)
+	_t.eq("the paint lies on the hull's own picture", painted.get_shader_parameter("picture"), (hull.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
 
 	var player = _game.player
 	player.state.grounded = true
@@ -196,7 +176,7 @@ func _run() -> void:
 	_t.eq("CUS-5 missing trail clears nodes", view._cards.size(), 0)
 	_check_core("CUS-5 missing decal restores every original material", core_materials)
 	_t.check("CUS-5 missing decal restores every pod surface", _materials(view, rec["pod"]) == pod_materials)
-	_t.check("CUS-5 missing companion paint restores mesh", companion_meshes[0].mesh == source_mesh)
+	_t.check("CUS-5 missing companion paint gives the hull its own colour back", (hull.material_override as ShaderMaterial).get_shader_parameter("paint_tint") == Palette.VERDIGRIS)
 	view._process(0.04)
 	_t.eq("CUS-5 one warning per absent asset in play", view.resolver._warned.size(), 3)
 	_game.free()

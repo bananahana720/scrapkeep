@@ -7424,6 +7424,50 @@
    }
   },
   {
+   "id": "spil9_shell",
+   "path": "res://assets/models/companion/spil9_shell.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/companion_body.gd _wear_shell (one hull on the BodyPose bone of every rig)",
+   "provenance": {
+    "recipe": "tools/tripo/models/spil9_shell.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "spil9_shell_color",
+   "path": "res://assets/models/companion/spil9_shell_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/companion_body.gd _wear_shell (one hull on the BodyPose bone of every rig)",
+   "provenance": {
+    "recipe": "tools/tripo/models/spil9_shell.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "spil9_shell_normal",
+   "path": "res://assets/models/companion/spil9_shell_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/companion_body.gd _wear_shell (one hull on the BodyPose bone of every rig)",
+   "provenance": {
+    "recipe": "tools/tripo/models/spil9_shell.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "spil9_shell_orm",
+   "path": "res://assets/models/companion/spil9_shell_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/companion_body.gd _wear_shell (one hull on the BodyPose bone of every rig)",
+   "provenance": {
+    "recipe": "tools/tripo/models/spil9_shell.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
    "id": "cons_anchor_balloon",
    "path": "res://assets/models/consumables/cons_anchor_balloon.glb",
    "class": "prop",
@@ -78632,6 +78676,10 @@
   "smoke_column_a.png",
   "smoke_column_b.png",
   "spil9",
+  "spil9_shell",
+  "spil9_shell_color",
+  "spil9_shell_normal",
+  "spil9_shell_orm",
   "spillway.jpg",
   "spillway_ancient_intake",
   "spillway_apron_banks",

@@ -2,6 +2,7 @@ extends Node3D
 
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
+const CompanionBody := preload("res://src/presentation/companion_body.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PilotSignature := preload("res://src/presentation/pilot_signature.gd")
 const TurnRig := preload("res://src/presentation/turn_rig.gd")
@@ -277,84 +278,18 @@ func _meshes(node: Node) -> Array[MeshInstance3D]:
 
 func _apply_companion(row: Dictionary) -> void:
 	var body := _companion_body()
-	var model = body.get("_model") if body != null else null
+	var model: Node = body.get("_model") if body != null else null
 	var key: String = row.get("asset", "")
 	if _companion.get("model") == model and _companion.get("key", "") == key:
 		return
-	if not _companion.is_empty():
-		for saved in _companion["meshes"]:
-			if is_instance_valid(saved["node"]):
-				saved["node"].mesh = saved["mesh"]
-				for surface in saved["materials"]:
-					saved["node"].set_surface_override_material(surface, saved["materials"][surface])
-	_companion = {"model": model, "key": key, "meshes": []}
-	if model == null or row.is_empty():
+	_companion = {"model": model, "key": key}
+	if model == null:
 		return
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
-stencil_mode write, compare_always, 128;
-uniform vec4 paint_tint : source_color;
-uniform float paint_roughness;
-void fragment() {
-	ALBEDO = COLOR.rgb * mix(vec3(1.0), paint_tint.rgb, COLOR.a);
-	ROUGHNESS = paint_roughness;
-}
-"""
-	var delivered := row["resource"] as StandardMaterial3D
-	for mesh in _meshes(model):
-		var skeleton := mesh.get_node_or_null(mesh.skeleton) as Skeleton3D
-		if mesh.skin == null or skeleton == null:
-			continue
-		var enamel_bones := []
-		for bind in mesh.skin.get_bind_count():
-			var bone := String(mesh.skin.get_bind_name(bind))
-			if bone == "":
-				var index := mesh.skin.get_bind_bone(bind)
-				if index >= 0 and index < skeleton.get_bone_count():
-					bone = skeleton.get_bone_name(index)
-			if bone in ["Hull", "Deck"]:
-				enamel_bones.append(bind)
-		if enamel_bones.is_empty():
-			continue
-		var copy := ArrayMesh.new()
-		var saved := {"node": mesh, "mesh": mesh.mesh, "materials": {}}
-		for surface in mesh.mesh.get_surface_count():
-			var arrays := mesh.mesh.surface_get_arrays(surface)
-			var original: Material = mesh.get_active_material(surface)
-			var paint := original != null and original.resource_name == "paint"
-			if paint and arrays[Mesh.ARRAY_COLOR] == null:
-				resolver._warn(key)
-				paint = false
-			if paint:
-				var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR].duplicate()
-				var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-				var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-				if colors.is_empty() or bones.is_empty() or weights.size() != bones.size():
-					paint = false
-				else:
-					var stride := bones.size() / colors.size()
-					for vertex in colors.size():
-						var coverage := 0.0
-						for joint in stride:
-							var index: int = vertex * stride + joint
-							if bones[index] in enamel_bones:
-								coverage += weights[index]
-						colors[vertex].a = coverage
-					arrays[Mesh.ARRAY_COLOR] = colors
-			copy.add_surface_from_arrays(mesh.mesh.surface_get_primitive_type(surface), arrays, [], {}, mesh.mesh.surface_get_format(surface) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
-			copy.surface_set_material(surface, mesh.mesh.surface_get_material(surface))
-			if paint:
-				var mat := ShaderMaterial.new()
-				mat.resource_name = "CompanionPaint"
-				mat.shader = shader
-				mat.set_shader_parameter("paint_tint", delivered.albedo_color)
-				mat.set_shader_parameter("paint_roughness", delivered.roughness)
-				saved["materials"][surface] = mesh.get_surface_override_material(surface)
-				mesh.set_surface_override_material(surface, mat)
-		mesh.mesh = copy
-		_companion["meshes"].append(saved)
-	if _companion["meshes"].is_empty():
+	var shell := model.find_child("Shell", true, false) as MeshInstance3D
+	if shell == null:
 		resolver._warn(key)
+		return
+	shell.material_override = CompanionBody.shell_finish(shell.mesh, row.get("resource") as StandardMaterial3D)
 
 
 func _clear_cards() -> void:

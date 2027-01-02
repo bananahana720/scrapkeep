@@ -51,7 +51,8 @@ def bought():
     size = high - low
     grow = RECIPE["tall"] / size[2] if "tall" in RECIPE else RECIPE["wide"] / max(size[0], size[1])
     middle = (low + high) / 2
-    mesh.transform(Matrix.Scale(grow, 4) @ Matrix.Translation(Vector((-middle[0], -middle[1], -low[2]))))
+    stretch = Matrix.Diagonal((*RECIPE.get("stretch", (1, 1, 1)), 1))
+    mesh.transform(Matrix.Translation((0, 0, RECIPE.get("foot", 0))) @ stretch @ Matrix.Scale(grow, 4) @ Matrix.Translation(Vector((-middle[0], -middle[1], -low[2]))))
     mesh.update()
     ob.name = mesh.name = "hi"
     return ob
@@ -70,6 +71,12 @@ def thin(hi):
     bpy.context.scene.collection.objects.link(low)
     mesh.materials.clear()
     active(low)
+    if "solid" in RECIPE:
+        cast = low.modifiers.new("solid", "REMESH")
+        cast.mode, cast.voxel_size = "VOXEL", max(hi.dimensions) / RECIPE["solid"]
+        bpy.ops.object.modifier_apply(modifier=cast.name)
+        sides = low.modifiers.new("sides", "TRIANGULATE")
+        bpy.ops.object.modifier_apply(modifier=sides.name)
     _take(low, 150000, "")
     at = table(mesh_of(low).vertices, "co")
     give = np.ones(len(at))
@@ -99,7 +106,7 @@ def _drop_unseen(mesh):
     flat = np.sqrt(1 - lift**2)
     half = [Vector(row) for row in np.c_[flat * np.cos(round_), flat * np.sin(round_), lift]]
     gone = []
-    stands = not any(abs(a) > 10 for state in RECIPE.get("states", {}).values() for a in state.get("turn", (0, 0, 0))[:2])  # its foot is never seen
+    stands = "states" in RECIPE and not any(abs(a) > 10 for state in RECIPE.get("states", {}).values() for a in state.get("turn", (0, 0, 0))[:2])  # its foot is never seen
     for face in bm.faces:
         turn = face.normal.to_track_quat("Z", "Y")
         corners = [vert.co for vert in face.verts]

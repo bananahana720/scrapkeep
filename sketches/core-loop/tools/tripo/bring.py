@@ -8,12 +8,15 @@ whose inputs did not change is not run again. It needs a python with bpy, numpy,
 engine (GODOT). The recipe:
   to         where the GLB goes, below assets/models/
   tall|wide  its height or its longer side on the ground, in metres; turn: degrees about the up axis until it faces +Y
+  stretch    [x, y, z] after that, where it has to fill another body's place; foot: how high above the origin it stands
+  solid      cast it as one solid first, its longest side in so many grains: for coils and nets, whose strands hide each other
   triangles  how many it may have close up; keep: balls [x, y, z, radius, share] that lose less, such as a face
   near_m     how near a player comes: sets the size of its pictures; colours: a law of bring/paint.py
   joints     {name: [parent, from, to]} for a body that moves; face: a ball [x, y, z, radius] kept in one piece of picture
   states     {letter: {...}} for a thing that stands still in several ways, one picture set for all: scale (one number or three,
              a negative one mirrors), turn: degrees about x, y and z, sink: metres into the ground. Each gets its far versions
              (near, 10 m, 30 m) and its row in the park's list and the registry (put.py), in place of the old file
+  registry   the file in assets/registry.d for a thing outside the parks' lists, with its class and its loader
 """
 import argparse
 import hashlib
@@ -74,7 +77,7 @@ def main():
     sofar = _sha(work / "raw.glb") + json.dumps({key: row[key] for key in row if key != "states"})
     fresh = True
     for step, files in NEEDS.items():
-        if step in ("prop", "put") and "states" not in row or step == "put" and args.stay:
+        if step == "prop" and "states" not in row or step == "put" and (args.stay or not {"states", "registry"} & row.keys()):
             continue
         sofar = hashlib.sha256((sofar + _sha(*(STEPS / file for file in files)) + (json.dumps(row["states"]) if step == "prop" else "")).encode()).hexdigest()
         fresh = fresh and done.get(step) == sofar and args.again != step

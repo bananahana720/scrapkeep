@@ -16,8 +16,11 @@ const MODEL_DIR := "res://assets/models/companion/assembled/"
 const PART_DIR := "res://assets/models/companion/"
 const BARE := "bare"
 const CHASSIS_PATH := "res://assets/models/companion/spil9.glb"
+const SHELL_PATH := "res://assets/models/companion/spil9_shell.glb"
+const SHELL_SHADER := preload("res://assets/shaders/companion_shell.gdshader")
 const MARKS_PATH := "res://assets/models/companion/spil9_marks.glb"
 const MARK_PARTS := ["Mk1Halo", "Mk2Fins", "Mk3Halo", "Mk4Exhaust", "Mk5CoreCrest"]
+const EYE_FROM_BONE := Vector3(0.0, 0.075, -0.1)
 const SOCKET_AT := Vector3(-0.29, 0.225, 0.0)
 const HALO_LIFT := 0.62
 const HALO_RADIUS := 0.36
@@ -191,7 +194,43 @@ static func model_path(sockets: Array, dir := MODEL_DIR) -> String:
 	return dir + "%s__%s.glb" % [sockets[0], sockets[1]]
 
 
+# The rigs in assembled/ and spil9.glb hold the skeleton, the clips and the seated parts; the hull is one file for all of them.
+static func _wear_shell(model: Node) -> void:
+	var skeletons := model.find_children("*", "Skeleton3D", true, false)
+	var skeleton := skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
+	if skeleton == null or skeleton.find_bone("BodyPose") < 0 or skeleton.has_node("ShellMount"):
+		return
+	var scene := (load(SHELL_PATH) as PackedScene).instantiate()
+	var shell := MeshInstance3D.new()
+	shell.name = "Shell"
+	shell.mesh = (scene.find_children("*", "MeshInstance3D", true, false).front() as MeshInstance3D).mesh
+	scene.free()
+	shell.material_override = shell_finish(shell.mesh)
+	var bone := skeleton.find_bone("BodyPose")
+	shell.transform = skeleton.get_bone_global_rest(bone).affine_inverse()
+	var mount := BoneAttachment3D.new()
+	mount.name = "ShellMount"
+	mount.transform = skeleton.get_bone_global_pose(bone)
+	skeleton.add_child(mount)
+	mount.bone_name = "BodyPose"
+	mount.add_child(shell)
+
+
+static func shell_finish(mesh: Mesh, paint: StandardMaterial3D = null) -> ShaderMaterial:
+	var base := mesh.surface_get_material(0) as BaseMaterial3D
+	var mat := ShaderMaterial.new()
+	mat.shader = SHELL_SHADER
+	mat.set_shader_parameter("picture", base.albedo_texture)
+	mat.set_shader_parameter("relief", base.normal_texture)
+	mat.set_shader_parameter("stuff", base.roughness_texture)
+	mat.set_shader_parameter("paint_tint", paint.albedo_color if paint != null else Palette.VERDIGRIS)
+	if paint != null:
+		mat.set_shader_parameter("paint_roughness", paint.roughness)
+	return mat
+
+
 static func dress_model(model: Node) -> void:
+	_wear_shell(model)
 	for mesh in model.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh == null:
 			if not _warned_empty_mesh:
@@ -416,7 +455,8 @@ func _add_eye_glow(host: Node3D) -> void:
 	mat.emission = Palette.ARC
 	mat.emission_energy_multiplier = FlashGuard.emit(1.65)
 	lens.material_override = mat
-	lens.position = Vector3(0.0, 0.015, 0.0)
+	# The bone sits behind the porthole's glass, so turning it (escape_spent) takes the light out of the eye.
+	lens.position = EYE_FROM_BONE
 	lens.scale = Vector3(1.15, 0.45, 1.15)
 	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mount.add_child(lens)

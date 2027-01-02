@@ -41,9 +41,26 @@ def _registry(rows, want):
     rows.append(want)
 
 
+def _one_piece(to, recipe):
+    """A thing outside the parks' lists: one model with its pictures inside, and a row in the registry file the recipe names."""
+    res = "res://" + str(to.relative_to(GAME))
+    shutil.copyfile(WORK / "out.glb", to.with_suffix(".glb"))
+    row = {"ships": True, "loader": ROW["loader"], "provenance": {"recipe": recipe, "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."}}
+    fragment = GAME / "assets/registry.d" / (ROW["registry"] + ".json")
+    registry = json.loads(fragment.read_text())
+    _registry(registry["assets"], {"id": to.name, "path": res + ".glb", "class": ROW["class"], **row})
+    for picture in PICTURES:  # The importer takes them out of the model under these names.
+        to.with_name("%s_%s.jpg.import" % (to.name, picture)).write_text(IMPORT % (picture == "normal"))
+        _registry(registry["assets"], {"id": "%s_%s" % (to.name, picture), "path": "%s_%s.jpg" % (res, picture), "class": "texture", **row})
+    _write(fragment, registry)
+    subprocess.run([sys.executable, str(GAME / "tools/fold_registry.py")], check=True, stdout=subprocess.DEVNULL)
+
+
 def main():
     to = GAME / "assets/models" / ROW["to"]
     kind, home = to.name, to.parent
+    if "registry" in ROW:
+        return _one_piece(to, str(RECIPE.resolve().relative_to(GAME)))
     res = "res://" + str(home.relative_to(GAME)) + "/"
     recipe = str(RECIPE.resolve().relative_to(GAME))
     kit_file, fragment = home / "manifest.json", GAME / ("assets/registry.d/park_props_%s.json" % home.name)
