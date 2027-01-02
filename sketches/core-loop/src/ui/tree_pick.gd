@@ -467,9 +467,8 @@ func _play_in(list: Array) -> void:
 	if _tween != null:
 		_tween.kill()
 	_transfer.hide()
-	var host := get_parent()
 	_dealing = list
-	_arrival.launch(host.game.player if host != null and host.get("game") != null else null)
+	_arrival.launch()
 	_line.modulate.a = 1.0
 	set_process_input(_arrival.opening())
 	_deal(0.0)
@@ -509,6 +508,7 @@ func _let_down(t: float) -> void:
 		set_process_input(false)
 
 
+# Where the ball is seen, INF while it is out of the picture.
 func _ball_screen() -> Vector2:
 	var host := get_parent()
 	if host != null and host.get("game") != null:
@@ -521,7 +521,7 @@ func _ball_screen() -> Vector2:
 				var point := camera.unproject_position(ball)
 				if view.get_visible_rect().has_point(point):
 					return point
-	return _arrival.origin
+	return Vector2.INF
 
 
 func _send_to_bar(card: TreeCard) -> void:

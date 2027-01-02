@@ -30,8 +30,7 @@ func launch(card: Control, emblem: Dictionary, destination: Rect2, at := Vector2
 	_from = local * card.get_global_transform_with_canvas() * picture
 	_target = local * destination if destination.has_area() else Rect2()
 	ball = Vector2(size.x * 0.5, size.y * 0.72)
-	if at.is_finite():
-		follow(at)
+	follow(at)
 	_mark = emblem.texture
 	show()
 	advance(0.0)
@@ -39,9 +38,10 @@ func launch(card: Control, emblem: Dictionary, destination: Rect2, at := Vector2
 	return DURATION if _target.has_area() else DURATION * IN_BALL
 
 
-# The ball rolls on while the picture falls: it lands where the ball is now.
+# The ball rolls on while the picture falls: it lands where the ball is now, or was last seen.
 func follow(at: Vector2) -> void:
-	ball = get_global_transform_with_canvas().affine_inverse() * at
+	if at.is_finite():
+		ball = get_global_transform_with_canvas().affine_inverse() * at
 
 
 func advance(progress: float) -> void:

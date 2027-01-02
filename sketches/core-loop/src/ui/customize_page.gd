@@ -191,7 +191,8 @@ func _init() -> void:
 	name = "CustomizePage"
 	top_level = true
 	offset_transform_enabled = true
-	offset_transform_visual_only = true
+	# A press meets what the picture shows there, also in mid-slide: nothing unseen is ever pressed.
+	offset_transform_visual_only = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_backdrop = ColorRect.new()
 	_backdrop.color = Color(Palette.CHARCOAL, 0.94)
@@ -613,7 +614,6 @@ func open(profile, progress = null) -> void:
 			modulate.a = 0.0
 			_page_tween.tween_property(self, "modulate:a", 1.0, CROSSFADE_SECONDS)
 		else:
-			# Only the picture slides: every button takes a press in its place from the first one.
 			offset_transform_position_ratio.x = 1.0
 			_page_tween.tween_property(self, "offset_transform_position_ratio:x", 0.0, SLIDE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 

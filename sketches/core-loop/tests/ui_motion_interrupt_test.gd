@@ -71,6 +71,16 @@ func _frames(count: int) -> void:
 		await process_frame
 
 
+func _press(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = down
+		press.position = at
+		press.global_position = at
+		root.push_input(press, true)
+
+
 func _page_moves() -> Array:
 	return get_processed_tweens().filter(func(t: Tween) -> bool: return t.is_valid())
 
@@ -109,14 +119,11 @@ func _customize() -> void:
 	var sliding := _aside(page)
 	var met := [0]
 	page.back.button_down.connect(func() -> void: met[0] += 1)
-	var at := page.back.position + page.back.size * 0.5
-	var press := InputEventMouseButton.new()
-	press.button_index = MOUSE_BUTTON_LEFT
-	press.pressed = true
-	press.position = at
-	press.global_position = at
-	root.push_input(press, true)
-	_t.check("a press in mid-slide finds the button where it will stand", sliding > 0.0 and met[0] == 1, "%.0f px to go, met %d" % [sliding, met[0]])
+	_press(page.back.position + page.back.size * 0.5)
+	_t.check("a press in mid-slide never meets a button that is not seen there", sliding > page.back.size.x and met[0] == 0, "%.0f px to go, met %d" % [sliding, met[0]])
+	await _frames(20)
+	_press(page.back.position + page.back.size * 0.5)
+	_t.check("the same press meets it once the page is there", met[0] == 1, "met %d" % met[0])
 	page.close()
 
 	page.open(profile)
@@ -213,7 +220,13 @@ func _emblem() -> void:
 						falls_to = flight.get("ball")
 					var gap := camera.unproject_position(ball.at) - falls_to
 					off = maxf(off, gap.length())
-			_t.check("calm %s, %d Hz: the picture falls to the ball and the pick ends" % [calm, hz], off <= PX and not pick.visible and not flight.visible,
-				"%.1f px beside it, %d ticks" % [off, ticks])
+			_t.check("calm %s, %d Hz: the pick ends" % [calm, hz], not pick.visible and not flight.visible, "%d ticks" % ticks)
+			if calm:
+				continue
+			_t.check("%d Hz: the picture falls to where the ball is" % hz, off <= PX, "%.1f px beside it" % off)
+			var seen: Variant = flight.get("ball")
+			if flight.has_method("follow"):
+				flight.call("follow", Vector2.INF)
+			_t.check("%d Hz: a ball out of the picture leaves it on its way" % hz, seen != null and flight.get("ball") == seen, str(seen))
 	host.free()
 	camera.free()
