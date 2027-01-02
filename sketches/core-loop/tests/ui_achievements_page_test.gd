@@ -35,6 +35,15 @@ var _t := T.new("ui_achievements_page_test")
 var _game
 
 
+# Hears the presses nothing above it marked handled: the ones game.gd _input would get (test mode hides that).
+class Leak extends Node:
+	var presses := 0
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event.is_pressed():
+			presses += 1
+
+
 func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
@@ -104,6 +113,8 @@ func _run() -> void:
 	await _frames(2)
 	_t.check("Back stays visible during page entry", root.get_visible_rect().encloses(page.back.get_global_rect()))
 	await _reach_rows(page)
+	_keys_stay(page)
+	page.back.grab_focus()
 	Push.pad(root, JOY_BUTTON_A)
 	await _frames(2)
 	_t.check("pad A activates focused Back", not screens.achievements_open())
@@ -255,6 +266,26 @@ func _reach_rows(page: AchievementsPage) -> void:
 	root.size = original
 	root.content_scale_size = original_scale
 	await _frames(5)
+
+
+func _keys_stay(page: AchievementsPage) -> void:
+	var marks: Array[Control] = []
+	marks.assign(page.rows.values())
+	var leak := Leak.new()
+	root.add_child(leak)
+	marks[0].grab_focus()
+	var down: int = AchievementsPage.COLUMNS
+	var walk: Array = [[KEY_A, 0], [KEY_D, 1], [KEY_S, down + 1], [KEY_A, down], [KEY_W, 0], [KEY_ENTER, 0], [KEY_SPACE, 0]]
+	for step: Array in walk:
+		var code: Key = step[0]
+		var want: int = step[1]
+		var before := leak.presses
+		Push.key(root, code)
+		var label := OS.get_keycode_string(code)
+		_t.eq("%s on a mark goes no further than the page" % label, leak.presses - before, 0)
+		_t.check("%s on a mark leaves the page open" % label, _game.screens.achievements_open())
+		_t.check("%s leaves focus on mark %d" % [label, want], marks[want].has_focus(), str(root.gui_get_focus_owner()))
+	leak.free()
 
 
 func _push(pad: bool, way: String) -> void:

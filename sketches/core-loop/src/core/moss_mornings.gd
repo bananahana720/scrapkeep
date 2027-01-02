@@ -43,7 +43,7 @@ const ROWS := {
 	"powder_car": "That keg was a present. You were meant to send it back.",
 	"tail_loader": "It turned its back and you followed. The rock comes out there. Try the front.",
 	"lamp_swarm": "You followed the pretty lamps. Boost straight through them.",
-	"line_cutter": "It cut your line in mid-air. Hook on again, quick.",
+	"line_cutter": "Its disc lands where you're headed, so turn. Line cut? Hook on again.",
 	"anchor_crew": "Hooked and winched, like washing. Jump before it pulls tight.",
 	"kite_drone": "The kite dropped on you. Off its mark, then ride up after it.",
 	"splitter_pod": "The little one with the fuse. Out of its ring before it pops.",

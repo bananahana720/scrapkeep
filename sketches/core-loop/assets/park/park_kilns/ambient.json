@@ -1,4 +1,7 @@
 {
- "map": "park_kilns",
- "kinds": []
+  "map": "park_kilns",
+  "kinds": [
+    "pan_toad",
+    "yard_quail"
+  ]
 }

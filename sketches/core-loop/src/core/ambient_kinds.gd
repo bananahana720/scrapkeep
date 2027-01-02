@@ -195,6 +195,51 @@ const KINDS := {
 		"homes": {"landforms": ["sky_island", "hoodoo_field", "mesa_rim", "butte"], "elements": ["ground", "sky_island", "bank", "ledge"],
 			"societies": ["net_weaver"], "perch": "ground", "count": [2, 3], "group": [1, 1]},
 	},
+	"pan_toad": {
+		"world": 4, "role": "critter",
+		"model": MODEL_DIR + "puddle_toad.glb", "height_m": 0.24, "tris": [900, 4000],
+		"palette": {
+			"body": Color("aba17e"), "body_shade": Color("897f61"), "spots": Color("826c52"),
+			"spot_dark": Color("6a5843"), "belly": Color("cabfa4"),
+			"cream": Color("ddd3bc"), "eye": Color("2d241c"),
+		},
+		"sound": {"call": SOUND_DIR + "puddle_toad_call.wav", "react": SOUND_DIR + "puddle_toad_react.wav"},
+		"voice": {"call": "low_croak", "react": "water_plop"},
+		"call_every": [8.0, 14.0], "volume_db": -18.0,
+		"motion": "hop", "speed": 0.8, "flee_speed": 4.0, "flee_m": 9.0, "react": "hide", "wander_m": 4.0, "sleep": 0.4,
+		"homes": {"landforms": ["travertine_terrace"], "elements": [], "spots": ["salt", "cooling"],
+			"societies": [], "perch": "ground", "count": [3, 4], "group": [1, 3]},
+	},
+	"yard_quail": {
+		"world": 4, "role": "critter",
+		"model": MODEL_DIR + "dusk_quail.glb", "height_m": 0.32, "tris": [1200, 3000],
+		"palette": {
+			"body": Color("998977"), "body_shade": Color("746558"), "belly": Color("b7a790"),
+			"wing": Color("6b5e52"), "plume": Color("493a2f"), "leg": Color("5c4b3e"),
+			"cream": Color("e4dac7"), "eye": Color("2a221d"),
+		},
+		"sound": {"call": SOUND_DIR + "dusk_quail_call.wav", "react": SOUND_DIR + "dusk_quail_react.wav"},
+		"voice": {"call": "three_note_chirp", "react": "wing_whirr"},
+		"call_every": [7.0, 14.0], "volume_db": -18.0,
+		"motion": "walk", "speed": 1.6, "flee_speed": 6.5, "flee_m": 12.0, "react": "hide", "wander_m": 9.0, "sleep": 0.1,
+		"homes": {"landforms": ["open_pit"], "elements": ["ground"], "spots": ["mending", "bricks", "rigging", "sweeping"],
+			"societies": [], "perch": "ground", "count": [5, 6], "group": [2, 4]},
+	},
+	"dawn_swift": {
+		"world": 4, "role": "critter",
+		"model": MODEL_DIR + "dam_swift.glb", "height_m": 0.22, "tris": [900, 4000],
+		"palette": {
+			"body": Color("75858e"), "body_shade": Color("63737e"), "wing": Color("8c8073"),
+			"wing_dark": Color("6e6256"), "belly": Color("bfb39e"),
+			"cream": Color("e3d9c5"), "eye": Color("2a2624"),
+		},
+		"sound": {"call": SOUND_DIR + "dam_swift_call.wav", "react": SOUND_DIR + "dam_swift_react.wav"},
+		"voice": {"call": "thin_twitter", "react": "flutter_burst"},
+		"call_every": [6.0, 12.0], "volume_db": -20.0,
+		"motion": "fly", "speed": 1.0, "flee_speed": 9.0, "flee_m": 10.0, "react": "scatter", "wander_m": 4.0, "sleep": 0.35,
+		"homes": {"landforms": ["open_pit"], "elements": ["ground"], "spots": ["glazing", "cooling", "firing"],
+			"societies": [], "perch": "ground", "count": [4, 5], "group": [3, 5]},
+	},
 }
 
 static var _by_park := {}

@@ -10,8 +10,6 @@ const SPLIT := 0.32
 const SETTLE := 0.61
 
 var elapsed := SETTLE
-var origin := Vector2.ZERO
-var _centre := Vector2.ZERO
 
 
 func _init() -> void:
@@ -22,18 +20,7 @@ func _init() -> void:
 	z_index = 1
 
 
-func launch(player) -> void:
-	var view := get_viewport()
-	var screen := view.get_visible_rect()
-	_centre = screen.get_center()
-	origin = _centre + Vector2.DOWN * screen.size.y * 0.15
-	var camera := view.get_camera_3d()
-	if player != null and camera != null:
-		var ball: Vector3 = player.shown_position()
-		if not camera.is_position_behind(ball):
-			var point := camera.unproject_position(ball)
-			if screen.has_point(point):
-				origin = point
+func launch() -> void:
 	elapsed = SETTLE if UiTokens.reduced_motion else 0.0
 	modulate.a = 1.0
 

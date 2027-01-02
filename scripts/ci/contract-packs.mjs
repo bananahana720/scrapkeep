@@ -103,7 +103,7 @@ export const CONTRACT_PACKS = Object.freeze([
     id: "C5",
     name: "Audio Bus, Mix, Warning-Cancel & Test-Silence",
     triggers: [
-      /^src\/presentation\/(?:audio|mix_rows|stop_warning|warning_queue|sound_twins|music_[^/]+|sfx_[^/]+|ace_[^/]+|synth|harmony|deck_moves|deck_fx|melody_lease|phase_music|warden_music|foley_audio|weather_audio|special_audio|jolt_layer_audio|experimental_audio_bank|voice_bank|menu_sounds|skill_sounds|tube_sound|works_sound)\.gd$/,
+      /^src\/presentation\/(?:audio|mix_rows|stop_warning|warning_queue|sound_twins|music_[^/]+|sfx_[^/]+|ace_[^/]+|synth|harmony|deck_moves|deck_fx|melody_lease|phase_music|warden_music|foley_audio|weather_audio|special_audio|jolt_layer_audio|voice_bank|menu_sounds|skill_sounds|tube_sound|works_sound)\.gd$/,
       /^src\/presentation\/world_fx\/world_fx_sound\.gd$/,
       /^src\/core\/(?:deep_beat|stage_beats|ambient_kinds)\.gd$/,
       /^src\/world\/(?:beat_rows|beat_watch)\.gd$/,

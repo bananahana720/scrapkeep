@@ -138,20 +138,27 @@ func said() -> PackedStringArray:
 	return PackedStringArray([_name.text, _text.text, _note.text])
 
 
-# The movement keys walk the wall as the arrow keys do.
+# The movement keys walk the wall as the arrow keys do. A also opens and closes the page, and the accept keys start a
+# run on the title: none of them may leave the wall while it is being walked.
 func _input(event: InputEvent) -> void:
 	var held := get_viewport().gui_get_focus_owner()
-	if is_visible_in_tree() and held == back and event.is_action_pressed("ui_accept"):
+	if held == null or not is_visible_in_tree() or not is_ancestor_of(held):
+		return
+	if event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
-		back.pressed.emit()
+		if held == back:
+			back.pressed.emit()
 		return
-	if not is_visible_in_tree() or not event is InputEventKey or not event.pressed or held == null:
+	var key := event as InputEventKey
+	if key == null or not key.pressed:
 		return
-	var side: int = {KEY_A: SIDE_LEFT, KEY_D: SIDE_RIGHT, KEY_W: SIDE_TOP, KEY_S: SIDE_BOTTOM}.get((event as InputEventKey).physical_keycode, -1)
-	var next := held.find_valid_focus_neighbor(side) if side >= 0 else null
+	var side: int = {KEY_A: SIDE_LEFT, KEY_D: SIDE_RIGHT, KEY_W: SIDE_TOP, KEY_S: SIDE_BOTTOM}.get(key.physical_keycode, -1)
+	if side < 0:
+		return
+	get_viewport().set_input_as_handled()
+	var next := held.find_valid_focus_neighbor(side as Side)
 	if next != null:
 		next.grab_focus()
-		get_viewport().set_input_as_handled()
 
 
 func _focus_first() -> void:

@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-mind-choir-loft-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-mind-choir-loft-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_mind_choir_loft.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-mind-choir-loft-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_mind_choir_loft.wav",
    "bpm_before": 128.98,
    "bpm_after": 127.72,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_mind_choir_loft/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_mind_choir_loft/drums.wav",
      "sha256": "f075136b1430161af0145fa44a5badf34c58671659bdfaae78ee322cea9ee3b5"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_mind_choir_loft/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_mind_choir_loft/bass.wav",
      "sha256": "ef9fa4fbb08e203c730e9134a40c4cf09a74e923c812475c80cbc74e8c32b117"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_mind_choir_loft/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_mind_choir_loft/other.wav",
      "sha256": "cb5c512f0f0926b8a60b3fc3305452eebec9ec5b14147f58f0d2b8498112af33"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_mind_choir_loft/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_mind_choir_loft/vocals.wav",
      "sha256": "ebdc15f7155eef9d0e6aed2a1fc7e44f6ca6649a5576a44a610a2f4aa88381ee"
     }
    },

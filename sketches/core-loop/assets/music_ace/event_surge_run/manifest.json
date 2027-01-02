@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "anthem-surge-run-s4201.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/anthem-surge-run-s4201.wav",
-   "stretched": "/home/andrew/scratch/w18/anthem-surge/stretched/event_surge_run.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/anthem-surge-run-s4201.wav",
+   "stretched": "local/scratch/w18/anthem-surge/stretched/event_surge_run.wav",
    "bpm_before": 150.07,
    "bpm_after": 150.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w18/anthem-surge/stems/htdemucs/event_surge_run/drums.wav",
+     "path": "local/scratch/w18/anthem-surge/stems/htdemucs/event_surge_run/drums.wav",
      "sha256": "65f4ed718ef9842b95344ae5c7d8943a63eb60cb0b7782fcce47c6925530d804"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w18/anthem-surge/stems/htdemucs/event_surge_run/bass.wav",
+     "path": "local/scratch/w18/anthem-surge/stems/htdemucs/event_surge_run/bass.wav",
      "sha256": "99b17aee185c004931cf09689fb3271de1a8a23e67836655b652ef84433f1816"
     },
     "other": {
-     "path": "/home/andrew/scratch/w18/anthem-surge/stems/htdemucs/event_surge_run/other.wav",
+     "path": "local/scratch/w18/anthem-surge/stems/htdemucs/event_surge_run/other.wav",
      "sha256": "11ef9d361a5a307dda1f0a18bca42c44f041d2607deff6b08da4093cc65ccda0"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w18/anthem-surge/stems/htdemucs/event_surge_run/vocals.wav",
+     "path": "local/scratch/w18/anthem-surge/stems/htdemucs/event_surge_run/vocals.wav",
      "sha256": "e57c3039ddeeabdab8e02a4c1deeeffd86d1d9eeabbde782b017c81732482d69"
     }
    },
