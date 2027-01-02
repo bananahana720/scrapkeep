@@ -126,8 +126,8 @@ export function options(argv) {
 }
 
 // quirk: A computer without a card runs out of memory on the game's drawing programs. This driver stands before the software
-// quirk: one and draws nothing. The engine counts what it asks for, so its counts stay true.
-function countingDriver() {
+// quirk: one, draws nothing and counts every copy it is asked for, which the engine does not.
+function countingDriver(dir) {
   const folder = path.join(REPO_ROOT, "artifacts/local/count-driver");
   const library = path.join(folder, "count_driver.so");
   const source = path.join(REPO_ROOT, "tools/cloud/count_driver.c");
@@ -139,7 +139,7 @@ function countingDriver() {
     file_format_version: "1.0.1",
     ICD: { api_version: "1.4.354", library_arch: "64", library_path: library },
   });
-  return { VK_DRIVER_FILES: file };
+  return { VK_DRIVER_FILES: file, COUNT_DRAWN: path.join(dir, "drawn") };
 }
 
 // quirk: Without the PC's own screen program: out of sight on a Mac, on a made-up screen on a Linux machine without a card.
@@ -479,8 +479,28 @@ export async function measure(config, run, check = guardLoad) {
   return { passes, summary, failures };
 }
 
-const TIMES = { gpu_ms: "GPU ms", render_cpu_ms: "Render CPU ms", frame_ms: "Frame ms" };
-const COST_KEYS = ["draws", "triangles", "shadow_draws", "shadow_triangles", ...Object.keys(TIMES)];
+const TIMES = {
+  gpu_ms: "GPU ms",
+  render_cpu_ms: "Render CPU ms",
+  frame_ms: "Frame ms",
+};
+const COUNTS = {
+  draws: "Draw calls",
+  triangles: "Triangles",
+  shadow_draws: "Shadow draw calls",
+  shadow_triangles: "Shadow triangles",
+};
+// quirk: every pass and every copy, seen by the counting driver. The engine counts a batch whose mesh has far levels once.
+const CARD_COUNTS = {
+  card_draws: "Draw calls, all passes",
+  card_triangles: "Triangles, all passes",
+};
+const COST_KEYS = Object.keys({ ...COUNTS, ...CARD_COUNTS, ...TIMES });
+const seenIn = (whole) => (row) =>
+  whole.card_triangles
+    ? { draws: row.card_draws, triangles: row.card_triangles }
+    : { draws: row.draws + row.shadow_draws, triangles: row.triangles + row.shadow_triangles };
+const countsOf = (whole) => (whole.card_triangles ? { ...COUNTS, ...CARD_COUNTS } : COUNTS);
 const SOFTWARE = /llvmpipe|lavapipe|swiftshader/i;
 
 // quirk: without a clock for the graphics time, what the whole picture takes less has to do.
@@ -569,11 +589,9 @@ const total = (row, times) => times.reduce((sum, key) => sum + row[key], 0);
 const drawn = (row) => row.draws + row.shadow_draws > 0;
 
 export function rankParts({ parts, whole }, times) {
-  const calls = whole.draws + whole.shadow_draws;
-  const triangles = whole.triangles + whole.shadow_triangles;
+  const seen = seenIn(whole);
   const share = (row) =>
-    ((row.draws + row.shadow_draws) / calls + (row.triangles + row.shadow_triangles) / triangles) /
-    2;
+    (seen(row).draws / seen(whole).draws + seen(row).triangles / seen(whole).triangles) / 2;
   const weight = times.length ? (row) => total(row, times) : share;
   return Object.entries(parts)
     .filter(([, row]) => drawn(row))
@@ -594,15 +612,15 @@ export function groupParts(parts) {
 
 const SPREAD = "Between the passes";
 
-function costTable(title, rows, times, several) {
+function costTable(title, rows, counts, times, several) {
   const line = (row) => [
     row.part,
     `${Math.round(row.share * 100)} %`,
-    ...COST_KEYS.slice(0, 4).map((key) => row[key]),
+    ...Object.keys(counts).map((key) => row[key]),
     ...times.map((key) => row[key].toFixed(2)),
     ...(several ? [spreadCell(row)] : []),
   ];
-  const head = [title, "Share", "Draw calls", "Triangles", "Shadow draw calls", "Shadow triangles"];
+  const head = [title, "Share", ...Object.values(counts)];
   head.push(...times.map((key) => TIMES[key]), ...(several ? [SPREAD] : []));
   return [
     "",
@@ -617,9 +635,9 @@ function pictureMarkdown(picture, times) {
   const several = times.length > 0 && picture.seen > 1;
   const from = picture.stop ? `From the ${picture.stop}, turned ${picture.turn}°` : "The fight";
   const moved = times.length ? ` and ${total(drift, times).toFixed(2)} ms` : "";
-  const sum = (what) =>
-    Object.values(picture.parts).reduce((all, row) => all + row[what] + row[`shadow_${what}`], 0);
-  const held = (sum("triangles") / (whole.triangles + whole.shadow_triangles)) * 100;
+  const seen = seenIn(whole);
+  const sum = (what) => Object.values(picture.parts).reduce((all, row) => all + seen(row)[what], 0);
+  const held = (sum("triangles") / seen(whole).triangles) * 100;
   const unsteady = Object.values(picture.parts).filter((row) => row.unsteady).length;
   const doubt =
     unsteady || held > 105
@@ -628,16 +646,24 @@ function pictureMarkdown(picture, times) {
   const blink = whole.blinking_triangles
     ? ` Some shadows are drawn again only now and then: up to ${whole.blinking_triangles} triangles more.`
     : "";
-  const named = (what) =>
-    `${Math.round((sum(what) / (whole[what] + whole[`shadow_${what}`])) * 100)} % of the ${what}`;
+  const card = whole.card_triangles
+    ? ` All passes together ask the card for ${whole.card_draws} draw calls and ${whole.card_triangles} triangles.`
+    : "";
+  const named = (what) => `${Math.round((sum(what) / seen(whole)[what]) * 100)} % of the ${what}`;
   const rows = [
     "",
     `### ${from}`,
     "",
     ...(picture.eye ? [`Camera at ${picture.eye}, looking along ${picture.looks}.`, ""] : []),
-    `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more. Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls, ${drift.triangles + drift.shadow_triangles} triangles${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}${doubt}`,
-    ...costTable("Group", rankParts({ parts: picture.groups, whole }, times), times, several),
-    ...costTable("Part", mainParts(rankParts(picture, times)), times, several),
+    `${whole.draws} draw calls and ${whole.triangles} triangles, for shadows ${whole.shadow_draws} and ${whole.shadow_triangles} more.${card} Meanwhile the picture moved by itself by ${drift.draws + drift.shadow_draws} draw calls, ${drift.triangles + drift.shadow_triangles} triangles${moved}. The parts below hold ${named("draws")} and ${named("triangles")}.${blink}${doubt}`,
+    ...costTable(
+      "Group",
+      rankParts({ parts: picture.groups, whole }, times),
+      countsOf(whole),
+      times,
+      several,
+    ),
+    ...costTable("Part", mainParts(rankParts(picture, times)), countsOf(whole), times, several),
   ];
   if (!times.length) return rows;
   const head = ["Whole picture without", ...times.map((key) => `${TIMES[key]} less`)];
@@ -889,7 +915,7 @@ const longest = (spec) =>
 async function capture(dir, spec, signal) {
   signal.throwIfAborted();
   const { command, args, env } = launch(dir, spec);
-  if (spec.counts_only) Object.assign(env, countingDriver());
+  if (spec.counts_only) Object.assign(env, countingDriver(dir));
   mkdirSync(env.XDG_CACHE_HOME, { recursive: true });
   for (const key of STATE_DIRS) claimState(path.join(dir, key));
   writeJsonAtomic(path.join(dir, "target.json"), { ...spec, patience: patience(spec) });
