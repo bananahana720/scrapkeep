@@ -1,6 +1,8 @@
 class_name EnemyBossCraft
 extends RefCounted
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -45,46 +47,6 @@ static func _slot_st(surfaces: Dictionary, order: Array[String], slot: String) -
 	return surfaces[slot]
 
 
-static func _uv_for(p: Vector3, n: Vector3, uv_scale: float) -> Vector2:
-	var an := Vector3(absf(n.x), absf(n.y), absf(n.z))
-	if an.y >= an.x and an.y >= an.z:
-		return Vector2(p.x, p.z) * uv_scale
-	if an.x >= an.z:
-		return Vector2(p.z, p.y) * uv_scale
-	return Vector2(p.x, p.y) * uv_scale
-
-
-static func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, c0: Color, c1: Color, c2: Color, uv_scale := 0.5) -> void:
-	var nn := n.normalized()
-	if nn.length_squared() < 0.0001:
-		return
-	var p1 := b
-	var p2 := c
-	var col1 := c1
-	var col2 := c2
-	if (p1 - a).cross(p2 - a).length_squared() < 1e-12:
-		return
-	if (p1 - a).cross(p2 - a).dot(nn) > 0.0:
-		var tp := p1
-		p1 = p2
-		p2 = tp
-		var tc := col1
-		col1 = col2
-		col2 = tc
-	st.set_normal(nn)
-	st.set_uv(_uv_for(a, nn, uv_scale))
-	st.set_color(c0)
-	st.add_vertex(a)
-	st.set_normal(nn)
-	st.set_uv(_uv_for(p1, nn, uv_scale))
-	st.set_color(col1)
-	st.add_vertex(p1)
-	st.set_normal(nn)
-	st.set_uv(_uv_for(p2, nn, uv_scale))
-	st.set_color(col2)
-	st.add_vertex(p2)
-
-
 static func _add_tri_uv(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, uv0: Vector2, uv1: Vector2, uv2: Vector2, c0: Color, c1: Color, c2: Color) -> void:
 	var nn := n.normalized()
 	if nn.length_squared() < 0.0001:
@@ -121,179 +83,29 @@ static func _add_tri_uv(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: 
 	st.add_vertex(p2)
 
 
-static func _add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color, uv_scale := 0.5) -> void:
-	_add_tri(st, a, b, c, n, col, col, col, uv_scale)
-	_add_tri(st, a, c, d, n, col, col, col, uv_scale)
-
-
 static func _add_quad_uv(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, uv0: Vector2, uv1: Vector2, uv2: Vector2, uv3: Vector2, c0: Color, c1: Color, c2: Color, c3: Color) -> void:
 	_add_tri_uv(st, a, b, c, n, uv0, uv1, uv2, c0, c1, c2)
 	_add_tri_uv(st, a, c, d, n, uv0, uv2, uv3, c0, c2, c3)
 
 
 static func _bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel := 0.04, uv_scale := 0.5, xf := Transform3D.IDENTITY, c_flat := Color(0.10, 0.14, 0.0, 1.0), c_edge := Color(0.88, 0.12, 0.0, 1.0), c_bot := Color(0.10, 0.78, 0.0, 1.0)) -> void:
-	var h := size * 0.5
-	var b := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.42)
-	var xi := h.x - b
-	var yi := h.y - b
-	var zi := h.z - b
-	var pt := func(x: float, y: float, z: float) -> Vector3:
-		return xf * (center + Vector3(x, y, z))
-	var nrm := func(v: Vector3) -> Vector3:
-		return (xf.basis * v).normalized()
-
-	_add_quad(st, pt.call(-xi, -yi, h.z), pt.call(xi, -yi, h.z), pt.call(xi, yi, h.z), pt.call(-xi, yi, h.z), nrm.call(Vector3.BACK), c_flat, uv_scale)
-	_add_quad(st, pt.call(xi, -yi, -h.z), pt.call(-xi, -yi, -h.z), pt.call(-xi, yi, -h.z), pt.call(xi, yi, -h.z), nrm.call(Vector3.FORWARD), c_flat, uv_scale)
-	_add_quad(st, pt.call(h.x, -yi, zi), pt.call(h.x, -yi, -zi), pt.call(h.x, yi, -zi), pt.call(h.x, yi, zi), nrm.call(Vector3.RIGHT), c_flat, uv_scale)
-	_add_quad(st, pt.call(-h.x, -yi, -zi), pt.call(-h.x, -yi, zi), pt.call(-h.x, yi, zi), pt.call(-h.x, yi, -zi), nrm.call(Vector3.LEFT), c_flat, uv_scale)
-	_add_quad(st, pt.call(-xi, h.y, zi), pt.call(xi, h.y, zi), pt.call(xi, h.y, -zi), pt.call(-xi, h.y, -zi), nrm.call(Vector3.UP), c_flat, uv_scale)
-	_add_quad(st, pt.call(-xi, -h.y, -zi), pt.call(xi, -h.y, -zi), pt.call(xi, -h.y, zi), pt.call(-xi, -h.y, zi), nrm.call(Vector3.DOWN), c_bot, uv_scale)
-
-	if b <= 0.0001:
-		return
-
-	for sy in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var n: Vector3 = (xf.basis * Vector3(0.0, sy, sz)).normalized()
-			var col := c_edge if sy > 0.0 else c_bot
-			_add_quad(st,
-				xf * (center + Vector3(-xi, sy * h.y, sz * zi)),
-				xf * (center + Vector3(xi, sy * h.y, sz * zi)),
-				xf * (center + Vector3(xi, sy * yi, sz * h.z)),
-				xf * (center + Vector3(-xi, sy * yi, sz * h.z)),
-				n, col, uv_scale)
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			var n: Vector3 = (xf.basis * Vector3(sx, sy, 0.0)).normalized()
-			var col := c_edge if sy > 0.0 else c_bot
-			_add_quad(st,
-				xf * (center + Vector3(sx * xi, sy * h.y, -zi)),
-				xf * (center + Vector3(sx * xi, sy * h.y, zi)),
-				xf * (center + Vector3(sx * h.x, sy * yi, zi)),
-				xf * (center + Vector3(sx * h.x, sy * yi, -zi)),
-				n, col, uv_scale)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var n: Vector3 = (xf.basis * Vector3(sx, 0.0, sz)).normalized()
-			_add_quad(st,
-				xf * (center + Vector3(sx * h.x, -yi, sz * zi)),
-				xf * (center + Vector3(sx * h.x, yi, sz * zi)),
-				xf * (center + Vector3(sx * xi, yi, sz * h.z)),
-				xf * (center + Vector3(sx * xi, -yi, sz * h.z)),
-				n, c_edge, uv_scale)
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:
-				var n: Vector3 = (xf.basis * Vector3(sx, sy, sz)).normalized()
-				var col := c_edge if sy > 0.0 else c_bot
-				_add_tri(st,
-					xf * (center + Vector3(sx * h.x, sy * yi, sz * zi)),
-					xf * (center + Vector3(sx * xi, sy * h.y, sz * zi)),
-					xf * (center + Vector3(sx * xi, sy * yi, sz * h.z)),
-					n, col, col, col, uv_scale)
+	PropMeshes.bevel_box(st, center, size, bevel, uv_scale, xf, PropMeshes.Coat.new(c_flat, c_edge, c_bot))
 
 
 static func _bevel_cyl(st: SurfaceTool, center: Vector3, r_bot: float, r_top: float, height: float, segs := 12, bevel := 0.03, uv_scale := 0.5, xf := Transform3D.IDENTITY, c_body := Color(0.10, 0.14, 0.0, 1.0), c_edge := Color(0.88, 0.12, 0.0, 1.0), c_cap := Color(0.14, 0.22, 0.0, 1.0)) -> void:
-	var hh := height * 0.5
-	var b := minf(bevel, minf(hh * 0.4, minf(r_bot, r_top) * 0.35))
-	var rings := [
-		[-hh, maxf(0.002, r_bot - b)],
-		[-hh + b, r_bot],
-		[hh - b, r_top],
-		[hh, maxf(0.002, r_top - b)],
-	]
-	if b <= 0.0001:
-		rings = [[-hh, r_bot], [hh, r_top]]
-
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var c0 := cos(a0)
-		var s0 := sin(a0)
-		var c1 := cos(a1)
-		var s1 := sin(a1)
-		var mid := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
-		for r in rings.size() - 1:
-			var y0: float = rings[r][0]
-			var rad0: float = rings[r][1]
-			var y1: float = rings[r + 1][0]
-			var rad1: float = rings[r + 1][1]
-			var p00: Vector3 = xf * (center + Vector3(c0 * rad0, y0, s0 * rad0))
-			var p10: Vector3 = xf * (center + Vector3(c1 * rad0, y0, s1 * rad0))
-			var p11: Vector3 = xf * (center + Vector3(c1 * rad1, y1, s1 * rad1))
-			var p01: Vector3 = xf * (center + Vector3(c0 * rad1, y1, s0 * rad1))
-			var dy := y1 - y0
-			var dr := rad0 - rad1
-			var fn: Vector3 = (xf.basis * (mid * dy + Vector3.UP * dr)).normalized()
-			var col := c_edge if (rings.size() == 4 and (r == 0 or r == 2)) else c_body
-			_add_quad(st, p00, p10, p11, p01, fn, col, uv_scale)
-		var top_r: float = rings[-1][1]
-		var top_y: float = rings[-1][0]
-		_add_tri(st,
-			xf * (center + Vector3(0.0, top_y, 0.0)),
-			xf * (center + Vector3(c0 * top_r, top_y, s0 * top_r)),
-			xf * (center + Vector3(c1 * top_r, top_y, s1 * top_r)),
-			(xf.basis * Vector3.UP).normalized(), c_cap, c_cap, c_cap, uv_scale)
-		var bot_r: float = rings[0][1]
-		var bot_y: float = rings[0][0]
-		var bot_col := Color(c_cap.r, maxf(c_cap.g, 0.72), c_cap.b, 1.0)
-		_add_tri(st,
-			xf * (center + Vector3(0.0, bot_y, 0.0)),
-			xf * (center + Vector3(c1 * bot_r, bot_y, s1 * bot_r)),
-			xf * (center + Vector3(c0 * bot_r, bot_y, s0 * bot_r)),
-			(xf.basis * Vector3.DOWN).normalized(), bot_col, bot_col, bot_col, uv_scale)
+	var coat := PropMeshes.Coat.new(c_body, c_edge, Color(c_cap.r, maxf(c_cap.g, 0.72), c_cap.b, 1.0))
+	coat.cap = c_cap
+	PropMeshes.bevel_cyl(st, center, r_bot, r_top, height, segs, bevel, uv_scale, xf, coat)
 
 
 static func _bevel_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs := 16, bevel := 0.02, uv_scale := 0.5, xf := Transform3D.IDENTITY, c_body := Color(0.12, 0.22, 0.0, 1.0), c_edge := Color(0.88, 0.14, 0.0, 1.0)) -> void:
-	var hh := height * 0.5
-	var b := minf(bevel, minf(hh * 0.42, (r_out - r_in) * 0.25))
-	var prof := [
-		Vector2(r_in + b, hh),
-		Vector2(r_out - b, hh),
-		Vector2(r_out, hh - b),
-		Vector2(r_out, -hh + b),
-		Vector2(r_out - b, -hh),
-		Vector2(r_in + b, -hh),
-		Vector2(r_in, -hh + b),
-		Vector2(r_in, hh - b),
-	]
-	if b <= 0.0001:
-		prof = [
-			Vector2(r_in, hh),
-			Vector2(r_out, hh),
-			Vector2(r_out, -hh),
-			Vector2(r_in, -hh),
-		]
-
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var c0 := cos(a0)
-		var s0 := sin(a0)
-		var c1 := cos(a1)
-		var s1 := sin(a1)
-		var radial := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
-		for k in prof.size():
-			var p0: Vector2 = prof[k]
-			var p1: Vector2 = prof[(k + 1) % prof.size()]
-			var dr := p1.x - p0.x
-			var dy := p1.y - p0.y
-			var out_r := -dy
-			var out_y := dr
-			var fn: Vector3 = (xf.basis * (radial * out_r + Vector3.UP * out_y)).normalized()
-			var q0: Vector3 = xf * (center + Vector3(c0 * p0.x, p0.y, s0 * p0.x))
-			var q1: Vector3 = xf * (center + Vector3(c1 * p0.x, p0.y, s1 * p0.x))
-			var q2: Vector3 = xf * (center + Vector3(c1 * p1.x, p1.y, s1 * p1.x))
-			var q3: Vector3 = xf * (center + Vector3(c0 * p1.x, p1.y, s0 * p1.x))
-			var is_bevel := prof.size() == 8 and (k == 1 or k == 3 or k == 5 or k == 7)
-			_add_quad(st, q0, q1, q2, q3, fn, c_edge if is_bevel else c_body, uv_scale)
+	PropMeshes.bevel_ring(st, center, r_in, r_out, height, segs, bevel, uv_scale, xf, PropMeshes.Coat.new(c_body, c_edge, c_body))
 
 
-static func _bolt_ring(st: SurfaceTool, center: Vector3, ring_r: float, count: int, bolt_r: float, bolt_h: float, xf := Transform3D.IDENTITY) -> void:
-	for i in count:
-		var a := TAU * float(i) / float(count)
-		var pos := center + Vector3(cos(a) * ring_r, 0.0, sin(a) * ring_r)
-		_bevel_cyl(st, pos, bolt_r, bolt_r * 0.86, bolt_h, 6, bolt_r * 0.2, 1.2, xf, _vc(0.24, 0.64), _vc(0.92, 0.14), _vc(0.74, 0.18))
+static func _bolt_ring(st: SurfaceTool, center: Vector3, ring_r: float, count: int, bolt_r: float, bolt_h: float) -> void:
+	var coat := PropMeshes.Coat.new(_vc(0.24, 0.64), _vc(0.92, 0.14), _vc(0.74, 0.72))
+	coat.cap = _vc(0.74, 0.18)
+	PropMeshes.bolt_ring(st, center, ring_r, count, bolt_r, bolt_h, Transform3D.IDENTITY, 0.86, 1.2, coat)
 
 
 static func _strut_xf(p0: Vector3, p1: Vector3) -> Transform3D:
@@ -510,7 +322,7 @@ static func bowl_mast_lamp(radius: float) -> ArrayMesh:
 static func bowl_bank_lining(side: float) -> ArrayMesh:
 	return _cached("bowl_bank_lining:%.2f" % side, func(surfaces: Dictionary, order: Array[String]) -> void:
 		var h := side * 0.5
-		_add_quad(_slot_st(surfaces, order, "stone"), Vector3(-h, 0.0, -h), Vector3(h, 0.0, -h), Vector3(h, 0.0, h), Vector3(-h, 0.0, h), Vector3.UP, Color.WHITE)
+		PropMeshes.quad(_slot_st(surfaces, order, "stone"), Vector3(-h, 0.0, -h), Vector3(h, 0.0, -h), Vector3(h, 0.0, h), Vector3(-h, 0.0, h), Vector3.UP, 0.5, Color.WHITE, Color.WHITE)
 	)
 
 
@@ -766,6 +578,7 @@ static func reward_bone_band_material() -> StandardMaterial3D:
 	mat.metallic = 0.08
 	Palette.surface_grain(mat)
 	mat.next_pass = BakeLook.edge_lift()
+	BodyPixels.mark(mat)
 	_mat_cache[cache_key] = mat
 	return mat
 
@@ -898,13 +711,13 @@ static func swarm_pool_disc(radius: float, thickness: float) -> ArrayMesh:
 			var bi0 := Vector3(c0 * r_inner, -hh, s0 * r_inner)
 			var bi1 := Vector3(c1 * r_inner, -hh, s1 * r_inner)
 			var radial := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
-			_add_tri(st, top_c, ti0, ti1, Vector3.UP, _vc(0.08, 0.12, 0.35), _vc(0.14, 0.18, 0.65), _vc(0.14, 0.18, 0.65), 0.08)
+			PropMeshes.tri(st, top_c, ti0, ti1, Vector3.UP, 0.08, _vc(0.08, 0.12, 0.35), _vc(0.14, 0.18, 0.65), _vc(0.14, 0.18, 0.65))
 			var n_top_chamfer := (radial * 0.12 + Vector3.UP * lip).normalized()
-			_add_quad(st, ti0, ti1, to1, to0, n_top_chamfer, _vc(0.86, 0.14, 0.88), 0.16)
-			_add_quad(st, to0, to1, bo1, bo0, radial, _vc(0.24, 0.64, 0.25), 0.16)
+			PropMeshes.quad(st, ti0, ti1, to1, to0, n_top_chamfer, 0.16, _vc(0.86, 0.14, 0.88), _vc(0.86, 0.14, 0.88))
+			PropMeshes.quad(st, to0, to1, bo1, bo0, radial, 0.16, _vc(0.24, 0.64, 0.25), _vc(0.24, 0.64, 0.25))
 			var n_bot_chamfer := (radial * 0.10 + Vector3.DOWN * lip).normalized()
-			_add_quad(st, bo0, bo1, bi1, bi0, n_bot_chamfer, _vc(0.14, 0.86, 0.0), 0.16)
-			_add_tri(st, bot_c, bi1, bi0, Vector3.DOWN, _vc(0.10, 0.90, 0.0), _vc(0.10, 0.90, 0.0), _vc(0.10, 0.90, 0.0), 0.08)
+			PropMeshes.quad(st, bo0, bo1, bi1, bi0, n_bot_chamfer, 0.16, _vc(0.14, 0.86, 0.0), _vc(0.14, 0.86, 0.0))
+			PropMeshes.tri(st, bot_c, bi1, bi0, Vector3.DOWN, 0.08, _vc(0.10, 0.90, 0.0), _vc(0.10, 0.90, 0.0), _vc(0.10, 0.90, 0.0))
 	)
 
 
@@ -974,15 +787,15 @@ static func waking_arena_pad(radius: float, thickness: float) -> ArrayMesh:
 			var m1 := Vector3(c1 * radius, y_mid, s1 * radius)
 			var b0 := Vector3(c0 * r_skirt, -hh, s0 * r_skirt)
 			var b1 := Vector3(c1 * r_skirt, -hh, s1 * r_skirt)
-			_add_tri(st, top_c, t0, t1, Vector3.UP, _vc(0.06, 0.10, 0.0), _vc(0.08, 0.14, 0.0), _vc(0.08, 0.14, 0.0), 0.12)
+			PropMeshes.tri(st, top_c, t0, t1, Vector3.UP, 0.12, _vc(0.06, 0.10, 0.0), _vc(0.08, 0.14, 0.0), _vc(0.08, 0.14, 0.0))
 			var n_chamfer := (radial + Vector3.UP).normalized()
-			_add_quad(st, t0, t1, e1, e0, n_chamfer, _vc(0.86, 0.14, 0.0), 0.25)
-			_add_quad(st, e0, e1, m1, m0, radial, _vc(0.16, 0.42, 0.0), 0.25)
+			PropMeshes.quad(st, t0, t1, e1, e0, n_chamfer, 0.25, _vc(0.86, 0.14, 0.0), _vc(0.86, 0.14, 0.0))
+			PropMeshes.quad(st, e0, e1, m1, m0, radial, 0.25, _vc(0.16, 0.42, 0.0), _vc(0.16, 0.42, 0.0))
 			var dy := y_mid - (-hh)
 			var dr := radius - r_skirt
 			var n_skirt := (radial * dy + Vector3.DOWN * dr).normalized()
-			_add_quad(st, m0, m1, b1, b0, n_skirt, _vc(0.20, 0.72, 0.0), 0.25)
-			_add_tri(st, bot_c, b1, b0, Vector3.DOWN, _vc(0.10, 0.90, 0.0), _vc(0.10, 0.90, 0.0), _vc(0.10, 0.90, 0.0), 0.12)
+			PropMeshes.quad(st, m0, m1, b1, b0, n_skirt, 0.25, _vc(0.20, 0.72, 0.0), _vc(0.20, 0.72, 0.0))
+			PropMeshes.tri(st, bot_c, b1, b0, Vector3.DOWN, 0.12, _vc(0.10, 0.90, 0.0), _vc(0.10, 0.90, 0.0), _vc(0.10, 0.90, 0.0))
 	)
 
 

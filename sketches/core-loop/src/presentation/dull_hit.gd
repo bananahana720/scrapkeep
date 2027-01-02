@@ -10,7 +10,8 @@ const NoMarks := preload("res://src/presentation/no_marks.gd")
 
 # A shot's puff is half as wide as a ball's.
 const SHOT_SHARE := 0.5
-# Of the full kick of its kind. A blow that counts gives about two thirds of that, so this stays under a third of it.
+# Of the full kick of its kind. `dull` in thunder.gd takes its share of that too, so this stays under a seventh of a
+# blow that counts.
 const BUMP := 0.18
 
 var marks := NoMarks.new()
@@ -44,4 +45,4 @@ func _on_deflected(enemy: Node3D, kind: String, _punch: float, _plating: float) 
 	marks.stamp(enemy, at, at.direction_to(ball), 1.0 if heavy else SHOT_SHARE)
 	if _ctx.camera != null and heavy:
 		var kick := float(EventKinds.weigh("enemy_struck", {"kind": kind, "strength": 1.0}).kick)
-		_ctx.camera.kick(ball.direction_to(at), kick * float(_juice.punch_preset().bump_kick) * BUMP * Thunder.share(false, "kick"))
+		_ctx.camera.kick(ball.direction_to(at), kick * float(_juice.punch_preset().bump_kick) * BUMP * Thunder.share(false, "dull"))

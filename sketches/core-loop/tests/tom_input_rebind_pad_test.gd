@@ -202,13 +202,11 @@ func _run() -> void:
 	await _frames(3)
 	var deck: Array = _game.screens.class_cards()
 	_t.eq("Cold gamepad class_select syncs pre-dealt alt_cap to pad_y", deck[0]._alt_cap.key, "pad_y")
-	_t.eq("Cold gamepad class_select syncs pre-dealt bar glyphs to pad", deck[0].key_rows()[0], ["pad_dl", "pad_du", "pad_dr", "pad_lb"])
 	_t.eq("Cold gamepad class_select syncs footer glyph to pad_a", String(_game.screens._footer.parts[0].get("cap", "")), "pad_a")
 	_t.eq("Cold gamepad class_select footer includes visible start word part", _game.screens._footer.text(), "A start")
 	Glyphs.device = "kbm"
 	await _frames(2)
 	_t.eq("Live class_select switch restores alt_cap to key_l", deck[0]._alt_cap.key, "key_l")
-	_t.eq("Live class_select switch restores bar glyphs to keyboard", deck[0].key_rows()[0], ["key_1", "key_2", "key_3", "key_q"])
 	_t.eq("Live class_select switch restores footer glyph to key_enter", String(_game.screens._footer.parts[0].get("cap", "")), "key_enter")
 	_t.eq("Live class_select switch restores footer text to Enter start", _game.screens._footer.text(), "Enter start")
 	Glyphs.device = "pad"

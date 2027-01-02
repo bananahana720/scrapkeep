@@ -274,8 +274,6 @@ func setup(game_ref) -> void:
 	_breath_row.visible = false
 	_breath_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_child(_breath_row)
-	if not game.has_method("use_staged_boot") or not game.use_staged_boot():
-		_ensure_camp()
 	bind_hud()
 	_ending = VBoxContainer.new()
 	_ending.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -378,7 +376,20 @@ func bind_run_moments() -> void:
 	game.run_moments.page_ready.connect(_show_comic_page)
 
 
+# Under the loading card the title opens on its name and Play alone, once its yard stands. A menu that came up before the
+# yard keeps every choice: a player may already be using it.
+func _open_compact() -> void:
+	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
+	if not stage_live or not game.has_meta(&"intro_hold") or game.flow.continue_ready or game.flow.saved_run_cause != "":
+		return
+	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
+	if not reduced:
+		_set_compact_title(true)
+
+
 func on_title_stage_ready() -> void:
+	if _state == "title" and not game.use_staged_boot():
+		_open_compact()
 	if _dawn_backdrop.visible and _boarding < 0:
 		_dawn_fade = create_tween()
 		_dawn_fade.tween_property(_dawn_backdrop, "modulate:a", 0.0, PICTURE_FADE_S)
@@ -510,7 +521,6 @@ func _ensure_jukebox() -> Variant:
 		_jukebox_node = (load(JUKEBOX_PAGE_PATH) as Script).new()
 		_jukebox_node.visible = false
 		_jukebox_node.sleeve_chosen.connect(_spin_toggle)
-		_jukebox_node.play_button.pressed.connect(_spin_focused)
 		for i in 3:
 			_jukebox_node.detent_button(i).pressed.connect(_press.bind("key_%d" % (i + 1)))
 		_jukebox_node.back.pressed.connect(_press.bind("key_j"))
@@ -653,10 +663,7 @@ func _on_flow_changed(state: String) -> void:
 			_action("settings", "key_g", "Settings")
 			_action("help", "key_h", "Help")
 			_action("quit", "key_esc", "Quit")
-			var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
-			var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
-			if stage_live and game.has_meta(&"intro_hold") and not game.flow.continue_ready and game.flow.saved_run_cause == "" and not reduced:
-				_set_compact_title(true)
+			_open_compact()
 			_stamp()
 			_announce_ready()
 			if game.flow.saved_run_cause != "":
@@ -1283,7 +1290,7 @@ func toggle_jukebox() -> void:
 	_hide_page(_camp_node)
 	_jukebox.visible = true
 	_refresh_jukebox()
-	_show("MOSS'S JUKEBOX", Palette.AMBER, "")
+	_show("", Palette.AMBER, "")
 	_jukebox.focus_first()
 	_sync_walk()
 	_fade(true)
@@ -2431,15 +2438,6 @@ func _notification(what: int) -> void:
 		_drop_deck()
 
 
-func _level_text(row: Array) -> void:
-	for pick in [func(c): return c.name_label(), func(c): return c.role_label(), func(c): return c.fantasy_label()]:
-		var tallest := 0.0
-		for card in row:
-			tallest = maxf(tallest, pick.call(card).get_combined_minimum_size().y)
-		for card in row:
-			pick.call(card).custom_minimum_size.y = tallest
-
-
 func _queue_level() -> void:
 	_level_tries = LEVEL_TRIES
 	if not get_tree().process_frame.is_connected(_level_cards):
@@ -2456,10 +2454,10 @@ func _level_cards() -> void:
 	get_tree().process_frame.disconnect(_level_cards)
 	if not ready:
 		return
-	_level_text(row.filter(func(c): return c.role_label() != null))
 	var spill: float = row.reduce(func(m, c): return maxf(m, c.overflow()), 0.0)
 	for card in row:
 		card.shrink_preview(spill)
+	_choices.settle()
 
 
 func body_text() -> String:
