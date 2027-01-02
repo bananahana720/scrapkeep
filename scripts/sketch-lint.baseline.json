@@ -4333,7 +4333,7 @@
     "sketches/core-loop/src/world/activities.gd": 1,
     "sketches/core-loop/src/world/ambush_altar.gd": 3,
     "sketches/core-loop/src/world/arrival_gates.gd": 1,
-    "sketches/core-loop/src/world/bet_crate.gd": 3,
+    "sketches/core-loop/src/world/bet_crate.gd": 2,
     "sketches/core-loop/src/world/bowl_approach.gd": 6,
     "sketches/core-loop/src/world/camp_kit.gd": 2,
     "sketches/core-loop/src/world/camp_lamps.gd": 2,

@@ -59,6 +59,10 @@ var _left := -GRACE_S
 var _boosted_ago := INF
 var _asked := 0.0
 var _lit := 0.0
+var _glow := -1.0
+var _latch_up := INF
+# From farther than this no ball is asked and none touches the cage.
+var _sees_m := 0.0
 var _rest := 0.0
 var _hung: Node3D
 var _gate: Node3D
@@ -118,6 +122,7 @@ func setup(site: Node3D, prize: Node3D, side_x: float, top: float, deep: float, 
 		add_child(plate, true)
 	_half = side_x
 	_key = Vector3(0.0, top + PLATE_UP_M, face_z)
+	_sees_m = ASK_FAR_M + _half + _key.length() + _hung.position.length() + SWING_REACH + Lean.LEAVE_M
 
 
 # The player has just boosted.
@@ -170,18 +175,26 @@ func give() -> void:
 func step(delta: float, ball: Vector3, velocity: Vector3, sprints := false) -> void:
 	_left = COUNTS_S if sprints and armed() else maxf(-GRACE_S, _left - delta)
 	_boosted_ago += delta
-	_asked = ASKED_S if asks(ball, velocity) else _asked - delta
+	var far := ball.distance_squared_to(global_position) > _sees_m * _sees_m
+	_asked = ASKED_S if not far and asks(ball, velocity) else _asked - delta
 	_count_boost()
 	_rest = maxf(0.0, _rest - delta)
-	var touch := _swing.touched(ball - cage_place(), velocity, SWING_REACH, SWING_REACH)
+	var touch := 0.0 if far else _swing.touched(ball - cage_place(), velocity, SWING_REACH, SWING_REACH)
 	if touch > 0.0:
 		_swing.knock(global_basis.inverse() * velocity, touch)
 	_swing.step(delta)
 	_lit = move_toward(_lit, 1.0 if armed() else 0.0, delta / LIT_S)
-	_picture.emission_energy_multiplier = FlashGuard.emit(lerpf(REST_LIT, LIT, _lit))
+	# A material is told only what has changed: each word to it goes to the renderer.
+	var glow := FlashGuard.emit(lerpf(REST_LIT, LIT, _lit))
+	if glow != _glow:
+		_glow = glow
+		_picture.emission_energy_multiplier = glow
 	if not open and _latch != null:
 		var shakes := 0.0 if MotionPrefs.reduced_motion else RATTLE_RAD * _rest / REST_S * sin(_rest * RATTLE_HZ * TAU)
-		_latch.rotation.z = LATCH_UP * _lit + shakes * (1.0 - _lit)
+		var up := LATCH_UP * _lit + shakes * (1.0 - _lit)
+		if up != _latch_up:
+			_latch_up = up
+			_latch.rotation.z = up
 
 
 # Where the boost's key stands on the screen.

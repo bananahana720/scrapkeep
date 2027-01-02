@@ -1962,6 +1962,9 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 func _close_rim(l: Dictionary, share: float) -> void:
 	var closers: Array = l["closers"]
 	var shut := int(share * closers.size() + 0.001)
+	if shut == l["shut"]:
+		return
+	l["shut"] = shut
 	for i in closers.size():
 		(closers[i] as MeshInstance3D).visible = i < shut
 
@@ -2102,7 +2105,7 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 	var item := {"spec": spec, "body": body, "home": home, "needle": needle, "cycle": null,
 		"plate": plate_view, "layer": body.collision_layer, "weigh": _weighing(spec).duplicate(), "rested": 0.0, "laden": false, "still": false}
 	if not item["weigh"].is_empty():
-		item.merge({"foot": foot, "breath": 0.0})
+		item.merge({"foot": foot, "breath": 0.0, "shut": -1})
 		item.merge(_build_rim(spec, foot))
 	return item
 
@@ -2200,8 +2203,12 @@ func _place_lift(l: Dictionary) -> void:
 	var body: AnimatableBody3D = l["body"]
 	# A weighed lift at rest is solid to nothing: a ball rolls on the ground it lies in, not on a lip over it.
 	if not l["weigh"].is_empty():
-		body.collision_layer = l["layer"] if ext > 0.0 else 0
-	body.transform = Transform3D(Basis.IDENTITY, (l["home"] as Vector3) + Vector3.UP * float(l["spec"]["rise"]) * ext)
+		var layer: int = l["layer"] if ext > 0.0 else 0
+		if body.collision_layer != layer:
+			body.collision_layer = layer
+	var place := Transform3D(Basis.IDENTITY, (l["home"] as Vector3) + Vector3.UP * float(l["spec"]["rise"]) * ext)
+	if body.transform != place:
+		body.transform = place
 
 
 # Where a waiting lift throws whoever rolls onto it, and which way they land rolling. An empty heading disarms it.
@@ -3332,6 +3339,10 @@ func _attach_dial_beacon(needle: MeshInstance3D, at: Vector3) -> void:
 
 static func _needle(needle: MeshInstance3D, g: float) -> void:
 	var clamped := clampf(g, 0.0, 1.0)
+	var points: float = needle.get_meta(&"points", -1.0)
+	if points == clamped:
+		return
+	needle.set_meta(&"points", clamped)
 	needle.rotation.z = -lerpf(-2.1, 2.1, clamped)
 	var bmat: StandardMaterial3D = needle.get_meta("beacon_mat", null)
 	if bmat != null:

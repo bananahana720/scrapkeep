@@ -28,6 +28,8 @@ var lift := 0.0
 
 # Upright blocks: {"low", "high", "half": Vector2 across and deep}. The first one has a lid a ball can lie on.
 var _parts: Array[Dictionary] = []
+# No part of it reaches a ball farther off than this, on the level.
+var _reach_m := 0.0
 # (from, to) -> whether it may stand there, and the ground's height at a place.
 var _free: Callable
 var _ground: Callable
@@ -43,6 +45,9 @@ func _init(place: Vector3, turned: float, parts: Array[Dictionary], free: Callab
 	turn = turned
 	_home_turn = turned
 	_parts = parts
+	for part in parts:
+		var half: Vector2 = part["half"]
+		_reach_m = maxf(_reach_m, half.length() + Tuning.RADIUS + 0.01)
 	_free = free
 	_ground = ground
 
@@ -61,7 +66,10 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> float:
 	if not still():
 		_slide(delta)
 	_apart_s += delta
-	var dv := _meet(ball + velocity * delta, velocity, over_lid(ball))
+	var next := ball + velocity * delta
+	if Vector2(next.x - at.x, next.z - at.z).length_squared() > _reach_m * _reach_m:
+		return 0.0
+	var dv := _meet(next, velocity, over_lid(ball))
 	if dv < 0.0:
 		return 0.0
 	var fresh := _apart_s >= FRESH_S
