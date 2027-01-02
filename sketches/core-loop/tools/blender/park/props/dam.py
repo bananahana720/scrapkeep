@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit
-from kit import C, mix, tint
+from kit import C, mix, of, tint
 
 K = kit.Kit("dam", polish_opts={"detail": 1})
 
@@ -213,10 +213,10 @@ def survey_tripod(p, v, rng):
 V = kit.Vector if hasattr(kit, "Vector") else None
 from mathutils import Euler, Matrix, Vector
 
-PETROL, OXIDE = "365754", "9b513a"
-DUSK_BLUE = mix(PETROL, "bone", 0.35)
-FLOWER = "c9b45e"
-SILVER_LEAF = "8f9a78"
+PETROL, OXIDE = of("paint", "365754"), of("paint", "9b513a")
+DUSK_BLUE = of("cloth", mix(PETROL, "bone", 0.35))
+FLOWER = of("leaf", "c9b45e")
+SILVER_LEAF = of("leaf", "8f9a78")
 
 
 def wheel(p, x, y, zc, r, w, rng, rim="iron_light"):
@@ -387,14 +387,14 @@ def survey_tent(p, v, rng):
             for y in (-0.1, 1.7):
                 p.beam((-1.15 + sx * 0.35, y, 0.4), (-1.15 + sx * 0.35, y, 0.7), 0.06, "timber_dark")
         p.box((0.75, 1.85, 0.07), (-1.15, 0.8, 0.72), "canvas_dark", style="soft")
-        p.ico(0.42, (-1.15, 0.65, 0.88), "dry_grass", scale=(0.8, 1.7, 0.35), style="round")
+        p.ico(0.42, (-1.15, 0.65, 0.88), of("cloth", "dry_grass"), scale=(0.8, 1.7, 0.35), style="round")
         p.ico(0.17, (-1.15, 1.55, 0.88), "canvas", scale=(1.3, 0.9, 0.6), style="round")
         p.box((1.0, 0.8, 0.07), (0.8, 1.3, 0.95), "timber_pale")
         for sx in (-1, 1):
             for sy in (-1, 1):
                 p.beam((0.8 + sx * 0.42, 1.3 + sy * 0.32, 0.4), (0.8 + sx * 0.42, 1.3 + sy * 0.32, 0.95), 0.05, "timber_dark")
-        p.box((0.45, 0.32, 0.04), (0.6, 1.25, 1.0), "canvas", style="fine")
-        p.cyl(0.07, 0.12, (1.05, 1.5, 1.04), "canvas", segs=8, style="round")
+        p.box((0.45, 0.32, 0.04), (0.6, 1.25, 1.0), of("plain", "canvas"), style="fine")
+        p.cyl(0.07, 0.12, (1.05, 1.5, 1.04), of("plain", "canvas"), segs=8, style="round")
         p.cyl(0.1, 0.18, (0.35, 1.55, 1.07), "iron_light", segs=8, style="round")
         p.box((0.5, 0.06, 0.45), (1.2, 2.0, 1.3), "timber_dark")
         for sx in (-1, 1):
@@ -411,7 +411,7 @@ def survey_tent(p, v, rng):
             p.ico(r_, (x, y, 0.55 + r_ * sc[2] * 0.6), tint("canvas" if i % 2 else "canvas_dark", rng, 0.05),
                   scale=sc, rot=(0, 0, i), style="round")
         p.ico(0.5, (-0.4, -1.6, 0.5), "canvas_stain", scale=(1.6, 0.9, 0.4), style="round")
-        p.cyl(0.07, 0.12, (1.55, 0.4, 0.46), "canvas", segs=8, style="round")
+        p.cyl(0.07, 0.12, (1.55, 0.4, 0.46), of("plain", "canvas"), segs=8, style="round")
         p.cyl(0.1, 0.2, (1.4, -0.9, 0.51), "iron_light", segs=8, rot=(0, math.pi / 2, 0.4), style="round")
         for sx in (-1, 1):
             p.rod((sx * 1.9, -2.2, 0.4), (sx * 2.7, -2.0, 0.12), 0.03, "timber_grey", segs=5)
@@ -422,7 +422,7 @@ def survey_tent(p, v, rng):
             p.box((0.9, 0.14, 0.14), (1.9 * math.cos(a), 1.5 * math.sin(a) + 0.2, 0.55 + 0.3 * (i % 3)),
                   tint("canvas" if i % 2 else "canvas_dark", rng, 0.05), rot=(0.2, 0.3, a + 1.2), style="soft")
         for sx in (-1, 1):
-            p.ico(0.16, (0.8 + sx * 0.14, -1.9, 0.5), "timber_dark", scale=(0.7, 1.4, 0.7), style="round")
+            p.ico(0.16, (0.8 + sx * 0.14, -1.9, 0.5), of("cloth", "timber_dark"), scale=(0.7, 1.4, 0.7), style="round")
         p.torus(0.28, 0.05, (-0.6, 2.4, 0.14), "canvas_stain", major=12, minor=5)
         p.torus(0.2, 0.05, (-0.6, 2.4, 0.22), "canvas_stain", major=12, minor=5)
         p.cyl(0.14, 0.2, (1.7, 1.9, 0.44), "iron_light", segs=10, style="round")
@@ -450,7 +450,7 @@ def flood_staff(p, v, rng):
     ppos = T(0, 0, 0.35 + H / 2)
     p.box((0.62, 0.5, H), ppos, "concrete", rot=(0, lean, 0), style="hard_smooth")
     face = T(0, -0.27, 0.35 + H / 2)
-    p.box((0.46, 0.06, H - 0.2), face, "canvas", rot=(0, lean, 0), style="hard")
+    p.box((0.46, 0.06, H - 0.2), face, of("paint", "canvas"), rot=(0, lean, 0), style="hard")
     for i in range(1, 5):
         zc = 0.35 + 0.1 + i * 0.5
         p.box((0.46, 0.07, 0.12), T(0, -0.3, zc), "charcoal", rot=(0, lean, 0), style="hard")
@@ -458,7 +458,7 @@ def flood_staff(p, v, rng):
         if i % 2:
             p.box((0.12, 0.07, 0.2), T(0.08, -0.31, zc + 0.2), "charcoal", rot=(0, lean, 0), style="hard")
     for k, zc in enumerate((1.0, 1.65, 2.35)):
-        p.box((0.5, 0.08, 0.1), T(0, -0.31, 0.35 + zc), mix("timber_pale", "concrete_stain", 0.2 * k), rot=(0, lean, 0), style="hard")
+        p.box((0.5, 0.08, 0.1), T(0, -0.31, 0.35 + zc), mix(of("paint", C["timber_pale"]), "concrete_stain", 0.2 * k), rot=(0, lean, 0), style="hard")
         p.box((0.28, 0.06, 0.1), T(-0.36, -0.29, 0.35 + zc + 0.12), "bone", rot=(0, lean, 0), style="hard")
     p.box((0.74, 0.62, 0.2), T(0, 0, 0.35 + H + 0.1), "concrete_light", rot=(0, lean, 0), style="hard_smooth")
     if v == "c":
@@ -487,9 +487,9 @@ def stencil_post(p, v, rng):
         p.box((1.14, 0.06, 0.06), (bx, by - 0.12, 0.98), "rust", rot=(0.12, 0, 0.08), style="flat")
         for g in range(2):
             for k in range(4):
-                p.box((0.03, 0.03, 0.22), (bx - 0.35 + g * 0.4 + k * 0.06, by - 0.12, 0.68), "canvas", rot=(0.12, 0, 0.08), style="flat")
-            p.box((0.26, 0.03, 0.03), (bx - 0.28 + g * 0.4, by - 0.12, 0.68), "canvas", rot=(0.12, 0, 0.28), style="flat")
-        p.box((0.22, 0.04, 0.16), (bx + 0.3, by - 0.14, 0.4), "d9b44a", rot=(0.12, 0, 0.08), style="flat")
+                p.box((0.03, 0.03, 0.22), (bx - 0.35 + g * 0.4 + k * 0.06, by - 0.12, 0.68), of("paint", "canvas"), rot=(0.12, 0, 0.08), style="flat")
+            p.box((0.26, 0.03, 0.03), (bx - 0.28 + g * 0.4, by - 0.12, 0.68), of("paint", "canvas"), rot=(0.12, 0, 0.28), style="flat")
+        p.box((0.22, 0.04, 0.16), (bx + 0.3, by - 0.14, 0.4), of("paint", "d9b44a"), rot=(0.12, 0, 0.08), style="flat")
         return
     p.box((0.8, 0.8, 0.12), (0, 0, 0.06), "concrete_light", style="hard_smooth")
     p.box((0.52, 0.52, 0.9), (0, 0, 0.57), "concrete", style="hard_smooth")
@@ -498,7 +498,7 @@ def stencil_post(p, v, rng):
     pc = (0, -0.34, 0.75)
     rot = (0, 0, 0) if v == "a" else (0, tilt, 0.2)
     p.box((1.3, 0.1, 0.7), pc, "iron", rot=rot, style="hard_smooth")
-    p.box((1.18, 0.12, 0.58), pc, "canvas", rot=rot, style="hard")
+    p.box((1.18, 0.12, 0.58), pc, of("paint", "canvas"), rot=rot, style="hard")
     for row, widths in enumerate(((0.9, 0.7), (0.5, 0.3, 0.3), (0.9,))):
         x = -sum(widths) / 2 - 0.1 * (len(widths) - 1) / 2
         for wd in widths:
@@ -512,9 +512,9 @@ def stencil_post(p, v, rng):
     marks = {"a": 4, "b": 2}[v]
     for g in range(marks):
         for k in range(4):
-            p.box((0.03, 0.03, 0.26), (bx - 0.5 + g * 0.42 + k * 0.07, -0.16, 0.74), "canvas", rot=(0.14, 0, 0), style="flat")
-        p.box((0.32, 0.03, 0.03), (bx - 0.4 + g * 0.42, -0.16, 0.74), "canvas", rot=(0.14, 0, 0.2), style="flat")
-    p.cyl(0.04, 0.2, (bx + 0.7, -0.4, 0.04), "canvas", segs=6, rot=(0, math.pi / 2, 0.5), style="round")
+            p.box((0.03, 0.03, 0.26), (bx - 0.5 + g * 0.42 + k * 0.07, -0.16, 0.74), of("paint", "canvas"), rot=(0.14, 0, 0), style="flat")
+        p.box((0.32, 0.03, 0.03), (bx - 0.4 + g * 0.42, -0.16, 0.74), of("paint", "canvas"), rot=(0.14, 0, 0.2), style="flat")
+    p.cyl(0.04, 0.2, (bx + 0.7, -0.4, 0.04), of("plain", "canvas"), segs=6, rot=(0, math.pi / 2, 0.5), style="round")
 
 
 @K.kind("lunch_pail", hero=False, tags=[], variants="abc",
@@ -534,8 +534,8 @@ def lunch_pail(p, v, rng):
         p.cyl(0.292, 0.04, (px, py, 0.36), "iron", segs=12, style="hard")
         p.cyl(0.298, 0.045, (px, py, 0.60), "iron", segs=12, style="hard")
         p.cyl(0.28, 0.09, (px, py, 0.66), mix("iron_light", "rust", 0.25), segs=12, r2=0.19, style="hard_smooth")
-        p.box((0.06, 0.05, 0.12), (px, py - 0.28, 0.56), mix("bone", "rust", 0.42), style="hard")
-        p.box((0.06, 0.05, 0.12), (px, py + 0.28, 0.56), mix("bone", "rust", 0.42), style="hard")
+        p.box((0.06, 0.05, 0.12), (px, py - 0.28, 0.56), of("iron", mix("bone", "rust", 0.42)), style="hard")
+        p.box((0.06, 0.05, 0.12), (px, py + 0.28, 0.56), of("iron", mix("bone", "rust", 0.42)), style="hard")
         p.box((0.18, 0.06, 0.07), (px, py, 0.72), "timber_dark", style="hard")
         p.rod((px - 0.10, py, 0.71), (px - 0.20, py, 0.62), 0.018, "iron", segs=5)
         p.rod((px + 0.10, py, 0.71), (px + 0.20, py, 0.62), 0.018, "iron", segs=5)
@@ -545,7 +545,7 @@ def lunch_pail(p, v, rng):
         p.cyl(0.29, 0.06, (px + 0.42, py - 0.24, 0.07), "iron", segs=10, style="hard")
         p.box((0.14, 0.06, 0.06), (px + 0.42, py - 0.24, 0.12), "timber_dark", rot=(0, 0, 0.5), style="hard")
         p.box((0.26, 0.18, 0.04), (px - 0.30, py + 0.14, 0.29), "canvas_dark", rot=(0.08, -0.05, 0.4), style="hard")
-        p.box((0.12, 0.09, 0.03), (px - 0.44, py + 0.02, 0.285), "canvas", rot=(0, 0, 1.1), style="hard")
+        p.box((0.12, 0.09, 0.03), (px - 0.44, py + 0.02, 0.285), of("plain", "canvas"), rot=(0, 0, 1.1), style="hard")
     tx, ty = 0.40, -0.28
     if v == "c":
         # Upright ribbed verdigris vacuum thermos with bumper ring & knurled screw-cup cap (kept <= 1.17 m low tier)
@@ -553,7 +553,7 @@ def lunch_pail(p, v, rng):
         p.cyl(0.13, 0.32, (tx, ty, 0.46), "verdigris", segs=10, r2=0.122, style="hard_smooth")
         p.cyl(0.138, 0.032, (tx, ty, 0.41), mix("verdigris", "charcoal", 0.35), segs=10, style="hard")
         p.cyl(0.142, 0.09, (tx, ty, 0.65), "iron", segs=10, r2=0.13, style="hard")
-        p.cyl(0.115, 0.025, (tx, ty, 0.705), mix("bone", "rust", 0.42), segs=10, style="hard")
+        p.cyl(0.115, 0.025, (tx, ty, 0.705), of("iron", mix("bone", "rust", 0.42)), segs=10, style="hard")
     else:
         p.cyl(0.145, 0.05, (tx - 0.22, ty - 0.09, 0.30), "iron", segs=10, rot=(0, math.pi / 2, 0.4), style="hard")
         p.cyl(0.135, 0.48, (tx, ty, 0.30), "verdigris", segs=10, r2=0.125, style="hard_smooth", rot=(0, math.pi / 2, 0.4))
@@ -562,7 +562,7 @@ def lunch_pail(p, v, rng):
     # Chipped rolled-rim tin mug with dark coffee ring and D-handle
     p.cyl(0.105, 0.16, (cx, cy, 0.36), "iron_light", segs=10, r2=0.118, style="hard_smooth")
     p.cyl(0.126, 0.036, (cx, cy, 0.44), "charcoal", segs=10, style="hard")
-    p.cyl(0.095, 0.03, (cx, cy, 0.445), "timber_dark", segs=8, style="hard")
+    p.cyl(0.095, 0.03, (cx, cy, 0.445), of("plain", "timber_dark"), segs=8, style="hard")
     p.torus(0.068, 0.018, (cx + 0.125, cy, 0.36), "iron_light", rot=(math.pi / 2, 0, 0), major=8, minor=4)
     # Grounded dry-grass blades tucked tight behind the rock edge
     if v == "c":
@@ -579,7 +579,7 @@ def hat(p, loc, col, rot=(0, 0, 0), rng=None):
         story="A peg board of hard hats against the works wall, one fallen where its owner went home.")
 def hardhat_rack(p, v, rng):
     p = Sc(p, 1.35, lite=True)
-    cols = ["canvas", "bone", "canvas_dark", DUSK_BLUE, "canvas", "bone"]
+    cols = [of("paint", c) for c in ("canvas", "bone", "canvas_dark", DUSK_BLUE, "canvas", "bone")]
     p.box((3.0, 0.5, 1.7), (0, 0.3, 0.85), mix("concrete", "concrete_stain", 0.55), style="hard_smooth", jit=0.02)
     p.box((3.1, 0.6, 0.14), (0, 0.3, 1.74), mix("concrete_light", "concrete_stain", 0.4), style="hard_smooth", jit=0.02)
     p.box((3.02, 0.52, 0.35), (0, 0.3, 0.18), "concrete_dark", style="flat", jit=0.02)
@@ -603,7 +603,7 @@ def hardhat_rack(p, v, rng):
         p.cyl(0.04, 0.2, (x, -0.2, 1.05), "timber_dark", segs=6, rot=(math.pi / 2, 0, 0), style="round")
         if i < n:
             hat(p, (x, -0.38, 1.02), cols[i], rot=(0.3, 0, 0))
-    hat(p, (0.9, -1.0, 0.1), "canvas_dark", rot=(math.pi * 0.85, 0.2, 0.4))
+    hat(p, (0.9, -1.0, 0.1), of("paint", "canvas_dark"), rot=(math.pi * 0.85, 0.2, 0.4))
     p.ico(0.12, (1.4, -0.7, 0.05), "dry_grass", scale=(1.2, 0.8, 0.3), style="round")
     if v == "c":
         bush(p, -1.7, -0.7, 0.5, rng, n=5)
@@ -647,7 +647,7 @@ def cable_drum(p, v, rng):
         bush(p, 1.5, -1.5, 0.6, rng, n=8)
     cx, cy = (-1.25, 0.75) if v != "c" else (-1.25, 1.0)
     for k in range(3):
-        p.torus(0.5 - k * 0.1, 0.07, (cx, cy, 0.1 + k * 0.1), "canvas_stain" if v != "c" else "timber_grey", major=14, minor=5)
+        p.torus(0.5 - k * 0.1, 0.07, (cx, cy, 0.1 + k * 0.1), "canvas_stain" if v != "c" else of("cloth", "timber_grey"), major=14, minor=5)
     p.cyl(0.18, 0.1, (cx, cy, 0.08), "canvas_dark", segs=10, style="round")
     p.rod((cx + 0.3, cy, 0.12), (cx + 0.9, cy + 0.35, 0.1), 0.07, "canvas_stain", segs=6)
     if v != "c":
@@ -755,7 +755,7 @@ def laundry_line(p, v, rng):
         pts.append(q)
     for q0, q1 in zip(pts, pts[1:]):
         p.rod(tuple(q0), tuple(q1), 0.016, "canvas_stain", segs=4)
-    items = [(0.18, DUSK_BLUE, 0.0, 1.0), (0.38, "canvas", 0.1, 0.9), (0.6, "dry_grass", -0.1, 1.1), (0.8, "canvas_dark", 0.0, 0.8)]
+    items = [(0.18, DUSK_BLUE, 0.0, 1.0), (0.38, "canvas", 0.1, 0.9), (0.6, of("cloth", "dry_grass"), -0.1, 1.1), (0.8, "canvas_dark", 0.0, 0.8)]
     if v == "a":
         for t, col, rz, sz in items[:3]:
             shirt(p, tuple(a.lerp(b, t) - Vector((0, 0, sag * 4 * t * (1 - t)))), col, rz, sz)
@@ -775,7 +775,7 @@ def laundry_line(p, v, rng):
         p.box((0.6, 0.06, 0.8), (q.x, q.y, q.z - 0.42), "canvas_dark", rot=(0, 0.0, 0.0), style="soft")
         p.ico(0.35, (0.4, -1.0, 0.07), "canvas", scale=(1.4, 1.0, 0.25), style="round")
     else:
-        for i, (x, y, col) in enumerate(((0.2, -0.5, DUSK_BLUE), (-0.5, 0.6, "canvas"), (1.0, 0.1, "dry_grass"))):
+        for i, (x, y, col) in enumerate(((0.2, -0.5, DUSK_BLUE), (-0.5, 0.6, "canvas"), (1.0, 0.1, of("cloth", "dry_grass")))):
             p.ico(0.45, (x, y, 0.08 + 0.02 * i), col, scale=(1.2, 0.9, 0.25), rot=(0, 0, i * 1.1), style="round")
     p.ico(0.1, (0.0, -0.9, 0.05), "canvas_stain", scale=(1.6, 0.6, 0.4), style="round")
 
@@ -796,7 +796,7 @@ def sandbags(p, v, rng):
                 continue
             x, y = R * math.cos(ang), R * math.sin(ang) - R * 0.6
             jx = rng.uniform(-0.04, 0.04)
-            col = tint("canvas_stain" if (i + c) % 3 else "sandstone_pale", rng, 0.1)
+            col = tint("canvas_stain" if (i + c) % 3 else of("cloth", "sandstone_pale"), rng, 0.1)
             sink = 0.0
             if v == "c":
                 sink = rng.uniform(-0.04, 0.02)
@@ -879,8 +879,8 @@ K.kind("shift_table", tags=["machine"], variants="ab",
 CAST = mix(PETROL, "verdigris", 0.35)
 CAST_FIELD = mix(PETROL, "verdigris", 0.55)
 CAST_EDGE = mix(PETROL, "verdigris", 0.8)
-CHALK = "e6e3d6"
-ROPE = "b77843"
+CHALK = of("plain", "e6e3d6")
+ROPE = of("cloth", "b77843")
 PIPE = mix(OXIDE, "rust", 0.45)
 PIPE_DARK = mix(PIPE, "charcoal", 0.35)
 K.closed_lods |= {"intake_gantry", "takeoff_deck", "pump_elbow", "chalk_turn", "keeper_bunting"}
@@ -1088,13 +1088,13 @@ def keeper_bunting(p, v, rng):
         for k, (dz, col) in enumerate(((0.0, "bone"), (-0.7, "canvas"), (-1.35, "canvas_dark"))):
             p.box((0.06, 0.62, 0.72), (top[0] + 0.05, top[1] - 0.36 - 0.05 * k, top[2] - 0.45 + dz), col,
                   rot=(0.06 * k, 0.05, 0.08 * k), style="flat")
-        p.box((0.05, 0.9, 0.6), (top[0] - 0.02, top[1] + 0.52, top[2] - 0.4), "bone", rot=(0, 0, -0.1), style="flat")
+        p.box((0.05, 0.9, 0.6), (top[0] - 0.02, top[1] + 0.52, top[2] - 0.4), of("cloth", "bone"), rot=(0, 0, -0.1), style="flat")
         p.box((0.04, 0.12, 0.12), (top[0] - 0.02, top[1] + 0.95, top[2] - 0.36), OXIDE, style="flat")
     else:
         a = pole(-1.9, 0, 2.7, (0.1, 0.05))
         b = pole(1.9, 0.1, 2.5, (-0.12, -0.04))
         n = 7
-        cols = ("bone", "canvas", OXIDE, "bone", "canvas_dark", "bone", OXIDE)
+        cols = [of("cloth", c) for c in ("bone", "canvas", OXIDE, "bone", "canvas_dark", "bone", OXIDE)]
         prev = None
         for k in range(n + 1):
             t = k / n

@@ -1,0 +1,82 @@
+"""Last step for a thing that stands still: its files, their import settings, its row in the park's list and in the registry.
+
+It replaces the old model under the old file names. Prints what one place costs: triangles at each distance, and the pictures' memory."""
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+
+WORK, RECIPE = pathlib.Path(sys.argv[-2]), pathlib.Path(sys.argv[-1])
+GAME = pathlib.Path(__file__).resolve().parents[3]
+ROW = json.loads(RECIPE.read_text())
+FACTS = json.loads((WORK / "facts.json").read_text())
+PICTURES = ("color", "normal", "orm")
+# What the importer may not guess: packed for the card, all sizes kept, and which one is a relief.
+IMPORT = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/normal_map=%d
+mipmaps/generate=true
+detect_3d/compress_to=1
+"""
+
+
+def _write(path, data):
+    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+
+
+def _registry(rows, want):
+    """Writes into the row that has this id, or adds it."""
+    for row in rows:
+        if row["id"] == want["id"]:
+            row.update(want)
+            return
+    rows.append(want)
+
+
+def main():
+    to = GAME / "assets/models" / ROW["to"]
+    kind, home = to.name, to.parent
+    res = "res://" + str(home.relative_to(GAME)) + "/"
+    recipe = str(RECIPE.resolve().relative_to(GAME))
+    kit_file, fragment = home / "manifest.json", GAME / ("assets/registry.d/park_props_%s.json" % home.name)
+    kit, registry = json.loads(kit_file.read_text()), json.loads(fragment.read_text())
+    loader = next(row["loader"] for row in registry["assets"] if row["path"].startswith(res + kind + "_"))
+    for picture in PICTURES:
+        name = "%s_t_%s.jpg" % (kind, picture)
+        shutil.copyfile(WORK / (picture + ".jpg"), home / name)
+        settings = home / (name + ".import")
+        if not settings.exists():
+            settings.write_text(IMPORT % (picture == "normal"))
+        note = "Worn by %s in every state, near and middle." % kind
+        _registry(registry["assets"], {"id": "dprop_%s_%s_t_%s" % (home.name, kind, picture), "path": res + name, "class": "texture", "ships": True, "loader": loader, "provenance": {"recipe": recipe, "notes": note}})
+    held = kit["kinds"][kind]["class"]
+    for state, facts in FACTS["states"].items():
+        variant = kit["kinds"][kind]["variants"][state]
+        variant.pop("perch", None)
+        variant.update(tris=facts["tris"], radius=facts["radius"], height=facts["height"], pictured=True)
+        if "perch" in facts:
+            variant["perch"] = facts["perch"]
+        for level, tris in enumerate(facts["tris"]):
+            name = "%s_%s%s" % (kind, state, "_lod%d" % level if level else "")
+            shutil.copyfile(WORK / (name + ".glb"), home / (name + ".glb"))
+            low, high = facts["bounds"][level]
+            size = [round(b - a, 4) for a, b in zip(low, high)]
+            note = "%s variant %s LOD%d (%d tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py." % (kind, state, level, tris)
+            _registry(registry["assets"], {"id": "dprop_%s_%s" % (home.name, name), "path": res + name + ".glb", "class": held if level == 2 or held != "dress_prop" else "dress_prop_pictured", "provenance": {"recipe": recipe, "notes": note}, "bounds": {"min": low, "max": high, "size": size}})
+    _write(kit_file, kit)
+    _write(fragment, registry)
+    subprocess.run([sys.executable, str(GAME / "tools/fold_registry.py")], check=True, stdout=subprocess.DEVNULL)
+    side = FACTS["picture"]
+    memory = side * side * (0.5 + 1.0 + 0.5) * 4 / 3 / 2**20  # BC1, BC5, BC1, with all smaller sizes
+    print(json.dumps({"name": kind, "triangles": FACTS["states"]["a"]["tris"], "pictures_mb": round(memory, 1), "draws_for_each_state_and_block": 1}))
+
+
+main()
