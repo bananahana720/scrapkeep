@@ -25,14 +25,14 @@ func _initialize() -> void:
 	for id: String in SfxBank.DANGER_SOUNDS:
 		if id.begins_with("warn_") or id.begins_with("threat_t"):
 			ids[id] = true
-	t.check("the warnings are found", ids.size() > 25, "%d" % ids.size())
+	var _found := t.check("the warnings are found", ids.size() > 25, "%d" % ids.size())
 	for id: String in ids:
 		var best := over_band(SfxBank.from_source(id), SfxBank.trim_db(id))
-		t.check("%s stands over a full band on three thirds side by side" % id, best > 0.0, "%.1f dB" % best)
+		var _seen := t.check("%s stands over a full band on three thirds side by side" % id, best > 0.0, "%.1f dB" % best)
 	var thin := PackedFloat32Array()
 	for i in int(0.3 * SfxBank.RATE):
-		thin.append(0.9 * sin(TAU * 1260.0 * i / SfxBank.RATE))
-	t.check("one thin tone does not", over_band(thin, 0.0) < 0.0, "%.1f dB" % over_band(thin, 0.0))
+		var _more := thin.append(0.9 * sin(TAU * 1260.0 * i / SfxBank.RATE))
+	var _thin := t.check("one thin tone does not", over_band(thin, 0.0) < 0.0, "%.1f dB" % over_band(thin, 0.0))
 	quit(t.verdict())
 
 
@@ -81,7 +81,7 @@ static func _third_db(x: PackedFloat32Array, hz: float) -> float:
 	var y := x
 	for pass_index in 2:
 		var out := PackedFloat32Array()
-		out.resize(y.size())
+		var _sized := out.resize(y.size())
 		var x1 := 0.0
 		var x2 := 0.0
 		var y1 := 0.0
