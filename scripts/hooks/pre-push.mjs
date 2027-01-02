@@ -6,10 +6,11 @@ import os from "node:os";
 import path from "node:path";
 import { judgeRuns, readRuns, saySha } from "../ci-state.mjs";
 import { filterFormatTargets } from "../ci/format-changed.mjs";
+import { isMeasured } from "../ci/size-limits.mjs";
 import { lastPushed, localCommits, refusePush } from "../commit-identity.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { REPO_ROOT, isMain } from "../lib/cli.mjs";
-import { gitLines } from "../lib/git.mjs";
+import { gitLines, gitOptional } from "../lib/git.mjs";
 import { holdsNeverPublic } from "../lib/never-public.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
 import { takePlace } from "../lib/push-places.mjs";
@@ -19,6 +20,7 @@ import { NOT_COMPLETE } from "../load-check.mjs";
 import { lostAssets } from "../merge-lost-assets.mjs";
 
 const root = REPO_ROOT;
+const TRUNK_HERE = "origin/t3/trunk";
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 export const HOOK_BUDGET_S = 60;
 export const HIGH_LOAD_RATIO = 0.5;
@@ -376,6 +378,17 @@ export function executeHookPlan(
     if (!r.ok) ok = false;
   }
 
+  if (plan.sizesAgainst) {
+    ranLabels.push("size-limits");
+    const r = runStep(
+      "size-limits",
+      process.execPath,
+      [path.join(cwd, "scripts/ci/size-limits.mjs"), "--base", plan.sizesAgainst],
+      { cwd, spawn },
+    );
+    if (!r.ok) ok = false;
+  }
+
   if (plan.goneSince) {
     ranLabels.push("gone-names");
     const r = runStep(
@@ -536,6 +549,11 @@ if (isMain(import.meta.url)) {
     }
 
     const plan = planHookChecks(files);
+    if (
+      files.some(isMeasured) &&
+      gitOptional(["rev-parse", "--verify", "-q", TRUNK_HERE], { cwd: root })
+    )
+      plan.sizesAgainst = TRUNK_HERE;
     // quirk: a merge of the trunk changes hundreds of scripts that were loaded when they were
     // quirk: pushed there, so only what these commits wrote themselves is loaded again.
     // quirk: a merge can take a name away or bring a use of one, with no script of its own written.
