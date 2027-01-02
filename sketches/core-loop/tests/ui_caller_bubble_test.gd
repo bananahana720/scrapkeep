@@ -154,13 +154,13 @@ func _run() -> void:
 			silent.append(machine)
 	var _b15: bool = _t.check("B15 every one of them is heard outside a fight", silent.is_empty(), "silent: %s" % [silent])
 	var busy: Node = _game.ctx.screen_busy
-	busy.set("_blows_for", 1.0)
+	_game.ctx.events.fight_phase_changed.emit("test_fight", 1, 2)
 	audio_node.call("clear_sound_gap")
 	bubble_node.say_line("fleet_chaser", "Lane clear.")
 	var _b16: bool = _t.check("B16 in a fight a machine's words are read and not heard", tile_node.visible and not tile_node.talking())
 	bubble_node.say_line("dam_judge", "Lane clear.")
 	var _b17: bool = _t.check("B17 in a fight a neighbour is still heard", tile_node.talking())
-	busy.set("_blows_for", 0.0)
+	busy.call("fight_over")
 
 	_bubble._present("nobody_drew_this", "Hello.", 0.0)
 	_t.check("B5 a speaker nobody drew keeps the plain bubble", _bubble.caller() == "" and not tile.visible and label.text == "nobody_drew_this: Hello."
