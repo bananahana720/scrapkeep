@@ -50,7 +50,7 @@ func _initialize() -> void:
 	@warning_ignore("return_value_discarded")
 	_t.check("a standing ball: with a drop in reach of every way, the most room wins", out.is_equal_approx(FIRST_SIDE), str(out))
 
-	var bank := func(at: Vector3) -> float: return at.x * BANK
+	var bank := func(place: Vector3) -> float: return place.x * BANK
 	out = _way_left({BACK: INF, FIRST_SIDE: 3.0}, bank)
 	@warning_ignore("return_value_discarded")
 	_t.check("a standing ball on a bank: a level way wins over a climb", out.is_equal_approx(FIRST_SIDE), str(out))

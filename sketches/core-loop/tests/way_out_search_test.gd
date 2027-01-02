@@ -73,5 +73,6 @@ func _initialize() -> void:
 				step * TICK, Callable(), Vector3.ZERO, rolls)["dir"]
 		if not rolls.call(ball, ball + arrow * WALLED_RING_M):
 			into.append(i)
+	@warning_ignore("return_value_discarded")
 	_t.check("no arrow points at a wall because a way beside it is free", into.is_empty(), "into it %d of %d" % [into.size(), TURNS])
 	quit(_t.verdict())
