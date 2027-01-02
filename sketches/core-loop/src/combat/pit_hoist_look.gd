@@ -30,9 +30,10 @@ const STONES := [
 	"res://assets/models/rubble/w2_block_c_lod2.glb",
 ]
 
-# The far shapes of a stone: how often an octahedron is split, and how far its outline may then lie off the stone's.
+# The far shape of a stone: how often an octahedron is split, and how far its outline may then lie off the stone's. Not
+# split at all it is so much smaller than the stone that the heap under it shows at any distance.
 # A stone in a heap is up to 1.75 times as big and the engine does not know, so that is in the number.
-const FAR_STONES := {1: 0.45, 0: 1.2}
+const FAR_STONES := {1: 0.45}
 
 static var _park_rock := Callable()
 static var _stone_meshes := {}
