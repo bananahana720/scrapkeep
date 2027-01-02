@@ -66,7 +66,8 @@ func _beside_another() -> void:
 		await _look()
 		_hold(HOLD_S)
 		var heard: Array[String] = [_pack()]
-		(fighters[OTHER if crane_first else CRANE] as Node3D).free()
+		var goes: Node3D = fighters[OTHER if crane_first else CRANE]
+		goes.free()
 		_hold(HOLD_S)
 		heard.append(_pack())
 		var events: GameEvents = game.events
