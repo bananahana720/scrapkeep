@@ -1,0 +1,113 @@
+extends SceneTree
+# guards: src/ui/hud.gd _step_back quiet _step_ride _clear_for_scene
+
+const Game := preload("res://src/game.gd")
+const Hud := preload("res://src/ui/hud.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Events := preload("res://src/core/game_events.gd")
+const Flow := preload("res://src/core/flow.gd")
+const Carry := preload("res://src/core/ball_carry.gd")
+const Ctx := preload("res://src/core/context.gd")
+const T := preload("res://tests/support/t.gd")
+
+# The upgrade cards, a ride and a boss's scene each clear a part of the display. It goes and comes back in steps, not
+# in one picture, also in a paused game; and what two of them hide stays away until both have let go.
+
+@warning_ignore_start("return_value_discarded")
+
+const FIRST := 2
+const SOON := 12
+const SLOW := 30
+const RIDE_TAIL := 60
+
+var _t := T.new("hud_steps_back_test")
+var _game: Game
+var _hud: Hud
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	_run.call_deferred()
+
+
+func _frames(count: int) -> void:
+	for i: int in count:
+		await process_frame
+
+
+func _seen(part: String) -> float:
+	var item: CanvasItem = _hud.get(part)
+	return item.modulate.a
+
+
+func _run() -> void:
+	while _game.flow == null:
+		await process_frame
+	await _frames(5)
+	var ctx: Ctx = _game.ctx
+	ctx.calm = true
+	var player: Node = _game.player
+	player.set("source", Intent.Scripted.new())
+	var flow: Flow = _game.flow
+	flow.press_start()
+	flow.choose_class(0)
+	await _frames(60)
+	_hud = _game.hud
+	await _cards()
+	await _two_at_once()
+	quit(_t.verdict())
+
+
+func _cards() -> void:
+	_t.eq("the gauges are seen in play", _seen("_instruments"), 1.0)
+	paused = true
+	_hud.quiet(true)
+	await _frames(FIRST)
+	var going := _seen("_instruments")
+	_t.check("the gauges start to go at once, and not in one picture", going > 0.0 and going < 1.0, "%.2f" % going)
+	_t.eq("the marks at the edge go with them", _seen("edge_markers"), going)
+	_hud.quiet(false)
+	await _frames(FIRST)
+	_t.check("called back half way, they turn round from where they are", _seen("_instruments") > going - 0.01, "%.2f to %.2f" % [going, _seen("_instruments")])
+	await _frames(SOON)
+	_t.eq("and are whole again", _seen("_instruments"), 1.0)
+	_hud.quiet(true)
+	await _frames(SOON)
+	_t.eq("under the cards they are gone", _seen("_instruments"), 0.0)
+	_hud.quiet(false)
+	await _frames(SOON)
+	_t.eq("after the cards they are back", _seen("_instruments"), 1.0)
+	paused = false
+
+
+func _two_at_once() -> void:
+	var events: Events = _game.events
+	var ctx: Ctx = _game.ctx
+	var carry: Carry = ctx.carry
+	events.quiet_scene.emit(true)
+	await _frames(SLOW)
+	_t.eq("a scene has the whole picture", _seen("_instruments"), 0.0)
+	_hud.quiet(true)
+	await _frames(SOON)
+	_hud.quiet(false)
+	await _frames(SOON)
+	_t.eq("cards that close in a scene do not bring the gauges into it", _seen("_instruments"), 0.0)
+	events.quiet_scene.emit(false)
+	await _frames(SLOW)
+	_t.eq("the scene's end brings them", _seen("_instruments"), 1.0)
+
+	carry.let_go.emit()
+	await _frames(SOON + FIRST)
+	_t.eq("on a ride the job line is away", _seen("_heading"), 0.0)
+	events.quiet_scene.emit(true)
+	await _frames(SLOW)
+	carry.let_go.emit()
+	events.quiet_scene.emit(false)
+	await _frames(SLOW)
+	_t.eq("a scene that ends on a ride leaves the radio's line away", _seen("_corner_chip"), 0.0)
+	await _frames(RIDE_TAIL)
+	_t.eq("the ride's end brings the job line", _seen("_heading"), 1.0)
+	_t.eq("and the radio's line", _seen("_corner_chip"), 1.0)
