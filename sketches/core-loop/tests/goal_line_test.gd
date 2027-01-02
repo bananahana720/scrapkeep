@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60 timeout=600s
+# smoke: fixed-fps=60 timeout=400s
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -17,14 +17,23 @@ const T := preload("res://tests/support/t.gd")
 #
 # Then a ball rolls down each park's own road to the Warden and touches nothing. Wherever the lamp moves to while it shows
 # the park, the new place is near, on the way to the Warden, before the ball and no long way round. No rock stands before
-# the first one. What the ball has passed for good is let go of. `--seed=N` rides another draw.
+# the first one. What the ball has passed for good is let go of. `--seed=N` rides another draw in all six parks.
+#
+# It is told over four files: two draws of three parks each. This one holds the ground alone as well.
 #
 # PLANT --plant-no-first-stop -> [park_sinkhole: nothing stands between the start and the first lamp]
 # PLANT --plant-no-road-stop -> [park_pit 11: every place the lamp shows is near]
 # PLANT --plant-no-road-stop -> [park_pit 11: no rock stands before the first place the lamp shows]
-# PLANT --plant-looks-back -> [park_sinkhole 11: every place the lamp shows lies before the ball]
 # PLANT --plant-holds-on -> [park_dam 11: what the ball has passed is let go of]
 
+const Shares := preload("res://tests/support/shares.gd")
+# What each file rides: which draw, and the how-many-eth of the parks that show themselves first.
+const SHARES := {
+	"goal_line_test": ["11 1", "11 2", "11 3"],
+	"goal_line_far_test": ["11 4", "11 5", "11 6"],
+	"goal_line_draw_test": ["5 1", "5 2", "5 3"],
+	"goal_line_far_draw_test": ["5 4", "5 5", "5 6"],
+}
 const STEP_M := 1.0
 # Ground that climbs this much over FACE_M is a face the ball does not roll up.
 const FACE_RISE := 3.0
@@ -34,6 +43,7 @@ const FACE_M := 3
 const BEHIND_M := 120
 const TOP_M := 12
 const SEEDS := [11, 5]
+const PARKS_RIDDEN := 6
 # The Islands' decks lie farther apart than this, and their row says how far.
 const NEAR_M := 400.0
 const RIDE_MPS := 28.0
@@ -46,7 +56,7 @@ const ROUND_M := 20.0
 # The lamp follows a guard on its feet. Only a farther jump is a new place.
 const JUMP_M := 10.0
 
-var _t := T.new("goal_line_test")
+var _t := T.new(Shares.suite(self))
 var _game
 
 
@@ -56,8 +66,14 @@ func _initialize() -> void:
 
 
 func _go() -> void:
-	_rule()
-	_first_places()
+	if Shares.suite(self) == "goal_line_test":
+		var all := []
+		for run_seed: int in SEEDS:
+			for park in PARKS_RIDDEN:
+				all.append("%d %d" % [run_seed, park + 1])
+		Shares.check_whole(_t, SHARES, all)
+		_rule()
+		_first_places()
 	await _rides()
 	_game.queue_free()
 	quit(_t.verdict())
@@ -90,10 +106,13 @@ func _rides() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
+	var mine: Array = SHARES[Shares.suite(self)]
 	var seeds := SEEDS.duplicate()
+	var every := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
 			seeds = [int(arg.trim_prefix("--seed="))]
+			every = true
 	var ridden := 0
 	for stage in range(1, ParkDefs.COUNT + 1):
 		var id := String(ParkDefs.of(stage).get("map", ""))
@@ -101,8 +120,9 @@ func _rides() -> void:
 			continue
 		ridden += 1
 		for run_seed in seeds:
-			await _ride(stage, id, run_seed)
-	_t.eq("six parks show themselves first", ridden, 6)
+			if every or "%d %d" % [run_seed, ridden] in mine:
+				await _ride(stage, id, run_seed)
+	_t.eq("six parks show themselves first", ridden, PARKS_RIDDEN)
 
 
 func _ride(stage: int, id: String, run_seed: int) -> void:
