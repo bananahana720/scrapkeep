@@ -39,6 +39,7 @@ var _carry := 0.0
 var _side := 1.0
 var _rng := RandomNumberGenerator.new()
 var _finish := -1
+var _firm := false
 var _weight := 0.0
 var _wet := false
 var _scrape := 0.0
@@ -131,6 +132,7 @@ func clear() -> void:
 	_side = 1.0
 	_rng.seed = FxLibrary.SEED
 	_finish = -1
+	_firm = false
 	_weight = 0.0
 	_wet = false
 	_scrape = 0.0
@@ -199,6 +201,7 @@ func _finish_roll(roll: RollResponse) -> void:
 	if not is_equal_approx(_weight, roll.weight):
 		_weight = roll.weight
 		_settled = false
+	_firm = roll.firm
 	var tone := roll.spray_tone()
 	if tone != _tone:
 		_tone = tone
@@ -334,7 +337,7 @@ func _end_spray() -> void:
 # A thin veil bridges the foot to the separating puffs. Project it with the
 # shadow so it rides the bank even during a short skip between contacts.
 func _spray(stride: float, velocity: Vector3, scour: float) -> void:
-	if scour <= 0.0 or _finish not in LOOSE or stride <= 0.0:
+	if scour <= 0.0 or not (_finish in LOOSE or _firm) or stride <= 0.0:
 		_end_spray()
 		return
 	_spray_length = minf(SPRAY_LENGTH, _spray_length + stride)

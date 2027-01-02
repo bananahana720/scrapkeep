@@ -130,6 +130,40 @@ class WakeDriver:
 				body.step_lod_due(delta, Engine.get_physics_frames())
 
 
+# The longest wait between two decisions, in ticks: of runners that kept their rank meanwhile, and of those that did not.
+class Gaps:
+	var longest := 0
+	var longest_moved := 0
+	var _runners: Array
+	var _decided: Array[float] = []
+	var _ticks: Array[int] = []
+	var _ranks: Array[int] = []
+	var _moved: Array[bool] = []
+
+	func _init(runners: Array) -> void:
+		_runners = runners
+		for runner: Runner in runners:
+			_decided.append(runner.decision_s)
+			_ticks.append(0)
+			_ranks.append(runner.lod_tier)
+			_moved.append(false)
+
+	func look() -> void:
+		for i in _runners.size():
+			var runner: Runner = _runners[i]
+			_ticks[i] += 1
+			_moved[i] = _moved[i] or runner.lod_tier != _ranks[i]
+			_ranks[i] = runner.lod_tier
+			if _moved[i]:
+				longest_moved = maxi(longest_moved, _ticks[i])
+			else:
+				longest = maxi(longest, _ticks[i])
+			if runner.decision_s != _decided[i]:
+				_decided[i] = runner.decision_s
+				_ticks[i] = 0
+				_moved[i] = false
+
+
 class Crowd:
 	extends Combat
 	func step(delta: float, runners: Array) -> void:
@@ -178,25 +212,26 @@ func _run() -> void:
 		for tick in 24:
 			await physics_frame
 			crowd.step(dt, runners)
-		var near := runners.filter(func(runner): return runner.lod_tier == Enemy.LodTier.NEAR)
+		var near := runners.filter(func(runner: Enemy) -> bool: return runner.lod_tier == Enemy.LodTier.NEAR or runner.is_whole())
 		t.eq("all close bodies are present at %d Hz" % hz, near.size(), 24)
 		var start := near.map(func(runner): return runner.position.x)
-		var clocks := near.map(func(runner): return runner.decision_s)
+		var gaps := Gaps.new(near)
 		for runner in near:
 			runner.soak(0.5)
 		var error := 0.0
 		for tick in hz:
 			await physics_frame
 			crowd.step(dt, runners)
+			gaps.look()
+			# From some 2 m before the wall on each takes its own steps, which this driver sees a tick later.
 			for i in near.size():
-				error = maxf(error, absf(near[i].position.x - start[i] - (tick + 1) * 3.0 * dt))
+				error = maxf(error, absf(near[i].position.x - start[i] - (tick + 1) * 3.0 * dt) - (3.0 * dt if tick >= int(hz * 0.6) else 0.0))
 			if tick == int(hz / 3):
 				t.check("every runner shows the active frost at %d Hz" % hz, near.all(func(runner): return runner.diegetic_status_active("frost")))
 		t.check("all frost clears at %d Hz" % hz, near.all(func(runner): return not runner.diegetic_status_active("frost")))
-		var clock_error := 0.0
-		for i in near.size():
-			clock_error = maxf(clock_error, absf(near[i].decision_s - clocks[i] - 1.0))
-		t.near("one second of steering at %d Hz" % hz, clock_error, 0.0)
+		# Past the nearest eight one decides anew in every sixteenth tick, among them in every tenth or sooner. One that
+		# changes places between the two can wait for both turns, once.
+		var _steered: bool = t.check("every runner steers by its turn at %d Hz" % hz, gaps.longest <= 16 and gaps.longest_moved <= 26, "%d ticks, %d where the rank changed" % [gaps.longest, gaps.longest_moved])
 		t.check("all near runners hold 3 m/s every tick at %d Hz" % hz, error < 0.002, "peak position error %.4f m" % error)
 		for tick in hz:
 			await physics_frame

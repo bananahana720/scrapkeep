@@ -2,6 +2,7 @@ extends Node3D
 
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
 
@@ -212,13 +213,18 @@ func _roll(_id: String, at: Vector3, family: String, radius: float, yaw: float) 
 	_rolling.append(bale)
 
 
+# How far a kite's line and the kite itself lean over in the wind. With "Less motion" they stand still.
+static func kite_rolls(phase: float) -> Vector2:
+	return Vector2.ZERO if MotionPrefs.reduced_motion else Vector2(0.022 * sin(phase), 0.24 * sin(phase + 0.8))
+
+
 func step(delta: float) -> void:
 	_wind += delta
 	_pulse = minf(1.0, _pulse + delta)
 	for rig in _lines.values():
-		var phase: float = _wind * 1.9 + rig.phase
-		rig.anchor.rotation.z = 0.022 * sin(phase)
-		rig.sail.rotation.z = 0.24 * sin(phase + 0.8)
+		var rolls := kite_rolls(_wind * 1.9 + rig.phase)
+		rig.anchor.rotation.z = rolls.x
+		rig.sail.rotation.z = rolls.y
 		rig.spark.visible = _pulse < 1.0
 		rig.spark.position = rig.reach * (1.0 - _pulse)
 	# A charged landing can skip every nearby lightning mark.

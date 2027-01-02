@@ -137,7 +137,7 @@ func _on_torn_off() -> void:
 
 
 func _cable_sparks(at: Vector3) -> void:
-	if fleet != null and fleet.combat != null and _creature_motion() > 0.0 and not FlashGuard.on and lod_tier == LodTier.NEAR:
+	if fleet != null and fleet.combat != null and _creature_motion() > 0.0 and not FlashGuard.on and drawn_near():
 		fleet.combat.effects.spark(at, Palette.SODIUM)
 
 

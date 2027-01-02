@@ -20,6 +20,9 @@ uniform float flutter_amp = 0.0;
 uniform float flutter_speed = 8.0;
 uniform float slack_k = 0.0;
 
+// 0 with "Less motion" on: the cloth hangs still (game.gd).
+global uniform float cloth_sway;
+
 varying vec2 v_uv;
 
 float stitch_mask(vec2 uv, vec2 p0, vec2 p1, float half_w, float dash_freq) {
@@ -49,8 +52,8 @@ void vertex() {
 	float wave = sin(phase) * 0.72 + sin(phase * 1.93 + UV.y * 4.5) * 0.28;
 	float sag_cell = sin(UV.x * 3.14159 * 3.0);
 	float sag = -sag_cell * sag_cell * loose * slack_k * 0.14;
-	VERTEX.y += wave * loose * loose * flutter_amp + sag;
-	VERTEX.z += wave * loose * flutter_amp * 0.28;
+	VERTEX.y += wave * loose * loose * flutter_amp * cloth_sway + sag;
+	VERTEX.z += wave * loose * flutter_amp * cloth_sway * 0.28;
 }
 
 void fragment() {

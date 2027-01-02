@@ -34,5 +34,23 @@
 		{"id": "east_shoulder_foot", "at": [108, -4]},
 		{"id": "lower_tube", "at": [-32, 19]},
 		"sealed_crosscut"
+	],
+	"park_islands": [
+		{"id": "loom_frames", "at": [0, 0]},
+		{"id": "loom_west_race", "at": [-140, -39]},
+		{"id": "quay_carve", "at": [-300, 44]},
+		"quay_return",
+		{"id": "loom_east_race", "at": [112, -39]},
+		{"id": "roost_carve", "at": [266, -2]},
+		"roost_return"
+	],
+	"park_crown": [
+		{"id": "yard_run", "at": [0, -140]},
+		"thrower_yard",
+		"kite_raft_ramp",
+		{"id": "raft_line", "at": [-240, -135]},
+		{"id": "drum_run", "at": [0, 110]},
+		"drum_raft_ramp",
+		{"id": "storm_chute", "at": [118, -60]}
 	]
 }

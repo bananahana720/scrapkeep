@@ -772,7 +772,7 @@ func _on_synergy(id: String, category: String, first_time: bool) -> void:
 	if not auto_banner or (not first_time and not banner.cards):
 		return
 	var root_node = ctx.get("root") if ctx != null else null
-	if Engine.is_in_physics_frame() and root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
+	if Engine.is_in_physics_frame() and root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false)):
 		_show_synergy_banner.call_deferred(id, category, first_time)
 		return
 	_show_synergy_banner(id, category, first_time)
@@ -808,7 +808,7 @@ func _on_set_completed(set_id: String, title: String, text: String, color: Color
 	if not auto_banner:
 		return
 	var root_node = ctx.get("root") if ctx != null else null
-	if Engine.is_in_physics_frame() and root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
+	if Engine.is_in_physics_frame() and root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false)):
 		_show_set_banner.call_deferred(set_id, title, text, color)
 		return
 	_show_set_banner(set_id, title, text, color)

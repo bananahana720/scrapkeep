@@ -10,6 +10,9 @@ const Projectile := preload("res://src/combat/projectile.gd")
 
 const CYCLE := 3.6
 const TELEGRAPH := 1.3
+const DRAWS_AT := CYCLE - TELEGRAPH
+# In the middle rank its clock lags up to sixteen steps, and who takes every step is settled every tenth one.
+const WHOLE_AHEAD_S := 0.45
 const FLIGHT := 1.9
 const SHOT_RANGE := 75.0
 const LEAD := 0.5
@@ -230,7 +233,7 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 		_cancel_cluster()
 	else:
 		AttackBudget.withdraw(self)
-	_clock = minf(_clock, CYCLE - TELEGRAPH)
+	_clock = minf(_clock, DRAWS_AT)
 	recover_left = maxf(recover_left, seconds)
 	_show_charge(0.0)
 	super(seconds, direction, force)
@@ -251,9 +254,9 @@ func _physics_process(delta: float) -> void:
 	_step_attack(step_dt)
 	if machine != null:
 		return
-	if lod_tier == LodTier.NEAR and is_on_floor():
+	if drawn_near() and _on_its_feet():
 		_contacts.project(reaction_pivot.transform * _swivel.transform * _cart.transform,
-			get_floor_normal(), OwlSling.WHEEL_LEFT, OwlSling.WHEEL_RIGHT)
+			_footing_normal(), OwlSling.WHEEL_LEFT, OwlSling.WHEEL_RIGHT)
 	else:
 		_contacts.hide()
 
@@ -270,6 +273,9 @@ func _step_attack(step_dt: float) -> void:
 			_cancel_cluster()
 		else:
 			_stand_down()
+		# One that takes every step again stands free and finds the floor only after a few of them. Its pause goes on.
+		if charge <= 0.0 and _clock != 0.0 and _knocked_speed() < 1.0 and (not live.is_valid() or live.call()):
+			_clock = minf(_clock + step_dt, maxf(_clock, DRAWS_AT))
 		_pose(0.0)
 		return
 	var player = target.get("player") if "player" in target else target
@@ -284,7 +290,7 @@ func _step_attack(step_dt: float) -> void:
 			_cancel_cluster()
 		else:
 			_stand_down()
-		_clock = minf(_clock, CYCLE - TELEGRAPH)
+		_clock = minf(_clock, DRAWS_AT)
 		_show_charge(0.0)
 		_pose(0.0)
 		return
@@ -317,14 +323,14 @@ func _step_attack(step_dt: float) -> void:
 	_clock += step_dt
 	if charge <= 0.0 and AttackBudget.clocked_out(self):
 		_stand_down()
-		_clock = minf(_clock, CYCLE - TELEGRAPH)
+		_clock = minf(_clock, DRAWS_AT)
 	if recovering():
 		_stand_down()
 		recover_left = maxf(0.0, recover_left - step_dt)
 		_show_charge(0.0)
 		return
 	if charge <= 0.0:
-		if _clock < CYCLE - TELEGRAPH:
+		if _clock < DRAWS_AT:
 			AttackBudget.withdraw(self)
 		elif _wants_cluster(to_ball):
 			if AttackBudget.ask(self, CLUSTER_TELEGRAPH + CLUSTER_FLIGHT):
@@ -335,7 +341,14 @@ func _step_attack(step_dt: float) -> void:
 		elif not AttackBudget.ask_if_slow(self, TELEGRAPH + FLIGHT):
 			_wait_for_turn()
 			return
-	_show_charge(clampf((_clock - (CYCLE - TELEGRAPH)) / TELEGRAPH, 0.0, 1.0))
+	var begins := charge <= 0.0
+	var tick := get_physics_process_delta_time()
+	if begins and step_dt > tick * 1.5:
+		# A step of the crowd spans several ticks. The warning is never the one that pays for it.
+		_clock = minf(_clock, DRAWS_AT + tick)
+	_show_charge(clampf((_clock - DRAWS_AT) / TELEGRAPH, 0.0, 1.0))
+	if begins:
+		_facts_poll()
 	if _clock < CYCLE:
 		return
 	_clock = 0.0
@@ -353,10 +366,17 @@ func _step_attack(step_dt: float) -> void:
 	released.emit(_shell_ring())
 
 
+# The draw begins when its time has come, not when the crowd's next step does. One that waits for its turn stands at
+# DRAWS_AT and needs none of this.
+func needs_whole_step() -> bool:
+	return super() or _clock >= DRAWS_AT - WHOLE_AHEAD_S and _clock < DRAWS_AT
+
+
 func _wait_for_turn() -> void:
-	_clock = CYCLE - TELEGRAPH
 	if AttackBudget.at_peace():
 		_sit_out()
+	else:
+		_clock = DRAWS_AT
 
 
 # In a peace a crew goes through its round without a shot, and that takes it as long as one with a shot: so the crews are
@@ -790,7 +810,7 @@ func _pose(progress := -1.0) -> void:
 	var sight := smoothstep(0.025, 0.42, lift) - smoothstep(0.64, 0.96, lift)
 	var blink := 0.0
 	var tuck := 0.0
-	var expression := EnemyMotion.motion_scale if lod_tier == LodTier.NEAR else 0.0
+	var expression := EnemyMotion.motion_scale if drawn_near() else 0.0
 	var track := 0.0
 	if progress < 0.0 and charge == 0.0 and shots > 0 and not _sits_out and _clock < POSE_RECOVERY:
 		sight = -0.28 * (smoothstep(0.02, 0.125, _clock) - smoothstep(0.13, 0.275, _clock))

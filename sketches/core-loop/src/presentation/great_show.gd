@@ -5,6 +5,7 @@ extends Node3D
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
+const GreatView := preload("res://src/presentation/great_view.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 
 const DUST := Color(0.62, 0.52, 0.42, 0.34)
@@ -54,6 +55,7 @@ var _round: GreatBall
 var _grind_in := 0.0
 var _eyes: StandardMaterial3D
 var _eyes_lit := false
+var _shadow: Array[Decal] = []
 
 
 func setup(player_ref, camera_ref, audio_ref) -> void:
@@ -118,6 +120,16 @@ func _process(delta: float) -> void:
 	if _grind_in <= 0.0 and _round.centre().distance_to(player.shown_position()) < GRIND_M:
 		_grind_in = GRIND_EVERY_S
 		hear(_round.centre(), -4.0, clampf(0.5 + fast / 80.0, 0.5, 1.1), "rock_grind_dust_hiss")
+
+
+# The same shadow runs before a loose stone as before one on its round. `soon` as in great_bout.gd, empty for none.
+func shade(soon: Array[Dictionary]) -> void:
+	if _shadow.is_empty() and not soon.is_empty():
+		_shadow = GreatView.shadow_under(self)
+	for patch in _shadow:
+		patch.visible = not soon.is_empty()
+	if not soon.is_empty():
+		GreatView.lay_shadow(_shadow, soon)
 
 
 # It went over something at `at`.
