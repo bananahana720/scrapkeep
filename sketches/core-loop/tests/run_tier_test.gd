@@ -311,11 +311,11 @@ func _settle_pair(seed_value: int) -> Array:
 # A park that was left is taken apart a little in each picture. Here each is left after one picture, so they pile up to
 # gigabytes unless somebody waits.
 func _parks_gone() -> void:
-	for i in 600:
+	for i in 300:
 		if Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) < LEFT_OVER:
 			return
 		await process_frame
-	t.check("a park that was left is gone after 600 pictures", false, "%d parts" % Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	t.check("a park that was left is gone after 300 pictures", false, "%d parts" % Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
 func _runtime() -> void:
 	t.check("named pay cap is 1.5", RunTier.PAY_GAIN_CAP == 1.5)
