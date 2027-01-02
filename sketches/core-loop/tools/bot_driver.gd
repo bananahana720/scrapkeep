@@ -5218,6 +5218,11 @@ func _kit(verb: String) -> bool:
 	return band == null or band.allows(verb)
 
 
+# The marks this player reckons with now, for a tool that watches the run.
+func hazards() -> Array:
+	return _hazards()
+
+
 func _hazards() -> Array:
 	var out: Array = []
 	var pack_telegraphs := _pack_telegraphs() if hide_pack_telegraphs else {}

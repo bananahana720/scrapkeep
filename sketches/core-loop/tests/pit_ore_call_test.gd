@@ -28,6 +28,8 @@ class Flat:
 class Rig:
 	extends Node3D
 	var ground := Flat.new()
+	# A ramp covers everything to the right of this line.
+	var ramp_from := INF
 
 	func make_load(hung := false) -> Node3D:
 		var rock := Node3D.new()
@@ -41,8 +43,8 @@ class Rig:
 	func shatter_rock(rock: Node3D) -> void:
 		rock.visible = false
 
-	func beside_ramps(at: Vector3, _room: float) -> Vector3:
-		return at
+	func beside_ramps(at: Vector3, room: float) -> Vector3:
+		return Vector3(minf(at.x, ramp_from - room), at.y, at.z)
 
 
 class Ball:
@@ -177,6 +179,8 @@ func _initialize() -> void:
 	await _way_out(t)
 	_weapons(t)
 	_slam_after_a_shot(t)
+	_quiet_is_never_empty(t)
+	_lone_load_off_the_ramp(t)
 	_shut_again(t)
 	_shut_while_the_roof_rests(t)
 	_hit_before_near(t)
@@ -290,10 +294,11 @@ func _hung_load(t: T) -> void:
 	var _c := t.eq("a shot through it breaks it up", [yard.ore.shot_down, yard.ore.hanging().is_empty(), before - others], [1, true, 1])
 	yard.play(2.0)
 	var _d := t.eq("and it never lands", yard.ore.landed - down, others)
-	yard.until(3)
+	# The load that hangs alone in the quiet is the third call, the next phrase the fourth.
+	yard.until(4)
 	var next: float = yard.calls[-1]["at"]
 	var silent := next - shot_at
-	var _e := t.check("and the phrase stops for longer than the usual pause", yard.calls.size() == 3 and silent > pause + 1.0, "quiet %.2f s, usual %.2f s" % [silent, pause])
+	var _e := t.check("and the phrase stops for longer than the usual pause", yard.calls.size() == 4 and silent > pause + 1.0, "quiet %.2f s, usual %.2f s" % [silent, pause])
 	yard.close()
 
 
@@ -657,21 +662,67 @@ func _slam_after_a_shot(t: T) -> void:
 		yard.play(2.0)
 		if slams:
 			yard.ore.shake()
-		yard.until(3)
+		yard.until(4)
 		var next: float = yard.calls[-1]["at"]
 		quiet.append(snappedf(next - shot_at, 0.001))
 		if slams:
 			# The phrase that follows, its four calls, and a slam in the quiet after it.
-			yard.until(6)
+			yard.until(7)
 			yard.play(1.5)
 			var slammed := yard.clock
 			yard.ore.shake()
-			yard.until(7)
+			yard.until(8)
 			var soon: float = yard.calls[-1]["at"]
 			after = soon - slammed
 		yard.close()
 	var _a := t.check("a slam does not shorten the quiet a shot has earned", quiet[1] == quiet[0] and quiet[0] > 6.0, "%s s" % str(quiet))
 	var _b := t.check("and still shortens the quiet after the next phrase", after > 0.9 and after < 1.1, "%.2f s after the slam" % after)
+
+
+# Between two rocks of the first piece, and in the quiet a shot has earned, one load hangs alone beside the way to him.
+func _quiet_is_never_empty(t: T) -> void:
+	var earned: float = Ore.GAP[Hoist.Phase.SWARM] + Ore.EARNED
+	for row: Array in [[4, Hoist.Phase.SKIP]] + LEFTS:
+		var left: int = row[0]
+		var first_piece := left == 4
+		for shoots: bool in [false, true]:
+			var yard := Yard.new(left, row[1])
+			yard.keeps_m = 40.0
+			yard.until(1 if first_piece else 2)
+			var since := yard.clock
+			if not first_piece:
+				var _down := _lane(yard, "cannon_lane", 0.0)
+			var quiet: float = Ore.GAP[Hoist.Phase.SKIP] if first_piece else earned
+			var before := yard.calls.size()
+			yard.until(before + 1)
+			var lone := yard.calls[-1]
+			var rings: Array[Telegraph] = lone["rings"]
+			var ball: Vector3 = lone["ball"]
+			var at: float = lone["at"]
+			var _a := t.check("with %d left one load hangs alone in the quiet, beside the way to him" % left,
+				lone["hung"] and yard.marks().size() == 1 and _covering(rings, _along(ball, 40)) == 0 and at - since < quiet - 1.0,
+				"%d marks, %.2f s into %.1f s" % [yard.marks().size(), at - since, quiet])
+			if shoots:
+				since = yard.clock
+				quiet = earned
+				var _shot := _lane(yard, "cannon_lane", 0.0)
+				yard.until(before + 2)
+				var _b := t.check("with %d left, once it is shot another hangs in the new quiet" % left, yard.calls[-1]["hung"] and yard.marks().size() == 1)
+			yard.until(before + (3 if shoots else 2))
+			var next: float = yard.calls[-1]["at"]
+			var _c := t.check("with %d left the next rocks wait for the whole quiet, %s" % [left, "from that shot on" if shoots else "the load left alone"],
+				not yard.calls[-1]["hung"] and absf(next - since - quiet) < 0.05, "%.2f s of %.1f s" % [next - since, quiet])
+			yard.close()
+
+
+# The best place for it, on the right of the way, lies on a ramp here.
+func _lone_load_off_the_ramp(t: T) -> void:
+	var yard := Yard.new(4, Hoist.Phase.SKIP)
+	yard.rig.ramp_from = 5.0
+	yard.until(2)
+	var lone := yard.calls[-1]
+	var _a := t.eq("while the first piece stands the lone load hangs on the side without a ramp", [lone["hung"], lone["places"]], [true, "left"])
+	yard.close()
 
 
 # He opens in the second piece's fight and shuts again with the ball at rest in the middle of the deck.

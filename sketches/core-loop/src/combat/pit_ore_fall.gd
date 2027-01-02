@@ -7,6 +7,7 @@ extends RefCounted
 # From the second piece on the roof calls a phrase, the same one every time for the pieces that are left: where the ball
 # is going and one side of it, then the other side, then both sides at once (hold the line). The second call is always
 # a load that hangs on its rope for a moment, beside the way to the Warden: shoot it there and the rest stays up.
+# A quiet is never empty: one load hangs alone in it. Shoot that too and the quiet starts again, leave it and it drops.
 # When he shuts again the roof comes down round him. The way straight on is free, staying is not.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -30,6 +31,9 @@ const RETRY := 0.1
 # The quiet between two phrases, and how much longer it is once the hanging load is shot.
 const GAP := {Hoist.Phase.SKIP: 6.0, Hoist.Phase.SWARM: 4.4, Hoist.Phase.PROP: 2.8}
 const EARNED := 3.0
+# The load that hangs alone in a quiet shows this long before the next phrase: in the quiet between two rocks of the
+# first piece, and in one that a shot has earned.
+const ALONE := {Hoist.Phase.SKIP: 3.0, Hoist.Phase.SWARM: GAP[Hoist.Phase.SWARM], Hoist.Phase.PROP: GAP[Hoist.Phase.SWARM]}
 # Calls: seconds to the next one, then what falls.
 const AHEAD := 1
 const LEFT := 2
@@ -64,6 +68,8 @@ var _was_open := false
 var _opened_late := false
 # He earned the quiet that runs now with a shot. A slam does not cut it short.
 var _earned := false
+# Whether the quiet that runs now still has its lone load to come.
+var _alone := false
 var _warning := Look.ore_warning()
 
 
@@ -77,9 +83,11 @@ func _init(rig, warden) -> void:
 func shake() -> void:
 	if _call == 0 and not _earned:
 		_wait = minf(_wait, WARN)
+		_alone = false
 
 
-func step(delta: float, active: bool, phase: int) -> void:
+# `run_up`: the ball is out on its way back to a skip. Then no phrase is called, only the lone load of each quiet.
+func step(delta: float, active: bool, phase: int, run_up := false) -> void:
 	for fall: Dictionary in falls.duplicate():
 		_step_fall(fall, delta)
 	if not active or not GAP.has(phase):
@@ -88,7 +96,18 @@ func step(delta: float, active: bool, phase: int) -> void:
 		return
 	_read_guard(phase)
 	_wait -= delta
-	if _wait <= 0.0:
+	if _alone and _wait <= ALONE[phase] and not _open():
+		_alone = false
+		_hang(phase)
+	if run_up:
+		_call = 0
+	if _wait > 0.0:
+		return
+	if run_up:
+		_wait = GAP[phase]
+		_earned = false
+		_hang(phase)
+	else:
 		_loose(phase)
 
 
@@ -146,6 +165,7 @@ func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 			_call = 0
 			_wait = GAP[Hoist.Phase.SWARM] + EARNED
 			_earned = true
+			_alone = true
 			return
 
 
@@ -166,6 +186,7 @@ func _read_guard(phase: int) -> void:
 		_call = 0
 		_wait = maxf(GAP[phase], LEAD + 1.0)
 		_earned = false
+		_alone = false
 	_was_open = open
 
 
@@ -226,11 +247,7 @@ func _loose(phase: int) -> void:
 	if falling & AHEAD and _unmarked(aim):
 		_mark(aim, LEAD)
 	elif falling & HUNG:
-		for under in HungLoad.places(ball, _warden.global_position, RADIUS + 1.0, BESIDE):
-			if _unmarked(under):
-				_mark(under, HungLoad.WARN, true)
-				_twang(under)
-				break
+		_hang(phase)
 	var across := _heading().cross(Vector3.UP) * BESIDE
 	for side: Array in [[LEFT, -1.0], [RIGHT, 1.0]]:
 		var beside: Vector3 = aim + across * side[1]
@@ -246,6 +263,22 @@ func _loose(phase: int) -> void:
 		_call = 0
 
 
+# Lets a load down on a rope beside the way to the Warden, at the first place that is free. A ball out on its run-up gets
+# it short of the ramp. Once every place is over the ramp, it hangs past the ramp's edge.
+func _hang(phase: int) -> void:
+	var ball := _ball()
+	var short := ball.move_toward(_warden.global_position, HungLoad.NEAR)
+	var places := HungLoad.places(ball, _warden.global_position, RADIUS + 1.0, BESIDE)
+	places.append_array(HungLoad.places(ball, short, RADIUS + 1.0, BESIDE))
+	var clear := places.filter(func(at: Vector3) -> bool: return _place(at, phase) == at)
+	for at: Vector3 in clear + places:
+		var under := _place(at, phase)
+		if _unmarked(under):
+			_mark(under, HungLoad.WARN, true)
+			_twang(under)
+			return
+
+
 func _first_piece(ball: Vector3, run: Vector3) -> void:
 	var aim := ball + run * WARN
 	# The very first load drops on the ball, to teach the shadow. Every one after it drops where the ball is going.
@@ -256,6 +289,7 @@ func _first_piece(ball: Vector3, run: Vector3) -> void:
 		return
 	_mark(first, WARN)
 	_taught = true
+	_alone = true
 	var across := _heading().cross(Vector3.UP) * BESIDE * _side
 	for spot: Vector3 in [aim + across, aim - across]:
 		var beside := _place(spot, Hoist.Phase.SKIP)

@@ -17,6 +17,8 @@ const GRAB_HEIGHT := 5.0
 const BALL_WEIGHT_UNDER := 0.1
 const ENGAGE_REACH := 80.0
 const CALL_REACH := 60.0
+# Once he is awake his loads hang as far out as this: every skip's run-up starts past the reach he calls from.
+const ORE_REACH := 130.0
 # A lift this near the hoist lies among the skips and would be slammed for one.
 const LIFTS_STILL := 60.0
 # While the Warden is awake and the ball is this near, the park's crews keep away from the hoist. Past the second
@@ -147,7 +149,7 @@ func step(warden, delta: float) -> void:
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
-	# A hit from farther off has begun the fight already: then he calls from as far as his ore reaches. A shift that only
+	# A hit from farther off has begun the fight already: then he calls from farther. A shift that only
 	# wakes him early leaves the crew and its job alone until the ball is where he calls by himself.
 	_called = _called or (away <= (ENGAGE_REACH if _was_hit(warden.fleet.ctx.flow if warden.fleet != null else null) else CALL_REACH) and _arrived(warden))
 	# The fight is on from the moment the job is first said, so no other job arrives in the middle of it.
@@ -159,7 +161,7 @@ func step(warden, delta: float) -> void:
 		if _crews_held:
 			_still_lifts(warden, true)
 	# He sleeps nearer than his ore reaches: until he is awake none falls.
-	ore.step(delta, _called and away <= ENGAGE_REACH, hoist.phase)
+	ore.step(delta, _called and away <= ORE_REACH, hoist.phase, away > ENGAGE_REACH)
 
 
 func on_chunk_lost(warden, left: int) -> void:

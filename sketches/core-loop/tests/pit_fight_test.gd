@@ -476,6 +476,16 @@ func _shot_from_afar() -> void:
 	var _falls := t.check("shot from farther off than he calls, he wakes, says the job and drops ore",
 		asleep and awake and loads > 0 and fight.job(warden) == "slam_skip",
 		"asleep before %s, awake %s, %d loads, job %s" % [asleep, awake, loads, fight.job(warden)])
+	# Every run-up starts out here. One step as long as the quiet has to bring the next ore.
+	var dry: Array[float] = []
+	for metres: float in [85.0, 105.0, 125.0]:
+		ore.clear()
+		ball.reset_to(_stood(fight.rig.global_position + fight.rig.bearings[0] * metres))
+		fight.step(warden, Ore.GAP[Hoist.Phase.SKIP])
+		if ore.falls.is_empty():
+			dry.append(metres)
+	ore.clear()
+	var _runs_on := t.eq("once the fight is on, ore falls for a ball out on its run-up too", dry, [])
 
 
 # Low on a skip with the camera behind, its usual place is inside the ramp.
