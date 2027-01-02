@@ -1483,7 +1483,10 @@ func _ask_later(live: bool) -> void:
 
 
 func _is_later(path: String) -> bool:
-	return not _later_queue.is_empty() and String(_later_queue[0].get("path", "")) == path
+	if _later_queue.is_empty():
+		return false
+	var step: Dictionary = _later_queue[0]
+	return step.get("path", "") == path
 
 
 func _hidden() -> bool:
