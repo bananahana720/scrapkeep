@@ -62,6 +62,7 @@ const CARD_HUSH := {"cannon": 1.0 / 3.0}
 const ROUND_AT := 0.939
 const BALL := "res://assets/models/ball_%s.glb"
 const PILOT := "res://assets/models/pilot_%s_craft.glb"
+const FIGURE_ART := ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]
 const ART := "res://assets/textures/characters/%s_%s.webp"
 const ARM_RATE := 14.0
 const ARM_FOLDED := deg_to_rad(155.0)
@@ -125,6 +126,13 @@ static func model_of(pilot: String) -> String:
 	return PILOT % KITS[pilot]
 
 
+static func art_paths(pilot: String) -> Array[String]:
+	var out: Array[String] = []
+	for kind: String in FIGURE_ART:
+		out.append(ART % [KITS[pilot], kind])
+	return out
+
+
 # What a run with this pilot loads: figure and ball held ready while a park loads.
 static func warm_paths(pilot: String) -> Array[String]:
 	return [model_of(pilot), BALL % KITS[pilot]]
@@ -175,7 +183,7 @@ static func seat_pilot(pilot: String) -> Node3D:
 	var stem: String = KITS[pilot]
 	var model := (load(PILOT % stem) as PackedScene).instantiate() as Node3D
 	var art := {}
-	for kind in ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]:
+	for kind in FIGURE_ART:
 		art[kind] = load(ART % [stem, kind])
 	model.set_meta(Crests.HAND_BUILT_META, true)
 	var worn_by := Surface.dress(model, art, {"fur": lamps(), "gear": lamps(), "eye": lamps().merged(EYES.get(stem, {}))})

@@ -22,6 +22,8 @@ const GATE_MS := 8.0
 
 var _t := T.new("tarn_arrival_test")
 var _game: Game
+# Whether the scene stood ready before the win.
+var _ready := false
 
 
 func _initialize() -> void:
@@ -57,7 +59,7 @@ func _until(done: Callable, seconds: float) -> bool:
 	return bool(done.call())
 
 
-func _win(known: bool) -> void:
+func _win(known: bool, still := false) -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	for file in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR + file)
@@ -78,7 +80,11 @@ func _win(known: bool) -> void:
 	Harness.enter(_game, Vector3(0.0, 0.0, 16.0))
 	await _frames(2)
 	Harness.put_ball(_game, Harness.ground_spot(_game.boss, 0.0, 0.0, 1.0))
-	await _frames(1)
+	await _frames(120)
+	_game.boss.jump_to_phase(2)
+	await _frames(2)
+	_ready = _game.presentation.flourish_cues._arrival != null
+	_game.camera.reduced_motion = still
 	Harness.defeat(_game)
 	await _frames(1)
 
@@ -105,9 +111,9 @@ func _roll(at: Vector3, toward: Vector3, speed: float, run_up := RUN_UP_M) -> vo
 
 
 func _case(how: String, still: bool) -> void:
-	await _win(false)
+	await _win(false, still)
 	var label := how + (", still picture" if still else "")
-	_game.camera.reduced_motion = still
+	_t.check("%s: everything for it is read during the fight, not in the winning moment" % label, _ready)
 	var arrival := _arrival()
 	if not _t.check("%s: a first win has somebody waiting in the wreck" % label, arrival != null):
 		_game.free()
@@ -119,6 +125,12 @@ func _case(how: String, still: bool) -> void:
 	_t.check("%s: between the ball and the gates" % label, _flat(spot - _game.player.shown_position()).length() > 5.0
 		and _game.flow.choice_open(), str(spot))
 	_t.check("%s: nobody to be seen yet" % label, arrival.show_of == null)
+	if still:
+		var moved := 0.0
+		for i in 90:
+			await physics_frame
+			moved = maxf(moved, plate.global_position.distance_to(spot))
+		_t.check("%s: the plate lies still" % label, moved < 0.001 and arrival.state == Arrival.KNOCKING, "%.3f m" % moved)
 	var kept := 1.0
 	match how:
 		"rammed":
@@ -161,5 +173,5 @@ func _case(how: String, still: bool) -> void:
 
 func _no_second_plate() -> void:
 	await _win(true)
-	_t.check("again: a later win brings no plate", _game.flow.state_name() == "victory" and _arrival() == null)
+	_t.check("again: a later win brings no plate", _game.flow.state_name() == "victory" and _arrival() == null and not _ready)
 	_game.free()

@@ -6,6 +6,7 @@ extends Node3D
 # taken, it is lifted off from below, and the meeting is the same (freed_show.gd).
 
 const Context := preload("res://src/core/context.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const FreedShow := preload("res://src/presentation/freed_show.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
@@ -58,15 +59,17 @@ var _gone_turn := Vector3.RIGHT
 var _gone_rest := false
 
 
-func setup(ctx: Context, wreck_at: Vector3, still: bool) -> void:
+# What the scene loads. Whoever plays it asks for these during the fight, so that nothing is read in the winning moment.
+static func files() -> Array[String]:
+	var out: Array[String] = [CraftBall.model_of(WHO)]
+	out.append_array(CraftBall.art_paths(WHO))
+	return out
+
+
+# The figure and the plate, out of sight and outside the tree until the win.
+func build(ctx: Context) -> void:
 	name = "TarnArrival"
 	_ctx = ctx
-	_arena = get_parent()
-	# The one who comes out is moved in the world's own places.
-	top_level = true
-	global_transform = Transform3D.IDENTITY
-	_from = wreck_at
-	_still = still
 	_body.name = "Newcomer"
 	_body.scale = Vector3.ONE * BODY_SCALE
 	_body.hide()
@@ -82,6 +85,16 @@ func setup(ctx: Context, wreck_at: Vector3, still: bool) -> void:
 	_plate.hide()
 	add_child(_plate)
 	LoosePaint.wear(_plate)
+
+
+# In the bowl, once the fight is won.
+func begin(wreck_at: Vector3, still: bool) -> void:
+	_arena = get_parent()
+	# The one who comes out is moved in the world's own places.
+	global_transform = Transform3D.IDENTITY
+	top_level = true
+	_from = wreck_at
+	_still = still
 
 
 func _process(delta: float) -> void:
