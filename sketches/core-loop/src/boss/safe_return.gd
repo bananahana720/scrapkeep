@@ -22,7 +22,8 @@ const SPOTS: Array[Array] = [
 	[14.0, [0.0, 14.0, 32.0, 60.0, 100.0]],
 ]
 const WALKS := 8
-const MORE_WALKS := 3
+const MORE_WALKS := 6
+const LAST_WALKS := 3
 const NEAREST_M := 6.0
 # The way that must be open, walked in steps: up at most UP_M a step, down at most DOWN_M.
 const RUN_M := 10.0
@@ -30,6 +31,7 @@ const STEP_M := 0.5
 const UP_M := 0.3
 const DOWN_M := 0.6
 const TURNS := 12
+const TURN := PI / 24.0
 # As good as along the ring, not out of it.
 const ALONG := -0.05
 # This far from the edge of a mark.
@@ -40,13 +42,15 @@ const LOOK_M := 2.5
 
 
 # The free place nearest to `wish` round `centre`: room for the ball, a floor below, `allowed(floor point)`, an open way inwards,
-# and a way that is clear of `marks`: that one, or along the ring. Where none is left, one without a clear way, then one that
-# faces a wall, and only then one that is not allowed: the open one farthest from `machine`, or any.
+# and a way that is clear of `marks`: that one, or along the ring. The first WALKS places are walked from as they come, then
+# MORE_WALKS spread over the rest. Where none of them will do, an open one without a clear way, then one that faces a wall,
+# and only then one that is not allowed: the open one farthest from `machine`, or any.
 static func place(space: PhysicsDirectSpaceState3D, wish: Vector3, centre: Vector3, allowed: Callable, machine: Vector3, marks: Array = []) -> Vector3:
 	var query := _ball()
+	var later: Array[Vector3] = []
 	var hot: Array[Vector3] = []
-	var refused: Array[Vector3] = []
 	var shut: Array[Vector3] = []
+	var refused: Array[Vector3] = []
 	var walks := WALKS
 	for at in _spots(wish, centre):
 		var lies := _lies(space, query, at)
@@ -54,30 +58,39 @@ static func place(space: PhysicsDirectSpaceState3D, wish: Vector3, centre: Vecto
 			continue
 		if not allowed.call(lies + Vector3.DOWN * BERTH):
 			refused.append(lies)
+			continue
+		var ways := _clear_ways(marks, lies, centre)
+		if ways.is_empty():
+			hot.append(lies)
 		elif walks <= 0:
-			shut.append(lies)
+			later.append(lies)
 		else:
-			var ways := _clear_ways(marks, lies, centre)
-			if ways.is_empty():
-				hot.append(lies)
-				continue
 			walks -= 1
-			if not _open(space, query, lies, centre):
-				shut.append(lies)
-			elif ways[0] == Vector3.ZERO or ways.any(func(along: Vector3) -> bool: return _open(space, query, lies, lies + along * RUN_M)):
+			if _leads_on(space, query, lies, centre, ways):
 				return wish if at == wish else lies + Vector3.UP * LIFT_M
-			else:
-				hot.append(lies)
+			shut.append(lies)
+	var more := mini(MORE_WALKS, later.size())
+	for i in more:
+		var lies := later[i * later.size() / more]
+		if _leads_on(space, query, lies, centre, _clear_ways(marks, lies, centre)):
+			return lies + Vector3.UP * LIFT_M
+	shut.append_array(later)
 	var farthest := func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(machine) > b.distance_squared_to(machine)
+	shut.sort_custom(farthest)
 	refused.sort_custom(farthest)
-	for left: Array[Vector3] in [hot, shut, refused]:
-		for lies: Vector3 in left.slice(0, MORE_WALKS):
-			if _open(space, query, lies, centre):
-				return lies + Vector3.UP * LIFT_M
+	for lies: Vector3 in hot.slice(0, LAST_WALKS) + ([] if not shut.is_empty() else refused.slice(0, LAST_WALKS)):
+		if _open(space, query, lies, centre):
+			return lies + Vector3.UP * LIFT_M
+	for left: Array[Vector3] in [shut, hot, refused]:
 		if not left.is_empty():
-			left.sort_custom(farthest)
 			return left[0] + Vector3.UP * LIFT_M
 	return wish
+
+
+# Whether the way in is open, and one of these ways is open too. ZERO among them stands for the way in.
+static func _leads_on(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQueryParameters3D, lies: Vector3, centre: Vector3, ways: Array[Vector3]) -> bool:
+	return _open(space, query, lies, centre) \
+			and ways.any(func(one: Vector3) -> bool: return one == Vector3.ZERO or _open(space, query, lies, lies + one * RUN_M))
 
 
 # The ways from here that meet no mark: ZERO for straight in, which is enough, or else those along the ring.
@@ -113,7 +126,7 @@ static func _spots(wish: Vector3, centre: Vector3) -> Array[Vector3]:
 
 
 # The level part of `rolling` with all its speed, turned towards `centre` only as far as it takes to stay in, off the walls and
-# out of `marks`, and past it where that is not enough. Straight in, which place() found open, is what is left.
+# out of `marks`, then past it, then the other way. Straight in, which place() found open, is what is left.
 static func way(space: PhysicsDirectSpaceState3D, at: Vector3, rolling: Vector3, centre: Vector3, marks: Array = []) -> Vector3:
 	var level := rolling.slide(Vector3.UP)
 	var inward := (centre - at).slide(Vector3.UP).normalized()
@@ -123,10 +136,10 @@ static func way(space: PhysicsDirectSpaceState3D, at: Vector3, rolling: Vector3,
 	var lies := _lies(space, query, at)
 	if not lies.is_finite():
 		return inward * level.length()
-	var off := level.signed_angle_to(inward, Vector3.UP)
+	var turn := TURN if level.signed_angle_to(inward, Vector3.UP) >= 0.0 else -TURN
 	var headings: Array[Vector3] = []
-	for i in TURNS * 2:
-		var turned := level.rotated(Vector3.UP, off * i / TURNS)
+	for i: int in range(TURNS * 3 + 1) + range(-1, -TURNS - 1, -1):
+		var turned := level.rotated(Vector3.UP, turn * i)
 		if turned.normalized().dot(inward) >= ALONG:
 			headings.append(turned)
 	var shut: Array[Vector3] = []
