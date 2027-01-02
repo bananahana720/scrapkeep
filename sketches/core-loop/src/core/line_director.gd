@@ -41,6 +41,8 @@ const BOSS_APART := 20.0
 # The rest after a line that was taken down before it could be read.
 const CUT_REST := 3.0
 const PAIR_ODDS := 3
+# Where a crew and somebody else could both answer, the crew has the word one time in this many.
+const CREW_SHARE := 3
 # How a row says that it belongs to a first run.
 const FIRST_RUN := ["runs=0", "pilot_runs=0"]
 # Facts counted here, from what this run has heard: the lines that asked for each.
@@ -49,7 +51,8 @@ const COUNTED := ["name_slips", "packed"]
 # "once:x" (or a bare name) one such line, "max<n>:x" n of them, "near:x" the next NEAR lines do
 # not carry it, "not<n>:x" after n-1 lines in a row with it the next is without it, "lead:x" one
 # such line, and until it is heard it goes before the speaker's other quiet lines, "before:m" not
-# once a line of the moment m was heard and "after:m" only then. "gap:self": not if the last
+# once a line of the moment m was heard and "after:m" only then; "turn" also counts, from run to run, as
+# soon as the line in MomentRows.CHANGED_BY was heard. "gap:self": not if the last
 # line was this speaker's. "all<n>:x": n such lines from everybody together. A moment that is
 # "fixed" counts for the marks and is never held back by them.
 const NEAR := 2
@@ -226,7 +229,8 @@ func cut() -> void:
 	_told.clear()
 	(recent.get(row.speaker, []) as Array).pop_back()
 	_last_speaker = ""
-	if not MOMENTS[_last.moment].get("after_fight", false):
+	_used_in_act[_last.used] = int(_used_in_act[_last.used]) - 1
+	if not (MOMENTS[_last.moment].get("after_fight", false) or MOMENTS[_last.moment].get("on_ride", false)):
 		_again.append({"row": row, "moment": _last.moment})
 	_rest = minf(_rest, CUT_REST)
 	dropped.emit(_last.moment, "cut")
@@ -334,6 +338,11 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 			or (MOMENTS[m].has("gap") and _since_said >= _gap_after_last(m)))
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
+	# On the way to the next park the story goes on, whoever spoke last.
+	var on_ride := _waiting.keys().filter(_on_ride) if scene.get("leaving", false) else []
+	if not on_ride.is_empty() and not scene.get("speaking", false):
+		alone = on_ride
+		blocker = ""
 	if blocker == "":
 		_look_round(scene)
 		var again := _come_again(scene) if alone.is_empty() else {}
@@ -343,6 +352,11 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	for moment in _waiting:
 		_waiting[moment].why = blocker
 	return {}
+
+
+func _on_ride(moment: String) -> bool:
+	var rule: Dictionary = MOMENTS[moment]
+	return rule.get("on_ride", false)
 
 
 func _look_round(scene: Dictionary) -> void:
@@ -386,7 +400,8 @@ func _come_again(scene: Dictionary) -> Dictionary:
 
 # What saying a line changes.
 func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
-	_last = {"row": row, "moment": moment, "was": int(heard.get(row.id, -1))}
+	var used := "%s/%d" % [moment, int(scene.get("act", 1))]
+	_last = {"row": row, "moment": moment, "was": int(heard.get(row.id, -1)), "used": used}
 	_again = _again.filter(func(kept): return kept.row.id != row.id)
 	heard[row.id] = _run_no
 	_heard_now = null
@@ -399,7 +414,6 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 	_said += 1
 	_since_said = 0.0
 	_rest = maxf(_draw_rest(int(scene.get("act", 1))), MOMENTS[moment].get("hush", {}).get(row.speaker, 0.0))
-	var used := "%s/%d" % [moment, int(scene.get("act", 1))]
 	_used_in_act[used] = int(_used_in_act.get(used, 0)) + 1
 	_since[moment] = 0.0
 	if MOMENTS[moment].get("boss", false):
@@ -439,7 +453,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 		var facts := _facts_of(moment, scene)
 		for row in ([chosen] if chosen != null else _in_turn(moment, rule, scene)):
 			var speaker := String(row.speaker)
-			if pair_waits and moment != "pair_setup" and not _leads(rule) and speaker == scene.get("pilot", ""):
+			if pair_waits and moment != "pair_setup" and not rule.get("on_ride", false) and not _leads(rule) and speaker == scene.get("pilot", ""):
 				continue
 			if not (rule.get("carries", false) or _fits(row, rule, facts, scene)):
 				continue
@@ -448,9 +462,11 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
 			if owed and rule.get("first_call", false):
 				room = "free_first"
+			if rule.get("on_ride", false):
+				room = "free_ride"
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
-			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past):
+			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or rule.get("on_ride", false) or other_side or past):
 				_waiting[moment].why = "fight"
 			else:
 				candidates.append(_ranked(row, moment, rule))
@@ -459,6 +475,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 	if candidates.any(func(c): return MOMENTS[c.moment].get("before_greetings", false)):
 		candidates = candidates.filter(func(c): return not MOMENTS[c.moment].get("greeting", false))
 	_let_lead(candidates)
+	_share_with_crew(candidates)
 	candidates.sort_custom(_before)
 	var best: Dictionary = candidates[0]
 	var row: Dictionary = best.row
@@ -527,6 +544,24 @@ func _let_lead(candidates: Array) -> void:
 			candidates.remove_at(i)
 
 
+# Who speaks comes before what is said: of a moment that a crew and others could answer, only one side's lines stay,
+# so neither wins by having more of them. A side with nothing new gives way, and a leading line nobody ever heard is not put off.
+func _share_with_crew(candidates: Array) -> void:
+	for moment: String in _waiting:
+		var crew := candidates.filter(func(c: Dictionary) -> bool: return c.moment == moment and c.row.speaker in CREWS)
+		var others := candidates.filter(func(c: Dictionary) -> bool: return c.moment == moment and not c.row.speaker in CREWS)
+		if crew.is_empty() or others.is_empty():
+			continue
+		var fresh := func(c: Dictionary) -> bool: return c.fresh
+		var crews_turn := posmod(hash([_run_seed, moment, _said]), CREW_SHARE) == 0
+		if crew.any(fresh) != others.any(fresh):
+			crews_turn = crew.any(fresh)
+		elif crew.any(func(c: Dictionary) -> bool: return c.last < 0 and _leads_quiet(c.row)):
+			crews_turn = true
+		for c: Dictionary in others if crews_turn else crew:
+			candidates.erase(c)
+
+
 static func _leads_quiet(row: Dictionary) -> bool:
 	return Array(String(row.get("family", "")).split(";", false)).any(func(mark): return mark.begins_with("lead:"))
 
@@ -583,7 +618,7 @@ func _marked_out(speaker: String, family: String) -> bool:
 		elif kind == "gap":
 			shut = speaker == _last_speaker
 		elif kind == "before" or kind == "after":
-			shut = _this_run().any(func(row): return row.speaker == speaker and row.moment == about) != (kind == "after")
+			shut = _has_been(speaker, about) != (kind == "after")
 		elif kind.begins_with("all"):
 			shut = _carrying(_this_run(), mark) >= int(kind.trim_prefix("all"))
 		else:
@@ -592,6 +627,12 @@ func _marked_out(speaker: String, family: String) -> bool:
 		if shut:
 			return true
 	return false
+
+
+func _has_been(speaker: String, moment: String) -> bool:
+	if moment == "turn" and heard.has(MomentRows.CHANGED_BY.get(speaker, "")):
+		return true
+	return _this_run().any(func(row): return row.speaker == speaker and row.moment == moment)
 
 
 func _this_run() -> Array:
@@ -628,7 +669,8 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 			return false
 	elif speaker in PILOTS and speaker != pilot:
 		return false
-	if speaker in CREWS and speaker != scene.get("crew", ""):
+	# A crew is at work in its park, never in the arena behind it.
+	if speaker in CREWS and (speaker != scene.get("crew", "") or scene.get("boss", "") != ""):
 		return false
 	if speaker in BOSSES and speaker != scene.get("boss", "") and not (speaker in MomentRows.ROAMING and row.has("thing")):
 		return false
