@@ -28,6 +28,7 @@ const SPECIAL_BEHIND := 12.0
 const MODEL_HP := 120.0
 const SETTLE_S := 1.0
 const WALL_LIMIT_S := 900.0
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 
 class PriorityDriver extends BotDriver:
@@ -521,7 +522,7 @@ func _step_model(delta: float) -> void:
 		_wipes += 1
 		for enemy in _driver.crew:
 			if PriorityDriver.alive(enemy):
-				_game.combat._shred.erase(enemy.get_instance_id())
+				_ledger_of(_game.combat).erase_shred(enemy.get_instance_id())
 	if model.has("spawn_every") and _model_clock >= float(_settings.get("spawn-every", model["spawn_every"])):
 		_model_clock = 0.0
 		var standing := 0
@@ -552,3 +553,9 @@ func _record() -> void:
 	var file := FileAccess.open(String(_settings["result"]), FileAccess.WRITE)
 	file.store_string(JSON.stringify(row) + "\n")
 	file.close()
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

@@ -21,6 +21,7 @@ const T := preload("res://tests/support/t.gd")
 # Discharge speed term, and BuffLedger combat rows (PILOT-CADENCE.md §§2–4, Ruling ek).
 
 const DT := 1.0 / 60.0
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 var _t := T.new("weapon_cadence_test")
 var _game
@@ -1408,7 +1409,7 @@ func _run_live() -> void:
 	clamp_dummy.set_physics_process(false)
 	clamp_dummy.hp = 500.0
 	clamp_dummy.max_hp = 500.0
-	combat._clamped[clamp_dummy.get_instance_id()] = 10.0
+	_ledger_of(combat).set_clamped(clamp_dummy.get_instance_id(), 10.0)
 	_game.player.set_velocity_now(Vector3.ZERO)
 	_game.player.intent.clear()
 	_game.player.intent.fire_pressed = true
@@ -1781,3 +1782,9 @@ func _check_depth1_keystones_and_items() -> void:
 		and is_equal_approx(rivet_breech.knock, Weapons.base(Weapons.RAPID_LASER).knock * 2.0)
 		and cannon_breech.lock_rail_breaks_props and is_equal_approx(cannon_breech.lock_rail_damage, 54.0 * 1.8),
 		"rivet_mag=%d iron_mag=%d breaks=%s cannon_rail=%.1f" % [rivet_breech.mag, iron_breech.mag, rivet_breech.breaks_props, cannon_breech.lock_rail_damage])
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

@@ -19,6 +19,7 @@ const Bolts := preload("res://src/combat/bolts.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const T := preload("res://tests/support/t.gd")
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 const SIX := [
 	"demolition_derby",
@@ -367,9 +368,15 @@ func _check_attempt_and_death_cleanup() -> void:
 	_t.check("cleanup_had_pin", not _combat._thermobaric_pins.is_empty(), "pins=%d" % _combat._thermobaric_pins.size())
 	_combat._on_player_died()
 	_t.check("death_clears_pins", _combat._thermobaric_pins.is_empty(), "pins=%d" % _combat._thermobaric_pins.size())
-	_combat._pendulum_zapped[123] = true
-	_combat._pulled_recent[123] = _combat._clock
+	_ledger_of(_combat).mark_pendulum_zapped(123)
+	_ledger_of(_combat).record_pulled(123, _combat._clock)
 	_combat._start_attempt()
 	_t.check("attempt_clears_cross_state",
-		_combat._pendulum_zapped.is_empty() and _combat._pulled_recent.is_empty(),
-		"zapped=%d pulled=%d" % [_combat._pendulum_zapped.size(), _combat._pulled_recent.size()])
+		not _ledger_of(_combat).has_any_pendulum_zapped() and not _ledger_of(_combat).has_any_pulled(),
+		"zapped=%s pulled=%s" % [str(_ledger_of(_combat).has_any_pendulum_zapped()), str(_ledger_of(_combat).has_any_pulled())])
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

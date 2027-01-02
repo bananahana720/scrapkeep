@@ -169,6 +169,7 @@ const EffectStrokes := preload("res://src/combat/effect_strokes.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const EnemyStatusRig := preload("res://src/combat/enemy_status_rig.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
 const KilnStuff := preload("res://src/world/kiln_stuff.gd")
 const Swatter := preload("res://src/combat/swatter.gd")
@@ -453,7 +454,7 @@ func _reset() -> void:
 	ElementField.reset_for_tests()
 	EffectStrokes.reset_for_tests()
 	SectorCarver.reset_for_tests()
-	EnemyModelKit.reset_for_tests()
+	_reset_enemy_caches()
 	TallyKit.reset_for_tests()
 	KilnStuff.reset_for_tests()
 	StakeDevices.reset_for_tests()
@@ -661,6 +662,11 @@ static func _clear_dir(path: String) -> void:
 	for folder in dir.get_directories():
 		_clear_dir(path.path_join(folder))
 		dir.remove(folder)
+
+
+static func _reset_enemy_caches() -> void:
+	EnemyModelKit.reset_for_tests()
+	EnemyStatusRig.reset_for_tests()
 
 
 class _NextGate extends Node:

@@ -5,6 +5,7 @@ const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Companion := preload("res://src/core/companion.gd")
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 # BUGFIX-COMBAT-A (wave 12-F, 2026-10-09): the hosted bug hunter's combat.gd and
 # warden.gd findings, each held by a check that went red on eb87cb8.
@@ -78,7 +79,7 @@ func _attempt_reset() -> void:
 	var fired := [0]
 	_combat._echo = {"row": {"fire": func(_f: float, _g): fired[0] += 1, "geometry": func(_f: float): return {}},
 		"fraction": 0.6, "left": 0.1}
-	_combat._marks = {12345: _combat._clock + 99.0}
+	_ledger_of(_combat).set_mark(12345, _combat._clock + 99.0)
 	_combat._cloud = {"at": _game.player.ball_position(), "left": 99.0}
 	_combat._sentry = {"at": _game.player.ball_position(), "left": 99.0, "next": 0.0}
 	_combat._pulse_left = 5.0
@@ -87,9 +88,9 @@ func _attempt_reset() -> void:
 	_combat._tick_echo(0.2)
 	_report("F002 echo", fired[0] == 0 and _combat._echo.is_empty(),
 		"a special echo pending at the retry fired %d time(s) into the new attempt" % fired[0])
-	_report("F002 marks, cloud, sentry, pulse", _combat._marks.is_empty() and _combat._cloud.is_empty()
+	_report("F002 marks, cloud, sentry, pulse", _ledger_of(_combat).entries.is_empty() and _combat._cloud.is_empty()
 		and _combat._sentry.is_empty() and _combat._pulse_left == 0.0,
-		"after the clear: marks %s, cloud %s, sentry %s, pulse %.1f" % [_combat._marks, _combat._cloud, _combat._sentry, _combat._pulse_left])
+		"after the clear: marks %d, cloud %s, sentry %s, pulse %.1f" % [_ledger_of(_combat).entries.size(), _combat._cloud, _combat._sentry, _combat._pulse_left])
 	_report("F010 pins", _combat.pins == 0, "pins after a new attempt: %d" % _combat.pins)
 
 
@@ -127,21 +128,21 @@ func _would_crush() -> void:
 	var id: int = enemy.get_instance_id()
 	_report("F005 control", not _combat.would_crush(enemy, "ram", 10.0),
 		"hp %.1f above dealt %.1f, nothing exposed: no crush" % [enemy.hp, dealt])
-	_combat._exposed[id] = {"until": _combat._clock + 99.0, "verb": "test"}
+	_ledger_of(_combat).set_exposure(id, _combat._clock + 99.0, 99.0, "test")
 	_report("F005 exposed", _combat.would_crush(enemy, "ram", 10.0),
 		"plate-exposed: strike deals %.1f against hp %.1f, would_crush %s" % [dealt * MindAttacks.BRACE_MULT, enemy.hp, _combat.would_crush(enemy, "ram", 10.0)])
-	_combat._exposed.erase(id)
+	_ledger_of(_combat).drop_exposure(id)
 	var c := Companion.new()
 	c.acquire("primer_coil")
 	c.acquire("ram_prow")
 	c.assemble(["primer_coil", "ram_prow"])
 	_game.ctx.run.companion = c.to_dict()
 	enemy.hp = dealt * (1.0 + Companion.PRIMER_COIL_MULT) * 0.5
-	_combat._primed[id] = _combat._clock + 99.0
+	_ledger_of(_combat).set_primed(id, _combat._clock + 99.0)
 	_report("F005 primed", _combat.would_crush(enemy, "ram", 10.0) and _combat.primed(enemy),
 		"primed under a primer coil: strike deals %.1f against hp %.1f, would_crush %s, prime kept %s"
 		% [dealt * Companion.PRIMER_COIL_MULT, enemy.hp, _combat.would_crush(enemy, "ram", 10.0), _combat.primed(enemy)])
-	_combat._primed.erase(id)
+	_ledger_of(_combat).erase_primed(id)
 	_game.ctx.run.companion = {}
 	enemy.free()
 
@@ -153,3 +154,9 @@ func _discovery_log() -> void:
 	_game.events.run_started.emit("rivet")
 	_combat._discover("chain", at)
 	_report("F009 log", _combat.discovery_log == ["chain"], "run 2's discovery_log: %s" % [_combat.discovery_log])
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

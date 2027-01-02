@@ -40,7 +40,7 @@ class Early extends "res://src/movement/chase_camera.gd":
 # As it was: the first picture decides.
 class OnePicture extends "res://src/movement/chase_camera.gd":
 	func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
-		_drop_low = INF
+		_occ.drop_low = INF
 		return super(ball, desired, floor_at)
 
 
@@ -56,7 +56,7 @@ class Lost extends "res://src/movement/chase_camera.gd":
 
 	func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 		if one_picture:
-			_drop_low = INF
+			_occ.drop_low = INF
 		var out := super(ball, desired, floor_at)
 		if ball.z >= FROM_Z and went < 0.0:
 			if out:

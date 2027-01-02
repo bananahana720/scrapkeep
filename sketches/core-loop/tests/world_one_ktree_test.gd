@@ -40,6 +40,7 @@ const CODEX := {
 	"k_smoke_trail": "Glide cloaked. Steer sharper while you glide.",
 }
 const LANDING := Vector3(6.0, 0.0, 6.0)
+const _M2bKest := preload("res://src/combat/kest_kit.gd")
 
 var _game
 var _combat
@@ -190,7 +191,7 @@ func _cards() -> void:
 
 # Throws one real charge and returns it.
 func _throw() -> Dictionary:
-	_combat._throw_sticky(LANDING)
+	_kest_of(_combat).throw_sticky(LANDING)
 	return _combat.sticky.live().back()
 
 
@@ -219,7 +220,7 @@ func _retained() -> void:
 	var base_sight: float = _combat.cloak_sight()
 	# Depth 1 left (k_cluster): scatters 3 charges per throw, 0.60 s floor, 0.7x radius.
 	_take(["k_cluster"])
-	_combat._throw_sticky(LANDING)
+	_kest_of(_combat).throw_sticky(LANDING)
 	var cluster_p: Resource = _combat.pattern(Weapons.STICKY_CHARGE)
 	_check("k_cluster scatters 3 charges", _combat.sticky.live().size() == 3 and cluster_p.count == 3 and is_equal_approx(cluster_p.floor_s, 0.60),
 		"live %d, count %d, floor %.2f" % [_combat.sticky.live().size(), cluster_p.count, cluster_p.floor_s])
@@ -291,7 +292,7 @@ func _glide_cloak() -> bool:
 func _shot_keeps_cloak() -> bool:
 	_combat.cloak_left = 1.5
 	_combat.sticky.clear()
-	_combat._throw_sticky(LANDING)
+	_kest_of(_combat).throw_sticky(LANDING)
 	var kept: bool = _combat.cloak_left > 0.0
 	_combat.cloak_left = 0.0
 	return kept
@@ -336,3 +337,9 @@ func _exclusive() -> void:
 	_take(["k_cluster"])
 	var offered: Array = _player.tree.offered("demolitions_caster", 2).map(func(n): return n["id"])
 	_check("Cluster never offers Smoke Trail or Ghost", not offered.has("k_smoke_trail") and not offered.has("k_ghost"), "offered %s" % [offered])
+
+
+func _kest_of(host: Variant) -> _M2bKest:
+	var obj: Object = host
+	var k: _M2bKest = obj.get("ultimate")
+	return k

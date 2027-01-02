@@ -10,6 +10,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Fleet := preload("res://src/combat/fleet.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BASE_KINDS := ["chaser", "lobber", "miniboss", "vault", "warden"]
@@ -76,7 +77,7 @@ func _reuse_beside_ball() -> void:
 func _check_kinds() -> void:
 	var ctx = _game.ctx
 	var kinds: Array = BASE_KINDS.duplicate()
-	for kind in ctx.spawner.fleet.SCRIPTS.keys() + ROSTER_KINDS:
+	for kind in Fleet.SCRIPTS.keys() + Fleet.LAZY_SCRIPTS.keys() + ROSTER_KINDS:
 		if not kind in kinds and ctx.spawner.fleet.makes(kind):
 			kinds.append(kind)
 	var bodies := 0

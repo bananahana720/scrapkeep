@@ -77,12 +77,11 @@ func ctx() -> Variant:
 
 func kinds(world := 0) -> Array[String]:
 	var found: Array[String] = []
-	for kind in Combat.KINDS + Rogue.ROWS.keys() + Fleet.SCRIPTS.keys() + Roster.ROWS.keys():
+	for kind in Combat.KINDS + Rogue.ROWS.keys() + Fleet.SCRIPTS.keys() + Fleet.LAZY_SCRIPTS.keys() + Roster.ROWS.keys():
 		if kind in found:
 			continue
-		if Roster.has(kind) and not Fleet.SCRIPTS.has(kind) and not kind in Combat.KINDS and not Rogue.ROWS.has(kind):
-			if not Roster.row(kind).has("script") or not Roster.built(kind):
-				continue
+		if Roster.has(kind) and not Fleet.has_script(kind) and not kind in Combat.KINDS and not Rogue.ROWS.has(kind):
+			continue
 		if world == 0 or world_of(kind) in [0, world]:
 			found.append(kind)
 	return found

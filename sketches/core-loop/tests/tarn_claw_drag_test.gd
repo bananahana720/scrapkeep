@@ -11,6 +11,7 @@ const T := preload("res://tests/support/t.gd")
 # Real game, router and CharacterBody3D collision motion; scripted calm shelf, no AI attacks.
 const DT := 1.0 / 60.0
 const SHELF := Vector3(-45.0, 122.0, 6.0)
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 var _t := T.new("tarn_claw_drag_test")
 var _expected_checks := 32
 var _game
@@ -85,7 +86,7 @@ func _fresh() -> void:
 	_player._fire_latched = false
 	_combat._line_load = {}
 	_combat._bite_pending = false
-	_combat._clamped.clear()
+	_ledger_of(_combat).clear_all()
 	_struck.clear()
 	_game.run.mass = 0.0
 	_game.run.parts.clear()
@@ -155,7 +156,7 @@ func _run() -> void:
 	await _drag_for(0.9)
 	_t.check("20m chaser arrives inside 3.5m within 1s", a.global_position.distance_to(_player.ball_position()) <= 3.5, str(a.global_position.distance_to(_player.ball_position())))
 	_t.eq("one 14 damage arrival hit", _hits(a).map(func(row): return row[2]), [14.0])
-	_t.near("arrival mark lasts 2.5s", float(_combat._clamped.get(a.get_instance_id(), -100.0)) - _combat._clock, 2.5)
+	_t.near("arrival mark lasts 2.5s", (_ledger_of(_combat).state_of(a.get_instance_id()).clamped_until if _ledger_of(_combat).state_of(a.get_instance_id()) != null else -100.0) - _combat._clock, 2.5)
 	_t.eq("drag adds no chain link", _player.chain.links, links)
 	_struck.clear()
 	_combat._on_bolt_hit({"kind": "claw", "damage": 32.0, "dir": Vector3.RIGHT, "knock": 0.0, "chain_jumps": 0, "color": Color.WHITE}, a, a.global_position)
@@ -178,7 +179,7 @@ func _run() -> void:
 	_cast(heavy)
 	_t.eq("class I leaves a lobber unmoved", heavy.global_position, before)
 	_t.near("class I reel burst toward lobber", _player.body().linear_velocity.dot((before - _player.ball_position()).normalized()), 8.0, 0.01)
-	_t.near("heavy bite mark lasts 2.5s", float(_combat._clamped[heavy.get_instance_id()]) - _combat._clock, 2.5)
+	_t.near("heavy bite mark lasts 2.5s", _ledger_of(_combat).state_of(heavy.get_instance_id()).clamped_until - _combat._clock, 2.5)
 	_t.eq("heavy bite deals 14", _hits(heavy).map(func(row): return row[2]), [14.0])
 	await _fresh()
 	_game.run.mass = (3.3 - 1.0) * 450.0
@@ -197,7 +198,7 @@ func _run() -> void:
 	_t.check("line cut stops that tick", _claw.drag.is_empty())
 	_t.check("cut leaves body momentum", a._knock.length() > 1.0)
 	await _drag_for(0.8)
-	_t.eq("cut leaves no clamp mark", _combat._clamped.has(a.get_instance_id()), false)
+	_t.eq("cut leaves no clamp mark", _ledger_of(_combat).is_clamped(a.get_instance_id(), _combat._clock), false)
 	_t.eq("cut leaves no arrival hit", _hits(a), [])
 
 	await _fresh()
@@ -236,6 +237,12 @@ func _run() -> void:
 	var gun_gain: float = warden.judge_hit("runner", 14.0, false, 0)["gain"]
 	_cast(warden)
 	_t.eq("Warden never moves", warden.global_position, before)
-	_t.eq("Warden gets no mark", _combat._clamped.has(warden.get_instance_id()), false)
+	_t.eq("Warden gets no mark", _ledger_of(_combat).is_clamped(warden.get_instance_id(), _combat._clock), false)
 	_t.near("Warden gets gun-bolt posture", warden.posture() - posture, gun_gain)
 	_finish()
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

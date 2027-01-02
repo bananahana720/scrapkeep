@@ -4,6 +4,7 @@ const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 const PART_NAMES := ["ChaserBody", "ChaserFin", "ChaserClaws"]
 
 const KINDS := {
@@ -248,9 +249,9 @@ func _verb_items() -> void:
 
 func _shred() -> void:
 	var combat = _game.combat
-	combat._shred.clear()
+	_ledger_of(combat).clear_all()
 	combat._decay_shred(0.1)
-	_t.check("no shred stays none", combat._shred.is_empty())
+	_t.check("no shred stays none", not _ledger_of(combat).has_any_shred())
 	var enemy = _spawn("lobber")
 	enemy.set_physics_process(false)
 	enemy.plating = 20.0
@@ -264,7 +265,15 @@ func _shred() -> void:
 	var dead_id: int = dead.get_instance_id()
 	dead.free()
 	combat._decay_shred(0.1)
-	_t.check("a freed body's shred goes", not combat._shred.has(dead_id) and combat._shred.has(enemy.get_instance_id()))
+	var dead_s: _M2bLedger.EnemyCombatState = _ledger_of(combat).state_of(dead_id)
+	var live_s: _M2bLedger.EnemyCombatState = _ledger_of(combat).state_of(enemy.get_instance_id())
+	_t.check("a freed body's shred goes", (dead_s == null or not dead_s.has_shred) and live_s != null and live_s.has_shred)
 	enemy.free()
 	combat._decay_shred(0.1)
-	_t.check("all shred gone with its bodies", combat._shred.is_empty())
+	_t.check("all shred gone with its bodies", not _ledger_of(combat).has_any_shred())
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

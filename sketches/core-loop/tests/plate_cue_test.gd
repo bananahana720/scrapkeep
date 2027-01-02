@@ -26,6 +26,7 @@ const CAMERAS := {"asset-use6": 6.0, "asset-front30": 30.0}
 const CAM_UP := 3.0
 const CAM_FOV := 65.0
 const FRAME := Vector2(1920.0, 1080.0)
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 var failures := 0
 var game
@@ -189,9 +190,9 @@ func _run() -> void:
 	for open_case in [true, false]:
 		# Shred the whole plate away (punch 0 then meets plating 0: amber), or leave it whole (slate).
 		if open_case:
-			combat._shred[brute.get_instance_id()] = {"amount": 1.0e9, "cap": 1.0e9, "idle": 0.0}
+			_ledger_of(combat).add_shred(brute.get_instance_id(), 1.0e9, 1.0e9, 1.0)
 		else:
-			combat._shred.erase(brute.get_instance_id())
+			_ledger_of(combat).erase_shred(brute.get_instance_id())
 		_look_again(combat)
 		var expect: String = "amber" if combat.punch_now() >= combat.plating_of(brute) else "slate"
 		_check(brute.tint_state == expect, "combat _tint writes tint_state (%s, expected %s)" % [brute.tint_state, expect])
@@ -257,3 +258,9 @@ func _run() -> void:
 		boss.queue_free()
 	print("plate_cue_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 var _t := T.new("companion_primer_refresh_cue_test")
 
 func _initialize() -> void:
@@ -31,7 +32,7 @@ func _run() -> void:
 	combat._clock = 2.0
 	combat._primer_hit(enemy, "runner", "weapon", result)
 	body._beats()
-	_t.eq("refresh commits a five-second combat deadline", combat._primed[enemy.get_instance_id()], 5.0)
+	_t.eq("refresh commits a five-second combat deadline", _ledger_of(combat).state_of(enemy.get_instance_id()).primed_until, 5.0)
 	# Reproduce the old first-prime wall-clock age without waiting in real time.
 	if "_primed_at" in body:
 		body._primed_at = -3.1
@@ -45,7 +46,7 @@ func _run() -> void:
 	combat._clock = 9.0
 	body._beats()
 	_t.eq("combat deadline expiry plays expire", String(body._anim.current_animation), "primer_expire")
-	_t.eq("presentation leaves expired combat state untouched", combat._primed[enemy.get_instance_id()], 9.0)
+	_t.eq("presentation leaves expired combat state untouched", _ledger_of(combat).state_of(enemy.get_instance_id()).primed_until, 9.0)
 	var other = combat.spawn_enemy("chaser", Vector3(110, 20, 100))
 	other.set_physics_process(false)
 	combat._clock = 10.0
@@ -64,3 +65,9 @@ func _run() -> void:
 	enemy.free()
 	game.free()
 	quit(_t.verdict())
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

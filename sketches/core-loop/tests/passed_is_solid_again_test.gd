@@ -76,7 +76,7 @@ func _run() -> void:
 
 
 func _kinds() -> Array:
-	var out: Array = Fleet.SCRIPTS.keys()
+	var out: Array = Fleet.SCRIPTS.keys() + Fleet.LAZY_SCRIPTS.keys()
 	for kind in Roster.ROWS.keys().filter(func(row): return Roster.ROWS[row].has("script")) + ALSO:
 		if not kind in out:
 			out.append(kind)

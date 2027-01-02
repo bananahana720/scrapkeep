@@ -1,4 +1,4 @@
-extends Node
+extends "res://src/combat/combat_host.gd"
 
 const RunState := preload("res://src/core/run_state.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
@@ -15,6 +15,7 @@ const CodexEntries := preload("res://src/combat/codex_entries.gd")
 const Context := preload("res://src/core/context.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
@@ -79,6 +80,7 @@ const PatchKit := preload("res://src/combat/patch_kit.gd")
 const SableKit := preload("res://src/combat/sable_kit.gd")
 const RivetTurns := preload("res://src/combat/rivet_turns.gd")
 const CannonTurns := preload("res://src/combat/cannon_turns.gd")
+const CannonKit := preload("res://src/combat/cannon_kit.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -97,6 +99,7 @@ const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const EnemyCombatLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 const Footing := preload("res://src/combat/footing.gd")
 # How far under a new machine a floor may be that carries it, and how level that floor is.
@@ -219,27 +222,22 @@ var bolts
 var _judged := {}
 var effects
 var ground
-var volleys := 0
 var _pike_count := 0
 var _pike_last := -INF
 var _strips: Array = []
 var _bells: Array = []
 var _verb_serial := 0
-var _reel_hits := {}
 var _reel_frame := -1
 var _wake_frame := -1
 var last_strip := {}
 var last_reel_arc := {}
 var last_bell := {}
-var last_shot := {}
-var last_burst := {}
 var heft_override := -1.0
 var deflections := 0
 var discovered := {}
 var discovery_log: Array = []
 var _ledger := {}
 var _warden_slam_hits := 0
-var _boss_add_ids := {}
 var _forced_source := ""
 var _by_hand := false
 var _timed_until := -1.0
@@ -248,7 +246,6 @@ var stage_defs = null
 
 var _patterns := {}
 var _part_map := {}
-var weapon_driver := WeaponDriver.new()
 var _sweep_sign := 1.0
 var _pinch_hits := {}
 var _pinch_seq := 0
@@ -270,12 +267,9 @@ var _clock := 0.0
 const REEL_MARK := "panel_reel_at"
 const REEL_KILL_WINDOW := 0.25
 var _pending := {}
-var _shred := {}
-var _guards := {}
 
 var _specials := {}
-var _special_buffer := 0.0
-var _line_buffer := 0.0
+var _slot_buffers: Dictionary[String, float] = {}
 var _active_buffer := 0.0
 var relic_swaps
 var _line_skills := {}
@@ -285,10 +279,19 @@ var sticky
 var devices
 var wear_trail
 var last_committed := {}
-var cloak_left := 0.0
 var cloak_at := Vector3.ZERO
-var _rocket_left := 0.0
-var rocket_cooldown_scale := 1.0
+var _rocket_left: float:
+	get:
+		return ultimate.rocket_left if ultimate != null else 0.0
+	set(value):
+		if ultimate != null:
+			ultimate.rocket_left = value
+var rocket_cooldown_scale: float:
+	get:
+		return ultimate.rocket_cooldown_scale if ultimate != null else 1.0
+	set(value):
+		if ultimate != null:
+			ultimate.rocket_cooldown_scale = value
 var _pinned := {}
 var _hulks: Array = []
 var machine_throw := MachineThrow.new()
@@ -296,9 +299,6 @@ var pins := 0
 var _proc_ready := {}
 var _echo := {}
 var _echoing := false
-var _marks := {}
-var _primed := {}
-var _prow_until := {}
 var _spring_until := -1.0
 signal escape_acted(piece: String, style: String)
 var drivers: Dictionary = Companion.DRIVERS
@@ -310,7 +310,6 @@ var assists := 0
 var last_assist := {}
 var escape_lane := {}
 var _escape := {}
-var _clamped := {}
 var _rakes: Array = []
 var _aftershocks: Array = []
 var _fault_layer_count := 0
@@ -324,12 +323,10 @@ var _boost_active_left := 0.0
 var _cadence_window_extended := false
 var _cadence_extended_weapon := ""
 var _prev_window_state := WeaponDriver.WINDOW_IDLE
-var _pendulum_zapped := {}
 var _pendulum_swing_charged := false
 var _pendulum_swing_origin := Vector3.INF
 var _pendulum_line := HotWire.new()
 var _thermobaric_pins := {}
-var _pulled_recent := {}
 var _long_barrel_ready_at := -INF
 var _gravity_ledger_ready_at := -INF
 var last_micro_mutation := {}
@@ -382,21 +379,64 @@ var _slag_vent_ready_at := -INF
 var _pack_relay_ready_at := -INF
 const HEAT_GLOW := 2.0
 const HEAT_BONUS := 1.15
-var _heated := {}
 const PULL_KNOCK := 7.0
 const PULL_RATIO_CAP := 1.5
 const PULL_FALLOFF := 0.6
-var _cannon := []
-var _cannon_count := 0
-var _walk := {}
-var _wake := {}
-var _exposed := {}
-var last_cannon_paint := {}
+var cannon := CannonKit.new()
+var _cannon: Array:
+	get:
+		return cannon.hazards
+	set(value):
+		cannon.hazards = value
+var _cannon_count: int:
+	get:
+		return cannon.count
+	set(value):
+		cannon.count = value
+var _walk: Dictionary:
+	get:
+		return cannon.walk
+	set(value):
+		cannon.walk = value
+var _wake: Dictionary:
+	get:
+		return cannon.wake
+	set(value):
+		cannon.wake = value
+var last_cannon_paint: Dictionary:
+	get:
+		return cannon.last_paint
+	set(value):
+		cannon.last_paint = value
+var _recital_index: int:
+	get:
+		return cannon.recital_index
+	set(value):
+		cannon.recital_index = value
+var _cannon_piton: Dictionary:
+	get:
+		return cannon.piton
+	set(value):
+		cannon.piton = value
+var last_cannon_piton: Dictionary:
+	get:
+		return cannon.last_piton
+	set(value):
+		cannon.last_piton = value
+var last_cannon_recoil_reset: Dictionary:
+	get:
+		return cannon.last_recoil_reset
+	set(value):
+		cannon.last_recoil_reset = value
+var _lane_rolled: float:
+	get:
+		return cannon.lane_rolled
+	set(value):
+		cannon.lane_rolled = value
 var tally := TallyKit.new()
 var patch := PatchKit.new()
 var sable := SableKit.new()
 var rivet_turns := RivetTurns.new()
-var cannon_turns := CannonTurns.new()
 var consumables := ConsumablesRuntime.new()
 var bay: int:
 	get:
@@ -513,7 +553,6 @@ var _pressure_chasers := 0
 var _reinforcement_tier := 0
 var churn
 var boils
-var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
 var view_cover := HordeCover.new()
 var near_lens := HordeCover.NearLens.new()
@@ -632,8 +671,7 @@ func setup(ctx_ref) -> void:
 		_arc_ring()
 	for _i in 12:
 		var pre_arc := arc_mark_view()
-		pre_arc.visible = false
-		_arc_mark_pool.append(pre_arc)
+		enemy_ledger.pool_arc_mark(pre_arc)
 	_specials = {
 		"cross_connect": {"tap": _cross_connect},
 		"detonation_gauge": {"geometry": _discharge_geometry, "fire": _fire_discharge},
@@ -696,6 +734,7 @@ func setup(ctx_ref) -> void:
 	rivet_turns.setup(ctx, self)
 	add_child(cannon_turns)
 	cannon_turns.setup(ctx, self)
+	cannon.setup(ctx, self, MindAttacks)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		var smash = ctx.player.abilities
 		if smash.cap(AbilityState.SMASH, "flavour", "") != "stamp":
@@ -793,22 +832,20 @@ func setup(ctx_ref) -> void:
 		discovery_log = []
 		_proc_ready = {}
 		_echo = {}
-		_marks = {}
-		_primed = {}
+		enemy_ledger.clear_all()
 		assist_charge = 0.0
 		assists = 0
 		last_assist = {}
-		_prow_until = {}
-		_guards.clear()
-		_clamped = {}
 		_rakes = []
 		_deferred_procs.clear()
 		_clear_aftershocks()
-		_heated = {}
 		_escape = {}
 		escape_lane = {}
 		_free_cannon()
 		_cannon_count = 0
+		_walk = {}
+		_wake = {}
+		_recital_index = 0
 		_reset_cards()
 		_line_load = {}
 		_cast_pending = {}
@@ -824,7 +861,6 @@ func setup(ctx_ref) -> void:
 		_cloud = {}
 		_sentry = {}
 		_pulse_left = 0.0
-		_boss_add_ids = {}
 		_mounted_boost_left = 0.0
 		_overdrive = 0.0
 		_spring_until = -1.0
@@ -914,10 +950,8 @@ func _exit_tree() -> void:
 	_tick_strikes = 0
 	_tick_kills = 0
 	horde_pool.clear()
-	for mark in _arc_mark_pool:
-		if is_instance_valid(mark):
-			mark.free()
-	_arc_mark_pool.clear()
+	cannon.dispose()
+	enemy_ledger.dispose_pool()
 
 
 func _dispatch_reaction_hit(enemy: Node3D, hit: String, force: float) -> void:
@@ -1061,7 +1095,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	if enemy.get_parent() == null:
 		ctx.root.add_child(enemy)
 	if ctx.flow != null and ctx.flow.in_arena:
-		_boss_add_ids[enemy.get_instance_id()] = true
+		enemy_ledger.mark_boss_add(enemy.get_instance_id())
 	var want_sight: bool = Sight.REACH.has(kind) or fleet.makes(kind)
 	var target
 	if want_sight:
@@ -1142,18 +1176,10 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		else:
 			_enemy_group_dirty = true
 		consumables.erase_frozen(id)
-		if not _primed.is_empty(): _primed.erase(id)
-		if not _prow_until.is_empty(): _prow_until.erase(id)
 		_record_retirement(_class_for_id(id, kind))
-		if not _clamped.is_empty(): _clamped.erase(id)
-		if not _heated.is_empty(): _heated.erase(id)
-		if not _exposed.is_empty():
+		if enemy_ledger.has_any_exposure():
 			pass_mark_on(enemy, where)
-			_drop_exposed(id)
-			_drop_exposed(_arc_key(id))
-		if not _boss_add_ids.is_empty(): _boss_add_ids.erase(id)
-		if not _pendulum_zapped.is_empty(): _pendulum_zapped.erase(id)
-		if not _pulled_recent.is_empty(): _pulled_recent.erase(id)
+		enemy_ledger.on_enemy_died(id)
 		_hot_wire.forget(id)
 		if ally_husks != null and ghost_shift_unlocked():
 			ally_husks.record_wreck(enemy)
@@ -1389,8 +1415,7 @@ func _door_caps(hit: Dictionary) -> void:
 		else:
 			ctx.player.dunk.spend(enemy)
 			result["dunk"] = hit["dunk"]
-	if not _exposed.is_empty() and hit["kind"] in CONTACT_KINDS and _exposed.has(enemy.get_instance_id()) \
-			and float(_exposed[enemy.get_instance_id()]["until"]) <= _clock:
+	if hit["kind"] in CONTACT_KINDS and enemy_ledger.exposure_expired(enemy.get_instance_id(), _clock):
 		_drop_exposed(enemy.get_instance_id())
 	if hit["kind"] == ARC_MARK_KIND:
 		_arc_mark(enemy)
@@ -1591,7 +1616,7 @@ func _call_assist(at: Vector3, dealt: float) -> void:
 		if DamageDoor.dead(enemy):
 			continue
 		if row["prime"]:
-			_primed[enemy.get_instance_id()] = _clock + Companion.PRIMER_SECONDS
+			enemy_ledger.set_primed(enemy.get_instance_id(), _clock + Companion.PRIMER_SECONDS)
 		if row["shove"] and enemy.has_method("knock"):
 			var flat: Vector3 = enemy.global_position - (ball if row["shape"] == "lane" else at)
 			flat.y = 0.0
@@ -1652,12 +1677,12 @@ func _primer_hit(enemy: Node3D, kind: String, cls: String, _result := {}) -> Str
 	var id := enemy.get_instance_id()
 	match String(row.get("act", "")):
 		"prime":
-			var live: bool = float(_primed.get(id, -1.0)) > _clock
-			_primed[id] = _clock + Companion.PRIMER_SECONDS
+			var live := enemy_ledger.is_primed(id, _clock)
+			enemy_ledger.set_primed(id, _clock + Companion.PRIMER_SECONDS)
 			if not live:
 				effects.spark(enemy.global_position + Vector3.UP * 0.5, Palette.VERDIGRIS)
 		"consume":
-			_primed.erase(id)
+			enemy_ledger.erase_primed(id)
 			effects.arc(ctx.player.ball_position() + Vector3.UP * 0.5, enemy.global_position + Vector3.UP * 0.5, Palette.VERDIGRIS)
 			return Companion.seated(ctx.run.companion, Companion.CONDUCTIVE_PRIMER)
 	return ""
@@ -1671,7 +1696,7 @@ func _primer_driver(enemy: Node3D, kind: String, cls: String) -> Dictionary:
 		return {}
 	var on := "weapon" if cls == "weapon" else ("contact" if kind in CONTACT_KINDS else ("special" if cls == "special" else "other"))
 	return Companion.pick({"piece": piece, "on": on,
-		"primed": float(_primed.get(enemy.get_instance_id(), -1.0)) > _clock}, drivers)
+		"primed": enemy_ledger.is_primed(enemy.get_instance_id(), _clock)}, drivers)
 
 
 func _primer_consumes(enemy: Node3D, kind: String, cls: String) -> String:
@@ -1682,12 +1707,10 @@ func _primer_consumes(enemy: Node3D, kind: String, cls: String) -> String:
 
 func _strike_mult(enemy: Node3D, kind: String, cls: String) -> float:
 	var mult := 1.0
-	if not _exposed.is_empty():
+	if enemy_ledger.has_any_exposure():
 		var id := enemy.get_instance_id()
-		if kind in CONTACT_KINDS:
-			var exp_row = _exposed.get(id)
-			if exp_row != null and float((exp_row as Dictionary).get("until", -INF)) > _clock:
-				mult *= MindAttacks.BRACE_MULT
+		if kind in CONTACT_KINDS and enemy_ledger.is_exposed(id, _clock):
+			mult *= MindAttacks.BRACE_MULT
 		if _arc_marked(enemy):
 			mult *= 1.0 + ARC_MARK_FRACTION
 	if _memo_exposed(enemy):
@@ -1735,11 +1758,11 @@ func _fights_posture(enemy: Node3D) -> bool:
 
 
 func primed(enemy: Node3D) -> bool:
-	return is_instance_valid(enemy) and float(_primed.get(enemy.get_instance_id(), -1.0)) > _clock
+	return is_instance_valid(enemy) and enemy_ledger.is_primed(enemy.get_instance_id(), _clock)
 
 
 func primer_expired(enemy_id: int) -> bool:
-	return _primed.has(enemy_id) and float(_primed[enemy_id]) <= _clock
+	return enemy_ledger.primer_expired(enemy_id, _clock)
 
 
 func _companion_ram(enemy: Node3D, kind: String, result: Dictionary) -> void:
@@ -1749,13 +1772,13 @@ func _companion_ram(enemy: Node3D, kind: String, result: Dictionary) -> void:
 	var valid := is_instance_valid(enemy)
 	var free: bool = valid and not enemy.has_method("staggered") and not (enemy.has_method("is_dead") and enemy.is_dead())
 	var row := Companion.pick({"piece": piece, "on": kind, "foe_free": free,
-		"prow_ready": valid and _clock >= float(_prow_until.get(enemy.get_instance_id(), -1.0)),
+		"prow_ready": valid and enemy_ledger.prow_ready(enemy.get_instance_id(), _clock),
 		"dealt": float(result.get("dealt", 0.0)) > 0.0}, drivers)
 	match String(row.get("act", "")):
 		"shove":
 			if not valid:
 				return
-			_prow_until[enemy.get_instance_id()] = _clock + PROW_STAGGER
+			enemy_ledger.set_prow(enemy.get_instance_id(), _clock + PROW_STAGGER)
 			var flat: Vector3 = enemy.global_position - ctx.player.ball_position()
 			flat.y = 0.0
 			var flat_dir: Vector3 = flat.normalized() if flat.length_squared() > 0.0001 else Vector3.FORWARD
@@ -1846,7 +1869,7 @@ func escape_style() -> String:
 
 
 func prow_staggered(enemy: Node3D) -> bool:
-	return is_instance_valid(enemy) and _clock < float(_prow_until.get(enemy.get_instance_id(), -1.0))
+	return is_instance_valid(enemy) and enemy_ledger.prow_staggered(enemy.get_instance_id(), _clock)
 
 
 func spring_armed() -> bool:
@@ -1912,13 +1935,13 @@ func _classify_source(kind: String, explicit: String) -> String:
 
 
 func _target_class(enemy: Node3D) -> String:
-	if not _boss_add_ids.is_empty() and _boss_add_ids.has(enemy.get_instance_id()):
+	if enemy_ledger.is_boss_add(enemy.get_instance_id()):
 		return "boss_adds"
 	return _target_class_of_kind(_spawn_kind_of(enemy))
 
 
 func _class_for_id(id: int, kind: String) -> String:
-	if _boss_add_ids.has(id):
+	if enemy_ledger.is_boss_add(id):
 		return "boss_adds"
 	return _target_class_of_kind(kind)
 
@@ -2017,12 +2040,12 @@ func resolve(enemy: Node3D, kind: String, force: float, part := "", dunk := 0.0,
 		if not judged.is_empty():
 			judged["reel"] = is_reel_impact(kind, smash)
 			return judged
-	var guard := guard_of(enemy) if not _guards.is_empty() else null
+	var guard := guard_of(enemy) if enemy_ledger.has_any_guards() else null
 	if guard != null and guard.blocks(kind):
 		return {"punch": punch, "plating": guard.DISH_PLATING, "full": false, "dealt": 0.0, "part": part, "shred": false,
 			"guarded": true, "futile": true}
 	var reported: float = eb.plating_for(kind, part) if eb != null else (enemy.plating_for(kind, part) if enemy.has_method("plating_for") else 0.0)
-	var plating := maxf(0.0, reported - (shred_of(enemy) if not _shred.is_empty() else 0.0))
+	var plating := maxf(0.0, reported - (shred_of(enemy) if enemy_ledger.has_any_shred() else 0.0))
 	var full := punch >= plating
 	var mult: float = (eb.hit_mult(kind, part) if eb != null else (enemy.hit_mult(kind, part) if enemy.has_method("hit_mult") else 1.0)) if full else 1.0
 	var dealt := punch * mult if full else punch * chip
@@ -2032,33 +2055,28 @@ func resolve(enemy: Node3D, kind: String, force: float, part := "", dunk := 0.0,
 func guard_of(enemy: Node3D) -> Node3D:
 	if enemy == null or not is_instance_valid(enemy):
 		return null
-	var linker = _guards.get(enemy.get_instance_id())
-	if linker == null or not is_instance_valid(linker) or not linker.guarding(enemy):
+	var linker := enemy_ledger.guard_raw(enemy.get_instance_id())
+	if linker == null or not is_instance_valid(linker) or not bool(linker.call("guarding", enemy)):
 		return null
 	return linker
 
 
 func guard(partner: Node3D, linker: Node3D) -> bool:
-	var held = _guards.get(partner.get_instance_id())
-	if held != null and held != linker and is_instance_valid(held) and held.holds_partner(partner):
+	var held := enemy_ledger.guard_raw(partner.get_instance_id())
+	if held != null and held != linker and is_instance_valid(held) and bool(held.call("holds_partner", partner)):
 		return false
-	_guards[partner.get_instance_id()] = linker
+	enemy_ledger.set_guard(partner.get_instance_id(), linker)
 	return true
 
 
 func guard_holder(enemy: Node3D) -> Node3D:
-	var held = _guards.get(enemy.get_instance_id())
-	return held if held != null and is_instance_valid(held) and held.holds_partner(enemy) else null
+	var held := enemy_ledger.guard_raw(enemy.get_instance_id())
+	return held if held != null and is_instance_valid(held) and bool(held.call("holds_partner", enemy)) else null
 
 
 func unguard(partner: Node3D, linker: Node3D) -> void:
-	if partner == null or not is_instance_valid(partner):
-		for id in _guards.keys():
-			if _guards[id] == linker:
-				_guards.erase(id)
-		return
-	if _guards.get(partner.get_instance_id()) == linker:
-		_guards.erase(partner.get_instance_id())
+	var pid := partner.get_instance_id() if partner != null and is_instance_valid(partner) else 0
+	enemy_ledger.erase_guard_for_linker(pid, linker)
 
 
 func punch_of(kind: String, force: float) -> float:
@@ -2130,13 +2148,13 @@ func plating_of(enemy: Node3D) -> float:
 func shred_of(enemy: Node3D) -> float:
 	if not is_instance_valid(enemy):
 		return 0.0
-	return float(_shred.get(enemy.get_instance_id(), {}).get("amount", 0.0))
+	return enemy_ledger.shred_of(enemy.get_instance_id())
 
 
 func wipe_shred(enemy: Node3D) -> void:
 	if not is_instance_valid(enemy):
 		return
-	_shred.erase(enemy.get_instance_id())
+	enemy_ledger.erase_shred(enemy.get_instance_id())
 
 
 func integrity_of(enemy: Node3D) -> float:
@@ -2292,7 +2310,7 @@ func _physics_process(delta: float) -> void:
 		if pike_row.is_empty() or _clock - _pike_last >= float(pike_row.get("idle_s", 3.0)):
 			_pike_count = 0
 			_clear_buff("pike")
-	_rocket_left = maxf(0.0, _rocket_left - delta)
+	_kest().tick_rocket(delta)
 	_tick_cloak(delta)
 	_tick_upgrades(delta)
 	_step_micro_mutations(delta)
@@ -2587,7 +2605,7 @@ func _tint(enemies = null) -> void:
 			if eb.is_dead() or eb.plating <= 0.0:
 				continue
 			var against: float = ram if eb.has_method("tint_verb") and eb.tint_verb() == "ram" else punch
-			var eff_plating: float = eb.plating_now() if _shred.is_empty() else maxf(0.0, eb.plating_now() - shred_of(eb))
+			var eff_plating: float = eb.plating_now() if not enemy_ledger.has_any_shred() else maxf(0.0, eb.plating_now() - shred_of(eb))
 			eb.set_tint("amber" if against >= eff_plating else "slate")
 			continue
 		if not enemy.has_method("set_tint") or enemy.is_dead() or enemy.plating <= 0.0:
@@ -2606,35 +2624,12 @@ func _add_shred(enemy: Node3D, punch: float) -> void:
 			return
 		if enemy.get("kind") == "warden":
 			return
-	var id := enemy.get_instance_id()
-	var entry: Dictionary
-	if _shred.has(id):
-		entry = _shred[id]
-	else:
-		entry = {"amount": 0.0, "cap": 0.0, "idle": 0.0}
-		_shred[id] = entry
-	if eb != null:
-		entry["cap"] = maxf(entry["cap"], eb.plating_now())
-	elif enemy.has_method("plating_now"):
-		entry["cap"] = maxf(entry["cap"], enemy.plating_now())
-	entry["amount"] = minf(entry["amount"] + punch * SHRED_PER_PUNCH, entry["cap"])
-	entry["idle"] = 0.0
+	var plating_now: float = eb.plating_now() if eb != null else (float(enemy.plating_now()) if enemy.has_method("plating_now") else 0.0)
+	enemy_ledger.add_shred(enemy.get_instance_id(), punch, plating_now, SHRED_PER_PUNCH)
 
 
 func _decay_shred(delta: float) -> void:
-	if _shred.is_empty():
-		return
-	for id in _shred.keys():
-		var enemy := instance_from_id(id) as Node3D
-		if DamageDoor.dead(enemy):
-			_shred.erase(id)
-			continue
-		var entry: Dictionary = _shred[id]
-		entry["idle"] += delta
-		var resting: bool = entry["idle"] > SHRED_GRACE
-		entry["amount"] *= exp(-(SHRED_REST_DECAY if resting else SHRED_HOLD_DECAY) * delta)
-		if resting and entry["amount"] < SHRED_FLOOR:
-			_shred.erase(id)
+	enemy_ledger.decay_shred(delta, SHRED_GRACE, SHRED_HOLD_DECAY, SHRED_REST_DECAY, SHRED_FLOOR)
 
 
 func _bat_by_ball(shells: Array) -> void:
@@ -3052,6 +3047,16 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	if pike.get("ring", false):
 		effects.ring(muzzle, PIKE_RING_RADIUS, Palette.COPPER)
 	var guns: Bolts = bolts
+	var aim_dist_muzzle := muzzle.distance_to(point)
+	var has_charge := source == "weapon" and shot_desc.has("charge")
+	var bolt_stamp := {
+		"knock_mult": knock_mult, "extra_pierce": extra_pierce, "chain_bonus": chain_bonus,
+		"chain_range_bonus": chain_range_bonus, "no_chain": no_chain, "has_charge": has_charge,
+		"charge": float(shot_desc.get("charge", 0.0)), "pierce_chip": pierce_chip,
+		"breaks_props": breaks_props, "ricochet_carve": ricochet_carve, "rc_row": rc_row,
+		"sixth_hot": sixth_hot, "use_bal": use_bal, "feel": feel, "shot_desc": shot_desc,
+		"p_vel": p_vel, "aim_dist": aim_dist_muzzle,
+	}
 	if pike.get("fuse", false):
 		var centre: Dictionary = layout[0]
 		for entry in layout:
@@ -3060,27 +3065,7 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 				break
 		var fused := pike_bolt(_bolt_record(weapon, p, {"dir": forward, "centre": true, "phase": centre["phase"]}, muzzle, reach, damage, source, shot),
 			layout.size(), _pike_row())
-		fused["knock"] = float(fused["knock"]) * knock_mult
-		if extra_pierce > 0:
-			fused["pierce"] = int(fused["pierce"]) + extra_pierce
-		if chain_bonus > 0 and not no_chain:
-			fused["chain_jumps"] = int(fused["chain_jumps"]) + chain_bonus
-			fused["chain_range"] = float(fused["chain_range"]) + chain_range_bonus
-		if no_chain:
-			fused["chain_jumps"] = 0
-		if source == "weapon" and shot_desc.has("charge"):
-			fused["charge"] = float(shot_desc["charge"])
-		if pierce_chip:
-			fused["pierce_chip"] = true
-		if breaks_props:
-			fused["breaks_props"] = true
-			fused["prop_break_radius"] = 2.2
-		if ricochet_carve:
-			_stamp_ricochet_canyon(fused, rc_row)
-		if sixth_hot:
-			_stamp_rivet_sixth_hot(fused)
-		if use_bal:
-			stamp_ballistic_bolt(fused, feel, shot_desc, p_vel, muzzle.distance_to(point))
+		_stamp_bolt_common(fused, bolt_stamp, true, true, true, true, 2.2)
 		_evolve_record(fused, p)
 		bolts.fire(fused)
 		fired = 1
@@ -3092,15 +3077,7 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 		var aim_dist := clampf(ball.distance_to(point), float(feel.arc_r_start_m) + 1.0, reach)
 		for sw_sign: float in sweeps:
 			var rec := _bolt_record(weapon, p, {"dir": forward, "centre": true, "phase": 0.0}, ball, reach, split_dmg, source, shot)
-			rec["knock"] = float(rec["knock"]) * knock_mult
-			if extra_pierce > 0:
-				rec["pierce"] = int(rec["pierce"]) + extra_pierce
-			if pierce_chip:
-				rec["pierce_chip"] = true
-			if breaks_props:
-				rec["breaks_props"] = true
-				rec["prop_break_radius"] = 2.4
-			stamp_ballistic_bolt(rec, feel, shot_desc, p_vel, muzzle.distance_to(point))
+			_stamp_bolt_common(rec, bolt_stamp, false, false, false, false, 2.4)
 			rec["shape_mode"] = "crescent"
 			rec["arc_start_deg"] = float(feel.arc_start_deg) * float(sw_sign)
 			rec["arc_end_deg"] = float(feel.arc_end_deg) * float(sw_sign)
@@ -3113,27 +3090,12 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 				rec["pinch_bonus_mult"] = float(feel.pinch_bonus_mult)
 			guns.fire(rec)
 	elif use_bal and delivery == WeaponFeelProfile.DELIVERY_PINCH:
-		var focus_d := minf(muzzle.distance_to(point), float(feel.pinch_range_m.y))
+		var focus_d := minf(aim_dist_muzzle, float(feel.pinch_range_m.y))
 		var idx := 0
 		for entry: Dictionary in layout:
 			# Both bolts of the pair meet on the crosshair, so neither keeps the fan's own angle.
 			var rec := _bolt_record(weapon, p, {"dir": forward, "centre": entry["centre"], "phase": entry["phase"]}, muzzle, reach, damage, source, shot)
-			rec["knock"] = float(rec["knock"]) * knock_mult
-			if extra_pierce > 0:
-				rec["pierce"] = int(rec["pierce"]) + extra_pierce
-			if chain_bonus > 0 and not no_chain:
-				rec["chain_jumps"] = int(rec["chain_jumps"]) + chain_bonus
-				rec["chain_range"] = float(rec["chain_range"]) + chain_range_bonus
-			if no_chain:
-				rec["chain_jumps"] = 0
-			if pierce_chip:
-				rec["pierce_chip"] = true
-			if breaks_props:
-				rec["breaks_props"] = true
-				rec["prop_break_radius"] = 2.2
-			if ricochet_carve:
-				_stamp_ricochet_canyon(rec, rc_row)
-			stamp_ballistic_bolt(rec, feel, shot_desc, p_vel, muzzle.distance_to(point))
+			_stamp_bolt_common(rec, bolt_stamp, true, false, true, false, 2.2)
 			var side_sign := -1.0 if (idx % 2) == 0 else 1.0
 			rec["shape_mode"] = "pinch"
 			rec["pinch_side"] = side_sign
@@ -3148,27 +3110,7 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	else:
 		for entry in layout:
 			var rec := _bolt_record(weapon, p, entry, muzzle, reach, damage, source, shot)
-			rec["knock"] = float(rec["knock"]) * knock_mult
-			if extra_pierce > 0:
-				rec["pierce"] = int(rec["pierce"]) + extra_pierce
-			if chain_bonus > 0 and not no_chain:
-				rec["chain_jumps"] = int(rec["chain_jumps"]) + chain_bonus
-				rec["chain_range"] = float(rec["chain_range"]) + chain_range_bonus
-			if no_chain:
-				rec["chain_jumps"] = 0
-			if source == "weapon" and shot_desc.has("charge"):
-				rec["charge"] = float(shot_desc["charge"])
-			if pierce_chip:
-				rec["pierce_chip"] = true
-			if breaks_props:
-				rec["breaks_props"] = true
-				rec["prop_break_radius"] = 2.2
-			if ricochet_carve:
-				_stamp_ricochet_canyon(rec, rc_row)
-			if sixth_hot:
-				_stamp_rivet_sixth_hot(rec)
-			if use_bal:
-				stamp_ballistic_bolt(rec, feel, shot_desc, p_vel, muzzle.distance_to(point))
+			_stamp_bolt_common(rec, bolt_stamp, true, true, true, true, 2.2)
 			guns.fire(rec)
 	if use_bal:
 		var _kick := apply_weapon_recoil(feel, forward, shot_desc)
@@ -3201,6 +3143,39 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 		"misfire": bool(shot_desc.get("misfire", false)), "heat_seam": bool(shot_desc.get("heat_seam", false)),
 		"phase_snap": bool(shot_desc.get("phase_snap", false)), "short_circuit": bool(shot_desc.get("short_circuit", false))}
 	ctx.events.shot_fired.emit(weapon, muzzle, aim["to"])
+
+
+func _stamp_bolt_common(rec: Dictionary, stamp: Dictionary, apply_chain: bool, apply_charge: bool,
+		apply_ricochet: bool, apply_sixth_hot: bool, prop_radius: float) -> void:
+	rec["knock"] = float(rec["knock"]) * float(stamp["knock_mult"])
+	var extra_pierce: int = int(stamp["extra_pierce"])
+	if extra_pierce > 0:
+		rec["pierce"] = int(rec["pierce"]) + extra_pierce
+	if apply_chain:
+		_stamp_bolt_chain(rec, stamp)
+	if apply_charge and bool(stamp["has_charge"]):
+		rec["charge"] = float(stamp["charge"])
+	if bool(stamp["pierce_chip"]):
+		rec["pierce_chip"] = true
+	if bool(stamp["breaks_props"]):
+		rec["breaks_props"] = true
+		rec["prop_break_radius"] = prop_radius
+	if apply_ricochet and bool(stamp["ricochet_carve"]):
+		_stamp_ricochet_canyon(rec, stamp["rc_row"])
+	if apply_sixth_hot and bool(stamp["sixth_hot"]):
+		_stamp_rivet_sixth_hot(rec)
+	if bool(stamp["use_bal"]):
+		stamp_ballistic_bolt(rec, stamp["feel"], stamp["shot_desc"], stamp["p_vel"], float(stamp["aim_dist"]))
+
+
+static func _stamp_bolt_chain(rec: Dictionary, stamp: Dictionary) -> void:
+	var no_chain := bool(stamp["no_chain"])
+	var chain_bonus := int(stamp["chain_bonus"])
+	if chain_bonus > 0 and not no_chain:
+		rec["chain_jumps"] = int(rec["chain_jumps"]) + chain_bonus
+		rec["chain_range"] = float(rec["chain_range"]) + float(stamp["chain_range_bonus"])
+	if no_chain:
+		rec["chain_jumps"] = 0
 
 
 func _pike_row() -> Dictionary:
@@ -3354,7 +3329,7 @@ func _clear_verb_items() -> void:
 			ctx.player.indicator.clear(String(record["layer"]))
 	_strips.clear()
 	_bells.clear()
-	_reel_hits = {}
+	enemy_ledger.clear_reel_hits()
 	_reel_frame = -1
 	_wake_frame = -1
 
@@ -3401,18 +3376,16 @@ func _note_reel(enemy: Node3D, dealt: float) -> void:
 	var frame := Engine.get_physics_frames()
 	if frame != _reel_frame:
 		_reel_frame = frame
-		_reel_hits = {}
-	var id := enemy.get_instance_id()
-	_reel_hits[id] = float(_reel_hits.get(id, 0.0)) + dealt
+		enemy_ledger.clear_reel_hits()
+	enemy_ledger.add_reel_damage(enemy.get_instance_id(), dealt)
 
 
 func _on_reel_chain(enemy: Node3D, at: Vector3, _speed: float) -> void:
 	var row := _verb("reel_chain")
-	if row.is_empty() or _reel_frame != Engine.get_physics_frames() or _reel_hits.is_empty():
+	if row.is_empty() or _reel_frame != Engine.get_physics_frames() or not enemy_ledger.has_any_reel_hits():
 		return
 	var first: Node3D = enemy if enemy != null and is_instance_valid(enemy) else null
-	var damage := float(_reel_hits.get(first.get_instance_id(), 0.0)) if first != null else float(_reel_hits.values().max())
-	_reel_hits = {}
+	var damage := enemy_ledger.take_reel_damage_for(first)
 	if damage <= 0.0:
 		return
 	var from: Vector3 = first.global_position if first != null else at
@@ -3806,10 +3779,10 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 				_pinch_hits.clear()
 	if bolt["kind"] == "claw":
 		var id := enemy.get_instance_id()
-		if float(_clamped.get(id, -INF)) > _clock:
+		if enemy_ledger.is_clamped(id, _clock):
 			damage *= Weapons.CLAMP_BONUS
 		else:
-			_clamped.erase(id)
+			enemy_ledger.erase_clamped(id)
 	var acts := int(bolt.get("acts", 0))
 	if ShotBits.has(int(bolt.get("bits", 0)), ShotBits.bit("heat")):
 		var heat := _heat(enemy, point)
@@ -3982,7 +3955,7 @@ func _shot_bits() -> int:
 
 
 func _heat(enemy: Node3D, point: Vector3) -> Dictionary:
-	var hit := heat_hit(_heated, enemy.get_instance_id(), _clock)
+	var hit := enemy_ledger.record_heat_hit(enemy.get_instance_id(), _clock)
 	if hit["lit"] or hit["bonus"]:
 		var radius = enemy.get("radius")
 		effects.ring(point, (float(radius) if radius != null else 1.0) + (0.6 if hit["bonus"] else 0.3), ShotBits.TABLE["heat"]["color"])
@@ -3990,7 +3963,7 @@ func _heat(enemy: Node3D, point: Vector3) -> Dictionary:
 
 
 func heated(enemy: Node3D) -> bool:
-	return float(_heated.get(enemy.get_instance_id(), {}).get("glow", -INF)) > _clock
+	return enemy_ledger.is_heated(enemy.get_instance_id(), _clock)
 
 
 static func heat_hit(state: Dictionary, id: int, now: float) -> Dictionary:
@@ -4170,14 +4143,14 @@ func boost_for(seconds: float) -> void:
 
 
 func clamp_enemy(enemy: Node3D, seconds: float) -> void:
-	_clamped[enemy.get_instance_id()] = _clock + seconds
+	enemy_ledger.set_clamped(enemy.get_instance_id(), _clock + seconds)
 
 
 func reel_burst(anchor: Vector3, fraction: float, mult: float) -> void:
 	_reel_burst(anchor, fraction, mult)
 
 
-func pattern_of(weapon: String) -> Resource:
+func pattern_of(weapon: String) -> Pattern:
 	return _patterns.get(weapon, null)
 
 
@@ -4274,6 +4247,125 @@ func refuse_cast(slot: String, reason: String) -> void:
 	_refuse_cast(slot, reason)
 
 
+func clock_now() -> float:
+	return _clock
+
+
+func ground_under(at: Vector3) -> Vector3:
+	return _ground_under(at)
+
+
+func floor_hit(at: Vector3) -> Dictionary:
+	return _floor_hit(at)
+
+
+func knob(key: String) -> Variant:
+	return _knob(key)
+
+
+func rate_of(weapon: String) -> float:
+	return _rate(weapon)
+
+
+func hit_target(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock: float,
+		part := "", source := "", impact := "", chip := CHIP) -> void:
+	_hit(enemy, kind, damage, direction, knock, part, source, impact, chip)
+
+
+func ult_hit_target(enemy: Node3D, kind: String, damage: float, at: Vector3, landing: bool) -> float:
+	return _ult_hit(enemy, kind, damage, at, landing)
+
+
+func enemies_pool() -> Array:
+	return _enemies_pool()
+
+
+func hooked_foe() -> Node3D:
+	return _hooked_foe()
+
+
+func shape_blasts(shape: Dictionary) -> Array:
+	return _shape_blasts(shape)
+
+
+func expose_target(enemy: Node3D, window: float, verb: String) -> void:
+	_cannon_expose(enemy, window, verb)
+
+
+func hull_of(enemy: Node3D) -> float:
+	return _hull(enemy)
+
+
+func cloak_shot() -> float:
+	return _cloak_shot()
+
+
+func stuff_under(at: Vector3) -> String:
+	return _stuff_under(at)
+
+
+func hero_fx() -> Node:
+	var h: Node = _hero_fx()
+	return h
+
+
+func synergy_live(id: String) -> bool:
+	return _synergy_live(id)
+
+
+func evolution_live(id: String) -> bool:
+	return _evolution_live(id)
+
+
+func step_exposure() -> void:
+	_step_cannon_exposure()
+
+
+func show_detonate_rings(at: Vector3, radius: float, is_snapped: bool) -> void:
+	if is_snapped:
+		effects.ring(at, radius * 0.88, Palette.SAND)
+		effects.ring(at, radius, Palette.AMBER)
+	else:
+		effects.ring(at, radius, ClassDef.KEST_COLOR)
+
+
+func has_posture_hook(enemy: Node3D) -> bool:
+	return enemy.has_method("_apply_posture") and enemy.has_method("staggered")
+
+
+func apply_posture_hit(enemy: Node3D, judged: Dictionary) -> void:
+	enemy._apply_posture(judged)
+
+
+func in_ring_target(centre: Vector3, radius: float, enemy: Node3D) -> bool:
+	return in_ring(centre, radius, enemy)
+
+
+func bolts_host() -> Bolts:
+	var b: Bolts = bolts
+	return b
+
+
+func effects_host() -> Effects:
+	var fx: Effects = effects
+	return fx
+
+
+func sticky_host() -> Sticky:
+	var st: Sticky = sticky
+	return st
+
+
+func devices_host() -> Devices:
+	var devs: Devices = devices
+	return devs
+
+
+func _kest() -> KestKit:
+	var k: KestKit = ultimate
+	return k
+
+
 func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock: float, part := "", source := "", impact := "", chip := CHIP,
 		contact := Vector3.INF, element := "") -> void:
 	if _knob("clamp_carry") and get_node("TarnClaw").holds(enemy):
@@ -4293,13 +4385,10 @@ func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock:
 	enemy.flash()
 	strike(enemy, kind, damage, part, source, impact, chip, contact, element)
 	var id := enemy.get_instance_id()
-	if _marks.has(id) and enemy.is_dead():
-		var live: bool = _marks[id] > _clock
-		_marks.erase(id)
-		if live and _knob("mark_burst"):
-			_detonate({"pos": enemy.global_position, "radius": Weapons.BASE[Weapons.STICKY_CHARGE]["bolt_radius"],
-				"damage": _patterns[Weapons.STICKY_CHARGE].damage * _damage_mod(Weapons.STICKY_CHARGE), "crit": false, "born": _clock,
-				"_source": "item_proc"})
+	if enemy.is_dead() and enemy_ledger.consume_mark_on_kill(id, _clock) and _knob("mark_burst"):
+		_detonate({"pos": enemy.global_position, "radius": Weapons.BASE[Weapons.STICKY_CHARGE]["bolt_radius"],
+			"damage": _patterns[Weapons.STICKY_CHARGE].damage * _damage_mod(Weapons.STICKY_CHARGE), "crit": false, "born": _clock,
+			"_source": "item_proc"})
 
 
 func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) -> Node3D:
@@ -4333,13 +4422,12 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 	return first_jump
 
 
-func _knob(name: String) -> Variant:
-	return ctx.player.tree.knob(name)
+func _knob(key: String) -> Variant:
+	return ctx.player.tree.knob(key)
 
 
 func _clear_input_buffers() -> void:
-	_special_buffer = 0.0
-	_line_buffer = 0.0
+	_slot_buffers.clear()
 	_active_buffer = 0.0
 
 
@@ -4401,13 +4489,90 @@ func _step_active_buffer(intent, delta: float) -> void:
 		intent.active_pressed = true
 
 
+func _tick_slot_buffer(slot: String, delta: float, cancel_pressed: bool) -> bool:
+	var had := float(_slot_buffers.get(slot, 0.0)) > 0.0
+	if had:
+		_slot_buffers[slot] = maxf(0.0, float(_slot_buffers[slot]) - delta)
+	if cancel_pressed:
+		_slot_buffers[slot] = 0.0
+		return false
+	return had
+
+
+func _buffer_or_refuse(slot: String, wait: float, on_refuse: Callable) -> void:
+	if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
+		_slot_buffers[slot] = FeelTuning.live().action_buffer_s
+	elif on_refuse.is_valid():
+		on_refuse.call()
+
+
+func _try_instant_slot(slot: String, pressed: bool, had_buffer: bool, ready_now: bool,
+		wait_fn: Callable, on_refuse: Callable) -> bool:
+	if pressed:
+		if ready_now:
+			_slot_buffers[slot] = 0.0
+			return true
+		_buffer_or_refuse(slot, float(wait_fn.call()), on_refuse)
+		return false
+	if had_buffer and ready_now:
+		_slot_buffers[slot] = 0.0
+		return true
+	return false
+
+
+func _begin_gauge_slot(slot: String, id: String, gauge: AbilityState.Gauge, pressed: bool, had_buffer: bool, cfg: Dictionary) -> void:
+	var can_start := bool(cfg["can_start"])
+	if pressed and not can_start:
+		var wait_fn: Callable = cfg["wait"]
+		_buffer_or_refuse(slot, float(wait_fn.call()), cfg["on_refuse"])
+	var auto := bool(cfg.get("auto", false))
+	if not ((pressed or had_buffer or auto) and can_start):
+		return
+	var can_fn: Callable = cfg.get("can", Callable())
+	if can_fn.is_valid() and not bool(can_fn.call()):
+		return
+	_slot_buffers[slot] = 0.0
+	gauge.begin()
+	ctx.events.gauge_charging.emit(id)
+	if bool(cfg.get("full_charge", false)):
+		gauge.held = gauge.charge_max
+
+
+func _step_ability_slot(slot: String, id: String, gauge: AbilityState.Gauge, pressed: bool, held: bool,
+		cancel_pressed: bool, step_dt: float, had_buffer: bool, cfg: Dictionary) -> Dictionary:
+	if gauge.charging and (pressed or cancel_pressed):
+		_slot_buffers[slot] = 0.0
+		var _cancelled := gauge.cancel()
+		ctx.player.indicator.collapse(slot)
+		ctx.events.gauge_cancelled.emit(id, "cancel")
+		return {"fired": false}
+	if not gauge.charging:
+		_begin_gauge_slot(slot, id, gauge, pressed, had_buffer, cfg)
+	if not gauge.charging:
+		ctx.player.indicator.clear(slot)
+		return {"fired": false}
+	var geom: Callable = cfg["geometry"]
+	var snaps: Callable = cfg.get("snaps", Callable())
+	if held and snaps.is_valid() and bool(snaps.call(geom.call(gauge.fraction()))):
+		held = false
+	if not gauge.step(step_dt, held):
+		ctx.player.indicator.set_shape(slot, geom.call(gauge.fraction()))
+		return {"fired": false}
+	var f: float = gauge.fired_fraction
+	var shape: Dictionary = {}
+	if bool(cfg.get("pre_clear_shape", false)):
+		shape = geom.call(f)
+		ctx.player.indicator.set_shape(slot, shape)
+	ctx.player.indicator.clear(slot)
+	var release_ok: Callable = cfg.get("can_release", Callable())
+	if release_ok.is_valid() and not bool(release_ok.call()):
+		ctx.events.gauge_cancelled.emit(id, "blocked")
+		return {"fired": false}
+	return {"fired": true, "fraction": f, "shape": shape}
+
+
 func _step_special(intent, delta: float) -> void:
-	var had_buffer := _special_buffer > 0.0
-	if had_buffer:
-		_special_buffer = maxf(0.0, _special_buffer - delta)
-	if intent.cancel_pressed:
-		_special_buffer = 0.0
-		had_buffer = false
+	var had_buffer := _tick_slot_buffer(AbilityState.SPECIAL, delta, intent.cancel_pressed)
 	var abilities = ctx.player.abilities
 	var kit = ctx.player.kit
 	var id: String = abilities.id_of(AbilityState.SPECIAL)
@@ -4416,65 +4581,25 @@ func _step_special(intent, delta: float) -> void:
 		return
 	var row: Dictionary = _specials[id]
 	if gauge == null:
-		if abilities.casting == AbilityState.SPECIAL:
-			if intent.special_pressed or intent.cancel_pressed:
-				_special_buffer = 0.0
-				var dropped: String = abilities.cancel_cast()
-				if dropped != "":
-					ctx.events.gauge_cancelled.emit(dropped, "cancel")
-			return
-		if row.has("tap"):
-			if intent.special_pressed:
-				if abilities.ready(AbilityState.SPECIAL) and abilities.casting == AbilityState.UNSTARTED:
-					_special_buffer = 0.0
-					_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
-				else:
-					var tap_wait := _slot_ready_wait(abilities, AbilityState.SPECIAL)
-					if tap_wait > 0.0 and tap_wait <= FeelTuning.live().action_buffer_s + 0.0001:
-						_special_buffer = FeelTuning.live().action_buffer_s
-					else:
-						_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
-			elif had_buffer and abilities.ready(AbilityState.SPECIAL) and abilities.casting == AbilityState.UNSTARTED:
-				_special_buffer = 0.0
-				_tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
+		_step_special_tap(abilities, id, row, intent, had_buffer)
 		return
 	var auto: bool = _knob("mounted_autogauge") and kit.mounted
-	if gauge.charging and (intent.special_pressed or intent.cancel_pressed):
-		_special_buffer = 0.0
-		gauge.cancel()
-		ctx.player.indicator.collapse("special")
-		ctx.events.gauge_cancelled.emit(id, "cancel")
-		return
-	if not gauge.charging and intent.special_pressed and not abilities.ready(AbilityState.SPECIAL):
-		var wait := _slot_ready_wait(abilities, AbilityState.SPECIAL)
-		if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
-			_special_buffer = FeelTuning.live().action_buffer_s
-		else:
-			_refuse_cast(AbilityState.SPECIAL, "cooling")
-	if not gauge.charging and (intent.special_pressed or had_buffer or auto) and abilities.ready(AbilityState.SPECIAL) \
-			and (not row.has("can") or row["can"].call()):
-		_special_buffer = 0.0
-		gauge.begin()
-		ctx.events.gauge_charging.emit(id)
-		if _knob("sprint_full_blast") and kit.sprinting:
-			gauge.held = gauge.charge_max
-	if not gauge.charging:
-		ctx.player.indicator.clear("special")
-		return
-	var held: bool = (intent.special_held or auto) and not (_knob("sprint_full_blast") and kit.sprinting)
-	if held and row.has("snaps") and row["snaps"].call(row["geometry"].call(gauge.fraction())):
-		held = false
+	var full_sprint: bool = _knob("sprint_full_blast") and kit.sprinting
+	var held: bool = (intent.special_held or auto) and not full_sprint
 	var step: float = delta * (_knob("air_charge") if not ctx.player.state.on_floor() else 1.0)
-	if not gauge.step(step, held):
-		ctx.player.indicator.set_shape("special", row["geometry"].call(gauge.fraction()))
+	var can_fn: Callable = row.get("can", Callable())
+	var result := _step_ability_slot(AbilityState.SPECIAL, id, gauge, intent.special_pressed, held,
+		intent.cancel_pressed, step, had_buffer, {
+			"can_start": abilities.ready(AbilityState.SPECIAL),
+			"can": can_fn, "can_release": can_fn, "auto": auto, "full_charge": full_sprint,
+			"wait": func() -> float: return _slot_ready_wait(abilities, AbilityState.SPECIAL),
+			"on_refuse": func() -> void: _refuse_cast(AbilityState.SPECIAL, "cooling"),
+			"geometry": row["geometry"], "snaps": row.get("snaps", Callable()), "pre_clear_shape": true,
+		})
+	if not bool(result["fired"]):
 		return
-	var f: float = gauge.fired_fraction
-	var shape: Dictionary = row["geometry"].call(f)
-	ctx.player.indicator.set_shape("special", shape)
-	ctx.player.indicator.clear("special")
-	if row.has("can") and not row["can"].call():
-		ctx.events.gauge_cancelled.emit(id, "blocked")
-		return
+	var f: float = float(result["fraction"])
+	var shape: Dictionary = result["shape"]
 	abilities.spend(AbilityState.SPECIAL)
 	last_committed = {"id": id, "fraction": f, "geometry": shape}
 	var mark := _bell_mark()
@@ -4485,6 +4610,23 @@ func _step_special(intent, delta: float) -> void:
 	ctx.events.gauge_released.emit(id, f)
 	ctx.events.special_used.emit(id, ctx.player.ball_position())
 	ctx.events.slot_cast.emit(AbilityState.SPECIAL, id, ctx.player.ball_position())
+
+
+func _step_special_tap(abilities, id: String, row: Dictionary, intent, had_buffer: bool) -> void:
+	if abilities.casting == AbilityState.SPECIAL:
+		if intent.special_pressed or intent.cancel_pressed:
+			_slot_buffers[AbilityState.SPECIAL] = 0.0
+			var dropped: String = abilities.cancel_cast()
+			if dropped != "":
+				ctx.events.gauge_cancelled.emit(dropped, "cancel")
+		return
+	if not row.has("tap"):
+		return
+	var do_tap := func() -> void: _tap(AbilityState.SPECIAL, id, row["tap"], row.get("commit", Callable()))
+	var ready_now: bool = abilities.ready(AbilityState.SPECIAL) and abilities.casting == AbilityState.UNSTARTED
+	if _try_instant_slot(AbilityState.SPECIAL, intent.special_pressed, had_buffer, ready_now,
+			func() -> float: return _slot_ready_wait(abilities, AbilityState.SPECIAL), do_tap):
+		do_tap.call()
 
 
 func _tap(slot: String, id: String, cast: Callable, commit := Callable()) -> void:
@@ -4604,15 +4746,10 @@ func _ground_under(at: Vector3) -> Vector3:
 
 
 var _floor_ray: PhysicsRayQueryParameters3D = null
-var _cannon_ground_cache: Dictionary = {}
-var _mark_ground_cache: Dictionary = {}
-var _cannon_ground_stage := -1
-var _cannon_ground_arena := false
 
 
 func _clear_cannon_ground_cache() -> void:
-	_cannon_ground_cache.clear()
-	_mark_ground_cache.clear()
+	cannon.clear_ground_cache()
 
 
 func _floor_at(at: Vector3) -> Vector3:
@@ -4628,15 +4765,6 @@ func _floor_hit(at: Vector3) -> Dictionary:
 		_floor_ray.from = at
 		_floor_ray.to = at + Vector3.DOWN * 80.0
 	return space.intersect_ray(_floor_ray)
-
-
-# The floor a cannon mark lies on, looked for from `at` down. Inside a hill there is none below: the mark climbs to its top.
-func _cannon_floor_y(at: Vector3) -> float:
-	var hit := _floor_hit(at)
-	if not hit.is_empty():
-		return hit["position"].y
-	var top: float = ctx.terrain.height(at.x, at.z) if ctx.terrain != null and not _cannon_ground_arena else -INF
-	return maxf(top, _ground_under(at).y)
 
 
 func _flat_aim() -> Vector3:
@@ -4732,7 +4860,7 @@ func _fire_clamp(f: float, shape: Dictionary) -> void:
 	for enemy in candidates:
 		if enemy.is_dead() or not in_ring(centre, radius, enemy):
 			continue
-		_clamped[enemy.get_instance_id()] = _clock + seconds
+		enemy_ledger.set_clamped(enemy.get_instance_id(), _clock + seconds)
 		_hit(enemy, "claw", damage, ball - enemy.global_position, Weapons.CLAMP_KNOCK, "", "special", "clamp")
 		if is_instance_valid(enemy) and not enemy.is_dead():
 			pulled.append(enemy)
@@ -4748,68 +4876,12 @@ func _fire_clamp(f: float, shape: Dictionary) -> void:
 	_forced_source = prev_source
 
 
-func _cannon_phase() -> int:
-	return clampi(ctx.stages.world_of(ctx.run.stage), 1, 3) if ctx.stages != null else 1
-
-
-func _sync_cannon_ground_cache() -> void:
-	var st := int(ctx.run.stage) if ctx != null and ctx.run != null else -1
-	var arena := bool(ctx.flow.in_arena) if ctx != null and ctx.flow != null else false
-	if st != _cannon_ground_stage or arena != _cannon_ground_arena:
-		_cannon_ground_stage = st
-		_cannon_ground_arena = arena
-		_clear_cannon_ground_cache()
-
-
-func _cannon_ground(p: Vector3) -> float:
-	_sync_cannon_ground_cache()
-	var key := Vector3i(roundi(p.x * 2.0), roundi(p.y * 0.5), roundi(p.z * 2.0))
-	var cached = _cannon_ground_cache.get(key)
-	if cached != null:
-		return float(cached)
-	var y := _cannon_floor_y(p + Vector3.UP)
-	if _cannon_ground_cache.size() >= 4096:
-		_cannon_ground_cache.clear()
-	_cannon_ground_cache[key] = y
-	return y
-
-
-# The same floor for the drawn marks, remembered apart: what is drawn may never move what a shot reads.
 func _mark_ground(p: Vector3) -> float:
-	_sync_cannon_ground_cache()
-	var key := Vector3i(roundi(p.x * 2.0), roundi(p.y * 0.5), roundi(p.z * 2.0))
-	if not _mark_ground_cache.has(key):
-		if _mark_ground_cache.size() >= 4096:
-			_mark_ground_cache.clear()
-		_mark_ground_cache[key] = _cannon_floor_y(p + Vector3.UP)
-	return _mark_ground_cache[key]
-
-
-func _cannon_ground_many(points: PackedVector2Array, ref_y: float) -> PackedFloat64Array:
-	_sync_cannon_ground_cache()
-	var n := points.size()
-	var out := PackedFloat64Array()
-	out.resize(n)
-	if n == 0:
-		return out
-	var iy := roundi(ref_y * 0.5)
-	for i in n:
-		var pt := points[i]
-		var key := Vector3i(roundi(pt.x * 2.0), iy, roundi(pt.y * 2.0))
-		var cached = _cannon_ground_cache.get(key)
-		if cached != null:
-			out[i] = float(cached)
-		else:
-			var y := _cannon_floor_y(Vector3(pt.x, ref_y + 1.0, pt.y))
-			if _cannon_ground_cache.size() >= 4096:
-				_cannon_ground_cache.clear()
-			_cannon_ground_cache[key] = y
-			out[i] = y
-	return out
+	return cannon.mark_ground(p)
 
 
 func cannon_ground_reader() -> Callable:
-	return _cannon_ground
+	return cannon.ground
 
 
 func cannon_hazard_sets() -> int:
@@ -4817,610 +4889,89 @@ func cannon_hazard_sets() -> int:
 
 
 func fire_cannon_family(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, overrides := {}) -> void:
-	_commit_cannon(family, target, centre, radius, damage, "special", false, overrides)
+	var _committed := cannon.commit(family, target, centre, radius, damage, "special", false, overrides)
 
 
 func _commit_cannon(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, source: String,
 		expose := false, overrides := {}) -> Dictionary:
-	_cannon_count += 1
-	var seed: int = _cannon_count * 7919 + ctx.run.stage
-	var phase := _cannon_phase()
-	var descriptors: Array = MindAttacks.commit(family, seed, target, centre, phase, radius)
-	var entry := {"family": family, "hazards": [], "damage": damage, "source": source, "struck": {}, "expose": expose,
-		"verb": "", "window": 0.0, "seed": seed, "target": target, "centre": centre, "radius": radius, "phase": phase, "options": overrides, "noted": false, "born": _clock}
-	for d in descriptors:
-		d["id"] = "cannon_%s_%d" % [String(d["id"]).trim_prefix("mind_"), _cannon_count]
-		for key in ["warn", "live", "from", "dir", "ahead", "half", "band"]:
-			if overrides.has(key):
-				d[key] = overrides[key]
-		var h = MindAttacks.build(d)
-		if overrides.has("warn"):
-			h.warn_seconds = maxf(0.0, float(overrides["warn"]))
-		h.color = overrides["color"] if overrides.has("color") else ClassDef.CANNON_COLOR
-		h.ground = _cannon_ground
-		h.ground_many = _cannon_ground_many.bind(h.centre.y)
-		ctx.root.add_child(h)
-		entry["hazards"].append(h)
-		if d.has("verb"):
-			entry["verb"] = String(d["verb"])
-			entry["window"] = float(d["weak_window"])
-	_cannon.append(entry)
-	return entry
+	return cannon.commit(family, target, centre, radius, damage, source, expose, overrides)
 
 
 func _step_cannon(delta: float) -> void:
-	_step_cannon_exposure()
-	_step_cannon_recoil_airborne(delta)
-	_step_cannon_piton()
-	# What calls a lane faster loads a rolling gun faster; what calls it slower takes nothing from the load.
-	var load_rate := maxf(1.0, _rate(Weapons.CANNON_LANE) / float(Weapons.BASE[Weapons.CANNON_LANE]["rate"]))
-	_lane_rolled = minf(_lane_rolled + ctx.player.planar_velocity().length() * delta * load_rate, Weapons.LOAD_METRES)
-	_track_wake()
-	_step_cannon_paint()
-	if ctx.player.abilities.selected == AbilityState.LINE and ctx.player.abilities.id_of(AbilityState.LINE) == "cannon_lane_charge" and ctx.player.kit.hooked:
-		ctx.player.indicator.set_shape(AbilityState.LINE, _cannon_line_geometry(1.0))
-	elif ctx.player.abilities.id_of(AbilityState.LINE) == "cannon_lane_charge":
-		ctx.player.indicator.clear(AbilityState.LINE)
-	if _cannon.is_empty():
-		return
-	var enemies := _enemies_pool()
-	var kept := []
-	for entry in _cannon:
-		var done := true
-		for h in entry["hazards"]:
-			if not is_instance_valid(h):
-				continue
-			var options: Dictionary = entry["options"]
-			if options.has("live_at"):
-				h.age = maxf(0.0, h.warn_seconds + _clock - float(options["live_at"]))
-				h.step(0.0)
-			else:
-				h.step(delta)
-			if h.is_live() and not entry["noted"]:
-				entry["noted"] = true
-				_cannon_strikes_crowd(h)
-				entry["live_clock"] = _clock
-				_cannon_note(entry)
-			if not h.is_done():
-				done = false
-			if h.is_live():
-				_cannon_strike(entry, h, enemies)
-		if done:
-			for h in entry["hazards"]:
-				if is_instance_valid(h):
-					h.queue_free()
-		else:
-			kept.append(entry)
-	_cannon = kept
-
-
-# A lane goes through the horde's light machines from end to end, a ring takes what stands in it.
-func _cannon_strikes_crowd(h: MindAttacks.Hazard) -> void:
-	var here: Context = ctx
-	if h.shape != MindAttacks.Hazard.Shape.LANE:
-		here.strike_crowd(h.centre, h.r_out)
-		return
-	var from: Vector3 = h.centre - h.heading * h.back
-	var long: float = h.back + h.length
-	var wide: float = maxf(h.half_width, 1.0)
-	for n in ceili(long / wide) + 1:
-		here.strike_crowd(from + h.heading * minf(n * wide, long), wide)
-
-
-func _cannon_strike(entry: Dictionary, h: Node3D, enemies: Array) -> void:
-	var candidates: Array = enemies
-	if spatial_hash.size() > 0:
-		if h.shape == MindAttacks.Hazard.Shape.LANE:
-			var p0: Vector3 = h.centre - h.heading * h.back
-			var p1: Vector3 = h.centre + h.heading * h.length
-			candidates = spatial_hash.query_segment(p0, p1, h.half_width, 2.5)
-		else:
-			candidates = spatial_hash.query_radius(h.centre, h.r_out, 2.5)
-		var forced = entry["options"].get("forced")
-		if forced != null and is_instance_valid(forced) and not candidates.has(forced):
-			candidates.append(forced)
-	var row := cannon_turns.row_factor(entry["struck"].size() + candidates.filter(func(enemy):
-		return not DamageDoor.dead(enemy) and not entry["struck"].has(enemy.get_instance_id()) and h.contains(enemy.global_position)).size()) \
-		if entry["options"].get("shot", false) else 1.0
-	for enemy in candidates:
-		if DamageDoor.dead(enemy):
-			continue
-		var id: int = enemy.get_instance_id()
-		if entry["struck"].has(id) or (enemy != entry["options"].get("forced") and not h.contains(enemy.global_position)):
-			continue
-		entry["struck"][id] = true
-		var push: Vector3 = h.heading if h.shape == MindAttacks.Hazard.Shape.LANE else enemy.global_position - h.centre
-		var options: Dictionary = entry["options"]
-		if options.has("budget"):
-			var dealt := _cannon_set_piece_hit(enemy, float(entry["damage"]), h.centre, false, false, options["budget"])
-			var record: Dictionary = options["record"]
-			if entry["struck"].size() == 1:
-				record["zone_hits"] = int(record.get("zone_hits", 0)) + 1
-			record["volley_hits"] = int(record.get("volley_hits", 0)) + 1
-			record["damage"] = float(record.get("damage", 0.0)) + dealt
-		else:
-			var chip := Weapons.CANNON_AIR_RAIL_CHIP if bool(options.get("overpenetrate", false)) \
-				else (Weapons.PIERCE_CHIP if bool(options.get("pierce_chip", false)) else CHIP)
-			_hit(enemy, "cannon", float(entry["damage"]) * row * _damage_mod(Weapons.CANNON_LANE), push, Weapons.CANNON_KNOCK, "", entry["source"], "", chip)
-		if not entry.get("recital_checked", false):
-			entry["recital_checked"] = true
-			if options.get("recoil", false):
-				cannon_turns.recoil_hit()
-			# The set piece fires all four families by itself: that is no recital.
-			if entry["source"] != "item_proc" and not options.has("budget"):
-				_cannon_recital(entry["family"], enemy.global_position)
-			if options.has("discovery"):
-				_discover("cannon_lane_charge", enemy.global_position)
-		if entry["expose"] and is_instance_valid(enemy) and not enemy.is_dead():
-			_cannon_expose(enemy, float(entry["window"]), entry["verb"])
+	cannon.step(delta)
 
 
 func _free_cannon() -> void:
-	_clear_cannon_ground_cache()
-	_recital_index = 0
-	_recital_at = -INF
-	_clear_exposed()
-	for entry in _cannon:
-		for h in entry["hazards"]:
-			if is_instance_valid(h):
-				if h.get_parent() != null:
-					h.get_parent().remove_child(h)
-				h.queue_free()
-	_cannon = []
-	_walk = {}
-	_wake = {}
-	_cannon_recoil_airborne = false
-	_cannon_recoil_air_grace = 0.0
-	_cannon_piton = {}
-	_clear_cannon_paint()
+	cannon.free_all()
 
 
 func _clear_cannon_paint() -> void:
-	last_cannon_paint = {}
-	if ctx != null and ctx.player != null and ctx.player.get("indicator") != null:
-		ctx.player.indicator.clear("cannon_paint")
-		ctx.player.indicator.clear("cannon_bracket_l")
-		ctx.player.indicator.clear("cannon_bracket_r")
+	cannon.clear_paint()
 
 
-func _relic_overdrive(slot: String) -> float:
-	if ctx == null or ctx.run == null:
-		return 1.0
-	var relic_id := String(Relics.held(ctx.run.parts).get(slot, ""))
-	return Relics.overdrive_of(relic_id) if relic_id != "" else 1.0
-
-
-# How full a gun is that loads by rolling, 0 to 1; always full for a gun that does not.
 func lane_load() -> float:
-	return clampf(_lane_rolled / Weapons.LOAD_METRES, 0.0, 1.0) if _knob("lane_load") else 1.0
-
-
-# What a turn makes of a lane: damage, width and reach as factors. The painted lane uses the same ones.
-func _lane_turn() -> Vector3:
-	var turn := cannon_turns.shot_factor()
-	if _knob("lane_load"):
-		var full := lane_load()
-		return turn * Vector3(lerpf(Weapons.LOAD_DAMAGE.x, Weapons.LOAD_DAMAGE.y, full), lerpf(Weapons.LOAD_WIDTH.x, Weapons.LOAD_WIDTH.y, full),
-			lerpf(Weapons.LOAD_REACH.x, Weapons.LOAD_REACH.y, full))
-	return turn * Vector3(1.0, 1.0, Weapons.KICK_REACH if _knob("lane_kick") else 1.0)
-
-
-func _cannon_lane_plan(reach_base: float, width_mult: float, allow_walk := true) -> Dictionary:
-	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	var ball: Vector3 = ctx.player.ball_position()
-	var reach: float = reach_base * ctx.tuning.mod("weapon_range")
-	var aim := Hitscan.aim(space, ctx.aim_origin(), ctx.aim_forward(), ball, reach + AIM_SLACK)
-	var point: Vector3 = aim["point"]
-	var centre := _ground_under(ball)
-	var target := point
-	if Vector2(point.x - centre.x, point.z - centre.z).length() < 1.5:
-		target = centre + _flat_aim() * 10.0
-	var mutation: String = ctx.player.abilities.cap(AbilityState.WEAPON, "mutation", "")
-	var walked := allow_walk and walk_extends(mutation, _walk, _clock)
-	var half: float = MindAttacks.LANE_HALF * maxf(width_mult, Pattern.MIN_LOCK_WIDTH_MULT)
-	var radius := reach
-	var ahead: float = maxf(1.0, reach - half)
-	var walk_od := 1.0
-	if walked:
-		walk_od = _relic_overdrive(AbilityState.WEAPON)
-		var walk_reach := WALK_REACH * walk_od
-		var flat := Vector3(target.x - centre.x, 0.0, target.z - centre.z)
-		var dir_w := flat.normalized() if flat.length_squared() > 0.0001 else _flat_aim()
-		var end_at: Vector3 = _walk["end"]
-		centre = _floor_at(end_at + Vector3.UP)
-		target = centre + dir_w * 10.0
-		radius = walk_reach + half
-		ahead = walk_reach
-	var flat_dir := Vector3(target.x - centre.x, 0.0, target.z - centre.z)
-	var heading := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else _flat_aim()
-	return {
-		"aim": aim, "point": point, "centre": centre, "target": target, "heading": heading,
-		"radius": radius, "ahead": ahead, "half": half, "to": centre + heading * ahead,
-		"walked": walked, "overdrive": walk_od, "mutation": mutation, "ball": ball,
-	}
+	return cannon.lane_load()
 
 
 func _step_cannon_paint() -> void:
-	var is_lane: bool = ctx.player.abilities.cap(AbilityState.WEAPON, "family", "") == "lane"
-	var snap: Dictionary = weapon_driver.state_snapshot()
-	if not is_lane or not bool(snap.get("painted", false)):
-		if not last_cannon_paint.is_empty():
-			_clear_cannon_paint()
-		return
-	var weapon := active_weapon()
-	var p: Resource = _patterns.get(weapon)
-	if p == null:
-		_clear_cannon_paint()
-		return
-	var stage: String = String(snap.get("lock_stage", WeaponDriver.SHOT_PULSE))
-	var reach_base: float = float(p.lock_pulse_reach) if float(p.lock_pulse_reach) > 0.0 else float(p.range_m)
-	var width_mult: float = float(p.lock_pulse_width_mult)
-	var color: Color = ClassDef.CANNON_COLOR
-	var air_overpen := false
-	if stage == WeaponDriver.SHOT_RAIL:
-		reach_base = float(p.lock_rail_reach) if float(p.lock_rail_reach) > 0.0 else float(p.range_m)
-		width_mult = float(p.lock_rail_width_mult)
-		if cannon_recoil_airborne():
-			width_mult *= Weapons.CANNON_AIR_RAIL_WIDTH_MULT
-			air_overpen = true
-		color = Palette.ARC
-	elif stage == WeaponDriver.SHOT_BARRAGE:
-		reach_base = float(p.range_m)
-		width_mult = float(p.lock_barrage_width_mult)
-		color = Palette.SLATE
-	var turn := _lane_turn()
-	var plan := _cannon_lane_plan(reach_base * turn.z, width_mult * turn.y, true)
-	var from: Vector3 = plan["centre"]
-	var to: Vector3 = plan["to"]
-	var half: float = float(plan["half"])
-	var heading: Vector3 = plan["heading"]
-	var side := Vector3.UP.cross(heading).normalized()
-	var bracket_norm: float = float(snap.get("lock_bracket", 0.0))
-	var bracket_gap: float = bracket_norm * 1.6
-	var lane_shape := {"kind": "line", "from": from, "to": to, "full_to": to, "width": half * 2.0,
-		"color": color, "ticks": "lane", "fill": 1.0 if stage == WeaponDriver.SHOT_RAIL else 0.5}
-	var offset := side * (half + bracket_gap)
-	# The brackets close in where the shot lands, away from the ball.
-	var bracket_from := to - heading * CANNON_BRACKET_M
-	var left_bracket := {"kind": "line", "from": bracket_from + offset, "to": to + offset, "width": 0.24, "color": color, "fill": 1.0}
-	var right_bracket := {"kind": "line", "from": bracket_from - offset, "to": to - offset, "width": 0.24, "color": color, "fill": 1.0}
-	ctx.player.indicator.set_shape("cannon_paint", lane_shape)
-	ctx.player.indicator.set_shape("cannon_bracket_l", left_bracket)
-	ctx.player.indicator.set_shape("cannon_bracket_r", right_bracket)
-	last_cannon_paint = {"stage": stage, "from": from, "to": to, "ahead": float(plan["ahead"]),
-		"half": half, "width": half * 2.0, "color": color, "bracket_gap": bracket_gap,
-		"air_lock_overpen": air_overpen}
+	cannon.step_paint()
 
 
 func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> void:
-	var p: Resource = _patterns.get(weapon)
-	var shot_kind := String(shot_desc.get("kind", "plain"))
-	var has_lock_desc := shot_desc.has("damage")
-	var damage: float = float(shot_desc["damage"]) if has_lock_desc else (float(p.damage) if (p != null and String(p.trigger) == Pattern.TRIGGER_HOLD_AUTO) else Weapons.LANE_DAMAGE)
-	var reach_base: float = float(shot_desc.get("reach", Weapons.CANNON_LANE_REACH)) if has_lock_desc else Weapons.CANNON_LANE_REACH
-	var width_mult: float = float(shot_desc.get("width_mult", 1.0)) if has_lock_desc else 1.0
-	var pierce: bool = source == "weapon" and bool(shot_desc.get("pierce", false))
-	var air_lock_overpen: bool = source == "weapon" and bool(shot_desc.get("air_lock_overpen", false))
-	var overpenetrate: bool = source == "weapon" and (bool(shot_desc.get("overpenetrate", false)) or air_lock_overpen)
-	var breaks_props: bool = source == "weapon" and (bool(shot_desc.get("breaks_props", false)) or air_lock_overpen)
-	if source == "weapon":
-		var turn := _lane_turn()
-		damage *= turn.x
-		width_mult *= turn.y
-		reach_base *= turn.z
-	var feel: WeaponFeelProfile = WeaponFeelRegistry.profile_for(weapon) if source == "weapon" else null
-	var use_bal := feel != null and bool(feel.recoil_ballistics_enabled)
-	var piton_anchored := use_bal and cannon_piton_staked() and bool(feel.piton_cancels_recoil)
-	if piton_anchored:
-		reach_base *= float(feel.piton_reach_mult)
-	var plan := _cannon_lane_plan(reach_base, width_mult, source == "weapon")
-	var walk_od: float = float(plan["overdrive"])
-	if bool(plan["walked"]):
-		damage *= walk_od
-	var aim: Dictionary = plan["aim"]
-	var point: Vector3 = plan["point"]
-	var ball: Vector3 = plan["ball"]
-	var overrides := {"warn": Weapons.LANE_SHOT_WARN, "ahead": plan["ahead"], "half": plan["half"], "pierce_chip": pierce, "overpenetrate": overpenetrate, "shot": source == "weapon"}
-	if shot_kind == WeaponDriver.SHOT_RAIL:
-		overrides["color"] = Palette.SAND
-	var entry := _commit_cannon("lane", plan["target"], plan["centre"], plan["radius"], damage, source, false, overrides)
-	var h = entry["hazards"][0]
-	var hooked := _hooked_foe()
-	if ctx.player.kit.hooked and ctx.player.kit.on_body and hooked != null:
-		var held: Vector3 = hooked.global_position
-		if h.contains(Vector3(held.x, h.ground_at(held) + 1.0, held.z)) and not h.contains(held):
-			(entry["options"] as Dictionary)["forced"] = hooked
-	var end: Vector3 = (h.centre as Vector3) + (h.heading as Vector3) * float(h.length)
-	if shot_kind == WeaponDriver.SHOT_RAIL:
-		var side: Vector3 = Vector3.UP.cross(h.heading as Vector3).normalized() * float(h.half_width)
-		effects.beam((h.centre as Vector3) + side, end + side, ClassDef.CANNON_COLOR, Effects.RING_LIFE)
-		effects.beam((h.centre as Vector3) - side, end - side, ClassDef.CANNON_COLOR, Effects.RING_LIFE)
-		if air_lock_overpen:
-			effects.beam(h.centre as Vector3, end, Palette.SAND, Effects.RING_LIFE)
-	var breached_props: Array[String] = []
-	if air_lock_overpen:
-		if ctx.destructibles != null and is_instance_valid(ctx.destructibles) and ctx.destructibles.has_method("on_rail_breach"):
-			breached_props = ctx.destructibles.on_rail_breach(
-				h.centre as Vector3, end, float(h.half_width), Weapons.CANNON_AIR_RAIL_MAX_TIER, "cannon_air_rail")
-	elif breaks_props:
-		for blast in _shape_blasts({"kind": "line", "from": h.centre, "to": end, "width": h.half_width * 2.0}):
-			ctx.break_props(blast[0], float(blast[1]), "cannon_rail")
-	if source == "weapon" and String(plan["mutation"]) == "cannon_lane_walk":
-		_walk = {} if bool(plan["walked"]) else {"end": end, "at": _clock}
-	if source == "weapon":
-		_clear_cannon_paint()
-		if _knob("lane_kick"):
-			ctx.player.push_on(Weapons.KICK_PUSH)
-		elif lane_load() >= 1.0 and _knob("lane_load"):
-			ctx.player.keep_chain()
-		_lane_rolled = 0.0
-		cannon_turns.shot(plan, damage)
-	var muzzle: Vector3 = ball + h.heading * MUZZLE
-	if use_bal:
-		var context: GameContext = ctx
-		var heading: Vector3 = h.heading
-		var fire_dir: Vector3 = context.aim_forward().normalized() if context.aim_forward().length_squared() > 0.01 else heading
-		if not piton_anchored:
-			var _kick := apply_weapon_recoil(feel, fire_dir, shot_desc)
-		var ord_dir: Vector3 = (end - muzzle).normalized() if end.distance_squared_to(muzzle) > 0.01 else heading
-		var mortars: Bolts = bolts
-		if shot_kind == WeaponDriver.SHOT_BARRAGE:
-			for m_i in 3:
-				var spread_a := deg_to_rad(float(m_i - 1) * float(feel.cant_alt_deg))
-				var right_b := Vector3.UP.cross(ord_dir).normalized()
-				var m_dir := ord_dir.rotated(Vector3.UP, spread_a).rotated(right_b, deg_to_rad(14.0)).normalized()
-				var m_dist := float(h.length) * (0.45 + 0.25 * float(m_i))
-				mortars.fire({
-					"origin": muzzle + Vector3.UP * 0.4, "fired_from": muzzle, "dir": m_dir,
-					"speed": float(feel.finisher_muzzle_speed_mps), "max_dist": maxf(m_dist, 4.0),
-					"damage": 0.0, "kind": "cannon", "weapon_id": weapon, "radius": 0.28,
-					"knock": 8.0 * float(shot_desc.get("knock_mult", 1.0)), "chain_jumps": 0, "chain_range": 0.0, "chain_falloff": 1.0,
-					"color": ClassDef.CANNON_COLOR, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0,
-					"pierce": 0, "source": "weapon", "bits": 0, "width_scale": 1.4,
-					"ballistic": true, "gravity": float(feel.finisher_gravity_mps2), "accel": 0.0,
-					"min_speed": float(feel.min_speed_mps), "max_speed": float(feel.max_speed_mps),
-					"cannon_mortar": true, "mortar_radius": 2.6, "mortar_damage": 0.0,
-				})
-		else:
-			var is_rail := shot_kind == WeaponDriver.SHOT_RAIL
-			mortars.fire({
-				"origin": muzzle + Vector3.UP * 0.3, "fired_from": muzzle, "dir": ord_dir,
-				"speed": float(feel.alt_muzzle_speed_mps) if is_rail else float(feel.muzzle_speed_mps),
-				"max_dist": maxf(float(h.length), 4.0), "damage": 0.0, "kind": "cannon",
-				"weapon_id": weapon, "radius": 0.30 if is_rail else 0.24, "knock": 0.0,
-				"chain_jumps": 0, "chain_range": 0.0, "chain_falloff": 1.0,
-				"color": Palette.SAND if is_rail else ClassDef.CANNON_COLOR,
-				"wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0,
-				"pierce": int(feel.alt_pierce_bonus) if is_rail else 0, "source": "weapon", "bits": 0,
-				"width_scale": 1.9 if is_rail else 1.25,
-				"ballistic": true,
-				"gravity": float(feel.alt_gravity_mps2) if is_rail else float(feel.gravity_mps2),
-				"accel": float(feel.alt_accel_mps2) if is_rail else float(feel.accel_mps2),
-				"min_speed": float(feel.min_speed_mps), "max_speed": float(feel.max_speed_mps),
-				"skip_bounces": 0 if is_rail else int(feel.skip_bounces),
-				"skip_max_grazing_deg": float(feel.skip_max_grazing_deg),
-				"skip_speed_mult": float(feel.skip_speed_mult),
-				"skip_damage_mult": float(feel.skip_damage_mult),
-			})
-	volleys += 1
-	last_shot = {"weapon_id": weapon, "from": muzzle, "to": end, "point": point, "blocked": aim["blocked"], "bolts": 0,
-		"volley": volleys, "sprung": false, "kind": shot_kind, "pierce_chip": pierce,
-		"damage": damage, "overdrive": walk_od, "width_mult": width_mult, "reach": reach_base, "breaks_props": breaks_props,
-		"air_lock_overpen": air_lock_overpen, "overpenetrate": overpenetrate, "breached_props": breached_props,
-		"heat_seam": bool(shot_desc.get("heat_seam", false)), "breech_primed": bool(shot_desc.get("breech_primed", false))}
-	ctx.events.shot_fired.emit(weapon, muzzle, end)
+	cannon.fire_lane(weapon, shot_desc, source)
 
 
 static func walk_extends(mutation: String, walk: Dictionary, clock: float) -> bool:
-	return mutation == "cannon_lane_walk" and not walk.is_empty() and clock - float(walk["at"]) <= WALK_WINDOW
+	return CannonKit.walk_extends(mutation, walk, clock)
 
 
 func _on_cannon_dashed(dir: Vector3) -> void:
-	if ctx.player.abilities.cap(AbilityState.MOVEMENT, "family", "") != "split_lane":
-		return
-	var flat := Vector3(dir.x, 0.0, dir.z)
-	flat = flat.normalized() if flat.length() > 0.01 else _flat_aim()
-	var centre := _ground_under(ctx.player.ball_position())
-	if not cannon_turns.kicked(flat, centre, MindAttacks.LANE_HALF):
-		_commit_cannon("split_lane", centre - flat * 10.0, centre, Weapons.RECOIL_REACH, Weapons.RECOIL_DAMAGE * cannon_turns.recoil_factor(), "special", false, cannon_turns.recoil_marks())
-	if cannon_piton_staked():
+	if cannon.on_dashed(dir):
 		ctx.player.set_velocity_now(Vector3.ZERO, "piton_stake")
-		_cannon_piton["recoil_cancelled"] = true
-		_cannon_recoil_airborne = false
-		_cannon_recoil_air_grace = 0.0
-		last_cannon_piton = {
-			"mode": "stake",
-			"at": _cannon_piton["anchor"],
-			"recoil_cancelled": true,
-			"hits": 0,
-			"walls_broken": [],
-		}
-	else:
-		_cannon_recoil_airborne = true
-		_cannon_recoil_air_grace = Weapons.CANNON_RECOIL_AIR_GRACE_S
 
 
 func _plate_geometry(f: float) -> Dictionary:
-	return ctx.player.yours({"kind": "cone", "apex": _ground_under(ctx.player.ball_position()), "dir": _flat_aim(),
-		"length": 2.0 * MindAttacks.PLATE_HALF_BAND, "half_angle": MindAttacks.PLATE_HALF_SPAN, "fill": f})
+	return cannon.plate_geometry(f)
 
 
 func _fire_plate(f: float, shape: Dictionary) -> void:
-	var apex: Vector3 = shape["apex"]
-	var dir: Vector3 = shape["dir"]
-	var damage := AbilityState.Gauge.scaled(f, Weapons.PLATE_DAMAGE_MIN, Weapons.PLATE_DAMAGE_MAX)
-	_commit_cannon("plate", apex + dir * MindAttacks.PLATE_HALF_BAND, apex, shape["length"], damage, "special", true)
-	last_burst = {"at": apex, "damage": damage * _damage_mod(Weapons.CANNON_LANE), "kind": "cannon_plate", "breaks_props": false}
+	cannon.fire_plate(f, shape)
 
 
 func _on_cannon_slammed(at: Vector3, strength: float, _flatness: float) -> void:
-	if strength < 0.05 or ctx.player.abilities.cap(AbilityState.SMASH, "family", "") != "rush":
-		return
-	var landing := _floor_at(at + Vector3.UP)
-	var target := landing + _flat_aim() * 6.0
-	var best := Weapons.RUSH_REACH
-	var candidates := spatial_hash.query_radius(landing, Weapons.RUSH_REACH, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
-	for enemy in candidates:
-		if enemy.has_method("is_dead") and enemy.is_dead():
-			continue
-		var d := Vector2(enemy.global_position.x - landing.x, enemy.global_position.z - landing.z).length()
-		if d <= best:
-			best = d
-			target = enemy.global_position
-	_commit_cannon("rush", target, landing, Weapons.RUSH_REACH, Weapons.RUSH_DAMAGE * clampf(strength, 0.5, 1.5),
-		"drop_or_slam")
-	var from_recoil_surf := _cannon_recoil_airborne or _cannon_recoil_air_grace > 0.0
-	_cannon_recoil_airborne = false
-	_cannon_recoil_air_grace = 0.0
-	if from_recoil_surf and ctx.player.abilities.cap(AbilityState.MOVEMENT, "family", "") == "split_lane":
-		ctx.player.abilities.grant(AbilityState.MOVEMENT)
-		effects.ring(landing, 3.0, Palette.ANCIENT)
-		last_cannon_recoil_reset = {"at": landing, "clock": _clock}
-	if wake_follows("drop_or_slam", ctx.player.abilities.cap(AbilityState.SMASH, "mutation", "")):
-		_lay_wake(landing)
+	cannon.on_slammed(at, strength)
 
 
 static func wake_follows(source: String, mutation: String) -> bool:
-	return source == "drop_or_slam" and mutation == "cannon_rush_wake"
+	return CannonKit.wake_follows(source, mutation)
 
 
-func _track_wake() -> void:
-	if ctx.player.abilities.cap(AbilityState.SMASH, "mutation", "") != "cannon_rush_wake":
-		if not _wake.is_empty():
-			_wake.clear()
-		return
-	if ctx.player.kit.slamming:
-		if _wake.is_empty() or float(_wake["until"]) < INF:
-			_wake = {"from": ctx.player.ball_position(), "until": INF}
-	elif not _wake.is_empty() and float(_wake["until"]) == INF:
-		_wake["until"] = _clock + WAKE_GRACE
-
-
-func _lay_wake(landing: Vector3) -> void:
-	var wake := _wake
-	_wake = {}
-	if wake.is_empty() or _clock > float(wake["until"]):
-		return
-	var from: Vector3 = wake["from"]
-	var back := Vector3(from.x - landing.x, 0.0, from.z - landing.z)
-	back = back.normalized() if back.length() >= WAKE_MIN_TRAVEL else -_flat_aim()
-	var reach: float = Weapons.CANNON_LANE_REACH * ctx.tuning.mod("weapon_range")
-	_commit_cannon("lane", landing + back * 10.0, landing, reach, Weapons.LANE_DAMAGE * WAKE_DAMAGE, "item_proc")
-
-
-const CannonAugments := preload("res://src/movement/augments.gd")
-var _recital_index := 0
-var _recital_at := -INF
 static var _exposure_mesh: ArrayMesh
 static var _exposure_material: ShaderMaterial
 
 
 func _cannon_audio() -> Variant:
-	var presentation = ctx.root.get("presentation")
-	return presentation.audio if presentation != null else null
-
-
-func _cannon_note(entry: Dictionary) -> void:
-	var audio = _cannon_audio()
-	if audio != null:
-		var kind: String = {"weapon": "cannon_weapon", "line": "cannon_line_live", "drop_or_slam": "cannon_smash"}.get(entry["source"], "cannon_live")
-		if entry["family"] == "split_lane" and entry["source"] == "special" and not entry["options"].has("budget"):
-			kind = "cannon_recoil"
-		audio.cannon_family(entry["family"], false, kind)
+	return cannon.audio()
 
 
 func _cannon_line_geometry(fraction: float) -> Dictionary:
-	var kit = ctx.player.kit
-	var ball: Vector3 = ctx.player.ball_position()
-	var from := _ground_under(ball)
-	var dir := _flat_aim()
-	var ahead := Weapons.CANNON_LANE_REACH - MindAttacks.LANE_HALF
-	if kit.hooked and kit.on_body:
-		dir = Vector3(kit.anchor.x - ball.x, 0.0, kit.anchor.z - ball.z).normalized()
-		if dir.length() < 0.01:
-			dir = _flat_aim()
-		ahead = Vector2(kit.anchor.x - ball.x, kit.anchor.z - ball.z).length() + Weapons.LANE_CHARGE_PAST
-	elif kit.hooked:
-		var floor = _cannon_floor(kit.anchor)
-		if floor != null:
-			from = floor
-			var normal: Vector3 = kit.anchor_normal
-			if absf(normal.y) < 0.7 and Vector2(normal.x, normal.z).length() > 0.01:
-				dir = Vector3(normal.x, 0.0, normal.z).normalized()
-		else:
-			dir = Vector3(kit.anchor.x - ball.x, 0.0, kit.anchor.z - ball.z).normalized()
-			if dir.length() < 0.01:
-				dir = _flat_aim()
-	return ctx.player.yours({"kind": "line", "from": from, "to": from + dir * ahead,
-		"full_to": from + dir * ahead, "width": MindAttacks.LANE_HALF * 2.0, "fill": fraction})
+	return cannon.line_geometry(fraction)
 
 
 func _cannon_line_body(target: Node3D, fraction: float, mult: float) -> void:
-	_cannon_line_fire(fraction, mult, target)
+	cannon.line_body(target, fraction, mult)
 
 
 func _cannon_line_world(anchor: Vector3, fraction: float, mult: float) -> void:
-	_cannon_line_fire(fraction, mult, null)
-	_arm_cannon_piton(anchor, ctx.player.kit.anchor_normal, mult)
-
-
-func _cannon_line_fire(fraction: float, mult: float, target: Node3D) -> void:
-	var shape := _cannon_line_geometry(fraction)
-	var from: Vector3 = shape["from"]
-	var to: Vector3 = shape["to"]
-	_commit_cannon("lane", to, from, from.distance_to(to) + MindAttacks.LANE_HALF,
-		Weapons.LANE_CHARGE_DAMAGE * mult, "line", false,
-		{"warn": Weapons.LANE_CHARGE_WARN, "live": Weapons.LANE_CHARGE_LIVE,
-		"from": from, "dir": (to - from).normalized(), "ahead": from.distance_to(to), "forced": target,
-		"discovery": "cannon_lane_charge"})
-	var audio = _cannon_audio()
-	if audio != null:
-		audio.cannon_line(ctx.player.chain.combo)
+	cannon.line_world(anchor, fraction, mult)
 
 
 func _cannon_floor(at: Vector3) -> Variant:
-	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.1,
-		at - Vector3.UP * Weapons.VOID_DROP, CannonAugments.WORLD_MASK))
-	return hit["position"] if not hit.is_empty() and (hit["normal"] as Vector3).y >= 0.7 else null
-
-
-func _cannon_recital(family: String, at: Vector3) -> void:
-	if _clock - _recital_at > Weapons.RECITAL_SECONDS:
-		_recital_index = 0
-	if family == MindAttacks.FAMILIES[_recital_index]:
-		if _recital_index == 0:
-			_recital_at = _clock
-		_recital_index += 1
-	elif family == "lane":
-		_recital_at = _clock
-		_recital_index = 1
-	else:
-		_recital_index = 0
-	if _recital_index == MindAttacks.FAMILIES.size():
-		_recital_index = 0
-		_discover("cannon_recital", at)
-		var audio = _cannon_audio()
-		if audio != null:
-			audio.cannon_motif("cannon_recital", true)
+	return cannon.floor_below(at)
 
 
 func _cannon_set_piece_hit(enemy: Node3D, damage: float, at: Vector3, landing: bool, mortar: bool, budget: Dictionary) -> float:
-	if enemy.has_method("_apply_posture") and enemy.has_method("staggered"):
-		if landing and enemy.staggered():
-			return _ult_hit(enemy, "ultimate", damage, at, true)
-		var judged: Dictionary = enemy.judge_hit("slam" if landing else "cannon",
-			damage if landing else damage * Ultimate.WARDEN_VOLLEY, landing, 0)
-		var id := enemy.get_instance_id()
-		var spent := float(budget.get(id, 0.0))
-		judged["gain"] = minf(float(judged.get("gain", 0.0)), maxf(0.0, Ultimate.cap_for_warden(enemy) - spent))
-		judged["shatter"] = false
-		judged["crack"] = false
-		budget[id] = spent + float(judged["gain"])
-		enemy._apply_posture(judged)
-		effects.spark(enemy.global_position + Vector3.UP, Palette.SLATE)
-		return 0.0
-	return _ult_hit(enemy, "slam" if mortar and landing else "ultimate", damage, at, landing)
+	return cannon.set_piece_hit(enemy, damage, at, landing, mortar, budget)
 
 
 func _cannon_expose(enemy: Node3D, window: float, verb: String) -> void:
@@ -5452,22 +5003,14 @@ func _cannon_expose(enemy: Node3D, window: float, verb: String) -> void:
 	if enemy is EnemyBase:
 		(enemy as EnemyBase).has_combat_mark = true
 	mark.set_instance_shader_parameter("left", 1.0)
-	_exposed[id] = {"until": _clock + window, "verb": verb, "window": window, "mark": mark}
+	enemy_ledger.set_exposure(id, _clock + window, window, verb, mark)
 
 
 static var _arc_mark_mesh: ArrayMesh
-var _arc_mark_pool: Array[MeshInstance3D] = []
-
-
-static func _arc_key(id: int) -> String:
-	return "arc:%d" % id
 
 
 func _arc_marked(enemy: Node3D) -> bool:
-	if _exposed.is_empty():
-		return false
-	var row = _exposed.get(_arc_key(enemy.get_instance_id()))
-	return row != null and float((row as Dictionary).get("until", -INF)) > _clock
+	return enemy_ledger.is_arc_marked(enemy.get_instance_id(), _clock)
 
 
 func _arc_mark(enemy: Node3D) -> void:
@@ -5477,12 +5020,8 @@ func _arc_mark(enemy: Node3D) -> void:
 	var radius := _hull(enemy)
 	var mark: MeshInstance3D = enemy.get_node_or_null("ArcMark")
 	if mark == null or mark.is_queued_for_deletion():
-		while not _arc_mark_pool.is_empty():
-			var pooled_mark: MeshInstance3D = _arc_mark_pool.pop_back()
-			if is_instance_valid(pooled_mark) and not pooled_mark.is_queued_for_deletion():
-				mark = pooled_mark
-				break
-		if mark == null or mark.is_queued_for_deletion():
+		mark = enemy_ledger.acquire_pooled_arc_mark()
+		if mark == null:
 			mark = arc_mark_view()
 		mark.visible = true
 		enemy.add_child(mark)
@@ -5493,10 +5032,7 @@ func _arc_mark(enemy: Node3D) -> void:
 	var parent_scale: Vector3 = enemy.global_basis.get_scale()
 	mark.scale = Vector3(radius / maxf(parent_scale.x, 0.0001), 1.0, radius / maxf(parent_scale.z, 0.0001))
 	mark.set_instance_shader_parameter("left", 1.0)
-	var before: Dictionary = _exposed.get(_arc_key(id), {})
-	_exposed[_arc_key(id)] = {"kind": ARC_MARK_KIND, "id": id, "until": _clock + ARC_MARK_SECONDS,
-		"window": ARC_MARK_SECONDS, "radius": radius, "mark": mark,
-		"live_until": before.get("live_until", -INF), "jumps": before.get("jumps", 0)}
+	enemy_ledger.set_arc_mark(id, _clock + ARC_MARK_SECONDS, ARC_MARK_SECONDS, radius, mark)
 
 
 # A timed shot is never wasted on a machine that dies of it: the mark goes to the nearest one still standing.
@@ -5520,11 +5056,10 @@ func pass_mark_on(enemy: Node3D, at: Vector3) -> void:
 func set_mark_live(enemy: Node3D, jumps: int, seconds := LIVE_MARK_SECONDS) -> void:
 	# Anew each time, so that an older mark's end never cuts this one short.
 	_arc_mark(enemy)
-	var row: Dictionary = _exposed[_arc_key(enemy.get_instance_id())]
-	row["live_until"] = _clock + seconds
-	row["jumps"] = jumps
+	var mark := enemy_ledger.set_arc_live(enemy.get_instance_id(), _clock + seconds, jumps)
+	if mark == null:
+		return
 	# The ground ring alone is lost at speed, so a live mark also rings the machine at its middle.
-	var mark: MeshInstance3D = row["mark"]
 	var belt := mark.get_node_or_null("Live") as MeshInstance3D
 	if belt == null:
 		belt = MeshInstance3D.new()
@@ -5537,48 +5072,20 @@ func set_mark_live(enemy: Node3D, jumps: int, seconds := LIVE_MARK_SECONDS) -> v
 
 
 func live_mark_left(enemy: Node3D) -> float:
-	if not _arc_marked(enemy):
-		return 0.0
-	var row: Dictionary = _exposed[_arc_key(enemy.get_instance_id())]
-	return maxf(0.0, minf(float(row.get("live_until", -INF)), float(row["until"])) - _clock)
+	return enemy_ledger.live_arc_left(enemy.get_instance_id(), _clock)
 
 
 # A ram beside a marked machine sets its mark off as well, so nobody has to turn back for it.
 func _marked_near(enemy: Node3D) -> Node3D:
 	if live_mark_left(enemy) > 0.0:
 		return enemy
-	var best: Node3D = null
-	var best_m := LIVE_MARK_RANGE_M
-	for row: Dictionary in _exposed.values():
-		if float(row.get("live_until", -INF)) <= _clock:
-			continue
-		var held := instance_from_id(int(row["id"])) as Node3D
-		if not is_instance_valid(held) or _is_down(held):
-			continue
-		var far := held.global_position.distance_to(enemy.global_position)
-		if far < best_m:
-			best_m = far
-			best = held
-	return best
+	return enemy_ledger.find_live_arc_near(enemy, _clock, LIVE_MARK_RANGE_M)
 
 
 func _spend_live_mark(enemy: Node3D) -> int:
-	if enemy == null or _exposed.is_empty() or live_mark_left(enemy) <= 0.0:
+	if enemy == null:
 		return 0
-	var row: Dictionary = _exposed[_arc_key(enemy.get_instance_id())]
-	row["live_until"] = -INF
-	_hide_live_belt(row)
-	return int(row["jumps"])
-
-
-static func _hide_live_belt(row: Dictionary) -> void:
-	var mark: Variant = row.get("mark")
-	if not is_instance_valid(mark):
-		return
-	var body: Node3D = mark
-	var belt := body.get_node_or_null("Live") as MeshInstance3D
-	if belt != null:
-		belt.visible = false
+	return enemy_ledger.spend_live_arc(enemy.get_instance_id(), _clock)
 
 
 func _on_charge_bounced(at: Vector3) -> void:
@@ -5636,37 +5143,12 @@ static func _arc_ring() -> ArrayMesh:
 
 
 func _drop_exposed(key) -> void:
-	var row = _exposed.get(key)
-	if row is Dictionary:
-		_hide_live_belt(row)
-		var mark = row.get("mark")
-		if is_instance_valid(mark):
-			if mark.get_parent() != null:
-				mark.get_parent().remove_child(mark)
-			if mark is MeshInstance3D and mark.name == "ArcMark" and not mark.is_queued_for_deletion() and _arc_mark_pool.size() < 64:
-				(mark as MeshInstance3D).visible = false
-				_arc_mark_pool.append(mark as MeshInstance3D)
-			else:
-				mark.queue_free()
-	_exposed.erase(key)
-
-
-func _clear_exposed() -> void:
-	for key in _exposed.keys():
-		_drop_exposed(key)
+	if key is int:
+		enemy_ledger.drop_exposure(key)
 
 
 func _step_cannon_exposure() -> void:
-	for key in _exposed.keys():
-		var row: Dictionary = _exposed[key]
-		var left := float(row["until"]) - _clock
-		var mark = row.get("mark")
-		if left <= 0.0 or not is_instance_valid(instance_from_id(int(row.get("id", key)))):
-			_drop_exposed(key)
-		elif is_instance_valid(mark):
-			mark.set_instance_shader_parameter("left", left / float(row["window"]))
-			if row.has("live_until") and float(row["live_until"]) <= _clock:
-				_hide_live_belt(row)
+	enemy_ledger.step_exposure(_clock)
 
 const LINE_LOAD_SECONDS := 4.0
 const LINE_REEL_DAMAGE := 10.0
@@ -5688,12 +5170,7 @@ func _bite_load() -> void:
 
 
 func _step_line(intent, delta: float) -> void:
-	var had_buffer := _line_buffer > 0.0
-	if had_buffer:
-		_line_buffer = maxf(0.0, _line_buffer - delta)
-	if intent.cancel_pressed:
-		_line_buffer = 0.0
-		had_buffer = false
+	var had_buffer := _tick_slot_buffer(AbilityState.LINE, delta, intent.cancel_pressed)
 	var abilities = ctx.player.abilities
 	var kit = ctx.player.kit
 	if _bite_pending:
@@ -5713,57 +5190,24 @@ func _step_line(intent, delta: float) -> void:
 	if not _line_skills.has(id):
 		return
 	var gauge = abilities.gauge(AbilityState.LINE)
+	var line_wait := func() -> float:
+		var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
+		return maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
+	var ready_now: bool = _line_load.is_empty() and abilities.ready(AbilityState.LINE)
 	var fraction := 1.0
 	if gauge != null:
-		if gauge.charging and (intent.line_pressed or intent.cancel_pressed):
-			_line_buffer = 0.0
-			gauge.cancel()
-			ctx.player.indicator.collapse(AbilityState.LINE)
-			ctx.events.gauge_cancelled.emit(id, "cancel")
+		var result := _step_ability_slot(AbilityState.LINE, id, gauge, intent.line_pressed, intent.line_held,
+			intent.cancel_pressed, delta, had_buffer, {
+				"can_start": ready_now,
+				"can_release": func() -> bool: return abilities.ready(AbilityState.LINE) and _line_load.is_empty(),
+				"wait": line_wait, "on_refuse": _line_cast_ok,
+				"geometry": _line_skills[id]["geometry"],
+			})
+		if not bool(result["fired"]):
 			return
-		if not gauge.charging:
-			if intent.line_pressed:
-				if _line_load.is_empty() and abilities.ready(AbilityState.LINE):
-					_line_buffer = 0.0
-					gauge.begin()
-					ctx.events.gauge_charging.emit(id)
-				else:
-					var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
-					var wait := maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
-					if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
-						_line_buffer = FeelTuning.live().action_buffer_s
-					else:
-						_line_cast_ok()
-			elif had_buffer and _line_load.is_empty() and abilities.ready(AbilityState.LINE):
-				_line_buffer = 0.0
-				gauge.begin()
-				ctx.events.gauge_charging.emit(id)
-		if not gauge.charging:
-			ctx.player.indicator.clear(AbilityState.LINE)
-			return
-		if not gauge.step(delta, intent.line_held):
-			ctx.player.indicator.set_shape(AbilityState.LINE, _line_skills[id]["geometry"].call(gauge.fraction()))
-			return
-		ctx.player.indicator.clear(AbilityState.LINE)
-		fraction = gauge.fired_fraction
-		if not abilities.ready(AbilityState.LINE) or not _line_load.is_empty():
-			ctx.events.gauge_cancelled.emit(id, "blocked")
-			return
+		fraction = float(result["fraction"])
 		ctx.events.gauge_released.emit(id, fraction)
-	elif intent.line_pressed:
-		if _line_load.is_empty() and abilities.ready(AbilityState.LINE):
-			_line_buffer = 0.0
-		else:
-			var load_wait := float(_line_load["left"]) if not _line_load.is_empty() else 0.0
-			var wait := maxf(load_wait, _slot_ready_wait(abilities, AbilityState.LINE))
-			if wait > 0.0 and wait <= FeelTuning.live().action_buffer_s + 0.0001:
-				_line_buffer = FeelTuning.live().action_buffer_s
-			else:
-				_line_cast_ok()
-			return
-	elif had_buffer and _line_load.is_empty() and abilities.ready(AbilityState.LINE):
-		_line_buffer = 0.0
-	else:
+	elif not _try_instant_slot(AbilityState.LINE, intent.line_pressed, had_buffer, ready_now, line_wait, _line_cast_ok):
 		return
 	_cast_line(id, fraction)
 
@@ -6046,7 +5490,7 @@ func _fire_line(f: float, shape: Dictionary) -> void:
 		if enemy.is_dead() or not in_line(from, to, shape["width"], enemy.global_position, _hull(enemy)):
 			continue
 		if _knob("line_marks") > 0.0:
-			_marks[enemy.get_instance_id()] = _clock + _knob("line_marks")
+			enemy_ledger.set_mark(enemy.get_instance_id(), _clock + _knob("line_marks"))
 		_hit(enemy, "line", damage, to - from, Weapons.LINE_KNOCK, "", "special")
 		hit += 1
 	var along: int = _knob("line_charges")
@@ -6195,166 +5639,8 @@ func _boost(seconds: float) -> void:
 		ctx.player.grant_immunity(_overdrive)
 
 
-func _step_sticky_weapon(intent, delta: float, shots: Array = []) -> void:
-	var abilities = ctx.player.abilities
-	var gauge = abilities.gauge(AbilityState.WEAPON)
-	if gauge == null:
-		return
-	var p: Resource = _lob_pattern()
-	if p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
-		for shot: Dictionary in shots:
-			var skind := String(shot.get("kind", ""))
-			if skind == WeaponDriver.SHOT_SNAP or skind == WeaponDriver.SHOT_SNAP_AIRBURST:
-				if gauge.charging:
-					gauge.cancel()
-				ctx.player.indicator.clear("weapon")
-				ctx.player.indicator.clear("landing")
-				var tok: int = int(shot.get("token", 0))
-				var targets: Array = []
-				for c: Dictionary in sticky.live():
-					if tok <= 0 or int(c.get("snap_token", 0)) == tok:
-						targets.append(c)
-				for c in targets:
-					_detonate(sticky.take(c), true, shot)
-				return
-			if skind == WeaponDriver.SHOT_MISFIRE:
-				if gauge.charging:
-					var charge_gauge: Object = gauge
-					charge_gauge.call("cancel")
-				weapon_driver.set_lob_charging(false)
-				var marks: Object = ctx.player.indicator
-				marks.call("clear", "weapon")
-				marks.call("clear", "landing")
-				var held_now: AbilityState = abilities
-				var _spent := held_now.spend(AbilityState.WEAPON)
-				var dud_land := _throw_landing(0.0, 0.0)
-				_throw_sticky(dud_land["point"], 0, true, 0.0, false, float(shot.get("damage_mult", 0.70)))
-				return
-		var snap: Dictionary = weapon_driver.state_snapshot()
-		var snap_locked: bool = bool(snap.get("snap_locked", false))
-		var can_open: bool = abilities.ready(AbilityState.WEAPON) and not snap_locked \
-			and (float(p.floor_s) <= 0.601 or float(snap.get("cooldown", 0.0)) <= 0.0)
-		var want_open: bool = intent.fire_pressed or (intent.fire_held and not snap_locked) or bool(snap.get("buffered", false))
-		if not gauge.charging and want_open and can_open:
-			weapon_driver.consume_buffer()
-			gauge.begin()
-		weapon_driver.set_lob_charging(gauge.charging)
-		if not gauge.charging:
-			ctx.player.indicator.clear("weapon")
-			ctx.player.indicator.clear("landing")
-			return
-		var held_before: float = gauge.held
-		var primer_hot_before: bool = bool(snap.get("primer_hot", false))
-		if not gauge.step(delta, intent.fire_held):
-			weapon_driver.set_lob_charging(gauge.charging)
-			_draw_throw(_throw_landing(gauge.fraction(), gauge.held), gauge.fraction(), primer_hot_before)
-			return
-		weapon_driver.set_lob_charging(false)
-		var landing := _throw_landing(gauge.fired_fraction, held_before)
-		_draw_throw(landing, gauge.fired_fraction, primer_hot_before)
-		if landing["blocked"]:
-			ctx.player.indicator.collapse("weapon")
-			ctx.player.indicator.collapse("landing")
-			ctx.events.gauge_cancelled.emit(abilities.id_of(AbilityState.WEAPON), "blocked")
-			return
-		ctx.player.indicator.clear("weapon")
-		ctx.player.indicator.clear("landing")
-		abilities.spend(AbilityState.WEAPON)
-		var thrower: PlayerBall = ctx.player
-		var tok: int = weapon_driver.commit_lob_throw(1.0, primer_hot_before, not thrower.state.on_floor())
-		_throw_sticky(landing["point"], tok, bool(landing.get("tail_drop", false)), gauge.fired_fraction, primer_hot_before)
-		return
-	if not gauge.charging and (intent.fire_pressed or intent.fire_held) and abilities.ready(AbilityState.WEAPON):
-		gauge.begin()
-	if not gauge.charging:
-		ctx.player.indicator.clear("weapon")
-		ctx.player.indicator.clear("landing")
-		return
-	if not gauge.step(delta, intent.fire_held):
-		_draw_throw(_throw_landing(gauge.fraction()))
-		return
-	var landing := _throw_landing(gauge.fired_fraction)
-	_draw_throw(landing)
-	if landing["blocked"]:
-		ctx.player.indicator.collapse("weapon")
-		ctx.player.indicator.collapse("landing")
-		ctx.events.gauge_cancelled.emit(abilities.id_of(AbilityState.WEAPON), "blocked")
-		return
-	ctx.player.indicator.clear("weapon")
-	ctx.player.indicator.clear("landing")
-	abilities.spend(AbilityState.WEAPON)
-	_throw_sticky(landing["point"])
-
-
-func _throw_origin() -> Vector3:
-	return ctx.player.ball_position() + _flat_aim() * MUZZLE + Vector3.UP * 0.6
-
-
-func _lob_pattern() -> Resource:
-	var abilities = ctx.player.abilities
-	return _patterns[abilities.cap(AbilityState.WEAPON, "pattern", abilities.id_of(AbilityState.WEAPON))]
-
-
-func _throw_landing(f: float, held_s := -1.0) -> Dictionary:
-	var p: Resource = _lob_pattern()
-	var tail_drop := false
-	var flat: Vector3
-	if p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
-		var hold_time := held_s if held_s >= 0.0 else f * Weapons.STICKY_CHARGE_MAX
-		var ride: bool = _knob("blast_ride")
-		if hold_time < (Weapons.RIDE_TAP_S if ride else Weapons.STICKY_TAIL_HOLD_S):
-			tail_drop = true
-			var pv: Vector3 = ctx.player.planar_velocity()
-			var tail_dir: Vector3 = -pv.normalized() if pv.length() > 0.5 else -_flat_aim()
-			flat = ctx.player.ball_position() + tail_dir * Weapons.STICKY_TAIL_OFFSET
-			if ride:
-				return {"point": flat + Vector3.DOWN * 0.6, "blocked": false, "tail_drop": true}
-		else:
-			var reach := AbilityState.Gauge.scaled(f, 0.0, p.range_m * ctx.tuning.mod("weapon_range"))
-			flat = ctx.player.ball_position() + _flat_aim() * reach
-	else:
-		var reach := AbilityState.Gauge.scaled(f, Weapons.STICKY_THROW_MIN, p.range_m * ctx.tuning.mod("weapon_range"))
-		flat = ctx.player.ball_position() + _flat_aim() * reach
-	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(flat + Vector3.UP * 30.0, flat + Vector3.DOWN * 60.0, 1))
-	if hit.is_empty():
-		return {"point": flat + Vector3.DOWN * 0.9, "blocked": true, "tail_drop": tail_drop}
-	return {"point": hit["position"], "blocked": false, "tail_drop": tail_drop}
-
-
-func _sticky_ballistic_opts(feel: WeaponFeelProfile, landing: Vector3, frac: float, primer_hot: bool) -> Dictionary:
-	# Thrown onto the landing ring: a longer hold and a hot primer make the throw flatter and quicker, never longer than the ring.
-	var origin := _throw_origin()
-	var pace := lerpf(feel.sticky_speed_range.x, feel.sticky_speed_range.y, clampf(frac, 0.0, 1.0)) * (1.25 if primer_hot else 1.0)
-	var flight := clampf(origin.distance_to(landing) / pace, 0.2, 1.4)
-	var vel := (landing - origin) / flight + Vector3.UP * (0.5 * float(feel.gravity_mps2) * flight)
-	return {
-		"velocity": vel,
-		"gravity": float(feel.gravity_mps2),
-		"bounces": int(feel.skip_bounces),
-		"restitution": float(feel.sticky_restitution),
-		"stick_normal_y": float(feel.sticky_stick_normal_y),
-		"bank_bonus_mult": float(feel.sticky_bank_bonus_mult),
-		"primer_hot": primer_hot,
-		"flight": flight,
-		"max_flight": 2.4,
-	}
-
-
-func _draw_throw(landing: Dictionary, frac := -1.0, primer_hot := false) -> void:
-	var at: Vector3 = landing["point"]
-	var blocked: bool = landing["blocked"]
-	var feel: WeaponFeelProfile = WeaponFeelRegistry.profile_for(Weapons.STICKY_CHARGE)
-	var pts: PackedVector3Array
-	if feel != null and bool(feel.recoil_ballistics_enabled) and not bool(landing.get("tail_drop", false)) and frac >= 0.0:
-		var bopts := _sticky_ballistic_opts(feel, at, frac, primer_hot)
-		pts = Sticky.arc_points_ballistic(_throw_origin(), bopts["velocity"], bopts["flight"], float(bopts["gravity"]))
-	else:
-		pts = Sticky.arc_points(_throw_origin(), at)
-	ctx.player.indicator.set_shape("weapon", ctx.player.yours({"kind": "arc",
-		"points": pts, "blocked": blocked}))
-	ctx.player.indicator.set_shape("landing", ctx.player.yours({"kind": "ring", "centre": at,
-		"radius": _lob_pattern().bolt_radius * mass_radius_scale(), "blocked": blocked}))
+func _step_sticky_weapon(intent: Intent, delta: float, shots: Array = []) -> void:
+	_kest().step_sticky_weapon(intent, delta, shots)
 
 
 func mass_radius_scale() -> float:
@@ -6363,189 +5649,12 @@ func mass_radius_scale() -> float:
 	return 1.0 + MASS_K_RADIUS * clampf(ctx.run.mass / MASS_K_SATURATION, 0.0, 1.0)
 
 
-func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false, frac := 0.5, primer_hot := false, dmg_mult := 1.0) -> void:
-	var p: Resource = _lob_pattern()
-	var ability_lob: int = ctx.player.abilities.cap(AbilityState.WEAPON, "lob", 1)
-	var pattern_lob: int = int(p.count) if p != null else 1
-	var count: int = maxi(ability_lob, pattern_lob)
-	var origin := _throw_origin()
-	var crit := cloak_left > 0.0
-	var damage: float = p.damage * _damage_mod(Weapons.STICKY_CHARGE) * _cloak_shot() * dmg_mult
-	var ring: float = p.bolt_radius * mass_radius_scale()
-	var radius: float = ring
-	if ability_lob > 1:
-		damage *= Weapons.RAIN_DAMAGE / float(ability_lob)
-		radius *= Weapons.RAIN_RADIUS
-	var live_cap: int = int(p.max_live) if (p != null and int(p.max_live) > 0) else int(_knob("sticky_max_live"))
-	if sticky.waits:
-		live_cap = Sticky.WAIT_LIVE
-	devices.set_cap(Devices.STICKY, live_cap if sticky.waits else live_cap * count)
-	var feel: WeaponFeelProfile = WeaponFeelRegistry.profile_for(Weapons.STICKY_CHARGE)
-	var use_bal := feel != null and bool(feel.recoil_ballistics_enabled) and not tail_drop
-	var eff_win: Vector2 = weapon_driver.state_snapshot().get("window_range", p.window_s if p != null else Vector2.ZERO)
-	var scatter_r: float = ring if ability_lob > 1 else minf(ring * 0.55, 1.4)
-	for i in count:
-		var live: Array = sticky.live()
-		if live.size() >= devices.cap(Devices.STICKY):
-			var oldest: Dictionary = sticky.take(live[0])
-			if not sticky.waits:
-				_detonate(oldest)
-		var spot := landing
-		if count > 1:
-			var angle := TAU * float(i) / float(count)
-			spot = landing + Vector3(cos(angle), 0.0, sin(angle)) * scatter_r
-		var bopts := _sticky_ballistic_opts(feel, spot, frac, primer_hot) if use_bal else {}
-		var thrown: Dictionary = sticky.throw(origin, spot, damage, radius, _knob("sticky_fuse"), crit,
-			_knob("sticky_reach"), _clock, _knob("sticky_ride"), tail_drop, bopts)
-		thrown["_source"] = "weapon"
-		if snap_token > 0 and p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
-			thrown["snap_mult"] = float(p.window_mult)
-			if sticky.waits:
-				weapon_driver.notify_lob_charge_gone(snap_token)
-			else:
-				sticky.set_snap_cue(thrown, eff_win, snap_token)
-		if tail_drop and _knob("blast_ride"):
-			_detonate(sticky.take(thrown))
-	if feel != null and bool(feel.recoil_ballistics_enabled):
-		var context: GameContext = ctx
-		var aim_fwd2: Vector3 = context.aim_forward()
-		var throw_dir: Vector3 = aim_fwd2.normalized() if aim_fwd2.length_squared() > 0.01 else _flat_aim()
-		var _kick := apply_weapon_recoil(feel, throw_dir, {"kind": WeaponDriver.SHOT_THROW, "primer_hot": primer_hot})
-	volleys += 1
-	last_shot = {"weapon_id": Weapons.STICKY_CHARGE, "from": origin, "to": landing, "point": landing,
-		"blocked": false, "bolts": count, "volley": volleys, "radius": radius, "tail_drop": tail_drop,
-		"primer_hot": primer_hot, "misfire": dmg_mult < 0.99}
-	refresh_kest_fuse_trace()
-	ctx.events.shot_fired.emit(Weapons.STICKY_CHARGE, origin, landing)
-
-
-func _detonate(charge: Dictionary, snapped := false, snap_shot := {}) -> void:
-	var at: Vector3 = charge["pos"]
-	var radius: float = charge["radius"]
-	var damage: float = charge["damage"]
-	var knock: float = Weapons.BASE[Weapons.STICKY_CHARGE]["knock"]
-	if snapped:
-		if not snap_shot.is_empty() and String(snap_shot.get("kind", "")) == WeaponDriver.SHOT_SNAP_AIRBURST:
-			damage *= float(snap_shot.get("damage_mult", Weapons.STICKY_SNAP_MULT))
-			radius *= float(snap_shot.get("radius_mult", Weapons.STICKY_SNAP_RADIUS_MULT))
-			knock *= float(snap_shot.get("knock_mult", Weapons.STICKY_SNAP_KNOCK_MULT))
-		else:
-			damage *= float(charge.get("snap_mult", Weapons.STICKY_SNAP_MULT))
-			radius *= Weapons.STICKY_SNAP_RADIUS_MULT
-			knock *= Weapons.STICKY_SNAP_KNOCK_MULT
-	if _knob("blast_ride") and not charge.has("_kest_cast"):
-		damage *= Weapons.RIDE_DAMAGE
-	if _knob("sticky_grow"):
-		damage *= 1.0 + Weapons.GROW_PER_SECOND * minf(Weapons.GROW_MAX_SECONDS, _clock - float(charge.get("born", _clock)))
-	if bool(charge.get("relay_overclock", false)):
-		damage *= 1.55 if _evolution_live("command_grid") else 1.35
-	var charge_src: String = charge.get("_source", "weapon")
-	var on_metal := false
-	var candidates := spatial_hash.query_line(at, at, radius * (1.0 + AbilityState.FORGIVENESS)) if spatial_hash.size() > 0 else _enemies_pool()
-	for enemy in candidates:
-		if enemy.is_dead():
-			continue
-		var gap := Footprint.body_gap(enemy, at, _hull(enemy))
-		if gap > radius * (1.0 + AbilityState.FORGIVENESS):
-			continue
-		var dealt := damage
-		if float(enemy.get("plating") if enemy.get("plating") != null else 0.0) > 0.0:
-			dealt *= _knob("sticky_breach")
-		on_metal = on_metal or gap < STUFF_REACH
-		if _marks.get(enemy.get_instance_id(), -1.0) > _clock:
-			dealt *= Weapons.MARK_BONUS
-		if charge.has("_kest_cast"):
-			ultimate.blast_hit(charge, enemy, dealt, at)
-		else:
-			_hit(enemy, "sticky", dealt, enemy.global_position - at, knock, "", charge_src)
-	if snapped:
-		effects.ring(at, radius * 0.88, Palette.SAND)
-		effects.ring(at, radius, Palette.AMBER)
-	else:
-		effects.ring(at, radius, ClassDef.KEST_COLOR)
-	# An item's borrowed spark stays light.
-	if charge_src != "item_proc":
-		effects.blast(at, radius, "metal" if on_metal else _stuff_under(at))
-	ctx.break_props(at, radius, "sticky")
-	ctx.events.sticky_detonated.emit(at, charge["crit"])
-	if charge_src != "item_proc" and _synergy_live("pack_relay"):
-		trigger_pack_relay(at, "sticky")
-	_rocket_jump(at)
-	_start_cloak()
-	var tok: int = int(charge.get("snap_token", 0))
-	if tok > 0 and not snapped:
-		var still_live := false
-		for other in sticky.charges:
-			if int(other.get("snap_token", 0)) == tok:
-				still_live = true
-				break
-		if not still_live:
-			weapon_driver.notify_lob_charge_gone(tok)
-	if _knob("sticky_chain") > 0.0:
-		var live: Array = sticky.charges.duplicate()
-		live.append_array(ultimate.caught_charges())
-		for other in live:
-			if other.get("_inert", false) or (not sticky.charges.has(other) and not ultimate.caught_charges().has(other)):
-				continue
-			if (other["pos"] as Vector3).distance_to(at) <= _knob("sticky_chain"):
-				_detonate(sticky.take(other) if sticky.charges.has(other) else ultimate.take_charge(other))
-
-
-func _rocket_jump(at: Vector3) -> void:
-	var player = ctx.player
-	if not player.abilities.cap(AbilityState.MOVEMENT, "rocket", false) or _rocket_left > 0.0:
-		return
-	if not player.intent.jump_held and not _knob("rocket_auto"):
-		return
-	var away: Vector3 = player.ball_position() - at
-	var reach := away.length()
-	if reach > Weapons.ROCKET_REACH:
-		return
-	if _knob("blast_ride"):
-		_ride_blast(at)
-		return
-	var dir := (away.normalized() if reach > 0.01 else Vector3.ZERO) + Vector3.UP
-	dir = dir.normalized()
-	var speed := AbilityState.Gauge.scaled(1.0 - reach / Weapons.ROCKET_REACH, Weapons.ROCKET_MIN, Weapons.ROCKET_MAX)
-	var v: Vector3 = player.state.velocity
-	var gain := maxf(0.0, speed - v.dot(dir))
-	player.add_external_accel(dir * gain / get_physics_process_delta_time())
-	_rocket_left = AbilityState.floored(Weapons.ROCKET_COOLDOWN, rocket_cooldown_scale)
-	ctx.events.rocket_jumped.emit(at, speed)
-
-
-# The blast throws the ball on along its own way. It never takes speed.
-func _ride_blast(at: Vector3) -> void:
-	var player = ctx.player
-	var v: Vector3 = player.state.velocity
-	var flat: Vector3 = player.planar_velocity()
-	var way: Vector3 = flat.normalized() if flat.length() > 1.0 else _flat_aim()
-	var dir := (way + Vector3.UP * Weapons.RIDE_LIFT).normalized()
-	var along := v.dot(dir)
-	var speed := maxf(along, minf(Augments.LAUNCH_CEILING, maxf(Weapons.ROCKET_MIN, along + Weapons.RIDE_PUSH)))
-	player.add_external_accel(dir * (speed - along) / get_physics_process_delta_time())
-	player.keep_chain()
-	_rocket_left = AbilityState.floored(Weapons.RIDE_COOLDOWN, rocket_cooldown_scale)
-	ctx.events.rocket_jumped.emit(at, speed)
+func _detonate(charge: Dictionary, is_snapped := false, snap_shot := {}) -> void:
+	_kest().detonate(charge, is_snapped, snap_shot)
 
 
 func _on_demo_slammed(at: Vector3) -> void:
-	if not ctx.flow.in_play():
-		return
-	var heading: Vector3 = ctx.player.planar_velocity()
-	var turn := atan2(heading.z, heading.x) if heading.length() > 0.5 else 0.0
-	var count: int = _knob("mini_count")
-	var scale := 1.0
-	if _knob("slam_fall_scale"):
-		scale = clampf(ctx.player.kit.slam_landed / Weapons.DIVE_FALL, 1.0, Weapons.DIVE_MAX)
-	var linger: float = _knob("mini_linger")
-	var mass_scale := mass_radius_scale()
-	for i in count:
-		var angle := turn + TAU * float(i) / float(count)
-		var spot := at + Vector3(cos(angle), 0.0, sin(angle)) * Weapons.MINI_SPREAD * sqrt(scale)
-		var slam_charge: Dictionary = sticky.drop(spot, Weapons.MINI_DAMAGE * scale * _damage_mod(Weapons.STICKY_CHARGE), Weapons.MINI_RADIUS * sqrt(scale) * mass_scale,
-			linger if linger > 0.0 else Weapons.MINI_FUSE, 0.0 if linger > 0.0 else Weapons.MINI_ARM, _knob("sticky_reach"), _clock)
-		slam_charge["_source"] = "drop_or_slam"
+	_kest().on_demo_slammed(at)
 
 
 func _on_blink(from: Vector3, to: Vector3) -> void:
@@ -6627,7 +5736,8 @@ func _on_proc_fact(kind: String) -> void:
 		if _clock < float(_proc_ready.get(key, -INF)):
 			continue
 		_proc_ready[key] = _clock + float(proc["gap"])
-		(_actions[proc["do"]] as Callable).call(float(proc.get("scale", 1.0)))
+		var action: Callable = _actions[proc["do"]]
+		action.call(float(proc.get("scale", 1.0)))
 
 
 func _proc_actions() -> Dictionary:
@@ -6647,11 +5757,11 @@ func _proc_actions() -> Dictionary:
 	}
 
 
-func _grant_special(abilities) -> void:
+func _grant_special(abilities: AbilityState) -> void:
 	abilities.grant(abilities.pool_of(AbilityState.SPECIAL))
 
 
-func _refund_special(abilities, scale: float) -> void:
+func _refund_special(abilities: AbilityState, scale: float) -> void:
 	if scale <= 0.0:
 		return
 	var pool: String = abilities.pool_of(AbilityState.SPECIAL)
@@ -6944,7 +6054,7 @@ func _wire_throw() -> void:
 
 
 func _ring_rammed(enemy: Node3D, kind: String, _force: float) -> void:
-	if kind == "ram" and enemy is EnemyBase:
+	if kind == "ram" and enemy is EnemyBase and not _carrying():
 		machine_throw.rammed(enemy as EnemyBase)
 
 
@@ -7636,25 +6746,18 @@ func _start_attempt() -> void:
 	_deferred_procs.clear()
 	_lane_rolled = 0.0
 	_crushes.clear()
-	_shred.clear()
-	_guards.clear()
+	enemy_ledger.clear_all()
 	_pinned.clear()
 	_hulks.clear()
 	machine_throw.clear()
 	pins = 0
 	_echo = {}
-	_marks = {}
 	_cloud = {}
 	_sentry = {}
 	_pulse_left = 0.0
-	_prow_until.clear()
-	_primed.clear()
 	assist_charge = 0.0
-	_clamped.clear()
 	_rakes.clear()
 	_clear_aftershocks()
-	_heated.clear()
-	_clear_exposed()
 	_cast_pending = {}
 	_bite_pending = false
 	_pike_count = 0
@@ -7815,12 +6918,12 @@ func _reset_w47_c2_state(clear_counts := false) -> void:
 	_cadence_window_extended = false
 	_cadence_extended_weapon = ""
 	_prev_window_state = WeaponDriver.WINDOW_IDLE
-	_pendulum_zapped.clear()
+	enemy_ledger.clear_pendulum_zapped()
 	_pendulum_swing_charged = false
 	_pendulum_swing_origin = Vector3.INF
 	_pendulum_line.let_go()
 	_thermobaric_pins.clear()
-	_pulled_recent.clear()
+	enemy_ledger.clear_pulled()
 	_long_barrel_ready_at = -INF
 	_gravity_ledger_ready_at = -INF
 	if clear_counts:
@@ -7829,7 +6932,7 @@ func _reset_w47_c2_state(clear_counts := false) -> void:
 		_micro_counts.clear()
 		_cross_counts.clear()
 	_reset_w52_state(clear_counts)
-	assert(_pendulum_zapped.is_empty() and _thermobaric_pins.is_empty() and _pulled_recent.is_empty())
+	assert(not enemy_ledger.has_any_pendulum_zapped() and _thermobaric_pins.is_empty() and not enemy_ledger.has_any_pulled())
 
 
 func _has_micro_mutation(part_id: String) -> bool:
@@ -7961,7 +7064,7 @@ func _air_steer_wish() -> Vector3:
 
 
 func _on_grapple_released_w47() -> void:
-	_pendulum_zapped.clear()
+	enemy_ledger.clear_pendulum_zapped()
 	_pendulum_swing_charged = false
 	_pendulum_swing_origin = Vector3.INF
 	_pendulum_line.let_go()
@@ -8082,8 +7185,7 @@ func _step_cross_synergies(delta: float, enemies: Array) -> void:
 func _step_pendulum_tesla(enemies: Array, delta: float) -> void:
 	var kit = ctx.player.kit
 	if not kit.hooked:
-		if not _pendulum_zapped.is_empty():
-			_pendulum_zapped.clear()
+		enemy_ledger.clear_pendulum_zapped()
 		_pendulum_swing_charged = false
 		_pendulum_swing_origin = Vector3.INF
 		_pendulum_line.let_go()
@@ -8106,12 +7208,12 @@ func _step_pendulum_tesla(enemies: Array, delta: float) -> void:
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		var id: int = enemy.get_instance_id()
-		if _pendulum_zapped.has(id):
+		if enemy_ledger.is_pendulum_zapped(id):
 			continue
 		var closest := Geometry3D.get_closest_point_to_segment(enemy.global_position, a, b)
 		if closest.distance_to(enemy.global_position) > width + _hull(enemy) or _pendulum_line.speed_at(closest) < HotWire.CUTS_AT:
 			continue
-		_pendulum_zapped[id] = true
+		enemy_ledger.mark_pendulum_zapped(id)
 		effects.arc(closest, enemy.global_position + Vector3.UP * 0.5, color)
 		_hit(enemy, SYNERGY, dmg, enemy.global_position - closest, 3.0, "", "item_proc", "proc")
 		zapped_now += 1
@@ -8229,19 +7331,17 @@ func _check_gravity_ledger(centre: Vector3, pulled_enemies: Array) -> void:
 		return
 	for e in pulled_enemies:
 		if is_instance_valid(e) and not (e.has_method("is_dead") and e.is_dead()):
-			_pulled_recent[e.get_instance_id()] = _clock
-	for id in _pulled_recent.keys():
-		if _clock - float(_pulled_recent[id]) > 0.6:
-			_pulled_recent.erase(id)
+			enemy_ledger.record_pulled(e.get_instance_id(), _clock)
+	var pulled_ids := enemy_ledger.prune_pulled(_clock, 0.6)
 	if _clock < _gravity_ledger_ready_at:
 		return
 	var row := Synergies.cross_system_row("gravity_ledger")
 	var cluster_r := float(row.get("cluster_radius_m", 5.5))
 	var cluster: Array = []
-	for id in _pulled_recent.keys():
-		var e = instance_from_id(int(id))
+	for id: int in pulled_ids:
+		var e = instance_from_id(id)
 		if not is_instance_valid(e) or (e.has_method("is_dead") and e.is_dead()):
-			_pulled_recent.erase(id)
+			enemy_ledger.erase_pulled(id)
 			continue
 		if e.global_position.distance_to(centre) <= cluster_r:
 			cluster.append(e)
@@ -8695,8 +7795,7 @@ func _step_hot_wire(ball: Vector3, anchor: Vector3, hooked: Node3D, enemies: Arr
 		effects.spark(closest, Palette.AMBER)
 		_hit(enemy, SYNERGY, dmg * deep, enemy.global_position - closest, 6.0, "", "item_proc", "proc")
 		if is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()):
-			var eid: int = enemy.get_instance_id()
-			_heated[eid] = {"glow": _clock + HEAT_GLOW, "ready": float(_heated.get(eid, {}).get("ready", -INF))}
+			enemy_ledger.touch_heat_glow(enemy.get_instance_id(), _clock + HEAT_GLOW)
 		sliced_enemies += 1
 	var cut_props: Array[String] = []
 	if ctx.destructibles != null and ctx.destructibles.has_method("on_segment_cut"):
@@ -9051,16 +8150,20 @@ var poles
 var _beachhead_pylon := {}
 var last_kinetic_arc := {}
 var last_ricochet := {}
-var _kest_trace_left := 0.0
-var last_kest_trace := {}
+var last_kest_trace: Dictionary:
+	get:
+		return ultimate.last_trace if ultimate != null else {}
+	set(value):
+		if ultimate != null:
+			ultimate.last_trace = value
 
 
 func _reset_w47_h1_state() -> void:
 	_beachhead_pylon = {}
 	last_kinetic_arc = {}
 	last_ricochet = {}
-	_kest_trace_left = 0.0
-	last_kest_trace = {}
+	if ultimate != null:
+		_kest().reset_trace()
 	var hfx = _hero_fx()
 	if hfx != null:
 		hfx.clear()
@@ -9366,155 +8469,36 @@ func _play_rivet_klang_ping(at: Vector3) -> void:
 func refresh_kest_fuse_trace(seconds := Weapons.KEST_FUSE_TRACE_HOLD_S) -> void:
 	if ctx == null or ctx.run == null or ctx.run.class_def == null or ctx.run.class_def.id != "demolitions_caster":
 		return
-	_kest_trace_left = maxf(_kest_trace_left, maxf(seconds, 0.0))
-
-
-var _kest_trace_cleared := true
+	_kest().refresh_fuse_trace(seconds)
 
 
 func _step_kest_fuse_trace(delta: float, enemies: Array) -> void:
-	if ctx == null or ctx.run == null or ctx.run.class_def == null or ctx.run.class_def.id != "demolitions_caster":
-		_kest_trace_left = 0.0
-		if not _kest_trace_cleared:
-			_kest_trace_cleared = true
-			last_kest_trace = {}
-			var hfx_c = _hero_fx()
-			if hfx_c != null:
-				hfx_c.clear_kest_fuse_trace()
-		return
-	_kest_trace_left = maxf(0.0, _kest_trace_left - delta)
-	var wg = ctx.player.abilities.gauge(AbilityState.WEAPON)
-	var drawing: bool = (wg != null and wg.charging) or bool(ctx.player.air_draw_active)
-	if not drawing and _kest_trace_left <= 0.0:
-		if not _kest_trace_cleared:
-			_kest_trace_cleared = true
-			var hfx_c = _hero_fx()
-			if hfx_c != null:
-				hfx_c.clear_kest_fuse_trace()
-		return
-	_kest_trace_cleared = false
-	var hfx = _hero_fx()
-	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	var eye: Vector3 = ctx.player.ball_position() + Vector3.UP * 0.65
-	var forward: Vector3 = ctx.aim_forward()
-	var scan_pool: Array = spatial_hash.query_radius(eye, Weapons.KEST_FUSE_TRACE_RANGE) if spatial_hash.size() > HORDE_NEAR_CAP else enemies
-	last_kest_trace = HeroFx.scan_kest_sightline(space, eye, forward, scan_pool, ctx.destructibles, Weapons.KEST_FUSE_TRACE_RANGE)
-	if hfx != null:
-		hfx.set_kest_fuse_trace(last_kest_trace)
-
-
-var _cannon_recoil_airborne := false
-var _cannon_recoil_air_grace := 0.0
-var _cannon_piton := {}
-var last_cannon_piton := {}
-var last_cannon_recoil_reset := {}
-var _lane_rolled := 0.0
+	var is_kest: bool = ctx != null and ctx.run != null and ctx.run.class_def != null and ctx.run.class_def.id == "demolitions_caster"
+	_kest().step_fuse_trace(delta, is_kest, func() -> Dictionary:
+		var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
+		var eye: Vector3 = ctx.player.ball_position() + Vector3.UP * 0.65
+		var forward: Vector3 = ctx.aim_forward()
+		var scan_pool: Array = spatial_hash.query_radius(eye, Weapons.KEST_FUSE_TRACE_RANGE) if spatial_hash.size() > HORDE_NEAR_CAP else enemies
+		return HeroFx.scan_kest_sightline(space, eye, forward, scan_pool, ctx.destructibles, Weapons.KEST_FUSE_TRACE_RANGE))
 
 
 func _reset_w47_h2_state() -> void:
-	_cannon_recoil_airborne = false
-	_cannon_recoil_air_grace = 0.0
-	_cannon_piton = {}
-	last_cannon_piton = {}
-	last_cannon_recoil_reset = {}
+	cannon.reset_w47_h2()
 	var tarn_claw = get_node_or_null("TarnClaw")
 	if tarn_claw != null and tarn_claw.has_method("_clear"):
 		tarn_claw._clear()
 
 
 func cannon_recoil_airborne() -> bool:
-	if not _cannon_recoil_airborne or ctx == null or ctx.player == null:
-		return false
-	return not ctx.player.state.grounded or _cannon_recoil_air_grace > 0.0
-
-
-func _step_cannon_recoil_airborne(delta: float) -> void:
-	if _cannon_recoil_air_grace > 0.0:
-		_cannon_recoil_air_grace = maxf(0.0, _cannon_recoil_air_grace - delta)
-	if _cannon_recoil_airborne and _cannon_recoil_air_grace <= 0.0 and ctx != null and ctx.player != null and ctx.player.state.grounded and not ctx.player.kit.slamming:
-		_cannon_recoil_airborne = false
+	return cannon.is_recoil_airborne()
 
 
 func _on_cannon_grapple_fired(anchor: Vector3) -> void:
-	if ctx == null or ctx.player == null or ctx.player.abilities == null:
-		return
-	if ctx.player.abilities.id_of(AbilityState.LINE) != "cannon_lane_charge":
-		return
-	var kit = ctx.player.kit
-	if kit.hooked and not kit.on_body:
-		_arm_cannon_piton(anchor, kit.anchor_normal, float(ctx.player.chain.multiplier()))
-
-
-func _arm_cannon_piton(anchor: Vector3, normal: Vector3, mult := 1.0) -> void:
-	_cannon_piton = {
-		"anchor": anchor,
-		"normal": normal,
-		"staked": true,
-		"mult": maxf(mult, 1.0),
-		"recoil_cancelled": false,
-		"armed_at": _clock,
-	}
-	last_cannon_piton = {
-		"mode": "stake",
-		"at": anchor,
-		"recoil_cancelled": false,
-		"hits": 0,
-		"walls_broken": [],
-	}
-
-
-func cannon_piton_staked() -> bool:
-	return not _cannon_piton.is_empty() and bool(_cannon_piton.get("staked", false)) \
-		and ctx != null and ctx.player != null and ctx.player.kit.hooked and not ctx.player.kit.on_body
-
-
-func cannon_piton_state() -> Dictionary:
-	return _cannon_piton.duplicate()
-
-
-func _step_cannon_piton() -> void:
-	if _cannon_piton.is_empty():
-		return
-	var kit = ctx.player.kit
-	if not kit.hooked or kit.on_body:
-		if String(kit.line_end) == "reset":
-			_cannon_piton = {}
-		else:
-			_detonate_cannon_piton()
+	cannon.on_grapple_fired(anchor)
 
 
 func _detonate_cannon_piton() -> Dictionary:
-	if _cannon_piton.is_empty():
-		return {}
-	var piton := _cannon_piton
-	_cannon_piton = {}
-	var anchor: Vector3 = piton["anchor"]
-	var mult: float = float(piton.get("mult", 1.0))
-	var radius := Weapons.CANNON_PITON_BREACH_RADIUS
-	var broken: Array[String] = []
-	if ctx.destructibles != null and is_instance_valid(ctx.destructibles) and ctx.destructibles.has_method("on_piton_breach"):
-		broken = ctx.destructibles.on_piton_breach(anchor, radius, Weapons.CANNON_PITON_MAX_TIER, "cannon_piton_breach")
-	var dmg: float = Weapons.CANNON_PITON_BREACH_DAMAGE * mult * _damage_mod(Weapons.CANNON_LANE)
-	var hits := 0
-	var candidates := spatial_hash.query_radius(anchor, radius, 2.5) if spatial_hash.size() > 0 else _enemies_pool()
-	for enemy in candidates:
-		if DamageDoor.dead(enemy) or not in_ring(anchor, radius, enemy):
-			continue
-		var push: Vector3 = enemy.global_position - anchor
-		_hit(enemy, "cannon", dmg, push, Weapons.CANNON_PITON_BREACH_KNOCK, "", "special")
-		hits += 1
-	effects.ring(anchor, radius, Palette.ANCIENT)
-	effects.spark(anchor + Vector3.UP * 0.4, Palette.SAND)
-	last_cannon_piton = {
-		"mode": "breach",
-		"at": anchor,
-		"radius": radius,
-		"hits": hits,
-		"damage": dmg,
-		"walls_broken": broken,
-		"recoil_cancelled": bool(piton.get("recoil_cancelled", false)),
-	}
-	return last_cannon_piton
+	return cannon.detonate_piton()
 
 
 func w52_proc_count(id: String) -> int:

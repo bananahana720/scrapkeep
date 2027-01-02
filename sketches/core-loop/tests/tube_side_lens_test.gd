@@ -62,7 +62,7 @@ class AtOnceLens extends Chase:
 		var in_sight := _sees(goal, ball)
 		super(ball)
 		if in_sight and not _sees(cam.global_position, ball):
-			_room_lags = false
+			_occ.room_lags = false
 			cam.global_position = goal
 
 

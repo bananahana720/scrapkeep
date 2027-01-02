@@ -7,6 +7,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const _M2bKest := preload("res://src/combat/kest_kit.gd")
 
 # Every node of the three trees in the real game (calm, stage 1): a fresh run offers
 # depth 1 on the bus, the path to the node is picked through the ball's tree with
@@ -330,8 +331,14 @@ func _sticky_rain_and_items() -> void:
 			% [after_stockpile, after_swap, why if why != "" else "picked"])
 	var before: int = _combat.sticky.charges.size()
 	var landing: Vector3 = _player.ball_position() + Vector3(0.0, -0.5, -8.0)
-	_combat._throw_sticky(landing)
+	_kest_of(_combat).throw_sticky(landing)
 	var thrown: int = _combat.sticky.charges.size() - before
 	_report("sticky rain", abilities.id_of(AbilityState.WEAPON) == "sticky_rain" and thrown == 3,
 		"LMB plays %s; one throw left %d charges" % [abilities.id_of(AbilityState.WEAPON), thrown])
 	_combat.sticky.clear()
+
+
+func _kest_of(host: Variant) -> _M2bKest:
+	var obj: Object = host
+	var k: _M2bKest = obj.get("ultimate")
+	return k

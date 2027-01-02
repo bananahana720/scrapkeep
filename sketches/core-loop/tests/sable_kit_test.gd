@@ -27,6 +27,7 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const T := preload("res://tests/support/t.gd")
 const EXPECTED_CHECKS := 90
 const DT := 1.0 / 60.0
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 var _t := T.new("sable_kit_test")
 var _game
 var _player
@@ -65,7 +66,7 @@ func _fresh(speed := 20.0) -> void:
 	_combat._line_load = {}
 	_combat._bite_pending = false
 	# 2026-10-15 SG1 merge: each check starts on an unmarked target, as every attempt does in play.
-	_combat._exposed = {}
+	_ledger_of(_combat).clear_exposure()
 	_loaded.clear()
 	_fired.clear()
 	_expired.clear()
@@ -375,3 +376,9 @@ func _audio_levels() -> void:
 		_t.check("mode %d unready bank refuses the note" % mode, audio.engine.pending_actions() == pending and audio.cue_log_total == played)
 		audio.sound_ready = true
 	audio.free()
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

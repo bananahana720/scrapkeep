@@ -17,6 +17,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const LevelLane := preload("res://tests/support/level_lane.gd")
 const T := preload("res://tests/support/t.gd")
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 # The remembered cannon through the real game (calm, stage 1): the class row and the
 # unlock, the kit, then each slot committing one of the Mind's own families through
@@ -367,7 +368,7 @@ func _check_plate_shape() -> void:
 func _check_plate_landed() -> void:
 	_t.check("the plate strikes the target ahead", not _struck_by(_record["ahead_id"], "cannon", _record["from"]).is_empty(),
 		"no cannon strike")
-	_t.check("the struck target is exposed", _combat._exposed.has(_record["ahead_id"]), str(_combat._exposed))
+	_t.check("the struck target is exposed", _ledger_of(_combat).is_exposed(_record["ahead_id"], _combat._clock), str(_ledger_of(_combat).state_of(_record["ahead_id"])))
 	_t.eq("the target behind is untouched", _record["behind"].hp, _record["behind_hp"])
 
 
@@ -378,12 +379,16 @@ func _check_exposure() -> void:
 	# A ram's part (and so its multiplier) depends on where the ball sits, so the unexposed
 	# reading is taken on the same target with its exposure set aside for one strike.
 	var id := exposed.get_instance_id()
-	var held: Dictionary = _combat._exposed.get(id, {})
-	_combat._exposed.erase(id)
+	var s: _M2bLedger.EnemyCombatState = _ledger_of(_combat).state_of(id)
+	var held_until: float = s.exposed_until if s != null else -INF
+	var held_win: float = s.exposed_window if s != null else 0.0
+	var held_verb: String = s.exposed_verb if s != null else ""
+	var held_mark: MeshInstance3D = s.exposed_mark if s != null else null
+	_ledger_of(_combat).drop_exposure(id, false)
 	var hp := float(exposed.hp)
 	_combat.strike(exposed, "ram", force)
 	var unexposed := hp - float(exposed.hp)
-	_combat._exposed[id] = held
+	_ledger_of(_combat).set_exposure(id, held_until, held_win, held_verb, held_mark)
 	hp = float(exposed.hp)
 	_combat.strike(exposed, "ram", force)
 	var braced := hp - float(exposed.hp)
@@ -458,11 +463,11 @@ func _reset_start() -> void:
 
 func _check_reset() -> void:
 	_t.check("a lane stands before the reset", not _combat._cannon.is_empty() and not _cannon_nodes().is_empty(), "nothing committed")
-	_combat._exposed[123] = {"until": _combat._clock + 5.0, "verb": "ram"}
+	_ledger_of(_combat).set_exposure(123, _combat._clock + 5.0, 5.0, "ram")
 	_game.events.run_started.emit("remembered_cannon")
 	_t.check("no cannon hazard remains in the tree", _cannon_nodes().is_empty(), str(_cannon_nodes()))
-	_t.check("_cannon and _exposed are empty", _combat._cannon.is_empty() and _combat._exposed.is_empty(),
-		"%d %d" % [_combat._cannon.size(), _combat._exposed.size()])
+	_t.check("_cannon and _exposed are empty", _combat._cannon.is_empty() and not _ledger_of(_combat).has_any_exposure(),
+		"%d %d" % [_combat._cannon.size(), _ledger_of(_combat).entries.size()])
 
 
 # --- j. phase ----------------------------------------------------------------------------
@@ -556,3 +561,9 @@ func _line_world_checks() -> void:
 	_combat._step_line(_player.intent, 0.0)
 	_t.check("a loaded bite fires Lane Charge", _combat.line_load().is_empty() and not _combat._cannon.is_empty())
 	_t.eq("loaded Lane Charge has exactly one line cue after the bite", audio.cannon_log.filter(func(row): return row["kind"] == "cannon_line").size(), 1)
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

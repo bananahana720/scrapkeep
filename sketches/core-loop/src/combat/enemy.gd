@@ -34,6 +34,7 @@ const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Thunder := preload("res://src/core/thunder.gd")
 const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
+const EnemyStatusRig := preload("res://src/combat/enemy_status_rig.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
@@ -370,35 +371,10 @@ var _elite_attack := {}
 var _elite_warn: Node3D
 var _elite_rest := 0.0
 var _elite_cue: Node3D = null
-var _status_active := {}
-var _status_external := {}
-var _status_dense := false
-var _status_clock := 0.0
-var _status_arc_tick := 0.0
-var _status_droop := 0.0
-var _status_rig: Node3D = null
-var _status_parts := {}
-var _status_arc_mesh: ImmediateMesh = null
-var _status_arc_rng := RandomNumberGenerator.new()
+var _status_ctrl := EnemyStatusRig.new()
 var _status_caps_checked := false
 var _has_stun_prop := false
 var _has_staggered_method := false
-static var _status_mats := {}
-
-const STATUS_DROOP_PITCH_DEG := 24.0
-const STATUS_DROOP_DROP_SHARE := 0.22
-const STATUS_DROOP_RATE := 7.0
-const STATUS_SHIVER_HZ := 38.0
-const STATUS_SHIVER_AMP := 0.035
-const STATUS_TWITCH_HZ := 23.0
-const STATUS_ARC_STEP_S := 0.075
-static var _crack_fracture_mesh_cache: ArrayMesh = null
-static var _frost_collar_mesh_cache: ArrayMesh = null
-static var _frost_glaze_mesh_cache: ArrayMesh = null
-static var _arc_horns_mesh_cache: ArrayMesh = null
-static var _slag_seams_mesh_cache: ArrayMesh = null
-static var _target_chevron_mesh_cache: ArrayMesh = null
-static var _heat_wisp_mesh_cache: ArrayMesh = null
 
 
 var reactions_enabled := true
@@ -1534,82 +1510,6 @@ func _clear_elite_cue() -> void:
 	_elite_cue = null
 
 
-static func _oct_ring(center: Vector3, hx: float, hz: float, ch: float, basis: Basis) -> Array[Vector3]:
-	var cx := minf(ch, hx * 0.48)
-	var cz := minf(ch, hz * 0.48)
-	var local: Array[Vector3] = [
-		Vector3(hx, 0.0, hz - cz),
-		Vector3(hx - cx, 0.0, hz),
-		Vector3(-hx + cx, 0.0, hz),
-		Vector3(-hx, 0.0, hz - cz),
-		Vector3(-hx, 0.0, -hz + cz),
-		Vector3(-hx + cx, 0.0, -hz),
-		Vector3(hx - cx, 0.0, -hz),
-		Vector3(hx, 0.0, -hz + cz),
-	]
-	var out: Array[Vector3] = []
-	for p in local:
-		out.append(center + basis * p)
-	return out
-
-
-static func _ring_center(ring: Array[Vector3]) -> Vector3:
-	var sum := Vector3.ZERO
-	for p in ring:
-		sum += p
-	return sum / float(maxi(1, ring.size()))
-
-
-static func _append_loft(st: SurfaceTool, rings: Array, cap_bottom := true, cap_top := true) -> void:
-	if rings.size() < 2:
-		return
-	var centers: Array[Vector3] = []
-	for r in rings:
-		centers.append(_ring_center(r))
-	var n: int = (rings[0] as Array).size()
-	for i in range(rings.size() - 1):
-		var r0: Array[Vector3] = rings[i]
-		var r1: Array[Vector3] = rings[i + 1]
-		var seg_mid := (centers[i] + centers[i + 1]) * 0.5
-		for k in n:
-			var k1 := (k + 1) % n
-			var a := r0[k]
-			var b := r0[k1]
-			var c := r1[k1]
-			var d := r1[k]
-			var quad_mid := (a + b + c + d) * 0.25
-			var outward := quad_mid - seg_mid
-			_append_tri(st, a, d, c, outward)
-			_append_tri(st, a, c, b, outward)
-	if cap_bottom:
-		var r_bot: Array[Vector3] = rings[0]
-		var c_bot := centers[0]
-		var bot_out := c_bot - centers[1]
-		for k in n:
-			_append_tri(st, c_bot, r_bot[k], r_bot[(k + 1) % n], bot_out)
-	if cap_top:
-		var r_top: Array[Vector3] = rings[rings.size() - 1]
-		var c_top := centers[rings.size() - 1]
-		var top_out := c_top - centers[rings.size() - 2]
-		for k in n:
-			_append_tri(st, c_top, r_top[(k + 1) % n], r_top[k], top_out)
-
-
-static func _append_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3) -> void:
-	var norm := (c - a).cross(b - a)
-	if norm.length_squared() <= 1e-10:
-		return
-	if norm.dot(outward) < 0.0:
-		var tmp := b
-		b = c
-		c = tmp
-		norm = -norm
-	st.set_normal(norm.normalized())
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
-
-
 func elite_cue() -> Node3D:
 	return _elite_cue if is_instance_valid(_elite_cue) else null
 
@@ -1856,17 +1756,8 @@ func _exit_tree() -> void:
 
 
 func _release_status_rig_to_pool() -> void:
-	if is_instance_valid(_status_rig):
-		var pool: HordePool = HordePool.for_root(world_root) as HordePool
-		if pool != null and _status_parts.size() >= 7 and pool.release_status_rig(_status_rig):
-			_status_rig = null
-			_status_parts.clear()
-			_status_arc_mesh = null
-			return
-		_status_rig.queue_free()
-	_status_rig = null
-	_status_parts.clear()
-	_status_arc_mesh = null
+	var pool: HordePool = HordePool.for_root(world_root) as HordePool
+	_status_ctrl.release_to_pool(pool)
 
 
 const LIFE_TAGS: Array[StringName] = [
@@ -1893,7 +1784,7 @@ func reset_for_pool() -> void:
 	_shunned = Vector3.INF
 	stand_back(Vector3.INF, 0.0)
 	_lod_shadow_state = -1
-	_status_dense = false
+	_status_ctrl.dense = false
 	_far_yaw_cached = INF
 	visible = false
 	set_physics_process(false)
@@ -1964,9 +1855,7 @@ func reset_for_pool() -> void:
 	_react_pose = Quaternion.IDENTITY
 	_line_lean = 0.0
 	_line_lean_goal = 0.0
-	_status_active.clear()
-	_status_external.clear()
-	_status_droop = 0.0
+	_status_ctrl.reset_state()
 	_atk.clear()
 	knocks = 0
 	wall_slams = 0
@@ -3344,7 +3233,7 @@ static func rim_frame_mask() -> ImageTexture:
 
 static func crack_view() -> MeshInstance3D:
 	var bolt := MeshInstance3D.new()
-	bolt.mesh = _crack_fracture_mesh()
+	bolt.mesh = EnemyStatusRig.crack_fracture_mesh()
 	bolt.material_override = Palette.unshaded(EventKinds.state_color("will_break"))
 	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return bolt
@@ -3367,7 +3256,7 @@ func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	var mat := _crack_mat
 	var bolt := MeshInstance3D.new()
 	bolt.name = "FractureChevron"
-	bolt.mesh = _crack_fracture_mesh()
+	bolt.mesh = EnemyStatusRig.crack_fracture_mesh()
 	bolt.scale = Vector3.ONE * size
 	bolt.material_override = mat
 	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3889,8 +3778,8 @@ func set_lod_tier(next_tier: int) -> void:
 	var near := lod_tier == LodTier.NEAR
 	var far := lod_tier == LodTier.FAR
 	set_proxy_rendered(not (near or _whole or _is_priority or is_telegraphing()))
-	if far and is_instance_valid(_status_rig):
-		_status_rig.visible = false
+	if far:
+		_status_ctrl.hide_rig()
 	collision_layer = 0
 	collision_mask = 0
 	if not far:
@@ -3994,7 +3883,7 @@ func set_lod_horde_context(rank: int, horde_active: bool, force := false) -> voi
 	soa_dirty = true
 	_lod_horde_rank = rank
 	_lod_horde_active = horde_active
-	_status_dense = horde_active
+	_status_ctrl.dense = horde_active
 	if lod_tier == LodTier.FAR:
 		return
 	if drawn_near():
@@ -4553,8 +4442,8 @@ func set_proxy_rendered(proxied: bool) -> void:
 		var extra := get_node_or_null(NodePath(extra_name)) as Node3D
 		if extra != null and is_instance_valid(extra) and extra.visible != want_vis:
 			extra.visible = want_vis
-	if proxied and is_instance_valid(_status_rig) and _status_rig.visible:
-		_status_rig.visible = false
+	if proxied:
+		_status_ctrl.hide_rig()
 	if is_instance_valid(_elite_cue) and _elite_cue.visible != want_vis:
 		_elite_cue.visible = want_vis
 	set_notify_local_transform(_movement_index != null or is_instance_valid(_proxy) or _lod_mode == LodStepMode.BATCHED)
@@ -4768,16 +4657,12 @@ func _facts_on_released(ring: Dictionary) -> void:
 
 
 func set_diegetic_status(status_id: String, active: bool) -> void:
-	if active:
-		_status_external[status_id] = true
-	else:
-		_status_external.erase(status_id)
+	_status_ctrl.set_external(status_id, active)
 	_sync_diegetic_statuses(0.0)
 
 
 func set_diegetic_statuses(statuses: Dictionary, dense := false) -> void:
-	_status_external = statuses.duplicate()
-	_status_dense = dense
+	_status_ctrl.set_externals(statuses, dense)
 	_sync_diegetic_statuses(0.0)
 
 
@@ -4786,15 +4671,15 @@ func is_line_held() -> bool:
 
 
 func diegetic_status_active(status_id: String) -> bool:
-	return bool(_status_active.get(status_id, false))
+	return _status_ctrl.is_active(status_id)
 
 
 func active_diegetic_statuses() -> Dictionary:
-	return _status_active.duplicate()
+	return _status_ctrl.active_copy()
 
 
 func status_rig() -> Node3D:
-	return _status_rig if is_instance_valid(_status_rig) else null
+	return _status_ctrl.node()
 
 
 func _own_status_flags() -> Dictionary:
@@ -4819,623 +4704,55 @@ func _hang_share() -> float:
 
 func _update_status_visuals(dt: float) -> void:
 	if _dead:
-		if is_instance_valid(_status_rig):
-			_status_rig.visible = false
-		_status_droop = 0.0
+		_status_ctrl.hide_rig()
+		_status_ctrl.droop = 0.0
 		return
 	if not _status_caps_checked:
 		_status_caps_checked = true
 		_has_stun_prop = "stun_left" in self
 		_has_staggered_method = has_method("staggered")
-	if _status_external.is_empty() and _soaked_left <= 0.0 and _knockdown_left <= 0.0 and _line_lean == 0.0 \
+	if _status_ctrl.external.is_empty() and _soaked_left <= 0.0 and _knockdown_left <= 0.0 and _line_lean == 0.0 \
 			and (not _has_stun_prop or float(get("stun_left")) <= 0.0) \
 			and (not _has_staggered_method or not bool(call("staggered"))):
-		if _status_active.is_empty() and _status_droop <= 0.0 and _hang_share() <= 0.0:
+		if _status_ctrl.active.is_empty() and _status_ctrl.droop <= 0.0 and _hang_share() <= 0.0:
 			return
 	_sync_diegetic_statuses(dt)
 
 
 func _sync_diegetic_statuses(dt: float) -> void:
-	var merged := _status_external.duplicate()
-	for k in _own_status_flags():
-		merged[k] = true
-	_status_active = merged
 	var line_held := not is_zero_approx(_line_lean)
-	var want_droop := 0.0 if line_held else (1.0 if bool(_status_active.get("stagger", false)) else _hang_share())
-	if line_held or dt <= 0.0:
-		_status_droop = want_droop
-		if dt > 0.0:
-			_status_clock += dt
-	else:
-		_status_droop = move_toward(_status_droop, want_droop, dt * STATUS_DROOP_RATE)
-		_status_clock += dt
-	if _status_active.is_empty():
-		if is_instance_valid(_status_rig):
-			_status_rig.visible = false
-			if _status_arc_mesh != null:
-				_status_arc_mesh.clear_surfaces()
+	if not _status_ctrl.update_state(dt, _own_status_flags(), line_held, _hang_share()):
 		return
-	if is_proxy_rendered() or not drawn_near() or (_status_dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 10):
-		if is_instance_valid(_status_rig):
-			_status_rig.visible = false
+	var low_prio_rank := _lod_horde_rank if (_status_ctrl.dense and _lod_horde_active and not _is_priority) else -1
+	if is_proxy_rendered() or not drawn_near() or low_prio_rank >= 10:
+		_status_ctrl.hide_rig()
 		return
-	var frost_on := bool(_status_active.get("frost", false))
-	var arc_on := bool(_status_active.get("arc", false))
-	var slag_on := bool(_status_active.get("slag", false))
-	var stagger_on := bool(_status_active.get("stagger", false))
-	_ensure_status_rig(frost_on, arc_on, slag_on, stagger_on)
-	_status_rig.visible = true
-	var dense := _status_dense
-	var energy_scale := FlashGuard.info(1.0)
-	var motion_on := EnemyMotion.active()
-
-	var frost_collar: MeshInstance3D = _status_parts.get("frost_collar")
-	var frost_glaze: MeshInstance3D = _status_parts.get("frost_glaze")
-	if frost_collar != null:
-		frost_collar.visible = frost_on
-		if frost_on:
-			var fmat := frost_collar.material_override as StandardMaterial3D
-			if fmat != null:
-				fmat.emission_energy_multiplier = FlashGuard.info(0.75)
-	if frost_glaze != null:
-		frost_glaze.visible = frost_on and not dense
-		if frost_glaze.visible:
-			var gmat := frost_glaze.material_override as StandardMaterial3D
-			if gmat != null:
-				gmat.emission_energy_multiplier = FlashGuard.info(0.65)
-
-	var arc_horns: MeshInstance3D = _status_parts.get("arc_horns")
-	var arc_lines: MeshInstance3D = _status_parts.get("arc_lines")
-	if arc_horns != null:
-		arc_horns.visible = arc_on
-		if arc_on:
-			var amat := arc_horns.material_override as StandardMaterial3D
-			if amat != null:
-				amat.emission_energy_multiplier = FlashGuard.info(1.8)
-	var arc_lines_on := arc_on and not (dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 3)
-	if arc_lines != null:
-		arc_lines.visible = arc_lines_on
-		if arc_lines_on:
-			var step_s := FlashGuard.period(STATUS_ARC_STEP_S)
-			_status_arc_tick += dt
-			var need_init := _status_arc_mesh != null and _status_arc_mesh.get_surface_count() == 0
-			if need_init or (dt > 0.0 and _status_arc_tick >= step_s):
-				_status_arc_tick = 0.0
-				_rebuild_arc_filaments(dense, motion_on, energy_scale)
-		elif _status_arc_mesh != null and _status_arc_mesh.get_surface_count() > 0:
-			_status_arc_mesh.clear_surfaces()
-
-	var slag_seams: MeshInstance3D = _status_parts.get("slag_seams")
-	var target_chevron: MeshInstance3D = _status_parts.get("target_chevron")
-	var heat_wisp: MeshInstance3D = _status_parts.get("heat_wisp")
-	if slag_seams != null:
-		slag_seams.visible = slag_on
-		if slag_on:
-			var pulse := 1.0 + (0.16 * sin(_status_clock * 5.2) if motion_on and not FlashGuard.on else 0.0)
-			var smat := slag_seams.material_override as StandardMaterial3D
-			if smat != null:
-				smat.emission_energy_multiplier = FlashGuard.spike(0.8, 2.0 * energy_scale * pulse)
-	if target_chevron != null:
-		var show_chev := slag_on and not (dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 4)
-		target_chevron.visible = show_chev
-		if show_chev:
-			var bob := 0.10 * sin(_status_clock * 4.4) if motion_on else 0.0
-			target_chevron.position.y = half_height / body_size + 0.78 + bob
-			if motion_on:
-				target_chevron.rotation.y = _status_clock * 1.4
-	if heat_wisp != null:
-		heat_wisp.visible = slag_on and not dense
-		if heat_wisp.visible:
-			var rise := fmod(_status_clock * 0.55, 0.35) if motion_on else 0.12
-			heat_wisp.position.y = half_height / body_size * 0.55 + rise
-			heat_wisp.rotation.y = _status_clock * 0.9 if motion_on else 0.0
-
-	var stagger_fracture: MeshInstance3D = _status_parts.get("stagger_fracture")
-	if stagger_fracture != null:
-		stagger_fracture.visible = stagger_on
+	var pool := HordePool.for_root(world_root) as HordePool if pooled_archetype and _lod_horde_active else null
+	_status_ctrl.sync_visuals(dt, _visual_parent(), pool, Vector3(radius, half_height, body_size),
+		low_prio_rank, EnemyMotion.active(), _status_colors())
 
 
 func _status_pose_transform() -> Transform3D:
-	if _status_active.is_empty() and _status_droop <= 0.001:
-		return Transform3D.IDENTITY
-	var offset := Vector3.ZERO
-	var rot := Basis.IDENTITY
-	var motion_on := EnemyMotion.active()
-	if _status_droop > 0.001:
-		var pitch := deg_to_rad(STATUS_DROOP_PITCH_DEG) * _status_droop
-		var sway := deg_to_rad(5.5) * sin(_status_clock * 3.6) * _status_droop if motion_on else 0.0
-		rot = Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, sway)
-		offset.y -= half_height / body_size * STATUS_DROOP_DROP_SHARE * _status_droop
-	if motion_on and bool(_status_active.get("frost", false)):
-		offset.x += sin(_status_clock * STATUS_SHIVER_HZ) * STATUS_SHIVER_AMP
-		offset.z += cos(_status_clock * STATUS_SHIVER_HZ * 1.27) * STATUS_SHIVER_AMP * 0.65
-	if motion_on and bool(_status_active.get("arc", false)):
-		var pulse := sin(_status_clock * STATUS_TWITCH_HZ)
-		if absf(pulse) > 0.82:
-			var twitch := signf(pulse) * deg_to_rad(4.2)
-			rot = rot * Basis(Vector3.UP, twitch) * Basis(Vector3.FORWARD, twitch * 0.55)
-	return Transform3D(rot, offset)
+	return _status_ctrl.pose_transform(half_height, body_size, EnemyMotion.active())
 
 
-static func _status_mat(key: String) -> StandardMaterial3D:
-	if _status_mats.has(key):
-		return _status_mats[key]
-	var mat: StandardMaterial3D
-	match key:
-		"frost_collar":
-			mat = StandardMaterial3D.new()
-			mat.albedo_color = Palette.ICE.lerp(Palette.LEDGER_CREAM, 0.32)
-			mat.roughness = 0.24
-			mat.metallic = 0.14
-			mat.emission_enabled = true
-			mat.emission = Palette.ICE
-			mat.emission_energy_multiplier = 0.75
-		"frost_glaze":
-			mat = StandardMaterial3D.new()
-			mat.albedo_color = Color(Palette.ICE.r, Palette.ICE.g, Palette.ICE.b, 0.28)
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			mat.roughness = 0.15
-			mat.emission_enabled = true
-			mat.emission = Palette.ICE
-			mat.emission_energy_multiplier = 0.65
-		"arc_horns":
-			mat = StandardMaterial3D.new()
-			mat.albedo_color = Palette.ARC.lerp(Palette.ANCIENT, 0.35)
-			mat.roughness = 0.25
-			mat.emission_enabled = true
-			mat.emission = Palette.ARC.lerp(Palette.ANCIENT, 0.45)
-			mat.emission_energy_multiplier = FlashGuard.emit(1.8)
-		"arc_lines":
-			mat = StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.vertex_color_use_as_albedo = true
-			mat.vertex_color_is_srgb = true
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		"slag_seams":
-			mat = StandardMaterial3D.new()
-			mat.albedo_color = Palette.HAZARD.lerp(Palette.AMBER, 0.30)
-			mat.roughness = 0.28
-			mat.emission_enabled = true
-			mat.emission = Palette.HAZARD.lerp(Palette.AMBER, 0.45)
-			mat.emission_energy_multiplier = FlashGuard.emit(2.0)
-		"target_chevron":
-			mat = Palette.unshaded(Palette.SODIUM.lerp(Palette.AMBER, 0.35))
-		"heat_wisp":
-			mat = StandardMaterial3D.new()
-			mat.albedo_color = Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.42)
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			mat.emission_enabled = true
-			mat.emission = Palette.AMBER
-			mat.emission_energy_multiplier = 0.9
-		"stagger_fracture":
-			mat = Palette.unshaded(EventKinds.state_color("will_break"))
-		_:
-			mat = StandardMaterial3D.new()
-	BodyPixels.mark(mat)
-	_status_mats[key] = mat
-	return mat
+static func _status_colors() -> Dictionary:
+	var warm := Palette.AMBER
+	return {
+		"seam_albedo": Palette.HAZARD.lerp(warm, 0.30),
+		"seam_emit": Palette.HAZARD.lerp(warm, 0.45),
+		"chevron": Palette.SODIUM.lerp(warm, 0.35),
+		"wisp": warm,
+	}
 
 
 static func warm_status_views() -> Array[Node3D]:
-	var specs := [
-		[_frost_collar_mesh(), "frost_collar"],
-		[_frost_glaze_mesh(), "frost_glaze"],
-		[_arc_horns_mesh(), "arc_horns"],
-		[_slag_seams_mesh(), "slag_seams"],
-		[_target_chevron_mesh(), "target_chevron"],
-		[_heat_wisp_mesh(), "heat_wisp"],
-		[_crack_fracture_mesh(), "stagger_fracture"],
-	]
-	var out: Array[Node3D] = []
-	for s in specs:
-		var mi := MeshInstance3D.new()
-		mi.mesh = s[0]
-		mi.material_override = _status_mat(String(s[1]))
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.set_meta("no_shadow", true)
-		out.append(mi)
-	var lines := MeshInstance3D.new()
-	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_LINES)
-	im.surface_set_color(Palette.ARC)
-	im.surface_add_vertex(Vector3.ZERO)
-	im.surface_set_color(Palette.ARC)
-	im.surface_add_vertex(Vector3.UP)
-	im.surface_end()
-	lines.mesh = im
-	lines.material_override = _status_mat("arc_lines")
-	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lines.set_meta("no_shadow", true)
-	out.append(lines)
-	return out
-
-
-func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, stagger_on := false) -> void:
-	var pool := HordePool.for_root(world_root) as HordePool if pooled_archetype and _lod_horde_active else null
-	if not is_instance_valid(_status_rig):
-		_status_arc_rng.seed = 0x57A7 + int(radius * 100.0)
-		var pooled_rig: Node3D = pool.acquire_status_rig() if pool != null else null
-		if pooled_rig != null:
-			_status_rig = pooled_rig
-			_visual_parent().add_child(pooled_rig)
-			_status_parts = {
-				"frost_collar": pooled_rig.get_node_or_null("FrostRimeCollar"),
-				"frost_glaze": pooled_rig.get_node_or_null("FrostRimGlaze"),
-				"arc_horns": pooled_rig.get_node_or_null("GalvanicSparks"),
-				"arc_lines": pooled_rig.get_node_or_null("ArcFilaments"),
-				"slag_seams": pooled_rig.get_node_or_null("SlagMoltenSeams"),
-				"target_chevron": pooled_rig.get_node_or_null("ExposedTargetChevron"),
-				"heat_wisp": pooled_rig.get_node_or_null("SlagHeatWisp"),
-				"stagger_fracture": pooled_rig.get_node_or_null("StaggerFractureChevron"),
-			}
-			var arc_node := _status_parts.get("arc_lines") as MeshInstance3D
-			_status_arc_mesh = arc_node.mesh as ImmediateMesh if arc_node != null else null
-			_rescale_status_rig()
-		else:
-			var rig := Node3D.new()
-			rig.name = "DiegeticStatusRig"
-			_visual_parent().add_child(rig)
-			_status_rig = rig
-			_status_parts = {}
-			_status_arc_mesh = null
-	var r := maxf(radius / body_size, 0.7)
-	var h := maxf(half_height / body_size, 0.9)
-
-	if (frost_on or pool != null) and not _status_parts.has("frost_collar"):
-		var frost_collar := MeshInstance3D.new()
-		frost_collar.name = "FrostRimeCollar"
-		frost_collar.mesh = _frost_collar_mesh()
-		frost_collar.scale = Vector3(r * 1.06, h * 0.72, r * 1.06)
-		frost_collar.position = Vector3(0.0, h * 0.34, 0.0)
-		frost_collar.material_override = _status_mat("frost_collar")
-		frost_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		frost_collar.visible = false
-		_status_rig.add_child(frost_collar)
-
-		var frost_glaze := MeshInstance3D.new()
-		frost_glaze.name = "FrostRimGlaze"
-		frost_glaze.mesh = _frost_glaze_mesh()
-		frost_glaze.scale = Vector3(r * 1.14, h * 0.96, r * 1.14)
-		frost_glaze.position = Vector3(0.0, 0.0, 0.0)
-		frost_glaze.material_override = _status_mat("frost_glaze")
-		frost_glaze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		frost_glaze.visible = false
-		_status_rig.add_child(frost_glaze)
-		_status_parts["frost_collar"] = frost_collar
-		_status_parts["frost_glaze"] = frost_glaze
-
-	if (arc_on or pool != null) and not _status_parts.has("arc_horns"):
-		var arc_horns := MeshInstance3D.new()
-		arc_horns.name = "GalvanicSparks"
-		arc_horns.mesh = _arc_horns_mesh()
-		arc_horns.scale = Vector3(r * 1.05, h * 0.85, r * 1.05)
-		arc_horns.position = Vector3(0.0, h * 0.12, 0.0)
-		arc_horns.material_override = _status_mat("arc_horns")
-		arc_horns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		arc_horns.visible = false
-		_status_rig.add_child(arc_horns)
-
-		var arc_lines := MeshInstance3D.new()
-		arc_lines.name = "ArcFilaments"
-		_status_arc_mesh = ImmediateMesh.new()
-		arc_lines.mesh = _status_arc_mesh
-		arc_lines.material_override = _status_mat("arc_lines")
-		arc_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		arc_lines.visible = false
-		_status_rig.add_child(arc_lines)
-		_status_parts["arc_horns"] = arc_horns
-		_status_parts["arc_lines"] = arc_lines
-
-	if (slag_on or pool != null) and not _status_parts.has("slag_seams"):
-		var slag_seams := MeshInstance3D.new()
-		slag_seams.name = "SlagMoltenSeams"
-		slag_seams.mesh = _slag_seams_mesh()
-		slag_seams.scale = Vector3(r * 0.98, h * 0.88, r * 0.98)
-		slag_seams.position = Vector3(0.0, 0.0, 0.0)
-		slag_seams.material_override = _status_mat("slag_seams")
-		slag_seams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		slag_seams.visible = false
-		_status_rig.add_child(slag_seams)
-
-		var target_chevron := MeshInstance3D.new()
-		target_chevron.name = "ExposedTargetChevron"
-		target_chevron.mesh = _target_chevron_mesh()
-		target_chevron.scale = Vector3.ONE * clampf(r * 0.72, 0.65, 1.35)
-		target_chevron.position = Vector3(0.0, h + 0.78, 0.0)
-		target_chevron.material_override = _status_mat("target_chevron")
-		target_chevron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		target_chevron.visible = false
-		_status_rig.add_child(target_chevron)
-
-		var heat_wisp := MeshInstance3D.new()
-		heat_wisp.name = "SlagHeatWisp"
-		heat_wisp.mesh = _heat_wisp_mesh()
-		heat_wisp.scale = Vector3(r * 0.85, h * 0.65, r * 0.85)
-		heat_wisp.position = Vector3(0.0, h * 0.55, 0.0)
-		heat_wisp.material_override = _status_mat("heat_wisp")
-		heat_wisp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		heat_wisp.visible = false
-		_status_rig.add_child(heat_wisp)
-		_status_parts["slag_seams"] = slag_seams
-		_status_parts["target_chevron"] = target_chevron
-		_status_parts["heat_wisp"] = heat_wisp
-
-	if (stagger_on or pool != null) and not _status_parts.has("stagger_fracture"):
-		var stagger_fracture := MeshInstance3D.new()
-		stagger_fracture.name = "StaggerFractureChevron"
-		stagger_fracture.mesh = _crack_fracture_mesh()
-		stagger_fracture.scale = Vector3.ONE * clampf(r * 1.15, 0.95, 1.75)
-		stagger_fracture.position = Vector3(0.0, h * 0.95, -r * 0.65)
-		stagger_fracture.material_override = _status_mat("stagger_fracture")
-		stagger_fracture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		stagger_fracture.visible = false
-		_status_rig.add_child(stagger_fracture)
-		_status_parts["stagger_fracture"] = stagger_fracture
-
-
-func _rescale_status_rig() -> void:
-	var r := maxf(radius / body_size, 0.7)
-	var h := maxf(half_height / body_size, 0.9)
-	var fc := _status_parts.get("frost_collar") as Node3D
-	if fc != null:
-		fc.scale = Vector3(r * 1.06, h * 0.72, r * 1.06)
-		fc.position = Vector3(0.0, h * 0.34, 0.0)
-	var fg := _status_parts.get("frost_glaze") as Node3D
-	if fg != null:
-		fg.scale = Vector3(r * 1.14, h * 0.96, r * 1.14)
-	var ah := _status_parts.get("arc_horns") as Node3D
-	if ah != null:
-		ah.scale = Vector3(r * 1.05, h * 0.85, r * 1.05)
-		ah.position = Vector3(0.0, h * 0.12, 0.0)
-	var ss := _status_parts.get("slag_seams") as Node3D
-	if ss != null:
-		ss.scale = Vector3(r * 0.98, h * 0.88, r * 0.98)
-	var tc := _status_parts.get("target_chevron") as Node3D
-	if tc != null:
-		tc.scale = Vector3.ONE * clampf(r * 0.72, 0.65, 1.35)
-		tc.position = Vector3(0.0, h + 0.78, 0.0)
-	var hw := _status_parts.get("heat_wisp") as Node3D
-	if hw != null:
-		hw.scale = Vector3(r * 0.85, h * 0.65, r * 0.85)
-		hw.position = Vector3(0.0, h * 0.55, 0.0)
-	var sf := _status_parts.get("stagger_fracture") as Node3D
-	if sf != null:
-		sf.scale = Vector3.ONE * clampf(r * 1.15, 0.95, 1.75)
-		sf.position = Vector3(0.0, h * 0.95, -r * 0.65)
-
-
-func _rebuild_arc_filaments(dense: bool, motion_on: bool, energy_scale: float) -> void:
-	if _status_arc_mesh == null:
-		return
-	_status_arc_mesh.clear_surfaces()
-	var strands := 2 if dense else 4
-	var r := maxf(radius / body_size, 0.7) * 1.16
-	var h := maxf(half_height / body_size, 0.9) * 0.82
-	if not motion_on:
-		_status_arc_rng.seed = 0x57A7 + int(radius * 100.0)
-	_status_arc_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	for s in strands:
-		var a0 := TAU * float(s) / float(strands) + (_status_arc_rng.randf_range(-0.35, 0.35) if motion_on else 0.0)
-		var a1 := a0 + PI * 0.72 + (_status_arc_rng.randf_range(-0.25, 0.25) if motion_on else 0.0)
-		var y0 := lerpf(-h * 0.45, h * 0.55, float(s) / float(maxi(1, strands - 1)))
-		var y1 := -y0 * 0.65 + h * 0.25
-		var col := (Palette.ARC if s % 2 == 0 else Palette.ANCIENT)
-		var c := Color(col.r, col.g, col.b, clampf(0.95 * energy_scale, 0.25, 1.0))
-		var prev := Vector3(cos(a0) * r, y0, sin(a0) * r)
-		var steps := 5
-		for k in range(1, steps + 1):
-			var t := float(k) / float(steps)
-			var ang := lerpf(a0, a1, t)
-			var rad := r * (1.0 + (0.22 * sin(t * PI) if k < steps else 0.0))
-			var pt := Vector3(cos(ang) * rad, lerpf(y0, y1, t), sin(ang) * rad)
-			if k < steps:
-				pt += Vector3(
-					_status_arc_rng.randf_range(-0.18, 0.18),
-					_status_arc_rng.randf_range(-0.18, 0.18),
-					_status_arc_rng.randf_range(-0.18, 0.18)
-				) * r
-			_status_arc_mesh.surface_set_color(c)
-			_status_arc_mesh.surface_add_vertex(prev)
-			_status_arc_mesh.surface_set_color(c)
-			_status_arc_mesh.surface_add_vertex(pt)
-			prev = pt
-	_status_arc_mesh.surface_end()
-
-
-static func _append_jagged_ribbon(st: SurfaceTool, points: Array[Vector3], widths: Array[float], half_depth := 0.032, plane_normal := Vector3.BACK) -> void:
-	var n := plane_normal.normalized()
-	for i in range(points.size() - 1):
-		var p0 := points[i]
-		var p1 := points[i + 1]
-		var seg := p1 - p0
-		if seg.length_squared() <= 1e-8:
-			continue
-		var dir := seg.normalized()
-		var perp := n.cross(dir)
-		if perp.length_squared() <= 1e-8:
-			perp = Vector3.UP.cross(dir)
-		perp = perp.normalized()
-		var w0 := widths[i]
-		var w1 := widths[i + 1]
-		var depth_vec := n * half_depth
-		var f0a := p0 + perp * w0 + depth_vec
-		var f0b := p0 - perp * w0 + depth_vec
-		var f1a := p1 + perp * w1 + depth_vec
-		var f1b := p1 - perp * w1 + depth_vec
-		var b0a := p0 + perp * w0 - depth_vec
-		var b0b := p0 - perp * w0 - depth_vec
-		var b1a := p1 + perp * w1 - depth_vec
-		var b1b := p1 - perp * w1 - depth_vec
-		_append_tri(st, f0a, f1a, f1b, n)
-		_append_tri(st, f0a, f1b, f0b, n)
-		_append_tri(st, b0a, b1b, b1a, -n)
-		_append_tri(st, b0a, b0b, b1b, -n)
-		_append_tri(st, f0a, b0a, b1a, perp)
-		_append_tri(st, f0a, b1a, f1a, perp)
-		_append_tri(st, f0b, f1b, b1b, -perp)
-		_append_tri(st, f0b, b1b, b0b, -perp)
-
-
-static func _crack_fracture_mesh() -> ArrayMesh:
-	if _crack_fracture_mesh_cache != null:
-		return _crack_fracture_mesh_cache
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var spine: Array[Vector3] = [
-		Vector3(-0.46, 0.46, 0.0),
-		Vector3(-0.04, 0.16, 0.0),
-		Vector3(-0.28, -0.02, 0.0),
-		Vector3(0.18, -0.24, 0.0),
-		Vector3(0.46, -0.48, 0.0),
-	]
-	var spine_w: Array[float] = [0.022, 0.072, 0.068, 0.058, 0.018]
-	_append_jagged_ribbon(st, spine, spine_w, 0.036)
-	var spur_a: Array[Vector3] = [
-		Vector3(-0.04, 0.16, 0.0),
-		Vector3(0.20, 0.24, 0.0),
-		Vector3(0.40, 0.40, 0.0),
-	]
-	_append_jagged_ribbon(st, spur_a, [0.044, 0.032, 0.012], 0.028)
-	var spur_b: Array[Vector3] = [
-		Vector3(-0.28, -0.02, 0.0),
-		Vector3(-0.42, -0.18, 0.0),
-		Vector3(-0.56, -0.34, 0.0),
-	]
-	_append_jagged_ribbon(st, spur_b, [0.042, 0.028, 0.012], 0.028)
-	_crack_fracture_mesh_cache = st.commit()
-	return _crack_fracture_mesh_cache
-
-
-static func _frost_collar_mesh() -> ArrayMesh:
-	if _frost_collar_mesh_cache != null:
-		return _frost_collar_mesh_cache
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 8:
-		var ang := TAU * float(i) / 8.0
-		var tall := i % 2 == 0
-		var tilt_deg := 26.0 if tall else 44.0
-		var length := 0.68 if tall else 0.44
-		var width := 0.18 if tall else 0.14
-		var dir_x := cos(ang)
-		var dir_z := sin(ang)
-		var radial := Vector3(dir_x, 0.0, dir_z)
-		var tangent := Vector3(-dir_z, 0.0, dir_x)
-		var basis := Basis(Vector3.UP, -ang) * Basis(Vector3.FORWARD, deg_to_rad(-tilt_deg))
-		var base := radial * 0.94
-		_append_loft(st, [
-			_oct_ring(base, width * 0.72, width * 0.72, width * 0.28, basis),
-			_oct_ring(base + basis * Vector3(0.0, length * 0.42, 0.0), width, width * 0.85, width * 0.32, basis),
-			_oct_ring(base + basis * Vector3(0.0, length * 0.82, 0.0), width * 0.46, width * 0.42, width * 0.16, basis),
-			_oct_ring(base + basis * Vector3(0.0, length, 0.0), 0.02, 0.02, 0.008, basis),
-		])
-		var next_ang := TAU * float(i + 1) / 8.0
-		var p_a := radial * 0.92 + Vector3(0.0, 0.08, 0.0)
-		var p_b := Vector3(cos(next_ang), 0.0, sin(next_ang)) * 0.92 + Vector3(0.0, 0.08, 0.0)
-		var mid := (p_a + p_b) * 0.5
-		_append_tri(st, p_a, p_b, mid + Vector3(0.0, -0.14, 0.0) + mid.normalized() * 0.08, mid.normalized() + tangent * 0.01)
-	_frost_collar_mesh_cache = st.commit()
-	return _frost_collar_mesh_cache
-
-
-static func _frost_glaze_mesh() -> ArrayMesh:
-	if _frost_glaze_mesh_cache != null:
-		return _frost_glaze_mesh_cache
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_loft(st, [
-		_oct_ring(Vector3(0.0, -0.45, 0.0), 0.96, 0.96, 0.28, Basis.IDENTITY),
-		_oct_ring(Vector3(0.0, 0.0, 0.0), 1.06, 1.06, 0.32, Basis.IDENTITY),
-		_oct_ring(Vector3(0.0, 0.48, 0.0), 0.98, 0.98, 0.28, Basis.IDENTITY),
-	], false, false)
-	_frost_glaze_mesh_cache = st.commit()
-	return _frost_glaze_mesh_cache
-
-
-static func _arc_horns_mesh() -> ArrayMesh:
-	if _arc_horns_mesh_cache != null:
-		return _arc_horns_mesh_cache
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side in [-1.0, 1.0]:
-		var pts: Array[Vector3] = [
-			Vector3(side * 0.92, -0.22, 0.0),
-			Vector3(side * 1.24, 0.08, 0.08),
-			Vector3(side * 1.04, 0.32, -0.06),
-			Vector3(side * 1.38, 0.66, 0.04),
-		]
-		_append_jagged_ribbon(st, pts, [0.055, 0.072, 0.055, 0.016], 0.04)
-	_arc_horns_mesh_cache = st.commit()
-	return _arc_horns_mesh_cache
-
-
-static func _slag_seams_mesh() -> ArrayMesh:
-	if _slag_seams_mesh_cache != null:
-		return _slag_seams_mesh_cache
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 6:
-		var ang := TAU * float(i) / 6.0
-		var tilt := Basis(Vector3.UP, ang) * Basis(Vector3.FORWARD, deg_to_rad(14.0 if i % 2 == 0 else -14.0))
-		var base := Vector3(cos(ang), 0.0, sin(ang)) * 0.92
-		_append_loft(st, [
-			_oct_ring(base + tilt * Vector3(0.0, -0.42, 0.0), 0.038, 0.038, 0.012, tilt),
-			_oct_ring(base + tilt * Vector3(0.0, 0.0, 0.0), 0.068, 0.062, 0.022, tilt),
-			_oct_ring(base + tilt * Vector3(0.0, 0.42, 0.0), 0.032, 0.032, 0.010, tilt),
-		])
-	_slag_seams_mesh_cache = st.commit()
-	return _slag_seams_mesh_cache
-
-
-static func _target_chevron_mesh() -> ArrayMesh:
-	if _target_chevron_mesh_cache != null:
-		return _target_chevron_mesh_cache
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for entry in [[0.0, Vector3.BACK], [PI * 0.5, Vector3.RIGHT]]:
-		var rot := Basis(Vector3.UP, float(entry[0]))
-		var normal: Vector3 = entry[1]
-		for tier in [0.0, 0.30]:
-			var pts: Array[Vector3] = [
-				rot * Vector3(-0.46, 0.34 + tier, 0.0),
-				rot * Vector3(0.0, 0.0 + tier, 0.0),
-				rot * Vector3(0.46, 0.34 + tier, 0.0),
-			]
-			_append_jagged_ribbon(st, pts, [0.048, 0.068, 0.048], 0.032, normal)
-	_target_chevron_mesh_cache = st.commit()
-	return _target_chevron_mesh_cache
-
-
-static func _heat_wisp_mesh() -> ArrayMesh:
-	if _heat_wisp_mesh_cache != null:
-		return _heat_wisp_mesh_cache
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 3:
-		var ang := TAU * float(i) / 3.0 + 0.4
-		var base := Vector3(cos(ang) * 0.56, 0.0, sin(ang) * 0.56)
-		_append_loft(st, [
-			_oct_ring(base + Vector3(0.0, 0.0, 0.0), 0.14, 0.14, 0.04, Basis.IDENTITY),
-			_oct_ring(base + Vector3(cos(ang + 0.6) * 0.12, 0.34, sin(ang + 0.6) * 0.12), 0.11, 0.11, 0.03, Basis.IDENTITY),
-			_oct_ring(base + Vector3(cos(ang + 1.4) * 0.18, 0.72, sin(ang + 1.4) * 0.18), 0.06, 0.06, 0.02, Basis.IDENTITY),
-			_oct_ring(base + Vector3(cos(ang + 2.1) * 0.12, 1.02, sin(ang + 2.1) * 0.12), 0.015, 0.015, 0.005, Basis.IDENTITY),
-		])
-	_heat_wisp_mesh_cache = st.commit()
-	return _heat_wisp_mesh_cache
+	return EnemyStatusRig.warm_views(_status_colors())
 
 
 static func reset_for_tests() -> void:
 	_knocked_watch.clear()
-	_crack_fracture_mesh_cache = null
-	_frost_collar_mesh_cache = null
-	_frost_glaze_mesh_cache = null
-	_arc_horns_mesh_cache = null
-	_slag_seams_mesh_cache = null
-	_target_chevron_mesh_cache = null
-	_heat_wisp_mesh_cache = null
+	EnemyStatusRig.reset_for_tests()
 	_attack_serial = 0
 	crowded = false
 	_variables_by_script.clear()
@@ -5443,7 +4760,6 @@ static func reset_for_tests() -> void:
 	soa_syncing = false
 	_soa_scratch = null
 	_plate_shaders.clear()
-	_status_mats.clear()
 	_frame_mask = null
 	_last_call = {}
 	_crack_mat = null

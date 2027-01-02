@@ -135,7 +135,7 @@ static func kinds() -> Array:
 static func spawnable(kind: String) -> bool:
 	if kind in EXCLUDED or not Roster.has(kind):
 		return false
-	return kind in BASE_KINDS or Fleet.SCRIPTS.has(kind) or (Roster.row(kind).has("script") and Roster.built(kind))
+	return kind in BASE_KINDS or Fleet.has_script(kind)
 
 
 static func name_of(kind: String) -> String:

@@ -55,14 +55,10 @@ class Tenth extends "res://src/movement/chase_camera.gd":
 # As it was: with a steep wall behind the ball the lens goes into the ground, whole ball or not.
 class Wall extends "res://src/movement/chase_camera.gd":
 	func _fits_over(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
-		var walled := _walled
-		var held := _drop
-		_walled = false
-		_drop = false
+		var saved := _occ.begin_over_probe()
 		_land(ball, desired, floor_at)
-		var wall := _walled
-		_walled = walled
-		_drop = held
+		var wall := _occ.walled
+		_occ.end_over_probe(saved)
 		return super(ball, desired, floor_at) and not wall
 
 

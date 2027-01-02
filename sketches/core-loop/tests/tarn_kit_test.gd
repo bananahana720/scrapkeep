@@ -257,6 +257,7 @@ func _check_pull_again() -> void:
 # The clamp's ring reaches 9.3 m from the ball: 7 m, its forgiveness and the chaser's hull. The far chaser stands still
 # just beyond it. Free to walk, it would come into the ring while the clamp charges.
 const FAR_M := 10.0
+const _M2bLedger := preload("res://src/combat/enemy_combat_state.gd")
 
 
 func _clamp_start() -> void:
@@ -270,7 +271,7 @@ func _clamp_start() -> void:
 	_record["far_hp"] = float(_record["far"].hp)
 	_record["special_before"] = float(_combat._ledger["by_source"].get("special", 0.0))
 	_struck.clear()
-	_combat._clamped = {}
+	_ledger_of(_combat).clear_all()
 	_source.press = {"special_pressed": true}
 	_source.hold = {"special_held": true}
 
@@ -293,14 +294,14 @@ func _check_clamp() -> void:
 		"knock dot toward the ball %.2f" % _knock_toward(near, _player.ball_position()))
 	_t.check("clamp leaves the far chaser", _struck_by(_record["far_id"], "claw").is_empty() and is_equal_approx(float(far.hp), _record["far_hp"]),
 		"far strikes %d, hp %.1f" % [_struck_by(_record["far_id"], "claw").size(), float(far.hp)])
-	_t.check("clamp state holds the near chaser", _combat._clamped.has(near.get_instance_id()), str(_combat._clamped.keys()))
+	_t.check("clamp state holds the near chaser", _ledger_of(_combat).is_clamped(near.get_instance_id(), _combat._clock), str(_ledger_of(_combat).entries.keys()))
 
 
 # --- g. the clamp bonus on sweeps -----------------------------------------------------
 
 func _bonus_start() -> void:
 	_as_class("tarn")
-	_combat._clamped = {}
+	_ledger_of(_combat).clear_all()
 	var target: Node3D = _spawn("chaser", _ball_flat() + _aim_flat() * 4.0)
 	target.hp = 100000.0
 	target.max_hp = 100000.0
@@ -378,7 +379,7 @@ func _clamp_kill_start() -> void:
 	s.max_hp = 1000.0
 	_record = {"k": k, "s": s}
 	_note_ids()
-	_combat._clamped = {}
+	_ledger_of(_combat).clear_all()
 	_record["from"] = _struck.size()
 
 
@@ -387,21 +388,21 @@ func _check_clamp_kill() -> void:
 	var k = _record["k"]
 	var k_id: int = _record["k_id"]
 	var s_id: int = _record["s_id"]
-	var keys := str(_combat._clamped.keys())
+	var keys := str(_ledger_of(_combat).entries.keys())
 	var dead: bool = not is_instance_valid(k) or k.is_dead()
 	_t.check("a clamp kill leaves no clamp entry", not _struck_by(k_id, "claw", _record["from"]).is_empty() and dead
-			and not _combat._clamped.has(k_id),
+			and not _ledger_of(_combat).is_clamped(k_id, _combat._clock),
 		"killed id %d, survivor id %d, clamped keys %s, dead %s" % [k_id, s_id, keys, str(dead)])
-	_t.check("a clamp survivor stays clamped", _combat._clamped.has(s_id) and float(_combat._clamped.get(s_id, -INF)) > _combat._clock,
+	_t.check("a clamp survivor stays clamped", _ledger_of(_combat).is_clamped(s_id, _combat._clock),
 		"killed id %d, survivor id %d, clamped keys %s" % [k_id, s_id, keys])
 
 
 func _check_attempt_clear() -> void:
-	_combat._clamped[123] = _combat._clock + 5.0
-	_combat._exposed[123] = {"until": _combat._clock + 5.0, "verb": "ram"}
+	_ledger_of(_combat).set_clamped(123, _combat._clock + 5.0)
+	_ledger_of(_combat).set_exposure(123, _combat._clock + 5.0, 5.0, "ram")
 	_combat._start_attempt()
-	_t.check("an attempt clears the clamp and exposure maps", _combat._clamped.is_empty() and _combat._exposed.is_empty(),
-		"clamped %d, exposed %d" % [_combat._clamped.size(), _combat._exposed.size()])
+	_t.check("an attempt clears the clamp and exposure maps", _ledger_of(_combat).entries.is_empty() and not _ledger_of(_combat).has_any_exposure(),
+		"entries %d" % [_ledger_of(_combat).entries.size()])
 
 
 func _check_line_event() -> void:
@@ -444,3 +445,9 @@ func _note_ids() -> void:
 	for key in _record.keys():
 		if _record[key] is Node3D:
 			_record[key + "_id"] = (_record[key] as Node3D).get_instance_id()
+
+
+func _ledger_of(host: Variant) -> _M2bLedger:
+	var obj: Object = host
+	var l: _M2bLedger = obj.get("enemy_ledger")
+	return l

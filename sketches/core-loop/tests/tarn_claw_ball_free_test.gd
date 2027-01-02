@@ -182,7 +182,7 @@ func _every_kind() -> void:
 
 
 func _kinds() -> Array:
-	return ["chaser", "lobber"] + Fleet.SCRIPTS.keys() + Roster.ROWS.keys().filter(func(kind): return Roster.ROWS[kind].has("script"))
+	return ["chaser", "lobber"] + Fleet.SCRIPTS.keys() + Fleet.LAZY_SCRIPTS.keys() + Roster.ROWS.keys().filter(func(kind): return Roster.ROWS[kind].has("script"))
 
 
 func _run() -> void:
