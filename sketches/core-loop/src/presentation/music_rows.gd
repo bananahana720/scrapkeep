@@ -127,6 +127,7 @@ const ROWS := {
 	"anthem-waking": {"synth_theme": 1, "ace_manifest": "res://assets/music_ace/anthem_waking/manifest.json"},
 	"anthem-champion": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/anthem_champion/manifest.json"},
 	"anthem-gate-crane-heavy": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/anthem_gate_crane_heavy/manifest.json"},
+	"anthem-gate-crane-dancehall": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/anthem_gate_crane_dancehall/manifest.json"},
 	"anthem-haul-skip-heavy": {"synth_theme": 1, "ace_manifest": "res://assets/music_ace/anthem_haul_skip_heavy/manifest.json"},
 	"anthem-cable-tender-heavy": {"synth_theme": 2, "ace_manifest": "res://assets/music_ace/anthem_cable_tender_heavy/manifest.json"},
 	"miniboss-heavy": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/miniboss_heavy/manifest.json"},

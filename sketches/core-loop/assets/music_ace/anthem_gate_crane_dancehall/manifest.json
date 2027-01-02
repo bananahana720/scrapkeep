@@ -1,0 +1,188 @@
+{
+ "format": 1,
+ "theme": "anthem_gate_crane_dancehall",
+ "bank": "single",
+ "flat": true,
+ "rate": 44100,
+ "key": "D",
+ "key_offset": 0,
+ "stems": [
+  "drums",
+  "bass",
+  "other"
+ ],
+ "level_db": 0.0,
+ "pre_roll": 4096,
+ "post_roll": 1024,
+ "loop_join": 441,
+ "join_ms": 10.0,
+ "silent_db": -80.0,
+ "sources": {
+  "main": {
+   "take": "crane_dancehall_p2",
+   "seed": 103,
+   "score_sha256": "bd020f8721832eca35a4eae285a26ecb7fafec51f2197605c3b8d18b8853fbaf",
+   "render_sha256": "5124bd018ced9fbccd9383b6d71b86338a1b6e46b416380243acaee1352e4ba4",
+   "bar1_sample": 0,
+   "tempo_read": 150.0043,
+   "tempo_fit": {
+    "method": "resample",
+    "ratio": 1.00045351,
+    "pitch_shift_cents": 0.78
+   },
+   "timing": "bar1 aligned on stretched take (guide-chroma + onset phase)",
+   "split": "htdemucs, vocals folded into other",
+   "stems": {
+    "drums": "66bad4bf5e4ecf55b5ad1fbce2eb188d15e7ea8fe5e2b6080af2b19cf26ff347",
+    "bass": "db42e430e9a54247f769f87445dc3624652a8316ae4727f121b0f38e8be609d5",
+    "other": "7ab4a12accbd3114b2a3bd41e9310a81f802456daa375f3ac211c1653ef9fbf5"
+   },
+   "note": "bars 1 to 4 are a written build played once; the clip loops bars 5 to 20"
+  }
+ },
+ "clips": {
+  "main": {
+   "parent": "single",
+   "take": "crane_dancehall_p2",
+   "source_start": 0,
+   "take_start": 0,
+   "bpm": 150,
+   "beat": 17640,
+   "bar": 70560,
+   "beats_per_bar": 4,
+   "bars": 20,
+   "entry": 4096,
+   "exit": 1415296,
+   "loop": true,
+   "loop_offset": 286336,
+   "loop_to_bar": 5,
+   "sample_count": 1415296,
+   "key": "D",
+   "key_offset": 0,
+   "files": {
+    "drums": "main.drums.ogg",
+    "bass": "main.bass.ogg",
+    "other": "main.other.ogg"
+   }
+  }
+ },
+ "sections": {
+  "main": {
+   "clip": "main",
+   "game": "anthem-gate-crane-dancehall",
+   "enter": "bar",
+   "phase": "start",
+   "profile": "full"
+  }
+ },
+ "set_piece": [],
+ "profiles": {
+  "full": {
+   "drums": {
+    "volume_db": 0.0,
+    "lowpass_hz": null
+   },
+   "bass": {
+    "volume_db": 0.0,
+    "lowpass_hz": null
+   },
+   "other": {
+    "volume_db": 0.0,
+    "lowpass_hz": null
+   }
+  },
+  "lounge": {
+   "drums": {
+    "volume_db": -12.0,
+    "lowpass_hz": null
+   },
+   "bass": {
+    "volume_db": -4.0,
+    "lowpass_hz": null
+   },
+   "other": {
+    "volume_db": 0.0,
+    "lowpass_hz": null
+   }
+  }
+ },
+ "breath": {
+  "raw": {
+   "stems": {
+    "drums": {
+     "volume_db": 0.0,
+     "lowpass_hz": null,
+     "lowpass_order": null
+    },
+    "bass": {
+     "volume_db": 0.0,
+     "lowpass_hz": null,
+     "lowpass_order": null
+    },
+    "other": {
+     "volume_db": 0.0,
+     "lowpass_hz": null,
+     "lowpass_order": null
+    }
+   },
+   "ramp_in_ms": 8.0,
+   "ramp_out_ms": 8.0,
+   "source": "the take as ACE played it: every stem at 0 dB"
+  },
+  "hard": {
+   "stems": {
+    "drums": {
+     "volume_db": -80.0,
+     "lowpass_hz": null,
+     "lowpass_order": null
+    },
+    "bass": {
+     "volume_db": -80.0,
+     "lowpass_hz": null,
+     "lowpass_order": null
+    },
+    "other": {
+     "volume_db": -8.0,
+     "lowpass_hz": 900,
+     "lowpass_order": 2
+    }
+   },
+   "ramp_in_ms": 8.0,
+   "ramp_out_ms": 8.0,
+   "source": "round2/automation/open.json"
+  },
+  "gentle": {
+   "stems": {
+    "drums": {
+     "volume_db": -12.0,
+     "lowpass_hz": 2000,
+     "lowpass_order": 2
+    },
+    "bass": {
+     "volume_db": -6.0,
+     "lowpass_hz": null,
+     "lowpass_order": null
+    },
+    "other": {
+     "volume_db": 0.0,
+     "lowpass_hz": null,
+     "lowpass_order": null
+    }
+   },
+   "ramp_in_ms": 60.0,
+   "ramp_out_ms": 20.0,
+   "source": "round2/automation/open-gentle.json"
+  }
+ },
+ "breath_default": "hard",
+ "cuts": "measured-beat-phase",
+ "whole": false,
+ "timing_verified": true,
+ "gain_db": 0.0,
+ "measured": {
+  "lufs": -16.0,
+  "true_peak": -1.6,
+  "note": "summed stems before Ogg encode"
+ },
+ "made_with": "ace-music-v1-flash"
+}

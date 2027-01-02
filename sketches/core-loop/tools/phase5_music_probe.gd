@@ -433,7 +433,7 @@ func _minibosses() -> void:
 		root.add_child(enemy)
 		enemies[kind] = enemy
 		bus.enemy_spawned.emit(enemy, kind)
-	var targets := {"rogue_crane": "anthem-gate-crane-heavy", "miniboss": "miniboss-heavy", "rogue_skip": "anthem-haul-skip-heavy", "rogue_tender": "anthem-cable-tender-heavy"}
+	var targets := {"rogue_crane": "anthem-gate-crane-dancehall", "miniboss": "miniboss-heavy", "rogue_skip": "anthem-haul-skip-heavy", "rogue_tender": "anthem-cable-tender-heavy"}
 	for kind in targets:
 		bus.fight_phase_changed.emit(kind, 2, 2)
 		var ids: Dictionary = audio.minibosses()

@@ -266,7 +266,10 @@ func context() -> Dictionary:
 	var boss: bool = flow.state_name() == "boss" or (flow.has_method("engaged") and flow.engaged() and bool(flow.get("sealed")))
 	var moment: bool = _audio != null and _audio.has_method("moment_live") and _audio.moment_live()
 	var finale: bool = _audio != null and bool(_audio.get("radio_finale"))
+	var sound: Object = _audio
+	var rival := moment and bool(sound.get("miniboss_plays"))
 	return {"found": game.ctx.profile.tune_ids(), "world": world, "boss": boss, "fresh": fresh, "moment": moment, "finale": finale,
+		"rival": rival,
 		"song_left": _audio.radio_song_left() if _audio != null and _audio.has_method("radio_song_left") else 0.0}
 
 
