@@ -547,7 +547,7 @@ func _tick_cost() -> void:
 	print("F: fixture tick, 20 intact pieces, 200 ticks: mean %.4f ms (warm-up %.4f ms), cap %.1f ms" % [mean, warm, TICK_CAP_MS])
 	t.check("F: the fixture tick over 20 intact pieces costs at most %.1f ms (%.4f ms)" % [TICK_CAP_MS, mean], mean <= TICK_CAP_MS, "%.4f ms" % mean)
 	t.eq("F: nothing broke on the under-tier tick run", field[0].intact_count(), 20)
-	var slow := _quickest_mean_ms(20, func() -> void: pass, func(_i: int) -> void: OS.delay_usec(700))
+	var slow := _quickest_mean_ms(20, func() -> void: pass, func(_i: int) -> void: OS.delay_usec(700))  # waits: this wait is the planted cost
 	t.check("F control: a 0.7 ms tick fails the cap", slow > TICK_CAP_MS, "%.3f ms" % slow)
 	field[0].queue_free()
 
@@ -593,7 +593,7 @@ func _quickest_breaks(extra_usec: int) -> Array[float]:
 			mod.on_ball(at, Vector3(15.0, 0.0, 0.0), 5, DT)
 			mod._process(DT)
 			if extra_usec > 0:
-				OS.delay_usec(extra_usec)
+				OS.delay_usec(extra_usec)  # waits: this wait is the planted cost
 			var ms := float(Time.get_ticks_usec() - start) / 1000.0
 			if mod.state_of(id) == "shattered":
 				broke[id] = int(broke.get(id, 0)) + 1
