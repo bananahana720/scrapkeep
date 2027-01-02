@@ -2115,7 +2115,7 @@ static func drawn_rules(graph, map, specs: Array, trade: Dictionary, from_line: 
 	var seen := {}
 	var existing: Array = Trade.doors(map)
 	if not trade.is_empty():
-		existing.append({"at": trade.at})
+		existing.append({"at": trade.at, "apart": DOOR_DOOR_M})
 	var far := -1.0
 	for spec in specs:
 		far = maxf(far, from_line[spec.node])
@@ -2146,7 +2146,7 @@ static func drawn_rules(graph, map, specs: Array, trade: Dictionary, from_line: 
 			var closest := Vector2(clampf(d.at.x, box.position.x, box.end.x), clampf(d.at.y, box.position.y, box.end.y))
 			if closest.distance_to(d.at) <= RING_M:
 				out.append(_breach(entry.id, "door_ring", "drawn footprint inside existing ring"))
-			if door.distance_to(d.at) < DOOR_DOOR_M:
+			if door.distance_to(d.at) < float(d["apart"]):
 				out.append(_breach(entry.id, "door_to_door", "existing door too close"))
 		for other in specs:
 			if other != spec:

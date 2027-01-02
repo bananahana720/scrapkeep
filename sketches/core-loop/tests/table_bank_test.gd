@@ -6,6 +6,7 @@
 # guards: src/world/park_table.gd _shoot
 # guards: src/world/park_table.gd _on_blow
 # guards: src/world/park_table.gd _show_cog
+# guards: src/world/park_table.gd _show_chain
 # guards: src/world/park_table.gd _place_back
 # guards: src/world/park_table.gd _leap
 # guards: src/world/park_table.gd _show_flock
@@ -22,6 +23,7 @@ extends SceneTree
 # takes the pot, one that armour stops takes nothing, and cogs hang over the made shots only while there is a pot to bank.
 # A dark cog and a cream one have rims of two colours. At the ball a banked pot comes in on one line, a lost one bursts off
 # to both sides and clear of the way ahead, and neither is left hanging when the stage ends. The two do not sound alike.
+# Under the rails hang as many lamps as the chain has steps, and none without a chain.
 # Evidence limit: whether a player sees the cogs and weighs them is for a drawn run and a player.
 
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
@@ -128,6 +130,7 @@ func _in_park() -> void:
 	if not t.check("the park has a table", table != null):
 		g.free()
 		return
+	await _lamps(table)
 	var _e: Variant = g.events.table_chain_ended.connect(func(reached: int, pay: float) -> void: told.append([reached, pay, _cogs_had()]))
 	var paid: Array[float] = []
 	var _p: Variant = g.events.table_throw_paid.connect(func(pay: float) -> void: paid.append(pay))
@@ -301,6 +304,32 @@ func _in_park() -> void:
 	await _wait(5)
 	_ok = t.check("none is left drawn when the stage ends", flew == ParkTable.FLOCK and not bool(g.flow.call(&"in_stage")) and _leaping(table) == 0, "%d, then %d in %s" % [flew, _leaping(table), g.flow.call(&"state_name")])
 	g.free()
+
+
+# A dark lamp is one too many: it hangs before the way ahead.
+func _lamps(table: ParkTable) -> void:
+	var rails := 0
+	for shot: ParkTable.Shot in table.shots():
+		rails += shot.rails.size()
+	_ok = t.check("no lamp hangs under a rail without a chain", rails > 0 and _lamps_wrong(table, 0).is_empty(), "%d rails, wrong at %s" % [rails, _lamps_wrong(table, 0)])
+	_ok = table.rules.shoot(table.shots()[0].id)
+	await _wait(2)
+	_ok = t.check("after one made shot one hangs under every rail", _lamps_wrong(table, 1).is_empty(), "wrong at %s" % [_lamps_wrong(table, 1)])
+	var _pay := table.rules.end()
+	await _wait(2)
+	_ok = t.check("and none once the chain has ended", _lamps_wrong(table, 0).is_empty(), "wrong at %s" % [_lamps_wrong(table, 0)])
+
+
+# The shots with a rail that has another number of visible lamps, and that number.
+func _lamps_wrong(table: ParkTable, want: int) -> Array[String]:
+	var wrong: Array[String] = []
+	for shot: ParkTable.Shot in table.shots():
+		for rail in shot.rails.size():
+			var row: Array[MeshInstance3D] = shot.steps.slice(rail * TableRules.MOST, (rail + 1) * TableRules.MOST)
+			var seen := row.filter(func(lamp: MeshInstance3D) -> bool: return lamp.visible).size()
+			if row.size() != TableRules.MOST or seen != want:
+				wrong.append("%s: %d" % [shot.id, seen])
+	return wrong
 
 
 # Rolls the ball from the left across the middle of a shot.

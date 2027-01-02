@@ -165,6 +165,11 @@ func _planted_rows() -> void:
 		func(p): _row(p, "event_rows", "pool_flood")["route_change"]["closes"] = ["no_route"])
 	# An activity row's optional face is a nonzero [x, z].
 	_plant("zero activity face", "wash_camp", "type", func(p): p["activity_rows"][0]["face"] = [0, 0])
+	_plant("a cache with a wall that says it has no door", "wash_camp", "type", func(p: Dictionary) -> void:
+		var row: Dictionary = p["activity_rows"][0]
+		row["activity"] = "cracked_cache"
+		row["doorless"] = true)
+	_plant("a door told off in words", "wash_camp", "type", func(p: Dictionary) -> void: p["activity_rows"][0]["doorless"] = "yes")
 	_plant("activity face not a pair", "wash_camp", "type", func(p): p["activity_rows"][0]["face"] = "south")
 	# An activity pack names a kind spawn_enemy cannot make, or an enemy camp has no pack.
 	_plant("unknown activity pack kind", "wash_camp", "reference", func(p): p["activity_rows"][0]["pack"] = ["chaser", "lobbr"])
@@ -245,6 +250,9 @@ func _planted_rows() -> void:
 	# The kind's spec keys contraptions.gd reads.
 	_plant("launcher without target", "deck_cannon", "missing",
 		func(p): _row(p, "contraption_rows", "deck_cannon").erase("target"))
+	# A slow ball hung in the air for 8 s over the Pit's geysers, with nothing to steer.
+	_plant("a launcher that throws a slow ball too slowly", "deck_cannon", "flight",
+		func(p: Dictionary) -> void: _row(p, "contraption_rows", "deck_cannon")["floor"] = 16.0)
 
 
 # Pilot lines for the fixture, built here (assets/park/park_test/lines.json is KB7's).
