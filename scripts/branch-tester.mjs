@@ -675,13 +675,19 @@ function makeTester(flags) {
       ...["-f", `state=${state}`, "-f", `context=${context}`, "-f", `description=${description}`],
     ]);
 
-  // quirk: first the own share, then the sum from what GitHub holds. So of two that end together, the later one sees both.
+  // quirk: the own share first, then the sum of what GitHub holds, and again until it holds still. Of two computers that
+  // quirk: end together, the one that posts its sum last has then seen both.
   const postWhole = (sha, verdict, share) => {
     const context = wholeContext(share);
     post(sha, verdict, context);
     if (context === WHOLE_CONTEXT) return;
-    const { statuses } = gh([`repos/${flags.repo}/commits/${sha}/status?per_page=100`]);
-    post(sha, sharesVerdict(statuses, share), WHOLE_CONTEXT);
+    for (let said = null, tries = 0; tries < 5; tries++) {
+      const { statuses } = gh([`repos/${flags.repo}/commits/${sha}/status?per_page=100`]);
+      const sum = sharesVerdict(statuses, share);
+      if (sum.description === said) return;
+      post(sha, sum, WHOLE_CONTEXT);
+      said = sum.description;
+    }
   };
 
   const testOne = async (pull) => {
@@ -744,14 +750,13 @@ function makeTester(flags) {
   // quirk: one part a call, so that other jobs in the queue never wait long and a newer batch is seen soon.
   const wholePart = async (pull) => {
     const { sha } = pull.head;
-    let run = readRuns()[sha];
-    if (!run) {
-      run = beginRun(pull);
-      const begun = { state: "pending", description: "Begun, no result yet" };
-      if (pull.number && flags.post) postWhole(sha, begun, run.share);
-    }
+    const known = readRuns()[sha];
+    const run = known ?? beginRun(pull);
     git("update-ref", MERGE_REF, run.merge);
     installPackages(run);
+    // quirk: only once nothing stands in the way of a start, or a commit that is never played would stay open for ever.
+    if (!known && pull.number && flags.post)
+      postWhole(sha, { state: "pending", description: "Begun, no result yet" }, run.share);
     const next = nextPart(run);
     if (next) {
       const { part, names } = next;

@@ -150,7 +150,7 @@ test("the status for every game test is green only when every share is", () => {
   assert.equal(say(half, row("2/3", "error")).state, "error");
   assert.equal(say(half, row("2/3", "success")).state, "success");
   assert.equal(
-    say(half, row("1/2", "success"), { context: WHOLE_CONTEXT, state: "success" }).state,
+    say(half, row("2/4", "success"), { context: WHOLE_CONTEXT, state: "success" }).state,
     "pending",
   );
   const red = say(row("0,1/3", "failure"));
@@ -449,6 +449,13 @@ process.exit(1);
 const fs = require("fs"), words = process.argv.slice(2), posted = "${dir}/posted";
 if (words.includes("POST")) {
   fs.appendFileSync(posted, words.join(" ") + "\\n");
+  // quirk: the other computer ends between this one's look at the shares and its sum.
+  const late = "${dir}/late";
+  const ended = / state=(?!pending)\\w+ -f context=Game/.test(fs.readFileSync(posted, "utf8"));
+  if (ended && words.includes("context=${WHOLE_CONTEXT}") && fs.existsSync(late)) {
+    fs.appendFileSync(posted, fs.readFileSync(late, "utf8"));
+    fs.rmSync(late);
+  }
   console.log("{}");
 } else if (words.some((word) => word.includes("/status?"))) {
   const newest = new Map(fs.readFileSync(posted, "utf8").trim().split("\\n").map((line) => {
@@ -540,11 +547,23 @@ if (words.includes("POST")) {
       const line = lines.filter((row) => row.includes(`context=${wholeContext(share)} -f`)).at(-1);
       return Number(/(?:\d+ of|in) (\d+) |$/.exec(line.split("description=")[1])[1] ?? 0);
     });
-    const halves = wholeSaid(readFileSync(path.join(dir, "posted"), "utf8"));
-    assert.equal(halves[0], "pending", "a begun share does not mark the whole as open");
+    const shared = readFileSync(path.join(dir, "posted"), "utf8");
+    const halves = wholeSaid(shared);
+    const [first, second] = shared.split("\n");
+    assert.ok(first.includes(`state=pending -f context=${wholeContext("0/2")} -f`), first);
+    assert.ok(second.includes(`state=pending -f context=${WHOLE_CONTEXT} -f`), second);
     assert.ok(!halves.includes("success"), halves.join());
     assert.equal(halves.at(-1), "failure");
     assert.equal(counts[0] + counts[1], 3, "the two shares leave a test out or play it twice");
+
+    rmSync(path.join(dir, "posted"));
+    rmSync(path.join(dir, "whole.json"));
+    const other = `x state=success -f context=${wholeContext("1/2")} -f description=x\n`;
+    writeFileSync(path.join(dir, "late"), other);
+    assert.equal(run("--whole", "--parts", "0/2").status, 0);
+    assert.ok(!existsSync(path.join(dir, "late")));
+    const late = wholeSaid(readFileSync(path.join(dir, "posted"), "utf8")).at(-1);
+    assert.notEqual(late, "pending", "a sum made before the other share ended was left standing");
 
     // quirk: a run that never starts leaves the receipt of the part before it, on the same commit.
     rmSync(path.join(dir, "posted"));
