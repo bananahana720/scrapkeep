@@ -194,6 +194,14 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 	reset_physics_interpolation.call_deferred()
 
 
+# The probe for the ground does not know whom the ball goes through.
+func look_past(body: RID, past: bool) -> void:
+	if past:
+		_probe.add_exception_rid(body)
+	else:
+		_probe.remove_exception_rid(body)
+
+
 func has_floor_contact(min_normal_y: float) -> bool:
 	for i in _probe.get_collision_count():
 		if _probe.get_collision_normal(i).y > min_normal_y:
