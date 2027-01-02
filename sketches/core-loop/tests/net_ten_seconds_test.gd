@@ -46,7 +46,8 @@ func _judge(what: String, result: Dictionary) -> void:
 		if line.begins_with("DROP "):
 			falls.append(JSON.parse_string(line.trim_prefix("DROP ")))
 	var thrown := falls.filter(func(f: Array) -> bool: return f[8] > 0)
-	_t.check("%s: the net threw enough balls" % what, result["code"] == 0 and thrown.size() >= LEAST_THROWN, "%d, exit %d" % [thrown.size(), result["code"]])
+	_t.check("%s: the net threw enough balls" % what, result["code"] == 0 and thrown.size() >= LEAST_THROWN, "%d, exit %d after %.0f s%s" % [
+		thrown.size(), result["code"], result["seconds"], ", stopped at its limit" if result["timed_out"] else ""])
 	thrown.sort_custom(func(a: Array, b: Array) -> bool: return a[9] > b[9])
 	for f: Array in thrown.slice(0, TOLD):
 		print("SLOWEST %s: %.1f s, %d throws, from (%.0f, %.0f) at %.0f m/s, ends %s" % [what, f[9], f[8], f[2], f[3], f[4], f[7]])
