@@ -298,6 +298,72 @@ test("a draft runs the quick checks only, says so in the gate's name, and markin
     );
 });
 
+test("one that a batch carries never shows the name of a gate that played the tests", () => {
+  const name = jobKey(readJobs(workflow)["ci-gate"], "name");
+  for (const draft of ["true", "false"])
+    assert.equal(
+      evaluate(name, {
+        ...SITUATIONS["pull request into the trunk"],
+        needs: { changes: { outputs: { carried: "41", draft } } },
+      }),
+      "CI gate for a part of batch 41 (the batch plays its tests)",
+    );
+});
+
+test("one that a batch carries chooses the lint alone", () => {
+  const [, step] = /\n {6}- name: Classify diff\n([\s\S]*?)\n\n/.exec(readJobs(workflow).changes);
+  assert.match(step, /^ {10}CARRIED: \$\{\{ steps\.line\.outputs\.carried \}\}$/m);
+  const folder = mkdtempSync(path.join(tmpdir(), "gate-carried-"));
+  const out = path.join(folder, "out");
+  try {
+    const { status, stderr } = spawnSync("bash", ["-c", step.slice(step.indexOf("run: |\n") + 7)], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        CARRIED: "41",
+        EVENT_NAME: "pull_request",
+        GITHUB_OUTPUT: out,
+        GITHUB_STEP_SUMMARY: path.join(folder, "summary"),
+      },
+    });
+    assert.equal(status, 0, stderr);
+    const outputs = Object.fromEntries(
+      readFileSync(out, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => line.split("=")),
+    );
+    const where = "pull request into the trunk";
+    const wanted = (name) =>
+      jobWanted(name, runOf(SITUATIONS[where]), { ...outputs, draft: "false" });
+    assert.deepEqual(JOBS.filter(wanted), ["lint"]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("every job that holds a machine for long waits for a place in the line, and no place forgets who waits", () => {
+  const places = {
+    "model-check": ".models",
+    "node-tests": ".node[strategy.job-index]",
+    "godot-ready": ".ready",
+    "godot-affected": ".games[strategy.job-index]",
+    "godot-owed": ".games[strategy.job-index]",
+  };
+  const jobs = readJobs(workflow);
+  for (const [name, place] of Object.entries(places)) {
+    const line = jobKey(jobs[name], "concurrency") ?? "";
+    assert.ok(line.startsWith(`group: \${{ fromJson(needs.changes.outputs.places)${place}`), name);
+    // quirk: without it a third run in one place ends the one that waits, and that one's gate goes red.
+    assert.ok(line.endsWith(" queue: max"), name);
+  }
+  for (const name of ["carried", "places"])
+    assert.match(
+      jobs.changes,
+      new RegExp(`^ {6}${name}: \\$\\{\\{ steps\\.line\\.outputs\\.${name} \\}\\}$`, "m"),
+    );
+});
+
 test("whether it is a draft is asked of GitHub when the run starts, and no answer is red", () => {
   const step = readJobs(workflow)
     .changes.split(/\n {6}- /)

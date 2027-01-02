@@ -26,7 +26,7 @@ export function namedHeads(body) {
   return { named, unread };
 }
 
-async function ask(path, jq, { absent = null } = {}) {
+export async function ask(path, jq, { absent = null } = {}) {
   let said = "";
   for (let go = 0; go < 3; go += 1) {
     try {

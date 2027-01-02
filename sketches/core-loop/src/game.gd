@@ -1046,6 +1046,7 @@ func _setup_gameplay_presentation() -> void:
 
 func _setup_gameplay_controls() -> void:
 	flow.bind_gameplay(ctx, beacon)
+	_bind_racks()
 	hud = _take_script(HUD_PATH).new()
 	hud.name = "Hud"
 	add_child(hud)
@@ -1315,13 +1316,18 @@ func _prepare_presentation() -> void:
 		return ctx.spawner.would_crush(enemy, kind, force)
 
 	flow.setup(ctx, beacon)
-	flow.piece_in_reach = build.racks.in_reach
-	combat.stall_near = build.racks.open_near
+	_bind_racks()
 	if not test_mode or run_store_path != "":
 		flow.store = RunStore.new(run_store_path if run_store_path != "" else storage_dir.path_join("run.json"))
 	events.flow_changed.connect(_on_flow_changed)
 
 	_boot("flow")
+
+
+# The way out and the machines ask the racks what hangs near the ball, however the game was started.
+func _bind_racks() -> void:
+	flow.piece_in_reach = build.racks.in_reach
+	combat.stall_near = build.racks.open_near
 
 
 func _prepare_controls() -> void:
