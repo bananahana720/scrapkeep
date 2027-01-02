@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // quirk: tells whether GitHub's gate is green for exactly this commit. `npm run ci:state -- <pull request or full SHA>`, HEAD without one.
-// quirk: a red part is told with its own lines as soon as it has ended; `gh run view --log-failed` waits for the whole run.
+// quirk: a red part is told in the words it wrote for GitHub (scripts/lib/say-red.mjs), also while the rest still runs.
 // quirk: exit 0: green. 1: red, running, or never started. 2: GitHub did not answer.
 
 import { spawnSync } from "node:child_process";
-import { stripVTControlCharacters } from "node:util";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 
 const REPO = "bananahana720/scrapkeep";
@@ -54,39 +53,6 @@ export function saySha(sha, { state, names, isOpen }) {
   return `ci:state: ${sha.slice(0, 10)}: ${words[state]}${open}`;
 }
 
-const STAMP = /^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /;
-const TELLS = /^\s*(?:FAIL|NO VERDICT|not ok|✖|\[N\d+\])\s|-> FAIL\b|\berror(?:\[| |:)/;
-const MAX_LINES = 15;
-
-export function redLines(log) {
-  const lines = log
-    .split("\n")
-    .map((line) => stripVTControlCharacters(line.replace(STAMP, "")).trimEnd())
-    .filter(Boolean);
-  const end = lines.findIndex((line) => line.startsWith("##[error]"));
-  const upTo = end < 0 ? lines : lines.slice(0, end);
-  const step = upTo.slice(upTo.findLastIndex((line) => line.startsWith("##[endgroup]")) + 1);
-  const told = [...new Set(step.filter((line) => TELLS.test(line)))];
-  return (told.length ? told : step).slice(-MAX_LINES).map((line) => line.slice(0, 400));
-}
-
-export function sayRed(red, { spawn = spawnSync } = {}) {
-  return red.flatMap(({ id, name }) => {
-    const route = `repos/${REPO}/actions/jobs/${id}/logs`;
-    const ask = (...flags) =>
-      spawn("gh", ["api", ...flags, route], {
-        encoding: "utf8",
-        timeout: 30_000,
-        maxBuffer: 1 << 28,
-      });
-    // quirk: a new gh refuses a log with colours in it without this flag, an old one does not know the flag.
-    let ran = ask("--allow-escape-sequences");
-    if (/unknown flag/.test(ran.stderr)) ran = ask();
-    const lines = ran.error || ran.status !== 0 ? ["GitHub gave no log"] : redLines(ran.stdout);
-    return [`${name}: gh api ${route}`, ...lines.map((line) => `  ${line}`)];
-  });
-}
-
 function askGitHub(route, filter, { spawn = spawnSync } = {}) {
   const ran = spawn("gh", ["api", route, "--jq", filter], { encoding: "utf8", timeout: 20_000 });
   if (ran.error || ran.status !== 0)
@@ -119,6 +85,19 @@ export function readRuns(sha, options) {
   }));
 }
 
+export function sayReds(red, options) {
+  return red.flatMap(({ id, name }) => {
+    const said = JSON.parse(
+      askGitHub(
+        `repos/${REPO}/check-runs/${id}/annotations?per_page=50`,
+        '[.[] | select(.annotation_level == "failure" and .title != "") | .title + ": " + .message]',
+        options,
+      ),
+    );
+    return said.map((text) => `  ${name}: ${text}`);
+  });
+}
+
 function shaOf(word) {
   if (/^\d{1,6}$/.test(word)) return askGitHub(`repos/${REPO}/pulls/${word}`, ".head.sha");
   const ran = spawnSync("git", ["rev-parse", "--verify", `${word}^{commit}`], {
@@ -139,9 +118,8 @@ if (isMain(import.meta.url)) {
     const sha = shaOf(process.argv[2] ?? "HEAD");
     const found = judgeRuns(readRuns(sha));
     console.log(saySha(sha, found));
-    for (const line of sayRed((found.red ?? []).filter(({ name }) => !name.startsWith(GATE))))
-      console.log(line);
     process.exitCode = exitOf(found);
+    for (const line of sayReds(found.red ?? [])) console.log(line);
   } catch (error) {
     console.error(`ci:state: ${error.message}`);
     process.exitCode = 2;

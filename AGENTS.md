@@ -23,7 +23,7 @@ Every model call re-reads the conversation: put independent reads and checks int
 
 A second small agent writes the quickest check (type or lint rule before test, 60 s at most) and shows it red without the change. Commit line `Check: <test>` if one exists, `No-check: <why>` if nothing can turn red. `npm run prove:check` proves it.
 
-A draft skips affected Godot tests: push finished pieces, mark it ready, join on a green `CI gate` (early reds: `npm run ci:state <n>`).
+A draft skips affected Godot tests: push finished pieces, mark it ready, and join on a green `CI gate`; `npm run ci:state <n>` tells.
 
 ## Verification map
 
