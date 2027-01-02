@@ -704,7 +704,8 @@ func _step_carry(held: Node3D, delta: float) -> void:
 	seized["lift"] = move_toward(float(seized.get("lift", 0.0)), over, CARRY_LIFT_SPEED * delta)
 	var to: Vector3 = ball + aim * Weapons.CARRY_OFFSET + Vector3.UP * float(seized["lift"])
 	# A ram or a throw that ends meanwhile gives the machine back to the ball. It is still in the claw.
-	ctx.player.hold_ahead(held)
+	var carrier: PlayerBall = ctx.player
+	carrier.hold_ahead(held as PhysicsBody3D)
 	held.end_throw()
 	held.velocity = ((to - held.global_position) / maxf(delta, 0.001)).limit_length(90.0)
 	held.move_and_slide()
