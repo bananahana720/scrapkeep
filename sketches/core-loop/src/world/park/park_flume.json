@@ -358,6 +358,10 @@
  "ring_rows": [
   {"id": "ring_line", "kind": "line", "at": [-226, -294], "heading_deg": -6, "side": -1}
  ],
+ "hung_rows": [
+  {"id": "spill_line_low", "at": [109, 278], "yaw_deg": 30.2, "span": 32, "kind": "chaser", "up_m": 1.9, "slides": 11, "beat": 0.0},
+  {"id": "spill_line_high", "at": [124, 304], "yaw_deg": 30.2, "span": 30, "kind": "chaser", "up_m": 9.0, "beat": 1.6}
+ ],
  "survival_rows": [
   {"id": "fields_muster", "form": "muster", "at": [-180, -350]},
   {"id": "bench_yard", "form": "yard", "at": [195, 345]}
