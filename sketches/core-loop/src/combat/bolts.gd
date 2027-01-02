@@ -1795,9 +1795,10 @@ func _first_shell(from: Vector3, to: Vector3, bolt_radius: float, shells: Array)
 	return best
 
 
-static func custom_data(bolt: Variant) -> Color:
+static func custom_data(bolt: Variant, dress: BoltDress = null) -> Color:
 	var rec := _as_record(bolt)
-	var dress := _dress_record(rec)
+	if dress == null:
+		dress = _dress_record(rec)
 	var flow := fmod(rec.age * maxf(rec.speed / 42.0, 0.5) + rec.flight.phase, 64.0)
 	var flash_scale := 0.45 if reduce_flashes else 1.0
 	return Color(flow, dress.boost, dress.flair, flash_scale)
@@ -1884,9 +1885,10 @@ func _draw_bolts() -> void:
 	var tail := Density.SHED_STREAK_SCALE if Density.live().sheds("bolt_tails") else 1.0
 	for i in count:
 		var bolt: BoltRecord = _records[i] if i < live_count else _spent[over + i - live_count]
-		_multimesh.set_instance_transform(i, drawn_transform(bolt, tail * bolt.spent_left / SPENT_S))
-		_multimesh.set_instance_color(i, drawn_color(bolt, alpha))
-		_multimesh.set_instance_custom_data(i, custom_data(bolt))
+		var dress := _dress_record(bolt)
+		_multimesh.set_instance_transform(i, drawn_transform(bolt, tail * bolt.spent_left / SPENT_S, dress))
+		_multimesh.set_instance_color(i, drawn_color(bolt, alpha, dress))
+		_multimesh.set_instance_custom_data(i, custom_data(bolt, dress))
 		if bolt.draw_slot != i:
 			_multimesh.reset_instance_physics_interpolation(i)
 			bolt.draw_slot = i
@@ -1917,11 +1919,13 @@ static func drawn_position(bolt: Variant) -> Vector3:
 	return head + offset * _merge_weight(rec.travelled)
 
 
-static func drawn_color(bolt: Variant, alpha: float) -> Color:
-	return Color(_dress_record(_as_record(bolt)).tint, alpha)
+static func drawn_color(bolt: Variant, alpha: float, dress: BoltDress = null) -> Color:
+	if dress == null:
+		dress = _dress_record(_as_record(bolt))
+	return Color(dress.tint, alpha)
 
 
-static func drawn_transform(bolt: Variant, tail := 1.0) -> Transform3D:
+static func drawn_transform(bolt: Variant, tail := 1.0, dress: BoltDress = null) -> Transform3D:
 	var rec := _as_record(bolt)
 	var dir: Vector3 = rec.vel_dir
 	if dir.length_squared() < 1e-6:
@@ -1929,7 +1933,8 @@ static func drawn_transform(bolt: Variant, tail := 1.0) -> Transform3D:
 	else:
 		dir = dir.normalized()
 	var travelled := rec.travelled
-	var dress := _dress_record(rec)
+	if dress == null:
+		dress = _dress_record(rec)
 	var streak := minf(clampf(rec.speed * STREAK_SECONDS, MIN_STREAK, MAX_STREAK) * dress.long, maxf(0.2, travelled)) * tail
 	# Past the merge it flies on its own line.
 	var offset := _draw_offset_record(rec) if travelled < DRAW_MERGE_M else Vector3.ZERO

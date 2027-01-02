@@ -62,7 +62,6 @@ const SPECS := [
 	{"key": "steer_at_speed", "label": "Steer at speed", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "steer_look", "label": "Steer by look (W alone)", "min": 0.0, "max": 1.0, "step": 0.05, "value": 1.0},
 	{"key": "marked_hull", "label": "Marked hull", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["off", "on"]},
-	{"key": "carry_core", "label": "Carry a core", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "shot_bits_live", "label": "Live shot bits", "min": 0.0, "max": 31.0, "step": 1.0, "value": 31.0},
 	{"key": "final_world", "label": "Run ends after", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["last", "1"]},
 ]
@@ -185,7 +184,6 @@ const FLAGS := {
 	"steer-at-speed": ["steer_at_speed", "option", "launch"],
 	"steer-look": ["steer_look", "number", "launch"],
 	"marked-hull": ["marked_hull", "option", "launch"],
-	"carry-core": ["carry_core", "option", "launch"],
 	"overtime": ["overtime", "option", "launch"],
 	"called-shot": ["called_shot", "option", "launch"],
 	"stocktake": ["stocktake", "option", "launch"],
