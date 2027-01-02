@@ -250,7 +250,7 @@ func _run() -> void:
 	audio._on_boss_defeated()
 	_t.eq("the pin plays again after the fight", [audio.radio_finale, deck.radio.decide(deck.context().merged({"boss": false}, true))["id"], deck.radio.pinned], [false, a, true])
 	audio.engine.force_track("level", 0)
-	deck._plan_now()
+	deck.tune(deck.radio.station)
 	deck.toggle_pin()
 
 	var c := ""
@@ -334,7 +334,7 @@ func _run() -> void:
 	reread.load_profile()
 	_t.eq("the dial and mixtapes save", [reread.radio().get("station", ""), reread.radio().get("mixtapes", [{}])[0].get("ids", [])], [station, [a]])
 
-	deck._plan_now()
+	deck.tune(deck.radio.station)
 	_t.eq("the radio holds before a death", audio.radio_hold, a)
 	audio._flow_queue.append(["dead"])
 	audio._flush_flow()
@@ -354,8 +354,7 @@ func _found_while_busy(deck: Deck, audio: Audio, profile: Profile, known: Array)
 	var radio: Radio = deck.radio
 	var station_before := radio.station
 	var hold_before := audio.radio_hold
-	radio.tune(Radio.LIVE)
-	deck._plan_now()
+	deck.tune(Radio.LIVE)
 	audio._champion_hyped = true
 	var _was_new := deck.find(late)
 	var _filed := _t.check("a song found in a strong enemy's tune is filed", profile.has_tune(late))
@@ -366,8 +365,7 @@ func _found_while_busy(deck: Deck, audio: Audio, profile: Profile, known: Array)
 	var _settles := _t.eq("and for the park's own to settle", [audio.radio_hold, _card_of(late)], ["", false])
 	deck._process(2.0)
 	var _comes := _t.eq("then both come together", [audio.radio_hold, _card_of(late)], [late, true])
-	radio.tune(station_before)
-	deck._plan_now()
+	deck.tune(station_before)
 	var _back := _t.eq("the radio is as before", audio.radio_hold != "", hold_before != "")
 
 
