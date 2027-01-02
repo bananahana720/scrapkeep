@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/boss/waking_floors.gd tick _stray_slab _arm_reaches
 
 const BigBlow := preload("res://src/boss/big_blow.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
@@ -38,6 +39,7 @@ func _initialize() -> void:
 		_finale(hz)
 		_goal_stands(hz)
 		_broom(hz)
+		_ahead_of_broom(hz)
 		_climb_slabs(hz)
 		_strips(hz)
 	_curl()
@@ -489,6 +491,36 @@ func _broom(hz: int) -> void:
 	_t.check("so is the one that jumps it", not g.brush_hits(arm, Vector3.LEFT * 20.0, 2.1))
 	g.age += 1.0
 	_t.check("the hub is open ground", not g.brush_hits(Vector3.BACK * 3.0, Vector3.ZERO, 1.0) and g.brush_hits(Vector3.BACK * 5.5, Vector3.ZERO, 1.0))
+
+
+# A ball the arm has just passed rolls on ahead of it, slower and slower, so the arm is late to catch it. Until then a slab
+# comes, or the arm is there within nine seconds.
+func _ahead_of_broom(hz: int) -> void:
+	var dt := 1.0 / hz
+	var alone: Array[String] = []
+	var slabs := 0
+	for step in 41:
+		var speed := 0.25 * step
+		var f := Floors.new()
+		f.descend(2)
+		f.age = 5.0
+		f.on_deck = true
+		f.stray = 0.0
+		f.broom = 0.02
+		var angle := 0.0
+		var waited := 0.0
+		f.ball_at = Vector3.BACK * 19.0
+		while waited < 20.0:
+			waited += dt
+			var rolls := speed * exp(-0.143 * waited)
+			angle += rolls / 19.0 * dt
+			var cue := f.tick(dt, Vector3.BACK.rotated(Vector3.UP, angle) * 19.0, Vector3.RIGHT.rotated(Vector3.UP, angle) * rolls)
+			slabs += int(cue == "loose")
+			if cue == "loose" or f.broom >= angle + TAU:
+				break
+		if waited > 9.0:
+			alone.append("%.2f m/s: %.1f s" % [speed, waited])
+	_t.check("a ball that rolls on ahead of the broom is not left alone at %d Hz" % hz, alone.is_empty() and slabs > 0, ", ".join(alone))
 
 
 # The floor is marked before the arm comes to it, on every pass, both ways and on the hardest

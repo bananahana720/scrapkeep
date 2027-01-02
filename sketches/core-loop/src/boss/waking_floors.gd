@@ -78,6 +78,10 @@ const STRAY_AGAIN := 3.3
 # warns longer, and where that is missing an ordinary one comes.
 const STRAY_SWEPT := 5.5
 const STRAY_BEFORE_ARM := 4.2
+# A ball that rolls on ahead of the arm is caught late. Where the room for a slab is about to be gone, by this much, it comes
+# already if the ball would else be left alone for longer than this.
+const STRAY_LAST := 0.5
+const STRAY_ALONE := 8.6
 # Only a real ride ends that count: this many metres up by its own rolling, or higher than a blow can throw it.
 const RIDE_UP := 1.0
 const THROWN_UP := 3.0
@@ -614,9 +618,13 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		if swept_by and was * now < 0.0 and absf(now) < 0.5:
 			stray = minf(stray, 0.0)
 		var rolls := travel.limit_length(LEAD_SPEED)
-		var clear := not swept_by or _arm_reaches(ball + rolls * warns.climb) > STRAY_BEFORE_ARM
+		var reaches := _arm_reaches(ball + rolls * warns.climb)
+		var clear := not swept_by or reaches > STRAY_BEFORE_ARM
 		var roomy := not swept_by or _arm_reaches(ball + rolls * (warns.climb + BigBlow.LONGER_S)) > STRAY_BEFORE_ARM + BigBlow.LONGER_S
-		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, STRAY_SWEPT if swept_by else STRAY_AFTER, clear and roomy)
+		var after := STRAY_SWEPT if swept_by else STRAY_AFTER
+		if swept_by and reaches < STRAY_BEFORE_ARM + STRAY_LAST:
+			after = minf(after, STRAY_ALONE * pace - reaches)
+		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, after, clear and roomy)
 	if k == 2:
 		_roll_drum(dt, ball)
 	if bite_left > 0.0:
