@@ -98,7 +98,7 @@ func _into(hz: int, weak: bool, style: String, stand: String, since: float, far 
 	var from := await _rings_at(hz, weak)
 	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(60.0))
 	if two:
-		var other := _still(from + Vector3(1.5, 0.0, 1.5))
+		var other := _still(from + Vector3(1.8, 0.0, 0.0))
 		other.max_hp = 5.0 if weak else 1000.0
 		other.hp = other.max_hp
 		other.set_physics_process(true)
