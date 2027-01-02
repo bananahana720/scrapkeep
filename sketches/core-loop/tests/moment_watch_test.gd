@@ -48,6 +48,11 @@ class Flow extends RefCounted:
 	var launching := false
 	var thrown := false
 	var carried := false
+	# Seconds the throw still has.
+	var left := INF
+
+	func on_the_way_for() -> float:
+		return INF if carried else left
 
 	func leaving() -> bool:
 		return launching or thrown or carried
@@ -103,6 +108,8 @@ class Drawer extends RefCounted:
 	signal said(mood: String)
 	var lines: Array = []
 	var up := 0.0
+	# Seconds a line stays up.
+	var stays := 2.0
 	var fighting := false
 	var warns := false
 	# Seconds the crew's hello stays up to be read.
@@ -118,7 +125,7 @@ class Drawer extends RefCounted:
 
 	func say_line(speaker: String, words: String, _urgent := false, _through_fight := false, _to_end := false) -> void:
 		lines.append(words)
-		up = 2.0
+		up = stays
 		said.emit("call")
 
 	func open_on_the_way() -> bool:
@@ -217,7 +224,7 @@ func _initialize() -> void:
 
 # A morning's first words, openings and the word after a long quiet come unasked, and after one of
 # them another answer may have to wait its turn, so a game has their rows only when it asks.
-static func _rows(unasked := []) -> Array:
+static func _rows(unasked := [], story_words := 1) -> Array:
 	var rows: Array = []
 	for moment in ["flight_long", "flight_stupid", "near_miss", "quiet_long", "low_health", "same_hole",
 			"odd_win", "boss_beat", "rolled_past"]:
@@ -239,7 +246,7 @@ static func _rows(unasked := []) -> Array:
 	rows.append({"id": "habit", "speaker": "fleet_chaser", "moment": "trick_repeated", "text": "habit", "words": 1,
 		"needs": ["move=ram", "step=notice"]})
 	for i in 3:
-		rows.append({"id": "own.%d" % i, "speaker": "sable", "moment": "own_story", "text": "own_story", "words": 1})
+		rows.append({"id": "own.%d" % i, "speaker": "sable", "moment": "own_story", "text": "own_story", "words": story_words})
 	for i in 5:
 		rows.append({"id": "open.%d" % i, "speaker": "sable", "moment": "opening", "text": "open.%d" % i, "words": 1,
 			"needs": ["runs=0"]})
@@ -257,7 +264,7 @@ func _profile(name: String) -> Profile:
 
 
 # A game at the start of a park: `run_of` shares a run with a game already made, as a resume does.
-func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked := []) -> Array:
+func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked := [], story_words := 1) -> Array:
 	var game := Game.new()
 	_games.append(game)
 	game.ctx.profile = profile
@@ -277,7 +284,7 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 		else (NoFarewell if T.plant_active("--plant-no-farewell") else Watch)))))).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
-	watch.setup(game, drawer, _rows(unasked))
+	watch.setup(game, drawer, _rows(unasked, story_words))
 	game.events.stage_entered.emit(game.ctx.run.stage, false)
 	return [game, watch, drawer]
 
@@ -358,7 +365,52 @@ func _throws() -> void:
 		@warning_ignore("return_value_discarded")
 		_t.check("%d Hz: a high throw brings a line at once, and its end takes it down" % int(hz),
 			at_once and rig[2].up == 0.0, "%s, up %.2f s" % [rig[2].lines, rig[2].up])
+	_reads_in_time()
 	_warnings()
+
+
+# A throw with just enough time for a line brings it, and the line has been read when the throw is over. With a moment less
+# it does not begin. The water has all the time there is.
+@warning_ignore_start("return_value_discarded")
+func _reads_in_time() -> void:
+	const EDGE_S := 0.002
+	for hz: float in HZ:
+		for words: int in [1, 9, 12]:
+			var label := "%d Hz, %d words: " % [int(hz), words]
+			var read_s := Watch.READ_S + Watch.READ_WORD_S * words
+			var rig := _thrown_for(read_s + EDGE_S, words, hz)
+			_t.eq(label + "a line that can just be read begins", rig[2].lines, ["own_story"])
+			_t.check(label + "and was read when the throw ended", _told_story(rig), "")
+			rig = _thrown_for(read_s - EDGE_S, words, hz)
+			_t.eq(label + "one a moment too long does not", rig[2].lines, [])
+			rig = _thrown_for(read_s - EDGE_S, words, hz, true)
+			_t.eq(label + "on the water it does", rig[2].lines, ["own_story"])
+@warning_ignore_restore("return_value_discarded")
+
+
+# A throw, or the water, that has `left` seconds to go when the watch looks up first, played to its end.
+func _thrown_for(left: float, words: int, hz: float, water := false) -> Array:
+	var rig := _game(_profile("edge"), null, "pylon_engineer", [], words)
+	_settle(rig)
+	var flow: Flow = rig[0].flow
+	var drawer: Drawer = rig[2]
+	drawer.stays = INF
+	flow.carried = water
+	flow.thrown = not water
+	flow.left = left + ceilf(Watch.LOOK_S * hz) / hz
+	while flow.left > 0.0:
+		flow.left -= 1.0 / hz
+		_play(rig, 1.0 / hz, 1.0 / hz)
+	flow.carried = false
+	flow.thrown = false
+	_play(rig, 0.1, 1.0 / hz)
+	return rig
+
+
+func _told_story(rig: Array) -> bool:
+	var watch: Watch = rig[1]
+	var heard: Dictionary = watch.director.heard
+	return heard.keys().any(func(id: String) -> bool: return id.begins_with("own."))
 
 
 # A warning in the air goes before the line. On the water it changes nothing.
