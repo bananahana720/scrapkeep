@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -58,6 +59,7 @@ func _initialize() -> void:
 	var ids := {}
 	var notes := {}
 	var exchanges := {}
+	var hellos := {}
 	var intros := {}
 	var rewritten_texts := PackedStringArray()
 	for zone in ZONES:
@@ -106,6 +108,7 @@ func _initialize() -> void:
 				if not exchanges[zone].has(exchange):
 					exchanges[zone][exchange] = []
 				exchanges[zone][exchange].append(speaker)
+				hellos.get_or_add(exchange, String(row["text"]))
 			"intro":
 				var subject := String(row.get("subject", ""))
 				_report(id + " intro subject", row.get("subject") is String and intros[zone].has(subject), subject)
@@ -121,8 +124,15 @@ func _initialize() -> void:
 			var speakers: Array = exchanges[zone][exchange]
 			_report(exchange + " length", speakers.size() == 3, "%d lines; need 3" % speakers.size())
 			_report(exchange + " Moss and crew", speakers.has("Moss") and speakers.any(func(speaker): return speaker.ends_with("crew")), str(speakers))
+			# Whoever drives on reads only this one: no question that the next line answers, and more than a remark.
+			var hello := String(hellos[exchange])
+			_report(exchange + " first line stands alone", _stands_alone(hello), hello)
 		for subject in intros[zone]:
 			_report(zone + " " + subject + " intro", intros[zone][subject] == 1, "%d intros; need one" % intros[zone][subject])
+	for hello in [PrologueRows.FIRST_WORDS, PrologueRows.ACT_NOTES[2][0], PrologueRows.ACT_NOTES[3][0]]:
+		_report("the first words of a world stand alone", _stands_alone(String(hello["text"])), String(hello["text"]))
+	_report("the first park does not lean on the page before it", PrologueRows.ROWS.all(
+		func(row): return row["text"] != PrologueRows.FIRST_WORDS["text"]), String(PrologueRows.FIRST_WORDS["text"]))
 	_calls()
 	_camp_quips()
 	_world_three()
@@ -267,3 +277,8 @@ func _world_three() -> void:
 	var hired: Dictionary = LoreRows.HIRED_CEREMONY
 	_report("hired ceremony card", hired["stamp"] == "HIRED" and hired["memo"] == "I am humbled to announce that I have accepted a position on the crew."
 		and hired["skippable"] == true and float(hired["duration_s"]) >= 2.0 and float(hired["duration_s"]) <= 3.5 and not row_ids.has(hired["id"]), String(hired["memo"]))
+
+
+# Two thoughts at least, short enough to read on the move, and not a question.
+func _stands_alone(text: String) -> bool:
+	return text.count(".") >= 2 and not text.contains("?") and PrologueRows.words(text) <= CAPS["exchange"]

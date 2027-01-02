@@ -36,10 +36,14 @@ const SAMPLE := [
 	"Lookout scrap: island lights blink in order. Count starts before the first light.",
 ]
 
-# Edits: sample line index (1-based) to the row's text now. 14 is the lamp count the story needs; the others fit the cap.
+# Edits: sample line index (1-based) to the row's text now. 14 is the lamp count the story needs; 1, 11 and 21 open a
+# park and have to say what is wanted by themselves; the others fit the cap.
 const EDITS := {
+	1: "Dam's leaking again. I packed you a spare seal and the crew an excuse.",
+	11: "I packed you two lamps. One's for the walk back. I'll be checking.",
 	14: "Lamp tally: six issued, six returned, seven lit. Nobody has gone down to ask.",
 	19: "Crew notice: borrowed lights go back on the rack. Even found ones.",
+	21: "Wind took our wrench and sent back a spoon. Get the wrench.",
 	30: "Lookout scrap: island lights blink in order. Count starts before the first.",
 }
 

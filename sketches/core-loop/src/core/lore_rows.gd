@@ -148,7 +148,7 @@ const ROWS := [
 	{
 		"id": "lore.spillway.moss.spare", "kind": "exchange", "zone": "1-1",
 		"exchange": "lore.spillway.exchange", "speaker": "Moss", "skippable": true,
-		"text": "Packed you a spare seal. The river doesn't take promises.",
+		"text": "Dam's leaking again. I packed you a spare seal and the crew an excuse.",
 	},
 	{
 		"id": "lore.spillway.crew.leak", "kind": "exchange", "zone": "1-1",
@@ -220,7 +220,7 @@ const ROWS := [
 	{
 		"id": "lore.park_flume.crew.warm", "kind": "exchange", "zone": "1-2",
 		"exchange": "lore.park_flume.exchange", "speaker": "Flume crew", "skippable": true,
-		"text": "Water you let through the dam just delivered three cooked fish.",
+		"text": "The dam just sent us three cooked fish. Find who's boiling it. Bring bread.",
 	},
 	{
 		"id": "lore.park_flume.moss.flask", "kind": "exchange", "zone": "1-2",
@@ -282,7 +282,7 @@ const ROWS := [
 		"exchange": "lore.dig_entry.exchange",
 		"speaker": "Moss",
 		"skippable": true,
-		"text": "Brought spare lamps. Keep one for the walk back.",
+		"text": "I packed you two lamps. One's for the walk back. I'll be checking.",
 	},
 	{
 		"id": "lore.dig_entry.exchange.2", "kind": "exchange", "zone": "2-1",
@@ -364,12 +364,12 @@ const ROWS := [
 	{
 		"id": "lore.park_sinkhole.moss.skylights", "kind": "exchange", "zone": "2-2",
 		"exchange": "lore.park_sinkhole.exchange", "speaker": "Moss", "skippable": true,
-		"text": "I brought six lamps down from the Pit. How many are lit?",
+		"text": "I left six lamps below the Pit. Seven are lit. Go say hello.",
 	},
 	{
 		"id": "lore.park_sinkhole.crew.caisson", "kind": "exchange", "zone": "2-2",
 		"exchange": "lore.park_sinkhole.exchange", "speaker": "Caisson crew", "skippable": true,
-		"text": "Seven. Knocked on the caisson to check. Got seven knocks back.",
+		"text": "We knocked on the caisson to check. Got seven knocks back.",
 	},
 	{
 		"id": "lore.park_sinkhole.moss.ring", "kind": "exchange", "zone": "2-2",
@@ -423,7 +423,7 @@ const ROWS := [
 		"exchange": "lore.highdraft_deck.exchange",
 		"speaker": "Deck crew",
 		"skippable": true,
-		"text": "Wind took the wrench. Sent back a spoon.",
+		"text": "Wind took our wrench and sent back a spoon. Get the wrench.",
 	},
 	{
 		"id": "lore.highdraft_deck.exchange.2", "kind": "exchange", "zone": "3-1",
@@ -505,7 +505,7 @@ const ROWS := [
 	{
 		"id": "lore.park_crown.moss.storm", "kind": "exchange", "zone": "3-2",
 		"exchange": "lore.park_crown.exchange", "speaker": "Moss", "skippable": true,
-		"text": "Heard your wheels on the west cable all the way from the islands.",
+		"text": "Supper's on, back at the islands. Stop the Foreman's storm. It's curdling the gravy.",
 	},
 	{
 		"id": "lore.park_crown.crew.beat", "kind": "exchange", "zone": "3-2",
