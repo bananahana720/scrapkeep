@@ -1,4 +1,5 @@
 # smoke: solo timeout=300s (verdict reads wall time: per-handler main-thread ms on stage entry)
+# guards: src/presentation/set_dressing.gd _stage_entered
 extends SceneTree
 
 # SWAP-HITCH (KB6, measured 2026-10-15 at f0d5cecb): entering a park stage froze the main thread
@@ -357,7 +358,7 @@ func _watch_frames(gate := {}) -> Dictionary:
 		deferred_built = deferred_built or dress_at.has(stamp)
 	return {"entry_parts": entry_parts, "ms": ms, "dress_ran": dress_ran, "slice_ran": slice_ran, "steps": steps, "frames": frames, "dressing_frames": dressing_frames, "dressing_done": dressing_done,
 		"props_built": props.is_built(), "deferred_built": deferred_built, "views": props.views.size(), "batches": dressing.batches.size(),
-		"children": dressing.get_children().filter(func(child: Node) -> bool: return child in dressing.batches).size(), "instances": props.instances.size(), "far_reads": ParkProps.far_reads - reads_was}
+		"children": dressing.get_children().filter(func(child: Node) -> bool: return child is MultiMeshInstance3D and child in dressing.batches).size(), "instances": props.instances.size(), "far_reads": ParkProps.far_reads - reads_was}
 
 
 # One wake's readings: both nodes' last _process, summed under the frame they ran in. A frame only one of them

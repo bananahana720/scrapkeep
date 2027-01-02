@@ -195,13 +195,18 @@ export const BALL_HARM = {
     "its shadow runs on before it, grit hops and it rumbles",
     { pace: ["src/world/great_round.gd", "FASTEST"], world: "great_ball" },
   ),
-  "src/presentation/great_boss.gd enter_arena": sign(
+  "src/presentation/great_boss.gd _lands": sign(
     [["src/world/great_ball.gd", "SHADOW_S"]],
     "its shadow runs on before it",
     { world: "great_ball" },
   ),
 
   "src/combat/combat.gd _on_player_hit": door(),
+  "src/combat/combat.gd _curse_bites": sign(
+    [["src/combat/curse_ball.gd", "WARN_S"]],
+    "red arrows on the ground run on before the dark ball, and it only hurts who rolls into its front",
+    { world: "curse_ball" },
+  ),
   "src/combat/combat.gd setup": sign(
     [["src/combat/silt_boil.gd", "WARN"]],
     "the ring where the ground boils up",

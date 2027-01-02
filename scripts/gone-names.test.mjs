@@ -118,6 +118,26 @@ describe("a name the other side removed", () => {
     });
   });
 
+  it("is not raised by an array's assign, but by a call of the name", () => {
+    repo(({ dir, commit }) => {
+      const asks = ["func f(out, fitter):", "\tout.assign([])", '\tfitter.call("assign", 1)'];
+      const other = ["extends Node", "func go() -> void:", "\tpass"];
+      commit("base", { "src/fit.gd": ["func assign(id):", "\tpass"], "src/go.gd": other });
+      commit("took", { "src/fit.gd": ["extends Node"], "src/list.gd": asks });
+      assert.deepEqual(
+        goneNames(dir, { base: "HEAD~1" }).map(({ line }) => line),
+        [3],
+      );
+    });
+  });
+
+  it("is not raised when an enum still has it as a value", () => {
+    joined(["\tgame.take(Kind.sell)"], ({ dir, commit }) => {
+      commit("kinds", { "src/kinds.gd": ["enum Kind {", "\tbuy, # {", "\tsell = 4,", "}"] });
+      assert.deepEqual(goneNames(dir, { base: "ORIG_HEAD" }), []);
+    });
+  });
+
   it("leaves a line that was already broken on the side that removed it", () => {
     repo(({ dir, git, commit }) => {
       commit("base", { "src/build.gd": BUILD, "src/user.gd": ["extends Node"] });

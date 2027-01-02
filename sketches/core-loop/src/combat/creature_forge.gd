@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Kit := preload("res://src/combat/enemy_model_kit.gd")
-const Geo := preload("res://src/combat/projectile.gd")
+const Geo := preload("res://src/core/craft_prop_meshes.gd")
 const Paint := preload("res://src/core/palette.gd")
 
 var _surface := SurfaceTool.new()
@@ -47,13 +47,12 @@ func _paint(color: Color, shine := 0.0) -> void:
 
 func _block(at: Vector3, size: Vector3, color: Color, tilt := 0.0, shine := 0.0) -> void:
 	_paint(color, shine)
-	Geo.add_bevel_box(_surface, Vector3.ZERO, size, 0.055, Transform3D(Basis(Vector3.BACK, tilt), at))
+	Geo.bevel_box(_surface, Vector3.ZERO, size, 0.055, 0.5, Transform3D(Basis(Vector3.BACK, tilt), at))
 
 
 func _pin(at: Vector3, radius: float, height: float, color: Color, shine := 0.0) -> void:
 	_paint(color, shine)
-	Geo.add_bevel_cyl(_surface, Vector3.ZERO, radius, radius, height, 8, 0.018,
-		Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
+	Geo.bevel_cyl(_surface, Vector3.ZERO, radius, radius, height, 8, 0.018, 0.5, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
 
 
 func _blade(base: Vector3, tip: Vector3, width: float, depth: float, enamel: Color, edged := true) -> void:
@@ -68,13 +67,13 @@ func _blade(base: Vector3, tip: Vector3, width: float, depth: float, enamel: Col
 		var normal := (end - start).cross(front).normalized()
 		var lit := index == 2 or (edged and index == 3)
 		_paint(Paint.LEDGER if lit else (Paint.STEEL if index == 3 else Paint.CHARCOAL), 0.7 if lit else 0.0)
-		Geo.add_quad(_surface, start - front, end - front, end + front, start + front, normal)
+		Geo.quad(_surface, start - front, end - front, end + front, start + front, normal)
 		_paint(enamel.lightened(0.24) if index in [3, 4] else enamel, 0.72 if index == 2 else 0.09)
 		for side in [-1.0, 1.0]:
 			var offset: Vector3 = front * side
 			var peak := joint + offset * 1.6
 			var face := (end - start).cross(peak - start - offset).normalized() * float(side)
-			Geo.add_tri(_surface, start + offset, end + offset, peak, face)
+			Geo.tri(_surface, start + offset, end + offset, peak, face)
 
 
 func _vane(design: String) -> void:
@@ -108,9 +107,9 @@ func _vane(design: String) -> void:
 				var head := stem + Vector3(0.12, tall * 0.45, 0.0)
 				if design in ["Receiver", "HornBells"]:
 					_paint(Paint.BRASS, 0.12)
-					Geo.add_bevel_cyl(_surface, head, 0.12, 0.43, 0.55, 8)
+					Geo.bevel_cyl(_surface, head, 0.12, 0.43, 0.55, 8)
 					_paint(Paint.ICE, 1.0)
-					Geo.add_bevel_ring(_surface, head + Vector3.UP * 0.28, 0.29, 0.45, 0.08, 8)
+					Geo.bevel_ring(_surface, head + Vector3.UP * 0.28, 0.29, 0.45, 0.08, 8)
 				else:
 					_block(head, Vector3(0.32, 0.4, 0.37), Paint.RUST, -0.24)
 					_block(head + Vector3.UP * 0.15, Vector3(0.34, 0.13, 0.38), Paint.ICE, -0.24, 1.0)
@@ -158,8 +157,7 @@ func _fuse_mask() -> void:
 func _fuse_mantle() -> void:
 	_block(Vector3(0.0, -0.12, -0.08), Vector3(0.94, 0.73, 1.13), Paint.VERDIGRIS)
 	_paint(Paint.CHARCOAL)
-	Geo.add_bevel_cyl(_surface, Vector3.ZERO, 0.27, 0.27, 1.55, 10, 0.04,
-		Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.0, -0.11, -0.06)))
+	Geo.bevel_cyl(_surface, Vector3.ZERO, 0.27, 0.27, 1.55, 10, 0.04, 0.5, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.0, -0.11, -0.06)))
 	_block(Vector3(0.0, 0.32, -0.17), Vector3(0.72, 0.23, 0.91), Paint.COPPER)
 	for slot in 3:
 		_block(Vector3(0.0, 0.46, 0.08 - 0.25 * slot), Vector3(0.57, 0.095, 0.13), Paint.SAND, 0.0, 0.72)
@@ -170,7 +168,7 @@ func _fuse_shoulder() -> void:
 	_pin(Vector3.ZERO, 0.19, 0.88, Paint.BRASS)
 	_pin(Vector3.ZERO, 0.105, 0.92, Paint.SLATE_INK)
 	_paint(Paint.TURQUOISE)
-	Geo.add_bevel_box(_surface, Vector3(0.05, 0.21, 0.0), Vector3(0.52, 0.48, 0.98), 0.1)
+	Geo.bevel_box(_surface, Vector3(0.05, 0.21, 0.0), Vector3(0.52, 0.48, 0.98), 0.1)
 	_block(Vector3(0.06, 0.44, 0.0), Vector3(0.32, 0.09, 0.76), Paint.TURQUOISE, 0.0, 0.72)
 	for side in [-1.0, 1.0]:
 		_block(Vector3(0.29, 0.22, 0.15 * side), Vector3(0.09, 0.27, 0.13), Paint.CABLE, -0.22)

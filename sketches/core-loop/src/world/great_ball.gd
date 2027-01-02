@@ -117,10 +117,15 @@ static func warns(stone: Node3D, spot: Vector3, ahead: Array[Dictionary]) -> Arr
 # Whether `spot` is in the shadow before a stone that comes fast enough to throw. `ahead` as soon() gives it.
 static func in_shadow(spot: Vector3, ahead: Array[Dictionary]) -> bool:
 	for i in ahead.size():
-		var off: Vector3 = shadow_lies(ahead[i]).affine_inverse() * spot
-		if ahead[i].speed > THROW_FROM and AABB(shadow_size(i, ahead[i].speed) * -0.5, shadow_size(i, ahead[i].speed)).has_point(off):
+		if covers(spot, ahead[i], i):
 			return true
 	return false
+
+
+# Whether it is in this one patch of the shadow, the `patch`-th from the stone.
+static func covers(spot: Vector3, there: Dictionary, patch: int) -> bool:
+	var off: Vector3 = shadow_lies(there).affine_inverse() * spot
+	return there.speed > THROW_FROM and AABB(shadow_size(patch, there.speed) * -0.5, shadow_size(patch, there.speed)).has_point(off)
 
 
 static func shadow_lies(there: Dictionary) -> Transform3D:

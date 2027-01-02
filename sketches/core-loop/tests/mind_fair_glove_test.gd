@@ -16,6 +16,7 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Mind := preload("res://src/boss/mind.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
 const WrongWay := preload("res://src/boss/mind_wrong_way.gd")
 const T := preload("res://tests/support/t.gd")
@@ -119,6 +120,8 @@ func _kind(phase: int, cover: String, hz: int) -> void:
 func _opening(bearing: float, cover: String) -> Dictionary:
 	var told := {"in": 0, "hit": 0, "glove": false, "aimed": false, "crossed": false, "where": ""}
 	var out := Vector2.RIGHT.rotated(bearing)
+	# The ball here dodges as an ordinary hand is marked. The big one would still follow it.
+	_mind.big_blow = BigBlow.new()
 	while not _mind.beat.running or not _mind.attacks.is_empty() or _mind.guard_open():
 		_put(out * ROUND_R, Vector2.ZERO)
 		await physics_frame

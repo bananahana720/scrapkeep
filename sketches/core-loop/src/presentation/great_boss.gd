@@ -5,6 +5,8 @@ extends Node3D
 
 const Arena := preload("res://src/boss/arena.gd")
 const SafeReturn := preload("res://src/boss/safe_return.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatBody := preload("res://src/world/great_body.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
@@ -48,6 +50,8 @@ var ground: GreatGround
 var _again := false
 var _quiet := false
 var _stepped_back := false
+var _clock := 0.0
+var _hit_at := -INF
 
 
 func setup(ctx_ref) -> void:
@@ -103,6 +107,7 @@ func _open_sidings() -> Array[bool]:
 
 func enter_arena(entry_velocity: Vector3) -> void:
 	var from := phase - 1 if _again else GreatBout.GROOVE
+	_hit_at = -INF
 	exit_arena()
 	prepare_arena()
 	settle_arena()
@@ -122,7 +127,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	var _began := fight.began.connect(_begin_phase)
 	fight.bout.kindled.connect(func(_at: Vector3) -> void: _band_stands("open"))
 	fight.bout.thrown.connect(func(_at: Vector3) -> void: _band_stands("closed"))
-	fight.bout.lands = func() -> bool: return ctx.run.big_hit(SOURCE)
+	fight.bout.lands = _lands
 	fight.slowed.connect(_band_leaves)
 	fight.home.connect(_set_quiet.bind(true))
 	fight.daylight.connect(func() -> void: ctx.events.moment_seen.emit("radio_back", {}))
@@ -134,6 +139,27 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	ctx.flow.boss_active = true
 	ctx.events.boss_arena_entered.emit()
 	_tell_phase()
+
+
+# One mistake costs one blow. Then it spares the ball for a while, as every boss does.
+func _lands() -> bool:
+	if _clock < _hit_at + DamageRule.BOSS_SPARES_S or not ctx.run.big_hit(SOURCE):
+		return false
+	_hit_at = _clock
+	return true
+
+
+# The stone itself while the ball is in its shadow, for the mark at the edge of the picture (edge_markers.gd).
+func coming_blow() -> Dictionary:
+	if fight == null or _clock < _hit_at + DamageRule.BOSS_SPARES_S:
+		return {}
+	var shadow := fight.shadow()
+	var ball: PlayerBall = ctx.player
+	var spot := fight.bout.to_local(ball.shown_position())
+	for i in shadow.size():
+		if GreatBall.covers(spot, shadow[i], i):
+			return {"at": fight.stone_at(), "share": 1.0 - (i + 1.0) / shadow.size()}
+	return {}
 
 
 func _place_ball(at: Array, entry_velocity: Vector3) -> void:
@@ -238,7 +264,8 @@ func may_set_down(at: Vector3, shadow: Array[Dictionary]) -> bool:
 	return at.distance_to(fight.stone_at()) > GreatBody.RADIUS + STONE_CLEAR and not GreatBall.in_shadow(fight.bout.to_local(at), shadow)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_clock += delta
 	if fight == null:
 		return
 	global_position = fight.stone_at()

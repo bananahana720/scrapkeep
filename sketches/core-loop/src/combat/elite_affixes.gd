@@ -531,6 +531,13 @@ static func _point_plate(tool: SurfaceTool, on: Transform3D, wide: float, high: 
 			tool.add_vertex(on * corners[c])
 
 
+# For one that wears another sign over its head.
+static func hide_mark(body: Node3D) -> void:
+	var mark := body.find_child("EliteMark", true, false) as Node3D
+	if mark != null:
+		mark.visible = false
+
+
 static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius := 1.8, half_height := 1.6, flash_guarded := false, mount_y := INF) -> Node3D:
 	if parent == null or row(affix_id).is_empty():
 		return null

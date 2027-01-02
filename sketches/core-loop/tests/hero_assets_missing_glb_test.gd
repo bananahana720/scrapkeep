@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Game := preload("res://src/game.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
@@ -74,7 +75,7 @@ class StubPlayer:
 		add_child(juice)
 		juice.add_child(rolling)
 		rolling.mesh = SphereMesh.new()
-		rolling.layers = 5
+		PictureLayers.put(rolling, 5)
 		rolling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		rolling.add_child(roll)
 
