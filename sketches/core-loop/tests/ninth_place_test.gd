@@ -522,14 +522,28 @@ func _machines(stage: Stage, from: Vector3, spec: Dictionary) -> void:
 		unit.call("setup", stage.ball, stage.ground, stage, Callable(), 1.0, spec)
 		for key: String in READY.get(stage.kind, {}):
 			unit.set(key, READY[stage.kind][key])
-		# The biggest would begin in the ground. On a bank a round foot touches at its side first.
-		unit.position.y = maxf(unit.position.y, from.y + unit.half_height + unit.radius * (Vector2(1, stage.ground.rise).length() - 1.0) + 0.05)
+		unit.position.y = maxf(unit.position.y, from.y + _clear_of(unit, stage.ground.rise))
 		stage.line.spatial_hash.insert(unit)
 		unit.track_movement(stage.line.spatial_hash)
 		stage.machines.append(unit)
 		if i == 0:
 			stage.one = unit
 			var _on := unit.attack_phase.connect(stage.on_phase)
+
+
+# How high over the ground its middle stands so that no solid of it begins in a bank. Pushed out of one it goes deeper
+# first, and how deep depends on the computer. A round foot touches at its side first, a wide part with its edge.
+func _clear_of(unit: Enemy, rise: float) -> float:
+	var up := unit.half_height + unit.radius * (Vector2(1, rise).length() - 1.0)
+	for holder in unit.get_shape_owners():
+		for i in unit.shape_owner_get_shape_count(holder):
+			var box := unit.shape_owner_get_shape(holder, i) as BoxShape3D
+			if box == null or unit.is_shape_owner_disabled(holder):
+				continue
+			var part := unit.shape_owner_get_transform(holder) * AABB(box.size * -0.5, box.size)
+			var far := part.position.abs().max(part.end.abs())
+			up = maxf(up, rise * Vector2(far.x, far.z).length() - part.position.y)
+	return up + 0.05
 
 
 func _make(kind: String, behind: bool) -> Enemy:
