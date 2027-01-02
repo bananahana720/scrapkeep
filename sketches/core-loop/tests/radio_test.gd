@@ -9,6 +9,7 @@ const Profile := preload("res://src/core/profile.gd")
 const RadioCache := preload("res://src/world/radio_cache.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
+const Audio := preload("res://src/presentation/audio.gd")
 const Deck := preload("res://src/presentation/radio_deck.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -342,28 +343,35 @@ func _run() -> void:
 
 
 # Found while the score plays for a strong enemy: filed at once, card and song together once that tune is over.
-func _found_while_busy(deck, audio, profile, known: Array) -> void:
+func _found_while_busy(deck: Deck, audio: Audio, profile: Profile, known: Array) -> void:
 	var late := ""
-	for t in RadioTakes.takes():
-		if not String(t["id"]) in known and t["found"].get("on") != "cache" and not profile.has_tune(String(t["id"])) and not String(t["station"]) in known:
-			late = String(t["id"])
+	for take: Dictionary in RadioTakes.takes():
+		var rule: Dictionary = take["found"]
+		if not String(take["id"]) in known and rule.get("on") != "cache" and not profile.has_tune(String(take["id"])) and not String(take["station"]) in known:
+			late = String(take["id"])
 			break
-	_t.check("another take is left to find", late != "")
-	var station_before: String = deck.radio.station
-	var hold_before: String = audio.radio_hold
-	deck.radio.tune(Radio.LIVE)
+	var _left := _t.check("another take is left to find", late != "")
+	var radio: Radio = deck.radio
+	var station_before := radio.station
+	var hold_before := audio.radio_hold
+	radio.tune(Radio.LIVE)
 	deck._plan_now()
-	var card := func() -> bool: return _game.hud.tune_waiting().any(func(t): return String(t).begins_with(String(RadioTakes.take(late)["name"])))
 	audio._champion_hyped = true
-	deck.find(late)
-	_t.check("a song found in a strong enemy's tune is filed", profile.has_tune(late))
+	var _was_new := deck.find(late)
+	var _filed := _t.check("a song found in a strong enemy's tune is filed", profile.has_tune(late))
 	deck._process(Deck.SETTLED_S + 1.0)
-	_t.eq("its song and its card wait for that tune", [audio.radio_hold, card.call()], ["", false])
+	var _waits := _t.eq("its song and its card wait for that tune", [audio.radio_hold, _card_of(late)], ["", false])
 	audio._champion_hyped = false
 	deck._process(Deck.SETTLED_S - 1.0)
-	_t.eq("and for the park's own to settle", [audio.radio_hold, card.call()], ["", false])
+	var _settles := _t.eq("and for the park's own to settle", [audio.radio_hold, _card_of(late)], ["", false])
 	deck._process(2.0)
-	_t.eq("then both come together", [audio.radio_hold, card.call()], [late, true])
-	deck.radio.tune(station_before)
+	var _comes := _t.eq("then both come together", [audio.radio_hold, _card_of(late)], [late, true])
+	radio.tune(station_before)
 	deck._plan_now()
-	_t.eq("the radio is as before", audio.radio_hold != "", hold_before != "")
+	var _back := _t.eq("the radio is as before", audio.radio_hold != "", hold_before != "")
+
+
+func _card_of(take: String) -> bool:
+	var hud: Object = _game.hud
+	var cards: Array = hud.call("tune_waiting")
+	return cards.any(func(card: Variant) -> bool: return String(card).begins_with(String(RadioTakes.take(take)["name"])))

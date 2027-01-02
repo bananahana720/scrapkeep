@@ -143,20 +143,22 @@ func find(id: String) -> bool:
 		return false
 	_pending_takes_by_sig.clear()
 	var t := RadioTakes.take(id)
-	if String(t["found"].get("on", "")) != "cache" and (_score_busy() or not _waiting.is_empty()):
+	var rule: Dictionary = t["found"]
+	if String(rule.get("on", "")) != "cache" and (_score_busy() or not _waiting.is_empty()):
 		if _waiting.is_empty():
 			_waited = 0.0
 			_settled = 0.0
 		_waiting.append(id)
 	else:
 		_announce(id)
-	game.events.radio_take_found.emit(id, String(t["tier"]), String(t["found"].get("on", "")))
+	game.events.radio_take_found.emit(id, String(t["tier"]), String(rule.get("on", "")))
 	_save()
 	return true
 
 
 func _score_busy() -> bool:
-	return _audio != null and _audio.has_method("plays_for_something") and bool(_audio.plays_for_something())
+	var score: Object = _audio
+	return score != null and score.has_method("plays_for_something") and bool(score.call("plays_for_something"))
 
 
 func _tend_waiting(delta: float) -> void:
@@ -173,8 +175,9 @@ func _tend_waiting(delta: float) -> void:
 
 func _announce(id: String) -> void:
 	var t := RadioTakes.take(id)
-	if game.hud != null and game.hud.has_method("take_found"):
-		game.hud.take_found(String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]),
+	var hud: Object = game.hud
+	if hud != null and hud.has_method("take_found"):
+		hud.call("take_found", String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]),
 			MusicCredit.line(MusicCredit.of_track(id)))
 	if _audio != null:
 		_audio.play_as_it_opens("bay_jukebox", "UI")
