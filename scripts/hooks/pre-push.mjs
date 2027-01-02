@@ -243,6 +243,14 @@ function binPath(name, cwd = root) {
   );
 }
 
+export function missingGuards(output) {
+  const lines = String(output ?? "").split("\n");
+  const end = lines.findIndex((line) => line.startsWith("FAIL tests say what they guard"));
+  if (end < 0) return [];
+  const from = lines.slice(0, end).findLastIndex((line) => !line.startsWith("  "));
+  return lines.slice(from + 1, end).map((line) => line.trim());
+}
+
 // quirk: the check reads the files that lie here, so it speaks only for a push of the commit that is checked out.
 export function guardsBase(unpublished, { cwd = root, lines = gitLines } = {}) {
   const at = (ref) => {
@@ -381,14 +389,16 @@ export function executeHookPlan(
   }
 
   if (plan.guardsSince) {
-    ranLabels.push("test-guards");
-    const r = runStep(
-      "test-guards",
-      process.execPath,
-      [path.join(cwd, "scripts/sketch-fast.mjs"), "--guards-only", "--base", plan.guardsSince],
-      { cwd, spawn },
-    );
-    if (!r.ok) ok = false;
+    const args = ["--guards-only", "--base", plan.guardsSince];
+    const ran = spawn(process.execPath, [path.join(cwd, "scripts/sketch-fast.mjs"), ...args], {
+      cwd,
+      encoding: "utf8",
+    });
+    const missing = missingGuards(ran.stdout);
+    // quirk: GitHub compares with the pull request's own base, so this may speak of a line that is fine there. It tells
+    // quirk: and holds nothing back.
+    ranLabels.push(missing.length ? "test-guards(RED, GitHub's lint will be too)" : "test-guards");
+    for (const line of missing) errLog(`pre-push[test-guards]: ${line}`);
   }
 
   if (plan.scripts?.length > 0) {

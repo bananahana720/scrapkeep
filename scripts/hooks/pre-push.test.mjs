@@ -357,22 +357,28 @@ test("the guards are read only for a push of the checked out commit, with the tr
   }
 });
 
-test("a push that wrote a script has its guards read, and a red reading stops it", () => {
+test("a push that wrote a script is told which guards are missing and is not held back", () => {
   const ran = [];
-  const read = (status) =>
+  const told = [];
+  const read = (stdout) =>
     executeHookPlan(
       { jsFiles: [], guardsSince: "origin/t3/trunk" },
       {
         cwd: "/repo",
+        errLog: (line) => told.push(line),
         spawn: (cmd, args) => {
           ran.push([cmd, ...args]);
-          return { status };
+          return { status: 1, stdout };
         },
       },
     );
-  const red = read(1);
-  assert.equal(red.ok, false);
-  assert.deepEqual(red.ranLabels, ["test-guards"]);
+  const red = read(
+    "  carries a branch\nPASS carried branches current\n  tests/a_test.gd: says nothing\n" +
+      "FAIL tests say what they guard and what turns them red (1 to say)\n",
+  );
+  assert.equal(red.ok, true);
+  assert.match(red.ranLabels[0], /^test-guards\(RED/);
+  assert.deepEqual(told, ["pre-push[test-guards]: tests/a_test.gd: says nothing"]);
   assert.deepEqual(ran, [
     [
       process.execPath,
@@ -382,7 +388,11 @@ test("a push that wrote a script has its guards read, and a red reading stops it
       "origin/t3/trunk",
     ],
   ]);
-  assert.equal(read(0).ok, true);
+  assert.deepEqual(read("FAIL carried branches current (1 stale)\n").ranLabels, ["test-guards"]);
+  assert.deepEqual(read(undefined).ranLabels, ["test-guards"]);
+  assert.equal(told.length, 1);
+  const runner = readFileSync(new URL("../sketch-fast.mjs", import.meta.url), "utf8");
+  assert.ok(runner.includes('stage("tests say what they guard'), "the runner still says it so");
   const body = readFileSync(HOOK, "utf8").split("if (isMain(import.meta.url))")[1];
   assert.match(body, /if \(plan\.scripts\.length\) plan\.guardsSince = guardsBase\(unpublished\);/);
 });
