@@ -3,6 +3,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const MODEL := "res://src/world/pockets/pocket_draw.gd"
+const Draw := preload("res://src/world/pockets/pocket_draw.gd")
 const Library := preload("res://src/world/pockets/pocket_library.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
 const Map := preload("res://src/world/park/park_map.gd")
@@ -12,6 +13,9 @@ const Trade := preload("res://src/world/trade_pockets.gd")
 const Modifier := preload("res://src/world/events/stage_modifier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Secrets := preload("res://src/core/secrets.gd")
+# Ground with room for an outer room where the park wants none: the far quay of the fifth park lies in clear view across
+# the road's gap.
+const KEPT_EMPTY := {5: Rect2(-250, -84, 44, 40)}
 class MeasuredGraph extends "res://src/world/park/park_graph.gd":
 	var footprint_scans := {}
 	func box_nodes(lo: Vector2, hi: Vector2) -> PackedInt32Array:
@@ -62,7 +66,7 @@ func _run() -> void:
 		for anchor in prepared.anchors:
 			anchor_nodes[anchor.node] = true
 		t.eq("one chance anchor per graph site", prepared.anchors.size(), anchor_nodes.size())
-		t.eq("a park says it has outer rooms when its ground has room for them", Modifier.has_far_rooms(map), not prepared.anchors.is_empty())
+		_ground_agrees(graph, stage)
 		var from_line := _from_line(graph)
 		var trade_pool := Trade.candidates(graph, map)
 		var authored: Array = map.activity_sites.duplicate(true)
@@ -130,6 +134,25 @@ func _run() -> void:
 	print("pocket_draw_coverage: " + JSON.stringify(coverage.keys()))
 	quit(t.verdict())
 
+# What a park says about outer rooms against what its ground has room for. The draw skips a park that says it has none,
+# so the ground is asked here as if the park had said yes.
+func _ground_agrees(graph: Graph, stage: int) -> void:
+	var map: Map = Map.new("res://src/world/park/%s.json" % Park.of(stage).map)
+	var says: bool = Modifier.has_far_rooms(map)
+	map.park["far_rooms"] = true
+	var ready: Dictionary = Draw.prepare(graph, map)
+	var anchors: Array = ready.anchors
+	var kept: Rect2 = KEPT_EMPTY.get(stage, Rect2())
+	var elsewhere := 0
+	for anchor: Dictionary in anchors:
+		var node: int = anchor.node
+		if not kept.has_point(Vector2(graph.px[node], graph.pz[node])):
+			elsewhere += 1
+	# Two answers: outer rooms anywhere else, and room in the place the park keeps empty.
+	t.eq("stage %d says it has outer rooms when its ground has room for them, and keeps empty only what the test names" % stage,
+		[elsewhere > 0, anchors.size() > elsewhere], [says, KEPT_EMPTY.has(stage)])
+
+
 func _preparation(model) -> void:
 	var map = Map.new("res://src/world/park/park_flume.json")
 	var original = Graph.read("res://assets/park/park_flume/graph.bin")
@@ -194,7 +217,7 @@ func _audit(graph, map, specs: Array, trade: Dictionary, from_line: PackedFloat3
 	var ids := {}
 	var doors: Array = Trade.doors(map)
 	if not trade.is_empty():
-		doors.append({"at": trade.at})
+		doors.append({"at": trade.at, "apart": Rules.DOOR_DOOR_M})
 	var sorted: Array = specs.duplicate()
 	sorted.sort_custom(func(a, b): return from_line[a.node] < from_line[b.node])
 	for spec in specs:
@@ -215,7 +238,7 @@ func _audit(graph, map, specs: Array, trade: Dictionary, from_line: PackedFloat3
 		for existing in doors:
 			var nearest := Vector2(clampf(existing.at.x, box.position.x, box.end.x), clampf(existing.at.y, box.position.y, box.end.y))
 			t.check("door-ring: entire drawn footprint outside 40m", nearest.distance_to(existing.at) > Rules.RING_M)
-			t.check("door to existing door minimum", door.distance_to(existing.at) >= Rules.DOOR_DOOR_M)
+			t.check("door to existing door minimum, and only the ring to a thing without a door", door.distance_to(existing.at) >= existing["apart"])
 		for other in specs:
 			if other != spec:
 				var od: Vector2 = other.at + Vector2(other.interior.entrances[0].at[0], other.interior.entrances[0].at[1]).rotated(other.get("turn", 0) * PI * 0.5)
