@@ -2075,6 +2075,28 @@ export function idleWork(jobs, { inLane, shouldStop, run }) {
   };
 }
 
+// quirk: a solo test used to hold a whole machine, for 40 % of the time a batch spent on its tests. Beside other games
+// quirk: only its pass counts. Whatever else comes out is thrown away, and the test plays alone afterwards.
+export function soloBeside(rows, { inLane, shouldStop, run, passed, log }) {
+  const done = new Set();
+  const longestFirst = [...rows].sort((a, b) => b.ms - a.ms);
+  const { work } = idleWork(longestFirst, {
+    inLane,
+    shouldStop,
+    run: async (row) => {
+      const result = await run(row);
+      if (result.ok) {
+        done.add(row);
+        await passed(result);
+      } else if (!result.killed)
+        log(
+          `  ${row.test} did not pass beside other games (${result.reason}); it plays alone next`,
+        );
+    },
+  });
+  return { work, left: () => rows.filter((row) => !done.has(row)) };
+}
+
 export function cacheableBaseRun(run) {
   return run.exit !== null && !run.killed && !run.timedOut;
 }
@@ -3453,6 +3475,13 @@ async function runMain(registerCleanup) {
     };
   };
   const plants = idleWork(plantWork.jobs, { inLane, shouldStop, run: judgePlant });
+  const beside = soloBeside(options.ciGodotOnly ? lanePlan.solo : [], {
+    inLane,
+    shouldStop,
+    run: (row) => runGodot(sketchDir, row.test, limitFor(row.test)),
+    passed: handle,
+    log,
+  });
   const bootPromise = runBootHere
     ? runBootTask({
         inLane,
@@ -3468,13 +3497,14 @@ async function runMain(registerCleanup) {
     : Promise.resolve({ ok: true, killed: false });
   await Promise.all([
     bootPromise,
-    ...Array.from({ length: Math.min(width, queue.length + plantWork.jobs.length) }, async () => {
+    ...Array.from({ length: width }, async () => {
       await worker();
+      await beside.work();
       await plants.work();
     }),
   ]);
   if (bootFailed) finish();
-  for (const row of lanePlan.solo) {
+  for (const row of options.ciGodotOnly ? beside.left() : lanePlan.solo) {
     if (shouldStop()) break;
     await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }

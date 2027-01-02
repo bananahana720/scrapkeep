@@ -69,6 +69,7 @@ import {
   settleLedgerFlake,
   indexFromFiles,
   idleWork,
+  soloBeside,
   lanePool,
   nodeTestsFor,
   selectStage1NodeTests,
@@ -1202,6 +1203,47 @@ test("planted faults run in the lanes the tests leave free, and stop with them",
   });
   await Promise.all([cut.work(), cut.work()]);
   assert.deepEqual(cut.results(), ["a"]);
+});
+
+test("solo tests play beside others, and only a pass counts there: every other one is left to play alone", async () => {
+  const rows = ["passes", "red", "slow", "script error"].map((test, at) => ({ test, ms: at }));
+  const results = {
+    passes: { ok: true },
+    red: { ok: false, reason: "1 check red" },
+    slow: { ok: false, timedOut: true, reason: "timed out" },
+    "script error": { ok: false, scriptErrors: 1, reason: "GDScript error" },
+  };
+  const order = [];
+  const passed = [];
+  const said = [];
+  let live = 0;
+  let peak = 0;
+  const beside = soloBeside(rows, {
+    inLane: lanePool(2),
+    shouldStop: () => false,
+    run: async (row) => {
+      order.push(row.test);
+      peak = Math.max(peak, ++live);
+      await new Promise((resolve) => setImmediate(resolve));
+      live--;
+      return { test: row.test, ...results[row.test] };
+    },
+    passed: async (result) => passed.push(result.test),
+    log: (line) => said.push(line),
+  });
+  await Promise.all([beside.work(), beside.work()]);
+  assert.deepEqual(order, ["script error", "slow", "red", "passes"]);
+  assert.equal(peak, 2);
+  assert.deepEqual(passed, ["passes"]);
+  assert.deepEqual(
+    beside.left().map((row) => row.test),
+    ["red", "slow", "script error"],
+  );
+  assert.equal(said.length, 3);
+
+  const stopped = soloBeside(rows, { inLane: lanePool(1), shouldStop: () => true });
+  await stopped.work();
+  assert.deepEqual(stopped.left(), rows, "a run that was stopped claims no pass");
 });
 
 test("runBootTask overlaps with parallel tests in lanePool and stops queued work cleanly on boot failure", async () => {
