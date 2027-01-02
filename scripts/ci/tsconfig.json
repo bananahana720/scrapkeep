@@ -17,5 +17,10 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["scripts/**/*.ts", "tools/**/*.ts", "tests/**/*.ts", ".agents/**/*.ts"]
+  "include": [
+    "../../scripts/**/*.ts",
+    "../../tools/**/*.ts",
+    "../../tests/**/*.ts",
+    "../../.agents/**/*.ts"
+  ]
 }
