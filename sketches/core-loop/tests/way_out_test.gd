@@ -205,8 +205,9 @@ func _rides(place: String, hz: int) -> Array[Callable]:
 
 
 func _ride_part(place: String, hz: int, part: int) -> void:
+	var row: Dictionary = PLACES[place]
 	Engine.physics_ticks_per_second = hz
-	if part == 0 and PLACES[place].has("sees") and not planted:
+	if part == 0 and row.has("sees") and not planted:
 		await _sees(place, hz)
 	if "--sees" in OS.get_cmdline_user_args():
 		return
