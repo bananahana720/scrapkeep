@@ -13,14 +13,15 @@ extends SceneTree
 #   (e) the music counts the rings, and a spill ends its count;
 #   (f) each hoop carries what its ring adds, to its elite and on to the pot. When an elite leaves, the first prizes are
 #       the ones in play again. A spill throws them out in their hoops, and after a while they are gone. A third prize in
-#       one hoop hangs over the first, clear of both, and large enough to tell what it is;
+#       one hoop is as large as the first and has a dark edge; the two share the hoop, clear of each other and of the neighbours;
 #   (g) a cord ties each hoop that was rung to the pot, never red as an attack is, until the pot is spilled or paid;
 #   (h) a prize without a shape leaves its hoop empty and the bell as good as ever;
 #   (i) an elite's hoop hangs over all that is seen of it, in the place of the mark that elites wear, which is hidden;
 #   (j) the elites of one yard land well apart, and every wave lands on the same spots as the first;
 #   (k) each cord has a dark edge, wider than the cord and behind it;
 #   (l) once the pot would pay something else, the hoops show that within half a second, each ring's in its own hoop, on
-#       the bell, over an elite and over the pot. A change just before the payment is shown before it is paid.
+#       the bell, over an elite and over the pot. A change just before the payment is shown before it is paid. A third
+#       prize that comes or goes so moves the first aside or back and the row with it, its edge as wide on any mesh.
 
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const Audio := preload("res://src/presentation/audio.gd")
@@ -146,6 +147,8 @@ class Changing:
 	extends Build
 	# What the prizes are called from now on, until it has been told.
 	var change := ""
+	# How large the mesh of a third prize is then, 0 for none.
+	var active_m := 0.0
 	var look := Callable()
 	var seen_at_payment := {}
 
@@ -154,7 +157,12 @@ class Changing:
 			return []
 		var called := change
 		change = ""
-		return [[_shape("%s one" % called)], [_shape("%s two" % called)], [_shape("%s three" % called)]]
+		var third: Array[Mesh] = [_shape("%s three" % called)]
+		if active_m > 0.0:
+			var active := _shape("active") as BoxMesh
+			active.size = Vector3.ONE * active_m
+			third.append_array([_shape("core"), active])
+		return [[_shape("%s one" % called)], [_shape("%s two" % called)], third]
 
 	func overtime_paid(at: Vector3, count: int) -> void:
 		super(at, count)
@@ -200,7 +208,7 @@ func _run() -> void:
 	await _all_gone()
 	await _hoops()
 	await _prizes()
-	_third_prize()
+	await _third_prize()
 	await _prizes_after_one_left()
 	await _thrown()
 	await _cords()
@@ -209,6 +217,7 @@ func _run() -> void:
 	_apart()
 	_edges()
 	await _changed()
+	await _pair_changed()
 	await _ram()
 	_music()
 	quit(_t.verdict())
@@ -336,17 +345,52 @@ func _third_prize() -> void:
 	_ctx.build.with_active = true
 	_offer()
 	_ctx.build.with_active = false
+	await _ticks(SETTLES)
 	var places := {}
+	var edge: StandardMaterial3D = null
 	for hoop in _seen():
 		for prize: MeshInstance3D in hoop.get_children():
 			places[prize.mesh.resource_name] = prize.transform * prize.mesh.get_aabb()
+			if prize.mesh.resource_name == "active":
+				edge = prize.material_overlay as StandardMaterial3D
 	_t.check("(f) a hoop holds three prizes", places.has_all(["three", "core", "active"]), str(places.keys()))
+	var first: AABB = places.get("three", AABB())
 	var second: AABB = places.get("core", AABB())
 	var third: AABB = places.get("active", AABB())
-	var first: AABB = places.get("three", AABB())
-	_t.check("(f) the third hangs over the first", third.position.y > first.end.y, "%s, %s" % [third, first])
-	_t.check("(f) and clear of the second", third.has_volume() and not third.intersects(second), "%s, %s" % [third, second])
-	_t.check("(f) at more than half the first's size", third.size.x > 0.5 * first.size.x, "%s, %s" % [third, first])
+	_t.check("(f) the third is as large as the first", third.has_volume() and third.size.is_equal_approx(first.size), "%s, %s" % [third, first])
+	_t.check("(f) and clear of both", not third.intersects(second) and not third.intersects(first), "%s, %s, %s" % [third, second, first])
+	_t.check("(f) the two share the middle of the hoop", is_zero_approx(third.get_center().x + first.get_center().x), "%s, %s" % [third, first])
+	_t.check("(f) it has a dark edge", edge != null and edge.albedo_color.is_equal_approx(Palette.CHARCOAL) and edge.grow and edge.grow_amount > 0.0 and edge.cull_mode == BaseMaterial3D.CULL_FRONT)
+	_clear_row("at the bell")
+	# The third ring's hoop comes to lie between the other two.
+	for i in Overtime.MAX_RINGS:
+		_ring_to(Vector3(40.0, 0.0, 0.0))
+	for nth: int in [0, 2, 1]:
+		_ctx.spawner.elites[nth].fall()
+	await _ticks(SETTLES)
+	_clear_row("in the pot")
+
+
+# No prize of one hoop reaches into a prize of another, seen along the row.
+func _clear_row(where: String) -> void:
+	var spans: Array[Vector2] = []
+	for hoop in _seen():
+		var span := Vector2(INF, -INF)
+		for prize: MeshInstance3D in hoop.get_children():
+			var box := prize.transform * prize.mesh.get_aabb()
+			span.x = minf(span.x, box.position.x)
+			span.y = maxf(span.y, box.end.x)
+		spans.append(span * hoop.global_basis.get_scale().x + Vector2.ONE * hoop.global_position.dot(_along()))
+	spans.sort()
+	_t.eq("(f) three hoops hang %s" % where, spans.size(), Overtime.MAX_RINGS)
+	for i in range(1, spans.size()):
+		_t.check("(f) %s hoop %d is clear of its neighbour" % [where, i + 1], spans[i].x > spans[i - 1].y, str(spans))
+
+
+func _along() -> Vector3:
+	var eye := root.get_camera_3d()
+	var along := eye.global_basis.x if eye != null else Vector3.RIGHT
+	return Vector3(along.x, 0.0, along.z).normalized()
 
 
 func _prizes_after_one_left() -> void:
@@ -597,6 +641,40 @@ func _music() -> void:
 	_t.eq("(e) the music counts the rings", audio.set_room(0)["overtime_ring"], 2)
 	_hit(5.0)
 	_t.eq("(e) a spill ends its count", audio.set_room(0)["overtime_ring"], 0)
+
+
+func _pair_changed() -> void:
+	var usual := _ctx.build
+	var build := Changing.new()
+	_ctx.build = build
+	_offer()
+	await _ticks(SETTLES)
+	var alone := _row_m()
+	for mesh_m: float in [0.2, 5.0, 0.0]:
+		build.active_m = mesh_m
+		build.change = "new"
+		await _ticks(SHOWN_SOON + SETTLES)
+		var aside := 0.0
+		var edge_m := 0.0
+		for hoop in _seen():
+			for prize: MeshInstance3D in hoop.get_children():
+				if prize.mesh.resource_name == "new three":
+					aside = prize.position.x
+				elif prize.mesh.resource_name == "active":
+					edge_m = (prize.material_overlay as StandardMaterial3D).grow_amount * prize.scale.x
+		var pair := mesh_m > 0.0
+		_t.check("(l) the first hangs %s" % ("aside of a third of %.1f m" % mesh_m if pair else "in the middle again"), is_equal_approx(aside, Overtime.PAIR_M if pair else 0.0), str(aside))
+		_t.check("(l) and the row is %s" % ("wider" if pair else "as it was"), _row_m() > alone + 0.5 if pair else absf(_row_m() - alone) < 0.01, "%.2f m, alone %.2f m" % [_row_m(), alone])
+		if pair:
+			_t.check("(l) and the edge is as wide as ever", is_equal_approx(edge_m, Overtime.PRIZE_EDGE_M), "%.3f m" % edge_m)
+			_clear_row("after a change")
+	_ctx.build = usual
+
+
+# From the middle of the first hoop in sight to that of the last.
+func _row_m() -> float:
+	var spots := _seen().map(func(hoop: MeshInstance3D) -> float: return hoop.global_position.dot(_along()))
+	return spots.max() - spots.min()
 
 
 func _ram() -> void:

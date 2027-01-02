@@ -85,10 +85,12 @@ const PRIZE_UP := 0.85
 # So often the hoops are held against what the pot pays now.
 const PRIZE_LOOK_S := 0.25
 const SECOND_SIZE := 0.17
-# A second prize of one ring hangs to its right, a third one over it.
+# A second prize of one ring hangs to its right.
 const SECOND_ASIDE := Vector3(0.75, 0.4, 0.0)
-const THIRD_SIZE := 0.26
-const THIRD_OVER := Vector3(0.0, 2.3, 0.0)
+# A third one is as large as the first. The two share the hoop, so each moves this far from its middle.
+const PAIR_M := 0.88
+# The dark edge round the third, which can be as pale as the wall behind it.
+const PRIZE_EDGE_M := 0.08
 const HOOP_ON_BELL := 1.7
 const HOOP_ON_ELITE := 2.2
 const HOOP_OVER_M := 0.9
@@ -645,7 +647,6 @@ func _build_props() -> void:
 		b_mat.metallic = 0.78
 		hoop.material_override = b_mat
 		_props.add_child(hoop)
-		hoop.global_position = _row_spot(_bell_hook(), i, MAX_RINGS, HOOP_ON_BELL)
 		hoop.scale = Vector3.ONE * HOOP_ON_BELL
 		_bell_hoops.append(hoop)
 
@@ -674,6 +675,8 @@ func _build_props() -> void:
 	if build != null and build.has_method("overtime_shapes"):
 		_prizes = build.call("overtime_shapes")
 	_lay_prizes()
+	for i in _bell_hoops.size():
+		_bell_hoops[i].global_position = _row_spot(_bell_hook(), i, _bell_hoops, HOOP_ON_BELL)
 
 	_pot_post = Node3D.new()
 	_pot_post.name = "PotPost"
@@ -1014,10 +1017,22 @@ func _pot_hook() -> Vector3:
 	return _pot_post.global_position + Vector3.UP * (LID_UP_M * _pot_size() + ROW_OVER_LID_M)
 
 
-func _row_spot(middle: Vector3, nth: int, of: int, size: float) -> Vector3:
+func _row_spot(middle: Vector3, nth: int, row: Array[MeshInstance3D], size: float) -> Vector3:
 	var eye := get_viewport().get_camera_3d()
 	var along := eye.global_basis.x if eye != null else Vector3.RIGHT
-	return middle + Vector3(along.x, 0.0, along.z).normalized() * (float(nth) - (of - 1) * 0.5) * size * ROW_GAP
+	var wide := 0.0
+	var at := 0.0
+	for i in row.size():
+		var room := ROW_GAP + (2.0 * PAIR_M if _holds_pair(row[i]) else 0.0)
+		if i == nth:
+			at = wide + room * 0.5
+		wide += room
+	return middle + Vector3(along.x, 0.0, along.z).normalized() * (at - wide * 0.5) * size
+
+
+func _holds_pair(hoop: MeshInstance3D) -> bool:
+	var which: int = _prize_of.get(hoop, -1)
+	return which >= 0 and _prizes[which].size() > 2 and _prizes[which][2] != null
 
 
 # From the first prize on: what is in the pot, then what the standing elites carry, then what the bell keeps.
@@ -1043,7 +1058,7 @@ func _fill_hoop(hoop: MeshInstance3D, which: int) -> void:
 		var prize := MeshInstance3D.new()
 		prize.name = "Prize%d" % (nth + 1)
 		prize.mesh = _prizes[which][nth]
-		var size: float = [PRIZE_SIZE, SECOND_SIZE, THIRD_SIZE][mini(nth, 2)]
+		var size := SECOND_SIZE if nth == 1 else PRIZE_SIZE
 		var box := prize.mesh.get_aabb()
 		var wide := box.get_longest_axis_size()
 		# A flat one stands on its edge.
@@ -1053,8 +1068,20 @@ func _fill_hoop(hoop: MeshInstance3D, which: int) -> void:
 		elif box.get_longest_axis_index() == Vector3.AXIS_Z:
 			prize.rotation.y = PI * 0.5
 		prize.scale = Vector3.ONE * size * PRIZE_WIDE_M / maxf(wide, 0.01)
-		prize.position = [Vector3.UP * PRIZE_UP, SECOND_ASIDE, THIRD_OVER][mini(nth, 2)]
+		prize.position = SECOND_ASIDE if nth == 1 else Vector3.UP * PRIZE_UP
+		if _holds_pair(hoop):
+			prize.position.x += -PAIR_M if nth == 2 else PAIR_M
+		if nth == 2:
+			prize.material_overlay = _edge_round(PRIZE_EDGE_M / prize.scale.x)
 		hoop.add_child(prize)
+
+
+func _edge_round(metres: float) -> StandardMaterial3D:
+	var dark := Palette.unshaded(Palette.CHARCOAL)
+	dark.cull_mode = BaseMaterial3D.CULL_FRONT
+	dark.grow = true
+	dark.grow_amount = metres
+	return dark
 
 
 # What the pilot got elsewhere since the offer can change what the pot pays. Then the hoops show that.
@@ -1076,13 +1103,13 @@ func _pot_size() -> float:
 
 func _move_hoops(delta: float) -> void:
 	for i in _bell_hoops.size():
-		_move_hoop(_bell_hoops[i], _row_spot(_bell_hook(), i, _bell_hoops.size(), HOOP_ON_BELL), HOOP_ON_BELL, delta)
+		_move_hoop(_bell_hoops[i], _row_spot(_bell_hook(), i, _bell_hoops, HOOP_ON_BELL), HOOP_ON_BELL, delta)
 	for elite in _elites:
 		var body := elite.body()
 		if body != null:
 			_move_hoop(elite.hoop, body.global_position + Vector3.UP * elite.up, HOOP_ON_ELITE, delta)
 	for i in _pot_hoops.size():
-		_move_hoop(_pot_hoops[i], _row_spot(_pot_hook(), i, _pot_hoops.size(), HOOP_ON_POT), HOOP_ON_POT, delta)
+		_move_hoop(_pot_hoops[i], _row_spot(_pot_hook(), i, _pot_hoops, HOOP_ON_POT), HOOP_ON_POT, delta)
 	_tie_cords()
 	for hoop: MeshInstance3D in _spilled:
 		_drop_hoop(hoop, delta)
