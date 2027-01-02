@@ -257,3 +257,18 @@ test("the change goes out and comes back byte for byte, with the right to run", 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("of the checks a batch names, the quickest is tried first, and all of them before the tests it edits", () => {
+  const at = (name) => `sketches/core-loop/tests/${name}_test.gd`;
+  const lamp = {
+    file: "sketches/core-loop/src/lamp.gd",
+    status: "M",
+    old: "var a = 1",
+    now: "var a = 2",
+  };
+  const own = { file: at("own"), status: "M", old: "", now: "" };
+  const seconds = { [at("long")]: 515, [at("short")]: 6, [at("own")]: 1 };
+  const commits = [{ text: "a\n\nCheck: long_test\nCheck: short_test", files: [lamp.file] }];
+  const { tries } = planProof([lamp, own], commits, { ms: (file) => seconds[file] });
+  assert.deepEqual(tries, [at("short"), at("long"), at("own")]);
+});

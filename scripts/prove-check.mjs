@@ -13,7 +13,7 @@ const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --godot]
 Proves that a change to game or tool code has a check. It takes the change out, keeps the tests, and runs the check:
 it has to turn red. The change comes back in afterwards, also when a run is stopped with Ctrl-C.
 
-The check is a test this change adds or edits; one that notices is enough. Is the code covered by an older one, name it in a commit message:
+The check is a test this change adds or edits; one that notices is enough. Named ones go first, the quickest of them before the others. Is the code covered by an older one, name it in a commit message:
   Check: tests/warden_solid_test.gd
   Check: scripts/sketch-lint.test.mjs
   Check: sketch:lint
@@ -171,7 +171,10 @@ export function planProof(
       (a, b) => Number(b.status === "A") - Number(a.status === "A") || ms(a.file) - ms(b.file),
     )
     .map(({ file }) => file);
-  return { state: "own", code, bare, why, tries: [...new Set([...named, ...tries])] };
+  // quirk: one that notices is enough, so the quickest named one goes first. A batch names dozens in no order, and one of
+  // quirk: nine minutes, played with and without the change, once held its gate for 23 minutes.
+  const quickestFirst = named.toSorted((a, b) => ms(a) - ms(b));
+  return { state: "own", code, bare, why, tries: [...new Set([...quickestFirst, ...tries])] };
 }
 
 const few = (files) => {
