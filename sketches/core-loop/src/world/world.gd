@@ -20,6 +20,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
+const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const Director := preload("res://src/world/director.gd")
 const Horde := preload("res://src/world/horde.gd")
 const HordeCrowd := preload("res://src/world/horde_crowd.gd")
@@ -2674,7 +2675,7 @@ func _step_director(delta: float) -> void:
 		director.build = ctx.spawner.build_read()
 	_director_scan_tick += 1
 	_hold_crowd()
-	if _director_alive_cached < 0 or _director_alive_cached <= 24 or (_director_scan_tick % 6) == 0 or not director.arrivals.is_empty():
+	if _director_alive_cached <= CrowdPace.FROM or (_director_scan_tick % (6 if _director_alive_cached > CrowdPace.HORDE_FROM else 3)) == 0 or not director.arrivals.is_empty():
 		_director_alive_cached = director_held(true)
 	_look_for_packs()
 	if director.needs_room(_director_alive_cached):
