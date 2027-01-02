@@ -31,11 +31,13 @@ const CALLERS := {
 	"caisson_crew": {"hands": "keeper", "icon": "res_heft", "color": Palette.STEEL},
 	"roost_crew": {"hands": "keeper", "icon": "obj_gate", "color": Palette.SANDSTONE},
 	"crown_watch": {"hands": "keeper", "icon": "res_difficulty", "color": Palette.LEDGER_CREAM},
+	"kiln_crew": {"hands": "keeper", "icon": "obj_scrapper", "color": Palette.RUST},
 	"unsigned": {"hands": "keeper", "icon": "cls_patch", "color": Palette.STEEL},
 	"patch": {"hands": "keeper", "icon": "cls_patch", "color": Palette.TURQUOISE},
 	"brindle": {"hands": "fleet", "icon": "fac_fleet", "color": Palette.BRASS},
 	"waking": {"hands": "works", "icon": "fac_reactor", "color": Palette.AMBER},
 	"mind": {"hands": "works", "icon": "fac_mind", "color": Palette.ANCIENT},
+	"governor": {"hands": "works", "icon": "obj_tri_terminal", "color": Palette.ICE},
 }
 
 static var reduced_motion := false

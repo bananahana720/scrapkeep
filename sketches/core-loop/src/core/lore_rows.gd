@@ -13,6 +13,7 @@ const SPEAKERS := {
 	"sable": "Sable", "rivet": "Rivet", "kest": "Kest", "tarn": "Tarn", "tally": "Tally", "cannon": "Cannon",
 	"dig_crew": "Dig crew", "bench_crew": "Bench crew", "caisson_crew": "Caisson crew",
 	"roost_crew": "Roost crew", "crown_watch": "Crown watch",
+	"kiln_crew": "Kiln crew", "governor": "The Governor",
 	"waking": "The Waking", "patch": "Patch", "unsigned": "Unsigned",
 }
 
@@ -27,6 +28,7 @@ const WORLD_SITE_CREWS := {
 	"1-1": "pump_crew", "1-2": "flume_crew",
 	"2-1": "dig_crew", "2-2": "caisson_crew",
 	"3-1": "roost_crew", "3-2": "crown_watch",
+	"4-1": "kiln_crew", "4-2": "kiln_crew",
 }
 const WORLD_SPEAKER_ALIASES := {
 	"Deck crew": "roost_crew",
@@ -755,8 +757,10 @@ const WAKING_INTRO_CARD := {
 }
 
 
-# What Moss says first in a park with this landmark, after everybody's hello. Empty: nothing.
-static func arrival_line(landmark_kind: String) -> Dictionary:
+# What Moss says first in a park with this landmark or map id, after everybody's hello. Empty: nothing.
+static func arrival_line(landmark_kind: String, map_id := "") -> Dictionary:
+	if map_id != "" and WORLD_FOUR_COLD_OPEN.has(map_id):
+		return WORLD_FOUR_COLD_OPEN[map_id]
 	return WORLD_TWO_COLD_OPEN.get(landmark_kind, WORLD_THREE_COLD_OPEN.get(landmark_kind, {}))
 
 
@@ -774,6 +778,25 @@ const WORLD_THREE_COLD_OPEN := {
 		"zone": "3-2",
 		"speaker": "Moss",
 		"line": "Storm's in. The lightning has started keeping time.",
+		"skippable": true,
+		"duration_s": 3.4,
+	},
+}
+
+const WORLD_FOUR_COLD_OPEN := {
+	"park_kilns": {
+		"id": "lore.kilns.cold_open",
+		"zone": "4-1",
+		"speaker": "Moss",
+		"line": "Kilns are lit on a timer. Nobody here sets timers.",
+		"skippable": true,
+		"duration_s": 3.4,
+	},
+	"park_track": {
+		"id": "lore.track.cold_open",
+		"zone": "4-2",
+		"speaker": "Moss",
+		"line": "One clean groove to the bowl. Keep your own steering.",
 		"skippable": true,
 		"duration_s": 3.4,
 	},
@@ -926,6 +949,22 @@ const WORLD_CALLS := [
 		"text": ["Thank you. I had hoped you would say yes.", "Your seat is ready. Your return time stays blank."]},
 	{"id": "call.highdraft.patch_ult", "on": "ultimate_landed", "at_least": [2, 3], "world": 3, "speaker": "patch", "requires_chapter": "patch.ch2",
 		"text": ["Played dead through that one. Very comfortable.", "Is it over? I was pretending."]},
+	{"id": "call.embers.warden_kilns", "on": "beacon_unsealed", "arg": [0, 7], "world": 4, "speaker": "kiln_crew",
+		"text": ["Kiln gates open. The timer just filed a formal complaint.", "Way through the kilns is clear. Keep off its neat track."]},
+	{"id": "call.embers.warden_track", "on": "beacon_unsealed", "arg": [0, 8], "world": 4, "speaker": "kiln_crew",
+		"text": ["Last gate's open. The Governor's bowl waits past the arch.", "Track is open. Don't let it steer for you in there."]},
+	{"id": "call.embers.camp", "on": "activity_done", "arg": [0, "enemy_camp"], "world": 4, "speaker": "kiln_crew",
+		"text": ["Kiln post quiet. Their checklists are blowing into the ash.", "Outpost cleared. First unplanned silence on this shift."]},
+	{"id": "call.embers.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 4, "speaker": "governor",
+		"text": ["Manual relay override logged. Efficiency fell nine percent. Regrettable.", "You reclaimed a noisy channel. Silence would have served you better."]},
+	{"id": "call.embers.gamble", "on": "trade_taken", "arg": [0, "trade_risk"], "world": 4, "speaker": "governor",
+		"text": ["Unhedged variance accepted. This is why living beings need rails.", "A gamble near my kilns. Your expected outcome is untidy."]},
+	{"id": "call.embers.kindness", "on": "trade_taken", "arg": [0, "trade_safe"], "world": 4, "speaker": "governor",
+		"text": ["Measured choice. You are almost ready to stop choosing altogether.", "Predictable compliance detected. I have reserved a smooth groove."]},
+	{"id": "call.embers.low_hull", "on": "player_hit", "when": "low_hull", "world": 4, "speaker": "moss",
+		"text": ["Hull's running thin in that heat. Mind the last seal.", "Getting warm in there, love. Don't let it take the wheel."]},
+	{"id": "call.embers.patch_ult", "on": "ultimate_landed", "at_least": [2, 3], "world": 4, "speaker": "patch", "requires_chapter": "patch.ch2",
+		"text": ["Splice held through the ash. Governor hates unscheduled sparks.", "Cut its neat wire right across the kiln. Still napping."]},
 ]
 
 const CAMP_EXCHANGES := [

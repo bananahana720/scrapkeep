@@ -64,6 +64,7 @@ const ROWS := {
 	"heat_cook_off": "Your own shell went off. Let it cool. Same as pie.",
 	"lightning": "Lightning, now. Keep off the mark it draws first.",
 	"cut_governor": "You stopped, and that thing on you bites. Keep rolling.",
+	"great_ball": "That big stone only knows its groove. Shove it off the line from the side.",
 }
 
 const BY_THREAT := {
@@ -76,6 +77,8 @@ const BY_OWNER := {
 	"brindle_": "He had you, the old crook. He's open right after he misses.",
 	"mind_": "It hits where you were going. Go somewhere daft.",
 	"waking_": "It's big, so it's slow. Watch the floor, then move.",
+	"great_": "It wants one tidy groove. Push from the side and spoil its arithmetic.",
+	"governor_": "It hates a crooked line. Give it two crooked lines at once.",
 }
 const PLAIN := "Didn't see what got you. The floor lights up first. Watch the floor."
 

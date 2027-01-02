@@ -1252,7 +1252,8 @@ func _facts() -> void:
 
 # Where each crew works: its park and the act.
 const HOMES := {"pump_crew": ["park_dam", 1], "flume_crew": ["park_flume", 1], "dig_crew": ["park_pit", 2],
-	"caisson_crew": ["park_sinkhole", 2], "roost_crew": ["park_islands", 3], "crown_watch": ["park_crown", 3]}
+	"caisson_crew": ["park_sinkhole", 2], "roost_crew": ["park_islands", 3], "crown_watch": ["park_crown", 3],
+	"kiln_crew": ["park_kilns", 4]}
 
 
 # Play almost never gives 40 quiet seconds: a crew's own rows must get said about what the ball does.

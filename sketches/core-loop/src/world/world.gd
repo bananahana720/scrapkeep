@@ -2169,8 +2169,21 @@ func _on_rogue_beaten_off(at: Vector3, scrap: int) -> void:
 
 
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
+	var ctx_obj: Object = ctx
+	var stages_obj: Object = ctx_obj.get("stages") if ctx_obj != null else null
+	var run_obj: Object = ctx_obj.get("run") if ctx_obj != null else null
+	var stage_dict: Dictionary = stages_obj.call("of", run_obj.get("stage")) if stages_obj != null and run_obj != null else {}
+	var place := String(stage_dict.get("map", ""))
+	var body_row: Dictionary = body.get("row")
+	var fact_name := String(body_row.get("fact", ""))
 	if wound != "":
-		RunFacts.note(ctx.run, String(body.row.fact) + "_mark", wound)
+		RunFacts.note(ctx.run, fact_name + "_mark", wound, place)
+	RunFacts.note(ctx.run, fact_name + "", "spared", place)
+	RunFacts.note(ctx.run, "rival_spared", true, place)
+	var ev_val: Variant = ctx_obj.get("events") if ctx_obj != null else null
+	if not body_row.has("script") and ev_val is GameEvents:
+		var ev: GameEvents = ev_val
+		ev.moment_seen.emit("rogue_left", {"by": fact_name})
 	if rogue == body:
 		if body.sent_home:
 			rogue_plan = _rogue_met.merged({"kept": body.keeps()}, true)
@@ -2178,6 +2191,16 @@ func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
 
 
 func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
+	var ctx_obj: Object = ctx
+	var stages_obj: Object = ctx_obj.get("stages") if ctx_obj != null else null
+	var run_obj: Object = ctx_obj.get("run") if ctx_obj != null else null
+	var stage_dict: Dictionary = stages_obj.call("of", run_obj.get("stage")) if stages_obj != null and run_obj != null else {}
+	var place := String(stage_dict.get("map", ""))
+	var body_row: Variant = body.get("row") if body != null else null
+	if body_row is Dictionary:
+		var row_dict: Dictionary = body_row
+		if row_dict.has("fact"):
+			RunFacts.note(ctx.run, String(row_dict.get("fact", "")) + "", "finished", place)
 	if rogue == body:
 		rogue = null
 		ctx.given.take(ROGUE)

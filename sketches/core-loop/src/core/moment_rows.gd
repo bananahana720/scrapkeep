@@ -66,7 +66,7 @@ const ROWS := {
 	"bell_answer": {"rank": 72, "wait": 8.0, "set_piece": true},
 	"trail_ridden": {"rank": 73, "wait": 12.0, "set_piece": true},
 	"supper": {"rank": 71, "wait": 30.0, "set_piece": true},
-	"radio_back": {"rank": 76, "wait": 4.0, "set_piece": true},
+	"radio_back": {"rank": 76, "wait": 6.0, "in_fight": true, "set_piece": true, "alone": true},
 	"present_used": {"rank": 56, "wait": 4.0, "set_piece": true},
 	"stepped_aside": {"rank": 42, "wait": 2.0, "set_piece": true},
 	"pack_offshift": {"rank": 58, "wait": 4.0, "set_piece": true, "words": 8},
@@ -123,7 +123,7 @@ const CHANGED_BY := {"sable": "sable.speech.4", "rivet": "rivet.story.4", "canno
 	"kest": "kest.story.4", "tarn": "tarn.story.6", "tally": "tally.story.5", "patch": "patch.story.6"}
 
 # Speakers of the other side who also have words outside their fight, where their thing stands.
-const ROAMING := ["brindle"]
+const ROAMING := ["brindle", "governor"]
 
 # What a line may still owe with "not_yet=", in the order it is owed, one an evening.
 const QUESTIONS := ["where", "cages", "knock", "horn", "runner"]
@@ -137,4 +137,4 @@ const CARRIED := ["count", "move", "step", "phase", "pilot_moment", "place", "by
 
 # Speakers who have words while there is a fight on, by their id up to the first "_". A new
 # voice from outside goes here.
-const OTHER_SIDE := ["brindle", "waking", "mind", "fleet"]
+const OTHER_SIDE := ["brindle", "waking", "mind", "governor", "fleet"]

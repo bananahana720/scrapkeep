@@ -1007,7 +1007,7 @@ func _arrival() -> Array:
 	var map = terrain.map() if terrain != null else null
 	if map == null or not "park" in map:
 		return []
-	var line := LoreRows.arrival_line(String(map.park.get("landmark", {}).get("kind", "")))
+	var line := LoreRows.arrival_line(String(map.park.get("landmark", {}).get("kind", "")), String(map.park.get("map", "")))
 	return [] if line.is_empty() else [line]
 
 

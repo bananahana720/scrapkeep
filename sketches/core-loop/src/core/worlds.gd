@@ -51,8 +51,8 @@ const HELD_ROWS := [
 ]
 # Its script comes with the table that has the stages (game.gd). "quiet_end": no caption and no music after it. "pack": the band that plays, instead of the one of "music".
 const HELD_BOSSES := {
-	"great": {"name": "The Great Ball", "title": "", "big_hit": 1.6, "kind": "great",
-		"music": "mind", "pack": "2-2", "built": false, "bar": {"closed": true}, "quiet_end": true, "seen": "all_home", "victory": "", "epitaph": "The great ball."},
+	"great": {"name": "The Governor", "title": "", "big_hit": 1.6, "kind": "great",
+		"music": "mind", "pack": "2-2", "built": false, "bar": {"closed": true}, "quiet_end": true, "seen": "all_home", "victory": "", "epitaph": "The schedule stops where two wheels climb together."},
 }
 
 # How the bar of a begun fight leaves the screen: the ball farther than `leave_m` from the machine's home

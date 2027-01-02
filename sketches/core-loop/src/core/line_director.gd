@@ -22,8 +22,8 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 const MOMENTS := MomentRows.ROWS
 
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
-const CREWS := ["pump_crew", "flume_crew", "dig_crew", "caisson_crew", "roost_crew", "crown_watch"]
-const BOSSES := ["brindle", "waking", "mind"]
+const CREWS := ["pump_crew", "flume_crew", "dig_crew", "caisson_crew", "roost_crew", "crown_watch", "kiln_crew"]
+const BOSSES := ["brindle", "waking", "mind", "governor"]
 const OTHER_SIDE := MomentRows.OTHER_SIDE
 
 const REST_MIN := 30.0

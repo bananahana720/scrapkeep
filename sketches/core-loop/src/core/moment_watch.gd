@@ -19,8 +19,8 @@ const AppShell := preload("res://src/core/app_shell.gd")
 
 # The boss at the end of each world, by the id its lines speak under, and the place its arena
 # is to a line.
-const BOSSES := {1: "brindle", 2: "waking", 3: "mind"}
-const ARENAS := {1: "park_slag_bowl", 2: "park_waking_floors", 3: "park_mind_floor"}
+const BOSSES := {1: "brindle", 2: "waking", 3: "mind", 4: "governor"}
+const ARENAS := {1: "park_slag_bowl", 2: "park_waking_floors", 3: "park_mind_floor", 4: "park_great_bowl"}
 # The rival machines, and the number a line knows each by.
 const RIVALS := {"rogue_crane": "rival_1", "rogue_skip": "rival_2", "rogue_tender": "rival_3"}
 # The moves a line about a habit names.
@@ -129,7 +129,10 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	logging = game.get("test_mode") == true or AppShell.flag_value("--agent-play=", "", true) != ""
 	director.picked.connect(func(id: String, moment: String): _log("[said] %s %s" % [id, moment]))
 	director.dropped.connect(func(moment: String, why: String): _log("[silent] %s %s" % [moment, why]))
-	events.boss_arena_entered.connect(func(): _boss_phase = 1)
+	events.boss_arena_entered.connect(func():
+		_boss_phase = 1
+		if BOSSES.get(_world(), "") == "governor":
+			notice("boss_beat", {"phase": 1}))
 	events.stage_content_cleared.connect(func(reason: String):
 		if reason == "arena_retry":
 			director.drop_held("left"))
@@ -302,6 +305,18 @@ func step(delta: float) -> void:
 	var boss = _game.ctx.boss if "boss" in _game.ctx else null
 	if is_instance_valid(boss) and boss.has_method("seating") and boss.seating() > 0.0:
 		_end_fight_lines()
+	var boss_obj: Object = boss
+	var flow_obj: Object = _game.flow
+	if BOSSES.get(_world(), "") == "governor" and is_instance_valid(boss_obj) and flow_obj != null and String(flow_obj.call("state_name")) == "boss":
+		var gfight_val: Variant = boss_obj.get("fight")
+		if gfight_val is Object:
+			var gfight: Object = gfight_val
+			if gfight.has_method("over") and bool(gfight.call("over")):
+				_end_fight_lines()
+			elif int(boss_obj.get("phase")) == 4 and _boss_phase < 4:
+				_boss_phase = 4
+				director.forget("boss_cue", "left")
+				notice("boss_beat", {"phase": "defeat"})
 	var row := director.step(delta, _glance() if director.waiting() else {})
 	_first_words_next = director.first_words_next({"pilot": _pilot(), "whole": _scene})
 	if row.is_empty():
@@ -721,7 +736,8 @@ func _on_boss_defeated() -> void:
 		LineMemory.cleared(memory, _place(), boss)
 		RunFacts.note(_run(), boss + "_beaten", true, _place())
 		_keep(false)
-		_farewell(boss)
+		if boss != "governor":
+			_farewell(boss)
 
 
 # The boss's last word is chosen where it fell, and waits out the victory for the next park.

@@ -41,7 +41,7 @@ const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": 
 	"crew_numbers": "crew_scores", "crew_rammed": "crew_rammed", "crew_gift": "crew_pays"}
 # What somebody may talk about later.
 const MOMENTS := {"join": "floats_joined", "back": "floats_back", "left": "floats_left", "barrow_beaten": "barrow_beaten", "barrow_wins": "barrow_wins",
-	"crew_numbers": "crew_scored", "crew_rammed": "crew_rammed", "judges_up": "judges_score"}
+	"crew_numbers": "crew_scored", "crew_rammed": "crew_rammed", "crew_dive": "stepped_aside", "judges_up": "judges_score"}
 # Further off nobody can tell it from the rest of the canal.
 const BARROW_FAR_M := 150.0
 const CREW_FAR_M := 150.0

@@ -28,7 +28,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const BeatRows := preload("res://src/world/beat_rows.gd")
 
-const BOSS_SCRIPTS := {"brindle": "boss/boss.gd", "waking": "boss/waking.gd", "mind": "boss/mind.gd"}
+const BOSS_SCRIPTS := {"brindle": "boss/boss.gd", "waking": "boss/waking.gd", "mind": "boss/mind.gd", "governor": "presentation/great_boss.gd"}
 # The data that names moments and facts without sending or noting them.
 const NOT_SENDERS := ["core/line_rows.gd", "core/moment_rows.gd", "core/lore_rows.gd", "core/event_kinds.gd", "core/run_facts.gd"]
 # A mismatch between a line and where it is tried weighs more than a missing source, so the
@@ -82,9 +82,6 @@ const SILENT := {
 		"fleet.lobber.trick_repeated.3", "fleet.lobber.trick_repeated.4", "fleet.mag_trapper.trick_repeated.3",
 		"fleet.plated_brute.trick_repeated.3", "fleet.plated_brute.trick_repeated.7",
 		"fleet.ramp_flipper.trick_repeated.7", "fleet.ramp_flipper.trick_repeated.8",
-	],
-	"only the meeting and the wound of a rival are noted": [
-		"moss.first_words.31", "moss.gave_away.13", "patch.gave_away.5", "tarn.gave_away.1",
 	],
 	"the game has a signal for the moment that no line hears": [
 		"fleet.chaser.pack_offshift.2", "fleet.hooker.pack_offshift.2",
@@ -402,9 +399,11 @@ func _phases(boss: String) -> Array:
 		return []
 	var out: Array = ["2", "3", "4"]
 	var entry := script.get_slice("\nfunc enter_arena(", 1).get_slice("\nfunc ", 0)
-	if entry.contains("boss_phase_changed") or entry.contains("_enter_phase(1)"):
+	var watch_code: String = _code.get("core/moment_watch.gd", "")
+	if entry.contains("boss_phase_changed") or entry.contains("_enter_phase(1)") \
+			or (boss == "governor" and watch_code.contains("\"phase\": 1")):
 		out.push_front("1")
-	if _code.get("core/moment_watch.gd", "").contains("\"2_to_3\""):
+	if watch_code.contains("\"2_to_3\""):
 		out.append(["3", "2_to_3"])
 	return out
 
