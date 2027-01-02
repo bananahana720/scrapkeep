@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,6 +7,7 @@ import test from "node:test";
 import {
   MAX_TOTAL_MS,
   bareCode,
+  halfOf,
   isToolCode,
   judgeRun,
   planProof,
@@ -14,6 +15,7 @@ import {
   readLines,
   takeOut,
 } from "./prove-check.mjs";
+import * as proof from "./prove-check.mjs";
 import { GITHUB_SLOWNESS } from "./sketch-fast.mjs";
 
 const src = "sketches/core-loop/src/rig.gd";
@@ -55,6 +57,29 @@ test("a few quick checks a batch names are tried before a long one, which is sti
   assert.ok(onGithub <= MAX_TOTAL_MS);
   const slower = planProof([lamp], [{ text, files: [lamp.file] }], { ms: (file) => ms(file) + 1 });
   assert.equal(slower.tries[0], at("long"), "nothing over the limit moves forward");
+});
+
+test("the quick checks take no slow one's turn, and no play outlasts the step", async () => {
+  const quick = Array.from({ length: 9 }, (_, i) => `q${i}`);
+  const took = (name) => (quick.includes(name) ? 28_000 : 200_000);
+  const ask = async (options) => {
+    const asked = [];
+    await prove([...quick, "slow", "slower", "last", "never"], {
+      runOne: async (name) => {
+        asked.push(name);
+        return { ok: true, ms: took(name) };
+      },
+      takeOutChange: () => () => {},
+      log: () => {},
+      quick,
+      ...options(asked),
+    });
+    return asked.slice(quick.length);
+  };
+  assert.deepEqual(await ask(() => ({})), ["slow", "slower"]);
+  assert.deepEqual(await ask((asked) => ({ isLate: () => asked.includes("slow") })), ["slow"]);
+  assert.equal(proof.playMs(900_000, 400_000, 100_000), 300_000);
+  assert.equal(proof.playMs(60_000, 400_000, 100_000), 60_000);
 });
 
 test("code needs a check of its own, a named one or a reason", () => {
@@ -280,4 +305,24 @@ test("the change goes out and comes back byte for byte, with the right to run", 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("the sketch lint is proven in the job that has every file it reads, and every check in just one job", () => {
+  assert.equal(halfOf("sketch:lint"), "lint");
+  assert.equal(halfOf("scripts/a.test.mjs"), "node");
+  assert.equal(halfOf("sketches/core-loop/tests/a_test.gd"), "godot");
+});
+
+test("--ask runs no check, --lint leaves every other check alone, and an unknown word is refused", () => {
+  const run = (...args) =>
+    spawnSync(process.execPath, ["scripts/prove-check.mjs", ...args], {
+      cwd: path.resolve(import.meta.dirname, ".."),
+      encoding: "utf8",
+    });
+  for (const half of ["--ask", "--lint"]) {
+    const { status, stdout } = run(half, "--base", "HEAD");
+    assert.equal(status, 0, half);
+    assert.doesNotMatch(stdout, /turns red|does not notice/);
+  }
+  assert.notEqual(run("--asks", "--base", "HEAD").status, 0);
 });

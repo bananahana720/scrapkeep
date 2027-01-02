@@ -183,7 +183,7 @@ func pick(i: int) -> void:
 		staged.erase(id)
 		_seat_staged()
 		message = ""
-	elif staged.size() >= game.run.companion_seats():
+	elif staged.size() >= Companion.SOCKETS:
 		message = LINE_FULL
 	elif staged.size() == 1 and Companion.family_of(staged[0]) == Companion.family_of(id):
 		message = LINE_FAMILY
@@ -302,12 +302,8 @@ func _name_of(id: String) -> String:
 
 func socket_icons() -> Array[String]:
 	var out: Array[String] = []
-	var seats: int = game.run.companion_seats()
 	for i in Companion.SOCKETS:
-		if i >= seats:
-			out.append("res_core")
-		else:
-			out.append(String(PIECE_ICONS.get(staged[i], "disc")) if i < staged.size() else "")
+		out.append(String(PIECE_ICONS.get(staged[i], "disc")) if i < staged.size() else "")
 	return out
 
 

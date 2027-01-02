@@ -104,6 +104,10 @@ var _unwatched := 0.0
 var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
 var _leaving := false
+# The moments that may be answered in a fight.
+var _fight_words: Array = MomentRows.ROWS.keys().filter(func(moment: String) -> bool:
+	var rule: Dictionary = MomentRows.ROWS[moment]
+	return rule.has("in_fight"))
 var _on_air := {}
 var _up_for := 0.0
 var _first_words_next := false
@@ -186,6 +190,10 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 		detail = {"phase": _boss_phase}.merged(detail, true)
 	if moment == "trace_seen":
 		detail = detail.merged({"things": [detail.get("by", ""), detail.get("beside", ""), detail.get("id", "")]})
+	# What may be said in a fight does not wait for a greeting to be read.
+	if moment in _fight_words:
+		@warning_ignore("unsafe_method_access")
+		_drawer.dismiss_exchange()
 	director.notice(moment, detail)
 	if moment == "beat_felt":
 		_pair("first_beat")
@@ -226,6 +234,11 @@ func _on_hush() -> void:
 # For whoever picks words of its own: true when they may go up now. See line_director.gd.
 func claim_words(id: String, needed: bool) -> bool:
 	return director.claim_words(id, needed, _scene())
+
+
+# Something that may be said in a fight waits to be said.
+func danger_due() -> bool:
+	return _fight_words.any(director.is_waiting)
 
 
 # For whoever plays a sound without words: false while somebody speaks or one has just been heard.

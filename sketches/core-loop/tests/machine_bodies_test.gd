@@ -19,6 +19,7 @@ const LineCutter := preload("res://src/combat/line_cutter.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const AnchorCrew := preload("res://src/combat/anchor_crew.gd")
 const GapNet := preload("res://src/combat/gap_net.gd")
+const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
 const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const AnchorChain := preload("res://src/combat/anchor_chain.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
@@ -31,7 +32,7 @@ const SHARES := {
 	"machine_bodies_test": [],
 	"machine_bodies_fight_test": ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "line_cutter"],
 	"machine_bodies_fight_late_test": ["burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "kite_drone", "anchor_crew"],
-	"machine_bodies_fight_last_test": ["gap_net"],
+	"machine_bodies_fight_last_test": ["gap_net", "ballast_heavy"],
 }
 
 const NEAR_TRIANGLES := 10000
@@ -56,10 +57,11 @@ const ANSWERS := {
 	"kite_drone": ["wave", "hang"],
 	"anchor_crew": ["wave", "hang"],
 	"gap_net": ["wave", "hang"],
+	"ballast_heavy": ["wave", "hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0, "tail_loader": 15.0, "toller": 15.0, "pourer": 15.0, "powder_car": 15.0, "line_cutter": 20.0, "kite_drone": 15.0, "anchor_crew": 14.0, "gap_net": 12.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0, "tail_loader": 15.0, "toller": 15.0, "pourer": 15.0, "powder_car": 15.0, "line_cutter": 20.0, "kite_drone": 15.0, "anchor_crew": 14.0, "gap_net": 12.0, "ballast_heavy": 7.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
@@ -176,8 +178,14 @@ func _bodies() -> void:
 	await _whirls_and_casts_its_anchor(false)
 	await _whirls_and_casts_its_anchor(true)
 	await _anchor_falls_back_when_broken_off()
+	await _slab_goes_over_its_head("counter_tug")
 	await _interrupted()
 	await _reduced_motion()
+	var park: Node = _game
+	park.free()
+	# Where there is an edge to go to it walks off before it slams, and where there is none it never pulls.
+	await _boot(true)
+	await _slab_goes_over_its_head("slam")
 	_game.free()
 	_game = null
 
@@ -566,7 +574,7 @@ func _sails_on_the_wind() -> void:
 
 
 func _crest_sits_on_it() -> void:
-	for kind: String in ["line_cutter", "kite_drone", "anchor_crew", "gap_net"]:
+	for kind: String in ["line_cutter", "kite_drone", "anchor_crew", "gap_net", "ballast_heavy"]:
 		var enemy := await _spawn(kind)
 		var seat := EliteAffixes.mount_y_for(kind, enemy.half_height)
 		var crest := Vector3.UP * seat
@@ -780,6 +788,43 @@ func _net_mast_warns_the_ball() -> void:
 	enemy.free()
 
 
+# The slab is the warning of the slam. The pull on its line must not look like one.
+func _slab_goes_over_its_head(attack: String) -> void:
+	var enemy := await _spawn("ballast_heavy", 6.5 if attack == "slam" else 12.0) as BallastHeavy
+	var machine: MachineBody = enemy.machine
+	var slab := machine.skeleton.find_bone("BallastSlab")
+	var home := machine.skeleton.get_bone_pose_position(slab).z
+	enemy.next_attack = attack
+	var up := 0.0
+	var fallen := INF
+	var slumped := 0
+	var upright := 0
+	var tugs := false
+	for i in 590:
+		await physics_frame
+		var high := machine.skeleton.get_bone_pose_position(slab).z - home
+		if enemy.phase == enemy.Phase.WARN:
+			tugs = enemy.warn_seconds == BallastHeavy.TUG_WARN
+			up = maxf(up, high)
+		elif enemy.spent():
+			fallen = minf(fallen, high)
+			if machine.clip in ["strike", "spent"]:
+				slumped += 1
+			else:
+				upright += 1
+		elif fallen < INF:
+			break
+		elif up > 0.0 and attack == "counter_tug" and enemy.phase != enemy.Phase.WARN and i > 300:
+			break
+	if attack == "slam":
+		_says("the ballast heavy lifts its slab over its own head to warn", up > 2.0, "%.2f m" % up)
+		_says("the slab is home again when it has slammed", fallen < 0.1, "%.2f m up" % fallen)
+		_says("it lies slumped for as long as it is open", slumped > 60 and upright == 0, "%d ticks, %d of them upright" % [slumped + upright, upright])
+	else:
+		_says("it leaves the slab where it is to pull", tugs and up < 0.2, "%.2f m, tug %s" % [up, tugs])
+	enemy.free()
+
+
 # A warning that is broken off lets the anchor fall. It ends up hanging at its side, without a jump on the way.
 func _anchor_falls_back_when_broken_off() -> void:
 	_says("a link that reaches past the mast is not thrown up", AnchorChain.droop(0.5, 1.0) == 1.0 and AnchorChain.droop(4.0, 1.0) >= 0.0, "%.1f m down" % AnchorChain.droop(4.0, 1.0))
@@ -868,7 +913,7 @@ func _same_fight(kind: String) -> void:
 	var traces := []
 	for on in [true, false]:
 		MachineBody.enabled = on
-		await _boot(kind == "pit_jaw")
+		await _boot(kind in ["pit_jaw", "ballast_heavy"])
 		if kind in ["pit_jaw", "burrower", "prop_crew"]:
 			await _ball_at_rest()
 		var enemy = await _spawn(kind, CLOSE[kind])

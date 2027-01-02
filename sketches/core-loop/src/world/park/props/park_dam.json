@@ -1912,7 +1912,7 @@
    "template": "low_brittle_rebar",
    "at": [
     -83,
-    282
+    278
    ],
    "yaw_deg": -139,
    "near": "the_eye: Rebar stubs half taken by brittlebush"
@@ -1931,8 +1931,8 @@
    "id": "low_slump_bags_70",
    "template": "low_slump_bags",
    "at": [
-    -20,
-    301
+    -13,
+    298
    ],
    "yaw_deg": 79,
    "near": "the_eye: Sandbags slumping against the bank"
@@ -1941,7 +1941,7 @@
    "id": "low_tool_roll_72",
    "template": "low_tool_roll",
    "at": [
-    -30,
+    -20,
     339
    ],
    "yaw_deg": 79,
@@ -1961,8 +1961,8 @@
    "id": "wheelhouse_yard_98",
    "template": "wheelhouse_yard",
    "at": [
-    -1,
-    -301
+    10,
+    -298
    ],
    "yaw_deg": 135,
    "near": "dome_23: The sluice crew's wheelhouse"
@@ -1982,7 +1982,7 @@
    "template": "survey_station",
    "at": [
     66,
-    270
+    282
    ],
    "yaw_deg": 55,
    "near": "the_eye: A survey crew's tent"
@@ -2101,7 +2101,7 @@
    "id": "low_brittle_rebar_148",
    "template": "low_brittle_rebar",
    "at": [
-    -41,
+    -35,
     -277
    ],
    "yaw_deg": 135,
@@ -2121,10 +2121,10 @@
    "id": "low_slump_bags_154",
    "template": "low_slump_bags",
    "at": [
-    65,
-    268
+    69,
+    259
    ],
-   "yaw_deg": 145,
+   "yaw_deg": -35,
    "near": "eye_chute_east: Sandbags slumping against the bank"
   },
   {
@@ -2161,7 +2161,7 @@
    "id": "low_peg_line_view_2",
    "template": "low_peg_line",
    "at": [
-    132,
+    152,
     342
    ],
    "yaw_deg": -69,
@@ -2312,7 +2312,7 @@
    "template": "chalk_arrow",
    "at": [
     -42,
-    -280
+    -286
    ],
    "yaw_deg": 203,
    "near": "shelf lip fork: keeper arrow"
@@ -2389,8 +2389,8 @@
   },
   {
    "at": [
-    -28,
-    -255
+    -35,
+    -248
    ],
    "id": "tool_wall_canal_3",
    "near": "slot_head: a works wall by the slot's mouth",
@@ -2720,5 +2720,5 @@
   {"id": "dam_gauge_board", "at": [-148, 510], "yaw_deg": 86, "hit_node": "Hit_needle", "hit_kind": "spin", "hit_axis": "z", "needle_full_deg": 0.0, "needle_empty_deg": 165.0},
   {"id": "dam_wash_line", "at": [148, 498], "yaw_deg": -168, "hit_node": "Hit_laundry", "hit_kind": "snap", "hit_axis": "x"}
  ],
- "pin": 3699409000
+ "pin": 953042721
 }

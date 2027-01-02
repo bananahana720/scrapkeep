@@ -4,6 +4,7 @@ extends Node3D
 # ring, arms, gun and hook are hand-built, stay level, and take the place of everything the shell's level part draws,
 # while its nodes stay where the game looks for them.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Surface := preload("res://src/presentation/character_surface.gd")
 const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
@@ -99,6 +100,8 @@ var lookout: Object = null
 # What the pilot's hands hold on to.
 var grips := Node3D.new()
 
+static var _there: Dictionary[String, bool] = {}
+
 var _rolling: Node3D
 var _stem := ""
 var _wall := {}
@@ -119,8 +122,17 @@ var _level := Node3D.new()
 var _parts: Node3D
 
 
+static func reset_for_tests() -> void:
+	_there.clear()
+
+
 static func worn(look: String, pilot: String) -> bool:
-	return look == LOOK and KITS.has(pilot) and ResourceLoader.exists(BALL % KITS[pilot])
+	if look != LOOK or not KITS.has(pilot):
+		return false
+	# Asked for every picture, and to look for a file is slow.
+	if not _there.has(pilot):
+		_there[pilot] = ResourceLoader.exists(BALL % KITS[pilot])
+	return _there[pilot]
 
 
 static func model_of(pilot: String) -> String:
@@ -256,7 +268,7 @@ static func _kept(view: Node, pod: Node) -> bool:
 static func _retire(root: Node) -> void:
 	if root is GeometryInstance3D and root.layers != 0:
 		root.set_meta("no_ink", true)
-		root.layers = 0
+		PictureLayers.put(root, 0)
 		root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -274,6 +286,7 @@ func build(stem: String, core: Node3D) -> void:
 	_level.name = "Level"
 	add_child(_level)
 	_level.add_child(grips)
+	set_notify_transform(true)
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
 		var mat := metal(view.name in [&"Seat", &"Frame"])
@@ -307,6 +320,13 @@ static func metal(lamplit: bool) -> ShaderMaterial:
 	mat.set_shader_parameter("lamp_at", LAMP_AT)
 	mat.set_shader_parameter("lamp", LAMP if lamplit else Vector3.ZERO)
 	return mat
+
+
+# Time can stand still while the ball is set down elsewhere. No _process runs then, and the shader would draw the pilot
+# at the old place.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		_follow_ball()
 
 
 func _process(delta: float) -> void:

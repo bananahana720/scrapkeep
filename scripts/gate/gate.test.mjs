@@ -33,6 +33,7 @@ import {
   parseWeekly,
   parseWindow,
   renderReceipt,
+  runToFile,
   windowNames,
   namedPool,
   testName,
@@ -102,6 +103,37 @@ test("a runner log yields one result per test and ignores import and summary lin
     { test: "b_test", ok: false, exit: "null", seconds: 360.1 },
     { test: "c_test", ok: false, exit: "null", seconds: 180 },
   ]);
+});
+
+test("a part of a long run names each red while it still plays, and keeps its whole log", async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "told-reds-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const log = [
+    "PASS sketches/core-loop res://tests/a_test.gd exit=0 12.0s",
+    "FAIL sketches/core-loop res://tests/b_test.gd exit=1 3.0s",
+    "failing lines (4 checks passed, 1 failed):",
+    "  >> [small median] 119.1 s -> FAIL",
+    "[small median] 119.1 s -> FAIL",
+    "NO VERDICT sketches/core-loop res://tests/c_test.gd, stopped after 180 s, load 64",
+  ];
+  const reds = [log[1], log[3], log[5]].map((line) => `chunk01: ${line}`);
+  const file = path.join(dir, "chunk01.log");
+  const heard = path.join(dir, "heard");
+  const told = [];
+  t.mock.method(console, "log", (line) => {
+    if (told.push(line) === reds.length) writeFileSync(heard, "");
+  });
+  const play = `process.stdout.write(${JSON.stringify(log.join("\n") + "\n")});
+    const end = Date.now() + 10000;
+    setInterval(() => {
+      if (require("node:fs").existsSync(${JSON.stringify(heard)})) process.exit(0);
+      if (Date.now() > end) process.exit(3);
+    }, 20);`;
+  const ended = await runToFile(process.execPath, ["-e", play], file, process.env);
+  t.mock.restoreAll();
+  assert.deepEqual(told, reds);
+  assert.equal(ended.exit, 0, "the reds came only after the end");
+  assert.equal(readFileSync(file, "utf8"), log.join("\n") + "\n");
 });
 
 test("a test that was red only in a shared start is named with its failed lines", () => {

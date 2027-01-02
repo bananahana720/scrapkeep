@@ -1098,8 +1098,7 @@ func _first_shell(from: Vector3, to: Vector3, bolt_radius: float, shells: Array)
 	return best
 
 
-static func custom_data(bolt: Dictionary) -> Color:
-	var dress := _dress(bolt)
+static func custom_data(bolt: Dictionary, dress := _dress(bolt)) -> Color:
 	var flow := fmod(float(bolt.get("age", 0.0)) * maxf(float(bolt.get("speed", 60.0)) / 42.0, 0.5)
 		+ float(bolt.get("phase", 0.0)), 64.0)
 	var flash_scale := 0.45 if reduce_flashes else 1.0
@@ -1184,9 +1183,10 @@ func _draw_bolts() -> void:
 	var tail := Density.SHED_STREAK_SCALE if Density.live().sheds("bolt_tails") else 1.0
 	for i in count:
 		var bolt: Dictionary = _bolts[i] if i < live_count else _spent[over + i - live_count]
-		_multimesh.set_instance_transform(i, drawn_transform(bolt, tail * float(bolt.get("spent_left", SPENT_S)) / SPENT_S))
-		_multimesh.set_instance_color(i, drawn_color(bolt, alpha))
-		_multimesh.set_instance_custom_data(i, custom_data(bolt))
+		var dress := _dress(bolt)
+		_multimesh.set_instance_transform(i, drawn_transform(bolt, tail * float(bolt.get("spent_left", SPENT_S)) / SPENT_S, dress))
+		_multimesh.set_instance_color(i, drawn_color(bolt, alpha, dress))
+		_multimesh.set_instance_custom_data(i, custom_data(bolt, dress))
 		if bolt["draw_slot"] != i:
 			_multimesh.reset_instance_physics_interpolation(i)
 			bolt["draw_slot"] = i
@@ -1218,18 +1218,17 @@ static func drawn_position(bolt: Dictionary) -> Vector3:
 	return head + offset * _merge_weight(travelled)
 
 
-static func drawn_color(bolt: Dictionary, alpha: float) -> Color:
-	return Color(_dress(bolt).tint, alpha)
+static func drawn_color(bolt: Dictionary, alpha: float, dress := _dress(bolt)) -> Color:
+	return Color(dress.tint, alpha)
 
 
-static func drawn_transform(bolt: Dictionary, tail := 1.0) -> Transform3D:
+static func drawn_transform(bolt: Dictionary, tail := 1.0, dress := _dress(bolt)) -> Transform3D:
 	var dir: Vector3 = bolt.get("vel_dir", bolt["dir"])
 	if dir.length_squared() < 1e-6:
 		dir = Vector3.FORWARD
 	else:
 		dir = dir.normalized()
 	var travelled := float(bolt.get("travelled", 0.0))
-	var dress := _dress(bolt)
 	var streak := minf(clampf(float(bolt["speed"]) * STREAK_SECONDS, MIN_STREAK, MAX_STREAK) * dress.long, maxf(0.2, travelled)) * tail
 	# Past the merge it flies on its own line.
 	var offset := _draw_offset(bolt) if travelled < DRAW_MERGE_M else Vector3.ZERO

@@ -8,7 +8,7 @@ const DIR := "user://dev"
 const REAL := "--real-save"
 
 const HARMLESS := [
-	# The installed launcher's own (scripts/sketch-appimage.mjs).
+	# The installed launcher's own (scripts/sketch-appimage.mjs). One installed before the year's end still says --carry-core=on.
 	"--heat=on", "--overtime=on", "--marked-hull=on", "--carry-core=on",
 	"--no-intro", "--no-stills", "--boot-card", "--boot-profile", "--boot-sync",
 	"--telemetry", "--no-telemetry", "--sitting-notes",

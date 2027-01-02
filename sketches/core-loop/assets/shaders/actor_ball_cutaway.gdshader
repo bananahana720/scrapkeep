@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+stencil_mode write, compare_always, 128;
 #include "res://assets/shaders/roll_seam.gdshaderinc"
 #include "res://assets/shaders/fitting_sink.gdshaderinc"
 

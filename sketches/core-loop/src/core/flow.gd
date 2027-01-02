@@ -1282,7 +1282,8 @@ func _keep_found_pieces() -> bool:
 	for id in found:
 		ctx.run.companion = companion_script.call("with_piece", ctx.run.companion, String(id))
 	if found.any(func(id): return left.get("sockets", []).has(id)):
-		ctx.run.fit_companion(left["sockets"])
+		var fitted: Array = left["sockets"]
+		ctx.run.companion["sockets"] = fitted.duplicate()
 	return not found.is_empty()
 
 
@@ -1290,7 +1291,7 @@ func persist_companion() -> void:
 	if _coming_back:
 		return
 	_keep_found_pieces()
-	var whole: Dictionary = ctx.run.companion_whole()
+	var whole: Dictionary = ctx.run.companion
 	if ctx.profile == null or whole.is_empty() or profile_companion() == whole:
 		return
 	ctx.profile.set_companion(whole)
@@ -2320,7 +2321,6 @@ func _record_end(won: bool) -> void:
 	ctx.player.set_frozen(true)
 	_entrance = {}
 	_pending_replace = ""
-	ctx.run.end_ride()
 	persist_companion()
 	if store != null and store.refusal in ["", RunStore.REFUSED_READ, RunStore.REFUSED_ENDED]:
 		if _owns_run(ctx.run.run_id):
@@ -2638,7 +2638,6 @@ func _on_player_died() -> void:
 	var tip_row := String(warden.tip_row()) if big_fight_on() and is_instance_valid(warden) and warden.has_method("tip_row") else ""
 	death_tip = String(death_tips_script.call("line", _last_hit_source, _landed_attack(), _fight_gap(), tip_row))
 	ctx.player.set_frozen(true)
-	ctx.run.end_ride()
 	if store != null:
 		if LastDay.note_death(ctx.profile, ctx.run.run_id, _last_hit_source, _landed_attack(), "" if in_arena else String(stage_def().get("map", "")), ctx.player.shown_position(), _landed_foe()):
 			_save_profile("profile_day_save")

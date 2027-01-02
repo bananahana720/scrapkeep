@@ -1,5 +1,6 @@
 extends RefCounted
 
+const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const WorldGrade := preload("res://src/presentation/world_grade.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -235,6 +236,7 @@ static func bind(environment: Environment, sun: DirectionalLight3D, viewport: Vi
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--preset=") and PRESETS.has(arg.trim_prefix("--preset=")):
 			current = arg.trim_prefix("--preset=")
+	sun.shadow_caster_mask &= ~CaveVault.ROOFED
 	var world := {"environment": environment, "sun": weakref(sun), "viewport": weakref(viewport)}
 	_worlds.append(world)
 	_apply_world(world)

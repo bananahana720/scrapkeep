@@ -16,13 +16,14 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
+const KeyRoom := preload("res://src/ui/key_room.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
 
 
 const TEXT_WIDTH := 330.0
 const FONT := UiTokens.BODY
-const PAD := Vector2(24.0, 18.0)
+const PAD := Vector2(24.0, 16.0)
 const TAIL := 28.0
 const MAX_EXASPERATION := 5
 const SLOT := "moss"
@@ -56,6 +57,8 @@ const TALK_FRESH_S := 12.0
 # A ball that rolls for this long after a line of the crew's talk could be read has rolled on, however slowly. A
 # shorter stop than ROLL_PAUSE_S is a bump on the way; one that stands longer has come back to listen.
 const ROLLS_ON_S := 5.0
+# A greeting that is held this long after it began is not taken up again: others have something to say.
+const GREET_FRESH_S := 30.0
 const ROLLING_MPS := 3.0
 const ROLL_PAUSE_S := 1.0
 
@@ -92,6 +95,10 @@ var _game
 var _exchange: Array = []
 var _exchange_index := 0
 var _exchange_held := false
+# The first line of a talk has been up for as long as it takes to read, and whether the player has gone on before that.
+var _opener_read := false
+var _leaves_talk := false
+var _greets_for := 0.0
 # Whether the line that was taken down last had been up long enough to be read.
 var _was_read := false
 var _zones_played := {}
@@ -164,6 +171,8 @@ func _init() -> void:
 func _ready() -> void:
 	_game = get_parent().game
 	add_to_group(ScreenCards.GROUP)
+	@warning_ignore("return_value_discarded")
+	get_viewport().size_changed.connect(_keep_side)
 	_install_exchange_input.call_deferred()
 	_game.events.run_started.connect(_on_run_started)
 	_game.events.stage_entered.connect(_on_stage_entered)
@@ -244,7 +253,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 		return
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
-	if _waits() or _field_fight() or _reading() or _call_up():
+	if _waits() or _field_fight() or _reading() or _call_up() or not _unwarned() or _danger_due():
 		_hello_due = stage
 		_hello_retry = retry
 		return
@@ -352,9 +361,14 @@ func _queue_intro(zone: String, warden: bool) -> void:
 
 # A scene has asked everybody to be quiet (hush.gd): nothing starts, and nothing is kept for later.
 func _hushed() -> bool:
-	var ctx = _game.get("ctx") if _game != null else null
-	var lines = ctx.get("lines") if ctx != null else null
+	var lines := _lines()
+	@warning_ignore("unsafe_method_access")
 	return lines != null and lines.hushed()
+
+
+func _lines() -> Object:
+	var ctx = _game.get("ctx") if _game != null else null
+	return ctx.get("lines") if ctx != null else null
 
 
 # A danger call does not wait for a thrown or just-hit ball to settle.
@@ -449,7 +463,7 @@ func _set_aside() -> bool:
 func _moved_on() -> void:
 	if not _intro_queue.is_empty() and _yields(_intro_queue[0]) and _intro_queue[0].get("aside", false):
 		_intro_queue.pop_front()
-	_end_exchange()
+	_leave_talk()
 
 
 func _on_card_lost(key: String) -> void:
@@ -536,12 +550,22 @@ func _show_exchange_line() -> void:
 
 func _advance_exchange() -> void:
 	_exchange_index += 1
-	if _exchange_index >= _exchange.size():
+	_opener_read = true
+	if _leaves_talk or _exchange_index >= _exchange.size():
 		_end_exchange()
 	elif not _voice_free():
 		_set_aside()
 	else:
 		_show_exchange_line()
+
+
+# Who drives, shoots or hooks on hears the first line to its end and nothing after it: it holds nobody up, and most balls
+# arrive shooting.
+func _leave_talk() -> void:
+	if _exchange.is_empty() or _opener_read:
+		_end_exchange()
+	else:
+		_leaves_talk = true
 
 
 func _end_exchange(flush := true) -> void:
@@ -550,6 +574,9 @@ func _end_exchange(flush := true) -> void:
 	_exchange.clear()
 	_exchange_index = 0
 	_exchange_held = false
+	_opener_read = false
+	_leaves_talk = false
+	_greets_for = 0.0
 	_clear_line()
 	if flush:
 		_flush_intro()
@@ -595,7 +622,7 @@ func _exchange_input(event: InputEvent) -> void:
 		_advance_exchange()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("cl_fire") or event.is_action_pressed("cl_harpoon"):
-		_end_exchange()
+		_leave_talk()
 
 
 func takes_interact() -> bool:
@@ -1105,7 +1132,6 @@ func hush(spoken := false) -> void:
 
 
 func _say(line: String, fact: String, mood_now: String, level: float, grumbles: bool, hand: String, who := "", voice_s := 0.0) -> void:
-	position = Vector2(EDGE_PAD_X, get_viewport().get_visible_rect().size.y * 0.30)
 	var words := _seat_caller(who, line, voice_s)
 	# A box without words is never drawn.
 	if words.strip_edges() == "":
@@ -1128,6 +1154,7 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	_label.position = Vector2(TAIL + _lead, _head) + PAD
 	size = Vector2(TAIL + _lead + _body.x + 12.0, _body.y + HAND * 3.5)
 	pivot_offset = Vector2(0.0, _body.y * 0.5)
+	position = _free_seat()
 	_hold = HOLD_BASE + HOLD_PER_WORD * line.split(" ", false).size()
 	_fading = false
 	_mark_leaving(false)
@@ -1179,14 +1206,29 @@ func caller() -> String:
 
 func _tick_turn() -> void:
 	if _exchange_held:
-		if _rolled_off():
+		if _opener_read and _rolled_off() or _greets_for > GREET_FRESH_S:
 			_end_exchange()
-		elif not _reading() and not _waits() and not _field_fight():
+		elif not _reading() and not _waits() and not _field_fight() and _unwarned():
 			_exchange_held = false
 			_show_exchange_line()
 		return
 	if visible and _reading() and (not _intro_showing or _yields(_intro_row)):
 		_set_aside()
+	elif visible and not _exchange.is_empty() and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
+		# A greeting makes way for a warning, and comes back once it is over.
+		var _aside := _set_aside()
+
+
+# A word of danger is waiting for its moment: no greeting gets in before it.
+func _danger_due() -> bool:
+	var lines := _lines()
+	@warning_ignore("unsafe_method_access")
+	return lines != null and lines.has_method("danger_due") and lines.danger_due()
+
+
+# No attack is shown, and none was a breath ago.
+func _unwarned() -> bool:
+	return _mark_quiet >= CALL_BREATHE_S and not WhyCallout.threat_live(get_tree() if is_inside_tree() else null)
 
 
 func _rolled_off() -> bool:
@@ -1221,6 +1263,8 @@ func _process(delta: float) -> void:
 		_attack_s = maxf(0.0, _attack_s - delta)
 	_tick_call(delta)
 	_tick_talk(delta)
+	if not _exchange.is_empty() and tree != null and not tree.paused:
+		_greets_for += delta
 	_tick_turn()
 	if _hello_due > 0 and not _intro_showing and not _waits() and not _field_fight():
 		_begin_exchange(_hello_due, _hello_retry)
@@ -1237,8 +1281,9 @@ func _process(delta: float) -> void:
 	_seat(delta)
 	# A ball that rolls on ends the talk, but not before the line that is up could be read.
 	if not _exchange.is_empty() and _clock >= _hold and not get_tree().paused:
+		_opener_read = true
 		_count_rolling(delta)
-		if _rolled_off():
+		if _leaves_talk or _rolled_off():
 			_end_exchange()
 			return
 		if _words_wait():
@@ -1249,6 +1294,32 @@ func _process(delta: float) -> void:
 		if _hold <= 0.0:
 			hush(true)
 	queue_redraw()
+
+
+# Where the words may stand: high at the left or the right edge, over the heads of the machines and clear of the ball.
+static func seats(screen: Vector2, box: Vector2) -> Array[Rect2]:
+	var y := ScreenRegions.rect("toasts", screen).position.y
+	return [Rect2(Vector2(EDGE_PAD_X, y), box), Rect2(Vector2(screen.x - EDGE_PAD_X - box.x, y), box)]
+
+
+# The left one, unless a machine that reaches that high stands behind it. The line keeps its side until it is gone.
+func _free_seat() -> Vector2:
+	var places := seats(get_viewport().get_visible_rect().size, Vector2(size.x, _body.y))
+	var cam := get_viewport().get_camera_3d()
+	@warning_ignore("unsafe_method_access")
+	var player: Object = _game.get("player")
+	if cam == null or player == null:
+		return places[0].position
+	var ball: Vector3 = player.call("shown_position")
+	var taken := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
+	var spot := KeyRoom.pick(places, 0, taken)
+	return places[spot if spot >= 0 else KeyRoom.least(places, taken, [ScreenRegions.ball_box(cam, ball)])].position
+
+
+# The picture changed its shape or its text size under a standing line: the line stays at its own edge.
+func _keep_side() -> void:
+	if visible:
+		position = seats(get_viewport().get_visible_rect().size, Vector2(size.x, _body.y))[int(position.x > EDGE_PAD_X)].position
 
 
 func _seat(delta: float) -> void:

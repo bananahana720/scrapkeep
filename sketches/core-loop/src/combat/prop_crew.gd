@@ -40,6 +40,7 @@ var last_collapse_mult := 1.0
 var jack_primed := false
 var last_fall: Node3D
 var _threat := 1.0
+var _decision_s := 0.0
 var _stall_s := 0.0
 var _prop: Node3D
 var _roof: Node3D
@@ -262,8 +263,14 @@ func _pose() -> void:
 		_roof.rotation.z = -tilt * 0.55 * motion
 
 
+# In a crowd one decision spans many steps, and its patience with a ball that stalls runs through all of them.
+func _step_counter(delta: float, tick_dt: float) -> void:
+	_decision_s = delta
+	super(delta, tick_dt)
+
+
 func _roam(to_ball: Vector3) -> Vector3:
-	var dt := get_physics_process_delta_time()
+	var dt := _decision_s
 	var player = _player()
 	if player != null and FloorRule.on_floor(player.state) and player.speed_tier() < SpeedTier.CRUISE and to_ball.length() <= JACK_RANGE:
 		_stall_s += dt

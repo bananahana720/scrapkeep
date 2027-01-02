@@ -18,7 +18,11 @@ PILLARS = FAR / "pillars"
 
 def rows():
     text = (HERE / "src/presentation/far_land.gd").read_text()
-    for park, row in re.findall(r'^\t"(\w+)": \{(.*)\},$', text, re.M):
+    table = text[text.index("const ROWS := {") :].split("\n}", 1)[0]
+    read = re.findall(r'^\t"(\w+)": \{(.*)\},$', table, re.M)
+    lines = table.splitlines()[1:]
+    assert len(read) == len(lines), "a row of ROWS spans lines: keep each place on one line, or its bundle is skipped"
+    for park, row in read:
         yield park, dict(re.findall(r'"(land|sky|towers|signs)": "?(\w+)"?', row)), '"lake"' in row, '"sea"' in row
 
 

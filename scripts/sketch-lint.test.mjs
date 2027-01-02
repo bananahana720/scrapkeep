@@ -61,6 +61,7 @@ import {
   lintL52,
   lintL53,
   lintL55,
+  lintL82,
   lintOrphanUids,
   lintSketch,
   lintPrint,
@@ -2860,6 +2861,70 @@ test("L53 a name the context does not have is named where the game reads it", ()
       '\tprint("ctx.world is not there")  # ctx.world',
     ]),
     [],
+  );
+});
+
+test("L82 flags a machine's clock counted by one physics step, and passes pushes, drawing and other code", () => {
+  const script = (rel, extending, lines) => ({
+    path: `sketches/core-loop/${rel}`,
+    rel,
+    text: [`extends ${extending}`, ...lines, ""].join("\n"),
+  });
+  const machine = script("src/combat/enemy.gd", "CharacterBody3D", [
+    "func _notification(what: int) -> void:",
+    "\t_bait += get_physics_process_delta_time()",
+    "func _turn(yaw: float) -> void:",
+    "\tvar step := get_physics_process_delta_time()",
+    "\trotation.y = rotate_toward(rotation.y, yaw, PI * step)",
+  ]);
+  const crew = script("src/combat/crew.gd", '"res://src/combat/enemy.gd"', [
+    "func _roam(dt_of_decision: float) -> void:",
+    "\tvar dt := get_physics_process_delta_time()",
+    "\t_stall += dt",
+    "\t_stall = maxf(0.0, _stall - dt * 2.0)",
+    "\t_cool -= get_physics_process_delta_time()",
+    "\t_heat = maxf(0.0, _heat - COOL * dt)",
+    "\t_kept += dt_of_decision",
+    "\tplayer.add_external_accel(push / dt)",
+    "\t_rate += push / maxf(get_physics_process_delta_time(), 0.001)",
+    "\t_clock = minf(_clock, DRAWS_AT + dt)  # one step past the mark",
+    "\t# _stall += dt",
+    "func _pose() -> void:",
+    "\t_spin += get_physics_process_delta_time()",
+    "\t_paint()",
+    "func _paint() -> void:",
+    "\t_glow += get_physics_process_delta_time()",
+    "func _live() -> void:",
+    "\tvar step := maxf(get_physics_process_delta_time(), 0.001)",
+    "\t_window -= step",
+  ]);
+  const heir = script("src/combat/heir.gd", '"res://src/combat/crew.gd"', [
+    "func _wait() -> void:",
+    "\t_patience = _patience + get_physics_process_delta_time()",
+  ]);
+  const others = [
+    script("src/combat/rig.gd", "Node3D", [
+      "func _go() -> void:",
+      "\t_t += get_physics_process_delta_time()",
+    ]),
+    script("src/world/walker.gd", '"res://src/combat/enemy.gd"', [
+      "func _go() -> void:",
+      "\t_t += get_physics_process_delta_time()",
+    ]),
+  ];
+  assert.deepEqual(
+    lintL82([machine, crew, heir, ...others]).map((item) => [
+      item.path.split("/").at(-1),
+      item.line,
+    ]),
+    [
+      ["crew.gd", 4],
+      ["crew.gd", 5],
+      ["crew.gd", 6],
+      ["crew.gd", 7],
+      ["crew.gd", 20],
+      ["heir.gd", 3],
+    ],
   );
 });
 

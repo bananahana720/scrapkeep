@@ -19,6 +19,13 @@ test("green needs the finished gate of a pull request with nothing red or runnin
   assert.equal(state(run(1, "pull_request", [gate, job("Node", null, "queued")])), "running");
   assert.equal(state(run(1, "pull_request", [], "queued")), "running");
   assert.equal(state(run(1, "pull_request", [job("CI gate for a draft", "success")])), "missing");
+  const carried = judgeRuns([
+    run(1, "pull_request", [
+      job("CI gate for a part of batch 41 (the batch plays its tests)", "success"),
+    ]),
+  ]);
+  assert.equal(carried.state, "carried");
+  assert.match(saySha("a".repeat(40), carried), /batch #41 carries it/);
   assert.equal(state(run(1, "pull_request", [job("CI gate", "skipped")])), "missing");
   assert.equal(state(), "missing");
 });

@@ -500,6 +500,10 @@ const CLOAK_CRIT := 2.0
 
 const PIN_MIN_SPEED := 6.0
 const PIN_RADIUS := 1.2
+# A machine that flies flies over what is further below it than this, unless the player rammed it loose: that one hits at
+# any depth. No jump, claw or slope gets this high, so what the player aims at is still hit.
+# What is above is hit at any height, as a kite drone is.
+const PIN_HEIGHT := 20.0
 const PIN_BASE := 8.0
 const PIN_PER_SPEED := 0.5
 const PIN_CAP := 40.0
