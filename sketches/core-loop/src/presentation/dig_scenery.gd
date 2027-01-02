@@ -414,10 +414,10 @@ func _shade_jobs() -> void:
 	var vault := _vault
 	_jobs.append(func() -> void:
 		var views: Array[Node] = []
-		for part: String in ["Ground", "ParkRows", "Flora", "DigScenery"]:
-			var root := park.get_node_or_null(part)
+		for label: String in ["Ground", "ParkRows", "Flora", "DigScenery"]:
+			var root := park.get_node_or_null(label)
 			if root != null:
-				views.append_array(root.find_children("*", "MultiMeshInstance3D" if part == "Ground" else "GeometryInstance3D", true, false))
+				views.append_array(root.find_children("*", "MultiMeshInstance3D" if label == "Ground" else "GeometryInstance3D", true, false))
 		for i in range(0, views.size(), SHADE_EACH):
 			_jobs.append(vault.shade.bind(views.slice(i, i + SHADE_EACH))))
 

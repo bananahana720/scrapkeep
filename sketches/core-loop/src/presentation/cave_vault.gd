@@ -253,7 +253,8 @@ func shades(box: AABB) -> bool:
 	var reach := Vector2(box.size.x, box.size.z).length() * 0.5
 	var roof := _read(_roof, mid.x, mid.z, CELL_M)
 	var land := roof + LID_LIFT_M + float(_row["top"]) - float(_row["low"])
-	if box.end.y > roof or not (_row["box"] as Rect2).grow(-reach - CHUNK).has_point(Vector2(mid.x, mid.z)):
+	var area: Rect2 = _row["box"]
+	if box.end.y > roof or not area.grow(-reach - CHUNK).has_point(Vector2(mid.x, mid.z)):
 		return false
 	# From the thing's foot to the top of the land the line to the sun runs over this stretch of ground.
 	var lean := Vector2(_way.x, _way.z) / _way.y
