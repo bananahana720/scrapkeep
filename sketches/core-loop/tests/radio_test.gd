@@ -250,7 +250,7 @@ func _run() -> void:
 	audio._on_boss_defeated()
 	_t.eq("the pin plays again after the fight", [audio.radio_finale, deck.radio.decide(deck.context().merged({"boss": false}, true))["id"], deck.radio.pinned], [false, a, true])
 	audio.engine.force_track("level", 0)
-	deck.tune(deck.radio.station)
+	_plan_again(deck)
 	deck.toggle_pin()
 
 	var c := ""
@@ -334,7 +334,7 @@ func _run() -> void:
 	reread.load_profile()
 	_t.eq("the dial and mixtapes save", [reread.radio().get("station", ""), reread.radio().get("mixtapes", [{}])[0].get("ids", [])], [station, [a]])
 
-	deck.tune(deck.radio.station)
+	_plan_again(deck)
 	_t.eq("the radio holds before a death", audio.radio_hold, a)
 	audio._flow_queue.append(["dead"])
 	audio._flush_flow()
@@ -373,3 +373,8 @@ func _card_of(take: String) -> bool:
 	var hud: Object = _game.hud
 	var cards: Array = hud.call("tune_waiting")
 	return cards.any(func(card: Variant) -> bool: return String(card).begins_with(String(RadioTakes.take(take)["name"])))
+
+
+func _plan_again(deck: Deck) -> void:
+	var radio: Radio = deck.radio
+	deck.tune(radio.station)
