@@ -1,5 +1,6 @@
 extends Control
 
+const Thunder := preload("res://src/core/thunder.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -559,6 +560,9 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		return
 	if retired("plate"):
 		_plate_retired = true
+		return
+	# A shot teaches nothing here, and shots come by the dozen.
+	if not Thunder.is_ball(kind):
 		return
 	var hit := _settled(enemy, kind, force)
 	if hit.is_empty():

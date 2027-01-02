@@ -9,10 +9,14 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
+
 # Red means danger. For every attack of the Waking: whoever stands in the mark when it falls loses
 # health on that very tick, whoever rolls in while it is still lit does too, whoever stands beside
-# it does not, and each mark hits once. The broom reaches no further than its strip, out and in. No mark outlives the blow it stands for.
+# it does not, and each mark hits once. The broom reaches no further than its strip,
+# out and in, and not behind the line where a sweep begins. No mark outlives the blow it stands for.
 # PLANT --plant-close-blows -> [no blow falls so soon after another that it could not hurt]: short warnings, no pause
+# The word "told" after "--" plays only what the edge of the picture is told of the broom.
 # --plant-deaf lets every strip of the broom sound from the middle of the hall.
 # --plant-solid gives the broom and the carts paint that never opens before the ball.
 # --plant-refused spends the player's big-hit slot on every tick, so no blow can land.
@@ -45,16 +49,24 @@ func _run() -> void:
 	await _boot()
 	game.run.armor_mode = false
 	game.events.player_hit.connect(func(_amount: float, source: String): hits.append([source, ticks]))
+	if "told" in T.own_words():
+		T.plays("told")
+		await _broom_told()
+		game.free()
+		quit(t.verdict())
+		return
 	for attack: Array in ATTACKS:
 		await _stand(attack)
 		await _roll_in_late(attack)
 		await _stand_beside(attack)
 	await _broom()
 	await _broom_ends()
+	await _broom_begins()
+	await _broom_told()
 	await _broom_heard_and_seen_past()
 	await _floor_goes_first()
 	_far_apart()
-	t.check("every check was reached", t.checks == 34, "%d of 34" % t.checks)
+	t.check("every check was reached", t.checks == 57, "%d of 57" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -181,18 +193,141 @@ func _broom() -> void:
 		t.check("and that place was marked for 0.9 s or more", marked > 0 and ticks - marked >= 0.9 * Engine.physics_ticks_per_second, "%d ticks" % (ticks - marked))
 
 
-# A ball held still for a whole pass of the arm, its own edge 0.2 m inside of the red and 0.2 m outside.
+# Waits in the middle, which no arm reaches, until the broom's next sweep has drawn its first strip. The strip, or null.
+# No slab comes, so the broom is the only thing that can hit.
+func _first_strip(turned: bool) -> Node3D:
+	await _fresh(3)
+	for i in 20 * Engine.physics_ticks_per_second:
+		f.stray = -1000.0
+		await _hold(boss.arena_center() + Vector3.BACK * 3.0)
+		if turned and f.direction > 0.0:
+			# The next plate the arm comes to is the one it turns at.
+			f.swept = Floors.FIRST_PASS - 1
+			f.leaves[posmod(ceili(f.broom / Floors.ARC + 0.2), Floors.LEAVES)] = Floors.CRACK
+		elif not boss.active_hazards().is_empty():
+			hits.clear()
+			return boss.active_hazards()[0]
+	return null
+
+
+# On the floor `far` out from the middle, `past` metres beyond the line where this strip begins, on the side it runs to.
+func _from_line(strip, far: float, past: float) -> Vector3:
+	var angle: float = strip.a_from + signf(strip.a_to - strip.a_from) * past / far
+	return boss.arena_center() + Vector3(cos(angle), 0.0, sin(angle)) * far
+
+
+# Holds the ball still until the broom hits it. How many seconds that took and whether a lit strip lay there, or -1.
+func _until_swept(at: Vector3, most: float) -> Array:
+	var from := ticks
+	while hits.is_empty() and ticks - from < most * Engine.physics_ticks_per_second:
+		f.stray = -1000.0
+		await _hold(at)
+	var lit: bool = boss.active_hazards().any(func(mark): return mark.is_live() and _covers(mark, at))
+	return [float(ticks - from) / Engine.physics_ticks_per_second if not hits.is_empty() else -1.0, lit]
+
+
+# A ball held still for a whole pass of the arm, its middle 0.2 m inside of each rim that is drawn and 0.2 m outside.
 func _broom_ends() -> void:
 	for inside in [0.2, -0.2]:
-		for out in [Floors.BROOM_OUT + Tuning.RADIUS - inside, Floors.BROOM_IN - Tuning.RADIUS + inside]:
-			await _fresh(3)
-			var at: Vector3 = boss.arena_center() + Floors.spoke(1).rotated(Vector3.UP, 0.5 * Floors.ARC) * out
-			for i in roundi((Floors.BROOM_START + TAU / Floors.BROOM_RATE) * Engine.physics_ticks_per_second):
-				await _hold(at)
-				if not hits.is_empty():
-					break
-			t.check("a ball with its edge 0.2 m %s the strip, %.1f m out, is %s" % ["inside of" if inside > 0.0 else "beside", out, "hit" if inside > 0.0 else "not hit"],
-				hits.is_empty() == (inside < 0.0), str(hits))
+		for rim in ["r_out", "r_in"]:
+			var strip = await _first_strip(false)
+			var drawn: Dictionary = strip.descriptor()
+			var out: float = drawn[rim] + (-inside if rim == "r_out" else inside)
+			var swept := await _until_swept(_from_line(strip, out, out * Floors.ARC * 0.5), 5.0)
+			t.check("a ball with its middle 0.2 m %s the strip, %.1f m out, is %s" % ["inside of" if inside > 0.0 else "beside", out, "hit" if inside > 0.0 else "not hit"],
+				(swept[0] >= 0.0) == (inside > 0.0), str(hits))
+
+
+# The floor behind the line where a sweep begins is not marked, so nothing hits there before the arm has come round.
+func _broom_begins() -> void:
+	for turned in [false, true]:
+		var where := "turns back" if turned else "begins"
+		for far in [8.0, 18.0]:
+			for off in [0.3, 1.2]:
+				var strip = await _first_strip(turned)
+				var round_s: float = TAU / absf(f.broom_rate())
+				var wait: float = strip.seconds_until_live()
+				var behind := await _until_swept(_from_line(strip, far, -off), wait + round_s + 1.0)
+				t.check("%.1f m behind the line where the broom %s, %.0f m out, nothing hits before it has come round" % [off, where, far],
+					behind[0] > wait + round_s * 0.8 and behind[1], "%.2f s of %.2f s, lit %s" % [behind[0], wait + round_s, behind[1]])
+			var first = await _first_strip(turned)
+			var due: float = first.seconds_until_live()
+			var before := await _until_swept(_from_line(first, far, 0.3), 5.0)
+			t.check("and in the strip there it hits as soon as it %s" % where, absf(before[0] - due) < 0.1 and before[1], "%.2f s, due %.2f s, lit %s" % [before[0], due, before[1]])
+
+
+# What the edge of the picture is told of the arm: where it is and how near, for a ball it is going to hit.
+func _broom_told() -> void:
+	for turned in [false, true]:
+		var strip = await _first_strip(turned)
+		var at := _from_line(strip, 18.0, 18.0 * Floors.ARC * 1.5)
+		var said := []
+		var wrong := 0
+		while hits.is_empty() and said.size() < 6 * Engine.physics_ticks_per_second:
+			f.stray = -1000.0
+			var next: Dictionary = boss.coming_blow()
+			if next.is_empty():
+				wrong += int(not said.is_empty())
+			else:
+				var arm: Vector3 = next.at - boss.arena_center()
+				wrong += int(absf(angle_difference(atan2(arm.x, arm.z), f.broom)) > 0.01 or (not said.is_empty() and next.share < said[-1]))
+				said.append(next.share)
+			await _hold(at)
+		var seconds := float(said.size()) / Engine.physics_ticks_per_second
+		t.check("a still ball is told where the arm is, nearer and nearer until it hits%s" % (", also on its way back" if turned else ""),
+			hits.size() == 1 and seconds >= 0.9 and wrong == 0 and said[0] < 0.1 and said[-1] >= 0.95,
+			"%.2f s, %d wrong, share %s, hits %s" % [seconds, wrong, [said.front(), said.back()], hits])
+	# Just over half a turn ahead of the arm, where the other way round would be shorter, and near the middle.
+	for place in [[185.0, 18.0], [200.0, 18.0], [185.0, 8.0], [200.0, 8.0]]:
+		var strip = await _first_strip(false)
+		var at := _from_line(strip, place[1], place[1] * deg_to_rad(place[0]))
+		var told := 0
+		var gaps := 0
+		var share := 0.0
+		for i in 12 * Engine.physics_ticks_per_second:
+			f.stray = -1000.0
+			var next: Dictionary = boss.coming_blow()
+			if not next.is_empty():
+				told += 1
+				share = next.share
+			else:
+				gaps += int(told > 0)
+			await _hold(at)
+			if not hits.is_empty():
+				break
+		var seconds := float(told) / Engine.physics_ticks_per_second
+		t.check("a still ball %.0f degrees ahead of the arm, %.0f m out, is told of it 0.9 s before it hits, and near as it does" % place,
+			hits.size() == 1 and seconds >= 0.9 and gaps == 0 and share >= 0.95, "%.2f s, %d gaps, last share %.2f, hits %s" % [seconds, gaps, share, hits])
+	for far in [3.0, 29.0]:
+		var strip = await _first_strip(false)
+		var at := _from_line(strip, far, far * Floors.ARC)
+		var told := 0
+		for i in 5 * Engine.physics_ticks_per_second:
+			f.stray = -1000.0
+			await _hold(at)
+			told += int(not boss.coming_blow().is_empty())
+		t.check("a ball %.0f m out, where no strip lies, is told nothing" % far, told == 0 and hits.is_empty(), "%d ticks, %s" % [told, hits])
+	# It rolls round before the arm, a little faster than that or slower.
+	for way: Array in [[1.05, 18.0], [1.05, 8.0], [0.6, 18.0]]:
+		var pace: float = way[0]
+		var far: float = way[1]
+		await _first_strip(false)
+		var told := 0
+		var turn: float = f.broom + 0.5
+		var until: float = Floors.BROOM_START + 1.0
+		while hits.is_empty() and f.age < until:
+			f.stray = -1000.0
+			var rate: float = f.broom_rate() * pace
+			if f.age >= Floors.BROOM_START:
+				turn += rate / Engine.physics_ticks_per_second
+			var out := Vector3.BACK.rotated(Vector3.UP, turn)
+			var spot: Vector3 = boss.arena_center() + out * far
+			spot.y = boss.ground_height_at(spot) + 1.0
+			ball.reset_to(spot, out.rotated(Vector3.UP, PI * 0.5) * rate * far)
+			told += int(not boss.coming_blow().is_empty())
+			await physics_frame
+			ticks += 1
+		t.check("a ball %.0f m out that just outruns the arm is told nothing" % far if pace > 1.0 else "one that is too slow for that is told", (told == 0 and hits.is_empty()) if pace > 1.0 else told > 0, "%d ticks, %s" % [told, hits])
 
 
 # Whoever looks elsewhere hears the side the broom comes from. It may stop right before the eye,

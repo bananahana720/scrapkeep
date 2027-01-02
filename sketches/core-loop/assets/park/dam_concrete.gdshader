@@ -8,6 +8,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 #include "res://assets/shaders/world_concrete.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#define STONE_BURLEY
+#include "res://assets/shaders/stone_light.gdshaderinc"
 
 // The wall faces away from the afternoon sun; what the sky and the canyon floor throw back.
 uniform float shade_fill = 0.16;
@@ -38,7 +40,6 @@ void fragment() {
 	if (hollow) {
 		s.albedo = COLOR.rgb;
 		s.normal = n;
-		s.roughness = 0.9;
 	} else if (paint) {
 		// Sprayed on: the joints and runs of the wall still read through it, and it has flaked.
 		float grain = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) / 0.44;
@@ -49,6 +50,12 @@ void fragment() {
 		// The relief throws no shade on a painted sign.
 		s.sunlit = s.open = 1.0;
 	}
+	// Water makes it smooth from here on. What the scan adds to that is for light() alone.
+	float scanned = hollow ? 0.9 : s.roughness;
+	s.roughness = STONE_PLAIN_ROUGH;
+	// The water runs down the face, not down the relief: the first run must not need the relief.
+	s.along = abs(n.x) > abs(n.z) ? world.z : world.x;
+	s.up = world.y;
 	if (abs(n.y) < 0.72) {
 		concrete_streak(s, 98.8, 9.0, 0.95);
 		concrete_streak(s, 95.6, 16.0, 0.55);
@@ -90,8 +97,11 @@ void fragment() {
 	s.albedo *= 1.0 - 0.35 * damp;
 	s.roughness = mix(s.roughness, 0.45, damp);
 	ALBEDO = s.albedo * min(1.0, max(COLOR.r, 0.35) + (paint ? 1.0 : 0.0));
-	NORMAL = normalize((VIEW_MATRIX * vec4(s.normal, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = s.roughness;
+	stone_face = NORMAL;
+	stone_lean = (VIEW_MATRIX * vec4(s.normal, 0.0)).xyz - NORMAL;
+	stone_rougher = s.roughness + (scanned - STONE_PLAIN_ROUGH) * clamp((s.roughness - 0.24) / (STONE_PLAIN_ROUGH - 0.24), 0.0, 1.0) - ROUGHNESS;
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;

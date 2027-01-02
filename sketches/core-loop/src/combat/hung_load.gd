@@ -3,6 +3,7 @@ extends RefCounted
 # A load that a boss lets down on a rope beside the way to him: it drops, jerks, swings there within a player's reach,
 # and is let go. Shoot it while it hangs. All shares are of its warning, from 0 to 1.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
@@ -62,6 +63,15 @@ static func height(share: float) -> float:
 	var jerk := -JERK * sin(since * TAU) * exp(-3.0 * since) if since < 1.0 else 0.0
 	var let_go := maxf(0.0, (share - LETS_GO) / (1.0 - LETS_GO))
 	return AT_M * (1.0 - let_go * let_go) + jerk
+
+
+# A load that is let go can come down right before the lens. All of it thins there, its targets too, by the size of the
+# load without its rope.
+static func dress(load_node: Node3D) -> void:
+	var views := LoosePaint.views_of(load_node)
+	var size := LoosePaint.size_of(load_node, views.filter(func(view: Node) -> bool: return view.name != &"Rope"))
+	for view: GeometryInstance3D in views:
+		LoosePaint.wear_view(view, size)
 
 
 # Puts it where it is at this share over `at`, the place of its middle once it is down. Its rope hangs from far above:

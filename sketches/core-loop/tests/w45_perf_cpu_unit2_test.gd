@@ -228,7 +228,7 @@ func _rescue() -> void:
 func _verb_items() -> void:
 	var combat = _game.combat
 	combat._step_verb_items([])
-	_t.check("empty verb items stay empty", combat._strips.is_empty() and combat._bells.is_empty())
+	_t.check("empty verb items stay empty", combat.strips.is_empty() and combat._bells.is_empty())
 	var at: Vector3 = _game.ctx.terrain.drop_point(-60.0, -60.0, 0.0)
 	var strip: Dictionary = combat._lay_strip("backwash", at, at + Vector3(4.0, 0.0, 0.0), 2.0, 1.0, 0.5, 0.0)
 	var bell := {"id": "second_bell", "at": combat._clock + 0.25, "source": "item_proc", "bits": 0, "knock": 0.0,
@@ -237,13 +237,13 @@ func _verb_items() -> void:
 	combat._bells.append(bell)
 	combat.last_bell = {}
 	combat._step_verb_items([])
-	_t.check("live strip and early bell are kept", combat._strips.has(strip) and combat._bells.has(bell) and combat.last_bell.is_empty())
+	_t.check("live strip and early bell are kept", combat.strips.has(strip) and combat._bells.has(bell) and combat.last_bell.is_empty())
 	combat._clock += 0.3
 	combat._step_verb_items([])
-	_t.check("due bell tolls once", not combat._bells.has(bell) and combat.last_bell.get("hits", -1) == 0 and combat._strips.has(strip))
+	_t.check("due bell tolls once", not combat._bells.has(bell) and combat.last_bell.get("hits", -1) == 0 and combat.strips.has(strip))
 	combat._clock += 0.3
 	combat._step_verb_items([])
-	_t.check("spent strip goes", not combat._strips.has(strip) and combat._bells.is_empty())
+	_t.check("spent strip goes", not combat.strips.has(strip) and combat._bells.is_empty())
 
 
 func _shred() -> void:

@@ -69,8 +69,8 @@ const step = (text, name) =>
   text.split(/^(?= {6}- name: )/m).find((part) => part.startsWith(`      - name: ${name}`)) ?? "";
 const condition = (text) => /^ {8}if: (.*)$/m.exec(text)?.[1];
 
-test("both game jobs ask for the trunk's import before they use one, and a trunk push leaves it", () => {
-  for (const name of ["godot-ready", "godot-affected"]) {
+test("every game job asks for the trunk's import before it uses one, and a trunk push leaves it", () => {
+  for (const name of ["godot-ready", "godot-affected", "godot-owed"]) {
     const text = job(name);
     const take = step(text, "Take the trunk's import");
     assert.match(take, /run: node scripts\/ci\/trunk-import\.mjs sketches\/core-loop$/m);
