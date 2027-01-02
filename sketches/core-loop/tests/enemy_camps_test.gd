@@ -392,6 +392,8 @@ func _test_reinforce_and_pressure() -> void:
 		var d_base := Director.new(s)
 		d_base.author(def, ParkDefs)
 		d_base.use_row(def)
+		# A horde has a limit of its own. Here the clock and the camp's door count alone.
+		d_base.rhythm = null
 		d_base.play_rect = _game.ctx.terrain.map().play_rect
 		d_base.terrain = _game.ctx.terrain
 		d_base.stage_time = 60.0
@@ -408,6 +410,7 @@ func _test_reinforce_and_pressure() -> void:
 		var d_new := Director.new(s)
 		d_new.author(def, ParkDefs)
 		d_new.use_row(def)
+		d_new.rhythm = null
 		d_new.play_rect = _game.ctx.terrain.map().play_rect
 		d_new.terrain = _game.ctx.terrain
 		d_new.stage_time = 60.0
