@@ -18,6 +18,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const PinHash := preload("res://tests/support/pin_hash.gd")
@@ -170,20 +171,20 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 						on_road.append([prop["vignette"], prop["kind"], road["id"]])
 						break
 		var _off_roads: bool = _t.eq("%s: no vignette prop stands on a worn road" % id, on_road, [])
-	# Nor right beside a grapple post, where the ball swings through.
-	var at_post: Array = []
+	# Nor right beside a grapple post, where the ball swings through. A field's row can hold several posts.
 	var laid: Array = map.park["park_rows"]
-	for row: Dictionary in laid:
-		if row["element"] != "anchor_field":
-			continue
-		var place: Array = row["at"]
-		var pair := PackedFloat32Array(place)
-		for prop: Dictionary in vignette:
-			var pos: Vector3 = prop["pos"]
-			var radius: float = prop["radius"]
-			var gap := Vector2(pos.x, pos.z).distance_to(Vector2(pair[0], pair[1])) - radius
-			if gap < POST_CLEAR_M:
-				at_post.append([prop["vignette"], prop["kind"], row["id"], snappedf(gap, 0.1)])
+	var fields: Dictionary = ParkRecipes.field_posts(laid, ParkRecipes.clear_zones(map.park))
+	var at_post: Array = []
+	for i: int in fields:
+		var row: Dictionary = laid[i]
+		var posts: PackedVector2Array = fields[i]
+		for post: Vector2 in posts:
+			for prop: Dictionary in vignette:
+				var pos: Vector3 = prop["pos"]
+				var radius: float = prop["radius"]
+				var gap := Vector2(pos.x, pos.z).distance_to(post) - radius
+				if gap < POST_CLEAR_M:
+					at_post.append([prop["vignette"], prop["kind"], row["id"], snappedf(gap, 0.1)])
 	var _off_posts: bool = _t.eq("%s: no vignette prop within %.0f m of a grapple post" % [id, POST_CLEAR_M], at_post, [])
 	var max_float := 0.0
 	for inst: Dictionary in list:
