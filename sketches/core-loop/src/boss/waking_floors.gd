@@ -2,7 +2,6 @@ extends RefCounted
 
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const BigBlow := preload("res://src/boss/big_blow.gd")
 
@@ -32,10 +31,10 @@ const BROOM_RATE := 14.0 / RING
 const BROOM_IN := 5.0
 const BROOM_OUT := 27.0
 const BROOM_HALF := 1.65
-# Its blow ends where its strip ends: a ball that only touches the edge from outside is safe.
 # It comes back faster once three of its plates are gone.
 const BROOM_BACK := 1.35
-const BROOM_ROUND := BROOM_HALF - Tuning.RADIUS
+# Its blow ends where its strip ends, for the ball's middle as in every mark. So the round ends of the arm lie inside.
+const BROOM_ROUND := BROOM_HALF
 # Its first strip is marked BROOM_LEAD earlier: after the floor has opened, not while it does.
 const BROOM_START := 3.25
 # The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
@@ -167,6 +166,8 @@ var shaken := 0.0
 var broom := 0.0
 var swept := 0
 var strip_from := 0.0
+# Where this sweep began. Behind it nothing is marked.
+var _swept_from := 0.0
 var reversing := 0.0
 var direction := 1.0
 var ride_angle := 0.0
@@ -361,6 +362,7 @@ func descend(k: int) -> void:
 	thrown = -INF
 	_on_climb = false
 	strip_from = broom
+	_swept_from = broom
 	_chained = 0
 	_set_blow = 0
 	nearly_mended = false
@@ -757,6 +759,7 @@ func _sweep(dt: float, cue: String) -> String:
 			if swept == FIRST_PASS:
 				direction = -1.0
 				strip_from = broom
+				_swept_from = broom
 				reversing = REVERSE_TIME
 				cue = "reverse"
 	return cue
@@ -996,7 +999,7 @@ func _aim_lane(at: Vector3) -> void:
 # The arm sweeps a strip between two ticks and the ball rolls through it in the same
 # time. Both are laid into the arm's own frame, so nothing slips through between.
 func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
-	if age < BROOM_START or reversing > 0.0:
+	if age < BROOM_START or reversing > 0.0 or _before_sweep(flat):
 		return false
 	var along := Vector3(sin(broom), 0, cos(broom))
 	# Whoever rolls ahead of it as fast as it sweeps there is never caught. Whoever it catches is hit.
@@ -1010,6 +1013,23 @@ func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
 	if clearance >= 2.0:
 		hopped = age
 	return age - hopped > HOP_GRACE
+
+
+# Whether a ball is behind the line where this sweep began, until the arm has come half way round to it.
+func _before_sweep(flat: Vector3) -> bool:
+	return absf(broom - _swept_from) < PI and angle_difference(_swept_from, atan2(flat.x, flat.z)) * direction < 0.0
+
+
+# The arm on its way to a ball that lies in its path and does not outrun it: where it is now, and how near, 0 to 1.
+func coming_arm(ball: Vector3, travel: Vector3) -> Dictionary:
+	var far := Vector2(ball.x, ball.z).length()
+	if current_floor() != 3 or opening >= 0 or far < BROOM_IN or far > BROOM_OUT or _before_sweep(ball):
+		return {}
+	var left := maxf(0.0, BROOM_START - age) + _arm_reaches(ball)
+	var arm := Vector3.BACK.rotated(Vector3.UP, broom)
+	if left > BROOM_LEAD or travel.dot(ball.normalized().rotated(Vector3.UP, direction * PI * 0.5)) >= absf(broom_rate()) * far:
+		return {}
+	return {"at": arm * far, "share": 1.0 - left / BROOM_LEAD}
 
 
 # The next strip the arm is about to sweep, once, when it is due to be marked. Else empty.

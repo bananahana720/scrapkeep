@@ -685,7 +685,8 @@ func blow() -> Node3D:
 # Where the next marked blow lands and how far its mark has filled, 0 to 1. Empty while none is coming.
 func coming_blow() -> Dictionary:
 	if blow() == null or _blow.is_done():
-		return {}
+		var arm := floors.coming_arm(ctx.player.shown_position() - _center, ctx.player.planar_velocity()) if floors != null else {}
+		return {"at": _deck() + arm.at, "share": arm.share} if not arm.is_empty() else {}
 	var at: Vector3 = _blow.centre
 	if phase == 2 and _blow.attack_id == "waking_bite":
 		at += floors.lane_dir * floors.lane_length * 0.5
