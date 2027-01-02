@@ -1,7 +1,6 @@
 extends RefCounted
 
 
-const AppShell := preload("res://src/core/app_shell.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const WORK_LIGHT := preload("res://src/world/wire_room.gdshader")
 const ROOMS := "res://assets/models/world_one/wire_rooms.glb"
@@ -32,7 +31,7 @@ static func workshop(parent: Node3D, row: Dictionary, at: Vector3, ctx, fit := 1
 	if sleeper != "" and ctx.run.class_id() != sleeper and presentation != null and presentation.hero_assets != null:
 		var hero = presentation.hero_assets
 		var pilot_color: Color = ClassDef.by_id(sleeper).color
-		var threaded: bool = ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless()
+		var threaded: bool = ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds()
 		if threaded and hero.has_method("has_pilot_scene") and not hero.has_pilot_scene(sleeper):
 			hero.request_pilot_scene(sleeper)
 			parent.set_meta("pending_guest_pilot", {"rack": rack, "pilot": sleeper, "color": pilot_color})

@@ -905,11 +905,13 @@ func _wire_tech(beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	return combat.splice_rail(ball - side, ball + side, 12.0 * heft)
 
 
+# The landing is counted before its wires are laid: a machine they fell would be missing from the count.
 func _wire_land(at: Vector3, heft: float, chain: float) -> Array:
+	var landed := _landing_damage(at, landing_radius(), LANDING_DAMAGE * heft * chain)
 	for i in 3:
 		var spoke := Vector3.RIGHT.rotated(Vector3.UP, PI * i / 3.0) * 9.0
 		combat.splice_rail(at - spoke, at + spoke, 10.0 * heft)
-	return _landing_damage(at, landing_radius(), LANDING_DAMAGE * heft * chain)
+	return landed
 
 
 func _sable_tech(beat: int, ball: Vector3, _aim: Vector3, heft_mult: float) -> int:

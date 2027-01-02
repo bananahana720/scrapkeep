@@ -16,6 +16,7 @@ const FindKit := preload("res://src/world/find_kit.gd")
 const FreedRun := preload("res://src/presentation/freed_run.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PATCH := "line_splicer"
@@ -25,8 +26,11 @@ const RUN_UPS := [Vector2(0, 18), Vector2(15, 18), Vector2(-15, 18), Vector2(-45
 	Vector2(30, 18), Vector2(-30, 18), Vector2(0, 8)]
 const RUN_UP_LEVEL_M := 2.0
 const RUN_UP_MPS := 26.0
+const HASTE_MPS := 60.0
 const SHOWN_S := 3.5
 const LINE_S := 6.0
+# The body and the five pictures it wears are read one in a tick.
+const READ_TICKS := 12
 const ARRIVED_S := 12.0
 const QUIET_S := 3.0
 const GREETED_S := 30.0
@@ -59,6 +63,8 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_game.bot_driven = false
 	_game.ctx.calm = true
+	# First, while nobody has read these files yet.
+	await _still_loading()
 	await _not_the_last()
 	# They say their line once in a run, so the room where it is heard comes first.
 	await _last_room(4, _spots(4)[0], true)
@@ -122,7 +128,7 @@ func _open(stage: int, spot: Dictionary) -> Node3D:
 	await _frames(6)
 	_game.world.ride = null
 	_game.events.enemy_killed.emit(ROGUES[world - 1], _game.player.shown_position(), 0)
-	await _frames(6)
+	await _frames(READ_TICKS)
 	var rooms: Array = _game.world.activities.sites.filter(func(s: Node) -> bool: return s.row_id == wire)
 	return rooms.front() if rooms.size() == 1 else null
 
@@ -192,6 +198,38 @@ func _not_the_last() -> void:
 	await _ram(room)
 	_t.check("first room: found, and nobody is free", room.done and not _game.ctx.profile.has_pilot(PATCH))
 	_t.check("first room: they sleep on", _sleepers(room).size() == 1 and _game.presentation.neighbours.freed() == null)
+
+
+# The ball is faster than the disk: it breaks the wall while the body is still being read. They get up once it is there,
+# and everything it wears is there with it, so that no frame waits for the disk.
+func _still_loading() -> void:
+	var spot: Dictionary = _spots(4)[0]
+	_only_left([WIRES[1]])
+	_game.run.run_seed = spot["seed"]
+	_game.run.extra.erase(PilotStory.PATCH_BEATEN)
+	_game.flow.enter_stage(4, Vector3.ZERO, false)
+	await _frames(6)
+	_game.world.ride = null
+	_game.events.enemy_killed.emit(ROGUES[1], _game.player.shown_position(), 0)
+	var rooms: Array = []
+	while rooms.is_empty():
+		await physics_frame
+		rooms = _game.world.activities.sites.filter(func(s: Node) -> bool: return s.row_id == WIRES[1])
+	var room: Node3D = rooms.front()
+	_t.eq("still loading: the room stands and the body is not there yet", _sleepers(room).size(), 0)
+	_game.player.reset_to(room.global_position + room.global_basis.z * 3.0 + Vector3.UP, -room.global_basis.z * HASTE_MPS)
+	while not room.done:
+		await physics_frame
+	var early: bool = _game.presentation.neighbours.freed() == null
+	_t.check("still loading: the wall breaks before they are there", early)
+	var read_before := false
+	for i in Engine.physics_ticks_per_second:
+		if _game.presentation.neighbours.freed() != null:
+			break
+		read_before = CraftBall.art_paths(PATCH).all(ResourceLoader.has_cached)
+		await physics_frame
+	_t.check("still loading: then they come out all the same", _game.presentation.neighbours.freed() != null and _game.ctx.profile.has_pilot(PATCH))
+	_t.check("still loading: what they wear was read before they came", read_before)
 
 
 # Onto the face of the room along any level line, straight first. Returns how fast the ball is just after.

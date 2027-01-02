@@ -246,6 +246,9 @@ var _rig_warm_tags: Array[String] = []
 var _warden_stroke_state := {}
 var _warden_loading := false
 var _pilot_loading := {}
+# The pictures a figure wears: asked for with its model, and kept so that seating it reads nothing from disk.
+var _art_loading := {}
+var _pilot_art := {}
 const WARDEN_STROKE_BUDGET_USEC := 2500
 var profile = null
 static var _paint_shaders := {}
@@ -645,12 +648,19 @@ func pilot_model(pilot_id: String) -> String:
 
 func has_pilot_scene(pilot_id: String) -> bool:
 	var path := pilot_model(pilot_id)
-	return path != "" and (_scenes.has(path) or ResourceLoader.has_cached(path))
+	return path != "" and (_scenes.has(path) or ResourceLoader.has_cached(path)) and _art_of(pilot_id).all(ResourceLoader.has_cached)
+
+
+func _art_of(pilot_id: String) -> Array[String]:
+	return CraftBall.art_paths(pilot_id) if CraftBall.worn(ball_look(), pilot_id) else [] as Array[String]
 
 
 func request_pilot_scene(pilot_id: String) -> void:
+	for art in _art_of(pilot_id):
+		if not _pilot_art.has(art) and ResourceLoader.exists(art):
+			BackgroundLoads.claim(_art_loading, art)
 	var path := pilot_model(pilot_id)
-	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path) or AppShell.headless():
+	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path):
 		return
 	if ResourceLoader.exists(path):
 		BackgroundLoads.request(path)
@@ -658,6 +668,11 @@ func request_pilot_scene(pilot_id: String) -> void:
 
 
 func poll_pilot_scene(pilot_id: String) -> bool:
+	for art in _art_of(pilot_id):
+		if _art_loading.has(art):
+			if BackgroundLoads.status(art) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return false
+			_pilot_art[art] = BackgroundLoads.take_claimed(_art_loading, art)
 	var path := pilot_model(pilot_id)
 	if path.is_empty() or _scenes.has(path):
 		return true
@@ -681,6 +696,7 @@ func _drop_hero_loads() -> void:
 	for path: String in _pilot_loading.keys():
 		BackgroundLoads.drop(path)
 	_pilot_loading.clear()
+	BackgroundLoads.drop_claims(_art_loading)
 
 
 func _clear_warden_stroke_state() -> void:

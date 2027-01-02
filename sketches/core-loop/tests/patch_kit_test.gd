@@ -51,6 +51,7 @@ func _run() -> void:
 	await _special()
 	await _slam()
 	await _big_one()
+	await _full_yard()
 	_game.free()
 	quit(_t.verdict())
 
@@ -191,6 +192,20 @@ func _slam() -> void:
 	_game.events.slammed.emit(_player.ball_position(), 1.0, 1.0)
 	_t.eq("and nobody else's slam does", _wires("ground_fault").size(), 0)
 	_player.fit_class(ClassDef.by_id(PATCH))
+
+
+# The goal counts the machines one landing hits. Weak ones that fall at once count as well.
+func _full_yard() -> void:
+	await _clean(0.0)
+	var at: Vector3 = _player.ball_position()
+	for i in 6:
+		_machine(at + Vector3(4.0, -0.5, 0.0).rotated(Vector3.UP, TAU * i / 6.0)).hp = 5.0
+	var landed: Array = _combat.ultimate.row_of("switchyard").landing.call(at, 1.0, 1.0)
+	_t.eq("a landing counts all six machines it fells", int(landed[0]), 6)
+	_game.events.ultimate_landed.emit("switchyard", at, 5, 1.0)
+	_t.check("five at once do not open the second kit", not _game.ctx.profile.earned("ach_patch_full_yard"))
+	_game.events.ultimate_landed.emit("switchyard", at, int(landed[0]), float(landed[1]))
+	_t.check("six at once do", _game.ctx.profile.earned("ach_patch_full_yard") and _game.ctx.profile.has_cosmetic("paint_patch_copper"))
 
 
 func _big_one() -> void:
