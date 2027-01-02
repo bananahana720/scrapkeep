@@ -34,7 +34,7 @@ var _rows := {}
 
 @warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_cast", "untyped_declaration", "integer_division")
 func _initialize() -> void:
-	for arg in OS.get_cmdline_user_args():
+	for arg in _switches():
 		var value := arg.get_slice("=", 1)
 		match arg.get_slice("=", 0):
 			"--stage": _stage = int(value)
@@ -59,6 +59,10 @@ func _initialize() -> void:
 	physics_frame.connect(_on_tick)
 	process_frame.connect(_on_picture)
 	_run.call_deferred()
+
+
+func _switches() -> PackedStringArray:
+	return OS.get_cmdline_user_args()
 
 
 func _on_tick() -> void:

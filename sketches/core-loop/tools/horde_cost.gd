@@ -37,6 +37,7 @@ func _run() -> void:
 	_game.run.set_max_hp(999999.0)
 	for _i in SETTLE_TICKS:
 		await physics_frame
+	await _before_horde()
 	var home: Vector3 = _game.player.ball_position()
 	var director = _game.world.director
 	var hz := Engine.physics_ticks_per_second
@@ -78,6 +79,11 @@ func _run() -> void:
 		file.close()
 	_game.free()
 	quit(0 if all_counted else 1)
+
+
+# The park stands, and no horde has been called yet.
+func _before_horde() -> void:
+	await physics_frame
 
 
 func _packs() -> Array:
