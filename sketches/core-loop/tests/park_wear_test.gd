@@ -3,7 +3,8 @@ extends SceneTree
 # Worn haul lanes: park files carry optional wear_rows (park_schema.gd), and ParkTerrain.paint_wear
 # darkens the ground tint along each polyline whatever its direction, clamped to the map. The park is the
 # test fixture with lanes added in memory. The last check builds the dam's real ground, so a park file's
-# own lanes are shown to reach the painter.
+# own lanes are shown to reach the painter. One park's narrow roads are also told from the ground by their colour: each has
+# a wear row along it, the baked colour map is worn there and not beside it, and the floor's paint reads that map.
 
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
@@ -12,6 +13,14 @@ const T := preload("res://tests/support/t.gd")
 
 const FIXTURE := "res://src/world/park/park_test.json"
 const DAM := "res://src/world/park/park_dam.json"
+const TRACK := "park_track"
+const TRACK_FLOOR := "res://assets/park/track_floor.gdshaderinc"
+# A road of the park's land rows that is no wider than this to each side is a narrow one.
+const NARROW_M := 9.0
+const BESIDE_M := 30.0
+# How much darker than white the map is where the floor's paint begins to take the ground for worn, and where it surely is.
+const WEAR_BEGINS := 0.035
+const WORN := 0.15
 const WIDTH_M := 6.0
 const WIDE_M := 12.0
 const GREY := 0.6
@@ -39,6 +48,7 @@ func _run() -> void:
 	_t.check("the park with wear lanes validates", ParkSchema.validate(park).is_empty(), ParkSchema.describe(ParkSchema.validate(park)))
 	_paint_checks(lanes)
 	_schema_checks(park)
+	_road_checks()
 	await _built_ground_check()
 	quit(_t.verdict())
 
@@ -110,6 +120,71 @@ func _schema_checks(park: Dictionary) -> void:
 		bad["wear_rows"].append(cases[label])
 		var errors := ParkSchema.validate(bad)
 		_t.check("a wear row with %s fails validation" % label, errors.any(func(e): return e["id"] == cases[label]["id"]), ParkSchema.describe(errors))
+
+
+func _road_checks() -> void:
+	var park: Dictionary = ParkSchema.load_park("res://src/world/park/%s.json" % TRACK)["data"]
+	var land: Array = park["land_rows"]
+	var wear: Array = park["wear_rows"]
+	var lanes: Array[PackedVector2Array] = []
+	for row: Dictionary in wear:
+		lanes.append(_flat(row["points"]))
+	var maps: Array[Image] = []
+	for region in ParkTerrain.REGION_COUNT:
+		var file := FileAccess.open_compressed("res://assets/park/%s/region_col_%d.bin" % [TRACK, region], FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		maps.append(Image.create_from_data(ParkTerrain.REGION_SIZE, ParkTerrain.REGION_SIZE, true, Image.FORMAT_RGBA8, file.get_buffer(file.get_length())))
+	var roads := 0
+	var bare: Array[String] = []
+	var wrong: Array[String] = []
+	for row: Dictionary in land:
+		var id: String = row["id"]
+		var half_m: float = row.get("half_m", INF)
+		if row["op"] != "road" or half_m > NARROW_M or not id.begins_with("way_"):
+			continue
+		roads += 1
+		var line := _flat(row["points"])
+		if not line in lanes:
+			bare.append(id)
+		var middle := _middle(line)
+		var aside := middle.basis_xform(Vector2(0.0, BESIDE_M))
+		var on := _wear_at(maps, middle.origin)
+		var off := maxf(_wear_at(maps, middle.origin + aside), _wear_at(maps, middle.origin - aside))
+		if on < WORN or off >= WEAR_BEGINS:
+			wrong.append("%s at %s: %.3f, beside it %.3f" % [id, middle.origin.round(), on, off])
+	var _rows: bool = _t.check("every narrow road has a wear row along it", roads > 1 and bare.is_empty(), "%d roads, without: %s" % [roads, bare])
+	var _map: bool = _t.check("the baked colour map is worn in the middle of each and not %.0f m beside it" % BESIDE_M, roads > 1 and wrong.is_empty(), "wrong: %s" % [wrong])
+	var paint := Array(FileAccess.get_file_as_string(TRACK_FLOOR).split("\n")).filter(func(text: String) -> bool: return not text.strip_edges().begins_with("//"))
+	var _paint: bool = _t.check("the floor's paint reads the colour map", paint.any(func(text: String) -> bool: return text.contains("color_map")))
+
+
+# The points of a row as seen from above. A road's points have their height as the third number.
+func _flat(points: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for point: Array in points:
+		var numbers := PackedFloat32Array(point)
+		var _full := out.push_back(Vector2(numbers[0], numbers[1]))
+	return out
+
+
+# The place half way along a line, with its x axis along the line.
+func _middle(line: PackedVector2Array) -> Transform2D:
+	var left := 0.0
+	for i in range(1, line.size()):
+		left += line[i - 1].distance_to(line[i]) * 0.5
+	for i in range(1, line.size()):
+		var step := line[i] - line[i - 1]
+		if left <= step.length():
+			return Transform2D(step.angle(), line[i - 1] + step.normalized() * left)
+		left -= step.length()
+	return Transform2D(0.0, line[-1])
+
+
+# How much darker than white the baked map is, read as the floor's paint reads it.
+func _wear_at(maps: Array[Image], at: Vector2) -> float:
+	var place := Vector2i(at.round())
+	var region := Vector2i((Vector2(place) / ParkTerrain.REGION_SIZE).floor())
+	var c := maps[ParkTerrain.REGIONS.find(region)].get_pixelv(place - region * ParkTerrain.REGION_SIZE)
+	return 1.0 - maxf(c.r, maxf(c.g, c.b))
 
 
 # The dam's ground built through the real path (make_render, start), once with its map and once without.

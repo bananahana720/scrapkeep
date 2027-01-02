@@ -108,7 +108,13 @@
     {"id": "climb_stop", "kind": "stop", "at": [20, 427], "yaw_deg": -80}
   ],
   "wear_rows": [
-    {"id": "way_in_wear", "points": [[0, -650], [0, -470], [0, -300]], "width_m": 9}
+    {"id": "way_in_wear", "points": [[0, -650], [0, -470], [0, -300]], "width_m": 9},
+    {"id": "spine_tread", "points": [[0, -300], [0, -230], [-2, -160], [-8, -90], [-16, -10], [-20, 60]], "width_m": 13},
+    {"id": "east_tread", "points": [[60, -230], [130, -140], [165, -60]], "width_m": 13},
+    {"id": "camp_tread", "points": [[165, 70], [205, 160], [180, 240]], "width_m": 13},
+    {"id": "north_tread", "points": [[-14, 128], [24, 220], [20, 320], [0, 400]], "width_m": 13},
+    {"id": "bell_tread", "points": [[-8, -90], [-80, -40], [-170, 40]], "width_m": 13},
+    {"id": "back_tread", "points": [[-170, 80], [-150, 190], [-90, 300], [-30, 380]], "width_m": 13}
   ],
   "ring_rows": [],
   "survival_rows": [],
