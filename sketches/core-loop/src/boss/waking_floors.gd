@@ -3,6 +3,7 @@ extends RefCounted
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 const ID_PREFIX := "waking_floor_"
 const SPACING := 9.0
@@ -634,7 +635,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	var ahead := ball + going * strike_time
 	if k == 1:
 		_stalk(dt, ahead.limit_length(26.0))
-	if age + minf(strike_time, warns.slab) < landed + LANDING_GAP:
+	if _too_soon(minf(strike_time, warns.slab)):
 		return cue
 	if slab_due and age + warns.slab + BLOW_GAP < next_attack:
 		slab_due = false
@@ -676,6 +677,17 @@ func ends_set() -> bool:
 	return _chained == 0
 
 
+# Whether a blow marked now lands too close behind the last one, or while the ball it hit is still spared.
+func _too_soon(warning: float) -> bool:
+	return age + warning < maxf(landed + LANDING_GAP, thrown + DamageRule.BOSS_SPARES_S)
+
+
+# The ball is spared for a while: what was on its way does not come down.
+func take_back() -> void:
+	bite_left = 0.0
+	debris_left = 0.0
+
+
 # A blow that hit ends its set: one mistake costs one blow, and then there is the rest to get away in.
 func end_set() -> void:
 	if _chained == 0:
@@ -715,7 +727,7 @@ func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool, after 
 	if not on_deck:
 		return ""
 	stray += dt
-	if not astray or stray < after or age + warns.climb < landed + LANDING_GAP or (current_floor() == 0 and boarding(ball, travel)):
+	if not astray or stray < after or _too_soon(warns.climb) or (current_floor() == 0 and boarding(ball, travel)):
 		return ""
 	stray = STRAY_AFTER - STRAY_AGAIN * pace
 	warn = warns.climb
@@ -797,7 +809,7 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 		return _stray_slab(dt, ball, travel, true)
 	if _idles(dt):
 		return _slab_on_climb(ball, travel)
-	if climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or age + warns.climb < landed + LANDING_GAP:
+	if climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or _too_soon(warns.climb):
 		return ""
 	warn = warns.climb
 	stray = minf(stray, STRAY_AFTER - STRAY_AGAIN * pace)
@@ -832,7 +844,7 @@ func _idles(dt: float) -> bool:
 		stray += dt
 		if up < RIDE_UP:
 			_no_ride()
-	return stray >= STRAY_AFTER and age + warns.climb >= landed + LANDING_GAP
+	return stray >= STRAY_AFTER and not _too_soon(warns.climb)
 
 
 # It drifted up the planks or a blow threw it there, and it came down again. The count stands where it would have stood.

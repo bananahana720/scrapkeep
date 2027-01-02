@@ -1,5 +1,6 @@
 extends Node3D
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FeelTuning := preload("res://src/movement/feel_tuning.gd")
@@ -425,6 +426,7 @@ func visual_root() -> Node3D:
 
 
 func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
+	BallStep.put_down()
 	put_elsewhere.emit()
 	_end_rest()
 	_bank_pending = {}

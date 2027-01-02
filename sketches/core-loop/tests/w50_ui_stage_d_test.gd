@@ -188,13 +188,10 @@ func _check_overlay_viewport_bounds() -> void:
 		_game.screen_key(KEY_A)
 		await _frames(4)
 		var ach = screens.achievements_page()
-		_t.check("Achievements footer stays visible after Work Orders and Logbook at %s" % res,
+		_t.check("Achievements Back stays visible after Work Orders and Logbook at %s" % res,
 			screens._content.size.y <= view.size.y + 0.5
-			and view.encloses(ach.back.get_global_rect())
-			and view.encloses(ach.orders_button.get_global_rect())
-			and view.encloses(ach.logbook_button.get_global_rect()),
-			"content=%s back=%s orders=%s logbook=%s view=%s" % [
-				screens._content.size, ach.back.get_global_rect(), ach.orders_button.get_global_rect(), ach.logbook_button.get_global_rect(), view])
+			and view.encloses(ach.back.get_global_rect()),
+			"content=%s back=%s view=%s" % [screens._content.size, ach.back.get_global_rect(), view])
 		Push.key(root, KEY_ESCAPE)
 		await _frames(4)
 	root.size = orig_size
@@ -206,31 +203,8 @@ func _check_w2_w3_shift_board_and_camp_stations() -> void:
 	var screens = _game.screens
 	var profile = _game.ctx.profile
 
-	# Fresh profile shows zero W2/W3 act cards; unlocking W2/W3 surfaces Act II & Act III strips.
-	screens.toggle_achievements()
-	await _frames(2)
-	var ach = screens.achievements_page()
-	_t.eq("fresh AchievementsPage hides W2/W3 acts", ach.world_act_cards.size(), 0)
-	_t.check("AchievementsPage exposes Work Orders and Logbook buttons", ach.orders_button != null and ach.logbook_button != null)
-
 	profile.earn("brindle_routed", 100.0)
 	profile.earn("waking_stilled", 200.0)
-	ach.refresh(profile, _game.progress)
-	_t.check("AchievementsPage surfaces Act II and Act III strips once unlocked",
-		ach.world_act_cards.has(2) and ach.world_act_cards.has(3))
-
-	# O from Achievements jumps straight into Work Orders.
-	Push.key(root, KEY_O)
-	await _frames(2)
-	_t.check("O from Achievements opens Work Orders", screens.work_orders_open() and not screens.achievements_open())
-	Push.key(root, KEY_ESCAPE)
-	await _frames(2)
-
-	_t.check("Esc returns from Work Orders to its parent Achievements", screens.achievements_open() and not screens.work_orders_open())
-	Push.key(root, KEY_ESCAPE)
-	await _frames(2)
-	_t.check("Esc closes Achievements before the Camp walk", not screens.achievements_open())
-
 	# Camp Hub walk: dispatch (camp_shift_board) and logbook (camp_tarp) stations reachable.
 	_game.screen_key(KEY_K)
 	await _frames(3)

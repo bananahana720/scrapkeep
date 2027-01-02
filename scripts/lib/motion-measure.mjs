@@ -27,6 +27,7 @@ export const SINK = 0.03;
 export const SLIP = 0.02;
 const NEAR_GROUND = 0.003;
 const POINTS = 220;
+const PLAY = 1;
 const LOOKS_PER_S = 15;
 
 export const bare = (name) => name.replace(/[._][LR]$/, "");
@@ -42,9 +43,24 @@ export function tableFor(rig, table, model) {
     family,
     ...rows,
     ...own,
-    joints: { ...rows.joints, ...own.joints },
+    joints: { ...rows.joints, ...hingesOf(own.hinges, names), ...own.joints },
     clips: { ...own.clips },
   };
+}
+
+export function hingesOf(hinges = {}, names) {
+  const joints = {};
+  for (const [pattern, { speed, ...turns }] of Object.entries(hinges)) {
+    const [axis, ...more] = Object.keys(turns);
+    if (!(axis in AXES) || more.length)
+      throw new Error(`hinge ${pattern}: give one of x, y, z and perhaps speed`);
+    const start = pattern.endsWith("*") && pattern.slice(0, -1);
+    const found = [...names].filter((n) => (start === false ? n === pattern : n.startsWith(start)));
+    if (!found.length) throw new Error(`hinge ${pattern}: no such part`);
+    const still = Object.fromEntries(Object.keys(AXES).map((a) => [a, [-PLAY, PLAY]]));
+    for (const name of found) joints[name] = { ...still, ...turns, ...(speed && { speed }) };
+  }
+  return joints;
 }
 
 export function moments(clip) {
