@@ -56,6 +56,8 @@ func _run() -> void:
 	for i in 40:
 		await physics_frame
 	_game.run.set_max_hp(99999.0)
+	# Nobody attacks once a park is won, and without a boss the ring wins it while the ball waits here.
+	_game.flow.beacon.duration = INF
 	_combat = _game.ctx.spawner
 	if T.plant_active("--plant-deaf-bite"):
 		_game.events.harpoon_bit.disconnect(OnTheHook.bite)
