@@ -16,6 +16,7 @@ const ROOM_M := 16.0
 # A ball further than this above or below a node does not stand on it.
 const LEVEL_M := 3.0
 const ROAD_HOPS := 3
+const STAYS_HOPS := 6
 const SPEED_MIN := 14.0
 const ROLLING := 6.0
 const STRAYED_S := 5.0
@@ -114,6 +115,22 @@ static func _sound(graph, inside: Rect2, node: int, at: Vector2, by_rock: bool) 
 		return false
 	for near in graph.disc_nodes(at, ROOM_M):
 		if not by_rock and graph.node_flags[near] & ParkGraph.OPEN == 0 or graph.py[node] - graph.py[near] > ROOM_M:
+			return false
+	return _stays_in(graph, inside, node)
+
+
+# Whether the road from there stays in the play area for a while. One that leads behind it runs along the park's rim, and
+# a ball that is sent off that way falls out again.
+static func _stays_in(graph, inside: Rect2, node: int) -> bool:
+	for hop in STAYS_HOPS:
+		var next := node
+		for e in range(graph.off[node], graph.off[node + 1]):
+			if graph.d_land[graph.to[e]] < graph.d_land[next]:
+				next = graph.to[e]
+		if next == node:
+			return true
+		node = next
+		if not inside.has_point(Vector2(graph.px[node], graph.pz[node])):
 			return false
 	return true
 
