@@ -178,7 +178,7 @@ const OWN_FAR_MOVES := [
 ]
 # These hover or live in the ground. All others stand on what is built.
 const OFF_THE_GROUND := [
-	"res://src/combat/burrower.gd", "res://src/combat/kite_drone.gd", "res://src/combat/lamp_swarm.gd", "res://src/combat/pit_jaw.gd",
+	"res://src/combat/burrower.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
 	"res://src/combat/swarm_remnant.gd", "res://src/combat/winch_drone.gd",
 ]
 static var _attack_serial := 0
@@ -3717,6 +3717,17 @@ func _wall_ahead() -> bool:
 	if way.length_squared() < 0.0001:
 		return _floor_ahead(Vector3.ZERO)
 	return _floor_ahead(way.normalized()) or not _met(at, at + way.normalized() * _sees_walls_m()).is_empty()
+
+
+# The height of a built floor under one that hovers, or -INF over bare ground. The crowd's step knows only the ground.
+func _over_deck(at: Vector3) -> float:
+	if terrain == null:
+		return -INF
+	var low := _ground_below(at) + FLOOR_OVER_M
+	var down := PhysicsRayQueryParameters3D.create(Vector3(at.x, maxf(at.y, low) + FLOOR_LOOK_M, at.z), Vector3(at.x, low, at.z), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(down)
+	# What it finds over the drone is a ceiling.
+	return hit["position"].y if not hit.is_empty() and hit["position"].y <= at.y else -INF
 
 
 func _sees_walls_m() -> float:

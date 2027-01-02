@@ -8,6 +8,7 @@ const SwingArc := preload("res://src/combat/swing_arc.gd")
 const HOVER := 6.0
 const CLIMB := 4.0
 const DIVE := 0.7
+const LANDS_UP_M := 0.5
 const MARK_RADIUS := 2.4
 const MARK_REACH := 2.0
 const AIR_MIN := 2.0
@@ -63,6 +64,8 @@ var _swoop_from := Vector3.ZERO
 var _swoop_to := Vector3.ZERO
 var _swoop_dir := Vector3.FORWARD
 var _swoop_hit := false
+# A wall stopped this flight.
+var _walled := false
 var _swoop_ridden := false
 var _wake_mesh: Node3D = null
 var _windup_rig: Skeleton3D
@@ -228,6 +231,7 @@ func attack_lead(to_ball: Vector3) -> float:
 func _commit(to_ball: Vector3) -> Node3D:
 	var is_swoop := _use_swoop(to_ball)
 	_swoop = is_swoop
+	_walled = false
 	next_attack = ""
 	if is_swoop:
 		warn_seconds = SWOOP_WARN
@@ -282,7 +286,8 @@ func _go_live() -> void:
 func _fly_to(goal: Vector3, delta: float) -> void:
 	# A blocked dive must not make up the missing distance in one tick.
 	var stride := attack_range / DIVE * minf(delta, get_physics_process_delta_time())
-	global_position = flight_endpoint(global_position, global_position.move_toward(goal, stride))
+	if not _walled:
+		global_position = _short_of_built(global_position, flight_endpoint(global_position, global_position.move_toward(goal, stride)))
 
 
 func _live(delta: float) -> bool:
@@ -311,7 +316,7 @@ func _live(delta: float) -> bool:
 		_landed = true
 		ring.set_progress(1.0)
 		var ball := _real_ball()
-		if ring.contains(ball):
+		if not _walled and ring.contains(ball):
 			var dir := ball - global_position
 			dir.y = 0.0
 			dir = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
@@ -428,6 +433,22 @@ func flight_endpoint(from: Vector3, to: Vector3) -> Vector3:
 	return from.lerp(stop, clear)
 
 
+# It flies into no wall and through no floor. Behind a wall the ball is safe from it.
+func _short_of_built(from: Vector3, to: Vector3) -> Vector3:
+	var way := (to - from).normalized()
+	if way == Vector3.ZERO:
+		return to
+	var hit := _met(from, to + way * radius)
+	if hit.is_empty():
+		return to
+	var at: Vector3 = hit["position"]
+	var up: Vector3 = hit["normal"]
+	if up.y < WALL_UP:
+		_walled = true
+		return from + way * maxf(from.distance_to(at) - radius, 0.0)
+	return to if to.y >= at.y + LANDS_UP_M else Vector3(to.x, minf(from.y, at.y + LANDS_UP_M), to.z)
+
+
 func _touching(at: Vector3, ball: Vector3) -> bool:
 	var spine := maxf(half_height - radius, 0.0)
 	var offset := ball - at
@@ -437,7 +458,7 @@ func _touching(at: Vector3, ball: Vector3) -> bool:
 
 
 func _dive_goal(ring: Node3D) -> Vector3:
-	return ring.center + Vector3.UP * (ring.reach_up * 0.5 if ring.aerial else 0.5)
+	return ring.center + Vector3.UP * (ring.reach_up * 0.5 if ring.aerial else LANDS_UP_M)
 
 
 func _diving() -> bool:

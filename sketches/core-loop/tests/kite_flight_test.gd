@@ -1,8 +1,12 @@
 extends SceneTree
+# A kite drone's dive stops at the ball, at a wall and at a floor, and never makes up lost way in one step.
+# guards: src/combat/kite_drone.gd flight_endpoint _short_of_built
+# PLANT --plant-hurts-through -> [behind a wall the ball is safe at 90 Hz]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RATES := [90, 60, 120]
 const CASES := ["ring", "blocked", "moving"]
@@ -19,6 +23,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	seed(11)
+	if T.plant_active("--plant-hurts-through"):
+		_plant("if not _walled and ring.contains(ball):", "if ring.contains(ball):")
 	var original := Engine.physics_ticks_per_second
 	_game = Game.new()
 	_game.test_mode = true
@@ -43,12 +49,22 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		for trial in CASES:
 			await _flight(trial, hz)
+		await _past_a_wall(hz, false)
+		await _past_a_wall(hz, true)
 	Engine.physics_ticks_per_second = 90
 	await _flight("swoop", 90)
 	Engine.physics_ticks_per_second = original
 	_t.eq("all live flights completed", _completed, RATES.size() * CASES.size() + 1)
 	_game.free()
 	quit(_t.verdict())
+
+
+func _plant(line: String, fault: String) -> void:
+	var script: GDScript = KiteDrone
+	var planted := script.source_code.replace(line, fault)
+	_t.check("the fault is planted", planted != script.source_code)
+	script.source_code = planted
+	var _made := script.reload()
 
 
 func _geometry(kite) -> void:
@@ -196,3 +212,34 @@ func _swoop(kite, hz: int) -> void:
 	_t.check("a jumping ball meets a live swoop with its wake", wake and is_instance_valid(kite) and nearest <= 2.25, detail)
 	_t.check("the swoop stays on the approach side of the ball", furthest < 0.0 and peak < gravity * duration, detail)
 	_completed += 1
+
+
+# A dive strikes the ball in the open. With a wall between them it ends at the wall and hurts nobody.
+func _past_a_wall(hz: int, walled: bool) -> void:
+	_game.player.reset_to(_ball)
+	_game.combat.last_player_hit = {}
+	var kite: KiteDrone = _game.combat.spawn_enemy("kite_drone", _ball + Vector3(12.0, 6.0, 0.0))
+	kite.next_attack = "dive"
+	kite.hp = 100000.0
+	var wall := StaticBody3D.new()
+	var plate := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.6, 40.0, 40.0)
+	plate.shape = box
+	wall.add_child(plate)
+	var nearest := INF
+	var struck := false
+	for i in 6 * hz:
+		_game.player.reset_to(_ball)
+		await physics_frame
+		if walled and not wall.is_inside_tree() and kite.state_name() == "warn":
+			root.add_child(wall)
+			wall.global_position = _ball + Vector3.RIGHT * 5.0
+		nearest = minf(nearest, kite.global_position.x - _ball.x)
+		struck = struck or String(_game.combat.last_player_hit.get("kind", _game.combat.last_player_hit.get("source", ""))).contains("kite")
+		if kite.dives > 0 and kite.state_name() != "live":
+			break
+	_t.check("the dive %s at %d Hz" % ["ends at a wall" if walled else "comes down on the ball", hz], kite.dives > 0 and (nearest > 5.3) == walled, "nearest %.1f m" % nearest)
+	_t.check("%s at %d Hz" % ["behind a wall the ball is safe" if walled else "in the open the dive hurts", hz], struck != walled, str(_game.combat.last_player_hit))
+	wall.free()
+	kite.free()
