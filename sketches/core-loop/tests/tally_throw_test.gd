@@ -1,8 +1,8 @@
 extends "res://tests/throw_finds_test.gd"
 # smoke: solo fixed-fps=60 timeout=180s
-# guards: src/combat/throw_beacon.gd plant clear step _draw _round
+# guards: src/combat/throw_beacon.gd plant clear step _note _lead _round
 # guards: src/combat/machine_throw.gd taps sends_on comes_back _live_comes_back _flies_on
-# guards: src/combat/combat.gd _start_attempt
+# guards: src/combat/combat.gd _start_attempt _wire_throw
 
 # Tally throws a rammed machine as Sable does, but on the beat it plants a beacon where it first strikes, or where it has run
 # out, and flies on. The beacon draws the machines round it together, but not the ones that the player carries. A ball that
@@ -22,6 +22,8 @@ const LASTS_S := 4.0
 const AHEAD_M := 14.0
 # The ball crosses it beside its middle, where a pull to the middle would turn it.
 const ASIDE_M := 2.0
+# No machine walks as fast, and the beacon leads at 16 m/s.
+const LED_MPS := 12.0
 
 var _planted: Array[Vector3] = []
 # Where what was thrown was, and the first of the row, when the beacon was planted.
@@ -61,6 +63,9 @@ func _all() -> void:
 		Engine.physics_ticks_per_second = 60
 		await _breaks_in_the_air(60)
 		await _pulls(60)
+		await _crowds(60)
+		await _high_up(60)
+		_over_an_abyss()
 		await _spares(60)
 		await _rolls_over(60)
 		await _rings(60)
@@ -185,33 +190,97 @@ func _roll(at: Vector3, before: float, mps := ROLL_MPS, up := 0.0) -> void:
 	_game.player.reset_to(Vector3(at.x + ASIDE_M, _spot("open").y + up, at.z - before), Vector3.BACK * mps)
 
 
+# How fast it goes toward the place. One that is led from far off is faster than any machine walks.
+func _toward(at: Vector3, enemy: Node3D) -> float:
+	return enemy.velocity.dot((at - enemy.global_position).slide(Vector3.UP).normalized())
+
+
 func _pulls(hz: int) -> void:
 	var at := _field()
-	# Round it, each on its own side, so that none pushes another.
+	# Round it, each on its own side, so that none pushes another. The second is light and the third heavy.
 	var near: Array[Node3D] = []
+	var outward: Array[Vector3] = []
 	for place: Vector2 in [Vector2(5.0, 0.0), Vector2(-10.0, 0.0), Vector2(10.0, 11.0)]:
 		near.append(_sturdy_at(at + Vector3(place.x, 0.0, place.y)))
-	var close := _sturdy_at(at + Vector3(0.0, 0.0, 1.5))
+		outward.append(Vector3(place.x, 0.0, place.y).normalized())
+	near[1].weight = 0.4
+	near[2].weight = 3.0
 	var beyond := _sturdy_at(at + Vector3(-12.0, 0.0, 12.0))
-	# The last two hold still, or they would walk into its reach by themselves.
-	for enemy in near:
+	for enemy: Node3D in near + [beyond]:
 		enemy.set_physics_process(true)
 	for i in 2:
 		await physics_frame
-	var knocks: Array = [close.knocks, beyond.knocks]
 	var was := _flat(at, beyond.global_position)
 	_plant(at)
-	# Those that are drawn run into it later.
-	var pulled: int = close.knocks - knocks[0]
+	# How near each came, counted from the side that it came from: less than 0 is past it.
 	var least: Array = near.map(func(_enemy: Node3D) -> float: return INF)
+	var led := 0.0
+	var beyond_led := 0.0
 	for i in int(1.8 * hz):
 		await physics_frame
 		for n in near.size():
-			least[n] = minf(least[n], _flat(at, near[n].global_position))
+			least[n] = minf(least[n], (near[n].global_position - at).dot(outward[n]))
+		led = maxf(led, _toward(at, near[2]))
+		# Later it may have walked into reach by itself.
+		if i < int(0.15 * hz):
+			beyond_led = maxf(beyond_led, _toward(at, beyond))
 	var ends := near.map(func(enemy: Node3D) -> float: return _flat(at, enemy.global_position))
-	_t.check("it draws those within 16 m to about 2 m from it", ends.max() < 3.5 and least.min() > 0.8, "%s m off, %s at least" % [ends, least])
-	_t.check("but none from farther off", was > 16.0 and beyond.knocks == knocks[1], "%.1f m off, %d knocks" % [was, beyond.knocks - knocks[1]])
-	_t.check("nor one that stands at it", pulled == 0, "%d knocks" % pulled)
+	_t.check("it draws those within 16 m to about 2 m from it", ends[0] < 3.5 and least[0] > 0.8 and led > LED_MPS, "%s m off, %s at least, %.1f m/s" % [ends, least, led])
+	_t.check("a light one and a heavy one arrive too, and do not fly past", ends[1] < 3.5 and ends[2] < 3.5 and least[1] > 0.8 and least[2] > 0.8, "%s m off, %s at least" % [ends, least])
+	_t.check("but none from farther off", was > 16.0 and beyond_led < LED_MPS, "%.1f m off, %.1f m/s" % [was, beyond_led])
+
+
+# Many at once run into one another, and that hurts nobody.
+func _crowds(hz: int) -> void:
+	var at := _field()
+	var crowd: Array[Node3D] = []
+	for n in 12:
+		# The ball stands on the side that is left free.
+		var out := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(-132.0 + 24.0 * n))
+		crowd.append(_sturdy_at(at + out * (7.0 if n % 2 == 0 else 12.0)))
+		crowd[n].set_physics_process(true)
+	for i in 2:
+		await physics_frame
+	_hit.clear()
+	_plant(at)
+	for i in int(1.5 * hz):
+		await physics_frame
+	var hurt := crowd.filter(func(enemy: Node3D) -> bool: return not is_instance_valid(enemy) or enemy.hp < 1000.0).size()
+	var came := crowd.filter(func(enemy: Node3D) -> bool: return is_instance_valid(enemy) and _flat(at, enemy.global_position) < 6.0).size()
+	_t.check("twelve that it draws together do not hurt one another", hurt == 0 and _hit.is_empty() and came == 12, "%d hurt, %d pinned, %d came" % [hurt, _hit.size(), came])
+
+
+# One on another floor, 15 m over it.
+func _high_up(hz: int) -> void:
+	var at := _field()
+	var above := _sturdy_at(at + Vector3(-7.0, 0.0, 0.0))
+	var up := above.global_position + Vector3.UP * 15.0
+	above.global_position = up
+	above.set_physics_process(true)
+	_plant(at)
+	var led := 0.0
+	for i in int(0.4 * hz):
+		await physics_frame
+		led = maxf(led, _toward(at, above))
+	# It fell meanwhile.
+	above.set_physics_process(false)
+	above.global_position = up
+	_roll(at, 7.0)
+	for i in hz:
+		await physics_frame
+		if not _beacon().stands():
+			break
+	_t.check("one 15 m above is not led", led < LED_MPS, "%.1f m/s" % led)
+	_t.check("nor does it ring", not _beacon().stands() and _carried().is_empty(), "stands %s, %s ring" % [_beacon().stands(), _carried()])
+
+
+# Below the ground there is no floor to stand on.
+func _over_an_abyss() -> void:
+	var at := _field()
+	_plant(at + Vector3.DOWN * 300.0)
+	var hangs: bool = _beacon().stands()
+	_plant(at)
+	_t.check("over an abyss there is none", not hangs and _beacon().stands(), "hangs %s" % hangs)
 
 
 func _spares(hz: int) -> void:
@@ -220,14 +289,19 @@ func _spares(hz: int) -> void:
 	_beacon().clear()
 	var from := await _rings_at(hz, false)
 	var carried: Node3D = instance_from_id(_first)
-	var other := _sturdy_at(from + Vector3(9.0, 0.0, 6.0))
-	var knocks: Array = [carried.knocks, other.knocks]
-	_plant(from + Vector3(5.0, 0.0, 6.0))
+	# Beside the ball's way, so what is led leaves it.
+	var at := from + Vector3(10.0, 0.0, 8.0)
+	var other := _sturdy_at(at + Vector3(10.0, 0.0, 0.0))
+	other.set_physics_process(true)
+	_plant(at)
+	var aside := 0.0
+	var led := 0.0
 	for i in int(0.5 * hz):
 		await physics_frame
+		aside = maxf(aside, absf(carried.global_position.x - _game.player.ball_position().x))
+		led = maxf(led, _toward(at, other))
 	var rings: bool = _game.combat.machine_throw.carries(_first)
-	_t.check("it spares what the player carries", rings and carried.knocks == knocks[0] and other.knocks > knocks[1],
-		"rings %s, %d knocks, %d for another" % [rings, carried.knocks - knocks[0], other.knocks - knocks[1]])
+	_t.check("it spares what the player carries", rings and aside < 1.0 and led > LED_MPS, "rings %s, %.1f m aside, another is led at %.1f m/s" % [rings, aside, led])
 
 
 # The ball's way past the place, with a beacon there or none: the speed before and after, the slowest, and how far it turned.
@@ -328,7 +402,7 @@ func _too_soon(hz: int) -> void:
 
 func _runs_out(hz: int) -> void:
 	var at := _field()
-	var near := _sturdy_at(at + Vector3(-5.0, 0.0, 0.0))
+	var near := _sturdy_at(at + Vector3(-10.0, 0.0, 0.0))
 	_plant(at)
 	var stood := 0
 	for i in int((LASTS_S + 0.5) * hz):
@@ -338,12 +412,16 @@ func _runs_out(hz: int) -> void:
 	_roll(at, 7.0)
 	await physics_frame
 	var fastest := 0.0
-	var knocks: int = near.knocks
+	# It stood still all the while, so the last pull is still in it.
+	near.clear_field_velocity()
+	near.set_physics_process(true)
+	var led := 0.0
 	for i in int(0.6 * hz):
 		await physics_frame
 		fastest = maxf(fastest, _game.player.planar_velocity().length())
-	_t.check("and gives nothing after", fastest < ROLL_MPS + 1.0 and _carried().is_empty() and near.knocks == knocks,
-		"%.1f m/s, %s ring, %d knocks" % [fastest, _carried(), near.knocks - knocks])
+		led = maxf(led, _toward(at, near))
+	_t.check("and gives nothing after", fastest < ROLL_MPS + 1.0 and _carried().is_empty() and led < LED_MPS,
+		"%.1f m/s, %s ring, led at %.1f m/s" % [fastest, _carried(), led])
 
 
 # A fight that starts anew. Only combat is told, or the whole park would go on to its next stage.

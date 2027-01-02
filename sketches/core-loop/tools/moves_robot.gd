@@ -119,18 +119,22 @@ func _enter() -> void:
 			throws.back().struck[victim.get_instance_id()] = true)
 
 
-# Tally: a player who is good rolls over the beacon. An average one does in half of the cases.
+# Tally: a player who is good rolls over the beacon when someone stands round it. An average one does in half of the cases.
 func _note_beacon() -> void:
 	var beacon: Object = ctx.spawner.throw_beacon
 	if beacon.stands() != _beacon:
 		_beacon = not _beacon
 		_beacons += int(_beacon)
 		_taken += int(not _beacon and _near_beacon)
-	if _beacon and (not _average() or _beacons % 2 == 0):
+	if _beacon and (_beacons % 2 == 0 if _average() else _gathers(beacon.place())):
 		var to: Vector3 = (beacon.place() - ball.ball_position()).slide(Vector3.UP)
 		_near_beacon = to.length() < 6.0
 		if to.length() > 1.0:
 			_push(to.normalized(), false)
+
+
+func _gathers(at: Vector3) -> bool:
+	return get_nodes_in_group("enemy").any(func(foe: Node3D) -> bool: return not foe.is_dead() and foe.global_position.distance_to(at) < 8.0)
 
 
 func _note_returns(throwing: Object) -> void:

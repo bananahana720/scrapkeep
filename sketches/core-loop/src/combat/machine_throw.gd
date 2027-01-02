@@ -242,6 +242,11 @@ func carried(place: int) -> Ring:
 	return _beside[place - 1] if place <= _beside.size() else null
 
 
+## Whether the player has it or threw it just now.
+func has(id: int) -> bool:
+	return carries(id) or _flying.has(id)
+
+
 func carries(id: int) -> bool:
 	return _ring_of(id) != null
 
@@ -1043,15 +1048,19 @@ func _rides_back(one: Return) -> void:
 
 
 ## Those that Tally's beacon drew together ring as if the ball had rammed them, as many as it can carry.
-func taps(near: Array[EnemyBase]) -> void:
+func taps(near: Array[EnemyBase]) -> Array[EnemyBase]:
+	var rings: Array[EnemyBase] = []
 	for enemy in near:
 		if not on() or enemy.is_dead() or not enemy.lets_through() or carries(enemy.get_instance_id()):
 			continue
 		if _has_room_for(enemy):
 			_joins(enemy, {})
+			rings.append(enemy)
 		elif ringing == null:
 			_ring(enemy, {})
 			_keep(ringing)
+			rings.append(enemy)
+	return rings
 
 
 func _returns_of(enemy: EnemyBase) -> Return:
