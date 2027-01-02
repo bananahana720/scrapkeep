@@ -888,6 +888,9 @@ func step_typed(delta: float, ball: Vector3, velocity: Vector3, kit, riding: boo
 	var frame := WorldFacts.ContraptionFrame.new()
 	for item: ContraptionBase.Contraption in _items:
 		item.step(_host, _step_input, frame)
+	# Once it is known whether a cable takes the ball: no arrow calls a ball that rides or hangs on the hoop by its hook.
+	for c: ContraptionBase.CableContraption in _cables:
+		c.step_vane(delta, ball, velocity, _step_input.riding)
 	if not _step_input.riding:
 		if not _step_input.glazed:
 			_host.glaze_quiet = 0.0

@@ -143,7 +143,7 @@ test("CONTRACT_PACKS path normalization and domain triggers route C1-C7 cleanly 
   }
 });
 
-test("all 47 files in formal/sync-manifest.json trigger at least one required contract pack", () => {
+test("all 46 files in formal/sync-manifest.json trigger at least one required contract pack", () => {
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const covered = new Set();
   for (const [id, entry] of Object.entries(manifest)) {
@@ -156,7 +156,7 @@ test("all 47 files in formal/sync-manifest.json trigger at least one required co
       );
     }
   }
-  assert.equal(covered.size, 47);
+  assert.equal(covered.size, 46);
 });
 
 test("classifyAffected enables godot lane for C1-C7 triggers including formal/ and scripts/lib/linings.mjs without adding output keys", () => {

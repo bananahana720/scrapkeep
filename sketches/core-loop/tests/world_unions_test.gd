@@ -44,16 +44,16 @@ func _run() -> void:
 
 
 func _check_schema_eviction() -> void:
-	_t.check("ParkSchema excludes retired contraption kinds sluice_valve and cinder",
+	var _c1 := _t.check("ParkSchema excludes retired contraption kinds sluice_valve and cinder",
 		not ("sluice_valve" in ParkSchema.CONTRAPTION_KINDS)
 		and not ("cinder" in ParkSchema.CONTRAPTION_KINDS)
 		and not ParkSchema.CONTRAPTION_KEYS.has("sluice_valve")
 		and not ParkSchema.CONTRAPTION_KEYS.has("cinder"))
-	_t.check("ParkSchema excludes retired activity kinds movement_course, objective_limit, scattered_marks",
+	var _c2 := _t.check("ParkSchema excludes retired activity kinds movement_course, objective_limit, scattered_marks",
 		not ("movement_course" in ParkSchema.ACTIVITY_KINDS)
 		and not ("objective_limit" in ParkSchema.ACTIVITY_KINDS)
 		and not ("scattered_marks" in ParkSchema.ACTIVITY_KINDS))
-	_t.check("retired src/world/sluice_valves.gd is removed",
+	var _c3 := _t.check("retired src/world/sluice_valves.gd is removed",
 		not ResourceLoader.exists("res://src/world/sluice_valves.gd"))
 
 
@@ -70,10 +70,10 @@ func _check_world_facts() -> void:
 	var forces: Object = frame.get("forces")
 	var active_accel: Vector3 = forces.call("total_accel", false)
 	var calm_accel: Vector3 = forces.call("total_accel", true)
-	_t.check("ContraptionFrame accumulates water + carry + thermal and suppresses thermal when calm",
+	var _c1 := _t.check("ContraptionFrame accumulates water + carry + thermal and suppresses thermal when calm",
 		active_accel == Vector3(1.0, 5.0, 2.0) and calm_accel == Vector3(1.0, 0.0, 2.0))
 	var dicts: Array = frame.call("to_dicts")
-	_t.check("ContraptionFrame.to_dicts emits carry, accel, water, and fact entries",
+	var _c2 := _t.check("ContraptionFrame.to_dicts emits carry, accel, water, and fact entries",
 		dicts.size() == 4)
 
 	var samples: Array[Dictionary] = [
@@ -92,8 +92,8 @@ func _check_world_facts() -> void:
 	for row: Dictionary in samples:
 		if wf.call("event_from_dict", row) != null:
 			parsed += 1
-	_t.eq("WorldFacts.event_from_dict parses all 10 live world event kinds", parsed, 10)
-	_t.check("WorldFacts.event_from_dict returns null for unknown kinds",
+	var _c3 := _t.eq("WorldFacts.event_from_dict parses all 10 live world event kinds", parsed, 10)
+	var _c4 := _t.check("WorldFacts.event_from_dict returns null for unknown kinds",
 		wf.call("event_from_dict", {"kind": "unknown_kind"}) == null)
 
 
@@ -118,7 +118,7 @@ func _check_contraption_union() -> void:
 		var item: Object = cb.call("create", spec)
 		if item != null and String(item.call("kind")) == String(spec["kind"]):
 			ok_kinds += 1
-	_t.eq("ContraptionBase.create builds all 10 live contraption kinds", ok_kinds, 10)
+	var _c1 := _t.eq("ContraptionBase.create builds all 10 live contraption kinds", ok_kinds, 10)
 
 	var holder := Node3D.new()
 	root.add_child(holder)
@@ -132,10 +132,10 @@ func _check_contraption_union() -> void:
 	c.setup(map, func(x: float, z: float, lift := 0.0) -> Vector3: return Vector3(x, lift, z), 14.0, 26.0)
 	var frame: Object = c.call("step_typed", DT, Vector3(0.0, 1.6, 0.0), Vector3(16.0, 0.0, 0.0), null, false)
 	var effects: Array = frame.get("effects")
-	_t.check("Contraptions.step_typed opens valve and emits typed effects",
+	var _c2 := _t.check("Contraptions.step_typed opens valve and emits typed effects",
 		c.valve_open("u_valve") and not effects.is_empty())
 	c.reset()
-	_t.check("Contraptions.reset restores closed valve state", not c.valve_open("u_valve"))
+	var _c3 := _t.check("Contraptions.reset restores closed valve state", not c.valve_open("u_valve"))
 	holder.free()
 
 
@@ -149,13 +149,13 @@ func _check_pit_loads() -> void:
 			var item: Object = pit_script.call("create_load", kind)
 			if item != null and String(item.call("land_sound")) != "" and String(item.call("dust_kind")) != "":
 				ok_loads += 1
-		_t.eq("PitProps.create_load instantiates all 8 typed FallingLoad subclasses", ok_loads, LIVE_LOAD_KINDS.size())
+		var _c1 := _t.eq("PitProps.create_load instantiates all 8 typed FallingLoad subclasses", ok_loads, LIVE_LOAD_KINDS.size())
 	var props := PitProps.new()
 	root.add_child(props)
 	props.teardown()
 	root.remove_child(props)
 	props.free()
-	_t.check("PitProps teardown and free complete cleanly", true)
+	var _c2 := _t.check("PitProps teardown and free complete cleanly", true)
 
 
 func _check_activity_union_and_host_teardown() -> void:
@@ -171,7 +171,7 @@ func _check_activity_union_and_host_teardown() -> void:
 		var want_trade := kind in TRADE_KINDS
 		if bool(behavior.call("is_pocket")) == want_pocket and bool(behavior.call("is_trade")) == want_trade:
 			ok_behaviors += 1
-	_t.eq("WorldActivity.create builds all 16 live activity behaviors with exact pocket/trade flags",
+	var _c1 := _t.eq("WorldActivity.create builds all 16 live activity behaviors with exact pocket/trade flags",
 		ok_behaviors, LIVE_ACTIVITY_KINDS.size())
 
 	var host_cls: GDScript = wa.get("ActivityHost")
@@ -182,4 +182,4 @@ func _check_activity_union_and_host_teardown() -> void:
 	acts.clear()
 	root.remove_child(acts)
 	acts.free()
-	_t.check("ActivityHost.clear and Activities teardown complete cleanly", true)
+	var _c2 := _t.check("ActivityHost.clear and Activities teardown complete cleanly", true)

@@ -24,6 +24,7 @@ const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const SteelRope := preload("res://src/world/steel_rope.gd")
 const HoopFade := preload("res://src/world/hoop_fade.gd")
+const WayVane := preload("res://src/world/way_vane.gd")
 const WorldFacts := preload("res://src/world/world_facts.gd")
 
 const RAM_REACH := 2.8
@@ -1033,6 +1034,7 @@ class CableContraption extends Contraption:
 	var shunned := 0.0
 	var bite_was_hooked := false
 	var lamps: Node3D
+	var vane: WayVane
 	var ring: Node3D
 	var bite: StaticBody3D
 	var collar: MeshInstance3D
@@ -1109,6 +1111,12 @@ class CableContraption extends Contraption:
 		contraptions.owner_node.add_child(clamp_node)
 		if not roped and contraptions.guide_marks != null and is_instance_valid(contraptions.guide_marks):
 			lamps = contraptions.guide_marks.cable(id, from, to, spec)
+		# A `hung` ring has no room over it.
+		if not bool(spec.get("hung", false)) and WayVane.fits(from, to):
+			vane = WayVane.new(from, to, radius, clampi(contraptions.world_num, 1, 3))
+			contraptions.owner_node.add_child(vane)
+			if ring != null:
+				vane.stand_on(ring)
 		var holds: Node3D = clamp_node
 		if mast_sy > 0.0:
 			holds = contraptions.owner_node.get_node(NodePath(id + "_MastTo")) as Node3D
@@ -1123,7 +1131,7 @@ class CableContraption extends Contraption:
 			var car_spec: Dictionary = spec["car"]
 			car.setup(from, to, car_spec)
 			contraptions.owner_node.add_child(car)
-		view = {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to,
+		view = {"spec": spec, "still": false, "lamps": lamps, "vane": vane, "ring": ring, "from": from, "to": to,
 			"rest": 0.0, "shunned": 0.0, "bite_body": bite, "bite_collar": collar, "bite_was_hooked": false, "car": car}
 
 	func reset(contraptions: ContraptionHost) -> void:
@@ -1190,6 +1198,10 @@ class CableContraption extends Contraption:
 			out.add_fact("cable_grapple_chained", from)
 		input.riding = true
 		_sync()
+
+	func step_vane(delta: float, ball: Vector3, velocity: Vector3, riding: bool) -> void:
+		if vane != null:
+			vane.step(delta, ball, velocity, not riding and not still and not bite_was_hooked)
 
 	func _wants_cable(contraptions: ContraptionHost, was: Vector3, ball: Vector3, velocity: Vector3, held: Vector3) -> bool:
 		if CableHoop.starts_in(was, ball, velocity, held, from, to, radius):
