@@ -3,8 +3,8 @@ extends SceneTree
 # Run: godot --headless --path sketches/core-loop --script res://tests/director_level_test.gd
 # A group is not set down high over the ball, which would not meet it there, unless no other place is found. Asked on
 # made-up ground, so that only the height decides, at balls along a park's pilot lines. A called horde is the exception:
-# its groups keep to the side it was called to, also where all the ground there is high.
-# guards: src/world/director.gd spawn_spot _line_spot _out_of_reach
+# its first groups keep to the side it was called to, also where all the ground there is high. Its later groups do not.
+# guards: src/world/director.gd spawn_spot _line_spot _out_of_reach _horde_spot
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
@@ -36,6 +36,7 @@ class Step:
 func _initialize() -> void:
 	_high_ground()
 	_called_horde()
+	_later_groups()
 	quit(t.verdict())
 
 
@@ -149,3 +150,64 @@ func _called_horde() -> void:
 					aside += int(absf(ground.heading.angle_to(at - then)) > widest)
 	var _a := t.check("a called horde with high ground ahead still comes from ahead", asked > 50 and came * 10 >= ahead_of_all * 9 and up * 10 >= came * 9 and aside * 50 <= came,
 		"%d calls, %d machines of %d, %d up there, %d from beside or behind" % [asked, came, ahead_of_all, up, aside])
+
+
+# Where the first machine of the next group of a horde stands, after its first groups came on level ground: at a ball that
+# stays where it is, on ground that then rises by `rise`, ahead of it or all around. INF when no group came.
+func _later_on(row: Dictionary, ground: Step, ball: Vector2, seed_value: int, rise: float, around: bool) -> Vector2:
+	var d := Director.new(seed_value)
+	d.author(row, ParkDefs)
+	d.use_row(row)
+	d.homes.clear()
+	d.breathers = []
+	d.play_rect = Rect2(-800.0, -800.0, 1600.0, 1600.0)
+	d.terrain = ground
+	ground.rise = 0.0
+	ground.around = around
+	if not d.call_horde(ball + ground.heading * 400.0):
+		return Vector2.INF
+	var _first := d.advance(1.0 / 60.0, 0, ball, ground.heading * ROLL_MS, ground.heading)
+	ground.rise = rise
+	for i in 30:
+		d.arrivals.clear()
+		var _due := d.advance(0.5, 0, ball, ground.heading * ROLL_MS, ground.heading)
+		if not d.arrivals.is_empty():
+			var at: Vector2 = d.arrivals[0].at
+			return at
+	return Vector2.INF
+
+
+func _later_groups() -> void:
+	var row: Dictionary = ParkDefs.DEFS.filter(func(r: Dictionary) -> bool: return String(r.map) == "park_pit")[0]
+	var park: Dictionary = Director.read_park("park_pit")
+	var map: RefCounted = park.map
+	var corridors: Object = park.corridors
+	var lines: Array = corridors.call(&"pilot_lines")
+	var ground := Step.new()
+	var below: float = map.call(&"sky_below")
+	ground.base = maxf(below, 0.0) + 100.0
+	var high := CLIMB_M + 5.0
+	var asked := 0
+	var came := 0
+	var up := 0
+	var seeds := 0
+	var anyway := 0
+	for line: Array in lines:
+		for i in range(1, line.size()):
+			var a: Vector2 = line[i - 1]
+			var b: Vector2 = line[i]
+			for k in maxi(1, int(a.distance_to(b) / 80.0)):
+				ground.ball = a.move_toward(b, k * 80.0)
+				ground.heading = (b - a).normalized()
+				seeds += 1
+				if not _later_on(row, ground, ground.ball, seeds, 0.0, false).is_finite():
+					continue
+				asked += 1
+				var spot := _later_on(row, ground, ground.ball, seeds, high, false)
+				if spot.is_finite():
+					came += 1
+					up += int(ground.height(spot.x, spot.y) > ground.base)
+				anyway += int(_later_on(row, ground, ground.ball, seeds, high, true).is_finite())
+	var _a := t.check("a later group of a horde comes on the ball's level, not high ahead of it", asked > 30 and came * 10 >= asked * 9 and up * 50 <= came,
+		"%d of %d came, %d of them up there" % [came, asked, up])
+	var _b := t.check("with everything higher a later group still comes", asked > 30 and anyway * 10 >= asked * 9, "%d of %d came" % [anyway, asked])

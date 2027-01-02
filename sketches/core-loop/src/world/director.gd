@@ -1343,7 +1343,8 @@ func _horde_pack(kinds: Array, most: int) -> Array:
 
 
 # In the ball's way and a little to one side of it, where all `many` of a group can stand. Where the way ahead has no such
-# place, at a wall or a rim, the group comes from another side, and as the last resort with those that find a place. INF
+# place, at a wall, a rim or high over the ball, the group comes from another side, a called horde only for a wall or a
+# rim. As the last resort it comes with those that find a place, or stands high if twice as many find one there. INF
 # where nobody can stand.
 func _horde_spot(ball: Vector2, heading: Vector2, many: int) -> Vector2:
 	_forward_homes = []
@@ -1354,21 +1355,29 @@ func _horde_spot(ball: Vector2, heading: Vector2, many: int) -> Vector2:
 			return before_shot
 	var best := Vector2.INF
 	var most := 0
+	var high := Vector2.INF
+	var most_high := 0
 	for i in TRIES * 12:
 		# The first half looks ahead, wider with each try, the second half all round.
 		var share := float(i) / (TRIES * 6)
 		var way := heading.rotated(_rng.randf_range(-1.0, 1.0) * (AHEAD_CONE * share if share < 1.0 else PI))
 		var beside := way.orthogonal() * _rng.randf_range(HORDE_BESIDE.x, HORDE_BESIDE.y) * (1.0 if _rng.randf() < 0.5 else -1.0)
 		var spot := ball + way * _rng.randf_range(HORDE_AHEAD.x, HORDE_AHEAD.y) + beside
-		if not play_rect.has_point(spot) or _park_map != null and not _park_safe(spot, ball):
+		var up := not _one_side and _out_of_reach(spot, ball)
+		if up and most_high == many or not play_rect.has_point(spot) or _park_map != null and not _park_safe(spot, ball):
 			continue
 		var stand := _standing(spot, ball, many)
+		if up:
+			if stand > most_high:
+				high = spot
+				most_high = stand
+			continue
 		if stand > most:
 			best = spot
 			most = stand
 		if stand == many:
 			break
-	return best
+	return best if most * 2 > most_high or high == Vector2.INF else high
 
 
 # How many of a group of `many` find a place when its first stands at `at`.
