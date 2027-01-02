@@ -2219,15 +2219,25 @@ func _on_rogue_beaten_off(at: Vector3, scrap: int) -> void:
 
 
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
+	var row: Dictionary = body.row
+	var sent_home: bool = body.sent_home
 	if wound != "":
-		RunFacts.note(ctx.run, String(body.row.fact) + "_mark", wound)
+		RunFacts.note(ctx.run, String(row.fact) + "_mark", wound)
+	# One that goes home for a Warden is met again. One that gave up was let go.
+	if not sent_home:
+		RunFacts.note(ctx.run, String(row.fact), "spared")
+		RunFacts.note(ctx.run, "rival_spared", true)
 	if rogue == body:
-		if body.sent_home:
+		if sent_home:
 			rogue_plan = _rogue_met.merged({"kept": body.keeps()}, true)
 		rogue = null
 
 
 func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
+	# It may have been let go in an earlier park. That is over now.
+	var beaten: Dictionary = body.get("row")
+	RunFacts.note(ctx.run, String(beaten.fact), "finished")
+	RunFacts.note(ctx.run, "rival_spared", false)
 	if rogue == body:
 		rogue = null
 		ctx.given.take(ROGUE)

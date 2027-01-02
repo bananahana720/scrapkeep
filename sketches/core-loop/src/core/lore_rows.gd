@@ -755,8 +755,10 @@ const WAKING_INTRO_CARD := {
 }
 
 
-# What Moss says first in a park with this landmark, after everybody's hello. Empty: nothing.
-static func arrival_line(landmark_kind: String) -> Dictionary:
+# What Moss says first in a park, by its landmark or its own name, after everybody's hello. Empty: nothing.
+static func arrival_line(landmark_kind: String, map_id := "") -> Dictionary:
+	if PARK_COLD_OPEN.has(map_id):
+		return PARK_COLD_OPEN[map_id]
 	return WORLD_TWO_COLD_OPEN.get(landmark_kind, WORLD_THREE_COLD_OPEN.get(landmark_kind, {}))
 
 
@@ -774,6 +776,17 @@ const WORLD_THREE_COLD_OPEN := {
 		"zone": "3-2",
 		"speaker": "Moss",
 		"line": "Storm's in. The lightning has started keeping time.",
+		"skippable": true,
+		"duration_s": 3.4,
+	},
+}
+
+const PARK_COLD_OPEN := {
+	"park_kilns": {
+		"id": "lore.kilns.cold_open",
+		"zone": "4-1",
+		"speaker": "Moss",
+		"line": "Kilns are lit on a timer. Nobody here sets timers.",
 		"skippable": true,
 		"duration_s": 3.4,
 	},

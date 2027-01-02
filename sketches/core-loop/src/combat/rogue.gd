@@ -283,6 +283,12 @@ func take_up(kept: Dictionary) -> void:
 func _start_leaving() -> void:
 	_drop_attack()
 	_enter(State.STALK)
+	_tell("rogue_left")
+
+
+func _tell(moment: String) -> void:
+	if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("moment_seen"):
+		Signal(_reaction_bus, "moment_seen").emit(moment, {"by": kind})
 
 
 # It walks, and is let go once nobody sees it go.

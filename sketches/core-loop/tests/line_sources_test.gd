@@ -74,8 +74,8 @@ const SILENT := {
 		"rivet.present_used.rivet", "rivet.present_used.tally", "sable.present_used.rivet", "tally.present_used.kest",
 		"tally.present_used.tally",
 	],
-	"only the meeting and the wound of a rival are noted": [
-		"moss.first_words.31", "moss.gave_away.13", "patch.gave_away.5", "tarn.gave_away.1",
+	"only the first rival can be let go": [
+		"moss.gave_away.13",
 	],
 	"the thing stands in no park": [
 		"kest.trace_seen.101", "kest.trace_seen.102", "patch.trace_seen.9", "tally.trace_seen.105",
@@ -222,6 +222,10 @@ func _read_facts() -> void:
 	var stems: Array = Watch.BOSSES.values()
 	for hit in RegEx.create_from_string("\"fact\": \"(\\w+)\"").search_all(_code.get("combat/rogue.gd", "")):
 		stems.append(hit.get_string(1))
+	# Only a rival with a script of its own can give up. The others go home and are met again.
+	var let_go: Array = []
+	for hit in RegEx.create_from_string("\"fact\": \"(\\w+)\", \"script\"").search_all(_code.get("combat/rogue.gd", "")):
+		let_go.append(hit.get_string(1))
 	for path: String in _code:
 		if path == "core/run_facts.gd":
 			continue
@@ -242,6 +246,8 @@ func _read_facts() -> void:
 				names = [name.trim_prefix("\"").trim_suffix("\"")]
 			elif constants.has(name):
 				names = [constants[name]]
+			elif name.ends_with(".fact)"):
+				names = let_go
 			elif name.contains("+ \""):
 				var suffix := name.get_slice("+ \"", 1).trim_suffix("\"")
 				names = stems.map(func(stem): return String(stem) + suffix)
