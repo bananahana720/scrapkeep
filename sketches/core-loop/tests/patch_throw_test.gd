@@ -107,6 +107,9 @@ func _at_one_rate(hz: int) -> void:
 	var rides := await _pull(hz, false, {"stands": [ON_LINE[0], Vector2(16.0, 0.0)], "rides": true})
 	_t.check("what rings before the ball is not struck, the other is", rides.hits == [1, 0], str(rides))
 	_t.check("and both are the next throw", rides.load == 2, str(rides))
+	# The second press comes less than 0.2 s after the first: hammering the gun is no answer to the beat.
+	var quick := await _pull(hz, false, {"far": 2.0})
+	_t.check("a pull right after the throw is not on the beat", quick.pulled == 1 and quick.over and not quick.rings, str(quick))
 	# Those it breaks on its way must not take its place.
 	var breaks := await _pull(hz, false, {"stands": [Vector2(4.0, 0.0), Vector2(8.0, 0.0), Vector2(12.0, 0.0)], "hp": 5.0, "toward": true})
 	_t.check("it rings again also when it broke three on its way", breaks.hits == [1, 1, 1] and breaks.rings, str(breaks))
@@ -145,7 +148,7 @@ func _build_places() -> void:
 	pass
 
 
-func _spot(_place: String) -> Vector3:
+func _spot(_which: String) -> Vector3:
 	return super("open") + Vector3.UP * FLOOR_UP_M
 
 

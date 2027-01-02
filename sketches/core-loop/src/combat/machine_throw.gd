@@ -631,7 +631,7 @@ func quiet_the_gun() -> void:
 func _throw(sight: Vector3) -> void:
 	if player.intent.fire_pressed and ChallengeDials.f("beat.throw_alone") > 0.0:
 		_thrown_at = _clock
-	var on_beat := MusicBeat.on_time() and (_quiet > ALONE_S or _room() == 1)
+	var on_beat := _hits_the_beat()
 	var all := _all()
 	var taken := {}
 	for ring in all:
@@ -1366,6 +1366,11 @@ func _pull_all() -> bool:
 	return any
 
 
+# Whether the press of this step is on the beat. One of many quick ones is not.
+func _hits_the_beat() -> bool:
+	return MusicBeat.on_time() and (_quiet > ALONE_S or _room() == 1)
+
+
 func _pulls(id: int, hulk: Dictionary, worn: int, met: Dictionary, breaks_by: float) -> void:
 	var one := Return.new()
 	met[id] = true
@@ -1375,7 +1380,7 @@ func _pulls(id: int, hulk: Dictionary, worn: int, met: Dictionary, breaks_by: fl
 	one.left = PULL_S
 	one.takes = PULL_S
 	one.pulled = met
-	one.on_beat = MusicBeat.on_time()
+	one.on_beat = _hits_the_beat()
 	one.breaks = breaks_by
 	_rides_back(one)
 	returning.append(one)
