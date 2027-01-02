@@ -72,7 +72,7 @@ void fragment() {
 		AO = mix(s.occlusion, soil.occlusion, sand);
 		SPECULAR = 0.3;
 		AO_LIGHT_AFFECT = 0.3;
-		depth_shade(mix(s.sunlit, 1.0, sand), mix(s.open, 1.0, sand), AO, AO_LIGHT_AFFECT);
+		depth_shade(mix(1.0, s.sunlit, plain * (1.0 - sand)), mix(1.0, s.open, plain * (1.0 - sand)), AO, AO_LIGHT_AFFECT);
 	} else {
 		float chroma = max(COLOR.r, max(COLOR.g, COLOR.b)) - min(COLOR.r, min(COLOR.g, COLOR.b));
 		if (chroma > 0.05 * max(COLOR.r, max(COLOR.g, COLOR.b)) && COLOR.g > COLOR.r) {

@@ -17,7 +17,8 @@ struct DepthSite {
 	// The block's own place on the scans.
 	vec2 flip;
 	vec2 placed;
-	bool turned;
+	// Which way the scans of the soft beds and of the blocks lie here.
+	bvec2 turned;
 };
 
 float rock_height(float layer, vec2 uv, vec2 dx, vec2 dy, bool turned) {
@@ -35,7 +36,7 @@ float depth_below(vec2 at, DepthSite site) {
 	bool block = hard > 0.5;
 	float metres = block ? 5.75 : 1.83;
 	float scan = rock_height(block ? world_beds.z : world_beds.y, (at * site.flip + site.placed) / metres,
-			site.dx * site.flip / metres, site.dy * site.flip / metres, site.turned);
+			site.dx * site.flip / metres, site.dy * site.flip / metres, block ? site.turned.y : site.turned.x);
 	float below = (block ? 0.22 : 0.10) * (1.0 - smoothstep(0.08, 0.85, scan)) + 0.11 * (1.0 - smoothstep(0.35, 0.65, hard));
 	// A joint wanders with the stone and gapes only where the stone beside it has worn.
 	float joint = abs(fract(site.grid + (off.x + 0.16 * (scan - 0.5)) / site.span + 0.5) - 0.5) * site.span;
@@ -71,6 +72,6 @@ Sunk rock_sink(vec3 q, vec3 dx, vec3 dy, vec3 facet, vec3 w, float breakage, flo
 	site.span = across ? span.y : span.x;
 	site.flip = vec2(offset.z > 0.5 ? -1.0 : 1.0, 1.0);
 	site.placed = 17.0 * (across ? offset.zy : offset.xy);
-	site.turned = breakage > 0.5;
+	site.turned = bvec2(cut > 0.5, breakage > 0.5);
 	return surface_sink(site.from, eye, facet, across ? WORLD_Z : WORLD_X, -WORLD_Y, ROCK_DEEP, share, site);
 }

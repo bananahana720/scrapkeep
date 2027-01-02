@@ -77,7 +77,7 @@ float depth_below(vec2 at, DepthSite site) {
 		float gravel = textureGrad(wear_fields, at / 0.83, site.dx / 0.83, site.dy / 0.83).g;
 		below += spall.x * (0.035 * spall.y + 0.025 * (1.0 - gravel) + 0.01);
 	}
-	below = max(below, 0.045 * site.lift_open * (1.0 - smoothstep(0.003, 0.012 + 0.03 * scan, abs(at.y - site.lift_y))));
+	below = max(below, 0.03 * site.lift_open * (1.0 - smoothstep(0.003, 0.012 + 0.03 * scan, abs(at.y - site.lift_y))));
 	below = max(below, 0.07 * (1.0 - smoothstep(0.022, 0.036, abs(at.x - site.joint_at))));
 	below = max(below, 0.05 * step(0.001, site.tie_wide) * (1.0 - smoothstep(0.7, 1.0, length(at - site.tie_at) / max(site.tie_wide, 0.001))));
 	below = max(below, 0.05 * step(0.0001, site.crack.w) * (1.0 - smoothstep(0.5, 1.5, abs(at.x - site.crack.x - site.crack.z * (at.y - site.crack.y)) / max(site.crack.w, 0.0001))));
@@ -255,7 +255,8 @@ Pour world_concrete(vec3 p, vec3 n, vec3 eye) {
 			roughness = mix(roughness, 0.96, spall);
 		}
 	}
-	normal += u * sunk.slope.x - v * sunk.slope.y;
+	vec3 relief = u * sunk.slope.x - v * sunk.slope.y;
+	normal += relief - n * dot(n, relief);
 	// Air holes and bare aggregate, seen only from close.
 	float close = 1.0 - smoothstep(0.008, 0.03, pixel);
 	if (close > 0.0) {

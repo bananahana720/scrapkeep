@@ -83,5 +83,6 @@ void fragment() {
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;
-	depth_shade(s.sunlit, s.open, AO, AO_LIGHT_AFFECT);
+	// Painted signs stay as readable as they were.
+	depth_shade(mix(1.0, s.sunlit, plain), mix(1.0, s.open, plain), AO, AO_LIGHT_AFFECT);
 }
