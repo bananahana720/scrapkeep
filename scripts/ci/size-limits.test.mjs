@@ -65,14 +65,22 @@ test("a new function over a limit is named, one at the limit is not", () => {
   );
 });
 
+const big = (count) => measure(new Map([[GAME, gd("big", lines(count))]]));
+
 test("an old large function may stay, shrink or move, but not grow or come twice", () => {
-  const big = (count) => measure(new Map([[GAME, gd("big", lines(count))]]));
   const moved = big(100).map((size) => ({ ...size, file: "sketches/core-loop/src/b.gd" }));
   assert.deepEqual(grown(big(100), big(100)), []);
   assert.deepEqual(grown(big(100), big(90)), []);
   assert.deepEqual(grown(big(100), moved), []);
   assert.equal(grown(big(100), big(101))[0].was, 101);
   assert.equal(grown(big(100), [...big(100), ...moved]).length, 1);
+});
+
+test("a function of the same name in another file excuses nothing", () => {
+  const other = (count) => big(count).map((size) => ({ ...size, file: "scripts/b.mjs" }));
+  assert.equal(grown([...big(70), ...other(300)], big(250)).length, 1);
+  assert.equal(grown([...big(70), ...other(119)], [...big(110), ...other(60)]).length, 1);
+  assert.equal(grown(other(100), [...big(100), ...other(60)]).length, 1);
 });
 
 test("a script is measured the same way, and an arrow function goes by the name it is given", () => {

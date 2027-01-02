@@ -134,28 +134,25 @@ export function measure(texts) {
   ];
 }
 
+// quirk: a function is held against itself in the same file. Only one that is new there and gone from another file has moved.
 function grownBy(key, limit, before, now) {
-  const over = (sizes) =>
+  const byPlace = (sizes) =>
     Map.groupBy(
-      sizes.filter((size) => size[key] > limit).toSorted((a, b) => b[key] - a[key]),
-      ({ name }) => name,
+      sizes.filter((size) => size[key]).toSorted((a, b) => b[key] - a[key]),
+      ({ file, name }) => `${file} ${name}`,
     );
-  const old = over(before);
-  return [...over(now)].flatMap(([name, sizes]) => {
-    // quirk: the largest is held against the largest of that name, so a function that moves to another file is not new.
-    const were = (old.get(name) ?? []).map((size) => size[key]);
-    return sizes
-      .map((size, at) => ({
-        file: size.file,
-        files: sizes.map(({ file }) => file),
-        name,
-        key,
-        now: size[key],
-        was: were[at] ?? null,
-        limit,
-      }))
-      .filter((row) => row.now > (row.was ?? limit));
-  });
+  const old = byPlace(before);
+  const left = byPlace(now);
+  const moved = [...old].filter(([place]) => !left.has(place)).flatMap(([, sizes]) => sizes);
+  return [...left].flatMap(([place, sizes]) =>
+    sizes.flatMap(({ file, name, [key]: size }, at) => {
+      if (size <= limit) return [];
+      const source = old.has(place) ? -1 : moved.findIndex((one) => one.name === name);
+      const from = source < 0 ? old.get(place)?.[at] : moved.splice(source, 1)[0];
+      const was = from?.[key] > limit ? from[key] : null;
+      return size > (was ?? limit) ? [{ file, name, key, now: size, was, limit }] : [];
+    }),
+  );
 }
 
 export const grown = (before, now) => [
@@ -166,18 +163,15 @@ export const grown = (before, now) => [
 // quirk: what git makes of a join by itself is nobody's work. Where it cannot, or there are more than two sides, the
 // quirk: larger side counts. So two fair sides that meet in the same lines are stopped, and the cure is a second function.
 function joinedByGit(join, sides, cwd) {
-  const args = ["merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", ...sides];
-  const ask = () => gitRun(args, { cwd });
-  let ran = ask();
-  // quirk: the place where two sides parted can lie before the few commits that GitHub checks out.
-  const isCut = () => gitExec(["rev-parse", "--is-shallow-repository"], { cwd }) === "true";
-  if (sides.length === 2 && ran.status > 1 && isCut()) {
+  // quirk: the place where two sides parted can lie before the few commits that GitHub checks out. Git then takes an
+  // quirk: older place without a word, so the whole history comes first.
+  if (gitExec(["rev-parse", "--is-shallow-repository"], { cwd }) === "true")
     gitExec(["fetch", "--no-tags", "--filter=blob:none", "--unshallow", "origin", join], { cwd });
-    ran = ask();
-  }
-  if (sides.length > 2 || ran.status > 1) return () => null;
+  const args = ["merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", ...sides];
+  const ran = sides.length === 2 ? gitRun(args, { cwd }) : null;
+  if (!ran || ran.status > 1) return () => null;
   const [tree, ...conflicts] = String(ran.stdout).split("\0");
-  return (file) => (conflicts.includes(file) ? null : `${tree}:${file}`);
+  return (file) => (conflicts.includes(file) ? null : tree);
 }
 
 // quirk: GitHub checks out two commits only, so the history is fetched, but just for a change that has something to answer for.
@@ -185,42 +179,60 @@ function newSteps(files, range, { since, cwd }) {
   const shown = ["log", "-m", "--full-history", "--no-renames", "--raw", "--no-abbrev"];
   const steps = new Map();
   let commit = [];
-  let byGit = null;
   for (const line of gitLines([...shown, "--format=%ct %H %P", range, "--", ...files], { cwd })) {
-    if (/^\d/.test(line)) {
-      if (line.split(" ")[1] !== commit[1]) byGit = null;
-      commit = line.split(" ");
-    } else if (Number(commit[0]) * 1000 >= Date.parse(since)) {
+    if (/^\d/.test(line)) commit = line.split(" ");
+    else if (Number(commit[0]) * 1000 >= Date.parse(since)) {
       const [, id, ...parents] = commit;
       const file = line.split("\t")[1];
-      if (parents.length > 1) byGit ??= joinedByGit(id, parents, cwd);
-      const joined = byGit?.(file);
-      const was = joined ? [joined] : parents.map((parent) => `${parent}:${file}`);
-      steps.set(`${id}:${file}`, { file, was, now: `${id}:${file}` });
+      steps.set(`${id}:${file}`, { file, id, parents });
     }
   }
   return [...steps.values()];
 }
 
-// quirk: each new commit answers for its own growth over the limit. So a join of sides that are each fine passes.
-// quirk: a function is looked for in every file that holds its name, because a copy and its origin look alike.
-function grewInNewCommit(found, range, options) {
-  const files = [...new Set(found.flatMap((row) => row.files))];
-  const steps = newSteps(files, range, options);
-  const specs = [...new Set(steps.flatMap(({ was, now }) => [...was, now]))];
-  const texts = [...blobs(options.cwd, specs)];
-  const sizes = Map.groupBy(
+const placeOf = (ref, { file, name }) => `${ref}:${file} ${name}`;
+function sizesOf(specs, cwd) {
+  const texts = [...blobs(cwd, [...new Set(specs)])];
+  return Map.groupBy(
     measure(new Map(texts.map(([spec, text]) => [spec.replace(":", "/"), text]))),
     ({ file, name }) => `${file.replace("/", ":")} ${name}`,
   );
-  return found.filter((row) => {
-    const size = (spec) =>
-      Math.max(0, ...(sizes.get(`${spec} ${row.name}`) ?? []).map((one) => one[row.key] ?? 0));
-    return steps.some(
-      ({ file, was, now }) =>
-        row.files.includes(file) && size(now) > Math.max(row.limit, ...was.map(size)),
-    );
+}
+const largest = (sizes, ref, row) =>
+  Math.max(0, ...(sizes.get(placeOf(ref, row)) ?? []).map((size) => size[row.key] ?? 0));
+
+// quirk: each new commit answers for its own growth over the limit. So a join of sides that are each fine passes.
+function grewInNewCommit(found, range, { since, cwd }) {
+  const steps = newSteps([...new Set(found.map(({ file }) => file))], range, { since, cwd });
+  const sizes = sizesOf(
+    steps.flatMap(({ file, id, parents }) => [id, ...parents].map((ref) => `${ref}:${file}`)),
+    cwd,
+  );
+  const grew = found.flatMap((row) =>
+    steps
+      .filter(({ file }) => file === row.file)
+      .map(({ id, parents }) => ({
+        row,
+        id,
+        parents,
+        size: largest(sizes, id, row),
+        sides: parents.map((ref) => largest(sizes, ref, row)),
+      }))
+      .filter(({ size, sides }) => size > Math.max(row.limit, Math.min(...sides))),
+  );
+  // quirk: git's own join takes time, so it is made only where a join is larger than one of its sides, and read at once.
+  const joins = new Map(
+    grew.filter(({ parents }) => parents.length > 1).map(({ id, parents }) => [id, parents]),
+  );
+  const byGit = new Map([...joins].map(([id, parents]) => [id, joinedByGit(id, parents, cwd)]));
+  const treeOf = ({ id, row }) => byGit.get(id)?.(row.file) ?? null;
+  const specs = grew.flatMap((step) => (treeOf(step) ? [`${treeOf(step)}:${step.row.file}`] : []));
+  const joined = sizesOf(specs, cwd);
+  const wrote = grew.filter((step) => {
+    const tree = treeOf(step);
+    return step.size > (tree ? largest(joined, tree, step.row) : Math.max(...step.sides));
   });
+  return found.filter((row) => wrote.some((step) => step.row === row));
 }
 
 export function check(base, { cwd = REPO_ROOT, head = "HEAD", since = SINCE } = {}) {
