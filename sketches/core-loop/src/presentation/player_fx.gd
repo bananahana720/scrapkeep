@@ -12,6 +12,7 @@ const Density := preload("res://src/presentation/density.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const ChargeHalo := preload("res://src/presentation/charge_halo.gd")
@@ -75,7 +76,9 @@ var player
 var camera
 var vfx
 var root: Node3D
-var reduced_motion := false
+var reduced_motion: bool:
+	get: return MotionPrefs.reduced_motion
+	set(on): MotionPrefs.reduced_motion = on
 var spawned := {}
 
 var might := 0.0
