@@ -8507,6 +8507,8 @@ func _on_rivet_line_drive(id: String, _target: Node3D, _at: Vector3, on: String)
 const TALLY_CUES := {
 	"tally_plate": {"kind": "special_used", "sound": "plate_tally", "steps": [-12]},
 	"tally_clip": {"kind": "line_skill_fired", "sound": "clip_tally", "steps": [0, 2, 3]},
+	"tally_whistle": {"kind": "line_skill_fired", "sound": "clip_tally", "steps": [0, 7, 12]},
+	"tally_up": {"kind": "special_used", "sound": "plate_tally", "steps": [-5]},
 	"tally_stroke": {"kind": "ultimate_peak", "sound": "stroke_tally", "steps": [0, 2, 3, 5]},
 	"tally_total": {"kind": "ultimate_landed", "sound": "stroke_tally", "steps": [12]},
 	"tally_settle": {"kind": "ultimate_landed", "sound": "settle_tally", "steps": [0, 3, 5, 7, 10, 12, 15, 17, 19, 22]},
@@ -8530,6 +8532,9 @@ func _wire_tally(events) -> void:
 		var lift := clampi(int(ctx.player.chain.combo) - 1, 0, CHAIN_STEPS)
 		for i in clampi(clips, 1, TALLY_CUES["tally_clip"]["steps"].size()):
 			_tally_cue("tally_clip", i, lift, i))
+	var bus: GameEvents = events
+	var _calls := bus.crew_called.connect(_on_crew_called)
+	var _joins := bus.crew_joined.connect(_on_crew_joined)
 	events.ultimate_peak.connect(func(id: String, _at: Vector3):
 		if id in TALLY_PIECES:
 			for i in TALLY_CUES["tally_stroke"]["steps"].size():
@@ -8542,6 +8547,21 @@ func _wire_tally(events) -> void:
 		var settles: int = int(combat.tally_last_settle.get("settles", 0)) if combat != null else 0
 		for i in mini(settles, TALLY_CUES["tally_settle"]["steps"].size()):
 			_tally_cue("tally_settle", i, 0, i + 1))
+
+
+# A tag is one tap of the key. A whistle climbs, and on the beat to the octave.
+func _on_crew_called(home: bool, in_time: bool, heard: int) -> void:
+	if heard == 0:
+		return
+	if not home:
+		_tally_cue("tally_clip", 2 if in_time else 0)
+		return
+	for i in 3 if in_time else 2:
+		_tally_cue("tally_whistle", i, 0, i)
+
+
+func _on_crew_joined(_at: Vector3) -> void:
+	_tally_cue("tally_up", 0)
 
 
 # Seconds in a tally sixteenth: a quarter of the beat of the music play is timed against.

@@ -7,6 +7,7 @@ extends "res://tools/table_robot.gd"
 #   SKILL=average misses the beat or the press in half of the cases, leaps half as often, and aims at the nearest one at once.
 # More settings by environment: see table_robot.gd. Start it the same way, with PLAN=fight.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
 const BEAT_S := 0.465
 # How long after a throw a hit still is its doing, the reach of a throw, and how close machines stand in one group.
@@ -295,7 +296,7 @@ func _watch() -> void:
 		one.last = at
 		one.vel = hulk["vel"]
 		one.left = hulk["left"]
-	elif is_instance_id_valid(one.id) and not instance_from_id(one.id).is_dead():
+	elif instance_from_id(one.id) is EnemyBase and not instance_from_id(one.id).is_dead():
 		at = instance_from_id(one.id).global_position
 		one.left = 0.0
 	elif one.left > 0.05:

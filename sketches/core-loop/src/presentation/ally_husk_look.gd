@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CrewLook := preload("res://src/presentation/crew_look.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -86,6 +88,37 @@ const ANCHORS := {
 const ZONE_PRIORITY := 36
 const ZONE_LIFT := 0.18
 const AMBER_HEX := "e5a044"
+
+
+static func attach_crew_look(host: Node3D, kind: String, body_radius: float, half_height: float) -> CrewLook:
+	var flies := CrewLook.new()
+	host.add_child(flies)
+	flies.fit(attach_own_body(host, kind, body_radius, half_height), half_height, body_radius)
+	return flies
+
+
+## The body that the machine had, as it stood, with its lamps out.
+static func attach_own_body(host: Node3D, kind: String, body_radius: float, half_height: float) -> Node3D:
+	if MachineBody.built(kind):
+		var stood: MachineBody = MachineBody.stand(kind, host, 0.0)
+		stood.go_dark()
+		return stood
+	var body: Node3D
+	for world: String in ["world_one", "world_two", "world_three"]:
+		var path := "res://assets/models/%s/enemy_%s.glb" % [world, kind]
+		if ResourceLoader.exists(path):
+			var packed: PackedScene = load(path)
+			body = packed.instantiate()
+			break
+	if body == null:
+		body = _build_chassis(kind, body_radius, half_height)
+	var anchor: Dictionary = ANCHORS.get(kind, _fallback_anchor(body_radius, half_height))
+	var high: float = anchor["body_y"]
+	body.position.y = high
+	if float(anchor["forward_z"]) > 0.0:
+		body.rotation.y = PI
+	host.add_child(body)
+	return body
 
 
 static func attach_husk_look(host: Node3D, kind: String, body_radius := 1.0, half_height := 1.5, elite := false) -> Dictionary:

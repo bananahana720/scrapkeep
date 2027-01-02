@@ -161,6 +161,8 @@ const ROWS := {
 	"line_skill_loaded": {"group": "combat", "color": Palette.SAND, "shape": "ring", "sound": "lock_tick", "sound_next": "line_load", "hud": "", "objective": "", "priority": 1},
 	"line_skill_fired": {"group": "combat", "color": Palette.SAND, "shape": "burst", "sound": "line_bite", "sound_next": "motif_line", "hud": "", "objective": "", "priority": 1},
 	"line_skill_expired": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "dry_tick", "hud": "", "objective": "", "priority": 1},
+	"crew_called": {"group": "combat", "color": Palette.ARC, "shape": "none", "sound": "clip_tally", "hud": "", "objective": "", "priority": 1},
+	"crew_joined": {"group": "combat", "color": Palette.ARC, "shape": "none", "sound": "plate_tally", "hud": "", "objective": "", "priority": 1},
 	"machine_thrown": {"group": "combat", "color": Palette.ARC, "shape": "arrow", "sound": "throw_plain", "hud": "", "objective": "", "priority": 1},
 	"machine_loaded": {"group": "combat", "color": Palette.SAND, "shape": "ring", "sound": "clank", "hud": "", "objective": "", "priority": 1},
 	"active_fired": {"group": "combat", "color": Palette.AMBER, "shape": "burst", "sound": "active_scrap_rocket", "hud": "", "objective": "", "priority": 1},
@@ -395,6 +397,8 @@ const WEIGHTED := {
 const WEIGHT_EXEMPT := {
 	"line_skill_fired": "The line skill's bite; its landed strike is enemy_struck.",
 	"machine_loaded": "The ram that took it is enemy_struck; this only counts the load.",
+	"crew_called": "The call's own cue; what the helpers strike is enemy_struck.",
+	"crew_joined": "A helper gets up; it lands no hit.",
 	"machine_thrown": "The throw's own cue; what the machine strikes on its way is enemy_struck.",
 	"active_fired": "The active's launch cue; its landed strikes are enemy_struck.",
 	"active_heat": "A building heat tick under the active's sound row; it lands no hit, its cut is enemy_struck.",

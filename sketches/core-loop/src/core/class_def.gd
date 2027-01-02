@@ -36,6 +36,8 @@ const SABLE_SCREEN := Color("a8c8f0")
 @export var body_ready := false
 # The pilot's own way to throw a rammed machine, combat/machine_throw.gd. Empty: straight through the row.
 @export var throws := ""
+# What this pilot throws can get up and wait for a call, combat/tally_crew.gd.
+@export var leads_crew := false
 @export var base_hp := 100.0
 @export var hp_growth := 10.0
 
@@ -118,7 +120,7 @@ static func all() -> Array[Resource]:
 			"bible_home": "Tarn, articulated claw melee",
 			"unlock": {"by": "boss:brindle", "label": "Rout Brindle. Somebody signs on the day he falls."},
 			"synergy_hooks": PackedStringArray(["on_claw_pull", "on_clamp_catch", "on_rend_landing"])}),
-		make({"id": "tally", "body_ready": true, "throws": "plants", "display_name": "Tally", "role": "Dispatch wire-tapper", "species": "pack rat",
+		make({"id": "tally", "body_ready": true, "throws": "plants", "leads_crew": true, "display_name": "Tally", "role": "Dispatch wire-tapper", "species": "pack rat",
 			"pitch": "Tap the pack onto a live copper circuit, pull them to a forged beacon, and discharge at speed. Roll to refill pressure; Q rides home and settles every clip.",
 			"weapon_id": "ledger_reader", "movement_id": "flywheel_surge", "special_id": "gather_plate", "smash_id": "stamp_slam",
 			"line_id": "link_clips", "ultimate_id": "plate_return",

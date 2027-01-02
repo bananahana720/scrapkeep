@@ -12,6 +12,7 @@ const CameraTuning := preload("res://src/movement/camera_tuning.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
+const CrewLook := preload("res://src/presentation/crew_look.gd")
 const Burrower := preload("res://src/combat/burrower.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const CampWishes := preload("res://src/core/camp_wishes.gd")
@@ -353,6 +354,7 @@ func _reset() -> void:
 	if tree.physics_interpolation != smoothing:
 		tree.physics_interpolation = smoothing
 	GroundTouch.reset_for_tests()
+	CrewLook.reset_for_tests()
 	MachinePaint.reset_for_tests()
 	CraftBall.reset_for_tests()
 	CameraTuning.reset_for_tests()
