@@ -85,6 +85,13 @@ func escape() -> Dictionary:
 	return _escape
 
 
+# room_past of way_out.gd for the ball.
+func room_past(d: Dictionary, at: Vector3, rolling: Vector3, out: Vector3) -> float:
+	var way := WayOut.new()
+	way.ground_on = ground_on
+	return way.room_past(d, at, rolling, out, push)
+
+
 static func source_of(d: Dictionary) -> Vector3:
 	return d.get("launch", d.get("centre", Vector3.ZERO))
 
