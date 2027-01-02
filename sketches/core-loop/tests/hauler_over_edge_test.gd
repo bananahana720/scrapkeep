@@ -164,9 +164,9 @@ func _over_the_edge(land: String) -> void:
 	var gone := [false]
 	# Others may go over the edge after it, when it is freed already. So this keeps its name and not the machine.
 	var its_kind: String = hauler.kind
-	var on_gone := func(kind: String, _at: Vector3): gone[0] = gone[0] or kind == its_kind
+	var on_gone := func(kind: String, _at: Vector3) -> void: gone[0] = gone[0] or kind == its_kind
 	if T.plant_active("--plant-crate-falls"):
-		on_gone = func(kind: String, _at: Vector3):
+		on_gone = func(kind: String, _at: Vector3) -> void:
 			gone[0] = gone[0] or kind == its_kind
 			# It is kept twice: the carrier lets go of it on the ground, and what falls into open sky lands on a deck.
 			hauler.ringed_out = false
