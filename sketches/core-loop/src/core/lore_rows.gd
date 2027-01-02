@@ -1019,7 +1019,7 @@ const CAMP_QUIPS_BY_CHAPTER := {
 	"demolitions_caster": {
 		2: ["Brindle charges by the hour. I hover. You see the problem.", "Moss asked, one lump or two. That was Monday."],
 		4: ["Went to see my old bed. Lovely view. No biscuits.", "Somebody small is asleep on my old perch. I went round."],
-		5: ["Said yes to tea. Out loud. Moss dropped the lid.", "Somebody asked me left or right. I said left. Lovely feeling."],
+		5: ["Answered Moss while the tea was hot. Moss dropped the lid.", "Left or right, they asked. I said left. Only took a minute."],
 	},
 	"tarn": {
 		2: ["Brindle talked to the claw. I waved from the cockpit.", "Gave the gate a gentle tap. It still fell over."],
