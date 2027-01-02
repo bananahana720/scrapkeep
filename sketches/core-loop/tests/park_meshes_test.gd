@@ -51,6 +51,8 @@ func _run() -> void:
 	fresh.prepare_park(STAGE)
 	var due := range(1, STAGE + 1).map(func(at: int) -> String: return "meshes:" + FirstMeshes.of_park(String(_game.ctx.stages.of(at).map)))
 	_t.eq("a start in park %d asks for all lists until there first" % STAGE, fresh.extra_queue_tags().slice(0, STAGE), Array(due, TYPE_STRING, "", null))
+	fresh.prepare_park(STAGE - 1)
+	_t.eq("a list for a park further on still waits when another park is entered", fresh.extra_queue_tags().find(step), fresh.extra_queue_tags().size() - 1)
 	fresh.free()
 	_game.free()
 	quit(_t.verdict())

@@ -482,7 +482,7 @@ func _queue_stage(stage: int) -> void:
 			if live_pacing:
 				_ask_lists_up_to(stage)
 				queue_row_extras(row, world, boss)
-				_ask_list(_map_of(stage + 1), _later_queue)
+				_ask_list(stage + 1, _later_queue)
 			if not is_warmed() or not _later_queue.is_empty():
 				set_process(true)
 			return
@@ -490,19 +490,21 @@ func _queue_stage(stage: int) -> void:
 
 # What a park draws is asked for while the park before it is played. Who starts further on asks for all lists until there.
 func _ask_lists_up_to(stage: int) -> void:
-	# Whoever was quick has left the park before its rest was asked for.
-	_extra_queue = _later_queue + _extra_queue
-	_later_queue = []
+	# Whoever was quick has left the park before its rest was asked for. What a park further on draws still waits.
+	var due := func(step: Dictionary) -> bool: return step["stage"] <= stage
+	_extra_queue = _later_queue.filter(due) + _extra_queue
+	_later_queue = _later_queue.filter(func(step: Dictionary) -> bool: return not due.call(step))
 	for at in range(1, stage + 1):
-		_ask_list(_map_of(at), _extra_queue)
+		_ask_list(at, _extra_queue)
 
 
-func _ask_list(map_id: String, queue: Array) -> void:
+func _ask_list(stage: int, queue: Array) -> void:
+	var map_id := _map_of(stage)
 	var path := FirstMeshes.of_park(map_id)
 	if map_id == "" or _scheduled.has(path) or not ResourceLoader.exists(path):
 		return
 	_scheduled[path] = true
-	queue.append({"kind": "meshes", "path": path, "first": true})
+	queue.append({"kind": "meshes", "path": path, "first": true, "stage": stage})
 
 
 func _map_of(stage: int) -> String:
@@ -1478,8 +1480,11 @@ func _ask_later(live: bool) -> void:
 	var path := String(_later_queue[0]["path"])
 	if _loading.has(path) or _request_threaded(path):
 		return
-	_later_queue.pop_front()
-	_later_queue = _list_steps(path) + _later_queue
+	var list: Dictionary = _later_queue.pop_front()
+	var steps := _list_steps(path)
+	for step: Dictionary in steps:
+		step["stage"] = list["stage"]
+	_later_queue = steps + _later_queue
 
 
 func _is_later(path: String) -> bool:
