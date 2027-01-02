@@ -74,9 +74,9 @@ func _places(body: Node) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for rig: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
 		for bone in rig.get_bone_count():
-			out.append(rig.get_bone_global_pose(bone) * Vector3(0.0, 0.5, 0.0))
+			var _bone := out.append(rig.get_bone_global_pose(bone) * Vector3(0.0, 0.5, 0.0))
 	for part: Node3D in body.find_children("*", "MeshInstance3D", true, false):
-		out.append(part.global_transform * Vector3(0.0, 0.5, 0.0))
+		var _part := out.append(part.global_transform * Vector3(0.0, 0.5, 0.0))
 	return out
 
 
