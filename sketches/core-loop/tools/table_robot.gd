@@ -454,7 +454,9 @@ func _pick(here: Vector3) -> void:
 			target = shot
 			stand = found[1]
 	aims_to_close = target.id if target != null and table.rules.decides(target.id) else ""
-	var slips := rng.randf() < float(setting("SLIP", "0"))
+	var slip := float(setting("SLIP", "0"))
+	# Drawn only when asked: another draw would change the games of older settings.
+	var slips := slip > 0.0 and rng.randf() < slip
 	error = deg_to_rad(SLIP_DEG if slips else float(setting("ERR", "0"))) * (1.0 if rng.randf() < 0.5 else -1.0)
 
 
@@ -502,7 +504,7 @@ func _physics_process(delta: float) -> bool:
 		top = 0.0
 	top = maxf(top, pot_was)
 	ctx.calm = plan == "empty"
-	if setting("HULL", "") == "":
+	if setting("HULL", "0") != "1":
 		ctx.run.hp = ctx.run.max_hp
 	least_hull = minf(least_hull, ctx.run.hp / ctx.run.max_hp)
 	var here := ball.ball_position()
