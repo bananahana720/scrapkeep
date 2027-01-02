@@ -12,7 +12,8 @@ const FUR_SHADOW := preload("res://assets/shaders/character_fur_shadow.gdshader"
 const ShadowBody := preload("res://src/presentation/shadow_body.gd")
 const SHADERS: Array[Shader] = [FUR, GEAR, EYE, LENS, GLOW, FUR_SHADOW]
 const LAYERS := 15
-# From far away every second, third or fifth layer is enough: what is left stays closer together than a pixel is wide.
+# From far away every second, third or fifth layer is enough: what is left stays closer together than the engine lets a
+# model be out of true, one pixel on the high setting and four on the low one.
 # The longest hair is CHR_FUR_MAX in the shader.
 const STRIDES: Array[int] = [1, 2, 3, 5]
 const LONGEST := 0.064
