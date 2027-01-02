@@ -68,12 +68,22 @@ const BEAT_S := 0.5
 const AHEAD_M := 400.0
 # Over every made shot hangs what the next pass through it would bank, as a cog: wider with the pot, up to COG_MOST_M
 # across at COG_FULL. It is dark iron until the pot is full enough for the steps. A blow that hurts lets it fall.
-const COG_LEAST_M := 2.0
-const COG_MOST_M := 5.0
+const COG_LEAST_M := 3.0
+const COG_MOST_M := 7.0
 const COG_FULL := 100.0
 const COG_OVER_M := 3.0
 const COG_GROWS_S := 0.25
 const COG_FALLS_S := 0.45
+# A wider plate of the same shape behind cogs and pieces makes a rim, so that cream reads on snow and
+# iron on dark rock: dark round cream, teal round iron.
+const RIM_WIDE_M := 0.4
+const COG_GLOW := 0.9
+# The player looks at the ball and not at a far shot: what a blow takes also leaps off the ball, as the brass cogs are
+# that lie about, and is gone. What is banked comes back to the ball the same way.
+const LOST_S := 0.7
+const LOST_SHARE := 0.25
+const LOST_LEAPS_MPS := Vector2(6.0, 9.0)
+const LOST_FALLS := 24.0
 # What counts as a move: how long a flight or a ride along a steep bank lasts, and how fast the ball leaves a slam. A jump
 # on the flat lasts 1.0 s and is none.
 const AIR_S := 1.25
@@ -120,6 +130,12 @@ var _shown_steps := -1
 # How wide the cogs of the pot are now, and how far they have fallen: 0 they hang, 1 they are down.
 var _cog_m := 0.0
 var _fallen := 0.0
+var _lost: MeshInstance3D
+var _lost_s := INF
+var _comes_home := false
+var _lost_from := Vector3.ZERO
+var _lost_way := Vector3.ZERO
+var _lost_m := 0.0
 var _counts_moves := false
 # Seconds in the air, and the level speed there last.
 var _air_s := 0.0
@@ -139,6 +155,8 @@ var _lamp_lit := _paint(Palette.LEDGER_CREAM)
 var _lamp_made := _paint(Palette.ARC)
 # Cream as everything that can be used. It glows enough to stand out before a dark wall and is still shaded.
 var _piece := Palette.solid(Palette.LEDGER_CREAM, PIECE_GLOW)
+var _cog_cream := Palette.solid(Palette.LEDGER_CREAM, COG_GLOW)
+var _rim_dark := Palette.unshaded(Palette.CHARCOAL)
 
 
 static func _paint(color: Color) -> StandardMaterial3D:
@@ -173,6 +191,7 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 		shot.at = Vector3(flat.x, high, flat.y)
 		if draw:
 			shot.cog = _cog()
+			_add_back(shot.cog)
 			shot.lit = _light(shot.at, _heads(shot.at))
 			shot.dark = _light(shot.at, _band(shot.at))
 			shot.targets = _targets(shot)
@@ -182,6 +201,10 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 	_deal(draw)
 	if draw:
 		_pillar = _make_pillar()
+		_lost = _cog()
+		_lost.material_override = Palette.solid(Palette.BRASS, PIECE_GLOW)
+	for paint: StandardMaterial3D in [_cog_cream, _rim_dark]:
+		Palette.fade_scenery(paint)
 	_show(0.0)
 	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
 	_counts_moves = ChallengeDials.f("park.moves") > 0.0 and TableRows.counts_moves(String(row.get("map", "")))
@@ -203,6 +226,9 @@ func shots() -> Array[Shot]:
 func _physics_process(delta: float) -> void:
 	if not _ctx.flow.call(&"in_stage"):
 		_last_ball = Vector3.INF
+		if _lost != null:
+			_lost.visible = false
+			_lost_s = INF
 		return
 	var crowd: Director = _world().get(&"director")
 	if crowd.rhythm != null:
@@ -296,8 +322,37 @@ func _on_blow(blow: Dictionary) -> void:
 	var lost := rules.lose()
 	if lost > 0.0:
 		_fallen = maxf(_fallen, 0.01)
+		_leap(false)
 	if rules.spoil() or lost > 0.0:
 		_ctx.events.table_move.emit("", rules.steps())
+
+
+func _leap(home: bool) -> void:
+	_comes_home = home
+	# As wide as the cogs at the shots were, at the scale of the ball.
+	_lost_m = _cog_m * LOST_SHARE
+	_lost_s = 0.0 if _lost_m > 0.0 else INF
+	_lost_from = _ctx.player.shown_position()
+	# What comes home stays with the ball; what is lost has only the speed it had.
+	var rolls := Vector3.ZERO if home else _ctx.player.planar_velocity()
+	# To the side, so that the way ahead stays clear.
+	_lost_way = rolls + _ctx.heading().cross(Vector3.UP).normalized() * LOST_LEAPS_MPS.x
+
+
+func _show_lost(delta: float) -> void:
+	_lost.visible = _lost_s < LOST_S and _lost.mesh != null
+	if not _lost.visible:
+		return
+	_lost_s += delta
+	var box := _lost.mesh.get_aabb()
+	# The way home is the way off, backwards.
+	var gone_s := maxf(0.0, LOST_S - _lost_s) if _comes_home else _lost_s
+	var from := _ctx.player.shown_position() if _comes_home else _lost_from
+	var at := from + _lost_way * gone_s + Vector3.UP * (LOST_LEAPS_MPS.y * gone_s - LOST_FALLS * 0.5 * gone_s * gone_s)
+	var turned := Basis(Vector3.UP, _clock * 5.0) * Basis(Vector3.RIGHT, _clock * 7.0)
+	# It is smaller the farther it is, so that it covers no machine for long.
+	var size := _lost_m / box.get_longest_axis_size() * maxf(0.01, 1.0 - pow(gone_s / LOST_S, 2.0))
+	_lost.transform = Transform3D(turned.scaled(Vector3.ONE * size), at)
 
 
 func _pays() -> bool:
@@ -307,6 +362,7 @@ func _pays() -> bool:
 func _bank(shot: Shot, ball: Vector3) -> void:
 	var reached := rules.mult
 	var pay := rules.bank(shot.id)
+	_leap(true)
 	var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)
 	shot.flash = 1.0
 	_ctx.events.table_chain_ended.emit(reached, pay)
@@ -464,6 +520,7 @@ func _deal(draw: bool) -> void:
 			shot.held.material_override = _piece
 			shot.held.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(shot.held)
+			_add_back(shot.held)
 		shot.held.mesh = ScrapField.ground_plate(shot.piece) if shot.piece != "" else null
 
 
@@ -500,11 +557,32 @@ func _make_pillar() -> MeshInstance3D:
 func _cog() -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = ScrapField.cog_mesh()
-	view.material_override = _piece
+	view.material_override = _cog_cream
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.visible = false
 	add_child(view)
 	return view
+
+
+func _add_back(view: MeshInstance3D) -> void:
+	var back := MeshInstance3D.new()
+	back.material_override = _rim_dark
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.add_child(back)
+
+
+static func _back_of(view: MeshInstance3D) -> MeshInstance3D:
+	return view.get_child(0)
+
+
+# `size` is how many metres one unit of the mesh has now. The plate reaches from the middle of the mesh to behind it.
+static func _place_back(view: MeshInstance3D, size: float) -> void:
+	var back := _back_of(view)
+	back.mesh = view.mesh
+	var box := view.mesh.get_aabb()
+	var wider := 1.0 + 2.0 * RIM_WIDE_M / (box.get_longest_axis_size() * size)
+	var behind := box.get_shortest_axis() * box.get_shortest_axis_size() * wider * -0.5
+	back.transform = Transform3D(Basis.from_scale(Vector3.ONE * wider), box.get_center() * (1.0 - wider) + behind)
 
 
 func _show_pot(delta: float) -> void:
@@ -530,12 +608,16 @@ func _show_cog(shot: Shot) -> void:
 		return
 	# What falls keeps the look it had.
 	if _fallen == 0.0:
-		shot.cog.material_override = _piece if rules.full_enough() else _iron
+		var full := rules.full_enough()
+		shot.cog.material_override = _cog_cream if full else _iron
+		_back_of(shot.cog).material_override = _rim_dark if full else _lamp_made
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var up := (COG_OVER_M + _cog_m * 0.5) * (1.0 - _fallen * _fallen)
 	var box := shot.cog.mesh.get_aabb()
 	var turned := Basis(Vector3.UP, atan2(to_ball.x, to_ball.z)) * Basis(Vector3.BACK, _clock) * _thin_side(box)
-	turned = turned.scaled(Vector3.ONE * _cog_m / box.get_longest_axis_size())
+	var size := _cog_m / box.get_longest_axis_size()
+	turned = turned.scaled(Vector3.ONE * size)
+	_place_back(shot.cog, size)
 	shot.cog.transform = Transform3D(turned, shot.at + Vector3.UP * up - turned * box.get_center())
 
 
@@ -562,6 +644,7 @@ func _show_piece(shot: Shot) -> void:
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var facing := atan2(to_ball.x, to_ball.z) + PIECE_SWAY * sin(TAU * _clock / PIECE_SWAY_S)
 	var turned := (Basis(Vector3.UP, facing) * _thin_side(box)).scaled(Vector3.ONE * size)
+	_place_back(shot.held, size)
 	shot.held.transform = Transform3D(turned, shot.at + Vector3.UP * PIECE_UP_M - turned * box.get_center())
 
 
@@ -599,6 +682,8 @@ func _show(delta: float) -> void:
 	_clock += delta
 	_show_chain()
 	_show_pot(delta)
+	if _lost != null:
+		_show_lost(delta)
 	var beat := 0.06 * sin(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 0.0
 	if _pillar != null:
 		_pillar.visible = rules.prize != ""
