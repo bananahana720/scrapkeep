@@ -3604,7 +3604,7 @@ func _step_elite_attack(dt: float) -> void:
 	var row := _elite_attack
 	if _off_its_feet():
 		# Whoever brings it down in time has spent its trick for it.
-		if is_instance_valid(_elite_warn):
+		if is_instance_valid(_elite_warn) or not _LandingBook.entry_of(self, _LandingBook.ELITE).is_empty():
 			_elite_rest = ELITE_REST_S
 			_clear_elite_warning()
 			_LandingBook.cancel(self, _LandingBook.ELITE)

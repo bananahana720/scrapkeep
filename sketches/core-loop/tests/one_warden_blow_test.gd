@@ -255,6 +255,15 @@ func _check_off_its_feet() -> void:
 		_t.check("%s, down again: its mark is gone" % kind, await _ticks_marked(foe, 0.04) <= 1 and not is_instance_valid(mark))
 		await _ticks_marked(foe, DOWN_S * 0.9)
 		_t.check("%s, down again: it strikes nobody" % kind, hits.is_empty() and foe.affix_attacks == 0, "%d tricks, %s" % [foe.affix_attacks, hits])
+		_t.eq("%s, up again: it rests before it tries another" % kind, await _ticks_marked(foe, 3.0), 0)
+		_t.check("%s, rested: its mark warns again" % kind, await _ticks_marked(foe, 1.5) > 0)
+		foe.call(&"_clear_elite_warning")
+		foe.set(&"_elite_rest", 0.0)
+		LandingBook.reserve(foe, LEAD, LandingBook.ELITE)
+		_down(foe)
+		await _ticks_marked(foe, 0.04)
+		_t.check("%s, down before its mark shows: nothing of it is booked any more" % kind, LandingBook.entry_of(foe, LandingBook.ELITE).is_empty())
+		_t.eq("%s, up from that: it rests as well" % kind, await _ticks_marked(foe, DOWN_S + 2.0), 0)
 
 
 # Stunned where it can be, else knocked down.
