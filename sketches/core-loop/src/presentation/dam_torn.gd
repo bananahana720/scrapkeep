@@ -54,6 +54,7 @@ const CLIMBS_M := 6.0
 # climb this far before it.
 const OVER_LENS_M := 8.5
 const LENS_FROM_M := 14.0
+const LENS_IN_S := 0.35
 const LENS_UNTIL_S := 1.5
 const HOME_FROM_S := 0.95
 const HOME_S := 1.9
@@ -227,7 +228,9 @@ func carried(place: Vector3) -> Vector3:
 	var at := (_from.origin + _way * swing + Vector3.UP * high).lerp(place, settled())
 	var lens := get_viewport().get_camera_3d()
 	if lens != null:
-		at.y = lerpf(maxf(at.y, _over(lens.global_position, at)), at.y, smoothstep(LENS_UNTIL_S, HOME_S, _since))
+		# In and out by degrees, for a player who looks steeply down has the lens over him from the start.
+		var lifts := smoothstep(0.0, LENS_IN_S, _since) * (1.0 - smoothstep(LENS_UNTIL_S, HOME_S, _since))
+		at.y = lerpf(at.y, maxf(at.y, _over(lens.global_position, at)), lifts)
 	return at
 
 
