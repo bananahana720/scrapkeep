@@ -7,12 +7,18 @@ extends SceneTree
 # kit, draw the checkers and build the bowl itself before the entry, one step a tick; the entry
 # takes that bowl and dresses the ship with the fortress read ahead; the game's exit frees what is
 # still held.
+#
+# Planted: BowlDress.build back in one build_step call -> FAIL on "the bowl goes up a few nodes a
+# call"; the kits let go at the first dressing step -> FAIL on "the kits stay held".
+# The cloth's tile back at 3.0 m -> FAIL on "the crew's cloth has one tile".
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BowlDress := preload("res://src/presentation/arena_bowl_dress.gd")
+const Palette := preload("res://src/core/palette.gd")
+const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
 const T := preload("res://tests/support/t.gd")
 
 const WORLD := 1
@@ -75,6 +81,10 @@ func _run() -> void:
 	var yard = bowl.get_node_or_null("ArenaBowlDress/FleetYard")
 	_t.check("the yard built ahead is on the game bus once the bowl enters", yard != null
 		and _game.events.fight_phase_changed.is_connected(yard._on_fight_phase) and _game.events.boss_defeated.is_connected(yard._on_rout))
+	var dressed: Yard = yard
+	var tiles := _cloth_tiles(dressed)
+	var _cloth_ok := _t.check("the crew's cloth has one tile, dressed once or twice", not tiles.is_empty() and tiles.all(
+		func(tile: float) -> bool: return is_equal_approx(tile, Palette.GRAIN_METRES)), str(tiles))
 	_t.check("the entry dresses the ship with the fortress read ahead",
 		boss.ship != null and is_instance_valid(fortress) and boss.ship.model == fortress
 		and fortress.is_inside_tree() and boss.ship.is_ancestor_of(fortress))
@@ -84,8 +94,56 @@ func _run() -> void:
 	_game.queue_free()
 	await physics_frame
 	_t.check("the game's exit frees what is still held", Requisition._ahead.is_empty() and not is_instance_valid(scooter))
+	await _check_dressing_steps()
 	_check_missing_kit()
 	quit(_t.verdict())
+
+
+# Metres of one tile of each crew material, after its first dressing and after its second.
+func _cloth_tiles(yard: Yard) -> Array[float]:
+	var tiles: Array[float] = []
+	if yard == null:
+		return tiles
+	for crowd: MultiMeshInstance3D in yard.crowds:
+		for surface: int in crowd.multimesh.mesh.get_surface_count():
+			var cloth := crowd.multimesh.mesh.surface_get_material(surface) as StandardMaterial3D
+			cloth.albedo_texture = null
+			for _time: int in 2:
+				yard.bind(null)
+				tiles.append(1.0 / cloth.uv1_scale.x)
+	return tiles
+
+
+@warning_ignore_start("return_value_discarded")
+func _check_dressing_steps() -> void:
+	var waited := 0
+	while not BowlDress.warm() and waited < WAIT_TICKS_MAX:
+		await physics_frame
+		waited += 1
+	var strays := Node.get_orphan_node_ids()
+	var bowl := Arena.new()
+	var held := BowlDress.warm()
+	var most := 0
+	var count := 0
+	var done := false
+	while not done:
+		done = bowl.build_step()
+		var now := bowl.find_children("*", "", true, false).size()
+		most = maxi(most, now - count)
+		count = now
+		if bowl.get_node_or_null("ArenaBowlDress") != null and not bowl.built():
+			held = held and BowlDress.warm()
+	# Measured: dressed in one call, that call added 99 of the 144 nodes; in steps, no call adds more than 27.
+	_t.check("the bowl goes up a few nodes a call", bowl.get_node_or_null("ArenaBowlDress/FleetYard") != null
+		and most <= 60, "most %d of %d" % [most, count])
+	_t.check("the kits stay held while the dressing goes up", held)
+	bowl.free()
+	# A bowl with a yard leaves two loose Node3D behind, with or without the steps. Freed to keep the exit quiet.
+	for id: int in Node.get_orphan_node_ids():
+		if not strays.has(id) and is_instance_id_valid(id):
+			(instance_from_id(id) as Node).free()
+	BowlDress.drop_ahead()
+@warning_ignore_restore("return_value_discarded")
 
 
 func _check_missing_kit() -> void:

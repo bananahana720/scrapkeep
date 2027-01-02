@@ -1,6 +1,7 @@
 # PLANT --plant-no-deck -> [a sculpted deck lies over the pool floor]
 extends SceneTree
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -254,6 +255,12 @@ func _check_runtime() -> void:
 	t.check("Live Slag Bowl RewardCanister and BoneBand use sculpted ArrayMesh with zero PrimitiveMesh on multiple pickups",
 		canister != null and canister.mesh is ArrayMesh and band != null and band.mesh is ArrayMesh and band.material_override != null and band.material_override.next_pass != null
 		and canister2 != null and canister2.mesh is ArrayMesh and band2 != null and band2.mesh is ArrayMesh and band2.material_override != null and band2.material_override.next_pass != null)
+
+	# The arena paints the band anew when the pay enters it.
+	var shell_look := canister.material_override as ShaderMaterial if canister != null else null
+	var band_look := band.material_override as StandardMaterial3D if band != null else null
+	var _pay_reads := t.check("a boss's pay in its arena keeps its colour inside a danger mark",
+		shell_look != null and shell_look.shader.code.contains(BodyPixels.LINE) and band_look != null and band_look.stencil_reference == BodyPixels.NUMBER)
 
 	var armour0 := ship.model.find_child("Armour0", true, false) as MeshInstance3D if ship.model != null else null
 	var armour0_s0 := armour0.get_surface_override_material(0) if armour0 != null else null

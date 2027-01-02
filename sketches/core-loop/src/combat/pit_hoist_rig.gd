@@ -3,6 +3,7 @@ extends Node3D
 # The iron and timber of the Pit hoist: a ramp and an ore skip on each bearing, the grated deck over the shaft,
 # and the cage the Warden rides. The ball rolls on these bodies. The rig reads the ball and never writes to it.
 
+const HungLoad := preload("res://src/combat/hung_load.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
@@ -98,6 +99,8 @@ const SPLICE_RUN := 6.0
 const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [Vector3(-1.7, -0.3, 0.6), 0.65],
 	[Vector3(0.4, 1.9, -0.9), 0.45], [Vector3(-0.8, 1.2, 1.5), 0.35], [Vector3(0.9, -1.0, 1.6), 0.5],
 	[Vector3(0.2, -0.4, -2.0), 0.6], [Vector3(-1.4, 2.3, -0.5), 0.25], [Vector3(1.5, -1.6, -1.1), 0.3]]
+# How wide it is for the lens. Its stones turn another way each time, and measured it would be 4.7 to 5.3 m.
+const LOAD_M := 5.0
 const HEAP := [[Vector3(0.0, 1.7, 0.0), 0.9], [Vector3(0.8, 1.7, 0.5), 0.6], [Vector3(-0.7, 1.75, 0.6), 0.6],
 	[Vector3(0.1, 1.7, -0.9), 0.65], [Vector3(-0.8, 1.7, -0.4), 0.5], [Vector3(0.2, 2.4, 0.1), 0.45]]
 const PLANKS := 15
@@ -265,6 +268,13 @@ func _ready_loose() -> void:
 		LoosePaint.prepare(piece, self)
 		if not piece.is_inside_tree():
 			piece.free()
+	# A load thins as a whole, so its parts wear other paints than the same parts alone.
+	var shards := _shards
+	for hung: bool in [true, false]:
+		var pile := _heap(hung)
+		HungLoad.prepare(pile, self, 0.0 if hung else LOAD_M)
+		pile.free()
+	_shards = shards
 
 
 func plate_lies() -> bool:
@@ -894,6 +904,12 @@ func make_rock(radius: float) -> Node3D:
 # A falling load of ore: separate broken pieces with sky between them, never one smooth lump.
 # One that hangs is heaped in a sinker's bucket with cream plates on it, under its rope.
 func make_load(hung := false) -> Node3D:
+	var pile := _heap(hung)
+	HungLoad.dress(pile, 0.0 if hung else LOAD_M)
+	return pile
+
+
+func _heap(hung: bool) -> Node3D:
 	var pile := Node3D.new()
 	add_child(pile)
 	if hung:

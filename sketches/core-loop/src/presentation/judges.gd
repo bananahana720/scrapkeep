@@ -4,6 +4,7 @@ extends Node3D
 # number painted on it. They never agree, and the third is always too strict. The covers are 3 m across so the numbers
 # read from 45 m away. Local -Z is where the ball comes from.
 
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const PaintedNumber := preload("res://src/presentation/painted_number.gd")
 const PlainShapes := preload("res://src/presentation/plain_shapes.gd")
 
@@ -153,7 +154,7 @@ func _pose(hand: Hand, i: int, turn: float) -> void:
 	var lean := 0.0
 	var yaw := PI * 0.5
 	var bob := 0.0
-	var clip := "idle_loop"
+	var clip: String = AmbientKinds.LOOPS.idle
 	if hand.stood < 0.0:
 		# The whole body goes with the handle.
 		lean = sin(turn) * 0.32
@@ -165,7 +166,7 @@ func _pose(hand: Hand, i: int, turn: float) -> void:
 	else:
 		yaw = sin(hand.stood * 5.0 + i) * 0.2
 		bob = absf(sin(PI * hand.stood / JOY_S + i)) * JOY_M
-		clip = "move"
+		clip = AmbientKinds.LOOPS.move
 	var turned := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean)
 	hand.body.transform = Transform3D(turned.scaled_local(hand.body.scale), at + Vector3.UP * (hand.feet + bob))
 	if hand.animator != null and clip != hand.clip and hand.animator.has_animation(clip):
