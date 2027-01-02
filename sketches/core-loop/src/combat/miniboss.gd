@@ -349,7 +349,9 @@ func _begin_attack(to_ball: Vector3) -> void:
 		_enter(State.SLAM_CROUCH)
 	else:
 		AttackBudget.claim(self, charge_brace + maxf(0.0, to_ball.length() - HIT_REACH) * CHARGE_TIME / CHARGE_LENGTH)
-		var aim := PackPressure.lead_aim(target, global_position, charge_brace, CHARGE_LENGTH / CHARGE_TIME, HIT_REACH, BODY_CONTACT) - global_position
+		# One that he calls out is short, so it goes at the ball and not ahead of it.
+		var tell := 0.0 if state == State.CUE else charge_brace
+		var aim := PackPressure.lead_aim(target, global_position, tell, CHARGE_LENGTH / CHARGE_TIME, HIT_REACH, BODY_CONTACT) - global_position
 		aim.y = 0.0
 		var heading := aim if aim.length() > 0.5 else (to_ball if to_ball.length() > 0.5 else -global_basis.z)
 		_commit_lane(Threat.Type.LANE, global_position, heading, CHARGE_LENGTH, CHARGE_WIDTH, 4.0).run_body(0.0, HIT_REACH)

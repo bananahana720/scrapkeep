@@ -37,6 +37,12 @@ const LIFT_REACH_UP := 8.0
 const GUARD_RESPAWN := 10.0
 const GUARD_OFFSET := 9.0
 const GUARD_RACK_POSTURE := 25.0
+const COUNTER_WARN := 0.8
+# Every metre that this ring is wider than the smallest takes the ball so much longer to roll out of.
+# What the ring gains with each break, up to two, and with his kind.
+const COUNTER_GROWS_M := 0.75
+const COUNTER_BONUS_M := {"meltdown": 2.0, "brood": 1.0, "choir": 1.5}
+const COUNTER_WARN_PER_M := 0.07
 const COUNTER_DAMAGE := [5.0, 7.0, 7.0, 9.0, 9.0, 11.0]
 const FAMILY_POINT_RADIUS := 1.3
 const FAMILY_REACH := 3.2
@@ -118,6 +124,7 @@ var _stagger_time := 0.0
 var _counter_spent := false
 var _counter_ring: Node3D
 var _counter_time := 0.0
+var _counter_len := COUNTER_WARN
 var _counter_instance := 0
 var _counter_phase := ""
 var _since_pulse := INF
@@ -927,9 +934,8 @@ func _step_counter(delta: float) -> void:
 	_stagger_time += delta
 	if is_instance_valid(_counter_ring):
 		_counter_time += delta
-		var charge := counter_telegraph(stage)
-		_counter_ring.set_progress(_counter_time / charge)
-		if _counter_time >= charge:
+		_counter_ring.set_progress(_counter_time / _counter_len)
+		if _counter_time >= _counter_len:
 			if not _dead:
 				_strike_frames = STRIKE_FRAMES
 			_emit_ring_phase(_counter_instance, _facts_row(false), PHASE_STRIKE, 1.0, _counter_ring)
@@ -945,8 +951,8 @@ func _step_counter(delta: float) -> void:
 	_counter_time = 0.0
 	counters += 1
 	var escalation := mini(2, BossPosture.CHUNKS - chunks_left())
-	var reach_bonus := {"meltdown": 2.0, "brood": 1.0, "choir": 1.5}
-	var radius_m := CORE_RADIUS + 0.75 * escalation + float(reach_bonus.get(variant, 0.0))
+	var radius_m := CORE_RADIUS + COUNTER_GROWS_M * escalation + float(COUNTER_BONUS_M.get(variant, 0.0))
+	_counter_len = counter_telegraph(stage) + (radius_m - CORE_RADIUS) * COUNTER_WARN_PER_M
 	_counter_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, radius_m)
 	_counter_ring.struck_by = kind
 	_counter_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
@@ -955,7 +961,7 @@ func _step_counter(delta: float) -> void:
 	_counter_phase = PHASE_WINDUP
 	_emit_ring_phase(_counter_instance, _facts_row(false), PHASE_WINDUP, 0.0, _counter_ring)
 	if family == Roster.REACTOR and fleet != null:
-		fleet.events().vent_charging.emit(global_position, counter_telegraph(stage))
+		fleet.events().vent_charging.emit(global_position, _counter_len)
 
 
 func _end_counter() -> void:
@@ -967,7 +973,7 @@ func _end_counter() -> void:
 func _cancel_counter(cancel := true) -> void:
 	if _counter_instance > 0:
 		var closing := PHASE_CANCELLED if (cancel or _dead or _counter_phase == PHASE_WINDUP) else PHASE_RECOVER
-		_emit_ring_phase(_counter_instance, _facts_row(false), closing, 1.0 if closing == PHASE_RECOVER else clampf(_counter_time / maxf(counter_telegraph(stage), 0.001), 0.0, 1.0), _counter_ring)
+		_emit_ring_phase(_counter_instance, _facts_row(false), closing, 1.0 if closing == PHASE_RECOVER else clampf(_counter_time / maxf(_counter_len, 0.001), 0.0, 1.0), _counter_ring)
 		_counter_instance = 0
 		_counter_phase = ""
 	if is_instance_valid(_counter_ring):
@@ -986,7 +992,7 @@ static func counter_damage(at_stage := 0) -> float:
 
 
 static func counter_telegraph(at_stage := 0) -> float:
-	return maxf(ChallengeDials.TELL_FLOOR, ChallengeDials.by_stage_or("warden.counter_telegraph_by_stage", at_stage, 0.8))
+	return maxf(ChallengeDials.TELL_FLOOR, ChallengeDials.by_stage_or("warden.counter_telegraph_by_stage", at_stage, COUNTER_WARN))
 
 
 static func counter_delay(at_stage := 0) -> float:
