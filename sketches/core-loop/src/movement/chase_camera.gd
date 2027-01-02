@@ -32,6 +32,7 @@ const ROOM_WIDE_RATE := 25.0
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SpringStep := preload("res://src/core/spring_step.gd")
 const CameraTuning := preload("res://src/movement/camera_tuning.gd")
 const FightFraming := preload("res://src/movement/fight_framing.gd")
 const SENSITIVITY := 0.0022
@@ -249,6 +250,8 @@ var _previous_velocity := Vector3.ZERO
 var _shake := 0.0
 var _shake_rng := _seeded_shake_rng()
 var _shake_decay := 2.4
+var _shake_t := 0.0
+var _shake_from := Vector2(0.9, 2.6)
 var _punch := 0.0
 var _punch_decay := 0.0
 var _kick := Vector3.ZERO
@@ -865,20 +868,20 @@ func step_weapon_kick(delta: float) -> void:
 		_wpn_rot = Vector2.ZERO
 		_wpn_rot_vel = Vector2.ZERO
 		return
-	var rem := minf(delta, 0.05)
-	const SUB := 0.008
-	while rem > 0.00001:
-		var h := minf(rem, SUB)
-		_wpn_pos_vel += (-_wpn_stiff * _wpn_pos - _wpn_damp * _wpn_pos_vel) * h
-		_wpn_pos += _wpn_pos_vel * h
-		_wpn_rot_vel += (-_wpn_stiff * _wpn_rot - _wpn_damp * _wpn_rot_vel) * h
-		_wpn_rot += _wpn_rot_vel * h
-		rem -= h
+	var m := SpringStep.over(_wpn_stiff, _wpn_damp, delta)
+	var was := _wpn_pos
+	var turned := _wpn_rot
+	_wpn_pos = was * m.x + _wpn_pos_vel * m.y
+	_wpn_pos_vel = was * m.z + _wpn_pos_vel * m.w
+	_wpn_rot = turned * m.x + _wpn_rot_vel * m.y
+	_wpn_rot_vel = turned * m.z + _wpn_rot_vel * m.w
 
 
 func shake(amount: float, time := 0.4) -> void:
 	amount *= _comfort_scale()
 	if amount > _shake:
+		if _shake <= 0.0:
+			_shake_from = Vector2(_shake_rng.randf(), _shake_rng.randf()) * TAU
 		_shake = amount
 		_shake_decay = amount / maxf(0.05, time)
 
@@ -1097,16 +1100,18 @@ func _process(delta: float) -> void:
 	var kick_spring := float(feel["kick_spring"])
 	if kick_spring > 0.0:
 		var kick_damp := float(feel["kick_damp"])
-		var h := minf(delta, 0.05)
-		_kick_vel += (-kick_spring * _kick - kick_damp * _kick_vel) * h
-		_kick += _kick_vel * h
+		var m := SpringStep.over(kick_spring, kick_damp, delta)
+		var was := _kick
+		_kick = was * m.x + _kick_vel * m.y
+		_kick_vel = was * m.z + _kick_vel * m.w
 		if _kick.length_squared() < 0.00001 and _kick_vel.length_squared() < 0.0001:
 			_kick = Vector3.ZERO
 			_kick_vel = Vector3.ZERO
 	else:
 		_kick = _kick.lerp(Vector3.ZERO, 1.0 - exp(-float(feel["kick_return"]) * delta))
 	step_weapon_kick(delta)
-	var jitter := Vector3(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0), 0.0) * _shake * 0.22
+	_shake_t = _shake_t + delta if _shake > 0.0 else 0.0
+	var jitter := Vector3(_tremble(_shake_t, _shake_from.x), _tremble(_shake_t, _shake_from.y), 0.0) * _shake * 0.22
 	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick + weapon_kick_offset()
 	# Turned in a little, the lens has the crosshair in the middle of the picture for a target at shoot_meet_m.
 	var turned_in := atan(values.shoot_side_m * _side_room * shoot / values.shoot_meet_m)
@@ -1152,6 +1157,12 @@ func _keep_above_floor() -> void:
 		pos.y = maxf(pos.y, minf(need_y, pos.y + 2.5))
 	if pos.y != cam.global_position.y:
 		cam.global_position = pos
+
+
+# A place between -1 and 1 that wanders smoothly: three swings that never meet again. It asks the clock and not the
+# picture, so a shake covers the same way at 60 and at 120 pictures a second.
+static func _tremble(t: float, from: float) -> float:
+	return (sin(TAU * 11.0 * t + from) + 0.6 * sin(TAU * 17.0 * t + from * 2.3) + 0.3 * sin(TAU * 25.0 * t + from * 3.7)) / 1.9
 
 
 static func _seeded_shake_rng() -> RandomNumberGenerator:
