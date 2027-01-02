@@ -1,4 +1,5 @@
 # PLANT --plant-unpaid-camp -> [each of the Crown's four camps pays a part]
+# PLANT --plant-unnamed-camp -> [park_islands's authored camp keeps its named part]
 extends SceneTree
 # smoke: solo timeout=300s (a park game entering the dam for six run seeds, then the flume)
 
@@ -91,6 +92,8 @@ func _run() -> void:
 	_camp(game, acts, "flume", "loose_trigger")
 	for later in ["park_pit", "park_sinkhole", "park_islands"]:
 		var rows: Array = Map.new("res://src/world/park/%s.json" % later).park.activity_rows.filter(func(row): return row.activity == "enemy_camp")
+		if T.plant_active("--plant-unnamed-camp"):
+			rows = rows.map(func(row: Dictionary) -> Dictionary: return row.merged({"pay": {}}, true))
 		var named: Array = rows.filter(_names_a_part)
 		t.check("%s's authored camp keeps its named part" % later, named.size() == 1, str(rows))
 		var _pays: bool = t.check("%s: a further camp pays a part of a rarity" % later, rows.all(_pays_a_part), str(rows))
