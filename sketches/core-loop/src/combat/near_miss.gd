@@ -296,6 +296,7 @@ func _leads_into(w: Watch, course: Vector3) -> Dictionary:
 	var met := will_meet(w.node)
 	if met.is_empty():
 		w.aside = Vector3.ZERO
+		w.aside_at = -INF
 	else:
 		met["watch"] = w
 	return met
