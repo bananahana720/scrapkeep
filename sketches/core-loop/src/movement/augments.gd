@@ -280,7 +280,7 @@ static func _sprint(kit, state, tuning, intent, aim: Basis, body_state, step: fl
 	if intent.movement_released:
 		kit.movement_buffer = 0.0
 	if kit.sprinting:
-		var drain: float = kit.knob("sprint_fire_drain") if intent.fire_held else 1.0
+		var drain: float = kit.knob("sprint_fire_drain") if intent.fire_held and not kit.knob("sprint_through") else 1.0
 		if kit.knob("sprint_perpetual") and state.tier >= SpeedTier.FAST:
 			drain = 0.0
 		kit.sprint_left -= step * drain

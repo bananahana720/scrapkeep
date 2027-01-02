@@ -17,6 +17,7 @@ const Relics := preload("res://src/build/relics.gd")
 const RelicSwaps := preload("res://src/combat/relic_swaps.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -524,11 +525,21 @@ func _check_siege_mortar() -> void:
 	var row: Dictionary = _combat._specials["cannon_mortar"]
 	var shape: Dictionary = row["geometry"].call(1.0)
 	_t.eq("siege_mortar draws committed ring geometry", shape["kind"], "ring")
+	@warning_ignore_start("return_value_discarded")
+	_t.eq("while it is aimed each of the three shells has its ring", ([shape["centre"]] + shape.get("also", [])).size(), RelicSwaps.MORTAR_SHELLS)
 	row["fire"].call(1.0, shape)
-	_t.eq("shell 1 commits immediately, 2 staggered shells queued", [_combat._cannon.size(), _swaps._mortars.size()], [1, 2])
-	_step_swaps(40)
 	var shells: Array = _combat._cannon
-	_t.eq("all 3 barrage shells committed", shells.size(), 3)
+	_t.eq("all three rings lie there at once, in the places that were shown", shells.map(func(e: Dictionary) -> Vector3: return e["centre"]), [shape["centre"]] + shape.get("also", []))
+	var falls: Array[float] = []
+	for entry: Dictionary in shells:
+		var shell: Hazard = entry["hazards"][0]
+		falls.append(shell.warn_seconds)
+	var first := falls[0]
+	falls.assign(falls.map(func(warn: float) -> float: return snappedf(warn - first, 0.01)))
+	_t.near("the first lands as long after the shot as a lane does", first, MindAttacks.LANE_WARN)
+	_t.eq("and each stays until its own shell lands, one after the other", falls,
+		[0.0, RelicSwaps.MORTAR_STAGGER_S, RelicSwaps.MORTAR_STAGGER_S * 2.0])
+	@warning_ignore_restore("return_value_discarded")
 	var sources: Array = shells.map(func(e): return e["source"])
 	_t.eq("shell 1 is special, shells 2-3 are item_proc", sources, ["special", "item_proc", "item_proc"])
 	var all_safe: bool = shells.all(func(e): return RelicSwaps.player_color_safe(e["hazards"][0].color))

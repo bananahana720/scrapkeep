@@ -1,3 +1,4 @@
+# smoke: solo fixed-fps=120
 extends SceneTree
 # guards: src/presentation/machine_body.gd _rock_lift _outline _ground_below stock _deepest settle
 
@@ -14,6 +15,18 @@ const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const Counter := preload("res://src/combat/counter.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
+# One run of all of it takes ten minutes. The names of the files, and what each of them looks at.
+const SHARES := {
+	"enemy_ground_contact_test": ["stands"],
+	"enemy_ground_rammed_flat_test": ["rammed 0"],
+	"enemy_ground_rammed_12_test": ["rammed 12"],
+	"enemy_ground_rammed_24_test": ["rammed 24"],
+	"enemy_ground_turns_test": ["turns 60", "turns 90"],
+	"enemy_ground_blow_test": ["turns 120", "blow"],
+}
+const TILTS: Array[int] = [0, 12, 24]
+const RATES: Array[int] = [60, 90, 120]
 
 const KINDS := ["hooker", "swatter", "mag_trapper", "netcaster", "bola_thrower", "catch_trap", "jolt_layer", "plated_brute", "deflector", "gyro_jammer"]
 const SINK_MAX := 0.12
@@ -51,11 +64,14 @@ const PLATE_MARGIN_M := 60.0
 # Over the middle of the plate: machines far from the ball know only the ground of the park.
 const BALL_OVER_M := 14.0
 const NEAR_BALL_M := 45.0
+# The game sets no machine down lower than this. One whose middle starts at the ground can fall through it.
+const SET_DOWN_M := 1.0
 
 var _game
-var _t := T.new("enemy_ground_contact_test")
+var _t := T.new(Shares.suite(self))
 var _last_stand := {"measured": 0, "freed": false, "knocked": false}
 var report := false
+var _points_of := {}
 
 
 func _initialize() -> void:
@@ -64,6 +80,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var file := Shares.suite(self)
+	var mine: Array = SHARES[file]
+	if file == "enemy_ground_contact_test":
+		Shares.check_whole(_t, SHARES, ["stands", "blow"] + RATES.map(func(hz: int) -> String: return "turns %d" % hz)
+			+ TILTS.map(func(tilt: int) -> String: return "rammed %d" % tilt))
 	await _boot()
 	EnemyMotion.headless_idle = true
 	# The drawn bodies move as they do in the game: the ball rolls into the hooker on the flat and tips it.
@@ -77,6 +98,28 @@ func _run() -> void:
 	if slope == Vector3.INF or steep == Vector3.INF or flat == Vector3.INF:
 		quit(_t.verdict())
 		return
+	if "stands" in mine:
+		await _all_stand(slope, steep, flat)
+	for tilt in TILTS:
+		if "rammed %d" % tilt in mine:
+			await _all_rammed(float(tilt), ball)
+	_game.player.reset_to(ball)
+	for hz in RATES:
+		if "turns %d" % hz in mine:
+			for kind: String in Counter.TURNS_WHOLE:
+				await _turns_as_one(kind, flat, hz)
+	EnemyMotion.headless_idle = false
+	EnemyClips.headless = false
+	if "blow" in mine:
+		for kind: String in Footprint.PARTS:
+			if Footprint.has_loose_parts(kind):
+				var got := await _blow_uphill(kind, slope)
+				_t.check(kind + " keeps its wheels on the slope through a blow", got["phases"] > 1 and got["lift"] <= LIFT_MAX,
+					"%d phases of the blow, lifted %.2f m" % [got["phases"], got["lift"]])
+	quit(_t.verdict())
+
+
+func _all_stand(slope: Vector3, steep: Vector3, flat: Vector3) -> void:
 	for kind in KINDS:
 		for place in [["slope", slope], ["flat", flat]]:
 			var got := await _stand(kind, place[1])
@@ -93,44 +136,34 @@ func _run() -> void:
 		for place in [["slope", slope], ["steep slope", steep]]:
 			var at: Vector3 = place[1]
 			var off := await _off_the_slope(kind, at)
-			_t.check("%s lies along the %s" % [kind, place[0]], off <= SLOPE_OFF_MAX, "%.1f degrees off a slope of %.1f" % [off, _slope_at(terrain, at.x, at.z)])
+			_t.check("%s lies along the %s" % [kind, place[0]], off <= SLOPE_OFF_MAX, "%.1f degrees off a slope of %.1f" % [off, _slope_at(_game.ctx.terrain, at.x, at.z)])
+
+
+func _all_rammed(tilt: float, ball: Vector3) -> void:
 	var ticks := Engine.physics_ticks_per_second
-	for tilt: float in [0.0, 12.0, 24.0]:
-		var plate := _plate(ball + Vector3.UP * PLATE_UP_M, tilt)
-		_game.player.reset_to(plate.position + Vector3.UP * BALL_OVER_M)
-		for hz in [60, 90, 120]:
-			Engine.physics_ticks_per_second = hz
-			for kind: String in ["hooker", "mag_trapper"]:
-				var stones := _stones(plate)
-				var over := await _rammed(kind, plate, float(EventKinds.impact("ram")["knock"]) * 2.0, hz, true)
-				stones.free()
-				_t.check("%s rides over stones when it is rammed on %.0f degrees, %d Hz" % [kind, tilt, hz],
-					over.tipped > 20.0 and over.step <= LIFT_STEP_MAX, "tipped %.0f degrees; lifted %.2f m in one step" % [over.tipped, over.step])
-				for from_m: float in FALLS_M:
-					var fell := await _rammed(kind, plate, float(EventKinds.impact("ram")["knock"]), hz, false, from_m)
-					_t.check("%s falls %.0f m with its body and lands on the ground, not in it, %.0f degrees, %d Hz" % [kind, from_m, tilt, hz],
-						fell.tipped > 20.0 and fell.landed == RAMMED_FROM and fell.sink <= RAMMED_SINK_MAX and fell.lift <= FALL_LIFT_MAX,
-						"tipped %.0f degrees, sinks %.2f m, lifted %.2f m, %d landed" % [fell.tipped, fell.sink, fell.lift, fell.landed])
-				for hard in [1.0, 2.0]:
-					var force: float = float(EventKinds.impact("ram")["knock"]) * hard
-					var got := await _rammed(kind, plate, force, hz)
-					_t.check("%s rolls over the ground when it is rammed with %.0f on %.0f degrees, %d Hz" % [kind, force, tilt, hz],
-						got.sink <= RAMMED_SINK_MAX and got.tipped > 20.0 and got.step <= LIFT_STEP_MAX,
-						"tipped %.0f degrees, sinks %.2f m, from %s; lifted %.2f m in one step" % [got.tipped, got.sink, got.sides, got.step])
-		plate.free()
-	_game.player.reset_to(ball)
-	Engine.physics_ticks_per_second = ticks
+	var plate := _plate(ball + Vector3.UP * PLATE_UP_M, tilt)
+	_game.player.reset_to(plate.position + Vector3.UP * BALL_OVER_M)
 	for hz in [60, 90, 120]:
-		for kind: String in Counter.TURNS_WHOLE:
-			await _turns_as_one(kind, flat, hz)
-	EnemyMotion.headless_idle = false
-	EnemyClips.headless = false
-	for kind: String in Footprint.PARTS:
-		if Footprint.has_loose_parts(kind):
-			var got := await _blow_uphill(kind, slope)
-			_t.check(kind + " keeps its wheels on the slope through a blow", got["phases"] > 1 and got["lift"] <= LIFT_MAX,
-				"%d phases of the blow, lifted %.2f m" % [got["phases"], got["lift"]])
-	quit(_t.verdict())
+		Engine.physics_ticks_per_second = hz
+		for kind: String in ["hooker", "mag_trapper"]:
+			var stones := _stones(plate)
+			var over := await _rammed(kind, plate, float(EventKinds.impact("ram")["knock"]) * 2.0, hz, true)
+			stones.free()
+			_t.check("%s rides over stones when it is rammed on %.0f degrees, %d Hz" % [kind, tilt, hz],
+				over.tipped > 20.0 and over.step <= LIFT_STEP_MAX, "tipped %.0f degrees; lifted %.2f m in one step" % [over.tipped, over.step])
+			for from_m: float in FALLS_M:
+				var fell := await _rammed(kind, plate, float(EventKinds.impact("ram")["knock"]), hz, false, from_m)
+				_t.check("%s falls %.0f m with its body and lands on the ground, not in it, %.0f degrees, %d Hz" % [kind, from_m, tilt, hz],
+					fell.tipped > 20.0 and fell.landed == RAMMED_FROM and fell.sink <= RAMMED_SINK_MAX and fell.lift <= FALL_LIFT_MAX,
+					"tipped %.0f degrees, sinks %.2f m, lifted %.2f m, %d landed" % [fell.tipped, fell.sink, fell.lift, fell.landed])
+			for hard in [1.0, 2.0]:
+				var force: float = float(EventKinds.impact("ram")["knock"]) * hard
+				var got := await _rammed(kind, plate, force, hz)
+				_t.check("%s rolls over the ground when it is rammed with %.0f on %.0f degrees, %d Hz" % [kind, force, tilt, hz],
+					got.sink <= RAMMED_SINK_MAX and got.tipped > 20.0 and got.step <= LIFT_STEP_MAX,
+					"tipped %.0f degrees, sinks %.2f m, from %s; lifted %.2f m in one step" % [got.tipped, got.sink, got.sides, got.step])
+	plate.free()
+	Engine.physics_ticks_per_second = ticks
 
 
 func _boot() -> void:
@@ -295,20 +328,35 @@ func _drawn(machine) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var bones: Skeleton3D = machine.skeleton
 	for mi: MeshInstance3D in bones.find_children("Machine*", "MeshInstance3D", true, false):
-		for surface in mi.mesh.get_surface_count():
-			var arrays := mi.mesh.surface_get_arrays(surface)
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-			@warning_ignore("integer_division")
-			var each := joints.size() / verts.size()
-			@warning_ignore("integer_division")
-			for i in range(0, verts.size(), maxi(1, verts.size() / 600)):
-				var bind := joints[i * each]
-				var bone := mi.skin.get_bind_bone(bind)
-				if bone < 0:
-					bone = bones.find_bone(mi.skin.get_bind_name(bind))
-				out.append(bones.global_transform * bones.get_bone_global_pose(bone) * mi.skin.get_bind_pose(bind) * verts[i])
+		var points := _points(mi)
+		for bind: int in points:
+			var bone := mi.skin.get_bind_bone(bind)
+			if bone < 0:
+				bone = bones.find_bone(mi.skin.get_bind_name(bind))
+			var held: PackedVector3Array = points[bind]
+			out.append_array(bones.global_transform * bones.get_bone_global_pose(bone) * mi.skin.get_bind_pose(bind) * held)
 	return out
+
+
+# The points that are looked at, by the bone they hang on. Reading them from the mesh in every step took most of the time.
+func _points(mi: MeshInstance3D) -> Dictionary:
+	if _points_of.has(mi.mesh):
+		return _points_of[mi.mesh]
+	var found := {}
+	for surface in mi.mesh.get_surface_count():
+		var arrays := mi.mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		@warning_ignore("integer_division")
+		var each := joints.size() / verts.size()
+		@warning_ignore("integer_division")
+		for i in range(0, verts.size(), maxi(1, verts.size() / 600)):
+			var bind := joints[i * each]
+			var held: PackedVector3Array = found.get(bind, PackedVector3Array())
+			held.append(verts[i])
+			found[bind] = held
+	_points_of[mi.mesh] = found
+	return found
 
 
 # x: the deepest the model's points go under the ground; y: the most its lowest point floats.
@@ -388,7 +436,7 @@ func _blow_uphill(kind: String, at: Vector3) -> Dictionary:
 		terrain.height(at.x, at.z + 0.5) - terrain.height(at.x, at.z - 0.5)).normalized()
 	var ball: Vector3 = at + up * 13.0
 	ball.y = terrain.height(ball.x, ball.z) + 1.5
-	var enemy = _game.ctx.spawner.muster(PackMuster.ranks([kind])[0], at)
+	var enemy = _game.ctx.spawner.muster(PackMuster.ranks([kind])[0], at + Vector3.UP * SET_DOWN_M)
 	enemy.hp = 100000.0
 	enemy.walk_speed = 0.0
 	enemy.rotation.y = atan2(up.x, up.z)
@@ -412,7 +460,7 @@ func _blow_uphill(kind: String, at: Vector3) -> Dictionary:
 func _turns_as_one(kind: String, at: Vector3, hz: int) -> void:
 	var hz_before := Engine.physics_ticks_per_second
 	Engine.physics_ticks_per_second = hz
-	var enemy = _game.ctx.spawner.muster(PackMuster.recruit(kind), at)
+	var enemy = _game.ctx.spawner.muster(PackMuster.recruit(kind), at + Vector3.UP * SET_DOWN_M)
 	enemy.hp = 100000.0
 	enemy.walk_speed = 0.0
 	enemy.attack_range = 0.0

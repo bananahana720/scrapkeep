@@ -6,6 +6,7 @@ extends SceneTree
 #   PLAN=fight  machines only, no shot is meant
 #   PLAN=gates  three shots, the third by the piece it holds, then the machines of the mode
 # More settings by environment: SEED, STAGE, ERR (degrees it aims wrong: 15 passes a mouth at its rim, 25 misses it), SECONDS, START_X and START_Z, TRACE=1.
+# Without a start it begins on the road from the park's way in, START_M before the nearest shot. The first park keeps the place its earlier runs had.
 # Start: godot --headless --fixed-fps 60 --script res://tools/table_robot.gd -- --table=park, with a save folder of its own.
 # Its hull is filled up in every tick, so that all plans run as long; `hurt` is what the hits would have cost.
 
@@ -22,6 +23,9 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 
 const RUN_UP_M := 24.0
+const START_M := 130.0
+const START_WIDE_M := 12.0
+const STARTS := {1: Vector2(0.0, 262.0)}
 const SIDES := 24
 const RUN_S := 4.0
 # A shot is given up after so long, or after so long without speed, and left alone for a while.
@@ -37,6 +41,11 @@ const NEARER_M := 2.0
 # A road a ball can not roll: a lift, or something steep in the way that the park's map does not know.
 const RIDE_COST := 1e7
 const STEEP_COST := 12.0
+# A trough on stilts is no part of the park's map: inside one the ball rolls on with the fall and jumps out on the side it wants.
+const TROUGH_WIDE_M := 8.5
+const TROUGH_UNDER_M := 2.0
+const TROUGH_OVER_M := 7.0
+const LEAP_MPS := 11.0
 # Which piece it wants, best first, and how many metres of detour one place in the list is worth.
 const WANTS: Array[String] = ["punch_rivet", "vent_louvre", "ram_bumper", "hull_tile", "fin_plate", "splash_skirt",
 	"range_sight", "cell_bracket", "rope_spool", "winch_drum", "ratchet_collar", "dunk_tank"]
@@ -68,6 +77,10 @@ var aims_to_close := ""
 var left_until := {}
 var bad_sides := {}
 var fields := {}
+# The troughs of the park, each as the points of its middle line.
+var troughs: Array[PackedVector3Array] = []
+var in_trough_s := 0.0
+var leap_s := 0.0
 var via := Vector3.INF
 var looks := 0
 var hunted := 0
@@ -129,9 +142,6 @@ func _enter() -> void:
 	ctx.calm = plan == "empty"
 	for _i in 5:
 		await physics_frame
-	var x := float(setting("START_X", "0")) + rng.randf_range(-14.0, 14.0)
-	var z := float(setting("START_Z", "262"))
-	ball.reset_to(Vector3(x, height(x, z) + 1.5, z), Vector3(0.0, 0.0, 14.0))
 	var world: Node = g.world
 	for child: Node in world.get_children():
 		if child is ParkTable:
@@ -142,7 +152,8 @@ func _enter() -> void:
 		return
 	for shot in table.shots():
 		middle += shot.at / table.shots().size()
-	_read_roads()
+	var spawn := _read_roads()
+	_start(int(setting("STAGE", "1")), spawn)
 	var bus: GameEvents = ctx.events
 	var _c := bus.table_shot.connect(_on_shot)
 	_c = bus.table_chain_ended.connect(func(mult: int, pay: float) -> void:
@@ -164,7 +175,53 @@ func height(x: float, z: float) -> float:
 
 # --- the road ---
 
-func _read_roads() -> void:
+# Puts the ball on its start, rolling towards the shots.
+func _start(stage: int, spawn: Vector2) -> void:
+	var at := Vector2(float(setting("START_X", "0")), float(setting("START_Z", "0")))
+	var way := Vector3(0.0, 0.0, 14.0)
+	if setting("START_Z", "") == "" and STARTS.has(stage):
+		at = STARTS[stage]
+	elif setting("START_Z", "") == "":
+		var ends := PackedInt32Array()
+		for shot in table.shots():
+			var _e := ends.append(graph.nearest(shot.at))
+		var field := graph.search(ends, true)
+		var node := graph.nearest(Vector3(spawn.x, height(spawn.x, spawn.y), spawn.y))
+		while field[node] > START_M:
+			var next := _next(node, field)
+			if next < 0:
+				break
+			node = next
+		# A start to the left or right of it that is as near to the shots and on the same floor.
+		var near: Array[int] = []
+		for other in graph.disc_nodes(Vector2(graph.position(node).x, graph.position(node).z), START_WIDE_M):
+			if absf(graph.position(other).y - graph.position(node).y) < 3.0 and field[other] < START_M * 1.2:
+				near.append(other)
+		if not near.is_empty():
+			node = near[rng.randi_range(0, near.size() - 1)]
+		var here := graph.position(node)
+		var ahead := _next(node, field)
+		if ahead >= 0:
+			way = (graph.position(ahead) - here).slide(Vector3.UP).normalized() * 14.0
+		ball.reset_to(here + Vector3.UP * 1.5, way)
+		return
+	at.x += rng.randf_range(-14.0, 14.0)
+	ball.reset_to(Vector3(at.x, height(at.x, at.y) + 1.5, at.y), way)
+
+
+func _next(node: int, field: PackedFloat32Array) -> int:
+	var next := -1
+	var best := INF
+	for edge in range(graph.off[node], graph.off[node + 1]):
+		var cost := field[graph.to[edge]] + graph.length[edge]
+		if cost < best:
+			best = cost
+			next = graph.to[edge]
+	return next
+
+
+# Gives the park's way in.
+func _read_roads() -> Vector2:
 	var map: Object = ctx.terrain.call(&"map")
 	var park: Dictionary = map.get(&"park")
 	graph = ParkGraph.read("res://assets/park/%s/graph.bin" % park.map)
@@ -176,6 +233,14 @@ func _read_roads() -> void:
 			elif not clear_line(here, graph.position(graph.to[edge]), 1.1, [1.1], 0.6):
 				graph.length[edge] *= STEEP_COST
 	graph.reverse()
+	for row: Dictionary in park.get("trough_rows", []):
+		var line := PackedVector3Array()
+		for point: Array in row.points:
+			var _a := line.append(Vector3(point[0], point[1], point[2]))
+		troughs.append(line)
+	var spawn: Dictionary = park.spawn
+	var at: Array = spawn.at
+	return Vector2(at[0], at[-1])
 
 
 # A ball is wide: the middle and both sides. Ground that rises less than `steep` can be rolled over.
@@ -229,13 +294,7 @@ func road(here: Vector3, key: String, to: Vector3, again := false) -> Vector3:
 	via = graph.position(node)
 	var gone := 0.0
 	for step in 40:
-		var next := -1
-		var best := INF
-		for edge in range(graph.off[node], graph.off[node + 1]):
-			var cost := field[graph.to[edge]] + graph.length[edge]
-			if cost < best:
-				best = cost
-				next = graph.to[edge]
+		var next := _next(node, field)
 		if next < 0:
 			break
 		gone += graph.position(node).distance_to(graph.position(next))
@@ -246,6 +305,34 @@ func road(here: Vector3, key: String, to: Vector3, again := false) -> Vector3:
 		if step == 0 or gone < 9.0 or flat_m(here, via) < 6.0 or in_sight(here, at):
 			via = at
 	return via
+
+
+# The way a trough runs under the ball, or zero outside of one.
+func _trough_way(here: Vector3) -> Vector3:
+	if here.y - height(here.x, here.z) < 2.0:
+		return Vector3.ZERO
+	for line in troughs:
+		for i in line.size() - 1:
+			var at := Geometry3D.get_closest_point_to_segment(here, line[i], line[i + 1])
+			if flat_m(at, here) < TROUGH_WIDE_M and here.y > at.y - TROUGH_UNDER_M and here.y < at.y + TROUGH_OVER_M:
+				return (line[i + 1] - line[i]).slide(Vector3.UP).normalized()
+	return Vector3.ZERO
+
+
+func _leave_trough(here: Vector3, way: Vector3, v: Vector3, delta: float) -> void:
+	in_trough_s += delta
+	var to := (target.at if target != null else middle) - here
+	var side := way.cross(Vector3.UP)
+	side *= 1.0 if side.dot(to) >= 0.0 else -1.0
+	# Up the wall with the speed it has, and off its rim.
+	leap_s = leap_s + delta if v.length() > LEAP_MPS or leap_s > 0.0 else 0.0
+	if leap_s > 1.6:
+		leap_s = 0.0
+	var push := way + side * (1.4 if leap_s > 0.0 else 0.0)
+	camera.yaw = lerp_angle(camera.yaw, atan2(-way.x, -way.z), minf(1.0, 8.0 * delta))
+	_push(push, ball.state.grounded and v.length() < 20.0 and v.length() > 4.0 and v.normalized().dot(push.normalized()) > 0.6)
+	if leap_s > 0.35 and ball.state.grounded:
+		src.press["jump_pressed"] = true
 
 
 # --- what it goes for ---
@@ -337,7 +424,10 @@ func _physics_process(delta: float) -> bool:
 	var v := ball.planar_velocity()
 	rolled_m += v.length() * delta
 	var foe := _foe(here) if plan != "empty" else null
-	if plan == "fight" or (plan == "gates" and table.rules.phase != TableRules.NONE and foe != null):
+	var trough := _trough_way(here)
+	if trough != Vector3.ZERO and not running:
+		_leave_trough(here, trough, v, delta)
+	elif plan == "fight" or (plan == "gates" and table.rules.phase != TableRules.NONE and foe != null):
 		target = null
 		# A chase that was broken off starts anew.
 		hunted = hunted if hunts else 0
@@ -352,7 +442,7 @@ func _physics_process(delta: float) -> bool:
 		else:
 			_aim(foe, here, v, delta)
 	if setting("TRACE", "") != "" and int(clock * 60.0) % 120 == 0:
-		print("ROBOT %.0f s %s %.0f m/s to %s, %s" % [clock, here.round(), v.length(), target.id if target != null else "-", "run" if running else "road"])
+		print("ROBOT %.0f s %s %.0f m/s to %s, %s" % [clock, here.round(), v.length(), target.id if target != null else "-", "trough" if trough != Vector3.ZERO else ("run" if running else "road")])
 	var plays: bool = ctx.flow.call(&"in_stage")
 	if clock < float(setting("SECONDS", "180")) and plays:
 		return false
@@ -477,7 +567,7 @@ func _on_phase(phase: String) -> void:
 
 func _report() -> void:
 	var long := chains.filter(func(mult: int) -> bool: return mult >= TableRules.MODE_SHOTS).size()
-	print("ROBOT plan %s err %s seed %d: %.0f s, %.1f m/s, first try %d of %d, shots %d, chains %s (%d long), phases %s, misses %s" % [
-		plan, setting("ERR", "0"), rng.seed, clock, rolled_m / clock, first_try.values().count(true), table.shots().size(), shots, chains, long, phases, misses])
+	print("ROBOT plan %s err %s seed %d: %.0f s, %.1f m/s, first try %d of %d, shots %d, chains %s (%d long), phases %s, misses %s, %.0f s in a trough" % [
+		plan, setting("ERR", "0"), rng.seed, clock, rolled_m / clock, first_try.values().count(true), table.shots().size(), shots, chains, long, phases, misses, in_trough_s])
 	var world: Node = g.world
 	print("ROBOT dice %s, beaten %d, left %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen" % [world.get(&"_stage_seed"), beaten, foes_left, worth, paid, table.rules.pot, threw, hurt, pieces, chosen])
