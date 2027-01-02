@@ -16,8 +16,8 @@ const THROWN_MS := 1000
 
 # Shares of what a heavy hit does with the switch off: camera kick, zoom and shake, and the pad.
 const STEPS := {
-	"knock": {"kick": 0.55, "zoom": 0.4, "shake": 0.5, "pad": 0.6},
-	"wreck": {"kick": 1.0, "zoom": 1.0, "shake": 1.0, "pad": 1.0},
+	"knock": {"kick": 0.79, "zoom": 0.4, "shake": 0.5, "pad": 0.6},
+	"wreck": {"kick": 1.44, "zoom": 1.0, "shake": 1.0, "pad": 1.0},
 }
 # A charge that wrecks one machine after the other hits harder each time, up to `most`. The view leans in with it,
 # one step for each machine: the first is for a swung or thrown machine alone, a ram has its own.
