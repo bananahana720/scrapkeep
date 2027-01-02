@@ -72,7 +72,6 @@ function modelFault({ doc, bin }, { codes, steps }) {
   return null;
 }
 
-// The near and middle model of a pictured prop wear a shader of their own, which does not read the alpha.
 function picturedModels(manifests) {
   return new Set(
     manifests
@@ -91,7 +90,6 @@ function modelFaults(models, manifests, table) {
   });
 }
 
-// A colour may only be read to make a colour. Any other value made from it is a guess at what the face is.
 function guesses(text) {
   const colours = new Set(["COLOR", "ALBEDO"]);
   const found = [];
