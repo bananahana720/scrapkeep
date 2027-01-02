@@ -21,7 +21,7 @@ Write down in one sentence what a player should now see, hear or be able to do, 
 
 ## 3. Play it
 
-The game runs offscreen and time stands still between your commands. The same commands work with and without a graphics card; without one they are slower (table below), so give the Bash call time. A drawn park takes 5 to 7 GB of memory there: run one drawn game at a time and nothing big beside it, or the machine kills it.
+The game runs offscreen and time stands still between your commands. The same commands work with and without a graphics card; without one the processor draws with the game's own renderer, which is slow (table below), so run an `act` in the background and let it take its time. It needs a software Vulkan driver; without one the tools stop and say how to get it. A drawn park takes about 9 GB of memory there: run one drawn game at a time and nothing big beside it, or the machine kills it.
 
 ```
 node scripts/agent-play.mjs start --session look1 --size 960x540
@@ -50,7 +50,7 @@ node scripts/agent-play.mjs stop --session look1
 - **Another case.** Play one the author did not think of: very fast, standing still, looking up or down, the thing at the edge of the picture, twice in a row, during a fight, at 60 and 120 physics steps where movement changed.
 - **Colour is not enough.** Look at a mark once in grey (`-vf format=gray`).
 
-For a whole fight and its screens there is `npm run dev:console -- recipe combat-visual-check`; for one machine's attack `node scripts/attack-film.mjs hooker` (both on a PC; in the cloud play `--yard one_hooker`, or see the machine from the front at a quarter of the speed with `node scripts/attack-film.mjs hooker --front`); for stills along a park's road `node scripts/look-walk.mjs` (on a PC).
+For a whole fight and its screens there is `npm run dev:console -- recipe combat-visual-check`; for one machine's attack `node scripts/attack-film.mjs hooker` (both on a PC; in the cloud play `--yard one_hooker`, or see the machine from the front at a quarter of the speed with `node scripts/attack-film.mjs hooker --front`); for stills along a park's road `node scripts/look-walk.mjs` (in the cloud five minutes to the first picture, then under two for each).
 
 Tools in `sketches/core-loop/tools/` that film one subject, started by hand with Godot's `--script`: `smash_film`, `shot_force_film`, `throw_film`, `ram_capture` (hits), `pilot_liveliness_capture`, `seam_strip_capture`, `posture_sweep`, `warden_states_capture` (movement), `ui_screens_capture`, `ui_capture`, `press_latency_capture` (screens), `flash_capture` (flashes). Look there before you write a new one.
 
@@ -69,10 +69,10 @@ Say what you played, which pictures you opened and what they show, and what you 
 | | In the cloud, no graphics card | On a PC with a graphics card |
 |---|---|---|
 | Shapes, places, attacks, screens, wording | yes | yes |
-| Danger marks on the ground | yes, on `--yard`. In a crowded park some can be missing, so a missing mark there proves nothing | yes |
-| Brightness and colour, glow, fine shading, soft edges, dust, water | **no**: light ground burns out to white there; drawn by the OpenGL renderer at half sharpness, some effects are missing | yes |
+| Danger marks on the ground | yes, on `--yard`. Nobody has compared a crowded park with a graphics card yet | yes |
+| Brightness and colour, glow, fine shading, soft edges, dust, water | the same renderer, but at half sharpness with the low graphics setting: enough to see a mistake, not to judge the look. `node scripts/look-walk.mjs` and `--sharp` draw in full | yes |
 | Movement of particles | **no**: they only move when a picture is drawn | yes |
-| How long it takes | flat ground: 1 minute to start; park: 2 to 3 minutes until the ball rolls, 4 to 7 with `--stage` because park 1 loads first; then about 20 seconds for each second of play | seconds |
+| How long it takes | flat ground: 1 minute to start; park: 6 to 8 minutes until the ball rolls; then about a minute and a half for each second of play. For ground, props and light, look-walk is quicker | seconds |
 | How fast the game runs, stutter | **no**, never give frame times | yes, with nothing else on the card: `npm run sketch:frametime` |
 | Sound | the sound file can be measured, nobody has heard it | the same; never play it through the speakers |
 | How it feels in the hand | no | no: a person has to say |

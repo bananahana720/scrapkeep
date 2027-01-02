@@ -552,7 +552,8 @@ func _ready() -> void:
 			# Use its timestamp only for installations predating our marker.
 			_cache_marker = path + ".ready"
 			var launched := floori(Time.get_unix_time_from_system() - Time.get_ticks_msec() * 0.001)
-			_first_start = not FileAccess.file_exists(_cache_marker) and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(path) > launched)
+			# Without a graphics card the whole first list takes 9 GB more than what a picture shows, so a tool leaves it out.
+			_first_start = not _launch_flag("--second-start") and not FileAccess.file_exists(_cache_marker) and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(path) > launched)
 			_boot("first_start=%s" % _first_start)
 			if _first_start:
 				first_draws = load(FIRST_DRAWS_PATH).new()

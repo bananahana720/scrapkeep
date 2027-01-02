@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from "node:path";
 import {
   hardenGamescopeLaunch,
+  pictureEnv,
   parseSize,
   resolveGodotBinary,
   whichTool,
@@ -81,14 +82,14 @@ export function buildEyeLaunchSpec({
   stateDir,
   findTool = whichTool,
   hardenGamescope = hardenGamescopeLaunch,
+  driver = pictureEnv,
 } = {}) {
   if (!godotBin) {
     throw new Error("buildEyeLaunchSpec requires godotBin");
   }
   const parsedSize = parseSize(size);
   const env = stateDir ? godotStateEnv(stateDir, { baseEnv, platform }) : { ...baseEnv };
-  const makeGameArgs = (useSoftwareDriver) => [
-    ...(useSoftwareDriver ? ["--rendering-driver", "opengl3"] : []),
+  const gameArgs = [
     "--audio-driver",
     "Dummy",
     "--resolution",
@@ -107,7 +108,7 @@ export function buildEyeLaunchSpec({
   if (!needsWrapper) {
     return {
       command: godotBin,
-      args: makeGameArgs(!gpu),
+      args: gameArgs,
       wrapper: "none",
       software: !gpu,
       env,
@@ -124,11 +125,11 @@ export function buildEyeLaunchSpec({
         "-s",
         `-screen 0 ${parsedSize.width}x${parsedSize.height}x24`,
         godotBin,
-        ...makeGameArgs(true),
+        ...gameArgs,
       ],
       wrapper: "xvfb-run",
       software: true,
-      env,
+      env: driver(env),
       size: parsedSize,
     };
   }
@@ -146,7 +147,7 @@ export function buildEyeLaunchSpec({
         String(parsedSize.height),
         "--",
         godotBin,
-        ...makeGameArgs(false),
+        ...gameArgs,
       ],
       wrapper: "gamescope",
       software: false,
@@ -164,11 +165,11 @@ export function buildEyeLaunchSpec({
         "-s",
         `-screen 0 ${parsedSize.width}x${parsedSize.height}x24`,
         godotBin,
-        ...makeGameArgs(true),
+        ...gameArgs,
       ],
       wrapper: "xvfb-run",
       software: true,
-      env,
+      env: driver(env),
       size: parsedSize,
     };
   }

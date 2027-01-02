@@ -818,9 +818,10 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 
 
 # A ground built on the spot sends its scans and 48 MB of maps in one frame. Three pictures, as many as can be on their way
-# at once, drawn and not shown, make the game wait until the card has taken in what came before.
+# at once, drawn and not shown, make the game wait until the card has taken in what came before. A tool that draws
+# nothing yet has no card to wait for.
 func _let_card_catch_up() -> void:
-	if terrain3d == null or AppShell.headless():
+	if terrain3d == null or AppShell.headless() or not RenderingServer.render_loop_enabled:
 		return
 	for picture in 3:
 		RenderingServer.force_draw(false)

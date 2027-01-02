@@ -185,6 +185,7 @@ test("an acknowledged act survives a partial picture and the next act catches up
   header.writeUInt32LE(48000, 308);
   header.writeUInt16LE(16, 318);
   header.write("movi", 328);
+  const drawn_by = "a renderer on a driver, a card";
   const picture = Buffer.from("00db\x04\0\0\0test");
   const inputs = () =>
     readFileSync(path.join(dir, "inputs.jsonl"), "utf8")
@@ -215,7 +216,7 @@ test("an acknowledged act survives a partial picture and the next act catches up
     assert.ok(file, "the command ended without a request: " + errors);
     const { id } = JSON.parse(readFileSync(path.join(inbox, file)));
     rmSync(path.join(inbox, file));
-    writeFileSync(path.join(dir, "out", id + ".res.json"), "{}");
+    writeFileSync(path.join(dir, "out", id + ".res.json"), JSON.stringify({ drawn_by }));
     assert.equal((await exit)[0], 0, errors);
     assert.deepEqual(readdirSync(inbox), []);
     return errors;
@@ -227,7 +228,7 @@ test("an acknowledged act survives a partial picture and the next act catches up
     writeFileSync(movie, Buffer.concat([header, picture.subarray(0, -2)]));
     writeFileSync(path.join(dir, "ffmpeg"), "#!/bin/sh\ncat >/dev/null\n", { mode: 0o755 });
     assert.match(await act("W 0.03"), /Input played and saved/);
-    assert.deepEqual(inputs(), [{ at: 1, end: 31 / 30, input: "W 0.03" }]);
+    assert.deepEqual(inputs(), [{ at: 1, end: 31 / 30, input: "W 0.03", drawn_by }]);
     assert.equal(JSON.parse(readFileSync(cursor)).pos, 332);
     appendFileSync(movie, Buffer.concat([picture.subarray(-2), picture.subarray(0, -2)]));
     assert.match(
@@ -235,8 +236,8 @@ test("an acknowledged act survives a partial picture and the next act catches up
       /Retrying/,
     );
     assert.deepEqual(inputs(), [
-      { at: 1, end: 31 / 30, input: "W 0.03" },
-      { at: 31 / 30, end: 32 / 30, input: "D 0.03" },
+      { at: 1, end: 31 / 30, input: "W 0.03", drawn_by },
+      { at: 31 / 30, end: 32 / 30, input: "D 0.03", drawn_by },
     ]);
     const seen = JSON.parse(readFileSync(cursor));
     assert.equal(seen.pos, 332 + 2 * picture.length);

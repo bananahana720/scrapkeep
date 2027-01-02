@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const DrawnBy := preload("res://src/dev/drawn_by.gd")
 
 const SETTLE := 45
 const WAIT_TICKS := 2400
@@ -27,6 +28,10 @@ func _parse_out_arg() -> void:
 
 func _require_out_dir(require_display := true, mkdir := true) -> bool:
 	if out.is_empty() or (require_display and DisplayServer.get_name() == "headless"):
+		quit(2)
+		return false
+	if require_display and DrawnBy.stands_in():
+		printerr("%s: %s" % [_tool_tag(), DrawnBy.REFUSED])
 		quit(2)
 		return false
 	if mkdir and DirAccess.make_dir_recursive_absolute(out) != OK:

@@ -127,7 +127,7 @@ func _initialize() -> void:
 		quit(2)
 		return
 	if DisplayServer.get_name() == "headless" and not counts_only:
-		printerr("park_props_audit: needs a display for draws and stills (xvfb-run, opengl3), or --counts-only")
+		printerr("park_props_audit: needs a display for draws and stills (xvfb-run), or --counts-only")
 		quit(2)
 		return
 	for row in ParkDefs.DEFS:

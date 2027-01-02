@@ -498,11 +498,26 @@ export function softwareVulkanEnv(
   env,
   { exists = existsSync, list = readdirSync, icd = "/opt/lavapipe/lvp_icd.json" } = {},
 ) {
-  if (env.VK_DRIVER_FILES || env.VK_ICD_FILENAMES || !exists(icd)) return env;
-  const installed = ["/usr/share/vulkan/icd.d", "/etc/vulkan/icd.d"].some(
-    (dir) => exists(dir) && list(dir).some((file) => file.endsWith(".json")),
-  );
-  return installed ? env : { ...env, VK_DRIVER_FILES: icd };
+  if (namesVulkan(env, { exists, list }) || !exists(icd)) return env;
+  return { ...env, VK_DRIVER_FILES: icd };
+}
+
+function namesVulkan(env, { exists, list }) {
+  if (env.VK_DRIVER_FILES || env.VK_ICD_FILENAMES || env.VK_ADD_DRIVER_FILES) return true;
+  const home = env.XDG_DATA_HOME || path.join(env.HOME || "/", ".local/share");
+  return ["/usr/share", "/usr/local/share", "/etc", home]
+    .map((dir) => dir + "/vulkan/icd.d")
+    .some((dir) => exists(dir) && list(dir).some((file) => file.endsWith(".json")));
+}
+
+export const NO_VULKAN =
+  "No Vulkan driver here, so the engine would draw with OpenGL, which is not how the game looks. Without a graphics card install the software driver: apt-get install mesa-vulkan-drivers. Or name one in VK_DRIVER_FILES.";
+
+// quirk: a picture tool must stop here. The engine itself goes on with OpenGL after one warning in its log.
+export function pictureEnv(env, { exists = existsSync, list = readdirSync, icd } = {}) {
+  const next = softwareVulkanEnv(env, { exists, list, icd });
+  if (!namesVulkan(next, { exists, list })) throw new Error(NO_VULKAN);
+  return next;
 }
 
 export function hardenGamescopeLaunch(
