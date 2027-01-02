@@ -114,8 +114,8 @@ func _bosses() -> void:
 
 
 func _shelf_rows() -> void:
-	for zone in ZONES:
-		var pack := _manifest(zone)
+	for zone: String in ZONES:
+		var pack: Dictionary = _manifest(zone)
 		var off := _roam_off_take(pack)
 		_t.check("%s roams at the tempo its take was read at" % zone, off == "", off)
 		var inside := true
@@ -125,10 +125,11 @@ func _shelf_rows() -> void:
 		_t.check("%s: no Warden section plays the roaming shelf" % zone, inside)
 		# World 3's fight take is slower than the others, and is played at its own speed.
 		if zone.begins_with("3-"):
-			var fight_off := _off_take(pack, pack["clips"].keys())
-			_t.check("%s's Warden fight is at the tempo its take was read at" % zone, fight_off == "", fight_off)
+			var fight_clips: Dictionary = pack["clips"]
+			var fight_off := _off_take(pack, fight_clips.keys())
+			var _own := _t.check("%s's Warden fight is at the tempo its take was read at" % zone, fight_off == "", fight_off)
 		else:
-			_t.check("%s's Warden build is on the 129 grid" % zone, int(pack["clips"]["build"]["bpm"]) == 129)
+			var _grid := _t.check("%s's Warden build is on the 129 grid" % zone, int(pack["clips"]["build"]["bpm"]) == 129)
 	var planted := _manifest("3-1")
 	planted["clips"]["calm"]["bpm"] = 172.0
 	_t.check("a shelf labelled off its take's tempo is caught", _roam_off_take(planted) != "")
