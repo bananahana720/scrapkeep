@@ -128,6 +128,11 @@ export function librariesMissing({ names, text }, beside) {
   });
 }
 
+// quirk: without this file an exported game wraps text only at spaces, not after a hyphen or a dash. The editor always
+// wraps right, so no run from the source shows it. project.godot asks for the file with include_text_server_data.
+const WORD_BREAKS = "icudt_godot.dat";
+export const wordBreaksMissing = (names) => (names.has(WORD_BREAKS) ? [] : [WORD_BREAKS]);
+
 export function probeDifferences(source, pack) {
   const lines = (text) => text.split("\n").filter((line) => line.startsWith("PROBE "));
   const [want, got] = [lines(source), new Set(lines(pack))];
@@ -160,6 +165,7 @@ export function checkPack(pack, { root = REPO_ROOT, out }) {
   const program = !pack.endsWith(".pck");
   const gone = [
     ...missingFromPack({ files, names: opened.names }),
+    ...wordBreaksMissing(opened.names),
     ...emptySigns(opened).map((name) => `what ${name} points to`),
     ...(program ? librariesMissing(opened, readdirSync(path.dirname(pack))) : []).map(
       (name) => `the library of ${name}, beside the program`,

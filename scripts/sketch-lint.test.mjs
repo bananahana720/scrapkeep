@@ -16,6 +16,7 @@ import {
   applyBaseline,
   baselineFrom,
   formatFinding,
+  lintExportOnly,
   lintL1,
   lintL2,
   lintL3,
@@ -244,6 +245,21 @@ test("L9 flags the player node's own place and passes the ball's, a guarded fall
     "# player.global_position is the origin\n",
   ];
   for (const text of passes) assert.deepEqual(lintL9("x/cache.gd", text), [], text);
+});
+
+test("code that an exported game skips or reads otherwise is told", () => {
+  const ask = (text, rel = "src/world/a.gd") =>
+    lintExportOnly("x/a.gd", rel, text).map(({ line }) => line);
+  assert.deepEqual(ask("func f():\n\tassert(done.connect(_end) == OK)\n"), [2]);
+  assert.deepEqual(ask("\tassert(rows.erase(id), 'gone')\n"), [1]);
+  assert.deepEqual(
+    ask("\tif OS.is_debug_build():\n\t\tEngineDebugger.send_message(a, b)\n"),
+    [1, 2],
+  );
+  assert.deepEqual(ask('\tfor file in DirAccess.get_files_at("res://src/world"):\n'), [1]);
+  assert.deepEqual(ask('\tassert(rows.has(id), "call .erase() first")\n'), []);
+  assert.deepEqual(ask("\t# OS.is_debug_build()\n"), []);
+  assert.deepEqual(ask('\tvar dir := DirAccess.open("res://src/ui")\n', "src/dev/a.gd"), []);
 });
 
 test("L9 sees a helper that reads the place of a parameter that is itself called position", () => {

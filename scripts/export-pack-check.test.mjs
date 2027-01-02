@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -9,6 +9,7 @@ import {
   missingFromPack,
   openPack,
   probeDifferences,
+  wordBreaksMissing,
 } from "./export-pack-check.mjs";
 
 function packOf(files, { before = 0 } = {}) {
@@ -117,4 +118,11 @@ test("a probe line that only the source prints is a difference, and a silent pro
   assert.deepEqual(probeDifferences("PROBE a 1\nother", "noise\nPROBE a 1"), []);
   assert.equal(probeDifferences("PROBE a 1", "PROBE a 2").length, 1);
   assert.equal(probeDifferences("", "").length, 1);
+});
+
+test("a pack without the word-break data is told", () => {
+  assert.deepEqual(wordBreaksMissing(new Set(["project.binary"])), ["icudt_godot.dat"]);
+  assert.deepEqual(wordBreaksMissing(new Set(["icudt_godot.dat"])), []);
+  const project = path.join(import.meta.dirname, "../sketches/core-loop/project.godot");
+  assert.match(readFileSync(project, "utf8"), /^locale\/include_text_server_data=true$/m);
 });

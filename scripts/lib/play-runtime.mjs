@@ -94,7 +94,7 @@ export function shareShaders(out, env, store = shaderStore) {
 
 export function launch(
   out,
-  { size, game, engine = [], headless = false, sink, fps = 60, shaders, checkout = root },
+  { size, game, engine = [], headless = false, sink, fps = 60, shaders, checkout = root, program },
 ) {
   mkdirSync(out, { recursive: true });
   claimState(path.join(out, "state"));
@@ -102,13 +102,15 @@ export function launch(
   ensureGodotStateDirs(env);
   if (!headless) shareShaders(out, env, shaders);
   const spec = buildGodotLaunchSpec({
-    godotBin: requireGodotBinary(),
+    godotBin: program ?? requireGodotBinary(),
     sketchDir: path.join(checkout, "sketches/core-loop"),
     mode: headless ? "headless" : "drawn",
     size,
     engineArgs: engine,
     userArgs: game,
   });
+  // An exported program holds its own project and takes no other.
+  if (program) spec.args.splice(spec.args.indexOf("--path"), 2);
   // quirk: with Vulkan a processor needs more than 16 GB for the shaders of a whole park, and ten times as long for a picture. OpenGL needs 5 GB.
   if (spec.wrapper === "xvfb-run")
     spec.args.splice(spec.args.indexOf("--audio-driver"), 0, "--rendering-driver", "opengl3");

@@ -45,6 +45,7 @@
     "drive:pipes": "node scripts/pipes-drive.mjs",
     "sketch:export": "node scripts/sketch-export.mjs",
     "sketch:export-check": "node scripts/export-pack-check.mjs",
+    "sketch:export-play": "node scripts/export-play-check.mjs",
     "sketch:export-mac": "node scripts/sketch-export-mac.mjs",
     "sketch:appimage": "node scripts/sketch-appimage.mjs",
     "sketch:frametime": "node scripts/frametime-check.mjs",

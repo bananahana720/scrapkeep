@@ -778,6 +778,40 @@ function findUnsafePlaceHelpers(maskedLines) {
   return helpers;
 }
 
+// quirk: an export runs another engine than the editor. It skips every assert, and its folders list imported files as
+// NAME.import and packed ones as NAME.remap. These files list only .json, a folder of the player's, or the music.
+export const FOLDER_READERS = [
+  "src/core/content_registry.gd",
+  "src/core/scrapbook_store.gd",
+  "src/game.gd",
+  "src/presentation/music_credit.gd",
+  "src/presentation/park_assets.gd",
+  "src/world/pockets/pocket_library.gd",
+];
+const debugOnly = /\b(?:OS\.is_debug_build\(\)|EngineDebugger\b)/;
+const folderRead = /\bDirAccess\.(?:open|get_files_at|get_directories_at)\(/;
+const assertCall = /\bassert\s*\((.*)$/;
+const assertWork =
+  /\.(?:connect|append|append_array|assign|clear|emit|erase|insert|load|merge|pop_\w+|push_\w+|remove\w*|resize|save\w*|add_\w+|set_\w+)\s*\(/;
+
+export function lintExportOnly(file, rel, text) {
+  if (!rel.startsWith("src/") || rel.startsWith("src/dev/")) return [];
+  if (!/assert|DirAccess|is_debug_build|EngineDebugger/.test(text)) return [];
+  const lines = maskGdStringsAndComments(text).split("\n");
+  return lines.flatMap((line, i) => {
+    const said = [];
+    if (assertWork.test(assertCall.exec(line)?.[1] ?? ""))
+      said.push("an exported game skips the whole assert: do the work before it");
+    if (debugOnly.test(line) && rel !== "src/core/game_events.gd")
+      said.push("this runs only in a debug build, so the player's game does something else");
+    if (folderRead.test(line) && !FOLDER_READERS.includes(rel))
+      said.push(
+        "an exported game's folders list NAME.import and NAME.remap: use ResourceLoader.list_directory, or add the file to FOLDER_READERS when it lists only .json or user://",
+      );
+    return said.map((message) => finding("export-only", file, i + 1, message));
+  });
+}
+
 export function lintL9(file, text, rel = "") {
   const results = (text.includes("player") && placeRead.test(text) ? codeLines(text) : [])
     .filter(
@@ -3419,6 +3453,7 @@ function lintScripts(sketch) {
     findings.push(...lintL6(file.path, rel, file.text));
     findings.push(...lintL8(file.path, rel, file.text));
     findings.push(...lintL9(file.path, file.text, rel));
+    findings.push(...lintExportOnly(file.path, rel, file.text));
     findings.push(...lintL10(file.path, rel, file.text));
     findings.push(
       ...lintL11(file.path, rel, file.text, ID_COMPARE_LEGACY, ID_COMPARE_OWNERS, canonicalIds),
