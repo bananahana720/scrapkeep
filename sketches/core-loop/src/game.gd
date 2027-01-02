@@ -1677,6 +1677,11 @@ func _on_flow_changed_world_hooks(state: String) -> void:
 		_ensure_next_world_scenery(ctx.run.stage)
 
 
+# quirk: unused: only tools/gpu_baseline.gd calls it. A computer without a card can't hold every material at once.
+func skip_bake_warm() -> void:
+	_bake_warm_hooked = true
+
+
 func _ensure_bake_warm() -> void:
 	if _bake_warm_hooked or ctx == null:
 		return
@@ -1829,7 +1834,10 @@ static func _build_experimental_chunk_foundation(holder: Node3D, site: Dictionar
 		body.add_child(ramp_col)
 
 
+# Only while the game is made: what these works do to the ball has no warning of its own, so no exported game takes the flag.
 static func _experimental_asked() -> bool:
+	if not OS.has_feature("editor"):
+		return false
 	if OS.get_environment(EXPERIMENTAL_ENV) != "":
 		return true
 	for arg in OS.get_cmdline_args() + OS.get_cmdline_user_args():
