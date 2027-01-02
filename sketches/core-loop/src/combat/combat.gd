@@ -6844,6 +6844,16 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 				break
 
 
+# A thrown machine that Kest bursts in the air. Close to the ball it lifts it as any blast of Kest's does.
+func _burst_thrown(at: Vector3, on_beat: bool) -> void:
+	effects.ring(at, MachineThrow.BURST_M, Palette.AMBER if on_beat else ClassDef.KEST_COLOR)
+	# Less smoke than reach, or it would hide whom the blast left standing.
+	effects.blast(at, MachineThrow.BURST_M * 0.55, "metal")
+	ctx.break_props(at, MachineThrow.BURST_M, "sticky")
+	ctx.events.sticky_detonated.emit(at, on_beat)
+	_rocket_jump(at)
+
+
 func _pin(victim: Node3D, to: Vector3, speed: float, mult := 1.0, chip := CHIP) -> void:
 	var damage := MachineThrow.pin_damage(speed) * mult
 	pins += 1
@@ -6912,6 +6922,7 @@ func _wire_throw() -> void:
 	machine_throw.find = func(effect: String) -> bool: return not _verb(effect).is_empty()
 	machine_throw.walled = events.enemy_walled.emit
 	machine_throw.pin = _pin
+	machine_throw.burst = _burst_thrown
 	machine_throw.style = func() -> String: return ctx.run.class_def.throws if ctx.run.class_def != null else ""
 	var _heard := events.enemy_walled.connect(machine_throw.live_walled)
 	var _linked := events.enemy_struck.connect(_ring_rammed)

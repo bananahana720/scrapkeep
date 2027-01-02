@@ -4,6 +4,7 @@ extends "res://tools/table_robot.gd"
 # rings at the thickest group in reach. It measures what the moves of the ball are worth; no test judges by it.
 # With moves in hand it waits for two machines in reach; SAVES=0 throws always. CLOCK=180 begins at the third minute of the park.
 #   LEADS=0 aims at where a machine is, not where it will be. ALONE=0 lets the gun go off with a throw. DIAL=0 takes the moves out. AIM=near throws at the nearest one instead. LEAPS=0 leaves the leaps out.
+#   SKILL=average misses the beat or the press in half of the cases, leaps half as often, and aims at the nearest one at once.
 # More settings by environment: see table_robot.gd. Start it the same way, with PLAN=fight.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument")
 const MusicBeat := preload("res://src/core/music_beat.gd")
@@ -16,13 +17,19 @@ const GROUP_M := 12.0
 const RINGS_S := 1.0
 const LEAPS_FROM_MPS := 17.0
 const CLEAR_M := 30.0
+const WATCHES_S := 0.6
+const BURSTS_AT_M := 5.0
 const SECOND_LEAP := 24
+const AVERAGE := 0.5
 
 
 # One throw on the beat.
 class Throw:
 	var at_s := 0.0
 	var moves := 0
+	var bursts := false
+	# Whether this machine came back from the throw before.
+	var again := false
 	var in_reach := 0
 	var struck := {}
 	# The machine it aimed at: how many degrees off the throw left, how far and how much higher it stood.
@@ -54,39 +61,100 @@ var lost := 0
 var _moves_now := 0
 var _best: Node3D
 var _rang := 0
+var _rang_back := false
 var _ticks := 0.0
 var _alive_sum := 0.0
 var _lines := 0
 var _since_leap := 0
+# How the moves went that were in hand: when the first came and the last, and what ended them.
+var _since_move := 0.0
+var _last_move := 0.0
+var _carried_s := 0.0
+var _ends := {}
+# What became of the machines that rang: how many while moves were in hand, and how many of each were not thrown.
+var _ring_id := 0
+var _ring_moves := 0
+var _ring_threw := false
+var _ring_open := 0
+var _ring_dull := false
+var _rings := {false: 0, true: 0}
+var _missed := {false: 0, true: 0}
+var _saved := 0
+var _hurt_at := -INF
+var _airborne_at := -INF
 
 
 func _enter() -> void:
 	ChallengeDials.set_overrides({"park.moves": float(setting("DIAL", "1")), "beat.throw_alone": float(setting("ALONE", "1")), "beat.leads": float(setting("LEADS", "1"))}, true)
 	await super()
 	ctx.root.get(&"world").director.set_clock(float(setting("CLOCK", "180")))
+	if setting("STYLE", "") != "":
+		ctx.spawner.machine_throw.style = func() -> String: return setting("STYLE", "")
 	MusicBeat.heard = func() -> Vector2: return Vector2(fposmod(clock, BEAT_S), BEAT_S)
 	ctx.events.table_move.connect(func(kind: String, _steps: int) -> void:
 		if kind == "":
 			lost += 1
+			_ended_moves("a blow" if clock - _hurt_at < 0.1 else "a poor landing" if clock - _airborne_at < 0.3 else "other")
 		else:
+			if _last_move == 0.0:
+				_since_move = clock
+			_last_move = clock
 			_lines += int(ctx.spawner.machine_throw.sends_next() == 1)
 			kinds[kind] = int(kinds.get(kind, 0)) + 1)
 	ctx.events.machine_thrown.connect(_on_thrown)
+	ctx.events.player_blow.connect(func(_blow: Dictionary) -> void: _hurt_at = clock)
 	ctx.events.enemy_pinned.connect(func(victim: Node3D, _damage: float) -> void:
 		if not throws.is_empty() and clock - throws.back().at_s <= STRIKES_S:
 			throws.back().struck[victim.get_instance_id()] = true)
 
 
+func _average() -> bool:
+	return setting("SKILL", "") == "average"
+
+
+func _ended_moves(why: String) -> void:
+	if _last_move == 0.0:
+		return
+	_ends[why] = int(_ends.get(why, 0)) + 1
+	_carried_s += clock - _since_move
+	_last_move = 0.0
+
+
+# Follows the machine that rings from the first tick to the last.
+func _note_ring(rings: Object) -> void:
+	var id: int = rings.id if rings != null else 0
+	if id == _ring_id:
+		_ring_moves = maxi(_ring_moves, _moves_now)
+		if rings != null:
+			_ring_open = maxi(_ring_open, _others().size())
+		return
+	if _ring_id != 0:
+		_rings[_ring_moves > 0] += 1
+		if not _ring_threw:
+			_missed[_ring_moves > 0] += 1
+			_saved += int(_ring_moves > 0 and _ring_open < 2)
+	_ring_id = id
+	_ring_moves = _moves_now
+	_ring_threw = false
+	_ring_open = 0
+	_ring_dull = _average() and rng.randf() < AVERAGE
+
+
 func _on_thrown(enemy: Node3D, from: Vector3, way: Vector3, on_beat: bool) -> void:
-	if not on_beat:
+	_ring_threw = true
+	# One press may throw three.
+	if not on_beat or (not throws.is_empty() and throws.back().at_s == clock):
 		return
 	var one := Throw.new()
 	one.at_s = clock
 	one.moves = _moves_now
+	if _moves_now > 0:
+		_ended_moves("a throw")
 	one.in_reach = _others().size()
 	one.way = way
-	one.aimed = _best
+	one.again = _rang_back
 	if is_instance_valid(_best):
+		one.aimed = _best
 		one.off = rad_to_deg(way.slide(Vector3.UP).angle_to((_best.global_position - from).slide(Vector3.UP)))
 		one.far = _best.global_position.distance_to(from)
 		one.up = _best.global_position.y - from.y
@@ -116,19 +184,50 @@ func _physics_process(delta: float) -> bool:
 	_watch()
 	var throwing: Object = ctx.spawner.machine_throw
 	_moves_now = throwing.sends_next()
+	if not ball.state.grounded:
+		_airborne_at = clock
+	if _moves_now == 0 and _last_move != 0.0 and clock - _last_move > 0.1:
+		_ended_moves("their time")
+	_note_ring(throwing.ringing)
 	if throwing.ringing != null:
 		_rang = throwing.ringing.id
+		_rang_back = throwing.ringing.back
 	if throwing.ringing != null:
 		for key: String in ["fire_held", "fire_pressed", "boost_pressed"]:
 			src.hold.erase(key)
 			src.press.erase(key)
 		# It turns as soon as one rings, as a player does, and presses on the beat.
 		_look()
-		if throwing.ringing.left < RINGS_S and MusicBeat.on_time() and (_moves_now == 0 or setting("SAVES", "1") == "0" or _others().size() >= 2):
+		var waits := _moves_now > 0 and setting("SAVES", "1") != "0" and not _average() and _others().is_empty()
+		if throwing.ringing.left < RINGS_S and MusicBeat.on_time() and not waits and not _ring_dull:
 			src.press["fire_pressed"] = true
 	elif setting("LEAPS", "1") == "1":
 		_leap()
+	# It waits for its throw to arrive, as a player does. The driver would press again in the next tick.
+	if throwing.ringing == null and not throws.is_empty() and clock - throws.back().at_s < WATCHES_S:
+		for key: String in ["fire_held", "fire_pressed"]:
+			src.hold.erase(key)
+			src.press.erase(key)
+		if setting("STYLE", "") == "bursts" and not throws.back().bursts and _is_among_them(throwing):
+			src.press["fire_pressed"] = true
+			throws.back().bursts = true
 	return out
+
+
+# Kest: it bursts what flies as soon as that is among the machines. A skilled one waits for the beat or the last of them.
+func _is_among_them(throwing: Object) -> bool:
+	var places: Array[Vector3] = []
+	for hulk: Dictionary in throwing.sent:
+		if hulk.has("thrown"):
+			places.append(hulk["at"])
+	for id: int in throwing._flying:
+		if is_instance_id_valid(id):
+			places.append(instance_from_id(id).global_position)
+	for at in places:
+		var near := get_nodes_in_group("enemy").filter(func(foe: Node3D) -> bool: return not foe.is_dead() and not throwing._flying.has(foe.get_instance_id()) and foe.global_position.distance_to(at) <= BURSTS_AT_M)
+		if near.size() >= 2 or (not near.is_empty() and (_average() or MusicBeat.on_time())):
+			return true
+	return false
 
 
 # How the throw goes on: how close it comes to the machine it was meant for, and what ends it.
@@ -185,7 +284,7 @@ func _look() -> void:
 	for foe in others:
 		var far := foe.global_position.distance_to(ball.ball_position())
 		var counts := -far / REACH_M
-		if setting("AIM", "group") == "group":
+		if setting("AIM", "group") == "group" and not _average():
 			counts += others.filter(func(other: Node3D) -> bool: return other.global_position.distance_to(foe.global_position) <= GROUP_M).size()
 		if counts > most:
 			most = counts
@@ -200,7 +299,8 @@ func _leap() -> void:
 	_since_leap += 1
 	var foe := _foe(ball.ball_position())
 	if ball.state.grounded and ball.planar_velocity().length() > LEAPS_FROM_MPS and (foe == null or foe.global_position.distance_to(ball.ball_position()) > CLEAR_M):
-		src.press["jump_pressed"] = true
+		if not _average() or rng.randf() < AVERAGE / 60.0:
+			src.press["jump_pressed"] = true
 		_since_leap = 0
 	elif _since_leap == SECOND_LEAP and not ball.state.grounded:
 		src.press["jump_pressed"] = true
@@ -215,6 +315,16 @@ func _report() -> void:
 		var group := some.filter(func(one: Throw) -> bool: return one.in_reach >= 2).size()
 		var struck: int = some.reduce(func(sum: int, one: Throw) -> int: return sum + one.struck.size(), 0)
 		print("THROWS %s moves: %d, two or more in reach %d, struck two or more %d, struck in all %d" % ["with" if with_moves else "without", some.size(), group, two, struck])
+	var lines: Array[Dictionary] = []
+	var open := false
+	for one in throws:
+		if not (one.again and open):
+			open = one.moves > 0
+			if open:
+				lines.append({})
+		if open:
+			lines.back().merge(one.struck)
+	print("LINES %d, struck two or more %d, struck in all %d" % [lines.size(), lines.filter(func(hit: Dictionary) -> bool: return hit.size() >= 2).size(), lines.reduce(func(sum: int, hit: Dictionary) -> int: return sum + hit.size(), 0)])
 	var at_one := throws.filter(func(one: Throw) -> bool: return one.aimed_id != 0)
 	print("THROWS aimed at a machine: %d, struck that one %d, struck any %d" % [at_one.size(), at_one.filter(func(one: Throw) -> bool: return one.struck.has(one.aimed_id)).size(), at_one.filter(func(one: Throw) -> bool: return not one.struck.is_empty()).size()])
 	if setting("TRACE", "") != "":
@@ -225,4 +335,6 @@ func _report() -> void:
 		ends[one.ends] = int(ends.get(one.ends, 0)) + 1
 	print("ALIVE on average %.1f, lines called %d" % [_alive_sum / maxf(1.0, _ticks), _lines])
 	print("THROWS end by %s" % ends)
+	print("RINGS without moves %d, not thrown %d; with moves %d, not thrown %d, of these %d with fewer than two in reach" % [_rings[false], _missed[false], _rings[true], _missed[true], _saved])
+	print("CARRIED %.1f s of %.1f s, ended by %s" % [_carried_s, clock, _ends])
 	print("MOVES %s, lost %d, beaten %d" % [kinds, lost, beaten])

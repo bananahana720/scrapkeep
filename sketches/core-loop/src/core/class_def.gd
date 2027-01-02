@@ -102,7 +102,7 @@ static func all() -> Array[Resource]:
 			"bible_home": "Rivet, precision and controlled corridors",
 			"unlock": {"by": "rescue:rivet", "label": "Open the first cage. Somebody is working in there."},
 			"synergy_hooks": PackedStringArray(["on_sprint_start", "on_blast_release", "on_cc_ignored"])}),
-		make({"id": "demolitions_caster", "display_name": "Kest", "role": "Demolitions caster", "species": "bird",
+		make({"id": "demolitions_caster", "throws": "bursts", "display_name": "Kest", "role": "Demolitions caster", "species": "bird",
 			"pitch": "Vanish in your own smoke, then drop a line of fire where they least expect it.",
 			"weapon_id": "sticky_charge", "movement_id": "smoke_blink", "special_id": "detonation_line", "smash_id": "demo_slam", "line_id": "cable_charge", "ultimate_id": "windhover",
 			"base_hp": 80.0, "hp_growth": 7.0,
