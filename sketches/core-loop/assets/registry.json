@@ -11353,6 +11353,42 @@
    }
   },
   {
+   "id": "machine_anchor_crew.glb",
+   "path": "res://assets/models/machines/anchor_crew.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in anchor_crew.json"
+   }
+  },
+  {
+   "id": "machine_anchor_crew_far.glb",
+   "path": "res://assets/models/machines/anchor_crew_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_anchor_crew_parts.glb",
+   "path": "res://assets/models/machines/anchor_crew_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_boom_tender.glb",
    "path": "res://assets/models/machines/boom_tender.glb",
    "class": "enemy",
@@ -77170,6 +77206,9 @@
   "lunch_tin_string",
   "lunch_tin_string_lod1",
   "lunch_tin_string_lod2",
+  "machine_anchor_crew.glb",
+  "machine_anchor_crew_far.glb",
+  "machine_anchor_crew_parts.glb",
   "machine_boom_tender.glb",
   "machine_boom_tender_far.glb",
   "machine_boom_tender_parts.glb",
