@@ -1829,7 +1829,7 @@ func _send_again() -> void:
 		return
 	_map_wait = 0
 	if _next_again < MAP_TYPES.size() and is_instance_valid(terrain3d):
-		refill_map(terrain3d.data, _next_again)
+		refill_map(terrain3d.get(&"data"), _next_again)
 		_next_again += 1
 		return
 	RenderingServer.frame_post_draw.disconnect(_send_again)
