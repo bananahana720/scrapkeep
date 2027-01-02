@@ -214,8 +214,8 @@ static func curse_tier(rng: RandomNumberGenerator) -> int:
 # way in to keep apart from others: only its ring stays clear.
 static func doors(map) -> Array:
 	var out := []
-	for row in map.park.activity_rows:
-		var apart: float = Placement.RING_M if "doorless" in row else Placement.DOOR_DOOR_M
+	for row: Dictionary in map.park.activity_rows:
+		var apart: float = Placement.RING_M if row.has("doorless") else Placement.DOOR_DOOR_M
 		out.append({"id": String(row.id), "at": Vector2(row.at[0], row.at[1]), "apart": apart})
 	for row in map.park.contraption_rows:
 		if row.has("door"):
