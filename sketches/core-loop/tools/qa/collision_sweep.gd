@@ -1,6 +1,7 @@
 extends SceneTree
 
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const OffscreenWindow := preload("res://tools/offscreen_window.gd")
 const UndrawnPlaces := preload("res://tools/qa/undrawn_places.gd")
 const Game := preload("res://src/game.gd")
@@ -313,9 +314,9 @@ func _add_fixture_wall(label: String, x: float, mesh_offset_z: float, drawn: boo
 	view.visible = drawn
 	if label == "Park_QAWall_Matched":
 		if OS.get_cmdline_user_args().has("--layer-zero-wall"):
-			view.layers = 0
+			PictureLayers.put(view, 0)
 		elif OS.get_cmdline_user_args().has("--camera-masked-wall"):
-			view.layers = 2
+			PictureLayers.put(view, 2)
 	wall.add_child(view)
 	game.add_child(wall)
 

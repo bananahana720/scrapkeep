@@ -6,6 +6,7 @@ extends SceneTree
 # plain holder with its transform and children. Found by INTEG-FIX-1 (wave 12): the Highdraft's
 # NetDust GPUParticles3D reached the layers copy on a plain Node3D and stopped the ending's walk.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -47,7 +48,7 @@ func _stage() -> Node3D:
 	var mesh := MeshInstance3D.new()
 	mesh.name = "Mesh"
 	mesh.mesh = BoxMesh.new()
-	mesh.layers = MESH_LAYERS
+	PictureLayers.put(mesh, MESH_LAYERS)
 	stage.add_child(mesh)
 	var plain := Node3D.new()
 	plain.name = "Plain"

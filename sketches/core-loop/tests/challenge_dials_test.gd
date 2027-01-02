@@ -9,6 +9,7 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Waking := preload("res://src/boss/waking.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
@@ -270,7 +271,8 @@ func _run() -> void:
 # A ring over the parked ball lands once; with damage_mult 2 it lands for double.
 func _hazard(label: String, world: int, boss: String, family: String, source: String) -> void:
 	Harness.enter_world(_game, world)
-	var base := DamageRule.marked(float(_game.flow.boss_row(world).big_hit))
+	# An ordinary mark, not the big blow.
+	var base := DamageRule.marked(float(_game.flow.boss_row(world).big_hit)) * BigBlow.cost(boss, false)
 	var mod = Harness.module(_game, world)
 	if not _t.check(label + " module is up", mod != null):
 		return
@@ -295,7 +297,7 @@ func _hazard(label: String, world: int, boss: String, family: String, source: St
 		var h = MindAttacks.build(d)
 		h.ground = Callable(mod, "ground_height_at")
 		mod.ctx.root.add_child(h)
-		var attack := {"hazards": [h], "family": family, "landed": false, "descs": [d], "aimed": true, "from": -1, "to": -1}
+		var attack := {"hazards": [h], "family": family, "landed": false, "bare": false, "descs": [d], "aimed": true, "from": -1, "to": -1}
 		mod.attacks.append(attack)
 		while is_instance_valid(h) and not h.is_done():
 			await physics_frame
@@ -341,6 +343,6 @@ func _waking_dials() -> void:
 			if not _hits.is_empty():
 				break
 		_t.check("The Waking bites a parked ball at x%.0f" % mult, _hits.size() == 1 and _hits[0][0] == "waking_bite", str(_hits))
-		_t.near("the bite is %.0f x %.0f" % [base, mult], float(_hits[0][1]) if not _hits.is_empty() else -1.0, base * mult * ChallengeDials.blow_size())
+		_t.near("the bite is %.0f x %.0f" % [base, mult], float(_hits[0][1]) if not _hits.is_empty() else -1.0, base * mult * ChallengeDials.blow_size() * BigBlow.cost("waking", false))
 	mod.exit_arena()
 	ChallengeDials.reset()

@@ -16,7 +16,7 @@ const Walls := preload("res://tests/support/walls.gd")
 
 const PARKS := [1, 2, 3, 4, 5, 6]
 const KINDS := ["pit_jaw", "lamp_swarm", "burrower", "prop_crew"]
-# Within one step of the director's own search, so that no wall lies between two of its looks.
+# As far as the director itself looks back along the way.
 const NEAR_M := 4
 const FALL_M := 32.0
 const COMES := 0.9

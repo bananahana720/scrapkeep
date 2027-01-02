@@ -12,6 +12,8 @@ extends RefCounted
 # those of its ground looks live as long as the Terrain3DAssets, which hold() keeps, and its maps as long as the
 # node, which ParkTerrain.rested() sets aside.
 
+const AppShell := preload("res://src/core/app_shell.gd")
+
 const HOLD_MS := 30_000
 const HOLD_FRAMES := 60
 # More than this may wait only with a warning: letting one go early is what crashes.
@@ -145,9 +147,10 @@ static func size_on_card(width: int, height: int, format: Image.Format, mipmaps:
 	return bytes + (floori(bytes / 3.0) if mipmaps else 0)
 
 
-# Milliseconds and drawn frames: the card waits for both.
+# Milliseconds and drawn frames: the card waits for both. Without a window nothing is ever drawn and there is no card, so
+# there every step of the game counts. Otherwise a long test would keep the ground of every park it has been to.
 static func now() -> Vector2i:
-	return Vector2i(Time.get_ticks_msec(), Engine.get_frames_drawn())
+	return Vector2i(Time.get_ticks_msec(), Engine.get_process_frames() if AppShell.headless() else Engine.get_frames_drawn())
 
 
 static func is_over(since: Vector2i) -> bool:

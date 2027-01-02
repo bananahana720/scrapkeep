@@ -670,7 +670,6 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(_strike_ring)
 	_quiet_pieces.assign([_toasts, why_callout, damage_numbers, part_name])
 
-	_build_sandbox_pill()
 	_build_ach_toast()
 	_build_lore_pulse()
 	_busy = game.ctx.screen_busy
@@ -1868,7 +1867,7 @@ func _title_for(stage: int) -> void:
 
 func _step_curse() -> void:
 	var now: bool = game.run != null and game.run.cursed()
-	# In a park its card comes after the name, once nothing else is up.
+	# In a park its card comes after the name, unless a fight holds the name back, once nothing else is up.
 	if now and not _cursed and _first_words_rule() \
 			and (first_words.still() or first_words.name_due() or launch_card.visible or _busy.showing() != ""):
 		return
@@ -1902,6 +1901,8 @@ func _step_first_words(delta: float) -> void:
 		_busy.view_first = ruled and (not first_words.view_over() or words_wait())
 	if not ruled:
 		return
+	var busy: ScreenBusy = _busy
+	first_words.fighting = busy.fighting()
 	if not game.opening.waits("title"):
 		first_words.step(delta)
 	if _busy.showing() == "moss" or game.presentation.flourish.speaking():
@@ -2805,15 +2806,14 @@ func _process(delta: float) -> void:
 		chain_counter.visible = false
 		nixie_rail.clear()
 		consumable_slot.clear()
-		_step_sandbox_hud(size)
+		if reticle != null:
+			reticle.visible = false
 		carried_note.clear()
 		if choosing:
 			_say_choice()
 		if way_on:
 			edge_markers.sign_rects = _signs_up()
 		return
-	if _sandbox_pill != null and _sandbox_pill.visible:
-		_sandbox_pill.visible = false
 	var slow_gap := 0.096 if flow_arena else 0.144
 	var hud_slow := hud_read if not horde_on else delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and (_hud_slow_accum >= slow_gap or state_changed))
 	if hud_slow:
@@ -3237,108 +3237,3 @@ func _step_toast(delta: float) -> void:
 	if _toast["left"] <= 0.0:
 		_toast = {}
 		_toast_row.visible = false
-
-
-var _sandbox_pill: PanelContainer
-var _sandbox_badge: SandboxBadge
-var _sandbox_label: Label
-var _sandbox_pilot_label: Label
-var _sandbox_hint_label: Label
-var _sandbox_last_text := ""
-var _sandbox_last_new := -1
-
-
-func _build_sandbox_pill() -> void:
-	_sandbox_pill = PanelContainer.new()
-	_sandbox_pill.name = "SandboxWeaponPill"
-	_sandbox_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sandbox_pill.visible = false
-	var box := UiTokens.plate(Palette.SLATE, 0)
-	box.content_margin_left = 14
-	box.content_margin_right = 16
-	box.content_margin_top = 8
-	box.content_margin_bottom = 8
-	_sandbox_pill.add_theme_stylebox_override("panel", box)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", UiTokens.GAP_M)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sandbox_pill.add_child(row)
-	_sandbox_badge = SandboxBadge.new()
-	row.add_child(_sandbox_badge)
-	_sandbox_label = UiDraw.label(UiTokens.BODY, Palette.SAND, "")
-	_sandbox_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_sandbox_label)
-	_sandbox_pilot_label = UiDraw.label(UiTokens.BODY, Palette.SAND, "")
-	_sandbox_pilot_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_sandbox_pilot_label)
-	_sandbox_hint_label = UiDraw.label(UiTokens.BODY, UiTokens.quiet(), "V compare   [ ] pilot")
-	_sandbox_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_sandbox_hint_label)
-	add_child(_sandbox_pill)
-
-
-func _step_sandbox_hud(size: Vector2) -> void:
-	var host: Node = game
-	var sb: Node = host.call("camp_sandbox") if host != null and host.has_method("camp_sandbox") else null
-	var sb_live: bool = sb != null and sb.has_method("fighting") and bool(sb.call("fighting"))
-	if reticle != null and reticle.visible != sb_live:
-		reticle.visible = sb_live
-	if _sandbox_pill != null and _sandbox_pill.visible != sb_live:
-		_sandbox_pill.visible = sb_live
-	if not sb_live:
-		return
-	var status: Dictionary = sb.call("sandbox_status") if sb.has_method("sandbox_status") else {}
-	var is_new := bool(status.get("is_new", true))
-	var pilot_name := String(status.get("pilot_name", ""))
-	var tint: Color = status.get("pilot_color", Palette.SAND)
-	if reticle != null:
-		var combat: Object = host.get("combat")
-		var driver: Object = combat.get("weapon_driver") if combat != null else null
-		reticle.gauge = 0.0
-		reticle.meter = 0.0
-		reticle.meter_active = false
-		reticle.cadence = driver.call("state_snapshot") if driver != null else {}
-		reticle.cadence_color = tint
-	var mode_words := "New hardware" if is_new else "Old baseline"
-	var pilot_words := pilot_name if pilot_name != "" else "Pilot"
-	var key := "%s|%s" % [mode_words, pilot_words]
-	var new_int := 1 if is_new else 0
-	if key != _sandbox_last_text or new_int != _sandbox_last_new:
-		_sandbox_last_text = key
-		_sandbox_last_new = new_int
-		if _sandbox_label != null:
-			_sandbox_label.text = mode_words
-		if _sandbox_pilot_label != null:
-			_sandbox_pilot_label.text = pilot_words
-			_sandbox_pilot_label.add_theme_color_override("font_color", tint)
-		if _sandbox_badge != null:
-			_sandbox_badge.set_mode(is_new)
-	if _sandbox_pill != null:
-		var want := _sandbox_pill.get_combined_minimum_size()
-		_sandbox_pill.size = want
-		_sandbox_pill.position = Vector2((size.x - want.x) * 0.5, MARGIN)
-
-
-class SandboxBadge extends Control:
-	var is_new := true
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(18.0, 18.0)
-
-	func set_mode(new_mode: bool) -> void:
-		is_new = new_mode
-		queue_redraw()
-
-	func _draw() -> void:
-		var c := size * 0.5
-		if is_new:
-			var r := 7.0
-			var pts := PackedVector2Array([c + Vector2(0.0, -r), c + Vector2(r, 0.0), c + Vector2(0.0, r), c + Vector2(-r, 0.0)])
-			draw_colored_polygon(pts, EventKinds.role_color("live"))
-		else:
-			var h := 5.5
-			draw_rect(Rect2(c - Vector2(h, h), Vector2(h * 2.0, h * 2.0)), EventKinds.role_color("slate"), true)
-			draw_rect(Rect2(c - Vector2(h, h), Vector2(h * 2.0, h * 2.0)), Palette.SAND, false, 1.5)
-
