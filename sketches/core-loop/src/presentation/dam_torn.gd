@@ -11,7 +11,6 @@ const BrokenNormal := preload("res://assets/textures/pbr/nb3_w1_dam_concrete_nor
 const BrokenRough := preload("res://assets/textures/pbr/nb3_w1_dam_concrete_roughness.png")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
-const LoosePaint := preload("res://src/core/loose_paint.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const BLOWS := 2
@@ -51,6 +50,11 @@ const SWINGS_MORE_S := 0.35
 const SWINGS_MOST_M := 20.0
 const ROPE_M := 24.0
 const CLIMBS_M := 6.0
+# The lens of a fast rider comes through under him while he swings back: he goes over it at this height, and begins to
+# climb this far before it.
+const OVER_LENS_M := 8.5
+const LENS_FROM_M := 14.0
+const LENS_UNTIL_S := 1.5
 const HOME_FROM_S := 0.95
 const HOME_S := 1.9
 const NOSE_UP := 0.8
@@ -184,9 +188,9 @@ func tear(n: int, velocity: Vector3, line := 0.0) -> void:
 	var at := _core.global_position + out * 4.0
 	_play.call("boiler_burst", at, 0.72 - 0.12 * how_hard, 4.0 + 4.0 * how_hard)
 	_play.call("chain_crash", at, 0.7, 4.0 + 3.0 * how_hard)
-	var _chips := Fx.burst(self, "plate_chunks", at, 8 + roundi(8.0 * how_hard), RUST, out + Vector3.BACK, true)
-	var _sparks := Fx.burst(self, "brass_spark", at, 6 + roundi(10.0 * how_hard), SPARK, out, true)
-	var _scraps := Fx.burst(self, "crack_debris", at, 12 + roundi(20.0 * how_hard), Color.TRANSPARENT, Vector3.BACK + Vector3.UP * 0.5, true)
+	var _chips := Fx.burst(get_parent_node_3d(), "plate_chunks", at, 8 + roundi(8.0 * how_hard), RUST, out + Vector3.BACK, true)
+	var _sparks := Fx.burst(get_parent_node_3d(), "brass_spark", at, 6 + roundi(10.0 * how_hard), SPARK, out, true)
+	var _scraps := Fx.burst(get_parent_node_3d(), "crack_debris", at, 12 + roundi(20.0 * how_hard), Color.TRANSPARENT, Vector3.BACK + Vector3.UP * 0.5, true)
 
 
 # Which way the `n`th piece leaves the drum.
@@ -220,7 +224,17 @@ func carried(place: Vector3) -> Vector3:
 		return place
 	var swing := _reach * sin(PI * minf(_since / SWINGS_S, 1.0))
 	var high := ROPE_M - sqrt(ROPE_M * ROPE_M - swing * swing) + CLIMBS_M * smoothstep(0.5, 1.1, _since)
-	return (_from.origin + _way * swing + Vector3.UP * high).lerp(place, settled())
+	var at := (_from.origin + _way * swing + Vector3.UP * high).lerp(place, settled())
+	var lens := get_viewport().get_camera_3d()
+	if lens != null:
+		at.y = lerpf(maxf(at.y, _over(lens.global_position, at)), at.y, smoothstep(LENS_UNTIL_S, HOME_S, _since))
+	return at
+
+
+# How high he has to be at `at` to clear the lens with his whole shell.
+static func _over(lens: Vector3, at: Vector3) -> float:
+	var off := minf((at - lens).slide(Vector3.UP).length() / LENS_FROM_M, 1.0)
+	return lens.y + OVER_LENS_M * (1.0 - off * off) - OVER_LENS_M * off * off
 
 
 # What of his next pose he already takes: none while he swings, all once he is home.
@@ -273,5 +287,5 @@ func _land() -> void:
 	var at: Vector3 = get_parent_node_3d().global_transform * (STICKS[n] + FACES[n] * 4.5)
 	_play.call("slam_boom", at, 0.8, 4.0 + 4.0 * _force)
 	_play.call("clank", at, 0.5, 6.0)
-	var _dust := Fx.burst(self, "slam_dust", at, 24, STONE, Vector3.FORWARD, true)
-	var _stones := Fx.burst(self, "crack_debris", at, 10 + roundi(22.0 * _force), STONE, Vector3.FORWARD, true)
+	var _dust := Fx.burst(get_parent_node_3d(), "slam_dust", at, 24, STONE, Vector3.FORWARD, true)
+	var _stones := Fx.burst(get_parent_node_3d(), "crack_debris", at, 10 + roundi(22.0 * _force), STONE, Vector3.FORWARD, true)

@@ -283,9 +283,9 @@ func _hang_valve() -> void:
 # Beside the drum as the ball sees it, its foot in the shell and its wheel towards the ball.
 func _pose_valve(w: Object, driver: Object, dt: float) -> void:
 	var clock: Count = driver.get("count")
-	# Nothing new grows out of him while the blow still carries him.
-	valve.visible = clock.phase > 1 and not _torn.swings()
 	var turns: bool = driver.call("valve_turns")
+	# Nothing new grows out of him while the blow still carries him, but a valve that can be shot is always seen.
+	valve.visible = clock.phase > 1 and (turns or not _torn.swings())
 	valve.turn(dt, turns)
 	var crew: Object = w.get("fleet")
 	if crew == null:
@@ -681,6 +681,8 @@ func release(root: Node3D, player, events) -> void:
 	var dark := create_tween()
 	dark.tween_interval(FALL_SECONDS + 0.25)
 	for i in 2:
+		if not _shells[i].visible:
+			continue
 		dark.tween_callback(_put_out.bind([_shells[i]]))
 		dark.tween_interval(0.35)
 	dark.tween_callback(_put_out.bind(_eyes))

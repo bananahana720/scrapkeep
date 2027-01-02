@@ -1,9 +1,10 @@
 extends SceneTree
-# guards: src/presentation/dam_torn.gd build tear carried lean pose _land
+# guards: src/presentation/dam_torn.gd build tear carried _over lean pose _land
 # guards: src/combat/warden_dam.gd on_chunk_lost
 
 # PLANT --plant-whole-stays -> [the blow swaps the whole shell for its torn one in that step]
 # PLANT --plant-jumps -> [the drum is carried on without a jump]
+# PLANT --plant-no-lens -> [he swings back over the lens of a fast rider]
 # PLANT --plant-falls-behind -> [it stays ahead of a rolling ball]
 # PLANT --plant-no-flight -> [the loose piece flies there without a jump]
 # PLANT --plant-lean-snaps -> [he folds and settles without a jump]
@@ -28,6 +29,16 @@ const NEXT := [Vector3(0.0, 11.0, 0.0), Vector3(0.0, 0.0, -28.0)]
 const DRUM_MPS := 100.0
 const PIECE_MPS := 140.0
 const LEAN_RAD_S := 6.0
+# As in the fight: the rider strikes the drum from below and behind, still rising from the wave by this share of his
+# speed, and comes down in the yard. His lens hangs this far behind and above him.
+const RIDERS := [15.0, 24.0, 40.0]
+const RIDER_FROM := Vector3(0.0, -3.0, -4.5)
+const RIDER_RISES := 0.55
+const RIDER_FALLS := 25.0
+const YARD_M := 9.0
+const LENS := Vector3(0.0, 4.0, -7.0)
+# From his middle to the lens. His shell is 4.6 m in radius.
+const LENS_CLEAR_M := 6.5
 
 var t := T.new("dam_torn_test")
 
@@ -125,6 +136,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_shell()
 	_carried()
+	_over_lens()
 	_piece()
 	_lean()
 	_nothing()
@@ -201,6 +213,38 @@ func _carried() -> void:
 	var _ok_3 := t.check("it stays ahead of a rolling ball", behind.is_empty(), str(behind))
 	var _ok_4 := t.check("it ends where he hangs next", astray.is_empty(), str(astray))
 	var _ok_5 := t.check("it goes the same way at every step rate", uneven.is_empty(), str(uneven.slice(0, 4)))
+
+
+
+# The rider goes through below while he swings back: his shell never comes through the lens.
+func _over_lens() -> void:
+	var lens := Camera3D.new()
+	if not T.plant_active("--plant-no-lens"):
+		root.add_child(lens)
+		lens.make_current()
+	var near: Array = []
+	var nearest := INF
+	for hz: int in RATES:
+		for speed: float in RIDERS:
+			for next: Vector3 in NEXT:
+				var rig := Rig.new(root)
+				var start := rig.core.global_position
+				var closest := INF
+				rig.torn.tear(1, Vector3.BACK * speed)
+				for i in 3 * hz:
+					var since := float(i + 1) / hz
+					var ball := start + RIDER_FROM + Vector3(0.0, RIDER_RISES, 1.0) * speed * since
+					ball.y = maxf(start.y - YARD_M, ball.y - 0.5 * RIDER_FALLS * since * since)
+					lens.position = ball + LENS
+					rig.step(start + next, 1.0 / hz)
+					if rig.torn.swings():
+						closest = minf(closest, rig.core.global_position.distance_to(lens.position))
+				nearest = minf(nearest, closest)
+				if closest <= LENS_CLEAR_M:
+					near.append([hz, speed, next, snappedf(closest, 0.1)])
+				rig.drop()
+	lens.free()
+	var _ok_14 := t.check("he swings back over the lens of a fast rider", near.is_empty(), "%.1f m at least %s" % [nearest, near])
 
 
 func _piece() -> void:
