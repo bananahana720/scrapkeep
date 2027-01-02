@@ -160,9 +160,9 @@ func _warn_timber(w, driver, base: Vector3) -> void:
 		_timber = Telegraph.lane(self, w.terrain, Threat.Type.LANE, from, Vector3.FORWARD, Count.TIMBER_ROLLS_M, Count.TIMBER_WIDTH, Count.TIMBER_HEIGHT)
 		_timber.struck_by = "warden"
 	_timber.set_progress(time / Count.timber_lands())
-	if time >= Count.timber_lands():
-		var log_at: Vector3 = driver.log_position(w)
-		_timber.run_body(from.z - log_at.z, Count.TIMBER_REACH)
+	# Its bars run ahead of it from the start, as those of every body that comes along a lane.
+	var log_at: Vector3 = driver.log_position(w)
+	_timber.run_body(maxf(0.0, from.z - log_at.z), Count.TIMBER_REACH)
 
 
 func _land(mark: Node3D) -> Node3D:

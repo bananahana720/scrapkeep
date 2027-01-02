@@ -45,6 +45,7 @@ class Winch extends RefCounted:
 class Driver extends RefCounted:
 	var count := Count.new()
 	var vent := Vent.new()
+	var timber := false
 
 	func in_backwash() -> bool:
 		return false

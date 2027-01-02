@@ -246,6 +246,13 @@ func _dam() -> void:
 		full = timber.progress
 	var _e := _t.check("its mark is full when it arrives, and not before", early < 1.0 and full >= 0.99,
 			"%.2f full 0.2 s before, %.2f as it arrives" % [early, full])
+	if timber != null:
+		driver.count.time = Count.COUNT + Count.TIMBER_TIME * 0.7
+		_pose(ground, w, driver)
+		var said: Dictionary = timber.descriptor()
+		var along: float = said.get("body_m", -1.0)
+		var place: float = timber.center.z - driver.log_position(w).z
+		var _f := _t.check("its mark knows where the timber rolls", absf(along - place) < 0.01, "%.2f m along, the timber at %.2f" % [along, place])
 	ground.free()
 	w.fleet.bus.free()
 	w.free()
