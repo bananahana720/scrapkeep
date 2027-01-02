@@ -65,6 +65,9 @@ const ROPE_LONG_TRAM := Vector3(-67, 79, 45)
 const ROPE_END_Y := 85.0
 const ROPE_END_Z := 150.0
 const ROPE_HOME_M := 34.0
+# A ring takes a ball within 60 degrees of its cable. The robot wants 41, and starts so far behind it.
+const WHEEL_ALONG := 0.75
+const WHEEL_RUN_M := 22.0
 const ROPE_TURN_BACK_M := 150.0
 const SENSITIVITY := 0.0022
 const STAGE_LIMIT := 240.0
@@ -315,6 +318,8 @@ var _gate_run_clock := 0.0
 var _gate_on_top := false
 var _island_gates := false
 var _rope_hand: RopeHand
+# Hooks no machine on the way: one drags it off the line it takes.
+var _keeps_to_way := false
 var _rope_cuts := -1
 var _rope_air := 0.0
 var _rope_sails := false
@@ -2954,10 +2959,26 @@ func _rope_fight(target: Node3D, delta: float) -> void:
 		_:
 			_goal = "roll to a wheel"
 			var fight: Islands = driver
+			_keeps_to_way = fight != null and (band == null or band.lines_up)
+			if _keeps_to_way:
+				at = before_wheel(ball, at, Islands.WHEELS)
 			if fight != null and fight.threats() > 0 and _kit("boss_phrase"):
 				_through_phrase(at, fight.hanging(), delta)
 			else:
 				_act(at, null, delta)
+			_keeps_to_way = false
+
+
+# Where to roll for the wheel whose ring is at `mouth`: to the ring itself when the ball comes at it about along its
+# cable, or else to a place behind it first. A ring takes no ball that goes through it across the cable.
+static func before_wheel(ball: Vector3, mouth: Vector3, wheels: Array) -> Vector3:
+	for wheel: Dictionary in wheels:
+		if mouth.is_equal_approx(wheel.mouth):
+			var way: Vector3 = wheel.way
+			way = way.normalized()
+			var to := (mouth - ball).slide(Vector3.UP).normalized()
+			return mouth if to.dot(way) >= WHEEL_ALONG else mouth - way * WHEEL_RUN_M
+	return mouth
 
 
 # One line for every rope, every blow and every hit taken, and the whole count in the stage's note.
@@ -4989,7 +5010,7 @@ func _is_mind_weak_boss() -> bool:
 
 func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true) -> void:
 	var player = game.player
-	if policy == "completionist" and chain_hand_enabled and _chain_phase == "" and fight == null and not player.kit.mounted \
+	if policy == "completionist" and not _keeps_to_way and chain_hand_enabled and _chain_phase == "" and fight == null and not player.kit.mounted \
 			and player.state.grounded and player.verb_ready("harpoon") and not player.kit.hooked and not player.frozen() \
 			and player.abilities.casting == AbilityState.UNSTARTED and _kit("harpoon"):
 		var locked = player.kit.aim.get("body")
