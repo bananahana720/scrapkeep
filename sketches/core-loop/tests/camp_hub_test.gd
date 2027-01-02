@@ -138,7 +138,7 @@ func _run() -> void:
 
 	var environments := _count_environments(_game)
 	# K enters the walk.
-	_t.eq("the pad's Interact on the plain title presses nothing", _pad_key(JOY_BUTTON_Y), KEY_NONE)
+	var _pad0 := _t.eq("the pad's Interact on the plain title presses nothing", _pad_key(JOY_BUTTON_Y), KEY_NONE)
 	_game.screen_key(KEY_K)
 	await _frames(3)
 	_t.check("K finds the hub built", _hub.built and _hub.root != null, "")
@@ -190,7 +190,7 @@ func _run() -> void:
 			_t.check("camp piece %s has socket %s" % [stem, socket_name], _hub.has_socket(stem, socket_name))
 
 	# Station keys do nothing outside a zone.
-	_t.eq("the pad's Interact outside a zone presses nothing", _pad_key(JOY_BUTTON_Y), KEY_NONE)
+	var _pad1 := _t.eq("the pad's Interact outside a zone presses nothing", _pad_key(JOY_BUTTON_Y), KEY_NONE)
 	_t.check("R outside a zone is not a station key", not _game.screen_key(KEY_R) and not _screens.radio_open(), "")
 	_t.check("Space outside the gate is the jump", not _game.screen_key(KEY_SPACE) and flow.state_name() == "title", "")
 
@@ -225,7 +225,7 @@ func _run() -> void:
 	_t.check("Escape on a page returns to the walk, not the title", not _screens.radio_open() and _screens.walk_live(), "")
 	# Pad A presses the station the ball is in.
 	_t.eq("pad A in a zone is that station's key", _pad_key(JOY_BUTTON_A), KEY_R)
-	_t.eq("the pad's Interact in a zone is that station's key", _pad_key(JOY_BUTTON_Y), KEY_R)
+	var _pad2 := _t.eq("the pad's Interact in a zone is that station's key", _pad_key(JOY_BUTTON_Y), KEY_R)
 	_game.screen_key(_pad_key(JOY_BUTTON_A))
 	await _frames(2)
 	_t.check("pad A opens the radio page", _screens.radio_open(), "")
