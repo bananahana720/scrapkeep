@@ -5,7 +5,7 @@ extends SceneTree
 # their show. For every other show and crew the names in the script are looked up in the models it uses. Bosses have tests
 # of their own. Goes red when one side renames a clip: with "idle_loop" in judges.gd, three judges stand still.
 # The steps of detail of a body that wears pictures have to be that body (tools/bake_body_detail.gd makes them), and three of
-# them in the crew cost less from CREW_FROM_M on than one half as good did close up.
+# them in the crew cost less from CREW_FROM_M on than the plainer bodies before them.
 
 const T := preload("res://tests/support/t.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
@@ -16,14 +16,14 @@ const FreedShow := preload("res://src/presentation/freed_show.gd")
 const Judges := preload("res://src/presentation/judges.gd")
 const Neighbours := preload("res://src/presentation/neighbours.gd")
 const PipeCrewShow := preload("res://src/presentation/pipe_crew_show.gd")
-const RescueSite := preload("res://src/world/rescue_site.gd")
+const Cage := preload("res://src/world/rescue_site.gd")
 const SpecialRig := preload("res://src/presentation/special_rig.gd")
 
 const MODELS := "res://assets/models/"
 const ROW := {"at": [14.0, 0.0], "yaw_deg": 0.0, "road": 1.0, "near_m": 15.0, "room": [12.0, -8.0, 20.0, 60.0]}
 const CREW_FROM_M := 15.0
-# The bodies before them: 4,488 triangles each for the crew.
-const CREW_MOST := 3 * 4488
+# The bodies before them had 2,244 triangles each at that distance.
+const CREW_MOST := 3 * 2244
 const SAME_M := 0.0005
 
 var _t := T.new("show_clips_test")
@@ -95,17 +95,17 @@ func _names() -> void:
 	var bodies: Array = people.map(func(id: String) -> String: return String(AmbientKinds.KINDS[id].model).trim_prefix(MODELS))
 	var _said := _t.check("there are people to look at", people.size() >= 3, str(people))
 	for model: String in bodies:
-		_has("somebody in a cage", model, RescueSite.GUEST_CLIPS.values())
+		_has("somebody in a cage", model, Cage.GUEST_CLIPS.values())
 		# The first of these that is there is played.
 		_has("somebody set free, running", model, FreedShow.RUN_CLIPS.slice(0, 1))
 		_has("somebody set free, cheering", model, FreedShow.ACT_CLIPS.slice(1, 2))
 	for model in _files("", "pilot_*_anim.glb"):
-		_has("a pilot in a cage", model, RescueSite.GUEST_CLIPS.keys() + ["idle_loop"])
+		_has("a pilot in a cage", model, Cage.GUEST_CLIPS.keys() + ["idle_loop"])
 		_has("a pilot set free", model, FreedShow.ACT_CLIPS.slice(0, 1) + FreedShow.RUN_CLIPS.slice(1))
 	_has("the pilot in the pit's cage", "pilot_kest_anim.glb", ["idle_loop", "big_cheer", "unlock"])
 	_has("the scrap king at his desk", "brindle.glb", BrindleFigure.LOOPS)
 	for kind: String in SpecialRig.CLIPS:
-		_has(kind, "world_one/enemy_%s.glb" % kind, SpecialRig.CLIPS[kind].values())
+		_has(kind, "world_one/enemy_%s.glb" % kind, (SpecialRig.CLIPS[kind] as Dictionary).values())
 	_has("the anchor's eye", "highdraft/anchor_eye.glb", ["idle", "ready", "attached"])
 	_has("the anchor's collar", "highdraft/anchor_collar.glb", ["open", "close"])
 	_has("the warm air's vent", "highdraft/thermal_vent.glb", ["idle", "occupied"])
@@ -167,14 +167,15 @@ func _far_bodies() -> void:
 	var bodies := _bodies(Neighbours.CREW_KIND)
 	var sum := 0.0
 	for row: Array in bodies:
-		var view: MeshInstance3D = (row[0] as Node).find_children("*", "MeshInstance3D", true, false)[0]
+		var body: Node3D = row[0]
+		var view: MeshInstance3D = body.find_children("*", "MeshInstance3D", true, false)[0]
 		# The engine divides the distance by the view's scale and multiplies it by its bias.
 		var least := 0.0
 		for step: Vector2 in DetailChain.steps_of(view.mesh):
 			if step.y <= CREW_FROM_M / PipeCrewShow.SIZE / view.lod_bias * DetailChain.PIXEL:
 				least = step.x
 		sum += least
-		(row[0] as Node).free()
+		body.free()
 	var _cheap := _t.check("the crew from %d m costs less than the one before" % CREW_FROM_M, sum < CREW_MOST, "%d triangles, most %d" % [sum, CREW_MOST])
 
 

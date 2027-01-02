@@ -548,10 +548,7 @@ static func prepare(node: Node) -> void:
 		if view is MeshInstance3D and view.mesh != null:
 			var steps := AmbientKinds.steps_file(node.scene_file_path.get_file().get_basename())
 			if steps != "":
-				var skin: Material = view.get_active_material(0)
-				view.mesh = load(steps)
-				view.set_surface_override_material(0, skin)
-				view.lod_bias = FAR_SOONER
+				_wear_steps(view as MeshInstance3D, load(steps) as Mesh)
 			for i in view.mesh.get_surface_count():
 				var mat := view.get_active_material(i) as BaseMaterial3D
 				if mat != null and not mat.vertex_color_use_as_albedo:
@@ -565,6 +562,13 @@ static func prepare(node: Node) -> void:
 
 # Shared session-wide: freeing a posed skinned creature with per-instance copies logs null-material errors in Godot.
 static var _painted := {}
+
+
+static func _wear_steps(view: MeshInstance3D, steps: Mesh) -> void:
+	var skin := view.get_active_material(0)
+	view.mesh = steps
+	view.set_surface_override_material(0, skin)
+	view.lod_bias = FAR_SOONER
 
 
 static func _vertex_painted(mat: BaseMaterial3D) -> BaseMaterial3D:

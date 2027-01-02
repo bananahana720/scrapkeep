@@ -1,4 +1,4 @@
-@warning_ignore_start("return_value_discarded", "integer_division")
+@warning_ignore_start("return_value_discarded", "integer_division", "unsafe_method_access")
 extends SceneTree
 
 # Gives every body that wears pictures its far steps of detail, by src/core/detail_chain.gd:
@@ -46,7 +46,7 @@ static func with_steps(mesh: Mesh, size: float) -> ArrayMesh:
 	facing.resize(places.size())
 	for k in range(0, joined.size(), 3):
 		for j in 3:
-			facing[joined[k + j]] += BakeDetail._across(places, joined, k)
+			facing[joined[k + j]] += BakeDetail.across(places, joined, k)
 	for i in facing.size():
 		facing[i] = facing[i].normalized()
 	var outline := []
@@ -74,7 +74,7 @@ static func with_steps(mesh: Mesh, size: float) -> ArrayMesh:
 			var less := maker.get_surface_lod_indices(0, i)
 			if less.size() > most:
 				continue
-			before = maxf(DetailChain.edge(step, size, BakeDetail._error(places, joined, less)), before * 1.01)
+			before = maxf(DetailChain.edge(step, size, BakeDetail.error_of(places, joined, less)), before * 1.01)
 			steps[before] = _skin(places, less, normals, who, island, whence, painted)
 			break
 	# The lists in `arrays` are the same ones as `points`, and grow.
@@ -115,13 +115,13 @@ static func _skin(places: PackedVector3Array, less: PackedInt32Array, normals: P
 	var out := PackedInt32Array()
 	var made := {}
 	for k in range(0, less.size(), 3):
-		var way := BakeDetail._across(places, less, k).normalized()
+		var way := BakeDetail.across(places, less, k).normalized()
 		var best := PackedInt32Array()
 		var most := -INF
 		for i in who[less[k]]:
 			var three := PackedInt32Array([i])
 			var sum := normals[i].dot(way)
-			for j in [1, 2]:
+			for j: int in [1, 2]:
 				var pick := -1
 				for o in who[less[k + j]]:
 					if island[o] == island[i] and (pick < 0 or normals[o].dot(way) > normals[pick].dot(way)):

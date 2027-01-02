@@ -57,7 +57,7 @@ static func _steps(arrays: Array, size: float) -> Dictionary:
 	facing.resize(places.size())
 	for k in range(0, joined.size(), 3):
 		for j in 3:
-			facing[joined[k + j]] += _across(places, joined, k)
+			facing[joined[k + j]] += across(places, joined, k)
 	for i in facing.size():
 		facing[i] = facing[i].normalized()
 	var outline := []
@@ -78,7 +78,7 @@ static func _steps(arrays: Array, size: float) -> Dictionary:
 				continue
 			if less.size() < DetailChain.LEAST * 3 or steps.values().any(func(had: PackedInt32Array) -> bool: return had.size() <= less.size()):
 				break
-			var edge := maxf(DetailChain.edge(step, size, _error(places, joined, less)), before * 1.01)
+			var edge := maxf(DetailChain.edge(step, size, error_of(places, joined, less)), before * 1.01)
 			before = edge
 			steps[edge] = _corners(places, less, normals, who)
 			break
@@ -126,14 +126,14 @@ static func _mean_paint(arrays: Array, steps: Dictionary) -> void:
 	arrays[Mesh.ARRAY_COLOR] = mean
 
 
-static func _across(places: PackedVector3Array, of: PackedInt32Array, k: int) -> Vector3:
+static func across(places: PackedVector3Array, of: PackedInt32Array, k: int) -> Vector3:
 	return (places[of[k + 2]] - places[of[k]]).cross(places[of[k + 1]] - places[of[k]])
 
 
 static func _corners(places: PackedVector3Array, less: PackedInt32Array, normals: PackedVector3Array, who: Array[PackedInt32Array]) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for k in range(0, less.size(), 3):
-		var way := _across(places, less, k).normalized()
+		var way := across(places, less, k).normalized()
 		for j in 3:
 			var best := -1
 			for i in who[less[k + j]]:
@@ -144,7 +144,7 @@ static func _corners(places: PackedVector3Array, less: PackedInt32Array, normals
 
 
 # How far the two outlines lie apart at 95 of 100 places, looked at from both.
-static func _error(places: PackedVector3Array, full: PackedInt32Array, less: PackedInt32Array) -> float:
+static func error_of(places: PackedVector3Array, full: PackedInt32Array, less: PackedInt32Array) -> float:
 	var apart := PackedFloat32Array()
 	for pair: Array in [[full, less], [less, full]]:
 		var from: PackedInt32Array = pair[0]
@@ -156,7 +156,7 @@ static func _error(places: PackedVector3Array, full: PackedInt32Array, less: Pac
 		rng.seed = 7
 		var sizes := PackedFloat32Array()
 		for k in range(0, from.size(), 3):
-			sizes.append(_across(places, from, k).length())
+			sizes.append(across(places, from, k).length())
 		for n in SAMPLES:
 			var k := rng.rand_weighted(sizes) * 3
 			var u := sqrt(rng.randf())
