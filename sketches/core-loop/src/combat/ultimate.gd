@@ -236,19 +236,23 @@ func current_beat() -> int:
 
 
 func is_peak_beat(beat: int) -> bool:
-	return not _peaked and beat >= ceili(_beats / 2.0)
+	return not _peaked and not _runs_to_leap() and beat >= ceili(_beats / 2.0)
 
 
 func has_more_legs() -> bool:
 	return _leg < (_plan.get("legs", []) as Array).size()
 
 
+# Where the flight comes down next. A run along a rail only leads to its leap.
 func current_leg_target() -> Vector3:
-	return _plan["legs"][_leg]["to"]
+	return _plan["legs"][_leg + int(_runs_to_leap())]["to"]
 
 
 func remaining_leg_seconds() -> float:
-	return maxf(0.05, float(_plan["legs"][_leg]["seconds"]) - float(_leg_time))
+	var left := float(_plan["legs"][_leg]["seconds"]) - float(_leg_time)
+	if _runs_to_leap():
+		left += float(_plan["legs"][_leg + 1]["seconds"])
+	return maxf(0.05, left)
 
 
 func remaining_flight_seconds() -> float:
@@ -365,7 +369,8 @@ func along_rail(ball: Vector3, aim: Dictionary) -> Dictionary:
 	var speed := maxf(ctx.player.planar_velocity().length(), FLIGHT_SPEED)
 	# The ball rolls on while the pilot winds up.
 	var rolled := 0.0 if plants() else speed * windup_seconds()
-	var run := minf(rail["length"], rolled + speed * FLIGHT_MAX)
+	var longest := FLIGHT_MAX + int(_knob("ult_beats", 0)) * _rail_beat()
+	var run := minf(rail["length"], rolled + speed * longest)
 	_rail_reach = run
 	var p := plan(ball, aim)
 	var aimed: bool = p["path"] != "hop" and p["to"].distance_to(Geometry3D.get_closest_point_to_segment(p["to"], ball, ball + way * run)) <= _reach()
@@ -857,6 +862,12 @@ func _runs_to_leap() -> bool:
 	return leg.has("rail") and not bool(leg["strike"])
 
 
+# How many legs of the flight lie before its first landing.
+func _runs_before() -> int:
+	var first: Dictionary = _plan["legs"][0]
+	return int(first.has("rail") and not bool(first["strike"]))
+
+
 func _peak(at: Vector3) -> void:
 	var row: Dictionary = row_of(_id)
 	if row.has("peak"):
@@ -876,13 +887,15 @@ func _land(at: Vector3) -> void:
 	var legs: Array = _plan["legs"]
 	var leg: Dictionary = legs[_leg]
 	_leg += 1
-	if _leg == legs.size() and _knob("ult_encore", false) and (not _sable() or (_leg == 1 + int(legs[0].has("rail") and not legs[0]["strike"]) and _id != "outpost")) and not (_id.begins_with("cannon_") and _cannon_encore):
+	if _leg == legs.size() and _knob("ult_encore", false) and (not _sable() or (_leg == 1 + _runs_before() and _id != "outpost")) and not (_id.begins_with("cannon_") and _cannon_encore):
 		var next = _encore_target(at)
 		if next != null:
 			legs.append({"mode": "arc", "to": next, "beats": 2 if _sable() else _beats, "seconds": (2 if _sable() else _beats) * _beat_len, "strike": true})
 	if bool(leg.get("strike", true)):
 		_strike(at)
 	if _leg < legs.size():
+		# The next one starts where the ball is, however far the player has steered off this one.
+		_offset = 0.0
 		_begin_flight()
 		return
 	var release: Vector3 = _ride.release_velocity() if _ride != null else Vector3.ZERO
@@ -1023,7 +1036,7 @@ func _landing_damage(at: Vector3, radius: float, damage: float) -> Array:
 func _sable_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
 	stakes.plant(at)
 	stakes.arm()
-	return _landing_damage(at, landing_radius(), LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 else 1.0))
+	return _landing_damage(at, landing_radius(), LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 + _runs_before() else 1.0))
 
 
 func _lightning_tech(beat: int, ball: Vector3, _aim: Vector3, heft_mult: float) -> int:
@@ -1047,7 +1060,7 @@ func _lightning_peak(at: Vector3) -> void:
 
 func _lightning_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
 	ctx.player.state.air_actions = 1
-	return _landing_damage(at, landing_radius() + 3.0, LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 else 1.0))
+	return _landing_damage(at, landing_radius() + 3.0, LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 + _runs_before() else 1.0))
 
 
 func _outpost_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
@@ -1207,7 +1220,7 @@ func _cannon_tech(beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	if beat >= _beats:
 		return 0
 	if _cannon_due < 0.0:
-		_cannon_due = combat.sim_clock() + maxf(0.0, float(_plan["legs"][_leg]["seconds"]) - _leg_time)
+		_cannon_due = combat.sim_clock() + maxf(0.0, remaining_leg_seconds())
 	var centre := _cannon_projection(ball)
 	var middle := ceili(_beats / 2.0)
 	if _cannon_id == "cannon_fire_mission":
