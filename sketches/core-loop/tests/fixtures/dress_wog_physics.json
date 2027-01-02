@@ -732,7 +732,7 @@
 		"shape": "ConvexPolygonShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
-		"vertices": "3367958912"
+		"vertices": "827795217"
 	},
 	{
 		"layer": 1,
@@ -762,7 +762,7 @@
 		"shape": "ConvexPolygonShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
-		"vertices": "2532918218"
+		"vertices": "1766116788"
 	},
 	{
 		"layer": 1,
@@ -792,7 +792,7 @@
 		"shape": "ConvexPolygonShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
-		"vertices": "4031175682"
+		"vertices": "1150818775"
 	},
 	{
 		"layer": 1,
