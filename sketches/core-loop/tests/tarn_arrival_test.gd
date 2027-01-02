@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 timeout=400s (five wins at world one's boss, each watched to the newcomer's line)
 extends SceneTree
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "unsafe_cast")
 
 # The first win over Brindle brings Tarn, and the player meets him with the ball: a plate comes down ahead of the
 # ball while the gates wait, somebody knocks under it, and the ball knocks it away. The ball keeps its speed and the

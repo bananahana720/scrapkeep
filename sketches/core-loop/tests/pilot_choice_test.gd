@@ -253,7 +253,7 @@ func _logbook() -> void:
 
 # A paint nobody can wear is given and not announced.
 func _cards() -> void:
-	_t.check("the Waking's card names its paint once Tarn can wear it", Achievements.toast_text("waking_stilled").contains("New look"), Achievements.toast_text("waking_stilled"))
+	var _named: bool = _t.check("the Waking's card names its paint once Tarn can wear it", Achievements.toast_text("waking_stilled").contains("New look"), Achievements.toast_text("waking_stilled"))
 	_t.check("another card still does", Achievements.toast_text("kills_1000").contains("New look"))
 	for pilot in Secrets.PAINT_ROWS:
 		var id: String = Secrets.PAINT_ROWS[pilot]

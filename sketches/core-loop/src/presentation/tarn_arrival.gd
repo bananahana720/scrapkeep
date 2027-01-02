@@ -1,9 +1,11 @@
 extends Node3D
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "unsafe_cast")
 
 # How Tarn joins. A plate of the wreck comes down ahead of the ball while the win's gates wait, and somebody knocks under
 # it, softly. The ball takes it along: it has no body, so the ball is not touched. Left alone, or once a gate is
 # taken, it is lifted off from below, and the meeting is the same (freed_show.gd).
 
+const Context := preload("res://src/core/context.gd")
 const FreedShow := preload("res://src/presentation/freed_show.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
@@ -42,7 +44,7 @@ enum { WAITING, FALLING, KNOCKING, OUT }
 var state := WAITING
 var show_of: FreedShow
 
-var _ctx
+var _ctx: Context
 var _arena: Node3D
 var _plate: MeshInstance3D
 var _body := Node3D.new()
@@ -56,7 +58,7 @@ var _gone_turn := Vector3.RIGHT
 var _gone_rest := false
 
 
-func setup(ctx, wreck_at: Vector3, still: bool) -> void:
+func setup(ctx: Context, wreck_at: Vector3, still: bool) -> void:
 	name = "TarnArrival"
 	_ctx = ctx
 	_arena = get_parent()

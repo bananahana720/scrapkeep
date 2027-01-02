@@ -255,7 +255,8 @@ func _after_run() -> void:
 	var reloaded := Profile.new(profile.path)
 	_t.check("reload succeeds", reloaded.load_profile(), reloaded.last_error)
 	_t.check("reloaded profile holds the Brindle row and Tarn", reloaded.earned(ROW) and reloaded.has_pilot(TARN), profile.path)
-	game.screen_key(KEY_1 + _game.screens.class_cards().find(_card(TARN)))
+	var dealt: Array = _dealt()
+	game.screen_key(KEY_1 + dealt.find(_card(TARN)))
 	_t.check("and its number key starts Tarn", flow.in_play() and game.run.class_def.id == TARN, flow.state_name())
 
 
@@ -274,8 +275,12 @@ func _index(id: String) -> int:
 	return -1
 
 
+func _dealt() -> Array:
+	return _game.screens.class_cards()
+
+
 func _card(id: String):
-	var cards: Array = _game.screens.class_cards().filter(func(c): return c.def.id == id)
+	var cards: Array = _dealt().filter(func(c): return c.def.id == id)
 	return cards[0] if not cards.is_empty() else null
 
 

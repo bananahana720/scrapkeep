@@ -410,7 +410,8 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)
 				if _chain.has("tarn_sign_on"):
 					var arrival := TarnArrival.new()
-					anchors.arena.add_child(arrival)
+					var bowl: Node = anchors.arena
+					bowl.add_child(arrival)
 					_world.append(arrival)
 					arrival.setup(ctx, fall.resting_place(), still)
 
