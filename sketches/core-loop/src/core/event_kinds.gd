@@ -76,6 +76,7 @@ const ROWS := {
 	"table_rises": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"table_chain_ended": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ultimate_land", "hud": "", "objective": "", "priority": 0},
 	"table_throw_paid": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"table_piece_paid": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"table_move": {"group": "event", "color": Palette.ARC, "shape": "chevron", "sound": "special_fire", "hud": "", "objective": "", "priority": 0},
 	"launched": {"group": "flow", "color": Palette.AMBER, "shape": "arrow", "sound": "launch_roar", "hud": "", "objective": "Hold your line", "priority": 3},
 	"pressure_changed": {"group": "event", "color": Palette.RUST, "shape": "wave", "sound": "music_pressure", "hud": "", "objective": "", "priority": 0},
@@ -518,6 +519,7 @@ const WEIGHT_EXEMPT := {
 	"table_phase": "World, interaction and activity rows own their contextual glyph and sound.",
 	"table_rises": "The band tells it, so it has no impact and no cue of its own.",
 	"table_throw_paid": "The shot's own row has the cue; the band only keeps it for the end of the peak.",
+	"table_piece_paid": "The shot's own row has the cue; the band only keeps it for the end of the peak.",
 	"table_chain_ended": "Reward and economy ladders own the cue; rewards never stop time.",
 }
 
@@ -594,11 +596,6 @@ static func juice(kind: String) -> Dictionary:
 
 static func impact(kind: String) -> Dictionary:
 	return IMPACT.get(kind, IMPACT_FALLBACK)
-
-
-## A gun round or thrown scrap: no stop, and nothing large drawn over the machine it lands on.
-static func is_light_hit(kind: String) -> bool:
-	return impact(kind).stop == "none"
 
 
 static func force_class(weight: float) -> Dictionary:
@@ -1253,6 +1250,9 @@ const WORLD_ROWS := {
 	"yard_won": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "found_chime", "sound_next": "yard_bells", "hud": "", "objective": "", "priority": 2},
 	"overtime_offered": {"group": "event", "color": Palette.BRASS, "shape": "ring", "sound": "overtime_offer", "hud": "", "objective": "", "priority": 1},
 	"overtime_rung": {"group": "event", "color": Palette.BRASS, "shape": "burst", "sound": "overtime_ring", "hud": "", "objective": "", "priority": 2},
+	"overtime_filled": {"group": "event", "color": Palette.BRASS, "shape": "ring", "sound": "overtime_fill", "hud": "", "objective": "", "priority": 2},
+	# danger: the hit that spilled the pot
+	"overtime_spilled": {"group": "event", "color": Palette.HAZARD, "shape": "burst", "sound": "overtime_spill", "hud": "", "objective": "", "priority": 2},
 	"overtime_paid": {"group": "event", "color": Palette.BRASS, "shape": "star", "sound": "overtime_pay", "hud": "", "objective": "", "priority": 2},
 	"sluice_warning": {"group": "event", "color": Palette.HAZARD, "shape": "arrow", "sound": "threat_whistle", "sound_next": "sluice_valve_warning", "hud": "", "objective": "", "priority": 2},
 	"call_window": {"group": "event", "color": Palette.BRASS, "shape": "square", "sound": "found_chime", "sound_next": "call_tick", "hud": "", "objective": "", "priority": 1},

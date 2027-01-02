@@ -1,12 +1,12 @@
-"""Cuts the four generated stokers into the parts stoker_view.gd moves, and paints them.
+"""Puts a skeleton into the four generated stokers, gives them legs, boots and upper arms, and paints them.
 
     python3 build_stokers.py <out folder>      (a python that has bpy, or blender -b -P build_stokers.py -- <out folder>)
 
 In: stokers/stoker_1..4.glb, as they came from the generator, one plain mesh each, arms straight out, face to -y.
-Out: w4_stoker_1..4.glb. Stoker_Body stands still, Stoker_Arm hangs under Stoker_ArmPivot, Stoker_ShovelArm under
-Stoker_LeftPivot. One material, its plain colours in one small picture (one_draw.py), one draw for each part. The soot, the
-shade in the folds and the rubbed edges are in COLOR_0. Number 3 carries the shovel.
-They get knocked over, so look at them from below too.
+Out: w4_stoker_1..4.glb. Stoker_Body is one skin with the bones crew_body.gd sets (no bone hangs under another), Stoker_Load what
+they throw. One material, its plain colours in one small picture (one_draw.py). The soot, the shade in the folds and the rubbed
+edges are in COLOR_0. Number 3 carries the shovel, on a bone of its own. The waist, the neck and the wrists bend softly, all else
+hangs on one bone. They get knocked over, so look at them from below too.
 """
 import json
 import math
@@ -22,6 +22,7 @@ from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import build_world4_crews as crews  # noqa: E402
 import one_draw  # noqa: E402
 
 # Colour (linear), metal, roughness, glow.
@@ -36,17 +37,24 @@ PAINTS = {
     "shadow": ((0.018, 0.013, 0.012), 0.0, 0.95, 0.0),
     "blade": ((0.46, 0.50, 0.52), 0.68, 0.42, 0.0),
     "lamp": ((0.93, 1.0, 0.80), 0.0, 0.25, 2.2),
+    "coal": ((1.0, 0.107, 0.007), 0.0, 0.8, 2.2),
 }
 NAMES = list(PAINTS)
 # Each has a blanket of their own.
 WOOL = {1: (0.075, 0.10, 0.17), 2: (0.12, 0.135, 0.07), 3: (0.15, 0.085, 0.105), 4: (0.24, 0.20, 0.125)}
 
-# From the generator's metres to ours: wider than tall, as such a pot is.
-WIDE, TALL, ARM = 2.5, 1.94, 2.3
-SHOULDER = Vector((0.62, 0.0, 1.30))
+# From the generator's metres to ours: wider than tall, as such a pot is. It stands on legs, so high over the ground.
+WIDE, TALL, ARM, LIFT = 2.5, 1.68, 2.3, 0.34
+# Where the joints are, as stoker_view.gd has them in BODY. The body is cut from its arms at CUT, and the wrist is at WRIST, both in
+# the generator's metres.
+HIP, CHEST, HEAD, SHOULDER = Vector((0.24, 0.0, 0.62)), 0.80, 1.56, Vector((0.62, 0.0, 1.44))
+THIGH, SHIN, UPPER, FORE, GRIP = 0.28, 0.27, 0.46, 0.40, 0.15
+CUT, WRIST = 0.262, 0.385
+# From here to there the waist and the neck bend, and so far to both sides of the wrist.
+WAIST, NECK, BENDS = (0.98, 1.30), (1.54, 1.66), 0.04
 CREASE = 24.0
 SMOOTH = 60.0
-LAMP_AT = Vector((0.35, -0.10, 2.05))
+LAMP_AT = Vector((0.35, -0.10, 2.13))
 
 # What each of them wears, by the patches between the creases, the largest first (see patches()). What is not named here is
 # found by where it lies (paint_of).
@@ -175,6 +183,11 @@ def shade(tree, at, normal):
     return 0.38 + 0.62 * sky
 
 
+def soft(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3.0 - 2.0 * t)
+
+
 def soot(at):
     low = max(0.0, 1.0 - at.z / 0.55)
     wave = 0.5 + 0.5 * math.sin(at.x * 9.0 + 2.0 * math.sin(at.y * 7.0)) * math.cos(at.y * 8.0 + at.x * 3.0)
@@ -228,32 +241,42 @@ def dye(verts, name):
         f.material_index = NAMES.index(name)
 
 
-def lantern(bm):
-    """On a staff out of the bedroll. Its light hangs where stoker_view.gd puts the halo."""
-    foot, bend, tip = Vector((0.40, -0.52, 1.28)), Vector((0.44, -0.36, 2.26)), Vector((LAMP_AT.x, LAMP_AT.y, 2.36))
-    rod(bm, foot, bend, 0.030, "leather", 7, 0.024)
-    rod(bm, bend, tip, 0.024, "bronze", 7)
-    rod(bm, tip, LAMP_AT + Vector((0, 0, 0.19)), 0.009, "bronze", 5)
-    rod(bm, LAMP_AT + Vector((0, 0, 0.11)), LAMP_AT + Vector((0, 0, 0.20)), 0.135, "bronze", 10, 0.03)
-    rod(bm, LAMP_AT - Vector((0, 0, 0.12)), LAMP_AT + Vector((0, 0, 0.11)), 0.088, "lamp", 10, 0.105)
-    rod(bm, LAMP_AT - Vector((0, 0, 0.16)), LAMP_AT - Vector((0, 0, 0.12)), 0.11, "bronze", 10)
+def lantern(staff, light):
+    """On a staff out of the bedroll, the light swinging under its tip."""
+    foot, bend, tip = Vector((0.40, -0.52, 1.36)), Vector((0.44, -0.36, 2.34)), Vector((LAMP_AT.x, LAMP_AT.y, LAMP_AT.z + 0.31))
+    rod(staff, foot, bend, 0.030, "leather", 7, 0.024)
+    rod(staff, bend, tip, 0.024, "bronze", 7)
+    rod(light, tip, LAMP_AT + Vector((0, 0, 0.19)), 0.009, "bronze", 5)
+    rod(light, LAMP_AT + Vector((0, 0, 0.11)), LAMP_AT + Vector((0, 0, 0.20)), 0.135, "bronze", 10, 0.03)
+    rod(light, LAMP_AT - Vector((0, 0, 0.12)), LAMP_AT + Vector((0, 0, 0.11)), 0.088, "lamp", 10, 0.105)
+    rod(light, LAMP_AT - Vector((0, 0, 0.16)), LAMP_AT - Vector((0, 0, 0.12)), 0.11, "bronze", 10)
     for i in range(4):
         a = math.tau * (i + 0.5) / 4
         off = Vector((math.cos(a), math.sin(a), 0)) * 0.112
-        rod(bm, LAMP_AT + off - Vector((0, 0, 0.13)), LAMP_AT + off + Vector((0, 0, 0.12)), 0.009, "bronze", 4)
+        rod(light, LAMP_AT + off - Vector((0, 0, 0.13)), LAMP_AT + off + Vector((0, 0, 0.12)), 0.009, "bronze", 4)
+    return tip
 
 
 def shovel(bm):
-    """In the left hand, from the shoulder: the scoop lies just over the ground ahead."""
-    grip, neck = Vector((0.02, -0.34, 0.07)), Vector((0.02, 1.20, -1.02))
-    rod(bm, grip, neck, 0.036, "leather", 8)
-    rod(bm, grip + Vector((-0.11, 0, 0)), grip + Vector((0.11, 0, 0)), 0.032, "bronze", 7)
-    rod(bm, neck - (neck - grip).normalized() * 0.22, neck, 0.052, "bronze", 8, 0.062)
-    at, lean = Vector((0.02, 1.50, -1.12)), -0.10
-    slab(bm, (0.60, 0.68, 0.035), at, "blade", lean)
-    for side in (-0.30, 0.30):
-        slab(bm, (0.035, 0.66, 0.15), at + Vector((side, 0, 0.055)), "blade", lean)
-    slab(bm, (0.60, 0.035, 0.19), at + Vector((0, -0.33, 0.10)), "blade", lean)
+    """Along +y from its grip, the middle of the blade at 1.42 m (BLADE_M)."""
+    neck = Vector((0, 1.10, 0))
+    rod(bm, Vector((0, 0, 0)), neck, 0.034, "leather", 8)
+    rod(bm, Vector((-0.11, 0, 0)), Vector((0.11, 0, 0)), 0.032, "bronze", 7)
+    rod(bm, neck - Vector((0, 0.22, 0)), neck + Vector((0, 0.04, 0)), 0.05, "bronze", 8, 0.06)
+    slab(bm, (0.50, 0.60, 0.035), Vector((0, 1.42, -0.02)), "blade")
+    for side in (-0.25, 0.25):
+        slab(bm, (0.035, 0.58, 0.14), Vector((side, 1.42, 0.035)), "blade")
+    slab(bm, (0.50, 0.035, 0.18), Vector((0, 1.13, 0.06)), "blade")
+
+
+def coals(bm):
+    rng = random.Random(5)
+    for _ in range(4):
+        at = Vector((rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1), rng.uniform(-0.05, 0.08)))
+        made = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=rng.uniform(0.13, 0.18), matrix=Matrix.Translation(at))["verts"]
+        for v in made:
+            v.co += Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * 0.025
+        dye(made, "coal")
 
 
 def part(bm, keep):
@@ -270,53 +293,92 @@ def closed(bm, name, below=math.inf):
         f.material_index = NAMES.index(name)
 
 
-def add(into, bm, move, tree, dirty=True):
+def add(into, bm, move, tree, hangs, dirty=True):
+    """`hangs`: the bone of all of it, or what says how a corner hangs on two: (at, paint) -> {bone: share}."""
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
     bm.verts.index_update()
-    into += corners(bm, move, tree, dirty)
+    known = {}
+    for row in corners(bm, move, tree, dirty):
+        if id(row) not in known:
+            known[id(row)] = (*row, {hangs: 1.0} if isinstance(hangs, str) else hangs(row[0], NAMES[row[2]]))
+        into.append(known[id(row)])
+
+
+def of_body(at, name):
+    """Belly, chest or head. What is on the back goes with the chest, however high it is."""
+    if name in ("wool", "leather") and at.y < 0.0:
+        return {"Chest": 1.0}
+    up = soft(*NECK, at.z)
+    if up > 0.0:
+        return {"Head": up, "Chest": 1.0 - up}
+    up = soft(*WAIST, at.z)
+    return {"Chest": up, "Hips": 1.0 - up}
 
 
 def build(number, out):
     bm = load(os.path.join(HERE, "stokers", "stoker_%d.glb" % number))
     paint(bm, number)
-    cut = 0.262
-    arms = {side: {f.index for f in bm.faces if f.calc_center_median().x * side > cut and f.calc_center_median().z > 0.56} for side in (-1, 1)}
+    arms = {side: {f.index for f in bm.faces if f.calc_center_median().x * side > CUT and f.calc_center_median().z > 0.56} for side in (-1, 1)}
     body = part(bm, {f.index for f in bm.faces} - arms[-1] - arms[1])
     closed(body, "clay_dark", 0.02)
-    about = Matrix.Rotation(math.pi, 4, "Z")
-    stand = Matrix.Diagonal((WIDE, WIDE, TALL, 1.0)) @ about
-    more = bmesh.new()
-    lantern(more)
+    closed(body, "ash")
+    stand = Matrix.Translation((0, 0, LIFT)) @ Matrix.Diagonal((WIDE, WIDE, TALL, 1.0)) @ Matrix.Rotation(math.pi, 4, "Z")
     tree_bm = body.copy()
     tree_bm.transform(stand)
     tree = BVHTree.FromBMesh(tree_bm)
-    meshes = {"Stoker_Body": []}
-    add(meshes["Stoker_Body"], body, stand, tree)
-    add(meshes["Stoker_Body"], more, Matrix.Identity(4), tree, False)
-    # As seen from behind, its right arm is on -x. In the file it lies on +x.
-    for name, side in (("Stoker_Arm", 1), ("Stoker_ShovelArm", -1)):
-        arm = part(bm, arms[side])
+    rows = []
+    bones = {"Hips": Vector((0, 0, HIP.z)), "Chest": Vector((0, 0, CHEST)), "Head": Vector((0, 0, HEAD))}
+    add(rows, body, stand, tree, of_body)
+    staff, light = bmesh.new(), bmesh.new()
+    bones["Lamp"] = lantern(staff, light)
+    still = Matrix.Identity(4)
+    add(rows, staff, still, tree, "Chest", False)
+    add(rows, light, still, tree, "Lamp", False)
+    ash, clay, leather, dark = (NAMES.index(name) for name in ("ash", "clay", "leather", "bronze_dark"))
+    for side, l in ((-1, "L"), (1, "R")):
+        hip = Vector((HIP.x * side, 0, HIP.z))
+        knee, foot = hip - Vector((0, 0, THIGH)), Vector((hip.x, 0.13, 0))
+        shoulder = Vector((SHOULDER.x * side, 0, SHOULDER.z))
+        elbow = shoulder - Vector((0, 0, UPPER))
+        bones |= {"Thigh" + l: hip, "Shin" + l: knee, "Foot" + l: foot, "Upper" + l: shoulder, "Fore" + l: elbow, "Hand" + l: elbow - Vector((0, 0, FORE + GRIP))}
+        thigh, shin, boot, upper = (bmesh.new() for _ in range(4))
+        crews.add_limb(thigh, THIGH, 0.175, 0.135, 0.01, clay)
+        crews.add_limb(shin, SHIN, 0.135, 0.12, 0.015, ash, leather)
+        crews.add_boot(boot, 0.44, 0.27, 0.25, leather, dark)
+        rod(upper, Vector((0, 0, 0)), Vector((0, 0, -UPPER)), 0.135, "clay", 12, 0.125)
+        ball(upper, Vector((0, 0, 0)), 0.175, "bronze")
+        fold = bmesh.new()
+        ball(fold, Vector((0, 0, 0)), 0.135, "clay")
+        for made, at, bone in ((thigh, hip, "Thigh"), (shin, knee, "Shin"), (boot, foot, "Foot"), (upper, shoulder, "Upper"), (fold, elbow, "Fore")):
+            add(rows, made, Matrix.Translation(at), tree, bone + l, bone not in ("Upper", "Fore"))
+        # As it came the arm is straight out to the side, the palm down, and the one on +x is the left one when they face ahead.
+        # Here it hangs, the palm back.
+        arm = part(bm, arms[-side])
         closed(arm, "ash")
-        lo, hi = box(arm.faces)
-        root = Vector((cut * side, (lo.y + hi.y) * 0.5, (lo.z + hi.z) * 0.5))
-        # From straight out to straight ahead, and a little down. The hand with the shovel is down on its shaft.
-        carries = number == 3 and side == -1
-        ahead = Matrix.Rotation(math.radians(-47 if carries else -14), 4, "X") @ Matrix.Rotation(-math.pi / 2 * side, 4, "Z") @ about
-        move = Matrix.Translation((0, 0.06, -0.02)) @ ahead @ Matrix.Scale(ARM, 4) @ Matrix.Translation(-root)
-        joint = bmesh.new()
-        ball(joint, Vector((0, 0, 0)), 0.175, "bronze")
-        if carries:
-            shovel(joint)
+        near = box([f for f in arm.faces if abs(f.calc_center_median().x) < WRIST])
+        middle = (near[0] + near[1]) * 0.5
+        turn = Matrix(((0, side, 0), (0, 0, 1), (side, 0, 0))).to_4x4()
+        move = Matrix.Translation(elbow - Vector((0, 0, FORE))) @ turn @ Matrix.Scale(ARM, 4) @ Matrix.Translation(-Vector((-WRIST * side, middle.y, middle.z)))
         seen = arm.copy()
         seen.transform(move)
-        tree = BVHTree.FromBMesh(seen)
-        meshes[name] = []
-        add(meshes[name], arm, move, tree, False)
-        add(meshes[name], joint, Matrix.Identity(4), tree, False)
-    write(os.path.join(out, "w4_stoker_%d.glb" % number), meshes, number)
+        wrist = elbow.z - FORE
+
+        def of_arm(at, _name, l=l, wrist=wrist):
+            down = soft(wrist + BENDS, wrist - BENDS, at.z) if at.z > wrist - BENDS else 1.0
+            return {"Hand" + l: down, "Fore" + l: 1.0 - down}
+        add(rows, arm, move, BVHTree.FromBMesh(seen), of_arm, False)
+    if number == 3:
+        made = bmesh.new()
+        shovel(made)
+        bones["Shovel"] = Vector((0, 0, 0))
+        add(rows, made, still, tree, "Shovel", False)
+    load_rows, made = [], bmesh.new()
+    coals(made)
+    add(load_rows, made, still, BVHTree.FromBMesh(made), "", False)
+    write(os.path.join(out, "w4_stoker_%d.glb" % number), {"Stoker_Body": rows, "Stoker_Load": load_rows}, bones, number)
 
 
-def write(path, meshes, number):
+def write(path, meshes, bones, number):
     chunks, views, accessors, made = [], [], [], []
 
     def put(data, target=None):
@@ -341,7 +403,11 @@ def write(path, meshes, number):
                 spots.append(row)
             order.append(index[id(row)])
         at = [godot(s[0]) for s in spots]
-        made.append({"name": name, "primitives": [{"material": 0, "indices": add_rows(order, "SCALAR", "H", 5123, 34963), "attributes": {
+        names = list(bones)
+        hangs = [sorted(((share, names.index(bone)) for bone, share in s[4].items() if share > 0.0), reverse=True) for s in spots] if name == "Stoker_Body" else []
+        skin = {"JOINTS_0": add_rows([(*[bone for _, bone in h], *[0] * (4 - len(h))) for h in hangs], "VEC4", "B", 5121, 34962),
+                "WEIGHTS_0": add_rows([(*[share for share, _ in h], *[0.0] * (4 - len(h))) for h in hangs], "VEC4", "f", 5126, 34962)} if hangs else {}
+        made.append({"name": name, "primitives": [{"material": 0, "indices": add_rows(order, "SCALAR", "H", 5123, 34963), "attributes": skin | {
             "POSITION": add_rows(at, "VEC3", "f", 5126, 34962, min=[min(c) for c in zip(*at)], max=[max(c) for c in zip(*at)]),
             "NORMAL": add_rows([godot(s[1]) for s in spots], "VEC3", "f", 5126, 34962),
             "TEXCOORD_0": add_rows([((s[2] + 0.5) / len(NAMES), 0.5) for s in spots], "VEC2", "f", 5126, 34962),
@@ -353,12 +419,18 @@ def write(path, meshes, number):
                 "metal": [[0, one_draw.byte(p[2]), one_draw.byte(p[1])] for p in paints.values()],
                 "glow": [[one_draw.srgb(c * p[3] / brightest) for c in p[0]] for p in paints.values()]}
     images = [{"name": name, "mimeType": "image/png", "bufferView": put(one_draw.png(columns))} for name, columns in pictures.items()]
-    right, left = [-SHOULDER.x, SHOULDER.z, 0], [SHOULDER.x, SHOULDER.z, 0]
-    nodes = [{"name": "Stoker_Body", "mesh": 0}, {"name": "Stoker_Arm", "mesh": 1}, {"name": "Stoker_ArmPivot", "translation": right, "children": [1]},
-             {"name": "Stoker_ShovelArm", "mesh": 2}, {"name": "Stoker_LeftPivot", "translation": left, "children": [3]},
-             {"name": "Stoker", "children": [0, 2, 4]}]
+    # A hanging hand points down, the back of it ahead. As a bone it points to -z, its back up.
+    nodes, back = [], []
+    for name, at in bones.items():
+        x, y, z = godot(at)
+        hand = name.startswith("Hand")
+        nodes.append({"name": name, "translation": [x, y, z]} | ({"rotation": [-math.sqrt(0.5), 0, 0, math.sqrt(0.5)]} if hand else {}))
+        back.append((1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, -x, z, -y, 1) if hand else (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -x, -y, -z, 1))
+    many = len(nodes)
+    nodes += [{"name": "Stoker_Body", "mesh": 0, "skin": 0}, {"name": "Stoker_Load", "mesh": 1}, {"name": "Stoker", "children": list(range(many + 2))}]
+    skins = [{"name": "Stoker", "joints": list(range(many)), "inverseBindMatrices": add_rows(back, "MAT4", "f", 5126, None)}]
     blob = b"".join(chunks)
-    doc = {"asset": {"version": "2.0", "generator": "build_stokers.py"}, "scene": 0, "scenes": [{"nodes": [5]}], "nodes": nodes, "meshes": made,
+    doc = {"asset": {"version": "2.0", "generator": "build_stokers.py"}, "scene": 0, "scenes": [{"nodes": [many + 2]}], "nodes": nodes, "meshes": made, "skins": skins,
            "materials": [{"name": "colours", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 1}},
                           "emissiveTexture": {"index": 2}, "emissiveFactor": [1, 1, 1],
                           "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": brightest}}}],

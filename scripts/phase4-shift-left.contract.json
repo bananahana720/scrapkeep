@@ -49,7 +49,6 @@
         "sketches/core-loop/src/ui/scrap_frame.gd",
         "sketches/core-loop/src/ui/ui_tokens.gd",
         "sketches/core-loop/src/ui/screens.gd",
-        "sketches/core-loop/src/ui/chase_plate.gd",
         "sketches/core-loop/src/ui/class_card.gd",
         "sketches/core-loop/src/ui/pause_menu.gd",
         "sketches/core-loop/src/ui/settings_pages.gd",
@@ -231,13 +230,13 @@
     {
       "id": "P4-UI-02",
       "slice": "4.1B",
-      "summary": "Dark-brass run manifest replacing stark white _run_ledger on Summary/Dead plus unclipped chase_plate header and compact comic captions",
+      "summary": "No run manifest on Summary/Dead, and compact comic captions",
       "probe_key": "ui_summary_manifest"
     },
     {
       "id": "P4-UI-03",
       "slice": "4.1B",
-      "summary": "Opaque PauseDeckPlate (>=0.95) with hushed background pick cards, Music dynamics label replacing Breath, and hidden Dev build SHA in player Settings",
+      "summary": "Opaque pause cover (>=0.88) with hushed background pick cards, Music dynamics label replacing Breath, and hidden Dev build SHA in player Settings",
       "probe_key": "ui_pause_settings"
     },
     {

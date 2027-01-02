@@ -24,7 +24,7 @@ func _init() -> void:
 	hide()
 
 
-func launch(card: Control, emblem: Dictionary, destination: Rect2, at := Vector2.INF) -> float:
+func launch(card: Control, emblem: Dictionary, destination: Rect2, at := Vector2.INF) -> void:
 	var local := get_global_transform_with_canvas().affine_inverse()
 	var picture: Rect2 = emblem.rect
 	_from = local * card.get_global_transform_with_canvas() * picture
@@ -34,8 +34,6 @@ func launch(card: Control, emblem: Dictionary, destination: Rect2, at := Vector2
 	_mark = emblem.texture
 	show()
 	advance(0.0)
-	# Before the HUD has sockets, the ball keeps it.
-	return DURATION if _target.has_area() else DURATION * IN_BALL
 
 
 # The ball rolls on while the picture falls: it lands where the ball is now, or was last seen.
@@ -45,7 +43,7 @@ func follow(at: Vector2) -> void:
 
 
 func advance(progress: float) -> void:
-	_t = progress if _target.has_area() else progress * IN_BALL
+	_t = progress
 	if progress >= 1.0:
 		hide()
 	else:
@@ -60,6 +58,7 @@ func _draw() -> void:
 		var hop := Vector2.UP * HOP * sin(minf(1.0, u * 1.6) * PI) * (1.0 - u)
 		_thing(from.lerp(ball, fall) + hop, lerpf(minf(_from.size.x, _from.size.y), BALL_SIDE, fall), 0.9 * u * signf(ball.x - from.x))
 		return
+	# The ball answers when the picture is in it. Before the HUD has sockets, it keeps the picture.
 	var ring := (_t - IN_BALL) / (1.0 - IN_BALL)
 	if ring < 1.0:
 		draw_arc(ball, 34.0 + 90.0 * ring, 0.0, TAU, 48, Color(Makers.FLAP_INK, FlashGuard.info(0.8 * (1.0 - ring))), 5.0 * (1.0 - ring) + 1.0, true)

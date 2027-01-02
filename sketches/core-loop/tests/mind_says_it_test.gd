@@ -6,7 +6,6 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
-const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
@@ -84,9 +83,6 @@ func _written(game, mod) -> Array:
 			# A plain ram takes nothing off the machine; this one carries its damage and has a number.
 			game.events.enemy_struck.emit(mod.warden, "synergy", 60.0)
 			hits += 1
-		for label in game.presentation.find_children("*", "Label3D", true, false):
-			if label.is_visible_in_tree() and label.text in MachineFx.WORDS.values() and not label.text in out:
-				out.append(label.text)
 		for row in game.hud.damage_numbers.shown():
 			if row["team"] == "player" and not "number" in out:
 				out.append("number")

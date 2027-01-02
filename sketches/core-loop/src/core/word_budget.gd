@@ -14,6 +14,40 @@ static func count(root: Node, camera: Camera3D = null) -> Dictionary:
 	return out
 
 
+# What a player has to look past: every visible piece of interface on this frame, by kind, and its words.
+static func clutter(root: Viewport) -> Dictionary:
+	var out := {"texts": 0, "pictures": 0, "boxes": 0, "buttons": 0, "drawn": 0}
+	var room := root.get_visible_rect()
+	for node: Node in root.find_children("*", "Control", true, false):
+		var item := node as Control
+		if not _shown(item) or not item.get_global_rect().intersects(room) or not item.get_global_rect().has_area():
+			continue
+		var backdrop := item.get_global_rect().get_area() > room.get_area() * 0.5
+		if item is Button:
+			out.buttons += 1
+			# A button draws its key as a badge of its own.
+			if item.has_method("shown_key") and not bool(item.get("bare")) and String(item.call("shown_key")) != "":
+				out.pictures += 1
+		elif item is Label or item is RichTextLabel:
+			out.texts += int(String(item.get("text")) != "")
+		elif backdrop:
+			continue
+		elif item is TextureRect:
+			out.pictures += int((item as TextureRect).texture != null)
+		elif item is ColorRect or item is Panel or item is NinePatchRect or item is Range:
+			out.boxes += 1
+		elif item is PanelContainer:
+			out.boxes += int(not item.get_theme_stylebox("panel") is StyleBoxEmpty)
+		elif item.has_method("_draw"):
+			out.drawn += 1
+	var total := 0
+	for kind: String in out:
+		total += int(out[kind])
+	out["total"] = total
+	out["words"] = int(count(root)["hud"])
+	return out
+
+
 static func words_in(text: String) -> int:
 	var n := 0
 	for token in text.split(" ", false):

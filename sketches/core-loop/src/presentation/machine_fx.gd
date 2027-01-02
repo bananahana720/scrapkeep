@@ -2,7 +2,6 @@ extends Node
 
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const BallTuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Density := preload("res://src/presentation/density.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -10,10 +9,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const SpecialCues := preload("res://src/combat/special_cues.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
-const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const BossRules := preload("res://src/boss/boss_rules.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 
@@ -48,63 +44,47 @@ const IRON_MOMENTS := {
 	"heavy": {"arc_fizz": 12, "plate_chunks": 6},
 	"chunk": {"plate_chunks": 14, "arc_fizz": 14, "seam_motes": 10},
 }
-const WORDS := {"fleet_heavy": "KLANG", "ancient_heavy": "KRZZT", "stagger": "KRNK", "elite": "CLOCKED OUT"}
-const WARM_GLYPHS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,'+-%"
 const ELITE_SIGH := {"steam_puff": 8}
 const ANCIENT_ELITE_SIGH := {"seam_motes": 8, "arc_fizz": 6}
-const WORD_TINT := {"fleet": Palette.BRASS, "ancient": Palette.ANCIENT}
+const FAMILY_TINT := {"fleet": Palette.BRASS, "ancient": Palette.ANCIENT}
 
 const SPECIALS := {
 	"foreman": {"family": "fleet", "presence": {"steam_jet": 3},
 		"spawn": {"steam_puff": 8, "brass_spark": 8},
-		"tell": {"steam_puff": 10, "phase_ring": 40}, "tell_tint": Palette.BRASS, "tell_word": "HOOONK",
-		"break": {"steam_puff": 10, "brass_spark": 16}, "break_word": "SHIFT OVER"},
+		"tell": {"steam_puff": 10, "phase_ring": 40}, "tell_tint": Palette.BRASS,
+		"break": {"steam_puff": 10, "brass_spark": 16}},
 	"dispatcher": {"family": "fleet", "presence": {},
 		"spawn": {"brass_spark": 8, "phase_ring": 24}, "spawn_tint": Palette.AMBER,
-		"tell": {"steam_puff": 8, "phase_ring": 24}, "tell_tint": Palette.AMBER, "tell_word": "NEXT",
-		"break": {"brass_spark": 16, "steam_puff": 4}, "break_word": "OUT OF ORDER"},
+		"tell": {"steam_puff": 8, "phase_ring": 24}, "tell_tint": Palette.AMBER,
+		"break": {"brass_spark": 16, "steam_puff": 4}},
 	"splitter": {"family": "fleet", "presence": {"fuse_sputter": 6},
 		"spawn": {"brass_spark": 8},
-		"tell": {"brass_spark": 16, "phase_ring": 30}, "tell_tint": Palette.SAND, "tell_word": "1+1+1",
-		"break_split": {"brass_spark": 10, "steam_puff": 6}, "break_split_word": "UNION RULES",
-		"break_clean": {"brass_spark": 16, "steam_puff": 3}, "break_clean_word": "CLEAN"},
+		"tell": {"brass_spark": 16, "phase_ring": 30}, "tell_tint": Palette.SAND,
+		"break_split": {"brass_spark": 10, "steam_puff": 6},
+		"break_clean": {"brass_spark": 16, "steam_puff": 3}},
 	"linker": {"family": "fleet", "presence": {},
 		"spawn": {"brass_spark": 8},
-		"tell": {"brass_spark": 10}, "tell_word": "TWANG", "cable": true,
-		"break": {"brass_spark": 16, "plate_chunks": 6}, "break_word": "CLANG"},
+		"tell": {"brass_spark": 10}, "cable": true,
+		"break": {"brass_spark": 16, "plate_chunks": 6}},
 }
 
 const BOSSES := {
 	"brindle": {"family": "fleet", "tint": Palette.BRASS, "reach": 8.0,
-		"phase": {"phase_ring": 64, "steam_puff": 10, "brass_spark": 16, "plate_chunks": 12}, "phase_word": ""},
+		"phase": {"phase_ring": 64, "steam_puff": 10, "brass_spark": 16, "plate_chunks": 12}},
 	"waking": {"family": "ancient", "tint": Palette.ANCIENT, "reach": 5.0,
-		"phase": {"phase_ring": 64, "arc_fizz": 14, "shell_shards": 14, "seam_motes": 12}, "phase_word": "KRAKK",
-		"fall_word": "BACK TO SLEEP"},
+		"phase": {"phase_ring": 64, "arc_fizz": 14, "shell_shards": 14, "seam_motes": 12}},
 	"mind": {"family": "ancient", "tint": Palette.ANCIENT, "reach": 5.0,
-		"phase": {"phase_ring": 64, "arc_fizz": 14, "shell_shards": 14, "seam_motes": 12}, "phase_word": "RECALIBRATING",
-		"fall_word": "SIGNAL LOST"},
+		"phase": {"phase_ring": 64, "arc_fizz": 14, "shell_shards": 14, "seam_motes": 12}},
 }
 const FALL_BLASTS := 5
 const FALL_GAP := 0.22
-const WINK_DELAY := 60.0 / 129.0
 
-const WORD_POOL := 4
-const WORD_LIFE := 0.9
-const HIT_WORD_LIFE := 0.21
-const WORD_SLAM := 0.06
-const WORD_GAP := 0.4
-const WORD_HEIGHT := 3.2
-const WORD_FIT := 0.9
-const CROWD_WORD_FIT := 0.19
-const CROWD_WORD_POP := 1.22
-const CROWD_BALL_MARGIN := 1.4
+const MARK_HEIGHT := 3.2
 const HIT_GAP := 0.12
 const HITS_PER_TENTH := 8
 const DAZE_SPIN := 4.5
 const DAZE_STUN_LIFT := 0.75
 const SAMPLE_SECONDS := 0.1
-const SPOT_STEPS := [Vector2(0, 0), Vector2(0, -1), Vector2(0, 1), Vector2(0, -2), Vector2(0, 2), Vector2(-1, 0), Vector2(1, 0),
-		Vector2(0, -3), Vector2(0, 3), Vector2(-2, 0), Vector2(2, 0), Vector2(-3, 0), Vector2(3, 0), Vector2(0, -4), Vector2(0, 4)]
 
 var ctx
 var root: Node3D
@@ -125,12 +105,6 @@ var _chunks := {}
 var _last_hit := {}
 var _hits_window := 0
 var _hits_clock := 0.0
-var _words: Array = []
-var _word_root: Node3D
-var _word_guard: PlayerFx.PauseGuard
-var _room = null
-var _word_next := 0
-var _last_word := -INF
 var _cables: Array = []
 var _cable_mesh: ImmediateMesh
 var _cable_rng := RandomNumberGenerator.new()
@@ -142,12 +116,7 @@ var director_ref = null
 var kill_mark = null
 
 
-func marked(enemy: Node3D) -> bool:
-	return is_instance_valid(enemy) and _dazes.has(enemy.get_instance_id())
-
-
 func setup(ctx_ref) -> void:
-	add_to_group(PlayerFx.MARKS_GROUP)
 	ctx = ctx_ref
 	name = "MachineFx"
 	_cable_rng.seed = 0x1C4
@@ -165,14 +134,6 @@ func setup(ctx_ref) -> void:
 			pool.append(p)
 		_fx[id] = pool
 		_fx_next[id] = 0
-	_word_root = Node3D.new()
-	_word_root.name = "Words"
-	root.add_child(_word_root)
-	_word_guard = PlayerFx.PauseGuard.new()
-	_word_guard.root = _word_root
-	add_child(_word_guard)
-	for i in WORD_POOL:
-		_words.append(_make_word())
 	var view := MeshInstance3D.new()
 	view.name = "CableArcs"
 	_cable_mesh = ImmediateMesh.new()
@@ -225,9 +186,6 @@ func clear() -> void:
 	_last_hit.clear()
 	_cables.clear()
 	_queue.clear()
-	for w in _words:
-		w["node"].visible = false
-		w["t"] = INF
 	if _cable_mesh != null:
 		_cable_mesh.clear_surfaces()
 
@@ -312,213 +270,6 @@ func _note(moment: String, who: String, at: Vector3) -> void:
 	if moments.size() > LOG_KEEP:
 		moments.pop_front()
 	spawned[moment] = spawned.get(moment, 0) + 1
-
-
-func _make_word() -> Dictionary:
-	var label := word_label()
-	label.visible = false
-	_word_root.add_child(label)
-	return {"node": label, "t": INF, "life": WORD_LIFE, "at": Vector3.ZERO, "scale": 1.0, "candy": false}
-
-
-func hide_words() -> void:
-	_word_guard.hide_root()
-
-
-static func word_label() -> Label3D:
-	var label := Label3D.new()
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.font_size = 112
-	label.pixel_size = 0.01
-	label.outline_size = 30
-	label.outline_modulate = Palette.CHARCOAL
-	label.uppercase = true
-	label.double_sided = true
-	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.render_priority = 20
-	label.outline_render_priority = 19
-	label.name = "Word"
-	return label
-
-
-static func warm_views(glyphs: String) -> Array[Node3D]:
-	var label := word_label()
-	label.text = glyphs
-	return [label]
-
-
-func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_LIFE, size := 1.0) -> bool:
-	if not PlayerFx.COMIC_WORDS or root == null or not root.is_inside_tree() or text == "":
-		return false
-	if not force and _clock - _last_word < WORD_GAP:
-		return false
-	var probe: Label3D = _words[0]["node"]
-	var font: Font = probe.font if probe.font != null else ThemeDB.get_project_theme().default_font
-	var width_px := font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, probe.font_size).x + probe.outline_size
-	if not is_instance_valid(_room):
-		_room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP)
-	var room = _room
-	var crowd_hit := bool(ctx.root.get_meta("crowd_paced", false)) and text in WORDS.values()
-	if room != null:
-		var gate_ok: bool = room.word_gate_open(force) if room.has_method("word_gate_open") else (force or (room.candy_room() and Density.live().band()["max"] <= 0.7))
-		if not gate_ok:
-			return false
-		var spot = _free_spot(room, width_px, at, size, crowd_hit)
-		if spot == null:
-			if not force:
-				return false
-		else:
-			at = spot
-	elif not force and Density.live().band()["max"] > 0.7:
-		return false
-	_last_word = _clock
-	var slot: Dictionary = _words[_word_next]
-	_word_next = (_word_next + 1) % _words.size()
-	var label: Label3D = slot["node"]
-	label.text = text
-	label.modulate = tint
-	label.visible = true
-	slot["t"] = 0.0
-	slot["life"] = life
-	slot["at"] = at
-	slot["scale"] = size
-	slot["candy"] = not force
-	slot["crowd_hit"] = crowd_hit
-	slot["width_px"] = width_px
-	_draw_word(slot)
-	if not label.visible:
-		return false
-	_note("word", text, at)
-	return true
-
-
-func word_rects(cam: Camera3D) -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	if cam == null:
-		return out
-	for slot in _words:
-		if slot["t"] >= slot["life"] or not slot["node"].visible:
-			continue
-		var label: Label3D = slot["node"]
-		var at := label.global_position
-		if cam.is_position_behind(at):
-			continue
-		var r := _word_bounds(cam, slot, at, label.scale.x)
-		if r.has_area():
-			out.append(r.grow(PlayerFx.WORD_WARNING_GAP * 0.5))
-	return out
-
-
-func candy_alive() -> int:
-	var n := 0
-	for slot in _words:
-		if slot["candy"] and slot["t"] < slot["life"]:
-			n += 1
-	return n
-
-
-func _word_bounds(cam: Camera3D, slot: Dictionary, at: Vector3, size: float) -> Rect2:
-	var label: Label3D = slot["node"]
-	var centre := cam.unproject_position(at)
-	var px := cam.unproject_position(at + cam.global_basis.y).distance_to(centre)
-	var height := label.font_size + (label.outline_size if slot["crowd_hit"] else 0)
-	var half := Vector2(slot["width_px"], height) * label.pixel_size * size * px * 0.5
-	return Rect2(centre - half, half * 2.0)
-
-
-func _ball_rect(cam: Camera3D) -> Rect2:
-	var at: Vector3 = ctx.player.shown_position()
-	var centre := cam.unproject_position(at)
-	var rim := cam.unproject_position(at + cam.global_basis.x * BallTuning.RADIUS)
-	return Rect2(centre, Vector2.ZERO).grow(centre.distance_to(rim) * CROWD_BALL_MARGIN)
-
-
-func _free_spot(room, width_px: float, at: Vector3, size: float, crowd_hit := false) -> Variant:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null or cam.is_position_behind(at):
-		return at
-	var slot := {"width_px": width_px, "node": _words[0]["node"], "crowd_hit": crowd_hit}
-	var fitted := _fit(slot, at, size)
-	if crowd_hit and not reduced_motion:
-		fitted *= CROWD_WORD_POP
-	var shown := _below_top(slot, at, fitted)
-	var depth := -(cam.global_transform.affine_inverse() * at).z
-	var bounds := _word_bounds(cam, slot, shown, fitted)
-	var half := bounds.size * 0.5
-	var centre := bounds.get_center()
-	var avoid: Array[Rect2] = room.fight_avoid_rects(cam) if room != null and room.has_method("fight_avoid_rects") else ([] as Array[Rect2])
-	if crowd_hit:
-		avoid.append(_ball_rect(cam))
-	for step in SPOT_STEPS:
-		var move: Vector2 = step * half * 2.0
-		var rect := Rect2(centre + move - half, half * 2.0)
-		if room.spot_free(rect) and not avoid.any(func(r: Rect2): return r.intersects(rect)):
-			if move == Vector2.ZERO:
-				return at
-			return cam.project_position(cam.unproject_position(at) + move, maxf(depth, cam.near + 0.1))
-	return null
-
-
-func _draw_word(slot: Dictionary) -> void:
-	var label: Label3D = slot["node"]
-	var t: float = slot["t"]
-	var life: float = slot["life"]
-	var size: float = slot["scale"]
-	var at: Vector3 = slot["at"]
-	size = _fit(slot, at, size)
-	var squash := Vector3.ONE
-	if not reduced_motion and t < WORD_SLAM:
-		var u := clampf(t / WORD_SLAM, 0.0, 1.0)
-		size *= lerpf(CROWD_WORD_POP if slot["crowd_hit"] else 1.6, 1.0, u)
-		var bounce := sin(u * PI)
-		squash = Vector3(1.0 - 0.08 * bounce, 1.0 + 0.14 * bounce, 1.0)
-	at = _below_top(slot, at, size)
-	var fade := minf(0.25, life * 0.5)
-	var leave := clampf((t - (life - fade)) / maxf(0.0001, fade), 0.0, 1.0)
-	if leave > 0.0:
-		var side := Vector3.RIGHT
-		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-		if cam != null:
-			side = cam.global_basis.x
-		if not reduced_motion:
-			at += (side + Vector3.UP) * leave * 1.2
-	if slot["crowd_hit"]:
-		var cam := get_viewport().get_camera_3d()
-		if cam != null:
-			# A fast turn can carry the ball under an earlier impact.
-			if cam.is_position_behind(at) or _ball_rect(cam).intersects(_word_bounds(cam, slot, at, size)):
-				label.visible = false
-				slot["t"] = life
-				return
-	label.global_position = at
-	label.scale = squash * size
-	label.modulate.a = FlashGuard.info(1.0 - leave)
-	label.outline_modulate.a = 1.0 - leave
-
-
-func _below_top(slot: Dictionary, at: Vector3, size: float) -> Vector3:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null or cam.is_position_behind(at):
-		return at
-	var label: Label3D = slot["node"]
-	var screen := cam.unproject_position(at)
-	var px_per_m := cam.unproject_position(at + cam.global_basis.y).distance_to(screen)
-	var half := label.font_size * label.pixel_size * size * px_per_m * 0.5
-	var top := get_viewport().get_visible_rect().size.y * ScreenRegions.BANDS["top"].y
-	var over := top - (screen.y - half)
-	if over <= 0.0 or px_per_m <= 0.0:
-		return at
-	return at - cam.global_basis.y * (over / px_per_m)
-
-
-func _fit(slot: Dictionary, at: Vector3, size: float) -> float:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var width_m: float = float(slot.get("width_px", 0.0)) * (slot["node"] as Label3D).pixel_size * size
-	if cam == null or width_m <= 0.0 or cam.is_position_behind(at):
-		return size
-	var px_per_m := cam.unproject_position(at + cam.global_basis.x).distance_to(cam.unproject_position(at))
-	var room := get_viewport().get_visible_rect().size.y * (CROWD_WORD_FIT if slot["crowd_hit"] else WORD_FIT)
-	return size if width_m * px_per_m <= room else size * room / (width_m * px_per_m)
 
 
 func _on_spawned(enemy: Node3D, kind: String) -> void:
@@ -644,9 +395,6 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var heavy := force >= 30.0
 	var crack: bool = not look.is_empty() and look.split and not look.weight.is_empty()
 	fire(_moment(enemy, family, "heavy" if heavy or crack else "hit"), at)
-	if heavy and not PlayerFx.rout_owns_hit(enemy) and not enemy.has_meta(BossRules.QUIET_HITS):
-		var top := enemy.global_position + Vector3.UP * (_lift(enemy) + WORD_HEIGHT * 0.6)
-		word(WORDS[family + "_heavy"], top, WORD_TINT[family], false, HIT_WORD_LIFE, 0.82)
 
 
 func _on_died(at: Vector3, _scrap: int, enemy: Node3D, kind: String, family: String) -> void:
@@ -682,11 +430,9 @@ func _on_died(at: Vector3, _scrap: int, enemy: Node3D, kind: String, family: Str
 	if elite:
 		fire(MOMENTS[family]["chunk"], lifted, Color.TRANSPARENT, "P1")
 		if kill_mark != null:
-			kill_mark.card(at + Vector3.UP * WORD_HEIGHT * 0.8)
-			fire(ELITE_SIGH if family == "fleet" else ANCIENT_ELITE_SIGH, at + Vector3.UP * WORD_HEIGHT * 0.5, Color.TRANSPARENT, "P1")
+			kill_mark.card(at + Vector3.UP * MARK_HEIGHT * 0.8)
+			fire(ELITE_SIGH if family == "fleet" else ANCIENT_ELITE_SIGH, at + Vector3.UP * MARK_HEIGHT * 0.5, Color.TRANSPARENT, "P1")
 			_note("clock_out", family, at)
-		else:
-			word(WORDS["elite"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
 
 
 func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
@@ -717,8 +463,6 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 		var vent := follow(key, enemy, int(spec[key]), _lift(enemy), seconds)
 		# No stars here: a Warden or a boss says "dazed" with its own slumped body and open ring.
 		_dazes[id] = {"until": _clock + seconds, "emitters": [vent]}
-		if not enemy.has_meta(BossRules.QUIET_HITS):
-			word(WORDS["stagger"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
 		_note("stagger", family, at)
 	elif not staggered and _dazes.has(id):
 		for p in _dazes[id]["emitters"]:
@@ -891,7 +635,7 @@ func special_moment(special: String, moment: String, enemy: Node3D, at := Vector
 	if at == Vector3.INF:
 		at = enemy.global_position if is_instance_valid(enemy) and enemy.is_inside_tree() else Vector3.ZERO
 	var top := at + Vector3.UP * (_lift(enemy) if is_instance_valid(enemy) else 1.2)
-	var tint: Color = row.get(moment + "_tint", WORD_TINT[row["family"]])
+	var tint: Color = row.get(moment + "_tint", FAMILY_TINT[row["family"]])
 	var cls := "P1" if moment == "tell" or moment.begins_with("break") else "P5"
 	fire(row[moment], top, tint, cls)
 	if moment == "tell" and row.get("cable", false) and is_instance_valid(enemy) and enemy.has_method("cable_ends"):
@@ -899,9 +643,6 @@ func special_moment(special: String, moment: String, enemy: Node3D, at := Vector
 		if ends.size() == 2:
 			_cables.append({"from": ends[0], "to": ends[1], "life": 0.5, "full": 0.5})
 			fire({"brass_spark": 8}, ends[1], Color.TRANSPARENT, "P1")
-	var text := String(row.get(moment + "_word", ""))
-	if text != "":
-		word(text, top + Vector3.UP * WORD_HEIGHT, tint if moment == "tell" else WORD_TINT[row["family"]], true)
 	_note(special + "_" + moment, special, at)
 	return special_sound(special, moment)
 
@@ -1002,8 +743,6 @@ func boss_phase(boss: String, at: Vector3) -> void:
 	_boss_at = at
 	var lift: Vector3 = Vector3.UP * (float(row["reach"]) * 0.4)
 	fire(row["phase"], at + lift, row["tint"], "P1")
-	if String(row["phase_word"]) != "":
-		word(String(row["phase_word"]), at + lift + Vector3.UP * (WORD_HEIGHT + 2.0), row["tint"], true, 1.1, 1.6)
 	_note("boss_phase", boss, at)
 
 
@@ -1031,8 +770,6 @@ func boss_fall(boss: String, at: Vector3) -> void:
 		_queue.append({"at": _clock + FALL_GAP * i, "effects": MOMENTS[family]["chunk"], "where": spot, "tint": row["tint"]})
 	var finale := FALL_GAP * FALL_BLASTS
 	_queue.append({"at": _clock + finale, "effects": row["phase"], "where": at + Vector3.UP * reach * 0.4, "tint": row["tint"]})
-	if row.has("fall_word"):
-		_queue.append({"at": _clock + finale + WINK_DELAY, "word": String(row["fall_word"]), "where": at + Vector3.UP * (reach + WORD_HEIGHT), "tint": row["tint"]})
 	_note("boss_fall", boss, at)
 
 
@@ -1044,10 +781,7 @@ func _run_queue() -> void:
 		if _clock < float(item["at"]):
 			later.append(item)
 			continue
-		if item.has("effects"):
-			fire(item["effects"], item["where"], item["tint"], "P1")
-		if item.has("word"):
-			word(item["word"], item["where"], item["tint"], true, 1.6, 1.8)
+		fire(item["effects"], item["where"], item["tint"], "P1")
 	_queue = later
 
 
@@ -1104,13 +838,6 @@ func _process(delta: float) -> void:
 		if _clock >= float(_dazes[id]["until"]):
 			_dazes.erase(id)
 	_run_queue()
-	for slot in _words:
-		if slot["t"] >= slot["life"]:
-			if slot["node"].visible:
-				slot["node"].visible = false
-			continue
-		slot["t"] += delta
-		_draw_word(slot)
 	_draw_cables(delta)
 
 

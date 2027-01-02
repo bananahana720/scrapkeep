@@ -2,10 +2,6 @@ extends RefCounted
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
-const STEP_SMOOTH := 0.0
-const STEP_30 := 30.0
-const STEP_HZ := STEP_30
-
 const LEVER_DEG := 35.0
 const CRANK_DEG := 180.0
 const PLUNGER_M := 0.06
@@ -124,12 +120,6 @@ func _init(pod: Node3D, core: Node3D, pilot_class: String, machinery: Array = []
 
 func needs_facts() -> bool:
 	return not _rows.is_empty()
-
-
-static func effective_step_hz(rate := STEP_HZ) -> float:
-	if MotionPrefs.reduced_motion or rate <= 0.0:
-		return 0.0
-	return rate
 
 
 func handle(control: String) -> Node3D:

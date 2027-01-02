@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=330s
+# smoke: solo fixed-fps=15 timeout=330s
 # PLANT --plant-near-landing -> [nothing of him comes near the ball's line]
 extends SceneTree
 

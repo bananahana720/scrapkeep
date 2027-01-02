@@ -8,6 +8,7 @@ extends RefCounted
 # A last number cuts its front and back flat at that depth along the bone's Z, and then it swells too.
 # Keep a drum upright and tilted parts boxes: ExceptionHold.clear_of reads a drum as standing.
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const HAND := [
 	["Lens", Vector3(0.0, 0.0, 0.08), [Vector2(0.95, -1.38), Vector2(1.5, -0.9), Vector2(1.78, 0.0), Vector2(1.6, 1.28)], 0.0, 1.45],
@@ -55,6 +56,9 @@ const SIDES := 16
 # In the Pit he waits under the deck and his neck comes up through its lid. A solid one would ram a ball that crosses it.
 const ROWS := {"under_island": HAND, "spires": HAND, "headframe": HIVE, "sinkhole": HIVE + [NECK], "yard": SHELLS}
 
+# A bone of the picture drawn smaller than this, as a squared share of its size, is gone.
+const GONE := 0.0001
+
 var _body: CharacterBody3D
 var _skeleton: Skeleton3D
 var _parts: Array[Dictionary] = []
@@ -86,7 +90,7 @@ func _add(skeleton: Skeleton3D, row: Array) -> void:
 		turn = Basis(Vector3.RIGHT, PI * 0.5)
 	var shape := _shape(size, row[4] if row.size() > 4 else INF)
 	_parts.append({"skeleton": skeleton, "bone": skeleton.find_bone(row[0]), "at": Transform3D(turn, row[1]), "shape": shape,
-		"size": size, "flat": row[4] if row.size() > 4 else INF, "swells": size is float or row.size() > 4, "swell": 1.0, "rings": size if size is Array else [],
+		"size": size, "flat": row[4] if row.size() > 4 else INF, "swells": size is float or row.size() > 4, "swell": 1.0, "gone": false, "rings": size if size is Array else [],
 		"owner": Footprint.mount(_body, Vector3.ZERO, shape)})
 
 
@@ -104,19 +108,38 @@ func follow() -> void:
 	for part in _parts:
 		var skeleton: Skeleton3D = part.skeleton
 		var pose: Transform3D = (to_body if skeleton == _skeleton else flock_to_body) * skeleton.get_bone_global_pose(part.bone)
+		# What is torn off him is no body to run into. The small drones have a rule of their own below.
+		if skeleton == _skeleton:
+			part.gone = pose.basis.x.length_squared() < GONE
+			if part.gone != _body.is_shape_owner_disabled(part.owner):
+				_body.shape_owner_set_disabled(part.owner, part.gone)
+			if part.gone:
+				continue
 		if part.swells:
 			_swell(part, absf(pose.basis.get_scale().x))
 		pose = Transform3D(pose.basis.orthonormalized(), pose.origin) * (part.at as Transform3D)
 		if not _body.shape_owner_get_transform(part.owner).is_equal_approx(pose):
 			_body.shape_owner_set_transform(part.owner, pose)
-			if skeleton == _flock:
-				_body.shape_owner_set_disabled(part.owner, not _sits(pose.origin))
+		if skeleton == _flock:
+			var off := not _sits(pose.origin)
+			if off != _body.is_shape_owner_disabled(part.owner) and (off or not _on_the_ball(pose, part.size)):
+				_body.shape_owner_set_disabled(part.owner, off)
 
 
 # The hull comes first among the parts, so it is already where it is drawn.
 func _sits(at: Vector3) -> bool:
 	var inner := _body.shape_owner_get_transform(_parts[0].owner).affine_inverse() * at
 	return _on_rings(inner, _parts[0].rings).distance_to(inner) <= SITS_M
+
+
+# A solid that came back inside the ball would push it, so a drone that sits down waits until the ball is out of its place.
+func _on_the_ball(pose: Transform3D, size: Vector3) -> bool:
+	var target: Node3D = _body.get("target")
+	if not is_instance_valid(target) or not target.has_method("ball_position"):
+		return false
+	var ball: Vector3 = target.call("ball_position")
+	var inner := (_body.global_transform * pose).affine_inverse() * ball
+	return inner.distance_to(inner.clamp(size * -0.5, size * 0.5)) < Tuning.RADIUS
 
 
 static func _swell(part: Dictionary, factor: float) -> void:
@@ -142,7 +165,7 @@ func place_of(bone: String) -> Transform3D:
 func nearest(point: Vector3) -> Vector3:
 	var best := Vector3.INF
 	for part in _parts:
-		if part.skeleton != _skeleton:
+		if part.gone or part.skeleton != _skeleton:
 			continue
 		var place: Transform3D = _body.global_transform * _body.shape_owner_get_transform(part.owner)
 		var local := place.affine_inverse() * point

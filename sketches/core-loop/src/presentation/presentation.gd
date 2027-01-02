@@ -92,7 +92,12 @@ const BeatShake := preload("res://src/presentation/beat_shake.gd")
 const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
 
 
+# How long the lens has to see the ball over whole rock before things behind rock are left out again.
+const COVER_RESTS_S := 0.3
+var _cover_rests := COVER_RESTS_S
 var _cliff_cut := Vector4.ZERO
+var _relief := Vector4.ZERO
+var _relief_steps := Vector2.ZERO
 var _cliff_bank := Vector3.ZERO
 var _cliff_ground: Texture2D
 var _ground_pass := 0.0
@@ -145,7 +150,7 @@ var _windups_shown := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const SURPLUS_CARD := "surplus:"
-const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
+const PILOT_IMPULSE_EVENTS := ["player_hit", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
 const CREW_HEARD_M := 55.0
 const CREW_FAINTER_M := 45.0
@@ -482,12 +487,31 @@ func _process(_delta: float) -> void:
 	if rib != _rib_pass:
 		_rib_pass = rib
 		RenderingServer.global_shader_parameter_set(&"rib_pass", rib)
+	var relief := GraphicsPreset.relief_of(get_viewport())
+	if not relief.is_equal_approx(_relief):
+		_relief = relief
+		RenderingServer.global_shader_parameter_set(&"surface_depth", relief)
+	var steps := GraphicsPreset.relief_steps(get_viewport())
+	if steps != _relief_steps:
+		_relief_steps = steps
+		RenderingServer.global_shader_parameter_set(&"surface_depth_steps", steps)
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
+	_leave_out_behind_rock(_delta, passes > 0.0 or rib > 0.0)
 	var bank := _bank_ahead() if _cliff_cut.w > 0.0 else Vector3.ZERO
 	if bank != _cliff_bank:
 		_cliff_bank = bank
 		RenderingServer.global_shader_parameter_set(&"cliff_bank", bank)
+
+
+# Rock that opens lets the player see what is behind it, so then all of it has to be drawn.
+func _leave_out_behind_rock(delta: float, opens: bool) -> void:
+	@warning_ignore("unsafe_method_access")
+	var whole: bool = _last_eye.is_finite() and not opens and _cliff_cut.w <= 0.0 and ctx.camera.sees_ball()
+	_cover_rests = maxf(_cover_rests - delta, 0.0) if whole else COVER_RESTS_S
+	var view := get_viewport()
+	if view != null and view.use_occlusion_culling != (_cover_rests <= 0.0):
+		view.use_occlusion_culling = _cover_rests <= 0.0
 
 
 # What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
@@ -519,10 +543,14 @@ func _bank_ahead() -> Vector3:
 
 func _exit_tree() -> void:
 	_indoors.show_all()
+	if get_viewport() != null:
+		get_viewport().use_occlusion_culling = false
 	if _ground_pass > 0.0:
 		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
 	if _rib_pass > 0.0:
 		RenderingServer.global_shader_parameter_set(&"rib_pass", 0.0)
+	if _relief != Vector4.ZERO:
+		RenderingServer.global_shader_parameter_set(&"surface_depth", Vector4.ZERO)
 	if _cliff_cut.w > 0.0:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", Vector4.ZERO)
 	if _cliff_bank.z > 0.0:
@@ -762,6 +790,7 @@ func wire_optional() -> void:
 			events.connect(signal_name, _dismiss_banner.unbind(argc) if argc > 0 else _dismiss_banner)
 	if not events.is_connected("flow_changed", _on_flow_changed):
 		events.connect("flow_changed", _on_flow_changed)
+	SignalWire.listen(events, "shot_fired", hero_assets.pilot_shot)
 	for signal_name in PILOT_IMPULSE_EVENTS:
 		if events.has_signal(signal_name) and not _impulse_wired.has(signal_name):
 			_impulse_wired[signal_name] = true
@@ -934,9 +963,6 @@ func hide_ui() -> void:
 		node.process_mode = Node.PROCESS_MODE_DISABLED
 	for node in scope.find_children("*", "Label3D", true, false):
 		node.visible = false
-	# A word shows its own label again when the next hit lands.
-	player_fx.hide_words()
-	machine_fx.hide_words()
 
 
 func _sync_dressing() -> void:
