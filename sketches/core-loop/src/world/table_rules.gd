@@ -26,7 +26,7 @@ const THROWN_PAY := 2.0
 # A pot below this for each step of its shots can't be banked: a ball that crosses a made shot by chance would lose its
 # steps for little.
 const BANK_LEAST := 3.0
-# Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
+# So many pieces for the build can be fetched in one park. After them a peak pays its chain alone.
 const PIECES := 2
 # A landing is good when the ball keeps this much of its level speed, and poor below the second.
 const LANDS_WELL := 0.9
@@ -39,7 +39,9 @@ const PEAK := "peak"
 var ids: Array = []
 # The shots of the running chain, in the order they were made. They are dark until it ends.
 var chain: Array[String] = []
-# The shot that started the mode: what it shows is what the peak drops.
+# The open shot where the piece of the running peak waits, until it is made or the peak is over.
+var prize := ""
+# The shot that started the mode: what it shows is what the peak brings.
 var closed_by := ""
 # Every shot made in this park so far.
 var made := {}
@@ -145,13 +147,30 @@ func thrown_pay() -> float:
 	return SHOT_PAY * mult * THROWN_PAY
 
 
-# The next shot decides what the peak drops.
+# The next shot decides what the peak brings.
 func decides(id: String) -> bool:
 	return phase == NONE and mult == MODE_SHOTS - 1 and lit(id)
 
 
-# Whether what a shot shows can still be won: any open one before the mode, the one that started it until the peak.
+# The peak brings its piece to this shot, which is open again.
+func bring(id: String) -> void:
+	prize = id
+	chain.erase(id)
+
+
+# The shot made just now held the piece of the peak.
+func take_prize(id: String) -> bool:
+	if prize == "" or id != prize:
+		return false
+	prize = ""
+	return true
+
+
+# Whether what a shot shows can still be won: any open one before the mode, the one that started it until the peak, then
+# the one that holds the prize.
 func offers(id: String) -> bool:
+	if phase == PEAK:
+		return id == prize
 	return id == closed_by if phase != NONE else lit(id)
 
 
@@ -207,6 +226,7 @@ func end() -> float:
 	mult = 0
 	left_s = 0.0
 	closed_by = ""
+	prize = ""
 	moves.clear()
 	chain.clear()
 	return pay

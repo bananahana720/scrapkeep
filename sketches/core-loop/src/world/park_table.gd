@@ -4,7 +4,7 @@ extends Node3D
 # lights the ground at each shot and pays. It puts no force on the ball and brings no machine: a mode asks the park's one horde (horde.gd) to come.
 # A lit shot is a ring of cream arrow heads that point in, set flush like the inserts of a playfield. A made one is a
 # closed teal band. Four drop targets with the same colour stand round the mouth and fall as it is made. While the peak runs every light swells and shrinks.
-# Over an open shot hangs the piece it holds: the third shot of a chain decides which one the peak drops.
+# Over an open shot hangs the piece it holds: the third shot of a chain decides which one the peak brings.
 
 const Context := preload("res://src/core/context.gd")
 const Director := preload("res://src/world/director.gd")
@@ -41,6 +41,16 @@ const RAIL_M := 0.4
 const PIECE_M := 4.0
 const PIECE_UP_M := 10.0
 const PIECE_GROWS := 1.5
+# The piece of a peak waits at the farthest shot within so far of the ball, under a pillar of light that shows over the
+# crests, and hangs there larger still.
+const PRIZE_FAR_M := 200.0
+const PRIZE_GROWS := 2.5
+const PILLAR_M := Vector2(1.6, 90.0)
+const PILLAR_RIM_M := 0.7
+# Behind a cliff it shows through, thin and faint, for it is then drawn over whatever stands in that line. Near the shot
+# it does not.
+const PILLAR_THROUGH := 0.3
+const PILLAR_THROUGH_FROM_M := 60.0
 # It shows its broad side to the ball and sways a little, so that its depth can be seen.
 const PIECE_SWAY := 0.45
 const PIECE_SWAY_S := 3.0
@@ -118,6 +128,8 @@ var _air_mps := 0.0
 var _judged := ""
 var _judged_in := 0.0
 var _shown_time := -1
+var _pillar: MeshInstance3D
+var _pillar_through: MeshInstance3D
 var _iron := _paint(Color(0.2, 0.2, 0.22))
 var _lamp_lit := _paint(Palette.LEDGER_CREAM)
 var _lamp_made := _paint(Palette.ARC)
@@ -159,6 +171,8 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 		ids.append(shot.id)
 	rules = TableRules.new(ids)
 	_deal(draw)
+	if draw:
+		_pillar = _make_pillar()
 	_show(0.0)
 	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
 	_counts_moves = ChallengeDials.f("park.moves") > 0.0 and TableRows.counts_moves(String(row.get("map", "")))
@@ -328,6 +342,8 @@ func _shoot(shot: Shot, by_throw := false) -> void:
 	var phase := rules.phase
 	if not rules.shoot(shot.id, by_throw):
 		return
+	if rules.take_prize(shot.id):
+		_pay_piece(shot)
 	if by_throw:
 		var _cogs: int = _ctx.build.call(&"give_cogs", shot.at, rules.thrown_pay())
 	shot.flash = 1.0
@@ -360,7 +376,10 @@ func _tell_phase(before: String) -> void:
 		if rules.phase == TableRules.MODE:
 			_owes_horde = true
 		if rules.phase == TableRules.PEAK:
-			_pay_piece()
+			_bring_piece()
+		# A piece nobody fetched is not gone: every shot holds again what it held, for the next chain.
+		elif before == TableRules.PEAK and _pieces_paid() < TableRules.PIECES:
+			_deal(_draws())
 
 
 # How many pieces the park has dropped: a run that was continued counts its peaks from nothing.
@@ -371,16 +390,44 @@ func _pieces_paid() -> int:
 	return TableRules.PIECES
 
 
-# The peak drops what the shot that started the mode showed, then every shot holds another one.
-func _pay_piece() -> void:
-	var paid := _pieces_paid()
-	if paid >= TableRules.PIECES:
+func _draws() -> bool:
+	return _shots[0].lit != null
+
+
+# The peak brings what the shot that started the mode showed to a far one. Fetching it is the player's to do.
+func _bring_piece() -> void:
+	if _pieces_paid() >= TableRules.PIECES:
 		return
-	_ctx.given.take(PIECE % (paid + 1))
+	var won := ""
 	for shot in _shots:
 		if shot.id == rules.closed_by:
-			var _paid: Variant = _ctx.build.call(&"job_paid", _ctx.player.shown_position(), shot.piece)
-	_deal(_shots[0].lit != null)
+			won = shot.piece
+	# A run without scrap has no pieces.
+	if won == "":
+		return
+	var ball := _ctx.player.shown_position()
+	var far: Shot = null
+	var most := -INF
+	for shot in _shots:
+		var away := Vector2(shot.at.x - ball.x, shot.at.z - ball.z).length()
+		# When all lie too far off, the nearest.
+		var counts := away if away <= PRIZE_FAR_M else -away
+		if counts > most:
+			most = counts
+			far = shot
+	far.piece = won
+	if _draws():
+		far.held.mesh = ScrapField.ground_plate(far.piece)
+		_pillar.position = far.at + Vector3.UP * (PIECE_UP_M + PILLAR_M.y * 0.5)
+	# A ball that stands in the mouth has to come in again.
+	rules.bring(far.id)
+
+
+# It is fetched: it drops before the ball, then every shot holds another one.
+func _pay_piece(shot: Shot) -> void:
+	_ctx.given.take(PIECE % (_pieces_paid() + 1))
+	var _paid: Variant = _ctx.build.call(&"job_paid", _ctx.player.shown_position(), shot.piece)
+	_deal(_draws())
 
 
 func _deal(draw: bool) -> void:
@@ -399,6 +446,36 @@ func _deal(draw: bool) -> void:
 			shot.held.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(shot.held)
 		shot.held.mesh = ScrapField.ground_plate(shot.piece) if shot.piece != "" else null
+
+
+func _make_pillar() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = PILLAR_M.x * 0.5
+	mesh.bottom_radius = PILLAR_M.x * 0.5
+	mesh.height = PILLAR_M.y
+	mesh.radial_segments = 12
+	mesh.rings = 1
+	view.mesh = mesh
+	view.material_override = _lamp_lit
+	# Dark round the edge, so that it reads before pale rock too.
+	var rim := Palette.unshaded(Palette.CHARCOAL)
+	rim.cull_mode = BaseMaterial3D.CULL_FRONT
+	rim.grow = true
+	rim.grow_amount = PILLAR_RIM_M
+	view.material_overlay = rim
+	_pillar_through = MeshInstance3D.new()
+	_pillar_through.mesh = mesh
+	var through := Palette.unshaded(Color(Palette.LEDGER_CREAM, PILLAR_THROUGH))
+	through.no_depth_test = true
+	through.render_priority = -1
+	_pillar_through.material_override = through
+	_pillar_through.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.add_child(_pillar_through)
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visible = false
+	add_child(view)
+	return view
 
 
 func _cog() -> MeshInstance3D:
@@ -432,7 +509,9 @@ func _show_cog(shot: Shot) -> void:
 	shot.cog.visible = shot.cog.mesh != null and _cog_m > 0.0 and not rules.lit(shot.id)
 	if not shot.cog.visible:
 		return
-	shot.cog.material_override = _piece if rules.full_enough() else _iron
+	# What falls keeps the look it had.
+	if _fallen == 0.0:
+		shot.cog.material_override = _piece if rules.full_enough() else _iron
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var up := (COG_OVER_M + _cog_m * 0.5) * (1.0 - _fallen * _fallen)
 	var box := shot.cog.mesh.get_aabb()
@@ -453,11 +532,14 @@ static func _thin_side(box: AABB) -> Basis:
 
 # What is won hangs there alone until it drops, so that the choice can be read after it was made.
 func _show_piece(shot: Shot) -> void:
-	shot.held.visible = shot.held.mesh != null and rules.phase != TableRules.PEAK and rules.offers(shot.id)
+	shot.held.visible = shot.held.mesh != null and rules.offers(shot.id)
 	if not shot.held.visible:
 		return
 	var box := shot.held.mesh.get_aabb()
-	var size := PIECE_M / box.get_longest_axis_size() * (PIECE_GROWS if rules.decides(shot.id) or rules.phase == TableRules.MODE else 1.0)
+	var grows := PIECE_GROWS if rules.decides(shot.id) or rules.phase == TableRules.MODE else 1.0
+	if rules.prize != "":
+		grows = PRIZE_GROWS
+	var size := PIECE_M / box.get_longest_axis_size() * grows
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var facing := atan2(to_ball.x, to_ball.z) + PIECE_SWAY * sin(TAU * _clock / PIECE_SWAY_S)
 	var turned := (Basis(Vector3.UP, facing) * _thin_side(box)).scaled(Vector3.ONE * size)
@@ -499,6 +581,11 @@ func _show(delta: float) -> void:
 	_show_chain()
 	_show_pot(delta)
 	var beat := 0.06 * sin(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 0.0
+	if _pillar != null:
+		_pillar.visible = rules.prize != ""
+		if _pillar.visible:
+			var away := _ctx.player.shown_position() - _pillar.position
+			_pillar_through.visible = away.slide(Vector3.UP).length() > PILLAR_THROUGH_FROM_M
 	for shot in _shots:
 		if shot.lit == null:
 			return

@@ -6,6 +6,7 @@ extends SceneTree
 #   PLAN=fight  machines only, no shot is meant
 #   PLAN=gates  three shots, the third by the piece it holds, then the machines of the mode
 # BANK=<worth>: with so much in the pot it leaves what it does and goes through the nearest made shot. 0 never does.
+# FETCH=1: in the peak it goes for the piece at once. 0 fights on and gets it only by chance.
 # More settings by environment: SEED, STAGE, ERR (degrees it aims wrong: 15 passes a mouth at its rim, 25 misses it), SECONDS, START_X and START_Z, TRACE=1.
 # Without a start it begins on the road from the park's way in, START_M before the nearest shot. The first park keeps the place its earlier runs had.
 # Start: godot --headless --fixed-fps 60 --script res://tools/table_robot.gd -- --table=park, with a save folder of its own.
@@ -112,6 +113,10 @@ var pot_was := 0.0
 var least_bank := 0.0
 var held := ""
 var pieces: Array[String] = []
+# When the piece of each peak was fetched, in seconds from its start, or -1 when it stayed there.
+var fetched: Array[float] = []
+var prize_since := -1.0
+var fetches := false
 var chosen := 0
 var meant := false
 var rolled_m := 0.0
@@ -126,6 +131,7 @@ func _initialize() -> void:
 	plan = setting("PLAN", "empty")
 	rng.seed = int(setting("SEED", "1"))
 	least_bank = float(setting("BANK", "0"))
+	fetches = setting("FETCH", "0") != "0"
 	seed(rng.seed)
 	SimClock.ticks = true
 	Engine.physics_ticks_per_second = 60
@@ -378,8 +384,24 @@ func _stand_for(shot: ParkTable.Shot, here: Vector3) -> Array:
 	return [least, best]
 
 
+func _fetches() -> bool:
+	return fetches and table.rules.prize != ""
+
+
+func _note_prize() -> void:
+	var waits := table.rules.prize != ""
+	if waits and prize_since < 0.0:
+		prize_since = clock
+	elif not waits and prize_since >= 0.0:
+		if table.rules.phase == TableRules.PEAK:
+			pieces.append(held)
+			chosen += int(meant)
+		fetched.append(snappedf(clock - prize_since, 0.1) if table.rules.phase == TableRules.PEAK else -1.0)
+		prize_since = -1.0
+
+
 func _banks() -> bool:
-	return least_bank > 0.0 and table.rules.pot >= least_bank
+	return not _fetches() and least_bank > 0.0 and table.rules.pot >= least_bank
 
 
 func _pick(here: Vector3) -> void:
@@ -389,7 +411,7 @@ func _pick(here: Vector3) -> void:
 	var least := INF
 	for shot in table.shots():
 		var until: float = left_until.get(shot.id, 0.0)
-		if table.rules.lit(shot.id) == _banks() or until > clock:
+		if (shot.id != table.rules.prize if _fetches() else table.rules.lit(shot.id) == _banks()) or until > clock:
 			continue
 		var found := _stand_for(shot, here)
 		var cost: float = found[0]
@@ -446,12 +468,13 @@ func _physics_process(delta: float) -> bool:
 	var v := ball.planar_velocity()
 	rolled_m += v.length() * delta
 	var foe := _foe(here) if plan != "empty" else null
-	if _banks() and target != null and table.rules.lit(target.id):
+	_note_prize()
+	if _fetches() and target != null and target.id != table.rules.prize or _banks() and target != null and table.rules.lit(target.id):
 		target = null
 	var trough := _trough_way(here)
 	if trough != Vector3.ZERO and not running:
 		_leave_trough(here, trough, v, delta)
-	elif not _banks() and (plan == "fight" or (plan == "gates" and table.rules.phase != TableRules.NONE and foe != null)):
+	elif not _banks() and not _fetches() and (plan == "fight" or (plan == "gates" and table.rules.phase != TableRules.NONE and foe != null)):
 		target = null
 		# A chase that was broken off starts anew.
 		hunted = hunted if hunts else 0
@@ -584,9 +607,6 @@ func _on_phase(phase: String) -> void:
 			if shot.id == table.rules.closed_by:
 				held = shot.piece
 		meant = aims_to_close == table.rules.closed_by
-	elif phase == TableRules.PEAK and held != "":
-		pieces.append(held)
-		chosen += int(meant)
 
 
 func _report() -> void:
@@ -594,4 +614,4 @@ func _report() -> void:
 	print("ROBOT plan %s err %s seed %d: %.0f s, %.1f m/s, first try %d of %d, shots %d, chains %s (%d long), phases %s, misses %s, %.0f s in a trough" % [
 		plan, setting("ERR", "0"), rng.seed, clock, rolled_m / clock, first_try.values().count(true), table.shots().size(), shots, chains, long, phases, misses, in_trough_s])
 	var world: Node = g.world
-	print("ROBOT dice %s, beaten %d, left %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen, blows %d, %d in a chain with this in the pot: %s" % [world.get(&"_stage_seed"), beaten, foes_left, worth, paid, table.rules.pot, threw, hurt, pieces, chosen, blows, blows_in_chain, at_stake])
+	print("ROBOT dice %s, beaten %d, left %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen, blows %d, %d in a chain with this in the pot: %s, pieces fetched after %s" % [world.get(&"_stage_seed"), beaten, foes_left, worth, paid, table.rules.pot, threw, hurt, pieces, chosen, blows, blows_in_chain, at_stake, fetched])
