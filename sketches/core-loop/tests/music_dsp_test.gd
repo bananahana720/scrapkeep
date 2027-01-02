@@ -274,13 +274,16 @@ func _test_pack_swap_smooth_crossfade() -> void:
 	_t.check("pack swap carries fading tails with beat-scaled crossfade (> 10 ms STOP_RAMP)",
 		old_voices > 0 and expected_ramp > AceSequencer.STOP_RAMP and not audio.ace.fading.is_empty(),
 		"old_voices=%d expected_ramp=%d fading=%d" % [old_voices, expected_ramp, audio.ace.fading.size()])
-	if not audio.ace.fading.is_empty():
-		var v: AceSequencer.Voice = audio.ace.fading[0]
+	# The drums and the bass make room on the join by design (song_handover_test); the tune is what rings on.
+	var tunes := audio.ace.fading.filter(func(held: AceSequencer.Voice) -> bool: return held.stem not in AceSequencer.RHYTHM)
+	_t.check("the old pack's tune is among its fading tails", not tunes.is_empty())
+	if not tunes.is_empty():
+		var v: AceSequencer.Voice = tunes[0]
 		# The old pack sounds until the new pack enters on the swap bar, then fades out.
 		var faded_by: int = swap_at + audio.engine.bar_len()
 		while audio.engine.clock < faded_by:
 			audio.advance_music(mini(4096, faded_by - audio.engine.clock))
-		_t.check("fading tail ramp step is smoother than hard 10 ms cut",
+		_t.check("the old tune's ramp step is smoother than hard 10 ms cut",
 			v.target == 0.0 and v.step < 1.0 / float(AceSequencer.STOP_RAMP),
 			"target=%.2f step=%f stop_step=%f" % [v.target, v.step, 1.0 / float(AceSequencer.STOP_RAMP)])
 	_free_audio(rig)
