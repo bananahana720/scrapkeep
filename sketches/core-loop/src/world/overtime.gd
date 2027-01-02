@@ -24,6 +24,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SluiceWheel := preload("res://src/world/sluice_wheel.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const RunFacts := preload("res://src/core/run_facts.gd")
 
 const BELL_GLB := "res://assets/models/world_one/overtime_bell.glb"
 const POT_GLB := "res://assets/models/world_one/overtime_pot.glb"
@@ -165,6 +166,8 @@ var _guide_arc: MeshInstance3D
 var _bell_swing := 0.0
 var _bell_swing_t := 0.0
 var _pot_pop := 0.0
+var _bell_passed := false
+var _near_bell := false
 var _mesh_cache := {}
 
 signal changed(state: String, rings: int)
@@ -200,6 +203,8 @@ func offer(at: Vector3, facing: float, lock: Dictionary) -> void:
 	rings = 0
 	filled = 0
 	sluice = "ready"
+	_bell_passed = false
+	_near_bell = false
 	set_physics_process(true)
 	_build_props()
 	ctx.events.world_fact.emit("overtime_offered", _bell.global_position)
@@ -214,6 +219,8 @@ func clear() -> void:
 	sluice_left = 0.0
 	flood_left = 0.0
 	cashed = false
+	_bell_passed = false
+	_near_bell = false
 	_touched.clear()
 	_bell_clear = true
 	_staked = false
@@ -263,6 +270,18 @@ func at_stake() -> bool:
 	return state == "offered" and _staked and not _elites.is_empty()
 
 
+func _map_id() -> String:
+	var ctx_obj: Object = ctx
+	if ctx_obj == null:
+		return ""
+	var stages_obj: Object = ctx_obj.get("stages")
+	var run_obj: Object = ctx_obj.get("run")
+	if stages_obj == null or run_obj == null:
+		return ""
+	var stage_row: Dictionary = stages_obj.call("of", run_obj.get("stage"))
+	return String(stage_row.get("map", ""))
+
+
 func ring() -> bool:
 	if not takes_rings():
 		return false
@@ -276,6 +295,15 @@ func ring() -> bool:
 	_bell_swing = 0.55
 	_bell_swing_t = 0.0
 	LoopTally.note(ctx.run, "overtime")
+	if rings == 1:
+		var ctx_obj: Object = ctx
+		var run_obj: Object = ctx_obj.get("run") if ctx_obj != null else null
+		if run_obj != null and "extra" in run_obj:
+			RunFacts.note(run_obj, "bell_rung", true, _map_id())
+		var ev_val: Variant = ctx_obj.get("events") if ctx_obj != null else null
+		if ev_val is GameEvents:
+			var ev: GameEvents = ev_val
+			ev.moment_seen.emit("bell_answer", {"by": "bell"})
 	ctx.events.world_fact.emit("overtime_rung", _bell.global_position)
 	_dress_pot()
 	changed.emit(state, rings)
@@ -408,6 +436,22 @@ func _physics_process(delta: float) -> void:
 		return
 	_clock += delta
 	_step_touches()
+	if state == "offered" and rings == 0 and not _bell_passed and _bell != null:
+		var ctx_obj: Object = ctx
+		var player_obj: Object = ctx_obj.get("player")
+		var ball_pos: Vector3 = player_obj.call("ball_position")
+		var dist := _flat(ball_pos, centre)
+		if dist <= radius + 8.0:
+			_near_bell = true
+		elif _near_bell and dist > radius + 24.0:
+			_bell_passed = true
+			var run_obj: Object = ctx_obj.get("run")
+			if run_obj != null and "extra" in run_obj:
+				RunFacts.note(run_obj, "bell_rung", false, _map_id())
+			var ev_val: Variant = ctx_obj.get("events")
+			if ev_val is GameEvents:
+				var ev: GameEvents = ev_val
+				ev.moment_seen.emit("rolled_past", {"by": "bell"})
 	if state == "offered":
 		_step_elites()
 	_step_sluice(delta)

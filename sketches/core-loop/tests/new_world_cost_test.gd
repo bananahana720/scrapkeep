@@ -63,7 +63,6 @@ const PINS := {
 	"res://src/core/secrets.gd": 11,
 	"res://src/core/shift_board.gd": 1,
 	"res://src/core/shift_variants.gd": 10,
-	"res://src/core/thing_rows.gd": 18,
 	"res://src/core/work_orders.gd": 3,
 	"res://src/dev/yard_table.gd": 1,
 	"res://src/movement/indicator.gd": 1,

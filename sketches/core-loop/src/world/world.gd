@@ -2856,6 +2856,14 @@ func rode_cable(cable_ride) -> void:
 	var stage: int = ctx.flow.stage()
 	if contraptions.has(stage):
 		contraptions[stage].rode_cable(cable_ride)
+	var ctx_obj: Object = ctx
+	var stages_obj: Object = ctx_obj.get("stages") if ctx_obj != null else null
+	var run_obj: Object = ctx_obj.get("run") if ctx_obj != null else null
+	var ev_val: Variant = ctx_obj.get("events") if ctx_obj != null else null
+	if stages_obj != null and run_obj != null and ev_val is GameEvents \
+			and int(stages_obj.call("world_of", run_obj.get("stage"))) == 3:
+		var ev: GameEvents = ev_val
+		ev.moment_seen.emit("present_used", {"by": "tally"})
 
 
 # The same for each ring the ball is in now, but not for a cable that starts at `but_from`.

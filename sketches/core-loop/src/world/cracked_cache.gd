@@ -18,6 +18,7 @@ const GuideMarks := preload("res://src/world/guide_marks.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const BREAK_SPEED := 18.0
 const SPRINT_SPEED := 8.0
 const WALL_REACH := 3.0
@@ -374,6 +375,17 @@ func crumble() -> void:
 		_rim_glow.emission_energy_multiplier = FlashGuard.emit(RIM_GLOW.fired)
 	ctx.events.world_fact.emit("wall_crumbled", at)
 	ctx.events.world_fact.emit("route_opened", at)
+	var ctx_obj: Object = ctx
+	var stages_obj: Object = ctx_obj.get("stages") if ctx_obj != null else null
+	var run_obj: Object = ctx_obj.get("run") if ctx_obj != null else null
+	var ev_val: Variant = ctx_obj.get("events") if ctx_obj != null else null
+	if stages_obj != null and run_obj != null and ev_val is GameEvents:
+		var ev: GameEvents = ev_val
+		var w: int = int(stages_obj.call("world_of", run_obj.get("stage")))
+		if w == 1:
+			ev.moment_seen.emit("present_used", {"by": "rivet"})
+		elif w == 2:
+			ev.moment_seen.emit("present_used", {"by": "kest"})
 
 
 func _lower_shutter(open: float) -> void:

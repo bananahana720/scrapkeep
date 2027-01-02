@@ -227,6 +227,7 @@ const FrontRubble := preload("res://src/world/front_rubble.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
+const ThingRows := preload("res://src/core/thing_rows.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 const RESET_KEYS := [
 	KEY_ESCAPE, KEY_TAB, KEY_BACKTAB, KEY_BACKSPACE, KEY_ENTER, KEY_KP_ENTER,
@@ -589,6 +590,7 @@ func _reset() -> void:
 	LitterKits.reset_cache()
 	ParkScenes.reset_cache()
 	EliteAttachmentMaterials.reset_for_tests()
+	ThingRows.reset_for_tests()
 	_reset_input()
 
 

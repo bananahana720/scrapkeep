@@ -346,7 +346,9 @@
  ],
  "trace_rows": [
   {"id": "corkscrew_tries", "kind": "scratches", "at": [0, -312], "yaw_deg": 0},
-  {"id": "way_out", "kind": "track", "points": [[80, 226], [74, 252], [58, 266], [42, 277]]}
+  {"id": "way_out", "kind": "track", "points": [[80, 226], [74, 252], [58, 266], [42, 277]]},
+  {"id": "corkscrew_knocks", "kind": "knocks", "at": [17, -203], "yaw_deg": 90},
+  {"id": "gallery_arrow", "kind": "arrow", "at": [15, -312], "yaw_deg": 0, "beside": "hello", "beside_at": [13, -312]}
  ],
  "ring_rows": [
   {"id": "ring_line", "kind": "line", "at": [14, -349], "heading_deg": 0, "side": -1}

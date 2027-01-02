@@ -4,5 +4,6 @@
     "bighorn_lamb",
     "canyon_wren",
     "net_weaver"
-  ]
+  ],
+  "cage_guest": {"kind": "net_weaver", "who": "rope_hand"}
 }
