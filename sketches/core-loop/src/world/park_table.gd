@@ -262,7 +262,7 @@ func _hear_moves() -> void:
 		var thrower: MachineThrow = throws
 		# Both are gone with the rules when the park is left: the thrower lives on.
 		thrower.fly_on = rules.carried
-		thrower.take_fly_on = rules.spend
+		thrower.take_fly_on = rules.spend_one if ChallengeDials.f("moves.back") > 0.0 else rules.spend
 
 
 func _level_mps() -> float:
@@ -272,10 +272,13 @@ func _level_mps() -> float:
 func _move(kind: String, least := TableRules.FAST_MPS) -> void:
 	if _ctx.flow.call(&"in_stage") and _level_mps() >= least and rules.move(kind):
 		_ctx.events.table_move.emit(kind, rules.steps())
+		var throws: MachineThrow = _ctx.spawner.get(&"machine_throw")
+		if throws != null:
+			throws.takes_along(ChallengeDials.f("moves.grab"))
 
 
-func _spoil() -> void:
-	if rules.spoil():
+func _stumble() -> void:
+	if rules.stumble() if ChallengeDials.f("moves.keep") > 0.0 else rules.spoil():
 		_ctx.events.table_move.emit("", rules.steps())
 
 
@@ -315,7 +318,7 @@ func _judge(delta: float) -> void:
 			elif kept >= TableRules.LANDS_WELL:
 				_move(FLIGHT)
 			elif kept < TableRules.LANDS_BADLY:
-				_spoil()
+				_stumble()
 			_judged = ""
 	if ball.state.grounded or ball.kit.hooked or ball.kit.mounted:
 		if _air_s >= AIR_S and ball.state.grounded and _judged == "":

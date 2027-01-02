@@ -98,6 +98,8 @@ class Sends:
 	var left := 0
 	# Whether it had any to begin with.
 	var any := false
+	# The thrown one comes back to the player after its first hit, or when it has run out.
+	var back := false
 
 
 # A machine that lives and was thrown.
@@ -181,6 +183,25 @@ func rammed(enemy: EnemyBase) -> void:
 	_keep()
 
 
+# A move of the ball takes the nearest machine before it along, as if it had been rammed.
+func takes_along(within_m: float) -> void:
+	if not on() or within_m <= 0.0 or ringing != null:
+		return
+	var best: EnemyBase = null
+	var least := within_m
+	for other: Node3D in player.get_tree().get_nodes_in_group("enemy"):
+		var enemy := other as EnemyBase
+		if enemy == null or enemy.is_dead() or not enemy.lets_through() or enemy.is_big_body() or not _before(enemy.global_position):
+			continue
+		var far := enemy.global_position.distance_to(player.ball_position())
+		if far < least and _is_open(player.ball_position(), enemy.global_position):
+			least = far
+			best = enemy
+	if best != null:
+		_ring(best, {})
+		_keep()
+
+
 func _keep() -> void:
 	var enemy := ringing.enemy
 	enemy.keeps_body = true
@@ -216,7 +237,7 @@ func _ring(enemy: EnemyBase, hulk: Dictionary) -> void:
 	ringing.wreck = hulk
 	if not hulk.is_empty():
 		hulk["whole"] = true
-	ringing.left = MusicBeat.past_a_beat(RING_S)
+	ringing.left = MusicBeat.past_a_beat(maxf(RING_S, ChallengeDials.f("moves.ring") if sends_next() > 0 else 0.0))
 
 
 func _let_go() -> void:
@@ -345,7 +366,7 @@ func _along(delta: float, sight: Vector3) -> Vector3:
 func quiet_the_gun() -> void:
 	if _thrown_at == -INF:
 		return
-	if _clock - _thrown_at < QUIET_S:
+	if _clock - _thrown_at < ChallengeDials.f("beat.quiet_s"):
 		player.hold_fire()
 		return
 	_thrown_at = -INF
@@ -371,6 +392,9 @@ func _throw(sight: Vector3) -> void:
 	if on_beat and take_fly_on.is_valid():
 		sends.left = take_fly_on.call()
 		sends.any = sends.left > 0
+		if ChallengeDials.f("moves.back") > 0.0:
+			sends.back = sends.any
+			sends.left = 0
 	ringing = null
 	if held.wreck.is_empty():
 		if held.held:
@@ -472,7 +496,14 @@ func sends_next() -> int:
 # flies on nearly as hard, and may send on the next.
 func sends_on(carrier: Node3D, hulk: Dictionary, victim: Node3D, to: Vector3, speed: float) -> void:
 	var flight: Flight = _flying.get(carrier.get_instance_id()) if carrier != null else null
-	_spend(flight.sends if flight != null else hulk.get("sends"), carrier.get_instance_id() if carrier != null else int(hulk.get("of", 0)), victim, to, speed)
+	var sends: Sends = flight.sends if flight != null else hulk.get("sends")
+	if sends != null and sends.back:
+		if flight != null:
+			flight.until = minf(flight.until, _clock)
+		else:
+			hulk["left"] = 0.0
+		return
+	_spend(sends, carrier.get_instance_id() if carrier != null else int(hulk.get("of", 0)), victim, to, speed)
 
 
 func _spend(sends: Sends, by: int, victim: Node3D, to: Vector3, speed: float) -> void:
@@ -495,7 +526,7 @@ func _send_on(enemy: EnemyBase, by: int, to: Vector3, speed: float, sends: Sends
 	var not_these := {}
 	not_these[id] = true
 	not_these[by] = true
-	var target := _nearest_to(way, at, ON_LINE, not_these, at)
+	var target := _nearest_to(way, at, deg_to_rad(ChallengeDials.f("moves.fan")), not_these, at)
 	var climbs := 0.0
 	if target != null:
 		var line := _will_be(target, at, maxf(LEAST_MPS, speed * ON_SHARE)) - at
@@ -665,7 +696,7 @@ func _off(speed: Vector3, normal: Vector3, at: Vector3, met: Dictionary) -> Vect
 # Whether a wreck whose flight is over comes back to the ball and rings again. Only a throw on the beat does, only once,
 # and never while another one rings.
 func comes_back(hulk: Dictionary) -> bool:
-	if not hulk.has("thrown") or hulk["once"] or hulk.get("back", false) or not _calls_back(hulk["at"]):
+	if not hulk.has("thrown") or hulk["once"] or (hulk.get("back", false) and not _returns(hulk.get("sends"))) or not _calls_back(hulk["at"], _returns(hulk.get("sends"))):
 		return false
 	var _over: bool = hulk.erase("thrown")
 	ringing = Ring.new()
@@ -681,7 +712,7 @@ func comes_back(hulk: Dictionary) -> bool:
 
 
 func _live_comes_back(enemy: EnemyBase, flight: Flight) -> void:
-	if enemy == null or enemy.is_dead() or not flight.on_beat or flight.back or not _calls_back(enemy.global_position):
+	if enemy == null or enemy.is_dead() or not flight.on_beat or (flight.back and not _returns(flight.sends)) or not _calls_back(enemy.global_position, _returns(flight.sends)):
 		return
 	_ring(enemy, {})
 	_keep()
@@ -689,8 +720,12 @@ func _live_comes_back(enemy: EnemyBase, flight: Flight) -> void:
 	ringing.left = _until_here(enemy.global_position)
 
 
-func _calls_back(from: Vector3) -> bool:
-	return ringing == null and _finds(COMES_BACK) and _before(from) and from.distance_to(player.ball_position()) <= REACH_M
+static func _returns(sends: Sends) -> bool:
+	return sends != null and sends.back
+
+
+func _calls_back(from: Vector3, by_moves := false) -> bool:
+	return ringing == null and (by_moves or _finds(COMES_BACK)) and _before(from) and from.distance_to(player.ball_position()) <= REACH_M
 
 
 # It rings as long as ever once it is there.

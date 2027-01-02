@@ -127,11 +127,23 @@ func spoil() -> bool:
 	return had
 
 
+# A poor landing takes the newest move alone.
+func stumble() -> bool:
+	var had := not moves.is_empty()
+	if had:
+		moves.remove_at(moves.size() - 1)
+	return had
+
+
 func carried() -> int:
 	return moves.size()
 
 
 # A throw on the beat takes the moves along.
+func spend_one() -> int:
+	return int(stumble())
+
+
 func spend() -> int:
 	var out := moves.size()
 	moves.clear()
