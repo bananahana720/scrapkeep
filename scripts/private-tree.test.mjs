@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { gitExec } from "./lib/git.mjs";
+import { gitExec, gitRun } from "./lib/git.mjs";
 import { homesInTree } from "./lib/private-words.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -17,6 +17,26 @@ test("no public file names a folder of somebody's home machine", () => {
   );
 });
 
+test("no public file holds the id of a job or a workspace of an account", () => {
+  const ran = gitRun(
+    [
+      "grep",
+      "-I",
+      "-l",
+      "-i",
+      "-E",
+      "(task|workspace|account)[ _/]?id[^a-z0-9]{1,6}[0-9a-f]{8}-[0-9a-f]{4}-",
+    ],
+    { cwd: ROOT },
+  );
+  assert.ok(!ran.error && ran.status <= 1, ran.stderr);
+  const own = "scripts/fold-registry.test.mjs"; // It holds a made-up one.
+  assert.deepEqual(
+    ran.stdout.split("\n").filter((file) => file && file !== own),
+    [],
+  );
+});
+
 test("a home folder is found in any text file, in each way of writing it, and a made-up one is not", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-homes-"));
   const home = (user, sign = "/") => ["", "home", user, "Projects"].join(sign);
@@ -26,8 +46,12 @@ test("a home folder is found in any text file, in each way of writing it, and a 
     writeFileSync(path.join(root, "b.sh"), `score="/tmp/${home("zorble", "-")}-scrapkeep/score"\n`);
     writeFileSync(path.join(root, "c.md"), `${home("someone")}\n~/Projects\nlocal/take.wav\n`);
     writeFileSync(path.join(root, "d.mjs"), `/${home("zorble", "\\/")}/.test(name);\n`);
+    writeFileSync(
+      path.join(root, "e.txt"),
+      "C:\\Users\\zorble\\take.wav\n%2Fhome%2Fzorble%2Ftake.wav\n",
+    );
     gitExec(["add", "."], { cwd: root });
-    assert.deepEqual(homesInTree(root), ["a.json:2", "b.sh:1", "d.mjs:1"]);
+    assert.deepEqual(homesInTree(root), ["a.json:2", "b.sh:1", "d.mjs:1", "e.txt:1", "e.txt:2"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

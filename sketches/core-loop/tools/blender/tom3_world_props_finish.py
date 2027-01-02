@@ -17,7 +17,7 @@ Each asset is:
   - UV2-baked (`Bake` UV layer + vertex-colour AO/curvature wear) via `polish.bake()`
   - Optionally rendered to 4-angle turnaround contact sheets (--render DIR)
 
-Run headless on ahana:
+Run headless on the Linux PC:
   ~/.local/bin/blender -b --factory-startup --python-exit-code 1 \
     -P sketches/core-loop/tools/blender/tom3_world_props_finish.py -- \
     --mojulo-dir /tmp/tom3_mojulo_raw --out-models /tmp/tom3_out [--render /tmp/tom3_renders]

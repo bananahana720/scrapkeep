@@ -66,16 +66,19 @@ const HOME_NAME = /(?<!\w)-(?:home|Users)-([A-Za-z][A-Za-z0-9]*)-/g;
 
 // Every tracked text file, as it stands: a diff only shows what is new.
 export function homesInTree(root) {
-  const ran = gitRun(["grep", "-I", "-n", "-E", "[/-](home|Users)[\\\\/-]+[A-Za-z]"], {
-    cwd: root,
-    maxBuffer: 1 << 29,
-  });
+  const ran = gitRun(
+    ["grep", "-I", "-n", "-E", "([/\\\\-]|%2F)(home|Users)([/\\\\-]|%2F)+[A-Za-z]"],
+    {
+      cwd: root,
+      maxBuffer: 1 << 29,
+    },
+  );
   // quirk: git grep says 1 when it finds nothing. Anything above is a search that never happened.
   if (ran.error || ran.status > 1) throw new Error(`git grep failed: ${ran.error ?? ran.stderr}`);
   return ran.stdout.split("\n").flatMap((line) => {
     const [, where, written] = /^(.+?:\d+):(.*)$/.exec(line) ?? [];
     if (!where) return [];
-    const text = written.replaceAll("\\/", "/");
+    const text = written.replace(/\\+\/?|%2F/gi, "/");
     const named = [...text.matchAll(HOME_NAME)].filter(
       (match) => !PLACEHOLDER_USERS.has(match[1].toLowerCase()),
     );
