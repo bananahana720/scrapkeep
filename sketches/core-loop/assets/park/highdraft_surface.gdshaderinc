@@ -3,6 +3,7 @@
 #ifndef SCRAPKEEP_HIGHDRAFT_SURFACE
 #define SCRAPKEEP_HIGHDRAFT_SURFACE
 #include "res://assets/shaders/world_surface.gdshaderinc"
+#include "res://assets/shaders/surface_wear.gdshaderinc"
 
 global uniform sampler2D world_tops : filter_linear_mipmap_anisotropic, repeat_enable;
 // Where lightning strikes again and again: middle x and z, and how far the burnt rock reaches.
@@ -20,6 +21,8 @@ const float HIGH_ROAD = 5.0;
 const float HIGH_TURF = 6.0;
 const float HIGH_CHIPS = 7.0;
 const float HIGH_MASS_M = 83.0;
+const float HIGH_SPLIT_M = 5.3;
+const float HIGH_GRIT_M = 3.7;
 // Dry granite in linear light. The scans only add their own variation to it.
 const vec3 HIGH_GREY = vec3(0.352, 0.350, 0.344);
 
@@ -209,11 +212,14 @@ Surface high_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	vec3 dx = dFdx(q);
 	vec3 dy = dFdy(q);
 	float pixel = max(length(dx), length(dy));
+	// A wall seen along its face has pixels long and thin. The scans are filtered along them, so detail stays as long
+	// as the pixel is thin. By the long side alone every steep flank went smooth.
+	float thin = sqrt(length(cross(dx, dy)));
 	// The upright scan carries the wall: joints, broken blocks. Where a slab has come off lately the face is calm.
 	vec3 tall = vec3(1.0, 0.55, 1.0);
 	// From afar the pillars draw the wall. All the small cracks together would look like bark, so by 80 m only a
 	// coarser, softer cut of the same rock is left.
-	float far = smoothstep(0.022, 0.062, pixel);
+	float far = smoothstep(0.030, 0.085, thin);
 	WorldScan s;
 	if (far < 1.0) {
 		s = world_stone(HIGH_FLUTE, q * tall, dx * tall, dy * tall, w, 24.0, cut);
@@ -237,11 +243,32 @@ Surface high_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 			s = mass;
 		}
 	}
-	float near = 1.0 - smoothstep(0.012, 0.06, pixel);
+	float near = 1.0 - smoothstep(0.022, 0.075, thin);
 	if (near > 0.0) {
-		WorldScan grain = world_stone(HIGH_GRAIN, q, dx, dy, w, 2.0, cut);
-		s.ah.rgb *= mix(vec3(1.0), high_tone(grain.ah.rgb, vec3(0.150, 0.111, 0.077), 0.35), 0.8 * near);
-		s.slope = s.slope * 0.85 + grain.slope * 0.5 * near;
+		// The same rock once more, a hand to half a metre wide: split edges, broken corners. It cuts the soft dark
+		// of the large scan into single cracks and says where the face is fresh and where it is worn smooth.
+		WorldScan split = world_stone(HIGH_FLUTE, q, dx, dy, w, HIGH_SPLIT_M, 0.0);
+		float tone = dot(split.ah.rgb / vec3(0.415, 0.283, 0.193), vec3(0.33, 0.45, 0.22));
+		// Grain, flakes and worn patches, read from the side the triangle faces most.
+		vec3 size = abs(facet);
+		bool flat_z = size.z > size.x && size.z > size.y;
+		bool flat_y = !flat_z && size.y > size.x;
+		vec2 at = (flat_z ? q.yx : flat_y ? q.xz : q.yz) / HIGH_GRIT_M;
+		vec2 ax = (flat_z ? dx.yx : flat_y ? dx.xz : dx.yz) / HIGH_GRIT_M;
+		vec2 ay = (flat_z ? dy.yx : flat_y ? dy.xz : dy.yz) / HIGH_GRIT_M;
+		// x clouds, y grit, w flakes.
+		vec4 grit = textureGrad(wear_fields, at, ax, ay);
+		vec2 tilt = textureGrad(wear_slopes, at, ax, ay).rg * 2.0 - 1.0;
+		vec3 rough = (flat_y ? -WORLD_X : WORLD_Y) * tilt.x - (flat_z ? WORLD_X : WORLD_Z) * tilt.y;
+		float lit = dot(s.ah.rgb, vec3(0.33, 0.45, 0.22)) / 0.35;
+		// Some slabs are shattered, others stand whole.
+		float shattered = mix(0.3, 1.0, smoothstep(0.38, 0.62, 0.6 * cut + 0.4 * grit.x));
+		float crack = 1.0 - smoothstep(0.20, 0.50, lit + 0.55 * shattered * (tone - 1.0) + 0.16 * (grit.w - 0.5));
+		vec3 sharp = HIGH_GREY * mix(mix(0.66, 1.16, smoothstep(0.35, 1.25, lit)), 0.30, crack);
+		sharp *= mix(1.0, clamp(tone, 0.3, 1.5), 0.6 * shattered) * (0.88 + 0.28 * grit.y) * (0.90 + 0.24 * grit.w);
+		s.ah.rgb = mix(s.ah.rgb, sharp, near);
+		s.slope = s.slope * 0.85 + near * (0.8 * shattered * split.slope + 0.6 * rough);
+		s.roughness = mix(s.roughness, mix(0.96, 0.58, smoothstep(0.45, 0.85, grit.x) * (1.0 - crack)), 0.8 * near);
 	}
 	// Whole bodies weathered dark, others are fresh. From afar the tone of each pillar says that, soft stains would blur it.
 	float old = world_patch(vec2(along / 13.0 + 7.7, p.y / 46.0));
