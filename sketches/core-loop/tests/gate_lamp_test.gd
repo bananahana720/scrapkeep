@@ -17,6 +17,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 
 const RATES := [60, 90, 120]
 const PARKS := [1, 2, 3, 4, 5, 6]
@@ -257,6 +258,10 @@ func _read(offers: Array) -> Dictionary:
 				# An arch above the free part of the picture has its lamp at the top of that part, in line with it.
 				if top.y < foot.y and not T.plant_active("--plant-top"):
 					top.y = maxf(top.y, _marks().view_rect(root.get_visible_rect().size).position.y + 64.0 * mark.scale)
+				# An arch whose middle still shows at the very side of the picture has its lamp at the side of the free part.
+				if root.get_visible_rect().has_point(cam.unproject_position(offer.at + Vector3.UP * EdgeMarkers.ARCH_MIDDLE_M)):
+					var free: Rect2 = _marks().view_rect(root.get_visible_rect().size)
+					top.x = clampf(top.x, free.position.x, free.end.x)
 				if foot.distance_to(top) < best:
 					best = foot.distance_to(top)
 					gate = offer.at
@@ -265,7 +270,7 @@ func _read(offers: Array) -> Dictionary:
 			if best > OVER_PX and not T.plant_active("--plant-top") and _game.build.gates.keep_clear_rects().any(func(sign_rect: Rect2): return sign_rect.grow(BY_NAME_PX).intersects(box)) \
 					and absf(mark.lamp.x - cam.unproject_position(gate + Vector3.UP * 9.0).x) <= BY_NAME_MOST_PX:
 				best = 0.0
-			return {"by": "lamp", "gate": gate, "wrong": "" if best <= OVER_PX else "the lamp at %s hangs %.0f px from its arch, names %s" % [mark.lamp, best, _game.build.gates.keep_clear_rects()]}
+			return {"by": "lamp", "gate": gate, "wrong": "" if best <= OVER_PX else "the lamp at %s hangs %.0f px from its arch at %s, names %s" % [mark.lamp, best, cam.unproject_position(gate + Vector3.UP * 9.0), _game.build.gates.keep_clear_rects()]}
 	if mast.visible and mast.seen(cam, 1.0):
 		var off := Vector2(mast.lamp_at().x - held.x, mast.lamp_at().z - held.z).length()
 		return {"by": "mast", "gate": held, "wrong": "" if off <= OVER_M else "the mast's lamp hangs %.1f m beside the arch" % off}
