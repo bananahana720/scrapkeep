@@ -157,6 +157,7 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 	for i in OPENING_S * hz:
 		if one.in_play():
 			break
+		_alone([one, mate, far] + others)
 		await physics_frame
 	while clock < Enemy.CALL_AFTER_S + Enemy.CALL_LEAD_S + 1.0:
 		one.global_position = _spot(-NEAR_M / AWAY_M)
