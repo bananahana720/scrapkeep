@@ -16,6 +16,23 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BrindleFigure := preload("res://src/presentation/brindle_figure.gd")
 
+const Spring := preload("res://src/core/spring.gd")
+
+# Every shot opens with the camera already on its way, and it lands on a spring. x is how far off it starts, as a share of its
+# distance (below 0 it starts close and gives way), y is the tilt it still has to take, in degrees.
+const LEAD_IN := {
+	"postcard": Vector2(0.025, 0.0), "hero": Vector2(0.22, -4.0), "card": Vector2(0.12, 3.0), "antics": Vector2(0.1, -2.0),
+	"action": Vector2(-0.16, 5.0), "rollcall": Vector2(0.1, 2.0), "collision": Vector2(0.2, 7.0), "rival": Vector2(0.16, -4.0),
+	"crash": Vector2(0.06, 2.0), "wink": Vector2(0.04, 0.0), "up": Vector2(-0.1, -5.0),
+}
+const LEAD_SPRING := Vector2(34.0, 8.6)
+const LEAD_SPEED := -2.4
+const LEAP_M := 3.2
+const LEAP_FROM := 0.1
+const LEAP_TO := 0.86
+const LEAP_LOOK := 0.14
+const CLIMB_M := 22.0
+
 const FACE_LAYER := 1 << 10
 const FACE_LIGHT := {"color": Color("ffdcb4"), "energy": 2.0, "rotation": Vector3(-30.0, 32.0, 0.0)}
 const SET_AT := Vector3(600.0, 0.0, 0.0)
@@ -702,7 +719,10 @@ func _frame_shot(kind: String, t: float) -> void:
 				look = Vector3(0.0, 2.9, 0.0)
 				roll = -8.0
 			if _subject != null and _row.kind != "boss":
-				_subject.position.y = 1.04 + sin(t * PI) * 3.2
+				var high := leap(t)
+				_subject.position.y = 1.04 + high.x
+				if not reduced_motion:
+					look.y += high.y * LEAP_LOOK * s
 		"rollcall":
 			at = ROLLCALL_AT + Vector3(0.0, 1.9, 8.8)
 			look = ROLLCALL_AT + Vector3(0.0, 1.0, 0.0)
@@ -727,10 +747,13 @@ func _frame_shot(kind: String, t: float) -> void:
 			look = Vector3(3.0, 16.0, -36.0)
 			roll = 8.0
 			if _subject != null and _row.kind != "boss":
-				_subject.position.y = 1.04 + t * 22.0
+				_subject.position.y = 1.04 + CLIMB_M * t * t * (2.0 - t)
 		"slam":
 			host.frame()
 			return
+	var off := lead_in(kind, t * float(_shots[shot_index].bars) * TitleIntros.BAR) if not reduced_motion else Vector2.ZERO
+	at = look + (at - look) * (1.0 + off.x)
+	roll += off.y
 	camera.position = SET_AT + at
 	camera.look_at(SET_AT + look, Vector3.UP)
 	if roll != 0.0:
@@ -738,6 +761,25 @@ func _frame_shot(kind: String, t: float) -> void:
 	if _portrait != null and _portrait.active:
 		host.portrait_sky(true)
 	_track_pointer()
+
+
+## How far the camera still is from its place, `seconds` after the cut: x as a share of its distance, y in degrees.
+static func lead_in(kind: String, seconds: float) -> Vector2:
+	var start: Vector2 = LEAD_IN.get(kind, Vector2.ZERO)
+	var swing := Spring.over(LEAD_SPRING.x, LEAD_SPRING.y, seconds)
+	return start * (swing.x + LEAD_SPEED * swing.y)
+
+
+## The craft waits, leaps, lands and hops once. x is its height, y is which way it goes: 1 at the start of the leap, -1 at the end.
+static func leap(t: float) -> Vector2:
+	if t < LEAP_FROM:
+		# The camera looks up first. That tells where the craft is about to go.
+		return Vector2(0.0, smoothstep(0.0, LEAP_FROM, t))
+	if t < LEAP_TO:
+		var air := inverse_lerp(LEAP_FROM, LEAP_TO, t)
+		return Vector2(4.0 * air * (1.0 - air) * LEAP_M, 1.0 - 2.0 * air)
+	var hop := inverse_lerp(LEAP_TO, 1.0, t)
+	return Vector2(4.0 * hop * (1.0 - hop) * LEAP_M * 0.09, -pow(1.0 - hop, 2.0))
 
 
 func _track_pointer() -> void:
