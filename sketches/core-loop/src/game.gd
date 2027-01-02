@@ -353,28 +353,6 @@ var _grip_script: Script
 var _augments_script: Script
 
 
-class _MenuCtx extends RefCounted:
-	var events
-	var tuning
-	var flow: Node
-	var profile: RefCounted
-	var stages
-	var root: Node3D
-	var screen_busy: Node
-	var dev := false
-	var on_beat := true
-	var codex: Node
-	var run_log: Node
-	var progress: Node
-	var terrain: RefCounted
-	var spawner: Node
-	var build: Node
-	var boss: Node
-	var run
-	var player
-	var camera
-
-
 func menu_ready() -> bool:
 	return _menu_ready
 
@@ -691,13 +669,14 @@ func _prepare_menu_core() -> void:
 	if launches_fullscreen(settings_store(true).fullscreen(), Array(AppShell.cli_args())):
 		set_fullscreen(true)
 	apply_saved_bindings()
-	ctx = _MenuCtx.new()
+	ctx = _take_script(CONTEXT_PATH).new(hit_stop)
 	ctx.dev = dev
 	ctx.on_beat = not test_mode or music_leads
 	ctx.stages = _chosen_table()
 	ctx.events = events
 	ctx.tuning = tuning
 	ctx.root = self
+	ctx.rng.seed = SEED
 	ctx.profile = Profile.new(storage_dir.path_join("profile.json"))
 	if not ctx.profile.load_profile():
 		push_warning("profile: %s" % ctx.profile.last_error)
@@ -875,8 +854,6 @@ func _run_gameplay_setup_step() -> void:
 
 
 func _setup_gameplay_run() -> void:
-	var profile_obj = ctx.profile
-	var stages_obj = ctx.stages
 	run = _take_script(RUN_STATE_PATH).new(events, _session_seed)
 	run.bot_driven = bot_driven
 	player = _take_script(PLAYER_BALL_PATH).new()
@@ -901,20 +878,9 @@ func _setup_gameplay_run() -> void:
 	beacon.name = "Beacon"
 	add_child(beacon)
 	beacon.setup()
-	ctx = _take_script(CONTEXT_PATH).new(hit_stop)
-	ctx.dev = dev
-	ctx.on_beat = not test_mode or music_leads
-	ctx.stages = stages_obj
-	ctx.events = events
 	ctx.run = run
-	ctx.tuning = tuning
 	ctx.player = player
 	ctx.camera = camera
-	ctx.root = self
-	ctx.rng.seed = SEED
-	ctx.flow = flow
-	ctx.profile = profile_obj
-	flow.ctx = ctx
 	opening = _take_script(OPENING_PATH).new()
 	add_child(opening)
 	opening.setup(self)

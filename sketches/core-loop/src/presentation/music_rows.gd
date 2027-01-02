@@ -1,7 +1,8 @@
 extends RefCounted
 
 const MusicFiles := preload("res://src/presentation/music_files.gd")
-const StageDefs := preload("res://src/core/stage_defs.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const StageDefs := ParkDefs
 
 const Harmony := preload("res://src/presentation/harmony.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -180,7 +181,7 @@ const ROWS := {
 }
 
 
-static func resolve(stage = "default", sidecar_dir := "", stages = StageDefs) -> Dictionary:
+static func resolve(stage = "default", sidecar_dir := "", stages = ParkDefs) -> Dictionary:
 	if stage is int:
 		stage = stages.of(stage)
 	var id := str(stage)
@@ -192,11 +193,7 @@ static func resolve(stage = "default", sidecar_dir := "", stages = StageDefs) ->
 			override = stage["music"]
 	var pack: Dictionary = ROWS.get(id, ROWS["default"]).duplicate()
 	pack["synth_theme"] = int(override.get("theme", pack["synth_theme"]))
-	var inherited: bool = (stage is Dictionary and stage.has("stage")
-		and stages in [StageDefs, StageDefs.AlphaDefs]
-		and stage == stages.of(int(stage["stage"]))
-		and str(override.get("ace", "")) == "")
-	if override.has("ace") and not inherited:
+	if override.has("ace"):
 		var ace := str(override["ace"])
 		pack["ace_manifest"] = "" if ace == "" else "res://assets/music_ace/%s/manifest.json" % ace
 	return resolve_pack(pack, sidecar_dir)
@@ -209,15 +206,15 @@ static func phase_rockfall(track: String) -> bool:
 	return bool(ROWS.get(track, {}).get("phase_rockfall", false))
 
 
-static func roam_pack_for_stage(stage: int, stages = StageDefs) -> String:
+static func roam_pack_for_stage(stage: int, stages = ParkDefs) -> String:
 	return ROAM_BY_WORLD.get(stages.world_of(stage), "")
 
 
-static func zone_id(stage: int, stages = StageDefs) -> String:
+static func zone_id(stage: int, stages = ParkDefs) -> String:
 	return "%d-%d" % [stages.world_of(stage), stages.local(stage)]
 
 
-static func stage_theme(stage = "default", stages = StageDefs) -> int:
+static func stage_theme(stage = "default", stages = ParkDefs) -> int:
 	return int(resolve(stage, "", stages)["synth_theme"])
 
 

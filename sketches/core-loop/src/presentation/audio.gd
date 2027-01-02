@@ -2401,7 +2401,7 @@ func _emit_music_warning(message: String) -> void:
 
 func _music_stages() -> Variant:
 	var stages = ctx.get("stages") if ctx != null else null
-	return stages if stages != null else MusicRows.StageDefs
+	return stages if stages != null else MusicRows.ParkDefs
 
 
 func _music_row(stage: int) -> Dictionary:

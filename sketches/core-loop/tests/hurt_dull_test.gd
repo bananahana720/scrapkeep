@@ -9,6 +9,7 @@ const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
 const Context := preload("res://src/core/context.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
@@ -20,7 +21,7 @@ const MUSIC := ["Music", "StingerMusic", "Ambient"]
 var _t := T.new("hurt_dull_test")
 var _game: Game
 var _audio: Audio
-var _run: Context.RunState
+var _run: RunState
 var _events: Context.GameEvents
 var _full := 0.0
 # What is waited for, frame by frame: [label, true when it is there, what then].

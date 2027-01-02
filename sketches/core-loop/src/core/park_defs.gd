@@ -1,13 +1,36 @@
 extends "res://src/core/stage_table.gd"
 
-const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 
 const MINIBOSSES := {1: "miniboss", 2: "rogue_skip", 3: "rogue_tender"}
-const BOSS := AlphaDefs.BOSS
-const SYNERGIES := AlphaDefs.SYNERGIES
-const PARTS := AlphaDefs.PARTS
-const BURDEN_PARTS := AlphaDefs.BURDEN_PARTS
+const BOSS := "brindle"
+const SYNERGIES := ["wrecking_ball", "tesla_pylon", "pinwheel", "shrapnel_bloom", "lightning_rod",
+	"ballast_rig", "shatter_crew", "live_wire", "hair_trigger", "storm_front",
+	"glacier_hull", "storm_lattice", "thermal_shock", "linked_spiral",
+	"slag_vent", "pack_relay"]
+const PARTS := [
+	"double_feed", "focus_lens", "spiral_wave", "cross_split", "arc_coil",
+	"hot_rivets", "loose_trigger", "rivet_plating",
+	"pylon_capacitor", "runner_overclock",
+	"sunforged_core", "gatling_heart",
+	"grip_tread", "live_line", "vent_baffle", "spare_cell", "spring_shims", "drop_weight",
+	"load_dividend",
+	"long_barrel", "rivet_seam", "magnet_spool", "fast_hands",
+	"cap_relay", "echo_locator", "grapple_coil",
+	"sprint_cell",
+	"static_burr", "frost_barb", "chain_arc", "glide_vane",
+	"pin_setter", "hairline_fracture", "impact_driver", "slag_rounds", "brace_frame",
+	"barrage_spring", "deflect_plate", "ballast_drum", "scrap_armor", "winch_pawl",
+	"overpressure", "re_rack",
+	"horizon_optic", "ram_plow", "rime_rounds", "galvanic_rounds",
+	"fan_spread", "helix_drill", "domino_wire", "echo_charge", "overcharge_coil", "ten_pin",
+	"synergy_lens", "crush_guard", "last_word", "par_chip",
+	"cloak_flask", "jet_vent", "quick_spool", "tracer_round", "magnet_coil",
+	"slag_pike", "halo_rig",
+	"backwash", "barbed_reel", "faultline_cap", "second_bell", "long_leash",
+	"cushion_rail", "yo_yo_reel",
+]
+const BURDEN_PARTS := ["cracked_plating", "thin_pickings", "slack_coil"]
 const EARNED_PARTS := ["spare_frame"]
 # Six later parts that ask for aim, speed or a landing. They took the places of the first six of LEFT_OUT, so the parks
 # still offer 71 parts and those that anybody can use without doing anything for it are fewer.
@@ -20,9 +43,22 @@ const LEFT_OUT := ["crush_guard", "quick_spool", "fast_hands", "scrap_armor", "p
 const RULE_PARTS := ["wrong_way_down", "no_floor", "the_pot", "ramrod"]
 # What rock a park is cut from, a row of cliff_shape.gd ROCKS. The rest are sandstone. Bake its walls anew after a change.
 const ROCK_OF := {"park_pit": "bench", "park_sinkhole": "basalt", "park_islands": "granite", "park_crown": "granite"}
-const PACKS := AlphaDefs.PACKS
-const PACKS_DAM := AlphaDefs.PACKS_DAM
-const PACKS_FLUME := AlphaDefs.PACKS_FLUME
+const PACKS := COMMON_PACKS
+const PACKS_DAM := [
+	{"id": "run_down", "kinds": ["lobber", "chaser", "chaser", "chaser"]},
+	{"id": "grounded", "kinds": ["mag_trapper", "chaser", "chaser"]},
+	{"id": "float_line", "kinds": ["boom_tender", "chaser", "chaser"]},
+	{"id": "sluice_line", "kinds": ["hooker", "chaser", "chaser"]},
+	{"id": "flap_run", "kinds": ["lobber", "ramp_flipper", "chaser"]},
+]
+const PACKS_FLUME := [
+	{"id": "run_down", "kinds": ["lobber", "chaser", "chaser", "chaser"]},
+	{"id": "grounded", "kinds": ["mag_trapper", "chaser", "chaser"]},
+	{"id": "shift_crew", "kinds": ["foreman", "plated_brute", "chaser", "chaser"]},
+	{"id": "log_jam", "kinds": ["boom_tender", "ramp_flipper", "chaser"]},
+	{"id": "weir_strung", "kinds": ["dispatcher", "hooker", "chaser"]},
+	{"id": "flap_line", "kinds": ["lobber", "ramp_flipper", "ramp_flipper"]},
+]
 const PACKS_DIG_BASE := [
 	{"id": "dig_shallow", "kinds": ["burrower", "burrower", "lamp_swarm"]},
 	{"id": "dig_bore", "kinds": ["drill_crew", "burrower", "prop_crew"]},
@@ -72,9 +108,9 @@ const PACKS_CROWN_BASE := [
 	{"id": "crown_sweep", "kinds": ["anchor_crew", "kite_drone", "line_cutter"]},
 	{"id": "crown_wall", "kinds": ["ballast_heavy", "gap_net", "kite_drone"]},
 ]
-const ELITE_SPILLWAY := AlphaDefs.ELITE_SPILLWAY
-const DIG_ELITE := AlphaDefs.DIG_ELITE
-const ELITE_HIGHDRAFT := AlphaDefs.ELITE_HIGHDRAFT
+const ELITE_SPILLWAY := {"id": "elite", "kinds": ["plated_brute", "hooker", "boom_tender"]}
+const DIG_ELITE := {"id": "dig_elite", "kinds": ["drill_crew", "drill_crew", "pit_jaw"]}
+const ELITE_HIGHDRAFT := {"id": "elite_highdraft", "kinds": ["ballast_heavy", "kite_drone", "kite_drone"]}
 const PRESSURE := [
 	{"pack_scale": 0.84, "interval_scale": 0.95, "elite_rate": 0.60, "posture_curve": 1.00, "boss_phase_scale": 1.00},
 	{"pack_scale": 0.86, "interval_scale": 0.92, "elite_rate": 0.80, "posture_curve": 1.00, "boss_phase_scale": 1.10},
@@ -333,6 +369,45 @@ const PACKS_KILNS := [
 	{"id": "kilns_pour", "kinds": ["pourer", "chaser", "chaser"]},
 ]
 
+const STAGE_BASE := [
+	{"stage": 1, "big_hit": 1.0, "world": 1, "music": {"theme": 0, "ace": "spillway"}, "warden_family": "reactor", "name": "Top Shelf", "threat": 1.0,
+		"unlock_base": 2, "ancient": "reactor_relic",
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
+		"warden_plating": 105.0, "warden_hp": 650.0, "warden_lesson": "",
+		"posture": {"curve": POSTURE_CURVE * PRESSURE[0]["posture_curve"], "ram_shatters": false}, "pressure": PRESSURE[0], "warden_hint": "Break its guard, then smash the core.",
+		"packs": PACKS_DAM, "elite": ELITE_SPILLWAY, "warden_variant": ""},
+	{"stage": 2, "big_hit": 1.35, "world": 1, "music": {"theme": 1, "ace": "cable_reach"}, "warden_family": "reactor", "name": "The Flume", "threat": 1.0,
+		"unlock_base": 4, "ancient": "reactor_relic",
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
+		"warden_plating": 110.0, "warden_hp": 800.0, "warden_lesson": "",
+		"posture": {"curve": POSTURE_CURVE * PRESSURE[1]["posture_curve"], "ram_shatters": false}, "pressure": PRESSURE[1], "warden_hint": "Break its guard, then smash the core.",
+		"packs": PACKS_FLUME, "elite": ELITE_SPILLWAY, "warden_variant": "meltdown"},
+	{"stage": 3, "big_hit": 1.4, "world": 2, "music": {"theme": 1, "ace": "dig_upper"}, "warden_family": "swarm", "name": "Upper Bench", "threat": 1.1,
+		"unlock_base": 2, "ancient": "swarm_remnant",
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
+		"warden_plating": 130.0, "warden_hp": 950.0, "warden_lesson": "",
+		"posture": {"curve": POSTURE_CURVE * PRESSURE[2]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "heavy_ratio": HIVE_HEAVY_RATIO, "loads": true}, "pressure": PRESSURE[2], "warden_hint": "Slam a skip to haul it up, then ram it.",
+		"packs": PACKS_DIG_BASE, "elite": DIG_ELITE, "warden_variant": ""},
+	{"stage": 4, "big_hit": 1.6, "warden_lies_s": 4.5, "world": 2, "music": {"theme": 1, "ace": "dig_deep"}, "warden_family": "swarm", "name": "Deep Works", "threat": 1.2,
+		"unlock_base": 4, "ancient": "swarm_remnant",
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
+		"warden_plating": 150.0, "warden_hp": 1100.0, "warden_lesson": "",
+		"posture": {"curve": POSTURE_CURVE * PRESSURE[3]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "loads": true}, "pressure": PRESSURE[3], "warden_hint": "Bowl through its guard rack, then smash the core.",
+		"packs": PACKS_DEEP_BASE, "elite": DIG_ELITE, "warden_variant": "brood"},
+	{"stage": 5, "big_hit": 1.6, "world": 3, "music": {"theme": 2, "ace": "highdraft"}, "warden_family": "mind", "name": "Hanging Isles", "threat": 1.3, "tick": {"ends_with": "warden"},
+		"unlock_base": 2, "ancient": "mind_hand",
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
+		"warden_plating": 170.0, "warden_hp": 1250.0, "warden_lesson": "",
+		"posture": {"curve": POSTURE_CURVE * PRESSURE[4]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "full_contact_ratio": 0.75, "drain_rate": 10.5, "ranged_heft_scale": 1.95, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[4], "warden_hint": "Break its guard, then smash the core.",
+		"packs": PACKS_DRAFT_BASE, "elite": ELITE_HIGHDRAFT, "warden_variant": ""},
+	{"stage": 6, "big_hit": 1.6, "world": 3, "music": {"theme": 2, "ace": "highdraft_crown"}, "warden_family": "mind", "name": "The Crown", "threat": 1.4, "tick": {},
+		"unlock_base": 4, "ancient": "mind_hand",
+		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0, "readiness_ring": true,
+		"warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
+		"posture": {"curve": POSTURE_CURVE * PRESSURE[5]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "drain_rate": 10.5, "ranged_heft_scale": 2.5, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[5], "warden_hint": "Break its guard, then smash the core.",
+		"packs": PACKS_CROWN_BASE, "elite": ELITE_HIGHDRAFT, "warden_variant": "choir"},
+]
+
 const PARKS := [
 	{"map": "park_dam", "readiness_ring": false},
 	{"map": "park_flume", "name": "The Flume"},
@@ -362,20 +437,21 @@ static var ALL: Array
 
 
 static func _static_init() -> void:
+	assert(PARTS.size() == 71, "ParkDefs.PARTS must stay pinned at 71")
 	reset()
 
 
 static func reset(parks: Array = PARKS, beyond := false) -> void:
 	var stages := []
-	for i in AlphaDefs.DEFS.size():
-		var stage: Dictionary = AlphaDefs.DEFS[i].merged(parks[i], true)
+	for i in STAGE_BASE.size():
+		var stage: Dictionary = STAGE_BASE[i].merged(parks[i], true)
 		stage.pressure = PRESSURE[i]
 		stage.make_read_only()
 		stages.append(stage)
 	var all := stages.duplicate()
 	for row: Dictionary in BEYOND:
 		var stage: Dictionary = BEYOND_BASE.merged(row, true)
-		var last: Dictionary = AlphaDefs.DEFS[-1]
+		var last: Dictionary = STAGE_BASE[-1]
 		stage.posture = last.posture
 		stage.pressure = PRESSURE[-1]
 		stage.make_read_only()
@@ -389,11 +465,11 @@ static func reset(parks: Array = PARKS, beyond := false) -> void:
 
 # Only the crew route and the first warning share this beat. A fresh random
 # run can flip it without disturbing the layout, loot or combat streams.
-static func rotation_seed(run) -> int:
+static func rotation_seed(run: Variant) -> int:
 	return int(run.run_seed) ^ int(bool(run.extra.get("flip_park_beat", false)))
 
 
-static func rotate_opening(run, previous: int) -> void:
+static func rotate_opening(run: Variant, previous: int) -> void:
 	if run.run_seed_override == null and run.route_seed <= 0 and previous == posmod(run.run_seed, 2):
 		run.extra["flip_park_beat"] = true
 

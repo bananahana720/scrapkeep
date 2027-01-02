@@ -2,11 +2,8 @@ extends RefCounted
 
 const GameEvents := preload("res://src/core/game_events.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
-const StageDefs := preload("res://src/core/stage_defs.gd")
-const RunState := preload("res://src/core/run_state.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
-const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const DeepBeat := preload("res://src/core/deep_beat.gd")
 const WorkTick := preload("res://src/core/work_tick.gd")
 const RunLamps := preload("res://src/core/run_lamps.gd")
@@ -31,8 +28,8 @@ var events: GameEvents:
 			buffs.bind_events(value if is_instance_valid(value) else null)
 		if is_instance_valid(value):
 			carry.follow(value)
-var run: RunState
-var tuning: Tuning
+var run: RefCounted
+var tuning: RefCounted
 var player: PlayerBall:
 	set(value):
 		if is_instance_valid(player) and player != value and player.get("abilities") != null and player.abilities.has_method("bind_buffs"):
@@ -42,7 +39,7 @@ var player: PlayerBall:
 			value.abilities.bind_buffs(buffs)
 		if is_instance_valid(value):
 			value.carried_by = carry.carried
-var camera: ChaseCamera
+var camera: Node3D
 var flow: Node:
 	set(value):
 		flow = value
@@ -58,7 +55,7 @@ var boss: Node
 # Everybody peaceful who answers the ball (neighbours.gd). showing() while they hold up something it should read.
 var neighbours: Node
 var lunch: RefCounted
-var stages = StageDefs
+var stages = ParkDefs
 var root: Node3D
 var destructibles: Node
 # Told of every stretch a shot of the player's has flown. Unset while no park stands.
