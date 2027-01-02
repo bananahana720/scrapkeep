@@ -7,7 +7,8 @@ extends RefCounted
 # From the second piece on the roof calls a phrase, the same one every time for the pieces that are left: where the ball
 # is going and one side of it, then the other side, then both sides at once (hold the line). The second call is always
 # a load that hangs on its rope for a moment, beside the way to the Warden: shoot it there and the rest stays up.
-# A quiet is never empty: one load hangs alone in it. Shoot that too and the quiet starts again, leave it and it drops.
+# In the first piece's quiets, in one a shot has earned and out on a run-up, one load hangs alone. Shoot it and the quiet
+# starts again, leave it and it drops.
 # When he shuts again the roof comes down round him. The way straight on is free, staying is not.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -106,7 +107,8 @@ func step(delta: float, active: bool, phase: int, run_up := false) -> void:
 	if run_up:
 		_wait = GAP[phase]
 		_earned = false
-		_hang(phase)
+		if not _open() and hanging().is_empty():
+			_hang(phase)
 	else:
 		_loose(phase)
 
@@ -165,7 +167,7 @@ func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 			_call = 0
 			_wait = GAP[Hoist.Phase.SWARM] + EARNED
 			_earned = true
-			_alone = true
+			_alone = not _open()
 			return
 
 
@@ -174,6 +176,7 @@ func _read_guard(phase: int) -> void:
 	var open := _open()
 	if open and not _was_open:
 		_call = 0
+		_alone = false
 		_opened_late = phase != Hoist.Phase.SKIP
 		var ball := _ball()
 		for fall: Dictionary in falls:
@@ -186,7 +189,6 @@ func _read_guard(phase: int) -> void:
 		_call = 0
 		_wait = maxf(GAP[phase], LEAD + 1.0)
 		_earned = false
-		_alone = false
 	_was_open = open
 
 

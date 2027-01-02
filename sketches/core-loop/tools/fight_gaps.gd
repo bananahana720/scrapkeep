@@ -2,7 +2,7 @@ extends "res://tools/bot_run.gd"
 
 # Every big fight of a computer player's run, opened the way the game opens it, and the stretches in it with nothing to do.
 #   godot --headless --fixed-fps 90 --path . --script res://tools/fight_gaps.gd -- --out=<dir> --seeds=1 --from-stage=5 --until=5 --band=expert
-# Takes every option of bot_run.gd. Writes fights-<seed>.ndjson: a row "gap" for each stretch of GAP_S or longer, a row "fight" for each fight.
+# Takes every option of bot_run.gd, but one seed a run. Writes fights-<seed>.ndjson: a row "gap" for each stretch of GAP_S or longer, a row "fight" for each fight.
 # A moment has something to do while one of these holds:
 #   danger   a mark that the ball is in or will be in within AHEAD_S, or whose middle is within NEAR_M, or a machine near it that strikes
 #   hit      the ball struck a machine less than HIT_S ago, or a machine stands within REACH_M

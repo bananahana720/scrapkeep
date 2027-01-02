@@ -85,6 +85,7 @@ class Yard:
 	var phase: int
 	var hz: int
 	var clock := 0.0
+	var run_up := false
 	# Above 0 the Warden stays this far down the run from the ball.
 	var keeps_m := 0.0
 	var calls: Array[Dictionary] = []
@@ -118,7 +119,7 @@ class Yard:
 		warden.target.at += warden.target.run / hz
 		if keeps_m > 0.0:
 			warden.global_position = warden.target.at + RUN.normalized() * keeps_m
-		ore.step(1.0 / hz, true, phase)
+		ore.step(1.0 / hz, true, phase, run_up)
 		var fresh: Array[Telegraph] = []
 		var standing := marks()
 		for ring: Telegraph in standing:
@@ -181,6 +182,7 @@ func _initialize() -> void:
 	_slam_after_a_shot(t)
 	_quiet_is_never_empty(t)
 	_lone_load_off_the_ramp(t)
+	_no_lone_load_out_of_place(t)
 	_shut_again(t)
 	_shut_while_the_roof_rests(t)
 	_hit_before_near(t)
@@ -723,6 +725,31 @@ func _lone_load_off_the_ramp(t: T) -> void:
 	var lone := yard.calls[-1]
 	var _a := t.eq("while the first piece stands the lone load hangs on the side without a ramp", [lone["hung"], lone["places"]], [true, "left"])
 	yard.close()
+
+
+# An opening takes the quiet's lone load with it, none hangs while he is open, and never two at once.
+func _no_lone_load_out_of_place(t: T) -> void:
+	var yard := Yard.new(4, Hoist.Phase.SKIP)
+	yard.until(1)
+	yard.warden.open = true
+	yard.play(0.5)
+	yard.warden.open = false
+	yard.phase = Hoist.Phase.SWARM
+	yard.play(1.0)
+	var _a := t.eq("a first piece that breaks while a lone load is due hangs none as he shuts", yard.calls.filter(func(call: Dictionary) -> bool: return call["hung"]).size(), 0)
+	yard.close()
+	var open := Yard.new(2, Hoist.Phase.SWARM)
+	open.warden.open = true
+	open.run_up = true
+	open.play(6.0)
+	var _b := t.eq("none hangs while he is open and the ball is far out", open.calls.size(), 0)
+	open.close()
+	var out := Yard.new(2, Hoist.Phase.SWARM)
+	out.until(2)
+	out.run_up = true
+	out.play(2.0)
+	var _c := t.eq("a ball that rolls out in mid-phrase meets no second load beside the first", out.calls.size(), 2)
+	out.close()
 
 
 # He opens in the second piece's fight and shuts again with the ball at rest in the middle of the deck.
