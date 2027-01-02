@@ -94,7 +94,7 @@ func _check(way: String) -> void:
 		ordered = ordered and (bounds.position.y > previous.y or (bounds.position.y == previous.y and bounds.position.x > previous.x))
 		previous = bounds.position
 		clear = clear and card.locked and bounds.position.x >= starter.end.x and bounds.end.y <= starter.end.y
-		clear = clear and not card.hint_rect().intersects(card.preview.get_global_rect())
+		clear = clear and not _clue(card).intersects(card.preview.get_global_rect())
 		for other in waiting:
 			clear = clear and (other == card or not bounds.intersects(other.get_global_rect()))
 	_t.check("%s: a first pick gives the playable pilot a full column and reads across the rows" % way,
@@ -128,3 +128,9 @@ func _check(way: String) -> void:
 	_t.check("%s: L4 the cards and the key hints stack on the screen with nothing over them" % way, stacked and not cards.is_empty(),
 		"cards %.0f-%.0f, keys %.0f-%.0f, floor %.0f" % [top, bottom,
 			keys.position.y, keys.end.y, floor_y])
+
+
+# The plate with the clue on a locked card.
+func _clue(card: Node) -> Rect2:
+	var clue := card.find_child("Clue", true, false) as Label
+	return clue.get_global_rect() if clue.visible else Rect2()

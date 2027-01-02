@@ -105,7 +105,7 @@ func _run() -> void:
 		var real := "%s\n%s" % [ClassCard.unlock_hint(def, null), Achievements.beat_of(Achievements.for_pilot(def.id))]
 		card.set_locked(true, real)
 		await _settle(0.3)
-		var plate: Rect2 = card.hint_rect()
+		var plate: Rect2 = _clue(card)
 		var shell: Rect2 = card.preview.get_global_rect()
 		var clear: bool = plate.size.y > 0.0 and not plate.intersects(card.name_label().get_global_rect()) \
 			and plate.position.y >= shell.end.y and card.get_global_rect().grow(-8.0).encloses(plate)
@@ -197,3 +197,9 @@ func _run() -> void:
 		_t.eq("P3-5 the preview wears it", tarn.preview.paint_id, "paint_tarn_ash")
 	_game.queue_free()
 	quit(_t.verdict())
+
+
+# The plate with the clue on a locked card.
+func _clue(card: Node) -> Rect2:
+	var clue := card.find_child("Clue", true, false) as Label
+	return clue.get_global_rect() if clue.visible else Rect2()

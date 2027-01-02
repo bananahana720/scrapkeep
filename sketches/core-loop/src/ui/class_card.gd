@@ -222,6 +222,7 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	plate.content_margin_left = 5.0
 	plate.content_margin_right = 5.0
 	_hint.add_theme_stylebox_override("normal", plate)
+	_hint.name = "Clue"
 	_hint.visible = false
 	line.add_child(_hint)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -538,10 +539,6 @@ func _build_alt_row(parent: BoxContainer, color: Color) -> void:
 	_alt_button.pressed.connect(func(): if openness > 0.5: cycle_alt_loadout())
 	_alt_row.add_child(_alt_button)
 	_details.append(_alt_row)
-
-
-func hint_rect() -> Rect2:
-	return _hint.get_global_rect() if _hint.visible else Rect2()
 
 
 func set_locked(is_locked: bool, hint := "") -> void:
