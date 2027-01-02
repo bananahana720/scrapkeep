@@ -27,7 +27,9 @@ var _asked := {}
 var _scans: Dictionary[String, TextureLayered] = {}
 var _ah: TextureLayered
 var _nr: TextureLayered
-var _bedding: Texture2D
+var _bedding: ImageTexture
+# What _bedding is made of, to send it once more.
+var _strip: Image
 var _deposits: Texture2D
 var _lava: Texture2D
 var _works: TextureLayered
@@ -188,7 +190,8 @@ func load_park(id: String, rows: Array, tracks: Array = []) -> void:
 			_scans[path] = BackgroundLoads.scan(path)
 	_ah = _scans[files(id)[0]]
 	_nr = _scans[files(id)[1]]
-	_bedding = _bed_texture()
+	_strip = _bed_strip()
+	_bedding = ImageTexture.create_from_image(_strip)
 	_deposits = _read_deposits(id) if _row.get("deposits", true) else null
 	if _row.has("column_m"):
 		_lava = _lava_field(rows)
@@ -317,7 +320,7 @@ static func works_map(path: String) -> TextureLayered:
 # Five centimetres per texel keeps thin dark joints visible up close.
 # Row one records bed identity and distance below the last hard lip.
 # Walk down twice to carry over ledges from the previous period.
-static func _bed_texture() -> Texture2D:
+static func _bed_strip() -> Image:
 	var width := roundi(RockBeds.PERIOD * BED_PIXELS_PER_METRE)
 	var strip := Image.create(width, 2, false, Image.FORMAT_RGBA8)
 	for bed: Dictionary in RockBeds.ROWS:
@@ -337,7 +340,7 @@ static func _bed_texture() -> Texture2D:
 		if i < width:
 			var distance := minf(1.0, float(below) / (15.0 * BED_PIXELS_PER_METRE))
 			strip.set_pixel(x, 1, Color(here, distance, 0.0))
-	return ImageTexture.create_from_image(strip)
+	return strip
 
 
 # The next park can finish loading while the player is still in this one.
@@ -365,6 +368,14 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_excavation", _row.get("excavation", Vector3.ZERO))
 	RenderingServer.global_shader_parameter_set(&"world_beds", _row.beds)
 	RenderingServer.global_shader_parameter_set(&"world_granite", 1.0 if _tops != null else 0.0)
+
+
+# Main thread, once the big uploads of a park are through. Godot 4.7.2 waits a second for an earlier upload and then
+# writes over it, sent or not. Every rock takes its colour from this strip of a few kilobytes, so without it the cliffs
+# stay black for the whole run.
+func send_again() -> void:
+	if is_instance_valid(_bedding):
+		_bedding.update(_strip)
 
 
 # Whether this row's scans are the ones on the card.
