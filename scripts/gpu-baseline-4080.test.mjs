@@ -609,8 +609,8 @@ test("looks are timed in turns with today's and only on a card", () => {
   assert.throws(() => options(["--counts-only", "--looks"]), /need a card/);
   const spec = { id: "ride_park_dam", sample_s: 1, any_card: true };
   const row = { old_ms: [24, 90, 23], new_ms: [19, 20, 18], saved_ms: 5, saved_least_ms: 4 };
-  const cost = { looks: { "edges: off": { ...row, saved_most_ms: 6 } } };
-  const data = { ...sample(spec), adapter: "Apple M1", texture_mb: 512, cost };
+  const timed = { looks: { "edges: off": { ...row, saved_most_ms: 6 } } };
+  const data = { ...sample(spec), adapter: "Apple M1", texture_mb: 512, cost: timed };
   for (const frame of data.frames) Object.assign(frame, { physics_ms: 3, physics_ticks: 2 });
   const results = { [spec.id]: summarizeSample(data, spec) };
   const page = costMarkdown({ passes: [{ results }] }).join("\n");
