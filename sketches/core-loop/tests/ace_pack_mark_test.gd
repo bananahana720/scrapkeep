@@ -16,7 +16,7 @@ const T := preload("res://tests/support/t.gd")
 const ACE := "ace-music-v1-flash"
 const MADE_WITH_ACE := [
 	"anthem_brindle", "anthem_brindle_heavy", "anthem_brindle_heavier",
-	"anthem_gate_crane", "anthem_gate_crane_heavy",
+	"anthem_gate_crane", "anthem_gate_crane_dancehall", "anthem_gate_crane_heavy",
 	"miniboss", "miniboss_heavy",
 	"champion_hype", "anthem_champion",
 	"anthem_haul_skip", "anthem_haul_skip_heavy",

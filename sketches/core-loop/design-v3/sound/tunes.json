@@ -247,7 +247,7 @@
  {
   "id": "anthem-gate-crane-heavy",
   "display_name": "Gate Crane No. 14, Phase 2",
-  "place": "Rogue mini-boss phase 2: the Spillway's gate crane",
+  "place": "Rogue mini-boss, the harder half of its second fight: the Spillway's gate crane",
   "parent": "anthem-gate-crane",
   "bpm": 150,
   "key": "D minor",
@@ -258,6 +258,19 @@
    "anthem-gate-crane-p2-s4403.wav"
   ],
   "pick": "anthem-gate-crane-p2-s4402.wav"
+ },
+ {
+  "id": "anthem-gate-crane-dancehall",
+  "display_name": "Gate Crane No. 14, Dancehall",
+  "place": "Rogue mini-boss, the harder half of its first fight: the Spillway's gate crane",
+  "parent": "anthem-gate-crane",
+  "bpm": 150,
+  "key": "D minor",
+  "hidden": false,
+  "takes": [
+   "crane_dancehall_p2-s103"
+  ],
+  "pick": "crane_dancehall_p2-s103"
  },
  {
   "id": "anthem-haul-skip-heavy",

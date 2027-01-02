@@ -345,6 +345,11 @@ func fight_left() -> float:
 	return clampf((hp - least) / maxf(max_hp - least, 1.0), 0.0, 1.0)
 
 
+# It is met twice, so the harder half of the second fight may have a tune of its own.
+func harder_anthem() -> String:
+	return String(row.get("anthem_again", row.anthem_heavy)) if meeting > 1 else super.harder_anthem()
+
+
 func gave_up() -> bool:
 	return leaving and not sent_home
 

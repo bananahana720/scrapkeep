@@ -33,6 +33,7 @@ const TUNES := {
 	"anthem-haul-skip": {"hook": "miniboss", "key": "rogue_skip", "bpm": 145},
 	"anthem-cable-tender": {"hook": "miniboss", "key": "rogue_tender", "bpm": 150},
 	"anthem-gate-crane-heavy": {"hook": "miniboss", "key": "rogue_crane_heavy", "bpm": 150},
+	"anthem-gate-crane-dancehall": {"hook": "miniboss", "key": "rogue_crane_dancehall", "bpm": 150},
 	"anthem-haul-skip-heavy": {"hook": "miniboss", "key": "rogue_skip_heavy", "bpm": 155},
 	"anthem-cable-tender-heavy": {"hook": "miniboss", "key": "rogue_tender_heavy", "bpm": 160},
 	"miniboss-heavy": {"hook": "miniboss", "key": "miniboss_heavy", "bpm": 150},
