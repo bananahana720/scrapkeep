@@ -1154,6 +1154,28 @@ func _on_the_ride() -> void:
 	director.notice("own_story")
 	@warning_ignore("return_value_discarded")
 	_t.eq("a pilot's waiting set-up does not hold the story back", _play(director, 0.1, ride), ["story"])
+	_too_long_for_the_ride(ride)
+
+
+# A throw is over at a known time, and a line too long to be read by then does not begin.
+@warning_ignore_start("return_value_discarded")
+func _too_long_for_the_ride(ride: Dictionary) -> void:
+	var rows := [_row("long", "own_story", "sable", {"words": 10}), _row("short", "own_story", "sable", {"words": 9})]
+	var brief := ride.merged({"ride_words": 9})
+	var director := _director(rows.slice(0, 1))
+	director.notice("own_story")
+	_t.eq("a line too long for the throw is not said", _play(director, 3.0, brief), [])
+	_t.check("and is not marked as heard", not director.heard.has("long"))
+	director.notice("own_story")
+	_t.eq("it comes on the next throw that has room", _play(director, 3.0, ride.merged({"ride_words": 10})), ["long"])
+	# Which of two goes first hangs on the run, so more than one is asked.
+	for seed_of_run in 8:
+		director = _director(rows, seed_of_run)
+		director.notice("own_story")
+		_t.eq("run %d: one that fits is said in its place" % seed_of_run, _play(director, 3.0, brief), ["short"])
+		director.notice("own_story")
+		_t.eq("run %d: and the long one on the water, which names no length" % seed_of_run, _play(director, 3.0, ride), ["long"])
+@warning_ignore_restore("return_value_discarded")
 
 
 # What the player has not seen is told, one answer an evening, the earliest first, once ever.

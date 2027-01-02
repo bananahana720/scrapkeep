@@ -192,7 +192,7 @@
       "cadence": "sitting",
       "producer": "node scripts/gate/wardens-posture-receipt.mjs --out <dir>/alpha-wardens-posture.json",
       "plant": "a Warden or boss with its telegraph removed or posture window flattened must fail its band",
-      "basis": "rulings cu, eq: posture calibration across Spillway, Dig, and Highdraft including graduated posture_bands_mind_test and bot_fairness_test"
+      "basis": "rulings cu, eq: posture calibration across Spillway, Dig, and Highdraft including bot_fairness_test"
     },
     {
       "id": "alpha-synergies-compounding",

@@ -6,13 +6,8 @@ const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 const Combat := preload("res://src/combat/combat.gd")
-const CampHub := preload("res://src/world/camp_hub.gd")
-const CampSandbox := preload("res://src/world/camp_sandbox.gd")
-const CampEnemyPicker := preload("res://src/ui/camp_enemy_picker.gd")
-const Audio := preload("res://src/presentation/audio.gd")
 const Flow := preload("res://src/core/flow.gd")
-const Profile := preload("res://src/core/profile.gd")
-const Screens := preload("res://src/ui/screens.gd")
+const Audio := preload("res://src/presentation/audio.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
@@ -27,7 +22,6 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
 const SoundEdges := preload("res://tests/sound_edges_test.gd")
-const Practice := preload("res://tools/support/camp_practice.gd")
 const T := preload("res://tests/support/t.gd")
 
 const NEW_SFX_IDS := [
@@ -56,7 +50,7 @@ func _run() -> void:
 	_test_tactile_audio_and_reticle()
 	_test_camera_kick_and_aim_guard()
 	await _test_eject_fx()
-	await _test_recoil_momentum_and_live_sandbox()
+	await _test_recoil_momentum_and_live_modes()
 	WeaponFeelRegistry.reset_for_tests()
 	MotionPrefs.reduced_motion = false
 	quit(_t.verdict())
@@ -555,7 +549,7 @@ func _test_eject_fx() -> void:
 	await process_frame
 
 
-# --- 7. Sacred Momentum Recoil & Live Sandbox Old vs. New Toggle -------------------------------
+# --- 7. Sacred Momentum Recoil & Old vs. New in a Run ------------------------------------------
 
 func _length(v: Vector3) -> float:
 	return v.length()
@@ -591,14 +585,12 @@ func _test_kick(game: Game, yard: Vector3) -> void:
 
 
 # A timed lightning shot marks the machine it hits. The ram on it sends the lightning on, once, and harder for a harder ram.
-func _test_live_mark(game: Game, sandbox: CampSandbox, marked: Node3D) -> void:
+func _test_live_mark(game: Game, marked: Node3D) -> void:
 	var combat: Combat = game.combat
 	var feel: Resource = WeaponFeelRegistry.raw_profile_for("arc_caster")
 	var others: Array[Node3D] = []
 	for i in 2:
-		var other: Node3D = sandbox.spawn("chaser")
-		other.set_physics_process(false)
-		other.global_position = marked.global_position + Vector3(4.0 * (i + 1), 0.0, 0.0)
+		var other: Node3D = _stand_in(game, marked.global_position + Vector3(4.0 * (i + 1), 0.0, 0.0))
 		others.append(other)
 	await physics_frame
 	var hp := func() -> float: return others.reduce(func(sum: float, e: Node3D) -> float: return sum + maxf(0.0, float(e.get("hp"))), 0.0)
@@ -647,15 +639,21 @@ func _test_live_mark(game: Game, sandbox: CampSandbox, marked: Node3D) -> void:
 	combat.set_mark_live(marked, 3)
 	_check("a new mark on an old one gets its whole time", combat.live_mark_left(marked) > 2.9, "%.2f" % combat.live_mark_left(marked))
 	combat.strike(marked, "ram", 24.0)
-	var extra: Node3D = sandbox.spawn("chaser")
-	extra.set_physics_process(false)
-	extra.global_position = marked.global_position + Vector3(-3.0, 0.0, 0.0)
+	var extra: Node3D = _stand_in(game, marked.global_position + Vector3(-3.0, 0.0, 0.0))
 	await physics_frame
 	combat.set_mark_live(extra, 3)
 	extra.call("take_damage", 99999.0)
 	_check("the mark of a machine that dies goes to the next one", combat.live_mark_left(marked) > 2.0)
 	for other: Node3D in others:
 		other.queue_free()
+
+
+func _stand_in(game: Game, at: Vector3) -> Node3D:
+	var combat: Combat = game.combat
+	var machine: Node3D = combat.spawn_enemy("chaser", at)
+	machine.set_physics_process(false)
+	machine.global_position = at
+	return machine
 
 
 func _at(bolt: Dictionary, t: float) -> Vector3:
@@ -679,54 +677,34 @@ func _test_lands_on_crosshair(game: Game) -> void:
 			_check("%s %s lands on the crosshair" % [id, kind], worst < 0.35, "%.2f m off" % worst)
 
 
-func _test_recoil_momentum_and_live_sandbox() -> void:
+func _fire(game: Game, scripted: Intent.Scripted) -> Array:
+	var audio: Audio = game.audio()
+	audio.reset_cue_log()
+	scripted.press["fire_pressed"] = true
+	scripted.hold["fire_held"] = true
+	await physics_frame
+	scripted.hold.clear()
+	await physics_frame
+	return audio.cue_log.filter(func(c: Array) -> bool: return c[0] == "shot_fired")
+
+
+func _test_recoil_momentum_and_live_modes() -> void:
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"
 	root.add_child(game)
 	await process_frame
-	await physics_frame
-
+	await process_frame
+	game.ctx.calm = true
+	var flow: Flow = game.flow
+	flow.press_start()
+	flow.choose_class(flow.classes.find_custom(func(c: Resource) -> bool: return c.get("id") == "runner_gunner"))
+	for _i in 20:
+		await physics_frame
 	var player: PlayerBall = game.player
 	var combat: Combat = game.combat
 	var camera: ChaseCamera = game.camera
-	var flow: Flow = game.flow
-	var screens: Screens = game.screens
-	var audio: Audio = game.audio()
-	var profile: Profile = game.ctx.profile
-	var hub: CampHub = game.camp_hub
-	hub.ensure_built()
-	var _stood := Practice.stand(hub)
-	var sandbox: CampSandbox = game.camp_sandbox()
-	_check("game.camp_sandbox() locates CampSandbox node", sandbox != null, str(sandbox))
-	var yard: Vector3 = hub.piece("camp_sandbox_yard").global_position
-	var box: Vector3 = hub.socket("camp_call_box", "interact").origin
-	var bench: Vector3 = sandbox.call("bench_position")
-	_check("Test Bench sits inside yard fence and >= 6 m clear of Call Box",
-		Vector2(bench.x - yard.x, bench.z - yard.z).length() < 21.0 and bench.distance_to(box) >= 6.0,
-		"bench=%s box=%s" % [bench, box])
-
-	var run_before := {"kills": game.run.kills, "hp": game.run.hp, "stage": game.run.stage, "mass": game.run.mass, "state": flow.state_name()}
-	var profile_before := {
-		"gen": profile.generation(),
-		"last_pilot": profile.last_pilot(),
-		"kills": profile.stat("kills"),
-	}
-	var class_before: Resource = game.run.class_def
-	sandbox.met_override = CampSandbox.kinds()
-
-	# Enter camp walk and roll into the sandbox yard.
-	screens.toggle_camp()
-	await physics_frame
-	player.reset_to(yard + Vector3(0.0, 1.2, 4.0), Vector3.ZERO)
-	await physics_frame
-	await physics_frame
-	await process_frame
-	await process_frame
-
-	_check("rolling into sandbox yard arms live fighting and shows reticle",
-		sandbox.fighting() and game.hud.reticle.visible,
-		"fighting=%s reticle=%s hud_vis=%s" % [sandbox.fighting(), game.hud.reticle.visible, game.hud.visible])
+	var ground := player.ball_position()
 
 	# Verify camera sight ray is invariant under recoil kick on a live ChaseCamera.
 	var sight_before: Transform3D = ChaseCamera.sight_view(camera.cam).global_transform
@@ -737,90 +715,30 @@ func _test_recoil_momentum_and_live_sandbox() -> void:
 		sight_before.basis.z.dot(sight_after.basis.z) > 0.9999,
 		"dot=%.6f" % sight_before.basis.z.dot(sight_after.basis.z))
 
-	_test_kick(game, yard)
+	_test_kick(game, ground)
 	_test_lands_on_crosshair(game)
-
-	# Cycle all 7 pilots live in the sandbox and verify each equips its weapon & .tres profile.
-	player.reset_to(yard + Vector3(0.0, 1.2, 4.0), Vector3.ZERO)
-	await physics_frame
-	var seen_pilots := {}
-	for _p in 7:
-		var pid: String = sandbox.call("active_pilot_id")
-		seen_pilots[pid] = combat.active_weapon()
-		_check("sandbox pilot %s equips active weapon with feel profile in New mode" % pid,
-			combat.active_weapon() != "" and combat.weapon_driver.state_snapshot()["mechanical_mode"],
-			"%s -> %s" % [pid, combat.active_weapon()])
-		sandbox.call("cycle_pilot", 1)
-		await physics_frame
-	_eq("cycling pilots visits all 7 pilots live in the sandbox", seen_pilots.size(), 7)
-
-	# Quick-toggle Old vs New live mid-sandbox and verify live weapon firing switches audio & driver mode!
-	sandbox.call("select_pilot", "runner_gunner")
-	await physics_frame
-	var dummy: Node3D = sandbox.spawn("chaser")
-	_check("spawned sandbox chaser for live A/B comparison", dummy != null)
-	if dummy != null:
-		dummy.set_physics_process(false)
-		dummy.global_position = player.shown_position() + Vector3.FORWARD * 10.0
-	await _test_live_mark(game, sandbox, dummy)
-	camera.snap(Vector3.FORWARD, 0.0)
+	player.reset_to(ground, Vector3.ZERO)
 	var scripted := Intent.Scripted.new()
 	player.source = scripted
+	await physics_frame
+	await _test_live_mark(game, _stand_in(game, player.shown_position() + Vector3.FORWARD * 10.0))
 
-	# Fire in NEW hardware mode
-	sandbox.call("set_weapon_feel_mode", WeaponFeelRegistry.MODE_NEW)
-	audio.reset_cue_log()
-	scripted.press["fire_pressed"] = true
-	scripted.hold["fire_held"] = true
+	camera.snap(Vector3.FORWARD, 0.0)
+	var _new_mode := WeaponFeelRegistry.set_mode(WeaponFeelRegistry.MODE_NEW)
 	await physics_frame
-	scripted.hold.clear()
-	await physics_frame
-	var new_shots: Array = audio.cue_log.filter(func(c: Array) -> bool: return c[0] == "shot_fired")
-	_check("New mode sandbox shot fires hardware SFX (wf_rivet_shot) and heats weapon",
+	var new_shots: Array = await _fire(game, scripted)
+	_check("a New mode shot fires hardware SFX (wf_rivet_shot) and heats the weapon",
 		new_shots.size() >= 1 and String(new_shots[0][1]) == "wf_rivet_shot" and float(combat.weapon_driver.state_snapshot()["heat"]) > 0.0,
 		"shots=%s heat=%.2f" % [str(new_shots), float(combat.weapon_driver.state_snapshot()["heat"])])
-
-	# Toggle to OLD baseline mode live
-	sandbox.call("toggle_weapon_feel")
-	_eq("toggle_weapon_feel switches live to Old baseline", sandbox.call("weapon_feel_mode"), WeaponFeelRegistry.MODE_OLD)
+	var _old_mode := WeaponFeelRegistry.set_mode(WeaponFeelRegistry.MODE_OLD)
+	await physics_frame
 	_check("Old baseline clears feel_profile on weapon_driver", not combat.weapon_driver.state_snapshot()["mechanical_mode"])
-	audio.reset_cue_log()
 	for _i in 20:
 		await physics_frame
-	scripted.press["fire_pressed"] = true
-	scripted.hold["fire_held"] = true
-	await physics_frame
-	scripted.hold.clear()
-	await physics_frame
-	var old_shots: Array = audio.cue_log.filter(func(c: Array) -> bool: return c[0] == "shot_fired")
-	_check("Old mode sandbox shot reverts to legacy weapon_zap and mechanical_mode == false",
+	var old_shots: Array = await _fire(game, scripted)
+	_check("an Old mode shot reverts to legacy weapon_zap",
 		old_shots.size() >= 1 and String(old_shots[0][1]) == "weapon_zap" and not bool(combat.weapon_driver.state_snapshot()["mechanical_mode"]),
-		"shots=%s all=%s fighting=%s cd=%.3f mech=%s" % [str(old_shots), str(audio.cue_log), sandbox.fighting(), combat.weapon_driver.cooldown_s(), str(combat.weapon_driver.state_snapshot()["mechanical_mode"])])
-
-	# Toggle back via Call Box picker button
-	sandbox.open_picker()
-	await process_frame
-	var page: CampEnemyPicker = screens.walk_page()
-	_check("Call Box opens with weapon rig and pilot buttons", page != null and page.feel_button != null and page.pilot_button != null)
-	page.feel_button.pressed.emit()
-	_eq("Call Box weapon rig button flips back to New hardware", sandbox.call("weapon_feel_mode"), WeaponFeelRegistry.MODE_NEW)
-	page.back_button.pressed.emit()
-	await process_frame
-
-	# Leave camp walk and verify 100% sandbox isolation.
-	screens.toggle_camp()
-	await physics_frame
-	await process_frame
-	var run_after := {"kills": game.run.kills, "hp": game.run.hp, "stage": game.run.stage, "mass": game.run.mass, "state": flow.state_name()}
-	var profile_after := {
-		"gen": profile.generation(),
-		"last_pilot": profile.last_pilot(),
-		"kills": profile.stat("kills"),
-	}
-	_eq("leaving sandbox preserves run stats", run_after, run_before)
-	_eq("leaving sandbox restores prior run.class_def", game.run.class_def, class_before)
-	_eq("leaving sandbox leaves profile save untouched", profile_after, profile_before)
-	_check("leaving sandbox disarms sandbox fighting and keeps flow in title", not sandbox.fighting() and flow.state_name() == "title")
+		str(old_shots))
 
 	game.queue_free()
 	await process_frame

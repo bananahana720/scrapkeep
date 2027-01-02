@@ -46,6 +46,11 @@ const ARENAS := ["arena", "elite_arena", "round_arena", "ambush", "enemy_camp"]
 const LOCK_WAVE_MOST := 6
 const PLACEHOLDER_MARKERS := ["todo", "tbd", "fixme", "lorem", "placeholder", "coming soon"]
 const ROOM_CLEAR_M := 60.0
+# Two places for a drawn room count as two from this far apart. A room is up to 44 m wide.
+const SPOT_APART_M := 40.0
+const LEAST_SPOTS := 4
+const LEAST_DRAWN_SPOTS := 3
+const DRAWS := 12
 
 var _t := T.new("w50_pockets_w2w3_test")
 var _temp_paths: Array[String] = []
@@ -204,7 +209,8 @@ func _check_pocket_builds() -> void:
 
 func _check_pocket_draw_w2w3() -> void:
 	# 9764585995 stands the Pit's drawn rooms on its north-west bench, whose ground has room for 71.
-	# park_sinkhole fills 3 drawn slots too, on a 0.7 km2 floor that its routes mostly cover.
+	# The Sinkhole fills 3 drawn slots too, on a 0.7 km2 floor that its routes mostly cover. It has room for 108:
+	# 71 in the west and 37 in the east, since its two things in the open keep only their ring clear.
 	# The Islands (ec135f37f3) and the Crown (53fe4a13f9) say in their files that they have no outer rooms: there none may stand.
 	var min_anchors := {"park_pit": 71, "park_sinkhole": 100}
 	for stage in [3, 4, 5, 6]:
@@ -223,6 +229,7 @@ func _check_pocket_draw_w2w3() -> void:
 		if has_rooms:
 			_t.check("%s tidy anchors not starved (>= %d)" % [map_id, min_anchors.get(map_id, 1)],
 				prepared.anchors.size() >= int(min_anchors.get(map_id, 1)), str(prepared.anchors.size()))
+			_check_rooms_move(map_id, stage, prepared, map)
 		else:
 			_t.eq("%s without outer rooms has no place for one" % map_id, prepared.anchors.size(), 0)
 
@@ -271,6 +278,35 @@ func _check_pocket_draw_w2w3() -> void:
 		var doc: Dictionary = JSON.parse_string(JSON.stringify(PocketDraw.to_doc(cache)))
 		_t.eq("%s W%d draw doc validates" % [map_id, world], PocketDraw.validate_doc(doc, stage), "")
 		_t.check("%s W%d draw doc round-trips" % [map_id, world], PocketDraw.from_doc(doc) == cache)
+
+
+# What a player sees of all those anchors: whether the drawn room stands somewhere else from run to run.
+func _check_rooms_move(map_id: String, stage: int, prepared: Dictionary, map: ParkMap) -> void:
+	var spots: Array[Vector2] = []
+	var anchors: Array = prepared["anchors"]
+	for anchor: Dictionary in anchors:
+		var at: Vector2 = anchor["at"]
+		if spots.all(func(spot: Vector2) -> bool: return spot.distance_to(at) >= SPOT_APART_M):
+			spots.append(at)
+	var _room: bool = _t.check("%s has room in %d places %.0f m apart" % [map_id, LEAST_SPOTS, SPOT_APART_M], spots.size() >= LEAST_SPOTS,
+		"%d: %s" % [spots.size(), spots])
+	# How often a room stood nearest to each spot.
+	var stood := {}
+	for run in DRAWS:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([78000, run, stage, "w50_move"])
+		var drawn := PocketDraw.draw_for_world(prepared, map, stage, rng)
+		var sites: Array = drawn["sites"]
+		for site: Dictionary in sites:
+			var at: Vector2 = site["at"]
+			var nearest := spots[0]
+			for spot in spots:
+				if spot.distance_to(at) < nearest.distance_to(at):
+					nearest = spot
+			var times: int = stood.get(nearest, 0)
+			stood[nearest] = times + 1
+	var _moves: bool = _t.check("%s drawn rooms stand in %d of them over %d runs" % [map_id, LEAST_DRAWN_SPOTS, DRAWS], stood.size() >= LEAST_DRAWN_SPOTS,
+		"%d: %s" % [stood.size(), stood])
 
 
 func _check_breathers_w2w3() -> void:

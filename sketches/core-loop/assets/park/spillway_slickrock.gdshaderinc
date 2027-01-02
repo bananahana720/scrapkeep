@@ -6,10 +6,16 @@ float road = smoothstep(0.035, 0.29, track);
 vec3 facet = world_facet(p, face);
 vec4 field = world_deposit_at(p);
 vec4 masks = world_deposit_masks(p, field, 0.63 * road);
-Surface floor_scan = world_ground(p, face, masks, 0.0);
-Surface wall_scan = world_rock(p, face, 0.78, 0.0);
 // Rock above 55 degrees. Let individual rocks interrupt the foot of the cut.
 float toe = 1.0 - smoothstep(0.0, 1.5, field.g);
+Surface floor_scan = world_unseen(face);
+if (world_soil_shows(facet.y, 0.48, 0.25)) {
+	floor_scan = world_ground(p, face, masks, 0.0);
+}
+Surface wall_scan = world_unseen(face);
+if (world_rock_shows(toe > 0.0 || facet.y < 0.6 ? facet.y : 2.0, 0.69, 0.25, floor_scan.occlusion)) {
+	wall_scan = world_rock(p, face, 0.78, 0.0);
+}
 float bare = 1.0 - smoothstep(0.48, 0.69, facet.y + 0.25 * (floor_scan.occlusion - wall_scan.occlusion));
 bare *= max(toe, 1.0 - smoothstep(0.48, 0.6, facet.y));
 float copper = clamp((max(color_map.g, color_map.b) - color_map.r) * 2.6, 0.0, 1.0);

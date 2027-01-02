@@ -4,7 +4,7 @@ extends SceneTree
 # guards: src/presentation/dull_hit.gd _on_deflected setup
 
 # A hit that changes nothing at all: no spray, no stop, no shake, but a pale puff and a scuff where it struck, and for
-# a heavy blow a bump of at most a third. It is heard as one dull sound and never pays as a hit on the beat. The same blow on the
+# a heavy blow a bump of at most a seventh. It is heard as one dull sound and never pays as a hit on the beat. The same blow on the
 # same machine, when it counts, is answered as ever.
 
 const T := preload("res://tests/support/t.gd")
@@ -65,7 +65,7 @@ func _run() -> void:
 		_t.eq("%s while it turns: one dull sound and no more" % kind, dull.heard, ["armor_holds"])
 		_t.eq("%s while it turns: nothing paid on the beat" % kind, dull.beats, 0)
 		if kind != "cannon":
-			_t.check("%s while it turns: a bump, at most a third" % kind, dull.kick > 0.01 and dull.kick <= good[kind].kick / 3.0,
+			_t.check("%s while it turns: a bump, at most a seventh" % kind, dull.kick > 0.01 and dull.kick <= good[kind].kick / 7.0,
 				"%.3f of %.3f" % [dull.kick, good[kind].kick])
 		_t.check("%s while it turns: the ball rolls on as it did" % kind, dull.pushed == 0.0, str(dull.pushed))
 	boss.queue_free()

@@ -139,7 +139,8 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --test <name>      run this test and no other; may be given more than once, * is a wildcard
   --list             print the tests a hand-in needs and start nothing
   --dry-run          print the plan and start nothing
-  --guards-only      only check that each changed test says what it guards; exit 1 if one does not (3 s, no game)
+  --guards-only      only check that each changed test says what it guards; exit 1 if one does not (3 s, no game).
+                     With --owe also name the tests that get a machine of their own, by the same plan as the run
   --budget <s>       seconds the run may take (default 900)
   --width <n>        how many games run at once
   --shard <i>/<n>    run one part of n
@@ -682,7 +683,11 @@ export function addFitting(
       tier: 2,
       ...prior,
       fits: count,
-      why: prior?.required ? prior.why : `fits the change best, place ${count}`,
+      // quirk: plan() never leaves out a changed test, and it knows one only by this word.
+      why:
+        prior?.required || prior?.why === "changed"
+          ? prior.why
+          : `fits the change best, place ${count}`,
     });
   }
   return count;
@@ -1449,7 +1454,8 @@ function readTimings() {
 export function timingsFromReceipt(receipt) {
   const tests = {};
   for (const row of receipt.results ?? []) {
-    if (!row.ok) continue;
+    // quirk: beside other games a solo test takes up to twice its time.
+    if (!row.ok || row.beside) continue;
     const text = String(row.test ?? row.label ?? "");
     const match = /(?:^|res:\/\/)(tests\/[^ ]+\.gd)$/.exec(text);
     const name = match ? match[1] : /^[a-z0-9_]+$/.test(text) ? `tests/${text}.gd` : null;
@@ -2086,8 +2092,37 @@ export function idleWork(jobs, { inLane, shouldStop, run }) {
         });
       }
     },
+    async again(isOpen) {
+      for (const job of jobs)
+        if (done.has(job) && isOpen(done.get(job)) && !shouldStop()) done.set(job, await run(job));
+    },
     results: () => jobs.filter((job) => done.has(job)).map((job) => done.get(job)),
   };
+}
+
+// quirk: a solo test used to hold a whole machine, for 40 % of the time a batch spent on its tests. Beside other games
+// quirk: only its pass counts. Whatever else comes out is thrown away, and the test plays alone afterwards.
+// quirk: measured on GitHub, they took 1.5 to 2.2 times as long beside three others, on the same work. So a test that
+// quirk: would outlast its limit alone outlasts this one too. The extra time is only for a test that had company.
+export const BESIDE_LIMIT = 1.5;
+
+export function soloBeside(rows, { inLane, shouldStop, run, passed, log, doubt = () => null }) {
+  const done = new Set();
+  const longestFirst = [...rows].sort((a, b) => b.ms - a.ms);
+  const { work } = idleWork(longestFirst, {
+    inLane,
+    shouldStop,
+    run: async (row) => {
+      const result = await run(row);
+      const why = result.ok ? doubt(row, result) : result.reason;
+      if (!why) {
+        done.add(row);
+        await passed({ ...result, beside: true });
+      } else if (!result.killed)
+        log(`  ${row.test} did not pass beside other games (${why}); it plays alone next`);
+    },
+  });
+  return { work, left: () => rows.filter((row) => !done.has(row)) };
 }
 
 export function cacheableBaseRun(run) {
@@ -2885,7 +2920,7 @@ async function runMain(registerCleanup) {
         note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
       });
-      if (options.guardsOnly) finish();
+      if (options.guardsOnly && !options.owe) finish();
     }
     const parts = changedParts(changes);
     addFitting(selection.picked, rankTests(known, parts), {
@@ -2925,6 +2960,7 @@ async function runMain(registerCleanup) {
       log(
         `they guard what changed and are not in this run, so each is owed one to its end: ${all.join(", ")}`,
       );
+    if (options.guardsOnly) finish();
   }
   // quirk: a full run is for the test itself; each of its planted faults would take as long again.
   const changedTests = new Set(
@@ -3329,6 +3365,7 @@ async function runMain(registerCleanup) {
       signal: result.signal ?? null,
       failing: (result.checks ?? []).length,
       ms: result.ms,
+      ...(result.beside ? { beside: true } : {}),
       reason: cut ? "lane stopped" : result.reason,
       stopped: cut,
       quarantined,
@@ -3468,6 +3505,25 @@ async function runMain(registerCleanup) {
     };
   };
   const plants = idleWork(plantWork.jobs, { inLane, shouldStop, run: judgePlant });
+  const beside = soloBeside(options.ciGodotOnly ? lanePlan.solo : [], {
+    inLane,
+    shouldStop,
+    run: (row) =>
+      runGodot(sketchDir, row.test, limitFor(row.test) * BESIDE_LIMIT).then(keepRed("beside")),
+    // quirk: games only get fewer here, so company at the end means company all along.
+    doubt: (row, { ms }) => {
+      if (ms > limitFor(row.test) && running.size === 0) return "over its limit, without company";
+      const slow = slowNewTests(
+        [{ test: row.test, ok: true, ms }],
+        newTests,
+        (test) => sourceOf(sketchDir, test),
+        options,
+      );
+      return slow.length > 0 ? "long for a new test, and only its time alone counts" : null;
+    },
+    passed: handle,
+    log,
+  });
   const bootPromise = runBootHere
     ? runBootTask({
         inLane,
@@ -3483,16 +3539,26 @@ async function runMain(registerCleanup) {
     : Promise.resolve({ ok: true, killed: false });
   await Promise.all([
     bootPromise,
-    ...Array.from({ length: Math.min(width, queue.length + plantWork.jobs.length) }, async () => {
+    ...Array.from({ length: width }, async () => {
       await worker();
+      await beside.work();
       await plants.work();
     }),
   ]);
   if (bootFailed) finish();
-  for (const row of lanePlan.solo) {
+  const alone = options.ciGodotOnly && !shouldStop() ? beside.left() : lanePlan.solo;
+  if (options.ciGodotOnly && lanePlan.solo.length > 0 && !shouldStop()) {
+    receipt.played_again_alone = alone.map((row) => row.test);
+    log(
+      `solo tests: ${lanePlan.solo.length - alone.length} of ${lanePlan.solo.length} passed beside other games${alone.length ? `; again alone: ${receipt.played_again_alone.join(", ")}` : ""}`,
+    );
+  }
+  for (const row of alone) {
     if (shouldStop()) break;
     await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
+  // quirk: a planted fault that ran out of time beside other games has shown nothing yet, so it plays once more, alone.
+  if (options.ciGodotOnly) await plants.again((row) => row.stopped === true);
   receipt.results = results;
   receipt.quarantined = results
     .filter((row) => row.quarantined)

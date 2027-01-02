@@ -1,7 +1,13 @@
 extends SceneTree
+# guards: src/world/world.gd _ensure_destructibles
+# guards: src/world/activities.gd clear
 # smoke: bots timeout=1800s
 
 const T := preload("res://tests/support/t.gd")
+const Activities := preload("res://src/world/activities.gd")
+const World := preload("res://src/world/world.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -74,7 +80,7 @@ func _run() -> void:
 		t.check(entry.id + " idle safe in first two seconds", float(rate.idle_safe) / rate.idle_entries >= 0.95)
 		if entry.kind == "arena":
 			t.eq(entry.id + " every idle starts inside two seconds", int(rate.idle_engaged), want)
-			t.eq(entry.id + " every dodger starts the encounter", int(rate.engaged), want)
+			t.eq(entry.id + " every dodger starts the encounter or has won it before", int(rate.engaged), want)
 		if int(entry.difficulty) == 1:
 			t.check(entry.id + " difficulty-one dodger clears at least 80 percent", float(rate.dodger_clears) / rate.dodger_entries >= 0.8)
 		elif int(entry.difficulty) == 10:
@@ -120,7 +126,6 @@ func _child(entry: Dictionary, count: int) -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	await physics_frame
-	game.world.set_physics_process(false)
 	game.flow.set_physics_process(false)
 	game.camera.set_physics_process(false)
 	game.presentation.process_mode = Node.PROCESS_MODE_DISABLED
@@ -148,7 +153,8 @@ func _child(entry: Dictionary, count: int) -> void:
 				idle_engaged += int(trial.started)
 			else:
 				clears += int(trial.cleared)
-				engaged += int(trial.started)
+				# A robot that rams the machine down before its crew is called has met the camp too.
+				engaged += int(trial.started or trial.cleared)
 				outcomes[trial.outcome] = int(outcomes.get(trial.outcome, 0)) + 1
 			print("pocket_entry_trial: " + JSON.stringify(trial))
 	var rate := {"id": entry.id, "difficulty": entry.difficulty, "idle_entries": count, "idle_safe": idle_safe, "idle_engaged": idle_engaged, "dodger_entries": count, "dodger_clears": clears, "engaged": engaged, "clear_seconds": CLEAR_SECONDS, "telegraphs": seen_telegraphs, "evasions": evasions, "outcomes": outcomes}
@@ -160,7 +166,19 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 	var acts = game.world.activities
 	acts.clear()
 	acts._elite_arrivals = 0
-	game.combat._start_attempt()
+	# This bare table has no list of things that break, as every park has: with one, the park's own step lets a ram reach a
+	# camp's machine. Each trial has a new one, or the machine that fell in the trial before would still lie there.
+	var world: World = game.world
+	var player: PlayerBall = game.player
+	var land: Terrain = game.ctx.terrain
+	var fallen: Node = game.ctx.destructibles
+	if fallen != null:
+		game.ctx.destructibles = null
+		player.bind_destructibles(null)
+		Callable(fallen, "teardown").call()
+		fallen.queue_free()
+	var pieces: Node = world._ensure_destructibles(land.map())
+	assert(is_instance_valid(pieces))
 	game.run.run_seed_override = seed_value
 	game.run.begin(game.run.class_def)
 	game.ctx.rng.seed = seed_value
@@ -173,7 +191,9 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 	var spec: Dictionary = library.site_spec(entry)
 	spec["site"] = "entry_test"
 	var s = acts._build(entry.activity, Vector2(100, 100), spec)
-	acts.sites.append(s)
+	# As the stage itself does it: an outpost without its machine would count as won at once.
+	var typed: Activities = acts
+	typed._attach_stage_site(s, {"id": entry.activity, "at": Vector2(100, 100), "spec": spec})
 	var local := Vector3(entry.entry_spot[0], 0, entry.entry_spot[1])
 	var at: Vector3 = s.to_global(local)
 	at.y = game.ctx.terrain.height(at.x, at.z) + Tuning.RADIUS + 0.1
@@ -184,6 +204,8 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 	game.player.set_physics_process(mode != "idle")
 	var driver := BotDriver.new(game, "completionist", seed_value)
 	driver._cache_phase = "runup"
+	# The trial moves the robot's hands itself, without its tick(), and only that ends a chain jump.
+	driver.chain_hand_enabled = false
 	game.player.source = driver.source if mode != "idle" else Intent.Scripted.new()
 	acts.set_physics_process(true)
 	elapsed = 0.0
@@ -208,9 +230,10 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 					driver._act(s.global_position, null, H)
 		await physics_frame
 		elapsed += H
-	seen_telegraphs += driver._seen.size()
+	var seen := driver._seen.size()
+	seen_telegraphs += seen
 	evasions += driver._evaded.size()
-	var result := {"id": entry.id, "mode": mode, "seed": seed_value, "entry_damage": entry_damage, "cleared": s.done, "started": s.started, "spawned": s.spawn_positions.size(), "wave": s.wave, "round": s.round, "seconds": snappedf(elapsed, 0.01), "outcome": "cleared" if s.done else "capped" if game.run.alive() else "died", "hp": game.run.hp, "seen": driver._seen.size(), "control_placed": control_placed}
+	var result := {"id": entry.id, "mode": mode, "seed": seed_value, "entry_damage": entry_damage, "cleared": s.done, "started": s.started, "spawned": s.spawn_positions.size(), "wave": s.wave, "round": s.round, "seconds": snappedf(elapsed, 0.01), "outcome": "cleared" if s.done else "capped" if game.run.alive() else "died", "hp": game.run.hp, "seen": seen, "control_placed": control_placed}
 	acts.set_physics_process(false)
 	acts.clear()
 	game.combat._start_attempt()
