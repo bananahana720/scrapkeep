@@ -13,7 +13,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 
 # The trophy wall: one mark per achievement and, under it, the words of the one that is chosen.
-const COLUMNS := 16
+const COLUMNS := 17
 const TILE := 56.0
 const MARK := 30.0
 const WORDS_WIDTH := 900.0
@@ -103,6 +103,7 @@ func refresh(profile, progress, sitting := false) -> void:
 			_first = id
 		rows[id] = _tile(id, read)
 		_grid.add_child(rows[id])
+	_lead_to_last()
 	# It opens on what to go for next.
 	var goal := String((ShiftBoard.rung(ShiftBoard.next_rung(profile, sitting)).get("when", {}) as Dictionary).get("earned", ""))
 	if rows.has(goal):
@@ -112,6 +113,15 @@ func refresh(profile, progress, sitting := false) -> void:
 	_tally.text = "%d / %d" % [earned, rows.size()]
 	_tell(_first)
 	_focus_first.call_deferred()
+
+
+# Where the last line is shorter than the one over it, down goes to its last mark and not past it to the button.
+func _lead_to_last() -> void:
+	var marks := _grid.get_children()
+	var last: int = marks.size() - 1
+	@warning_ignore("integer_division")
+	for i in range(maxi(last - COLUMNS + 1, 0), last / COLUMNS * COLUMNS):
+		(marks[i] as Control).focus_neighbor_bottom = (marks[i] as Control).get_path_to(marks[last])
 
 
 func _tile(id: String, read: Dictionary) -> Control:

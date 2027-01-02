@@ -20,7 +20,7 @@ const T := preload("res://tests/support/t.gd")
 const CAPS := {
 	"title": {"total": 11, "words": 10},
 	# One mark for each achievement, and the words of one of them.
-	"achievements": {"total": 82, "words": 24},
+	"achievements": {"total": 86, "words": 24},
 	"death": {"total": 9, "words": 55},
 	"lost run": {"total": 13, "words": 55},
 	"won run": {"total": 12, "words": 20},
