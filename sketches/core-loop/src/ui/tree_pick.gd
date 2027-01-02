@@ -530,7 +530,9 @@ func _send_to_bar(card: TreeCard) -> void:
 	if hud != null and hud.ability_bar != null:
 		destination = hud.ability_bar.socket_on_screen(String(card.node.get("key", "")))
 	var duration := _transfer.launch(card, card.emblem(), destination, _ball_screen())
-	_tween.tween_method(_transfer.advance, 0.0, 1.0, duration)
+	_tween.tween_method(func(progress: float) -> void:
+		_transfer.follow(_ball_screen())
+		_transfer.advance(progress), 0.0, 1.0, duration)
 
 
 func _play_out(chosen_index: int) -> void:
@@ -550,7 +552,7 @@ func _play_out(chosen_index: int) -> void:
 			_tween.tween_method(card.tear, 0.0, 1.0, FADE_OUT * 1.45)
 		else:
 			_tween.tween_property(card, "hang", Vector3(0.0, -card.size.y - 260.0, 0.10), FADE_OUT * 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT * 1.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT * 1.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(_line, "modulate:a", 0.0, FADE_OUT * 1.45).set_ease(Tween.EASE_IN)
 	for quiet: Control in [_arrival, _foot, _ahead]:
 		_tween.tween_property(quiet, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
