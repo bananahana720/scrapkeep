@@ -1406,19 +1406,25 @@ static func _bank_key(pod: Node3D) -> String:
 	return key
 
 
-# The layers that come and go with the weight. Their names are read again only when a part came or went.
+# The layers that come and go with the weight. Their names are read again once a part came, went or changed its place.
 static func _heft_layers(pod: Node3D) -> Array:
-	var ring: Node = pod.get_meta("_bank_ring") if pod.has_meta("_bank_ring") else pod.get_node_or_null("WeaponRing")
-	var parts := Vector2i(pod.get_child_count(), ring.get_child_count() if is_instance_valid(ring) else -1)
-	if pod.get_meta("heft_parts", Vector2i(-1, -1)) == parts:
+	if pod.has_meta("heft_layers"):
 		return pod.get_meta("heft_layers")
 	var layers := []
-	for scope: Node in [pod, ring]:
-		if is_instance_valid(scope):
-			layers.append_array(scope.get_children().filter(func(child: Node) -> bool: return child is Node3D and child.name.begins_with("HeftC")))
-	pod.set_meta("heft_parts", parts)
+	for scope: Node in [pod, pod.get_node_or_null("WeaponRing")]:
+		if scope == null:
+			continue
+		layers.append_array(scope.get_children().filter(func(child: Node) -> bool: return child is Node3D and child.name.begins_with("HeftC")))
+		# For as long as both live: a pod that changes its parent keeps its list, so it must go on hearing.
+		if not scope.child_order_changed.is_connected(_forget_layers.bind(pod)):
+			var _heard := scope.child_order_changed.connect(_forget_layers.bind(pod))
 	pod.set_meta("heft_layers", layers)
 	return layers
+
+
+static func _forget_layers(pod: Variant) -> void:
+	if is_instance_valid(pod):
+		(pod as Node3D).remove_meta("heft_layers")
 
 
 static func _bank_hull(pod: Node3D, visible_only := true) -> Dictionary:
