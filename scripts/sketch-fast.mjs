@@ -2861,7 +2861,8 @@ async function runMain(registerCleanup) {
     const changes = readChanges(diffBase, changed.godot);
     if (!options.shard || options.shard.index === 1) {
       const lost = guardFindings(index, known, changes, {
-        touched: touchedTests.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
+        // A change that deletes a test leaves no file to read here.
+        touched: touchedTests.filter((rel) => index.files.has(rel) && !isBot(index.files.get(rel))),
         isNew: newTests,
       });
       for (const test of touchedTests)

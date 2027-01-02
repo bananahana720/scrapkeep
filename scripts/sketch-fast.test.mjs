@@ -3767,6 +3767,33 @@ test("--guards-only starts no game and takes no place in the queue, and a guards
   assert.match(lint, /sketch-fast\.mjs --guards-only --base "\$PR_BASE_SHA"/);
 });
 
+test("--guards-only does not crash on a change that deletes a test", (t) => {
+  const scripts = path.dirname(fileURLToPath(import.meta.url));
+  const repo = realpathSync(mkdtempSync(path.join(os.tmpdir(), "guards-deleted-")));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const tests = path.join(repo, "sketches/core-loop/tests");
+  mkdirSync(tests, { recursive: true });
+  cpSync(scripts, path.join(repo, "scripts"), { recursive: true });
+  for (const name of ["gone_test.gd", "kept_test.gd"])
+    writeFileSync(path.join(tests, name), "extends SceneTree\n");
+  const git = (...args) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@localhost", ...args], {
+      cwd: repo,
+    });
+  git("init", "-q", "-b", "trunk");
+  git("add", ".");
+  git("commit", "-qm", "base", "--no-gpg-sign");
+  rmSync(path.join(tests, "gone_test.gd"));
+  git("add", ".");
+  git("commit", "-qm", "delete", "--no-gpg-sign");
+  const res = spawnSync(
+    process.execPath,
+    [path.join(repo, "scripts/sketch-fast.mjs"), "--guards-only", "--base", "HEAD~1"],
+    { cwd: repo, encoding: "utf8", env: { ...process.env, GODOT_BIN: "/no/engine" } },
+  );
+  assert.equal(res.status, 0, res.stderr + res.stdout);
+});
+
 test("a test that only gained a guards line is not a changed test", () => {
   const part = (name, lines) =>
     `diff --git a/sketches/core-loop/tests/${name} b/sketches/core-loop/tests/${name}\n--- a/x\n+++ b/x\n${lines}\n`;
