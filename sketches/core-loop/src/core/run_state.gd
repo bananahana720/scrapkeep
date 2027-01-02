@@ -813,12 +813,13 @@ func claim_big_hit() -> bool:
 
 
 # A boss's or machine's marked blow. `harder` is for a harder run or a glancing
-# touch; armour, parts and pilots still apply. False when the blow was refused.
-func big_hit(source: String, harder := 1.0) -> bool:
+# touch; armour, parts and pilots still apply. `share` is what it costs of the blow those make, caps and all.
+# False when the blow was refused.
+func big_hit(source: String, harder := 1.0, share := 1.0) -> bool:
 	if harder <= 0.0 or not claim_big_hit():
 		return false
 	var by = fight_body_hook.call() if fight_body_hook.is_valid() else null
-	damage(marked(harder), source, {"marked": true, "by": by, "from": by.global_position if by != null else Vector3.INF})
+	damage(marked(harder), source, {"marked": true, "share": share, "by": by, "from": by.global_position if by != null else Vector3.INF})
 	return true
 
 
@@ -830,7 +831,7 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return
 	if amount < SCRIPTED_KILL:
-		amount = _sized(amount)
+		amount = _sized(amount) * float(blow.get("share", 1.0))
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:

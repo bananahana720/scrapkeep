@@ -66,7 +66,7 @@ const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue",
 	"lob_draw", "leave_spot",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
-	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject", "works_horn",
+	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject", "tele_big_blow", "works_horn",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"rock_grind_dust_hiss",
 	"sluice_valve_warning", "hour_bell_tap", "hour_bell"]
@@ -170,7 +170,7 @@ const TRIM_DB := {
 	"call_ink": -6.0, "call_drop": -8.0, "heat_kettle": -11.5,
 	"overtime_offer": -8.0, "overtime_ring": -5.0, "overtime_fill": -6.0, "overtime_spill": -5.0, "overtime_pay": -6.0,
 	"heat_rise": -8.0, "heat_cool": -10.0,
-	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0,
+	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0, "tele_big_blow": -4.0,
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
 	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
@@ -1665,6 +1665,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _tele_charge()
 		"tele_charge_wall":
 			return _tele_charge_wall()
+		"tele_big_blow":
+			return _tele_big_blow()
 		"tele_eject":
 			return _tele_eject()
 		"sluice_siren_two_tone":
@@ -3492,6 +3494,17 @@ static func _tele_charge_wall() -> PackedFloat32Array:
 		at += 0.12
 	parts.append([_fm(0.4, _hz(46), 1.41, 4.0, 9.0), Synth.seconds(at), 0.9])
 	parts.append([_tone(0.16, _hz(38), _hz(34), "sine", 14.0), Synth.seconds(at), 0.7])
+	return _mix(parts, true)
+
+
+# Two deep strokes on a gong with a slow beat in it, the second a fifth down. Nothing else that warns rings so low or so long.
+static func _tele_big_blow() -> PackedFloat32Array:
+	var parts := [[_tele_open(), 0, 0.5]]
+	for stroke: Array in [[0.0, 45], [0.34, 38]]:
+		var at := Synth.seconds(stroke[0])
+		parts.append([_fm(0.9, _hz(stroke[1]), 1.41, 3.2, 3.5), at, 0.8])
+		parts.append([_tone(0.9, _hz(stroke[1]) * 1.012, _hz(stroke[1]) * 1.012, "sine", 3.0), at, 0.6])
+		parts.append([_noise(0.05, 1800.0, 900.0, 50.0), at, 0.25])
 	return _mix(parts, true)
 
 

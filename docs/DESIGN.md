@@ -54,6 +54,7 @@ The dial `beat.load` at 1 takes the load out. `machine_load_test.gd` holds these
 - A mark lies on the ground and never on who stands in it: machines, pilots, the ball and loose scrap keep their own colours (`body_pixels_test`). Posts and logs take it.
 - A machine outside the picture calls before it strikes.
 - A blow may wait for the beat of the music that is playing. Its warning then runs longer, never shorter, and still ends exactly with the blow.
+- Each of the first three bosses has one big blow. It costs the most, warns about a second longer than the same blow without its weight, and comes at most once in four. Its mark has a second rim and a deep gong sounds. No other mark or sound may look or sound like it.
 - One sign means the same thing on every machine, and it sits on the thing itself.
 
 ## Signs and words

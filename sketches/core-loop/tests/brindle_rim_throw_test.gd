@@ -2,6 +2,7 @@ extends SceneTree
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -385,7 +386,7 @@ func _run() -> void:
 		"hit=%s hit_delta=%.5f max_spd=%.1f (<= %.0f) max_y=%.1f (<= %.0f) max_r=%.1f escaped=%s"
 			% [r_end["ok"], r_end["hit_delta"], r_end["max_spd"], MAX_SPEED, r_end["max_y_rel"], MAX_Y_REL, r_end["max_r"], r_end["escaped"]])
 	_t.check("charge hit across hit-stop end still deals full damage, shoves out of lane, and clears exception",
-		r_end["ok"] and r_end["delta_ok"] and r_end["dmg"] >= DamageRule.marked(float(_game.flow.boss_row(1).big_hit)) - 0.01
+		r_end["ok"] and r_end["delta_ok"] and r_end["dmg"] >= DamageRule.marked(float(_game.flow.boss_row(1).big_hit)) * BigBlow.cost("brindle", false) - 0.01
 			and r_end["post_lat_v"] >= side * 0.75 and r_end["post_lat_v"] <= side + 0.1
 			and r_end["post_up_v"] >= lift * 0.75 and r_end["post_up_v"] <= lift + 0.1 and r_end["end_lat"] > r_end["lane_half"]
 			and r_end["exc_on_hit"] and r_end["exc_cleared"],
@@ -494,7 +495,7 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 	var landed: bool = not _hits.is_empty() and _hits[0].source == source
 	var valid: bool = mark != null and mark.warn_seconds >= 0.9
 	var share := 1.0 - DamageRule.ARMOUR_SHARE if armored else 1.0
-	var expected: float = ChallengeDials.blow_size() * DamageRule.marked(Worlds.BOSSES.brindle.big_hit) * share * (1.0 - _game.run.mitigation if _game.run.armor_mode else 1.0)
+	var expected: float = ChallengeDials.blow_size() * BigBlow.cost("brindle", false) * DamageRule.marked(Worlds.BOSSES.brindle.big_hit) * share * (1.0 - _game.run.mitigation if _game.run.armor_mode else 1.0)
 	# Scrap picked up in the very step of the hit is armour already and takes its share. Then the hit itself is read.
 	_game.events.scrap_collected.disconnect(feed)
 	valid = valid and landed and (is_equal_approx(cost, expected) or (not armored and fed[0] > 0 and cost < expected and is_equal_approx(_hits[0].amount, expected)))

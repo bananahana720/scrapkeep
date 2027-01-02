@@ -47,7 +47,7 @@ const OPEN_PLATING := 0.01
 const SCOOTER_LANDING := 3.5
 const ABOVE := 1.2
 
-const CRANE_PERIOD := 3.4
+const CRANE_PERIOD := 2.7
 const CRANE_WARN := 1.4
 # From the moment one lane is clear until the other bar strikes.
 const CRANE_BREATH := 1.5
@@ -65,7 +65,7 @@ const SPILL_PILES := 6
 const SPILL_AHEAD := 9.0
 const SPILL_SIDE := 4.5
 # With no sweep to answer for this long he shakes a hanging load loose and sweeps with the free crane.
-const SHAKE_AFTER := 6.0
+const SHAKE_AFTER := 3.5
 const SHAKE_TELL := 1.0
 const CIRCLE_SPEED := 4.0
 const CIRCLE_RADIUS := 16.0
@@ -73,7 +73,7 @@ const CIRCLE_RADIUS := 16.0
 const FURNACE_CLOSE_BAND := Vector2(5.5, 16.0)
 const SLAG_WARN := 2.5
 const SLAG_LIVE := 3.0
-const SLAG_GAP := 1.5
+const SLAG_GAP := 0.5
 const SLAG_REACH := 1.8
 const SLAG_BOUNCE_UP := 14.0
 const SLAG_BOUNCE_OUT := 10.0
