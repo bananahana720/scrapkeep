@@ -955,6 +955,11 @@ func reset_for_pool() -> void:
 	super.reset_for_pool()
 
 
+func _goes_at_once() -> bool:
+	@warning_ignore("unsafe_method_access")
+	return super() or (holds != null and is_instance_valid(holds) and holds.held(self))
+
+
 func _die() -> void:
 	super._die()
 	_sync_counter_reaction_bus()

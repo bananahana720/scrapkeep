@@ -527,7 +527,7 @@ static func last_second(body: Node3D) -> Node:
 	var pivot := body.get("reaction_pivot") as Node3D
 	if not active() or pivot == null:
 		return null
-	var driver: Node = (load("res://src/presentation/enemy_clips.gd") as GDScript).new()
+	var driver: Node = new()
 	driver.name = "LastSecond"
 	driver.kind = String(body.get("kind"))
 	driver.enemy = body
@@ -539,7 +539,8 @@ static func last_second(body: Node3D) -> Node:
 var _land := Callable()
 
 
-func die(direction: Vector3, land := Callable(), wreck := {}) -> bool:
+# `late` is how long ago the blow fell, for one that had to wait its turn.
+func die(direction: Vector3, land := Callable(), wreck := {}, late := 0.0) -> bool:
 	_land = land
 	_wreck = wreck
 	var pivot := get_parent() as Node3D
@@ -565,7 +566,7 @@ func die(direction: Vector3, land := Callable(), wreck := {}) -> bool:
 		branch.reparent(_holder)
 	_dying = true
 	_death_direction = direction
-	_death_age = 0.0
+	_death_age = late
 	_split_at = EnemyMotion.split_time(kind)
 	_contact_hold = minf(ImpactLook.CONTACT.heavy.hold, _split_at * 0.68) if EnemyMotion.motion_scale > 0.0 else 0.0
 	_set_clip("death")
@@ -652,7 +653,9 @@ func follow_hulk(hulk: Dictionary) -> void:
 		return
 	# Combat owns the path that can still hit other enemies. Only the detached art rolls.
 	_hulk = hulk
+	# One that waited its turn has begun to fall. It turns over along its way over the ground.
 	var velocity: Vector3 = hulk["vel"]
+	velocity.y = 0.0
 	_death_direction = velocity.normalized()
 	_launch_height = clampf(velocity.length() * 0.11, 0.75, 3.2)
 	_launch_from = _holder.global_position

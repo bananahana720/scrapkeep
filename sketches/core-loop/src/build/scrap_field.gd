@@ -220,6 +220,11 @@ class Piece:
 	var units := 0
 	# When it may fly to the ball, 0 at once.
 	var held_until := 0.0
+	# A whole burst that is only counted so far. Its pieces are made in the field's own step: the places rolled for its scrap,
+	# and how many units they share, or none for `cogs` gears.
+	var whole := false
+	var places := PackedVector3Array()
+	var amount := 0
 
 
 class PickupItem:
@@ -1357,12 +1362,14 @@ func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 	var burst := _new_burst(at)
 	if horde_active and amount > 0:
 		_queue(burst, at + Vector3.UP * FALL_FROM, 0, 97, bursting).cogs = amount
+	elif bursting and amount > 1:
+		var all := _queue(burst, at, 0, 0, true)
+		all.whole = true
+		all.cogs = amount
+		return
 	else:
 		for i in amount:
-			# A place on the old ring only seeds the gear's turn, as for the pieces.
-			var angle := TAU * i / float(amount)
-			# Cogs take their places between the pieces'.
-			_queue(burst, at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), i + 97, i + 97, bursting).cogs = 1
+			_as_gear(_queue(burst, at, 0, 0, bursting), at, i, amount)
 	_fall_now()
 
 
@@ -1392,10 +1399,49 @@ func _fall_now() -> void:
 	_share -= falling
 
 
+# The single pieces of every burst that was only counted so far, in the order they fell in.
+func _make_pieces(queue: Array[Piece]) -> void:
+	if not queue.any(func(piece: Piece) -> bool: return piece.whole):
+		return
+	var out: Array[Piece] = []
+	for all in queue:
+		if not all.whole:
+			out.append(all)
+			continue
+		for i in all.cogs if all.cogs > 0 else all.places.size():
+			var piece := Piece.new()
+			piece.burst = all.burst
+			piece.held_until = all.held_until
+			if all.cogs > 0:
+				_as_gear(piece, all.seed_at, i, all.cogs)
+			else:
+				piece.seed_at = all.places[i]
+				piece.place = i
+				piece.number = i
+				piece.units = _units_over(i, all.places.size(), all.amount)
+			out.append(piece)
+	queue.assign(out)
+
+
+# A place on the old ring only seeds the gear's turn, as for the pieces. Cogs take their places between the pieces'.
+func _as_gear(piece: Piece, at: Vector3, i: int, amount: int) -> void:
+	var angle := TAU * i / float(amount)
+	piece.seed_at = at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING)
+	piece.place = i + 97
+	piece.number = i + 97
+	piece.cogs = 1
+
+
+# The units beyond its own that one of `pieces` stands for.
+static func _units_over(i: int, pieces: int, amount: int) -> int:
+	return floori(float(amount - 1 - i) / pieces) if i + pieces < amount else 0
+
+
 # The next `most` pieces that wait in `queue`.
 func _come_out(queue: Array[Piece], most: int) -> void:
 	if queue.is_empty() or most <= 0:
 		return
+	_make_pieces(queue)
 	begin_batch()
 	var now := queue.slice(0, most)
 	queue.assign(queue.slice(most))
@@ -1439,6 +1485,7 @@ func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int, w
 
 func _lay_all() -> void:
 	_come_out(_to_fall, _to_fall.size())
+	_make_pieces(_to_burst)
 	_come_out(_to_burst, _to_burst.size())
 	_lay(_to_lay.size())
 
@@ -1506,12 +1553,20 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator, bursting := fals
 	var burst := _new_burst(at)
 	# Roll every unit, so crowd size cannot change the next spill or reward. The place rolled
 	# only seeds a piece's shape and turn; `_burst` says where it goes.
+	var places := PackedVector3Array()
 	for i in amount:
 		var offset := Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0))
 		if i < pieces:
-			var piece := _queue(burst, at + offset, i, i, bursting)
-			if i + pieces < amount:
-				piece.units = floori(float(amount - 1 - i) / pieces)
+			@warning_ignore("return_value_discarded")
+			places.append(at + offset)
+	if bursting and pieces > 1:
+		var all := _queue(burst, at, 0, 0, true)
+		all.whole = true
+		all.places = places
+		all.amount = amount
+		return
+	for i in pieces:
+		_queue(burst, places[i], i, i, bursting).units = _units_over(i, pieces, amount)
 	_fall_now()
 
 

@@ -6968,9 +6968,8 @@ func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> Dictionary:
 
 # The body goes the way of its wreck, also when a later blow turned that.
 func _shows_wreck(enemy: Node3D, hulk: Dictionary) -> void:
-	var clips := (enemy as EnemyBase).seated_clips() if enemy is EnemyBase else null
-	if is_instance_valid(clips):
-		clips.follow_hulk(hulk)
+	if enemy is EnemyBase:
+		(enemy as EnemyBase).follow_hulk(hulk)
 
 
 func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:

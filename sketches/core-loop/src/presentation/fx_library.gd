@@ -540,8 +540,7 @@ static func colour(id: String, kind: String) -> Color:
 	var source: String = spec(id).get("colour", "row")
 	if source == "row":
 		return EventKinds.color(kind)
-	var named: Dictionary = (Palette as Script).get_script_constant_map()
-	var tint: Color = named.get(source, Palette.SAND)
+	var tint := Palette.named(source, Palette.SAND)
 	tint.a = float(spec(id).get("alpha", 1.0))
 	return tint
 
