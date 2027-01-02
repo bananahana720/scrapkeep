@@ -226,6 +226,13 @@ func _it_is_never_in_the_ball() -> void:
 	var _ok := _t.check("the loop brings the two into one place", nearest < 0.5, "%.2f m" % nearest)
 	_ok = _t.check("it is never drawn in the player's ball", deepest > -0.03, "%.2f m" % deepest)
 	_ok = _t.check("it is gone, and can't bite", not _curse.shown() and not inside_live)
+	_it_comes_back()
+	# The same after one tick within it, and then far off.
+	_go(_curse.where(CurseBall.LAG_S), Vector3.FORWARD)
+	_it_comes_back()
+
+
+func _it_comes_back() -> void:
 	# Off in a straight line, faster than it: it comes back, and is seen for all of its warning before it can bite.
 	var seen := 0.0
 	for i in roundi(6.0 / TICK):
@@ -233,7 +240,7 @@ func _it_is_never_in_the_ball() -> void:
 		if _curse.live():
 			break
 		seen += TICK if _curse.shown() else 0.0
-	_ok = _t.check("it comes back, seen for as long as it warns", _curse.live() and seen >= CurseBall.WARN_S - TICK * 1.5, "%.2f s" % seen)
+	var _ok := _t.check("it comes back, seen for as long as it warns", _curse.live() and seen >= CurseBall.WARN_S - TICK * 1.5, "%.2f s" % seen)
 
 
 # A tight loop that ends where it began, by way of a jump: the nearest place on its own line, on ground, and not in the ball.

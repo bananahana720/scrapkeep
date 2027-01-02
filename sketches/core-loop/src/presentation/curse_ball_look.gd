@@ -129,6 +129,8 @@ func _process(delta: float) -> void:
 	if _ends != "":
 		_play_end(delta)
 		return
+	if _stays and _curse.shown() and not _curse.hunts():
+		return
 	visible = _curse.shown()
 	if not visible:
 		_last = Vector3.INF

@@ -171,7 +171,8 @@ func step(delta: float) -> void:
 	# First whether they meet: two that roll at each other come this near within one tick.
 	if live() and not _inside:
 		_meet(at, way, ball, player.state.velocity)
-	_inside = _shown and at.distance_to(ball) < (CATCH if _inside else INSIDE)
+	# Once in it, it goes all the way, however fast the two are through each other.
+	_inside = _shown and (at.distance_to(ball) < (CATCH if _inside else INSIDE) or (_inside and _age > 0.0))
 
 
 # How many seconds further back on its line (or further on, below zero) it finds the nearest place to wait: on ground, and
