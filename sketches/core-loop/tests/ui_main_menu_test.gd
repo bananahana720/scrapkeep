@@ -61,7 +61,7 @@ func _run() -> void:
 	_t.check("the name stamps in", screens._stamp_tween != null and screens._stamp_tween.is_valid())
 	await _frames(2)
 	var order: Array = screens._actions.get_children().map(func(b): return b.action)
-	_t.eq("the fresh menu's buttons, in order", order, ["start", "camp", "settings", "help", "achievements", "quit"])
+	_t.eq("the fresh menu's buttons, in order", order, ["start", "camp", "settings", "help", "quit"])
 	_t.eq("the primary reads Play", screens.button_for("start").text, "Play")
 	_t.check("Play is the primary button", screens.button_for("start").has_meta("primary"))
 	var quit: Button = screens.button_for("quit")

@@ -7,7 +7,6 @@ const Secrets := preload("res://src/core/secrets.gd")
 const Companion := preload("res://src/core/companion.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const CampMenu := preload("res://src/ui/camp_menu.gd")
-const FieldNotes := preload("res://src/ui/field_notes.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
@@ -139,7 +138,8 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	await _frames(1)
 	_t.check("K again closes the camp", not screens.camp_open() and screens._actions.visible, "")
-	_t.eq("the title body comes back", screens._body.text, FieldNotes.OBJECTIVE)
+	@warning_ignore("unsafe_method_access")
+	_t.eq("the title says nothing under its buttons", screens.said_body(), "")
 	_t.check("nothing keeps focus after closing", root.gui_get_focus_owner() == null, str(root.gui_get_focus_owner()))
 
 	# Escape and pad Start close (pad B is the boost); pad A presses the focused button.
@@ -296,8 +296,8 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 	fault = _column_fault(screens)
-	_t.check("a title with Companion and Camp keeps every button inside the room, apart",
-		screens.button_for("companion") != null and screens.button_for("camp") != null
+	_t.check("a title with Camp keeps every button inside the room, apart",
+		screens.button_for("camp") != null
 		and screens.button_for("breath") == null and fault == "", "%s %s" % [fault, _row_dump(screens)])
 	DirAccess.make_dir_recursive_absolute(STORE_DIR)
 	flow.store = RunStore.new(STORE_DIR + "run.json")
@@ -308,7 +308,7 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 	var present: Array = screens._actions.get_children().map(func(button): return button.action)
-	_t.eq("saved run and companion keep every choice in order", present, ["continue", "start", "camp", "settings", "help", "achievements", "companion", "quit"])
+	_t.eq("saved run and companion keep every choice in order", present, ["continue", "start", "camp", "settings", "help", "quit"])
 	fault = _column_fault(screens)
 	_t.check("the worst-case buttons sit inside the room, apart, in order", fault == "", "%s %s" % [fault, _row_dump(screens)])
 	_t.check("Continue is primary ahead of New run", screens.button_for("continue").has_meta("primary") and not screens.button_for("start").has_meta("primary"))

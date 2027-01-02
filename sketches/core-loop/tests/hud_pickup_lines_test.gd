@@ -29,7 +29,6 @@ var _phase := "boot"
 const SETTLE_FRAMES := 1200
 
 var _wait := 0
-var _words_before := 0
 var _anchor: Node3D
 var _since := 0.0
 
@@ -79,7 +78,6 @@ func _process(delta: float) -> bool:
 			if _wait >= 10 and (down or _wait > SETTLE_FRAMES):
 				_t.check("the ball has landed and signs may show", down)
 				ClearScreen.hold_ball(_game)
-				_words_before = int(_game.presentation.machine_fx.spawned.get("word", 0))
 				ClearScreen.now(_game)
 				var ids: Array = Panels.ids()
 				_game.events.panel_gained.emit(ids[0], 1, _game.player.shown_position(), false)
@@ -120,8 +118,6 @@ func _check_shown() -> void:
 		and not under.any(func(piece): return piece.intersects(rect)) and bottom.position.y - rect.end.y <= 90.0
 		and rect.position.x < size.x * 0.1, "column %s, bottom band %s, pieces %s" % [rect, bottom, under])
 	_t.check("the column is clear of the ball, the reticle and the other bands", _clear(rect, size), "column %s ball %s reticle %s" % [rect, _ball_rect(), _hud.part_name.avoid])
-	var words_now := int(_game.presentation.machine_fx.spawned.get("word", 0))
-	_t.eq("no word is stamped at the ball for the pickup", words_now, _words_before)
 	# The planted control: the old place, a column standing over the ball.
 	var ball: Rect2 = _ball_rect()
 	var old := Rect2(ball.get_center() - Vector2(lines.size.x * 0.5, lines.size.y + ball.size.y * 0.5), lines.size)

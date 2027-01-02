@@ -17,8 +17,6 @@ const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
-const MachineFx := preload("res://src/presentation/machine_fx.gd")
-const Panels := preload("res://src/build/panels.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Context := preload("res://src/core/context.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -54,7 +52,7 @@ func _run() -> void:
 	events.stage_entered.emit(1, false)
 	var queued: Array = BakeWarm.firsts()
 	t.check("the session's first entry queues every first moment and codex icon once",
-		node._first_queue == queued and queued.size() == BakeWarm.FIRSTS.size() - 1 + _word_frames() + CodexStyle.CATEGORIES.size(), str(node._first_queue))
+		node._first_queue == queued and queued.size() == BakeWarm.FIRSTS.size() + CodexStyle.CATEGORIES.size(), str(node._first_queue))
 	events.stage_entered.emit(1, true)
 	t.check("a retry queues none again", node._first_queue.size() == queued.size())
 
@@ -96,24 +94,6 @@ func _run() -> void:
 		pickups.size() == 2 * variants + 1 and pickups.all(func(v): return v["shader"] == ScrapField._pickup_material(Palette.ARC).shader), "%d views" % pickups.size())
 	var arc: Array = views.get("arc_mark", [])
 	t.check("the arc mark draws the shared ring every mark draws", arc.size() == 1 and arc[0]["mesh"] == Combat._arc_ring())
-	var machine := []
-	for i in _word_frames():
-		machine.append_array(views.get("machine_words:%d" % i, []))
-	t.check("the machine words stand at the size and outline a word draws, a few glyphs a frame, every glyph a word can draw in turn",
-		machine.size() == _word_frames() and "".join(machine.map(func(v): return v["text"])) == MachineFx.WARM_GLYPHS
-		and machine.all(func(v): return v["font"] == [112, 30, true] and v["text"].length() <= BakeWarm.GLYPHS_A_FRAME), str(machine))
-	var drawn := MachineFx.WORDS.values()
-	for table in [MachineFx.SPECIALS, MachineFx.BOSSES]:
-		for row in table.values():
-			for key in row:
-				if String(key).ends_with("_word"):
-					drawn.append(String(row[key]))
-	for id in Panels.ids():
-		drawn.append(Panels.pop_text(id))
-	# A row with no word ("" , Brindle's phase since PF-26) draws nothing.
-	drawn = drawn.filter(func(w: String): return w != "")
-	var missing := drawn.filter(func(w: String): return Array(w.to_upper().replace(" ", "").split("")).any(func(c): return c not in MachineFx.WARM_GLYPHS))
-	t.check("every machine word's glyphs are in the warm label", not drawn.is_empty() and missing.is_empty(), str(missing))
 	var kept: Array = BakeWarm._kept
 	t.check("the materials the views drew are held (the cog glow and the glider's cloth and rig among them)", kept.size() == 6 and kept.all(func(m): return is_instance_valid(m)), "%d kept" % kept.size())
 	t.check("the kill chunks' glb is held, loaded on the main thread under the headless renderer, so a discovery burst reads the cache",
@@ -168,7 +148,3 @@ func _read(view: Node) -> Dictionary:
 
 func _first_warms(node: Node) -> Array:
 	return node.get_children().filter(func(child): return child.has_meta("first_warm") and not child.is_queued_for_deletion())
-
-
-func _word_frames() -> int:
-	return ceili(MachineFx.WARM_GLYPHS.length() / float(BakeWarm.GLYPHS_A_FRAME))

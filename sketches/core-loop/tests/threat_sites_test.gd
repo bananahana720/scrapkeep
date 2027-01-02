@@ -9,7 +9,7 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 
 # Every telegraph and hazard is created with an explicit attack type: the source names
 # one at each creation site, no factory defaults it, and the live game tags each attack
@@ -214,7 +214,7 @@ func _check_sounds() -> void:
 	for type in Threat.KINDS.size():
 		var id: String = Threat.row(type).get("sound", "")
 		var wav := SfxBank.stream(id)
-		if not SfxBank.has_recipe(id) or Synth.wav_peak(wav) < 0.1:
+		if not SfxBank.has_recipe(id) or WavPeak.of(wav) < 0.1:
 			bad.append(id)
 	_report("warn sounds", bad.is_empty(), "each type's warn sound has its own non-silent recipe; failing %s" % [bad])
 
