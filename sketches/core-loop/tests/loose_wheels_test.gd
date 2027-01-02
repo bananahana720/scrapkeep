@@ -3,7 +3,7 @@ extends SceneTree
 # guards: src/combat/patterns/wheels/system.gd dangers
 # guards: src/combat/patterns/wheels/wheel_field.gd contact
 # Dodging design 2. Every figure of the wheels leaves the robot a way through and hits a ball that only rolls on, at 16, 30
-# and 45 m/s. The edge hurts and the side never does. Every lug strikes on the beat, and nothing hurts before it was seen.
+# and 45 m/s. The edge hurts and the side never does. Every lug strikes on the beat.
 # PLANT --plant-side -> [a ball that meets the side is not hurt]: an unclear contact counts as the edge
 
 const Bench := preload("res://tests/support/pattern_bench.gd")
