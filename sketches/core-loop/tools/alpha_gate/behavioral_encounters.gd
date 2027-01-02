@@ -12,6 +12,7 @@ const TradePockets := preload("res://src/world/trade_pockets.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Director := preload("res://src/world/director.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
 
 const WARDEN_SPECS := [
 	{"id": "warden_s1_reactor", "stage": 1, "family": Roster.REACTOR, "variant": ""},
@@ -161,12 +162,13 @@ static func _measure_contract_state(
 				game.build.recompute(true)
 			var makers_seen: Array = []
 			var focused_hits := 0
-			for hook in game.build.racks.hang_shop(origin, Vector3.BACK, 1).hooks.slice(0, 2):
+			var racks: HookRacks = game.build.racks
+			for hook: HookRacks.Hook in racks.hang_shop(origin, Vector3.BACK, 1).hooks.slice(0, 2):
 				var mk := String(MakerSets.maker_of(String(hook.row["id"])))
 				makers_seen.append(mk)
 				if mk == target_maker and target_maker != "":
 					focused_hits += 1
-			game.build.racks.clear()
+			racks.clear()
 			upside["focused_maker_hits"] = focused_hits
 			upside["rack_makers"] = makers_seen
 
@@ -260,9 +262,8 @@ static func _measure_contract_state(
 			await Util.step_physics(tree, 2)
 			upside["wreck_parts_gained"] = int(game.run.parts.size()) - parts_before
 
-			game.build.racks.lay_out(game.ctx.terrain, 1)
-			game.build.racks.step(origin, Vector3.ZERO, 0.0)
-			downside["racks_shut"] = game.build.racks.racks.is_empty()
+			var racks: HookRacks = game.build.racks
+			downside["racks_open"] = racks.open_for_trade()
 		"code_double_shift":
 			game.build.scrap_rng.seed = 40317
 			game.build.scrap.clear()

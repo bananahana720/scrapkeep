@@ -16,6 +16,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
+const TakeOff := preload("res://tests/support/take_off.gd")
 
 # W47-TALLY-B-CODE Ghost Shift end-to-end verification:
 # - Tree placement zero-churn invariants (all 30 tl_* IDs & binary heap unchanged,
@@ -469,7 +470,7 @@ func _check_live_shot_bits_player_route() -> void:
 	_t.check("real raised Tally husk strike inherits live heat and split",
 		s1["struck"] and s1["heated"] and s1["split"], str(s1))
 
-	var scrap_heat := _take_off("arc_coil")
+	var scrap_heat := TakeOff.part(_game.run, _game.build, "arc_coil")
 	_t.check("scrapping arc_coil leaves grounding_spike dormant in run parts",
 		scrap_heat and "grounding_spike" in _game.run.parts, "")
 	var s2 := _drive_strike_pair(h)
@@ -477,11 +478,11 @@ func _check_live_shot_bits_player_route() -> void:
 		s2["struck"] and not s2["heated"] and s2["split"], str(s2))
 
 	_t.eq("Packed a Spare grants a second Double Feed", _game.run.parts.count("double_feed"), 2)
-	var spare := _take_off("double_feed")
+	var spare := TakeOff.part(_game.run, _game.build, "double_feed")
 	var first := _drive_strike_pair(h)
 	_t.check("the crew still splits with one Double Feed left",
 		spare and _game.run.parts.count("double_feed") == 1 and first["struck"] and first["split"], str(first))
-	var scrap_split := _take_off("double_feed")
+	var scrap_split := TakeOff.part(_game.run, _game.build, "double_feed")
 	var s3 := _drive_strike_pair(h)
 	_t.check("active husk drops split when the last Double Feed is scrapped",
 		scrap_split and s3["struck"] and not s3["heated"] and not s3["split"], str(s3))
@@ -509,9 +510,9 @@ func _check_live_shot_bits_player_route() -> void:
 		ex1["severed"] and ex1["hit"] and ex1["heated"] and ex1["split"], str(ex1))
 
 	var hx2 := _raise_one_chaser(3.0)
-	var sc_e1 := _take_off("arc_coil")
+	var sc_e1 := TakeOff.part(_game.run, _game.build, "arc_coil")
 	for copy in _game.run.parts.count("double_feed"):
-		var scrapped := _take_off("double_feed")
+		var scrapped := TakeOff.part(_game.run, _game.build, "double_feed")
 		_t.check("scrap Double Feed before expiry", scrapped)
 	var ex2 := _drive_expiry_pair(hx2)
 	_t.check("expiry Severance Blast drops heat and split after scrapping on already-raised husk",
@@ -531,7 +532,7 @@ func _check_live_shot_bits_player_route() -> void:
 	_game.run.add_part("arc_coil", "gate")
 	var hr := _raise_one_chaser(3.0)
 	var r1 := _drive_strike_pair(hr)
-	var _off := _take_off("arc_coil")
+	var _off := TakeOff.part(_game.run, _game.build, "arc_coil")
 	var r2 := _drive_strike_pair(hr)
 	_t.check("tl_plate_rack active husk heats before scrap and stops after scrap",
 		r1["struck"] and r1["heated"] and r2["struck"] and not r2["heated"],
@@ -552,13 +553,13 @@ func _check_live_shot_bits_player_route() -> void:
 	_t.check("bolt-weapon combat.shot_bits() is nonzero before raise",
 		ShotBits.has(_combat.shot_bits(), ShotBits.bit("heat")))
 	var hb := _raise_one_chaser(3.0)
-	var _off_2 := _take_off("arc_coil")
+	var _off_2 := TakeOff.part(_game.run, _game.build, "arc_coil")
 	_t.eq("bolt-weapon combat.shot_bits() clears to 0 after scrap", _combat.shot_bits(), 0)
 	var b_strike := _drive_strike_pair(hb)
 	_husks.reset()
 	_game.run.add_part("arc_coil", "gate")
 	var hb_exp := _raise_one_chaser(3.0)
-	var _off_3 := _take_off("arc_coil")
+	var _off_3 := TakeOff.part(_game.run, _game.build, "arc_coil")
 	var b_exp := _drive_expiry_pair(hb_exp)
 	_player.abilities.fit(ClassDef.by_id("tally"))
 	_t.check("nonzero combat.shot_bits() at raise never sticks after scrap on strike or expiry",
@@ -656,9 +657,3 @@ func _check_clean_reset() -> void:
 	_combat._start_attempt()
 	_t.eq("attempt boundary clears all husks, wrecks, and ally budget",
 		[_husks.active_count(), _husks.wrecks.size(), AttackBudget.ally_attackers(_game.get_tree())], [0, 0, 0])
-
-
-func _take_off(id: String) -> bool:
-	var held: bool = _game.run.remove_part(id)
-	_game.build.recompute()
-	return held

@@ -8,6 +8,7 @@ const BuildSheet := preload("res://src/build/build_sheet.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
+const TakeOff := preload("res://tests/support/take_off.gd")
 
 # SI5 stat cache (W13-INTEGRATION-3 SI5). Parts declare the stat categories they touch
 # (stat_touches); the build's cache refolds only those categories on pickup and respec.
@@ -129,8 +130,7 @@ func _drive_tick() -> void:
 		# Respec as a swap at a rack does: the part leaves run.parts and the build recomputes.
 		_allow("respec")
 		_respec_frame = Engine.get_physics_frames()
-		run.remove_part("long_spool")
-		_build.recompute()
+		var _spool_off := TakeOff.part(run, _build, "long_spool")
 	elif _ticks == RETRY_TICK:
 		# A retry restores the stage-start part list: a respec back to it.
 		_allow("respec")

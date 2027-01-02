@@ -32,6 +32,7 @@ const Consumables := preload("res://src/build/consumables.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const TakeOff := preload("res://tests/support/take_off.gd")
 
 const DT := 1.0 / 60.0
 
@@ -740,12 +741,6 @@ func _check_attempt_reset_hygiene() -> void:
 		had_pending and _combat.det_cord_pending() == 0 and not _combat.live_bus_charged())
 
 
-# A part leaves the ball when another takes its place at a rack.
-func _take_off(id: String) -> void:
-	_game.ctx.run.remove_part(id)
-	_build.recompute()
-
-
 func _check_dormant_evolution_grapple_mutations() -> void:
 	var run = _game.ctx.run
 	run.parts.clear()
@@ -768,7 +763,7 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 		"parts=%s slots=%s chain=%s" % [run.parts, live_slots, _player.chain.active_mutations()])
 
 	# Taking the first ingredient off puts storm_mast dormant and removes live_bus everywhere.
-	_take_off("focus_lens")
+	var _lens_off := TakeOff.part(run, _build, "focus_lens")
 	var dorm1_slots: Dictionary = _combat.active_grapple_mutations()
 	var dorm1_readout: Array = BuildReadout.describe(run.parts).get("grapple_mutations", [])
 	var ball_at: Vector3 = _player.ball_position()
@@ -795,7 +790,7 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 		"parts=%s slots=%s chain=%s charged=%s" % [run.parts, dorm1_slots, _player.chain.active_mutations(), dorm1_charged])
 
 	# Take the second ingredient off too, then restore only the first: stays dormant while second is missing.
-	_take_off("live_line")
+	var _line_off := TakeOff.part(run, _build, "live_line")
 	var dorm2_slots: Dictionary = _combat.active_grapple_mutations()
 	run.add_part("focus_lens", "fabricator")
 	var partial_slots: Dictionary = _combat.active_grapple_mutations()
@@ -834,7 +829,7 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 	run.add_part("focus_lens", "gate")
 	run.add_part("live_line", "gate")
 	var contested_before: String = String((_combat.active_grapple_mutations().get("head", {}) as Dictionary).get("id", ""))
-	_take_off("focus_lens")
+	var _lens_off_again := TakeOff.part(run, _build, "focus_lens")
 	var contested_fallback: String = String((_combat.active_grapple_mutations().get("head", {}) as Dictionary).get("id", ""))
 	var chain_fallback: String = String(_player.chain.active_mutations().get("head", ""))
 	run.add_part("focus_lens", "fabricator")
@@ -871,7 +866,7 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 			if not Parts.def(ing).patterns.is_empty() or Parts.rarity_of(ing) == "relic":
 				continue
 			checked += 1
-			_take_off(ing)
+			var _ing_off := TakeOff.part(run, _build, ing)
 			var after_scrap: Dictionary = _combat.active_grapple_mutations()
 			if not (evo in run.parts) or not after_scrap.is_empty() \
 					or _build.effects.has_grapple_mutation(mid) or not _player.chain.active_mutations().is_empty():

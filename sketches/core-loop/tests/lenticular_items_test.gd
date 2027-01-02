@@ -21,6 +21,7 @@ const RewardView := preload("res://src/ui/reward_view.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
 const NixieRail := preload("res://src/ui/nixie_rail.gd")
 const T := preload("res://tests/support/t.gd")
+const TakeOff := preload("res://tests/support/take_off.gd")
 
 
 func _initialize() -> void:
@@ -340,14 +341,9 @@ func _fight(t) -> void:
 	await process_frame
 
 
-func _take_off(build, run, id: String) -> void:
-	run.remove_part(id)
-	build.recompute()
-
-
 func _check_dormant_partner_wire(t, game) -> void:
 	var build = game.build
-	var run = game.run
+	var run: RunState = game.run
 	run.parts.clear()
 	run.clear_consumables()
 	build.makers.reset()
@@ -366,7 +362,7 @@ func _check_dormant_partner_wire(t, game) -> void:
 
 	# Take overcharge_coil off, as a swap at a rack does -> command_grid dormant; unrelated offer matches live-only oracle,
 	# while offering the missing ingredient legitimately lights up because buying it revives command_grid.
-	_take_off(build, run, "overcharge_coil")
+	var _overcharge_coil_off := TakeOff.part(run, build, "overcharge_coil")
 	var coil_offer := "overcharge_coil"
 	var dormant_arc := RewardView.partner_wire({"part": arc_offer, "held": run.parts})
 	var oracle_arc := RewardView.partner_wire({"part": arc_offer, "held": ["cap_relay"]})
@@ -380,7 +376,7 @@ func _check_dormant_partner_wire(t, game) -> void:
 		"parts=%s dorm=%s oracle=%s revive=%s hex=%s" % [run.parts, dormant_arc, oracle_arc, revive_preview, revive_hex])
 
 	# Take the second ingredient off -> both ingredients missing; single ingredient only hints.
-	_take_off(build, run, "cap_relay")
+	var _cap_relay_off := TakeOff.part(run, build, "cap_relay")
 	var both_missing_arc := RewardView.partner_wire({"part": arc_offer, "held": run.parts})
 	var empty_oracle_arc := RewardView.partner_wire({"part": arc_offer, "held": []})
 	var both_missing_coil := RewardView.partner_wire({"part": coil_offer, "held": run.parts})
@@ -417,7 +413,7 @@ func _check_dormant_partner_wire(t, game) -> void:
 	build.recompute(true)
 	run.add_part("spiral_wave", "fabricator")
 	run.add_part("loose_trigger", "fabricator")
-	_take_off(build, run, "loose_trigger")
+	var _loose_trigger_off := TakeOff.part(run, build, "loose_trigger")
 	var trig_offer := "loose_trigger"
 	var bs_dormant_arc := RewardView.partner_wire({"part": arc_offer, "held": run.parts})
 	var bs_oracle_arc := RewardView.partner_wire({"part": arc_offer, "held": ["spiral_wave"]})

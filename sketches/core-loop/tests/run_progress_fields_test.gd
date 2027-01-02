@@ -126,7 +126,10 @@ func _initialize() -> void:
 	_t.eq("no excuse is out of date", NOT_KEPT.keys().filter(func(key): return not key in _fields(RunState)), [])
 	_t.check("a new field that nobody thought of is found", "forgotten: no sample" in _lost(Grown), str(_lost(Grown)))
 	# A run saved before the old shop and carrying a core left the game still names them.
-	var old: Dictionary = JSON.parse_string(JSON.stringify(_fresh(RunState).to_now_doc(null), "", true, true))
-	(old["run"] as Dictionary).merge({"scrap_ingots": {"1": 2}, "brew": 2, "brew_stage": 1, "carried_core": "tl_core", "core_seat": "tl_core", "arrived_core": "tl_core"})
-	_t.check("a run that names what left the game is still taken up", bool(_fresh(RunState).take_up_now(old)), str(RunState.validate_now_doc(old)))
+	var saved: RunState = _fresh(RunState)
+	var old: Dictionary = JSON.parse_string(JSON.stringify(saved.to_now_doc(null), "", true, true))
+	var inner: Dictionary = old["run"]
+	inner.merge({"scrap_ingots": {"1": 2}, "brew": 2, "brew_stage": 1, "carried_core": "tl_core", "core_seat": "tl_core", "arrived_core": "tl_core"})
+	var next: RunState = _fresh(RunState)
+	_t.eq("a run that names what left the game is still taken up", next.take_up_now(old), true)
 	quit(_t.verdict())

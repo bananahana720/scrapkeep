@@ -8,6 +8,7 @@ const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const CausePlate := preload("res://src/ui/cause_plate.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const TakeOff := preload("res://tests/support/take_off.gd")
 
 # Waking a told-on-wake maker trick says so (world 1 design pass, 9 Nov: "Finishing a part set
 # shows nothing"; the former three-part sets are maker tricks since systems audit pass D). The
@@ -108,8 +109,7 @@ func _check() -> void:
 	_t.check("the first showing ever is the card", banner.last_style == "card" and banner.profile.discovered("set:" + SET),
 		"style '%s'" % banner.last_style)
 	run.add_part(FOURTH, "test")
-	run.remove_part(WIRE[1])
-	build.recompute()
+	var _wire_off := TakeOff.part(run, build, WIRE[1])
 	run.add_part(WIRE[1], "test")
 	_t.check("a third piece and a re-bought piece raise nothing more", _raised.size() == 1, "raised %d" % _raised.size())
 	# A resume or retry: the woken list starts again and the held parts recompute with no gain.

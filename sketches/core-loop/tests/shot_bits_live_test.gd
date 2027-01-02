@@ -5,6 +5,7 @@ const ShotBits := preload("res://src/build/shot_bits.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const PartDef := preload("res://src/build/part_def.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
@@ -12,6 +13,7 @@ const BuildReadout := preload("res://src/ui/build_readout.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const Palette := preload("res://src/core/palette.gd")
+const TakeOff := preload("res://tests/support/take_off.gd")
 
 # Shot bits in live combat (design-v3/ABILITY-MUTATIONS.md B1 to B4, units U1 and U2): the
 # build's held parts make the shot's bits, a player's own weapon press carries them, a proc
@@ -154,10 +156,10 @@ func _check_dormant_evolutions() -> void:
 		var pair: Array = all[into]
 		for missing in 2:
 			_hold([pair[0], pair[1], into], ShotBits.ALL)
-			if not Parts.def(pair[missing]).patterns.is_empty() or Parts.rarity_of(pair[missing]) == "relic":
+			var leaving: String = pair[missing]
+			if not (Parts.def(leaving) as PartDef).patterns.is_empty() or Parts.rarity_of(leaving) == "relic":
 				continue
-			_game.run.remove_part(pair[missing])
-			_build().recompute()
+			var _left := TakeOff.part(_game.run, _build(), leaving)
 			var remaining := [pair[1 - missing]]
 			for live in range(ShotBits.ALL + 1):
 				_game.tuning.set_value("shot_bits_live", live)
