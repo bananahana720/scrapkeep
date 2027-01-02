@@ -7001,12 +7001,11 @@ var _said_hits := {}
 var _said_at := -1.0
 
 
-func _hit_is_said(enemy: Node3D, kind: String, force: float) -> bool:
+func _hit_is_said(kind: String, force: float) -> bool:
 	if _said_at != clock:
 		_said_at = clock
 		_said_hits.clear()
-	var own: StringName = &"vault" if is_instance_valid(enemy) and enemy.get(&"kind") == "vault" else &""
-	var saying := [kind, force >= MixRows.HARD_BLOW_FORCE, own]
+	var saying := [kind, force >= MixRows.HARD_BLOW_FORCE]
 	if _said_hits.has(saying):
 		return true
 	_said_hits[saying] = true
@@ -7024,14 +7023,16 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		if force >= MixRows.HARD_BLOW_FORCE:
 			_land_hard_blow()
 	_answer_armour(enemy, shot)
-	if _hit_is_said(enemy, kind, force):
+	# The notes of a vault have no gap, each one rises.
+	var vault: bool = is_instance_valid(enemy) and enemy.get("kind") == "vault"
+	if not vault and _hit_is_said(kind, force):
 		return
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
 			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
 			play("enemy_struck", -11.0, Harmony.ratio(syn_step), "SFX", "synergy_hit", -1, shot)
 		return
-	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
+	if vault:
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
 		return
 	var contact := kind in ["stomp", "ram", "slam"]

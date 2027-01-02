@@ -66,10 +66,18 @@ func _run() -> void:
 	_t.eq("a ram that lands after all the shots is heard whole", ram.heard.filter(func(cue: String) -> bool: return cue not in both.heard), [])
 	_t.eq("its light is as strong as alone", both.light, ram.light)
 	_t.eq("its kick is as strong as alone", snappedf(both.kick, 0.001), snappedf(ram.kick, 0.001))
+	# The force of a ram is its speed: this one is soft, the next is hard.
+	await _blows([["ram", 0]])
+	_t.check("a soft ram leaves the music alone", not _music_ducks())
+	await _blows([["ram", 0], ["ram", 1, 50.0]])
+	_t.check("a hard ram after a soft one still pushes the music down", _music_ducks())
+	_pack[0].kind = "vault"
+	var vault := await _blows([["cannon", 0], ["cannon", 0], ["cannon", 0]])
+	_t.eq("every shot on a vault sounds its note", vault.heard, ["vault_rise", "vault_rise", "vault_rise"])
 	quit(_t.verdict())
 
 
-# `blows` are [kind, which machine]. They all land in one tick.
+# `blows` are [kind, which machine, how hard]. They all land in one tick.
 func _blows(blows: Array) -> Dictionary:
 	# Long enough for a chain of the ball's hits to end.
 	for i in 170:
@@ -87,8 +95,14 @@ func _blows(blows: Array) -> Dictionary:
 		enemy.hp = HEALTH
 	var rest: Vector3 = _game.camera.kick_offset()
 	for blow: Array in blows:
-		_game.combat.strike(_pack[blow[1]], blow[0], 30.0)
+		_game.combat.strike(_pack[blow[1]], blow[0], blow[2] if blow.size() > 2 else 30.0)
 	juice.flush()
 	var heard: Array = audio.cue_log.filter(func(cue: Array) -> bool: return cue[2] == "now").map(func(cue: Array) -> String: return cue[1])
 	return {"heard": heard, "light": _game.presentation.vfx.hit_light.rank(), "kick": (_game.camera.kick_offset() - rest).length(),
 		"lost": _pack.map(func(enemy: Node3D) -> float: return snappedf(HEALTH - enemy.hp, 0.01))}
+
+
+# A push of the music is not given again within its gap, so the answer tells whether the last blow gave one.
+func _music_ducks() -> bool:
+	var audio: GameAudio = _game.presentation.audio
+	return not audio.music_dsp.kick(audio.fight_mix()["kick"])
