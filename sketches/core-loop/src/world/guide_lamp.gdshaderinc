@@ -8,8 +8,6 @@ uniform float run_phase = 0.0;
 uniform float pulse_amp = 1.0;
 uniform float emit_peak = 2.6;
 uniform float emit_idle = 0.62;
-// Above 0 while a ball comes at the hoop from the wrong side.
-uniform float called = 0.0;
 
 varying float v_is_bulb;
 varying float v_along;
@@ -39,7 +37,7 @@ Lamp lamp(float is_bulb, float along) {
 	float d = abs(fract(along - run_phase + 0.5) - 0.5);
 	float chase = (1.0 - smoothstep(0.0, 0.14, d)) * pulse_amp;
 	// Even between chases, bulbs keep a warm filament glow visible from behind the takeoff hoop.
-	float energy = (emit_idle + (emit_peak - emit_idle) * chase) * (1.0 + called);
+	float energy = emit_idle + (emit_peak - emit_idle) * chase;
 	vec3 glass = mix(bulb_base.rgb * 0.90, vec3(1.0, 0.96, 0.86), chase * 0.60);
 	return Lamp(glass, 0.16, 0.0, glass * energy);
 }

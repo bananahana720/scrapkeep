@@ -47,6 +47,9 @@ static func comes_wrong(ball: Vector3, velocity: Vector3, from: Vector3, to: Vec
 	if velocity.length() < STANDS_MPS or ball.distance_to(from) > SHOWS_M:
 		return false
 	var heads := _level(Vector3.ZERO, velocity)
+	# A cable straight up or down takes a ball from every side.
+	if _level(from, to) == Vector3.ZERO:
+		return false
 	return heads.dot(_level(ball, from)) > HEADS_FOR and heads.dot(_level(from, to)) < ALONG
 
 

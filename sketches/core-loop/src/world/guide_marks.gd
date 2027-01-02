@@ -50,19 +50,6 @@ const WORLD_LOOKS := {
 const LAMP_SPACING_M := 8.5
 const LAMP_MAX_COUNT := 26
 const LAMP_IDLE := 0.62
-# An arrow stands upright over the hoop and points the way the cable runs. Whoever comes from the side sees all of it, whoever
-# comes along the cable sees only its edge. In the hoop's radius: how long it is, and how high its middle is over the hoop's.
-const VANE_LONG := 1.5
-const VANE_UP := 1.72
-const VANE_THICK := 0.03
-# Its half outline, from the tip to the tail, on a length of 1. The pale face lies within the dark plate.
-const VANE_PLATE: Array[Vector2] = [Vector2(0.5, 0.0), Vector2(0.1, 0.27), Vector2(0.1, 0.12), Vector2(-0.3, 0.12), Vector2(-0.42, 0.24), Vector2(-0.56, 0.24), Vector2(-0.44, 0.0)]
-const VANE_FACE: Array[Vector2] = [Vector2(0.43, 0.0), Vector2(0.14, 0.195), Vector2(0.14, 0.08), Vector2(-0.32, 0.08), Vector2(-0.44, 0.2), Vector2(-0.49, 0.2), Vector2(-0.39, 0.0)]
-# A ball that comes from the wrong side is called: how fast the lamps brighten, how long they stay so, and how much.
-const CALL_S := 0.2
-const CALLED_S := 2.5
-const CALL_PEAK := 2.5
-const VANE_LIT := 1.2
 const LANDING_SEGS := 36
 const LANDING_RINGS := 5
 const LANDING_LIFT_M := 0.08
@@ -241,12 +228,6 @@ func cable(id: String, from: Vector3, to: Vector3, spec := {}) -> Node3D:
 	_range_part(mmi, VIEW_END_M)
 	LampFade.attach_lamps(mmi, places, shares)
 	holder.add_child(mmi)
-	# What hangs from above has no room over it.
-	if spec.has("radius") and not spec.get("hung", false):
-		var vane := _vane(from, to, float(spec["radius"]), look)
-		holder.add_child(vane)
-		holder.set_meta("vane", vane.mesh.surface_get_material(1))
-		HoopFade.attach_beam(vane, VANE_LONG * 0.25 * float(spec["radius"]), Vector3.RIGHT * 0.01)
 	_lamp_mats.append(mat)
 	# Physical arrival bell bumper fitting where the flat ring used to float.
 	var bumper := MeshInstance3D.new()
@@ -261,80 +242,6 @@ func cable(id: String, from: Vector3, to: Vector3, spec := {}) -> Node3D:
 	holder.add_child(bumper)
 	add_child(holder)
 	return holder
-
-
-func _vane(from: Vector3, to: Vector3, radius: float, look: Dictionary) -> MeshInstance3D:
-	var plate := StandardMaterial3D.new()
-	plate.albedo_color = look["lamp_steel"]
-	plate.roughness = 0.7
-	var face := StandardMaterial3D.new()
-	face.albedo_color = look["chalk"]
-	face.roughness = 0.8
-	face.emission_enabled = true
-	face.emission = look["lamp_bulb"]
-	face.emission_energy_multiplier = 0.0
-	var long := VANE_LONG * radius
-	var mesh := ArrayMesh.new()
-	_add_sheet(mesh, VANE_PLATE, long, VANE_THICK * long, plate)
-	_add_sheet(mesh, VANE_FACE, long, VANE_THICK * long * 1.5, face)
-	var view := MeshInstance3D.new()
-	view.name = "WayVane"
-	view.mesh = mesh
-	view.position = from + Vector3.UP * VANE_UP * radius
-	# Its length lies along the model's x axis.
-	view.basis = Basis.looking_at(Vector3(to.x - from.x, 0.0, to.z - from.z)) * Basis(Vector3.UP, PI * 0.5)
-	_range_part(view, VIEW_END_M)
-	return view
-
-
-# A flat sheet stood on edge: both sides and the rim. `half` is the upper half of its outline.
-static func _add_sheet(mesh: ArrayMesh, half: Array[Vector2], long: float, thick: float, paint: Material) -> void:
-	var outline := PackedVector2Array()
-	for p in half:
-		var _more := outline.append(p * long)
-	for i in range(half.size() - 2, 0, -1):
-		var _more := outline.append(Vector2(half[i].x, -half[i].y) * long)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var inside := Geometry2D.triangulate_polygon(outline)
-	for side: float in [1.0, -1.0]:
-		st.set_normal(Vector3.BACK * side)
-		for i in range(0, inside.size(), 3):
-			for k: int in [0, 2, 1] if (_turns_left(outline, inside, i) == (side > 0.0)) else [0, 1, 2]:
-				var p := outline[inside[i + k]]
-				st.add_vertex(Vector3(p.x, p.y, thick * 0.5 * side))
-	for i in outline.size():
-		var a := outline[i]
-		var b := outline[(i + 1) % outline.size()]
-		st.set_normal(Vector3(b.y - a.y, a.x - b.x, 0.0).normalized() * (1.0 if Geometry2D.is_polygon_clockwise(outline) == false else -1.0))
-		var corners := [Vector3(a.x, a.y, thick * 0.5), Vector3(a.x, a.y, -thick * 0.5), Vector3(b.x, b.y, -thick * 0.5), Vector3(b.x, b.y, thick * 0.5)]
-		var order := [0, 2, 1, 0, 3, 2]
-		if Geometry2D.is_polygon_clockwise(outline):
-			order.reverse()
-		for k: int in order:
-			st.add_vertex(corners[k])
-	st.set_material(paint)
-	var _done := st.commit(mesh)
-
-
-static func _turns_left(outline: PackedVector2Array, inside: PackedInt32Array, i: int) -> bool:
-	var a := outline[inside[i]]
-	return (outline[inside[i + 1]] - a).cross(outline[inside[i + 2]] - a) > 0.0
-
-
-# Brightens the running lamps and the arrow while a ball comes from the wrong side, and for a moment after.
-func call_in(holder: Node3D, wrong: bool, delta: float) -> void:
-	var left: float = CALLED_S if wrong else maxf(0.0, holder.get_meta("called_s", 0.0) - delta)
-	var was: float = holder.get_meta("call", 0.0)
-	var now := move_toward(was, float(left > 0.0), delta / CALL_S)
-	holder.set_meta("called_s", left)
-	if now == was:
-		return
-	holder.set_meta("call", now)
-	var mat: ShaderMaterial = holder.get_meta("lamps")
-	_set_both(mat, "called", now * (1.0 if FlashGuard.on else CALL_PEAK))
-	if holder.has_meta("vane"):
-		(holder.get_meta("vane") as StandardMaterial3D).emission_energy_multiplier = now * (0.5 if FlashGuard.on else VANE_LIT)
 
 
 # The bell at the end of the cable whose marks `holder` has. Null without marks.
