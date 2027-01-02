@@ -1391,7 +1391,7 @@ static func _hero(holder: Node3D, inst: Dictionary, kit: Dictionary) -> void:
 		view.transform = tr
 		view.custom_aabb = PropKicks.centred_bounds(mesh.get_aabb(), Vector3.ZERO)
 		_ranges(view, levels(ends, HERO_MARGIN_M)[lod], HERO_MARGIN_M)
-		_tag(view, inst, lod, lod == 0)
+		_tag(view, inst, lod, lod < 2)
 		holder.add_child(view)
 
 
