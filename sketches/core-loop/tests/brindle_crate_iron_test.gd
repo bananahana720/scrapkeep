@@ -37,6 +37,7 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.ctx.calm = true
 	Harness.start_run(_game)
+	@warning_ignore("unsafe_method_access")
 	_game.events.player_hit.connect(func(_amount: float, _source: String) -> void: _hits += 1)
 	for hz in [60, 90, 120]:
 		_ride(hz)

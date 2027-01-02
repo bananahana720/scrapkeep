@@ -923,8 +923,8 @@ func _marked_hit(source: String) -> bool:
 	if spares() or not ctx.run.big_hit(source, ChallengeDials.damage("brindle", 1.0, phase)):
 		return false
 	_hit_at = clock
-	# A hit that took the last health has ended the fight already.
-	if ctx.flow.in_play() and is_instance_valid(ship):
+	# A hit that took the last health has ended the fight already, and he is gone.
+	if is_instance_valid(ship):
 		_hold_back()
 	return true
 
@@ -936,7 +936,12 @@ func spares() -> bool:
 # What still warns and would land too soon is taken back: the other arm, a ring, a bank. Nothing new is marked that would.
 func _hold_back() -> void:
 	var until := _hit_at + DamageRule.BOSS_SPARES_S
-	for mark: Hazard in hazards.filter(_lands_before.bind(until)):
+	for item: Variant in hazards.duplicate():
+		if not is_instance_valid(item) or not item is Hazard:
+			continue
+		var mark: Hazard = item
+		if mark.state != Hazard.WARN or clock + mark.seconds_until_live() >= until:
+			continue
 		var arm := _cranes.find_custom(func(c: Dictionary) -> bool: return c.get("hazard") == mark)
 		if arm >= 0:
 			_stop_crane(arm, 0.0)
@@ -951,10 +956,6 @@ func _hold_back() -> void:
 		_reprise["at"] += later
 		_reprise["cue_at"] += later
 		_next_attack += later
-
-
-func _lands_before(mark: Node, until: float) -> bool:
-	return is_instance_valid(mark) and mark is Hazard and mark.state == Hazard.WARN and clock + mark.seconds_until_live() < until
 
 
 func _crane_warn() -> float:

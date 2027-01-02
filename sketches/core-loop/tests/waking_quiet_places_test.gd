@@ -23,6 +23,7 @@ var crossed := 0
 func _judge() -> void:
 	game.events.boss_attack_telegraphed.connect(func(_id: String, _seconds: float) -> void: _came())
 	# The arm throws the ball ahead of itself, so a ball it hits is often never passed.
+	@warning_ignore("unsafe_method_access")
 	game.events.player_hit.connect(func(_amount: float, _source: String) -> void: _came())
 	var quiet: Array[String] = []
 	for floor_number: int in [1, 2, 3]:

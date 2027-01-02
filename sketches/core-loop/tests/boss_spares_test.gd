@@ -13,6 +13,8 @@ extends SceneTree
 # or rides the climb, harder shifts, a reeling boss, two blows either side of a phase change, and marks that touch a
 # spared ball without counting.
 
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "unsafe_call_argument")
+
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
