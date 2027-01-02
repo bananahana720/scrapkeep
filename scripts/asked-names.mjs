@@ -545,15 +545,18 @@ export function stillAsked(
     for (const asker of only ?? naming.get(name)) {
       const text = texts.get(asker);
       if (!naming.get(name).has(asker) || !text.includes(loadedBy)) continue;
-      // quirk: a bought-in plugin cannot ask for a name of ours; the same word there is its own, often compiled, method.
-      if (asker.startsWith(addons) && !file.startsWith(addons)) continue;
       if (asker === file || declaring.get(asker).has(name) || !ask.test(text)) continue;
+      // quirk: the same word in a bought-in plugin is its own, often compiled, method unless it asks this very script.
+      const foreign = asker.startsWith(addons) && !file.startsWith(addons);
       const receivers = [...aliases(asker, file), ...(klass && !moved ? [klass] : [])];
       text.split("\n").forEach((line, index) => {
         if (!ask.test(line)) return;
         const code = bare(line);
         const loose =
-          !fromTest && !elsewhere && (ask.test(code) || /\bcall(?:_deferred)?\(/.test(code));
+          !fromTest &&
+          !foreign &&
+          !elsewhere &&
+          (ask.test(code) || /\bcall(?:_deferred)?\(/.test(code));
         // quirk: a name the game still declares somewhere is only surely lost when asked of this script.
         const direct = receivers.some((who) => new RegExp(`\\b${who}\\.${name}\\b`).test(code));
         if (direct || loose) found.push({ name, from: file, file: asker, line: index + 1 });
