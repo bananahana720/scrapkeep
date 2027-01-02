@@ -9,6 +9,7 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const GroundBlot := preload("res://src/combat/ground_blot.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -333,6 +334,7 @@ func _settle_in(art: Node3D) -> void:
 	for view in art.find_children("*", "GeometryInstance3D", true, false):
 		view.visibility_range_end = SIGHT_M
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		MachineShadow.turn(view, false)
 		_skin.append(view)
 		view.set_instance_shader_parameter(&"inst_lamp", -1.0)
 		if not _own_number:
@@ -1070,7 +1072,7 @@ func _cast(on: bool) -> void:
 		return
 	_casts = on
 	for view in _skin:
-		if is_instance_valid(view) and not view.get_meta("no_shadow", false):
+		if is_instance_valid(view) and not MachineShadow.turn(view, on) and not view.get_meta("no_shadow", false):
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

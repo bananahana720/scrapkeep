@@ -11,6 +11,7 @@ const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
@@ -380,6 +381,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body._give_bone = body.skeleton.find_bone(String(GIVES_WAY.get(kind_name, "")))
 	body._add_sockets()
 	parent.add_child(body)
+	MachineShadow.stand_in(body.skin, row.shadow)
 	body.settle()
 	return body
 
@@ -436,6 +438,7 @@ static func stock(kind_name: String) -> Dictionary:
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
+	row["shadow"] = MachineShadow.welded((built_scene.find_child("Machine*", true, false) as MeshInstance3D).mesh)
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
 	if parts_file != null:
