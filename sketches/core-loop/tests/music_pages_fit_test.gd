@@ -17,9 +17,13 @@ const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const T := preload("res://tests/support/t.gd")
+const Push := preload("res://tests/workshop/push.gd")
+const Bindings := preload("res://src/core/bindings.gd")
 
 const SIZES: Array[Vector2i] = [Vector2i(1231, 692), Vector2i(1280, 720), Vector2i(1920, 1080)]
 const STORE := "user://music_pages_fit_test/"
+# The rows of 40 px that a 720 px screen holds.
+const SCREENFUL := 18
 
 var _t := T.new("music_pages_fit_test")
 
@@ -58,6 +62,7 @@ func _run() -> void:
 	await _shelves(profile)
 	await _stations(profile)
 	await _radio_again(profile, radio)
+	await _pushed(profile)
 	for file: String in DirAccess.get_files_at(STORE):
 		DirAccess.remove_absolute(STORE.path_join(file))
 	DirAccess.remove_absolute(STORE)
@@ -232,3 +237,77 @@ func _named(control: Control) -> String:
 		return "list"
 	var words: String = (control as Button).text if control is Button else ""
 	return words if words != "" else String(control.get_class())
+
+
+# Every song heard, one playing: the page opens with a screenful of songs at most, the playing one among them, and the
+# focus stays on the page through real presses of the first rows by key, pad and mouse.
+func _pushed(everything: Profile) -> void:
+	# The pad's A reaches a button through the game's own bindings.
+	Bindings.register_actions()
+	root.content_scale_size = Vector2i(1280, 720)
+	var playing: String = TuneRows.ids()[0]
+	var radio := Radio.new()
+	radio.add_to(0, playing)
+	radio.station = Radio.MIXTAPE
+	radio.track = playing
+	var jukebox: Control = JukeboxPage.new()
+	root.add_child(jukebox)
+	jukebox.call("refresh", everything, playing)
+	jukebox.connect("sleeve_chosen", func(_id: String) -> void: jukebox.call("refresh", everything, playing))
+	await _press_rows("jukebox", jukebox, "sleeve", TuneRows.ids(), playing)
+	var page: Control = RadioPage.new()
+	root.add_child(page)
+	page.call("refresh", everything, radio)
+	page.connect("track_chosen", func(id: String, on_tape: bool) -> void:
+		if on_tape or not radio.add_to(0, id):
+			radio.remove_from(0, id)
+		page.call("refresh", everything, radio)
+		page.call("focus", on_tape, id))
+	await _press_rows("radio", page, "crate_row", RadioTakes.all_ids(), playing)
+
+
+func _press_rows(label: String, page: Control, row_of: String, songs: Array, playing: String) -> void:
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.call("focus_first")
+	await _three_frames()
+	var lost := PackedStringArray()
+	var opened := _listed(page, row_of, songs)
+	var presses := 0
+	for way: String in ["key", "pad", "mouse"]:
+		for at in 3:
+			# The buttons of the page's lists, however deep the list keeps them.
+			var list: Node = page.find_children("*", "ScrollContainer", true, false)[0]
+			var rows := list.find_children("*", "Button", true, false).filter(func(b: Button) -> bool:
+				return b.is_visible_in_tree() and b.focus_mode == Control.FOCUS_ALL)
+			var target: Button = rows[mini(at, rows.size() - 1)]
+			target.grab_focus()
+			await _three_frames()
+			var heard: Array[bool] = [false]
+			var note := func() -> void: heard[0] = true
+			target.pressed.connect(note)
+			if way == "key":
+				Push.key(root, KEY_ENTER)
+			elif way == "pad":
+				Push.pad(root, JOY_BUTTON_A)
+			else:
+				Push.click(root, target)
+			await _three_frames()
+			presses += int(heard[0])
+			var held := root.gui_get_focus_owner()
+			if held == null or not held.is_visible_in_tree() or not page.is_ancestor_of(held):
+				lost.append("%s row %d" % [way, at])
+				page.call("focus_first")
+	var on_air: Array = [page.call(row_of, playing)]
+	if page.has_method("tape_row"):
+		on_air.append(page.call("tape_row", playing))
+	_t.check("%s: opens with at most a screenful of songs" % label, opened <= SCREENFUL, "%d listed" % opened)
+	_t.check("%s: the playing song is listed" % label, on_air.any(func(row: Button) -> bool: return row != null and row.is_visible_in_tree()))
+	_t.eq("%s: all nine pushed presses reach their row" % label, presses, 9)
+	_t.check("%s: no pushed press loses the focus" % label, lost.is_empty(), ", ".join(lost))
+	page.free()
+
+
+func _listed(page: Control, row_of: String, songs: Array) -> int:
+	return songs.filter(func(id: String) -> bool:
+		var row: Button = page.call(row_of, id)
+		return row != null and row.is_visible_in_tree()).size()
