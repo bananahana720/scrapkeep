@@ -258,7 +258,7 @@ func _pilots_named() -> void:
 		if not row.has("pilot"):
 			continue
 		flown += 1
-		var pilot: String = ClassDef.by_id(String(row.pilot)).display_name
+		var pilot := String(ClassDef.by_id(String(row.pilot)).get("display_name"))
 		var words := pilot.split(" ")
 		if not String(row.text).contains(words[words.size() - 1]):
 			unnamed.append(id)

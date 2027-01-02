@@ -378,7 +378,6 @@ func _license_card(maker: String) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.name = "License_" + maker
 	card.focus_mode = Control.FOCUS_ALL
-	card.accessibility_name = String(MakerSets.SETS.get(maker, {}).get("name", maker.capitalize()))
 	card.accessibility_description = "%d of %d stamps" % [mini(stamps, WorkOrders.LICENSE_STAMPS_MAX), WorkOrders.LICENSE_STAMPS_MAX]
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.custom_minimum_size = Vector2(440.0, 0.0)
@@ -394,6 +393,7 @@ func _license_card(maker: String) -> PanelContainer:
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(head)
 	var name_lbl := UiDraw.label(UiTokens.LABEL, Palette.AMBER if tier > 0 else Palette.SAND, String(MakerSets.SETS.get(maker, {}).get("name", maker.capitalize())), HORIZONTAL_ALIGNMENT_LEFT)
+	card.accessibility_name = name_lbl.text
 	var plaque := TextureRect.new()
 	var plaque_id := "lic_" + maker
 	plaque.texture = Icons.texture(plaque_id)
@@ -450,7 +450,10 @@ func _build_overrides_body() -> void:
 		box.add_theme_constant_override("separation", UiTokens.GAP_S)
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		PageShell.focus_ring_overlay(box)
-		box.add_child(_star("star", true) if open else Padlock.new())
+		if open:
+			box.add_child(_star("star", true))
+		else:
+			box.add_child(Padlock.new())
 		var desc := String(mrow.get("text", ""))
 		if not open:
 			desc = String(Achievements.row(String(mrow.get("grant", ""))).get("text", desc))
