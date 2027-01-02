@@ -487,8 +487,8 @@ export async function loadCheck(
   // quirk: the key is worked out before the engine starts, also when no proof counts: only a file that was read by then
   // quirk: can be seen to change during the run.
   const known = (kind, rel) => {
-    const key = orElse(null, () => inputs?.key(kind, rel));
-    return Boolean(key) && !all && !fresh && orElse(false, () => proofs.has(key));
+    const proof = orElse(null, () => inputs?.key(kind, rel));
+    return Boolean(proof) && !all && !fresh && orElse(false, () => proofs.has(proof));
   };
   const prove = (kind, scripts) =>
     orElse(null, () => {
