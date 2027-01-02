@@ -2488,9 +2488,9 @@ func _kick_arrow(at: Vector3) -> Dictionary:
 	var t := clampf(_kick["age"] / _kick["life"], 0.0, 1.0)
 	var near := Indicator.TOOLS
 	if MotionPrefs.reduced_motion:
-		return _aim_cone(at, _kick["dir"], _kick["reach"])
+		return _aim_cone(at, _kick["dir"], _kick["reach"], {"brief": true})
 	var tip := lerpf(near + Indicator.HEAD.x, _kick["reach"], ease(minf(t * 3.0, 1.0), 0.4))
-	return _aim_cone(at, _kick["dir"], tip, {"clear": lerpf(near, tip - Indicator.HEAD.x, smoothstep(0.45, 1.0, t))})
+	return _aim_cone(at, _kick["dir"], tip, {"brief": true, "clear": lerpf(near, tip - Indicator.HEAD.x, smoothstep(0.45, 1.0, t))})
 
 
 func _on_kit_fact(kind: String, args: Array) -> void:

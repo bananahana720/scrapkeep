@@ -127,5 +127,13 @@ func _one_line() -> void:
 	for tone: Color in arrays[Mesh.ARRAY_COLOR]:
 		tones[tone.to_html(false)] = true
 	_check("the aim mark has its colour and a dark edge", tones.size() == 2, "%d colours" % tones.size())
+	# The ball between the lens and the head: an aim you hold stays, a push that only shows for a moment is left out.
+	mark.ball_at = func() -> Vector3: return Vector3(9.0, 3.0, 0.0)
+	for brief: bool in [false, true]:
+		mark.set_shape("bank", {"kind": "cone", "aim": true, "brief": brief, "apex": Vector3.ZERO, "dir": Vector3.RIGHT, "length": 9.0, "half_angle": 0.2, "clear": Indicator.TOOLS})
+		await process_frame
+		await process_frame
+		var surfaces := (mark.get_child(0) as MeshInstance3D).mesh.get_surface_count()
+		_check("behind the ball %s" % ("a push is left out" if brief else "an aim you hold is still drawn"), (surfaces == 0) == brief, "%d surfaces" % surfaces)
 	mark.free()
 	camera.free()

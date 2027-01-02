@@ -238,7 +238,7 @@ func _process(delta: float) -> void:
 	var drawn := [[], []]
 	for layer in shapes:
 		if draws(shapes[layer]):
-			if is_aim(shapes[layer]):
+			if shapes[layer].get("brief", false):
 				if not _head_clear(shapes[layer], TOOLS if was_out else TOOLS + HEAD_CLEAR):
 					continue
 				_head_out = true
@@ -396,6 +396,7 @@ func _lens_side(at: Vector3, dir: Vector3) -> Vector3:
 	return side.normalized() if side.length_squared() > 0.0001 else _cone_side(dir)
 
 
+# An arrow that only shows for a moment is left out where its head would be cut; an aim you hold stays, cut or not.
 # No part of the head lies within `room` of the ball or behind it, where own_mark.gdshader would cut it.
 func _head_clear(shape: Dictionary, room: float) -> bool:
 	var camera := get_viewport().get_camera_3d()
