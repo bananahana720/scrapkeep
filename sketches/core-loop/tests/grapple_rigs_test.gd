@@ -47,7 +47,7 @@ class StubPlayer extends Node3D:
 	var chain := ChainState.new()
 	var dunk := preload("res://src/combat/dunk.gd").new()
 	var pos := Vector3(0.0, 2.0, 0.0)
-	var vel := Vector3.ZERO
+	var state := {"velocity": Vector3.ZERO}
 
 	func setup_class(def: Resource) -> void:
 		class_def = def
@@ -81,7 +81,7 @@ class StubPlayer extends Node3D:
 			"aim": kit.aim,
 			"line_state": kit.line_state,
 			"shown_position": pos,
-			"velocity": vel,
+			"velocity": state.velocity,
 			"chain": chain.snapshot(),
 		}
 
@@ -570,7 +570,7 @@ func _check_cast(rate: int) -> void:
 	var stub := StubPlayer.new()
 	root.add_child(stub)
 	stub.setup_class(_class_by_id("demolitions_caster"))
-	stub.vel = Vector3(6, 0, 0)
+	stub.state.velocity = Vector3(6, 0, 0)
 	var events := GameEvents.new()
 	var camera := Camera3D.new()
 	root.add_child(camera)
@@ -645,7 +645,7 @@ func _check_cast(rate: int) -> void:
 	var frames := 0
 	while frames < rate and not view.post_ring.visible:
 		frames += 1
-		stub.pos += stub.vel * delta
+		stub.pos += stub.state.velocity * delta
 		view.step(delta)
 		rig.step(delta)
 		var vertices: PackedVector3Array = view.cable.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -665,7 +665,7 @@ func _check_cast(rate: int) -> void:
 		and view.post_ring.mesh.get_aabb().get_center().is_equal_approx(socket) and rig.head_node.global_position.is_equal_approx(socket) \
 		and view.bite_spark.visible and view.bite_spark.global_position.is_equal_approx(socket) and rig.actuator_state().fluke_deg == 0.0)
 	t.check("%d Hz throw leaves live physics alone" % rate, stub.kit.hooked and stub.kit.anchor == contact \
-		and is_equal_approx(stub.kit.rope, start.distance_to(contact)) and stub.vel == Vector3(6, 0, 0))
+		and is_equal_approx(stub.kit.rope, start.distance_to(contact)) and stub.state.velocity == Vector3(6, 0, 0))
 	for frame in roundi(rate * 0.1) - 1:
 		view.step(delta)
 		rig.step(delta)

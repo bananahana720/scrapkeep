@@ -36,6 +36,10 @@ const SCRAPS := [[Rect2(0.5, 0.75, 0.25, 0.25), 48, LEAF_M], [Rect2(0.0, 0.5, 0.
 const STEP_USEC := 2000
 const STANDS_A_STEP := 100
 const PATCHES_A_STEP := 40
+# The one value all plant paints read, and what it was last set to.
+const BALL := &"flora_ball"
+
+static var _told := Vector4.ZERO
 
 var _steps: Array[Callable] = []
 var _claims := {}
@@ -107,6 +111,8 @@ func _files_are_in() -> bool:
 
 
 func _exit_tree() -> void:
+	if _ball_radius > 0.0:
+		push_from(Vector3.ZERO, 0.0)
 	BackgroundLoads.drop_claims(_claims)
 
 
@@ -172,10 +178,24 @@ static func _tip(mesh: Mesh) -> Vector3:
 	return tip
 
 
-# The plants give way to the ball; a radius of 0 means there is none.
-func push_from(centre: Vector3, radius: float) -> void:
-	for material in _materials:
-		material.set_shader_parameter("ball", Vector4(centre.x, centre.y, centre.z, radius))
+# The plants give way to the ball; a radius of 0 means there is none. There is one ball, so all plants read one place:
+# a paint told by itself costs the renderer a write for each species.
+static func push_from(centre: Vector3, radius: float) -> void:
+	var now := Vector4(centre.x, centre.y, centre.z, radius)
+	if now == gives_way_to():
+		return
+	_told = now
+	RenderingServer.global_shader_parameter_set(BALL, now)
+
+
+# The ball as the paints have it: its middle, and its radius.
+static func gives_way_to() -> Vector4:
+	return _told
+
+
+static func reset_for_tests() -> void:
+	push_from(Vector3.ZERO, 0.0)
+	_told = Vector4.ZERO
 
 
 # A rolling ball passes: plants give way to it, a shrub it runs into at speed

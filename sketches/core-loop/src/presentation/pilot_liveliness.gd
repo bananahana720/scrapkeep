@@ -41,6 +41,9 @@ const VERLET_CHAINS := {
 	"curl.R": {"stiffness": 64.0, "damping": 7.2, "drive": 1.12, "max_rad": 0.38, "tip_m": 0.18},
 	"goggles": {"stiffness": 135.0, "damping": 13.5, "drive": 0.45, "max_rad": 0.08, "tip_m": 0.09},
 }
+# The loose parts, in the order in which they are stepped: the end of the tail hangs from its root.
+enum {TAIL_1, TAIL_2, EAR_L, EAR_R, CREST, CURL_L, CURL_R, GOGGLES, LOOSE}
+const PARTS: Array[String] = ["tail.01", "tail.02", "ear.L", "ear.R", "crest", "curl.L", "curl.R", "goggles"]
 
 # How much of its parent's turn a loose part leaves behind before its spring brings it after.
 const HANGS_BACK := {"tail.01": 0.55, "tail.02": 0.50, "ear.L": 0.60, "ear.R": 0.60, "crest": 0.45}
@@ -81,14 +84,18 @@ var _substep_accum := 0.0
 var _substep_count := 0
 var _step_clock := 0.0
 var _step_bucket := -1
-var _held_verlet := {}
-var _has_held := false
+# How far each loose part hangs off, a step before, what the picture shows of it, and the turn of its parent that it has
+# not followed yet.
+var _hangs := _none()
+var _hung := _none()
+var _shown_hang := _none()
+var _tug := _none()
+var _stiffness := _row_of("stiffness")
+var _damping := _row_of("damping")
+var _most := _row_of("max_rad")
+var _tip_m := _row_of("tip_m")
 
-var _verlet_pos := {}
-var _verlet_prev := {}
-var _tug: Dictionary[String, Vector2] = {}
 var _parent_was: Dictionary[String, Quaternion] = {}
-var _last_dome_radius_m := 0.0
 var _spring_sim: Node = null
 
 var _has_prev_xf := false
@@ -102,6 +109,16 @@ var _cable_side := 0.0
 var _handles: Dictionary[StringName, Dictionary] = {}
 var _controls := {}
 var _control_rest := {}
+
+
+static func _none() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var _full := out.resize(LOOSE)
+	return out
+
+
+static func _row_of(key: String) -> PackedFloat64Array:
+	return PackedFloat64Array(PARTS.map(func(part: String) -> float: return VERLET_CHAINS[part][key]))
 
 
 static func attach(pilot: Node, class_id := "") -> SkeletonModifier3D:
@@ -214,15 +231,13 @@ func reset_state() -> void:
 	_substep_count = 0
 	_step_clock = 0.0
 	_step_bucket = -1
-	_held_verlet.clear()
-	_verlet_pos.clear()
-	_verlet_prev.clear()
-	_tug.clear()
+	_shown_hang.fill(Vector2.ZERO)
+	_hangs.fill(Vector2.ZERO)
+	_hung.fill(Vector2.ZERO)
+	_tug.fill(Vector2.ZERO)
 	_parent_was.clear()
-	_last_dome_radius_m = 0.0
 	if _spring_sim != null and is_instance_valid(_spring_sim) and _spring_sim.has_method("reset"):
 		_spring_sim.call("reset")
-	_has_held = false
 	_has_prev_xf = false
 	_apply_cockpit_controls(0.0)
 
@@ -395,67 +410,52 @@ func _step_fixed_substep(
 		var interval := maxi(int(round(360.0 / hz)), 1)
 		var bucket := (_substep_count - 1) / interval
 		_step_clock = float(_substep_count) * h
-		if not _has_held or bucket != _step_bucket:
+		if bucket != _step_bucket:
 			_step_bucket = bucket
 			_latch_held_secondary()
 
 
 func _latch_held_secondary() -> void:
-	for chain_name in VERLET_CHAINS:
-		_held_verlet[chain_name] = _verlet_pos.get(chain_name, Vector2.ZERO)
-	_has_held = true
+	_shown_hang = _hangs.duplicate()
 
 
 func _step_verlet_chains(h: float, prof: Dictionary) -> void:
 	var breath := _breath_signal()
 	var sway := sin(_phase * 0.5 + 0.9) * deg_to_rad(1.6)
-	var ear_g := float(prof.get("ear_gain", 1.0))
-	var crest_g := float(prof.get("crest_gain", 0.8))
-	var gog_g := float(prof.get("goggles_gain", 0.8))
-	var tail_g := float(prof.get("tail_gain", 0.9))
+	var ear_g: float = prof.get("ear_gain", 1.0)
+	var crest_g: float = prof.get("crest_gain", 0.8)
+	var gog_g: float = prof.get("goggles_gain", 0.8)
+	var tail_g: float = prof.get("tail_gain", 0.9)
+	var back := _pushed_back()
+	var lifted := _secondary_lag * 0.65 + breath * deg_to_rad(3.0)
+	var ear_x := (_bounce * 0.55 - back * 0.45) * ear_g
+	var curl_x := (_bounce * 0.32 - back * 0.28) * ear_g
+	_hang(TAIL_1, h, (_bounce * 0.25 - back * 0.20) * tail_g, (sin(_phase * 1.5) * deg_to_rad(5.5) - _bank * 0.72) * tail_g)
+	var root := _hangs[TAIL_1]
+	_hang(TAIL_2, h, (_bounce * 0.35 - back * 0.28) * tail_g + root.x * 0.35, (sin(_phase * 1.5 - 0.55) * deg_to_rad(6.5) - _bank * 0.88) * tail_g + root.y * 0.35)
+	_hang(EAR_L, h, ear_x, (lifted + _bank * 0.35) * ear_g)
+	_hang(EAR_R, h, ear_x, (-lifted + _bank * 0.35) * ear_g)
+	_hang(CREST, h, (_secondary_lag * 0.50 + absf(back) * 0.85 + breath * deg_to_rad(2.5)) * crest_g, sway * crest_g * 0.5)
+	_hang(CURL_L, h, curl_x, (_secondary_lag * 0.45 + sway + _bank * 0.25) * ear_g)
+	_hang(CURL_R, h, curl_x, (-_secondary_lag * 0.45 + sway + _bank * 0.25) * ear_g)
+	_hang(GOGGLES, h, clampf((_bounce * 0.22 - back * 0.16) * gog_g, -deg_to_rad(2.5), deg_to_rad(2.5)), 0.0)
 
-	for chain_name in VERLET_CHAINS:
-		var spec: Dictionary = VERLET_CHAINS[chain_name]
-		var pos: Vector2 = _verlet_pos.get(chain_name, Vector2.ZERO)
-		var prev: Vector2 = _verlet_prev.get(chain_name, pos)
-		var target := Vector2.ZERO
-		match chain_name:
-			"tail.01":
-				target = Vector2((_bounce * 0.25 - _pushed_back() * 0.20) * tail_g, (sin(_phase * 1.5) * deg_to_rad(5.5) - _bank * 0.72) * tail_g)
-			"tail.02":
-				var p1: Vector2 = _verlet_pos.get("tail.01", Vector2.ZERO)
-				target = Vector2((_bounce * 0.35 - _pushed_back() * 0.28) * tail_g + p1.x * 0.35, (sin(_phase * 1.5 - 0.55) * deg_to_rad(6.5) - _bank * 0.88) * tail_g + p1.y * 0.35)
-			"ear.L":
-				target = Vector2((_bounce * 0.55 - _pushed_back() * 0.45) * ear_g, ((_secondary_lag * 0.65 + breath * deg_to_rad(3.0)) + _bank * 0.35) * ear_g)
-			"ear.R":
-				target = Vector2((_bounce * 0.55 - _pushed_back() * 0.45) * ear_g, (-(_secondary_lag * 0.65 + breath * deg_to_rad(3.0)) + _bank * 0.35) * ear_g)
-			"crest":
-				target = Vector2((_secondary_lag * 0.50 + absf(_pushed_back()) * 0.85 + breath * deg_to_rad(2.5)) * crest_g, sway * crest_g * 0.5)
-			"curl.L":
-				target = Vector2((_bounce * 0.32 - _pushed_back() * 0.28) * ear_g, (_secondary_lag * 0.45 + sway + _bank * 0.25) * ear_g)
-			"curl.R":
-				target = Vector2((_bounce * 0.32 - _pushed_back() * 0.28) * ear_g, (-_secondary_lag * 0.45 + sway + _bank * 0.25) * ear_g)
-			"goggles":
-				target = Vector2(clampf((_bounce * 0.22 - _pushed_back() * 0.16) * gog_g, -deg_to_rad(2.5), deg_to_rad(2.5)), 0.0)
 
-		var tug: Vector2 = _tug.get(chain_name, Vector2.ZERO)
-		if tug != Vector2.ZERO:
-			# The part stays where it was while its parent turns on: both places shift, its own speed does not.
-			var share := tug * (1.0 - exp(-h / TUG_S))
-			_tug[chain_name] = tug - share
-			pos -= share
-			prev -= share
-
-		var vel := (pos - prev) / h
-		var k := float(spec.stiffness)
-		var d := float(spec.damping)
-		var acc := (target - pos) * k - vel * d
-		var next := pos + (pos - prev) + acc * (h * h)
-		var max_r := float(spec.max_rad)
-		if next.length() > max_r:
-			next = next.normalized() * max_r
-		_verlet_prev[chain_name] = pos
-		_verlet_pos[chain_name] = next
+# One step of one loose part on its spring, towards where it would hang.
+func _hang(part: int, h: float, to_x: float, to_y: float) -> void:
+	var pos := _hangs[part]
+	var prev := _hung[part]
+	var tug := _tug[part]
+	if tug != Vector2.ZERO:
+		# The part stays where it was while its parent turns on: both places shift, its own speed does not.
+		var share := tug * (1.0 - exp(-h / TUG_S))
+		_tug[part] = tug - share
+		pos -= share
+		prev -= share
+	var gone := pos - prev
+	var next := pos + gone + ((Vector2(to_x, to_y) - pos) * _stiffness[part] - gone * (_damping[part] / h)) * (h * h)
+	_hung[part] = pos
+	_hangs[part] = next.limit_length(_most[part])
 
 
 # Reads how far a clip, a gesture or a vault has turned each parent since the last picture. Steering and recoil come after
@@ -473,9 +473,9 @@ func _feel_parents(skel: Skeleton3D) -> void:
 				turn = -turn
 			var way := Vector3(turn.x, turn.y, turn.z) * 2.0
 			var side := way.y if chain_name.begins_with("tail") else way.z
-			var left: Vector2 = _tug.get(chain_name, Vector2.ZERO)
+			var part := PARTS.find(chain_name)
 			var hang: float = HANGS_BACK[chain_name]
-			_tug[chain_name] = (left + Vector2(way.x, side) * hang).limit_length(MAX_TUG_RAD)
+			_tug[part] = (_tug[part] + Vector2(way.x, side) * hang).limit_length(MAX_TUG_RAD)
 		_parent_was[chain_name] = now
 
 
@@ -564,7 +564,7 @@ func snapshot() -> Dictionary:
 		"secondary_lag": _secondary_lag,
 		"throttle": _throttle,
 		"substep_count": _substep_count,
-		"max_dome_radius_m": _last_dome_radius_m,
+		"max_dome_radius_m": max_secondary_dome_radius(),
 	}
 
 
@@ -583,7 +583,6 @@ func max_secondary_dome_radius(skel: Skeleton3D = null) -> float:
 		var tip_world := (target_skel.global_transform * gpose) * Vector3(0.0, float(VERLET_CHAINS[chain_name].tip_m), 0.0)
 		var tip_pod := ref_inv * tip_world
 		max_r = maxf(max_r, tip_pod.length())
-	_last_dome_radius_m = max_r
 	return max_r
 
 
@@ -598,24 +597,19 @@ func _dome_reference_node(skel: Skeleton3D) -> Node3D:
 	return skel
 
 
-func _apply_dome_cleared_chain(skel: Skeleton3D, chain_name: String, pitch_rad: float, side_rad: float, w: float, roll_axis: bool) -> void:
-	var bi := skel.find_bone(chain_name)
-	if bi < 0:
+func _clear_of_dome(skel: Skeleton3D, pod: Transform3D, part: int, pitch_rad: float, side_rad: float, w: float, side_axis: Vector3) -> void:
+	var bone := skel.find_bone(PARTS[part])
+	if bone < 0:
 		return
-	var saved_rot := skel.get_bone_pose_rotation(bi)
-	_apply_world_axis_rotation(skel, chain_name, Vector3.BACK if roll_axis else Vector3.UP, side_rad * w)
-	_apply_world_axis_rotation(skel, chain_name, Vector3.RIGHT, pitch_rad * w)
-	var ref_node := _dome_reference_node(skel)
-	if ref_node == null or not skel.is_inside_tree():
-		return
-	var tip_m := float(VERLET_CHAINS.get(chain_name, {}).get("tip_m", 0.16))
-	var tip_world := (skel.global_transform * skel.get_bone_global_pose(bi)) * Vector3(0.0, tip_m, 0.0)
-	var tip_pod := ref_node.global_transform.affine_inverse() * tip_world
-	if tip_pod.length() > DOME_CLEARANCE_RADIUS_M:
-		skel.set_bone_pose_rotation(bi, saved_rot)
-		var scale := clampf((DOME_CLEARANCE_RADIUS_M - 0.02) / maxf(tip_pod.length(), 0.01), 0.0, 0.85)
-		_apply_world_axis_rotation(skel, chain_name, Vector3.BACK if roll_axis else Vector3.UP, side_rad * w * scale)
-		_apply_world_axis_rotation(skel, chain_name, Vector3.RIGHT, pitch_rad * w * scale)
+	var saved_rot := skel.get_bone_pose_rotation(bone)
+	_turn_bone(skel, bone, side_axis, side_rad * w)
+	_turn_bone(skel, bone, Vector3.RIGHT, pitch_rad * w)
+	var tip: Vector3 = pod * (skel.get_bone_global_pose(bone) * Vector3(0.0, _tip_m[part], 0.0))
+	if tip.length() > DOME_CLEARANCE_RADIUS_M:
+		skel.set_bone_pose_rotation(bone, saved_rot)
+		var scale := clampf((DOME_CLEARANCE_RADIUS_M - 0.02) / maxf(tip.length(), 0.01), 0.0, 0.85)
+		_turn_bone(skel, bone, side_axis, side_rad * w * scale)
+		_turn_bone(skel, bone, Vector3.RIGHT, pitch_rad * w * scale)
 
 
 func _pushed_back() -> float:
@@ -642,12 +636,10 @@ func _decay_to_zero(dt: float) -> void:
 	_secondary_lag = lerpf(_secondary_lag, 0.0, k)
 	_secondary_vel = 0.0
 	_throttle = lerpf(_throttle, 0.0, k)
-	for chain_name in VERLET_CHAINS:
-		var pos: Vector2 = _verlet_pos.get(chain_name, Vector2.ZERO)
-		pos = pos.lerp(Vector2.ZERO, k)
-		_verlet_pos[chain_name] = pos
-		_verlet_prev[chain_name] = pos
-		_held_verlet[chain_name] = pos
+	for part in LOOSE:
+		_hangs[part] = _hangs[part].lerp(Vector2.ZERO, k)
+	_hung = _hangs.duplicate()
+	_shown_hang = _hangs.duplicate()
 
 
 func _apply_cockpit_controls(weight: float) -> void:
@@ -680,17 +672,17 @@ func _apply_cockpit_controls(weight: float) -> void:
 
 
 func _apply_world_axis_rotation(skel: Skeleton3D, bone_name: String, world_axis: Vector3, angle: float) -> void:
-	if absf(angle) < 1e-5:
-		return
-	var bone := skel.find_bone(bone_name)
-	if bone < 0:
+	_turn_bone(skel, skel.find_bone(bone_name), world_axis, angle)
+
+
+func _turn_bone(skel: Skeleton3D, bone: int, world_axis: Vector3, angle: float) -> void:
+	if bone < 0 or absf(angle) < 1e-5:
 		return
 	var parent := skel.get_bone_parent(bone)
 	var axis := world_axis.normalized()
 	if parent >= 0:
 		axis = (skel.get_bone_global_pose(parent).basis.get_rotation_quaternion().inverse() * axis).normalized()
-	var q := Quaternion(axis, angle)
-	skel.set_bone_pose_rotation(bone, q * skel.get_bone_pose_rotation(bone))
+	skel.set_bone_pose_rotation(bone, Quaternion(axis, angle) * skel.get_bone_pose_rotation(bone))
 
 
 func _couple_arm_to_grip(skel: Skeleton3D, upper_name: String, lower_name: String, hand_name: String, grip_world: Vector3, blend: float) -> void:
@@ -825,7 +817,7 @@ func _process_modification() -> void:
 		return
 	_hold_handle(skel)
 	if is_reduced_motion():
-		_tug.clear()
+		_tug.fill(Vector2.ZERO)
 		_parent_was.clear()
 		return
 	var w := liveliness_weight * driving_weight()
@@ -840,29 +832,22 @@ func _process_modification() -> void:
 		_pose_driving(skel, w, grip)
 
 	if secondary_mode == "spring_bone":
-		max_secondary_dome_radius(skel)
 		return
 
 	# Fingers hold what the clip gives them, and the glasses sit tight: those two wait for the drive.
 	var loose := liveliness_weight * lerpf(IN_REACTION, 1.0, driving_weight())
-	var v_tail1: Vector2 = _held_verlet.get("tail.01", _verlet_pos.get("tail.01", Vector2.ZERO)) if _has_held else _verlet_pos.get("tail.01", Vector2.ZERO)
-	var v_tail2: Vector2 = _held_verlet.get("tail.02", _verlet_pos.get("tail.02", Vector2.ZERO)) if _has_held else _verlet_pos.get("tail.02", Vector2.ZERO)
-	var v_ear_l: Vector2 = _held_verlet.get("ear.L", _verlet_pos.get("ear.L", Vector2.ZERO)) if _has_held else _verlet_pos.get("ear.L", Vector2.ZERO)
-	var v_ear_r: Vector2 = _held_verlet.get("ear.R", _verlet_pos.get("ear.R", Vector2.ZERO)) if _has_held else _verlet_pos.get("ear.R", Vector2.ZERO)
-	var v_crest: Vector2 = _held_verlet.get("crest", _verlet_pos.get("crest", Vector2.ZERO)) if _has_held else _verlet_pos.get("crest", Vector2.ZERO)
-	var v_curl_l: Vector2 = _held_verlet.get("curl.L", _verlet_pos.get("curl.L", Vector2.ZERO)) if _has_held else _verlet_pos.get("curl.L", Vector2.ZERO)
-	var v_curl_r: Vector2 = _held_verlet.get("curl.R", _verlet_pos.get("curl.R", Vector2.ZERO)) if _has_held else _verlet_pos.get("curl.R", Vector2.ZERO)
-	var v_gog: Vector2 = _held_verlet.get("goggles", _verlet_pos.get("goggles", Vector2.ZERO)) if _has_held else _verlet_pos.get("goggles", Vector2.ZERO)
-
-	_apply_dome_cleared_chain(skel, "ear.L", v_ear_l.x, v_ear_l.y, loose, true)
-	_apply_dome_cleared_chain(skel, "ear.R", v_ear_r.x, v_ear_r.y, loose, true)
-	_apply_dome_cleared_chain(skel, "crest", v_crest.x, v_crest.y, loose, true)
-	_apply_dome_cleared_chain(skel, "curl.L", v_curl_l.x, v_curl_l.y, w, true)
-	_apply_dome_cleared_chain(skel, "curl.R", v_curl_r.x, v_curl_r.y, w, true)
-	_apply_dome_cleared_chain(skel, "goggles", v_gog.x, v_gog.y, w, false)
+	# From the skeleton to what the dome is round. Out of the tree there is none to stay clear of.
+	var pod := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
+	if skel.is_inside_tree():
+		pod = _dome_reference_node(skel).global_transform.affine_inverse() * skel.global_transform
+	_clear_of_dome(skel, pod, EAR_L, _shown_hang[EAR_L].x, _shown_hang[EAR_L].y, loose, Vector3.BACK)
+	_clear_of_dome(skel, pod, EAR_R, _shown_hang[EAR_R].x, _shown_hang[EAR_R].y, loose, Vector3.BACK)
+	_clear_of_dome(skel, pod, CREST, _shown_hang[CREST].x, _shown_hang[CREST].y, loose, Vector3.BACK)
+	_clear_of_dome(skel, pod, CURL_L, _shown_hang[CURL_L].x, _shown_hang[CURL_L].y, w, Vector3.BACK)
+	_clear_of_dome(skel, pod, CURL_R, _shown_hang[CURL_R].x, _shown_hang[CURL_R].y, w, Vector3.BACK)
+	_clear_of_dome(skel, pod, GOGGLES, _shown_hang[GOGGLES].x, _shown_hang[GOGGLES].y, w, Vector3.UP)
 	# The fur can extend well past the last joint. Limit only the
 	# outward arc of each curl, after spring overshoot.
 	var yaw: Vector2 = profile().get("yaw_limit", Vector2(-PI, PI))
-	_apply_dome_cleared_chain(skel, "tail.01", v_tail1.x, clampf(v_tail1.y, yaw.x, yaw.y), loose, false)
-	_apply_dome_cleared_chain(skel, "tail.02", v_tail2.x, clampf(v_tail2.y, yaw.x, yaw.y), loose, false)
-	max_secondary_dome_radius(skel)
+	_clear_of_dome(skel, pod, TAIL_1, _shown_hang[TAIL_1].x, clampf(_shown_hang[TAIL_1].y, yaw.x, yaw.y), loose, Vector3.UP)
+	_clear_of_dome(skel, pod, TAIL_2, _shown_hang[TAIL_2].x, clampf(_shown_hang[TAIL_2].y, yaw.x, yaw.y), loose, Vector3.UP)

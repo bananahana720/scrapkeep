@@ -1401,14 +1401,30 @@ static func _rest_transform(node: Node3D) -> Transform3D:
 
 static func _bank_key(pod: Node3D) -> String:
 	var key := "craft" if pod.has_node(CraftBall.NODE_NAME) else ""
-	var ring := pod.get_node_or_null("WeaponRing")
-	for scope in [pod, ring]:
+	for layer: Node3D in _heft_layers(pod):
+		key += "1" if layer.visible else "0"
+	return key
+
+
+# The layers that come and go with the weight. Their names are read again once a part came, went or changed its place.
+static func _heft_layers(pod: Node3D) -> Array:
+	if pod.has_meta("heft_layers"):
+		return pod.get_meta("heft_layers")
+	var layers := []
+	for scope: Node in [pod, pod.get_node_or_null("WeaponRing")]:
 		if scope == null:
 			continue
-		for child in scope.get_children():
-			if String(child.name).begins_with("HeftC") and child is Node3D:
-				key += "1" if (child as Node3D).visible else "0"
-	return key
+		layers.append_array(scope.get_children().filter(func(child: Node) -> bool: return child is Node3D and child.name.begins_with("HeftC")))
+		# For as long as both live: a pod that changes its parent keeps its list, so it must go on hearing.
+		if not scope.child_order_changed.is_connected(_forget_layers.bind(pod)):
+			var _heard := scope.child_order_changed.connect(_forget_layers.bind(pod))
+	pod.set_meta("heft_layers", layers)
+	return layers
+
+
+static func _forget_layers(pod: Variant) -> void:
+	if is_instance_valid(pod):
+		(pod as Node3D).remove_meta("heft_layers")
 
 
 static func _bank_hull(pod: Node3D, visible_only := true) -> Dictionary:

@@ -69,6 +69,10 @@ textures/decals/filter=5
 
 [shader_globals]
 
+flora_ball={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 bowl_ground={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

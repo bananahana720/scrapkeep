@@ -717,51 +717,18 @@ static func warden_guarded(aim: Dictionary) -> bool:
 		and not (body.has_method("laid_open") and body.laid_open())
 
 
-static func line_snapshot(player) -> Dictionary:
-	if player == null or not is_instance_valid(player):
-		return {}
-	if player.has_method("grapple_rig_state"):
-		return player.grapple_rig_state()
-	var kit = player.get("kit")
-	var pos: Vector3 = player.shown_position() if player.has_method("shown_position") else Vector3.ZERO
-	var st = player.get("state")
-	var ch = player.get("chain")
-	var pole_t := float(kit.get("pole_time")) if kit != null and kit.get("pole_time") != null else 0.0
-	var grip_s := String(kit.get("grip")) if kit != null and kit.get("grip") != null else ""
-	return {
-		"hooked": kit != null and kit.get("hooked") != null and bool(kit.get("hooked")),
-		"on_body": kit != null and kit.get("on_body") != null and bool(kit.get("on_body")),
-		"winching": kit != null and kit.get("winching") != null and bool(kit.get("winching")),
-		"rope": float(kit.get("rope")) if kit != null and kit.get("rope") != null else 0.0,
-		"anchor": kit.get("anchor") if kit != null and kit.get("anchor") != null else Vector3.ZERO,
-		"anchor_body": kit.get("anchor_body") if kit != null else null,
-		"anchor_normal": kit.get("anchor_normal") if kit != null and kit.get("anchor_normal") != null else Vector3.ZERO,
-		"aim": kit.get("aim") if kit != null and kit.get("aim") != null else Augments.no_aim(),
-		"line_state": int(kit.get("line_state")) if kit != null and kit.get("line_state") != null else Augments.LINE_IDLE,
-		"pole_time": pole_t,
-		"pole_brace": Augments.POLE_BRACE,
-		"pole_snap": Augments.POLE_SNAP,
-		"pole_bracing": Augments.pole_line(kit) and pole_t >= Augments.POLE_BRACE if kit != null and kit.get("on_body") != null else false,
-		"grip": grip_s,
-		"shown_position": pos,
-		"velocity": st.get("velocity") if st != null and st.get("velocity") != null else Vector3.ZERO,
-		"chain": ch.snapshot() if ch != null and ch.has_method("snapshot") else {},
-	}
-
-
-static func pole_countdown_fraction(snap: Dictionary) -> float:
-	if String(snap.get("grip", "")) != "pole" or not bool(snap.get("hooked", false)):
+# How much of the time a hooked pole still holds, from 1 down to 0. Without a pole 0.
+static func pole_countdown_fraction(kit: AugmentKit) -> float:
+	if not kit.hooked or kit.grip != "pole":
 		return 0.0
-	var brace := float(snap.get("pole_brace", Augments.POLE_BRACE))
-	var snap_w := float(snap.get("pole_snap", Augments.POLE_SNAP))
-	var total := maxf(0.01, brace + snap_w)
-	var left := clampf(total - float(snap.get("pole_time", 0.0)), 0.0, total)
-	return left / total
+	var total := Augments.POLE_BRACE + Augments.POLE_SNAP
+	return clampf(total - kit.pole_time, 0.0, total) / total
 
 
-static func chain_grace_fraction(snap: Dictionary) -> float:
-	var chain: Dictionary = snap.get("chain", {})
-	return clampf(float(chain.get("grace_left", 0.0)) / CHAIN_GRACE_S, 0.0, 1.0)
+# How much of the time is left in which the next hook still counts to the chain.
+static func chain_grace_fraction(player: Object) -> float:
+	var chain: Variant = player.get("chain")
+	return clampf(chain.grace_left / CHAIN_GRACE_S, 0.0, 1.0) if chain != null else 0.0
 
 
 static func swing_arc_points(origin: Vector3, velocity: Vector3, anchor: Vector3, rope: float, steps := 10,

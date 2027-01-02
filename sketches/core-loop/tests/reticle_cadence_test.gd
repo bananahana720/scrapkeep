@@ -619,11 +619,7 @@ class _Counter:
 		n += 1
 
 
-class _Kit:
-	var aim := {"state": Augments.AIM_NONE}
-	var hooked := false
-	var rewind_left := 0.0
-
+class _Kit extends "res://src/movement/augment_kit.gd":
 	func on(_key: String) -> bool:
 		return false
 

@@ -16,10 +16,9 @@ const SEED_INIT := 0xE7EC71
 var _ctx: Variant = null
 var _hw_mm: MultiMesh
 var _flat_mm: MultiMesh
-var _hw_items: Array = []
-var _flat_items: Array = []
-var _hw_cursor := 0
-var _flat_cursor := 0
+# Only what flies or lies there now, the oldest first.
+var _hw_items: Array[Dictionary] = []
+var _flat_items: Array[Dictionary] = []
 var _side_toggle := 1.0
 var _rng := RandomNumberGenerator.new()
 
@@ -30,23 +29,14 @@ func setup(ctx_ref: Variant) -> void:
 	_rng.seed = SEED_INIT
 	_hw_mm = _make_pool("HardwareEject", _build_hw_mesh(), POOL_HW, 0.58, 0.36, "nb3_w2_quarry_iron")
 	_flat_mm = _make_pool("CardShardEject", _build_flat_mesh(), POOL_FLAT, 0.25, 0.55, "nb3_w3_sailcloth_canopy")
-	var _sized_hw := _hw_items.resize(POOL_HW)
-	for i in POOL_HW:
-		_hw_items[i] = _empty_item()
-	var _sized_flat := _flat_items.resize(POOL_FLAT)
-	for i in POOL_FLAT:
-		_flat_items[i] = _empty_item()
+	set_process(false)
 
 
 func reset_for_tests() -> void:
 	_rng.seed = SEED_INIT
-	_hw_cursor = 0
-	_flat_cursor = 0
 	_side_toggle = 1.0
-	for i in _hw_items.size():
-		_hw_items[i] = _empty_item()
-	for i in _flat_items.size():
-		_flat_items[i] = _empty_item()
+	_hw_items.clear()
+	_flat_items.clear()
 	if _hw_mm != null:
 		_hw_mm.visible_instance_count = 0
 	if _flat_mm != null:
@@ -54,14 +44,7 @@ func reset_for_tests() -> void:
 
 
 func live_count() -> int:
-	var n := 0
-	for it: Dictionary in _hw_items:
-		if float(it["left"]) > 0.0:
-			n += 1
-	for it: Dictionary in _flat_items:
-		if float(it["left"]) > 0.0:
-			n += 1
-	return n
+	return _hw_items.size() + _flat_items.size()
 
 
 func spawn_for_shot(profile: WeaponFeelProfile, from: Vector3, aim_dir: Vector3, is_power := false) -> void:
@@ -77,9 +60,8 @@ func spawn_for_shot(profile: WeaponFeelProfile, from: Vector3, aim_dir: Vector3,
 		count = maxi(1, count >> 1)
 	if MotionPrefs.reduced_motion:
 		count = mini(count, 1)
-	var items: Array = _flat_items if pool_kind == WeaponFeelProfile.EJECT_FLAT_CARD else _hw_items
-	if items.is_empty():
-		return
+	var flat := pool_kind == WeaponFeelProfile.EJECT_FLAT_CARD
+	var items := _flat_items if flat else _hw_items
 	var fwd := aim_dir.normalized() if aim_dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var up_hint := Vector3.UP if absf(fwd.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
 	var right := fwd.cross(up_hint).normalized()
@@ -114,16 +96,11 @@ func spawn_for_shot(profile: WeaponFeelProfile, from: Vector3, aim_dir: Vector3,
 		var ground_y: float = terrain.call("height", spawn_origin.x, spawn_origin.z)
 		floor_y = ground_y + GROUND_OFFSET_M
 	for _i in count:
-		var slot: int
-		if pool_kind == WeaponFeelProfile.EJECT_FLAT_CARD:
-			slot = _flat_cursor % POOL_FLAT
-			_flat_cursor += 1
-		else:
-			slot = _hw_cursor % POOL_HW
-			_hw_cursor += 1
+		if items.size() >= (POOL_FLAT if flat else POOL_HW):
+			items.remove_at(0)
 		var jitter := right * _rng.randf_range(-0.35, 0.35) + up * _rng.randf_range(-0.15, 0.35) + fwd * _rng.randf_range(-0.25, 0.25)
 		var vel := (dir_world + jitter * 0.45).normalized() * (speed * _rng.randf_range(0.82, 1.20))
-		items[slot] = {
+		items.append({
 			"pos": spawn_origin + jitter * 0.08,
 			"vel": vel,
 			"rot": Vector3(_rng.randf_range(0.0, TAU), _rng.randf_range(0.0, TAU), _rng.randf_range(0.0, TAU)),
@@ -136,28 +113,28 @@ func spawn_for_shot(profile: WeaponFeelProfile, from: Vector3, aim_dir: Vector3,
 			"floor_y": floor_y,
 			"left": life * _rng.randf_range(0.85, 1.15),
 			"max_life": life,
-		}
+		})
+	set_process(true)
 
 
 func _process(delta: float) -> void:
 	var dt := clampf(delta, 0.0, 0.05)
 	_step_pool(_hw_items, _hw_mm, dt)
 	_step_pool(_flat_items, _flat_mm, dt)
+	set_process(live_count() > 0)
 
 
-func _step_pool(items: Array, mm: MultiMesh, dt: float) -> void:
+func _step_pool(items: Array[Dictionary], mm: MultiMesh, dt: float) -> void:
 	if mm == null:
 		return
 	var vis := 0
-	for i in items.size():
-		var it: Dictionary = items[i]
-		var left := float(it["left"])
-		if left <= 0.0:
-			continue
-		left -= dt
+	for it in items:
+		var left := float(it["left"]) - dt
 		it["left"] = left
 		if left <= 0.0:
 			continue
+		# What is over makes room for the next, so the list closes up as it is read.
+		items[vis] = it
 		var vel: Vector3 = it["vel"]
 		vel.y -= float(it["gravity"]) * dt
 		var pos: Vector3 = it["pos"]
@@ -188,6 +165,7 @@ func _step_pool(items: Array, mm: MultiMesh, dt: float) -> void:
 		var tone: Color = it["color"]
 		mm.set_instance_color(vis, tone)
 		vis += 1
+	var _closed := items.resize(vis)
 	mm.visible_instance_count = vis
 
 
@@ -237,11 +215,3 @@ static func _build_flat_mesh() -> Mesh:
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
 	return box
-
-
-static func _empty_item() -> Dictionary:
-	return {
-		"pos": Vector3.ZERO, "vel": Vector3.ZERO, "rot": Vector3.ZERO, "spin": Vector3.ZERO,
-		"scale": Vector3.ONE, "color": Color.WHITE, "gravity": 14.0, "bounce": 0.35,
-		"bounced": false, "floor_y": 0.0, "left": 0.0, "max_life": 0.4,
-	}

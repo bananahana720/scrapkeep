@@ -1429,7 +1429,7 @@
     "sketches/core-loop/src/movement/contact.gd": 1,
     "sketches/core-loop/src/movement/exception_hold.gd": 8,
     "sketches/core-loop/src/movement/grip.gd": 6,
-    "sketches/core-loop/src/movement/harpoon.gd": 31,
+    "sketches/core-loop/src/movement/harpoon.gd": 27,
     "sketches/core-loop/src/movement/intent.gd": 4,
     "sketches/core-loop/src/movement/player_ball.gd": 29,
     "sketches/core-loop/src/movement/rigid_ball.gd": 13,

@@ -124,6 +124,7 @@ func has_voice() -> bool:
 func set_voiced(on: bool) -> void:
 	voiced = on
 	_tend_sound(0.0)
+	_rest_or_wake()
 
 
 func _process(delta: float) -> void:
@@ -165,11 +166,24 @@ func _tend_sound(delta: float) -> void:
 		WorldSound.heard(set_id, sound)
 
 
+# Most places are far off: they have no slot and no voice, and nothing of them changes until they get one.
+func _rest_or_wake() -> void:
+	var loops: bool = sound != null and WorldSound.row(set_id)["play"] == "loop"
+	set_process(_pulses() or (loops and (sound.playing or (voiced and slotted and not paused))))
+
+
+func _pulses() -> bool:
+	return emitters.any(func(p: GPUParticles3D) -> bool:
+		var row: Dictionary = Specs.SPECS[p.get_meta("world_fx")]
+		return row.has("pulse"))
+
+
 func _wants(p: GPUParticles3D) -> bool:
 	return slotted and not paused and p.amount_ratio > 0.0
 
 
 func _apply() -> void:
+	_rest_or_wake()
 	for p in emitters:
 		var s: Dictionary = Specs.SPECS[p.get_meta("world_fx")]
 		var share := Grain.share(p, low, reduced_motion)

@@ -2,6 +2,7 @@ extends Node3D
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const AugmentKit := preload("res://src/movement/augment_kit.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
@@ -438,17 +439,16 @@ func step(delta: float) -> void:
 	if player == null or camera == null:
 		return
 	_clock += delta
-	var snap := Harpoon.line_snapshot(player)
 	var kit = player.kit
-	var ball: Vector3 = snap.get("shown_position", player.shown_position())
+	var ball: Vector3 = player.shown_position()
 	_advance(delta)
-	var smash: bool = bool(snap.get("hooked", false)) and int(snap.get("line_state", Augments.LINE_IDLE)) == Augments.LINE_SMASH
+	var smash: bool = kit.hooked and kit.line_state == Augments.LINE_SMASH
 	_smash_age = _smash_age + delta if smash else 0.0
 	_draw_cable(kit, ball, smash, delta)
 	_draw_wires()
 	_draw_lock(kit, ball)
-	_draw_latch(kit, ball, delta, snap)
-	_draw_swing_arc(snap, ball)
+	_draw_latch(kit, ball, delta)
+	_draw_swing_arc(kit, ball)
 	_draw_pop()
 	_draw_hanger(ball, delta)
 
@@ -1438,22 +1438,17 @@ func _draw_lock(kit, ball: Vector3) -> void:
 		_circle(mesh, at, half * POLE_RING, camera.global_position)
 
 
-func _draw_swing_arc(snap: Dictionary, ball: Vector3) -> void:
+func _draw_swing_arc(kit: AugmentKit, ball: Vector3) -> void:
 	if swing_arc == null:
 		return
 	var mesh: ImmediateMesh = swing_arc.mesh
 	mesh.clear_surfaces()
-	var hooked := bool(snap.get("hooked", false))
-	var on_body := bool(snap.get("on_body", false))
 	# Only a hook that holds draws the way ahead: before that the closing ring is the whole answer.
-	var show_world_swing := hooked and not on_body
+	var show_world_swing := kit.hooked and not kit.on_body
 	swing_arc.visible = show_world_swing
 	if not show_world_swing:
 		return
-	var anchor: Vector3 = snap.get("anchor", Vector3.ZERO)
-	var rope: float = float(snap.get("rope", ball.distance_to(anchor)))
-	var vel: Vector3 = snap.get("velocity", Vector3.ZERO)
-	var pts := Harpoon.swing_arc_points(ball, vel, anchor, rope, 10)
+	var pts := Harpoon.swing_arc_points(ball, player.state.velocity, kit.anchor, kit.rope, 10)
 	if pts.size() < 2:
 		swing_arc.visible = false
 		return
@@ -1492,7 +1487,7 @@ func _add_ink_underlay(parent_node: MeshInstance3D, label: String, over := true)
 	return underlay
 
 
-func _draw_latch(kit, ball: Vector3, delta: float, snap := {}) -> void:
+func _draw_latch(kit, ball: Vector3, delta: float) -> void:
 	var on_body: bool = kit.hooked and kit.on_body and cast_progress >= 1.0
 	var on_world: bool = kit.hooked and not kit.on_body and cast_progress >= 1.0
 	if on_body:
@@ -1515,14 +1510,13 @@ func _draw_latch(kit, ball: Vector3, delta: float, snap := {}) -> void:
 		if ring_ink != null:
 			_circle(ring_ink.mesh as ImmediateMesh, cable_tip, r, eye, 2.2)
 	if on_body and collar != null:
-		var grip := String(snap.get("grip", kit.grip))
 		var mesh: ImmediateMesh = collar.mesh
 		var eye := _line_lens().global_position
-		if grip == "pole":
-			var frac := Harpoon.pole_countdown_fraction(snap)
+		if kit.grip == "pole":
+			var frac := Harpoon.pole_countdown_fraction(kit)
 			var pole_r := collar_radius * collar_scale * (1.25 + 0.35 * frac)
 			_arc(mesh, kit.anchor, pole_r, eye, frac)
-		var grace_frac := Harpoon.chain_grace_fraction(snap)
+		var grace_frac := Harpoon.chain_grace_fraction(player)
 		if grace_frac > 0.0:
 			_arc(mesh, kit.anchor, collar_radius * collar_scale * 1.48, eye, grace_frac)
 

@@ -77,10 +77,7 @@ func _run_status() -> void:
 	status.queue_free()
 
 
-class _Kit:
-	var aim := {"state": Augments.AIM_NONE}
-	var hooked := false
-	var rewind_left := 0.0
+class _Kit extends "res://src/movement/augment_kit.gd":
 	var grapple := true
 
 	func on(key: String) -> bool:
