@@ -119,6 +119,8 @@ func _run() -> void:
 	_audio = _game.presentation.audio
 	_audio.live_output = true
 	_game.ctx.calm = true
+	# The levels are the rule for a mark the ball will be in. leave_spot_test.gd has the one it will miss.
+	_game.ctx.mark_meets = Callable()
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
