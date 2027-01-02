@@ -105,7 +105,8 @@ func _names() -> void:
 	_has("the pilot in the pit's cage", "pilot_kest_anim.glb", ["idle_loop", "big_cheer", "unlock"])
 	_has("the scrap king at his desk", "brindle.glb", BrindleFigure.LOOPS)
 	for kind: String in SpecialRig.CLIPS:
-		_has(kind, "world_one/enemy_%s.glb" % kind, (SpecialRig.CLIPS[kind] as Dictionary).values())
+		var clips: Dictionary = SpecialRig.CLIPS[kind]
+		_has(kind, "world_one/enemy_%s.glb" % kind, clips.values())
 	_has("the anchor's eye", "highdraft/anchor_eye.glb", ["idle", "ready", "attached"])
 	_has("the anchor's collar", "highdraft/anchor_collar.glb", ["open", "close"])
 	_has("the warm air's vent", "highdraft/thermal_vent.glb", ["idle", "occupied"])
