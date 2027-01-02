@@ -23,6 +23,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkTable := preload("res://src/world/park_table.gd")
+const RunClock := preload("res://src/build/run_clock.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
@@ -236,6 +237,20 @@ func _in_park() -> void:
 	before = _cogs_had()
 	_table().thrown(high + Vector3.LEFT * 10.0, high + Vector3.RIGHT * 10.0)
 	_ok = t.check("a machine thrown through an open shot pays at once and tells it", paid == [rules.thrown_pay()] and _cogs_had() > before, "%s, cogs %d to %d" % [paid, before, _cogs_had()])
+
+	# A run without scrap pays nothing, so nobody is told that it did.
+	var clock: RunClock = (g.ctx.build as Node).get(&"clock")
+	clock.modifiers[RunClock.SCRAPLESS] = true
+	paid.clear()
+	told.clear()
+	high = _table().shots()[2].at + Vector3.UP * 3.0
+	rules.pot = 20.0
+	_table().thrown(high + Vector3.LEFT * 10.0, high + Vector3.RIGHT * 10.0)
+	rules.phase = TableRules.NONE
+	rules.left_s = 0.01
+	await _wait(5)
+	_ok = t.check("without scrap a throw and the end of a chain tell no pay", paid == [0.0] and told.size() == 1 and told[0][1] == 0.0, "%s, %s" % [paid, told])
+	clock.modifiers.erase(RunClock.SCRAPLESS)
 
 	# The stage ends while the cog of a lost pot is still in the air.
 	rules.wreck(20.0)

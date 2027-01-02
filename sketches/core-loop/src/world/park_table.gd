@@ -267,7 +267,7 @@ func _physics_process(delta: float) -> void:
 	if reached > 0 and rules.mult == 0:
 		if pay > 0.0:
 			var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)
-		_ctx.events.table_chain_ended.emit(reached, pay)
+		_ctx.events.table_chain_ended.emit(reached, pay if _pays() else 0.0)
 	_tell_phase(phase)
 	_call_owed(ball)
 	_show(delta)
@@ -416,7 +416,7 @@ func _shoot(shot: Shot, by_throw := false) -> void:
 	if by_throw:
 		var pay := rules.thrown_pay()
 		var _cogs: int = _ctx.build.call(&"give_cogs", shot.at, pay)
-		_ctx.events.table_throw_paid.emit(pay)
+		_ctx.events.table_throw_paid.emit(pay if _pays() else 0.0)
 	shot.flash = 1.0
 	_ctx.events.table_shot.emit(shot.id, shot.at, rules.mult)
 	_tell_phase(phase)
