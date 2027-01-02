@@ -52,15 +52,17 @@ var _t := T.new("steel_blows_test")
 var _plant := ""
 
 
+@warning_ignore_start("return_value_discarded", "integer_division")
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--plant="):
 			_plant = arg.trim_prefix("--plant=")
 	var heard := {}
 	for kind: String in KINDS:
-		heard[kind] = []
+		var ears: Array = []
+		heard[kind] = ears
 		for id: String in SfxBank.TAKES[KINDS[kind]]:
-			heard[kind].append(_ear(_sound(kind, id)))
+			ears.append(_ear(_sound(kind, id)))
 	_apart(heard)
 	for kind: String in KINDS:
 		for take: Array in heard[kind]:
@@ -156,6 +158,8 @@ func _takes() -> void:
 		"pin_double_thwack": func() -> void: events.enemy_struck.emit(foe, "pin", 90.0),
 	}
 	for blow: String in tells:
+		var tell: Callable = tells[blow]
+		var takes: Array = SfxBank.TAKES[blow]
 		var was := ""
 		var used := {}
 		var again := 0
@@ -164,8 +168,8 @@ func _takes() -> void:
 			audio.clock += 1.0
 			audio.clear_sound_gap()
 			audio.heard.clear()
-			tells[blow].call()
-			var ids: Array = SfxBank.TAKES[blow].filter(func(id: String) -> bool: return SfxBank.stream(id) in audio.heard)
+			tell.call()
+			var ids: Array = takes.filter(func(one: String) -> bool: return SfxBank.stream(one) in audio.heard)
 			other += int(ids.size() != 1)
 			var id: String = ids[0] if ids.size() > 0 else ""
 			again += int(id == was)
@@ -173,7 +177,7 @@ func _takes() -> void:
 			used[id] = true
 		_t.check("every %s is told as one" % blow, other == 0, "%d of 40 are not" % other)
 		_t.check("no %s sounds like the one before it" % blow, again == 0, "%d of 40" % again)
-		_t.eq("%s uses all its takes" % blow, used.size(), SfxBank.TAKES[blow].size())
+		_t.eq("%s uses all its takes" % blow, used.size(), takes.size())
 	audio.free()
 	foe.free()
 	events.free()

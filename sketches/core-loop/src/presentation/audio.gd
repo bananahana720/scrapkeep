@@ -592,7 +592,7 @@ static func _sound_ids() -> Array:
 		if not id in ids:
 			ids.append(id)
 	for takes: Array in SfxBank.TAKES.values():
-		for id in takes:
+		for id: String in takes:
 			if not id in ids:
 				ids.append(id)
 	for id in SfxBank.motif_cue_ids():

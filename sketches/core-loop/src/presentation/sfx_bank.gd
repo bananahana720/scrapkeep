@@ -1082,7 +1082,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 		return Synth.render_score(kest_score(id), 0.7)
 	var blow := take_of(id)
 	if TAKES.has(blow):
-		return _steel(blow, TAKES[blow].find(id))
+		var takes: Array = TAKES[blow]
+		return _steel(blow, takes.find(id))
 	match id:
 		"ui_tick":
 			return _tone(0.03, _hz(86), _hz(86), "sine", 120.0)
