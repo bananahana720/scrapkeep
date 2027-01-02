@@ -16204,7 +16204,6 @@
   "src/presentation/w50_asset_hooks.gd: The function \"apply()\" returns a value that will be discarded if not used.": 1,
   "src/presentation/w50_asset_hooks.gd: The function \"connect()\" returns a value that will be discarded if not used.": 2,
   "src/presentation/w50_asset_hooks.gd: The function \"dress_consumable_drop()\" returns a value that will be discarded if not used.": 1,
-  "src/presentation/w50_asset_hooks.gd: The function \"dress_dropped_active()\" returns a value that will be discarded if not used.": 1,
   "src/presentation/w50_asset_hooks.gd: The function \"dress_orbital_multimesh()\" returns a value that will be discarded if not used.": 1,
   "src/presentation/w50_asset_hooks.gd: The function \"dress_sable_stake()\" returns a value that will be discarded if not used.": 1,
   "src/presentation/w50_asset_hooks.gd: The function \"dress_station()\" returns a value that will be discarded if not used.": 3,
