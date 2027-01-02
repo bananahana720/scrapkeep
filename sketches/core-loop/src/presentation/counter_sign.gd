@@ -26,7 +26,7 @@ const REACHES := {
 	"ballast_heavy": 3.18, "catch_trap": 2.0, "deflector": 2.74, "dispatcher": 3.36, "drill_crew": 1.88,
 	"line_cutter": 2.32, "lobber": 3.96, "mag_trapper": 3.41, "netcaster": 3.19, "pit_jaw": 0.26, "tail_loader": 1.32,
 }
-# It stands so far behind the middle, where a driver sits in the middle.
+# It stands so far behind the middle, where a driver sits in the middle. On an elite it stands on the crown.
 const BEHIND := {"ballast_heavy": -0.8}
 const TURN_RATE := 7.0
 const TIP_RATE := 14.0
@@ -62,7 +62,7 @@ static func mount(machine: EnemyBase, elite := false) -> Node3D:
 	# The machine's own scale carries the sign, so the heights are those of size 1.
 	var foot := Affixes.mount_y_for(machine.kind, machine.half_height / machine.body_size) + (OVER_CROWN if elite else 0.0)
 	var reaches: float = REACHES.get(machine.kind, foot)
-	sign_node.position = Vector3(0.0, foot, BEHIND.get(machine.kind, 0.0))
+	sign_node.position = Vector3(0.0, foot, 0.0 if elite else BEHIND.get(machine.kind, 0.0))
 	sign_node._lift = maxf(POST, reaches - foot)
 	machine.add_child(sign_node)
 	return sign_node
