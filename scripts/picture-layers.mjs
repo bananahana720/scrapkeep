@@ -21,6 +21,7 @@ const SERVER = new RegExp(
 // quirk: these read what a string says.
 const SETTER_BY_NAME = new RegExp(named(String.raw`(?:instance_)?set_layer_mask(?:_value)?`), "g");
 const BY_NAME = [
+  String.raw`\b(?:set_group|set_group_flags|call_group|call_group_flags|call_deferred_group)\([^()]*,${GAP}${PROPERTY}`,
   String.raw`\bset(?:_deferred|_indexed|\.(?:bind|call|call_deferred))?\(${GAP}${PROPERTY}`,
   String.raw`\btween_property\((?:[^()"']|\((?:[^()]|\([^()]*\))*\))*,${GAP}${PROPERTY}`,
   String.raw`\b(?:call|call_deferred|callv|propagate_call)\(${GAP}${named("set(?:_deferred|_indexed)?")}${GAP},${GAP}\[?${GAP}${PROPERTY}`,
