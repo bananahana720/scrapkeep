@@ -64,7 +64,10 @@ func _page(page: String, buttons: Array[String]) -> void:
 	var plant: Node = null
 	if T.plant_active("--plant-stat-box"):
 		# The screens hide themselves during a run (screens.gd, MENU_STATES), so behind the pause menu nothing on them counts.
-		plant = _plant_stat_boxes(_game.get_node("PauseMenu") if page == "pause" else _game.screens as Node)
+		var layer: Node = _game.screens
+		if page == "pause":
+			layer = _game.get_node("PauseMenu")
+		plant = _plant_stat_boxes(layer)
 		await _frames(2)
 	var seen: Dictionary = WordBudget.clutter(root)
 	var cap: Dictionary = CAPS[page]
