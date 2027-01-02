@@ -258,6 +258,11 @@ test("code that an exported game skips or reads otherwise is told", () => {
   );
   assert.deepEqual(ask('\tfor file in DirAccess.get_files_at("res://src/world"):\n'), [1]);
   assert.deepEqual(ask('\tassert(rows.has(id), "call .erase() first")\n'), []);
+  assert.deepEqual(ask("\tassert(\n\t\tdone.connect(_end) == OK)\n"), [1]);
+  assert.deepEqual(ask("\tassert(_load_all())\n"), [1]);
+  assert.deepEqual(ask('\tif OS.has_feature("debug"):\n'), [1]);
+  assert.deepEqual(ask('\tif OS.has_feature("editor"):\n'), []);
+  assert.deepEqual(ask("\tassert(a > 0); rows.erase(id)\n"), []);
   assert.deepEqual(ask("\t# OS.is_debug_build()\n"), []);
   assert.deepEqual(ask('\tvar dir := DirAccess.open("res://src/ui")\n', "src/dev/a.gd"), []);
 });

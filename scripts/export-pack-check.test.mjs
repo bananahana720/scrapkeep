@@ -116,7 +116,8 @@ test("a library must stand beside the program", () => {
 
 test("a probe line that only the source prints is a difference, and a silent probe is no pass", () => {
   assert.deepEqual(probeDifferences("PROBE a 1\nother", "noise\nPROBE a 1"), []);
-  assert.equal(probeDifferences("PROBE a 1", "PROBE a 2").length, 1);
+  assert.equal(probeDifferences("PROBE a 1", "PROBE a 2").length, 2);
+  assert.equal(probeDifferences("PROBE a 1", "PROBE a 1\nPROBE b").length, 1);
   assert.equal(probeDifferences("", "").length, 1);
 });
 

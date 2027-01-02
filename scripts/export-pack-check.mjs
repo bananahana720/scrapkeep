@@ -135,9 +135,13 @@ export const wordBreaksMissing = (names) => (names.has(WORD_BREAKS) ? [] : [WORD
 
 export function probeDifferences(source, pack) {
   const lines = (text) => text.split("\n").filter((line) => line.startsWith("PROBE "));
-  const [want, got] = [lines(source), new Set(lines(pack))];
+  const [want, got] = [lines(source), lines(pack)];
   if (want.length === 0) return ["the probe said nothing on the source"];
-  return want.filter((line) => !got.has(line)).map((line) => `only the source has "${line}"`);
+  const only = (who, own, other) => {
+    const held = new Set(other);
+    return own.filter((line) => !held.has(line)).map((line) => `only the ${who} has "${line}"`);
+  };
+  return [...only("source", want, got), ...only("export", got, want)];
 }
 
 export function godot(out, name, args, options = {}) {

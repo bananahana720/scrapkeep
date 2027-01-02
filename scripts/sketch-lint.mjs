@@ -788,21 +788,40 @@ export const FOLDER_READERS = [
   "src/presentation/park_assets.gd",
   "src/world/pockets/pocket_library.gd",
 ];
-const debugOnly = /\b(?:OS\.is_debug_build\(\)|EngineDebugger\b)/;
+const debugOnly =
+  /\b(?:OS\.is_debug_build\(\)|EngineDebugger\b|OS\.has_feature\(\s*["'](?:debug|release|template)\w*["'])/;
 const folderRead = /\bDirAccess\.(?:open|get_files_at|get_directories_at)\(/;
-const assertCall = /\bassert\s*\((.*)$/;
 const assertWork =
-  /\.(?:connect|append|append_array|assign|clear|emit|erase|insert|load|merge|pop_\w+|push_\w+|remove\w*|resize|save\w*|add_\w+|set_\w+)\s*\(/;
+  /(?:\.|\b)(?:connect|append|append_array|assign|clear|emit|erase|insert|_?load\w*|make_dir\w*|merge|pop_\w+|push_\w+|remove\w*|resize|save\w*|set|start|store_\w+|add_\w+|set_\w+)\s*\(/;
+
+function assertsAt(masked) {
+  return [...masked.matchAll(/\bassert\s*\(/g)].map(({ index, 0: call }) => {
+    let end = index + call.length;
+    for (let open = 1; end < masked.length && open > 0; end++)
+      open += masked[end] === "(" ? 1 : masked[end] === ")" ? -1 : 0;
+    const line = masked.slice(0, index).split("\n").length;
+    return { line, inside: masked.slice(index + call.length, end) };
+  });
+}
 
 export function lintExportOnly(file, rel, text) {
   if (!rel.startsWith("src/") || rel.startsWith("src/dev/")) return [];
-  if (!/assert|DirAccess|is_debug_build|EngineDebugger/.test(text)) return [];
-  const lines = maskGdStringsAndComments(text).split("\n");
-  return lines.flatMap((line, i) => {
+  if (!/assert|DirAccess|is_debug_build|has_feature|EngineDebugger/.test(text)) return [];
+  const masked = maskGdStringsAndComments(text);
+  const raw = text.split("\n");
+  const working = new Set(
+    assertsAt(masked)
+      .filter(({ inside }) => assertWork.test(inside))
+      .map(({ line }) => line),
+  );
+  return masked.split("\n").flatMap((line, i) => {
     const said = [];
-    if (assertWork.test(assertCall.exec(line)?.[1] ?? ""))
+    if (working.has(i + 1))
       said.push("an exported game skips the whole assert: do the work before it");
-    if (debugOnly.test(line) && rel !== "src/core/game_events.gd")
+    if (
+      debugOnly.test(line.includes("has_feature") ? raw[i] : line) &&
+      rel !== "src/core/game_events.gd"
+    )
       said.push("this runs only in a debug build, so the player's game does something else");
     if (folderRead.test(line) && !FOLDER_READERS.includes(rel))
       said.push(

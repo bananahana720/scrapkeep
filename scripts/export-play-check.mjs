@@ -43,7 +43,16 @@ const OLD_SAVE_PLAY = [
   "--tune-unruled",
 ];
 
-// quirk: a release program prints no SCRIPT ERROR, so a fault shows only as a line that is missing or other.
+// quirk: a release program prints no SCRIPT ERROR, so such a fault shows only as a line that is missing or other.
+export function gameFaults({ log, code }, goal) {
+  const error = log.match(/^(?:SCRIPT ERROR|SHADER ERROR|ERROR): .*$/m)?.[0];
+  return [
+    ...(error ? [`says ${error}`] : []),
+    ...(goal.test(log) ? [] : [`never said ${goal}`]),
+    ...(code === 0 ? [] : [`ended with ${code}`]),
+  ];
+}
+
 export function playDifferences(source, program) {
   const steps = (log) =>
     [
@@ -51,11 +60,28 @@ export function playDifferences(source, program) {
     ].map(([, said]) => said.replace(/ at [\d.]+ s.*$/, "").trim());
   const [want, got] = [steps(source), steps(program)];
   if (want.length === 0) return ["the source played nothing"];
-  return want
-    .map((line, i) => [line, got[i] ?? "nothing"])
+  const longer = want.length >= got.length ? want : got;
+  return longer
+    .map((_, i) => [want[i] ?? "nothing", got[i] ?? "nothing"])
     .filter(([line, other]) => line !== other)
     .map(([line, other]) => `the source says "${line}", the program "${other}"`);
 }
+
+const PARTS = [
+  {
+    name: "probe",
+    game: PROBE,
+    differences: probeDifferences,
+    goal: /^PROBE camp open true$[^]*^PROBE END$/m,
+  },
+  {
+    name: "old-save",
+    game: OLD_SAVE_PLAY,
+    differences: playDifferences,
+    goal: /^self-play: stage 3 entered/m,
+    save: OLD_SAVE,
+  },
+];
 
 function build(out) {
   if (process.platform === "darwin") {
@@ -102,16 +128,14 @@ async function play(out, program, game, save) {
   return { code, log: readFileSync(path.join(out, "play.log"), "utf8") };
 }
 
-async function compare(out, program, name, game, differences, save) {
+async function compare(out, program, { name, game, differences, goal, save }) {
   const [source, exported] = await Promise.all([
     play(path.join(out, `${name}-source`), undefined, game, save),
     play(path.join(out, `${name}-program`), program, game, save),
   ]);
   const problems = differences(source.log, exported.log);
-  const error = source.log.match(/^(?:SCRIPT ERROR|SHADER ERROR|ERROR): .*$/m)?.[0];
-  if (error) problems.push(`the source says ${error}`);
-  for (const [who, { code }] of Object.entries({ source, program: exported }))
-    if (code !== 0) problems.push(`the ${who} ended with ${code}`);
+  for (const [who, run] of Object.entries({ source, program: exported }))
+    problems.push(...gameFaults(run, goal).map((fault) => `the ${who} ${fault}`));
   console.log(`${name}: ${problems.length ? "FAIL" : "the same"}`);
   for (const problem of problems.slice(0, 40)) console.log(`  ${problem}`);
   return problems.length;
@@ -134,8 +158,7 @@ async function main() {
   console.log(`files: ${problems.length ? "FAIL" : "all there"}`);
   for (const problem of problems.slice(0, 40)) console.log(`  ${problem}`);
   let bad = problems.length;
-  bad += await compare(out, program, "probe", PROBE, probeDifferences);
-  bad += await compare(out, program, "old-save", OLD_SAVE_PLAY, playDifferences, OLD_SAVE);
+  for (const part of PARTS) bad += await compare(out, program, part);
   if (values.whole) {
     const whole = [path.join(REPO_ROOT, "scripts/whole-run.mjs"), `--program=${program}`];
     bad += spawnSync(process.execPath, whole, { stdio: "inherit" }).status === 0 ? 0 : 1;
