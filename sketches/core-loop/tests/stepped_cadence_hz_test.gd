@@ -31,6 +31,7 @@ func _run() -> void:
 	_defaults()
 	_pilot_antics_hz()
 	_enemy_gait_hz()
+	_held_heading()
 	_reduced_motion_bypass()
 	_cleanup()
 	quit(_t.verdict())
@@ -167,6 +168,31 @@ func _enemy_gait_hz() -> void:
 		_t.near("enemy gait 30 fps keeps continuous yaw exact at %d Hz" % tick_hz, final_yaws[30.0][tick_hz], smooth_yaw, 0.0001)
 	_t.check("enemy gait never mutates body transform", body.global_transform.is_equal_approx(start_xf))
 	body.free()
+	EnemyMotion.headless_idle = false
+
+
+# A machine that turns under its held picture (enemy.gd _turn_body) must not carry it round between two
+# poses: that was a shudder of 0.05 to 0.07 rad, thirty times a second.
+func _held_heading() -> void:
+	EnemyMotion.headless_idle = true
+	for tick_hz in TICK_RATES:
+		var body := Node3D.new()
+		root.add_child(body)
+		var gait := EnemyGait.new()
+		var dt := 1.0 / float(tick_hz)
+		var lowest := INF
+		var highest := -INF
+		for k in tick_hz:
+			body.rotation.y = 2.8 * float(k) * dt - 1.0
+			gait.aim(0.5)
+			gait.step(dt, body, Vector3.ZERO, 0.6)
+			if k * 2 > tick_hz:
+				var ahead: Vector3 = (body.global_basis * gait.tilt.basis * gait.turn.basis).z
+				lowest = minf(lowest, atan2(ahead.x, ahead.z))
+				highest = maxf(highest, atan2(ahead.x, ahead.z))
+		_t.check("a picture that looks one way stays there while its body turns at %d Hz" % tick_hz,
+			highest - lowest < 0.002 and absf(lowest - 0.5) < 0.01, "%.4f to %.4f rad" % [lowest, highest])
+		body.free()
 	EnemyMotion.headless_idle = false
 
 
