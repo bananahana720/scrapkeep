@@ -80,8 +80,8 @@ func _run() -> void:
 	var yard = bowl.get_node_or_null("ArenaBowlDress/FleetYard")
 	_t.check("the yard built ahead is on the game bus once the bowl enters", yard != null
 		and _game.events.fight_phase_changed.is_connected(yard._on_fight_phase) and _game.events.boss_defeated.is_connected(yard._on_rout))
-	_t.check("the crew's cloth has one tile, dressed once or twice", yard != null and _cloth_tiles(yard).all(
-		func(tile): return is_equal_approx(tile, Palette.GRAIN_METRES)), "%s" % [_cloth_tiles(yard)])
+	var _tiled := _t.check("the crew's cloth has one tile, dressed once or twice", yard != null and _cloth_tiles(yard).all(
+		func(tile: float) -> bool: return is_equal_approx(tile, Palette.GRAIN_METRES)), "%s" % [_cloth_tiles(yard)])
 	_t.check("the entry dresses the ship with the fortress read ahead",
 		boss.ship != null and is_instance_valid(fortress) and boss.ship.model == fortress
 		and fortress.is_inside_tree() and boss.ship.is_ancestor_of(fortress))
@@ -97,14 +97,15 @@ func _run() -> void:
 
 
 # Metres of one tile of each crew material, after its first dressing and after its second.
-func _cloth_tiles(yard) -> Array:
+func _cloth_tiles(yard: Node) -> Array:
 	var tiles := []
-	for crowd: MultiMeshInstance3D in yard.crowds:
+	var crowds: Array = yard.get("crowds")
+	for crowd: MultiMeshInstance3D in crowds:
 		for surface in crowd.multimesh.mesh.get_surface_count():
 			var cloth := crowd.multimesh.mesh.surface_get_material(surface) as StandardMaterial3D
 			cloth.albedo_texture = null
 			for _time in 2:
-				yard.bind(null)
+				var _bound: Variant = yard.call(&"bind", null)
 				tiles.append(1.0 / cloth.uv1_scale.x)
 	return tiles
 
