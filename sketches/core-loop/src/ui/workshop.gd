@@ -169,8 +169,8 @@ func _sync_pick() -> void:
 
 # The turn of the craft is chosen where the world was won: the win has told all it has to tell, and the ride to the next
 # world has not begun. The page of the won world is read first; the ball rolls on meanwhile. True holds the ride back,
-# until the card has gone from the screen. An upgrade that found no calm moment in the whole world comes here in its
-# place, before the next world buries it; the turn then waits for the next park, as it does for whoever leaves early.
+# until the card has gone from the screen. An upgrade still owed, unless this park has had its one
+# choice, comes here in its place; the turn then waits for the next park, as it does for whoever leaves early.
 func hold_ride() -> bool:
 	if pick.visible:
 		return true
@@ -184,7 +184,7 @@ func hold_ride() -> bool:
 		return false
 	if game.screens != null and not game.flow.win_left() and not game.screens.clear_won_page():
 		return true
-	# Nor does it come in the middle of a hard turn. Who turns on and on gets it in the next park.
+	# Nor does it come in the middle of a hard turn. Who turns on and on gets the turn in the next park.
 	if game.flow.choice_wait.steered_hard():
 		if not game.flow.ride_overdue():
 			return true
@@ -201,7 +201,7 @@ func _turn_ahead(world: Variant) -> bool:
 
 func _upgrade_owed() -> bool:
 	var t: UpgradeTree = tree()
-	return t != null and t.pending() and not t.turn_pending()
+	return t != null and not t.turn_pending() and _card_due(t)
 
 
 # In the park behind a fallen boss, and in one where a turn was taken, an upgrade waits one park.

@@ -6,11 +6,14 @@ const TreeAhead := preload("res://src/core/tree_ahead.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
 # An upgrade that found no calm moment in the whole first world opens behind its fallen boss, before the ride, and the turn
-# of the craft waits for the next park. With nothing owed the turn opens there. "Later" keeps the upgrade owed.
+# of the craft waits for the next park. With nothing owed the turn opens there. "Later" keeps the upgrade owed. In a park
+# that has had its one choice the upgrade cannot open, and the ride is not held for it.
 #
 # Evidence limit: the fallen boss is a state and an event set by the test. One tick rate. No human play.
 
 const BOSS_S := 2.0
+# One turn, after the first world.
+const KEST := "demolitions_caster"
 
 
 func _initialize() -> void:
@@ -24,6 +27,7 @@ func _run() -> void:
 	await _owed_upgrade()
 	await _nothing_owed()
 	await _put_off_at_the_win()
+	await _park_has_had_its_choice()
 	_sounds_with_the_card()
 	_close_game()
 	quit(_t.verdict())
@@ -139,3 +143,49 @@ func _put_off_at_the_win() -> void:
 	_t.check("put off, the ride begins all the same", _game.run.stage == 3 and not _card_open(), "park %d, open %s" % [_game.run.stage, _card_open()])
 	@warning_ignore("return_value_discarded")
 	_t.check("and the upgrade is still owed", tree.path() == picks and tree.allowed > tree.picks.size(), "%s, allowed %d" % [tree.picks, tree.allowed])
+
+
+func _park_has_had_its_choice() -> void:
+	await _new_run(KEST)
+	@warning_ignore("unsafe_method_access")
+	_game.flow.enter_stage(4, CROSSING, false)
+	await _arrive()
+	await _play(1.0)
+	var tree: UpgradeTree = _game.player.tree
+	# Opened by hand, which saves the wait: what counts is that the turn is taken in this park.
+	@warning_ignore("unsafe_method_access")
+	_shop.open_pick()
+	await _tick()
+	@warning_ignore("return_value_discarded")
+	_t.check("the one turn is taken in the second park of the second world", _card_open() and _shop.pick.depth == -1, str(_opened))
+	if _card_open():
+		_take_card()
+	if not tree.pending():
+		tree.open_checkpoint()
+		await _tick()
+	@warning_ignore("unsafe_method_access")
+	var spent: bool = _game.world.turn_spent()
+	@warning_ignore("return_value_discarded")
+	_t.check("this park has had its choice and an upgrade is still owed", spent and tree.pending() and not tree.turn_pending() and not _card_open(),
+		"spent %s, pending %s, turn %s, open %s" % [spent, tree.pending(), tree.turn_pending(), _card_open()])
+	var picks: Array = tree.path()
+	_opened = []
+	# What the ride is told, each time it asks.
+	var held: Array[bool] = []
+	var ask: Callable = _game.flow.before_ride
+	_game.flow.before_ride = func() -> bool:
+		@warning_ignore("unsafe_method_access")
+		var answer: bool = _shop.hold_ride()
+		held.append(answer)
+		return answer
+	_fell_boss()
+	await _play(COMES_WITHIN_S, func() -> bool: return _card_open() or _game.run.stage != 4)
+	_game.flow.before_ride = ask
+	@warning_ignore("return_value_discarded")
+	_t.check("the ride is not held for an upgrade that cannot open", not held.is_empty() and not true in held,
+		"asked %d times, held %d" % [held.size(), held.count(true)])
+	@warning_ignore("return_value_discarded")
+	_t.check("no card opens and the run goes on to park 5", _opened.is_empty() and not _card_open() and _game.run.stage == 5,
+		"park %d, %s" % [_game.run.stage, _opened])
+	@warning_ignore("return_value_discarded")
+	_t.check("with the upgrade still owed", tree.path() == picks and tree.allowed > tree.picks.size(), "%s, allowed %d" % [tree.picks, tree.allowed])
