@@ -135,7 +135,7 @@ const KINDS := {
 	},
 	"prospector": {
 		"world": 2, "role": "local",
-		"model": MODEL_DIR + "prospector.glb", "height_m": 1.0, "tris": [2500, 6000],
+		"model": MODEL_DIR + "prospector.glb", "height_m": 1.0, "tris": [8000, 10500],
 		"palette": {
 			"shirt": Color("c5a066"), "shirt_shade": Color("9a764a"), "trousers": Color("6e5b49"),
 			"hat": Color("827262"), "hat_band": Color("584a3d"), "pan": Color("a4a6a2"),

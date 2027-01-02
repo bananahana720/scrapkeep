@@ -4,4 +4,4 @@ tubes from tools/blender/ambient/_life.py on tools/blender/common.py, Blender 5.
 generated image or traced reference. Colour is per-vertex from the palette rows in src/core/ambient_kinds.gd.
 Licence of these assets: the Scrapkeep project's own authored content; no third-party licence attaches to the geometry.
 Provenance record: ambient.PROVENANCE.txt beside this file.
-Exception: weir_keeper.glb wears a skin generated with Tripo on a paid plan (terms 5.2: the outputs belong to whoever made them).
+Exceptions: weir_keeper.glb and prospector.glb wear skins generated with Tripo on a paid plan (terms 5.2: the outputs belong to whoever made them).
