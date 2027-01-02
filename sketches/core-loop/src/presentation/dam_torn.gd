@@ -29,6 +29,10 @@ const DEEP_M := 3.4
 # The broken place it sticks in: its points reach out this far, short and long ones in turn.
 const SCAR_M := Vector2(4.6, 8.2)
 const SCAR_POINTS := 22
+# The wall keeps how hard each blow was: its broken place as wide and as high as the first for the softest, and as the
+# second for the hardest. It grows along the slope, which ends ten metres above and below.
+const SCAR_SOFT := Vector3(0.7, 0.8, 0.8)
+const SCAR_HARD := Vector3(2.4, 1.25, 1.25)
 const FLIES_S := Vector2(1.0, 0.75)
 const TURNS := 1
 const ARC := 5.0
@@ -286,6 +290,7 @@ func _land() -> void:
 	var n := _flying
 	_flying = 0
 	_pieces[n].global_transform = _rest(n)
+	_scars[n].scale = SCAR_SOFT.lerp(SCAR_HARD, _force)
 	_scars[n].visible = true
 	var at: Vector3 = get_parent_node_3d().global_transform * (STICKS[n] + FACES[n] * 4.5)
 	_play.call("slam_boom", at, 0.8, 4.0 + 4.0 * _force)

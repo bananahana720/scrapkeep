@@ -1,6 +1,6 @@
 extends SceneTree
 # guards: src/presentation/dam_torn.gd build tear carried _over lean pose _land
-# guards: src/combat/warden_dam.gd on_chunk_lost
+# guards: src/combat/warden_dam.gd on_chunk_lost _tear
 
 # PLANT --plant-whole-stays -> [the blow swaps the whole shell for its torn one in that step]
 # PLANT --plant-jumps -> [the drum is carried on without a jump]
@@ -10,6 +10,9 @@ extends SceneTree
 # PLANT --plant-lean-snaps -> [he folds and settles without a jump]
 # PLANT --plant-any-blow -> [a blow that tears nothing off changes nothing]
 # PLANT --plant-no-call -> [the fight tears him at each blow he outlives]
+# PLANT --plant-no-line -> [the fight hands the park's line on to the blow]
+# PLANT --plant-same-scar -> [a fine line leaves a wider scar in the wall]
+# PLANT --plant-line-swings -> [a fine line swings him no other way]
 
 # What a blow that counts does to the first park's Warden, on a bare core with a stand-in shell and no park. The test
 # poses it as the winch does, its next place first and then the way there, at three step rates.
@@ -39,6 +42,9 @@ const YARD_M := 9.0
 const LENS := Vector3(0.0, 4.0, -7.0)
 # From his middle to the lens. His shell is 4.6 m in radius.
 const LENS_CLEAR_M := 6.5
+# Balls that leave a fine line something to add to the blow.
+const LINE_SPEEDS := [13.0, 24.0]
+const LINE := 0.7
 
 var t := T.new("dam_torn_test")
 
@@ -46,9 +52,22 @@ var t := T.new("dam_torn_test")
 # What the fight asks of its picture and of its machine when he loses a piece.
 class View extends RefCounted:
 	var torn: Array = []
+	var lines: Array[float] = []
 
-	func tear(n: int, velocity: Vector3) -> void:
+	func tear(n: int, velocity: Vector3, line := 0.0) -> void:
 		torn.append([n, velocity])
+		lines.append(0.0 if T.plant_active("--plant-no-line") else line)
+
+
+class Park extends RefCounted:
+	var line := 0.0
+
+	func line_share() -> float:
+		return line
+
+
+class Run extends RefCounted:
+	var world := Park.new()
 
 
 class Body extends RefCounted:
@@ -64,6 +83,7 @@ class Ball extends RefCounted:
 
 class Ctx extends RefCounted:
 	var player := Ball.new()
+	var root := Run.new()
 
 
 class Fleet extends RefCounted:
@@ -115,6 +135,11 @@ class Rig extends RefCounted:
 	func stuck(n: int) -> Vector3:
 		return winch.global_transform * Torn.STICKS[n]
 
+	# How wide the broken place in the wall is drawn, 0 while none is.
+	func scar(n: int) -> float:
+		var star := torn.get_node("Scar_%d" % n) as MeshInstance3D
+		return (star.global_transform * star.get_aabb()).size.x if star.is_visible_in_tree() else 0.0
+
 	func rests(n: int) -> bool:
 		return piece(n).is_visible_in_tree() and piece(n).global_position.distance_to(stuck(n)) < 0.01
 
@@ -141,6 +166,8 @@ func _run() -> void:
 	_lean()
 	_nothing()
 	_called()
+	_line_handed_on()
+	_line_seen()
 	MotionPrefs.reset_for_tests()
 	quit(t.verdict())
 
@@ -347,3 +374,48 @@ func _called() -> void:
 	for left: int in [2, 1]:
 		fight.on_chunk_lost(machine, left)
 	var _ok_13 := t.check("the fight tears him at each blow he outlives", view.torn == [[1, speed], [2, speed]], str(view.torn))
+
+
+func _line_handed_on() -> void:
+	var fight := Driver.new()
+	var view := View.new()
+	fight.bind_winch(view)
+	var machine := Machine.new()
+	var run := machine.fleet.ctx.root
+	run.world.line = LINE
+	fight.on_chunk_lost(machine, 2)
+	run.world.line = 0.0
+	fight.on_chunk_lost(machine, 2)
+	run.world = null
+	fight.on_chunk_lost(machine, 2)
+	var _ok_15 := t.check("the fight hands the park's line on to the blow", view.lines == [LINE, 0.0, 0.0], str(view.lines))
+
+
+# The same ball with and without a fine line behind it.
+func _line_seen() -> void:
+	var narrow: Array = []
+	var astray: Array = []
+	var widths: Array = []
+	for hz: int in RATES:
+		for speed: float in LINE_SPEEDS:
+			for n: int in [1, 2]:
+				var plain := Rig.new(root)
+				var fine := Rig.new(root)
+				var place := plain.core.global_position + Vector3(NEXT[1])
+				var faster := 4.0 if T.plant_active("--plant-line-swings") else 0.0
+				plain.torn.tear(n, Vector3.BACK * speed, 0.0)
+				fine.torn.tear(n, Vector3.BACK * (speed + faster), 0.0 if T.plant_active("--plant-same-scar") else 1.0)
+				for i in 3 * hz:
+					plain.step(place, 1.0 / hz)
+					fine.step(place, 1.0 / hz)
+					if fine.core.global_position != plain.core.global_position and astray.size() < 4:
+						astray.append([hz, speed, n, i, fine.core.global_position - plain.core.global_position])
+				var wide := [snappedf(plain.scar(n), 0.1), snappedf(fine.scar(n), 0.1)]
+				if hz == RATES[0]:
+					widths.append([speed, n, wide])
+				if plain.scar(n) <= 0.0 or fine.scar(n) < plain.scar(n) * 1.1:
+					narrow.append([hz, speed, n, wide])
+				plain.drop()
+				fine.drop()
+	var _ok_16 := t.check("a fine line leaves a wider scar in the wall", narrow.is_empty(), "metres %s, too narrow %s" % [widths, narrow])
+	var _ok_17 := t.check("a fine line swings him no other way", astray.is_empty(), str(astray))

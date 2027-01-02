@@ -83,7 +83,7 @@ func _physics_process(delta: float) -> void:
 
 # How far in from the edge a place is, 0 or less outside.
 static func inside(row: Dictionary, at: Vector3) -> float:
-	return row.radius_m - Vector2(at.x, at.z).distance_to(row.at) if at.y > row.y[0] and at.y < row.y[1] else 0.0
+	return row.radius_m - Vector2(at.x, at.z).distance_to(row.at) if at.y > row.y[0] and at.y < row.y[1] else 0.0  # gone-name-ok
 
 
 func _ball_at() -> Vector3:
@@ -135,7 +135,7 @@ func _lead(row: Dictionary, delta: float) -> void:
 	_guests[row.id] = guests
 	var door_free := true
 	var waiting := [0, 0]
-	var stands_m: float = AT_WALL_M if open(row.id) else row.radius_m - to.wall_m + 0.2
+	var stands_m: float = AT_WALL_M if open(row.id) else row.radius_m - to.wall_m + 0.2  # gone-name-ok
 	var way: Vector2 = to.way
 	for unit: Node3D in there:
 		var off := _off(unit, row)

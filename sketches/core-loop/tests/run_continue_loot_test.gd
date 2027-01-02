@@ -202,6 +202,9 @@ func _caches(game: Game) -> Array:
 
 # A run from a version that hid them elsewhere: its caches stay in their old places, and none is lost.
 func _hidden_elsewhere(stage: int) -> void:
+	# A ball that died left no run to continue. The last check says so, and it is red.
+	if not _died.is_empty():
+		return
 	var game: Game = _c.game
 	var places := _caches(game).map(func(row: Array) -> Vector3: return row[0] + Vector3(30.0, 0.0, 0.0))
 	_c.change_progress(func(doc: Dictionary) -> void: doc.given.kept.loot.caches = places.map(ParkGiven.spot))

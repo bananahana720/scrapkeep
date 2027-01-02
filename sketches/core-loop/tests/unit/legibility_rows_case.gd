@@ -25,6 +25,7 @@ const LIVE_ALLOWED := {
 	"death_averted": "the pilot's own part saves the run; nothing to do is told by it",
 	"machine_thrown": "the player's own throw; nothing to do is told by it",
 	"beacon_charge_changed": "the default table's plating Warden badge; the posture Warden reads neutral",
+	"table_move": "a move the ball has made, worn in teal on the machine in hand (docs/DESIGN.md, Moves); nothing to do is told by it",
 	"shot_fired": "vfx draws the pilot's own shots in the class colour",
 	"special_used": "the pilot's own move, drawn in the class colour",
 	"element_resolved": "the arc element's identity; timed events are off on the slice",

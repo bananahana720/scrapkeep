@@ -66,6 +66,8 @@ const HIVE_TEARS_MOST := 9
 const LOOSE_CELLS := 5
 # About the longest side of such a piece.
 const LOOSE_M := 6.0
+# No further from his body than this the ball broke it off itself.
+const BROKEN_BY_BALL_M := 8.0
 const HIVE_SOCKET := Vector3(0.94, 0.45, 0.94)
 const HIVE_LAMPS_OUT_S := 1.5
 # The drones round him drop once his clip has stopped, and are gone within this time.
@@ -3412,8 +3414,9 @@ func _dress_warden_body(warden) -> void:
 		_ask_lens_paint(body, rec.materials.ancient_enamel, wreck)
 		if rec.zinc:
 			rec.wreck = WardenWreck.new(body, rec.skeleton)
-			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel)
 			WardenIron.edge_light(_edge_light(), body)
+		if rec.zinc or rec.iron:
+			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel, rec.zinc)
 			for piece: Dictionary in rec.pieces:
 				WonPieces.stand_ready(piece.mesh, warden)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
@@ -3771,7 +3774,7 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 			clip = "chunk_shed"
 			_filter_shed(rec.players[0], ring)
 			entry = {"bone": rec.skeleton.find_bone(ring) if rec.skeleton != null else -1}
-			if rec.has("pieces"):
+			if rec.has("pieces") and (rec.zinc or _at_ball(rec.warden)):
 				_fly_piece(rec.warden, rec.pieces[n - 1])
 		"mind":
 			var finger: Dictionary = MIND_CHUNK_FINGERS[n - 1]
@@ -3794,7 +3797,7 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 
 
 # Of every ring he can lose, the cells that fly on with the ball. Cut while he hangs there, so no blow waits for it.
-func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictionary]:
+func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D, zinc: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var view: MeshInstance3D = null
 	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
@@ -3814,7 +3817,7 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictiona
 			faces += spots[-1].slide(Vector3.UP)
 			for part in skel.get_bone_children(cell):
 				bones.append(skel.get_bone_name(part))
-		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat)
+		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat, zinc)
 		var lamps := {}
 		for i in mesh.get_surface_count():
 			var lamp := mesh.surface_get_material(i) as StandardMaterial3D
@@ -3827,6 +3830,16 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictiona
 			lamps[lamp] = worn[lamp]
 		out.append({"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps})
 	return out
+
+
+# Whether the ball is at him. The pit's Warden can lose a piece to the hook or to his own fall, far from the ball: nothing
+# may come out of the air beside it then.
+func _at_ball(warden: Warden) -> bool:
+	if not warden.target is WonPieces.Ball:
+		return false
+	var ball: WonPieces.Ball = warden.target
+	var at := ball.shown_position()
+	return warden.nearest_point(at).distance_to(at) <= BROKEN_BY_BALL_M
 
 
 func _fly_piece(warden: Warden, lost: Dictionary) -> void:
