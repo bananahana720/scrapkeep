@@ -99,68 +99,15 @@ function countWeldedVertices(accessorsOf, bin, count) {
       }
       const step = attrSteps[k];
       if (attrIsFloat[k]) {
-        if (words === 3) {
-          for (let i = 0, o = 0; i < count; i++, o += step) {
-            let h = first ? 0x811c9dc5 | 0 : hashes[i];
-            let b0 = view[o];
-            let b1 = view[o + 1];
-            let b2 = view[o + 2];
-            if (b0 === NEG_ZERO_I32) b0 = 0;
-            else if ((b0 & 0x7fffffff) > 0x7f800000) b0 = 0x7fc00000;
-            if (b1 === NEG_ZERO_I32) b1 = 0;
-            else if ((b1 & 0x7fffffff) > 0x7f800000) b1 = 0x7fc00000;
-            if (b2 === NEG_ZERO_I32) b2 = 0;
-            else if ((b2 & 0x7fffffff) > 0x7f800000) b2 = 0x7fc00000;
-            h = Math.imul(h ^ b0, 0x01000193);
-            h = Math.imul(h ^ b1, 0x01000193);
-            h = Math.imul(h ^ b2, 0x01000193);
-            hashes[i] = h;
+        for (let i = 0, o = 0; i < count; i++, o += step) {
+          let h = first ? 0x811c9dc5 | 0 : hashes[i];
+          for (let j = 0; j < words; j++) {
+            let bits = view[o + j];
+            if (bits === NEG_ZERO_I32) bits = 0;
+            else if ((bits & 0x7fffffff) > 0x7f800000) bits = 0x7fc00000;
+            h = Math.imul(h ^ bits, 0x01000193);
           }
-        } else if (words === 2) {
-          for (let i = 0, o = 0; i < count; i++, o += step) {
-            let h = first ? 0x811c9dc5 | 0 : hashes[i];
-            let b0 = view[o];
-            let b1 = view[o + 1];
-            if (b0 === NEG_ZERO_I32) b0 = 0;
-            else if ((b0 & 0x7fffffff) > 0x7f800000) b0 = 0x7fc00000;
-            if (b1 === NEG_ZERO_I32) b1 = 0;
-            else if ((b1 & 0x7fffffff) > 0x7f800000) b1 = 0x7fc00000;
-            h = Math.imul(h ^ b0, 0x01000193);
-            h = Math.imul(h ^ b1, 0x01000193);
-            hashes[i] = h;
-          }
-        } else if (words === 4) {
-          for (let i = 0, o = 0; i < count; i++, o += step) {
-            let h = first ? 0x811c9dc5 | 0 : hashes[i];
-            let b0 = view[o];
-            let b1 = view[o + 1];
-            let b2 = view[o + 2];
-            let b3 = view[o + 3];
-            if (b0 === NEG_ZERO_I32) b0 = 0;
-            else if ((b0 & 0x7fffffff) > 0x7f800000) b0 = 0x7fc00000;
-            if (b1 === NEG_ZERO_I32) b1 = 0;
-            else if ((b1 & 0x7fffffff) > 0x7f800000) b1 = 0x7fc00000;
-            if (b2 === NEG_ZERO_I32) b2 = 0;
-            else if ((b2 & 0x7fffffff) > 0x7f800000) b2 = 0x7fc00000;
-            if (b3 === NEG_ZERO_I32) b3 = 0;
-            else if ((b3 & 0x7fffffff) > 0x7f800000) b3 = 0x7fc00000;
-            h = Math.imul(h ^ b0, 0x01000193);
-            h = Math.imul(h ^ b1, 0x01000193);
-            h = Math.imul(h ^ b2, 0x01000193);
-            h = Math.imul(h ^ b3, 0x01000193);
-            hashes[i] = h;
-          }
-        } else {
-          for (let i = 0, o = 0; i < count; i++, o += step) {
-            let h = first ? 0x811c9dc5 | 0 : hashes[i];
-            for (let j = 0; j < words; j++) {
-              let bits = view[o + j];
-              if (bits === NEG_ZERO_I32) bits = 0;
-              else if ((bits & 0x7fffffff) > 0x7f800000) bits = 0x7fc00000;
-              h = Math.imul(h ^ bits, 0x01000193);
-            }
-            hashes[i] = h;
-          }
+          hashes[i] = h;
         }
       } else {
         for (let i = 0, o = 0; i < count; i++, o += step) {
