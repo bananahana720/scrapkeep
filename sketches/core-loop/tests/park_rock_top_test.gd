@@ -67,8 +67,9 @@ func _roll(rate: int, beside: Array[float] = [0.0]) -> Array:
 	var balls := []
 	for start: Array in STARTS:
 		var way: Vector2 = start[1].normalized()
+		var at: Vector2 = start[0]
 		for off in beside:
-			balls.append(_ball((start[0] as Vector2) + way.orthogonal() * off, way))
+			balls.append(_ball(at + way.orthogonal() * off, way))
 	for tick in int(WATCH_S * rate):
 		await physics_frame
 	var up := []
