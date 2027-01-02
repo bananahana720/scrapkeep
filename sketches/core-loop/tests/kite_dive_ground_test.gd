@@ -43,19 +43,17 @@ func _run() -> void:
 	game.player.reset_to(at)
 	var kite: KiteDrone = game.combat.spawn_enemy("kite_drone", game.ctx.terrain.drop_point(11.0, -514.7, 6.0))
 	kite.hp = 1e6
-	var dives := false
-	var left := 90
+	var patience := 900
+	while kite.phase != KiteDrone.Phase.LIVE and patience > 0:
+		patience -= 1
+		await physics_frame
+	game.player.reset_to(at + Vector3.RIGHT * 14.0)
 	var lowest := INF
 	var middle := INF
 	var step := 0.0
 	var was := INF
-	for i in 1500:
+	for i in 90:
 		await physics_frame
-		if kite.phase == KiteDrone.Phase.LIVE and not dives:
-			dives = true
-			game.player.reset_to(at + Vector3.RIGHT * 14.0)
-		if not dives:
-			continue
 		var ground: float = game.ctx.terrain.height(kite.global_position.x, kite.global_position.z)
 		var low := _lowest(kite.machine) - ground
 		if was < INF:
@@ -63,9 +61,6 @@ func _run() -> void:
 		was = low
 		lowest = minf(lowest, low)
 		middle = minf(middle, kite.global_position.y - ground)
-		left -= 1
-		if left <= 0:
-			break
 	var _dived := _t.check("the kite dives to the ground", middle < 0.8, "its middle %.2f m over it" % middle)
 	var _bites := _t.check("its iron ends in the ground", lowest < 0.0, "%.2f m" % lowest)
 	var _sinks := _t.check("no more of it than that", lowest >= -DEEPEST_M, "%.2f m" % lowest)
