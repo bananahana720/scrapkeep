@@ -398,8 +398,28 @@ func _park_step() -> bool:
 				_jobs.append(func() -> void:
 					view.mirror_cave(_scenery)
 					_fx.lamp_centres.append_array(view.shore_lamps))
+			if _vault != null:
+				_shade_jobs()
 			_phase = 8
 	return _phase < 8 or not _jobs.is_empty()
+
+
+const SHADE_EACH := 60
+
+
+# Rocks, litter and plants under the roof, a handful to a step. The ground itself keeps its shadow: where the roof
+# meets a wall, the wall is what stands between a thing and the sun.
+func _shade_jobs() -> void:
+	var park := _scenery.get_parent()
+	var vault := _vault
+	_jobs.append(func() -> void:
+		var views: Array[Node] = []
+		for part: String in ["Ground", "ParkRows", "Flora", "DigScenery"]:
+			var root := park.get_node_or_null(part)
+			if root != null:
+				views.append_array(root.find_children("*", "MultiMeshInstance3D" if part == "Ground" else "GeometryInstance3D", true, false))
+		for i in range(0, views.size(), SHADE_EACH):
+			_jobs.append(vault.shade.bind(views.slice(i, i + SHADE_EACH))))
 
 
 const PARK_RIM_ROWS := {"bank": ["open_pit", "tailings_bench"], "terrace": ["open_pit", "tailings_bench"],
