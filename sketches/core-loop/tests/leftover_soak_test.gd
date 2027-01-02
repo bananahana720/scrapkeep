@@ -12,6 +12,7 @@ extends SceneTree
 # PLANT --plant-loose -> [orphans stop rising after 2 runs]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -19,6 +20,7 @@ const WARM_RUNS := 2
 const SRC := "res://src"
 const DEEP := 3
 const SCENERY_TICKS := 1800
+const PLANT_LEFTOVER_NODES := 64
 const CROWD_KINDS := ["chaser", "chaser", "lobber", "hooker", "plated_brute"]
 
 var t := T.new("leftover_soak_test")
@@ -53,6 +55,9 @@ func _run() -> void:
 	game.test_mode = true
 	game.table = "park"
 	root.add_child(game)
+	var game_obj: Object = game
+	var run_obj: Object = game_obj.get("run")
+	run_obj.set("run_seed_override", 1)
 	game.player.source = Intent.Scripted.new()
 	await _step(10)
 	for i in runs:
@@ -61,7 +66,7 @@ func _run() -> void:
 		await _step(90)
 		await _scenery_stands()
 		if T.plant_active("--plant-leftover"):
-			for _n: int in 16:
+			for _n: int in PLANT_LEFTOVER_NODES:
 				game.add_child(Node.new())
 		if T.plant_active("--plant-loose"):
 			_planted.append(Node.new())
@@ -74,17 +79,48 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The title's scenery goes up a little with every frame drawn. Counted halfway, it is another number after every run.
+# The title's scenery and deferred reapers finish a little with every frame drawn. Counted halfway, it is another number after every run.
 func _scenery_stands() -> void:
-	var dressing = game.presentation.set_dressing
 	var waited := 0
-	while not dressing.is_built() and waited < SCENERY_TICKS:
+	while not _scenery_settled() and waited < SCENERY_TICKS:
 		await _step(10)
 		waited += 10
-	t.check("the title's scenery stands before anything is counted", dressing.is_built(), "after %d ticks" % waited)
+	t.check("the title's scenery stands before anything is counted", _scenery_settled(), "after %d ticks" % waited)
+
+
+func _scenery_settled() -> bool:
+	var root_node: Node = game
+	if StageReaper.any_reaping(root_node):
+		return false
+	var pres: Object = root_node.get("presentation")
+	var world_node: Object = root_node.get("world")
+	var ctx_obj: Object = root_node.get("ctx")
+	var park_props_node: Node = pres.get("park_props") if pres != null else null
+	if is_instance_valid(park_props_node):
+		for child: Node in park_props_node.get_children():
+			if child.name.begins_with("Freed"):
+				return false
+	var builders: Array[Node] = [
+		pres.get("set_dressing") if pres != null else null,
+		park_props_node,
+		pres.get("work_machines") if pres != null else null,
+		world_node.get("neutral_works") if world_node != null else null,
+		world_node.get("activities") if world_node != null else null,
+		ctx_obj.get("destructibles") if ctx_obj != null else null,
+	]
+	for builder: Node in builders:
+		if is_instance_valid(builder) and builder.has_method("is_built") and not bool(builder.call("is_built")):
+			return false
+	return true
 
 
 func _play(_i: int) -> void:
+	seed(1)
+	var game_obj: Object = game
+	var ctx_obj: Object = game_obj.get("ctx")
+	var rng: RandomNumberGenerator = ctx_obj.get("rng") if ctx_obj != null else null
+	if rng != null:
+		rng.seed = 1
 	game.flow.press_start()
 	# The same pilot each time, so the runs can be laid beside each other.
 	game.flow.choose_class(0)
