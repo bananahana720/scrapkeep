@@ -94,7 +94,7 @@ func _way_in(game, gates, line: Vector3, facing: Vector3, what: String) -> void:
 			if rects[i].intersects(ball) or not root.get_visible_rect().encloses(rects[i]) or range(i).any(func(k: int) -> bool: return rects[k].intersects(rects[i])):
 				touching.append(m)
 		if m <= READ_M and m >= MARK_M:
-			for gate: Node3D in gates._gates:
+			for gate: Node3D in gates.get_children().filter(func(n: Node) -> bool: return n.has_meta("topper_mat")):
 				var marks := _marks(gate)
 				if m == READ_M:
 					for mark: Rect2 in marks:

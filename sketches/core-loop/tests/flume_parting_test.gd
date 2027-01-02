@@ -144,7 +144,7 @@ func _hold(phase: int) -> void:
 		knots.append(float(thickest) / (corners.size() - 2))
 		ends.append(_seen_end(corners))
 		unseen += int(knots[-1] > ends[-1])
-		short_of = ((corners[thickest] + corners[thickest + 1]) * 0.5).distance_to(line._swage.global_position)
+		short_of = ((corners[thickest] + corners[thickest + 1]) * 0.5).distance_to(shown.collar_at())
 	t.eq(case + ": the line parts in the end", p.kit.line_end, "vent")
 	t.check(case + ": the warning comes 0.7 s ahead", began >= 0 and float(blew - began) / hz >= 0.7 - 1.5 / hz, "%.2f s" % (float(blew - began) / hz))
 	t.check(case + ": the whole line is red", red > 0 and plain <= red / 20, "%d red, %d not" % [red, plain])

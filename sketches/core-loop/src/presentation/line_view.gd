@@ -1199,6 +1199,11 @@ func _fit_to_rope(fitting: MeshInstance3D) -> void:
 		fitting.scale = Vector3.ONE * share
 
 
+# Where the two straps of the bridle meet.
+func collar_at() -> Vector3:
+	return _swage.global_position
+
+
 # Keep the fairlead, cast and sockets on the normal rig. Shape the same
 # ribbon the player is already watching, right down to its ink edge.
 func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
