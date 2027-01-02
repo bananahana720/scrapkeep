@@ -49,6 +49,10 @@ export const BALL_HARM = {
   }),
   "src/combat/chaser.gd _step_vault": mark("VAULT_WINDUP"),
   "src/combat/chaser.gd _check_hit": mark("WINDUP"),
+  "src/combat/combat.gd _open_patterns": sign(
+    [["src/combat/patterns/pattern_field.gd", "SEEN_S"]],
+    "a trial, off in the game: what travels stands up in sight before it can reach the ball",
+  ),
   "src/combat/dispatcher.gd _go_live": mark(["WARN", "FLUSH_WARN"], { hits: 2 }),
   "src/combat/drill_crew.gd _go_live": mark("PRIMARY_WARN"),
   "src/combat/drill_crew.gd _jet_hit_check": mark("JET_WARN"),
