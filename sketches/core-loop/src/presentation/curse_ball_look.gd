@@ -132,6 +132,8 @@ func _process(delta: float) -> void:
 		_back = 0.0
 		_waited = false
 		return
+	# It is heard from where it bites, also while it is drawn on its way to or from where it waits.
+	var bites_from := _curse.stands().origin
 	var stands := _curse.stands(_rolls_back(delta))
 	var to_ball := _player.shown_position() - stands.origin
 	var size := drawn_size(to_ball.length())
@@ -139,7 +141,7 @@ func _process(delta: float) -> void:
 	var behind := to_ball.normalized().dot(global_basis.z.normalized())
 	var near := clampf(1.0 - to_ball.length() / SPREADS_M, 0.0, 1.0)
 	_pose(delta, near * smoothstep(-0.2, 0.3, behind))
-	_beat(to_ball.length(), delta)
+	_beat(_player.shown_position().distance_to(bites_from), delta)
 
 
 # How far back on its line it is drawn: not at all while it is after somebody.
