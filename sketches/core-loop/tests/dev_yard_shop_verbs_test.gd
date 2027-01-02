@@ -5,6 +5,7 @@ const EnemyBase := preload("res://src/combat/enemy.gd")
 const Game := preload("res://src/game.gd")
 const DevConsole := preload("res://src/dev/dev_console.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Overtime := preload("res://src/world/overtime.gd")
 const T := preload("res://tests/support/t.gd")
 
 const WIN_TICKS_MAX := 60 * 60
@@ -50,8 +51,9 @@ func _run() -> void:
 	_t.check("yard look parks the ball facing the bell and the pot", not cmds.run_one("yard look").begins_with("!")
 		and _flat(game.player.ball_position(), (gate.overtime.prop_at("bell") + gate.overtime.prop_at("pot")) * 0.5) < 20.0, "")
 	_t.check("yard ring rings the bell once", not cmds.run_one("yard ring").begins_with("!") and gate.overtime.rings == 1, "")
-	_t.check("yard cash pays nothing while the elite stands", cmds.run_one("yard cash").begins_with("!") and gate.overtime.state == "offered", "")
-	for enemy: EnemyBase in gate.overtime.crew_alive():
+	var _shut := _t.check("yard cash pays nothing while the elite stands", cmds.run_one("yard cash").begins_with("!") and gate.overtime.state == "offered", "")
+	var bell: Overtime = gate.overtime
+	for enemy: EnemyBase in bell.crew_alive():
 		var _hurt := enemy.take_damage(1e9)
 	_t.check("yard cash pays the pot and ends the offer", not cmds.run_one("yard cash").begins_with("!") and gate.overtime.state == "spent", "")
 	_t.check("a spent pot refuses a second cash", cmds.run_one("yard cash").begins_with("!"), "")
