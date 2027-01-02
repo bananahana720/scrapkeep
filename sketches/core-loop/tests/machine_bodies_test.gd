@@ -596,10 +596,12 @@ func _lamp_seen(machine: MachineBody, eye: Vector3) -> float:
 			var bone := body.skin.get_bind_bone(bind)
 			if bone < 0:
 				bone = bones.find_bone(body.skin.get_bind_name(bind))
+			@warning_ignore("return_value_discarded")
 			posed.append(bones.global_transform * (bones.get_bone_global_pose(bone) * (body.skin.get_bind_pose(bind) * verts[i])))
 		for i: int in arrays[Mesh.ARRAY_INDEX]:
 			if body.get_active_material(surface) == WornPaint.glass() and faces.size() % 3 == 0:
 				glass.append(faces.size())
+			@warning_ignore("return_value_discarded")
 			faces.append(posed[i])
 	var facing := 0.0
 	var clear := 0.0
