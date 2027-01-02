@@ -423,6 +423,15 @@ func _mark_plate(id: String, at: Vector3, radius: float, seconds: float) -> void
 		hfx.set_tally_plate(id, at, radius, seconds)
 
 
+# The beacon that a thrown machine plants (throw_beacon.gd).
+func mark_thrown(at: Vector3, radius: float, seconds: float) -> void:
+	_mark_plate("thrown", at, radius, seconds)
+
+
+func unmark_thrown() -> void:
+	_unmark_plate("thrown")
+
+
 func _unmark_plate(id: String) -> void:
 	var hfx = _hero_fx()
 	if hfx != null and hfx.has_method("drop_tally_plate"):
