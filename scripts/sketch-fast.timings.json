@@ -1817,6 +1817,7 @@
     "tests/sysaudit_break_it_test.gd": 40764,
     "tests/t_known_failure_test.gd": 416,
     "tests/table_invariants_test.gd": 900,
+    "tests/talk_off_the_fight_test.gd": 52000,
     "tests/tally_ghost_shift_test.gd": 20263,
     "tests/tally_kit_test.gd": 33333,
     "tests/tally_look_test.gd": 1500,
