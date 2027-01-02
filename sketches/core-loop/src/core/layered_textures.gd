@@ -145,9 +145,10 @@ static func size_on_card(width: int, height: int, format: Image.Format, mipmaps:
 	return bytes + (floori(bytes / 3.0) if mipmaps else 0)
 
 
-# Milliseconds and drawn frames: the card waits for both.
+# Milliseconds and drawn frames: the card waits for both. Without a window nothing is ever drawn and there is no card, so
+# there every step of the game counts. Otherwise a long test would keep the ground of every park it has been to.
 static func now() -> Vector2i:
-	return Vector2i(Time.get_ticks_msec(), Engine.get_frames_drawn())
+	return Vector2i(Time.get_ticks_msec(), Engine.get_process_frames() if DisplayServer.get_name() == "headless" else Engine.get_frames_drawn())
 
 
 static func is_over(since: Vector2i) -> bool:

@@ -92,6 +92,11 @@ func _run() -> void:
 	LayeredTextures.step(HOLD * 2, FRAMES * 2)
 	t.check("each goes when its time is up", held.all(func(each: WeakRef) -> bool: return each.get_ref() == null))
 
+	var before := LayeredTextures.now()
+	for i in 3:
+		await process_frame
+	t.check("frames go by without a window too, or nothing would ever go", LayeredTextures.now().y > before.y)
+
 	await _read_by_the_loader(t)
 	_reset()
 	t.check("a pair of scans is dropped", not ResourceLoader.has_cached(FOUNDRY % "ah"))
