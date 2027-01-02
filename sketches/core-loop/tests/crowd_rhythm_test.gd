@@ -399,9 +399,9 @@ func _after_rest() -> void:
 # What stands ahead or near, a slow ball, and a machine that strikes all hold the fade.
 func _outrun() -> void:
 	var cap := 6 * 60
-	# Where the pack stands along the way the ball rolls, its speed, whether one strikes, the phase.
-	var rows := [[-70.0, 20.0, false, Rhythm.Phase.FADE], [70.0, 20.0, false, Rhythm.Phase.FADE], [-70.0, 5.0, false, Rhythm.Phase.FADE],
-		[-40.0, 20.0, false, Rhythm.Phase.FADE], [-70.0, 20.0, true, Rhythm.Phase.FADE], [-70.0, 20.0, false, Rhythm.Phase.HORDE]]
+	# How far off the pack starts, how fast it drives in, whether one strikes, the phase.
+	var rows := [[70.0, 0.0, false, Rhythm.Phase.FADE], [90.0, 12.0, false, Rhythm.Phase.FADE],
+		[40.0, 0.0, false, Rhythm.Phase.FADE], [55.0, 0.0, true, Rhythm.Phase.FADE], [70.0, 0.0, false, Rhythm.Phase.HORDE]]
 	var lasted: Array[int] = []
 	for row: Array in rows:
 		var director := Director.new(5)
@@ -412,17 +412,18 @@ func _outrun() -> void:
 				break
 			director.rhythm.advance(1.0 / 60.0, false, 0.0, false, director.rhythm.phase == Rhythm.Phase.HORDE)
 		var at: float = row[0]
-		var mps: float = row[1]
+		var closes: float = row[1]
 		var ticks := 0
 		while director.rhythm.phase == phase and ticks < cap:
 			director.pack_near = false
 			director.strike_near = row[2]
+			at = maxf(10.0, at - closes / 60.0)
 			director.tell_pack(Vector2(at, 0.0), Vector2.ZERO)
-			var _due := director.advance(1.0 / 60.0, 0, Vector2.ZERO, Vector2(mps, 0.0), Vector2(1.0, 0.0))
+			var _due := director.advance(1.0 / 60.0, 0)
 			ticks += 1
 		lasted.append(ticks)
-	told = _t.near("a pack left 70 m behind a fast ball is outrun after LEFT_BEHIND_S", lasted[0] / 60.0, Rhythm.LEFT_BEHIND_S, 0.1)
-	told = _t.eq("ahead, a slow ball, 40 m behind, striking, and in the horde itself: it holds", lasted.slice(1), [cap, cap, cap, cap, cap])
+	told = _t.near("a pack kept 70 m off is outrun after LEFT_BEHIND_S", lasted[0] / 60.0, Rhythm.LEFT_BEHIND_S, 0.1)
+	told = _t.eq("driving in from 90 m, 40 m off, striking, and in the horde itself: it holds", lasted.slice(1), [cap, cap, cap, cap])
 
 
 # Seconds from the start of a build until its sign, after `hordes` hordes. The ball is in reach of a shot for the first
