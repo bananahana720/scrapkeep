@@ -195,7 +195,7 @@ export const BALL_HARM = {
     "its shadow runs on before it, grit hops and it rumbles",
     { pace: ["src/world/great_round.gd", "FASTEST"], world: "great_ball" },
   ),
-  "src/presentation/great_boss.gd enter_arena": sign(
+  "src/presentation/great_boss.gd _lands": sign(
     [["src/world/great_ball.gd", "SHADOW_S"]],
     "its shadow runs on before it",
     { world: "great_ball" },

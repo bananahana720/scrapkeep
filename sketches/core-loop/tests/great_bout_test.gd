@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-tick-steps -> [the same way at 60, 90 and 120 ticks a second]
 # PLANT --plant-late-shadow -> [its shadow lies where it comes]
+# PLANT --plant-blind-turn -> [a shut mouth: where it is turned back, the way back lies in its shadow long enough before it comes]
 # PLANT --plant-soft-ring -> [left alone it stays on its ring]
 # PLANT --plant-no-posts -> [the posts keep it in, whichever way it runs]
 # PLANT --plant-short-lead -> [one good push takes it across the whole bowl to the mouth it was led to]
@@ -68,6 +69,49 @@ static func _run_at(hand: Hand, bout: GreatBout, to: Vector3, fast: float) -> vo
 	hand.state.velocity = on * fast
 
 
+# It rolls into a shut mouth and into the posts of a way, and both send it back. Every place it rolls over in the second
+# after that, in the middle of its way and well to both sides, has to have been in its shadow for a while by then, or
+# under the stone itself. Counted back tick by tick from the moment it is there.
+func _turns_back(t: T) -> void:
+	for what: String in ["a shut mouth", "the posts"]:
+		var least := INF
+		var turns := 0
+		for which: int in 2:
+			# Up the wall to a mouth it takes a run.
+			for fast: float in [42.0, 44.0, 46.0] if what == "a shut mouth" else [26.0, 34.0, 44.0]:
+				var bout := _make(GreatBout.FREE, Hand.new(), PLAN, _bowl if what == "a shut mouth" else _open_bowl)
+				var goal: Array = PLAN.mouths[which + 1] if what == "a shut mouth" else PLAN.gates[which]
+				var out := Vector3(goal[0], 0.0, goal[1]).normalized()
+				bout.at = out * 70.0
+				bout.at.y = 6.0
+				bout.speed = out * fast
+				var turned := [false]
+				var _a := bout.opened.connect(func(_mouth: int, _at: Vector3) -> void: turned[0] = true)
+				var _b := bout.barred.connect(func(_at: Vector3) -> void: turned[0] = true)
+				var spots: Array[Vector3] = []
+				var shadows: Array[Array] = []
+				var from := -1
+				for i in 12 * 90:
+					spots.append(bout.at)
+					shadows.append(bout.soon(GreatBall.SHADOW_S, GreatBall.SHADOW_PATCHES))
+					bout.step(1.0 / 90)
+					if from < 0 and turned[0]:
+						from = i + 1
+						turns += 1
+					if from >= 0 and i >= from + 90:
+						break
+				bout.queue_free()
+				for i in range(from, from + 90, 5) if from >= 0 else []:
+					var aside := (spots[i + 1] - spots[i]).cross(Vector3.UP).normalized() * GreatBout.RADIUS * 0.5
+					for place: Vector3 in [spots[i], spots[i] + aside, spots[i] - aside]:
+						var since: int = i
+						while since > 0 and (GreatBall.in_shadow(place, shadows[since - 1]) or place.distance_to(spots[since - 1]) < GreatBout.RADIUS):
+							since -= 1
+						least = minf(least, (i - since) / 90.0 * (0.1 if T.plant_active("--plant-blind-turn") else 1.0))
+		var _told := t.check("%s: where it is turned back, the way back lies in its shadow long enough before it comes" % what, turns == 6 and least >= 0.8,
+			"%d turns, %.2f s at the least" % [turns, least])
+
+
 func _initialize() -> void:
 	var t := T.new("great_bout_test")
 	await process_frame
@@ -95,6 +139,8 @@ func _initialize() -> void:
 		lone.state = GreatBout.THROWN
 		var _none := t.check("phase %d: in the air it has no shadow before it" % (phase + 1), lone.soon(1.0, 4).is_empty())
 		lone.queue_free()
+
+	_turns_back(t)
 
 	var hand := Hand.new()
 	var bout := _make(GreatBout.GROOVE, hand)

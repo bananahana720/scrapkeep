@@ -153,7 +153,7 @@ func coming_blow() -> Dictionary:
 	if fight == null or _clock < _hit_at + DamageRule.BOSS_SPARES_S:
 		return {}
 	var shadow := fight.shadow()
-	var spot := fight.bout.to_local(ctx.player.ball_position())
+	var spot := fight.bout.to_local(ctx.player.shown_position())
 	for i in shadow.size():
 		if GreatBall.covers(spot, shadow[i], i):
 			return {"at": fight.stone_at(), "share": 1.0 - (i + 1.0) / shadow.size()}
