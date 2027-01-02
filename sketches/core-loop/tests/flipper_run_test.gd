@@ -6,6 +6,7 @@ extends SceneTree
 const Combat := preload("res://src/combat/combat.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const CoreContext := preload("res://src/core/context.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const FlipperRun := preload("res://src/world/flipper_run.gd")
@@ -23,12 +24,14 @@ const STAGE := 2
 const RATES: Array[int] = [60, 90, 120]
 const MPS := 25.0
 const CREW := 3
-const CREW_FROM_M := 60.0
+const CREW_FROM_M := 30.0
 const CREW_WATCH_S := 1.5
 const FARTHER_M := 8.0
 const FROM_M := 11.0
 # What a free roll may lose in one step, at any of the rates.
 const ROLL_LOSS := 0.6
+# How far the swing may turn a rolling ball, in degrees.
+const TURN_DEG := 2.0
 # How far two rolls down the same road may differ.
 const SAME_MPS := 0.2
 const EARLY_S := 0.1
@@ -155,7 +158,7 @@ func _put(local: Vector3, mps: float) -> void:
 
 
 func _rest() -> void:
-	_put(FlipperRun.PLATE + Vector3(0.0, 0.0, -40.0), 0.0)
+	_put(FlipperRun.PLATE + Vector3(0.0, 0.0, -30.0), 0.0)
 	_source.hold = {}
 	for k in 2:
 		_run.step(FlipperRun.CYCLE_S, _player.shown_position(), Vector3.ZERO)
@@ -171,7 +174,7 @@ func _mps() -> float:
 
 
 func _throws_the_crew() -> void:
-	_put(FlipperRun.PLATE + Vector3(0.0, 0.0, -CREW_FROM_M - 18.0), MPS)
+	_put(FlipperRun.PLATE + Vector3(0.0, 0.0, -CREW_FROM_M), MPS)
 	_swings = 0
 	var stood := {}
 	for k in 6 * Engine.physics_ticks_per_second:
@@ -181,14 +184,21 @@ func _throws_the_crew() -> void:
 	for enemy: Node3D in _near(30.0):
 		stood[enemy] = _run.to_local(enemy.global_position).z
 	var thrown: Array[Node3D] = []
-	var _heard := _run.threw.connect(func(enemy: Node3D, _count: int) -> void: thrown.append(enemy))
+	var by_hand: Array[bool] = []
+	var _heard := _run.threw.connect(func(enemy: Enemy, _count: int) -> void:
+		thrown.append(enemy)
+		by_hand.append(enemy.had_hand()))
 	_source.press = {"boost_pressed": true}
 	await _ticks(roundi(CREW_WATCH_S * Engine.physics_ticks_per_second))
 	var _one := _t.eq("a boost on the plate swings it once", _swings, 1)
 	var _all := _t.eq("it throws the whole crew", thrown.size(), CREW)
+	var _hand := _t.check("and that counts as the player's own doing", not by_hand.has(false))
+	# The fall can wreck one of them.
+	thrown = thrown.filter(is_instance_valid)
+	var _most := _t.check("most of them outlive it", thrown.size() > CREW / 2.0)
 	for enemy: Node3D in thrown:
 		var was: float = stood.get(enemy, INF)
-		var now := _run.to_local(enemy.global_position).z if is_instance_valid(enemy) else -INF
+		var now := _run.to_local(enemy.global_position).z
 		var _far := _t.check("a thrown machine ends up further down the road", now >= was + FARTHER_M, "from %.1f m to %.1f m" % [was, now])
 
 
@@ -249,7 +259,7 @@ func _pressed(hz: int, key: String, ahead: float, want: int) -> void:
 func _ball_in_the_swing(hz: int) -> void:
 	var bat: StaticBody3D = _run.get_node("Bat")
 	for mps: float in [MPS, -MPS, 0.0]:
-		for z: float in ([-9.0, -3.0] if hz == 90 else [-6.0]):
+		for z: float in ([-15.0, -9.0, -3.0] if hz == 90 else [-6.0]):
 			_rest()
 			var _solid := _t.eq("%d Hz: the bat is solid at rest" % hz, bat.collision_layer, 1)
 			_put(Vector3(-8.0, 0.0, z), mps)
@@ -265,7 +275,9 @@ func _ball_in_the_swing(hz: int) -> void:
 				worst = minf(worst, _mps() - last)
 				last = _mps()
 				soft = soft and bat.collision_layer == 0
-				turned = turned or start.length() > 1.0 and _player.state.velocity.dot(start) < 0.0
+				if start.length() > 1.0:
+					var way := Vector2(_player.state.velocity.x, _player.state.velocity.z)
+					turned = turned or absf(rad_to_deg(way.angle_to(Vector2(start.x, start.z)))) > TURN_DEG
 			var _kept := _t.check("%d Hz: a ball at %.0f m/s, %.0f m from the hinge's line, keeps its speed and way in the swing" % [hz, mps, z],
 				worst > -ROLL_LOSS and not turned and soft, "worst step %.2f, ends at %.1f m/s, bat %s" % [worst, last, "soft" if soft else "solid"])
 

@@ -27,9 +27,13 @@ const LIFT_MPS := 13.0
 const DAMAGE := 24.0
 const DOWN_S := 1.6
 const REACH_Y := 5.0
-# The ball is thrown along too when it stands in the bat's way, never against the way it rolls.
+# A ball that lies still in the bat's way is thrown along. One that rolls down the road gets speed along its own way.
 const BALL_MPS := 16.0
 const BALL_UP := 9.0
+const BALL_GAIN_MPS := 8.0
+const STILL_MPS := 2.0
+# Anything heavier stands fast and takes no harm: bosses, giants, chests.
+const HEAVIEST := 3.5
 const MISSED := Vector2(0.0, -1.0)
 const SWEEP_MAX_M := 8.0
 const CHORD := 3
@@ -190,13 +194,16 @@ func _strike(from: float, to: float, ball: Vector3, velocity: Vector3) -> void:
 	var hit := MISSED if _ball_struck else meets(ball, 1.0, from, to)
 	if hit.y >= 0.0:
 		_ball_struck = true
-		var way := throw_way(hit.x)
-		if velocity.dot(way) >= 0.0:
-			_ctx.player.add_velocity(global_basis * (way * BALL_MPS + Vector3.UP * BALL_UP))
+		var rolls := Vector3(velocity.x, 0.0, velocity.z)
+		if rolls.length() < STILL_MPS:
+			_ctx.player.add_velocity(global_basis * (throw_way(hit.x) * BALL_MPS + Vector3.UP * BALL_UP))
+		elif rolls.z > 0.0:
+			_ctx.player.add_velocity(global_basis * rolls.normalized() * BALL_GAIN_MPS)
 	var into := global_transform.affine_inverse()
 	@warning_ignore("unsafe_method_access")
-	for enemy: Enemy in _ctx.spawner.nearest_enemies(global_position, LONG + 4.0, 40):
-		if _struck.has(enemy.get_instance_id()):
+	for body: Node3D in _ctx.spawner.nearest_enemies(global_position, LONG + 4.0, 40):
+		var enemy := body as Enemy
+		if enemy == null or enemy.weight > HEAVIEST or _struck.has(enemy.get_instance_id()):
 			continue
 		var met := meets(into * enemy.global_position, enemy.radius, from, to)
 		if met.y >= 0.0:
@@ -209,8 +216,8 @@ func _throw(enemy: Enemy, turn: float, out: float) -> void:
 	var way := global_basis * throw_way(turn)
 	var speed := lerpf(ROOT_MPS, TIP_MPS, out) / sqrt(maxf(1.0, enemy.weight))
 	enemy.redirect_knock(way, speed, LIFT_MPS)
-	if enemy.weight <= 3.5:
-		enemy.knockdown(DOWN_S, way, 0.01)
+	enemy.knockdown(DOWN_S, way, 0.01)
+	enemy.note_hand()
 	enemy.last_damage_source = "arena_flipper"
 	var _dealt: Variant = enemy.take_damage(DAMAGE)
 	_sound(thrown, thrown == CHORD)

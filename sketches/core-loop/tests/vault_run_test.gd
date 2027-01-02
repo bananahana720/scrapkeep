@@ -211,7 +211,6 @@ func _thrown_at() -> void:
 		enemy.queue_free()
 
 
-# A ball that creeps up to the shut door, and one that leans on it and then boosts through.
 # A ball that comes in beside the bore is led through it, from both sides, and keeps most of its speed.
 func _beside(aside: float, way: float) -> void:
 	_anew()
@@ -221,6 +220,7 @@ func _beside(aside: float, way: float) -> void:
 	var _led := _t.check("%.1f m beside the middle from %s: the guides lead it through" % [aside, from], row[2] and left > SPEEDS[1] * 0.6, "ends at %.1f m/s, worst step %.2f" % [left, row[1]])
 
 
+# A ball that creeps up to the shut door, and one that leans on it and then boosts through.
 func _crept_up_to() -> void:
 	_anew()
 	_source.hold = {}

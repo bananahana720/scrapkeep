@@ -168,7 +168,10 @@ func _see_thrown() -> void:
 	if _ctx == null or _ctx.spawner == null or not _ctx.spawner.has_method("nearest_enemies"):
 		return
 	@warning_ignore("unsafe_method_access")
-	for enemy: Enemy in _ctx.spawner.nearest_enemies(_door_at(), BORE_R + THROWN_M, 8):
+	for body: Node3D in _ctx.spawner.nearest_enemies(_door_at(), BORE_R + THROWN_M, 8):
+		var enemy := body as Enemy
+		if enemy == null:
+			continue
 		var id := enemy.get_instance_id()
 		var flies: bool = enemy.knocked_speed() >= THROWN_MPS
 		if flies and not _thrown.has(id):
