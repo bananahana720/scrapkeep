@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://q4cfil03mmg"
-path="res://.godot/imported/w4_stoker_shovel.glb-7c9358edd7de418a18e7a051c3798a7f.scn"
+uid="uid://ct671kvl14tos"
+path="res://.godot/imported/w4_stoker_1.glb-6dc568fb202682a9758df32aa34077b7.scn"
 
 [deps]
 
-source_file="res://assets/models/world_four/w4_stoker_shovel.glb"
-dest_files=["res://.godot/imported/w4_stoker_shovel.glb-7c9358edd7de418a18e7a051c3798a7f.scn"]
+source_file="res://assets/models/world_four/w4_stoker_1.glb"
+dest_files=["res://.godot/imported/w4_stoker_1.glb-6dc568fb202682a9758df32aa34077b7.scn"]
 
 [params]
 

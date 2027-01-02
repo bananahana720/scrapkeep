@@ -1,5 +1,5 @@
 extends Node3D
-# The cart crew (world/stokers.gd) in grey cubes, and what is heard of it. It hangs under its crew and goes when it goes.
+# The cart crew (world/stokers.gd), and what is heard of it. It hangs under its crew and goes when it goes.
 # The column of smoke over the coals is higher than a ball that hides the cart from the camera behind it. It leans when they
 # push, and is torn back low, with sparks from the wheels, when the cart comes at somebody.
 
@@ -7,8 +7,13 @@ const Stokers := preload("res://src/world/stokers.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const HeatBeds := preload("res://src/presentation/heat_beds.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
-const STOKER_SCENE: PackedScene = preload("res://assets/models/world_four/w4_stoker.glb")
-const STOKER_SHOVEL_SCENE: PackedScene = preload("res://assets/models/world_four/w4_stoker_shovel.glb")
+# Each of the four is somebody else. The third carries the shovel (crew_defs.gd, "shovel").
+const STOKER_SCENES: Array[PackedScene] = [
+	preload("res://assets/models/world_four/w4_stoker_1.glb"),
+	preload("res://assets/models/world_four/w4_stoker_2.glb"),
+	preload("res://assets/models/world_four/w4_stoker_3.glb"),
+	preload("res://assets/models/world_four/w4_stoker_4.glb"),
+]
 const COAL_CART_SCENE: PackedScene = preload("res://assets/models/world_four/w4_coal_cart.glb")
 
 const BRONZE := Color(0.62, 0.42, 0.18)
@@ -159,7 +164,7 @@ func _dress() -> void:
 		var body := Node3D.new()
 		root.add_child(body)
 		var has_shovel := i == int(row.shovel.who)
-		var model: Node3D = (STOKER_SHOVEL_SCENE if has_shovel else STOKER_SCENE).instantiate()
+		var model: Node3D = STOKER_SCENES[i % STOKER_SCENES.size()].instantiate()
 		body.add_child(model)
 		var arm: Node3D = model.find_child("Stoker_ArmPivot", true, false) as Node3D
 		var pot := box(Vector3(0.55, 0.55, 0.55), Vector3(0, 0.25, -0.95), COAL, 2.4)
