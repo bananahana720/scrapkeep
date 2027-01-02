@@ -156,7 +156,7 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 			var bends := PackedVector2Array()
 			for point: Array in points:
 				var pair := PackedFloat32Array(point)
-				bends.append(Vector2(pair[0], pair[1]))
+				var _full: bool = bends.append(Vector2(pair[0], pair[1]))
 			var width: float = road.get("width_m", 0.0)
 			for prop: Dictionary in vignette:
 				if String(prop["vignette"]) in STILL_ON_A_ROAD:
