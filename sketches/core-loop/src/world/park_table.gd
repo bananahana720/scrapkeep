@@ -211,7 +211,7 @@ func _physics_process(delta: float) -> void:
 		crowd.rhythm.shots_call()
 	var ball: Vector3 = _ctx.player.shown_position()
 	if crowd.rhythm != null:
-		crowd.rhythm.shot_in_reach = _shots.any(func(shot: Shot) -> bool: return shot.at.distance_to(ball) <= SHOT_REACH_M)
+		crowd.rhythm.shot_in_reach = _shots.any(func(shot: Shot) -> bool: return rules.lit(shot.id) and shot.at.distance_to(ball) <= SHOT_REACH_M)
 	var before := _last_ball
 	_last_ball = ball
 	var rolled := before.is_finite() and before.distance_to(ball) <= PLACED_MPS * delta
