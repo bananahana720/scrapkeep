@@ -1208,12 +1208,8 @@ func _fit_to_rope(fitting: MeshInstance3D) -> void:
 
 
 # Where the two straps of the bridle meet.
-func collar_at() -> Vector3:
-	return _swage.global_position
-
-
-func collar_size() -> float:
-	return _swage.scale.x
+func collar_seat() -> Transform3D:
+	return _swage.global_transform
 
 
 # Keep the fairlead, cast and sockets on the normal rig. Shape the same
