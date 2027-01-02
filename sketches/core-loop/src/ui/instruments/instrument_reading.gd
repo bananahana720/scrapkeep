@@ -56,6 +56,8 @@ class Tool extends RefCounted:
 	var left := 0.0
 	var no := 0.0
 	var pulse := 0.0
+	# 1 to 0 after a good blow brought it closer: what stands in its glass burns for a moment.
+	var given := 0.0
 	# What its key does now, "" for the picture it came with.
 	var picture := ""
 	# The key that does it.
@@ -86,7 +88,7 @@ class Tool extends RefCounted:
 	# Writes into `out` this tool as it stands where another instrument gives the answer: one of those that step back.
 	# `elsewhere` is on while its key stands on that other one.
 	func stood_back(out: Tool, elsewhere := false) -> void:
-		for field: StringName in [&"slot", &"entry", &"state", &"fill", &"sections", &"glow", &"fit", &"picked", &"left", &"no", &"pulse", &"picture", &"plate", &"warm", &"wake", &"held"]:
+		for field: StringName in [&"slot", &"entry", &"state", &"fill", &"sections", &"glow", &"fit", &"picked", &"left", &"no", &"pulse", &"given", &"picture", &"plate", &"warm", &"wake", &"held"]:
 			out.set(field, get(field))
 		out.called = 0.0
 		out.back = maxf(back, called)
@@ -291,7 +293,7 @@ func step_tools(delta: float, may_fit: bool) -> void:
 		var rate := WARM if want > tool.glow else COOL
 		tool.glow = want + (tool.glow - want) * exp(-rate * delta)
 		if absf(tool.glow - want) > 0.02 or tool.fit < 1.0 and tool.fit > 0.0 or tool.fit >= SEATED and tool.warm < 1.0 \
-				or absf(tool.called - roundf(tool.called)) > 0.02 or absf(tool.back - roundf(tool.back)) > 0.02 or tool.no > 0.0 or tool.pulse > 0.0:
+				or absf(tool.called - roundf(tool.called)) > 0.02 or absf(tool.back - roundf(tool.back)) > 0.02 or tool.no > 0.0 or tool.pulse > 0.0 or tool.given > 0.0:
 			lively = true
 		_listen(tool, delta)
 	_choose(delta)
@@ -318,7 +320,7 @@ func _listen(tool: Tool, delta: float) -> void:
 	tool.stirred += delta
 	var now := [tool.picture, tool.state, tool.picked, int(tool.entry.get("charges", 0))]
 	if not tool._was.is_empty() and tool.warm >= 1.0:
-		if now != tool._was and now[0] == tool._was[0] or tool.no > 0.5 or tool.state == WORKING:
+		if now != tool._was and now[0] == tool._was[0] or tool.no > 0.5 or tool.given > 0.0 or tool.state == WORKING:
 			tool.stirred = 0.0
 		if tool.is_lit() and (tool.back_for == 0.0 or tool.picked and not tool._was[2] or tool.left > 0.0 or tool.state == WORKING):
 			tool.said = 0.0
