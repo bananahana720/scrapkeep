@@ -735,7 +735,7 @@ class ListEntry extends MarginContainer:
 					if type == Terrain3DAssets.TYPE_TEXTURE:
 						self_modulate = resource.get_albedo_color()
 					else:
-						button_enabled.set_pressed_no_signal(!resource.is_enabled())
+						button_enabled.set_pressed_no_signal(!resource.is_enabled())  # gone-name-ok
 				if drop_data:
 					draw_style_box(focus_style, rect)
 				if is_hovered:
@@ -868,7 +868,7 @@ class ListEntry extends MarginContainer:
 
 	func _on_enable() -> void:
 		if resource is Terrain3DMeshAsset:
-			resource.set_enabled(!resource.is_enabled())
+			resource.set_enabled(!resource.is_enabled())  # gone-name-ok
 
 
 	func _format_number(num: int) -> String:

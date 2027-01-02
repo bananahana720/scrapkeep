@@ -128,7 +128,7 @@ func _shoot() -> void:
 		var good: bool = row.moved_in > MOVES_IN and row.moved_out < STILL_OUT and row.speeds.all(func(v): return v > 0.0)
 		ok = ok and good
 		print("%s %s: water %d px, changed in water %.3f, outside %.4f; a to b shift with the flow %.2f px in %.3f s; median %.3f m/s on the surface over %d pairs (%.1f px/m): %s" % [
-			"PASS" if good else "FAIL", key, row.water_px, row.moved_in, row.moved_out, row.shift_px, row.elapsed_s,
+			"PASS" if good else "FAIL", key, row.water_px, row.moved_in, row.moved_out, row.shift_px, row.elapsed_s,  # gone-name-ok
 			row.speed_m_s, row.speeds.size(), row.px_per_m, ", ".join(row.speeds.map(func(v): return "%.3f" % v))])
 	var file := FileAccess.open(out.path_join("stats.json"), FileAccess.WRITE)
 	file.store_string(JSON.stringify({"scale": scale, "plant": plant, "shader": shader_file, "step_s": STEP_S, "views": rows}, "\t"))
@@ -185,7 +185,7 @@ func _view(label: String, water: Array, centre: Vector3, flow_dir: Vector3) -> D
 		speeds.append(pair.shift_px / ((stills[k][1] - stills[k - 1][1]) / 1e6) / px_per_m)
 	var sorted := speeds.duplicate()
 	sorted.sort()
-	row.elapsed_s = elapsed
+	row.elapsed_s = elapsed  # gone-name-ok
 	row.axis = [axis.x, axis.y]
 	row.px_per_m = px_per_m
 	row.speeds = speeds

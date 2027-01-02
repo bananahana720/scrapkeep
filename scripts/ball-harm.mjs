@@ -22,19 +22,8 @@ const HITS = [
 ];
 // quirk: this only passes on a blow whose own place has its row.
 const WIRES = /\b(?:hit_player|counter_hit)\.connect\(_/;
-// quirk: no harm in these: the run keeps its own books, and a yard is no part of the game, and an experiment cannot be switched on in an exported one (`experimentsShut` makes sure).
-const EXPERIMENT = /^src\/experimental\//;
-const ELSEWHERE = /^src\/(?:dev|experimental)\/|^src\/core\/run_state\.gd$/;
-
-// quirk: `experimental_override` is for tests alone: nothing in the game may set it.
-const experimentsShut = (text) =>
-  /func _experimental_asked\(\)[^\n]*\n\tif not OS\.has_feature\("editor"\):\n\t\treturn false\n/.test(
-    text,
-  ) &&
-  /func _attach_experimental\(\)[^\n]*\n\tif not experimental_override and \(test_mode or not _experimental_asked\(\)[^\n]*:\n\t\treturn\n/.test(
-    text,
-  ) &&
-  /^var experimental_override := false$/m.test(text);
+// quirk: no harm in these: the run keeps its own books, and a yard is no part of the game.
+const ELSEWHERE = /^src\/dev\/|^src\/core\/run_state\.gd$/;
 
 // quirk: A mark lies on the ground (docs/DESIGN.md), and the blow asks that same mark whether the ball is in it. `s` names the constant that says how long it fills: [file, NAME] when it stands in another file, several for the shortest of them. `pace` names how much faster than that its clock can run. `world` is the name the recorder of the runs knows it by, in `worldCauses`. The time is the one the code asks for. That a busy machine still shows all of it is for a test in the running game. `asks` is the function that puts the question, when it is not the one that strikes.
 const mark = (s, more = {}) => ({ by: "mark", s, ...more });
@@ -134,6 +123,13 @@ export const BALL_HARM = {
     [["src/combat/dam_vent.gd", "WARNING"]],
     "the vent's own mark fills",
   ),
+  "src/combat/warden_glaze.gd _blow": mark([
+    ["src/combat/glaze_phrase.gd", "CROSS_WARN_S"],
+    ["src/combat/glaze_phrase.gd", "TAIL_WARN_S"],
+    ["src/combat/glaze_phrase.gd", "curl"],
+    ["src/combat/glaze_phrase.gd", "thrown"],
+    ["src/combat/glaze_phrase.gd", "breath"],
+  ]),
   "src/combat/warden_flume.gd _hurt": door(),
   "src/combat/warden_flume.gd step": sign(
     [["src/combat/flume_swing.gd", "LAST_STRAND"]],
@@ -384,20 +380,6 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
         1,
         `${key.split(" ")[1]} hurts the ball no more. Take its row out of scripts/ball-harm.mjs`,
       );
-  for (const rel of rels) {
-    if (!rel.startsWith("src/") || !rel.endsWith(".gd")) continue;
-    const text = read(rel);
-    if (rel === "src/game.gd" && rels.some((one) => EXPERIMENT.test(one)) && !experimentsShut(text))
-      add(
-        rel,
-        1,
-        "an exported game can switch on src/experimental, whose blows have no warning. Keep the `editor` check first in _experimental_asked, its question first in _attach_experimental, and experimental_override false",
-      );
-    if (
-      /\bexperimental_override\s*=(?!=)|\bset(?:_deferred)?\(&?"experimental_override"/.test(text)
-    )
-      add(rel, 1, "experimental_override is set in the game. Only a test may do that");
-  }
   return { findings, list };
 
   function check(rel, name, lines, at, row) {

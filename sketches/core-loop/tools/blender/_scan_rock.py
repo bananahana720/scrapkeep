@@ -24,7 +24,7 @@ if BLENDER_DIR not in sys.path:
     sys.path.insert(0, BLENDER_DIR)
 import common  # noqa: E402
 
-QUARRY_RAW = "/home/andrew/Projects/scrapkeep/artifacts/local/quarry/raw/model"
+QUARRY_RAW = os.path.expanduser("~/Projects/scrapkeep/artifacts/local/quarry/raw/model")
 
 SCAN_LICENCES = {
     "namaqualand_cliff_01": "https://polyhaven.com/a/namaqualand_cliff_01",

@@ -22,6 +22,7 @@ extends SceneTree
 # PLANT --plant-rush -> [called sooner, no blow in the open water]
 # PLANT --plant-slow -> [the water opens sooner and runs 5 s or longer]
 # PLANT --plant-valve -> [the valve turns from the first beat to the last blow]
+# PLANT --plant-valve-hides -> [the valve that turns is seen, also while the blow still carries him]
 # PLANT --plant-valve-level -> [the valve hangs well below his eye, clear of the bar with his name]
 # PLANT --plant-valve-stays -> [the valve hangs in the fight and is gone when he falls]
 # PLANT --plant-whistles-on -> [the shot valve calls off the whistle that sounds, and only then]
@@ -97,6 +98,9 @@ class World extends RefCounted:
 	func shut_launcher(_id: String, _shut: bool) -> void:
 		pass
 
+	func line_share() -> float:
+		return 0.0
+
 
 class Root extends RefCounted:
 	var world := World.new()
@@ -123,6 +127,8 @@ class Warden extends Node3D:
 	var posture := Dam.GatePosture.new()
 	# The pushes of the steam that struck.
 	var steamed := 0
+	func chunk_count() -> int:
+		return 3
 	func posture_model() -> Dam.GatePosture:
 		return posture
 	func family_point_at() -> Vector3:
@@ -139,7 +145,7 @@ class View extends Winch:
 
 	# What the bare winch made and never hung anywhere.
 	func put_away() -> void:
-		var made: Array[Node] = [_heads, _frame, _core, _hoist, _rack, _bar, _ground, _glance, _lesson, _shutter, valve]
+		var made: Array[Node] = [_heads, _frame, _core, _hoist, _rack, _bar, _ground, _glance, _lesson, _shutter, _torn, valve]
 		for part: Node in made:
 			if is_instance_valid(part) and part.get_parent() == null:
 				part.free()
@@ -152,7 +158,17 @@ class View extends Winch:
 		add_child(_ground)
 		_ground.build(w, StandardMaterial3D.new(), StandardMaterial3D.new())
 
+	# What a blow that counts needs besides: the drum that tears and its two lamps.
+	func can_tear() -> void:
+		add_child(_torn)
+		_torn.build(_core, [], StandardMaterial3D.new(), StandardMaterial3D.new(), _play)
+		_lamps = [[], []]
+
+	func swings() -> bool:
+		return _torn.swings()
+
 	func follow(w: Variant, driver: Variant, _resting: bool, dt: float) -> void:
+		_torn.pose(dt)
 		_pose_valve(w, driver, dt)
 		var dam: Dam = driver
 		var base := dam.foot(w)
@@ -165,6 +181,8 @@ class View extends Winch:
 
 	func _pose_valve(w: Object, driver: Object, dt: float) -> void:
 		super(w, driver, dt)
+		if T.plant_active("--plant-valve-hides") and _torn.swings():
+			valve.visible = false
 		if T.plant_active("--plant-valve-level"):
 			valve.global_position.y = _core.global_position.y
 
@@ -392,6 +410,7 @@ func _run() -> void:
 		_aimed(hz)
 		for phase: int in [2, 3]:
 			_valve(phase, hz)
+		_valve_seen(hz)
 		_valve_still(hz)
 		for phase: int in [2, 3]:
 			_sooner(phase, hz)
@@ -587,6 +606,23 @@ func _valve(phase: int, hz: int) -> void:
 		var full := y.blows.filter(func(b: Dictionary) -> bool: return b["turn"] == next and float(b["time"]) < Count.COUNT)
 		var _e := t.eq("%s: the next turn has its full beat" % name, full.size(), beats)
 		y.close()
+
+
+# The second blow that counts carries him off while his next beats already begin.
+func _valve_seen(hz: int) -> void:
+	var yard := Yard.new(2, hz)
+	yard.view.can_tear()
+	yard.dam.on_chunk_lost(yard.warden, 1)
+	var both := 0
+	var unseen := 0
+	for i: int in 3 * hz:
+		yard.tick()
+		if yard.view.swings() and yard.dam.valve_turns():
+			both += 1
+			unseen += int(not yard.view.valve.is_visible_in_tree())
+	var _a := t.check("%d Hz: the valve that turns is seen, also while the blow still carries him" % hz,
+		both > 0 and unseen == 0, "%d of %d ticks unseen" % [unseen, both])
+	yard.close()
 
 
 func _valve_still(hz: int) -> void:

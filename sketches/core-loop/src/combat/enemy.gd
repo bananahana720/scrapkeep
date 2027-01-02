@@ -2045,7 +2045,8 @@ func _trick_laid(row: Dictionary, drawn_m: float) -> Dictionary:
 	@warning_ignore("unsafe_method_access")
 	return _EliteAffixes.laid(row, global_position, _ball(), drawn_m, target.can_roll if target.has_method("can_roll") else Callable(),
 		target.planar_velocity() if target.has_method("planar_velocity") else Vector3.ZERO,
-		target.room_past if target.has_method("room_past") else Callable())
+		target.room_past if target.has_method("room_past") else Callable(),
+		(func(at: Vector3) -> float: return Telegraph.ground_under(terrain, at)) if terrain != null else Callable())
 
 
 # Something a pack does at its nest until one of them notices the ball. The
@@ -4454,6 +4455,11 @@ static func _is_custom_mid_script(script: Script) -> bool:
 ## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
 static func is_standard_far_script(script: Script) -> bool:
 	return not _is_one_of(script, OWN_FAR_MOVES)
+
+
+# It hovers or lives in the ground, so it sets its own height in every step.
+func keeps_height() -> bool:
+	return _is_one_of(get_script(), OFF_THE_GROUND)
 
 
 static func _is_one_of(script: Script, paths: Array) -> bool:

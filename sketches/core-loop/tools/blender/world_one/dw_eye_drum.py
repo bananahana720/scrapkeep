@@ -198,14 +198,13 @@ def _build_hand(p, z_face, sign_z, angle_rad):
             side_slot="sluice_iron", side_color=dw.C_RUST)
 
 
-def build_base():
-    dw.setup_dw_slots()
-    dw.make_dial_material()
-    root = common.empty("dw_eye_drum")
-
-    drum = Part("Drum")
+def fill_drum(drum, hollow=False):
+    """The iron body. `hollow` makes the barrel a shell, for a body that is torn open (dw_eye_drum_torn.py)."""
     # Main cylindrical iron barrel (r = 4.30 m, ends at z = +-2.06 m strictly BEHIND both dials at +-2.28 m!)
-    cyl_z(drum, "sluice_iron", 4.30, 4.30, 4.12, segs=36, at_g=(0.0, 0.0, 0.0), color=dw.C_IRON)
+    if hollow:
+        ring_z(drum, "sluice_iron", 4.10, 4.30, 4.12, segs=36, at_g=(0.0, 0.0, 0.0), color=dw.C_IRON)
+    else:
+        cyl_z(drum, "sluice_iron", 4.30, 4.30, 4.12, segs=36, at_g=(0.0, 0.0, 0.0), color=dw.C_IRON)
     # Spillway teal painted waist band wrapped cleanly around the barrel middle
     ring_z(drum, "sluice_iron", 4.24, 4.38, 1.92, segs=36, at_g=(0.0, 0.0, 0.0), color=dw.C_TEAL)
     # Flanged hoop ribs bounding the teal waist band (bright worn edge where water/slings rub)
@@ -254,6 +253,15 @@ def build_base():
     cbox(drum, "sluice_iron", (0.64, 0.42, 0.92), (0.0, 4.39, 0.0), dw.C_IRON_DK, ch=0.03)
     cyl_x(drum, "sluice_iron", 0.18, 0.18, 0.72, segs=10, at_g=(0.0, 4.40, 0.0), color=dw.C_IRON_BRIGHT)
     cbox(drum, "sluice_iron", (0.52, 0.30, 0.52), (0.0, -4.40, 0.0), dw.C_RUST, ch=0.02)
+
+
+def build_base():
+    dw.setup_dw_slots()
+    dw.make_dial_material()
+    root = common.empty("dw_eye_drum")
+
+    drum = Part("Drum")
+    fill_drum(drum)
 
     # Separate named nodes required by the Dam Warden fight
     dial_front = Part("Dial_Front")

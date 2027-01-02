@@ -8,7 +8,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -20,7 +20,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -32,7 +32,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -44,7 +44,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -56,7 +56,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/valve_wheel_101.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   },
@@ -68,7 +68,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/valve_wheel_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-valve_wheel/ref/valve_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-valve_wheel/ref/valve_pass2.png",
     "notes": "assets/models/valve_wheel.PROVENANCE.txt"
    }
   }
