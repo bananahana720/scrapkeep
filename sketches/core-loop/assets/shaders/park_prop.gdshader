@@ -126,6 +126,6 @@ void fragment() {
 	// Relief too fine to draw still scatters the light.
 	ROUGHNESS = clamp(rough + 0.08 * (1.0 - s.fine), 0.2, 1.0);
 	METALLIC = metal;
-	AO = 1.0 - 0.35 * seat - 0.25 * stone * smoothstep(0.25, 0.0, s.near.y) * s.fine;
+	AO = 1.0 - 0.35 * seat - 0.25 * stone * (1.0 - smoothstep(0.0, 0.25, s.near.y)) * s.fine;
 	AO_LIGHT_AFFECT = 0.5;
 }

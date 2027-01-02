@@ -92,7 +92,14 @@ test("the wear maps stay small, tile at their edges and average one half", { ski
   }
 });
 
-test("the wear maps are imported with mipmaps, or they shimmer", { skip }, () => {
-  for (const res of MAPS)
-    assert.match(read(`${res}.import`).toString(), /^mipmaps\/generate=true$/m, res);
+test("the wear maps reach the game unharmed and with mipmaps", { skip }, () => {
+  for (const res of MAPS) {
+    const settings = read(`${res}.import`).toString();
+    for (const line of [
+      "mipmaps/generate=true",
+      "compress/mode=0",
+      "process/fix_alpha_border=false",
+    ])
+      assert.ok(settings.split("\n").includes(line), `${res} needs ${line}: alpha holds data too`);
+  }
 });
