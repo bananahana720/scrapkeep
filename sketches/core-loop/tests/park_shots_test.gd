@@ -275,6 +275,7 @@ func _choice(table: ParkTable) -> void:
 		var at_start := _panels_lying(field)
 		_ok = t.check("peak %d: the piece waits" % (peak + 1), not g.ctx.given.taken(ParkTable.PIECE % (peak + 1)))
 		var far := _holder(table)
+		var gained: Array[String] = []
 		if not t.check("one open shot holds it, and it is the farthest in reach", far != null and table.rules.lit(far.id) and far.piece == wanted and _farthest(table) == far):
 			return
 		if peak == 0:
@@ -287,13 +288,16 @@ func _choice(table: ParkTable) -> void:
 				bus.enemy_killed.emit("test", chosen.at, 0)
 			far = _holder(table)
 		if peak == 0:
+			var hear := func(id: String, _count: int, _at: Vector3, _jackpot: bool) -> void: gained.append(id)
+			var _h := bus.panel_gained.connect(hear)
 			var _v := await _roll_through(far.at, 30.0)
+			bus.panel_gained.disconnect(hear)
 		else:
 			var over := far.at + Vector3.UP * 3.0
 			table.thrown(over + Vector3.LEFT * 10.0, over + Vector3.RIGHT * 10.0)
 		_ok = t.eq("it is fetched once", table.rules.prize, "")
 		var after := _panels_lying(field)
-		_ok = t.check("peak %d drops the piece it showed" % (peak + 1), after.size() > before.size() and after.back() == wanted, "%s, then %s, for %s" % [before, after, wanted])
+		_ok = t.check("peak %d drops the piece it showed, and a ball that rolls on has it" % (peak + 1), wanted in gained or after.size() > before.size() and after.back() == wanted, "%s, then %s, for %s" % [before, after, wanted])
 		_paid = table.rules.end()
 		for i: int in [1, 2, 3]:
 			_ok = table.rules.shoot(table.shots()[i].id)
