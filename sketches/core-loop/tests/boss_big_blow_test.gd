@@ -1,4 +1,5 @@
 # smoke: timeout=300s
+# slow: all four phases of three bosses, each until each has shown two big blows
 # guards: src/boss/big_blow.gd due marked cost longer sound
 # guards: src/boss/boss.gd _marked_hit _told _commit_crane _commit_slag _commit_charge _commit_rush _step_vents
 # guards: src/boss/waking.gd _commit_blow _catch _hurt src/boss/waking_floors.gd _mark _stray_slab

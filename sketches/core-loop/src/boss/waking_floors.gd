@@ -42,7 +42,7 @@ const BROOM_START := 3.25
 const BROOM_LEAD := 1.2
 const BITE_INTERVAL := 4.1
 # Teeth cross the whole deck. Their floor rests longer.
-const TEETH_INTERVAL := 4.6
+const TEETH_INTERVAL := 5.6
 # Once a leaf is cracked the drum has something to guard.
 const BITE_CRACKED := 3.1
 # The first blow on a floor comes alone and shows what it is. From then on so many more follow each one, then it
