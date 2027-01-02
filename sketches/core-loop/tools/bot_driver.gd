@@ -29,6 +29,7 @@ const BotKite := preload("res://tools/bot_kite.gd")
 const BotRamHand := preload("res://tools/bot_ram_hand.gd")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
+const World := preload("res://src/world/world.gd")
 const BotGreat := preload("res://tools/bot_great.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotFightLog := preload("res://tools/bot_fight_log.gd")
@@ -1590,7 +1591,8 @@ func _ram_on_the_way(warden: Node3D, delta: float) -> bool:
 		_ram_hand = BotRamHand.new(game.combat.machine_throw, game.player)
 	var throws := _ram_hand.due(delta, _reaction())
 	# The park's own task goes first, and a cast keeps its buttons.
-	var task: Vector3 = game.world.strike_target()
+	var park: World = game.world
+	var task := park.strike_target()
 	if task.is_finite() or _cast_phase != "" and not _ram_hand.waits():
 		return false
 	if _ram_hand.rings():
