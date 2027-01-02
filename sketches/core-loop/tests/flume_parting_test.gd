@@ -129,10 +129,11 @@ func _hold(phase: int) -> void:
 		var thickest := 0
 		var most := 0.0
 		var before := 0.0
+		var shown: LineView = line
 		for i in range(0, corners.size(), 2):
 			var wide := corners[i].distance_to(corners[i + 1])
 			# Nearer to the lens the line runs out, which is no swelling.
-			if minf(wide, before) > 0.05 and (line as LineView).rope_share((corners[i] + corners[i + 1]) * 0.5) > 0.99:
+			if minf(wide, before) > 0.05 and shown.rope_share((corners[i] + corners[i + 1]) * 0.5) > 0.99:
 				jump = maxf(jump, maxf(wide, before) / minf(wide, before))
 			before = wide
 			if wide > most:
