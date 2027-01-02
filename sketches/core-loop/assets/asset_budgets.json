@@ -107,6 +107,12 @@
       "draws": 1,
       "set_by": "Andrew 2026-10-19 01:40Z (project-guide/handoff/DECISIONS.md section 8: no stretch of ground should look bare) and the Dressing lane contract (design-v3/park/DRESSING-KITS.md): 300 to 3,000 triangles at LOD0; LOD1 about 50% and LOD2 about 15% (at least 40) sit under the same cap; one surface per file; verts at the polished-prop ratio of 2.3 per triangle (the first members measure 0.7)"
     },
+    "dress_prop_pictured": {
+      "tris": 12000,
+      "verts": 14000,
+      "draws": 1,
+      "set_by": "Near and middle level of a dressing prop that wears pictures of its own (tools/tripo/bring.py): round wheels, bolts and planks seen from a few metres need the sides that flat paint did not. The far level keeps the dress_prop cap, because the park draws it in one piece with its neighbours. Verts at 1.17 per triangle (the first members measure 1.0 to 1.3)."
+    },
     "landmark": {
       "tris": 4000,
       "verts": 8900,

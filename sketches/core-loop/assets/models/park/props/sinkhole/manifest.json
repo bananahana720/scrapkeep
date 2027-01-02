@@ -18,12 +18,13 @@
       "res://assets/models/park/props/sinkhole/pump_engine_a_lod2.glb"
      ],
      "tris": [
-      10384,
-      5192,
-      1558
+      17982,
+      8087,
+      1978
      ],
-     "radius": 4.204,
-     "height": 4.45
+     "radius": 4.116,
+     "height": 4.053,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -32,12 +33,13 @@
       "res://assets/models/park/props/sinkhole/pump_engine_b_lod2.glb"
      ],
      "tris": [
-      10032,
-      5016,
-      1504
+      17982,
+      8087,
+      1978
      ],
-     "radius": 4.647,
-     "height": 4.83
+     "radius": 4.116,
+     "height": 4.053,
+     "pictured": true
     }
    }
   },
@@ -169,12 +171,13 @@
       "res://assets/models/park/props/sinkhole/tin_cart_a_lod2.glb"
      ],
      "tris": [
-      1968,
-      984,
-      291
+      8999,
+      4048,
+      983
      ],
-     "radius": 1.786,
-     "height": 1.47
+     "radius": 1.267,
+     "height": 1.549,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -183,12 +186,13 @@
       "res://assets/models/park/props/sinkhole/tin_cart_b_lod2.glb"
      ],
      "tris": [
-      1296,
-      648,
-      194
+      8999,
+      4048,
+      983
      ],
-     "radius": 2.47,
-     "height": 1.18
+     "radius": 1.267,
+     "height": 1.169,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -197,12 +201,13 @@
       "res://assets/models/park/props/sinkhole/tin_cart_c_lod2.glb"
      ],
      "tris": [
-      2380,
-      1190,
-      353
+      8999,
+      4048,
+      983
      ],
-     "radius": 1.697,
-     "height": 1.432
+     "radius": 1.312,
+     "height": 1.62,
+     "pictured": true
     }
    }
   },
@@ -269,12 +274,13 @@
       "res://assets/models/park/props/sinkhole/column_stubs_a_lod2.glb"
      ],
      "tris": [
-      2108,
-      1054,
-      314
+      5954,
+      2676,
+      660
      ],
-     "radius": 1.722,
-     "height": 1.398
+     "radius": 1.468,
+     "height": 1.396,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -283,12 +289,13 @@
       "res://assets/models/park/props/sinkhole/column_stubs_b_lod2.glb"
      ],
      "tris": [
-      2104,
-      1052,
-      313
+      5954,
+      2676,
+      660
      ],
-     "radius": 1.713,
-     "height": 2.423
+     "radius": 1.468,
+     "height": 2.296,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -297,12 +304,13 @@
       "res://assets/models/park/props/sinkhole/column_stubs_c_lod2.glb"
      ],
      "tris": [
-      1692,
-      846,
-      254
+      5954,
+      2676,
+      660
      ],
-     "radius": 1.72,
-     "height": 1.403
+     "radius": 1.345,
+     "height": 1.429,
+     "pictured": true
     }
    }
   },
@@ -394,12 +402,13 @@
       "res://assets/models/park/props/sinkhole/hose_reel_a_lod2.glb"
      ],
      "tris": [
-      1988,
-      994,
-      372
+      8999,
+      4048,
+      986
      ],
-     "radius": 1.563,
-     "height": 1.367
+     "radius": 1.029,
+     "height": 1.398,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -408,12 +417,13 @@
       "res://assets/models/park/props/sinkhole/hose_reel_b_lod2.glb"
      ],
      "tris": [
-      2448,
-      1224,
-      458
+      8999,
+      4048,
+      986
      ],
-     "radius": 2.522,
-     "height": 1.1
+     "radius": 0.814,
+     "height": 1.08,
+     "pictured": true
     }
    }
   },

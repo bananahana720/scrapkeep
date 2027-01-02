@@ -7,24 +7,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_truck variant a LOD0 (8608 tris): The last haul truck down at shift end: parked dead, a tyre flat, the bed tipped, every lamp dark. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "haul_truck variant a LOD0 (19994 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -3.662,
-     0,
-     -6.4572
+     -2.6023,
+     0.0,
+     -6.2349
     ],
     "max": [
-     3.662,
-     7.489,
-     6.4572
+     2.6023,
+     6.1913,
+     6.2349
     ],
     "size": [
-     7.324,
-     7.489,
-     12.9144
+     5.2046,
+     6.1913,
+     12.4698
     ]
    }
   },
@@ -35,24 +35,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_truck variant a LOD1 (4304 tris): The last haul truck down at shift end: parked dead, a tyre flat, the bed tipped, every lamp dark. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "haul_truck variant a LOD1 (8994 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -3.662,
-     0,
-     -6.4564
+     -2.6058,
+     -0.0112,
+     -6.2003
     ],
     "max": [
-     3.662,
-     7.489,
-     6.4572
+     2.6095,
+     6.1916,
+     6.2349
     ],
     "size": [
-     7.324,
-     7.489,
-     12.9136
+     5.2153,
+     6.2028,
+     12.4352
     ]
    }
   },
@@ -63,24 +63,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_truck variant a LOD2 (1290 tris): The last haul truck down at shift end: parked dead, a tyre flat, the bed tipped, every lamp dark. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "haul_truck variant a LOD2 (2200 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -3.6535,
-     0,
-     -6.4662
+     -2.593,
+     -0.0096,
+     -6.2289
     ],
     "max": [
-     3.6515,
-     7.4843,
-     6.4418
+     2.605,
+     6.1563,
+     6.2301
     ],
     "size": [
-     7.305,
-     7.4843,
-     12.908
+     5.198,
+     6.1659,
+     12.459
     ]
    }
   },
@@ -91,24 +91,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_truck variant b LOD0 (8468 tris): The last haul truck down at shift end: parked dead, a tyre flat, the bed tipped, every lamp dark. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "haul_truck variant b LOD0 (19994 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -5.4733,
-     0,
-     -7.1424
+     -2.6023,
+     -0.6,
+     -6.1327
     ],
     "max": [
-     5.4733,
-     9.6494,
-     7.1424
+     2.6023,
+     5.7935,
+     6.1327
     ],
     "size": [
-     10.9466,
-     9.6494,
-     14.2848
+     5.2046,
+     6.3935,
+     12.2654
     ]
    }
   },
@@ -119,24 +119,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_truck variant b LOD1 (4234 tris): The last haul truck down at shift end: parked dead, a tyre flat, the bed tipped, every lamp dark. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "haul_truck variant b LOD1 (8994 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -5.4733,
-     0,
-     -7.1424
+     -2.6095,
+     -0.6041,
+     -6.135
     ],
     "max": [
-     5.4733,
-     9.6488,
-     7.1424
+     2.6058,
+     5.7948,
+     6.1007
     ],
     "size": [
-     10.9466,
-     9.6488,
-     14.2848
+     5.2153,
+     6.3989,
+     12.2357
     ]
    }
   },
@@ -147,24 +147,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_truck variant b LOD2 (1269 tris): The last haul truck down at shift end: parked dead, a tyre flat, the bed tipped, every lamp dark. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "haul_truck variant b LOD2 (2200 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -5.4648,
-     0,
-     -7.13
+     -2.605,
+     -0.5958,
+     -6.1248
     ],
     "max": [
-     5.5008,
-     9.6417,
-     7.1271
+     2.593,
+     5.7622,
+     6.1256
     ],
     "size": [
-     10.9656,
-     9.6417,
-     14.2571
+     5.198,
+     6.358,
+     12.2504
     ]
    }
   },
@@ -175,24 +175,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_truck variant c LOD0 (17468 tris): The last haul truck down at shift end: parked dead, a tyre flat, the bed tipped, every lamp dark. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "haul_truck variant c LOD0 (19994 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -3.9021,
-     0,
-     -6.6883
+     -2.732,
+     -0.1,
+     -6.2349
     ],
     "max": [
-     3.9021,
-     6.4984,
-     6.6883
+     2.732,
+     6.3987,
+     6.2349
     ],
     "size": [
-     7.8042,
-     6.4984,
-     13.3766
+     5.464,
+     6.4987,
+     12.4698
     ]
    }
   },
@@ -203,24 +203,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_truck variant c LOD1 (8734 tris): The last haul truck down at shift end: parked dead, a tyre flat, the bed tipped, every lamp dark. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "haul_truck variant c LOD1 (8994 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -3.9021,
-     0,
-     -6.6862
+     -2.7325,
+     -0.1127,
+     -6.2003
     ],
     "max": [
-     3.9021,
-     6.4984,
-     6.6883
+     2.7109,
+     6.3963,
+     6.2349
     ],
     "size": [
-     7.8042,
-     6.4984,
-     13.3745
+     5.4434,
+     6.509,
+     12.4352
     ]
    }
   },
@@ -231,24 +231,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "haul_truck variant c LOD2 (2605 tris): The last haul truck down at shift end: parked dead, a tyre flat, the bed tipped, every lamp dark. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "haul_truck variant c LOD2 (2200 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -3.8936,
-     0,
-     -6.6637
+     -2.734,
+     -0.0836,
+     -6.2289
     ],
     "max": [
-     3.9008,
-     6.4676,
-     6.673
+     2.706,
+     6.3656,
+     6.2301
     ],
     "size": [
-     7.7944,
-     6.4676,
-     13.3367
+     5.44,
+     6.4492,
+     12.459
     ]
    }
   },
@@ -3615,56 +3615,56 @@
   {
    "id": "dprop_pit_ore_heap_a",
    "path": "res://assets/models/park/props/pit/ore_heap_a.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_heap variant a LOD0 (1520 tris): Grab samples heaped by the shovel crew: ochre and rust oxide, grey-green host rock, a streak of copper green. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "ore_heap variant a LOD0 (6974 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4178,
-     0,
-     -1.4026
+     -1.45,
+     0.0,
+     -1.3188
     ],
     "max": [
-     1.4178,
-     1.281,
-     1.4026
+     1.45,
+     1.07,
+     1.3188
     ],
     "size": [
-     2.8356,
-     1.281,
-     2.8052
+     2.9,
+     1.07,
+     2.6376
     ]
    }
   },
   {
    "id": "dprop_pit_ore_heap_a_lod1",
    "path": "res://assets/models/park/props/pit/ore_heap_a_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_heap variant a LOD1 (760 tris): Grab samples heaped by the shovel crew: ochre and rust oxide, grey-green host rock, a streak of copper green. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "ore_heap variant a LOD1 (3141 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4178,
-     0,
-     -1.4026
+     -1.4403,
+     -0.0066,
+     -1.3058
     ],
     "max": [
-     1.4178,
-     1.2846,
-     1.3994
+     1.45,
+     1.0542,
+     1.2547
     ],
     "size": [
-     2.8356,
-     1.2846,
-     2.802
+     2.8903,
+     1.0608,
+     2.5605
     ]
    }
   },
@@ -3675,80 +3675,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_heap variant a LOD2 (228 tris): Grab samples heaped by the shovel crew: ochre and rust oxide, grey-green host rock, a streak of copper green. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "ore_heap variant a LOD2 (765 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4189,
-     0,
-     -1.3934
+     -1.2859,
+     0.0188,
+     -1.3078
     ],
     "max": [
-     1.4314,
-     1.3068,
-     1.4078
+     1.2855,
+     1.0676,
+     1.2321
     ],
     "size": [
-     2.8503,
-     1.3068,
-     2.8012
+     2.5714,
+     1.0488,
+     2.5399
     ]
    }
   },
   {
    "id": "dprop_pit_ore_heap_b",
    "path": "res://assets/models/park/props/pit/ore_heap_b.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_heap variant b LOD0 (960 tris): Grab samples heaped by the shovel crew: ochre and rust oxide, grey-green host rock, a streak of copper green. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "ore_heap variant b LOD0 (6974 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.0326,
-     0,
-     -0.8352
+     -0.9573,
+     0.0,
+     -0.9697
     ],
     "max": [
-     1.0326,
-     0.8638,
-     0.8352
+     0.9573,
+     0.6996,
+     0.9697
     ],
     "size": [
-     2.0652,
-     0.8638,
-     1.6704
+     1.9146,
+     0.6996,
+     1.9394
     ]
    }
   },
   {
    "id": "dprop_pit_ore_heap_b_lod1",
    "path": "res://assets/models/park/props/pit/ore_heap_b_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_heap variant b LOD1 (480 tris): Grab samples heaped by the shovel crew: ochre and rust oxide, grey-green host rock, a streak of copper green. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "ore_heap variant b LOD1 (3141 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.0357,
-     0,
-     -0.8304
+     -0.9573,
+     -0.0043,
+     -0.9697
     ],
     "max": [
-     1.0326,
-     0.8639,
-     0.8352
+     0.9613,
+     0.6893,
+     0.969
     ],
     "size": [
-     2.0683,
-     0.8639,
-     1.6656
+     1.9186,
+     0.6936,
+     1.9387
     ]
    }
   },
@@ -3759,80 +3759,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_heap variant b LOD2 (144 tris): Grab samples heaped by the shovel crew: ochre and rust oxide, grey-green host rock, a streak of copper green. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "ore_heap variant b LOD2 (765 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.0615,
-     0,
-     -0.8251
+     -0.9481,
+     0.0123,
+     -0.9588
     ],
     "max": [
-     1.022,
-     0.8531,
-     0.8352
+     0.9565,
+     0.698,
+     0.9687
     ],
     "size": [
-     2.0835,
-     0.8531,
-     1.6603
+     1.9046,
+     0.6857,
+     1.9275
     ]
    }
   },
   {
    "id": "dprop_pit_ore_heap_c",
    "path": "res://assets/models/park/props/pit/ore_heap_c.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_heap variant c LOD0 (1928 tris): Grab samples heaped by the shovel crew: ochre and rust oxide, grey-green host rock, a streak of copper green. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "ore_heap variant c LOD0 (6974 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.8948,
-     0,
-     -1.6449
+     -1.7809,
+     0.0,
+     -1.7202
     ],
     "max": [
-     1.8948,
-     1.5779,
-     1.6449
+     1.7809,
+     1.358,
+     1.7202
     ],
     "size": [
-     3.7896,
-     1.5779,
-     3.2898
+     3.5618,
+     1.358,
+     3.4404
     ]
    }
   },
   {
    "id": "dprop_pit_ore_heap_c_lod1",
    "path": "res://assets/models/park/props/pit/ore_heap_c_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_heap variant c LOD1 (964 tris): Grab samples heaped by the shovel crew: ochre and rust oxide, grey-green host rock, a streak of copper green. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "ore_heap variant c LOD1 (3141 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.8948,
-     0,
-     -1.6449
+     -1.7642,
+     -0.0084,
+     -1.7202
     ],
     "max": [
-     1.8973,
-     1.5868,
-     1.6449
+     1.7723,
+     1.338,
+     1.7
     ],
     "size": [
-     3.7921,
-     1.5868,
-     3.2898
+     3.5365,
+     1.3464,
+     3.4202
     ]
    }
   },
@@ -3843,24 +3843,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_heap variant c LOD2 (286 tris): Grab samples heaped by the shovel crew: ochre and rust oxide, grey-green host rock, a streak of copper green. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "ore_heap variant c LOD2 (765 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.848,
-     0,
-     -1.6166
+     -1.7404,
+     0.0238,
+     -1.7011
     ],
     "max": [
-     1.8973,
-     1.6176,
-     1.6421
+     1.7775,
+     1.355,
+     1.7048
     ],
     "size": [
-     3.7453,
-     1.6176,
-     3.2587
+     3.5179,
+     1.3312,
+     3.4059
     ]
    }
   },
@@ -5542,6 +5542,72 @@
      1.6653,
      4.3812
     ]
+   }
+  },
+  {
+   "id": "dprop_pit_haul_truck_t_color",
+   "path": "res://assets/models/park/props/pit/haul_truck_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "Worn by haul_truck in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_pit_haul_truck_t_normal",
+   "path": "res://assets/models/park/props/pit/haul_truck_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "Worn by haul_truck in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_pit_haul_truck_t_orm",
+   "path": "res://assets/models/park/props/pit/haul_truck_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/haul_truck.json",
+    "notes": "Worn by haul_truck in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_pit_ore_heap_t_color",
+   "path": "res://assets/models/park/props/pit/ore_heap_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "Worn by ore_heap in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_pit_ore_heap_t_normal",
+   "path": "res://assets/models/park/props/pit/ore_heap_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "Worn by ore_heap in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_pit_ore_heap_t_orm",
+   "path": "res://assets/models/park/props/pit/ore_heap_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/ore_heap.json",
+    "notes": "Worn by ore_heap in every state, near and middle."
    }
   }
  ]

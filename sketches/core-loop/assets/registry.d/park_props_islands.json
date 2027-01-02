@@ -3447,56 +3447,56 @@
   {
    "id": "dprop_islands_stone_scatter_a",
    "path": "res://assets/models/park/props/islands/stone_scatter_a.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant a LOD0 (528 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "stone_scatter variant a LOD0 (5000 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2344,
-     0,
-     -0.64
+     -1.2508,
+     -0.08,
+     -1.252
     ],
     "max": [
-     1.2344,
-     0.5572,
-     0.64
+     1.2508,
+     0.6123,
+     1.252
     ],
     "size": [
-     2.4688,
-     0.5572,
-     1.28
+     2.5016,
+     0.6923,
+     2.504
     ]
    }
   },
   {
    "id": "dprop_islands_stone_scatter_a_lod1",
    "path": "res://assets/models/park/props/islands/stone_scatter_a_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant a LOD1 (264 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "stone_scatter variant a LOD1 (2249 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2229,
-     0,
-     -0.6379
+     -1.2502,
+     -0.0869,
+     -1.2573
     ],
     "max": [
-     1.2372,
-     0.5427,
-     0.6445
+     1.2396,
+     0.5969,
+     1.2491
     ],
     "size": [
-     2.4601,
-     0.5427,
-     1.2824
+     2.4898,
+     0.6838,
+     2.5064
     ]
    }
   },
@@ -3507,80 +3507,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant a LOD2 (98 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "stone_scatter variant a LOD2 (550 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2166,
-     0,
-     -0.6379
+     -1.2222,
+     -0.0763,
+     -1.2484
     ],
     "max": [
-     1.2423,
-     0.4735,
-     0.6445
+     1.2335,
+     0.6091,
+     1.2512
     ],
     "size": [
-     2.4589,
-     0.4735,
-     1.2824
+     2.4557,
+     0.6854,
+     2.4996
     ]
    }
   },
   {
    "id": "dprop_islands_stone_scatter_b",
    "path": "res://assets/models/park/props/islands/stone_scatter_b.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant b LOD0 (652 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "stone_scatter variant b LOD0 (5000 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.3499,
-     0,
-     -1.259
+     -1.4628,
+     -0.14,
+     -1.5889
     ],
     "max": [
-     1.3499,
-     0.3715,
-     1.259
+     1.4628,
+     0.4485,
+     1.5889
     ],
     "size": [
-     2.6998,
-     0.3715,
-     2.518
+     2.9256,
+     0.5885,
+     3.1778
     ]
    }
   },
   {
    "id": "dprop_islands_stone_scatter_b_lod1",
    "path": "res://assets/models/park/props/islands/stone_scatter_b_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant b LOD1 (326 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "stone_scatter variant b LOD1 (2249 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.3556,
-     0,
-     -1.2607
+     -1.4583,
+     -0.1459,
+     -1.5751
     ],
     "max": [
-     1.3501,
-     0.3451,
-     1.2492
+     1.4628,
+     0.4353,
+     1.5889
     ],
     "size": [
-     2.7057,
-     0.3451,
-     2.5099
+     2.9211,
+     0.5812,
+     3.164
     ]
    }
   },
@@ -3591,80 +3591,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant b LOD2 (152 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "stone_scatter variant b LOD2 (550 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.3489,
-     0,
-     -1.2607
+     -1.4572,
+     -0.1368,
+     -1.5832
     ],
     "max": [
-     1.3457,
-     0.3451,
-     1.2652
+     1.4575,
+     0.4458,
+     1.5725
     ],
     "size": [
-     2.6946,
-     0.3451,
-     2.5259
+     2.9147,
+     0.5826,
+     3.1557
     ]
    }
   },
   {
    "id": "dprop_islands_stone_scatter_c",
    "path": "res://assets/models/park/props/islands/stone_scatter_c.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD0 (352 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "stone_scatter variant c LOD0 (5000 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2028,
-     0,
-     -0.954
+     -1.3044,
+     -0.24,
+     -1.2393
     ],
     "max": [
-     1.2028,
-     0.366,
-     0.954
+     1.3044,
+     0.4662,
+     1.2393
     ],
     "size": [
-     2.4056,
-     0.366,
-     1.908
+     2.6088,
+     0.7062,
+     2.4786
     ]
    }
   },
   {
    "id": "dprop_islands_stone_scatter_c_lod1",
    "path": "res://assets/models/park/props/islands/stone_scatter_c_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD1 (176 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "stone_scatter variant c LOD1 (2249 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2109,
-     0,
-     -0.954
+     -1.3044,
+     -0.247,
+     -1.2393
     ],
     "max": [
-     1.2028,
-     0.341,
-     0.9469
+     1.2931,
+     0.4504,
+     1.2345
     ],
     "size": [
-     2.4137,
-     0.341,
-     1.9009
+     2.5975,
+     0.6974,
+     2.4738
     ]
    }
   },
@@ -3675,25 +3675,58 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD2 (64 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "stone_scatter variant c LOD2 (550 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.2043,
-     0,
-     -0.9568
+     -1.2907,
+     -0.2362,
+     -1.2348
     ],
     "max": [
-     1.2045,
-     0.3375,
-     0.9503
+     1.3004,
+     0.4629,
+     1.2357
     ],
     "size": [
-     2.4088,
-     0.3375,
-     1.9071
+     2.5911,
+     0.6991,
+     2.4705
     ]
+   }
+  },
+  {
+   "id": "dprop_islands_stone_scatter_t_color",
+   "path": "res://assets/models/park/props/islands/stone_scatter_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "Worn by stone_scatter in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_islands_stone_scatter_t_normal",
+   "path": "res://assets/models/park/props/islands/stone_scatter_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "Worn by stone_scatter in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_islands_stone_scatter_t_orm",
+   "path": "res://assets/models/park/props/islands/stone_scatter_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/stone_scatter.json",
+    "notes": "Worn by stone_scatter in every state, near and middle."
    }
   }
  ]

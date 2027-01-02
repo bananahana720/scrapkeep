@@ -1427,15 +1427,6 @@
     "sketches/core-loop/assets/models/park/props/islands/stair_stones_b_lod2.glb": {
       "L35": 4
     },
-    "sketches/core-loop/assets/models/park/props/islands/stone_scatter_b.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/islands/stone_scatter_b_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/islands/stone_scatter_b_lod2.glb": {
-      "L35": 2
-    },
     "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_a.glb": {
       "L35": 7
     },
@@ -1560,31 +1551,13 @@
       "L35": 8
     },
     "sketches/core-loop/assets/models/park/props/pit/haul_truck_a.glb": {
-      "L35": 5
-    },
-    "sketches/core-loop/assets/models/park/props/pit/haul_truck_a_lod1.glb": {
-      "L35": 5
-    },
-    "sketches/core-loop/assets/models/park/props/pit/haul_truck_a_lod2.glb": {
-      "L35": 5
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/pit/haul_truck_b.glb": {
-      "L35": 5
-    },
-    "sketches/core-loop/assets/models/park/props/pit/haul_truck_b_lod1.glb": {
-      "L35": 5
-    },
-    "sketches/core-loop/assets/models/park/props/pit/haul_truck_b_lod2.glb": {
-      "L35": 5
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/pit/haul_truck_c.glb": {
-      "L35": 8
-    },
-    "sketches/core-loop/assets/models/park/props/pit/haul_truck_c_lod1.glb": {
-      "L35": 8
-    },
-    "sketches/core-loop/assets/models/park/props/pit/haul_truck_c_lod2.glb": {
-      "L35": 13
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/pit/haul_tyre_b.glb": {
       "L35": 1
@@ -1645,15 +1618,6 @@
     "sketches/core-loop/assets/models/park/props/pit/ore_car_b_lod2.glb": {
       "L33": 2,
       "L35": 5
-    },
-    "sketches/core-loop/assets/models/park/props/pit/ore_heap_c.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/pit/ore_heap_c_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/pit/ore_heap_c_lod2.glb": {
-      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/pit/prickly_pear_b.glb": {
       "L35": 7
@@ -1760,9 +1724,6 @@
     "sketches/core-loop/assets/models/park/props/sinkhole/cave_fern_c_lod2.glb": {
       "L35": 1
     },
-    "sketches/core-loop/assets/models/park/props/sinkhole/column_stubs_c_lod2.glb": {
-      "L35": 1
-    },
     "sketches/core-loop/assets/models/park/props/sinkhole/echo_horn_a.glb": {
       "L35": 1
     },
@@ -1796,24 +1757,6 @@
     "sketches/core-loop/assets/models/park/props/sinkhole/granary_jars_a_lod2.glb": {
       "L35": 2
     },
-    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_a.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_a_lod1.glb": {
-      "L35": 2
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_a_lod2.glb": {
-      "L35": 2
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_b.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_b_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_b_lod2.glb": {
-      "L35": 1
-    },
     "sketches/core-loop/assets/models/park/props/sinkhole/lamp_rack_a.glb": {
       "L35": 2
     },
@@ -1832,24 +1775,6 @@
     "sketches/core-loop/assets/models/park/props/sinkhole/lamp_rack_b_lod2.glb": {
       "L35": 9
     },
-    "sketches/core-loop/assets/models/park/props/sinkhole/pump_engine_a.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/pump_engine_a_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/pump_engine_a_lod2.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/pump_engine_b.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/pump_engine_b_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/pump_engine_b_lod2.glb": {
-      "L35": 1
-    },
     "sketches/core-loop/assets/models/park/props/sinkhole/tally_post_a.glb": {
       "L35": 1
     },
@@ -1867,15 +1792,6 @@
     },
     "sketches/core-loop/assets/models/park/props/sinkhole/tally_post_b_lod2.glb": {
       "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/tin_cart_b.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/tin_cart_b_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/sinkhole/tin_cart_b_lod2.glb": {
-      "L35": 2
     },
     "sketches/core-loop/assets/models/park/spillway_ancient_intake.glb": {
       "L35": 190

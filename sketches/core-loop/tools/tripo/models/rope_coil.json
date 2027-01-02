@@ -1,0 +1,28 @@
+{
+ "name": "rope_coil",
+ "to": "park/props/kilns/rope_coil",
+ "wide": 2.0,
+ "triangles": 5000,
+ "near_m": 2.0,
+ "states": {
+  "a": {
+   "scale": [
+    1,
+    0.85,
+    1.9
+   ]
+  },
+  "b": {
+   "scale": [
+    -1.35,
+    0.9,
+    1.95
+   ],
+   "turn": [
+    0,
+    0,
+    80
+   ]
+  }
+ }
+}

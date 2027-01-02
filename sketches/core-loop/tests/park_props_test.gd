@@ -255,6 +255,8 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 
 
 const FLOORS := {ParkProps.HERO: [6000, 20000], ParkProps.PROP: [300, 3000]}
+# A prop with pictures of its own has round wheels and bolts to show (dress_prop_pictured in assets/asset_budgets.json).
+const PICTURED_CAP := 12000
 const PROP_LOD2_MIN_TRIS := 40
 const PERCH_MIN_HEIGHT_M := 6.0
 
@@ -271,6 +273,7 @@ func _check_kits(fixture_kit: Dictionary) -> void:
 	var bad_tris := []
 	var bad_colour := []
 	var bad_perch := []
+	var turned := []
 	var variants := 0
 	for name in kits:
 		bad_perch.append_array(_perch_errors(kits[name], name))
@@ -280,9 +283,13 @@ func _check_kits(fixture_kit: Dictionary) -> void:
 				var row: Dictionary = def["variants"][v]
 				var label := "%s/%s/%s" % [name, kind, v]
 				variants += 1
-				bad_tris.append_array(_tri_errors(label, String(def["class"]), row["tris"], name == "fixture"))
+				bad_tris.append_array(_tri_errors(label, String(def["class"]), row["tris"], name == "fixture", bool(row.get("pictured", false))))
 				var probe := MeshInstance3D.new()
 				probe.mesh = ParkProps._mesh(String(row["lod"][0]))
+				if row.get("pictured", false):
+					for lod: String in row["lod"]:
+						if _inward(_raw_mesh(lod)) > 0.1:
+							turned.append(lod)
 				ParkProps.style_view(probe)
 				bad_colour.append_array(ParkProps.colour_errors(probe.mesh, label, probe))
 				probe.free()
@@ -291,7 +298,14 @@ func _check_kits(fixture_kit: Dictionary) -> void:
 	_t.eq("every kit LOD0 mesh has ARRAY_COLOR and a vertex-colour material", bad_colour.slice(0, 4), [])
 	_t.eq("every perch is three finite numbers inside the variant's bounds and at least 6 m up", bad_perch.slice(0, 4), [])
 	# Planted: the budget and perch checks must catch a bad row, and a mesh whose imported material ignores COLOR_0 must fail.
+	_t.eq("no pictured prop is lit from the wrong side", turned, [])
+	var box := BoxMesh.new().get_mesh_arrays()
+	box[Mesh.ARRAY_NORMAL] = PackedVector3Array(Array(box[Mesh.ARRAY_NORMAL]).map(func(n: Vector3) -> Vector3: return -n))
+	var turned_box := ArrayMesh.new()
+	turned_box.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box)
+	_t.check("planted: a box with its normals turned in fails, a right one passes", _inward(turned_box) > 0.9 and _inward(BoxMesh.new()) < 0.1)
 	_t.check("planted: LOD0 under the hero floor fails", not _tri_errors("p", ParkProps.HERO, [5000, 2500, 750], false).is_empty())
+	_t.check("planted: a prop of 9,000 triangles fails without pictures and passes with them", not _tri_errors("p", ParkProps.PROP, [9000, 4000, 990], false).is_empty() and _tri_errors("p", ParkProps.PROP, [9000, 4000, 990], false, true).is_empty())
 	_t.check("planted: LOD1 at 80% fails", not _tri_errors("p", ParkProps.PROP, [1000, 800, 150], false).is_empty())
 	_t.check("planted: LOD2 over LOD1 fails", not _tri_errors("p", ParkProps.PROP, [1000, 500, 520], false).is_empty())
 	_t.check("planted: LOD2 at 80% fails", not _tri_errors("p", ParkProps.PROP, [1000, 500, 800], false).is_empty())
@@ -338,13 +352,27 @@ func _raw_mesh(path: String) -> Mesh:
 	return mesh
 
 
+# The share of sides whose shading points into the thing: a mirror image that was not turned over.
+func _inward(mesh: Mesh) -> float:
+	var arrays := mesh.surface_get_arrays(0)
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normal: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var corner: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var inward := 0
+	for k in range(0, corner.size(), 3):
+		var a := at[corner[k]]
+		if (at[corner[k + 2]] - a).cross(at[corner[k + 1]] - a).dot(normal[corner[k]]) < 0.0:
+			inward += 1
+	return inward * 3.0 / maxi(1, corner.size())
+
+
 # LOD0 within the class floor and cap (the fixture's stand-in GLBs are exempt from the floor), LOD1 40 to 75%, LOD2 10 to 75% of LOD0.
 # The kit aims at 50% and 15% (bands 40 to 60 and 10 to 20) and goes past a band's top only to keep a LOD filling LOD0's outline
 # (kit.py COVER_STEP, W1-29); scripts/far-faults.mjs checks the outline.
-func _tri_errors(label: String, klass: String, tris: Array, fixture: bool) -> Array:
+func _tri_errors(label: String, klass: String, tris: Array, fixture: bool, pictured := false) -> Array:
 	var errors := []
 	var lod0 := float(tris[0])
-	var bounds: Array = FLOORS[klass]
+	var bounds: Array = [FLOORS[klass][0], PICTURED_CAP if pictured and klass == ParkProps.PROP else FLOORS[klass][1]]
 	if lod0 > bounds[1] or (lod0 < bounds[0] and not fixture):
 		errors.append("%s LOD0 %d tris outside %s %d to %d" % [label, tris[0], klass, bounds[0], bounds[1]])
 	if fixture:

@@ -1,0 +1,30 @@
+{
+ "name": "lunch_pail",
+ "to": "park/props/dam/lunch_pail",
+ "wide": 1.5,
+ "triangles": 8000,
+ "near_m": 2.0,
+ "states": {
+  "a": {},
+  "b": {
+   "scale": [
+    -0.9,
+    0.9,
+    0.8
+   ],
+   "turn": [
+    0,
+    0,
+    100
+   ]
+  },
+  "c": {
+   "scale": 0.96,
+   "turn": [
+    0,
+    0,
+    200
+   ]
+  }
+ }
+}

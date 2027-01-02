@@ -77,6 +77,8 @@ static var _far_sources := {}
 static var far_reads := 0
 # Reads from each vertex colour what the face is made of.
 const SURFACE := preload("res://assets/shaders/park_prop.gdshader")
+# For a prop that has pictures. Its farthest mesh has plain paint and is drawn in one piece with its neighbours.
+const PICTURED := preload("res://assets/shaders/park_prop_pictured.gdshader")
 static var _material := {}
 
 
@@ -1575,6 +1577,8 @@ static func style_view(view: GeometryInstance3D) -> void:
 
 
 static func _finish(base: BaseMaterial3D) -> ShaderMaterial:
+	if base != null and base.albedo_texture != null:
+		return _pictured(base)
 	var paint := base.albedo_color if base != null else Color.WHITE
 	var rough := base.roughness if base != null else 0.74
 	var metal := base.metallic if base != null else 0.10
@@ -1589,26 +1593,43 @@ static func _finish(base: BaseMaterial3D) -> ShaderMaterial:
 	return _material[key]
 
 
+static func _pictured(base: BaseMaterial3D) -> ShaderMaterial:
+	var picture := base.albedo_texture
+	if not _material.has(picture):
+		var mat := ShaderMaterial.new()
+		mat.shader = PICTURED
+		mat.set_shader_parameter("picture", picture)
+		mat.set_shader_parameter("relief", base.normal_texture)
+		mat.set_shader_parameter("stuff", base.roughness_texture)
+		_material[picture] = mat
+	return _material[picture]
+
+
 static func warm_finishes(holder: Node3D, mesh: Mesh, map_id: String) -> void:
 	# Imported COLOR_0 and the merged distance meshes use different vertex layouts.
 	var file := load_json(file_path(map_id)) if not map_id.is_empty() else {}
 	var kit := load_json(String(file.get("kit", "")))
-	var painted := mesh
+	# One batch for each finish, each with a mesh that has what its shader reads.
+	var batched := {false: mesh}
 	for probe in probe_variants_of(kit):
+		var pictured := bool(kit["kinds"][probe["kind"]]["variants"][probe["v"]].get("pictured", false))
+		if batched.get(pictured, mesh) != mesh:
+			continue
 		var sample := _mesh(_lod_paths(kit, probe)[0])
 		if sample != null and sample.get_surface_count() > 0:
-			painted = sample
+			batched[pictured] = sample
 			_finish(sample.surface_get_material(0) as BaseMaterial3D)
+		if batched.size() == 2 and batched[false] != mesh:
 			break
 	_finish(null)
 	for mat: ShaderMaterial in _material.values():
 		var single := MeshInstance3D.new()
-		single.mesh = mesh
+		single.mesh = batched[true] if mat.shader == PICTURED else mesh
 		single.material_override = mat
 		holder.add_child(single)
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = painted
+		batch.mesh = batched.get(mat.shader == PICTURED, mesh)
 		batch.instance_count = 1
 		batch.set_instance_transform(0, Transform3D.IDENTITY)
 		var view := MultiMeshInstance3D.new()
@@ -1622,6 +1643,8 @@ static func colour_errors(mesh: Mesh, label := "mesh", view: GeometryInstance3D 
 	if mesh == null or mesh.get_surface_count() == 0:
 		return [label + " has no surface"]
 	var override := view.material_override if view != null else null
+	if override is ShaderMaterial and (override as ShaderMaterial).shader == PICTURED:
+		return _picture_errors(mesh, label, override)
 	for surface in mesh.get_surface_count():
 		if not mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
 			errors.append("%s surface %d has no ARRAY_COLOR" % [label, surface])
@@ -1630,6 +1653,19 @@ static func colour_errors(mesh: Mesh, label := "mesh", view: GeometryInstance3D 
 			continue
 		if not material is BaseMaterial3D or not (material as BaseMaterial3D).vertex_color_use_as_albedo:
 			errors.append("%s surface %d material does not use vertex colour as albedo" % [label, surface])
+	return errors
+
+
+static func _picture_errors(mesh: Mesh, label: String, mat: ShaderMaterial) -> Array:
+	var errors := []
+	if mesh.get_surface_count() != 1:
+		errors.append("%s has %d surfaces, and its pictures are for one" % [label, mesh.get_surface_count()])
+	for need: int in [Mesh.ARRAY_FORMAT_TEX_UV, Mesh.ARRAY_FORMAT_TANGENT]:
+		if not mesh.surface_get_format(0) & need:
+			errors.append("%s lacks the %s its pictures need" % [label, "layout" if need == Mesh.ARRAY_FORMAT_TEX_UV else "tangents"])
+	for picture: String in ["picture", "relief", "stuff"]:
+		if not mat.get_shader_parameter(picture) is Texture2D:
+			errors.append("%s has no %s" % [label, picture])
 	return errors
 
 

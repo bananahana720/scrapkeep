@@ -1,0 +1,29 @@
+{
+ "name": "haul_truck",
+ "to": "park/props/pit/haul_truck",
+ "tall": 6.2,
+ "triangles": 20000,
+ "near_m": 4.0,
+ "states": {
+  "a": {
+   "perch": true
+  },
+  "b": {
+   "turn": [
+    5,
+    0,
+    180
+   ],
+   "sink": 0.6
+  },
+  "c": {
+   "turn": [
+    0,
+    4,
+    0
+   ],
+   "sink": 0.1,
+   "perch": true
+  }
+ }
+}

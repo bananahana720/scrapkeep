@@ -18,16 +18,17 @@
       "res://assets/models/park/props/pit/haul_truck_a_lod2.glb"
      ],
      "tris": [
-      8608,
-      4304,
-      1290
+      19994,
+      8994,
+      2200
      ],
-     "radius": 6.72,
-     "height": 7.489,
+     "radius": 6.687,
+     "height": 6.191,
+     "pictured": true,
      "perch": [
-      -1.5,
-      6.498,
-      2.157
+      2.341,
+      6.173,
+      1.403
      ]
     },
     "b": {
@@ -37,17 +38,13 @@
       "res://assets/models/park/props/pit/haul_truck_b_lod2.glb"
      ],
      "tris": [
-      8468,
-      4234,
-      1269
+      19994,
+      8994,
+      2200
      ],
-     "radius": 8.031,
-     "height": 9.649,
-     "perch": [
-      -3.311,
-      6.57,
-      2.842
-     ]
+     "radius": 6.591,
+     "height": 5.794,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -56,16 +53,17 @@
       "res://assets/models/park/props/pit/haul_truck_c_lod2.glb"
      ],
      "tris": [
-      17468,
-      8734,
-      2605
+      19994,
+      8994,
+      2200
      ],
-     "radius": 7.148,
-     "height": 6.498,
+     "radius": 6.719,
+     "height": 6.399,
+     "pictured": true,
      "perch": [
-      -1.74,
-      6.498,
-      2.388
+      -2.049,
+      6.379,
+      1.409
      ]
     }
    }
@@ -810,12 +808,13 @@
       "res://assets/models/park/props/pit/ore_heap_a_lod2.glb"
      ],
      "tris": [
-      1520,
-      760,
-      228
+      6974,
+      3141,
+      765
      ],
-     "radius": 1.522,
-     "height": 1.281
+     "radius": 1.45,
+     "height": 1.07,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -824,12 +823,13 @@
       "res://assets/models/park/props/pit/ore_heap_b_lod2.glb"
      ],
      "tris": [
-      960,
-      480,
-      144
+      6974,
+      3141,
+      765
      ],
-     "radius": 1.055,
-     "height": 0.864
+     "radius": 1.019,
+     "height": 0.7,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -838,12 +838,13 @@
       "res://assets/models/park/props/pit/ore_heap_c_lod2.glb"
      ],
      "tris": [
-      1928,
-      964,
-      286
+      6974,
+      3141,
+      765
      ],
-     "radius": 1.967,
-     "height": 1.578
+     "radius": 1.894,
+     "height": 1.358,
+     "pictured": true
     }
    }
   },

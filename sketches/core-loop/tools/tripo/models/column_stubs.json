@@ -1,0 +1,28 @@
+{
+ "name": "column_stubs",
+ "to": "park/props/sinkhole/column_stubs",
+ "wide": 2.7,
+ "triangles": 6000,
+ "near_m": 2.5,
+ "states": {
+  "a": {
+   "sink": 0.95
+  },
+  "b": {
+   "sink": 0.05
+  },
+  "c": {
+   "scale": [
+    -0.95,
+    0.95,
+    0.95
+   ],
+   "turn": [
+    0,
+    0,
+    110
+   ],
+   "sink": 0.8
+  }
+ }
+}

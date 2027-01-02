@@ -1,0 +1,11 @@
+{
+ "name": "pump_engine",
+ "to": "park/props/sinkhole/pump_engine",
+ "wide": 7.7,
+ "triangles": 18000,
+ "near_m": 4.0,
+ "states": {
+  "a": {},
+  "b": {"turn": [0, 0, 180]}
+ }
+}

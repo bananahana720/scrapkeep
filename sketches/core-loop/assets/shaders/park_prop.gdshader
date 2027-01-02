@@ -46,11 +46,13 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
 	height = VERTEX.y;
-	stuff = stuff_of(COLOR.rgb);
+	// Half alpha: the far version of a prop with pictures. Its paint is their average, so it is finished and gets nothing on top.
+	float raw = step(0.75, COLOR.a);
+	stuff = stuff_of(COLOR.rgb) * raw;
 	vec3 c = sqrt(max(COLOR.rgb, vec3(0.0)));
-	tarred = 1.0 - smoothstep(0.21, 0.27, max(c.r, max(c.g, c.b)));
+	tarred = raw * (1.0 - smoothstep(0.21, 0.27, max(c.r, max(c.g, c.b))));
 	// Canvas and bone: pale, and warmer than any concrete.
-	cloth = smoothstep(0.06, 0.11, 1.0 - c.b / max(c.r, 0.001)) * smoothstep(0.58, 0.68, c.r) * (1.0 - smoothstep(0.24, 0.32, 1.0 - c.b / max(c.r, 0.001)));
+	cloth = smoothstep(0.06, 0.11, 1.0 - c.b / max(c.r, 0.001)) * smoothstep(0.58, 0.68, c.r) * (1.0 - smoothstep(0.24, 0.32, 1.0 - c.b / max(c.r, 0.001))) * raw;
 }
 
 void fragment() {
