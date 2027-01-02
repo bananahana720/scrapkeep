@@ -1089,6 +1089,23 @@ func _changed_for_good() -> void:
 		_t.eq(case[2], said, case[1])
 
 
+	# A mark may name one line, of any speaker: two pilots who made up do not start their quarrel again.
+	var sulk := [_row("sulk", "quiet_long", "sable", {"family": "before:rivet.made_up"}), _row("fine", "quiet_long", "sable", {"family": "after:rivet.made_up"})]
+	for case: Array in [[{}, ["sulk"], "before the named line"], [{"rivet.made_up": 1}, ["fine"], "after it, also in a later run"]]:
+		var marked := _director(sulk, 7, case[0], 2)
+		marked.notice("quiet_long")
+		@warning_ignore("return_value_discarded")
+		_t.eq(case[2], _play(marked, 90.0), case[1])
+	var ids := LineRows.ROWS.map(func(row: Dictionary) -> String: return row.id)
+	var unknown := []
+	for row: Dictionary in LineRows.ROWS:
+		for mark: String in String(row.get("family", "")).split(";", false):
+			if "." in mark and not ids.has(mark.get_slice(":", 1)):
+				unknown.append("%s %s" % [row.id, mark])
+	@warning_ignore("return_value_discarded")
+	_t.eq("a mark names only shipped lines", unknown, [])
+
+
 # A pilot's story is told on the way to the next park, and nowhere else.
 func _on_the_ride() -> void:
 	var rows := [_row("story", "own_story", "sable"), _row("more", "own_story", "sable"), _row("last", "own_story", "sable")]

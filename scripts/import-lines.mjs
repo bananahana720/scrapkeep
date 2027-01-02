@@ -20,7 +20,7 @@ const BANNED = [
   "\u201c",
   "\u201d",
 ];
-const MARK = /^((once|near|gap|before|after|lead|not\d+|max\d+|all\d+):)?[a-z0-9_]+$/;
+const MARK = /^(((once|near|gap|before|after|lead|not\d+|max\d+|all\d+):)?[a-z0-9_]+|(before|after):[a-z0-9_]+(\.[a-z0-9_]+)+)$/;
 const NEED = /^[a-z][a-z0-9_]*((>=\d+)|(=[A-Za-z0-9_]+))?$/;
 const USAGE = `usage: node scripts/import-lines.mjs <folder or .tsv> [...] [--without <id,id>] [--starred] [--check] [--out <file>]
 
