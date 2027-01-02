@@ -34,6 +34,32 @@ struct WorldScan {
 	float roughness;
 };
 
+// world_finish() shades no hollow below this, so how open two scans are differs by at most 1 less this.
+const float WORLD_LEAST_OPEN = 0.72;
+
+// Whether any pixel of this block of two by two says so. Slopes are measured across such a block, so its four pixels
+// must go the same way.
+bool world_any(bool here) {
+	float any = float(here);
+	any = max(any, abs(dFdxFine(any)));
+	any = max(any, abs(dFdyFine(any)));
+	return any > 0.5;
+}
+
+// A ground is soil, rock or, on a narrow band of slopes, both. Each is computed only where it shows. Rock begins where
+// `flatness`, more or less by what the two scans' hollows add (`uneven`), is under `soil`. From `rock` down it is alone.
+bool world_soil_shows(float flatness, float rock, float uneven) {
+	return world_any(flatness + uneven * (1.0 - WORLD_LEAST_OPEN) > rock);
+}
+
+bool world_rock_shows(float flatness, float soil, float uneven, float soil_open) {
+	return world_any(flatness + uneven * (soil_open - 1.0) < soil);
+}
+
+Surface world_unseen(vec3 n) {
+	return Surface(vec3(0.0), n, 1.0, 1.0);
+}
+
 // The scans use OpenGL normals. Green points towards decreasing texture V.
 WorldScan world_plane(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v) {
 	vec4 ah = textureGrad(world_ah, vec3(uv, layer), dx, dy);
@@ -111,7 +137,7 @@ Surface world_finish(WorldScan s, vec3 p, vec3 n, float pixel, float moisture) {
 	float fine = 1.0 - smoothstep(0.025, 0.24, pixel);
 	vec3 normal = normalize(n + slope * mix(0.22, 0.84, fine));
 	float gloss = mix(max(s.roughness, 0.82), s.roughness, fine);
-	float cavity = 1.0 - 0.28 * (1.0 - smoothstep(0.05, 0.45, s.ah.a));
+	float cavity = 1.0 - (1.0 - WORLD_LEAST_OPEN) * (1.0 - smoothstep(0.05, 0.45, s.ah.a));
 	return Surface(s.ah.rgb * (1.0 - 0.52 * wet), normal, mix(gloss, 0.32, wet), cavity);
 }
 
