@@ -63,7 +63,10 @@ func _process(delta: float) -> void:
 		_marks = held
 		_reached = 0.0
 	_reached = minf(_reached + delta / REACHES_S, 1.0)
-	global_position = throws.ringing.at().lerp(held.at(), 1.0 if place == 0 else ease(_reached, 0.5))
+	global_position = held.at()
+	var first := throws.ringing
+	if _reached < 1.0 and place > 0 and (first.lives() or not first.wreck.is_empty()):
+		global_position = first.at().lerp(global_position, ease(_reached, 0.5))
 	_paint.set_shader_parameter("size", maxf(held.radius(), 0.8) * WIDE)
 	_paint.set_shader_parameter("closes", closing())
 	_paint.set_shader_parameter("sends", float(throws.sends_next()) if place == 0 else 0.0)
