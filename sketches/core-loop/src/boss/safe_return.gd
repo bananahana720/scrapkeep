@@ -91,7 +91,7 @@ static func place(space: PhysicsDirectSpaceState3D, wish: Vector3, centre: Vecto
 # The free place nearest to `wish` round a machine the ball must leave: room, a floor below, nothing of the world between `from`
 # and it, and an open way off. Where none of them has such a way, the first with a floor. In the air, where no place has a
 # floor, the first with room.
-static func beside(space: PhysicsDirectSpaceState3D, from: Vector3, wish: Vector3, machine: CollisionObject3D, middle: Vector3) -> Vector3:
+static func place_beside(space: PhysicsDirectSpaceState3D, from: Vector3, wish: Vector3, machine: CollisionObject3D, middle: Vector3) -> Vector3:
 	var query := _ball()
 	var floored := Vector3.INF
 	var airy := Vector3.INF

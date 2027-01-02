@@ -1,11 +1,16 @@
 extends SceneTree
 # guards: src/movement/exception_hold.gd _set_beside
-# guards: src/boss/safe_return.gd beside
+# guards: src/boss/safe_return.gd place_beside
+
+# PLANT --plant-no-search -> [60: beside a thick wall the ball is set down where there is room]
+# PLANT --plant-no-search -> [60: beside an edge the ball is set down where there is room]
 
 # A ball that is still inside a machine when its time to get clear is up is set down beside it: not in a wall, not behind one,
 # not over a drop, whichever way it points out of the machine.
 
 const ExceptionHold := preload("res://src/movement/exception_hold.gd")
+const SafeReturn := preload("res://src/boss/safe_return.gd")
+const Game := preload("res://src/game.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -16,7 +21,7 @@ const HULL_R := 1.5
 const ARM := Vector3(3.0, 1.0, 0.8)
 const ARM_AT := Vector3(3.0, 0.0, 0.0)
 # The near face of the wall and the edge of the floor, from the machine's middle.
-const BESIDE_M := 3.5
+const BESIDE_M := 2.6
 
 
 class Ball:
@@ -45,6 +50,14 @@ func _run() -> void:
 		await _case("%d: between a wall and an edge" % rate, [_ledge(), _wall(12.0, PI)], 0.0)
 		await _case("%d: in the air beside a wall" % rate, [_wall(12.0)], 30.0)
 	Engine.physics_ticks_per_second = usual
+	var game := Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	await process_frame
+	var hold: ExceptionHold = game.player.exceptions
+	var _ok := _t.check("the game gives its ball the search", hold.finds_place.is_valid())
+	game.free()
 	quit(_t.verdict())
 
 
@@ -77,13 +90,15 @@ func _case(label: String, blocks: Array, up: float) -> void:
 			var from := machine.global_position + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / HEADINGS) * 0.7
 			ball.global_position = from
 			var hold := ExceptionHold.new(ball, Tuning.RADIUS)
+			if not T.plant_active("--plant-no-search"):
+				hold.finds_place = SafeReturn.place_beside
 			hold.hold(machine)
 			hold.release(machine)
 			hold.step(ExceptionHold.FALLBACK)
 			var fault := _fault(from, ball.global_position, up == 0.0)
 			far = maxf(far, from.distance_to(ball.global_position))
 			if fault != "":
-				wrong.append("arm %d, out %d deg: %s at %s" % [rad_to_deg(turned), k * 360 / HEADINGS, fault, ball.global_position.snappedf(0.1)])
+				wrong.append("arm %d, out %d deg: %s at %s" % [rad_to_deg(turned), roundi(k * 360.0 / HEADINGS), fault, ball.global_position.snappedf(0.1)])
 	var _ok := _t.check(label + " the ball is set down where there is room", wrong.is_empty() and far < 12.0,
 		"%d wrong, farthest %.1f m. %s" % [wrong.size(), far, "; ".join(wrong.slice(0, 3))])
 	_room.free()

@@ -3,10 +3,14 @@ extends RefCounted
 # Bodies are tracked here and checked with is_instance_valid, never read back from the physics
 # server: get_collision_exceptions() errors once an excepted body has been freed.
 
-const SafeReturn := preload("res://src/boss/safe_return.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const MARGIN := 0.25
 const FALLBACK := 1.5
+# A ball set down keeps this far from anything solid.
+const BERTH := 0.25
+
+# Finds the place beside a machine where there is room, as SafeReturn.place_beside does. The game gives it.
+var finds_place := Callable()
 
 var _ball: RigidBody3D
 var _radius: float
@@ -240,7 +244,9 @@ func _set_beside(body: PhysicsBody3D) -> void:
 	var far := 0.0
 	for part in parts:
 		far = maxf(far, out.dot(part[0] - centre) + part[1])
-	out *= far + SafeReturn.BERTH + MARGIN
+	out *= far + _radius + BERTH + MARGIN
 	var wish := Vector3(centre.x + out.x, at.y, centre.z + out.z)
 	var middle := Vector3(centre.x, at.y, centre.z)
-	_ball.teleport(SafeReturn.beside(_ball.get_world_3d().direct_space_state, at, wish, body, middle), _ball.linear_velocity)
+	if finds_place.is_valid():
+		wish = finds_place.call(_ball.get_world_3d().direct_space_state, at, wish, body, middle)
+	_ball.teleport(wish, _ball.linear_velocity)

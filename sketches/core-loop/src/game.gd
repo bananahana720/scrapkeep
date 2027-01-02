@@ -54,6 +54,7 @@ const FIELD_NOTES_PATH := "res://src/ui/field_notes.gd"
 const TUNING_PANEL_PATH := "res://src/ui/tuning_panel.gd"
 const WORLD_PATH := "res://src/world/world.gd"
 const COMBAT_PATH := "res://src/combat/combat.gd"
+const SafeReturn := preload("res://src/boss/safe_return.gd")
 const BOSS_PATH := "res://src/boss/boss.gd"
 const BUILD_PATH := "res://src/build/build.gd"
 const MusicFiles := preload("res://src/presentation/music_files.gd")
@@ -886,6 +887,7 @@ func _setup_gameplay_run() -> void:
 	player.name = "Player"
 	add_child(player)
 	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
+	player.exceptions.finds_place = SafeReturn.place_beside
 	player.look_for_aim = _look_for_aim
 	# A ball put somewhere else starts with the view's own keys.
 	player.body().teleporting.connect(_held_frame.clear)
@@ -1198,6 +1200,7 @@ func _prepare_run() -> void:
 	player.name = "Player"
 	add_child(player)
 	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
+	player.exceptions.finds_place = SafeReturn.place_beside
 	player.look_for_aim = _look_for_aim
 	# A ball put somewhere else starts with the view's own keys.
 	player.body().teleporting.connect(_held_frame.clear)
