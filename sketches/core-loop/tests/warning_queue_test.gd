@@ -546,7 +546,7 @@ func _last_call() -> void:
 		audio.rev_stop(7)
 		if is_instance_valid(booked):
 			booked.free()
-		_t.check("a booked hit that %s" % ["is called off has no last call" if off else "has an engine has one last call"],
+		var _ok6 := _t.check("a booked hit that %s" % ["is called off has no last call" if off else "has an engine has one last call"],
 			_starts().count(call_id) == (0 if off else 1), str(_starts()))
 	# A whistle that knows only the middle of a wide blow has spoken for its ring. The ring's edge calls all the same.
 	_fresh()
@@ -557,7 +557,7 @@ func _last_call() -> void:
 	for i in 66:
 		audio.clock += 1.0 / 60.0
 		audio.advance_warnings(1.0 / 60.0)
-	_t.check("a wide blow with a whistle has one last call at its edge", _starts().count(call_id) == 1, str(_starts()))
+	var _ok7 := _t.check("a wide blow with a whistle has one last call at its edge", _starts().count(call_id) == 1, str(_starts()))
 	ring.free()
 
 
