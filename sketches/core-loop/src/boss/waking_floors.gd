@@ -4,6 +4,7 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 
 const ID_PREFIX := "waking_floor_"
 const SPACING := 9.0
@@ -39,11 +40,11 @@ const BROOM_ROUND := BROOM_HALF - Tuning.RADIUS
 const BROOM_START := 3.25
 # The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
 const BROOM_LEAD := 1.2
-const BITE_INTERVAL := 5.0
+const BITE_INTERVAL := 4.1
 # Teeth cross the whole deck. Their floor rests longer.
-const TEETH_INTERVAL := 6.0
+const TEETH_INTERVAL := 5.6
 # Once a leaf is cracked the drum has something to guard.
-const BITE_CRACKED := 4.0
+const BITE_CRACKED := 3.1
 # The first blow on a floor comes alone and shows what it is. From then on so many more follow each one, then it
 # rests: one more bite on the first floor, one more row of teeth on the second, there once so many plates are gone.
 const FOLLOWS := [1, 1]
@@ -71,9 +72,10 @@ const CLIMB_REACH := 3.4
 # outside of the broom on the third. First after a time to read the floor and then this long, and again at this rhythm.
 const STRAY_READS := 3.0
 const STRAY_AFTER := 6.0
-const STRAY_AGAIN := 4.5
+const STRAY_AGAIN := 3.3
 # On the ground the broom sweeps, one comes only for a ball it has not passed for this long, and only where neither its
-# arm nor a lit strip of it gets within this time.
+# arm nor a lit strip of it gets within this time. A big one asks for as much more as it
+# warns longer, and where that is missing an ordinary one comes.
 const STRAY_SWEPT := 5.5
 const STRAY_BEFORE_ARM := 4.2
 # Only a real ride ends that count: this many metres up by its own rolling, or higher than a blow can throw it.
@@ -217,6 +219,11 @@ var pace := 1.0
 var warns := WARNS.duplicate()
 # How long the mark that was made last stands.
 var warn := BITE_WARN
+# Which blow is the big one, and whether the mark that was made last is.
+var big_blow := BigBlow.new()
+var big := false
+# The slab that falls now was aimed at a ball on its ride up the planks.
+var _on_planks := false
 var chain := 0
 var patch_time := PATCH_SECONDS
 var patch_holds := false
@@ -605,11 +612,15 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		var now := angle_difference(broom, atan2(ball.x, ball.z))
 		if swept_by and was * now < 0.0 and absf(now) < 0.5:
 			stray = minf(stray, 0.0)
-		var clear := not swept_by or _arm_reaches(ball + travel.limit_length(LEAD_SPEED) * warns.climb) > STRAY_BEFORE_ARM
-		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, STRAY_SWEPT if swept_by else STRAY_AFTER)
+		var rolls := travel.limit_length(LEAD_SPEED)
+		var clear := not swept_by or _arm_reaches(ball + rolls * warns.climb) > STRAY_BEFORE_ARM
+		var roomy := not swept_by or _arm_reaches(ball + rolls * (warns.climb + BigBlow.LONGER_S)) > STRAY_BEFORE_ARM + BigBlow.LONGER_S
+		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, STRAY_SWEPT if swept_by else STRAY_AFTER, clear and roomy)
 	if k == 2:
 		_roll_drum(dt, ball)
 	if bite_left > 0.0:
+		if _follows(bite_left):
+			_aim_blow(dt, ball, travel, bite_left)
 		bite_left -= dt
 		if bite_left < 0.00001:
 			bite_left = 0.0
@@ -629,7 +640,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	# A cue of this tick is still on its way out. Strike on the next one.
 	if cue != "":
 		return cue
-	var strike_time: float = warns["teeth" if k == 2 else "bite"]
+	var strike_time: float = warns["teeth" if k == 2 else "bite"] + BigBlow.longer(big_blow.due())
 	var going := travel.limit_length(LEAD_SPEED)
 	var ahead := ball + going * strike_time
 	if k == 1:
@@ -638,19 +649,20 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		return cue
 	if slab_due and age + warns.slab + BLOW_GAP < next_attack:
 		slab_due = false
-		warn = warns.slab
+		_mark(warns.slab, false)
 		debris = (ball + going * warn).limit_length(28.0)
 		debris_left = warn
 		return "loose"
 	if age + 0.00001 >= next_attack:
-		warn = strike_time
+		_mark(strike_time, big_blow.due())
 		_set_blow = _chained
 		if _chained < follows():
 			_chained += 1
 			next_attack = age + warn + BLOW_GAP + 0.4
 		else:
 			_chained = 0
-			next_attack = age + _rest() * pace
+			# The rest counts from the mark. A longer warning takes nothing from it.
+			next_attack = age + _rest() * pace + BigBlow.longer(big)
 		bites += 1
 		bite_left = warn
 		if k == 2:
@@ -692,7 +704,37 @@ func end_set() -> void:
 	if _chained == 0:
 		return
 	_chained = 0
-	next_attack = maxf(next_attack, age + _rest() * pace - warn)
+	next_attack = maxf(next_attack, age + _rest() * pace - warn + BigBlow.longer(big))
+
+
+func _mark(seconds: float, is_big: bool) -> void:
+	warn = seconds
+	big = is_big
+	big_blow.marked(is_big)
+
+
+# The big one's mark goes with the ball until it warns no longer than any other has left.
+func _follows(left: float) -> bool:
+	return big and left > warn - BigBlow.LONGER_S
+
+
+func _aim_blow(dt: float, ball: Vector3, travel: Vector3, seconds: float) -> void:
+	var ahead := ball + travel.limit_length(LEAD_SPEED) * seconds
+	if current_floor() == 1:
+		hump = hump.move_toward(ahead.limit_length(26.0), dt * LEAD_SPEED)
+	else:
+		_aim_lane(ahead.limit_length(28.0))
+
+
+func _aim_slab(ball: Vector3, travel: Vector3, seconds: float) -> void:
+	if not _on_planks:
+		var going := travel.limit_length(LEAD_SPEED) * seconds
+		debris = _beside_climb(ball, going) if current_floor() == 0 else _beside_broom(ball, going)
+	elif riding:
+		var speed := Vector2(travel.x, travel.z).length()
+		var there := minf(ride_angle + minf(speed, LEAD_SPEED) * seconds / radius_at(ride_angle), RAMP_ARC - 0.5)
+		var side := signf(Vector2(ball.x, ball.z).length() - radius_at(ride_angle))
+		debris = ramp_at(there) + ramp_line.rotated(Vector3.UP, there) * (3.1 if side == 0.0 else side * 3.1)
 
 
 func _rest() -> float:
@@ -720,23 +762,26 @@ func _sweep(dt: float, cue: String) -> String:
 
 
 # The slab for a ball that stays where no other blow reaches it.
-func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool, after := STRAY_AFTER) -> String:
+func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool, after := STRAY_AFTER, roomy := true) -> String:
 	if debris_left > 0.0:
-		return _drop_slab(dt)
+		return _drop_slab(dt, ball, travel)
 	if not on_deck:
 		return ""
 	stray += dt
 	if not astray or stray < after or _too_soon(warns.climb) or (current_floor() == 0 and boarding(ball, travel)):
 		return ""
 	stray = STRAY_AFTER - STRAY_AGAIN * pace
-	warn = warns.climb
-	var going := travel.limit_length(LEAD_SPEED) * warn
-	debris = _beside_climb(ball, going) if current_floor() == 0 else _beside_broom(ball, going)
+	var heavy := big_blow.due() and roomy
+	_mark(warns.climb + BigBlow.longer(heavy), heavy)
+	_on_planks = false
+	_aim_slab(ball, travel, warn)
 	debris_left = warn
 	return "loose"
 
 
-func _drop_slab(dt: float) -> String:
+func _drop_slab(dt: float, ball: Vector3, travel: Vector3) -> String:
+	if _follows(debris_left):
+		_aim_slab(ball, travel, debris_left)
 	debris_left -= dt
 	if debris_left >= 0.00001:
 		return ""
@@ -800,7 +845,7 @@ func _beside_broom(ball: Vector3, going: Vector3) -> Vector3:
 # and leaves the other open.
 func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 	if debris_left > 0.0:
-		return _drop_slab(dt)
+		return _drop_slab(dt, ball, travel)
 	if not riding:
 		if _on_climb:
 			_on_climb = false
@@ -810,14 +855,14 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 		return _slab_on_climb(ball, travel)
 	if climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or _too_soon(warns.climb):
 		return ""
-	warn = warns.climb
+	# Only after the first slab of a ride are there planks enough for a fast ball to meet one a second later.
+	var heavy := big_blow.due() and climb_slabs == 0
+	_mark(warns.climb + BigBlow.longer(heavy), heavy)
 	stray = minf(stray, STRAY_AFTER - STRAY_AGAIN * pace)
 	climb_slabs += 1
 	_due = INF
-	var speed := Vector2(travel.x, travel.z).length()
-	var there := minf(ride_angle + minf(speed, LEAD_SPEED) * warn / radius_at(ride_angle), RAMP_ARC - 0.5)
-	var side := signf(Vector2(ball.x, ball.z).length() - radius_at(ride_angle))
-	debris = ramp_at(there) + ramp_line.rotated(Vector3.UP, there) * (3.1 if side == 0.0 else side * 3.1)
+	_on_planks = true
+	_aim_slab(ball, travel, warn)
 	debris_left = warn
 	return "loose"
 
@@ -854,7 +899,7 @@ func _no_ride() -> void:
 
 # Beside the ball on the planks, where it will be, and the other side stays open. Never on the low edge.
 func _slab_on_climb(ball: Vector3, travel: Vector3) -> String:
-	warn = warns.climb
+	_mark(warns.climb, false)
 	stray = STRAY_AFTER - STRAY_AGAIN * pace
 	_due = INF
 	var along := travel.limit_length(LEAD_SPEED).dot(ramp_line.rotated(Vector3.UP, ride_angle + PI * 0.5))

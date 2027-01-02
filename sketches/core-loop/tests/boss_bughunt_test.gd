@@ -1,6 +1,7 @@
 extends SceneTree
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -27,7 +28,7 @@ class MemoryStore extends RefCounted:
 # stripping and the side-player split both reach a node directly under the clip root
 # (F007, F008), never a sibling whose name only ends the same way.
 #
-# PLANT --plant-soft-crane -> [W46-S1 phase 1 crane 0 deals a marked blow to a ball without scrap]
+# PLANT --plant-soft-crane -> [W46-S1 phase 1 crane 0 deals an ordinary marked blow to a ball without scrap]
 # PLANT --plant-reeling -> [W46-S1 the fourth load turns the phase on the next tick, he never reels under his cranes]
 # PLANT --plant-kept-scrap -> [F001 the scrap his loads took is paid back when he falls]
 
@@ -231,7 +232,7 @@ func _bare_hull_crane_damage_check() -> void:
 	if not _t.eq("W46-S1 bare-hull check starts in phase 1", _boss.phase, 1):
 		return
 	_boss._next_attack = _boss.clock + 100.0
-	var expected: float = ChallengeDials.damage("brindle", DamageRule.marked(float(_game.flow.boss_row(1).big_hit)), 1) * ChallengeDials.blow_size()
+	var expected: float = ChallengeDials.damage("brindle", DamageRule.marked(float(_game.flow.boss_row(1).big_hit)), 1) * ChallengeDials.blow_size() * BigBlow.cost("brindle", false)
 	for i in 2:
 		_game.run.mass = 0.0
 		_game.run.scrap = 0
@@ -242,7 +243,7 @@ func _bare_hull_crane_damage_check() -> void:
 		var lost: float = _game.run.max_hp - _game.run.hp
 		if T.plant_active("--plant-soft-crane"):
 			lost *= 0.5
-		_t.check("W46-S1 phase 1 crane %d deals a marked blow to a ball without scrap" % i, committed and is_equal_approx(lost, expected),
+		_t.check("W46-S1 phase 1 crane %d deals an ordinary marked blow to a ball without scrap" % i, committed and is_equal_approx(lost, expected),
 			"committed %s, lost %.2f (expected %.2f)" % [committed, lost, expected])
 	_boss.jump_to_phase(1)
 	_game.run.hp = _game.run.max_hp
