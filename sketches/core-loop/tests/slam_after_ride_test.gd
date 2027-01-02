@@ -10,7 +10,8 @@ extends SceneTree
 #   - A ride that ends on the ground makes no slam of it.
 #   - All of it goes for a launch too, which holds the ball on its own way.
 # And a ball that is put elsewhere is off its ride.
-# guards: src/world/world.gd setup, src/core/flow.gd _rescue_if_fallen
+# guards: src/world/world.gd let_ride_go _hold_ride
+# guards: src/core/flow.gd _rescue_if_fallen
 # PLANT --plant-launch -> [90 Hz: pressed on a launch and held, it slams when the launch lets go]
 # PLANT --plant-dropped -> [90 Hz: pressed on the ride and held, it slams when the ride ends]
 # PLANT --plant-any-press -> [90 Hz: held since before the ride, it does not slam]

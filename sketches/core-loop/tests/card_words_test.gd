@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/build/parts.gd rows
 
 # PF-29 and PF-22. A card says what its part really does, in words a first-timer knows.
 # Walks every part and item card (Parts.rows(), the hot-wired rows and the burdens):

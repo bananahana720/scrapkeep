@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/director.gd _try_home_reinforce
 
 const Counter := preload("res://src/combat/counter.gd")
 const Game := preload("res://src/game.gd")

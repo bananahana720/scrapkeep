@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/chaser.gd _begin_windup _check_hit
 
 # PF-16 (W1-05): a crew enemy whose body runs its lane after the warning goes live (the chaser's
 # lunge, the miniboss's charge) ended its warning on the live tick: the danger mark and the way-out
