@@ -4192,10 +4192,6 @@ func _fight_posture_boss(boss, delta: float) -> void:
 	if boss.has_method("job"):
 		_fight_mind(boss, target, delta)
 		return
-	var fitter := _open_fitter(boss)
-	if fitter != null:
-		_fight_fitter(fitter, delta)
-		return
 	var part := _open_part(boss)
 	if part != null:
 		_fight_part(part, delta)
@@ -4239,31 +4235,6 @@ func _open_part(boss) -> Node3D:
 		return null
 	var open: Array = boss.weak_open()
 	return boss.weak_part(String(open[-1])) if not open.is_empty() else null
-
-
-func _open_fitter(boss) -> Node3D:
-	if not _weak_go or not boss.has_method("crew") or not boss.has_method("weak_open"):
-		return null
-	var open: Array = boss.weak_open()
-	if open.is_empty():
-		return null
-	var id := String(open[-1])
-	var weak = boss.get("weak")
-	if weak != null and weak.fitters(id) < weak.fit_min:
-		return null
-	for f in boss.crew():
-		if f.point_id != id or f.is_dead():
-			continue
-		if f.fit_state == f.State.FITTING:
-			return f
-	return null
-
-
-func _fight_fitter(fitter: Node3D, delta: float) -> void:
-	_goal = "fitter %s" % fitter.point_id
-	_weak_warden = fitter
-	_harpoon_hand(fitter, delta)
-	_act(fitter.global_position, fitter, delta, fitter)
 
 
 func _fight_part(part: Node3D, delta: float) -> void:

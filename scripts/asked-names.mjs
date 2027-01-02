@@ -98,6 +98,9 @@ const takeable = (text) =>
     [...bare(text).matchAll(/^\s*(?:static\s+)?(?:const|func)\s+(\w+)/gm)].map((match) => match[1]),
   );
 
+// quirk: every Array of the engine answers to these, so only an ask of this very script is surely lost.
+const ENGINE = new Set(["assign"]);
+
 const className = (text) => /^(?:@\w+\s+)*class_name\s+(\w+)/m.exec(text)?.[1] ?? null;
 
 const RAW_OID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i;
@@ -537,7 +540,7 @@ export function stillAsked(
   const found = [];
   for (const { name, file, after, klass, only } of taken) {
     if (inherited(file, after, name)) continue;
-    const elsewhere = inGame.has(name);
+    const elsewhere = inGame.has(name) || ENGINE.has(name);
     const moved = Boolean(klass) && (classFile(klass) ?? file) !== file;
     const ask = new RegExp(`\\.${name}\\b|\\b(?:call|call_deferred)\\(\\s*&?["']${name}["']`);
     // quirk: a test's names reach only a script that loads that test, so the same word anywhere else is a different thing.

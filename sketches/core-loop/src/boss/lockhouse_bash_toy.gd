@@ -260,7 +260,7 @@ func _init_combat_models() -> void:
 	var parts: Array = []
 	for i in PLATE_OFFSETS.size():
 		parts.append({"id": "plate_%d" % i, "seal_hp": PLATE_SEAL_HP, "removes": "plate_armor"})
-	_weak = WeakPoints.new(parts, {"chip": 0.4, "open_seconds": 12.0, "fit_seconds": 99.0}, true)
+	_weak = WeakPoints.new(parts, {"chip": 0.4, "open_seconds": 12.0}, true)
 
 
 # ---- Public queries (narrow module API) ----

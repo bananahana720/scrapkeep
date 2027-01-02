@@ -416,7 +416,7 @@ const DETECTORS := {
 	"boom_strike": {"kind": "boom_tender", "script": "res://src/combat/boom_tender.gd"},
 	"shield_vault": {"kind": "deflector", "script": "res://src/combat/deflector.gd"},
 	"awaiting_operator": {"kind": "swarm_remnant", "script": "res://src/combat/fleet.gd"},
-	"plate_drop": {"kind": "crew_fitter", "script": "res://src/boss/waking.gd"},
+	"plate_drop": {"kind": "waking", "script": "res://src/boss/waking.gd"},
 	"what_it_learned": {"kind": "mind_hand", "script": "res://src/combat/fleet.gd"},
 	"burrow_lane": {"kind": "burrower", "script": "res://src/combat/burrower.gd"},
 	"bore_breach": {"kind": "drill_crew", "script": "res://src/combat/drill_crew.gd"},

@@ -78,6 +78,24 @@ test("a name that is only moved or still kept by someone is not reported", () =>
   );
 });
 
+test("an array's own assign is no ask, but one of the script that lost it is", () => {
+  repo(
+    {
+      "src/fitter.gd": "func assign(id):\n\tpass\n",
+      "src/list.gd": "func f(out, all):\n\tout.assign(all)\n",
+      "src/boss.gd":
+        'const Fitter := preload("res://src/fitter.gd")\nfunc f():\n\tFitter.assign(1)\n',
+    },
+    ({ write, asked }) => {
+      write({ "src/fitter.gd": "const KEPT := 1\n" });
+      assert.deepEqual(
+        asked().map(({ file }) => path.basename(file)),
+        ["boss.gd"],
+      );
+    },
+  );
+});
+
 test("a test that goes away takes its names only from the scripts that load it", () => {
   repo(
     {

@@ -27,7 +27,7 @@ const RAM := 30.0
 const CRUISE := 14.0
 const OWN_HP := 60.0
 # Light ones: the ball's front sphere reaches them again in the next steps.
-const LIGHT := ["crew_fitter", "swarm_remnant"]
+const LIGHT := ["swarm_remnant"]
 const AFTER_S := 0.4
 
 var t := T.new("fast_solids_test")
