@@ -1,12 +1,14 @@
 extends RefCounted
 
-# While they are few (core/crowd_pace.gd), so many of them take every step in full, wherever they stand. In a crowd only
-# those do that are near the ball or need it. The rest is paid like a distant one and still drawn whole.
+# While they are few (core/crowd_pace.gd) or beside an awake Warden or boss, so many of them take every step in full,
+# wherever they stand. In any other crowd only those do that are near the ball or need it. The rest is paid like a distant
+# one and still drawn whole.
 const FULL_STEPS := 8
 # So near to the ball each does, however many they are: here they touch it, hold it and make way for it.
 const FULL_WITHIN_M := 8.0
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 # TURNED of ground_squares.gd: a square of the ground that is split from its north-west to its south-east corner.
@@ -1016,7 +1018,8 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 	var near_used := 0
 	var whole_used := 0
 	var mid_used := 0
-	var full_cap := 0 if EnemyBase.crowded else mini(near_cap, FULL_STEPS)
+	# Beside an awake Warden or boss the machines that wait lean off each other, and have to look at every step for it.
+	var full_cap := 0 if EnemyBase.crowded and LandingBook.fight_cap() <= 0 else mini(near_cap, FULL_STEPS)
 	var full_d2 := _full_within * _full_within
 	for rk in _rank_keys:
 		var idx := int(rk & 0xFFFF)
