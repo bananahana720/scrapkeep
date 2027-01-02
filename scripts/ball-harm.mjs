@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { dodges, dodgeTable } from "./dodge-clock.mjs";
 import { stripGdLineComment } from "./sketch-lint-arch.mjs";
 import { sketchSources } from "./source-names.mjs";
 
@@ -44,29 +45,47 @@ export const BALL_HARM = {
   "src/combat/boom_tender.gd _live_buoy": mark("BUOY_WARN"),
   "src/combat/burrower.gd _go_live": mark("WARN"),
   "src/combat/burrower.gd _live": mark("WALL_SKIM_WARN"),
-  "src/combat/cable_crew.gd _jerk": mark([["src/combat/counter.gd", "warn_seconds"]], {
-    asks: "_bite",
-  }),
+  "src/combat/cable_crew.gd _jerk": mark(
+    [["src/combat/counter.gd", "warn_seconds"]],
+    {
+      asks: "_bite",
+    },
+  ),
   "src/combat/chaser.gd _step_vault": mark("VAULT_WINDUP"),
   "src/combat/chaser.gd _check_hit": mark("WINDUP"),
-  "src/combat/dispatcher.gd _go_live": mark(["WARN", "FLUSH_WARN"], { hits: 2 }),
+  "src/combat/dispatcher.gd _go_live": mark(["WARN", "FLUSH_WARN"], {
+    hits: 2,
+  }),
   "src/combat/drill_crew.gd _go_live": mark("PRIMARY_WARN"),
   "src/combat/drill_crew.gd _jet_hit_check": mark("JET_WARN"),
   "src/combat/enemy.gd deal_big_hit": door(),
-  "src/combat/enemy.gd _step_elite_attack": mark([["src/combat/elite_affixes.gd", "warn_seconds"]]),
+  "src/combat/enemy.gd _step_elite_attack": mark([
+    ["src/combat/elite_affixes.gd", "warn_seconds"],
+  ]),
   "src/combat/foreman.gd _complete_overtime": mark("OVERTIME_WARN"),
-  "src/combat/gap_net.gd _live": sign("SHOCK_WARN", "the net itself crackles before it is live"),
+  "src/combat/gap_net.gd _live": sign(
+    "SHOCK_WARN",
+    "the net itself crackles before it is live",
+  ),
   "src/combat/gap_net.gd _shock_below": mark(["PRIMARY_WARN", "SHOCK_WARN"]),
   "src/combat/hooker.gd _strike_whip": mark("WHIP_WARN"),
   "src/combat/jolt_layer.gd _live_whip": mark("WHIP_WARN"),
-  "src/combat/kite_drone.gd _live": mark(["PRIMARY_WARN", "SWOOP_WARN"], { hits: 2 }),
-  "src/combat/lamp_swarm.gd _live": mark(["PRIMARY_WARN", "BEAM_WARN"], { hits: 2 }),
+  "src/combat/kite_drone.gd _live": mark(["PRIMARY_WARN", "SWOOP_WARN"], {
+    hits: 2,
+  }),
+  "src/combat/lamp_swarm.gd _live": mark(["PRIMARY_WARN", "BEAM_WARN"], {
+    hits: 2,
+  }),
   "src/combat/line_cutter.gd _live": mark("PRIMARY_WARN", { hits: 2 }),
   "src/combat/line_cutter.gd _live_boomerang": mark("BOOMERANG_WARN"),
   "src/combat/mag_trapper.gd _live": mark("REPULSE_WARN"),
   "src/combat/mind_hand.gd _go_live": mark("WARN"),
-  "src/combat/miniboss.gd _land_slam": mark([["src/combat/fight_phases.gd", "CUED_WARN"]]),
-  "src/combat/miniboss.gd _check_charge": mark([["src/combat/fight_phases.gd", "CUED_WARN"]]),
+  "src/combat/miniboss.gd _land_slam": mark([
+    ["src/combat/fight_phases.gd", "CUED_WARN"],
+  ]),
+  "src/combat/miniboss.gd _check_charge": mark([
+    ["src/combat/fight_phases.gd", "CUED_WARN"],
+  ]),
   "src/combat/netcaster.gd _live_drop": mark("DROP_WARN"),
   "src/combat/pit_jaw.gd _go_live": mark("SPIT_WARN"),
   "src/combat/pit_jaw.gd _snap": mark("PRIMARY_WARN", { asks: "_go_live" }),
@@ -88,22 +107,32 @@ export const BALL_HARM = {
   "src/combat/prop_crew.gd knock_prop": mark("ROOF_WARN", {
     asks: ["src/world/events/rubble_fall.gd", "_land"],
   }),
-  "src/combat/ramp_flipper.gd _fling": mark(["PRIMARY_WARN", "DOUBLE_SNAP_WARN"], {
-    asks: "_go_live",
-  }),
+  "src/combat/ramp_flipper.gd _fling": mark(
+    ["PRIMARY_WARN", "DOUBLE_SNAP_WARN"],
+    {
+      asks: "_go_live",
+    },
+  ),
   "src/combat/reactor_relic.gd _go_live": mark("CHARGE"),
   "src/combat/reactor_relic.gd _live": mark("CHARGE"),
   "src/combat/splitter_pod.gd _go_live": mark("FUSE"),
-  "src/combat/swarm_remnant.gd _dive_check": mark([["src/combat/swarm.gd", "LOCK_WARN"]]),
+  "src/combat/swarm_remnant.gd _dive_check": mark([
+    ["src/combat/swarm.gd", "LOCK_WARN"],
+  ]),
   "src/combat/swatter.gd _step_sky_spank": mark("SKY_WARN"),
   "src/combat/tail_loader.gd _go_live": mark("WARN"),
   "src/combat/toller.gd _live": mark("WARN"),
 
-  "src/combat/rogue.gd _land": mark([["src/core/challenge_dials.gd", "TELL_FLOOR"]], {
-    asks: "_strike",
-  }),
+  "src/combat/rogue.gd _land": mark(
+    [["src/core/challenge_dials.gd", "TELL_FLOOR"]],
+    {
+      asks: "_strike",
+    },
+  ),
   "src/combat/warden.gd _step_slag": mark("SLAG_WARN", { asks: "_slag_burns" }),
-  "src/combat/warden.gd _step_counter": mark([["src/core/challenge_dials.gd", "TELL_FLOOR"]]),
+  "src/combat/warden.gd _step_counter": mark([
+    ["src/core/challenge_dials.gd", "TELL_FLOOR"],
+  ]),
   "src/combat/warden.gd _pulse": mark("PULSE_TELEGRAPH"),
   "src/combat/warden_islands.gd _step_marks": mark([
     "PLUCK_WARN",
@@ -145,9 +174,12 @@ export const BALL_HARM = {
   ),
 
   "src/boss/boss.gd _marked_hit": door(),
-  "src/boss/boss.gd _step_crane": mark([["src/boss/boss_rules.gd", "CRANE_WARN"]], {
-    boss: ["crane"],
-  }),
+  "src/boss/boss.gd _step_crane": mark(
+    [["src/boss/boss_rules.gd", "CRANE_WARN"]],
+    {
+      boss: ["crane"],
+    },
+  ),
   "src/boss/boss.gd _crate_hit": mark([["src/boss/crate_toss.gd", "WARN"]], {
     asks: "_step_hazards",
     boss: ["brindle_crate"],
@@ -178,7 +210,9 @@ export const BALL_HARM = {
     { boss: ["brindle_charge"] },
   ),
   "src/boss/waking.gd _hurt": door(),
-  "src/boss/waking.gd _catch": mark("FAIR_WARN", { boss: ["waking_bite", "waking_fall"] }),
+  "src/boss/waking.gd _catch": mark("FAIR_WARN", {
+    boss: ["waking_bite", "waking_fall"],
+  }),
   "src/boss/waking.gd _cue": sign(
     [["src/boss/waking_floors.gd", "BROOM_LEAD"]],
     "the strip it sweeps next is hatched ahead of it",
@@ -211,9 +245,12 @@ export const BALL_HARM = {
     [["src/combat/silt_boil.gd", "WARN"]],
     "the ring where the ground boils up",
   ),
-  "src/combat/combat.gd leader_throws": mark([["src/combat/landing_book.gd", "warn"]], {
-    asks: ["src/combat/projectile.gd", "_physics_process"],
-  }),
+  "src/combat/combat.gd leader_throws": mark(
+    [["src/combat/landing_book.gd", "warn"]],
+    {
+      asks: ["src/combat/projectile.gd", "_physics_process"],
+    },
+  ),
   "src/combat/combat.gd _wire_redline": sign(
     [["src/combat/redline.gd", "COOK_OFF_S"]],
     "the ball glows white and its kettle beats faster",
@@ -253,8 +290,14 @@ export const BALL_HARM = {
     "only with the part that says so, and only while the ball stands",
   ),
 
-  "src/combat/combat.gd crowd_nips": safe("stops at a fifth of the health", /NIP_LEAVES/),
-  "src/world/world.gd _step_cinder": safe("leaves the last health", /cinder_heat\.step_at\(/),
+  "src/combat/combat.gd crowd_nips": safe(
+    "stops at a fifth of the health",
+    /NIP_LEAVES/,
+  ),
+  "src/world/world.gd _step_cinder": safe(
+    "leaves the last health",
+    /cinder_heat\.step_at\(/,
+  ),
   "src/build/consumables.gd fire_w50": safe(
     "the player's own price, never the last tenth",
     /maxf\(floor_hp,/,
@@ -275,7 +318,10 @@ export const BALL_HARM = {
     "the player's own contract, with a floor",
     /- floor_hp\)/,
   ),
-  "src/core/flow.gd _take_up": safe("gives back the health of a saved run", /KEEP_HP_SHARE/),
+  "src/core/flow.gd _take_up": safe(
+    "gives back the health of a saved run",
+    /KEEP_HP_SHARE/,
+  ),
   "src/game.gd _apply_player_run_options": safe(
     "sets the health at the start of a run",
     /run\.hp = run\.max_hp/,
@@ -308,7 +354,11 @@ export function secondsOf(text, name) {
     ),
   ]
     .map((match) => match[1].replace(/\s*#.*$/, ""))
-    .concat([...text.matchAll(new RegExp(`"${name}":\\s*([\\d.]+)`, "g"))].map((match) => match[1]))
+    .concat(
+      [...text.matchAll(new RegExp(`"${name}":\\s*([\\d.]+)`, "g"))].map(
+        (match) => match[1],
+      ),
+    )
     .map((value) => valueOf(text, value))
     .filter((value) => !Number.isNaN(value));
   return found.length ? Math.min(...found) : NaN;
@@ -337,7 +387,8 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
     if (!files.has(rel)) files.set(rel, functionsOf(textOf(rel)));
     return files.get(rel);
   };
-  const add = (rel, line, message) => findings.push({ rule: "L81", rel, line, message });
+  const add = (rel, line, message) =>
+    findings.push({ rule: "L81", rel, line, message });
   const doors = Object.entries(rows)
     .filter(([, row]) => row.by === "door")
     .map(([key]) => key.split(" "));
@@ -345,7 +396,8 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
   const inBoss = (rel) => rel.startsWith("src/boss/");
 
   for (const rel of rels) {
-    if (!rel.startsWith("src/") || !rel.endsWith(".gd") || ELSEWHERE.test(rel)) continue;
+    if (!rel.startsWith("src/") || !rel.endsWith(".gd") || ELSEWHERE.test(rel))
+      continue;
     const text = read(rel);
     const own = doors
       .filter(([file]) => file === rel)
@@ -403,7 +455,8 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
     const named =
       row.by === "drain"
         ? LAST_HP / secondsOf(read(rel), row.per_s)
-        : shortest(rel, row.s) / (row.pace ? secondsOf(textOf(row.pace[0]), row.pace[1]) : 1);
+        : shortest(rel, row.s) /
+          (row.pace ? secondsOf(textOf(row.pace[0]), row.pace[1]) : 1);
     // quirk: a plain number given to the mark counts as well, whatever the constant says.
     const plain = secondsOf(read(rel), "warn_seconds");
     const seconds = plain < named ? plain : named;
@@ -414,7 +467,9 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
         `${name} is announced ${Number.isNaN(seconds) ? "for a time that is not to be found" : `${seconds} s`} before the blow. A player needs ${fairness.tellS} s`,
       );
     if (row.by === "mark") {
-      const [file, asks] = Array.isArray(row.asks) ? row.asks : [rel, row.asks ?? name];
+      const [file, asks] = Array.isArray(row.asks)
+        ? row.asks
+        : [rel, row.asks ?? name];
       const before =
         asks === name && file === rel
           ? lines.filter((one) => one.line <= at[0].line)
@@ -440,7 +495,13 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
             line,
             `${name}: ${source || "this blow"} has no row in bossAttacks of scripts/challenge/fairness.json, so a run it ends reads "unknown"`,
           );
-    list.push({ rel, name, line, seconds, how: row.sign ?? "a mark on the ground" });
+    list.push({
+      rel,
+      name,
+      line,
+      seconds,
+      how: row.sign ?? "a mark on the ground",
+    });
   }
 
   function shortest(rel, s) {
@@ -452,18 +513,57 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
   }
 }
 
-export const lintBallHarm = (rels, read) => ballHarm(rels, read).findings;
+// quirk: the line of the blow in its own file, for a finding about its clock.
+const fits = (read) => {
+  const { list, findings } = dodges(read, secondsOf, BALL_HARM);
+  return {
+    list,
+    findings: findings.map(({ key, message }) => {
+      const [rel, name] = key.split(" ");
+      const line =
+        1 +
+        read(rel)
+          .split("\n")
+          .findIndex((one) => one.startsWith(`func ${name}(`));
+      return {
+        rule: "L81",
+        rel,
+        line: Math.max(1, line),
+        message: `${name}: ${message}`,
+      };
+    }),
+  };
+};
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const game = path.join(path.dirname(fileURLToPath(import.meta.url)), "../sketches/core-loop");
-  const { findings, list } = ballHarm(sketchSources(game), (rel) =>
-    readFileSync(path.join(game, rel), "utf8"),
+export const lintBallHarm = (rels, read) => [
+  ...ballHarm(rels, read).findings,
+  // quirk: a part of the sources, as in a test of one rule, has no whole game to reckon with.
+  ...(Object.keys(BALL_HARM).every((key) => rels.includes(key.split(" ")[0]))
+    ? fits(read).findings
+    : []),
+];
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  const game = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../sketches/core-loop",
   );
+  const read = (rel) => readFileSync(path.join(game, rel), "utf8");
+  const { findings, list } = ballHarm(sketchSources(game), read);
+  const clock = fits(read);
+  findings.push(...clock.findings);
   for (const { rel, name, line, seconds, how } of list)
     console.log(
       `${seconds === null ? "  safe" : `${seconds.toFixed(2)} s`.padStart(6)}  ${rel}:${line} ${name}: ${how}`,
     );
-  for (const { rel, line, message } of findings) console.log(`L81 ${rel}:${line} ${message}`);
-  console.log(`${list.length} places hurt the ball, ${findings.length} without a fair warning`);
+  console.log(`\n${dodgeTable(clock.list)}\n`);
+  for (const { rel, line, message } of findings)
+    console.log(`L81 ${rel}:${line} ${message}`);
+  console.log(
+    `${list.length} places hurt the ball, ${findings.length} without a fair warning`,
+  );
   process.exitCode = findings.length ? 1 : 0;
 }

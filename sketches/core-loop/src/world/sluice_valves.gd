@@ -36,7 +36,7 @@ const WHEEL_OPEN_RATE := 7.0
 const WHEEL_CLOSE_RATE := 2.2
 
 const WARN_MIN_S := 0.6
-const WARN_S := 0.9
+const WARN_S := 1.0
 const SURGE_LIVE_S := 0.8
 const DRAIN_S := 0.6
 const DEFAULT_CHARGE_S := 14.0

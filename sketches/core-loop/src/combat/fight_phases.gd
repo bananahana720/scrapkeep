@@ -6,7 +6,8 @@ const Palette := preload("res://src/core/palette.gd")
 const BOSS_MAX := 3
 const MINI_MAX := 2
 const CUE_LEAD := 0.5
-const CUED_WARN := ChallengeDials.TELL_FLOOR
+# The ball needs this long to roll out of the lane of the called-out charge (scripts/dodge-clock.mjs).
+const CUED_WARN := 0.7
 const CUED_TOTAL := CUE_LEAD + CUED_WARN
 const TRANSITION_SECONDS := 2.0
 const MINI_TURN := 0.5

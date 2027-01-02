@@ -88,7 +88,7 @@ const FAST_SEES := 0.9
 
 const CHARGE_WARN := 2.4
 # An inner ring or a charge that he calls out first warns this long.
-const CUED_WARN := 0.9
+const CUED_WARN := 1.0
 const CHARGE_SPEED := 30.0
 const CHARGE_OVERSHOOT := 10.0
 const CHARGE_RECOVER := 1.0

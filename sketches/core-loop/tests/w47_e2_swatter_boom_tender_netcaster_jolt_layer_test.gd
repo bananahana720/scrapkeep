@@ -20,7 +20,7 @@ const T := preload("res://tests/support/t.gd")
 #    springboard (+16 m/s launch) + gear stun; grounded fast ball is never hit.
 # 4. boom_tender Buoy Flail Throw (0.90 s tell when >= 2 floats burst) -> cruise-ram return
 #    knocks out Tender for double scrap (10 vs 5).
-# 5. netcaster Snap-Trap Ceiling Drop (0.80 s tell when camping grounded > 1.5 s under active net)
+# 5. netcaster Snap-Trap Ceiling Drop (1.0 s tell when camping grounded > 1.5 s under active net)
 #    -> smash/boost Conductive Tear triggers 10 m EMP arc stripping nearby Linker/Brute/Jolt/jam.
 # 6. jolt_layer Cable Whip Overload (0.70 s tell when skirting mat rim) -> boost across glowing
 #    wave reverses surge to 1-pop Jolt Layer + 30% Special cooldown refund.
@@ -82,7 +82,7 @@ func _test_tell_floors() -> void:
 		"SKY_WARN=%.2f" % Swatter.SKY_WARN)
 	_t.check("boom_tender BUOY_WARN >= 0.60 s (0.90 s)", BoomTender.BUOY_WARN >= 0.60 and is_equal_approx(BoomTender.BUOY_WARN, 0.90),
 		"BUOY_WARN=%.2f" % BoomTender.BUOY_WARN)
-	_t.check("netcaster DROP_WARN >= 0.60 s (0.80 s)", Netcaster.DROP_WARN >= 0.60 and is_equal_approx(Netcaster.DROP_WARN, 0.80),
+	_t.check("netcaster DROP_WARN >= 0.60 s (1.0 s)", Netcaster.DROP_WARN >= 0.60 and is_equal_approx(Netcaster.DROP_WARN, 1.0),
 		"DROP_WARN=%.2f" % Netcaster.DROP_WARN)
 	_t.check("jolt_layer WHIP_WARN >= 0.60 s (0.70 s)", JoltLayer.WHIP_WARN >= 0.60 and is_equal_approx(JoltLayer.WHIP_WARN, 0.70),
 		"WHIP_WARN=%.2f" % JoltLayer.WHIP_WARN)
@@ -252,7 +252,7 @@ func _test_netcaster_ceiling_drop() -> void:
 			drop_warn = true
 			break
 	var tele = unit.telegraph()
-	_t.check("netcaster enters Snap-Trap Ceiling Drop WARN (0.80 s HAZARD grounded ring + AttackBudget)",
+	_t.check("netcaster enters Snap-Trap Ceiling Drop WARN (1.0 s HAZARD grounded ring + AttackBudget)",
 		drop_warn and is_equal_approx(unit.warn_seconds, Netcaster.DROP_WARN)
 		and tele != null and not tele.air_only and tele.color.is_equal_approx(Palette.HAZARD)
 		and unit.is_in_group(AttackBudget.ATTACKING),
@@ -264,7 +264,7 @@ func _test_netcaster_ceiling_drop() -> void:
 		if unit.phase == unit.Phase.LIVE and unit._dropping:
 			drop_live = true
 			break
-	_t.check("netcaster Snap-Trap Ceiling Drop enters LIVE after >= 0.80 s",
+	_t.check("netcaster Snap-Trap Ceiling Drop enters LIVE after >= 1.0 s",
 		drop_live and unit.ceiling_drops >= 1 and unit.last_warn >= Netcaster.DROP_WARN - 0.03,
 		"live=%s drops=%d last_warn=%.3f" % [drop_live, unit.ceiling_drops, unit.last_warn])
 	# Apply a jam on player, then smash/boost through dropping net to trigger 10 m EMP arc!

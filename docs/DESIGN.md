@@ -51,6 +51,7 @@ The dial `beat.load` at 1 takes the load out. `machine_load_test.gd` holds these
 
 - Nothing hides a danger, not even its own warning. The warning comes early enough to act on and tells the truth: a ring is full when the blow lands.
 - A blow reaches no further than its mark. `node scripts/ball-harm.mjs` lists everything that can hurt the ball, how it shows and for how long. `npm run sketch:lint` turns red for a blow without a row there (L81).
+- Rolling along the arrow is always enough, from rest and with 0.25 s to react: a boost or a jump is never the only way out, except over a front that runs along the ground. The same command reckons it for every attack, and L81 turns red for one that strikes sooner. Cure it with a smaller mark or a later last aim before a longer warning.
 - No danger mark lies on the path the player should take.
 - A mark lies on the ground and never on who stands in it: machines, pilots, the ball and loose scrap keep their own colours (`body_pixels_test`). Posts and logs take it.
 - A machine outside the picture calls before it strikes.
