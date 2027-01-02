@@ -10,6 +10,7 @@ const RadioCache := preload("res://src/world/radio_cache.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const Audio := preload("res://src/presentation/audio.gd")
+const Flow := preload("res://src/core/flow.gd")
 const Deck := preload("res://src/presentation/radio_deck.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -260,7 +261,7 @@ func _run() -> void:
 			c = String(t["id"])
 			break
 	_t.check("a take with a one-shot rule exists", c != "")
-	_found_while_busy(deck, audio, profile, [a, b, c, station])
+	_found_while_busy(deck, audio, profile)
 	var rule: Dictionary = RadioTakes.take(c)["found"]
 	var args: Dictionary = rule.get("where", {}).duplicate()
 	deck.bus_signal(String(rule["on"]), args)
@@ -343,19 +344,35 @@ func _run() -> void:
 
 
 # Found while the score plays for a strong enemy: filed at once, card and song together once that tune is over.
-func _found_while_busy(deck: Deck, audio: Audio, profile: Profile, known: Array) -> void:
-	var late := ""
-	for take: Dictionary in RadioTakes.takes():
-		var rule: Dictionary = take["found"]
-		if not String(take["id"]) in known and rule.get("on") != "cache" and not profile.has_tune(String(take["id"])) and not String(take["station"]) in known:
-			late = String(take["id"])
-			break
-	var _left := _t.check("another take is left to find", late != "")
+func _found_while_busy(deck: Deck, audio: Audio, profile: Profile) -> void:
 	var radio: Radio = deck.radio
 	var station_before := radio.station
 	var hold_before := audio.radio_hold
 	deck.tune(Radio.LIVE)
 	audio._champion_hyped = true
+	# The run ends while it waits.
+	deck.tune(Radio.LIVE)
+	var last := _another(profile)
+	var _last_new := deck.find(last)
+	var _kept := _t.eq("one that waits is in the save", profile.radio().get("waiting"), [last])
+	var flow: Object = _game.flow
+	var state: int = flow.get("state")
+	flow.set("state", Flow.SUMMARY)
+	var events: Object = _game.events
+	var _told := events.emit_signal("flow_changed", "summary")
+	var _shown := _t.eq("the end of the run brings its card", [_card_of(last), profile.radio().get("waiting")], [true, []])
+	flow.set("state", state)
+	# And one more: a tune that never ends does not hold it for ever.
+	deck.tune(Radio.LIVE)
+	var long := _another(profile)
+	var _long_new := deck.find(long)
+	deck._process(Deck.WAIT_MOST_S - 1.0)
+	var _holds := _t.check("a long tune holds it", not _card_of(long))
+	deck._process(2.0)
+	var _freed := _t.check("but not for ever", _card_of(long))
+	deck.tune(Radio.LIVE)
+	var late := _another(profile)
+	var _left := _t.check("another take is left to find", late != "")
 	var _was_new := deck.find(late)
 	var _filed := _t.check("a song found in a strong enemy's tune is filed", profile.has_tune(late))
 	deck._process(Deck.SETTLED_S + 1.0)
@@ -365,6 +382,7 @@ func _found_while_busy(deck: Deck, audio: Audio, profile: Profile, known: Array)
 	var _settles := _t.eq("and for the park's own to settle", [audio.radio_hold, _card_of(late)], ["", false])
 	deck._process(2.0)
 	var _comes := _t.eq("then both come together", [audio.radio_hold, _card_of(late)], [late, true])
+	var _once := _t.eq("and it waits in the save no longer", profile.radio().get("waiting"), [])
 	deck.tune(station_before)
 	var _back := _t.eq("the radio is as before", audio.radio_hold != "", hold_before != "")
 
@@ -378,3 +396,11 @@ func _card_of(take: String) -> bool:
 func _plan_again(deck: Deck) -> void:
 	var radio: Radio = deck.radio
 	deck.tune(radio.station)
+
+
+func _another(profile: Profile) -> String:
+	for take: Dictionary in RadioTakes.takes():
+		var rule: Dictionary = take["found"]
+		if rule.get("on") != "cache" and not profile.has_tune(String(take["id"])):
+			return String(take["id"])
+	return ""

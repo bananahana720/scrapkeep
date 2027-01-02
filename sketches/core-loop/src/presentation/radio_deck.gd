@@ -11,7 +11,8 @@ const MusicCredit := preload("res://src/presentation/music_credit.gd")
 const PLAN_EVERY := 0.25
 # A song found while the score plays a tune for something on the screen (a strong enemy, an event, a special) is filed at
 # once, but its card and the song itself wait together until that tune is over and the park's own has had this long.
-# Else three tunes come within a second. After WAIT_MOST_S it waits no longer. A cache the ball touched never waits.
+# Else three tunes come within a second. After WAIT_MOST_S it waits no longer, nor once play ends, and the save keeps it.
+# A cache the ball touched never waits.
 const SETTLED_S := 8.0
 const WAIT_MOST_S := 60.0
 const SILENT_STATES := ["stage", "beacon", "gates", "launch", "boss", "dead"]
@@ -55,7 +56,12 @@ func setup(game_ref) -> void:
 	game = game_ref
 	MusicCredit.read_ahead()
 	_audio = game.audio()
-	radio.from_dict(game.ctx.profile.radio())
+	var saved: Dictionary = game.ctx.profile.radio()
+	radio.from_dict(saved)
+	var left: Variant = saved.get("waiting", [])
+	for id: Variant in (left if left is Array else []):
+		if id is String and RadioTakes.take(String(id)).size() > 0:
+			_waiting.append(String(id))
 	if game.hud != null:
 		dial = RadioDial.new()
 		dial.name = "RadioDial"
@@ -144,7 +150,7 @@ func find(id: String) -> bool:
 	_pending_takes_by_sig.clear()
 	var t := RadioTakes.take(id)
 	var rule: Dictionary = t["found"]
-	if String(rule.get("on", "")) != "cache" and (_score_busy() or not _waiting.is_empty()):
+	if String(rule.get("on", "")) != "cache" and is_live() and radio.station != Radio.OFF and (_score_busy() or not _waiting.is_empty()):
 		if _waiting.is_empty():
 			_waited = 0.0
 			_settled = 0.0
@@ -158,6 +164,8 @@ func find(id: String) -> bool:
 
 func _score_busy() -> bool:
 	var score: Object = _audio
+	if bool(context().get("boss", false)) and not _waiting.is_empty():
+		return true
 	return score != null and score.has_method("plays_for_something") and bool(score.call("plays_for_something"))
 
 
@@ -167,10 +175,17 @@ func _tend_waiting(delta: float) -> void:
 	_waited += delta
 	_settled = 0.0 if _score_busy() else _settled + delta
 	if _settled >= SETTLED_S or _waited >= WAIT_MOST_S:
-		var id: String = _waiting.pop_front()
-		_waited = 0.0
-		_settled = 0.0
+		_announce_waiting()
+
+
+# All cards at once, and the last song plays: one after another they would cut each other off.
+func _announce_waiting() -> void:
+	var due := _waiting
+	_waiting = []
+	for id in due:
 		_announce(id)
+	if not due.is_empty():
+		_save()
 
 
 func _announce(id: String) -> void:
@@ -355,6 +370,7 @@ func _on_flow_changed(state: String) -> void:
 	if not state in SILENT_STATES and _audio != null:
 		_audio.set_radio_silenced(false)
 	if not game.flow.in_play():
+		_announce_waiting()
 		applied = {}
 		if _dirty:
 			_save()
@@ -365,7 +381,7 @@ func _on_flow_changed(state: String) -> void:
 func _save() -> void:
 	_dirty = false
 	var profile = game.ctx.profile
-	profile.set_radio(radio.to_dict())
+	profile.set_radio(radio.to_dict().merged({"waiting": _waiting}))
 	if profile.can_save and not profile.save():
 		push_warning("radio: not saved: %s" % profile.last_error)
 
