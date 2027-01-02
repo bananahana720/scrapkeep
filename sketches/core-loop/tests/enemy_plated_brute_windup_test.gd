@@ -7,6 +7,7 @@ const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const BruteStride := preload("res://src/combat/brute_stride.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const PADS := [&"SlamPadLeft", &"SlamPadRight"]
 const T := preload("res://tests/support/t.gd")
 
@@ -165,12 +166,12 @@ func _impact(enemy, rate: int) -> void:
 			var side := signf(point.x)
 			if point.distance_to(Vector3(side * 2.0, -0.78, 1.36)) < 0.25 and node.global_basis.y.dot(plates.global_basis.x) * side > 0.5:
 				fans[side] = true
-		elif node is Threat.Flash and node.has_layer("fill"):
-			var fill: Dictionary = node.drawn_layers().get("fill", {})
-			rim = INF
-			for point in fill.get("vertices", PackedVector3Array()):
-				var offset: Vector3 = point - center
-				rim = minf(rim, Vector2(offset.x, offset.z).length())
+		elif node is Threat.Flash:
+			for light in node.get_children().filter(func(child: Node) -> bool: return child.get_script() == GroundLight):
+				var extent: Vector4 = light.get_instance_shader_parameter("extent")
+				var fill: Vector4 = light.get_instance_shader_parameter("fill")
+				if light.visible and fill.x >= 1.0 and fill.w > 0.0 and is_equal_approx(extent.y, 6.0):
+					rim = extent.x
 	_t.check("%d Hz outward spray at both fists" % rate, fans.size() == 2, str(fans))
 	_t.check("%d Hz stripes clear the fists at contact, outer flash remains" % rate,
 		not ring.painter().visible and rim > 5.0 and rim < 5.3, str(rim))
