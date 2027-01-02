@@ -6,7 +6,7 @@ vec3 p = v_vertex;
 // the foot of a wall, where the ground stands steep, it does not, so nothing breaks out.
 float rim = textureLod(cliff_mask, on_mask, 0.0).r * 255.0;
 if (rim > 90.0 && lies > 0.8) {
-	float stone = textureLod(world_ah, vec3(p.xz / 4.2, world_floor_layers.z), 3.0).a;
+	float stone = textureLod(world_ah, vec3(p.xz / 4.2, world_floor_layers.z), log2(float(textureSize(world_ah, 0).x)) - 8.0).a;
 	float gone = 0.55 * world_patch(p.xz * 0.55 + 6.0) + 0.75 * stone;
 	if (rim > 220.0 - 62.0 * smoothstep(0.35, 1.0, gone)) { discard; }
 }

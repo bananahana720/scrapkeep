@@ -310,8 +310,7 @@ func _check_kits(fixture_kit: Dictionary) -> void:
 	ParkProps.style_view(view)
 	_t.eq("planted: style_view fixes it", ParkProps.colour_errors(raw, "styled", view), [])
 	var finish := view.material_override as ShaderMaterial
-	_t.check("prop paint uses vertex RGB without the mask channels", finish != null and finish.shader == ParkProps.WEATHERING
-		and finish.get_shader_parameter("use_prop_paint") and not finish.get_shader_parameter("use_vertex_masks"))
+	_t.check("a prop wears the surface that reads its vertex paint", finish != null and finish.shader == ParkProps.SURFACE)
 	var second := MeshInstance3D.new()
 	ParkProps.style_view(second)
 	second.mesh = ArrayMesh.new()
@@ -322,9 +321,9 @@ func _check_kits(fixture_kit: Dictionary) -> void:
 	_t.check("matching paint shares the finish", second.material_override == finish)
 	second.free()
 	var unpainted := finish.duplicate() as ShaderMaterial
-	unpainted.set_shader_parameter("use_prop_paint", false)
+	unpainted.shader = preload("res://assets/shaders/craft_master_weathering.gdshader")
 	view.material_override = unpainted
-	_t.check("planted: weathering without vertex paint fails", not ParkProps.colour_errors(raw, "off", view).is_empty())
+	_t.check("planted: a shader that does not read the vertex paint fails", not ParkProps.colour_errors(raw, "off", view).is_empty())
 	var flag_off := StandardMaterial3D.new()
 	view.material_override = flag_off
 	_t.check("planted: a view whose material has vertex_color_use_as_albedo off fails", not ParkProps.colour_errors(raw, "off", view).is_empty())

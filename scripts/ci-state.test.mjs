@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { exitOf, judgeRuns, readRuns, saySha } from "./ci-state.mjs";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { FULL_RUNS, exitOf, judgeRuns, readRuns, saySha } from "./ci-state.mjs";
+import { REPO_ROOT } from "./lib/cli.mjs";
 
 const job = (name, conclusion, status = "completed") => ({ name, status, conclusion });
 const run = (id, event, jobs, status = "completed") => ({ id, event, status, jobs });
@@ -60,4 +63,16 @@ test("all pages are read, and no answer is no green", () => {
   );
   const gone = { status: 0, stdout: "[]", error: new Error("no gh") };
   assert.throws(() => readRuns("a", { spawn: () => gone }), /did not answer: no gh/);
+});
+
+test("a red in the step of the full runs says that a fault may hide there, another red does not", () => {
+  const said = (step) => {
+    const red = { ...job("Godot (1/4)", "failure"), failedSteps: [step] };
+    return saySha("a".repeat(40), judgeRuns([run(1, "pull_request", [red])]));
+  };
+  assert.match(said(FULL_RUNS), /a fault may hide there$/);
+  assert.match(said("Run affected Godot tests"), /RED \(Godot \(1\/4\)\)$/);
+  const workflow = readFileSync(path.join(REPO_ROOT, ".github/workflows/ci.yml"), "utf8");
+  const step = workflow.split(/^ {6}- /m).find((text) => /sketch-fast\.mjs --full /.test(text));
+  assert.equal(/^name: (.*)$/m.exec(step ?? "")?.[1], FULL_RUNS);
 });
