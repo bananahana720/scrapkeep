@@ -5,6 +5,7 @@ extends SceneTree
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const MomentRows := preload("res://src/core/moment_rows.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
@@ -33,6 +34,10 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 #   B13 the marks at the screen's edge know the bubble, and a machine's head on its way down the left
 #       edge is never on it, on a wide and on a narrow screen: one hop over it when it
 #       stands midway and with none when it stands in its high seat.
+#
+#   B15 every machine and neighbour with a name is heard when it speaks outside a fight.
+#   B16 in a fight a machine's words are read and not heard.
+#   B17 in a fight a neighbour is still heard.
 #
 # PLANT --plant-other-name -> [B11 no line names its speaker beside the plate]
 
@@ -139,6 +144,23 @@ func _run() -> void:
 	var chaser_ok: bool = bubble_node.caller() == "fleet_chaser" and tile_node.visible and tile_node.hands() == "fleet" and label.text == "Lane clear." and bubble_node.text == "Chaser: Lane clear."
 	var _b14: bool = _t.check("B14 neighbour and fleet machine voices raise their plates and strip duplicate names", judge_ok and chaser_ok,
 		"judge (%s), chaser '%s' (%s)" % [judge_ok, label.text, chaser_ok])
+	var audio_node: Node = _game.presentation.audio
+	audio_node.set("sound_ready", true)
+	var silent: Array[String] = []
+	for machine: String in MomentRows.VOICES:
+		audio_node.call("clear_sound_gap")
+		bubble_node.say_line(machine, "Lane clear.")
+		if not tile_node.talking():
+			silent.append(machine)
+	var _b15: bool = _t.check("B15 every one of them is heard outside a fight", silent.is_empty(), "silent: %s" % [silent])
+	var busy: Node = _game.ctx.screen_busy
+	busy.set("_blows_for", 1.0)
+	audio_node.call("clear_sound_gap")
+	bubble_node.say_line("fleet_chaser", "Lane clear.")
+	var _b16: bool = _t.check("B16 in a fight a machine's words are read and not heard", tile_node.visible and not tile_node.talking())
+	bubble_node.say_line("dam_judge", "Lane clear.")
+	var _b17: bool = _t.check("B17 in a fight a neighbour is still heard", tile_node.talking())
+	busy.set("_blows_for", 0.0)
 
 	_bubble._present("nobody_drew_this", "Hello.", 0.0)
 	_t.check("B5 a speaker nobody drew keeps the plain bubble", _bubble.caller() == "" and not tile.visible and label.text == "nobody_drew_this: Hello."

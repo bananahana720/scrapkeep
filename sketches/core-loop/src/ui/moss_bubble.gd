@@ -855,7 +855,11 @@ func say_line(speaker: String, words: String, urgent := false, through_fight := 
 	_on_air = {"when": "low_hull"} if urgent else ({"through_fight": true} if through_fight else {})
 	if to_end:
 		_on_air.to_end = true
-	_present(speaker, words, _voice(speaker, words))
+	# A machine's chatter in a fight is read, not heard: no voice covers a danger.
+	var hushed := speaker.begins_with("fleet_") and _in_combat()
+	if hushed:
+		_end_voice()
+	_present(speaker, words, 0.0 if hushed else _voice(speaker, words))
 
 
 func in_combat() -> bool:

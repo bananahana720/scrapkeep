@@ -16,8 +16,8 @@ const ROWS := [
 	{"id": "sable", "kind": "pilot", "pilot": "pylon_engineer", "world": 1, "theme": "A",
 		"portrait": {"yaw": -0.55, "cant": -0.15, "print": "res://assets/ui/rivet_dawn.svg"},
 		"card": ["SABLE", "Fox, pylon engineer", "Top speed", "yes", "Brakes", "rumoured", "Leaves", "faster than she arrived"],
-		"lines": ["Spillway Works. Dawn. Shift bell still stuck.", "Nobody asked her to file a plan.", "Moss packed a spare."],
-		"sfx": ["VRRRM", "FWOOSH", "KLANG"], "cameo": "brindle", "inset": "The Foreman kept her timecard on file.",
+		"lines": ["Spillway Works. Dawn. Shift bell still stuck.", "This is the sad part.", "Moss packed a spare."],
+		"sfx": ["VRRRM", "FWOOSH", "KLANG"], "cameo": "brindle", "inset": "Someone out there remembers her. (Later.)",
 		"postcard": {
 			"at": Vector3(0.0, 0.0, -950.0),
 			"set": "res://assets/models/park/landmark_dam.glb",
@@ -66,7 +66,7 @@ const ROWS := [
 		"sfx": ["WHOOOSH", "FLAP", "TWANG"]},
 	{"id": "mind", "kind": "boss", "boss": "mind", "world": 3, "theme": "B",
 		"card": ["THE MIND", "The Foreman, ran the old works", "Hands", "many", "Watching", "you", "Likes", "you"],
-		"lines": ["The Highdraft. Still, then exact.", "It filed your seat three weeks early.", "Moss packed it a sandwich."],
+		"lines": ["The Highdraft. Still, then exact.", "It was alone a very long time.", "Moss packed it a sandwich."],
 		"sfx": ["HMMMM", "CLICK", "ZAP"]},
 	{"id": "tally", "kind": "pilot", "pilot": "tally", "world": 1, "theme": "A",
 		"portrait": {"yaw": -0.34, "cant": 0.13},
@@ -82,7 +82,7 @@ const ROWS := [
 	{"id": "cannon", "kind": "pilot", "pilot": "remembered_cannon", "world": 3, "theme": "B",
 		"portrait": {"yaw": -0.24, "cant": -0.08},
 		"card": ["THE CANNON", "Rebuilt ancient", "Built by", "the Mind", "Remembers", "the fox", "Cleaned", "once"],
-		"lines": ["The Highdraft gate. One gun, cleaned.", "Decommissioned twice, still reporting for roll call.", "Moss packed a polishing rag."],
+		"lines": ["The Highdraft gate. One gun, cleaned.", "Tragic backstory, part one of one.", "Moss packed a polishing rag."],
 		"sfx": ["HUM", "KA-THOOM", "BOOM"], "after_ending": true},
 ]
 
