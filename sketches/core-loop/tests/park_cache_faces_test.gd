@@ -10,7 +10,7 @@ extends SceneTree
 # the top landed in the room at y 30. Its row now faces south (activity_rows "face", park_map.gd)
 # and stands at [42, -96], beyond the reach of a ball launched off the cliff top at speed.
 #
-# Secret spots (secrets.gd FINDS, DOOR and ROOMS, pilot_story.gd PATCH_TRAIL) are checked spot by spot from
+# Secret spots (secrets.gd all_finds(), DOOR and ROOMS, pilot_story.gd PATCH_TRAIL) are checked spot by spot from
 # the tables, not only the ones this run drew, and on top of the two checks above:
 #   mouth the ground out to RUN_M in front of the face never lies more than CLIMB_M below the room's
 #         floor, so a ball rolled at the face neither falls into a slot on the way nor climbs to it.
@@ -20,10 +20,10 @@ extends SceneTree
 #         under cruise and broke it 0 of 18 times. The seep now stands mid-deck (120, 530) facing north.
 #   back  as above, but also behind both side walls (the first-win rooms keep the centreline).
 #
-# Planted: the bend_cache back at its old spot fails both checks; the radio's old service_ledge spot
-# and the seep's old powerhouse spot fail the mouth check; the radio's first slot_fin_far draft, square
+# Planted: two faces on the edge of a drop fail the mouth check; the radio's first slot_fin_far draft, square
 # north beside the fin, fails the side-wall back check; a hidden room on the Dam's west rim that faced
-# the canyon, its back to the rim wall, fails the back check.
+# the canyon, its back to the rim wall, fails the back check; so does a face under one of the Flume's cliffs, and one
+# turned to a cliff fails the face check.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -37,12 +37,10 @@ const RISE_M := 4.0
 const BACK_M := 20.0
 const RUN_M := 16.0
 const CLIMB_M := 2.0
-# The bend_cache's old room: the site [42, -142] moved CACHE_LANE_OFFSET out along its south face.
-const OLD_BEND := Vector2(42.0, -136.0)
-# The dam radio's old service_ledge spot (#492), facing north across the slot.
-const OLD_LEDGE := {"at": [-184, 488], "face": [0, -1]}
-# The turbine seep's old powerhouse spot (#413), facing north down the deck's ramp.
-const OLD_POWERHOUSE := {"at": [120, 488], "face": [0, -1]}
+# Faces that must fail, in the ground as it is: two on the edge of a drop, one under a cliff, one before a cliff.
+const EDGES: Array[Vector2] = [Vector2(-260.0, -500.0), Vector2(-240.0, 80.0)]
+const UNDER_CLIFF := Vector2(-300.0, -180.0)
+const AT_CLIFF := Vector2(-280.0, -120.0)
 # The radio's first slot_fin_far draft, its east wall under the fin's crest.
 const FIN_DRAFT := {"at": [44, -243], "face": [0, -1]}
 # The west rim's room across the shelf, 18 m from the canyon's edge.
@@ -76,38 +74,44 @@ func _run() -> void:
 		await physics_frame
 		await physics_frame
 		for s in game.world.activities.sites:
-			# The park's own cracked_cache rows and the field finds; other caches draw their spots per run.
-			if not is_instance_valid(s) or s.id != "cracked_cache" or not (s.has_meta("find") or _authored(m, s)):
+			# A field find stands at one of its spots, another in every run. All of them are judged below, so here it
+			# only has to stand at one. Other caches draw their spots per run.
+			if not is_instance_valid(s) or s.id != "cracked_cache":
+				continue
+			if s.has_meta("find"):
+				caches += 1
+				_t.check("%s %s stands at one of its spots" % [map_id, s.get_meta("find")], _at_a_spot(s), "%s" % s.global_position)
+				continue
+			var row := _authored(m, s)
+			if row.is_empty():
 				continue
 			caches += 1
 			var face: Vector2 = s.rule["face"]
 			var at := Vector2(s.global_position.x, s.global_position.z)
 			var rise := _rise(game, at, face)
-			_t.check("%s %s opens onto reachable ground" % [map_id, s.name], rise <= RISE_M,
+			_t.check("%s %s opens onto reachable ground" % [map_id, row["row"]], rise <= RISE_M,
 				"ground rises %.1f m within %.0f m of its face %s" % [rise, NEAR_M, face])
 			var back := _back_rise(game, at, face)
-			_t.check("%s %s stands clear of a ledge above" % [map_id, s.name], back <= RISE_M,
+			_t.check("%s %s stands clear of a ledge above" % [map_id, row["row"]], back <= RISE_M,
 				"ground rises %.1f m within %.0f m behind its back wall" % [back, BACK_M])
 		spots += _secret_spots(game, map_id)
 		if map_id == "park_dam":
-			var drop := _drop(game, _front(OLD_LEDGE), _face(OLD_LEDGE))
-			_t.check("planted: the radio's old service_ledge spot fails the mouth check", drop > CLIMB_M, "%.1f m" % drop)
-			var ramp := _drop(game, _front(OLD_POWERHOUSE), _face(OLD_POWERHOUSE))
-			_t.check("planted: the seep's old powerhouse spot fails the mouth check", ramp > CLIMB_M, "%.1f m" % ramp)
+			for edge in EDGES:
+				var drop := _drop(game, edge, Vector2(0.0, 1.0))
+				_t.check("planted: a face on the edge of a drop at %s fails the mouth check" % edge, drop > CLIMB_M, "%.1f m" % drop)
 			var fin := _back_rise(game, _front(FIN_DRAFT), _face(FIN_DRAFT), true)
 			_t.check("planted: the radio's slot_fin_far draft fails the side-wall back check", fin > RISE_M, "%.1f m" % fin)
 			var rim := _back_rise(game, _front(OLD_RIM), _face(OLD_RIM), true)
 			_t.check("planted: the west rim's room facing the canyon fails the back check", rim > RISE_M, "%.1f m" % rim)
 		if map_id == "park_flume":
-			var south := Vector2(0.0, 1.0)
-			var north := _rise(game, OLD_BEND - south * 12.0, -south)
-			_t.check("planted: the old bend_cache facing north fails", north > RISE_M, "%.1f m" % north)
-			var under := _back_rise(game, OLD_BEND, south)
-			_t.check("planted: the old bend_cache under the cliff fails", under > RISE_M, "%.1f m" % under)
+			var north := _rise(game, AT_CLIFF, Vector2(0.0, -1.0))
+			_t.check("planted: a face turned to a cliff fails", north > RISE_M, "%.1f m" % north)
+			var under := _back_rise(game, UNDER_CLIFF, Vector2(0.0, 1.0))
+			_t.check("planted: a face under a cliff fails", under > RISE_M, "%.1f m" % under)
 	_t.check("park caches found", caches >= 8, "%d" % caches)
 	var want := Secrets.ROOMS.size() + 1
-	for id in Secrets.FINDS:
-		want += (Secrets.FINDS[id]["spots"] as Array).size()
+	for find: Dictionary in Secrets.all_finds().values():
+		want += (find["spots"] as Array).size()
 	for node: Dictionary in PilotStory.PATCH_TRAIL.values():
 		for map_id in node.get("spots", {}):
 			want += (node["spots"][map_id] as Array).size()
@@ -143,11 +147,13 @@ func _back_rise(game, at: Vector2, face: Vector2, sides := false) -> float:
 # rooms (a room has no face of its own, so it takes the cache rule's).
 func _secret_spots(game, map_id: String) -> int:
 	var rows := []
-	for id in Secrets.FINDS:
-		var f: Dictionary = Secrets.FINDS[id]
+	var finds := Secrets.all_finds()
+	for id: String in finds:
+		var f: Dictionary = finds[id]
 		if f["map"] == map_id:
 			for spot in f["spots"]:
-				rows.append({"name": "%s at %s" % [id, spot["site"]], "at": spot["at"], "face": spot["face"]})
+				rows.append({"name": "%s at %s" % [id, spot["site"]], "at": spot["at"], "face": spot["face"],
+					"own": f.get("front", "") == "own"})
 	for node: Dictionary in PilotStory.PATCH_TRAIL.values():
 		for spot in node.get("spots", {}).get(map_id, []):
 			rows.append({"name": "%s at %s" % [node["id"], spot["site"]], "at": spot["at"], "face": spot["face"]})
@@ -175,8 +181,10 @@ func _secret_spots(game, map_id: String) -> int:
 
 
 # Where the room's face stands: the spot moved CACHE_LANE_OFFSET out along its face (activities.gd).
+# A find that brings its own front stands on the spot itself.
 func _front(row: Dictionary) -> Vector2:
-	return Vector2(float(row["at"][0]), float(row["at"][1])) + _face(row) * Activities.CACHE_LANE_OFFSET
+	var at := Vector2(float(row["at"][0]), float(row["at"][1]))
+	return at if row.get("own", false) else at + _face(row) * Activities.CACHE_LANE_OFFSET
 
 
 func _face(row: Dictionary) -> Vector2:
@@ -195,9 +203,18 @@ func _drop(game, at: Vector2, face: Vector2) -> float:
 	return deepest
 
 
-func _authored(m, s) -> bool:
+# The park's own row for this cache, empty when it has none.
+func _authored(m, s) -> Dictionary:
 	var at := Vector2(s.global_position.x, s.global_position.z)
-	for row in m.activity_sites:
+	for row: Dictionary in m.activity_sites:
 		if String(row["id"]) == "cracked_cache" and Vector2(row["at"]).distance_to(at) < 10.0:
-			return true
-	return false
+			return row
+	return {}
+
+
+func _at_a_spot(s: Node3D) -> bool:
+	var at := Vector2(s.global_position.x, s.global_position.z)
+	var find := Secrets.find_entry(s.get_meta("find"))
+	var own: bool = find.get("front", "") == "own"
+	return (find["spots"] as Array).any(func(spot: Dictionary) -> bool:
+		return _front({"at": spot["at"], "face": spot["face"], "own": own}).distance_to(at) < 0.5)
