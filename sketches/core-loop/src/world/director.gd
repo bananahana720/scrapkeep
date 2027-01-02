@@ -198,6 +198,8 @@ var _to_come := 0
 var _shot_pack_due := false
 # Every living machine of the park, near or far, without those at a post far from the ball. Told by the world.
 var alive_in_all := 0
+# So many of them are farther from the ball than a machine that a waiting horde may send away. Told by the world.
+var far_off := 0
 # Says where the lit shots of the park are, as an Array[Vector2]. Set by the park's table.
 var lit_shots := Callable()
 var _wave_left := 0.0
@@ -802,11 +804,14 @@ func horde_wants_room() -> bool:
 	return (waits or _to_come > 0 and horde_strikes()) and HORDE_ROOM - alive_in_all - arrivals.size() < HORDE_PACK.x
 
 
-# The most alive in all that a pack may still fill up to.
-func _most_in_all() -> int:
+# How many more may live in all. Between hordes those far off take none of the clock's places: some never find a way to
+# the ball, and a ball that stays where the others can reach it would be left in peace.
+func _room_in_all() -> int:
 	if _heavy:
-		return HORDE_ROOM
-	return Cards.CROWD_STOPS if rhythm == null or _others_rule() else CLOCK_ROOM
+		return HORDE_ROOM - alive_in_all
+	if rhythm == null or _others_rule():
+		return Cards.CROWD_STOPS - alive_in_all
+	return mini(HORDE_ROOM - alive_in_all, CLOCK_ROOM - (alive_in_all - far_off))
 
 
 ## A horde is on and may send more of itself: nothing else has the floor, and the ball is not badly hurt.
@@ -910,7 +915,7 @@ func take_horde(ball: Vector2) -> Vector2:
 
 func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:
 	var most := HORDE_ROOM if _heavy else cap()
-	var room := mini(most - alive, _most_in_all() - alive_in_all) - arrivals.size()
+	var room := mini(most - alive, _room_in_all()) - arrivals.size()
 	if room <= 0:
 		return false
 	if (_from_camp or not _heavy) and _try_home_reinforce(room, ball, _heading(velocity, forward), home_alive):
@@ -944,7 +949,7 @@ func needs_room(alive_count: int) -> bool:
 	if mode != "interval" or paused or _breathing or _timer > ROOM_S or yard_full():
 		return false
 	var then: int = alive_count + arrivals.size() + (1 if _next_pack.is_empty() else _next_pack["kinds"].size())
-	return then <= asked_crowd() and (then > cap() or alive_in_all + then - alive_count > _most_in_all())
+	return then <= asked_crowd() and (then > cap() or then - alive_count > _room_in_all())
 
 
 static func leaves(at: Vector2, ball: Vector2) -> bool:

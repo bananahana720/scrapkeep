@@ -2403,6 +2403,7 @@ func director_held(dismiss_left := false) -> int:
 	var large := 0
 	var total := 0
 	var living := 0
+	var far_off := 0
 	director.yard_packs.clear()
 	director.close_packs.clear()
 	var limited: bool = director.limits_at(ball)
@@ -2420,6 +2421,7 @@ func director_held(dismiss_left := false) -> int:
 			continue
 		# Those at a post far from the ball belong to the park and take no place from the others.
 		living += int(not dead and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.HOLD_M))
+		far_off += int(not dead and enemy.has_meta("pack_seq") and spot.distance_to(ball) > LEFT_M)
 		if activities.keeps(enemy):
 			continue
 		total += 1
@@ -2437,6 +2439,7 @@ func director_held(dismiss_left := false) -> int:
 				large += 1
 	director.large_near = large
 	crowd.alive_in_all = living
+	crowd.far_off = far_off
 	return Director.held_count(held, total, director.total_cap())
 
 
