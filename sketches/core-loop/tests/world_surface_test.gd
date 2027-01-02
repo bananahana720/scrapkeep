@@ -231,7 +231,8 @@ func _check_quarry_wear() -> void:
 			var at := Vector3(fposmod(i * 0.754877666, 1.0) * 400.0 - 200.0, 0.0, fposmod(i * 0.569840291, 1.0) * 400.0 - 200.0)
 			var ground: RefCounted = surface.new()
 			wear.call("quarry_wear", ground, at, pixel, 1.0)
-			var bright: float = (ground.get("albedo") as Vector3).dot(Vector3(0.23, 0.68, 0.09))
+			var shade: Vector3 = ground.get("albedo")
+			var bright := shade.dot(Vector3(0.23, 0.68, 0.09))
 			total += bright
 			squares += bright * bright
 			if i < 200:
@@ -240,16 +241,16 @@ func _check_quarry_wear() -> void:
 				untouched = untouched and road.get("albedo") == Vector3.ONE and road.get("normal") == Vector3.UP
 		var mean := total / 4000.0
 		var spread := sqrt(maxf(squares / 4000.0 - mean * mean, 0.0))
-		t.near("worn floor keeps its brightness, pixel %.2f m" % pixel, mean, 1.0, 0.06)
-		t.check("worn floor differs from place to place, pixel %.2f m" % pixel, spread > 0.03, "%.3f" % spread)
-		t.check("where nothing is bare nothing is worn, pixel %.2f m" % pixel, untouched)
+		var _ok1 := t.near("worn floor keeps its brightness, pixel %.2f m" % pixel, mean, 1.0, 0.06)
+		var _ok2 := t.check("worn floor differs from place to place, pixel %.2f m" % pixel, spread > 0.03, "%.3f" % spread)
+		var _ok3 := t.check("where nothing is bare nothing is worn, pixel %.2f m" % pixel, untouched)
 	# How much of it each kind of ground gets: the last argument of the call.
 	var call_line := RegEx.create_from_string("quarry_wear\\(\\w+, \\w+, \\w+, (.+)\\);").search(_bare_text(MINE))
 	if not t.check("mine_ground() wears its floor", call_line != null):
 		return
 	var share := Expression.new()
-	t.eq("its share can be worked out here", share.parse(call_line.get_string(1), ["flat_ground", "rim", "lane"]), OK)
+	var _ok4 := t.eq("its share can be worked out here", share.parse(call_line.get_string(1), ["flat_ground", "rim", "lane"]), OK)
 	var of := func(level: float, rim: float, lane: float) -> float: return float(share.execute([level, rim, lane]))
-	t.check("an open floor is worn in full", of.call(1.0, 0.0, 2.0) > 0.9)
-	t.check("a haul road at half strength at most", of.call(1.0, 0.0, 0.0) <= 0.5)
-	t.check("a fall and the blast rim not at all", of.call(0.0, 0.0, 2.0) == 0.0 and of.call(1.0, 1.0, 2.0) == 0.0)
+	var _ok5 := t.check("an open floor is worn in full", of.call(1.0, 0.0, 2.0) > 0.9)
+	var _ok6 := t.check("a haul road at half strength at most", of.call(1.0, 0.0, 0.0) <= 0.5)
+	var _ok7 := t.check("a fall and the blast rim not at all", of.call(0.0, 0.0, 2.0) == 0.0 and of.call(1.0, 1.0, 2.0) == 0.0)
