@@ -56021,6 +56021,28 @@
    }
   },
   {
+   "id": "dw_eye_drum_torn",
+   "path": "res://assets/models/world_one/dw_eye_drum_torn.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/dam_torn.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_eye_drum_torn.py",
+    "solid_box": [
+     12.9,
+     9.8,
+     6.1
+    ],
+    "note": "What two blows leave of dw_eye_drum, in its own axes. Hull_n, Dial_n and Works_n stand in for it after blow n, Cheek_n and Face_n are the piece that flew."
+   },
+   "exception": {
+    "tris": 20400,
+    "verts": 45000,
+    "draws": 10
+   },
+   "exception_why": "Two states of the drum and two loose pieces in one file. At most one state and both pieces are drawn at once: 11,600 triangles in 7 draws."
+  },
+  {
    "id": "dw_gate_jamb",
    "path": "res://assets/models/world_one/dw_gate_jamb.glb",
    "class": "prop",
@@ -71611,6 +71633,7 @@
   "dw_eye_drum_dw_dial_albedo",
   "dw_eye_drum_dw_dial_normal",
   "dw_eye_drum_dw_dial_roughness",
+  "dw_eye_drum_torn",
   "dw_gate_jamb",
   "dw_gate_leaf",
   "dw_ground_lamp",
