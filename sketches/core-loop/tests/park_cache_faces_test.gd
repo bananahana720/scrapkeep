@@ -73,7 +73,7 @@ func _run() -> void:
 		game.flow.enter_stage(i + 1, Vector3.ZERO, false)
 		await physics_frame
 		await physics_frame
-		for s in game.world.activities.sites:
+		for s: Activities.Site in game.world.activities.sites:
 			# A field find stands at one of its spots, another in every run. All of them are judged below, so here it
 			# only has to stand at one. Other caches draw their spots per run.
 			if not is_instance_valid(s) or s.id != "cracked_cache":
@@ -216,5 +216,6 @@ func _at_a_spot(s: Node3D) -> bool:
 	var at := Vector2(s.global_position.x, s.global_position.z)
 	var find := Secrets.find_entry(s.get_meta("find"))
 	var own: bool = find.get("front", "") == "own"
-	return (find["spots"] as Array).any(func(spot: Dictionary) -> bool:
+	var spots: Array = find["spots"]
+	return spots.any(func(spot: Dictionary) -> bool:
 		return _front({"at": spot["at"], "face": spot["face"], "own": own}).distance_to(at) < 0.5)
