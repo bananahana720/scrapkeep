@@ -1,3 +1,4 @@
+#include "res://assets/shaders/surface_wear.gdshaderinc"
 // The beds a mine cuts through, floor to rim, in bench heights above the floor. They lie flat, so every bench
 // face shows its own, and what fell off it below has the same colour.
 const float QUARRY_FOOT[11] = { 7.0, 6.55, 5.5, 5.0, 4.28, 4.0, 3.18, 2.16, 2.0, 1.12, 0.30 };
@@ -121,4 +122,40 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	}
 	dirt.ah.rgb *= 0.85 + 0.31 * fan;
 	return world_finish(dirt, p, n, pixel, wet);
+}
+
+// What years of work leave on an open bench floor: the long scrapes of a blade, trodden pale ground beside ground where
+// the dust lies deeper, and broken stone in drifts. bare: 1 where nobody drives, 0 on a fall or a road.
+void quarry_wear(inout Surface s, vec3 p, float pixel, float bare) {
+	if (bare <= 0.0) { return; }
+	vec2 dx = dFdx(p.xz);
+	vec2 dy = dFdy(p.xz);
+	const mat2 turn = mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82));
+	// Each stretch was graded from its own side.
+	float side = world_patch(p.xz / 27.0 + 3.0) - 0.5;
+	mat2 blade = side > 0.0 ? mat2(vec2(0.34, 0.94), vec2(-0.94, 0.34)) : mat2(vec2(0.97, -0.24), vec2(0.24, 0.97));
+	vec4 wide = textureGrad(wear_fields, turn * p.xz / 23.0, turn * dx / 23.0, turn * dy / 23.0);
+	vec4 mid = textureGrad(wear_fields, p.xz / 3.1, dx / 3.1, dy / 3.1);
+	float scrape = textureGrad(wear_fields, blade * p.xz / 8.7, blade * dx / 8.7, blade * dy / 8.7).z - 0.5;
+
+	// The blade went over some of it, and the dust has filled the rest again.
+	float bladed = smoothstep(0.38, 0.74, wide.w) * smoothstep(0.015, 0.09, abs(side)) * bare;
+	s.albedo *= 1.0 + 0.46 * scrape * bladed;
+	float trodden = (wide.x - 0.5) * bare;
+	s.albedo *= 1.0 + 0.46 * trodden;
+	s.albedo = mix(s.albedo, s.albedo * vec3(1.05, 0.99, 0.90), clamp(-2.0 * trodden, 0.0, 1.0));
+	s.roughness -= 0.10 * max(trodden, 0.0);
+
+	// Broken stone: each flake a fragment of 5 to 30 centimetres, with its own shade and a shadow at its foot.
+	float soft = clamp(1.2 * pixel, 0.02, 0.25);
+	float part = mix(0.012, 0.20, smoothstep(0.52, 0.86, 1.0 - 0.6 * wide.x - 0.4 * wide.w)) * bare;
+	float chip = wear_share(mid.w, part, soft);
+	// One more read, 5 centimetres towards the sun, gives both the shadow a stone throws and how its faces lean.
+	float sunward = textureGrad(wear_fields, (p.xz + vec2(0.035, -0.035)) / 3.1, dx / 3.1, dy / 3.1).w;
+	float foot = wear_share(sunward, part, soft) * (1.0 - chip);
+	s.albedo *= 1.0 - 0.52 * foot;
+	s.albedo *= mix(1.0, 0.70 + 0.66 * mid.x, chip);
+	s.occlusion *= 1.0 - 0.25 * foot;
+	float near = 1.0 - smoothstep(0.02, 0.10, pixel);
+	s.normal = normalize(s.normal - vec3(1.0, 0.0, -1.0) * (sunward - mid.w) * 1.6 * near * chip);
 }
