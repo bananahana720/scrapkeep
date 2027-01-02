@@ -267,7 +267,7 @@ func _forgiveness() -> void:
 func _look() -> void:
 	var ring := {"kind": "ring", "centre": Vector3.ZERO, "radius": 12.0, "color": ClassDef.RIVET_COLOR, "ticks": "chevron", "fill": 0.4}
 	var style := Indicator.style(ring, 0.0)
-	var clean: bool = style["fill"] == Color(ClassDef.RIVET_COLOR, Indicator.FILL_ALPHA) and style["edge"] == ClassDef.RIVET_COLOR \
+	var clean: bool = style["fill"] == Color(Palette.ARC, Indicator.FILL_ALPHA) and style["edge"] == Palette.ARC \
 		and not style["dashed"] and not style["cross"]
 	var full := ring.duplicate()
 	full["fill"] = 1.0
@@ -279,5 +279,5 @@ func _look() -> void:
 	blocked["blocked"] = true
 	var b := Indicator.style(blocked, 0.0)
 	_report("indicator look", clean and breathes and b["edge"] == Palette.SAND and b["dashed"] and b["cross"] and Indicator.COLLAPSE == 0.12,
-		"yours: class colour edge, %.0f%% clean fill, solid; at full the fill breathes on a %.1f s period %s; blocked: bone, dashed, charcoal cross; collapse %.2f s"
+		"yours: teal edge for a pilot painted in copper, %.0f%% clean fill, solid; at full the fill breathes on a %.1f s period %s; blocked: bone, dashed, charcoal cross; collapse %.2f s"
 			% [Indicator.FILL_ALPHA * 100.0, Indicator.BREATHE, alphas, Indicator.COLLAPSE])

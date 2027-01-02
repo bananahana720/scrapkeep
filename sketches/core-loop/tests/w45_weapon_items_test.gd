@@ -299,7 +299,7 @@ func _check_cycle() -> void:
 				plain_width = Bolts.drawn_width(live[0])
 		if volley == 5:
 			_t.eq("volley five lights the muzzle ring", shot["rings"], 1)
-			_t.eq("the ring is copper", shot["ring_color"], Palette.COPPER)
+			_t.eq("the ring is the player's teal", shot["ring_color"], Palette.ARC)
 		elif volley != 6:
 			_t.eq("%s lights no ring" % label, shot["rings"], 0)
 		if volley == 6:

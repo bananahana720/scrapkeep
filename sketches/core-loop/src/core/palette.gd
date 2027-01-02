@@ -45,6 +45,19 @@ static func live(_class_def = null) -> Color:
 	return ARC
 
 
+# The warm tones that mean danger or the goal lie in this stretch of the colour circle, and this strong.
+const WARM_HUE := Vector2(0.94, 0.14)
+const WARM_LEAST := 0.4
+
+
+# The tone of a shot, blow or aim mark of the player's own. Red is danger and amber is the goal, so a pilot painted in
+# either strikes in `own` all the same. HAZARD itself passes: whoever asks for it means danger.
+static func mine(color: Color, own := ARC) -> Color:
+	if color.s < WARM_LEAST or (color.h > WARM_HUE.y and color.h < WARM_HUE.x) or Color(color, 1.0) == HAZARD:
+		return color
+	return Color(own, color.a)
+
+
 static var _checkers := {}
 
 

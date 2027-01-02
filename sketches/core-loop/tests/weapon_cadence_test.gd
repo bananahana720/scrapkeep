@@ -1232,8 +1232,8 @@ func _run_live() -> void:
 	_t.eq("live Kest short release drops 1 sticky charge", combat.sticky.live().size(), 1)
 	var c0: Dictionary = combat.sticky.live()[0]
 	_t.near("live Kest tail drop starts stuck (flight == 0)", float(c0["flight"]), 0.0, 0.001)
-	_t.check("live Kest waiting fuse ring is amber",
-		combat.sticky.fuse_ring_color(c0).is_equal_approx(Palette.AMBER), str(combat.sticky.fuse_ring_color(c0)))
+	_t.check("live Kest waiting fuse ring is cream",
+		combat.sticky.fuse_ring_color(c0).is_equal_approx(Palette.LEDGER_CREAM), str(combat.sticky.fuse_ring_color(c0)))
 	# Position dummy right at 3.6 m from charge: inside 4.05 m snapped radius, outside 3.0 m plain radius.
 	var c0_pos: Vector3 = c0["pos"]
 	kest_dummy.global_position = c0_pos + Vector3(3.6, 0.0, 0.0)

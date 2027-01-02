@@ -6779,7 +6779,7 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 func _burst_thrown(at: Vector3, on_beat: bool) -> void:
 	var context: GameContext = ctx
 	var shows: Effects = effects
-	shows.ring(at, MachineThrow.BURST_M, Palette.ARC if on_beat else ClassDef.KEST_COLOR)
+	shows.ring(at, MachineThrow.BURST_M, Palette.ARC if on_beat else Palette.LEDGER_CREAM)
 	# Less smoke than reach, or it would hide whom the blast left standing.
 	shows.blast(at, MachineThrow.BURST_M * 0.55, "metal")
 	context.break_props(at, MachineThrow.BURST_M, "sticky")

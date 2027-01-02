@@ -181,7 +181,7 @@ func collapsing(layer: String) -> bool:
 static func style(shape: Dictionary, now: float) -> Dictionary:
 	if shape.get("blocked", false):
 		return {"edge": Palette.SAND, "fill": Color(Palette.SAND, 0.0), "dashed": true, "cross": true}
-	var color: Color = shape.get("color", Color.WHITE)
+	var color := Palette.mine(shape.get("color", Color.WHITE))
 	var fill_alpha := FILL_ALPHA
 	if float(shape.get("fill", 0.0)) >= 1.0:
 		fill_alpha *= 1.0 + 0.8 * (0.5 + 0.5 * sin(TAU * now / BREATHE))

@@ -544,7 +544,8 @@ static func split_children(parent: Dictionary, point: Vector3, struck_id: int, u
 static func tint(bolt: Dictionary) -> Color:
 	var bits := int(bolt.get("bits", 0))
 	var held: Array = ShotBits.names(bits) if ShotBits.count(bits) > 0 else []
-	return ShotBits.TABLE[held[0]]["color"] if not held.is_empty() else _look(bolt).get("tone", bolt["color"])
+	var tone: Color = ShotBits.TABLE[held[0]]["color"] if not held.is_empty() else _look(bolt).get("tone", bolt["color"])
+	return Palette.mine(tone, Palette.LEDGER_CREAM)
 
 
 static func _look(bolt: Dictionary) -> Dictionary:
