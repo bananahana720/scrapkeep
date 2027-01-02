@@ -20,6 +20,7 @@ const MindHands := preload("res://src/boss/mind_hands.gd")
 const MindBells := preload("res://src/boss/mind_bells.gd")
 const BigBlow := preload("res://src/boss/big_blow.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const NextBlow := preload("res://src/boss/next_blow.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const Habits := preload("res://src/combat/habits.gd")
@@ -1106,6 +1107,11 @@ func _lay(d: Dictionary, ball: Vector3, from: int, to: int, follow := Callable()
 func _dress_mark(h: Hazard, family: String) -> void:
 	AttackRupture.attach(h, family)
 	MindDress.attach_contact(h)
+
+
+# For the mark at the edge of the picture (edge_markers.gd).
+func coming_blow() -> Dictionary:
+	return NextBlow.on(active_hazards(), _ball(), ctx.player.planar_velocity())
 
 
 func _step_attacks() -> void:

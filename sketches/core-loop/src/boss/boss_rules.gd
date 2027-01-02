@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const QUIET_HITS := preload("res://src/core/hit_marks.gd").QUIET
 
 const POSTURE := {"curve": 2.0, "ram_shatters": false, "mult_max": 1.5}
@@ -129,6 +130,8 @@ const RUSH_SEEK := 24.0
 const RUSH_PAST := 6.0
 const RUSH_REACH := 3.4
 const RUSH_HALF_WIDTH := 2.5
+# As high as the scooter with a ball on top of it. A ball whose middle is higher has jumped it.
+const RUSH_HIGH := 3.0
 const RUSH_MIN_LANE := 14.0
 const RUSH_END_R := 56.0
 const RUSH_RETURN := 5.0
@@ -139,5 +142,8 @@ const BREAK_PICKUPS := 16
 const BREAK_RADIUS := 10.0
 
 
-static func aim_of(warn: float) -> float:
-	return clampf(warn - FAST_SEES, 0.0, AIM_SECONDS)
+# How long he aims at the head of a warning. The big blow's extra second is all aim, and what is left after it is
+# never shorter than after an ordinary one.
+static func aim_of(warn: float, big := false) -> float:
+	var longer := BigBlow.longer(big)
+	return clampf(warn - longer - FAST_SEES, 0.0, AIM_SECONDS) + longer

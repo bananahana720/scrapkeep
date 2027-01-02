@@ -14,6 +14,7 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const NextBlow := preload("res://src/boss/next_blow.gd")
 const CHARGE_REACH := 1.5
 # His bow at the wall jolts a ball off the top of the bank. The mark lies up to there.
 const LIP_REACH := 2.5
@@ -797,7 +798,7 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	h.fine_lines = true
 	h.big = _big_blow.due()
 	_aim_crane(h, i)
-	h.take_aim(Rules.aim_of(h.warn_seconds) + BigBlow.longer(h.big), _aim_crane.bind(i))
+	h.take_aim(Rules.aim_of(h.warn_seconds, h.big), _aim_crane.bind(i))
 	var previous = _cranes[1 - i].get("hazard")
 	h.hold_fill_until_clear(previous)
 	var handover := 0.0
@@ -1488,7 +1489,7 @@ func _commit_slag(turn: int, cued: bool, live_override := -1.0) -> float:
 	h.gathers = true
 	# His deck already showed him the first ring of the phase, and the ones he cues.
 	if not cued and _slag_turn > 0:
-		h.take_aim(Rules.aim_of(h.warn_seconds) + BigBlow.longer(h.big), _slide_ring.bind(band))
+		h.take_aim(Rules.aim_of(h.warn_seconds, h.big), _slide_ring.bind(band))
 		_slide_ring(h, band)
 	_add_hazard(h)
 	_last_commit_at = clock
@@ -1559,7 +1560,7 @@ func _step_vents(ball: Vector3) -> void:
 		var mark = _new_hazard(BankFlood)
 		mark.big = _big_blow.due()
 		_aim_bank(mark)
-		mark.take_aim(Rules.aim_of(mark.warn_seconds) + BigBlow.longer(mark.big), _aim_bank)
+		mark.take_aim(Rules.aim_of(mark.warn_seconds, mark.big), _aim_bank)
 		_add_hazard(mark)
 		_told(mark, ball)
 		_publish("boss_attack_telegraphed", [mark.attack_id, mark.warn_seconds])
@@ -1763,7 +1764,7 @@ func _commit_charge(cued := false) -> void:
 	_draw_lane(h, _charge_line(_charge_warn(cued) + BigBlow.longer(h.big)))
 	if not cued:
 		_charge["bow"] = ship.heading
-		h.take_aim(Rules.aim_of(h.warn_seconds) + BigBlow.longer(h.big), _slide_lane)
+		h.take_aim(Rules.aim_of(h.warn_seconds, h.big), _slide_lane)
 		_slide_lane(h)
 	_add_hazard(h)
 	_last_commit_at = clock
@@ -2242,7 +2243,7 @@ func _commit_rush(at: Vector3, lane: Dictionary) -> void:
 	var h = _new_hazard()
 	h.big = _big_blow.due()
 	_draw_rush(h, at, lane)
-	h.take_aim(Rules.aim_of(h.warn_seconds) + BigBlow.longer(h.big), _slide_rush)
+	h.take_aim(Rules.aim_of(h.warn_seconds, h.big), _slide_rush)
 	_add_hazard(h)
 	_last_commit_at = clock
 	_told(h, at)
@@ -2262,7 +2263,7 @@ func _slide_rush(h) -> void:
 
 func _draw_rush(h, at: Vector3, lane: Dictionary) -> void:
 	h.commit_lane("charge", Hazard.Threat.Type.LANE, at, lane.heading, 0.0, lane.length + Rules.RUSH_REACH, Rules.RUSH_HALF_WIDTH,
-		Requisition.HULL.y, ChallengeDials.tell("brindle", Rules.RUSH_WARN, Hazard.MIN_WARN) + BigBlow.longer(h.big), lane.length / Rules.RUSH_SPEED + 0.2)
+		Rules.RUSH_HIGH, ChallengeDials.tell("brindle", Rules.RUSH_WARN, Hazard.MIN_WARN) + BigBlow.longer(h.big), lane.length / Rules.RUSH_SPEED + 0.2)
 	h.lane_front = Rules.RUSH_REACH
 
 
@@ -2516,6 +2517,11 @@ func _cancel_hazards() -> void:
 
 func active_hazards() -> Array:
 	return hazards.filter(func(h): return is_instance_valid(h) and not h.is_done())
+
+
+# For the mark at the edge of the picture (edge_markers.gd).
+func coming_blow() -> Dictionary:
+	return NextBlow.on(active_hazards(), ctx.player.shown_position(), ctx.player.planar_velocity())
 
 
 func _step_hazards(delta: float, ball: Vector3) -> void:
