@@ -17,13 +17,9 @@ function prove(asItIs, mended) {
     "godot-as-it-is": asItIs,
     "godot-mended": mended,
   }))
-    writeFileSync(
-      path.join(engines, name),
-      `#!/bin/sh\ncat <<'END'\n${lines.join("\n")}\nEND\n`,
-      {
-        mode: 0o755,
-      },
-    );
+    writeFileSync(path.join(engines, name), `#!/bin/sh\ncat <<'END'\n${lines.join("\n")}\nEND\n`, {
+      mode: 0o755,
+    });
   try {
     const script = path.join(import.meta.dirname, "prove.sh");
     return spawnSync("bash", [script, path.join(home, "out"), "1"], {
@@ -38,22 +34,10 @@ function prove(asItIs, mended) {
 test("the engine proof passes only when the card was late and the mended engine lost nothing", () => {
   const stock = [LATE, lost(9, 3)];
   assert.equal(prove(stock, [LATE, lost(0, 0)]), 0);
-  assert.equal(
-    prove(stock, [LATE, lost(1, 0)]),
-    1,
-    "a mesh from a loader thread is lost",
-  );
-  assert.equal(
-    prove(stock, [LATE, lost(0, 1)]),
-    1,
-    "a mesh from the main thread is lost",
-  );
+  assert.equal(prove(stock, [LATE, lost(1, 0)]), 1, "a mesh from a loader thread is lost");
+  assert.equal(prove(stock, [LATE, lost(0, 1)]), 1, "a mesh from the main thread is lost");
   assert.equal(prove(stock, [lost(0, 0)]), 1, "the card was never late");
   assert.equal(prove(stock, [LATE]), 1, "the engine gave no answer");
   const stopped = "ERROR: Metal command buffer failed (code 2): stopped";
-  assert.equal(
-    prove(stock, [LATE, stopped, lost(0, 0)]),
-    1,
-    "the system stopped the work",
-  );
+  assert.equal(prove(stock, [LATE, stopped, lost(0, 0)]), 1, "the system stopped the work");
 });
