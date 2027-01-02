@@ -4,6 +4,7 @@ extends Node3D
 # at their feet and the far country beyond. tools/camp_land.py and tools/camp_cliff_bake.gd
 # make the files. Everything counts in metres from this node.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
@@ -59,7 +60,7 @@ func _lay_ground() -> void:
 	land.name = "Ground"
 	for view: MeshInstance3D in land.find_children("*", "MeshInstance3D", true, false):
 		view.material_override = ground
-		view.layers = LAND_LAYER
+		PictureLayers.put(view, LAND_LAYER)
 	add_child(land)
 
 
@@ -70,7 +71,7 @@ func _hang_cliffs() -> void:
 	cliffs.start(ID, false)
 	for tile: MeshInstance3D in cliffs.get_children():
 		tile.material_override = rock
-		tile.layers = LAND_LAYER
+		PictureLayers.put(tile, LAND_LAYER)
 
 
 func _strew_stones() -> void:
