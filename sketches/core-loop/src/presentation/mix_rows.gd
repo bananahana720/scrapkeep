@@ -208,6 +208,7 @@ const MAKE_ROOM := {
 	"threat_whistle": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
 	"leave_spot": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
 	"threat_hum": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
+	"strike_now": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.2},
 	"warn_burrow": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_bore": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_keg": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
@@ -413,6 +414,12 @@ const WARNINGS := {"full": 1, "back_db": -14.0, "beneath_db": -9.0, "chief_back_
 	"near_db": {"warn_winch": 3.5, "warn_flap": 3.0, "threat_hum": 1.2},
 	"step_db_s": 90.0, "together_s": 0.15, "same_side_deg": 60.0, "same_place_m": 3.0,
 	"ahead_s": 2.0, "closing_mps": 15.0, "keeps_place_s": 0.2}
+# An attack that lands away from the ball's way steps back by where it lands, whatever is the first to land: whole up to
+# `from_m`, `db` down from `to_m` on. Then a warning in full means a blow close by.
+const WARNING_FAR := {"from_m": 25.0, "to_m": 60.0, "db": -12.0}
+# The last word before a blow lands on the ball or beside it: one short sharp sound that nothing else in the game uses,
+# `lead_s` before it, for blows within `within_m`. Blows that land within `apart_s` of each other share one.
+const LAST_CALL := {"sound": "strike_now", "lead_s": 0.28, "within_m": 3.0, "apart_s": 0.15}
 const WARNING_FREE_S := 0.12
 
 # A warning that counts down: it starts as far into its recording as the attack is near, so the recording's end is the
@@ -435,6 +442,12 @@ static func warning_place_db(sound: String, back: bool, beneath: bool, near: boo
 	if back:
 		return float(WARNINGS["chief_back_db" if chief else "back_db"])
 	return float(WARNINGS["near_db"].get(sound, 0.0)) * fight if near else 0.0
+
+
+static func warning_far_db(gap_m: float, sound: String) -> float:
+	if keeps_level(sound):
+		return 0.0
+	return float(WARNING_FAR["db"]) * clampf(inverse_lerp(float(WARNING_FAR["from_m"]), float(WARNING_FAR["to_m"]), gap_m), 0.0, 1.0)
 
 
 # The level `heard_s` into a warning of `seconds`.

@@ -12,6 +12,8 @@ const MixRows := preload("res://src/presentation/mix_rows.gd")
 # own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one.
 # `beneath` says that it belongs to another voice in one of these two ways. `near` is set once one of its attacks lands close to the ball's way, `chief` while one of them is a Warden's or a boss's. One attack: {node, id, at, reach, heard, until, left, named, chief}.
 var _voices: Array[Dictionary] = []
+# Every attack that was announced and has not landed, whether its warning still has a voice or not.
+var _coming: Array[Dictionary] = []
 
 # An attack whose mark goes with more than this left of its warning was called off. With less, it may have struck unseen.
 const CALLED_OFF_S := 0.15
@@ -62,13 +64,53 @@ func open(sound: String, from: Vector3, one: Dictionary, now: float, under := fa
 	var lands := float(one.get("lands", 0.0))
 	var beside := _together(sound, now, under) if lands == 0.0 else []
 	var voice := {"sound": sound, "started": now, "from": from, "beside": beside[0] if not beside.is_empty() else {}, "attacks": [one], "under": under, "back": under, "beneath": under, "db": 0.0, "handle": {},
-		"near": false, "chief": one.get("chief", false), "arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0}
+		"near": false, "gap": 0.0, "chief": one.get("chief", false), "arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0}
 	_voices.append(voice)
 	return voice
 
 
+# An attack is on its way: strikes() speaks up for it just before it lands.
+func expect(one: Dictionary) -> void:
+	_coming.append(one)
+
+
+# The places where a blow lands within MixRows.LAST_CALL `lead_s` on the ball or right beside it. Each attack is told once.
+func strikes(now: float, ball: Vector3, velocity: Vector3) -> Array[Vector3]:
+	var places: Array[Vector3] = []
+	for i in range(_coming.size() - 1, -1, -1):
+		var one := _coming[i]
+		var node: Node = (one["node"] as WeakRef).get_ref() if one["node"] != null else null
+		if not _still_coming(one, now) or (one["node"] != null and not node.has_method("seconds_until_hit")):
+			_coming.remove_at(i)
+			continue
+		var left := _left(one, now)
+		if left > float(MixRows.LAST_CALL["lead_s"]):
+			continue
+		_coming.remove_at(i)
+		if threatens(one, ball, velocity, left):
+			places.append(one["at"])
+	return places
+
+
+# Whether the blow lands where the ball is then, or within a step of it.
+static func threatens(one: Dictionary, ball: Vector3, velocity: Vector3, left: float) -> bool:
+	var then := ball + velocity * left
+	var step := float(MixRows.LAST_CALL["within_m"])
+	var node: Node = (one["node"] as WeakRef).get_ref() if one["node"] != null else null
+	if node != null and node.has_method("gap_to"):
+		return float(node.call("gap_to", then)) <= step and then.y - float(one["at"].y) <= float(node.get("reach_up")) + step
+	if node != null and node.has_method("contains"):
+		return [Vector3.ZERO, Vector3(step, 0.0, 0.0), Vector3(-step, 0.0, 0.0), Vector3(0.0, 0.0, step), Vector3(0.0, 0.0, -step)].any(
+			func(off: Vector3) -> bool: return node.call("contains", then + off))
+	return then.distance_to(one["at"]) - float(one["reach"]) <= step
+
+
 # This attack has struck or was broken off. Returns the voice that has no attack left to speak for, or an empty one.
 func leave(one: Dictionary) -> Dictionary:
+	for i in _coming.size():
+		if is_same(_coming[i], one):
+			_coming.remove_at(i)
+			break
 	for voice in _voices:
 		var attacks: Array = voice["attacks"]
 		for i in attacks.size():
@@ -99,6 +141,7 @@ func close(voice: Dictionary) -> void:
 
 func clear() -> void:
 	_voices.clear()
+	_coming.clear()
 
 
 func voices() -> Array[Dictionary]:
@@ -124,6 +167,7 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 			voice["chief"] = voice["attacks"].any(func(one: Dictionary) -> bool: return one.get("chief", false))
 			# Once near it stays near, so its level does not go up and down at the edge.
 			voice["near"] = voice["near"] or voice["attacks"].any(func(one: Dictionary) -> bool: return gap(one, ball, velocity) <= float(MixRows.WARNINGS["near_m"]))
+			voice["gap"] = voice["attacks"].map(func(one: Dictionary) -> float: return gap(one, ball, velocity)).min()
 			voice["arrives"] = voice["attacks"].map(func(one: Dictionary) -> float: return arrival(one, now, ball, velocity)).min()
 			# The one in front keeps its place against a newcomer that is hardly sooner, so two never trade places.
 			voice["place"] = float(voice["arrives"]) - (0.0 if voice["back"] else float(MixRows.WARNINGS["keeps_place_s"]))

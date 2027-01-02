@@ -61,6 +61,7 @@ func _physics_process(_delta: float) -> bool:
 	_test_five_chasers_keep_all_main_warnings(audio)
 	_test_danger_cap_and_planted_fault(audio)
 	_test_warning_keeps_its_level(audio)
+	_test_far_attack_is_heard(audio)
 	_test_blow_from_its_side(audio)
 	_test_rail_fell(audio)
 	_test_hung_machine(audio)
@@ -251,6 +252,25 @@ func _test_warning_keeps_its_level(audio) -> void:
 		_check("after a warning that keeps its level %s fades with distance as ever" % next[1],
 			player.playing and player.max_distance == Audio.SPATIAL_MAX_M and player.attenuation_filter_db == Audio.SPATIAL_DULL_DB,
 			"%.0f m, %.0f dB" % [player.max_distance, player.attenuation_filter_db])
+
+
+# The engine's own fade runs from the camera to silence at SPATIAL_MAX_M. What a warning may lose by distance is the game's.
+func _test_far_attack_is_heard(audio: Audio) -> void:
+	var here: Vector3 = _game.player.shown_position()
+	var camera: Vector3 = _game.get_viewport().get_camera_3d().global_position
+	var player: AudioStreamPlayer3D = audio.spatial_slots()[0]["player"]
+	for kind: String in EventKinds.THREAT_ROWS:
+		var sound: String = EventKinds.THREAT_ROWS[kind]["sound"]
+		if Audio.MixRows.keeps_level(sound):
+			continue
+		var heard: Array = [0.0, 40.0, 80.0, 110.0, 145.0].map(func(gap: float) -> float:
+			_reset_pool(audio)
+			var at := here + Vector3(gap, 0.0, 0.0)
+			var _played: bool = audio.play_at(kind, at, 0.0, 1.0, "SFX", sound, 2)
+			var left := 1.0 if player.max_distance == 0.0 else maxf(0.0, 1.0 - at.distance_to(camera) / player.max_distance)
+			return player.volume_db + linear_to_db(maxf(left, 0.000001)))
+		_check("%s is at most 4 dB softer from anywhere in the park" % sound, heard.all(func(db: float) -> bool: return db >= float(heard[0]) - Audio.DANGER_FAR_DB - 0.3),
+			str(heard.map(func(db: float) -> float: return snappedf(db - float(heard[0]), 0.1))))
 
 
 func _test_weather_beds_and_variants() -> void:
