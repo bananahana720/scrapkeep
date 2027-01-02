@@ -213,7 +213,7 @@ func _crowns() -> void:
 				if foot.origin.distance_to(eye) < 30.0 and not near.custom_aabb.encloses(foot * mesh.get_aabb()):
 					out.append("pine_%d at %s" % [step, foot.origin])
 		near.free()
-	_t.check("no cliff pine stands out of its box", out.is_empty() and stood.size() > 100, "%d of %d looks: %s" % [out.size(), stood.size(), out.slice(0, 2)])
+	_t.check("no cliff pine stands out of its box", out.is_empty() and stood.size() > 100, "%d out of it, %d pines: %s" % [out.size(), stood.size(), out.slice(0, 2)])
 
 
 func _tufts() -> void:
