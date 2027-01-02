@@ -21,6 +21,7 @@ var _longs: Array[float] = []
 var _parks := 3
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_cast", "untyped_declaration", "integer_division")
 func _drawn() -> void:
 	var now := Time.get_ticks_usec()
 	var made := 0
