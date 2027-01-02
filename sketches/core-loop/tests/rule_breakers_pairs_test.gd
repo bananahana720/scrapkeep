@@ -1,4 +1,5 @@
 extends "res://tests/support/rule_breakers_yard.gd"
+@warning_ignore_start("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_call_argument", "unsafe_cast")
 
 # Two rule-breaking items in one hand. A wall that is down is down for the other item too: No Floor throws the pack off it
 # and drives it back into it, and the Ramrod's shot goes past those that fall already and turns the next wall down.
