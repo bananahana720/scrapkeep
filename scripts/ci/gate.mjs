@@ -24,6 +24,8 @@ export const JOB_RULES = {
   },
   "godot-affected": {
     asks: "godot",
+    // quirk: on a pull request it starts only once the lint is green. A red lint keeps the gate red by itself.
+    after: "lint",
     on: (run, outputs) =>
       (isPull(run) || isPush(run)) && !isStagePromotion(run) && !isDraft(run, outputs),
   },
@@ -37,6 +39,11 @@ export function jobWanted(name, run, outputs) {
   const { asks, on = () => true } = JOB_RULES[name];
   return on(run, outputs) && (!asks || outputs[asks] === "true");
 }
+
+const waitsFor = (name, run, needs) => {
+  const { after } = JOB_RULES[name];
+  return after && isPull(run) && needs[after]?.result !== "success" ? after : "";
+};
 
 export function judgeGate({ needs, run }) {
   const { result, outputs = {} } = needs.changes ?? {};
@@ -53,6 +60,8 @@ export function judgeGate({ needs, run }) {
     if (!ended) problems.push(`${name} is not in the gate's needs`);
     else if (asks && !["true", "false"].includes(outputs[asks]))
       problems.push(`${name} cannot be judged: changes gave no answer for "${asks}"`);
+    else if (ended === "skipped" && jobWanted(name, run, outputs) && waitsFor(name, run, needs))
+      notes.push(`${name} did not start: ${waitsFor(name, run, needs)} has to be green first`);
     else if (ended === "skipped" && jobWanted(name, run, outputs))
       problems.push(`${name} was skipped, but this ${run.event} needed it: look at its if:`);
     else if (ended === "skipped") notes.push(`${name} did not run: not needed here`);

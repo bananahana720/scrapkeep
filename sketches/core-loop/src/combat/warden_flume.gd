@@ -662,6 +662,18 @@ static func strike_push(kind: String, dir: Vector3) -> Vector3:
 	return dir * 9.0 + Vector3.UP * 3.0
 
 
+# His own signs, for the recorder of the runs: what is announced just now, and whether it would fall on this ball.
+func telegraphs(_w: Variant, ball: Vector3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if pressure.warning > 0.0:
+		out.append({"id": hash(pressure.strike), "covers": pressure.bursts_on(ball)})
+	if pressure.rises():
+		out.append({"id": hash("flood"), "covers": pressure.wets(ball)})
+	if swing.parting() > 0.0:
+		out.append({"id": hash("vent"), "covers": true})
+	return out
+
+
 func _hurt(w, kind: String, dir: Vector3) -> void:
 	_source = kind
 	w.deal_big_hit(strike_push(kind, dir))
