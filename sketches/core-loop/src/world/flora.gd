@@ -4,6 +4,7 @@ extends Node3D
 # litter and contact shade draped over the ground under them.
 
 const Rows := preload("res://src/world/flora_rows.gd")
+const NearPlants := preload("res://src/world/near_plants.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const LEAF := preload("res://assets/shaders/flora_leaf.gdshader")
@@ -19,8 +20,11 @@ const FADE_M := 4.0
 const PATCH_CELLS := 14		# the finest a litter patch is cut
 const LITTER_SEEN_M := 140.0
 const CELL_M := 128.0		# plants this near share their draws, so far ledges cull
-const NEAR_CELL_M := 32.0	# and a step that reaches less far is cut finer: all of a
-# drawn cell's vertices are worked, also of the plants its shader then drops
+const NEAR_CELL_M := 32.0	# and a step that reaches less far is cut finer
+# A step that ends within these metres is drawn as NearPlants when there are this many: the card works all of a drawn
+# cell's vertices, also of the plants its shader then drops.
+const NEAR_STEP_M := 170.0
+const NEAR_MANY := 24
 const CELL_PAD_M := 8.0		# how far a plant stands out from its foot
 const SHRUB_REACH_M := 300.0	# what is drawn no further is low: far off, its shade is lost
 const LITTER_TILE := Rect2(0.5, 0.5, 0.25, 0.25)
@@ -158,9 +162,13 @@ func crowns() -> PackedVector3Array:
 	for near: Array in _shrubs.values():
 		for plant: Dictionary in near:
 			if not _tips.has(plant.species):
-				_tips[plant.species] = _tip((plant.parts[0][0] as MultiMesh).mesh)
+				_tips[plant.species] = _tip(_mesh_of(plant.parts[0][0]))
 			tops.append(global_transform * ((plant.stood as Transform3D) * (_tips[plant.species] as Vector3)))
 	return tops
+
+
+static func _mesh_of(batch: Object) -> Mesh:
+	return (batch as NearPlants).multimesh.mesh if batch is NearPlants else (batch as MultiMesh).mesh
 
 
 static func _tip(mesh: Mesh) -> Vector3:
@@ -210,21 +218,21 @@ func roll_through(centre: Vector3, radius: float, velocity: Vector3) -> Array[Ve
 
 
 # One plant that can break, and every instance that draws it.
-func _shrub(species: String, stood: Transform3D, half: float, multi: MultiMesh, index: int) -> void:
+func _shrub(species: String, stood: Transform3D, half: float, batch: Object, place: Variant) -> void:
 	var key := Vector2i((Vector2(stood.origin.x, stood.origin.z) / SHRUB_CELL_M).floor())
 	var near: Array = _shrubs.get_or_add(key, [])
 	for shrub: Dictionary in near:
 		if shrub.stood == stood:
-			shrub.parts.append([multi, index])
+			shrub.parts.append([batch, place])
 			return
-	near.append({"species": species, "stood": stood, "half": half * stood.basis.get_scale().x, "parts": [[multi, index]], "limb": []})
+	near.append({"species": species, "stood": stood, "half": half * stood.basis.get_scale().x, "parts": [[batch, place]], "limb": []})
 
 
 # An instance of the arm that comes off the plant standing there.
-func _limb(stood: Transform3D, multi: MultiMesh, index: int) -> void:
+func _limb(stood: Transform3D, batch: Object, place: Variant) -> void:
 	for plant: Dictionary in _shrubs.get(Vector2i((Vector2(stood.origin.x, stood.origin.z) / SHRUB_CELL_M).floor()), []):
 		if plant.stood == stood:
-			plant.limb.append([multi, index])
+			plant.limb.append([batch, place])
 			return
 
 
@@ -247,7 +255,12 @@ func _knock(plant: Dictionary, row: Dictionary, velocity: Vector3) -> void:
 
 func _pose(parts: Array, xf: Transform3D) -> void:
 	for part: Array in parts:
-		(part[0] as MultiMesh).set_instance_transform(part[1], xf)
+		var batch: Object = part[0]
+		var near := batch as NearPlants
+		if near != null:
+			near.move(part[1], xf)
+		else:
+			(part[0] as MultiMesh).set_instance_transform(part[1], xf)
 
 
 func _drop(plant: Dictionary, row: Dictionary) -> void:
@@ -277,8 +290,7 @@ func _drop(plant: Dictionary, row: Dictionary) -> void:
 
 func _crush(shrub: Dictionary, velocity: Vector3) -> void:
 	var stood: Transform3D = shrub.stood
-	for part: Array in shrub.parts:
-		(part[0] as MultiMesh).set_instance_transform(part[1], Transform3D(stood.basis * Basis.from_scale(CRUSHED), stood.origin))
+	_pose(shrub.parts, Transform3D(stood.basis * Basis.from_scale(CRUSHED), stood.origin))
 	for scrap: Array in SCRAPS:
 		_puff(stood.origin, velocity, scrap[0], scrap[1], scrap[2])
 
@@ -338,7 +350,9 @@ func hold_detail(by: float) -> void:
 			if across is Vector2:
 				material.set_shader_parameter(fade, Vector2(across.y * by - FADE_M, across.y * by))
 	for view in get_children():
-		if view.has_meta("band"):
+		if view is NearPlants:
+			(view as NearPlants).hold(by)
+		elif view.has_meta("band"):
 			_cull(view, by)
 
 
@@ -507,9 +521,37 @@ func _batch_step(species: String, step: int, xfs: Array) -> void:
 			cells[key] = [] as Array[Transform3D]
 		cells[key].append(xf)
 	var hang: Array[Callable] = []
+	var near: NearPlants = null
+	if float(reach[step]) <= NEAR_STEP_M and xfs.size() >= NEAR_MANY:
+		near = NearPlants.new(mesh, float(reach[step - 1]) if step > 0 else 0.0, float(reach[step]))
+		near.name = "%s_%d" % [species, step]
+		_shade_of(near, species, step)
+		add_child(near)
 	for key: Vector2i in cells:
-		hang.append(_hang_cell.bind(species, step, mesh, key, cells[key]))
+		hang.append(_put_cell.bind(species, near, cells[key]) if near != null else _hang_cell.bind(species, step, mesh, key, cells[key]))
 	_steps = hang + _steps
+
+
+func _put_cell(species: String, near: NearPlants, feet: Array) -> void:
+	var half := _half_of(species)
+	var row: Dictionary = Rows.SPECIES[species]
+	var limbs: bool = row.get("limb", false)
+	for foot: Transform3D in feet:
+		var place := near.put(foot)
+		if half > 0.0:
+			_shrub(species, foot, half, near, place)
+		elif limbs:
+			_limb(foot, near, place)
+
+
+static func _half_of(species: String) -> float:
+	var row: Dictionary = Rows.SPECIES[species]
+	return float(row.get("breaks", row.get("knock", 0.0)))
+
+
+static func _shade_of(view: GeometryInstance3D, species: String, step: int) -> void:
+	if step > 0 and float(Rows.SPECIES[species].reach[-1]) <= SHRUB_REACH_M:
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _hang_cell(species: String, step: int, mesh: Mesh, key: Vector2i, feet: Array) -> void:
@@ -520,7 +562,7 @@ func _hang_cell(species: String, step: int, mesh: Mesh, key: Vector2i, feet: Arr
 	multi.instance_count = feet.size()
 	var box := AABB((feet[0] as Transform3D).origin, Vector3.ZERO)
 	var row: Dictionary = Rows.SPECIES[species]
-	var half := float(row.get("breaks", row.get("knock", 0.0)))
+	var half := _half_of(species)
 	for i in feet.size():
 		multi.set_instance_transform(i, feet[i])
 		box = box.expand((feet[i] as Transform3D).origin)
@@ -534,8 +576,7 @@ func _hang_cell(species: String, step: int, mesh: Mesh, key: Vector2i, feet: Arr
 	view.set_meta("band", Vector3(float(reach[step - 1]) if step > 0 else 0.0, float(reach[step]),
 			box.size.length() * 0.5 + CELL_PAD_M))
 	_cull(view, 1.0)
-	if step > 0 and float(reach[-1]) <= SHRUB_REACH_M:
-		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shade_of(view, species, step)
 	add_child(view)
 
 

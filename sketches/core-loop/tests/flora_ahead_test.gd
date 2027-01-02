@@ -3,6 +3,7 @@ extends SceneTree
 # The plants of a park built ahead come over many pictures, not in one of them, and are the same plants.
 # Whoever enters the park before they all stand gets the rest at once.
 
+const NearPlants := preload("res://src/world/near_plants.gd")
 const T := preload("res://tests/support/t.gd")
 const Flora := preload("res://src/world/flora.gd")
 const Rows := preload("res://src/world/flora_rows.gd")
@@ -64,7 +65,9 @@ func _stands() -> Array:
 func _drawn(plants: Node3D) -> Array[String]:
 	var out: Array[String] = []
 	for child: Node in plants.get_children():
-		if child is MultiMeshInstance3D:
+		if child is NearPlants:
+			out.append("%s %d" % [child.name, hash((child as NearPlants).plants())])
+		elif child is MultiMeshInstance3D:
 			var many := child as MultiMeshInstance3D
 			out.append("%s %d %s" % [many.name, hash(many.multimesh.buffer), many.visibility_range_end])
 		elif child is MeshInstance3D:

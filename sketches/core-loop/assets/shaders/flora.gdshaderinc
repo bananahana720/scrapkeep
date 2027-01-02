@@ -17,7 +17,7 @@ varying flat float gone;	// its wall is not drawn. The shadow stays, for the gro
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
-	float far = distance(origin.xz, MAIN_CAM_INV_VIEW_MATRIX[3].xz);
+	float far = distance(origin, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);	// as the engine measures it to drop a batch
 	gone = float(wall_carries(origin));
 	fade = vec2(smoothstep(near_fade.x, near_fade.y, far), smoothstep(far_fade.x, far_fade.y, far));
 	if (fade.x <= 0.0 || fade.y >= 1.0) {

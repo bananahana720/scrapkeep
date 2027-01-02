@@ -120,7 +120,7 @@ func _wanted(plan: Dictionary) -> Dictionary:
 		want["Clutter_" + kit] = plan.clutter[kit]
 	for cell: String in plan.get("world_litter", {}):
 		var entry: Dictionary = plan.world_litter[cell]
-		for lod in (3 if LitterKits.has_lods(String(entry["id"])) else 1):
+		for lod in LitterKits.steps_of(String(entry["id"])):
 			if not entry["buf"].is_empty():
 				# A cell key holds an "@", which no node name can.
 				want[("Litter_" + cell + LitterKits.lod_suffix(lod)).validate_node_name()] = entry["buf"]

@@ -746,11 +746,8 @@ static func _dressing_buffers(plan: Dictionary) -> Dictionary:
 	var litter: Dictionary = plan.get("world_litter", {})
 	for cell: String in litter:
 		var entry: Dictionary = litter[cell]
-		if LitterKits.has_lods(entry["id"]):
-			for lod in 3:
-				out[("Litter_" + cell + LitterKits.lod_suffix(lod)).validate_node_name()] = entry["buf"]
-		else:
-			out[("Litter_" + cell).validate_node_name()] = entry["buf"]
+		for lod in LitterKits.steps_of(entry["id"]):
+			out[("Litter_" + cell + LitterKits.lod_suffix(lod)).validate_node_name()] = entry["buf"]
 	return out
 
 
