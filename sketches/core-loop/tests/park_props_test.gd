@@ -18,6 +18,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const PinHash := preload("res://tests/support/pin_hash.gd")
@@ -26,9 +27,10 @@ const FIXTURE_FILE := "res://tests/fixtures/park_props/park_dam.json"
 const FIXTURE_MAP := "park_dam"
 const MIN_KINDS := 12
 const SYNTHETIC_VIGNETTES := 60
-# Groups that stood on a worn road before the check came. Take one out when it moves; add none.
-const STILL_ON_A_ROAD: Array[String] = ["low_brittle_rebar_42", "low_slump_bags_70", "low_tool_roll_72", "survey_station_112",
-	"low_slump_bags_154", "low_peg_line_view_2", "ore_pile_east_1", "yard_a"]
+# The fixture's own group, laid out before the check came. No park's group is left here; add none.
+const STILL_ON_A_ROAD: Array[String] = ["yard_a"]
+# Free ground from the middle of a grapple post to the edge of a hand-placed prop.
+const POST_CLEAR_M := 5.0
 
 const ISLAND_ROW := {"element": "sky_island", "recipe": "scatter"}
 
@@ -169,6 +171,21 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 						on_road.append([prop["vignette"], prop["kind"], road["id"]])
 						break
 		var _off_roads: bool = _t.eq("%s: no vignette prop stands on a worn road" % id, on_road, [])
+	# Nor right beside a grapple post, where the ball swings through. A field's row can hold several posts.
+	var laid: Array = map.park["park_rows"]
+	var fields: Dictionary = ParkRecipes.field_posts(laid, ParkRecipes.clear_zones(map.park))
+	var at_post: Array = []
+	for i: int in fields:
+		var row: Dictionary = laid[i]
+		var posts: PackedVector2Array = fields[i]
+		for post: Vector2 in posts:
+			for prop: Dictionary in vignette:
+				var pos: Vector3 = prop["pos"]
+				var radius: float = prop["radius"]
+				var gap := Vector2(pos.x, pos.z).distance_to(post) - radius
+				if gap < POST_CLEAR_M:
+					at_post.append([prop["vignette"], prop["kind"], row["id"], snappedf(gap, 0.1)])
+	var _off_posts: bool = _t.eq("%s: no vignette prop within %.0f m of a grapple post" % [id, POST_CLEAR_M], at_post, [])
 	var max_float := 0.0
 	for inst: Dictionary in list:
 		max_float = maxf(max_float, inst["float_m"])
