@@ -1,5 +1,6 @@
 extends "res://tests/support/safe_return_case.gd"
 # smoke: fixed-fps=90
+# slow: two whole boss fights are set up, and the ball falls out of them nine times
 # guards: src/boss/safe_return.gd place way
 # guards: src/boss/colossal_boss.gd hold_ball_in rescue_point safe_place rescue_velocity
 # guards: src/boss/waking.gd rescue_point may_set_down
