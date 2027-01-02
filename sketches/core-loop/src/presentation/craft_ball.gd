@@ -4,6 +4,7 @@ extends Node3D
 # ring, arms, gun and hook are hand-built, stay level, and take the place of everything the shell's level part draws,
 # while its nodes stay where the game looks for them.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Surface := preload("res://src/presentation/character_surface.gd")
 const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
@@ -256,7 +257,7 @@ static func _kept(view: Node, pod: Node) -> bool:
 static func _retire(root: Node) -> void:
 	if root is GeometryInstance3D and root.layers != 0:
 		root.set_meta("no_ink", true)
-		root.layers = 0
+		PictureLayers.put(root, 0)
 		root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

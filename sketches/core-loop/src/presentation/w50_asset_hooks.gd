@@ -1,5 +1,6 @@
 extends Node3D
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 
 const CONSUMABLE_MODELS := {
@@ -349,7 +350,7 @@ static func dress_station(host: Node3D, kind: String) -> bool:
 		if child is MeshInstance3D:
 			var mi := child as MeshInstance3D
 			if mi.mesh is PrimitiveMesh:
-				mi.layers = 0
+				PictureLayers.put(mi, 0)
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(model)
 	return true
@@ -389,7 +390,7 @@ static func dress_dropped_active(drop: Node3D) -> bool:
 	for child in drop.get_children():
 		if child is MeshInstance3D and (child as MeshInstance3D).mesh is PrismMesh:
 			var mi := child as MeshInstance3D
-			mi.layers = 0
+			PictureLayers.put(mi, 0)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	model.position = Vector3(0.0, 0.25, 0.0)
 	model.scale = Vector3.ONE * 1.15
@@ -406,7 +407,7 @@ static func dress_sable_stake(stake: Node3D) -> bool:
 	for child in stake.get_children():
 		if child is MeshInstance3D:
 			var mi := child as MeshInstance3D
-			mi.layers = 0
+			PictureLayers.put(mi, 0)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	stake.add_child(model)
 	return true

@@ -1,6 +1,7 @@
 extends Node3D
 
 # The lamps count from the gallery down to the last shift on the floor.
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const ReliefValve := preload("res://src/combat/relief_valve.gd")
 const Deck := preload("res://src/combat/caisson_deck.gd")
@@ -685,7 +686,7 @@ func clear_view(body: Node3D, ball: Vector3) -> void:
 		var hides := box.has_point(lens) or (not opens and box.intersects_segment(lens, end) != null)
 		if hides and not gone:
 			part.set_meta("clear_layers", part.layers)
-			part.layers = 0
+			PictureLayers.put(part, 0)
 			_cleared.append(part)
 		elif gone and not hides:
 			_show(part)
@@ -700,7 +701,7 @@ func _show_cleared() -> void:
 
 
 func _show(part: GeometryInstance3D) -> void:
-	part.layers = part.get_meta("clear_layers")
+	PictureLayers.put(part, part.get_meta("clear_layers"))
 	part.remove_meta("clear_layers")
 	_cleared.erase(part)
 
@@ -717,7 +718,7 @@ func leave_view() -> void:
 	for part: Variant in _looked:
 		if is_instance_valid(part) and part.has_meta("clear_layers"):
 			if part.layers == 0:
-				part.layers = part.get_meta("clear_layers")
+				PictureLayers.put(part, part.get_meta("clear_layers"))
 			part.remove_meta("clear_layers")
 	_looked = []
 
