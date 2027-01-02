@@ -11,7 +11,6 @@ const Director := preload("res://src/world/director.gd")
 const Horde := preload("res://src/world/horde.gd")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const Palette := preload("res://src/core/palette.gd")
-const PickupMetal := preload("res://src/presentation/pickup_metal.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
@@ -398,7 +397,7 @@ func _deal(draw: bool) -> void:
 
 func _cog() -> MeshInstance3D:
 	var view := MeshInstance3D.new()
-	view.mesh = PickupMetal.cog()
+	view.mesh = ScrapField.cog_mesh()
 	view.material_override = _piece
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.visible = false
@@ -420,13 +419,25 @@ func _show_pot(delta: float) -> void:
 
 # It turns its broad side to the ball, like the pieces of the open shots, and the ball rolls through under it.
 func _show_cog(shot: Shot) -> void:
-	shot.cog.visible = _cog_m > 0.0 and not rules.lit(shot.id)
+	shot.cog.visible = shot.cog.mesh != null and _cog_m > 0.0 and not rules.lit(shot.id)
 	if not shot.cog.visible:
 		return
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var up := (COG_OVER_M + _cog_m * 0.5) * (1.0 - _fallen * _fallen)
-	var turned := Basis(Vector3.UP, atan2(to_ball.x, to_ball.z)) * Basis(Vector3.BACK, _clock)
-	shot.cog.transform = Transform3D(turned.scaled(Vector3.ONE * _cog_m * 0.5), shot.at + Vector3.UP * up)
+	var box := shot.cog.mesh.get_aabb()
+	var turned := Basis(Vector3.UP, atan2(to_ball.x, to_ball.z)) * Basis(Vector3.BACK, _clock) * _thin_side(box)
+	turned = turned.scaled(Vector3.ONE * _cog_m / box.get_longest_axis_size())
+	shot.cog.transform = Transform3D(turned, shot.at + Vector3.UP * up - turned * box.get_center())
+
+
+# Turns the thin side of a plate to the front.
+static func _thin_side(box: AABB) -> Basis:
+	match box.get_shortest_axis_index():
+		Vector3.AXIS_X:
+			return Basis(Vector3.UP, -PI * 0.5)
+		Vector3.AXIS_Y:
+			return Basis(Vector3.RIGHT, PI * 0.5)
+	return Basis.IDENTITY
 
 
 # What is won hangs there alone until it drops, so that the choice can be read after it was made.
@@ -437,15 +448,8 @@ func _show_piece(shot: Shot) -> void:
 	var box := shot.held.mesh.get_aabb()
 	var size := PIECE_M / box.get_longest_axis_size() * (PIECE_GROWS if rules.decides(shot.id) or rules.phase == TableRules.MODE else 1.0)
 	var to_ball := _ctx.player.shown_position() - shot.at
-	# The thin side of a plate points at the ball.
-	var thin := Basis.IDENTITY
-	match box.get_shortest_axis_index():
-		Vector3.AXIS_X:
-			thin = Basis(Vector3.UP, -PI * 0.5)
-		Vector3.AXIS_Y:
-			thin = Basis(Vector3.RIGHT, PI * 0.5)
 	var facing := atan2(to_ball.x, to_ball.z) + PIECE_SWAY * sin(TAU * _clock / PIECE_SWAY_S)
-	var turned := (Basis(Vector3.UP, facing) * thin).scaled(Vector3.ONE * size)
+	var turned := (Basis(Vector3.UP, facing) * _thin_side(box)).scaled(Vector3.ONE * size)
 	shot.held.transform = Transform3D(turned, shot.at + Vector3.UP * PIECE_UP_M - turned * box.get_center())
 
 
