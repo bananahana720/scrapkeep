@@ -3,15 +3,18 @@ extends SceneTree
 # guards: src/ui/work_orders_page.gd _build_orders_body _add_order _job_button _mark press_order
 # guards: src/ui/work_orders_page.gd _build_overrides_body _show_contracts _press_contract _rebuild
 #
-# The work orders page built alone with a fresh profile. The Orders tab lists only what can be taken, each row with
-# its deed, its pay and one mark that stand clear of each other; pressing a row changes the mark and what a reader is
-# told; locked rows on the other tabs say what opens them; and the save-failure line shows only after signing fails.
+# The work orders page built alone with a fresh profile. The Orders tab lists only what can be taken or is chosen,
+# each row with its deed, its pay and one mark that stand clear of each other; a pilot's order names the pilot;
+# pressing a row changes the mark and what a reader is told; locked rows on the other tabs say what opens them; and
+# the save-failure line shows only after signing fails.
 
 const Page := preload("res://src/ui/work_orders_page.gd")
 const Profile := preload("res://src/core/profile.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
+const Icons := preload("res://src/ui/icons.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DIR := "user://work_orders_parts_test/"
@@ -32,7 +35,11 @@ func _run() -> void:
 	await _listed_and_laid_out()
 	await _pressing()
 	await _fits()
+	_chosen_stay_listed()
+	_pilots_named()
+	_license_cards()
 	_locked_rows()
+	_head_starts()
 	_no_old_words()
 	_trouble()
 	quit(_t.verdict())
@@ -60,8 +67,11 @@ func _settle_layout() -> void:
 		await process_frame
 
 
-func _takeable(profile: Profile) -> Array:
+func _takeable_or_chosen(profile: Profile) -> Array:
 	var out: Array = WorkOrders.shift_offers(profile) + WorkOrders.available_crew(profile)
+	for id: String in WorkOrders.active_ids(profile):
+		if not id in out:
+			out.append(id)
 	out.sort()
 	return out
 
@@ -88,7 +98,7 @@ func _listed_and_laid_out() -> void:
 		var listed: Array = page.order_rows.keys()
 		listed.sort()
 		@warning_ignore("return_value_discarded")
-		_t.eq("only orders that can be taken are listed" + at, listed, _takeable(profile))
+		_t.eq("only orders that can be taken or are chosen are listed" + at, listed, _takeable_or_chosen(profile))
 		var faults: Array[String] = []
 		for id: String in page.order_rows:
 			var fault := _row_fault(page.order_rows[id], String(WorkOrders.order(id).text))
@@ -144,8 +154,10 @@ func _shown_mark(btn: Button) -> Texture2D:
 
 
 func _pressing() -> void:
-	var page := _page(_fresh(DIR + "pressing.json"))
+	var profile := _fresh(DIR + "pressing.json")
+	var page := _page(profile)
 	await _settle_layout()
+	var untold := {}
 	var unchanged: Array[String] = []
 	var most := {"crew": 0, "shift": 0}
 	var ids: Array = page.order_rows.keys()
@@ -160,7 +172,13 @@ func _pressing() -> void:
 		var chosen := {"crew": 0, "shift": 0}
 		for other: String in page.order_rows:
 			var other_row: Button = page.order_rows[other]
-			if other_row.accessibility_description == "chosen":
+			var told := other_row.accessibility_description
+			var pay := other_row.get_node_or_null("Pays") as Label
+			if pay == null or pay.text == "" or not told.contains(pay.text):
+				untold[other] = "pay"
+			if told.begins_with("chosen") != (other in WorkOrders.active_ids(profile)):
+				untold[other] = "chosen"
+			if told.begins_with("chosen"):
 				chosen[WorkOrders.order(other).track] += 1
 		for track: String in most:
 			most[track] = maxi(most[track], chosen[track])
@@ -168,6 +186,8 @@ func _pressing() -> void:
 	_t.check("pressing an order changes its mark and what it says", not ids.is_empty() and unchanged.is_empty(), ", ".join(unchanged))
 	@warning_ignore("return_value_discarded")
 	_t.eq("at most one crew and one shift order read chosen", most, {"crew": 1, "shift": 1})
+	@warning_ignore("return_value_discarded")
+	_t.check("each order tells its pay, after chosen when it is taken", not ids.is_empty() and untold.is_empty(), str(untold))
 	page.free()
 
 
@@ -183,6 +203,103 @@ func _fits() -> void:
 		_t.check("%s fits at 1600x900 without scrolling" % tab,
 			need <= scroll.size.y + 0.5 and page.get_combined_minimum_size().y <= FULL.y,
 			"rows need %.0f of %.0f, page %.0f" % [need, scroll.size.y, page.get_combined_minimum_size().y])
+	page.free()
+
+
+# Whether an order is listed and reads chosen, and a press takes it off the page and out of the pins.
+func _check_chosen(page: Page, profile: Profile, id: String, what: String) -> void:
+	var listed := page.order_rows.has(id)
+	var reads := false
+	if listed:
+		var btn: Button = page.order_rows[id]
+		var ring := btn.get_node_or_null("Mark") as TextureRect
+		reads = btn.accessibility_description.begins_with("chosen") and ring != null and ring.texture == Icons.shape("ring_dot")
+	@warning_ignore("return_value_discarded")
+	_t.check("%s stays listed as chosen" % what, listed and reads, "%s listed %s" % [id, listed])
+	var _pressed := page.press_order(id)
+	@warning_ignore("return_value_discarded")
+	_t.check("and a press drops %s" % what, listed and not id in WorkOrders.active_ids(profile))
+
+
+func _chosen_stay_listed() -> void:
+	var profile := _fresh(DIR + "rotated.json")
+	var page := _page(profile)
+	var offered: String = WorkOrders.shift_offers(profile)[0]
+	var taken := WorkOrders.pin(profile, offered)
+	# Closing a run rotates the offers by the run's seed; turn them until the taken one is gone.
+	var run_seed := 0
+	while offered in WorkOrders.shift_offers(profile) and run_seed < 200:
+		run_seed += 1
+		var _offers := WorkOrders.rotate_shift_offers(profile, run_seed)
+	page.refresh(profile)
+	@warning_ignore("return_value_discarded")
+	_t.check("the offers rotated past a taken shift order", taken and not offered in WorkOrders.shift_offers(profile))
+	_check_chosen(page, profile, offered, "a shift order the offers left")
+	@warning_ignore("return_value_discarded")
+	_t.check("which is then gone from the page", not page.order_rows.has(offered))
+	page.free()
+	profile = _fresh(DIR + "sitting.json")
+	var crew := "wo_kest_1"
+	taken = WorkOrders.pin(profile, crew, true)
+	page = _page(profile)
+	page.refresh(profile, false)
+	@warning_ignore("return_value_discarded")
+	_t.check("a crew order was taken that only a sitting opens", taken and not WorkOrders.unlocked(crew, profile))
+	_check_chosen(page, profile, crew, "a crew order from a sitting")
+	page.free()
+
+
+# A pilot's name, or its last word, stands in the deed of every order only that pilot can do.
+func _pilots_named() -> void:
+	var unnamed: Array[String] = []
+	var flown := 0
+	for id: String in WorkOrders.order_ids():
+		var row := WorkOrders.order(id)
+		if not row.has("pilot"):
+			continue
+		flown += 1
+		var pilot: String = ClassDef.by_id(String(row.pilot)).display_name
+		var words := pilot.split(" ")
+		if not String(row.text).contains(words[words.size() - 1]):
+			unnamed.append(id)
+	@warning_ignore("return_value_discarded")
+	_t.check("every pilot's order names the pilot", flown > 0 and unnamed.is_empty(), ", ".join(unnamed))
+
+
+func _license_cards() -> void:
+	var profile := _fresh(DIR + "licenses.json")
+	var _settled := profile.settle("order:wo_moss_1")
+	var page := _page(profile)
+	page.show_tab("licenses")
+	var faults: Array[String] = []
+	for maker: String in WorkOrders.LICENSES:
+		var card: Control = page.license_cards[maker]
+		var want := "%d of 3 stamps" % mini(WorkOrders.license_stamps(maker, profile), 3)
+		if not card.accessibility_description.contains(want):
+			faults.append("%s wants %s" % [maker, want])
+	@warning_ignore("return_value_discarded")
+	_t.check("every license card tells its stamps",
+		WorkOrders.license_stamps("moss", profile) == 1 and faults.is_empty(), ", ".join(faults))
+	page.free()
+
+
+# A closed head start shows the drawn padlock, an open one a star.
+func _head_starts() -> void:
+	var profile := _fresh(DIR + "starts.json")
+	var _opened := profile.open_option("pocket_key")
+	var page := _page(profile)
+	page.show_tab("overrides")
+	var faults: Array[String] = []
+	var closed := 0
+	for id: String in page.head_start_rows:
+		var box: Control = page.head_start_rows[id]
+		var mark: Control = box.get_child(0)
+		var open := profile.has_option(id)
+		closed += int(not open)
+		if (mark is TextureRect) != open or mark.get_combined_minimum_size().x <= 0.0:
+			faults.append(id)
+	@warning_ignore("return_value_discarded")
+	_t.check("closed head starts show a padlock", closed > 0 and faults.is_empty(), ", ".join(faults))
 	page.free()
 
 

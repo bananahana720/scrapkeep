@@ -218,7 +218,12 @@ func _rebuild() -> void:
 func _build_orders_body() -> void:
 	var active := WorkOrders.active_ids(_profile)
 	_body.add_child(_section_heading("Shift orders"))
-	for sid: String in WorkOrders.shift_offers(_profile, 0, _sitting):
+	var shifts := WorkOrders.shift_offers(_profile, 0, _sitting)
+	# A taken order stays on the page until it is done or dropped, also when the offers have moved on.
+	for oid: String in active:
+		if WorkOrders.SHIFT_ORDERS.has(oid) and not oid in shifts:
+			shifts.push_front(oid)
+	for sid: String in shifts:
 		_add_order(sid, sid in active)
 
 	var crew := WorkOrders.listed_crew(_profile)
@@ -226,7 +231,7 @@ func _build_orders_body() -> void:
 	_body.add_child(_section_heading("Crew orders   %d / %d" % [done, crew.size()]))
 	for raw_oid in crew:
 		var oid := String(raw_oid)
-		if not WorkOrders.completed(oid, _profile) and WorkOrders.unlocked(oid, _profile, _sitting):
+		if oid in active or (not WorkOrders.completed(oid, _profile) and WorkOrders.unlocked(oid, _profile, _sitting)):
 			_add_order(oid, oid in active)
 
 
@@ -236,6 +241,7 @@ func _add_order(oid: String, pinned: bool) -> void:
 	var btn := _job_button(oid, "%s\n%s" % [String(row.get("name", oid)), String(row.get("text", ""))], state)
 	var pay := UiDraw.label(UiTokens.BODY, Palette.LEDGER_CREAM, _pay_words(row.get("pays", {})), HORIZONTAL_ALIGNMENT_RIGHT)
 	pay.name = "Pays"
+	btn.accessibility_description = ("chosen, " if pinned else "") + pay.text
 	btn.add_child(pay)
 	pay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pay.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -372,6 +378,8 @@ func _license_card(maker: String) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.name = "License_" + maker
 	card.focus_mode = Control.FOCUS_ALL
+	card.accessibility_name = String(MakerSets.SETS.get(maker, {}).get("name", maker.capitalize()))
+	card.accessibility_description = "%d of %d stamps" % [mini(stamps, WorkOrders.LICENSE_STAMPS_MAX), WorkOrders.LICENSE_STAMPS_MAX]
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.custom_minimum_size = Vector2(440.0, 0.0)
 	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M,
@@ -442,7 +450,7 @@ func _build_overrides_body() -> void:
 		box.add_theme_constant_override("separation", UiTokens.GAP_S)
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		PageShell.focus_ring_overlay(box)
-		box.add_child(_star("star" if open else "ring", open))
+		box.add_child(_star("star", true) if open else Padlock.new())
 		var desc := String(mrow.get("text", ""))
 		if not open:
 			desc = String(Achievements.row(String(mrow.get("grant", ""))).get("text", desc))
@@ -515,6 +523,7 @@ func _input(event: InputEvent) -> void:
 class Padlock extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(MARK, MARK)
 
 	func _draw() -> void:
 		var ink := UiTokens.quiet()
