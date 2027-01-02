@@ -13,7 +13,14 @@ const Game := preload("res://src/game.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Enemy := preload("res://src/combat/chaser.gd")
+const Flow := preload("res://src/core/flow.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 const EXPECTED_CHECKS := 28
@@ -30,14 +37,14 @@ const HP := 1000000.0
 
 # The yard's flat ground without its command line flag.
 class YardGame extends Game:
-	func _chosen_table():
+	func _chosen_table() -> Variant:
 		return YardTable
 
 
 var _t := T.new("bot_slam_test")
-var _game
+var _game: YardGame
 var _robots := {}
-var _foes: Array[Node3D] = []
+var _foes: Array[Enemy] = []
 var _landings: Array[Dictionary] = []
 
 
@@ -48,19 +55,48 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _boot("runner_gunner", {"crowd": "skipper", "off": "skipper", "one": "skipper", "traversal": "traversal"})
-	_t.check("the first pilot's gun needs no pressure", _pressure_row() == null)
+	_check("the first pilot's gun needs no pressure", _pressure_row() == null)
 	for hz: int in RATES:
 		await _slams("crowd", hz, 2)
 		await _stays_down("off", hz, 2)
 		await _stays_down("one", hz, 1)
 		await _stays_down("traversal", hz, 2)
 	await _boot("tally", {"dry": "skipper", "full": "skipper"})
-	_t.check("the second pilot's gun runs on pressure", _pressure_row() != null)
+	_check("the second pilot's gun runs on pressure", _pressure_row() != null)
 	for hz: int in RATES:
 		await _slams("dry", hz, 1)
 		await _stays_down("full", hz, 1)
-	_t.eq("check count", _t.checks, EXPECTED_CHECKS)
+	_same("check count", _t.checks, EXPECTED_CHECKS)
 	quit(_t.verdict())
+
+
+
+func _check(label: String, ok: bool, detail := "") -> void:
+	var _ok := _t.check(label, ok, detail)
+
+
+func _same(label: String, got: Variant, want: Variant) -> void:
+	_check(label, got == want, "%s, not %s" % [got, want])
+
+
+func _flow() -> Flow:
+	return _game.flow
+
+
+func _run_state() -> RunState:
+	return _game.run
+
+
+func _player() -> PlayerBall:
+	return _game.player
+
+
+func _terrain() -> Terrain:
+	return _game.ctx.terrain
+
+
+func _abilities() -> AbilityState:
+	return _player().abilities
 
 
 # A new run of one pilot on the yard, with a fresh robot for every case: each hears the stage start, as in a real run.
@@ -81,78 +117,81 @@ func _boot(pilot: String, cases: Dictionary) -> void:
 			robot.wire()
 			_robots["%s %d" % [label, hz]] = robot
 	_game.ctx.calm = true
-	_game.flow.store = null
-	_game.workshop().armed = false
-	_game.flow.launch_from_title(ClassDef.by_id(pilot))
+	_flow().store = null
+	var shop: Node = _game.workshop()
+	shop.set("armed", false)
+	var _launched: Variant = _flow().launch_from_title(ClassDef.by_id(pilot))
 	_game.cover_park(false)
-	while not _game.flow.in_stage() or not _game.ctx.terrain.is_ready(_game.run.stage):
+	while not _flow().in_stage() or not _terrain().is_ready(_run_state().stage):
 		await physics_frame
 	for i in SETTLE_TICKS:
 		await physics_frame
-	_t.eq("%s rolls" % pilot, _game.run.class_id(), pilot)
-	_game.events.slammed.connect(_on_slammed)
+	_same("%s rolls" % pilot, _run_state().class_id(), pilot)
+	var events: GameEvents = _game.events
+	var _joined := events.slammed.connect(_on_slammed)
 
 
 func _pressure_row() -> Variant:
-	return _game.player.abilities.cap(AbilityState.WEAPON, "pressure", null)
+	return _abilities().cap(AbilityState.WEAPON, "pressure", null)
 
 
 func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
 	var gaps := _foes.map(func(foe: Node3D) -> float: return foe.global_position.distance_to(at))
-	_landings.append({"near": gaps.min(), "reach": _game.player.slam_radius()})
+	_landings.append({"near": gaps.min(), "reach": _player().slam_radius()})
 
 
 func _slams(label: String, hz: int, count: int) -> void:
 	var seen: Dictionary = await _play(label, hz, count)
-	_t.check("%s at %d Hz: the robot leaves the ground and slams" % [label, hz], seen["air_s"] > 0.0 and not _landings.is_empty(), str(seen))
-	_t.check("%s at %d Hz: a machine stands in the slam's reach at the landing" % [label, hz],
+	_check("%s at %d Hz: the robot leaves the ground and slams" % [label, hz], seen["air_s"] > 0.0 and not _landings.is_empty(), str(seen))
+	_check("%s at %d Hz: a machine stands in the slam's reach at the landing" % [label, hz],
 		not _landings.is_empty() and _landings[0]["near"] <= _landings[0]["reach"], str(_landings))
 
 
 func _stays_down(label: String, hz: int, count: int) -> void:
 	var seen: Dictionary = await _play(label, hz, count)
-	_t.check("%s at %d Hz: the ball comes as near as a slam reaches" % [label, hz], seen["nearest"] < _game.player.slam_radius(), str(seen))
-	_t.check("%s at %d Hz: no slam" % [label, hz], _landings.is_empty(), str(_landings))
+	_check("%s at %d Hz: the ball comes as near as a slam reaches" % [label, hz], seen["nearest"] < _player().slam_radius(), str(seen))
+	_check("%s at %d Hz: no slam" % [label, hz], _landings.is_empty(), str(_landings))
 
 
 # One robot rolls at its goal for a few seconds, past machines that stand still beside the way.
 func _play(label: String, hz: int, count: int) -> Dictionary:
 	Engine.physics_ticks_per_second = hz
-	var player = _game.player
+	var player := _player()
 	_game.ctx.calm = true
-	for enemy in get_nodes_in_group("enemy"):
-		if enemy != _game.flow.warden:
+	for enemy: Node in get_nodes_in_group("enemy"):
+		if enemy != _flow().warden:
 			enemy.queue_free()
 	_foes.clear()
 	await physics_frame
 	var driver: BotDriver = _robots["%s %d" % [label, hz]]
 	player.source = driver.source
-	_game.run.set_max_hp(HP)
-	_game.run.hp = HP
+	_run_state().set_max_hp(HP)
+	_run_state().hp = HP
 	var goal: Vector3 = _game.flow.beacon.global_position
 	if driver.policy == "skipper" and is_instance_valid(_game.flow.warden):
 		goal = _game.flow.warden.global_position
-	var from: Vector3 = _game.ctx.terrain.drop_point(START.x, START.y, 1.05)
+	var from: Vector3 = _terrain().drop_point(START.x, START.y, 1.05)
 	var way := (goal - from).slide(Vector3.UP).normalized()
 	var aside := way.cross(Vector3.UP)
 	for i in count:
 		var at := from + way * AHEAD_M + aside * BESIDE_M * (1.0 if i == 0 else -1.0)
-		at.y = _game.ctx.terrain.height(at.x, at.z) + 1.2
-		var foe: Node3D = _game.combat.spawn_enemy("chaser", at)
+		at.y = _terrain().height(at.x, at.z) + 1.2
+		var combat: Combat = _game.combat
+		var foe: Enemy = combat.spawn_enemy("chaser", at)
 		foe.set_physics_process(false)
 		foe.max_hp = HP
 		foe.hp = HP
 		_foes.append(foe)
 	player.reset_to(from, way * ROLL)
-	player.abilities.refill()
+	_abilities().refill()
 	if label == "dry":
-		player.abilities.spend(AbilityState.WEAPON, player.abilities.pressure_of(AbilityState.WEAPON))
+		var _spent := _abilities().spend(AbilityState.WEAPON, _abilities().pressure_of(AbilityState.WEAPON))
 	_landings.clear()
 	var seen := {"air_s": 0.0, "nearest": INF, "slam_s": -1.0}
 	for tick in roundi(WATCH_S * hz):
 		if label == "full":
-			player.abilities.refill()
-		driver.tick(1.0 / hz)
+			_abilities().refill()
+		var _over := driver.tick(1.0 / hz)
 		await physics_frame
 		if not player.state.grounded:
 			seen["air_s"] += 1.0 / hz

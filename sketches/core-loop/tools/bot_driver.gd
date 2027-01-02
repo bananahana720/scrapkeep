@@ -6297,7 +6297,7 @@ func graph_path(from: Vector3, to: Vector3) -> Array[Vector3]:
 	return _graph_path(from, to)
 
 
-func in_boss() -> bool:
+func fights_boss() -> bool:
 	return _in_boss()
 
 

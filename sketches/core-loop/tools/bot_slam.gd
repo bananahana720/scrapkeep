@@ -33,7 +33,7 @@ func step(fight: Node3D, delta: float) -> void:
 	_wait -= delta
 	_jumped_s += delta
 	var player: PlayerBall = driver.game.player
-	if driver.in_boss() or _at_warden(fight) or player.kit.hooked or player.kit.mounted or player.frozen() or player.in_set_piece() \
+	if driver.fights_boss() or _at_warden(fight) or player.kit.hooked or player.kit.mounted or player.frozen() or player.in_set_piece() \
 			or player.kit.slamming or player.abilities.casting != AbilityState.UNSTARTED:
 		return
 	var for_this := _jumped_s < RETRY_S
@@ -49,8 +49,8 @@ func step(fight: Node3D, delta: float) -> void:
 	var up := ball.y - driver.ground_under(ball).y
 	if up < LEAST_UP_M or _crowd_at(ball + player.planar_velocity() * SLAM_LEAD_S) < 1:
 		return
-	driver.source.press.erase("jump_pressed")
-	driver.source.hold.erase("jump_held")
+	driver.source.press["jump_pressed"] = false
+	driver.source.hold["jump_held"] = false
 	driver.source.hold["brake_held"] = true
 	_jumped_s = INF
 	_wait = EVERY_S
@@ -68,7 +68,7 @@ func _crowd_at(at: Vector3) -> int:
 	var reach := player.slam_radius() * REACH_SHARE
 	var floor_y := driver.ground_under(at).y
 	var near := 0
-	for machine: Node3D in driver.game.get_tree().get_nodes_in_group("enemy"):
+	for machine: Node3D in player.get_tree().get_nodes_in_group("enemy"):
 		if machine.has_method("is_dead") and bool(machine.call("is_dead")):
 			continue
 		var gap := machine.global_position - at
@@ -78,5 +78,6 @@ func _crowd_at(at: Vector3) -> int:
 
 
 func _at_warden(fight: Node3D) -> bool:
+	var player: PlayerBall = driver.game.player
 	return is_instance_valid(fight) and fight == driver.game.flow.warden \
-		and fight.global_position.distance_to(driver.game.player.ball_position()) < WARDEN_M
+		and fight.global_position.distance_to(player.ball_position()) < WARDEN_M
